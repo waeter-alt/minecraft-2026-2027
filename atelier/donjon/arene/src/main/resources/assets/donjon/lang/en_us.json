@@ -62,6 +62,7 @@
   "entity.donjon.harpon_scaphandrier": "Diver's Harpoon",
   "block.donjon.valve_station": "Pool valve",
   "block.donjon.vanne_station": "Station sluice gate",
+  "block.donjon.echelle_station": "Service ladder",
   "block.donjon.planche_station": "Plank barricade",
   "entity.donjon.cristal_marin": "Sea crystal",
   "entity.donjon.porte_station": "Station door",
