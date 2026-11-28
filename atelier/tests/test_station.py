@@ -327,7 +327,7 @@ class TestVannesEtBarrages(unittest.TestCase):
         reset = "\n".join(F.values())
         self.assertIn("donjon:vanne_station[axis=", reset)
         for p in INFOS2["ecluses"]["A"]["interne"][:3]:
-            self.assertIn(f"setblock {ds.txt(p)} donjon:vanne_station[axis=z,waterlogged=true]", F["station_ecluses_fermer"])
+            self.assertIn(f"setblock {ds.txt(p)} donjon:vanne_station[axis=z,east=false,north=false,south=false,waterlogged=true,west=false]", F["station_ecluses_fermer"])
 
     def test_la_salle_des_lits_est_un_slalom_ferme_par_des_planches(self):
         lits = INFOS2["salle_lits"]
@@ -380,16 +380,170 @@ class TestVannesEtBarrages(unittest.TestCase):
         self.assertIn("run function atelier:station_c_trappe_1", F["station_c_v1a"])
         self.assertIn("run function atelier:station_c_trappe_1", F["station_c_v1b"])
         self.assertIn("tournee=false", F["station_c_v1_retombe"])
-        self.assertIn("station_c_trappe_2", F["station_c_boss_mort"])
+        self.assertIn("station_c_trappe_2", F["station_c_boss_ouvrir"])
         for p in C["moteurs"].values():
             self.assertEqual(PARTS["station_c"][p][0], "create:creative_motor", p)           # les turbines tournent des le depart
 
-    def test_les_plaques_lestees_sont_le_bloc_plaque_du_mod(self):
+    def test_chaque_plaque_lestee_est_une_seule_plaque_que_seul_le_lest_enfonce(self):
         for k, cases in enumerate(INFOS2["b"]["plaques"], start=1):
-            for (x, y, z) in cases:
-                self.assertEqual(PARTS["station_b"][(x, y - 1, z)][0], "donjon:plaque_station", (x, y, z))
-            self.assertIn("donjon:plaque_station[active=true]", F[f"station_b_plaque_{k}"])
-            self.assertIn("donjon:plaque_station[active=false]", F["station_reset"])
+            self.assertEqual(len(cases), 1)
+            x, y, z = cases[0]
+            self.assertEqual(PARTS["station_b"][(x, y, z)], ("donjon:plaque_station", (("active", "false"), ("waterlogged", "true"))))
+            self.assertNotIn(TOUT[(x, y - 1, z)][0], ("minecraft:water", "minecraft:air"))               # posee sur le sol
+            ligne = [l for l in lignes("station_tick") if f"station_b_plaque_{k}" in l]
+            self.assertEqual(len(ligne), 1)
+            self.assertIn(f"if block {ds.txt((x, y, z))} donjon:plaque_station[active=true]", ligne[0])    # plus de detection d'un joueur debout : le mod decide (leste)
+            self.assertIn(f"setblock {ds.txt((x, y, z))} donjon:plaque_station[active=false,waterlogged=true]", F["station_reset"])
+
+    def test_le_message_du_levier_disparait_une_fois_le_levier_tire(self):
+        ligne = [l for l in lignes("station_objectif") if "le levier qui est apparu" in l]
+        self.assertEqual(len(ligne), 1)
+        self.assertIn("if score #sasp station matches 0 ", ligne[0])
+
+    def test_la_mort_du_scaphandrier_se_voit_en_deux_plans(self):
+        mort = F["station_c_boss_mort"]
+        self.assertIn("scoreboard players set #sm station 1", mort)
+        self.assertIn("schedule function atelier:station_c_boss_scene 40t", mort)
+        self.assertNotIn("minecraft:water", mort)                                         # rien ne s'ouvre avant la camera
+        self.assertIn("if score #sm station matches 0", [l for l in lignes("station_tick") if "station_c_boss_mort" in l][0])    # une seule fois
+        self.assertIn("function atelier:station_cine_debut_scaph\n", F["station_c_boss_scene"])
+        self.assertIn("run function atelier:station_c_trappe_2", F["station_cine_scaph"])
+        self.assertIn("run function atelier:station_c_boss_suite", F["station_cine_scaph"])
+        suite = F["station_c_boss_suite"]
+        self.assertLess(suite.index("station_cine_fin"), suite.index("station_cine_debut_scaph_grille"))
+        self.assertIn("run function atelier:station_c_grille_salle", F["station_cine_scaph_grille"])
+        for p in INFOS2["c"]["grille_salle"]:
+            self.assertIn(f"setblock {ds.txt(p)} minecraft:air", F["station_c_grille_salle"])
+        self.assertIn("schedule clear atelier:station_c_boss_scene", F["station_reset"])
+
+    def test_chaque_plaque_montre_ce_qu_elle_ouvre(self):
+        for k in (1, 2, 3):
+            self.assertIn(f"function atelier:station_cine_debut_plaque{k}", F[f"station_b_plaque_{k}"])
+            self.assertNotIn("minecraft:water", F[f"station_b_plaque_{k}"])
+            self.assertEqual(F[f"station_cine_plaque{k}"].count(f"function atelier:station_b_ouvrir_{k}\n"), 1)
+            self.assertIn("minecraft:water", F[f"station_b_ouvrir_{k}"])
+
+    def test_les_cameras_des_nouvelles_scenes_voient_leur_sujet(self):
+        """A chaque image : la camera est dans le vide ou dans l'eau, et rien de plein ne la separe du sujet (qui est la derniere partie du trajet)."""
+        libre = ("minecraft:air", "minecraft:water", "minecraft:light", "donjon:courant_station")
+        o = ds.ORIGINE
+        for nom in ("plaque1", "plaque2", "plaque3", "scaph", "scaph_grille"):
+            images = [l.split() for l in lignes(f"station_cine_{nom}") if " run tp @e[type=minecraft:armor_stand,tag=cine_cam] " in l]
+            self.assertGreater(len(images), 60, nom)
+            for mots in images:
+                i = mots.index("tp") + 2
+                x, y, z, yaw, pitch = (float(v) for v in mots[i:i + 5])
+                x, y, z = x - o[0], y - o[1], z - o[2]
+                dx = -math.sin(math.radians(yaw)) * math.cos(math.radians(pitch))
+                dy = -math.sin(math.radians(pitch))
+                dz = math.cos(math.radians(yaw)) * math.cos(math.radians(pitch))
+                for n in range(0, 17):                                                      # 4 blocs devant la camera, par quarts de bloc
+                    q = (math.floor(x + dx * n / 4), math.floor(y + dy * n / 4), math.floor(z + dz * n / 4))
+                    self.assertIn(TOUT.get(q, ("roche",))[0], libre, (nom, mots[i - 5], q))
+
+    def test_les_raccourcis_menent_de_chaque_pompe_a_la_cuve_et_restent_fermes_avant(self):
+        libre = ("minecraft:air", "minecraft:water", "minecraft:light", "donjon:courant_station", "minecraft:brick_stairs", "minecraft:prismarine_brick_stairs", "minecraft:ladder")
+        R = INFOS2["raccourcis"]
+        voisins = lambda p: ((p[0] + 1, p[1], p[2]), (p[0] - 1, p[1], p[2]), (p[0], p[1] + 1, p[2]), (p[0], p[1] - 1, p[2]), (p[0], p[1], p[2] + 1), (p[0], p[1], p[2] - 1))
+        for k, rc in R.items():
+            salle, au_bord = rc["salle"], rc["cuve"]
+            self.assertEqual(len(salle), 9, k)
+            self.assertEqual(len(au_bord), 12, k)                                                    # 3 x 3 sur la paroi courbe, plus la colonne du coude
+            for p in salle + au_bord:
+                self.assertEqual(TOUT[p][0], "donjon:vanne_station", (k, p))
+            depart = (13 - 2, 62, 34) if k == "A" else ((189, 59, 85) if k == "B" else (112, 86, 7))     # dans la salle de la pompe, devant la vanne
+            self.assertIn(TOUT[depart][0], libre, (k, depart, TOUT[depart]))
+            for ouvert in (False, True):
+                passe = set(salle + au_bord) if ouvert else set()
+                vus, file, arrive = {depart}, [depart], False
+                boite_salle = set()
+                while file and not arrive:
+                    p = file.pop()
+                    for q in voisins(p):
+                        if q in vus:
+                            continue
+                        couloir = any(x0 <= q[0] <= x1 and y0 <= q[1] <= y1 and z0 <= q[2] <= z1 for x0, x1, y0, y1, z0, z1 in
+                                      (s2.RACC_A if k == "A" else ((s2.RACC_B,) if k == "B" else s2.RACC_C)))
+                        if BLOCS.get(q, ("",))[0] == "minecraft:air":                        # le vide de l'acte I : la Cuve ou la Coursive
+                            arrive = True
+                            break
+                        if couloir and (q in passe or TOUT.get(q, ("roche",))[0] in libre):
+                            vus.add(q)
+                            file.append(q)
+                self.assertEqual(arrive, ouvert, (k, ouvert, len(vus)))
+            f = F[f"station_raccourci_{k.lower()}"]
+            for p in salle + au_bord:
+                self.assertIn(f"setblock {ds.txt(p)} " + ("minecraft:water\n" if k == "A" else "minecraft:air"), f)
+                self.assertIn(f"setblock {ds.txt(p)} donjon:vanne_station", F["station_reset"])
+            self.assertNotIn("donjon:courant_station", f)                                             # de l'eau suffit (Luca, 27/11)
+            ligne = [l for l in lignes("station_tick") if f"station_raccourci_{k.lower()}" in l]
+            self.assertEqual(len(ligne), 1)
+            self.assertIn(f"if score #p{k} station matches 1 ", ligne[0])
+            self.assertIn(f"if score #niv station matches 1..{a1.NIVEAUX['median']} ", ligne[0])
+
+    def test_l_eau_du_raccourci_a_ne_fuit_pas_dans_la_cuve_tant_qu_il_est_ferme(self):
+        eaux = ("minecraft:water", "donjon:courant_station")
+        for (x0, x1, y0, y1, z0, z1) in s2.RACC_A:
+            for x in range(x0, x1 + 1):
+                for y in range(y0, y1 + 1):
+                    for z in range(z0, z1 + 1):
+                        p = (x, y, z)
+                        if TOUT.get(p, ("roche",))[0] not in eaux:
+                            continue
+                        for q in ((x + 1, y, z), (x - 1, y, z), (x, y - 1, z), (x, y, z + 1), (x, y, z - 1)):
+                            self.assertNotIn(TOUT.get(q, ("minecraft:air",))[0], ("minecraft:air",), (p, q))
+
+    def test_une_echelle_remonte_la_cuve_a_cote_des_bouches_a_et_c(self):
+        """Du fond de la Cuve a la Coursive, un mur dans le dos, un passage dans le garde-corps, un pas de cote jusqu'au balcon de la bouche ; elle se mouille et seche avec l'eau."""
+        vide = ("minecraft:air", "minecraft:water", "minecraft:light", "minecraft:iron_bars", "donjon:vanne_station", "donjon:echelle_station")
+        for nom, (x, z, face) in a1.ECHELLES.items():
+            dx, dz = a1.DOS[face]
+            cases = INFOS["echelles"][nom]
+            self.assertEqual(cases, [(x, y, z) for y in range(a1.FOND_CUVE + 1, a1.SOL + 1)])
+            for p in cases:
+                self.assertEqual(TOUT[p], ("donjon:echelle_station", (("facing", face), ("waterlogged", "false"))), (nom, p))
+                self.assertNotIn(TOUT.get((p[0] + dx, p[1], p[2] + dz), ("minecraft:stone",))[0], vide, (nom, p))
+            for h in (1, 2):
+                self.assertEqual(TOUT[(x + dx, a1.SOL + h, z + dz)][0], "minecraft:air", (nom, h))
+            self.assertTrue(any(abs(b[0] - x) + abs(b[2] - z) == 1 for b in INFOS["balcons"][nom]), nom)
+            for (_, y, _) in cases[:-1]:
+                bloc = f"setblock {ds.txt((x, y, z))} donjon:echelle_station[facing={face},waterlogged="
+                self.assertIn(bloc + "false]", F["station_vider"])
+                if y <= a1.NIVEAUX["haut"]:
+                    self.assertIn(bloc + "true]", F[f"station_eau_{y}"])
+                if a1.NIVEAUX["bas"] < y <= a1.NIVEAUX["haut"]:
+                    self.assertIn(bloc + "false]", F[f"station_vide_{y}"])
+
+    def test_les_portes_en_vannes_font_l_angle(self):
+        """Mur courbe, coin de cage : jamais deux vannes debout qui ne se touchent que par un coin, et un angle (des bras) la ou la porte tourne, nulle part ailleurs."""
+        debout = {p: dict(b[1]) for p, b in TOUT.items() if b[0] == "donjon:vanne_station" and dict(b[1])["axis"] != "y"}
+        self.assertGreater(len(debout), 400)
+        cotes = (("north", (0, -1)), ("east", (1, 0)), ("south", (0, 1)), ("west", (-1, 0)))
+        angles = 0
+        for (x, y, z), etat in debout.items():
+            for dz in (-1, 1):
+                if (x + 1, y, z + dz) in debout:
+                    self.assertTrue((x + 1, y, z) in debout or (x, y, z + dz) in debout, ("coin a coin", (x, y, z)))
+            voisines = {n for n, (a, b) in cotes if (x + a, y, z + b) in debout}
+            bras = {n for n, _ in cotes if etat[n] == "true"}
+            if voisines & {"east", "west"} and voisines & {"north", "south"}:
+                self.assertEqual(bras, voisines, (x, y, z))
+                angles += 1
+            else:
+                self.assertFalse(bras, (x, y, z))
+        self.assertGreater(angles, 40)
+
+    def test_les_fonctions_reposent_les_vannes_comme_a_la_pose(self):
+        o, vues = ds.ORIGINE, 0
+        for nom, texte in F.items():
+            for m in re.finditer(r"setblock (-?\d+) (-?\d+) (-?\d+) donjon:vanne_station\[([^\]]*)\]", texte):
+                p = tuple(int(m.group(i + 1)) - o[i] for i in range(3))
+                self.assertEqual(TOUT[p][0], "donjon:vanne_station", (nom, p))
+                attendu, vu = dict(TOUT[p][1]), dict(e.split("=") for e in m.group(4).split(","))
+                attendu.pop("waterlogged"), vu.pop("waterlogged")
+                self.assertEqual(vu, attendu, (nom, p))
+                vues += 1
+        self.assertGreater(vues, 400)
 
     def test_aucun_cristal_n_est_pris_dans_la_roche(self):
         libre = ("minecraft:water", "minecraft:air", "donjon:courant_station", "minecraft:light")

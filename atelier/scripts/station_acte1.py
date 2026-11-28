@@ -40,6 +40,9 @@ R_CUVE, R_COURSIVE = 30.0, 35.0
 FOND_CUVE, PLAFOND_CUVE = 30, 96               # air de 31 a 95
 NIVEAUX = {"haut": 76, "median": 58, "bas": 42}
 BOUCHES = {"A": (270, 64, 70), "C": (0, 48, 54), "B": (90, 32, 38), "D": (40, 31, 36)}       # azimut, y bas, y haut : scellees tant que les secteurs n'existent pas
+# les echelles de service (Luca, 27/11 : si on commence par une autre pompe, on doit pouvoir remonter) : du fond de la Cuve a la Coursive, a cote des balcons de A et de C
+ECHELLES = {"A": (90, 91, "east"), "C": (123, 65, "south")}                                   # (x, z, ou regarde l'echelle : son mur est dans son dos)
+DOS = {"north": (0, 1), "south": (0, -1), "east": (-1, 0), "west": (1, 0)}
 TUYAUX = (22, 110, 160, 200, 250, 320)         # les six colonnes de tuyaux de la Cuve (azimuts)
 PLONGEOIRS = (60, 135, 225, 300)               # les ouvertures du garde-corps de la Coursive, avec un plongeoir
 LEVIERS = {1: (77, SOL + 1, 180), 2: (141, SOL + 1, 188), 3: (150, SOMMET_TOUR + 1, 178)}
@@ -156,6 +159,16 @@ def carreau_bassin(x, y, z):
 
 
 @lru_cache(maxsize=None)
+def echelle(face, eau):
+    """L'echelle de service (bloc du mod), mouillee (`eau`) ou seche."""
+    return S("donjon:echelle_station", facing=face, waterlogged=eau)
+
+
+def commandes_echelles(echelles, y, eau, txt):
+    """Les commandes qui mouillent (`eau`) ou sechent les echelles de service dans la couche y : les `fill` de la Cuve ne les touchent pas."""
+    return [f"setblock {txt(p)} donjon:echelle_station[facing={ECHELLES[n][2]},waterlogged={'true' if eau else 'false'}]" for n, cases in echelles.items() for p in cases if p[1] == y]
+
+
 def construire():
     air, eau, blocs, sources = set(), set(), {}, []
 
@@ -564,9 +577,17 @@ def construire():
                         cases.append((x, y, z))                                       # la vanne de la bouche, scellee (bloc du mod, posee plus bas)
                     elif d < 8:
                         blocs[(x, y, z)] = S("waxed_cut_copper")                      # son cadre de cuivre
+        cases = station_vannes.coudes(cases)                                          # sur un pan courbe, la porte reste d'un seul tenant
         for p in cases:
             blocs[p] = station_vannes.vanne(p, cases, False)
         bouches[nom] = cases
+    echelles = {}
+    for nom, (x, z, face) in ECHELLES.items():
+        echelles[nom] = [(x, y, z) for y in range(FOND_CUVE + 1, SOL + 1)]
+        for p in echelles[nom]:
+            blocs[p] = echelle(face, False)
+        for y in (SOL + 1, SOL + 2):                                                       # le passage dans le garde-corps, en haut
+            blocs[(x + DOS[face][0], y, z + DOS[face][1])] = AIR
     ancrages_cuve = []
     for nom, y in (("A", BOUCHES["A"][2] + 4), ("C", BOUCHES["C"][2] + 4)):
         a = math.radians(BOUCHES[nom][0])
@@ -587,7 +608,7 @@ def construire():
                         "vestiaire": station_vannes.porte_station((X_PORTE_VESTIAIRE + 0.5, (COULOIR_V[2] + COULOIR_V[3]) / 2 + 0.5), SOL + 1, COULOIR_V[3] - COULOIR_V[2] + 1, 5, 90, porte_vestiaire)},
              "embuscade": EMBUSCADE, "bassin50": BASSIN50, "fond50": FOND50, "ancrages": ancrages + ancrages_cuve, "plateformes": {n: ((x0 + x1) // 2, y + 1, (z0 + z1) // 2) for n, ((x0, x1, z0, z1), y) in PLATEFORMES.items()},
              "corniches": {n: (x, y + 1, z) for n, (x, y, z) in corniches.items()}, "sommet": (TOUR[0], SOMMET_TOUR + 1, TOUR[1]), "cuve": {"centre": CUVE, "rayon": R_CUVE, "fond": FOND_CUVE, "rangees": couches,
-             "niveaux": NIVEAUX}, "coursive": (120, SOL + 1, 128), "bouches": bouches, "plongeoirs": plongeoirs, "sources": sources, "marches": [(x, y + 1, z) for (z, y) in marches for x in range(ESCALIER_X[0], ESCALIER_X[1] + 1)],
+             "niveaux": NIVEAUX}, "coursive": (120, SOL + 1, 128), "bouches": bouches, "echelles": echelles, "plongeoirs": plongeoirs, "sources": sources, "marches": [(x, y + 1, z) for (z, y) in marches for x in range(ESCALIER_X[0], ESCALIER_X[1] + 1)],
              "bassin_essai": BASSIN_ESSAI}
     import sys
     import station_create
