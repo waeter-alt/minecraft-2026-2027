@@ -10,6 +10,9 @@ Checks:
 - every shingle has a block under it and right behind it on the ridge side. The stock huts put an upside-down stair there
   (2434 of 5851 shingles, most of the rest a log or planks); without it the roof shows holes between rows (2026-11-26).
 - every shingle has its tile entity, otherwise it shows untextured in game.
+- no air under the hut's level (the floor layer and below): the placer sets air as air, so it dug the terrain all around
+  the Relais/Banque/Dépôt when posed (playtest 2026-11-29, the second time). Empty cells there must be
+  structurize:blocksubstitution, which leaves the terrain as it is. Air above the hut's level is fine (it clears trees).
 """
 import os
 import sys
@@ -21,6 +24,8 @@ DEFAULT = os.path.join(ROOT, 'mod', 'src', 'main', 'resources', 'blueprints')
 SHINGLE = 'domum_ornamentum:shingle'
 DIRS = {'north': (0, -1), 'south': (0, 1), 'east': (1, 0), 'west': (-1, 0)}
 EMPTY = {'minecraft:air', 'structurize:blocksubstitution', 'minecraft:cave_air'}
+AIR = {'minecraft:air', 'minecraft:cave_air', 'minecraft:void_air'}
+HUT = 'minecolonies:colonybuilding'
 
 
 def decode(root):
@@ -78,6 +83,13 @@ def check(root, label):
                if str(t.get('id', '')) == 'domum_ornamentum:materially_retexturable'}
     for p in sorted(shingles - with_te):
         problems.append('%s: shingle at %s has no tile entity (untextured in game)' % (label, p))
+
+    huts = [int(t['y']) for t in root.get('tile_entities', []) if str(t.get('id', '')) == HUT]
+    if huts:
+        dug = sorted(p for p, b in g.items() if p[1] < huts[0] and b[0] in AIR)
+        if dug:
+            problems.append('%s: %d air block(s) under the hut level y=%d, e.g. %s: they dig the terrain when posed, '
+                            'use structurize:blocksubstitution' % (label, len(dug), huts[0], dug[:3]))
     return problems
 
 
