@@ -6,9 +6,11 @@ premiere ouverture (quelques secondes, ne pas mettre en pause), aucune commande 
   python atelier/scripts/monde_test_vents.py                          ecrit le zip
   python atelier/scripts/monde_test_vents.py --saves mod/run/client/saves   cree aussi le monde dans ce dossier ; un monde du meme nom
                                                                       n'est JAMAIS touche (le supprimer soi-meme pour le refaire)
-En jeu : aventure, paisible, pas de degats de chute ; la paravoile et le grappin sont donnes a l'arrivee. Remise a zero des blocs :
+En jeu : aventure, paisible, pas de degats de chute ; la paravoile (main gauche) et le grappin sont donnes a l'arrivee. Remise a zero des blocs :
 /function atelier:vents_pose. Pour entrer dans une colonne montante : marcher sur la grille, sauter, appuyer de nouveau sur ESPACE ;
 pour monter jusqu'en haut : reculer (S) et regarder en l'air, sinon la paravoile sort de la colonne avant d'etre montee.
+Avec le pack complet (mod de camera Shoulder Surfing), repasser a la premiere personne en vol (F5) : en vue de dos, reculer fait faire
+demi-tour au personnage au lieu de freiner.
 Les vitesses se reglent sans relancer le jeu dans config/donjon-common.toml (cles courantAir...).
 
 Disposition (sol de la plaine a y -61, premier bloc d'air a -60 ; on arrive en 0 -60 0, face a +z) :
@@ -99,7 +101,8 @@ def commandes():
     return cmds
 
 
-KIT = ["give @s donjon:paravoile", "give @s donjon:grappin", "tag @s add vents_kit"]
+# La paravoile en main gauche : elle sert quelle que soit la case choisie (le pack complet donne deja un outil dans la premiere).
+KIT = ["item replace entity @s weapon.offhand with donjon:paravoile", "give @s donjon:grappin", "tag @s add vents_kit"]
 
 
 def ecrire(save):

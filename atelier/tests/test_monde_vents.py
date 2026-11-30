@@ -81,6 +81,10 @@ class TestMondeVents(unittest.TestCase):
                 x0, y0, z0, x1, y1, z1 = (int(v) for v in m.groups()[:6])
                 self.assertLessEqual((abs(x1 - x0) + 1) * (abs(y1 - y0) + 1) * (abs(z1 - z0) + 1), 32768, commande)
 
+    def test_la_paravoile_est_donnee_en_main_gauche(self):
+        """Dans la case de depart, un autre mod peut deja avoir pose un outil : la paravoile ne serait pas en main."""
+        self.assertIn("item replace entity @s weapon.offhand with donjon:paravoile", vents.KIT)
+
     def test_aucun_point_cardinal_dans_les_messages(self):
         for commande in vents.commandes() + vents.KIT:
             if commande.startswith(("tellraw", "title")):
