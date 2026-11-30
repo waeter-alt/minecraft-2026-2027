@@ -1,0 +1,6 @@
+{
+  "variants": {
+    "actif=false": { "model": "donjon:block/souffles/bouche_ascendante_eteinte" },
+    "actif=true": { "model": "donjon:block/souffles/bouche_ascendante_active" }
+  }
+}

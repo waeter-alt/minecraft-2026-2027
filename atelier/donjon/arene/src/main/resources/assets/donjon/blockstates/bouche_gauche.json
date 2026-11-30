@@ -1,0 +1,12 @@
+{
+  "variants": {
+    "facing=north,actif=false": { "model": "donjon:block/souffles/bouche_gauche_eteinte" },
+    "facing=north,actif=true": { "model": "donjon:block/souffles/bouche_gauche_active" },
+    "facing=east,actif=false": { "model": "donjon:block/souffles/bouche_gauche_eteinte", "y": 90 },
+    "facing=east,actif=true": { "model": "donjon:block/souffles/bouche_gauche_active", "y": 90 },
+    "facing=south,actif=false": { "model": "donjon:block/souffles/bouche_gauche_eteinte", "y": 180 },
+    "facing=south,actif=true": { "model": "donjon:block/souffles/bouche_gauche_active", "y": 180 },
+    "facing=west,actif=false": { "model": "donjon:block/souffles/bouche_gauche_eteinte", "y": 270 },
+    "facing=west,actif=true": { "model": "donjon:block/souffles/bouche_gauche_active", "y": 270 }
+  }
+}
