@@ -82,20 +82,19 @@
     "client.LivingEntityRendererMixin",
     "client.ModuleViewWindowMixin",
     "client.RenderBipedCitizenMixin",
+    "client.ItemBuildToolMixin",
     "client.MouseHandlerMixin",
     "client.SettingsModuleWindowAccessor",
     "client.WindowAssignCitizenAccessor",
     "client.WindowBuildBuildingMixin",
     "client.WindowBuildDecorationMixin",
     "client.WindowClipBoardAccessor",
-    "client.WindowExtendedBuildToolAccessor",
-    "client.WindowExtendedBuildToolMixin",
-    "client.WindowExtendedBuildToolPackMixin",
     "client.WindowFieldMixin",
     "client.WindowHireWorkerAccessor",
     "client.WindowInteractionAccessor",
     "client.WindowPostBoxAccessor",
     "client.WindowRequestDetailAccessor",
+    "client.WindowSuggestBuildToolMixin",
     "client.WindowSuppliesInvoker"
   ]
 }

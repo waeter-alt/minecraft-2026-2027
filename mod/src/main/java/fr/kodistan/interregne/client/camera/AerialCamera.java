@@ -1,0 +1,223 @@
+package fr.kodistan.interregne.client.camera;
+
+import fr.kodistan.interregne.InterregneMod;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.RenderHandEvent;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
+
+/**
+ * A free camera hovering above the ground, for screens that act on the world from above (the build mode). The focus point
+ * slides over the terrain, the camera stands back from it along the view. Applied by CameraMixin. The ground height is the
+ * highest of a small area around the focus and eases slowly, so a ravine or a tree does not make the view jump; the camera
+ * never goes lower than a few blocks over it.
+ */
+@EventBusSubscriber(modid = InterregneMod.MODID, value = Dist.CLIENT)
+public final class AerialCamera
+{
+    public static final float MIN_PITCH = 35;
+    public static final float MAX_PITCH = 88;
+    public static final double MIN_DISTANCE = 10;
+    public static final double MAX_DISTANCE = 110;
+    /** The camera never gets lower than this over the highest ground near the focus. */
+    private static final double MIN_CLEARANCE = 5;
+    /** The ground is sampled on a square this many blocks either side of the focus. */
+    private static final int SAMPLE = 2;
+
+    private static boolean active;
+    private static double anchorX;
+    private static double anchorZ;
+    private static double range;
+    private static double focusX;
+    private static double focusY;
+    private static double focusZ;
+    private static float yaw;
+    private static float pitch = 58;
+    private static double distance = 40;
+
+    private static final Matrix4f PROJECTION = new Matrix4f();
+    private static final Matrix4f VIEW = new Matrix4f();
+    private static boolean matrices;
+
+    private AerialCamera()
+    {
+    }
+
+    /**
+     * Starts above {@code at}, facing {@code startYaw}, free to roam within {@code roamRange} blocks of that point.
+     */
+    public static void start(final BlockPos at, final float startYaw, final double roamRange)
+    {
+        active = true;
+        anchorX = at.getX() + 0.5;
+        anchorZ = at.getZ() + 0.5;
+        range = roamRange;
+        focusX = anchorX;
+        focusY = at.getY();
+        focusZ = anchorZ;
+        yaw = startYaw;
+        matrices = false;
+    }
+
+    public static void stop()
+    {
+        active = false;
+        matrices = false;
+    }
+
+    public static boolean active()
+    {
+        return active;
+    }
+
+    public static float yaw()
+    {
+        return yaw;
+    }
+
+    public static float pitch()
+    {
+        return pitch;
+    }
+
+    public static double distance()
+    {
+        return distance;
+    }
+
+    /**
+     * Where the camera stands: back from the focus point along the view, never closer to the ground than the clearance.
+     */
+    public static Vec3 position()
+    {
+        final double p = Math.toRadians(pitch);
+        final double y = Math.toRadians(yaw);
+        final double horizontal = Math.cos(p) * distance;
+        return new Vec3(focusX + Math.sin(y) * horizontal, focusY + Math.max(Math.sin(p) * distance, MIN_CLEARANCE), focusZ - Math.cos(y) * horizontal);
+    }
+
+    public static void rotate(final double dYaw, final double dPitch)
+    {
+        yaw = (float) (yaw + dYaw);
+        pitch = (float) Mth.clamp(pitch + dPitch, MIN_PITCH, MAX_PITCH);
+    }
+
+    public static void zoom(final double factor)
+    {
+        distance = Mth.clamp(distance * factor, MIN_DISTANCE, MAX_DISTANCE);
+    }
+
+    /**
+     * Slides the focus over the ground: forward along the view, right across it, kept within range of the start point.
+     */
+    public static void move(final double forward, final double right, final double seconds)
+    {
+        final double y = Math.toRadians(yaw);
+        focusX += -Math.sin(y) * forward - Math.cos(y) * right;
+        focusZ += Math.cos(y) * forward - Math.sin(y) * right;
+        final double dx = focusX - anchorX;
+        final double dz = focusZ - anchorZ;
+        final double far = Math.sqrt(dx * dx + dz * dz);
+        if (far > range)
+        {
+            focusX = anchorX + dx * range / far;
+            focusZ = anchorZ + dz * range / far;
+        }
+        final double ground = groundAround((int) Math.floor(focusX), (int) Math.floor(focusZ));
+        if (!Double.isNaN(ground))
+        {
+            // Up quickly so the ground never swallows the view, down slowly so a hole does not drop it
+            final double speed = ground > focusY ? 6 : 1.5;
+            focusY += (ground - focusY) * Math.min(1, seconds * speed);
+        }
+    }
+
+    /**
+     * The highest ground within a few blocks of the column, NaN when none of it is loaded.
+     */
+    private static double groundAround(final int x, final int z)
+    {
+        final Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.level == null)
+        {
+            return Double.NaN;
+        }
+        double best = Double.NaN;
+        for (int dx = -SAMPLE; dx <= SAMPLE; dx++)
+        {
+            for (int dz = -SAMPLE; dz <= SAMPLE; dz++)
+            {
+                final int bx = x + dx;
+                final int bz = z + dz;
+                if (minecraft.level.hasChunk(bx >> 4, bz >> 4))
+                {
+                    // MOTION_BLOCKING is one of the heightmaps the server sends to clients
+                    final int ground = minecraft.level.getHeight(Heightmap.Types.MOTION_BLOCKING, bx, bz);
+                    if (ground > minecraft.level.getMinBuildHeight() && (Double.isNaN(best) || ground > best))
+                    {
+                        best = ground;
+                    }
+                }
+            }
+        }
+        return best;
+    }
+
+    /**
+     * The block under the mouse, given in screen fractions (0..1 from the top left), or null when the mouse points at the
+     * sky, at ground that is not loaded, or when the camera matrices are not known yet.
+     */
+    @Nullable
+    public static BlockHitResult pick(final double fx, final double fy)
+    {
+        final Minecraft minecraft = Minecraft.getInstance();
+        if (!matrices || minecraft.level == null || minecraft.player == null)
+        {
+            return null;
+        }
+        final Matrix4f inverse = new Matrix4f(PROJECTION).mul(VIEW).invert();
+        final float ndcX = (float) (fx * 2 - 1);
+        final float ndcY = (float) (1 - fy * 2);
+        final Vector3f near = inverse.transformProject(ndcX, ndcY, -1, new Vector3f());
+        final Vector3f far = inverse.transformProject(ndcX, ndcY, 1, new Vector3f());
+        final Vector3f dir = new Vector3f(far).sub(near).normalize();
+        final Vec3 camera = position();
+        final Vec3 from = new Vec3(camera.x + near.x, camera.y + near.y, camera.z + near.z);
+        final Vec3 to = from.add(dir.x * 400, dir.y * 400, dir.z * 400);
+        final BlockHitResult hit = minecraft.level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, minecraft.player));
+        return hit.getType() == HitResult.Type.BLOCK ? hit : null;
+    }
+
+    @SubscribeEvent
+    public static void onRender(final RenderLevelStageEvent event)
+    {
+        if (active && event.getStage() == RenderLevelStageEvent.Stage.AFTER_SKY)
+        {
+            PROJECTION.set(event.getProjectionMatrix());
+            VIEW.set(event.getModelViewMatrix());
+            matrices = true;
+        }
+    }
+
+    /** The camera is far above the player: no first-person hand in the picture. */
+    @SubscribeEvent
+    public static void onRenderHand(final RenderHandEvent event)
+    {
+        if (active)
+        {
+            event.setCanceled(true);
+        }
+    }
+}
