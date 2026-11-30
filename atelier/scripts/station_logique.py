@@ -60,6 +60,17 @@ def fonctions(infos, infos1, blocs, txt):
     def remettre(cases):
         return [f"setblock {txt(p)} {etat(blocs.get(p, ('minecraft:stone', ())))}" for p in cases]
 
+    def coffres_de_boss(cases, centre):
+        """Les coffres (vides) qui apparaissent a la mort d'un boss, tournes vers le centre de sa salle ; la remise a zero rend leurs cases a l'eau."""
+        apparition = []
+        for p in cases:
+            dx, dz = centre[0] - p[0], centre[1] - p[2]
+            face = ("east" if dx > 0 else "west") if abs(dx) > abs(dz) else ("south" if dz > 0 else "north")
+            apparition += [f"setblock {txt(p)} minecraft:chest[facing={face},type=single,waterlogged=true]",
+                           f"execute positioned {txt(p)} run particle minecraft:end_rod ~0.5 ~0.8 ~0.5 0.3 0.6 0.3 0.05 30 force"]
+            reset.append(f"setblock {txt(p)} minecraft:water")
+        return apparition + [f"execute positioned {txt(cases[len(cases) // 2])} run playsound minecraft:block.beacon.activate master @a[distance=..60] ~ ~ ~ 2 1.3"]
+
     def pompe_bb(pompe, marche):
         """La pompe Blockbench de la salle : ses voyants s'allument (en_marche) quand la pompe repart."""
         if "pompe_bb" not in pompe:
@@ -186,44 +197,56 @@ def fonctions(infos, infos1, blocs, txt):
 
     # ================================================================= secteur C : les Turbines, REFAIT DE ZERO (25/11, Luca) : plus de turbine a lancer en fonçant dessus, plus de bouchon qui se brise.
     # Trois etages, deux trappes (des vannes a plat dans les trous des grilles) :
-    #  etage 1 : deux valves aux deux bouts de la chambre ; les tourner a moins de 10 s d'ecart (la premiere retombe sinon) : il faut nager vite (la cape) ; une vague de monstres garde l'etage
+    #  etage 1 : deux valves aux deux bouts de la chambre ; les tourner a moins de 5 s d'ecart (la premiere retombe sinon), chrono affiche : il faut nager vite (la cape) ; une vague de monstres garde l'etage
     #  etage 2 : la salle du Scaphandrier (quatre cristaux des mers le soignent et le protegent) ; sa mort ouvre la trappe 2 et la grille de la salle de la pompe
     #  etage 3 : une vague de monstres, puis la salle de la pompe
     C = infos["c"]
     tx, _, tz = C["centre_tartre"]
     va, vb = C["valves1"]
-    DELAI = 200
+    DELAI = 100
     cx0, cz0, r0 = int(C["puits"][0]), int(C["puits"][1]), int(C["rayon"])
+    cacher_chrono = "bossbar set atelier:station_chrono visible false"
     monstres("c1", [("drowned", p, "") for p in C["vagues"][1][:3]] + [("guardian", C["vagues"][1][3], "")], (cx0 - r0, cx0 + r0, C["grilles"][0] - 13, C["grilles"][0] - 1, cz0 - r0, cz0 + r0), "#w1")
     monstres("c3", [("drowned", p, "") for p in C["vagues"][3][:3]] + [("guardian", C["vagues"][3][3], "")], (cx0 - r0, cx0 + r0, C["grilles"][1] + 1, C["grilles"][1] + 9, cz0 - r0, cz0 + r0), "#w3")
     for s_, v, autre in (("a", va, "b"), ("b", vb, "a")):
         tick += [f"execute if score #g1 station matches 0 if score #c1{s_} station matches 0 if block {txt(v)} donjon:valve_station[tournee=true] run function atelier:station_c_v1{s_}",
                  f"execute if score #g1 station matches 0 if score #c1{s_} station matches 1 positioned {txt(v)} run particle minecraft:end_rod ~0.5 ~1.3 ~0.5 0.1 0.3 0.1 0.01 1"]
         f[f"station_c_v1{s_}"] = "\n".join([
-            f"# [claude-build] La valve {s_.upper()} de l'etage 1 est tournee : elle retombe dans 10 s ; si l'autre est tournee avant, la trappe 1 s'ouvre.",
+            f"# [claude-build] La valve {s_.upper()} de l'etage 1 est tournee : elle retombe dans {DELAI // 20} s ; si l'autre est tournee avant, la trappe 1 s'ouvre.",
             f"scoreboard players set #c1{s_} station 1", f"scoreboard players set #c1t station {DELAI}",
             f"execute positioned {txt(v)} run playsound minecraft:block.chain.break master @a[distance=..60] ~ ~ ~ 2 0.8",
             f"execute if score #c1{autre} station matches 1 run function atelier:station_c_trappe_1"]) + "\n"
     tick += ["execute if score #g1 station matches 0 if score #c1t station matches 1.. run scoreboard players remove #c1t station 1",
+             "execute if score #g1 station matches 0 if score #c1t station matches 1.. run function atelier:station_c_chrono",
              "execute if score #g1 station matches 0 if score #c1t station matches 0 if score #c1a station matches 1 run function atelier:station_c_v1_retombe",
              "execute if score #g1 station matches 0 if score #c1t station matches 0 if score #c1b station matches 1 run function atelier:station_c_v1_retombe"]
     f["station_c_v1_retombe"] = "\n".join([
-        "# [claude-build] Dix secondes sans que l'autre valve soit tournee : la premiere retombe.", "scoreboard players set #c1a station 0", "scoreboard players set #c1b station 0",
+        f"# [claude-build] {DELAI // 20} secondes sans que l'autre valve soit tournee : la premiere retombe.", "scoreboard players set #c1a station 0", "scoreboard players set #c1b station 0", cacher_chrono,
         f"setblock {txt(va)} donjon:valve_station[couleur=rouge,tournee=false,waterlogged=true]", f"setblock {txt(vb)} donjon:valve_station[couleur=bleu,tournee=false,waterlogged=true]",
         f"execute positioned {txt(va)} run playsound minecraft:block.piston.contract master @a[distance=..60] ~ ~ ~ 2 0.6",
         f"execute positioned {txt(vb)} run playsound minecraft:block.piston.contract master @a[distance=..60] ~ ~ ~ 2 0.6"]) + "\n"
+    coin, sel = boite((cx0 - r0, cx0 + r0, min(va[1], vb[1]), C["grilles"][0] - 1, cz0 - r0, cz0 + r0))             # l'etage 1, depuis le sol ou sont les valves
+    f["station_c_chrono"] = "\n".join([
+        "# [claude-build] Chaque tick tant qu'une valve de l'etage 1 attend l'autre : le chrono en haut de l'ecran (la barre se vide, un tic par seconde), pour qui est a cet etage.",
+        "execute store result bossbar atelier:station_chrono value run scoreboard players get #c1t station",
+        *[f'execute if score #c1t station matches {(s - 1) * 20 + 1}..{s * 20} run bossbar set atelier:station_chrono name "La valve retombe dans {s} s"' for s in range(DELAI // 20, 0, -1)],
+        f"execute positioned {coin} run bossbar set atelier:station_chrono players @a[{sel}]",
+        "bossbar set atelier:station_chrono visible true",
+        *[f"execute if score #c1t station matches {t} positioned {coin} as @a[{sel}] at @s run playsound minecraft:block.note_block.hat master @s ~ ~ ~ 1 {2.0 - t / 100:.1f}" for t in range(DELAI - 20, 0, -20)]]) + "\n"
     for k, y in enumerate(C["grilles"], start=1):
         f[f"station_c_trappe_{k}"] = "\n".join([
             f"# [claude-build] La trappe {k} (la vanne dans le trou de la grille) s'ouvre : on peut monter a l'etage suivant.", f"scoreboard players set #g{k} station 1",
+            *([cacher_chrono] if k == 1 else []),
             *poser_cases(C["tartres"][k], "minecraft:water"),
             f"execute positioned {txt((tx, y, tz))} run playsound minecraft:block.piston.extend master @a[distance=..60] ~ ~ ~ 3 0.6",
             f"execute positioned {txt((tx, y, tz))} run particle minecraft:bubble_column_up ~ ~-1 ~ 2 0.5 2 0.2 60 force"]) + "\n"
         reset += poser_cases(C["tartres"][k], "minecraft:iron_bars[waterlogged=true]") + [f"scoreboard players set #g{k} station 0"]
     reset += [f"setblock {txt(va)} donjon:valve_station[couleur=rouge,tournee=false,waterlogged=true]", f"setblock {txt(vb)} donjon:valve_station[couleur=bleu,tournee=false,waterlogged=true]",
-              "scoreboard players set #c1a station 0", "scoreboard players set #c1b station 0", "scoreboard players set #c1t station 0"]
+              "scoreboard players set #c1a station 0", "scoreboard players set #c1b station 0", "scoreboard players set #c1t station 0", cacher_chrono]
     tick.append(f"execute if score #rotor station matches 1 if score #g2 station matches 0 if score #sm station matches 0 positioned {txt((cx0, 69, cz0))} if entity @a[distance=..40] unless entity @e[tag=station_rotor] run function atelier:station_c_boss_mort")
     f["station_c_boss_mort"] = "\n".join([
-        "# [claude-build] Le Scaphandrier est vaincu : deux secondes plus tard, la cinematique montre ce qui s'ouvre.", "scoreboard players set #sm station 1",
+        "# [claude-build] Le Scaphandrier est vaincu : trois coffres apparaissent dans sa salle ; deux secondes plus tard, la cinematique montre ce qui s'ouvre.", "scoreboard players set #sm station 1",
+        *coffres_de_boss(C["coffres_boss"], C["puits"]),
         "schedule function atelier:station_c_boss_scene 40t"]) + "\n"
     f["station_c_boss_scene"] = "\n".join([
         "# [claude-build] La trappe 2 puis la grille de la salle de la pompe, en cinematique (ou tout de suite si une autre scene est en cours).",
@@ -437,7 +460,8 @@ def fonctions(infos, infos1, blocs, txt):
     # un joueur doit etre dans le Reservoir : quand il se decharge (tout le monde mort ou parti), le Leviathan est introuvable sans etre mort
     tick.append(f"execute if score #boss station matches 1 positioned {coin} if entity @a[{sel}] unless entity @e[tag=station_boss] run function atelier:station_boss_vaincu")
     f["station_boss_vaincu"] = "\n".join([
-        "# [claude-build] Le Leviathan est vaincu : l'Exutoire s'ouvre, un courant ascendant ramene a la surface.", "scoreboard players set #boss station 2", "kill @e[tag=station_cristal]",
+        "# [claude-build] Le Leviathan est vaincu : six coffres apparaissent au fond, l'Exutoire s'ouvre, un courant ascendant ramene a la surface.", "scoreboard players set #boss station 2", "kill @e[tag=station_cristal]",
+        *coffres_de_boss(R["coffres_boss"], R["centre"]),
         'title @a title {"text":"Le Léviathan est vaincu","color":"gold"}', "schedule function atelier:station_sortie_scene 60t"]) + "\n"
     ex = R["exutoire"]
     cible = ((min(p[0] for p in ex) + max(p[0] for p in ex)) / 2 + 0.5, (min(p[1] for p in ex) + max(p[1] for p in ex)) / 2 + 0.5, ex[0][2] + 0.5)

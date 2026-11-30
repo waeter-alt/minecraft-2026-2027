@@ -8,8 +8,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import capture_retouches_station as capture  # noqa: E402
 import donjon_station as ds  # noqa: E402
 import station_acte1 as a1  # noqa: E402
+import station_retouches  # noqa: E402
 import station_logique as sl  # noqa: E402
 import station_secteurs as s2  # noqa: E402
 import suspendu_cine as sc  # noqa: E402
@@ -383,6 +385,74 @@ class TestVannesEtBarrages(unittest.TestCase):
         self.assertIn("station_c_trappe_2", F["station_c_boss_ouvrir"])
         for p in C["moteurs"].values():
             self.assertEqual(PARTS["station_c"][p][0], "create:creative_motor", p)           # les turbines tournent des le depart
+
+    def test_les_deux_valves_des_turbines_laissent_cinq_secondes(self):
+        for s_ in ("a", "b"):
+            self.assertIn("scoreboard players set #c1t station 100\n", F[f"station_c_v1{s_}"])
+            self.assertIn("retombe dans 5 s", F[f"station_c_v1{s_}"])
+
+    def test_un_chrono_s_affiche_tant_qu_une_valve_des_turbines_attend(self):
+        self.assertIn("bossbar add atelier:station_chrono ", F["station_charger"])
+        self.assertIn("bossbar set atelier:station_chrono max 100\n", F["station_charger"])
+        self.assertIn("bossbar set atelier:station_chrono visible false\n", F["station_charger"])
+        tick = lignes("station_tick")
+        appel = [l for l in tick if l.endswith("run function atelier:station_c_chrono")]
+        self.assertEqual(len(appel), 1)
+        self.assertIn("if score #g1 station matches 0 if score #c1t station matches 1.. ", appel[0])
+        retire = next(l for l in tick if l.endswith("scoreboard players remove #c1t station 1"))
+        self.assertLess(tick.index(retire), tick.index(appel[0]))
+        chrono = F["station_c_chrono"]
+        self.assertIn("store result bossbar atelier:station_chrono value run scoreboard players get #c1t station", chrono)
+        self.assertIn("bossbar set atelier:station_chrono visible true", chrono)
+        self.assertIn("run bossbar set atelier:station_chrono players @a[dx=", chrono)
+        for bas, haut, secondes in ((81, 100, 5), (61, 80, 4), (41, 60, 3), (21, 40, 2), (1, 20, 1)):
+            self.assertIn(f'if score #c1t station matches {bas}..{haut} run bossbar set atelier:station_chrono name "La valve retombe dans {secondes} s"', chrono)
+        for t in (80, 60, 40, 20):                                                                    # un tic a chaque seconde
+            self.assertTrue([l for l in lignes("station_c_chrono") if f"matches {t} " in l and "playsound" in l], t)
+
+    def test_le_chrono_couvre_les_deux_valves(self):
+        coin, dx, dy, dz = re.search(r"positioned (-?\d+ -?\d+ -?\d+) run bossbar set atelier:station_chrono players @a\[dx=(\d+),dy=(\d+),dz=(\d+)\]", F["station_c_chrono"]).groups()
+        x0, y0, z0 = (int(v) for v in coin.split())
+        for v in INFOS2["c"]["valves1"]:
+            x, y, z = (int(c) for c in ds.txt(v).split())
+            self.assertTrue(x0 <= x <= x0 + int(dx) and y0 <= y <= y0 + int(dy) and z0 <= z <= z0 + int(dz), v)
+
+    def test_le_chrono_disparait_quand_c_est_fini(self):
+        cache = "bossbar set atelier:station_chrono visible false"
+        for nom in ("station_c_v1_retombe", "station_c_trappe_1", "station_reset"):
+            self.assertIn(cache, F[nom], nom)
+        self.assertNotIn(cache, F["station_c_trappe_2"])
+
+    def verifier_les_coffres(self, salle, nombre, mort):
+        """Les coffres qui apparaissent a la mort d'un boss : dans l'eau, poses sur un sol, retires par la remise a zero, jamais pris pour une retouche."""
+        cases = INFOS2[salle]["coffres_boss"]
+        self.assertEqual(len(set(cases)), nombre)
+        retouches, dynamiques = station_retouches.charger(), capture.cases_dynamiques()
+        for p in cases:
+            x, y, z = p
+            self.assertEqual(TOUT.get(p, ("absente",))[0], "minecraft:water", p)                       # de l'eau, pas un bloc de lumiere ni du decor
+            self.assertNotIn(TOUT.get((x, y - 1, z), ("minecraft:water",))[0], ("minecraft:water", "minecraft:air", "minecraft:light"), p)
+            self.assertNotIn(p, retouches)
+            self.assertIn(p, dynamiques)
+            for q in cases:
+                self.assertTrue(p == q or abs(x - q[0]) + abs(z - q[2]) >= 2, (p, q))                     # chaque coffre se voit a part
+            self.assertRegex(F[mort], rf"setblock {ds.txt(p)} minecraft:chest\[facing=(north|south|east|west),type=single,waterlogged=true\]\n")
+            self.assertIn(f"setblock {ds.txt(p)} minecraft:water\n", F["station_reset"])
+            self.assertEqual(sum(f"setblock {ds.txt(p)} minecraft:chest" in t for t in F.values()), 1)    # ils n'apparaissent qu'a la mort
+        return cases
+
+    def test_la_mort_du_scaphandrier_fait_apparaitre_trois_coffres(self):
+        C = INFOS2["c"]
+        for x, y, z in self.verifier_les_coffres("c", 3, "station_c_boss_mort"):
+            self.assertEqual(y, C["grilles"][0] + 1)                                                    # sur la grille de sa salle
+            self.assertLess(math.hypot(x - C["puits"][0], z - C["puits"][1]), C["rayon"] - 1)
+            self.assertNotIn((x, y - 1, z), C["tartres"][1])                                            # pas sur la trappe
+
+    def test_la_mort_du_leviathan_fait_apparaitre_six_coffres(self):
+        R = INFOS2["r"]
+        for x, y, z in self.verifier_les_coffres("r", 6, "station_boss_vaincu"):
+            self.assertEqual(y, 1)                                                                      # au fond du Reservoir
+            self.assertTrue(4 <= math.hypot(x - R["centre"][0], z - R["centre"][1]) <= 8, (x, z))        # autour du centre, hors de la colonne du tourbillon
 
     def test_le_leviathan_n_est_pas_compte_mort_quand_le_reservoir_est_vide_de_joueurs(self):
         ligne = [l for l in lignes("station_tick") if l.endswith("run function atelier:station_boss_vaincu")]
