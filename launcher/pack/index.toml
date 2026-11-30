@@ -316,11 +316,6 @@ hash = "ecab326cf2a52724d694a3d401b969269ee380a1a74a586fbbf3c4aed1686a3e"
 metafile = true
 
 [[files]]
-file = "mods/team-capes.pw.toml"
-hash = "5bec6211fcc45414967f77867d85a7ffeba4476f060afcbbd482063549ca37e1"
-metafile = true
-
-[[files]]
 file = "mods/towntalk.pw.toml"
 hash = "42b647175e5362b090f2d055436f56c7973c03c16ec2465b8bf42be04c4ee502"
 metafile = true
@@ -343,11 +338,6 @@ metafile = true
 [[files]]
 file = "mods/worldedit.pw.toml"
 hash = "f84a418c91257d22d665ad1bec0d63afe71e6afe54ba3a444f7065386a1f2616"
-metafile = true
-
-[[files]]
-file = "mods/xaeros-minimap.pw.toml"
-hash = "0218c7be7e654f52c8fd8a43623db12c04d808357c5789cb549c80a71cfc58af"
 metafile = true
 
 [[files]]

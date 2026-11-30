@@ -99,7 +99,7 @@ echo "eula=true" > eula.txt
 
 ## 5. Mods installés côté serveur (51)
 
-Ce sont les 56 mods du pack, moins les 4 mods client (Sodium, Iris Shaders, Team Capes, Enchantment Descriptions). Le shaderpack est exclu lui aussi. `packwiz-installer -s server` fait ce tri tout seul.
+Ce sont les 56 mods du pack, moins les 3 mods client (Sodium, Iris Shaders, Enchantment Descriptions). Le shaderpack est exclu lui aussi. `packwiz-installer -s server` fait ce tri tout seul.
 
 | Catégorie | Mods |
 |---|---|
@@ -107,7 +107,7 @@ Ce sont les 56 mods du pack, moins les 4 mods client (Sodium, Iris Shaders, Team
 | MineColonies (CurseForge) | MineColonies 1.1.1041, Structurize 1.0.793, BlockUI 1.0.205, Domum Ornamentum 1.0.223, Multi-Piston 1.2.58, TownTalk 1.2.0 |
 | Série RPG et combat | Wizards, Paladins & Priests, Rogues & Warriors, Archers, Arsenal, Jewelry, Runes, Elemental Wizards, Gazebos (serveur seul), Spell Engine, Spell Power Attributes, More RPG Library, Critical Strike, Better Combat, Ranged Weapon API, Shield API, Bundle API, Structure Pool API, AzureLib Armor, playerAnimator, Accessories, oωo (owo-lib) |
 | Contenu | Create 6.0.8, Sophisticated Backpacks, Sophisticated Core, Simple Planes, Small Ships, What Are They Up To (Watut), CoroUtil, Tree Harvester (serveur seul), Collective |
-| Monde et carte | Distant Horizons 2.4.5, Xaero's Minimap, Xaero's World Map (partage du world-ID) |
+| Monde et carte | Distant Horizons 2.4.5, Xaero's World Map (partage du world-ID) |
 | Outils et techniques | WorldEdit, Simple Voice Chat, JEI, AppleSkin (synchro de la saturation), Lithium, Forgified Fabric API, Architectury API, Cloth Config API, Bookshelf, Prickle |
 
 Total : 1 + 6 + 22 + 9 + 3 + 10 = **51 mods serveur**, Gazebos et Tree Harvester compris (56 mods dans le pack, moins 4 mods client).
