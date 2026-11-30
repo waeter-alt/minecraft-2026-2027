@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "donjon:block/station/echelle_station"
+    },
+    "facing=east": {
+      "model": "donjon:block/station/echelle_station",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "donjon:block/station/echelle_station",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "donjon:block/station/echelle_station",
+      "y": 270
+    }
+  }
+}
