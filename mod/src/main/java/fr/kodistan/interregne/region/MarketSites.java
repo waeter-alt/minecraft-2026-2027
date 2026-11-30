@@ -20,6 +20,22 @@ public final class MarketSites extends SavedData
     private static final String NAME = "interregne_market_sites";
 
     private final Set<Long> sites = new LinkedHashSet<>();
+    /** The world already got its first market ({@code ImperialMarketSeed}): one an Intendant removes stays removed. */
+    private boolean seeded;
+
+    public boolean seeded()
+    {
+        return seeded;
+    }
+
+    public void markSeeded()
+    {
+        if (!seeded)
+        {
+            seeded = true;
+            setDirty();
+        }
+    }
 
     public static MarketSites get(final MinecraftServer server)
     {
@@ -56,6 +72,7 @@ public final class MarketSites extends SavedData
     public CompoundTag save(final CompoundTag tag, final HolderLookup.Provider provider)
     {
         tag.putLongArray("sites", sites.stream().mapToLong(Long::longValue).toArray());
+        tag.putBoolean("seeded", seeded);
         return tag;
     }
 
@@ -66,6 +83,7 @@ public final class MarketSites extends SavedData
         {
             data.sites.add(packed);
         }
+        data.seeded = tag.getBoolean("seeded");
         return data;
     }
 }

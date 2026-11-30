@@ -43,6 +43,9 @@ public final class ImperialRoutes extends SavedData
     /** Routes being studied or built: one site at a time per colony and destination. Not saved: a restart drops the site, the money is not given back. */
     private static final Set<String> BUILDING = new HashSet<>();
 
+    /** Roads whose last study found no way, so the Relais says why it stays closed. Not saved: a restart only forgets the warning. */
+    private static final Set<String> FAILED = new HashSet<>();
+
     private record Route(int colony, long market, long[] path)
     {
     }
@@ -85,6 +88,12 @@ public final class ImperialRoutes extends SavedData
         return BUILDING.contains(key(colony, market));
     }
 
+    /** Whether the last attempt at this road found no way (its price was given back). */
+    public static boolean failed(final int colony, final BlockPos market)
+    {
+        return FAILED.contains(key(colony, market));
+    }
+
     /**
      * Records a finished road.
      */
@@ -118,9 +127,11 @@ public final class ImperialRoutes extends SavedData
         final long cost = Config.IMPERIAL_ROAD_COST.get();
         if (!RegionalTreasury.get(server).spend(colony, cost))
         {
-            return "Il faut " + cost + " au trésor régional pour ouvrir la route impériale.";
+            return "Il faut " + cost + " couronnes au trésor régional pour ouvrir la route impériale (il y en a "
+                     + RegionalTreasury.get(server).balance(colony) + ").";
         }
         BUILDING.add(key(colony.getID(), market));
+        FAILED.remove(key(colony.getID(), market));
         return null;
     }
 
@@ -130,6 +141,7 @@ public final class ImperialRoutes extends SavedData
     public void abandon(final MinecraftServer server, final IColony colony, final BlockPos market)
     {
         BUILDING.remove(key(colony.getID(), market));
+        FAILED.add(key(colony.getID(), market));
         RegionalTreasury.get(server).credit(colony, Config.IMPERIAL_ROAD_COST.get());
     }
 
@@ -146,14 +158,22 @@ public final class ImperialRoutes extends SavedData
         {
             return "Il faut un Relais commercial construit.";
         }
+        return open(level, colony, market, RouteEnds.of(level, colony, colony.getCenter(), market), RouteEnds.of(level, null, market, colony.getCenter()));
+    }
+
+    /**
+     * Same once the Relais is known to stand, between two ends already worked out (the GameTests give their own, having
+     * no real colony).
+     */
+    @Nullable
+    public String open(final ServerLevel level, final IColony colony, final BlockPos market, final RouteEnds.End endA, final RouteEnds.End endB)
+    {
         final String refusal = pay(level.getServer(), colony, market);
         if (refusal != null)
         {
             return refusal;
         }
         final int id = colony.getID();
-        final RouteEnds.End endA = RouteEnds.of(level, colony, colony.getCenter(), market);
-        final RouteEnds.End endB = RouteEnds.of(level, null, market, colony.getCenter());
         final boolean started = RoutePlanning.study(level, endA, endB, null, plan -> {
             if (plan == null)
             {
@@ -179,7 +199,7 @@ public final class ImperialRoutes extends SavedData
         if (!started)
         {
             fail(level, id, market);
-            return "Le Marché impérial est trop loin : aucune route possible.";
+            return "Le Marché impérial est trop loin (plus de " + RoutePlanning.MAX_DISTANCE + " blocs) : aucune route possible.";
         }
         return null;
     }
@@ -209,6 +229,7 @@ public final class ImperialRoutes extends SavedData
     public static void onServerStopping(final ServerStoppingEvent event)
     {
         BUILDING.clear();
+        FAILED.clear();
     }
 
     @Override

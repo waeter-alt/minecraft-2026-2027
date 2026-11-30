@@ -14,11 +14,18 @@ import java.util.List;
  * Server to client: every other colony of the dimension with the tie it has to {@code colony} (see
  * {@code Alliances.NONE/ALLIED/SENT/RECEIVED}), for the town hall's Diplomatie page. Also the guards {@code colony} can
  * send to war, the Influence a declaration costs, and the couronnes tribute a capitulation costs against what its treasury holds.
- * Aide de clan: the price of one soldier of a contingent and the most a contingent holds.
+ * Aide de clan: the price of one soldier of a contingent and the most a contingent holds. {@code roadCost}: what tracing the
+ * road to an ally costs the treasury (« Tracer la route »).
  */
 public record DiplomacySyncPayload(int colony, int legionAvailable, int archersAvailable, int warCost, long tribute, long treasury, long aidPrice, int aidMax,
-                                   List<Entry> entries) implements CustomPacketPayload
+                                   List<Entry> entries, long roadCost) implements CustomPacketPayload
 {
+    public DiplomacySyncPayload(final int colony, final int legionAvailable, final int archersAvailable, final int warCost, final long tribute, final long treasury,
+                                final long aidPrice, final int aidMax, final List<Entry> entries)
+    {
+        this(colony, legionAvailable, archersAvailable, warCost, tribute, treasury, aidPrice, aidMax, entries, 200L);
+    }
+
     public DiplomacySyncPayload(final int colony, final int legionAvailable, final int archersAvailable, final int warCost, final long tribute, final long treasury,
                                 final List<Entry> entries)
     {
@@ -29,6 +36,22 @@ public record DiplomacySyncPayload(int colony, int legionAvailable, int archersA
     public static final int ROAD_BUILDING = 1;
     public static final int ROAD_READY = 2;
     public static final int ROAD_IMPOSSIBLE = 3;
+    /** The road's way is being worked out (before its site starts). */
+    public static final int ROAD_STUDYING = 4;
+
+    /**
+     * What the Diplomatie tab shows of the road between two colonies. A site under way wins over a road already there
+     * (a war road turned trade road is laid again), and a failed attempt only shows while there is no road.
+     *
+     * @param studying its study is under way (the site has not started)
+     * @param building a study or a site is under way
+     * @param ready    a road joins the two
+     * @param why      why the last attempt failed, 0 when none did
+     */
+    public static int roadState(final boolean studying, final boolean building, final boolean ready, final int why)
+    {
+        return studying ? ROAD_STUDYING : building ? ROAD_BUILDING : ready ? ROAD_READY : why != 0 ? ROAD_IMPOSSIBLE : ROAD_NONE;
+    }
 
     public static final int CAMPAIGN_NONE = 0;
     public static final int CAMPAIGN_MARCHING = 1;
@@ -40,10 +63,20 @@ public record DiplomacySyncPayload(int colony, int legionAvailable, int archersA
      * {@code surrenderSeconds}: for an open war that colony wages on this one, the seconds before this one may demand its surrender
      * (see {@link #SURRENDER_NO}). {@code lockHolder} / {@code lockSeconds}: for an open war this colony wages on that one, the other colony
      * that has it reserved for its assaults and for how many seconds yet ({@code ""} and 0 when none).
+     * {@code roadLevel}: the level of the road joining the two when {@code roadState} is {@link #ROAD_READY}; {@code roadWhy}: when it is
+     * {@link #ROAD_IMPOSSIBLE}, why ({@code AllianceRoad.WHY_*}).
      */
     public record Entry(int id, String name, String owner, int citizens, int x, int z, int status, int noticeSeconds, int roadState, int campaign,
-                        int aidOut, int aidIn, int engagedOut, int engagedIn, int surrenderSeconds, String lockHolder, int lockSeconds)
+                        int aidOut, int aidIn, int engagedOut, int engagedIn, int surrenderSeconds, String lockHolder, int lockSeconds, int roadLevel, int roadWhy)
     {
+        public Entry(final int id, final String name, final String owner, final int citizens, final int x, final int z, final int status, final int noticeSeconds,
+                     final int roadState, final int campaign, final int aidOut, final int aidIn, final int engagedOut, final int engagedIn, final int surrenderSeconds,
+                     final String lockHolder, final int lockSeconds)
+        {
+            this(id, name, owner, citizens, x, z, status, noticeSeconds, roadState, campaign, aidOut, aidIn, engagedOut, engagedIn, surrenderSeconds, lockHolder,
+              lockSeconds, 1, 0);
+        }
+
         public Entry(final int id, final String name, final String owner, final int citizens, final int x, final int z, final int status, final int noticeSeconds,
                      final int roadState, final int campaign, final int aidOut, final int aidIn, final int engagedOut, final int engagedIn)
         {
@@ -91,7 +124,10 @@ public record DiplomacySyncPayload(int colony, int legionAvailable, int archersA
             ByteBufCodecs.INT.encode(buf, entry.surrenderSeconds());
             ByteBufCodecs.STRING_UTF8.encode(buf, entry.lockHolder());
             ByteBufCodecs.VAR_INT.encode(buf, entry.lockSeconds());
+            ByteBufCodecs.VAR_INT.encode(buf, entry.roadLevel());
+            ByteBufCodecs.VAR_INT.encode(buf, entry.roadWhy());
         }
+        ByteBufCodecs.VAR_LONG.encode(buf, payload.roadCost());
     }, buf -> {
         final int colony = ByteBufCodecs.VAR_INT.decode(buf);
         final int legion = ByteBufCodecs.VAR_INT.decode(buf);
@@ -109,9 +145,9 @@ public record DiplomacySyncPayload(int colony, int legionAvailable, int archersA
               ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.INT.decode(buf), ByteBufCodecs.INT.decode(buf), ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_INT.decode(buf),
               ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_INT.decode(buf),
               ByteBufCodecs.INT.decode(buf), ByteBufCodecs.INT.decode(buf), ByteBufCodecs.INT.decode(buf), ByteBufCodecs.STRING_UTF8.decode(buf),
-              ByteBufCodecs.VAR_INT.decode(buf)));
+              ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_INT.decode(buf)));
         }
-        return new DiplomacySyncPayload(colony, legion, archers, warCost, tribute, treasury, aidPrice, aidMax, entries);
+        return new DiplomacySyncPayload(colony, legion, archers, warCost, tribute, treasury, aidPrice, aidMax, entries, ByteBufCodecs.VAR_LONG.decode(buf));
     });
 
     @Override

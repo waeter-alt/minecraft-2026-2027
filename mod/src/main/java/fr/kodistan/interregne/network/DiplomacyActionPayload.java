@@ -32,6 +32,8 @@ public record DiplomacyActionPayload(int colony, int action, int target, int amo
     public static final int REFILL_AID = 10;
     /** The defender ends the war by demanding the attacker's surrender (see {@code WarRules#surrenderWait}). */
     public static final int DEMAND_SURRENDER = 11;
+    /** Pays to trace the trade road to an ally that has none (« Tracer la route », see {@code AllianceRoad#request}). */
+    public static final int TRACE_ROAD = 12;
 
     /** Packs an assault's troops into {@code amount}. */
     public static int troops(final int legionnaires, final int archers)

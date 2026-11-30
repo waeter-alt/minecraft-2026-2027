@@ -47,12 +47,15 @@ Toutes les commandes se lancent depuis `mod/`, en **Git Bash** (pas PowerShell).
 ## 2. GameTests : la logique serveur
 
 ```bash
+rm -rf run/world
 ./gradlew runGameTestServer > run/gametest.log 2>&1
 grep -a -E "GAME TESTS COMPLETE|tests failed|failed at" run/gametest.log
 ```
 
+- `rm -rf run/world` d'abord : le serveur de test **garde son monde** d'un lancement à l'autre, et des tests qui réutilisent les mêmes numéros de colonie (`ImperialTradeTests`) échouent au second lancement à cause des trésors restés du premier.
 - Tests dans `dev/gametest/EconomyTests`, structure vide `data/interregne/structure/empty.nbt`.
-- Il n'y a **aucune colonie** sur ce serveur : pour tout ce qui en demande une, utilise un scénario (section 4).
+- Il n'y a **aucune colonie** sur ce serveur : pour tout ce qui en demande une, utilise un scénario (section 4), ou une colonie de remplacement (un `Proxy` d'`IColony` qui ne connaît que son numéro, sa dimension, son nom et son centre, voir `ImperialTradeTests`).
+- Une vraie route se trace et se construit en GameTest : `RouteButtonTests` (« Tracer la route » entre deux alliés, et route impériale vers le Marché posé sur un monde neuf). Le monde de test est un vide où chaque test est enfermé dans des barrières : le test pose son propre sol de pierre et retire ses barrières, sinon l'étude ne trouve aucun tracé. Chacun a son `batch` pour tourner seul.
 - Joueur de test : `FakePlayerFactory`, **pas** `makeMockServerPlayerInLevel` (nos paquets de synchronisation à la connexion le font planter).
 
 ## 3. UiShot : les écrans photographiés automatiquement
@@ -164,7 +167,9 @@ Pour tester contrats et caravanes sans client, sur un serveur de test (`./gradle
 /commerce empire 1 vendre bois 20   # une caravane de 20 caisses part vendre à l'Empire (route ouverte et Relais exigés)
 ```
 
-Vente à l'Empire : les `ImperialTradeTests` (GameTests) couvrent la route payée par le trésor (et refusée sans fonds, remboursée si elle échoue), la caravane payée au prix du stock à l'arrivée et non au départ, son arrivée par le tick, son pillage, et la Lenteur selon le nombre de caisses (plafonnée). Une vraie route ne se teste qu'en jeu : `/commerce relais 1 1`, `/commerce tresor 1 1000`, un bloc `marche_imperial` posé, puis `/commerce empire 1 route` ; la route se construit seule et une caravane peut ensuite partir. UiShot : `screen=block:relais-empire-ferme` (et `-pauvre`, `-ouvert`, `-chantier`, `-aucun`) et `screen=hud-caisses`.
+Vente à l'Empire : les `ImperialTradeTests` (GameTests) couvrent la route payée par le trésor (et refusée sans fonds, remboursée si elle échoue), la caravane payée au prix du stock à l'arrivée et non au départ, son arrivée par le tick, son pillage, et la Lenteur selon le nombre de caisses (plafonnée). Le tracé et la construction d'une vraie route sont couverts par `RouteButtonTests` (section 2) ; en jeu : `/commerce relais 1 1`, `/commerce tresor 1 1000` (le Marché impérial est posé tout seul au premier démarrage du monde), puis `/commerce empire 1 route` ; la route se construit seule et une caravane peut ensuite partir. UiShot : `screen=block:relais-empire-ferme` (et `-pauvre`, `-ouvert`, `-chantier`, `-echec`, `-loin`, `-aucun`) et `screen=hud-caisses`.
+
+Route entre alliés (onglet Diplomatie) : UiShot `screen=hub:diplomacy` avec `only=hub-diplomacy-road-todo,hub-diplomacy-road-todo-short,hub-diplomacy-road-done` (« Tracer la route » payable puis trop cher, étude, chantier ; route de niveau 3, « Réessayer » après un échec, allié trop loin). Prix : `allianceRoadCost` (200), la route posée à la signature de l'alliance reste gratuite.
 
 Une caravane parcourt la route à `caravanBlocksPerSecond` (3 par défaut). Sans joueur à moins de `caravanShowDistance` blocs, elle n'avance que sur le papier ; l'animal n'apparaît que près d'un joueur (couvert par `CommerceTests`, lancés avec `runGameTestServer`). `/diplomatie rompre 1 2` pendant le trajet rend les caisses au vendeur et le prix à l'acheteur.
 

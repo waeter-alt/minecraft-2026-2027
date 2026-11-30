@@ -179,29 +179,14 @@ public final class CommerceCommands
     }
 
     /**
-     * Sets a Marché impérial: at the given position, or on the ground a few blocks east of the world spawn (so it works from rcon, which has no player).
-     * The block registers itself in {@link MarketSites} when placed.
+     * Sets another Marché impérial (the server sets the world's first one by itself, see {@link ImperialMarketSeed}): at
+     * the given position, or on the ground a few blocks east of the world spawn (so it works from rcon, which has no player).
      */
     private static int placeMarket(final CommandContext<CommandSourceStack> ctx, @org.jetbrains.annotations.Nullable final BlockPos given)
     {
         final ServerLevel level = ctx.getSource().getServer().overworld();
-        final BlockPos target;
-        if (given == null)
-        {
-            final BlockPos spawn = level.getSharedSpawnPos();
-            // Outside spawn protection: there a non-op player's right-click on the block never reaches it.
-            final int x = spawn.getX() + ctx.getSource().getServer().getSpawnProtectionRadius() + 4;
-            final int z = spawn.getZ();
-            level.getChunk(x >> 4, z >> 4);
-            target = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
-        }
-        else
-        {
-            level.getChunk(given.getX() >> 4, given.getZ() >> 4);
-            target = given;
-        }
-        level.setBlock(target, fr.kodistan.interregne.region.Crates.MARCHE.get().defaultBlockState(), 3);
-        fr.kodistan.interregne.region.MarketSites.get(ctx.getSource().getServer()).add(target.immutable());
+        final BlockPos target = given != null ? given : ImperialMarketSeed.spot(level, ctx.getSource().getServer().getSpawnProtectionRadius());
+        ImperialMarketSeed.place(level, target);
         return say(ctx, "Marché impérial posé en " + target.toShortString() + ".");
     }
 

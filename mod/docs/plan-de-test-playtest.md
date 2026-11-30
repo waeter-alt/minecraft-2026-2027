@@ -15,12 +15,12 @@ Cocher `[x]` quand c'est bon, noter ce qui cloche à côté (message exact, capt
 
 ## 0 bis. Préparer le monde (serveur neuf)
 
-Sur un monde neuf, aucun Marché impérial n'existe : sans lui, pas de caisses de pierre (l'Hôtel de ville niveau 2 en exige) ni de route impériale. En op ou en rcon, une fois le monde créé :
+**Plus de commande à taper pour le Marché impérial** : au premier démarrage d'un monde, le serveur le pose tout seul sur le sol, juste après la protection du spawn, à l'est (sur la première colonne de terre ferme, ni eau ni arbre). Une seule fois par monde : s'il est retiré ou déplacé par un Intendant, il n'est pas reposé. Un monde qui en avait déjà un (posé à la main) n'en reçoit pas d'autre. Le journal du serveur l'annonce : `First Marché impérial of this world set at x, y, z`.
 
-1. `/commerce empire poser` : pose le Marché impérial sur le sol à 6 blocs à l'est du spawn du monde (ou `/commerce empire poser <x> <y> <z>` pour une position précise). Le bloc s'enregistre tout seul comme destination des caravanes. Il est incassable (admin).
-2. `/commerce empire marches` : vérifie qu'il est connu (coordonnées et distance).
-3. Chaque joueur a besoin de Couronnes (`/couronnes frapper`) : l'achat se fait en cliquant droit sur le bloc (aucun droit op requis, aucune colonie requise). Prix de base 60 Couronnes la caisse, stock de départ 32 par type (`/regions stock pierre <n>` pour le changer, `/regions` pour voir prix et stock).
-4. Route impériale (optionnelle, pour vendre à l'Empire) : le Relais commercial de la colonie doit être construit et son trésor avoir 400 Couronnes (`/commerce tresor <colonie> 400`), puis bouton du Relais ou `/commerce empire <colonie> route`.
+1. `/commerce empire marches` (op, facultatif) : vérifie qu'il est connu (coordonnées et distance). Pour en poser un autre : `/commerce empire poser [<x> <y> <z>]`. Il est incassable (admin).
+2. Chaque joueur a besoin de Couronnes (`/couronnes frapper`) : l'achat se fait en cliquant droit sur le bloc (aucun droit op requis, aucune colonie requise). Prix de base 60 Couronnes la caisse, stock de départ 32 par type (`/regions stock pierre <n>` pour le changer, `/regions` pour voir prix et stock).
+3. Route impériale (optionnelle, pour vendre à l'Empire) : le Relais commercial de la colonie doit être construit et son trésor avoir 400 Couronnes, puis bouton « Ouvrir la route impériale » de l'onglet Empire du Relais. Si elle est impossible, le Relais dit pourquoi (trésor insuffisant, marché trop loin, aucun tracé trouvé, aucun marché).
+4. Route entre deux colonies alliées : tracée toute seule et gratuitement à la signature de l'alliance. Si elle a échoué, bouton « Tracer la route » (200 Couronnes du trésor, rendues si aucun tracé n'est possible) sur la ligne de l'allié, onglet Diplomatie de l'hôtel de ville. La même ligne montre l'étude, le chantier, puis le niveau de la route.
 
 ## 1. Diplomatie (PR #35)
 
@@ -79,6 +79,7 @@ Prérequis : colonies alliées et reliées, Relais construit (niveau ≥ 1) dans
 
 ## 6. Routes : amélioration (PR #36)
 
+- [ ] **F0 Obtenir le poste en survie** : recette lanterne / panneau / barrière (en colonne, dans cet ordre), objet « Poste commercial » dans l'onglet créatif « commerce ». En survie, un poste loin de toute route de la colonie dit d'utiliser « Tracer la route » (Diplomatie) ; il ne trace plus de route lui-même (seul un joueur créatif le peut encore, pour tester le tracé).
 - [ ] **F1 Écran** : clic sur un Poste commercial dont la route est à améliorer ouvre l'écran « Route » (niveau, les cinq niveaux, prix du prochain). Poste trop loin de la route (> 16 blocs) : pas d'écran ; > 12 blocs du poste : la requête est ignorée.
 - [ ] **F2 Bouton** : « Améliorer au niveau N · prix » paie (trésor puis bourse) et lance les travaux ; grisé avec le manque en rouge si trop cher ; grisé pendant les travaux ; l'écran se met à jour à la fin. Sneak + clic = raccourci direct.
 - [ ] **F3 Créatif** : gratuit pour un joueur créatif.
