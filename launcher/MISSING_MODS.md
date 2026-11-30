@@ -61,6 +61,6 @@ Ces jars 2025 venaient de CurseForge. Modrinth publie **la même version**, avec
 ## 4. Côtés (`side`) choisis
 
 - La valeur par défaut vient des champs `client_side` / `server_side` de Modrinth, puis elle est corrigée par les dépendances réelles.
-- **Client uniquement :** Sodium, Iris, Team Capes, Enchantment Descriptions et le shaderpack.
+- **Client uniquement :** Sodium, Iris, Enchantment Descriptions et le shaderpack.
 - **Serveur uniquement :** Gazebos et Tree Harvester (côté client « unsupported » sur Modrinth).
-- **Tout le reste est `both`.** Structure Pool API est marqué « serveur » sur Modrinth, mais Wizards, Paladins, Rogues, Archers et Jewelry l'exigent aussi côté client. Xaero's, AppleSkin, JEI, Lithium et Simple Voice Chat ont une partie serveur utile.
+- **Tout le reste est `both`.** Structure Pool API est marqué « serveur » sur Modrinth, mais Wizards, Paladins, Rogues, Archers et Jewelry l'exigent aussi côté client. Xaero's World Map, AppleSkin, JEI, Lithium et Simple Voice Chat ont une partie serveur utile.
