@@ -1,16 +1,11 @@
 package fr.kodistan.interregne.world;
 
-import fr.kodistan.interregne.InterregneMod;
-import fr.kodistan.interregne.walls.Terrain;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.level.BlockEvent;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -20,11 +15,11 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Breaking any part of a natural tree's trunk fells the whole tree — by hand, by axe, in creative, or when our own
- * route terraforming (see routes.RouteBuilder) clears a log directly with setBlock. Independent of the Fell mod (which
- * only fells for an axe actually mining in survival): this covers every way a trunk block can go.
+ * What a tree's trunk and crown are made of, for the route builder's terraforming (see routes.RouteBuilder), which
+ * clears whole trees at once. This deliberately listens to no player event: a player breaking one log breaks one log,
+ * and an axe mod (Tree Harvester) fells the tree properly, with every log dropped. A handler here once felled the
+ * tree with destroyBlock(pos, false), which drops nothing: the player got a single log out of a whole tree.
  */
-@EventBusSubscriber(modid = InterregneMod.MODID)
 public final class TreeFelling
 {
     private static final int MAX_LOGS = 48;
@@ -34,41 +29,6 @@ public final class TreeFelling
 
     private TreeFelling()
     {
-    }
-
-    @SubscribeEvent
-    public static void onBreak(final BlockEvent.BreakEvent event)
-    {
-        if (!(event.getLevel() instanceof ServerLevel level) || !event.getState().is(BlockTags.LOGS)
-              || !Terrain.treeLog(level, event.getPos()))
-        {
-            return;
-        }
-        fell(level, event.getPos());
-    }
-
-    /**
-     * Removes every log connected to the broken one (trunk and branches) and every leaf left with no tree to hang
-     * from, except the block that was already being broken — vanilla finishes that one itself.
-     */
-    private static void fell(final ServerLevel level, final BlockPos origin)
-    {
-        final Set<Long> logs = new HashSet<>();
-        final Set<Long> leaves = new HashSet<>();
-        trunk(level, origin, logs);
-        orphans(level, logs, leaves);
-        for (final long packed : logs)
-        {
-            final BlockPos pos = BlockPos.of(packed);
-            if (!pos.equals(origin))
-            {
-                level.destroyBlock(pos, false);
-            }
-        }
-        for (final long packed : leaves)
-        {
-            level.destroyBlock(BlockPos.of(packed), false);
-        }
     }
 
     /**

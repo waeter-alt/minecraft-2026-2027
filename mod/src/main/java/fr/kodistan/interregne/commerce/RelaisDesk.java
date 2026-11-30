@@ -52,7 +52,7 @@ public final class RelaisDesk
             case RelaisActionPayload.OPEN_ROUTE ->
             {
                 final BlockPos market = ImperialGate.find(player.server, colony, payload.contract());
-                notice = market == null ? "Aucun Marché impérial n'a été posé." : ImperialRoutes.get(player.server).open(player.serverLevel(), colony, market);
+                notice = market == null ? "Aucun Marché impérial dans ce monde : prévenez un Intendant." : ImperialRoutes.get(player.server).open(player.serverLevel(), colony, market);
             }
             case RelaisActionPayload.SELL_IMPERIAL ->
             {
@@ -106,7 +106,9 @@ public final class RelaisDesk
         for (final ImperialGate.Dock dock : ImperialGate.docks(server, colony.getCenter()))
         {
             final int state = routes.isOpen(colony.getID(), dock.pos()) ? RelaisStatePayload.Dock.OPEN
-                                : ImperialRoutes.isBuilding(colony.getID(), dock.pos()) ? RelaisStatePayload.Dock.BUILDING : RelaisStatePayload.Dock.CLOSED;
+                                : ImperialRoutes.isBuilding(colony.getID(), dock.pos()) ? RelaisStatePayload.Dock.BUILDING
+                                : dock.distance() > fr.kodistan.interregne.routes.RoutePlanning.MAX_DISTANCE ? RelaisStatePayload.Dock.TOO_FAR
+                                : ImperialRoutes.failed(colony.getID(), dock.pos()) ? RelaisStatePayload.Dock.FAILED : RelaisStatePayload.Dock.CLOSED;
             docks.add(new RelaisStatePayload.Dock(dock.pos().asLong(), dock.distance(), state));
         }
         final ImperialMarket market = ImperialMarket.get(server);

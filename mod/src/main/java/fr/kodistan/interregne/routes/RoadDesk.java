@@ -124,7 +124,7 @@ public final class RoadDesk
         final int from = registry.level(road);
         if (registry.war(road))
         {
-            return "Route de guerre : elle ne s'améliore pas. Une fois alliés, ouvrez une route commerciale au poste : elle la remplacera.";
+            return "Route de guerre : elle ne s'améliore pas. Une fois les deux colonies alliées, elle devient leur route commerciale et s'améliore ici.";
         }
         if (from >= RoadLevels.MAX)
         {

@@ -129,13 +129,13 @@ final class HubDiplomacyPage
         final boolean recall = (status == A_WAR_OUT || status == A_WAR_OUT_NOTICE) && campaign;
         // At war against us (notice or open): the tribute that ends it gets that second line.
         final boolean surrender = status == A_WAR_IN_NOTICE || status == A_WAR_IN;
-        // An ally: the contingent kept for it (Aide de clan) gets that second line.
+        // An ally: the contingent kept for it (Aide de clan) gets that second line, the trade road a third one.
         final boolean aid = status == A_ALLIED;
         // « Exiger la reddition » shares the line of « Capituler » when both fit, else it gets a line of its own
         final int surrenderRoom = width - 13;
         final int capitulateW = surrender ? capitulateWidth(sync, surrenderRoom, true) : 0;
         final boolean demandStacked = surrender && capitulateW + 4 + hub.font().width(DEMAND_SHORT) + 16 > surrenderRoom;
-        final int rowH = (launcher || recall || surrender || aid ? 26 + Ui.BUTTON_H + 4 : 26) + (demandStacked ? Ui.BUTTON_H + 4 : 0);
+        final int rowH = (launcher || recall || surrender || aid ? 26 + Ui.BUTTON_H + 4 : 26) + (demandStacked || aid ? Ui.BUTTON_H + 4 : 0);
         Ui.card(graphics, x, y, width, rowH, false, false, false);
         graphics.fill(x + 1, y + 1, x + 4, y + rowH - 1, war ? Palette.RED : switch (status)
         {
@@ -259,7 +259,8 @@ final class HubDiplomacyPage
             else if (attacker && entry.roadState() != fr.kodistan.interregne.network.DiplomacySyncPayload.ROAD_READY)
             {
                 // Road news replaces the longer sentence: both together get cut at GUI scale 4.
-                final String road = entry.roadState() == fr.kodistan.interregne.network.DiplomacySyncPayload.ROAD_BUILDING ? "route en chantier" : "sans route";
+                final String road = entry.roadState() == fr.kodistan.interregne.network.DiplomacySyncPayload.ROAD_BUILDING
+                                      || entry.roadState() == fr.kodistan.interregne.network.DiplomacySyncPayload.ROAD_STUDYING ? "route en chantier" : "sans route";
                 detail = notice ? "Ouverte dans " + left / 60 + ":" + String.format("%02d", left % 60) + " · " + road
                                 : "Ouverte · " + road;
             }
@@ -292,6 +293,7 @@ final class HubDiplomacyPage
         else if (aid)
         {
             aidLine(graphics, mouseX, mouseY, x + 9, x + width - 4, y + 26, sync, entry, mayAct);
+            roadLine(graphics, mouseX, mouseY, x + 9, x + width - 4, y + 26 + Ui.BUTTON_H + 4, sync, entry, mayAct);
         }
         return y + rowH + 2;
     }
@@ -339,6 +341,129 @@ final class HubDiplomacyPage
                             : "Votre contingent pour " + entry.name() + " : " + entry.aidOut() + "/" + max + " soldats, qui apparaissent chez elle au premier assaut qu'elle subit. Vos propres troupes ne bougent pas.")
                        + (theirsHere ? " Ses renforts chez vous : " + theirs + " debout." : theirs > 0 ? " Renforts qu'elle garde pour vous : " + theirs + "." : "");
         }
+    }
+
+    /**
+     * The trade road to an ally, on its row: its level once built, the study or the site under way, or « Tracer la route »
+     * with the price inside when there is none (« Réessayer » after a failed attempt, nothing when the ally is out of reach).
+     * The wording shrinks to fit beside the button, the hover says it all.
+     */
+    private void roadLine(final GuiGraphics graphics, final int mouseX, final int mouseY, final int left, final int right, final int y,
+      final fr.kodistan.interregne.network.DiplomacySyncPayload sync, final fr.kodistan.interregne.network.DiplomacySyncPayload.Entry entry, final boolean mayAct)
+    {
+        final int state = entry.roadState();
+        final boolean tooFar = state == fr.kodistan.interregne.network.DiplomacySyncPayload.ROAD_IMPOSSIBLE
+                                 && entry.roadWhy() == fr.kodistan.interregne.routes.AllianceRoad.WHY_TOO_FAR;
+        final boolean retry = state == fr.kodistan.interregne.network.DiplomacySyncPayload.ROAD_IMPOSSIBLE && !tooFar;
+        int buttonX = right;
+        if (state == fr.kodistan.interregne.network.DiplomacySyncPayload.ROAD_NONE || retry)
+        {
+            buttonX = traceButton(graphics, mouseX, mouseY, right, y, right - left, retry, sync.roadCost(), sync.treasury(), mayAct, entry);
+        }
+        final String[] wordings;
+        final int color;
+        final String hint;
+        switch (state)
+        {
+            case fr.kodistan.interregne.network.DiplomacySyncPayload.ROAD_READY ->
+            {
+                wordings = new String[] {"Route commerciale niveau " + entry.roadLevel(), "Route niveau " + entry.roadLevel(), "Route niv. " + entry.roadLevel(),
+                                         "Niv. " + entry.roadLevel()};
+                color = Palette.GREEN;
+                hint = "Route commerciale de niveau " + entry.roadLevel() + " jusqu'à " + entry.name()
+                         + " : vos contrats passent par elle. Pour l'améliorer, posez un Poste commercial à côté d'elle et cliquez-le.";
+            }
+            case fr.kodistan.interregne.network.DiplomacySyncPayload.ROAD_STUDYING ->
+            {
+                wordings = new String[] {"Route : étude du tracé…", "Étude du tracé…", "Étude…"};
+                color = Palette.AMBER_TEXT;
+                hint = "Le tracé de la route jusqu'à " + entry.name() + " est à l'étude : le chantier démarre tout seul ensuite.";
+            }
+            case fr.kodistan.interregne.network.DiplomacySyncPayload.ROAD_BUILDING ->
+            {
+                wordings = new String[] {"Route en chantier", "Chantier"};
+                color = Palette.AMBER_TEXT;
+                hint = "La route jusqu'à " + entry.name() + " se construit : vos contrats pourront partir dès qu'elle sera achevée.";
+            }
+            case fr.kodistan.interregne.network.DiplomacySyncPayload.ROAD_IMPOSSIBLE ->
+            {
+                wordings = tooFar ? new String[] {"Route impossible : trop loin", "Trop loin pour une route", "Trop loin"}
+                                  : new String[] {"Route impossible : aucun tracé", "Aucun tracé trouvé", "Sans tracé"};
+                color = Palette.RED;
+                hint = tooFar ? entry.name() + " est trop loin : une route ne dépasse pas " + fr.kodistan.interregne.routes.RoutePlanning.MAX_DISTANCE
+                                  + " blocs à vol d'oiseau. Pas de contrats commerciaux avec elle."
+                              : "Aucun tracé n'a été trouvé jusqu'à " + entry.name() + " (relief, eau, autres colonies sur le chemin). Vous pouvez réessayer : "
+                                  + "le prix est rendu si la route reste impossible.";
+            }
+            default ->
+            {
+                wordings = new String[] {"Sans route : pas de contrats", "Sans route"};
+                color = Palette.MUTED;
+                hint = "Aucune route ne vous relie à " + entry.name() + " : le Relais commercial ne peut pas lui envoyer de contrats tant qu'elle n'est pas tracée.";
+            }
+        }
+        final int room = buttonX - left - 6;
+        String text = wordings[wordings.length - 1];
+        for (final String wording : wordings)
+        {
+            if (hub.font().width(wording) <= room)
+            {
+                text = wording;
+                break;
+            }
+        }
+        final String shown = Ui.fit(hub.font(), text, room);
+        graphics.drawString(hub.font(), shown, left, y + (Ui.BUTTON_H - 8) / 2, color, false);
+        if (Ui.inside(mouseX, mouseY, left, y, Math.min(room, hub.font().width(shown)), Ui.BUTTON_H))
+        {
+            hub.hint = hint;
+        }
+    }
+
+    /**
+     * « Tracer la route » (« Réessayer » after a failed attempt) with the price inside, right-aligned and ending at
+     * {@code right}: green when the regional treasury pays it, grey with have/cost in red when not. Returns its left edge.
+     */
+    private int traceButton(final GuiGraphics graphics, final int mouseX, final int mouseY, final int right, final int y, final int room, final boolean retry,
+      final long cost, final long money, final boolean mayAct, final fr.kodistan.interregne.network.DiplomacySyncPayload.Entry entry)
+    {
+        final boolean payable = mayAct && money >= cost;
+        final Component price = Component.literal(money >= cost ? fr.kodistan.interregne.economy.Wallet.format(cost)
+                                                                : fr.kodistan.interregne.economy.Wallet.format(money) + "/" + fr.kodistan.interregne.economy.Wallet.format(cost))
+                                  .withStyle(ChatFormatting.BOLD);
+        final int priceW = ColonyHubScreen.PRICE_ICON + 3 + hub.font().width(price);
+        // The full verb leaves room for the road's state on its left; the short one is for narrow rows
+        Component verb = Component.literal(retry ? "Réessayer" : "Tracer la route").withStyle(ChatFormatting.BOLD);
+        if (hub.font().width(verb) + 10 + priceW + 16 > room / 2)
+        {
+            verb = Component.literal(retry ? "Réessayer" : "Tracer").withStyle(ChatFormatting.BOLD);
+        }
+        final int w = Math.min(room, hub.font().width(verb) + 10 + priceW + 16);
+        final int x = right - w;
+        final int h = Ui.BUTTON_H;
+        final boolean over = Ui.inside(mouseX, mouseY, x, y, w, h);
+        Ui.plate(graphics, x, y, x + w, y + h, payable ? (over ? Palette.GREEN_HOVER : Palette.GREEN) : Palette.PAPER_DARK, Palette.EDGE,
+          payable ? Palette.GREEN_LIGHT : Palette.PAPER_DARK);
+        final int textY = y + (h - 8) / 2;
+        int cx = x + (w - (hub.font().width(verb) + 10 + priceW)) / 2;
+        graphics.drawString(hub.font(), verb, cx, textY, payable ? Palette.GREEN_TEXT : Palette.MUTED, false);
+        cx += hub.font().width(verb) + 10;
+        Ui.coinTight(graphics, cx, y + (h - ColonyHubScreen.PRICE_ICON) / 2, ColonyHubScreen.PRICE_ICON);
+        graphics.drawString(hub.font(), price, cx + ColonyHubScreen.PRICE_ICON + 3, textY, money >= cost ? (payable ? Palette.GREEN_TEXT : Palette.INK) : Palette.RED, false);
+        if (payable)
+        {
+            final int mine = hub.colony.getID();
+            final int id = entry.id();
+            hub.addHit(x, y, w, h, () -> ClientDiplomacy.act(mine, DiplomacyActionPayload.TRACE_ROAD, id));
+        }
+        if (over)
+        {
+            hub.hint = money < cost ? "Il manque " + fr.kodistan.interregne.economy.Wallet.format(cost - money) + " Couronnes au trésor régional pour tracer la route."
+                     : !mayAct ? "Votre rang ne permet pas de tracer une route."
+                     : "Trace la route commerciale jusqu'à " + entry.name() + ", payée par le trésor régional : le prix est rendu si aucun tracé n'est possible. "
+                         + "L'étude puis le chantier se font tout seuls.";
+        }
+        return x;
     }
 
     /**

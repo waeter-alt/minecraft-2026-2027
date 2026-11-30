@@ -63,13 +63,17 @@ public record RelaisStatePayload(int colony, String colonyName, int level, int c
      *
      * @param pos      its packed position
      * @param distance blocks from the colony
-     * @param state    {@link #CLOSED}, {@link #BUILDING} or {@link #OPEN}
+     * @param state    {@link #CLOSED}, {@link #BUILDING}, {@link #OPEN}, {@link #FAILED} or {@link #TOO_FAR}
      */
     public record Dock(long pos, int distance, int state)
     {
         public static final int CLOSED = 0;
         public static final int BUILDING = 1;
         public static final int OPEN = 2;
+        /** Closed, and the last attempt found no way there (its price was given back): it may be tried again. */
+        public static final int FAILED = 3;
+        /** Further than a road may run: no road possible. */
+        public static final int TOO_FAR = 4;
     }
 
     public static final Type<RelaisStatePayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "relais_state"));

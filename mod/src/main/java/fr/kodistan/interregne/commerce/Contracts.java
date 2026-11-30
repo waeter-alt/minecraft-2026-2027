@@ -170,7 +170,7 @@ public final class Contracts extends SavedData
         }
         if (!mayTrade(server, seller.getID(), buyer.getID()))
         {
-            return "Il faut une alliance et une route entre les deux colonies.";
+            return "Il faut une alliance et une route entre les deux colonies (onglet Diplomatie de l'hôtel de ville).";
         }
         if (CrateStores.warehouse(buyer) == null)
         {
