@@ -63,6 +63,7 @@ public class InterregneMod
     {
         // Server config: lives in each world's serverconfig folder, so test and live worlds stay separate
         modContainer.registerConfig(ModConfig.Type.SERVER, Config.SPEC);
+        modContainer.registerConfig(ModConfig.Type.CLIENT, fr.kodistan.interregne.client.ClientConfig.SPEC);
         modEventBus.addListener(this::commonSetup);
         modEventBus.addListener(this::registerPayloads);
         Couronnes.register(modEventBus);
