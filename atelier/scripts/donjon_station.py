@@ -109,6 +109,9 @@ def fonctions(infos, decalages):
                             "scoreboard objectives add station dummy\nscoreboard objectives add cine dummy\nscoreboard objectives add cine_mode dummy\n"
                             "execute unless score #t cine matches 0.. run scoreboard players set #t cine 0\ngamerule doMobSpawning false\n"
                             "bossbar add atelier:station \"Station : pompes 0/3\"\nbossbar set atelier:station max 3\nbossbar set atelier:station color blue\nbossbar set atelier:station style notched_6\n"
+                            # le chrono des deux valves des Turbines : cache tant qu'aucune n'attend l'autre
+                            "bossbar add atelier:station_chrono \"Chrono\"\nbossbar set atelier:station_chrono max 100\nbossbar set atelier:station_chrono color red\n"
+                            "bossbar set atelier:station_chrono style notched_10\nbossbar set atelier:station_chrono visible false\n"
                             + "".join(f"execute unless score {v} station matches -2147483648.. run scoreboard players set {v} station 0\n"
                                       for v in station_logique.VARIABLES + ("#v1", "#v2", "#v3", "#temoins", "#emb", "#eau", "#tic", "#obj", "#vest", "#cape", "#sasp")))
     x0, x1, z0, z1 = infos["bassin50"]
