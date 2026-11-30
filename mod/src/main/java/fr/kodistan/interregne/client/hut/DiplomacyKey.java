@@ -17,12 +17,13 @@ import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 
 /**
- * The key that opens the player's colony hub on its Diplomacy tab from anywhere (K by default): an attacker far from
+ * The key that opens the player's colony hub on its Diplomacy tab from anywhere (G by default): an attacker far from
  * home can give up a war, a besieged defender can capitulate, without walking back to a building of their colony.
+ * Not K: that is the Skill Tree of the RPG mods (Puffish Skills).
  */
 public final class DiplomacyKey
 {
-    public static final KeyMapping MAPPING = new KeyMapping("key.interregne.diplomatie", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_K, "key.categories.interregne");
+    public static final KeyMapping MAPPING = new KeyMapping("key.interregne.diplomatie", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_G, "key.categories.interregne");
 
     private DiplomacyKey()
     {

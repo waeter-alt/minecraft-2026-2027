@@ -107,6 +107,7 @@ Le client ouvre le monde, affiche chaque écran demandé avec des données facti
 - `out/` est **vidé au début de chaque lancement** : copie ailleurs ce que tu veux garder avant de relancer.
 - Un client déjà lancé consomme `request.properties` tout de suite : écris le fichier avant de lancer le client, ou une fois que c'est bien le client qui doit le lire qui tourne.
 - Hover, clics et ressenti restent à tester à la main.
+- **Conflits de touches entre mods** : à chaque lancement le client écrit dans le log `[Touches] Conflit sur X : a et b` pour chaque paire de touches qui se marchent dessus (`KeyConflictCheck`), puis un récapitulatif `[Touches] n touche(s) configurable(s), m conflit(s)`. `grep -a "\[Touches\]" run/client-session.log` après l'ajout d'un mod ou d'une touche. Les cibles `hud` et `hud-war` montrent la pile d'aides de touches du bord droit (Diplomatie, Arbre de compétences).
 
 **Code** : `client/dev/UiShot` (déroulé), `UiScenarios` (cibles et données factices : **ajoute une cible pour chaque nouvel écran**), `DevOverrides` (valeurs factices), `LayoutProbe` + mixin `GuiGraphicsProbeMixin` (détection des débordements), `mixin/client/MouseHandlerMixin` (souris figée).
 

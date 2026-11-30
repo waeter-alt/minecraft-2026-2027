@@ -399,7 +399,7 @@ public final class Diplomacy
         {
             case Alliances.SENT ->
             {
-                toOther = colony.getName() + " vous propose une alliance. Répondez-lui depuis la Diplomatie (touche K).";
+                toOther = colony.getName() + " vous propose une alliance. Répondez-lui depuis la Diplomatie (touche G par défaut).";
                 toMe = null;
             }
             case Alliances.ALLIED ->
@@ -410,7 +410,7 @@ public final class Diplomacy
             case Alliances.WAR_OUT_NOTICE, Alliances.WAR_OUT ->
             {
                 final int minutes = (int) Math.ceil(Config.WAR_NOTICE_SECONDS.get() / 60.0);
-                toOther = "§c" + colony.getName() + " vous déclare la guerre§r : assauts possibles dans " + minutes + " min. Capituler : Diplomatie (touche K).";
+                toOther = "§c" + colony.getName() + " vous déclare la guerre§r : assauts possibles dans " + minutes + " min. Capituler : Diplomatie (touche G par défaut).";
                 toMe = "Guerre déclarée à " + other.getName() + " : assauts possibles dans " + minutes + " min.";
             }
             default ->
