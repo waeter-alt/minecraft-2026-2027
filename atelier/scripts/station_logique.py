@@ -434,7 +434,8 @@ def fonctions(infos, infos1, blocs, txt):
                                        f"playsound minecraft:block.amethyst_cluster.place master @a {txt(R['boss'])} 4 0.6"]) + "\n"
     f["station_boss_apparition"] = ("# [claude-build] Le Leviathan (mod grappin). A part : si l'entite manque, seule cette fonction est refusee au chargement.\n"
                                     f"summon donjon:leviathan {txt(R['boss'])} {{Tags:[\"station_boss\",\"station_emb\"],PersistenceRequired:1b}}\n")
-    tick.append("execute if score #boss station matches 1 unless entity @e[tag=station_boss] run function atelier:station_boss_vaincu")
+    # un joueur doit etre dans le Reservoir : quand il se decharge (tout le monde mort ou parti), le Leviathan est introuvable sans etre mort
+    tick.append(f"execute if score #boss station matches 1 positioned {coin} if entity @a[{sel}] unless entity @e[tag=station_boss] run function atelier:station_boss_vaincu")
     f["station_boss_vaincu"] = "\n".join([
         "# [claude-build] Le Leviathan est vaincu : l'Exutoire s'ouvre, un courant ascendant ramene a la surface.", "scoreboard players set #boss station 2", "kill @e[tag=station_cristal]",
         'title @a title {"text":"Le Léviathan est vaincu","color":"gold"}', "schedule function atelier:station_sortie_scene 60t"]) + "\n"

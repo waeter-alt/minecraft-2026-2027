@@ -384,6 +384,12 @@ class TestVannesEtBarrages(unittest.TestCase):
         for p in C["moteurs"].values():
             self.assertEqual(PARTS["station_c"][p][0], "create:creative_motor", p)           # les turbines tournent des le depart
 
+    def test_le_leviathan_n_est_pas_compte_mort_quand_le_reservoir_est_vide_de_joueurs(self):
+        ligne = [l for l in lignes("station_tick") if l.endswith("run function atelier:station_boss_vaincu")]
+        self.assertEqual(len(ligne), 1)
+        self.assertIn("if entity @a[dx=", ligne[0])                                                     # hors du Reservoir charge, le boss est introuvable sans etre mort
+        self.assertLess(ligne[0].index("if entity @a["), ligne[0].index("unless entity @e[tag=station_boss]"))
+
     def test_chaque_plaque_lestee_est_une_seule_plaque_que_seul_le_lest_enfonce(self):
         for k, cases in enumerate(INFOS2["b"]["plaques"], start=1):
             self.assertEqual(len(cases), 1)
