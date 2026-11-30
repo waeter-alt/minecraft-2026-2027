@@ -135,7 +135,8 @@ def main():
                     manque += 1
                     break
                 voulu = attendu.get(p, (attendu_terrain(y), ()))
-                if not meme(vu, voulu):
+                casse = voulu[0] == "donjon:planche_station" and vu[0] in ("minecraft:water", "minecraft:air")       # un barrage brise par la cape en jouant
+                if not meme(vu, voulu) and not casse:
                     nouvelles[p] = vu
     vitales = cases_vitales()                                                # un volant, un levier, un ancrage, le casier : on ne les retouche pas (le donjon en a besoin)
     for p in [p for p in nouvelles if p in vitales]:
