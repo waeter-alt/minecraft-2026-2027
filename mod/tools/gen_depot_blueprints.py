@@ -435,7 +435,7 @@ def build(level):
     sx, sy, sz = x1 - x0 + 1, y1 - y0 + 1, z1 - z0 + 1
     hx, hy, hz = -x0, -y0 + 1, -z0
     pal = R.Palette()
-    structure = [0] * (sx * sy * sz)
+    structure = R.empty_cells(pal, sx, sy, sz, hy)
     for (x, y, z), (name, props) in g.d.items():
         structure[((y - y0) * sz + (z - z0)) * sx + (x - x0)] = pal.get(name, props)
     packed = []

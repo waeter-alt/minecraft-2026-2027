@@ -235,11 +235,11 @@ public final class CatalogueIndex
     public static final String SHARED_PACK = "Couronne Vacante";
 
     /**
-     * Whether a pack is a style the player can choose, as opposed to {@link #SHARED_PACK}.
+     * Whether a pack is a style the player can choose, as opposed to {@link #SHARED_PACK} and the players' local scan packs.
      */
     public static boolean isStyle(final StructurePackMeta pack)
     {
-        return !pack.isDisabled() && !SHARED_PACK.equals(pack.getName());
+        return StylePacks.isOffered(pack);
     }
 
     private static List<Entry> build(final String pack, final HolderLookup.Provider provider)

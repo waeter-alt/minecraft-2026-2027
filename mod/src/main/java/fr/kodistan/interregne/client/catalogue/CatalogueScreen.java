@@ -104,6 +104,7 @@ public final class CatalogueScreen extends ParchmentScreen
     void reload()
     {
         StructurePacks.ensureSelectedPack();
+        StylePacks.ensureOfferedSelection();
         final StructurePackMeta pack = StructurePacks.getSelectedPack();
         loaded = false;
         loading = pack == null || minecraft.level == null ? CompletableFuture.completedFuture(List.of())

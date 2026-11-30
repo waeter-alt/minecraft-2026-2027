@@ -38,6 +38,10 @@ public final class WallPlanner
     private static double focusX;
     private static double focusY;
     private static double focusZ;
+    /**
+     * Lowest height the camera may take (NaN until the ground around it is known), see CameraHeight.
+     */
+    private static double cameraFloor = Double.NaN;
     private static float yaw;
     private static float pitch = 58;
     private static double distance = 48;
@@ -76,6 +80,7 @@ public final class WallPlanner
         focusX = x + 0.5;
         focusY = y;
         focusZ = z + 0.5;
+        cameraFloor = Double.NaN;
         yaw = startYaw;
         matrices = false;
         PROBES.clear();
@@ -115,7 +120,8 @@ public final class WallPlanner
         final double p = Math.toRadians(pitch);
         final double y = Math.toRadians(yaw);
         final double horizontal = Math.cos(p) * distance;
-        return new Vec3(focusX + Math.sin(y) * horizontal, focusY + Math.sin(p) * distance, focusZ - Math.cos(y) * horizontal);
+        return new Vec3(focusX + Math.sin(y) * horizontal, CameraHeight.cameraY(focusY + Math.sin(p) * distance, cameraFloor),
+          focusZ - Math.cos(y) * horizontal);
     }
 
     static void rotate(final double dYaw, final double dPitch)
@@ -136,7 +142,8 @@ public final class WallPlanner
 
     /**
      * Moves the focus on the ground plane: forward along the view, right across it. The focus stays within range of
-     * the anchor (the town hall) and its height eases toward the ground below.
+     * the anchor (the town hall). Its height follows the highest ground around it, rising fast and sinking slowly, and
+     * the camera keeps clear of the ground near it, so cliffs, ravines and hills never drag the view with them.
      */
     static void move(final double forward, final double right, final double anchorX, final double anchorZ, final double range, final double seconds)
     {
@@ -151,11 +158,15 @@ public final class WallPlanner
             focusX = anchorX + dx * range / far;
             focusZ = anchorZ + dz * range / far;
         }
-        final Terrain.Probe below = probe((int) Math.floor(focusX), (int) Math.floor(focusZ));
-        if (below.loaded())
-        {
-            focusY += (below.ground() + 1 - focusY) * Math.min(1, seconds * 4);
-        }
+        focusY = CameraHeight.follow(focusY, CameraHeight.focusTarget(WallPlanner::groundAt, focusX, focusZ), seconds);
+        final Vec3 camera = cameraPosition();
+        cameraFloor = CameraHeight.follow(cameraFloor, CameraHeight.cameraFloorTarget(WallPlanner::groundAt, camera.x, camera.z), seconds);
+    }
+
+    private static int groundAt(final int x, final int z)
+    {
+        final Terrain.Probe probe = probe(x, z);
+        return probe.loaded() ? probe.ground() : CameraHeight.NONE;
     }
 
     static Terrain.Probe probe(final int x, final int z)

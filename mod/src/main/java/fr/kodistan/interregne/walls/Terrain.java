@@ -2,7 +2,9 @@ package fr.kodistan.interregne.walls;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.LiquidBlock;
@@ -11,6 +13,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.neoforged.neoforge.common.Tags;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -69,7 +72,9 @@ public final class Terrain
         {
             pos.setY(y);
             final BlockState state = level.getBlockState(pos);
-            if (!clearable(level, pos, state) && (ignore == null || !ignore.test(state)))
+            // Kelp or seagrass reaching the surface is the water's own top: reading through it would sink the cell onto
+            // the seabed, a block under the water around it
+            if (submergedPlant(state) || !clearable(level, pos, state) && (ignore == null || !ignore.test(state)))
             {
                 break;
             }
@@ -77,8 +82,39 @@ public final class Terrain
         }
         pos.setY(y);
         final BlockState ground = level.getBlockState(pos);
-        final boolean water = ground.getBlock() instanceof LiquidBlock;
+        final boolean water = ground.getBlock() instanceof LiquidBlock || submergedPlant(ground);
         return new Probe(y, !water && !natural(ground), water, true);
+    }
+
+    /**
+     * A plant that grows under water, in the water block itself (kelp, seagrass, sea pickles, corals): not a liquid
+     * block, but the wall reads it as water.
+     */
+    public static boolean submergedPlant(final BlockState state)
+    {
+        return state.getFluidState().is(FluidTags.WATER)
+                 && (Plants.UNDERWATER.contains(state.getBlock()) || state.is(BlockTags.CORALS) || state.is(BlockTags.WALL_CORALS));
+    }
+
+    /**
+     * Plants and natural decor the wall clears (or reads through) by name. Held apart so the blocks are only looked up
+     * when first needed.
+     */
+    private static final class Plants
+    {
+        static final Set<Block> UNDERWATER = Set.of(Blocks.KELP, Blocks.KELP_PLANT, Blocks.SEAGRASS, Blocks.TALL_SEAGRASS, Blocks.SEA_PICKLE);
+
+        /**
+         * Crops that grow loose on natural ground (pumpkins and melons, hay bales left in the open), vines, small
+         * mushrooms and the other soft decor of caves and swamps, powder snow. Those that are not solid are never seen
+         * by the probe (the heightmap skips them) but are still cleared where the wall stands.
+         */
+        static final Set<Block> DECOR = Set.of(Blocks.PUMPKIN, Blocks.MELON, Blocks.HAY_BLOCK, Blocks.PUMPKIN_STEM, Blocks.ATTACHED_PUMPKIN_STEM,
+          Blocks.MELON_STEM, Blocks.ATTACHED_MELON_STEM, Blocks.LILY_PAD, Blocks.COCOA, Blocks.BROWN_MUSHROOM, Blocks.RED_MUSHROOM,
+          Blocks.POINTED_DRIPSTONE, Blocks.POWDER_SNOW, Blocks.MOSS_CARPET, Blocks.BIG_DRIPLEAF, Blocks.BIG_DRIPLEAF_STEM, Blocks.SMALL_DRIPLEAF,
+          Blocks.SPORE_BLOSSOM, Blocks.HANGING_ROOTS, Blocks.CAVE_VINES, Blocks.CAVE_VINES_PLANT, Blocks.WEEPING_VINES, Blocks.WEEPING_VINES_PLANT,
+          Blocks.TWISTING_VINES, Blocks.TWISTING_VINES_PLANT, Blocks.VINE, Blocks.GLOW_LICHEN, Blocks.FROGSPAWN, Blocks.TURTLE_EGG,
+          Blocks.BAMBOO_SAPLING, Blocks.AZALEA, Blocks.FLOWERING_AZALEA);
     }
 
     /**
@@ -92,7 +128,10 @@ public final class Terrain
                  || state.is(BlockTags.SNOW) || state.is(Tags.Blocks.ORES) || state.is(Tags.Blocks.GRAVELS)
                  || state.is(Tags.Blocks.SANDSTONE_BLOCKS) || state.is(Tags.Blocks.STONES)
                  || state.is(Blocks.CLAY) || state.is(Blocks.DIRT_PATH) || state.is(Blocks.CALCITE) || state.is(Blocks.DRIPSTONE_BLOCK)
-                 || state.is(Blocks.MAGMA_BLOCK) || state.is(Blocks.OBSIDIAN) || state.is(Blocks.BEDROCK);
+                 || state.is(Blocks.MAGMA_BLOCK) || state.is(Blocks.OBSIDIAN) || state.is(Blocks.BEDROCK)
+                 || state.is(Blocks.SUSPICIOUS_GRAVEL) || state.is(Blocks.SMOOTH_BASALT) || state.is(Blocks.MANGROVE_ROOTS)
+                 || state.is(BlockTags.CORAL_BLOCKS) || state.is(Blocks.AMETHYST_BLOCK) || state.is(Blocks.BUDDING_AMETHYST)
+                 || state.is(Blocks.SCULK);
     }
 
     /**
@@ -128,7 +167,9 @@ public final class Terrain
         return state.canBeReplaced() || state.is(BlockTags.FLOWERS) || state.is(BlockTags.SAPLINGS)
                  || state.is(Blocks.BAMBOO) || state.is(Blocks.SUGAR_CANE) || state.is(Blocks.CACTUS) || state.is(Blocks.SWEET_BERRY_BUSH)
                  || state.is(Blocks.BROWN_MUSHROOM_BLOCK) || state.is(Blocks.RED_MUSHROOM_BLOCK) || state.is(Blocks.MUSHROOM_STEM)
-                 || state.is(Blocks.BEE_NEST) || state.is(Blocks.SNOW);
+                 || state.is(Blocks.BEE_NEST) || state.is(Blocks.SNOW)
+                 || Plants.DECOR.contains(state.getBlock()) || Plants.UNDERWATER.contains(state.getBlock())
+                 || state.is(BlockTags.CORALS) || state.is(BlockTags.WALL_CORALS);
     }
 
     /**

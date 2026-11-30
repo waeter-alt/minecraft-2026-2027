@@ -911,6 +911,14 @@ def assert_access(g, label, must=()):
         raise SystemExit('%s: the hut %s, unreachable cells: %s' % (label, 'is reachable' if ok else 'CANNOT be reached from outside', missing))
 
 
+def empty_cells(pal, sx, sy, sz, hy):
+    """Cells nothing is set in. Under the hut's level they are structurize:blocksubstitution, which the placer leaves as
+    it finds it: with air there, posing the building dug the terrain around its floor (playtest 2026-11-29, the second
+    time). Above, air on purpose: it clears trees and hillsides out of the box, as the stock huts do."""
+    layer = sx * sz
+    return [pal.get('structurize:blocksubstitution', ())] * (layer * hy) + [pal.get(M + 'air', ())] * (layer * (sy - hy))
+
+
 def build(level):
     g = Grid()
     LEVELS[level](g)
@@ -922,7 +930,7 @@ def build(level):
     sx, sy, sz = x1 - x0 + 1, y1 - y0 + 1, z1 - z0 + 1
     hx, hy, hz = -x0, -y0 + 1, -z0
     pal = Palette()
-    structure = [0] * (sx * sy * sz)
+    structure = empty_cells(pal, sx, sy, sz, hy)
     for (x, y, z), (name, props) in g.d.items():
         structure[((y - y0) * sz + (z - z0)) * sx + (x - x0)] = pal.get(name, props)
     packed = []

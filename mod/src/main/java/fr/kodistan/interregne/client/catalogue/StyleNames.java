@@ -41,7 +41,7 @@ public final class StyleNames
           + "Un style urbain, fait pour les quartiers denses et les grands édifices.");
         put("Jungle Treehouse", "Cabanes de la jungle", "Vivez perché dans les grands arbres de la jungle (il faudra souvent les planter vous-même) "
           + "et reliez les bâtiments par des passerelles au-dessus de la canopée.");
-        put("Pagoda", "Pagode", "Bâtissez votre empire de pagodes et conquérez toutes les forêts de cerisiers que vous trouverez.");
+        put("Pagoda", "Japon médiéval", "Pagodes aux toits relevés et jardins de cerisiers : bâtissez votre domaine dans le Japon médiéval.");
         put("Cavern", "Caverne", "Plongez dans les profondeurs avec ce style aux modules imbriqués. Si vous aimez les Lego, Tetris et l'ordre, "
           + "il est fait pour vous.");
         put("Fortress", "Forteresse", "Le rêve de tout monarque : une capitale parfaite, propre et ordonnée, sans trou où tomber "

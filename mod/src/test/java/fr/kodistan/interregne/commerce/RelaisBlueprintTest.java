@@ -1,5 +1,6 @@
 package fr.kodistan.interregne.commerce;
 
+import com.ldtteam.structurize.blocks.ModBlocks;
 import com.ldtteam.structurize.blueprints.v1.Blueprint;
 import com.ldtteam.structurize.blueprints.v1.BlueprintUtil;
 import net.minecraft.core.BlockPos;
@@ -78,7 +79,9 @@ class RelaisBlueprintTest
                 {
                     for (int x = 0; x < blueprint.getSizeX(); x++)
                     {
-                        blocks += blueprint.getBlockState(new BlockPos(x, y, z)).isAir() ? 0 : 1;
+                        // blocksubstitution keeps the terrain under the floor: not a block of the building
+                        final BlockState state = blueprint.getBlockState(new BlockPos(x, y, z));
+                        blocks += state.isAir() || state.getBlock() == ModBlocks.blockSubstitution.get() ? 0 : 1;
                     }
                 }
             }
