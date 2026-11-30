@@ -1,7 +1,5 @@
 package fr.kodistan.interregne.client.catalogue;
 
-import com.ldtteam.structurize.blueprints.v1.Blueprint;
-import com.ldtteam.structurize.client.gui.WindowExtendedBuildTool;
 import com.ldtteam.structurize.storage.StructurePackMeta;
 import com.ldtteam.structurize.storage.StructurePacks;
 import com.minecolonies.api.colony.IColonyManager;
@@ -15,13 +13,13 @@ import fr.kodistan.interregne.client.ui.ScrollGrid;
 import fr.kodistan.interregne.client.ui.Ui;
 import fr.kodistan.interregne.colony.BuildCosts;
 import fr.kodistan.interregne.economy.Wallet;
-import fr.kodistan.interregne.mixin.client.AbstractBlueprintManipulationWindowAccessor;
-import fr.kodistan.interregne.mixin.client.WindowExtendedBuildToolAccessor;
-import com.ldtteam.structurize.storage.rendering.RenderingCache;
+import fr.kodistan.interregne.client.build.BuildMode;
+import fr.kodistan.interregne.client.build.BuildModeScreen;
 import fr.kodistan.interregne.region.Crate;
 import fr.kodistan.interregne.region.CrateRequirements;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -40,7 +38,7 @@ import java.util.concurrent.CompletableFuture;
 
 /**
  * The build catalogue: what to build, sorted by need, with its price and what it brings, on one page.
- * Opens in place of the build tool's folder menus; "Placer" hands the blueprint to the build tool for placement.
+ * Opens when the build wand is used; "Placer" hands the blueprint to the build mode, which places it from above.
  */
 public final class CatalogueScreen extends ParchmentScreen
 {
@@ -53,7 +51,6 @@ public final class CatalogueScreen extends ParchmentScreen
 
     private static CatalogueIndex.Need lastNeed = CatalogueIndex.Need.INSTITUTIONS;
 
-    private final WindowExtendedBuildTool buildTool;
     private final BlockPos anchor;
     private CompletableFuture<List<CatalogueIndex.Entry>> loading;
     private boolean loaded;
@@ -68,27 +65,26 @@ public final class CatalogueScreen extends ParchmentScreen
     private final List<int[]> variantSquares = new ArrayList<>();
     private final List<Ui.Slot> flowSlots = new ArrayList<>();
 
-    private CatalogueScreen(final WindowExtendedBuildTool buildTool, final BlockPos anchor)
+    private CatalogueScreen(final BlockPos anchor, @Nullable final Screen parent)
     {
-        super(Component.literal("Que voulez-vous construire ?"), null);
-        this.buildTool = buildTool;
+        super(Component.literal("Que voulez-vous construire ?"), parent);
         this.anchor = anchor;
     }
 
     /**
-     * Open the catalogue for this build tool window, at the position the player clicked.
+     * Opens the catalogue around this position; closing it returns to {@code parent} (the build mode, when it was open).
      */
-    public static void open(final WindowExtendedBuildTool buildTool, final BlockPos anchor)
+    public static void open(final BlockPos anchor, @Nullable final Screen parent)
     {
-        net.minecraft.client.Minecraft.getInstance().setScreen(new CatalogueScreen(buildTool, anchor));
+        net.minecraft.client.Minecraft.getInstance().setScreen(new CatalogueScreen(anchor, parent));
     }
 
     /**
      * Opens the style gallery directly, skipping the catalogue click, for the UiShot dev capture tool.
      */
-    public static void openStyleGalleryForUiShot(final WindowExtendedBuildTool buildTool, final BlockPos anchor)
+    public static void openStyleGalleryForUiShot(final BlockPos anchor)
     {
-        net.minecraft.client.Minecraft.getInstance().setScreen(new StyleScreen(new CatalogueScreen(buildTool, anchor)));
+        net.minecraft.client.Minecraft.getInstance().setScreen(new StyleScreen(new CatalogueScreen(anchor, null)));
     }
 
     @Override
@@ -638,16 +634,10 @@ public final class CatalogueScreen extends ParchmentScreen
     private void place()
     {
         final CatalogueIndex.Ref ref = selected.variants().get(Math.min(variant, selected.variants().size() - 1));
-        final Blueprint blueprint = minecraft.level == null ? null : ref.load(minecraft.level.registryAccess());
-        if (blueprint == null)
+        if (BuildMode.begin(ref, selected.name()))
         {
-            return;
+            minecraft.setScreen(new BuildModeScreen());
         }
-        SharedPackOrigin.remember(blueprint, ref.pack());
-        ((WindowExtendedBuildToolAccessor) (Object) buildTool).interregne$setBlueprint(blueprint);
-        final BlockPos pos = RenderingCache.getOrCreateBlueprintPreviewData("blueprint").getPos();
-        final int groundstyle = ((AbstractBlueprintManipulationWindowAccessor) (Object) buildTool).interregne$groundstyle();
-        new WindowExtendedBuildTool(pos != null ? pos : anchor, groundstyle, minecraft.level.registryAccess()).open();
     }
 
     private static boolean inside(final double mouseX, final double mouseY, final int x, final int y, final int width, final int height)
