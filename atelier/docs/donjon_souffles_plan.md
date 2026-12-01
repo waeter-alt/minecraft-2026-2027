@@ -74,8 +74,8 @@ qui n'a pas été vu en jeu. Un serveur d'essai ne vérifie pas le vol (calculé
 ## 7. Dépendances
 
 - Branche `feature/donjon-tour-souffles`, partie de la PR 131 (pas fusionnée).
-- Le mod passerait en 4.11.0. `fix/paravoile-deconnexion` touche aussi au mod : la branche fusionnée en second refait version,
-  `mod/env/mods.txt` et jar.
+- Le mod passerait en 4.11.0. La PR 132 (paravoile à la déconnexion, `fix/paravoile-deconnexion`) touche aussi au mod : la
+  branche fusionnée en second refait version, `mod/env/mods.txt` et jar.
 - La place des nouveaux blocs dans le mod `donjon` est à valider par Duncan : ajout provisoire, dit dans la PR.
 
 ## Pour l'agent qui construit
