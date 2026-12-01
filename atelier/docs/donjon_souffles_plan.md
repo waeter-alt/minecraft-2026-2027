@@ -123,8 +123,10 @@ avec le grappin et la cape seuls, quatre cinématiques et l'objectif en barre d'
 **Pas vu en jeu** : le combat contre les noyés ; le pack complet (caméra à l'épaule) ; un joueur humain ; le multijoueur ; les
 sons ; les performances sur un PC moins puissant. Les `.bbmodel` sont écrits par script, jamais ouverts dans Blockbench.
 
-**Faiblesses vues sur les photos** : la cinématique des soufflets les montre petits et de loin, un pilier au premier plan ; la cage
-de l'escalier est une tour blanche nue ; vue de dehors, la salle des soufflets reste un grand pavé, désormais en pierre blonde.
+**Retouches de décor (demandées par Luca après le second passage, faites et photographiées en jeu)** : quatre soufflets sur socles
+devant un orgue, que la cinématique filme de face sans pilier devant ; la cage de l'escalier a ses colonnes, ses fenêtres, une
+arche éclairée sur la porte, du lierre et des fleurs ; la salle vue de dehors a ses fenêtres couleur de ciel, ses pilastres, une
+corniche et un jardin sur le toit (cerisiers, kiosque au cœur bleu). Elles sont posées dans le monde de Luca sans l'avoir rouvert.
 
 **Écarts au dossier** : ceux de l'étage 2 (54), du balcon 3 (66), des hauts de courants et des racines restent ; le pertuis a son
 propre courant (`donjon:courant_pertuis`), car celui de la Station se remontait en rasant le fond ou en enchaînant les
@@ -133,7 +135,9 @@ tourbillons ; tous les courants du Puits dorment jusqu'à la paravoile ; coffres
 **Ouvrir le monde** : `Lancer la Tour des Souffles.bat` à la racine de ce worktree (fichier local ; un raccourci du même nom est
 dans `test-local` du dépôt principal), puis Solo, « Tour des Souffles ». Le monde se repose à l'ouverture (une vingtaine de
 secondes). Le monde d'avant la version 1 est gardé dans `mod/run/client/sauvegardes/`. Après une modification :
-`atelier/scripts/capture_retouches_souffles.py` (jeu fermé), puis `donjon_souffles.py --retouches-capturees`.
+`atelier/scripts/capture_retouches_souffles.py` (jeu fermé), puis `donjon_souffles.py --retouches-capturees`. La capture refuse
+un monde installé mais pas encore rouvert (ses blocs sont ceux de la version d'avant : le 1/12, une seconde capture en avait fait
+58 000 fausses retouches, défaites sans dégât).
 
 ## Pour l'agent qui construit
 
