@@ -10,7 +10,6 @@ import com.ldtteam.structurize.storage.rendering.types.BlueprintPreviewData;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import fr.kodistan.interregne.InterregneMod;
-import fr.kodistan.interregne.client.BuildToolMode;
 import fr.kodistan.interregne.client.camera.AerialCamera;
 import fr.kodistan.interregne.client.catalogue.CatalogueIndex;
 import fr.kodistan.interregne.client.catalogue.CatalogueScreen;
@@ -25,6 +24,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
@@ -277,6 +277,16 @@ public final class BuildMode
     }
 
     /**
+     * Whether a ray (from the camera through the mouse) goes through the ghost.
+     */
+    static boolean hitsGhost(final Vec3 from, final Vec3 to)
+    {
+        final BoundingBox box = footprint();
+        return box != null
+                 && new AABB(box.minX(), box.minY(), box.minZ(), box.maxX() + 1, box.maxY() + 1, box.maxZ() + 1).clip(from, to).isPresent();
+    }
+
+    /**
      * Moves the ghost by whole blocks.
      */
     static void nudge(final int dx, final int dy, final int dz)
@@ -404,7 +414,6 @@ public final class BuildMode
             return false;
         }
         final String subPath = StructurePacks.getStructurePack(pack).getSubPath(blueprint.getFilePath().resolve(blueprint.getFileName() + ".blueprint"));
-        BuildToolMode.beforePlacement();
         // Survival also in creative: our server checks (unique huts, overlap) and the creative shortcut live in that handler
         new BuildToolPlacementMessage(BuildToolPlacementMessage.HandlerType.Survival, "minecolonies", pack, subPath, data.getPos(), data.getRotationMirror())
           .sendToServer();

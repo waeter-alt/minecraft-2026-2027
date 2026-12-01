@@ -183,7 +183,23 @@ public final class AerialCamera
     public static BlockHitResult pick(final double fx, final double fy)
     {
         final Minecraft minecraft = Minecraft.getInstance();
-        if (!matrices || minecraft.level == null || minecraft.player == null)
+        final Vec3[] ray = ray(fx, fy);
+        if (ray == null || minecraft.level == null || minecraft.player == null)
+        {
+            return null;
+        }
+        final BlockHitResult hit = minecraft.level.clip(new ClipContext(ray[0], ray[1], ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, minecraft.player));
+        return hit.getType() == HitResult.Type.BLOCK ? hit : null;
+    }
+
+    /**
+     * The ray from the camera through the mouse (screen fractions, 0..1 from the top left): its start and its far end, or
+     * null while the camera matrices are not known yet.
+     */
+    @Nullable
+    public static Vec3[] ray(final double fx, final double fy)
+    {
+        if (!matrices)
         {
             return null;
         }
@@ -195,9 +211,7 @@ public final class AerialCamera
         final Vector3f dir = new Vector3f(far).sub(near).normalize();
         final Vec3 camera = position();
         final Vec3 from = new Vec3(camera.x + near.x, camera.y + near.y, camera.z + near.z);
-        final Vec3 to = from.add(dir.x * 400, dir.y * 400, dir.z * 400);
-        final BlockHitResult hit = minecraft.level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, minecraft.player));
-        return hit.getType() == HitResult.Type.BLOCK ? hit : null;
+        return new Vec3[] {from, from.add(dir.x * 400, dir.y * 400, dir.z * 400)};
     }
 
     @SubscribeEvent
