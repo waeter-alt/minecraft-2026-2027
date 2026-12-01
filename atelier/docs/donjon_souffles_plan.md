@@ -139,6 +139,38 @@ secondes). Le monde d'avant la version 1 est gardé dans `mod/run/client/sauvega
 un monde installé mais pas encore rouvert (ses blocs sont ceux de la version d'avant : le 1/12, une seconde capture en avait fait
 58 000 fausses retouches, défaites sans dégât).
 
+## Version 2 : la Galerie, les Deux Souffles, les Rotors (plan du 1/12/2026 au soir)
+
+Demandée par Luca (« tu peux faire la suite du donjon »). Elle prolonge la version 1 depuis l'escalier : salles 4 à 6 du dossier, avec le
+grappin et la cape seuls, jusqu'à la clé d'étain. Mod `donjon` 4.13.0.
+
+**Parcours.** L'escalier de la cage débouche (au lieu de la grille fermée de la version 1) par une arche au nord de la salle des
+soufflets, sur la Galerie (salle 4), à l'étage 1 (sol 36) : quatre plateformes de 20 de large et 7 de long (la première, plus longue,
+reçoit l'escalier), séparées de brèches de 7, 8 et 7, un ancrage sous un portique au milieu de chacune (donc dans les deux sens). Des
+courants de travers (poussée à pied) soufflent sur la deuxième et la troisième ; deux leviers-girouettes les retournent ; une manche à air
+chacune. Deux squelettes. Un couloir en L mène de la dernière plateforme à la Salle des Deux Souffles (salle 5), ronde, au nord du
+puits, ouverte sur le Balcon 1 du puits par une arcade (c'est « le balcon de cette même salle » du dossier). Une Brise la garde. À l'est,
+le couloir de gauche : une plateforme, une brèche de 10, l'anneau de traction (un ancrage qui, accroché, lève la grille), la grille, puis la
+Chambre des Rotors (salle 6). Au nord, le couloir de droite : 22 blocs de vide, un courant ascendant au milieu, une rive 3 blocs plus
+haut et une porte scellée : fermé jusqu'à la paravoile (version 4).
+
+**Chambre des Rotors.** Grille de 9 × 7 cases de 2 blocs, un souffle entre par l'ouest, cinq déflecteurs (clic droit : quart de tour,
+A à E), trois rotors. Une seule solution pour A à D (le déflecteur E est un leurre), vérifiée par le test sur tous les 1 024 réglages ;
+les rubans (particules) montrent le chemin en direct ; un levier remet tout au départ. Réussite : cinématique, le coffre de la clé d'étain
+apparaît, le levier S1 apparaît et déroule l'échelle du Balcon 1 vers le chemin de ronde du puits (retour rapide).
+
+**Mod (4.13.0).** `anneau_traction` (dans le tag `donjon:ancrages`, passe à `tire` quand le crochet s'y prend, reste tiré),
+`deflecteur` (clic droit : quart de tour), `rotor_vent` (`tourne`), item `cle_etain`. Le chemin du souffle est calculé par le datapack
+(un marcheur qui avance de 2 blocs en 2 blocs, lit déflecteurs et rotors) ; un modèle Python de la même règle prouve l'unicité.
+
+**Écarts au dossier** : la première plateforme de la Galerie fait 9 de long ; couloir en L entre la Galerie et la salle 5 ; la salle 6 est à
+l'est de la salle 5 ; le levier S1 n'apparaît qu'avec la clé. La porte d'étain des soufflets reste fermée : ce qu'elle ouvre est la
+version 3. Les squelettes et la Brise sont ceux du dossier (provisoires, invoqués une seule fois, sans butin pour la Brise).
+
+**Contrôles prévus** : parcours calculé sur les blocs posés (sans grappin on ne passe pas la première brèche, sans la cape ni les roues
+on n'arrive pas à la Galerie, l'anneau est tiré avant la grille), tirs de grappin simulés avec la poussée des courants, unicité de la
+solution des rotors, mécanismes sur le serveur d'essai, puis client piloté.
+
 ## Pour l'agent qui construit
 
 `atelier/scripts/donjon_souffles.py` et `souffles_*.py`, `verif_souffles.py`, tests `atelier/tests/test_souffles.py`, sources
