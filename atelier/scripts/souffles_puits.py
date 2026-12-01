@@ -116,6 +116,7 @@ def construire():
     _plateformes(b, infos)
     _echelles(b)
     _couronne(b)
+    _lumieres(b)
     # les courants : leurs cases restent vides, le datapack les remplit ; puis les temoins et leurs supports
     for c in infos["courants"]:
         for p in boite_cases(c["boite"][0], c["boite"][3], c["boite"][1], c["boite"][4], c["boite"][2], c["boite"][5]):
@@ -245,7 +246,7 @@ def _plateformes(b, infos):
                 if r_de(x, z) >= R_DEHORS:
                     continue
                 bord = x in (x0, x1) or z in (z0, z1)
-                b[(x, y, z)] = S("smooth_quartz") if bord or cle in ("jetee",) else S("grass_block", snowy=False)
+                b[(x, y, z)] = S("smooth_quartz") if bord or cle in ("jetee",) else S("moss_block")     # vert aussi dessous
                 if cle == "corniche":                                        # une niche haute, taillee dans la paroi
                     for dy in range(1, 9):
                         b.pop((x, y + dy, z), None)
@@ -311,20 +312,32 @@ def _echelles(b):
             b.pop((x, y, z), None)
 
 
+def _lumieres(b):
+    """Des lumieres invisibles autour du tronc et au-dessus du chemin de ronde : sous la couronne, le ciel n'eclaire presque plus."""
+    colonnes = [(x, z, range(SOL + 2, 93, 5)) for x in (-5, 5) for z in (-5, 5)]
+    colonnes += [(x, z, (SOL + 4,)) for x, z in ((13, 13), (-13, -13), (13, -13), (-8, 18), (19, 7), (-19, -7), (7, -19), (-7, 19))]
+    colonnes += [(-12, -12, (ETAGES[4] + 4,)), (-14, 16, (CORNICHE + 4,))]                      # le perron et la corniche
+    for x, z, hauteurs in colonnes:
+        for y in hauteurs:
+            if (x, y, z) not in b or b[(x, y, z)][0] in ("donjon:lierre_rideau", "donjon:cerisier_grappe"):
+                b[(x, y, z)] = S("light", level=15, waterlogged=False)
+
+
 def _couronne(b):
-    """La couronne de l'arbre : des feuilles tout en haut, des branches, des grappes qui pendent."""
-    for x, z in cercle(19):
+    """La couronne de l'arbre : des feuilles tout en haut, des branches, des grappes qui pendent. Elle reste plus etroite que le puits,
+    pour que le jour y descende."""
+    for x, z in cercle(15):
         for y in range(94, 110):
-            d = (r_de(x, z) / 17.5) ** 2 + ((y - 101) / 7.5) ** 2 + 0.35 * (h01(x // 3, y // 2, z // 3, 41) - 0.5)
-            if d >= 1 or (d < 0.55 and h01(x, y, z, 43) < 0.7) or (x, y, z) in b:
+            d = (r_de(x, z) / 13.0) ** 2 + ((y - 101) / 7.5) ** 2 + 0.35 * (h01(x // 3, y // 2, z // 3, 41) - 0.5)
+            if d >= 1 or (d < 0.55 and h01(x, y, z, 43) < 0.8) or (x, y, z) in b:
                 continue
             h = h01(x // 2, y // 2, z // 2, 47)
             b[(x, y, z)] = feuilles("oak" if h < 0.66 else "azalea" if h < 0.78 else "flowering_azalea" if h < 0.9 else "cherry")
     for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1)):
-        for k in range(3, 13):
+        for k in range(3, 10):
             p = (dx * k, 94 + k // 3, dz * k)
             b[p] = S("oak_wood", axis="y")
-    for x, z in cercle(18):                                                 # sous les feuilles, des grappes
+    for x, z in cercle(14):                                                 # sous les feuilles, des grappes
         bas = next((y for y in range(93, 106) if (x, y, z) in b and "leaves" in b[(x, y, z)][0]), None)
         if bas and h01(x, 2, z, 51) < 0.22:
             for k in range(1, 2 + int(h01(x, 3, z, 53) * 2)):

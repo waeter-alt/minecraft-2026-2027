@@ -133,7 +133,43 @@ def citerne(blocs, infos):
     depuis_l_eau = sum(not _cache(monde.solides, (x, surface + 0.4, z), cible) for x, z in points)
     bond = [(x, z) for x, z in points if x1 + 1 - x <= 7]                     # le bond ne porte que d'une dizaine de blocs vers l'avant
     au_sommet = sum(not _cache(monde.solides, (x, surface + 8 + OEIL, z), cible) for x, z in bond)
-    return {"depuis_l_eau": depuis_l_eau, "eau_essayes": len(points), "au_sommet": au_sommet, "sommet_essayes": len(bond)}
+    p = infos["plateformes"]["citerne_depart"]                                # du perchoir de depart, debout ou en sautant, jusqu'au bord
+    px0, px1, pz0, pz1 = p["boite"]
+    yeux = [(px0 + 0.5 + i / 2, p["y"] + 1 + saut + OEIL, pz0 + 0.5 + j) for i in range(2 * (px1 + 1 - px0) + 1)
+            for j in range(pz1 - pz0 + 1) for saut in (0.0, 0.6, 1.25)]
+    depuis_le_depart = sum(not _cache(monde.solides, o, cible) for o in yeux)
+    return {"depuis_l_eau": depuis_l_eau, "eau_essayes": len(points), "au_sommet": au_sommet, "sommet_essayes": len(bond),
+            "depuis_le_depart": depuis_le_depart, "depart_essayes": len(yeux)}
+
+
+# ------------------------------------------------------------------------------------------------ la lumiere
+SOURCES = {"minecraft:sea_lantern": 15, "donjon:dalle_lumineuse": 15, "donjon:coeur_bleu": 15, "minecraft:lantern": 15, "donjon:ancrage": 7}
+OPAQUES = ("stone", "tuff", "andesite", "deepslate", "cobblestone", "log", "wood", "pierre_blonde", "quartz", "carreaux", "moss_block",
+           "grass_block", "enduit", "plafond", "white_concrete", "margelle")
+
+
+def sombres(blocs, cases_a_voir, minimum=5):
+    """Les cases de `cases_a_voir` ou la lumiere des blocs lumineux (sans compter le ciel) reste sous `minimum`."""
+    niveaux = {}
+    for p, (n, props) in blocs.items():
+        force = int(dict(props).get("level", 15)) if n == "minecraft:light" else SOURCES.get(n, 0)
+        if force:
+            niveaux[p] = force
+    file = sorted(niveaux, key=niveaux.get, reverse=True)
+    while file:
+        suite = []
+        for p in file:
+            fort = niveaux[p] - 1
+            if fort < 1:
+                continue
+            for d in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)):
+                q = (p[0] + d[0], p[1] + d[1], p[2] + d[2])
+                n = blocs.get(q, ("minecraft:air",))[0]
+                if niveaux.get(q, 0) < fort and not (any(m in n for m in OPAQUES) and "slab" not in n and "stairs" not in n):
+                    niveaux[q] = fort
+                    suite.append(q)
+        file = suite
+    return [(c, niveaux.get(c, 0)) for c in cases_a_voir if niveaux.get(c, 0) < minimum]
 
 
 def main():

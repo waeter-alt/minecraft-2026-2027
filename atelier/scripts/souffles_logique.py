@@ -113,6 +113,9 @@ def fonctions(infos, places, bornes, version, txt, pos):
     # le tick
     leviers = infos["leviers_grand"]
     tick = ["# [claude-build] Chaque tick : rien avant la fin de la pose ; arrivees, leviers, boutons, perchoirs, chutes, sons.",
+            # pendant la pose, qui est la flotte (un joueur d'un monde deja joue arrive apres souffles_preparer) et reviendra a l'arrivee
+            "execute unless score #pret souffles matches 1 run tag @a remove souffles_ici",
+            "execute unless score #pret souffles matches 1 run gamemode spectator @a[gamemode=!spectator]",
             "execute unless score #pret souffles matches 1 run return 0",
             "execute as @a[tag=!souffles_ici] run function atelier:souffles_arrivee"]
     levier = lambda p, v: f"block {txt(p)} donjon:levier_girouette[powered={v}]"                                       # noqa: E731

@@ -306,20 +306,31 @@ PARTERRES = {
 }
 
 
+def bouquet(img, cx, cy, rayon, r):
+    """Une boule de fleurs : claire en haut a gauche, plus rose sur son pourtour, un coeur ou deux."""
+    for dy in range(-rayon, rayon + 1):
+        for dx in range(-rayon, rayon + 1):
+            d = math.hypot(dx, dy)
+            if d <= rayon + 0.3:
+                c = "#ffeee6" if dx + dy < -1 else "#f9cfd0" if d < rayon - 0.4 else "#efaab8" if dx + dy > 0 else "#f7c6c6"
+                point(img, cx + dx, cy + dy, rgb(c))
+    for _ in range(rayon):
+        point(img, cx + r.randrange(-1, 2), cy + r.randrange(-1, 2), rgb("#d8647c"))
+
+
 def cerisier():
+    """Trois guirlandes qui pendent : des boules de fleurs qui s'amincissent, quelques feuilles, du vide entre elles."""
     r = random.Random(130)
     img = image()
-    for x0 in (3, 8, 12):                                                    # les rameaux pendent du haut
-        x = x0
-        for y in range(0, r.randrange(7, 13)):
-            point(img, x, y, rgb("#6b4a38"))
-            x += r.choice([-1, 0, 0, 1])
-    for _ in range(62):                                                      # touffu, plus clair vers le bas
-        cx, cy = r.randrange(0, 16), int(14 * r.random() ** 1.5)
-        c, k = r.choice([("#f6cdb8", "#ffe9dc"), ("#ffe9dc", "#ffffff"), ("#f2b8b0", "#f9d4c8")])
-        for dx, dy in ((0, -1), (-1, 0), (1, 0), (0, 1)):
-            point(img, cx + dx, cy + dy, rgb(k if dy < 0 or dx < 0 else c))
-        point(img, cx, cy, rgb("#e07a8c"))
+    for x0, longueur in ((3, 14), (12, 15), (8, 9)):
+        for y in range(longueur):
+            point(img, x0, y, rgb("#6b4a38"))
+        y = 1
+        while y < longueur:
+            rayon = 3 if y < 4 else 2 if y < longueur - 3 else 1
+            bouquet(img, x0 + r.choice([-1, 0, 1]), y, rayon, r)
+            y += rayon + 2
+        point(img, x0 + r.choice([-2, 2]), r.randrange(3, longueur), rgb("#8fae42"))
     return img
 
 

@@ -293,6 +293,10 @@ def _essais(blocs, infos):
     boite(blocs, x0, x1, bas, haut, z0, z1, S("water", level=0))
     boite(blocs, x0, x1, haut + 1, niveau + 4, z0, z1, None)
     boite(blocs, x0 - 1, x0 - 1, haut + 1, haut + 1, z0, z1, S("donjon:margelle_blanche", type="bottom", waterlogged=False))
+    sol = ESSAIS["citerne_depart"][1]
+    boite(blocs, ESSAIS["citerne_depart"][0][0], x0 + 1, sol + 3, sol + 3, z0 - 1, z1 + 1, S("donjon:carreaux_bassin"))    # la voute basse :
+    for z in (z0 - 1, z1 + 1):                                                                        # du depart, on ne voit pas la corniche
+        boite(blocs, ESSAIS["citerne_depart"][0][0], ESSAIS["citerne_depart"][0][0], sol + 1, sol + 2, z, z, S("donjon:colonne_blonde", axis="y"))
     boite(blocs, cx0, cx0 + 1, bas, niveau, z0 - 1, z1 + 1, S("donjon:pierre_blonde"))               # la falaise, sous la levre
     boite(blocs, cx0, cx1, niveau, niveau, z0 - 1, z1 + 1, S("smooth_quartz"))
     boite(blocs, cx1, cx1, bas, niveau - 1, z0 - 1, z1 + 1, S("donjon:pierre_blonde"))

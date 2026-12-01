@@ -178,6 +178,15 @@ class TestFonctions(unittest.TestCase):
         self.assertIn("gamemode adventure @s", F["souffles_arrivee"])
         self.assertIn("unless score #pret souffles matches 1", F["souffles_tick"])
 
+    def test_un_joueur_deja_la_pendant_une_nouvelle_pose_flotte_puis_revient_a_l_arrivee(self):
+        """Au chargement d'un monde deja joue, le joueur rejoint apres la fonction de chargement : c'est le tick qui le met a l'abri."""
+        tick = lignes("souffles_tick")
+        retour = tick.index("execute unless score #pret souffles matches 1 run return 0")
+        for attendue in ("execute unless score #pret souffles matches 1 run tag @a remove souffles_ici",
+                         "execute unless score #pret souffles matches 1 run gamemode spectator @a[gamemode=!spectator]"):
+            self.assertIn(attendue, tick)
+            self.assertLess(tick.index(attendue), retour)
+
     def test_on_arrive_avec_le_grappin_la_cape_et_la_paravoile(self):
         kit = F["souffles_kit"]
         for objet in ("donjon:grappin", "donjon:cape_lestee", "donjon:paravoile"):
@@ -227,6 +236,29 @@ class TestCiterne(unittest.TestCase):
         vu = verif.citerne(BLOCS, INFOS)
         self.assertEqual(vu["depuis_l_eau"], 0, vu)
         self.assertGreaterEqual(vu["au_sommet"], vu["sommet_essayes"] * 0.8, vu)
+
+    def test_l_ancrage_ne_se_vise_pas_depuis_le_perchoir_de_depart(self):
+        """Sinon le grappin seul y monte, sans la cape : meme en sautant sur place, on ne le voit pas du depart."""
+        vu = verif.citerne(BLOCS, INFOS)
+        self.assertEqual(vu["depuis_le_depart"], 0, vu)
+
+
+class TestAspect(unittest.TestCase):
+    def test_le_tronc_et_les_perchoirs_sont_eclaires(self):
+        """Vu en jeu le 1/12 : sous la couronne de feuilles, le tronc etait noir. Cinq de lumiere au moins partout ou l'on va."""
+        cases_vues = [(x, y, z) for y in range(puits.SOL + 1, 91) for x, z in ((4, 0), (-4, 0), (0, 4), (0, -4))]
+        cases_vues += [tuple(math.floor(v) for v in p["perche"][:3]) for p in INFOS["plateformes"].values()          # dans le puits ;
+                       if math.hypot(p["perche"][0], p["perche"][2]) < puits.R_DEHORS]                                # dehors, le ciel suffit
+        sombres = verif.sombres(BLOCS, cases_vues)
+        self.assertFalse(sombres, sombres[:8])
+
+    def test_le_dessous_des_balcons_n_est_pas_de_la_terre(self):
+        for nom, p in INFOS["plateformes"].items():
+            x0, x1, z0, z1 = p["boite"]
+            if p["y"] <= puits.SOL:
+                continue
+            sols = {BLOCS[(x, p["y"], z)][0] for x in range(x0, x1 + 1) for z in range(z0, z1 + 1) if (x, p["y"], z) in BLOCS}
+            self.assertNotIn("minecraft:grass_block", sols, nom)
 
 
 class TestRetouches(unittest.TestCase):
