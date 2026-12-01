@@ -84,6 +84,7 @@
     "client.RenderBipedCitizenMixin",
     "client.ItemBuildToolMixin",
     "client.MouseHandlerMixin",
+    "client.OpenBuildWindowMessageMixin",
     "client.SettingsModuleWindowAccessor",
     "client.WindowAssignCitizenAccessor",
     "client.WindowBuildBuildingMixin",
