@@ -60,6 +60,7 @@ public class CourantAir extends Block {
     /**
      * Le courant se voit : des rubans de particules filent dans son sens (client seulement), d'autant plus vite qu'il est fort. Seule une file
      * de blocs sur cinq en emet, toujours la meme d'un bout a l'autre du courant : on lit des rubans, et un grand courant ne bouche pas la vue.
+     * Ils sont forces : seul repere d'un courant, ils restent quel que soit le reglage « Particules » du joueur.
      */
     @Override
     public void animateTick(BlockState etat, Level niveau, BlockPos pos, RandomSource alea) {
@@ -75,7 +76,7 @@ public class CourantAir extends Block {
         double z = pos.getZ() + filet(sens, Direction.Axis.Z, alea);
         for (int i = 0; i < 3; i++) {                                                       // trois a la file : un trait, qui montre le sens
             double d = i * 0.3;
-            niveau.addParticle(ParticleTypes.END_ROD, x + sens.getStepX() * d, y + sens.getStepY() * d, z + sens.getStepZ() * d,
+            niveau.addAlwaysVisibleParticle(ParticleTypes.END_ROD, true, x + sens.getStepX() * d, y + sens.getStepY() * d, z + sens.getStepZ() * d,
                     sens.getStepX() * v, sens.getStepY() * v, sens.getStepZ() * v);
         }
     }
