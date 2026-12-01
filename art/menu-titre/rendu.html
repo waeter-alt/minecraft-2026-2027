@@ -14,17 +14,19 @@
   <button id="main">Rendre la boucle</button>
   <span id="status">prêt</span>
 </div>
-<canvas id="cv" width="1600" height="900"></canvas>
+<canvas id="cv"></canvas>
 <video id="vid" src="ouverture.webm" muted playsinline preload="auto" style="display:none"></video>
 <script>
 /* Rendu image par image de l'écran titre : intro (la vraie ouverture du coffre du site, filmée) puis boucle (intérieur du coffre + logo).
    Toutes les animations de la boucle ont une période qui divise LOOP, pour que la boucle soit sans couture. */
-const W = 1600, H = 900, FPS = 20, LOOP = 8;
+const QP = new URLSearchParams(location.search), Q = +(QP.get('q') || 1); // ?q= : facteur de résolution (le logo animé est rendu à q=1.25)
+const W = 1600 * Q, H = 900 * Q, FPS = 20, LOOP = 8;
 const T_DIM = 4.4, T_DIM_LEN = 1.4, T_LOGO = 4.3, T_SWAP = 0.8; // secondes dans l'intro
 const C1 = '#ffc46b', C2 = '#c77dff', HOT = '#ff7a2e', DEEP = 'rgba(42,14,8,.6)', CORE = '#fff2cf';
 const RUNES = 'ᚲᛟᛞᛁᛋᛏᚨᚾ ✦ ';
 const RUNES2 = 'ᛉᚱᛟᚹᚾ ✶ ᚹᚨᚲᚨᚾᛏ ✶ ';
 const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+cv.width = W; cv.height = H;
 const vid = document.getElementById('vid');
 const still = new Image(); still.src = 't37.jpg';
 const TAU = Math.PI * 2;
@@ -123,13 +125,16 @@ function drawSword(c, tau, pop){
   c.restore();
 }
 /* intro = progression d'apparition (null = logo complet) */
+/* LAYER : 'all' (tout, comme l'ancienne animation), 'fond' (les grands cercles derrière les lettres), 'fixe' (lettres + sous-titre),
+   'avant' (le O-couronne, l'épée et ses éclairs) : le titre animé de l'écran titre sobre est empilé en trois images. */
+let LAYER = 'all';
 function drawLogo(tau, a){
   if (!layout) computeLayout();
   const A = a ?? 99;
   const pRings = ease(A / 1.0), pObj = ease((A - .6) / .8), pSub = ease((A - 1.9) / .7), pGl = clamp((A - 1.6) / .7);
   ctx.save(); ctx.translate(LX, LY); ctx.scale(LS, LS);
   // grands cercles
-  if (pRings > 0){
+  if (pRings > 0 && (LAYER === 'all' || LAYER === 'fond')){
     ctx.save(); ctx.translate(340,150); ctx.globalAlpha = .7 * pRings;
     const sc = lerp(.4, 1, pRings); ctx.scale(sc, sc); ctx.rotate(lerp(-1.05, 0, pRings));
     ctx.shadowColor = C1; ctx.shadowBlur = 7 * LS;
@@ -147,13 +152,14 @@ function drawLogo(tau, a){
   for (const it of layout){
     const cx = it.x + it.w / 2;
     if (it.g){
+      if (LAYER === 'fond' || LAYER === 'fixe') continue;
       ctx.save(); ctx.translate(cx, 184);
       if (it.c === 'O'){ ctx.translate(0, -34); drawO(ctx, tau, pObj); }
       else drawSword(ctx, tau, pObj);
       ctx.restore(); continue;
     }
     const pDraw = clamp((A - .2 - n * .1) / 1.4); n++;
-    if (pDraw <= 0) continue;
+    if (pDraw <= 0 || LAYER === 'fond' || LAYER === 'avant') continue;
     const dash = 520, off = dash * (1 - ease(pDraw));
     if (pGl > 0){
       ctx.save(); ctx.globalAlpha = .75 * pGl; ctx.lineWidth = 1.6;
@@ -171,7 +177,7 @@ function drawLogo(tau, a){
     ctx.restore();
   }
   // sous-titre : centré, une seule couleur
-  if (pSub > 0){
+  if (pSub > 0 && (LAYER === 'all' || LAYER === 'fixe')){
     ctx.save(); ctx.globalAlpha = pSub; ctx.font = '700 22px Cinzel'; ctx.letterSpacing = '6px'; ctx.textAlign = 'center';
     ctx.shadowColor = C1; ctx.shadowBlur = 7 * LS; ctx.fillStyle = CORE;
     ctx.fillText('LA COURONNE VACANTE', 340 + 3, 268);
@@ -279,6 +285,32 @@ async function renderIntro(from = 0){
   });
   status.textContent = `intro terminée (${i} images)`; return i;
 }
+/* ---------- titre seul, sur fond transparent (écran titre sobre, voir ../menu-fond/README.md) ----------
+   Mêmes dessins que ci-dessus (drawLogo), sans le coffre ni les étincelles : une intro où le logo se dessine,
+   puis une boucle de 8 s. TFPS = images par seconde du titre, TINTRO = durée de l'intro. La dernière image de
+   l'intro précède la première de la boucle (tau = 0 au début de la boucle). On ne garde que la zone du logo. */
+const TFPS = 12.5, TINTRO = 3.2;
+const CROP = {x: 440 * Q, y: 0, w: 720 * Q, h: 380 * Q};
+const tcv = document.createElement('canvas'); tcv.width = Math.round(CROP.w); tcv.height = Math.round(CROP.h);
+async function postTitre(kind, i){
+  const t = tcv.getContext('2d'); t.clearRect(0, 0, tcv.width, tcv.height);
+  t.drawImage(cv, CROP.x, CROP.y, CROP.w, CROP.h, 0, 0, tcv.width, tcv.height);
+  const blob = await new Promise(r => tcv.toBlob(r, 'image/png'));
+  await fetch(`http://127.0.0.1:8091/${kind}/${String(i).padStart(4,'0')}.png`, {method: 'POST', body: blob});
+}
+async function renderTitre(kind, from = 0){ // kind = titre-fixe | titre-intro-fond | titre-boucle-fond | titre-intro-avant | titre-boucle-avant
+  await ready();
+  LAYER = kind.endsWith('-fond') ? 'fond' : kind.endsWith('-avant') ? 'avant' : 'fixe';
+  const intro = kind.includes('-intro-');
+  const n = LAYER === 'fixe' ? 1 : intro ? Math.round(TINTRO * TFPS) : Math.round(LOOP * TFPS);
+  for (let i = from; i < n; i++){
+    ctx.clearRect(0, 0, W, H);
+    if (LAYER === 'fixe') drawLogo(0, null); else if (intro) drawLogo(i / TFPS - TINTRO, i / TFPS); else drawLogo(i / TFPS, null);
+    await postTitre(kind, i); status.textContent = `${kind} ${i+1}/${n}`;
+  }
+  LAYER = 'all'; status.textContent = `${kind} terminé`; return n;
+}
+window.renderTitre = renderTitre;
 let preview = false;
 document.getElementById('play').onclick = async () => {
   await ready(); preview = !preview; const t0 = performance.now();
@@ -291,6 +323,7 @@ ready().then(async () => {
   // ?auto : rend tout d'un coup (utilisé en navigateur sans fenêtre, voir README)
   const q = new URLSearchParams(location.search);
   // ?logo : le logo seul, sur fond transparent, une image fixe (écran titre sobre, voir ../menu-fond/README.md)
+  if (q.has('titre')){ await renderTitre(q.get('kind'), +(q.get('from') || 0)); document.title = 'FINI'; return; }
   if (q.has('logo')){ ctx.clearRect(0,0,W,H); drawLogo(0, null); await post('logo', 0); document.title = 'FINI'; return; }
   if (q.has('auto')){ if (!q.has('intro')) await renderMain(+(q.get('from') || 0)); await renderIntro(+(q.get('ifrom') || 0)); document.title = 'FINI'; }
 });

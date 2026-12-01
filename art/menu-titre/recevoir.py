@@ -14,7 +14,7 @@ class H(http.server.BaseHTTPRequestHandler):
         self.send_response(204); self.cors(); self.end_headers()
 
     def do_POST(self):
-        m = re.fullmatch(r'/(intro|main|logo)/(\d{4}\.png)', self.path)
+        m = re.fullmatch(r'/(intro|main|logo|titre-fixe|titre-(?:intro|boucle)-(?:fond|avant))/(\d{4}\.png)', self.path)
         if not m:
             self.send_response(400); self.cors(); self.end_headers(); return
         d = os.path.join(OUT, m.group(1))

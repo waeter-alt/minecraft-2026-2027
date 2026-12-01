@@ -1,8 +1,16 @@
 hash-format = "sha256"
 
 [[files]]
-file = "config/fancymenu/assets/kodistan/logo.png"
-hash = "b75321a59ebffe62275ca545eee07e9c31cfc4c2f216415e7ab09ad2fc1123b6"
+file = "config/fancymenu/assets/kodistan/titre_avant.afma"
+hash = "1cea8e66fde5858145c3c68b15eb83b6fc854c9661a3eb8df5a9b37c5fa17fe1"
+
+[[files]]
+file = "config/fancymenu/assets/kodistan/titre_fixe.png"
+hash = "04aed3e3e04002a19a57c20b2ed74a934f15b1a188249947eb2461a18bb2f58a"
+
+[[files]]
+file = "config/fancymenu/assets/kodistan/titre_fond.afma"
+hash = "81a5898d30da5ea320d6d077dcf2c1efb72042e76145198ae335f810b8a2260b"
 
 [[files]]
 file = "config/fancymenu/customizablemenus.txt"
@@ -10,7 +18,7 @@ hash = "9f0ada5a7f0193d2d717d1c1736f545f5235c2597213731493b97488617ebbf2"
 
 [[files]]
 file = "config/fancymenu/customization/kodistan_title.txt"
-hash = "a4e094a1c516d2071fde02bce65fcae829191376abee4a6ba984a01094d442f1"
+hash = "8c7d03388ad256ca16b896e89cb1b02e9c28e6f5af0a1d4ff951bccaf255d192"
 
 [[files]]
 file = "config/fancymenu/options.txt"
