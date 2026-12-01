@@ -633,8 +633,7 @@ public final class CatalogueScreen extends ParchmentScreen
 
     private void place()
     {
-        final CatalogueIndex.Ref ref = selected.variants().get(Math.min(variant, selected.variants().size() - 1));
-        if (BuildMode.begin(ref, selected.name()))
+        if (BuildMode.begin(selected, variant))
         {
             minecraft.setScreen(new BuildModeScreen());
         }

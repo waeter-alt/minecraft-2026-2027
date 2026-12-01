@@ -6,12 +6,14 @@ import fr.kodistan.interregne.client.camera.AerialCamera;
 import fr.kodistan.interregne.client.catalogue.CatalogueScreen;
 import fr.kodistan.interregne.client.ui.Palette;
 import fr.kodistan.interregne.client.ui.Ui;
+import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.Nullable;
@@ -21,18 +23,31 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The build mode's screen: the world seen from above is the background, the mouse points where the building goes, the
- * movement keys slide the camera without leaving the mode. Left click places, R turns, F flips, C reopens the catalogue.
- * The game is not paused.
+ * The build mode's screen: the world seen from above is the background, the mouse points where the building goes and a
+ * click sets the ghost down. The ghost can then be nudged, turned, flipped or swapped for another variant, and the
+ * order only leaves when the player validates. The movement keys slide the camera, the middle button orbits, the right
+ * button opens the catalogue. The game is not paused.
+ * <p>
+ * The interface is a column of cards on the left (what is being placed, what the checks say, the ghost's tools, the
+ * shortcuts), which folds into a small tab, and one dock at the bottom for the action of the moment.
  */
 public final class BuildModeScreen extends Screen
 {
     private static final int PAD = 8;
-    /** Pixels of right-button travel under which a press does nothing instead of turning the view. */
-    private static final double DRAG_SLOP = 4;
+    private static final int GAP = 4;
+    private static final int ROW = 11;
+    private static final int DOCK_H = 24;
     /** Two orders closer than this are one click too many: the server answers only by chat. */
-    private static final long PLACE_COOLDOWN_MS = 700;
-    private static final long STATUS_MS = 2500;
+    private static final long SEND_COOLDOWN_MS = 700;
+    private static final long STATUS_MS = 3000;
+    /** Under this height the shortcuts start folded: the other cards come first. */
+    private static final int HELP_MIN_HEIGHT = 330;
+
+    /** Whether the column of cards is open; kept from one visit to the next. */
+    private static boolean panelOpen = true;
+    /** Whether the shortcuts are open; null until the first screen decides from its size. */
+    @Nullable
+    private static Boolean helpOpen;
 
     private record Button(int x, int y, int width, int height, Runnable action)
     {
@@ -41,12 +56,11 @@ public final class BuildModeScreen extends Screen
     private final List<Button> buttons = new ArrayList<>();
     private final List<int[]> panels = new ArrayList<>();
     private long lastFrame;
-    private long lastPlaced;
+    private long lastSent;
     @Nullable
     private String status;
     private long statusAt;
-    private boolean dragging;
-    private double dragTravel;
+    private boolean orbiting;
 
     public BuildModeScreen()
     {
@@ -58,6 +72,10 @@ public final class BuildModeScreen extends Screen
     {
         BuildMode.ensureStarted();
         lastFrame = Util.getMillis();
+        if (helpOpen == null)
+        {
+            helpOpen = height >= HELP_MIN_HEIGHT;
+        }
     }
 
     @Override
@@ -88,13 +106,23 @@ public final class BuildModeScreen extends Screen
         final double seconds = Math.min(0.1, (now - lastFrame) / 1000.0);
         lastFrame = now;
         steer(seconds);
+        BuildMode.checks();
 
         buttons.clear();
         panels.clear();
-        renderTop(graphics);
-        renderBar(graphics, mouseX, mouseY);
+        final int right;
+        if (panelOpen)
+        {
+            right = renderCards(graphics, mouseX, mouseY);
+        }
+        else
+        {
+            right = renderTab(graphics, mouseX, mouseY);
+        }
+        renderDock(graphics, mouseX, mouseY, right);
+        renderMessages(graphics, right);
 
-        if (!overUi(mouseX, mouseY) && !dragging)
+        if (!BuildMode.placed() && !orbiting && !overUi(mouseX, mouseY))
         {
             final BlockHitResult hit = AerialCamera.pick(mouseX / (double) width, mouseY / (double) height);
             if (hit != null)
@@ -121,31 +149,249 @@ public final class BuildModeScreen extends Screen
         return bound.getType() == InputConstants.Type.KEYSYM && InputConstants.isKeyDown(minecraft.getWindow().getWindow(), bound.getValue());
     }
 
-    /**
-     * What to do, at the top: the keys, then the last word of the server if it refused, or the order just sent.
-     */
-    private void renderTop(final GuiGraphics graphics)
+    // --- Left column ---
+
+    private int cardWidth()
     {
-        final List<FormattedCharSequence> lines = new ArrayList<>(font.split(Component.literal(
-          "Clic gauche : poser · R : tourner · F : retourner · ZQSD : déplacer · clic droit glissé : orbiter · molette : zoom · C : autre bâtiment · Échap : quitter"),
-          Math.min(width - 2 * PAD - 16, 520)));
+        return Mth.clamp(width / 4, 150, 190);
+    }
+
+    /**
+     * The folded column: one small tab with the state of the ghost, to unfold it. Returns the x where the free area begins.
+     */
+    private int renderTab(final GuiGraphics graphics, final int mouseX, final int mouseY)
+    {
+        final String label = Ui.fitBold(font, BuildMode.name(), 110);
+        final int w = 16 + 10 + font.width(Component.literal(label).withStyle(ChatFormatting.BOLD)) + 8;
+        final int h = 18;
+        final boolean hover = Ui.inside(mouseX, mouseY, PAD, PAD, w, h);
+        final int fill = hover ? Palette.CARD_HOVER : Palette.PAPER_LIGHT;
+        Ui.plate(graphics, PAD, PAD, PAD + w, PAD + h, fill, Palette.EDGE, fill);
+        graphics.drawString(font, ">", PAD + 6, PAD + 5, Palette.INK, false);
+        graphics.fill(PAD + 17, PAD + 7, PAD + 22, PAD + 12, stateColor(BuildMode.hasPosition() ? BuildMode.worst() : Ui.State.WAIT));
+        graphics.drawString(font, Component.literal(label).withStyle(ChatFormatting.BOLD), PAD + 26, PAD + 5, Palette.INK, false);
+        add(PAD, PAD, w, h, () -> panelOpen = true);
+        return PAD + w + PAD;
+    }
+
+    /**
+     * The cards. Returns the x where the free area begins.
+     */
+    private int renderCards(final GuiGraphics graphics, final int mouseX, final int mouseY)
+    {
+        final int w = cardWidth();
+        final int inner = w - 12;
         int y = PAD;
-        y = plate(graphics, lines, y, Palette.PAPER_LIGHT, Palette.INK);
+
+        // What is being placed
+        final int variants = BuildMode.variantCount();
+        final int headH = 6 + 12 + (variants > 1 ? 16 : 0) + 14 + 6;
+        card(graphics, PAD, y, w, headH);
+        int cy = y + 6;
+        graphics.drawString(font, Component.literal(Ui.fitBold(font, BuildMode.name(), inner - 20)).withStyle(ChatFormatting.BOLD), PAD + 6, cy + 1, Palette.INK, false);
+        smallButton(graphics, mouseX, mouseY, PAD + w - 6 - 14, cy - 1, 14, 12, "<", () -> panelOpen = false);
+        cy += 14;
+        if (variants > 1)
+        {
+            graphics.drawString(font, "Variante " + (BuildMode.variantIndex() + 1) + " / " + variants, PAD + 6, cy + 2, Palette.MUTED, false);
+            smallButton(graphics, mouseX, mouseY, PAD + w - 6 - 30, cy, 14, 12, "<", () -> BuildMode.switchVariant(-1));
+            smallButton(graphics, mouseX, mouseY, PAD + w - 6 - 14, cy, 14, 12, ">", () -> BuildMode.switchVariant(1));
+            cy += 16;
+        }
+        if (BuildMode.placed())
+        {
+            Ui.chip(graphics, font, PAD + 6, cy, "Fantôme posé", Ui.State.WAIT);
+        }
+        else
+        {
+            Ui.chip(graphics, font, PAD + 6, cy, "Visez un emplacement", Palette.PAPER_DARK, Palette.INK, false, false);
+        }
+        y += headH + GAP;
+
+        // What the checks say
+        final List<PlacementCheck.Row> rows = BuildMode.checks();
+        if (!rows.isEmpty())
+        {
+            final int checkH = 6 + rows.size() * ROW + 4;
+            card(graphics, PAD, y, w, checkH);
+            int ry = y + 6;
+            for (final PlacementCheck.Row row : rows)
+            {
+                graphics.fill(PAD + 6, ry + 2, PAD + 11, ry + 7, stateColor(row.state()));
+                graphics.drawString(font, Ui.fit(font, row.text(), inner - 10), PAD + 15, ry, Palette.INK, false);
+                ry += ROW;
+            }
+            y += checkH + GAP;
+        }
+
+        // The ghost's tools
+        final int toolsH = 6 + Ui.BUTTON_H + GAP + 16 + 6;
+        card(graphics, PAD, y, w, toolsH);
+        final int half = (inner - GAP) / 2;
+        final boolean ready = BuildMode.hasBuilding();
+        button(graphics, mouseX, mouseY, PAD + 6, y + 6, half, Ui.BUTTON_H, "Tourner", Ui.ButtonStyle.SECONDARY, ready, () -> BuildMode.rotate(Rotation.CLOCKWISE_90));
+        button(graphics, mouseX, mouseY, PAD + 6 + half + GAP, y + 6, half, Ui.BUTTON_H, "Retourner", Ui.ButtonStyle.SECONDARY, ready, BuildMode::mirror);
+        renderSwitch(graphics, mouseX, mouseY, PAD + 6, y + 6 + Ui.BUTTON_H + GAP, inner);
+        y += toolsH + GAP;
+
+        // The shortcuts
+        y = renderHelp(graphics, mouseX, mouseY, y, w);
+        return PAD + w + PAD;
+    }
+
+    /**
+     * The "build now / only place the plan" choice, as a switch.
+     */
+    private void renderSwitch(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int w)
+    {
+        final boolean now = BuildToolMode.buildNow();
+        final boolean hover = Ui.inside(mouseX, mouseY, x, y, w, 16);
+        if (hover)
+        {
+            graphics.fill(x - 2, y - 1, x + w + 2, y + 15, Palette.CARD_HOVER);
+        }
+        final int trackX = x + 2;
+        graphics.fill(trackX, y + 3, trackX + 20, y + 12, now ? Palette.GREEN : Palette.RULE);
+        graphics.fill(now ? trackX + 12 : trackX + 1, y + 4, now ? trackX + 19 : trackX + 8, y + 11, Palette.WHITE);
+        final String label = now ? "Construire maintenant" : "Poser le plan seul";
+        graphics.drawString(font, Ui.fit(font, label, w - 28), x + 28, y + 4, Palette.INK, false);
+        add(x, y, w, 16, BuildToolMode::toggle);
+    }
+
+    /**
+     * The shortcuts, unfoldable. Returns the y below the card.
+     */
+    private int renderHelp(final GuiGraphics graphics, final int mouseX, final int mouseY, final int y, final int w)
+    {
+        final List<String[]> rows = helpRows();
+        final boolean open = Boolean.TRUE.equals(helpOpen);
+        // Unfolded only if it fits under the other cards and above the bottom
+        final int full = 6 + 12 + rows.size() * ROW + 6;
+        final boolean show = open && y + full <= height - PAD;
+        final int h = show ? full : 6 + 12 + 6 - 4;
+        card(graphics, PAD, y, w, h);
+        final boolean hover = Ui.inside(mouseX, mouseY, PAD, y, w, 18);
+        graphics.drawString(font, "Raccourcis", PAD + 6, y + 6, hover ? Palette.INK : Palette.MUTED, false);
+        graphics.drawString(font, show ? "v" : ">", PAD + w - 6 - font.width(">"), y + 6, hover ? Palette.INK : Palette.MUTED, false);
+        add(PAD, y, w, 18, () -> helpOpen = !open);
+        if (show)
+        {
+            int ry = y + 6 + 14;
+            for (final String[] row : rows)
+            {
+                final int caps = keycaps(graphics, PAD + 6, ry, row[0]);
+                graphics.drawString(font, Ui.fit(font, row[1], w - 12 - caps - 4), PAD + 6 + caps + 4, ry + 2, Palette.INK, false);
+                ry += ROW;
+            }
+        }
+        return y + h + GAP;
+    }
+
+    /**
+     * The shortcuts that apply now: the keys, then what they do.
+     */
+    private List<String[]> helpRows()
+    {
+        final List<String[]> rows = new ArrayList<>();
+        final String move = keyName(minecraft.options.keyUp) + keyName(minecraft.options.keyLeft) + keyName(minecraft.options.keyDown) + keyName(minecraft.options.keyRight);
+        if (BuildMode.placed())
+        {
+            rows.add(new String[] {"Clic gauche", "Déplacer ici"});
+            rows.add(new String[] {"←↑↓→", "Décaler d'un bloc"});
+            rows.add(new String[] {"Pg↑ Pg↓", "Monter, descendre"});
+            rows.add(new String[] {"R", "Tourner"});
+            rows.add(new String[] {"F", "Retourner"});
+            if (BuildMode.variantCount() > 1)
+            {
+                rows.add(new String[] {"Tab", "Autre variante"});
+            }
+            rows.add(new String[] {"Entrée", "Valider"});
+            rows.add(new String[] {"Échap", "Reprendre la visée"});
+        }
+        else
+        {
+            rows.add(new String[] {"Clic gauche", "Poser le fantôme"});
+            rows.add(new String[] {"R", "Tourner"});
+            rows.add(new String[] {"F", "Retourner"});
+            if (BuildMode.variantCount() > 1)
+            {
+                rows.add(new String[] {"Tab", "Autre variante"});
+            }
+            rows.add(new String[] {"Échap", "Quitter"});
+        }
+        rows.add(new String[] {"Clic droit", "Catalogue"});
+        rows.add(new String[] {move, "Déplacer la caméra"});
+        rows.add(new String[] {"Clic molette", "Orbiter (glisser)"});
+        rows.add(new String[] {"Molette", "Zoom"});
+        rows.add(new String[] {"H", "Replier ce panneau"});
+        return rows;
+    }
+
+    private static String keyName(final KeyMapping key)
+    {
+        return key.getTranslatedKeyMessage().getString().toUpperCase();
+    }
+
+    // --- Bottom dock and messages ---
+
+    /**
+     * The action of the moment: aiming says what a click does, a ghost set down offers to validate or to take it back.
+     */
+    private void renderDock(final GuiGraphics graphics, final int mouseX, final int mouseY, final int left)
+    {
+        final int centre = left + (width - PAD - left) / 2;
+        final int y = height - PAD - DOCK_H;
+        if (!BuildMode.placed())
+        {
+            final String text = BuildMode.hasPosition() ? "Clic gauche pour poser le fantôme" : "Pointez le sol";
+            final int w = font.width(text) + 16;
+            Ui.plate(graphics, centre - w / 2, y + 3, centre + w / 2, y + DOCK_H - 3, Palette.PAPER_LIGHT, Palette.EDGE, Palette.PAPER_LIGHT);
+            graphics.drawString(font, text, centre - w / 2 + 8, y + (DOCK_H - 8) / 2, Palette.INK, false);
+            panels.add(new int[] {centre - w / 2, y + 3, w, DOCK_H - 6});
+            return;
+        }
+        final Ui.State state = BuildMode.worst();
+        final String confirm = switch (state)
+        {
+            case OK -> "Valider la construction";
+            case WAIT -> "Valider malgré les réserves";
+            case BAD -> "Valider malgré tout";
+        };
+        final String hint = BuildToolMode.buildNow() ? "La construction démarre aussitôt" : "Seul le plan est posé";
+        graphics.drawCenteredString(font, hint, centre, y - 12, Palette.WHITE);
+        final int cancelW = 84;
+        final int confirmW = Math.max(150, font.width(confirm) + 40);
+        final int total = cancelW + GAP + confirmW;
+        final int x = Math.max(left, centre - total / 2);
+        button(graphics, mouseX, mouseY, x, y, cancelW, DOCK_H, "Reprendre", Ui.ButtonStyle.SECONDARY, true, BuildMode::pickUp);
+        final int cx = x + cancelW + GAP;
+        final boolean hover = Ui.inside(mouseX, mouseY, cx, y, confirmW, DOCK_H);
+        Ui.solidButton(graphics, font, cx, y, confirmW, DOCK_H, confirm, state, hover);
+        add(cx, y, confirmW, DOCK_H, this::confirm);
+    }
+
+    /**
+     * The server's last word (a refusal, mostly) and the order just sent, at the top of the free area.
+     */
+    private void renderMessages(final GuiGraphics graphics, final int left)
+    {
+        final int room = Math.min(width - PAD - left - 16, 420);
+        int y = PAD;
         final Component refusal = BuildMode.recentMessage();
         if (refusal != null)
         {
-            y = plate(graphics, font.split(refusal, Math.min(width - 2 * PAD - 16, 520)), y + 4, Palette.RED_SOFT, Palette.RED);
+            y = bubble(graphics, font.split(refusal, room), left, y, Palette.RED_SOFT, Palette.RED) + GAP;
         }
-        else if (status != null && Util.getMillis() - statusAt < STATUS_MS)
+        if (status != null && Util.getMillis() - statusAt < STATUS_MS)
         {
-            plate(graphics, font.split(Component.literal(status), Math.min(width - 2 * PAD - 16, 520)), y + 4, Palette.GREEN_SOFT, Palette.GREEN);
+            bubble(graphics, font.split(Component.literal(status), room), left, y, Palette.GREEN_SOFT, Palette.GREEN);
         }
     }
 
     /**
-     * A centred plate of text lines at {@code y}; returns the y under it.
+     * A plate of text lines centred in the free area; returns the y under it.
      */
-    private int plate(final GuiGraphics graphics, final List<FormattedCharSequence> lines, final int y, final int fill, final int ink)
+    private int bubble(final GuiGraphics graphics, final List<FormattedCharSequence> lines, final int left, final int y, final int fill, final int edge)
     {
         int textW = 0;
         for (final FormattedCharSequence line : lines)
@@ -153,65 +399,69 @@ public final class BuildModeScreen extends Screen
             textW = Math.max(textW, font.width(line));
         }
         final int w = textW + 16;
-        final int x = (width - w) / 2;
+        final int x = left + (width - PAD - left - w) / 2;
         final int h = 8 + lines.size() * 10;
-        Ui.plate(graphics, x, y, x + w, y + h, fill, Palette.EDGE, fill);
+        Ui.plate(graphics, x, y, x + w, y + h, fill, edge, fill);
         for (int i = 0; i < lines.size(); i++)
         {
-            graphics.drawString(font, lines.get(i), x + 8, y + 5 + i * 10, ink, false);
+            graphics.drawString(font, lines.get(i), x + 8, y + 5 + i * 10, Palette.INK, false);
         }
         panels.add(new int[] {x, y, w, h});
         return y + h;
     }
 
-    /**
-     * The bar at the bottom: what is being placed, turn and flip, the catalogue, the build-now choice, leave.
-     */
-    private void renderBar(final GuiGraphics graphics, final int mouseX, final int mouseY)
+    // --- Drawing helpers ---
+
+    private void card(final GuiGraphics graphics, final int x, final int y, final int w, final int h)
     {
-        final int h = Ui.BUTTON_H + 4;
-        final int y = height - PAD - h;
-        final String building = Ui.fit(font, BuildMode.name(), Math.max(60, width / 5));
-        final boolean ready = BuildMode.hasBuilding();
-        int x = PAD;
-
-        // The name of what is being placed
-        final int nameW = font.width(building) + 16;
-        Ui.plate(graphics, x, y, x + nameW, y + h, Palette.PAPER_LIGHT, Palette.EDGE, Palette.PAPER_LIGHT);
-        graphics.drawString(font, building, x + 8, y + (h - 8) / 2, Palette.INK, false);
-        panels.add(new int[] {x, y, nameW, h});
-        x += nameW + 4;
-
-        x = button(graphics, mouseX, mouseY, x, y, h, "Tourner", Ui.ButtonStyle.SECONDARY, ready, () -> BuildMode.rotate(Rotation.CLOCKWISE_90));
-        x = button(graphics, mouseX, mouseY, x, y, h, "Retourner", Ui.ButtonStyle.SECONDARY, ready, BuildMode::mirror);
-        button(graphics, mouseX, mouseY, x, y, h, "Catalogue", Ui.ButtonStyle.SECONDARY, true, this::openCatalogue);
-
-        // Right side, from the edge inward
-        int right = width - PAD;
-        final String leave = "Quitter";
-        right -= buttonWidth(leave) + 4;
-        button(graphics, mouseX, mouseY, right + 4, y, h, leave, Ui.ButtonStyle.DANGER, true, this::onClose);
-        final String mode = BuildToolMode.buildNow() ? "Construire maintenant" : "Poser le plan seul";
-        right -= buttonWidth(mode) + 4;
-        button(graphics, mouseX, mouseY, right + 4, y, h, mode, Ui.ButtonStyle.PRIMARY, true, BuildToolMode::toggle);
-    }
-
-    private int buttonWidth(final String label)
-    {
-        return font.width(label) + 20;
+        Ui.plate(graphics, x, y, x + w, y + h, Palette.PAPER_LIGHT, Palette.EDGE, Palette.PAPER_LIGHT);
+        panels.add(new int[] {x, y, w, h});
     }
 
     /**
-     * Draws a button at the bar's left or right end; returns the x for the next one on the left side.
+     * Draws a key as a small plate; several keys in one string are written together. Returns the width drawn.
      */
-    private int button(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int h, final String label,
+    private int keycaps(final GuiGraphics graphics, final int x, final int y, final String keys)
+    {
+        final int w = font.width(keys) + 8;
+        Ui.plate(graphics, x, y, x + w, y + ROW, Palette.PAPER_DARK, Palette.RULE, Palette.PAPER_DARK);
+        graphics.drawString(font, keys, x + 4, y + 2, Palette.INK, false);
+        return w;
+    }
+
+    private void button(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int w, final int h, final String label,
       final Ui.ButtonStyle style, final boolean enabled, final Runnable action)
     {
-        final int w = buttonWidth(label);
         Ui.button(graphics, font, x, y, w, h, label, style, enabled, enabled && Ui.inside(mouseX, mouseY, x, y, w, h));
-        buttons.add(new Button(x, y, w, h, enabled ? action : () -> {}));
-        panels.add(new int[] {x, y, w, h});
-        return x + w + 4;
+        if (enabled)
+        {
+            add(x, y, w, h, action);
+        }
+    }
+
+    private void smallButton(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int w, final int h,
+      final String label, final Runnable action)
+    {
+        final boolean hover = Ui.inside(mouseX, mouseY, x, y, w, h);
+        final int fill = hover ? Palette.CARD_HOVER : Palette.PAPER_DARK;
+        Ui.plate(graphics, x, y, x + w, y + h, fill, Palette.RULE, fill);
+        graphics.drawString(font, label, x + (w - font.width(label)) / 2 + 1, y + (h - 8) / 2 + 1, Palette.INK, false);
+        add(x, y, w, h, action);
+    }
+
+    private void add(final int x, final int y, final int w, final int h, final Runnable action)
+    {
+        buttons.add(new Button(x, y, w, h, action));
+    }
+
+    private static int stateColor(final Ui.State state)
+    {
+        return switch (state)
+        {
+            case OK -> Palette.GREEN;
+            case WAIT -> Palette.AMBER;
+            case BAD -> Palette.RED;
+        };
     }
 
     private boolean overUi(final double mouseX, final double mouseY)
@@ -226,24 +476,48 @@ public final class BuildModeScreen extends Screen
         return false;
     }
 
+    // --- Actions ---
+
     private void openCatalogue()
     {
         CatalogueScreen.open(minecraft.player.blockPosition(), this);
     }
 
-    private void place()
+    /**
+     * The player validated: the order goes out, and the ghost goes back to following the mouse for the next one.
+     */
+    private void confirm()
     {
         final long now = Util.getMillis();
-        if (now - lastPlaced < PLACE_COOLDOWN_MS)
+        if (!BuildMode.placed() || now - lastSent < SEND_COOLDOWN_MS)
         {
             return;
         }
         if (BuildMode.send())
         {
-            lastPlaced = now;
+            lastSent = now;
             status = BuildToolMode.buildNow() ? "Ordre de construction envoyé" : "Ordre de pose du plan envoyé";
             statusAt = now;
+            BuildMode.clearMessage();
+            BuildMode.pickUp();
         }
+    }
+
+    /**
+     * Moves the ghost one block the way an arrow points on the screen.
+     */
+    private void nudge(final int forward, final int right)
+    {
+        final double yaw = Math.toRadians(AerialCamera.yaw());
+        final int[] f = axis(-Math.sin(yaw), Math.cos(yaw));
+        final int[] r = axis(-Math.cos(yaw), -Math.sin(yaw));
+        BuildMode.nudge(f[0] * forward + r[0] * right, 0, f[1] * forward + r[1] * right);
+    }
+
+    /** The grid direction (x, z) a vector points the most toward. */
+    private static int[] axis(final double x, final double z)
+    {
+        return Math.abs(x) >= Math.abs(z) ? new int[] {(int) Math.signum(x), 0} : new int[] {0, (int) Math.signum(z)};
     }
 
     // --- Input ---
@@ -263,14 +537,22 @@ public final class BuildModeScreen extends Screen
             }
             if (!overUi(mouseX, mouseY))
             {
-                place();
+                final BlockHitResult hit = AerialCamera.pick(mouseX / (double) width, mouseY / (double) height);
+                if (hit != null)
+                {
+                    BuildMode.setDown(hit);
+                }
             }
             return true;
         }
-        if (button == 1 || button == 2)
+        if (button == 1)
         {
-            dragging = true;
-            dragTravel = 0;
+            openCatalogue();
+            return true;
+        }
+        if (button == 2)
+        {
+            orbiting = true;
             return true;
         }
         return super.mouseClicked(mouseX, mouseY, button);
@@ -279,13 +561,9 @@ public final class BuildModeScreen extends Screen
     @Override
     public boolean mouseDragged(final double mouseX, final double mouseY, final int button, final double dragX, final double dragY)
     {
-        if (button == 1 || button == 2)
+        if (button == 2)
         {
-            dragTravel += Math.abs(dragX) + Math.abs(dragY);
-            if (button == 2 || dragTravel > DRAG_SLOP)
-            {
-                AerialCamera.rotate(dragX * 0.5, dragY * 0.4);
-            }
+            AerialCamera.rotate(dragX * 0.5, dragY * 0.4);
             return true;
         }
         return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
@@ -294,9 +572,9 @@ public final class BuildModeScreen extends Screen
     @Override
     public boolean mouseReleased(final double mouseX, final double mouseY, final int button)
     {
-        if (button == 1 || button == 2)
+        if (button == 2)
         {
-            dragging = false;
+            orbiting = false;
             return true;
         }
         return super.mouseReleased(mouseX, mouseY, button);
@@ -312,20 +590,65 @@ public final class BuildModeScreen extends Screen
     @Override
     public boolean keyPressed(final int keyCode, final int scanCode, final int modifiers)
     {
-        // Letters are the same physical keys on QWERTY and AZERTY here (R, F, C)
-        if (keyCode == GLFW.GLFW_KEY_R)
+        // Letters are the same physical keys on QWERTY and AZERTY here (R, F, H)
+        switch (keyCode)
         {
-            BuildMode.rotate(hasShiftDown() ? Rotation.COUNTERCLOCKWISE_90 : Rotation.CLOCKWISE_90);
-            return true;
+            case GLFW.GLFW_KEY_ESCAPE ->
+            {
+                if (BuildMode.placed())
+                {
+                    BuildMode.pickUp();
+                }
+                else
+                {
+                    onClose();
+                }
+                return true;
+            }
+            case GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER ->
+            {
+                confirm();
+                return true;
+            }
+            case GLFW.GLFW_KEY_R ->
+            {
+                BuildMode.rotate(hasShiftDown() ? Rotation.COUNTERCLOCKWISE_90 : Rotation.CLOCKWISE_90);
+                return true;
+            }
+            case GLFW.GLFW_KEY_F ->
+            {
+                BuildMode.mirror();
+                return true;
+            }
+            case GLFW.GLFW_KEY_H ->
+            {
+                panelOpen = !panelOpen;
+                return true;
+            }
+            case GLFW.GLFW_KEY_TAB ->
+            {
+                BuildMode.switchVariant(hasShiftDown() ? -1 : 1);
+                return true;
+            }
+            default ->
+            {
+            }
         }
-        if (keyCode == GLFW.GLFW_KEY_F)
+        if (BuildMode.placed())
         {
-            BuildMode.mirror();
-            return true;
-        }
-        if (keyCode == GLFW.GLFW_KEY_C)
-        {
-            openCatalogue();
+            switch (keyCode)
+            {
+                case GLFW.GLFW_KEY_UP -> nudge(1, 0);
+                case GLFW.GLFW_KEY_DOWN -> nudge(-1, 0);
+                case GLFW.GLFW_KEY_RIGHT -> nudge(0, 1);
+                case GLFW.GLFW_KEY_LEFT -> nudge(0, -1);
+                case GLFW.GLFW_KEY_PAGE_UP -> BuildMode.nudge(0, 1, 0);
+                case GLFW.GLFW_KEY_PAGE_DOWN -> BuildMode.nudge(0, -1, 0);
+                default ->
+                {
+                    return super.keyPressed(keyCode, scanCode, modifiers);
+                }
+            }
             return true;
         }
         return super.keyPressed(keyCode, scanCode, modifiers);
