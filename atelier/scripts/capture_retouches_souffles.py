@@ -19,9 +19,12 @@ from lire_monde import Monde  # noqa: E402
 from suspendu_outils import AIR, lire_structure  # noqa: E402
 
 SEULS = ("powered", "waterlogged", "distance", "persistent", "open", "lit")
+TERRES = ("minecraft:grass_block", "minecraft:dirt")             # le jeu change seul l'une en l'autre (herbe couverte, herbe qui gagne)
 
 
 def meme(vu, voulu):
+    if vu[0] in TERRES and voulu[0] in TERRES:
+        return True
     if vu[0] != voulu[0]:
         return False
     if vu[0] == "minecraft:water":

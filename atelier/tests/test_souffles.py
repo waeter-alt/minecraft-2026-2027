@@ -275,6 +275,12 @@ class TestRetouches(unittest.TestCase):
                                   [libre, (41, 60, 40), (42, 60, 40), courant, levier])
         self.assertEqual(vus, {libre: ("donjon:pierre_blonde", ()), (41, 60, 40): ("minecraft:air", ())})   # ajoute, et casse
 
+    def test_l_herbe_qui_meurt_sous_un_bloc_n_est_pas_une_retouche(self):
+        """Vu sur le monde d'essai : le jeu change seul l'herbe couverte en terre (et l'inverse)."""
+        pose = {(1, 20, 1): ("minecraft:grass_block", (("snowy", "false"),)), (2, 20, 1): ("minecraft:dirt", ())}
+        vu = {(1, 20, 1): ("minecraft:dirt", ()), (2, 20, 1): ("minecraft:grass_block", (("snowy", "false"),))}
+        self.assertEqual(capture.differences(vu.get, pose, set(), list(pose)), {})
+
 
 if __name__ == "__main__":
     unittest.main()

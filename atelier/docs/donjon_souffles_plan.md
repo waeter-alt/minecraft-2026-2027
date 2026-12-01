@@ -1,7 +1,7 @@
 <!-- [claude-build] -->
 # Donjon 3 « La Tour des Souffles » : plan de construction
 
-Version du 1/12/2026, **proposée à Luca, pas encore validée**. Base : le dossier de conception du 1/12 (28 pages) et les 6 images
+Version du 1/12/2026, **validée par Luca** (« Oui, étape 1 »). Base : le dossier de conception du 1/12 (28 pages) et les 6 images
 envoyées par Luca le 1/12, décrites dans [`donjon_souffles/references.md`](donjon_souffles/references.md) (fichiers à déposer dans
 `donjon_souffles/images/`). Le PDF joint au même message est la version du 30/11, sans les ajouts sur les courants.
 
@@ -90,6 +90,25 @@ qui n'a pas été vu en jeu. Un serveur d'essai ne vérifie pas le vol (calculé
   `fix/paravoile-deconnexion`) change aussi `ParavoileClient.java`, mais pas le calcul du vol : la branche fusionnée en second
   refait version, `mod/env/mods.txt` et jar.
 - La place des nouveaux blocs dans le mod `donjon` est à valider par Duncan : ajout provisoire, dit dans la PR.
+
+## État de l'étape 1 (1/12/2026)
+
+**Construite et vue en jeu** (client d'essai du mod seul, piloté automatiquement, mod `donjon` 4.11.0) : le monde s'ouvre et se
+pose seul, l'équipement est donné, les 9 vols du Puits réussissent (le Petit Souffle, et les 4 courants du Grand Souffle sans
+toucher Avancer puis Avancer tenu), le rattrapage d'une chute et un bouton du pupitre marchent. Un serveur d'essai a posé les
+78 000 blocs à l'identique, et un monde déjà joué se repose quand le générateur change.
+
+**Pas essayé** : un joueur humain ; les trois essais (ancrage en plein vol, vide à lâcher, bond de la Citerne) ; le pack complet
+(caméra à l'épaule) ; le multijoueur ; les sons ; les performances sur un PC moins puissant. Les `.bbmodel` sont écrits par script,
+jamais ouverts dans Blockbench. L'escalier blanc de la vitrine est grossier.
+
+**Écarts au dossier** : plateforme de l'étage 2 à 54 (56) et balcon de l'étage 3 à 66 (68), pour des courants de 24 blocs au plus
+et 12 blocs de descente au premier envol ; haut de chaque courant 6 blocs au-dessus du perchoir visé (4) ; grosses racines au bord
+des courants 1 et 3 ; corniche du levier déplacée ; balcons avancés jusqu'à 11 blocs du centre. Le troisième vol du Grand Souffle
+prend 8,4 s sur les 10 s de jauge : le plus juste.
+
+**Ouvrir le monde** : `Lancer la Tour des Souffles.bat` à la racine de ce worktree (fichier local), puis Solo, « Tour des
+Souffles ». Après une modification : `atelier/scripts/capture_retouches_souffles.py` (jeu fermé), puis `donjon_souffles.py`.
 
 ## Pour l'agent qui construit
 
