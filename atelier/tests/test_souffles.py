@@ -4,6 +4,7 @@ grappin), les mecanismes, les cinematiques, les courants du Puits et leurs vols 
     cd atelier/tests && ../../../../minecraft-2026-2027/test-local/venv/Scripts/python.exe -m unittest test_souffles
 """
 import math
+import os
 import re
 import sys
 import tempfile
@@ -648,6 +649,24 @@ class TestRetouches(unittest.TestCase):
         vus = capture.differences(lambda p: vu.get(p, ("minecraft:air", ())), pose, capture.cases_dynamiques(F),
                                   [libre, (41, 60, 40), (42, 60, 40), courant, roue, porte])
         self.assertEqual(vus, {libre: ("donjon:pierre_blonde", ()), (41, 60, 40): ("minecraft:air", ())})   # ajoute, et casse
+
+    def test_la_capture_refuse_un_monde_pas_rouvert_depuis_la_derniere_installation(self):
+        """Capturer alors prendrait l'ancien decor pour des retouches (58 000 faux blocs le 1/12) : un monde installe ne se reprend qu'apres
+        avoir ete ouvert puis ferme, c'est-a-dire une fois reposé."""
+        with tempfile.TemporaryDirectory() as dossier:
+            monde = Path(dossier)
+            fonction = monde / "datapacks/atelier/data/atelier/function/souffles_charger.mcfunction"
+            fonction.parent.mkdir(parents=True)
+            fonction.write_text("# [claude-build]\\n", encoding="utf-8")
+            niveau = monde / "level.dat"
+            niveau.write_bytes(b"x")
+            os.utime(niveau, (1000, 1000))
+            os.utime(fonction, (2000, 2000))                                   # le datapack a ete installe apres la derniere fermeture du monde
+            self.assertFalse(capture.rouvert_depuis_l_installation(monde))
+            os.utime(niveau, (3000, 3000))                                     # puis le monde a ete ouvert et ferme
+            self.assertTrue(capture.rouvert_depuis_l_installation(monde))
+            niveau.unlink()
+            self.assertFalse(capture.rouvert_depuis_l_installation(monde))
 
     def test_la_pose_ne_compte_pas_comme_une_case_du_jeu(self):
         """Le grand effacement avant la pose ne doit pas faire de toute l'emprise une zone ou l'on ne cherche plus rien."""

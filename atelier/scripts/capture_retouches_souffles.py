@@ -55,6 +55,15 @@ def cases_dynamiques(textes):
     return cases
 
 
+def rouvert_depuis_l_installation(save):
+    """Vrai si le monde a ete ouvert puis ferme depuis la derniere installation de son datapack (sa derniere sauvegarde, level.dat, est alors
+    plus recente que ses fonctions). Sinon ses blocs sont ceux d'une version plus ancienne que le datapack : les comparer prendrait l'ancien
+    decor pour des retouches."""
+    niveau = Path(save) / "level.dat"
+    charger = Path(save) / "datapacks/atelier/data/atelier/function/souffles_charger.mcfunction"
+    return niveau.exists() and charger.exists() and niveau.stat().st_mtime >= charger.stat().st_mtime
+
+
 def differences(bloc, pose, dynamiques, cases):
     """{case: etat vu} pour les cases (hors `dynamiques`) ou le monde, lu par `bloc(case)`, differe de la `pose`."""
     trouve = {}
@@ -83,6 +92,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--monde", default=str(ds.SAVES / ds.NOM_MONDE))
     args = ap.parse_args()
+    if not rouvert_depuis_l_installation(args.monde):
+        print("Rien a capturer : ce monde n'a pas ete ouvert depuis la derniere installation de son datapack (ses blocs sont encore ceux de "
+              "la version d'avant). Les retouches deja gardees ne changent pas.")
+        return
     pose = pose_du_monde(args.monde)
     if not pose:
         sys.exit("Le datapack du monde n'a pas de fonctions de pose : impossible de savoir ce qui y a ete pose.")
