@@ -34,8 +34,7 @@ CACHE = ROOT / "mod" / "run" / "mods-cache"
 MODS = """spell-engine spell-power wizards paladins-and-priests rogues-and-warriors archers jewelry runes
 arsenal-rpg-series relics-rpg armory-rpg-series skill-tree more-rpg-library elemental-wizards-rpg gazebos
 armor-model-api puffish-skills gachaaddiction ranged-weapon-api structure-pool-api bundle-api shield-api
-critical-strike better-combat playeranimator cloth-config accessories owo-lib forgified-fabric-api
-azurelib-armor""".split()
+critical-strike better-combat playeranimator cloth-config accessories owo-lib forgified-fabric-api""".split()
 
 
 def entry(name):
