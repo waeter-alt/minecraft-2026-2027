@@ -6,6 +6,7 @@ fonctions du datapack et les vols simules, sans lancer le jeu.
 import math
 import re
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -262,6 +263,16 @@ class TestAspect(unittest.TestCase):
 
 
 class TestRetouches(unittest.TestCase):
+    def test_un_monde_deja_joue_ne_se_repose_qu_apres_la_capture_des_retouches(self):
+        with tempfile.TemporaryDirectory() as dossier:
+            monde = Path(dossier)
+            ds.verifier_avant_repose(monde, False)                               # jamais ouvert : rien a garder
+            (monde / "region").mkdir()
+            with self.assertRaises(SystemExit) as refus:
+                ds.verifier_avant_repose(monde, False)
+            self.assertIn("capture_retouches_souffles.py", str(refus.exception))
+            ds.verifier_avant_repose(monde, True)
+
     def test_la_capture_ne_retient_que_les_retouches_faites_a_la_main(self):
         courant = INFOS["courants"][0]["boite"][:3]
         levier = INFOS["leviers_grand"][0]

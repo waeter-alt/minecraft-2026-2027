@@ -108,7 +108,9 @@ des courants 1 et 3 ; corniche du levier déplacée ; balcons avancés jusqu'à 
 prend 8,4 s sur les 10 s de jauge : le plus juste.
 
 **Ouvrir le monde** : `Lancer la Tour des Souffles.bat` à la racine de ce worktree (fichier local), puis Solo, « Tour des
-Souffles ». Après une modification : `atelier/scripts/capture_retouches_souffles.py` (jeu fermé), puis `donjon_souffles.py`.
+Souffles ». Après une modification : `atelier/scripts/capture_retouches_souffles.py` (jeu fermé), puis `donjon_souffles.py
+--retouches-capturees` (le générateur refuse un monde déjà ouvert sans cette option). Avec tous les mods, un serveur sans joueur
+a posé le monde à l'identique le 1/12 (Interrègne y ajoute son bloc de Marché impérial tout au fond du vide).
 
 ## Pour l'agent qui construit
 

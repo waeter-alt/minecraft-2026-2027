@@ -127,15 +127,24 @@ def options(infos):
             "apparition": tuple(int(v) for v in monde((int(x), int(y), int(z))))}
 
 
+def verifier_avant_repose(save, capturees):
+    """Un monde deja ouvert peut porter des retouches faites en jeu, qu'une nouvelle pose effacerait : on les capture d'abord."""
+    if (Path(save) / "region").exists() and not capturees:
+        sys.exit("Ce monde a deja ete ouvert. Jeu ferme, garde d'abord les retouches faites en jeu :\n"
+                 f'  capture_retouches_souffles.py --monde "{save}"\npuis relance avec --retouches-capturees.')
+
+
 def main():
     ap = argparse.ArgumentParser(description="La Tour des Souffles, etape 1.")
     ap.add_argument("--monde", default=NOM_MONDE)
     ap.add_argument("--saves", default=str(SAVES))
     ap.add_argument("--zip", action="store_true")
+    ap.add_argument("--retouches-capturees", action="store_true", help="les retouches du monde deja ouvert ont ete capturees")
     args = ap.parse_args()
-    parts, infos = construire()
     save = monde_atelier.dossier_du_monde(args.monde, args.saves)
     existait = (save / "level.dat").exists()
+    verifier_avant_repose(save, args.retouches_capturees)
+    parts, infos = construire()                              # apres la capture : les retouches gardees en font partie
     save = monde_atelier.trouver_ou_creer_monde(args.monde, args.saves, **options(infos))
     textes = ecrire(save, parts, infos)
     print(f"{'Monde mis a jour' if existait else 'Monde cree'} : {save}")
