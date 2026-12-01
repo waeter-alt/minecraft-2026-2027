@@ -97,35 +97,44 @@ qui n'a pas été vu en jeu. Un serveur d'essai ne vérifie pas le vol (calculé
 ## 7. Dépendances
 
 - Branche `feature/donjon-tour-souffles`, partie de la PR 131 (pas fusionnée).
-- Le mod passerait en 4.11.0 (numéro libre : 4.10.1 et 4.9.1 sont pris). La PR 132 (paravoile à la déconnexion,
+- Le mod est en 4.12.0 (4.9.1, 4.10.1 et 4.11.0 sont pris). La PR 132 (paravoile à la déconnexion,
   `fix/paravoile-deconnexion`) change aussi `ParavoileClient.java`, mais pas le calcul du vol : la branche fusionnée en second
   refait version, `mod/env/mods.txt` et jar.
 - La place des nouveaux blocs dans le mod `donjon` est à valider par Duncan : ajout provisoire, dit dans la PR.
 
-## État de l'étape 1 (1/12/2026)
+## État de la version 1 (1/12/2026 au soir)
 
-**Construite et vue en jeu** (client d'essai du mod seul, piloté automatiquement, mod `donjon` 4.11.0) : le monde s'ouvre et se
-pose seul, l'équipement est donné, les 9 vols du Puits réussissent (le Petit Souffle, et les 4 courants du Grand Souffle sans
-toucher Avancer puis Avancer tenu), le rattrapage d'une chute et un bouton du pupitre marchent. Un serveur d'essai a posé les
-78 000 blocs à l'identique, et un monde déjà joué se repose quand le générateur change.
+L'étape 1 (Puits, vitrine, essais) était un banc d'essai ; elle est remplacée. La version 1 va du Parvis à la salle des soufflets,
+avec le grappin et la cape seuls, quatre cinématiques et l'objectif en barre d'action (mod `donjon` 4.12.0).
 
-**Pas essayé** : un joueur humain ; les trois essais (ancrage en plein vol, vide à lâcher, bond de la Citerne) ; le pack complet
-(caméra à l'épaule) ; le multijoueur ; les sons ; les performances sur un PC moins puissant. Les `.bbmodel` sont écrits par script,
-jamais ouverts dans Blockbench. L'escalier blanc de la vitrine est grossier.
+**Vérifié**
+- Tests (235 Python, 128 Java) : parcours calculé sur les blocs posés (sans grappin on reste sur le Parvis, sans la cape on
+  s'arrête à la poterne), tirs de grappin simulés, mécanismes, caméras qui ne traversent aucun mur.
+- Serveur d'essai, version finale, sans joueur : 92 274 blocs posés à l'identique ; pont, grille, rotation et arrêt d'une roue,
+  réussite à deux roues (lancées par commande), soufflets, ouverture de l'escalier, deux noyés, remise à zéro.
+- Client piloté, mod seul, **avant les retouches de décor** : arrivée, tir du grappin, levier et pont (aller et retour), pertuis
+  (cinq façons sans lest, aucune ne passe ; lesté on passe), cape mise d'un clic droit, grille ouverte par son bouton, marche
+  jusqu'aux soufflets, cloche de rappel, chute dans la gorge ; cinématiques du Parvis et du Puits.
 
-**Écarts au dossier** : plateforme de l'étage 2 à 54 (56) et balcon de l'étage 3 à 66 (68), pour des courants de 24 blocs au plus
-et 12 blocs de descente au premier envol ; haut de chaque courant 6 blocs au-dessus du perchoir visé (4) ; grosses racines au bord
-des courants 1 et 3 ; corniche du levier déplacée ; balcons avancés jusqu'à 11 blocs du centre. Le troisième vol du Grand Souffle
-prend 8,4 s sur les 10 s de jauge : le plus juste.
+**Pas vu en jeu** : une roue lancée par un vrai tourbillon (la mécanique principale de la salle 3) ; la sortie du bassin et des
+fosses ; la montée de l'escalier ; les cinématiques des soufflets et de l'escalier ; le décor retouché (pont en sapin, façades de
+la salle, marches du bassin sur pilotis, bulles moins denses, lumières hautes) ; le combat contre les noyés ; le pack complet ;
+un joueur humain ; le multijoueur ; les sons. Au premier passage, le pilote a échoué à la sortie du bassin et aux roues : il
+regardait vers le bas dans l'eau et cessait d'avancer avant la roue (corrigé dans le pilote, pas rejoué). Les `.bbmodel` sont
+écrits par script, jamais ouverts dans Blockbench.
 
-**Ouvrir le monde** : `Lancer la Tour des Souffles.bat` à la racine de ce worktree (fichier local), puis Solo, « Tour des
-Souffles ». Après une modification : `atelier/scripts/capture_retouches_souffles.py` (jeu fermé), puis `donjon_souffles.py
---retouches-capturees` (le générateur refuse un monde déjà ouvert sans cette option). Avec tous les mods, un serveur sans joueur
-a posé le monde à l'identique le 1/12 (Interrègne y ajoute son bloc de Marché impérial tout au fond du vide).
+**Écarts au dossier** : ceux de l'étage 2 (54), du balcon 3 (66), des hauts de courants et des racines restent ; le pertuis a son
+propre courant (`donjon:courant_pertuis`), car celui de la Station se remontait en rasant le fond ou en enchaînant les
+tourbillons ; tous les courants du Puits dorment jusqu'à la paravoile ; coffres vides.
+
+**Ouvrir le monde** : `Lancer la Tour des Souffles.bat` à la racine de ce worktree (fichier local ; un raccourci du même nom est
+dans `test-local` du dépôt principal), puis Solo, « Tour des Souffles ». Le monde se repose à l'ouverture (une vingtaine de
+secondes). Le monde d'avant la version 1 est gardé dans `mod/run/client/sauvegardes/`. Après une modification :
+`atelier/scripts/capture_retouches_souffles.py` (jeu fermé), puis `donjon_souffles.py --retouches-capturees`.
 
 ## Pour l'agent qui construit
 
-`atelier/scripts/donjon_souffles.py` et `souffles_*.py`, `verif_souffles_*.py`, tests `atelier/tests/test_souffles_*.py`, sources
+`atelier/scripts/donjon_souffles.py` et `souffles_*.py`, `verif_souffles.py`, tests `atelier/tests/test_souffles.py`, sources
 Blockbench dans `atelier/modeles/souffles/` (copiées du dossier, qui n'est pas commité ; ne pas relancer son `blocs.py`). Monde mis à
 jour par un numéro de version de pose lu au chargement ; `capture_retouches_souffles.py` avant toute nouvelle pose, jeu fermé. Jamais
 recréer ni renommer un monde de Luca ; lui demander de fermer le jeu avant de toucher au jar ou à un monde. Client d'essai :

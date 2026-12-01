@@ -171,11 +171,11 @@ def fonctions(infos, places, bornes, version, txt, pos):
     centre_pont = txt((0, 22, 41))
     f["souffles_pont_baisse"] = _fichier(
         "Le pont-levis s'abaisse pour dix secondes.", "scoreboard players set #pont souffles 200",
-        *[f"setblock {txt(c)} minecraft:air" for c in pont["leve"]], *[f"setblock {txt(c)} minecraft:cherry_planks" for c in pont["baisse"]],
+        *[f"setblock {txt(c)} minecraft:air" for c in pont["leve"]], *[f"setblock {txt(c)} minecraft:spruce_planks" for c in pont["baisse"]],
         f"playsound minecraft:block.chain.break block @a {centre_pont} 3 0.6", f"playsound minecraft:block.wooden_door.open block @a {centre_pont} 3 0.5")
     f["souffles_pont_leve"] = _fichier(
         "Le pont-levis se releve, le levier avec lui.",
-        *[f"setblock {txt(c)} minecraft:air" for c in pont["baisse"]], *[f"setblock {txt(c)} minecraft:cherry_planks" for c in pont["leve"]],
+        *[f"setblock {txt(c)} minecraft:air" for c in pont["baisse"]], *[f"setblock {txt(c)} minecraft:spruce_planks" for c in pont["leve"]],
         f"setblock {txt(pont['levier'])} donjon:levier_girouette[face=floor,facing=north,powered=false]",
         f"playsound minecraft:block.wooden_door.close block @a {centre_pont} 3 0.5")
     porte = infos["porte"]

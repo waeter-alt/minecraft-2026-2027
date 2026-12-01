@@ -27,7 +27,9 @@ PONT_BAISSE = [(x, SOL, z) for x in (-1, 0, 1) for z in range(GORGE_Z[0], GORGE_
 PONT_LEVE = [(x, y, GORGE_Z[0]) for x in (-1, 0, 1) for y in range(28, 37)]
 GRILLE_GALERIE = [(x, y, 25) for x in (5, 6, 7) for y in (SOL + 1, SOL + 2, SOL + 3)]
 BOUTON_GALERIE = (4, SOL + 2, 19)
-MARCHES_BASSIN = ((11, 11), (-11, 11), (11, -11), (-11, -11))
+# les sorties du bassin, de trois blocs : aux quatre coins, et de part et d'autre de la bouche du pertuis (hors de l'aplomb des balcons)
+MARCHES_BASSIN = (*(((11 * sx, 11 * sz), (10 * sx, 12 * sz), (12 * sx, 10 * sz)) for sx in (1, -1) for sz in (1, -1)),
+                  *(((5 * sx, 15), (6 * sx, 14), (7 * sx, 14)) for sx in (1, -1)))
 SALLE = (-54, -24, -18, 18)                                  # x0, x1, z0, z1, murs compris
 PLAFOND = 41
 FOSSES = ((-50, -41, -14, -5), (-50, -41, 5, 14))            # eau de y 15 a 20, fond y 14
@@ -159,7 +161,7 @@ def _poterne(b):
     for k in (1, 2):
         b[(ANCRE[0], ANCRE[1] + k, ANCRE[2])] = S("chain", axis="y", waterlogged=False)
     for p in PONT_LEVE:                                                              # le pont-levis, releve contre la facade
-        b[p] = S("cherry_planks")
+        b[p] = S("spruce_planks")
     _boite(b, 5, 7, SOL + 1, SOL + 3, z0, z0, None)                                  # la porte de la galerie seche
     # le bassin et sa marche de sortie
     fx0, fx1, fz0, fz1 = FOSSE_POTERNE
@@ -222,17 +224,19 @@ def _galerie_seche(b, puits_blocs):
         _lumiere(b, p)
     x, y, z = BOUTON_GALERIE
     puits_blocs.pop(BOUTON_GALERIE, None)
-    b[(x, y - 1, z)] = S("donjon:colonne_blonde", axis="y")
+    b[(x, y - 1, z)] = S("donjon:pierre_blonde")                                       # un socle plein : sur plus etroit, la cloche tombe
     puits_blocs.pop((x, y - 1, z), None)
     b[BOUTON_GALERIE] = S("donjon:bouton_carillon", face="floor", facing="north", powered=False, rappel=False)
     _roche(b, 3, 9, 22, 27, SOL - 1, 6, 109)
 
 
 def _marches_du_bassin(b, puits_blocs):
-    """Des marches sous l'eau pour sortir du bassin : le chemin de ronde est trop haut sans elles ; la margelle s'interrompt la."""
-    for x, z in MARCHES_BASSIN:
-        puits_blocs.pop((x, SOL - 1, z), None)
-        b[(x, SOL - 1, z)] = S("donjon:pierre_blonde")
+    """Des marches a fleur d'eau pour sortir du bassin (le chemin de ronde est trop haut sans elles), sur des pilotis pour qu'on ne coule
+    pas dessous ; la margelle s'interrompt devant elles."""
+    for x, z in (case for groupe in MARCHES_BASSIN for case in groupe):
+        for y in range(puits.EAU_BAS, SOL):
+            puits_blocs.pop((x, y, z), None)
+            b[(x, y, z)] = S("donjon:pierre_blonde") if y == SOL - 1 else S("donjon:colonne_blonde", axis="y")
         for dx in (-1, 0, 1):
             for dz in (-1, 0, 1):
                 q = (x + dx, SOL + 1, z + dz)
@@ -283,7 +287,6 @@ def _salle(b):
         for z in (10, 12):
             b[(x1, y, z)] = S("waxed_copper_block")
     b[(x1, SOL + 3, 11)] = S("waxed_chiseled_copper")
-    b[(x1 + 1, SOL + 1, 11)] = b[(x1 + 1, SOL + 2, 11)] = S("white_concrete")
     # le lierre le long des murs, deux piliers envahis
     for x in range(x0 + 1, x1):
         for z in range(z0 + 1, z1):
@@ -310,7 +313,7 @@ def _salle(b):
     for pos, face in TUYAUX:
         b[pos] = S("donjon:tuyau_orgue", facing=face, sonne=False)
     x, y, z = RAPPEL
-    b[(x, y - 1, z)] = S("donjon:colonne_blonde", axis="y")
+    b[(x, y - 1, z)] = S("donjon:pierre_blonde")
     b[RAPPEL] = S("donjon:bouton_carillon", face="floor", facing="north", powered=False, rappel=True)
     b[COFFRES[1]] = S("chest", facing="east", type="single", waterlogged=True)
     # la corniche haute et sa manche a air : on y reviendra avec la paravoile
@@ -326,7 +329,8 @@ def _salle(b):
         b.pop(p, None)
     for x in range(x0 + 4, x1, 6):                                                   # des lumieres a hauteur d'homme (le plafond est loin)
         for z in (-14, -7, 0, 7, 14):
-            _lumiere(b, (x, SOL + 4, z))
+            for y in (SOL + 4, SOL + 13):                                            # et a hauteur de la corniche haute
+                _lumiere(b, (x, y, z))
     for x in range(x0 + 2, x1, 6):                                                   # des fleurs au pied des murs
         for z in (z0 + 1, z1 - 1):
             b.setdefault((x, SOL + 1, z), S("donjon:parterre_mauve"))
@@ -369,6 +373,20 @@ def _escalier(b):
         b[p] = S("iron_bars", east=True, west=True, north=False, south=False, waterlogged=False)
 
 
+def _facades(b):
+    """La salle vue de dehors : une peau de pierre blonde a pilastres et ses creneaux (nue, c'etait un cube gris a cote de la Tour)."""
+    x0, x1, z0, z1 = SALLE
+    peau = [(x0 - 1, z) for z in range(z0 - 1, z1 + 2)] + [(x1 + 1, z) for z in range(z0 - 1, z1 + 2)]
+    peau += [(x, z) for x in range(x0, x1 + 1) for z in (z0 - 1, z1 + 1)]
+    for x, z in peau:
+        couloir = x == x1 + 1 and abs(z) <= 3
+        pilastre = (x % 6 == 0) if z in (z0 - 1, z1 + 1) else (z % 6 == 0)
+        for y in range(SOL + 5 if couloir else SOL, PLAFOND + 1):
+            b[(x, y, z)] = S("donjon:colonne_blonde", axis="y") if pilastre and y > SOL else S("donjon:pierre_blonde")
+        if (x + z) % 2 == 0:
+            b[(x, PLAFOND + 1, z)] = S("quartz_slab", type="bottom", waterlogged=False)
+
+
 # ------------------------------------------------------------------------------------------------ la mer de nuages
 def _nuages(blocs, interdits):
     """Autour des iles, plus basse que le bassin."""
@@ -394,6 +412,7 @@ def construire(puits_blocs, infos):
     _marches_du_bassin(b, puits_blocs)
     _couloir(b, puits_blocs)
     _salle(b)
+    _facades(b)
     for p in b:                                                  # ce que le pied de la Tour pose remplace ce que le Puits avait la
         puits_blocs.pop(p, None)
     _lumiere(puits_blocs, (0, SOL + 4, 18))                      # le chemin de ronde ou l'on arrive de la galerie et du bassin
@@ -412,6 +431,7 @@ def construire(puits_blocs, infos):
         arrivee=ARRIVEE, ancre=ANCRE, pertuis=puits.boite_cases(*PERTUIS[0], *PERTUIS[1], *PERTUIS[2]),
         pont={"levier": LEVIER_PONT, "leve": PONT_LEVE, "baisse": PONT_BAISSE},
         porte={"bouton": BOUTON_GALERIE, "cases": GRILLE_GALERIE},
+        marches=[[(x, SOL - 1, z) for x, z in groupe] for groupe in MARCHES_BASSIN],
         roues=[{"pos": p, "facing": f} for p, f in ROUES], soufflets=[{"pos": p, "facing": f} for p, f in SOUFFLETS],
         tuyaux=[{"pos": p, "facing": f} for p, f in TUYAUX], grille=GRILLE_ESCALIER, corniche_souffle=CORNICHE_SOUFFLE,
         rappel=RAPPEL, noyes=list(NOYES), coffres=list(COFFRES),

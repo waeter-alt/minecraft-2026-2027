@@ -156,6 +156,17 @@ class TestGrappin(unittest.TestCase):
         self.assertLessEqual(math.dist(INFOS["arrivee"][:3], tuple(v + 0.5 for v in INFOS["ancre"])), grappin.PORTEE - 2)
 
 
+class TestAccroches(unittest.TestCase):
+    def test_leviers_boutons_et_portes_reposent_sur_un_bloc_plein(self):
+        """Vu sur le serveur d'essai : posee sur une colonne (plus etroite qu'un bloc), une cloche tombe a la pose."""
+        pleins = {"donjon:pierre_blonde", "minecraft:smooth_quartz", "minecraft:quartz_block", "donjon:carreaux_bassin", "minecraft:moss_block"}
+        poses = [p for p, b in BLOCS.items() if (b[0] in ("donjon:bouton_carillon", "donjon:levier_girouette") and dict(b[1])["face"] == "floor")
+                 or (b[0] == "minecraft:iron_door" and dict(b[1])["half"] == "lower")]
+        self.assertGreaterEqual(len(poses), 5)
+        for x, y, z in poses:
+            self.assertIn(nom((x, y - 1, z)), pleins, (x, y, z))
+
+
 class TestPoterneEtGalerie(unittest.TestCase):
     def test_le_levier_baisse_le_pont_dix_secondes(self):
         pont = INFOS["pont"]
@@ -169,7 +180,7 @@ class TestPoterneEtGalerie(unittest.TestCase):
         self.assertEqual({c[2] for c in pont["baisse"]}, set(range(41, 50)))
         self.assertEqual({c[1] for c in pont["baisse"]}, {20})
         for c in pont["leve"]:
-            self.assertEqual(nom(c), "minecraft:cherry_planks", c)
+            self.assertEqual(nom(c), "minecraft:spruce_planks", c)
 
     def test_la_grille_s_ouvre_cinq_secondes_et_ne_se_referme_sur_personne(self):
         q = ds.txt(INFOS["porte"]["bouton"])
@@ -372,6 +383,29 @@ class TestCourants(unittest.TestCase):
             self.assertIn(f"if block {ds.txt(p)} donjon:levier_girouette[powered=true]", tick)
 
 
+class TestDecorDuPied(unittest.TestCase):
+    """Les defauts vus au premier passage du pilote (1/12)."""
+
+    def test_les_sorties_du_bassin_sont_larges_et_sur_pilotis(self):
+        """Une marche d'un seul bloc, de l'eau dessous : le nageur coulait sous elle."""
+        self.assertGreaterEqual(len(INFOS["marches"]), 4)
+        for groupe in INFOS["marches"]:
+            self.assertGreaterEqual(len(groupe), 3, groupe)
+            for x, y, z in groupe:
+                self.assertEqual(y, puits.EAU_HAUT, groupe)
+                self.assertLess(math.hypot(x, z), puits.R_BASSIN, groupe)
+                for dessous in range(puits.EAU_BAS, y + 1):
+                    self.assertNotIn(nom((x, dessous, z)), ("minecraft:air", "minecraft:water"), (x, dessous, z))
+                self.assertNotEqual(nom((x, puits.SOL + 1, z)), "donjon:margelle_blanche")
+
+    def test_la_salle_des_soufflets_est_en_pierre_blonde_vue_de_dehors(self):
+        x0, _, z0, z1 = -54, -24, -18, 18
+        dehors = [(x0 - 1, y, z) for y in range(22, 41) for z in range(z0, z1 + 1)]
+        dehors += [(x, y, z) for y in range(22, 41) for x in range(x0, -33) for z in (z0 - 1, z1 + 1)]
+        autres = [c for c in dehors if nom(c) not in ("donjon:pierre_blonde", "donjon:colonne_blonde")]
+        self.assertFalse(autres[:8])
+
+
 class TestMonde(unittest.TestCase):
     def test_le_bassin_est_sous_tous_les_balcons_interieurs(self):
         for n, p in INFOS["plateformes"].items():
@@ -514,6 +548,7 @@ class TestAspect(unittest.TestCase):
                        if n != "parvis" and (math.hypot(p["perche"][0], p["perche"][2]) < puits.R_DEHORS or n in ("poterne", "soufflets"))]
         salles = (cases((-53, 21, -11, -34, 21, 11)), cases((-6, 21, 35, 6, 21, 39)), cases((-2, 13, 17, 2, 13, 29)), cases((5, 21, 21, 7, 21, 27)),
                   cases((-23, 21, -2, -20, 21, 2)))
+        salles += (cases((-52, 33, -10, -48, 33, 10)),)                                    # la corniche haute, a regarder d'en bas
         cases_vues += [c for salle in salles for c in salle if nom(c) in ("minecraft:air", "minecraft:water", "donjon:courant_pertuis")]
         sombres = verif.sombres(BLOCS, cases_vues)
         self.assertFalse(sombres, sombres[:8])
