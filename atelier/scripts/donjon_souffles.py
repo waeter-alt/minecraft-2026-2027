@@ -1,7 +1,7 @@
 # [claude-build]
 """
-donjon_souffles.py - la Tour des Souffles (donjon 3), etape 1 : le Puits et le Grand Souffle, avec la vitrine des nouveaux blocs et les
-essais des gestes risques. Plan : atelier/docs/donjon_souffles_plan.md ; dossier de conception : atelier/docs/donjon_3/ (hors git).
+donjon_souffles.py - la Tour des Souffles (donjon 3), version 1 : du Parvis a la salle des soufflets, jouee depuis l'entree.
+Plan : atelier/docs/donjon_souffles_plan.md ; dossier de conception : atelier/docs/donjon_3/ (hors git).
 Ce script cree le monde « Tour des Souffles » s'il n'existe pas (monde vide, les iles dans le ciel), sinon ne met a jour que son
 datapack : le monde se repose de lui-meme a la prochaine ouverture quand quelque chose a change, sans aucune commande. Un monde n'est
 jamais recree ni renomme ; les retouches faites en jeu se capturent d'abord (capture_retouches_souffles.py, jeu ferme).
@@ -17,8 +17,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import monde_atelier  # noqa: E402
-import souffles_iles  # noqa: E402
 import souffles_logique  # noqa: E402
+import souffles_pied  # noqa: E402
 import souffles_puits as puits  # noqa: E402
 import souffles_retouches  # noqa: E402
 from suspendu_outils import AIR, ecrire_structure  # noqa: E402
@@ -28,8 +28,11 @@ SAVES = RACINE.parent / "mod/run/client/saves"
 NOM_MONDE = "Tour des Souffles"
 ORIGINE = (0, 190, 0)                       # monde = gabarit + ORIGINE : les nuages du jeu (y 192) passent sous le bassin
 BORNES = ((-64, -26, -64), (80, 122, 80))   # l'emprise videe avant chaque pose (gabarit)
-STRUCTURES = ("souffles_puits", "souffles_vitrine", "souffles_essais")
-BASSIN = ((-17, -8, 17, 8), (-8, -17, 8, 17), (-12, -12, 12, 12))      # le bassin vu de dessus, en trois boites (x0, z0, x1, z1)
+STRUCTURES = ("souffles_puits", "souffles_pied", "souffles_nuages")
+# les eaux sous le seuil de chute, vues de dessus (x0, z0, x1, z1) : le bassin en trois boites, le pertuis et le bassin de la poterne,
+# les deux fosses des soufflets ; le rattrapage les epargne
+BASSIN = ((-17, -8, 17, 8), (-8, -17, 8, 17), (-12, -12, 12, 12), (-14, -10, 14, 10), (-10, -14, 10, 14), (-3, 15, 3, 35),
+          (-51, -15, -40, -4), (-51, 4, -40, 15))
 CHUTE = 17                                  # les pieds sous le haut de ce bloc, hors du bassin : on a manque son perchoir
 PLANTES = ("donjon:parterre", "donjon:cerisier_grappe", "donjon:lierre_rideau", "donjon:racines_pendantes", "minecraft:vine")
 
@@ -45,9 +48,9 @@ def txt(p):
 def construire():
     """({structure: {(x, y, z): etat}}, infos) en coordonnees du gabarit."""
     blocs, infos = puits.construire()
-    vitrine, essais = souffles_iles.construire(infos, blocs)
-    infos.update(arrivee=souffles_iles.ARRIVEE, bassin=BASSIN, chute=CHUTE)
-    parts = {"souffles_puits": blocs, "souffles_vitrine": vitrine, "souffles_essais": essais}
+    pied, nuages = souffles_pied.construire(blocs, infos)
+    infos.update(bassin=BASSIN, chute=CHUTE)
+    parts = {"souffles_puits": blocs, "souffles_pied": pied, "souffles_nuages": nuages}
     # les points ou l'on arrive restent degages : on y ote les plantes
     for x, y, z, _ in [infos["arrivee"]] + [p["perche"] for p in infos["plateformes"].values()]:
         for part in parts.values():
@@ -123,7 +126,7 @@ def _sans_dispersion(data):
 
 def options(infos):
     x, y, z, _ = infos["arrivee"]
-    return {"couches": [("minecraft:air", 1)], "difficulte": 0, "mode_jeu": 3, "retoucher": _sans_dispersion,
+    return {"couches": [("minecraft:air", 1)], "difficulte": 2, "mode_jeu": 3, "retoucher": _sans_dispersion,
             "apparition": tuple(int(v) for v in monde((int(x), int(y), int(z))))}
 
 
@@ -135,7 +138,7 @@ def verifier_avant_repose(save, capturees):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="La Tour des Souffles, etape 1.")
+    ap = argparse.ArgumentParser(description="La Tour des Souffles, version 1.")
     ap.add_argument("--monde", default=NOM_MONDE)
     ap.add_argument("--saves", default=str(SAVES))
     ap.add_argument("--zip", action="store_true")

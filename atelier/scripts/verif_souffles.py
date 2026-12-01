@@ -1,24 +1,132 @@
 # [claude-build]
 """
 verif_souffles.py - les controles de la Tour des Souffles sur les blocs reellement poses (sans lancer le jeu) :
-- chaque vol du Puits, rejoue avec le calcul de vol du mod (souffles_vol.py), les cinq courants leves : on s'elance du perchoir de depart,
-  on monte dans le courant (sans toucher Avancer, en regardant ailleurs, ou en gardant Avancer vers le tronc), puis on plane jusqu'au
-  perchoir vise ; reussi si l'on s'y pose sans toucher l'eau ni une echelle, dans la jauge ;
-- la Citerne : l'ancrage ne se voit de nulle part depuis l'eau, il se voit du sommet du bond.
+- le parcours : ce qu'un joueur atteint depuis l'arrivee, a pied (marche, saut d'un bloc, saut par-dessus un vide), a la nage, au grappin
+  (souffles_grappin.py), avec ou sans la cape lestee (le pertuis) ; la grille de la galerie s'ouvre si son bouton est atteint ;
+- chaque vol du Puits, rejoue avec le calcul de vol du mod (souffles_vol.py), les courants leves : ils serviront avec la paravoile ;
+- la lumiere.
+Le parcours est volontairement genereux (on atteint plutot trop que trop peu) : ses refus valent preuve, ses succes se verifient en jeu.
   test-local/venv/Scripts/python.exe atelier/scripts/verif_souffles.py
 """
 import math
 import sys
+from collections import deque
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import souffles_grappin as grappin_  # noqa: E402
 import souffles_vol as sv  # noqa: E402
 
 MARCHE = 0.215                       # blocs par tick, en quittant un bord au pas
-OEIL = 1.62
 TRONC = (0.5, 0.5)                   # le milieu du tronc de l'arbre
+COTES = ((1, 0), (-1, 0), (0, 1), (0, -1))
+MAIN = 4.5                           # la portee de la main
 
 
+# ------------------------------------------------------------------------------------------------ le parcours
+class _Terrain:
+    def __init__(self, blocs):
+        self.monde = grappin_.monde(blocs)
+        self.eau = {p for p, (n, props) in blocs.items() if n == "minecraft:water" or dict(props).get("waterlogged") == "true"}
+        self.pertuis = {p for p, (n, _) in blocs.items() if n == "donjon:courant_pertuis"}
+        self.ouverts = set()                                     # les cases d'une grille ouverte
+
+    def plein(self, c):
+        return c in self.monde.solides and c not in self.ouverts and c not in self.eau
+
+    def libre(self, c):
+        """Une case ou un corps passe au sec."""
+        return not self.plein(c) and c not in self.eau
+
+    def debout(self, c):
+        return self.libre(c) and not self.plein((c[0], c[1] + 1, c[2])) and self.plein((c[0], c[1] - 1, c[2]))
+
+
+def _tombe(t, c, fond):
+    """Ou l'on finit en tombant de la case `c` : sur un sol, dans l'eau, ou nulle part (sous `fond`, hors de l'eau)."""
+    x, y, z = c
+    while y >= fond:
+        if (x, y, z) in t.eau:
+            return (x, y, z)
+        if t.plein((x, y - 1, z)):
+            return (x, y, z)
+        y -= 1
+    return None
+
+
+def _voisins(t, c, cape, fond):
+    x, y, z = c
+    if c in t.eau:
+        for dx, dy, dz in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)):
+            n = (x + dx, y + dy, z + dz)
+            # contre le courant du pertuis (vers z decroissant) : leste seulement, donc avec la cape, et au fond
+            if dz < 0 and (c in t.pertuis or n in t.pertuis) and not (cape and t.plein((x, y - 1, z))):
+                continue
+            if n in t.eau:
+                yield n
+        surface = (x, y + 1, z) not in t.eau
+        for dx, dz in COTES:
+            n = (x + dx, y, z + dz)
+            if t.debout(n):                                       # un sol a hauteur de nageur
+                yield n
+            haut = (x + dx, y + 1, z + dz)
+            if surface and t.debout(haut):                        # un rebord au ras de l'eau
+                yield haut
+        return
+    if not t.plein((x, y - 1, z)):
+        return
+    for dx, dz in COTES:
+        n = (x + dx, y, z + dz)
+        if not t.plein(n) and not t.plein((x + dx, y + 1, z + dz)):
+            fin = _tombe(t, n, fond)
+            if fin:
+                yield fin
+        haut = (x + dx, y + 1, z + dz)
+        if t.debout(haut) and not t.plein((x, y + 2, z)):          # monter d'un bloc
+            yield haut
+        for portee in (2, 3, 4, 5):                                # sauter par-dessus un vide
+            entre = [(x + dx * k, y + h, z + dz * k) for k in range(1, portee) for h in (0, 1)]
+            if any(t.plein(e) for e in entre) or t.plein((x, y + 2, z)):
+                break
+            for h in (1, 0, -1, -2, -3):
+                if h == 1 and portee == 5:
+                    continue
+                but = (x + dx * portee, y + h, z + dz * portee)
+                if t.debout(but) or but in t.eau:
+                    yield but
+
+
+def atteindre(blocs, infos, grappin=True, cape=True, depart=None):
+    """Les cases (pieds) atteintes depuis `depart` (l'arrivee par defaut)."""
+    t = _Terrain(blocs)
+    fond = -26
+    depart = tuple(math.floor(v) for v in (depart or infos["arrivee"][:3]))
+    ancres = [infos["ancre"]]
+    vu, file_ = {depart}, deque([depart])
+    while file_:
+        c = file_.popleft()
+        suite = list(_voisins(t, c, cape, fond))
+        if grappin and c not in t.eau and t.plein((c[0], c[1] - 1, c[2])):
+            pieds = (c[0] + 0.5, float(c[1]), c[2] + 0.5)
+            for a in ancres:
+                if math.dist(pieds, a) <= grappin_.PORTEE + 1:
+                    r = grappin_.tir(t.monde, pieds, tuple(v + 0.5 for v in a), ancres)
+                    if r["fin"] == "pose":
+                        suite.append((math.floor(r["pieds"][0]), math.floor(r["pieds"][1] + 0.01), math.floor(r["pieds"][2])))
+        for n in suite:
+            if n not in vu and (n[1] > infos["chute"] or n in t.eau or any(x0 <= n[0] <= x1 and z0 <= n[2] <= z1 for x0, z0, x1, z1 in infos["bassin"])):
+                vu.add(n)
+                file_.append(n)
+        if not t.ouverts and not file_:                          # tout est vu : la grille s'ouvre-t-elle ?
+            bouton = tuple(v + 0.5 for v in infos["porte"]["bouton"])
+            if any(math.dist((a[0] + 0.5, a[1] + 1.62, a[2] + 0.5), bouton) <= MAIN for a in vu):
+                t.ouverts = set(infos["porte"]["cases"])
+                t.monde.solides -= t.ouverts
+                file_.extend(vu)
+    return vu
+
+
+# ------------------------------------------------------------------------------------------------ les vols du Puits
 def _centre(boite):
     x0, _, z0, x1, _, z1 = boite
     return (x0 + x1 + 1) / 2, (z0 + z1 + 1) / 2
@@ -110,42 +218,10 @@ def vols(blocs, infos):
     return resultats
 
 
-# ------------------------------------------------------------------------------------------------ la Citerne
-def _cache(pleins, oeil, cible, pas=0.05):
-    d = [cible[i] - oeil[i] for i in range(3)]
-    n = int(math.sqrt(sum(v * v for v in d)) / pas)
-    arrivee = tuple(math.floor(v) for v in cible)
-    for k in range(1, n):
-        c = tuple(math.floor(oeil[i] + d[i] * k / n) for i in range(3))
-        if c != arrivee and c in pleins:
-            return True
-    return False
-
-
-def citerne(blocs, infos):
-    """Depuis des positions de nage (yeux 0,4 au-dessus de l'eau) et depuis le sommet du bond (8 plus haut), voit-on l'ancrage ?"""
-    monde = sv.Monde(blocs, [])
-    (x0, x1, z0, z1), (_, haut) = infos["citerne"]["eau"]
-    a = infos["citerne"]["ancrage"]
-    cible = (a[0] + 0.5, a[1] + 0.5, a[2] + 0.5)
-    surface = haut + 0.9
-    points = [(x0 + 0.5 + i, z0 + 0.5 + j) for i in range(x1 - x0 + 1) for j in range(z1 - z0 + 1)]
-    depuis_l_eau = sum(not _cache(monde.solides, (x, surface + 0.4, z), cible) for x, z in points)
-    bond = [(x, z) for x, z in points if x1 + 1 - x <= 7]                     # le bond ne porte que d'une dizaine de blocs vers l'avant
-    au_sommet = sum(not _cache(monde.solides, (x, surface + 8 + OEIL, z), cible) for x, z in bond)
-    p = infos["plateformes"]["citerne_depart"]                                # du perchoir de depart, debout ou en sautant, jusqu'au bord
-    px0, px1, pz0, pz1 = p["boite"]
-    yeux = [(px0 + 0.5 + i / 2, p["y"] + 1 + saut + OEIL, pz0 + 0.5 + j) for i in range(2 * (px1 + 1 - px0) + 1)
-            for j in range(pz1 - pz0 + 1) for saut in (0.0, 0.6, 1.25)]
-    depuis_le_depart = sum(not _cache(monde.solides, o, cible) for o in yeux)
-    return {"depuis_l_eau": depuis_l_eau, "eau_essayes": len(points), "au_sommet": au_sommet, "sommet_essayes": len(bond),
-            "depuis_le_depart": depuis_le_depart, "depart_essayes": len(yeux)}
-
-
 # ------------------------------------------------------------------------------------------------ la lumiere
 SOURCES = {"minecraft:sea_lantern": 15, "donjon:dalle_lumineuse": 15, "donjon:coeur_bleu": 15, "minecraft:lantern": 15, "donjon:ancrage": 7}
 OPAQUES = ("stone", "tuff", "andesite", "deepslate", "cobblestone", "log", "wood", "pierre_blonde", "quartz", "carreaux", "moss_block",
-           "grass_block", "enduit", "plafond", "white_concrete", "margelle")
+           "grass_block", "enduit", "plafond", "white_concrete", "margelle", "planks", "copper")
 
 
 def sombres(blocs, cases_a_voir, minimum=5):
@@ -181,7 +257,9 @@ def main():
         mauvais += not r["ok"]
         print("OK   " if r["ok"] else "ECHEC", r["courant"], "|", r["variante"], "| pose en", r["arrive"], "| au plus haut", r["plus_haut"],
               "| sol vise", r["sol_vise"], "|", r["secondes"], "s |", r["fin"], r["phase"])
-    print("Citerne :", citerne(blocs, infos))
+    for quoi, options in (("tout", {}), ("sans grappin", {"grappin": False}), ("sans cape", {"cape": False})):
+        vu = atteindre(blocs, infos, **options)
+        print(f"Parcours ({quoi}) : {len(vu)} cases ; z de {min(c[2] for c in vu)} a {max(c[2] for c in vu)}, y jusqu'a {max(c[1] for c in vu)}")
     sys.exit(1 if mauvais else 0)
 
 

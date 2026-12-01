@@ -3,7 +3,7 @@
 capture_retouches_souffles.py - garde les retouches faites a la main, en jeu, sur la Tour des Souffles, AVANT de regenerer le monde.
 Lit le monde (jeu ferme), compare chaque case de l'emprise a ce que son propre datapack y a pose, et ajoute les differences a
 atelier/donjon/souffles_retouches.json ; donjon_souffles.py les repose par-dessus tout.
-Ne sont PAS des retouches : les cases que le jeu change (courants, manches a air, leviers, boutons, panneaux), un etat qui bouge seul
+Ne sont PAS des retouches : les cases que le datapack change (courants, mecanismes, portes, pont), un etat qui bouge seul
 (alimente, noye, raccords des garde-corps, distance des feuilles) et l'eau qui coule.
   test-local/venv/Scripts/python.exe atelier/scripts/capture_retouches_souffles.py [--monde "<dossier du monde>"]
 """
@@ -38,13 +38,20 @@ def meme(vu, voulu):
     return True
 
 
-def cases_dynamiques(infos):
-    """Les cases que le datapack ou le jeu changent : on n'y cherche pas de retouches."""
-    cases = {b["pos"] for b in infos["boutons"]} | {p["pos"] for p in infos["panneaux"]} | set(infos["leviers_grand"])
-    for c in infos["courants"]:
-        x0, y0, z0, x1, y1, z1 = c["boite"]
-        cases |= {(x, y, z) for x in range(x0, x1 + 1) for y in range(y0, y1 + 1) for z in range(z0, z1 + 1)}
-        cases.add(c["temoin"])
+def cases_dynamiques(textes):
+    """Les cases que le datapack change lui-meme ({fonction: texte}) : celles que vise un setblock ou un fill, hors le grand effacement
+    d'avant la pose. On n'y cherche pas de retouches."""
+    cases = set()
+    nombre = r"(-?\d+) (-?\d+) (-?\d+)"
+    for nom, texte in textes.items():
+        for m in re.finditer(rf"setblock {nombre} ", texte):
+            cases.add(tuple(int(v) - ds.ORIGINE[i] for i, v in enumerate(m.groups())))
+        if re.fullmatch(r"souffles_pose_\d+", nom):
+            continue
+        for m in re.finditer(rf"fill {nombre} {nombre} ", texte):
+            a = [int(v) - ds.ORIGINE[i % 3] for i, v in enumerate(m.groups())]
+            cases |= {(x, y, z) for x in range(min(a[0], a[3]), max(a[0], a[3]) + 1) for y in range(min(a[1], a[4]), max(a[1], a[4]) + 1)
+                      for z in range(min(a[2], a[5]), max(a[2], a[5]) + 1)}
     return cases
 
 
@@ -81,12 +88,14 @@ def main():
         sys.exit("Le datapack du monde n'a pas de fonctions de pose : impossible de savoir ce qui y a ete pose.")
     gardees = souffles_retouches.charger()
     pose.update(gardees)                                          # une retouche deja gardee n'est pas une nouvelle difference
-    _, infos = ds.construire()
+    # les cases que changent les fonctions DE CE MONDE (pas celles de la version qu'on s'apprete a poser)
+    fonctions = Path(args.monde) / "datapacks/atelier/data/atelier/function"
+    dynamiques = cases_dynamiques({f.stem: f.read_text(encoding="utf-8") for f in fonctions.glob("souffles_*.mcfunction")})
     monde = Monde(args.monde)
     o = ds.ORIGINE
     (x0, y0, z0), (x1, y1, z1) = ds.BORNES
     cases = ((x, y, z) for x in range(x0, x1 + 1) for y in range(y0, y1 + 1) for z in range(z0, z1 + 1))
-    nouvelles = differences(lambda p: monde.bloc(p[0] + o[0], p[1] + o[1], p[2] + o[2]), pose, cases_dynamiques(infos), cases)
+    nouvelles = differences(lambda p: monde.bloc(p[0] + o[0], p[1] + o[1], p[2] + o[2]), pose, dynamiques, cases)
     souffles_retouches.enregistrer({**gardees, **nouvelles})
     par_nom = {}
     for b in nouvelles.values():

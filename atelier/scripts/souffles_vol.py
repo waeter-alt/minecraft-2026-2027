@@ -16,7 +16,8 @@ ENDURANCE = 200                             # ticks de jauge (10 s)
 # ce qu'un joueur traverse (tout le reste arrete la voile)
 TRAVERSABLES = {"air", "light", "ladder", "water", "courant_air", "parterre_mauve", "parterre_rose_bleu", "parterre_pastel",
                 "parterre_flamboyant", "cerisier_grappe", "lierre_rideau", "racines_pendantes", "nuage", "vine", "stone_button", "lever",
-                "levier_girouette", "oak_sign", "pink_petals", "short_grass", "fern", "moss_carpet", "allium", "pink_tulip", "cornflower"}
+                "levier_girouette", "oak_sign", "pink_petals", "short_grass", "fern", "moss_carpet", "allium", "pink_tulip", "cornflower",
+               "courant_pertuis", "bouton_carillon"}
 REFERMENT = {"water", "ladder", "vine"}      # la voile se referme (eau, ou bloc ou l'on grimpe)
 
 

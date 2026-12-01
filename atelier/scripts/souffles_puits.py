@@ -1,8 +1,8 @@
 # [claude-build]
 """
-souffles_puits.py - le Puits de la Tour des Souffles (etape 1) : l'ile et son dessous de roche, le bassin, le chemin de ronde fleuri, la
+souffles_puits.py - le Puits de la Tour des Souffles (salle 2, « le fond du Puits ») : l'ile et son dessous de roche, le bassin, le chemin de ronde fleuri, la
 paroi a arcades de pierre blonde ouverte sur le ciel, le tronc de l'arbre geant (le mat du Grand Souffle) et sa couronne de feuilles, les
-balcons de chaque etage, les deux echelles, les courants et leurs manches a air. D'apres le dossier de conception (§ 4.5, 4.6, 6.1, 6.4) et
+balcons de chaque etage (hors d'atteinte sans la paravoile), les courants endormis et leurs manches a air. D'apres le dossier de conception (§ 4.5, 4.6, 6.1, 6.4) et
 les images de reference (references.md).
 Coordonnees du gabarit : le centre du puits est la case (0, 0) ; y suit le dossier (eau 8 a 19, chemin de ronde 20, etages 36, 54, 68,
 84). x vers la droite des plans (est), z vers le bas (sud). Pur calcul : construire() rend (blocs, infos).
@@ -112,9 +112,8 @@ def construire():
     _paroi(b)
     _tronc(b)
     infos = {"courants": boites_courants(), "plateformes": {k: dict(v) for k, v in PLATEFORMES.items()}, "leviers_grand": [LEVIER_CORNICHE],
-             "retours": [], "panneaux": []}
+             }
     _plateformes(b, infos)
-    _echelles(b)
     _couronne(b)
     _lumieres(b)
     # les courants : leurs cases restent vides, le datapack les remplit ; puis les temoins et leurs supports
@@ -300,16 +299,6 @@ def _garde_corps_du_balcon(b, p, cle):
             hauteurs = (0, 1) if r_de(x, z) >= 17 else (0,)
             for dy in hauteurs:
                 b[(x, y + dy, z)] = S("donjon:garde_corps", north=False, south=False, east=False, west=False, waterlogged=False)
-
-
-def _echelles(b):
-    """Les deux echelles de service (S1 vers le balcon 1, S2 vers le balcon 2), deja deroulees pour les essais."""
-    for x, z, dos, haut, face in ((0, -20, (0, -21), ETAGES[1], "south"), (20, 5, (21, 5), ETAGES[2], "west")):
-        for y in range(SOL + 1, haut + 1):
-            b[(dos[0], y, dos[1])] = S("donjon:pierre_blonde")
-            b[(x, y, z)] = S("ladder", facing=face, waterlogged=False)
-        for y in (haut + 1, haut + 2):
-            b.pop((x, y, z), None)
 
 
 def _lumieres(b):

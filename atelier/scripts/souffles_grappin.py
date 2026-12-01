@@ -1,0 +1,109 @@
+# [claude-build]
+"""
+souffles_grappin.py - un tir de grappin rejoue sur les blocs poses, d'apres le mod : le crochet (Crochet.java : tout droit, 2,5 blocs par
+tick freines de 1 %, il tient sur un ancrage touche ou frole a moins d'un bloc, 30 blocs au plus du lanceur), la traction
+(GrappinClient.Traction : en ligne droite vers le crochet, arret et vitesse nulle a 1,2 bloc, lacher apres 10 ticks sans progres), puis la
+chute, avec les collisions de souffles_vol.py. Pieds en blocs ; le joueur est debout et ne touche a rien pendant le tir.
+"""
+import math
+
+import souffles_vol as sv
+
+PORTEE, VITESSE_CROCHET, FREIN, AIMANT = 30.0, 2.5, 0.99, 1.0
+TRACTION, ACCELERATION, ARRIVEE = 0.75, 0.15, 1.2
+YEUX, MILIEU = 1.62, 0.9                      # les yeux et le milieu du corps, au-dessus des pieds
+
+
+def monde(blocs):
+    return sv.Monde(blocs, [])
+
+
+def _plus(a, b, k=1.0):
+    return tuple(a[i] + b[i] * k for i in range(3))
+
+
+def _case(p):
+    return tuple(math.floor(v) for v in p)
+
+
+def _degage(m, a, b, sauf):
+    n = max(2, int(math.dist(a, b) / 0.1))
+    return all(_case(_plus(a, _plus(b, a, -1), i / n)) in (sauf,) or _case(_plus(a, _plus(b, a, -1), i / n)) not in m.solides
+               for i in range(1, n))
+
+
+def accroche(m, pieds, vise, ancres):
+    """Le crochet lance de `pieds` en regardant le point `vise` : (point ou il tient, ancrage) ou None."""
+    oeil = _plus(pieds, (0, YEUX, 0))
+    longueur = math.dist(oeil, vise)
+    u = tuple((vise[i] - oeil[i]) / longueur for i in range(3))
+    p = _plus(oeil, (0, -0.1, 0))
+    v = _plus((0, 0, 0), u, VITESSE_CROCHET)
+    ancres = [tuple(a) for a in ancres]
+    for _ in range(30):
+        q = _plus(p, v)
+        n = int(math.dist(p, q) / 0.05) + 1
+        for i in range(1, n + 1):                                            # un bloc sur le trajet l'arrete : ancrage ou rien
+            point = _plus(p, v, i / n)
+            c = _case(point)
+            if c in m.solides:
+                return (point, c) if c in ancres else None
+        meilleur, ecart = None, AIMANT
+        d = _plus(q, p, -1)
+        for a in ancres:                                                     # l'aimant
+            centre = _plus(a, (0.5, 0.5, 0.5))
+            s = max(0.0, min(1.0, sum((centre[i] - p[i]) * d[i] for i in range(3)) / sum(x * x for x in d)))
+            proche = _plus(p, d, s)
+            if math.dist(centre, proche) - 0.5 < ecart and _degage(m, proche, centre, a):
+                meilleur, ecart = a, math.dist(centre, proche) - 0.5
+        if meilleur is not None:
+            centre = _plus(meilleur, (0.5, 0.5, 0.5))
+            vers = _plus(q, centre, -1)
+            taille = math.sqrt(sum(x * x for x in vers))
+            return _plus(centre, vers, 0.55 / taille), meilleur
+        if math.dist(pieds, q) > PORTEE:
+            return None
+        p, v = q, tuple(x * FREIN for x in v)
+    return None
+
+
+def _chute(m, p, v, fond):
+    """La chute libre depuis `p` avec la vitesse `v` : ("pose", pieds) sur un sol, ("vide", pieds) sous `fond`."""
+    p, v = list(p), list(v)
+    for _ in range(400):
+        p, _, _, sol = sv.bouge(m, p, v)
+        if sol:
+            return "pose", tuple(p)
+        if p[1] < fond:
+            return "vide", tuple(p)
+        v = [v[0] * 0.91, (v[1] - 0.08) * 0.98, v[2] * 0.91]
+    return "vide", tuple(p)
+
+
+def tir(m, pieds, vise, ancres, fond=0.0):
+    """Un tir complet : {fin: "manque" | "pose" | "vide", pieds: ou l'on finit, lache: la traction s'est arretee sans arriver}."""
+    pris = accroche(m, pieds, vise, ancres)
+    if pris is None:
+        return {"fin": "manque", "pieds": tuple(pieds), "lache": False}
+    crochet = pris[0]
+    p, vitesse, proche, sans, v = list(pieds), 0.0, None, 0, (0.0, 0.0, 0.0)
+    for _ in range(400):
+        vers = _plus(crochet, _plus(p, (0, MILIEU, 0)), -1)
+        d = math.sqrt(sum(x * x for x in vers))
+        proche = d if proche is None else proche
+        if d <= ARRIVEE + 0.05:
+            fin, ou = _chute(m, p, (0.0, 0.0, 0.0), fond)
+            return {"fin": fin, "pieds": ou, "lache": False}
+        if d < proche - 0.02:
+            proche, sans = d, 0
+        else:
+            sans += 1
+            if sans > 10:
+                fin, ou = _chute(m, p, v, fond)
+                return {"fin": fin, "pieds": ou, "lache": True}
+        vitesse = min(TRACTION, vitesse + ACCELERATION)
+        pas = min(vitesse, max(0.12, (d - ARRIVEE) * 0.4))
+        v = tuple(x * pas / d for x in vers)
+        p, _, _, _ = sv.bouge(m, p, v)
+    fin, ou = _chute(m, p, v, fond)
+    return {"fin": fin, "pieds": ou, "lache": True}
