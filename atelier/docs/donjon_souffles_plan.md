@@ -112,16 +112,19 @@ avec le grappin et la cape seuls, quatre cinématiques et l'objectif en barre d'
   s'arrête à la poterne), tirs de grappin simulés, mécanismes, caméras qui ne traversent aucun mur.
 - Serveur d'essai, version finale, sans joueur : 92 274 blocs posés à l'identique ; pont, grille, rotation et arrêt d'une roue,
   réussite à deux roues (lancées par commande), soufflets, ouverture de l'escalier, deux noyés, remise à zéro.
-- Client piloté, mod seul, **avant les retouches de décor** : arrivée, tir du grappin, levier et pont (aller et retour), pertuis
-  (cinq façons sans lest, aucune ne passe ; lesté on passe), cape mise d'un clic droit, grille ouverte par son bouton, marche
-  jusqu'aux soufflets, cloche de rappel, chute dans la gorge ; cinématiques du Parvis et du Puits.
+- Client piloté, mod seul, version finale (second passage, accord de Luca) : le parcours entier. Arrivée, grappin, pont,
+  passage noyé (lesté seulement), sortie du bassin par une marche, grille et son bouton, marche jusqu'aux soufflets, **les deux
+  roues lancées par un vrai tourbillon en nage rapide**, réussite, les quatre cinématiques, cloche de rappel, **escalier monté
+  jusqu'au palier**, chute dans la gorge, remise à zéro. Le pilote se téléporte entre certains essais, reçoit résistance et
+  respiration, et les noyés sont retirés par commande.
+  Ses échecs du second passage viennent d'un contrôle périmé (il attendait l'ancien bois du pont), qui a fait rater les deux
+  premiers des cinq essais sans lest ; les cinq avaient réussi au premier passage, et les trois autres encore au second.
 
-**Pas vu en jeu** : une roue lancée par un vrai tourbillon (la mécanique principale de la salle 3) ; la sortie du bassin et des
-fosses ; la montée de l'escalier ; les cinématiques des soufflets et de l'escalier ; le décor retouché (pont en sapin, façades de
-la salle, marches du bassin sur pilotis, bulles moins denses, lumières hautes) ; le combat contre les noyés ; le pack complet ;
-un joueur humain ; le multijoueur ; les sons. Au premier passage, le pilote a échoué à la sortie du bassin et aux roues : il
-regardait vers le bas dans l'eau et cessait d'avancer avant la roue (corrigé dans le pilote, pas rejoué). Les `.bbmodel` sont
-écrits par script, jamais ouverts dans Blockbench.
+**Pas vu en jeu** : le combat contre les noyés ; le pack complet (caméra à l'épaule) ; un joueur humain ; le multijoueur ; les
+sons ; les performances sur un PC moins puissant. Les `.bbmodel` sont écrits par script, jamais ouverts dans Blockbench.
+
+**Faiblesses vues sur les photos** : la cinématique des soufflets les montre petits et de loin, un pilier au premier plan ; la cage
+de l'escalier est une tour blanche nue ; vue de dehors, la salle des soufflets reste un grand pavé, désormais en pierre blonde.
 
 **Écarts au dossier** : ceux de l'étage 2 (54), du balcon 3 (66), des hauts de courants et des racines restent ; le pertuis a son
 propre courant (`donjon:courant_pertuis`), car celui de la Station se remontait en rasant le fond ou en enchaînant les
