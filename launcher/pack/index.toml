@@ -36,11 +36,6 @@ hash = "5b0183c213cc03202ebe40a5c0e846869ab43e3216d8e1dc4fea1f165aa444a8"
 metafile = true
 
 [[files]]
-file = "mods/architectury-api.pw.toml"
-hash = "c0acad0efdf7b32e862d5be1695b8889565947b23cb13808f099fa814349fa40"
-metafile = true
-
-[[files]]
 file = "mods/armor-model-api.pw.toml"
 hash = "f97976e0451e4d41dfe51f8cb60a5293c36d36073b9afe5327cd2015f8236e6b"
 metafile = true
@@ -53,11 +48,6 @@ metafile = true
 [[files]]
 file = "mods/arsenal-rpg-series.pw.toml"
 hash = "475ab7a03580aa951ccad440bf2ff8091bb62be9581f4ac3342d6cdedc1935b4"
-metafile = true
-
-[[files]]
-file = "mods/azurelib-armor.pw.toml"
-hash = "2dc1891023b199e311725140e88f590bc09ffe87cfa4f9aec651bbd720959346"
 metafile = true
 
 [[files]]
@@ -201,11 +191,6 @@ hash = "a51691ea08cd32b9455b960d379e8abab917b04b2ef54a54954167c91da19b70"
 metafile = true
 
 [[files]]
-file = "mods/multi-piston.pw.toml"
-hash = "70ff80566117b3c6c61064b543e88468181677c895b9fef67da7a8582f2e4d2b"
-metafile = true
-
-[[files]]
 file = "mods/owo-lib.pw.toml"
 hash = "af0978989d598b2d04d1b10cb4fd516ea7bb5c8a5f571723e903d8e7c738bd9a"
 metafile = true
@@ -258,11 +243,6 @@ metafile = true
 [[files]]
 file = "mods/shoulder-surfing-reloaded.pw.toml"
 hash = "be8b1df21fb43b8f209720f691c4f003028d9208396c53df96221f1df77083ff"
-metafile = true
-
-[[files]]
-file = "mods/simple-planes.pw.toml"
-hash = "b3033b5080f3c0c733165697a342b6168d44f5335482dd391b61331b133651ad"
 metafile = true
 
 [[files]]
