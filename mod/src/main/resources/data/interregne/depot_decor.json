@@ -17,25 +17,11 @@
    "pos": [
     -4,
     2,
-    -3
+    -2
    ],
    "block": "create:creative_motor",
    "props": {
     "facing": "east"
-   }
-  },
-  {
-   "pos": [
-    4,
-    1,
-    -3
-   ],
-   "block": "create:belt",
-   "props": {
-    "facing": "south",
-    "slope": "horizontal",
-    "part": "start",
-    "casing": "false"
    }
   },
   {
@@ -48,7 +34,7 @@
    "props": {
     "facing": "south",
     "slope": "horizontal",
-    "part": "middle",
+    "part": "start",
     "casing": "false"
    }
   },
@@ -113,6 +99,20 @@
     4,
     1,
     3
+   ],
+   "block": "create:belt",
+   "props": {
+    "facing": "south",
+    "slope": "horizontal",
+    "part": "middle",
+    "casing": "false"
+   }
+  },
+  {
+   "pos": [
+    4,
+    1,
+    4
    ],
    "block": "create:belt",
    "props": {
@@ -128,7 +128,7 @@
    "pos": [
     -5,
     3,
-    -3
+    -2
    ],
    "block": "create:creative_motor",
    "props": {
@@ -139,25 +139,11 @@
    "pos": [
     3,
     1,
-    -2
+    -1
    ],
    "block": "create:creative_motor",
    "props": {
     "facing": "east"
-   }
-  },
-  {
-   "pos": [
-    4,
-    1,
-    -2
-   ],
-   "block": "create:belt",
-   "props": {
-    "facing": "south",
-    "slope": "horizontal",
-    "part": "start",
-    "casing": "false"
    }
   },
   {
@@ -170,239 +156,21 @@
    "props": {
     "facing": "south",
     "slope": "horizontal",
-    "part": "middle",
-    "casing": "false"
-   }
-  },
-  {
-   "pos": [
-    4,
-    1,
-    0
-   ],
-   "block": "create:belt",
-   "props": {
-    "facing": "south",
-    "slope": "horizontal",
-    "part": "middle",
-    "casing": "false"
-   }
-  },
-  {
-   "pos": [
-    4,
-    1,
-    1
-   ],
-   "block": "create:belt",
-   "props": {
-    "facing": "south",
-    "slope": "horizontal",
-    "part": "middle",
-    "casing": "false"
-   }
-  },
-  {
-   "pos": [
-    4,
-    1,
-    2
-   ],
-   "block": "create:belt",
-   "props": {
-    "facing": "south",
-    "slope": "horizontal",
-    "part": "middle",
-    "casing": "false"
-   }
-  },
-  {
-   "pos": [
-    4,
-    1,
-    3
-   ],
-   "block": "create:belt",
-   "props": {
-    "facing": "south",
-    "slope": "horizontal",
-    "part": "middle",
-    "casing": "false"
-   }
-  },
-  {
-   "pos": [
-    4,
-    1,
-    4
-   ],
-   "block": "create:belt",
-   "props": {
-    "facing": "south",
-    "slope": "horizontal",
-    "part": "middle",
-    "casing": "false"
-   }
-  },
-  {
-   "pos": [
-    4,
-    1,
-    5
-   ],
-   "block": "create:belt",
-   "props": {
-    "facing": "south",
-    "slope": "horizontal",
-    "part": "end",
-    "casing": "false"
-   }
-  },
-  {
-   "pos": [
-    7,
-    4,
-    3
-   ],
-   "block": "create:windmill_bearing",
-   "props": {
-    "facing": "east"
-   }
-  },
-  {
-   "pos": [
-    8,
-    4,
-    3
-   ],
-   "block": "create:sail_frame",
-   "props": {
-    "facing": "east"
-   }
-  },
-  {
-   "pos": [
-    8,
-    4,
-    4
-   ],
-   "block": "create:white_sail",
-   "props": {
-    "facing": "east"
-   }
-  },
-  {
-   "pos": [
-    8,
-    5,
-    3
-   ],
-   "block": "create:white_sail",
-   "props": {
-    "facing": "east"
-   }
-  },
-  {
-   "pos": [
-    8,
-    4,
-    2
-   ],
-   "block": "create:white_sail",
-   "props": {
-    "facing": "east"
-   }
-  },
-  {
-   "pos": [
-    8,
-    3,
-    3
-   ],
-   "block": "create:white_sail",
-   "props": {
-    "facing": "east"
-   }
-  },
-  {
-   "pos": [
-    8,
-    4,
-    5
-   ],
-   "block": "create:white_sail",
-   "props": {
-    "facing": "east"
-   }
-  },
-  {
-   "pos": [
-    8,
-    6,
-    3
-   ],
-   "block": "create:white_sail",
-   "props": {
-    "facing": "east"
-   }
-  },
-  {
-   "pos": [
-    8,
-    4,
-    1
-   ],
-   "block": "create:white_sail",
-   "props": {
-    "facing": "east"
-   }
-  },
-  {
-   "pos": [
-    8,
-    2,
-    3
-   ],
-   "block": "create:white_sail",
-   "props": {
-    "facing": "east"
-   }
-  }
- ],
- "4": [
-  {
-   "pos": [
-    -6,
-    3,
-    -4
-   ],
-   "block": "create:creative_motor",
-   "props": {
-    "facing": "east"
-   }
-  },
-  {
-   "pos": [
-    3,
-    1,
-    0
-   ],
-   "block": "create:creative_motor",
-   "props": {
-    "facing": "east"
-   }
-  },
-  {
-   "pos": [
-    4,
-    1,
-    0
-   ],
-   "block": "create:belt",
-   "props": {
-    "facing": "south",
-    "slope": "horizontal",
     "part": "start",
+    "casing": "false"
+   }
+  },
+  {
+   "pos": [
+    4,
+    1,
+    0
+   ],
+   "block": "create:belt",
+   "props": {
+    "facing": "south",
+    "slope": "horizontal",
+    "part": "middle",
     "casing": "false"
    }
   },
@@ -486,6 +254,210 @@
    "props": {
     "facing": "south",
     "slope": "horizontal",
+    "part": "end",
+    "casing": "false"
+   }
+  },
+  {
+   "pos": [
+    7,
+    4,
+    4
+   ],
+   "block": "create:windmill_bearing",
+   "props": {
+    "facing": "east"
+   }
+  },
+  {
+   "pos": [
+    8,
+    4,
+    4
+   ],
+   "block": "create:sail_frame",
+   "props": {
+    "facing": "east"
+   }
+  },
+  {
+   "pos": [
+    8,
+    4,
+    5
+   ],
+   "block": "create:white_sail",
+   "props": {
+    "facing": "east"
+   }
+  },
+  {
+   "pos": [
+    8,
+    5,
+    4
+   ],
+   "block": "create:white_sail",
+   "props": {
+    "facing": "east"
+   }
+  },
+  {
+   "pos": [
+    8,
+    4,
+    3
+   ],
+   "block": "create:white_sail",
+   "props": {
+    "facing": "east"
+   }
+  },
+  {
+   "pos": [
+    8,
+    3,
+    4
+   ],
+   "block": "create:white_sail",
+   "props": {
+    "facing": "east"
+   }
+  },
+  {
+   "pos": [
+    8,
+    4,
+    6
+   ],
+   "block": "create:white_sail",
+   "props": {
+    "facing": "east"
+   }
+  },
+  {
+   "pos": [
+    8,
+    6,
+    4
+   ],
+   "block": "create:white_sail",
+   "props": {
+    "facing": "east"
+   }
+  },
+  {
+   "pos": [
+    8,
+    4,
+    2
+   ],
+   "block": "create:white_sail",
+   "props": {
+    "facing": "east"
+   }
+  },
+  {
+   "pos": [
+    8,
+    2,
+    4
+   ],
+   "block": "create:white_sail",
+   "props": {
+    "facing": "east"
+   }
+  }
+ ],
+ "4": [
+  {
+   "pos": [
+    -6,
+    3,
+    -2
+   ],
+   "block": "create:creative_motor",
+   "props": {
+    "facing": "east"
+   }
+  },
+  {
+   "pos": [
+    3,
+    1,
+    2
+   ],
+   "block": "create:creative_motor",
+   "props": {
+    "facing": "east"
+   }
+  },
+  {
+   "pos": [
+    4,
+    1,
+    2
+   ],
+   "block": "create:belt",
+   "props": {
+    "facing": "south",
+    "slope": "horizontal",
+    "part": "start",
+    "casing": "false"
+   }
+  },
+  {
+   "pos": [
+    4,
+    1,
+    3
+   ],
+   "block": "create:belt",
+   "props": {
+    "facing": "south",
+    "slope": "horizontal",
+    "part": "middle",
+    "casing": "false"
+   }
+  },
+  {
+   "pos": [
+    4,
+    1,
+    4
+   ],
+   "block": "create:belt",
+   "props": {
+    "facing": "south",
+    "slope": "horizontal",
+    "part": "middle",
+    "casing": "false"
+   }
+  },
+  {
+   "pos": [
+    4,
+    1,
+    5
+   ],
+   "block": "create:belt",
+   "props": {
+    "facing": "south",
+    "slope": "horizontal",
+    "part": "middle",
+    "casing": "false"
+   }
+  },
+  {
+   "pos": [
+    4,
+    1,
+    6
+   ],
+   "block": "create:belt",
+   "props": {
+    "facing": "south",
+    "slope": "horizontal",
     "part": "middle",
     "casing": "false"
    }
@@ -500,6 +472,34 @@
    "props": {
     "facing": "south",
     "slope": "horizontal",
+    "part": "middle",
+    "casing": "false"
+   }
+  },
+  {
+   "pos": [
+    4,
+    1,
+    8
+   ],
+   "block": "create:belt",
+   "props": {
+    "facing": "south",
+    "slope": "horizontal",
+    "part": "middle",
+    "casing": "false"
+   }
+  },
+  {
+   "pos": [
+    4,
+    1,
+    9
+   ],
+   "block": "create:belt",
+   "props": {
+    "facing": "south",
+    "slope": "horizontal",
     "part": "end",
     "casing": "false"
    }
@@ -508,7 +508,7 @@
    "pos": [
     -6,
     1,
-    -7
+    11
    ],
    "block": "create:creative_motor",
    "props": {
@@ -519,11 +519,11 @@
    "pos": [
     -5,
     1,
-    -7
+    11
    ],
    "block": "create:belt",
    "props": {
-    "facing": "north",
+    "facing": "south",
     "slope": "horizontal",
     "part": "start",
     "casing": "false"
@@ -533,11 +533,11 @@
    "pos": [
     -5,
     1,
-    -8
+    12
    ],
    "block": "create:belt",
    "props": {
-    "facing": "north",
+    "facing": "south",
     "slope": "horizontal",
     "part": "middle",
     "casing": "false"
@@ -547,11 +547,11 @@
    "pos": [
     -5,
     1,
-    -9
+    13
    ],
    "block": "create:belt",
    "props": {
-    "facing": "north",
+    "facing": "south",
     "slope": "horizontal",
     "part": "middle",
     "casing": "false"
@@ -561,11 +561,11 @@
    "pos": [
     -5,
     1,
-    -10
+    14
    ],
    "block": "create:belt",
    "props": {
-    "facing": "north",
+    "facing": "south",
     "slope": "horizontal",
     "part": "middle",
     "casing": "false"
@@ -575,11 +575,11 @@
    "pos": [
     -5,
     1,
-    -11
+    15
    ],
    "block": "create:belt",
    "props": {
-    "facing": "north",
+    "facing": "south",
     "slope": "horizontal",
     "part": "end",
     "casing": "false"
@@ -589,7 +589,7 @@
    "pos": [
     6,
     1,
-    -7
+    11
    ],
    "block": "create:creative_motor",
    "props": {
@@ -600,11 +600,11 @@
    "pos": [
     5,
     1,
-    -7
+    11
    ],
    "block": "create:belt",
    "props": {
-    "facing": "north",
+    "facing": "south",
     "slope": "horizontal",
     "part": "start",
     "casing": "false"
@@ -614,11 +614,11 @@
    "pos": [
     5,
     1,
-    -8
+    12
    ],
    "block": "create:belt",
    "props": {
-    "facing": "north",
+    "facing": "south",
     "slope": "horizontal",
     "part": "middle",
     "casing": "false"
@@ -628,11 +628,11 @@
    "pos": [
     5,
     1,
-    -9
+    13
    ],
    "block": "create:belt",
    "props": {
-    "facing": "north",
+    "facing": "south",
     "slope": "horizontal",
     "part": "middle",
     "casing": "false"
@@ -642,11 +642,11 @@
    "pos": [
     5,
     1,
-    -10
+    14
    ],
    "block": "create:belt",
    "props": {
-    "facing": "north",
+    "facing": "south",
     "slope": "horizontal",
     "part": "middle",
     "casing": "false"
@@ -656,11 +656,11 @@
    "pos": [
     5,
     1,
-    -11
+    15
    ],
    "block": "create:belt",
    "props": {
-    "facing": "north",
+    "facing": "south",
     "slope": "horizontal",
     "part": "end",
     "casing": "false"
@@ -670,7 +670,7 @@
    "pos": [
     8,
     5,
-    2
+    4
    ],
    "block": "create:windmill_bearing",
    "props": {
@@ -681,9 +681,31 @@
    "pos": [
     9,
     5,
-    2
+    4
    ],
    "block": "create:sail_frame",
+   "props": {
+    "facing": "east"
+   }
+  },
+  {
+   "pos": [
+    9,
+    5,
+    5
+   ],
+   "block": "create:white_sail",
+   "props": {
+    "facing": "east"
+   }
+  },
+  {
+   "pos": [
+    9,
+    6,
+    4
+   ],
+   "block": "create:white_sail",
    "props": {
     "facing": "east"
    }
@@ -702,40 +724,7 @@
   {
    "pos": [
     9,
-    6,
-    2
-   ],
-   "block": "create:white_sail",
-   "props": {
-    "facing": "east"
-   }
-  },
-  {
-   "pos": [
-    9,
-    5,
-    1
-   ],
-   "block": "create:white_sail",
-   "props": {
-    "facing": "east"
-   }
-  },
-  {
-   "pos": [
-    9,
     4,
-    2
-   ],
-   "block": "create:white_sail",
-   "props": {
-    "facing": "east"
-   }
-  },
-  {
-   "pos": [
-    9,
-    5,
     4
    ],
    "block": "create:white_sail",
@@ -746,8 +735,19 @@
   {
    "pos": [
     9,
+    5,
+    6
+   ],
+   "block": "create:white_sail",
+   "props": {
+    "facing": "east"
+   }
+  },
+  {
+   "pos": [
+    9,
     7,
-    2
+    4
    ],
    "block": "create:white_sail",
    "props": {
@@ -758,7 +758,7 @@
    "pos": [
     9,
     5,
-    0
+    2
    ],
    "block": "create:white_sail",
    "props": {
@@ -769,7 +769,7 @@
    "pos": [
     9,
     3,
-    2
+    4
    ],
    "block": "create:white_sail",
    "props": {
@@ -782,7 +782,7 @@
    "pos": [
     -8,
     5,
-    -6
+    -2
    ],
    "block": "create:creative_motor",
    "props": {
@@ -793,67 +793,11 @@
    "pos": [
     -3,
     1,
-    -4
+    0
    ],
    "block": "create:creative_motor",
    "props": {
     "facing": "east"
-   }
-  },
-  {
-   "pos": [
-    -2,
-    1,
-    -4
-   ],
-   "block": "create:belt",
-   "props": {
-    "facing": "south",
-    "slope": "horizontal",
-    "part": "start",
-    "casing": "true"
-   }
-  },
-  {
-   "pos": [
-    -2,
-    1,
-    -3
-   ],
-   "block": "create:belt",
-   "props": {
-    "facing": "south",
-    "slope": "horizontal",
-    "part": "middle",
-    "casing": "true"
-   }
-  },
-  {
-   "pos": [
-    -2,
-    1,
-    -2
-   ],
-   "block": "create:belt",
-   "props": {
-    "facing": "south",
-    "slope": "horizontal",
-    "part": "middle",
-    "casing": "true"
-   }
-  },
-  {
-   "pos": [
-    -2,
-    1,
-    -1
-   ],
-   "block": "create:belt",
-   "props": {
-    "facing": "south",
-    "slope": "horizontal",
-    "part": "middle",
-    "casing": "true"
    }
   },
   {
@@ -866,7 +810,7 @@
    "props": {
     "facing": "south",
     "slope": "horizontal",
-    "part": "middle",
+    "part": "start",
     "casing": "true"
    }
   },
@@ -917,6 +861,62 @@
     -2,
     1,
     4
+   ],
+   "block": "create:belt",
+   "props": {
+    "facing": "south",
+    "slope": "horizontal",
+    "part": "middle",
+    "casing": "true"
+   }
+  },
+  {
+   "pos": [
+    -2,
+    1,
+    5
+   ],
+   "block": "create:belt",
+   "props": {
+    "facing": "south",
+    "slope": "horizontal",
+    "part": "middle",
+    "casing": "true"
+   }
+  },
+  {
+   "pos": [
+    -2,
+    1,
+    6
+   ],
+   "block": "create:belt",
+   "props": {
+    "facing": "south",
+    "slope": "horizontal",
+    "part": "middle",
+    "casing": "true"
+   }
+  },
+  {
+   "pos": [
+    -2,
+    1,
+    7
+   ],
+   "block": "create:belt",
+   "props": {
+    "facing": "south",
+    "slope": "horizontal",
+    "part": "middle",
+    "casing": "true"
+   }
+  },
+  {
+   "pos": [
+    -2,
+    1,
+    8
    ],
    "block": "create:belt",
    "props": {
@@ -930,67 +930,11 @@
    "pos": [
     1,
     1,
-    -4
+    0
    ],
    "block": "create:creative_motor",
    "props": {
     "facing": "east"
-   }
-  },
-  {
-   "pos": [
-    2,
-    1,
-    -4
-   ],
-   "block": "create:belt",
-   "props": {
-    "facing": "south",
-    "slope": "horizontal",
-    "part": "start",
-    "casing": "true"
-   }
-  },
-  {
-   "pos": [
-    2,
-    1,
-    -3
-   ],
-   "block": "create:belt",
-   "props": {
-    "facing": "south",
-    "slope": "horizontal",
-    "part": "middle",
-    "casing": "true"
-   }
-  },
-  {
-   "pos": [
-    2,
-    1,
-    -2
-   ],
-   "block": "create:belt",
-   "props": {
-    "facing": "south",
-    "slope": "horizontal",
-    "part": "middle",
-    "casing": "true"
-   }
-  },
-  {
-   "pos": [
-    2,
-    1,
-    -1
-   ],
-   "block": "create:belt",
-   "props": {
-    "facing": "south",
-    "slope": "horizontal",
-    "part": "middle",
-    "casing": "true"
    }
   },
   {
@@ -1003,7 +947,7 @@
    "props": {
     "facing": "south",
     "slope": "horizontal",
-    "part": "middle",
+    "part": "start",
     "casing": "true"
    }
   },
@@ -1054,6 +998,62 @@
     2,
     1,
     4
+   ],
+   "block": "create:belt",
+   "props": {
+    "facing": "south",
+    "slope": "horizontal",
+    "part": "middle",
+    "casing": "true"
+   }
+  },
+  {
+   "pos": [
+    2,
+    1,
+    5
+   ],
+   "block": "create:belt",
+   "props": {
+    "facing": "south",
+    "slope": "horizontal",
+    "part": "middle",
+    "casing": "true"
+   }
+  },
+  {
+   "pos": [
+    2,
+    1,
+    6
+   ],
+   "block": "create:belt",
+   "props": {
+    "facing": "south",
+    "slope": "horizontal",
+    "part": "middle",
+    "casing": "true"
+   }
+  },
+  {
+   "pos": [
+    2,
+    1,
+    7
+   ],
+   "block": "create:belt",
+   "props": {
+    "facing": "south",
+    "slope": "horizontal",
+    "part": "middle",
+    "casing": "true"
+   }
+  },
+  {
+   "pos": [
+    2,
+    1,
+    8
    ],
    "block": "create:belt",
    "props": {
@@ -1067,7 +1067,7 @@
    "pos": [
     -7,
     1,
-    -9
+    15
    ],
    "block": "create:creative_motor",
    "props": {
@@ -1078,11 +1078,11 @@
    "pos": [
     -6,
     1,
-    -9
+    15
    ],
    "block": "create:belt",
    "props": {
-    "facing": "north",
+    "facing": "south",
     "slope": "horizontal",
     "part": "start",
     "casing": "false"
@@ -1092,11 +1092,11 @@
    "pos": [
     -6,
     1,
-    -10
+    16
    ],
    "block": "create:belt",
    "props": {
-    "facing": "north",
+    "facing": "south",
     "slope": "horizontal",
     "part": "middle",
     "casing": "false"
@@ -1106,11 +1106,11 @@
    "pos": [
     -6,
     1,
-    -11
+    17
    ],
    "block": "create:belt",
    "props": {
-    "facing": "north",
+    "facing": "south",
     "slope": "horizontal",
     "part": "middle",
     "casing": "false"
@@ -1120,11 +1120,11 @@
    "pos": [
     -6,
     1,
-    -12
+    18
    ],
    "block": "create:belt",
    "props": {
-    "facing": "north",
+    "facing": "south",
     "slope": "horizontal",
     "part": "middle",
     "casing": "false"
@@ -1134,11 +1134,11 @@
    "pos": [
     -6,
     1,
-    -13
+    19
    ],
    "block": "create:belt",
    "props": {
-    "facing": "north",
+    "facing": "south",
     "slope": "horizontal",
     "part": "end",
     "casing": "false"
@@ -1148,7 +1148,7 @@
    "pos": [
     7,
     1,
-    -9
+    15
    ],
    "block": "create:creative_motor",
    "props": {
@@ -1159,11 +1159,11 @@
    "pos": [
     6,
     1,
-    -9
+    15
    ],
    "block": "create:belt",
    "props": {
-    "facing": "north",
+    "facing": "south",
     "slope": "horizontal",
     "part": "start",
     "casing": "false"
@@ -1173,11 +1173,11 @@
    "pos": [
     6,
     1,
-    -10
+    16
    ],
    "block": "create:belt",
    "props": {
-    "facing": "north",
+    "facing": "south",
     "slope": "horizontal",
     "part": "middle",
     "casing": "false"
@@ -1187,11 +1187,11 @@
    "pos": [
     6,
     1,
-    -11
+    17
    ],
    "block": "create:belt",
    "props": {
-    "facing": "north",
+    "facing": "south",
     "slope": "horizontal",
     "part": "middle",
     "casing": "false"
@@ -1201,11 +1201,11 @@
    "pos": [
     6,
     1,
-    -12
+    18
    ],
    "block": "create:belt",
    "props": {
-    "facing": "north",
+    "facing": "south",
     "slope": "horizontal",
     "part": "middle",
     "casing": "false"
@@ -1215,11 +1215,11 @@
    "pos": [
     6,
     1,
-    -13
+    19
    ],
    "block": "create:belt",
    "props": {
-    "facing": "north",
+    "facing": "south",
     "slope": "horizontal",
     "part": "end",
     "casing": "false"
@@ -1229,7 +1229,7 @@
    "pos": [
     10,
     6,
-    2
+    6
    ],
    "block": "create:windmill_bearing",
    "props": {
@@ -1240,7 +1240,7 @@
    "pos": [
     11,
     6,
-    2
+    6
    ],
    "block": "create:sail_frame",
    "props": {
@@ -1251,7 +1251,7 @@
    "pos": [
     11,
     6,
-    3
+    7
    ],
    "block": "create:white_sail",
    "props": {
@@ -1262,73 +1262,7 @@
    "pos": [
     11,
     7,
-    2
-   ],
-   "block": "create:white_sail",
-   "props": {
-    "facing": "east"
-   }
-  },
-  {
-   "pos": [
-    11,
-    6,
-    1
-   ],
-   "block": "create:white_sail",
-   "props": {
-    "facing": "east"
-   }
-  },
-  {
-   "pos": [
-    11,
-    5,
-    2
-   ],
-   "block": "create:white_sail",
-   "props": {
-    "facing": "east"
-   }
-  },
-  {
-   "pos": [
-    11,
-    6,
-    4
-   ],
-   "block": "create:white_sail",
-   "props": {
-    "facing": "east"
-   }
-  },
-  {
-   "pos": [
-    11,
-    8,
-    2
-   ],
-   "block": "create:white_sail",
-   "props": {
-    "facing": "east"
-   }
-  },
-  {
-   "pos": [
-    11,
-    6,
-    0
-   ],
-   "block": "create:white_sail",
-   "props": {
-    "facing": "east"
-   }
-  },
-  {
-   "pos": [
-    11,
-    4,
-    2
+    6
    ],
    "block": "create:white_sail",
    "props": {
@@ -1349,8 +1283,8 @@
   {
    "pos": [
     11,
-    9,
-    2
+    5,
+    6
    ],
    "block": "create:white_sail",
    "props": {
@@ -1361,7 +1295,73 @@
    "pos": [
     11,
     6,
-    -1
+    8
+   ],
+   "block": "create:white_sail",
+   "props": {
+    "facing": "east"
+   }
+  },
+  {
+   "pos": [
+    11,
+    8,
+    6
+   ],
+   "block": "create:white_sail",
+   "props": {
+    "facing": "east"
+   }
+  },
+  {
+   "pos": [
+    11,
+    6,
+    4
+   ],
+   "block": "create:white_sail",
+   "props": {
+    "facing": "east"
+   }
+  },
+  {
+   "pos": [
+    11,
+    4,
+    6
+   ],
+   "block": "create:white_sail",
+   "props": {
+    "facing": "east"
+   }
+  },
+  {
+   "pos": [
+    11,
+    6,
+    9
+   ],
+   "block": "create:white_sail",
+   "props": {
+    "facing": "east"
+   }
+  },
+  {
+   "pos": [
+    11,
+    9,
+    6
+   ],
+   "block": "create:white_sail",
+   "props": {
+    "facing": "east"
+   }
+  },
+  {
+   "pos": [
+    11,
+    6,
+    3
    ],
    "block": "create:white_sail",
    "props": {
@@ -1372,7 +1372,7 @@
    "pos": [
     11,
     3,
-    2
+    6
    ],
    "block": "create:white_sail",
    "props": {
