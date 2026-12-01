@@ -40,6 +40,7 @@ public final class Reglages {
     public static final ModConfigSpec.DoubleValue COURANT_AIR_PIED = B.comment("Courant d'air de travers, force 2 : poussee sur un joueur sans paravoile ouverte, en blocs par tick (0,08 = 1,6 bloc/s).").defineInRange("courantAirTraversPied", 0.08, 0.0, 0.5);
     public static final ModConfigSpec.DoubleValue COURANT_AIR_PAS_FORCE = B.comment("Courants d'air : ce que chaque cran de force ajoute (force 3) ou retire (force 1) aux vitesses (0,3 = 30 %).").defineInRange("courantAirPasForce", 0.3, 0.0, 0.5);
     public static final ModConfigSpec.DoubleValue COURANT_AIR_PRISE = B.comment("Courants d'air, paravoile ouverte : part de l'ecart rattrapee chaque tick (petit = le vent prend en douceur ; 1 = d'un coup).").defineInRange("courantAirPrise", 0.25, 0.05, 1.0);
+    public static final ModConfigSpec.DoubleValue COURANT_AIR_RETENUE = B.comment("Courant d'air ascendant, sans toucher Avancer : part de la vitesse en avant gardee par la paravoile (0 = elle monte sur place ; 1 = comme hors courant).").defineInRange("courantAirRetenue", 0.0, 0.0, 1.0);
 
     public static final ModConfigSpec.DoubleValue SERAPHIN_VIE = B.comment("Seraphin : points de vie du boss.").defineInRange("seraphinVie", 300.0, 20.0, 5000.0);
     public static final ModConfigSpec.DoubleValue RAYON_DEGATS = B.comment("Seraphin : degats du rayon de l'oeil.").defineInRange("seraphinRayonDegats", 14.0, 0.0, 100.0);
