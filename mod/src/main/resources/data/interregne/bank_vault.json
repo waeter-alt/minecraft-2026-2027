@@ -4,7 +4,7 @@
    "pos": [
     -2,
     0,
-    4
+    5
    ],
    "kind": "pile",
    "facing": "north",
@@ -15,7 +15,7 @@
    "pos": [
     2,
     0,
-    4
+    5
    ],
    "kind": "pile",
    "facing": "north",
@@ -26,7 +26,7 @@
    "pos": [
     -1,
     0,
-    7
+    8
    ],
    "kind": "chest",
    "facing": "north",
@@ -37,7 +37,7 @@
    "pos": [
     -3,
     0,
-    4
+    5
    ],
    "kind": "chest",
    "facing": "east",
@@ -48,7 +48,7 @@
    "pos": [
     -1,
     0,
-    5
+    6
    ],
    "kind": "pile",
    "facing": "north",
@@ -59,7 +59,7 @@
    "pos": [
     -2,
     0,
-    6
+    7
    ],
    "kind": "pile",
    "facing": "north",
@@ -70,7 +70,7 @@
    "pos": [
     -3,
     0,
-    5
+    6
    ],
    "kind": "pile",
    "facing": "east",
@@ -81,7 +81,7 @@
    "pos": [
     2,
     0,
-    6
+    7
    ],
    "kind": "pile",
    "facing": "north",
@@ -92,7 +92,7 @@
    "pos": [
     3,
     0,
-    6
+    7
    ],
    "kind": "chest",
    "facing": "west",
@@ -103,7 +103,7 @@
    "pos": [
     1,
     0,
-    7
+    8
    ],
    "kind": "chest",
    "facing": "north",
@@ -114,7 +114,7 @@
    "pos": [
     -2,
     0,
-    7
+    8
    ],
    "kind": "chest",
    "facing": "north",
@@ -125,7 +125,7 @@
    "pos": [
     -2,
     0,
-    5
+    6
    ],
    "kind": "gems",
    "facing": "north",
@@ -136,7 +136,7 @@
    "pos": [
     2,
     0,
-    7
+    8
    ],
    "kind": "chest",
    "facing": "north",
@@ -147,13 +147,24 @@
  "2": [
   {
    "pos": [
-    1,
+    2,
     0,
-    5
+    7
    ],
-   "kind": "ingots",
+   "kind": "pile",
    "facing": "north",
    "from": 0.0,
+   "span": 0.4
+  },
+  {
+   "pos": [
+    1,
+    0,
+    7
+   ],
+   "kind": "pile",
+   "facing": "north",
+   "from": 0.037,
    "span": 0.4
   },
   {
@@ -162,27 +173,16 @@
     1,
     8
    ],
-   "kind": "gems",
-   "facing": "north",
-   "from": 0.037,
-   "span": 0.4
-  },
-  {
-   "pos": [
-    -1,
-    0,
-    5
-   ],
-   "kind": "gems",
+   "kind": "jewels",
    "facing": "north",
    "from": 0.073,
    "span": 0.4
   },
   {
    "pos": [
-    -2,
+    -1,
     0,
-    5
+    9
    ],
    "kind": "pile",
    "facing": "north",
@@ -191,22 +191,22 @@
   },
   {
    "pos": [
-    1,
+    2,
     0,
-    6
+    8
    ],
-   "kind": "gems",
+   "kind": "ingots",
    "facing": "north",
    "from": 0.147,
    "span": 0.4
   },
   {
    "pos": [
-    3,
+    -1,
     0,
-    5
+    7
    ],
-   "kind": "ingots",
+   "kind": "pile",
    "facing": "north",
    "from": 0.183,
    "span": 0.4
@@ -215,9 +215,9 @@
    "pos": [
     -1,
     0,
-    9
+    8
    ],
-   "kind": "chest",
+   "kind": "ingots",
    "facing": "north",
    "from": 0.22,
    "span": 0.4
@@ -226,7 +226,7 @@
    "pos": [
     -2,
     0,
-    6
+    7
    ],
    "kind": "pile",
    "facing": "north",
@@ -235,31 +235,31 @@
   },
   {
    "pos": [
-    -1,
     1,
-    7
+    0,
+    9
    ],
-   "kind": "jewels",
+   "kind": "ingots",
    "facing": "north",
    "from": 0.293,
    "span": 0.4
   },
   {
    "pos": [
-    -4,
+    1,
     0,
-    5
+    10
    ],
-   "kind": "ingots",
-   "facing": "east",
+   "kind": "gems",
+   "facing": "north",
    "from": 0.33,
    "span": 0.4
   },
   {
    "pos": [
-    3,
+    -3,
     1,
-    6
+    9
    ],
    "kind": "jewels",
    "facing": "north",
@@ -268,31 +268,31 @@
   },
   {
    "pos": [
-    4,
+    3,
     0,
-    6
+    8
    ],
-   "kind": "chest",
-   "facing": "west",
+   "kind": "ingots",
+   "facing": "north",
    "from": 0.403,
    "span": 0.4
   },
   {
    "pos": [
-    -2,
+    -3,
     0,
-    9
+    7
    ],
-   "kind": "chest",
+   "kind": "ingots",
    "facing": "north",
    "from": 0.44,
    "span": 0.4
   },
   {
    "pos": [
-    1,
+    -3,
     0,
-    9
+    11
    ],
    "kind": "chest",
    "facing": "north",
@@ -301,100 +301,100 @@
   },
   {
    "pos": [
-    -2,
-    1,
-    8
+    -4,
+    0,
+    7
    ],
-   "kind": "jewels",
-   "facing": "north",
+   "kind": "ingots",
+   "facing": "east",
    "from": 0.513,
    "span": 0.4
   },
   {
    "pos": [
-    3,
-    0,
-    7
+    -1,
+    1,
+    10
    ],
-   "kind": "pile",
+   "kind": "jewels",
    "facing": "north",
    "from": 0.55,
    "span": 0.4
   },
   {
    "pos": [
-    4,
+    -3,
     0,
-    5
+    8
    ],
-   "kind": "chest",
-   "facing": "west",
+   "kind": "pile",
+   "facing": "north",
    "from": 0.587,
    "span": 0.4
   },
   {
    "pos": [
-    -4,
+    -2,
     0,
-    8
+    9
    ],
-   "kind": "chest",
-   "facing": "east",
+   "kind": "pile",
+   "facing": "north",
    "from": 0.623,
    "span": 0.377
   },
   {
    "pos": [
-    -1,
-    0,
-    8
+    2,
+    1,
+    10
    ],
-   "kind": "pile",
+   "kind": "gems",
    "facing": "north",
    "from": 0.66,
    "span": 0.34
   },
   {
    "pos": [
-    -3,
+    2,
     0,
-    8
+    11
    ],
-   "kind": "pile",
+   "kind": "chest",
    "facing": "north",
    "from": 0.697,
    "span": 0.303
   },
   {
    "pos": [
-    3,
+    -3,
     0,
-    9
+    10
    ],
-   "kind": "chest",
+   "kind": "pile",
    "facing": "north",
    "from": 0.733,
    "span": 0.267
   },
   {
    "pos": [
-    -3,
+    4,
     0,
-    9
+    10
    ],
    "kind": "chest",
-   "facing": "north",
+   "facing": "west",
    "from": 0.77,
    "span": 0.23
   },
   {
    "pos": [
-    -4,
+    4,
     0,
-    7
+    11
    ],
-   "kind": "pile",
-   "facing": "east",
+   "kind": "chest",
+   "facing": "north",
    "from": 0.807,
    "span": 0.193
   },
@@ -402,7 +402,7 @@
    "pos": [
     -4,
     0,
-    9
+    11
    ],
    "kind": "chest",
    "facing": "north",
@@ -415,7 +415,7 @@
    "pos": [
     2,
     0,
-    6
+    9
    ],
    "kind": "ingots",
    "facing": "north",
@@ -426,7 +426,7 @@
    "pos": [
     1,
     0,
-    7
+    10
    ],
    "kind": "pile",
    "facing": "north",
@@ -437,7 +437,7 @@
    "pos": [
     2,
     1,
-    7
+    10
    ],
    "kind": "jewels",
    "facing": "north",
@@ -448,7 +448,7 @@
    "pos": [
     3,
     0,
-    8
+    11
    ],
    "kind": "pile",
    "facing": "north",
@@ -459,7 +459,7 @@
    "pos": [
     -2,
     0,
-    7
+    10
    ],
    "kind": "ingots",
    "facing": "north",
@@ -470,7 +470,7 @@
    "pos": [
     2,
     0,
-    8
+    11
    ],
    "kind": "ingots",
    "facing": "north",
@@ -481,7 +481,7 @@
    "pos": [
     3,
     0,
-    7
+    10
    ],
    "kind": "ingots",
    "facing": "north",
@@ -492,7 +492,7 @@
    "pos": [
     -3,
     0,
-    6
+    9
    ],
    "kind": "pile",
    "facing": "north",
@@ -503,7 +503,7 @@
    "pos": [
     1,
     0,
-    9
+    12
    ],
    "kind": "pile",
    "facing": "north",
@@ -514,7 +514,7 @@
    "pos": [
     1,
     0,
-    11
+    14
    ],
    "kind": "chest",
    "facing": "north",
@@ -525,7 +525,7 @@
    "pos": [
     4,
     1,
-    8
+    11
    ],
    "kind": "jewels",
    "facing": "north",
@@ -536,7 +536,7 @@
    "pos": [
     -3,
     0,
-    7
+    10
    ],
    "kind": "pile",
    "facing": "north",
@@ -547,7 +547,7 @@
    "pos": [
     -3,
     0,
-    8
+    11
    ],
    "kind": "ingots",
    "facing": "north",
@@ -558,7 +558,7 @@
    "pos": [
     -4,
     1,
-    7
+    10
    ],
    "kind": "gems",
    "facing": "north",
@@ -569,7 +569,7 @@
    "pos": [
     5,
     0,
-    6
+    9
    ],
    "kind": "ingots",
    "facing": "west",
@@ -580,7 +580,7 @@
    "pos": [
     2,
     1,
-    10
+    13
    ],
    "kind": "jewels",
    "facing": "north",
@@ -591,7 +591,7 @@
    "pos": [
     2,
     0,
-    11
+    14
    ],
    "kind": "chest",
    "facing": "north",
@@ -602,7 +602,7 @@
    "pos": [
     5,
     0,
-    7
+    10
    ],
    "kind": "pile",
    "facing": "west",
@@ -613,7 +613,7 @@
    "pos": [
     1,
     0,
-    10
+    13
    ],
    "kind": "pile",
    "facing": "north",
@@ -624,7 +624,7 @@
    "pos": [
     -2,
     0,
-    9
+    12
    ],
    "kind": "pile",
    "facing": "north",
@@ -635,7 +635,7 @@
    "pos": [
     -1,
     1,
-    10
+    13
    ],
    "kind": "jewels",
    "facing": "north",
@@ -646,7 +646,7 @@
    "pos": [
     -2,
     0,
-    11
+    14
    ],
    "kind": "chest",
    "facing": "north",
@@ -657,7 +657,7 @@
    "pos": [
     -5,
     0,
-    6
+    9
    ],
    "kind": "ingots",
    "facing": "east",
@@ -668,7 +668,7 @@
    "pos": [
     4,
     0,
-    7
+    10
    ],
    "kind": "ingots",
    "facing": "north",
@@ -679,7 +679,7 @@
    "pos": [
     5,
     0,
-    8
+    11
    ],
    "kind": "chest",
    "facing": "west",
@@ -690,7 +690,7 @@
    "pos": [
     -5,
     0,
-    8
+    11
    ],
    "kind": "chest",
    "facing": "east",
@@ -701,7 +701,7 @@
    "pos": [
     -4,
     0,
-    8
+    11
    ],
    "kind": "pile",
    "facing": "north",
@@ -712,7 +712,7 @@
    "pos": [
     -3,
     1,
-    9
+    12
    ],
    "kind": "gems",
    "facing": "north",
@@ -723,7 +723,7 @@
    "pos": [
     3,
     0,
-    11
+    14
    ],
    "kind": "chest",
    "facing": "north",
@@ -734,7 +734,7 @@
    "pos": [
     5,
     0,
-    10
+    13
    ],
    "kind": "pile",
    "facing": "west",
@@ -745,7 +745,7 @@
    "pos": [
     -5,
     0,
-    9
+    12
    ],
    "kind": "ingots",
    "facing": "east",
@@ -756,7 +756,7 @@
    "pos": [
     -4,
     0,
-    9
+    12
    ],
    "kind": "ingots",
    "facing": "north",
@@ -767,7 +767,7 @@
    "pos": [
     -5,
     0,
-    11
+    14
    ],
    "kind": "chest",
    "facing": "north",
@@ -778,7 +778,7 @@
    "pos": [
     4,
     0,
-    9
+    12
    ],
    "kind": "pile",
    "facing": "north",
@@ -789,7 +789,7 @@
    "pos": [
     5,
     0,
-    11
+    14
    ],
    "kind": "chest",
    "facing": "north",
@@ -800,7 +800,7 @@
    "pos": [
     -5,
     0,
-    10
+    13
    ],
    "kind": "pile",
    "facing": "east",
@@ -813,7 +813,7 @@
    "pos": [
     1,
     0,
-    7
+    12
    ],
    "kind": "ingots",
    "facing": "north",
@@ -822,20 +822,20 @@
   },
   {
    "pos": [
-    -2,
+    -1,
     0,
-    7
+    11
    ],
-   "kind": "pile",
+   "kind": "ingots",
    "facing": "north",
    "from": 0.017,
    "span": 0.4
   },
   {
    "pos": [
-    2,
+    1,
     0,
-    7
+    11
    ],
    "kind": "pile",
    "facing": "north",
@@ -845,10 +845,10 @@
   {
    "pos": [
     -1,
-    0,
-    9
+    1,
+    13
    ],
-   "kind": "pile",
+   "kind": "gems",
    "facing": "north",
    "from": 0.051,
    "span": 0.4
@@ -856,8 +856,8 @@
   {
    "pos": [
     -3,
-    0,
-    7
+    1,
+    12
    ],
    "kind": "gems",
    "facing": "north",
@@ -866,42 +866,42 @@
   },
   {
    "pos": [
-    -1,
+    -2,
     0,
-    7
+    13
    ],
-   "kind": "gems",
+   "kind": "pile",
    "facing": "north",
    "from": 0.085,
    "span": 0.4
   },
   {
    "pos": [
-    2,
-    0,
-    8
+    1,
+    1,
+    14
    ],
-   "kind": "pile",
+   "kind": "jewels",
    "facing": "north",
    "from": 0.102,
    "span": 0.4
   },
   {
    "pos": [
-    -1,
-    1,
-    10
+    2,
+    0,
+    11
    ],
-   "kind": "gems",
+   "kind": "pile",
    "facing": "north",
    "from": 0.118,
    "span": 0.4
   },
   {
    "pos": [
-    1,
+    2,
     0,
-    10
+    12
    ],
    "kind": "pile",
    "facing": "north",
@@ -910,9 +910,9 @@
   },
   {
    "pos": [
-    3,
+    -5,
     0,
-    7
+    11
    ],
    "kind": "pile",
    "facing": "north",
@@ -921,22 +921,22 @@
   },
   {
    "pos": [
-    -1,
+    2,
     0,
-    8
+    14
    ],
-   "kind": "ingots",
+   "kind": "pile",
    "facing": "north",
    "from": 0.169,
    "span": 0.4
   },
   {
    "pos": [
-    -3,
+    -1,
     0,
-    8
+    15
    ],
-   "kind": "gems",
+   "kind": "ingots",
    "facing": "north",
    "from": 0.186,
    "span": 0.4
@@ -944,21 +944,21 @@
   {
    "pos": [
     -2,
-    0,
-    9
+    1,
+    14
    ],
-   "kind": "ingots",
+   "kind": "jewels",
    "facing": "north",
    "from": 0.203,
    "span": 0.4
   },
   {
    "pos": [
-    5,
+    3,
     0,
-    7
+    11
    ],
-   "kind": "ingots",
+   "kind": "pile",
    "facing": "north",
    "from": 0.22,
    "span": 0.4
@@ -967,7 +967,7 @@
    "pos": [
     -1,
     0,
-    11
+    12
    ],
    "kind": "pile",
    "facing": "north",
@@ -976,9 +976,9 @@
   },
   {
    "pos": [
-    4,
+    5,
     0,
-    7
+    12
    ],
    "kind": "ingots",
    "facing": "north",
@@ -987,31 +987,31 @@
   },
   {
    "pos": [
-    -5,
-    1,
-    8
+    3,
+    0,
+    13
    ],
-   "kind": "jewels",
+   "kind": "ingots",
    "facing": "north",
    "from": 0.271,
    "span": 0.4
   },
   {
    "pos": [
+    -3,
     1,
-    0,
-    12
+    15
    ],
-   "kind": "pile",
+   "kind": "jewels",
    "facing": "north",
    "from": 0.288,
    "span": 0.4
   },
   {
    "pos": [
-    4,
+    -5,
     0,
-    9
+    12
    ],
    "kind": "ingots",
    "facing": "north",
@@ -1022,9 +1022,9 @@
    "pos": [
     -3,
     0,
-    10
+    13
    ],
-   "kind": "ingots",
+   "kind": "pile",
    "facing": "north",
    "from": 0.322,
    "span": 0.4
@@ -1033,18 +1033,18 @@
    "pos": [
     -4,
     0,
-    8
+    14
    ],
-   "kind": "pile",
+   "kind": "ingots",
    "facing": "north",
    "from": 0.338,
    "span": 0.4
   },
   {
    "pos": [
-    -2,
+    2,
     0,
-    12
+    15
    ],
    "kind": "pile",
    "facing": "north",
@@ -1053,9 +1053,9 @@
   },
   {
    "pos": [
-    -5,
+    -4,
     0,
-    10
+    12
    ],
    "kind": "pile",
    "facing": "north",
@@ -1064,141 +1064,141 @@
   },
   {
    "pos": [
-    -3,
-    1,
-    12
+    2,
+    0,
+    17
    ],
-   "kind": "jewels",
+   "kind": "chest",
    "facing": "north",
    "from": 0.389,
    "span": 0.4
   },
   {
    "pos": [
-    -3,
-    1,
-    9
-   ],
-   "kind": "jewels",
-   "facing": "north",
-   "from": 0.406,
-   "span": 0.4
-  },
-  {
-   "pos": [
-    2,
+    6,
     0,
     11
-   ],
-   "kind": "pile",
-   "facing": "north",
-   "from": 0.423,
-   "span": 0.4
-  },
-  {
-   "pos": [
-    1,
-    0,
-    13
    ],
    "kind": "chest",
-   "facing": "north",
-   "from": 0.44,
-   "span": 0.4
-  },
-  {
-   "pos": [
-    3,
-    0,
-    11
-   ],
-   "kind": "pile",
-   "facing": "north",
-   "from": 0.457,
-   "span": 0.4
-  },
-  {
-   "pos": [
-    5,
-    1,
-    10
-   ],
-   "kind": "jewels",
-   "facing": "north",
-   "from": 0.474,
-   "span": 0.4
-  },
-  {
-   "pos": [
-    -4,
-    0,
-    12
-   ],
-   "kind": "ingots",
-   "facing": "north",
-   "from": 0.491,
-   "span": 0.4
-  },
-  {
-   "pos": [
-    -5,
-    0,
-    7
-   ],
-   "kind": "pile",
-   "facing": "north",
-   "from": 0.508,
-   "span": 0.4
-  },
-  {
-   "pos": [
-    3,
-    1,
-    12
-   ],
-   "kind": "gems",
-   "facing": "north",
-   "from": 0.525,
+   "facing": "west",
+   "from": 0.406,
    "span": 0.4
   },
   {
    "pos": [
     -6,
     0,
-    9
+    12
    ],
-   "kind": "ingots",
+   "kind": "chest",
    "facing": "east",
-   "from": 0.542,
+   "from": 0.423,
    "span": 0.4
   },
   {
    "pos": [
-    2,
+    -3,
     0,
-    12
+    16
    ],
-   "kind": "ingots",
+   "kind": "pile",
    "facing": "north",
-   "from": 0.558,
+   "from": 0.44,
    "span": 0.4
   },
   {
    "pos": [
     6,
     0,
-    7
+    12
    ],
    "kind": "chest",
    "facing": "west",
-   "from": 0.575,
+   "from": 0.457,
+   "span": 0.4
+  },
+  {
+   "pos": [
+    6,
+    0,
+    14
+   ],
+   "kind": "chest",
+   "facing": "west",
+   "from": 0.474,
+   "span": 0.4
+  },
+  {
+   "pos": [
+    4,
+    1,
+    14
+   ],
+   "kind": "jewels",
+   "facing": "north",
+   "from": 0.491,
+   "span": 0.4
+  },
+  {
+   "pos": [
+    3,
+    1,
+    15
+   ],
+   "kind": "jewels",
+   "facing": "north",
+   "from": 0.508,
+   "span": 0.4
+  },
+  {
+   "pos": [
+    -3,
+    0,
+    14
+   ],
+   "kind": "ingots",
+   "facing": "north",
+   "from": 0.525,
+   "span": 0.4
+  },
+  {
+   "pos": [
+    2,
+    1,
+    16
+   ],
+   "kind": "gems",
+   "facing": "north",
+   "from": 0.542,
    "span": 0.4
   },
   {
    "pos": [
     3,
     0,
-    10
+    16
+   ],
+   "kind": "pile",
+   "facing": "north",
+   "from": 0.558,
+   "span": 0.4
+  },
+  {
+   "pos": [
+    -5,
+    0,
+    15
+   ],
+   "kind": "ingots",
+   "facing": "north",
+   "from": 0.575,
+   "span": 0.4
+  },
+  {
+   "pos": [
+    4,
+    0,
+    16
    ],
    "kind": "pile",
    "facing": "north",
@@ -1207,31 +1207,31 @@
   },
   {
    "pos": [
-    6,
+    -2,
     0,
-    9
+    16
    ],
-   "kind": "chest",
-   "facing": "west",
+   "kind": "gems",
+   "facing": "north",
    "from": 0.609,
    "span": 0.391
   },
   {
    "pos": [
-    -6,
+    4,
     0,
-    8
+    17
    ],
    "kind": "chest",
-   "facing": "east",
+   "facing": "north",
    "from": 0.626,
    "span": 0.374
   },
   {
    "pos": [
-    4,
+    5,
     0,
-    10
+    14
    ],
    "kind": "pile",
    "facing": "north",
@@ -1240,11 +1240,11 @@
   },
   {
    "pos": [
-    2,
+    5,
     0,
-    13
+    15
    ],
-   "kind": "chest",
+   "kind": "ingots",
    "facing": "north",
    "from": 0.66,
    "span": 0.34
@@ -1253,7 +1253,7 @@
    "pos": [
     -3,
     0,
-    13
+    17
    ],
    "kind": "chest",
    "facing": "north",
@@ -1262,78 +1262,78 @@
   },
   {
    "pos": [
-    5,
+    -6,
     0,
-    9
+    13
    ],
    "kind": "ingots",
-   "facing": "north",
+   "facing": "east",
    "from": 0.694,
    "span": 0.306
   },
   {
    "pos": [
-    -5,
+    6,
     0,
-    13
+    15
    ],
-   "kind": "chest",
-   "facing": "north",
+   "kind": "ingots",
+   "facing": "west",
    "from": 0.711,
    "span": 0.289
   },
   {
    "pos": [
-    -4,
+    -6,
     0,
-    11
+    16
    ],
-   "kind": "ingots",
-   "facing": "north",
+   "kind": "chest",
+   "facing": "east",
    "from": 0.728,
    "span": 0.272
   },
   {
    "pos": [
-    4,
-    1,
-    11
+    -5,
+    0,
+    16
    ],
-   "kind": "jewels",
+   "kind": "ingots",
    "facing": "north",
    "from": 0.745,
    "span": 0.255
   },
   {
    "pos": [
-    -5,
+    6,
     0,
-    12
+    17
    ],
-   "kind": "ingots",
+   "kind": "chest",
    "facing": "north",
    "from": 0.762,
    "span": 0.238
   },
   {
    "pos": [
-    -6,
+    6,
     0,
-    10
+    13
    ],
    "kind": "chest",
-   "facing": "east",
+   "facing": "west",
    "from": 0.778,
    "span": 0.222
   },
   {
    "pos": [
-    4,
+    -6,
     0,
-    13
+    14
    ],
    "kind": "chest",
-   "facing": "north",
+   "facing": "east",
    "from": 0.795,
    "span": 0.205
   },
@@ -1341,18 +1341,18 @@
    "pos": [
     -6,
     0,
-    13
+    15
    ],
    "kind": "chest",
-   "facing": "north",
+   "facing": "east",
    "from": 0.812,
    "span": 0.188
   },
   {
    "pos": [
-    -5,
+    5,
     1,
-    11
+    16
    ],
    "kind": "jewels",
    "facing": "north",
@@ -1361,9 +1361,9 @@
   },
   {
    "pos": [
-    -4,
+    -6,
     0,
-    13
+    17
    ],
    "kind": "chest",
    "facing": "north",
@@ -1374,10 +1374,10 @@
    "pos": [
     6,
     0,
-    13
+    16
    ],
-   "kind": "chest",
-   "facing": "north",
+   "kind": "pile",
+   "facing": "west",
    "from": 0.863,
    "span": 0.14
   }
@@ -1385,22 +1385,22 @@
  "5": [
   {
    "pos": [
-    -2,
+    -1,
     0,
-    9
+    14
    ],
-   "kind": "gems",
+   "kind": "pile",
    "facing": "north",
    "from": 0.0,
    "span": 0.4
   },
   {
    "pos": [
-    -1,
-    0,
-    9
+    -2,
+    1,
+    14
    ],
-   "kind": "pile",
+   "kind": "gems",
    "facing": "north",
    "from": 0.012,
    "span": 0.4
@@ -1409,7 +1409,7 @@
    "pos": [
     1,
     0,
-    8
+    16
    ],
    "kind": "pile",
    "facing": "north",
@@ -1418,20 +1418,20 @@
   },
   {
    "pos": [
-    3,
     1,
-    9
+    0,
+    13
    ],
-   "kind": "jewels",
+   "kind": "ingots",
    "facing": "north",
    "from": 0.037,
    "span": 0.4
   },
   {
    "pos": [
-    -1,
+    3,
     0,
-    11
+    13
    ],
    "kind": "pile",
    "facing": "north",
@@ -1441,107 +1441,107 @@
   {
    "pos": [
     3,
-    0,
-    8
+    1,
+    15
    ],
-   "kind": "ingots",
+   "kind": "jewels",
    "facing": "north",
    "from": 0.061,
    "span": 0.4
   },
   {
    "pos": [
-    1,
+    -3,
     0,
-    10
+    14
    ],
-   "kind": "pile",
+   "kind": "ingots",
    "facing": "north",
    "from": 0.073,
    "span": 0.4
   },
   {
    "pos": [
-    1,
-    1,
-    11
+    -5,
+    0,
+    13
    ],
-   "kind": "jewels",
+   "kind": "pile",
    "facing": "north",
    "from": 0.086,
    "span": 0.4
   },
   {
    "pos": [
-    4,
-    0,
-    8
+    -2,
+    1,
+    17
    ],
-   "kind": "pile",
+   "kind": "gems",
    "facing": "north",
    "from": 0.098,
    "span": 0.4
   },
   {
    "pos": [
-    2,
+    -2,
     0,
-    9
+    16
    ],
-   "kind": "pile",
+   "kind": "gems",
    "facing": "north",
    "from": 0.11,
    "span": 0.4
   },
   {
    "pos": [
-    3,
-    0,
-    10
+    2,
+    1,
+    16
    ],
-   "kind": "pile",
+   "kind": "jewels",
    "facing": "north",
    "from": 0.122,
    "span": 0.4
   },
   {
    "pos": [
-    4,
-    0,
-    10
+    -1,
+    1,
+    16
    ],
-   "kind": "pile",
+   "kind": "jewels",
    "facing": "north",
    "from": 0.134,
    "span": 0.4
   },
   {
    "pos": [
-    -2,
+    2,
     0,
-    10
+    17
    ],
-   "kind": "pile",
+   "kind": "ingots",
    "facing": "north",
    "from": 0.147,
    "span": 0.4
   },
   {
    "pos": [
-    -2,
-    1,
-    11
+    -1,
+    0,
+    18
    ],
-   "kind": "gems",
+   "kind": "ingots",
    "facing": "north",
    "from": 0.159,
    "span": 0.4
   },
   {
    "pos": [
-    2,
+    4,
     0,
-    12
+    13
    ],
    "kind": "pile",
    "facing": "north",
@@ -1550,9 +1550,9 @@
   },
   {
    "pos": [
-    -5,
+    1,
     0,
-    8
+    15
    ],
    "kind": "pile",
    "facing": "north",
@@ -1561,20 +1561,20 @@
   },
   {
    "pos": [
-    -3,
-    1,
-    9
+    -1,
+    0,
+    17
    ],
-   "kind": "jewels",
+   "kind": "pile",
    "facing": "north",
    "from": 0.196,
    "span": 0.4
   },
   {
    "pos": [
-    -3,
+    2,
     0,
-    11
+    14
    ],
    "kind": "pile",
    "facing": "north",
@@ -1583,31 +1583,31 @@
   },
   {
    "pos": [
-    -7,
+    -3,
     0,
-    8
+    16
    ],
-   "kind": "chest",
-   "facing": "east",
+   "kind": "gems",
+   "facing": "north",
    "from": 0.22,
    "span": 0.4
   },
   {
    "pos": [
-    6,
+    -2,
     0,
-    8
+    15
    ],
-   "kind": "ingots",
+   "kind": "pile",
    "facing": "north",
    "from": 0.232,
    "span": 0.4
   },
   {
    "pos": [
-    3,
+    -2,
     0,
-    11
+    18
    ],
    "kind": "pile",
    "facing": "north",
@@ -1616,29 +1616,29 @@
   },
   {
    "pos": [
-    2,
-    0,
-    11
+    -4,
+    1,
+    16
    ],
-   "kind": "ingots",
+   "kind": "jewels",
    "facing": "north",
    "from": 0.257,
    "span": 0.4
   },
   {
    "pos": [
-    6,
-    1,
-    9
+    4,
+    0,
+    15
    ],
-   "kind": "jewels",
+   "kind": "pile",
    "facing": "north",
    "from": 0.269,
    "span": 0.4
   },
   {
    "pos": [
-    -2,
+    -4,
     0,
     13
    ],
@@ -1649,33 +1649,33 @@
   },
   {
    "pos": [
-    -2,
+    3,
     0,
-    12
+    16
    ],
-   "kind": "ingots",
+   "kind": "pile",
    "facing": "north",
    "from": 0.293,
    "span": 0.4
   },
   {
    "pos": [
-    7,
+    -7,
     0,
-    8
+    13
    ],
    "kind": "chest",
-   "facing": "west",
+   "facing": "east",
    "from": 0.306,
    "span": 0.4
   },
   {
    "pos": [
-    -3,
     1,
-    12
+    0,
+    20
    ],
-   "kind": "gems",
+   "kind": "chest",
    "facing": "north",
    "from": 0.318,
    "span": 0.4
@@ -1684,84 +1684,84 @@
    "pos": [
     -4,
     0,
-    8
+    14
    ],
-   "kind": "pile",
+   "kind": "gems",
    "facing": "north",
    "from": 0.33,
    "span": 0.4
   },
   {
    "pos": [
-    -4,
+    7,
     0,
-    9
+    13
    ],
    "kind": "pile",
-   "facing": "north",
+   "facing": "west",
    "from": 0.342,
    "span": 0.4
   },
   {
    "pos": [
-    -5,
+    -1,
     1,
-    11
+    19
    ],
-   "kind": "jewels",
+   "kind": "gems",
    "facing": "north",
    "from": 0.354,
    "span": 0.4
   },
   {
    "pos": [
-    -1,
-    0,
-    12
+    -5,
+    1,
+    17
    ],
-   "kind": "ingots",
+   "kind": "jewels",
    "facing": "north",
    "from": 0.367,
    "span": 0.4
   },
   {
    "pos": [
-    -4,
+    6,
     0,
-    11
+    14
    ],
-   "kind": "pile",
+   "kind": "ingots",
    "facing": "north",
    "from": 0.379,
    "span": 0.4
   },
   {
    "pos": [
-    -2,
+    3,
     1,
-    14
+    18
    ],
-   "kind": "gems",
+   "kind": "jewels",
    "facing": "north",
    "from": 0.391,
    "span": 0.4
   },
   {
    "pos": [
-    -7,
+    -2,
     0,
-    9
+    20
    ],
-   "kind": "ingots",
-   "facing": "east",
+   "kind": "chest",
+   "facing": "north",
    "from": 0.403,
    "span": 0.4
   },
   {
    "pos": [
-    -1,
+    6,
     0,
-    14
+    16
    ],
    "kind": "ingots",
    "facing": "north",
@@ -1770,31 +1770,31 @@
   },
   {
    "pos": [
-    4,
+    -4,
     0,
-    12
+    15
    ],
-   "kind": "gems",
+   "kind": "ingots",
    "facing": "north",
    "from": 0.428,
    "span": 0.4
   },
   {
    "pos": [
-    5,
-    1,
-    10
+    -7,
+    0,
+    14
    ],
-   "kind": "jewels",
-   "facing": "north",
+   "kind": "ingots",
+   "facing": "east",
    "from": 0.44,
    "span": 0.4
   },
   {
    "pos": [
-    -1,
-    1,
-    13
+    -4,
+    0,
+    17
    ],
    "kind": "gems",
    "facing": "north",
@@ -1805,9 +1805,9 @@
    "pos": [
     3,
     0,
-    13
+    20
    ],
-   "kind": "pile",
+   "kind": "chest",
    "facing": "north",
    "from": 0.464,
    "span": 0.4
@@ -1816,7 +1816,7 @@
    "pos": [
     -5,
     0,
-    9
+    16
    ],
    "kind": "pile",
    "facing": "north",
@@ -1827,51 +1827,51 @@
    "pos": [
     1,
     0,
-    15
+    19
    ],
-   "kind": "chest",
+   "kind": "pile",
    "facing": "north",
    "from": 0.489,
    "span": 0.4
   },
   {
    "pos": [
-    3,
-    0,
-    14
+    -3,
+    1,
+    18
    ],
-   "kind": "pile",
+   "kind": "gems",
    "facing": "north",
    "from": 0.501,
    "span": 0.4
   },
   {
    "pos": [
-    -2,
-    0,
-    15
+    -5,
+    1,
+    14
    ],
-   "kind": "chest",
+   "kind": "jewels",
    "facing": "north",
    "from": 0.513,
    "span": 0.4
   },
   {
    "pos": [
-    -4,
-    1,
-    10
+    -5,
+    0,
+    15
    ],
-   "kind": "gems",
+   "kind": "pile",
    "facing": "north",
    "from": 0.526,
    "span": 0.4
   },
   {
    "pos": [
-    -1,
+    2,
     0,
-    15
+    20
    ],
    "kind": "chest",
    "facing": "north",
@@ -1880,22 +1880,22 @@
   },
   {
    "pos": [
-    6,
-    0,
-    11
+    5,
+    1,
+    16
    ],
-   "kind": "pile",
+   "kind": "gems",
    "facing": "north",
    "from": 0.55,
    "span": 0.4
   },
   {
    "pos": [
-    -5,
+    -1,
     0,
-    12
+    20
    ],
-   "kind": "pile",
+   "kind": "chest",
    "facing": "north",
    "from": 0.562,
    "span": 0.4
@@ -1903,41 +1903,41 @@
   {
    "pos": [
     5,
-    1,
-    13
+    0,
+    17
    ],
-   "kind": "jewels",
+   "kind": "pile",
    "facing": "north",
    "from": 0.574,
    "span": 0.4
   },
   {
    "pos": [
-    6,
-    0,
-    10
+    4,
+    1,
+    17
    ],
-   "kind": "ingots",
+   "kind": "jewels",
    "facing": "north",
    "from": 0.587,
    "span": 0.4
   },
   {
    "pos": [
-    5,
+    -2,
     0,
-    11
+    19
    ],
-   "kind": "pile",
+   "kind": "ingots",
    "facing": "north",
    "from": 0.599,
    "span": 0.4
   },
   {
    "pos": [
-    -4,
+    -5,
     0,
-    14
+    18
    ],
    "kind": "pile",
    "facing": "north",
@@ -1946,9 +1946,9 @@
   },
   {
    "pos": [
-    -4,
+    4,
     0,
-    12
+    18
    ],
    "kind": "pile",
    "facing": "north",
@@ -1958,63 +1958,63 @@
   {
    "pos": [
     5,
-    0,
-    14
+    1,
+    19
    ],
-   "kind": "pile",
+   "kind": "jewels",
    "facing": "north",
    "from": 0.636,
    "span": 0.364
   },
   {
    "pos": [
-    -3,
-    0,
-    13
+    -4,
+    1,
+    19
    ],
-   "kind": "pile",
+   "kind": "jewels",
    "facing": "north",
    "from": 0.648,
    "span": 0.352
   },
   {
    "pos": [
-    -6,
-    1,
-    12
+    -7,
+    0,
+    17
    ],
-   "kind": "jewels",
-   "facing": "north",
+   "kind": "chest",
+   "facing": "east",
    "from": 0.66,
    "span": 0.34
   },
   {
    "pos": [
-    3,
+    -6,
     0,
-    15
+    17
    ],
-   "kind": "chest",
+   "kind": "pile",
    "facing": "north",
    "from": 0.672,
    "span": 0.328
   },
   {
    "pos": [
-    7,
+    6,
     0,
-    10
+    19
    ],
-   "kind": "ingots",
-   "facing": "west",
+   "kind": "pile",
+   "facing": "north",
    "from": 0.684,
    "span": 0.316
   },
   {
    "pos": [
-    2,
+    -3,
     0,
-    15
+    20
    ],
    "kind": "chest",
    "facing": "north",
@@ -2023,9 +2023,9 @@
   },
   {
    "pos": [
-    5,
+    6,
     0,
-    12
+    17
    ],
    "kind": "pile",
    "facing": "north",
@@ -2036,29 +2036,29 @@
    "pos": [
     7,
     0,
-    9
+    16
    ],
-   "kind": "chest",
+   "kind": "ingots",
    "facing": "west",
    "from": 0.721,
    "span": 0.279
   },
   {
    "pos": [
-    4,
+    -5,
     0,
-    13
+    20
    ],
-   "kind": "gems",
+   "kind": "chest",
    "facing": "north",
    "from": 0.733,
    "span": 0.267
   },
   {
    "pos": [
-    -3,
+    -4,
     0,
-    15
+    20
    ],
    "kind": "chest",
    "facing": "north",
@@ -2067,12 +2067,12 @@
   },
   {
    "pos": [
-    -7,
+    6,
     0,
-    12
+    20
    ],
    "kind": "chest",
-   "facing": "east",
+   "facing": "north",
    "from": 0.758,
    "span": 0.242
   },
@@ -2080,7 +2080,7 @@
    "pos": [
     7,
     0,
-    12
+    19
    ],
    "kind": "chest",
    "facing": "west",
@@ -2089,23 +2089,23 @@
   },
   {
    "pos": [
-    -4,
+    5,
     0,
-    15
+    18
    ],
-   "kind": "chest",
+   "kind": "pile",
    "facing": "north",
    "from": 0.782,
    "span": 0.218
   },
   {
    "pos": [
-    6,
+    -7,
     0,
-    13
+    19
    ],
    "kind": "pile",
-   "facing": "north",
+   "facing": "east",
    "from": 0.794,
    "span": 0.206
   },
@@ -2113,20 +2113,20 @@
    "pos": [
     7,
     0,
-    13
+    17
    ],
-   "kind": "chest",
+   "kind": "ingots",
    "facing": "west",
    "from": 0.807,
    "span": 0.193
   },
   {
    "pos": [
-    -5,
-    0,
-    13
+    6,
+    1,
+    18
    ],
-   "kind": "ingots",
+   "kind": "gems",
    "facing": "north",
    "from": 0.819,
    "span": 0.181
@@ -2135,7 +2135,7 @@
    "pos": [
     -6,
     0,
-    14
+    19
    ],
    "kind": "pile",
    "facing": "north",
@@ -2144,20 +2144,20 @@
   },
   {
    "pos": [
-    -5,
+    7,
     0,
-    15
+    18
    ],
    "kind": "chest",
-   "facing": "north",
+   "facing": "west",
    "from": 0.843,
    "span": 0.157
   },
   {
    "pos": [
-    -7,
+    7,
     0,
-    15
+    20
    ],
    "kind": "chest",
    "facing": "north",
@@ -2168,10 +2168,10 @@
    "pos": [
     -7,
     0,
-    14
+    20
    ],
-   "kind": "pile",
-   "facing": "east",
+   "kind": "chest",
+   "facing": "north",
    "from": 0.868,
    "span": 0.14
   }

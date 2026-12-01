@@ -9,10 +9,11 @@ are only there to look alive (nothing in it produces anything):
   1  open hangar: stacked crates and a shaft line turning under the beams
   2  closed workshop: a belt line along the hall, a flywheel behind a window
   3  manufacture: two bays, belts, depots, chutes and a windmill turning on the east face
-  4  factory: two storeys, big cogwheels, fans, tank and pipes, loading dock with crates
+  4  factory: two storeys, big cogwheels, fans, tank and pipes, loading dock with crates in the back yard
   5  steam works: boilers, engines, flywheels, mechanical arms, belts, chimneys, whistle
 
-Same frame as the Relais: x east, y up, z south, hut at the origin on every level (y=1), floor y=0, door on the north face.
+Same frame as the Relais: x east, y up, z south, hut at the origin on every level (y=1), floor y=0, door on the north face,
+on the same façade line at every level (FRONT, SHIFT): levels grow behind it and to the sides only.
 
 Create parts that need a block entity to move are NOT in the blueprint: a builder would place them one block at a time
 and a half-built belt chain or windmill breaks itself. They are written to
@@ -174,6 +175,7 @@ def hall_walls(g, x0, x1, z0, z1, top, mat, base=STONE, band=None):
 def level1(g):
     # Hangar: timber hall with the door in the north gable
     g.floor(-5, 5, -5, 6)
+    R.parvis(g, -5, -2, 2)
     R.timber_hall(g, -4, 4, -4, 5, 3)
     g.floor(-4, 4, -4, 5, SPRUCE)
     g.door(-1, 1, -4)
@@ -181,7 +183,6 @@ def level1(g):
         g.window(-4, 2, z)
         g.window(4, 2, z)
     g.gable('z', -4, 5, -4, 4, 4)
-    g.put(0, 1, 0, 'interregne:depot_regional', facing='north')
     # a hut-sized counter around the hut, crates and sacks along the walls
     g.stack(-3, -3, 3)
     g.stack(-3, -2, 2)
@@ -198,11 +199,12 @@ def level1(g):
     g.cog(1, 3, 3, 'x')  # meshes with the one beside it
     g.lantern(0, 3, 0, hanging=True)
     g.put(0, 4, 0, M + 'chain', axis='y', waterlogged='false')
-    R.apron(g, -7, 7, -8, 8)
+    R.apron(g, -7, 7, -5, 8)
 
 
 def level2(g):
     g.floor(-6, 6, -6, 7)
+    R.parvis(g, -6, -2, 2)
     hall_walls(g, -5, 5, -5, 6, 4, SPRUCE, STONE, DARK)
     g.floor(-5, 5, -5, 6, FLOOR)
     g.door(-1, 1, -5, 3)
@@ -212,7 +214,6 @@ def level2(g):
     for x in (-3, 3):
         g.window(x, 2, -5, 2)
     g.gable('z', -5, 6, -5, 5, 5)
-    g.put(0, 1, 0, 'interregne:depot_regional', facing='north')
     # shaft line with a flywheel and a belt line to the crates
     g.motor_cabinet(-4, 3, -3, 'east')
     for x in range(-3, 5):
@@ -232,7 +233,7 @@ def level2(g):
     g.lantern(0, 4, 2, hanging=True)
     g.lantern(0, 4, -2, hanging=True)
     g.chimney(-4, 4, 5, 8, STONE)
-    R.apron(g, -8, 8, -9, 9)
+    R.apron(g, -8, 8, -6, 9)
 
 
 R.SOLID.update({CASE, BRASS, COPPER, RAIL, IRON, STONE, DARK, OAK, SPRUCE, BRICK, LOG})
@@ -276,10 +277,10 @@ def windmill_on(g, wall_x, y, z, radius):
 
 def level3(g):
     g.floor(-7, 7, -6, 8)
+    R.parvis(g, -6, -2, 2)
     shell(g, -6, 6, -5, 7, 5, post=CASE, step=4)
     g.floor(-6, 6, -5, 7, FLOOR)
     g.door(-1, 1, -5, 4)
-    g.put(0, 1, 0, 'interregne:depot_regional', facing='north')
     # main shaft line behind the north glass: motor cabinet, big cog, flywheel
     g.motor_cabinet(-5, 4, -3, 'east', mat=BRASS)
     for x in range(-4, 6):
@@ -304,17 +305,17 @@ def level3(g):
     g.chimney(5, 6, 7, 9)
     g.lantern(-2, 5, 0, hanging=True)
     g.lantern(2, 5, 0, hanging=True)
-    R.apron(g, -9, 9, -8, 10)
+    R.apron(g, -9, 9, -6, 10)
 
 
 def level4(g):
     g.floor(-8, 8, -7, 9)
+    R.parvis(g, -7, -2, 2)
     shell(g, -7, 7, -6, 8, 9, solid_h=2, post=CASE, step=5)
     g.floor(-7, 7, -6, 8, FLOOR)
     g.fill(-6, 6, 5, 5, 3, 7, SPRUCE)
     g.fill(-6, -4, 5, 5, -5, 2, SPRUCE)
     g.door(-1, 1, -6, 4)
-    g.put(0, 1, 0, 'interregne:depot_regional', facing='north')
     # gear train along the north glass
     g.motor_cabinet(-6, 4, -4, 'east', mat=BRASS)
     for x in range(-5, 7):
@@ -340,16 +341,18 @@ def level4(g):
     g.stack(-3, 7, 3)
     g.stack(0, 6, 3)
     g.stack(2, 7, 2, 'hay')
-    # loading dock out front, with belts running along its sides
-    g.fill(-5, 5, 0, 0, -11, -7, CASE)
-    g.motor_cabinet(-6, 2, -7, 'east', mat=CASE)
-    g.belt(-5, 2, -7, 'north', 5)
-    g.motor_cabinet(6, 2, -7, 'west', mat=CASE)
-    g.belt(5, 2, -7, 'north', 5)
-    for z in range(-11, -6):
+    # loading dock in the back yard (it stood between the street and the door), through a wide door in the back wall,
+    # with belts running along its sides
+    g.door(-2, 2, 8, 3)
+    g.fill(-5, 5, 0, 0, 9, 13, CASE)
+    g.motor_cabinet(-6, 2, 9, 'east', mat=CASE)
+    g.belt(-5, 2, 9, 'south', 5)
+    g.motor_cabinet(6, 2, 9, 'west', mat=CASE)
+    g.belt(5, 2, 9, 'south', 5)
+    for z in range(9, 14):
         g.put(-5, 1, z, CASE)
         g.put(5, 1, z, CASE)
-    for x, z in ((-3, -10), (-2, -10), (-3, -9), (3, -10), (2, -10), (3, -9)):
+    for x, z in ((-3, 12), (-2, 12), (-3, 11), (3, 12), (2, 12), (3, 11)):
         g.stack(x, z, 2)
     windmill_on(g, 7, 6, 2, 2)
     g.chimney(-6, 7, 10, 14)
@@ -359,17 +362,17 @@ def level4(g):
     g.lantern(2, 4, 0, hanging=True)
     g.lantern(-3, 8, 4, hanging=True)
     g.lantern(3, 8, 4, hanging=True)
-    R.apron(g, -10, 10, -13, 11)
+    R.apron(g, -10, 10, -7, 15)
 
 
 def level5(g):
     g.floor(-10, 10, -9, 11)
+    R.parvis(g, -9, -3, 3)
     shell(g, -9, 9, -8, 10, 10, solid_h=2, glass=('north', 'east', 'west'), post=BRASS, band=RAIL, step=6)
     g.floor(-9, 9, -8, 10, FLOOR)
     g.fill(-8, 8, 5, 5, -2, 9, SPRUCE)
     g.fill(-8, -4, 5, 5, -7, -3, SPRUCE)
     g.door(-2, 2, -8, 4)
-    g.put(0, 1, 0, 'interregne:depot_regional', facing='north')
     # long shaft along the north glass, second floor: cogs and flywheels turning together
     g.motor_cabinet(-8, 6, -6, 'east', mat=BRASS)
     for x in range(-7, 9):
@@ -399,16 +402,17 @@ def level5(g):
     g.depot(2, 2, 5)
     g.chute(-2, 3, 5, 'down')
     g.chute(2, 3, 5, 'down')
-    # loading dock with belts down both sides and stacks of crates
-    g.fill(-6, 6, 0, 0, -13, -9, CASE)
-    g.motor_cabinet(-7, 2, -9, 'east', mat=RAIL)
-    g.belt(-6, 2, -9, 'north', 5)
-    g.motor_cabinet(7, 2, -9, 'west', mat=RAIL)
-    g.belt(6, 2, -9, 'north', 5)
-    for z in range(-13, -8):
+    # loading dock in the back yard, through a wide door in the back wall, belts down both sides and stacks of crates
+    g.door(-2, 2, 10, 4)
+    g.fill(-6, 6, 0, 0, 11, 15, CASE)
+    g.motor_cabinet(-7, 2, 11, 'east', mat=RAIL)
+    g.belt(-6, 2, 11, 'south', 5)
+    g.motor_cabinet(7, 2, 11, 'west', mat=RAIL)
+    g.belt(6, 2, 11, 'south', 5)
+    for z in range(11, 16):
         g.put(-6, 1, z, RAIL)
         g.put(6, 1, z, RAIL)
-    for x, z in ((-4, -12), (-3, -12), (-2, -12), (2, -12), (3, -12), (4, -12), (-3, -11), (3, -11)):
+    for x, z in ((-4, 14), (-3, 14), (-2, 14), (2, 14), (3, 14), (4, 14), (-3, 13), (3, 13)):
         g.stack(x, z, 3)
     g.stack(-7, 5, 3)
     g.stack(-7, 8, 3)
@@ -420,15 +424,24 @@ def level5(g):
     g.lantern(4, 5, 0, hanging=True)
     g.lantern(-4, 9, 4, hanging=True)
     g.lantern(4, 9, 4, hanging=True)
-    R.apron(g, -12, 12, -15, 13)
+    R.apron(g, -12, 12, -9, 17)
 
 
 LEVELS = {1: level1, 2: level2, 3: level3, 4: level4, 5: level5}
+
+# Street side: each level is drawn with its door where it always was (z=-4 on level 1, -8 on level 5) and moved back
+# until the door is on the façade line z=-4, the forecourt row z=-5 on the front edge of the shared box. The hut stays
+# at the origin, so a bigger depot puts more of its hall behind the hut, never in front of the door.
+FRONT = -5
+SHIFT = {1: 0, 2: 1, 3: 1, 4: 2, 5: 4}
 
 
 def build(level):
     g = DepotGrid()
     LEVELS[level](g)
+    R.shift(g, SHIFT[level])
+    R.place_hut(g, 'interregne:depot_regional', 'depot%d' % level)
+    R.assert_front(g, FRONT, 'depot%d' % level)
     R.connect(g)
     xs, ys, zs = [k[0] for k in g.d], [k[1] for k in g.d], [k[2] for k in g.d]
     x0, x1, y0, y1, z0, z1 = min(xs), max(xs), min(ys), max(ys), min(zs), max(zs)
@@ -475,12 +488,15 @@ def build(level):
 if __name__ == '__main__':
     os.makedirs(CAT, exist_ok=True)
     decor = {}
-    for lvl in LEVELS:
-        name, root, size, parts = build(lvl)
+    built = {lvl: build(lvl) for lvl in LEVELS}
+    for name, root, size, parts in built.values():
         check_blueprints.require_ok(root, name)
+    check_blueprints.require_same_entrance({b[0]: b[1] for b in built.values()}, 'depot')
+    for lvl, (name, root, size, parts) in built.items():
         nbtlib.File(root, gzipped=True).save(os.path.join(CAT, name + '.blueprint'))
         decor[str(lvl)] = [{'pos': [x, y, z], 'block': block, 'props': props} for x, y, z, block, props in parts]
-        print('wrote', name, size, len(parts), 'decor parts')
+        print('wrote', name, size, len(parts), 'decor parts, door bay', check_blueprints.entrance(root)[0])
     os.makedirs(os.path.dirname(DECOR), exist_ok=True)
     with open(DECOR, 'w', encoding='utf8') as f:
         json.dump(decor, f, indent=1)
+    print('now run: python -I -X utf8 mod/tools/pad_blueprints.py regions depot')

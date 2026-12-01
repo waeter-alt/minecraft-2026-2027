@@ -16,6 +16,8 @@ the custom hoard blocks into them as the treasury fills (see Vault.java): a slot
 capacity) and reaches its last stage `span` later.
 
 Same frame as the Relais: x east, y up, z south, hut at the origin on every level (y=1), floor y=0, door on the north face.
+The street front is the same on every level (FACADE, FRONT): forecourt row on the edge of the box, portico, door; the
+levels grow behind it and to the sides only.
 """
 import json
 import os
@@ -107,12 +109,22 @@ def vault_slots(g, x0, x1, z0, z1, seed, density=1.0, pedestals=True):
         g.slots[-1]['span'] = span
 
 
+FACADE = -3   # the street wall, door on the hut's axis; the portico stands on z=-5, the forecourt row on z=-6
+FRONT = FACADE - 3
+
+
 def bank(g, p):
+    """Street front fixed on every level: forecourt, portico, then the door in the façade three blocks before the hut.
+    A bigger bank only grows behind it (a deeper hall, then the vault) and to the sides (wings, towers)."""
     x0, x1 = -p['hw'], p['hw']
-    z0, zd, z1 = -p['hd'], p['div'], p['div'] + p['vd'] + 1  # north wall, divider, south wall
+    z0 = FACADE
+    zd = z0 + p['hd'] + p['div']  # divider between the hall and the vault: the hall is as deep as it used to be
+    z1 = zd + p['vd'] + 1         # south wall
     top = p['top']
-    # ground: a checkered banking hall, a dark vault floor, a polished forecourt
+    # ground: a checkered banking hall, a dark vault floor, a polished portico floor and the forecourt
     g.fill(x0 - 1, x1 + 1, 0, 0, z0 - 1, z1 + 1, FLOOR)
+    g.fill(-3, 3, 0, 0, z0 - 2, z0 - 1, POLISHED)
+    R.parvis(g, FRONT, -3, 3)
     for x in range(x0 + 1, x1):
         for z in range(z0 + 1, zd):
             g.put(x, 0, z, FLOOR if (x + z) % 2 else POLISHED)
@@ -173,8 +185,12 @@ def bank(g, p):
         g.lantern(x, top - 1, z0 - 2, hanging=True)
         g.banner(x, top - 2, z0 - 1, 'north', 'red')
         g.banner(x, top - 3, z0 - 1, 'north', 'red')
-    for x in (-5, 5):
-        if x0 < x < x1 or p['hw'] >= 5:
+    if not p.get('fountain'):
+        for x in (-5, 5):
+            if p['hw'] >= 5:
+                g.lamp_post(x, z0 - 2, 2)
+    elif not p.get('towers'):
+        for x in (-8, 8):
             g.lamp_post(x, z0 - 2, 2)
     # the hall: red runner to the vault, teller counter with a glass screen, chandeliers on tie beams, benches
     for z in range(z0 + 1, zd):
@@ -191,7 +207,6 @@ def bank(g, p):
     g.put(x0 + 1, 1, zd - 2, GOLD)
     for x in (-2, 2):
         g.put(x, 2, zd - 2, M + 'lectern', facing='north')
-    g.put(0, 1, 0, 'interregne:banque_regionale', facing='north')
     for z in range(z0 + 2, zd - 2, 3):
         g.fill(x0 + 1, x1 - 1, top - 1, top - 1, z, z, POST, axis='x')
         for x in (-3, 3):
@@ -238,15 +253,15 @@ def bank(g, p):
     if top - 3 > 1:  # under a low ceiling the lantern would land on the hut block
         g.lantern(0, top - 3, zd - 3, hanging=True)
     if p.get('fountain'):
-        for x in (-1, 0, 1):
-            for z in (z0 - 6, z0 - 5, z0 - 4):
-                g.put(x, 1, z, STONE)
-        g.water(0, 1, z0 - 5)
-        g.put(0, 2, z0 - 5, GOLD)
-        for x in (-3, 3):
-            g.lamp_post(x, z0 - 5, 2)
+        # two basins either side of the portico, on the street (one in front of the door stood in the road's way)
+        for cx in (-5, 5):
+            for x in (cx - 1, cx, cx + 1):
+                for z in (FRONT, FRONT + 1, FRONT + 2):
+                    g.put(x, 1, z, STONE)
+            g.water(cx, 1, FRONT + 1)
+            g.put(cx, 2, FRONT + 1, GOLD)
     vault_slots(g, x0 + 1, x1 - 1, zd + 1, z1 - 1, p['seed'], p.get('density', 1.0), p.get('pedestals', True))
-    R.apron(g, x0 - 3, x1 + 3, z0 - 7 if p.get('fountain') else z0 - 4, z1 + 3)
+    R.apron(g, x0 - 3, x1 + 3, FRONT, z1 + 3)
 
 
 PARAMS = {
@@ -259,7 +274,7 @@ PARAMS = {
 
 
 def g_vault_z(n):
-    return PARAMS[n]['div'] + 1
+    return FACADE + PARAMS[n]['hd'] + PARAMS[n]['div'] + 1
 
 
 def level(n):
@@ -274,6 +289,8 @@ LEVELS = {n: level(n) for n in PARAMS}
 def build(level_n):
     g = BankGrid()
     LEVELS[level_n](g)
+    R.place_hut(g, 'interregne:banque_regionale', 'banque%d' % level_n)
+    R.assert_front(g, FRONT, 'banque%d' % level_n)
     R.connect(g)
     R.assert_access(g, 'banque%d' % level_n, [(0, 1, g_vault_z(level_n))])
     xs, ys, zs = [k[0] for k in g.d], [k[1] for k in g.d], [k[2] for k in g.d]
@@ -319,13 +336,16 @@ def build(level_n):
 if __name__ == '__main__':
     os.makedirs(CAT, exist_ok=True)
     layout = {}
-    for lvl in LEVELS:
-        name, root, size, slots = build(lvl)
+    built = {lvl: build(lvl) for lvl in LEVELS}
+    for name, root, size, slots in built.values():
         check_blueprints.require_ok(root, name)
+    check_blueprints.require_same_entrance({b[0]: b[1] for b in built.values()}, 'banque')
+    for lvl, (name, root, size, slots) in built.items():
         nbtlib.File(root, gzipped=True).save(os.path.join(CAT, name + '.blueprint'))
         # hut-relative: y counted from the hut (the hut is at y=1)
         layout[str(lvl)] = [{'pos': [s['x'], s['y'] - 1, s['z']], 'kind': s['kind'], 'facing': s['facing'], 'from': s['from'], 'span': s['span']} for s in slots]
-        print('wrote', name, size, len(slots), 'vault slots')
+        print('wrote', name, size, len(slots), 'vault slots, door bay', check_blueprints.entrance(root)[0])
     os.makedirs(os.path.dirname(VAULT), exist_ok=True)
     with open(VAULT, 'w', encoding='utf8') as f:
         json.dump(layout, f, indent=1)
+    print('now run: python -I -X utf8 mod/tools/pad_blueprints.py regions banque')
