@@ -402,8 +402,69 @@ class TestDecorDuPied(unittest.TestCase):
         x0, _, z0, z1 = -54, -24, -18, 18
         dehors = [(x0 - 1, y, z) for y in range(22, 41) for z in range(z0, z1 + 1)]
         dehors += [(x, y, z) for y in range(22, 41) for x in range(x0, -33) for z in (z0 - 1, z1 + 1)]
-        autres = [c for c in dehors if nom(c) not in ("donjon:pierre_blonde", "donjon:colonne_blonde")]
+        autres = [c for c in dehors if nom(c) not in ("donjon:pierre_blonde", "donjon:colonne_blonde", "donjon:enduit_ciel",
+                                                      "donjon:margelle_blanche")]
         self.assertFalse(autres[:8])
+
+
+def images(scene):
+    """Les images d'une cinematique, en coordonnees du gabarit : [(x, y, z, lacet, tangage)]."""
+    vues = re.findall(r"tp @e\[type=minecraft:armor_stand,tag=cine_cam\] (\S+) (\S+) (\S+) (\S+) (\S+)", F[f"souffles_cine_{scene}"])
+    return [(float(x) - ds.ORIGINE[0], float(y) - ds.ORIGINE[1], float(z) - ds.ORIGINE[2], float(a), float(b)) for x, y, z, a, b in vues]
+
+
+def rien_devant(oeil, but, case_but):
+    """Aucun bloc (hors l'air et les lumieres invisibles) entre `oeil` et `but`, la case visee mise a part."""
+    n = int(math.dist(oeil, but) / 0.1) + 1
+    for k in range(1, n):
+        c = tuple(math.floor(oeil[i] + (but[i] - oeil[i]) * k / n) for i in range(3))
+        if c != case_but and nom(c) not in ("minecraft:air", "minecraft:light"):
+            return False
+    return True
+
+
+class TestRetouchesDeDecor(unittest.TestCase):
+    """Les trois faiblesses vues sur les photos du pilote (1/12) : Luca demande de les corriger."""
+
+    def test_la_cinematique_des_soufflets_les_montre_tous_sans_rien_devant(self):
+        self.assertEqual(len(INFOS["soufflets"]), 4)
+        vues = images("soufflets")
+        for s in INFOS["soufflets"]:
+            but = (s["pos"][0] + 0.5, s["pos"][1] + 0.7, s["pos"][2] + 0.5)
+            for x, y, z, lacet, tangage in vues:
+                d = (but[0] - x, but[1] - y, but[2] - z)
+                vers_lacet = math.degrees(math.atan2(-d[0], d[2]))
+                vers_tangage = -math.degrees(math.atan2(d[1], math.hypot(d[0], d[2])))
+                ecart = (vers_lacet - lacet + 180) % 360 - 180
+                self.assertLess(abs(ecart), 45, (s, x, z))
+                self.assertLess(abs(vers_tangage - tangage), 28, (s, x, z))
+                self.assertTrue(rien_devant((x, y, z), but, s["pos"]), (s, (x, y, z)))
+            self.assertLess(math.dist(vues[-1][:3], but), 16, s)
+
+    def test_les_soufflets_sont_sur_des_socles_devant_un_orgue(self):
+        for s in INFOS["soufflets"]:
+            x, y, z = s["pos"]
+            self.assertEqual(nom((x, y - 1, z)), "donjon:pierre_blonde", s)
+        self.assertGreaterEqual(len(INFOS["tuyaux"]), 12)
+        for tuyau in INFOS["tuyaux"]:
+            self.assertEqual(nom(tuyau["pos"]), "donjon:tuyau_orgue", tuyau)
+
+    def test_la_cage_de_l_escalier_est_habillee(self):
+        faces = [(x, y, -12) for x in range(-33, -26) for y in range(21, 41)]
+        faces += [(x, y, z) for x in (-33, -27) for y in range(21, 41) for z in range(-17, -12)]
+        self.assertGreaterEqual(sum(nom(c) == "donjon:garde_corps" for c in faces), 16)          # des fenetres
+        for x in (-33, -27):                                                                     # des colonnes aux angles
+            self.assertEqual({nom((x, y, -12)) for y in range(21, 41)}, {"donjon:colonne_blonde"})
+        self.assertEqual({nom((x, 24, -12)) for x in (-31, -29)}, {"donjon:arc_blond"})          # une arche sur la porte
+        self.assertEqual({nom((x, 23, -12)) for x in (-32, -28)}, {"donjon:dalle_lumineuse"})    # et deux lumieres
+        self.assertTrue(any(nom((x, y, -11)) == "donjon:lierre_rideau" for x in range(-33, -26) for y in range(30, 41)))
+
+    def test_la_salle_vue_de_dehors_a_des_fenetres_du_relief_et_un_jardin_sur_le_toit(self):
+        self.assertGreaterEqual(sum(nom((x, y, 19)) == "donjon:enduit_ciel" for x in range(-54, -23) for y in range(25, 38)), 100)
+        self.assertEqual(nom((-48, 30, 20)), "donjon:colonne_blonde")                            # les pilastres avancent
+        dessus = cases((-54, 42, -18, -24, 56, 18))
+        self.assertGreaterEqual(sum(nom(c) == "minecraft:grass_block" for c in dessus), 500)
+        self.assertGreaterEqual(sum(nom(c) == "minecraft:cherry_leaves" for c in dessus), 40)
 
 
 class TestMonde(unittest.TestCase):

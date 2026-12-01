@@ -34,8 +34,10 @@ SALLE = (-54, -24, -18, 18)                                  # x0, x1, z0, z1, m
 PLAFOND = 41
 FOSSES = ((-50, -41, -14, -5), (-50, -41, 5, 14))            # eau de y 15 a 20, fond y 14
 ROUES = (((-46, 15, -10), "south"), ((-46, 15, 10), "north"))
-SOUFFLETS = (((-52, SOL + 1, -8), "east"), ((-52, SOL + 1, 8), "east"))
-TUYAUX = (*(((x, SOL + 1, -16), "south") for x in (-46, -43, -40)), *(((x, SOL + 1, 16), "north") for x in (-46, -43, -40)))
+# quatre soufflets sur des socles, face a la salle, et derriere eux un orgue sur une tablette
+SOUFFLETS = tuple(((-52, SOL + 2, z), "east") for z in (-9, -5, 5, 9))
+ORGUE = tuple(((-53, SOL + 4, z), "east") for z in (-11, -7, -3, 3, 7, 11))
+TUYAUX = (*ORGUE, *(((x, SOL + 1, -16), "south") for x in (-46, -43, -40)), *(((x, SOL + 1, 16), "north") for x in (-46, -43, -40)))
 RAPPEL = (-51, SOL + 2, 15)
 COFFRES = ((7, SOL + 1, 34), (-49, 15, -13))
 NOYES = ((-43, 15, -7), (-43, 15, 7))
@@ -69,16 +71,16 @@ def _roche(b, x0, x1, z0, z1, haut, profondeur, graine):
                         b.setdefault((x, haut - k - 1, z), S("donjon:racines_pendantes"))
 
 
-def _cerisier(b, x, z):
-    for y in range(SOL + 1, SOL + 5):
+def _cerisier(b, x, z, sol=SOL):
+    for y in range(sol + 1, sol + 5):
         b[(x, y, z)] = S("cherry_log", axis="y")
     for dx in range(-2, 3):
         for dz in range(-2, 3):
             for dy in range(0, 3):
                 if abs(dx) + abs(dz) + dy * 1.5 <= 3.5:
-                    b.setdefault((x + dx, SOL + 4 + dy, z + dz), puits.feuilles("cherry"))
+                    b.setdefault((x + dx, sol + 4 + dy, z + dz), puits.feuilles("cherry"))
             if abs(dx) + abs(dz) == 2 and h01(x + dx, 0, z + dz, 83) < 0.6:
-                b.setdefault((x + dx, SOL + 3, z + dz), S("donjon:cerisier_grappe"))
+                b[(x + dx, sol + 3, z + dz)] = S("donjon:cerisier_grappe")
 
 
 def _lumiere(b, p):
@@ -308,8 +310,11 @@ def _salle(b):
                 b[(x, 14, z)] = S("sea_lantern")
     for pos, face in ROUES:
         b[pos] = S("donjon:roue_aubes", facing=face, lancee=False, fixee=False, phase=0, elan=0, waterlogged=True)
-    for pos, face in SOUFFLETS:
-        b[pos] = S("donjon:soufflet", facing=face, pompe=False)
+    for (x, y, z), face in SOUFFLETS:
+        b[(x, y - 1, z)] = S("donjon:pierre_blonde")
+        b[(x, y, z)] = S("donjon:soufflet", facing=face, pompe=False)
+    for z in (*range(-12, -2), *range(3, 13)):                                       # la tablette de l'orgue, ouverte au milieu
+        b[(x0 + 1, SOL + 3, z)] = S("quartz_slab", type="top", waterlogged=False)
     for pos, face in TUYAUX:
         b[pos] = S("donjon:tuyau_orgue", facing=face, sonne=False)
     x, y, z = RAPPEL
@@ -371,6 +376,40 @@ def _escalier(b):
             _lumiere(b, (x, y, z))
     for p in GRILLE_ESCALIER:
         b[p] = S("iron_bars", east=True, west=True, north=False, south=False, waterlogged=False)
+    _habiller_la_cage(b)
+
+
+def _habiller_la_cage(b):
+    """Sur la salle : des colonnes aux angles, des bandeaux dores, des fenetres, une arche eclairee sur la porte, du lierre et des fleurs."""
+    x0, x1, z0, z1 = ESCALIER
+    cx = (x0 + x1) // 2
+    verre = S("donjon:garde_corps", north=False, south=False, east=False, west=False, waterlogged=False)
+    faces = [(x, z1) for x in range(x0 + 1, x1)] + [(x, z) for x in (x0, x1) for z in range(z0 + 1, z1)]
+    for x, z in faces:
+        for y in (SOL + 7, SOL + 13, PLAFOND - 1):
+            b[(x, y, z)] = S("donjon:pierre_blonde")
+    for y in (SOL + 9, SOL + 10, SOL + 15, SOL + 16):                                # les fenetres : face a la salle, sous la grille haute
+        for x in (cx - 1, cx + 1):
+            b[(x, y, z1)] = verre
+    for y in (SOL + 4, SOL + 5, SOL + 9, SOL + 10, SOL + 15, SOL + 16):              # et sur les cotes
+        for x in (x0, x1):
+            for z in (z0 + 2, z0 + 4):
+                b[(x, y, z)] = verre
+    for x in (x0, x1):
+        for y in range(SOL + 1, PLAFOND):
+            b[(x, y, z1)] = S("donjon:colonne_blonde", axis="y")
+    for y in (SOL + 1, SOL + 2, SOL + 3):                                            # les jambages, l'arche et ses deux lumieres
+        for x in (cx - 1, cx + 1):
+            b[(x, y, z1)] = S("donjon:pierre_blonde")
+    b[(cx - 1, SOL + 4, z1)] = S("donjon:arc_blond", facing="south", cote="droite")
+    b[(cx + 1, SOL + 4, z1)] = S("donjon:arc_blond", facing="south", cote="gauche")
+    b[(cx, SOL + 4, z1)] = S("donjon:pierre_blonde")
+    for x in (cx - 2, cx + 2):
+        b[(x, SOL + 3, z1)] = S("donjon:dalle_lumineuse")
+        b[(x, SOL + 1, z1 + 1)] = S("donjon:parterre_pastel")
+    for x, bas in ((x0, SOL + 12), (x0 + 1, SOL + 15), (x1 - 1, SOL + 16), (x1, SOL + 13)):    # le lierre qui pend du haut
+        for y in range(bas, PLAFOND - 1):
+            b[(x, y, z1 + 1)] = S("donjon:lierre_rideau")
 
 
 def _facades(b):
@@ -385,6 +424,67 @@ def _facades(b):
             b[(x, y, z)] = S("donjon:colonne_blonde", axis="y") if pilastre and y > SOL else S("donjon:pierre_blonde")
         if (x + z) % 2 == 0:
             b[(x, PLAFOND + 1, z)] = S("quartz_slab", type="bottom", waterlogged=False)
+    _fenetres_aveugles(b)
+    _saillies(b)
+    _jardin_du_toit(b)
+
+
+def _fenetres_aveugles(b):
+    """Entre les pilastres, de hautes fenetres couleur de ciel (rien ne traverse : la salle reste close)."""
+    x0, x1, z0, z1 = SALLE
+    vues = [lambda u, y, z=z: (u, y, z) for z in (z0 - 1, z1 + 1)]
+    travees = [(vue, c) for vue in vues for c in range(x0 + 3, x1, 6)]
+    travees += [(lambda u, y: (x0 - 1, y, u), c) for c in range(-15, 16, 6)]
+    travees += [(lambda u, y: (x1 + 1, y, u), c) for c in (-15, -9, 9, 15)]          # du cote du Puits, hors du couloir
+    for vue, c in travees:
+        for u in (c - 1, c, c + 1):
+            b[vue(u, SOL + 4)] = S("donjon:margelle_blanche", type="double", waterlogged=False)
+            for y in range(SOL + 5, SOL + 16):
+                b[vue(u, y)] = S("donjon:enduit_ciel")
+        b[vue(c, SOL + 16)] = S("donjon:enduit_ciel")
+
+
+def _saillies(b):
+    """Les pilastres avancent d'un bloc, une corniche court au sommet, le lierre en tombe."""
+    x0, x1, z0, z1 = SALLE
+    tour = [(x0 - 2, z) for z in range(z0 - 2, z1 + 3)] + [(x, z) for x in range(x0 - 1, x1 + 1) for z in (z0 - 2, z1 + 2)]
+    for x, z in tour:
+        pilastre = (x % 6 == 0) if z in (z0 - 2, z1 + 2) else (z % 6 == 0)
+        if pilastre:
+            for y in range(SOL - 1, PLAFOND - 1):
+                b[(x, y, z)] = S("donjon:colonne_blonde", axis="y")
+        elif h01(x, 0, z, 141) < 0.3:
+            for k in range(2 + int(h01(x, 1, z, 142) * 7)):
+                b[(x, PLAFOND - 2 - k, z)] = S("donjon:lierre_rideau")
+        b[(x, PLAFOND - 1, z)] = S("quartz_slab", type="top", waterlogged=False)
+
+
+def _jardin_du_toit(b):
+    """Sur le toit : l'herbe, les fleurs, des cerisiers et un kiosque au coeur bleu, comme sur les iles des images."""
+    x0, x1, z0, z1 = SALLE
+    kx, kz, toit = (x0 + x1) // 2, 0, PLAFOND + 1
+    for x in range(x0, x1 + 1):
+        for z in range(z0, z1 + 1):
+            if abs(x - kx) <= 3 and abs(z - kz) <= 3:
+                b[(x, toit, z)] = S("smooth_quartz")
+                continue
+            b[(x, toit, z)] = S("grass_block", snowy=False)
+            if h01(x, 2, z, 143) < 0.3:
+                b[(x, toit + 1, z)] = puits.parterre(x, z, 7)
+    for x, z in ((x0 + 6, -10), (x0 + 7, 10), (x1 - 6, -9), (x1 - 8, 11)):
+        b.pop((x, toit + 1, z), None)
+        _cerisier(b, x, z, toit)
+    for dx in (-3, 3):
+        for dz in (-3, 3):
+            for y in range(toit + 1, toit + 5):
+                b[(kx + dx, y, kz + dz)] = S("donjon:colonne_blonde", axis="y")
+    for etage, rayon in enumerate((3, 2, 1)):
+        for dx in range(-rayon, rayon + 1):
+            for dz in range(-rayon, rayon + 1):
+                if etage or max(abs(dx), abs(dz)) == rayon:
+                    b[(kx + dx, toit + 5 + etage, kz + dz)] = S("donjon:pierre_blonde")
+    b[(kx, toit + 8, kz)] = S("donjon:coeur_bleu")
+    b[(kx, toit + 1, kz)] = S("donjon:dalle_lumineuse")
 
 
 # ------------------------------------------------------------------------------------------------ la mer de nuages

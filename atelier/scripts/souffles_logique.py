@@ -78,7 +78,7 @@ def _cinematiques(txt, origine):
         "puits": scene((0.5, 78.5, -1.5), (7.5, 22.5, 13.5), 0.55, 100, (0, 21, 17), 30,
                        {8: [note("chime", 0.8)], 30: [note("chime", 1.0)], 52: [note("chime", 1.2)]}),
         # la Tour reprend son souffle
-        "soufflets": scene((-48.5, 23.0, -3.5), (-27.5, 30.0, 12.5), 0.6, 120, (-40, 22, 0), 26,
+        "soufflets": scene((-52.0, 22.5, 0.5), (-31.5, 29.5, 0.5), 0.55, 120, (-40, 22, 0), 26,
                            {4: [note("bass", 0.5, 2)], 44: [note("flute", 1.0, 2)], 84: [note("flute", 1.35, 2)]}),
         # la grille de l'escalier
         "escalier": scene((-29.5, 23.0, -11.5), (-36.5, 27.0, 0.5), 0.45, 90, (-40, 22, 0), 30,
@@ -217,7 +217,7 @@ def fonctions(infos, places, bornes, version, txt, pos):
     for tick, gonfle, son, hauteur in ((1, "true", "minecraft:entity.breeze.inhale", 0.7), (21, "false", "minecraft:entity.breeze.shoot", 0.5)):
         quand = f"execute if score #anim souffles matches {tick} run "
         for k, s in enumerate(infos["soufflets"]):
-            anime += [quand + soufflet(s, gonfle), quand + f"playsound {son} block @a {txt(s['pos'])} 0.7 {hauteur + 0.05 * k:.2f}"]
+            anime += [quand + soufflet(s, gonfle), quand + f"playsound {son} block @a {txt(s['pos'])} 0.45 {hauteur + 0.05 * k:.2f}"]
         for k, s in enumerate(infos["tuyaux"]):
             sonne = "true" if (k % 2 == 0) == (gonfle == "true") else "false"
             anime.append(quand + tuyau(s, sonne))
