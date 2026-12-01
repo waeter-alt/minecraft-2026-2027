@@ -1,5 +1,7 @@
 # Écran titre animé (coffre qui s'ouvre)
 
+> **Plus utilisé comme fond de l'écran titre** (remplacé par un panorama sobre, voir `../menu-fond/README.md`). Les sources restent ici pour un autre usage ; `rendu.html?logo=1` sert encore à dessiner le logo fixe.
+
 Le fond de l'écran titre est une animation FancyMenu au format **AFMA** : une intro jouée une fois
 (la table de la taverne, le coffre s'ouvre, la caméra plonge, le logo s'écrit) puis une boucle de 8 s
 (intérieur du coffre, logo « Surcharge arcanique »). Le logo et le sous-titre sont dans l'animation ;

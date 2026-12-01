@@ -1,8 +1,16 @@
 hash-format = "sha256"
 
 [[files]]
-file = "config/fancymenu/assets/kodistan/ecran_titre.afma"
-hash = "7546fa2891a3fddbaae62da83d19f61f38a941c197de0590fe8ed8a04d32e6df"
+file = "config/fancymenu/assets/kodistan/titre_avant.afma"
+hash = "1cea8e66fde5858145c3c68b15eb83b6fc854c9661a3eb8df5a9b37c5fa17fe1"
+
+[[files]]
+file = "config/fancymenu/assets/kodistan/titre_fixe.png"
+hash = "04aed3e3e04002a19a57c20b2ed74a934f15b1a188249947eb2461a18bb2f58a"
+
+[[files]]
+file = "config/fancymenu/assets/kodistan/titre_fond.afma"
+hash = "81a5898d30da5ea320d6d077dcf2c1efb72042e76145198ae335f810b8a2260b"
 
 [[files]]
 file = "config/fancymenu/customizablemenus.txt"
@@ -10,11 +18,39 @@ hash = "9f0ada5a7f0193d2d717d1c1736f545f5235c2597213731493b97488617ebbf2"
 
 [[files]]
 file = "config/fancymenu/customization/kodistan_title.txt"
-hash = "58bb607b6a965b42e12ea93bca50872991895bf87b3f088e0a22057715a84eff"
+hash = "8c7d03388ad256ca16b896e89cb1b02e9c28e6f5af0a1d4ff951bccaf255d192"
 
 [[files]]
 file = "config/fancymenu/options.txt"
 hash = "04293aaea2a76348ae9a82ef51070aae2481713242bfcc34a333809b6740e62a"
+
+[[files]]
+file = "config/fancymenu/panoramas/crepuscule/panorama/panorama_0.png"
+hash = "6c24fbca13c4244842048d212d605a6afe7c2ad1b5d137c05ef2827e4507014e"
+
+[[files]]
+file = "config/fancymenu/panoramas/crepuscule/panorama/panorama_1.png"
+hash = "bf33b6c17e22b73ccd76ad4e0ba3d0e24a867502a3dd07cdc4fa8e9b24cc8de7"
+
+[[files]]
+file = "config/fancymenu/panoramas/crepuscule/panorama/panorama_2.png"
+hash = "1c22da881a0a2fb22b1f9a9fdd27ccd11879224133ed546f71692e893e32026b"
+
+[[files]]
+file = "config/fancymenu/panoramas/crepuscule/panorama/panorama_3.png"
+hash = "053d8864bc4bd516626371ca5f2943764ec048b3d13a0a799271dc20225f4957"
+
+[[files]]
+file = "config/fancymenu/panoramas/crepuscule/panorama/panorama_4.png"
+hash = "0a2d9d3cc90650a62a844471b03f9d804232434bf487dae04e23a525d49b20fb"
+
+[[files]]
+file = "config/fancymenu/panoramas/crepuscule/panorama/panorama_5.png"
+hash = "decf6af23a9c316314fbcd40980b80632a7431b053daa25fb8553474da171f62"
+
+[[files]]
+file = "config/fancymenu/panoramas/crepuscule/properties.txt"
+hash = "c448da32d7078302a5f2cc5d9e342d8a1f286a6b38c8ff67e30a28049edbb48b"
 
 [[files]]
 file = "config/fml.toml"
