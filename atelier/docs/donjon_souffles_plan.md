@@ -37,21 +37,32 @@ Puis, à chaque étape, les mécanismes du dossier (manche à air d'abord), repe
 Les blocs de Minecraft (quartz, cerisier, azalée, tulipes, vignes, mousse) complètent. Des cubes en 16 × 16 ne rendront pas la
 lumière des images : sans shader, le rendu sera plus plat. C'est à juger dès l'étape 1.
 
-## 4. Les étapes
+## 4. Les versions (nouveau découpage, proposé le 1/12 après les retours de Luca)
 
-Chaque étape finit par un monde « Tour des Souffles » qui se met à jour tout seul, dans un client d'essai à part lancé d'un
-double-clic (le client habituel est en mod `donjon` 4.8.0 : il n'a pas les nouveaux blocs). Le premier lancement prend plusieurs
-minutes.
+Retours : la paravoile ne se donne pas au début ; le grappin n'a plus de balancier, les plateformes d'essai étaient hors
+d'atteinte ; il faut un vrai donjon avec un but, comme les donjons 1 et 2, sans boutons de téléportation. La première version
+construite (puits, vitrine, essais) était un banc d'essai.
 
-| Étape | Ce que Luca essaie | Ce que le mod doit apprendre |
-|---|---|---|
-| 1 · Le Puits et le Grand Souffle | Premiers blocs exposés ; le jardin central et son bassin, l'arbre-mât, les balcons, les 4 courants et le Petit Souffle, le levier ; une zone d'essai des gestes risqués | Blocs de décor, manche à air, retenue dans les courants montants |
-| 2 · Le pied (salles 1 à 3) | Pont brisé au grappin, pertuis lesté, les deux roues | Le tourbillon lance une roue ; roue, soufflet |
-| 3 · Les girouettes (4 à 6) | Brèches ventées, anneau, énigme des rotors, clé d'étain | Anneau de traction, levier-girouette, déflecteur, rotor |
-| 4 · Les citernes (7 et 8) | Bond puis grappin, énigme du Carillon, clé du Nid | Bouton-carillon, fanion, tuyaux, carillon éolien |
-| 5 · Le Nid (9 à 11) | Mini-boss, coffre de la paravoile, premier envol | Don de la paravoile ; Bourrasque (d'abord une Brise agrandie) |
-| 6 · Les trois ailes (12 à 17) | Trois îles, trois pennes | Lampes de penne |
-| 7 · La Couronne (18 et 19) | Porte, Séraphin, Grand Saut ; partie entière du début à la fin | Séraphin adapté ; râtelier de secours |
+Désormais **chaque version est le donjon lui-même**, joué depuis l'entrée, et allonge la précédente. On entre avec le grappin et la
+cape seulement. Plus de pupitre, de boutons de téléportation, de vitrine ni d'îlots d'essai ; le Puits devient la salle 2, ses
+courants endormis jusqu'à la paravoile. Les cloches de rappel du dossier (retour au Fond du Puits) restent.
+
+**Règle du grappin** (dossier § 4.4) : il tire tout droit et lâche à 1,2 bloc ; chaque ancrage est donc **au-dessus de l'arrivée**,
+3 à 4 blocs plus haut et à 3,5 blocs du bord. Un contrôle simule le tir de chaque passage, depuis l'entrée.
+
+| Version | Salles | Ce qu'on y fait | Ce que le mod doit apprendre |
+|---|---|---|---|
+| 1 | 1 à 3 | Gorge au grappin, poterne et pont-levis, passage noyé à la cape, Fond du Puits, les deux roues ; l'escalier s'ouvre : fin | Le tourbillon lance une roue ; roue, soufflet |
+| 2 | 4 à 6 | Brèches ventées, anneau, énigme des rotors, clé d'étain | Anneau de traction, déflecteur, rotor |
+| 3 | 7 et 8 | Bond puis grappin, énigme du Carillon, clé du Nid | Bouton-carillon, fanion |
+| 4 | 9 à 11 | Mini-boss, coffre de la paravoile, premier envol, Grand Souffle | Don de la paravoile ; Bourrasque |
+| 5 | 12 à 17 | Les trois ailes, trois pennes | Lampes de penne |
+| 6 | 18 et 19 | Porte, Séraphin, Grand Saut | Séraphin adapté ; râtelier de secours |
+
+**Objectif à l'écran** (comme à la Station, en barre d'action, jamais la solution) : « Entre dans la Tour endormie », « Rends son
+souffle à la Tour », puis « L'escalier est ouvert : la suite arrive ».
+
+Le client d'essai reste à part (double-clic), le monde « Tour des Souffles » est mis à jour, jamais recréé.
 
 ## 5. À essayer tôt
 
@@ -71,8 +82,8 @@ Retenu pour construire :
   garder Avancer en regardant à côté du tronc, et ressortir avant le haut (on tombe dans le bassin) ;
 - le haut de chaque courant dépasse le balcon visé de **6 blocs** (le dossier dit 4 : trop juste si l'on regarde vers le bas).
 
-**Dans la zone d'essai de l'étape 1** : viser un ancrage en plein vol ; sauter un vide « infranchissable » en lâchant le grappin en
-route ; le bond puis l'ancrage de la Citerne ; le rendu et la fluidité des parterres fleuris.
+**Gestes risqués** (viser en plein vol, lâcher le grappin en route, bond puis ancrage à la Citerne) : essayés dans leur propre
+salle, quand elle est construite.
 
 **Les chutes** (règle de construction) : le bassin central reste sous tous les balcons intérieurs ; y tomber finit dans l'eau,
 comme au dossier (ses contrôles de progression restent vrais). Sur les bords extérieurs et les îles des ailes, tomber ramène au
