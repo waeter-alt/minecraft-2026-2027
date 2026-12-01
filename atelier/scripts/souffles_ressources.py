@@ -23,10 +23,16 @@ NOMS = {
     "parterre_pastel": ("Parterre pastel", "Pastel Flower Bed"), "parterre_flamboyant": ("Parterre flamboyant", "Blazing Flower Bed"),
     "cerisier_grappe": ("Grappe de fleurs de cerisier", "Cherry Blossom Cluster"), "lierre_rideau": ("Rideau de lierre", "Ivy Curtain"),
     "racines_pendantes": ("Longues racines pendantes", "Long Hanging Roots"), "manche_a_air": ("Manche à air", "Windsock"),
-    "levier_girouette": ("Levier-girouette", "Weathervane Lever"),
+    "levier_girouette": ("Levier-girouette", "Weathervane Lever"), "roue_aubes": ("Roue à aubes", "Water Wheel"),
+    "soufflet": ("Grand soufflet", "Great Bellows"), "tuyau_orgue": ("Tuyaux d'orgue", "Organ Pipes"),
+    "bouton_carillon": ("Bouton-carillon", "Chime Button"),
 }
+# les blocs invisibles, sans objet ni butin : {nom: ((fr, en), blockstate)}
+INVISIBLES = {"courant_pertuis": (("Courant du pertuis", "Sluice Current"),
+                                  {"multipart": [{"apply": {"model": "donjon:block/courant_station"}}]})}
 OBJET = {"arc_blond": "arc_blond_gauche", "garde_corps": "garde_corps_objet", "manche_a_air": "manche_a_air_demi_objet",
-         "levier_girouette": "levier_girouette_gauche_objet"}
+         "levier_girouette": "levier_girouette_gauche_objet", "roue_aubes": "roue_aubes_arret_objet", "soufflet": "soufflet_gonfle_objet",
+         "tuyau_orgue": "tuyau_orgue_muet_objet", "bouton_carillon": "bouton_carillon_repos"}
 PIOCHE = ("pierre_blonde", "colonne_blonde", "arc_blond", "margelle_blanche", "carreaux_bassin", "enduit_ciel", "dalle_lumineuse",
           "plafond_lames", "coeur_bleu")
 
@@ -69,6 +75,16 @@ def blockstates():
     e["levier_girouette"] = {"variants": {
         f"face={face},facing={f},powered={'true' if p else 'false'}": m(f"levier_girouette_{'droite' if p else 'gauche'}", x=x, y=ys[f])
         for face, (x, ys) in angles.items() for f in FACADES for p in (False, True)}}
+    cloche = {("false", "false"): "repos", ("false", "true"): "rappel", ("true", "false"): "enfonce", ("true", "true"): "enfonce"}
+    e["bouton_carillon"] = {"variants": {
+        f"face={face},facing={f},powered={p},rappel={r}": m(f"bouton_carillon_{etat}", x=x, y=ys[f])
+        for face, (x, ys) in angles.items() for f in FACADES for (p, r), etat in cloche.items()}}
+    roue = {"lancee=false": "arret", "lancee=true,phase=0": "a", "lancee=true,phase=1": "b"}
+    e["roue_aubes"] = {"variants": {f"facing={f},{cle}": m(f"roue_aubes_{etat}", y=90 * i)
+                                    for i, f in enumerate(FACADES) for cle, etat in roue.items()}}
+    for nom, cle, etats in (("soufflet", "pompe", ("gonfle", "comprime")), ("tuyau_orgue", "sonne", ("muet", "sonne"))):
+        e[nom] = {"variants": {f"facing={f},{cle}={v}": m(f"{nom}_{etat}", y=90 * i)
+                               for i, f in enumerate(FACADES) for v, etat in zip(("false", "true"), etats)}}
     return e
 
 
@@ -95,10 +111,13 @@ def main():
         ecrire(ASSETS / "blockstates" / f"{nom}.json", etat)
         ecrire(ASSETS / "models/item" / f"{nom}.json", modele_objet(nom))
         ecrire(DATA / "loot_table/blocks" / f"{nom}.json", butin(nom))
+    for nom, (_, etat) in INVISIBLES.items():
+        ecrire(ASSETS / "blockstates" / f"{nom}.json", etat)
     for langue, i in (("fr_fr", 0), ("en_us", 1)):
         chemin = ASSETS / "lang" / f"{langue}.json"
         textes = json.loads(chemin.read_text(encoding="utf-8"))
         textes.update({f"block.donjon.{n}": v[i] for n, v in NOMS.items()})
+        textes.update({f"block.donjon.{n}": noms[i] for n, (noms, _) in INVISIBLES.items()})
         ecrire(chemin, textes)
     pioche = RACINE / "data/minecraft/tags/block/mineable/pickaxe.json"
     t = json.loads(pioche.read_text(encoding="utf-8"))

@@ -95,5 +95,10 @@
   "block.donjon.lierre_rideau": "Ivy Curtain",
   "block.donjon.racines_pendantes": "Long Hanging Roots",
   "block.donjon.manche_a_air": "Windsock",
-  "block.donjon.levier_girouette": "Weathervane Lever"
+  "block.donjon.levier_girouette": "Weathervane Lever",
+  "block.donjon.roue_aubes": "Water Wheel",
+  "block.donjon.soufflet": "Great Bellows",
+  "block.donjon.tuyau_orgue": "Organ Pipes",
+  "block.donjon.bouton_carillon": "Chime Button",
+  "block.donjon.courant_pertuis": "Sluice Current"
 }

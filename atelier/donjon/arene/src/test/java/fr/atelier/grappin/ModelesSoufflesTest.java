@@ -134,7 +134,8 @@ class ModelesSoufflesTest {
             Map.entry("arc_blond", 8), Map.entry("margelle_blanche", 3), Map.entry("garde_corps", 5), Map.entry("parterre_mauve", 1),
             Map.entry("parterre_rose_bleu", 1), Map.entry("parterre_pastel", 1), Map.entry("parterre_flamboyant", 1),
             Map.entry("cerisier_grappe", 1), Map.entry("lierre_rideau", 1), Map.entry("racines_pendantes", 1),
-            Map.entry("manche_a_air", 12), Map.entry("levier_girouette", 24));
+            Map.entry("manche_a_air", 12), Map.entry("levier_girouette", 24), Map.entry("roue_aubes", 12), Map.entry("soufflet", 8),
+            Map.entry("tuyau_orgue", 8), Map.entry("bouton_carillon", 48));
 
     /** Tous les modeles qu'un blockstate designe (variantes simples, tirees au sort, ou en plusieurs parties). */
     private static List<String> modelesDe(JsonObject etat) {
@@ -205,8 +206,10 @@ class ModelesSoufflesTest {
             assertTrue(fr.has("block.donjon." + b), "fr : " + b);
             assertTrue(en.has("block.donjon." + b), "en : " + b);
         }
-        assertTrue(fr.has("block.donjon.courant_air"));
-        assertTrue(en.has("block.donjon.courant_air"));
-        json(ASSETS.resolve("blockstates/courant_air.json"));
+        for (String invisible : List.of("courant_air", "courant_pertuis")) {
+            assertTrue(fr.has("block.donjon." + invisible), invisible);
+            assertTrue(en.has("block.donjon." + invisible), invisible);
+            json(ASSETS.resolve("blockstates/" + invisible + ".json"));
+        }
     }
 }

@@ -369,16 +369,26 @@ def racines():
     return img
 
 
+def cuir():
+    img = bruit(["#8a5636", "#9a6240", "#764729"], [5, 4, 2], 116)
+    for x in range(16):
+        for y in (1, 14):
+            point(img, x, y, rgb("#c08a60"))
+    return img
+
+
 def textures():
     t = {"pierre_blonde": pierre_blonde(), "colonne_cote": colonne_cote(), "colonne_bout": colonne_bout(), "pierre_blanche": pierre_blanche(),
          "carreaux_bassin": carreaux_bassin(), "enduit_ciel": enduit_ciel(), "lum_dalle": dalle_lumineuse(), "plafond_lames": plafond_lames(),
          "nuage": nuage(), "lum_coeur": lum_coeur(), "verre_corps": verre(), "main_courante": main_courante(),
          "toile_corail": toile("#e8798c", "#d4637a", "#f6a4b2", 113), "toile_blanche": toile("#f6f1e8", "#e6dfd2", "#d8cfbe", 114),
-         "bois": bois(), "cerisier": cerisier(), "lierre": lierre(), "racines": racines()}
+         "bois": bois(), "cerisier": cerisier(), "lierre": lierre(), "racines": racines(), "cuir": cuir(),
+         "toile_bleue": toile("#3468aa", "#2a5692", "#78b4e6", 117)}
     for i, (nom, (verts, fleurs)) in enumerate(PARTERRES.items()):
         t[f"massif_{nom}"] = massif(120 + i, verts, fleurs, 5)
         t[f"corolles_{nom}"] = corolles(fleurs)
-    for nom in ("bronze", "cuivre", "fer", "vertdegris"):                    # les textures des bouches a vent, deja dans le mod : memes octets
+    # les textures des bouches a vent, deja dans le mod : memes octets
+    for nom in ("bronze", "cuivre", "fer", "vertdegris", "ombre", "lum_vent"):
         t[nom] = (TEXTURES_MOD / f"{nom}.png").read_bytes()
     return t
 
@@ -549,13 +559,84 @@ def levier_girouette(cote):
     return m if cote == "gauche" else miroir_x(m, f"levier_girouette_{cote}")
 
 
+def bouton_carillon(etat):
+    m = Modele(f"bouton_carillon_{etat}")
+    bas = 1.6 if etat == "enfonce" else 0
+    m.cube("dalle_a", (2, 0, 4), (14, 2, 12), "pierre_blanche").cube("dalle_b", (4, 0, 2), (12, 2, 14), "pierre_blanche")
+    m.cube("collier", (4.5, 2, 4.5), (11.5, 3, 11.5), "lum_coeur" if etat == "enfonce" else "fer")
+    metal = "vertdegris" if etat == "rappel" else "bronze"
+    m.cube("jupe", (4, 4 - bas, 4), (12, 5.5 - bas, 12), metal).cube("cloche", (5, 5.5 - bas, 5), (11, 9 - bas, 11), metal)
+    m.cube("calotte", (6, 9 - bas, 6), (10, 10.5 - bas, 10), metal).cube("anse", (7, 10.5 - bas, 7), (9, 12.5 - bas, 9), "fer")
+    m.cube("tige", (7, 2.5, 7), (9, 4.5 - bas, 9), "fer")
+    if etat == "rappel":
+        m.cube("ruban", (4.8, 6.2, 4.8), (11.2, 7.4, 11.2), "toile_bleue").cube("pan", (7, 1, 3.4), (9, 7, 3.9), "toile_bleue")
+    return m
+
+
+def roue_aubes(etat):
+    """`arret`, puis `a` et `b` : les deux images de la rotation. L'axe est a 18 pixels du sol, la roue deborde du bloc."""
+    m = Modele(f"roue_aubes_{etat}")
+    centre = (8, 18, 8)
+    m.cube("socle", (-2, 0, 12), (18, 2, 16), "pierre_blanche").cube("chevalet", (5.5, 2, 13), (10.5, 19, 16), "bois")
+    m.cube("essieu", (6.5, 16.5, 3), (9.5, 19.5, 14), "fer").cube("moyeu", (5, 15, 4), (11, 21, 11), "bronze")
+    bouts = "cuivre" if etat == "arret" else "lum_vent"
+    for angle, jeu in zip((22.5, -22.5) if etat == "a" else (0, 45), "xy"):
+        for nom, de, a in (("rayon_h", (7.2, 21, 6), (8.8, 30, 8)), ("rayon_b", (7.2, 6, 6), (8.8, 15, 8)),
+                           ("rayon_g", (-4, 17.2, 6), (5, 18.8, 8)), ("rayon_d", (11, 17.2, 6), (20, 18.8, 8))):
+            m.cube(f"{nom}{jeu}", de, a, "bois", "z", angle, centre)
+        for nom, de, a in (("aube_h", (4.5, 29, 3.5), (11.5, 31.5, 10.5)), ("aube_b", (4.5, 4.5, 3.5), (11.5, 7, 10.5)),
+                           ("aube_g", (-5.5, 14.5, 3.5), (-3, 21.5, 10.5)), ("aube_d", (19, 14.5, 3.5), (21.5, 21.5, 10.5))):
+            m.cube(f"{nom}{jeu}", de, a, bouts, "z", angle, centre)
+    return m
+
+
+def soufflet(etat):
+    """Le grand soufflet : la geometrie du dossier, agrandie d'une fois et demie."""
+    m = Modele(f"soufflet_{etat}")
+
+    def cube(nom, de, a, tex):
+        grand = lambda p: tuple(round(c + (p[i] - c) * 1.55, 2) for i, c in enumerate((8, 0, 8)))
+        m.cube(nom, grand(de), grand(a), tex)
+
+    plis = 6 if etat == "gonfle" else 2
+    cube("semelle", (0, 0, 1), (16, 2, 15), "bois")
+    for k in range(plis):
+        r = 1 if k % 2 == 0 else 2.6
+        cube(f"pli{k}", (r, 2 + 2 * k, r + 1), (16 - r, 4 + 2 * k, 15 - r), "cuir")
+    y = 2 + 2 * plis
+    cube("plateau", (0, y, 1), (16, y + 2, 15), "bois")
+    cube("fer_a", (0, y + 2, 4), (16, y + 2.6, 5.5), "fer")
+    cube("fer_b", (0, y + 2, 10.5), (16, y + 2.6, 12), "fer")
+    cube("poignee_g", (5, y + 2, 7), (6, y + 5, 9), "bronze")
+    cube("poignee_d", (10, y + 2, 7), (11, y + 5, 9), "bronze")
+    cube("poignee", (5, y + 5, 7), (11, y + 6.2, 9), "bronze")
+    cube("buse", (6, 1.5, -5), (10, 5, 2), "cuivre")
+    cube("bague", (5.4, 1, -6), (10.6, 5.5, -5), "bronze")
+    return m
+
+
+def tuyau_orgue(etat):
+    m = Modele(f"tuyau_orgue_{etat}")
+    m.cube("sommier", (1, 0, 3), (15, 3, 13), "pierre_blanche").cube("rampe", (1.5, 3, 4), (14.5, 4.2, 12), "bois")
+    for k, (x, z, haut, tex) in enumerate(((2, 5, 24, "cuivre"), (6.4, 6.4, 29, "vertdegris"), (11, 5.5, 18, "cuivre"))):
+        m.cube(f"tube{k}", (x, 4, z), (x + 3.4, haut, z + 3.4), tex)
+        m.cube(f"bouche{k}", (x + 0.6, 7, z - 0.2), (x + 2.8, 8.4, z), "ombre").cube(f"levre{k}", (x + 0.2, 8.4, z - 0.5), (x + 3.2, 9.2, z), "bronze")
+        m.cube(f"bague{k}", (x - 0.3, haut - 1.6, z - 0.3), (x + 3.7, haut - 0.4, z + 3.7), "bronze")
+        m.cube(f"trou{k}", (x + 0.8, haut - 0.1, z + 0.8), (x + 2.6, haut, z + 2.6), "ombre")
+        if etat == "sonne":
+            m.cube(f"lueur_souffle{k}", (x + 1.1, haut, z + 1.1), (x + 2.3, haut + 3, z + 2.3), "lum_vent")
+    return m
+
+
 def modeles():
     liste = [plein("pierre_blonde", "pierre_blonde"), plein("enduit_ciel", "enduit_ciel"), plein("carreaux_bassin", "carreaux_bassin"),
              plein("dalle_lumineuse", "lum_dalle"), plein("plafond_lames", "plafond_lames"), plein("nuage", "nuage"), plein("coeur_bleu", "lum_coeur"),
              colonne(), arc("gauche"), arc("droite"), dalle(), garde_poteau(), garde_pan(), garde_objet(),
              *[parterre(c, v) for c in PARTERRES for v in "ab"],
              pendant("cerisier_grappe", "cerisier"), pendant("lierre_rideau", "lierre"), pendant("racines_pendantes", "racines"),
-             *[manche_a_air(f) for f in ("molle", "demi", "tendue")], levier_girouette("gauche"), levier_girouette("droite")]
+             *[manche_a_air(f) for f in ("molle", "demi", "tendue")], levier_girouette("gauche"), levier_girouette("droite"),
+             *[bouton_carillon(e) for e in ("repos", "enfonce", "rappel")], *[roue_aubes(e) for e in ("arret", "a", "b")],
+             soufflet("gonfle"), soufflet("comprime"), tuyau_orgue("muet"), tuyau_orgue("sonne")]
     return {m.nom: m for m in liste}
 
 

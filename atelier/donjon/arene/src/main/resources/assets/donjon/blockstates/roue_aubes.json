@@ -1,0 +1,49 @@
+{
+  "variants": {
+    "facing=north,lancee=false": {
+      "model": "donjon:block/souffles/roue_aubes_arret"
+    },
+    "facing=north,lancee=true,phase=0": {
+      "model": "donjon:block/souffles/roue_aubes_a"
+    },
+    "facing=north,lancee=true,phase=1": {
+      "model": "donjon:block/souffles/roue_aubes_b"
+    },
+    "facing=east,lancee=false": {
+      "model": "donjon:block/souffles/roue_aubes_arret",
+      "y": 90
+    },
+    "facing=east,lancee=true,phase=0": {
+      "model": "donjon:block/souffles/roue_aubes_a",
+      "y": 90
+    },
+    "facing=east,lancee=true,phase=1": {
+      "model": "donjon:block/souffles/roue_aubes_b",
+      "y": 90
+    },
+    "facing=south,lancee=false": {
+      "model": "donjon:block/souffles/roue_aubes_arret",
+      "y": 180
+    },
+    "facing=south,lancee=true,phase=0": {
+      "model": "donjon:block/souffles/roue_aubes_a",
+      "y": 180
+    },
+    "facing=south,lancee=true,phase=1": {
+      "model": "donjon:block/souffles/roue_aubes_b",
+      "y": 180
+    },
+    "facing=west,lancee=false": {
+      "model": "donjon:block/souffles/roue_aubes_arret",
+      "y": 270
+    },
+    "facing=west,lancee=true,phase=0": {
+      "model": "donjon:block/souffles/roue_aubes_a",
+      "y": 270
+    },
+    "facing=west,lancee=true,phase=1": {
+      "model": "donjon:block/souffles/roue_aubes_b",
+      "y": 270
+    }
+  }
+}

@@ -36,3 +36,11 @@ done
 "$PY" "$E" "$S/manche_a_air_tendue.bbmodel" $O
 "$PY" "$E" "$S/levier_girouette_gauche.bbmodel" $O --objet
 "$PY" "$E" "$S/levier_girouette_droite.bbmodel" $O
+
+# Les mecanismes du pied de la Tour (--objet : ceux qui debordent de leur bloc)
+for m in roue_aubes_arret soufflet_gonfle tuyau_orgue_muet; do
+    "$PY" "$E" "$S/$m.bbmodel" $O --objet
+done
+for m in roue_aubes_a roue_aubes_b soufflet_comprime tuyau_orgue_sonne bouton_carillon_repos bouton_carillon_enfonce bouton_carillon_rappel; do
+    "$PY" "$E" "$S/$m.bbmodel" $O
+done

@@ -25,6 +25,11 @@ public final class IlesBlocs {
 
     public static final List<DeferredItem<BlockItem>> BLOCS_OBJETS = new ArrayList<>();
 
+    /** Le courant du pertuis (invisible, garde l'eau de sa case, sans objet) : on ne le remonte que leste. */
+    public static final DeferredBlock<CourantPertuis> PERTUIS = Grappin.BLOCS.register("courant_pertuis",
+            () -> new CourantPertuis(BlockBehaviour.Properties.of().mapColor(MapColor.WATER).noOcclusion().noCollission()
+                    .strength(-1.0F, 3600000.0F).pushReaction(PushReaction.BLOCK).replaceable()));
+
     private static <B extends Block> DeferredBlock<B> inscrire(String nom, java.util.function.Supplier<B> bloc) {
         DeferredBlock<B> inscrit = Grappin.BLOCS.register(nom, bloc);
         BLOCS_OBJETS.add(Grappin.ITEMS.registerSimpleBlockItem(nom, inscrit));
@@ -41,8 +46,13 @@ public final class IlesBlocs {
                 .pushReaction(PushReaction.DESTROY);
     }
 
+    private static BlockBehaviour.Properties mecanisme(MapColor couleur, SoundType son) {
+        return BlockBehaviour.Properties.of().mapColor(couleur).noOcclusion().strength(-1.0F, 3600000.0F).sound(son)
+                .pushReaction(PushReaction.BLOCK);
+    }
+
     static {
-        inscrire("pierre_blonde", () -> new Block(pierre(MapColor.SAND)));
+        inscrire("pierre_blonde",() -> new Block(pierre(MapColor.SAND)));
         inscrire("colonne_blonde", () -> new ColonneBlonde(pierre(MapColor.SAND).noOcclusion()));
         inscrire("arc_blond", () -> new ArcBlond(pierre(MapColor.SAND).noOcclusion()));
         inscrire("margelle_blanche", () -> new SlabBlock(pierre(MapColor.QUARTZ)));
@@ -69,6 +79,11 @@ public final class IlesBlocs {
                 .strength(-1.0F, 3600000.0F).sound(SoundType.WOOL).pushReaction(PushReaction.BLOCK)));
         inscrire("levier_girouette", () -> new LevierGirouette(BlockBehaviour.Properties.of().noCollission().noOcclusion().strength(0.5F)
                 .sound(SoundType.COPPER).pushReaction(PushReaction.DESTROY)));
+        // les mecanismes du pied de la Tour, incassables : le donjon s'en sert
+        inscrire("roue_aubes", () -> new RoueAubes(mecanisme(MapColor.WOOD, SoundType.WOOD)));
+        inscrire("soufflet", () -> new Soufflet(mecanisme(MapColor.COLOR_BROWN, SoundType.WOOD)));
+        inscrire("tuyau_orgue", () -> new TuyauOrgue(mecanisme(MapColor.COLOR_ORANGE, SoundType.COPPER)));
+        inscrire("bouton_carillon", () -> new BoutonCarillon(mecanisme(MapColor.GOLD, SoundType.COPPER).noCollission()));
     }
 
     /** Charge la classe (donc les inscriptions ci-dessus) avant que les registres du mod soient branches. */

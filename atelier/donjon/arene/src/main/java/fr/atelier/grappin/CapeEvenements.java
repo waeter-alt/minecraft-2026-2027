@@ -181,13 +181,19 @@ public final class CapeEvenements {
     private static final net.minecraft.tags.TagKey<net.minecraft.world.level.block.Block> CASSABLE = net.minecraft.tags.TagKey.create(
             net.minecraft.core.registries.Registries.BLOCK, net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(Grappin.MODID, "cassable"));
 
-    /** Le tourbillon brise les barrages de planches (tag donjon:cassable) a sa portee : on fonce dessus avec la cape. */
-    private static void briserBarrages(ServerPlayer j, double portee) {
+    /** Le tourbillon, sur les blocs a sa portee : il brise les barrages de planches (tag donjon:cassable) et lance les roues a aubes. */
+    private static void toucherBlocs(ServerPlayer j, double portee) {
         net.minecraft.core.BlockPos centre = j.blockPosition().above();
         int r = (int) Math.ceil(portee);
         for (net.minecraft.core.BlockPos pos : net.minecraft.core.BlockPos.betweenClosed(centre.offset(-r, -r, -r), centre.offset(r, r, r))) {
-            if (pos.distToCenterSqr(j.position().add(0, j.getBbHeight() / 2, 0)) <= portee * portee && j.level().getBlockState(pos).is(CASSABLE)) {
+            if (pos.distToCenterSqr(j.position().add(0, j.getBbHeight() / 2, 0)) > portee * portee) {
+                continue;
+            }
+            net.minecraft.world.level.block.state.BlockState etat = j.level().getBlockState(pos);
+            if (etat.is(CASSABLE)) {
                 j.level().destroyBlock(pos, false, j);
+            } else if (etat.getBlock() instanceof RoueAubes) {
+                RoueAubes.lancer(j.level(), pos.immutable(), etat);
             }
         }
     }
@@ -218,7 +224,7 @@ public final class CapeEvenements {
         DERNIER_TOURBILLON.put(j.getUUID(), maintenant);
 
         double portee = Reglages.TOURBILLON_PORTEE.get();
-        briserBarrages(j, portee);
+        toucherBlocs(j, portee);
         for (CristalMarin cristal : j.level().getEntitiesOfClass(CristalMarin.class, j.getBoundingBox().inflate(portee))) {
             cristal.hurt(j.damageSources().playerAttack(j), 1.0F);          // en nage rapide le clic gauche est le tourbillon : il doit briser les cristaux
         }

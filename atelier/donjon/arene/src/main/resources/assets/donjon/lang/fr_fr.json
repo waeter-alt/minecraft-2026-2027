@@ -95,5 +95,10 @@
   "block.donjon.lierre_rideau": "Rideau de lierre",
   "block.donjon.racines_pendantes": "Longues racines pendantes",
   "block.donjon.manche_a_air": "Manche à air",
-  "block.donjon.levier_girouette": "Levier-girouette"
+  "block.donjon.levier_girouette": "Levier-girouette",
+  "block.donjon.roue_aubes": "Roue à aubes",
+  "block.donjon.soufflet": "Grand soufflet",
+  "block.donjon.tuyau_orgue": "Tuyaux d'orgue",
+  "block.donjon.bouton_carillon": "Bouton-carillon",
+  "block.donjon.courant_pertuis": "Courant du pertuis"
 }
