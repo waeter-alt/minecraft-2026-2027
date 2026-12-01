@@ -1,0 +1,96 @@
+# [claude-build]
+"""
+capture_retouches_souffles.py - garde les retouches faites a la main, en jeu, sur la Tour des Souffles, AVANT de regenerer le monde.
+Lit le monde (jeu ferme), compare chaque case de l'emprise a ce que son propre datapack y a pose, et ajoute les differences a
+atelier/donjon/souffles_retouches.json ; donjon_souffles.py les repose par-dessus tout.
+Ne sont PAS des retouches : les cases que le jeu change (courants, manches a air, leviers, boutons, panneaux), un etat qui bouge seul
+(alimente, noye, raccords des garde-corps, distance des feuilles) et l'eau qui coule.
+  test-local/venv/Scripts/python.exe atelier/scripts/capture_retouches_souffles.py [--monde "<dossier du monde>"]
+"""
+import argparse
+import re
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import donjon_souffles as ds  # noqa: E402
+import souffles_retouches  # noqa: E402
+from lire_monde import Monde  # noqa: E402
+from suspendu_outils import AIR, lire_structure  # noqa: E402
+
+SEULS = ("powered", "waterlogged", "distance", "persistent", "open", "lit")
+
+
+def meme(vu, voulu):
+    if vu[0] != voulu[0]:
+        return False
+    if vu[0] == "minecraft:water":
+        return True
+    a, b = dict(vu[1]), dict(voulu[1])
+    for k in b:                                                  # ce que le generateur fixe : le jeu ajoute ses valeurs par defaut
+        if k in SEULS or (vu[0] == "donjon:garde_corps" and k in ("north", "south", "east", "west")):
+            continue
+        if a.get(k) != b[k]:
+            return False
+    return True
+
+
+def cases_dynamiques(infos):
+    """Les cases que le datapack ou le jeu changent : on n'y cherche pas de retouches."""
+    cases = {b["pos"] for b in infos["boutons"]} | {p["pos"] for p in infos["panneaux"]} | set(infos["leviers_grand"])
+    for c in infos["courants"]:
+        x0, y0, z0, x1, y1, z1 = c["boite"]
+        cases |= {(x, y, z) for x in range(x0, x1 + 1) for y in range(y0, y1 + 1) for z in range(z0, z1 + 1)}
+        cases.add(c["temoin"])
+    return cases
+
+
+def differences(bloc, pose, dynamiques, cases):
+    """{case: etat vu} pour les cases (hors `dynamiques`) ou le monde, lu par `bloc(case)`, differe de la `pose`."""
+    trouve = {}
+    for p in cases:
+        if p in dynamiques:
+            continue
+        vu = bloc(p)
+        if vu is not None and not meme(vu, pose.get(p, AIR)):
+            trouve[p] = vu
+    return trouve
+
+
+def pose_du_monde(save):
+    """Ce qui a ete pose DANS CE MONDE : les structures de son datapack, aux places que disent ses fonctions de pose (gabarit)."""
+    dp = Path(save) / "datapacks/atelier/data/atelier"
+    pose = {}
+    fonctions = sorted((dp / "function").glob("souffles_pose_[0-9]*.mcfunction"), key=lambda f: int(f.stem.rsplit("_", 1)[1]))
+    for f in fonctions:
+        for m in re.finditer(r"place template atelier:([a-z_0-9]+) (-?\d+) (-?\d+) (-?\d+)", f.read_text(encoding="utf-8")):
+            coin = tuple(int(v) - ds.ORIGINE[i] for i, v in enumerate(m.groups()[1:]))
+            pose.update(lire_structure(dp / "structure" / f"{m.group(1)}.nbt", coin))
+    return pose
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--monde", default=str(ds.SAVES / ds.NOM_MONDE))
+    args = ap.parse_args()
+    pose = pose_du_monde(args.monde)
+    if not pose:
+        sys.exit("Le datapack du monde n'a pas de fonctions de pose : impossible de savoir ce qui y a ete pose.")
+    gardees = souffles_retouches.charger()
+    pose.update(gardees)                                          # une retouche deja gardee n'est pas une nouvelle difference
+    _, infos = ds.construire()
+    monde = Monde(args.monde)
+    o = ds.ORIGINE
+    (x0, y0, z0), (x1, y1, z1) = ds.BORNES
+    cases = ((x, y, z) for x in range(x0, x1 + 1) for y in range(y0, y1 + 1) for z in range(z0, z1 + 1))
+    nouvelles = differences(lambda p: monde.bloc(p[0] + o[0], p[1] + o[1], p[2] + o[2]), pose, cases_dynamiques(infos), cases)
+    souffles_retouches.enregistrer({**gardees, **nouvelles})
+    par_nom = {}
+    for b in nouvelles.values():
+        par_nom[b[0]] = par_nom.get(b[0], 0) + 1
+    print(f"{len(nouvelles)} nouvelle(s) retouche(s) ; {len({**gardees, **nouvelles})} gardee(s) -> {souffles_retouches.FICHIER}")
+    print("par bloc :", dict(sorted(par_nom.items(), key=lambda kv: -kv[1])[:15]))
+
+
+if __name__ == "__main__":
+    main()
