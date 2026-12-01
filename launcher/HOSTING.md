@@ -4,7 +4,7 @@ Le cadre :
 
 - 7 jours, de décembre 2026 à janvier 2027 ;
 - 5 à 10 joueurs ;
-- NeoForge 21.1.216 et environ 51 mods côté serveur, dont MineColonies (une colonie par faction, des dizaines de citoyens), Create, la série RPG et Distant Horizons avec génération des LOD côté serveur ;
+- NeoForge 21.1.216 et environ 54 mods côté serveur, dont MineColonies (une colonie par faction, des dizaines de citoyens), Create, la série RPG et Distant Horizons avec génération des LOD côté serveur ;
 - notre mod `interregne`.
 
 > Prix indicatifs relevés fin 2026, TTC, à **revérifier au moment de commander**. Les gammes et tarifs changent souvent.
@@ -97,20 +97,20 @@ echo "eula=true" > eula.txt
 - **Configs :** reprendre de 2025 les configs **serveur** utiles (`config/*-server.toml`, `config/*-common.toml`, `defaultconfigs/`). Prendre aussi `run/server/config/interregne-server.toml` du dépôt, en remettant les timers de production (la sauvegarde `.avant-tests` existe côté client de dev).
 - **Sauvegardes :** un `tar` quotidien du dossier `world/` (avec `/save-off`, `/save-all flush`, puis `/save-on`), copié hors de la machine.
 
-## 5. Mods installés côté serveur (51)
+## 5. Mods installés côté serveur (54)
 
-Ce sont les 56 mods du pack, moins les 3 mods client (Sodium, Iris Shaders, Enchantment Descriptions). Le shaderpack est exclu lui aussi. `packwiz-installer -s server` fait ce tri tout seul.
+Ce sont les 61 mods du pack, moins les 7 mods client (Sodium, Iris Shaders, Enchantment Descriptions, FancyMenu, Konkrete, Melody, Shoulder Surfing Reloaded). Le shaderpack est exclu lui aussi. `packwiz-installer -s server` fait ce tri tout seul.
 
 | Catégorie | Mods |
 |---|---|
 | Mod maison | L'Interrègne (`interregne`) |
-| MineColonies (CurseForge) | MineColonies 1.1.1041, Structurize 1.0.793, BlockUI 1.0.205, Domum Ornamentum 1.0.223, Multi-Piston 1.2.58, TownTalk 1.2.0 |
-| Série RPG et combat | Wizards, Paladins & Priests, Rogues & Warriors, Archers, Arsenal, Jewelry, Runes, Elemental Wizards, Gazebos (serveur seul), Spell Engine, Spell Power Attributes, More RPG Library, Critical Strike, Better Combat, Ranged Weapon API, Shield API, Bundle API, Structure Pool API, AzureLib Armor, playerAnimator, Accessories, oωo (owo-lib) |
-| Contenu | Create 6.0.8, Sophisticated Backpacks, Sophisticated Core, Simple Planes, Small Ships, What Are They Up To (Watut), CoroUtil, Tree Harvester (serveur seul), Collective |
+| MineColonies (CurseForge) | MineColonies 1.1.1041, Structurize 1.0.793, BlockUI 1.0.205, Domum Ornamentum 1.0.223, TownTalk 1.2.0 |
+| Série RPG et combat | Wizards, Paladins & Priests, Rogues & Warriors, Archers, Arsenal, Jewelry, Runes, Elemental Wizards, Gazebos (serveur seul), Spell Engine, Spell Power Attributes, More RPG Library, Critical Strike, Better Combat, Ranged Weapon API, Shield API, Bundle API, Structure Pool API, playerAnimator, Accessories, oωo (owo-lib) |
+| Contenu | Create 6.0.8, Sophisticated Backpacks, Sophisticated Core, Small Ships, What Are They Up To (Watut), CoroUtil, Tree Harvester (serveur seul), Collective |
 | Monde et carte | Distant Horizons 2.4.5, Xaero's World Map (partage du world-ID) |
-| Outils et techniques | WorldEdit, Simple Voice Chat, JEI, AppleSkin (synchro de la saturation), Lithium, Forgified Fabric API, Architectury API, Cloth Config API, Bookshelf, Prickle |
+| Outils et techniques | WorldEdit, Simple Voice Chat, JEI, AppleSkin (synchro de la saturation), Lithium, Forgified Fabric API, Cloth Config API, Bookshelf, Prickle |
 
-Total : 1 + 6 + 22 + 9 + 3 + 10 = **51 mods serveur**, Gazebos et Tree Harvester compris (56 mods dans le pack, moins 4 mods client).
+Total : **54 mods serveur**, Gazebos et Tree Harvester compris (61 mods dans le pack, moins 7 mods client ; compte des fiches de `launcher/pack/mods/`, voir `side`).
 
 ## 6. Flags JVM conseillés (`user_jvm_args.txt`)
 
