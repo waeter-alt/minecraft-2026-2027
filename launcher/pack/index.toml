@@ -1,8 +1,8 @@
 hash-format = "sha256"
 
 [[files]]
-file = "config/fancymenu/assets/kodistan/ecran_titre.afma"
-hash = "7546fa2891a3fddbaae62da83d19f61f38a941c197de0590fe8ed8a04d32e6df"
+file = "config/fancymenu/assets/kodistan/logo.png"
+hash = "b75321a59ebffe62275ca545eee07e9c31cfc4c2f216415e7ab09ad2fc1123b6"
 
 [[files]]
 file = "config/fancymenu/customizablemenus.txt"
@@ -10,11 +10,39 @@ hash = "9f0ada5a7f0193d2d717d1c1736f545f5235c2597213731493b97488617ebbf2"
 
 [[files]]
 file = "config/fancymenu/customization/kodistan_title.txt"
-hash = "58bb607b6a965b42e12ea93bca50872991895bf87b3f088e0a22057715a84eff"
+hash = "a4e094a1c516d2071fde02bce65fcae829191376abee4a6ba984a01094d442f1"
 
 [[files]]
 file = "config/fancymenu/options.txt"
 hash = "04293aaea2a76348ae9a82ef51070aae2481713242bfcc34a333809b6740e62a"
+
+[[files]]
+file = "config/fancymenu/panoramas/crepuscule/panorama/panorama_0.png"
+hash = "6c24fbca13c4244842048d212d605a6afe7c2ad1b5d137c05ef2827e4507014e"
+
+[[files]]
+file = "config/fancymenu/panoramas/crepuscule/panorama/panorama_1.png"
+hash = "bf33b6c17e22b73ccd76ad4e0ba3d0e24a867502a3dd07cdc4fa8e9b24cc8de7"
+
+[[files]]
+file = "config/fancymenu/panoramas/crepuscule/panorama/panorama_2.png"
+hash = "1c22da881a0a2fb22b1f9a9fdd27ccd11879224133ed546f71692e893e32026b"
+
+[[files]]
+file = "config/fancymenu/panoramas/crepuscule/panorama/panorama_3.png"
+hash = "053d8864bc4bd516626371ca5f2943764ec048b3d13a0a799271dc20225f4957"
+
+[[files]]
+file = "config/fancymenu/panoramas/crepuscule/panorama/panorama_4.png"
+hash = "0a2d9d3cc90650a62a844471b03f9d804232434bf487dae04e23a525d49b20fb"
+
+[[files]]
+file = "config/fancymenu/panoramas/crepuscule/panorama/panorama_5.png"
+hash = "decf6af23a9c316314fbcd40980b80632a7431b053daa25fb8553474da171f62"
+
+[[files]]
+file = "config/fancymenu/panoramas/crepuscule/properties.txt"
+hash = "c448da32d7078302a5f2cc5d9e342d8a1f286a6b38c8ff67e30a28049edbb48b"
 
 [[files]]
 file = "config/fml.toml"

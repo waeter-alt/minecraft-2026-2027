@@ -35,6 +35,7 @@ Les autres fichiers que FancyMenu génère tout seul (`ui_themes/`, `legacy_chec
 
 ## État actuel
 
-- Écran titre : fond animé `assets/kodistan/ecran_titre.afma` (le coffre de la taverne s'ouvre une fois, puis boucle sur l'intérieur du coffre avec le logo « Surcharge arcanique » et le sous-titre « LA COURONNE VACANTE »). Le logo est dans l'animation, pas un élément du layout ; les boutons (Solo, Multijoueur, Mods, Options, Quitter, langue, accessibilité) sont ancrés au centre, sous le logo. Logo Minecraft, splash et Realms masqués. Fabrication et régénération : `art/menu-titre/README.md`.
+- Écran titre : fond **panorama** « crépuscule » (`config/fancymenu/panoramas/crepuscule/` : 6 faces PNG + `properties.txt`, un lac au crépuscule qui tourne très lentement, `speed = 0.5`) et logo « Surcharge arcanique » en image fixe (`assets/kodistan/logo.png`, élément `kodistan_logo` du layout, ancré en haut au centre). Les boutons (Solo, Multijoueur, Mods, Options, Quitter, langue, accessibilité) sont ancrés au centre, sous le logo. Logo Minecraft, splash et Realms masqués. Fabrication et régénération : `art/menu-fond/README.md`. Le fond n'est pas une vidéo : pas de Watermedia.
+- Un panorama FancyMenu = un dossier `config/fancymenu/panoramas/<nom>/` avec `panorama/panorama_0..5.png` (devant, droite, derrière, gauche, dessus, dessous) et `properties.txt` (`panorama-meta` : `name`, `speed`, `fov`, `angle` = inclinaison, négatif regarde vers le haut, `start_rotation`). Le layout le référence par `background_type = panorama` et `panorama_name`. Il se recopie dans les deux dossiers (env et pack) comme le reste.
+- Ancienne animation du coffre qui s'ouvre (AFMA de 40 Mo) retirée de l'écran titre ; ses sources restent dans `art/menu-titre/` pour un autre usage.
 - Menu pause : vanilla.
-- Pas de fond vidéo : FancyMenu 3.10 l'exige via le mod Watermedia. L'AFMA (format d'animation de FancyMenu, intro jouée une fois + boucle) est natif.

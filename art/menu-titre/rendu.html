@@ -290,6 +290,8 @@ ready().then(async () => {
   frameMain(0);
   // ?auto : rend tout d'un coup (utilisé en navigateur sans fenêtre, voir README)
   const q = new URLSearchParams(location.search);
+  // ?logo : le logo seul, sur fond transparent, une image fixe (écran titre sobre, voir ../menu-fond/README.md)
+  if (q.has('logo')){ ctx.clearRect(0,0,W,H); drawLogo(0, null); await post('logo', 0); document.title = 'FINI'; return; }
   if (q.has('auto')){ if (!q.has('intro')) await renderMain(+(q.get('from') || 0)); await renderIntro(+(q.get('ifrom') || 0)); document.title = 'FINI'; }
 });
 window.renderMain = renderMain; window.renderIntro = renderIntro; window.frameIntro = frameIntro; window.frameMain = frameMain; window.ready = ready;
