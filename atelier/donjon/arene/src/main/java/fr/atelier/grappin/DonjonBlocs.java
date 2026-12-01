@@ -69,6 +69,7 @@ public final class DonjonBlocs {
     static void charger(IEventBus modBus) {
         StationBlocs.charger();
         SouffleBlocs.charger();
+        IlesBlocs.charger();
         BLOCS_ENTITES.register(modBus);
     }
 }

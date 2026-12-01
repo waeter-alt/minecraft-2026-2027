@@ -1,0 +1,567 @@
+{
+  "credit": "Genere par atelier/scripts/bbmodel_vers_bloc.py depuis atelier/modeles/souffles/manche_a_air_molle.bbmodel",
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "pierre_blanche": "donjon:block/souffles/pierre_blanche",
+    "fer": "donjon:block/souffles/fer",
+    "bronze": "donjon:block/souffles/bronze",
+    "toile_corail": "donjon:block/souffles/toile_corail",
+    "toile_blanche": "donjon:block/souffles/toile_blanche",
+    "particle": "#toile_corail"
+  },
+  "elements": [
+    {
+      "name": "pied",
+      "from": [
+        5,
+        0,
+        5
+      ],
+      "to": [
+        11,
+        1.5,
+        11
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5,
+            14.5,
+            11,
+            16.0
+          ],
+          "texture": "#pierre_blanche"
+        },
+        "south": {
+          "uv": [
+            5,
+            14.5,
+            11,
+            16.0
+          ],
+          "texture": "#pierre_blanche"
+        },
+        "east": {
+          "uv": [
+            5,
+            14.5,
+            11,
+            16.0
+          ],
+          "texture": "#pierre_blanche"
+        },
+        "west": {
+          "uv": [
+            5,
+            14.5,
+            11,
+            16.0
+          ],
+          "texture": "#pierre_blanche"
+        },
+        "up": {
+          "uv": [
+            5,
+            5,
+            11,
+            11
+          ],
+          "texture": "#pierre_blanche"
+        },
+        "down": {
+          "uv": [
+            5,
+            5,
+            11,
+            11
+          ],
+          "texture": "#pierre_blanche"
+        }
+      }
+    },
+    {
+      "name": "mat",
+      "from": [
+        7.2,
+        1.5,
+        7.2
+      ],
+      "to": [
+        8.8,
+        22,
+        8.8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            7.199999999999999,
+            0,
+            8.8,
+            16
+          ],
+          "texture": "#fer"
+        },
+        "south": {
+          "uv": [
+            7.2,
+            0,
+            8.8,
+            16
+          ],
+          "texture": "#fer"
+        },
+        "east": {
+          "uv": [
+            7.199999999999999,
+            0,
+            8.8,
+            16
+          ],
+          "texture": "#fer"
+        },
+        "west": {
+          "uv": [
+            7.2,
+            0,
+            8.8,
+            16
+          ],
+          "texture": "#fer"
+        },
+        "up": {
+          "uv": [
+            7.2,
+            7.2,
+            8.8,
+            8.8
+          ],
+          "texture": "#fer"
+        },
+        "down": {
+          "uv": [
+            7.2,
+            7.2,
+            8.8,
+            8.8
+          ],
+          "texture": "#fer"
+        }
+      }
+    },
+    {
+      "name": "cerceau",
+      "from": [
+        8.8,
+        15.5,
+        5
+      ],
+      "to": [
+        9.8,
+        22.5,
+        11
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            6.199999999999999,
+            0,
+            7.199999999999999,
+            7.0
+          ],
+          "texture": "#bronze"
+        },
+        "south": {
+          "uv": [
+            8.8,
+            0,
+            9.8,
+            7.0
+          ],
+          "texture": "#bronze"
+        },
+        "east": {
+          "uv": [
+            5,
+            0,
+            11,
+            7.0
+          ],
+          "texture": "#bronze"
+        },
+        "west": {
+          "uv": [
+            5,
+            0,
+            11,
+            7.0
+          ],
+          "texture": "#bronze"
+        },
+        "up": {
+          "uv": [
+            8.8,
+            5,
+            9.8,
+            11
+          ],
+          "texture": "#bronze"
+        },
+        "down": {
+          "uv": [
+            8.8,
+            5,
+            9.8,
+            11
+          ],
+          "texture": "#bronze"
+        }
+      }
+    },
+    {
+      "name": "pan0",
+      "from": [
+        8.8,
+        11.5,
+        5.0
+      ],
+      "to": [
+        12.7,
+        15.5,
+        11.0
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            3.3000000000000007,
+            0.5,
+            7.199999999999999,
+            4.5
+          ],
+          "texture": "#toile_corail"
+        },
+        "south": {
+          "uv": [
+            8.8,
+            0.5,
+            12.7,
+            4.5
+          ],
+          "texture": "#toile_corail"
+        },
+        "east": {
+          "uv": [
+            5.0,
+            0.5,
+            11.0,
+            4.5
+          ],
+          "texture": "#toile_corail"
+        },
+        "west": {
+          "uv": [
+            5.0,
+            0.5,
+            11.0,
+            4.5
+          ],
+          "texture": "#toile_corail"
+        },
+        "up": {
+          "uv": [
+            8.8,
+            5.0,
+            12.7,
+            11.0
+          ],
+          "texture": "#toile_corail"
+        },
+        "down": {
+          "uv": [
+            8.8,
+            5.0,
+            12.7,
+            11.0
+          ],
+          "texture": "#toile_corail"
+        }
+      }
+    },
+    {
+      "name": "pan1",
+      "from": [
+        9.0,
+        7.5,
+        5.5
+      ],
+      "to": [
+        12.25,
+        11.5,
+        10.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            3.75,
+            4.5,
+            7.0,
+            8.5
+          ],
+          "texture": "#toile_blanche"
+        },
+        "south": {
+          "uv": [
+            9.0,
+            4.5,
+            12.25,
+            8.5
+          ],
+          "texture": "#toile_blanche"
+        },
+        "east": {
+          "uv": [
+            5.5,
+            4.5,
+            10.5,
+            8.5
+          ],
+          "texture": "#toile_blanche"
+        },
+        "west": {
+          "uv": [
+            5.5,
+            4.5,
+            10.5,
+            8.5
+          ],
+          "texture": "#toile_blanche"
+        },
+        "up": {
+          "uv": [
+            9.0,
+            5.5,
+            12.25,
+            10.5
+          ],
+          "texture": "#toile_blanche"
+        },
+        "down": {
+          "uv": [
+            9.0,
+            5.5,
+            12.25,
+            10.5
+          ],
+          "texture": "#toile_blanche"
+        }
+      }
+    },
+    {
+      "name": "pan2",
+      "from": [
+        9.2,
+        3.5,
+        6.0
+      ],
+      "to": [
+        11.8,
+        7.5,
+        10.0
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            4.199999999999999,
+            8.5,
+            6.800000000000001,
+            12.5
+          ],
+          "texture": "#toile_corail"
+        },
+        "south": {
+          "uv": [
+            9.2,
+            8.5,
+            11.8,
+            12.5
+          ],
+          "texture": "#toile_corail"
+        },
+        "east": {
+          "uv": [
+            6.0,
+            8.5,
+            10.0,
+            12.5
+          ],
+          "texture": "#toile_corail"
+        },
+        "west": {
+          "uv": [
+            6.0,
+            8.5,
+            10.0,
+            12.5
+          ],
+          "texture": "#toile_corail"
+        },
+        "up": {
+          "uv": [
+            9.2,
+            6.0,
+            11.8,
+            10.0
+          ],
+          "texture": "#toile_corail"
+        },
+        "down": {
+          "uv": [
+            9.2,
+            6.0,
+            11.8,
+            10.0
+          ],
+          "texture": "#toile_corail"
+        }
+      }
+    },
+    {
+      "name": "pan3",
+      "from": [
+        9.4,
+        -0.5,
+        6.5
+      ],
+      "to": [
+        11.35,
+        3.5,
+        9.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            4.65,
+            12.0,
+            6.6,
+            16.0
+          ],
+          "texture": "#toile_blanche"
+        },
+        "south": {
+          "uv": [
+            9.4,
+            12.0,
+            11.35,
+            16.0
+          ],
+          "texture": "#toile_blanche"
+        },
+        "east": {
+          "uv": [
+            6.5,
+            12.0,
+            9.5,
+            16.0
+          ],
+          "texture": "#toile_blanche"
+        },
+        "west": {
+          "uv": [
+            6.5,
+            12.0,
+            9.5,
+            16.0
+          ],
+          "texture": "#toile_blanche"
+        },
+        "up": {
+          "uv": [
+            9.4,
+            6.5,
+            11.35,
+            9.5
+          ],
+          "texture": "#toile_blanche"
+        },
+        "down": {
+          "uv": [
+            9.4,
+            6.5,
+            11.35,
+            9.5
+          ],
+          "texture": "#toile_blanche"
+        }
+      }
+    },
+    {
+      "name": "col",
+      "from": [
+        9.2,
+        15.5,
+        5
+      ],
+      "to": [
+        13,
+        21.5,
+        11
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            3,
+            0,
+            6.800000000000001,
+            6.0
+          ],
+          "texture": "#toile_corail"
+        },
+        "south": {
+          "uv": [
+            9.2,
+            0,
+            13.0,
+            6.0
+          ],
+          "texture": "#toile_corail"
+        },
+        "east": {
+          "uv": [
+            5,
+            0,
+            11,
+            6.0
+          ],
+          "texture": "#toile_corail"
+        },
+        "west": {
+          "uv": [
+            5,
+            0,
+            11,
+            6.0
+          ],
+          "texture": "#toile_corail"
+        },
+        "up": {
+          "uv": [
+            9.2,
+            5,
+            13.0,
+            11
+          ],
+          "texture": "#toile_corail"
+        },
+        "down": {
+          "uv": [
+            9.2,
+            5,
+            13.0,
+            11
+          ],
+          "texture": "#toile_corail"
+        }
+      }
+    }
+  ]
+}

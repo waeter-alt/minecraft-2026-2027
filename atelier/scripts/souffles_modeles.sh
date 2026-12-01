@@ -12,3 +12,27 @@ for sens in ascendante droite gauche; do
 done
 "$PY" "$E" "$S/bouche_descendante_eteinte.bbmodel" $O --objet --dessous
 "$PY" "$E" "$S/bouche_descendante_active.bbmodel" $O
+
+# Les iles (sources : atelier/scripts/souffles_blocs.py)
+for m in pierre_blonde enduit_ciel carreaux_bassin dalle_lumineuse plafond_lames coeur_bleu; do
+    "$PY" "$E" "$S/$m.bbmodel" $O --cube
+done
+"$PY" "$E" "$S/nuage.bbmodel" $O --cube --translucide
+"$PY" "$E" "$S/margelle_blanche.bbmodel" $O --dalle
+for m in colonne_blonde arc_blond_gauche arc_blond_droite garde_corps_poteau; do
+    "$PY" "$E" "$S/$m.bbmodel" $O
+done
+"$PY" "$E" "$S/garde_corps_pan.bbmodel" $O --translucide
+"$PY" "$E" "$S/garde_corps_objet.bbmodel" $O --translucide
+for c in mauve rose_bleu pastel flamboyant; do
+    "$PY" "$E" "$S/parterre_${c}_a.bbmodel" $O --plante
+    "$PY" "$E" "$S/parterre_${c}_b.bbmodel" $O --plante
+done
+for m in cerisier_grappe lierre_rideau racines_pendantes; do
+    "$PY" "$E" "$S/$m.bbmodel" $O --plante
+done
+"$PY" "$E" "$S/manche_a_air_molle.bbmodel" $O
+"$PY" "$E" "$S/manche_a_air_demi.bbmodel" $O --objet
+"$PY" "$E" "$S/manche_a_air_tendue.bbmodel" $O
+"$PY" "$E" "$S/levier_girouette_gauche.bbmodel" $O --objet
+"$PY" "$E" "$S/levier_girouette_droite.bbmodel" $O

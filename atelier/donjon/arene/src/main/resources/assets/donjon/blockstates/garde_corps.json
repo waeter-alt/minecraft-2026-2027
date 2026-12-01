@@ -1,0 +1,44 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "donjon:block/souffles/garde_corps_poteau"
+      }
+    },
+    {
+      "when": {
+        "north": "true"
+      },
+      "apply": {
+        "model": "donjon:block/souffles/garde_corps_pan"
+      }
+    },
+    {
+      "when": {
+        "east": "true"
+      },
+      "apply": {
+        "model": "donjon:block/souffles/garde_corps_pan",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "south": "true"
+      },
+      "apply": {
+        "model": "donjon:block/souffles/garde_corps_pan",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "west": "true"
+      },
+      "apply": {
+        "model": "donjon:block/souffles/garde_corps_pan",
+        "y": 270
+      }
+    }
+  ]
+}

@@ -1,0 +1,149 @@
+{
+ "meta": {
+  "format_version": "4.10",
+  "model_format": "java_block",
+  "box_uv": false
+ },
+ "name": "colonne_blonde",
+ "parent": "",
+ "ambientocclusion": true,
+ "front_gui_light": false,
+ "visible_box": [
+  1,
+  1,
+  0
+ ],
+ "resolution": {
+  "width": 16,
+  "height": 16
+ },
+ "elements": [
+  {
+   "name": "fut",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "from": [
+    2,
+    0,
+    2
+   ],
+   "to": [
+    14,
+    16,
+    14
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    8.0,
+    8.0,
+    8.0
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      2,
+      0,
+      14,
+      16
+     ],
+     "texture": 0
+    },
+    "south": {
+     "uv": [
+      2,
+      0,
+      14,
+      16
+     ],
+     "texture": 0
+    },
+    "east": {
+     "uv": [
+      2,
+      0,
+      14,
+      16
+     ],
+     "texture": 0
+    },
+    "west": {
+     "uv": [
+      2,
+      0,
+      14,
+      16
+     ],
+     "texture": 0
+    },
+    "up": {
+     "uv": [
+      2,
+      2,
+      14,
+      14
+     ],
+     "texture": 1
+    },
+    "down": {
+     "uv": [
+      2,
+      2,
+      14,
+      14
+     ],
+     "texture": 1
+    }
+   },
+   "type": "cube",
+   "uuid": "0687e67c-2137-54fa-ba92-3c69c194f56f"
+  }
+ ],
+ "outliner": [
+  "0687e67c-2137-54fa-ba92-3c69c194f56f"
+ ],
+ "textures": [
+  {
+   "path": "",
+   "name": "colonne_cote.png",
+   "folder": "block/souffles",
+   "namespace": "donjon",
+   "id": "0",
+   "width": 16,
+   "height": 16,
+   "uv_width": 16,
+   "uv_height": 16,
+   "particle": true,
+   "render_mode": "default",
+   "visible": true,
+   "internal": true,
+   "saved": true,
+   "uuid": "aa88fa9b-15f8-5db8-becd-27b3ba4271ac",
+   "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAApElEQVR4nGPcOTvzv7KqMoO4ggbD90+vGc6fPMWAzP/1/QvDj+8/ccozMRAAVy9dwyvPxEAhYKKaAR9f3qfMAH5xRcoMIBXAXMxEsk4GBgYOTna4i5lI1aytpwVOFzDAhCwJSjT4+NjSBROyn9g4eVAkYXyQkymKhR9ITgZ5AdmFTLg04UoXyF4AuRCnAcSmC7AB+PxIlAEgP6I7GZcXkMMAxAcAMWNH7NbXHToAAAAASUVORK5CYII="
+  },
+  {
+   "path": "",
+   "name": "colonne_bout.png",
+   "folder": "block/souffles",
+   "namespace": "donjon",
+   "id": "1",
+   "width": 16,
+   "height": 16,
+   "uv_width": 16,
+   "uv_height": 16,
+   "particle": false,
+   "render_mode": "default",
+   "visible": true,
+   "internal": true,
+   "saved": true,
+   "uuid": "e20db9da-cf93-5b09-b9f4-55a583ff1f5d",
+   "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAA6ElEQVR4nIVTqw4CMRDsNSWHwOL5CAwBRfhWJF9AUBAMFodAkoABxQUBmYa5zG22MKa73d3udB/V/bR6v5pn6NX9AEAGoKusNrVHXuJUBw2k3dOTZiIOu23wMJ7OOjrikmbbb9ato9KmrHbGRDqQhQ3WbBrIu0gBtEuZFZP5IjOBra2BBYIHw1GWa95dz8FDsgW0OlH6Vvzl7DGziPxLKcs/ZslzwkPN49IW0naqwyB8gQ5wgDiVpSGDL+3RjjAcbA2o64Ty8QrLZGlx4iwwA7Ye1e247DzgLYy3odRzF2ygZrErrV2D/gH6DbT/msqsAgAAAABJRU5ErkJggg=="
+  }
+ ]
+}

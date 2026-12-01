@@ -1,0 +1,567 @@
+# [claude-build]
+"""
+souffles_blocs.py - les blocs des iles de la Tour des Souffles (decor et mecanismes de l'etape 1) : leurs textures 16 x 16 et leurs modeles
+Blockbench « Java Block », d'apres les images de reference de Luca (atelier/docs/donjon_souffles/references.md).
+    python atelier/scripts/souffles_blocs.py [--refaire]        (Pillow)
+Ecrit atelier/modeles/souffles/<modele>.bbmodel (textures incluses). Un .bbmodel qui existe n'est PAS reecrit (une retouche dans
+Blockbench serait perdue) ; --refaire les reecrit tous. Les fichiers du mod s'en tirent ensuite par atelier/scripts/souffles_modeles.sh.
+Geometrie de la manche a air et du levier-girouette : reprise du dossier de conception (blocs.py), en tons clairs.
+Reperes Minecraft : l'avant d'un bloc regarde le nord (z = 0).
+"""
+import base64
+import io
+import json
+import math
+import random
+import sys
+import uuid
+from pathlib import Path
+
+from PIL import Image
+
+RACINE = Path(__file__).resolve().parents[1]
+MODELES = RACINE / "modeles" / "souffles"
+TEXTURES_MOD = RACINE / "donjon/arene/src/main/resources/assets/donjon/textures/block/souffles"
+GRAINE = uuid.UUID("70012026-1201-4c1e-9a11-00000000a1a5")
+VIDE = (0, 0, 0, 0)
+
+
+def rgb(h, a=255):
+    return tuple(int(h[i:i + 2], 16) for i in (1, 3, 5)) + (a,)
+
+
+def image(fond=VIDE):
+    return Image.new("RGBA", (16, 16), fond)
+
+
+def bruit(couleurs, poids, graine, a=255):
+    r = random.Random(graine)
+    img = image()
+    for y in range(16):
+        for x in range(16):
+            img.putpixel((x, y), rgb(r.choices(couleurs, poids)[0], a))
+    return img
+
+
+def point(img, x, y, couleur):
+    if 0 <= x < 16 and 0 <= y < 16:
+        img.putpixel((x, y), couleur)
+
+
+# ------------------------------------------------------------------------------------------------ les matieres (blocs pleins)
+def pierre_blonde():
+    img = bruit(["#ecd5a6", "#f1dcae", "#e4c993", "#dcc08c"], [6, 5, 3, 1], 101)
+    for x in range(16):
+        for y in (7, 15):
+            point(img, x, y, rgb("#b89a6a" if x % 5 else "#a8865a"))
+        for y in (0, 8):
+            point(img, x, y, rgb("#f8eac6"))
+    for y in range(16):
+        x = 4 if y < 8 else 12
+        point(img, x, y, rgb("#b89a6a"))
+        point(img, (x + 1) % 16, y, rgb("#f6e6bf"))
+    return img
+
+
+def colonne_cote():
+    img = image()
+    tons = ["#b99b69", "#dcc08c", "#f3e0b4", "#ead29f"]          # une cannelure tous les 4 pixels
+    r = random.Random(102)
+    for y in range(16):
+        for x in range(16):
+            c = rgb(tons[x % 4])
+            if r.random() < 0.08:
+                c = rgb("#e4c993")
+            point(img, x, y, c)
+    return img
+
+
+def colonne_bout():
+    img = bruit(["#ecd5a6", "#f1dcae"], [3, 2], 103)
+    for y in range(16):
+        for x in range(16):
+            d = math.hypot(x - 7.5, y - 7.5)
+            if 5.2 < d < 6.4:
+                point(img, x, y, rgb("#b89a6a"))
+            elif d < 2.2:
+                point(img, x, y, rgb("#f8eac6"))
+    return img
+
+
+def pierre_blanche():
+    img = bruit(["#f2eee3", "#ede8dc", "#f7f4ec"], [6, 3, 2], 104)
+    for x in range(16):
+        point(img, x, 3, rgb("#d8d2c2"))
+        point(img, x, 4, rgb("#fbf9f4"))
+    return img
+
+
+def carreaux_bassin():
+    r = random.Random(105)
+    img = image()
+    for ty in range(4):
+        for tx in range(4):
+            c = r.choices(["#8fc6d6", "#7fbacd", "#a6d6e2", "#6fb0c6"], [5, 4, 3, 2])[0]
+            for y in range(4):
+                for x in range(4):
+                    point(img, tx * 4 + x, ty * 4 + y, rgb("#d8eef2") if x == 0 or y == 0 else rgb(c))
+            point(img, tx * 4 + 1, ty * 4 + 1, rgb("#c4e8ef"))
+    return img
+
+
+def enduit_ciel():
+    r = random.Random(106)
+    base = rgb("#76b9d2")
+    img = image()
+    for y in range(16):
+        for x in range(16):
+            v = 9 * math.sin(2 * math.pi * (x + y) / 16) + 5 * math.sin(2 * math.pi * (2 * x - y) / 16) + r.uniform(-2, 2)
+            point(img, x, y, tuple(max(0, min(255, int(base[i] + v))) for i in range(3)) + (255,))
+    return img
+
+
+def dalle_lumineuse():
+    img = image(rgb("#ffffff"))
+    for y in range(16):
+        for x in range(16):
+            bord = min(x, y, 15 - x, 15 - y)
+            point(img, x, y, rgb({0: "#c3c6bc", 1: "#e4e8da", 2: "#f1f5e6"}.get(bord, "#fbfff4")))
+    return img
+
+
+def plafond_lames():
+    img = bruit(["#bbbeb8", "#b4b7b1", "#c0c3bd"], [5, 4, 2], 108)
+    for x in range(16):
+        for y in range(0, 16, 4):
+            point(img, x, y, rgb("#8d918c"))
+            point(img, x, y + 1, rgb("#d6d9d3"))
+    return img
+
+
+def nuage():
+    r = random.Random(109)
+    img = image()
+    for y in range(16):
+        for x in range(16):
+            v = math.sin(2 * math.pi * x / 16) * math.sin(2 * math.pi * y / 16) + math.sin(2 * math.pi * (x + 2 * y) / 16) * 0.6
+            c = "#ffffff" if v > 0.4 else ("#f3f6fa" if v > -0.5 else "#e3eaf3")
+            point(img, x, y, rgb(c, int(185 + 25 * v + r.uniform(-6, 6))))
+    return img
+
+
+def lum_coeur():
+    r = random.Random(110)
+    img = image()
+    for y in range(16):
+        for x in range(16):
+            d = abs(x - 7.5) + abs(y - 7.5)
+            c = "#f2ffff" if d < 3 else "#b4f1ff" if d < 6 else "#6fe0ff" if d < 9 else "#4fd8ff" if d < 12 else "#2aa9d8"
+            if r.random() < 0.1:
+                c = "#d8fbff"
+            point(img, x, y, rgb(c))
+    for k in range(16):                                                      # les aretes des facettes
+        point(img, k, k, rgb("#e6fdff"))
+        point(img, 15 - k, k, rgb("#8ae8ff"))
+    return img
+
+
+def verre():
+    """Le panneau du garde-corps : presque rien, deux reflets en biais et un lisere."""
+    img = image(rgb("#cfe4ea", 46))
+    for k in range(16):
+        point(img, k, (14 - k) % 16, rgb("#f2fbfd", 120))
+        point(img, k, (9 - k) % 16, rgb("#f2fbfd", 80))
+        point(img, 0, k, rgb("#b8d2da", 150))
+        point(img, 15, k, rgb("#b8d2da", 150))
+    return img
+
+
+def main_courante():
+    img = bruit(["#f6f5f1", "#eeece6"], [4, 2], 112)
+    for x in range(16):
+        for y in (1, 15):
+            point(img, x, y, rgb("#c9c9c6"))
+    return img
+
+
+def toile(base, ombre, clair, graine):
+    img = bruit([base, ombre], [5, 2], graine)
+    for x in range(16):
+        point(img, x, 5, rgb(clair))
+        point(img, x, 12, rgb(clair))
+    return img
+
+
+def bois():
+    img = bruit(["#7a5c3c", "#866746", "#6a4e32"], [5, 4, 3], 115)
+    for x in range(16):
+        for y in (3, 7, 11, 15):
+            point(img, x, y, rgb("#4f3924"))
+    return img
+
+
+# ------------------------------------------------------------------------------------------------ les plantes (a trous)
+def feuillage(img, r, verts, bas=15, haut=8, tiges=14):
+    """Une touffe d'herbes et de feuilles qui monte du bas de la texture."""
+    for _ in range(tiges):
+        x = r.randrange(0, 16)
+        h = r.randrange(haut, bas)
+        pente = r.choice([-1, 0, 0, 1])
+        c = rgb(r.choice(verts))
+        for k in range(bas - h + 1):
+            point(img, x + (pente if k > (bas - h) // 2 else 0), bas - k, c)
+        if r.random() < 0.7:
+            fy = r.randrange(h, bas + 1)
+            for dx in (-1, 1):
+                point(img, x + dx, fy, rgb(r.choice(verts)))
+    for x in range(16):                                                      # le pied de la touffe est dense
+        for y in (15, 14, 13):
+            if r.random() < (0.9 if y == 15 else 0.6 if y == 14 else 0.35):
+                point(img, x, y, rgb(r.choice(verts)))
+
+
+def fleur_de_cote(img, x, y, forme, petale, clair, coeur):
+    c, k = rgb(petale), rgb(clair)
+    if forme == "aster":                                                     # une marguerite vue de trois quarts
+        for dx in (-2, -1, 1, 2):
+            point(img, x + dx, y, c)
+        for dx in (-1, 1):
+            point(img, x + dx, y - 1, k)
+            point(img, x + dx, y + 1, c)
+        point(img, x, y - 1, k)
+        point(img, x, y, rgb(coeur))
+    elif forme == "tulipe":
+        for dx in (-1, 0, 1):
+            point(img, x + dx, y, c)
+            point(img, x + dx, y + 1, c)
+        point(img, x - 1, y - 1, k)
+        point(img, x + 1, y - 1, k)
+        point(img, x, y + 2, rgb(coeur))
+    elif forme == "etoile":
+        for dx, dy in ((0, -1), (-1, 0), (1, 0), (0, 1)):
+            point(img, x + dx, y + dy, c)
+        point(img, x, y, rgb(coeur))
+        point(img, x, y - 2, k)
+    else:                                                                    # pompon
+        for dy in range(-2, 3):
+            for dx in range(-2, 3):
+                if abs(dx) + abs(dy) <= 3:
+                    point(img, x + dx, y + dy, k if dx + dy < 0 else c)
+        point(img, x, y, rgb(coeur))
+
+
+def tete(img, ox, oy, forme, petale, clair, coeur):
+    """Une corolle vue de dessus, dans une case de 8 x 8 pixels."""
+    c, k, m = rgb(petale), rgb(clair), rgb(coeur)
+    for y in range(8):
+        for x in range(8):
+            dx, dy = x - 3.5, y - 3.5
+            d = math.hypot(dx, dy)
+            if forme == "aster":
+                a = math.atan2(dy, dx)
+                dedans = d < 3.9 and (d < 2.2 or abs(math.cos(4 * a)) > 0.45)
+            elif forme == "etoile":
+                dedans = abs(dx) < 1 and d < 3.9 or abs(dy) < 1 and d < 3.9 or abs(abs(dx) - abs(dy)) < 0.6 and d < 3
+            elif forme == "tulipe":
+                dedans = d < 3.2
+            else:
+                dedans = d < 3.6
+            if dedans:
+                point(img, ox + x, oy + y, m if d < 1.1 else (k if (dx + dy) < -1 else c))
+
+
+def massif(graine, verts, fleurs, nombre):
+    r = random.Random(graine)
+    img = image()
+    feuillage(img, r, verts)
+    for i in range(nombre):
+        forme, petale, clair, coeur = fleurs[i % len(fleurs)]
+        x = 1 + (i * 14 // max(1, nombre - 1)) + r.choice([-1, 0, 1])
+        y = r.randrange(3, 10)
+        for k in range(y + 2, 15):
+            point(img, x, k, rgb(verts[0]))
+        fleur_de_cote(img, max(2, min(13, x)), y, forme, petale, clair, coeur)
+    return img
+
+
+def corolles(fleurs):
+    img = image()
+    for i, (ox, oy) in enumerate(((0, 0), (8, 0), (0, 8), (8, 8))):
+        tete(img, ox, oy, *fleurs[i % len(fleurs)])
+    return img
+
+
+PARTERRES = {
+    "mauve": (["#3d6126", "#5a8036", "#4c7230"],                              # le couloir courbe : asters violets a coeur jaune
+              [("aster", "#8a76c9", "#a995dd", "#e8c84a"), ("aster", "#9c84d6", "#c3b3ec", "#f0d65c"), ("aster", "#7a66b8", "#a995dd", "#e8c84a")]),
+    "rose_bleu": (["#2f4a2c", "#426338", "#36542f"],                          # l'escalier blanc : tulipes roses et etoiles bleu-violet
+                  [("tulipe", "#d4527e", "#e77a9c", "#a83a62"), ("etoile", "#6f78c9", "#98a0e4", "#e8d88a"), ("tulipe", "#c4406e", "#e06a90", "#8f2e54"),
+                   ("etoile", "#5f68b8", "#8890d8", "#d8c878")]),
+    "pastel": (["#5c7f2c", "#7a9a39", "#6a8c32"],                             # le tunnel bleu : fleurs en boules pastel
+               [("pompon", "#efe3a6", "#faf3cc", "#c9b86a"), ("pompon", "#e8a98c", "#f6c7ae", "#c07a60"), ("pompon", "#9a6f9c", "#bd95be", "#704a74"),
+                ("pompon", "#d98aa4", "#eeb0c4", "#ac5e7a")]),
+    "flamboyant": (["#37591f", "#527a2c", "#456b25"],                         # la galerie doree : dahlias, tulipes, oranges
+                   [("pompon", "#b060a8", "#d08ac8", "#7a3474"), ("tulipe", "#c2314f", "#d9486b", "#8c1e36"), ("aster", "#e8792b", "#f5a458", "#8a3c12"),
+                    ("tulipe", "#d9486b", "#ee7a92", "#9c2844")]),
+}
+
+
+def cerisier():
+    r = random.Random(130)
+    img = image()
+    for x0 in (3, 8, 12):                                                    # les rameaux pendent du haut
+        x = x0
+        for y in range(0, r.randrange(7, 13)):
+            point(img, x, y, rgb("#6b4a38"))
+            x += r.choice([-1, 0, 0, 1])
+    for _ in range(62):                                                      # touffu, plus clair vers le bas
+        cx, cy = r.randrange(0, 16), int(14 * r.random() ** 1.5)
+        c, k = r.choice([("#f6cdb8", "#ffe9dc"), ("#ffe9dc", "#ffffff"), ("#f2b8b0", "#f9d4c8")])
+        for dx, dy in ((0, -1), (-1, 0), (1, 0), (0, 1)):
+            point(img, cx + dx, cy + dy, rgb(k if dy < 0 or dx < 0 else c))
+        point(img, cx, cy, rgb("#e07a8c"))
+    return img
+
+
+def lierre():
+    r = random.Random(131)
+    img = image()
+    for x0 in range(1, 16, 3):                                               # des brins de longueurs differentes
+        x, longueur = x0, r.randrange(8, 17)
+        for y in range(longueur):
+            point(img, x, y, rgb("#5a7a28"))
+            if y % 2 == r.randrange(2):
+                dx = r.choice([-1, 1])
+                c = r.choice(["#7a9a36", "#8fae42", "#6c8a2e", "#9db441"])
+                point(img, x + dx, y, rgb(c))
+                point(img, x + dx, y + 1, rgb(c))
+                point(img, x + 2 * dx, y + 1, rgb(c))
+            if r.random() < 0.18:
+                x += r.choice([-1, 1])
+    return img
+
+
+def racines():
+    r = random.Random(132)
+    img = image()
+    for x0, longueur in ((2, 16), (5, 10), (8, 16), (11, 13), (14, 8), (7, 6)):
+        x = x0
+        for y in range(longueur):
+            c = r.choice(["#5a4632", "#4a3a2a", "#3b3a3d", "#6a543c"])
+            point(img, x, y, rgb(c))
+            if y < longueur * 0.45:
+                point(img, x + 1, y, rgb("#3b3029"))
+            if r.random() < 0.3:
+                x += r.choice([-1, 1])
+            if r.random() < 0.12:
+                point(img, x + r.choice([-2, 2]), y, rgb("#4a3a2a"))
+    return img
+
+
+def textures():
+    t = {"pierre_blonde": pierre_blonde(), "colonne_cote": colonne_cote(), "colonne_bout": colonne_bout(), "pierre_blanche": pierre_blanche(),
+         "carreaux_bassin": carreaux_bassin(), "enduit_ciel": enduit_ciel(), "lum_dalle": dalle_lumineuse(), "plafond_lames": plafond_lames(),
+         "nuage": nuage(), "lum_coeur": lum_coeur(), "verre_corps": verre(), "main_courante": main_courante(),
+         "toile_corail": toile("#e8798c", "#d4637a", "#f6a4b2", 113), "toile_blanche": toile("#f6f1e8", "#e6dfd2", "#d8cfbe", 114),
+         "bois": bois(), "cerisier": cerisier(), "lierre": lierre(), "racines": racines()}
+    for i, (nom, (verts, fleurs)) in enumerate(PARTERRES.items()):
+        t[f"massif_{nom}"] = massif(120 + i, verts, fleurs, 5)
+        t[f"corolles_{nom}"] = corolles(fleurs)
+    for nom in ("bronze", "cuivre", "fer", "vertdegris"):                    # les textures des bouches a vent, deja dans le mod : memes octets
+        t[nom] = (TEXTURES_MOD / f"{nom}.png").read_bytes()
+    return t
+
+
+# ------------------------------------------------------------------------------------------------ les modeles
+FACES = {"north": (0, 1, True), "south": (0, 1, False), "east": (2, 1, True), "west": (2, 1, False), "up": (0, 2, False), "down": (0, 2, False)}
+
+
+class Modele:
+    def __init__(self, nom):
+        self.nom, self.cubes = nom, []
+
+    def cube(self, nom, de, a, tex, axe=None, angle=0, origine=None, faces=None, etire=False):
+        """`faces` : {face: (texture, uv) ou texture} ; sans lui, les six faces prennent `tex`, decoupee a la taille du cube."""
+        assert all(-16 <= v <= 32 for v in (*de, *a)), (self.nom, nom, de, a)
+        assert all(de[i] <= a[i] for i in range(3)), (self.nom, nom, de, a)
+        assert angle in (-45, -22.5, 0, 22.5, 45), (self.nom, nom, angle)
+        rot = [0, 0, 0]
+        if axe:
+            rot["xyz".index(axe)] = angle
+        complet = {}
+        for face, spec in (faces or {f: tex for f in FACES}).items():
+            t, uv = spec if isinstance(spec, tuple) else (spec, None)
+            if uv is None:
+                iu, iv, miroir = FACES[face]
+                lu, lv = min(16, a[iu] - de[iu]), min(16, a[iv] - de[iv])
+                u = (16 - a[iu]) if miroir else de[iu]
+                v = (16 - a[iv]) if iv == 1 else de[iv]
+                u, v = min(max(u, 0), 16 - lu), min(max(v, 0), 16 - lv)
+                uv = [u, v, u + lu, v + lv]
+            complet[face] = (t, list(uv))
+        self.cubes.append({"nom": nom, "de": list(de), "a": list(a), "faces": complet, "rot": rot, "etire": etire,
+                           "orig": list(origine) if origine else [(de[i] + a[i]) / 2 for i in range(3)]})
+        return self
+
+    def plan_croise(self, tex, haut=16):
+        """Deux plans en croix (comme une fleur de Minecraft)."""
+        for nom, angle in (("croix_a", 45), ("croix_b", -45)):
+            self.cube(nom, (0.8, 0, 8), (15.2, haut, 8), tex, "y", angle, (8, 8, 8),
+                      faces={f: (tex, [0, 16 - haut, 16, 16]) for f in ("north", "south")}, etire=True)
+        return self
+
+    def donnees(self, tex):
+        noms = []
+        for c in self.cubes:
+            for t, _ in c["faces"].values():
+                if t not in noms:
+                    noms.append(t)
+        elements = []
+        for i, c in enumerate(self.cubes):
+            elements.append({"name": c["nom"], "box_uv": False, "rescale": c["etire"], "locked": False, "from": c["de"], "to": c["a"], "autouv": 0,
+                             "color": i % 8, "origin": c["orig"], "rotation": c["rot"],
+                             "faces": {f: {"uv": uv, "texture": noms.index(t)} for f, (t, uv) in c["faces"].items()}, "type": "cube",
+                             "uuid": str(uuid.uuid5(GRAINE, f"{self.nom}/{i}/{c['nom']}"))})
+        images = []
+        for i, n in enumerate(noms):
+            octets = tex[n]
+            if not isinstance(octets, bytes):
+                b = io.BytesIO()
+                octets.save(b, "PNG")
+                octets = b.getvalue()
+            images.append({"path": "", "name": n + ".png", "folder": "block/souffles", "namespace": "donjon", "id": str(i), "width": 16, "height": 16,
+                           "uv_width": 16, "uv_height": 16, "particle": i == 0, "render_mode": "emissive" if n.startswith("lum_") else "default",
+                           "visible": True, "internal": True, "saved": True, "uuid": str(uuid.uuid5(GRAINE, f"{self.nom}/tex/{n}")),
+                           "source": "data:image/png;base64," + base64.b64encode(octets).decode()})
+        return {"meta": {"format_version": "4.10", "model_format": "java_block", "box_uv": False}, "name": self.nom, "parent": "",
+                "ambientocclusion": True, "front_gui_light": False, "visible_box": [1, 1, 0], "resolution": {"width": 16, "height": 16},
+                "elements": elements, "outliner": [e["uuid"] for e in elements], "textures": images}
+
+
+def plein(nom, tex):
+    return Modele(nom).cube("bloc", (0, 0, 0), (16, 16, 16), tex)
+
+
+def colonne():
+    cote, bout = "colonne_cote", "colonne_bout"
+    return Modele("colonne_blonde").cube("fut", (2, 0, 2), (14, 16, 14), cote,
+                                         faces={"north": cote, "south": cote, "east": cote, "west": cote, "up": bout, "down": bout})
+
+
+def arc(cote):
+    """Une moitie d'arc en ogive : la retombee d'un cote, la courbe qui monte vers l'autre."""
+    m = Modele(f"arc_blond_{cote}")
+    marches = [(0, 3, 0), (3, 5, 5), (5, 8, 8.5), (8, 11, 11), (11, 16, 13)]          # (x0, x1, dessous de la courbe)
+    for i, (x0, x1, bas) in enumerate(marches):
+        if cote == "droite":
+            x0, x1 = 16 - x1, 16 - x0
+        m.cube(f"claveau{i}", (x0, bas, 4), (x1, 16, 12), "pierre_blonde")
+        m.cube(f"nervure{i}", (x0, bas, 3), (x1, min(16, bas + 1.5), 13), "colonne_cote")
+    return m
+
+
+def dalle():
+    return Modele("margelle_blanche").cube("margelle", (0, 0, 0), (16, 8, 16), "pierre_blanche")
+
+
+def garde_poteau():
+    return (Modele("garde_corps_poteau").cube("montant", (7, 0, 7), (9, 14, 9), "main_courante")
+            .cube("pomme", (6.5, 14, 6.5), (9.5, 16, 9.5), "main_courante"))
+
+
+def garde_pan(nom="garde_corps_pan", jusqua=7):
+    return (Modele(nom).cube("vitre", (7.5, 1.5, 0), (8.5, 14, jusqua), "verre_corps", faces={"east": "verre_corps", "west": "verre_corps"})
+            .cube("socle", (7, 0, 0), (9, 1.5, jusqua), "main_courante").cube("lisse", (6.75, 14, 0), (9.25, 15.5, jusqua), "main_courante"))
+
+
+def garde_objet():
+    return garde_pan("garde_corps_objet", 16)
+
+
+def parterre(couleur, version):
+    """Une touffe : deux plans en croix et des corolles a plat a differentes hauteurs."""
+    r = random.Random(f"{couleur}{version}")
+    m = Modele(f"parterre_{couleur}_{version}").plan_croise(f"massif_{couleur}", 13 if version == "a" else 11)
+    cases = [(0, 0), (8, 0), (0, 8), (8, 8)]
+    places = [(0.5, 1), (8.5, 0.5), (4.5, 5.5), (0, 9.5), (9, 8.5), (5, 10.5)]
+    for i, (x, z) in enumerate(places):
+        h = r.choice([5, 6.5, 8, 9.5]) + (0 if version == "a" else -1.5) + i * 0.05
+        u, v = cases[(i + (version == "b")) % 4]
+        m.cube(f"corolle{i}", (x, h, z), (x + 5.5, h, z + 5.5), f"corolles_{couleur}",
+               faces={f: (f"corolles_{couleur}", [u, v, u + 8, v + 8]) for f in ("up", "down")})
+        m.cube(f"tige{i}", (x + 2.75, 0, z + 2.75), (x + 2.75, h, z + 2.75), f"massif_{couleur}", faces={})
+    m.cubes = [c for c in m.cubes if c["faces"]]
+    return m
+
+
+def pendant(nom, tex):
+    return Modele(nom).plan_croise(tex, 16)
+
+
+def manche_a_air(force):
+    m = Modele(f"manche_a_air_{force}")
+    m.cube("pied", (5, 0, 5), (11, 1.5, 11), "pierre_blanche").cube("mat", (7.2, 1.5, 7.2), (8.8, 22, 8.8), "fer")
+    m.cube("cerceau", (8.8, 15.5, 5), (9.8, 22.5, 11), "bronze")
+    couleurs = ["toile_corail", "toile_blanche", "toile_corail", "toile_blanche"]
+    if force == "molle":
+        for k, c in enumerate(couleurs):
+            r = 3 - k * 0.5
+            m.cube(f"pan{k}", (10 - r * 0.4, 15.5 - 4 * (k + 1), 8 - r), (10 + r * 0.9, 15.5 - 4 * k, 8 + r), c)
+        m.cube("col", (9.2, 15.5, 5), (13, 21.5, 11), "toile_corail")
+    else:
+        angle = 0 if force == "tendue" else -22.5
+        for k, c in enumerate(couleurs):
+            r = 3.2 - k * 0.55
+            m.cube(f"pan{k}", (9.8 + k * 5.4, 19 - r, 8 - r), (9.8 + (k + 1) * 5.4, 19 + r, 8 + r), c, "z", angle, (9.3, 19, 8))
+    return m
+
+
+def miroir_x(m, nom):
+    r = Modele(nom)
+    for c in m.cubes:
+        faces = {{"east": "west", "west": "east"}.get(f, f): v for f, v in c["faces"].items()}
+        r.cubes.append(dict(c, de=[16 - c["a"][0], c["de"][1], c["de"][2]], a=[16 - c["de"][0], c["a"][1], c["a"][2]], faces=faces,
+                            rot=[c["rot"][0], -c["rot"][1], -c["rot"][2]], orig=[16 - c["orig"][0], c["orig"][1], c["orig"][2]]))
+    return r
+
+
+def levier_girouette(cote):
+    m = Modele(f"levier_girouette_{cote}")
+    m.cube("socle", (2, 0, 2), (14, 2, 14), "pierre_blanche").cube("platine", (4, 2, 4), (12, 3, 12), "vertdegris")
+    m.cube("mat", (7, 3, 7), (9, 8, 9), "fer").cube("pivot", (6, 8, 6), (10, 10.5, 10), "bronze")
+    m.cube("manche", (7.25, 10, 7.25), (8.75, 19, 8.75), "bois", "z", 45, (8, 9.5, 8))
+    m.cube("pommeau", (6.5, 18, 6.5), (9.5, 21, 9.5), "toile_corail", "z", 45, (8, 9.5, 8))
+    m.cube("fleche", (-1, 8.8, 5), (18, 9.8, 6), "cuivre")
+    m.cube("pointe_h", (13.8, 8.8, 4.9), (18.2, 10, 6.1), "cuivre", "z", -45, (18, 9.3, 5.5))
+    m.cube("pointe_b", (13.8, 8.6, 4.95), (18.2, 9.8, 6.05), "cuivre", "z", 45, (18, 9.3, 5.5))
+    m.cube("empennage", (-3, 6.8, 5.2), (1.5, 11.8, 5.8), "toile_blanche")
+    return m if cote == "gauche" else miroir_x(m, f"levier_girouette_{cote}")
+
+
+def modeles():
+    liste = [plein("pierre_blonde", "pierre_blonde"), plein("enduit_ciel", "enduit_ciel"), plein("carreaux_bassin", "carreaux_bassin"),
+             plein("dalle_lumineuse", "lum_dalle"), plein("plafond_lames", "plafond_lames"), plein("nuage", "nuage"), plein("coeur_bleu", "lum_coeur"),
+             colonne(), arc("gauche"), arc("droite"), dalle(), garde_poteau(), garde_pan(), garde_objet(),
+             *[parterre(c, v) for c in PARTERRES for v in "ab"],
+             pendant("cerisier_grappe", "cerisier"), pendant("lierre_rideau", "lierre"), pendant("racines_pendantes", "racines"),
+             *[manche_a_air(f) for f in ("molle", "demi", "tendue")], levier_girouette("gauche"), levier_girouette("droite")]
+    return {m.nom: m for m in liste}
+
+
+def main():
+    refaire = "--refaire" in sys.argv[1:]
+    MODELES.mkdir(parents=True, exist_ok=True)
+    tex = textures()
+    ecrits = gardes = 0
+    for nom, m in modeles().items():
+        chemin = MODELES / f"{nom}.bbmodel"
+        if chemin.exists() and not refaire:
+            gardes += 1
+            continue
+        chemin.write_text(json.dumps(m.donnees(tex), indent=1), encoding="utf-8")
+        ecrits += 1
+    print(f"{ecrits} modele(s) ecrit(s), {gardes} garde(s) tel(s) quel(s) dans {MODELES}")
+
+
+if __name__ == "__main__":
+    main()

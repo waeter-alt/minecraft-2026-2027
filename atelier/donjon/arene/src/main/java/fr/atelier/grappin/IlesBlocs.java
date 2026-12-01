@@ -1,0 +1,77 @@
+// [claude-build] Les blocs des iles de la Tour des Souffles (donjon 3) : le decor d'apres les images de reference, la manche a air (le
+// temoin d'un courant) et le levier-girouette. Textures et modeles : atelier/scripts/souffles_blocs.py (.bbmodel dans
+// atelier/modeles/souffles), exportes par souffles_modeles.sh ; blockstates, objets et noms : souffles_ressources.py.
+package fr.atelier.grappin;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.HalfTransparentBlock;
+import net.minecraft.world.level.block.IronBarsBlock;
+import net.minecraft.world.level.block.LeverBlock;
+import net.minecraft.world.level.block.SlabBlock;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.level.material.PushReaction;
+import net.neoforged.neoforge.registries.DeferredBlock;
+import net.neoforged.neoforge.registries.DeferredItem;
+
+public final class IlesBlocs {
+    private IlesBlocs() {
+    }
+
+    public static final List<DeferredItem<BlockItem>> BLOCS_OBJETS = new ArrayList<>();
+
+    private static <B extends Block> DeferredBlock<B> inscrire(String nom, java.util.function.Supplier<B> bloc) {
+        DeferredBlock<B> inscrit = Grappin.BLOCS.register(nom, bloc);
+        BLOCS_OBJETS.add(Grappin.ITEMS.registerSimpleBlockItem(nom, inscrit));
+        return inscrit;
+    }
+
+    private static BlockBehaviour.Properties pierre(MapColor couleur) {
+        return BlockBehaviour.Properties.of().mapColor(couleur).strength(1.5F, 6.0F).sound(SoundType.STONE);
+    }
+
+    /** Une touffe sans collision, qu'on arrache d'un coup. */
+    private static BlockBehaviour.Properties plante(MapColor couleur, SoundType son) {
+        return BlockBehaviour.Properties.of().mapColor(couleur).noCollission().noOcclusion().instabreak().sound(son)
+                .pushReaction(PushReaction.DESTROY);
+    }
+
+    static {
+        inscrire("pierre_blonde", () -> new Block(pierre(MapColor.SAND)));
+        inscrire("colonne_blonde", () -> new ColonneBlonde(pierre(MapColor.SAND).noOcclusion()));
+        inscrire("arc_blond", () -> new ArcBlond(pierre(MapColor.SAND).noOcclusion()));
+        inscrire("margelle_blanche", () -> new SlabBlock(pierre(MapColor.QUARTZ)));
+        inscrire("carreaux_bassin", () -> new Block(pierre(MapColor.COLOR_LIGHT_BLUE)));
+        inscrire("enduit_ciel", () -> new Block(pierre(MapColor.COLOR_LIGHT_BLUE)));
+        inscrire("dalle_lumineuse", () -> new Block(pierre(MapColor.SNOW).lightLevel(etat -> 15)));
+        inscrire("plafond_lames", () -> new net.minecraft.world.level.block.RotatedPillarBlock(pierre(MapColor.STONE)));
+        inscrire("coeur_bleu", () -> new Block(pierre(MapColor.COLOR_CYAN).sound(SoundType.AMETHYST).lightLevel(etat -> 15)));
+        // le nuage ne porte personne : on passe au travers (le donjon rattrape les chutes)
+        inscrire("nuage", () -> new HalfTransparentBlock(BlockBehaviour.Properties.of().mapColor(MapColor.SNOW).strength(0.2F).sound(SoundType.WOOL)
+                .noCollission().noOcclusion().isViewBlocking((etat, niveau, pos) -> false).isSuffocating((etat, niveau, pos) -> false)) {
+        });
+        inscrire("garde_corps", () -> new IronBarsBlock(BlockBehaviour.Properties.of().mapColor(MapColor.QUARTZ).strength(0.5F).sound(SoundType.GLASS)
+                .noOcclusion()) {
+        });
+        for (String couleur : List.of("mauve", "rose_bleu", "pastel", "flamboyant")) {
+            inscrire("parterre_" + couleur, () -> new PlanteDecor(plante(MapColor.PLANT, SoundType.GRASS).offsetType(BlockBehaviour.OffsetType.XZ),
+                    Block.box(2, 0, 2, 14, 10, 14)));
+        }
+        inscrire("cerisier_grappe", () -> new PlanteDecor(plante(MapColor.COLOR_PINK, SoundType.CHERRY_LEAVES), Block.box(1, 2, 1, 15, 16, 15)));
+        inscrire("lierre_rideau", () -> new PlanteDecor(plante(MapColor.PLANT, SoundType.VINE), Block.box(2, 0, 2, 14, 16, 14)));
+        inscrire("racines_pendantes", () -> new PlanteDecor(plante(MapColor.DIRT, SoundType.HANGING_ROOTS), Block.box(2, 0, 2, 14, 16, 14)));
+        inscrire("manche_a_air", () -> new MancheAAir(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_PINK).noOcclusion()
+                .strength(-1.0F, 3600000.0F).sound(SoundType.WOOL).pushReaction(PushReaction.BLOCK)));
+        inscrire("levier_girouette", () -> new LevierGirouette(BlockBehaviour.Properties.of().noCollission().noOcclusion().strength(0.5F)
+                .sound(SoundType.COPPER).pushReaction(PushReaction.DESTROY)));
+    }
+
+    /** Charge la classe (donc les inscriptions ci-dessus) avant que les registres du mod soient branches. */
+    static void charger() {
+    }
+}

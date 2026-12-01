@@ -1,0 +1,111 @@
+# [claude-build]
+"""
+souffles_ressources.py - les fichiers du mod qui accompagnent les modeles des iles (souffles_blocs.py) : blockstates, modeles d'objets,
+butins, noms (fr et en) et outil de minage. Tout est reecrit a chaque lancement (rien ne s'y retouche a la main).
+    python atelier/scripts/souffles_ressources.py
+"""
+import json
+from pathlib import Path
+
+RACINE = Path(__file__).resolve().parents[1] / "donjon/arene/src/main/resources"
+ASSETS, DATA = RACINE / "assets/donjon", RACINE / "data/donjon"
+FACADES = ("north", "east", "south", "west")                                   # un quart de tour de plus a chaque fois
+COULEURS = ("mauve", "rose_bleu", "pastel", "flamboyant")
+PENDANTS = {"cerisier_grappe": "cerisier", "lierre_rideau": "lierre", "racines_pendantes": "racines"}
+
+NOMS = {
+    "pierre_blonde": ("Pierre blonde", "Golden Stone"), "colonne_blonde": ("Colonne de pierre blonde", "Golden Stone Column"),
+    "arc_blond": ("Arc de pierre blonde", "Golden Stone Arch"), "margelle_blanche": ("Margelle blanche", "White Coping"),
+    "carreaux_bassin": ("Carreaux de bassin", "Pool Tiles"), "enduit_ciel": ("Enduit bleu ciel", "Sky Blue Plaster"),
+    "dalle_lumineuse": ("Dalle lumineuse", "Light Panel"), "plafond_lames": ("Plafond à lames", "Slatted Ceiling"),
+    "nuage": ("Nuage", "Cloud"), "coeur_bleu": ("Cœur bleu", "Blue Core"), "garde_corps": ("Garde-corps de verre", "Glass Railing"),
+    "parterre_mauve": ("Parterre d'asters mauves", "Mauve Flower Bed"), "parterre_rose_bleu": ("Parterre rose et bleu", "Pink and Blue Flower Bed"),
+    "parterre_pastel": ("Parterre pastel", "Pastel Flower Bed"), "parterre_flamboyant": ("Parterre flamboyant", "Blazing Flower Bed"),
+    "cerisier_grappe": ("Grappe de fleurs de cerisier", "Cherry Blossom Cluster"), "lierre_rideau": ("Rideau de lierre", "Ivy Curtain"),
+    "racines_pendantes": ("Longues racines pendantes", "Long Hanging Roots"), "manche_a_air": ("Manche à air", "Windsock"),
+    "levier_girouette": ("Levier-girouette", "Weathervane Lever"),
+}
+OBJET = {"arc_blond": "arc_blond_gauche", "garde_corps": "garde_corps_objet", "manche_a_air": "manche_a_air_demi_objet",
+         "levier_girouette": "levier_girouette_gauche_objet"}
+PIOCHE = ("pierre_blonde", "colonne_blonde", "arc_blond", "margelle_blanche", "carreaux_bassin", "enduit_ciel", "dalle_lumineuse",
+          "plafond_lames", "coeur_bleu")
+
+
+def ecrire(chemin, contenu):
+    chemin.parent.mkdir(parents=True, exist_ok=True)
+    chemin.write_text(json.dumps(contenu, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def m(nom, x=0, y=0):
+    d = {"model": f"donjon:block/souffles/{nom}"}
+    if x:
+        d["x"] = x
+    if y % 360:
+        d["y"] = y % 360
+    return d
+
+
+def blockstates():
+    e = {n: {"variants": {"": m(n)}} for n in ("pierre_blonde", "carreaux_bassin", "enduit_ciel", "dalle_lumineuse", "nuage", "coeur_bleu")}
+    e["plafond_lames"] = {"variants": {"axis=x": m("plafond_lames"), "axis=y": m("plafond_lames", x=90), "axis=z": m("plafond_lames", y=90)}}
+    e["colonne_blonde"] = {"variants": {"axis=y": m("colonne_blonde"), "axis=z": m("colonne_blonde", x=90),
+                                        "axis=x": m("colonne_blonde", x=90, y=90)}}
+    e["arc_blond"] = {"variants": {f"cote={c},facing={f}": m(f"arc_blond_{c}", y=90 * i)
+                                   for c in ("gauche", "droite") for i, f in enumerate(FACADES)}}
+    e["margelle_blanche"] = {"variants": {"type=bottom": m("margelle_blanche"), "type=top": m("margelle_blanche_haut"),
+                                          "type=double": m("margelle_blanche_double")}}
+    e["garde_corps"] = {"multipart": [{"apply": m("garde_corps_poteau")},
+                                      *[{"when": {f: "true"}, "apply": m("garde_corps_pan", y=90 * i)} for i, f in enumerate(FACADES)]]}
+    for c in COULEURS:                                                          # une touffe au hasard parmi deux, tournee au hasard
+        e[f"parterre_{c}"] = {"variants": {"": [m(f"parterre_{c}_{'ab'[i % 2]}", y=90 * i) for i in range(4)]}}
+    for n in PENDANTS:
+        e[n] = {"variants": {"": [m(n), m(n, y=90)]}}
+    e["manche_a_air"] = {"variants": {f"facing={f},force={force}": m(f"manche_a_air_{etat}", y=90 * (i - 1))
+                                      for i, f in enumerate(FACADES) for force, etat in enumerate(("molle", "demi", "tendue"))}}
+    # comme le levier du jeu : au sol, au mur, au plafond
+    angles = {"floor": (0, {"north": 0, "east": 90, "south": 180, "west": 270}),
+              "wall": (90, {"north": 0, "east": 90, "south": 180, "west": 270}),
+              "ceiling": (180, {"north": 180, "east": 270, "south": 0, "west": 90})}
+    e["levier_girouette"] = {"variants": {
+        f"face={face},facing={f},powered={'true' if p else 'false'}": m(f"levier_girouette_{'droite' if p else 'gauche'}", x=x, y=ys[f])
+        for face, (x, ys) in angles.items() for f in FACADES for p in (False, True)}}
+    return e
+
+
+def modele_objet(nom):
+    plat = None
+    if nom.startswith("parterre_"):
+        plat = f"massif_{nom[len('parterre_'):]}"
+    elif nom in PENDANTS:
+        plat = PENDANTS[nom]
+    if plat:
+        return {"parent": "minecraft:item/generated", "textures": {"layer0": f"donjon:block/souffles/{plat}"}}
+    return {"parent": f"donjon:block/souffles/{OBJET.get(nom, nom)}"}
+
+
+def butin(nom):
+    return {"type": "minecraft:block", "pools": [{"rolls": 1, "entries": [{"type": "minecraft:item", "name": f"donjon:{nom}"}],
+                                                  "conditions": [{"condition": "minecraft:survives_explosion"}]}]}
+
+
+def main():
+    etats = blockstates()
+    assert sorted(etats) == sorted(NOMS), set(etats) ^ set(NOMS)
+    for nom, etat in etats.items():
+        ecrire(ASSETS / "blockstates" / f"{nom}.json", etat)
+        ecrire(ASSETS / "models/item" / f"{nom}.json", modele_objet(nom))
+        ecrire(DATA / "loot_table/blocks" / f"{nom}.json", butin(nom))
+    for langue, i in (("fr_fr", 0), ("en_us", 1)):
+        chemin = ASSETS / "lang" / f"{langue}.json"
+        textes = json.loads(chemin.read_text(encoding="utf-8"))
+        textes.update({f"block.donjon.{n}": v[i] for n, v in NOMS.items()})
+        ecrire(chemin, textes)
+    pioche = RACINE / "data/minecraft/tags/block/mineable/pickaxe.json"
+    t = json.loads(pioche.read_text(encoding="utf-8"))
+    t["values"] += [f"donjon:{n}" for n in PIOCHE if f"donjon:{n}" not in t["values"]]
+    ecrire(pioche, t)
+    print(f"{len(etats)} blocs : blockstates, objets, butins, noms")
+
+
+if __name__ == "__main__":
+    main()
