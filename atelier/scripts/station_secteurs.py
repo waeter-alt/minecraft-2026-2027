@@ -441,6 +441,7 @@ def construire():
     poser("station_c", coffre_c, S("chest", facing="west", type="single", waterlogged=False))
     infos["c"] = {"puits": (cx, cz), "rayon": R_PUITS_C, "tartres": tartres, "pales": pales, "sable": sable_c, "centre_tartre": ((TARTRE_C[0] + TARTRE_C[1]) // 2, 0, (TARTRE_C[2] + TARTRE_C[3]) // 2),
                   "grilles": GRILLES_C, "eau": EAU_C, "salle": SALLE_C, "grille_salle": grille_salle, "levier": levier_c, "pompe": pompe_c, "coffre": coffre_c,
+                  "coffres_boss": [(int(cx) + 3, GRILLES_C[0] + 1, int(cz) + d) for d in (-2, 0, 2)],     # apparaissent a la mort du Scaphandrier, a l'oppose de la trappe
                   "vagues": {1: [(112, 54, 40), (128, 54, 28), (126, 54, 44), (114, 56, 26)], 2: [(112, 68, 40), (128, 68, 28), (126, 70, 44), (114, 70, 26)],
                              3: [(112, 79, 40), (128, 79, 28), (126, 79, 44), (114, 79, 26)]}, "rotor": (126, 70, 34), "valves1": valves1, "rotor_cristaux": rotor_cristaux, "colonnes_rotor": colonnes_rotor}
 
@@ -574,7 +575,8 @@ def construire():
         poser("station_reservoir", p, S("waxed_copper_grate", waterlogged=False))
     infos["r"] = {"centre": CUVE, "rayon": R_RES, "y": RES_Y, "arrivee": (int(CUVE[0]), 20, int(CUVE[1])), "boss": (int(CUVE[0]) + 10, 12, int(CUVE[1]) - 10), "exutoire": exutoire,
                   "grille_puits": grille_puits, "sable": sable_r, "coffre": coffre_r, "lac": (120, sy0, (sz0 + sz1) // 2), "salle_sortie": SALLE_SORTIE,
-                  "dalle_sortie": dalle_sortie, "coffre_sortie": coffre_sortie, "bondes_fond": bondes_fond, "cristaux": cristaux}
+                  "dalle_sortie": dalle_sortie, "coffre_sortie": coffre_sortie, "bondes_fond": bondes_fond, "cristaux": cristaux,
+                  "coffres_boss": [(int(round(CUVE[0] + 6 * math.sin(math.radians(a)))), 1, int(round(CUVE[1] - 6 * math.cos(math.radians(a))))) for a in range(0, 360, 60)]}     # a la mort du Leviathan
 
     # la lumiere dans les grands volumes : des blocs de lumiere invisibles, un tous les 6 blocs dans les trois sens (aucun point a plus de 9 pas d'une source)
     for nom, cases in parts.items():

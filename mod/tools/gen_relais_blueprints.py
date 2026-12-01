@@ -8,11 +8,15 @@ The building is a caravan relay, vanilla blocks only (the pack is shared by ever
   1  covered stall with a counter and stock
   2  closed hall with a striped awning, plus an open stable under the same roof
   3  two-storey hall with shutters, hanging sign, hay and barrels, bigger stable
-  4  the same hall behind a walled yard: gate with a gold plaque, wagon, trough, lanterns
-  5  caravanserai: long two-storey hall, gatehouse with banners and gold sign, warehouse, stable arcade, paved court with a well
+  4  the same hall with a walled yard behind it: cart gate with a gold plaque, wagon, trough, lanterns
+  5  caravanserai: long two-storey hall on the street, a paved court with a well behind it, warehouse, stable arcade,
+     cart gatehouse with banners and gold sign in the back wall
 Everything is described in coordinates relative to the hut (x east, y up, z south). The hut stays at the origin on
-every level, the door is on the north face (z < 0), the floor is y=0 and the hut sits at y=1. The hut is always
-inside the hall, a few blocks behind the entrance.
+every level, the floor is y=0 and the hut sits at y=1, three blocks behind the door.
+Street side (playtest 2026-11-29, point 5b): the door is on the north façade line z=-3 on the hut's axis at EVERY level,
+in front of it only the forecourt row z=-4 (`parvis`), which is the front edge of the shared box. A bigger level grows
+behind and to the sides, never in front: a road lined up with the door stays lined up after an upgrade.
+check_blueprints.entrance() / same_entrance() enforce it before anything is written.
 
 Layout of a .blueprint: gzip NBT; `blocks` packs two palette indices per int, ordered y, then z, then x.
 The hut block sits at `primary_offset`; its block entity tells MineColonies which building it is and the box to build.
@@ -193,6 +197,56 @@ def apron(g, x0, x1, z0, z1, y=0):
                 g.put(x, y, z, M + ('gravel' if h < 3 else 'cobblestone' if h < 5 else 'stone_bricks'))
 
 
+def parvis(g, z, x0, x1):
+    """The forecourt row at the front edge of the box, in front of the door: the player's road joins it without a gap."""
+    for x in range(x0, x1 + 1):
+        g.put(x, 0, z, M + ('polished_andesite' if abs(x) < 2 else 'stone_bricks'))
+
+
+def shift(g, dz):
+    """Moves a whole level along z (blocks, and the hut-relative slots or decor of the bank and the depot)."""
+    if not dz:
+        return
+    g.d = {(x, y, z + dz): b for (x, y, z), b in g.d.items()}
+    for s in getattr(g, 'slots', ()):
+        s['z'] += dz
+    if hasattr(g, 'decor'):
+        g.decor = [(x, y, z + dz, b, p) for x, y, z, b, p in g.decor]
+
+
+_FLIP = {'north': 'south', 'south': 'north'}
+
+
+def mirror_into(g, src, c):
+    """Copies `src` into `g` mirrored front to back (z -> c - z), turning what faces north to the south and back:
+    the yard of level 4 and the court of level 5 used to be in front of the hall, they are now behind it."""
+    for (x, y, z), (name, props) in src.d.items():
+        p = dict(props)
+        if p.get('facing') in _FLIP:
+            p['facing'] = _FLIP[p['facing']]
+        if 'hinge' in p:
+            p['hinge'] = 'right' if p['hinge'] == 'left' else 'left'
+        if 'north' in p and 'south' in p:
+            p['north'], p['south'] = p['south'], p['north']
+        g.d[(x, y, c - z)] = (name, tuple(sorted(p.items())))
+
+
+def place_hut(g, block, label):
+    """The hut at the origin, on a cell the level left free (a level drawn elsewhere and moved must not land on it)."""
+    if g.get(0, 1, 0) is not None:
+        raise SystemExit('%s: the hut cell is taken by %s' % (label, g.get(0, 1, 0)))
+    g.put(0, 1, 0, block, facing='north')
+
+
+def assert_front(g, front, label):
+    """Nothing in front of the forecourt row: the door stays on the edge of the shared box at every level."""
+    ahead = sorted(k for k in g.d if k[2] < front)
+    if ahead:
+        raise SystemExit('%s: %d block(s) in front of the forecourt row z=%d, e.g. %s' % (label, len(ahead), front, ahead[:3]))
+    if not any(k[2] == front and k[1] == 0 for k in g.d):
+        raise SystemExit('%s: no forecourt at z=%d' % (label, front))
+
+
 def awning(g, x0, x1, z_wall, y, depth=2):
     """Striped red and white awning, falling away to the north from a wall at z_wall."""
     for x in range(x0, x1 + 1):
@@ -229,10 +283,12 @@ def stall_goods(g, x, z):
 
 
 def level1(g):
-    # ground: planks inside, stone border, a small cobbled apron
+    # Drawn one block forward of its place (SHIFT): the open front at z=-2 lands on the façade line z=-3 of every level.
+    # ground: planks inside, stone border, the forecourt on the edge, a small cobbled apron behind and around
     g.fill(-2, 2, 0, 0, -2, 4, STONE)
     g.fill(-1, 1, 0, 0, -1, 3, FLOOR)
-    apron(g, -4, 4, -4, 6)
+    parvis(g, -3, -2, 2)
+    apron(g, -4, 4, -3, 6)
     # posts and walls: closed at the back and on the sides, open at the front
     for x in (-2, 2):
         for z in (-2, 1, 4):
@@ -244,10 +300,10 @@ def level1(g):
     g.pane(0, 2, 4)
     g.beam(-2, 2, 3, -2, -2, 'x')
     g.gable('x', -2, 2, -2, 4, 4)
-    # counter and goods on the east side, entrance gap on the west
-    g.fill(1, 2, 1, 1, -2, -2, M + 'stripped_spruce_log', axis='x')
-    g.put(1, 2, -2, M + 'melon')
-    g.put(2, 2, -2, M + 'pumpkin')
+    # counter along the east side, so the whole front stays open onto the road
+    g.fill(1, 1, 1, 1, -1, 0, M + 'stripped_spruce_log', axis='z')
+    g.put(1, 2, -1, M + 'melon')
+    g.put(1, 2, 0, M + 'pumpkin')
     g.lantern(-2, 2, -2)
     # stock at the back
     g.barrel(-1, 1, 3)
@@ -261,7 +317,7 @@ def level1(g):
     g.hay(-3, 1, 0)
     g.hay(-3, 1, -1)
     g.barrel(3, 1, 3)
-    g.lamp_post(3, -3)
+    g.lamp_post(4, -3)
 
 
 def stable(g, x0, x1, z0, z1, wall_top, roof_y_unused=None):
@@ -286,9 +342,11 @@ def stable(g, x0, x1, z0, z1, wall_top, roof_y_unused=None):
 
 
 def level2(g):
-    # main hall x -4..4, z -2..4; open stable x 5..9; one continuous roof, ridge along x
+    # main hall x -4..4, z -2..4; open stable x 5..9; one continuous roof, ridge along x.
+    # Drawn one block forward like level 1 (SHIFT): the door lands on the façade line z=-3.
     g.fill(-4, 4, 0, 0, -2, 4, FLOOR)
-    apron(g, -7, 11, -7, 7)
+    parvis(g, -3, -2, 2)
+    apron(g, -7, 11, -3, 7)
     timber_hall(g, -4, 4, -2, 4, 4)
     # entrance and windows
     g.carve(-1, 1, 1, 2, -2, -2)
@@ -304,13 +362,8 @@ def level2(g):
     g.carve(4, 4, 1, 2, 1, 2)
     stable(g, 5, 9, -2, 4, 4)
     g.gable('z', -2, 4, -4, 9, 5)
-    # awning over the entrance on two posts
-    awning(g, -3, 3, -3, 3, 3)
-    for x in (-3, 3):
-        g.fence(x, 1, -5)
-        g.fence(x, 2, -5)
-    g.lantern(-2, 2, -5, True)
-    g.lantern(2, 2, -5, True)
+    # striped awning one block deep over the door: it shades the forecourt without standing in front of the box
+    awning(g, -3, 3, -2, 3, 1)
     # inside: counter, stock
     g.put(-3, 1, 0, M + 'crafting_table')
     g.barrel(-3, 1, 3)
@@ -326,13 +379,16 @@ def level2(g):
     g.barrel(-6, 1, -2)
     g.barrel(-5, 1, -2)
     g.barrel(-6, 1, 3)
-    g.lamp_post(-5, -4)
+    g.lamp_post(-5, -3)
+    g.lamp_post(5, -3)
 
 
-def hall3(g, sign):
-    """Two-storey hall x -5..5, z -3..5 with a bigger open stable x 6..10 (shared by levels 3 and 4)."""
+def hall3(g, sign, back_door=False):
+    """Two-storey hall x -5..5, z -3..5 with a bigger open stable x 6..10 (shared by levels 3 and 4).
+    The façade z=-3 is the street front of every level; level 4 opens a back door onto its yard."""
     g.fill(-5, 5, 0, 0, -3, 5, FLOOR)
-    apron(g, -9, 13, -8, 8)
+    parvis(g, -4, -2, 2)
+    apron(g, -9, 13, -4, 8)
     mid = timber_hall(g, -5, 5, -3, 5, 6, floors=2)
     # entrance, a gallery beam over it, windows with shutters on both floors
     g.carve(-1, 1, 1, 2, -3, -3)
@@ -357,14 +413,8 @@ def hall3(g, sign):
     g.carve(5, 5, 1, 2, 1, 2)
     stable(g, 6, 10, -3, 5, 6)
     g.gable('z', -3, 5, -5, 10, 7)
-    # awning on posts over the front
-    awning(g, -2, 2, -4, 3, 3)
-    for x in (-3, 3):
-        g.fence(x, 1, -6)
-        g.fence(x, 2, -6)
-        g.fence(x, 3, -6)
-    for x in (-2, 2):
-        g.lantern(x, 2, -6, True)
+    # awning over the door, one block deep (on posts it stood three blocks in front of the façade)
+    awning(g, -2, 2, -3, 3, 1)
     # stock in the hall: barrels in the back, hay bales, a counter by the door
     for z in (3, 4):
         g.barrel(-4, 1, z)
@@ -377,9 +427,12 @@ def hall3(g, sign):
     g.hay(3, 1, 4)
     g.put(-4, 1, -1, M + 'crafting_table')
     g.lantern(0, 3, 2, True)
-    for y in range(1, mid + 1):
-        g.put(0, y, 4, M + 'ladder', facing='north', waterlogged='false')
+    for y in range(1, mid + 1):  # beside the axis, which leads to the yard door on level 4
+        g.put(2, y, 4, M + 'ladder', facing='north', waterlogged='false')
     g.lantern(0, 6, 2, True)
+    if back_door:
+        g.carve(-1, 1, 1, 2, 5, 5)
+        g.beam(-1, 1, 3, 5, 5, 'x')
     # outside west: stacked goods
     g.hay(-7, 1, 0)
     g.hay(-7, 1, 1)
@@ -390,20 +443,20 @@ def hall3(g, sign):
     g.barrel(-6, 1, -2)
     g.barrel(-6, 1, 5)
     g.barrel(-7, 1, 5)
-    g.lamp_post(6, -5, 3)
+    g.lamp_post(6, -4, 3)
     # chimney through the south slope
     for y in range(6, 11):
         g.put(-3, y, 4, M + 'bricks')
     if sign:
-        # hanging sign on a post at the west front corner
+        # hanging sign on a post at the west front corner, on the forecourt row
         for y in range(1, 6):
-            g.fence(-8, y, -5)
+            g.fence(-8, y, -4)
         for x in (-7, -6, -5):
-            g.fence(x, 5, -5)
-        g.chain(-7, 4, -5)
-        g.chain(-5, 4, -5)
-        g.fill(-7, -5, 2, 3, -5, -5, TRIM)
-        g.put(-6, 3, -5, M + 'gold_block')
+            g.fence(x, 5, -4)
+        g.chain(-7, 4, -4)
+        g.chain(-5, 4, -4)
+        g.fill(-7, -5, 2, 3, -4, -4, TRIM)
+        g.put(-6, 3, -4, M + 'gold_block')
 
 
 def level3(g):
@@ -453,8 +506,17 @@ def paved(g, x0, x1, z0, z1):
 
 
 def level4(g):
-    hall3(g, False)
-    # yard in front: paved, closed by a low stone wall, a gate and corner lanterns
+    # The hall keeps the street; the walled yard goes behind it (it used to stand between the road and the door) and
+    # opens through the back door of the hall, its cart gate on the back lane.
+    hall3(g, False, back_door=True)
+    yard = Grid()
+    yard4(yard)
+    mirror_into(g, yard, 2)
+
+
+def yard4(g):
+    """The yard as it was drawn in front of the hall (z -12..-4); level4 mirrors it behind the hall (z 6..14)."""
+    # paved, closed by a low stone wall, a gate and corner lanterns
     paved(g, -9, 12, -12, -4)
     for x in range(-1, 2):
         for z in range(-12, -3):
@@ -607,23 +669,20 @@ def furnish_hall(g, X0, X1, HZ0, HZ1):
 
 
 def level5(g):
+    """Caravanserai. The long hall is the street front, its door on the façade line like every level; the court with
+    its warehouse, stable arcade and well is behind it (it used to stand between the road and the hall, behind a
+    gatehouse), entered through the back door of the hall or by the cart gate in the back wall."""
     X0, X1 = -10, 12
-    GZ = -14                     # gate wall
     HZ0, HZ1 = -3, 5             # hall
-    # ground: stone and cobble, a polished avenue from the gate to the porch with a border of stone bricks
+    # ground under and around the hall: stone and cobble, the forecourt in front of the door
     for x in range(X0 - 1, X1 + 2):
-        for z in range(GZ - 1, HZ1 + 2):
+        for z in range(HZ0 - 1, HZ1 + 1):
             h = hash2(x, z) % 11
             g.put(x, 0, z, STONE if h < 6 else M + 'cobblestone' if h < 9 else M + 'andesite')
-    paved(g, X0 + 1, X1 - 1, GZ + 1, HZ0 - 1)
-    for x in range(-2, 3):
-        for z in range(GZ - 1, HZ0 - 3):
-            g.put(x, 0, z, M + ('polished_andesite' if abs(x) < 2 else 'stone_bricks'))
+    parvis(g, HZ0 - 1, -2, 2)
     g.fill(X0, X1, 0, 0, HZ0, HZ1, FLOOR)
     # hall: two storeys, long north facade
     mid = timber_hall(g, X0, X1, HZ0, HZ1, 7, floors=2)
-    g.carve(-1, 1, 1, 3, HZ0, HZ0)
-    g.beam(-1, 1, 4, HZ0, HZ0, 'x')
     for x in (-8, -6, -4, 4, 6, 8, 10):
         for y0 in (2, 6):
             g.window(x, y0, HZ0, 2)
@@ -637,36 +696,38 @@ def level5(g):
         for x in (X0, X1):
             g.window(x, 2, z, 2)
             g.window(x, 6, z, 2)
-    # entrance wing: a projecting gabled porch with the way into the hall
-    PZ = HZ0 - 4
-    g.ring(-3, 3, PZ, HZ0, 1, 7, WALL)
-    g.ring(-3, 3, PZ, HZ0, 1, 1, STONE)
-    for x, z in ((-3, PZ), (3, PZ), (-3, HZ0), (3, HZ0)):
-        g.posts(x, z, 1, 7)
-    g.fill(-2, 2, 0, 0, PZ + 1, HZ0 - 1, STONE)
-    g.carve(-1, 1, 1, 3, PZ, PZ)
-    g.beam(-1, 1, 4, PZ, PZ, 'x')
-    g.carve(-1, 1, 1, 3, HZ0, HZ0)
-    g.beam(-1, 1, 4, HZ0, HZ0, 'x')
-    for x in (-2, 2):
-        g.window(x, 2, PZ, 2)
-    g.fill(-1, 1, 5, 5, PZ, PZ, M + 'gold_block')      # sign over the door, set into the wall
-    g.carve(-1, 1, 6, 7, PZ, PZ)
-    g.window(0, 6, PZ, 2)
-    for x in (-1, 1):
-        g.fill(x, x, 6, 7, PZ, PZ, WALL)
+    # the street door and the court door, face to face on the axis
+    for z in (HZ0, HZ1):
+        g.carve(-1, 1, 1, 3, z, z)
+        g.beam(-1, 1, 4, z, z, 'x')
+    # the street face takes what the projecting porch carried: gold sign set into the wall, a window over it, banners
+    g.fill(-1, 1, 5, 5, HZ0, HZ0, M + 'gold_block')
+    g.window(0, 6, HZ0, 2)
     g.gable('z', HZ0, HZ1, X0, X1, 8)
-    g.gable('x', -3, 3, PZ, HZ0, 8)
     for x in (-2, 2):
-        g.banner(x, 4, PZ - 1, 'north')
-    for x in (-2, 2):                                  # porch: a bench each side under a lantern
-        g.stair(x, 1, PZ + 2, 'spruce', 'east' if x < 0 else 'west')
-        g.lantern(x, 2, PZ + 2)
-    g.barrel(-2, 1, HZ0 - 1)
-    g.barrel(2, 1, HZ0 - 1)
-    furnish_hall(g, X0, X1, HZ0, HZ1)
+        g.banner(x, 4, HZ0 - 1, 'north')
     for x in (-6, 6):
         g.banner(x, 5, HZ0 - 1, 'north')
+    for x in (-5, 5):
+        g.barrel(x, 1, HZ0 - 1)
+        g.lamp_post(x + (1 if x > 0 else -1), HZ0 - 1, 2)
+    furnish_hall(g, X0, X1, HZ0, HZ1)
+    court = Grid()
+    court5(court, X0, X1, HZ0)
+    mirror_into(g, court, HZ0 + HZ1)
+
+
+def court5(g, X0, X1, HZ0):
+    """The court as it was drawn in front of the hall (z -15..-4); level5 mirrors it behind the hall (z 6..17)."""
+    GZ = -14                     # gate wall
+    for x in range(X0 - 1, X1 + 2):
+        for z in range(GZ - 1, HZ0):
+            h = hash2(x, z) % 11
+            g.put(x, 0, z, STONE if h < 6 else M + 'cobblestone' if h < 9 else M + 'andesite')
+    paved(g, X0 + 1, X1 - 1, GZ + 1, HZ0 - 1)
+    for x in range(-2, 3):
+        for z in range(GZ - 1, HZ0):
+            g.put(x, 0, z, M + ('polished_andesite' if abs(x) < 2 else 'stone_bricks'))
     # curtain wall: two blocks of stone and a parapet, closed except at the gate
     for x in range(X0, X1 + 1):
         if not -3 <= x <= 3:
@@ -680,7 +741,7 @@ def level5(g):
         tower(g, x - (0 if x == X0 else 2), GZ)
         g.posts(x, HZ0 - 1, 1, 3)
         g.lantern(x, 4, HZ0 - 1)
-    # gatehouse: lower than the hall, so the court stays visible from the road; a raised portcullis under the lintel
+    # cart gatehouse: lower than the hall, a raised portcullis under the lintel
     g.ring(-3, 3, GZ, GZ + 2, 1, 5, WALL)
     g.ring(-3, 3, GZ, GZ + 2, 1, 3, STONE)
     for x, z in ((-3, GZ), (3, GZ), (-3, GZ + 2), (3, GZ + 2)):
@@ -776,7 +837,12 @@ def level5(g):
     g.barrel(-8, 2, -12)
 
 # cells a visitor must be able to reach on top of the hut: the upper floor, the dining corner, the hearth, the warehouse, the stable
-MUST = {5: [(-8, 5, 3), (-4, 6, 1), (-7, 1, -2), (8, 1, 3), (-6, 1, -8), (9, 1, -8), (-9, 6, 3), (9, 6, 3)]}
+MUST = {5: [(-8, 5, 3), (-4, 6, 1), (-7, 1, -2), (8, 1, 3), (-6, 1, 10), (9, 1, 10), (-9, 6, 3), (9, 6, 3)]}
+
+# Street side: the hut faces north, the door is on the façade line z=-3 on its axis at every level and the forecourt row
+# z=-4 is the front edge of the shared box. Levels 1 and 2 are drawn one block forward and moved back into place.
+FRONT = -4
+SHIFT = {1: -1, 2: -1}
 
 LEVELS = {1: level1, 2: level2, 3: level3, 4: level4, 5: level5}
 
@@ -911,10 +977,20 @@ def assert_access(g, label, must=()):
         raise SystemExit('%s: the hut %s, unreachable cells: %s' % (label, 'is reachable' if ok else 'CANNOT be reached from outside', missing))
 
 
+def empty_cells(pal, sx, sy, sz, hy):
+    """Cells nothing is set in. Under the hut's level they are structurize:blocksubstitution, which the placer leaves as
+    it finds it: with air there, posing the building dug the terrain around its floor (playtest 2026-11-29, the second
+    time). Above, air on purpose: it clears trees and hillsides out of the box, as the stock huts do."""
+    layer = sx * sz
+    return [pal.get('structurize:blocksubstitution', ())] * (layer * hy) + [pal.get(M + 'air', ())] * (layer * (sy - hy))
+
+
 def build(level):
     g = Grid()
     LEVELS[level](g)
-    g.put(0, 1, 0, 'interregne:relais_commercial', facing='north')
+    shift(g, SHIFT.get(level, 0))
+    place_hut(g, 'interregne:relais_commercial', 'relais%d' % level)
+    assert_front(g, FRONT, 'relais%d' % level)
     connect(g)
     assert_access(g, 'relais%d' % level, MUST.get(level, ()))
     xs, ys, zs = [k[0] for k in g.d], [k[1] for k in g.d], [k[2] for k in g.d]
@@ -922,7 +998,7 @@ def build(level):
     sx, sy, sz = x1 - x0 + 1, y1 - y0 + 1, z1 - z0 + 1
     hx, hy, hz = -x0, -y0 + 1, -z0
     pal = Palette()
-    structure = [0] * (sx * sy * sz)
+    structure = empty_cells(pal, sx, sy, sz, hy)
     for (x, y, z), (name, props) in g.d.items():
         structure[((y - y0) * sz + (z - z0)) * sx + (x - x0)] = pal.get(name, props)
     packed = []
@@ -961,8 +1037,11 @@ def build(level):
 
 if __name__ == '__main__':
     os.makedirs(CAT, exist_ok=True)
-    for lvl in LEVELS:
-        name, root, size = build(lvl)
+    built = {lvl: build(lvl) for lvl in LEVELS}
+    for name, root, size in built.values():
         check_blueprints.require_ok(root, name)
+    check_blueprints.require_same_entrance({name: root for name, root, _ in built.values()}, 'relais')
+    for name, root, size in built.values():
         nbtlib.File(root, gzipped=True).save(os.path.join(CAT, name + '.blueprint'))
-        print('wrote', name, size)
+        print('wrote', name, size, 'door bay', check_blueprints.entrance(root)[0])
+    print('now run: python -I -X utf8 mod/tools/pad_blueprints.py commerce relais')

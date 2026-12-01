@@ -6,8 +6,9 @@ la collision, la zone protegee suivent). Les notres grandissaient avec le niveau
 a cote d'une route, et il l'avalait au niveau 4.
 
 Ce script lit relais1..5 (ou banque, depot, ...), cale chaque niveau sur la hutte (le bloc qui ne bouge pas quand on
-ameliore), calcule la boite qui contient tous les niveaux et reecrit chaque fichier dans cette boite, completee d'air.
-Il met a jour la taille, les positions des blocs a entite, les coins du batiment et le decalage de la hutte.
+ameliore), calcule la boite qui contient tous les niveaux et reecrit chaque fichier dans cette boite, completee d'air
+au-dessus du niveau de la hutte (degage arbres et talus) et de structurize:blocksubstitution en dessous : de l'air la
+creusait le terrain tout autour du batiment a la pose (playtest 2026-11-29, deuxieme fois). Il met a jour la taille, les positions des blocs a entite, les coins du batiment et le decalage de la hutte.
 On peut le relancer : le resultat ne change plus.
 
 Usage (depuis la racine du repo ; pip install nbtlib) :
@@ -22,10 +23,11 @@ import sys
 from pathlib import Path
 
 import nbtlib
-from nbtlib.tag import Int, IntArray, Short
+from nbtlib.tag import Compound, Int, IntArray, Short, String
 
 LEVELS = range(1, 6)
 HUT_ID = "minecolonies:colonybuilding"
+SUBSTITUTION = "structurize:blocksubstitution"
 ROOT = Path(__file__).resolve().parents[1] / "src" / "main" / "resources" / "blueprints" / "interregne" / "interregne"
 
 
@@ -57,6 +59,14 @@ def air_index(palette):
         if str(entry["Name"]) == "minecraft:air" and len(entry) == 1:
             return i
     raise SystemExit("palette sans air simple : a traiter a la main")
+
+
+def substitution_index(palette):
+    for i, entry in enumerate(palette):
+        if str(entry["Name"]) == SUBSTITUTION:
+            return i
+    palette.append(Compound({"Name": String(SUBSTITUTION)}))
+    return len(palette) - 1
 
 
 def load(path):
@@ -93,7 +103,8 @@ def main():
         shift = tuple(box_h[i] - hut[i] for i in range(3))
         air = air_index(f["palette"])
         flat = decode(f["blocks"], size)
-        out = [air] * (box[0] * box[1] * box[2])
+        layer = box[0] * box[2]
+        out = [substitution_index(f["palette"])] * (layer * box_h[1]) + [air] * (layer * (box[1] - box_h[1]))
         sx, sy, sz = size
         for y in range(sy):
             for z in range(sz):

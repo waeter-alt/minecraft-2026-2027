@@ -24,13 +24,12 @@ MineColonies et ses dépendances ne sont pas publiés sur Modrinth : le projet `
 | Structurize | structurize-1.0.793-1.21.1.jar | 298744 / 7214034 | GPL-3.0 |
 | BlockUI | blockui-1.0.205-1.21.1.jar | 522992 / 6646615 | GPL-3.0 |
 | Domum Ornamentum | domum-ornamentum-1.0.223-snapshot-main.jar | 527361 / 7231908 | GPL-3.0 |
-| Multi-Piston | multipiston-1.2.58-1.21.1.jar | 303278 / 7097877 | à vérifier (dépôt `ldtteam/multi-piston` introuvable) |
 | TownTalk | towntalk-1.2.0.jar | 900364 / 5653504 | non déclarée (`NOASSERTION`) |
 
 **Risque :** packwiz-installer télécharge ces fichiers via l'API CurseForge. Si l'auteur a désactivé la « distribution tierce » d'un fichier, l'installeur affiche une fenêtre « téléchargement manuel requis », ce qui casse le zéro-config.
 Le drapeau n'est pas lisible sans clé d'API CurseForge, donc **il n'a pas été vérifié**. Ces mods figurent dans de nombreux modpacks tiers, ce qui laisse penser que la distribution est autorisée, mais rien n'est garanti.
 
-**Action :** au premier lancement de test (README, étape 5), vérifier que ces 6 mods s'installent sans fenêtre manuelle. En cas de blocage :
+**Action :** au premier lancement de test (README, étape 5), vérifier que ces 5 mods s'installent sans fenêtre manuelle. En cas de blocage :
 
 - **MineColonies, Structurize, BlockUI, Domum Ornamentum** (GPL-3.0) : on peut les redistribuer nous-mêmes, à condition de pointer vers le code source (github.com/ldtteam). Avec le jar 2025 sous la main :
   ```powershell
@@ -38,7 +37,6 @@ Le drapeau n'est pas lisible sans clé d'API CurseForge, donc **il n'a pas été
       -Jar "C:\...\KODISTAN - L' Artefact du Chaos\mods\minecolonies-1.1.1041-1.21.1.jar"
   ```
   Le script remplace `mods/minecolonies.pw.toml` par une entrée « URL directe » vers `files/` sur notre hébergement, puis rafraîchit l'index.
-- **Multi-Piston :** même procédure, après avoir vérifié sa licence (fichier LICENSE dans le jar ou page CurseForge).
 - **TownTalk :** voix des citoyens MineColonies, 52 Mo, purement cosmétique. La licence n'est pas claire, donc on ne l'auto-héberge pas. Si elle bloque, on la **retire** : `packwiz remove towntalk`, puis on enlève `"mod/towntalk:respack"` de `prism-instance/minecraft/options.txt`. Aucun remplacement n'est nécessaire.
 
 ## 2. Même version sur Modrinth, mais pas le même fichier
@@ -61,6 +59,6 @@ Ces jars 2025 venaient de CurseForge. Modrinth publie **la même version**, avec
 ## 4. Côtés (`side`) choisis
 
 - La valeur par défaut vient des champs `client_side` / `server_side` de Modrinth, puis elle est corrigée par les dépendances réelles.
-- **Client uniquement :** Sodium, Iris, Team Capes, Enchantment Descriptions et le shaderpack.
+- **Client uniquement :** Sodium, Iris, Enchantment Descriptions et le shaderpack.
 - **Serveur uniquement :** Gazebos et Tree Harvester (côté client « unsupported » sur Modrinth).
-- **Tout le reste est `both`.** Structure Pool API est marqué « serveur » sur Modrinth, mais Wizards, Paladins, Rogues, Archers et Jewelry l'exigent aussi côté client. Xaero's, AppleSkin, JEI, Lithium et Simple Voice Chat ont une partie serveur utile.
+- **Tout le reste est `both`.** Structure Pool API est marqué « serveur » sur Modrinth, mais Wizards, Paladins, Rogues, Archers et Jewelry l'exigent aussi côté client. Xaero's World Map, AppleSkin, JEI, Lithium et Simple Voice Chat ont une partie serveur utile.

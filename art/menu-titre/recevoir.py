@@ -1,4 +1,4 @@
-# Reçoit les images rendues par rendu.html et les range dans frames/intro et frames/main.
+# Reçoit les images rendues par rendu.html et les range dans frames/intro, frames/main et frames/logo.
 # Usage (depuis art/menu-titre) : python recevoir.py
 import http.server, os, re
 
@@ -14,7 +14,7 @@ class H(http.server.BaseHTTPRequestHandler):
         self.send_response(204); self.cors(); self.end_headers()
 
     def do_POST(self):
-        m = re.fullmatch(r'/(intro|main)/(\d{4}\.png)', self.path)
+        m = re.fullmatch(r'/(intro|main|logo|titre-fixe|titre-(?:intro|boucle)-(?:fond|avant))/(\d{4}\.png)', self.path)
         if not m:
             self.send_response(400); self.cors(); self.end_headers(); return
         d = os.path.join(OUT, m.group(1))

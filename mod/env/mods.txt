@@ -9,7 +9,6 @@ both archers
 both armor-model-api
 both armory-rpg-series
 both arsenal-rpg-series
-both azurelib-armor
 both better-combat
 both bundle-api
 both cloth-config

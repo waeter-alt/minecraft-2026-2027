@@ -41,7 +41,8 @@ Toutes les commandes se lancent depuis `mod/`, en **Git Bash** (pas PowerShell).
 - Tests existants (`mod/src/test/`) :
   - `WalletTest` : aucune pièce n'est jamais créée ni perdue ;
   - `PricesTest` : le marché ne peut pas être exploité, une amélioration coûte toujours plus cher que la précédente, frais, Influence ;
-  - `MalusTest` : les malus des villageois malades ou affamés.
+  - `MalusTest` : les malus des villageois malades ou affamés ;
+  - `TerrainTest` et `WallObstaclesTest` (murailles) : ce que la muraille casse ou prend pour du sol, bloc par bloc, puis la muraille posée sur un terrain lu par le vrai `Terrain.probe` (citrouilles, algues, flaque, butée). Un bloc de décor naturel qui bloque la muraille se corrige en l'ajoutant à `Terrain.clearable` (ou à `Terrain.natural` si c'est du sol) **et** à la liste correspondante de `TerrainTest`. `FakeLevel` fournit un monde factice de vrais états de blocs, avec les tags vanilla chargés.
 - Résultats : `build/test-results/test/*.xml`.
 
 ## 2. GameTests : la logique serveur
