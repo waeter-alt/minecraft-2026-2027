@@ -143,7 +143,7 @@ public final class ParavoileEvenements {
     @SubscribeEvent
     static void mort(LivingDeathEvent evenement) {
         if (evenement.getEntity() instanceof ServerPlayer j) {
-            PLANEURS.remove(j.getUUID());
+            arreter(j);                                             // prevenir les autres : la reapparition garde le meme numero d'entite
         }
     }
 
