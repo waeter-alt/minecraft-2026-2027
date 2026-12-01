@@ -1,0 +1,87 @@
+<!-- [claude-build] -->
+# Donjon 3 « La Tour des Souffles » : plan de construction
+
+Version du 1/12/2026, **proposée à Luca, pas encore validée**. Base : le dossier de conception du 1/12 (28 pages) et les 6 images
+envoyées par Luca le 1/12 (pas encore enregistrées en fichiers : à déposer dans `atelier/docs/donjon_souffles/images/`). Le PDF
+joint au même message est la version du 30/11, sans les ajouts sur les courants.
+
+## 1. Ce qui reste, ce qui change
+
+**Reste (dossier validé)** : les 19 salles et leur ordre, les énigmes, la paravoile gagnée au milieu (salle 10), les routes fermées
+qu'on revient chercher, le grappin et la cape obligatoires, la Bourrasque, le Séraphin, les courants d'air invisibles avec témoin et
+son, les 15 coffres à butin (vides pour l'instant) en plus des coffres des clés, aucun panneau qui donne une solution, aucun point
+cardinal en jeu.
+
+**Change (demande du 1/12)** : le décor suit les images. La Tour devient une grande **île céleste** fleurie, avec des passages
+intérieurs. La règle « pas d'îles flottantes » du 19/11 est donc remplacée.
+
+## 2. Les images et leurs lieux
+
+| Image | Lieux du dossier |
+|---|---|
+| Île flottante, arbre géant, ruines, racines, cœur bleu, pont brisé | La silhouette du donjon ; le mât du Grand Souffle devient le tronc de l'arbre ; la gorge devient un pont brisé ; les trois ailes sont des îles à part |
+| Galerie dorée, cerisiers, canal à margelle blanche | Citerne Haute (7), Sanctuaire du Nid (10), pertuis noyé |
+| Salle envahie de lierre, piliers, dalles lumineuses | Soufflets (3), Rotors (6) |
+| Escalier blanc à garde-corps de verre sur un champ de fleurs | Parvis, escaliers entre étages, montée à la Couronne |
+| Couloir courbe fleuri, hautes fenêtres | Galerie (4) et couloirs entre salles |
+| Tunnel bleu ciel ouvert sur les nuages | Sorties vers les balcons, fenêtre du premier envol, entrées des ailes |
+
+## 3. Les blocs Blockbench
+
+Premier lot (décor, étape 1) : parterres fleuris (mauve, rose et bleu, pastel, flamboyant) ; grappe de fleurs de cerisier ; rideau de
+lierre ; garde-corps de verre à main courante blanche ; colonne et arc de pierre blonde ; margelle blanche et carreaux de bassin ;
+dalle lumineuse et plafond à lames ; enduit bleu ciel ; nuage ; racines pendantes et cœur bleu.
+
+Puis, à chaque étape, les mécanismes du dossier (manche à air d'abord), repeints dans les mêmes tons.
+
+Les blocs de Minecraft (quartz, cerisier, azalée, tulipes, vignes, mousse) complètent. Des cubes en 16 × 16 ne rendront pas la
+lumière des images : sans shader, le rendu sera plus plat. C'est à juger dès l'étape 1.
+
+## 4. Les étapes
+
+Chaque étape finit par un monde « Tour des Souffles » qui s'ouvre d'un double-clic et se met à jour tout seul.
+
+| Étape | Ce que Luca essaie | Ce que le mod doit apprendre |
+|---|---|---|
+| 1 · Le Puits et le Grand Souffle | Premiers blocs exposés ; le jardin central et son bassin, l'arbre-mât, les balcons, les 4 courants et le Petit Souffle, le levier ; une zone d'essai des gestes risqués | Blocs de décor, manche à air, retenue dans les courants montants |
+| 2 · Le pied (salles 1 à 3) | Pont brisé au grappin, pertuis lesté, les deux roues | Le tourbillon lance une roue ; roue, soufflet |
+| 3 · Les girouettes (4 à 6) | Brèches ventées, anneau, énigme des rotors, clé d'étain | Anneau de traction, levier-girouette, déflecteur, rotor |
+| 4 · Les citernes (7 et 8) | Bond puis grappin, énigme du Carillon, clé du Nid | Bouton-carillon, fanion, tuyaux, carillon éolien |
+| 5 · Le Nid (9 à 11) | Mini-boss, coffre de la paravoile, premier envol | Don de la paravoile ; Bourrasque (d'abord une Brise agrandie) |
+| 6 · Les trois ailes (12 à 17) | Trois îles, trois pennes | Lampes de penne |
+| 7 · La Couronne (18 et 19) | Porte, Séraphin, Grand Saut ; partie entière du début à la fin | Séraphin adapté ; râtelier de secours |
+
+## 5. À essayer tôt
+
+**Le Grand Souffle** (simulation du calcul de vol du mod, pas encore vu en jeu) :
+
+- aujourd'hui, dans une colonne libre de 5 × 5, sans touche, on ne monte que de 8 blocs ; il en faut 16 à 24 ;
+- sans changer le mod : le courant collé au tronc marche si l'on regarde le tronc (à 30° près) ; à 90°, on ressort après 10 blocs ;
+- avec une **retenue** (dans un courant montant, sans toucher Avancer, on reste sur place et on monte) : réussite quel que soit le
+  regard. C'est ce qui est proposé. Il évite aussi d'avoir à reculer pour monter (le défaut avec la vue de dos) ;
+- le haut de chaque courant doit dépasser le balcon visé de 6 blocs (le dossier dit 4 : trop juste si l'on regarde vers le bas).
+
+**Dans la zone d'essai de l'étape 1** : viser un ancrage en plein vol ; sauter un vide « infranchissable » en lâchant le grappin en
+route ; le bond puis l'ancrage de la Citerne ; le rendu et la fluidité des parterres fleuris.
+
+**Les chutes** : sous des îles il n'y a plus d'eau partout ; tomber ramène au dernier endroit sûr, sans dégâts.
+
+## 6. Fini, pour une étape
+
+Générateur et blocs commités en local, tests verts, pose vérifiée sur un serveur d'essai, monde installé, et la liste franche de ce
+qui n'a pas été vu en jeu. Un serveur d'essai ne vérifie pas le vol (calculé chez le joueur) : seuls la simulation, puis Luca.
+
+## 7. Dépendances
+
+- Branche `feature/donjon-tour-souffles`, partie de la PR 131 (pas fusionnée).
+- Le mod passerait en 4.11.0. `fix/paravoile-deconnexion` touche aussi au mod : la branche fusionnée en second refait version,
+  `mod/env/mods.txt` et jar.
+- La place des nouveaux blocs dans le mod `donjon` est à valider par Duncan : ajout provisoire, dit dans la PR.
+
+## Pour l'agent qui construit
+
+`atelier/scripts/donjon_souffles.py` et `souffles_*.py`, `verif_souffles_*.py`, tests `atelier/tests/test_souffles_*.py`, sources
+Blockbench dans `atelier/modeles/souffles/` (copiées du dossier, qui n'est pas commité ; ne pas relancer son `blocs.py`). Monde mis à
+jour par un numéro de version de pose lu au chargement ; `capture_retouches_souffles.py` avant toute nouvelle pose, jeu fermé. Jamais
+recréer ni renommer un monde de Luca ; lui demander de fermer le jeu avant de toucher au jar ou à un monde. Client d'essai :
+`mod/run/client` de ce worktree (le serveur d'essai demande `allow-flight=true` et le JDK 21).
