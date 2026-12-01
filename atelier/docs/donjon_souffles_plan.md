@@ -2,8 +2,8 @@
 # Donjon 3 « La Tour des Souffles » : plan de construction
 
 Version du 1/12/2026, **proposée à Luca, pas encore validée**. Base : le dossier de conception du 1/12 (28 pages) et les 6 images
-envoyées par Luca le 1/12 (pas encore enregistrées en fichiers : à déposer dans `atelier/docs/donjon_souffles/images/`). Le PDF
-joint au même message est la version du 30/11, sans les ajouts sur les courants.
+envoyées par Luca le 1/12, décrites dans [`donjon_souffles/references.md`](donjon_souffles/references.md) (fichiers à déposer dans
+`donjon_souffles/images/`). Le PDF joint au même message est la version du 30/11, sans les ajouts sur les courants.
 
 ## 1. Ce qui reste, ce qui change
 
@@ -39,7 +39,9 @@ lumière des images : sans shader, le rendu sera plus plat. C'est à juger dès 
 
 ## 4. Les étapes
 
-Chaque étape finit par un monde « Tour des Souffles » qui s'ouvre d'un double-clic et se met à jour tout seul.
+Chaque étape finit par un monde « Tour des Souffles » qui se met à jour tout seul, dans un client d'essai à part lancé d'un
+double-clic (le client habituel est en mod `donjon` 4.8.0 : il n'a pas les nouveaux blocs). Le premier lancement prend plusieurs
+minutes.
 
 | Étape | Ce que Luca essaie | Ce que le mod doit apprendre |
 |---|---|---|
@@ -53,18 +55,28 @@ Chaque étape finit par un monde « Tour des Souffles » qui s'ouvre d'un double
 
 ## 5. À essayer tôt
 
-**Le Grand Souffle** (simulation du calcul de vol du mod, pas encore vu en jeu) :
+**Le Grand Souffle** (simulation du calcul de vol du mod sur un courant de 5 × 5, pas encore vu en jeu ; il faut monter de 16 à
+24 blocs) :
 
-- aujourd'hui, dans une colonne libre de 5 × 5, sans touche, on ne monte que de 8 blocs ; il en faut 16 à 24 ;
-- sans changer le mod : le courant collé au tronc marche si l'on regarde le tronc (à 30° près) ; à 90°, on ressort après 10 blocs ;
-- avec une **retenue** (dans un courant montant, sans toucher Avancer, on reste sur place et on monte) : réussite quel que soit le
-  regard. C'est ce qui est proposé. Il évite aussi d'avoir à reculer pour monter (le défaut avec la vue de dos) ;
-- le haut de chaque courant doit dépasser le balcon visé de 6 blocs (le dossier dit 4 : trop juste si l'on regarde vers le bas).
+| Ce que fait le joueur | Aujourd'hui, courant libre | Courant adossé au tronc | Avec la retenue proposée |
+|---|---|---|---|
+| Aucune touche | 8 blocs, puis on sort | réussit si l'on regarde le tronc à 30° près ; à 90° : 10 blocs | réussit, quel que soit le regard |
+| Avancer tenu | 6 blocs | réussit jusqu'à 45° ; à 60° : 15 blocs ; à 90° : 8 | la retenue n'agit pas : il faut le tronc |
+
+Retenu pour construire :
+
+- **retenue** dans le mod : dans un courant montant, sans toucher Avancer, on reste sur place et on monte. Elle évite aussi d'avoir
+  à reculer pour monter (le défaut avec la vue de dos) ;
+- **règle de géométrie** : chaque courant du Grand Souffle est adossé au tronc, pour qui garde Avancer. Reste un échec possible :
+  garder Avancer en regardant à côté du tronc, et ressortir avant le haut (on tombe dans le bassin) ;
+- le haut de chaque courant dépasse le balcon visé de **6 blocs** (le dossier dit 4 : trop juste si l'on regarde vers le bas).
 
 **Dans la zone d'essai de l'étape 1** : viser un ancrage en plein vol ; sauter un vide « infranchissable » en lâchant le grappin en
 route ; le bond puis l'ancrage de la Citerne ; le rendu et la fluidité des parterres fleuris.
 
-**Les chutes** : sous des îles il n'y a plus d'eau partout ; tomber ramène au dernier endroit sûr, sans dégâts.
+**Les chutes** (règle de construction) : le bassin central reste sous tous les balcons intérieurs ; y tomber finit dans l'eau,
+comme au dossier (ses contrôles de progression restent vrais). Sur les bords extérieurs et les îles des ailes, tomber ramène au
+dernier endroit sûr, sans dégâts.
 
 ## 6. Fini, pour une étape
 
@@ -74,8 +86,9 @@ qui n'a pas été vu en jeu. Un serveur d'essai ne vérifie pas le vol (calculé
 ## 7. Dépendances
 
 - Branche `feature/donjon-tour-souffles`, partie de la PR 131 (pas fusionnée).
-- Le mod passerait en 4.11.0. La PR 132 (paravoile à la déconnexion, `fix/paravoile-deconnexion`) touche aussi au mod : la
-  branche fusionnée en second refait version, `mod/env/mods.txt` et jar.
+- Le mod passerait en 4.11.0 (numéro libre : 4.10.1 et 4.9.1 sont pris). La PR 132 (paravoile à la déconnexion,
+  `fix/paravoile-deconnexion`) change aussi `ParavoileClient.java`, mais pas le calcul du vol : la branche fusionnée en second
+  refait version, `mod/env/mods.txt` et jar.
 - La place des nouveaux blocs dans le mod `donjon` est à valider par Duncan : ajout provisoire, dit dans la PR.
 
 ## Pour l'agent qui construit
