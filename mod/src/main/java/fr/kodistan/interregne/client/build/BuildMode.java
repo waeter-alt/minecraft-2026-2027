@@ -1,34 +1,49 @@
 package fr.kodistan.interregne.client.build;
 
+import com.ldtteam.structurize.api.RotationMirror;
 import com.ldtteam.structurize.blueprints.v1.Blueprint;
 import com.ldtteam.structurize.blueprints.v1.BlueprintTagUtils;
 import com.ldtteam.structurize.network.messages.BuildToolPlacementMessage;
 import com.ldtteam.structurize.storage.StructurePacks;
 import com.ldtteam.structurize.storage.rendering.RenderingCache;
 import com.ldtteam.structurize.storage.rendering.types.BlueprintPreviewData;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.client.BuildToolMode;
 import fr.kodistan.interregne.client.camera.AerialCamera;
 import fr.kodistan.interregne.client.catalogue.CatalogueIndex;
 import fr.kodistan.interregne.client.catalogue.CatalogueScreen;
 import fr.kodistan.interregne.client.ui.ParchmentScreen;
+import fr.kodistan.interregne.client.ui.Ui;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientChatReceivedEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix4f;
+
+import java.util.List;
 
 /**
  * The build mode: the player picks a building in the catalogue, the camera rises above the colony and the building's
- * ghost follows the mouse over the ground. Replaces Structurize's build tool window. This holds the session (the camera,
- * the hidden HUD), the building being placed and the order sent to the server; {@link BuildModeScreen} is its face.
+ * ghost follows the mouse over the ground. A click sets the ghost down; it can then be nudged, turned, flipped, swapped for
+ * another variant, and only an explicit confirmation sends the order to the server. Replaces Structurize's build tool
+ * window. This holds the session (the camera, the hidden HUD), the building being placed and the order sent;
+ * {@link BuildModeScreen} is its face.
  * <p>
  * The ghost is Structurize's own: it draws whatever sits in its rendering cache under the key "blueprint", which is also
  * what MineColonies reads to show the neighbouring buildings at their maximum level while the wand is in hand.
@@ -40,17 +55,32 @@ public final class BuildMode
     /** How far from where the mode started the camera may roam: the chunks around the player are the ones the client has. */
     private static final double RANGE = 110;
     private static final long MESSAGE_MS = 7000;
+    /** How often the checks are made again when nothing moved: the colony's data reaches the client after a while. */
+    private static final long CHECK_EVERY_MS = 600;
 
     private static boolean on;
     private static boolean savedHideGui;
     @Nullable
     private static String pack;
     private static String name = "";
+    private static String buildingId = "";
+    private static boolean hut;
+    private static List<CatalogueIndex.Ref> variants = List.of();
+    private static int variantIndex;
     /** Height of the anchor over the ground block it stands on, from the blueprint's own ground-level tag. */
     private static int anchorHeight = 1;
+    /** The ground block the building stands on. */
+    @Nullable
+    private static BlockPos surface;
+    /** The ghost is set down: it no longer follows the mouse and waits to be confirmed. */
+    private static boolean placed;
     @Nullable
     private static Component message;
     private static long messageAt;
+
+    private static List<PlacementCheck.Row> checks = List.of();
+    private static String checksKey = "";
+    private static long checksAt;
 
     private BuildMode()
     {
@@ -70,9 +100,32 @@ public final class BuildMode
     }
 
     /**
-     * Makes the blueprint of this catalogue entry the one being placed. False when it cannot be loaded.
+     * Makes this catalogue entry, in this variant, the building being placed. False when its blueprint cannot be loaded.
      */
-    public static boolean begin(final CatalogueIndex.Ref ref, final String label)
+    public static boolean begin(final CatalogueIndex.Entry entry, final int variant)
+    {
+        final List<CatalogueIndex.Ref> refs = entry.variants();
+        if (refs.isEmpty() || !load(refs.get(Math.min(variant, refs.size() - 1)), RotationMirror.NONE))
+        {
+            return false;
+        }
+        variants = refs;
+        variantIndex = Math.min(variant, refs.size() - 1);
+        name = entry.name();
+        buildingId = entry.buildingId();
+        hut = entry.hut() != null;
+        surface = null;
+        placed = false;
+        message = null;
+        checks = List.of();
+        checksKey = "";
+        return true;
+    }
+
+    /**
+     * Puts the blueprint in the ghost, with this rotation, keeping its place when it already has one.
+     */
+    private static boolean load(final CatalogueIndex.Ref ref, final RotationMirror rotation)
     {
         final Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.level == null)
@@ -86,12 +139,40 @@ public final class BuildMode
         }
         // A fresh preview each time, so no rotation of the previous building carries over
         RenderingCache.removeBlueprint(KEY);
-        RenderingCache.getOrCreateBlueprintPreviewData(KEY).setBlueprint(blueprint);
+        final BlueprintPreviewData data = RenderingCache.getOrCreateBlueprintPreviewData(KEY);
+        data.setBlueprint(blueprint);
+        data.setRotationMirror(rotation);
         pack = ref.pack();
-        name = label;
         anchorHeight = BlueprintTagUtils.getGroundAnchorOffset(blueprint, 1);
-        message = null;
         return true;
+    }
+
+    /**
+     * The next (or previous) variant of the building, where the ghost stands and turned the same way.
+     */
+    static void switchVariant(final int step)
+    {
+        if (variants.size() < 2 || !hasBuilding())
+        {
+            return;
+        }
+        final RotationMirror rotation = RenderingCache.getOrCreateBlueprintPreviewData(KEY).getRotationMirror();
+        final int next = Math.floorMod(variantIndex + step, variants.size());
+        if (load(variants.get(next), rotation))
+        {
+            variantIndex = next;
+            applyPosition();
+        }
+    }
+
+    public static int variantCount()
+    {
+        return variants.size();
+    }
+
+    public static int variantIndex()
+    {
+        return variantIndex;
     }
 
     public static boolean hasBuilding()
@@ -107,6 +188,18 @@ public final class BuildMode
     public static boolean active()
     {
         return on;
+    }
+
+    /** The ghost is set down and waits for the player's confirmation. */
+    static boolean placed()
+    {
+        return placed;
+    }
+
+    /** The ghost has a position, from the mouse or from a click. */
+    static boolean hasPosition()
+    {
+        return surface != null;
     }
 
     /**
@@ -139,18 +232,72 @@ public final class BuildMode
         RenderingCache.removeBlueprint(KEY);
         pack = null;
         message = null;
+        placed = false;
+        surface = null;
+        variants = List.of();
     }
 
+    // --- Position ---
+
     /**
-     * The mouse points at this block of ground: the building's anchor goes where the blueprint's ground level meets it.
+     * The mouse points at this block of ground: while the ghost is not set down it follows.
      */
     static void aim(final BlockHitResult hit)
     {
-        if (!hasBuilding())
+        if (hasBuilding() && !placed)
+        {
+            surface = hit.getBlockPos();
+            applyPosition();
+        }
+    }
+
+    /**
+     * Sets the ghost down on the ground block under the mouse (or moves it there when it is already down).
+     */
+    static void setDown(final BlockHitResult hit)
+    {
+        if (hasBuilding())
+        {
+            surface = hit.getBlockPos();
+            applyPosition();
+            placed = true;
+        }
+    }
+
+    /** Sets the ghost down where it is, if it has a place. */
+    static void setDownHere()
+    {
+        placed = hasBuilding() && surface != null;
+    }
+
+    /** Takes the ghost back to the mouse. */
+    static void pickUp()
+    {
+        placed = false;
+    }
+
+    /**
+     * Moves the ghost by whole blocks.
+     */
+    static void nudge(final int dx, final int dy, final int dz)
+    {
+        if (surface != null && hasBuilding())
+        {
+            surface = surface.offset(dx, dy, dz);
+            applyPosition();
+        }
+    }
+
+    /**
+     * The anchor goes where the blueprint's ground level meets the ground block.
+     */
+    private static void applyPosition()
+    {
+        if (surface == null || !hasBuilding())
         {
             return;
         }
-        final BlockPos pos = hit.getBlockPos().above(anchorHeight);
+        final BlockPos pos = surface.above(anchorHeight);
         final BlueprintPreviewData data = RenderingCache.getOrCreateBlueprintPreviewData(KEY);
         // Only a real change: setting the position may send it to the server
         if (!pos.equals(data.getPos()))
@@ -174,6 +321,71 @@ public final class BuildMode
             RenderingCache.getOrCreateBlueprintPreviewData(KEY).mirror();
         }
     }
+
+    /**
+     * The ground the ghost covers, once it has a place and its blueprint is loaded.
+     */
+    @Nullable
+    static BoundingBox footprint()
+    {
+        if (!hasBuilding())
+        {
+            return null;
+        }
+        final BlueprintPreviewData data = RenderingCache.getOrCreateBlueprintPreviewData(KEY);
+        final Blueprint blueprint = data.getBlueprint();
+        if (blueprint == null || data.getPos() == null)
+        {
+            return null;
+        }
+        final BlockPos zero = data.getPos().subtract(blueprint.getPrimaryBlockOffset());
+        return new BoundingBox(zero.getX(), zero.getY(), zero.getZ(), zero.getX() + blueprint.getSizeX() - 1, zero.getY() + blueprint.getSizeY() - 1,
+          zero.getZ() + blueprint.getSizeZ() - 1);
+    }
+
+    // --- Checks ---
+
+    /**
+     * What the client can tell of the spot (colony, free ground, uniqueness, slope), made again when the ghost moved or now and then.
+     */
+    static List<PlacementCheck.Row> checks()
+    {
+        final Minecraft minecraft = Minecraft.getInstance();
+        final BoundingBox box = footprint();
+        if (box == null || minecraft.level == null)
+        {
+            return List.of();
+        }
+        final BlueprintPreviewData data = RenderingCache.getOrCreateBlueprintPreviewData(KEY);
+        final String key = box + "|" + variantIndex + "|" + buildingId;
+        final long now = Util.getMillis();
+        if (!key.equals(checksKey) || now - checksAt > CHECK_EVERY_MS)
+        {
+            checksKey = key;
+            checksAt = now;
+            checks = PlacementCheck.of(minecraft.level, box, data.getPos(), buildingId, hut);
+        }
+        return checks;
+    }
+
+    static Ui.State worst()
+    {
+        Ui.State worst = Ui.State.OK;
+        for (final PlacementCheck.Row row : checks)
+        {
+            if (row.state() == Ui.State.BAD)
+            {
+                return Ui.State.BAD;
+            }
+            if (row.state() == Ui.State.WAIT)
+            {
+                worst = Ui.State.WAIT;
+            }
+        }
+        return worst;
+    }
+
+    // --- Order ---
 
     /**
      * Sends the placement order for the ghost where it stands, the way the build tool window did. False when nothing is placed
@@ -208,6 +420,11 @@ public final class BuildMode
         return message != null && Util.getMillis() - messageAt < MESSAGE_MS ? message : null;
     }
 
+    static void clearMessage()
+    {
+        message = null;
+    }
+
     @SubscribeEvent
     public static void onChat(final ClientChatReceivedEvent event)
     {
@@ -234,5 +451,65 @@ public final class BuildMode
         {
             end();
         }
+    }
+
+    // --- Footprint on the ground ---
+
+    private static final float[][] COLORS = {
+      {0.30f, 0.80f, 0.30f},
+      {1.00f, 0.72f, 0.15f},
+      {0.95f, 0.25f, 0.20f}};
+
+    /**
+     * The ground under the ghost, tinted by what the checks say: green, amber or red; stronger once set down. Drawn column
+     * by column at the height of the terrain so a slope does not bury it.
+     */
+    @SubscribeEvent
+    public static void onRender(final RenderLevelStageEvent event)
+    {
+        if (!on || event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS)
+        {
+            return;
+        }
+        final Minecraft minecraft = Minecraft.getInstance();
+        final BoundingBox box = footprint();
+        if (box == null || minecraft.level == null)
+        {
+            return;
+        }
+        final float[] rgb = COLORS[switch (worst())
+        {
+            case OK -> 0;
+            case WAIT -> 1;
+            case BAD -> 2;
+        }];
+        final float fill = placed ? 0.28f : 0.18f;
+        final float edge = placed ? 0.85f : 0.55f;
+        final Vec3 camera = event.getCamera().getPosition();
+        final PoseStack pose = event.getPoseStack();
+        pose.pushPose();
+        pose.translate(-camera.x, -camera.y, -camera.z);
+        final Matrix4f matrix = pose.last().pose();
+        final MultiBufferSource.BufferSource buffers = minecraft.renderBuffers().bufferSource();
+        final VertexConsumer out = buffers.getBuffer(RenderType.debugQuads());
+        for (int x = box.minX(); x <= box.maxX(); x++)
+        {
+            for (int z = box.minZ(); z <= box.maxZ(); z++)
+            {
+                if (!minecraft.level.hasChunk(x >> 4, z >> 4))
+                {
+                    continue;
+                }
+                final float y = minecraft.level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) + 0.03f;
+                final boolean rim = x == box.minX() || x == box.maxX() || z == box.minZ() || z == box.maxZ();
+                final float a = rim ? edge : fill;
+                out.addVertex(matrix, x, y, z).setColor(rgb[0], rgb[1], rgb[2], a);
+                out.addVertex(matrix, x, y, z + 1).setColor(rgb[0], rgb[1], rgb[2], a);
+                out.addVertex(matrix, x + 1, y, z + 1).setColor(rgb[0], rgb[1], rgb[2], a);
+                out.addVertex(matrix, x + 1, y, z).setColor(rgb[0], rgb[1], rgb[2], a);
+            }
+        }
+        buffers.endBatch(RenderType.debugQuads());
+        pose.popPose();
     }
 }
