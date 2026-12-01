@@ -377,13 +377,22 @@ def cuir():
     return img
 
 
+def email_bleu():
+    """L'email bleu de tout ce qui accroche le grappin."""
+    img = bruit(["#2f6fd0", "#3a7be0", "#2a63bd"], [5, 4, 2], 118)
+    for x in range(16):
+        point(img, x, 2, rgb("#9cc6ff"))
+        point(img, x, 3, rgb("#5f97ee"))
+    return img
+
+
 def textures():
     t = {"pierre_blonde": pierre_blonde(), "colonne_cote": colonne_cote(), "colonne_bout": colonne_bout(), "pierre_blanche": pierre_blanche(),
          "carreaux_bassin": carreaux_bassin(), "enduit_ciel": enduit_ciel(), "lum_dalle": dalle_lumineuse(), "plafond_lames": plafond_lames(),
          "nuage": nuage(), "lum_coeur": lum_coeur(), "verre_corps": verre(), "main_courante": main_courante(),
          "toile_corail": toile("#e8798c", "#d4637a", "#f6a4b2", 113), "toile_blanche": toile("#f6f1e8", "#e6dfd2", "#d8cfbe", 114),
          "bois": bois(), "cerisier": cerisier(), "lierre": lierre(), "racines": racines(), "cuir": cuir(),
-         "toile_bleue": toile("#3468aa", "#2a5692", "#78b4e6", 117)}
+         "toile_bleue": toile("#3468aa", "#2a5692", "#78b4e6", 117), "email_bleu": email_bleu()}
     for i, (nom, (verts, fleurs)) in enumerate(PARTERRES.items()):
         t[f"massif_{nom}"] = massif(120 + i, verts, fleurs, 5)
         t[f"corolles_{nom}"] = corolles(fleurs)
@@ -628,6 +637,53 @@ def tuyau_orgue(etat):
     return m
 
 
+def anneau_traction(etat):
+    """Geometrie du dossier : un anneau d'email bleu au bout d'une chaine scellee au mur (au sud du bloc) ; tire, il est sorti vers l'avant."""
+    m = Modele(f"anneau_traction_{etat}")
+    z = 0.5 if etat == "tire" else 7
+    m.cube("scellement", (1, 1, 13), (15, 15, 16), "pierre_blanche").cube("bride", (4, 4, 11.5), (12, 12, 13), "vertdegris")
+    n, p = 0, z + 1.5
+    while p < 11.5:                                                    # la chaine : maillons croises
+        q = min(p + 2, 11.5)
+        m.cube(f"maillon{n}", (7, 7.5, p) if n % 2 else (7.5, 7, p), (9, 8.5, q) if n % 2 else (8.5, 9, q), "fer")
+        p, n = q, n + 1
+    m.cube("haut", (4.5, 7, z), (11.5, 9.5, z + 1.5), "email_bleu").cube("bas", (4.5, -3, z), (11.5, -0.5, z + 1.5), "email_bleu")
+    m.cube("gauche", (1.5, 0, z), (4, 6.5, z + 1.5), "email_bleu").cube("droite", (12, 0, z), (14.5, 6.5, z + 1.5), "email_bleu")
+    for k, (x, y) in enumerate([(2.2, 5.4), (10.8, 5.4), (2.2, -2.2), (10.8, -2.2)]):
+        m.cube(f"coin{k}", (x, y, z + 0.05), (x + 3, y + 3.2, z + 1.45), "bronze")
+    m.cube("manchon", (6.5, 6.5, z - 0.1), (9.5, 10, z + 1.6), "bronze")
+    return m
+
+
+def deflecteur():
+    """Un panneau de cuivre sur pivot ; la fleche lumineuse montre le sens qu'il donne au souffle (vers +x : le blockstate la tourne)."""
+    m = Modele("deflecteur")
+    ang, o = 45, (8, 10, 8)
+    m.cube("socle", (3, 0, 3), (13, 2, 13), "pierre_blanche").cube("couronne", (5, 2, 5), (11, 3, 11), "bronze").cube("pivot", (7, 3, 7), (9, 5, 9), "fer")
+    m.cube("panneau", (0, 5, 7.2), (16, 16, 8.8), "cuivre", "y", ang, o)
+    m.cube("liston_h", (-0.5, 16, 7), (16.5, 17.4, 9), "bronze", "y", ang, o).cube("liston_b", (-0.5, 4, 7), (16.5, 5.4, 9), "bronze", "y", ang, o)
+    m.cube("nervure_a", (3, 5, 6.7), (4.2, 16, 9.3), "fer", "y", ang, o).cube("nervure_b", (11.8, 5, 6.7), (13, 16, 9.3), "fer", "y", ang, o)
+    m.cube("axe_fleche", (7.4, 17.4, 7.4), (8.6, 19, 8.6), "fer").cube("fleche", (1, 19, 7.2), (16, 20.2, 8.8), "lum_vent")
+    m.cube("barbe_a", (10, 19.05, 7.2), (16, 20.15, 8.8), "lum_vent", "y", 45, (16, 19.6, 8))
+    m.cube("barbe_b", (10, 19.1, 7.2), (16, 20.1, 8.8), "lum_vent", "y", -45, (16, 19.6, 8))
+    return m
+
+
+def rotor_vent(etat):
+    """Un moulinet de toile dans un cadre de bois ; `arret`, puis `a` et `b` : les deux images de sa rotation (voyant allume)."""
+    m = Modele(f"rotor_vent_{etat}")
+    tourne = etat != "arret"
+    m.cube("pied", (1, 0, 5), (15, 1.5, 11), "pierre_blanche")
+    m.cube("montant_g", (0.5, 1.5, 7), (2, 18, 9), "bois").cube("montant_d", (14, 1.5, 7), (15.5, 18, 9), "bois")
+    m.cube("linteau", (0.5, 18, 7), (15.5, 19.5, 9), "bois")
+    m.cube("barre", (2, 9, 8.4), (14, 10.5, 9), "fer").cube("moyeu", (6.5, 8.25, 5.4), (9.5, 11.25, 8.4), "bronze")
+    ang, o = {"arret": 0, "a": 22.5, "b": -22.5}[etat], (8, 9.75, 6.2)
+    m.cube("pale_h", (7.4, 11, 6), (11, 17, 6.5), "toile_blanche", "z", ang, o).cube("pale_b", (5, 2.5, 6), (8.6, 8.5, 6.5), "toile_blanche", "z", ang, o)
+    m.cube("pale_g", (1.5, 9, 5.8), (6.8, 13, 6.3), "toile_corail", "z", ang, o).cube("pale_d", (9.2, 6.5, 5.8), (14.5, 10.5, 6.3), "toile_corail", "z", ang, o)
+    m.cube("voyant", (6.5, 19.5, 6.5), (9.5, 22.5, 9.5), "lum_vent" if tourne else "ombre")
+    return m
+
+
 def modeles():
     liste = [plein("pierre_blonde", "pierre_blonde"), plein("enduit_ciel", "enduit_ciel"), plein("carreaux_bassin", "carreaux_bassin"),
              plein("dalle_lumineuse", "lum_dalle"), plein("plafond_lames", "plafond_lames"), plein("nuage", "nuage"), plein("coeur_bleu", "lum_coeur"),
@@ -636,7 +692,8 @@ def modeles():
              pendant("cerisier_grappe", "cerisier"), pendant("lierre_rideau", "lierre"), pendant("racines_pendantes", "racines"),
              *[manche_a_air(f) for f in ("molle", "demi", "tendue")], levier_girouette("gauche"), levier_girouette("droite"),
              *[bouton_carillon(e) for e in ("repos", "enfonce", "rappel")], *[roue_aubes(e) for e in ("arret", "a", "b")],
-             soufflet("gonfle"), soufflet("comprime"), tuyau_orgue("muet"), tuyau_orgue("sonne")]
+             soufflet("gonfle"), soufflet("comprime"), tuyau_orgue("muet"), tuyau_orgue("sonne"),
+             anneau_traction("repos"), anneau_traction("tire"), deflecteur(), *[rotor_vent(e) for e in ("arret", "a", "b")]]
     return {m.nom: m for m in liste}
 
 

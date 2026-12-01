@@ -100,5 +100,9 @@
   "block.donjon.soufflet": "Grand soufflet",
   "block.donjon.tuyau_orgue": "Tuyaux d'orgue",
   "block.donjon.bouton_carillon": "Bouton-carillon",
-  "block.donjon.courant_pertuis": "Courant du pertuis"
+  "block.donjon.courant_pertuis": "Courant du pertuis",
+  "block.donjon.anneau_traction": "Anneau de traction",
+  "block.donjon.deflecteur": "Déflecteur",
+  "block.donjon.rotor_vent": "Rotor à vent",
+  "item.donjon.cle_etain": "Clé d'étain"
 }

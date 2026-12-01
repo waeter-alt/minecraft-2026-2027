@@ -44,3 +44,11 @@ done
 for m in roue_aubes_a roue_aubes_b soufflet_comprime tuyau_orgue_sonne bouton_carillon_repos bouton_carillon_enfonce bouton_carillon_rappel; do
     "$PY" "$E" "$S/$m.bbmodel" $O
 done
+
+# Les mecanismes de la version 2
+for m in anneau_traction_repos deflecteur rotor_vent_arret; do
+    "$PY" "$E" "$S/$m.bbmodel" $O --objet
+done
+for m in anneau_traction_tire rotor_vent_a rotor_vent_b; do
+    "$PY" "$E" "$S/$m.bbmodel" $O
+done

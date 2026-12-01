@@ -25,6 +25,10 @@ public final class IlesBlocs {
 
     public static final List<DeferredItem<BlockItem>> BLOCS_OBJETS = new ArrayList<>();
 
+    /** La cle de la porte d'etain des Soufflets : la chambre des rotors la donne (le coffre apparait quand les trois rotors tournent). */
+    public static final DeferredItem<net.minecraft.world.item.Item> CLE_ETAIN = Grappin.ITEMS.registerSimpleItem("cle_etain",
+            new net.minecraft.world.item.Item.Properties().stacksTo(1).rarity(net.minecraft.world.item.Rarity.UNCOMMON));
+
     /** Le courant du pertuis (invisible, garde l'eau de sa case, sans objet) : on ne le remonte que leste. */
     public static final DeferredBlock<CourantPertuis> PERTUIS = Grappin.BLOCS.register("courant_pertuis",
             () -> new CourantPertuis(BlockBehaviour.Properties.of().mapColor(MapColor.WATER).noOcclusion().noCollission()
@@ -84,6 +88,10 @@ public final class IlesBlocs {
         inscrire("soufflet", () -> new Soufflet(mecanisme(MapColor.COLOR_BROWN, SoundType.WOOD)));
         inscrire("tuyau_orgue", () -> new TuyauOrgue(mecanisme(MapColor.COLOR_ORANGE, SoundType.COPPER)));
         inscrire("bouton_carillon", () -> new BoutonCarillon(mecanisme(MapColor.GOLD, SoundType.COPPER).noCollission()));
+        // la version 2 : l'anneau (un ancrage qui se tire), le deflecteur et le rotor de la chambre des rotors
+        inscrire("anneau_traction", () -> new AnneauTraction(mecanisme(MapColor.COLOR_BLUE, SoundType.CHAIN)));
+        inscrire("deflecteur", () -> new Deflecteur(mecanisme(MapColor.COLOR_ORANGE, SoundType.COPPER)));
+        inscrire("rotor_vent", () -> new RotorVent(mecanisme(MapColor.WOOD, SoundType.WOOD)));
     }
 
     /** Charge la classe (donc les inscriptions ci-dessus) avant que les registres du mod soient branches. */

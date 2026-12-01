@@ -100,5 +100,9 @@
   "block.donjon.soufflet": "Great Bellows",
   "block.donjon.tuyau_orgue": "Organ Pipes",
   "block.donjon.bouton_carillon": "Chime Button",
-  "block.donjon.courant_pertuis": "Sluice Current"
+  "block.donjon.courant_pertuis": "Sluice Current",
+  "block.donjon.anneau_traction": "Traction Ring",
+  "block.donjon.deflecteur": "Deflector",
+  "block.donjon.rotor_vent": "Wind Rotor",
+  "item.donjon.cle_etain": "Tin Key"
 }

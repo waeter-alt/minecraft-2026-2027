@@ -135,7 +135,8 @@ class ModelesSoufflesTest {
             Map.entry("parterre_rose_bleu", 1), Map.entry("parterre_pastel", 1), Map.entry("parterre_flamboyant", 1),
             Map.entry("cerisier_grappe", 1), Map.entry("lierre_rideau", 1), Map.entry("racines_pendantes", 1),
             Map.entry("manche_a_air", 12), Map.entry("levier_girouette", 24), Map.entry("roue_aubes", 12), Map.entry("soufflet", 8),
-            Map.entry("tuyau_orgue", 8), Map.entry("bouton_carillon", 48));
+            Map.entry("tuyau_orgue", 8), Map.entry("bouton_carillon", 48), Map.entry("anneau_traction", 8), Map.entry("deflecteur", 4),
+            Map.entry("rotor_vent", 12));
 
     /** Tous les modeles qu'un blockstate designe (variantes simples, tirees au sort, ou en plusieurs parties). */
     private static List<String> modelesDe(JsonObject etat) {
@@ -193,6 +194,24 @@ class ModelesSoufflesTest {
             }
         }
         assertEquals("minecraft:translucent", modele("donjon:block/souffles/nuage").get("render_type").getAsString());
+    }
+
+    /** L'anneau de traction est un ancrage (sinon le crochet ne s'y prend pas) ; la cle d'etain a son objet, sa texture et ses noms. */
+    @Test
+    void lAnneauEstUnAncrageEtLaCleDEtainAUnObjet() throws IOException {
+        List<String> ancrages = json(DATA.resolve("tags/block/ancrages.json")).getAsJsonArray("values").asList().stream()
+                .map(JsonElement::getAsString).toList();
+        assertTrue(ancrages.contains("donjon:ancrage"));
+        assertTrue(ancrages.contains("donjon:anneau_traction"), ancrages.toString());
+        JsonObject objet = json(ASSETS.resolve("models/item/cle_etain.json"));
+        String texture = objet.getAsJsonObject("textures").get("layer0").getAsString();
+        Path p = ASSETS.resolve("textures/" + texture.substring(texture.indexOf(':') + 1) + ".png");
+        assertTrue(Files.exists(p), "texture absente : " + p);
+        BufferedImage img = ImageIO.read(p.toFile());
+        assertEquals(16, img.getWidth());
+        assertEquals(16, img.getHeight());
+        assertTrue(json(ASSETS.resolve("lang/fr_fr.json")).has("item.donjon.cle_etain"));
+        assertTrue(json(ASSETS.resolve("lang/en_us.json")).has("item.donjon.cle_etain"));
     }
 
     @Test
