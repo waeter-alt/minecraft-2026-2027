@@ -37,6 +37,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 public final class ParavoileClient {
@@ -125,6 +126,17 @@ public final class ParavoileClient {
         @SubscribeEvent
         static void nouveauJoueur(ClientPlayerNetworkEvent.Clone evenement) {
             oublier();
+        }
+
+        /** Une entite sort de notre monde (trop loin, disparue) : on ne saura plus quand sa voile se referme. S'il plane encore a son retour, le serveur le redit. */
+        @SubscribeEvent
+        static void sortie(EntityLeaveLevelEvent evenement) {
+            if (evenement.getLevel().isClientSide()) {          // en solo, le serveur integre annonce aussi les siennes
+                int id = evenement.getEntity().getId();
+                PLANEURS.remove(id);
+                OUVERTES.remove(id);
+                FERMEES.remove(id);
+            }
         }
 
         private static boolean empeche(LocalPlayer j) {
