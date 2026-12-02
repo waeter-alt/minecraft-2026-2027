@@ -31,7 +31,12 @@ public final class Forge implements Services.Service
         }
         final ServiceData.Smith smith = ServiceData.smith();
         final double rarity = smith.rarity().getOrDefault(stack.getRarity().name().toLowerCase(Locale.ROOT), 1.0);
-        return Math.max(smith.minimum(), (long) Math.ceil(stack.getDamageValue() * smith.perPoint() * rarity));
+        final long byDamage = Math.max(smith.minimum(), (long) Math.ceil(stack.getDamageValue() * smith.perPoint() * rarity));
+        // never cheaper than the value a repair adds in the Empire's eyes, or repairing then selling would print money
+        final ItemStack whole = stack.copy();
+        whole.setDamageValue(0);
+        final long gained = Appraisal.unit(whole) - Appraisal.unit(stack);
+        return Math.max(byDamage, gained > 0 ? gained + 1 : 0);
     }
 
     private static String where(final Inventory inventory, final int slot)

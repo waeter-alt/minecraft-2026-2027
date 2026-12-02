@@ -337,6 +337,22 @@ public final class ServicesTests
     }
 
     @GameTest(template = "empty")
+    public static void repairingThenSellingNeverMakesMoney(final GameTestHelper helper)
+    {
+        for (final Item item : new Item[] {Items.ELYTRA, Items.DIAMOND_SWORD, Items.IRON_PICKAXE, Items.NETHERITE_CHESTPLATE})
+        {
+            final ItemStack damaged = worn(item, item.getDefaultInstance().getMaxDamage() - 1);
+            final long repair = Forge.price(damaged);
+            final long gain = Appraisal.unit(worn(item, 0)) - Appraisal.unit(damaged);
+            if (repair <= gain)
+            {
+                helper.fail(item + ": repair costs " + repair + " but adds " + gain + " to what the Empire pays");
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
     public static void forgeShortPurseOrStaleQuoteRepairsNothing(final GameTestHelper helper)
     {
         final ShopkeeperEntity vendor = vendor(helper, "forgeron");
