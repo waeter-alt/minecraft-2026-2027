@@ -51,6 +51,14 @@ public final class BuildCosts
     }
 
     /**
+     * A path traced by hand: so many Couronnes per block of its length.
+     */
+    public static long forPath(final int length)
+    {
+        return (long) Config.PATH_COST_PER_BLOCK.get() * Math.max(0, length);
+    }
+
+    /**
      * Construction time of a building reaching this level: from the minimum at level 1 to the maximum at level 5.
      */
     public static int secondsForLevel(final int targetLevel)

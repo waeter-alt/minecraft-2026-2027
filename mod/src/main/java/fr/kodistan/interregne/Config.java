@@ -29,6 +29,10 @@ public final class Config
       .comment("Flat cost of a decoration order (walls, roads, ...)")
       .defineInRange("decorationCost", 4, 0, 4096);
 
+    public static final ModConfigSpec.IntValue PATH_COST_PER_BLOCK = BUILDER
+      .comment("Couronnes per block of length of a path traced by hand in the build mode (three blocks wide)")
+      .defineInRange("pathCostPerBlock", 1, 0, 4096);
+
     public static final ModConfigSpec.IntValue MIN_BUILD_SECONDS = BUILDER
       .comment("Construction time of a level 1 building, a repair or a decoration, whatever its size")
       .defineInRange("minBuildSeconds", 30, 1, 600);

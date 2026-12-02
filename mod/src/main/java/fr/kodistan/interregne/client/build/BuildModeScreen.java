@@ -186,7 +186,8 @@ public final class BuildModeScreen extends Screen
         // What is being placed
         final int variants = BuildMode.variantCount();
         final boolean supplies = BuildMode.forSupplies();
-        final int headH = 6 + 12 + (variants > 1 ? 16 : 0) + (supplies ? 18 : 0) + 4;
+        final boolean path = BuildMode.forPath();
+        final int headH = 6 + 12 + (variants > 1 ? 16 : 0) + (supplies ? 18 : 0) + (path ? 24 : 0) + 4;
         card(graphics, PAD, y, w, headH);
         int cy = y + 6;
         graphics.drawString(font, Component.literal(Ui.fitBold(font, BuildMode.name(), inner - 20)).withStyle(ChatFormatting.BOLD), PAD + 6, cy + 1, Palette.INK, false);
@@ -203,6 +204,15 @@ public final class BuildModeScreen extends Screen
         {
             // The camp and the ship have one plan per style
             button(graphics, mouseX, mouseY, PAD + 6, cy + 1, inner, 14, "Changer de style", Ui.ButtonStyle.SECONDARY, true, BuildMode::chooseStyle);
+        }
+        if (path)
+        {
+            final int points = PathTool.points();
+            graphics.drawString(font, Ui.fit(font, points + (points > 1 ? " points" : " point") + " · " + PathTool.length() + " blocs", inner), PAD + 6, cy + 1,
+              Palette.MUTED, false);
+            final long price = PathTool.price();
+            final boolean affordable = price <= PathTool.owned();
+            Ui.priceLine(graphics, font, PAD + 6, cy + 13, inner, points < 2 ? "—" : price == 0 ? "gratuit" : price + " Couronnes", affordable);
         }
         y += headH + GAP;
 
@@ -262,7 +272,13 @@ public final class BuildModeScreen extends Screen
     private List<String[]> helpRows()
     {
         final List<String[]> rows = new ArrayList<>();
-        if (BuildMode.placed())
+        if (BuildMode.forPath())
+        {
+            rows.add(new String[] {"Clic gauche", "Poser un point"});
+            rows.add(new String[] {"Retour", "Reprendre le dernier"});
+            rows.add(new String[] {"Entrée", "Valider"});
+        }
+        else if (BuildMode.placed())
         {
             rows.add(new String[] {"Clic gauche", "Reprendre en main"});
             rows.add(new String[] {"Flèches", "Décaler"});
@@ -273,7 +289,10 @@ public final class BuildModeScreen extends Screen
         {
             rows.add(new String[] {"Clic gauche", "Poser le fantôme"});
         }
-        rows.add(new String[] {"R F", "Tourner, retourner"});
+        if (!BuildMode.forPath())
+        {
+            rows.add(new String[] {"R F", "Tourner, retourner"});
+        }
         if (BuildMode.variantCount() > 1)
         {
             rows.add(new String[] {"Tab", "Autre variante"});
@@ -282,10 +301,18 @@ public final class BuildModeScreen extends Screen
         {
             rows.add(new String[] {"Clic droit", "Catalogue"});
         }
+        if (!BuildMode.forSupplies() && !BuildMode.forPath())
+        {
+            rows.add(new String[] {"P", "Tracer un chemin"});
+        }
         rows.add(new String[] {keyName(minecraft.options.keyUp) + keyName(minecraft.options.keyLeft) + keyName(minecraft.options.keyDown) + keyName(minecraft.options.keyRight), "Caméra"});
         rows.add(new String[] {"Clic molette", "Orbiter"});
         rows.add(new String[] {"Molette", "Zoom"});
-        if (!BuildMode.placed())
+        if (BuildMode.forPath())
+        {
+            rows.add(new String[] {"Échap", PathTool.points() > 0 ? "Tout effacer" : "Quitter"});
+        }
+        else if (!BuildMode.placed())
         {
             rows.add(new String[] {"Échap", "Quitter"});
         }
@@ -306,6 +333,11 @@ public final class BuildModeScreen extends Screen
     {
         final int centre = left + (width - PAD - left) / 2;
         final int y = height - PAD - DOCK_H;
+        if (BuildMode.forPath())
+        {
+            renderPathDock(graphics, mouseX, mouseY, left, centre, y);
+            return;
+        }
         if (!BuildMode.placed())
         {
             final String text = !BuildMode.hasBuilding() ? "Chargement du plan…" : BuildMode.hasPosition() ? "Clic gauche pour poser le fantôme" : "Pointez le sol";
@@ -331,6 +363,60 @@ public final class BuildModeScreen extends Screen
         final boolean hover = Ui.inside(mouseX, mouseY, cx, y, confirmW, DOCK_H);
         Ui.solidButton(graphics, font, cx, y, confirmW, DOCK_H, confirm, state, hover);
         add(cx, y, confirmW, DOCK_H, this::confirm);
+    }
+
+    /**
+     * The dock of a path being traced: a hint until there are two points, then one button to take the last point back and one to
+     * validate, the price inside it as a coin and a figure. Green when it can be paid and nothing is wrong with the line; grey
+     * otherwise, with what the player has against what it costs in red when it is the money that is short.
+     */
+    private void renderPathDock(final GuiGraphics graphics, final int mouseX, final int mouseY, final int left, final int centre, final int y)
+    {
+        final int points = PathTool.points();
+        if (points < 2)
+        {
+            final String text = points == 1 ? "Clic gauche pour poser le point suivant" : BuildMode.hasPosition() ? "Clic gauche pour poser le premier point" : "Pointez le sol";
+            final int w = font.width(text) + 16;
+            Ui.plate(graphics, centre - w / 2, y + 3, centre + w / 2, y + DOCK_H - 3, Palette.PAPER_LIGHT, Palette.EDGE, Palette.PAPER_LIGHT);
+            graphics.drawString(font, text, centre - w / 2 + 8, y + (DOCK_H - 8) / 2, Palette.INK, false);
+            panels.add(new int[] {centre - w / 2, y + 3, w, DOCK_H - 6});
+            return;
+        }
+        final long price = PathTool.price();
+        final long owned = PathTool.owned();
+        final boolean payable = price <= owned;
+        final boolean enabled = payable && PathTool.valid();
+        final String label = "Valider le chemin";
+        final String figure = price == 0 ? "gratuit" : payable ? Long.toString(price) : owned + " / " + price;
+        final int priceW = 9 + 3 + font.width(figure);
+        final int confirmW = font.width(label) + 8 + priceW + 20;
+        final int undoW = 84;
+        final int total = undoW + GAP + confirmW;
+        final int x = Math.max(left, centre - total / 2);
+        button(graphics, mouseX, mouseY, x, y, undoW, DOCK_H, "Retirer le point", Ui.ButtonStyle.SECONDARY, true, PathTool::undo);
+        final int cx = x + undoW + GAP;
+        final boolean hover = enabled && Ui.inside(mouseX, mouseY, cx, y, confirmW, DOCK_H);
+        if (enabled)
+        {
+            Ui.plate(graphics, cx, y, cx + confirmW, y + DOCK_H, hover ? Palette.GREEN_HOVER : Palette.GREEN, Palette.EDGE, Palette.GREEN_LIGHT);
+        }
+        else
+        {
+            Ui.plate(graphics, cx, y, cx + confirmW, y + DOCK_H, Palette.PAPER_DARK, Palette.EDGE, Palette.PAPER_DARK);
+        }
+        final int textY = y + (DOCK_H - 8) / 2;
+        final int startX = cx + (confirmW - (font.width(label) + 8 + priceW)) / 2;
+        graphics.drawString(font, label, startX, textY, enabled ? Palette.GREEN_TEXT : Palette.MUTED, false);
+        final int priceX = startX + font.width(label) + 8;
+        if (price > 0)
+        {
+            Ui.coin(graphics, priceX, textY - 1, 9);
+        }
+        graphics.drawString(font, figure, priceX + (price > 0 ? 12 : 0), textY, enabled ? Palette.GREEN_TEXT : payable ? Palette.MUTED : Palette.RED, false);
+        if (enabled)
+        {
+            add(cx, y, confirmW, DOCK_H, this::confirm);
+        }
     }
 
     /**
@@ -452,7 +538,7 @@ public final class BuildModeScreen extends Screen
     private void confirm()
     {
         final long now = Util.getMillis();
-        if (!BuildMode.placed() || now - lastSent < SEND_COOLDOWN_MS)
+        if (!(BuildMode.placed() || BuildMode.forPath()) || now - lastSent < SEND_COOLDOWN_MS)
         {
             return;
         }
@@ -586,11 +672,31 @@ public final class BuildModeScreen extends Screen
                 {
                     BuildMode.pickUp();
                 }
+                else if (BuildMode.forPath() && PathTool.points() > 0)
+                {
+                    PathTool.clear();
+                }
                 else
                 {
                     onClose();
                 }
                 return true;
+            }
+            case GLFW.GLFW_KEY_BACKSPACE ->
+            {
+                if (BuildMode.forPath())
+                {
+                    PathTool.undo();
+                    return true;
+                }
+            }
+            case GLFW.GLFW_KEY_P ->
+            {
+                if (!BuildMode.forPath() && !BuildMode.forSupplies())
+                {
+                    BuildMode.beginPath();
+                    return true;
+                }
             }
             case GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER ->
             {

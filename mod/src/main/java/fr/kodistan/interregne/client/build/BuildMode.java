@@ -79,6 +79,8 @@ public final class BuildMode
      */
     @Nullable
     private static WindowSupplies supplies;
+    /** A path is being traced by hand ({@link PathTool}) instead of a building being placed. */
+    private static boolean path;
     /** The window to choose another style is open over the mode: the mode waits for it instead of ending. */
     private static boolean switching;
     @Nullable
@@ -128,6 +130,8 @@ public final class BuildMode
         final List<CatalogueIndex.Ref> refs = entry.variants();
         key = KEY;
         supplies = null;
+        path = false;
+        PathTool.reset();
         if (refs.isEmpty() || !load(refs.get(Math.min(variant, refs.size() - 1)), RotationMirror.NONE))
         {
             return false;
@@ -165,6 +169,8 @@ public final class BuildMode
         }
         final boolean back = switching && supplies != null;
         switching = false;
+        path = false;
+        PathTool.reset();
         RenderingCache.removeBlueprint(KEY);
         key = SUPPLIES_KEY;
         supplies = window;
@@ -218,6 +224,46 @@ public final class BuildMode
                 open();
             }
         }, minecraft);
+    }
+
+    /**
+     * Starts tracing a path by hand instead of placing a building: points on the ground, priced by their length. From the
+     * catalogue when the mode is not up yet (the caller then shows a {@link BuildModeScreen}), or from the mode itself.
+     */
+    public static void beginPath()
+    {
+        key = KEY;
+        supplies = null;
+        switching = false;
+        RenderingCache.removeBlueprint(KEY);
+        pack = null;
+        variants = List.of();
+        variantIndex = 0;
+        name = "Chemin tracé à la main";
+        buildingId = "";
+        hut = false;
+        surface = null;
+        placed = false;
+        message = null;
+        checks = List.of();
+        checksKey = "";
+        PathTool.reset();
+        path = true;
+    }
+
+    /**
+     * From the catalogue: the build mode opens on tracing a path.
+     */
+    public static void openPath()
+    {
+        beginPath();
+        Minecraft.getInstance().setScreen(new BuildModeScreen());
+    }
+
+    /** A path is being traced. */
+    static boolean forPath()
+    {
+        return path;
     }
 
     /** The ship floats: the water's surface is its ground. */
@@ -323,6 +369,10 @@ public final class BuildMode
 
     public static boolean hasBuilding()
     {
+        if (path)
+        {
+            return false;
+        }
         if (supplies != null)
         {
             // The camp's plan loads in the background: there is a ghost only once it is in
@@ -351,7 +401,7 @@ public final class BuildMode
     /** The ghost has a position, from the mouse or from a click. */
     static boolean hasPosition()
     {
-        return surface != null;
+        return path ? PathTool.hasCursor() : surface != null;
     }
 
     /**
@@ -391,6 +441,8 @@ public final class BuildMode
         }
         key = KEY;
         switching = false;
+        path = false;
+        PathTool.reset();
         pack = null;
         message = null;
         placed = false;
@@ -405,7 +457,11 @@ public final class BuildMode
      */
     static void aim(final BlockHitResult hit)
     {
-        if (hasBuilding() && !placed)
+        if (path)
+        {
+            PathTool.aim(hit);
+        }
+        else if (hasBuilding() && !placed)
         {
             surface = hit.getBlockPos();
             applyPosition();
@@ -413,11 +469,16 @@ public final class BuildMode
     }
 
     /**
-     * Sets the ghost down on the ground block under the mouse (or moves it there when it is already down).
+     * Sets the ghost down on the ground block under the mouse (or moves it there when it is already down); when a path is being
+     * traced, sets a point of it there.
      */
     static void setDown(final BlockHitResult hit)
     {
-        if (hasBuilding())
+        if (path)
+        {
+            PathTool.add(hit);
+        }
+        else if (hasBuilding())
         {
             surface = hit.getBlockPos();
             applyPosition();
@@ -522,6 +583,11 @@ public final class BuildMode
     static List<PlacementCheck.Row> checks()
     {
         final Minecraft minecraft = Minecraft.getInstance();
+        if (path)
+        {
+            checks = PathTool.checks();
+            return checks;
+        }
         final BoundingBox box = footprint();
         if (box == null || minecraft.level == null)
         {
@@ -566,6 +632,10 @@ public final class BuildMode
      */
     static boolean send()
     {
+        if (path)
+        {
+            return PathTool.send();
+        }
         if (!hasBuilding())
         {
             return false;
@@ -659,6 +729,11 @@ public final class BuildMode
             return;
         }
         final Minecraft minecraft = Minecraft.getInstance();
+        if (path)
+        {
+            PathTool.render(event);
+            return;
+        }
         final BoundingBox box = footprint();
         if (box == null || minecraft.level == null)
         {
