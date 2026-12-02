@@ -1,6 +1,5 @@
 package fr.kodistan.interregne.client.dev;
 
-import com.ldtteam.structurize.client.gui.WindowExtendedBuildTool;
 import com.minecolonies.api.colony.ICitizenDataView;
 import com.minecolonies.api.colony.IColonyView;
 import com.minecolonies.api.colony.buildings.modules.IBuildingModuleView;
@@ -129,11 +128,11 @@ public final class UiScenarios
                 case "block" -> blocks(targets, arg, colony);
                 case "catalogue" -> targets.add(new Target("catalogue", 60, () -> {
                     final BlockPos pos = Minecraft.getInstance().player.blockPosition();
-                    CatalogueScreen.open(new WindowExtendedBuildTool(pos, 0, Minecraft.getInstance().level.registryAccess()), pos);
+                    CatalogueScreen.open(pos, null);
                 }));
                 case "style" -> targets.add(new Target("style", 60, () -> {
                     final BlockPos pos = Minecraft.getInstance().player.blockPosition();
-                    CatalogueScreen.openStyleGalleryForUiShot(new WindowExtendedBuildTool(pos, 0, Minecraft.getInstance().level.registryAccess()), pos);
+                    CatalogueScreen.openStyleGalleryForUiShot(pos);
                 }));
                 case "walls" -> {
                     // The aerial wall planner: the camera needs a moment to settle and the terrain to be read

@@ -1,5 +1,6 @@
 package fr.kodistan.interregne.mixin.client;
 
+import fr.kodistan.interregne.client.camera.AerialCamera;
 import fr.kodistan.interregne.client.walls.WallPlanner;
 import fr.kodistan.interregne.client.war.AssaultCamera;
 import net.minecraft.client.Camera;
@@ -35,6 +36,13 @@ public abstract class CameraMixin
         {
             final Vec3 position = WallPlanner.cameraPosition();
             setRotation(WallPlanner.yaw(), WallPlanner.pitch());
+            setPosition(position.x, position.y, position.z);
+            detached = true;
+        }
+        else if (AerialCamera.active())
+        {
+            final Vec3 position = AerialCamera.position();
+            setRotation(AerialCamera.yaw(), AerialCamera.pitch());
             setPosition(position.x, position.y, position.z);
             detached = true;
         }
