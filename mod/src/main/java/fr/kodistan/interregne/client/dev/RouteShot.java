@@ -64,7 +64,7 @@ public final class RouteShot
 {
     private static final int LOAD_TIMEOUT_TICKS = 20 * 180;
     private static final int STABLE_TICKS = 20;
-    private static final int SHOT_TIMEOUT_TICKS = 400;
+    private static final int SHOT_TIMEOUT_TICKS = 700;
     private static final int RENDER_DISTANCE = 16;
 
     private enum Phase
@@ -512,9 +512,27 @@ public final class RouteShot
         }
         final int sections = mc.levelRenderer.countRenderedSections();
         final int chunks = mc.level.getChunkSource().getLoadedChunksCount();
+        // Chunks of the view ring still missing on the client: the loaded count alone can hold still for a moment while a whole
+        // side of the ring has not arrived yet, which is how a half-empty sky view got photographed as "stable"
+        final int viewRadius = Math.max(2, mc.options.getEffectiveRenderDistance() - 1);
+        final int cx = mc.player.chunkPosition().x;
+        final int cz = mc.player.chunkPosition().z;
+        int missing = 0;
+        for (int dx = -viewRadius; dx <= viewRadius; dx++)
+        {
+            for (int dz = -viewRadius; dz <= viewRadius; dz++)
+            {
+                if (mc.level.getChunkSource().getChunk(cx + dx, cz + dz, net.minecraft.world.level.chunk.status.ChunkStatus.FULL, false) == null)
+                {
+                    missing++;
+                }
+            }
+        }
         // A busy city never reports "all sections rendered" (animals, particles, lanterns keep recompiling a few): the counts holding
-        // still is what matters, and hasRenderedAllSections only decides when the pose has waited long enough for that to be unreliable
-        final boolean still = chunks == lastChunks && sections > 0 && Math.abs(sections - lastSections) <= 2;
+        // still is what matters, with a tolerance that follows the size of the view, and hasRenderedAllSections only decides when
+        // the pose has waited long enough for that to be unreliable
+        final int tolerance = Math.max(2, sections / 100);
+        final boolean still = missing == 0 && chunks == lastChunks && sections > 0 && Math.abs(sections - lastSections) <= tolerance;
         if (still && (mc.levelRenderer.hasRenderedAllSections() || ticks >= settle + 100))
         {
             stable++;
@@ -538,7 +556,7 @@ public final class RouteShot
             image.writeToFile(dir().resolve("out").resolve(name));
         }
         report.add(name + "  " + mc.getWindow().getWidth() + "x" + mc.getWindow().getHeight() + ", " + ticks + " ticks, " + sections + " sections"
-                     + (timedOut ? "  (TIMEOUT: chunks still arriving)" : ""));
+                     + (timedOut ? "  (TIMEOUT: " + missing + " chunks missing)" : ""));
         index++;
         phase = Phase.MOVE;
     }

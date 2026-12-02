@@ -35,7 +35,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *   <li>the decorative corners (and the statue, bandstand, belvedere): two poses in the open air, far enough apart in
  *   angle, with the whole plot in sight.</li>
  * </ul>
- * Every pose is checked again once written. Writes build/cite-poses.txt and build/cite-shots/coins/poses-coins.txt.
+ * Every pose is checked again once written. Writes build/cite-poses.txt and build/cite-shots/coins/poses-coins.txt, plus poses-coins-nuit.txt (the corners at midnight, time 18000).
  * Run: ./gradlew test --tests "*CitePoses*"
  */
 class CitePoses
@@ -52,6 +52,11 @@ class CitePoses
 
     private record Pose(String name, double x, double y, double z, double yaw, double pitch, double tx, double ty, double tz, boolean indoor)
     {
+        String night()
+        {
+            return line().replaceFirst("^90_coin", "91_nuit") + " 18000";
+        }
+
         String line()
         {
             return String.format(Locale.ROOT, "%s %.1f %.1f %.1f %.1f %.1f", name, OX + x, y + OFF, z, yaw, pitch);
@@ -317,6 +322,7 @@ class CitePoses
         final List<String> problems = new ArrayList<>();
         final List<String> indoorLines = new ArrayList<>();
         final List<String> coinLines = new ArrayList<>();
+        final List<String> nightLines = new ArrayList<>();
         final List<Pose> all = new ArrayList<>();
         int coin = 0;
         for (final Part part : SCENE.parts)
@@ -340,6 +346,7 @@ class CitePoses
                 final Pose b = poses.get(1).named(String.format(Locale.ROOT, "90_coin_%02db_%s", coin, el.id()));
                 coinLines.add(a.line());
                 coinLines.add(b.line());
+                nightLines.add(a.night());
                 all.add(a);
                 all.add(b);
                 coin++;
@@ -385,6 +392,7 @@ class CitePoses
         }
         Files.writeString(new File(build, "cite-poses.txt").toPath(), String.join("\n", indoorLines) + "\n", StandardCharsets.UTF_8);
         Files.writeString(new File(CiteShots.folder("coins"), "poses-coins.txt").toPath(), String.join("\n", coinLines) + "\n", StandardCharsets.UTF_8);
+        Files.writeString(new File(CiteShots.folder("coins"), "poses-coins-nuit.txt").toPath(), String.join("\n", nightLines) + "\n", StandardCharsets.UTF_8);
         indoorLines.forEach(System.out::println);
 
         for (final Pose p : all)
