@@ -587,6 +587,8 @@ public final class RouteShot
                 }
             }).join();
         }
+        final long timeouts = report.stream().filter(l -> l.contains("TIMEOUT")).count();
+        report.add(timeouts == 0 ? "RESULT: every pose waited for its chunks" : "RESULT: " + timeouts + " pose(s) TIMED OUT, their pictures may show unloaded chunks");
         report.add("ran in " + (System.currentTimeMillis() - started) / 1000 + " s");
         try
         {
