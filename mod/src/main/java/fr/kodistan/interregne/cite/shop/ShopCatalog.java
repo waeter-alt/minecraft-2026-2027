@@ -26,7 +26,7 @@ import java.util.function.Consumer;
  *   "offres": [
  *     { "objet": "minecraft:bread", "quantite": 4, "prix": 6 },
  *     { "objet": "minecraft:lantern", "prix": 20, "stock": 8, "reappro_minutes": 30 },
- *     { "objet": "minecraft:paper", "composants": { "minecraft:custom_name": "\"Carte du royaume\"" }, "prix": 15 }
+ *     { "objet": "minecraft:paper", "composants": { "minecraft:custom_name": "\"Carte du royaume\"" }, "prix": 15, "categorie": "Cartes" }
  *   ],
  *   "rachat": [ { "objet": "minecraft:wheat", "quantite": 16, "prix": 4 } ]
  * }
@@ -34,7 +34,8 @@ import java.util.function.Consumer;
  * A line marked {@code "facultatif": true} is left out without a warning when its item does not exist (an optional mod's item).
  * "composants" takes the item components as in a data pack (a name is JSON text inside the string, hence the
  * escaped quotes). Prices are in Couronnes. An offer without "stock" never runs out; with one it runs out, then comes back whole
- * "reappro_minutes" after its first sale (never when 0 or absent). A line that cannot be read (unknown item, bad
+ * "reappro_minutes" after its first sale (never when 0 or absent). "categorie" (optional) groups the lines under a chip in the
+ * shop window. A line that cannot be read (unknown item, bad
  * components, no price) is left out with a warning, and the rest of the catalogue still loads.
  */
 public record ShopCatalog(String vendor, @Nullable String name, List<Offer> offers, List<Offer> buyback)
@@ -43,12 +44,54 @@ public record ShopCatalog(String vendor, @Nullable String name, List<Offer> offe
      * One line. {@code index} is its place in the file's list, which keys its stock: keep the order of a running
      * shop's offers, add new ones at the end.
      */
-    public record Offer(int index, ItemStack item, long price, int stock, int restockMinutes)
+    public record Offer(int index, ItemStack item, long price, int stock, int restockMinutes, String category)
     {
+        public Offer(final int index, final ItemStack item, final long price, final int stock, final int restockMinutes)
+        {
+            this(index, item, price, stock, restockMinutes, "");
+        }
+
         public boolean limited()
         {
             return stock >= 0;
         }
+    }
+
+    /**
+     * What a line is called: an enchanted book is named after its enchantment (« Tranchant V »), not « Livre enchanté »
+     * seventy times over; a strong or long potion says so.
+     */
+    public static String label(final ItemStack stack)
+    {
+        final var stored = stack.get(net.minecraft.core.component.DataComponents.STORED_ENCHANTMENTS);
+        if (stored != null && !stored.isEmpty())
+        {
+            final StringBuilder name = new StringBuilder();
+            for (final var entry : stored.entrySet())
+            {
+                if (name.length() > 0)
+                {
+                    name.append(", ");
+                }
+                name.append(net.minecraft.world.item.enchantment.Enchantment.getFullname(entry.getKey(), entry.getIntValue()).getString());
+            }
+            return name.toString();
+        }
+        final var potion = stack.get(net.minecraft.core.component.DataComponents.POTION_CONTENTS);
+        if (potion != null && potion.potion().isPresent() && potion.potion().get().unwrapKey().isPresent())
+        {
+            // « Potion de soin » I and II, short and long: the name alone does not tell them apart
+            final String key = potion.potion().get().unwrapKey().get().location().getPath();
+            if (key.startsWith("strong_"))
+            {
+                return stack.getHoverName().getString() + " II";
+            }
+            if (key.startsWith("long_"))
+            {
+                return stack.getHoverName().getString() + " (longue)";
+            }
+        }
+        return stack.getHoverName().getString();
     }
 
     public String displayName()
@@ -154,6 +197,7 @@ public record ShopCatalog(String vendor, @Nullable String name, List<Offer> offe
         stack.setCount(count);
         final int stock = o.has("stock") ? Math.max(0, o.get("stock").getAsInt()) : -1;
         final int restock = o.has("reappro_minutes") ? Math.max(0, o.get("reappro_minutes").getAsInt()) : 0;
-        return new Offer(index, stack, o.get("prix").getAsLong(), stock, restock);
+        final String category = o.has("categorie") ? o.get("categorie").getAsString().trim() : "";
+        return new Offer(index, stack, o.get("prix").getAsLong(), stock, restock, category);
     }
 }

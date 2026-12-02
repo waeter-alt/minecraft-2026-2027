@@ -1,130 +1,55 @@
 {
   "nom": "Joaillier",
   "offres": [
-    {
-      "objet": "jewelry:gold_ring",
-      "prix": 200,
-      "facultatif": true
-    },
-    {
-      "objet": "jewelry:ruby_ring",
-      "prix": 450,
-      "facultatif": true
-    },
-    {
-      "objet": "jewelry:sapphire_ring",
-      "prix": 450,
-      "facultatif": true
-    },
-    {
-      "objet": "jewelry:jade_ring",
-      "prix": 450,
-      "facultatif": true
-    },
-    {
-      "objet": "jewelry:citrine_necklace",
-      "prix": 520,
-      "facultatif": true
-    },
-    {
-      "objet": "jewelry:sapphire_necklace",
-      "prix": 560,
-      "facultatif": true
-    },
-    {
-      "objet": "jewelry:diamond_necklace",
-      "prix": 900,
-      "stock": 3,
-      "reappro_minutes": 60,
-      "facultatif": true
-    },
-    {
-      "objet": "jewelry:netherite_sapphire_ring",
-      "prix": 1400,
-      "stock": 2,
-      "reappro_minutes": 120,
-      "facultatif": true
-    },
-    {
-      "objet": "jewelry:netherite_citrine_necklace",
-      "prix": 1600,
-      "stock": 2,
-      "reappro_minutes": 120,
-      "facultatif": true
-    },
-    {
-      "objet": "minecraft:diamond",
-      "prix": 130
-    },
-    {
-      "objet": "minecraft:emerald",
-      "prix": 70
-    },
-    {
-      "objet": "minecraft:gold_ingot",
-      "quantite": 4,
-      "prix": 40
-    },
-    {
-      "objet": "minecraft:lapis_lazuli",
-      "quantite": 16,
-      "prix": 48
-    },
-    {
-      "objet": "minecraft:quartz",
-      "quantite": 8,
-      "prix": 32
-    },
-    {
-      "objet": "minecraft:amethyst_shard",
-      "quantite": 8,
-      "prix": 40
-    },
-    {
-      "objet": "minecraft:amethyst_block",
-      "prix": 120
-    },
-    {
-      "objet": "minecraft:spyglass",
-      "prix": 90
-    },
-    {
-      "objet": "interregne:gemme_geante",
-      "prix": 250
-    },
-    {
-      "objet": "interregne:enseigne_gemme",
-      "prix": 60
-    }
+    {"objet": "minecraft:amethyst_shard", "quantite": 4, "prix": 60, "categorie": "Gemmes"},
+    {"objet": "minecraft:emerald", "prix": 400, "categorie": "Gemmes"},
+    {"objet": "minecraft:diamond", "prix": 1000, "categorie": "Gemmes"},
+    {"objet": "jewelry:citrine", "prix": 220, "categorie": "Gemmes"},
+    {"objet": "jewelry:jade", "prix": 220, "categorie": "Gemmes"},
+    {"objet": "jewelry:topaz", "prix": 260, "categorie": "Gemmes"},
+    {"objet": "jewelry:ruby", "prix": 320, "categorie": "Gemmes"},
+    {"objet": "jewelry:sapphire", "prix": 320, "categorie": "Gemmes"},
+    {"objet": "jewelry:tanzanite", "prix": 380, "categorie": "Gemmes"},
+    {"objet": "jewelry:copper_ring", "prix": 70, "categorie": "Anneaux"},
+    {"objet": "jewelry:iron_ring", "prix": 130, "categorie": "Anneaux"},
+    {"objet": "jewelry:gold_ring", "prix": 280, "categorie": "Anneaux"},
+    {"objet": "jewelry:citrine_ring", "prix": 900, "categorie": "Anneaux"},
+    {"objet": "jewelry:jade_ring", "prix": 900, "categorie": "Anneaux"},
+    {"objet": "jewelry:topaz_ring", "prix": 1000, "categorie": "Anneaux"},
+    {"objet": "jewelry:ruby_ring", "prix": 1100, "categorie": "Anneaux"},
+    {"objet": "jewelry:sapphire_ring", "prix": 1100, "categorie": "Anneaux"},
+    {"objet": "jewelry:tanzanite_ring", "prix": 1250, "categorie": "Anneaux"},
+    {"objet": "jewelry:diamond_ring", "prix": 1500, "categorie": "Anneaux"},
+    {"objet": "jewelry:netherite_citrine_ring", "prix": 4200, "categorie": "Anneaux"},
+    {"objet": "jewelry:netherite_jade_ring", "prix": 4200, "categorie": "Anneaux"},
+    {"objet": "jewelry:netherite_topaz_ring", "prix": 4400, "categorie": "Anneaux"},
+    {"objet": "jewelry:netherite_ruby_ring", "prix": 4800, "categorie": "Anneaux"},
+    {"objet": "jewelry:netherite_sapphire_ring", "prix": 4800, "categorie": "Anneaux"},
+    {"objet": "jewelry:netherite_tanzanite_ring", "prix": 5000, "categorie": "Anneaux"},
+    {"objet": "jewelry:citrine_necklace", "prix": 1300, "categorie": "Colliers"},
+    {"objet": "jewelry:jade_necklace", "prix": 1300, "categorie": "Colliers"},
+    {"objet": "jewelry:topaz_necklace", "prix": 1450, "categorie": "Colliers"},
+    {"objet": "jewelry:ruby_necklace", "prix": 1600, "categorie": "Colliers"},
+    {"objet": "jewelry:sapphire_necklace", "prix": 1600, "categorie": "Colliers"},
+    {"objet": "jewelry:tanzanite_necklace", "prix": 1800, "categorie": "Colliers"},
+    {"objet": "jewelry:emerald_necklace", "prix": 1700, "categorie": "Colliers"},
+    {"objet": "jewelry:diamond_necklace", "prix": 2000, "categorie": "Colliers"},
+    {"objet": "jewelry:netherite_citrine_necklace", "prix": 6000, "categorie": "Colliers"},
+    {"objet": "jewelry:netherite_jade_necklace", "prix": 6000, "categorie": "Colliers"},
+    {"objet": "jewelry:netherite_topaz_necklace", "prix": 6200, "categorie": "Colliers"},
+    {"objet": "jewelry:netherite_ruby_necklace", "prix": 6600, "categorie": "Colliers"},
+    {"objet": "jewelry:netherite_sapphire_necklace", "prix": 6600, "categorie": "Colliers"},
+    {"objet": "jewelry:netherite_tanzanite_necklace", "prix": 6900, "categorie": "Colliers"},
+    {"objet": "jewelry:jewelers_kit", "prix": 600, "categorie": "Atelier"},
+    {"objet": "jewelry:socket_mount", "prix": 240, "categorie": "Atelier"}
   ],
   "rachat": [
-    {
-      "objet": "minecraft:diamond",
-      "prix": 80
-    },
-    {
-      "objet": "minecraft:emerald",
-      "prix": 40
-    },
-    {
-      "objet": "minecraft:lapis_lazuli",
-      "quantite": 8,
-      "prix": 20
-    },
-    {
-      "objet": "minecraft:quartz",
-      "quantite": 8,
-      "prix": 16
-    },
-    {
-      "objet": "minecraft:amethyst_shard",
-      "quantite": 8,
-      "prix": 16
-    },
-    {
-      "objet": "minecraft:gold_ingot",
-      "quantite": 4,
-      "prix": 60
-    }
+    {"objet": "minecraft:diamond", "quantite": 2, "prix": 120},
+    {"objet": "minecraft:emerald", "quantite": 4, "prix": 100},
+    {"objet": "minecraft:gold_ingot", "quantite": 8, "prix": 80},
+    {"objet": "minecraft:lapis_lazuli", "quantite": 16, "prix": 25},
+    {"objet": "minecraft:amethyst_shard", "quantite": 8, "prix": 24},
+    {"objet": "minecraft:quartz", "quantite": 16, "prix": 32},
+    {"objet": "minecraft:copper_ingot", "quantite": 16, "prix": 24}
   ]
 }

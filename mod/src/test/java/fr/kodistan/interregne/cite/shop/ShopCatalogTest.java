@@ -1,9 +1,12 @@
 package fr.kodistan.interregne.cite.shop;
 
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.data.registries.VanillaRegistries;
 import net.minecraft.world.item.Items;
 import org.junit.jupiter.api.Test;
@@ -13,7 +16,9 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -100,8 +105,55 @@ class ShopCatalogTest
         assertEquals(Vendors.name("essai"), catalog.displayName());
     }
 
-    @Test
-    void shippedCataloguesReadCleanly() throws IOException
+    /** The ids of the pack's mods (read from their jars' language files), so a typo in a modded item is caught without the mods loaded. */
+    private static Set<String> packItems() throws IOException
+    {
+        final Set<String> ids = new HashSet<>();
+        try (var in = ShopCatalogTest.class.getResourceAsStream("/objets_du_pack.txt"))
+        {
+            assertNotNull(in, "no objets_du_pack.txt in the test resources");
+            for (final String line : new String(in.readAllBytes(), StandardCharsets.UTF_8).split("\\s+"))
+            {
+                if (!line.isBlank())
+                {
+                    ids.add(line);
+                }
+            }
+        }
+        return ids;
+    }
+
+    /**
+     * A catalogue's JSON with every modded item swapped for a stick: the tests run without the mods, so only the vanilla
+     * items, the components and the prices can be read for real. The modded ids are checked against the pack's list
+     * instead (Sophisticated Backpacks' jar is not in the repository, its ids are taken on trust).
+     */
+    private static JsonObject withoutMods(final String file, final JsonObject json, final Set<String> pack, final List<String> problems)
+    {
+        for (final String field : new String[] {"offres", "rachat"})
+        {
+            if (!json.has(field))
+            {
+                continue;
+            }
+            for (final JsonElement element : json.getAsJsonArray(field))
+            {
+                final JsonObject line = element.getAsJsonObject();
+                final String id = line.get("objet").getAsString();
+                if (!id.startsWith("minecraft:"))
+                {
+                    if (!pack.contains(id) && !id.startsWith("sophisticatedbackpacks:"))
+                    {
+                        problems.add(file + " : " + id + " n'existe dans aucun mod du pack");
+                    }
+                    line.addProperty("objet", "minecraft:stick");
+                }
+            }
+        }
+        return json;
+    }
+
+    private static File shippedFolder()
     {
         // The tests run from build/minecraft-junit: the sources are next to the build folder
         File build = new File(ShopCatalogTest.class.getProtectionDomain().getCodeSource().getLocation().getPath());
@@ -110,19 +162,113 @@ class ShopCatalogTest
             build = build.getParentFile();
         }
         assertNotNull(build);
-        final File folder = new File(build.getParentFile(), "src/main/resources/data/interregne/" + ShopCatalogs.FOLDER);
+        return new File(build.getParentFile(), "src/main/resources/data/interregne/" + ShopCatalogs.FOLDER);
+    }
+
+    @Test
+    void shippedCataloguesReadCleanly() throws IOException
+    {
+        final File folder = shippedFolder();
         final File[] files = folder.listFiles((dir, name) -> name.endsWith(".json"));
         assertNotNull(files, "no folder " + folder.getAbsolutePath());
         assertTrue(files.length > 0);
+        final Set<String> pack = packItems();
         for (final File file : files)
         {
             final String vendor = file.getName().replace(".json", "");
             assertTrue(Vendors.known(vendor), vendor + " is not in Vendors.IDS");
             final List<String> warnings = new ArrayList<>();
-            final JsonObject json = JsonParser.parseString(Files.readString(file.toPath(), StandardCharsets.UTF_8)).getAsJsonObject();
+            final JsonObject json = withoutMods(file.getName(), JsonParser.parseString(Files.readString(file.toPath(), StandardCharsets.UTF_8)).getAsJsonObject(), pack, warnings);
             final ShopCatalog catalog = ShopCatalog.parse(vendor, json, REGISTRIES, warnings::add);
             assertTrue(warnings.isEmpty(), file.getName() + ": " + warnings);
             assertTrue(!catalog.offers().isEmpty() || !catalog.buyback().isEmpty(), file.getName() + " sells and buys nothing");
+            for (final ShopCatalog.Offer offer : catalog.offers())
+            {
+                assertTrue(offer.price() > 0, vendor + " offer " + offer.index() + " is free");
+                if (catalog.offers().size() > 12)
+                {
+                    // A long list needs its category chips
+                    assertTrue(!offer.category().isEmpty(), vendor + " offer " + offer.index() + " has no category");
+                }
+            }
         }
+    }
+
+    private static ShopCatalog shipped(final String vendor) throws IOException
+    {
+        final File file = new File(shippedFolder(), vendor + ".json");
+        final List<String> warnings = new ArrayList<>();
+        final JsonObject json = withoutMods(file.getName(), JsonParser.parseString(Files.readString(file.toPath(), StandardCharsets.UTF_8)).getAsJsonObject(), packItems(), warnings);
+        return ShopCatalog.parse(vendor, json, REGISTRIES, warnings::add);
+    }
+
+    @Test
+    void theInnkeepersDishesCarryTheirEffects() throws IOException
+    {
+        final ShopCatalog inn = shipped("aubergiste");
+        int dishes = 0;
+        boolean night = false;
+        for (final ShopCatalog.Offer offer : inn.offers())
+        {
+            final String name = offer.item().getHoverName().getString();
+            if (offer.category().equals("Plats"))
+            {
+                final var food = offer.item().get(DataComponents.FOOD);
+                assertNotNull(food, name + " has no food component");
+                assertTrue(!food.effects().isEmpty(), name + " has no effect");
+                assertNotNull(offer.item().get(DataComponents.LORE), "no tooltip on " + name);
+                dishes++;
+            }
+            if (offer.category().equals("Boissons"))
+            {
+                final PotionContents drink = offer.item().get(DataComponents.POTION_CONTENTS);
+                assertNotNull(drink);
+                assertTrue(drink.hasEffects(), name + " has no effect");
+            }
+            if (offer.category().equals("Chambre"))
+            {
+                night = true;
+                assertEquals("nuitee", offer.item().get(DataComponents.CUSTOM_DATA).copyTag().getString("service"));
+                assertEquals("Nuitée à l'auberge", name);
+            }
+        }
+        assertTrue(dishes >= 8, "dishes: " + dishes);
+        assertTrue(night, "no night's rest on the inn's list");
+    }
+
+    @Test
+    void theEnchantersBooksAreEnchanted() throws IOException
+    {
+        final ShopCatalog shop = shipped("enchanteur");
+        int books = 0;
+        for (final ShopCatalog.Offer offer : shop.offers())
+        {
+            if (offer.item().getItem() == Items.ENCHANTED_BOOK)
+            {
+                final ItemEnchantments enchantments = offer.item().get(DataComponents.STORED_ENCHANTMENTS);
+                assertNotNull(enchantments);
+                assertEquals(1, enchantments.size(), "one enchantment per book (" + offer.index() + ")");
+                books++;
+            }
+        }
+        assertTrue(books >= 50, "books: " + books);
+    }
+
+    @Test
+    void theApothecarysPotionsAreRealPotions() throws IOException
+    {
+        final ShopCatalog shop = shipped("apothicaire");
+        int potions = 0;
+        for (final ShopCatalog.Offer offer : shop.offers())
+        {
+            if (offer.category().equals("Potions") || offer.category().equals("Lancer"))
+            {
+                final PotionContents contents = offer.item().get(DataComponents.POTION_CONTENTS);
+                assertNotNull(contents);
+                assertTrue(contents.potion().isPresent(), "no potion on offer " + offer.index());
+                potions++;
+            }
+        }
+        assertTrue(potions >= 20, "potions: " + potions);
     }
 }

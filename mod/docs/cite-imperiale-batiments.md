@@ -53,7 +53,7 @@ Toutes les tailles ci-dessous ont été revues à la hausse par rapport à la ve
 |---|---|---|---|---|---|---|
 | 17 | **Atelier d'armes (le « tangible »)** | Vend le stuff des classes physiques : guerrier, assassin, paladin, archer… Atelier d'artisan : mannequins, cuir, métal, forge, armures exposées | 30 × 25 | D | à coder (boutique) | mannequins d'armure, peaux tendues, râteliers |
 | 18 | **Tour du mage (l'« intangible »)** | Vend le stuff des différentes classes de magie. Ambiance tailleur fantastique : tissus, bois, dominante violette | tour ∅ 20, 45 de haut | D | à coder (boutique) | rouleaux de tissu, mannequins de robe, lumières violettes, livres flottants |
-| 19 | Orbe d'Oblivion | Réinitialiser son arbre de compétences | comptoir dans la tour du mage (à confirmer) | D (16/11) | à coder | — |
+| 19 | Orbe d'Oblivion | Réinitialiser son arbre de compétences | vendu par le mage : l'objet `skill_tree_rpgs:orb_of_oblivion` existe déjà dans le mod Skill Tree (2 500 Couronnes) | D (16/11) | **fait** (catalogue du mage) | — |
 
 ## Boutiques spécialisées (autour de la place et dans les rues qui en partent)
 

@@ -1,202 +1,141 @@
 {
   "nom": "Mage",
   "offres": [
-    {
-      "objet": "minecraft:amethyst_shard",
-      "quantite": 8,
-      "prix": 40
-    },
-    {
-      "objet": "minecraft:lapis_lazuli",
-      "quantite": 16,
-      "prix": 48
-    },
-    {
-      "objet": "minecraft:experience_bottle",
-      "quantite": 4,
-      "prix": 100,
-      "stock": 8,
-      "reappro_minutes": 30
-    },
-    {
-      "objet": "minecraft:ender_pearl",
-      "quantite": 2,
-      "prix": 140,
-      "stock": 6,
-      "reappro_minutes": 30
-    },
-    {
-      "objet": "minecraft:glowstone_dust",
-      "quantite": 8,
-      "prix": 50
-    },
-    {
-      "objet": "minecraft:end_rod",
-      "quantite": 4,
-      "prix": 60
-    },
-    {
-      "objet": "minecraft:book",
-      "quantite": 3,
-      "prix": 36
-    },
-    {
-      "objet": "minecraft:spyglass",
-      "prix": 90
-    },
-    {
-      "objet": "minecraft:purple_wool",
-      "quantite": 16,
-      "prix": 64
-    },
-    {
-      "objet": "minecraft:magenta_wool",
-      "quantite": 16,
-      "prix": 64
-    },
-    {
-      "objet": "minecraft:white_wool",
-      "quantite": 16,
-      "prix": 48
-    },
-    {
-      "objet": "minecraft:string",
-      "quantite": 16,
-      "prix": 24
-    },
-    {
-      "objet": "minecraft:purple_candle",
-      "quantite": 4,
-      "prix": 24
-    },
-    {
-      "objet": "minecraft:shears",
-      "prix": 40
-    },
-    {
-      "objet": "wizards:wand_novice",
-      "prix": 90,
-      "facultatif": true
-    },
-    {
-      "objet": "wizards:wand_arcane",
-      "prix": 280,
-      "facultatif": true
-    },
-    {
-      "objet": "wizards:wand_fire",
-      "prix": 280,
-      "facultatif": true
-    },
-    {
-      "objet": "wizards:wand_frost",
-      "prix": 280,
-      "facultatif": true
-    },
-    {
-      "objet": "wizards:staff_wizard",
-      "prix": 320,
-      "facultatif": true
-    },
-    {
-      "objet": "wizards:staff_arcane",
-      "prix": 700,
-      "facultatif": true
-    },
-    {
-      "objet": "wizards:staff_fire",
-      "prix": 700,
-      "facultatif": true
-    },
-    {
-      "objet": "wizards:staff_frost",
-      "prix": 700,
-      "facultatif": true
-    },
-    {
-      "objet": "wizards:wand_netherite_arcane",
-      "prix": 1200,
-      "stock": 2,
-      "reappro_minutes": 90,
-      "facultatif": true
-    },
-    {
-      "objet": "wizards:staff_netherite_arcane",
-      "prix": 1800,
-      "stock": 2,
-      "reappro_minutes": 90,
-      "facultatif": true
-    },
-    {
-      "objet": "elemental_wizards_rpg:wand_kelp",
-      "prix": 100,
-      "facultatif": true
-    },
-    {
-      "objet": "elemental_wizards_rpg:wand_aqua",
-      "prix": 280,
-      "facultatif": true
-    },
-    {
-      "objet": "elemental_wizards_rpg:wand_terra",
-      "prix": 280,
-      "facultatif": true
-    },
-    {
-      "objet": "elemental_wizards_rpg:wand_wind",
-      "prix": 280,
-      "facultatif": true
-    },
-    {
-      "objet": "elemental_wizards_rpg:staff_elemental",
-      "prix": 340,
-      "facultatif": true
-    },
-    {
-      "objet": "paladins:acolyte_wand",
-      "prix": 120,
-      "facultatif": true
-    },
-    {
-      "objet": "paladins:holy_wand",
-      "prix": 300,
-      "facultatif": true
-    },
-    {
-      "objet": "paladins:holy_staff",
-      "prix": 650,
-      "facultatif": true
-    },
-    {
-      "objet": "interregne:livre_flottant",
-      "prix": 220
-    }
+    {"objet": "wizards:wand_novice", "prix": 70, "categorie": "Mage"},
+    {"objet": "wizards:staff_wizard", "prix": 240, "categorie": "Mage"},
+    {"objet": "wizards:wand_arcane", "prix": 420, "categorie": "Mage"},
+    {"objet": "wizards:staff_arcane", "prix": 650, "categorie": "Mage"},
+    {"objet": "wizards:wand_fire", "prix": 420, "categorie": "Mage"},
+    {"objet": "wizards:staff_fire", "prix": 650, "categorie": "Mage"},
+    {"objet": "wizards:wand_frost", "prix": 420, "categorie": "Mage"},
+    {"objet": "wizards:staff_frost", "prix": 650, "categorie": "Mage"},
+    {"objet": "wizards:staff_crystal_arcane", "prix": 1500, "categorie": "Mage"},
+    {"objet": "wizards:staff_ruby_fire", "prix": 1700, "categorie": "Mage"},
+    {"objet": "wizards:staff_smaragdant_frost", "prix": 1700, "categorie": "Mage"},
+    {"objet": "wizards:wand_netherite_arcane", "prix": 3300, "categorie": "Mage"},
+    {"objet": "wizards:staff_netherite_arcane", "prix": 4200, "categorie": "Mage"},
+    {"objet": "wizards:wand_netherite_fire", "prix": 3300, "categorie": "Mage"},
+    {"objet": "wizards:staff_netherite_fire", "prix": 4200, "categorie": "Mage"},
+    {"objet": "wizards:wand_netherite_frost", "prix": 3300, "categorie": "Mage"},
+    {"objet": "wizards:staff_netherite_frost", "prix": 4200, "categorie": "Mage"},
+    {"objet": "wizards:wizard_robe_head", "prix": 125, "categorie": "Mage"},
+    {"objet": "wizards:wizard_robe_chest", "prix": 210, "categorie": "Mage"},
+    {"objet": "wizards:wizard_robe_legs", "prix": 175, "categorie": "Mage"},
+    {"objet": "wizards:wizard_robe_feet", "prix": 105, "categorie": "Mage"},
+    {"objet": "wizards:arcane_robe_head", "prix": 720, "categorie": "Mage"},
+    {"objet": "wizards:arcane_robe_chest", "prix": 1180, "categorie": "Mage"},
+    {"objet": "wizards:arcane_robe_legs", "prix": 950, "categorie": "Mage"},
+    {"objet": "wizards:arcane_robe_feet", "prix": 580, "categorie": "Mage"},
+    {"objet": "wizards:fire_robe_head", "prix": 720, "categorie": "Mage"},
+    {"objet": "wizards:fire_robe_chest", "prix": 1180, "categorie": "Mage"},
+    {"objet": "wizards:fire_robe_legs", "prix": 950, "categorie": "Mage"},
+    {"objet": "wizards:fire_robe_feet", "prix": 580, "categorie": "Mage"},
+    {"objet": "wizards:frost_robe_head", "prix": 720, "categorie": "Mage"},
+    {"objet": "wizards:frost_robe_chest", "prix": 1180, "categorie": "Mage"},
+    {"objet": "wizards:frost_robe_legs", "prix": 950, "categorie": "Mage"},
+    {"objet": "wizards:frost_robe_feet", "prix": 580, "categorie": "Mage"},
+    {"objet": "wizards:netherite_arcane_robe_head", "prix": 2900, "categorie": "Mage"},
+    {"objet": "wizards:netherite_arcane_robe_chest", "prix": 4600, "categorie": "Mage"},
+    {"objet": "wizards:netherite_arcane_robe_legs", "prix": 3700, "categorie": "Mage"},
+    {"objet": "wizards:netherite_arcane_robe_feet", "prix": 2300, "categorie": "Mage"},
+    {"objet": "wizards:netherite_fire_robe_head", "prix": 2900, "categorie": "Mage"},
+    {"objet": "wizards:netherite_fire_robe_chest", "prix": 4600, "categorie": "Mage"},
+    {"objet": "wizards:netherite_fire_robe_legs", "prix": 3700, "categorie": "Mage"},
+    {"objet": "wizards:netherite_fire_robe_feet", "prix": 2300, "categorie": "Mage"},
+    {"objet": "wizards:netherite_frost_robe_head", "prix": 2900, "categorie": "Mage"},
+    {"objet": "wizards:netherite_frost_robe_chest", "prix": 4600, "categorie": "Mage"},
+    {"objet": "wizards:netherite_frost_robe_legs", "prix": 3700, "categorie": "Mage"},
+    {"objet": "wizards:netherite_frost_robe_feet", "prix": 2300, "categorie": "Mage"},
+    {"objet": "wizards:aether_wizard_staff", "prix": 9800, "stock": 1, "reappro_minutes": 240, "categorie": "Mage"},
+    {"objet": "elemental_wizards_rpg:wand_clay", "prix": 80, "categorie": "Élémentaliste"},
+    {"objet": "elemental_wizards_rpg:wand_feather", "prix": 120, "categorie": "Élémentaliste"},
+    {"objet": "elemental_wizards_rpg:wand_kelp", "prix": 140, "categorie": "Élémentaliste"},
+    {"objet": "elemental_wizards_rpg:wand_wind", "prix": 430, "categorie": "Élémentaliste"},
+    {"objet": "elemental_wizards_rpg:staff_wind", "prix": 680, "categorie": "Élémentaliste"},
+    {"objet": "elemental_wizards_rpg:wand_aqua", "prix": 430, "categorie": "Élémentaliste"},
+    {"objet": "elemental_wizards_rpg:staff_aqua", "prix": 680, "categorie": "Élémentaliste"},
+    {"objet": "elemental_wizards_rpg:wand_terra", "prix": 430, "categorie": "Élémentaliste"},
+    {"objet": "elemental_wizards_rpg:staff_terra", "prix": 680, "categorie": "Élémentaliste"},
+    {"objet": "elemental_wizards_rpg:staff_elemental", "prix": 1100, "categorie": "Élémentaliste"},
+    {"objet": "elemental_wizards_rpg:staff_crystal_aqua", "prix": 1550, "categorie": "Élémentaliste"},
+    {"objet": "elemental_wizards_rpg:staff_ruby_terra", "prix": 1750, "categorie": "Élémentaliste"},
+    {"objet": "elemental_wizards_rpg:wand_netherite_wind", "prix": 3400, "categorie": "Élémentaliste"},
+    {"objet": "elemental_wizards_rpg:staff_netherite_wind", "prix": 4300, "categorie": "Élémentaliste"},
+    {"objet": "elemental_wizards_rpg:wand_netherite_aqua", "prix": 3400, "categorie": "Élémentaliste"},
+    {"objet": "elemental_wizards_rpg:staff_netherite_aqua", "prix": 4300, "categorie": "Élémentaliste"},
+    {"objet": "elemental_wizards_rpg:wand_netherite_terra", "prix": 3400, "categorie": "Élémentaliste"},
+    {"objet": "elemental_wizards_rpg:staff_netherite_terra", "prix": 4300, "categorie": "Élémentaliste"},
+    {"objet": "elemental_wizards_rpg:kelp_head", "prix": 130, "categorie": "Élémentaliste"},
+    {"objet": "elemental_wizards_rpg:kelp_chest", "prix": 220, "categorie": "Élémentaliste"},
+    {"objet": "elemental_wizards_rpg:kelp_legs", "prix": 180, "categorie": "Élémentaliste"},
+    {"objet": "elemental_wizards_rpg:kelp_feet", "prix": 110, "categorie": "Élémentaliste"},
+    {"objet": "elemental_wizards_rpg:hurricane_robe_head", "prix": 720, "categorie": "Élémentaliste"},
+    {"objet": "elemental_wizards_rpg:hurricane_robe_chest", "prix": 1180, "categorie": "Élémentaliste"},
+    {"objet": "elemental_wizards_rpg:hurricane_robe_legs", "prix": 950, "categorie": "Élémentaliste"},
+    {"objet": "elemental_wizards_rpg:hurricane_robe_feet", "prix": 580, "categorie": "Élémentaliste"},
+    {"objet": "elemental_wizards_rpg:mountain_robe_head", "prix": 720, "categorie": "Élémentaliste"},
+    {"objet": "elemental_wizards_rpg:mountain_robe_chest", "prix": 1180, "categorie": "Élémentaliste"},
+    {"objet": "elemental_wizards_rpg:mountain_robe_legs", "prix": 950, "categorie": "Élémentaliste"},
+    {"objet": "elemental_wizards_rpg:mountain_robe_feet", "prix": 580, "categorie": "Élémentaliste"},
+    {"objet": "elemental_wizards_rpg:ocean_robe_head", "prix": 720, "categorie": "Élémentaliste"},
+    {"objet": "elemental_wizards_rpg:ocean_robe_chest", "prix": 1180, "categorie": "Élémentaliste"},
+    {"objet": "elemental_wizards_rpg:ocean_robe_legs", "prix": 950, "categorie": "Élémentaliste"},
+    {"objet": "elemental_wizards_rpg:ocean_robe_feet", "prix": 580, "categorie": "Élémentaliste"},
+    {"objet": "elemental_wizards_rpg:netherite_wind_head", "prix": 2900, "categorie": "Élémentaliste"},
+    {"objet": "elemental_wizards_rpg:netherite_wind_chest", "prix": 4600, "categorie": "Élémentaliste"},
+    {"objet": "elemental_wizards_rpg:netherite_wind_legs", "prix": 3700, "categorie": "Élémentaliste"},
+    {"objet": "elemental_wizards_rpg:netherite_wind_feet", "prix": 2300, "categorie": "Élémentaliste"},
+    {"objet": "elemental_wizards_rpg:netherite_kelp_head", "prix": 2900, "categorie": "Élémentaliste"},
+    {"objet": "elemental_wizards_rpg:netherite_kelp_chest", "prix": 4600, "categorie": "Élémentaliste"},
+    {"objet": "elemental_wizards_rpg:netherite_kelp_legs", "prix": 3700, "categorie": "Élémentaliste"},
+    {"objet": "elemental_wizards_rpg:netherite_kelp_feet", "prix": 2300, "categorie": "Élémentaliste"},
+    {"objet": "elemental_wizards_rpg:netherite_dripstone_head", "prix": 2900, "categorie": "Élémentaliste"},
+    {"objet": "elemental_wizards_rpg:netherite_dripstone_chest", "prix": 4600, "categorie": "Élémentaliste"},
+    {"objet": "elemental_wizards_rpg:netherite_dripstone_legs", "prix": 3700, "categorie": "Élémentaliste"},
+    {"objet": "elemental_wizards_rpg:netherite_dripstone_feet", "prix": 2300, "categorie": "Élémentaliste"},
+    {"objet": "elemental_wizards_rpg:staff_aether", "prix": 9800, "stock": 1, "reappro_minutes": 240, "categorie": "Élémentaliste"},
+    {"objet": "elemental_wizards_rpg:staff_aeternium_wind", "prix": 9000, "stock": 1, "reappro_minutes": 240, "categorie": "Élémentaliste"},
+    {"objet": "paladins:acolyte_wand", "prix": 90, "categorie": "Prêtre"},
+    {"objet": "paladins:holy_wand", "prix": 150, "categorie": "Prêtre"},
+    {"objet": "paladins:holy_staff", "prix": 260, "categorie": "Prêtre"},
+    {"objet": "paladins:diamond_holy_wand", "prix": 950, "categorie": "Prêtre"},
+    {"objet": "paladins:diamond_holy_staff", "prix": 1050, "categorie": "Prêtre"},
+    {"objet": "paladins:ruby_holy_staff", "prix": 1800, "categorie": "Prêtre"},
+    {"objet": "paladins:netherite_holy_wand", "prix": 3500, "categorie": "Prêtre"},
+    {"objet": "paladins:netherite_holy_staff", "prix": 3900, "categorie": "Prêtre"},
+    {"objet": "paladins:priest_robe_head", "prix": 130, "categorie": "Prêtre"},
+    {"objet": "paladins:priest_robe_chest", "prix": 220, "categorie": "Prêtre"},
+    {"objet": "paladins:priest_robe_legs", "prix": 180, "categorie": "Prêtre"},
+    {"objet": "paladins:priest_robe_feet", "prix": 110, "categorie": "Prêtre"},
+    {"objet": "paladins:prior_robe_head", "prix": 720, "categorie": "Prêtre"},
+    {"objet": "paladins:prior_robe_chest", "prix": 1180, "categorie": "Prêtre"},
+    {"objet": "paladins:prior_robe_legs", "prix": 950, "categorie": "Prêtre"},
+    {"objet": "paladins:prior_robe_feet", "prix": 580, "categorie": "Prêtre"},
+    {"objet": "paladins:netherite_prior_robe_head", "prix": 2900, "categorie": "Prêtre"},
+    {"objet": "paladins:netherite_prior_robe_chest", "prix": 4600, "categorie": "Prêtre"},
+    {"objet": "paladins:netherite_prior_robe_legs", "prix": 3700, "categorie": "Prêtre"},
+    {"objet": "paladins:netherite_prior_robe_feet", "prix": 2300, "categorie": "Prêtre"},
+    {"objet": "paladins:aether_holy_staff", "prix": 9800, "stock": 1, "reappro_minutes": 240, "categorie": "Prêtre"},
+    {"objet": "runes:arcane_stone", "quantite": 16, "prix": 60, "categorie": "Runes"},
+    {"objet": "runes:fire_stone", "quantite": 16, "prix": 90, "categorie": "Runes"},
+    {"objet": "runes:frost_stone", "quantite": 16, "prix": 90, "categorie": "Runes"},
+    {"objet": "runes:lightning_stone", "quantite": 16, "prix": 90, "categorie": "Runes"},
+    {"objet": "runes:healing_stone", "quantite": 16, "prix": 80, "categorie": "Runes"},
+    {"objet": "runes:soul_stone", "quantite": 16, "prix": 140, "categorie": "Runes"},
+    {"objet": "runes:small_rune_pouch", "prix": 160, "categorie": "Runes"},
+    {"objet": "runes:medium_rune_pouch", "prix": 520, "categorie": "Runes"},
+    {"objet": "runes:large_rune_pouch", "prix": 1400, "categorie": "Runes"},
+    {"objet": "runes:crafting_altar", "prix": 800, "categorie": "Runes"},
+    {"objet": "skill_tree_rpgs:orb_of_oblivion", "prix": 2500, "categorie": "Oblivion"},
+    {"objet": "minecraft:experience_bottle", "quantite": 8, "prix": 140, "categorie": "Oblivion"}
   ],
   "rachat": [
-    {
-      "objet": "minecraft:amethyst_shard",
-      "quantite": 8,
-      "prix": 28
-    },
-    {
-      "objet": "minecraft:lapis_lazuli",
-      "quantite": 16,
-      "prix": 36
-    },
-    {
-      "objet": "minecraft:glowstone_dust",
-      "quantite": 8,
-      "prix": 30
-    },
-    {
-      "objet": "minecraft:string",
-      "quantite": 16,
-      "prix": 14
-    },
-    {
-      "objet": "minecraft:white_wool",
-      "quantite": 16,
-      "prix": 28
-    }
+    {"objet": "minecraft:amethyst_shard", "quantite": 8, "prix": 24},
+    {"objet": "minecraft:lapis_lazuli", "quantite": 16, "prix": 40},
+    {"objet": "minecraft:glowstone_dust", "quantite": 16, "prix": 24},
+    {"objet": "minecraft:redstone", "quantite": 16, "prix": 18},
+    {"objet": "minecraft:ender_pearl", "quantite": 2, "prix": 60},
+    {"objet": "minecraft:blaze_rod", "quantite": 2, "prix": 40},
+    {"objet": "minecraft:quartz", "quantite": 16, "prix": 32}
   ]
 }

@@ -1,245 +1,72 @@
 {
   "nom": "Apothicaire",
   "offres": [
-    {
-      "objet": "minecraft:potion",
-      "composants": {
-        "minecraft:potion_contents": {
-          "potion": "minecraft:healing"
-        }
-      },
-      "prix": 60
-    },
-    {
-      "objet": "minecraft:potion",
-      "composants": {
-        "minecraft:potion_contents": {
-          "potion": "minecraft:strong_healing"
-        }
-      },
-      "prix": 140
-    },
-    {
-      "objet": "minecraft:potion",
-      "composants": {
-        "minecraft:potion_contents": {
-          "potion": "minecraft:regeneration"
-        }
-      },
-      "prix": 120
-    },
-    {
-      "objet": "minecraft:potion",
-      "composants": {
-        "minecraft:potion_contents": {
-          "potion": "minecraft:strong_regeneration"
-        }
-      },
-      "prix": 220,
-      "stock": 4,
-      "reappro_minutes": 45
-    },
-    {
-      "objet": "minecraft:potion",
-      "composants": {
-        "minecraft:potion_contents": {
-          "potion": "minecraft:swiftness"
-        }
-      },
-      "prix": 90
-    },
-    {
-      "objet": "minecraft:potion",
-      "composants": {
-        "minecraft:potion_contents": {
-          "potion": "minecraft:strong_swiftness"
-        }
-      },
-      "prix": 150
-    },
-    {
-      "objet": "minecraft:potion",
-      "composants": {
-        "minecraft:potion_contents": {
-          "potion": "minecraft:strength"
-        }
-      },
-      "prix": 160
-    },
-    {
-      "objet": "minecraft:potion",
-      "composants": {
-        "minecraft:potion_contents": {
-          "potion": "minecraft:fire_resistance"
-        }
-      },
-      "prix": 120
-    },
-    {
-      "objet": "minecraft:potion",
-      "composants": {
-        "minecraft:potion_contents": {
-          "potion": "minecraft:night_vision"
-        }
-      },
-      "prix": 80
-    },
-    {
-      "objet": "minecraft:potion",
-      "composants": {
-        "minecraft:potion_contents": {
-          "potion": "minecraft:water_breathing"
-        }
-      },
-      "prix": 90
-    },
-    {
-      "objet": "minecraft:potion",
-      "composants": {
-        "minecraft:potion_contents": {
-          "potion": "minecraft:leaping"
-        }
-      },
-      "prix": 70
-    },
-    {
-      "objet": "minecraft:potion",
-      "composants": {
-        "minecraft:potion_contents": {
-          "potion": "minecraft:slow_falling"
-        }
-      },
-      "prix": 90
-    },
-    {
-      "objet": "minecraft:potion",
-      "composants": {
-        "minecraft:potion_contents": {
-          "potion": "minecraft:invisibility"
-        }
-      },
-      "prix": 160,
-      "stock": 4,
-      "reappro_minutes": 45
-    },
-    {
-      "objet": "minecraft:splash_potion",
-      "composants": {
-        "minecraft:potion_contents": {
-          "potion": "minecraft:healing"
-        }
-      },
-      "prix": 80
-    },
-    {
-      "objet": "minecraft:glass_bottle",
-      "quantite": 6,
-      "prix": 24
-    },
-    {
-      "objet": "minecraft:nether_wart",
-      "quantite": 8,
-      "prix": 56
-    },
-    {
-      "objet": "minecraft:blaze_powder",
-      "quantite": 4,
-      "prix": 64
-    },
-    {
-      "objet": "minecraft:spider_eye",
-      "quantite": 4,
-      "prix": 24
-    },
-    {
-      "objet": "minecraft:sugar",
-      "quantite": 8,
-      "prix": 16
-    },
-    {
-      "objet": "minecraft:glistering_melon_slice",
-      "quantite": 2,
-      "prix": 40
-    },
-    {
-      "objet": "minecraft:golden_carrot",
-      "quantite": 4,
-      "prix": 36
-    },
-    {
-      "objet": "minecraft:ghast_tear",
-      "prix": 140,
-      "stock": 3,
-      "reappro_minutes": 60
-    },
-    {
-      "objet": "minecraft:rabbit_foot",
-      "prix": 80,
-      "stock": 4,
-      "reappro_minutes": 60
-    },
-    {
-      "objet": "minecraft:fern",
-      "quantite": 4,
-      "prix": 12
-    },
-    {
-      "objet": "minecraft:brown_mushroom",
-      "quantite": 4,
-      "prix": 12
-    },
-    {
-      "objet": "minecraft:red_mushroom",
-      "quantite": 4,
-      "prix": 12
-    },
-    {
-      "objet": "minecraft:honey_bottle",
-      "prix": 20
-    },
-    {
-      "objet": "minecraft:brewing_stand",
-      "prix": 120
-    },
-    {
-      "objet": "minecraft:cauldron",
-      "prix": 60
-    },
-    {
-      "objet": "interregne:pot_geant",
-      "prix": 160
-    }
+    {"objet": "minecraft:potion", "composants": {"minecraft:potion_contents": {"potion": "minecraft:healing"}}, "prix": 70, "categorie": "Potions"},
+    {"objet": "minecraft:potion", "composants": {"minecraft:potion_contents": {"potion": "minecraft:strong_healing"}}, "prix": 160, "categorie": "Potions"},
+    {"objet": "minecraft:potion", "composants": {"minecraft:potion_contents": {"potion": "minecraft:regeneration"}}, "prix": 90, "categorie": "Potions"},
+    {"objet": "minecraft:potion", "composants": {"minecraft:potion_contents": {"potion": "minecraft:long_regeneration"}}, "prix": 150, "categorie": "Potions"},
+    {"objet": "minecraft:potion", "composants": {"minecraft:potion_contents": {"potion": "minecraft:strong_regeneration"}}, "prix": 190, "categorie": "Potions"},
+    {"objet": "minecraft:potion", "composants": {"minecraft:potion_contents": {"potion": "minecraft:swiftness"}}, "prix": 60, "categorie": "Potions"},
+    {"objet": "minecraft:potion", "composants": {"minecraft:potion_contents": {"potion": "minecraft:long_swiftness"}}, "prix": 100, "categorie": "Potions"},
+    {"objet": "minecraft:potion", "composants": {"minecraft:potion_contents": {"potion": "minecraft:strong_swiftness"}}, "prix": 110, "categorie": "Potions"},
+    {"objet": "minecraft:potion", "composants": {"minecraft:potion_contents": {"potion": "minecraft:strength"}}, "prix": 110, "categorie": "Potions"},
+    {"objet": "minecraft:potion", "composants": {"minecraft:potion_contents": {"potion": "minecraft:long_strength"}}, "prix": 180, "categorie": "Potions"},
+    {"objet": "minecraft:potion", "composants": {"minecraft:potion_contents": {"potion": "minecraft:strong_strength"}}, "prix": 220, "categorie": "Potions"},
+    {"objet": "minecraft:potion", "composants": {"minecraft:potion_contents": {"potion": "minecraft:fire_resistance"}}, "prix": 90, "categorie": "Potions"},
+    {"objet": "minecraft:potion", "composants": {"minecraft:potion_contents": {"potion": "minecraft:long_fire_resistance"}}, "prix": 140, "categorie": "Potions"},
+    {"objet": "minecraft:potion", "composants": {"minecraft:potion_contents": {"potion": "minecraft:night_vision"}}, "prix": 50, "categorie": "Potions"},
+    {"objet": "minecraft:potion", "composants": {"minecraft:potion_contents": {"potion": "minecraft:water_breathing"}}, "prix": 70, "categorie": "Potions"},
+    {"objet": "minecraft:potion", "composants": {"minecraft:potion_contents": {"potion": "minecraft:leaping"}}, "prix": 50, "categorie": "Potions"},
+    {"objet": "minecraft:potion", "composants": {"minecraft:potion_contents": {"potion": "minecraft:slow_falling"}}, "prix": 80, "categorie": "Potions"},
+    {"objet": "minecraft:potion", "composants": {"minecraft:potion_contents": {"potion": "minecraft:invisibility"}}, "prix": 120, "categorie": "Potions"},
+    {"objet": "minecraft:splash_potion", "composants": {"minecraft:potion_contents": {"potion": "minecraft:healing"}}, "prix": 100, "categorie": "Lancer"},
+    {"objet": "minecraft:splash_potion", "composants": {"minecraft:potion_contents": {"potion": "minecraft:strong_healing"}}, "prix": 210, "categorie": "Lancer"},
+    {"objet": "minecraft:splash_potion", "composants": {"minecraft:potion_contents": {"potion": "minecraft:regeneration"}}, "prix": 120, "categorie": "Lancer"},
+    {"objet": "minecraft:splash_potion", "composants": {"minecraft:potion_contents": {"potion": "minecraft:harming"}}, "prix": 90, "categorie": "Lancer"},
+    {"objet": "minecraft:splash_potion", "composants": {"minecraft:potion_contents": {"potion": "minecraft:strong_harming"}}, "prix": 190, "categorie": "Lancer"},
+    {"objet": "minecraft:splash_potion", "composants": {"minecraft:potion_contents": {"potion": "minecraft:poison"}}, "prix": 80, "categorie": "Lancer"},
+    {"objet": "minecraft:splash_potion", "composants": {"minecraft:potion_contents": {"potion": "minecraft:strong_poison"}}, "prix": 160, "categorie": "Lancer"},
+    {"objet": "minecraft:splash_potion", "composants": {"minecraft:potion_contents": {"potion": "minecraft:slowness"}}, "prix": 80, "categorie": "Lancer"},
+    {"objet": "minecraft:splash_potion", "composants": {"minecraft:potion_contents": {"potion": "minecraft:weakness"}}, "prix": 80, "categorie": "Lancer"},
+    {"objet": "minecraft:lingering_potion", "composants": {"minecraft:potion_contents": {"potion": "minecraft:healing"}}, "prix": 220, "stock": 4, "reappro_minutes": 60, "categorie": "Lancer"},
+    {"objet": "minecraft:lingering_potion", "composants": {"minecraft:potion_contents": {"potion": "minecraft:harming"}}, "prix": 200, "stock": 4, "reappro_minutes": 60, "categorie": "Lancer"},
+    {"objet": "minecraft:nether_wart", "quantite": 8, "prix": 40, "categorie": "Ingrédients"},
+    {"objet": "minecraft:blaze_powder", "quantite": 8, "prix": 56, "categorie": "Ingrédients"},
+    {"objet": "minecraft:glistering_melon_slice", "quantite": 4, "prix": 32, "categorie": "Ingrédients"},
+    {"objet": "minecraft:fermented_spider_eye", "quantite": 4, "prix": 32, "categorie": "Ingrédients"},
+    {"objet": "minecraft:spider_eye", "quantite": 8, "prix": 40, "categorie": "Ingrédients"},
+    {"objet": "minecraft:sugar", "quantite": 16, "prix": 30, "categorie": "Ingrédients"},
+    {"objet": "minecraft:golden_carrot", "quantite": 4, "prix": 70, "categorie": "Ingrédients"},
+    {"objet": "minecraft:magma_cream", "quantite": 4, "prix": 60, "categorie": "Ingrédients"},
+    {"objet": "minecraft:glowstone_dust", "quantite": 16, "prix": 55, "categorie": "Ingrédients"},
+    {"objet": "minecraft:redstone", "quantite": 16, "prix": 30, "categorie": "Ingrédients"},
+    {"objet": "minecraft:gunpowder", "quantite": 8, "prix": 56, "categorie": "Ingrédients"},
+    {"objet": "minecraft:rabbit_foot", "prix": 90, "categorie": "Ingrédients"},
+    {"objet": "minecraft:phantom_membrane", "quantite": 2, "prix": 90, "categorie": "Ingrédients"},
+    {"objet": "minecraft:pufferfish", "quantite": 2, "prix": 60, "categorie": "Ingrédients"},
+    {"objet": "minecraft:turtle_scute", "quantite": 2, "prix": 120, "categorie": "Ingrédients"},
+    {"objet": "minecraft:ghast_tear", "prix": 140, "stock": 3, "reappro_minutes": 90, "categorie": "Ingrédients"},
+    {"objet": "minecraft:dragon_breath", "prix": 400, "stock": 2, "reappro_minutes": 180, "categorie": "Ingrédients"},
+    {"objet": "minecraft:red_mushroom", "quantite": 8, "prix": 20, "categorie": "Herbes"},
+    {"objet": "minecraft:brown_mushroom", "quantite": 8, "prix": 20, "categorie": "Herbes"},
+    {"objet": "minecraft:fern", "quantite": 8, "prix": 16, "categorie": "Herbes"},
+    {"objet": "minecraft:sweet_berries", "quantite": 16, "prix": 40, "categorie": "Herbes"},
+    {"objet": "minecraft:lily_of_the_valley", "quantite": 4, "prix": 14, "categorie": "Herbes"},
+    {"objet": "minecraft:cornflower", "quantite": 4, "prix": 14, "categorie": "Herbes"},
+    {"objet": "minecraft:azure_bluet", "quantite": 4, "prix": 14, "categorie": "Herbes"},
+    {"objet": "minecraft:honey_bottle", "quantite": 2, "prix": 36, "categorie": "Herbes"},
+    {"objet": "minecraft:brewing_stand", "prix": 120, "categorie": "Alambic"},
+    {"objet": "minecraft:cauldron", "prix": 60, "categorie": "Alambic"},
+    {"objet": "minecraft:glass_bottle", "quantite": 8, "prix": 20, "categorie": "Alambic"},
+    {"objet": "minecraft:potion", "composants": {"minecraft:potion_contents": {"potion": "minecraft:water"}}, "prix": 6, "categorie": "Alambic"}
   ],
   "rachat": [
-    {
-      "objet": "minecraft:nether_wart",
-      "quantite": 8,
-      "prix": 32
-    },
-    {
-      "objet": "minecraft:spider_eye",
-      "quantite": 4,
-      "prix": 12
-    },
-    {
-      "objet": "minecraft:sugar",
-      "quantite": 16,
-      "prix": 16
-    },
-    {
-      "objet": "minecraft:glow_berries",
-      "quantite": 8,
-      "prix": 12
-    },
-    {
-      "objet": "minecraft:red_mushroom",
-      "quantite": 4,
-      "prix": 6
-    },
-    {
-      "objet": "minecraft:brown_mushroom",
-      "quantite": 4,
-      "prix": 6
-    }
+    {"objet": "minecraft:nether_wart", "quantite": 16, "prix": 40},
+    {"objet": "minecraft:spider_eye", "quantite": 8, "prix": 16},
+    {"objet": "minecraft:red_mushroom", "quantite": 16, "prix": 20},
+    {"objet": "minecraft:brown_mushroom", "quantite": 16, "prix": 20},
+    {"objet": "minecraft:sugar_cane", "quantite": 16, "prix": 12},
+    {"objet": "minecraft:bone", "quantite": 16, "prix": 14},
+    {"objet": "minecraft:slime_ball", "quantite": 8, "prix": 24}
   ]
 }
