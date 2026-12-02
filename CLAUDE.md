@@ -48,7 +48,7 @@ Aucune étape ne demande à l'utilisateur de créer un monde, copier un fichier 
 
 ### Quand on ajoute une ressource (obligatoire, pour Duncan comme pour Luca, humain ou agent)
 
-- **Nouveau mod tiers** : entrée `launcher/pack/mods/<slug>.pw.toml` (URL + hash, comme les autres) **et** une ligne `client <slug>` (ou `server`/`both`) dans `mod/env/mods.txt`. Mod ou jar versionné dans le repo : ligne `local:<chemin depuis la racine>`.
+- **Nouveau mod tiers** : entrée `launcher/pack/mods/<slug>.pw.toml` (URL + hash, comme les autres) **et** une ligne `client <slug>` (ou `server`/`both`) dans `mod/env/mods.txt` (plus `gametest <slug>` si les GameTests en ont besoin, ils tournent dans `run/gametest/mods`). Mod ou jar versionné dans le repo : ligne `local:<chemin depuis la racine>`.
 - **Réglage de config** qui compte pour les tests : `./gradlew captureConfig`, puis commit de `mod/env/config/`.
 - **Nouveau morceau de musique** (cité impériale, colonies, mélange créatif) : jamais dans le jar du mod ni dans git. `./gradlew publishMusique -Pfichier=<chemin.ogg> -Ppool=cite|colonie|creatif -Pnom=<nom>` l'envoie en release GitHub « env-musiques » et écrit sa méta (URL + hash) et son entrée de sons dans `launcher/pack/interregne/musiques/` ; commiter ce dossier, puis `launcher/scripts/refresh-index.ps1`. Le mod active seul ce pack depuis `<dossier du jeu>/interregne/musiques/`, que `syncEnv` reconstruit. Détail : `mod/docs/musiques.md`.
 - **Nouveau monde de test** : `./gradlew publishSave -Psave="Nom du monde"` (client fermé ; demande `gh auth login` une fois), puis commit de `mod/env/saves.json`. Un monde ne va jamais dans git.

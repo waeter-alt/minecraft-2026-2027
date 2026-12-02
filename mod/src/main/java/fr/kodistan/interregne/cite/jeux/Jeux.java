@@ -8,8 +8,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 /**
- * The games of the imperial city: the casino (n° 24, the croupier's slot machine and roulette) and the archery range
- * (n° 25, the master archer's timed game). Work site "jeux": its buildings and its games live in this package.
+ * The games of the imperial city: the casino (n° 24, whose games are Kirri's Casino's and whose croupier changes coins) and
+ * the archery range (n° 25, the master archer's timed game). Work site "jeux": its buildings and its games live in this package.
  */
 public final class Jeux
 {
@@ -33,11 +33,9 @@ public final class Jeux
      */
     public static void registerPayloads(final PayloadRegistrar r)
     {
-        r.playToServer(CasinoActionPayload.TYPE, CasinoActionPayload.STREAM_CODEC, CasinoService::onAction);
-        Net.toClient(r, CasinoStatePayload.TYPE, CasinoStatePayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.cite.CasinoScreen.receive(p));
         r.playToServer(ArcheryActionPayload.TYPE, ArcheryActionPayload.STREAM_CODEC, ArcheryService::onAction);
         Net.toClient(r, ArcheryStatePayload.TYPE, ArcheryStatePayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.cite.ArcheryScreen.receive(p));
-        ShopBehaviour.register(CasinoService.VENDOR, new CroupierBehaviour());
+        ShopBehaviour.register(ChangeurBehaviour.VENDOR, new ChangeurBehaviour());
         ShopBehaviour.register(ArcheryService.VENDOR, new ShopBehaviour()
         {
             @Override

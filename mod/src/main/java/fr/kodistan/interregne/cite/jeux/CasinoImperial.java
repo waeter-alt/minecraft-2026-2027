@@ -18,9 +18,12 @@ import java.util.List;
 
 /**
  * The casino (n° 24), 35 × 30 on the plan: a round entrance rotunda under a slate cone and a gilded weathervane, a hall
- * with a hipped roof where the roulette tables, the croupier's dais and the jackpot's pedestal stand under hanging
- * chandeliers, and two wings (cream plaster and timber, gabled) filled with rows of slot machines. A paved forecourt with
- * cherry trees, giant gems, benches and lamp posts welcomes the player.
+ * with a hipped roof where the changer's dais, a roulette, blackjack, poker and baccarat tables, a wheel of fortune and
+ * a row of arcade games stand under hanging chandeliers, and two wings (cream plaster and timber, gabled) filled with rows
+ * of slot machines. A paved forecourt with cherry trees, golden lions, benches and lamp posts welcomes the player.
+ * <p>
+ * The games are Kirri's Casino's ({@link Tables}), bet in Couronnes: the croupier on his dais is the changer who turns
+ * any coin into the single Couronnes the tables take ({@link ChangeurBehaviour}).
  * <p>
  * Everything follows from the plot's width and depth: the hall is 17 wide on a 35-wide plot, the wings 6 each, the
  * hall's front wall stands 14 from the plot's front, the rotunda between. The front is the plot's south.
@@ -59,22 +62,22 @@ public final class CasinoImperial implements CiteStructure
         final Palette wing = Palettes.COLOMBAGES.withRoof(Palettes.TUILE_ROUGE).withShutter(Palettes.VOLET_ROUGE).withDoor(Palettes.PORTE_SOMBRE);
 
         ground(s, c, g, w, d, seed);
-        hall(c, g, hx0, hx1, hz0, zf, cx, stone, seed);
-        wing(c, g, 2, 7, wz0, wz1, true, wing, seed);
-        wing(c, g, w - 8, w - 3, wz0, wz1, false, wing, seed + 1);
+        hall(s, g, hx0, hx1, hz0, zf, cx, stone, seed);
+        wing(s, g, 2, 7, wz0, wz1, true, wing, seed);
+        wing(s, g, w - 8, w - 3, wz0, wz1, false, wing, seed + 1);
         passages(c, g, hx0, hx1, wz0, wz1, stone);
         rotunda(c, g, cx, cz, zf, hx0, hx1, stone, seed);
         forecourt(c, g, w, d, cx, cz, Math.max(0, Math.min(4, g - s.ground(cx, d))), seed);
 
         // Who plays here: the croupier on his dais, facing the hall
-        s.vendor(cx, g + 2, hz0 + 2, Direction.SOUTH, CasinoService.VENDOR);
+        s.vendor(cx, g + 2, hz0 + 2, Direction.SOUTH, ChangeurBehaviour.VENDOR);
         s.animal(cx - 3, g + 1, cz + 6, "minecraft:cat", "chat");
-        // The house is never empty: players at the roulettes, a crowd around the jackpot, a guard on each side of the door
-        Spots.figurant(s, hx0 + 3, g + 1, hz0 + 12, Direction.NORTH, "bourgeois", "roulette-o");
-        Spots.figurant(s, hx0 + 5, g + 1, hz0 + 12, Direction.NORTH, "passante", "roulette-o2");
-        Spots.figurant(s, hx1 - 4, g + 1, hz0 + 12, Direction.NORTH, "courtisan", "roulette-e");
-        Spots.figurant(s, cx - 2, g + 1, hz0 + 15, Direction.EAST, "passant", "jackpot-1");
-        Spots.figurant(s, cx + 2, g + 1, hz0 + 15, Direction.WEST, "passante", "jackpot-2");
+        // The house is never empty: players at the roulette and the tables, a guard on each side of the door
+        Spots.figurant(s, cx - 1, g + 1, hz0 + 5, Direction.SOUTH, "bourgeois", "roulette-o");
+        Spots.figurant(s, cx + 1, g + 1, hz0 + 5, Direction.SOUTH, "passante", "roulette-e");
+        Spots.figurant(s, hx1 - 5, g + 1, hz0 + 5, Direction.EAST, "courtisan", "blackjack");
+        Spots.figurant(s, hx1 - 5, g + 1, hz0 + 9, Direction.EAST, "passant", "poker");
+        Spots.figurant(s, hx1 - 5, g + 1, hz0 + 12, Direction.EAST, "passante", "baccarat");
         Spots.figurant(s, 4, g + 1, wz0 + 6, Direction.WEST, "ouvrier", "machines-o");
         Spots.figurant(s, w - 5, g + 1, wz0 + 8, Direction.EAST, "bourgeois", "machines-e");
         Spots.figurant(s, cx - 4, g + 1, cz - 2, Direction.SOUTH, "garde_imperial", "porte-o");
@@ -150,11 +153,11 @@ public final class CasinoImperial implements CiteStructure
             c.set(x, g, stepZ - 1, Palettes.PIERRE.get());
             Deco.lamp(c, x, g, stepZ - 1, 2);
         }
-        // Giant gems on pedestals flanking the way in
+        // Golden lions on pedestals flanking the way in
         for (final int x : new int[] {cx - 4, cx + 4})
         {
             c.set(x, g + 1, z0 + 1, Palettes.PIERRE.get());
-            c.set(x, g + 2, z0 + 1, Deco.GEMME_GEANTE.get());
+            c.set(x, g + 2, z0 + 1, Deco.LION.facing(Direction.SOUTH));
         }
         // Planters with cherry trees in the corners, benches under them
         for (final int x : new int[] {3, w - 4})
@@ -182,8 +185,9 @@ public final class CasinoImperial implements CiteStructure
 
     // --- the hall ---------------------------------------------------------------------------------------------------
 
-    private static void hall(final Canvas c, final int g, final int x0, final int x1, final int z0, final int z1, final int cx, final Palette p, final long seed)
+    private static void hall(final Site s, final int g, final int x0, final int x1, final int z0, final int z1, final int cx, final Palette p, final long seed)
     {
+        final Canvas c = s.canvas();
         final int mid = g + 6;
         final int top = g + 10;
         // Floor: a chessboard of black and white marble, the aisle red
@@ -279,7 +283,7 @@ public final class CasinoImperial implements CiteStructure
         }
         for (int x = cx - 2; x <= cx + 2; x++)
         {
-            c.set(x, g + 2, z0 + 3, Deco.TABLE_JEU.get());
+            c.set(x, g + 2, z0 + 3, Deco.MARBRE_NOIR.get());
         }
         for (final int x : new int[] {cx - 4, cx + 4})
         {
@@ -291,29 +295,20 @@ public final class CasinoImperial implements CiteStructure
             c.set(x, g + 4, z0 + 1, Deco.BANNIERE.facing(Direction.SOUTH));
         }
         c.set(cx, g + 3, z0 + 1, Deco.ENSEIGNE_DE.facing(Direction.SOUTH));
-        // Roulette tables: a wheel and three felts, a stool each side
-        roulette(c, g, x0 + 2, z0 + 8);
-        roulette(c, g, x1 - 5, z0 + 8);
-        // The jackpot's pedestal in the middle of the room: a glowing gem inside a glass case
-        final int jz = z0 + 6;
-        c.fill(cx - 1, g + 1, jz - 1, cx + 1, g + 1, jz + 1, Palettes.PIERRE.get());
-        c.set(cx, g + 2, jz, Deco.GEMME_GEANTE.get());
-        for (final int[] corner : new int[][] {{-1, -1}, {1, -1}, {-1, 1}, {1, 1}})
-        {
-            for (int y = g + 2; y <= g + 4; y++)
-            {
-                c.set(cx + corner[0], y, jz + corner[1], Palettes.COLOMBAGE.axis(Direction.Axis.Y));
-            }
-        }
-        for (final int[] side : new int[][] {{0, -1}, {-1, 0}, {1, 0}, {0, 1}})
-        {
-            for (int y = g + 2; y <= g + 4; y++)
-            {
-                c.set(cx + side[0], y, jz + side[1], Blocks.GLASS.defaultBlockState());
-            }
-        }
-        c.fill(cx - 1, g + 5, jz - 1, cx + 1, g + 5, jz + 1, Palettes.COLOMBAGE.axis(Direction.Axis.X));
-
+        // Stacks of chips on the changer's desk
+        c.set(cx - 1, g + 3, z0 + 3, Deco.JETONS.get());
+        c.set(cx + 1, g + 3, z0 + 3, Deco.JETONS.get());
+        // The games, on the floor: a roulette in the middle facing the dais, three tables along the east wall (their dealers
+        // behind them, against the wall), the wheel of fortune on the west wall, a row of arcade games beside the stair
+        Tables.ROULETTE.pose(s, cx - 1, g + 1, z0 + 6, Direction.NORTH);
+        Tables.BLACKJACK.pose(s, x1 - 4, g + 1, z0 + 5, Direction.WEST);
+        Tables.POKER.pose(s, x1 - 4, g + 1, z0 + 9, Direction.WEST);
+        Tables.BACCARAT.pose(s, x1 - 4, g + 1, z0 + 12, Direction.WEST);
+        Tables.ROUE_GRANDE.pose(s, x0 + 1, g + 1, z1 - 2, Direction.EAST);
+        Tables.BORNE.pose(s, x0 + 2, g + 1, z0 + 5, Direction.EAST);
+        Tables.TICKETS.pose(s, x0 + 2, g + 1, z0 + 6, Direction.EAST);
+        Tables.SIC_BO.pose(s, x0 + 2, g + 1, z0 + 7, Direction.EAST);
+        Tables.COURSES.pose(s, x0 + 2, g + 1, z0 + 9, Direction.EAST);
         // Chandeliers hung from beams across the hall
         for (final int z : new int[] {z0 + 6, z0 + 11})
         {
@@ -323,21 +318,9 @@ public final class CasinoImperial implements CiteStructure
             }
             for (final int x : new int[] {x0 + 5, cx, x1 - 5})
             {
-                c.set(x, top - 2, z, Deco.LUSTRE.get());
+                c.set(x, top - 2, z, Deco.LUSTRE_CRISTAL.get());
             }
         }
-        // Benches against the walls
-        for (final int z : new int[] {z1 - 2, z1 - 3})
-        {
-            c.set(x1 - 1, g + 1, z, Deco.BANC.facing(Direction.WEST));
-        }
-        c.set(x0 + 1, g + 1, z0 + 6, Deco.BANC.facing(Direction.EAST));
-        c.set(x0 + 1, g + 1, z0 + 7, Deco.BANC.facing(Direction.EAST));
-        c.set(x1 - 1, g + 1, z0 + 6, Deco.BANC.facing(Direction.WEST));
-        c.set(x1 - 1, g + 1, z0 + 7, Deco.BANC.facing(Direction.WEST));
-        c.set(x1 - 1, g + 1, z0 + 9, Deco.TONNEAU.facing(Direction.WEST));
-        c.set(x0 + 1, g + 1, z0 + 9, Deco.TONNEAU.facing(Direction.EAST));
-
         Brush.roof(c, x0, z0, x1, z1, top, RoofKind.CROUPE, 1, 1, p.roof(), null);
         // The ridge's weathervane
         for (int y = top + 20; y > top; y--)
@@ -350,26 +333,11 @@ public final class CasinoImperial implements CiteStructure
         }
     }
 
-    private static void roulette(final Canvas c, final int g, final int x, final int z)
-    {
-        c.set(x, g + 1, z, Deco.ROUE.facing(Direction.SOUTH));
-        for (int i = 1; i <= 3; i++)
-        {
-            c.set(x + i, g + 1, z, Deco.TABLE_JEU.get());
-        }
-        for (int i = 0; i <= 3; i += 3)
-        {
-            c.set(x + i, g + 1, z + 2, Deco.BANC.facing(Direction.NORTH));
-        }
-        c.set(x + 1, g + 1, z - 1, Deco.BANC.facing(Direction.SOUTH));
-        c.set(x + 2, g + 1, z + 2, Deco.BANC.facing(Direction.NORTH));
-        c.set(x + 1, g + 1, z + 2, Deco.BANC.facing(Direction.NORTH));
-    }
-
     // --- the wings --------------------------------------------------------------------------------------------------
 
-    private static void wing(final Canvas c, final int g, final int x0, final int x1, final int z0, final int z1, final boolean west, final Palette p, final long seed)
+    private static void wing(final Site s, final int g, final int x0, final int x1, final int z0, final int z1, final boolean west, final Palette p, final long seed)
     {
+        final Canvas c = s.canvas();
         final int mid = g + 5;
         final int top = g + 9;
         c.fill(x0, g, z0, x1, g, z1, p.base().get());
@@ -396,8 +364,8 @@ public final class CasinoImperial implements CiteStructure
         // Slot machines: two rows back to back along the long walls, an aisle with a red carpet between
         for (int z = z0 + 2; z <= z1 - 2; z += 2)
         {
-            c.set(x0 + 1, g + 1, z, Deco.MACHINE.facing(Direction.EAST));
-            c.set(x1 - 1, g + 1, z, Deco.MACHINE.facing(Direction.WEST));
+            Tables.MACHINES[(z / 2) % Tables.MACHINES.length].pose(s, x0 + 1, g + 1, z, Direction.EAST);
+            Tables.MACHINES[(z / 2 + 2) % Tables.MACHINES.length].pose(s, x1 - 1, g + 1, z, Direction.WEST);
         }
         for (int z = z0 + 1; z < z1; z++)
         {
@@ -410,7 +378,7 @@ public final class CasinoImperial implements CiteStructure
         {
             c.set(x, mid - 1, (z0 + z1) / 2, Palettes.COLOMBAGE.axis(Direction.Axis.X));
         }
-        c.set((x0 + x1) / 2, mid - 2, (z0 + z1) / 2, Deco.LUSTRE.get());
+        c.set((x0 + x1) / 2, mid - 2, (z0 + z1) / 2, Deco.LUSTRE_OR.get());
         // Windows
         for (int z = z0 + 2; z + 1 < z1 - 1; z += 4)
         {
@@ -550,14 +518,14 @@ public final class CasinoImperial implements CiteStructure
                 }
             }
         }
-        // A fountain of gold in the foyer: a pedestal and a gem, ringed with lanterns
+        // A fountain of coins in the foyer, on a pedestal
         c.set(cx, g + 1, cz - 1, Palettes.PIERRE.get());
-        c.set(cx, g + 2, cz - 1, Deco.GEMME_GEANTE.get());
+        c.set(cx, g + 2, cz - 1, Deco.FONTAINE_OR.get());
         for (int x = cx - 3; x <= cx + 3; x++)
         {
             c.set(x, top - 1, cz, Palettes.COLOMBAGE.axis(Direction.Axis.X));
         }
-        c.set(cx, top - 2, cz, Deco.LUSTRE.get());
+        c.set(cx, top - 2, cz, Deco.LUSTRE_CRISTAL.get());
         // The slate cone, a weathervane on its tip
         final int tip = Brush.cone(c, cx, cz, r, top, 1.5, Palettes.ARDOISE);
         c.set(cx, tip - 2, cz, Palettes.ARDOISE.full().get());
@@ -565,7 +533,7 @@ public final class CasinoImperial implements CiteStructure
         // Signs, banners and lanterns on the hall's front wall beside the rotunda
         for (final int dx : new int[] {-1, 1})
         {
-            c.set(cx + dx * 4, g + 4, zf + 1, Deco.ENSEIGNE_DE.facing(Direction.SOUTH));
+            c.set(cx + dx * 4, g + 4, zf + 1, (dx < 0 ? Deco.NEON_CASINO : Deco.NEON_777).facing(Direction.SOUTH));
             c.set(Math.max(hx0, Math.min(hx1, cx + dx * 6)), g + 4, zf + 1, Deco.BANNIERE.facing(Direction.SOUTH));
         }
     }

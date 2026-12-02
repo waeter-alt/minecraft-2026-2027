@@ -24,10 +24,10 @@ class CentreCoupesTest
     private static final int Y = 80;
 
     private static final Map<String, int[]> LEVELS = Map.of(Banque.ID, new int[] {3, 8, 12}, HotelDesVentes.ID, new int[] {3, 8, 12}, Taverne.ID, new int[] {3, 7, 11, 15},
-      Casino.ID, new int[] {3, 9, 13}, ParcelleHotelDeVille.ID, new int[] {2});
+      ParcelleHotelDeVille.ID, new int[] {2});
 
     private static final Map<String, CiteStructure> STRUCTURES = Map.of(Banque.ID, new Banque(), HotelDesVentes.ID, new HotelDesVentes(), Taverne.ID, new Taverne(),
-      Casino.ID, new Casino(), ParcelleHotelDeVille.ID, new ParcelleHotelDeVille());
+      ParcelleHotelDeVille.ID, new ParcelleHotelDeVille());
 
     @Test
     void floorPlans()
@@ -54,8 +54,6 @@ class CentreCoupesTest
         assertTrue(markers(new Banque(), Marker.Kind.COMPTOIR, "interregne:guichet_imperial") >= 3, "bank wickets");
         assertTrue(markers(new HotelDesVentes(), Marker.Kind.PNJ, "commissaire_priseur") == 1, "auctioneer");
         assertTrue(markers(new Taverne(), Marker.Kind.PNJ, "aubergiste") == 1, "innkeeper");
-        assertTrue(markers(new Casino(), Marker.Kind.PNJ, "croupier") == 1, "croupier");
-        assertTrue(markers(new Casino(), Marker.Kind.COMPTOIR, Casino.COMPTOIR) >= 2, "casino counters");
     }
 
     private static long markers(final CiteStructure s, final Marker.Kind kind, final String id)

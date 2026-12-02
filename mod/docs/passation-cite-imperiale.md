@@ -91,7 +91,7 @@ Les corrections des tours 1 et 2 de vérification ont été commitées **directe
   - En cas de conflit à l'intégration, ce sont les catalogues du chantier boutiques qui ont été gardés.
 - **Forge** : une réparation coûte toujours plus que la valeur de rachat qu'elle rend. Pourquoi : empêcher la boucle réparer-revendre.
 - **Banquier** : il sert depuis le guichet `guichet_imperial` le plus proche du joueur, et un test vérifie qu'un guichet est à portée. Pourquoi : la banque n'accepte que des actions faites à un guichet.
-- **Casino** : ses guichets réutilisent le guichet impérial (le bloc `comptoir_casino` n'existait pas). Un test refuse un comptoir non enregistré.
+- **Casino** : ses jeux sont ceux du mod Kirri's Casino (voir `cite-imperiale-jeux.md`), misés en Couronnes à l'unité ; le croupier est le changeur. Le casino dormant de `cite/centre` a été supprimé (le seul casino bâti est `cite/jeux/CasinoImperial`).
 - **Stand de tir** : quitter la dimension termine la partie, sinon les cibles restent et la piste reste occupée.
 - **Ambiance** :
   - un seul casino et un seul stand par parcelle ;

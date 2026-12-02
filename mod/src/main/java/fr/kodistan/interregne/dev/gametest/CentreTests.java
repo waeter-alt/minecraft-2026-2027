@@ -9,7 +9,6 @@ import fr.kodistan.interregne.cite.build.ShapeFix;
 import fr.kodistan.interregne.cite.build.Site;
 import fr.kodistan.interregne.cite.centre.Banque;
 import fr.kodistan.interregne.cite.centre.Banquier;
-import fr.kodistan.interregne.cite.centre.Casino;
 import fr.kodistan.interregne.cite.centre.HotelDesVentes;
 import fr.kodistan.interregne.cite.centre.ParcelleHotelDeVille;
 import fr.kodistan.interregne.cite.centre.Taverne;
@@ -79,8 +78,8 @@ public final class CentreTests
     public static void centreBuildingsComeToLifeInARealWorld(final GameTestHelper helper)
     {
         final BlockPos origin = helper.absolutePos(BlockPos.ZERO);
-        final CiteStructure[] all = {new Banque(), new HotelDesVentes(), new Taverne(), new Casino(), new ParcelleHotelDeVille()};
-        final String[] vendors = {"banquier", "commissaire_priseur", "aubergiste", "croupier"};
+        final CiteStructure[] all = {new Banque(), new HotelDesVentes(), new Taverne(), new ParcelleHotelDeVille()};
+        final String[] vendors = {"banquier", "commissaire_priseur", "aubergiste"};
         int offset = 0;
         int vendorsAsked = 0;
         int wickets = 0;

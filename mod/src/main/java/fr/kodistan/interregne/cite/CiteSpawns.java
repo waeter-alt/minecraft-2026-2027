@@ -16,6 +16,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -71,6 +72,8 @@ public final class CiteSpawns extends SavedData
                 state = state.setValue(BlockStateProperties.HORIZONTAL_FACING, marker.facing());
             }
             level.setBlock(pos, state, Block.UPDATE_ALL);
+            // As if a player had just placed it: a multi-block (a casino table, a slot machine and its stool) builds its other parts
+            block.get().setPlacedBy(level, pos, state, null, ItemStack.EMPTY);
             if (block.get() instanceof VaultHoardBlock)
             {
                 // The imperial treasury's mound: it follows the Empire's treasury from now on

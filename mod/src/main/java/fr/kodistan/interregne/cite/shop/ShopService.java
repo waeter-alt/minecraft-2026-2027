@@ -109,7 +109,7 @@ public final class ShopService
         final long price = behaviour.price(player, vendor, offer);
         final PlayerMainInvWrapper purse = new PlayerMainInvWrapper(player.getInventory());
         final long have = Wallet.value(purse);
-        if (!Wallet.pay(purse, price, change -> player.drop(change, false)))
+        if (!behaviour.pay(player, purse, price))
         {
             return new Result("Il vous manque " + Wallet.format(price - have) + " Couronnes.", false);
         }
