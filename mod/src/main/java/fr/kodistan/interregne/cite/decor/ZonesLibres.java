@@ -22,7 +22,7 @@ import java.util.Map;
 /**
  * The "zone libre" terraces of the plan, where the players' huts will stand: the city builds no house there, but it does
  * not leave a lawn. Paved lanes in a grid cut the terrace into plots of 27 x 19 blocks, hedged along the streets, lit,
- * with benches; a wood of trees thickens along the terrace edges. Plots are, about a fifth of the time, left bare for a hut (grass, flowers, a corner post),
+ * with benches; a wood of trees thickens along the terrace edges. Plots are, about one time in six, left bare for a hut (grass, flowers, a corner post),
  * mostly built with a pair of town houses, and otherwise given a pretty use: a lily pond
  * under a willow, an orchard, a flower meadow with a gazebo, a birch grove, a kitchen garden, a sheep pen.
  */
@@ -227,7 +227,7 @@ public final class ZonesLibres implements CiteStructure
         final int x0 = ox + cx * PX + LANE;
         final int z0 = oz + cz * PZ + LANE;
         final double n = Brush.noise(seed + 77, cx, 0, cz);
-        if (n < 0.22)
+        if (n < 0.18)
         {
             return BARE;
         }
@@ -244,11 +244,12 @@ public final class ZonesLibres implements CiteStructure
             }
         }
         // Most plots carry a pair of town houses (the district must read as a town, not a lawn); the rest keep a pretty use
-        if (n < (whole ? 0.62 : 0.8))
+        // A plot cut by the terrace's edge still tries its houses (each lot is checked on its own); bare only when none fits
+        if (!whole || n < 0.76)
         {
             return HOUSES;
         }
-        return whole ? Math.min(5, (int) ((n - 0.62) / 0.38 * 6)) : BARE;
+        return Math.min(5, (int) ((n - 0.76) / 0.24 * 6));
     }
 
     /**
@@ -261,20 +262,59 @@ public final class ZonesLibres implements CiteStructure
         final int depth = Math.min(CD, MaisonColombages.MIN_D + r.nextInt(5) + 1);
         final int w1 = 12 + r.nextInt(3);
         final int w2 = Math.min(MaisonColombages.MAX_W, CW - w1 - 1);
-        final int lotZ = z0 + CD - depth;
         int built = 0;
-        final int[][] lots = { { x0, w1 }, { x0 + w1 + 1, w2 } };
+        int freeX = x0;
+        int minLotZ = z0 + CD;
         for (int i = 0; i < 2; i++)
         {
-            final int lx = lots[i][0];
-            final int w = lots[i][1];
-            if (w < MaisonColombages.MIN_W || !lotFree(ok, edge, lx, lotZ, w, depth))
+            // Preferred size first; a lot that does not fit slides along the plot, shrinks, or stands back from the lane
+            final int want = i == 0 ? w1 : w2;
+            int bx = -1;
+            int bz = 0;
+            int bw = 0;
+            int bd = 0;
+            search:
+            for (int w = want; w >= MaisonColombages.MIN_W; w--)
+            {
+                for (int dd = depth; dd >= MaisonColombages.MIN_D; dd--)
+                {
+                    for (int back = 0; back <= 4; back++)
+                    {
+                        for (int lx = freeX; lx + w <= x0 + CW; lx++)
+                        {
+                            final int lz = z0 + CD - dd - back;
+                            if (lz >= z0 && lotFree(ok, edge, lx, lz, w, dd))
+                            {
+                                bx = lx;
+                                bz = lz;
+                                bw = w;
+                                bd = dd;
+                                break search;
+                            }
+                        }
+                    }
+                }
+            }
+            if (bx < 0)
             {
                 continue;
             }
-            house.build(site.lot(lx, lotZ, w, depth, Direction.SOUTH, seed * 31 + key + i * 7919L, "maison-" + lx + "-" + lotZ));
+            for (int x = bx; x < bx + bw; x++)
+            {
+                for (int z = bz + bd; z < z0 + CD; z++)
+                {
+                    if (x >= 0 && z >= 0 && x < ok.length && z < ok[0].length && ok[x][z])
+                    {
+                        pave(c, seed, x, site.ground(x, z), z);
+                    }
+                }
+            }
+            house.build(site.lot(bx, bz, bw, bd, Direction.SOUTH, seed * 31 + key + i * 7919L, "maison-" + bx + "-" + bz));
             built++;
+            freeX = bx + bw + 1;
+            minLotZ = Math.min(minLotZ, bz);
         }
+        final int lotZ = minLotZ;
         // Yard behind: flowers, a bush or a tree, the light of a lantern post
         for (int x = x0; x < x0 + CW; x++)
         {
