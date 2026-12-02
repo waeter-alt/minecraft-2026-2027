@@ -1,14 +1,17 @@
 # [claude-build] Exporte un modele Blockbench « Java Block » (.bbmodel) en modeles de bloc JSON de Minecraft 1.21.1 (NeoForge), dans
-# assets/donjon/models/block/station/ :
+# assets/donjon/models/block/<dossier>/ (« station » par defaut, --dossier pour un autre decor) :
 #   <nom>.json                                  le modele ;
+#   --textures                                  ecrit aussi les textures contenues dans le .bbmodel, dans textures/block/<dossier>/
+#                                               (le .bbmodel reste la source apres une retouche dans Blockbench) ;
 #   --a-part <prefixe>                          les cubes <prefixe>* vont dans <nom>_<prefixe sans _>.json (piece animee par le jeu, ou
 #                                               montree selon l'etat du bloc) ; peut se repeter ;
 #   --variantes <tex>:<suffixe>=<texture>,...   un modele <nom>_<suffixe>.json par variante, <texture> mise a la place de <tex> ;
 #   --objet                                     <nom>_objet.json : tout le modele, reduit pour tenir dans une case (objet en main,
-#                                               inventaire) quand il deborde du bloc.
-# Lumineux (block_light/sky_light 15, sans ombrage) : les cubes nommes lueur_* et ceux dont une face porte une texture *_allume.
-# Texture avec transparence : rendu cutout. Particules : la texture la plus employee. Textures : donjon:block/station/<nom>.
-# Les commandes pour les blocs de la Station sont dans atelier/scripts/station_decor_modeles.sh.
+#                                               inventaire) quand il deborde du bloc ; avec --dessous, vu par en dessous dans
+#                                               l'inventaire (bloc de plafond).
+# Lumineux (block_light/sky_light 15, sans ombrage) : les cubes nommes lueur_* et ceux dont une face porte une texture *_allume ou lum_*.
+# Texture avec transparence : rendu cutout. Particules : la texture la plus employee. Textures : donjon:block/<dossier>/<nom>.
+# Les commandes sont dans atelier/scripts/station_decor_modeles.sh (la Station) et souffles_modeles.sh (la Tour des Souffles).
 import base64
 import io
 import json
@@ -21,13 +24,21 @@ from PIL import Image
 
 RACINE = Path(__file__).resolve().parents[2]
 ASSETS = RACINE / "atelier/donjon/arene/src/main/resources/assets/donjon"
-MODELES = ASSETS / "models/block/station"
+DOSSIER = "station"
 VUES = {"gui": ([30, 225, 0], 0.625), "ground": ([0, 0, 0], 0.25), "fixed": ([0, 0, 0], 0.5),
         "thirdperson_righthand": ([75, 45, 0], 0.375), "firstperson_righthand": ([0, 45, 0], 0.4), "firstperson_lefthand": ([0, 225, 0], 0.4)}
 
 
+def textures_du_modele(bb):
+    """Ecrit les textures contenues dans le .bbmodel (images en data:URL)."""
+    cible = ASSETS / "textures/block" / DOSSIER
+    cible.mkdir(parents=True, exist_ok=True)
+    for t in bb["textures"]:
+        (cible / f"{t['name'].rsplit('.', 1)[0]}.png").write_bytes(base64.b64decode(t["source"].split(",", 1)[1]))
+
+
 def transparente(nom):
-    img = Image.open(ASSETS / "textures/block/station" / f"{nom}.png").convert("RGBA")
+    img = Image.open(ASSETS / "textures/block" / DOSSIER / f"{nom}.png").convert("RGBA")
     return img.getchannel("A").getextrema()[0] < 255
 
 
@@ -52,12 +63,13 @@ def modele(source, elements, textures, display=None):
     els = []
     for e in elements:
         e = json.loads(json.dumps(e))
-        if e["name"].startswith("lueur_") or any(textures[f["texture"][1:]].endswith("_allume") for f in e["faces"].values()):
+        noms_tex = [textures[f["texture"][1:]] for f in e["faces"].values()]
+        if e["name"].startswith("lueur_") or any(n.endswith("_allume") or n.startswith("lum_") for n in noms_tex):
             e["shade"] = False
             e["neoforge_data"] = {"block_light": 15, "sky_light": 15}
         els.append(e)
     compte = Counter(f["texture"][1:] for e in els for f in e["faces"].values())
-    tex = {k: f"donjon:block/station/{v}" for k, v in textures.items()}
+    tex = {k: f"donjon:block/{DOSSIER}/{v}" for k, v in textures.items()}
     tex["particle"] = "#" + compte.most_common(1)[0][0]
     m = {"credit": f"Genere par atelier/scripts/bbmodel_vers_bloc.py depuis {source}", "parent": "minecraft:block/block",
          "ambientocclusion": False, "textures": tex, "elements": els}
@@ -82,14 +94,17 @@ def rot_xyz(rx, ry, rz):
     return mul(mx, mul(my, mz))
 
 
-def affichage(elements):
-    """Reduit le modele pour qu'il tienne la place d'un bloc, et le recentre (translation = -R * S * decalage du centre)."""
+def affichage(elements, dessous=False):
+    """Reduit le modele pour qu'il tienne la place d'un bloc, et le recentre (translation = -R * S * decalage du centre).
+    `dessous` : un bloc de plafond se montre par en dessous dans l'inventaire (sinon on n'en voit que la pierre du dessus)."""
     bas = [min(e["from"][i] for e in elements) for i in range(3)]
     haut = [max(e["to"][i] for e in elements) for i in range(3)]
     taille = max(haut[i] - bas[i] for i in range(3))
     centre = [(bas[i] + haut[i]) / 2 - 8 for i in range(3)]
     d = {}
     for vue, (rot, echelle) in VUES.items():
+        if dessous and vue == "gui":
+            rot = [-rot[0], rot[1], rot[2]]
         s = echelle * 16 / taille
         r = rot_xyz(*rot)
         t = [-sum(r[i][k] * s * centre[k] for k in range(3)) for i in range(3)]
@@ -98,17 +113,23 @@ def affichage(elements):
 
 
 def ecrire(nom, m):
-    MODELES.mkdir(parents=True, exist_ok=True)
-    (MODELES / f"{nom}.json").write_text(json.dumps(m, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    print("ecrit", f"models/block/station/{nom}.json")
+    cible = ASSETS / "models/block" / DOSSIER
+    cible.mkdir(parents=True, exist_ok=True)
+    (cible / f"{nom}.json").write_text(json.dumps(m, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print("ecrit", f"models/block/{DOSSIER}/{nom}.json")
 
 
 def main():
+    global DOSSIER
     args = sys.argv[1:]
     chemin = Path(args[0]).resolve()
     bb = json.loads(chemin.read_text(encoding="utf-8"))
     source = chemin.relative_to(RACINE).as_posix()
     nom = chemin.stem
+    if "--dossier" in args:
+        DOSSIER = args[args.index("--dossier") + 1]
+    if "--textures" in args:
+        textures_du_modele(bb)
     noms = {i: t["name"].rsplit(".", 1)[0] for i, t in enumerate(bb["textures"])}
     textures = {n: n for n in noms.values()}
     tous = [element(e, noms) for e in bb["elements"]]
@@ -126,7 +147,7 @@ def main():
     else:
         ecrire(nom, modele(source, corps, textures))
     if "--objet" in args:
-        ecrire(f"{nom}_objet", modele(source, tous, textures, affichage(tous)))
+        ecrire(f"{nom}_objet", modele(source, tous, textures, affichage(tous, "--dessous" in args)))
 
 
 if __name__ == "__main__":
