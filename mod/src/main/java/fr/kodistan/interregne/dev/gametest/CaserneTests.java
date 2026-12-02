@@ -108,7 +108,7 @@ public final class CaserneTests
 
     /**
      * Structurize reads our merged barracks in place of MineColonies' (StructurePacksMixin): one blueprint, its raw bytes and the
-     * folder listing all show the four towers and no tower hut; an unconverted style still reads its own file.
+     * folder listing all show the four towers and no tower hut, in Medieval Spruce and in Nordic (box grown for its towers).
      */
     @GameTest(template = "empty", timeoutTicks = 200)
     public static void mergedBlueprintIsRead(final GameTestHelper helper)
@@ -130,7 +130,7 @@ public final class CaserneTests
         check(helper, listed != null && listed.getBlockInfoAsList().stream().noneMatch(info -> info.getState().getBlock() == tower),
           "the folder listing (catalogue) must show the merged barracks");
         final byte[] data = com.ldtteam.structurize.storage.StructurePacks.getBlueprintData("Medieval Spruce", "military/barracks1.blueprint");
-        try (var in = Caserne.class.getResourceAsStream("/interregne_caserne/medievalspruce/barracks1.blueprint"))
+        try (var in = Caserne.class.getResourceAsStream("/interregne_caserne/medievalspruce/military/barracks1.blueprint"))
         {
             check(helper, in != null && java.util.Arrays.equals(in.readAllBytes(), data), "the bytes sent to clients must be the merged file");
         }
@@ -138,9 +138,12 @@ public final class CaserneTests
         {
             helper.fail(e.toString());
         }
-        final var nordic = com.ldtteam.structurize.storage.StructurePacks.getBlueprint("Nordic", "military/barracks5.blueprint", provider);
-        check(helper, nordic == null || nordic.getBlockInfoAsList().stream().anyMatch(info -> info.getState().getBlock() == tower),
-          "an unconverted style keeps MineColonies' barracks");
+        final var nordic = com.ldtteam.structurize.storage.StructurePacks.getBlueprint("Nordic Spruce", "military/barracks5.blueprint", provider);
+        check(helper, nordic != null && nordic.getBlockInfoAsList().stream().noneMatch(info -> info.getState().getBlock() == tower),
+          "Nordic Spruce (tower out of MineColonies' box) must read its merged barracks too");
+        final var cavern = com.ldtteam.structurize.storage.StructurePacks.getBlueprint("Cavern", "military/default/barracks5.blueprint", provider);
+        check(helper, cavern != null && cavern.getBlockInfoAsList().stream().noneMatch(info -> info.getState().getBlock() == tower),
+          "Cavern (barracks in a subfolder) must read its merged barracks too");
         helper.succeed();
     }
 

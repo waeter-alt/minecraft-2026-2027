@@ -4,8 +4,12 @@ import com.minecolonies.api.colony.buildings.IBuilding;
 import com.minecolonies.api.colony.buildings.views.IBuildingView;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * The barracks is one building (point 15 of the Ariuk playtest week): it houses the guards itself, its four towers are
@@ -40,15 +44,19 @@ public final class Caserne
     /** In an assault, the barracks takes this many times the structure points of a building of its level. */
     public static final int MULTIPLICATEUR_POINTS_DE_STRUCTURE = 3;
 
-    /**
-     * MineColonies style folders whose barracks has its towers merged in (mod/tools/merge_barracks.py, files under
-     * resources/interregne_caserne/). The barracks is only offered in these styles: elsewhere its blueprint would still put
-     * down tower huts.
-     */
-    public static final Set<String> STYLES = Set.of("medievalspruce", "medievaloak", "medievalbirch", "medievaldarkoak");
-
-    /** Merged blueprints, by style folder and file name; not a Structurize pack, so nothing here reaches the catalogue. */
+    /** Merged blueprints, at their path in the style pack; not a Structurize pack, so nothing here reaches the catalogue. */
     private static final String RESOURCES = "/interregne_caserne/";
+
+    /**
+     * Every barracks with its towers merged in, as written by mod/tools/merge_barracks.py in {@code index.txt}: the path in
+     * the pack without the level, e.g. {@code medievalspruce/military/barracks} or {@code cavern/military/default/barracks}.
+     * Read from the files so a style is offered exactly when its merged blueprints ship; elsewhere the barracks would still
+     * put down tower huts, so it is not offered.
+     */
+    public static final List<String> VARIANTS = readIndex();
+
+    /** MineColonies style folders with at least one converted barracks. */
+    public static final Set<String> STYLES = VARIANTS.stream().map(v -> v.substring(0, v.indexOf('/'))).collect(Collectors.toUnmodifiableSet());
 
     private Caserne()
     {
@@ -75,8 +83,8 @@ public final class Caserne
     }
 
     /**
-     * The merged blueprint to read in place of this file of a style pack, or null: {@code <style>/military/barracksN.blueprint}
-     * and its {@code altbarracksN} variant, for the converted styles.
+     * The merged blueprint to read in place of this file of a style pack, or null: {@code barracksN.blueprint} (or
+     * {@code altbarracksN}) of a pack path listed in {@link #VARIANTS}.
      */
     @Nullable
     public static String override(final Path path)
@@ -86,15 +94,39 @@ public final class Caserne
         {
             return null;
         }
+        final StringBuilder joined = new StringBuilder();
         for (final Path part : path)
         {
-            final String folder = part.toString().replace("/", "");
-            if (STYLES.contains(folder))
+            joined.append('/').append(part.toString().replace("/", ""));
+        }
+        // ".../military/altbarracks3.blueprint" -> key ".../military/altbarracks", level "3"
+        final int cut = joined.length() - "3.blueprint".length();
+        final String key = joined.substring(0, cut);
+        final String level = joined.substring(cut, cut + 1);
+        for (final String variant : VARIANTS)
+        {
+            if (key.endsWith("/" + variant))
             {
-                return RESOURCES + folder + "/" + name;
+                return RESOURCES + variant + level + ".blueprint";
             }
         }
         return null;
+    }
+
+    private static List<String> readIndex()
+    {
+        try (var in = Caserne.class.getResourceAsStream(RESOURCES + "index.txt"))
+        {
+            if (in == null)
+            {
+                return List.of();
+            }
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8).lines().map(String::strip).filter(l -> !l.isEmpty()).toList();
+        }
+        catch (final IOException e)
+        {
+            return List.of();
+        }
     }
 
     /**
