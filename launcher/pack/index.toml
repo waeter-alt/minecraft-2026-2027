@@ -57,6 +57,19 @@ file = "config/fml.toml"
 hash = "514ca389c59f890c74e1a83f82f74a250f106f1a7bab77045a158366badd473a"
 
 [[files]]
+file = "interregne/musiques/assets/interregne/sounds.json"
+hash = "6df563d81fbd0ac958b82f04111860b3ff416c5bb311ae05cb2e78b91ac81379"
+
+[[files]]
+file = "interregne/musiques/assets/interregne/sounds/music/cite/commons_classic.ogg.pw.toml"
+hash = "d0033abc138d66450731324b94cda3c8efc32132b008b063a15b4acd63d5d65e"
+metafile = true
+
+[[files]]
+file = "interregne/musiques/pack.mcmeta"
+hash = "1ee788206e5fd2d5f117407bcf6163484dc1cb840e232d4415be63621c9f4cd8"
+
+[[files]]
 file = "mods/accessories.pw.toml"
 hash = "2bca646a0bf5b465b350a9b9573571b561f597e09fdb267c47063547f4ef3aef"
 metafile = true

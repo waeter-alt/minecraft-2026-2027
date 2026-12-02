@@ -2,7 +2,7 @@
 
 Ce document dit comment la musique du jeu est branchée, comment ajouter un morceau, et ce qui reste à vérifier en jeu. Le code est dans `mod/src/main/java/fr/kodistan/interregne/music/` (logique pure et serveur) et `client/music/` (lecture).
 
-> **État** : la mécanique est complète et testée par JUnit. Les morceaux définitifs (villages de Zelda, Jeremy Soule) ne sont **pas** dans le dépôt : Duncan les récupère lui-même. En attendant, chaque pool joue des morceaux de Minecraft marqués `placeholder`. **La lecture réelle n'a pas été vérifiée en jeu** (voir la liste à la fin).
+> **État** : la mécanique est complète et testée par JUnit. Premier vrai morceau publié (thème de la cité, 2026-12-02) ; la pool colonie joue encore des morceaux de Minecraft marqués `placeholder`, en attendant les morceaux de Duncan (villages de Zelda, Jeremy Soule). **La lecture réelle n'a pas été vérifiée en jeu** (voir la liste à la fin).
 
 ## Qui décide de la musique
 
@@ -99,7 +99,8 @@ ffmpeg -i source.mp3 -af "silenceremove=start_periods=1:start_threshold=-50dB,ar
 
 | Pool | Morceau | Statut | Fichier joué |
 |---|---|---|---|
-| `cite` | `music.cite.placeholder_pokopoko` | **placeholder** | `minecraft:music/game/pokopoko` |
+| `cite` | `music.cite.commons_classic` | **définitif** (2 min 03 s) | `interregne:music/cite/commons_classic` : « Wizard City – Commons Classic », Wizard101 OST (Ambiance 101 sur YouTube, `6QJC0l-W-FU`). Début et fin à faible volume (≈ -33 / -38 dB de moyenne contre le reste du morceau) : la boucle peut avoir un creux audible, à écouter en jeu. |
+| `cite` | `music.cite.placeholder_pokopoko` | placeholder (se tait dès que la pool a un vrai morceau) | `minecraft:music/game/pokopoko` |
 | `colonie` | `music.colonie.placeholder_a_familiar_room` | **placeholder** | `minecraft:music/game/a_familiar_room` |
 | `colonie` | `music.colonie.placeholder_comforting_memories` | **placeholder** | `minecraft:music/game/comforting_memories` |
 | `colonie` | `music.colonie.placeholder_floating_dream` | **placeholder** | `minecraft:music/game/floating_dream` |

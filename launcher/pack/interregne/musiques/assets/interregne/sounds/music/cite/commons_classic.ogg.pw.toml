@@ -1,0 +1,8 @@
+name = "cite/commons_classic"
+filename = "commons_classic.ogg"
+side = "client"
+
+[download]
+url = "https://github.com/waeter-alt/minecraft-2026-2027/releases/download/env-musiques/cite-commons_classic-0472dc1d.ogg"
+hash-format = "sha256"
+hash = "0472dc1d2a821bbe2c99b3f4664a867e2ac2956fbc3f3ea67d318acf2129f346"

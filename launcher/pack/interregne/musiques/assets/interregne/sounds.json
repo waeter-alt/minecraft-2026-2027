@@ -1,1 +1,10 @@
-{}
+{
+    "music.cite.commons_classic": {
+        "sounds": [
+            {
+                "name": "interregne:music/cite/commons_classic",
+                "stream": true
+            }
+        ]
+    }
+}
