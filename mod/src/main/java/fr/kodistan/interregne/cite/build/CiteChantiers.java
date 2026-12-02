@@ -19,6 +19,7 @@ final class CiteChantiers
         fr.kodistan.interregne.cite.maisons.Maisons.register(r);
 
         // Palais, grand escalier, salle du Trésor (1, 2, 4, 5)
+        fr.kodistan.interregne.cite.palais.Palais.register(r);
 
         // Place du Croissant, fontaine, marché (6, 10)
 
