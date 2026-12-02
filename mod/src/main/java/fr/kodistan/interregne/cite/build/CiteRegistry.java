@@ -25,11 +25,12 @@ import java.util.Map;
  */
 public final class CiteRegistry
 {
+    public static final String REMPARTS  = "remparts";
     public static final String RUES      = "rues";
     public static final String BATIMENTS = "batiments";
     public static final String DECOR     = "decor";
-    /** Layers made of structures, in build order; "pnj" then brings their markers to life. */
-    public static final List<String> LAYERS = List.of(RUES, BATIMENTS, DECOR);
+    /** Layers made of structures, in build order (ramparts first: the streets pave through their passages); "pnj" then brings their markers to life. */
+    public static final List<String> LAYERS = List.of(REMPARTS, RUES, BATIMENTS, DECOR);
 
     public record Registered(String id, String layer, CiteStructure structure)
     {

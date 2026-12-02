@@ -5,6 +5,8 @@ import fr.kodistan.interregne.cite.CitePlan.Line;
 import fr.kodistan.interregne.cite.CitePlan.Tower;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.function.IntBinaryOperator;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -16,8 +18,8 @@ import java.util.List;
 public final class CiteWalls
 {
     private static final int OUTER_THICKNESS = 6;
-    private static final int INNER_THICKNESS = 4;
-    private static final int INNER_HEIGHT    = 10;
+    private static final int INNER_THICKNESS = 6;
+    private static final int INNER_HEIGHT    = 13;
     private static final int WINDOW          = 12;
     private static final int TOWER_EXTRA     = 5;
     private static final int PARAPET         = 3;
@@ -27,19 +29,21 @@ public final class CiteWalls
     {
     }
 
-    private record Opening(double s, double half, int height)
+    /** A passage through a wall: where along it (s), how far each way (half), how high above the ground. */
+    public record Opening(double s, double half, int height)
     {
     }
 
-    private static final class Segment
+    /** One straight stretch of wall, from a to b; {@code top[s]} is the wall top at each block along it. */
+    public static final class Segment
     {
-        final double[] a;
-        final double[] b;
-        final double   length;
-        final int      thickness;
-        final boolean  outer;
-        final int[]    top;
-        final List<Opening> openings = new ArrayList<>();
+        public final double[] a;
+        public final double[] b;
+        public final double   length;
+        public final int      thickness;
+        public final boolean  outer;
+        public final int[]    top;
+        public final List<Opening> openings = new ArrayList<>();
 
         Segment(final double[] a, final double[] b, final int thickness, final boolean outer)
         {
@@ -51,19 +55,19 @@ public final class CiteWalls
             this.top = new int[(int) Math.ceil(length) + 1];
         }
 
-        double along(final double x, final double z)
+        public double along(final double x, final double z)
         {
             return ((x - a[0]) * (b[0] - a[0]) + (z - a[1]) * (b[1] - a[1])) / length;
         }
 
-        double[] at(final double s)
+        public double[] at(final double s)
         {
             final double t = s / length;
             return new double[] {a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])};
         }
     }
 
-    private final CiteTerrain   terrain;
+    private final IntBinaryOperator terrain;
     private final List<Segment> segments = new ArrayList<>();
     private final List<Tower>   towers;
     private final int[]         towerTop;
@@ -71,6 +75,11 @@ public final class CiteWalls
     private final double        centerZ;
 
     public CiteWalls(final CitePlan plan, final CiteTerrain terrain)
+    {
+        this(plan, terrain::ground);
+    }
+
+    public CiteWalls(final CitePlan plan, final IntBinaryOperator terrain)
     {
         this.terrain = terrain;
         this.towers = plan.towers;
@@ -111,7 +120,7 @@ public final class CiteWalls
                 {
                     if (dx * dx + dz * dz <= t.r() * t.r())
                     {
-                        max = Math.max(max, terrain.ground((int) (t.x() + dx), (int) (t.z() + dz)));
+                        max = Math.max(max, terrain.applyAsInt((int) (t.x() + dx), (int) (t.z() + dz)));
                     }
                 }
             }
@@ -125,7 +134,7 @@ public final class CiteWalls
         for (int s = 0; s < ground.length; s++)
         {
             final double[] p = seg.at(Math.min(s, seg.length));
-            ground[s] = terrain.ground((int) Math.floor(p[0]), (int) Math.floor(p[1]));
+            ground[s] = terrain.applyAsInt((int) Math.floor(p[0]), (int) Math.floor(p[1]));
         }
         for (int s = 0; s < ground.length; s++)
         {
@@ -160,6 +169,21 @@ public final class CiteWalls
                 seg.openings.add(new Opening(Math.max(0, Math.min(seg.length, seg.along(end[0], end[1]))), half, height));
             }
         }
+    }
+
+    public List<Segment> segments()
+    {
+        return segments;
+    }
+
+    public List<Tower> towers()
+    {
+        return towers;
+    }
+
+    public int towerTop(final int i)
+    {
+        return towerTop[i];
     }
 
     /** The wall at this column, or null. */
