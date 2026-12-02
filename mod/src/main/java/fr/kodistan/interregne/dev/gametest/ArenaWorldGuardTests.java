@@ -1,14 +1,19 @@
 package fr.kodistan.interregne.dev.gametest;
 
+import com.mojang.authlib.GameProfile;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.arena.ArenaCommandFilter;
+import fr.kodistan.interregne.mixin.PlayerListAccessor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.players.PlayerList;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobSpawnType;
@@ -17,9 +22,16 @@ import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FireBlock;
+import net.minecraft.world.level.block.entity.CommandBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
 
 /**
  * The guards of an arena dimension (mod/docs/mode-pvp.md, 3.2): no monster, no spreading fire, no block broken by an
@@ -167,5 +179,72 @@ public final class ArenaWorldGuardTests
             }
         }
         return broken;
+    }
+
+    /**
+     * A kept particle block of Les Portes, run once with an operator online: nothing may reach the operator (the server
+     * keeps commandBlockOutput on, the import removed the arena's own gamerule). The control block in the overworld
+     * proves the operator would have heard it.
+     */
+    @GameTest(template = "empty")
+    public static void aKeptCommandBlockStaysSilent(final GameTestHelper helper)
+    {
+        final String command = "particle minecraft:dust{color:[0.15f,0.3f,1f],scale:1.4f} ~ ~1 ~ 0.55 .8 0.05 0 3";
+        final BlockPos at = SPOT.offset(0, 0, 20);
+        helper.assertTrue(ArenaCommandFilter.judge(command, at, new BoundingBox(at).inflatedBy(16)).kept(), "le bloc de particules n'est plus gardé à l'import");
+
+        final GameRules rules = helper.getLevel().getGameRules();
+        final boolean output = rules.getBoolean(GameRules.RULE_COMMANDBLOCKOUTPUT);
+        final boolean feedback = rules.getBoolean(GameRules.RULE_SENDCOMMANDFEEDBACK);
+        rules.getRule(GameRules.RULE_COMMANDBLOCKOUTPUT).set(true, helper.getLevel().getServer());
+        rules.getRule(GameRules.RULE_SENDCOMMANDFEEDBACK).set(true, helper.getLevel().getServer());
+        try
+        {
+            helper.assertTrue(heardByOperator(arena(helper), at, command).isEmpty(), "un bloc de commande de l'arène écrit aux opérateurs");
+            helper.assertFalse(heardByOperator(helper.getLevel(), at, command).isEmpty(), "témoin : hors de l'arène l'opérateur aurait dû lire le bloc");
+        }
+        finally
+        {
+            rules.getRule(GameRules.RULE_COMMANDBLOCKOUTPUT).set(output, helper.getLevel().getServer());
+            rules.getRule(GameRules.RULE_SENDCOMMANDFEEDBACK).set(feedback, helper.getLevel().getServer());
+        }
+        helper.succeed();
+    }
+
+    /** Runs a command block with an operator standing next to it, and returns what the operator received. */
+    private static List<Component> heardByOperator(final ServerLevel level, final BlockPos at, final String command)
+    {
+        final List<Component> heard = new ArrayList<>();
+        final FakePlayer operator = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "op_arene"))
+        {
+            @Override
+            public void sendSystemMessage(final Component message, final boolean bypassHiddenChat)
+            {
+                heard.add(message);
+            }
+        };
+        operator.setPos(at.getX() + 0.5, at.getY() + 1, at.getZ() + 0.5);
+        final PlayerList players = level.getServer().getPlayerList();
+        final boolean allOps = players.isAllowCommandsForAllPlayers();
+        level.setBlockAndUpdate(at, Blocks.COMMAND_BLOCK.defaultBlockState());
+        final CommandBlockEntity block = (CommandBlockEntity) level.getBlockEntity(at);
+        block.getCommandBlock().setCommand(command);
+        ((PlayerListAccessor) players).interregne$players().add(operator);
+        players.setAllowCommandsForAllPlayers(true);
+        try
+        {
+            block.getCommandBlock().performCommand(level);
+            if (block.getCommandBlock().getSuccessCount() == 0)
+            {
+                throw new GameTestAssertException("la commande a échoué, le test ne prouve rien : " + block.getCommandBlock().getLastOutput().getString());
+            }
+        }
+        finally
+        {
+            players.setAllowCommandsForAllPlayers(allOps);
+            ((PlayerListAccessor) players).interregne$players().remove(operator);
+            level.setBlockAndUpdate(at, Blocks.AIR.defaultBlockState());
+        }
+        return heard;
     }
 }
