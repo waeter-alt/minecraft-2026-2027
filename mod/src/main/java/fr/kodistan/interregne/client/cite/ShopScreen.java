@@ -237,6 +237,16 @@ public final class ShopScreen extends PageScreen
         return by + 18;
     }
 
+    /**
+     * The grey second line of a line without stock news: the first line of the item's own tooltip text (a dish's
+     * effects).
+     */
+    private static String detail(final ItemStack stack)
+    {
+        final var lore = stack.get(net.minecraft.core.component.DataComponents.LORE);
+        return lore == null || lore.lines().isEmpty() ? "" : lore.lines().get(0).getString();
+    }
+
     private boolean shown(final ShopStatePayload.Row row, final boolean selling)
     {
         if (!selling && !category.isEmpty() && !category.equals(row.category()))
@@ -244,7 +254,7 @@ public final class ShopScreen extends PageScreen
             return false;
         }
         final String query = query();
-        return query.isEmpty() || row.item().getHoverName().getString().toLowerCase(java.util.Locale.ROOT).contains(query);
+        return query.isEmpty() || fr.kodistan.interregne.cite.shop.ShopCatalog.label(row.item()).toLowerCase(java.util.Locale.ROOT).contains(query);
     }
 
     @Override
@@ -272,8 +282,7 @@ public final class ShopScreen extends PageScreen
             final int buttonW = Math.min(BUTTON_W, width / 2);
             final int textX = x + 24;
             final int textW = width - 24 - buttonW - 10;
-            final String name = (row.item().getCount() > 1 ? row.item().getCount() + " × " : "") + row.item().getHoverName().getString();
-            graphics.drawString(font, Ui.fit(font, name, textW), textX, ry + 3, Palette.INK, false);
+            final String name = (row.item().getCount() > 1 ? row.item().getCount() + " × " : "") + fr.kodistan.interregne.cite.shop.ShopCatalog.label(row.item());
             final String sub;
             final boolean soldOut = !selling && row.stock() == 0;
             final int have = selling ? held(row.item()) : 0;
@@ -283,11 +292,22 @@ public final class ShopScreen extends PageScreen
             }
             else if (row.stock() < 0)
             {
-                sub = "";
+                sub = detail(row.item());
             }
             else
             {
                 sub = soldOut ? "Épuisé" : "Stock : " + row.stock();
+            }
+            final var wrapped = font.split(Component.literal(name), textW);
+            if (wrapped.size() > 1 && sub.isEmpty())
+            {
+                // A long name (« Protection contre les explosions IV ») takes the two lines of the row rather than an ellipsis
+                graphics.drawString(font, wrapped.get(0), textX, ry + 3, Palette.INK, false);
+                graphics.drawString(font, wrapped.get(1), textX, ry + 12, Palette.INK, false);
+            }
+            else
+            {
+                graphics.drawString(font, Ui.fit(font, name, textW), textX, ry + 3, Palette.INK, false);
             }
             if (!sub.isEmpty())
             {

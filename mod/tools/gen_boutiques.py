@@ -321,7 +321,7 @@ def aubergiste():
     c = "Chambre"
     offres.append(o("minecraft:red_bed", 60, c, composants={
         "minecraft:custom_name": gras("Nuitée à l'auberge"),
-        "minecraft:lore": [gras("Vous vous réveillez à l'auberge si vous mourez.", "gray"), gras("Soins complets, repas, repos réparateur.", "gray")],
+        "minecraft:lore": [gras("Réapparition à l'auberge", "gray"), gras("Soins complets, repas, repos réparateur.", "gray")],
         "minecraft:custom_data": {"service": "nuitee"}}))
     offres += [
         plat("minecraft:rabbit_stew", "Potée du Croissant", 55, 10, 12.0, [("regeneration", 1, 15), ("resistance", 1, 60)],

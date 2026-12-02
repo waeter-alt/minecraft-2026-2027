@@ -56,6 +56,43 @@ public record ShopCatalog(String vendor, @Nullable String name, List<Offer> offe
         }
     }
 
+    /**
+     * What a line is called: an enchanted book is named after its enchantment (« Tranchant V »), not « Livre enchanté »
+     * seventy times over; a strong or long potion says so.
+     */
+    public static String label(final ItemStack stack)
+    {
+        final var stored = stack.get(net.minecraft.core.component.DataComponents.STORED_ENCHANTMENTS);
+        if (stored != null && !stored.isEmpty())
+        {
+            final StringBuilder name = new StringBuilder();
+            for (final var entry : stored.entrySet())
+            {
+                if (name.length() > 0)
+                {
+                    name.append(", ");
+                }
+                name.append(net.minecraft.world.item.enchantment.Enchantment.getFullname(entry.getKey(), entry.getIntValue()).getString());
+            }
+            return name.toString();
+        }
+        final var potion = stack.get(net.minecraft.core.component.DataComponents.POTION_CONTENTS);
+        if (potion != null && potion.potion().isPresent() && potion.potion().get().unwrapKey().isPresent())
+        {
+            // « Potion de soin » I and II, short and long: the name alone does not tell them apart
+            final String key = potion.potion().get().unwrapKey().get().location().getPath();
+            if (key.startsWith("strong_"))
+            {
+                return stack.getHoverName().getString() + " II";
+            }
+            if (key.startsWith("long_"))
+            {
+                return stack.getHoverName().getString() + " (longue)";
+            }
+        }
+        return stack.getHoverName().getString();
+    }
+
     public String displayName()
     {
         return name != null ? name : Vendors.name(vendor);

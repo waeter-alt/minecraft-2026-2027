@@ -115,7 +115,7 @@ public final class ShopService
         }
         stock.take(vendor.vendor(), offer, now);
         final ItemStack bought = behaviour.deliver(player, vendor, offer);
-        final String what = offer.item().getCount() + " × " + offer.item().getHoverName().getString();
+        final String what = offer.item().getCount() + " × " + ShopCatalog.label(offer.item());
         if (bought.isEmpty())
         {
             return new Result("Acheté : " + what + ".", true);
