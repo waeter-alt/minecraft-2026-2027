@@ -1,0 +1,8 @@
+name = "arene/starjunk_lx_777"
+filename = "starjunk_lx_777.ogg"
+side = "client"
+
+[download]
+url = "https://github.com/waeter-alt/minecraft-2026-2027/releases/download/env-musiques/arene-starjunk_lx_777-f6a92ff8.ogg"
+hash-format = "sha256"
+hash = "f6a92ff840db031a46b806e0951e3d8c1c71199809c72ace06eee0e507c070c1"

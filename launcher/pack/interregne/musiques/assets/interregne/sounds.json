@@ -6,5 +6,53 @@
                 "stream": true
             }
         ]
+    },
+    "music.arene.karacho": {
+        "sounds": [
+            {
+                "name": "interregne:music/arene/karacho",
+                "stream": true
+            }
+        ]
+    },
+    "music.arene.spider_eggs": {
+        "sounds": [
+            {
+                "name": "interregne:music/arene/spider_eggs",
+                "stream": true
+            }
+        ]
+    },
+    "music.arene.megalomaniac": {
+        "sounds": [
+            {
+                "name": "interregne:music/arene/megalomaniac",
+                "stream": true
+            }
+        ]
+    },
+    "music.arene.rally_in_game_2": {
+        "sounds": [
+            {
+                "name": "interregne:music/arene/rally_in_game_2",
+                "stream": true
+            }
+        ]
+    },
+    "music.arene.rally_in_game_7": {
+        "sounds": [
+            {
+                "name": "interregne:music/arene/rally_in_game_7",
+                "stream": true
+            }
+        ]
+    },
+    "music.arene.starjunk_lx_777": {
+        "sounds": [
+            {
+                "name": "interregne:music/arene/starjunk_lx_777",
+                "stream": true
+            }
+        ]
     }
 }
