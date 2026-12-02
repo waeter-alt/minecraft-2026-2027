@@ -55,6 +55,24 @@ FACINGS = ['south', 'west', 'north', 'east']
 FACING_BYTES = [3, 4, 2, 5]
 # Casernes laissees de cote, avec la raison (elles ne sont alors pas proposees au catalogue)
 EXCLUDED = {}
+# Styles dont les tours sont dessinees dans la caserne elle-meme (plan de tour d'un seul bloc) : MineColonies ne les
+# dessine qu'au fil des niveaux, et basses au debut. Chez nous les 4 tours sont la des le niveau 1 (Duncan, 2026-12-02) :
+# graft_drawn_towers() recopie, tournee, la tour d'un emplacement de reference sur les emplacements ou elle manque.
+#   reference  : emplacement (x, z) de hutte de tour, relatif a la hutte, dont la tour sert de modele ; None : chaque
+#                emplacement reprend sa propre tour de first_form, sur place (Cite perdue : deux blocs-tours de deux
+#                emplacements chacun, le second n'apparait qu'au niveau 2)
+#   first_form : niveau dont la tour de reference sert aux niveaux en dessous (le premier ou elle est vraiment haute)
+#   radius     : demi-cote de la fenetre ou l'on cherche la tour autour de son emplacement
+#   rise       : une colonne fait partie de la tour si son sommet depasse l'emplacement d'au moins ce nombre de blocs
+DRAWN_TOWERS = {
+    'acacia': {'reference': (-9, 9), 'first_form': 3, 'radius': 7, 'rise': 3},
+    'jungle': {'reference': (14, -9), 'first_form': 2, 'radius': 5, 'rise': 3},
+    'shire': {'reference': (-21, 14), 'first_form': 3, 'radius': 3, 'rise': 3},
+    'spacewars': {'reference': (-8, 8), 'first_form': 2, 'radius': 6, 'rise': 3},
+    'lostcity': {'reference': None, 'first_form': 2, 'radius': 4, 'rise': 3},
+    # Les tours y sont les pavillons d'angle du batiment ; le niveau 1 n'en a que la moitie arriere
+    'colonial': {'reference': None, 'first_form': 2, 'radius': 3, 'rise': 1},
+}
 
 
 def jar():
@@ -269,6 +287,87 @@ def shifted(e, dx, dy, dz):
     return e
 
 
+def leaves(entry):
+    # A tree next to a tower (shire) is not part of it: its leaves are neither copied nor dug, or they float
+    return str(entry['Name']).endswith('leaves')
+
+
+def tower_columns(cells, spot, radius, rise):
+    """The (x, z) columns of the tower drawn round a spot: those whose top is at least `rise` above the spot, connected to
+    the spot's column within the window, plus one column all round (eaves, stairs)."""
+    sx_, sy_, sz_ = spot
+    tops = {}
+    for (x, y, z_), entry in cells.items():
+        if abs(x - sx_) <= radius and abs(z_ - sz_) <= radius and str(entry['Name']) not in AIRS and str(entry['Name']) != SUBSTITUTION and not leaves(entry):
+            tops[(x, z_)] = max(tops.get((x, z_), y), y)
+    high = {c for c, top in tops.items() if top >= sy_ + rise}
+    start = min(high, key=lambda c: (abs(c[0] - sx_) + abs(c[1] - sz_), c), default=None)
+    if start is None:
+        return set()
+    seen, todo = {start}, [start]
+    while todo:
+        x, z_ = todo.pop()
+        for c in ((x + 1, z_), (x - 1, z_), (x, z_ + 1), (x, z_ - 1)):
+            if c in high and c not in seen:
+                seen.add(c)
+                todo.append(c)
+    ring = {(x + dx, z_ + dz) for x, z_ in seen for dx in (-1, 0, 1) for dz in (-1, 0, 1)}
+    return {c for c in ring if abs(c[0] - sx_) <= radius and abs(c[1] - sz_) <= radius and c in tops}
+
+
+def graft_drawn_towers(z, folder, prefix, levels, spots5, style):
+    """DRAWN_TOWERS: at each level, the spots whose tower MineColonies has not drawn yet (and every spot below first_form)
+    get the reference tower of that level (of first_form below it), turned to the spot's facing; without a reference, each
+    spot below first_form gets its own tower of first_form, where it is. Whole columns are copied (stilts, foundations,
+    roof), so the level up looks like the tower grown, not another one."""
+    conf = DRAWN_TOWERS[style]
+    sources = {n: (dict(levels[n][1]), dict(levels[n][2]), list(levels[n][3])) for n in levels}
+    for n, (root, cells, tiles, entities, ground, mods) in levels.items():
+        drawn = {(s[0], s[2]) for s in hut_spots(load(z, folder + prefix + 'barracks%d.blueprint' % n))}
+        form = max(n, conf['first_form'])
+        grafts = []
+        for s, spot in enumerate(spots5):
+            if n >= conf['first_form'] and (conf['reference'] is None or (spot[0], spot[2]) in drawn):
+                continue
+            ref = spot if conf['reference'] is None else next(r for r in spots5 if (r[0], r[2]) == conf['reference'])
+            if conf['reference'] is not None and (ref[0], ref[2]) not in {(r[0], r[2]) for r in hut_spots(load(z, folder + prefix + 'barracks%d.blueprint' % form))}:
+                sys.exit('%s : la tour de reference %s n\'est pas dessinee au niveau %d' % (style, conf['reference'], form))
+            columns = tower_columns(sources[form][0], (ref[0], ref[1], ref[2]), conf['radius'], conf['rise'])
+            if (0, 0) in columns:
+                sys.exit('%s : la tour de %s touche la hutte de caserne' % (style, (ref[0], ref[2])))
+            grafts.append((s, spot, ref, columns))
+        for s, (hx, hy, hz, facing, _), ref, columns in grafts:
+            src_cells, src_tiles, src_entities = sources[form]
+            k = (FACINGS.index(facing) - FACINGS.index(ref[3])) % 4
+            moved = {}
+            for (x, z_) in columns:
+                dx, dz = rotate_xz(x - ref[0], z_ - ref[2], k)
+                moved[(x, z_)] = (hx + dx, hz + dz)
+            targets = set(moved.values())
+            for pos in [p for p in cells if (p[0], p[2]) in targets and not leaves(cells[p])]:
+                del cells[pos]
+            for pos in [p for p in tiles if (p[0], p[2]) in targets]:
+                del tiles[pos]
+            entities[:] = [e for e in entities if (int(float(e['Pos'][0]) // 1), int(float(e['Pos'][2]) // 1)) not in targets]
+            rotated = {}
+            for (x, y, z_), entry in src_cells.items():
+                if (x, z_) in moved and not leaves(entry):
+                    key = str(entry)
+                    if key not in rotated:
+                        rotated[key] = rotate_state(entry, k)
+                    tx, tz = moved[(x, z_)]
+                    cells[(tx, hy + y - ref[1], tz)] = rotated[key]
+            for (x, y, z_), t in src_tiles.items():
+                if (x, z_) in moved and (x, y, z_) != (0, 0, 0):
+                    tx, tz = moved[(x, z_)]
+                    tiles[(tx, hy + y - ref[1], tz)] = Compound(t)
+            for m, e in enumerate(src_entities):
+                if (int(float(e['Pos'][0]) // 1), int(float(e['Pos'][2]) // 1)) in moved:
+                    e = shifted(turned(e, ref[0], ref[1], ref[2], k), hx, hy, hz)
+                    e['UUID'] = uuid(folder, prefix, n, 'graft', s, m)
+                    entities.append(e)
+
+
 def write(level_data, lo, hi, path):
     root, cells, tiles, entities, ground, mods = level_data
     size = tuple(hi[i] - lo[i] + 1 for i in range(3))
@@ -332,7 +431,10 @@ def variants(z):
 def convert(z, folder, prefix):
     spots5 = hut_spots(load(z, folder + prefix + 'barracks5.blueprint'))
     levels = {n: build(z, folder, prefix, n, spots5) for n in range(1, 6)}
-    lo = [min(min(p[i] for p in levels[n][1]) for n in levels) for i in range(3)]
+    style = folder[len(PACKS):].split('/')[0]
+    if style in DRAWN_TOWERS:
+        graft_drawn_towers(z, folder, prefix, levels, spots5, style)
+    lo =[min(min(p[i] for p in levels[n][1]) for n in levels) for i in range(3)]
     hi = [max(max(p[i] for p in levels[n][1]) for n in levels) for i in range(3)]
     rel = folder[len(PACKS):]
     for n, data in levels.items():
