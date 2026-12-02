@@ -111,7 +111,7 @@ public final class ArenaRuntime
         final boolean wasOpen = arena.id().equals(open);
         if (wasOpen)
         {
-            close();
+            close(server);
             opening = arena.id();
         }
         return ArenaImporter.start(server, arena, result -> {
@@ -160,7 +160,7 @@ public final class ArenaRuntime
         }
         if (open != null)
         {
-            close();
+            close(server);
         }
         opening = null;
         if (target == null)
@@ -196,10 +196,12 @@ public final class ArenaRuntime
         });
     }
 
-    private static void close()
+    private static void close(final MinecraftServer server)
     {
-        // Lot 1 has no players inside yet: the 60 s warning and the clean exit of everyone come with the sessions (T2)
+        // Everyone inside goes home at once; the 60 s warning before the change of day waits for question 8 of the design
         InterregneMod.LOGGER.info("Arène fermée : {}", open);
+        final String closing = open;
         open = null;
+        ArenaSessions.closeArena(server, closing);
     }
 }

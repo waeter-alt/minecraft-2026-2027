@@ -692,6 +692,10 @@ public final class Config
       .comment("Arenas in day order, Monday first, Paris time (files data/interregne/arene/<id>.json)")
       .define("rotation", "croissant,feu,jungle,piege,abysses,tenebres,portes");
 
+    public static final ModConfigSpec.IntValue ARENA_COMBAT_LOCK_SECONDS = BUILDER
+      .comment("No entering nor leaving an arena of one's own will for this long after being hit (no escaping a fight)")
+      .defineInRange("combatLockSeconds", 10, 0, 120);
+
     static
     {
         BUILDER.pop();

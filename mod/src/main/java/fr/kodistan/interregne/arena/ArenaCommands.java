@@ -3,6 +3,8 @@ package fr.kodistan.interregne.arena;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
@@ -19,7 +21,7 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import java.util.List;
 
 /**
- * /arene ouvrir|fermer|auto|importer|verifier : the admins' hand on the arenas (permission 2).
+ * /arene rejoindre|quitter for everyone; ouvrir|fermer|auto|importer|verifier : the admins' hand on the arenas (permission 2).
  */
 @EventBusSubscriber(modid = InterregneMod.MODID)
 public final class ArenaCommands
@@ -31,12 +33,47 @@ public final class ArenaCommands
     @SubscribeEvent
     public static void onRegister(final RegisterCommandsEvent event)
     {
-        event.getDispatcher().register(Commands.literal("arene").requires(source -> source.hasPermission(2))
-          .then(Commands.literal("ouvrir").then(arena().executes(ArenaCommands::open)))
-          .then(Commands.literal("fermer").executes(ArenaCommands::close))
-          .then(Commands.literal("auto").executes(ArenaCommands::auto))
-          .then(Commands.literal("importer").then(arena().executes(ArenaCommands::importArena)))
-          .then(Commands.literal("verifier").then(arena().executes(ArenaCommands::verify))));
+        event.getDispatcher().register(Commands.literal("arene")
+          .then(Commands.literal("rejoindre").executes(ArenaCommands::join))
+          .then(Commands.literal("quitter").executes(ArenaCommands::leave))
+          .then(Commands.literal("ouvrir").requires(ArenaCommands::admin).then(arena().executes(ArenaCommands::open)))
+          .then(Commands.literal("fermer").requires(ArenaCommands::admin).executes(ArenaCommands::close))
+          .then(Commands.literal("auto").requires(ArenaCommands::admin).executes(ArenaCommands::auto))
+          .then(Commands.literal("importer").requires(ArenaCommands::admin).then(arena().executes(ArenaCommands::importArena)))
+          .then(Commands.literal("verifier").requires(ArenaCommands::admin).then(arena().executes(ArenaCommands::verify))));
+    }
+
+    private static boolean admin(final CommandSourceStack source)
+    {
+        return source.hasPermission(2);
+    }
+
+    private static int join(final CommandContext<CommandSourceStack> context) throws CommandSyntaxException
+    {
+        final String refusal = ArenaSessions.enter(context.getSource().getPlayerOrException());
+        if (refusal != null)
+        {
+            context.getSource().sendFailure(Component.literal(refusal));
+            return 0;
+        }
+        return 1;
+    }
+
+    private static int leave(final CommandContext<CommandSourceStack> context) throws CommandSyntaxException
+    {
+        final ServerPlayer player = context.getSource().getPlayerOrException();
+        if (!ArenaSessions.inGame(player))
+        {
+            context.getSource().sendFailure(Component.literal("Tu n'es pas dans l'arène."));
+            return 0;
+        }
+        if (ArenaSessions.recentlyHit(player))
+        {
+            context.getSource().sendFailure(Component.literal("Tu as été frappé il y a moins de " + Config.ARENA_COMBAT_LOCK_SECONDS.get()
+              + " s : pas de fuite en plein combat."));
+            return 0;
+        }
+        return ArenaSessions.exit(player, true) ? 1 : 0;
     }
 
     private static RequiredArgumentBuilder<CommandSourceStack, String> arena()

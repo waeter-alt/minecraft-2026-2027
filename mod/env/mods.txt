@@ -1,5 +1,6 @@
 # Mods installés dans run/client/mods et/ou run/server/mods par ./gradlew syncEnv
-# Format : <cible> <source>   (cible = client | server | both)
+# Format : <cible> <source>   (cible = client | server | both | gametest)
+#   gametest = run/gametest/mods, chargé par runGameTestServer : seulement ce qu'un GameTest exige
 #   source = slug d'une entrée de launcher/pack/mods/<slug>.pw.toml (URL + hash vérifié)
 #          ou local:<chemin depuis la racine du repo> pour un jar versionné dans le repo
 # Un mod utilisé pour tester DOIT être déclaré ici (voir CLAUDE.md, « Environnement partagé »).
@@ -39,3 +40,7 @@ client fancymenu
 client konkrete
 client melody
 client particular-reforged
+
+# Les tests d'arène sauvegardent et rendent les emplacements Accessories (ArenaSessionTests) : Accessories et sa bibliothèque owo
+gametest accessories
+gametest owo-lib
