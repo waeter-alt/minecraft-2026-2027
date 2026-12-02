@@ -96,6 +96,7 @@ public final class CiteGenerator
         private int                      built;
         private final int                width  = MAX_X - MIN_X + 1;
         private final int                total  = width * (MAX_Z - MIN_Z + 1);
+        private final java.util.Map<Long, Integer> outsideCache = new java.util.HashMap<>();
         private int                      column;
         private int                      treeColumn;
         private int                      trees;
@@ -245,9 +246,24 @@ public final class CiteGenerator
         private int outsideGround(final int x, final int z)
         {
             final int e = edge(x, z);
-            final int sx = e == x - MIN_X ? MIN_X - 2 : e == MAX_X - x ? MAX_X + 2 : x;
-            final int sz = sx != x ? z : e == z - MIN_Z ? MIN_Z - 2 : MAX_Z + 2;
-            return level.getHeight(Heightmap.Types.WORLD_SURFACE, ox + sx, oz + sz) - 1 - off;
+            final boolean sideX = e == x - MIN_X || e == MAX_X - x;
+            // Averaged along the edge and cached by 8-block cell: a raw sample per column made the fade a staircase of one-column steps
+            final int side = e == x - MIN_X ? 0 : e == MAX_X - x ? 1 : e == z - MIN_Z ? 2 : 3;
+            final int along = Math.floorDiv(sideX ? z : x, 8);
+            final long key = (long) along * 4 + side;
+            return outsideCache.computeIfAbsent(key, k -> {
+                int sum = 0;
+                int n = 0;
+                for (int d = -24; d <= 32; d += 8)
+                {
+                    final int a = along * 8 + 4 + d;
+                    final int sx = sideX ? (side == 0 ? MIN_X - 2 : MAX_X + 2) : Math.max(MIN_X, Math.min(MAX_X, a));
+                    final int sz = sideX ? Math.max(MIN_Z, Math.min(MAX_Z, a)) : (side == 2 ? MIN_Z - 2 : MAX_Z + 2);
+                    sum += level.getHeight(Heightmap.Types.WORLD_SURFACE, ox + sx, oz + sz) - 1 - off;
+                    n++;
+                }
+                return Math.round((float) sum / n);
+            });
         }
 
         private void terrainColumn(final int x, final int z)
@@ -256,8 +272,8 @@ public final class CiteGenerator
             final int g = e < FADE
               ? (int) Math.round(outsideGround(x, z) + (terrain.ground(x, z) - outsideGround(x, z)) * CitePlan.Geo.smooth((double) e / FADE))
               : terrain.ground(x, z);
-            // The river is not carried into the slope: it would pour out of the area
-            final int water = e < FADE ? Integer.MIN_VALUE : terrain.water(x, z);
+            // The river runs on to the edge of the area: the blended bed rises until it dries out into a shore instead of being cut off
+            final int water = terrain.water(x, z) >= g ? terrain.water(x, z) : Integer.MIN_VALUE;
             final Surface surface = terrain.surface(x, z);
             final int floor = plan.riverY - DEPTH;
 
