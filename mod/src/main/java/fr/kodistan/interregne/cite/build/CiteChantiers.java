@@ -27,6 +27,7 @@ final class CiteChantiers
         // Banque, Hôtel des Ventes, boutiques (8, 9, 13 à 25)
 
         // Murailles, porte, tours, péages (3, 31 à 33)
+        fr.kodistan.interregne.cite.murailles.Murailles.register(r);
 
         // Décor et vie (jardins, arbres, lampadaires, animaux)
 

@@ -42,7 +42,7 @@ import java.util.List;
  * /interregne cite generer <terrain|remparts|rues|batiments|decor|pnj|tout> <x> <y> <z> [sync]
  * Builds the imperial city from plan.json, layer by layer (step 5 of mod/docs/cite-imperiale-plan-chiffre.md).
  * (x, z) is where the fountain goes; y is the river's level (Y62 in the plan), so the city can be built in any world, superflat included.
- * "terrain" and "remparts" are computed column by column; "rues", "batiments" and "decor" build the structures the
+ * "terrain" is computed column by column; "remparts", "rues", "batiments" and "decor" build the structures the
  * work sites registered (mod/docs/cite-imperiale-architecture.md), each one in memory then copied into the world;
  * "pnj" brings their markers to life (vendors, animals, counters), replacing those of an earlier run instead of
  * doubling them. "tout" does every layer in that order.
@@ -63,7 +63,7 @@ public final class CiteGenerator
     /** Over this many blocks from the edge of the area, the relief slopes down (or up) to the world's own ground. */
     private static final int FADE            = 64;
 
-    private static final List<String> LAYERS = List.of("terrain", "remparts", CiteRegistry.RUES, CiteRegistry.BATIMENTS, CiteRegistry.DECOR, "pnj", "tout");
+    private static final List<String> LAYERS = List.of("terrain", CiteRegistry.REMPARTS, CiteRegistry.RUES, CiteRegistry.BATIMENTS, CiteRegistry.DECOR, "pnj", "tout");
 
     @Nullable
     private static Job job;
@@ -78,12 +78,10 @@ public final class CiteGenerator
         private final CommandSourceStack source;
         private final CitePlan           plan;
         private final CiteTerrain        terrain;
-        private final CiteWalls          walls;
         private final int                ox;
         private final int                oz;
         private final int                off;
         private final boolean            doTerrain;
-        private final boolean            doWalls;
         private final boolean            doPnj;
         /** Structures still to build; on "pnj" alone they are built in memory only, for their markers. */
         private final ArrayDeque<CiteRegistry.Job> structures = new ArrayDeque<>();
@@ -108,20 +106,18 @@ public final class CiteGenerator
             this.source = source;
             this.plan = CitePlan.load();
             this.terrain = new CiteTerrain(plan);
-            this.walls = new CiteWalls(plan, terrain);
             this.ox = x;
             this.oz = z;
             this.off = y - plan.riverY;
             final boolean all = layer.equals("tout");
             this.doTerrain = all || layer.equals("terrain");
-            this.doWalls = all || layer.equals("remparts");
             this.doPnj = all || layer.equals("pnj");
             this.writeStructures = all || CiteRegistry.LAYERS.contains(layer);
             this.world = new WorldCanvas(level, x, off, z);
             final CiteRegistry registry = CiteRegistry.get();
             for (final String structureLayer : CiteRegistry.LAYERS)
             {
-                if (all || doPnj || structureLayer.equals(layer))
+                if (all || structureLayer.equals(layer) || (doPnj && !structureLayer.equals(CiteRegistry.REMPARTS)))
                 {
                     structures.addAll(registry.jobs(plan, structureLayer));
                 }
@@ -134,21 +130,14 @@ public final class CiteGenerator
         private boolean step(final boolean all)
         {
             int left = all ? Integer.MAX_VALUE : COLUMNS_PER_TICK;
-            while ((doTerrain || doWalls) && column < total && left-- > 0)
+            while (doTerrain && column < total && left-- > 0)
             {
                 final int x = MIN_X + column % width;
                 final int z = MIN_Z + column / width;
                 column++;
-                if (doTerrain)
-                {
-                    terrainColumn(x, z);
-                }
-                if (doWalls && walls.near(x, z))
-                {
-                    wallColumn(x, z);
-                }
+                terrainColumn(x, z);
             }
-            if ((doTerrain || doWalls) && column < total)
+            if (doTerrain && column < total)
             {
                 return false;
             }
@@ -368,50 +357,6 @@ public final class CiteGenerator
             final double r = CiteTerrain.hash(x * 31 + y, z * 17 - y);
             return r < 0.72 ? Blocks.STONE_BRICKS.defaultBlockState() : r < 0.9 ? Blocks.MOSSY_STONE_BRICKS.defaultBlockState()
               : Blocks.CRACKED_STONE_BRICKS.defaultBlockState();
-        }
-
-        private void wallColumn(final int x, final int z)
-        {
-            final CiteWalls.Column col = walls.column(x, z);
-            if (col == null)
-            {
-                return;
-            }
-            final int g = terrain.ground(x, z);
-            // Footings go a little below the ground, so a wall never floats over a dip
-            for (int y = g - 3; y <= col.top(); y++)
-            {
-                final boolean inPassage = col.passage() > 0 && y > g && y <= g + col.passage();
-                final boolean solid;
-                if (inPassage)
-                {
-                    solid = false;
-                }
-                else if (y <= col.walkway())
-                {
-                    solid = true;
-                }
-                else if (col.parapet())
-                {
-                    solid = y < col.top() || col.merlon();
-                }
-                else
-                {
-                    solid = false;
-                }
-                if (solid)
-                {
-                    set(x, y, z, y <= g + 1 ? Blocks.POLISHED_ANDESITE.defaultBlockState() : masonry(x, y, z));
-                }
-                else if (y > g)
-                {
-                    set(x, y, z, Blocks.AIR.defaultBlockState());
-                }
-            }
-            if (col.passage() > 0)
-            {
-                set(x, g, z, Blocks.COBBLESTONE.defaultBlockState());
-            }
         }
 
         private void tree(final int x, final int z)
