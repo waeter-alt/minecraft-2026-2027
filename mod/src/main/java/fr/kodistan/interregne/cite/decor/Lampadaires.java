@@ -23,7 +23,7 @@ public final class Lampadaires implements CiteStructure
 {
     public static final String ID = "lampadaires_rues";
 
-    private static final int EVERY = 10;
+    private static final int EVERY = 6;
     private static final Set<String> NO_LAMP_ON = Set.of("batiment", "porte", "pont", "escalier", "plateforme", "parcelle", "place");
 
     public static void register(final CiteRegistry r)

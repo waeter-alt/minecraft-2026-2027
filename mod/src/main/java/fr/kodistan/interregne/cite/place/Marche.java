@@ -178,6 +178,10 @@ public final class Marche implements CiteStructure
             {
                 c.set(x, y, z, Palettes.RAMBARDE.get());
             }
+            if (iv == 4)
+            {
+                c.set(x, g + 3, z, Blocks.LANTERN.defaultBlockState().setValue(net.minecraft.world.level.block.LanternBlock.HANGING, true));
+            }
         }
         if (iv >= 1)
         {

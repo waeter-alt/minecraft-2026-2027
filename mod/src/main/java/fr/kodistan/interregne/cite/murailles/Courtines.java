@@ -424,7 +424,7 @@ public final class Courtines
         {
             c.set(x, walk + 1, z, Blocks.HAY_BLOCK.defaultBlockState());
         }
-        else if (k == 2 && cell == 8 && f == Feature.NONE)
+        else if (k == 2 && (cell == 8 || cell == 31) && f == Feature.NONE)
         {
             // A brazier for the night watch
             c.set(x, walk + 1, z, Blocks.CAMPFIRE.defaultBlockState());
@@ -478,6 +478,13 @@ public final class Courtines
             return;
         }
         c.set(x, walk + 1, z, Pierre.face(seed, x, walk + 1, z, 12));
+        if (Math.floorMod((int) Math.floor(s), 8) == 4)
+        {
+            // A lantern on a post between the merlons: the outer face is lit for whoever approaches at night
+            c.set(x, walk + 2, z, Blocks.STONE_BRICK_WALL.defaultBlockState());
+            c.set(x, walk + 3, z, Blocks.LANTERN.defaultBlockState());
+            return;
+        }
         if (Math.floorMod((int) Math.floor(s), 2) == 0)
         {
             c.set(x, walk + 2, z, Pierre.MERLON.facing(side));

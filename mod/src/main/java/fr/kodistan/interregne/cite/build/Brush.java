@@ -225,6 +225,11 @@ public final class Brush
                 c.setIfAir(ox, y - 1, oz, Mat.of(Blocks.SPRUCE_TRAPDOOR).trapdoor(out, false, true));
             }
         }
+        if (noise(x * 31L + z, x, y, z) < 0.6)
+        {
+            // A lamp over the glazing, hung from a beam: the window glows warm at night
+            wallLantern(c, x + a[0] * (w / 2), y + h, z + a[1] * (w / 2), out, p);
+        }
         if (shutters)
         {
             for (int j = 0; j < h; j++)
