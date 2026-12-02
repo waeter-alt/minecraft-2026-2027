@@ -512,7 +512,10 @@ public final class RouteShot
         }
         final int sections = mc.levelRenderer.countRenderedSections();
         final int chunks = mc.level.getChunkSource().getLoadedChunksCount();
-        if (sections == lastSections && chunks == lastChunks && sections > 0 && mc.levelRenderer.hasRenderedAllSections())
+        // A busy city never reports "all sections rendered" (animals, particles, lanterns keep recompiling a few): the counts holding
+        // still is what matters, and hasRenderedAllSections only decides when the pose has waited long enough for that to be unreliable
+        final boolean still = chunks == lastChunks && sections > 0 && Math.abs(sections - lastSections) <= 2;
+        if (still && (mc.levelRenderer.hasRenderedAllSections() || ticks >= settle + 100))
         {
             stable++;
         }
