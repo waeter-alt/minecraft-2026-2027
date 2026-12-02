@@ -1,5 +1,6 @@
 package fr.kodistan.interregne.cite.build;
 
+import fr.kodistan.interregne.InterregneMod;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -13,8 +14,8 @@ import org.jetbrains.annotations.Nullable;
 import java.util.function.Supplier;
 
 /**
- * A building material: a block of the custom kit (interregne:&lt;name&gt;, delivered by fr.kodistan.interregne.cite.kit) when it
- * exists, the vanilla stand-in until then. Resolved on first use, once registries are complete.
+ * A building material: a block of the custom kit (interregne:&lt;name&gt;, delivered by fr.kodistan.interregne.cite.kit) or of
+ * another mod (a full id such as kirriscasino:crystal_chandelier) when it exists, the vanilla stand-in until then. Resolved on first use, once registries are complete.
  */
 public final class Mat implements Supplier<BlockState>
 {
@@ -72,6 +73,11 @@ public final class Mat implements Supplier<BlockState>
             if (block != null)
             {
                 return block.defaultBlockState();
+            }
+            if (!"interregne".equals(id.getNamespace()))
+            {
+                // A block of another mod (the casino's): its absence is a setup problem, not a reason to build silently without it
+                InterregneMod.LOGGER.warn("Cité : bloc {} introuvable, remplacé par un bloc vanilla (le mod est-il installé ?)", id);
             }
         }
         return fallback.get();

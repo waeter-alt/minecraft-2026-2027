@@ -40,7 +40,6 @@ class ShopFrontSignsTest
         m.put("banque", new fr.kodistan.interregne.cite.centre.Banque());
         m.put("hotel_des_ventes", new fr.kodistan.interregne.cite.centre.HotelDesVentes());
         m.put("taverne", new fr.kodistan.interregne.cite.centre.Taverne());
-        m.put("casino", new fr.kodistan.interregne.cite.centre.Casino());
         m.put("casino_imperial", new fr.kodistan.interregne.cite.jeux.CasinoImperial());
         m.put("stand_de_tir", new fr.kodistan.interregne.cite.jeux.StandDeTir());
         return m;

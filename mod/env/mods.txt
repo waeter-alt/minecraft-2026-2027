@@ -1,5 +1,6 @@
 # Mods installés dans run/client/mods et/ou run/server/mods par ./gradlew syncEnv
-# Format : <cible> <source>   (cible = client | server | both)
+# Format : <cible> <source>   (cible = client | server | both | gametest)
+#   gametest = run/gametest/mods, pour les GameTests qui ont besoin du mod (à ajouter en plus de both/server)
 #   source = slug d'une entrée de launcher/pack/mods/<slug>.pw.toml (URL + hash vérifié)
 #          ou local:<chemin depuis la racine du repo> pour un jar versionné dans le repo
 # Un mod utilisé pour tester DOIT être déclaré ici (voir CLAUDE.md, « Environnement partagé »).
@@ -18,6 +19,8 @@ both forgified-fabric-api
 both gachaaddiction
 server gazebos
 both jewelry
+both kirris-casino
+gametest kirris-casino
 both more-rpg-library
 both owo-lib
 both paladins-and-priests

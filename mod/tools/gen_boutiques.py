@@ -27,7 +27,7 @@ ERREURS = []
 
 def objet_connu(objet):
     ns = objet.split(":")[0]
-    if ns == "minecraft":
+    if ns in ("minecraft", "interregne"):
         return True
     return objet in PACK or objet in SOPHISTICATED
 
@@ -355,6 +355,18 @@ def aubergiste():
         rachat("minecraft:egg", 16, 12), rachat("minecraft:wheat", 16, 8), rachat("minecraft:pumpkin", 8, 12), rachat("minecraft:sweet_berries", 16, 12)]}
 
 
+def croupier():
+    """Le changeur du casino : les tables de Kirri's Casino ne prennent que des Couronnes à l'unité, il les vend et les rachète au pair
+    (chaque ligne vaut sa quantité : aucune Couronne n'est créée ni perdue). Une pile au plus par ligne."""
+    piles = (5, 10, 25, 50, 64)
+    couronne = "interregne:couronne"
+    offres = [o(couronne, n, "", quantite=n) for n in piles]
+    for offre in offres:
+        del offre["categorie"]
+    return {"nom": "Changeur du casino", "offres": offres,
+            "rachat": [rachat(couronne, n, n) for n in piles[1:]]}
+
+
 def ecrire(vendeur, catalogue):
     os.makedirs(SORTIE, exist_ok=True)
     chemin = os.path.join(SORTIE, vendeur + ".json")
@@ -377,6 +389,7 @@ if __name__ == "__main__":
     ecrire("marchand_bazar", bazar())
     ecrire("joaillier", joaillier())
     ecrire("aubergiste", aubergiste())
+    ecrire("croupier", croupier())
     if ERREURS:
         print("\n".join(sorted(set(ERREURS))))
         sys.exit(1)

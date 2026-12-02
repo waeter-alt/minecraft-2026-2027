@@ -25,7 +25,7 @@ public final class Vendors
         NAMES.put("forgeron", "Forgeron");
         NAMES.put("palefrenier", "Palefrenier");
         NAMES.put("commissaire_priseur", "Commissaire-priseur");
-        NAMES.put("croupier", "Croupier");
+        NAMES.put("croupier", "Croupier-changeur");
         NAMES.put("maitre_archer", "Maître archer");
         NAMES.put("portier_portails", "Portier des portails");
         NAMES.put("banquier", "Banquier");

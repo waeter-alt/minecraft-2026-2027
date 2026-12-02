@@ -198,21 +198,6 @@ public final class UiScenarios
                         }));
                     }
                 }
-                case "casino" -> {
-                    // The croupier's window: both tabs, a win, a jackpot, a loss, a refusal
-                    for (final String state : new String[] {"machine", "perdu", "gain", "gros-lot", "roulette", "roulette-plein", "refus"})
-                    {
-                        targets.add(new Target("casino-" + state, () -> fr.kodistan.interregne.client.cite.CasinoScreen.openForUiShot(state)));
-                        // The same window with a full purse: the stake buttons and the price in "Tourner" are green
-                        if (state.equals("machine") || state.equals("roulette"))
-                        {
-                            targets.add(new Target("casino-" + state + "-riche", () -> {
-                                DevOverrides.purse = 500_000L;
-                                fr.kodistan.interregne.client.cite.CasinoScreen.openForUiShot(state);
-                            }));
-                        }
-                    }
-                }
                 case "tir" -> {
                     // The master archer's window: free, range busy, a refusal, a game just started
                     for (final String state : new String[] {"libre", "occupe", "refus", "lance"})

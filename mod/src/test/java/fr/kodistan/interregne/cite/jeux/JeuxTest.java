@@ -1,18 +1,13 @@
 package fr.kodistan.interregne.cite.jeux;
 
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
+import fr.kodistan.interregne.cite.build.Marker;
+import fr.kodistan.interregne.cite.build.MemoryCanvas;
+import fr.kodistan.interregne.cite.build.Site;
+import net.minecraft.core.Direction;
 import org.junit.jupiter.api.Test;
 
-import java.io.InputStreamReader;
-import java.io.Reader;
-import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
-import java.util.List;
-import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
 
@@ -21,147 +16,56 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The casino's odds and the archery range's arithmetic: pure logic, no world.
+ * The archery range's arithmetic and the casino's game footprints: pure logic, no world.
  */
 class JeuxTest
 {
-    // --- slot machine ----------------------------------------------------------------------------------------------
+    // --- casino ----------------------------------------------------------------------------------------------------
 
     @Test
-    void slotMachineKeepsAShareButStaysFun()
+    void everyGameTakesTheSpaceItsBlockBuilds()
     {
-        final double rate = Slots.returnRate();
-        assertTrue(rate > 0.85 && rate < 0.95, "return rate " + rate + ": the house must win over time, but not look stingy");
-        final double jackpot = Slots.jackpotChance();
-        assertTrue(jackpot < 1.0 / 1000 && jackpot > 1.0 / 10_000, "jackpot chance " + jackpot + ": rare, but a player can dream");
+        final java.util.Map<Tables, Integer> cells = java.util.Map.of(Tables.MACHINE_OR, 2, Tables.SIC_BO, 2, Tables.TICKETS, 1, Tables.ROULETTE, 4, Tables.BLACKJACK, 6,
+          Tables.POKER, 6, Tables.BACCARAT, 6, Tables.ROUE_GRANDE, 9);
+        cells.forEach((game, count) -> {
+            for (final Direction facing : Direction.Plane.HORIZONTAL)
+            {
+                assertEquals(count, game.footprint(facing).size(), game + " facing " + facing);
+                assertEquals(count, new HashSet<>(game.footprint(facing).stream().map(Arrays::toString).toList()).size(), game + ": no cell twice");
+            }
+        });
+        // A table turned east spans its width along z and its depth toward the west, as Kirri's own placement does
+        assertTrue(Tables.BLACKJACK.footprint(Direction.EAST).stream().anyMatch(c -> c[0] == -1 && c[2] == 1));
     }
 
     @Test
-    void slotMachineAgreesWithItsOwnOdds()
+    void theCasinoAsksForItsGamesAndLeavesThemRoom()
     {
-        final Random random = new Random(42);
-        final int spins = 400_000;
-        double paid = 0;
-        int jackpots = 0;
-        for (int i = 0; i < spins; i++)
+        for (final var sample : new CasinoImperial().samples())
         {
-            final Slots.Spin spin = Slots.spin(random);
-            paid += spin.multiplier();
-            if (spin.jackpot())
+            final MemoryCanvas canvas = new MemoryCanvas();
+            new CasinoImperial().build(Site.flat(canvas, sample.width(), sample.depth(), 80, sample.seed(), "essai/" + sample.name()));
+            final java.util.List<Marker> games = canvas.markers().stream().filter(m -> m.kind() == Marker.Kind.COMPTOIR && m.id().startsWith("kirriscasino:")).toList();
+            assertTrue(games.stream().filter(m -> m.id().contains("slot_machine")).count() >= 12, "rows of slot machines, " + sample.name());
+            for (final String table : new String[] {"roulette_table", "blackjack_table", "poker_table", "baccarat_table", "fortune_wheel_grand", "sicbo_table", "arcade_machine"})
             {
-                jackpots++;
+                assertTrue(games.stream().anyMatch(m -> m.id().equals("kirriscasino:" + table)), table + " in " + sample.name());
+            }
+            assertEquals(1, canvas.markers().stream().filter(m -> m.kind() == Marker.Kind.PNJ && m.id().equals(ChangeurBehaviour.VENDOR)).count(), "the changer");
+            final Set<String> taken = new HashSet<>();
+            for (final Marker m : games)
+            {
+                final Tables game = Arrays.stream(Tables.values()).filter(t -> t.id().equals(m.id())).findFirst().orElseThrow();
+                for (final int[] cell : game.footprint(m.facing()))
+                {
+                    assertTrue(taken.add((m.x() + cell[0]) + "," + (m.y() + cell[1]) + "," + (m.z() + cell[2])), "two games on one block: " + m.id() + " at " + m.x() + "," + m.z());
+                }
+                // Where the players stand: free air in front of the game, at their feet and at their head
+                final int fx = m.x() + m.facing().getStepX();
+                final int fz = m.z() + m.facing().getStepZ();
+                assertTrue(canvas.isAir(fx, m.y(), fz) && canvas.isAir(fx, m.y() + 1, fz), m.id() + " at " + m.x() + "," + m.z() + " has no room in front");
             }
         }
-        assertEquals(Slots.returnRate(), paid / spins, 0.06, "what 400 000 spins actually paid");
-        assertTrue(jackpots > 0 && jackpots < spins / 500, "jackpots in 400 000 spins: " + jackpots);
-    }
-
-    @Test
-    void slotRulesPayWhatTheyShould()
-    {
-        assertEquals(Slots.Symbol.COURONNE.triple(), Slots.result(Slots.Symbol.COURONNE, Slots.Symbol.COURONNE, Slots.Symbol.COURONNE).multiplier());
-        assertTrue(Slots.result(Slots.Symbol.GEMME, Slots.Symbol.GEMME, Slots.Symbol.GEMME).jackpot());
-        assertFalse(Slots.result(Slots.Symbol.COURONNE, Slots.Symbol.COURONNE, Slots.Symbol.COURONNE).jackpot());
-        assertEquals(Slots.TWO_CHERRIES, Slots.result(Slots.Symbol.CERISE, Slots.Symbol.POMME, Slots.Symbol.CERISE).multiplier());
-        assertEquals(0, Slots.result(Slots.Symbol.CERISE, Slots.Symbol.POMME, Slots.Symbol.CLOCHE).multiplier());
-        assertEquals(0, Slots.result(Slots.Symbol.POMME, Slots.Symbol.POMME, Slots.Symbol.CLOCHE).multiplier());
-    }
-
-    // --- roulette --------------------------------------------------------------------------------------------------
-
-    @Test
-    void rouletteLeavesTheHouseItsZero()
-    {
-        for (final Roulette.Bet bet : Roulette.Bet.values())
-        {
-            final double rate = Roulette.returnRate(bet);
-            // A single number is tested on 17; the dozens and halves cover 12 or 18 pockets of 37
-            assertTrue(rate < 1.0, bet + " must not favour the player: " + rate);
-            assertTrue(rate > 0.3, bet + " pays on some pockets: " + rate);
-        }
-        assertEquals(36.0 / 37, Roulette.returnRate(Roulette.Bet.ROUGE), 1e-9);
-        assertEquals(36.0 / 37, Roulette.returnRate(Roulette.Bet.DOUZAINE_1), 1e-9);
-        assertEquals(36.0 / 37, Roulette.returnRate(Roulette.Bet.PLEIN), 1e-9);
-    }
-
-    @Test
-    void rouletteBetsWinOnTheRightPockets()
-    {
-        assertTrue(Roulette.wins(Roulette.Bet.ROUGE, 0, 1));
-        assertTrue(Roulette.wins(Roulette.Bet.NOIR, 0, 2));
-        assertFalse(Roulette.wins(Roulette.Bet.ROUGE, 0, 2));
-        assertTrue(Roulette.wins(Roulette.Bet.PAIR, 0, 36));
-        assertTrue(Roulette.wins(Roulette.Bet.IMPAIR, 0, 35));
-        assertTrue(Roulette.wins(Roulette.Bet.MANQUE, 0, 18));
-        assertTrue(Roulette.wins(Roulette.Bet.PASSE, 0, 19));
-        assertTrue(Roulette.wins(Roulette.Bet.DOUZAINE_2, 0, 13));
-        assertFalse(Roulette.wins(Roulette.Bet.DOUZAINE_2, 0, 25));
-        assertTrue(Roulette.wins(Roulette.Bet.PLEIN, 17, 17));
-        assertFalse(Roulette.wins(Roulette.Bet.PLEIN, 17, 18));
-        // The zero loses everything but a bet on the zero itself
-        for (final Roulette.Bet bet : Roulette.Bet.values())
-        {
-            assertEquals(bet == Roulette.Bet.PLEIN, Roulette.wins(bet, 0, 0), bet + " on the zero");
-        }
-        assertEquals(3600, Roulette.payout(Roulette.Bet.PLEIN, 7, 7, 100));
-        assertEquals(200, Roulette.payout(Roulette.Bet.ROUGE, 0, 3, 100));
-        assertEquals(0, Roulette.payout(Roulette.Bet.ROUGE, 0, 4, 100));
-        // Eighteen red pockets and eighteen black
-        int red = 0;
-        int black = 0;
-        for (int n = 1; n <= 36; n++)
-        {
-            red += Roulette.red(n) ? 1 : 0;
-            black += Roulette.black(n) ? 1 : 0;
-        }
-        assertEquals(18, red);
-        assertEquals(18, black);
-    }
-
-    // --- the table of grand prizes ---------------------------------------------------------------------------------
-
-    @Test
-    void shippedPrizeTableReadsCleanly() throws Exception
-    {
-        final JsonObject json;
-        try (Reader in = new InputStreamReader(JeuxTest.class.getResourceAsStream("/data/interregne/casino/gros_lots.json"), StandardCharsets.UTF_8))
-        {
-            json = JsonParser.parseReader(in).getAsJsonObject();
-        }
-        final List<String> warnings = new ArrayList<>();
-        final GrosLots.Table table = GrosLots.parse(json, warnings::add);
-        // The RPG Series items are not part of the unit-test game: only they may be missing, never a vanilla fallback
-        for (final String missing : table.missing())
-        {
-            assertTrue(missing.startsWith("arsenal:") || missing.startsWith("jewelry:"), "unexpected missing item " + missing);
-        }
-        assertFalse(table.fallback().isEmpty(), "the fallback must always pay something");
-        final Set<String> seen = new HashSet<>();
-        json.getAsJsonArray("lots").forEach(e -> {
-            final JsonObject o = e.getAsJsonObject();
-            assertTrue(seen.add(o.get("objet").getAsString()), "duplicate lot " + o.get("objet"));
-            assertTrue(o.get("poids").getAsInt() > 0, "weight of " + o.get("objet"));
-            assertTrue(o.get("objet").getAsString().matches("(arsenal|jewelry):unique_[a-z0-9_]+"), "not a unique item: " + o.get("objet"));
-        });
-        assertTrue(seen.size() >= 30, "a jackpot should draw from a real choice, not " + seen.size());
-    }
-
-    @Test
-    void jackpotDrawsByWeightAndFallsBackToTheRepli()
-    {
-        final ItemStack heavy = new ItemStack(Items.DIAMOND_SWORD);
-        final ItemStack light = new ItemStack(Items.GOLDEN_SWORD);
-        GrosLots.set(new GrosLots.Table(List.of(new GrosLots.Lot(heavy, 9), new GrosLots.Lot(light, 1)), List.of(new ItemStack(Items.DIAMOND)), List.of()));
-        final Random random = new Random(7);
-        int heavyCount = 0;
-        for (int i = 0; i < 10_000; i++)
-        {
-            heavyCount += GrosLots.pick(random).is(heavy.getItem()) ? 1 : 0;
-        }
-        assertEquals(9000, heavyCount, 300);
-        GrosLots.set(new GrosLots.Table(List.of(), List.of(new ItemStack(Items.DIAMOND, 16)), List.of()));
-        assertEquals(16, GrosLots.pick(random).getCount());
-        assertTrue(GrosLots.pick(random).is(Items.DIAMOND));
     }
 
     // --- archery ---------------------------------------------------------------------------------------------------

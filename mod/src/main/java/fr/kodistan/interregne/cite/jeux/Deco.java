@@ -31,10 +31,16 @@ final class Deco
     static final Mat TONNEAU       = Mat.kit("tonneau_couche", Blocks.BARREL);
     static final Mat PAVE_PLACE    = Mat.kit("pave_place", Blocks.STONE_BRICKS);
     static final Mat PAVE_B        = Mat.kit("pave_cite_b", Blocks.COBBLESTONE);
-    static final Mat MACHINE       = Mat.kit("machine_a_sous", Blocks.REDSTONE_LAMP);
-    static final Mat TABLE_JEU     = Mat.kit("table_jeu", Blocks.GREEN_CARPET);
-    static final Mat ROUE          = Mat.kit("roue_roulette", Blocks.TARGET);
     static final Mat LUSTRE        = Mat.kit("lustre_dore", Blocks.LANTERN);
+    // Kirri's Casino, with the city's own pieces as stand-ins
+    static final Mat LUSTRE_CRISTAL = Mat.kit("kirriscasino:crystal_chandelier", LUSTRE);
+    static final Mat LUSTRE_OR     = Mat.kit("kirriscasino:gold_chandelier", LUSTRE);
+    static final Mat MARBRE_NOIR   = Mat.kit("kirriscasino:polished_black_marble", Blocks.POLISHED_BLACKSTONE);
+    static final Mat JETONS        = Mat.kit("kirriscasino:chip_stack", Blocks.GOLD_BLOCK);
+    static final Mat LION          = Mat.kit("kirriscasino:golden_lion_statue", GEMME_GEANTE);
+    static final Mat FONTAINE_OR   = Mat.kit("kirriscasino:coin_fountain", GEMME_GEANTE);
+    static final Mat NEON_CASINO   = Mat.kit("kirriscasino:neon_sign_casino", ENSEIGNE_DE);
+    static final Mat NEON_777      = Mat.kit("kirriscasino:neon_sign_777", ENSEIGNE_DE);
     static final Mat PAS_DE_TIR    = Mat.kit("pas_de_tir", Blocks.OAK_PLANKS);
     static final Mat TABLEAU       = Mat.kit("tableau_scores", Blocks.OAK_PLANKS);
     static final Mat JARDINIERE    = Mat.kit("jardiniere", Blocks.FLOWERING_AZALEA_LEAVES);

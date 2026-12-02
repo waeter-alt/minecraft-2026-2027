@@ -1,7 +1,9 @@
 package fr.kodistan.interregne.cite.shop;
 
+import fr.kodistan.interregne.economy.Wallet;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.items.IItemHandler;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
@@ -34,6 +36,15 @@ public interface ShopBehaviour
     default long price(final ServerPlayer player, final ShopkeeperEntity vendor, final ShopCatalog.Offer offer)
     {
         return offer.price();
+    }
+
+    /**
+     * Takes the price from the purse, the change given back; false, the purse untouched, when it cannot pay. A vendor that
+     * must not touch some of the player's coins (the changer's single Couronnes) takes them his own way.
+     */
+    default boolean pay(final ServerPlayer player, final IItemHandler purse, final long price)
+    {
+        return Wallet.pay(purse, price, change -> player.drop(change, false));
     }
 
     /**

@@ -2,15 +2,27 @@ package fr.kodistan.interregne.dev.gametest;
 
 import com.mojang.authlib.GameProfile;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.cite.CiteSpawns;
+import fr.kodistan.interregne.cite.build.CiteStructure;
+import fr.kodistan.interregne.cite.build.Marker;
+import fr.kodistan.interregne.cite.build.MemoryCanvas;
+import fr.kodistan.interregne.cite.build.ShapeFix;
+import fr.kodistan.interregne.cite.build.Site;
+import fr.kodistan.interregne.cite.jeux.CasinoImperial;
+import fr.kodistan.interregne.cite.jeux.ChangeurBehaviour;
+import fr.kodistan.interregne.cite.jeux.Tables;
+import fr.kodistan.interregne.cite.shop.ShopCatalog;
+import fr.kodistan.interregne.cite.shop.ShopCatalogs;
+import fr.kodistan.interregne.cite.shop.ShopService;
+import fr.kodistan.interregne.economy.Couronnes;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 import fr.kodistan.interregne.cite.jeux.ArcheryBoard;
 import fr.kodistan.interregne.cite.jeux.ArcheryGame;
 import fr.kodistan.interregne.cite.jeux.ArcheryRange;
 import fr.kodistan.interregne.cite.jeux.ArcheryScores;
-import fr.kodistan.interregne.cite.jeux.CasinoActionPayload;
-import fr.kodistan.interregne.cite.jeux.CasinoService;
-import fr.kodistan.interregne.cite.jeux.GrosLots;
-import fr.kodistan.interregne.cite.jeux.Roulette;
-import fr.kodistan.interregne.cite.jeux.Slots;
 import fr.kodistan.interregne.cite.kit.KitBlocks;
 import fr.kodistan.interregne.cite.shop.ShopEntities;
 import fr.kodistan.interregne.cite.shop.ShopkeeperEntity;
@@ -27,7 +39,6 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -35,18 +46,15 @@ import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.wrapper.PlayerMainInvWrapper;
-import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-import java.lang.reflect.Proxy;
+import java.util.Arrays;
 import java.util.List;
-import java.util.Random;
 import java.util.UUID;
-import java.util.random.RandomGenerator;
 
 /**
- * The casino and the archery range on a real server ({@code ./gradlew runGameTestServer}): a spin takes exactly its stake
- * and gives back exactly its payout (no Couronne made or lost, the change given back), a jackpot gives its item once, a
- * short purse or a vendor out of reach plays nothing; a game of archery costs its fee, scores each arrow by where it
+ * The casino and the archery range on a real server ({@code ./gradlew runGameTestServer}): Kirri's Casino's games stand whole
+ * where the building asked for them, the changer exchanges coins at par (no Couronne made or lost) and refuses a short purse;
+ * a game of archery costs its fee, scores each arrow by where it
  * crosses a target, forgets arrows of others, enters the board and pays a record only once.
  */
 @GameTestHolder(InterregneMod.MODID)
@@ -90,17 +98,6 @@ public final class JeuxTests
         return new PlayerMainInvWrapper(player.getInventory());
     }
 
-    private static IPayloadContext from(final ServerPlayer player)
-    {
-        return (IPayloadContext) Proxy.newProxyInstance(JeuxTests.class.getClassLoader(), new Class<?>[] {IPayloadContext.class}, (proxy, method, args) -> {
-            if (method.getName().equals("player"))
-            {
-                return player;
-            }
-            throw new UnsupportedOperationException(method.getName());
-        });
-    }
-
     private static long dropped(final GameTestHelper helper)
     {
         final AABB area = new AABB(helper.absolutePos(BlockPos.ZERO)).inflate(10);
@@ -126,119 +123,128 @@ public final class JeuxTests
         }
     }
 
-    /** A "random" that always lands on the last of the choices: three gems on the reels, the last lot of the table. */
-    private static final class Lucky implements RandomGenerator
-    {
-        @Override
-        public long nextLong()
-        {
-            return Long.MAX_VALUE;
-        }
-
-        @Override
-        public int nextInt(final int bound)
-        {
-            return bound - 1;
-        }
-    }
-
     // --- casino ----------------------------------------------------------------------------------------------------
 
-    @GameTest(template = "empty")
-    public static void casinoNeverMakesOrLosesACouronne(final GameTestHelper helper)
+    /**
+     * The casino drawn in memory, copied into the real world, its markers brought to life: every game of Kirri's Casino stands
+     * where it was asked, turned the right way, with all the parts its block builds on its own (the upper half of a machine, the
+     * seats and back of a table, the three rows of the wheel).
+     */
+    @GameTest(template = "empty", timeoutTicks = 400)
+    public static void casinoGamesStandWithAllTheirParts(final GameTestHelper helper)
     {
-        final ShopkeeperEntity croupier = vendor(helper, CasinoService.VENDOR, VENDOR);
-        final ServerPlayer player = player(helper, 500_000, VENDOR.east(2));
-        final Random random = new Random(2026);
-        long total = everything(helper, player);
-        for (int i = 0; i < 400; i++)
+        final BlockPos origin = helper.absolutePos(BlockPos.ZERO);
+        final CasinoImperial casino = new CasinoImperial();
+        final CiteStructure.Sample sample = casino.samples().get(0);
+        final MemoryCanvas canvas = new MemoryCanvas();
+        casino.build(Site.flat(canvas, sample.width(), sample.depth(), origin.getY(), sample.seed(), "essai/" + sample.name()));
+        ShapeFix.apply(canvas);
+        final int ox = origin.getX();
+        final int oz = origin.getZ() + 8;
+        canvas.forEach((x, y, z, state) -> helper.getLevel().setBlock(new BlockPos(ox + x, y, oz + z), state, 2));
+        final CiteSpawns spawns = CiteSpawns.get(helper.getLevel().getServer());
+        int games = 0;
+        for (final Marker m : canvas.markers())
         {
-            final int stakeIndex = random.nextInt(CasinoService.STAKES.length);
-            final boolean slots = random.nextBoolean();
-            final int bet = random.nextInt(Roulette.Bet.values().length);
-            final CasinoService.Outcome o = CasinoService.play(player, croupier, slots ? CasinoService.SLOTS : CasinoService.ROULETTE, stakeIndex, bet, random.nextInt(37), random);
-            if (!o.ok())
+            final BlockPos at = new BlockPos(ox + m.x(), m.y(), oz + m.z());
+            final Object made = spawns.apply(helper.getLevel(), m, at);
+            if (m.kind() != Marker.Kind.COMPTOIR || !m.id().startsWith("kirriscasino:"))
             {
-                helper.fail("spin " + i + " was refused: " + o.notice());
+                continue;
+            }
+            if (made == null)
+            {
+                helper.fail(m.id() + " is not registered: is Kirri's Casino installed (./gradlew syncEnv)?");
                 return;
             }
-            expect(helper, CasinoService.STAKES[stakeIndex], o.stake(), "stake of spin " + i);
-            total = total - o.stake() + o.payout();
-            expect(helper, total, everything(helper, player), "Couronnes carried or dropped after spin " + i);
+            final Tables game = Arrays.stream(Tables.values()).filter(t -> t.id().equals(m.id())).findFirst().orElseThrow();
+            final Block block = BuiltInRegistries.BLOCK.get(ResourceLocation.parse(m.id()));
+            for (final int[] cell : game.footprint(m.facing()))
+            {
+                final BlockState state = helper.getLevel().getBlockState(at.offset(cell[0], cell[1], cell[2]));
+                if (!state.is(block))
+                {
+                    helper.fail(m.id() + " at " + at + ": no " + block.getDescriptionId() + " at offset " + Arrays.toString(cell) + ", found " + state);
+                    return;
+                }
+            }
+            if (helper.getLevel().getBlockState(at).getValue(BlockStateProperties.HORIZONTAL_FACING) != m.facing())
+            {
+                helper.fail(m.id() + " at " + at + " does not face " + m.facing());
+                return;
+            }
+            games++;
         }
-        helper.succeed();
-    }
-
-    @GameTest(template = "empty")
-    public static void casinoSlotPayoutsMatchTheTable(final GameTestHelper helper)
-    {
-        final ShopkeeperEntity croupier = vendor(helper, CasinoService.VENDOR, VENDOR);
-        final ServerPlayer player = player(helper, 1_000_000, VENDOR.east(2));
-        final Random random = new Random(5);
-        for (int i = 0; i < 300; i++)
+        if (games < 20)
         {
-            final CasinoService.Outcome o = CasinoService.play(player, croupier, CasinoService.SLOTS, 0, 0, 0, random);
-            final Slots.Spin spin = Slots.result(Slots.Symbol.values()[o.reels()[0]], Slots.Symbol.values()[o.reels()[1]], Slots.Symbol.values()[o.reels()[2]]);
-            expect(helper, o.stake() * spin.multiplier(), o.payout(), "payout of reels " + java.util.Arrays.toString(o.reels()));
-        }
-        helper.succeed();
-    }
-
-    @GameTest(template = "empty")
-    public static void jackpotGivesItsItemOnce(final GameTestHelper helper)
-    {
-        GrosLots.set(new GrosLots.Table(List.of(new GrosLots.Lot(new ItemStack(Items.DIAMOND_SWORD), 1)), List.of(new ItemStack(Items.DIAMOND)), List.of()));
-        final ShopkeeperEntity croupier = vendor(helper, CasinoService.VENDOR, VENDOR);
-        final ServerPlayer player = player(helper, 1_000, VENDOR.east(2));
-        final CasinoService.Outcome o = CasinoService.play(player, croupier, CasinoService.SLOTS, 1, 0, 0, new Lucky());
-        if (!o.jackpot().is(Items.DIAMOND_SWORD))
-        {
-            helper.fail("the jackpot did not fall: " + o.notice());
+            helper.fail("expected the casino's twenty games or more, got " + games);
             return;
         }
-        expect(helper, 1, count(player, Items.DIAMOND_SWORD), "swords given by one jackpot");
-        expect(helper, CasinoService.STAKES[1] * Slots.Symbol.GEMME.triple(), o.payout(), "Couronnes paid with the jackpot");
-        expect(helper, 1_000 - CasinoService.STAKES[1] + o.payout(), everything(helper, player), "Couronnes after the jackpot");
-        // A second ordinary spin must not give a second sword
-        CasinoService.play(player, croupier, CasinoService.ROULETTE, 0, Roulette.Bet.ROUGE.ordinal(), 0, new Random(1));
-        expect(helper, 1, count(player, Items.DIAMOND_SWORD), "swords after another spin");
+        helper.succeed();
+    }
+
+    private static ShopCatalog.Offer pile(final ShopCatalog catalog, final int quantity)
+    {
+        return catalog.offers().stream().filter(o -> o.item().getCount() == quantity).findFirst().orElseThrow();
+    }
+
+    /**
+     * The changer sells single Couronnes against any coin, at par: nothing is made or lost, and the single Couronnes the player
+     * already holds for the tables are not melted into bigger coins by the change.
+     */
+    @GameTest(template = "empty")
+    public static void theChangerExchangesAtParAndKeepsTheSingleCoins(final GameTestHelper helper)
+    {
+        final ShopkeeperEntity croupier = vendor(helper, ChangeurBehaviour.VENDOR, VENDOR);
+        final ShopCatalog catalog = ShopCatalogs.get(ChangeurBehaviour.VENDOR);
+        if (catalog == null)
+        {
+            helper.fail("the changer has no catalogue");
+            return;
+        }
+        final ServerPlayer player = player(helper, 0, new BlockPos(2, 1, 3));
+        player.getInventory().add(new ItemStack(Couronnes.COURONNE.get(), 30));
+        player.getInventory().add(new ItemStack(Couronnes.LINGOT.get(), 1));
+        final long before = everything(helper, player);
+
+        final ShopService.Result bought = ShopService.buy(player, croupier, pile(catalog, 25).index());
+        if (!bought.ok())
+        {
+            helper.fail("buying 25: " + bought.notice());
+            return;
+        }
+        expect(helper, before, everything(helper, player), "worth of the purse after buying 25 single Couronnes at par");
+        final int singles = count(player, Couronnes.COURONNE.get());
+        if (singles < 55)
+        {
+            helper.fail("the 30 single Couronnes were melted by the change: " + singles + " left, 55 expected or more");
+            return;
+        }
+
+        // Selling ten back gives their worth in the fewest coins
+        final ShopCatalog.Offer back = catalog.buyback().stream().filter(o -> o.item().getCount() == 10).findFirst().orElseThrow();
+        final ShopService.Result sold = ShopService.sell(player, croupier, back.index());
+        if (!sold.ok())
+        {
+            helper.fail("selling 10: " + sold.notice());
+            return;
+        }
+        expect(helper, before, everything(helper, player), "worth of the purse after selling ten back");
         helper.succeed();
     }
 
     @GameTest(template = "empty")
-    public static void casinoRefusesWhatItShould(final GameTestHelper helper)
+    public static void theChangerRefusesWhatThePurseCannotPay(final GameTestHelper helper)
     {
-        final ShopkeeperEntity croupier = vendor(helper, CasinoService.VENDOR, VENDOR);
-        final ServerPlayer poor = player(helper, CasinoService.STAKES[0] - 1, VENDOR.east(2));
-        final CasinoService.Outcome broke = CasinoService.play(poor, croupier, CasinoService.SLOTS, 0, 0, 0, new Random(1));
-        if (broke.ok())
+        final ShopkeeperEntity croupier = vendor(helper, ChangeurBehaviour.VENDOR, VENDOR);
+        final ShopCatalog catalog = ShopCatalogs.get(ChangeurBehaviour.VENDOR);
+        final ServerPlayer poor = player(helper, 3, new BlockPos(2, 1, 3));
+        if (ShopService.buy(poor, croupier, pile(catalog, 5).index()).ok())
         {
-            helper.fail("a short purse played");
+            helper.fail("a purse of 3 bought 5 Couronnes");
+            return;
         }
-        expect(helper, CasinoService.STAKES[0] - 1, everything(helper, poor), "short purse after a refused spin");
-
-        final ServerPlayer rich = player(helper, 10_000, VENDOR.east(2).south(1));
-        // game, stake, bet, number: none of these can be played
-        for (final int[] bad : new int[][] {{CasinoService.SLOTS, -1, 0, 0}, {CasinoService.SLOTS, CasinoService.STAKES.length, 0, 0}, {CasinoService.ROULETTE, 0, 99, 0},
-          {CasinoService.ROULETTE, 0, Roulette.Bet.PLEIN.ordinal(), 37}, {CasinoService.ROULETTE, 0, Roulette.Bet.PLEIN.ordinal(), -1}, {3, 0, 0, 0}, {0, 0, 0, 0}})
-        {
-            if (CasinoService.play(rich, croupier, bad[0], bad[1], bad[2], bad[3], new Random(1)).ok())
-            {
-                helper.fail("an impossible spin played: " + java.util.Arrays.toString(bad));
-            }
-        }
-        expect(helper, 10_000, everything(helper, rich), "purse after impossible spins");
-
-        // Out of reach: nothing moves, through the real handler
-        final ServerPlayer far = player(helper, 2_000, VENDOR.east(2));
-        far.moveTo(far.getX() + 40, far.getY(), far.getZ());
-        CasinoService.onAction(new CasinoActionPayload(croupier.getId(), CasinoService.SLOTS, 0, 0, 0), from(far));
-        expect(helper, 2_000, everything(helper, far), "purse of a player out of reach");
-        // Another vendor is no croupier
-        final ShopkeeperEntity other = vendor(helper, "colporteur", VENDOR.south(3));
-        final ServerPlayer near = player(helper, 2_000, VENDOR.south(3).east(1));
-        CasinoService.onAction(new CasinoActionPayload(other.getId(), CasinoService.SLOTS, 0, 0, 0), from(near));
-        expect(helper, 2_000, everything(helper, near), "purse spent at a vendor that is not the croupier");
+        expect(helper, 3, everything(helper, poor), "short purse after a refusal");
         helper.succeed();
     }
 
