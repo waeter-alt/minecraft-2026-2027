@@ -51,7 +51,8 @@ BRECHE_GAUCHE = (17, 26)                                    # 10 blocs de vide
 BRECHE_DROITE = (17, 38)                                    # 22 blocs de vide
 HAUT_DROITE = PIEDS + 9                                     # le toit du couloir de droite : assez haut pour la rive d'en face
 RIVE = (39, 47)                                             # la rive d'en face, 3 blocs plus haut
-COURANT_DROITE = {"boite": (25, PIEDS, ZC_DROITE - 1, 29, HAUT_DROITE - 1, ZC_DROITE + 1), "temoin": (14, PIEDS, ZC_DROITE - 1),
+# le ruban d'air monte aussi dans le vide sous le couloir (10 blocs) : qui s'est lance puis plane plus bas que le sol y est quand meme pris
+COURANT_DROITE = {"boite": (25, PIEDS - 10, ZC_DROITE - 1, 29, HAUT_DROITE - 1, ZC_DROITE + 1), "temoin": (14, PIEDS, ZC_DROITE - 1),
                   "temoin_face": "east"}
 RAPPEL_5 = (6, PIEDS + 1, -51)
 BRISE = (-8, 40, -60)

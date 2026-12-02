@@ -267,6 +267,41 @@ fonctions (durées, intouchable, déchirure, mâts, victoire une seule fois), et
 combat réel (durées, dégâts du tourbillon, toucher la Bourrasque au grappin à son mât), la poussée des rafales, la paravoile et le vol, les quatre
 caméras, les sons.
 
+## Version 5, aile A : le couloir ventilé, la Salle des Travers, le Perchoir (2/12/2026)
+
+La version 5 (salles 12 à 17, trois ailes, trois pennes) se livre en trois morceaux jouables : **A** (cette section), puis B, puis C. Chaque
+morceau est installé chez Luca seulement sur son accord. Aucun nouveau bloc ni objet dans le mod (4.14.1 inchangé).
+
+**Parcours.** Une fois la première paravoile donnée, un ruban d'air se lève au milieu du vide du second couloir de la salle des Deux Souffles
+(sa manche à air se tend) ; il monte aussi 10 blocs sous le sol du couloir, pour qu'un planeur qui plonge y soit repris. On le traverse en vol
+(22 blocs, arrivée 3 plus haut) et, dès qu'on se tient sur la rive, la **porte de cuivre** s'ouvre pour de bon (objectif 17). Derrière :
+- **Salle des Travers** (salle 12, close, fenêtres de verre teinté) : une lèvre de 4 blocs, 30 blocs de vide, un mur de roche qui barre le
+  chemin tout droit, et un courant de travers (vers le sud) qui aide à le contourner : premier vol, 30 blocs pour 10 de chute, jusqu'au
+  perchoir de la salle (ce perchoir fixe le point de réapparition). Un fantôme y vole (un seul, apparu à la première entrée). Sur ce
+  perchoir, un levier-girouette et sa manche à air : au second vol (28 blocs, chute de 9) le courant pousse d'abord vers la roche ; le levier
+  le retourne.
+- **Le Perchoir** (salle 13, objectif 18) : un piédestal, la penne d'azur (un `item_display` plume qui flotte, posé à l'arrivée), un coffre vide
+  (pour plus tard), une cloche de rappel. Prendre la penne (à moins de 2,5 blocs) la retire, allume la **lampe d'azur** du perron de l'étage 4
+  (sur la façade de la Porte des Trois Pennes, dans le Puits) pendant une cinématique, et passe à l'objectif 19. Retour : un passage de 3 de large
+  vers le chemin de ronde du Puits, fermé par une porte de fer qui ne s'ouvre que depuis le tunnel (une plaque de pierre de ce côté-ci
+  seulement) : on ne repart pas par là où l'on est venu.
+
+**Cinématique ajoutée** : la penne (la caméra part de l'intérieur du Puits et s'approche de la lampe, qui s'allume en chemin).
+
+**Écarts au dossier** : les trois lampes sont des blocs de Minecraft (verre teinté devant un fond : gris et béton noir éteints, teinte et
+lanterne marine allumées), pas le bloc `lampe_penne` du mod (jar inchangé) ; seule la lampe d'azur existe à l'allumage, les deux autres sont
+posées éteintes (cuivre, orage) ; les salles sont closes sous un plafond (un fantôme brûle à ciel ouvert) ; le passage de retour est un
+tunnel jusqu'au chemin de ronde du Puits ; les cotes diffèrent un peu des figures (la salle 12 fait 44 × 28, le Perchoir 14 × 15).
+
+**Le vol simulé** (`souffles_vol.py`) sait maintenant les courants de travers : même formule que le mod (dérive visée 0,25 × (1 + (force − 2) × 0,3)
+par direction, rattrapée de 25 % par tick, deux courants opposés s'annulent). Les deux vols sont rejoués depuis tout le bord de départ, avec le
+bon courant (ils posent) et sans (ils ratent) ; le vol du couloir aussi, avec et sans le ruban.
+
+**Contrôles** : la forme des salles (sol, vide, mur, lumière ≥ 5 partout), les vols simulés, le parcours, la logique (ruban, porte de cuivre
+ouverte une fois, un seul fantôme, le levier retourne le second courant et sa manche, la penne n'allume que la lampe d'azur, la remise à zéro
+rend tout), la caméra (rien devant la lampe). Pas vu en jeu : la sensation des courants de travers et du ruban qui soutient, le fantôme, la
+caméra de la penne à 90 blocs, la porte de fer à sens unique en mode aventure, la lampe vue depuis le fond du Puits.
+
 ## Pour l'agent qui construit
 
 `atelier/scripts/donjon_souffles.py` et `souffles_*.py`, `verif_souffles.py`, tests `atelier/tests/test_souffles.py`, sources

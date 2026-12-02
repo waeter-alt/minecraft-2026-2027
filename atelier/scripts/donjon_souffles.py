@@ -17,6 +17,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import monde_atelier  # noqa: E402
+import souffles_aile_a  # noqa: E402
 import souffles_etage1  # noqa: E402
 import souffles_etage2  # noqa: E402
 import souffles_etage3  # noqa: E402
@@ -30,8 +31,8 @@ RACINE = Path(__file__).resolve().parent.parent
 SAVES = RACINE.parent / "mod/run/client/saves"
 NOM_MONDE = "Tour des Souffles"
 ORIGINE = (0, 190, 0)                       # monde = gabarit + ORIGINE : les nuages du jeu (y 192) passent sous le bassin
-BORNES = ((-88, -26, -84), (80, 122, 96))   # l'emprise videe avant chaque pose (gabarit)
-STRUCTURES = ("souffles_puits", "souffles_pied", "souffles_etage1", "souffles_etage2", "souffles_etage3", "souffles_nuages")
+BORNES = ((-88, -26, -84), (100, 122, 96))  # l'emprise videe avant chaque pose (gabarit) ; l'aile A va jusqu'a x 93
+STRUCTURES = ("souffles_puits", "souffles_pied", "souffles_etage1", "souffles_etage2", "souffles_etage3", "souffles_aile_a", "souffles_nuages")
 # les eaux sous le seuil de chute, vues de dessus (x0, z0, x1, z1) : le bassin en trois boites, le pertuis et le bassin de la poterne,
 # les deux fosses des soufflets ; le rattrapage les epargne
 BASSIN = ((-17, -8, 17, 8), (-8, -17, 8, 17), (-12, -12, 12, 12), (-14, -10, 14, 10), (-10, -14, 10, 14), (-3, 15, 3, 35),
@@ -55,9 +56,10 @@ def construire():
     etage1 = souffles_etage1.construire(pied, infos)
     etage2 = souffles_etage2.construire(pied, infos)
     etage3 = souffles_etage3.construire(blocs, infos)
+    aile_a = souffles_aile_a.construire(blocs, tout({"p": blocs, "d": pied, "1": etage1, "2": etage2, "3": etage3, "n": nuages}), infos)
     infos.update(bassin=BASSIN, chute=CHUTE)
     parts = {"souffles_puits": blocs, "souffles_pied": pied, "souffles_etage1": etage1, "souffles_etage2": etage2, "souffles_etage3": etage3,
-             "souffles_nuages": nuages}
+             "souffles_aile_a": aile_a, "souffles_nuages": nuages}
     # les points ou l'on arrive restent degages : on y ote les plantes
     for x, y, z, _ in [infos["arrivee"]] + [p["perche"] for p in infos["plateformes"].values()]:
         for part in parts.values():

@@ -23,7 +23,10 @@ ETAPES = (
     "La herse est levée : entre au Sanctuaire, un coffre y attend",                                     # 13
     "Ouvre le coffre du Nid : il contient de quoi franchir le vide",                                    # 14
     "Tu as la paravoile : lance-toi par la grande fenêtre, une plateforme éclairée t'attend",           # 15
-    "Le Grand Souffle est réveillé : la Tour est ouverte à qui peut voler, la suite arrive",            # 16
+    "Un ruban d'air s'est levé : le couloir de la salle des Deux Souffles se franchit en vol",          # 16
+    "La porte de cuivre est ouverte : plus loin, le sol manque, il faudra voler",                       # 17
+    "Une penne repose sur son piédestal : prends-la, elle réveille quelque chose",                      # 18
+    "La lampe d'azur est allumée : deux autres attendent, ailleurs dans la Tour",                       # 19
 )
 
 # par lieu : (titre, sous-titre)
@@ -46,6 +49,11 @@ LIEUX = {
     "sanctuaire": ("Le Sanctuaire du Nid", "Le calme après le vent"),
     "paravoile": ("La Paravoile", "Saute, puis ouvre-la en l'air"),
     "envol": ("Le Grand Souffle s'éveille", "Les quatre courants du mât se lèvent"),
+    "droite": ("Le second couloir", "Un ruban d'air s'est levé au milieu du vide"),
+    "porte_cuivre": ("La porte de cuivre s'ouvre", "Au-delà, le sol manque"),
+    "travers": ("La Salle des Travers", "Le vent n'y souffle pas droit"),
+    "perchoir": ("Le Perchoir", "Un piédestal, une penne"),
+    "penne_azur": ("La penne d'azur", "Quelque part, une lampe s'allume"),
 }
 
 

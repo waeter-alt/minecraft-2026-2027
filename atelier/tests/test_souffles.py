@@ -278,7 +278,8 @@ class TestObjectifEtKit(unittest.TestCase):
 
     def test_aucun_raccourci_d_essai(self):
         self.assertFalse([n for n in F if n.startswith("souffles_va_") or n == "souffles_panneaux"])
-        self.assertEqual(sorted(PARTS), ["souffles_etage1", "souffles_etage2", "souffles_etage3", "souffles_nuages", "souffles_pied", "souffles_puits"])
+        self.assertEqual(sorted(PARTS), ["souffles_aile_a", "souffles_etage1", "souffles_etage2", "souffles_etage3", "souffles_nuages", "souffles_pied",
+                                         "souffles_puits"])
         poses = {b[0] for b in BLOCS.values()}
         self.assertNotIn("minecraft:stone_button", poses)
         self.assertNotIn("minecraft:oak_sign", poses)
@@ -689,7 +690,9 @@ class TestRetouches(unittest.TestCase):
     def test_la_pose_ne_compte_pas_comme_une_case_du_jeu(self):
         """Le grand effacement avant la pose ne doit pas faire de toute l'emprise une zone ou l'on ne cherche plus rien."""
         dynamiques = capture.cases_dynamiques(F)
-        self.assertLess(len(dynamiques), 12000)                                  # les courants de travers (version 2) en font ~3 500 de plus, ceux de l'Aire (version 4) en ajoutent encore (9 423 en tout)
+        # les courants de travers (version 2) en font ~3 500 de plus, ceux de l'Aire (version 4) en ajoutent encore (9 423), l'aile A 13 253 de
+        # plus (deux courants de travers de 8 400 et 4 560 cases, le ruban du couloir) : 22 676 en tout ; le grand effacement, lui, en ferait des millions
+        self.assertLess(len(dynamiques), 30000)
         self.assertIn(INFOS["pont"]["baisse"][0], dynamiques)
         e = INFOS["etage1"]                                                      # ce que les joueurs tournent, tirent ou ouvrent n'est pas une retouche
         for p in (*e["rotors"]["deflecteurs"], *e["rotors"]["rotors"], e["rotors"]["levier"], e["rotors"]["coffre"], e["anneau"]["pos"],
