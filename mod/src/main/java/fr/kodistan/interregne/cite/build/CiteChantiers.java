@@ -30,6 +30,7 @@ final class CiteChantiers
         // Banque, Hôtel des Ventes, boutiques (8, 9, 13 à 25)
         fr.kodistan.interregne.cite.centre.Centre.register(r);
         fr.kodistan.interregne.cite.sud.Sud.register(r);
+        fr.kodistan.interregne.cite.jeux.Jeux.register(r);
 
         // Murailles, porte, tours, péages (3, 31 à 33)
         fr.kodistan.interregne.cite.murailles.Murailles.register(r);

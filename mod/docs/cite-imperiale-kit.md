@@ -69,6 +69,12 @@ Source de vérité : `art/cite-kit/kit_models.py` (on édite là, puis `python a
 | `pot_geant` | Pot géant d'apothicaire | Enseigne décorative : énorme pot d'apothicaire à étiquette (l'étiquette regarde la direction du bloc) | orientable (facing) |
 | `gemme_geante` | Gemme géante | Gemme géante sur piédestal, scintillante (lumière 10) | non |
 | `livre_flottant` | Livre flottant | Grimoire ouvert qui lévite, aux pages lumineuses (lumière 8) | non |
+| `machine_a_sous` | Machine à sous | Machine à sous du casino, rouleaux et levier (le devant regarde la direction du bloc) | orientable (facing) |
+| `table_jeu` | Table de jeu | Table de jeu du casino : tapis vert, bords de bois sombre | non |
+| `roue_roulette` | Roue de roulette | Roue de roulette sur sa table, rouge et noire | orientable (facing) |
+| `lustre_dore` | Lustre doré | Lustre de cristal et d'or, à suspendre au plafond (lumière 15) | non |
+| `pas_de_tir` | Pas de tir | Planche de tir du stand d'archerie : la ligne dorée regarde les cibles (le devant regarde la direction du bloc) | orientable (facing) |
+| `tableau_scores` | Tableau des scores | Tableau de parchemin des meilleurs tireurs (dos contre le mur, le devant regarde la direction du bloc) | orientable (facing) |
 
 ## Ajouter ou retoucher un bloc
 

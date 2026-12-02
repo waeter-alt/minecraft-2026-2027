@@ -183,6 +183,20 @@ public final class UiScenarios
                         targets.add(new Target("services-" + state, () -> fr.kodistan.interregne.client.cite.ServiceScreen.openForUiShot(state)));
                     }
                 }
+                case "casino" -> {
+                    // The croupier's window: both tabs, a win, a jackpot, a loss, a refusal
+                    for (final String state : new String[] {"machine", "perdu", "gain", "gros-lot", "roulette", "roulette-plein", "refus"})
+                    {
+                        targets.add(new Target("casino-" + state, () -> fr.kodistan.interregne.client.cite.CasinoScreen.openForUiShot(state)));
+                    }
+                }
+                case "tir" -> {
+                    // The master archer's window: free, range busy, a refusal, a game just started
+                    for (final String state : new String[] {"libre", "occupe", "refus", "lance"})
+                    {
+                        targets.add(new Target("tir-" + state, () -> fr.kodistan.interregne.client.cite.ArcheryScreen.openForUiShot(state)));
+                    }
+                }
                 case "catalogue" -> catalogue(targets, arg);
                 case "style" -> targets.add(new Target("style", 60, () -> {
                     final BlockPos pos = Minecraft.getInstance().player.blockPosition();

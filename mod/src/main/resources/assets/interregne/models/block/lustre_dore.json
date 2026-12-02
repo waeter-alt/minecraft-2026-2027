@@ -1,0 +1,759 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "kit_fer": "interregne:block/kit_fer",
+    "kit_or": "interregne:block/kit_or",
+    "kit_verre_lanterne": "interregne:block/kit_verre_lanterne",
+    "particle": "interregne:block/kit_fer"
+  },
+  "elements": [
+    {
+      "from": [
+        7.5,
+        9,
+        7.5
+      ],
+      "to": [
+        8.5,
+        16,
+        8.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            7.5,
+            0,
+            8.5,
+            7
+          ],
+          "texture": "#kit_fer"
+        },
+        "south": {
+          "uv": [
+            7.5,
+            0,
+            8.5,
+            7
+          ],
+          "texture": "#kit_fer"
+        },
+        "east": {
+          "uv": [
+            7.5,
+            0,
+            8.5,
+            7
+          ],
+          "texture": "#kit_fer"
+        },
+        "west": {
+          "uv": [
+            7.5,
+            0,
+            8.5,
+            7
+          ],
+          "texture": "#kit_fer"
+        },
+        "up": {
+          "uv": [
+            7.5,
+            7.5,
+            8.5,
+            8.5
+          ],
+          "texture": "#kit_fer"
+        },
+        "down": {
+          "uv": [
+            7.5,
+            7.5,
+            8.5,
+            8.5
+          ],
+          "texture": "#kit_fer"
+        }
+      }
+    },
+    {
+      "from": [
+        2,
+        7,
+        2
+      ],
+      "to": [
+        14,
+        8.5,
+        3.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            2,
+            7.5,
+            14,
+            9
+          ],
+          "texture": "#kit_or"
+        },
+        "south": {
+          "uv": [
+            2,
+            7.5,
+            14,
+            9
+          ],
+          "texture": "#kit_or"
+        },
+        "east": {
+          "uv": [
+            12.5,
+            7.5,
+            14,
+            9
+          ],
+          "texture": "#kit_or"
+        },
+        "west": {
+          "uv": [
+            2,
+            7.5,
+            3.5,
+            9
+          ],
+          "texture": "#kit_or"
+        },
+        "up": {
+          "uv": [
+            2,
+            2,
+            14,
+            3.5
+          ],
+          "texture": "#kit_or"
+        },
+        "down": {
+          "uv": [
+            2,
+            12.5,
+            14,
+            14
+          ],
+          "texture": "#kit_or"
+        }
+      }
+    },
+    {
+      "from": [
+        2,
+        7,
+        12.5
+      ],
+      "to": [
+        14,
+        8.5,
+        14
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            2,
+            7.5,
+            14,
+            9
+          ],
+          "texture": "#kit_or"
+        },
+        "south": {
+          "uv": [
+            2,
+            7.5,
+            14,
+            9
+          ],
+          "texture": "#kit_or"
+        },
+        "east": {
+          "uv": [
+            2,
+            7.5,
+            3.5,
+            9
+          ],
+          "texture": "#kit_or"
+        },
+        "west": {
+          "uv": [
+            12.5,
+            7.5,
+            14,
+            9
+          ],
+          "texture": "#kit_or"
+        },
+        "up": {
+          "uv": [
+            2,
+            12.5,
+            14,
+            14
+          ],
+          "texture": "#kit_or"
+        },
+        "down": {
+          "uv": [
+            2,
+            2,
+            14,
+            3.5
+          ],
+          "texture": "#kit_or"
+        }
+      }
+    },
+    {
+      "from": [
+        2,
+        7,
+        3.5
+      ],
+      "to": [
+        3.5,
+        8.5,
+        12.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            12.5,
+            7.5,
+            14,
+            9
+          ],
+          "texture": "#kit_or"
+        },
+        "south": {
+          "uv": [
+            2,
+            7.5,
+            3.5,
+            9
+          ],
+          "texture": "#kit_or"
+        },
+        "east": {
+          "uv": [
+            3.5,
+            7.5,
+            12.5,
+            9
+          ],
+          "texture": "#kit_or"
+        },
+        "west": {
+          "uv": [
+            3.5,
+            7.5,
+            12.5,
+            9
+          ],
+          "texture": "#kit_or"
+        },
+        "up": {
+          "uv": [
+            2,
+            3.5,
+            3.5,
+            12.5
+          ],
+          "texture": "#kit_or"
+        },
+        "down": {
+          "uv": [
+            2,
+            3.5,
+            3.5,
+            12.5
+          ],
+          "texture": "#kit_or"
+        }
+      }
+    },
+    {
+      "from": [
+        12.5,
+        7,
+        3.5
+      ],
+      "to": [
+        14,
+        8.5,
+        12.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            2,
+            7.5,
+            3.5,
+            9
+          ],
+          "texture": "#kit_or"
+        },
+        "south": {
+          "uv": [
+            12.5,
+            7.5,
+            14,
+            9
+          ],
+          "texture": "#kit_or"
+        },
+        "east": {
+          "uv": [
+            3.5,
+            7.5,
+            12.5,
+            9
+          ],
+          "texture": "#kit_or"
+        },
+        "west": {
+          "uv": [
+            3.5,
+            7.5,
+            12.5,
+            9
+          ],
+          "texture": "#kit_or"
+        },
+        "up": {
+          "uv": [
+            12.5,
+            3.5,
+            14,
+            12.5
+          ],
+          "texture": "#kit_or"
+        },
+        "down": {
+          "uv": [
+            12.5,
+            3.5,
+            14,
+            12.5
+          ],
+          "texture": "#kit_or"
+        }
+      }
+    },
+    {
+      "from": [
+        6.5,
+        8,
+        6.5
+      ],
+      "to": [
+        9.5,
+        10,
+        9.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            6.5,
+            6,
+            9.5,
+            8
+          ],
+          "texture": "#kit_or"
+        },
+        "south": {
+          "uv": [
+            6.5,
+            6,
+            9.5,
+            8
+          ],
+          "texture": "#kit_or"
+        },
+        "east": {
+          "uv": [
+            6.5,
+            6,
+            9.5,
+            8
+          ],
+          "texture": "#kit_or"
+        },
+        "west": {
+          "uv": [
+            6.5,
+            6,
+            9.5,
+            8
+          ],
+          "texture": "#kit_or"
+        },
+        "up": {
+          "uv": [
+            6.5,
+            6.5,
+            9.5,
+            9.5
+          ],
+          "texture": "#kit_or"
+        },
+        "down": {
+          "uv": [
+            6.5,
+            6.5,
+            9.5,
+            9.5
+          ],
+          "texture": "#kit_or"
+        }
+      }
+    },
+    {
+      "from": [
+        2,
+        8.5,
+        2
+      ],
+      "to": [
+        4,
+        12,
+        4
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            12,
+            4,
+            14,
+            7.5
+          ],
+          "texture": "#kit_verre_lanterne"
+        },
+        "south": {
+          "uv": [
+            2,
+            4,
+            4,
+            7.5
+          ],
+          "texture": "#kit_verre_lanterne"
+        },
+        "east": {
+          "uv": [
+            12,
+            4,
+            14,
+            7.5
+          ],
+          "texture": "#kit_verre_lanterne"
+        },
+        "west": {
+          "uv": [
+            2,
+            4,
+            4,
+            7.5
+          ],
+          "texture": "#kit_verre_lanterne"
+        },
+        "up": {
+          "uv": [
+            2,
+            2,
+            4,
+            4
+          ],
+          "texture": "#kit_verre_lanterne"
+        },
+        "down": {
+          "uv": [
+            2,
+            12,
+            4,
+            14
+          ],
+          "texture": "#kit_verre_lanterne"
+        }
+      }
+    },
+    {
+      "from": [
+        12,
+        8.5,
+        2
+      ],
+      "to": [
+        14,
+        12,
+        4
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            2,
+            4,
+            4,
+            7.5
+          ],
+          "texture": "#kit_verre_lanterne"
+        },
+        "south": {
+          "uv": [
+            12,
+            4,
+            14,
+            7.5
+          ],
+          "texture": "#kit_verre_lanterne"
+        },
+        "east": {
+          "uv": [
+            12,
+            4,
+            14,
+            7.5
+          ],
+          "texture": "#kit_verre_lanterne"
+        },
+        "west": {
+          "uv": [
+            2,
+            4,
+            4,
+            7.5
+          ],
+          "texture": "#kit_verre_lanterne"
+        },
+        "up": {
+          "uv": [
+            12,
+            2,
+            14,
+            4
+          ],
+          "texture": "#kit_verre_lanterne"
+        },
+        "down": {
+          "uv": [
+            12,
+            12,
+            14,
+            14
+          ],
+          "texture": "#kit_verre_lanterne"
+        }
+      }
+    },
+    {
+      "from": [
+        2,
+        8.5,
+        12
+      ],
+      "to": [
+        4,
+        12,
+        14
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            12,
+            4,
+            14,
+            7.5
+          ],
+          "texture": "#kit_verre_lanterne"
+        },
+        "south": {
+          "uv": [
+            2,
+            4,
+            4,
+            7.5
+          ],
+          "texture": "#kit_verre_lanterne"
+        },
+        "east": {
+          "uv": [
+            2,
+            4,
+            4,
+            7.5
+          ],
+          "texture": "#kit_verre_lanterne"
+        },
+        "west": {
+          "uv": [
+            12,
+            4,
+            14,
+            7.5
+          ],
+          "texture": "#kit_verre_lanterne"
+        },
+        "up": {
+          "uv": [
+            2,
+            12,
+            4,
+            14
+          ],
+          "texture": "#kit_verre_lanterne"
+        },
+        "down": {
+          "uv": [
+            2,
+            2,
+            4,
+            4
+          ],
+          "texture": "#kit_verre_lanterne"
+        }
+      }
+    },
+    {
+      "from": [
+        12,
+        8.5,
+        12
+      ],
+      "to": [
+        14,
+        12,
+        14
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            2,
+            4,
+            4,
+            7.5
+          ],
+          "texture": "#kit_verre_lanterne"
+        },
+        "south": {
+          "uv": [
+            12,
+            4,
+            14,
+            7.5
+          ],
+          "texture": "#kit_verre_lanterne"
+        },
+        "east": {
+          "uv": [
+            2,
+            4,
+            4,
+            7.5
+          ],
+          "texture": "#kit_verre_lanterne"
+        },
+        "west": {
+          "uv": [
+            12,
+            4,
+            14,
+            7.5
+          ],
+          "texture": "#kit_verre_lanterne"
+        },
+        "up": {
+          "uv": [
+            12,
+            12,
+            14,
+            14
+          ],
+          "texture": "#kit_verre_lanterne"
+        },
+        "down": {
+          "uv": [
+            12,
+            2,
+            14,
+            4
+          ],
+          "texture": "#kit_verre_lanterne"
+        }
+      }
+    },
+    {
+      "from": [
+        6,
+        5,
+        6
+      ],
+      "to": [
+        10,
+        7,
+        10
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            6,
+            9,
+            10,
+            11
+          ],
+          "texture": "#kit_verre_lanterne"
+        },
+        "south": {
+          "uv": [
+            6,
+            9,
+            10,
+            11
+          ],
+          "texture": "#kit_verre_lanterne"
+        },
+        "east": {
+          "uv": [
+            6,
+            9,
+            10,
+            11
+          ],
+          "texture": "#kit_verre_lanterne"
+        },
+        "west": {
+          "uv": [
+            6,
+            9,
+            10,
+            11
+          ],
+          "texture": "#kit_verre_lanterne"
+        },
+        "up": {
+          "uv": [
+            6,
+            6,
+            10,
+            10
+          ],
+          "texture": "#kit_verre_lanterne"
+        },
+        "down": {
+          "uv": [
+            6,
+            6,
+            10,
+            10
+          ],
+          "texture": "#kit_verre_lanterne"
+        }
+      }
+    }
+  ]
+}
