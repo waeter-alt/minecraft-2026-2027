@@ -1,0 +1,1369 @@
+{
+  "version": 1,
+  "unit": "1 unité = 1 bloc Minecraft ; repère Three.js (Y haut, plateau de la table à y=0, Z vers la caméra)",
+  "owner": "lot A (lecture seule pour les lots B et C) ; voir site/DESIGN.md §4.4",
+  "models": [
+    {
+      "id": "chest",
+      "file": "models/chest.glb",
+      "status": "done",
+      "priority": "critical",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotationY": 0,
+      "scale": 1,
+      "pivot": "centre de la base, au sol",
+      "footprint": [
+        5.29,
+        3.52,
+        3.74
+      ],
+      "placeholder": {
+        "shape": "code",
+        "color": "#c07a3a"
+      },
+      "interactive": true,
+      "label": "Le coffre de l'Interrègne",
+      "hint": "Clic : l'ouvrir",
+      "dims": {
+        "w": 5,
+        "h": 2.2,
+        "d": 3.4,
+        "t": 0.25,
+        "lidH": 0.9
+      },
+      "nodes": {
+        "chest_root": "racine, (0,0,0)",
+        "body": "statique : caisse, cerclages, coins dorés, pieds, serrure, velours, pièces du fond",
+        "lid_L": "pivot (-2.5, 2.2, 0), rotation.z = +open ; géométrie de x=-2.5 à x=0",
+        "lid_R": "pivot (2.5, 2.2, 0), rotation.z = -open ; géométrie de x=0 à x=2.5",
+        "seal": "pivot (0, 3.16, 0), position.y animée",
+        "seal_spin": "enfant de seal, rotation.y et scale animées",
+        "seal_runes": "enfant de seal_spin, matériau émissif 'seal_runes' (intensité animée)",
+        "gem": "enfant de seal_spin en (0, 0.2, 0), matériau émissif 'gem'",
+        "latch_L_front": "enfant de seal en (-0.6, -0.02, 0.42), s'étend vers -x sur 1.4, scale.x animé",
+        "latch_L_back": "enfant de seal en (-0.6, -0.02, -0.42), s'étend vers -x",
+        "latch_R_front": "enfant de seal en (0.6, -0.02, 0.42), s'étend vers +x",
+        "latch_R_back": "enfant de seal en (0.6, -0.02, -0.42), s'étend vers +x",
+        "gear_L_big": "pivot (-1.0, 1.05, 1.8), rayon 0.48, rotation.z",
+        "gear_R_big": "pivot (1.0, 1.05, 1.8), rayon 0.48, rotation.z",
+        "gear_L_small": "pivot (-1.05, 1.75, 1.8), rayon 0.22, rotation.z",
+        "gear_R_small": "pivot (1.05, 1.75, 1.8), rayon 0.22, rotation.z",
+        "scroll_roll": "(0, 0.67, 0.1), rotY 0.12, parchemin roulé à l'intérieur",
+        "inner_light": "Empty (0, 1.4, 0) : position de la lumière intérieure",
+        "keyhole": "Empty (0, 1.35, 1.82) : cible de la clé"
+      },
+      "gears": {
+        "gear_L_big": {
+          "radius": 0.48,
+          "teeth": 10,
+          "dir": 1
+        },
+        "gear_R_big": {
+          "radius": 0.48,
+          "teeth": 10,
+          "dir": -1
+        },
+        "gear_L_small": {
+          "radius": 0.22,
+          "teeth": 6,
+          "dir": -1
+        },
+        "gear_R_small": {
+          "radius": 0.22,
+          "teeth": 6,
+          "dir": 1
+        }
+      },
+      "tris": 24686,
+      "bytes": 1774904,
+      "bbox": [
+        [
+          -2.644,
+          -0.01,
+          -1.835
+        ],
+        [
+          2.644,
+          3.51,
+          1.91
+        ]
+      ],
+      "notes_lot_a": "scroll_roll : rotation Y 0.12 cuite dans la géométrie (nœud à rotation nulle)"
+    },
+    {
+      "id": "table",
+      "file": "models/table.glb",
+      "status": "done",
+      "priority": "critical",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotationY": 0,
+      "scale": 1,
+      "pivot": "centre du plateau, dessus du plateau à y=0",
+      "footprint": [
+        30,
+        1.2,
+        17
+      ],
+      "placeholder": {
+        "shape": "box",
+        "color": "#6b3f22"
+      },
+      "interactive": false,
+      "bounds": {
+        "x": [
+          -15,
+          15
+        ],
+        "z": [
+          -9,
+          8
+        ]
+      },
+      "nodes": {
+        "table_top": "plateau (dessus à y=0), texture de planches répétable (8x4 blocs, UV planaires)",
+        "table_rim": "rebord biseauté en noyer + équerres de fer + 2 pieds à l'arrière",
+        "table_decals": "décalques peints (ronds de chope, taches, cire, entailles, miettes, brûlure), alpha blend à y=0.008"
+      },
+      "tris": 1692,
+      "bytes": 691028,
+      "bbox": [
+        [
+          -15.0,
+          -4.2,
+          -9.0
+        ],
+        [
+          15.0,
+          0.14,
+          8.052
+        ]
+      ],
+      "notes_lot_a": "bbox y descend sous le plateau : pieds arrière inclus dans table_rim (visibles sous le bord)"
+    },
+    {
+      "id": "map",
+      "file": "models/map.glb",
+      "status": "done",
+      "priority": "high",
+      "position": [
+        -8.8,
+        0,
+        0.6
+      ],
+      "rotationY": 0.12,
+      "scale": 1,
+      "pivot": "centre de la feuille, au sol",
+      "footprint": [
+        6,
+        0.1,
+        4.4
+      ],
+      "placeholder": {
+        "shape": "box",
+        "color": "#e3c58d"
+      },
+      "interactive": true,
+      "label": "Carte du royaume",
+      "hint": "Clic : l'examiner",
+      "nodes": {
+        "map_sheet": "feuille (coins légèrement roulés), texture 2048x1536",
+        "map_weights": "pièces posées sur les coins"
+      },
+      "hotspots_uv": {
+        "_note": "u vers la droite, v vers le haut, origine en bas à gauche de la carte vue de dessus (haut de la carte vers -z)",
+        "cite_imperiale": [
+          0.52,
+          0.5
+        ],
+        "terres_libres": [
+          0.25,
+          0.42
+        ],
+        "marches": [
+          0.78,
+          0.55
+        ],
+        "profondeurs": [
+          0.45,
+          0.82
+        ],
+        "arene": [
+          0.62,
+          0.18
+        ],
+        "brumes": [
+          0.1,
+          0.78
+        ]
+      },
+      "tris": 3368,
+      "bytes": 317080,
+      "bbox": [
+        [
+          -3.003,
+          -0.004,
+          -2.203
+        ],
+        [
+          3.004,
+          0.295,
+          2.204
+        ]
+      ],
+      "map_note": "map_sheet : texture peinte 2048x1536 non atlasée (UV 0-1 sur toute la feuille) ; coins avant-gauche et arrière-droit roulés ; map_weights = piles de Couronnes sur les deux autres coins"
+    },
+    {
+      "id": "pawns",
+      "file": "models/pawns.glb",
+      "status": "done",
+      "priority": "normal",
+      "position": [
+        -8.8,
+        0.05,
+        0.6
+      ],
+      "rotationY": 0.12,
+      "scale": 1,
+      "pivot": "même repère que la carte : chaque pion est placé par le code sur un hotspot",
+      "footprint": [
+        0.5,
+        0.8,
+        0.5
+      ],
+      "placeholder": {
+        "shape": "cylinder",
+        "color": "#8e1f2a"
+      },
+      "interactive": true,
+      "label": "Figurines",
+      "hint": "Clic : déplacer le pion",
+      "nodes": {
+        "pawn_knight": "cavalier (pivot à la base)",
+        "pawn_tower": "tour (pivot à la base)",
+        "pawn_banner_red": "étendard rouge et or",
+        "pawn_banner_blue": "étendard bleu nuit et argent"
+      },
+      "layout_uv": {
+        "pawn_knight": "terres_libres",
+        "pawn_tower": "cite_imperiale",
+        "pawn_banner_red": "marches",
+        "pawn_banner_blue": [
+          0.7,
+          0.62
+        ]
+      },
+      "tris": 1248,
+      "bytes": 93596,
+      "bbox": [
+        [
+          -1.728,
+          0.0,
+          -0.768
+        ],
+        [
+          1.92,
+          1.07,
+          0.592
+        ]
+      ],
+      "pivots_note": "chaque pion a son pivot au centre de sa base ; positions par défaut = hotspots de la carte (repère local de la carte, 6 x 4.4)"
+    },
+    {
+      "id": "compass",
+      "file": "models/compass.glb",
+      "status": "done",
+      "priority": "normal",
+      "position": [
+        -12.4,
+        0,
+        2.8
+      ],
+      "rotationY": 0,
+      "scale": 1,
+      "pivot": "centre, au sol",
+      "footprint": [
+        1,
+        0.3,
+        1
+      ],
+      "placeholder": {
+        "shape": "cylinder",
+        "color": "#b97a17"
+      },
+      "interactive": true,
+      "label": "Boussole",
+      "hint": "Clic : chercher une curiosité",
+      "nodes": {
+        "compass_body": "boîtier en laiton",
+        "needle": "aiguille, pivot au centre, rotation.y ; pointe rouge vers -z local au repos"
+      },
+      "tris": 1408,
+      "bytes": 93908,
+      "bbox": [
+        [
+          -0.494,
+          -0.01,
+          -0.585
+        ],
+        [
+          0.494,
+          0.23,
+          0.494
+        ]
+      ]
+    },
+    {
+      "id": "shield",
+      "file": "models/shield.glb",
+      "status": "done",
+      "priority": "normal",
+      "position": [
+        -12.5,
+        0,
+        -6.5
+      ],
+      "rotationY": 0.35,
+      "scale": 1,
+      "pivot": "base du support, au sol",
+      "footprint": [
+        1.8,
+        2.4,
+        0.6
+      ],
+      "placeholder": {
+        "shape": "box",
+        "color": "#8e1f2a"
+      },
+      "interactive": true,
+      "label": "Écu armorié",
+      "hint": "Clic : voir un autre blason",
+      "nodes": {
+        "shield_stand": "support statique",
+        "shield": "écu, pivot vertical au centre (rotation.y) ; face avant vers +z",
+        "shield_faces": "4 blasons génériques dans une grille 2x2 de l'atlas ; face avant et arrière ; le code peut décaler les UV pour en montrer d'autres"
+      },
+      "tris": 1918,
+      "bytes": 170576,
+      "bbox": [
+        [
+          -0.899,
+          0.0,
+          -0.398
+        ],
+        [
+          0.899,
+          2.165,
+          0.3
+        ]
+      ],
+      "blazons": {
+        "_note": "shield_faces : UV dans la case haut-gauche d'un atlas 2x2 ; pour un autre blason, décaler texture.offset (Three, origine en bas à gauche, flipY=false du GLTFLoader : vérifier le signe)",
+        "cells": {
+          "gueules_chevron": [
+            0,
+            0
+          ],
+          "azur_tour": [
+            0.5,
+            0
+          ],
+          "parti_etoile": [
+            0,
+            0.5
+          ],
+          "pourpre_cle": [
+            0.5,
+            0.5
+          ]
+        }
+      }
+    },
+    {
+      "id": "scrolls",
+      "file": "models/scrolls.glb",
+      "status": "done",
+      "priority": "normal",
+      "position": [
+        -13.0,
+        0,
+        -2.6
+      ],
+      "rotationY": 0.8,
+      "scale": 1,
+      "pivot": "centre, au sol",
+      "footprint": [
+        2.2,
+        0.6,
+        1.2
+      ],
+      "placeholder": {
+        "shape": "cylinder",
+        "color": "#e3c58d"
+      },
+      "interactive": true,
+      "label": "Proclamations",
+      "hint": "Clic : dérouler un avis",
+      "nodes": {
+        "scroll_1": "parchemin roulé, pivot au centre de l'axe",
+        "scroll_2": "idem",
+        "scroll_3": "idem",
+        "ribbon": "ruban rouge"
+      },
+      "tris": 1238,
+      "bytes": 86696,
+      "bbox": [
+        [
+          -1.069,
+          -0.068,
+          -0.48
+        ],
+        [
+          0.971,
+          0.748,
+          0.489
+        ]
+      ]
+    },
+    {
+      "id": "lantern",
+      "file": "models/lantern.glb",
+      "status": "done",
+      "priority": "high",
+      "position": [
+        -8.8,
+        0,
+        -5.8
+      ],
+      "rotationY": 0.2,
+      "scale": 1,
+      "pivot": "centre de la base, au sol",
+      "footprint": [
+        1,
+        2.2,
+        1
+      ],
+      "placeholder": {
+        "shape": "box",
+        "color": "#4a4f58"
+      },
+      "interactive": true,
+      "label": "Lanterne",
+      "hint": "Clic : ouvrir le volet",
+      "nodes": {
+        "lantern_body": "cage de fer + verre ambré",
+        "door": "volet avant, pivot sur la charnière verticale (rotation.y)",
+        "handle": "anse",
+        "flame": "Empty au cœur de la flamme"
+      },
+      "tris": 1716,
+      "bytes": 233436,
+      "bbox": [
+        [
+          -0.475,
+          0.0,
+          -0.475
+        ],
+        [
+          0.475,
+          2.5,
+          0.475
+        ]
+      ]
+    },
+    {
+      "id": "book",
+      "file": "models/book.glb",
+      "status": "done",
+      "priority": "high",
+      "position": [
+        -4.8,
+        0,
+        -4.6
+      ],
+      "rotationY": 0.25,
+      "scale": 1,
+      "pivot": "centre, au sol, fermé",
+      "footprint": [
+        2.2,
+        0.55,
+        1.6
+      ],
+      "placeholder": {
+        "shape": "box",
+        "color": "#5a1f14"
+      },
+      "interactive": true,
+      "label": "Grimoire de l'Interrègne",
+      "hint": "Clic : le lire",
+      "nodes": {
+        "cover_back": "plat arrière + dos (statique)",
+        "pages": "bloc de pages",
+        "cover_front": "plat avant, pivot sur le dos (charnière le long de z, côté -x), rotation.z",
+        "page_flip": "une page seule, même pivot que cover_front",
+        "ribbon": "signet"
+      },
+      "tris": 1344,
+      "bytes": 145076,
+      "bbox": [
+        [
+          -1.238,
+          -0.01,
+          -0.8
+        ],
+        [
+          1.25,
+          0.64,
+          1.323
+        ]
+      ]
+    },
+    {
+      "id": "candles",
+      "file": "models/candles.glb",
+      "status": "done",
+      "priority": "high",
+      "position": [
+        4.6,
+        0,
+        -4.8
+      ],
+      "rotationY": -0.15,
+      "scale": 1,
+      "pivot": "centre du pied du bougeoir, au sol",
+      "footprint": [
+        2,
+        2.4,
+        1
+      ],
+      "placeholder": {
+        "shape": "box",
+        "color": "#ece0bd"
+      },
+      "interactive": true,
+      "label": "Bougeoir",
+      "hint": "Clic : souffler la bougie",
+      "nodes": {
+        "holder": "bougeoir en laiton",
+        "candle_0": "bougie gauche",
+        "candle_1": "bougie centrale (la plus haute)",
+        "candle_2": "bougie droite",
+        "flame_0": "Empty au bout de la mèche 0",
+        "flame_1": "Empty au bout de la mèche 1",
+        "flame_2": "Empty au bout de la mèche 2"
+      },
+      "tris": 1768,
+      "bytes": 181688,
+      "bbox": [
+        [
+          -0.869,
+          0.0,
+          -0.531
+        ],
+        [
+          0.869,
+          2.32,
+          0.531
+        ]
+      ]
+    },
+    {
+      "id": "hourglass",
+      "file": "models/hourglass.glb",
+      "status": "done",
+      "priority": "normal",
+      "position": [
+        8.2,
+        0,
+        -5.2
+      ],
+      "rotationY": 0.3,
+      "scale": 1,
+      "pivot": "centre géométrique (0.9 au-dessus du sol) pour pouvoir le retourner ; le code le pose à y=0.9",
+      "footprint": [
+        0.9,
+        1.8,
+        0.9
+      ],
+      "placeholder": {
+        "shape": "cylinder",
+        "color": "#d9964f"
+      },
+      "interactive": true,
+      "label": "Sablier",
+      "hint": "Clic : le retourner",
+      "nodes": {
+        "frame": "montants et plateaux de bois",
+        "glass": "verre",
+        "sand_top": "sable du haut, pivot au col, scale.y animé",
+        "sand_bottom": "sable du bas, pivot au fond, scale.y animé",
+        "sand_stream": "filet de sable"
+      },
+      "tris": 984,
+      "bytes": 82864,
+      "bbox": [
+        [
+          -0.434,
+          -0.9,
+          -0.434
+        ],
+        [
+          0.434,
+          0.9,
+          0.434
+        ]
+      ]
+    },
+    {
+      "id": "mushrooms",
+      "file": "models/mushrooms.glb",
+      "status": "done",
+      "priority": "normal",
+      "position": [
+        12.2,
+        0,
+        -6.2
+      ],
+      "rotationY": 0,
+      "scale": 1,
+      "pivot": "centre de la base du pot, au sol",
+      "footprint": [
+        1.2,
+        1.6,
+        1.2
+      ],
+      "placeholder": {
+        "shape": "cylinder",
+        "color": "#4fe3d0"
+      },
+      "interactive": true,
+      "label": "Champignons des Profondeurs",
+      "hint": "Clic : les réveiller",
+      "nodes": {
+        "pot": "pot de terre",
+        "mushroom_0": "champignon (chapeau émissif cyan)",
+        "mushroom_1": "champignon (chapeau émissif violet)",
+        "mushroom_2": "petit champignon cyan",
+        "glow": "Empty au-dessus du pot"
+      },
+      "tris": 1090,
+      "bytes": 97140,
+      "bbox": [
+        [
+          -0.58,
+          0.0,
+          -0.58
+        ],
+        [
+          0.58,
+          1.61,
+          0.58
+        ]
+      ]
+    },
+    {
+      "id": "mug",
+      "file": "models/mug.glb",
+      "status": "done",
+      "priority": "high",
+      "position": [
+        7.2,
+        0,
+        -1.4
+      ],
+      "rotationY": -0.45,
+      "scale": 1,
+      "pivot": "centre de la base, au sol",
+      "footprint": [
+        1.4,
+        2.0,
+        1.4
+      ],
+      "placeholder": {
+        "shape": "cylinder",
+        "color": "#8e6133"
+      },
+      "interactive": true,
+      "label": "Chope de la taverne",
+      "hint": "Clic : boire un coup",
+      "nodes": {
+        "mug_body": "chope cerclée + anse",
+        "foam": "mousse en dôme irrégulier (pas un pavé), pivot à sa base, scale animé"
+      },
+      "tris": 3304,
+      "bytes": 300980,
+      "bbox": [
+        [
+          -0.6,
+          -0.014,
+          -0.6
+        ],
+        [
+          0.995,
+          1.895,
+          0.614
+        ]
+      ]
+    },
+    {
+      "id": "potions",
+      "file": "models/potions.glb",
+      "status": "done",
+      "priority": "high",
+      "position": [
+        10.4,
+        0,
+        1.4
+      ],
+      "rotationY": -0.2,
+      "scale": 1,
+      "pivot": "centre du râtelier, au sol",
+      "footprint": [
+        2.4,
+        1.6,
+        0.8
+      ],
+      "placeholder": {
+        "shape": "box",
+        "color": "#7c3aed"
+      },
+      "interactive": true,
+      "label": "Fioles de l'alchimiste",
+      "hint": "Clic : agiter la fiole",
+      "nodes": {
+        "rack": "râtelier de bois",
+        "potion_red": "fiole rouge (pivot à sa base)",
+        "potion_blue": "fiole bleue",
+        "potion_violet": "fiole violette",
+        "liquid_red": "liquide émissif, enfant de potion_red",
+        "liquid_blue": "idem",
+        "liquid_violet": "idem"
+      },
+      "tris": 1622,
+      "bytes": 187292,
+      "bbox": [
+        [
+          -1.22,
+          0.0,
+          -0.405
+        ],
+        [
+          1.22,
+          1.55,
+          0.405
+        ]
+      ]
+    },
+    {
+      "id": "purse",
+      "file": "models/purse.glb",
+      "status": "done",
+      "priority": "normal",
+      "position": [
+        -4.6,
+        0,
+        2.6
+      ],
+      "rotationY": 0.4,
+      "scale": 1,
+      "pivot": "centre de la base, au sol",
+      "footprint": [
+        1.2,
+        1.0,
+        1.1
+      ],
+      "placeholder": {
+        "shape": "box",
+        "color": "#7a4520"
+      },
+      "interactive": true,
+      "label": "Bourse",
+      "hint": "Clic : la délier",
+      "nodes": {
+        "purse_body": "bourse de cuir",
+        "purse_tie": "cordon (peut tourner, se relâcher)"
+      },
+      "tris": 1492,
+      "bytes": 98376,
+      "bbox": [
+        [
+          -0.529,
+          -0.01,
+          -0.608
+        ],
+        [
+          1.229,
+          0.98,
+          0.51
+        ]
+      ],
+      "notes_lot_a": "4 Couronnes renversées à côté de la bourse (dans purse_body), d'où x 1.76"
+    },
+    {
+      "id": "coins",
+      "file": "models/coin.glb",
+      "status": "done",
+      "priority": "high",
+      "position": [
+        -3.6,
+        0,
+        3.8
+      ],
+      "rotationY": 0,
+      "scale": 1,
+      "pivot": "centre de la pièce ; le code empile en InstancedMesh",
+      "footprint": [
+        0.42,
+        0.09,
+        0.42
+      ],
+      "placeholder": {
+        "shape": "cylinder",
+        "color": "#f2b636"
+      },
+      "interactive": true,
+      "label": "Couronnes",
+      "hint": "Clic : faire sauter une pièce",
+      "nodes": {
+        "coin": "une Couronne : pièce d'or biseautée, couronne frappée sur les deux faces, une seule géométrie"
+      },
+      "stacks": [
+        {
+          "at": [
+            -3.6,
+            3.8
+          ],
+          "count": 8
+        },
+        {
+          "at": [
+            -2.9,
+            4.3
+          ],
+          "count": 5
+        },
+        {
+          "at": [
+            -5.8,
+            3.9
+          ],
+          "count": 3
+        }
+      ],
+      "loose": [
+        [
+          -1.4,
+          4.0
+        ],
+        [
+          1.3,
+          3.3
+        ],
+        [
+          -3.0,
+          5.1
+        ],
+        [
+          2.4,
+          4.6
+        ],
+        [
+          -9.9,
+          2.4
+        ],
+        [
+          -7.4,
+          -1.0
+        ]
+      ],
+      "tris": 264,
+      "bytes": 26132,
+      "bbox": [
+        [
+          -0.207,
+          -0.055,
+          -0.21
+        ],
+        [
+          0.207,
+          0.055,
+          0.21
+        ]
+      ]
+    },
+    {
+      "id": "dice",
+      "file": "models/dice.glb",
+      "status": "done",
+      "priority": "high",
+      "position": [
+        5.1,
+        0,
+        3.0
+      ],
+      "rotationY": 0,
+      "scale": 1,
+      "pivot": "chaque nœud est indépendant ; le code place les dés",
+      "footprint": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "placeholder": {
+        "shape": "box",
+        "color": "#efe7d4"
+      },
+      "interactive": true,
+      "label": "Dés en os",
+      "hint": "Clic : lancer les dés",
+      "nodes": {
+        "die_a": "dé, pivot au centre",
+        "die_b": "dé, pivot au centre",
+        "cup": "gobelet de cuir, pivot au centre de son ouverture, couché"
+      },
+      "faces": "orientation identité : 1 vers +y, 6 vers -y, 2 vers +z, 5 vers -z, 3 vers +x, 4 vers -x (repère Three.js)",
+      "layout": {
+        "die_a": [
+          4.8,
+          2.8
+        ],
+        "die_b": [
+          5.4,
+          3.4
+        ],
+        "cup": [
+          6.2,
+          2.0
+        ]
+      },
+      "tris": 2548,
+      "bytes": 157668,
+      "bbox": [
+        [
+          -0.557,
+          -0.007,
+          -1.47
+        ],
+        [
+          1.6,
+          0.918,
+          0.657
+        ]
+      ],
+      "pivots_note": "die_a/die_b : pivot au centre du dé (0,25 au-dessus du sol) ; cup : pivot au centre de l'ouverture, gobelet couché ouverture vers -x ; positions relatives à la racine posée en [5.1,0,3.0]"
+    },
+    {
+      "id": "dagger",
+      "file": "models/dagger.glb",
+      "status": "done",
+      "priority": "normal",
+      "position": [
+        -7.6,
+        0,
+        5.4
+      ],
+      "rotationY": -0.4,
+      "scale": 1,
+      "pivot": "centre de gravité (garde), posée à plat",
+      "footprint": [
+        2.2,
+        0.25,
+        0.5
+      ],
+      "placeholder": {
+        "shape": "box",
+        "color": "#8d96a3"
+      },
+      "interactive": true,
+      "label": "Dague",
+      "hint": "Clic : la planter",
+      "nodes": {
+        "dagger": "dague entière, lame vers +x local, gemme au pommeau",
+        "tip": "Empty à la pointe"
+      },
+      "tris": 440,
+      "bytes": 58556,
+      "bbox": [
+        [
+          -0.7,
+          0.008,
+          -0.35
+        ],
+        [
+          1.356,
+          0.23,
+          0.35
+        ]
+      ]
+    },
+    {
+      "id": "key",
+      "file": "models/key.glb",
+      "status": "done",
+      "priority": "normal",
+      "position": [
+        -5.0,
+        0,
+        5.8
+      ],
+      "rotationY": 0.6,
+      "scale": 1,
+      "pivot": "centre de l'anneau, posée à plat",
+      "footprint": [
+        1.4,
+        0.15,
+        0.5
+      ],
+      "placeholder": {
+        "shape": "box",
+        "color": "#f2b636"
+      },
+      "interactive": true,
+      "label": "Clé ouvragée",
+      "hint": "Clic : la prendre",
+      "nodes": {
+        "key": "clé entière, panneton vers +x local",
+        "bit": "Empty au bout du panneton"
+      },
+      "tris": 1018,
+      "bytes": 65432,
+      "bbox": [
+        [
+          -0.25,
+          0.005,
+          -0.25
+        ],
+        [
+          1.18,
+          0.145,
+          0.25
+        ]
+      ]
+    },
+    {
+      "id": "letter",
+      "file": "models/letter.glb",
+      "status": "done",
+      "priority": "normal",
+      "position": [
+        5.2,
+        0,
+        5.4
+      ],
+      "rotationY": 0.2,
+      "scale": 1,
+      "pivot": "centre, au sol",
+      "footprint": [
+        1.8,
+        0.1,
+        1.2
+      ],
+      "placeholder": {
+        "shape": "box",
+        "color": "#f1dfb4"
+      },
+      "interactive": true,
+      "label": "Lettre scellée",
+      "hint": "Clic : briser le sceau",
+      "nodes": {
+        "letter_body": "lettre pliée",
+        "wax_seal": "sceau de cire rouge, séparé pour l'animer"
+      },
+      "tris": 492,
+      "bytes": 41624,
+      "bbox": [
+        [
+          -0.91,
+          0.0,
+          -0.6
+        ],
+        [
+          0.91,
+          0.118,
+          0.6
+        ]
+      ]
+    },
+    {
+      "id": "sword",
+      "file": "models/sword.glb",
+      "status": "done",
+      "priority": "normal",
+      "position": [
+        8.4,
+        0,
+        4.2
+      ],
+      "rotationY": 0.5,
+      "scale": 1,
+      "pivot": "garde, posée à plat",
+      "footprint": [
+        3.6,
+        0.3,
+        0.8
+      ],
+      "placeholder": {
+        "shape": "box",
+        "color": "#c9d1da"
+      },
+      "interactive": true,
+      "label": "Épée courte",
+      "hint": "Clic : la brandir",
+      "nodes": {
+        "sword": "épée entière, lame vers +x local, garde dorée"
+      },
+      "tris": 490,
+      "bytes": 66532,
+      "bbox": [
+        [
+          -0.91,
+          0.02,
+          -0.504
+        ],
+        [
+          2.39,
+          0.26,
+          0.504
+        ]
+      ]
+    },
+    {
+      "id": "cat",
+      "file": "models/cat.glb",
+      "status": "done",
+      "priority": "bonus",
+      "position": [
+        12.8,
+        0,
+        -2.4
+      ],
+      "rotationY": -0.6,
+      "scale": 1,
+      "pivot": "centre, au sol",
+      "footprint": [
+        2,
+        0.9,
+        1.3
+      ],
+      "placeholder": {
+        "shape": "none",
+        "color": "#d9823a"
+      },
+      "interactive": true,
+      "label": "Le chat de la taverne",
+      "hint": "Clic : le caresser",
+      "nodes": {
+        "cat_body": "corps roux tigré, voxel, enroulé",
+        "cat_head": "tête, pivot au cou",
+        "cat_tail": "queue, pivot à la base",
+        "ear_L": "oreille, pivot à la base",
+        "ear_R": "oreille, pivot à la base"
+      },
+      "tris": 1388,
+      "bytes": 179600,
+      "bbox": [
+        [
+          -0.935,
+          0.0,
+          -0.475
+        ],
+        [
+          1.265,
+          0.9,
+          0.705
+        ]
+      ]
+    },
+    {
+      "id": "inkwell",
+      "file": "models/inkwell.glb",
+      "status": "done",
+      "priority": "bonus",
+      "footprint": [
+        0.7,
+        1.5,
+        0.7
+      ],
+      "position": [
+        -2.2,
+        0,
+        -5.4
+      ],
+      "rotationY": 0.3,
+      "scale": 1,
+      "pivot": "centre de la base, au sol",
+      "placeholder": {
+        "shape": "none",
+        "color": "#2b2f4a"
+      },
+      "interactive": false,
+      "label": "Encrier et plume",
+      "nodes": [
+        "inkwell",
+        "quill"
+      ],
+      "notes": "décor ajouté par le lot A (près du grimoire) ; facultatif, le code peut l'ignorer",
+      "tris": 414,
+      "bytes": 33464,
+      "bbox": [
+        [
+          -0.342,
+          0.0,
+          -0.36
+        ],
+        [
+          0.342,
+          1.525,
+          0.36
+        ]
+      ]
+    }
+  ],
+  "backgrounds": [
+    {
+      "id": "bg_far",
+      "file": "bg/taverne_far.webp",
+      "status": "done",
+      "priority": "critical",
+      "size_px": [
+        2560,
+        1280
+      ],
+      "alpha": false,
+      "placement": "plan vertical face à la caméra d'accueil, derrière la table (~z=-19), couvre tout le haut du champ ; le lot B règle taille et distance",
+      "placeholder": {
+        "gradient": [
+          "#1e0f08",
+          "#3a1e0e"
+        ]
+      },
+      "hotspots_uv": {
+        "_note": "[u, v, largeur, hauteur], origine en bas à gauche de l'image",
+        "hearth": [
+          0.068,
+          0.139,
+          0.129,
+          0.22
+        ],
+        "window": [
+          0.72,
+          0.348,
+          0.147,
+          0.328
+        ],
+        "moon": [
+          0.795,
+          0.563,
+          0.034,
+          0.075
+        ],
+        "chandelier": [
+          0.437,
+          0.833,
+          0.168,
+          0.142
+        ],
+        "shelves": [
+          0.379,
+          0.185,
+          0.272,
+          0.438
+        ],
+        "mantel": [
+          0.015,
+          0.354,
+          0.214,
+          0.082
+        ]
+      },
+      "bytes": 53542,
+      "camera": {
+        "eye": [
+          0.0,
+          6.2,
+          13.0
+        ],
+        "target": [
+          0.0,
+          5.9,
+          -14.0
+        ],
+        "hfov_deg": 64,
+        "wall_z": -14.0,
+        "_note": "caméra de rendu de la scène Blender (repère de la scène de décor, pas celui du site)"
+      },
+      "view": {
+        "vTop": 0.56,
+        "_note": "coordonnée v calée en haut de l'écran (lot C) : âtre à gauche et fenêtre à droite visibles au-dessus de la table"
+      }
+    },
+    {
+      "id": "bg_mid",
+      "file": "bg/taverne_mid.webp",
+      "status": "done",
+      "priority": "high",
+      "size_px": [
+        2560,
+        1280
+      ],
+      "alpha": true,
+      "placement": "plan devant bg_far (~z=-15), parallaxe plus marquée",
+      "placeholder": {
+        "gradient": null
+      },
+      "hotspots_uv": {
+        "_note": "[u, v, largeur, hauteur], origine en bas à gauche de l'image",
+        "banner_1": [
+          0.343,
+          0.525,
+          0.09,
+          0.418
+        ],
+        "banner_2": [
+          0.627,
+          0.525,
+          0.09,
+          0.418
+        ],
+        "post": [
+          0.237,
+          0.059,
+          0.035,
+          0.958
+        ],
+        "lantern": [
+          0.302,
+          0.591,
+          0.026,
+          0.058
+        ]
+      },
+      "bytes": 51520,
+      "view": {
+        "vTop": 0.8,
+        "_note": "bas des bannières visible derrière le titre (lot C)"
+      }
+    }
+  ],
+  "ui": [
+    {
+      "id": "parchment",
+      "file": "ui/parchment.webp",
+      "status": "done",
+      "size_px": [
+        1024,
+        1024
+      ],
+      "tileable": true,
+      "usage": "fond des parchemins (CSS background, répété)",
+      "bytes": 73486
+    }
+  ]
+}
