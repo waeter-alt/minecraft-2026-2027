@@ -228,13 +228,8 @@ final class Gothique
             final int x = (int) (e.getKey() >> 32);
             final int z = (int) (long) e.getKey();
             final int t = e.getValue();
-            int lowest = Integer.MAX_VALUE;
-            for (final Direction d : Direction.Plane.HORIZONTAL)
-            {
-                final Integer n = top.get(key(x + d.getStepX(), z + d.getStepZ()));
-                lowest = Math.min(lowest, n == null ? yBase - 1 : n);
-            }
-            for (int y = Math.max(yBase, lowest + 1); y < t; y++)
+            // Solid from the base up, so the spire stands on its tower and floats nowhere
+            for (int y = yBase; y < t; y++)
             {
                 c.set(x, y, z, m.full().get());
             }

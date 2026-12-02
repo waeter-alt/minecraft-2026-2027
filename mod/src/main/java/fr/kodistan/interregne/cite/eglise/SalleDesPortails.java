@@ -139,18 +139,16 @@ final class SalleDesPortails
         final int hallSide = west ? frame + 1 : frame - 1;
         for (final int z : new int[] {jamb, jamb + 4})
         {
-            if (!(z == jamb && jamb > JAMBS[0] && false))
-            {
-                k.set(hallSide, FLOOR + 1, z, Ctx.STONE_WALL.get());
-                k.set(hallSide, FLOOR + 2, z, dungeon ? Blocks.SOUL_LANTERN.defaultBlockState() : Palettes.LANTERNE.get());
-            }
+            k.set(hallSide, FLOOR + 1, z, Ctx.STONE_WALL.get());
+            k.set(hallSide, FLOOR + 2, z, dungeon ? Blocks.SOUL_LANTERN.defaultBlockState() : Palettes.LANTERNE.get());
         }
         final Mat banner = dungeon ? Mat.kit("banniere_imperiale", Blocks.PURPLE_WALL_BANNER) : Mat.kit("banniere_imperiale", Blocks.RED_WALL_BANNER);
-        k.set(hallSide, FLOOR + 8, jamb + 2, banner.facing(toHall));
-        if (k.c.isAir(hallSide, k.y(FLOOR + 8), jamb + 2 + 0))
+        // The gate's wall continues up to the ceiling, the banner hangs on it
+        for (int h = FLOOR + 7; h <= -2; h++)
         {
-            k.set(frame + (west ? 0 : 0), FLOOR + 8, jamb + 2, k.stone(frame, FLOOR + 8, jamb + 2));
+            k.set(frame, h, jamb + 2, k.stone(frame, h, jamb + 2));
         }
+        k.set(hallSide, FLOOR + 8, jamb + 2, banner.facing(toHall));
     }
 
     private void dais()
@@ -200,11 +198,6 @@ final class SalleDesPortails
         {
             Brush.flight(k.c, x, 29, k.y(FLOOR), k.y(0), Direction.SOUTH, Ctx.STONE_STAIRS);
             k.set(x, FLOOR + 1, 28, Blocks.AIR.defaultBlockState());
-        }
-        // Rails along the stair
-        for (int z = 31; z <= 38; z++)
-        {
-            k.set(10, FLOOR + 1 + (z - 29), z, Blocks.AIR.defaultBlockState());
         }
     }
 

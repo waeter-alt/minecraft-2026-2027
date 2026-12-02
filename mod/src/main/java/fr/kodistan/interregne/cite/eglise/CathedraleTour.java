@@ -110,9 +110,9 @@ final class CathedraleTour
             }
         }
         // Gargoyles at the corners of the loft's cornice
-        for (final int x : new int[] {X0 - 1, X1 + 1})
+        for (final int x : new int[] {X0, X1})
         {
-            k.setIfAir(x, CLOCK_ROOM - 1, Z1 + 1, Ctx.STONE_STAIRS.stairs(x < 13 ? Direction.EAST : Direction.WEST, true));
+            k.setIfAir(x, CLOCK_ROOM - 1, Z1 + 1, Ctx.STONE_STAIRS.stairs(Direction.NORTH, true));
         }
     }
 
@@ -219,9 +219,10 @@ final class CathedraleTour
             final Gothique.Wall w = new Gothique.Wall(k.c, false, side == 0 ? X0 : X1, side == 0 ? Direction.WEST : Direction.EAST);
             for (final int u0 : new int[] {28, 34})
             {
-                Gothique.cutOpening(w, u0, 3, k.y(LOFT + 3), k.y(LOFT + 7), 0, 1);
-                Gothique.fillOpening(w, u0, 3, k.y(LOFT + 3), k.y(LOFT + 7), 1, u0 == 28 ? EgliseMats.VITRAIL_ROUGE : EgliseMats.VITRAIL_BLEU);
-                Gothique.archRing(w, u0, 3, k.y(LOFT + 3), k.y(LOFT + 7), 0, 1, Palettes.PIERRE_CHAINE);
+                // Above the roofs of the aisles, which reach h 16 against the shaft
+                Gothique.cutOpening(w, u0, 3, k.y(19), k.y(23), 0, 1);
+                Gothique.fillOpening(w, u0, 3, k.y(19), k.y(23), 1, u0 == 28 ? EgliseMats.VITRAIL_ROUGE : EgliseMats.VITRAIL_BLEU);
+                Gothique.archRing(w, u0, 3, k.y(19), k.y(23), 0, 1, Palettes.PIERRE_CHAINE);
             }
         }
     }
@@ -305,11 +306,6 @@ final class CathedraleTour
         // Clock room to belfry along the east wall, belfry to crown along the west wall
         Brush.flight(k.c, 19, 26, k.y(CLOCK_ROOM), k.y(BELFRY), Direction.SOUTH, Ctx.STONE_STAIRS);
         Brush.flight(k.c, 7, 38, k.y(BELFRY), k.y(CROWN), Direction.NORTH, Ctx.STONE_STAIRS);
-        // Rails at the stair openings so nobody walks into the hole
-        for (int z = 26; z <= 33; z++)
-        {
-            k.setIfAir(8, LOFT + 1, z, Blocks.AIR.defaultBlockState());
-        }
     }
 
     // --- the loft --------------------------------------------------------------------------------------------------------
@@ -390,8 +386,8 @@ final class CathedraleTour
         {
             k.set(b[0], CROWN - 3, b[1], bell);
         }
-        k.chandelier(9, CROWN - 1, 28, 3);
-        k.chandelier(17, CROWN - 1, 36, 3);
+        k.chandelier(9, CROWN, 28, 3);
+        k.chandelier(17, CROWN, 36, 3);
     }
 
     // --- the crown, the lantern and the spire ----------------------------------------------------------------------------------
@@ -437,8 +433,8 @@ final class CathedraleTour
                     }
                 }
             }
-            Gothique.spire(k.c, c[0] + 0.5, c[1] + 0.5, 1.5, k.y(CROWN + 7), 2.4, Palettes.ARDOISE);
-            k.set(c[0], CROWN + 7 + 7, c[1], Blocks.LIGHTNING_ROD.defaultBlockState());
+            final int pinnacleTop = Gothique.spire(k.c, c[0] + 0.5, c[1] + 0.5, 1.5, k.y(CROWN + 7), 2.4, Palettes.ARDOISE);
+            k.c.set(c[0], pinnacleTop + 1, c[1], Blocks.LIGHTNING_ROD.defaultBlockState());
         }
     }
 
@@ -475,9 +471,5 @@ final class CathedraleTour
         final int top = Gothique.spire(k.c, CX, CZ, 5.6, k.y(CROWN + 9), 1.9, Palettes.ARDOISE);
         final Mat vane = Mat.kit("girouette", Blocks.LIGHTNING_ROD);
         k.c.set(13, top + 1, 32, vane.get());
-        if (!k.c.isAir(13, top + 2, 32))
-        {
-            throw new AssertionError();
-        }
     }
 }

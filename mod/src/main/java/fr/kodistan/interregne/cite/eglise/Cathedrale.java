@@ -200,10 +200,9 @@ public final class Cathedrale implements CiteStructure
         final Mat banner = Mat.kit("banniere_imperiale", Blocks.RED_WALL_BANNER);
         for (final int x : new int[] {11, 13, 15})
         {
-            final int z = x == 13 ? 2 : 2;
-            if (!k.c.isAir(x, k.y(8), z - 1))
+            if (!k.c.isAir(x, k.y(8), 1))
             {
-                k.set(x, 8, z, banner.facing(Direction.SOUTH));
+                k.set(x, 8, 2, banner.facing(Direction.SOUTH));
             }
         }
         // Two braziers flanking the platform
@@ -332,7 +331,6 @@ public final class Cathedrale implements CiteStructure
             final int inner0 = side == 0 ? 2 : 22;
             final int inner1 = side == 0 ? 4 : 24;
             final Direction climb = side == 0 ? Direction.EAST : Direction.WEST;
-            final Direction out = side == 0 ? Direction.WEST : Direction.EAST;
             final int edge = side == 0 ? 0 : 26;
             for (int z = 9; z <= 40; z++)
             {
@@ -423,10 +421,6 @@ public final class Cathedrale implements CiteStructure
                 k.set(edge, 1, z + 1, Brush.flower(k.seed + 1, edge, 1, z + 1));
                 k.set(edge, 1, z + 2, Palettes.HAIE.get());
                 k.set(edge, 0, z + 2, Blocks.DIRT.defaultBlockState());
-            }
-            if (out == null)
-            {
-                throw new AssertionError();
             }
         }
     }
@@ -520,30 +514,30 @@ public final class Cathedrale implements CiteStructure
 
     private static void perron(final Ctx k)
     {
-        final int low = Math.min(k.site.ground(13, 43), k.g);
-        // Three rows of steps down from the doorstep, one block each, as low as the ground in front goes
+        final int low = Math.min(k.site.ground(13, 44), k.g);
+        // Three rows of steps down from the doorstep, one block each, as low as the ground in front goes; the paving
+        // above them is taken away so the way really goes down
         for (int z = 41; z <= 43; z++)
         {
             final int level = Math.max(low, k.g - (z - 40));
+            final int hl = level - k.g;
             for (int x = 8; x <= 18; x++)
             {
-                for (int y = low - 2; y < k.y(level - k.g); y++)
+                for (int h = low - k.g - 2; h < hl; h++)
                 {
-                    if (y >= low - 2)
-                    {
-                        k.c.set(x, y, z, k.stone(x, y - k.g, z));
-                    }
+                    k.set(x, h, z, k.stone(x, h, z));
                 }
-                k.c.set(x, k.y(level - k.g), z, Ctx.STONE_STAIRS.stairs(Direction.NORTH, false));
-            }
-            if (level == k.g - (z - 40) && z <= 41)
-            {
-                // Cheek walls with a lantern post at each end of the steps
-                for (final int x : new int[] {7, 19})
+                for (int h = hl + 1; h <= 0; h++)
                 {
-                    k.c.set(x, k.y(level - k.g), z, Ctx.STONE_WALL.get());
+                    k.set(x, h, z, Blocks.AIR.defaultBlockState());
                 }
+                k.set(x, hl, z, Ctx.STONE_STAIRS.stairs(Direction.NORTH, false));
             }
+        }
+        // A low wall along the edge of the forecourt on either side of the steps
+        for (final int x : new int[] {4, 5, 6, 20, 21, 22})
+        {
+            k.set(x, 1, 43, Ctx.STONE_WALL.get());
         }
         for (final int x : new int[] {7, 19})
         {
@@ -642,7 +636,7 @@ public final class Cathedrale implements CiteStructure
                 for (int dh = -1; dh <= 3; dh++)
                 {
                     final double d = Math.hypot(Math.hypot(dx, dz), dh * 1.3);
-                    if (d <= 3.0 && Brush.noise(k.seed + 5, x + dx, dh, z + dz) < 0.9 && k.c.isAir(x + dx, k.y(height + dh), z + dz))
+                    if (d <= 3.0 && k.c.isAir(x + dx, k.y(height + dh), z + dz))
                     {
                         k.set(x + dx, height + dh, z + dz, leaves);
                     }
