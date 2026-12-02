@@ -26,6 +26,10 @@ abstract class GameScreen extends PageScreen
 
     protected long purse()
     {
+        if (fr.kodistan.interregne.client.dev.DevOverrides.purse != null)
+        {
+            return fr.kodistan.interregne.client.dev.DevOverrides.purse;
+        }
         return minecraft == null || minecraft.player == null ? 0 : Wallet.value(new PlayerMainInvWrapper(minecraft.player.getInventory()));
     }
 

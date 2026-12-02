@@ -165,11 +165,20 @@ public final class UiScenarios
                         {
                             targets.add(new Target("boutique-" + state, () -> fr.kodistan.interregne.client.cite.ShopScreen.openForUiShot(state.equals("revente"))));
                         }
+                        // Same shop with a full purse: green buttons and the "Acheté" line, the state players actually see
+                        targets.add(new Target("boutique-achat-riche", () -> {
+                            DevOverrides.purse = 500_000L;
+                            fr.kodistan.interregne.client.cite.ShopScreen.openForUiShot(false);
+                        }));
                     }
                     else
                     {
                         // boutique:armurier -> the real catalogue, "Tout" then its second category, then its buy-back tab
                         targets.add(new Target("boutique-" + arg, () -> fr.kodistan.interregne.client.cite.ShopScreen.openForUiShot(arg, -1, false)));
+                        targets.add(new Target("boutique-" + arg + "-riche", () -> {
+                            DevOverrides.purse = 500_000L;
+                            fr.kodistan.interregne.client.cite.ShopScreen.openForUiShot(arg, -1, false);
+                        }));
                         targets.add(new Target("boutique-" + arg + "-categorie", () -> fr.kodistan.interregne.client.cite.ShopScreen.openForUiShot(arg, 1, false)));
                         targets.add(new Target("boutique-" + arg + "-revente", () -> fr.kodistan.interregne.client.cite.ShopScreen.openForUiShot(arg, -1, true)));
                     }
@@ -181,6 +190,10 @@ public final class UiScenarios
                     for (final String state : new String[] {"hdv-achat", "hdv-vente", "forge", "ecuries"})
                     {
                         targets.add(new Target("services-" + state, () -> fr.kodistan.interregne.client.cite.ServiceScreen.openForUiShot(state)));
+                        targets.add(new Target("services-" + state + "-riche", () -> {
+                            DevOverrides.purse = 500_000L;
+                            fr.kodistan.interregne.client.cite.ServiceScreen.openForUiShot(state);
+                        }));
                     }
                 }
                 case "casino" -> {

@@ -86,7 +86,7 @@ public final class ServiceScreen extends PageScreen
         return new ServiceStatePayload(-1, "commissaire_priseur", "Commissaire-priseur", List.of(
           new Row(1, new ItemStack(Items.DIAMOND), "Diamant", "En stock : 6", 32, true, "", none, 0),
           new Row(2, new ItemStack(Items.IRON_INGOT), "Lingot de fer", "En stock : 140", 4, true, "", none, 0),
-          new Row(3, new ItemStack(Items.CLOCK), "Horloge", "En stock : 1", 72, true, "", none, 0),
+          new Row(3, new ItemStack(Items.AMETHYST_SHARD), "Éclat d'améthyste", "En stock : 1", 72, true, "", none, 0),
           new Row(4, new ItemStack(Items.ENCHANTED_GOLDEN_APPLE), "Pomme d'or enchantée", "En stock : 2", 400, true, "", none, 0)),
           List.of(
             new Row(0, new ItemStack(Items.WHEAT, 48), "48 × Blé", "1 la pièce", 48, true, "", none, 0),
@@ -108,6 +108,10 @@ public final class ServiceScreen extends PageScreen
 
     private long purse()
     {
+        if (fr.kodistan.interregne.client.dev.DevOverrides.purse != null)
+        {
+            return fr.kodistan.interregne.client.dev.DevOverrides.purse;
+        }
         return minecraft == null || minecraft.player == null ? 0 : Wallet.value(new PlayerMainInvWrapper(minecraft.player.getInventory()));
     }
 
