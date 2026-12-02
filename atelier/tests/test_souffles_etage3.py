@@ -4,11 +4,15 @@ parcours controle sur les blocs poses (la cle du Nid ouvre la porte ; aucun racc
 simule depuis la fenetre jusqu'a la plateforme 11, sans lancer le jeu.
     cd atelier/tests && ../../../../minecraft-2026-2027/test-local/venv/Scripts/python.exe -m unittest test_souffles_etage3
 """
+import json
 import math
 import re
 import sys
 import unittest
+from collections import deque
 from pathlib import Path
+
+from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -138,9 +142,7 @@ class TestSanctuaire(unittest.TestCase):
         self.assertEqual((x1 - x0 + 1, z1 - e3.SANCTUAIRE[2] + 1), (31, 28))
 
     def test_le_nid_et_son_coffre_et_la_porte_du_couloir(self):
-        self.assertEqual(nom(e3.COFFRE_NID_SALLE), "minecraft:chest")
-        self.assertTrue(any(nom((e3.COFFRE_NID_SALLE[0] + dx, e3.PIEDS3, e3.COFFRE_NID_SALLE[2] + dz)) == "minecraft:hay_block"
-                            for dx in range(-6, 7) for dz in range(-6, 7)))
+        self.assertEqual(nom(e3.COFFRE_NID_SALLE), "minecraft:chest")                              # (le nid : TestLeNidDuSanctuaire)
         x0, x1, z0, z1 = e3.SANCTUAIRE
         for x in range(e3.SORTIE_X[0], e3.SORTIE_X[1] + 1):
             for y in range(e3.PIEDS3, e3.PIEDS3 + 3):
@@ -491,6 +493,126 @@ class TestLogiqueEtage3(unittest.TestCase):
         for corps, etape in ((lignes("souffles_porte_nid"), 11), (lignes("souffles_aire_atteinte"), 12), (lignes("souffles_bourrasque_vaincue"), 13),
                              (lignes("souffles_sanctuaire_atteint"), 14), (lignes("souffles_paravoile_donne"), 15), (lignes("souffles_envol_atteint"), 16)):
             self.assertTrue(any(f"scoreboard players set #etape souffles {etape}" in l for l in corps), etape)
+
+
+MOD = Path(__file__).resolve().parent.parent / "donjon/arene/src/main/resources"
+PASSE = ("minecraft:air", "minecraft:light", "minecraft:cobweb", "minecraft:white_carpet")                  # ce qu'un joueur traverse
+
+
+class TestLeBlocNidBrindilles(unittest.TestCase):
+    def test_le_bloc_nid_brindilles_a_tous_ses_fichiers(self):
+        etat = json.loads((MOD / "assets/donjon/blockstates/nid_brindilles.json").read_text(encoding="utf-8"))
+        variantes = etat["variants"][""]
+        self.assertEqual([(v["model"], v.get("y", 0)) for v in variantes],                           # deux touffes, tournees : comme les parterres
+                         [("donjon:block/souffles/nid_brindilles_a", 0), ("donjon:block/souffles/nid_brindilles_b", 90),
+                          ("donjon:block/souffles/nid_brindilles_a", 180), ("donjon:block/souffles/nid_brindilles_b", 270)])
+        for v in "ab":
+            modele = json.loads((MOD / f"assets/donjon/models/block/souffles/nid_brindilles_{v}.json").read_text(encoding="utf-8"))
+            self.assertGreaterEqual(len(modele["elements"]), 7, v)                                       # le coeur et les bouts de branches
+            for e in modele["elements"]:
+                self.assertTrue(all(-16 <= c <= 32 for c in (*e["from"], *e["to"])), (v, e["name"]))
+        objet = json.loads((MOD / "assets/donjon/models/item/nid_brindilles.json").read_text(encoding="utf-8"))
+        self.assertEqual(objet["parent"], "donjon:block/souffles/nid_brindilles_a_objet")
+        self.assertTrue((MOD / "assets/donjon/models/block/souffles/nid_brindilles_a_objet.json").exists())
+        butin = json.loads((MOD / "data/donjon/loot_table/blocks/nid_brindilles.json").read_text(encoding="utf-8"))
+        self.assertEqual(butin["pools"][0]["entries"][0]["name"], "donjon:nid_brindilles")
+        for langue, nom_ in (("fr_fr", "Nid de brindilles"), ("en_us", "Twig Nest")):
+            textes = json.loads((MOD / f"assets/donjon/lang/{langue}.json").read_text(encoding="utf-8"))
+            self.assertEqual(textes["block.donjon.nid_brindilles"], nom_)
+        for t in ("nid_brindilles", "nid_branche"):
+            with Image.open(MOD / f"assets/donjon/textures/block/souffles/{t}.png") as img:
+                self.assertEqual(img.size, (16, 16), t)
+
+    def test_le_bloc_est_inscrit_dans_le_mod_et_la_version_est_4_15_0(self):
+        java = (MOD.parent / "java/fr/atelier/grappin/IlesBlocs.java").read_text(encoding="utf-8")
+        self.assertIn('inscrire("nid_brindilles"', java)
+        propres = (MOD.parent.parent.parent / "gradle.properties").read_text(encoding="utf-8")
+        self.assertIn("mod_version=4.15.0", propres)
+
+
+class TestLeNidDuSanctuaire(unittest.TestCase):
+    def test_le_nid_est_de_brindilles_et_il_n_y_a_plus_de_foin(self):
+        x0, x1, z0, z1 = e3.SANCTUAIRE
+        cx, cz = e3.NID_CENTRE
+        autour = [nom((cx + dx, y, cz + dz)) for dx in range(-6, 7) for dz in range(-6, 7) for y in (e3.E3 + 1, e3.E3 + 2)]
+        self.assertGreaterEqual(autour.count(e3.NID), 25)
+        foin = [p for p, b in BLOCS.items() if b[0] == "minecraft:hay_block" and x0 <= p[0] <= x1 and z0 <= p[2] <= z1 and e3.E3 <= p[1] <= e3.E3 + 6]
+        self.assertEqual(foin, [])
+
+    def test_le_nid_s_atteint_a_pied_jusqu_au_coffre(self):
+        """Marche depuis le couloir, sans grappin ni voile : cases a 4 voisins, une marche de 1 bloc au plus, deux blocs de vide au-dessus
+        des pieds. Le jeu donne la paravoile a 2,5 blocs du coffre : on doit y arriver (2,0 au plus)."""
+        x0, x1, z0, z1 = e3.SANCTUAIRE
+
+        def sol(x, z):
+            for y in range(e3.E3 + 4, e3.E3 - 1, -1):
+                if nom((x, y, z)) not in PASSE and nom((x, y + 1, z)) in PASSE and nom((x, y + 2, z)) in PASSE:
+                    return y + 1
+            return None
+
+        depart = (-30, 8)
+        self.assertEqual(sol(*depart), e3.PIEDS3)
+        vu, file = {depart: e3.PIEDS3}, deque([depart])
+        while file:
+            x, z = file.popleft()
+            for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                n = (x + dx, z + dz)
+                if n in vu or not (x0 + 1 <= n[0] <= x1 - 1 and z0 + 1 <= n[1] <= z1 - 1):
+                    continue
+                h = sol(*n)
+                if h is not None and -3 <= h - vu[(x, z)] <= 1:
+                    vu[n] = h
+                    file.append(n)
+        cx, cz = e3.COFFRE_NID_SALLE[0] + 0.5, e3.COFFRE_NID_SALLE[2] + 0.5
+        proche = min(math.hypot(x + 0.5 - cx, z + 0.5 - cz) for x, z in vu)
+        self.assertLessEqual(proche, 2.0, proche)
+
+    def test_le_bord_est_bas_du_cote_de_l_arrivee_et_monte_a_trois_blocs_derriere_le_coffre(self):
+        cx, cz = e3.NID_CENTRE
+        hauts, haut_arrivee, trois = [], [], []
+        for x in range(cx - 7, cx + 8):
+            for z in range(cz - 7, cz + 8):
+                r = math.hypot(x - cx, z - cz)
+                if 3.5 <= r <= 5.2:
+                    hauteur = sum(nom((x, y, z)) == e3.NID for y in range(e3.E3 + 1, e3.E3 + 5))
+                    angle = abs(math.degrees(math.atan2(z - cz, x - cx)))
+                    (haut_arrivee if angle <= 40 else hauts).append(hauteur)
+                    if hauteur == 3:
+                        trois.append(angle)
+        self.assertTrue(haut_arrivee)
+        self.assertLessEqual(max(haut_arrivee), 1)                                                   # un saut suffit pour entrer
+        self.assertEqual(max(hauts), 3)                                                              # et le fond du nid a ses hauts bords...
+        self.assertTrue(all(a > 100 for a in trois), trois)                                          # ...derriere le coffre : la camera passe a l'est
+
+
+class TestLAireHabillee(unittest.TestCase):
+    AIRE = INFOS["etage3"]["aire"]
+
+    def _nids(self, y0, y1):
+        return [p for p, b in BLOCS.items() if b[0] == e3.NID and y0 <= p[1] <= y1]
+
+    def test_un_nid_au_pied_de_chaque_mat_des_brindilles_au_pied_de_la_ceinture_et_des_couronnes_de_piliers(self):
+        for mx, mz in e3.MATS:
+            for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                self.assertEqual(nom((mx + dx, e3.E3 + 1, mz + dz)), e3.NID, (mx, mz, dx, dz))
+            self.assertEqual(nom((mx, e3.E3 + 1, mz)), "minecraft:stripped_oak_log")
+        cx, cz = e3.AIRE_C
+        pied = [p for p in self._nids(e3.E3 + 1, e3.E3 + 1) if e3.AIRE_R - 3 <= math.hypot(p[0] - cx, p[2] - cz) <= e3.AIRE_R - 1]
+        self.assertGreaterEqual(len(pied), 20)
+        couronnes = {(p[0], p[2]) for p in self._nids(e3.E3 + 9, e3.E3 + 9)}
+        self.assertGreaterEqual(len(couronnes), 5)                       # un pilier sur trois des 15 que les herses n'ont pas touches
+
+    def test_aucun_nid_ne_barre_les_herses_ni_ne_noie_le_bassin_et_les_ancrages_sont_intacts(self):
+        for herse in (self.AIRE["entree"], self.AIRE["sortie"]):
+            hx = sum(c[0] for c in herse) / len(herse)
+            hz = sum(c[2] for c in herse) / len(herse)
+            for p in self._nids(e3.E3 + 1, e3.E3 + 4):                   # le mat nord-ouest est a 3,7 de la herse de sortie : trois cases libres devant
+                self.assertGreaterEqual(max(abs(p[0] - hx), abs(p[2] - hz)), 3, p)
+        bx0, bx1, bz0, bz1 = e3.BASSIN
+        for p in self._nids(e3.BASSIN_FOND, e3.E3 + 2):
+            self.assertFalse(bx0 <= p[0] <= bx1 and bz0 <= p[2] <= bz1, p)
+        for ancre in self.AIRE["ancres_mats"]:
+            self.assertEqual(nom(tuple(ancre)), "minecraft:lightning_rod", ancre)
 
 
 if __name__ == "__main__":

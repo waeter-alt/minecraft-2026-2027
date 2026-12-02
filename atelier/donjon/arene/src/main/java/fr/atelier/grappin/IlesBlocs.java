@@ -96,6 +96,9 @@ public final class IlesBlocs {
         inscrire("anneau_traction", () -> new AnneauTraction(mecanisme(MapColor.COLOR_BLUE, SoundType.CHAIN)));
         inscrire("deflecteur", () -> new Deflecteur(mecanisme(MapColor.COLOR_ORANGE, SoundType.COPPER)));
         inscrire("rotor_vent", () -> new RotorVent(mecanisme(MapColor.WOOD, SoundType.WOOD)));
+        // la version 4.15.0 : le nid de brindilles, un cube plein qu'on casse a la main (le Sanctuaire du Nid et l'Aire de la Bourrasque)
+        inscrire("nid_brindilles", () -> new Block(BlockBehaviour.Properties.of().mapColor(MapColor.WOOD).strength(0.5F)
+                .sound(SoundType.MANGROVE_ROOTS)));
     }
 
     /** Charge la classe (donc les inscriptions ci-dessus) avant que les registres du mod soient branches. */

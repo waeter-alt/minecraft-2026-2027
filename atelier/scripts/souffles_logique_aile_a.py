@@ -8,7 +8,7 @@ solution, rien dans le chat.
 construire(infos, txt, pos) rend {"f", "tick", "reset", "scenes", "charger"} comme souffles_logique_e1, _e2 et _e3.
 
 Ecart avec le dossier de conception : les lampes sont de simples blocs de Minecraft (un verre teinte devant un fond), pas le bloc `lampe_penne`
-du mod : l'aile A ne change pas le jar du mod. Le bloc du mod pourra les remplacer plus tard (jar 4.15.0, avec l'accord de Duncan).
+du mod : l'aile A ne change pas le jar du mod. Le bloc du mod pourra les remplacer plus tard (jar 4.16.0 : le 4.15.0 est le nid de brindilles ; avec l'accord de Duncan).
 """
 COMPTEURS = ("droite", "cuivre", "salle12", "perch12", "travb", "perch13", "pennea")
 FANTOME = '{PersistenceRequired:1b,Tags:["souffles_mob","souffles_fantome"]}'

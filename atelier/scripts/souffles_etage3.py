@@ -48,6 +48,8 @@ COFFRE_NID_SALLE = (-45, PIEDS3, 0)
 PLATEFORME_11 = (11, 21, -3, 5)                             # le balcon de l'etage 2 (y 54) : on y atterrit 12 blocs plus bas
 ESCALE = (-20, 56, 0)                                       # les lanternes de la plateforme du premier envol
 PERCHE_NID = (-34.5, PIEDS3, 0.5, 270)
+NID = "donjon:nid_brindilles"                               # le bloc du nid (mod 4.15.0)
+NID_CENTRE = ((SANCTUAIRE[0] + SANCTUAIRE[1]) // 2 - 3, 0)  # le nid du Sanctuaire : au milieu de la salle, un peu vers l'ouest ; le coffre est a son bord ouest
 
 
 def _lumiere(b, p):
@@ -156,9 +158,7 @@ def _aire(b):
         for y in range(E3 + 1, E3 + 1 + HAUT_MAT):
             b[(mx, y, mz)] = S("stripped_oak_log", axis="y")
         b[(mx, E3 + 1 + HAUT_MAT, mz)] = S("lightning_rod", facing="up", powered=False, waterlogged=False)   # l'ancrage vient avec le combat
-        for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            b[(mx + dx, E3 + 1, mz + dz)] = S("donjon:pierre_blonde")
-        _lumiere(b, (mx + 1, E3 + HAUT_MAT - 1, mz))
+        _lumiere(b, (mx + 1, E3 + HAUT_MAT - 1, mz))                                    # (le nid au pied du mat : _habiller_l_aire)
     for x in range(cx - 14, cx + 15, 6):                                                # des fleurs, des lumieres a hauteur d'homme
         for z in range(cz - 14, cz + 15, 6):
             if _dans_l_aire(x, z, -3) and not (bx0 - 1 <= x <= bx1 + 1 and bz0 - 1 <= z <= bz1 + 1):
@@ -191,6 +191,41 @@ def _portes_de_l_aire(b):
     return entree, sortie
 
 
+def _habiller_l_aire(b, entree, sortie):
+    """Les nids de l'Aire : un nid au pied de chaque mat, des tas de brindilles au pied de la ceinture, un petit nid au sommet d'un pilier sur
+    trois. Rien a moins de 5 cases du centre d'une herse (on y passe, on s'y bat), ni dans le bassin, ni sur un ancrage."""
+    cx, cz = AIRE_C
+    portes = [(sum(c[0] for c in h) / len(h), sum(c[2] for c in h) / len(h)) for h in (entree, sortie)]
+
+    def loin_des_portes(x, z):
+        return all(max(abs(x - hx), abs(z - hz)) >= 5 for hx, hz in portes)
+
+    for mx, mz in MATS:                                                                 # au pied du mat : huit cases autour, certaines a deux de haut
+        for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            b[(mx + dx, E3 + 1, mz + dz)] = S(NID)
+            if h01(mx + dx, 0, mz + dz, 434) < 0.5:
+                b[(mx + dx, E3 + 2, mz + dz)] = S(NID)
+        for dx, dz in ((1, 1), (1, -1), (-1, 1), (-1, -1)):
+            b[(mx + dx, E3 + 1, mz + dz)] = S(NID)
+    for k in range(72):                                                                 # au pied de la ceinture : des tas d'un bloc
+        a = 2 * math.pi * k / 72
+        x, z = round(cx + (AIRE_R - 2.2) * math.cos(a)), round(cz + (AIRE_R - 2.2) * math.sin(a))
+        if loin_des_portes(x, z) and h01(x, k, z, 435) < 0.55 and (x, E3 + 1, z) not in b:
+            b[(x, E3 + 1, z)] = S(NID)
+    piliers = []                                                                        # les piliers que les herses n'ont pas retires
+    for k in range(18):
+        a = 2 * math.pi * k / 18
+        px, pz = round(cx + (AIRE_R - 1) * math.cos(a)), round(cz + (AIRE_R - 1) * math.sin(a))
+        if loin_des_portes(px, pz) and b.get((px, E3 + 8, pz), ("",))[0] == "donjon:pierre_blonde":
+            piliers.append((px, pz))
+    for px, pz in piliers[::3]:                                                         # la couronne : huit blocs autour du chapeau, un dessus
+        for dx in (-1, 0, 1):
+            for dz in (-1, 0, 1):
+                if (dx, dz) != (0, 0):
+                    b[(px + dx, E3 + 8, pz + dz)] = S(NID)
+        b[(px, E3 + 9, pz)] = S(NID)
+
+
 def _couloir(b, sortie):
     z0, z1 = COULOIR_Z
     z_porte = sortie[0][2]
@@ -210,6 +245,37 @@ def _couloir(b, sortie):
 
 
 # ------------------------------------------------------------------------------------------------ le Sanctuaire
+def _hauteur_du_bord(x, z, cx, cz):
+    """La hauteur (0 a 3) du bord du nid en (x, z). Du cote de l'arrivee (l'est, a 40 degres pres : en face du coffre) il ne monte qu'a 1 bloc :
+    on y saute, on entre. Ailleurs il monte vers l'exterieur, a hauteur tiree au hasard (le meme tirage a chaque generation). Il n'atteint 3
+    que derriere le coffre (a l'ouest) : la camera de la cinematique de la paravoile part du coffre vers l'est-sud-est, a 69 de haut, et
+    ne doit traverser aucun bloc."""
+    r = math.hypot(x - cx, z - cz)
+    if not 3.5 <= r <= 5.2:
+        return 0
+    angle = abs(math.degrees(math.atan2(z - cz, x - cx)))
+    if angle <= 40:
+        return 1
+    haut = (2 if r > 4.4 else 1) + (h01(x, 0, z, 432) < 0.4)
+    return min(haut, 3 if angle > 100 else 2)
+
+
+def _nid_du_sanctuaire(b, cx, cz):
+    """Une cuvette de brindilles autour d'un lit de laine ; quelques tas isolés autour, jamais du cote de l'arrivee."""
+    for x in range(cx - 7, cx + 8):
+        for z in range(cz - 7, cz + 8):
+            r = math.hypot(x - cx, z - cz)
+            if r < 3.5:
+                b[(x, E3, z)] = S("white_wool")
+                if h01(x, 0, z, 431) < 0.35:
+                    b[(x, E3 + 1, z)] = S("white_carpet")
+                continue
+            for k in range(_hauteur_du_bord(x, z, cx, cz)):
+                b[(x, E3 + 1 + k, z)] = S(NID)
+            if 5.2 < r <= 6.4 and abs(math.degrees(math.atan2(z - cz, x - cx))) > 50 and h01(x, 1, z, 433) < 0.1:
+                b[(x, E3 + 1, z)] = S(NID)
+
+
 def _sanctuaire(b, puits_blocs):
     x0, x1, z0, z1 = SANCTUAIRE
     for x in range(x0, x1 + 1):
@@ -243,18 +309,8 @@ def _sanctuaire(b, puits_blocs):
     for x in range(x1 - 1, x1 + 1):
         for z in range(f0 - 1, f1 + 2):
             b[(x, E3 + 12, z)] = S("donjon:pierre_blonde")                              # le linteau
-    cx, cz = (x0 + x1) // 2 - 3, 0                                                       # le nid : un anneau de foin, de la laine, un coffre
-    for x in range(cx - 5, cx + 6):
-        for z in range(cz - 5, cz + 6):
-            r = math.hypot(x - cx, z - cz)
-            if 3.5 <= r <= 5.2:
-                b[(x, E3 + 1, z)] = S("hay_block", axis="y")
-                if r > 4.4:
-                    b[(x, E3 + 2, z)] = S("hay_block", axis="y")
-            elif r < 3.5:
-                b[(x, E3, z)] = S("white_wool")
-                if h01(x, 0, z, 431) < 0.35:
-                    b[(x, E3 + 1, z)] = S("white_carpet")
+    cx, cz = NID_CENTRE
+    _nid_du_sanctuaire(b, cx, cz)                                                        # le nid : des brindilles, un lit de laine, un coffre
     for k, (dx, dz) in enumerate(((-5, -6), (5, -6), (-5, 6), (5, 6), (0, -8), (0, 8))):    # des toiles aux angles
         b[(cx + dx, E3 + 1 + k % 2, cz + dz)] = S("cobweb")
     b[COFFRE_NID_SALLE] = S("chest", facing="east", type="single", waterlogged=False)
@@ -282,6 +338,7 @@ def construire(puits_blocs, infos):
     sf = _galerie(b)
     _aire(b)
     entree, sortie = _portes_de_l_aire(b)
+    _habiller_l_aire(b, entree, sortie)
     _couloir(b, sortie)
     _sanctuaire(b, puits_blocs)
     _plateforme_11(b)

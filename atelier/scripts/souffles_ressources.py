@@ -27,6 +27,7 @@ NOMS = {
     "soufflet": ("Grand soufflet", "Great Bellows"), "tuyau_orgue": ("Tuyaux d'orgue", "Organ Pipes"),
     "bouton_carillon": ("Bouton-carillon", "Chime Button"), "anneau_traction": ("Anneau de traction", "Traction Ring"),
     "deflecteur": ("Déflecteur", "Deflector"), "rotor_vent": ("Rotor à vent", "Wind Rotor"),
+    "nid_brindilles": ("Nid de brindilles", "Twig Nest"),
 }
 OBJETS = {"cle_etain": ("Clé d'étain", "Tin Key"), "cle_nid": ("Clé du Nid", "Nest Key")}    # objets sans bloc : modele plat, texture 16 x 16
 # les blocs invisibles, sans objet ni butin : {nom: ((fr, en), blockstate)}
@@ -35,7 +36,7 @@ INVISIBLES = {"courant_pertuis": (("Courant du pertuis", "Sluice Current"),
 OBJET = {"arc_blond": "arc_blond_gauche", "garde_corps": "garde_corps_objet", "manche_a_air": "manche_a_air_demi_objet",
          "levier_girouette": "levier_girouette_gauche_objet", "roue_aubes": "roue_aubes_arret_objet", "soufflet": "soufflet_gonfle_objet",
          "tuyau_orgue": "tuyau_orgue_muet_objet", "bouton_carillon": "bouton_carillon_repos", "anneau_traction": "anneau_traction_repos_objet",
-         "deflecteur": "deflecteur_objet", "rotor_vent": "rotor_vent_arret_objet"}
+         "deflecteur": "deflecteur_objet", "rotor_vent": "rotor_vent_arret_objet", "nid_brindilles": "nid_brindilles_a_objet"}
 PIOCHE = ("pierre_blonde", "colonne_blonde", "arc_blond", "margelle_blanche", "carreaux_bassin", "enduit_ciel", "dalle_lumineuse",
           "plafond_lames", "coeur_bleu")
 
@@ -69,6 +70,7 @@ def blockstates():
         e[f"parterre_{c}"] = {"variants": {"": [m(f"parterre_{c}_{'ab'[i % 2]}", y=90 * i) for i in range(4)]}}
     for n in PENDANTS:
         e[n] = {"variants": {"": [m(n), m(n, y=90)]}}
+    e["nid_brindilles"] = {"variants": {"": [m(f"nid_brindilles_{'ab'[i % 2]}", y=90 * i) for i in range(4)]}}      # deux touffes, tournees au hasard
     e["manche_a_air"] = {"variants": {f"facing={f},force={force}": m(f"manche_a_air_{etat}", y=90 * (i - 1))
                                       for i, f in enumerate(FACADES) for force, etat in enumerate(("molle", "demi", "tendue"))}}
     # comme le levier du jeu : au sol, au mur, au plafond

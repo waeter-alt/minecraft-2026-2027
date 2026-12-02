@@ -31,6 +31,9 @@ done
 for m in cerisier_grappe lierre_rideau racines_pendantes; do
     "$PY" "$E" "$S/$m.bbmodel" $O --plante
 done
+# Le nid de brindilles (4.15.0) : ses branches debordent du cube, l'objet en main prend la version reduite
+"$PY" "$E" "$S/nid_brindilles_a.bbmodel" $O --objet
+"$PY" "$E" "$S/nid_brindilles_b.bbmodel" $O
 "$PY" "$E" "$S/manche_a_air_molle.bbmodel" $O
 "$PY" "$E" "$S/manche_a_air_demi.bbmodel" $O --objet
 "$PY" "$E" "$S/manche_a_air_tendue.bbmodel" $O

@@ -386,13 +386,44 @@ def email_bleu():
     return img
 
 
+def nid_brindilles():
+    """Des brindilles enchevetrees : une vingtaine de brins bruns de trois pixels de large (le dessus clair, le corps, l'ombre), surtout
+    couches, quelques-uns debout, tous un peu de travers, poses les uns sur les autres sur un fond sombre ; un peu de paille. La texture
+    se raccorde d'un bord a l'autre."""
+    r = random.Random(130)
+    img = image(rgb("#3a2813"))
+    tons = (("#a37a42", "#7a5630", "#4f361b"), ("#8f6a38", "#6a4a26", "#44301a"), ("#b08850", "#85602f", "#5a3d1e"))
+    paille = ("#e0c57a", "#c3a55a", "#93793f")
+    for _ in range(21):
+        x, y = r.uniform(0, 16), r.uniform(0, 16)
+        angle = math.radians(r.choice((0, 0, 0, 0, 90)) + r.uniform(-25, 25))
+        brin = paille if r.random() < 0.12 else r.choice(tons)
+        debout = abs(math.sin(angle)) > abs(math.cos(angle))
+        for k in range(r.randint(9, 16)):
+            px, py = round(x + k * math.cos(angle)), round(y + k * math.sin(angle))
+            for e in range(3):                                                                  # le dessus du brin, son corps, son ombre
+                point(img, (px + (e if debout else 0)) % 16, (py + (0 if debout else e)) % 16, rgb(brin[e]))
+    return img
+
+
+def nid_branche():
+    """L'ecorce d'un bout de branche qui depasse du nid : plus sombre que le tressage."""
+    r = random.Random(131)
+    img = image()
+    for y in range(16):
+        for x in range(16):
+            point(img, x, y, rgb(r.choices(["#4a3320", "#5f4426", "#7a5a32", "#a47f4c"], [4, 4, 3, 1])[0]))
+    return img
+
+
 def textures():
     t = {"pierre_blonde": pierre_blonde(), "colonne_cote": colonne_cote(), "colonne_bout": colonne_bout(), "pierre_blanche": pierre_blanche(),
          "carreaux_bassin": carreaux_bassin(), "enduit_ciel": enduit_ciel(), "lum_dalle": dalle_lumineuse(), "plafond_lames": plafond_lames(),
          "nuage": nuage(), "lum_coeur": lum_coeur(), "verre_corps": verre(), "main_courante": main_courante(),
          "toile_corail": toile("#e8798c", "#d4637a", "#f6a4b2", 113), "toile_blanche": toile("#f6f1e8", "#e6dfd2", "#d8cfbe", 114),
          "bois": bois(), "cerisier": cerisier(), "lierre": lierre(), "racines": racines(), "cuir": cuir(),
-         "toile_bleue": toile("#3468aa", "#2a5692", "#78b4e6", 117), "email_bleu": email_bleu()}
+         "toile_bleue": toile("#3468aa", "#2a5692", "#78b4e6", 117), "email_bleu": email_bleu(),
+         "nid_brindilles": nid_brindilles(), "nid_branche": nid_branche()}
     for i, (nom, (verts, fleurs)) in enumerate(PARTERRES.items()):
         t[f"massif_{nom}"] = massif(120 + i, verts, fleurs, 5)
         t[f"corolles_{nom}"] = corolles(fleurs)
@@ -684,6 +715,24 @@ def rotor_vent(etat):
     return m
 
 
+def nid(version):
+    """Le nid de brindilles : un cube plein et des bouts de branches qui en depassent de 1 a 3 px. `a` et `b` n'ont pas les memes branches
+    (tirees une fois, a la generation) ; le jeu prend l'une des deux au hasard et la tourne. La collision et le contour restent ceux d'un cube."""
+    r = random.Random(f"nid{version}")
+    m = Modele(f"nid_brindilles_{version}").cube("coeur", (0, 0, 0), (16, 16, 16), "nid_brindilles")
+    for i in range(7 if version == "a" else 9):
+        lieu, long = ("up", "east", "west", "north", "south")[i % 5], r.choice((1.5, 2, 2.5, 3))
+        u, v = r.randint(1, 14), r.randint(2, 13)
+        de, a = {"up": ((u, 15, v), (u + 1, 16 + long, v + 1)), "east": ((15, v, u), (16 + long, v + 1, u + 1)),
+                 "west": ((-long, v, u), (1, v + 1, u + 1)), "north": ((u, v, -long), (u + 1, v + 1, 1)),
+                 "south": ((u, v, 15), (u + 1, v + 1, 16 + long))}[lieu]
+        if lieu == "up" and r.random() < 0.5:                                                    # une branche penchee, plantee dans le dessus
+            m.cube(f"branche{i}", de, a, "nid_branche", r.choice("xz"), r.choice((-22.5, 22.5)), (u + 0.5, 15, v + 0.5))
+        else:
+            m.cube(f"branche{i}", de, a, "nid_branche")
+    return m
+
+
 def modeles():
     liste = [plein("pierre_blonde", "pierre_blonde"), plein("enduit_ciel", "enduit_ciel"), plein("carreaux_bassin", "carreaux_bassin"),
              plein("dalle_lumineuse", "lum_dalle"), plein("plafond_lames", "plafond_lames"), plein("nuage", "nuage"), plein("coeur_bleu", "lum_coeur"),
@@ -693,7 +742,8 @@ def modeles():
              *[manche_a_air(f) for f in ("molle", "demi", "tendue")], levier_girouette("gauche"), levier_girouette("droite"),
              *[bouton_carillon(e) for e in ("repos", "enfonce", "rappel")], *[roue_aubes(e) for e in ("arret", "a", "b")],
              soufflet("gonfle"), soufflet("comprime"), tuyau_orgue("muet"), tuyau_orgue("sonne"),
-             anneau_traction("repos"), anneau_traction("tire"), deflecteur(), *[rotor_vent(e) for e in ("arret", "a", "b")]]
+             anneau_traction("repos"), anneau_traction("tire"), deflecteur(), *[rotor_vent(e) for e in ("arret", "a", "b")],
+             nid("a"), nid("b")]
     return {m.nom: m for m in liste}
 
 

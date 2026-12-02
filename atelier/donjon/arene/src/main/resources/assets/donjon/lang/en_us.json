@@ -105,5 +105,6 @@
   "block.donjon.deflecteur": "Deflector",
   "block.donjon.rotor_vent": "Wind Rotor",
   "item.donjon.cle_etain": "Tin Key",
-  "item.donjon.cle_nid": "Nest Key"
+  "item.donjon.cle_nid": "Nest Key",
+  "block.donjon.nid_brindilles": "Twig Nest"
 }

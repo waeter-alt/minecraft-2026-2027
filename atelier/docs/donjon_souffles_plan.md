@@ -237,8 +237,8 @@ cinématiques des donjons Suspendu et Station gardent le porte-armure (même dé
 **Parcours.** La clé du Nid ouvre la porte scellée du Carillon (elle s'ouvre toute seule pour qui la porte). Derrière : une galerie qui monte
 d'une demi-marche par colonne vers l'est, puis un pont vers le nord, 16 blocs plus haut, jusqu'à l'**Aire de la Bourrasque** (salle 9) :
 un cercle de 18 de rayon à ciel ouvert, ceint de piliers, un bassin carré de 12 sur 5 de fond, quatre mâts de 8, deux herses. Un couloir mène
-au **Sanctuaire du Nid** (salle 10, au-dessus de la salle des soufflets, 31 × 28) : un nid de foin et de laine, un coffre, et une immense
-fenêtre ouverte dans la paroi du puits sur le Balcon 3. Du Balcon 3, la plateforme du premier envol (salle 11, le balcon de l'étage 2) est 12
+au **Sanctuaire du Nid** (salle 10, au-dessus de la salle des soufflets, 31 × 28) : un nid de brindilles et de laine, un coffre, et une immense
+fenêtre ouverte dans la paroi du puits sur le Balcon 3 (le nid : voir « Un vrai nid » plus bas). Du Balcon 3, la plateforme du premier envol (salle 11, le balcon de l'étage 2) est 12
 blocs plus bas ; on la rejoint à la paravoile en contournant le tronc par le nord (les racines barrent le sud), en une centaine de ticks sur 200.
 
 **Le combat (dossier § 7.2).** La Bourrasque est une Brise de Minecraft sans cerveau (NoAI), 80 points de vie, que le datapack déplace :
@@ -256,6 +256,15 @@ la plateforme 11, cinématique : les quatre courants du mât se lèvent l'un apr
 le levier de la corniche passe en position haute (sans cela il éteindrait tout).
 
 **Cinématiques ajoutées** : l'Aire (la herse tombe), la victoire (la herse de sortie, les trois coffres), la paravoile, l'envol.
+
+**Un vrai nid (2/12 soir, mod 4.15.0).** Le nid de foin ressemblait à un tas de balles de foin et son bord de 2 blocs fermait l'entrée à pied
+(on n'arrivait qu'à 2,8 blocs du coffre ; la paravoile se donne à 2,5). Le nouveau bloc `donjon:nid_brindilles` (cube de brindilles tressées,
+deux modèles avec des bouts de branches qui dépassent, tournés au hasard ; se casse à la main) remplace le foin : au Sanctuaire, une cuvette
+au bord irrégulier (1 bloc de haut du côté de l'arrivée, à l'est ; 2 ailleurs ; 3 derrière le coffre seulement, car la caméra de la
+cinématique de la paravoile passe de l'autre côté) autour du lit de laine ; dans l'Aire, un nid au pied de chaque mât, des tas au pied de la
+ceinture et un petit nid au sommet d'un pilier sur trois (jamais à moins de 5 cases d'une herse, ni dans le bassin, ni sur un ancrage).
+Tests : le nid s'atteint à pied jusqu'à 2 blocs du coffre, la caméra ne traverse rien. Dossier : `souffles_nid_conception.md`, plan :
+`souffles_nid_plan.md`. Rendu du bloc pas encore vu en jeu. Le bloc de la lampe de l'aile C passe en 4.16.0.
 
 **Écarts au dossier** : l'Aire et le Sanctuaire ne sont pas à côté de la Citerne : l'Aire est à l'est du Carillon, au-dessus du Parvis, et le
 Sanctuaire au-dessus de la salle des soufflets ; ni S2 ni S3 (le retour se fait par l'eau du puits) ; le coffre du Nid donne la paravoile par

@@ -105,5 +105,6 @@
   "block.donjon.deflecteur": "Déflecteur",
   "block.donjon.rotor_vent": "Rotor à vent",
   "item.donjon.cle_etain": "Clé d'étain",
-  "item.donjon.cle_nid": "Clé du Nid"
+  "item.donjon.cle_nid": "Clé du Nid",
+  "block.donjon.nid_brindilles": "Nid de brindilles"
 }
