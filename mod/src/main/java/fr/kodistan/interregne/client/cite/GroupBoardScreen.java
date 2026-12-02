@@ -135,8 +135,9 @@ public final class GroupBoardScreen extends PageScreen
             final int textX = x + 26;
             final int textW = width - 26 - leftW - 12;
             final String where = (row.dungeon() ? "Donjon" : "Arène") + (row.target() == 0 ? " au choix" : " " + row.target());
-            graphics.drawString(font, Component.literal(Ui.fit(font, row.name(), textW / 2)).withStyle(ChatFormatting.BOLD), textX, ry + 4, Palette.INK, false);
-            final int nameW = Math.min(font.width(Component.literal(row.name()).withStyle(ChatFormatting.BOLD)), textW / 2) + 6;
+            final Component name = Component.literal(Ui.fitBold(font, row.name(), textW / 2)).withStyle(ChatFormatting.BOLD);
+            graphics.drawString(font, name, textX, ry + 4, Palette.INK, false);
+            final int nameW = font.width(name) + 6;
             graphics.drawString(font, Ui.fit(font, where, textW - nameW), textX + nameW, ry + 4, row.mine() ? Palette.GREEN : Palette.MUTED, false);
             if (!row.note().isEmpty())
             {
