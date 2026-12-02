@@ -95,6 +95,7 @@ public final class ArenaCombat
             if (author != null && author != victim && ArenaCamps.hasSession(author))
             {
                 ArenaKillCredit.hit(victim, author);
+                ArenaScoring.active(author);
             }
         }
     }

@@ -3,6 +3,7 @@ package fr.kodistan.interregne.client.arena;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.arena.ArenaCamps;
 import fr.kodistan.interregne.network.ArenaDeathPayload;
+import fr.kodistan.interregne.network.ArenaEventPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
@@ -12,6 +13,9 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -20,6 +24,9 @@ import java.util.UUID;
 public final class ClientArena
 {
     private static Map<UUID, Integer> camps = Map.of();
+
+    private static final int KEPT_EVENTS = 16;
+    private static final Deque<ArenaEventPayload> events = new ArrayDeque<>();
 
     private ClientArena()
     {
@@ -46,6 +53,21 @@ public final class ClientArena
         return ArenaCamps.outlined(camps, self.getUUID(), other.getUUID(), team == null ? null : team.getName());
     }
 
+    /** What happened in the arena, kept for the PvP HUD (kill feed, announcements): the last few, oldest first. */
+    public static void onEvent(final ArenaEventPayload event)
+    {
+        events.addLast(event);
+        while (events.size() > KEPT_EVENTS)
+        {
+            events.removeFirst();
+        }
+    }
+
+    public static List<ArenaEventPayload> events()
+    {
+        return List.copyOf(events);
+    }
+
     public static void onDeathState(final ArenaDeathPayload payload)
     {
         final Minecraft minecraft = Minecraft.getInstance();
@@ -68,6 +90,7 @@ public final class ClientArena
     public static void onLoggingOut(final ClientPlayerNetworkEvent.LoggingOut event)
     {
         camps = Map.of();
+        events.clear();
         ArenaDeathCamera.stop();
     }
 }

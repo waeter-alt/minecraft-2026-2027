@@ -203,5 +203,6 @@ public final class ArenaRuntime
         final String closing = open;
         open = null;
         ArenaSessions.closeArena(server, closing);
+        ArenaScoring.newOpening();
     }
 }

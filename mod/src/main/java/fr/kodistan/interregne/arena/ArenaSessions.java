@@ -495,6 +495,7 @@ public final class ArenaSessions
     private static void stripArenaGear(final ServerPlayer player)
     {
         ArenaStash.bestEffort(player, "état de mort d'arène", () -> ArenaDeath.forget(player));
+        ArenaStash.bestEffort(player, "score de session", () -> ArenaScoring.onExit(player));
         ArenaStash.bestEffort(player, "grille et curseur", () -> destroyGridAndCarried(player));
         ArenaStash.bestEffort(player, "fermeture de l'écran", player::closeContainer);
         ArenaStash.bestEffort(player, "inventaire d'arène", () -> player.getInventory().clearContent());
@@ -857,6 +858,7 @@ public final class ArenaSessions
         HELD.clear();
         ArenaDeath.clear();
         ArenaKillCredit.clear();
+        ArenaScoring.reset();
         final int teams = ArenaTeams.removeAll(event.getServer());
         if (teams > 0)
         {

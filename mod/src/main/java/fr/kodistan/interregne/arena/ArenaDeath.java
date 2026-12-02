@@ -258,6 +258,7 @@ public final class ArenaDeath
             final ArenaDefinition.Placement spawn = arena.spawns().get(dead == null ? 0 : Math.min(dead.spawn(), arena.spawns().size() - 1));
             player.teleportTo(level, spawn.pos().getX() + 0.5, spawn.pos().getY(), spawn.pos().getZ() + 0.5, spawn.angle(), 0);
         }
+        ArenaScoring.rebase(player);
         PROTECTED.put(player.getUUID(), player.server.getTickCount() + Config.ARENA_SPAWN_PROTECTION_TICKS.get());
         PacketDistributor.sendToPlayer(player, ArenaDeathPayload.ALIVE);
     }

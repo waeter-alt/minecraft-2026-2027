@@ -708,6 +708,58 @@ public final class Config
       .comment("A death with no player behind it (void, lava, trap) or a logout counts for the last player who hit the victim this recently")
       .defineInRange("killCreditSeconds", 10, 0, 60);
 
+    public static final ModConfigSpec.IntValue ARENA_MULTI_KILL_SECONDS = BUILDER
+      .comment("Longest gap between two kills of a multi-kill (distinct victims only)")
+      .defineInRange("multiKillSeconds", 10, 0, 60);
+
+    public static final ModConfigSpec.IntValue ARENA_SAME_VICTIM_SECONDS = BUILDER
+      .comment("Killing the same victim again before this: the kill is shown but pays no Influence, and feeds no multi-kill nor series")
+      .defineInRange("sameVictimSeconds", 120, 0, 3600);
+
+    public static final ModConfigSpec.IntValue ARENA_AFK_SECONDS = BUILDER
+      .comment("A victim who neither moved nor acted for this long: the kill pays no Influence")
+      .defineInRange("afkSeconds", 30, 0, 3600);
+
+    public static final ModConfigSpec.IntValue ARENA_INFLUENCE_KILL = BUILDER
+      .comment("Influence for a kill")
+      .defineInRange("influenceKill", 5, 0, 1000);
+
+    public static final ModConfigSpec.IntValue ARENA_INFLUENCE_FIRST_BLOOD = BUILDER
+      .comment("Influence for the first kill since the arena opened")
+      .defineInRange("influenceFirstBlood", 5, 0, 1000);
+
+    public static final ModConfigSpec.IntValue ARENA_INFLUENCE_DOUBLE = BUILDER
+      .comment("Bonus for a double kill, on top of the kill")
+      .defineInRange("influenceDouble", 3, 0, 1000);
+
+    public static final ModConfigSpec.IntValue ARENA_INFLUENCE_TRIPLE = BUILDER
+      .comment("Bonus for a triple kill, on top of the kill")
+      .defineInRange("influenceTriple", 6, 0, 1000);
+
+    public static final ModConfigSpec.IntValue ARENA_INFLUENCE_QUADRA = BUILDER
+      .comment("Bonus for a quadra kill, on top of the kill")
+      .defineInRange("influenceQuadra", 10, 0, 1000);
+
+    public static final ModConfigSpec.IntValue ARENA_INFLUENCE_PENTA = BUILDER
+      .comment("Bonus for a penta kill (and for every kill chained after it)")
+      .defineInRange("influencePenta", 20, 0, 1000);
+
+    public static final ModConfigSpec.IntValue ARENA_INFLUENCE_STREAK = BUILDER
+      .comment("Bonus for each kill made while on a series of 3 or more")
+      .defineInRange("influenceStreak", 2, 0, 1000);
+
+    public static final ModConfigSpec.IntValue ARENA_INFLUENCE_SHUTDOWN = BUILDER
+      .comment("Bonus for killing a player on a series of 3 or more")
+      .defineInRange("influenceShutdown", 8, 0, 1000);
+
+    public static final ModConfigSpec.IntValue ARENA_INFLUENCE_REINFORCEMENT_KILL = BUILDER
+      .comment("Influence for a kill by a reinforcement soldier (no multi-kill, no series)")
+      .defineInRange("influenceReinforcementKill", 2, 0, 1000);
+
+    public static final ModConfigSpec.IntValue ARENA_INFLUENCE_OBJECTIVE_DEFAULT = BUILDER
+      .comment("Influence for an arena objective that does not say")
+      .defineInRange("influenceObjectiveDefault", 5, 0, 1000);
+
     static
     {
         BUILDER.pop();

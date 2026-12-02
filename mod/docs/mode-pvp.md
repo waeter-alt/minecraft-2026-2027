@@ -308,6 +308,15 @@ La déconnexion d'une victime frappée depuis moins de 10 s compte comme une mor
 
 Le score de la session (kills, morts, meilleure série, Influence gagnée) vit en mémoire jusqu'à la sortie ; il est affiché dans le HUD et récapitulé dans le chat à la sortie.
 
+**Livré en T4** (`arena/ArenaScore` pour la logique pure, `arena/ArenaScoring` pour le branchement serveur ; l'Influence est versée par un seul `Influence.add` par kill, avec la liste des événements comme raison). Précisions que la conception ne tranchait pas :
+- **Série** : `influenceStreak` (2) se paie **à chaque kill fait en étant en série de 3 ou plus**, pas un montant croissant par palier. Les noms de palier (meurtre en série, carnage…) ne servent qu'à l'affichage.
+- **Kill par renfort** : paie `influenceReinforcementKill` seul. Il ne compte ni pour la première goutte de sang, ni pour le multi-kill (et ne prolonge pas sa fenêtre), ni pour la série, ni pour l'interruption. Aucun soldat d'arène n'existe encore (T11) : le test se fait en JUnit.
+- **Kill non payé** (même victime, victime inactive, même adresse) : affiché, compté dans les kills de la session, mais ni première goutte de sang, ni multi-kill, ni série, ni interruption, ni Influence. La mémoire « même victime » se compte depuis le dernier kill **payé** du couple, survit à la sortie du tueur (sortir et rentrer ne l'efface pas) et se vide à chaque nouvelle ouverture d'arène. Une victime jamais vue bouger n'est pas inactive.
+- **Inactivité** : un déplacement, un changement de regard ou un coup donné remet le compteur à zéro ; une téléportation du jeu (réapparition) non. Les morts ne comptent pas comme actifs, donc quelqu'un qui reste immobile à son point d'apparition reste inactif d'une vie à l'autre.
+- **Adresse IP** : celle de la connexion réseau ; une connexion qui n'en a pas (tests) ne correspond jamais. Deux clients lancés sur la même machine ont la même adresse : leurs kills l'un sur l'autre ne rapportent rien, il faut tester le gain avec un joueur distant ou en GameTest.
+- **Paquet `ArenaEventPayload`** : un par mort (`KILL`, avec tueur, victime, leurs colonies, la série et le multi-kill après ce kill, « par renfort »), plus un `FIRST_BLOOD` et un `SHUTDOWN` quand le kill les a gagnés ; sans tueur, `killer` vaut `NOBODY`. Le client les garde (`ClientArena.events()`) pour le fil des kills et les annonces de T5 ; aucun affichage n'existe encore (le fil de kills reste la ligne de chat de `ArenaKillCredit`).
+- **Récapitulatif à la sortie** : une ligne de chat violette (kills, morts, meilleure série, Influence gagnée), puis le score du joueur est oublié.
+
 ### 3.9 Données des arènes
 
 Toutes les positions d'une arène sont dans **un fichier de données par arène** : `data/interregne/arene/<id>.json` (format complet en 7.1). Le code n'a aucune coordonnée en dur. La refonte des builds n'aura qu'à remplir ces fichiers.
@@ -617,7 +626,7 @@ Nouvelle section `arena` dans `Config.java` (valeurs par défaut proposées, tou
 | `influenceKill` | 5 | |
 | `influenceFirstBlood` | 5 | |
 | `influenceDouble` / `Triple` / `Quadra` / `Penta` | 3 / 6 / 10 / 20 | bonus en plus du kill |
-| `influenceStreak` | 2 par palier (série 3, 4, 5…) | |
+| `influenceStreak` | 2 | à chaque kill fait en étant en série de 3 ou plus (voir 3.8) |
 | `influenceShutdown` | 8 | |
 | `influenceReinforcementKill` | 2 | kill par un soldat de renfort |
 | `influenceObjectiveDefault` | 5 | si l'objectif ne précise rien |

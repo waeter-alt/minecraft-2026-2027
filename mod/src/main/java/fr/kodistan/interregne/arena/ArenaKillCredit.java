@@ -15,8 +15,8 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * Who killed whom in the arena (mod/docs/mode-pvp.md, 3.8): the player behind the deadly damage (a projectile's or a
  * spell's caster, a soldier's owner), else the last player who hit the victim less than killCreditSeconds ago (void,
- * lava, trap), else nobody. A victim who logs out that soon after a hit dies the same way. The score (T4) reads the
- * kills from here.
+ * lava, trap), else nobody. A victim who logs out that soon after a hit dies the same way. The score
+ * ({@link ArenaScoring}) is fed from here.
  */
 public final class ArenaKillCredit
 {
@@ -74,8 +74,9 @@ public final class ArenaKillCredit
         final ServerPlayer direct = ArenaCombat.author(source);
         // An arrow still flying when its archer left: no kill for someone out of the game
         final UUID author = direct == null || !ArenaCamps.hasSession(direct) ? null : direct.getUUID();
-        return record(victim, credit(victim.getUUID(), author, stillInGame(victim, LAST_HIT.remove(victim.getUUID())),
-          victim.server.getTickCount(), window()), false);
+        final UUID killer = credit(victim.getUUID(), author, stillInGame(victim, LAST_HIT.remove(victim.getUUID())),
+          victim.server.getTickCount(), window());
+        return record(victim, killer, false, killer != null && killer.equals(author) && ArenaScoring.byReinforcement(source));
     }
 
     /** A victim who logs out right after a hit dies for whoever hit them; otherwise nothing happens. */
@@ -84,7 +85,7 @@ public final class ArenaKillCredit
         final UUID killer = credit(victim.getUUID(), null, stillInGame(victim, LAST_HIT.remove(victim.getUUID())), victim.server.getTickCount(), window());
         if (killer != null)
         {
-            record(victim, killer, true);
+            record(victim, killer, true, false);
         }
     }
 
@@ -100,7 +101,7 @@ public final class ArenaKillCredit
         return attacker != null && ArenaCamps.hasSession(attacker) ? hit : null;
     }
 
-    private static Kill record(final ServerPlayer victim, @Nullable final UUID killer, final boolean logout)
+    private static Kill record(final ServerPlayer victim, @Nullable final UUID killer, final boolean logout, final boolean reinforcement)
     {
         final Kill kill = new Kill(killer, victim.getUUID(), logout, victim.server.getTickCount());
         LAST_KILL.put(victim.getUUID(), kill);
@@ -109,6 +110,7 @@ public final class ArenaKillCredit
         final String line = killer == null ? "☠ " + victimName + " est tombé"
           : "⚔ " + (by != null ? by.getGameProfile().getName() : "?") + " a éliminé " + victimName + (logout ? " (déconnexion)" : "");
         InterregneMod.LOGGER.info("Arène : {}", line);
+        ArenaScoring.onDeath(victim, by, reinforcement);
         // Until the kill feed of the PvP HUD (T5): one line in the chat of everyone in this arena
         final Component message = Component.literal(line).withStyle(ChatFormatting.GRAY);
         for (final ServerPlayer player : victim.serverLevel().players())
