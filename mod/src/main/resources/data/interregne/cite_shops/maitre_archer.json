@@ -6,20 +6,24 @@
       "composants": {
         "minecraft:custom_name": "\"Arc d'entraînement\""
       },
-      "prix": 60
+      "prix": 60,
+      "categorie": "Armes"
     },
     {
       "objet": "minecraft:bow",
-      "prix": 90
+      "prix": 90,
+      "categorie": "Armes"
     },
     {
       "objet": "minecraft:crossbow",
-      "prix": 130
+      "prix": 130,
+      "categorie": "Armes"
     },
     {
       "objet": "minecraft:arrow",
       "quantite": 32,
-      "prix": 40
+      "prix": 40,
+      "categorie": "Munitions"
     },
     {
       "objet": "minecraft:arrow",
@@ -27,66 +31,79 @@
       "composants": {
         "minecraft:custom_name": "\"Flèches de concours\""
       },
-      "prix": 28
+      "prix": 28,
+      "categorie": "Munitions"
     },
     {
       "objet": "minecraft:flint",
       "quantite": 16,
-      "prix": 16
+      "prix": 16,
+      "categorie": "Équipement"
     },
     {
       "objet": "minecraft:feather",
       "quantite": 16,
-      "prix": 16
+      "prix": 16,
+      "categorie": "Équipement"
     },
     {
       "objet": "minecraft:stick",
       "quantite": 16,
-      "prix": 8
+      "prix": 8,
+      "categorie": "Équipement"
     },
     {
       "objet": "minecraft:fletching_table",
-      "prix": 40
+      "prix": 40,
+      "categorie": "Équipement"
     },
     {
       "objet": "minecraft:target",
       "quantite": 4,
-      "prix": 24
+      "prix": 24,
+      "categorie": "Équipement"
     },
     {
       "objet": "interregne:cible_tir",
-      "prix": 80
+      "prix": 80,
+      "categorie": "Équipement"
     },
     {
       "objet": "interregne:enseigne_cible",
-      "prix": 60
+      "prix": 60,
+      "categorie": "Équipement"
     },
     {
       "objet": "archers:composite_longbow",
       "prix": 280,
-      "facultatif": true
+      "facultatif": true,
+      "categorie": "Armes"
     },
     {
       "objet": "archers:mechanic_shortbow",
       "prix": 260,
-      "facultatif": true
+      "facultatif": true,
+      "categorie": "Armes"
     },
     {
       "objet": "archers:royal_longbow",
       "prix": 600,
       "stock": 2,
       "reappro_minutes": 90,
-      "facultatif": true
+      "facultatif": true,
+      "categorie": "Armes"
     },
     {
       "objet": "archers:rapid_crossbow",
       "prix": 320,
-      "facultatif": true
+      "facultatif": true,
+      "categorie": "Armes"
     },
     {
       "objet": "archers:heavy_crossbow",
       "prix": 340,
-      "facultatif": true
+      "facultatif": true,
+      "categorie": "Armes"
     }
   ],
   "rachat": [

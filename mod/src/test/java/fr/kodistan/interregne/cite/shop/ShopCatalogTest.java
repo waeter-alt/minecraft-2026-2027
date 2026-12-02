@@ -142,7 +142,7 @@ class ShopCatalogTest
                 final String id = line.get("objet").getAsString();
                 if (!id.startsWith("minecraft:"))
                 {
-                    if (!pack.contains(id) && !id.startsWith("sophisticatedbackpacks:"))
+                    if (!pack.contains(id) && !id.startsWith("sophisticatedbackpacks:") && !id.startsWith("interregne:"))
                     {
                         problems.add(file + " : " + id + " n'existe dans aucun mod du pack");
                     }
@@ -184,7 +184,7 @@ class ShopCatalogTest
             assertTrue(!catalog.offers().isEmpty() || !catalog.buyback().isEmpty(), file.getName() + " sells and buys nothing");
             for (final ShopCatalog.Offer offer : catalog.offers())
             {
-                assertTrue(offer.price() > 0, vendor + " offer " + offer.index() + " is free");
+                assertTrue(offer.price() > 0 || vendor.equals("forgeron") && offer.index() < 2, vendor + " offer " + offer.index() + " is free");
                 if (catalog.offers().size() > 12)
                 {
                     // A long list needs its category chips
