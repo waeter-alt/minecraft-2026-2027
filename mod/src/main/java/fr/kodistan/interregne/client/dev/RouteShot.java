@@ -105,6 +105,8 @@ public final class RouteShot
     private static CompletableFuture<?> pending;
     private static int stable;
     private static int lastSections;
+    /** Section count when the current run of "still" ticks began: the drift is measured from it, not tick to tick. */
+    private static int stableBase;
     private static int lastChunks;
     private static final List<String> report = new ArrayList<>();
     private static long started;
@@ -486,6 +488,7 @@ public final class RouteShot
         ticks = 0;
         stable = 0;
         lastSections = -1;
+        stableBase = -1;
         lastChunks = -1;
         phase = Phase.WAIT;
     }
@@ -531,10 +534,22 @@ public final class RouteShot
         // A busy city never reports "all sections rendered" (animals, particles, lanterns keep recompiling a few): the counts holding
         // still is what matters, with a tolerance that follows the size of the view, and hasRenderedAllSections only decides when
         // the pose has waited long enough for that to be unreliable
-        final int tolerance = Math.max(2, sections / 100);
-        final boolean still = missing == 0 && chunks == lastChunks && sections > 0 && Math.abs(sections - lastSections) <= tolerance;
-        if (still && (mc.levelRenderer.hasRenderedAllSections() || ticks >= settle + 100))
+        final int tolerance = Math.max(2, sections / 300);
+        // The drift is measured from the first still tick, not from the previous one: a tick-to-tick tolerance accepts a renderer
+        // that is still compiling a dozen sections every tick, which is how pictures with light-blue holes got photographed as "stable"
+        final boolean calm = missing == 0 && chunks == lastChunks && sections > 0 && Math.abs(sections - lastSections) <= tolerance;
+        if (calm && stable > 0 && Math.abs(sections - stableBase) > tolerance)
         {
+            stable = 0;
+        }
+        if (calm && (mc.levelRenderer.hasRenderedAllSections() || ticks >= settle + 100))
+        {
+            if (stable == 0)
+            {
+                stableBase = sections;
+                // sections the visibility graph left behind get a fresh traversal
+                mc.levelRenderer.needsUpdate();
+            }
             stable++;
         }
         else
@@ -556,7 +571,7 @@ public final class RouteShot
             image.writeToFile(dir().resolve("out").resolve(name));
         }
         report.add(name + "  " + mc.getWindow().getWidth() + "x" + mc.getWindow().getHeight() + ", " + ticks + " ticks, " + sections + " sections"
-                     + (timedOut ? "  (TIMEOUT: " + missing + " chunks missing)" : ""));
+                     + (timedOut ? (missing > 0 ? "  (TIMEOUT: " + missing + " chunks missing on the client)" : "  (TIMEOUT: all chunks loaded, the renderer was still compiling sections)") : ""));
         index++;
         phase = Phase.MOVE;
     }
