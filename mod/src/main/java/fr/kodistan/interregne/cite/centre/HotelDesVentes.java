@@ -324,6 +324,11 @@ public final class HotelDesVentes implements CiteStructure
         c.set(cx, f[3], cz, p.timber().axis(Direction.Axis.X));
         Brush.hangingLantern(c, cx, f[1] + 3, cz);
         c.set(cx, f[1] + 4, cz, p.floor().get());
+        // The bell-ringer's room: a table, a stool, a bookcase, a rolled bed
+        Detail.table(c, tx0 + 1, f[1] + 1, tz0 + 1, 2, Direction.SOUTH, true);
+        Detail.tabouret(c, tx0 + 2, f[1] + 1, tz0 + 1);
+        Detail.bibliotheque(c, tx1 - 1, f[1] + 1, tz0 + 1, 2);
+        Detail.lit(c, tx1 - 1, f[1] + 1, tz0 + 2, Direction.SOUTH, Blocks.WHITE_BED);
     }
 
     /**

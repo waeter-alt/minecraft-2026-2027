@@ -548,4 +548,35 @@ final class Detail
             }
         }
     }
+
+    /**
+     * A pergola of {@code w} by {@code d} blocks on four to six posts, a roof of slabs and flowering leaves, a lantern hanging inside,
+     * a bench against the back row: a pretty corner for a garden, nothing to do there but sit.
+     */
+    static void tonnelle(final Canvas c, final int x0, final int z0, final int w, final int d, final int yg, final long seed)
+    {
+        for (int x = x0; x < x0 + w; x++)
+        {
+            for (int z = z0; z < z0 + d; z++)
+            {
+                final boolean post = (x == x0 || x == x0 + w - 1) && (z == z0 || z == z0 + d - 1);
+                if (post)
+                {
+                    for (int y = 1; y <= 3; y++)
+                    {
+                        c.set(x, yg + y, z, Blocks.DARK_OAK_LOG.defaultBlockState());
+                    }
+                }
+                c.set(x, yg + 4, z, (x + z) % 2 == 0 ? Blocks.DARK_OAK_SLAB.defaultBlockState()
+                                      : Blocks.FLOWERING_AZALEA_LEAVES.defaultBlockState().setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT, true));
+                c.set(x, yg, z, (x + z) % 3 == 0 ? Palettes.PAVE.get() : PAVE_B.get());
+            }
+        }
+        Brush.hangingLantern(c, x0 + w / 2, yg + 3, z0 + d / 2);
+        for (int x = x0 + 1; x < x0 + w - 1; x++)
+        {
+            c.set(x, yg + 1, z0 + d - 2, BANC.facing(Direction.NORTH));
+        }
+        c.set(x0 + 1, yg + 1, z0 + 1, Brush.pottedFlower(seed, x0, yg, z0));
+    }
 }

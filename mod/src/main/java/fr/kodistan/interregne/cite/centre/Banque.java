@@ -111,10 +111,11 @@ public final class Banque implements CiteStructure
         // Inside
         hall(c, site, x0, x1, zb, zf, mid, floorY, p, seed);
         coffreFort(c, vx0, vx1, zb, mid, yg, seed);
-        etages(c, x0, x1, zb, zf, cw, floorY, mid, seed);
+        etages(c, x0, x1, zb, zf, cw, floorY, mid, vx1 - 1, seed);
         passages(c, x0, x1, zf, cw, mid, px0, px1, yg, floorY, p);
 
         // Ivy on the stone of the sides and the back, and on the vault
+        site.animal(w - 5, yg + 1, 7, "minecraft:cat", "chat-0");
         Detail.lierre(c, x0, zb, x0, zf, Direction.WEST, yg + 1, yg + 5, seed, 0.55);
         Detail.lierre(c, x1, zb, x1, zf, Direction.EAST, yg + 1, yg + 5, seed + 1, 0.55);
         Detail.lierre(c, vx0, 2, vx0, zb, Direction.WEST, yg + 1, yg + 8, seed + 2, 0.7);
@@ -215,10 +216,8 @@ public final class Banque implements CiteStructure
             c.set(0, yg + 1, z, Palettes.HAIE.get());
             c.set(w - 1, yg + 1, z, Palettes.HAIE.get());
         }
-        // East yard: a cherry tree, a bench under it; west yard: a small pond with a pillar, reeds of flowers round it
-        Detail.arbre(c, w - 4, yg + 1, 4, 5, Blocks.CHERRY_LOG, Blocks.CHERRY_LEAVES);
-        c.set(w - 6, yg + 1, 4, Detail.BANC.facing(Direction.WEST));
-        c.set(w - 6, yg + 1, 5, Detail.BANC.facing(Direction.WEST));
+        // East yard: a pergola with a bench; west yard: a small pond with a pillar, reeds of flowers round it
+        Detail.tonnelle(c, w - 7, 2, 5, 4, yg, seed);
         Detail.bassin(c, 1, 2, 5, 5, yg);
         Detail.arbre(c, 3, yg + 1, 9, 4, Blocks.CHERRY_LOG, Blocks.CHERRY_LEAVES);
         // Lamps and bollards along the forecourt edge
@@ -540,7 +539,8 @@ public final class Banque implements CiteStructure
     /**
      * Furniture of the upper floors: offices on the first, a council room on the top one.
      */
-    private static void etages(final Canvas c, final int x0, final int x1, final int zb, final int zf, final int cw, final int[] floorY, final int mid, final long seed)
+    private static void etages(final Canvas c, final int x0, final int x1, final int zb, final int zf, final int cw, final int[] floorY, final int mid, final int vaultEnd,
+      final long seed)
     {
         // First floor, gallery sides: desks and shelves against the outer walls
         final int y1 = floorY[1] + 1;
@@ -574,7 +574,45 @@ public final class Banque implements CiteStructure
             Detail.bibliotheque(c, x1 - 1, y2, z, 3);
         }
         Detail.lustre(c, mid, floorY[3], (zb + zf) / 2, 3);
-        // Top-floor cross wings: a bed or two for the manager
-        Detail.lit(c, x0 + 2, floorY[1] + 1, zf + 2, Direction.NORTH, Blocks.RED_BED);
+        // The cross wings: a bed, a desk, a bookcase and a lantern on each floor, the pavilion a little sitting room, the vault wing the archives
+        for (int i = 1; i <= 2; i++)
+        {
+            final int y = floorY[i] + 1;
+            for (final boolean west : new boolean[] {true, false})
+            {
+                final int xa = west ? x0 + 1 : x1 - 1;
+                final int step = west ? 1 : -1;
+                Detail.lit(c, xa + step, y, zf + 3, Direction.NORTH, i == 1 ? Blocks.BLUE_BED : Blocks.RED_BED);
+                Detail.bibliotheque(c, xa + 4 * step, y, zf + 1, 2);
+                Detail.table(c, xa + 2 * step, y, zf + 1, 1, Direction.EAST, true);
+                Detail.chaise(c, xa + 3 * step, y, zf + 1, west ? Direction.WEST : Direction.EAST);
+                Brush.hangingLantern(c, xa + 2 * step, floorY[i + 1] - 1, zf + 2);
+            }
+            // The pavilion's sitting room, leaving the balcony doors free
+            if (i == 1)
+            {
+                Detail.tapis(c, mid - 2, zf + 1, mid + 1, zf + 3, y, Blocks.RED_CARPET);
+                c.setIfAir(mid - 3, y, zf + 1, Blocks.DARK_OAK_STAIRS.defaultBlockState().setValue(net.minecraft.world.level.block.StairBlock.FACING, Direction.EAST));
+                c.setIfAir(mid - 3, y, zf + 2, Blocks.DARK_OAK_STAIRS.defaultBlockState().setValue(net.minecraft.world.level.block.StairBlock.FACING, Direction.EAST));
+                c.setIfAir(mid + 2, y, zf + 1, Blocks.POTTED_FLOWERING_AZALEA.defaultBlockState());
+                Brush.hangingLantern(c, mid, floorY[2] - 1, zf + 2);
+            }
+        }
+        // The archives over the vault, reached from the gallery by an arch in the back wall
+        final int ay = floorY[1] + 1;
+        for (int x = 8; x <= vaultEnd; x += 2)
+        {
+            Detail.bibliotheque(c, x, ay, 3, 3);
+            Detail.bibliotheque(c, x, ay, zb - 1, 3);
+        }
+        Detail.table(c, mid - 2, ay, 5, 4, Direction.EAST, true);
+        Detail.chaise(c, mid - 1, ay, 4, Direction.SOUTH);
+        Detail.chaise(c, mid + 1, ay, 6, Direction.NORTH);
+        c.clear(mid - 1, floorY[1] + 1, zb, mid, floorY[1] + 3, zb);
+        for (int x = mid - 1; x <= mid; x++)
+        {
+            c.set(x, floorY[1] + 4, zb, Blocks.DARK_OAK_PLANKS.defaultBlockState());
+        }
+        Brush.hangingLantern(c, mid, floorY[2] - 1, 5);
     }
 }
