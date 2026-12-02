@@ -40,6 +40,12 @@ public final class Ouvrages
      */
     public static final class Belvedere extends Coin
     {
+        @Override
+        protected boolean lush()
+        {
+            return true;
+        }
+
         public static final String ID = "belvedere";
 
         @Override
@@ -117,6 +123,12 @@ public final class Ouvrages
      */
     public static final class Statue extends Coin
     {
+        @Override
+        protected boolean lush()
+        {
+            return true;
+        }
+
         public static final String ID = "statue_empereur";
 
         @Override
@@ -221,6 +233,12 @@ public final class Ouvrages
      */
     public static final class Kiosque extends Coin
     {
+        @Override
+        protected boolean lush()
+        {
+            return true;
+        }
+
         public static final String ID = "kiosque_musique";
 
         @Override
@@ -318,6 +336,12 @@ public final class Ouvrages
      */
     public static final class Puits extends Coin
     {
+        @Override
+        protected boolean lush()
+        {
+            return true;
+        }
+
         public static final String ID = "puits_place";
 
         @Override

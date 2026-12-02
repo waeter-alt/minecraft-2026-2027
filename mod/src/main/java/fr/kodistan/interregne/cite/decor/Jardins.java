@@ -27,6 +27,12 @@ public final class Jardins
      */
     public static final class JardinFrancais extends Coin
     {
+        @Override
+        protected boolean lush()
+        {
+            return true;
+        }
+
         public static final String ID = "jardin_francais";
 
         private static final BlockState[][] BEDS = {

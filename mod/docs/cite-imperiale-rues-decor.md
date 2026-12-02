@@ -30,13 +30,15 @@ Chacun est une parcelle carrée (`kind: "parcelle"`, côté impair) que le terra
 | Verger | `verger` | (17, 74) | neuf pommiers et cerisiers en fleur, épouvantail, ruches, caisses de pommes, foin |
 | Bassin aux nénuphars | `bassin_nenuphars` | (25, -42) | étang irrégulier, nénuphars, roseaux, pas japonais, saule pleureur, banc, grenouille |
 | Grand arbre à lanternes | `grand_arbre_lanternes` | (-26, -46) | chêne de 18 blocs, vingt-six lanternes sur chaînes, bancs, deux chats |
-| Tonnelle fleurie ×2 | `tonnelle_fleurie` | (-57, -56) et (58, -55) | allée couverte de feuilles en fleurs, lanternes, lianes, bancs, massifs |
-| Belvédère | `belvedere` | (27, -108) | terrasse ronde avec rose des vents, balustrade, pupitre, bancs, bannières, cerisiers |
-| Statue de l'Empereur | `statue_empereur` | (-27, -113) | socle à gradins, statue de quartz couronnée d'or, mannequins d'armure du kit, bannières |
-| Kiosque à musique | `kiosque_musique` | (-66, 116) | estrade octogonale, toit conique rouge et girouette, pupitres, jukebox, bancs, chat |
+| Tonnelle fleurie ×2 | `tonnelle_fleurie` | (-57, -56) et (57, -55) | allée couverte de feuilles en fleurs, lanternes, lianes, bancs, massifs |
+| Belvédère | `belvedere` | (25, -108) | terrasse ronde avec rose des vents, balustrade, pupitre, bancs, bannières, cerisiers |
+| Statue de l'Empereur | `statue_empereur` | (-26, -112) | socle à gradins, statue de quartz couronnée d'or, mannequins d'armure du kit, bannières |
+| Kiosque à musique | `kiosque_musique` | (-61, 110) | estrade octogonale, toit conique rouge et girouette, pupitres, jukebox, bancs, chat |
 | Puits | `puits_place` | (-20, 35) | puits à treuil sous un petit toit, abreuvoir, bancs, tonneaux, pruniers |
-| Cour au linge | `cour_linge` | (53, 125) | poulailler, deux étendoirs de linge coloré, tonneaux, quatre poules, chat |
+| Cour au linge | `cour_linge` | (13, 125) | poulailler, deux étendoirs de linge coloré, tonneaux, quatre poules, chat |
 | Pigeonnier | `pigeonnier` | (80, 82) | tour ronde crépie aux nichoirs noirs, toit conique, perchoirs à « pigeons » (perroquets) |
+
+Le jardin à la française, le puits, le belvédère, la statue et le kiosque sont « habillés » (`Coin.lush()`) : masses de fleurs par plaques de 3 × 3, haie basse sur les trois côtés fermés (ouverte au milieu pour un sentier), lampadaire à chaque coin, tonnelle fleurie avec lanterne au-dessus de l'entrée sud.
 
 Six sentiers de 3 blocs (`plan-rues.json`) relient certains coins aux rues. Aucun ne retourne la porte d'un bâtiment : `RuesDecorTest.sentiersDoNotTurnBuildings` le vérifie.
 
@@ -47,6 +49,7 @@ Six sentiers de 3 blocs (`plan-rues.json`) relient certains coins aux rues. Aucu
 ```
 
 - `RuesDecorTest` : l'eau ne sort jamais de ses cuves (aucune eau à côté ou au-dessus d'un vide), les marches de rue existent, au moins dix coins vivent avec leurs animaux, le marché a son colporteur et ses auvents, les sentiers ne retournent aucun bâtiment.
+- `CoinsVueTest` : aucun coin ne touche une muraille (2 blocs de la face minimum) ni n'en recouvre un autre, et chacun a deux points de vue en plein air (dans la ville, hors muraille, sans bâtiment sur la ligne de visée), écrits au format RouteShot dans `mod/build/cite-shots/coins/poses-coins.txt` pour les captures en jeu. Le coin de l'arbre du mage (chantier boutiques, collé au mur sud-est) en est exempté.
 - `CiteStructuresTest` (socle) construit chaque coin sur sa vraie parcelle : aucun bloc hors parcelle, rien ne flotte.
 - `RuesDecorShotsTest` écrit les vues dans `mod/build/cite-shots/rues-decor/` (`<coin>-dessus.png` et `-iso.png`, `fontaine`, `croissant`, `marche-ouest`, `canal-sud`, `boulevard`). Les blocs du kit n'ont pas de couleur de carte : le test les remplace par un bloc vanille de teinte proche (pavé gris, dalles de quai claires, auvents rouge, bleu, vert, fleurs en laine de leur couleur) pour que les images se lisent.
 - **Pas encore vu en jeu** : l'aspect réel des textures, des modèles du kit et des animaux reste à parcourir avec `/interregne cite generer tout … sync` puis la couche `pnj`.

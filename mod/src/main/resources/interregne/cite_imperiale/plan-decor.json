@@ -7,9 +7,9 @@
       "kind": "parcelle",
       "y": 85,
       "rect": [
-        18,
+        16,
         -117,
-        37,
+        35,
         -98
       ],
       "structure": "belvedere",
@@ -22,8 +22,8 @@
       "kind": "parcelle",
       "y": 85,
       "rect": [
-        -36,
-        -122,
+        -34,
+        -120,
         -17,
         -103
       ],
@@ -37,10 +37,10 @@
       "kind": "parcelle",
       "y": 72,
       "rect": [
-        -76,
-        106,
-        -55,
-        127
+        -70,
+        101,
+        -51,
+        120
       ],
       "structure": "kiosque_musique",
       "entree": "sud",
