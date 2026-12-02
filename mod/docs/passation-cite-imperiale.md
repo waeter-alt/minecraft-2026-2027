@@ -57,6 +57,19 @@ Les corrections des tours 1 et 2 de vérification ont été commitées **directe
   - Les kits de l'arène sont vendus dans l'arène, par une autre instance : hors périmètre.
 - **Les schématiques payantes ne sont jamais achetées.** On construit nos bâtiments dans le même esprit (fiches de style de `cite-imperiale-schematiques.md`). Les 3 gratuites demandent que Duncan se connecte lui-même : ce n'est pas fait.
 
+### Ajoutées par Duncan après la passation (2026-12-02, entre 20 h 45 et 21 h)
+
+- **Outils injoignables** : il faut lui signaler immédiatement tout outil injoignable (Blockbench ou autre), jamais de contournement silencieux. Pourquoi : il a appris trop tard que le kit avait été généré par script.
+- **Kit et skins refaits dans Blockbench.** Blockbench répond de nouveau (vérifié à 20 h 50).
+- **Casino** : il veut un vrai mod de tables et machines à sous, pas nos écrans maison.
+  - Choix : **Kirri's Casino** (Modrinth `CLB8Feil`, NeoForge 1.21.1). Il propose de vrais blocs 3D (4 machines à sous, roulette, blackjack, poker, baccarat…), plusieurs joueurs par table, et une mise réglable sur n'importe quel objet, donc nos Couronnes.
+  - Écartés :
+    - MineVegas : la devise ne semble pas réglable ;
+    - Realm Casino : il demande NeoForge 21.1.256 ou plus, notre version figée est 21.1.216.
+  - Nos machine à sous et roulette maison seront retirées. Le croupier devient changeur Wallet ↔ pièces.
+- **Devantures** : chaque boutique et service a une devanture imposante, modélisée dans Blockbench, qui illustre son métier et donne envie d'entrer. Exemples : grosse potion pour l'apothicaire, tête de cheval pour les écuries, enclume et marteau pour la forge, chope pour la taverne, dés pour le casino. Elle est posée en façade côté rue, et vérifiée par un test et une capture.
+- Duncan a dit de **continuer en autonomie** et de le prévenir s'il manque quelque chose ou quand tout est fini.
+
 ### Prises en route (orchestrateur et sous-agents), avec le pourquoi
 
 **Architecture**
@@ -184,7 +197,20 @@ Le workflow a été arrêté pendant l'étape « correction services / UI (véri
 6. **Prévenir Duncan** pour qu'il inspecte en jeu. Lui demander l'accord pour pousser et ouvrir la ou les PR (une PR par sujet : à découper avec lui, la branche est grosse).
 7. Après sa validation : nettoyer les worktrees `mc-cite-*` et la note de mémoire `cite-imperiale-plan-de-travail`.
 
-**Reprendre le workflow plutôt que tout refaire** : relancer `Workflow({scriptPath, resumeFromRunId: "wf_1b3e0249-2f9"})`.
+**État à 21 h 02 : un nouveau workflow tourne, `wf_57da867d-adc`** (tâche `w00hjsmyc`). Son script est `workflows/scripts/cite-imperiale-suite-wf_57da867d-adc.js` dans le dossier de la session `ab5edf4d`. Il remplace la reprise de l'ancien workflow décrite ci-dessous.
+
+1. **En parallèle** :
+   - Blockbench, en quatre étapes successives dans le worktree `mc-cite-blockbench`, branche `cite/blockbench` : kit 1, kit 2, skins des PNJ, devantures ;
+   - le casino Kirri's, dans le worktree `mc-cite-casino-kirri`, branche `cite/casino-kirri`.
+2. **Intégration** dans `feature/cite-imperiale`, avec build, tests, GameTests et `checkEnv`.
+3. **Tours 3 à 5** : captures, critiques, corrections.
+4. **Fiche de livraison.**
+
+Si un outil est injoignable, le workflow s'arrête et rend la liste de ce qui bloque. À 21 h, aucun commit n'avait encore été fait dans ces deux worktrees. Le seul travail en cours était l'ajout du mod au pack, non commité.
+
+Pour le reprendre après un arrêt : `Workflow({scriptPath: <ce script>, resumeFromRunId: "wf_57da867d-adc"})`.
+
+**Reprendre le workflow plutôt que tout refaire** (ancienne consigne, remplacée par le paragraphe ci-dessus) : relancer `Workflow({scriptPath, resumeFromRunId: "wf_1b3e0249-2f9"})`.
 
 - Le script est dans `~/.claude/projects/<projet>/ab5edf4d-…/workflows/scripts/cite-imperiale-complete-wf_1b3e0249-2f9.js`.
 - Le cache rejoue tout jusqu'à l'agent interrompu, qui sera relancé, puis enchaîne sur le tour 3 et le rapport.
