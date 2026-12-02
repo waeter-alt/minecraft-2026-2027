@@ -187,7 +187,7 @@ public final class CasinoScreen extends GameScreen
 
     private int slots(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int width)
     {
-        final int reel = Math.min(30, (width - 24) / 3);
+        final int reel = Math.min(26, (width - 24) / 3);
         final int boxW = reel * 3 + 16;
         final int bx = x + (width - boxW) / 2;
         final int boxH = reel + 14;
@@ -241,7 +241,7 @@ public final class CasinoScreen extends GameScreen
         {
             final Slots.Symbol s = Slots.Symbol.values()[i];
             final int cx = x + (i % cols) * cw;
-            final int cy = ry + (i / cols) * 15;
+            final int cy = ry + (i / cols) * 13;
             graphics.pose().pushPose();
             graphics.pose().translate(cx + 2, cy, 0);
             graphics.pose().scale(0.75f, 0.75f, 1);
@@ -250,7 +250,7 @@ public final class CasinoScreen extends GameScreen
             graphics.drawString(font, "× 3 = ×" + s.triple() + (i == Slots.Symbol.GEMME.ordinal() ? " +" : ""), cx + 16, cy + 3,
               i == Slots.Symbol.GEMME.ordinal() ? Palette.AMBER_TEXT : Palette.INK, false);
         }
-        ry += ((Slots.Symbol.values().length + cols - 1) / cols) * 15;
+        ry += ((Slots.Symbol.values().length + cols - 1) / cols) * 13;
         return ry + 2;
     }
 
