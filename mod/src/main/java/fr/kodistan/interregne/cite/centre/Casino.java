@@ -35,7 +35,7 @@ public final class Casino implements CiteStructure
     /**
      * The block the cashier's counters are: the games' work site registers it, until then the layer only logs it.
      */
-    public static final String COMPTOIR = "interregne:comptoir_casino";
+    public static final String COMPTOIR = "interregne:guichet_imperial";
 
     @Override
     public List<Sample> samples()

@@ -187,7 +187,7 @@ public final class CasinoScreen extends GameScreen
 
     private int slots(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int width)
     {
-        final int reel = Math.min(40, (width - 24) / 3);
+        final int reel = Math.min(30, (width - 24) / 3);
         final int boxW = reel * 3 + 16;
         final int bx = x + (width - boxW) / 2;
         final int boxH = reel + 14;
@@ -233,7 +233,7 @@ public final class CasinoScreen extends GameScreen
             ry += 22;
         }
         // The pay table: three of a kind pays a multiple of the stake
-        graphics.drawString(font, "Gains (fois la mise)", x + 2, ry, Palette.MUTED, false);
+        graphics.drawString(font, Ui.fit(font, "Gains (fois la mise) · deux cerises ×" + Slots.TWO_CHERRIES, width - 4), x + 2, ry, Palette.MUTED, false);
         ry += 12;
         final int cols = width >= 220 ? 3 : 2;
         final int cw = width / cols;
@@ -251,8 +251,7 @@ public final class CasinoScreen extends GameScreen
               i == Slots.Symbol.GEMME.ordinal() ? Palette.AMBER_TEXT : Palette.INK, false);
         }
         ry += ((Slots.Symbol.values().length + cols - 1) / cols) * 15;
-        graphics.drawString(font, Ui.fit(font, "Deux cerises : ×" + Slots.TWO_CHERRIES, width - 4), x + 2, ry, Palette.INK, false);
-        return ry + 14;
+        return ry + 2;
     }
 
     private int roulette(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int width)

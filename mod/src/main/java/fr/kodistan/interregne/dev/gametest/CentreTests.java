@@ -111,6 +111,11 @@ public final class CentreTests
                         return;
                     }
                 }
+                else if (m.kind() == Marker.Kind.COMPTOIR && made == null)
+                {
+                    helper.fail("counter block " + m.id() + " is not registered (" + m.key() + ")");
+                    return;
+                }
                 else if (m.kind() == Marker.Kind.COMPTOIR && m.id().equals("interregne:guichet_imperial"))
                 {
                     wickets++;
