@@ -1,0 +1,39 @@
+{
+  "nom": "Commissaire-priseur",
+  "offres": [
+    { "objet": "minecraft:iron_ingot", "quantite": 8, "prix": 36 },
+    { "objet": "minecraft:gold_ingot", "quantite": 4, "prix": 60 },
+    { "objet": "minecraft:copper_ingot", "quantite": 8, "prix": 24 },
+    { "objet": "minecraft:coal", "quantite": 16, "prix": 30 },
+    { "objet": "minecraft:redstone", "quantite": 16, "prix": 36 },
+    { "objet": "minecraft:lapis_lazuli", "quantite": 16, "prix": 42 },
+    { "objet": "minecraft:diamond", "prix": 90 },
+    { "objet": "minecraft:emerald", "prix": 45 },
+    { "objet": "minecraft:leather", "quantite": 8, "prix": 30 },
+    { "objet": "minecraft:string", "quantite": 16, "prix": 18 },
+    { "objet": "minecraft:glass", "quantite": 16, "prix": 21 },
+    { "objet": "minecraft:oak_log", "quantite": 32, "prix": 24 },
+    { "objet": "minecraft:stone_bricks", "quantite": 32, "prix": 30 },
+    { "objet": "minecraft:white_wool", "quantite": 8, "prix": 24 },
+    { "objet": "minecraft:book", "quantite": 4, "prix": 36 },
+    { "objet": "minecraft:ender_pearl", "prix": 60, "stock": 6, "reappro_minutes": 30 }
+  ],
+  "rachat": [
+    { "objet": "minecraft:iron_ingot", "quantite": 8, "prix": 24 },
+    { "objet": "minecraft:gold_ingot", "quantite": 4, "prix": 40 },
+    { "objet": "minecraft:copper_ingot", "quantite": 8, "prix": 16 },
+    { "objet": "minecraft:coal", "quantite": 16, "prix": 20 },
+    { "objet": "minecraft:redstone", "quantite": 16, "prix": 24 },
+    { "objet": "minecraft:lapis_lazuli", "quantite": 16, "prix": 28 },
+    { "objet": "minecraft:diamond", "prix": 60 },
+    { "objet": "minecraft:emerald", "prix": 30 },
+    { "objet": "minecraft:leather", "quantite": 8, "prix": 20 },
+    { "objet": "minecraft:string", "quantite": 16, "prix": 12 },
+    { "objet": "minecraft:glass", "quantite": 16, "prix": 14 },
+    { "objet": "minecraft:oak_log", "quantite": 32, "prix": 16 },
+    { "objet": "minecraft:stone_bricks", "quantite": 32, "prix": 20 },
+    { "objet": "minecraft:white_wool", "quantite": 8, "prix": 16 },
+    { "objet": "minecraft:book", "quantite": 4, "prix": 24 },
+    { "objet": "minecraft:ender_pearl", "prix": 40 }
+  ]
+}
