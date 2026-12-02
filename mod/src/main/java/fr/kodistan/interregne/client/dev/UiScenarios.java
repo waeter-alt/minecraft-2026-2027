@@ -8,7 +8,9 @@ import com.minecolonies.core.colony.buildings.workerbuildings.BuildingTownHall;
 import fr.kodistan.interregne.client.blocks.BankScreen;
 import fr.kodistan.interregne.client.blocks.CropChoiceScreen;
 import fr.kodistan.interregne.client.blocks.MarketScreen;
+import fr.kodistan.interregne.client.blocks.BoardScreen;
 import fr.kodistan.interregne.client.blocks.ThroneScreen;
+import fr.kodistan.interregne.network.OpenBoardPayload;
 import fr.kodistan.interregne.client.catalogue.CatalogueScreen;
 import fr.kodistan.interregne.client.hut.AppearanceScreen;
 import fr.kodistan.interregne.client.hut.CitizenScreen;
@@ -596,6 +598,13 @@ public final class UiScenarios
           series(crates, 6, 2), series(crates, 4, -1), 12_500)));
         blocks.put("throne-member", () -> ThroneScreen.open(new OpenThronePayload(NOWHERE, false, 1, true, 754, true, "Val-de-Loire",
           series(crates, 6, 2), new int[crates], 12_500)));
+        final var boardColonies = List.of(new OpenBoardPayload.ColonyRow("Val-de-Loire", "Aurélien", 24, 31, 480, 8_200, 10_000),
+          new OpenBoardPayload.ColonyRow("Marches de l'Ouest et de la Grande Forêt Sombre", "Maëlle", 17, 22, 310, 1_450, 10_000),
+          new OpenBoardPayload.ColonyRow("Ville Neuve", "Ariuk", 9, 12, 95, 0, 2_500));
+        blocks.put("board", () -> BoardScreen.open(new OpenBoardPayload(NOWHERE, true, 12_500, 3, boardColonies,
+          List.of(new OpenBoardPayload.CarrierRow("Aurélien", "Val-de-Loire", 3_250), new OpenBoardPayload.CarrierRow("Maëlle", "Marches de l'Ouest et de la Grande Forêt Sombre", 120),
+            new OpenBoardPayload.CarrierRow("Visiteur", "", 0)))));
+        blocks.put("board-member", () -> BoardScreen.open(new OpenBoardPayload(NOWHERE, false, 12_500, 3, boardColonies, List.of())));
         final var partners = List.of(new RelaisStatePayload.Partner(2, "Ville Neuve", true), new RelaisStatePayload.Partner(3, "Marches de l'Ouest", true),
           new RelaisStatePayload.Partner(4, "Val-de-Loire", false));
         final var tiers = List.of(new RelaisStatePayload.Tier(150, 2, 1), new RelaisStatePayload.Tier(400, 3, 1), new RelaisStatePayload.Tier(900, 4, 2),

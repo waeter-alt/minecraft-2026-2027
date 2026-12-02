@@ -8,38 +8,104 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * The Imperial Treasury (n° 4), 20 × 20 in the west wing: a mound of gold in tiers under a ring of lanterns. The mound is
- * drawn in four tiers, from the outer apron to the crown, so that a later piece of logic can show only as many of them as the
- * Treasury's balance deserves: each tier is a rectangle of the plan below, kept apart from the furniture.
+ * drawn in four tiers, from the outer apron to the crown, and only as many of them stand as the Empire's treasury deserves
+ * (see {@link #tiersFor} and {@link ImperialHoard}): each tier is a rectangle of the plan below, kept apart from the furniture.
  * <pre>
- *   tier 1  x 5…18, z 28…41   coin piles, stage 2
- *   tier 2  x 7…16, z 30…39   gold bars on a bed of gold blocks, stage 4
- *   tier 3  x 9…14, z 32…37   gold blocks two high, a heap of coins on top
- *   tier 4  x 10…13, z 33…36  gold blocks three high, chests overflowing and gems
+ *   tier 1  x 5…18, z 28…41   coin piles, stage 2          from 1 Couronne
+ *   tier 2  x 7…16, z 30…39   gold bars on gold blocks      from 1 000
+ *   tier 3  x 9…14, z 32…37   gold blocks two high, coins   from 10 000
+ *   tier 4  x 10…13, z 33…36  gold blocks three high, chests overflowing and gems, from 100 000
  * </pre>
+ * What a column of the mound holds is decided by one function, {@link #stateAt}, used both when the palace is drawn (every
+ * tier, so the offline pictures show the full hoard) and when the treasury moves (only the tiers earned).
  */
 final class Tresor
 {
     static final int[][] TIERS = {{5, 28, 18, 41}, {7, 30, 16, 39}, {9, 32, 14, 37}, {10, 33, 13, 36}};
 
+    /** The treasury, in Couronnes, from which each tier shows: a coin, a sac, a coffret, the Trésor du dragon. */
+    static final long[] THRESHOLDS = {1, 1_000, 10_000, 100_000};
+
+    /** Height of the mound above its floor row, in blocks (the crown is the fourth). */
+    static final int HEIGHT = 4;
+
+    /** Where the "pnj" layer sets the hoard's anchor block, in the palace's frame (a corner of tier 1, on the floor row). */
+    static final int ANCHOR_X = 5;
+    static final int ANCHOR_Z = 28;
+
+    /** Fixed, so that the mound drawn with the palace and the one the treasury rebuilds look the same. */
+    private static final long SEED = 0x7E50A1L;
+
     private Tresor()
     {
     }
 
-    private static BlockState hoard(final PalaisBuild b, final VaultHoardBlock.Kind kind, final int stage, final int x, final int z)
+    /**
+     * How many tiers a treasury of this size earns, 0 to 4.
+     */
+    static int tiersFor(final long balance)
+    {
+        int tiers = 0;
+        while (tiers < THRESHOLDS.length && balance >= THRESHOLDS[tiers])
+        {
+            tiers++;
+        }
+        return tiers;
+    }
+
+    private static BlockState hoard(final VaultHoardBlock.Kind kind, final int stage, final int x, final int z)
     {
         BlockState s = Pen.HOARD.get();
         if (s.hasProperty(VaultHoardBlock.KIND))
         {
             s = s.setValue(VaultHoardBlock.KIND, kind).setValue(VaultHoardBlock.STAGE, stage).setValue(VaultHoardBlock.FACING,
-              Direction.from2DDataValue((int) (Brush.noise(b.seed, x, 3, z) * 4)));
+              Direction.from2DDataValue((int) (Brush.noise(SEED, x, 3, z) * 4)));
         }
         return s;
+    }
+
+    private static boolean inside(final int tier, final int x, final int z)
+    {
+        final int[] t = TIERS[tier - 1];
+        return x >= t[0] && x <= t[2] && z >= t[1] && z <= t[3];
+    }
+
+    /**
+     * What the column (x, z) of the mound holds at {@code dy} blocks above the floor row, when {@code tiers} tiers stand: the
+     * highest tier standing over the column decides, and air is above it.
+     */
+    static BlockState stateAt(final int tiers, final int x, final int z, final int dy)
+    {
+        int tier = Math.min(tiers, TIERS.length);
+        while (tier > 0 && !inside(tier, x, z))
+        {
+            tier--;
+        }
+        final BlockState air = Blocks.AIR.defaultBlockState();
+        return switch (tier)
+        {
+            case 1 ->
+            {
+                final int[] t = TIERS[0];
+                final boolean edge = x == t[0] || x == t[2] || z == t[1] || z == t[3];
+                yield dy == 0 ? hoard(VaultHoardBlock.Kind.PILE, edge ? 1 : 2 + (Brush.noise(SEED, x, 0, z) < 0.3 ? 1 : 0), x, z) : air;
+            }
+            case 2 -> dy == 0 ? Pen.GOLD.get()
+                        : dy == 1 ? hoard(VaultHoardBlock.Kind.INGOTS, 3 + (int) (Brush.noise(SEED, x, 1, z) * 2), x, z) : air;
+            case 3 -> dy <= 1 ? Pen.GOLD.get() : dy == 2 ? hoard(VaultHoardBlock.Kind.PILE, 5 + (Brush.noise(SEED, x, 2, z) < 0.5 ? 1 : 0), x, z) : air;
+            case 4 ->
+            {
+                final int[] t = TIERS[3];
+                final boolean corner = (x == t[0] || x == t[2]) && (z == t[1] || z == t[3]);
+                yield dy <= 2 ? Pen.GOLD.get() : corner ? Pen.GEMME.get() : hoard(VaultHoardBlock.Kind.CHEST, 6, x, z);
+            }
+            default -> air;
+        };
     }
 
     static void build(final PalaisBuild b)
     {
         final int a = b.fl + 1;
-        final long seed = b.seed;
         // A runner from the iron door to the mound, and dark pillars at the corners
         Meubles.carpets(b, 4, 29, 21, 30, a, Blocks.YELLOW_CARPET);
         Meubles.carpets(b, 4, 31, 4, 31, a, Blocks.RED_CARPET);
@@ -47,50 +113,30 @@ final class Tresor
         {
             b.p.box(c[0], a, c[1], c[0], b.f1 - 1, c[1], Pen.PILLAR);
         }
-        // Tier 1: coin piles, 14 × 14
+        // The mound, in every tier: the treasury trims it once the city is alive
         for (int x = TIERS[0][0]; x <= TIERS[0][2]; x++)
         {
             for (int z = TIERS[0][1]; z <= TIERS[0][3]; z++)
             {
-                final boolean edge = x == TIERS[0][0] || x == TIERS[0][2] || z == TIERS[0][1] || z == TIERS[0][3];
-                b.c.set(x, a, z, hoard(b, VaultHoardBlock.Kind.PILE, edge ? 1 : 2 + (Brush.noise(seed, x, 0, z) < 0.3 ? 1 : 0), x, z));
+                for (int dy = 0; dy < HEIGHT; dy++)
+                {
+                    final BlockState s = stateAt(TIERS.length, x, z, dy);
+                    if (!s.isAir())
+                    {
+                        b.c.set(x, a + dy, z, s);
+                    }
+                }
             }
         }
-        // Tier 2: gold bars, on a layer of gold
-        for (int x = TIERS[1][0]; x <= TIERS[1][2]; x++)
-        {
-            for (int z = TIERS[1][1]; z <= TIERS[1][3]; z++)
-            {
-                b.c.set(x, a, z, Pen.GOLD.get());
-                b.c.set(x, a + 1, z, hoard(b, VaultHoardBlock.Kind.INGOTS, 3 + (int) (Brush.noise(seed, x, 1, z) * 2), x, z));
-            }
-        }
-        // Tier 3
-        for (int x = TIERS[2][0]; x <= TIERS[2][2]; x++)
-        {
-            for (int z = TIERS[2][1]; z <= TIERS[2][3]; z++)
-            {
-                b.p.box(x, a, z, x, a + 1, z, Pen.GOLD);
-                b.c.set(x, a + 2, z, hoard(b, VaultHoardBlock.Kind.PILE, 5 + (Brush.noise(seed, x, 2, z) < 0.5 ? 1 : 0), x, z));
-            }
-        }
-        // Tier 4: the crown of the heap
-        for (int x = TIERS[3][0]; x <= TIERS[3][2]; x++)
-        {
-            for (int z = TIERS[3][1]; z <= TIERS[3][3]; z++)
-            {
-                b.p.box(x, a, z, x, a + 2, z, Pen.GOLD);
-                final boolean corner = (x == TIERS[3][0] || x == TIERS[3][2]) && (z == TIERS[3][1] || z == TIERS[3][3]);
-                b.c.set(x, a + 3, z, corner ? Pen.GEMME.get() : hoard(b, VaultHoardBlock.Kind.CHEST, 6, x, z));
-            }
-        }
+        // The hoard's anchor: the treasury looks for it to know where the mound stands and which way the palace turns
+        b.site.counter(ANCHOR_X, a, ANCHOR_Z, Direction.SOUTH, "interregne:tresor_de_la_banque");
         // Along the long walls: alcoves of gems and jewels under lanterns, iron bars before them
         for (int x = 5; x <= 18; x += 3)
         {
             for (final int z : new int[] {26, 43})
             {
                 b.c.set(x, a, z, Pen.QUARTZ.get());
-                b.c.set(x, a + 1, z, hoard(b, x % 2 == 0 ? VaultHoardBlock.Kind.GEMS : VaultHoardBlock.Kind.JEWELS, 3 + (x % 3), x, z));
+                b.c.set(x, a + 1, z, hoard(x % 2 == 0 ? VaultHoardBlock.Kind.GEMS : VaultHoardBlock.Kind.JEWELS, 3 + (x % 3), x, z));
                 b.p.lamp(x, a + 2, z);
                 b.c.set(x, a + 3, z, Blocks.IRON_BARS.defaultBlockState());
             }

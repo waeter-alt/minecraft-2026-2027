@@ -1,0 +1,11 @@
+{
+  "parent": "minecraft:block/lectern",
+  "textures": {
+    "particle": "interregne:block/trone_imperial",
+    "bottom": "minecraft:block/polished_blackstone",
+    "base": "minecraft:block/polished_blackstone",
+    "front": "interregne:block/trone_imperial",
+    "sides": "interregne:block/trone_imperial",
+    "top": "interregne:block/trone_imperial_top"
+  }
+}

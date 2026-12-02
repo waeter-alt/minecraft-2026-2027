@@ -7,8 +7,8 @@ import net.minecraft.world.level.block.Blocks;
 /**
  * The Intendants' council room (n° 5), above the throne hall: a great map table whose surface is a coloured relief of a
  * made-up empire (carpets for land and sea, candles for the cities), lecterns on all four sides, floating tomes and gems
- * on pedestals at its corners, shelves along the walls and a balcony door over the portico. The table is the place where a
- * live ranking of the colonies will one day be shown.
+ * on pedestals at its corners, shelves along the walls and a balcony door over the portico. At its foot stands the Intendants' dashboard
+ * (a block, see {@code IntendantBoardBlock}): the live ranking of the colonies.
  */
 final class Conseil
 {
@@ -16,6 +16,8 @@ final class Conseil
     static final int Z0 = 10;
     static final int X1 = 57;
     static final int Z1 = 23;
+    static final int BOARD_X = 52;
+    static final int BOARD_Z = 27;
 
     private Conseil()
     {
@@ -47,6 +49,9 @@ final class Conseil
         Meubles.bookshelves(b, 63, 7, 63, 34, a, a);
         b.c.set(45, a, 27, Blocks.CARTOGRAPHY_TABLE.defaultBlockState());
         b.c.set(54, a, 27, Blocks.CARTOGRAPHY_TABLE.defaultBlockState());
+        // The dashboard, at the foot of the map: a lectern in the offline drawings, the real block once the "pnj" layer runs
+        Meubles.put(b, BOARD_X, a, BOARD_Z, Blocks.LECTERN, Direction.NORTH);
+        b.site.counter(BOARD_X, a, BOARD_Z, Direction.NORTH, "interregne:tableau_intendants");
         b.c.set(49, a, 27, Pen.MANNEQUIN.facing(Direction.NORTH));
         b.c.set(50, a, 27, Pen.MANNEQUIN.facing(Direction.NORTH));
         // The north wall: the empire's banners either side of a great hearth of lanterns

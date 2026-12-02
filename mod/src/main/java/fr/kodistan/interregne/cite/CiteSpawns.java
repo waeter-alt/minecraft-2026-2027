@@ -2,8 +2,10 @@ package fr.kodistan.interregne.cite;
 
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.cite.build.Marker;
+import fr.kodistan.interregne.cite.palais.ImperialHoard;
 import fr.kodistan.interregne.cite.shop.ShopEntities;
 import fr.kodistan.interregne.cite.shop.ShopkeeperEntity;
+import fr.kodistan.interregne.economy.VaultHoardBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -69,6 +71,11 @@ public final class CiteSpawns extends SavedData
                 state = state.setValue(BlockStateProperties.HORIZONTAL_FACING, marker.facing());
             }
             level.setBlock(pos, state, Block.UPDATE_ALL);
+            if (block.get() instanceof VaultHoardBlock)
+            {
+                // The imperial treasury's mound: it follows the Empire's treasury from now on
+                ImperialHoard.get(level.getServer()).register(level, pos, marker.facing());
+            }
             return state;
         }
 

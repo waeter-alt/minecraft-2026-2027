@@ -29,8 +29,8 @@ Toutes les tailles ci-dessous ont été revues à la hausse par rapport à la ve
 | 1 | **Palais impérial / donjon** | Siège des Intendants, cœur visuel de la silhouette vue de loin | 100 × 60, 40 à 60 de haut | D | décor (+ salle du trône pour le combat contre l'Empereur, plus tard) | tuiles rouges, tourelles coniques, girouette |
 | 2 | **Grand escalier blanc + canal** | Descente du palais vers la place, en paliers | 30 × 106 | D | décor | balustrades, bassins en cascade |
 | 3 | **Muraille intérieure en V** | Sépare le centre (palais, place, boutiques) des quartiers résidentiels | — | D | décor | créneaux custom |
-| 4 | Salle du Trésor impérial | Montre le Trésor des Intendants (tas d'or qui grossit) | 20 × 20, dans le palais | P | à coder (lecture du Trésor) | tas d'or par paliers |
-| 5 | Bloc tableau de bord des Intendants | Classement en direct des colonies, banques, or transporté | dans le palais | P (ton idée du 14/11) | à coder | pupitre / table de cartes |
+| 4 | Salle du Trésor impérial | Montre le Trésor des Intendants (tas d'or qui grossit) | 20 × 20, dans le palais | P | codé : 4 paliers d'or selon le Trésor impérial (1 / 1 000 / 10 000 / 100 000 Couronnes), `ImperialHoard` | tas d'or par paliers |
+| 5 | Bloc tableau de bord des Intendants | Classement en direct des colonies, banques, or transporté | dans le palais | P (ton idée du 14/11) | codé : classement des colonies, banques, or porté (Intendants seulement), rafraîchi en direct | `tableau_intendants` (pupitre ; modèle provisoire à refaire dans Blockbench) |
 
 ## Centre — place du marché, le hub du serveur
 

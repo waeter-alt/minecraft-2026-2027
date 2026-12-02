@@ -1,0 +1,145 @@
+package fr.kodistan.interregne.dev.gametest;
+
+import com.mojang.authlib.GameProfile;
+import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.cite.palais.ImperialHoard;
+import fr.kodistan.interregne.economy.RegionalBanks;
+import fr.kodistan.interregne.economy.VaultHoardBlock;
+import fr.kodistan.interregne.network.OpenBoardPayload;
+import fr.kodistan.interregne.politics.Empire;
+import fr.kodistan.interregne.politics.IntendantBoardBlock;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.Blocks;
+import net.neoforged.neoforge.common.util.FakePlayerFactory;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+import java.util.UUID;
+
+/**
+ * The palace's living parts: the treasury's mound that follows the Empire's treasury (the same column read at 0, 1 000,
+ * 10 000 and 100 000 Couronnes, left alone where something foreign stands, turned with the palace), and the Intendants'
+ * dashboard's picture.
+ */
+@GameTestHolder(InterregneMod.MODID)
+@PrefixGameTestTemplate(false)
+public final class PalaisTests
+{
+    /** The anchor of the mound, and its crown column (6 east, 6 south of it, as in the palace's frame: x 11, z 34). */
+    private static final BlockPos ANCHOR = new BlockPos(1, 1, 1);
+
+    private PalaisTests()
+    {
+    }
+
+    private static int height(final GameTestHelper helper, final BlockPos column)
+    {
+        int top = -1;
+        for (int dy = 0; dy < 4; dy++)
+        {
+            if (!helper.getBlockState(column.above(dy)).isAir())
+            {
+                top = dy;
+            }
+        }
+        return top;
+    }
+
+    @GameTest(template = "empty")
+    public static void theMoundGrowsWithTheTreasury(final GameTestHelper helper)
+    {
+        final BlockPos anchor = helper.absolutePos(ANCHOR);
+        final BlockPos crown = ANCHOR.offset(6, 0, 6);
+        helper.setBlock(ANCHOR, RegionalBanks.HOARD.get().defaultBlockState());
+        // A foreign block in the mound's footprint stays where it is
+        helper.setBlock(ANCHOR.offset(3, 0, 3), Blocks.STONE.defaultBlockState());
+        final long[] balances = {0, 1, 1_000, 10_000, 100_000};
+        final int[] heights = {-1, 0, 1, 2, 3};
+        for (int i = 0; i < balances.length; i++)
+        {
+            ImperialHoard.layOut(helper.getLevel(), anchor, Direction.SOUTH, balances[i]);
+            if (height(helper, crown) != heights[i])
+            {
+                helper.fail("with " + balances[i] + " Couronnes the crown column should stand " + heights[i] + " high, it stands " + height(helper, crown));
+                return;
+            }
+        }
+        if (!helper.getBlockState(ANCHOR.offset(3, 0, 3)).is(Blocks.STONE))
+        {
+            helper.fail("the mound replaced a block that is not its own");
+            return;
+        }
+        // The crown of a full treasury holds an overflowing chest
+        if (!(helper.getBlockState(crown.above(3)).getBlock() instanceof VaultHoardBlock)
+              || helper.getBlockState(crown.above(3)).getValue(VaultHoardBlock.KIND) != VaultHoardBlock.Kind.CHEST)
+        {
+            helper.fail("the crown should hold a chest");
+            return;
+        }
+        // Back to a poor Empire: the mound shrinks again
+        ImperialHoard.layOut(helper.getLevel(), anchor, Direction.SOUTH, 5);
+        if (height(helper, crown) != 0)
+        {
+            helper.fail("the mound did not shrink back to its apron");
+            return;
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void theMoundTurnsWithThePalace(final GameTestHelper helper)
+    {
+        final BlockPos anchor = helper.absolutePos(ANCHOR);
+        helper.setBlock(ANCHOR, RegionalBanks.HOARD.get().defaultBlockState());
+        ImperialHoard.layOut(helper.getLevel(), anchor, Direction.WEST, 100_000);
+        // Turned to the west, the palace's south is the west: the crown is 6 blocks west and 6 north-ish of the anchor, not east
+        final BlockPos turned = ANCHOR.offset(-6, 0, 6);
+        final BlockPos unturned = ANCHOR.offset(6, 0, 6);
+        if (height(helper, turned) != 3)
+        {
+            helper.fail("the crown should stand at the turned place, found height " + height(helper, turned));
+            return;
+        }
+        if (height(helper, unturned) != -1)
+        {
+            helper.fail("the mound also stands at the unturned place");
+            return;
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void theDashboardKnowsTheEmpireTreasury(final GameTestHelper helper)
+    {
+        final Empire empire = Empire.get(helper.getLevel().getServer());
+        final long before = empire.treasury();
+        empire.addTreasury(12_345);
+        final ServerPlayer reader = FakePlayerFactory.get(helper.getLevel(), new GameProfile(UUID.randomUUID(), "lecteur"));
+        final ServerPlayer intendant = FakePlayerFactory.get(helper.getLevel(), new GameProfile(UUID.randomUUID(), "intendant"));
+        empire.intendants().add(intendant.getUUID());
+        final OpenBoardPayload asReader = IntendantBoardBlock.picture(helper.getLevel().getServer(), reader, BlockPos.ZERO);
+        final OpenBoardPayload asIntendant = IntendantBoardBlock.picture(helper.getLevel().getServer(), intendant, BlockPos.ZERO);
+        empire.intendants().remove(intendant.getUUID());
+        empire.addTreasury(-12_345);
+        if (empire.treasury() != before)
+        {
+            helper.fail("the test left the treasury changed");
+            return;
+        }
+        if (asReader.empireTreasury() != before + 12_345 || asReader.intendant() || !asReader.carriers().isEmpty())
+        {
+            helper.fail("a plain reader should see the treasury but not the purses: " + asReader);
+            return;
+        }
+        if (!asIntendant.intendant())
+        {
+            helper.fail("an Intendant should be allowed to watch the purses");
+            return;
+        }
+        helper.succeed();
+    }
+}

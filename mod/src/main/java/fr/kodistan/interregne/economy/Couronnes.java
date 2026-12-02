@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.economy;
 
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.politics.IntendantBoardBlock;
 import fr.kodistan.interregne.politics.ThroneBlock;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -51,6 +52,13 @@ public final class Couronnes
     public static final DeferredItem<BlockItem> TRONE_ITEM = ITEMS.registerSimpleBlockItem("trone_imperial", TRONE);
 
     /**
+     * The Intendants' dashboard, a lectern of the palace's map room: a live ranking of the colonies, banks and carried gold.
+     */
+    public static final DeferredBlock<IntendantBoardBlock> TABLEAU = BLOCKS.register("tableau_intendants",
+      () -> new IntendantBoardBlock(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_PURPLE).strength(-1.0F, 3_600_000.0F).sound(SoundType.WOOD).noOcclusion().noLootTable()));
+    public static final DeferredItem<BlockItem> TABLEAU_ITEM = ITEMS.registerSimpleBlockItem("tableau_intendants", TABLEAU);
+
+    /**
      * Highest value first, for making change.
      */
     public static final List<DeferredItem<CoinItem>> TIERS_DESCENDING = List.of(TRESOR_DU_DRAGON, COFFRET, SAC, LINGOT, BOURSE, COURONNE);
@@ -62,6 +70,7 @@ public final class Couronnes
           TIERS_DESCENDING.reversed().forEach(tier -> output.accept(tier.get()));
           output.accept(GUICHET_ITEM.get());
           output.accept(TRONE_ITEM.get());
+          output.accept(TABLEAU_ITEM.get());
           output.accept(RegionalBanks.BANK_ITEM.get());
       })
       .build());
