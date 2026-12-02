@@ -1,5 +1,20 @@
 {
  "_doc": "Plan chiffré de la cité impériale (étape 4). Coordonnées en blocs, origine = centre de la fontaine, x vers l'est, z vers le sud (convention Minecraft). y = altitude du sol fini. Les numéros 'ref' renvoient aux lignes de mod/docs/cite-imperiale-batiments.md. Rendu : python mod/tools/cite_imperiale/render_plan.py",
+ "_annexes": "Fichiers d'éléments ajoutés par chaque chantier, à côté de ce fichier (mod/docs/cite-imperiale-architecture.md). Un fichier absent est ignoré.",
+ "annexes": [
+  "plan-rues.json",
+  "plan-maisons.json",
+  "plan-palais.json",
+  "plan-place.json",
+  "plan-eglise.json",
+  "plan-boutiques.json",
+  "plan-services.json",
+  "plan-murailles.json",
+  "plan-decor.json",
+  "plan-vie.json",
+  "plan-jardins.json",
+  "plan-hors-murs.json"
+ ],
  "echelle_dessin": {
   "blocs_par_pixel": 1.2,
   "fontaine_px": [

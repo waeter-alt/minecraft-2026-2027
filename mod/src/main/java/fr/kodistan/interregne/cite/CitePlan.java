@@ -4,14 +4,17 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * The imperial city plan (resource interregne/cite_imperiale/plan.json, also drawn by mod/tools/cite_imperiale/render_plan.py).
@@ -41,6 +44,34 @@ public final class CitePlan
                 }
                 default -> Geo.inside(poly, x, z);
             };
+        }
+
+        /** Bounding box {minX, minZ, maxX, maxZ}. */
+        public double[] bounds()
+        {
+            return switch (type)
+            {
+                case "rect" -> new double[] {v[0], v[1], v[2], v[3]};
+                case "circle" -> new double[] {v[0] - v[2], v[1] - v[2], v[0] + v[2], v[1] + v[2]};
+                case "ring", "arc" -> new double[] {v[0] - v[3], v[1] - v[3], v[0] + v[3], v[1] + v[3]};
+                default -> {
+                    final double[] b = {Double.MAX_VALUE, Double.MAX_VALUE, -Double.MAX_VALUE, -Double.MAX_VALUE};
+                    for (final double[] p : poly)
+                    {
+                        b[0] = Math.min(b[0], p[0]);
+                        b[1] = Math.min(b[1], p[1]);
+                        b[2] = Math.max(b[2], p[0]);
+                        b[3] = Math.max(b[3], p[1]);
+                    }
+                    yield b;
+                }
+            };
+        }
+
+        /** Whether the block column (x, z) lies in the shape, judged at its centre. */
+        public boolean containsBlock(final int x, final int z)
+        {
+            return contains(x + 0.5, z + 0.5);
         }
 
         /** Distance outside the shape (0 inside). */
@@ -78,8 +109,20 @@ public final class CitePlan
         }
     }
 
-    public record Element(int ref, String name, String kind, int y, Shape shape)
+    /**
+     * One plot of the plan. {@code id} is the "id" field, or the name in lower case without accents ("Banque impériale" →
+     * banque_imperiale). {@code structure} names the registered structure that builds it (optional, see
+     * {@link fr.kodistan.interregne.cite.build.CiteRegistry}); {@code entree} where its door faces: "nord", "sud", "est",
+     * "ouest", a point [x, z], or null to face the nearest road. {@code data} is the whole JSON object, for a structure's own
+     * settings.
+     */
+    public record Element(String id, int ref, String name, String kind, int y, Shape shape, @Nullable String structure, @Nullable JsonElement entree,
+                          JsonObject data)
     {
+        public Element(final int ref, final String name, final String kind, final int y, final Shape shape)
+        {
+            this(slug(name), ref, name, kind, y, shape, null, null, new JsonObject());
+        }
     }
 
     public record Line(String name, double[][] points, double width)
@@ -100,6 +143,8 @@ public final class CitePlan
     public final List<Element> elements      = new ArrayList<>();
     public final List<Line>    innerWalls    = new ArrayList<>();
     public final List<Tower>   towers        = new ArrayList<>();
+    /** Annex files next to plan.json, in load order; one that does not exist yet is skipped. */
+    public final List<String>  annexes       = new ArrayList<>();
     public double[][]          hexagon;
     public double[][]          river;
     public double              riverWidth;
@@ -108,20 +153,36 @@ public final class CitePlan
 
     public static CitePlan load()
     {
-        try (InputStream in = CitePlan.class.getResourceAsStream(RESOURCE))
+        final CitePlan plan = parse(read(RESOURCE));
+        for (final String annex : plan.annexes)
+        {
+            final String path = RESOURCE.substring(0, RESOURCE.lastIndexOf('/') + 1) + annex;
+            if (CitePlan.class.getResource(path) == null)
+            {
+                // Annexes are listed ahead of the work sites that write them
+                continue;
+            }
+            addAnnex(plan, read(path));
+        }
+        return plan;
+    }
+
+    private static JsonObject read(final String path)
+    {
+        try (InputStream in = CitePlan.class.getResourceAsStream(path))
         {
             if (in == null)
             {
-                throw new IllegalStateException("Missing " + RESOURCE);
+                throw new IllegalStateException("Missing " + path);
             }
             try (Reader reader = new InputStreamReader(in, StandardCharsets.UTF_8))
             {
-                return parse(JsonParser.parseReader(reader).getAsJsonObject());
+                return JsonParser.parseReader(reader).getAsJsonObject();
             }
         }
-        catch (final IOException e)
+        catch (final IOException | RuntimeException e)
         {
-            throw new IllegalStateException("Cannot read " + RESOURCE, e);
+            throw new IllegalStateException("Cannot read " + path, e);
         }
     }
 
@@ -152,25 +213,75 @@ public final class CitePlan
             final JsonObject o = e.getAsJsonObject();
             plan.innerWalls.add(new Line(o.get("name").getAsString(), points(o.getAsJsonArray("line")), 4));
         }
-        for (final JsonElement e : root.getAsJsonArray("routes"))
+        if (root.has("annexes"))
         {
-            final JsonObject o = e.getAsJsonObject();
-            plan.roads.add(new Line(o.get("name").getAsString(), points(o.getAsJsonArray("line")), o.get("largeur").getAsDouble()));
+            root.getAsJsonArray("annexes").forEach(a -> plan.annexes.add(a.getAsString()));
         }
-        for (final JsonElement e : root.getAsJsonArray("eau"))
+        addAnnex(plan, root);
+        return plan;
+    }
+
+    /**
+     * Roads, canals and elements of one file: plan.json itself, or an annex (plan-palais.json…) that a work site adds
+     * without touching the elements already there.
+     */
+    static void addAnnex(final CitePlan plan, final JsonObject root)
+    {
+        if (root.has("routes"))
         {
-            final JsonObject o = e.getAsJsonObject();
-            if (o.has("line"))
+            for (final JsonElement e : root.getAsJsonArray("routes"))
             {
-                plan.canals.add(new Line(o.get("name").getAsString(), points(o.getAsJsonArray("line")), o.get("largeur").getAsDouble()));
+                final JsonObject o = e.getAsJsonObject();
+                plan.roads.add(new Line(o.get("name").getAsString(), points(o.getAsJsonArray("line")), o.get("largeur").getAsDouble()));
             }
+        }
+        if (root.has("eau"))
+        {
+            for (final JsonElement e : root.getAsJsonArray("eau"))
+            {
+                final JsonObject o = e.getAsJsonObject();
+                if (o.has("line"))
+                {
+                    plan.canals.add(new Line(o.get("name").getAsString(), points(o.getAsJsonArray("line")), o.get("largeur").getAsDouble()));
+                }
+            }
+        }
+        if (!root.has("elements"))
+        {
+            return;
         }
         for (final JsonElement e : root.getAsJsonArray("elements"))
         {
             final JsonObject o = e.getAsJsonObject();
-            plan.elements.add(new Element(o.get("ref").getAsInt(), o.get("name").getAsString(), o.get("kind").getAsString(), o.get("y").getAsInt(), shape(o)));
+            final String name = o.get("name").getAsString();
+            final String id = o.has("id") ? o.get("id").getAsString() : slug(name);
+            if (plan.element(id) != null)
+            {
+                throw new IllegalStateException("Two elements of the imperial city plan have the id " + id + ": give one an \"id\"");
+            }
+            plan.elements.add(new Element(id, o.has("ref") ? o.get("ref").getAsInt() : 0, name, o.get("kind").getAsString(), o.get("y").getAsInt(), shape(o),
+              o.has("structure") && o.get("structure").isJsonPrimitive() ? o.get("structure").getAsString() : null, o.get("entree"), o));
         }
-        return plan;
+    }
+
+    @Nullable
+    public Element element(final String id)
+    {
+        for (final Element e : elements)
+        {
+            if (e.id().equals(id))
+            {
+                return e;
+            }
+        }
+        return null;
+    }
+
+    /** "Banque impériale" → banque_imperiale. */
+    public static String slug(final String name)
+    {
+        final String plain = Normalizer.normalize(name, Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT);
+        return plain.replaceAll("[^a-z0-9]+", "_").replaceAll("^_+|_+$", "");
     }
 
     private static Shape shape(final JsonObject o)
