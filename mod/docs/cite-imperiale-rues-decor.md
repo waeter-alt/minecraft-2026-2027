@@ -53,3 +53,7 @@ Six sentiers de 3 blocs (`plan-rues.json`) relient certains coins aux rues. Aucu
 - `CiteStructuresTest` (socle) construit chaque coin sur sa vraie parcelle : aucun bloc hors parcelle, rien ne flotte.
 - `RuesDecorShotsTest` écrit les vues dans `mod/build/cite-shots/rues-decor/` (`<coin>-dessus.png` et `-iso.png`, `fontaine`, `croissant`, `marche-ouest`, `canal-sud`, `boulevard`). Les blocs du kit n'ont pas de couleur de carte : le test les remplace par un bloc vanille de teinte proche (pavé gris, dalles de quai claires, auvents rouge, bleu, vert, fleurs en laine de leur couleur) pour que les images se lisent.
 - **Pas encore vu en jeu** : l'aspect réel des textures, des modèles du kit et des animaux reste à parcourir avec `/interregne cite generer tout … sync` puis la couche `pnj`.
+
+## Ceinture de la cité (`decor.Ceinture`, passe `ceinture_cite`)
+
+Le terrain entre les remparts et la campagne (de 7 à 76 blocs hors du mur) n'est plus une pelouse rase : découpé en cases de 26 blocs, chaque case entièrement en herbe sèche et à peu près plate devient une petite scène (verger clos, enclos de ferme avec ses bêtes et son auvent de foin, pré fleuri avec pique-nique et mât de mai, étang avec ponton, bosquet et feu de camp, calvaire), avec un ou deux figurants. Entre les scènes : sentiers, fleurs, fougères, baies, arbres isolés. Les arbres vanille de la génération ne tombent plus dans cette bande. À l'intérieur, les 5 blocs de pelouse au pied du mur reçoivent des fleurs basses. Les terrasses des huttes des joueurs restent volontairement vides.

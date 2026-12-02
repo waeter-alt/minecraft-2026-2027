@@ -407,6 +407,11 @@ public final class CiteGenerator
             }
             else if (surface == Surface.GRASS)
             {
+                // The belt round the walls plants its own trees (decor.Ceinture), so the vanilla ones do not cut into its scenes
+                if (CitePlan.Geo.distToPolyline(plan.hexagon, true, tx, tz) < fr.kodistan.interregne.cite.decor.Ceinture.REACH + 6)
+                {
+                    return;
+                }
                 chance = 0.025;
             }
             else
