@@ -43,13 +43,20 @@ public final class GroupPosts
     public static String sanitize(final String note)
     {
         final StringBuilder out = new StringBuilder();
-        for (final char c : note.toCharArray())
+        final char[] chars = note.toCharArray();
+        for (int i = 0; i < chars.length; i++)
         {
-            if (c >= ' ' && c != '§' && c != 127 && c != '"')
+            final char c = chars[i];
+            if (c == (char) 167)
+            {
+                // A formatting code is the sign and the character after it
+                i++;
+            }
+            else if (c >= ' ' && c != 127 && c != '"')
             {
                 out.append(c);
             }
-            else if (c == '\n' || c == '\t')
+            else if (c == (char) 10 || c == (char) 9)
             {
                 out.append(' ');
             }

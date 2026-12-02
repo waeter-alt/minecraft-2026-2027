@@ -1,0 +1,196 @@
+package fr.kodistan.interregne.cite.eglise;
+
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import fr.kodistan.interregne.cite.CitePlan;
+import fr.kodistan.interregne.cite.CiteTerrain;
+import fr.kodistan.interregne.cite.build.CiteRegistry;
+import fr.kodistan.interregne.cite.build.Marker;
+import fr.kodistan.interregne.cite.build.MemoryCanvas;
+import fr.kodistan.interregne.cite.build.ShapeFix;
+import fr.kodistan.interregne.cite.shop.Vendors;
+import net.minecraft.world.level.block.state.BlockState;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * What the church must hold, beyond the shared checks of CiteStructuresTest: the ten gates, each with the surface of its
+ * own portal, the portal keeper in the hall, the bell tower's height, and the files the blocks need.
+ */
+class EgliseBuildTest
+{
+    private static final CitePlan PLAN = CitePlan.load();
+    private static final CiteTerrain TERRAIN = new CiteTerrain(PLAN);
+
+    private static MemoryCanvas church()
+    {
+        final CiteRegistry.Job job = CiteRegistry.get().allJobs(PLAN).stream().filter(j -> j.structure().id().equals(Eglise.CATHEDRALE) && j.element() != null)
+          .findFirst().orElseThrow();
+        final MemoryCanvas canvas = job.build(PLAN, TERRAIN);
+        ShapeFix.apply(canvas);
+        return canvas;
+    }
+
+    @Test
+    void theHallHasTenGatesEachWithItsOwnPortal()
+    {
+        final MemoryCanvas canvas = church();
+        final Set<Integer> seen = new HashSet<>();
+        final int[] cells = new int[PortalDefs.COUNT];
+        canvas.forEach((x, y, z, s) -> {
+            if (s.getBlock() instanceof PortalBlock)
+            {
+                final int index = s.getValue(PortalBlock.PORTAIL);
+                seen.add(index);
+                cells[index]++;
+            }
+        });
+        assertEquals(PortalDefs.COUNT, seen.size(), "portals present: " + seen);
+        for (int i = 0; i < PortalDefs.COUNT; i++)
+        {
+            assertEquals(15, cells[i], "the surface of portal " + i + " is 3 wide and 5 high");
+        }
+    }
+
+    @Test
+    void thePortalKeeperStandsInTheHallOnSolidGround()
+    {
+        final MemoryCanvas canvas = church();
+        final List<Marker> keepers = canvas.markers().stream().filter(m -> m.kind() == Marker.Kind.PNJ && m.id().equals(PortalService.KEEPER)).toList();
+        assertEquals(1, keepers.size());
+        assertTrue(Vendors.known(PortalService.KEEPER), "the keeper's id is one of the frozen vendor ids");
+        final Marker m = keepers.get(0);
+        assertTrue(canvas.get(m.x(), m.y() - 1, m.z()).getCollisionShape(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, net.minecraft.core.BlockPos.ZERO).isEmpty() == false,
+          "nothing under the keeper's feet");
+        assertTrue(canvas.get(m.x(), m.y(), m.z()).isAir() && canvas.get(m.x(), m.y() + 1, m.z()).isAir(), "no room for the keeper");
+    }
+
+    @Test
+    void theTowerIsTheTallestLandmarkAfterThePalace()
+    {
+        final MemoryCanvas canvas = church();
+        final int[] b = canvas.bounds();
+        final int height = b[4] - 84;
+        assertTrue(height >= 60 && height <= 72, "the bell tower rises " + height + " blocks above the floor");
+        // Both the tower's clock faces and the groups board are the custom blocks
+        final int[] counts = new int[3];
+        canvas.forEach((x, y, z, s) -> {
+            final String path = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(s.getBlock()).getPath();
+            if (path.equals("cadran_horloge"))
+            {
+                counts[0]++;
+            }
+            else if (path.startsWith("vitrail_"))
+            {
+                counts[1]++;
+            }
+            else if (s.getBlock() == net.minecraft.world.level.block.Blocks.BELL)
+            {
+                counts[2]++;
+            }
+        });
+        assertEquals(4, counts[0], "one clock face per side");
+        assertTrue(counts[1] > 150, "the stained glass is there: " + counts[1]);
+        assertTrue(counts[2] >= 3, "bells in the belfry: " + counts[2]);
+    }
+
+    @Test
+    void theBoardIsMadeOfTheWorkingPanel()
+    {
+        final CiteRegistry.Job job = CiteRegistry.get().allJobs(PLAN).stream().filter(j -> j.structure().id().equals(Eglise.TABLEAU_GROUPES) && j.element() != null)
+          .findFirst().orElseThrow();
+        final MemoryCanvas canvas = job.build(PLAN, TERRAIN);
+        final int[] panels = {0};
+        canvas.forEach((x, y, z, s) -> {
+            if (s.getBlock() instanceof GroupBoardBlock)
+            {
+                panels[0]++;
+            }
+        });
+        assertEquals(12, panels[0], "six panels, two high");
+    }
+
+    // --- the files the blocks need -------------------------------------------------------------------------------
+
+    private static JsonObject json(final String path)
+    {
+        try (InputStream in = EgliseBuildTest.class.getResourceAsStream("/" + path))
+        {
+            assertNotNull(in, "missing resource " + path);
+            return JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject();
+        }
+        catch (final IOException e)
+        {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    @Test
+    void everyChurchBlockHasItsBlockstateModelTextureLootAndName()
+    {
+        final List<String> ids = List.of("portail_surface", "pierre_runique", "vitrail_bleu", "vitrail_rouge", "vitrail_or", "vitrail_vert", "vitrail_violet",
+          "cadran_horloge", "tableau_groupes");
+        final JsonObject fr = json("assets/interregne/lang/fr_fr.json");
+        final List<String> problems = new ArrayList<>();
+        for (final String id : ids)
+        {
+            final JsonObject state = json("assets/interregne/blockstates/" + id + ".json");
+            for (final var variant : state.getAsJsonObject("variants").entrySet())
+            {
+                final String model = variant.getValue().getAsJsonObject().get("model").getAsString();
+                final JsonObject m = json("assets/interregne/models/" + model.substring(model.indexOf(':') + 1) + ".json");
+                for (final var tex : m.getAsJsonObject("textures").entrySet())
+                {
+                    final String t = tex.getValue().getAsString();
+                    if (t.startsWith("interregne:") && EgliseBuildTest.class.getResource("/assets/interregne/textures/" + t.substring(11) + ".png") == null)
+                    {
+                        problems.add(id + ": texture " + t + " is missing");
+                    }
+                }
+            }
+            if (EgliseBuildTest.class.getResource("/assets/interregne/models/item/" + id + ".json") == null)
+            {
+                problems.add(id + ": no item model");
+            }
+            if (!id.equals("portail_surface") && EgliseBuildTest.class.getResource("/data/interregne/loot_table/blocks/" + id + ".json") == null)
+            {
+                problems.add(id + ": no loot table");
+            }
+            if (!fr.has("block.interregne." + id))
+            {
+                problems.add(id + ": no French name");
+            }
+        }
+        if (!fr.has("itemGroup.interregne.cite_eglise"))
+        {
+            problems.add("no French name for the creative tab");
+        }
+        assertEquals(List.of(), problems);
+    }
+
+    @Test
+    void thePortalBlockStateHasAVariantForEveryPortalAndAxis()
+    {
+        final JsonObject variants = json("assets/interregne/blockstates/portail_surface.json").getAsJsonObject("variants");
+        for (final String axis : new String[] {"x", "z"})
+        {
+            for (int i = 0; i < PortalDefs.COUNT; i++)
+            {
+                assertTrue(variants.has("axis=" + axis + ",portail=" + i), "no variant for axis " + axis + ", portal " + i);
+            }
+        }
+        assertEquals(PortalDefs.COUNT * 2, variants.size());
+    }
+}
