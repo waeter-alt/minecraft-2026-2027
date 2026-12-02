@@ -197,3 +197,7 @@ Pour jouer ta colonie face à une colonie pilotée par le serveur, sans second c
 - Toutes les 5 s le bot accepte les offres qui lui sont faites et garde **une** offre ouverte vers toi (bois, blé, pierre en rotation, 5 caisses à 10).
 - `/playtest etat` : contrats du bot et derniers événements ; les événements s'affichent aussi dans le chat des ops. `/playtest stop` l'arrête.
 - Pilotable par Claude avec le MCP `playtest` (`mod/tools/playtest_mcp`).
+
+## Musiques (`/musique`)
+
+Commande **client** : `/musique` dit quelle source décide de la musique (cité impériale, colonie, survie), la pool et la piste actives, la zone de la cité et la distance au bord, l'état de la musique de Minecraft. `/musique pistes` liste les pools (placeholders marqués), `/musique forcer cite|colonie|survie|auto` fait comme si on était dans une zone, pour entendre une pool sans y aller. La logique pure est couverte par JUnit (`music/`) ; la lecture réelle ne l'est pas : liste des quatre cas à vérifier en jeu dans `mod/docs/musiques.md`.

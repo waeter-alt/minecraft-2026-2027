@@ -196,6 +196,8 @@ public final class Citadel
         final BlockPos origin = BlockPos.containing(source.getPosition());
         final CitadelPlan plan = new CitadelPlan(half, origin.asLong()).build();
         job = new Job(source.getLevel(), origin, plan, source);
+        // The city theme plays over the whole footprint: set here so no one has to remember a second command
+        fr.kodistan.interregne.music.CityMusicCommands.setForCitadel(source, origin, half);
         source.sendSuccess(() -> Component.literal("⚜ Génération de la citadelle (" + (half * 2 + 1) + " × " + (half * 2 + 1)
                                                     + ") autour de toi : " + plan.blocks.size() + " blocs, quelques secondes…").withStyle(ChatFormatting.GOLD), true);
         return 1;

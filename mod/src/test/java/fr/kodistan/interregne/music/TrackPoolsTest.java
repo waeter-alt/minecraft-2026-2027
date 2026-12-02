@@ -1,0 +1,103 @@
+package fr.kodistan.interregne.music;
+
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Random;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * How the pools are read from the sound events, and how a track is drawn: never the same twice in a row.
+ */
+class TrackPoolsTest
+{
+    @Test
+    void aPoolIsEveryEventNamedAfterIt()
+    {
+        final List<String> events = List.of("music.colonie.village_b", "music.colonie.village_a", "music.cite.theme", "legionnaire.hurt",
+          "music.colonie.", "music.colonies.x", "music.creatif.aria_math");
+        assertEquals(List.of("music.colonie.village_a", "music.colonie.village_b"), TrackPools.tracks(events, TrackPools.COLONY), "sorted by name, whatever the reading order");
+        assertEquals(List.of("music.cite.theme"), TrackPools.tracks(events, TrackPools.CITY));
+        assertEquals(List.of("music.creatif.aria_math"), TrackPools.tracks(events, TrackPools.CREATIVE));
+    }
+
+    @Test
+    void aPlaceholderGivesWayToTheFirstRealTrack()
+    {
+        final List<String> onlyStandIns = List.of("music.colonie.placeholder_x", "music.colonie.placeholder_y");
+        assertEquals(2, TrackPools.tracks(onlyStandIns, TrackPools.COLONY).size(), "a pool of stand-ins plays them, so the mechanism can be tested");
+
+        final List<String> withReal = List.of("music.colonie.placeholder_x", "music.colonie.village_zelda", "music.colonie.placeholder_y");
+        assertEquals(List.of("music.colonie.village_zelda"), TrackPools.tracks(withReal, TrackPools.COLONY), "a real track makes every stand-in go");
+        assertTrue(TrackPools.isPlaceholder("music.colonie.placeholder_x", TrackPools.COLONY));
+        assertFalse(TrackPools.isPlaceholder("music.colonie.village_zelda", TrackPools.COLONY));
+    }
+
+    @Test
+    void theCityPlaysTheFirstTrackOfItsPool()
+    {
+        assertEquals("music.cite.a", TrackPools.theme(List.of("music.cite.a", "music.cite.b")));
+        assertNull(TrackPools.theme(List.of()), "no theme, no city music: the colony or survival music goes on");
+    }
+
+    @Test
+    void noTrackTwiceInARow()
+    {
+        final List<String> pool = List.of("a", "b", "c", "d");
+        final Random random = new Random(42);
+        String last = null;
+        final Set<String> seen = new HashSet<>();
+        for (int i = 0; i < 2000; i++)
+        {
+            final String next = TrackPools.pick(pool, last, random::nextInt);
+            assertTrue(pool.contains(next));
+            assertFalse(next.equals(last), "the same track came twice in a row at draw " + i);
+            seen.add(next);
+            last = next;
+        }
+        assertEquals(4, seen.size(), "every track gets drawn");
+    }
+
+    @Test
+    void everyOtherTrackStaysEquallyLikely()
+    {
+        final List<String> pool = List.of("a", "b", "c");
+        final int[] counts = new int[3];
+        final Random random = new Random(7);
+        for (int i = 0; i < 3000; i++)
+        {
+            // Last was "b": a and c share the draws
+            counts[pool.indexOf(TrackPools.pick(pool, "b", random::nextInt))]++;
+        }
+        assertEquals(0, counts[1]);
+        assertTrue(Math.abs(counts[0] - counts[2]) < 300, "a and c should be about even: " + counts[0] + " / " + counts[2]);
+    }
+
+    @Test
+    void edgesOfThePool()
+    {
+        assertNull(TrackPools.pick(new ArrayList<>(), null, bound -> 0), "an empty pool has nothing to play");
+        assertEquals("only", TrackPools.pick(List.of("only"), "only", bound -> 0), "a lone track repeats: nothing else to play");
+        assertTrue(List.of("a", "b").contains(TrackPools.pick(List.of("a", "b"), "gone", bound -> bound - 1)), "a last track that left the pool counts as none");
+    }
+
+    @Test
+    void creativeTracksMixIntoTheWildButNotIntoPlacesWithTheirOwnMood()
+    {
+        assertTrue(TrackPools.creativeMixesInto("music.game"));
+        assertTrue(TrackPools.creativeMixesInto("music.overworld.meadow"));
+        assertFalse(TrackPools.creativeMixesInto("music.overworld.deep_dark"));
+        assertFalse(TrackPools.creativeMixesInto("music.under_water"));
+        assertFalse(TrackPools.creativeMixesInto("music.nether.crimson_forest"));
+        assertFalse(TrackPools.creativeMixesInto("music.end"));
+        assertFalse(TrackPools.creativeMixesInto("music.menu"));
+        assertFalse(TrackPools.creativeMixesInto("music.creative"), "the creative event already holds those tracks");
+    }
+}

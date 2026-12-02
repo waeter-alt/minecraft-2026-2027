@@ -1,5 +1,6 @@
 package fr.kodistan.interregne.politics;
 
+import fr.kodistan.interregne.music.CityZone;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -7,6 +8,7 @@ import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -66,6 +68,12 @@ public final class Empire extends SavedData
      */
     private final Map<UUID, Integer> presenceToday = new HashMap<>();
     private long presenceDay = -1;
+
+    /**
+     * Where the imperial city's theme plays (see {@code music.CityMusicCommands}); null until an Intendant or the citadel's generation sets it.
+     */
+    @Nullable
+    private CityZone cityZone;
 
     public static Empire get(final MinecraftServer server)
     {
@@ -132,6 +140,18 @@ public final class Empire extends SavedData
     public Map<String, Integer> deliveredBy(final String colonyKey)
     {
         return delivered.computeIfAbsent(colonyKey, key -> new HashMap<>());
+    }
+
+    @Nullable
+    public CityZone cityZone()
+    {
+        return cityZone;
+    }
+
+    public void setCityZone(@Nullable final CityZone zone)
+    {
+        cityZone = zone;
+        setDirty();
     }
 
     public void markDirty()
