@@ -59,9 +59,48 @@ public final class TourelleTirs
         final long[] tirs = new long[Tourelle.MAX_FLECHES_TOUR * Tourelle.MAX_TOURS];
     }
 
+    /**
+     * Dev only ({@code TourelleScenario}): a headless test server has no player, so the turrets would all sleep. Never set
+     * outside a scenario.
+     */
+    private static boolean joueursIgnores;
+
     private TourelleTirs()
     {
     }
+
+    public static void setJoueursIgnores(final boolean value)
+    {
+        joueursIgnores = value;
+    }
+
+    /** The arrow starts of a turret as last computed (for tests), empty when it never looked. */
+    public static List<Vec3> originesConnues(final BlockPos building)
+    {
+        final Etat etat = ETATS.get(building);
+        return etat == null ? List.of() : etat.origines;
+    }
+
+    /**
+     * Whether this death is a turret's kill for this colony: the arrow itself, or the fire a level 5 arrow lit, within
+     * {@link #CREDIT_FEU_TICKS} of its hit. Counted as the garrison's, like a guard's kill.
+     */
+    public static boolean tueeParTourelle(final LivingEntity victim, final net.minecraft.world.damagesource.DamageSource source, final int colonie)
+    {
+        if (source.getDirectEntity() instanceof FlecheTourelle arrow)
+        {
+            return arrow.colonie() == colonie;
+        }
+        if (!source.is(net.minecraft.tags.DamageTypeTags.IS_FIRE) || !victim.getPersistentData().contains(FlecheTourelle.MARQUE))
+        {
+            return false;
+        }
+        final net.minecraft.nbt.CompoundTag mark = victim.getPersistentData().getCompound(FlecheTourelle.MARQUE);
+        return mark.getInt("colonie") == colonie && victim.level().getGameTime() - mark.getLong("quand") <= CREDIT_FEU_TICKS;
+    }
+
+    /** A flaming arrow lights its target for 5 s: a burn death this soon after the hit is the turret's. */
+    private static final int CREDIT_FEU_TICKS = 20 * 8;
 
     @SubscribeEvent
     public static void onServerTick(final ServerTickEvent.Post event)
@@ -115,8 +154,14 @@ public final class TourelleTirs
             final Etat etat = ETATS.computeIfAbsent(pos, p -> new Etat());
             etat.vu = now;
             if (now < etat.prochainTir || !level.isPositionEntityTicking(pos)
-                  || !level.hasNearbyAlivePlayer(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D, Tourelle.RAYON_JOUEUR))
+                  || !joueursIgnores && !level.hasNearbyAlivePlayer(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D, Tourelle.RAYON_JOUEUR))
             {
+                continue;
+            }
+            // A tower brought down in an assault keeps its level until rebuilt: its ruin doesn't shoot
+            if (WarAssaults.isRuined(level, pos))
+            {
+                etat.prochainTir = now + Tourelle.ATTENTE_SANS_CIBLE;
                 continue;
             }
             if (Config.TOURELLE_GARDE_REQUISE.get() && building.getAllAssignedCitizen().isEmpty())
@@ -145,7 +190,7 @@ public final class TourelleTirs
                 {
                     break;
                 }
-                if (tirer(level, origine, niveau, ennemi) != null)
+                if (tirer(level, origine, niveau, ennemi, colony.getID(), pos) != null)
                 {
                     Tourelle.noter(etat.tirs, now);
                     Tourelle.noter(colonie, now);
@@ -207,7 +252,8 @@ public final class TourelleTirs
      * Shoots one arrow from {@code origine} at the nearest foe in range it can see, or returns null when there is none.
      */
     @Nullable
-    public static FlecheTourelle tirer(final ServerLevel level, final Vec3 origine, final int niveau, final Predicate<Entity> ennemi)
+    public static FlecheTourelle tirer(final ServerLevel level, final Vec3 origine, final int niveau, final Predicate<Entity> ennemi, final int colonie,
+      @Nullable final BlockPos batiment)
     {
         final double portee = Tourelle.portee(niveau);
         LivingEntity best = null;
@@ -225,7 +271,7 @@ public final class TourelleTirs
         {
             return null;
         }
-        final FlecheTourelle arrow = new FlecheTourelle(level, origine.x, origine.y, origine.z, ennemi);
+        final FlecheTourelle arrow = new FlecheTourelle(level, origine.x, origine.y, origine.z, ennemi, colonie, batiment);
         // Vanilla multiplies the base damage by the arrow's speed when it lands
         arrow.setBaseDamage(Tourelle.degats(niveau) / Tourelle.VITESSE);
         if (Tourelle.enflammee(niveau))
@@ -252,16 +298,22 @@ public final class TourelleTirs
     }
 
     /**
-     * Where the arrows leave: the top of the tower. A guard tower has one, the highest column of its footprint; the barracks
-     * has four, the highest column of each quarter of its footprint (its towers stand in the corners of the plan).
+     * Where the arrows leave: the top of the tower. A guard tower has one, the highest column of its plan; the barracks one per
+     * tower, the highest column of each quarter of what is built of its plan (its towers stand in the corners). Plans are padded
+     * to their level 5 size, so a low level only fills part of its box: the quarters are cut in the built part, and a quarter
+     * with nothing {@link Tourelle#HAUTEUR_MIN_TOUR} above the hut has no tower, so no start.
      */
     static List<Vec3> origines(final ServerLevel level, final IBuilding building)
     {
-        final BlockPos pos = building.getPosition();
-        final Tuple<BlockPos, BlockPos> corners = building.getCorners();
+        return origines(level, building.getPosition(), building.getCorners(), Caserne.is(building));
+    }
+
+    /** {@link #origines(ServerLevel, IBuilding)} from the hut, the plan's corners (lowest, highest) and whether it is the barracks. */
+    public static List<Vec3> origines(final ServerLevel level, final BlockPos pos, @Nullable final Tuple<BlockPos, BlockPos> corners, final boolean caserne)
+    {
         if (corners == null || corners.getA().equals(corners.getB()))
         {
-            return List.of(sommet(level, pos.getX(), pos.getZ(), pos.getY()));
+            return List.of(depart(pos.getX(), pos.getZ(), Math.max(pos.getY() + 1, hauteur(level, pos.getX(), pos.getZ(), Integer.MAX_VALUE))));
         }
         final int x1 = Math.min(corners.getA().getX(), corners.getB().getX());
         final int x2 = Math.max(corners.getA().getX(), corners.getB().getX());
@@ -270,39 +322,74 @@ public final class TourelleTirs
         final int top = Math.max(corners.getA().getY(), corners.getB().getY());
         // A box without height (not computed yet) can't cap the search: anything up to the build height then
         final int maxY = top - pos.getY() < 4 ? Integer.MAX_VALUE : top + 2;
-        if (!Caserne.is(building))
+        final int[][] h = new int[x2 - x1 + 1][z2 - z1 + 1];
+        final int tall = pos.getY() + Tourelle.HAUTEUR_MIN_TOUR;
+        int bx1 = Integer.MAX_VALUE;
+        int bx2 = Integer.MIN_VALUE;
+        int bz1 = Integer.MAX_VALUE;
+        int bz2 = Integer.MIN_VALUE;
+        for (int x = x1; x <= x2; x++)
         {
-            return List.of(plusHaut(level, x1, x2, z1, z2, pos.getY(), maxY));
+            for (int z = z1; z <= z2; z++)
+            {
+                final int y = hauteur(level, x, z, maxY);
+                h[x - x1][z - z1] = y;
+                if (y >= tall)
+                {
+                    bx1 = Math.min(bx1, x);
+                    bx2 = Math.max(bx2, x);
+                    bz1 = Math.min(bz1, z);
+                    bz2 = Math.max(bz2, z);
+                }
+            }
         }
-        final int mx = (x1 + x2) / 2;
-        final int mz = (z1 + z2) / 2;
+        if (bx1 > bx2)
+        {
+            // Nothing standing (a ruin, or not built yet): from just above the hut
+            return List.of(depart(pos.getX(), pos.getZ(), pos.getY() + 1));
+        }
+        if (!caserne)
+        {
+            return List.of(plusHaut(h, x1, z1, bx1, bx2, bz1, bz2, Integer.MIN_VALUE));
+        }
+        final int mx = (bx1 + bx2) / 2;
+        final int mz = (bz1 + bz2) / 2;
         final List<Vec3> tours = new ArrayList<>(Tourelle.MAX_TOURS);
-        tours.add(plusHaut(level, x1, mx, z1, mz, pos.getY(), maxY));
-        tours.add(plusHaut(level, mx + 1, x2, z1, mz, pos.getY(), maxY));
-        tours.add(plusHaut(level, x1, mx, mz + 1, z2, pos.getY(), maxY));
-        tours.add(plusHaut(level, mx + 1, x2, mz + 1, z2, pos.getY(), maxY));
+        for (final int[] q : new int[][] {{bx1, mx, bz1, mz}, {mx + 1, bx2, bz1, mz}, {bx1, mx, mz + 1, bz2}, {mx + 1, bx2, mz + 1, bz2}})
+        {
+            final Vec3 start = plusHaut(h, x1, z1, q[0], q[1], q[2], q[3], tall);
+            if (start != null)
+            {
+                tours.add(start);
+            }
+        }
         return tours;
     }
 
-    /**
-     * The highest column of a rectangle, sampled every other block, no higher than the plan's top (a tree or a neighbour's
-     * roof is not the tower); the arrow leaves a block above it, clear of the battlements.
-     */
-    private static Vec3 plusHaut(final ServerLevel level, final int x1, final int x2, final int z1, final int z2, final int minY, final int maxY)
+    /** First free height of a column, or MIN_VALUE when its chunk isn't loaded or it rises above {@code maxY} (not the tower). */
+    private static int hauteur(final ServerLevel level, final int x, final int z, final int maxY)
     {
-        int bestX = (x1 + x2) / 2;
-        int bestZ = (z1 + z2) / 2;
-        int bestY = Integer.MIN_VALUE;
-        for (int x = x1; x <= x2; x += 2)
+        if (!level.hasChunkAt(new BlockPos(x, 0, z)))
         {
-            for (int z = z1; z <= z2; z += 2)
+            return Integer.MIN_VALUE;
+        }
+        final int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+        return y <= maxY ? y : Integer.MIN_VALUE;
+    }
+
+    /** The highest column of a rectangle of {@code h} (at least {@code min}), or null; the arrow leaves a block above it. */
+    @Nullable
+    private static Vec3 plusHaut(final int[][] h, final int x0, final int z0, final int x1, final int x2, final int z1, final int z2, final int min)
+    {
+        int bestX = 0;
+        int bestZ = 0;
+        int bestY = Integer.MIN_VALUE;
+        for (int x = x1; x <= x2; x++)
+        {
+            for (int z = z1; z <= z2; z++)
             {
-                if (!level.hasChunkAt(new BlockPos(x, minY, z)))
-                {
-                    continue;
-                }
-                final int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
-                if (y <= maxY && y > bestY)
+                final int y = h[x - x0][z - z0];
+                if (y >= min && y > bestY)
                 {
                     bestX = x;
                     bestZ = z;
@@ -310,11 +397,12 @@ public final class TourelleTirs
                 }
             }
         }
-        return new Vec3(bestX + 0.5D, Math.max(minY + 1, bestY == Integer.MIN_VALUE ? minY + 1 : bestY) + 1.2D, bestZ + 0.5D);
+        return bestY == Integer.MIN_VALUE ? null : depart(bestX, bestZ, bestY);
     }
 
-    private static Vec3 sommet(final ServerLevel level, final int x, final int z, final int minY)
+    /** Clear of the battlements: 1.2 above the first free block. */
+    private static Vec3 depart(final int x, final int z, final int free)
     {
-        return plusHaut(level, x, x, z, z, minY, Integer.MAX_VALUE);
+        return new Vec3(x + 0.5D, free + 1.2D, z + 0.5D);
     }
 }

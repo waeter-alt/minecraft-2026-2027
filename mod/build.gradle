@@ -105,6 +105,8 @@ neoForge {
         // The gametest system is also enabled by default for other run configs under the /test command.
         gameTestServer {
             type = "gameTestServer"
+            // Its own folder, its world wiped before every run (see runGameTestServer below): never run/server nor the saves
+            gameDirectory = project.file('run/gametest')
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
         }
 
@@ -146,6 +148,15 @@ neoForge {
     unitTest {
         enable()
         testedMod = mods."${mod_id}"
+    }
+}
+
+// GameTests start on a world of their own every time: some reuse colony numbers and treasuries, which a world kept from the
+// last run already holds (the imperial road tests then failed on the second run). Only run/gametest/world is wiped.
+def gameTestWorld = file('run/gametest/world')
+tasks.matching { it.name == 'runGameTestServer' }.configureEach {
+    doFirst {
+        gameTestWorld.deleteDir()
     }
 }
 

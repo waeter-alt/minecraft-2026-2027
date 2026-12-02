@@ -9,6 +9,7 @@ import fr.kodistan.interregne.war.WarEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -37,6 +38,8 @@ import java.util.function.Predicate;
 @PrefixGameTestTemplate(false)
 public final class TourelleTests
 {
+    private static final int COLONIE = 9302;
+
     private TourelleTests()
     {
     }
@@ -48,7 +51,7 @@ public final class TourelleTests
             final Class<?> returned = method.getReturnType();
             return switch (method.getName())
             {
-                case "getID" -> 9302;
+                case "getID" -> COLONIE;
                 case "hashCode" -> System.identityHashCode(proxy);
                 case "equals" -> proxy == args[0];
                 case "toString", "getName" -> "colonie-test-tourelle";
@@ -97,7 +100,7 @@ public final class TourelleTests
         final Vec3 origine = range(helper);
         final LivingEntity villager = still(helper, EntityType.VILLAGER, 2.5D);
         final LivingEntity husk = still(helper, EntityType.HUSK, 4.5D);
-        final FlecheTourelle arrow = TourelleTirs.tirer(helper.getLevel(), origine, 1, ennemi());
+        final FlecheTourelle arrow = TourelleTirs.tirer(helper.getLevel(), origine, 1, ennemi(), COLONIE, null);
         check(helper, arrow != null, "a husk in range must be shot at");
         check(helper, arrow.pickup == net.minecraft.world.entity.projectile.AbstractArrow.Pickup.DISALLOWED, "a turret's arrow can't be picked up");
         check(helper, !arrow.isOnFire(), "no flame below level 5");
@@ -114,7 +117,7 @@ public final class TourelleTests
         final Vec3 origine = range(helper);
         still(helper, EntityType.VILLAGER, 2.5D);
         still(helper, WarEntities.ARCHER.get(), 4.5D);
-        check(helper, TourelleTirs.tirer(helper.getLevel(), origine, 5, ennemi()) == null, "a villager or a free troop must never be shot at");
+        check(helper, TourelleTirs.tirer(helper.getLevel(), origine, 5, ennemi(), COLONIE, null) == null, "a villager or a free troop must never be shot at");
         final Player visitor = helper.makeMockPlayer(GameType.SURVIVAL);
         check(helper, !ennemi().test(visitor), "a visiting player is never a foe while no assault runs");
         check(helper, TourelleTirs.cible(visitor, stub(IColony.class), null) == Tourelle.Cible.VISITEUR, "a stranger at peace is a visitor");
@@ -129,7 +132,7 @@ public final class TourelleTests
         final double far = Tourelle.portee(1) + 4;
         final LivingEntity husk = helper.spawnWithNoFreeWill(EntityType.HUSK, new Vec3(0.5D + far, 2.0D, 0.5D));
         husk.setNoGravity(true);
-        check(helper, TourelleTirs.tirer(helper.getLevel(), origine, 1, ennemi()) == null, "a husk " + far + " blocks away is out of a level 1 reach");
+        check(helper, TourelleTirs.tirer(helper.getLevel(), origine, 1, ennemi(), COLONIE, null) == null, "a husk " + far + " blocks away is out of a level 1 reach");
         helper.succeed();
     }
 
@@ -139,12 +142,114 @@ public final class TourelleTests
     {
         final Vec3 origine = range(helper);
         final LivingEntity husk = still(helper, EntityType.HUSK, 4.5D);
-        final FlecheTourelle arrow = TourelleTirs.tirer(helper.getLevel(), origine, 5, ennemi());
+        final FlecheTourelle arrow = TourelleTirs.tirer(helper.getLevel(), origine, 5, ennemi(), COLONIE, null);
         check(helper, arrow != null && arrow.isOnFire(), "a level 5 arrow is on fire");
         helper.succeedWhen(() -> {
             helper.assertTrue(husk.getHealth() < husk.getMaxHealth() && husk.isOnFire(), "the husk is not hit and burning yet");
             final AABB box = new AABB(helper.absolutePos(new BlockPos(-2, 0, -2)).getCenter(), helper.absolutePos(new BlockPos(7, 5, 3)).getCenter());
             helper.assertTrue(BlockPos.betweenClosedStream(box).noneMatch(pos -> helper.getLevel().getBlockState(pos).is(Blocks.FIRE)), "a fire block appeared");
+            // The burn it lit is the turret's kill, for its own colony only
+            final var fire = helper.getLevel().damageSources().onFire();
+            helper.assertTrue(TourelleTirs.tueeParTourelle(husk, fire, COLONIE), "a burn after a turret's hit must be credited to its colony");
+            helper.assertTrue(!TourelleTirs.tueeParTourelle(husk, fire, COLONIE + 1), "never to another colony");
         });
+    }
+
+    /**
+     * A kill by a turret's arrow counts for the garrison of the colony that shot it ({@code WarAssaults.onDeath}), although the
+     * arrow has no owner; a vanilla arrow, a burn with no turret hit before, or another colony's turret don't.
+     */
+    @GameTest(template = "empty", batch = "tourelle5")
+    public static void killsAreCreditedToTheTurretsColony(final GameTestHelper helper)
+    {
+        final Vec3 origine = range(helper);
+        final LivingEntity husk = still(helper, EntityType.HUSK, 4.5D);
+        final var sources = helper.getLevel().damageSources();
+        final FlecheTourelle turret = new FlecheTourelle(helper.getLevel(), origine.x, origine.y, origine.z, entity -> true, COLONIE, null);
+        check(helper, turret.getOwner() == null, "a turret's arrow has no owner");
+        check(helper, TourelleTirs.tueeParTourelle(husk, sources.arrow(turret, null), COLONIE), "a turret's arrow kill is its colony's");
+        check(helper, !TourelleTirs.tueeParTourelle(husk, sources.arrow(turret, null), COLONIE + 1), "not another colony's");
+        final var vanilla = new net.minecraft.world.entity.projectile.Arrow(helper.getLevel(), origine.x, origine.y, origine.z,
+          new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ARROW), null);
+        check(helper, !TourelleTirs.tueeParTourelle(husk, sources.arrow(vanilla, null), COLONIE), "a plain arrow is nobody's turret");
+        check(helper, !TourelleTirs.tueeParTourelle(husk, sources.onFire(), COLONIE), "a burn with no turret hit before is not the turret's");
+        helper.succeed();
+    }
+
+    /** Every style's guard tower (level 1 and 5) and barracks (level 1 and 5, towers merged in), as Structurize places them. */
+    private static final String[][] STYLES = {
+      {"Urban Savanna", ""}, {"Ancient Athens", ""}, {"Urban Birch", ""}, {"Caledonia", ""}, {"Cavern", "default/"}, {"Colonial", ""},
+      {"Dark Oak Treehouse", ""}, {"Fortress", ""}, {"Incan", ""}, {"Jungle Treehouse", ""}, {"Lost Mesa City", ""}, {"Medieval Birch", ""},
+      {"Medieval Dark Oak", ""}, {"Medieval Oak", ""}, {"Medieval Spruce", ""}, {"Nordic Spruce", ""}, {"Minecolonies Original", ""},
+      {"Pagoda", ""}, {"Desert Oasis", ""}, {"Shire", ""}, {"Space Wars", ""}, {"Stalactite Caves", ""}, {"Warped Netherlands", ""}};
+
+    /**
+     * The arrow starts read from the real plans, placed for real in an empty world: a guard tower shoots from above its hut, a
+     * barracks from four starts, one per quarter of its plan, each standing on a block of the building. Placed far apart, one
+     * every 96 blocks, so no plan sees another.
+     */
+    @GameTest(template = "empty", timeoutTicks = 400, batch = "tourelle6")
+    public static void startsAreOnTopOfTheRealTowers(final GameTestHelper helper)
+    {
+        final ServerLevel level = helper.getLevel();
+        com.ldtteam.structurize.storage.StructurePacks.waitUntilFinishedLoading();
+        final List<String> problems = new java.util.ArrayList<>();
+        final List<String> seen = new java.util.ArrayList<>();
+        int slot = 1;
+        for (final String[] style : STYLES)
+        {
+            for (final String building : new String[] {"guardtower", "barracks"})
+            {
+                for (final int niveau : new int[] {1, 5})
+                {
+                    final String path = "military/" + style[1] + building + niveau + ".blueprint";
+                    final var blueprint = com.ldtteam.structurize.storage.StructurePacks.getBlueprint(style[0], path, level.registryAccess());
+                    if (blueprint == null)
+                    {
+                        problems.add(style[0] + " " + path + " does not load");
+                        continue;
+                    }
+                    final BlockPos hut = helper.absolutePos(new BlockPos(96 * slot++, 30, 64)).offset(blueprint.getPrimaryBlockOffset());
+                    final var operation = new com.ldtteam.structurize.operations.PlaceStructureOperation(new com.ldtteam.structurize.placement.StructurePlacer(
+                      new com.ldtteam.structurize.placement.structure.CreativeStructureHandler(level, hut, blueprint, com.ldtteam.structurize.api.RotationMirror.NONE, true)),
+                      null);
+                    int calls = 0;
+                    while (!operation.apply(level) && ++calls < 1_000_000)
+                    {
+                        // placed a few blocks per call
+                    }
+                    final var corners = com.minecolonies.api.util.ColonyUtils.calculateCorners(hut, level, blueprint, com.ldtteam.structurize.api.RotationMirror.NONE);
+                    final boolean caserne = building.equals("barracks");
+                    final List<Vec3> starts = TourelleTirs.origines(level, hut, corners, caserne);
+                    final String what = style[0] + " " + building + niveau;
+                    seen.add(what + " " + starts.stream().map(v -> String.format(java.util.Locale.ROOT, "%+.0f", v.y - hut.getY())).toList());
+                    // A barracks shoots from each of its towers: four, or two in the styles whose level 1 has only two standing
+                    if (caserne ? starts.size() < 2 || niveau == 5 && starts.size() != 4 : starts.size() != 1)
+                    {
+                        problems.add(what + ": " + starts.size() + " starts");
+                        continue;
+                    }
+                    for (final Vec3 start : starts)
+                    {
+                        final BlockPos below = BlockPos.containing(start.x, start.y - 1.2D, start.z).below();
+                        if (level.getBlockState(below).isAir())
+                        {
+                            problems.add(what + ": a start in the air at " + below.toShortString());
+                        }
+                        else if (start.y - hut.getY() < 3)
+                        {
+                            problems.add(what + ": a start " + String.format(java.util.Locale.ROOT, "%.1f", start.y - hut.getY()) + " above the hut only");
+                        }
+                    }
+                }
+            }
+        }
+        InterregneMod.LOGGER.info("[tourelle] departs au-dessus de la hutte : {}", seen);
+        if (!problems.isEmpty())
+        {
+            helper.fail(problems.size() + " problem(s): " + String.join(" | ", problems));
+            return;
+        }
+        helper.succeed();
     }
 }
