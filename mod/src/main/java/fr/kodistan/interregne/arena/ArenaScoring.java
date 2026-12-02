@@ -17,6 +17,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.jetbrains.annotations.Nullable;
 
+import java.net.Inet6Address;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
@@ -215,6 +216,16 @@ public final class ArenaScoring
         return inet == null ? null : networkAddress(inet);
     }
 
+    /** An IPv6 unique local address (fc00::/7), the private range of IPv6 that {@link InetAddress} does not call local. */
+    static boolean isUniqueLocal(final InetAddress address)
+    {
+        if (!(address instanceof Inet6Address) || address.getAddress().length != 16)
+        {
+            return false;
+        }
+        return (address.getAddress()[0] & 0xFE) == 0xFC;
+    }
+
     /**
      * The address that tells two accounts apart, or null when it cannot: a tunnel (playit.gg) or a proxy relays every
      * player from the local machine, so a loopback or private address would flag everybody as the same person.
@@ -222,7 +233,8 @@ public final class ArenaScoring
     @Nullable
     static String networkAddress(final InetAddress address)
     {
-        if (address.isLoopbackAddress() || address.isAnyLocalAddress() || address.isSiteLocalAddress() || address.isLinkLocalAddress())
+        if (address.isLoopbackAddress() || address.isAnyLocalAddress() || address.isSiteLocalAddress() || address.isLinkLocalAddress()
+          || isUniqueLocal(address))
         {
             return null;
         }

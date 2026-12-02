@@ -38,4 +38,14 @@ class ArenaScoringActivityTest
         assertNull(ArenaScoring.networkAddress(InetAddress.getByName("::1")));
         assertEquals("93.184.216.34", ArenaScoring.networkAddress(InetAddress.getByName("93.184.216.34")));
     }
+
+    @Test
+    void anIpv6UniqueLocalAddressIsAPrivateNetworkToo() throws UnknownHostException
+    {
+        assertNull(ArenaScoring.networkAddress(InetAddress.getByName("fd12:3456:789a::1")));
+        assertNull(ArenaScoring.networkAddress(InetAddress.getByName("fc00::1")));
+        assertTrue(ArenaScoring.isUniqueLocal(InetAddress.getByName("fdff::1")));
+        assertFalse(ArenaScoring.isUniqueLocal(InetAddress.getByName("fe80::1")), "fe80 is link-local, handled apart");
+        assertEquals("2001:db8:0:0:0:0:0:1", ArenaScoring.networkAddress(InetAddress.getByName("2001:db8::1")));
+    }
 }
