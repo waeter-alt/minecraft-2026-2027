@@ -32,7 +32,7 @@ public final class Apothicaire implements CiteStructure
     private static final int    C  = 9;
     private static final double RS = 6.5;
     private static final double RC = 8.5;
-    private static final int    H  = 7;
+    private static final int    H  = 5;
 
     @Override
     public int clearHeight()
@@ -139,11 +139,11 @@ public final class Apothicaire implements CiteStructure
         Brush.flight(c, C - 3, C - 4, yg, f1, Direction.EAST, Mat.of(Blocks.SPRUCE_STAIRS));
 
         // Smoking chimney of the still, through the cap at the back
-        for (int y = ceil; y <= ceil + 9; y++)
+        for (int y = ceil; y <= ceil + H + 2; y++)
         {
             c.set(C - 3, y, C - 4, y <= ceil ? st(Blocks.STONE_BRICKS) : Palettes.CHEMINEE.get());
         }
-        c.set(C - 3, ceil + 10, C - 4, st(Blocks.CAMPFIRE).setValue(net.minecraft.world.level.block.CampfireBlock.LIT, true)
+        c.set(C - 3, ceil + H + 3, C - 4, st(Blocks.CAMPFIRE).setValue(net.minecraft.world.level.block.CampfireBlock.LIT, true)
                                          .setValue(net.minecraft.world.level.block.CampfireBlock.SIGNAL_FIRE, false));
     }
 

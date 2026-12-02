@@ -22,7 +22,7 @@ Toutes ces structures s'enregistrent en couche `batiments` sur leur élément de
 | — | `arbre_du_mage` | `sud_arbre_violet` | 13 × 13 | Coin juste joli, couche `decor` : vieux chêne noir à couronne d'azalée fleurie d'où pendent des chaînes d'obsidienne pleureuse et de lanternes d'âme, bancs et améthystes. |
 | — | `puits_des_voeux` | `sud_puits_voeux` | 7 × 6 | Coin juste joli : puits sous un petit toit rouge, lanterne au-dessus de l'eau, un bloc d'or qui brille au fond. |
 
-Les deux coins décor sont déclarés dans `resources/interregne/cite_imperiale/plan-boutiques.json` (l'annexe « boutiques » de la liste des annexes de `plan.json`). L'arbre est dans le vide au sud-est de la tour, hors de la terrasse des huttes.
+Les deux coins décor sont déclarés dans `resources/interregne/cite_imperiale/plan-boutiques.json` (l'annexe « boutiques » de la liste des annexes de `plan.json`). L'arbre est au sud de la tour, entre la grand-rue et la courtine (il était d'abord à l'est, dans le mur et la tour d'angle), hors de la terrasse des huttes.
 
 Chaque boutique porte un marqueur de vendeur à l'identifiant figé (`armurier`, `mage`, `enchanteur`, `apothicaire`, `marchand_bazar`, `joaillier`, `forgeron`, `palefrenier`, `maitre_archer`), plus un chat « du lieu » (et des chevaux, un âne, des poules aux écuries).
 
