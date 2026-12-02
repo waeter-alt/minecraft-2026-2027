@@ -41,7 +41,8 @@ Toutes les commandes se lancent depuis `mod/`, en **Git Bash** (pas PowerShell).
 - Tests existants (`mod/src/test/`) :
   - `WalletTest` : aucune pièce n'est jamais créée ni perdue ;
   - `PricesTest` : le marché ne peut pas être exploité, une amélioration coûte toujours plus cher que la précédente, frais, Influence ;
-  - `MalusTest` : les malus des villageois malades ou affamés.
+  - `MalusTest` : les malus des villageois malades ou affamés ;
+  - `BuildingUnlocksTest` : la table de déblocage par niveau d'hôtel de ville (50 bâtiments, catégories, cohérence avec `TownHallCap`, aucun bâtiment décrit sans niveau).
 - Résultats : `build/test-results/test/*.xml`.
 
 ## 2. GameTests : la logique serveur
@@ -82,7 +83,8 @@ Le client ouvre le monde, affiche chaque écran demandé avec des données facti
    - `hub:<page|all>`
    - `hubtool:<clipboard|permissions|alliances|appearance|mercenary|stats|all>`
    - `building:<type|all>` : vue d'ensemble + chaque page de la colonne de gauche, nommées `<type>-<page>` (ex. `farmer-fields`)
-   - `citizen:<n>`, `hud`, `catalogue`
+   - `citizen:<n>`, `hud`
+   - `catalogue` : le catalogue de construction tel que la colonie l'a ; `catalogue:<niveau>[:<catégorie>]` fait croire à un hôtel de ville de ce niveau (cadenas, bannières, page Murailles), catégories `fundamentals`, `food`, `wood_stone`, `mines`, `services`, `army`, `walls`, `knowledge`, `grounds`, `decoration` ; `catalogue:locks` = niveaux 1, 2 et 5
    - `banner:<bois|pierre|ble|brique|minerai|all>` : le panneau de la colonie (celui qui descend en haut de l'écran à l'entrée d'une colonie), posé en position de repos avec le nom « Brumeval »
    - `block:<bank|regionalbank|comptoir|market|throne|crops|all>`
    - `menu` : écran titre (`title`) et, si on est dans un monde, menu pause (`pause`) ; c'est ainsi qu'on vérifie un layout FancyMenu (voir `fancymenu.md`)

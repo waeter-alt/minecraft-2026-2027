@@ -37,6 +37,11 @@ public final class DevOverrides
     @Nullable
     public static Integer crates;
     /**
+     * Town hall level the build catalogue believes in, to photograph its locks without levelling a real town hall.
+     */
+    @Nullable
+    public static Integer townHallLevel;
+    /**
      * Forced mouse position in GUI pixels for our screens, so captures never show a stray hover.
      */
     @Nullable
@@ -55,6 +60,7 @@ public final class DevOverrides
         influence = null;
         bannerCrate = null;
         hover = null;
+        townHallLevel = null;
         war = false;
         crates = null;
     }

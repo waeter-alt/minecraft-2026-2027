@@ -5,6 +5,7 @@ import com.ldtteam.structurize.blueprints.v1.Blueprint;
 import com.minecolonies.core.placementhandlers.main.SurvivalHandler;
 import com.minecolonies.api.colony.IColonyManager;
 import fr.kodistan.interregne.colony.BuildNow;
+import fr.kodistan.interregne.colony.BuildingUnlocks;
 import fr.kodistan.interregne.colony.UniqueHuts;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -65,6 +66,31 @@ public abstract class SurvivalHandlerMixin
     {
         final Block hut = blueprint.getBlockState(blueprint.getPrimaryBlockOffset()).getBlock();
         final String refusal = UniqueHuts.refusal(IColonyManager.getInstance().getColonyByPosFromWorld(world, blockPos), hut);
+        if (refusal != null)
+        {
+            player.sendSystemMessage(Component.literal(refusal).withStyle(ChatFormatting.RED));
+            ci.cancel();
+        }
+    }
+
+    /**
+     * The town hall's level unlocks buildings, aménagements and decorations: a placement the catalogue shows greyed is refused here
+     * too, or the build tool's own window would walk around the lock.
+     */
+    @Inject(method = "handle", at = @At("HEAD"), cancellable = true)
+    private void interregne$townHallUnlocks(
+      final Blueprint blueprint,
+      final String packName,
+      final String blueprintPath,
+      final boolean clientPack,
+      final Level world,
+      final Player player,
+      final BlockPos blockPos,
+      final RotationMirror rotMir,
+      final CallbackInfo ci)
+    {
+        final Block anchor = blueprint.getBlockState(blueprint.getPrimaryBlockOffset()).getBlock();
+        final String refusal = BuildingUnlocks.refusal(IColonyManager.getInstance().getColonyByPosFromWorld(world, blockPos), anchor, blueprintPath);
         if (refusal != null)
         {
             player.sendSystemMessage(Component.literal(refusal).withStyle(ChatFormatting.RED));

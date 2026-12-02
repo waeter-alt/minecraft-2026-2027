@@ -10,7 +10,7 @@ import com.minecolonies.api.blocks.AbstractBlockHut;
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.client.ui.Icon;
-import fr.kodistan.interregne.colony.UniqueHuts;
+import fr.kodistan.interregne.colony.BuildingUnlocks;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -45,29 +45,35 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class CatalogueIndex
 {
     /**
-     * The player's needs, in the order of the catalogue's left column.
+     * The catalogue's categories, in the order of its left column: the chain of production a building belongs to.
+     * Murailles holds no blueprint (its page traces the wall); Aménagements and Décoration hold the plans that are no hut.
      */
     public enum Need
     {
-        INSTITUTIONS("Institutions", Items.BELL, "Les piliers de la colonie, un seul de chaque : à bâtir en premier."),
-        FOOD("Nourriture", Items.COOKED_CHICKEN, "Ce qui nourrit vos citoyens et remplit l'entrepôt : élevages, ferme, pêche, restaurant."),
-        PLANTATION("Plantations", Items.SUGAR_CANE, "La Plantation cultive bambou, canne à sucre, cactus, cacao, lianes… Posez ses champs à côté : ses ouvriers y récoltent ce qui sert au papier, au sucre et aux teintures."),
-        WOOD_STONE("Bois et pierre", Items.IRON_AXE, "Les matières premières : bûcheron, mine, carrières."),
-        HOUSING("Vie citoyenne", Items.RED_BED, "Loger, soigner et rassembler vos citoyens, stocker et recevoir leur courrier."),
-        CRAFT("Artisanat", Items.ANVIL, "Les ateliers qui transforment les matières premières."),
-        ARMY("Armée", Items.IRON_SWORD, "Tours de garde, archers et entraînement des soldats."),
-        KNOWLEDGE("Savoir", Items.BOOK, "Éducation, recherche et enchantements."),
-        GROUNDS("Aménagements", Items.DIRT_PATH, "Routes, voies ferrées, ponts, murs et canaux, payés à la taille."),
-        DECORATION("Décoration", Items.FLOWER_POT, "Pour embellir la ville, payé à la taille.");
+        FUNDAMENTALS("Fondamentaux", Items.BELL, BuildingUnlocks.Group.FUNDAMENTALS,
+          "Les piliers de la colonie : entrepôt, banque, logements, restaurant et commerce. À bâtir en premier."),
+        FOOD("Nourriture et cultures", Items.COOKED_CHICKEN, BuildingUnlocks.Group.FOOD,
+          "Ce qui nourrit vos citoyens et remplit l'entrepôt : élevages, ferme, pêche, boulangerie. La Plantation cultive bambou, canne à sucre, cactus, cacao… dans ses champs, posés à côté."),
+        WOOD_STONE("Bois et pierre", Items.IRON_AXE, BuildingUnlocks.Group.WOOD_STONE, "Les matières premières et leur première transformation : bûcheron, carrières, scierie, verrerie."),
+        MINES("Mines et métal", Items.IRON_PICKAXE, BuildingUnlocks.Group.MINES, "Extraire le minerai, le fondre et le forger."),
+        SERVICES("Citoyens et services", Items.RED_BED, BuildingUnlocks.Group.SERVICES, "Rassembler, soigner et servir vos citoyens : taverne, hôpital, courrier, teinturier."),
+        ARMY("Armée", Items.IRON_SWORD, BuildingUnlocks.Group.ARMY, "Tours de garde, caserne, archers et entraînement des soldats."),
+        WALLS("Murailles", Items.STONE_BRICK_WALL, null, "L'enceinte de la colonie : tracez-la vue du ciel, en deux clics."),
+        KNOWLEDGE("Savoir et magie", Items.BOOK, BuildingUnlocks.Group.KNOWLEDGE, "Éducation, recherche, enchantements et alchimie."),
+        GROUNDS("Aménagements", Items.DIRT_PATH, null, "Routes, voies ferrées, ponts, pièces de mur et canaux, payés à la taille."),
+        DECORATION("Décoration", Items.FLOWER_POT, null, "Pour embellir la ville, payé à la taille.");
 
         private final String label;
         private final Item icon;
+        @Nullable
+        private final BuildingUnlocks.Group group;
         private final String desc;
 
-        Need(final String label, final Item icon, final String desc)
+        Need(final String label, final Item icon, @Nullable final BuildingUnlocks.Group group, final String desc)
         {
             this.label = label;
             this.icon = icon;
+            this.group = group;
             this.desc = desc;
         }
 
@@ -84,6 +90,44 @@ public final class CatalogueIndex
         public String desc()
         {
             return desc;
+        }
+
+        /**
+         * The unlock table's category this one shows, or null for those that hold no hut.
+         */
+        @Nullable
+        public BuildingUnlocks.Group group()
+        {
+            return group;
+        }
+
+        /**
+         * The town hall level that unlocks the whole category, 0 when each card has its own.
+         */
+        public int unlockLevel()
+        {
+            return switch (this)
+            {
+                case WALLS -> BuildingUnlocks.WALLS_LEVEL;
+                case GROUNDS -> BuildingUnlocks.GROUNDS_LEVEL;
+                case DECORATION -> BuildingUnlocks.DECORATION_LEVEL;
+                default -> 0;
+            };
+        }
+
+        /**
+         * The category that shows this table group's huts.
+         */
+        public static Need of(final BuildingUnlocks.Group group)
+        {
+            for (final Need need : values())
+            {
+                if (need.group == group)
+                {
+                    return need;
+                }
+            }
+            return SERVICES;
         }
     }
 
@@ -112,29 +156,20 @@ public final class CatalogueIndex
         {
             return hut != null ? "hut:" + buildingId : "deco:" + name;
         }
+
+        /**
+         * The town hall level this card unlocks at: its building's, or its category's for a plan without a hut (fields: always).
+         */
+        public int unlockLevel()
+        {
+            return hut != null ? BuildingUnlocks.levelOf(buildingId) : need.unlockLevel() > 0 ? need.unlockLevel() : 1;
+        }
     }
 
     /**
      * Size of one picture in the decoration icon sheets.
      */
     private static final int DECO_CELL = 32;
-
-    private static final Map<String, Need> NEEDS = new HashMap<>();
-    private static final Map<String, Integer> RANKS = new HashMap<>();
-
-    static
-    {
-        // In the order a new player needs them: what to build first comes first
-        put(Need.INSTITUTIONS, UniqueHuts.ids().toArray(String[]::new));
-        put(Need.FOOD, "chickenherder", "cook", "farmer", "fisherman", "cowboy", "shepherd", "swineherder", "rabbithutch", "baker", "beekeeper", "kitchen");
-        put(Need.PLANTATION, "plantation");
-        put(Need.WOOD_STONE, "lumberjack", "miner", "simplequarry", "mediumquarry", "largequarry", "crusher", "sifter", "netherworker");
-        put(Need.HOUSING, "residence", "hospital", "tavern", "graveyard", "postbox", "stash");
-        put(Need.ARMY, "guardtower", "barrackstower", "archery", "combatacademy");
-        put(Need.KNOWLEDGE, "library", "school", "enchanter", "mysticalsite");
-        put(Need.CRAFT, "sawmill", "stonemason", "blacksmith", "smeltery", "stonesmeltery", "glassblower", "fletcher", "composter", "florist", "dyer",
-          "concretemixer", "mechanic", "alchemist");
-    }
 
     /**
      * Huts the modpack no longer uses: our timed sites replace the builders, the magic network the couriers.
@@ -151,21 +186,12 @@ public final class CatalogueIndex
     {
     }
 
-    private static void put(final Need need, final String... ids)
-    {
-        for (final String id : ids)
-        {
-            RANKS.put(id, RANKS.size());
-            NEEDS.put(id, need);
-        }
-    }
-
     /**
-     * Where a card sits in its category: buildings in a new player's order, then decorations in their folder order.
+     * Where a card sits in its category: buildings in the unlock table's order, then decorations in their folder order.
      */
     public static int rank(final Entry entry)
     {
-        return entry.hut() != null ? RANKS.getOrDefault(entry.buildingId(), RANKS.size()) : Integer.MAX_VALUE;
+        return entry.hut() != null ? BuildingUnlocks.rank(entry.buildingId()) : Integer.MAX_VALUE;
     }
 
     /**
@@ -309,14 +335,18 @@ public final class CatalogueIndex
             final String name = piece != null ? piece.get("name").getAsString() : named != null ? named.get("name").getAsString() : pretty(base);
             final ItemStack item = named != null ? item(named.get("icon").getAsString()) : ItemStack.EMPTY;
             final String anchorId = anchor == null ? "" : BuiltInRegistries.BLOCK.getKey(anchor).getPath();
-            final Need need = anchorId.contains("plantationfield") ? Need.PLANTATION : needOfFolder(folder);
+            final Need need = needOfPlan(folder, anchorId);
             final long blocks = blueprint.getBlockInfoAsList().stream().filter(info -> !info.getState().isAir()).count();
             final Icon icon = piece != null ? decoIcon(pack, piece) : Icon.of(item.isEmpty() ? need.icon() : item);
             entries.add(new Entry(need, null, "", name, icon, folder, List.of(ref), blocks, aboutDeco(need, anchorId, name)));
         }
         byBuilding.forEach((id, variants) -> {
             final AbstractBlockHut<?> hut = huts.get(id);
-            entries.add(new Entry(NEEDS.getOrDefault(id, Need.CRAFT), hut, id, buildingName(id, hutName(hut)), Icon.of(hut), hutFolders.get(id),
+            if (!BuildingUnlocks.known(id))
+            {
+                InterregneMod.LOGGER.warn("L'Interregne: hut {} is not in the unlock table (BuildingUnlocks): shown under Citoyens et services, unlocked from level 1", id);
+            }
+            entries.add(new Entry(Need.of(BuildingUnlocks.groupOf(id)), hut, id, buildingName(id, hutName(hut)), Icon.of(hut), hutFolders.get(id),
               List.copyOf(variants), 0, buildingDesc(id)));
         });
         entries.sort(Comparator.comparing((Entry e) -> e.hut() == null).thenComparing(Entry::folder).thenComparing(Entry::name));
@@ -330,7 +360,7 @@ public final class CatalogueIndex
     @Nullable
     private static String aboutDeco(final Need need, final String anchorId, final String name)
     {
-        if (need == Need.PLANTATION)
+        if (anchorId.contains("plantationfield"))
         {
             return "Champ de la Plantation : ses ouvriers y cultivent et récoltent. Il faut une Plantation pour qu'il serve.";
         }
@@ -392,20 +422,14 @@ public final class CatalogueIndex
         }
     }
 
-    private static Need needOfFolder(final String folder)
+    private static Need needOfPlan(final String folder, final String anchorId)
     {
-        if (folder.contains("field"))
+        return switch (BuildingUnlocks.kindOfPlan(folder, anchorId))
         {
-            return Need.FOOD;
-        }
-        for (final String grounds : List.of("infrastructure", "road", "mineshaft", "rail", "wall", "bridge", "canal"))
-        {
-            if (folder.contains(grounds))
-            {
-                return Need.GROUNDS;
-            }
-        }
-        return Need.DECORATION;
+            case FIELD -> Need.FOOD;
+            case GROUNDS -> Need.GROUNDS;
+            case DECORATION -> Need.DECORATION;
+        };
     }
 
     /**
