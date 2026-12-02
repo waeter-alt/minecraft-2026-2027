@@ -1,0 +1,384 @@
+package fr.kodistan.interregne.cite.centre;
+
+import fr.kodistan.interregne.cite.build.Brush;
+import fr.kodistan.interregne.cite.build.Brush.Timber;
+import fr.kodistan.interregne.cite.build.Canvas;
+import fr.kodistan.interregne.cite.build.Mat;
+import fr.kodistan.interregne.cite.build.Palette;
+import fr.kodistan.interregne.cite.build.Palettes;
+import fr.kodistan.interregne.cite.build.Site;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CandleBlock;
+import net.minecraft.world.level.block.ChainBlock;
+import net.minecraft.world.level.block.LanternBlock;
+import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BedPart;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.Half;
+import net.minecraft.world.level.block.state.properties.SlabType;
+
+import java.util.function.IntPredicate;
+
+/**
+ * Walls, windows and furniture shared by the centre buildings (bank, auction house, tavern, casino). Everything draws on a
+ * canvas in the building's own frame, Y absolute.
+ */
+final class Detail
+{
+    // Kit blocks with a plain vanilla stand-in for the checks' pictures (the kit's blocks are not registered outside the game)
+    static final Mat ENSEIGNE_PIECE = Mat.kit("enseigne_piece", Blocks.OAK_WALL_SIGN);
+    static final Mat ENSEIGNE_CHOPE = Mat.kit("enseigne_chope", Blocks.OAK_WALL_SIGN);
+    static final Mat ENSEIGNE_DE    = Mat.kit("enseigne_de", Blocks.OAK_WALL_SIGN);
+    static final Mat ENSEIGNE_SAC   = Mat.kit("enseigne_sac", Blocks.OAK_WALL_SIGN);
+    static final Mat ETAL           = Mat.kit("etal_marche", Blocks.CRAFTING_TABLE);
+    static final Mat BANNIERE       = Mat.kit("banniere_imperiale", Blocks.RED_WALL_BANNER);
+    static final Mat BORNE          = Mat.kit("borne", Blocks.STONE_BRICK_WALL);
+    static final Mat BANC           = Mat.kit("banc", Blocks.SPRUCE_STAIRS);
+    static final Mat LAMPADAIRE     = Mat.kit("lanterne_rue", Blocks.LANTERN);
+    static final Mat TONNEAU_COUCHE = Mat.kit("tonneau_couche", Blocks.BARREL);
+    static final Mat GEMME          = Mat.kit("gemme_geante", Blocks.AMETHYST_BLOCK);
+    static final Mat GIROUETTE      = Mat.kit("girouette", Blocks.LIGHTNING_ROD);
+    static final Mat AUVENT_ROUGE   = Mat.kit("auvent_raye_rouge", Blocks.RED_WOOL);
+    static final Mat AUVENT_BLEU    = Mat.kit("auvent_raye_bleu", Blocks.BLUE_WOOL);
+    static final Mat AUVENT_VERT    = Mat.kit("auvent_raye_vert", Blocks.GREEN_WOOL);
+    static final Mat CAISSE_POMMES  = Mat.kit("caisse_marchandises_pommes", Blocks.BARREL);
+    static final Mat MANNEQUIN      = Mat.kit("mannequin_armure", Blocks.GRINDSTONE);
+    static final Mat PAVE_B         = Mat.kit("pave_cite_b", Blocks.COBBLESTONE);
+    static final Mat PAVE_PLACE     = Mat.kit("pave_place", Blocks.STONE_BRICKS);
+    static final Mat FONTAINE_BEC   = Mat.kit("fontaine_bec", Blocks.STONE_BRICK_STAIRS);
+
+    private Detail()
+    {
+    }
+
+    static BlockState state(final Block b)
+    {
+        return b.defaultBlockState();
+    }
+
+    /**
+     * A kit sign, banner or awning fixed to a wall that faces {@code out}: it stands on the first free cell outside the wall.
+     */
+    static void accroche(final Canvas c, final int x, final int y, final int z, final Direction out, final Mat m)
+    {
+        c.setIfAir(x + out.getStepX(), y, z + out.getStepZ(), m.facing(out));
+    }
+
+    /**
+     * Foundation, floor and walls of a building box: stone ground floor up to {@code floorY[1] - 1}, timber storeys above,
+     * a floor at each level, interior cleared. Wings that share a wall are built one after the other, the later one
+     * keeping the shared wall.
+     */
+    static void coque(final Canvas c, final int x0, final int z0, final int x1, final int z1, final int[] floorY, final Palette p, final Timber pattern,
+      final long seed, final boolean stoneGround, final java.util.function.IntBinaryOperator groundAt)
+    {
+        final int yg = floorY[0];
+        for (int x = x0; x <= x1; x++)
+        {
+            for (int z = z0; z <= z1; z++)
+            {
+                for (int y = Math.min(groundAt.applyAsInt(x, z), yg - 1); y < yg; y++)
+                {
+                    c.set(x, y, z, Brush.noise(seed, x, y, z) < 0.25 ? p.baseAlt().get() : p.base().get());
+                }
+            }
+        }
+        c.fill(x0, yg, z0, x1, yg, z1, p.base().get());
+        final int storeys = floorY.length - 1;
+        if (stoneGround)
+        {
+            Brush.stoneWall(c, x0, z1, x1, z1, yg + 1, floorY[1] - 1, p, seed);
+            Brush.stoneWall(c, x0, z0, x1, z0, yg + 1, floorY[1] - 1, p, seed);
+            Brush.stoneWall(c, x0, z0, x0, z1, yg + 1, floorY[1] - 1, p, seed);
+            Brush.stoneWall(c, x1, z0, x1, z1, yg + 1, floorY[1] - 1, p, seed);
+        }
+        else
+        {
+            Brush.timberWall(c, x0, z1, x1, z1, yg, floorY[1] - 1, pattern, p);
+            Brush.timberWall(c, x0, z0, x1, z0, yg, floorY[1] - 1, pattern, p);
+            Brush.timberWall(c, x0, z0, x0, z1, yg, floorY[1] - 1, pattern, p);
+            Brush.timberWall(c, x1, z0, x1, z1, yg, floorY[1] - 1, pattern, p);
+        }
+        c.fill(x0 + 1, yg, z0 + 1, x1 - 1, yg, z1 - 1, p.floor().get());
+        c.clear(x0 + 1, yg + 1, z0 + 1, x1 - 1, floorY[1] - 1, z1 - 1);
+        for (int i = 1; i < storeys; i++)
+        {
+            final int y0 = floorY[i];
+            final int y1 = floorY[i + 1];
+            Brush.timberWall(c, x0, z1, x1, z1, y0, y1, pattern, p);
+            Brush.timberWall(c, x0, z0, x1, z0, y0, y1, pattern, p);
+            Brush.timberWall(c, x0, z0, x0, z1, y0, y1, pattern, p);
+            Brush.timberWall(c, x1, z0, x1, z1, y0, y1, pattern, p);
+            c.fill(x0 + 1, y0, z0 + 1, x1 - 1, y0, z1 - 1, p.floor().get());
+            c.clear(x0 + 1, y0 + 1, z0 + 1, x1 - 1, y1 - 1, z1 - 1);
+        }
+        c.fill(x0 + 1, floorY[storeys], z0 + 1, x1 - 1, floorY[storeys], z1 - 1, p.floor().get());
+    }
+
+    /**
+     * Windows along a wall from (xa, za) to (xb, zb) facing {@code out}, one in each bay between the timber posts,
+     * {@code w} wide and {@code h} high with their sill at {@code y}. {@code skip} gets the offset along the wall of each block
+     * a window would cover; true leaves the bay plain.
+     */
+    static void baies(final Canvas c, final int xa, final int za, final int xb, final int zb, final Direction out, final int y, final int w, final int h, final Palette p,
+      final boolean shutters, final double flowers, final long seed, final IntPredicate skip)
+    {
+        final boolean alongX = out.getAxis() == Direction.Axis.Z;
+        final int n = Math.max(xb - xa, zb - za) + 1;
+        final int[] posts = Brush.posts(n);
+        for (int b = 0; b + 1 < posts.length; b++)
+        {
+            final int a = posts[b] + 1;
+            final int e = posts[b + 1] - 1;
+            if (e < a)
+            {
+                continue;
+            }
+            final int ww = Math.min(w, e - a + 1);
+            final int start = a + (e - a + 1 - ww) / 2;
+            boolean blocked = false;
+            for (int u = start - 1; u <= start + ww; u++)
+            {
+                blocked |= skip.test(u);
+            }
+            if (blocked)
+            {
+                continue;
+            }
+            final int x = alongX ? xa + start : xa;
+            final int z = alongX ? za : za + start;
+            Brush.window(c, x, y, z, ww, h, out, p, shutters, Brush.noise(seed, x, y, z) < flowers);
+        }
+    }
+
+    static final IntPredicate NONE = u -> false;
+
+    /**
+     * Where the terrain beyond the front of the plot lies lower than the plot, the last rows of the yard step down to it, one
+     * block per row, so a visitor can walk out of the plot (the plateau's edge is a drop of several blocks in places).
+     * Draw it before the yard's furniture. Returns how many rows it took (0 on level ground).
+     */
+    static int descente(final Canvas c, final Site site, final int yg, final long seed)
+    {
+        final int w = site.width();
+        final int d = site.depth();
+        int max = 0;
+        for (int x = 0; x < w; x++)
+        {
+            final int gOut = site.ground(x, d);
+            final int rows = yg - (gOut + 1);
+            max = Math.max(max, rows);
+            for (int k = 0; k < rows; k++)
+            {
+                final int z = d - 1 - k;
+                final int s = gOut + 1 + k;
+                if (s >= yg)
+                {
+                    break;
+                }
+                c.clear(x, s + 1, z, x, yg + 1, z);
+                c.set(x, s, z, Brush.noise(seed, x, s, z) < 0.5 ? Palettes.PAVE.get() : PAVE_B.get());
+            }
+        }
+        return max;
+    }
+
+    /**
+     * Skip predicate for {@link #baies}: true where the cell outside the wall (from (xa, za), {@code u} blocks along it, facing
+     * {@code out}) lies in another box of the building, so no window opens onto the inside of a neighbouring wing.
+     */
+    static IntPredicate masque(final java.util.List<int[]> boxes, final int[] self, final int xa, final int za, final Direction out)
+    {
+        final int[] a = Brush.alongOf(out);
+        return u -> {
+            final int cx = xa + a[0] * u + out.getStepX();
+            final int cz = za + a[1] * u + out.getStepZ();
+            for (final int[] o : boxes)
+            {
+                if (o != self && cx >= o[0] - 1 && cx <= o[2] + 1 && cz >= o[1] - 1 && cz <= o[3] + 1)
+                {
+                    return true;
+                }
+            }
+            return false;
+        };
+    }
+
+    /**
+     * Windows on the four faces of one box of a building, with the same row of windows at each of the given sills.
+     */
+    static void baiesAutour(final java.util.List<int[]> boxes, final int[] b, final Canvas c, final int[] sills, final int[] heights, final int w, final Palette p,
+      final boolean shutters, final double flowers, final long seed, final IntPredicate extraSkip, final Direction extraOut)
+    {
+        for (final Direction out : Direction.Plane.HORIZONTAL)
+        {
+            final int xa = out == Direction.EAST ? b[2] : b[0];
+            final int xb = out.getAxis() == Direction.Axis.Z ? b[2] : xa;
+            final int za = out == Direction.SOUTH ? b[3] : b[1];
+            final int zb = out.getAxis() == Direction.Axis.Z ? za : b[3];
+            final IntPredicate base = masque(boxes, b, xa, za, out);
+            final IntPredicate skip = out == extraOut ? u -> base.test(u) || extraSkip.test(u) : base;
+            for (int i = 0; i < sills.length; i++)
+            {
+                baies(c, xa, za, xb, zb, out, sills[i], w, heights[i], p, shutters, flowers, seed + i, skip);
+            }
+        }
+    }
+
+    /**
+     * A table of {@code len} blocks along {@code dir} (low slabs on posts), with a candle at each end.
+     */
+    static void table(final Canvas c, final int x, final int y, final int z, final int len, final Direction dir, final boolean candles)
+    {
+        for (int i = 0; i < len; i++)
+        {
+            final int tx = x + dir.getStepX() * i;
+            final int tz = z + dir.getStepZ() * i;
+            c.set(tx, y, tz, Blocks.DARK_OAK_SLAB.defaultBlockState().setValue(BlockStateProperties.SLAB_TYPE, SlabType.TOP));
+            if (candles && (i == 0 || i == len - 1) && len > 1)
+            {
+                c.set(tx, y + 1, tz, candle(1 + (i % 2) + 1));
+            }
+        }
+    }
+
+    static BlockState candle(final int count)
+    {
+        return Blocks.CANDLE.defaultBlockState().setValue(CandleBlock.CANDLES, Math.max(1, Math.min(4, count))).setValue(CandleBlock.LIT, true);
+    }
+
+    /**
+     * A chair at (x, y, z) whose sitter looks toward {@code look}.
+     */
+    static void chaise(final Canvas c, final int x, final int y, final int z, final Direction look)
+    {
+        c.set(x, y, z, Blocks.SPRUCE_STAIRS.defaultBlockState().setValue(StairBlock.FACING, look.getOpposite()));
+    }
+
+    /**
+     * A stool: a spruce trapdoor on its side would be odd, a half-block on a post is clearer.
+     */
+    static void tabouret(final Canvas c, final int x, final int y, final int z)
+    {
+        c.set(x, y, z, Blocks.SPRUCE_SLAB.defaultBlockState());
+    }
+
+    /**
+     * A bed whose foot is at (x, z) and whose head is one block toward {@code head}.
+     */
+    static void lit(final Canvas c, final int x, final int y, final int z, final Direction head, final Block bed)
+    {
+        final BlockState foot = bed.defaultBlockState().setValue(BedBlock.FACING, head).setValue(BedBlock.PART, BedPart.FOOT);
+        c.set(x, y, z, foot);
+        c.set(x + head.getStepX(), y, z + head.getStepZ(), foot.setValue(BedBlock.PART, BedPart.HEAD));
+    }
+
+    /**
+     * A chandelier hanging from the ceiling block at (x, yCeil, z): a chain, a cross of fences, candles.
+     */
+    static void lustre(final Canvas c, final int x, final int yCeil, final int z, final int drop)
+    {
+        for (int i = 1; i <= drop; i++)
+        {
+            c.set(x, yCeil - i, z, Blocks.CHAIN.defaultBlockState());
+        }
+        final int y = yCeil - drop - 1;
+        c.set(x, y, z, Blocks.DARK_OAK_FENCE.defaultBlockState());
+        c.set(x, y + 1, z, candle(4));
+        for (final Direction d : Direction.Plane.HORIZONTAL)
+        {
+            c.set(x + d.getStepX(), y, z + d.getStepZ(), Blocks.DARK_OAK_FENCE.defaultBlockState());
+            c.set(x + d.getStepX(), y + 1, z + d.getStepZ(), candle(3));
+        }
+    }
+
+    /**
+     * A lantern standing on a post of fence: the street lamp of a courtyard, three blocks high.
+     */
+    static void lampadaire(final Canvas c, final int x, final int y, final int z)
+    {
+        final BlockState lamp = LAMPADAIRE.get();
+        if (!lamp.is(Blocks.LANTERN))
+        {
+            c.set(x, y, z, lamp);
+            return;
+        }
+        c.set(x, y, z, Blocks.DARK_OAK_FENCE.defaultBlockState());
+        c.set(x, y + 1, z, Blocks.DARK_OAK_FENCE.defaultBlockState());
+        c.set(x, y + 2, z, lamp.hasProperty(LanternBlock.HANGING) ? lamp.setValue(LanternBlock.HANGING, false) : lamp);
+    }
+
+    static void lanterneSuspendue(final Canvas c, final int x, final int yCeil, final int z, final int drop)
+    {
+        for (int i = 1; i < drop; i++)
+        {
+            c.set(x, yCeil - i, z, Blocks.CHAIN.defaultBlockState());
+        }
+        Brush.hangingLantern(c, x, yCeil - drop, z);
+    }
+
+    /**
+     * A bookcase against a wall: {@code h} blocks of shelves.
+     */
+    static void bibliotheque(final Canvas c, final int x, final int y, final int z, final int h)
+    {
+        for (int i = 0; i < h; i++)
+        {
+            c.setIfAir(x, y + i, z, Blocks.BOOKSHELF.defaultBlockState());
+        }
+    }
+
+    static void tapis(final Canvas c, final int x0, final int z0, final int x1, final int z1, final int y, final Block carpet)
+    {
+        for (int x = Math.min(x0, x1); x <= Math.max(x0, x1); x++)
+        {
+            for (int z = Math.min(z0, z1); z <= Math.max(z0, z1); z++)
+            {
+                c.setIfAir(x, y, z, carpet.defaultBlockState());
+            }
+        }
+    }
+
+    /**
+     * A flowerbed of a block's size: a hedge with flowers on top, or soil with flowers.
+     */
+    static void parterre(final Canvas c, final int x0, final int z0, final int x1, final int z1, final int y, final long seed)
+    {
+        for (int x = x0; x <= x1; x++)
+        {
+            for (int z = z0; z <= z1; z++)
+            {
+                final boolean edge = x == x0 || x == x1 || z == z0 || z == z1;
+                if (edge && (x0 != x1 || z0 != z1))
+                {
+                    c.set(x, y, z, Palettes.HAIE.get());
+                }
+                else
+                {
+                    c.set(x, y - 1, z, Blocks.GRASS_BLOCK.defaultBlockState());
+                    c.set(x, y, z, Brush.flower(seed, x, y, z));
+                }
+            }
+        }
+    }
+
+    /**
+     * A tub with a small tree or bush: a barrel-like planter holding leaves, for a doorstep.
+     */
+    static void arbuste(final Canvas c, final int x, final int y, final int z)
+    {
+        c.set(x, y, z, Blocks.DARK_OAK_TRAPDOOR.defaultBlockState().setValue(BlockStateProperties.HALF, Half.BOTTOM));
+        c.set(x, y, z, Blocks.COMPOSTER.defaultBlockState());
+        c.set(x, y + 1, z, Palettes.HAIE.get());
+        c.set(x, y + 2, z, Blocks.FLOWERING_AZALEA_LEAVES.defaultBlockState().setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT, true));
+    }
+
+    static BlockState chainY()
+    {
+        return Blocks.CHAIN.defaultBlockState().setValue(ChainBlock.AXIS, Direction.Axis.Y);
+    }
+}
