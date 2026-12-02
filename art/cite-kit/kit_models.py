@@ -15,7 +15,7 @@ BLOCKS = []
 def add(id, nom, kind, role, orient="non", cubes=None, tex=None, base=None, light=0, sound="stone", hardness=2.0,
         hitbox=None, cutout=False, parent_full=False):
     BLOCKS.append(dict(id=id, name=nom, kind=kind, role=role, orient=orient, cubes=cubes, tex=tex, base=base,
-                       light=light, sound=sound, hardness=hardness, hitbox=hitbox, cutout=cutout))
+                       light=light, sound=sound, hardness=hardness, hitbox=hitbox, cutout=cutout, bb=False))
 
 
 # 1. Toitures -------------------------------------------------------------
@@ -26,7 +26,17 @@ for key, nom, role in (("rouge", "rouge", "Toit dominant de la cité"), ("ardois
     add(t + "_escalier", "Escalier de tuiles " + nom, "stairs", role + " (marche : le côté haut regarde le faîtage)", orient="stairs", base=t, tex=t, sound="stone", hardness=1.5)
     add(t + "_dalle", "Dalle de tuiles " + nom, "slab", role + " (bas de pente, égouts)", orient="dalle", base=t, tex=t, sound="stone", hardness=1.5)
 
+# Toitures ajoutées au kit dans Blockbench (rouge sombre, brune)
+for key, nom, role in (("rouge_sombre", "rouge sombre", "Toit rouge sombre, pour varier les maisons"), ("brune", "brune", "Toit brun des granges et des maisons modestes")):
+    t = "tuile_" + key
+    add(t, "Tuiles " + nom, "full", role, tex=t, sound="stone", hardness=1.5)
+    add(t + "_escalier", "Escalier de tuiles " + nom, "stairs", role + " (marche : le côté haut regarde le faîtage)", orient="stairs", base=t, tex=t, sound="stone", hardness=1.5)
+    add(t + "_dalle", "Dalle de tuiles " + nom, "slab", role + " (bas de pente, égouts)", orient="dalle", base=t, tex=t, sound="stone", hardness=1.5)
+
 # 2. Façades --------------------------------------------------------------
+add("crepi_blanc", "Crépi blanc", "full", "Mur plein blanc des bâtiments sérieux", tex="crepi_blanc", hardness=1.5)
+add("crepi_ocre", "Crépi ocre", "full", "Mur plein ocre des tavernes et des maisons chaudes", tex="crepi_ocre", hardness=1.5)
+add("colombage_brun", "Poutre brune", "pillar", "Poutre de colombage brune, tournée selon son axe (clic sur la face pour la poser dans le sens voulu)", orient="axe", tex="colombage_brun", sound="wood", hardness=1.5)
 add("crepi_creme", "Crépi crème", "full", "Mur plein des maisons à colombages", tex="crepi_creme", hardness=1.5)
 add("colombage_droit", "Colombage droit", "full", "Mur crème, poutre verticale centrale", tex="colombage_droit", hardness=1.5)
 add("colombage_croix", "Colombage en croix", "full", "Mur crème, poutres en croix", tex="colombage_croix", hardness=1.5)
@@ -72,6 +82,10 @@ add("borne", "Borne de pierre", "deco", "Borne qui protège les coins de rue et 
     cubes=[C((5, 0, 5), (11, 10, 11), "kit_pierre"), C((4, 10, 4), (12, 12, 12), "kit_pierre_claire"),
            C((4.5, 6, 4.5), (11.5, 7.5, 11.5), "kit_fer", hit=False)],
     hitbox=[(4, 0, 4, 12, 12, 12)])
+
+add("lanterne_suspendue", "Lanterne suspendue", "deco", "Lanterne à chaîne, à suspendre sous une poutre ou un auvent (lumière 15)", light=15, sound="lantern", hardness=1.0)
+for key, nom in (("", "bois"), ("_vert", "vert"), ("_rouge", "rouge"), ("_bleu", "bleu")):
+    add("volet" + key, "Volet " + nom, "facing", "Volet à lames posé à plat contre le mur, à côté d'une fenêtre (dos contre le mur, le devant regarde la rue)", orient="facing", sound="wood", hardness=1.0)
 
 # 5. Commerce -------------------------------------------------------------
 for key, nom in (("rouge", "rouge"), ("bleu", "bleu"), ("vert", "vert")):
@@ -205,3 +219,18 @@ add("pas_de_tir", "Pas de tir", "facing", "Planche de tir du stand d'archerie : 
 add("tableau_scores", "Tableau des scores", "facing", "Tableau de parchemin des meilleurs tireurs (dos contre le mur, le devant regarde la direction du bloc)", orient="facing", hardness=1.5, sound="wood",
     cubes=[C((0, 0, 14), (16, 16, 16), "kit_bois_sombre", faces={"north": ("kit_scores", [0, 0, 16, 16])})],
     hitbox=[(0, 0, 13, 16, 16, 16)])
+
+
+# Blocs modélisés et peints dans Blockbench : leurs modèles, textures et .bbmodel ne sont plus générés ici,
+# seuls blockstates, loot, traductions et catalogue le sont. Les hitbox viennent de bb_hitboxes.json (écrit par la session Blockbench).
+import json as _json
+import os as _os
+
+BB_PREFIXES = ("tuile_", "crepi_", "colombage_", "soubassement_", "pave_", "dalle_quai", "volet", "lanterne_", "banc", "jardiniere", "fontaine_bec", "borne")
+_HB = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "bb_hitboxes.json")
+_HITS = _json.load(open(_HB, encoding="utf-8")) if _os.path.exists(_HB) else {}
+for _b in BLOCKS:
+    if _b["id"].startswith(BB_PREFIXES):
+        _b["bb"] = True
+        _b["cubes"] = None
+        _b["hitbox"] = _HITS.get(_b["id"]) or None

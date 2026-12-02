@@ -1,7 +1,7 @@
 # Kit de blocs de la cité impériale
 
 Blocs décoratifs et de construction de la cité, tous dans l'onglet créatif « Cité impériale ». Package Java : `fr.kodistan.interregne.cite.kit`.
-Source de vérité : `art/cite-kit/kit_models.py` (on édite là, puis `python art/cite-kit/gen_kit.py`). Ne pas retoucher à la main les fichiers générés (`assets/interregne/blockstates|models|textures`, `data/interregne/loot_table/blocks`, `data/interregne/cite_kit/kit.json`).
+Source de vérité : `art/cite-kit/kit_models.py` pour le catalogue ; les modèles et textures des blocs marqués « Blockbench » (toitures, façades, sol, mobilier urbain, volets, lanternes) sont faits dans Blockbench (`art/cite-kit/bbmodel/`), pas générés. Ne pas retoucher à la main les fichiers générés (`assets/interregne/blockstates|models|textures`, `data/interregne/loot_table/blocks`, `data/interregne/cite_kit/kit.json`).
 
 ## Comment s'en servir dans un chantier de construction
 
@@ -23,6 +23,15 @@ Source de vérité : `art/cite-kit/kit_models.py` (on édite là, puis `python a
 | `tuile_violette` | Tuiles violette | Toit des lieux magiques et des quartiers de l'arcane | non |
 | `tuile_violette_escalier` | Escalier de tuiles violette | Toit des lieux magiques et des quartiers de l'arcane (marche : le côté haut regarde le faîtage) | orientable (facing, half, shape) |
 | `tuile_violette_dalle` | Dalle de tuiles violette | Toit des lieux magiques et des quartiers de l'arcane (bas de pente, égouts) | type bottom/top/double |
+| `tuile_rouge_sombre` | Tuiles rouge sombre | Toit rouge sombre, pour varier les maisons | non |
+| `tuile_rouge_sombre_escalier` | Escalier de tuiles rouge sombre | Toit rouge sombre, pour varier les maisons (marche : le côté haut regarde le faîtage) | orientable (facing, half, shape) |
+| `tuile_rouge_sombre_dalle` | Dalle de tuiles rouge sombre | Toit rouge sombre, pour varier les maisons (bas de pente, égouts) | type bottom/top/double |
+| `tuile_brune` | Tuiles brune | Toit brun des granges et des maisons modestes | non |
+| `tuile_brune_escalier` | Escalier de tuiles brune | Toit brun des granges et des maisons modestes (marche : le côté haut regarde le faîtage) | orientable (facing, half, shape) |
+| `tuile_brune_dalle` | Dalle de tuiles brune | Toit brun des granges et des maisons modestes (bas de pente, égouts) | type bottom/top/double |
+| `crepi_blanc` | Crépi blanc | Mur plein blanc des bâtiments sérieux | non |
+| `crepi_ocre` | Crépi ocre | Mur plein ocre des tavernes et des maisons chaudes | non |
+| `colombage_brun` | Poutre brune | Poutre de colombage brune, tournée selon son axe (clic sur la face pour la poser dans le sens voulu) | propriété axis |
 | `crepi_creme` | Crépi crème | Mur plein des maisons à colombages | non |
 | `colombage_droit` | Colombage droit | Mur crème, poutre verticale centrale | non |
 | `colombage_croix` | Colombage en croix | Mur crème, poutres en croix | non |
@@ -39,6 +48,11 @@ Source de vérité : `art/cite-kit/kit_models.py` (on édite là, puis `python a
 | `jardiniere` | Jardinière fleurie | Bac de fleurs à poser aux fenêtres et au bord des rues | orientable (facing) |
 | `fontaine_bec` | Bec de fontaine | Fontaine murale : un bec verse l'eau dans un petit bassin (dos contre le mur) | orientable (facing) |
 | `borne` | Borne de pierre | Borne qui protège les coins de rue et les quais | non |
+| `lanterne_suspendue` | Lanterne suspendue | Lanterne à chaîne, à suspendre sous une poutre ou un auvent (lumière 15) | non |
+| `volet` | Volet bois | Volet à lames posé à plat contre le mur, à côté d'une fenêtre (dos contre le mur, le devant regarde la rue) | orientable (facing) |
+| `volet_vert` | Volet vert | Volet à lames posé à plat contre le mur, à côté d'une fenêtre (dos contre le mur, le devant regarde la rue) | orientable (facing) |
+| `volet_rouge` | Volet rouge | Volet à lames posé à plat contre le mur, à côté d'une fenêtre (dos contre le mur, le devant regarde la rue) | orientable (facing) |
+| `volet_bleu` | Volet bleu | Volet à lames posé à plat contre le mur, à côté d'une fenêtre (dos contre le mur, le devant regarde la rue) | orientable (facing) |
 | `auvent_raye_rouge` | Auvent rayé rouge | Auvent de boutique, pente vers l'extérieur (dos contre le mur) | orientable (facing) |
 | `auvent_raye_bleu` | Auvent rayé bleu | Auvent de boutique, pente vers l'extérieur (dos contre le mur) | orientable (facing) |
 | `auvent_raye_vert` | Auvent rayé vert | Auvent de boutique, pente vers l'extérieur (dos contre le mur) | orientable (facing) |

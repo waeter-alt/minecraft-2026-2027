@@ -274,8 +274,13 @@ public final class Brush
         final int ox = x + out.getStepX();
         final int oz = z + out.getStepZ();
         c.setIfAir(ox, y + 1, oz, p.timber().axis(out.getAxis()));
-        c.setIfAir(ox, y, oz, Palettes.LANTERNE.get().hasProperty(LanternBlock.HANGING)
-                                ? Palettes.LANTERNE.get().setValue(LanternBlock.HANGING, true) : Palettes.LANTERNE.get());
+        c.setIfAir(ox, y, oz, hanging());
+    }
+
+    private static BlockState hanging()
+    {
+        final BlockState l = Palettes.LANTERNE_SUSPENDUE.get();
+        return l.hasProperty(LanternBlock.HANGING) ? l.setValue(LanternBlock.HANGING, true) : l;
     }
 
     /**
@@ -283,8 +288,7 @@ public final class Brush
      */
     public static void hangingLantern(final Canvas c, final int x, final int y, final int z)
     {
-        final BlockState l = Palettes.LANTERNE.get();
-        c.set(x, y, z, l.hasProperty(LanternBlock.HANGING) ? l.setValue(LanternBlock.HANGING, true) : l);
+        c.set(x, y, z, hanging());
     }
 
     /**

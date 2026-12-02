@@ -98,6 +98,100 @@
       "base": "tuile_violette"
     },
     {
+      "id": "tuile_rouge_sombre",
+      "kind": "full",
+      "name": "Tuiles rouge sombre",
+      "role": "Toit rouge sombre, pour varier les maisons",
+      "orient": "non",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "stone"
+    },
+    {
+      "id": "tuile_rouge_sombre_escalier",
+      "kind": "stairs",
+      "name": "Escalier de tuiles rouge sombre",
+      "role": "Toit rouge sombre, pour varier les maisons (marche : le côté haut regarde le faîtage)",
+      "orient": "stairs",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "stone",
+      "base": "tuile_rouge_sombre"
+    },
+    {
+      "id": "tuile_rouge_sombre_dalle",
+      "kind": "slab",
+      "name": "Dalle de tuiles rouge sombre",
+      "role": "Toit rouge sombre, pour varier les maisons (bas de pente, égouts)",
+      "orient": "dalle",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "stone",
+      "base": "tuile_rouge_sombre"
+    },
+    {
+      "id": "tuile_brune",
+      "kind": "full",
+      "name": "Tuiles brune",
+      "role": "Toit brun des granges et des maisons modestes",
+      "orient": "non",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "stone"
+    },
+    {
+      "id": "tuile_brune_escalier",
+      "kind": "stairs",
+      "name": "Escalier de tuiles brune",
+      "role": "Toit brun des granges et des maisons modestes (marche : le côté haut regarde le faîtage)",
+      "orient": "stairs",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "stone",
+      "base": "tuile_brune"
+    },
+    {
+      "id": "tuile_brune_dalle",
+      "kind": "slab",
+      "name": "Dalle de tuiles brune",
+      "role": "Toit brun des granges et des maisons modestes (bas de pente, égouts)",
+      "orient": "dalle",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "stone",
+      "base": "tuile_brune"
+    },
+    {
+      "id": "crepi_blanc",
+      "kind": "full",
+      "name": "Crépi blanc",
+      "role": "Mur plein blanc des bâtiments sérieux",
+      "orient": "non",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "stone"
+    },
+    {
+      "id": "crepi_ocre",
+      "kind": "full",
+      "name": "Crépi ocre",
+      "role": "Mur plein ocre des tavernes et des maisons chaudes",
+      "orient": "non",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "stone"
+    },
+    {
+      "id": "colombage_brun",
+      "kind": "pillar",
+      "name": "Poutre brune",
+      "role": "Poutre de colombage brune, tournée selon son axe (clic sur la face pour la poser dans le sens voulu)",
+      "orient": "axe",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "wood"
+    },
+    {
       "id": "crepi_creme",
       "kind": "full",
       "name": "Crépi crème",
@@ -248,10 +342,10 @@
         [
           0,
           8,
-          11,
+          10.6,
           16,
           15,
-          12
+          12.2
         ]
       ]
     },
@@ -270,7 +364,7 @@
           0,
           3,
           16,
-          9,
+          12,
           13
         ]
       ]
@@ -320,6 +414,106 @@
           12,
           12,
           12
+        ]
+      ]
+    },
+    {
+      "id": "lanterne_suspendue",
+      "kind": "deco",
+      "name": "Lanterne suspendue",
+      "role": "Lanterne à chaîne, à suspendre sous une poutre ou un auvent (lumière 15)",
+      "orient": "non",
+      "light": 15,
+      "hardness": 1.0,
+      "sound": "lantern",
+      "boxes": [
+        [
+          5,
+          3,
+          5,
+          11,
+          16,
+          11
+        ]
+      ]
+    },
+    {
+      "id": "volet",
+      "kind": "facing",
+      "name": "Volet bois",
+      "role": "Volet à lames posé à plat contre le mur, à côté d'une fenêtre (dos contre le mur, le devant regarde la rue)",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.0,
+      "sound": "wood",
+      "boxes": [
+        [
+          0,
+          0,
+          13.4,
+          16,
+          16,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "volet_vert",
+      "kind": "facing",
+      "name": "Volet vert",
+      "role": "Volet à lames posé à plat contre le mur, à côté d'une fenêtre (dos contre le mur, le devant regarde la rue)",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.0,
+      "sound": "wood",
+      "boxes": [
+        [
+          0,
+          0,
+          13.4,
+          16,
+          16,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "volet_rouge",
+      "kind": "facing",
+      "name": "Volet rouge",
+      "role": "Volet à lames posé à plat contre le mur, à côté d'une fenêtre (dos contre le mur, le devant regarde la rue)",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.0,
+      "sound": "wood",
+      "boxes": [
+        [
+          0,
+          0,
+          13.4,
+          16,
+          16,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "volet_bleu",
+      "kind": "facing",
+      "name": "Volet bleu",
+      "role": "Volet à lames posé à plat contre le mur, à côté d'une fenêtre (dos contre le mur, le devant regarde la rue)",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.0,
+      "sound": "wood",
+      "boxes": [
+        [
+          0,
+          0,
+          13.4,
+          16,
+          16,
+          16
         ]
       ]
     },

@@ -6,6 +6,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.StairBlock;
@@ -86,6 +87,8 @@ public final class KitBlocks
                 return new StairBlock(full.defaultBlockState(), BlockBehaviour.Properties.ofFullCopy(full));
             case "slab":
                 return new SlabBlock(BlockBehaviour.Properties.ofFullCopy(ALL.get(e.base()).get()));
+            case "pillar":
+                return new RotatedPillarBlock(base);
             case "mirror":
                 return new KitMirrorBlock(base);
             case "facing":

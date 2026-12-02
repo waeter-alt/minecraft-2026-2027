@@ -46,10 +46,15 @@ def num(v):
 TEXTURES = kit_textures.all_textures()
 
 
+BB_TEXTURES = {b["tex"] for b in BLOCKS if b["bb"] and b["tex"]} | {b["tex"] + "_miroir" for b in BLOCKS if b["bb"] and b["kind"] == "mirror"}
+
+
 def write_textures():
     base = os.path.join(ASSETS, "textures", "block")
     os.makedirs(base, exist_ok=True)
     for name, img in TEXTURES.items():
+        if name in BB_TEXTURES:
+            continue
         path = os.path.join(base, name + ".png")
         if isinstance(img, list):
             sheet = Image.new("RGBA", (16, 16 * len(img)), (0, 0, 0, 0))
@@ -203,6 +208,9 @@ def blockstate(b):
     k = b["kind"]
     if k in ("full", "deco"):
         return {"variants": {"": {"model": mid(b["id"])}}}
+    if k == "pillar":
+        return {"variants": {"axis=y": {"model": mid(b["id"])}, "axis=z": {"model": mid(b["id"]), "x": 90},
+                             "axis=x": {"model": mid(b["id"]), "x": 90, "y": 90}}}
     if k == "facing":
         return {"variants": {f"facing={d}": ({"model": mid(b["id"])} if y == 0 else {"model": mid(b["id"]), "y": y}) for d, y in YROT.items()}}
     if k == "mirror":
@@ -235,6 +243,8 @@ def extra_models(b):
     """modèles additionnels : {nom: json}"""
     k = b["kind"]
     out = {}
+    if b["bb"]:
+        return out
     tex = {"bottom": f"{MOD_ID}:block/{b['tex']}", "top": f"{MOD_ID}:block/{b['tex']}", "side": f"{MOD_ID}:block/{b['tex']}"}
     if k == "stairs":
         out[b["id"]] = {"parent": "minecraft:block/stairs", "textures": tex}
@@ -268,7 +278,7 @@ def write_all():
         bid = b["id"]
         wj(os.path.join(ASSETS, "blockstates", bid + ".json"), blockstate(b))
         models = extra_models(b)
-        if b["cubes"]:
+        if b["cubes"] and not b["bb"]:
             models[bid] = model_json(b)
             wj(os.path.join(BB, bid + ".bbmodel"), bbmodel(b))
         for n, m in models.items():
@@ -278,7 +288,7 @@ def write_all():
         e = {"id": bid, "kind": b["kind"], "name": b["name"], "role": b["role"], "orient": b["orient"], "light": b["light"],
              "hardness": b["hardness"], "sound": b["sound"]}
         if b["base"]: e["base"] = b["base"]
-        if b["cubes"]: e["boxes"] = hitboxes(b)
+        if b["cubes"] or b["hitbox"]: e["boxes"] = hitboxes(b)
         kit.append(e)
     wj(os.path.join(DATA, "cite_kit", "kit.json"), {"tab": TAB_TITLE, "blocks": kit})
     write_lang()
@@ -304,7 +314,7 @@ def write_lang():
 def write_doc():
     lines = ["# Kit de blocs de la cité impériale", "",
              "Blocs décoratifs et de construction de la cité, tous dans l'onglet créatif « Cité impériale ». Package Java : `fr.kodistan.interregne.cite.kit`.",
-             "Source de vérité : `art/cite-kit/kit_models.py` (on édite là, puis `python art/cite-kit/gen_kit.py`). Ne pas retoucher à la main les fichiers générés "
+             "Source de vérité : `art/cite-kit/kit_models.py` pour le catalogue ; les modèles et textures des blocs marqués « Blockbench » (toitures, façades, sol, mobilier urbain, volets, lanternes) sont faits dans Blockbench (`art/cite-kit/bbmodel/`), pas générés. Ne pas retoucher à la main les fichiers générés "
              "(`assets/interregne/blockstates|models|textures`, `data/interregne/loot_table/blocks`, `data/interregne/cite_kit/kit.json`).", "",
              "## Comment s'en servir dans un chantier de construction", "",
              "- Identifiant à utiliser dans le code : `interregne:<id>` (ou `KitBlocks.get(\"<id>\")` côté Java).",
@@ -314,7 +324,7 @@ def write_doc():
              "- **miroir** (colombage diagonal) : propriété booléenne `miroir`.",
              "- Aucun bloc n'exige d'outil ; ils tombent toujours en se cassant (loot table à soi-même).", "",
              "| Identifiant | Nom | Rôle | Orientation |", "|---|---|---|---|"]
-    names = {"non": "non", "facing": "orientable (facing)", "stairs": "orientable (facing, half, shape)", "dalle": "type bottom/top/double", "miroir": "propriété miroir"}
+    names = {"non": "non", "facing": "orientable (facing)", "stairs": "orientable (facing, half, shape)", "dalle": "type bottom/top/double", "miroir": "propriété miroir", "axe": "propriété axis"}
     for b in BLOCKS:
         lines.append(f"| `{b['id']}` | {b['name']} | {b['role']} | {names[b['orient']]} |")
     lines += ["", "## Ajouter ou retoucher un bloc", "",
@@ -418,13 +428,14 @@ def render(b, size=128, yaw=35, pitch=28):
 def write_preview():
     cols = 10
     size = 128
-    rows = (len(BLOCKS) + cols - 1) // cols
+    BLOCKS_ = [b for b in BLOCKS if not b["bb"]]
+    rows = (len(BLOCKS_) + cols - 1) // cols
     sheet = Image.new("RGBA", (cols * size, rows * size), (255, 255, 255, 255))
-    for i, b in enumerate(BLOCKS):
+    for i, b in enumerate(BLOCKS_):
         sheet.paste(render(b, size), ((i % cols) * size, (i // cols) * size))
     sheet.save(os.path.join(HERE, "apercu.png"))
     # planche zoomée par blocs custom
-    custom = [b for b in BLOCKS if b["cubes"]]
+    custom = [b for b in BLOCKS if b["cubes"] and not b["bb"]]
     cols = 6
     big = 256
     rows = (len(custom) + cols - 1) // cols
