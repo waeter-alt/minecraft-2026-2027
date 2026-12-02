@@ -158,6 +158,82 @@ final class Detail
     static final IntPredicate NONE = u -> false;
 
     /**
+     * A round tower of outer radius {@code r} centred on the block (cx, cz): stone up to the first floor, plaster above, a
+     * timber beam at each floor, a floor and a ceiling disc, four windows per storey. It overwrites what is there inside
+     * its circle, so a tower on the corner of a hall opens into it.
+     */
+    static void tourRonde(final Canvas c, final int cx, final int cz, final double r, final int[] floorY, final Palette p, final long seed,
+      final java.util.function.IntBinaryOperator groundAt)
+    {
+        final int n = (int) Math.ceil(r);
+        final int yg = floorY[0];
+        final int top = floorY[floorY.length - 1];
+        for (int x = cx - n; x <= cx + n; x++)
+        {
+            for (int z = cz - n; z <= cz + n; z++)
+            {
+                final double dist = Math.hypot(x - cx, z - cz);
+                if (dist > r)
+                {
+                    continue;
+                }
+                for (int y = Math.min(groundAt.applyAsInt(x, z), yg - 1); y < yg; y++)
+                {
+                    c.set(x, y, z, p.base().get());
+                }
+                final boolean wall = dist > r - 1.35;
+                if (!wall)
+                {
+                    c.clear(x, yg + 1, z, x, top, z);
+                    for (int i = 0; i < floorY.length; i++)
+                    {
+                        c.set(x, floorY[i], z, p.floor().get());
+                    }
+                    continue;
+                }
+                for (int yy = yg; yy <= top; yy++)
+                {
+                    final int y = yy;
+                    final boolean beam = y == top || java.util.Arrays.stream(floorY).anyMatch(f -> f == y);
+                    final boolean post = Math.abs(Math.atan2(z - cz, x - cx) * 4 / Math.PI - Math.round(Math.atan2(z - cz, x - cx) * 4 / Math.PI)) < 0.17;
+                    if (y == yg)
+                    {
+                        c.set(x, y, z, p.base().get());
+                    }
+                    else if (y < floorY[1])
+                    {
+                        c.set(x, y, z, Brush.noise(seed, x, y, z) < 0.22 ? p.baseAlt().get() : p.base().get());
+                    }
+                    else if (beam)
+                    {
+                        c.set(x, y, z, p.timber().axis(Direction.Axis.Y));
+                    }
+                    else
+                    {
+                        c.set(x, y, z, post ? p.timber().axis(Direction.Axis.Y) : p.plaster().get());
+                    }
+                }
+            }
+        }
+        for (int i = 0; i + 1 < floorY.length; i++)
+        {
+            for (int k = 0; k < 4; k++)
+            {
+                final double a = k * Math.PI / 2 + Math.PI / 4 * (i % 2);
+                final int wx = cx + (int) Math.round((r - 0.6) * Math.cos(a));
+                final int wz = cz + (int) Math.round((r - 0.6) * Math.sin(a));
+                final int wy = floorY[i] + (i == 0 ? 3 : 1);
+                if (c.get(wx, wy, wz).isAir() || c.get(wx, wy + 1, wz).isAir())
+                {
+                    continue;
+                }
+                c.set(wx, wy, wz, p.window().get());
+                c.set(wx, wy + 1, wz, p.window().get());
+            }
+        }
+    }
+
+    /**
      * Where the terrain beyond the front of the plot lies lower than the plot, the last rows of the yard step down to it, one
      * block per row, so a visitor can walk out of the plot (the plateau's edge is a drop of several blocks in places).
      * Draw it before the yard's furniture. Returns how many rows it took (0 on level ground).

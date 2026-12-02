@@ -18,5 +18,11 @@ public final class Centre
         r.element("banque_imperiale", Banque.ID);
         r.structure(HotelDesVentes.ID, CiteRegistry.BATIMENTS, new HotelDesVentes());
         r.element("hotel_des_ventes", HotelDesVentes.ID);
+        r.structure(Taverne.ID, CiteRegistry.BATIMENTS, new Taverne());
+        r.element("taverne_auberge", Taverne.ID);
+        r.structure(Casino.ID, CiteRegistry.BATIMENTS, new Casino());
+        r.element("casino", Casino.ID);
+        r.structure(ParcelleHotelDeVille.ID, CiteRegistry.DECOR, new ParcelleHotelDeVille());
+        r.element("parcelle_hotel_de_ville", ParcelleHotelDeVille.ID);
     }
 }

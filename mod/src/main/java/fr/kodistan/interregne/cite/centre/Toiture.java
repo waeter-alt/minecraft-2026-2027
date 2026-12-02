@@ -380,4 +380,74 @@ final class Toiture
             }
         }
     }
+
+    /**
+     * A conical roof over a round tower of radius r centred on (cx, cz), like {@link Brush#cone} but every course rests on the one
+     * below it: a steep roof fills down to the lower neighbour's own top, so no ring of the cone hangs by its corners.
+     */
+    static int cone(final Canvas c, final int cx, final int cz, final double r, final int yBase, final double pitch, final Palette.Roof m)
+    {
+        final double rr = r + 1;
+        final int n = (int) Math.ceil(rr);
+        final int size = 2 * n + 1;
+        final int[][] top = new int[size][size];
+        int max = yBase;
+        for (int i = 0; i < size; i++)
+        {
+            for (int k = 0; k < size; k++)
+            {
+                final double d = Math.hypot(i - n, k - n);
+                top[i][k] = d > rr ? Integer.MIN_VALUE : yBase + (int) Math.floor((rr - d) * pitch);
+                max = Math.max(max, top[i][k]);
+            }
+        }
+        for (int i = 0; i < size; i++)
+        {
+            for (int k = 0; k < size; k++)
+            {
+                final int t = top[i][k];
+                if (t == Integer.MIN_VALUE)
+                {
+                    continue;
+                }
+                int lowest = Integer.MAX_VALUE;
+                for (final Direction d : Direction.Plane.HORIZONTAL)
+                {
+                    final int ni = i + d.getStepX();
+                    final int nk = k + d.getStepZ();
+                    lowest = Math.min(lowest, ni < 0 || nk < 0 || ni >= size || nk >= size || top[ni][nk] == Integer.MIN_VALUE ? yBase - 1 : top[ni][nk]);
+                }
+                final int x = cx + i - n;
+                final int z = cz + k - n;
+                for (int y = Math.max(yBase, t - lowest >= 2 ? lowest : lowest + 1); y < t; y++)
+                {
+                    c.set(x, y, z, m.full().get());
+                }
+                if (i == n && k == n)
+                {
+                    c.set(x, t, z, m.full().get());
+                    c.set(x, t + 1, z, net.minecraft.world.level.block.Blocks.LIGHTNING_ROD.defaultBlockState());
+                    max = Math.max(max, t + 1);
+                    continue;
+                }
+                final int ddx = n - i;
+                final int ddz = n - k;
+                final Direction up = Math.abs(ddx) >= Math.abs(ddz) ? (ddx > 0 ? Direction.EAST : Direction.WEST) : (ddz > 0 ? Direction.SOUTH : Direction.NORTH);
+                if (top[i + up.getStepX()][k + up.getStepZ()] >= t)
+                {
+                    c.set(x, t, z, m.stairs().stairs(up, false));
+                    c.roof(x, t, z);
+                    if (c.isAir(x, t - 1, z) && t - 1 >= yBase)
+                    {
+                        c.set(x, t - 1, z, m.stairs().stairs(up.getOpposite(), true));
+                    }
+                }
+                else
+                {
+                    c.set(x, t, z, m.full().get());
+                }
+            }
+        }
+        return max;
+    }
 }
