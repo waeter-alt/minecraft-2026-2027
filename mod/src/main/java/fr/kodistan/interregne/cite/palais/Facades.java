@@ -84,7 +84,7 @@ final class Facades
         {
             return Brush.noise(b.seed, x, y, z) < 0.3 ? Pen.OLD.get() : Pen.STONE.get();
         }
-        if (y == m.plinth() || y == m.top() || y == b.f1 || y == b.f2)
+        if (y == m.plinth() || y == m.top() || y == b.f1 || y == b.f2 || (m == b.gate && y == b.g + 7))
         {
             return Pen.TRIM.get();
         }
@@ -97,7 +97,7 @@ final class Facades
         {
             return Pen.TRIM.get();
         }
-        if (y < b.f1 || m == b.gate)
+        if (m == b.gate ? y < b.g + 7 : y < b.f1)
         {
             return Brush.noise(b.seed, x, y, z) < 0.12 ? Pen.OLD.get() : Pen.STONE.get();
         }
@@ -140,12 +140,35 @@ final class Facades
         Brush.roof(b.c, b.wingW.x0(), b.wingW.z0(), b.wingW.x1(), b.wingW.z1(), b.f2 + 1, RoofKind.PIGNON_Z, 0, 1, Palettes.TUILE_ROUGE, Pen.PLASTER);
         Brush.roof(b.c, b.wingE.x0(), b.wingE.z0(), b.wingE.x1(), b.wingE.z1(), b.f2 + 1, RoofKind.PIGNON_Z, 0, 1, Palettes.TUILE_ROUGE, Pen.PLASTER);
         final int top = Brush.roof(b.c, b.keep.x0(), b.keep.z0(), b.keep.x1(), b.keep.z1(), b.f3 + 1, RoofKind.CROUPE, 0, 1, Palettes.TUILE_ROUGE, null);
+        bands(b, b.wingW, b.f2 + 1);
+        bands(b, b.wingE, b.f2 + 1);
+        bands(b, b.keep, b.f3 + 1);
         // The keep's ridge ends in gold finials and carries a weathervane
         final int mid = b.keep.x0() + (b.keep.x1() - b.keep.x0()) / 2;
         for (final int x : new int[] {mid, mid + 1})
         {
             b.c.set(x, top + 1, b.keep.z0() + 16, Pen.GOLD.get());
             b.c.set(x, top + 2, b.keep.z0() + 16, Pen.GIROUETTE.get());
+        }
+    }
+
+    /** One course in five of slate among the red tiles, the way old château roofs are laid in bands. */
+    private static void bands(final PalaisBuild b, final Box m, final int base)
+    {
+        final Block red = Palettes.TUILE_ROUGE.stairs().get().getBlock();
+        for (int x = m.x0(); x <= m.x1(); x++)
+        {
+            for (int z = m.z0(); z <= m.z1(); z++)
+            {
+                for (int y = base + 4; y <= base + 20; y += 5)
+                {
+                    final BlockState s = b.c.get(x, y, z);
+                    if (s.getBlock() == red)
+                    {
+                        b.c.set(x, y, z, Palettes.ARDOISE.stairs().get().getBlock().withPropertiesOf(s));
+                    }
+                }
+            }
         }
     }
 
