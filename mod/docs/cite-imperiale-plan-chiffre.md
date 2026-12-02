@@ -62,11 +62,11 @@ Rien n'est plat : la ville monte du fleuve jusqu'au palais.
 | 8 | Banque impériale | x 65…92, z 0…25 | 27 × 25 | Y79 |
 | 9 | Hôtel des Ventes | x 28…61, z 12…42 | 33 × 30 | Y79 |
 | 10 | Étals du marché | arc de centre (0, -140), rayons 144…149, de 60° à 120° | 153 × 5 (en arc) | Y78 |
-| 11 | Église et clocher (portails) | x -46…-18, z -100…-56 | 28 × 44 | Y86 |
+| 11 | Église et clocher (portails) | x -46…-19, z -100…-57 | 28 × 44 | Y84 (était 86 : à 86 le parvis tombait de 5 blocs en 3 rangs, il faut 1 bloc par marche ; même niveau que l'hôtel de ville), entrée au sud |
 | 13 | Écuries | x -50…-14, z 100…124 | 36 × 24 | Y72 |
 | 14 | Forge | x -98…-73, z 55…74 | 25 × 19 | Y78 |
 | 15 | Taverne-auberge | x -92…-65, z 0…25 | 27 × 25 | Y79 |
-| 16 | Tableau des groupes | x -46…-36, z -52…-49 | 10 × 3 | Y84 |
+| 16 | Tableau des groupes | x -46…-37, z -52…-50 | 10 × 3 | Y84, entrée au sud |
 | 17 | Atelier d'armes | x 64…94, z 92…115 | 30 × 23 | Y76 |
 | 18 | Tour du mage | centre (122, 88) | Ø 20 | Y76 |
 | 20 | Enchanteur | x 94…108, z 32…50 | 14 × 18 | Y80 |

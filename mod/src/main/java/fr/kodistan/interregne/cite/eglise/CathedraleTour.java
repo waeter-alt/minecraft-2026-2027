@@ -458,7 +458,7 @@ final class CathedraleTour
             for (int z = 26; z <= 39; z++)
             {
                 final double d = Math.hypot(x + 0.5 - CX, z + 0.5 - CZ);
-                if (d < 4.4 || d >= 5.6)
+                if (d < 3.4 || d >= 4.6)
                 {
                     continue;
                 }
@@ -480,7 +480,7 @@ final class CathedraleTour
         }
         // The lantern's hollow is empty and lit, its floor the platform
         k.set(13, CROWN + 1, 32, Blocks.LANTERN.defaultBlockState());
-        final int top = Gothique.spire(k.c, CX, CZ, 5.6, k.y(CROWN + 11), 2.2, Palettes.ARDOISE);
+        final int top = Gothique.spire(k.c, CX, CZ, 4.6, k.y(CROWN + 11), 2.7, Palettes.ARDOISE);
         final Mat vane = Mat.kit("girouette", Blocks.LIGHTNING_ROD);
         k.c.set(13, top + 1, 32, vane.get());
     }

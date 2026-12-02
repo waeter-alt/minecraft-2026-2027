@@ -11,6 +11,7 @@ import fr.kodistan.interregne.cite.eglise.PortalActionPayload;
 import fr.kodistan.interregne.cite.eglise.PortalConfig;
 import fr.kodistan.interregne.cite.eglise.PortalDefs;
 import fr.kodistan.interregne.cite.eglise.PortalService;
+import fr.kodistan.interregne.cite.shop.ShopBehaviour;
 import fr.kodistan.interregne.cite.shop.ShopEntities;
 import fr.kodistan.interregne.cite.shop.ShopkeeperEntity;
 import net.minecraft.core.BlockPos;
@@ -197,6 +198,8 @@ public final class EgliseTests
 
             final ServerPlayer near = player(helper, "proche");
             final ServerPlayer far = player(helper, "loin");
+            expect(helper, false, ShopBehaviour.of(PortalService.KEEPER) == ShopBehaviour.NONE, "the keeper has his own behaviour, not a shop's");
+            expect(helper, true, ShopBehaviour.of(PortalService.KEEPER).interact(near, keeper), "a click on the keeper opens the portal list, not a shop");
             far.moveTo(far.getX() + 40, far.getY(), far.getZ());
             PortalService.onAction(new PortalActionPayload(keeper.getId(), PortalActionPayload.JOIN, 0), from(far));
             expect(helper, 0, PortalService.QUEUES.size("arene_1"), "a player out of reach joins nothing");
