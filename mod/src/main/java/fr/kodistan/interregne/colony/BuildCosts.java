@@ -33,11 +33,16 @@ public final class BuildCosts
     }
 
     /**
-     * The price of a building of this type reaching this level: the barracks builds its four towers in the same order, so
-     * it costs {@link fr.kodistan.interregne.garrison.Caserne#MULTIPLICATEUR_PRIX} times more.
+     * The price of a building of this type reaching this level: the town hall's level 1 is free (otherwise a new player,
+     * with no Couronne, could never found a colony), and the barracks builds its four towers in the same order, so it
+     * costs {@link fr.kodistan.interregne.garrison.Caserne#MULTIPLICATEUR_PRIX} times more.
      */
     public static int forLevel(final String buildingId, final int targetLevel)
     {
+        if ("townhall".equals(buildingId) && targetLevel <= 1)
+        {
+            return 0;
+        }
         return forLevel(targetLevel) * (fr.kodistan.interregne.garrison.Caserne.ID.equals(buildingId) ? fr.kodistan.interregne.garrison.Caserne.MULTIPLICATEUR_PRIX : 1);
     }
 

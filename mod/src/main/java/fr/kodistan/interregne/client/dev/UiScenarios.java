@@ -313,6 +313,38 @@ public final class UiScenarios
                         ColonyHubScreen.openDev(colony.getTownHall(), "diplomacy", 0);
                     }));
                 }
+                // The trade road on each ally's row: « Tracer la route » payable then short, study, site; then a road
+                // built, a failed one (« Réessayer ») and one out of reach.
+                for (final String state : new String[] {"todo", "todo-short", "done"})
+                {
+                    targets.add(new Target("hub-diplomacy-road-" + state, () -> {
+                        final var fake = new java.util.ArrayList<fr.kodistan.interregne.network.DiplomacySyncPayload.Entry>();
+                        final int none = fr.kodistan.interregne.network.DiplomacySyncPayload.SURRENDER_NO;
+                        if (state.startsWith("todo"))
+                        {
+                            fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(31, "Fort-Écarlate avec un nom très long", "Eloïse", 40, 900, 900, 1, 0,
+                              fr.kodistan.interregne.network.DiplomacySyncPayload.ROAD_NONE, 0, 0, 0, -1, -1, none, "", 0, 1, 0));
+                            fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(32, "Haute-Garde", "Brenn", 31, -300, 260, 1, 0,
+                              fr.kodistan.interregne.network.DiplomacySyncPayload.ROAD_STUDYING, 0, 4, 5, -1, -1, none, "", 0, 1, 0));
+                            fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(33, "Port-Sombrebois", "Alix", 14, 410, -120, 1, 0,
+                              fr.kodistan.interregne.network.DiplomacySyncPayload.ROAD_BUILDING, 0, 3, 0, -1, -1, none, "", 0, 1, 0));
+                        }
+                        else
+                        {
+                            fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(34, "Mont-Cuivre", "Gaël", 19, -500, 400, 1, 0,
+                              fr.kodistan.interregne.network.DiplomacySyncPayload.ROAD_READY, 0, 10, 0, -1, -1, none, "", 0, 3, 0));
+                            fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(35, "Fort-Écarlate avec un nom très long", "Eloïse", 40, 900, 900, 1, 0,
+                              fr.kodistan.interregne.network.DiplomacySyncPayload.ROAD_IMPOSSIBLE, 0, 0, 0, -1, -1, none, "", 0, 1,
+                              fr.kodistan.interregne.routes.AllianceRoad.WHY_NO_PATH));
+                            fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(36, "Rive-Lointaine", "Fenn", 12, 2900, 700, 1, 0,
+                              fr.kodistan.interregne.network.DiplomacySyncPayload.ROAD_IMPOSSIBLE, 0, 0, 0, -1, -1, none, "", 0, 1,
+                              fr.kodistan.interregne.routes.AllianceRoad.WHY_TOO_FAR));
+                        }
+                        fr.kodistan.interregne.client.hut.ClientDiplomacy.put(new fr.kodistan.interregne.network.DiplomacySyncPayload(colony.getID(), 6, 3, 20, 500L,
+                          state.equals("todo-short") ? 120L : 1240L, 150L, 10, fake, 200L));
+                        ColonyHubScreen.openDev(colony.getTownHall(), "diplomacy", 0);
+                    }));
+                }
                 continue;
             }
             if (!page.equals("intendance"))
@@ -527,7 +559,9 @@ public final class UiScenarios
         blocks.put("relais-empire-pauvre", () -> relais(colony, "empire", 2, 4, 120, "", partners, relaisRows, tiers, 0, imperial(RelaisStatePayload.Dock.CLOSED, 120)));
         blocks.put("relais-empire-ouvert", () -> relais(colony, "empire", 2, 4, 5_000, "", partners, relaisRows, tiers, 0, imperial(RelaisStatePayload.Dock.OPEN, 5_000)));
         blocks.put("relais-empire-chantier", () -> relais(colony, "empire", 2, 4, 5_000, "", partners, relaisRows, tiers, 0, imperial(RelaisStatePayload.Dock.BUILDING, 5_000)));
-        blocks.put("relais-empire-aucun", () -> relais(colony, "empire", 2, 4, 5_000, "", partners, relaisRows, tiers, 0, RelaisStatePayload.Imperial.NONE));
+        blocks.put("relais-empire-echec", () -> relais(colony, "empire", 2, 4, 5_000, "", partners, relaisRows, tiers, 0, imperial(RelaisStatePayload.Dock.FAILED, 5_000)));
+        blocks.put("relais-empire-loin", () -> relais(colony, "empire", 2, 4, 5_000, "", partners, relaisRows, tiers, 0, imperial(RelaisStatePayload.Dock.TOO_FAR, 5_000)));
+        blocks.put("relais-empire-aucun",() -> relais(colony, "empire", 2, 4, 5_000, "", partners, relaisRows, tiers, 0, RelaisStatePayload.Imperial.NONE));
         blocks.put("relais-refus", () -> relais(colony, null, 1, 2, 20, "L'entrepôt n'a pas assez de caisses de bois.", List.of(), cid -> List.of(), tiers, 0));
         blocks.put("garnison", () -> ownBody(colony, "combatacademy", null, b -> HutBodies.preview(
           new fr.kodistan.interregne.garrison.GarrisonStatePayload(b.getColony().getID(), 0, 3, 220, 5_000, 4, 7, 12, ""))));

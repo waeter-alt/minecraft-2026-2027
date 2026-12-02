@@ -6,7 +6,7 @@ le Reservoir du boss et l'Exutoire (acte V). Coordonnees du gabarit, comme stati
 Ce que le mod ne sait pas encore faire est remplace en datapack (voir la fiche) :
 - les courants : un joueur qui flotte (de l'eau sous les pieds) est pousse ; un joueur qui marche au fond (ou tient une echelle) ne l'est pas : c'est le « leste » ;
 - le tourbillon : nager (la nage rapide, le drapeau is_swimming) contre une turbine ou un tartre ;
-- les plaques lestees : se tenir debout sur la dalle de cuivre ;
+- les plaques lestees : se tenir debout dessus en etant leste (la plaque est un bloc du mod) ;
 - les boutons (qui ne tiennent pas sous l'eau) : des zones marquees au sol.
 """
 import math
@@ -61,6 +61,12 @@ GRILLES_C = (62, 76)
 TARTRE_C = (108, 112, 32, 36)
 TURBINES_C = (52, 68, 80)
 SALLE_C = (112, 128, 2, 13, 86, 95)
+
+# ---------------------------------------------------------------- les raccourcis (27/11, Luca) : une pompe relancee, un passage ramene de sa salle a la Grande Cuve ; ferme par une vanne a chaque bout
+# A : une conduite NOYEE (la salle est sous l'eau) : elle sort par la paroi sud, descend par un puits jusqu'a y 39 (toujours sous la surface de la Cuve), puis file vers l'est ; de l'eau calme, sans courant (Luca, 27/11)
+RACC_A = ((10, 12, 61, 63, 35, 39), (10, 12, 39, 63, 37, 39), (10, 12, 39, 41, 37, 82), (10, 96, 39, 41, 80, 82))
+RACC_B = (146, 188, 59, 61, 84, 86)             # B : une galerie seche de la halle haute a la Cuve, au-dessus du niveau median (58) : on en saute dans l'eau
+RACC_C = ((97, 111, 86, 88, 6, 8), (97, 99, 86, 88, 9, 68))          # C : une galerie de la salle de la pompe a la Coursive, en passant a l'ouest du puits des Turbines
 
 # ---------------------------------------------------------------- acte IV : la Cheminee et le Poste
 CHEM = (160.0, 47.0)
@@ -190,9 +196,16 @@ def construire():
     sx0, sx1, sz0, sz1, sy0, sy1 = SALLE_SORTIE
     vider("station_reservoir", boite(sx0, sx1, sy0, sy1, sz0, sz1), AIR)
 
-    # on ne touche jamais au vide de l'acte I (la Cuve reste seche avant la mise en eau) ; ses parois, on peut les percer (le Drain, le couloir du Poste)
+    # les raccourcis
+    for b in RACC_A:
+        vider("station_a", boite(*b), EAU)
+    vider("station_b", boite(*RACC_B), AIR)
+    for b in RACC_C:
+        vider("station_c", boite(*b), AIR)
+
+    # on ne touche jamais au vide de l'acte I (la Cuve reste seche avant la mise en eau) ni aux vannes de ses bouches ; ses parois, on peut les percer (le Drain, le couloir du Poste)
     for p in list(creux):
-        if p in base and base[p][0] == "minecraft:air":
+        if p in base and base[p][0] in ("minecraft:air", station_vannes.VANNE, "donjon:echelle_station"):
             del creux[p]
 
     # ======================================================== les parois
@@ -294,27 +307,17 @@ def construire():
                 poser("station_b", (x, y, z), S("waxed_copper_block") if bord and y not in (43, 44) else (S("iron_block") if bord else S("blast_furnace", facing="north", lit=True)))
                 chaud.append((x, y, z))
     plaques = []
-    for (px, pz) in PLAQUES:
-        cases = []
-        for dx in (-1, 0, 1):
-            for dz in (-1, 0, 1):
-                poser("station_b", (px + dx, 39, pz + dz), S("donjon:plaque_station", active=False))             # la plaque de pression du mod : on voit qu'on doit aller dessus
-                cases.append((px + dx, 40, pz + dz))
-        plaques.append(cases)
+    for (px, pz) in PLAQUES:                                                           # une seule plaque lestee par endroit, posee sur le sol (noyee) : il faut etre leste pour l'enfoncer
+        poser("station_b", (px, 40, pz), S("donjon:plaque_station", active=False, waterlogged=True))
+        plaques.append([(px, 40, pz)])
     jets = {}
     for k, (x0, x1, z0, z1, cote) in CAGES.items():
-        porte = []
-        for x in range(x0, x1 + 1):
-            for z in range(z0, z1 + 1):
-                if x in (x0, x1) or z in (z0, z1):
-                    for y in range(40, 45):
-                        p = (x, y, z)
-                        poser("station_b", p, S(station_vannes.VANNE, axis="z" if x in (x0, x1) and z not in (z0, z1) else "x", waterlogged=True))
-                        if (cote == "s" and z == z1 or cote == "n" and z == z0) and x0 < x < x1:
-                            porte.append(p)
-                for y in (45,):
-                    poser("station_b", (x, y, z), S(station_vannes.VANNE, axis="y", waterlogged=True))
-        jets[k] = porte
+        tour = [(x, y, z) for x in range(x0, x1 + 1) for z in range(z0, z1 + 1) if x in (x0, x1) or z in (z0, z1) for y in range(40, 46)]
+        toit = [(x, 45, z) for x in range(x0 + 1, x1) for z in range(z0 + 1, z1)]
+        for cases in (tour, toit):                                                    # les parois montent jusqu'au toit (angles aux quatre coins) ; le toit est a plat
+            for p in cases:
+                poser("station_b", p, station_vannes.vanne(p, cases, True))
+        jets[k] = [(x, y, z) for (x, y, z) in tour if y < 45 and z == (z1 if cote == "s" else z0) and x0 < x < x1]
     vanne_colonne = barreaux("station_b", boite(COLONNE_B[0], COLONNE_B[1], B2[5] + 1, B2[5] + 1, COLONNE_B[2], COLONNE_B[3]))
     cxb, czb = (COLONNE_B[0] + COLONNE_B[1]) // 2, (COLONNE_B[2] + COLONNE_B[3]) // 2
     sable_b = boite(cxb - 1, cxb + 1, 39, 39, czb - 1, czb + 1)                     # le courant qui monte, au centre seulement : on redescend par l anneau calme autour (Luca, 18/11)
@@ -438,6 +441,7 @@ def construire():
     poser("station_c", coffre_c, S("chest", facing="west", type="single", waterlogged=False))
     infos["c"] = {"puits": (cx, cz), "rayon": R_PUITS_C, "tartres": tartres, "pales": pales, "sable": sable_c, "centre_tartre": ((TARTRE_C[0] + TARTRE_C[1]) // 2, 0, (TARTRE_C[2] + TARTRE_C[3]) // 2),
                   "grilles": GRILLES_C, "eau": EAU_C, "salle": SALLE_C, "grille_salle": grille_salle, "levier": levier_c, "pompe": pompe_c, "coffre": coffre_c,
+                  "coffres_boss": [(int(cx) + 3, GRILLES_C[0] + 1, int(cz) + d) for d in (-2, 0, 2)],     # apparaissent a la mort du Scaphandrier, a l'oppose de la trappe
                   "vagues": {1: [(112, 54, 40), (128, 54, 28), (126, 54, 44), (114, 56, 26)], 2: [(112, 68, 40), (128, 68, 28), (126, 70, 44), (114, 70, 26)],
                              3: [(112, 79, 40), (128, 79, 28), (126, 79, 44), (114, 79, 26)]}, "rotor": (126, 70, 34), "valves1": valves1, "rotor_cristaux": rotor_cristaux, "colonnes_rotor": colonnes_rotor}
 
@@ -571,7 +575,8 @@ def construire():
         poser("station_reservoir", p, S("waxed_copper_grate", waterlogged=False))
     infos["r"] = {"centre": CUVE, "rayon": R_RES, "y": RES_Y, "arrivee": (int(CUVE[0]), 20, int(CUVE[1])), "boss": (int(CUVE[0]) + 10, 12, int(CUVE[1]) - 10), "exutoire": exutoire,
                   "grille_puits": grille_puits, "sable": sable_r, "coffre": coffre_r, "lac": (120, sy0, (sz0 + sz1) // 2), "salle_sortie": SALLE_SORTIE,
-                  "dalle_sortie": dalle_sortie, "coffre_sortie": coffre_sortie, "bondes_fond": bondes_fond, "cristaux": cristaux}
+                  "dalle_sortie": dalle_sortie, "coffre_sortie": coffre_sortie, "bondes_fond": bondes_fond, "cristaux": cristaux,
+                  "coffres_boss": [(int(round(CUVE[0] + 6 * math.sin(math.radians(a)))), 1, int(round(CUVE[1] - 6 * math.cos(math.radians(a))))) for a in range(0, 360, 60)]}     # a la mort du Leviathan
 
     # la lumiere dans les grands volumes : des blocs de lumiere invisibles, un tous les 6 blocs dans les trois sens (aucun point a plus de 9 pas d'une source)
     for nom, cases in parts.items():
@@ -590,6 +595,27 @@ def construire():
     infos["creux"] = creux
     import station_create
     station_create.decor_secteurs(parts, infos)
+    # les raccourcis : une vanne a la sortie de la salle de la pompe, une autre dans la paroi de la Cuve (qui est courbe : la derniere case de paroi avant le vide)
+    def vide_cuve(x, y, z):
+        return base.get((x, y, z), ("",))[0] == "minecraft:air"
+
+    cuve_a = [(next(x for x in range(80, 110) if vide_cuve(x, 40, z)) - 1, y, z) for z in range(80, 83) for y in range(39, 42)]
+    cuve_b = [(next(x for x in range(RACC_B[1], 130, -1) if vide_cuve(x, 59, z)) + 1, y, z) for z in range(RACC_B[4], RACC_B[5] + 1) for y in range(RACC_B[2], RACC_B[3] + 1)]
+    seuils_c = [(x, next(z for z in range(50, 90) if vide_cuve(x, 86, z))) for x in range(RACC_C[1][0], RACC_C[1][1] + 1)]
+    cuve_c = [(x, y, z - 1) for (x, z) in seuils_c for y in range(86, 89)]
+    cuve_a, cuve_b, cuve_c = (station_vannes.coudes(c) for c in (cuve_a, cuve_b, cuve_c))
+    infos["raccourcis"] = {
+        "A": {"structure": "station_a", "salle": barreaux("station_a", boite(10, 12, 61, 63, 35, 35)), "cuve": barreaux("station_a", cuve_a, eau=False)},
+        "B": {"structure": "station_b", "salle": barreaux("station_b", boite(RACC_B[1], RACC_B[1], RACC_B[2], RACC_B[3], RACC_B[4], RACC_B[5]), eau=False), "cuve": barreaux("station_b", cuve_b, eau=False)},
+        "C": {"structure": "station_c", "salle": barreaux("station_c", boite(RACC_C[0][1], RACC_C[0][1], 86, 88, RACC_C[0][4], RACC_C[0][5]), eau=False), "cuve": barreaux("station_c", cuve_c, eau=False)}}
+    for z in range(RACC_B[4], RACC_B[5] + 1):                                       # la marche, cote halle haute
+        poser("station_b", (B3[0], RACC_B[2] - 1, z), S("brick_stairs", facing="west", half="bottom", shape="straight", waterlogged=False))
+    for (x, z) in seuils_c:                                                          # la marche, cote Coursive
+        poser("station_c", (x, 85, z), S("prismarine_brick_stairs", facing="north", half="bottom", shape="straight", waterlogged=False))
+    for x in range(150, RACC_B[1], 6):                                               # la lumiere de la galerie B (la grille de lumiere ne passe pas a cette hauteur)
+        p = (x, RACC_B[3], (RACC_B[4] + RACC_B[5]) // 2)
+        poser("station_b", p, S("light", level=15, waterlogged=False))
+        sources.append(p)
     # les courants : les cases d'eau de leur boite deviennent des blocs courant (invisibles, qui gardent l'eau) : sens et vitesse, la poussee est calculee chez le joueur (mod donjon 4.8.0, CourantClient)
     infos["courants"] = []
     for nom, (boite_c, v) in (("station_b", infos["b"]["collecteur"]), ("station_cheminee", (infos["d"]["rampe_boite"], (0, -0.3, 0)))):

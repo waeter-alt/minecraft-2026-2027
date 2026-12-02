@@ -43,7 +43,10 @@ public final class Commerce
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> TAB = TABS.register("commerce", () -> CreativeModeTab.builder()
       .title(Component.literal("La Couronne Vacante : commerce"))
       .icon(() -> RELAIS_ITEM.get().getDefaultInstance())
-      .displayItems((parameters, output) -> output.accept(RELAIS_ITEM.get()))
+      .displayItems((parameters, output) -> {
+          output.accept(RELAIS_ITEM.get());
+          output.accept(fr.kodistan.interregne.routes.Routes.POSTE_COMMERCIAL_ITEM.get());
+      })
       .build());
 
     private Commerce()

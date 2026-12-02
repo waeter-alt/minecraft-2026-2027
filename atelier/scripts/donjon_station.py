@@ -109,6 +109,9 @@ def fonctions(infos, decalages):
                             "scoreboard objectives add station dummy\nscoreboard objectives add cine dummy\nscoreboard objectives add cine_mode dummy\n"
                             "execute unless score #t cine matches 0.. run scoreboard players set #t cine 0\ngamerule doMobSpawning false\n"
                             "bossbar add atelier:station \"Station : pompes 0/3\"\nbossbar set atelier:station max 3\nbossbar set atelier:station color blue\nbossbar set atelier:station style notched_6\n"
+                            # le chrono des deux valves des Turbines : cache tant qu'aucune n'attend l'autre
+                            "bossbar add atelier:station_chrono \"Chrono\"\nbossbar set atelier:station_chrono max 100\nbossbar set atelier:station_chrono color red\n"
+                            "bossbar set atelier:station_chrono style notched_10\nbossbar set atelier:station_chrono visible false\n"
                             + "".join(f"execute unless score {v} station matches -2147483648.. run scoreboard players set {v} station 0\n"
                                       for v in station_logique.VARIABLES + ("#v1", "#v2", "#v3", "#temoins", "#emb", "#eau", "#tic", "#obj", "#vest", "#cape", "#sasp")))
     x0, x1, z0, z1 = infos["bassin50"]
@@ -210,11 +213,13 @@ def fonctions(infos, decalages):
     bas, haut = a1.FOND_CUVE + 1, a1.NIVEAUX["haut"]
     for y in range(bas, haut + 1):
         f[f"station_eau_{y}"] = "\n".join([f"# [claude-build] La mise en eau : la couche {y} de la Grande Cuve.",
-                                          *[f"fill {txt((xa, y, z))} {txt((xb, y, z))} minecraft:water replace minecraft:air" for (xa, xb, z) in rangees]]) + "\n"
+                                          *[f"fill {txt((xa, y, z))} {txt((xb, y, z))} minecraft:water replace minecraft:air" for (xa, xb, z) in rangees],
+                                          *a1.commandes_echelles(infos["echelles"], y, True, txt)]) + "\n"
     f["station_eau_tout"] = "\n".join(["# [claude-build] La Cuve se remplit d'un coup (une autre cinematique est en cours).", *[f"function atelier:station_eau_{y}" for y in range(bas, haut + 1)], f"scoreboard players set #niv station {haut}", "function atelier:station_bouches_ouvrir",
                                        'tellraw @a {"text":"La Grande Cuve est pleine.","color":"aqua"}']) + "\n"
     f["station_vider"] = "\n".join(["# [claude-build] Vide la Grande Cuve (remise a zero) : l'eau redevient de l'air, couche par couche.",
-                                    *[f"fill {txt((xa, y, z))} {txt((xb, y, z))} minecraft:air replace minecraft:water" for y in range(bas, a1.SOL) for (xa, xb, z) in rangees]]) + "\n"
+                                    *[f"fill {txt((xa, y, z))} {txt((xb, y, z))} minecraft:air replace minecraft:water" for y in range(bas, a1.SOL) for (xa, xb, z) in rangees],
+                                    *[c for y in range(bas, a1.SOL) for c in a1.commandes_echelles(infos["echelles"], y, False, txt)]]) + "\n"
     f["station_mise_en_eau"] = "\n".join([
         "# [claude-build] Un joueur entre dans la Grande Cuve (par le Sas) : la station se met en route et la Cuve se remplit, en cinematique (ou d'un coup si une autre est en cours). Une seule fois.",
         "scoreboard players set #eau station 1", "scoreboard players operation #libre cine = #t cine",
@@ -247,7 +252,7 @@ def fonctions(infos, decalages):
            f"bossbar set atelier:station players @a[{zone}]",
            f'execute if score #temoins station matches ..2 run title @a[{zone}] actionbar [{{"text":"Hall : tourne les 3 valves (","color":"aqua"}},{{"score":{{"name":"#temoins","objective":"station"}},"color":"white"}},{{"text":"/3)","color":"aqua"}}]',
            f'execute if score #temoins station matches 3 if score #cape station matches 0 run title @a[{zone}] actionbar {{"text":"Prends la Cape lestée au Vestiaire","color":"aqua"}}',
-           f'execute if score #cape station matches 1 if score #eau station matches 0 run title @a[{zone}] actionbar {{"text":"Tire le levier qui est apparu au Vestiaire","color":"aqua"}}',
+           f'execute if score #cape station matches 1 if score #sasp station matches 0 if score #eau station matches 0 run title @a[{zone}] actionbar {{"text":"Tire le levier qui est apparu au Vestiaire","color":"aqua"}}',
            f'execute if score #eau station matches 1 unless score #niv station matches 1.. run title @a[{zone}] actionbar {{"text":"La Grande Cuve se remplit…","color":"aqua"}}',
            f'execute if score #pompes station matches 3 if score #lg station matches 0 run title @a[{zone}] actionbar {{"text":"La vanne D est ouverte : la Cheminée, au fond de la Cuve","color":"gold"}}',
            f'execute if score #lg station matches 1 if score #boss station matches 0 run title @a[{zone}] actionbar {{"text":"Saute du plongeoir dans le tourbillon","color":"gold"}}',

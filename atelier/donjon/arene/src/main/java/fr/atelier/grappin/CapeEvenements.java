@@ -156,13 +156,19 @@ public final class CapeEvenements {
         if (!(evenement.getEntity() instanceof ServerPlayer j) || !leste(j)) {
             return;
         }
-        if (!CapeLesteeItem.porte(j) || !j.isAlive() || j.isSpectator()) {
+        if (!CapeLesteeItem.porte(j) || !j.isAlive()) {
             delester(j, true);
+            return;
+        }
+        if (j.isSpectator()) {
+            // Les cinematiques des donjons passent les joueurs en spectateur quelques secondes : le lest les attend (effets suspendus), ils le retrouvent au retour.
+            appliquerAttributs(j, false);
             return;
         }
         if (j.isInWater()) {
             HORS_EAU.remove(j.getUUID());
             appliquerAttributs(j, true);
+            enfoncerPlaque(j);
         } else {
             // Hors de l'eau, le lest n'a aucun effet : on retire les attributs tout de suite, et on delest pour de bon apres un court delai.
             appliquerAttributs(j, false);
@@ -183,6 +189,19 @@ public final class CapeEvenements {
             if (pos.distToCenterSqr(j.position().add(0, j.getBbHeight() / 2, 0)) <= portee * portee && j.level().getBlockState(pos).is(CASSABLE)) {
                 j.level().destroyBlock(pos, false, j);
             }
+        }
+    }
+
+    /** Les « bottes lourdes » : un joueur leste debout sur une plaque lestee l'enfonce. */
+    private static void enfoncerPlaque(ServerPlayer j) {
+        if (!j.onGround()) {
+            return;
+        }
+        net.minecraft.core.BlockPos pos = net.minecraft.core.BlockPos.containing(j.getX(), j.getY() - 0.05, j.getZ());
+        net.minecraft.world.level.block.state.BlockState etat = j.level().getBlockState(pos);
+        if (etat.getBlock() instanceof PlaqueStation && !etat.getValue(PlaqueStation.ACTIVE)) {
+            j.level().setBlock(pos, etat.setValue(PlaqueStation.ACTIVE, true), net.minecraft.world.level.block.Block.UPDATE_ALL);
+            j.level().playSound(null, pos, net.minecraft.sounds.SoundEvents.PISTON_CONTRACT, net.minecraft.sounds.SoundSource.BLOCKS, 1.5F, 0.6F);
         }
     }
 

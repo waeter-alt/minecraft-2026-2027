@@ -82,7 +82,8 @@ public final class InstantBuilder
         {
             final IBuilding building = colony.getBuildingManager().getBuilding(order.getLocation());
             final ITownHall townHall = colony.getBuildingManager().getTownHall();
-            final String refusal = TownHallCap.refusal(building instanceof ITownHall, order.getTargetLevel(), townHall == null ? 0 : townHall.getBuildingLevel());
+            final String refusal = !(building instanceof ITownHall) && !colony.isCoordInColony(level, order.getLocation()) ? TownHallCap.OUTSIDE
+                                     : TownHallCap.refusal(building instanceof ITownHall, order.getTargetLevel(), townHall == null ? 0 : townHall.getBuildingLevel());
             if (refusal != null)
             {
                 if (player != null)
@@ -118,7 +119,7 @@ public final class InstantBuilder
         {
             return true;
         }
-        final int cost = player == null || player.isCreative() ? 0 : costOf(colony, order);
+        final int cost = player == null || player.isCreative() || BuildContext.prepaid() ? 0 : costOf(colony, order);
         // Regional treasury: the colony's treasury pays first, the coins carried make up the rest
         final TreasuryPayment payment = TreasuryPayment.pay(player, colony, cost);
         if (payment == null)

@@ -229,14 +229,7 @@ public final class Diplomacy
         {
             return "Seule la colonie attaquée peut capituler.";
         }
-        final long tribute = Config.WAR_TRIBUTE.get();
-        final RegionalTreasury treasury = RegionalTreasury.get(server);
-        final long balance = treasury.balance(colony);
-        if (tribute > 0 && !treasury.spend(colony, tribute))
-        {
-            return "Le tribut est de " + tribute + " couronnes : il en manque " + (tribute - balance) + " au trésor.";
-        }
-        treasury.credit(attacker, tribute);
+        final long tribute = WarRules.takeTribute(RegionalTreasury.get(server), colony, attacker, Config.WAR_TRIBUTE_PERCENT.get(), 0L);
         if (WarMarches.marching(attacker.getID(), colony.getID()))
         {
             WarMarches.recall(server, attacker, colony.getID());
@@ -277,7 +270,7 @@ public final class Diplomacy
         {
             WarAssaults.recall(attacker, colony.getID());
         }
-        final long tribute = WarRules.takeTribute(RegionalTreasury.get(server), attacker, colony, Config.WAR_TRIBUTE.get(), Config.WAR_TREASURY_RESERVE.get());
+        final long tribute = WarRules.takeTribute(RegionalTreasury.get(server), attacker, colony, Config.WAR_TRIBUTE_PERCENT.get(), Config.WAR_TREASURY_RESERVE.get());
         settle(server, attacker, colony, WarRecapPayload.REDDITION,
           "§a" + colony.getName() + " exige la reddition§r de " + attacker.getName() + (tribute > 0 ? " et reçoit " + tribute + " couronnes de tribut." : "."), tribute);
         return null;
@@ -307,6 +300,7 @@ public final class Diplomacy
         if (alliances.areAllied(a.getID(), b.getID()))
         {
             InfluenceSources.allianceSigned(server, alliances, a, b);
+            fr.kodistan.interregne.routes.AllianceRoad.start(server, a, b);
         }
     }
 
@@ -405,7 +399,7 @@ public final class Diplomacy
         {
             case Alliances.SENT ->
             {
-                toOther = colony.getName() + " vous propose une alliance. Répondez-lui depuis la Diplomatie (touche K).";
+                toOther = colony.getName() + " vous propose une alliance. Répondez-lui depuis la Diplomatie (touche G par défaut).";
                 toMe = null;
             }
             case Alliances.ALLIED ->
@@ -416,7 +410,7 @@ public final class Diplomacy
             case Alliances.WAR_OUT_NOTICE, Alliances.WAR_OUT ->
             {
                 final int minutes = (int) Math.ceil(Config.WAR_NOTICE_SECONDS.get() / 60.0);
-                toOther = "§c" + colony.getName() + " vous déclare la guerre§r : assauts possibles dans " + minutes + " min. Capituler : Diplomatie (touche K).";
+                toOther = "§c" + colony.getName() + " vous déclare la guerre§r : assauts possibles dans " + minutes + " min. Capituler : Diplomatie (touche G par défaut).";
                 toMe = "Guerre déclarée à " + other.getName() + " : assauts possibles dans " + minutes + " min.";
             }
             default ->
@@ -512,6 +506,7 @@ public final class Diplomacy
                 wars.end(you, me);
                 alliances.doPropose(me, you);
                 alliances.doAccept(you, me);
+                fr.kodistan.interregne.routes.AllianceRoad.start(server, a, b);
             }
             case "rompre" ->
             {

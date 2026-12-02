@@ -1,10 +1,16 @@
 {
   "variants": {
-    "active=false": {
-      "model": "donjon:block/station/plaque_station_eteinte"
+    "active=false,waterlogged=false": {
+      "model": "donjon:block/station/plaque_station"
     },
-    "active=true": {
-      "model": "donjon:block/station/plaque_station_allumee"
+    "active=true,waterlogged=false": {
+      "model": "donjon:block/station/plaque_station_enfoncee"
+    },
+    "active=false,waterlogged=true": {
+      "model": "donjon:block/station/plaque_station"
+    },
+    "active=true,waterlogged=true": {
+      "model": "donjon:block/station/plaque_station_enfoncee"
     }
   }
 }

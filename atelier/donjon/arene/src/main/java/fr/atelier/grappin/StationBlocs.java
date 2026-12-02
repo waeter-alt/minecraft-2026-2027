@@ -66,9 +66,9 @@ public final class StationBlocs {
                     .updateInterval(20)
                     .build("porte_station"));
 
-    /** La plaque de pression lestee (secteur B) : le datapack la passe a `active` quand on s'y tient debout. */
+    /** La plaque lestee (secteur B) : enfoncee (`active`) par un joueur leste debout dessus. */
     public static final DeferredBlock<PlaqueStation> PLAQUE_PRESSION = Grappin.BLOCS.register("plaque_station",
-            () -> new PlaqueStation(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_ORANGE).strength(-1.0F, 3600000.0F)
+            () -> new PlaqueStation(BlockBehaviour.Properties.of().mapColor(MapColor.GOLD).noOcclusion().strength(-1.0F, 3600000.0F)
                     .sound(SoundType.COPPER).pushReaction(PushReaction.BLOCK).lightLevel(e -> e.getValue(PlaqueStation.ACTIVE) ? 7 : 0)));
 
     /** Un courant (invisible, garde l'eau de sa case) : sens et vitesse ; la poussee est calculee chez le joueur (CourantClient). */
@@ -86,14 +86,19 @@ public final class StationBlocs {
             "valve_station", () -> BlockEntityType.Builder.of(ValveStationEntite::new, VALVE.get()).build(null));
 
     /** La vanne de la Station (plus de grille vanilla) : incassable, retiree par le datapack pour ouvrir. */
-    public static final DeferredBlock<BarrageStation> VANNE = Grappin.BLOCS.register("vanne_station",
-            () -> new BarrageStation(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_ORANGE).noOcclusion().strength(-1.0F, 3600000.0F)
+    public static final DeferredBlock<VanneStation> VANNE = Grappin.BLOCS.register("vanne_station",
+            () -> new VanneStation(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_ORANGE).noOcclusion().strength(-1.0F, 3600000.0F)
                     .sound(SoundType.COPPER).pushReaction(PushReaction.BLOCK)));
 
     /** Le barrage de planches (tag donjon:cassable) : la Cape lestee le brise d'un coup de tourbillon. */
     public static final DeferredBlock<BarrageStation> PLANCHE = Grappin.BLOCS.register("planche_station",
             () -> new BarrageStation(BlockBehaviour.Properties.of().mapColor(MapColor.WOOD).noOcclusion().strength(-1.0F, 3600000.0F)
                     .sound(SoundType.WOOD).pushReaction(PushReaction.BLOCK)));
+
+    /** L'echelle de service : elle remonte la Grande Cuve a cote des bouches A et C (tag minecraft:climbable). */
+    public static final DeferredBlock<EchelleStation> ECHELLE = Grappin.BLOCS.register("echelle_station",
+            () -> new EchelleStation(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_ORANGE).noOcclusion().forceSolidOff().strength(-1.0F, 3600000.0F)
+                    .sound(SoundType.COPPER).pushReaction(PushReaction.BLOCK)));
 
     public static final List<DeferredItem<BlockItem>> BLOCS_OBJETS = List.of(
             Grappin.ITEMS.registerSimpleBlockItem("pompe_station", POMPE),
@@ -105,6 +110,7 @@ public final class StationBlocs {
             Grappin.ITEMS.registerSimpleBlockItem("levier_station", LEVIER),
             Grappin.ITEMS.registerSimpleBlockItem("valve_station", VALVE),
             Grappin.ITEMS.registerSimpleBlockItem("vanne_station", VANNE),
+            Grappin.ITEMS.registerSimpleBlockItem("echelle_station", ECHELLE),
             Grappin.ITEMS.registerSimpleBlockItem("planche_station", PLANCHE),
             Grappin.ITEMS.registerSimpleBlockItem("plaque_station", PLAQUE_PRESSION));
 

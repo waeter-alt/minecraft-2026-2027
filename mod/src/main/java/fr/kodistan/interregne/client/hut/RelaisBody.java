@@ -133,7 +133,8 @@ final class RelaisBody implements HutBody
         final List<RelaisStatePayload.Dock> docks = imperial.docks();
         if (docks.isEmpty())
         {
-            return kit.note(graphics, x + 2, y, width - 4, "Les Intendants n'ont pas encore posé de Marché impérial : pas de route possible.", Palette.MUTED) + 4;
+            return kit.note(graphics, x + 2, y, width - 4, "Aucun Marché impérial dans ce monde, donc aucune route possible : il est posé au démarrage du serveur, "
+                                                             + "près du point d'apparition. S'il a disparu, prévenez un Intendant pour qu'il le repose.", Palette.RED) + 4;
         }
         dock = Math.clamp(dock, 0, docks.size() - 1);
         final RelaisStatePayload.Dock target = docks.get(dock);
@@ -159,11 +160,21 @@ final class RelaisBody implements HutBody
             {
                 return kit.note(graphics, x + 2, y, width - 4, "La route impériale est en chantier : vos caravanes pourront partir dès qu'elle sera achevée.", Palette.MUTED) + 4;
             }
-            y = kit.note(graphics, x + 2, y, width - 4, "Aucune route jusqu'à ce Marché : il en faut une pour envoyer des caravanes. Elle reste ouverte pour toujours.", Palette.MUTED) + 4;
-            return kit.priceButton(graphics, mouseX, mouseY, x, y, width, "Ouvrir la route impériale", imperial.routeCost(), imperial.treasury(), null,
+            if (target.state() == RelaisStatePayload.Dock.TOO_FAR)
+            {
+                return kit.note(graphics, x + 2, y, width - 4, "Ce Marché est trop loin : une route ne dépasse pas " + fr.kodistan.interregne.routes.RoutePlanning.MAX_DISTANCE
+                                                                 + " blocs à vol d'oiseau. Aucune route possible jusqu'à lui.", Palette.RED) + 4;
+            }
+            final boolean failed = target.state() == RelaisStatePayload.Dock.FAILED;
+            y = kit.note(graphics, x + 2, y, width - 4, failed
+              ? "La dernière étude n'a trouvé aucun tracé jusqu'à ce Marché (relief, eau, colonies sur le chemin) : le prix a été rendu au trésor. Vous pouvez réessayer."
+              : "Aucune route jusqu'à ce Marché : il en faut une pour envoyer des caravanes. Elle reste ouverte pour toujours.", failed ? Palette.RED : Palette.MUTED) + 4;
+            final long missing = imperial.routeCost() - imperial.treasury();
+            return kit.priceButton(graphics, mouseX, mouseY, x, y, width, failed ? "Réessayer la route impériale" : "Ouvrir la route impériale", imperial.routeCost(),
+              imperial.treasury(), missing > 0 ? "Il manque " + BodyKit.couronnes(missing) + " au trésor régional pour ouvrir la route impériale." : null,
               () -> send(relais.colony(), RelaisActionPayload.OPEN_ROUTE, 0, target.pos(), 0, 0, 0, 0));
         }
-        y = kit.note(graphics, x + 2, y, width - 4, "Route ouverte : l'Empire achète tout, sans négocier.", Palette.GREEN_TEXT) + 4;
+        y = kit.note(graphics, x + 2, y, width - 4, "Route ouverte : l'Empire achète tout, sans négocier.", Palette.GREEN) + 4;
         final int labelW = Math.max(font.width("Caisses"), font.width("Quantité")) + 8;
         final int cx = x + labelW;
         graphics.drawString(font, "Caisses", x + 2, y + 3, Palette.INK, false);
@@ -237,7 +248,8 @@ final class RelaisBody implements HutBody
         if (partners.isEmpty())
         {
             for (final FormattedCharSequence line : font.split(Component.literal(
-              "Aucun allié relié par une route : concluez une alliance depuis la Diplomatie, puis tracez la route avec le poste commercial."), width - 4))
+              "Aucun allié relié par une route : concluez une alliance depuis l'onglet Diplomatie de l'hôtel de ville, la route se trace toute seule. "
+                + "Si elle a échoué, « Tracer la route » sur la ligne de l'allié la relance."), width - 4))
             {
                 graphics.drawString(font, line, x + 2, y, Palette.MUTED, false);
                 y += 10;

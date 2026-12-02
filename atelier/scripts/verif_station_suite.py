@@ -14,7 +14,7 @@ import station_acte1 as a1  # noqa: E402
 import station_secteurs as s2  # noqa: E402
 from suspendu_outils import AIR  # noqa: E402
 
-PASSE = {"donjon:courant_station", "minecraft:air", "minecraft:water", "minecraft:ladder", "minecraft:chain", "minecraft:lever", "minecraft:light"}
+PASSE = {"donjon:courant_station", "donjon:plaque_station", "minecraft:air", "minecraft:water", "minecraft:ladder", "donjon:echelle_station", "minecraft:chain", "minecraft:lever", "minecraft:light"}
 EAU = ("minecraft:water", (("level", "0"),))
 LIMITE = 900000
 TRANSPARENT = PASSE | {"minecraft:iron_bars", "minecraft:waxed_copper_grate", "minecraft:iron_trapdoor", "donjon:vanne_station", "donjon:planche_station"}      # la lumiere passe les barreaux et les grilles ; pas le nageur
@@ -71,7 +71,7 @@ def verifier():
     attendre("Bassin d'essai : pas de passage vers le fond de la Cuve", vu, (125, 31, 110), False)
     # les ecluses fermees : rien ne passe de la Cuve aux secteurs
     vu = nager(pleine, centre_cuve)
-    for nom, cible in (("secteur A", inf["a"]["pompe"][0]), ("secteur B", inf["b"]["plaques"][0][4]), ("secteur C", inf["c"]["pales"][1]["centre"]), ("Cheminee", inf["d"]["rampe"][0]),
+    for nom, cible in (("secteur A", inf["a"]["pompe"][0]), ("secteur B", inf["b"]["plaques"][0][0]), ("secteur C", inf["c"]["pales"][1]["centre"]), ("Cheminee", inf["d"]["rampe"][0]),
                        ("Reservoir", inf["r"]["arrivee"])):
         attendre(f"Cuve, ecluses fermees -> {nom}", vu, (cible[0] + 1, cible[1], cible[2]) if nom == "secteur A" else cible, False)
     # secteur A
@@ -92,11 +92,11 @@ def verifier():
     B = inf["b"]
     b_ouvert = ouvrir(pleine, E["B"]["externe"], E["B"]["interne"])
     vu = nager(b_ouvert, centre_cuve)
-    attendre("B : plaque 1", vu, B["plaques"][0][4], True)
-    attendre("B : plaque 2 derriere son jet", vu, B["plaques"][1][4], False)
+    attendre("B : plaque 1", vu, B["plaques"][0][0], True)
+    attendre("B : plaque 2 derriere son jet", vu, B["plaques"][1][0], False)
     vu = nager(ouvrir(b_ouvert, B["jets"][2]), centre_cuve)
-    attendre("B : jet 2 ouvert -> plaque 2", vu, B["plaques"][1][4], True)
-    attendre("B : plaque 3 derriere son jet", vu, B["plaques"][2][4], False)
+    attendre("B : jet 2 ouvert -> plaque 2", vu, B["plaques"][1][0], True)
+    attendre("B : plaque 3 derriere son jet", vu, B["plaques"][2][0], False)
     attendre("B : halle haute avant la colonne", vu, B["depart_b3"], False)
     vu = nager(ouvrir(b_ouvert, B["jets"][2], B["jets"][3], B["vanne_colonne"]), centre_cuve)
     attendre("B : colonne ouverte -> halle haute", vu, B["depart_b3"], True)

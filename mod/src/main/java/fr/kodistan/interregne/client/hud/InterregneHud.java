@@ -12,6 +12,7 @@ import fr.kodistan.interregne.region.CrateStores;
 import net.minecraft.world.effect.MobEffects;
 import fr.kodistan.interregne.economy.Wallet;
 import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -22,6 +23,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.items.wrapper.PlayerMainInvWrapper;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * The always-visible score in the top-right corner: Influence (a purple star, Humankind style)
@@ -36,6 +38,11 @@ public final class InterregneHud
     private static final ResourceLocation REGION_ICON    = ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "textures/gui/hud_region.png");
     private static final ResourceLocation WAR_ICON       = ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "textures/gui/hud_war.png");
     private static final ResourceLocation PURSE_ICON     = ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "textures/gui/hud_purse.png");
+    private static final ResourceLocation DIPLOMACY_ICON = ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "textures/gui/hud_diplomacy.png");
+    private static final ResourceLocation SKILL_TREE_ICON = ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "textures/gui/hud_skilltree.png");
+    /** Puffish Skills' "Open Skill Tree" mapping, which the RPG Series Skill Tree mod uses. */
+    private static final String SKILL_TREE_KEY = "key.puffish_skills.open";
+    private static final int MAX_KEY_WIDTH = 52;
 
     private static final int PAPER       = 0xFFE9D8A6;
     private static final int PAPER_EDGE  = 0xFF4A2E16;
@@ -90,6 +97,10 @@ public final class InterregneHud
     private static long goldDelta;
     private static long goldChangedAt;
 
+    @Nullable
+    private static KeyMapping skillTreeKey;
+    private static boolean skillTreeKnown;
+
     private InterregneHud()
     {
     }
@@ -98,7 +109,7 @@ public final class InterregneHud
     public static void onRegisterLayers(final RegisterGuiLayersEvent event)
     {
         event.registerAbove(VanillaGuiLayers.HOTBAR, ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "score"), InterregneHud::render);
-        event.registerAbove(VanillaGuiLayers.HOTBAR, ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "war"), InterregneHud::renderWar);
+        event.registerAbove(VanillaGuiLayers.HOTBAR, ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "key_hints"), InterregneHud::renderKeyHints);
         event.registerAbove(VanillaGuiLayers.HOTBAR, ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "crates"), InterregneHud::renderCrates);
     }
 
@@ -308,17 +319,29 @@ public final class InterregneHud
     }
 
     /**
-     * While the player's colony is at war (notice countdown included), a paper tab glued to the right edge of the
-     * screen shows the sealed declaration and the Diplomacy key, so nobody forgets they can surrender or give up.
+     * Key reminders glued to the right edge of the screen: Diplomacy (the sealed declaration while the player's colony
+     * is at war, notice countdown included) and, just under it, the Skill Tree of the RPG mods when one is installed.
+     * Neither key is a Minecraft habit, so they are always shown, with the key the player really bound.
      */
-    private static void renderWar(final GuiGraphics graphics, final DeltaTracker delta)
+    private static void renderKeyHints(final GuiGraphics graphics, final DeltaTracker delta)
     {
         final Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.player == null || minecraft.options.hideGui || minecraft.getDebugOverlay().showDebugScreen() || !atWar(minecraft))
+        if (minecraft.player == null || minecraft.options.hideGui || minecraft.getDebugOverlay().showDebugScreen())
         {
             return;
         }
         final Font font = minecraft.font;
+        final KeyMapping skillTree = skillTreeKey(minecraft);
+        final String[] keys = new String[skillTree == null ? 1 : 2];
+        final ResourceLocation[] icons = new ResourceLocation[keys.length];
+        keys[0] = keyLabel(font, DiplomacyKey.MAPPING);
+        icons[0] = atWar(minecraft) ? WAR_ICON : DIPLOMACY_ICON;
+        if (skillTree != null)
+        {
+            keys[1] = keyLabel(font, skillTree);
+            icons[1] = SKILL_TREE_ICON;
+        }
+
         final double guiScale = minecraft.getWindow().getGuiScale();
         final float scale = guiScale > 2 ? (float) (SCREEN_SIZE / guiScale) : 1F;
         graphics.pose().pushPose();
@@ -326,17 +349,59 @@ public final class InterregneHud
         final int screenRight = (int) Math.ceil(graphics.guiWidth() / scale);
         final int middle = (int) (graphics.guiHeight() / scale) / 2;
 
-        final String key = DiplomacyKey.MAPPING.getTranslatedKeyMessage().getString();
-        final int keyWidth = Math.max(11, font.width(key) + 5);
+        // One width for every tab, so the stack stays flush against the edge
+        int keyWidth = 11;
+        for (final String key : keys)
+        {
+            keyWidth = Math.max(keyWidth, font.width(key) + 5);
+        }
         final int width = 4 + keyWidth + 1 + 16 + 2;
         final int height = 20;
         final int left = screenRight - width;
-        final int top = middle - height / 2;
-        // Two pixels past the edge: the right rounded corners fall off-screen and the tab looks glued to the border
-        roundedPlate(graphics, left, top, screenRight + 2, top + height, PAPER, PAPER_EDGE, PAPER_LIGHT);
-        keycap(graphics, font, left + 4, top + 4, keyWidth, key);
-        graphics.blit(WAR_ICON, left + 4 + keyWidth + 1, top + 2, 16, 16, 0, 0, 16, 16, 16, 16);
+        int top = middle - (keys.length * height + (keys.length - 1) * TAB_GAP) / 2;
+        for (int i = 0; i < keys.length; i++)
+        {
+            // Two pixels past the edge: the right rounded corners fall off-screen and the tab looks glued to the border
+            roundedPlate(graphics, left, top, screenRight + 2, top + height, PAPER, PAPER_EDGE, PAPER_LIGHT);
+            keycap(graphics, font, left + 4, top + 4, keyWidth, keys[i]);
+            graphics.blit(icons[i], left + 4 + keyWidth + 1, top + 2, 16, 16, 0, 0, 16, 16, 16, 16);
+            top += height + TAB_GAP;
+        }
         graphics.pose().popPose();
+    }
+
+    /**
+     * The Skill Tree key of the RPG mods (Puffish Skills, which Skill Tree builds on), looked up by name in the
+     * player's own key mappings so a rebind follows; null when no such mod is installed.
+     */
+    @Nullable
+    private static KeyMapping skillTreeKey(final Minecraft minecraft)
+    {
+        if (!skillTreeKnown)
+        {
+            skillTreeKnown = true;
+            for (final KeyMapping mapping : minecraft.options.keyMappings)
+            {
+                if (SKILL_TREE_KEY.equals(mapping.getName()))
+                {
+                    skillTreeKey = mapping;
+                    break;
+                }
+            }
+        }
+        return skillTreeKey;
+    }
+
+    /**
+     * What goes on the keycap: the key name, a dash when unbound, cut short rather than overflowing the tab.
+     */
+    private static String keyLabel(final Font font, final KeyMapping mapping)
+    {
+        if (mapping.isUnbound())
+        {
+            return "-";
+        }
+        return font.plainSubstrByWidth(mapping.getTranslatedKeyMessage().getString(), MAX_KEY_WIDTH);
     }
 
     private static boolean atWar(final Minecraft minecraft)

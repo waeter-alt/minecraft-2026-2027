@@ -4,7 +4,7 @@ Une colonie paie, depuis son hôtel de ville, un **contingent de soldats réserv
 
 ## Ce qu'on voit
 
-**L'aidant** (onglet Diplomatie, touche K), sur la ligne de chaque allié :
+**L'aidant** (onglet Diplomatie, touche G par défaut), sur la ligne de chaque allié :
 - `Contingent : n/max`, puis le bouton **Remplir**, avec le prix dedans : vert s'il est payable ; gris avec `avoir/prix` en rouge si le trésor ne suffit pas.
 - Le prix = soldats manquants × prix d'un soldat. Il est payé par le trésor de la colonie (le même que pour le tribut ou la route de guerre).
 - Pas de bouton quand le contingent est complet, ni pendant qu'il est engagé. La ligne dit alors `Contingent engagé : n debout`.

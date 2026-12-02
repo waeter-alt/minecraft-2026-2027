@@ -35,6 +35,8 @@ Les autres fichiers que FancyMenu génère tout seul (`ui_themes/`, `legacy_chec
 
 ## État actuel
 
-- Écran titre : titre « KODISTAN » doré + sous-titre « Interrègne · 2026 », logo Minecraft, splash et Realms masqués, fond vanilla.
+- Écran titre : fond **panorama** « crépuscule » (`config/fancymenu/panoramas/crepuscule/` : 6 faces PNG + `properties.txt`, un lac au crépuscule qui tourne très lentement, `speed = 0.5`) et titre « Surcharge arcanique » **animé** par-dessus, en trois éléments image empilés (`kodistan_titre_fond` : AFMA des cercles de runes, `kodistan_titre_fixe` : PNG des lettres, `kodistan_titre_avant` : AFMA du O-couronne et de l'épée), ancrés au centre juste au-dessus des boutons. Les boutons (Solo, Multijoueur, Mods, Options, Quitter, langue, accessibilité) sont ancrés au centre. Logo Minecraft, splash et Realms masqués. Fabrication et régénération (scripts reproductibles) : `art/menu-fond/README.md`. Pas de vidéo : pas de Watermedia.
+- Un élément image lit un AFMA avec sa transparence (`source = [source:local]/config/fancymenu/assets/kodistan/<nom>.afma`). Un halo en dégradé coûte très cher à encoder ; séparer ce qui bouge de ce qui est fixe en plusieurs images empilées garde le poids raisonnable. `*.afma` et `*.png` sont déclarés `binary` dans `launcher/pack/.gitattributes` (sinon la normalisation LF de git casse les hashes de l'index).
+- Un panorama FancyMenu = un dossier `config/fancymenu/panoramas/<nom>/` avec `panorama/panorama_0..5.png` (devant, droite, derrière, gauche, dessus, dessous) et `properties.txt` (`panorama-meta` : `name`, `speed`, `fov`, `angle` = inclinaison, négatif regarde vers le haut, `start_rotation`). Le layout le référence par `background_type = panorama` et `panorama_name`. Il se recopie dans les deux dossiers (env et pack) comme le reste.
+- Ancienne animation du coffre qui s'ouvre (AFMA de 40 Mo) retirée de l'écran titre ; ses sources restent dans `art/menu-titre/` pour un autre usage.
 - Menu pause : vanilla.
-- **Manque** : un logo et un fond Kodistan (art à produire), à poser ensuite comme éléments image / fond du layout.

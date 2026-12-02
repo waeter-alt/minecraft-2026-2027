@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "L",
+    "S",
+    "F"
+  ],
+  "key": {
+    "L": {
+      "item": "minecraft:lantern"
+    },
+    "S": {
+      "tag": "minecraft:signs"
+    },
+    "F": {
+      "tag": "minecraft:wooden_fences"
+    }
+  },
+  "result": {
+    "id": "interregne:poste_commercial",
+    "count": 1
+  }
+}

@@ -329,9 +329,15 @@ public final class Config
       .comment("Seconds the war road takes to build; troops wait for it before marching")
       .defineInRange("warRoadSeconds", 60, 5, 3600);
 
-    public static final ModConfigSpec.LongValue WAR_TRIBUTE = BUILDER
-      .comment("Couronnes the defender pays from its treasury to the attacker's to capitulate and end the war")
-      .defineInRange("warTribute", 500L, 0L, Long.MAX_VALUE);
+    public static final ModConfigSpec.LongValue ALLIANCE_ROAD_COST = BUILDER
+      .comment("Couronnes taken from a colony's treasury when it traces the road to an ally from the Diplomatie tab (given back if no road can be traced). "
+                 + "The road the signing of an alliance lays is free; this is the price of tracing it again when that one failed. Below the war road "
+                 + "(imposed on an enemy) and the imperial road (opens the Empire's market)")
+      .defineInRange("allianceRoadCost", 200L, 0L, Long.MAX_VALUE);
+
+    public static final ModConfigSpec.IntValue WAR_TRIBUTE_PERCENT = BUILDER
+      .comment("Percent of its own treasury the loser pays the winner: the defender to capitulate, or the attacker when its surrender is demanded. A share rather than a fixed sum, so it hurts a young colony as much as a rich one")
+      .defineInRange("warTributePercent", 25, 0, 100);
 
     public static final ModConfigSpec.IntValue WAR_SHIELD_SECONDS = BUILDER
       .comment("Seconds a colony that lost a war (town hall taken or capitulation) cannot be declared war on")
@@ -446,6 +452,10 @@ public final class Config
     public static final ModConfigSpec.IntValue CRATES_SLOW_MAX = BUILDER
       .comment("Highest level of Slowness the weight of crates can give (1 = Slowness I; 0 turns the slowing off)")
       .defineInRange("cratesSlowMax", 4, 0, 10);
+
+    public static final ModConfigSpec.LongValue FOUNDING_TREASURY = BUILDER
+      .comment("Couronnes put in a colony's treasury when it is founded: a new player has none, and every hut after the free town hall costs some")
+      .defineInRange("foundingTreasury", 500L, 0L, Long.MAX_VALUE);
 
     public static final ModConfigSpec.LongValue IMPERIAL_ROAD_COST = BUILDER
       .comment("Couronnes taken from a colony's treasury to open its road to the Marché impérial (refused without them, given back if no road can be traced)")

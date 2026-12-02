@@ -7,6 +7,7 @@ import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.economy.RegionalTreasury;
 import fr.kodistan.interregne.garrison.Garrison;
 import fr.kodistan.interregne.network.DiplomacyActionPayload;
+import fr.kodistan.interregne.routes.AllianceRoad;
 import fr.kodistan.interregne.routes.RouteRegistry;
 import fr.kodistan.interregne.routes.WarRoad;
 import fr.kodistan.interregne.war.WarAssaults;
@@ -161,10 +162,11 @@ public final class Alliances extends SavedData
                   ? WarMarches.recall(player.server, colony, other.getID())
                   : WarAssaults.recall(colony, other.getID());
                 case DiplomacyActionPayload.REFILL_AID -> AllyAid.refill(player.server, colony, other);
+                case DiplomacyActionPayload.TRACE_ROAD -> AllianceRoad.request(player.server, colony, other);
                 default -> Diplomacy.apply(player, colony, other, payload.action());
             };
             if (refusal == null && (payload.action() == DiplomacyActionPayload.LAUNCH_ASSAULT || payload.action() == DiplomacyActionPayload.RECALL_TROOPS
-                                      || payload.action() == DiplomacyActionPayload.REFILL_AID))
+                                      || payload.action() == DiplomacyActionPayload.REFILL_AID || payload.action() == DiplomacyActionPayload.TRACE_ROAD))
             {
                 broadcast(player.server, colony, other);
             }
@@ -215,19 +217,22 @@ public final class Alliances extends SavedData
             final int me = colony.getID();
             final int you = other.getID();
             final int[] relation = Diplomacy.relation(server, alliances, me, you);
-            final int road = WarRoad.building(me, you) ? DiplomacySyncPayload.ROAD_BUILDING
-              : routes.pathBetween(me, you) != null ? DiplomacySyncPayload.ROAD_READY
-              : WarRoad.impossible(me, you) ? DiplomacySyncPayload.ROAD_IMPOSSIBLE : DiplomacySyncPayload.ROAD_NONE;
+            final int roadWhy = WarRoad.impossible(me, you) ? AllianceRoad.WHY_NO_PATH : AllianceRoad.impossible(me, you);
+            final int road = DiplomacySyncPayload.roadState(AllianceRoad.studying(me, you), WarRoad.building(me, you) || AllianceRoad.building(me, you),
+              routes.pathBetween(me, you) != null, roadWhy);
+            final int roadIndex = routes.roadBetween(me, you);
             final int campaign = WarMarches.marching(me, you) ? DiplomacySyncPayload.CAMPAIGN_MARCHING
               : WarAssaults.assaulting(me, you) ? DiplomacySyncPayload.CAMPAIGN_ASSAULTING : DiplomacySyncPayload.CAMPAIGN_NONE;
             entries.add(new DiplomacySyncPayload.Entry(you, other.getName(), other.getPermissions().getOwnerName(),
               other.getCitizenManager().getCurrentCitizenCount(), other.getCenter().getX(), other.getCenter().getZ(), relation[0], relation[1], road, campaign,
               aid.reserve(me, you), aid.reserve(you, me), aid.isEngaged(me, you) ? aid.alive(me, you) : -1, aid.isEngaged(you, me) ? aid.alive(you, me) : -1,
               relation[0] == WAR_IN ? WarRules.surrenderSeconds(server, you, me) : DiplomacySyncPayload.SURRENDER_NO,
-              relation[0] == WAR_OUT ? WarRules.lockHolderName(server, me, you) : "", relation[0] == WAR_OUT ? WarRules.lockSeconds(server, me, you) : 0));
+              relation[0] == WAR_OUT ? WarRules.lockHolderName(server, me, you) : "", relation[0] == WAR_OUT ? WarRules.lockSeconds(server, me, you) : 0,
+              roadIndex >= 0 ? routes.level(roadIndex) : 1, roadWhy));
         }
         return new DiplomacySyncPayload(colony.getID(), Garrison.available(server, colony, Garrison.LEGIONNAIRE), Garrison.available(server, colony, Garrison.ARCHERE),
-          Config.WAR_DECLARATION_COST.get().intValue(), Config.WAR_TRIBUTE.get(), RegionalTreasury.get(server).balance(colony), AllyAid.price(), AllyAid.max(), entries);
+          Config.WAR_DECLARATION_COST.get().intValue(), WarRules.tribute(Config.WAR_TRIBUTE_PERCENT.get(), RegionalTreasury.get(server).balance(colony), 0L), RegionalTreasury.get(server).balance(colony), AllyAid.price(), AllyAid.max(), entries,
+          Config.ALLIANCE_ROAD_COST.get());
     }
 
     // Package-private moves for Diplomacy, which holds the rules.

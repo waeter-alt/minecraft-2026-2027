@@ -28,8 +28,31 @@ def axe(p, cases):
     return "z" if abs(p[0] - CENTRE_CUVE[0]) > abs(p[2] - CENTRE_CUVE[1]) else "x"          # un pan de mur courbe : mince dans le sens du rayon
 
 
+COTES = {"north": (0, -1), "east": (1, 0), "south": (0, 1), "west": (-1, 0)}
+
+
+def coudes(cases):
+    """La porte `cases`, d'un seul tenant : sur un mur courbe, deux cases qui ne se touchent que par un coin laissent une fente ; on ajoute la case du coude, du cote le plus
+    loin du centre de la Cuve (dans la paroi ou le couloir, jamais dans l'eau de la Cuve que le datapack repose)."""
+    toutes = set(cases)
+    ajout = []
+    for (x, y, z) in cases:
+        for dz in (-1, 1):
+            a, b = (x + 1, y, z), (x, y, z + dz)
+            if (x + 1, y, z + dz) in toutes and a not in toutes and b not in toutes:
+                ajout.append(max((a, b), key=lambda c: (c[0] + 0.5 - CENTRE_CUVE[0]) ** 2 + (c[2] + 0.5 - CENTRE_CUVE[1]) ** 2))
+    return list(cases) + sorted(set(ajout))
+
+
 def vanne(p, cases, eau):
-    return S(VANNE, axis=axe(p, cases), waterlogged=eau)
+    """La vanne en p : une plaque droite ; la ou la porte tourne (mur courbe, coin de cage), un angle : un montant et un bras vers chaque case voisine de la porte."""
+    plan, bras = axe(p, cases), ()
+    if plan != "y":
+        bras = [nom for nom, (dx, dz) in COTES.items() if (p[0] + dx, p[1], p[2] + dz) in cases]
+        le_long_de_x, le_long_de_z = ("east" in bras or "west" in bras), ("north" in bras or "south" in bras)
+        if le_long_de_x != le_long_de_z:                                                # des voisines d'un seul axe : une plaque droite, dans leur plan
+            plan, bras = ("x" if le_long_de_x else "z"), ()
+    return S(VANNE, axis=plan, waterlogged=eau, **{nom: nom in bras for nom in COTES})
 
 
 def planche(axe_plan, eau):

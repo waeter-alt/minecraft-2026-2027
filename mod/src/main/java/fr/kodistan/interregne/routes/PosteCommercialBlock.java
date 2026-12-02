@@ -37,9 +37,11 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Test fixture for the trade-route algorithm (see mémoire "trade-routes-roads"): place two of these, right-click one
- * to have the route to its nearest neighbour studied and described, sneak + right-click to build it. Not tied to a
- * colony — this is only here to try the routes in game before they are wired to contracts and caravans.
+ * The Poste commercial: set by one of its colony's roads, a click opens the road screen (level, price of the next) and
+ * sneak + click raises it ({@link RoadDesk}). Roads to allies are traced from the Diplomatie tab ({@link AllianceRoad}).
+ * <p>
+ * In creative mode it still is the test fixture of the route planner: right-click to have the route to the nearest
+ * unlinked ally studied and described, sneak + right-click to build it, for free and fast.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID)
 public final class PosteCommercialBlock extends Block
@@ -83,6 +85,20 @@ public final class PosteCommercialBlock extends Block
         if (colonyA == null)
         {
             say(player, "Aucune colonie détectée : fonde-en une d'abord.", ChatFormatting.GRAY);
+            return;
+        }
+        // In survival the post only raises roads: a road to an ally is traced from the Diplomatie tab, paid; tracing one
+        // here for free is left to creative mode (and the spectator RouteShot clicks as), for trying the planner in game.
+        if (player.gameMode.getGameModeForPlayer().isSurvival())
+        {
+            final int road = registry.nearestRoad(colonyA.getID(), pos, UPGRADE_REACH);
+            if (road >= 0)
+            {
+                upgrade(level, player, colonyA, pos, road, build);
+                return;
+            }
+            say(player, "Aucune route de " + colonyA.getName() + " à moins de " + UPGRADE_REACH + " blocs : posez le poste au bord de la route à améliorer. "
+                          + "Pour relier un allié, utilisez « Tracer la route » dans l'onglet Diplomatie de l'hôtel de ville.", ChatFormatting.RED);
             return;
         }
         final IColony colonyB = RouteEnds.nearestUnlinked(level, colonyA, registry);

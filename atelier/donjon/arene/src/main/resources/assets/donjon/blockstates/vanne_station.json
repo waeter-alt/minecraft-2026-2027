@@ -1,26 +1,36 @@
 {
-  "variants": {
-    "axis=x,waterlogged=false": {
-      "model": "donjon:block/station/vanne_station"
+  "multipart": [
+    {
+      "when": { "axis": "x", "north": "false", "east": "false", "south": "false", "west": "false" },
+      "apply": { "model": "donjon:block/station/vanne_station" }
     },
-    "axis=z,waterlogged=false": {
-      "model": "donjon:block/station/vanne_station",
-      "y": 90
+    {
+      "when": { "axis": "z", "north": "false", "east": "false", "south": "false", "west": "false" },
+      "apply": { "model": "donjon:block/station/vanne_station", "y": 90 }
     },
-    "axis=y,waterlogged=false": {
-      "model": "donjon:block/station/vanne_station",
-      "x": 90
+    {
+      "when": { "axis": "y", "north": "false", "east": "false", "south": "false", "west": "false" },
+      "apply": { "model": "donjon:block/station/vanne_station", "x": 90 }
     },
-    "axis=x,waterlogged=true": {
-      "model": "donjon:block/station/vanne_station"
+    {
+      "when": { "OR": [ { "north": "true" }, { "east": "true" }, { "south": "true" }, { "west": "true" } ] },
+      "apply": { "model": "donjon:block/station/vanne_station_poteau" }
     },
-    "axis=z,waterlogged=true": {
-      "model": "donjon:block/station/vanne_station",
-      "y": 90
+    {
+      "when": { "north": "true" },
+      "apply": { "model": "donjon:block/station/vanne_station_bras" }
     },
-    "axis=y,waterlogged=true": {
-      "model": "donjon:block/station/vanne_station",
-      "x": 90
+    {
+      "when": { "east": "true" },
+      "apply": { "model": "donjon:block/station/vanne_station_bras", "y": 90 }
+    },
+    {
+      "when": { "south": "true" },
+      "apply": { "model": "donjon:block/station/vanne_station_bras", "y": 180 }
+    },
+    {
+      "when": { "west": "true" },
+      "apply": { "model": "donjon:block/station/vanne_station_bras", "y": 270 }
     }
-  }
+  ]
 }
