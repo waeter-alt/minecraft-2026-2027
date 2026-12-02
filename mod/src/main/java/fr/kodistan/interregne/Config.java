@@ -667,6 +667,20 @@ public final class Config
     static
     {
         BUILDER.pop();
+        BUILDER.push("tourelles");
+    }
+
+    public static final ModConfigSpec.BooleanValue TOURELLES = BUILDER
+      .comment("Whether guard towers and the barracks shoot arrows at foes in range (values in garrison/Tourelle.java)")
+      .define("enabled", true);
+
+    public static final ModConfigSpec.BooleanValue TOURELLE_GARDE_REQUISE = BUILDER
+      .comment("Whether a turret only shoots when at least one guard lives in the building (by default it shoots on its own)")
+      .define("gardeRequise", false);
+
+    static
+    {
+        BUILDER.pop();
     }
 
     static final ModConfigSpec SPEC = BUILDER.build();
