@@ -28,5 +28,17 @@ public final class Sud
 
         r.structure(Enchanteur.ID, CiteRegistry.BATIMENTS, new Enchanteur());
         r.element("enchanteur", Enchanteur.ID);
+
+        r.structure(Bazar.ID, CiteRegistry.BATIMENTS, new Bazar());
+        r.element("bazar", Bazar.ID);
+
+        r.structure(Bijouterie.ID, CiteRegistry.BATIMENTS, new Bijouterie());
+        r.element("bijouterie", Bijouterie.ID);
+
+        r.structure(Ecuries.ID, CiteRegistry.BATIMENTS, new Ecuries());
+        r.element("ecuries", Ecuries.ID);
+
+        r.structure(StandDeTir.ID, CiteRegistry.BATIMENTS, new StandDeTir());
+        r.element("stand_de_tir_a_l_arc", StandDeTir.ID);
     }
 }
