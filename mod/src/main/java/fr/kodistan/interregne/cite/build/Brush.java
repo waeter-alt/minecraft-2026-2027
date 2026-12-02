@@ -215,7 +215,9 @@ public final class Brush
             final int oz = z + a[1] * i + out.getStepZ();
             if (flowers)
             {
-                c.set(ox, y - 1, oz, Palettes.JARDINIERE.get());
+                final BlockState planter = Palettes.JARDINIERE.get();
+                c.set(ox, y - 1, oz, planter.hasProperty(net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING)
+                                       ? planter.setValue(net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING, out) : planter);
             }
             else
             {

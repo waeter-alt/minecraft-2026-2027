@@ -178,12 +178,15 @@ Les « zones juste jolies » demandées pour la cité (bosquets, bancs, treilles
 
 `Palettes` donne des matériaux nommés (`Mat`). Chacun cherche d'abord un bloc de notre kit `interregne:<nom>` et prend le bloc vanilla indiqué tant que le kit n'existe pas : **quand un bloc Blockbench arrive dans le kit sous ce nom, toute la cité l'utilise sans changer une ligne**.
 
-| Groupe | Noms de kit attendus |
-|---|---|
-| Toits | `tuile_rouge`, `tuile_rouge_sombre`, `ardoise`, `tuile_brune`, `tuile_violette` (chacun avec `_escalier` et `_dalle`) |
-| Murs | `crepi_creme`, `crepi_blanc`, `crepi_ocre`, `colombage`, `colombage_brun`, `plancher`, `pierre_taillee`, `pierre_taillee_moussue`, `pierre_chainage`, `pave` |
-| Ouvertures | `vitre_plombee`, `porte_cloutee`, `porte_sombre`, `volet`, `volet_vert`, `volet_rouge`, `volet_bleu` |
-| Détails | `rambarde`, `brique_cheminee`, `lanterne`, `jardiniere`, `haie` |
+Le kit est livré (`cite.kit`, 55 blocs, liste complète et orientations dans `cite-imperiale-kit.md`) et branché : les noms ci-dessous sont ceux que `Palettes` demande, et les cases « kit » existent déjà. Un matériau sans bloc de kit garde son équivalent vanilla.
+
+| Groupe | Noms demandés à `Palettes` | Résolus par le kit |
+|---|---|---|
+| Toits | `tuile_rouge`, `tuile_ardoise`, `tuile_violette` (chacun avec `_escalier` et `_dalle`) | oui. `tuile_rouge_sombre` et `tuile_brune` restent vanilla |
+| Murs | `crepi_creme`, `colombage_droit`, `soubassement_pierre_moussue`, `pave_cite_a` | oui. `crepi_blanc`, `crepi_ocre`, `colombage_brun`, `plancher`, `pierre_taillee`, `pierre_chainage` restent vanilla |
+| Détails | `jardiniere` (posée avec `facing` vers la rue) | oui. `lanterne`, `haie`, `rambarde`, `brique_cheminee`, volets, portes, vitres restent vanilla |
+
+Blocs du kit pas encore utilisés par une palette, à employer directement via `KitBlocks.get("<id>")` ou `Mat.kit` : `colombage_croix`, `colombage_diagonale` (propriété `miroir`), `colombage_losange`, `colombage_fenetre`, `pave_cite_b`, `pave_place`, `dalle_quai`, `lanterne_rue`, `banc`, `fontaine_bec`, `borne`, `auvent_raye_{rouge,bleu,vert}`, `etal_marche`, `caisse_marchandises_{pommes,poissons,tissus,legumes}`, `tonneau_couche`, les 13 `enseigne_*`, `merlon_cite`, `banniere_imperiale`, `girouette`, `cible_tir`, `mannequin_armure`, `pot_geant`, `gemme_geante`, `livre_flottant`. Pour ajouter un bloc, voir `cite-imperiale-kit.md`.
 
 Une `Palette` (enduit, bois, soubassement, fenêtre, porte, volets, toit…) se décline avec ses méthodes `with…`. `Palettes.COLOMBAGES` et `Palettes.PIERRE_NOBLE` servent de base.
 

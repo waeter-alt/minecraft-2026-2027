@@ -18,8 +18,8 @@ public final class Palettes
       Mat.kit("tuile_rouge", Blocks.BRICKS));
     public static final Roof TUILE_SOMBRE  = new Roof(Mat.kit("tuile_rouge_sombre_escalier", Blocks.RED_NETHER_BRICK_STAIRS),
       Mat.kit("tuile_rouge_sombre_dalle", Blocks.RED_NETHER_BRICK_SLAB), Mat.kit("tuile_rouge_sombre", Blocks.RED_NETHER_BRICKS));
-    public static final Roof ARDOISE       = new Roof(Mat.kit("ardoise_escalier", Blocks.DEEPSLATE_TILE_STAIRS), Mat.kit("ardoise_dalle", Blocks.DEEPSLATE_TILE_SLAB),
-      Mat.kit("ardoise", Blocks.DEEPSLATE_TILES));
+    public static final Roof ARDOISE       = new Roof(Mat.kit("tuile_ardoise_escalier", Blocks.DEEPSLATE_TILE_STAIRS), Mat.kit("tuile_ardoise_dalle", Blocks.DEEPSLATE_TILE_SLAB),
+      Mat.kit("tuile_ardoise", Blocks.DEEPSLATE_TILES));
     public static final Roof TUILE_BRUNE   = new Roof(Mat.kit("tuile_brune_escalier", Blocks.SPRUCE_STAIRS), Mat.kit("tuile_brune_dalle", Blocks.SPRUCE_SLAB),
       Mat.kit("tuile_brune", Blocks.SPRUCE_PLANKS));
     public static final Roof TUILE_VIOLETTE = new Roof(Mat.kit("tuile_violette_escalier", Blocks.PURPUR_STAIRS), Mat.kit("tuile_violette_dalle", Blocks.PURPUR_SLAB),
@@ -31,15 +31,15 @@ public final class Palettes
     public static final Mat CREPI_OCRE  = Mat.kit("crepi_ocre", Blocks.SMOOTH_SANDSTONE);
 
     // Wood
-    public static final Mat COLOMBAGE       = Mat.kit("colombage", Blocks.STRIPPED_DARK_OAK_LOG);
+    public static final Mat COLOMBAGE       = Mat.kit("colombage_droit", Blocks.STRIPPED_DARK_OAK_LOG);
     public static final Mat COLOMBAGE_BRUN  = Mat.kit("colombage_brun", Blocks.STRIPPED_SPRUCE_LOG);
     public static final Mat PLANCHER        = Mat.kit("plancher", Blocks.SPRUCE_PLANKS);
 
     // Stone
     public static final Mat PIERRE        = Mat.kit("pierre_taillee", Blocks.STONE_BRICKS);
-    public static final Mat PIERRE_USEE   = Mat.kit("pierre_taillee_moussue", Blocks.MOSSY_STONE_BRICKS);
+    public static final Mat PIERRE_USEE   = Mat.kit("soubassement_pierre_moussue", Blocks.MOSSY_STONE_BRICKS);
     public static final Mat PIERRE_CHAINE = Mat.kit("pierre_chainage", Blocks.POLISHED_ANDESITE);
-    public static final Mat PAVE          = Mat.kit("pave", Blocks.COBBLESTONE);
+    public static final Mat PAVE          = Mat.kit("pave_cite_a", Blocks.COBBLESTONE);
 
     // Openings
     public static final Mat VITRE        = Mat.kit("vitre_plombee", Blocks.GLASS_PANE);
