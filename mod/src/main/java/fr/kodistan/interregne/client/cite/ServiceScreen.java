@@ -224,7 +224,7 @@ public final class ServiceScreen extends PageScreen
         final int bx = x + width - buttonW - 3;
         final int by = ry + (height - 2 - 18) / 2;
         final String verb = selling ? "Vendre" : state.vendor().equals("forgeron") ? "Réparer" : state.vendor().equals("palefrenier") ? "" : "";
-        final boolean payable = selling || purse >= row.price();
+        final boolean payable = selling || (row.price() > 0 && purse >= row.price());
         final int action = selling ? ServiceActionPayload.SELL_SLOT : switch (state.vendor())
         {
             case "forgeron" -> ServiceActionPayload.REPAIR;

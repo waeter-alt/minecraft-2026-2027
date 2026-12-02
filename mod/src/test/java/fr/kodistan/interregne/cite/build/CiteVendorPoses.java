@@ -3,6 +3,7 @@ package fr.kodistan.interregne.cite.build;
 import fr.kodistan.interregne.cite.CitePlan.Element;
 import fr.kodistan.interregne.cite.build.CiteScene.Part;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.block.state.BlockState;
 import org.junit.jupiter.api.Test;
 
@@ -401,6 +402,36 @@ class CiteVendorPoses
                 all.addAll(interior(part, String.format(Locale.ROOT, "I%02d_%s", interiorNo++, n)));
             }
         }
+        // The group board is a block, not a vendor: one pose in front of its middle, so its screen has a photographed place
+        int boardNo = 0;
+        for (final Part part : SCENE.parts)
+        {
+            final int[] b = part.bounds();
+            final List<int[]> boards = new ArrayList<>();
+            for (int x = b[0]; x <= b[3]; x++)
+            {
+                for (int y = b[1]; y <= b[4]; y++)
+                {
+                    for (int z = b[2]; z <= b[5]; z++)
+                    {
+                        if (part.canvas().drawn(x, y, z) && BuiltInRegistries.BLOCK.getKey(part.canvas().get(x, y, z).getBlock()).getPath().equals("tableau_groupes"))
+                        {
+                            boards.add(new int[] {x, y, z});
+                        }
+                    }
+                }
+            }
+            if (!boards.isEmpty())
+            {
+                final int[] mid = boards.get(boards.size() / 2);
+                final List<Pose> poses = vendor(Marker.vendor(mid[0], mid[1] - 1, mid[2], Direction.SOUTH, "tableau_groupes"), String.format(Locale.ROOT, "T%02d_tableau_groupes", boardNo++));
+                if (poses.isEmpty())
+                {
+                    problems.add("tableau des groupes : aucune pose possible devant");
+                }
+                all.addAll(poses);
+            }
+        }
         for (final Pose p : all)
         {
             lines.add(p.line());
@@ -423,5 +454,42 @@ class CiteVendorPoses
         lines.forEach(System.out::println);
         assertTrue(problems.isEmpty(), String.join("\n", problems));
         assertTrue(vendorNo >= 15, "Il manque des PNJ : " + vendorNo);
+    }
+
+    /** The banker only opens the account from a wicket within 6 blocks (Banquier.REACH): each banker must stand next to one, so the PNJ-to-screen link holds in the built city. */
+    @Test
+    void bankerHasAWicketInReach()
+    {
+        int bankers = 0;
+        final List<String> problems = new ArrayList<>();
+        for (final Part part : SCENE.parts)
+        {
+            for (final Marker m : part.canvas().markers())
+            {
+                if (m.kind() != Marker.Kind.PNJ || !m.id().equals("banquier"))
+                {
+                    continue;
+                }
+                bankers++;
+                double best = Double.MAX_VALUE;
+                for (final Marker w : part.canvas().markers())
+                {
+                    if (w.kind() == Marker.Kind.COMPTOIR && w.id().endsWith("guichet_imperial") && Math.abs(w.y() - m.y()) <= 2)
+                    {
+                        best = Math.min(best, Math.hypot(w.x() - m.x(), w.z() - m.z()));
+                    }
+                }
+                if (best > 5)
+                {
+                    best = Double.MAX_VALUE;
+                }
+                if (best == Double.MAX_VALUE)
+                {
+                    problems.add("banquier en " + m.x() + "," + m.y() + "," + m.z() + " : aucun guichet_imperial a portee");
+                }
+            }
+        }
+        assertTrue(bankers >= 1, "Aucun banquier dans la cite");
+        assertTrue(problems.isEmpty(), String.join(", ", problems));
     }
 }
