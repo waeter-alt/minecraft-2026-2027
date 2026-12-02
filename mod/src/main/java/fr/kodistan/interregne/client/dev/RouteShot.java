@@ -38,7 +38,7 @@ import java.util.stream.Stream;
  * <pre>
  * world=Routes_A                 (optional: opened from the title screen when no world is loaded)
  * shots=routeshot/shots.txt      (optional, relative to the game directory: one pose per line,
- *                                 "name x y z yaw pitch" — the camera's own position, Minecraft degrees;
+ *                                 "name x y z yaw pitch [time]" — time of day in ticks, 18000 for midnight, kept for the next poses — the camera's own position, Minecraft degrees;
  *                                 empty lines and lines starting with # are skipped)
  * posts=x,z;x,z;...             (optional: a Poste commercial set on the ground of each column first)
  * routes=ax,ay,az,bx,by,bz;...   (optional: routes laid at once through {@link RouteDev#build} next; the poses
@@ -72,7 +72,8 @@ public final class RouteShot
         IDLE, LOADING, SETUP, ROUTES, MOVE, WAIT, DONE
     }
 
-    private record Pose(String name, double x, double y, double z, float yaw, float pitch)
+    /** time: time of day in ticks (6000 noon, 18000 midnight), or -1 to leave the clock where the previous pose put it. */
+    private record Pose(String name, double x, double y, double z, float yaw, float pitch, long time)
     {
     }
 
@@ -394,13 +395,13 @@ public final class RouteShot
                 continue;
             }
             final String[] p = trimmed.split("\\s+");
-            if (p.length != 6)
+            if (p.length != 6 && p.length != 7)
             {
-                report.add("ERROR pose ignored, expected name x y z yaw pitch: " + trimmed);
+                report.add("ERROR pose ignored, expected name x y z yaw pitch [time]: " + trimmed);
                 continue;
             }
             poses.add(new Pose(p[0], Double.parseDouble(p[1]), Double.parseDouble(p[2]), Double.parseDouble(p[3]),
-              Float.parseFloat(p[4]), Float.parseFloat(p[5])));
+              Float.parseFloat(p[4]), Float.parseFloat(p[5]), p.length == 7 ? Long.parseLong(p[6]) : -1L));
         }
     }
 
@@ -471,6 +472,10 @@ public final class RouteShot
         final Pose pose = poses.get(index);
         final UUID id = mc.player.getUUID();
         server.execute(() -> {
+            if (pose.time() >= 0)
+            {
+                server.overworld().setDayTime(pose.time());
+            }
             final ServerPlayer player = server.getPlayerList().getPlayer(id);
             if (player != null)
             {
