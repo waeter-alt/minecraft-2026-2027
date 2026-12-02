@@ -330,11 +330,25 @@ public final class CiteGenerator
             {
                 return Blocks.DIRT_PATH.defaultBlockState();
             }
-            if (px % 9 == 4)
+            if (px % 9 == 4 && sealedChannel(x, z))
             {
                 return Blocks.WATER.defaultBlockState();
             }
             return Blocks.FARMLAND.defaultBlockState().setValue(FarmBlock.MOISTURE, FarmBlock.MAX_MOISTURE);
+        }
+
+        /**
+         * Water at ground level pours onto a lower neighbour's crop and uproots it: a channel only exists where no side is lower.
+         * Where it is dropped, the row stays plain farmland (crop() applies the same test).
+         */
+        private boolean sealedChannel(final int x, final int z)
+        {
+            if (edge(x, z) <= FADE + 1)
+            {
+                return false;
+            }
+            final int g = terrain.ground(x, z);
+            return terrain.ground(x + 1, z) >= g && terrain.ground(x - 1, z) >= g && terrain.ground(x, z + 1) >= g && terrain.ground(x, z - 1) >= g;
         }
 
         @Nullable
@@ -342,7 +356,7 @@ public final class CiteGenerator
         {
             final int px = Math.floorMod(x, 36);
             final int pz = Math.floorMod(z, 24);
-            if (px == 0 || pz == 0 || px % 9 == 4)
+            if (px == 0 || pz == 0 || (px % 9 == 4 && sealedChannel(x, z)))
             {
                 return null;
             }
