@@ -16,5 +16,7 @@ public final class Palais
     {
         r.structure("palais_imperial", CiteRegistry.BATIMENTS, new PalaisImperial());
         r.element("palais_imperial", "palais_imperial");
+        r.structure("grand_escalier", CiteRegistry.BATIMENTS, new GrandEscalier());
+        r.element("grand_escalier", "grand_escalier");
     }
 }
