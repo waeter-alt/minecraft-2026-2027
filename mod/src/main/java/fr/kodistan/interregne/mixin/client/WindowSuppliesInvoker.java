@@ -5,7 +5,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Invoker;
 
 /**
- * The style choice of MineColonies' starting camp placement, kept by our placement panel.
+ * The style choice of MineColonies' starting camp placement, opened from the build mode.
  */
 @Mixin(value = WindowSupplies.class, remap = false)
 public interface WindowSuppliesInvoker

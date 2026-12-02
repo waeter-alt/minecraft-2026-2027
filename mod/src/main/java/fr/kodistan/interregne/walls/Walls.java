@@ -3,6 +3,7 @@ package fr.kodistan.interregne.walls;
 import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.IColonyManager;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.colony.BuildingUnlocks;
 import fr.kodistan.interregne.colony.WallSite;
 import fr.kodistan.interregne.economy.RegionalTreasury;
 import fr.kodistan.interregne.economy.TreasuryPayment;
@@ -126,6 +127,13 @@ public final class Walls
         }
         if (old == null)
         {
+            // Only the first wall is locked: one already standing may always be retraced
+            final String locked = BuildingUnlocks.wallRefusal(BuildingUnlocks.townHallLevel(colony));
+            if (locked != null)
+            {
+                refuse(player, locked);
+                return;
+            }
             apply(player, colony, null, points, gates, payload.closed(), 1, false, false);
             return;
         }

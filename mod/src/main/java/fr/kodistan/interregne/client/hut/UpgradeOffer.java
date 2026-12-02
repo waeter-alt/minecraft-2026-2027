@@ -37,7 +37,7 @@ record UpgradeOffer(int level, int target, @Nullable String refusal, boolean fre
                                  : TownHallCap.refusal(building instanceof ITownHallView, target, townHall == null ? 0 : townHall.getBuildingLevel());
         final boolean free = minecraft.player.isCreative();
         final long owned = Wallet.value(new PlayerMainInvWrapper(minecraft.player.getInventory())) + ClientTreasury.of(building.getColony());
-        final int cost = BuildCosts.forLevel(building instanceof ITownHallView, target);
+        final int cost = BuildCosts.forLevel(building.getBuildingType().getRegistryName().getPath(), target);
         final List<CrateRows.Row> crates = CrateRows.forBuilding(building, true);
         return new UpgradeOffer(level, target, refusal, free, cost, free || owned >= cost, crates, crates.stream().allMatch(CrateRows.Row::available),
           BuildCosts.secondsForLevel(target));

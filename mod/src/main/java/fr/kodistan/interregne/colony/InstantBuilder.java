@@ -68,6 +68,16 @@ public final class InstantBuilder
         }
 
         final ServerPlayer player = BuildContext.requester();
+        final String barracksRefusal = order instanceof WorkOrderBuilding ? fr.kodistan.interregne.garrison.CaserneRules.refusal(colony,
+          colony.getBuildingManager().getBuilding(order.getLocation())) : null;
+        if (barracksRefusal != null)
+        {
+            if (player != null)
+            {
+                player.sendSystemMessage(Component.literal(barracksRefusal).withStyle(ChatFormatting.RED));
+            }
+            return true;
+        }
         if (order instanceof WorkOrderBuilding && order.getWorkOrderType() != WorkOrderType.REPAIR && order.getWorkOrderType() != WorkOrderType.REMOVE)
         {
             final IBuilding building = colony.getBuildingManager().getBuilding(order.getLocation());
@@ -298,8 +308,9 @@ public final class InstantBuilder
         {
             return BuildCosts.forRepair();
         }
-        final boolean townHall = order instanceof WorkOrderBuilding && colony.getBuildingManager().getBuilding(order.getLocation()) instanceof ITownHall;
-        return BuildCosts.forLevel(townHall, order.getTargetLevel());
+        final IBuilding building = colony.getBuildingManager().getBuilding(order.getLocation());
+        return building == null ? BuildCosts.forLevel(order.getTargetLevel())
+          : BuildCosts.forLevel(building.getBuildingType().getRegistryName().getPath(), order.getTargetLevel());
     }
 
     /**

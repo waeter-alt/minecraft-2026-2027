@@ -39,7 +39,7 @@ Tout ce qui sert à développer ou tester (mods installés, configs, options, mo
 1. **Repo présent ?** Sinon : `git clone https://github.com/waeter-alt/minecraft-2026-2027.git` puis se placer dedans. **JDK 21** requis (`java -version` doit dire 21) ; sinon `winget install EclipseAdoptium.Temurin.21.JDK`, puis rouvrir le terminal.
 2. **Protéger le travail en cours** : `git status`. S'il y a des changements non commités, les commiter sur leur branche ou `git stash push -u -m "avant-synchro"` (jamais de `reset`/`clean`).
 3. **Récupérer le code** : `git fetch origin`, puis `git checkout main && git pull --ff-only`. Si l'utilisateur travaille sur une branche : `git merge origin/main` dans cette branche.
-4. **Synchroniser l'environnement** (Git Bash, depuis `mod/`, client Minecraft fermé) : `./gradlew syncEnv --console=plain`. Le premier passage télécharge les mods et les mondes de test : compte plusieurs minutes. Les passages suivants sont instantanés.
+4. **Synchroniser l'environnement** (Git Bash, depuis `mod/`, client Minecraft fermé) : `./gradlew syncEnv --console=plain`. Le premier passage télécharge les mods, les mondes de test et les musiques : compte plusieurs minutes. Les passages suivants sont instantanés.
 5. **Vérifier** : `./gradlew checkEnv --console=plain` doit se terminer sans ligne `PROBLÈME`. Un `AVERTISSEMENT` se lit et se rapporte, il ne bloque pas.
 6. **Compiler** : `./gradlew build --console=plain -q`.
 7. **Rapporter** à l'utilisateur ce qui a été installé (lignes `+`, `-`, `↓`), les avertissements restants, et ce qui a échoué. Ne jamais dire « à jour » sans que les étapes 4 à 6 aient réussi.
@@ -50,6 +50,7 @@ Aucune étape ne demande à l'utilisateur de créer un monde, copier un fichier 
 
 - **Nouveau mod tiers** : entrée `launcher/pack/mods/<slug>.pw.toml` (URL + hash, comme les autres) **et** une ligne `client <slug>` (ou `server`/`both`) dans `mod/env/mods.txt`. Mod ou jar versionné dans le repo : ligne `local:<chemin depuis la racine>`.
 - **Réglage de config** qui compte pour les tests : `./gradlew captureConfig`, puis commit de `mod/env/config/`.
+- **Nouveau morceau de musique** (cité impériale, colonies, mélange créatif) : jamais dans le jar du mod ni dans git. `./gradlew publishMusique -Pfichier=<chemin.ogg> -Ppool=cite|colonie|creatif -Pnom=<nom>` l'envoie en release GitHub « env-musiques » et écrit sa méta (URL + hash) et son entrée de sons dans `launcher/pack/interregne/musiques/` ; commiter ce dossier, puis `launcher/scripts/refresh-index.ps1`. Le mod active seul ce pack depuis `<dossier du jeu>/interregne/musiques/`, que `syncEnv` reconstruit. Détail : `mod/docs/musiques.md`.
 - **Nouveau monde de test** : `./gradlew publishSave -Psave="Nom du monde"` (client fermé ; demande `gh auth login` une fois), puis commit de `mod/env/saves.json`. Un monde ne va jamais dans git.
 - **Toute nouvelle catégorie de ressource** (un outil à installer, un binaire, un dossier hors git…) : l'ajouter à `mod/env.gradle` **et** à cette section, dans la même PR. C'est ce qui évite d'y revenir à la main.
 - **Aucun chemin absolu ni réglage propre à une machine** dans un fichier versionné (`gradle.properties`, `settings.json`…).

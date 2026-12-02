@@ -1,0 +1,32 @@
+package fr.kodistan.interregne.music;
+
+/**
+ * Who decides the music at a given moment, from the strongest to the weakest.
+ */
+public enum MusicSource
+{
+    /**
+     * The imperial city: one theme, looped, over everything else.
+     */
+    CITY("Cité impériale"),
+    /**
+     * Inside a colony's zone: its own pool.
+     */
+    COLONY("Colonie"),
+    /**
+     * Anywhere else: Minecraft's own choice, with the creative tracks added to it.
+     */
+    SURVIVAL("Survie");
+
+    private final String label;
+
+    MusicSource(final String label)
+    {
+        this.label = label;
+    }
+
+    public String label()
+    {
+        return label;
+    }
+}

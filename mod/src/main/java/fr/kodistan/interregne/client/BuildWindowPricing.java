@@ -100,7 +100,7 @@ public final class BuildWindowPricing
         {
             final int level = building.getBuildingLevel();
             final boolean repair = level == building.getBuildingMaxLevel();
-            final int cost = repair ? BuildCosts.forRepair() : BuildCosts.forLevel(building instanceof ITownHallView, level + 1);
+            final int cost = repair ? BuildCosts.forRepair() : BuildCosts.forLevel(building.getBuildingType().getRegistryName().getPath(), level + 1);
             final String action = repair ? "Réparer" : level == 0 ? "Construire" : "Améliorer";
             final int seconds = repair ? BuildCosts.secondsForFlat() : BuildCosts.secondsForLevel(level + 1);
             final String text = repair ? "Réparer"

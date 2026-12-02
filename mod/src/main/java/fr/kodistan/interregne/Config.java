@@ -29,6 +29,10 @@ public final class Config
       .comment("Flat cost of a decoration order (walls, roads, ...)")
       .defineInRange("decorationCost", 4, 0, 4096);
 
+    public static final ModConfigSpec.IntValue PATH_COST_PER_BLOCK = BUILDER
+      .comment("Couronnes per block of length of a path traced by hand in the build mode (three blocks wide)")
+      .defineInRange("pathCostPerBlock", 1, 0, 4096);
+
     public static final ModConfigSpec.IntValue MIN_BUILD_SECONDS = BUILDER
       .comment("Construction time of a level 1 building, a repair or a decoration, whatever its size")
       .defineInRange("minBuildSeconds", 30, 1, 600);
@@ -659,6 +663,20 @@ public final class Config
     public static final ModConfigSpec.BooleanValue ROAD_POTIONS = BUILDER
       .comment("Whether high roads also give light potions: regeneration on level 4, regeneration and resistance on level 5")
       .define("roadPotions", true);
+
+    static
+    {
+        BUILDER.pop();
+        BUILDER.push("tourelles");
+    }
+
+    public static final ModConfigSpec.BooleanValue TOURELLES = BUILDER
+      .comment("Whether guard towers and the barracks shoot arrows at foes in range (values in garrison/Tourelle.java)")
+      .define("enabled", true);
+
+    public static final ModConfigSpec.BooleanValue TOURELLE_GARDE_REQUISE = BUILDER
+      .comment("Whether a turret only shoots when at least one guard lives in the building (by default it shoots on its own)")
+      .define("gardeRequise", false);
 
     static
     {

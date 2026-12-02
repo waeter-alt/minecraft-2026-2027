@@ -82,6 +82,7 @@ public class InterregneMod
         final PayloadRegistrar registrar = event.registrar("1");
         fr.kodistan.interregne.commerce.CommerceNetwork.register(registrar);
         fr.kodistan.interregne.garrison.GarrisonNetwork.register(registrar);
+        fr.kodistan.interregne.music.MusicNetwork.register(registrar);
         ColonyNetwork.register(registrar);
         EconomyNetwork.register(registrar);
         PoliticsNetwork.register(registrar);

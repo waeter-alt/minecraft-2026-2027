@@ -1,0 +1,19 @@
+package fr.kodistan.interregne.music;
+
+import fr.kodistan.interregne.network.Net;
+import net.neoforged.neoforge.network.registration.PayloadRegistrar;
+
+public final class MusicNetwork
+{
+    public static void register(final PayloadRegistrar r)
+    {
+        Net.toClient(r, CityZonePayload.TYPE, CityZonePayload.STREAM_CODEC,
+          p -> fr.kodistan.interregne.client.music.ClientMusic.setCityZone(p.zone()));
+        Net.toClient(r, ColonyPresencePayload.TYPE, ColonyPresencePayload.STREAM_CODEC,
+          p -> fr.kodistan.interregne.client.music.ClientMusic.setColony(p.inColony(), p.name()));
+    }
+
+    private MusicNetwork()
+    {
+    }
+}

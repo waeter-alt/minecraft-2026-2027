@@ -107,10 +107,13 @@ public final class HutNav
         hits.add(x - 2, y0 + 4, 12, 12, () -> new WindowHutNameEntry(building).open());
     }
 
+    /**
+     * A building that houses guards bought elsewhere: a guard tower, or the barracks (one building with its towers).
+     */
     public static boolean isGuardTower(final IBuildingView building)
     {
         final String type = building.getBuildingType().getRegistryName().getPath();
-        return "guardtower".equals(type) || "barrackstower".equals(type);
+        return "guardtower".equals(type) || "barrackstower".equals(type) || "barracks".equals(type);
     }
 
     /**
@@ -125,7 +128,7 @@ public final class HutNav
     public static List<IBuildingModuleView> pages(final IBuildingView building)
     {
         final List<IBuildingModuleView> pages = new ArrayList<>();
-        // Guards are bought and raids are off: the barracks and its towers consume nothing, a minimum stock there is dead weight
+        // Guards are bought and raids are off: the barracks and the towers consume nothing, a minimum stock there is dead weight
         final boolean barracks = "barracks".equals(building.getBuildingType().getRegistryName().getPath());
         // Towers only house the guards bought elsewhere: their hiring pages (knight, archer, druid) are gone
         final boolean tower = isGuardTower(building);

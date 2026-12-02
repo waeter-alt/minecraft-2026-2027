@@ -6,6 +6,7 @@ import com.minecolonies.api.colony.buildings.modules.IBuildingModule;
 import com.minecolonies.core.colony.buildings.modules.GuardBuildingModule;
 import com.minecolonies.core.colony.buildings.modules.WorkerBuildingModule;
 import com.minecolonies.core.colony.buildings.workerbuildings.BuildingBarracksTower;
+import fr.kodistan.interregne.garrison.Caserne;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -13,8 +14,9 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Garrison places: a guard tower holds as many guards as its level (1 to 5), a barracks tower twice its level. The
- * barracks is unique and each of its levels adds a tower, so every barracks upgrade weighs far more than a guard tower.
+ * Garrison places: a guard tower holds as many guards as its level (1 to 5), the barracks (one building with its four
+ * towers, unique per colony) {@link Caserne#PLACES_PAR_NIVEAU} per level, shared by légionnaires and archères. A barracks
+ * tower left from an old world keeps its former two per level.
  */
 @Mixin(value = WorkerBuildingModule.class, remap = false)
 public abstract class WorkerBuildingModuleMixin
@@ -38,11 +40,11 @@ public abstract class WorkerBuildingModuleMixin
             return;
         }
         final int level = building.getBuildingLevel();
-        cir.setReturnValue(building instanceof BuildingBarracksTower ? 2 * level : level);
+        cir.setReturnValue(Caserne.is(building) ? Caserne.places(level) : building instanceof BuildingBarracksTower ? 2 * level : level);
     }
 
     /**
-     * An ally's contingent (AllyAid) joins the towers beyond their capacity: the check is skipped for those guests,
+     * An ally's contingent (AllyAid) joins the towers and the barracks beyond their capacity: the check is skipped for those guests,
      * also when MineColonies assigns them again as the colony loads.
      */
     @Redirect(method = "assignCitizen", at = @At(value = "INVOKE",

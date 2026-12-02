@@ -411,6 +411,24 @@ public final class Ui
     }
 
     /**
+     * Width and height of {@link #lock}.
+     */
+    public static final int LOCK_W = 7;
+    public static final int LOCK_H = 9;
+
+    /**
+     * A padlock drawn in pixels (no texture, so it scales with the interface), {@link #LOCK_W} by {@link #LOCK_H}.
+     */
+    public static void lock(final GuiGraphics graphics, final int x, final int y, final int color)
+    {
+        graphics.fill(x + 2, y, x + 5, y + 1, color);
+        graphics.fill(x + 1, y + 1, x + 2, y + 4, color);
+        graphics.fill(x + 5, y + 1, x + 6, y + 4, color);
+        graphics.fill(x, y + 4, x + LOCK_W, y + LOCK_H, color);
+        graphics.fill(x + 3, y + 5, x + 4, y + 7, Palette.PAPER_DARK);
+    }
+
+    /**
      * A Couronne coin of this size.
      */
     public static void coin(final GuiGraphics graphics, final int x, final int y, final int size)
