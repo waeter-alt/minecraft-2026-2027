@@ -10,7 +10,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.OwnableEntity;
-import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
@@ -34,18 +33,17 @@ import java.util.concurrent.ConcurrentHashMap;
 @EventBusSubscriber(modid = InterregneMod.MODID)
 public final class ArenaScoring
 {
-    /** What moved last: a position or a look that changes is activity, a teleport is not (see {@link #rebase}). */
-    record Seen(Vec3 pos, float yaw, float pitch)
+    /**
+     * Where the player looks last tick. Only the look counts as activity here: a position changes by knockback or by
+     * another player's body, which the player does not do (see {@link #activity}).
+     */
+    record Seen(float yaw, float pitch)
     {
     }
 
     private static final ArenaScore SCORE = new ArenaScore();
     private static final Map<UUID, Seen> SEEN = new ConcurrentHashMap<>();
-    private static final double MOVED_SQR = 0.01 * 0.01;
     private static final float TURNED = 1.0f;
-    /** Knockback goes on well after the hurt animation: a move this soon after a hit is the hit's, not the player's. */
-    private static final int KNOCKBACK_TICKS = 20;
-    private static final Map<UUID, Integer> HURT_UNTIL = new ConcurrentHashMap<>();
     private static boolean warnedShared;
 
     private ArenaScoring()
@@ -77,7 +75,6 @@ public final class ArenaScoring
     {
         SCORE.clear();
         SEEN.clear();
-        HURT_UNTIL.clear();
         warnedShared = false;
     }
 
@@ -107,7 +104,7 @@ public final class ArenaScoring
 
     private static Seen seen(final ServerPlayer player)
     {
-        return new Seen(player.position(), player.getYRot(), player.getXRot());
+        return new Seen(player.getYRot(), player.getXRot());
     }
 
     /**
@@ -233,20 +230,17 @@ public final class ArenaScoring
     }
 
     /**
-     * Whether the player did something: looked around, or walked on their own. A move right after a hit, or off the
-     * ground, is the knockback's (the client applies it and reports it, even when nobody is at the keyboard).
+     * Whether the player looked around since last tick. Walking and blows are reported by the client
+     * ({@link #onClientActivity}); a position change alone is not activity: knockback and the bodies of other players
+     * move a player without them doing anything.
      */
-    static boolean activity(@Nullable final Seen before, final Seen current, final boolean pushed)
+    static boolean activity(@Nullable final Seen before, final Seen current)
     {
         if (before == null)
         {
             return true;
         }
-        if (Math.abs(before.yaw() - current.yaw()) > TURNED || Math.abs(before.pitch() - current.pitch()) > TURNED)
-        {
-            return true;
-        }
-        return !pushed && before.pos().distanceToSqr(current.pos()) > MOVED_SQR;
+        return Math.abs(before.yaw() - current.yaw()) > TURNED || Math.abs(before.pitch() - current.pitch()) > TURNED;
     }
 
     /** Out of the arena: the session in one line, then the score is forgotten. */
@@ -273,12 +267,7 @@ public final class ArenaScoring
             final Seen before = SEEN.get(player.getUUID());
             final Seen current = seen(player);
             SEEN.put(player.getUUID(), current);
-            if (player.hurtTime > 0)
-            {
-                HURT_UNTIL.put(player.getUUID(), now + KNOCKBACK_TICKS);
-            }
-            final boolean pushed = !player.onGround() || now < HURT_UNTIL.getOrDefault(player.getUUID(), 0);
-            if (activity(before, current, pushed))
+            if (activity(before, current))
             {
                 SCORE.active(player.getUUID(), now);
             }

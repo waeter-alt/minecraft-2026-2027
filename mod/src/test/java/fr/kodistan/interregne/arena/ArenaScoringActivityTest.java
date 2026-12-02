@@ -1,6 +1,5 @@
 package fr.kodistan.interregne.arena;
 
-import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
 
 import java.net.InetAddress;
@@ -14,21 +13,21 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** What counts as activity for the idle-victim guard, and which IP addresses can tell two accounts apart. */
 class ArenaScoringActivityTest
 {
-    private static final ArenaScoring.Seen HERE = new ArenaScoring.Seen(new Vec3(0, 64, 0), 10, 0);
+    private static final ArenaScoring.Seen HERE = new ArenaScoring.Seen(10, 0);
 
     @Test
-    void aKnockbackIsNotActivity()
+    void aMoveWithoutALookIsNotActivity()
     {
-        final ArenaScoring.Seen pushed = new ArenaScoring.Seen(new Vec3(1.2, 64, 0), 10, 0);
-        assertFalse(ArenaScoring.activity(HERE, pushed, true), "a hit's recoil moved an AFK victim");
-        assertTrue(ArenaScoring.activity(HERE, pushed, false), "walking on one's own");
+        // Knockback or another player's body moves a position; only the player's own input is activity (reported by the client)
+        assertFalse(ArenaScoring.activity(HERE, new ArenaScoring.Seen(10, 0)), "a still victim moved by a push");
     }
 
     @Test
     void lookingAroundCountsEvenRightAfterAHit()
     {
-        assertTrue(ArenaScoring.activity(HERE, new ArenaScoring.Seen(new Vec3(0, 64, 0), 40, 0), true));
-        assertFalse(ArenaScoring.activity(HERE, HERE, false));
+        assertTrue(ArenaScoring.activity(HERE, new ArenaScoring.Seen(40, 0)));
+        assertTrue(ArenaScoring.activity(HERE, new ArenaScoring.Seen(10, 20)));
+        assertTrue(ArenaScoring.activity(null, HERE), "the first look of a player is activity");
     }
 
     @Test
