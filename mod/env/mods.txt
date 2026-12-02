@@ -39,3 +39,5 @@ client fancymenu
 client konkrete
 client melody
 client particular-reforged
+both sophisticated-core
+both sophisticated-backpacks

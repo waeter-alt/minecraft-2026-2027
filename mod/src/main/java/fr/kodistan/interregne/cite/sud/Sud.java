@@ -41,6 +41,10 @@ public final class Sud
         r.structure(StandDeTir.ID, CiteRegistry.BATIMENTS, new StandDeTir());
         r.element("stand_de_tir_a_l_arc", StandDeTir.ID);
 
+        // The frontage of mitoyen shop-houses and the lanes between the shops: what turns isolated buildings into streets
+        r.structure(Rangee.ID, CiteRegistry.BATIMENTS, new Rangee());
+        r.structure(Ruelle.ID, CiteRegistry.BATIMENTS, new Ruelle());
+
         // Corners that are only pretty, on the plan-boutiques annex
         r.structure(ArbreViolet.ID, CiteRegistry.DECOR, new ArbreViolet());
         r.structure(PuitsVoeux.ID, CiteRegistry.DECOR, new PuitsVoeux());
