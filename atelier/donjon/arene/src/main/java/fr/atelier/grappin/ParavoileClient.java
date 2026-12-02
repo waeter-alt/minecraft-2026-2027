@@ -34,8 +34,10 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 public final class ParavoileClient {
@@ -51,6 +53,14 @@ public final class ParavoileClient {
     private static final int REPLI = 11;
 
     private ParavoileClient() {
+    }
+
+    /** Tout ce que ce client savait des voiles ne vaut plus : on rend la vue d'avant le vol, et le serveur redira qui plane. */
+    private static void oublier() {
+        Vol.fermer();
+        PLANEURS.clear();
+        OUVERTES.clear();
+        FERMEES.clear();
     }
 
     /** Appele a la reception d'un message du serveur (voir PlaneurPayload). */
@@ -99,6 +109,35 @@ public final class ParavoileClient {
                 mc.options.setCameraType(vueAvant);
             }
             vueAvant = null;
+        }
+
+        /** Depart du serveur ou de la partie : sans cela, le vol reprendrait a la reconnexion sans que le serveur le sache. */
+        @SubscribeEvent
+        static void depart(ClientPlayerNetworkEvent.LoggingOut evenement) {
+            oublier();
+        }
+
+        /** Arrivee sur un serveur : un passage d'un serveur a l'autre derriere un proxy n'annonce pas le depart. */
+        @SubscribeEvent
+        static void arrivee(ClientPlayerNetworkEvent.LoggingIn evenement) {
+            oublier();
+        }
+
+        /** Reapparition ou changement de dimension : le jeu refait le joueur, avec le meme numero d'entite. */
+        @SubscribeEvent
+        static void nouveauJoueur(ClientPlayerNetworkEvent.Clone evenement) {
+            oublier();
+        }
+
+        /** Une entite sort de notre monde (trop loin, disparue) : on ne saura plus quand sa voile se referme. S'il plane encore a son retour, le serveur le redit. */
+        @SubscribeEvent
+        static void sortie(EntityLeaveLevelEvent evenement) {
+            if (evenement.getLevel().isClientSide()) {          // en solo, le serveur integre annonce aussi les siennes
+                int id = evenement.getEntity().getId();
+                PLANEURS.remove(id);
+                OUVERTES.remove(id);
+                FERMEES.remove(id);
+            }
         }
 
         private static boolean empeche(LocalPlayer j) {
