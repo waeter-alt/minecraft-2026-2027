@@ -1,0 +1,78 @@
+package fr.kodistan.interregne.client.arena;
+
+import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.arena.ArenaTeams;
+import fr.kodistan.interregne.network.ArenaDeathPayload;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.scores.PlayerTeam;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+
+import java.util.Map;
+import java.util.UUID;
+
+/** What the client knows of the arena: every arena player's colony, and its own death state. */
+@EventBusSubscriber(modid = InterregneMod.MODID, value = Dist.CLIENT)
+public final class ClientArena
+{
+    private static Map<UUID, Integer> camps = Map.of();
+
+    private ClientArena()
+    {
+    }
+
+    public static void setCamps(final Map<UUID, Integer> received)
+    {
+        camps = Map.copyOf(received);
+    }
+
+    /** A living player of one's own arena colony: outlined in the colony's color, through walls. */
+    public static boolean glows(final Entity entity)
+    {
+        if (camps.isEmpty() || !(entity instanceof Player other))
+        {
+            return false;
+        }
+        final Player self = Minecraft.getInstance().player;
+        if (self == null || other == self)
+        {
+            return false;
+        }
+        final Integer own = camps.get(self.getUUID());
+        if (own == null || own < 0 || !own.equals(camps.get(other.getUUID())))
+        {
+            return false;
+        }
+        final PlayerTeam team = other.getTeam();
+        return team == null || !ArenaTeams.DEAD.equals(team.getName());
+    }
+
+    public static void onDeathState(final ArenaDeathPayload payload)
+    {
+        final Minecraft minecraft = Minecraft.getInstance();
+        if (payload.dead())
+        {
+            ArenaDeathCamera.start(payload.death());
+            minecraft.setScreen(new ArenaRespawnScreen(payload, false));
+        }
+        else
+        {
+            ArenaDeathCamera.stop();
+            if (minecraft.screen instanceof ArenaRespawnScreen)
+            {
+                minecraft.setScreen(null);
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onLoggingOut(final ClientPlayerNetworkEvent.LoggingOut event)
+    {
+        camps = Map.of();
+        ArenaDeathCamera.stop();
+    }
+}

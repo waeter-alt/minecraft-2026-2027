@@ -4,6 +4,7 @@ import com.minecolonies.api.colony.IColony;
 import com.mojang.authlib.GameProfile;
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.colony.ColonyColors;
 import fr.kodistan.interregne.war.WarAssaults;
 import fr.kodistan.interregne.war.WarMarches;
 import net.minecraft.ChatFormatting;
@@ -64,8 +65,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * and the stash ({@link ArenaStash}) carries a stage that says how far an entry or an exit got, for the reconciliation
  * at login and at startup ({@link ArenaStashState}).
  * <p>
- * Death in an arena never happens: it is cancelled and the player put back at a spawn point (the full death state and
- * the choice of spawn come with T3).
+ * Death in an arena never happens: it is cancelled and the player goes through the arena death state ({@link ArenaDeath}).
  */
 @EventBusSubscriber(modid = InterregneMod.MODID)
 public final class ArenaSessions
@@ -275,8 +275,9 @@ public final class ArenaSessions
             persisted.put(RETURN, ArenaStash.departure(stash).copy());
             ARENAS.put(player.getUUID(), arena.id());
             ArenaCamps.start(player.getUUID(), colonyId);
+            ArenaTeams.joinCamp(player);
             player.setGameMode(GameType.ADVENTURE);
-            final ArenaDefinition.Placement spawn = arena.spawns().get(player.getRandom().nextInt(arena.spawns().size()));
+            final ArenaDefinition.Placement spawn = arena.spawns().get(ArenaDeath.pickSpawn(player, arena, level));
             player.teleportTo(level, spawn.pos().getX() + 0.5, spawn.pos().getY(), spawn.pos().getZ() + 0.5, spawn.angle(), 0);
             giveBaseKit(player);
             breakdown(player, EntryStep.ARRIVAL);
@@ -314,6 +315,10 @@ public final class ArenaSessions
             // Left at en_attente with the game in the player's file: the reconciliation still gives everything back
             InterregneMod.LOGGER.error("Arène : passage à « validee » de la sauvegarde de {} impossible", player.getGameProfile().getName(), e);
         }
+        ArenaStash.bestEffort(player, "camps envoyés", () -> {
+            ArenaCamps.broadcast(server, null);
+            ColonyColors.sync(server);
+        });
         InterregneMod.LOGGER.info("Arène : {} entre dans {} (partie {})", player.getGameProfile().getName(), arena.name(), game);
         player.sendSystemMessage(Component.literal("⚔ " + arena.name() + " : ton inventaire est à l'abri jusqu'à ta sortie (/arene quitter).")
           .withStyle(ChatFormatting.GOLD));
@@ -333,7 +338,7 @@ public final class ArenaSessions
     }
 
     /** Full life and food, nothing burning or falling. */
-    private static void refresh(final ServerPlayer player)
+    static void refresh(final ServerPlayer player)
     {
         player.setHealth(player.getMaxHealth());
         player.getFoodData().setFoodLevel(20);
@@ -489,6 +494,7 @@ public final class ArenaSessions
      */
     private static void stripArenaGear(final ServerPlayer player)
     {
+        ArenaStash.bestEffort(player, "état de mort d'arène", () -> ArenaDeath.forget(player));
         ArenaStash.bestEffort(player, "grille et curseur", () -> destroyGridAndCarried(player));
         ArenaStash.bestEffort(player, "fermeture de l'écran", player::closeContainer);
         ArenaStash.bestEffort(player, "inventaire d'arène", () -> player.getInventory().clearContent());
@@ -497,7 +503,7 @@ public final class ArenaSessions
         ArenaStash.bestEffort(player, "modificateurs d'arène", () -> removeArenaModifiers(player));
     }
 
-    private static void destroyGridAndCarried(final ServerPlayer player)
+    static void destroyGridAndCarried(final ServerPlayer player)
     {
         final CraftingContainer grid = player.inventoryMenu.getCraftSlots();
         for (int slot = 0; slot < grid.getContainerSize(); slot++)
@@ -509,7 +515,7 @@ public final class ArenaSessions
     }
 
     /** Every attribute modifier whose id is interregne:arene_… (size, speed, jump of the lot 3 bonuses). */
-    private static void removeArenaModifiers(final ServerPlayer player)
+    static void removeArenaModifiers(final ServerPlayer player)
     {
         for (final Holder<Attribute> attribute : BuiltInRegistries.ATTRIBUTE.asHolderIdMap())
         {
@@ -562,6 +568,7 @@ public final class ArenaSessions
         keepLeftover(player, noRoom);
         ARENAS.remove(player.getUUID());
         ArenaCamps.end(player.getUUID());
+        campsChanged(player);
         savePlayer(player);
         HELD.remove(player.getUUID());
         try
@@ -633,6 +640,8 @@ public final class ArenaSessions
         persisted(player).remove(GAME);
         ARENAS.remove(player.getUUID());
         ArenaCamps.end(player.getUUID());
+        ArenaStash.bestEffort(player, "équipe d'arène quittée", () -> ArenaTeams.leave(player));
+        campsChanged(player);
         savePlayer(player);
         warnAdmins(server, "[Arène] " + player.getGameProfile().getName()
           + " avait une partie sans sauvegarde d'inventaire : rien n'a pu lui être rendu (voir le journal du serveur).");
@@ -641,6 +650,16 @@ public final class ArenaSessions
         {
             goHome(player, back);
         }
+    }
+
+    /** Out of the camps: emptied arena teams go, the others stop seeing the player's outline, colors are sent again. */
+    private static void campsChanged(final ServerPlayer player)
+    {
+        ArenaStash.bestEffort(player, "camps mis à jour", () -> {
+            ArenaTeams.pruneEmpty(player.server);
+            ArenaCamps.broadcast(player.server, player);
+            ColonyColors.sync(player.server);
+        });
     }
 
     private static void keepLeftover(final ServerPlayer player, final List<ItemStack> stacks)
@@ -708,7 +727,7 @@ public final class ArenaSessions
      * For the event listeners: an exception out of a login, logout, stop or tick would kick the player at each login,
      * leave a ghost in the PlayerList, or stop the server; the game and the stash stay for the next try.
      */
-    private static void safely(final ServerPlayer player, final String what, final Runnable action)
+    static void safely(final ServerPlayer player, final String what, final Runnable action)
     {
         try
         {
@@ -836,6 +855,13 @@ public final class ArenaSessions
         RESPAWNED.clear();
         LAST_HIT.clear();
         HELD.clear();
+        ArenaDeath.clear();
+        ArenaKillCredit.clear();
+        final int teams = ArenaTeams.removeAll(event.getServer());
+        if (teams > 0)
+        {
+            InterregneMod.LOGGER.info("Arène : {} équipe(s) d'arène restée(s) d'un arrêt brutal retirée(s)", teams);
+        }
         settleOffline(event.getServer());
     }
 
@@ -947,6 +973,10 @@ public final class ArenaSessions
     {
         if (event.getEntity() instanceof ServerPlayer player)
         {
+            if (inGame(player) && ArenaDimensions.isArena(player.level()) && !ArenaDeath.isDead(player) && !player.isDeadOrDying())
+            {
+                safely(player, "crédit du kill à la déconnexion", () -> ArenaKillCredit.onLogout(player));
+            }
             safely(player, "sortie à la déconnexion", () -> exit(player, false));
             LAST_HIT.remove(player.getUUID());
             HELD.remove(player.getUUID());
@@ -1015,23 +1045,13 @@ public final class ArenaSessions
             return;
         }
         event.setCanceled(true);
-        respawn(player);
-    }
-
-    /** Back on a spawn point with the base kit (the death state, the countdown and the choice of spawn come with T3). */
-    private static void respawn(final ServerPlayer player)
-    {
-        final ArenaDefinition arena = Arenas.get(ARENAS.getOrDefault(player.getUUID(), ""));
-        final ServerLevel level = arena == null ? null : ArenaImporter.level(player.server, arena);
-        player.getInventory().clearContent();
-        ArenaStash.bestEffort(player, "effets à la réapparition", player::removeAllEffects);
-        removeArenaModifiers(player);
-        refresh(player);
-        giveBaseKit(player);
-        if (level != null && !arena.spawns().isEmpty())
+        if (ArenaDeath.isDead(player))
         {
-            final ArenaDefinition.Placement spawn = arena.spawns().getFirst();
-            player.teleportTo(level, spawn.pos().getX() + 0.5, spawn.pos().getY(), spawn.pos().getZ() + 0.5, spawn.angle(), 0);
+            refresh(player);
+        }
+        else
+        {
+            ArenaDeath.die(player, event.getSource());
         }
     }
 

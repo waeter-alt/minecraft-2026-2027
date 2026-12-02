@@ -88,6 +88,7 @@
     "client.GameRendererMixin",
     "client.GuiGraphicsProbeMixin",
     "client.LivingEntityRendererMixin",
+    "client.MinecraftGlowMixin",
     "client.ModuleViewWindowMixin",
     "client.RenderBipedCitizenMixin",
     "client.ItemBuildToolMixin",

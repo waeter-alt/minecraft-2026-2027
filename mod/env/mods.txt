@@ -44,3 +44,8 @@ client particular-reforged
 # Les tests d'arène sauvegardent et rendent les emplacements Accessories (ArenaSessionTests) : Accessories et sa bibliothèque owo
 gametest accessories
 gametest owo-lib
+# Les sorts de zone entre camps (ArenaCombatTests) : Spell Engine et ce qu'il exige
+gametest spell-engine
+gametest spell-power
+gametest cloth-config
+gametest playeranimator

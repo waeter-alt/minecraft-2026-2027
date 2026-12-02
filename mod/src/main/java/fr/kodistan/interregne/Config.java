@@ -696,6 +696,18 @@ public final class Config
       .comment("No entering nor leaving an arena of one's own will for this long after being hit (no escaping a fight)")
       .defineInRange("combatLockSeconds", 10, 0, 120);
 
+    public static final ModConfigSpec.IntValue ARENA_RESPAWN_SECONDS = BUILDER
+      .comment("Countdown between a death in the arena and the respawn at the chosen point")
+      .defineInRange("respawnSeconds", 4, 3, 5);
+
+    public static final ModConfigSpec.IntValue ARENA_SPAWN_PROTECTION_TICKS = BUILDER
+      .comment("Invulnerability after a respawn in the arena, lost at the first hit given")
+      .defineInRange("spawnProtectionTicks", 60, 0, 200);
+
+    public static final ModConfigSpec.IntValue ARENA_KILL_CREDIT_SECONDS = BUILDER
+      .comment("A death with no player behind it (void, lava, trap) or a logout counts for the last player who hit the victim this recently")
+      .defineInRange("killCreditSeconds", 10, 0, 60);
+
     static
     {
         BUILDER.pop();

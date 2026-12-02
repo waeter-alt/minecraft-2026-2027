@@ -62,6 +62,7 @@ import java.util.Map;
  * send nothing to the server unless a button is clicked, and captures never click.</li>
  * <li>{@code catalogue[:<town hall level>[:<category>]]}: the build catalogue, optionally with a faked town hall level.</li>
  * <li>{@code war}: the end-of-war recap, as the winner, the loser, and after a capitulation.</li>
+ * <li>{@code arene-respawn}: the arena respawn screen (countdown, spawn map), over the terrain around the player.</li>
  * </ul>
  * Names of the real colony's data are captured as they are; fake states exist where the real colony can't show them.
  */
@@ -205,6 +206,12 @@ public final class UiScenarios
                     targets.add(new Target("respawn-healed", 10, () -> fr.kodistan.interregne.client.war.AssaultDeathScreen.openDemo(1200, 10_000, "votre hôtel de ville", colony.getTownHall().getPosition())));
                     targets.add(new Target("respawn-gold", 4, () -> fr.kodistan.interregne.client.war.AssaultDeathScreen.openDemo(0, 8_000, "l'hôtel de ville de Valombre", colony.getTownHall().getPosition())));
                     targets.add(new Target("respawn-ready", 40, () -> fr.kodistan.interregne.client.war.AssaultDeathScreen.openDemo(0, 8_000, "l'hôtel de ville de Valombre", colony.getTownHall().getPosition())));
+                }
+                case "arene-respawn" -> {
+                    // Killed by a player, the farthest spawn preselected; then a death nobody gets credit for, the long-named killer case
+                    targets.add(new Target("arene-respawn", 20, () -> fr.kodistan.interregne.client.arena.ArenaRespawnScreen.openDemo("Duncan", 2, 2600)));
+                    targets.add(new Target("arene-respawn-chute", 20, () -> fr.kodistan.interregne.client.arena.ArenaRespawnScreen.openDemo("", 0, 3600)));
+                    targets.add(new Target("arene-respawn-nom-long", 20, () -> fr.kodistan.interregne.client.arena.ArenaRespawnScreen.openDemo("Chevalier_de_Brumeval", 3, 1900)));
                 }
                 case "war" -> {
                     // Settled long enough for the title pop and every figure's count-up to finish

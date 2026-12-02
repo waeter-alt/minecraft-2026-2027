@@ -1,0 +1,125 @@
+package fr.kodistan.interregne.arena;
+
+import fr.kodistan.interregne.Config;
+import fr.kodistan.interregne.InterregneMod;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.damagesource.DamageSource;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * Who killed whom in the arena (mod/docs/mode-pvp.md, 3.8): the player behind the deadly damage (a projectile's or a
+ * spell's caster, a soldier's owner), else the last player who hit the victim less than killCreditSeconds ago (void,
+ * lava, trap), else nobody. A victim who logs out that soon after a hit dies the same way. The score (T4) reads the
+ * kills from here.
+ */
+public final class ArenaKillCredit
+{
+    /** A player's last hit on a victim, at a server tick. */
+    public record Hit(UUID attacker, int tick)
+    {
+    }
+
+    /** A death in the arena; no killer for a death nobody gets credit for. */
+    public record Kill(@Nullable UUID killer, UUID victim, boolean logout, int tick)
+    {
+    }
+
+    private static final Map<UUID, Hit> LAST_HIT = new ConcurrentHashMap<>();
+    private static final Map<UUID, Kill> LAST_KILL = new ConcurrentHashMap<>();
+
+    private ArenaKillCredit()
+    {
+    }
+
+    /**
+     * The rule itself.
+     *
+     * @param direct the player behind the deadly damage, null when none
+     * @param last   the victim's last hit taken from a player, null when none
+     * @return the killer, null when nobody gets credit
+     */
+    @Nullable
+    public static UUID credit(final UUID victim, @Nullable final UUID direct, @Nullable final Hit last, final int now, final int windowTicks)
+    {
+        if (direct != null && !direct.equals(victim))
+        {
+            return direct;
+        }
+        if (last != null && !last.attacker().equals(victim) && now - last.tick() < windowTicks)
+        {
+            return last.attacker();
+        }
+        return null;
+    }
+
+    private static int window()
+    {
+        return Config.ARENA_KILL_CREDIT_SECONDS.get() * 20;
+    }
+
+    static void hit(final ServerPlayer victim, final ServerPlayer attacker)
+    {
+        LAST_HIT.put(victim.getUUID(), new Hit(attacker.getUUID(), victim.server.getTickCount()));
+    }
+
+    /** A death in the arena: credited, told to the arena, and the victim's last hit forgotten. */
+    static Kill onDeath(final ServerPlayer victim, final DamageSource source)
+    {
+        final ServerPlayer direct = ArenaCombat.author(source);
+        return record(victim, credit(victim.getUUID(), direct == null ? null : direct.getUUID(), LAST_HIT.remove(victim.getUUID()),
+          victim.server.getTickCount(), window()), false);
+    }
+
+    /** A victim who logs out right after a hit dies for whoever hit them; otherwise nothing happens. */
+    static void onLogout(final ServerPlayer victim)
+    {
+        final UUID killer = credit(victim.getUUID(), null, LAST_HIT.remove(victim.getUUID()), victim.server.getTickCount(), window());
+        if (killer != null)
+        {
+            record(victim, killer, true);
+        }
+    }
+
+    private static Kill record(final ServerPlayer victim, @Nullable final UUID killer, final boolean logout)
+    {
+        final Kill kill = new Kill(killer, victim.getUUID(), logout, victim.server.getTickCount());
+        LAST_KILL.put(victim.getUUID(), kill);
+        final ServerPlayer by = killer == null ? null : victim.server.getPlayerList().getPlayer(killer);
+        final String victimName = victim.getGameProfile().getName();
+        final String line = killer == null ? "☠ " + victimName + " est tombé"
+          : "⚔ " + (by != null ? by.getGameProfile().getName() : "?") + " a éliminé " + victimName + (logout ? " (déconnexion)" : "");
+        InterregneMod.LOGGER.info("Arène : {}", line);
+        // Until the kill feed of the PvP HUD (T5): one line in the chat of everyone in this arena
+        final Component message = Component.literal(line).withStyle(ChatFormatting.GRAY);
+        for (final ServerPlayer player : victim.serverLevel().players())
+        {
+            player.sendSystemMessage(message);
+        }
+        return kill;
+    }
+
+    /** The victim's last death in the arena, for the score and the GameTests. */
+    @Nullable
+    public static Kill lastKill(final UUID victim)
+    {
+        return LAST_KILL.get(victim);
+    }
+
+    /** Out of the arena: hits taken there no longer count. */
+    static void forget(final UUID player)
+    {
+        LAST_HIT.remove(player);
+    }
+
+    static void clear()
+    {
+        LAST_HIT.clear();
+        LAST_KILL.clear();
+    }
+}

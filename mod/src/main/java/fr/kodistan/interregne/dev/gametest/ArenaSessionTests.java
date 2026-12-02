@@ -9,6 +9,7 @@ import com.mojang.serialization.JsonOps;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.arena.ArenaAccessories;
 import fr.kodistan.interregne.arena.ArenaCamps;
+import fr.kodistan.interregne.arena.ArenaDeath;
 import fr.kodistan.interregne.arena.ArenaDefinition;
 import fr.kodistan.interregne.arena.ArenaDimensions;
 import fr.kodistan.interregne.arena.ArenaImporter;
@@ -101,7 +102,7 @@ public final class ArenaSessionTests
     // ---------------------------------------------------------------------------------------------------------------
     // Set-up
 
-    private static ServerPlayer join(final GameTestHelper helper, final GameProfile profile)
+    static ServerPlayer join(final GameTestHelper helper, final GameProfile profile)
     {
         final MinecraftServer server = helper.getLevel().getServer();
         final CommonListenerCookie cookie = CommonListenerCookie.createInitial(profile, false);
@@ -118,13 +119,13 @@ public final class ArenaSessionTests
         return player;
     }
 
-    private static GameProfile profile()
+    static GameProfile profile()
     {
         return new GameProfile(UUID.randomUUID(), "arene_" + NEXT.incrementAndGet());
     }
 
     /** A new player standing in the test's own space, in the Overworld. */
-    private static ServerPlayer player(final GameTestHelper helper)
+    static ServerPlayer player(final GameTestHelper helper)
     {
         final ServerPlayer player = join(helper, profile());
         final BlockPos at = helper.absolutePos(new BlockPos(1, 2, 1));
@@ -132,13 +133,13 @@ public final class ArenaSessionTests
         return player;
     }
 
-    private static void leave(final ServerPlayer player)
+    static void leave(final ServerPlayer player)
     {
         player.server.getPlayerList().remove(player);
     }
 
     /** Les Portes open (without placing it: autoImport is off here), a stone block under each spawn point standing on air. */
-    private static ArenaDefinition open(final GameTestHelper helper)
+    static ArenaDefinition open(final GameTestHelper helper)
     {
         final MinecraftServer server = helper.getLevel().getServer();
         ArenaState.get(server).setForcing(ArenaRotation.Forcing.open("portes"));
@@ -159,7 +160,7 @@ public final class ArenaSessionTests
         return arena;
     }
 
-    private static void enter(final GameTestHelper helper, final ServerPlayer player)
+    static void enter(final GameTestHelper helper, final ServerPlayer player)
     {
         final String refusal = ArenaSessions.enter(player);
         helper.assertTrue(refusal == null, "entrée refusée : " + refusal);
@@ -173,7 +174,7 @@ public final class ArenaSessionTests
         return player.getInventory().save(new ListTag());
     }
 
-    private static int count(final ServerPlayer player, final net.minecraft.world.item.Item item)
+    static int count(final ServerPlayer player, final net.minecraft.world.item.Item item)
     {
         int count = player.getInventory().countItem(item);
         for (int slot = 0; slot < player.inventoryMenu.getCraftSlots().getContainerSize(); slot++)
@@ -190,13 +191,13 @@ public final class ArenaSessionTests
         return count;
     }
 
-    private static void near(final GameTestHelper helper, final ServerPlayer player, final ResourceKeyPos expected, final String what)
+    static void near(final GameTestHelper helper, final ServerPlayer player, final ResourceKeyPos expected, final String what)
     {
         helper.assertTrue(player.level().dimension().equals(expected.dimension()), what + " : dimension " + player.level().dimension().location());
         helper.assertTrue(player.position().distanceTo(expected.pos()) < 0.01, what + " : position " + player.position() + " au lieu de " + expected.pos());
     }
 
-    private record ResourceKeyPos(net.minecraft.resources.ResourceKey<Level> dimension, Vec3 pos)
+    record ResourceKeyPos(net.minecraft.resources.ResourceKey<Level> dimension, Vec3 pos)
     {
         static ResourceKeyPos of(final Player player)
         {
@@ -528,7 +529,7 @@ public final class ArenaSessionTests
     }
 
     /** A colony where the player holds this rank; like MineColonies 1.1.1041, isColonyMember says yes to any rank. */
-    private static IColony colony(final int id, final Rank rank)
+    static IColony colony(final int id, final Rank rank)
     {
         final IPermissions permissions = (IPermissions) Proxy.newProxyInstance(ArenaSessionTests.class.getClassLoader(), new Class<?>[] {IPermissions.class},
           (proxy, method, args) -> switch (method.getName())
@@ -548,6 +549,8 @@ public final class ArenaSessionTests
             case "getName" -> "Colonie d'essai " + id;
             case "getCenter" -> BlockPos.ZERO;
             case "getPermissions" -> permissions;
+            // ColonyColors.assign, for a colony MineColonies does not know of
+            case "setColonyColor" -> null;
             case "hashCode" -> id;
             case "equals" -> proxy == args[0];
             case "toString" -> "colonie d'essai " + id;
@@ -573,10 +576,11 @@ public final class ArenaSessionTests
         helper.assertTrue(player.getHealth() == player.getMaxHealth(), "vie pas remise au maximum");
         helper.assertTrue(ArenaSessions.inGame(player), "la mort a fait sortir de l'arène");
         helper.assertTrue(fallen(arenaLevel, arena, before).isEmpty(), "des objets sont tombés : " + fallen(arenaLevel, arena, before));
-        helper.assertTrue(count(player, Items.GOLDEN_APPLE) == 0 && player.getInventory().getItem(0).is(Items.IRON_SWORD), "pas réapparu avec le kit de base");
-        final BlockPos spawn = arena.spawns().getFirst().pos();
-        helper.assertTrue(player.blockPosition().equals(spawn), "pas réapparu au premier point d'apparition : " + player.blockPosition());
+        // Waiting for the respawn, empty-handed (ArenaCombatTests follow the death state through)
+        helper.assertTrue(ArenaDeath.isDead(player), "pas dans l'état de mort d'arène");
+        helper.assertTrue(count(player, Items.GOLDEN_APPLE) == 0 && player.getInventory().isEmpty(), "le kit est resté sur le mort");
         ArenaSessions.exit(player, true);
+        helper.assertFalse(ArenaDeath.isDead(player), "état de mort resté après la sortie");
         helper.assertTrue(count(player, Items.DIAMOND) == 4, "inventaire de survie non rendu après une mort d'arène");
         leave(player);
         helper.succeed();

@@ -3,10 +3,14 @@ package fr.kodistan.interregne.arena;
 import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.IColonyManager;
 import com.minecolonies.api.colony.permissions.Rank;
+import fr.kodistan.interregne.network.ArenaCampsPayload;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -79,5 +83,38 @@ public final class ArenaCamps
     {
         final Integer colony = SESSIONS.get(player.getUUID());
         return colony == null || colony < 0 ? null : colony;
+    }
+
+    /** Whether the player is in an arena game: their colony is the session's, whatever {@link #colonyOf} says. */
+    public static boolean hasSession(final ServerPlayer player)
+    {
+        return SESSIONS.containsKey(player.getUUID());
+    }
+
+    /** Both in an arena game, for the same colony. */
+    public static boolean sameColony(final ServerPlayer one, final ServerPlayer other)
+    {
+        final Integer colony = colonyOf(one);
+        return colony != null && colony.equals(colonyOf(other));
+    }
+
+    /**
+     * Every arena player's colony to every arena player (for the outline seen by one's own colony), and nothing to
+     * {@code leaving}, who no longer sees anyone's.
+     */
+    static void broadcast(final MinecraftServer server, @Nullable final ServerPlayer leaving)
+    {
+        final ArenaCampsPayload payload = new ArenaCampsPayload(new HashMap<>(SESSIONS));
+        for (final ServerPlayer player : server.getPlayerList().getPlayers())
+        {
+            if (SESSIONS.containsKey(player.getUUID()))
+            {
+                PacketDistributor.sendToPlayer(player, payload);
+            }
+        }
+        if (leaving != null)
+        {
+            PacketDistributor.sendToPlayer(leaving, new ArenaCampsPayload(Map.of()));
+        }
     }
 }
