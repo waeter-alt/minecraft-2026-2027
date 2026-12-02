@@ -29,8 +29,9 @@ public final class Banquier implements ShopBehaviour
     @Override
     public boolean interact(final ServerPlayer player, final ShopkeeperEntity vendor)
     {
-        final BlockPos wicket = counterNear(vendor.level(), vendor.blockPosition());
-        if (wicket == null)
+        // Nearest to the player, not the banker: the bank only honours actions within 8 blocks of the wicket.
+        final BlockPos wicket = counterNear(vendor.level(), player.blockPosition());
+        if (wicket == null || player.distanceToSqr(wicket.getCenter()) > 7 * 7)
         {
             return false;
         }
