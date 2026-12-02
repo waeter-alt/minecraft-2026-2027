@@ -133,6 +133,11 @@ def fonctions(infos, places, bornes, version, txt, pos):
     coins = f"{txt((x0, 0, z0)).split()[0]} {txt((x0, 0, z0)).split()[2]} {txt((x1, 0, z1)).split()[0]} {txt((x1, 0, z1)).split()[2]}"
     f["souffles_pose"] = _fichier("Charge toute l'emprise, puis pose.", f"forceload add {coins}", "schedule function atelier:souffles_pose_2 60t")
     vider = _commandes_de_zone(bornes, txt, "minecraft:air")
+    # L'eau part d'abord, toute dans le meme tick : on vide par tranches de 32, et l'eau d'une tranche pas encore videe coulerait dans celle
+    # qui vient de l'etre (cascades qui restent dans le monde, elles lavent les nuages dessous). Vu a la pose de l'aile B : la frontiere des
+    # tranches (x -49 / -48 et -17 / -16) coupait les fosses des soufflets et la citerne.
+    f["souffles_pose_eau"] = _fichier("L'eau d'abord, d'un seul coup (voir souffles_pose_2).", *_commandes_de_zone(bornes, txt, "minecraft:air replace minecraft:water"))
+    vider[0:0] = ["function atelier:souffles_pose_eau"]
     etapes = [vider[i:i + 12] for i in range(0, len(vider), 12)] + [[f"place template atelier:{nom} {txt(coin)}"] for nom, coin in places]
     for i, cmds in enumerate(etapes):
         suite = f"schedule function atelier:souffles_pose_{i + 3} 2t" if i + 1 < len(etapes) else "schedule function atelier:souffles_pose_fin 20t"

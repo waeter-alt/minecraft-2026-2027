@@ -46,7 +46,7 @@ def cases_dynamiques(textes):
     for nom, texte in textes.items():
         for m in re.finditer(rf"setblock {nombre} ", texte):
             cases.add(tuple(int(v) - ds.ORIGINE[i] for i, v in enumerate(m.groups())))
-        if re.fullmatch(r"souffles_pose_\d+", nom):
+        if re.fullmatch(r"souffles_pose_(\d+|eau)", nom):             # les grands effacements d'avant la pose (l'eau d'abord, puis par tranches)
             continue
         for m in re.finditer(rf"fill {nombre} {nombre} ", texte):
             a = [int(v) - ds.ORIGINE[i % 3] for i, v in enumerate(m.groups())]

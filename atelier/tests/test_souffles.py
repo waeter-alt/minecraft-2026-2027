@@ -572,6 +572,21 @@ class TestFonctions(unittest.TestCase):
         texte = "\n".join(F[n] for n in sorted(poses, key=lambda n: int(n.rsplit("_", 1)[1])))
         self.assertLess(texte.index("minecraft:air"), texte.index("place template atelier:souffles_puits"))
 
+    def test_l_eau_part_d_un_seul_coup_avant_le_vidage_par_tranches(self):
+        """La pose vide par tranches de 32 ; l'eau d'une tranche pas encore videe coulerait dans celle qui vient de l'etre et y laisserait
+        des cascades (vu a la pose de l'aile B : la frontiere x -49 / -48 coupait les fosses des soufflets, x -17 / -16 la citerne)."""
+        corps = F["souffles_pose_2"].splitlines()[1:]
+        self.assertEqual(corps[0], "function atelier:souffles_pose_eau")
+        eau = [ligne for ligne in F["souffles_pose_eau"].splitlines() if not ligne.startswith("#")]
+        self.assertTrue(eau)
+        self.assertFalse([ligne for ligne in eau if "schedule" in ligne])                     # tout dans le meme tick
+        boite = re.compile(r"fill (-?\d+ -?\d+ -?\d+ -?\d+ -?\d+ -?\d+) minecraft:air( replace minecraft:water)?$")
+        boites_eau = {boite.fullmatch(ligne).group(1) for ligne in eau if boite.fullmatch(ligne) and boite.fullmatch(ligne).group(2)}
+        self.assertEqual(len(boites_eau), len(eau))                                        # chaque ligne ne retire que l'eau
+        poses = [n for n in F if re.fullmatch(r"souffles_pose_\d+", n)]
+        vides = {m.group(1) for n in poses for m in map(boite.fullmatch, F[n].splitlines()) if m and not m.group(2)}
+        self.assertEqual(boites_eau, vides)                                                   # et partout ou l'on vide ensuite
+
     def test_en_attendant_la_pose_les_joueurs_flottent_en_spectateurs(self):
         self.assertIn("gamemode spectator @a", F["souffles_preparer"])
         self.assertIn("gamemode adventure @s", F["souffles_arrivee"])

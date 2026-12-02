@@ -350,6 +350,15 @@ les textes (but et raison, sans solution, sans point cardinal). Pas vu en jeu : 
 tourbillon sur les freins (portée, recharge), la remontée du courant avec la cape lestée, les noyés, la caméra de la penne de cuivre, la roue qui
 tourne sous l'eau.
 
+**La pose et l'eau (vu à l'installation de l'aile B, 2/12)** : la pose vide l'emprise par tranches de 32 en x. Avec l'emprise de l'aile B
+(x0 -144), les frontières des tranches tombent à x -49 / -48 et -17 / -16, en plein milieu de l'eau des fosses des soufflets et de la citerne :
+l'eau de la tranche pas encore vidée coulait dans la tranche vidée juste avant, y restait en cascade (jusqu'à y -26, 400 à 800 cases), et lavait
+7 blocs de nuage plus bas. Les cascades se figeaient dans les chunks déchargés après la pose. L'aile A n'avait pas ce défaut par hasard de
+grille. Correctif : `souffles_pose_eau`, appelée au début de la première étape, retire toute l'eau de l'emprise (`fill ... air replace water`
+sur les mêmes boîtes) dans le même tick ; aucune source ne reste à côté d'une tranche vidée. Test : `test_l_eau_part_d_un_seul_coup_...`.
+Contrôle sur une copie du monde de Luca : `ident.py` (0 case d'eau hors plan) après une pose à froid. À refaire à chaque changement de
+l'emprise (`BORNES`), pour l'aile C.
+
 ## Pour l'agent qui construit
 
 `atelier/scripts/donjon_souffles.py` et `souffles_*.py`, `verif_souffles.py`, tests `atelier/tests/test_souffles.py`, sources
