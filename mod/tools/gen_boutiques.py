@@ -276,6 +276,7 @@ def bazar():
 def joaillier():
     offres = []
     c = "Gemmes"
+    offres += [o("minecraft:amethyst_shard", 60, c, quantite=4), o("minecraft:emerald", 400, c), o("minecraft:diamond", 1000, c)]
     offres += [o(f"jewelry:{g}", p, c) for g, p in (("citrine", 220), ("jade", 220), ("topaz", 260), ("ruby", 320), ("sapphire", 320), ("tanzanite", 380))]
     c = "Anneaux"
     offres += [o("jewelry:copper_ring", 70, c), o("jewelry:iron_ring", 130, c), o("jewelry:gold_ring", 280, c)]

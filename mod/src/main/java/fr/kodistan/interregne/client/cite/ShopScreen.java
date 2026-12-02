@@ -70,6 +70,47 @@ public final class ShopScreen extends PageScreen
         Minecraft.getInstance().setScreen(screen);
     }
 
+    /**
+     * UiShot (screen=boutique:&lt;vendeur&gt;): the vendor's real catalogue, read from the mod's own data, on its first
+     * category (or the nth) and, once, on its buy-back tab.
+     */
+    public static void openForUiShot(final String vendor, final int categoryIndex, final boolean buyback)
+    {
+        final Minecraft mc = Minecraft.getInstance();
+        final String path = "/data/interregne/" + fr.kodistan.interregne.cite.shop.ShopCatalogs.FOLDER + "/" + vendor + ".json";
+        try (var in = ShopScreen.class.getResourceAsStream(path))
+        {
+            if (in == null || mc.level == null)
+            {
+                return;
+            }
+            final com.google.gson.JsonObject json = com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+            final var catalog = fr.kodistan.interregne.cite.shop.ShopCatalog.parse(vendor, json, mc.level.registryAccess(), w -> fr.kodistan.interregne.InterregneMod.LOGGER.warn("UiShot : {}", w));
+            final List<ShopStatePayload.Row> offers = new java.util.ArrayList<>();
+            for (final var offer : catalog.offers())
+            {
+                offers.add(new ShopStatePayload.Row(offer.index(), offer.item(), offer.price(), offer.stock(), offer.category()));
+            }
+            final List<ShopStatePayload.Row> rachat = new java.util.ArrayList<>();
+            for (final var line : catalog.buyback())
+            {
+                rachat.add(new ShopStatePayload.Row(line.index(), line.item(), line.price(), -1));
+            }
+            final ShopScreen screen = new ShopScreen(new ShopStatePayload(-1, catalog.displayName(), offers, rachat, "", true));
+            final List<String> categories = screen.categories();
+            if (categoryIndex >= 0 && categoryIndex < categories.size())
+            {
+                screen.category = categories.get(categoryIndex);
+            }
+            screen.tab = buyback ? 1 : 0;
+            mc.setScreen(screen);
+        }
+        catch (final java.io.IOException e)
+        {
+            fr.kodistan.interregne.InterregneMod.LOGGER.warn("UiShot : catalogue {} illisible", vendor, e);
+        }
+    }
+
     @Override
     protected void init()
     {

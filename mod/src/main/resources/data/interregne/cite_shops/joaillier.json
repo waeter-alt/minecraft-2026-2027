@@ -1,6 +1,9 @@
 {
   "nom": "Joaillier",
   "offres": [
+    {"objet": "minecraft:amethyst_shard", "quantite": 4, "prix": 60, "categorie": "Gemmes"},
+    {"objet": "minecraft:emerald", "prix": 400, "categorie": "Gemmes"},
+    {"objet": "minecraft:diamond", "prix": 1000, "categorie": "Gemmes"},
     {"objet": "jewelry:citrine", "prix": 220, "categorie": "Gemmes"},
     {"objet": "jewelry:jade", "prix": 220, "categorie": "Gemmes"},
     {"objet": "jewelry:topaz", "prix": 260, "categorie": "Gemmes"},

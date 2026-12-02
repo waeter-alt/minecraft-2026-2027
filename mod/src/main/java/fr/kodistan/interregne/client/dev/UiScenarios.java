@@ -158,10 +158,20 @@ public final class UiScenarios
                 }));
                 case "block" -> blocks(targets, arg, colony);
                 case "boutique" -> {
-                    // A city vendor's shop with fake lines: one sold out, one too dear for the UiShot purse, a buy-back tab
-                    for (final String state : new String[] {"achat", "revente"})
+                    if (arg.isEmpty())
                     {
-                        targets.add(new Target("boutique-" + state, () -> fr.kodistan.interregne.client.cite.ShopScreen.openForUiShot(state.equals("revente"))));
+                        // A city vendor's shop with fake lines: one sold out, one too dear for the UiShot purse, a buy-back tab
+                        for (final String state : new String[] {"achat", "revente"})
+                        {
+                            targets.add(new Target("boutique-" + state, () -> fr.kodistan.interregne.client.cite.ShopScreen.openForUiShot(state.equals("revente"))));
+                        }
+                    }
+                    else
+                    {
+                        // boutique:armurier -> the real catalogue, "Tout" then its second category, then its buy-back tab
+                        targets.add(new Target("boutique-" + arg, () -> fr.kodistan.interregne.client.cite.ShopScreen.openForUiShot(arg, -1, false)));
+                        targets.add(new Target("boutique-" + arg + "-categorie", () -> fr.kodistan.interregne.client.cite.ShopScreen.openForUiShot(arg, 1, false)));
+                        targets.add(new Target("boutique-" + arg + "-revente", () -> fr.kodistan.interregne.client.cite.ShopScreen.openForUiShot(arg, -1, true)));
                     }
                 }
                 case "catalogue" -> catalogue(targets, arg);
