@@ -18,6 +18,7 @@ import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
+import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 
@@ -53,7 +54,8 @@ public class ShopkeeperEntity extends PathfinderMob
     protected void registerGoals()
     {
         goalSelector.addGoal(1, new LookAtPlayerGoal(this, Player.class, 8.0F, 1.0F));
-        goalSelector.addGoal(2, new RandomLookAroundGoal(this));
+        goalSelector.addGoal(2, new Stroll(this));
+        goalSelector.addGoal(3, new RandomLookAroundGoal(this));
     }
 
     public String vendor()
@@ -64,9 +66,55 @@ public class ShopkeeperEntity extends PathfinderMob
     public void setVendor(final String vendor)
     {
         entityData.set(VENDOR, vendor);
+        becomeWalker();
         final ShopCatalog catalog = ShopCatalogs.get(vendor);
         setCustomName(Component.literal(catalog != null ? catalog.displayName() : Vendors.name(vendor)));
         setCustomNameVisible(true);
+    }
+
+    /**
+     * A passer-by strolls within a few blocks of the spot where the city put it; the shop vendors and posted guards keep a speed of 0.
+     */
+    private void becomeWalker()
+    {
+        if (Vendors.walks(vendor()))
+        {
+            final var speed = getAttribute(Attributes.MOVEMENT_SPEED);
+            if (speed != null && speed.getBaseValue() == 0)
+            {
+                speed.setBaseValue(0.2);
+            }
+        }
+    }
+
+    private static final int STROLL_RADIUS = 7;
+
+    @Override
+    public void tick()
+    {
+        super.tick();
+        // The vendor is named before the city puts it on its spot: the radius is taken from where it first stands
+        if (!level().isClientSide && tickCount == 1 && !hasRestriction() && Vendors.walks(vendor()))
+        {
+            restrictTo(blockPosition(), STROLL_RADIUS);
+        }
+    }
+
+    private static final class Stroll extends WaterAvoidingRandomStrollGoal
+    {
+        private final ShopkeeperEntity keeper;
+
+        private Stroll(final ShopkeeperEntity keeper)
+        {
+            super(keeper, 0.6);
+            this.keeper = keeper;
+        }
+
+        @Override
+        public boolean canUse()
+        {
+            return Vendors.walks(keeper.vendor()) && super.canUse();
+        }
     }
 
     @Override
@@ -129,6 +177,11 @@ public class ShopkeeperEntity extends PathfinderMob
     {
         super.addAdditionalSaveData(tag);
         tag.putString("Vendeur", vendor());
+        if (hasRestriction())
+        {
+            final net.minecraft.core.BlockPos home = getRestrictCenter();
+            tag.putIntArray("Home", new int[] {home.getX(), home.getY(), home.getZ()});
+        }
     }
 
     @Override
@@ -136,5 +189,14 @@ public class ShopkeeperEntity extends PathfinderMob
     {
         super.readAdditionalSaveData(tag);
         entityData.set(VENDOR, tag.getString("Vendeur"));
+        if (tag.contains("Home"))
+        {
+            final int[] home = tag.getIntArray("Home");
+            if (home.length == 3)
+            {
+                restrictTo(new net.minecraft.core.BlockPos(home[0], home[1], home[2]), STROLL_RADIUS);
+            }
+        }
+        becomeWalker();
     }
 }

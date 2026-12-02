@@ -8,6 +8,7 @@ import fr.kodistan.interregne.cite.build.CiteStructure;
 import fr.kodistan.interregne.cite.build.Palette;
 import fr.kodistan.interregne.cite.build.Palettes;
 import fr.kodistan.interregne.cite.build.Site;
+import fr.kodistan.interregne.cite.build.Spots;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FenceGateBlock;
@@ -318,6 +319,8 @@ public final class Ecuries implements CiteStructure
         c.set(10, y + 1, 24, Bati.candle(Blocks.CANDLE, 2));
         c.set(14, y + 1, 24, st(Blocks.POTTED_RED_TULIP));
         site.vendor(12, y, 23, Direction.SOUTH, "palefrenier");
+        Spots.figurant(site, 12, y, 26, Direction.NORTH, "ouvrier", "client-1");
+        Spots.figurant(site, 12 + 2, y, 27, Direction.NORTH, "passant", "client-2");
         site.animal(11, y + 2, 24, "minecraft:cat", "chat-comptoir");
         // Tack on the lobby walls: saddles (stairs), bridles (chains), rosettes (banners)
         for (int z = 22; z <= 26; z += 2)

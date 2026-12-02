@@ -9,6 +9,7 @@ import fr.kodistan.interregne.cite.build.Mat;
 import fr.kodistan.interregne.cite.build.Palette;
 import fr.kodistan.interregne.cite.build.Palettes;
 import fr.kodistan.interregne.cite.build.Site;
+import fr.kodistan.interregne.cite.build.Spots;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -68,6 +69,16 @@ public final class CasinoImperial implements CiteStructure
         // Who plays here: the croupier on his dais, facing the hall
         s.vendor(cx, g + 2, hz0 + 2, Direction.SOUTH, CasinoService.VENDOR);
         s.animal(cx - 3, g + 1, cz + 6, "minecraft:cat", "chat");
+        // The house is never empty: players at the roulettes, a crowd around the jackpot, a guard on each side of the door
+        Spots.figurant(s, hx0 + 3, g + 1, hz0 + 12, Direction.NORTH, "bourgeois", "roulette-o");
+        Spots.figurant(s, hx0 + 5, g + 1, hz0 + 12, Direction.NORTH, "passante", "roulette-o2");
+        Spots.figurant(s, hx1 - 4, g + 1, hz0 + 12, Direction.NORTH, "courtisan", "roulette-e");
+        Spots.figurant(s, cx - 2, g + 1, hz0 + 15, Direction.EAST, "passant", "jackpot-1");
+        Spots.figurant(s, cx + 2, g + 1, hz0 + 15, Direction.WEST, "passante", "jackpot-2");
+        Spots.figurant(s, 4, g + 1, wz0 + 6, Direction.WEST, "ouvrier", "machines-o");
+        Spots.figurant(s, w - 5, g + 1, wz0 + 8, Direction.EAST, "bourgeois", "machines-e");
+        Spots.figurant(s, cx - 4, g + 1, cz - 2, Direction.SOUTH, "garde_imperial", "porte-o");
+        Spots.figurant(s, cx + 4, g + 1, cz - 2, Direction.SOUTH, "garde_imperial", "porte-e");
     }
 
     // --- the ground and the forecourt -------------------------------------------------------------------------------

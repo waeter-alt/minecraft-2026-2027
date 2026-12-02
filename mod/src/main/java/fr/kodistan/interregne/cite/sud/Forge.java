@@ -9,6 +9,7 @@ import fr.kodistan.interregne.cite.build.Mat;
 import fr.kodistan.interregne.cite.build.Palette;
 import fr.kodistan.interregne.cite.build.Palettes;
 import fr.kodistan.interregne.cite.build.Site;
+import fr.kodistan.interregne.cite.build.Spots;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.AnvilBlock;
 import net.minecraft.world.level.block.Blocks;
@@ -269,6 +270,8 @@ public final class Forge implements CiteStructure
         c.set(4, y + 1, 12, st(Blocks.ANVIL).setValue(AnvilBlock.FACING, Direction.SOUTH));
         c.set(8, y + 1, 12, Bati.candle(Blocks.CANDLE, 3));
         site.vendor(6, y, 11, Direction.SOUTH, "forgeron");
+        Spots.figurant(site, 6, y, 14, Direction.NORTH, "ouvrier", "client-1");
+        Spots.figurant(site, 6 + 2, y, 15, Direction.NORTH, "passant", "client-2");
         site.animal(9, y + 2, 12, "minecraft:cat", "chat");
         for (int x = 3; x <= 9; x += 2)
         {

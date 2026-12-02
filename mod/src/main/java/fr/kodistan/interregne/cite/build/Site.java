@@ -240,6 +240,23 @@ public final class Site
     }
 
     /**
+     * One of several figurants of the same kind in this place (guards, passers-by): {@code tag} tells them apart, since a
+     * vendor's marker key is only its id.
+     */
+    public void figurant(final int lx, final int y, final int lz, final Direction facing, final String vendor, final String tag)
+    {
+        canvas.marker(new Marker(Marker.Kind.PNJ, lx, y, lz, facing, vendor, vendor + "#" + tag).withKey(key));
+    }
+
+    /**
+     * Same as {@link #figurant}, in plan coordinates (for the passes and structures drawn straight on the plan canvas).
+     */
+    public void planFigurant(final int x, final int y, final int z, final Direction facing, final String vendor, final String tag)
+    {
+        root.marker(new Marker(Marker.Kind.PNJ, x, y, z, facing, vendor, key + "/" + vendor + "#" + tag));
+    }
+
+    /**
      * A working block (e.g. interregne:guichet_imperial) the "pnj" layer puts here, turned toward {@code facing} (local).
      */
     public void counter(final int lx, final int y, final int lz, final Direction facing, final String block)

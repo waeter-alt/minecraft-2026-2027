@@ -61,6 +61,22 @@ public final class PorteSud implements CiteStructure
         blason(c, r.gateFloor);
         causeway(c, r);
         frontGate(c, r);
+        sentries(site, r);
+    }
+
+    /**
+     * Two pairs of guards: in the vaulted passage, at the edge of the road, and on the causeway before the front gate. They watch
+     * the road side by side rather than each other.
+     */
+    private static void sentries(final Site site, final Rempart r)
+    {
+        for (final int side : new int[] {-4, 4})
+        {
+            final int zp = 150;
+            site.planFigurant(side, r.ground.applyAsInt(side, zp) + 1, zp, Direction.SOUTH, "garde_imperial", "porte" + side);
+            final int zb = 226;
+            site.planFigurant(side, DECK + 1, zb, Direction.SOUTH, "garde_imperial", "pont" + side);
+        }
     }
 
     // ---------------------------------------------------------------------------------------------------------------

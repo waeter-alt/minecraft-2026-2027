@@ -58,6 +58,15 @@ final class Hall
         // A cat that has found the warmest step of the empire
         Vie.animal(b.site, 51, a + 3, 5, "minecraft:cat", "chat-du-trone");
         Vie.animal(b.site, 40, a + 1, 30, "minecraft:cat", "chat-des-colonnes");
+        // The throne's guard and the court that waits for an audience
+        Vie.figurant(b.site, 46, a + 1, 7, Direction.SOUTH, "garde_imperial", "trone-o");
+        Vie.figurant(b.site, 53, a + 1, 7, Direction.SOUTH, "garde_imperial", "trone-e");
+        Vie.figurant(b.site, 43, a + 1, 17, Direction.EAST, "courtisan", "salle-1");
+        Vie.figurant(b.site, 45, a + 1, 17, Direction.WEST, "courtisan", "salle-2");
+        Vie.figurant(b.site, 56, a + 1, 22, Direction.NORTH, "courtisan", "salle-3");
+        Vie.figurant(b.site, 42, a + 1, 26, Direction.NORTH, "bourgeois", "salle-4");
+        Vie.figurant(b.site, 49, a + 1, 33, Direction.NORTH, "garde_imperial", "porte-salle");
+        Vie.figurant(b.site, 50, a + 1, 33, Direction.NORTH, "garde_imperial", "porte-salle-b");
     }
 
     private static void columns(final PalaisBuild b, final int a)

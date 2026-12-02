@@ -260,6 +260,33 @@ public final class BoutiquesTests
     }
 
     @GameTest(template = "empty")
+    public static void aPasserByTalksAndStrollsWhileAGuardStaysPosted(final GameTestHelper helper)
+    {
+        final ShopkeeperEntity walker = vendor(helper, "passant", VENDOR);
+        final ShopkeeperEntity guard = vendor(helper, "garde_imperial", VENDOR.east(4));
+        final ServerPlayer player = customer(helper, 0);
+        if (!ShopBehaviour.of("passant").interact(player, walker) || !ShopBehaviour.of("garde_imperial").interact(player, guard))
+        {
+            helper.fail("a figurant did not answer the click himself");
+            return;
+        }
+        helper.runAfterDelay(3, () -> {
+            if (walker.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED) <= 0 || !walker.hasRestriction())
+            {
+                helper.fail("the passer-by cannot stroll around its spot");
+            }
+            else if (guard.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED) != 0)
+            {
+                helper.fail("the guard left his post");
+            }
+            else
+            {
+                helper.succeed();
+            }
+        });
+    }
+
+    @GameTest(template = "empty")
     public static void everyVendorHasAnId(final GameTestHelper helper)
     {
         for (final String id : SHOPS)

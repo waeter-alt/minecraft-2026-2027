@@ -9,6 +9,7 @@ import fr.kodistan.interregne.cite.build.Mat;
 import fr.kodistan.interregne.cite.build.Palette;
 import fr.kodistan.interregne.cite.build.Palettes;
 import fr.kodistan.interregne.cite.build.Site;
+import fr.kodistan.interregne.cite.build.Spots;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.AnvilBlock;
 import net.minecraft.world.level.block.Block;
@@ -214,6 +215,8 @@ public final class AtelierArmes implements CiteStructure
         c.set(14, y + 1, 9, Bati.candle(Blocks.CANDLE, 3));
         c.set(11, y + 1, 9, Bati.face(Blocks.LECTERN, Direction.SOUTH));
         site.vendor(11, y, 8, Direction.SOUTH, "armurier");
+        Spots.figurant(site, 11, y, 11, Direction.NORTH, "passant", "client-1");
+        Spots.figurant(site, 11 + 2, y, 12, Direction.NORTH, "ouvrier", "client-2");
         site.animal(13, y + 2, 9, "minecraft:cat", "chat");
         // Mannequins along both side walls, racks and shields on the back wall
         for (int z = 5; z <= 11; z += 3)

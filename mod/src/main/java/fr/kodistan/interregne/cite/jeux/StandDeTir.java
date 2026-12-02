@@ -9,6 +9,7 @@ import fr.kodistan.interregne.cite.build.Mat;
 import fr.kodistan.interregne.cite.build.Palette;
 import fr.kodistan.interregne.cite.build.Palettes;
 import fr.kodistan.interregne.cite.build.Site;
+import fr.kodistan.interregne.cite.build.Spots;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -89,6 +90,10 @@ public final class StandDeTir implements CiteStructure
         // Who lives here: the master archer behind his counter, a cat on the bleachers, the board on the wall
         s.vendor(8, g + 1, 9, Direction.WEST, ArcheryService.VENDOR);
         s.animal(24, g + 2, 3, "minecraft:cat", "chat");
+        // Spectators on the bleachers and an archer waiting for his turn on the deck, all looking at the targets
+        Spots.figurant(s, 20, g + 2, 3, Direction.EAST, "passant", "gradins-1");
+        Spots.figurant(s, 22, g + 2, 3, Direction.EAST, "passante", "gradins-2");
+        Spots.figurant(s, 12, g + 1, 6, Direction.EAST, "ouvrier", "attente");
         s.animal(4, g + 2, Z0 + 1, "minecraft:text_display", ArcheryBoard.MARKER);
     }
 

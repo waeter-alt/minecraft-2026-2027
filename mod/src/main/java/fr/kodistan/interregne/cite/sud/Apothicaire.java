@@ -7,6 +7,7 @@ import fr.kodistan.interregne.cite.build.Mat;
 import fr.kodistan.interregne.cite.build.Palette;
 import fr.kodistan.interregne.cite.build.Palettes;
 import fr.kodistan.interregne.cite.build.Site;
+import fr.kodistan.interregne.cite.build.Spots;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Blocks;
 
@@ -283,6 +284,7 @@ public final class Apothicaire implements CiteStructure
         c.set(12, y + 1, 10, Bati.candle(Blocks.GREEN_CANDLE, 3));
         c.set(8, y + 1, 10, st(Blocks.POTTED_FERN));
         site.vendor(C, y, 8, Direction.SOUTH, "apothicaire");
+        Spots.figurant(site, C, y, 11, Direction.NORTH, "passante", "client-1");
         site.animal(11, y + 2, 10, "minecraft:cat", "chat");
         // The back wall: shelves of jars (decorated pots), bundles of herbs drying under the ceiling
         for (int x = 6; x <= 12; x++)

@@ -9,6 +9,7 @@ import fr.kodistan.interregne.cite.build.Mat;
 import fr.kodistan.interregne.cite.build.Palette;
 import fr.kodistan.interregne.cite.build.Palettes;
 import fr.kodistan.interregne.cite.build.Site;
+import fr.kodistan.interregne.cite.build.Spots;
 import fr.kodistan.interregne.cite.centre.Toiture.Aile;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Blocks;
@@ -438,6 +439,15 @@ public final class Banque implements CiteStructure
         final int bankerCell = cells / 2;
         site.vendor(xs + 4 * bankerCell + 2, yg + 1, zc - 1, Direction.SOUTH, "banquier");
         c.set(xs + 4 * bankerCell + 2, yg + 1, zc - 2, Blocks.AIR.defaultBlockState());
+        // Clients in front of the wickets, and a guard by the vault
+        for (int i = 0; i < cells; i++)
+        {
+            if (i != bankerCell)
+            {
+                Spots.figurant(site, xs + 4 * i + 2, yg + 1, zc + 3, Direction.NORTH, i % 2 == 0 ? "bourgeois" : "passante", "guichet" + i);
+            }
+        }
+        Spots.figurant(site, mid + 5, yg + 1, zc + 3, Direction.NORTH, "garde_imperial", "coffre");
         // Back wall: shelves of ledgers, banners, the grille onto the vault
         for (int x = x0 + 2; x <= x1 - 2; x++)
         {

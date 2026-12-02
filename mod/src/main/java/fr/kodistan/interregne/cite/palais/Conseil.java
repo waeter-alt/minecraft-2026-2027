@@ -74,6 +74,8 @@ final class Conseil
             b.c.set(x, a, 36, Pen.BANC.facing(Direction.NORTH));
         }
         Vie.animal(b.site, 60, a, 30, "minecraft:cat", "chat-des-intendants");
+        Vie.figurant(b.site, 44, a, 24, Direction.EAST, "courtisan", "conseil-1");
+        Vie.figurant(b.site, 55, a, 24, Direction.WEST, "courtisan", "conseil-2");
     }
 
     private static void carpets(final PalaisBuild b, final int a)

@@ -21,7 +21,7 @@ public final class Centre
         r.structure(Taverne.ID, CiteRegistry.BATIMENTS, new Taverne());
         r.element("taverne_auberge", Taverne.ID);
         r.structure(Casino.ID, CiteRegistry.BATIMENTS, new Casino());
-        r.element("casino", Casino.ID);
+        // Not tied to the "casino" plot: the games site's casino (jeux/CasinoImperial) is the one built there, with its playable machines
         r.structure(ParcelleHotelDeVille.ID, CiteRegistry.DECOR, new ParcelleHotelDeVille());
         r.element("parcelle_hotel_de_ville", ParcelleHotelDeVille.ID);
     }

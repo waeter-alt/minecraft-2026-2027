@@ -16,6 +16,7 @@ public final class Decor
     public static void register(final CiteRegistry r)
     {
         Lampadaires.register(r);
+        Foule.register(r);
         Allees.register(r);
         Verdure.register(r);
         ZonesLibres.register(r);

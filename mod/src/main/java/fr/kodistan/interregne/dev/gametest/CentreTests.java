@@ -100,7 +100,11 @@ public final class CentreTests
                 final Object made = spawns.apply(helper.getLevel(), m, at);
                 if (m.kind() == Marker.Kind.PNJ)
                 {
-                    vendorsAsked++;
+                    // Figurants (clients, guards) come to life too, but only the buildings' own vendors are counted
+                    if (java.util.List.of(vendors).contains(m.id()))
+                    {
+                        vendorsAsked++;
+                    }
                     if (!(made instanceof ShopkeeperEntity vendor) || !vendor.isAlive() || !m.id().equals(vendor.vendor()))
                     {
                         helper.fail("vendor " + m.id() + " was not made");

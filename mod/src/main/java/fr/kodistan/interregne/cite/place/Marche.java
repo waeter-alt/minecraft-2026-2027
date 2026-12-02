@@ -8,6 +8,7 @@ import fr.kodistan.interregne.cite.build.CiteStructure;
 import fr.kodistan.interregne.cite.build.Mat;
 import fr.kodistan.interregne.cite.build.Palettes;
 import fr.kodistan.interregne.cite.build.Site;
+import fr.kodistan.interregne.cite.build.Spots;
 import fr.kodistan.interregne.cite.decor.Lampadaires;
 import fr.kodistan.interregne.cite.decor.Mats;
 import fr.kodistan.interregne.cite.decor.Trees;
@@ -111,6 +112,47 @@ public final class Marche implements CiteStructure
         final int px = (int) Math.floor(v[0] + Math.cos(ang) * rr);
         final int pz = (int) Math.floor(v[1] + Math.sin(ang) * rr);
         site.vendor(px, site.ground(px, pz) + 1, pz, inward(Math.cos(ang), Math.sin(ang)), "colporteur");
+        crowd(site, v, mid);
+    }
+
+    /**
+     * The market's crowd, in the open walk in front of the stalls: the town crier at the middle of the arc, a guard at each end,
+     * and every third stall a shopper or two to stroll and look at the wares.
+     */
+    private static void crowd(final Site site, final double[] v, final double mid)
+    {
+        final int stalls = (int) (Math.toRadians(v[5] - v[4]) * mid / UNIT);
+        final String[] shoppers = {"passante", "bourgeois", "passant", "ouvrier"};
+        final double depth = 8.5;
+        final int[] c = at(v, mid, stalls / 2, 2.5, depth);
+        Spots.figurant(site, c[0], site.ground(c[0], c[1]) + 1, c[1], facingStall(v, c), "crieur_marche", "milieu");
+        for (final int k : new int[] {2, stalls - 3})
+        {
+            final int[] g = at(v, mid, k, 2.5, depth);
+            Spots.figurant(site, g[0], site.ground(g[0], g[1]) + 1, g[1], facingStall(v, g), "garde_imperial", "marche" + k);
+        }
+        int i = 0;
+        for (int k = 3; k < stalls - 3; k += 3)
+        {
+            for (int j = 0; j < 2; j++)
+            {
+                if (Math.abs(k - stalls / 2) <= 1)
+                {
+                    continue;
+                }
+                final int[] s = at(v, mid, k, 1.0 + j * 2.5, depth + j * 2);
+                final String who = shoppers[Math.floorMod(i++, shoppers.length)];
+                Spots.figurant(site, s[0], site.ground(s[0], s[1]) + 1, s[1], facingStall(v, s), who, "marche" + k + "-" + j);
+            }
+        }
+    }
+
+    /**
+     * Toward the stalls (away from the square's centre).
+     */
+    private static Direction facingStall(final double[] v, final int[] at)
+    {
+        return inward(at[0] - v[0], at[1] - v[1]).getOpposite();
     }
 
     /**

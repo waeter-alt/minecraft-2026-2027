@@ -31,12 +31,31 @@ public final class Vendors
         NAMES.put("banquier", "Banquier");
         NAMES.put("crieur_marche", "Crieur du marché");
         NAMES.put("colporteur", "Colporteur");
+        // Figurants: no shop, they only give the city its crowd (see Figurants)
+        NAMES.put("garde_imperial", "Garde impérial");
+        NAMES.put("passant", "Passant");
+        NAMES.put("passante", "Passante");
+        NAMES.put("bourgeois", "Bourgeois");
+        NAMES.put("ouvrier", "Ouvrier");
+        NAMES.put("courtisan", "Courtisan");
+        NAMES.put("menestrel", "Ménestrel");
+        NAMES.put("pretre", "Prêtre");
     }
+
+    /**
+     * The figurants that stroll about their post (the others stand where they were put).
+     */
+    public static final java.util.Set<String> WALKERS = java.util.Set.of("passant", "passante", "bourgeois", "ouvrier");
 
     public static final List<String> IDS = List.copyOf(NAMES.keySet());
 
     private Vendors()
     {
+    }
+
+    public static boolean walks(final String id)
+    {
+        return WALKERS.contains(id);
     }
 
     public static boolean known(final String id)

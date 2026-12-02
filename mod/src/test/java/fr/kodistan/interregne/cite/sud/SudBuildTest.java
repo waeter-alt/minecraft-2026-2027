@@ -86,7 +86,9 @@ class SudBuildTest
 
     private static MemoryCanvas build(final String structure, final String element)
     {
-        final Job job = CiteRegistry.get().allJobs(PLAN).stream().filter(j -> j.name().equals(structure + "/" + element)).findFirst().orElseThrow();
+        // A structure no longer tied to its plot (the games site's casino and stand are the ones built there) is drawn on it directly
+        final Job job = CiteRegistry.get().allJobs(PLAN).stream().filter(j -> j.name().equals(structure + "/" + element)).findFirst()
+          .orElseGet(() -> new Job(CiteRegistry.get().structure(structure), PLAN.element(element)));
         return job.build(PLAN, TERRAIN);
     }
 

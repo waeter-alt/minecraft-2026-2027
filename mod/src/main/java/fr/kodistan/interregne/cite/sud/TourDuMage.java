@@ -7,6 +7,7 @@ import fr.kodistan.interregne.cite.build.Mat;
 import fr.kodistan.interregne.cite.build.Palette;
 import fr.kodistan.interregne.cite.build.Palettes;
 import fr.kodistan.interregne.cite.build.Site;
+import fr.kodistan.interregne.cite.build.Spots;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -282,6 +283,7 @@ public final class TourDuMage implements CiteStructure
         Bati.kit(c, 11, y + 1, 11, Direction.SOUTH, "livre_flottant", Blocks.CHISELED_BOOKSHELF);
         c.set(10, y + 1, 11, st(Blocks.AMETHYST_CLUSTER));
         site.vendor(CX, y, 10, Direction.SOUTH, "mage");
+        Spots.figurant(site, CX, y, 13, Direction.NORTH, "courtisan", "client-1");
         site.animal(CX + 3, y + 2, 11, "minecraft:cat", "chat");
         // The mage's stool and the back shelves: bolts of cloth in every colour, between the stairs and the counter
         c.set(7, y, 9, st(Blocks.CAULDRON));

@@ -8,6 +8,7 @@ import fr.kodistan.interregne.cite.build.Mat;
 import fr.kodistan.interregne.cite.build.Palette;
 import fr.kodistan.interregne.cite.build.Palettes;
 import fr.kodistan.interregne.cite.build.Site;
+import fr.kodistan.interregne.cite.build.Spots;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -198,6 +199,7 @@ public final class Bijouterie implements CiteStructure
         }
         c.set(4, y + 1, 7, st(Blocks.RED_CARPET));
         site.vendor(7, y, 5, Direction.SOUTH, "joaillier");
+        Spots.figurant(site, 7, y, 8, Direction.NORTH, "courtisan", "client-1");
         site.animal(9, y + 3, 6, "minecraft:cat", "chat");
         // The back wall: shelves of treasures in niches, a safe of iron
         for (int x = 3; x <= 11; x += 2)

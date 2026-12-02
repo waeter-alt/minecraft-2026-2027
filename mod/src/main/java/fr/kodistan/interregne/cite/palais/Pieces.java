@@ -52,6 +52,7 @@ final class Pieces
         b.p.chandelier(30, b.f1, 28, 3);
         Meubles.banner(b, 24, a + 4, 20, Direction.EAST);
         Vie.animal(b.site, 28, a, 20, "minecraft:cat", "chat-du-salon");
+        Vie.figurant(b.site, 30, a, 22, Direction.WEST, "courtisan", "bibliotheque");
     }
 
     private static void chapelle(final PalaisBuild b, final int a)
@@ -192,6 +193,8 @@ final class Pieces
             b.c.set(78, a, z, Pen.BANC.facing(Direction.EAST));
         }
         Vie.animal(b.site, 80, a, 41, "minecraft:cat", "chat-du-banquet");
+        Vie.figurant(b.site, 84, a, 36, Direction.EAST, "pretre", "chapelle");
+        Vie.figurant(b.site, 86, a, 33, Direction.WEST, "courtisan", "banquet");
     }
 
     private static void chambre(final PalaisBuild b, final int a)

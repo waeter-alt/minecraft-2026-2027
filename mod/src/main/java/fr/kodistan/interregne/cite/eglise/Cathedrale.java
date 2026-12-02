@@ -6,6 +6,7 @@ import fr.kodistan.interregne.cite.build.Mat;
 import fr.kodistan.interregne.cite.build.MemoryCanvas;
 import fr.kodistan.interregne.cite.build.Palettes;
 import fr.kodistan.interregne.cite.build.Site;
+import fr.kodistan.interregne.cite.build.Spots;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CandleBlock;
@@ -576,6 +577,10 @@ public final class Cathedrale implements CiteStructure
         k.set(22, 1, 42, Mat.kit("caisse_marchandises_pommes", Blocks.BARREL).get());
         k.set(22, 1, 41, Mat.kit("tonneau_couche", Blocks.BARREL).facing(Direction.SOUTH));
         k.site.vendor(21, k.g + 1, 42, Direction.SOUTH, "colporteur");
+        // Worshippers on the forecourt, a priest at the door
+        Spots.figurant(k.site, 13, k.g + 1, 44, Direction.NORTH, "pretre", "parvis");
+        Spots.figurant(k.site, 9, k.g + 1, 45, Direction.NORTH, "passante", "parvis-1");
+        Spots.figurant(k.site, 17, k.g + 1, 45, Direction.NORTH, "bourgeois", "parvis-2");
     }
 
     // --- garden --------------------------------------------------------------------------------------------------------

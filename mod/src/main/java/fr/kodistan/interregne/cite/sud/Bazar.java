@@ -10,6 +10,7 @@ import fr.kodistan.interregne.cite.build.Palette;
 import fr.kodistan.interregne.cite.build.Palette.Roof;
 import fr.kodistan.interregne.cite.build.Palettes;
 import fr.kodistan.interregne.cite.build.Site;
+import fr.kodistan.interregne.cite.build.Spots;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -224,6 +225,8 @@ public final class Bazar implements CiteStructure
         c.set(6, y + 1, 9, st(Blocks.BELL).setValue(net.minecraft.world.level.block.BellBlock.FACING, Direction.NORTH)
                              .setValue(net.minecraft.world.level.block.BellBlock.ATTACHMENT, net.minecraft.world.level.block.state.properties.BellAttachType.FLOOR));
         site.vendor(6, y, 8, Direction.SOUTH, "marchand_bazar");
+        Spots.figurant(site, 6, y, 11, Direction.NORTH, "bourgeois", "client-1");
+        Spots.figurant(site, 6 + 2, y, 12, Direction.NORTH, "passante", "client-2");
         site.animal(7, y + 2, 9, "minecraft:cat", "chat");
         // Shelves along the back and the west wall, crates, barrels, sacks and rolled carpets in heaps
         final String[] crates = {"caisse_marchandises_pommes", "caisse_marchandises_tissus", "caisse_marchandises_legumes", "caisse_marchandises_poissons"};

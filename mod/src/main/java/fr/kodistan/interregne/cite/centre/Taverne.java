@@ -9,6 +9,7 @@ import fr.kodistan.interregne.cite.build.Mat;
 import fr.kodistan.interregne.cite.build.Palette;
 import fr.kodistan.interregne.cite.build.Palettes;
 import fr.kodistan.interregne.cite.build.Site;
+import fr.kodistan.interregne.cite.build.Spots;
 import fr.kodistan.interregne.cite.centre.Toiture.Aile;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Block;
@@ -295,6 +296,10 @@ public final class Taverne implements CiteStructure
             Brush.hangingLantern(c, x, floorY[1] - 1, bz + 1);
         }
         site.vendor(mid - 2, yg + 1, zb + 2, Direction.SOUTH, "aubergiste");
+        // The minstrel by the hearth, drinkers at the bar
+        Spots.figurant(site, x1 - 5, yg + 1, zm, Direction.WEST, "menestrel", "foyer");
+        Spots.figurant(site, bx0 + 1, yg + 1, bz + 3, Direction.NORTH, "ouvrier", "comptoir-1");
+        Spots.figurant(site, bx1 - 2, yg + 1, bz + 3, Direction.NORTH, "passant", "comptoir-2");
         // Tables and chairs, left clear a path from the door to the bar and the fireplace its hearth
         for (final int z : new int[] {zb + 7, zb + 11})
         {

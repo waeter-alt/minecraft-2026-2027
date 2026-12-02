@@ -154,6 +154,12 @@ final class Cour
         // The imperial banner over the arch, and gilded studs on its keystone
         b.c.set(49, b.g + 11, 59, Pen.BANNIERE.facing(Direction.SOUTH));
         b.c.set(50, b.g + 11, 59, Pen.BANNIERE.facing(Direction.SOUTH));
+        // The gate's guard, and visitors crossing the court
+        Vie.figurant(b.site, 46, b.g + 1, 60, Direction.SOUTH, "garde_imperial", "grille-o");
+        Vie.figurant(b.site, 53, b.g + 1, 60, Direction.SOUTH, "garde_imperial", "grille-e");
+        Vie.figurant(b.site, 38, b.g + 1, 47, Direction.EAST, "passante", "cour-1");
+        Vie.figurant(b.site, 62, b.g + 1, 50, Direction.WEST, "bourgeois", "cour-2");
+        Vie.figurant(b.site, 49, b.g + 1, 44, Direction.NORTH, "courtisan", "cour-3");
         b.c.set(49, b.g + 9, 58, Pen.GOLD.get());
         b.c.set(50, b.g + 9, 58, Pen.GOLD.get());
     }

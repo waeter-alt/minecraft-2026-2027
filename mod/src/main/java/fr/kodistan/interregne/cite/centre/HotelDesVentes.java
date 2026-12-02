@@ -9,6 +9,7 @@ import fr.kodistan.interregne.cite.build.Mat;
 import fr.kodistan.interregne.cite.build.Palette;
 import fr.kodistan.interregne.cite.build.Palettes;
 import fr.kodistan.interregne.cite.build.Site;
+import fr.kodistan.interregne.cite.build.Spots;
 import fr.kodistan.interregne.cite.centre.Toiture.Aile;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.BellBlock;
@@ -409,6 +410,12 @@ public final class HotelDesVentes implements CiteStructure
         c.set(mid - 6, yg + 2, zf - 3, Blocks.LECTERN.defaultBlockState().setValue(net.minecraft.world.level.block.LecternBlock.FACING, Direction.SOUTH));
         c.set(mid - 7, yg + 2, zf - 3, Blocks.GRINDSTONE.defaultBlockState());
         site.vendor(mid - 6, yg + 1, zf - 4, Direction.SOUTH, "commissaire_priseur");
+        // Bidders in the aisle and at the podium's foot, a guard at the door
+        Spots.figurant(site, mid - 3, yg + 1, zb + 10, Direction.NORTH, "bourgeois", "enchere-1");
+        Spots.figurant(site, mid + 2, yg + 1, zb + 12, Direction.NORTH, "passante", "enchere-2");
+        Spots.figurant(site, mid - 3, yg + 1, zb + 14, Direction.NORTH, "courtisan", "enchere-3");
+        Spots.figurant(site, mid + 2, yg + 1, zb + 8, Direction.NORTH, "passant", "enchere-4");
+        Spots.figurant(site, mid + 4, yg + 1, zf - 3, Direction.NORTH, "garde_imperial", "porte");
         for (final int bx : new int[] {mid - 3, mid + 2})
         {
             Detail.accroche(c, bx, yg + 4, zb, Direction.SOUTH, Detail.BANNIERE);

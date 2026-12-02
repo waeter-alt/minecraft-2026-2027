@@ -29,5 +29,6 @@ public final class Boutiques
         ShopBehaviour.register("banquier", new Banquier());
         ShopBehaviour.register("crieur_marche", new CrieurMarche());
         ShopBehaviour.register("aubergiste", new Aubergiste());
+        fr.kodistan.interregne.cite.shop.Figurants.register();
     }
 }
