@@ -7,6 +7,10 @@ import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.cite.CitePlan.Element;
 import fr.kodistan.interregne.cite.CitePlan.Line;
 import fr.kodistan.interregne.cite.CiteTerrain.Surface;
+import fr.kodistan.interregne.cite.build.CiteRegistry;
+import fr.kodistan.interregne.cite.build.Marker;
+import fr.kodistan.interregne.cite.build.MemoryCanvas;
+import fr.kodistan.interregne.cite.build.WorldCanvas;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -30,13 +34,19 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
- * /interregne cite generer <terrain|remparts|tout> <x> <y> <z> [sync]
+ * /interregne cite generer <terrain|remparts|rues|batiments|decor|pnj|tout> <x> <y> <z> [sync]
  * Builds the imperial city from plan.json, layer by layer (step 5 of mod/docs/cite-imperiale-plan-chiffre.md).
  * (x, z) is where the fountain goes; y is the river's level (Y62 in the plan), so the city can be built in any world, superflat included.
- * Without "sync" it works a few columns per tick so the server keeps running; "sync" builds everything at once (test captures).
+ * "terrain" and "remparts" are computed column by column; "rues", "batiments" and "decor" build the structures the
+ * work sites registered (mod/docs/cite-imperiale-architecture.md), each one in memory then copied into the world;
+ * "pnj" brings their markers to life (vendors, animals, counters), replacing those of an earlier run instead of
+ * doubling them. "tout" does every layer in that order.
+ * Without "sync" it works a slice per tick so the server keeps running; "sync" builds everything at once (test captures).
  */
 @EventBusSubscriber(modid = InterregneMod.MODID)
 public final class CiteGenerator
@@ -46,13 +56,14 @@ public final class CiteGenerator
     private static final int MIN_Z           = -440;
     private static final int MAX_Z           = 470;
     private static final int COLUMNS_PER_TICK = 1500;
+    private static final int BLOCKS_PER_TICK  = 40_000;
     /** Below this many blocks under the river level the world is left alone. */
     private static final int DEPTH           = 20;
     private static final int FLAGS           = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
     /** Over this many blocks from the edge of the area, the relief slopes down (or up) to the world's own ground. */
     private static final int FADE            = 64;
 
-    private static final List<String> LAYERS = List.of("terrain", "remparts", "tout");
+    private static final List<String> LAYERS = List.of("terrain", "remparts", CiteRegistry.RUES, CiteRegistry.BATIMENTS, CiteRegistry.DECOR, "pnj", "tout");
 
     @Nullable
     private static Job job;
@@ -73,6 +84,17 @@ public final class CiteGenerator
         private final int                off;
         private final boolean            doTerrain;
         private final boolean            doWalls;
+        private final boolean            doPnj;
+        /** Structures still to build; on "pnj" alone they are built in memory only, for their markers. */
+        private final ArrayDeque<CiteRegistry.Job> structures = new ArrayDeque<>();
+        private final boolean            writeStructures;
+        private final WorldCanvas        world;
+        private final List<Marker>       markers = new ArrayList<>();
+        @Nullable
+        private MemoryCanvas             building;
+        private long[]                   positions = new long[0];
+        private int                      cursor;
+        private int                      built;
         private final int                width  = MAX_X - MIN_X + 1;
         private final int                total  = width * (MAX_Z - MIN_Z + 1);
         private int                      column;
@@ -90,17 +112,29 @@ public final class CiteGenerator
             this.ox = x;
             this.oz = z;
             this.off = y - plan.riverY;
-            this.doTerrain = !layer.equals("remparts");
-            this.doWalls = !layer.equals("terrain");
+            final boolean all = layer.equals("tout");
+            this.doTerrain = all || layer.equals("terrain");
+            this.doWalls = all || layer.equals("remparts");
+            this.doPnj = all || layer.equals("pnj");
+            this.writeStructures = all || CiteRegistry.LAYERS.contains(layer);
+            this.world = new WorldCanvas(level, x, off, z);
+            final CiteRegistry registry = CiteRegistry.get();
+            for (final String structureLayer : CiteRegistry.LAYERS)
+            {
+                if (all || doPnj || structureLayer.equals(layer))
+                {
+                    structures.addAll(registry.jobs(plan, structureLayer));
+                }
+            }
         }
 
         /**
          * @return true when finished.
          */
-        private boolean step(final int budget)
+        private boolean step(final boolean all)
         {
-            int left = budget;
-            while (column < total && left-- > 0)
+            int left = all ? Integer.MAX_VALUE : COLUMNS_PER_TICK;
+            while ((doTerrain || doWalls) && column < total && left-- > 0)
             {
                 final int x = MIN_X + column % width;
                 final int z = MIN_Z + column / width;
@@ -114,7 +148,7 @@ public final class CiteGenerator
                     wallColumn(x, z);
                 }
             }
-            if (column < total)
+            if ((doTerrain || doWalls) && column < total)
             {
                 return false;
             }
@@ -130,10 +164,66 @@ public final class CiteGenerator
             {
                 return false;
             }
+            if (!structures(all ? Integer.MAX_VALUE : BLOCKS_PER_TICK))
+            {
+                return false;
+            }
+            int living = 0;
+            if (doPnj)
+            {
+                final CiteSpawns spawns = CiteSpawns.get(level.getServer());
+                for (final Marker marker : markers)
+                {
+                    if (spawns.apply(level, marker, world.toWorld(marker.x(), marker.y(), marker.z())) != null)
+                    {
+                        living++;
+                    }
+                }
+            }
             final long seconds = (System.currentTimeMillis() - started) / 1000;
-            source.sendSuccess(() -> Component.literal("⚜ Cité impériale : couche terminée en " + seconds + " s (" + trees + " arbres). Fontaine en "
-                                                        + ox + " " + (plan.riverY + 16 + off) + " " + oz + ".").withStyle(ChatFormatting.GOLD), true);
+            final int pnj = living;
+            source.sendSuccess(() -> Component.literal("⚜ Cité impériale : couche terminée en " + seconds + " s (" + trees + " arbres, " + built + " structures, " + pnj
+                                                        + " PNJ, animaux et comptoirs). Fontaine en " + ox + " " + (plan.riverY + 16 + off) + " " + oz + ".")
+                                                        .withStyle(ChatFormatting.GOLD), true);
             return true;
+        }
+
+        /**
+         * Builds the next structures in memory and copies them into the world, up to {@code budget} blocks.
+         *
+         * @return true once every structure is done.
+         */
+        private boolean structures(final int blocks)
+        {
+            int budget = blocks;
+            while (budget > 0)
+            {
+                if (building == null)
+                {
+                    final CiteRegistry.Job next = structures.poll();
+                    if (next == null)
+                    {
+                        return true;
+                    }
+                    building = next.build(plan, terrain);
+                    markers.addAll(building.markers());
+                    positions = writeStructures ? building.positions() : new long[0];
+                    cursor = 0;
+                    built++;
+                    // Drawing in memory costs too: about one block written per fifty drawn
+                    budget -= building.size() / 50 + 1;
+                }
+                while (cursor < positions.length && budget-- > 0)
+                {
+                    final long p = positions[cursor++];
+                    world.set(BlockPos.getX(p), BlockPos.getY(p), BlockPos.getZ(p), building.at(p));
+                }
+                if (cursor >= positions.length)
+                {
+                    building = null;
+                }
+            }
+            return building == null && structures.isEmpty();
         }
 
         private void set(final int x, final int y, final int z, final BlockState state)
@@ -402,7 +492,7 @@ public final class CiteGenerator
         }
         try
         {
-            if (job.step(COLUMNS_PER_TICK))
+            if (job.step(false))
             {
                 job = null;
             }
@@ -446,7 +536,7 @@ public final class CiteGenerator
     {
         if (!LAYERS.contains(layer))
         {
-            source.sendFailure(Component.literal("Couche inconnue : " + layer + " (terrain, remparts ou tout)."));
+            source.sendFailure(Component.literal("Couche inconnue : " + layer + " (" + String.join(", ", LAYERS) + ")."));
             return 0;
         }
         if (job != null)
@@ -459,7 +549,7 @@ public final class CiteGenerator
                                                     + " blocs autour de " + x + " " + z + "…").withStyle(ChatFormatting.GOLD), true);
         if (sync)
         {
-            while (!created.step(Integer.MAX_VALUE))
+            while (!created.step(true))
             {
                 // step() returns between the ground and the trees passes
             }

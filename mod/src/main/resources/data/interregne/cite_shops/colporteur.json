@@ -1,0 +1,25 @@
+{
+  "nom": "Colporteur",
+  "offres": [
+    { "objet": "minecraft:bread", "quantite": 4, "prix": 6 },
+    { "objet": "minecraft:apple", "quantite": 6, "prix": 5 },
+    { "objet": "minecraft:torch", "quantite": 16, "prix": 8 },
+    { "objet": "minecraft:lantern", "prix": 20, "stock": 6, "reappro_minutes": 30 },
+    { "objet": "minecraft:string", "quantite": 8, "prix": 10 },
+    { "objet": "minecraft:paper", "quantite": 8, "prix": 12 },
+    { "objet": "minecraft:flower_pot", "quantite": 2, "prix": 9 },
+    { "objet": "minecraft:poppy", "quantite": 4, "prix": 4, "stock": 10, "reappro_minutes": 20 },
+    {
+      "objet": "minecraft:map",
+      "composants": { "minecraft:custom_name": "\"Plan de la cité\"" },
+      "prix": 40,
+      "stock": 3,
+      "reappro_minutes": 60
+    }
+  ],
+  "rachat": [
+    { "objet": "minecraft:wheat", "quantite": 16, "prix": 6 },
+    { "objet": "minecraft:leather", "quantite": 4, "prix": 8 },
+    { "objet": "minecraft:feather", "quantite": 16, "prix": 5 }
+  ]
+}

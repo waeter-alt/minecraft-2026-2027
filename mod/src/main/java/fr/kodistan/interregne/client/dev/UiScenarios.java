@@ -157,6 +157,13 @@ public final class UiScenarios
                     DevOverrides.war = true;
                 }));
                 case "block" -> blocks(targets, arg, colony);
+                case "boutique" -> {
+                    // A city vendor's shop with fake lines: one sold out, one too dear for the UiShot purse, a buy-back tab
+                    for (final String state : new String[] {"achat", "revente"})
+                    {
+                        targets.add(new Target("boutique-" + state, () -> fr.kodistan.interregne.client.cite.ShopScreen.openForUiShot(state.equals("revente"))));
+                    }
+                }
                 case "catalogue" -> catalogue(targets, arg);
                 case "style" -> targets.add(new Target("style", 60, () -> {
                     final BlockPos pos = Minecraft.getInstance().player.blockPosition();

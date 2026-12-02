@@ -74,12 +74,14 @@ public class InterregneMod
         fr.kodistan.interregne.war.WarSounds.register(modEventBus);
         fr.kodistan.interregne.routes.Routes.register(modEventBus);
         fr.kodistan.interregne.commerce.Commerce.register(modEventBus);
+        fr.kodistan.interregne.cite.shop.ShopEntities.register(modEventBus);
     }
 
     private void registerPayloads(final RegisterPayloadHandlersEvent event)
     {
         // One line per feature: each feature registers its own payloads, so features don't edit the same list
         final PayloadRegistrar registrar = event.registrar("1");
+        fr.kodistan.interregne.cite.shop.ShopService.register(registrar);
         fr.kodistan.interregne.commerce.CommerceNetwork.register(registrar);
         fr.kodistan.interregne.garrison.GarrisonNetwork.register(registrar);
         fr.kodistan.interregne.music.MusicNetwork.register(registrar);
