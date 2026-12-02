@@ -9,6 +9,7 @@ import fr.kodistan.interregne.client.ui.ParchmentScreen;
 import fr.kodistan.interregne.client.ui.ScrollGrid;
 import fr.kodistan.interregne.client.ui.Ui;
 import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.network.chat.Component;
@@ -56,6 +57,41 @@ public final class StyleScreen extends ParchmentScreen
         this.packs = StructurePacks.getPackMetas().stream().filter(CatalogueIndex::isStyle)
           .sorted(Comparator.comparing(StyleNames::name)).toList();
         this.selected = StructurePacks.getSelectedPack();
+        markSeen();
+    }
+
+    private static final String SEEN_FILE = "interregne-style-vu";
+
+    /**
+     * Whether the player has ever opened the gallery: the Style button shows a « nouveau » dot until then. Kept in a marker
+     * file of the game folder, so it survives restarts; any failure reads as « seen » rather than nagging forever.
+     */
+    static boolean seen()
+    {
+        try
+        {
+            return Files.exists(Minecraft.getInstance().gameDirectory.toPath().resolve(SEEN_FILE));
+        }
+        catch (final RuntimeException e)
+        {
+            return true;
+        }
+    }
+
+    private static void markSeen()
+    {
+        try
+        {
+            final Path marker = Minecraft.getInstance().gameDirectory.toPath().resolve(SEEN_FILE);
+            if (!Files.exists(marker))
+            {
+                Files.writeString(marker, "1");
+            }
+        }
+        catch (final Exception e)
+        {
+            // Nothing to remember it with: the dot stays, harmless
+        }
     }
 
     private int imageHeight()
@@ -132,13 +168,13 @@ public final class StyleScreen extends ParchmentScreen
     /**
      * The style's picture, cropped to fill the box without stretching.
      */
-    private void drawPicture(final GuiGraphics graphics, final StructurePackMeta pack, final int x, final int y, final int width, final int height)
+    static void drawPicture(final GuiGraphics graphics, final StructurePackMeta pack, final int x, final int y, final int width, final int height)
     {
         final Picture picture = picture(pack);
         if (picture == null)
         {
             graphics.fill(x, y, x + width, y + height, Palette.PAPER_DARK);
-            graphics.drawCenteredString(font, "?", x + width / 2, y + height / 2 - 4, Palette.MUTED);
+            graphics.drawCenteredString(Minecraft.getInstance().font, "?", x + width / 2, y + height / 2 - 4, Palette.MUTED);
             return;
         }
         final float boxRatio = (float) width / height;
@@ -159,7 +195,7 @@ public final class StyleScreen extends ParchmentScreen
     }
 
     @Nullable
-    private Picture picture(final StructurePackMeta pack)
+    private static Picture picture(final StructurePackMeta pack)
     {
         if (PICTURES.containsKey(pack.getName()))
         {
@@ -175,7 +211,7 @@ public final class StyleScreen extends ParchmentScreen
                 final ResourceLocation texture = ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID,
                   "style/" + pack.getName().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_.-]", "_"));
                 picture = new Picture(texture, image.getWidth(), image.getHeight());
-                minecraft.getTextureManager().register(texture, new DynamicTexture(image));
+                Minecraft.getInstance().getTextureManager().register(texture, new DynamicTexture(image));
             }
         }
         catch (final Exception e)
