@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.cite.centre;
 
 import fr.kodistan.interregne.cite.build.Brush;
+import fr.kodistan.interregne.cite.build.Devanture;
 import fr.kodistan.interregne.cite.build.Brush.RoofKind;
 import fr.kodistan.interregne.cite.build.Brush.Timber;
 import fr.kodistan.interregne.cite.build.Canvas;
@@ -322,7 +323,7 @@ public final class Banque implements CiteStructure
         {
             c.setIfAir(x, yg + 6, zp + 1, p.roof().slab().slab(false));
         }
-        Detail.accroche(c, mid - 1, yg + 4, zp, out, Detail.ENSEIGNE_PIECE);
+        Devanture.put(c, mid - 1, yg + 3, zp + out.getStepZ(), out, "banque");
         // Banners
         Detail.accroche(c, px0 + 1, yg + 3, zp, out, Detail.BANNIERE);
         Detail.accroche(c, px1 - 1, yg + 3, zp, out, Detail.BANNIERE);

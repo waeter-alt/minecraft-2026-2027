@@ -47,6 +47,7 @@ TEXTURES = kit_textures.all_textures()
 
 
 BB_TEXTURES = {b["tex"] for b in BLOCKS if b["bb"] and b["tex"]} | {b["tex"] + "_miroir" for b in BLOCKS if b["bb"] and b["kind"] == "mirror"}
+# Textures de base encore générées par kit_textures.py : les modèles Blockbench les importent telles quelles (kit_or, kit_armure, icônes d'enseignes...)
 
 
 def write_textures():
@@ -314,7 +315,7 @@ def write_lang():
 def write_doc():
     lines = ["# Kit de blocs de la cité impériale", "",
              "Blocs décoratifs et de construction de la cité, tous dans l'onglet créatif « Cité impériale ». Package Java : `fr.kodistan.interregne.cite.kit`.",
-             "Source de vérité : `art/cite-kit/kit_models.py` pour le catalogue ; les modèles et textures des blocs marqués « Blockbench » (toitures, façades, sol, mobilier urbain, volets, lanternes) sont faits dans Blockbench (`art/cite-kit/bbmodel/`), pas générés. Ne pas retoucher à la main les fichiers générés "
+             "Source de vérité : `art/cite-kit/kit_models.py` pour le catalogue ; les modèles 3D et les textures de **tous** les blocs sont faits dans Blockbench (sources `art/cite-kit/bbmodel/*.bbmodel`, scripts de construction `art/cite-kit/blockbench-scripts/`), jamais générés par script. Ne pas retoucher à la main les fichiers générés "
              "(`assets/interregne/blockstates|models|textures`, `data/interregne/loot_table/blocks`, `data/interregne/cite_kit/kit.json`).", "",
              "## Comment s'en servir dans un chantier de construction", "",
              "- Identifiant à utiliser dans le code : `interregne:<id>` (ou `KitBlocks.get(\"<id>\")` côté Java).",
@@ -327,10 +328,16 @@ def write_doc():
     names = {"non": "non", "facing": "orientable (facing)", "stairs": "orientable (facing, half, shape)", "dalle": "type bottom/top/double", "miroir": "propriété miroir", "axe": "propriété axis"}
     for b in BLOCKS:
         lines.append(f"| `{b['id']}` | {b['name']} | {b['role']} | {names[b['orient']]} |")
+    lines += ["", "## Devantures de boutique", "",
+              "Chaque boutique porte un grand panneau de devanture, un bloc `devanture_<métier>` modélisé dans Blockbench (une très grosse fiole pour l'apothicaire, une tête de cheval pour les écuries...). C'est la « publicité » de la boutique : il doit donner envie d'entrer.",
+              "- Le modèle dépasse volontairement de son bloc (limite du jeu : de -16 à 32) : environ 1,75 bloc de large et 2 de haut. Les cellules voisines (une de chaque côté, une au-dessus, une en dessous) doivent rester vides, et le mur auquel il s'accroche est juste derrière (`facing` = côté de la rue).",
+              "- Deux familles : suspendu (fiole, bouclier et épées, bague, grimoire, sac, pièce, cible : potence en fer forgé, chaînes ou corde) et sur console (enclume, chapeau de mage, tête de cheval, chope, marteau de commissaire-priseur, dés : planche et équerres de fer au pied de l'objet).",
+              "- Les poser par `Devanture.put(canvas, x, y, z, direction, \"<métier>\")` (package `cite.build`), jamais à la main : le test `ShopFrontSignsTest` vérifie que chaque boutique en a une, accrochée à un mur, avec la place autour.",
+              "- Métiers : " + ", ".join(sorted(b["id"][len("devanture_"):] for b in BLOCKS if b["id"].startswith("devanture_"))) + "."]
     lines += ["", "## Ajouter ou retoucher un bloc", "",
-              "1. Décrire le bloc dans `art/cite-kit/kit_models.py` (cubes en coordonnées 0 à 16, devant vers le nord) et, si besoin, sa texture dans `kit_textures.py`.",
-              "2. `python art/cite-kit/gen_kit.py` régénère textures, modèles, blockstates, loot, traductions, ce fichier et les sources `art/cite-kit/bbmodel/*.bbmodel` (ouvrables dans Blockbench en Java Block/Item).",
-              "3. `python art/cite-kit/gen_kit.py --preview` écrit `art/cite-kit/apercu.png` (planche de contrôle de tous les modèles).",
+              "1. Modéliser et peindre le bloc dans Blockbench (format Java Block/Item, devant vers le nord, dos contre le mur) : un script par bloc dans `art/cite-kit/blockbench-scripts/build*.js`, exécuté dans Blockbench par `KB.make(\"<id>\")`, qui exporte le modèle JSON, les textures `mat_*` et le `.bbmodel` source.",
+              "2. Déclarer le bloc (identifiant, nom, rôle, propriétés) dans `art/cite-kit/kit_models.py` ; ses hitbox sont écrites par le script Blockbench dans `bb_hitboxes.json`.",
+              "3. `python art/cite-kit/gen_kit.py` régénère blockstates, loot, traductions, catalogue et ce fichier. Il ne touche ni aux modèles ni aux textures des blocs.",
               "4. Le test `KitResourcesTest` vérifie que chaque bloc a blockstate, modèle, textures, loot et traduction.", ""]
     w(os.path.join(ROOT, "mod", "docs", "cite-imperiale-kit.md"), "\n".join(lines))
 

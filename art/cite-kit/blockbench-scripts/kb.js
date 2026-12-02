@@ -26,6 +26,7 @@ KB.start = function(id){
 KB.addTex = function(name, painter, w, h){
   var c = KB.canvas(w||16,h||16);
   painter(KB.P(c), c);
+  KB.lastCanvas = c;
   var t = new Texture({name:name+'.png', folder:'block', namespace:'interregne'});
   t.fromDataURL(c.toDataURL('image/png'));
   t.add(false);

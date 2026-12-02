@@ -60,6 +60,10 @@ L'écran de boutique (`ShopScreen`) gagne, pour les longues listes :
 
 `ShopCatalogTest` impose une catégorie à chaque ligne d'un catalogue de plus de 12 lignes.
 
+## Devantures
+
+Chaque boutique porte un panneau de devanture imposant, modélisé dans Blockbench, qui annonce son métier et donne envie d'entrer (comme les grandes enseignes d'une ville d'Ocarina of Time) : fiole géante pour l'apothicaire, tête de cheval pour les écuries, enclume et marteau pour la forge, bouclier et épées croisées pour l'armurier, bague au saphir pour le joaillier, grimoire ouvert pour l'enchanteur, chapeau pointu pour le mage, chope débordante pour la taverne, sac d'or pour le bazar, pièce de Couronne pour la banque, marteau de commissaire-priseur pour l'Hôtel des Ventes, dés pour le casino, cible criblée de flèches pour le stand de tir. Blocs `devanture_<métier>`, mode d'emploi dans `cite-imperiale-kit.md`. `ShopFrontSignsTest` vérifie que chaque bâtiment en a une, accrochée à un mur, avec la place autour.
+
 ## Tests
 
 - **JUnit** `ShopCatalogTest` : chaque catalogue se lit sans avertissement (les objets vanilla pour de vrai, les objets de mods contre `objets_du_pack.txt`), aucun prix nul, les plats portent leurs effets, les livres leur enchantement, les potions leur potion.

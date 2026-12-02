@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.cite.sud;
 
 import fr.kodistan.interregne.cite.build.Brush;
+import fr.kodistan.interregne.cite.build.Devanture;
 import fr.kodistan.interregne.cite.build.Brush.RoofKind;
 import fr.kodistan.interregne.cite.build.Canvas;
 import fr.kodistan.interregne.cite.build.CiteStructure;
@@ -237,8 +238,7 @@ public final class Enchanteur implements CiteStructure
         Brush.door(c, 7, yg + 1, TZ1, Direction.SOUTH, p.door(), false);
         c.set(6, yg + 3, TZ1, Bati.stairs(Blocks.STONE_BRICK_STAIRS, Direction.WEST, true));
         c.set(7, yg + 3, TZ1, Bati.stairs(Blocks.STONE_BRICK_STAIRS, Direction.EAST, true));
-        Bati.sign(c, 5, yg + 3, TZ1 + 1, Direction.SOUTH, "enseigne_livre", Blocks.SPRUCE_WALL_SIGN);
-        Bati.sign(c, 8, yg + 3, TZ1 + 1, Direction.SOUTH, "enseigne_etoile", Blocks.SPRUCE_WALL_SIGN);
+        Devanture.put(c, 7, yg + 5, TZ1 + 1, Direction.SOUTH, "enchanteur");
         // The great eye: a rosette of coloured glass with a golden heart, high on the tower
         final int ey = f2 + 3;
         final Block[][] eye = {

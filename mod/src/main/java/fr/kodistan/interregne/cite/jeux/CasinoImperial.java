@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.cite.jeux;
 
 import fr.kodistan.interregne.cite.build.Brush;
+import fr.kodistan.interregne.cite.build.Devanture;
 import fr.kodistan.interregne.cite.build.Brush.RoofKind;
 import fr.kodistan.interregne.cite.build.Brush.Timber;
 import fr.kodistan.interregne.cite.build.Canvas;
@@ -563,9 +564,10 @@ public final class CasinoImperial implements CiteStructure
         c.set(cx, tip - 2, cz, Palettes.ARDOISE.full().get());
         c.set(cx, tip, cz, Mat.kit("girouette", Blocks.LIGHTNING_ROD).get());
         // Signs, banners and lanterns on the hall's front wall beside the rotunda
+        Devanture.put(c, cx - 4, g + 4, zf + 1, Direction.SOUTH, "casino");
+        c.set(cx + 4, g + 4, zf + 1, Deco.ENSEIGNE_DE.facing(Direction.SOUTH));
         for (final int dx : new int[] {-1, 1})
         {
-            c.set(cx + dx * 4, g + 4, zf + 1, Deco.ENSEIGNE_DE.facing(Direction.SOUTH));
             c.set(Math.max(hx0, Math.min(hx1, cx + dx * 6)), g + 4, zf + 1, Deco.BANNIERE.facing(Direction.SOUTH));
         }
     }

@@ -648,7 +648,7 @@
           9,
           3,
           15,
-          12,
+          13,
           13
         ]
       ]
@@ -754,6 +754,266 @@
       ]
     },
     {
+      "id": "devanture_apothicaire",
+      "kind": "facing",
+      "name": "Devanture : apothicaire",
+      "role": "Panneau de devanture de la boutique « apothicaire » : une fiole verte géante suspendue par une corde, étiquette à croix rouge. Dos contre le mur, tourne vers la rue ; se pose au-dessus de la porte",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "wood",
+      "boxes": [
+        [
+          2,
+          0,
+          2,
+          14,
+          16,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "devanture_forgeron",
+      "kind": "facing",
+      "name": "Devanture : forgeron",
+      "role": "Panneau de devanture de la boutique « forgeron » : une enclume géante sur une console, avec son marteau et une barre incandescente. Dos contre le mur, tourne vers la rue ; se pose au-dessus de la porte",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "wood",
+      "boxes": [
+        [
+          0,
+          0,
+          1,
+          16,
+          16,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "devanture_armurier",
+      "kind": "facing",
+      "name": "Devanture : armurier",
+      "role": "Panneau de devanture de la boutique « armurier » : un grand bouclier rouge et or devant deux épées croisées, suspendu à une traverse. Dos contre le mur, tourne vers la rue ; se pose au-dessus de la porte",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "wood",
+      "boxes": [
+        [
+          2,
+          0,
+          2,
+          14,
+          16,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "devanture_joaillier",
+      "kind": "facing",
+      "name": "Devanture : joaillier",
+      "role": "Panneau de devanture de la boutique « joaillier » : une bague d'or géante sertie d'un saphir taillé. Dos contre le mur, tourne vers la rue ; se pose au-dessus de la porte",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "wood",
+      "boxes": [
+        [
+          2,
+          0,
+          2,
+          14,
+          16,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "devanture_enchanteur",
+      "kind": "facing",
+      "name": "Devanture : enchanteur",
+      "role": "Panneau de devanture de la boutique « enchanteur » : un grimoire ouvert géant surmonté d'une étoile d'or, suspendu à une traverse. Dos contre le mur, tourne vers la rue ; se pose au-dessus de la porte",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "wood",
+      "boxes": [
+        [
+          2,
+          0,
+          2,
+          14,
+          16,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "devanture_mage",
+      "kind": "facing",
+      "name": "Devanture : mage",
+      "role": "Panneau de devanture de la boutique « mage » : un chapeau de mage géant, pointu et étoilé, posé sur une console. Dos contre le mur, tourne vers la rue ; se pose au-dessus de la porte",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "wood",
+      "boxes": [
+        [
+          0,
+          0,
+          1,
+          16,
+          16,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "devanture_ecuries",
+      "kind": "facing",
+      "name": "Devanture : écuries",
+      "role": "Panneau de devanture de la boutique « écuries » : une tête de cheval sculptée, bridée, sur une console. Dos contre le mur, tourne vers la rue ; se pose au-dessus de la porte",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "wood",
+      "boxes": [
+        [
+          0,
+          0,
+          1,
+          16,
+          16,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "devanture_taverne",
+      "kind": "facing",
+      "name": "Devanture : taverne",
+      "role": "Panneau de devanture de la boutique « taverne » : une chope de bière géante à la mousse débordante, sur une console. Dos contre le mur, tourne vers la rue ; se pose au-dessus de la porte",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "wood",
+      "boxes": [
+        [
+          0,
+          0,
+          1,
+          16,
+          16,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "devanture_bazar",
+      "kind": "facing",
+      "name": "Devanture : bazar",
+      "role": "Panneau de devanture de la boutique « bazar » : un sac de toile bourré de pièces d'or, suspendu par sa corde. Dos contre le mur, tourne vers la rue ; se pose au-dessus de la porte",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "wood",
+      "boxes": [
+        [
+          2,
+          0,
+          2,
+          14,
+          16,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "devanture_banque",
+      "kind": "facing",
+      "name": "Devanture : banque",
+      "role": "Panneau de devanture de la boutique « banque » : une pièce de Couronne géante, couronne d'or au sommet, suspendue à sa chaîne. Dos contre le mur, tourne vers la rue ; se pose au-dessus de la porte",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "wood",
+      "boxes": [
+        [
+          2,
+          0,
+          2,
+          14,
+          16,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "devanture_hotel_des_ventes",
+      "kind": "facing",
+      "name": "Devanture : Hôtel des Ventes",
+      "role": "Panneau de devanture de la boutique « Hôtel des Ventes » : un marteau de commissaire-priseur géant sur son billot, sur une console. Dos contre le mur, tourne vers la rue ; se pose au-dessus de la porte",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "wood",
+      "boxes": [
+        [
+          0,
+          0,
+          1,
+          16,
+          16,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "devanture_casino",
+      "kind": "facing",
+      "name": "Devanture : casino",
+      "role": "Panneau de devanture de la boutique « casino » : deux dés géants, des cartes et des jetons, sur une console. Dos contre le mur, tourne vers la rue ; se pose au-dessus de la porte",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "wood",
+      "boxes": [
+        [
+          0,
+          0,
+          1,
+          16,
+          16,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "devanture_stand_de_tir",
+      "kind": "facing",
+      "name": "Devanture : stand de tir",
+      "role": "Panneau de devanture de la boutique « stand de tir » : une cible géante criblée de flèches, suspendue à une traverse. Dos contre le mur, tourne vers la rue ; se pose au-dessus de la porte",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "wood",
+      "boxes": [
+        [
+          2,
+          0,
+          2,
+          14,
+          16,
+          16
+        ]
+      ]
+    },
+    {
       "id": "enseigne_enclume",
       "kind": "facing",
       "name": "Enseigne : forgeron",
@@ -765,10 +1025,10 @@
       "boxes": [
         [
           7,
-          3,
+          0,
           3,
           9,
-          15.5,
+          15.8,
           16
         ]
       ]
@@ -785,10 +1045,10 @@
       "boxes": [
         [
           7,
-          3,
+          0,
           3,
           9,
-          15.5,
+          15.8,
           16
         ]
       ]
@@ -805,10 +1065,10 @@
       "boxes": [
         [
           7,
-          3,
+          0,
           3,
           9,
-          15.5,
+          15.8,
           16
         ]
       ]
@@ -825,10 +1085,10 @@
       "boxes": [
         [
           7,
-          3,
+          0,
           3,
           9,
-          15.5,
+          15.8,
           16
         ]
       ]
@@ -845,10 +1105,10 @@
       "boxes": [
         [
           7,
-          3,
+          0,
           3,
           9,
-          15.5,
+          15.8,
           16
         ]
       ]
@@ -865,10 +1125,10 @@
       "boxes": [
         [
           7,
-          3,
+          0,
           3,
           9,
-          15.5,
+          15.8,
           16
         ]
       ]
@@ -885,10 +1145,10 @@
       "boxes": [
         [
           7,
-          3,
+          0,
           3,
           9,
-          15.5,
+          15.8,
           16
         ]
       ]
@@ -905,10 +1165,10 @@
       "boxes": [
         [
           7,
-          3,
+          0,
           3,
           9,
-          15.5,
+          15.8,
           16
         ]
       ]
@@ -925,10 +1185,10 @@
       "boxes": [
         [
           7,
-          3,
+          0,
           3,
           9,
-          15.5,
+          15.8,
           16
         ]
       ]
@@ -945,10 +1205,10 @@
       "boxes": [
         [
           7,
-          3,
+          0,
           3,
           9,
-          15.5,
+          15.8,
           16
         ]
       ]
@@ -965,10 +1225,10 @@
       "boxes": [
         [
           7,
-          3,
+          0,
           3,
           9,
-          15.5,
+          15.8,
           16
         ]
       ]
@@ -985,10 +1245,10 @@
       "boxes": [
         [
           7,
-          3,
+          0,
           3,
           9,
-          15.5,
+          15.8,
           16
         ]
       ]
@@ -1005,10 +1265,10 @@
       "boxes": [
         [
           7,
-          3,
+          0,
           3,
           9,
-          15.5,
+          15.8,
           16
         ]
       ]
@@ -1076,7 +1336,7 @@
           0,
           6,
           10,
-          15,
+          16,
           10
         ]
       ]
@@ -1092,12 +1352,12 @@
       "sound": "wood",
       "boxes": [
         [
-          1,
+          1.5,
           0,
-          5,
-          15,
+          4,
+          14.5,
           16,
-          11
+          13
         ]
       ]
     },
@@ -1112,10 +1372,10 @@
       "sound": "metal",
       "boxes": [
         [
-          2,
+          1.5,
           0,
           3,
-          14,
+          14.5,
           16,
           13
         ]
@@ -1132,12 +1392,12 @@
       "sound": "glass",
       "boxes": [
         [
-          3,
+          2.5,
           0,
-          3,
-          13,
+          2.5,
+          13.5,
           16,
-          13
+          13.5
         ]
       ]
     },
@@ -1173,11 +1433,11 @@
       "boxes": [
         [
           2,
-          5,
-          4,
+          2.5,
+          3.5,
           14,
-          11,
-          12
+          9.5,
+          12.5
         ]
       ]
     },
@@ -1192,12 +1452,12 @@
       "sound": "metal",
       "boxes": [
         [
-          2,
+          1.5,
           0,
           1,
-          15,
           16,
-          13
+          16,
+          13.5
         ]
       ]
     },
@@ -1216,7 +1476,7 @@
           0,
           0,
           16,
-          14,
+          15,
           16
         ]
       ]
@@ -1253,7 +1513,7 @@
       "boxes": [
         [
           2,
-          5,
+          4.5,
           2,
           14,
           16,
@@ -1285,7 +1545,7 @@
           12,
           15,
           11,
-          13.5
+          13.6
         ]
       ]
     },

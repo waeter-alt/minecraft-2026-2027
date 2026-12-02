@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.cite.centre;
 
 import fr.kodistan.interregne.cite.build.Brush;
+import fr.kodistan.interregne.cite.build.Devanture;
 import fr.kodistan.interregne.cite.build.Brush.RoofKind;
 import fr.kodistan.interregne.cite.build.Brush.Timber;
 import fr.kodistan.interregne.cite.build.Canvas;
@@ -202,8 +203,7 @@ public final class Casino implements CiteStructure
         c.set(mid - 1, yg + 6, zq + 2, Blocks.DARK_OAK_PLANKS.defaultBlockState());
         Brush.hangingLantern(c, mid, yg + 5, zq + 2);
         // Sign of the dice above the marquee, banners on the pavilion, a balcony on the first floor
-        Detail.accroche(c, mid - 1, yg + 8, zq, out, Detail.ENSEIGNE_DE);
-        Detail.accroche(c, mid, yg + 8, zq, out, Detail.ENSEIGNE_DE);
+        Devanture.put(c, mid - 1, yg + 8, zq + out.getStepZ(), out, "casino");
         Detail.accroche(c, mid - 4, yg + 3, zq, out, Detail.BANNIERE);
         Detail.accroche(c, mid + 3, yg + 3, zq, out, Detail.BANNIERE);
     }

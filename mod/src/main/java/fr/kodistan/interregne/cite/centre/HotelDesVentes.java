@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.cite.centre;
 
 import fr.kodistan.interregne.cite.build.Brush;
+import fr.kodistan.interregne.cite.build.Devanture;
 import fr.kodistan.interregne.cite.build.Brush.RoofKind;
 import fr.kodistan.interregne.cite.build.Brush.Timber;
 import fr.kodistan.interregne.cite.build.Canvas;
@@ -353,7 +354,7 @@ public final class HotelDesVentes implements CiteStructure
         Brush.wallLantern(c, mid + 2, yg + 2, zf, Direction.SOUTH, p);
         Detail.accroche(c, mid - 4, yg + 4, zf, Direction.SOUTH, Detail.BANNIERE);
         Detail.accroche(c, mid + 3, yg + 4, zf, Direction.SOUTH, Detail.BANNIERE);
-        Detail.accroche(c, mid - 1, yg + 5, zf, Direction.SOUTH, Detail.ENSEIGNE_SAC);
+        Devanture.put(c, mid - 1, yg + 5, zf + 1, Direction.SOUTH, "hotel_des_ventes");
     }
 
     private static void interieur(final Canvas c, final Site site, final int x0, final int x1, final int zb, final int zf, final int mid, final int[] floorY,

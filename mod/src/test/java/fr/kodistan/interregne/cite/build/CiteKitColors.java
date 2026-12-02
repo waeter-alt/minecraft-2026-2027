@@ -52,6 +52,25 @@ final class CiteKitColors
         {
             return 0x8D8A82;
         }
+        if (n.startsWith("devanture_"))
+        {
+            // The big shop-front signs, each in the main colour of its model, so they stand out in the pictures
+            return switch (n.substring("devanture_".length()))
+            {
+                case "apothicaire" -> 0x38C060;
+                case "forgeron" -> 0x3C4048;
+                case "armurier" -> 0xB02830;
+                case "joaillier" -> 0x2C6AD8;
+                case "enchanteur" -> 0x2C4C9C;
+                case "mage" -> 0x4A2C8C;
+                case "ecuries" -> 0x9C5A2C;
+                case "taverne" -> 0xE8A028;
+                case "bazar" -> 0xC8A468;
+                case "banque", "hotel_des_ventes" -> 0xE8B83C;
+                case "casino" -> 0xF4EFE0;
+                default -> 0x7A4C28;
+            };
+        }
         if (n.startsWith("lanterne") || n.startsWith("girouette") || n.startsWith("enseigne"))
         {
             return 0xE0B040;

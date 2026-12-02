@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.cite.jeux;
 
 import fr.kodistan.interregne.cite.build.Brush;
+import fr.kodistan.interregne.cite.build.Devanture;
 import fr.kodistan.interregne.cite.build.Brush.RoofKind;
 import fr.kodistan.interregne.cite.build.Brush.Timber;
 import fr.kodistan.interregne.cite.build.Canvas;
@@ -308,7 +309,7 @@ public final class StandDeTir implements CiteStructure
         }
 
         // The sign over the south door and the west one
-        c.set(X0 + 2, g + 4, Z1 + 1, Deco.ENSEIGNE_CIBLE.facing(Direction.SOUTH));
+        Devanture.put(c, X0 + 2, g + 5, Z1 + 1, Direction.SOUTH, "stand_de_tir");
         c.set(X0 - 1, g + 4, Z0 + 3, Deco.ENSEIGNE_CIBLE.facing(Direction.WEST));
 
         // Roof: ridge along the lane's cross axis, the east slope passing over the pergola's front beam

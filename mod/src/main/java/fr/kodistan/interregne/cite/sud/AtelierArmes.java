@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.cite.sud;
 
 import fr.kodistan.interregne.cite.build.Brush;
+import fr.kodistan.interregne.cite.build.Devanture;
 import fr.kodistan.interregne.cite.build.Brush.RoofKind;
 import fr.kodistan.interregne.cite.build.Brush.Timber;
 import fr.kodistan.interregne.cite.build.Canvas;
@@ -83,6 +84,8 @@ public final class AtelierArmes implements CiteStructure
         Brush.door(c, 11, yg + 1, ZF, Direction.SOUTH, p.door(), false);
         c.set(10, yg + 3, ZF, st(Blocks.STONE_BRICKS));
         c.set(11, yg + 3, ZF, st(Blocks.STONE_BRICKS));
+        // The armourer's shield and crossed swords over the door, under the arcade
+        Devanture.put(c, 11, yg + 3, ZF + 1, Direction.SOUTH, "armurier");
         for (final int x : new int[] {4, 7, 14, 17})
         {
             Brush.window(c, x, yg + 2, ZF, 2, 2, Direction.SOUTH, p, true, false);

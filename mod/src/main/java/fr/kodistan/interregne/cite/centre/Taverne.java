@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.cite.centre;
 
 import fr.kodistan.interregne.cite.build.Brush;
+import fr.kodistan.interregne.cite.build.Devanture;
 import fr.kodistan.interregne.cite.build.Brush.RoofKind;
 import fr.kodistan.interregne.cite.build.Brush.Timber;
 import fr.kodistan.interregne.cite.build.Canvas;
@@ -157,7 +158,7 @@ public final class Taverne implements CiteStructure
         }
         Brush.wallLantern(c, mid - 3, yg + 2, zq, out, p);
         Brush.wallLantern(c, mid + 2, yg + 2, zq, out, p);
-        Detail.accroche(c, mid - 3, yg + 4, zq, out, Detail.ENSEIGNE_CHOPE);
+        Devanture.put(c, mid - 5, yg + 4, zq + out.getStepZ(), out, "taverne");
         // Two balconies, each with the door of the room behind it
         for (int i = 1; i <= 2; i++)
         {

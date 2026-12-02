@@ -1,7 +1,7 @@
 # Kit de blocs de la cité impériale
 
 Blocs décoratifs et de construction de la cité, tous dans l'onglet créatif « Cité impériale ». Package Java : `fr.kodistan.interregne.cite.kit`.
-Source de vérité : `art/cite-kit/kit_models.py` pour le catalogue ; les modèles et textures des blocs marqués « Blockbench » (toitures, façades, sol, mobilier urbain, volets, lanternes) sont faits dans Blockbench (`art/cite-kit/bbmodel/`), pas générés. Ne pas retoucher à la main les fichiers générés (`assets/interregne/blockstates|models|textures`, `data/interregne/loot_table/blocks`, `data/interregne/cite_kit/kit.json`).
+Source de vérité : `art/cite-kit/kit_models.py` pour le catalogue ; les modèles 3D et les textures de **tous** les blocs sont faits dans Blockbench (sources `art/cite-kit/bbmodel/*.bbmodel`, scripts de construction `art/cite-kit/blockbench-scripts/`), jamais générés par script. Ne pas retoucher à la main les fichiers générés (`assets/interregne/blockstates|models|textures`, `data/interregne/loot_table/blocks`, `data/interregne/cite_kit/kit.json`).
 
 ## Comment s'en servir dans un chantier de construction
 
@@ -62,6 +62,19 @@ Source de vérité : `art/cite-kit/kit_models.py` pour le catalogue ; les modèl
 | `caisse_marchandises_tissus` | Caisse de tissus | Caisse de marchandises pour garnir les étals et les quais | non |
 | `caisse_marchandises_legumes` | Caisse de légumes | Caisse de marchandises pour garnir les étals et les quais | non |
 | `tonneau_couche` | Tonneau couché | Tonneau posé sur le flanc (axe est-ouest quand il regarde le nord) | orientable (facing) |
+| `devanture_apothicaire` | Devanture : apothicaire | Panneau de devanture de la boutique « apothicaire » : une fiole verte géante suspendue par une corde, étiquette à croix rouge. Dos contre le mur, tourne vers la rue ; se pose au-dessus de la porte | orientable (facing) |
+| `devanture_forgeron` | Devanture : forgeron | Panneau de devanture de la boutique « forgeron » : une enclume géante sur une console, avec son marteau et une barre incandescente. Dos contre le mur, tourne vers la rue ; se pose au-dessus de la porte | orientable (facing) |
+| `devanture_armurier` | Devanture : armurier | Panneau de devanture de la boutique « armurier » : un grand bouclier rouge et or devant deux épées croisées, suspendu à une traverse. Dos contre le mur, tourne vers la rue ; se pose au-dessus de la porte | orientable (facing) |
+| `devanture_joaillier` | Devanture : joaillier | Panneau de devanture de la boutique « joaillier » : une bague d'or géante sertie d'un saphir taillé. Dos contre le mur, tourne vers la rue ; se pose au-dessus de la porte | orientable (facing) |
+| `devanture_enchanteur` | Devanture : enchanteur | Panneau de devanture de la boutique « enchanteur » : un grimoire ouvert géant surmonté d'une étoile d'or, suspendu à une traverse. Dos contre le mur, tourne vers la rue ; se pose au-dessus de la porte | orientable (facing) |
+| `devanture_mage` | Devanture : mage | Panneau de devanture de la boutique « mage » : un chapeau de mage géant, pointu et étoilé, posé sur une console. Dos contre le mur, tourne vers la rue ; se pose au-dessus de la porte | orientable (facing) |
+| `devanture_ecuries` | Devanture : écuries | Panneau de devanture de la boutique « écuries » : une tête de cheval sculptée, bridée, sur une console. Dos contre le mur, tourne vers la rue ; se pose au-dessus de la porte | orientable (facing) |
+| `devanture_taverne` | Devanture : taverne | Panneau de devanture de la boutique « taverne » : une chope de bière géante à la mousse débordante, sur une console. Dos contre le mur, tourne vers la rue ; se pose au-dessus de la porte | orientable (facing) |
+| `devanture_bazar` | Devanture : bazar | Panneau de devanture de la boutique « bazar » : un sac de toile bourré de pièces d'or, suspendu par sa corde. Dos contre le mur, tourne vers la rue ; se pose au-dessus de la porte | orientable (facing) |
+| `devanture_banque` | Devanture : banque | Panneau de devanture de la boutique « banque » : une pièce de Couronne géante, couronne d'or au sommet, suspendue à sa chaîne. Dos contre le mur, tourne vers la rue ; se pose au-dessus de la porte | orientable (facing) |
+| `devanture_hotel_des_ventes` | Devanture : Hôtel des Ventes | Panneau de devanture de la boutique « Hôtel des Ventes » : un marteau de commissaire-priseur géant sur son billot, sur une console. Dos contre le mur, tourne vers la rue ; se pose au-dessus de la porte | orientable (facing) |
+| `devanture_casino` | Devanture : casino | Panneau de devanture de la boutique « casino » : deux dés géants, des cartes et des jetons, sur une console. Dos contre le mur, tourne vers la rue ; se pose au-dessus de la porte | orientable (facing) |
+| `devanture_stand_de_tir` | Devanture : stand de tir | Panneau de devanture de la boutique « stand de tir » : une cible géante criblée de flèches, suspendue à une traverse. Dos contre le mur, tourne vers la rue ; se pose au-dessus de la porte | orientable (facing) |
 | `enseigne_enclume` | Enseigne : forgeron | Enseigne suspendue du métier « forgeron » (dos contre le mur, tourne vers l'extérieur) | orientable (facing) |
 | `enseigne_fiole` | Enseigne : apothicaire | Enseigne suspendue du métier « apothicaire » (dos contre le mur, tourne vers l'extérieur) | orientable (facing) |
 | `enseigne_gemme` | Enseigne : joaillier | Enseigne suspendue du métier « joaillier » (dos contre le mur, tourne vers l'extérieur) | orientable (facing) |
@@ -90,9 +103,17 @@ Source de vérité : `art/cite-kit/kit_models.py` pour le catalogue ; les modèl
 | `pas_de_tir` | Pas de tir | Planche de tir du stand d'archerie : la ligne dorée regarde les cibles (le devant regarde la direction du bloc) | orientable (facing) |
 | `tableau_scores` | Tableau des scores | Tableau de parchemin des meilleurs tireurs (dos contre le mur, le devant regarde la direction du bloc) | orientable (facing) |
 
+## Devantures de boutique
+
+Chaque boutique porte un grand panneau de devanture, un bloc `devanture_<métier>` modélisé dans Blockbench (une très grosse fiole pour l'apothicaire, une tête de cheval pour les écuries...). C'est la « publicité » de la boutique : il doit donner envie d'entrer.
+- Le modèle dépasse volontairement de son bloc (limite du jeu : de -16 à 32) : environ 1,75 bloc de large et 2 de haut. Les cellules voisines (une de chaque côté, une au-dessus, une en dessous) doivent rester vides, et le mur auquel il s'accroche est juste derrière (`facing` = côté de la rue).
+- Deux familles : suspendu (fiole, bouclier et épées, bague, grimoire, sac, pièce, cible : potence en fer forgé, chaînes ou corde) et sur console (enclume, chapeau de mage, tête de cheval, chope, marteau de commissaire-priseur, dés : planche et équerres de fer au pied de l'objet).
+- Les poser par `Devanture.put(canvas, x, y, z, direction, "<métier>")` (package `cite.build`), jamais à la main : le test `ShopFrontSignsTest` vérifie que chaque boutique en a une, accrochée à un mur, avec la place autour.
+- Métiers : apothicaire, armurier, banque, bazar, casino, ecuries, enchanteur, forgeron, hotel_des_ventes, joaillier, mage, stand_de_tir, taverne.
+
 ## Ajouter ou retoucher un bloc
 
-1. Décrire le bloc dans `art/cite-kit/kit_models.py` (cubes en coordonnées 0 à 16, devant vers le nord) et, si besoin, sa texture dans `kit_textures.py`.
-2. `python art/cite-kit/gen_kit.py` régénère textures, modèles, blockstates, loot, traductions, ce fichier et les sources `art/cite-kit/bbmodel/*.bbmodel` (ouvrables dans Blockbench en Java Block/Item).
-3. `python art/cite-kit/gen_kit.py --preview` écrit `art/cite-kit/apercu.png` (planche de contrôle de tous les modèles).
+1. Modéliser et peindre le bloc dans Blockbench (format Java Block/Item, devant vers le nord, dos contre le mur) : un script par bloc dans `art/cite-kit/blockbench-scripts/build*.js`, exécuté dans Blockbench par `KB.make("<id>")`, qui exporte le modèle JSON, les textures `mat_*` et le `.bbmodel` source.
+2. Déclarer le bloc (identifiant, nom, rôle, propriétés) dans `art/cite-kit/kit_models.py` ; ses hitbox sont écrites par le script Blockbench dans `bb_hitboxes.json`.
+3. `python art/cite-kit/gen_kit.py` régénère blockstates, loot, traductions, catalogue et ce fichier. Il ne touche ni aux modèles ni aux textures des blocs.
 4. Le test `KitResourcesTest` vérifie que chaque bloc a blockstate, modèle, textures, loot et traduction.
