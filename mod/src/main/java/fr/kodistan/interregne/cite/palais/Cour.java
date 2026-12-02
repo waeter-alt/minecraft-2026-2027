@@ -24,6 +24,16 @@ final class Cour
 
     static void pave(final PalaisBuild b)
     {
+        // The whole plot is paved first: what no wall or garden claims is a terrace
+        for (int x = 0; x < PalaisBuild.W; x++)
+        {
+            for (int z = 0; z < PalaisBuild.D; z++)
+            {
+                b.c.set(x, b.g, z, Brush.noise(b.seed, x, 1, z) < 0.1 ? Pen.PAVE_B.get() : Pen.PAVE_PLACE.get());
+            }
+        }
+        rear(b, 0, 27);
+        rear(b, 72, 99);
         for (int x = X0; x <= X1; x++)
         {
             for (int z = Z0; z <= Z1; z++)
@@ -53,9 +63,37 @@ final class Cour
         }
     }
 
+    /** The strip behind a wing: lawn, flowers, a hedge on the wing's side, two orange trees, a bench and a lamp. */
+    private static void rear(final PalaisBuild b, final int x0, final int x1)
+    {
+        for (int x = x0; x <= x1; x++)
+        {
+            for (int z = 0; z <= 10; z++)
+            {
+                b.c.set(x, b.g, z, Blocks.GRASS_BLOCK.defaultBlockState());
+                final double n = Brush.noise(b.seed, x, 2, z);
+                if (n < 0.18)
+                {
+                    b.c.set(x, b.g + 1, z, Brush.flower(b.seed, x, 2, z));
+                }
+            }
+        }
+        for (int x = x0; x <= x1; x++)
+        {
+            Decor.hedge(b.p, x, b.g, 10, 1);
+        }
+        final int mid = (x0 + x1) / 2;
+        Decor.planted(b.p, b.seed, mid - 8, b.g, 4, Decor.Tree.ORANGER);
+        Decor.planted(b.p, b.seed, mid + 8, b.g, 4, Decor.Tree.CERISIER);
+        Decor.bench(b.p, mid, b.g, 7, Direction.NORTH);
+        b.p.set(mid - 3, b.g + 1, 7, Pen.LAMPE.get());
+        b.p.set(mid + 3, b.g + 1, 7, Pen.LAMPE.get());
+    }
+
     static void build(final PalaisBuild b)
     {
         gateArch(b);
+        gateArcades(b);
         gateDeck(b);
         portico(b);
         fountains(b);
@@ -118,6 +156,36 @@ final class Cour
         b.c.set(50, b.g + 11, 59, Pen.BANNIERE.facing(Direction.SOUTH));
         b.c.set(49, b.g + 9, 58, Pen.GOLD.get());
         b.c.set(50, b.g + 9, 58, Pen.GOLD.get());
+    }
+
+    /** Blind arcades between the gate wall's pilasters: a niche with a hanging lantern, a banner on its back wall, flowers at its foot. */
+    private static void gateArcades(final PalaisBuild b)
+    {
+        for (final int x0 : new int[] {30, 39, 57, 66})
+        {
+            for (int x = x0; x <= x0 + 3; x++)
+            {
+                final int top = x == x0 || x == x0 + 3 ? b.g + 7 : b.g + 8;
+                b.p.air(x, b.g + 2, 58, x, top, 58);
+            }
+            for (int x = x0 - 1; x <= x0 + 4; x++)
+            {
+                for (int y = b.g + 2; y <= b.g + 9; y++)
+                {
+                    final boolean opening = x >= x0 && x <= x0 + 3 && y <= (x == x0 || x == x0 + 3 ? b.g + 7 : b.g + 8);
+                    if (!opening && !b.c.get(x, y, 58).isAir() && (x == x0 - 1 || x == x0 + 4 || y >= b.g + 8 || y == b.g + 9))
+                    {
+                        b.c.set(x, y, 58, Pen.TRIM.get());
+                    }
+                }
+            }
+            b.c.set(x0 + 1, b.g + 5, 58, Pen.BANNIERE.facing(Direction.SOUTH));
+            b.c.set(x0 + 2, b.g + 5, 58, Pen.BANNIERE.facing(Direction.SOUTH));
+            b.c.set(x0 + 1, b.g + 2, 58, Palettes.JARDINIERE.facing(Direction.SOUTH));
+            b.c.set(x0 + 2, b.g + 2, 58, Palettes.JARDINIERE.facing(Direction.SOUTH));
+            b.p.chandelier(x0 + 1, b.g + 8, 58, 1);
+            b.c.set(x0 + 2, b.g + 8, 58, Pen.AIR);
+        }
     }
 
     private static void gateDeck(final PalaisBuild b)

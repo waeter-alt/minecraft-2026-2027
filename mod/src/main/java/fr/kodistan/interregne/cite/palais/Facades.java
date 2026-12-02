@@ -128,7 +128,6 @@ final class Facades
         {
             for (int z = m.z0() + 1; z < m.z1(); z++)
             {
-                final boolean edge = (m == b.gate ? false : z == m.z0() + 1 || z == m.z1() - 1) && false;
                 b.c.set(x, m.top(), z, Pen.PAVE_PLACE.get());
             }
         }
@@ -148,6 +147,115 @@ final class Facades
             b.c.set(x, top + 1, b.keep.z0() + 16, Pen.GOLD.get());
             b.c.set(x, top + 2, b.keep.z0() + 16, Pen.GIROUETTE.get());
         }
+    }
+
+    /**
+     * Dormers, chimneys and gable windows: the roofs' relief. A dormer is a small box on the slope, three wide and three
+     * climbing, with a window in its front and a flat-topped gable roof; (fx, fz) is its front column, {@code up} the way the
+     * slope climbs, {@code hf} the height of the roof there.
+     */
+    static void roofDetails(final PalaisBuild b)
+    {
+        final int base = b.f2 + 1;
+        for (final int z : new int[] {27, 34, 41})
+        {
+            dormer(b, 3, z, Direction.EAST, base + 3);
+            dormer(b, 20, z, Direction.WEST, base + 3);
+            dormer(b, 79, z, Direction.EAST, base + 3);
+            dormer(b, 96, z, Direction.WEST, base + 3);
+        }
+        final int kb = b.f3 + 1;
+        for (final int x : new int[] {42, 57})
+        {
+            dormer(b, x, 36, Direction.NORTH, kb + 3);
+            dormer(b, x, 5, Direction.SOUTH, kb + 3);
+        }
+        for (final int z : new int[] {14, 27})
+        {
+            dormer(b, 37, z, Direction.EAST, kb + 3);
+            dormer(b, 62, z, Direction.WEST, kb + 3);
+        }
+        // Chimneys on the wings' ridges and on the keep's, smoking
+        for (final int z : new int[] {25, 38, 50})
+        {
+            chimney(b, 11, z, base + 10);
+            chimney(b, 88, z, base + 10);
+        }
+        chimney(b, 49, 21, b.f3 + 15);
+        chimney(b, 50, 18, b.f3 + 15);
+        // Gable windows: a small frame of glass in each wing's gable end, above the tower's shoulder
+        for (final int x : new int[] {17, 80})
+        {
+            for (final int z : new int[] {12, 57})
+            {
+                for (int dx = 0; dx <= 1; dx++)
+                {
+                    for (int dy = 0; dy <= 2; dy++)
+                    {
+                        if (!b.c.get(x + dx, base + 2 + dy, z).isAir())
+                        {
+                            b.c.set(x + dx, base + 2 + dy, z, Palettes.VITRE.get());
+                        }
+                    }
+                    b.c.setIfAir(x + dx, base + 5, z, Pen.TRIM.get());
+                }
+            }
+        }
+    }
+
+    private static void chimney(final PalaisBuild b, final int x, final int z, final int y0)
+    {
+        for (int y = y0; y <= y0 + 5; y++)
+        {
+            b.c.set(x, y, z, Palettes.PIERRE_NOBLE.chimney().get());
+        }
+        b.c.set(x, y0 + 6, z, Blocks.CAMPFIRE.defaultBlockState().setValue(net.minecraft.world.level.block.CampfireBlock.LIT, true)
+                                .setValue(net.minecraft.world.level.block.CampfireBlock.SIGNAL_FIRE, false));
+    }
+
+    private static void dormer(final PalaisBuild b, final int fx, final int fz, final Direction up, final int hf)
+    {
+        final Direction lat = up.getClockWise();
+        // The slope must be roof here: a stair at the front column and the three behind it
+        for (int k = 0; k < 3; k++)
+        {
+            for (int l = -1; l <= 1; l++)
+            {
+                if (!(b.c.get(fx + up.getStepX() * k + lat.getStepX() * l, hf + k, fz + up.getStepZ() * k + lat.getStepZ() * l).getBlock()
+                        instanceof net.minecraft.world.level.block.StairBlock))
+                {
+                    return;
+                }
+            }
+        }
+        for (int k = 0; k < 3; k++)
+        {
+            for (int l = -1; l <= 1; l++)
+            {
+                final int x = fx + up.getStepX() * k + lat.getStepX() * l;
+                final int z = fz + up.getStepZ() * k + lat.getStepZ() * l;
+                for (int y = hf + k + 1; y <= hf + 3; y++)
+                {
+                    final boolean front = k == 0;
+                    final boolean glass = front && l == 0 && y >= hf + 1 + k && y <= hf + 2;
+                    b.c.set(x, y, z, glass ? Palettes.VITRE.get() : front || Math.abs(l) == 1 ? (y == hf + 3 || (front && Math.abs(l) == 1) ? Pen.TRIM.get() : Pen.PLASTER.get())
+                                       : Pen.PLASTER.get());
+                }
+                // The dormer's roof: stairs on the flanks, a full block on the ridge, one course higher than the walls
+                if (l == 0)
+                {
+                    b.c.set(x, hf + 4, z, Palettes.TUILE_ROUGE.full().get());
+                }
+                else
+                {
+                    b.c.set(x, hf + 4, z, Palettes.TUILE_ROUGE.stairs().stairs(l < 0 ? lat : lat.getOpposite(), false));
+                }
+            }
+        }
+        // A sill and a small cap in front
+        final int sx = fx - up.getStepX();
+        final int sz = fz - up.getStepZ();
+        b.c.setIfAir(sx, hf + 3, sz, Pen.TRIM.get());
     }
 
     // ───────────────────────────────────────────────── towers
@@ -275,6 +383,34 @@ final class Facades
     static void openings(final PalaisBuild b)
     {
         b.later.forEach(Runnable::run);
+        slits(b);
+    }
+
+    /** Arrow slits round the towers: a niche two blocks deep, three high, at the four points of the compass. */
+    private static void slits(final PalaisBuild b)
+    {
+        for (final Tour t : b.towers)
+        {
+            final int[] levels = t.r() == 5 ? new int[] {b.fl + 4, b.f1 + 3, b.f2 + 4, b.f2 + 9} : t.cz() == 53 ? new int[] {b.f1 + 3} : new int[] {b.fl + 5, b.f1 + 3, b.f2 + 4};
+            for (final Direction d : PalaisBuild.FACES)
+            {
+                final int x = t.cx() + d.getStepX() * t.r();
+                final int z = t.cz() + d.getStepZ() * t.r();
+                for (final int y0 : levels)
+                {
+                    if (y0 + 2 >= t.top() || b.c.get(x, y0, z).isAir() || !b.c.get(x + d.getStepX(), y0, z + d.getStepZ()).isAir()
+                          || b.c.get(x, y0 + 3, z).isAir())
+                    {
+                        continue;
+                    }
+                    for (int y = y0; y < y0 + 3; y++)
+                    {
+                        b.c.set(x, y, z, AIR());
+                        b.c.set(x - d.getStepX(), y, z - d.getStepZ(), b.c.get(x - d.getStepX(), y, z - d.getStepZ()).isAir() ? AIR() : Blocks.IRON_BARS.defaultBlockState());
+                    }
+                }
+            }
+        }
     }
 
     private static Spec[] specs(final PalaisBuild b, final Box m, final Direction out, final int a)

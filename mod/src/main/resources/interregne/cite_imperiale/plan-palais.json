@@ -1,0 +1,271 @@
+{
+ "_doc": "Éléments du chantier palais (annexe de plan.json) : les jardins de la plateforme. Le palais, la plateforme et le grand escalier sont dans plan.json.",
+ "elements": [
+  {
+   "ref": 1,
+   "name": "Sol de la plateforme",
+   "kind": "decor",
+   "y": 100,
+   "structure": "jardin_palais",
+   "entree": "sud",
+   "style": "sol",
+   "poly": [
+    [
+     0,
+     -280
+    ],
+    [
+     205,
+     -178
+    ],
+    [
+     40,
+     -130
+    ],
+    [
+     -40,
+     -130
+    ],
+    [
+     -205,
+     -178
+    ]
+   ]
+  },
+  {
+   "ref": 1,
+   "name": "Avenue du palais",
+   "kind": "decor",
+   "y": 100,
+   "structure": "jardin_palais",
+   "entree": "sud",
+   "style": "avenue",
+   "rect": [
+    -10,
+    -190,
+    10,
+    -153
+   ]
+  },
+  {
+   "ref": 1,
+   "name": "Parterres d'honneur ouest",
+   "kind": "decor",
+   "y": 100,
+   "structure": "jardin_palais",
+   "entree": "sud",
+   "style": "parterres",
+   "poly": [
+    [
+     -128,
+     -190
+    ],
+    [
+     -11,
+     -190
+    ],
+    [
+     -11,
+     -147
+    ],
+    [
+     -128,
+     -162
+    ]
+   ]
+  },
+  {
+   "ref": 1,
+   "name": "Parterres d'honneur est",
+   "kind": "decor",
+   "y": 100,
+   "structure": "jardin_palais",
+   "entree": "sud",
+   "style": "parterres",
+   "poly": [
+    [
+     11,
+     -190
+    ],
+    [
+     128,
+     -190
+    ],
+    [
+     128,
+     -162
+    ],
+    [
+     11,
+     -147
+    ]
+   ]
+  },
+  {
+   "ref": 1,
+   "name": "Labyrinthe ouest",
+   "kind": "decor",
+   "y": 100,
+   "structure": "jardin_palais",
+   "entree": "sud",
+   "style": "labyrinthe",
+   "poly": [
+    [
+     -54,
+     -252
+    ],
+    [
+     -128,
+     -215
+    ],
+    [
+     -128,
+     -192
+    ],
+    [
+     -54,
+     -192
+    ]
+   ]
+  },
+  {
+   "ref": 1,
+   "name": "Verger est",
+   "kind": "decor",
+   "y": 100,
+   "structure": "jardin_palais",
+   "entree": "sud",
+   "style": "verger",
+   "poly": [
+    [
+     54,
+     -252
+    ],
+    [
+     128,
+     -215
+    ],
+    [
+     128,
+     -192
+    ],
+    [
+     54,
+     -192
+    ]
+   ]
+  },
+  {
+   "ref": 1,
+   "name": "Belvédère ouest",
+   "kind": "decor",
+   "y": 100,
+   "structure": "jardin_palais",
+   "entree": "sud",
+   "style": "belvedere",
+   "poly": [
+    [
+     -130,
+     -214
+    ],
+    [
+     -200,
+     -178
+    ],
+    [
+     -176,
+     -172
+    ],
+    [
+     -130,
+     -191
+    ]
+   ]
+  },
+  {
+   "ref": 1,
+   "name": "Belvédère est",
+   "kind": "decor",
+   "y": 100,
+   "structure": "jardin_palais",
+   "entree": "sud",
+   "style": "belvedere",
+   "poly": [
+    [
+     130,
+     -214
+    ],
+    [
+     200,
+     -178
+    ],
+    [
+     176,
+     -172
+    ],
+    [
+     130,
+     -191
+    ]
+   ]
+  },
+  {
+   "ref": 1,
+   "name": "Jardin secret du palais",
+   "kind": "decor",
+   "y": 100,
+   "structure": "jardin_palais",
+   "entree": "sud",
+   "style": "secret",
+   "poly": [
+    [
+     -52,
+     -251
+    ],
+    [
+     52,
+     -251
+    ],
+    [
+     0,
+     -277
+    ]
+   ]
+  },
+  {
+   "ref": 1,
+   "name": "Terrasse du grand escalier",
+   "kind": "decor",
+   "y": 100,
+   "structure": "jardin_palais",
+   "entree": "sud",
+   "style": "terrasse",
+   "poly": [
+    [
+     -40,
+     -131
+    ],
+    [
+     40,
+     -131
+    ],
+    [
+     40,
+     -145
+    ],
+    [
+     11,
+     -146
+    ],
+    [
+     -11,
+     -146
+    ],
+    [
+     -40,
+     -145
+    ]
+   ]
+  }
+ ]
+}

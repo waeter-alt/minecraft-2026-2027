@@ -51,7 +51,7 @@ final class Pieces
         b.p.chandelier(30, b.f1, 18, 3);
         b.p.chandelier(30, b.f1, 28, 3);
         Meubles.banner(b, 24, a + 4, 20, Direction.EAST);
-        b.site.animal(28, a, 20, "minecraft:cat", "chat-du-salon");
+        Vie.animal(b.site, 28, a, 20, "minecraft:cat", "chat-du-salon");
     }
 
     private static void chapelle(final PalaisBuild b, final int a)
@@ -115,7 +115,7 @@ final class Pieces
             }
         }
         Meubles.put(b, 20, u, 33, Blocks.LECTERN, Direction.WEST);
-        b.site.animal(14, u + 1, 34, "minecraft:cat", "chat-de-la-bibliotheque");
+        Vie.animal(b.site, 14, u + 1, 34, "minecraft:cat", "chat-de-la-bibliotheque");
     }
 
     private static void cuisine(final PalaisBuild b, final int a)
@@ -191,7 +191,7 @@ final class Pieces
             Meubles.carpets(b, 79, z, 79, z, a, Blocks.PURPLE_CARPET);
             b.c.set(78, a, z, Pen.BANC.facing(Direction.EAST));
         }
-        b.site.animal(80, a, 41, "minecraft:cat", "chat-du-banquet");
+        Vie.animal(b.site, 80, a, 41, "minecraft:cat", "chat-du-banquet");
     }
 
     private static void chambre(final PalaisBuild b, final int a)

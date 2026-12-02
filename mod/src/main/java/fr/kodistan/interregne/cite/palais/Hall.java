@@ -56,8 +56,8 @@ final class Hall
         b.p.lamp(46, a + 3, 4);
         b.p.lamp(53, a + 3, 4);
         // A cat that has found the warmest step of the empire
-        b.site.animal(51, a + 3, 5, "minecraft:cat", "chat-du-trone");
-        b.site.animal(40, a + 1, 30, "minecraft:cat", "chat-des-colonnes");
+        Vie.animal(b.site, 51, a + 3, 5, "minecraft:cat", "chat-du-trone");
+        Vie.animal(b.site, 40, a + 1, 30, "minecraft:cat", "chat-des-colonnes");
     }
 
     private static void columns(final PalaisBuild b, final int a)

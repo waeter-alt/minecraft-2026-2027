@@ -68,6 +68,22 @@ class PalaisTest
         return tests.stream();
     }
 
+    /** Everything of the palace work site together, seen from above: build/cite-shots/palais/plateforme-dessus.png. */
+    @org.junit.jupiter.api.Test
+    void drawThePlatform()
+    {
+        final MemoryCanvas all = new MemoryCanvas();
+        for (final Job job : REGISTRY.allJobs(PLAN))
+        {
+            if (job.structure().structure().getClass().getName().contains(".palais."))
+            {
+                visible(job.build(PLAN, TERRAIN)).forEach(all::set);
+            }
+        }
+        final int[] b = all.bounds();
+        CiteShots.write(CiteShots.top(all, b, 4), new java.io.File(CiteShots.folder("palais"), "plateforme-dessus.png"));
+    }
+
     /**
      * The kit's blocks have no map colour, so the pictures would leave them out (roofs, trim, banners): a copy with a
      * vanilla stand-in of the same colour is drawn instead. The checks above ran on the real blocks.

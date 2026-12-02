@@ -101,6 +101,7 @@ final class PalaisBuild
         }
         Facades.skin(this);
         Facades.roofs(this);
+        Facades.roofDetails(this);
         // Towers after the roofs: where a roof runs into a tower, the round wall wins
         Facades.towers(this);
         Facades.planWindows(this);

@@ -73,7 +73,7 @@ final class Conseil
         {
             b.c.set(x, a, 36, Pen.BANC.facing(Direction.NORTH));
         }
-        b.site.animal(60, a, 30, "minecraft:cat", "chat-des-intendants");
+        Vie.animal(b.site, 60, a, 30, "minecraft:cat", "chat-des-intendants");
     }
 
     private static void carpets(final PalaisBuild b, final int a)

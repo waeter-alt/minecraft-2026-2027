@@ -18,5 +18,8 @@ public final class Palais
         r.element("palais_imperial", "palais_imperial");
         r.structure("grand_escalier", CiteRegistry.BATIMENTS, new GrandEscalier());
         r.element("grand_escalier", "grand_escalier");
+        r.structure("jardin_palais", CiteRegistry.DECOR, new Jardins());
+        r.structure("canaux_palais", CiteRegistry.DECOR, new Canaux());
+        r.pass("canaux_palais");
     }
 }
