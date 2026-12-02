@@ -1,0 +1,14 @@
+{
+  "chevaux": [
+    { "id": "roncin", "nom": "Roncin", "prix": 150, "vitesse": 0.17, "saut": 0.50, "sante": 16, "robe": "brown", "marques": "none",
+      "note": "Robuste et placide, pour les premières routes." },
+    { "id": "alezan", "nom": "Alezan", "prix": 400, "vitesse": 0.21, "saut": 0.60, "sante": 20, "robe": "chestnut", "marques": "white",
+      "note": "Une étoile au front, le trot vif." },
+    { "id": "palefroi", "nom": "Palefroi", "prix": 900, "vitesse": 0.25, "saut": 0.72, "sante": 24, "robe": "gray", "marques": "white_dots",
+      "note": "Gris pommelé, la monture des voyageurs." },
+    { "id": "destrier", "nom": "Destrier", "prix": 2000, "vitesse": 0.29, "saut": 0.86, "sante": 28, "robe": "black", "marques": "none",
+      "note": "Noir comme l'orage, taillé pour la charge." },
+    { "id": "parade", "nom": "Cheval de parade", "prix": 5000, "vitesse": 0.3375, "saut": 1.0, "sante": 30, "robe": "white", "marques": "white_field", "parade": true,
+      "note": "Blanc, caparaçonné d'or : le plus fort des écuries." }
+  ]
+}
