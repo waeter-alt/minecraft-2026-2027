@@ -21,6 +21,7 @@ final class CiteChantiers
         // Palais, grand escalier, salle du Trésor (1, 2, 4, 5)
 
         // Place du Croissant, fontaine, marché (6, 10)
+        fr.kodistan.interregne.cite.place.Place.register(r);
 
         // Église et salle des portails (11, 16)
 
@@ -29,6 +30,7 @@ final class CiteChantiers
         // Murailles, porte, tours, péages (3, 31 à 33)
 
         // Décor et vie (jardins, arbres, lampadaires, animaux)
+        fr.kodistan.interregne.cite.decor.Decor.register(r);
 
         // Hors les murs (34 à 40)
     }

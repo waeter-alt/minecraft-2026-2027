@@ -1,0 +1,75 @@
+{
+  "_doc": "Rues ajoutées par le chantier rues-decor : des sentiers de 3 blocs vers les coins décoratifs. Les quais des canaux sont élargis dans le code (Rues.QUAY), pas ici.",
+  "routes": [
+    {
+      "name": "Sentier du kiosque",
+      "line": [
+        [
+          -64,
+          92
+        ],
+        [
+          -66,
+          105
+        ]
+      ],
+      "largeur": 3
+    },
+    {
+      "name": "Sentier du puits",
+      "line": [
+        [
+          -8,
+          35
+        ],
+        [
+          -13,
+          35
+        ]
+      ],
+      "largeur": 3
+    },
+    {
+      "name": "Sentier du pigeonnier",
+      "line": [
+        [
+          98,
+          80
+        ],
+        [
+          88,
+          82
+        ]
+      ],
+      "largeur": 3
+    },
+    {
+      "name": "Sentier de la tonnelle ouest",
+      "line": [
+        [
+          -62,
+          -31
+        ],
+        [
+          -57,
+          -48
+        ]
+      ],
+      "largeur": 3
+    },
+    {
+      "name": "Sentier de la tonnelle est",
+      "line": [
+        [
+          60,
+          -31
+        ],
+        [
+          58,
+          -47
+        ]
+      ],
+      "largeur": 3
+    }
+  ]
+}
