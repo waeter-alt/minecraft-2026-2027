@@ -27,7 +27,7 @@ Les modules sont, selon la hutte : réglages, recettes, stock minimum, outils, t
 ## Variantes qui partagent la même coquille (à traiter après)
 
 - **Maison** (`WindowHutLiving`, `windowhuthome.xml`) : résidents x / max, affecter (`assign`), rappeler (`RecallCitizenHutMessage`).
-- **Caserne** (`WindowBarracksBuilding`) : positions des tours, espions (payés en or).
+- **Caserne** : depuis le point 15 (`caserne-unique-exploration.md`), un bâtiment de garde avec ses 4 tours dans le même plan, plus aucune tour-bâtiment. Elle s'ouvre comme une tour de garde : page GARNISON (places utilisées / totales, légionnaires et archères sur des places partagées), réglages de garde. Plus de positions de tours ; les espions (raids coupés) ne sont plus montrés.
 - **Bâtisseur** (`WindowHutBuilderModule`) : même fenêtre ; ses ressources sont dans un module.
 - **Hôtel de ville** : fenêtre à part (phase 1, hub).
 

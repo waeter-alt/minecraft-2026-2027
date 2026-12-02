@@ -172,9 +172,10 @@ public final class CatalogueIndex
     private static final int DECO_CELL = 32;
 
     /**
-     * Huts the modpack no longer uses: our timed sites replace the builders, the magic network the couriers.
+     * Huts the modpack no longer uses: our timed sites replace the builders, the magic network the couriers. A barracks
+     * tower is never a building of its own: the barracks is built with its towers (Caserne).
      */
-    private static final Set<String> HIDDEN = Set.of("builder", "deliveryman");
+    private static final Set<String> HIDDEN = Set.of("builder", "deliveryman", "barrackstower");
 
     private static final Map<String, CompletableFuture<List<Entry>>> CACHE = new ConcurrentHashMap<>();
     private static Map<String, JsonObject> names;
@@ -316,7 +317,8 @@ public final class CatalogueIndex
             if (anchor instanceof AbstractBlockHut<?> hut)
             {
                 final String id = hut.getBuildingEntry().getRegistryName().getPath();
-                if (HIDDEN.contains(id))
+                // The barracks is offered only where its towers are merged in: elsewhere it would put down tower huts
+                if (HIDDEN.contains(id) || fr.kodistan.interregne.garrison.Caserne.ID.equals(id) && !fr.kodistan.interregne.garrison.Caserne.converted(ref.file()))
                 {
                     continue;
                 }

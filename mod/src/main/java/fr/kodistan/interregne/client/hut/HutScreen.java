@@ -648,6 +648,15 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         }
         y += 14;
 
+        // The barracks houses both kinds in one pool of places: say how it is shared
+        if (fr.kodistan.interregne.garrison.Caserne.is(building))
+        {
+            final String knight = com.minecolonies.api.colony.jobs.ModJobs.knight.get().getTranslationKey();
+            final long legion = workers.stream().filter(worker -> worker.jobKey().equals(knight)).count();
+            y = Ui.wrapped(graphics, font, Component.literal("Légionnaires : " + legion + " · Archères : " + (workers.size() - legion) + " · places partagées, "
+              + fr.kodistan.interregne.garrison.Caserne.PLACES_PAR_NIVEAU + " par niveau"), x + 2, y, width - 4, Palette.MUTED, 10) + 4;
+        }
+
         if (workers.isEmpty())
         {
             final String empty = tower ? "Aucun garde logé ici. Les légionnaires s'achètent à l'Académie de combat, les archères à l'Archerie."

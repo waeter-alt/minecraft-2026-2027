@@ -233,7 +233,7 @@ public final class Garrison
         final GuardBuildingModule module = freePlace(colony, kind);
         if (module == null)
         {
-            return "Plus de place dans les tours : construisez une tour de garde ou agrandissez la caserne.";
+            return "Plus de place dans la garnison : construisez une tour de garde ou agrandissez la caserne.";
         }
         final TreasuryPayment payment = TreasuryPayment.pay(player, colony, price(level));
         if (payment == null)

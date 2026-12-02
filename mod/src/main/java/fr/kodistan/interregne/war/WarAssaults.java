@@ -428,7 +428,9 @@ public final class WarAssaults
         }
         for (final IBuilding building : buildings)
         {
-            final int sp = SP_BASE + SP_LEVEL * building.getBuildingLevel();
+            // The barracks carries its four towers, once targets of their own
+            final int sp = (SP_BASE + SP_LEVEL * building.getBuildingLevel())
+              * (fr.kodistan.interregne.garrison.Caserne.is(building) ? fr.kodistan.interregne.garrison.Caserne.MULTIPLICATEUR_POINTS_DE_STRUCTURE : 1);
             assault.targets.add(building.getID());
             assault.structure.put(building.getID(), sp);
             assault.spTotal.put(building.getID(), sp);
@@ -2200,8 +2202,8 @@ public final class WarAssaults
         if (assault.sent > 0 && assault.attacker.getID() != gone && world != null)
         {
             Diplomacy.notifyMembers(world.getServer(), assault.attacker, "⚔ Retour de " + assault.defender.getName() + " : "
-              + back + " soldat(s) rentrent aux tours, " + lost + " tombé(s)"
-              + (homeless > 0 ? ", " + homeless + " sans place libre dans les tours (perdus)" : "") + ".");
+              + back + " soldat(s) rentrent à la garnison, " + lost + " tombé(s)"
+              + (homeless > 0 ? ", " + homeless + " sans place libre dans la garnison (perdus)" : "") + ".");
         }
         // No war record nor sync for a colony that is gone: its war is closed by the caller
         if (gone < 0 && assault.defender.getWorld() instanceof ServerLevel level)
