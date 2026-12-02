@@ -471,6 +471,20 @@ public final class ArcheryGame
     }
 
     /**
+     * Leaving the dimension ends the game without a score: the targets would otherwise stay up and keep the lane busy.
+     */
+    @SubscribeEvent
+    public static void onChangedDimension(final PlayerEvent.PlayerChangedDimensionEvent event)
+    {
+        final ArcheryGame game = BY_PLAYER.get(event.getEntity().getUUID());
+        final ServerLevel from = event.getEntity().getServer() == null ? null : event.getEntity().getServer().getLevel(event.getFrom());
+        if (game != null && from != null)
+        {
+            game.end(from, event.getEntity() instanceof ServerPlayer sp ? sp : null, false);
+        }
+    }
+
+    /**
      * Targets left behind by a game that did not finish (the server stopped) are removed when they load again.
      */
     @SubscribeEvent
