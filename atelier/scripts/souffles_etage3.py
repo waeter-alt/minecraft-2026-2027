@@ -290,7 +290,7 @@ def construire(puits_blocs, infos):
     nouvelles = {
         "galerie_nid": plateforme("La galerie du Nid", e2.SOL_C, GAL_X0, GAL_X0 + GAL_PLAT - 1, GAL_Z[0], GAL_Z[1], (0.0, 0.0),
                                   (GAL_X0 + 0.5, e2.PIEDS_C, GAL_Z[0] + 1.5, 270), False),
-        "aire": plateforme("L'Aire de la Bourrasque", E3, cx - 4, cx + 4, cz + 12, cz + 15, (0.0, 0.0), (-8.5, PIEDS3, 59.5, 180), False),
+        "aire": plateforme("L'Aire de la Bourrasque", E3, cx - 4, cx + 4, cz + 12, cz + 15, (0.0, 0.0), (-14.5, PIEDS3, 56.5, 180), False),   # dans l'arene, pas dans la herse d'entree (x -9..-7, z 58..59)
         "sanctuaire": plateforme("Le Sanctuaire du Nid", E3, -52, -26, -12, 12, (0.0, 0.0), PERCHE_NID, False),
     }
     infos["plateformes"] = {**infos["plateformes"], **nouvelles}

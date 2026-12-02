@@ -96,6 +96,31 @@ class TestAire(unittest.TestCase):
             self.assertEqual(nom(c), "minecraft:iron_bars", c)
 
 
+class TestReapparitionDansLaTour(unittest.TestCase):
+    """On y revient apres une mort ou une chute : le point doit etre un sol libre, du bon cote de la herse d'entree (qui reste tombee
+    pendant tout le combat), sinon on reapparait dans les barreaux."""
+
+    def _pieds(self, cle):
+        return tuple(math.floor(v) for v in INFOS["plateformes"][cle]["perche"][:3])
+
+    def test_les_points_de_reapparition_sont_un_sol_solide_sous_deux_cases_libres(self):
+        for cle in ("galerie_nid", "aire", "sanctuaire"):
+            x, y, z = self._pieds(cle)
+            self.assertNotIn(nom((x, y - 1, z)), VIDES + ("minecraft:water", "minecraft:iron_bars"), cle)
+            self.assertTrue(vide((x, y, z)) and vide((x, y + 1, z)), (cle, nom((x, y, z)), nom((x, y + 1, z))))
+
+    def test_celui_de_l_aire_est_dans_l_arene_a_plus_d_une_case_de_la_herse_d_entree(self):
+        aire = INFOS["etage3"]["aire"]
+        x, y, z = self._pieds("aire")
+        self.assertNotIn((x, y, z), aire["entree"])
+        self.assertNotIn((x, y + 1, z), aire["entree"])
+        cx, cz = aire["centre"]
+        self.assertLess(math.hypot(x + 0.5 - cx, z + 0.5 - cz), aire["rayon"] - 3)                       # bien dedans, loin de la ceinture
+        self.assertLess(z, min(c[2] for c in aire["entree"]) - 1)                                         # au nord de la herse (l'Aire), pas sur le pont
+        x0, y0, z0, x1, y1, z1 = aire["zone"]
+        self.assertTrue(x0 <= x <= x1 and y0 <= y <= y1 and z0 <= z <= z1)                                # dans la zone du combat : on y reste en combat
+
+
 class TestSanctuaire(unittest.TestCase):
     def test_une_immense_fenetre_dans_le_mur_et_la_paroi_du_puits_et_un_sol_continu_jusqu_au_balcon_3(self):
         x0, x1, z0, z1 = e3.SANCTUAIRE
