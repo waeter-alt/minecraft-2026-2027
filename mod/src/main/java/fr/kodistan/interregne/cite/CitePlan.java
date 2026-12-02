@@ -260,7 +260,7 @@ public final class CitePlan
                 throw new IllegalStateException("Two elements of the imperial city plan have the id " + id + ": give one an \"id\"");
             }
             plan.elements.add(new Element(id, o.has("ref") ? o.get("ref").getAsInt() : 0, name, o.get("kind").getAsString(), o.get("y").getAsInt(), shape(o),
-              o.has("structure") ? o.get("structure").getAsString() : null, o.get("entree"), o));
+              o.has("structure") && o.get("structure").isJsonPrimitive() ? o.get("structure").getAsString() : null, o.get("entree"), o));
         }
     }
 
