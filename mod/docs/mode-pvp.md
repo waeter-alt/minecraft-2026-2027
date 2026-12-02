@@ -671,6 +671,8 @@ Nouvelle section `arena` dans `Config.java` (valeurs par défaut proposées, tou
 - `RageScaleTest` : taille plafonnée par la hauteur libre.
 - `ZoneTrackerTest` (existant, complété) : la source Arène passe devant tout, et ne gagne pas avec une pool vide.
 - `AnnouncerKeysTest` : retrait des accents, correspondance événement → clip, variante « ennemi ».
+- `ArenaDeathFocusTest` : ce que regarde la caméra de mort (lieu de la mort ; après une chute sous `mortSous`, le dernier sol, sinon la hauteur `sol`).
+- `ArenaOutlineTest` : qui voit qui en contour (même colonie vivante seulement ; ni autre colonie, ni sans colonie, ni mort, ni personne après la sortie). Le rendu lui-même (`MinecraftGlowMixin`) reste un test en jeu.
 
 **GameTests** (`./gradlew runGameTestServer`, monde neuf à chaque fois, `arena.autoImport` coupé, Accessories, owo et la pile Spell Engine (Spell Engine, Spell Power, Cloth Config, playerAnimator) chargés par la cible `gametest` de `mod/env/mods.txt`). **Joueurs : construits comme `GameTestHelper.makeMockServerPlayerInLevel()`** (un vrai `ServerPlayer` avec une connexion factice, inscrit dans la `PlayerList`), avec en plus `NetworkRegistry.configureMockConnection` (sans quoi nos paquets de connexion font planter le test), un profil choisi (reconnexion avec le même UUID) et le mode survie (le monde de test est en créatif) ; voir `ArenaSessionTests`. **Jamais `FakePlayerFactory`** : le `FakePlayer` de NeoForge est invulnérable, sa mort ne déclenche pas `LivingDeathEvent`, il ne « tick » pas et n'est pas dans la `PlayerList` (impossible d'enregistrer son fichier) ; les tests de mort, tir ami, crédit de kill, protection, changement de dimension et plantage passeraient sans rien tester. **Colonies** : la « colonie de remplacement » d'`ImperialTradeTests` n'est pas inscrite dans `IColonyManager` ; elle est injectée par le résolveur `ArenaCamps` (3.7). **Deux pièges des joueurs factices** (sans client, ils n'envoient jamais leurs déplacements) : ils ne « tick » que là où ils sont arrivés dans la dimension, donc leurs 3 s d'invulnérabilité d'arrivée (`spawnInvulnerableTime`) doivent s'écouler **avant** de les téléporter ailleurs (`ArenaCombatTests` attend 65 ticks) ; et leur délai entre deux coups (`invulnerableTime`) ne redescend jamais, les tests le remettent à 0 avant chaque coup. Spell Engine ne touche une cible qu'en ligne de vue : le test des sorts de zone vide l'air autour des joueurs.
 - Pose de l'arène des Portes dans sa dimension ; quelques blocs témoins ; barrières absentes ; aucune Surbrillance dans le rapport ; volume vidé avant une seconde pose (aucune entité en double) ; apparitions valides (`/arene verifier`).
@@ -679,7 +681,8 @@ Nouvelle section `arena` dans `Config.java` (valeurs par défaut proposées, tou
 - Plantages simulés (une ligne de la table de réconciliation par test).
 - **Vraie mort forcée** dans l'arène (`kill` qui contourne l'annulation) : le numéro de partie survit au `Clone`, la sortie rend l'inventaire de survie.
 - **Colonie d'un joueur une fois dans l'arène** : la colonie de la session est bien la sienne (membre, pas simple accès), et `ColonyColors` garde sa couleur.
-- Mort dans l'arène : rien ne tombe, aucune Influence perdue, état « mort d'arène » (invisible, invulnérable, immobile, pas en Spectateur), réapparition au point choisi, protection qui saute au premier coup.
+- Mort dans l'arène : rien ne tombe, aucune Influence perdue, état « mort d'arène » (invisible, invulnérable, immobile, pas en Spectateur), réapparition au point choisi (**un autre que le présélectionné**, choix hors bornes ignoré), protection qui saute au premier coup.
+- Chute sous `mortSous` : la caméra de mort regarde le dernier sol foulé, pas le vide sous l'arène.
 - **Mort d'arène + changement de dimension** (téléportation vers un joueur de l'Overworld) : sortie complète et retour à la position de départ, pas chez la cible.
 - Tir ami : mêlée et flèche entre deux joueurs de même colonie → aucun dégât ; entre deux colonies alliées → dégâts.
 - **Sorts de zone** (Spell Engine) : entre deux colonies → dégâts ; contre un joueur sans colonie → dégâts ; soin de zone ennemi → ne soigne pas.
@@ -696,7 +699,7 @@ Nouvelle section `arena` dans `Config.java` (valeurs par défaut proposées, tou
 
 **UiShot** : les 6 cibles de 6.1, aux 3 tailles, zéro ligne `!` dans `done.txt`.
 
-**En jeu, à la main** (avec un 2e joueur, Luca ou un compte de test) : ressenti du combat, son et annonces, contour des alliés, Rage (tremblement, transition), batte (arrêt sur image, éjection), largage, musique, et un **arrêt brutal du serveur pendant une partie** (fermer la fenêtre) suivi d'une reconnexion.
+**En jeu, à la main** (avec un 2e joueur, Luca ou un compte de test) : ressenti du combat, son et annonces, **contour des alliés** (même colonie : contour à sa couleur à travers les murs ; autre colonie : aucun ; allié mort : contour coupé ; après la sortie : plus aucun), caméra de mort (chute, mort sous un plafond), Rage (tremblement, transition), batte (arrêt sur image, éjection), largage, musique, et un **arrêt brutal du serveur pendant une partie** (fermer la fenêtre) suivi d'une reconnexion.
 
 **Attention dev / serveur** : en solo et en LAN, les blocs de commande gardés tournent toujours, quel que soit `enable-command-block` ; sur le serveur dédié de Luca, seulement si ce réglage est à `true`. Un piège qui marche en dev peut donc être inerte sur le serveur : à tester aussi avec `./gradlew runServer`.
 

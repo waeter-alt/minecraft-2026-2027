@@ -99,6 +99,20 @@ public final class ArenaCamps
     }
 
     /**
+     * Whether {@code self} sees {@code other} outlined, from the colonies the client received ({@code camps}, empty out
+     * of the arena): another living player of the same colony, never one without colony nor a dead one.
+     */
+    public static boolean outlined(final Map<UUID, Integer> camps, final UUID self, final UUID other, @Nullable final String otherTeam)
+    {
+        if (self.equals(other))
+        {
+            return false;
+        }
+        final Integer own = camps.get(self);
+        return own != null && own >= 0 && own.equals(camps.get(other)) && !ArenaTeams.DEAD.equals(otherTeam);
+    }
+
+    /**
      * Every arena player's colony to every arena player (for the outline seen by one's own colony), and nothing to
      * {@code leaving}, who no longer sees anyone's.
      */

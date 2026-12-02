@@ -6,6 +6,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Marker;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -49,8 +51,11 @@ public final class ArenaDeathCamera
         final double radians = Math.toRadians(yaw);
         from = death.add(0, minecraft.player.getEyeHeight(), 0);
         // Behind the place of death along the way the player looked, so the view keeps their bearings
-        to = new Vec3(death.x + Math.sin(radians) * BACK, death.y + UP, death.z - Math.cos(radians) * BACK);
-        pitch = (float) Math.toDegrees(Math.atan2(UP, BACK));
+        final Vec3 wanted = new Vec3(death.x + Math.sin(radians) * BACK, death.y + UP, death.z - Math.cos(radians) * BACK);
+        // Under a ceiling or a bridge the point above would be inside the blocks: stop half a block short of them
+        final HitResult hit = minecraft.level.clip(new ClipContext(from, wanted, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, minecraft.player));
+        to = hit.getType() == HitResult.Type.MISS ? wanted : from.lerp(hit.getLocation(), Math.max(0, 1 - 0.5 / Math.max(0.5, from.distanceTo(hit.getLocation()))));
+        pitch = (float) Math.toDegrees(Math.atan2(to.y - death.y, Math.max(0.01, Math.hypot(to.x - death.x, to.z - death.z))));
         if (camera == null || camera.level() != minecraft.level)
         {
             camera = new Marker(EntityType.MARKER, minecraft.level);

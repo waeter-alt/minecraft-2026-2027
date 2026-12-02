@@ -1,7 +1,7 @@
 package fr.kodistan.interregne.client.arena;
 
 import fr.kodistan.interregne.InterregneMod;
-import fr.kodistan.interregne.arena.ArenaTeams;
+import fr.kodistan.interregne.arena.ArenaCamps;
 import fr.kodistan.interregne.network.ArenaDeathPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
@@ -38,17 +38,12 @@ public final class ClientArena
             return false;
         }
         final Player self = Minecraft.getInstance().player;
-        if (self == null || other == self)
-        {
-            return false;
-        }
-        final Integer own = camps.get(self.getUUID());
-        if (own == null || own < 0 || !own.equals(camps.get(other.getUUID())))
+        if (self == null)
         {
             return false;
         }
         final PlayerTeam team = other.getTeam();
-        return team == null || !ArenaTeams.DEAD.equals(team.getName());
+        return ArenaCamps.outlined(camps, self.getUUID(), other.getUUID(), team == null ? null : team.getName());
     }
 
     public static void onDeathState(final ArenaDeathPayload payload)

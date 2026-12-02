@@ -32,6 +32,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -55,11 +56,13 @@ public final class ArenaDeath
     static final ResourceLocation STILL_JUMP = ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "arene_mort_saut");
     static final ResourceLocation STILL_GRAVITY = ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "arene_mort_gravite");
 
-    private record Dead(int respawnAt, int spawn)
+    private record Dead(int respawnAt, int spawn, Vec3 focus)
     {
     }
 
     private static final Map<UUID, Dead> DEAD = new ConcurrentHashMap<>();
+    /** Where each living arena player last stood on a block: what the death camera shows after a fall. */
+    private static final Map<UUID, Vec3> LAST_GROUND = new ConcurrentHashMap<>();
     /** Server tick until which a respawned player is protected. */
     private static final Map<UUID, Integer> PROTECTED = new ConcurrentHashMap<>();
 
@@ -81,6 +84,38 @@ public final class ArenaDeath
     static void endProtection(final ServerPlayer player)
     {
         PROTECTED.remove(player.getUUID());
+    }
+
+    /** The spawn a dead player will come back at (preselected, then picked), -1 when not dead. */
+    public static int chosenSpawn(final ServerPlayer player)
+    {
+        final Dead dead = DEAD.get(player.getUUID());
+        return dead == null ? -1 : dead.spawn();
+    }
+
+    /** The place the death camera looks at, null when not dead. */
+    @Nullable
+    public static Vec3 deathFocus(final ServerPlayer player)
+    {
+        final Dead dead = DEAD.get(player.getUUID());
+        return dead == null ? null : dead.focus();
+    }
+
+    /**
+     * What the death camera looks at. A fall under {@code deathBelow} happens below the arena, under its floor or in the
+     * void: the camera shows where the player last stood instead, or at least the arena's ground height.
+     */
+    static Vec3 focus(final Vec3 death, @Nullable final Vec3 lastGround, final int deathBelow, @Nullable final Integer ground)
+    {
+        if (death.y >= deathBelow)
+        {
+            return death;
+        }
+        if (lastGround != null)
+        {
+            return lastGround;
+        }
+        return new Vec3(death.x, ground != null ? ground : deathBelow, death.z);
     }
 
     /**
@@ -139,7 +174,7 @@ public final class ArenaDeath
         final ServerLevel level = arena == null ? null : ArenaImporter.level(player.server, arena);
         final ArenaKillCredit.Kill kill = ArenaKillCredit.onDeath(player, source);
         PROTECTED.remove(player.getUUID());
-        final Vec3 death = player.position();
+        final Vec3 lastGround = LAST_GROUND.remove(player.getUUID());
 
         // The kit goes (given again at the respawn): nothing in hand nor on the body of an invisible player
         ArenaStash.bestEffort(player, "grille et curseur à la mort", () -> ArenaSessions.destroyGridAndCarried(player));
@@ -158,12 +193,13 @@ public final class ArenaDeath
         if (arena == null || level == null || arena.spawns().isEmpty())
         {
             // No arena to come back to (closed meanwhile): the exit that follows gives everything back
-            DEAD.put(player.getUUID(), new Dead(player.server.getTickCount(), 0));
+            DEAD.put(player.getUUID(), new Dead(player.server.getTickCount(), 0, player.position()));
             return;
         }
         final int spawn = pickSpawn(player, arena, level);
         final int ticks = Config.ARENA_RESPAWN_SECONDS.get() * 20;
-        DEAD.put(player.getUUID(), new Dead(player.server.getTickCount() + ticks, spawn));
+        final Vec3 death = focus(player.position(), lastGround, arena.deathBelow(), arena.ground());
+        DEAD.put(player.getUUID(), new Dead(player.server.getTickCount() + ticks, spawn, death));
         final BlockPos view = arena.deathViewOrDefault();
         // Also what ends a fall into the void: no void damage over and over up there
         player.teleportTo(level, view.getX() + 0.5, view.getY(), view.getZ() + 0.5, player.getYRot(), player.getXRot());
@@ -192,7 +228,7 @@ public final class ArenaDeath
         final String arenaId = ArenaSessions.arenaOf(player);
         final ArenaDefinition arena = arenaId == null ? null : Arenas.get(arenaId);
         DEAD.computeIfPresent(player.getUUID(), (uuid, dead) -> arena != null && spawn >= 0 && spawn < arena.spawns().size()
-          ? new Dead(dead.respawnAt(), spawn) : dead);
+          ? new Dead(dead.respawnAt(), spawn, dead.focus()) : dead);
     }
 
     public static void onChoice(final ArenaSpawnChoicePayload payload, final IPayloadContext context)
@@ -231,6 +267,7 @@ public final class ArenaDeath
     {
         final boolean dead = DEAD.remove(player.getUUID()) != null;
         PROTECTED.remove(player.getUUID());
+        LAST_GROUND.remove(player.getUUID());
         ArenaKillCredit.forget(player.getUUID());
         if (dead)
         {
@@ -243,6 +280,7 @@ public final class ArenaDeath
     {
         DEAD.clear();
         PROTECTED.clear();
+        LAST_GROUND.clear();
     }
 
     @SubscribeEvent
@@ -274,8 +312,15 @@ public final class ArenaDeath
             if (arena != null && player.getY() < arena.deathBelow())
             {
                 player.hurt(player.damageSources().fellOutOfWorld(), Float.MAX_VALUE);
+                continue;
             }
-            else if (now % 4 == 0 && isProtected(player))
+            // From the block under the feet, not onGround(): the server only knows that one from the client's packets
+            final BlockPos under = BlockPos.containing(player.getX(), player.getY() - 0.05, player.getZ());
+            if (!player.level().getBlockState(under).getCollisionShape(player.level(), under).isEmpty())
+            {
+                LAST_GROUND.put(player.getUUID(), player.position());
+            }
+            if (now % 4 == 0 && isProtected(player))
             {
                 halo(player);
             }

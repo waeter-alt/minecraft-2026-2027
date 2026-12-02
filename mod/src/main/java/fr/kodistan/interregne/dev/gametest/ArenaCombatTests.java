@@ -181,8 +181,19 @@ public final class ArenaCombatTests
             helper.assertFalse(arena.box().isInside(player.blockPosition()), "le mort attend dans l'espace de jeu : " + player.blockPosition());
             helper.assertFalse(player.canBeHitByProjectile(), "un projectile peut toucher le mort");
 
-            ArenaDeath.choose(player, 2);
-            final BlockPos chosen = arena.spawns().get(2).pos();
+            // Another point than the preselected one, or a choice that is never taken would still pass
+            final int preselected = ArenaDeath.chosenSpawn(player);
+            final int count = arena.spawns().size();
+            helper.assertTrue(preselected >= 0 && preselected < count, "point présélectionné hors bornes : " + preselected);
+            for (final int outOfRange : new int[] {-1, count})
+            {
+                ArenaDeath.choose(player, outOfRange);
+                helper.assertTrue(ArenaDeath.chosenSpawn(player) == preselected, "choix hors bornes " + outOfRange + " pris : " + ArenaDeath.chosenSpawn(player));
+            }
+            final int pick = (preselected + 1) % count;
+            ArenaDeath.choose(player, pick);
+            helper.assertTrue(ArenaDeath.chosenSpawn(player) == pick, "choix " + pick + " ignoré : " + ArenaDeath.chosenSpawn(player));
+            final BlockPos chosen = arena.spawns().get(pick).pos();
             helper.runAfterDelay(Config.ARENA_RESPAWN_SECONDS.get() * 20 + 2, () -> {
                 helper.assertFalse(ArenaDeath.isDead(player), "pas réapparu après le compte à rebours");
                 helper.assertTrue(player.blockPosition().equals(chosen), "pas au point choisi : " + player.blockPosition() + " au lieu de " + chosen);
@@ -409,6 +420,32 @@ public final class ArenaCombatTests
                     final UUID expected = credited ? attacker.getUUID() : null;
                     helper.assertTrue(java.util.Objects.equals(kill.killer(), expected), "kill crédité à " + kill.killer() + " au lieu de " + expected);
                     done(victim, attacker);
+                    helper.succeed();
+                });
+            });
+        });
+    }
+
+    /** A fall under deathBelow is watched from where the player last stood, not from the void under the arena. */
+    @GameTest(template = "empty", batch = BATCH, timeoutTicks = 200)
+    public static void aFallIsWatchedFromWhereThePlayerLastStood(final GameTestHelper helper)
+    {
+        final MinecraftServer server = helper.getLevel().getServer();
+        final ArenaDefinition arena = open(helper);
+        final ServerLevel level = ArenaImporter.level(server, arena);
+        final ServerPlayer player = fighter(helper, null);
+        final BlockPos edge = arena.spawns().get(0).pos().offset(3, 0, 3);
+        helper.runAfterDelay(JOINED, () -> {
+            level.setBlock(edge.below(), Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+            standAt(player, level, edge);
+            helper.runAfterDelay(2, () -> {
+                player.teleportTo(player.getX(), arena.deathBelow() - 1, player.getZ());
+                helper.runAfterDelay(2, () -> {
+                    helper.assertTrue(ArenaDeath.isDead(player), "pas mort sous la hauteur de mort de l'arène");
+                    final Vec3 focus = ArenaDeath.deathFocus(player);
+                    helper.assertTrue(focus != null && focus.distanceTo(Vec3.atBottomCenterOf(edge)) < 0.01,
+                      "la caméra de mort regarde " + focus + " au lieu du dernier sol " + edge);
+                    done(player);
                     helper.succeed();
                 });
             });
