@@ -194,8 +194,12 @@ public final class Bijouterie implements CiteStructure
         for (int x = 4; x <= 10; x++)
         {
             c.set(x, y, 6, st(Blocks.QUARTZ_BLOCK));
-            c.set(x, y + 1, 6, GEMS[x % GEMS.length].defaultBlockState());
-            c.set(x, y + 2, 6, st(Blocks.GLASS));
+            // The jeweller's window stays open: a case two blocks high would hide him from every customer
+            if (x < 6 || x > 8)
+            {
+                c.set(x, y + 1, 6, GEMS[x % GEMS.length].defaultBlockState());
+                c.set(x, y + 2, 6, st(Blocks.GLASS));
+            }
         }
         c.set(4, y + 1, 7, st(Blocks.RED_CARPET));
         site.vendor(7, y, 5, Direction.SOUTH, "joaillier");

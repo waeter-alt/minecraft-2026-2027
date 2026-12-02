@@ -167,12 +167,40 @@ public final class CiteScene
         for (int i = 1; i < n - skip * 4; i++)
         {
             final double t = (double) i / n;
-            if (solid((int) Math.floor(ex + (tx - ex) * t), (int) Math.floor(ey + (ty - ey) * t), (int) Math.floor(ez + (tz - ez) * t)))
+            if (blocks(ex + (tx - ex) * t, ey + (ty - ey) * t, ez + (tz - ez) * t))
             {
                 return false;
             }
         }
         return true;
+    }
+
+    /** Whether this very point is inside a block's collision shape (a counter's bottom slab does not hide a face above it). */
+    public boolean blocks(final double px, final double py, final double pz)
+    {
+        final int x = (int) Math.floor(px);
+        final int y = (int) Math.floor(py);
+        final int z = (int) Math.floor(pz);
+        final BlockState s = solidState(x, y, z);
+        if (s == null)
+        {
+            return false;
+        }
+        if (s.is(net.minecraft.world.level.block.Blocks.GRASS_BLOCK))
+        {
+            return true;
+        }
+        final double fx = px - x;
+        final double fy = py - y;
+        final double fz = pz - z;
+        for (final net.minecraft.world.phys.AABB box : s.getCollisionShape(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, net.minecraft.core.BlockPos.ZERO).toAabbs())
+        {
+            if (box.contains(fx, fy, fz))
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** A camera cell: the eye cell and a one-block margin around it are free, so the near plane cuts into nothing. */
