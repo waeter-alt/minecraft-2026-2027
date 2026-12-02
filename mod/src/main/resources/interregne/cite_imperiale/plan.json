@@ -1,0 +1,1292 @@
+{
+ "_doc": "Plan chiffré de la cité impériale (étape 4). Coordonnées en blocs, origine = centre de la fontaine, x vers l'est, z vers le sud (convention Minecraft). y = altitude du sol fini. Les numéros 'ref' renvoient aux lignes de mod/docs/cite-imperiale-batiments.md. Rendu : python mod/tools/cite_imperiale/render_plan.py",
+ "echelle_dessin": {
+  "blocs_par_pixel": 1.2,
+  "fontaine_px": [
+   518,
+   330
+  ]
+ },
+ "terrain": [
+  {
+   "name": "Forêt NO",
+   "ref": 36,
+   "kind": "foret",
+   "y": 80,
+   "poly": [
+    [
+     -520,
+     -440
+    ],
+    [
+     -180,
+     -440
+    ],
+    [
+     -200,
+     -330
+    ],
+    [
+     -280,
+     -250
+    ],
+    [
+     -300,
+     -150
+    ],
+    [
+     -380,
+     -90
+    ],
+    [
+     -520,
+     -80
+    ]
+   ]
+  },
+  {
+   "name": "Zone rocheuse NE",
+   "ref": 37,
+   "kind": "roche",
+   "y": 105,
+   "poly": [
+    [
+     120,
+     -440
+    ],
+    [
+     560,
+     -440
+    ],
+    [
+     530,
+     -260
+    ],
+    [
+     440,
+     -180
+    ],
+    [
+     330,
+     -160
+    ],
+    [
+     300,
+     -230
+    ],
+    [
+     200,
+     -330
+    ]
+   ]
+  },
+  {
+   "name": "Champs de l'Empire",
+   "ref": 34,
+   "kind": "champs",
+   "y": 66,
+   "poly": [
+    [
+     -520,
+     215
+    ],
+    [
+     -300,
+     215
+    ],
+    [
+     -150,
+     290
+    ],
+    [
+     -60,
+     330
+    ],
+    [
+     60,
+     340
+    ],
+    [
+     160,
+     290
+    ],
+    [
+     300,
+     230
+    ],
+    [
+     440,
+     160
+    ],
+    [
+     560,
+     60
+    ],
+    [
+     560,
+     470
+    ],
+    [
+     -520,
+     470
+    ]
+   ]
+  }
+ ],
+ "fleuve": {
+  "ref": 38,
+  "y": 62,
+  "largeur": 90,
+  "points": [
+   [
+    -560,
+    128
+   ],
+   [
+    -406,
+    120
+   ],
+   [
+    -262,
+    155
+   ],
+   [
+    -190,
+    175
+   ],
+   [
+    -118,
+    222
+   ],
+   [
+    -46,
+    255
+   ],
+   [
+    26,
+    270
+   ],
+   [
+    98,
+    238
+   ],
+   [
+    170,
+    200
+   ],
+   [
+    242,
+    183
+   ],
+   [
+    314,
+    155
+   ],
+   [
+    386,
+    125
+   ],
+   [
+    458,
+    80
+   ],
+   [
+    530,
+    2
+   ],
+   [
+    580,
+    -100
+   ]
+  ]
+ },
+ "enceinte": {
+  "ref": 33,
+  "y": 70,
+  "hauteur": 18,
+  "hexagone": [
+   [
+    0,
+    -300
+   ],
+   [
+    245,
+    -175
+   ],
+   [
+    245,
+    80
+   ],
+   [
+    0,
+    150
+   ],
+   [
+    -245,
+    80
+   ],
+   [
+    -245,
+    -175
+   ]
+  ],
+  "tours": [
+   {
+    "c": [
+     -245,
+     -175
+    ],
+    "r": 22
+   },
+   {
+    "c": [
+     245,
+     -175
+    ],
+    "r": 22
+   },
+   {
+    "c": [
+     -245,
+     80
+    ],
+    "r": 22
+   },
+   {
+    "c": [
+     245,
+     80
+    ],
+    "r": 22
+   }
+  ],
+  "murs_interieurs": [
+   {
+    "name": "Muraille en V (ouest)",
+    "ref": 3,
+    "line": [
+     [
+      -40,
+      -125
+     ],
+     [
+      -232,
+      74
+     ]
+    ]
+   },
+   {
+    "name": "Muraille en V (est)",
+    "ref": 3,
+    "line": [
+     [
+      40,
+      -125
+     ],
+     [
+      232,
+      74
+     ]
+    ]
+   },
+   {
+    "name": "Mur du palais (ouest)",
+    "ref": 3,
+    "line": [
+     [
+      -245,
+      -175
+     ],
+     [
+      -40,
+      -125
+     ]
+    ]
+   },
+   {
+    "name": "Mur du palais (est)",
+    "ref": 3,
+    "line": [
+     [
+      245,
+      -175
+     ],
+     [
+      40,
+      -125
+     ]
+    ]
+   }
+  ]
+ },
+ "eau": [
+  {
+   "name": "Canal du palais",
+   "ref": 2,
+   "line": [
+    [
+     -230,
+     -168
+    ],
+    [
+     0,
+     -140
+    ],
+    [
+     230,
+     -168
+    ]
+   ],
+   "largeur": 5
+  },
+  {
+   "name": "Bassin haut",
+   "ref": 2,
+   "circle": [
+    0,
+    -140,
+    12
+   ]
+  },
+  {
+   "name": "Canal de l'escalier",
+   "ref": 2,
+   "line": [
+    [
+     0,
+     -128
+    ],
+    [
+     0,
+     -35
+    ]
+   ],
+   "largeur": 3
+  },
+  {
+   "name": "Canal sud",
+   "line": [
+    [
+     0,
+     35
+    ],
+    [
+     0,
+     140
+    ]
+   ],
+   "largeur": 3
+  },
+  {
+   "name": "Canal ouest",
+   "line": [
+    [
+     -35,
+     0
+    ],
+    [
+     -90,
+     8
+    ],
+    [
+     -150,
+     40
+    ]
+   ],
+   "largeur": 3
+  },
+  {
+   "name": "Canal est",
+   "line": [
+    [
+     35,
+     0
+    ],
+    [
+     90,
+     8
+    ],
+    [
+     150,
+     40
+    ]
+   ],
+   "largeur": 3
+  }
+ ],
+ "routes": [
+  {
+   "name": "Grand-rue sud",
+   "line": [
+    [
+     0,
+     35
+    ],
+    [
+     0,
+     150
+    ]
+   ],
+   "largeur": 10
+  },
+  {
+   "name": "Route impériale sud",
+   "ref": 40,
+   "line": [
+    [
+     0,
+     246
+    ],
+    [
+     0,
+     470
+    ]
+   ],
+   "largeur": 9
+  },
+  {
+   "name": "Rue diagonale SO",
+   "line": [
+    [
+     -25,
+     25
+    ],
+    [
+     -125,
+     112
+    ]
+   ],
+   "largeur": 7
+  },
+  {
+   "name": "Rue diagonale SE",
+   "line": [
+    [
+     25,
+     25
+    ],
+    [
+     125,
+     112
+    ]
+   ],
+   "largeur": 7
+  },
+  {
+   "name": "Rue de l'ouest",
+   "line": [
+    [
+     -35,
+     0
+    ],
+    [
+     -185,
+     0
+    ]
+   ],
+   "largeur": 7
+  },
+  {
+   "name": "Rue de l'est",
+   "line": [
+    [
+     35,
+     0
+    ],
+    [
+     185,
+     0
+    ]
+   ],
+   "largeur": 7
+  },
+  {
+   "name": "Grande route en arc ouest",
+   "line": [
+    [
+     -150,
+     -150
+    ],
+    [
+     -175,
+     -120
+    ],
+    [
+     -180,
+     -80
+    ],
+    [
+     -170,
+     -45
+    ],
+    [
+     -140,
+     -15
+    ]
+   ],
+   "largeur": 8
+  },
+  {
+   "name": "Grande route en arc est",
+   "line": [
+    [
+     150,
+     -150
+    ],
+    [
+     175,
+     -120
+    ],
+    [
+     180,
+     -80
+    ],
+    [
+     170,
+     -45
+    ],
+    [
+     140,
+     -15
+    ]
+   ],
+   "largeur": 8
+  },
+  {
+   "name": "Route vers le hameau ouest",
+   "ref": 39,
+   "line": [
+    [
+     -180,
+     -55
+    ],
+    [
+     -245,
+     -55
+    ],
+    [
+     -520,
+     -60
+    ]
+   ],
+   "largeur": 7
+  },
+  {
+   "name": "Route vers le hameau est",
+   "ref": 39,
+   "line": [
+    [
+     180,
+     -55
+    ],
+    [
+     245,
+     -55
+    ],
+    [
+     390,
+     -75
+    ]
+   ],
+   "largeur": 7
+  },
+  {
+   "name": "Route SO",
+   "line": [
+    [
+     -125,
+     112
+    ],
+    [
+     -140,
+     135
+    ],
+    [
+     -185,
+     250
+    ],
+    [
+     -300,
+     330
+    ],
+    [
+     -520,
+     350
+    ]
+   ],
+   "largeur": 7
+  },
+  {
+   "name": "Route SE",
+   "line": [
+    [
+     125,
+     112
+    ],
+    [
+     140,
+     135
+    ],
+    [
+     185,
+     255
+    ],
+    [
+     300,
+     330
+    ],
+    [
+     560,
+     350
+    ]
+   ],
+   "largeur": 7
+  }
+ ],
+ "elements": [
+  {
+   "ref": 1,
+   "name": "Palais impérial",
+   "kind": "batiment",
+   "y": 100,
+   "rect": [
+    -50,
+    -250,
+    50,
+    -190
+   ],
+   "note": "100 × 60 ; contient la salle du Trésor (4) et le tableau de bord (5)"
+  },
+  {
+   "ref": 1,
+   "name": "Plateforme du palais",
+   "kind": "plateforme",
+   "y": 100,
+   "poly": [
+    [
+     0,
+     -280
+    ],
+    [
+     205,
+     -178
+    ],
+    [
+     40,
+     -130
+    ],
+    [
+     -40,
+     -130
+    ],
+    [
+     -205,
+     -178
+    ]
+   ]
+  },
+  {
+   "ref": 2,
+   "name": "Grand escalier",
+   "kind": "escalier",
+   "y": 89,
+   "rect": [
+    -15,
+    -130,
+    15,
+    -35
+   ],
+   "note": "de Y100 à Y78 en paliers"
+  },
+  {
+   "ref": 6,
+   "name": "Place de la fontaine",
+   "kind": "place",
+   "y": 78,
+   "circle": [
+    0,
+    0,
+    35
+   ]
+  },
+  {
+   "ref": 7,
+   "name": "Parcelle hôtel de ville",
+   "kind": "parcelle",
+   "y": 82,
+   "rect": [
+    22,
+    -85,
+    72,
+    -40
+   ]
+  },
+  {
+   "ref": 8,
+   "name": "Banque impériale",
+   "kind": "batiment",
+   "y": 79,
+   "rect": [
+    45,
+    -35,
+    75,
+    -10
+   ]
+  },
+  {
+   "ref": 9,
+   "name": "Hôtel des Ventes",
+   "kind": "batiment",
+   "y": 79,
+   "rect": [
+    45,
+    8,
+    80,
+    38
+   ]
+  },
+  {
+   "ref": 10,
+   "name": "Étals du marché",
+   "kind": "marche",
+   "y": 78,
+   "ring": [
+    0,
+    0,
+    28,
+    34
+   ]
+  },
+  {
+   "ref": 11,
+   "name": "Église et clocher (portails)",
+   "kind": "batiment",
+   "y": 84,
+   "rect": [
+    -75,
+    -85,
+    -22,
+    -40
+   ],
+   "note": "50 × 30 + parvis ; clocher 60-70 de haut"
+  },
+  {
+   "ref": 13,
+   "name": "Écuries",
+   "kind": "batiment",
+   "y": 74,
+   "rect": [
+    -150,
+    40,
+    -105,
+    70
+   ]
+  },
+  {
+   "ref": 14,
+   "name": "Forge",
+   "kind": "batiment",
+   "y": 80,
+   "rect": [
+    -125,
+    10,
+    -100,
+    30
+   ]
+  },
+  {
+   "ref": 15,
+   "name": "Taverne-auberge",
+   "kind": "batiment",
+   "y": 79,
+   "rect": [
+    -75,
+    -35,
+    -45,
+    -10
+   ]
+  },
+  {
+   "ref": 16,
+   "name": "Tableau des groupes",
+   "kind": "batiment",
+   "y": 84,
+   "rect": [
+    -55,
+    -39,
+    -45,
+    -36
+   ]
+  },
+  {
+   "ref": 17,
+   "name": "Atelier d'armes",
+   "kind": "batiment",
+   "y": 82,
+   "rect": [
+    95,
+    10,
+    125,
+    35
+   ]
+  },
+  {
+   "ref": 18,
+   "name": "Tour du mage",
+   "kind": "batiment",
+   "y": 82,
+   "circle": [
+    147,
+    22,
+    10
+   ]
+  },
+  {
+   "ref": 20,
+   "name": "Enchanteur",
+   "kind": "batiment",
+   "y": 81,
+   "rect": [
+    95,
+    -27,
+    115,
+    -7
+   ]
+  },
+  {
+   "ref": 21,
+   "name": "Apothicaire",
+   "kind": "batiment",
+   "y": 81,
+   "rect": [
+    118,
+    -25,
+    136,
+    -7
+   ]
+  },
+  {
+   "ref": 22,
+   "name": "Bazar",
+   "kind": "batiment",
+   "y": 81,
+   "rect": [
+    -120,
+    -27,
+    -95,
+    -7
+   ]
+  },
+  {
+   "ref": 23,
+   "name": "Bijouterie",
+   "kind": "batiment",
+   "y": 81,
+   "rect": [
+    -138,
+    -22,
+    -123,
+    -7
+   ]
+  },
+  {
+   "ref": 24,
+   "name": "Casino",
+   "kind": "batiment",
+   "y": 79,
+   "rect": [
+    -80,
+    8,
+    -45,
+    38
+   ]
+  },
+  {
+   "ref": 25,
+   "name": "Stand de tir à l'arc",
+   "kind": "batiment",
+   "y": 74,
+   "rect": [
+    105,
+    45,
+    150,
+    65
+   ]
+  },
+  {
+   "ref": 26,
+   "name": "Zone de production NO",
+   "kind": "zone_libre",
+   "y": 86,
+   "rect": [
+    -235,
+    -140,
+    -115,
+    -60
+   ],
+   "note": "120 × 80, plate, vide"
+  },
+  {
+   "ref": 27,
+   "name": "Zone de production NE",
+   "kind": "zone_libre",
+   "y": 86,
+   "rect": [
+    115,
+    -140,
+    235,
+    -60
+   ],
+   "note": "120 × 80, plate, vide"
+  },
+  {
+   "ref": 28,
+   "name": "Quartier vide ouest (Intendants)",
+   "kind": "zone_libre",
+   "y": 82,
+   "poly": [
+    [
+     -235,
+     -45
+    ],
+    [
+     -120,
+     -45
+    ],
+    [
+     -222,
+     62
+    ],
+    [
+     -235,
+     62
+    ]
+   ],
+   "groupe": "Quartiers vides est et ouest (Intendants)"
+  },
+  {
+   "ref": 28,
+   "name": "Quartier vide est (Intendants)",
+   "kind": "zone_libre",
+   "y": 82,
+   "poly": [
+    [
+     235,
+     -45
+    ],
+    [
+     120,
+     -45
+    ],
+    [
+     222,
+     62
+    ],
+    [
+     235,
+     62
+    ]
+   ],
+   "groupe": "Quartiers vides est et ouest (Intendants)"
+  },
+  {
+   "ref": 29,
+   "name": "Maisons à colombages (SO)",
+   "kind": "maisons",
+   "y": 74,
+   "poly": [
+    [
+     -10,
+     40
+    ],
+    [
+     -10,
+     145
+    ],
+    [
+     -95,
+     118
+    ],
+    [
+     -95,
+     75
+    ],
+    [
+     -40,
+     40
+    ]
+   ],
+   "groupe": "Maisons à colombages"
+  },
+  {
+   "ref": 29,
+   "name": "Maisons à colombages (SE)",
+   "kind": "maisons",
+   "y": 74,
+   "poly": [
+    [
+     10,
+     40
+    ],
+    [
+     10,
+     145
+    ],
+    [
+     95,
+     118
+    ],
+    [
+     95,
+     75
+    ],
+    [
+     40,
+     40
+    ]
+   ],
+   "groupe": "Maisons à colombages"
+  },
+  {
+   "ref": 29,
+   "name": "Maisons à colombages (nord)",
+   "kind": "maisons",
+   "y": 84,
+   "poly": [
+    [
+     -20,
+     -128
+    ],
+    [
+     -20,
+     -90
+    ],
+    [
+     -70,
+     -90
+    ],
+    [
+     -55,
+     -112
+    ]
+   ],
+   "groupe": "Maisons à colombages"
+  },
+  {
+   "ref": 29,
+   "name": "Maisons à colombages (nord)",
+   "kind": "maisons",
+   "y": 84,
+   "poly": [
+    [
+     20,
+     -128
+    ],
+    [
+     20,
+     -90
+    ],
+    [
+     70,
+     -90
+    ],
+    [
+     55,
+     -112
+    ]
+   ],
+   "groupe": "Maisons à colombages"
+  },
+  {
+   "ref": 30,
+   "name": "Parcelle maisons colonie A",
+   "kind": "parcelle",
+   "y": 76,
+   "rect": [
+    -75,
+    45,
+    -50,
+    70
+   ],
+   "groupe": "Parcelles maisons de la colonie"
+  },
+  {
+   "ref": 30,
+   "name": "Parcelle maisons colonie B",
+   "kind": "parcelle",
+   "y": 76,
+   "rect": [
+    50,
+    45,
+    75,
+    70
+   ],
+   "groupe": "Parcelles maisons de la colonie"
+  },
+  {
+   "ref": 30,
+   "name": "Parcelle maisons colonie C",
+   "kind": "parcelle",
+   "y": 72,
+   "rect": [
+    -75,
+    85,
+    -50,
+    110
+   ],
+   "groupe": "Parcelles maisons de la colonie"
+  },
+  {
+   "ref": 30,
+   "name": "Parcelle maisons colonie D",
+   "kind": "parcelle",
+   "y": 72,
+   "rect": [
+    50,
+    85,
+    75,
+    110
+   ],
+   "groupe": "Parcelles maisons de la colonie"
+  },
+  {
+   "ref": 31,
+   "name": "Porte principale et barbacane-pont",
+   "kind": "porte",
+   "y": 70,
+   "rect": [
+    -20,
+    138,
+    20,
+    246
+   ],
+   "note": "barbacane de 108 blocs ; elle se prolonge par un pont jusqu'à la rive sud (z 330), comme sur le dessin"
+  },
+  {
+   "ref": 32,
+   "name": "Péage SO",
+   "kind": "batiment",
+   "y": 68,
+   "rect": [
+    -150,
+    118,
+    -135,
+    130
+   ],
+   "groupe": "Péages SO et SE"
+  },
+  {
+   "ref": 32,
+   "name": "Péage SE",
+   "kind": "batiment",
+   "y": 68,
+   "rect": [
+    135,
+    118,
+    150,
+    130
+   ],
+   "groupe": "Péages SO et SE"
+  },
+  {
+   "ref": 35,
+   "name": "Faubourg sud-ouest",
+   "kind": "parcelle",
+   "y": 66,
+   "rect": [
+    -110,
+    350,
+    -30,
+    405
+   ],
+   "groupe": "Faubourgs"
+  },
+  {
+   "ref": 35,
+   "name": "Faubourg sud-est",
+   "kind": "parcelle",
+   "y": 66,
+   "rect": [
+    30,
+    350,
+    110,
+    405
+   ],
+   "groupe": "Faubourgs"
+  },
+  {
+   "ref": 36,
+   "name": "Parcelles de la forêt",
+   "kind": "parcelle",
+   "y": 74,
+   "rect": [
+    -395,
+    -135,
+    -285,
+    -25
+   ]
+  },
+  {
+   "ref": 37,
+   "name": "Parcelle de la mine",
+   "kind": "parcelle",
+   "y": 98,
+   "rect": [
+    330,
+    -300,
+    375,
+    -255
+   ]
+  },
+  {
+   "ref": 38,
+   "name": "Moulin du fleuve",
+   "kind": "parcelle",
+   "y": 64,
+   "rect": [
+    195,
+    250,
+    230,
+    285
+   ]
+  },
+  {
+   "ref": 39,
+   "name": "Hameau ouest",
+   "kind": "parcelle",
+   "y": 72,
+   "rect": [
+    -470,
+    -95,
+    -410,
+    -25
+   ],
+   "groupe": "Hameaux est et ouest"
+  },
+  {
+   "ref": 39,
+   "name": "Hameau est",
+   "kind": "parcelle",
+   "y": 74,
+   "rect": [
+    390,
+    -110,
+    445,
+    -50
+   ],
+   "groupe": "Hameaux est et ouest"
+  },
+  {
+   "ref": 31,
+   "name": "Pont de la porte",
+   "kind": "pont",
+   "y": 66,
+   "rect": [
+    -8,
+    246,
+    8,
+    330
+   ]
+  }
+ ]
+}

@@ -83,6 +83,8 @@ public final class RouteShot
     private static int width;
     private static int height;
     private static int settle;
+    /** Chunks; "distance" in the request, for wide views such as the imperial city (defaults to 16). */
+    private static int renderDistance;
     private static boolean quit;
     private static final List<Pose> poses = new ArrayList<>();
     private static final List<BlockPos[]> routes = new ArrayList<>();
@@ -198,6 +200,7 @@ public final class RouteShot
         width = Integer.parseInt(size[0].trim());
         height = Integer.parseInt(size[1].trim());
         settle = Integer.parseInt(props.getProperty("settle", "60").trim());
+        renderDistance = Integer.parseInt(props.getProperty("distance", String.valueOf(RENDER_DISTANCE)).trim());
         quit = Boolean.parseBoolean(props.getProperty("quit", "true").trim());
 
         posts.clear();
@@ -318,7 +321,7 @@ public final class RouteShot
         // A window in the background would pause the game, and the integrated server with it
         mc.options.pauseOnLostFocus = false;
         mc.options.cloudStatus().set(CloudStatus.OFF);
-        mc.options.renderDistance().set(RENDER_DISTANCE);
+        mc.options.renderDistance().set(renderDistance);
 
         final UUID id = mc.player.getUUID();
         pending = server.submit(() -> {

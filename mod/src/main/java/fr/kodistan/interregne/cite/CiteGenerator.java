@@ -1,0 +1,471 @@
+package fr.kodistan.interregne.cite;
+
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.builder.RequiredArgumentBuilder;
+import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.cite.CitePlan.Element;
+import fr.kodistan.interregne.cite.CitePlan.Line;
+import fr.kodistan.interregne.cite.CiteTerrain.Surface;
+import net.minecraft.ChatFormatting;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.data.worldgen.features.TreeFeatures;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.level.block.FarmBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.feature.ConfiguredFeature;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
+
+/**
+ * /interregne cite generer <terrain|remparts|tout> <x> <y> <z> [sync]
+ * Builds the imperial city from plan.json, layer by layer (step 5 of mod/docs/cite-imperiale-plan-chiffre.md).
+ * (x, z) is where the fountain goes; y is the river's level (Y62 in the plan), so the city can be built in any world, superflat included.
+ * Without "sync" it works a few columns per tick so the server keeps running; "sync" builds everything at once (test captures).
+ */
+@EventBusSubscriber(modid = InterregneMod.MODID)
+public final class CiteGenerator
+{
+    private static final int MIN_X           = -520;
+    private static final int MAX_X           = 560;
+    private static final int MIN_Z           = -440;
+    private static final int MAX_Z           = 470;
+    private static final int COLUMNS_PER_TICK = 1500;
+    /** Below this many blocks under the river level the world is left alone. */
+    private static final int DEPTH           = 20;
+    private static final int FLAGS           = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+    /** Over this many blocks from the edge of the area, the relief slopes down (or up) to the world's own ground. */
+    private static final int FADE            = 64;
+
+    private static final List<String> LAYERS = List.of("terrain", "remparts", "tout");
+
+    @Nullable
+    private static Job job;
+
+    private CiteGenerator()
+    {
+    }
+
+    private static final class Job
+    {
+        private final ServerLevel        level;
+        private final CommandSourceStack source;
+        private final CitePlan           plan;
+        private final CiteTerrain        terrain;
+        private final CiteWalls          walls;
+        private final int                ox;
+        private final int                oz;
+        private final int                off;
+        private final boolean            doTerrain;
+        private final boolean            doWalls;
+        private final int                width  = MAX_X - MIN_X + 1;
+        private final int                total  = width * (MAX_Z - MIN_Z + 1);
+        private int                      column;
+        private int                      treeColumn;
+        private int                      trees;
+        private final long               started = System.currentTimeMillis();
+
+        private Job(final ServerLevel level, final CommandSourceStack source, final String layer, final int x, final int y, final int z)
+        {
+            this.level = level;
+            this.source = source;
+            this.plan = CitePlan.load();
+            this.terrain = new CiteTerrain(plan);
+            this.walls = new CiteWalls(plan, terrain);
+            this.ox = x;
+            this.oz = z;
+            this.off = y - plan.riverY;
+            this.doTerrain = !layer.equals("remparts");
+            this.doWalls = !layer.equals("terrain");
+        }
+
+        /**
+         * @return true when finished.
+         */
+        private boolean step(final int budget)
+        {
+            int left = budget;
+            while (column < total && left-- > 0)
+            {
+                final int x = MIN_X + column % width;
+                final int z = MIN_Z + column / width;
+                column++;
+                if (doTerrain)
+                {
+                    terrainColumn(x, z);
+                }
+                if (doWalls && walls.near(x, z))
+                {
+                    wallColumn(x, z);
+                }
+            }
+            if (column < total)
+            {
+                return false;
+            }
+            // Trees go in once all the ground is there, so none is cut by a later column
+            while (doTerrain && treeColumn < total && left-- > 0)
+            {
+                final int x = MIN_X + treeColumn % width;
+                final int z = MIN_Z + treeColumn / width;
+                treeColumn++;
+                tree(x, z);
+            }
+            if (doTerrain && treeColumn < total)
+            {
+                return false;
+            }
+            final long seconds = (System.currentTimeMillis() - started) / 1000;
+            source.sendSuccess(() -> Component.literal("⚜ Cité impériale : couche terminée en " + seconds + " s (" + trees + " arbres). Fontaine en "
+                                                        + ox + " " + (plan.riverY + 16 + off) + " " + oz + ".").withStyle(ChatFormatting.GOLD), true);
+            return true;
+        }
+
+        private void set(final int x, final int y, final int z, final BlockState state)
+        {
+            final BlockPos pos = new BlockPos(ox + x, y + off, oz + z);
+            if (level.getBlockState(pos) != state)
+            {
+                level.setBlock(pos, state, FLAGS);
+            }
+        }
+
+        private int edge(final int x, final int z)
+        {
+            return Math.min(Math.min(x - MIN_X, MAX_X - x), Math.min(z - MIN_Z, MAX_Z - z));
+        }
+
+        /** The world's untouched ground just outside the area, in plan coordinates. */
+        private int outsideGround(final int x, final int z)
+        {
+            final int e = edge(x, z);
+            final int sx = e == x - MIN_X ? MIN_X - 2 : e == MAX_X - x ? MAX_X + 2 : x;
+            final int sz = sx != x ? z : e == z - MIN_Z ? MIN_Z - 2 : MAX_Z + 2;
+            return level.getHeight(Heightmap.Types.WORLD_SURFACE, ox + sx, oz + sz) - 1 - off;
+        }
+
+        private void terrainColumn(final int x, final int z)
+        {
+            final int e = edge(x, z);
+            final int g = e < FADE
+              ? (int) Math.round(outsideGround(x, z) + (terrain.ground(x, z) - outsideGround(x, z)) * CitePlan.Geo.smooth((double) e / FADE))
+              : terrain.ground(x, z);
+            // The river is not carried into the slope: it would pour out of the area
+            final int water = e < FADE ? Integer.MIN_VALUE : terrain.water(x, z);
+            final Surface surface = terrain.surface(x, z);
+            final int floor = plan.riverY - DEPTH;
+
+            // A step of 2 or more towards a neighbour becomes a retaining wall inside the city
+            int lowest = g;
+            if (surface == Surface.CITY || surface == Surface.PLATFORM)
+            {
+                lowest = Math.min(Math.min(terrain.ground(x + 1, z), terrain.ground(x - 1, z)), Math.min(terrain.ground(x, z + 1), terrain.ground(x, z - 1)));
+            }
+            final boolean retaining = g - lowest >= 2;
+
+            for (int y = floor; y <= g; y++)
+            {
+                final BlockState state;
+                if (retaining && y > lowest && y < g)
+                {
+                    state = masonry(x, y, z);
+                }
+                else if (y == g)
+                {
+                    state = top(x, z, surface, water);
+                }
+                else if (y >= g - 3 && surface != Surface.ROCK)
+                {
+                    state = surface == Surface.RIVERBED || water != Integer.MIN_VALUE ? Blocks.SAND.defaultBlockState() : Blocks.DIRT.defaultBlockState();
+                }
+                else
+                {
+                    state = Blocks.STONE.defaultBlockState();
+                }
+                set(x, y, z, state);
+            }
+
+            int y = g + 1;
+            if (water != Integer.MIN_VALUE)
+            {
+                for (; y <= water; y++)
+                {
+                    set(x, y, z, Blocks.WATER.defaultBlockState());
+                }
+            }
+            else if (surface == Surface.FIELD)
+            {
+                final BlockState crop = crop(x, z);
+                if (crop != null)
+                {
+                    set(x, y++, z, crop);
+                }
+            }
+            // Clear whatever the world had above, up to its highest block
+            final int worldTop = level.getHeight(Heightmap.Types.WORLD_SURFACE, ox + x, oz + z) - off;
+            for (; y <= worldTop; y++)
+            {
+                set(x, y, z, Blocks.AIR.defaultBlockState());
+            }
+        }
+
+        private BlockState top(final int x, final int z, final Surface surface, final int water)
+        {
+            final double r = CiteTerrain.hash(x * 7 + 3, z * 13 - 5);
+            if (water != Integer.MIN_VALUE)
+            {
+                return r < 0.5 ? Blocks.SAND.defaultBlockState() : r < 0.8 ? Blocks.GRAVEL.defaultBlockState() : Blocks.CLAY.defaultBlockState();
+            }
+            return switch (surface)
+            {
+                case RIVERBED -> r < 0.6 ? Blocks.SAND.defaultBlockState() : Blocks.GRAVEL.defaultBlockState();
+                case ROCK -> r < 0.45 ? Blocks.STONE.defaultBlockState() : r < 0.7 ? Blocks.ANDESITE.defaultBlockState()
+                  : r < 0.85 ? Blocks.COBBLESTONE.defaultBlockState() : r < 0.93 ? Blocks.GRAVEL.defaultBlockState() : Blocks.TUFF.defaultBlockState();
+                case FOREST -> r < 0.10 ? Blocks.PODZOL.defaultBlockState() : r < 0.16 ? Blocks.COARSE_DIRT.defaultBlockState() : Blocks.GRASS_BLOCK.defaultBlockState();
+                case FIELD -> field(x, z);
+                default -> Blocks.GRASS_BLOCK.defaultBlockState();
+            };
+        }
+
+        /** Fields in 36 x 24 parcels: farmland rows watered by a channel every 9 blocks, a path between parcels. */
+        private BlockState field(final int x, final int z)
+        {
+            final int px = Math.floorMod(x, 36);
+            final int pz = Math.floorMod(z, 24);
+            if (px == 0 || pz == 0)
+            {
+                return Blocks.DIRT_PATH.defaultBlockState();
+            }
+            if (px % 9 == 4)
+            {
+                return Blocks.WATER.defaultBlockState();
+            }
+            return Blocks.FARMLAND.defaultBlockState().setValue(FarmBlock.MOISTURE, FarmBlock.MAX_MOISTURE);
+        }
+
+        @Nullable
+        private BlockState crop(final int x, final int z)
+        {
+            final int px = Math.floorMod(x, 36);
+            final int pz = Math.floorMod(z, 24);
+            if (px == 0 || pz == 0 || px % 9 == 4)
+            {
+                return null;
+            }
+            final double kind = CiteTerrain.hash(Math.floorDiv(x, 36), Math.floorDiv(z, 24));
+            final int age = 4 + (int) (CiteTerrain.hash(x, z) * 4);
+            final Block block = kind < 0.45 ? Blocks.WHEAT : kind < 0.65 ? Blocks.CARROTS : kind < 0.85 ? Blocks.POTATOES : Blocks.BEETROOTS;
+            return ((CropBlock) block).getStateForAge(block == Blocks.BEETROOTS ? Math.min(age - 4, 3) : Math.min(age, 7));
+        }
+
+        private BlockState masonry(final int x, final int y, final int z)
+        {
+            final double r = CiteTerrain.hash(x * 31 + y, z * 17 - y);
+            return r < 0.72 ? Blocks.STONE_BRICKS.defaultBlockState() : r < 0.9 ? Blocks.MOSSY_STONE_BRICKS.defaultBlockState()
+              : Blocks.CRACKED_STONE_BRICKS.defaultBlockState();
+        }
+
+        private void wallColumn(final int x, final int z)
+        {
+            final CiteWalls.Column col = walls.column(x, z);
+            if (col == null)
+            {
+                return;
+            }
+            final int g = terrain.ground(x, z);
+            // Footings go a little below the ground, so a wall never floats over a dip
+            for (int y = g - 3; y <= col.top(); y++)
+            {
+                final boolean inPassage = col.passage() > 0 && y > g && y <= g + col.passage();
+                final boolean solid;
+                if (inPassage)
+                {
+                    solid = false;
+                }
+                else if (y <= col.walkway())
+                {
+                    solid = true;
+                }
+                else if (col.parapet())
+                {
+                    solid = y < col.top() || col.merlon();
+                }
+                else
+                {
+                    solid = false;
+                }
+                if (solid)
+                {
+                    set(x, y, z, y <= g + 1 ? Blocks.POLISHED_ANDESITE.defaultBlockState() : masonry(x, y, z));
+                }
+                else if (y > g)
+                {
+                    set(x, y, z, Blocks.AIR.defaultBlockState());
+                }
+            }
+            if (col.passage() > 0)
+            {
+                set(x, g, z, Blocks.COBBLESTONE.defaultBlockState());
+            }
+        }
+
+        private void tree(final int x, final int z)
+        {
+            if (Math.floorMod(x, 4) != 0 || Math.floorMod(z, 4) != 0)
+            {
+                return;
+            }
+            // Jitter inside the 4 x 4 cell so the trees do not stand in rows
+            final int tx = x + (int) (CiteTerrain.hash(x, z + 1) * 3);
+            final int tz = z + (int) (CiteTerrain.hash(x + 1, z) * 3);
+            if (edge(tx, tz) < FADE)
+            {
+                return;
+            }
+            final Surface surface = terrain.surface(tx, tz);
+            final double chance;
+            if (surface == Surface.FOREST)
+            {
+                chance = 0.15 + 0.5 * terrain.forestWeight(tx, tz);
+            }
+            else if (surface == Surface.GRASS)
+            {
+                chance = 0.025;
+            }
+            else
+            {
+                return;
+            }
+            if (CiteTerrain.hash(tx * 3, tz * 5) >= chance || terrain.water(tx, tz) != Integer.MIN_VALUE || clearOfTrees(tx, tz))
+            {
+                return;
+            }
+            final double kind = CiteTerrain.hash(tx * 11, tz * 7);
+            final ResourceKey<ConfiguredFeature<?, ?>> key = surface == Surface.GRASS
+              ? (kind < 0.6 ? TreeFeatures.OAK : kind < 0.85 ? TreeFeatures.FANCY_OAK : TreeFeatures.BIRCH)
+              : (kind < 0.45 ? TreeFeatures.SPRUCE : kind < 0.65 ? TreeFeatures.PINE : kind < 0.85 ? TreeFeatures.OAK : TreeFeatures.BIRCH);
+            final BlockPos pos = new BlockPos(ox + tx, terrain.ground(tx, tz) + 1 + off, oz + tz);
+            level.registryAccess().registryOrThrow(Registries.CONFIGURED_FEATURE).getHolder(key).ifPresent(feature -> {
+                if (feature.value().place(level, level.getChunkSource().getGenerator(), RandomSource.create(pos.asLong()), pos))
+                {
+                    trees++;
+                }
+            });
+        }
+
+        /** Roads, plots and the foot of the walls stay free of trees. */
+        private boolean clearOfTrees(final int x, final int z)
+        {
+            if (CitePlan.Geo.distToPolyline(plan.hexagon, true, x, z) < 25)
+            {
+                return true;
+            }
+            for (final Line road : plan.roads)
+            {
+                if (CitePlan.Geo.distToPolyline(road.points(), false, x, z) < road.width() / 2 + 4)
+                {
+                    return true;
+                }
+            }
+            for (final Element e : plan.elements)
+            {
+                if (e.shape().outside(x, z) < 5)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+    }
+
+    @SubscribeEvent
+    public static void onServerTick(final ServerTickEvent.Post event)
+    {
+        if (job == null)
+        {
+            return;
+        }
+        try
+        {
+            if (job.step(COLUMNS_PER_TICK))
+            {
+                job = null;
+            }
+        }
+        catch (final RuntimeException e)
+        {
+            InterregneMod.LOGGER.error("Imperial city generation failed", e);
+            job.source.sendFailure(Component.literal("La génération de la cité a échoué : voir le journal."));
+            job = null;
+        }
+    }
+
+    @SubscribeEvent
+    public static void onRegister(final RegisterCommandsEvent event)
+    {
+        final RequiredArgumentBuilder<CommandSourceStack, Integer> z = Commands.argument("z", IntegerArgumentType.integer())
+          .executes(c -> generate(c.getSource(), StringArgumentType.getString(c, "couche"), IntegerArgumentType.getInteger(c, "x"),
+            IntegerArgumentType.getInteger(c, "y"), IntegerArgumentType.getInteger(c, "z"), false))
+          .then(Commands.literal("sync")
+            .executes(c -> generate(c.getSource(), StringArgumentType.getString(c, "couche"), IntegerArgumentType.getInteger(c, "x"),
+              IntegerArgumentType.getInteger(c, "y"), IntegerArgumentType.getInteger(c, "z"), true)));
+        event.getDispatcher().register(Commands.literal("interregne")
+          .then(Commands.literal("cite").requires(source -> source.hasPermission(2))
+            .then(Commands.literal("generer")
+              .then(Commands.argument("couche", StringArgumentType.word())
+                .suggests((c, b) -> {
+                    LAYERS.forEach(b::suggest);
+                    return b.buildFuture();
+                })
+                .then(Commands.argument("x", IntegerArgumentType.integer())
+                  .then(Commands.argument("y", IntegerArgumentType.integer(-64, 300))
+                    .then(z)))))
+            .then(Commands.literal("annuler").executes(c -> {
+                job = null;
+                c.getSource().sendSuccess(() -> Component.literal("Génération de la cité arrêtée."), true);
+                return 1;
+            }))));
+    }
+
+    private static int generate(final CommandSourceStack source, final String layer, final int x, final int y, final int z, final boolean sync)
+    {
+        if (!LAYERS.contains(layer))
+        {
+            source.sendFailure(Component.literal("Couche inconnue : " + layer + " (terrain, remparts ou tout)."));
+            return 0;
+        }
+        if (job != null)
+        {
+            source.sendFailure(Component.literal("Une génération de la cité est déjà en cours."));
+            return 0;
+        }
+        final Job created = new Job(source.getLevel(), source, layer, x, y, z);
+        source.sendSuccess(() -> Component.literal("⚜ Génération de la cité impériale (" + layer + "), " + (MAX_X - MIN_X + 1) + " × " + (MAX_Z - MIN_Z + 1)
+                                                    + " blocs autour de " + x + " " + z + "…").withStyle(ChatFormatting.GOLD), true);
+        if (sync)
+        {
+            while (!created.step(Integer.MAX_VALUE))
+            {
+                // step() returns between the ground and the trees passes
+            }
+            return 1;
+        }
+        job = created;
+        return 1;
+    }
+}
