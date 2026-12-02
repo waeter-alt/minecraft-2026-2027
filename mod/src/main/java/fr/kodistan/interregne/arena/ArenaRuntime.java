@@ -28,7 +28,10 @@ public final class ArenaRuntime
     /** The arena whose import runs before it opens. */
     @Nullable
     private static String opening;
-    /** An arena whose import failed is not tried again every second; a command (/arene ouvrir, auto…) retries. */
+    /**
+     * An arena whose import failed is not tried again every second; a command (/arene ouvrir, auto, importer…) retries.
+     * Only holds while the rotation still wants it: its next turn in the rotation tries again.
+     */
     @Nullable
     private static String failed;
     private static boolean started;
@@ -112,16 +115,37 @@ public final class ArenaRuntime
             opening = arena.id();
         }
         return ArenaImporter.start(server, arena, result -> {
-            if (wasOpen && arena.id().equals(opening))
+            final boolean stillOpening = wasOpen && arena.id().equals(opening);
+            if (stillOpening)
             {
                 opening = null;
-                if (result.success())
-                {
-                    open = arena.id();
-                }
+            }
+            // Opened here rather than through update(): this runs inside the importer's tick, where starting an
+            // import again would modify the jobs being iterated
+            if (result.success() && reopens(arena.id(), stillOpening, failed))
+            {
+                failed = null;
+                open = arena.id();
+                InterregneMod.LOGGER.info("Arène ouverte : {}", arena.name());
             }
             done.accept(result);
         });
+    }
+
+    /**
+     * Whether a successful re-placing opens the arena: it was open before, or the rotation wants it and only its
+     * automatic placing had failed.
+     */
+    static boolean reopens(final String arena, final boolean stillOpening, @Nullable final String failed)
+    {
+        return stillOpening || arena.equals(failed);
+    }
+
+    /** The failure still to honour once the rotation wants {@code target}: none as soon as it wants another arena. */
+    @Nullable
+    static String failedFor(@Nullable final String failed, @Nullable final String target)
+    {
+        return Objects.equals(failed, target) ? failed : null;
     }
 
     private static void update(final MinecraftServer server, final boolean startup)
@@ -129,6 +153,7 @@ public final class ArenaRuntime
         final Optional<String> wanted = ArenaRotation.open(ArenaRotation.today(Clock.systemUTC()), ArenaState.get(server).forcing(),
           ArenaRotation.parse(Config.ARENA_ROTATION.get()), id -> openable(server, id));
         final String target = wanted.orElse(null);
+        failed = failedFor(failed, target);
         if (Objects.equals(target, open) || (target != null && (target.equals(opening) || target.equals(failed))))
         {
             return;
