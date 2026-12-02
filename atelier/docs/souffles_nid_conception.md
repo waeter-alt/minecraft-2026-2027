@@ -40,7 +40,8 @@ domaine d'un grand oiseau.
 - **Nouvelle version du mod : `donjon` 4.15.0** (jar construit dans `atelier/exports/`, `mods.txt` inchangé jusqu'à l'installation : sinon le
   lanceur de Luca ajouterait le jar à côté de l'ancien et le jeu planterait). Il faut l'accord de Duncan avant que le jar parte dans le pack (`mods.txt`,
   `atelier/exports/`). Le bloc de la lampe de l'aile C passe alors en 4.16.0.
-- **Rien chez Luca sans son feu vert, jeu fermé** (sauvegarde, jar, puis datapack, comme pour l'aile B). Son jeu est ouvert depuis 21 h 34.
+- **Rien chez Luca sans son feu vert, jeu fermé** (sauvegarde, jar, puis datapack, comme pour l'aile B). Au moment de l'installation : vérifier les processus `java`/`javaw` et la date de `level.dat`
+  (le drapeau `.claude/testing.flag` est celui du lanceur de Luca, il ne prouve rien).
 
 ## Approches envisagées
 

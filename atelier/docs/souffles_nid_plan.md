@@ -16,7 +16,7 @@ fichier : `$PY -m unittest test_souffles_etage3`.
 ## Contraintes globales
 
 - Version du mod `donjon` : 4.14.1 → **4.15.0** ; NeoForge ne bouge pas.
-- Le jar 4.15.0 ne part pas dans le monde de Luca sans l'accord de Duncan, son feu vert et son jeu fermé (il est ouvert depuis 21 h 34).
+- Le jar 4.15.0 ne part pas dans le monde de Luca sans l'accord de Duncan, son feu vert et son jeu fermé (au moment de l'installation : vérifier les processus `java`/`javaw` et la date de `level.dat`, pas le drapeau `.claude/testing.flag`, qui est celui du lanceur de Luca).
 - Rien n'est poussé, aucune PR. Ne pas commiter : `Lancer la Tour des Souffles.bat`, `atelier/donjon/souffles_retouches.json`,
   `atelier/exports/souffles_retouches.nbt`.
 - Les mâts, leurs ancrages (`lightning_rod` à E3+9), le bassin, les herses (entrée, sortie) et la route du combat ne changent pas.
