@@ -25,6 +25,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.FarmBlock;
+import net.minecraft.world.level.block.LayeredCauldronBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.feature.ConfiguredFeature;
@@ -59,7 +60,7 @@ public final class CiteGenerator
     private static final int BLOCKS_PER_TICK  = 40_000;
     /** Below this many blocks under the river level the world is left alone. */
     private static final int DEPTH           = 20;
-    private static final int FLAGS           = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+    private static final int FLAGS           = WorldCanvas.FLAGS;
     /** Over this many blocks from the edge of the area, the relief slopes down (or up) to the world's own ground. */
     private static final int FADE            = 64;
 
@@ -169,12 +170,23 @@ public final class CiteGenerator
                     }
                 }
             }
+            purgeLoose();
             final long seconds = (System.currentTimeMillis() - started) / 1000;
             final int pnj = living;
             source.sendSuccess(() -> Component.literal("⚜ Cité impériale : couche terminée en " + seconds + " s (" + trees + " arbres, " + built + " structures, " + pnj
                                                         + " PNJ, animaux et comptoirs). Fontaine en " + ox + " " + (plan.riverY + 16 + off) + " " + oz + ".")
                                                         .withStyle(ChatFormatting.GOLD), true);
             return true;
+        }
+
+        /** Belt and braces: whatever still fell or popped out during the build is removed instead of lagging the server. */
+        private void purgeLoose()
+        {
+            final net.minecraft.world.phys.AABB area = new net.minecraft.world.phys.AABB(ox + MIN_X, level.getMinBuildHeight(), oz + MIN_Z,
+              ox + MAX_X + 1, level.getMaxBuildHeight(), oz + MAX_Z + 1);
+            level.getEntities((net.minecraft.world.entity.Entity) null, area,
+              e -> e instanceof net.minecraft.world.entity.item.ItemEntity || e instanceof net.minecraft.world.entity.item.FallingBlockEntity)
+              .forEach(net.minecraft.world.entity.Entity::discard);
         }
 
         /**
@@ -332,7 +344,8 @@ public final class CiteGenerator
             }
             if (px % 9 == 4 && sealedChannel(x, z))
             {
-                return Blocks.WATER.defaultBlockState();
+                // A full cauldron looks like water but never flows: real source blocks uprooted ~5500 crops into item entities
+                return Blocks.WATER_CAULDRON.defaultBlockState().setValue(LayeredCauldronBlock.LEVEL, 3);
             }
             return Blocks.FARMLAND.defaultBlockState().setValue(FarmBlock.MOISTURE, FarmBlock.MAX_MOISTURE);
         }
