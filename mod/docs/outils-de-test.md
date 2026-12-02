@@ -225,3 +225,4 @@ Détail dans `cite-imperiale-eglise.md`. Pour tester :
 - `./gradlew test --tests "fr.kodistan.interregne.cite.eglise.*"` : logique (config des portails, files, tableau), blocs et fichiers, **marcheur** (tout l'intérieur se parcourt à pied) et images dans `build/cite-shots/cathedrale/` (`apercu-*` vues d'ensemble, `coupe-*` et `crypte-*` coupes pour voir dedans) ;
 - `./gradlew runGameTestServer` : `EgliseTests` (files d'attente, tableau, portée du portier) ;
 - UiShot : `screen=portails` (fenêtre du portier) et `screen=tableau` (tableau des groupes).
+- Etat payable des interfaces à prix : chaque cible a une jumelle `-riche` (bourse factice de 500 000 Couronnes : boutons verts, prix en pièces) en plus de la cible à bourse vide : `boutique-achat-riche`, `boutique-<vendeur>-riche`, `services-<fenêtre>-riche`, `casino-machine-riche`, `casino-roulette-riche`, `tir-libre-riche`. Une capture de boutique ou de service n'est « vérifiée » qu'avec les deux états.
