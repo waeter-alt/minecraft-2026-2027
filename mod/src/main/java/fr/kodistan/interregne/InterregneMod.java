@@ -75,6 +75,7 @@ public class InterregneMod
         fr.kodistan.interregne.routes.Routes.register(modEventBus);
         fr.kodistan.interregne.commerce.Commerce.register(modEventBus);
         fr.kodistan.interregne.cite.shop.ShopEntities.register(modEventBus);
+        fr.kodistan.interregne.cite.kit.KitBlocks.register(modEventBus);
     }
 
     private void registerPayloads(final RegisterPayloadHandlersEvent event)

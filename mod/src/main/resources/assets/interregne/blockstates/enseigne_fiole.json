@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "interregne:block/enseigne_fiole"
+    },
+    "facing=east": {
+      "model": "interregne:block/enseigne_fiole",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "interregne:block/enseigne_fiole",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "interregne:block/enseigne_fiole",
+      "y": 270
+    }
+  }
+}

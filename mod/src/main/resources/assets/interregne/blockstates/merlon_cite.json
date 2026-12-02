@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "interregne:block/merlon_cite"
+    },
+    "facing=east": {
+      "model": "interregne:block/merlon_cite",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "interregne:block/merlon_cite",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "interregne:block/merlon_cite",
+      "y": 270
+    }
+  }
+}
