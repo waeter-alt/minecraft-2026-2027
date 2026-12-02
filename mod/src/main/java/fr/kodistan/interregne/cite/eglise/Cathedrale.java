@@ -499,6 +499,15 @@ public final class Cathedrale implements CiteStructure
                 k.set(26 - x, 1, z, pew.facing(Direction.NORTH));
             }
         }
+        // The saints: an armoured statue at the foot of each inner pier, a candle at its feet
+        final Mat statue = Mat.kit("mannequin_armure", Blocks.POLISHED_ANDESITE);
+        for (final int z : new int[] {14, 19})
+        {
+            k.set(7, 1, z, statue.facing(Direction.EAST));
+            k.set(19, 1, z, statue.facing(Direction.WEST));
+            k.set(7, 1, z + 1, Blocks.CANDLE.defaultBlockState().setValue(CandleBlock.CANDLES, 3).setValue(CandleBlock.LIT, true));
+            k.set(19, 1, z + 1, Blocks.CANDLE.defaultBlockState().setValue(CandleBlock.CANDLES, 3).setValue(CandleBlock.LIT, true));
+        }
         // Candle stands along the nave
         for (final int z : new int[] {12, 17, 22})
         {
@@ -552,17 +561,21 @@ public final class Cathedrale implements CiteStructure
         {
             k.set(x, 1, 41, Palettes.JARDINIERE.facing(Direction.SOUTH));
         }
-        for (final int x : new int[] {5, 21})
-        {
-            k.set(x, 1, 43, bench.facing(Direction.NORTH));
-            k.set(x, 1, 42, Palettes.JARDINIERE.facing(Direction.SOUTH));
-        }
+        k.set(5, 1, 43, bench.facing(Direction.NORTH));
+        k.set(5, 1, 42, Palettes.JARDINIERE.facing(Direction.SOUTH));
+        k.set(6, 1, 42, bench.facing(Direction.EAST));
         final Mat banner = Mat.kit("banniere_imperiale", Blocks.RED_WALL_BANNER);
         for (final int x : new int[] {9, 17})
         {
             k.set(x, 7, 41, banner.facing(Direction.SOUTH));
         }
         k.site.animal(10, k.g + 1, 41, "minecraft:cat", "chat-parvis");
+        // A pedlar sets up on the east side of the steps, his counter in front of him, a barrel and a crate beside it
+        k.set(21, 1, 43, Mat.kit("etal_marche", Blocks.OAK_SLAB).facing(Direction.SOUTH));
+        k.set(20, 1, 43, Mat.kit("etal_marche", Blocks.OAK_SLAB).facing(Direction.SOUTH));
+        k.set(22, 1, 42, Mat.kit("caisse_marchandises_pommes", Blocks.BARREL).get());
+        k.set(22, 1, 41, Mat.kit("tonneau_couche", Blocks.BARREL).facing(Direction.SOUTH));
+        k.site.vendor(21, k.g + 1, 42, Direction.SOUTH, "colporteur");
     }
 
     // --- garden --------------------------------------------------------------------------------------------------------
@@ -593,30 +606,33 @@ public final class Cathedrale implements CiteStructure
                 }
             }
         }
-        tree(k, 3, 4, 5);
-        tree(k, 23, 4, 6);
+        tree(k, 3, 7, 5);
+        tree(k, 23, 7, 6);
         final Mat bench = Mat.kit("banc", Blocks.SPRUCE_STAIRS);
-        k.set(4, 1, 6, bench.facing(Direction.WEST));
-        k.set(22, 1, 6, bench.facing(Direction.EAST));
-        k.set(3, 1, 8, Palettes.LANTERNE.get());
-        k.set(23, 1, 8, Palettes.LANTERNE.get());
-        k.set(3, 0, 8, Palettes.PIERRE.get());
-        k.set(23, 0, 8, Palettes.PIERRE.get());
+        k.set(4, 1, 7, bench.facing(Direction.WEST));
+        k.set(22, 1, 7, bench.facing(Direction.EAST));
+        k.set(2, 1, 8, Palettes.LANTERNE.get());
+        k.set(24, 1, 8, Palettes.LANTERNE.get());
+        k.set(2, 0, 8, Palettes.PIERRE.get());
+        k.set(24, 0, 8, Palettes.PIERRE.get());
         k.site.animal(5, k.g + 1, 7, "minecraft:cat", "chat-jardin");
-        // A little well-wishing fountain... a stone basin of water behind the apse's corner
-        k.set(24, 0, 2, Blocks.WATER.defaultBlockState());
-        k.set(2, 0, 2, Blocks.WATER.defaultBlockState());
-        for (final int x : new int[] {1, 2, 3})
+        // A stone basin in each back corner, with a spout: birds' bath and a lily
+        for (final int cx : new int[] {2, 24})
         {
-            k.set(x, 0, 1, Palettes.PIERRE.get());
-            k.set(x + 21, 0, 1, Palettes.PIERRE.get());
+            for (int dx = -1; dx <= 1; dx++)
+            {
+                for (int dz = -1; dz <= 1; dz++)
+                {
+                    final boolean rim = dx != 0 || dz != 0;
+                    k.set(cx + dx, 0, 3 + dz, rim ? Palettes.PIERRE.get() : Blocks.WATER.defaultBlockState());
+                    if (rim)
+                    {
+                        k.set(cx + dx, 1, 3 + dz, Ctx.STONE_SLAB.get());
+                    }
+                }
+            }
+            k.set(cx, 1, 3, Blocks.LILY_PAD.defaultBlockState());
         }
-        k.set(1, 0, 2, Palettes.PIERRE.get());
-        k.set(3, 0, 2, Palettes.PIERRE.get());
-        k.set(23, 0, 2, Palettes.PIERRE.get());
-        k.set(25, 0, 2, Palettes.PIERRE.get());
-        k.set(2, 0, 3, Palettes.PIERRE.get());
-        k.set(24, 0, 3, Palettes.PIERRE.get());
     }
 
     /**

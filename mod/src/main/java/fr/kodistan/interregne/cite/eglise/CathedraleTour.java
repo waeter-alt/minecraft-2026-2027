@@ -168,7 +168,8 @@ final class CathedraleTour
         {
             for (int h = 3; h <= 7 + Gothique.og(5, u - 11); h++)
             {
-                final Mat m = (u + h) % 3 == 0 ? EgliseMats.VITRAIL_ROUGE : (u + h) % 3 == 1 ? EgliseMats.VITRAIL_BLEU : EgliseMats.VITRAIL_OR;
+                // Tall panes: one colour per lancet, gold over the pillar
+                final Mat m = u == 13 ? EgliseMats.VITRAIL_OR : (u == 11 || u == 15) ? EgliseMats.VITRAIL_BLEU : EgliseMats.VITRAIL_ROUGE;
                 w.set(u, k.y(h), 1, m.get());
             }
         }
@@ -185,6 +186,16 @@ final class CathedraleTour
             Brush.door(k.c, leaf[0], k.y(1), Z1 - 1, Direction.SOUTH, Palettes.PORTE_SOMBRE, leaf[1] == 1);
             // Under the glass: a sill the doors close against
             k.set(leaf[0], 0, Z1, Palettes.PIERRE_CHAINE.get());
+        }
+        // Buttresses on the corners of the front: they stand off the wall and climb to the belfry, capped by a lantern
+        for (final int x : new int[] {X0, X1})
+        {
+            for (int h = 3; h <= BELFRY + 5; h++)
+            {
+                k.set(x, h, Z1 + 1, h % 6 == 0 ? Palettes.PIERRE_CHAINE.get() : k.stone(x, h, Z1 + 1));
+            }
+            k.set(x, BELFRY + 6, Z1 + 1, Ctx.STONE_SLAB.get());
+            k.set(x, BELFRY + 7, Z1 + 1, Palettes.LANTERNE.get());
         }
         // Colonnettes beside the portal, and a lantern on each
         for (final int x : new int[] {8, 18})
@@ -313,11 +324,12 @@ final class CathedraleTour
     private void loft()
     {
         // The organ against the east wall: a case of dark planks and copper pipes of every height
-        for (int z = 27; z <= 37; z++)
+        // (its pipes start past the head of the stair that comes up from the porch)
+        for (int z = 31; z <= 37; z++)
         {
             k.set(19, LOFT + 1, z, Ctx.PLANKS.get());
             k.set(19, LOFT + 2, z, Ctx.PLANKS.get());
-            final int pipes = 3 + (5 - Math.abs(z - 32)) + (z % 2);
+            final int pipes = 3 + (4 - Math.abs(z - 34)) + (z % 2);
             for (int h = 0; h < pipes; h++)
             {
                 k.set(19, LOFT + 3 + h, z, Blocks.LIGHTNING_ROD.defaultBlockState().setValue(net.minecraft.world.level.block.LightningRodBlock.FACING, Direction.UP));
@@ -328,9 +340,9 @@ final class CathedraleTour
             }
         }
         // The organist's bench and a candle
-        k.set(17, LOFT + 1, 32, Mat.kit("banc", Blocks.SPRUCE_STAIRS).facing(Direction.EAST));
-        k.set(18, LOFT + 3, 32, Blocks.CANDLE.defaultBlockState().setValue(CandleBlock.CANDLES, 2).setValue(CandleBlock.LIT, true));
-        k.set(18, LOFT + 2, 32, Ctx.PLANKS.get());
+        k.set(17, LOFT + 1, 34, Mat.kit("banc", Blocks.SPRUCE_STAIRS).facing(Direction.EAST));
+        k.set(18, LOFT + 3, 34, Blocks.CANDLE.defaultBlockState().setValue(CandleBlock.CANDLES, 2).setValue(CandleBlock.LIT, true));
+        k.set(18, LOFT + 2, 34, Ctx.PLANKS.get());
         // A carpet under the rose
         for (int x = 11; x <= 15; x++)
         {
