@@ -17,6 +17,8 @@ public final class Decor
     {
         Lampadaires.register(r);
         Allees.register(r);
+        Verdure.register(r);
+        ZonesLibres.register(r);
         r.structure(Jardins.JardinFrancais.ID, CiteRegistry.DECOR, new Jardins.JardinFrancais());
         r.structure(Jardins.Verger.ID, CiteRegistry.DECOR, new Jardins.Verger());
         r.structure(Jardins.Bassin.ID, CiteRegistry.DECOR, new Jardins.Bassin());
