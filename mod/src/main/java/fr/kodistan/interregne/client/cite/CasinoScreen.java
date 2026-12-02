@@ -247,11 +247,8 @@ public final class CasinoScreen extends GameScreen
             graphics.pose().scale(0.75f, 0.75f, 1);
             graphics.renderItem(SYMBOLS[i], 0, 0);
             graphics.pose().popPose();
-            graphics.drawString(font, "× 3 = ×" + s.triple(), cx + 16, cy + 3, i == Slots.Symbol.GEMME.ordinal() ? Palette.AMBER_TEXT : Palette.INK, false);
-            if (i == Slots.Symbol.GEMME.ordinal())
-            {
-                graphics.drawString(font, "+ gros lot", cx + 16 + font.width("× 3 = ×" + s.triple()) + 4, cy + 3, Palette.AMBER_TEXT, false);
-            }
+            graphics.drawString(font, "× 3 = ×" + s.triple() + (i == Slots.Symbol.GEMME.ordinal() ? " +" : ""), cx + 16, cy + 3,
+              i == Slots.Symbol.GEMME.ordinal() ? Palette.AMBER_TEXT : Palette.INK, false);
         }
         ry += ((Slots.Symbol.values().length + cols - 1) / cols) * 15;
         graphics.drawString(font, Ui.fit(font, "Deux cerises : ×" + Slots.TWO_CHERRIES, width - 4), x + 2, ry, Palette.INK, false);
