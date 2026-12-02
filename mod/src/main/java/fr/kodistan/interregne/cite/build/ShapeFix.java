@@ -9,6 +9,8 @@ import net.minecraft.world.level.block.FenceBlock;
 import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.IronBarsBlock;
 import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.WallBlock;
+import net.minecraft.world.level.block.state.properties.WallSide;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
@@ -36,6 +38,10 @@ public final class ShapeFix
             else if (state.getBlock() instanceof CrossCollisionBlock)
             {
                 canvas.set(x, y, z, links(canvas, state, x, y, z));
+            }
+            else if (state.getBlock() instanceof WallBlock)
+            {
+                canvas.set(x, y, z, wallLinks(canvas, state, x, y, z));
             }
         });
     }
@@ -99,6 +105,34 @@ public final class ShapeFix
             }
         }
         return fixed;
+    }
+
+    /** Low walls joined to the walls, fences gates and sturdy faces beside them, with a post unless they run straight. */
+    private static BlockState wallLinks(final Canvas canvas, final BlockState state, final int x, final int y, final int z)
+    {
+        BlockState fixed = state;
+        final boolean[] joined = new boolean[4];
+        int i = 0;
+        for (final Direction d : Direction.Plane.HORIZONTAL)
+        {
+            final BlockState other = at(canvas, x, y, z, d);
+            final boolean joins = !other.isAir() && (other.is(BlockTags.WALLS) || !Block.isExceptionForConnection(other)
+                                                       && other.isFaceSturdy(EmptyBlockGetter.INSTANCE, BlockPos.ZERO, d.getOpposite())
+                                                       || other.getBlock() instanceof FenceGateBlock && FenceGateBlock.connectsToDirection(other, d));
+            joined[i++] = joins;
+            final net.minecraft.world.level.block.state.properties.EnumProperty<WallSide> prop = switch (d)
+            {
+                case NORTH -> WallBlock.NORTH_WALL;
+                case SOUTH -> WallBlock.SOUTH_WALL;
+                case EAST -> WallBlock.EAST_WALL;
+                default -> WallBlock.WEST_WALL;
+            };
+            fixed = fixed.setValue(prop, joins ? WallSide.LOW : WallSide.NONE);
+        }
+        // Direction.Plane.HORIZONTAL order: NORTH, EAST, SOUTH, WEST
+        final int count = (joined[0] ? 1 : 0) + (joined[1] ? 1 : 0) + (joined[2] ? 1 : 0) + (joined[3] ? 1 : 0);
+        final boolean straight = count == 2 && (joined[0] && joined[2] || joined[1] && joined[3]);
+        return fixed.setValue(WallBlock.UP, !straight || !canvas.get(x, y + 1, z).isAir());
     }
 
     private static boolean joins(final BlockState self, final BlockState other, final Direction toward)

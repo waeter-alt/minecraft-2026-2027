@@ -22,7 +22,8 @@ import net.minecraft.world.level.block.state.properties.Half;
  */
 public final class PorteSud implements CiteStructure
 {
-    private static final BlockState AIR = Blocks.AIR.defaultBlockState();
+    private static final BlockState AIR  = Blocks.AIR.defaultBlockState();
+    private static final Mat        BANC = Mat.kit("banc", Blocks.OAK_STAIRS);
 
     /** Gatehouse block: x from -20 to 19, z from 141 to 159. */
     static final int X0 = -20;
@@ -334,6 +335,20 @@ public final class PorteSud implements CiteStructure
                     for (int y = DECK + 1; y <= DECK + 6; y++)
                     {
                         c.set(x, y, z, AIR);
+                    }
+                    // Flower tubs and benches along the walls: the avenue is also somewhere to sit
+                    final int cell = Math.floorMod(z, 12);
+                    if (Math.abs(x) == 8 && z > 172 && z < 236)
+                    {
+                        if (cell == 3)
+                        {
+                            c.set(x, DECK + 1, z, Palettes.HAIE.get());
+                            c.set(x, DECK + 2, z, Brush.flower(seed, x, DECK + 2, z));
+                        }
+                        else if (cell == 8)
+                        {
+                            c.set(x, DECK + 1, z, BANC.facing(x > 0 ? Direction.WEST : Direction.EAST));
+                        }
                     }
                 }
             }

@@ -12,7 +12,8 @@ Chaque structure se **dessine en mémoire**, sur sa parcelle du plan, tournée v
 
 | Paquet | Contenu |
 |---|---|
-| `cite` | Le plan (`CitePlan`), le terrain (`CiteTerrain`), les remparts (`CiteWalls`), le générateur (`CiteGenerator`), les PNJ posés (`CiteSpawns`). |
+| `cite` | Le plan (`CitePlan`), le terrain (`CiteTerrain`), le modèle des remparts (`CiteWalls`, que `cite.murailles` dessine), le générateur (`CiteGenerator`), les PNJ posés (`CiteSpawns`). |
+| `cite.murailles` | Courtines, tours, porte sud, pont-levis, péages (couche `remparts`, voir `cite-imperiale-murailles.md`). |
 | `cite.build` | Le socle commun : canevas, cadre et rotation, matériaux et palettes, pinceaux, registre des chantiers. |
 | `cite.rues` | Pavage des rues et places, canaux et passerelles (couche `rues`). |
 | `cite.maisons` | Maison à colombages n° 29 et quartiers de maisons (couche `batiments`). |
@@ -288,8 +289,8 @@ Les quatre points d'entrée : `interact`, `price`, `refuse` et `deliver`. Tous t
 /interregne cite annuler
 ```
 
-- `terrain` et `remparts` se calculent colonne par colonne.
-- `rues`, `batiments` et `decor` bâtissent les structures enregistrées de leur couche.
+- `terrain` se calcule colonne par colonne.
+- `remparts`, `rues`, `batiments` et `decor` bâtissent les structures enregistrées de leur couche (les remparts d'abord, pour que les rues pavent dans leurs passages).
 - `pnj` refait les structures **en mémoire seulement**, pour retrouver leurs marqueurs, puis pose les vendeurs, les animaux et les comptoirs.
 - `tout` enchaîne toutes les couches dans cet ordre.
 - Sans `sync`, le travail s'étale sur les ticks et le serveur continue de tourner.

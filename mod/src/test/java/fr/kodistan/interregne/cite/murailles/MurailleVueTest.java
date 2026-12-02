@@ -96,6 +96,12 @@ class MurailleVueTest
     {
         final File dir = CiteShots.folder("murailles");
         final MemoryCanvas east = build("courtine_1");
+        final MemoryCanvas toursAll = build("tours");
+        final MemoryCanvas eastAll = new MemoryCanvas();
+        east.forEach(eastAll::set);
+        toursAll.forEach(eastAll::set);
+        vue(eastAll, dir, "est-long", 232, -200, 266, -20, 6, 0);
+        vue(eastAll, dir, "est-long-int", 232, -200, 266, -20, 6, 2);
         vue(east, dir, "est-mach", 236, -180, 258, -146, 18, 0);
         vue(east, dir, "est-hourd", 236, -70, 258, -36, 18, 0);
         vue(east, dir, "est-porte", 225, -82, 262, -30, 12, 0, 3);
