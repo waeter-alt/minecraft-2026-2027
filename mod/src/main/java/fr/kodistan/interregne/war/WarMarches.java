@@ -135,7 +135,7 @@ public final class WarMarches
             if (attacker == null || defender == null || !Diplomacy.mayAssault(server, march.attacker, march.defender))
             {
                 it.remove();
-                sendHome(level, march, attacker, "⚔ La guerre est finie : les troupes en marche rentrent aux tours.");
+                sendHome(level, march, attacker, "⚔ La guerre est finie : les troupes en marche rentrent à la garnison.");
                 continue;
             }
             if (march.path == null)
@@ -203,7 +203,7 @@ public final class WarMarches
         if (refusal != null)
         {
             sendHome(level, march, attacker, "⚔ Arrivées devant " + defender.getName() + ", les troupes ne peuvent pas attaquer : "
-              + refusal + " Elles rentrent aux tours.");
+              + refusal + " Elles rentrent à la garnison.");
             return;
         }
         Diplomacy.notifyMembers(level.getServer(), attacker, "⚔ Vos troupes donnent l'assaut sur " + defender.getName() + " !");
@@ -249,7 +249,7 @@ public final class WarMarches
         {
             homeless += Garrison.welcomeBack(level.getServer(), attacker, Garrison.ARCHERE, troopLevel) ? 0 : 1;
         }
-        Diplomacy.notifyMembers(level.getServer(), attacker, line + (homeless > 0 ? " " + homeless + " sans place libre dans les tours (perdus)." : ""));
+        Diplomacy.notifyMembers(level.getServer(), attacker, line + (homeless > 0 ? " " + homeless + " sans place libre dans la garnison (perdus)." : ""));
         final IColony defender = colony(level.getServer(), march.defender);
         if (defender != null)
         {
@@ -380,7 +380,7 @@ public final class WarMarches
         final ServerLevel level = event.getServer().overworld();
         for (final March march : new ArrayList<>(MARCHES))
         {
-            sendHome(level, march, colony(event.getServer(), march.attacker), "⚔ Marche interrompue (arrêt du serveur) : les troupes rentrent aux tours.");
+            sendHome(level, march, colony(event.getServer(), march.attacker), "⚔ Marche interrompue (arrêt du serveur) : les troupes rentrent à la garnison.");
         }
         MARCHES.clear();
         ticks = 0;

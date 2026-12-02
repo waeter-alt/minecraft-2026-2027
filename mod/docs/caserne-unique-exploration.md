@@ -1,6 +1,6 @@
 # La caserne devient un seul bâtiment : exploration (point 15)
 
-Écrit le 2026-12-01 pour le point 15 de [plan-semaine-retours-playtest-ariuk.md](plan-semaine-retours-playtest-ariuk.md). **Rien n'est codé.** Document de décision : Duncan valide l'architecture avant tout chantier. À supprimer une fois le chantier mergé (ou abandonné).
+Écrit le 2026-12-01 pour le point 15 de [plan-semaine-retours-playtest-ariuk.md](plan-semaine-retours-playtest-ariuk.md). **La piste A est codée depuis le 2026-12-02** (branche `feature/caserne-unique`) : voir « Ce qui a été fait » en fin de document. À supprimer une fois le chantier mergé (ou abandonné).
 
 Convention : **[Lu]** = lu dans notre code ou dans le jar MineColonies 1.1.1041 / Structurize 1.0.793 décompilé (classe, méthode, ligne). **[Hypothèse]** = déduit, à vérifier en jeu ou par un test avant de promettre.
 
@@ -211,3 +211,53 @@ Total : environ 6 à 7 jours jusqu'à l'étape 8 avec `medievalspruce` seul, env
 7. **Équilibre** : 8 places dès le niveau 1 avec la caserne débloquée à l'hôtel de ville niveau 2 (décision du catalogue), ou caserne déplacée au niveau 3 ?
 8. **Mondes** : reset des mondes d'alpha (recommandé), ou rattrapage automatique (0,5 j) ? Le monde du playtest d'Ariuk contient-il une caserne ?
 9. **Rayon de revendication** de la caserne : prendre notre bonus général (3 ou 4 chunks), ou garder 2 ou 3 comme MineColonies ?
+
+---
+
+## Ce qui a été fait (2026-12-02)
+
+Branche `feature/caserne-unique`, partie de `feature/mode-construction` (21b9c30). Piste A, avec des valeurs par défaut **à valider par Duncan**. Rien n'a été vu en jeu : aucun client n'a été lancé.
+
+### Code
+- `garrison/BuildingCaserne` (hérite d'`AbstractBuildingGuards`) et sa vue ; `mixin/BuildingEntryMixin` la branche sur `minecolonies:barracks` quand l'entrée de registre est construite, avec les modules chevalier, archer, outil, liste d'ennemis, réglages de garde et statistiques (ni druide, ni stock minimum, ni espions, ni lits). La position de garde d'une ancienne caserne sauvegardée retombe sur la hutte (non testé, voir plus bas).
+- `garrison/Caserne` : **toutes les valeurs à trancher sont là, nulle part ailleurs** (tableau ci-dessous). `garrison/CaserneRules` : refus d'un chantier de caserne pendant un assaut (garnison figée), et refus de construire une caserne dont un des 4 coins sort de la colonie (`InstantBuilder.tryTakeOver`). Le panneau de pose du mode construction l'annonce en rouge (`PlacementCheck`).
+- `WorkerBuildingModuleMixin` : `PLACES_PAR_NIVEAU × niveau` places pour la caserne, partagées entre légionnaires et archères (`Garrison` et `GarrisonRoster` n'ont pas changé : ils parcourent déjà tous les `GuardBuildingModule`). Une tour de caserne d'un ancien monde garde ses `2 × niveau`.
+- Prix : `BuildCosts.forLevel(type, niveau)` = prix normal × `MULTIPLICATEUR_PRIX` pour la caserne ; branché au serveur (`InstantBuilder`) et aux trois affichages (fiche, fenêtre de construction, catalogue). Un seul ordre par niveau, plus aucun chantier de tour.
+- Guerre : la caserne a `MULTIPLICATEUR_POINTS_DE_STRUCTURE` fois les points de structure d'un bâtiment de son niveau, et se ruine puis se répare d'un bloc (une seule cible). Le butin n'a **pas** été repondéré.
+- Catalogue : `barrackstower` caché ; la caserne n'est proposée que si son plan fusionné existe (`Caserne.VARIANTS`, lu dans `interregne_caserne/index.txt`). Depuis la conversion complète, c'est le cas dans **les 23 styles** (30 variantes).
+- Fenêtre : la caserne s'ouvre comme une tour de garde (`HutNav.isGuardTower`) : page GARNISON avec places utilisées / totales, une ligne « Légionnaires : n · Archères : m · places partagées, 8 par niveau », bouton Rappeler, réglages de garde (patrouille, garde de mine) dans la colonne de gauche. Elle reste dans la coquille commune `HutScreen` (pas de `HutBody` à part : la page GARNISON existante suffisait). **Espions** : pas affichés, ils ne servent qu'aux raids, coupés chez nous. **Bannière de ralliement** : héritée d'`AbstractBuildingGuards`, elle marche avec la caserne comme avec une tour de garde [Hypothèse, non essayé] ; aucun bouton ajouté.
+- Textes « dans les tours » / « rentrent aux tours » remplacés par « garnison » (achat, guerre, marches).
+
+### Valeurs par défaut à valider (`garrison/Caserne.java`)
+
+| Constante | Valeur | Pourquoi ce choix |
+|---|---|---|
+| `PLACES_PAR_NIVEAU` | 8 (8, 16, 24, 32, 40) | décision du plan |
+| `MULTIPLICATEUR_PRIX` | ×3 | caserne + 4 tours coûtaient environ ×5 ; à ×1, 8 places coûteraient le prix d'une maison |
+| `RAYON_REVENDICATION` | 3, 3, 3, 4, 4 chunks | notre bonus général (avant : 2 ou 3) |
+| `NIVEAU_HOTEL_DE_VILLE` | 2 | décidé dans la refonte du catalogue et **appliqué par cette branche-là**, pas ici : la constante n'est que documentaire tant que les deux branches ne sont pas fusionnées |
+| `MULTIPLICATEUR_POINTS_DE_STRUCTURE` | ×3 | proposé au § 5 |
+| `VARIANTS` / `STYLES` | les 23 styles, 30 variantes (lus dans `index.txt`, pas une liste à tenir) | chaque style qu'un joueur peut choisir doit avoir sa caserne (demande de Duncan, 2026-12-02) |
+
+### Plans
+- `python -I -X utf8 mod/tools/merge_barracks.py [style…]` lit le jar MineColonies et écrit chaque caserne fusionnée **au même chemin que dans le pack** : `resources/interregne_caserne/<style>/military/[<sous-dossier>/]<alt>barracksN.blueprint`, plus `index.txt` (une variante par ligne). `StructurePacksMixin` les lit à la place des fichiers du jar aux trois endroits où Structurize lit un plan (un plan, ses octets envoyés au client, un dossier entier pour le catalogue). Ce dossier n'est pas un pack Structurize.
+- **Règles de fusion** (script) : chaque tour est posée à l'emplacement de sa hutte au **niveau 5**, tournée selon la hutte. Elle ne remplace que sa silhouette : ses blocs, et l'air sous son sommet dans ses colonnes ; l'air autour d'elle dans sa boîte ne creuse plus la caserne. Ni l'air d'une tour ni sa hutte (remplacée par de l'air) ne creusent un bloc qui tient une tuile déjà posée (le bloc dessous et celui de derrière, côté faîte) : sans ça le toit se trouait au contact d'une tour (sapin niveau 5, Cité perdue niveaux 2 et 3, où l'emplacement de tour du niveau 5 tombe sur le toit). Le chemin de tour noté dans la hutte n'est pas fiable (vide, `scans/…`, mauvais dossier, nom `lostcitybarrackstowerN`) : le script retrouve le fichier par son nom dans le dossier de la caserne.
+- **Boîte commune aux 5 niveaux** : quand une tour dépasse, la boîte grandit pour les 5 niveaux à la fois (substitution sous le sol, air au-dessus, comme `pad_blueprints.py`), la hutte reste à l'ancre, l'offset et les coins de la hutte sont recalés. Boîtes agrandies : Athènes antique 30×18×30 → 30×19×30, Calédonie 19×29×39 → 19×32×39, cabanes chêne noir (`darkoak`) 26×26×26 → 32×26×32, nordique 30×18×29 → 31×18×31, Nether (`warped`) 27×23×27 → 29×23×29. Original et forteresse, annoncés « hors boîte » au § 4, n'ont plus besoin de grandir : ce qui dépassait n'était que l'air de la boîte de tour, qui n'est plus collé.
+- **Styles où la tour est dessinée dans la caserne** (acacia, jungle, La Comté, guerres spatiales, Cité perdue ; leur `barrackstowerN` ne fait qu'un bloc, la hutte) et **colonial** (les « tours » y sont les pavillons d'angle du bâtiment, le plan de tour n'est qu'une tourelle de toit) : MineColonies n'y dessine les tours qu'au fil des niveaux, et basses au début. Duncan veut les 4 tours dès le niveau 1 partout (2026-12-02) : `merge_barracks.py` (`DRAWN_TOWERS`, `graft_drawn_towers`) **greffe les tours manquantes** en recopiant des colonnes entières (pilotis, fondations, toit) d'une tour déjà dessinée :
+  - acacia, jungle, La Comté, guerres spatiales : la tour d'un emplacement de référence, tournée vers chaque emplacement où elle manque. Sous `first_form` (acacia 3, jungle 2, La Comté 3, guerres spatiales 2), les 4 emplacements prennent la tour de référence de ce niveau-là, parce que les tours de niveau 1 de MineColonies n'y dépassent le mur que d'un bloc ou deux ; au-dessus, seuls les emplacements encore vides la prennent, à la forme du niveau. La montée de niveau garde donc la même tour ou l'agrandit, jamais l'inverse.
+  - Cité perdue et colonial : pas de rotation, chaque emplacement reprend sur place sa propre tour du niveau 2 au niveau 1 (Cité perdue : deux blocs-tours de deux emplacements, le second n'apparaissait qu'au niveau 2 ; colonial : le niveau 1 n'avait que la moitié arrière du bâtiment, les deux pavillons d'angle avant se dressent désormais seuls sur leurs piliers).
+  - Les feuilles ne sont ni copiées ni creusées (un arbre voisin d'une tour de La Comté flottait en morceaux). Jungle : la boîte prend un bloc de haut (32×22×32), une tour étant greffée un bloc plus haut que sa référence.
+  - Vérifié par `CaserneTest.fourTowersStandFromLevelOne` (qui a trouvé colonial) et sur les rendus des 5 niveaux de chaque style greffé.
+- **Cavernes** : trois variantes dans des sous-dossiers (`alternative`, `default`, `megahall`), toutes converties ; `alternative` et `megahall` n'ont aucune hutte de tour (rien à coller).
+- `check_blueprints.py` : on ne compte que les problèmes **absents** des plans MineColonies d'origine (caserne et tours, recalées). Il en reste 9, tous au niveau 5 des 4 médiévaux (2 ou 3 chacun) : des escaliers de créneau d'une tour lus comme « toit à l'envers ». Vu bloc par bloc : ce sont les créneaux de la tour posés contre la dernière tuile du toit de la caserne, la vérification prend leur voisinage pour un pan de toit. **Pas corrigé** (rien à corriger dans le plan) ; à regarder en jeu. Gros plans pour trancher (3 vues par cas, en coupe) : `screenshots/caserne/toits-a-l-envers/`. La tuile creusée par la tour (sapin niveau 5) est corrigée. Les tours greffées recopient aussi les défauts de leur modèle (24 tuiles « rien dessous » de la tour jungle de niveau 3, déjà chez MineColonies), et 3 escaliers de déco enterrés sous le sol en guerres spatiales niveaux 1 et 2 sont signalés à tort (invisibles).
+- Rendus isométriques (pas des captures en jeu) : `mod/tools/render_caserne.py <style> [alt]` ou `<ligne de index.txt>`, une planche par variante dans `screenshots/caserne/` (magenta = texture moddée absente du rendu, pas du jeu ; la substitution sous le sol n'est pas dessinée, d'où des casernes qui semblent flotter, ex. Cité perdue).
+- **Aucun style exclu** : les 23 styles (30 variantes) ont leur caserne unique.
+
+### Tests
+- JUnit `garrison/CaserneTest` : places et rayon par niveau, fichiers surchargés (dont une caverne en sous-dossier), **toutes les casernes du jar MineColonies ont leur plan fusionné** (liste du jar = `index.txt`), et pour chaque variante : les 5 fichiers présents, une seule hutte de caserne à l'ancre, aucune hutte de tour, même taille aux 5 niveaux ; et à chaque niveau, près de chaque emplacement de tour du niveau 5, une colonne d'au moins 4 blocs au-dessus du sol, sans qu'une tour rapetisse d'un niveau à l'autre (`fourTowersStandFromLevelOne` : vérifie qu'une tour est là, pas son aspect).
+- GameTests `dev/gametest/CaserneTests` : l'entrée de registre fabrique bien une `BuildingCaserne` (bâtiment de garde, une réserve légionnaire et une archère) ; **niveau 1 → 8 places, niveau 2 → 16, niveau 5 → 40** ; Structurize lit bien le plan fusionné (plan, liste du dossier, octets) en sapin, en nordique (boîte agrandie) et en caverne (sous-dossier).
+- **Pas testé** : achat d'un garde logé dans la caserne, départ en assaut et retour des survivants (il faut une vraie colonie : scénario ou partie), rechargement d'une ancienne caserne sauvegardée (la sauvegarde complète passe par le système de requêtes d'une colonie), capture UiShot de la fenêtre (exige le client). **Le comportement de 8 à 40 gardes autour d'une seule hutte n'a jamais été observé.**
+- Non fait : archères sur les tours (postes tagués, § 3, étape 8).
+
+### Mondes existants
+Pas de rattrapage (alpha). Dans un monde qui a déjà une caserne : elle devient une `BuildingCaserne`, mais ses anciennes tours restent des bâtiments à part, visibles dans les listes, avec leurs gardes. Améliorer une de ces vieilles tours peut planter (`BuildingBarracksTower` suppose une `BuildingBarracks`). Recommandation : repartir de mondes neufs ; aucun monde de test partagé ne contient de caserne (§ 7).

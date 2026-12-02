@@ -237,6 +237,11 @@ hash = "3079b61a8e2765a1ab6c9dc26ab95f5dfad08b59d3754274936901baade7749c"
 metafile = true
 
 [[files]]
+file = "mods/particular-reforged.pw.toml"
+hash = "52040ddd0da2ff98427ecab9ce045745b5cb06bbbd89c428a58d4f1121018134"
+metafile = true
+
+[[files]]
 file = "mods/playeranimator.pw.toml"
 hash = "2e27dc6ee1778cb678f5c7da3aa50e2d85f21c570d730e3474c0e4bb598a49c4"
 metafile = true

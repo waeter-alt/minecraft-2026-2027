@@ -33,12 +33,17 @@ public final class BuildCosts
     }
 
     /**
-     * Price of reaching a level for this kind of building: the town hall's level 1 is free, otherwise a new player
-     * (no Couronne) could never found a colony.
+     * The price of a building of this type reaching this level: the town hall's level 1 is free (otherwise a new player,
+     * with no Couronne, could never found a colony), and the barracks builds its four towers in the same order, so it
+     * costs {@link fr.kodistan.interregne.garrison.Caserne#MULTIPLICATEUR_PRIX} times more.
      */
-    public static int forLevel(final boolean townHall, final int targetLevel)
+    public static int forLevel(final String buildingId, final int targetLevel)
     {
-        return townHall && targetLevel <= 1 ? 0 : forLevel(targetLevel);
+        if ("townhall".equals(buildingId) && targetLevel <= 1)
+        {
+            return 0;
+        }
+        return forLevel(targetLevel) * (fr.kodistan.interregne.garrison.Caserne.ID.equals(buildingId) ? fr.kodistan.interregne.garrison.Caserne.MULTIPLICATEUR_PRIX : 1);
     }
 
     public static int forRepair()
@@ -57,6 +62,14 @@ public final class BuildCosts
     public static int forDecoration(final long blocks)
     {
         return (int) Math.max(forDecoration(), blocks / Config.DECORATION_BLOCKS_PER_COURONNE.get());
+    }
+
+    /**
+     * A path traced by hand: so many Couronnes per block of its length.
+     */
+    public static long forPath(final int length)
+    {
+        return (long) Config.PATH_COST_PER_BLOCK.get() * Math.max(0, length);
     }
 
     /**

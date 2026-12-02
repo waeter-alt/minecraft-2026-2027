@@ -45,7 +45,8 @@ public final class ScenarioRunner
       "war", WarScenario::new,
       "war-archers", () -> new WarScenario(2, 4),
       "wall-spawn", WallSpawnScenario::new,
-      "mur-route", WallRoadScenario::new);
+      "mur-route", WallRoadScenario::new,
+      "tourelles", TourelleScenario::new);
 
     /** Colonies load their buildings a little after the world: wait this long before touching them. */
     private static final int WARMUP_TICKS = 200;
@@ -63,6 +64,8 @@ public final class ScenarioRunner
     private static int duration;
     private static int every;
     private static long started;
+    /** {@code stop=true}: the server shuts down once the report is written, so a headless run ends on its own. */
+    private static boolean stopAfter;
     private static final List<String> report = new ArrayList<>();
 
     private ScenarioRunner()
@@ -120,6 +123,7 @@ public final class ScenarioRunner
         name = props.getProperty("scenario", "restaurant").trim();
         duration = Integer.parseInt(props.getProperty("ticks", "24000").trim());
         every = Integer.parseInt(props.getProperty("every", "2400").trim());
+        stopAfter = Boolean.parseBoolean(props.getProperty("stop", "false").trim());
         final Supplier<Scenario> factory = SCENARIOS.get(name);
         if (factory == null)
         {
@@ -196,5 +200,10 @@ public final class ScenarioRunner
             InterregneMod.LOGGER.error("Scenario could not write its report", e);
         }
         InterregneMod.LOGGER.info("Scenario done: {}", report.isEmpty() ? "" : report.getLast());
+        if (stopAfter && server.isDedicatedServer())
+        {
+            stopAfter = false;
+            server.halt(false);
+        }
     }
 }

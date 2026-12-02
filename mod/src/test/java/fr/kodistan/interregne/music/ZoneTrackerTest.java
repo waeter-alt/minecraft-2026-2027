@@ -1,0 +1,107 @@
+package fr.kodistan.interregne.music;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * Who owns the music: the city over a colony over survival, with a pause before the normal music comes back.
+ */
+class ZoneTrackerTest
+{
+    private static final String OVERWORLD = "minecraft:overworld";
+    private static final CityZone CITY = new CityZone(OVERWORLD, 0, 0, 100);
+
+    private ZoneTracker tracker;
+
+    @BeforeEach
+    void fresh()
+    {
+        tracker = new ZoneTracker();
+    }
+
+    private MusicSource at(final double x, final double z, final boolean inColony)
+    {
+        return tracker.update(CITY, OVERWORLD, x, z, inColony, true, true);
+    }
+
+    @Test
+    void theZoneIsASquareAroundItsCentre()
+    {
+        assertTrue(CITY.contains(OVERWORLD, 100, 100, false), "a corner is inside, edges included");
+        assertTrue(CITY.contains(OVERWORLD, -100, 0, false));
+        assertFalse(CITY.contains(OVERWORLD, 101, 0, false));
+        assertFalse(CITY.contains(OVERWORLD, 0, -101, false));
+        assertFalse(CITY.contains("minecraft:the_nether", 0, 0, false), "another dimension is never the city");
+    }
+
+    @Test
+    void theCityBeatsTheColonyBeatsSurvival()
+    {
+        assertEquals(MusicSource.SURVIVAL, at(500, 500, false));
+        assertEquals(MusicSource.COLONY, at(500, 500, true));
+        assertEquals(MusicSource.CITY, at(0, 0, true), "a city standing in a colony's zone: the city wins");
+        assertEquals(MusicSource.CITY, at(0, 0, false));
+    }
+
+    @Test
+    void steppingOverTheEdgeDoesNotFlicker()
+    {
+        assertEquals(MusicSource.CITY, at(99, 0, false));
+        assertEquals(MusicSource.CITY, at(105, 0, false), "just past the edge: still the city, no fade out and in");
+        assertEquals(MusicSource.CITY, at(100 + CityZone.HYSTERESIS, 0, false));
+        assertEquals(MusicSource.SURVIVAL, at(100 + CityZone.HYSTERESIS + 1, 0, false), "far enough: outside");
+        assertEquals(MusicSource.SURVIVAL, at(105, 0, false), "and coming back needs the real edge, not the margin");
+        assertEquals(MusicSource.CITY, at(100, 0, false));
+    }
+
+    @Test
+    void aSourceWithNothingToPlayNeverWins()
+    {
+        assertEquals(MusicSource.COLONY, tracker.update(CITY, OVERWORLD, 0, 0, true, false, true), "no city theme yet: the colony pool plays");
+        assertEquals(MusicSource.SURVIVAL, tracker.update(CITY, OVERWORLD, 0, 0, true, false, false), "nothing at all: survival music");
+        assertEquals(MusicSource.SURVIVAL, tracker.update(null, OVERWORLD, 0, 0, false, true, true), "a world without a city zone has no city music");
+    }
+
+    @Test
+    void minecraftsMusicWaitsAfterAZoneLetGo()
+    {
+        assertFalse(tracker.silencesVanilla());
+        at(0, 0, false);
+        assertTrue(tracker.silencesVanilla(), "in the city, Minecraft's music is held back");
+        at(500, 500, false);
+        assertTrue(tracker.silencesVanilla(), "just left: still held back, the zone's track is fading out");
+        for (int i = 0; i < ZoneTracker.RELEASE_HOLD_TICKS - 1; i++)
+        {
+            at(500, 500, false);
+            assertTrue(tracker.silencesVanilla(), "still waiting at tick " + i);
+        }
+        at(500, 500, false);
+        assertFalse(tracker.silencesVanilla(), "then it comes back");
+    }
+
+    @Test
+    void goingBackIntoAZoneCancelsTheWait()
+    {
+        at(0, 0, false);
+        at(500, 500, false);
+        assertNotEquals(0, tracker.holdLeft());
+        at(500, 500, true);
+        assertEquals(0, tracker.holdLeft());
+        assertTrue(tracker.silencesVanilla());
+    }
+
+    @Test
+    void leavingAWorldForgetsEverything()
+    {
+        at(0, 0, false);
+        tracker.reset();
+        assertEquals(MusicSource.SURVIVAL, tracker.source());
+        assertFalse(tracker.silencesVanilla());
+        assertFalse(tracker.inCity());
+    }
+}

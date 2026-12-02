@@ -42,18 +42,18 @@ Toutes les commandes se lancent depuis `mod/`, en **Git Bash** (pas PowerShell).
   - `WalletTest` : aucune pièce n'est jamais créée ni perdue ;
   - `PricesTest` : le marché ne peut pas être exploité, une amélioration coûte toujours plus cher que la précédente, frais, Influence ;
   - `MalusTest` : les malus des villageois malades ou affamés ;
+  - `BuildingUnlocksTest` : la table de déblocage par niveau d'hôtel de ville (50 bâtiments, catégories, cohérence avec `TownHallCap`, aucun bâtiment décrit sans niveau).
   - `TerrainTest` et `WallObstaclesTest` (murailles) : ce que la muraille casse ou prend pour du sol, bloc par bloc, puis la muraille posée sur un terrain lu par le vrai `Terrain.probe` (citrouilles, algues, flaque, butée). Un bloc de décor naturel qui bloque la muraille se corrige en l'ajoutant à `Terrain.clearable` (ou à `Terrain.natural` si c'est du sol) **et** à la liste correspondante de `TerrainTest`. `FakeLevel` fournit un monde factice de vrais états de blocs, avec les tags vanilla chargés.
 - Résultats : `build/test-results/test/*.xml`.
 
 ## 2. GameTests : la logique serveur
 
 ```bash
-rm -rf run/world
 ./gradlew runGameTestServer > run/gametest.log 2>&1
-grep -a -E "GAME TESTS COMPLETE|tests failed|failed at" run/gametest.log
+grep -a -E "required tests passed|tests failed|failed at" run/gametest.log
 ```
 
-- `rm -rf run/world` d'abord : le serveur de test **garde son monde** d'un lancement à l'autre, et des tests qui réutilisent les mêmes numéros de colonie (`ImperialTradeTests`) échouent au second lancement à cause des trésors restés du premier.
+- Le serveur de GameTests tourne dans `run/gametest/` et **repart d'un monde neuf à chaque lancement** : `runGameTestServer` efface `run/gametest/world` avant de démarrer (des tests qui réutilisent les mêmes numéros de colonie, comme `ImperialTradeTests`, échouaient au second lancement sur un monde gardé). Il ne touche jamais `run/server` ni `run/client/saves`.
 - Tests dans `dev/gametest/EconomyTests`, structure vide `data/interregne/structure/empty.nbt`.
 - Il n'y a **aucune colonie** sur ce serveur : pour tout ce qui en demande une, utilise un scénario (section 4), ou une colonie de remplacement (un `Proxy` d'`IColony` qui ne connaît que son numéro, sa dimension, son nom et son centre, voir `ImperialTradeTests`).
 - Une vraie route se trace et se construit en GameTest : `RouteButtonTests` (« Tracer la route » entre deux alliés, et route impériale vers le Marché posé sur un monde neuf). Le monde de test est un vide où chaque test est enfermé dans des barrières : le test pose son propre sol de pierre et retire ses barrières, sinon l'étude ne trouve aucun tracé. Chacun a son `batch` pour tourner seul.
@@ -86,7 +86,8 @@ Le client ouvre le monde, affiche chaque écran demandé avec des données facti
    - `hub:<page|all>`
    - `hubtool:<clipboard|permissions|alliances|appearance|mercenary|stats|all>`
    - `building:<type|all>` : vue d'ensemble + chaque page de la colonne de gauche, nommées `<type>-<page>` (ex. `farmer-fields`)
-   - `citizen:<n>`, `hud`, `catalogue`
+   - `citizen:<n>`, `hud`
+   - `catalogue` : le catalogue de construction tel que la colonie l'a ; `catalogue:<niveau>[:<catégorie>]` fait croire à un hôtel de ville de ce niveau (cadenas, bannières, page Murailles), catégories `fundamentals`, `food`, `wood_stone`, `mines`, `services`, `army`, `walls`, `knowledge`, `grounds`, `decoration` ; `catalogue:locks` = niveaux 1, 2 et 5
    - `banner:<bois|pierre|ble|brique|minerai|all>` : le panneau de la colonie (celui qui descend en haut de l'écran à l'entrée d'une colonie), posé en position de repos avec le nom « Brumeval »
    - `block:<bank|regionalbank|comptoir|market|throne|crops|all>`
    - `menu` : écran titre (`title`) et, si on est dans un monde, menu pause (`pause`) ; c'est ainsi qu'on vérifie un layout FancyMenu (voir `fancymenu.md`)
@@ -134,7 +135,22 @@ Pour tout ce qui a besoin d'une vraie colonie. Le jeu tourne aussi vite que la m
 
    (`24000` ticks = un jour Minecraft ; `every` = intervalle entre deux lignes de mesures.)
 
-   Scénarios disponibles : `restaurant`, `restaurant-healthy`, `intendance`, `apiary`, `production`, `war`, `war-archers`, `wall-spawn`, `mur-route` (route posée, muraille tracée dessus puis construite, route tracée ensuite vers la colonie murée ; `ticks=24000`, `every=2000`, tourne aussi sur `runServer` sans joueur).
+   Scénarios disponibles : `restaurant`, `restaurant-healthy`, `intendance`, `apiary`, `production`, `war`, `war-archers`, `wall-spawn`, `mur-route` (route posée, muraille tracée dessus puis construite, route tracée ensuite vers la colonie murée ; `ticks=24000`, `every=2000`, tourne aussi sur `runServer` sans joueur), `tourelles` (voir plus bas).
+
+   `stop=true` (optionnel) : sur `runServer`, le serveur s'arrête tout seul une fois `done.txt` écrit.
+
+   **Tourelles sur `runServer`, sans client** (tour de garde niveau 3 et caserne niveau 5 construites par un vrai chantier, sommeil sans joueur, `gardeRequise`, tirs sur des husks, plafonds de flèches, flèches enflammées, vrai assaut, attribution des morts à la garnison, tour en ruine) :
+
+   ```bash
+   rm -rf run/server/world
+   cp -r run/client/saves/SandboxV2 run/server/world
+   rm -f run/server/world/session.lock
+   mkdir -p run/server/scenario
+   echo eula=true > run/server/eula.txt
+   printf 'scenario=tourelles\nticks=16000\nevery=2000\nstop=true\n' > run/server/scenario/request.properties
+   ./gradlew runServer --console=plain -q
+   cat run/server/scenario/done.txt
+   ```
 
 3. Pour que le client ouvre le monde tout seul, écris aussi `run/client/uishot/request.properties` :
 
@@ -197,3 +213,7 @@ Pour jouer ta colonie face à une colonie pilotée par le serveur, sans second c
 - Toutes les 5 s le bot accepte les offres qui lui sont faites et garde **une** offre ouverte vers toi (bois, blé, pierre en rotation, 5 caisses à 10).
 - `/playtest etat` : contrats du bot et derniers événements ; les événements s'affichent aussi dans le chat des ops. `/playtest stop` l'arrête.
 - Pilotable par Claude avec le MCP `playtest` (`mod/tools/playtest_mcp`).
+
+## Musiques (`/musique`)
+
+Commande **client** : `/musique` dit quelle source décide de la musique (cité impériale, colonie, survie), la pool et la piste actives, la zone de la cité et la distance au bord, l'état de la musique de Minecraft. `/musique pistes` liste les pools (placeholders marqués), `/musique forcer cite|colonie|survie|auto` fait comme si on était dans une zone, pour entendre une pool sans y aller. La logique pure est couverte par JUnit (`music/`) ; la lecture réelle ne l'est pas : liste des quatre cas à vérifier en jeu dans `mod/docs/musiques.md`.

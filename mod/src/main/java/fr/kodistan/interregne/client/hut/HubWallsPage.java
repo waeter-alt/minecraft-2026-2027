@@ -2,6 +2,7 @@ package fr.kodistan.interregne.client.hut;
 
 import net.minecraft.ChatFormatting;
 import fr.kodistan.interregne.client.ClientTreasury;
+import fr.kodistan.interregne.colony.BuildingUnlocks;
 import fr.kodistan.interregne.economy.Wallet;
 import net.neoforged.neoforge.items.wrapper.PlayerMainInvWrapper;
 import fr.kodistan.interregne.client.ui.Palette;
@@ -39,12 +40,20 @@ final class HubWallsPage
               + gates + (gates > 1 ? " portes." : " porte.")), x + 2, y + 20, width - 4, Palette.MUTED, 10) + 6;
             return wallActions(graphics, mouseX, mouseY, x, y, width, wall);
         }
-        y += Ui.banner(graphics, hub.font(), x, y, width, Ui.State.WAIT, "Murailles", "aucune muraille");
+        // Locked below level 2, like the catalogue's Murailles page: the same wording, so the two never disagree
+        final boolean unlocked = hub.townHall.getBuildingLevel() >= BuildingUnlocks.WALLS_LEVEL;
+        y += Ui.banner(graphics, hub.font(), x, y, width, Ui.State.WAIT, unlocked ? "Murailles" : "Murailles verrouillées",
+          unlocked ? "aucune muraille" : "hôtel de ville niveau " + BuildingUnlocks.WALLS_LEVEL + " requis");
         y = Ui.wrapped(graphics, hub.font(), Component.literal("Tracez l'enceinte de la colonie vue du ciel : posez des points au sol, la muraille "
           + "suit le relief entre eux. Elle peut rester ouverte, une tour se dresse sur chaque point, et il lui faut au moins une porte (la première est offerte)."), x + 2, y + 20, width - 4, Palette.MUTED, 10) + 6;
-        final int buttonW = Math.min(width, Math.max(140, hub.font().width("Tracer la muraille") + 24));
-        hub.seatButton(graphics, mouseX, mouseY, x, y, buttonW, "Tracer la muraille", Ui.ButtonStyle.PRIMARY, true,
+        final String label = unlocked ? "Tracer la muraille" : "Niveau " + BuildingUnlocks.WALLS_LEVEL + " requis";
+        final int buttonW = Math.min(width, Math.max(140, hub.font().width("Tracer la muraille") + 24 + (unlocked ? 0 : Ui.LOCK_W + 6)));
+        hub.seatButton(graphics, mouseX, mouseY, x, y, buttonW, label, Ui.ButtonStyle.PRIMARY, unlocked,
           () -> hub.minecraft().setScreen(new fr.kodistan.interregne.client.walls.WallPlannerScreen(hub.townHall)));
+        if (!unlocked)
+        {
+            Ui.lock(graphics, x + 8, y + (Ui.BUTTON_H - Ui.LOCK_H) / 2, Palette.MUTED);
+        }
         return y + Ui.BUTTON_H + 6;
     }
 

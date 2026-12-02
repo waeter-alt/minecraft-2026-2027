@@ -6,8 +6,8 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 import org.spongepowered.asm.mixin.gen.Invoker;
 
 /**
- * The build tool's ground style, to open a fresh build tool window after the catalogue; and the placement controls,
- * which our placement panel for the starting camp drives.
+ * What the build mode asks of MineColonies' unseen placement window of the starting camp or ship: the ground style (camp or
+ * ship) and the confirmation, which checks the ground and sends the order.
  */
 @Mixin(value = AbstractBlueprintManipulationWindow.class, remap = false)
 public interface AbstractBlueprintManipulationWindowAccessor
@@ -15,36 +15,6 @@ public interface AbstractBlueprintManipulationWindowAccessor
     @Accessor("groundstyle")
     int interregne$groundstyle();
 
-    @Invoker("moveForwardClicked")
-    void interregne$forward();
-
-    @Invoker("moveBackClicked")
-    void interregne$back();
-
-    @Invoker("moveLeftClicked")
-    void interregne$left();
-
-    @Invoker("moveRightClicked")
-    void interregne$right();
-
-    @Invoker("moveUpClicked")
-    void interregne$up();
-
-    @Invoker("moveDownClicked")
-    void interregne$down();
-
-    @Invoker("rotateRightClicked")
-    void interregne$rotateRight();
-
-    @Invoker("rotateLeftClicked")
-    void interregne$rotateLeft();
-
-    @Invoker("mirrorClicked")
-    void interregne$mirror();
-
     @Invoker("confirmClicked")
     void interregne$confirm();
-
-    @Invoker("cancelClicked")
-    void interregne$cancel();
 }

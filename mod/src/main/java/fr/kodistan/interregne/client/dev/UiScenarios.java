@@ -1,6 +1,5 @@
 package fr.kodistan.interregne.client.dev;
 
-import com.ldtteam.structurize.client.gui.WindowExtendedBuildTool;
 import com.minecolonies.api.colony.ICitizenDataView;
 import com.minecolonies.api.colony.IColonyView;
 import com.minecolonies.api.colony.buildings.modules.IBuildingModuleView;
@@ -61,7 +60,7 @@ import java.util.Map;
  * <li>{@code hud-war}: the HUD with the war indicator forced on.</li>
  * <li>{@code block:<bank|regionalbank|comptoir|market|throne|crops>|all}: our blocks' screens with fake data. They
  * send nothing to the server unless a button is clicked, and captures never click.</li>
- * <li>{@code catalogue}: the build catalogue.</li>
+ * <li>{@code catalogue[:<town hall level>[:<category>]]}: the build catalogue, optionally with a faked town hall level.</li>
  * <li>{@code war}: the end-of-war recap, as the winner, the loser, and after a capitulation.</li>
  * </ul>
  * Names of the real colony's data are captured as they are; fake states exist where the real colony can't show them.
@@ -83,6 +82,37 @@ public final class UiScenarios
 
     private UiScenarios()
     {
+    }
+
+    /**
+     * {@code catalogue}: as the real town hall has it. {@code catalogue:<n>} pretends the town hall is at level n, and
+     * {@code catalogue:<n>:<category>} opens that category (fundamentals, food, wood_stone, mines, services, army, walls,
+     * knowledge, grounds, decoration). {@code catalogue:locks} is levels 1, 2 and 5 on the first category.
+     */
+    private static void catalogue(final List<Target> targets, final String arg)
+    {
+        if (arg.isEmpty())
+        {
+            targets.add(new Target("catalogue", 60, () -> CatalogueScreen.open(Minecraft.getInstance().player.blockPosition(), null)));
+            return;
+        }
+        if (arg.equals("locks"))
+        {
+            for (final int level : new int[] {1, 2, 5})
+            {
+                catalogue(targets, level + ":fundamentals");
+            }
+            return;
+        }
+        final String[] parts = arg.split(":");
+        final int level = Integer.parseInt(parts[0]);
+        final String category = parts.length > 1 ? parts[1] : "fundamentals";
+        final fr.kodistan.interregne.client.catalogue.CatalogueIndex.Need need = java.util.Arrays.stream(fr.kodistan.interregne.client.catalogue.CatalogueIndex.Need.values())
+          .filter(n -> n.name().equalsIgnoreCase(category)).findFirst().orElseThrow(() -> new IllegalArgumentException("unknown catalogue category " + category));
+        targets.add(new Target("catalogue-niv" + level + "-" + category, 60, () -> {
+            DevOverrides.townHallLevel = level;
+            CatalogueScreen.openForUiShot(Minecraft.getInstance().player.blockPosition(), need);
+        }));
     }
 
     public static List<Target> targets(final String specs, final IColonyView colony)
@@ -127,13 +157,10 @@ public final class UiScenarios
                     DevOverrides.war = true;
                 }));
                 case "block" -> blocks(targets, arg, colony);
-                case "catalogue" -> targets.add(new Target("catalogue", 60, () -> {
-                    final BlockPos pos = Minecraft.getInstance().player.blockPosition();
-                    CatalogueScreen.open(new WindowExtendedBuildTool(pos, 0, Minecraft.getInstance().level.registryAccess()), pos);
-                }));
+                case "catalogue" -> catalogue(targets, arg);
                 case "style" -> targets.add(new Target("style", 60, () -> {
                     final BlockPos pos = Minecraft.getInstance().player.blockPosition();
-                    CatalogueScreen.openStyleGalleryForUiShot(new WindowExtendedBuildTool(pos, 0, Minecraft.getInstance().level.registryAccess()), pos);
+                    CatalogueScreen.openStyleGalleryForUiShot(pos);
                 }));
                 case "walls" -> {
                     // The aerial wall planner: the camera needs a moment to settle and the terrain to be read
@@ -542,7 +569,7 @@ public final class UiScenarios
           new fr.kodistan.interregne.garrison.GarrisonStatePayload(b.getColony().getID(), 0, 5, 550, 140, 9, 11, 16, ""))));
         blocks.put("garnison-pleine", () -> ownBody(colony, "archery", null, b -> HutBodies.preview(
           new fr.kodistan.interregne.garrison.GarrisonStatePayload(b.getColony().getID(), 1, 2, 120, 5_000, 6, 12, 12,
-            "Plus de place dans les tours : construisez une tour de garde ou agrandissez la caserne."))));
+            "Plus de place dans la garnison : construisez une tour de garde ou agrandissez la caserne."))));
         blocks.put("garnison-chantier", () -> ownBody(colony, "archery", null, b -> HutBodies.preview(
           new fr.kodistan.interregne.garrison.GarrisonStatePayload(b.getColony().getID(), 1, 0, 0, 5_000, 0, 0, 4, ""))));
         blocks.put("relais-chantier", () -> relais(colony, null, 0, 0, 0, "", List.of(), cid -> List.of(), tiers, 0));

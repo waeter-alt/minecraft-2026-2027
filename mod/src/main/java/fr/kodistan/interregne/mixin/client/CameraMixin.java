@@ -1,6 +1,6 @@
 package fr.kodistan.interregne.mixin.client;
 
-import fr.kodistan.interregne.client.walls.WallPlanner;
+import fr.kodistan.interregne.client.camera.AerialCamera;
 import fr.kodistan.interregne.client.war.AssaultCamera;
 import net.minecraft.client.Camera;
 import net.minecraft.world.entity.Entity;
@@ -13,7 +13,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * While the wall planner or the assault wait screen is open, the camera leaves the player and hovers above the colony.
+ * While the build mode or the wall planner (both on the aerial camera) or the assault wait screen is open, the camera leaves
+ * the player and hovers above the colony.
  */
 @Mixin(Camera.class)
 public abstract class CameraMixin
@@ -31,10 +32,10 @@ public abstract class CameraMixin
     private void interregne$aerialView(final BlockGetter level, final Entity entity, final boolean detachedIn, final boolean mirror,
       final float partialTick, final CallbackInfo ci)
     {
-        if (WallPlanner.active())
+        if (AerialCamera.active())
         {
-            final Vec3 position = WallPlanner.cameraPosition();
-            setRotation(WallPlanner.yaw(), WallPlanner.pitch());
+            final Vec3 position = AerialCamera.position();
+            setRotation(AerialCamera.yaw(), AerialCamera.pitch());
             setPosition(position.x, position.y, position.z);
             detached = true;
         }

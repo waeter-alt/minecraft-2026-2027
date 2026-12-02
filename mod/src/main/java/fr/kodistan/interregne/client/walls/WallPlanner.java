@@ -3,6 +3,7 @@ package fr.kodistan.interregne.client.walls;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.client.camera.AerialCamera;
 import fr.kodistan.interregne.walls.Terrain;
 import fr.kodistan.interregne.walls.WallLayout;
 import fr.kodistan.interregne.walls.WallTrace;
@@ -10,6 +11,7 @@ import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -17,38 +19,18 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
-import org.joml.Vector3f;
 
 import java.util.HashMap;
 import java.util.Map;
 
 /**
- * The aerial wall planner's world side: the free camera above the colony (applied by CameraMixin), the mouse ray onto
- * the terrain, and the ghost of the wall drawn in the world. The screen drives it.
+ * The aerial wall planner's world side: the mouse ray onto the terrain, as the wall sees it (through trees and grass), and
+ * the ghost of the wall drawn in the world. The camera is the build mode's ({@link AerialCamera}); the screen drives both.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID, value = Dist.CLIENT)
 public final class WallPlanner
 {
-    public static final float MIN_PITCH = 35;
-    public static final float MAX_PITCH = 88;
-    public static final double MIN_DISTANCE = 12;
-    public static final double MAX_DISTANCE = 110;
-
     private static boolean active;
-    private static double focusX;
-    private static double focusY;
-    private static double focusZ;
-    /**
-     * Lowest height the camera may take (NaN until the ground around it is known), see CameraHeight.
-     */
-    private static double cameraFloor = Double.NaN;
-    private static float yaw;
-    private static float pitch = 58;
-    private static double distance = 48;
-
-    private static final Matrix4f PROJECTION = new Matrix4f();
-    private static final Matrix4f VIEW = new Matrix4f();
-    private static boolean matrices;
 
     private static final Long2ObjectOpenHashMap<Terrain.Probe> PROBES = new Long2ObjectOpenHashMap<>();
 
@@ -74,15 +56,13 @@ public final class WallPlanner
     {
     }
 
-    static void start(final double x, final double y, final double z, final float startYaw)
+    /**
+     * Lifts the shared aerial camera above {@code at}, free to roam within {@code range} blocks of {@code anchor} (the town hall).
+     */
+    static void start(final BlockPos at, final float startYaw, final BlockPos anchor, final double range)
     {
         active = true;
-        focusX = x + 0.5;
-        focusY = y;
-        focusZ = z + 0.5;
-        cameraFloor = Double.NaN;
-        yaw = startYaw;
-        matrices = false;
+        AerialCamera.start(at, startYaw, anchor, range);
         PROBES.clear();
         ghost = null;
         cursor = null;
@@ -91,6 +71,7 @@ public final class WallPlanner
     static void stop()
     {
         active = false;
+        AerialCamera.stop();
         ghost = null;
         cursor = null;
         border = java.util.List.of();
@@ -100,73 +81,6 @@ public final class WallPlanner
     public static boolean active()
     {
         return active;
-    }
-
-    public static float yaw()
-    {
-        return yaw;
-    }
-
-    public static float pitch()
-    {
-        return pitch;
-    }
-
-    /**
-     * Where the camera stands: back from the focus point along the view.
-     */
-    public static Vec3 cameraPosition()
-    {
-        final double p = Math.toRadians(pitch);
-        final double y = Math.toRadians(yaw);
-        final double horizontal = Math.cos(p) * distance;
-        return new Vec3(focusX + Math.sin(y) * horizontal, CameraHeight.cameraY(focusY + Math.sin(p) * distance, cameraFloor),
-          focusZ - Math.cos(y) * horizontal);
-    }
-
-    static void rotate(final double dYaw, final double dPitch)
-    {
-        yaw = (float) (yaw + dYaw);
-        pitch = (float) Math.max(MIN_PITCH, Math.min(MAX_PITCH, pitch + dPitch));
-    }
-
-    static void zoom(final double factor)
-    {
-        distance = Math.max(MIN_DISTANCE, Math.min(MAX_DISTANCE, distance * factor));
-    }
-
-    static double distance()
-    {
-        return distance;
-    }
-
-    /**
-     * Moves the focus on the ground plane: forward along the view, right across it. The focus stays within range of
-     * the anchor (the town hall). Its height follows the highest ground around it, rising fast and sinking slowly, and
-     * the camera keeps clear of the ground near it, so cliffs, ravines and hills never drag the view with them.
-     */
-    static void move(final double forward, final double right, final double anchorX, final double anchorZ, final double range, final double seconds)
-    {
-        final double y = Math.toRadians(yaw);
-        focusX += -Math.sin(y) * forward - Math.cos(y) * right;
-        focusZ += Math.cos(y) * forward - Math.sin(y) * right;
-        final double dx = focusX - anchorX;
-        final double dz = focusZ - anchorZ;
-        final double far = Math.sqrt(dx * dx + dz * dz);
-        if (far > range)
-        {
-            focusX = anchorX + dx * range / far;
-            focusZ = anchorZ + dz * range / far;
-        }
-        focusY = CameraHeight.follow(focusY, CameraHeight.focusTarget(WallPlanner::groundAt, focusX, focusZ), seconds);
-        final Vec3 camera = cameraPosition();
-        cameraFloor = CameraHeight.follow(cameraFloor, CameraHeight.cameraFloorTarget(WallPlanner::groundAt, camera.x, camera.z), seconds);
-    }
-
-    private static int groundAt(final int x, final int z)
-    {
-        final Terrain.Probe probe = probe(x, z);
-        return probe.loaded() ? probe.ground() : CameraHeight.NONE;
     }
 
     static Terrain.Probe probe(final int x, final int z)
@@ -237,20 +151,15 @@ public final class WallPlanner
     @Nullable
     static WallTrace.Point pick(final double fx, final double fy)
     {
-        if (!matrices)
+        final Vec3[] ray = AerialCamera.ray(fx, fy);
+        if (ray == null)
         {
             return null;
         }
-        final Matrix4f inverse = new Matrix4f(PROJECTION).mul(VIEW).invert();
-        final float ndcX = (float) (fx * 2 - 1);
-        final float ndcY = (float) (1 - fy * 2);
-        final Vector3f near = inverse.transformProject(ndcX, ndcY, -1, new Vector3f());
-        final Vector3f far = inverse.transformProject(ndcX, ndcY, 1, new Vector3f());
-        final Vector3f dir = new Vector3f(far).sub(near).normalize();
-        final Vec3 camera = cameraPosition();
-        double x = camera.x + near.x;
-        double y = camera.y + near.y;
-        double z = camera.z + near.z;
+        final Vec3 dir = ray[1].subtract(ray[0]).normalize();
+        double x = ray[0].x;
+        double y = ray[0].y;
+        double z = ray[0].z;
         final double step = 0.4;
         for (int i = 0; i < 1200; i++)
         {
@@ -269,17 +178,7 @@ public final class WallPlanner
     @SubscribeEvent
     public static void onRender(final RenderLevelStageEvent event)
     {
-        if (!active)
-        {
-            return;
-        }
-        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_SKY)
-        {
-            PROJECTION.set(event.getProjectionMatrix());
-            VIEW.set(event.getModelViewMatrix());
-            matrices = true;
-        }
-        else if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS)
+        if (active && event.getStage() == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS)
         {
             drawGhost(event);
         }
