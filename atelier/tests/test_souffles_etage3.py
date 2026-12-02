@@ -81,7 +81,7 @@ class TestAire(unittest.TestCase):
             for y in range(e3.E3 + 1, e3.E3 + 1 + e3.HAUT_MAT):
                 self.assertEqual(nom((mx, y, mz)), "minecraft:stripped_oak_log")
             haut = (mx, e3.E3 + 1 + e3.HAUT_MAT, mz)
-            self.assertEqual(nom(haut), "minecraft:waxed_lightning_rod")                                          # inerte au depart
+            self.assertEqual(nom(haut), "minecraft:lightning_rod")                                                # inerte au depart
             self.assertNotIn(haut, INFOS["ancres"])
         self.assertEqual(INFOS["etage3"]["aire"]["ancres_mats"], [(mx, e3.E3 + 9, mz) for mx, mz in e3.MATS])
         self.assertFalse([p for p, b in BLOCS.items() if b[0] == "donjon:ancrage" and p[1] >= e3.E3 + 5 and p[0] > -30 and p[2] < 60 and p[2] > 20])
@@ -323,7 +323,7 @@ class TestLogiqueEtage3(unittest.TestCase):
         self.assertTrue(any(l.startswith("execute if score #aire souffles matches 0 if score #boss souffles matches 0 if entity @a[") for l in lignes("souffles_tick")))
         for a in INFOS["etage3"]["aire"]["ancres_mats"]:
             self.assertIn(f"setblock {texte(a)} donjon:ancrage", lignes("souffles_mats_prets"))
-            self.assertIn(f"setblock {texte(a)} minecraft:waxed_lightning_rod[facing=up,powered=false]", lignes("souffles_mats_repos"))
+            self.assertIn(f"setblock {texte(a)} minecraft:lightning_rod[facing=up,powered=false]", lignes("souffles_mats_repos"))
 
     def test_les_phases_s_enchainent_rafales_puis_elle_boit_puis_les_rafales_sans_degats(self):
         c = Combat()
@@ -382,7 +382,7 @@ class TestLogiqueEtage3(unittest.TestCase):
             self.assertEqual(c.v("#phase"), 3)
             c.tick()
             self.assertEqual(c.v("#phase"), 1)
-        attendus = [mondial((mx + 0.5, a[1] + 3, mz + 0.5)) for (mx, mz), a in zip(e3.MATS, INFOS["etage3"]["aire"]["ancres_mats"])]
+        attendus = [mondial((mx + 0.5, a[1] + 1.0, mz + 0.5)) for (mx, mz), a in zip(e3.MATS, INFOS["etage3"]["aire"]["ancres_mats"])]
         for p, a in zip(mats, attendus):
             self.assertEqual(tuple(round(v, 1) for v in p), tuple(round(v, 1) for v in a))               # les quatre mats, l'un apres l'autre
 

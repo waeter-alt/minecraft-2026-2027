@@ -155,7 +155,7 @@ def _aire(b):
     for mx, mz in MATS:
         for y in range(E3 + 1, E3 + 1 + HAUT_MAT):
             b[(mx, y, mz)] = S("stripped_oak_log", axis="y")
-        b[(mx, E3 + 1 + HAUT_MAT, mz)] = S("waxed_lightning_rod", facing="up", powered=False, waterlogged=False)   # l'ancrage vient avec le combat
+        b[(mx, E3 + 1 + HAUT_MAT, mz)] = S("lightning_rod", facing="up", powered=False, waterlogged=False)   # l'ancrage vient avec le combat
         for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
             b[(mx + dx, E3 + 1, mz + dz)] = S("donjon:pierre_blonde")
         _lumiere(b, (mx + 1, E3 + HAUT_MAT - 1, mz))

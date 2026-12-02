@@ -673,7 +673,7 @@ class TestRetouches(unittest.TestCase):
     def test_la_pose_ne_compte_pas_comme_une_case_du_jeu(self):
         """Le grand effacement avant la pose ne doit pas faire de toute l'emprise une zone ou l'on ne cherche plus rien."""
         dynamiques = capture.cases_dynamiques(F)
-        self.assertLess(len(dynamiques), 9000)                                   # les courants de travers (version 2) en font ~3 500 de plus
+        self.assertLess(len(dynamiques), 12000)                                  # les courants de travers (version 2) en font ~3 500 de plus, ceux de l'Aire (version 4) en ajoutent encore (9 423 en tout)
         self.assertIn(INFOS["pont"]["baisse"][0], dynamiques)
         e = INFOS["etage1"]                                                      # ce que les joueurs tournent, tirent ou ouvrent n'est pas une retouche
         for p in (*e["rotors"]["deflecteurs"], *e["rotors"]["rotors"], e["rotors"]["levier"], e["rotors"]["coffre"], e["anneau"]["pos"],

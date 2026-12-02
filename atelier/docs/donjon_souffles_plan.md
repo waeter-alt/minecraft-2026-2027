@@ -217,6 +217,49 @@ de tous les points de l'eau de la cheminée ; chaque pilier se gagne de 7 blocs 
 suites d'appuis du Carillon jusqu'à six rejouées sur les fonctions. Pas vu en jeu : le bond et le tir réels, le temps pour viser, les
 noyés dans le courant, les squelettes et la Brise, les sons, les trois caméras de l'étage.
 
+## Version 4 : le Nid, la paravoile et le premier envol (2/12/2026)
+
+Demandée par Luca (« tu peux passer à l'étape suivante, oublie pas de rajouter des cinématiques, des explications et surtout le joueur doit
+savoir pourquoi il fait ça »). Salles 9 à 11 du dossier ; aucun nouveau bloc ni objet dans le mod (4.14.0).
+
+**Le joueur sait pourquoi (tout le donjon, versions 1 à 4).** `souffles_explications.py` est la source unique : un objectif par étape en barre
+d'action (« but : raison », 17 étapes), et pour chaque lieu un titre, un sous-titre et une ligne de « journal » dans le chat, au moment où le
+joueur y arrive ou que quelque chose change. Les deux clés disent dans leur infobulle ce qu'elles ouvrent. Aucun texte ne donne une solution
+ni un point cardinal (un test le vérifie).
+
+**Parcours.** La clé du Nid ouvre la porte scellée du Carillon (elle s'ouvre toute seule pour qui la porte). Derrière : une galerie qui monte
+d'une demi-marche par colonne vers l'est, puis un pont vers le nord, 16 blocs plus haut, jusqu'à l'**Aire de la Bourrasque** (salle 9) :
+un cercle de 18 de rayon à ciel ouvert, ceint de piliers, un bassin carré de 12 sur 5 de fond, quatre mâts de 8, deux herses. Un couloir mène
+au **Sanctuaire du Nid** (salle 10, au-dessus de la salle des soufflets, 31 × 28) : un nid de foin et de laine, un coffre, et une immense
+fenêtre ouverte dans la paroi du puits sur le Balcon 3. Du Balcon 3, la plateforme du premier envol (salle 11, le balcon de l'étage 2) est 12
+blocs plus bas ; on la rejoint à la paravoile en contournant le tronc par le nord (les racines barrent le sud), en une centaine de ticks sur 200.
+
+**Le combat (dossier § 7.2).** La Bourrasque est une Brise de Minecraft sans cerveau (NoAI), 80 points de vie, que le datapack déplace :
+1. les rafales (20 s) : intouchable, elle tourne à 9 blocs ; de l'air pousse vers le bassin depuis les bords ;
+2. elle boit (6 s) : elle descend sur le bassin, touchable ; 12 points de vie perdus depuis le début de la phase lui déchirent le manteau ;
+3. à nu (7 s) : sonnée au-dessus d'un mât (qui change à chaque tour), à portée d'épée d'un joueur tiré au grappin.
+Sous 40 points de vie, l'eau du bassin tourne pendant qu'elle boit, sauf juste sous elle. Entrer dans l'Aire fait tomber la herse d'entrée et
+pose les ancrages des mâts (ils ne sont pas dans la structure : sinon on les tirerait de la tour d'escalier ou de la Citerne sans la clé).
+Victoire : le vent tombe, les deux herses se lèvent, trois coffres vides apparaissent. Si tous les joueurs partent ou meurent, le combat
+recommence. Le tourbillon blesse déjà tout être vivant à sa portée (le mod) : il sert de « déchireur ».
+
+**La paravoile.** Pas de coffre qui se vide : en s'approchant du coffre du Nid après la victoire, chaque joueur reçoit sa paravoile (une pour
+chacun, comme le dit le dossier), une seule cinématique la première fois. Elle porte une infobulle. **Le premier envol** : à l'atterrissage sur
+la plateforme 11, cinématique : les quatre courants du mât se lèvent l'un après l'autre, les manches à air se tendent, le Grand Souffle rugit ;
+le levier de la corniche passe en position haute (sans cela il éteindrait tout).
+
+**Cinématiques ajoutées** : l'Aire (la herse tombe), la victoire (la herse de sortie, les trois coffres), la paravoile, l'envol.
+
+**Écarts au dossier** : l'Aire et le Sanctuaire ne sont pas à côté de la Citerne : l'Aire est à l'est du Carillon, au-dessus du Parvis, et le
+Sanctuaire au-dessus de la salle des soufflets ; ni S2 ni S3 (le retour se fait par l'eau du puits) ; le coffre du Nid donne la paravoile par
+commande plutôt que par son contenu ; les flèches ne sont pas détournées ; les rafales sont de vrais courants d'air (poussée douce).
+
+**Contrôles** : le parcours calculé (la clé ouvre la porte, rien de l'étage 3 sans elle, aucun raccourci vers l'Aire ni le Sanctuaire, pas de
+plateforme 11 sans paravoile), le vol simulé depuis tout le bord du Balcon 3, la machine à phases du combat rejouée tick par tick sur les
+fonctions (durées, intouchable, déchirure, mâts, victoire une seule fois), et sur le serveur d'essai avec une vraie Brise. Pas vu en jeu : le
+combat réel (durées, dégâts du tourbillon, toucher la Bourrasque au grappin à son mât), la poussée des rafales, la paravoile et le vol, les quatre
+caméras, les sons.
+
 ## Pour l'agent qui construit
 
 `atelier/scripts/donjon_souffles.py` et `souffles_*.py`, `verif_souffles.py`, tests `atelier/tests/test_souffles.py`, sources

@@ -86,7 +86,7 @@ def construire(infos, txt, pos):
                                         *[f"setblock {txt(a)} donjon:ancrage" for a in aire["ancres_mats"]],
                                         *[f"playsound minecraft:block.chain.place block @a {xyz(a)} 3 0.8" for a in aire["ancres_mats"]])
     f["souffles_mats_repos"] = _fichier("Les mats retrouvent leur tete inerte.",
-                                        *[f"setblock {txt(a)} minecraft:waxed_lightning_rod[facing=up,powered=false]" for a in aire["ancres_mats"]])
+                                        *[f"setblock {txt(a)} minecraft:lightning_rod[facing=up,powered=false]" for a in aire["ancres_mats"]])
     # -------------------------------------------------------------------------------------------- le vent de l'Aire et le bassin
     r = aire["rayon"] - 2
     bouches = (((cx - r, cz - r, cx - 9, cz + r), "east"), ((cx + 9, cz - r, cx + r, cz + r), "west"),
@@ -135,7 +135,7 @@ def construire(infos, txt, pos):
         "Phase 3 : a nu (7 s). Sans manteau, elle remonte au-dessus d'un mat, sonnee ; on s'y tire au grappin et on frappe.",
         "scoreboard players set #phase souffles 3", "scoreboard players set #pt souffles 0", "function atelier:souffles_bassin_calme",
         f"data merge entity {boss} {{Invulnerable:0b}}",
-        *[f"execute if score #mat souffles matches {k} run tp {boss} {mondial(mx + 0.5, aire['ancres_mats'][k][1] + 3, mz + 0.5)}"
+        *[f"execute if score #mat souffles matches {k} run tp {boss} {mondial(mx + 0.5, aire['ancres_mats'][k][1] + 1.0, mz + 0.5)}"        # a portee d'epee d'un joueur tire au mat
           for k, (mx, mz) in enumerate(aire["mats"])],
         f"playsound minecraft:entity.breeze.hurt hostile @a {mondial(cx + 0.5, y_pieds + 4, cz + 0.5)} 4 0.5",
         f"particle minecraft:cloud {mondial(cx + 0.5, y_pieds + 6, cz + 0.5)} 6 3 6 0.05 120")
