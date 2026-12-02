@@ -663,6 +663,10 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
             addHit(recallX, y - 2, recallW, SMALL_H, () -> new RecallCitizenMessage(building).sendToServer());
         }
         y += 14;
+        if (fr.kodistan.interregne.garrison.Tourelle.BATIMENTS.contains(building.getBuildingType().getRegistryName().getPath()) && building.getBuildingLevel() >= 1)
+        {
+            y = renderTourelle(graphics, mouseX, mouseY, x, y, width, building.getBuildingLevel());
+        }
 
         // The barracks houses both kinds in one pool of places: say how it is shared
         if (fr.kodistan.interregne.garrison.Caserne.is(building))
@@ -688,6 +692,50 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
             y = citizenCard(graphics, mouseX, mouseY, x, y, width, citizen, citizen.isSick() ? job : job + " · " + CitizenBits.activity(citizen));
         }
         return y + 2;
+    }
+
+    /**
+     * The turret of a guard tower or barracks in one line of icons: damage, rate, reach, and the flame, lit from level 5;
+     * wraps where the column is narrow, the whole sentence on hover.
+     */
+    private int renderTourelle(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int width, final int level)
+    {
+        final boolean flame = fr.kodistan.interregne.garrison.Tourelle.enflammee(level);
+        final String[] texts = {String.valueOf(fr.kodistan.interregne.garrison.Tourelle.degats(level)),
+          fr.kodistan.interregne.garrison.Tourelle.secondes(level), fr.kodistan.interregne.garrison.Tourelle.portee(level) + " blocs",
+          flame ? "enflammées" : "niv. " + fr.kodistan.interregne.garrison.Tourelle.NIVEAU_FLAMME};
+        final ItemStack[] icons = {new ItemStack(Items.ARROW), new ItemStack(Items.CLOCK), new ItemStack(Items.SPYGLASS), new ItemStack(Items.BLAZE_POWDER)};
+        final String label = "Tourelle";
+        graphics.drawString(font, label, x + 2, y + 1, Palette.INK, false);
+        int cx = x + 2 + font.width(label) + 6;
+        int cy = y;
+        for (int i = 0; i < texts.length; i++)
+        {
+            final int segment = 11 + font.width(texts[i]) + 6;
+            if (cx + segment > x + width && cx > x + 2)
+            {
+                cx = x + 2;
+                cy += 11;
+            }
+            Icon.of(icons[i]).draw(graphics, cx, cy, 9);
+            final boolean off = i == 3 && !flame;
+            if (off)
+            {
+                // Not lit yet: the flame is faded under the paper
+                graphics.fill(cx, cy, cx + 9, cy + 9, 0xA0000000 | (Palette.PANEL & 0xFFFFFF));
+            }
+            graphics.drawString(font, texts[i], cx + 11, cy + 1, off ? Palette.MUTED : i == 3 ? Palette.RED : Palette.INK, false);
+            cx += segment;
+        }
+        if (Ui.inside(mouseX, mouseY, x, y, width, cy + 10 - y))
+        {
+            hint = "La tour tire seule sur les monstres et sur les troupes d'un assaut contre la colonie, jamais sur vos citoyens ni vos joueurs. "
+                     + fr.kodistan.interregne.garrison.Tourelle.degats(level) + " dégâts par flèche, "
+                     + fr.kodistan.interregne.garrison.Tourelle.cadenceTexte(level) + ", portée " + fr.kodistan.interregne.garrison.Tourelle.portee(level)
+                     + " blocs. " + (flame ? "Flèches enflammées : la cible prend feu." : "Flèches enflammées au niveau " + fr.kodistan.interregne.garrison.Tourelle.NIVEAU_FLAMME + ".")
+                     + " Plus de dégâts et de cadence à chaque niveau.";
+        }
+        return cy + 13;
     }
 
     /**
