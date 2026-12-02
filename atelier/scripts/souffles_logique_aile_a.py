@@ -81,7 +81,7 @@ def construire(infos, txt, pos):
     s12 = a["salle12"]
     f["souffles_salle12_atteinte"] = _fichier(
         "La premiere fois qu'on met le pied dans la Salle des Travers : un fantome y vole (un seul, jamais deux).", "scoreboard players set #salle12 souffles 1",
-        "function atelier:souffles_expl_travers", f"summon minecraft:phantom {' '.join(str(v) for v in pos(s12['fantome']))} {FANTOME}")
+        "scoreboard players set #aile souffles 1", "function atelier:souffles_expl_travers", f"summon minecraft:phantom {' '.join(str(v) for v in pos(s12['fantome']))} {FANTOME}")
     tick.append(f"execute if score #salle12 souffles matches 0 if {entre(s12['zone'])} run function atelier:souffles_salle12_atteinte")
     c1, c2 = a["courants"]
     f["souffles_trava_on"] = _fichier(
@@ -102,14 +102,14 @@ def construire(infos, txt, pos):
     p12 = infos["plateformes"]["perchoir_12"]["perche"]
     f["souffles_perchoir12_atteint"] = _fichier(
         "La premiere fois qu'on se pose sur le perchoir de la Salle des Travers : le point de reapparition.", "scoreboard players set #perch12 souffles 1",
-        f"spawnpoint @a {apparition(p12)}")
+        "scoreboard players set #aile souffles 1", f"spawnpoint @a {apparition(p12)}")
     tick.append(f"execute if score #perch12 souffles matches 0 if {entre(a['perchoir12']['zone'])} run function atelier:souffles_perchoir12_atteint")
     # -------------------------------------------------------------------------------------------- le Perchoir et la penne d'azur
     p13 = a["perchoir13"]
     piedestal = p13["piedestal"]
     f["souffles_perchoir13_atteint"] = _fichier(
         "La premiere fois qu'on se pose au Perchoir : l'objectif, le point de reapparition, la penne apparait sur son piedestal.",
-        "scoreboard players set #perch13 souffles 1", sur_etape(0, 17) + "scoreboard players set #etape souffles 18",
+        "scoreboard players set #perch13 souffles 1", "scoreboard players set #aile souffles 1", sur_etape(0, 17) + "scoreboard players set #etape souffles 18",
         f"spawnpoint @a {apparition(infos['plateformes']['perchoir_13']['perche'])}", "function atelier:souffles_expl_perchoir",
         "kill @e[type=minecraft:item_display,tag=souffles_penne]",
         f"summon minecraft:item_display {' '.join(str(v) for v in pos((piedestal[0] + 0.5, piedestal[1] + 1.6, piedestal[2] + 0.5)))} {PENNE}")
@@ -125,7 +125,8 @@ def construire(infos, txt, pos):
         "scoreboard players set #pennea souffles 1", "kill @e[type=minecraft:item_display,tag=souffles_penne]",
         f"playsound minecraft:entity.allay.item_thrown master @a {xyz(piedestal, 1.0)} 3 1.6",
         f"particle minecraft:end_rod {xyz(piedestal, 1.6)} 0.2 0.3 0.2 0.05 24", "function atelier:souffles_expl_penne_azur",
-        sur_etape(0, 18) + "scoreboard players set #etape souffles 19", "scoreboard players operation #libre cine = #t cine",
+        sur_etape(0, 18) + "scoreboard players set #etape souffles 19", "execute if score #penneb souffles matches 1 run scoreboard players set #etape souffles 20",
+        "scoreboard players operation #libre cine = #t cine",
         "execute if score #libre cine matches 0 run function atelier:souffles_cine_debut_penne_a",
         "execute unless score #libre cine matches 0 run function atelier:souffles_lampe_azur_allume")
     tick.append(f"execute if score #pennea souffles matches 0 if score #perch13 souffles matches 1 if score #t cine matches 0 positioned {xyz(piedestal)} "

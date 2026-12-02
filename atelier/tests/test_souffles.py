@@ -16,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import capture_retouches_souffles as capture  # noqa: E402
 import donjon_souffles as ds  # noqa: E402
 import souffles_grappin as grappin  # noqa: E402
+import souffles_aile_b  # noqa: E402
 import souffles_explications  # noqa: E402
 import souffles_logique  # noqa: E402
 import souffles_puits as puits  # noqa: E402
@@ -281,7 +282,8 @@ class TestObjectifEtKit(unittest.TestCase):
         # les retouches gardees (atelier/donjon/souffles_retouches.json) ne sont pas versionnees : sur la machine de Luca elles forment une
         # piece de plus, sur un clone il n'y en a pas. Ce n'est pas un raccourci d'essai.
         self.assertEqual(sorted(n for n in PARTS if n != "souffles_retouches"),
-                         ["souffles_aile_a", "souffles_etage1", "souffles_etage2", "souffles_etage3", "souffles_nuages", "souffles_pied", "souffles_puits"])
+                         ["souffles_aile_a", "souffles_aile_b", "souffles_etage1", "souffles_etage2", "souffles_etage3", "souffles_nuages", "souffles_pied",
+                          "souffles_puits"])
         poses = {b[0] for b in BLOCS.values()}
         self.assertNotIn("minecraft:stone_button", poses)
         self.assertNotIn("minecraft:oak_sign", poses)
@@ -422,7 +424,8 @@ class TestDecorDuPied(unittest.TestCase):
 
     def test_la_salle_des_soufflets_est_en_pierre_blonde_vue_de_dehors(self):
         x0, _, z0, z1 = -54, -24, -18, 18
-        dehors = [(x0 - 1, y, z) for y in range(22, 41) for z in range(z0, z1 + 1)]
+        bx0, bx1, bz0, bz1 = souffles_aile_b.HALL                  # la Fosse (aile B) remplace la peau de ce pan de mur : il est de pierre blonde vu d'elle
+        dehors = [(x0 - 1, y, z) for y in range(22, 41) for z in range(z0, z1 + 1) if not (bx0 <= x0 - 1 <= bx1 and bz0 <= z <= bz1)]
         dehors += [(x, y, z) for y in range(22, 41) for x in range(x0, -33) for z in (z0 - 1, z1 + 1)]
         autres = [c for c in dehors if nom(c) not in ("donjon:pierre_blonde", "donjon:colonne_blonde", "donjon:enduit_ciel",
                                                       "donjon:margelle_blanche")]

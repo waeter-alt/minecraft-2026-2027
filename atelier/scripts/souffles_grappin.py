@@ -101,6 +101,27 @@ def bond(m, depart, lacet, tangage, ticks=60):
     return trace
 
 
+def bond_puis_voile(m, depart, lacet, tangage, pilote, ouvre="sommet", ticks=60, rabat_actif=None):
+    """Un bond de la cape hors de l'eau, puis (ou non) la paravoile : ESPACE des que la vitesse verticale passe sous 0,1 (la regle du mod),
+    l'elan du bond passant tel quel a la voile. `ouvre` : None = jamais (le bond seul), "sommet" = au premier tick ou c'est permis, un entier =
+    au premier tick permis apres celui-la. Rend (fin, trace) : fin = « pose » (sur un sol), « referme » (eau), « epuise », « retombe » (le bond
+    seul a fini sous son depart sans toucher de sol)."""
+    p, v = list(depart), list(projection(regard(lacet, tangage)))
+    trace = [tuple(p)]
+    for t in range(ticks):
+        p, _, _, sol = sv.bouge(m, p, v)
+        trace.append(tuple(p))
+        if sol:
+            return "pose", trace
+        v = [v[0] * 0.91, (v[1] - 0.08) * 0.98, v[2] * 0.91]
+        if ouvre is not None and v[1] < 0.1 and t >= (0 if ouvre == "sommet" else ouvre):
+            fin, suite = sv.vol(m, p, tuple(v), pilote, rabat_actif=rabat_actif)
+            return fin, trace + [q[1] for q in suite]
+        if p[1] < depart[1] - 0.5:
+            return "retombe", trace
+    return "epuise", trace
+
+
 def _chute(m, p, v, fond):
     """La chute libre depuis `p` avec la vitesse `v` : ("pose", pieds) sur un sol, ("vide", pieds) sous `fond`."""
     p, v = list(p), list(v)

@@ -27,6 +27,18 @@ ETAPES = (
     "La porte de cuivre est ouverte : plus loin, le sol manque, il faudra voler",                       # 17
     "Une penne repose sur son piédestal : prends-la, elle réveille quelque chose",                      # 18
     "La lampe d'azur est allumée : deux autres attendent, ailleurs dans la Tour",                       # 19
+    "Deux lampes sont allumées : la dernière attend, ailleurs dans la Tour",                            # 20
+)
+
+# l'objectif dans la Fosse aux Rabattants (aile B), par avancement (#progb de 1 a 7) : il remplace l'objectif ci-dessus tant qu'on y est
+ETAPES_B = (
+    "La Fosse aux Rabattants : trois courants s'abattent, un perchoir t'attend au-delà",                 # 1
+    "Un bassin, puis un vide plus large : une corniche t'attend au-delà",                               # 2
+    "Une salle noyée s'ouvre sous la corniche : une roue y est retenue",                                # 3
+    "La Roue Maîtresse est retenue : libère-la, l'eau cessera de te repousser",                         # 4
+    "Les freins ont cédé : la roue n'attend plus qu'un nouvel élan pour tourner",                       # 5
+    "La roue tourne et l'eau s'apaise : une penne de cuivre luit sur la corniche",                      # 6
+    "La lampe de cuivre est allumée : d'autres attendent, ailleurs dans la Tour",                       # 7
 )
 
 # par lieu : (titre, sous-titre)
@@ -54,6 +66,13 @@ LIEUX = {
     "travers": ("La Salle des Travers", "Le vent n'y souffle pas droit"),
     "perchoir": ("Le Perchoir", "Un piédestal, une penne"),
     "penne_azur": ("La penne d'azur", "Quelque part, une lampe s'allume"),
+    "fosse": ("La Fosse aux Rabattants", "Trois courants s'abattent, puis se taisent"),
+    "perchoir_fosse": ("Le perchoir de la Fosse", "Un bassin, puis un autre vide"),
+    "corniche_roue": ("La corniche de la Roue", "Dessous, une salle noyée"),
+    "roue_maitresse": ("La Roue Maîtresse", "Elle est retenue, et l'eau te repousse"),
+    "freins": ("Les freins ont cédé", "Elle n'attend plus qu'un élan"),
+    "roue_lancee": ("La Roue Maîtresse tourne", "L'eau s'apaise, un éclat brille en haut"),
+    "penne_cuivre": ("La penne de cuivre", "Quelque part, une lampe s'allume"),
 }
 
 

@@ -9,6 +9,7 @@ gabarit ; `txt(p)` : une case du gabarit en coordonnees monde ; `pos(p)` : le me
 """
 import souffles_explications as ex
 import souffles_logique_aile_a as ail
+import souffles_logique_aile_b as ailb
 import souffles_logique_e1 as e1l
 import souffles_logique_e2 as e2l
 import souffles_logique_e3 as e3l
@@ -22,7 +23,7 @@ REGLES = ("gamerule doMobSpawning false", "gamerule doDaylightCycle false", "gam
 SONS = ("minecraft:block.amethyst_block.chime", "minecraft:block.note_block.flute")
 ETAPES = ex.ETAPES
 COMPTEURS = ("etape", "souffle", "noyes", "pont", "porte", "parvis", "vu", "tic", "obj", "anim", "grand", *e1l.COMPTEURS, *e2l.COMPTEURS, *e3l.COMPTEURS,
-              *ail.COMPTEURS)
+              *ail.COMPTEURS, *ailb.COMPTEURS)
 
 
 def _commandes_de_zone(bornes, txt, bloc):
@@ -117,6 +118,7 @@ def fonctions(infos, places, bornes, version, txt, pos):
     etage2 = e2l.construire(infos, txt, pos)
     etage3 = e3l.construire(infos, txt, pos)
     aile_a = ail.construire(infos, txt, pos)
+    aile_b = ailb.construire(infos, txt, pos)
     # -------------------------------------------------------------------------------------------- la pose
     f["souffles_charger"] = _fichier(
         "A chaque chargement : les objectifs ; si le monde n'est pas a cette version de la pose, on repose.",
@@ -157,7 +159,7 @@ def fonctions(infos, places, bornes, version, txt, pos):
         *[soufflet(s, "false") for s in infos["soufflets"]], *[tuyau(s, "false") for s in infos["tuyaux"]],
         "function atelier:souffles_corniche_off", "function atelier:souffles_grand_off", "function atelier:souffles_petit_off",
         "kill @e[type=minecraft:drowned,tag=souffles_noye]", "tag @a remove souffles_ici", *etage1["reset"], *etage2["reset"], *etage3["reset"],
-        *aile_a["reset"])
+        *aile_a["reset"], *aile_b["reset"])
     # -------------------------------------------------------------------------------------------- les courants (endormis dans cette version)
     for groupe in ("grand", "petit"):
         liste = [c for c in infos["courants"] if c["groupe"] == groupe]
@@ -260,7 +262,7 @@ def fonctions(infos, places, bornes, version, txt, pos):
         f"execute if score #etape souffles matches 14.. run spawnpoint @s {apparition(infos['plateformes']['sanctuaire']['perche'])}",
         f"execute if score #etape souffles matches 17.. run spawnpoint @s {apparition(infos['plateformes']['travers_levre']['perche'])}",
         f"execute if score #etape souffles matches 18.. run spawnpoint @s {apparition(infos['plateformes']['perchoir_13']['perche'])}",
-        "scoreboard players set @s souffles_perche 0",
+        *aile_b["arrivee"], "scoreboard players set @s souffles_perche 0",
         "execute unless entity @s[tag=souffles_kit_v1] run function atelier:souffles_kit", "function atelier:souffles_prevoir_parvis")
     f["souffles_prevoir_parvis"] = _fichier(
         "La premiere arrivee : la cinematique du Parvis dans deux secondes (le temps que le monde s'affiche).",
@@ -273,7 +275,7 @@ def fonctions(infos, places, bornes, version, txt, pos):
     f["souffles_objectif"] = _fichier(
         "L'objectif du moment, en barre d'action (jamais pendant une cinematique).", "scoreboard players set #obj souffles 0",
         *[f'execute if score #etape souffles matches {k} run title @a[tag=!cine] actionbar {{"text":"{t}","color":"aqua"}}'
-          for k, t in enumerate(ETAPES)])
+          for k, t in enumerate(ETAPES)], *aile_b["objectif"])       # dans la Fosse, sa ligne vient apres et remplace celle du moment
     rattrape = ["effect give @s minecraft:resistance 3 4 true", f"execute unless score @s souffles_perche matches 1.. run tp @s {point(arrivee)}"]
     for k, (cle, p) in enumerate(plateformes, start=1):
         rattrape.append(f"execute if score @s souffles_perche matches {k} run tp @s {point(p['perche'])}")
@@ -309,7 +311,7 @@ def fonctions(infos, places, bornes, version, txt, pos):
              "execute if score #souffle souffles matches 1 run function atelier:souffles_anime",
              f"execute if {cloche(infos['rappel'])} positioned {txt(infos['rappel'])} as @a[distance=..4,gamemode=!spectator] "
              "run function atelier:souffles_rappel"]
-    tick += etage1["tick"] + etage2["tick"] + etage3["tick"] + aile_a["tick"]
+    tick += etage1["tick"] + etage2["tick"] + etage3["tick"] + aile_a["tick"] + aile_b["tick"]
     for k, (cle, p) in enumerate(plateformes, start=1):
         tick.append(f"execute as @a[{_selecteur(p, 1, 3, pos)},gamemode=!spectator] run scoreboard players set @s souffles_perche {k}")
     # les pieds sous le chemin de ronde, hors des eaux : on a manque son passage (la gorge, le bord d'une ile)
@@ -323,10 +325,12 @@ def fonctions(infos, places, bornes, version, txt, pos):
              "scoreboard players add #obj souffles 1", "execute if score #obj souffles matches 40.. run function atelier:souffles_objectif"]
     f["souffles_tick"] = _fichier("Chaque tick : rien avant la fin de la pose ; puis les arrivees, les mecanismes, les chutes, les sons.", *tick)
     f.update(_cinematiques(txt, origine, lambda scene, note: {**etage1["scenes"](scene, note), **etage2["scenes"](scene, note),
-                                                               **etage3["scenes"](scene, note), **aile_a["scenes"](scene, note)}))
+                                                               **etage3["scenes"](scene, note), **aile_a["scenes"](scene, note),
+                                                               **aile_b["scenes"](scene, note)}))
     f.update(etage1["f"])
     f.update(etage2["f"])
     f.update(etage3["f"])
     f.update(aile_a["f"])
+    f.update(aile_b["f"])
     f.update(ex.fonctions())
     return f

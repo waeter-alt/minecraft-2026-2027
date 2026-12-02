@@ -4,6 +4,8 @@ souffles_vol.py - le vol de la paravoile rejoue bloc par bloc, hors du jeu : le 
 valeurs par defaut de Reglages) puis le deplacement de Minecraft (commande en l'air, collisions). Coordonnees en blocs : la case (x, y, z)
 occupe [x, x+1[. Un joueur est une boite de 0,6 x 1,8 posee sur ses pieds.
 Les courants de travers (aile A) : la derive rattrape sa cible d'un quart d'ecart par tick et s'ajoute au deplacement (derive_visee).
+Les courants qui rabattent (aile B) : force 2, 0,45 bloc par tick vers le bas, ils l'emportent sur ceux qui montent ; `rabat_actif(tick)` dit
+quand ils soufflent (le cycle du datapack).
 Ce que cela ne rejoue pas : la montee d'une marche, la glisse contre les barreaux, les latences du reseau.
 """
 import math
@@ -27,15 +29,19 @@ def nom(bloc):
     return bloc[0].split(":", 1)[1]
 
 
+RABATTANT = 0.45                            # courantAirRabattant (force 2) : la vitesse a laquelle un courant descendant fait tomber la voile
+
+
 class Monde:
-    def __init__(self, blocs, courants, travers=()):
+    def __init__(self, blocs, courants, travers=(), rabats=()):
         """`blocs` : {(x, y, z): (nom, props)} ; `courants` : boites de cases incluses (x0, y0, z0, x1, y1, z1), des courants qui montent ;
         `travers` : [(boite, (dx, dz), force)], les courants de travers (dx, dz : le pas du sens de poussee, un seul des deux non nul ;
-        force de 1 a 3)."""
+        force de 1 a 3) ; `rabats` : [boite], les courants qui rabattent (force 2) quand `vol` dit qu'ils soufflent."""
         self.solides = {p for p, b in blocs.items() if nom(b) not in TRAVERSABLES}
         self.fermants = {p for p, b in blocs.items() if nom(b) in REFERMENT}
         self.courants = [(c[0], c[1], c[2], c[3] + 1, c[4] + 1, c[5] + 1) for c in courants]
         self.travers = [((c[0], c[1], c[2], c[3] + 1, c[4] + 1, c[5] + 1), sens, force) for c, sens, force in travers]
+        self.rabats = [(c[0], c[1], c[2], c[3] + 1, c[4] + 1, c[5] + 1) for c in rabats]
 
 
 def boite(p):
@@ -102,16 +108,24 @@ def derive_visee(m, p):
             DERIVE * (_facteur(forces[(0, 1)]) - _facteur(forces[(0, -1)])))
 
 
-def vol(m, depart, vitesse, pilote, ticks=ENDURANCE):
+def dans_un_rabat(m, p):
+    b = boite(p)
+    return any(_recouvre(b, c) for c in m.rabats)
+
+
+def vol(m, depart, vitesse, pilote, ticks=ENDURANCE, rabat_actif=None):
     """Vole depuis `depart` (pieds) avec la vitesse initiale `vitesse`. `pilote(tick, position, monte)` rend (lacet en degres, tangage,
-    avancer : -1, 0 ou 1). Rend (fin, trace) ou fin vaut « pose », « referme » (eau, echelle) ou « epuise »."""
+    avancer : -1, 0 ou 1). `rabat_actif(tick)` dit si les courants qui rabattent soufflent a ce tick (toujours, s'il manque). Rend (fin, trace)
+    ou fin vaut « pose », « referme » (eau, echelle) ou « epuise ». Un courant qui rabat l'emporte sur celui qui monte, comme dans le mod
+    (CourantAirCalcul.vitesseVerticale) ; la retenue ne joue que sans rabat."""
     p = list(depart)
     vx, vy, vz = vitesse
     bute_h = bute_v = False
     der_x = der_z = 0.0                         # la derive des courants de travers, a part de la vitesse de vol (elle ne change pas le cap)
     trace = []
     for t in range(ticks):
-        monte = dans_un_courant(m, p)
+        rabat = dans_un_rabat(m, p) and (rabat_actif is None or rabat_actif(t))
+        monte = dans_un_courant(m, p) and not rabat
         lacet, tangage, avant = pilote(t, p, monte)
         plongeon = max(-1.0, min(1.0, tangage / 60.0))
         allure = 1 + 0.5 * plongeon if plongeon > 0 else 1 + 0.4 * plongeon
@@ -121,7 +135,7 @@ def vol(m, depart, vitesse, pilote, ticks=ENDURANCE):
             poussee *= RETENUE
         a = math.radians(lacet)
         cx, cz = -math.sin(a) * VITESSE * allure * poussee, math.cos(a) * VITESSE * allure * poussee
-        cible = MONTEE if monte else -chute
+        cible = -RABATTANT if rabat else MONTEE if monte else -chute
         vise_x, vise_z = derive_visee(m, p)
         der_x += (vise_x - der_x) * PRISE
         der_z += (vise_z - der_z) * PRISE
@@ -130,7 +144,7 @@ def vol(m, depart, vitesse, pilote, ticks=ENDURANCE):
             vz *= 0.3
         vx += (cx - vx) * 0.1
         vz += (cz - vz) * 0.1
-        vy += (cible - vy) * (PRISE if monte else 0.25)
+        vy += (cible - vy) * (PRISE if monte or rabat else 0.25)
         if bute_v and vy > 0:
             vy = min(cible, 0)
         d = (vx + der_x - math.sin(a) * COMMANDE_EN_L_AIR * avant, vy, vz + der_z + math.cos(a) * COMMANDE_EN_L_AIR * avant)

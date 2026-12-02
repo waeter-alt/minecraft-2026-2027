@@ -302,6 +302,54 @@ ouverte une fois, un seul fantôme, le levier retourne le second courant et sa m
 rend tout), la caméra (rien devant la lampe). Pas vu en jeu : la sensation des courants de travers et du ruban qui soutient, le fantôme, la
 caméra de la penne à 90 blocs, la porte de fer à sens unique en mode aventure, la lampe vue depuis le fond du Puits.
 
+## Version 5, aile B : la Fosse aux Rabattants, la Roue Maîtresse (2/12/2026)
+
+L'aile B se fait avant ou après l'aile A. Elle s'ouvre par une **arche** percée dans le mur ouest de la salle des soufflets, au bout de sa corniche
+haute (celle que le courant monte depuis le sol). Aucun nouveau bloc ni objet dans le mod (4.14.1 inchangé).
+
+**Parcours.**
+- **La Fosse aux Rabattants** (salle 14, close, 88 × 25, fond au niveau 12, plafond au niveau 50) : une lèvre (sol 32), puis 24 blocs de vide
+  traversés par **trois courants qui rabattent** (3 de large, sur toute la largeur de la salle, descendants, force 2 : 0,45 bloc par tick, plus fort
+  que le courant qui monte). Ils soufflent 3 s puis se taisent 4 s (le dossier disait 3 s et 3 s : 4 s laisse une fenêtre de vol plus large) ; une
+  manche à air sur la lèvre et une sur le perchoir se tendent et retombent avec eux, un grondement prévient 12 ticks avant. Le cycle ne tourne que
+  quand quelqu'un est dans la Fosse. Un monde neuf arrive en plein silence. Le perchoir (sol 22, 10 plus bas) fixe le point de réapparition.
+- **Le bassin** : 20 blocs de long, eau du niveau 13 au 18 (surface 19), rebords de roche tout autour. Puis un **vide de 12 blocs** et la **corniche**
+  de la Roue (sol 22, 4 au-dessus de la surface). Le bond de la cape depuis l'eau (8 de haut, 10 de portée) ne suffit pas pour la corniche : il
+  faut ouvrir la paravoile à son sommet. Simulé : depuis le bord ouest jusqu'à environ 8 blocs du perchoir, bond + voile pose sur la corniche ;
+  le bond seul ne la touche jamais ; la paravoile seule depuis le rebord non plus.
+- **La Roue Maîtresse** (salle 15) : sous la corniche, jamais sous un vide (qui rate le saut est rattrapé, il ne tombe pas dans la salle). Salle
+  noyée de 18 × 11, toit de deux blocs, entrée par un puits dans le sol de la corniche (eau calme au pied). Entre le puits et le fond, un
+  **courant qui pousse vers le puits** (le `courant_pertuis` du mod : seul le porteur de la cape lestée le remonte), puis un muret et une **poche
+  calme** où se tient la **roue**, retenue par **trois freins de bois** (`planche_station`, que le tourbillon brise). Deux
+  noyés nagent dans le courant (apparus à la première entrée). Le tourbillon exige de ne pas être lesté : on remonte le courant lesté, on se délie
+  dans la poche, on frappe.
+- **Les freins et la roue.** Le tourbillon brise les freins ET lance la roue dans le même instant. Le datapack le sait : tant que les trois
+  freins n'ont pas été vus brisés, une roue lancée est remise à l'arrêt ; le coup qui brise le dernier frein ne lance donc pas la roue, il en
+  faut un **second** (recharge 16 ticks). Alors la roue tourne pour toujours, le courant de la salle retombe en eau calme, et la **penne de cuivre**
+  apparaît sur le piédestal de la corniche. La prendre (à moins de 2,5 blocs) l'efface, allume la **lampe de cuivre** du perron de l'étage 4
+  pendant une cinématique (même caméra que l'azur, un autre ton).
+- **Retours** : trois cloches de rappel (perchoir, rebord nord du bassin, corniche) ramènent à la salle des soufflets, comme les autres étages.
+
+**Avancement.** `#progb` (1 la Fosse, 2 le perchoir, 3 la corniche, 4 la salle noyée, 5 les freins ont cédé, 6 la roue tourne, 7 la penne est
+prise) ne fait que monter ; sa ligne d'objectif remplace celle du moment **tant qu'on est dans la Fosse** (les deux ailes ne s'ordonnent pas :
+`#etape` reste la piste de l'aile A). `#aile` (1 : A, 2 : B) retient la dernière aile visitée pour choisir le point de réapparition de qui arrive.
+Quand les deux lampes brillent, `#etape` passe à 20 (« deux lampes sont allumées : la dernière attend »), dans l'ordre qu'on veut.
+
+**Écarts au dossier** : pas de colonne de bulles ni de porte à sens unique vers le Puits (les cloches ramènent) ; la salle 15 est sous la corniche
+et non sous la salle 14 ; les lampes restent des blocs de Minecraft ; cycle 3 s / 4 s ; une rangée de lumières invisibles au-dessus des rebords
+et de la corniche (≥ 5 partout où l'on marche).
+
+**Le vol simulé** sait maintenant les courants descendants (`souffles_vol.vol(..., rabat_actif=…)`, qui l'emportent sur la montée comme dans le
+mod) et le bond suivi de la voile (`souffles_grappin.bond_puis_voile`). Le premier vol est rejoué depuis toute la lèvre, pour tous les points
+du cycle : en plongeant dès qu'on a passé la troisième colonne, la fenêtre de départ dépasse 40 ticks (2 s) ; parti pendant le souffle, on finit au
+fond de la Fosse (le rattrapage ramène au dernier perchoir) ; à plat sans aucun courant on survole le perchoir.
+
+**Contrôles** : la forme (sol, vide, eau, toit, lumière ≥ 5, rien d'écrasé), les vols, la logique rejouée sur un petit modèle (les freins : un
+premier coup ne lance pas la roue, un coup qui ne brise que deux freins non plus, le second oui), la caméra (rien devant la lampe de cuivre),
+les textes (but et raison, sans solution, sans point cardinal). Pas vu en jeu : le grondement et la sensation des courants qui rabattent, le vrai
+tourbillon sur les freins (portée, recharge), la remontée du courant avec la cape lestée, les noyés, la caméra de la penne de cuivre, la roue qui
+tourne sous l'eau.
+
 ## Pour l'agent qui construit
 
 `atelier/scripts/donjon_souffles.py` et `souffles_*.py`, `verif_souffles.py`, tests `atelier/tests/test_souffles.py`, sources
