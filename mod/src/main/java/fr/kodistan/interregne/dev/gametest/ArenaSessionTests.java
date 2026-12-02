@@ -54,17 +54,24 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.living.MobEffectEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.network.registration.NetworkRegistry;
 
 import java.io.IOException;
 import java.lang.reflect.Proxy;
+import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
@@ -669,6 +676,216 @@ public final class ArenaSessionTests
     }
 
     // ---------------------------------------------------------------------------------------------------------------
+    // A stash that cannot be read or written, a cleanup step that throws
+
+    /**
+     * A stash on disk that cannot be read (held by an antivirus or a sync under Windows, damaged) is not an absent one:
+     * taken for an orphan, the survival inventory was lost. Nothing moves until it reads again, and no new entry may
+     * write over it.
+     */
+    @GameTest(template = "empty", batch = BATCH, timeoutTicks = 200)
+    public static void anUnreadableStashHoldsTheExitUntilItReads(final GameTestHelper helper)
+    {
+        open(helper);
+        final MinecraftServer server = helper.getLevel().getServer();
+        final GameProfile profile = profile();
+        final ServerPlayer player = join(helper, profile);
+        final BlockPos at = helper.absolutePos(new BlockPos(1, 2, 1));
+        player.teleportTo(helper.getLevel(), at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0);
+        player.getInventory().setItem(5, new ItemStack(Items.EMERALD, 11));
+        final ResourceKeyPos departure = ResourceKeyPos.of(player);
+        enter(helper, player);
+        final Path file = ArenaStash.file(server, profile.getId());
+        final byte[] good = bytes(file);
+        final byte[] unreadable = "pas une sauvegarde".getBytes();
+        write(file, unreadable);
+
+        helper.assertFalse(ArenaSessions.exit(player, true), "sortie faite sur une sauvegarde illisible");
+        helper.assertTrue(ArenaSessions.inGame(player) && ArenaDimensions.isArena(player.level()), "partie retirée sur une sauvegarde illisible");
+        helper.assertTrue(count(player, Items.IRON_SWORD) == 1, "inventaire d'arène vidé sur une sauvegarde illisible");
+        leave(player);
+        helper.assertTrue(playerFile(helper, profile.getId()).getCompound("NeoForgeData").getCompound(Player.PERSISTED_NBT_TAG).hasUUID(ArenaSessions.GAME),
+          "partie retirée du fichier à la déconnexion");
+        helper.assertTrue(Arrays.equals(bytes(file), unreadable), "sauvegarde touchée à la déconnexion");
+
+        final ServerPlayer back = join(helper, profile);
+        helper.assertTrue(ArenaSessions.inGame(back) && ArenaDimensions.isArena(back.level()), "partie retirée à la connexion sur une sauvegarde illisible");
+        helper.assertTrue(Arrays.equals(bytes(file), unreadable), "sauvegarde touchée à la connexion");
+
+        // Readable again (the other program let go): the next try gives everything back
+        write(file, good);
+        helper.assertTrue(ArenaSessions.exit(back, true), "sortie refusée une fois la sauvegarde lisible");
+        near(helper, back, departure, "retour");
+        helper.assertTrue(count(back, Items.EMERALD) == 11, "inventaire de survie perdu : " + count(back, Items.EMERALD));
+        helper.assertFalse(Files.exists(file), "sauvegarde restée");
+
+        // A stash still on disk, unreadable: an entry would write its own over the only copy
+        write(file, unreadable);
+        final String refusal = ArenaSessions.enter(back);
+        helper.assertTrue(refusal != null, "entrée acceptée par-dessus une sauvegarde illisible");
+        helper.assertFalse(ArenaSessions.inGame(back), "partie ouverte par-dessus une sauvegarde illisible");
+        helper.assertTrue(Arrays.equals(bytes(file), unreadable), "sauvegarde écrasée par l'entrée");
+        helper.assertTrue(count(back, Items.EMERALD) == 11, "inventaire touché par l'entrée refusée");
+        try
+        {
+            Files.delete(file);
+        }
+        catch (final IOException e)
+        {
+            throw new GameTestAssertException("suppression : " + e);
+        }
+        leave(back);
+        helper.succeed();
+    }
+
+    /**
+     * Marking the stash rendue fails (same file, same lock as its deletion): nothing moves. Going on left a validated
+     * stash next to a player saved without the game when the deletion failed too.
+     */
+    @GameTest(template = "empty", batch = BATCH)
+    public static void aStashThatCannotBeMarkedHoldsTheExit(final GameTestHelper helper)
+    {
+        open(helper);
+        final ServerPlayer player = player(helper);
+        player.getInventory().setItem(4, new ItemStack(Items.GOLD_INGOT, 21));
+        final ResourceKeyPos departure = ResourceKeyPos.of(player);
+        enter(helper, player);
+        // A folder where the temporary file goes: the write fails
+        final Path blocker = ArenaStash.file(player.server, player.getUUID()).resolveSibling(player.getUUID() + ".dat.tmp");
+        try
+        {
+            Files.createDirectories(blocker);
+            helper.assertFalse(ArenaSessions.exit(player, true), "sortie faite sans pouvoir marquer la sauvegarde");
+            helper.assertTrue(ArenaSessions.inGame(player) && ArenaDimensions.isArena(player.level()), "partie retirée sans sauvegarde marquée");
+            helper.assertTrue(count(player, Items.IRON_SWORD) == 1 && count(player, Items.GOLD_INGOT) == 0, "inventaire changé sans sauvegarde marquée");
+            helper.assertTrue(stage(player) == ArenaStashState.Stage.VALIDEE, "sauvegarde changée : " + stage(player));
+            Files.delete(blocker);
+        }
+        catch (final IOException e)
+        {
+            throw new GameTestAssertException("dossier bloquant : " + e);
+        }
+        helper.assertTrue(ArenaSessions.exit(player, true), "sortie refusée une fois l'écriture possible");
+        near(helper, player, departure, "retour");
+        helper.assertTrue(count(player, Items.GOLD_INGOT) == 21, "inventaire de survie non rendu");
+        helper.assertFalse(Files.exists(ArenaStash.file(player.server, player.getUUID())), "sauvegarde restée");
+        leave(player);
+        helper.succeed();
+    }
+
+    /**
+     * An entry that breaks on another mod's effect listener: that listener throws again on the way out, which must not
+     * keep the survival inventory from coming back.
+     */
+    @GameTest(template = "empty", batch = BATCH)
+    public static void aBrokenEffectListenerStillGivesEverythingBackAtTheEntry(final GameTestHelper helper)
+    {
+        open(helper);
+        final ServerPlayer player = player(helper);
+        kit(helper, player);
+        final Snapshot before = Snapshot.of(player);
+        final ResourceKeyPos departure = ResourceKeyPos.of(player);
+        breakEffectRemoval(player.getUUID());
+        final String refusal;
+        try
+        {
+            refusal = ArenaSessions.enter(player);
+        }
+        finally
+        {
+            BROKEN_EFFECT_REMOVAL.remove(player.getUUID());
+        }
+        helper.assertTrue(refusal != null, "entrée acceptée malgré la panne");
+        helper.assertFalse(ArenaSessions.inGame(player), "numéro de partie resté : " + refusal);
+        near(helper, player, departure, "après la panne");
+        final Snapshot after = Snapshot.of(player);
+        helper.assertTrue(before.inventory().equals(after.inventory()), "inventaire différent :\n" + before.inventory() + "\n" + after.inventory());
+        helper.assertTrue(before.accessories().equals(after.accessories()), "accessoires différents : " + before.accessories() + " / " + after.accessories());
+        helper.assertTrue(player.gameMode.getGameModeForPlayer() == GameType.SURVIVAL, "mode de jeu non rendu");
+        helper.assertFalse(Files.exists(ArenaStash.file(player.server, player.getUUID())), "sauvegarde restée");
+        leave(player);
+        helper.succeed();
+    }
+
+    /** The same listener at a logout: the exit throwing out of PlayerLoggedOutEvent left a ghost in the PlayerList. */
+    @GameTest(template = "empty", batch = BATCH, timeoutTicks = 200)
+    public static void aBrokenEffectListenerDoesNotBreakTheLogout(final GameTestHelper helper)
+    {
+        open(helper);
+        final MinecraftServer server = helper.getLevel().getServer();
+        final GameProfile profile = profile();
+        final ServerPlayer player = join(helper, profile);
+        final BlockPos at = helper.absolutePos(new BlockPos(1, 2, 1));
+        player.teleportTo(helper.getLevel(), at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0);
+        player.getInventory().setItem(5, new ItemStack(Items.EMERALD, 11));
+        final ResourceKeyPos departure = ResourceKeyPos.of(player);
+        enter(helper, player);
+        player.addEffect(new MobEffectInstance(MobEffects.GLOWING, 2400));
+        breakEffectRemoval(profile.getId());
+        try
+        {
+            leave(player);
+        }
+        finally
+        {
+            BROKEN_EFFECT_REMOVAL.remove(profile.getId());
+        }
+        helper.assertTrue(server.getPlayerList().getPlayer(profile.getId()) == null, "joueur fantôme resté dans la liste");
+        final CompoundTag saved = playerFile(helper, profile.getId());
+        helper.assertFalse(saved.getCompound("NeoForgeData").getCompound(Player.PERSISTED_NBT_TAG).hasUUID(ArenaSessions.GAME), "partie restée dans le fichier");
+        helper.assertTrue(saved.getList("Inventory", 10).toString().contains("emerald"), "inventaire de survie absent du fichier");
+        helper.assertFalse(Files.exists(ArenaStash.file(server, profile.getId())), "sauvegarde restée");
+
+        final ServerPlayer back = join(helper, profile);
+        near(helper, back, departure, "reconnexion");
+        helper.assertTrue(count(back, Items.EMERALD) == 11, "inventaire perdu à la reconnexion");
+        leave(back);
+        helper.succeed();
+    }
+
+    /** Players for whom another mod's listener on effect removal throws (the doc's example of an entry exception). */
+    private static final Set<UUID> BROKEN_EFFECT_REMOVAL = ConcurrentHashMap.newKeySet();
+    private static final AtomicBoolean EFFECT_LISTENER = new AtomicBoolean();
+
+    private static void breakEffectRemoval(final UUID player)
+    {
+        if (EFFECT_LISTENER.compareAndSet(false, true))
+        {
+            NeoForge.EVENT_BUS.addListener(EventPriority.NORMAL, false, MobEffectEvent.Remove.class, event -> {
+                if (BROKEN_EFFECT_REMOVAL.contains(event.getEntity().getUUID()))
+                {
+                    throw new IllegalStateException("écouteur d'effets d'un autre mod en panne (simulé)");
+                }
+            });
+        }
+        BROKEN_EFFECT_REMOVAL.add(player);
+    }
+
+    private static byte[] bytes(final Path file)
+    {
+        try
+        {
+            return Files.readAllBytes(file);
+        }
+        catch (final IOException e)
+        {
+            throw new GameTestAssertException("lecture de " + file + " : " + e);
+        }
+    }
+
+    private static void write(final Path file, final byte[] content)
+    {
+        try
+        {
+            Files.write(file, content);
+        }
+        catch (final IOException e)
+        {
+            throw new GameTestAssertException("écriture de " + file + " : " + e);
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
     // Reconciliation: one row of the table per test
 
     /** A stash on disk, as an interrupted entry or exit would leave it: 5 diamonds put aside. */
@@ -703,9 +920,15 @@ public final class ArenaSessionTests
     @Nullable
     private static ArenaStashState.Stage stage(final ServerPlayer player)
     {
+        return stage(player.server, player.getUUID());
+    }
+
+    @Nullable
+    private static ArenaStashState.Stage stage(final MinecraftServer server, final UUID player)
+    {
         try
         {
-            return ArenaStash.stage(ArenaStash.read(player.server, player.getUUID()));
+            return ArenaStash.stage(ArenaStash.read(server, player));
         }
         catch (final IOException e)
         {
@@ -756,15 +979,67 @@ public final class ArenaSessionTests
         done(helper, player);
     }
 
+    /** The game lost while in the arena, then a logout: the login finds them in the arena with a validated stash. */
+    @GameTest(template = "empty", batch = BATCH, timeoutTicks = 200)
+    public static void reconcileNoGameValidatedInAnArenaIsAFullExit(final GameTestHelper helper)
+    {
+        open(helper);
+        final GameProfile profile = profile();
+        final ServerPlayer player = join(helper, profile);
+        final BlockPos at = helper.absolutePos(new BlockPos(1, 2, 1));
+        player.teleportTo(helper.getLevel(), at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0);
+        player.getInventory().setItem(0, new ItemStack(Items.DIAMOND, 5));
+        final ResourceKeyPos departure = ResourceKeyPos.of(player);
+        enter(helper, player);
+        player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG).remove(ArenaSessions.GAME);
+        leave(player);
+        helper.assertTrue(stage(helper.getLevel().getServer(), profile.getId()) == ArenaStashState.Stage.VALIDEE, "sauvegarde validée absente");
+
+        final ServerPlayer back = join(helper, profile);
+        near(helper, back, departure, "sortie complète");
+        helper.assertTrue(count(back, Items.DIAMOND) == 5, "inventaire de survie non rendu : " + count(back, Items.DIAMOND) + " diamant(s)");
+        helper.assertTrue(count(back, Items.IRON_SWORD) == 0, "l'équipement d'arène est resté");
+        helper.assertFalse(ArenaSessions.inGame(back), "numéro de partie resté");
+        helper.assertFalse(Files.exists(ArenaStash.file(back.server, back.getUUID())), "sauvegarde restée");
+        leave(back);
+        helper.succeed();
+    }
+
+    /**
+     * Out of the arenas, a validated stash without a game is most likely one already given back whose deletion failed:
+     * giving it again wiped hours of play. Nothing moves, the stash goes aside for the admins.
+     */
     @GameTest(template = "empty", batch = BATCH)
-    public static void reconcileNoGameValidatedIsAFullExit(final GameTestHelper helper)
+    public static void reconcileNoGameValidatedOutOfTheArenasIsSetAside(final GameTestHelper helper)
     {
         final ServerPlayer player = player(helper);
         stash(player, UUID.randomUUID(), ArenaStashState.Stage.VALIDEE);
-        player.getInventory().setItem(1, new ItemStack(Items.IRON_SWORD));
-        settled(helper, player, ArenaStashState.Action.EXIT_LOST_GAME, 5);
-        helper.assertTrue(count(player, Items.IRON_SWORD) == 0, "l'équipement d'arène est resté");
+        player.getInventory().setItem(3, new ItemStack(Items.EMERALD, 3));
+        final ArenaStashState.Action action = ArenaSessions.reconcile(player);
+        helper.assertTrue(action == ArenaStashState.Action.SET_ASIDE, "réconciliation : " + action);
+        helper.assertTrue(count(player, Items.EMERALD) == 3, "l'inventaire actuel a été effacé");
+        helper.assertTrue(count(player, Items.DIAMOND) == 0, "une sauvegarde déjà rendue a été rendue une seconde fois");
+        helper.assertFalse(Files.exists(ArenaStash.file(player.server, player.getUUID())), "sauvegarde restée à sa place");
+        helper.assertTrue(removeSetAside(player.server, player.getUUID()) == 1, "sauvegarde pas mise de côté");
         done(helper, player);
+    }
+
+    private static int removeSetAside(final MinecraftServer server, final UUID player)
+    {
+        int removed = 0;
+        try (DirectoryStream<Path> files = Files.newDirectoryStream(ArenaStash.folder(server), player + "-*.a_verifier"))
+        {
+            for (final Path file : files)
+            {
+                Files.delete(file);
+                removed++;
+            }
+        }
+        catch (final IOException e)
+        {
+            throw new GameTestAssertException("sauvegardes mises de côté : " + e);
+        }
+        return removed;
     }
 
     @GameTest(template = "empty", batch = BATCH)

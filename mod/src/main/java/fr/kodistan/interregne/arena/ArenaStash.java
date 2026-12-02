@@ -1,5 +1,6 @@
 package fr.kodistan.interregne.arena;
 
+import fr.kodistan.interregne.InterregneMod;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -84,6 +85,32 @@ public final class ArenaStash
     {
         final Path file = file(server, player);
         return Files.exists(file) ? NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap()) : null;
+    }
+
+    /**
+     * Whether this player has a stash file. notExists rather than exists: a file whose existence cannot be checked
+     * (held by another program, access denied) counts as there, never as gone.
+     */
+    public static boolean onDisk(final MinecraftServer server, final UUID player)
+    {
+        return !Files.notExists(file(server, player));
+    }
+
+    /**
+     * One step of emptying or giving back that must not stop the others: an exception there (another mod's listener,
+     * the Accessories reflection) would otherwise come back identically at each try and never let the survival
+     * inventory be given back.
+     */
+    static void bestEffort(final ServerPlayer player, final String step, final Runnable action)
+    {
+        try
+        {
+            action.run();
+        }
+        catch (final RuntimeException e)
+        {
+            InterregneMod.LOGGER.error("Arène : étape « {} » impossible pour {}, on continue", step, player.getGameProfile().getName(), e);
+        }
     }
 
     public static void delete(final MinecraftServer server, final UUID player) throws IOException
@@ -246,7 +273,19 @@ public final class ArenaStash
                 leftover.add(stack);
             }
         }
-        leftover.addAll(ArenaAccessories.restore(player, stash.getList(ACCESSORIES, Tag.TAG_COMPOUND)));
+        final ListTag accessories = stash.getList(ACCESSORIES, Tag.TAG_COMPOUND);
+        try
+        {
+            leftover.addAll(ArenaAccessories.restore(player, accessories));
+        }
+        catch (final RuntimeException e)
+        {
+            InterregneMod.LOGGER.error("Arène : emplacements Accessories de {} illisibles, ses accessoires vont dans l'inventaire", player.getGameProfile().getName(), e);
+            for (int i = 0; i < accessories.size(); i++)
+            {
+                leftover.add(ItemStack.parseOptional(player.registryAccess(), accessories.getCompound(i).getCompound("Item")));
+            }
+        }
         final List<ItemStack> loose = new ArrayList<>();
         final ListTag grid = stash.getList(GRID, Tag.TAG_COMPOUND);
         for (int i = 0; i < grid.size(); i++)
@@ -267,16 +306,18 @@ public final class ArenaStash
             }
         }
 
-        player.removeAllEffects();
-        final ListTag effects = stash.getList("Effets", Tag.TAG_COMPOUND);
-        for (int i = 0; i < effects.size(); i++)
-        {
-            final MobEffectInstance effect = MobEffectInstance.load(effects.getCompound(i));
-            if (effect != null)
+        bestEffort(player, "effets rendus", () -> {
+            player.removeAllEffects();
+            final ListTag effects = stash.getList("Effets", Tag.TAG_COMPOUND);
+            for (int i = 0; i < effects.size(); i++)
             {
-                player.addEffect(effect);
+                final MobEffectInstance effect = MobEffectInstance.load(effects.getCompound(i));
+                if (effect != null)
+                {
+                    player.addEffect(effect);
+                }
             }
-        }
+        });
         player.setExperienceLevels(stash.getInt("Niveau"));
         player.experienceProgress = stash.getFloat("Progression");
         player.totalExperience = stash.getInt("TotalXp");
@@ -284,8 +325,8 @@ public final class ArenaStash
         player.getFoodData().setFoodLevel(stash.getInt("Faim"));
         player.getFoodData().setSaturation(stash.getFloat("Saturation"));
         player.getFoodData().setExhaustion(stash.getFloat("Epuisement"));
-        player.setGameMode(GameType.byName(stash.getString("Mode"), player.server.getDefaultGameType()));
-        restoreTeam(player, stash.contains("Equipe") ? stash.getString("Equipe") : null);
+        bestEffort(player, "mode de jeu rendu", () -> player.setGameMode(GameType.byName(stash.getString("Mode"), player.server.getDefaultGameType())));
+        bestEffort(player, "équipe rendue", () -> restoreTeam(player, stash.contains("Equipe") ? stash.getString("Equipe") : null));
         return noRoom;
     }
 

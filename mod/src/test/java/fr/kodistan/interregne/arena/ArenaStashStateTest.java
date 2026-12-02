@@ -18,52 +18,82 @@ class ArenaStashStateTest
     private static final UUID N = UUID.fromString("00000000-0000-0000-0000-00000000000a");
     private static final UUID OTHER = UUID.fromString("00000000-0000-0000-0000-00000000000b");
 
+    /** A row where standing in an arena or not changes nothing (only a validated stash without a game cares). */
+    private static Action reconcile(final UUID playerGame, final UUID stashGame, final Stage stage)
+    {
+        final boolean onDisk = stashGame != null || stage != null;
+        final Action out = ArenaStashState.reconcile(playerGame, onDisk, stashGame, stage, false);
+        assertEquals(out, ArenaStashState.reconcile(playerGame, onDisk, stashGame, stage, true), "in an arena or not");
+        return out;
+    }
+
     @Test
     void noGameNoStashIsTheNormalCase()
     {
-        assertEquals(Action.NOTHING, ArenaStashState.reconcile(null, null, null));
+        assertEquals(Action.NOTHING, reconcile(null, null, null));
     }
 
     @Test
     void noGameAndPendingStashIsDiscarded()
     {
         // Crash during the entry, before the player's file was saved: the inventory is still in it, giving it again would duplicate
-        assertEquals(Action.DISCARD, ArenaStashState.reconcile(null, N, Stage.EN_ATTENTE));
+        assertEquals(Action.DISCARD, reconcile(null, N, Stage.EN_ATTENTE));
     }
 
     @Test
-    void noGameAndValidatedStashIsAFullExit()
+    void noGameAndValidatedStashInAnArenaIsAFullExit()
     {
-        assertEquals(Action.EXIT_LOST_GAME, ArenaStashState.reconcile(null, N, Stage.VALIDEE));
+        assertEquals(Action.EXIT_LOST_GAME, ArenaStashState.reconcile(null, true, N, Stage.VALIDEE, true));
+    }
+
+    @Test
+    void noGameAndValidatedStashOutOfTheArenasIsSetAside()
+    {
+        // Most likely given back already (marking it rendue, then deleting it, both failed): giving it again would wipe
+        // whatever the player holds now
+        assertEquals(Action.SET_ASIDE, ArenaStashState.reconcile(null, true, N, Stage.VALIDEE, false));
     }
 
     @Test
     void noGameAndGivenBackStashIsDiscarded()
     {
         // Crash after the exit saved the player, before the stash was deleted
-        assertEquals(Action.DISCARD, ArenaStashState.reconcile(null, N, Stage.RENDUE));
+        assertEquals(Action.DISCARD, reconcile(null, N, Stage.RENDUE));
     }
 
     @Test
     void sameGamePendingOrValidatedIsAnExit()
     {
-        assertEquals(Action.EXIT, ArenaStashState.reconcile(N, N, Stage.EN_ATTENTE));
-        assertEquals(Action.EXIT, ArenaStashState.reconcile(N, N, Stage.VALIDEE));
+        assertEquals(Action.EXIT, reconcile(N, N, Stage.EN_ATTENTE));
+        assertEquals(Action.EXIT, reconcile(N, N, Stage.VALIDEE));
     }
 
     @Test
     void sameGameGivenBackIsAnExitAgain()
     {
         // Crash during the exit, before the player's file was saved: what was given back was never saved
-        assertEquals(Action.EXIT, ArenaStashState.reconcile(N, N, Stage.RENDUE));
+        assertEquals(Action.EXIT, reconcile(N, N, Stage.RENDUE));
     }
 
     @Test
     void aGameWithoutItsStashIsAnOrphan()
     {
-        assertEquals(Action.ORPHAN, ArenaStashState.reconcile(N, null, null));
-        assertEquals(Action.ORPHAN, ArenaStashState.reconcile(N, OTHER, Stage.VALIDEE));
-        assertEquals(Action.ORPHAN, ArenaStashState.reconcile(N, N, null), "a stash whose stage is unreadable is no stash");
+        assertEquals(Action.ORPHAN, ArenaStashState.reconcile(N, false, null, null, true));
+        assertEquals(Action.ORPHAN, reconcile(N, OTHER, Stage.VALIDEE));
+    }
+
+    @Test
+    void anUnreadableStashHoldsEverything()
+    {
+        // On disk but unreadable (held by an antivirus or a sync, damaged): taken for an absent stash, it made an
+        // orphan and the survival inventory was lost
+        for (final boolean inArena : new boolean[] {false, true})
+        {
+            assertEquals(Action.HOLD, ArenaStashState.reconcile(N, true, null, null, inArena));
+            assertEquals(Action.HOLD, ArenaStashState.reconcile(null, true, null, null, inArena));
+            assertEquals(Action.HOLD, ArenaStashState.reconcile(N, true, N, null, inArena), "a stash whose stage is unreadable");
+            assertEquals(Action.HOLD, ArenaStashState.reconcile(null, true, null, Stage.VALIDEE, inArena), "a stash whose game is unreadable");
+        }
     }
 
     @Test

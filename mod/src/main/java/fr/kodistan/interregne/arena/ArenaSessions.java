@@ -87,6 +87,9 @@ public final class ArenaSessions
     private static final Set<UUID> LET_DIE = ConcurrentHashMap.newKeySet();
     /** GameTests: the step where a player's next entry breaks down. */
     private static final Map<UUID, EntryStep> BREAK_AT = new ConcurrentHashMap<>();
+    /** Players whose exit or reconciliation is held back (stash unreadable or not writable), with the tick of the next try. */
+    private static final Map<UUID, Integer> HELD = new ConcurrentHashMap<>();
+    private static final int RETRY_TICKS = 10 * 20;
 
     /** Where an entry can break down: before the stash is on disk, while emptying the player, once in the arena. */
     public enum EntryStep
@@ -208,6 +211,16 @@ public final class ArenaSessions
         {
             return "Tu es déjà dans une arène.";
         }
+        if (ArenaStash.onDisk(server, player.getUUID()))
+        {
+            // A stash not settled yet (a deletion that failed, an unreadable file): writing this entry's over it would
+            // destroy the only copy of what it holds
+            reconcile(player);
+            if (ArenaStash.onDisk(server, player.getUUID()))
+            {
+                return "Une ancienne sauvegarde de ton inventaire n'est pas encore réglée : entrée impossible pour l'instant (préviens un admin si ça dure).";
+            }
+        }
         if (!ArenaAccessories.usable())
         {
             return "Arène indisponible : les emplacements d'Accessories ne peuvent pas être mis à l'abri (voir le journal du serveur).";
@@ -276,17 +289,19 @@ public final class ArenaSessions
             // this game's: the exit gives everything back, whichever step broke.
             InterregneMod.LOGGER.error("Arène : entrée de {} interrompue, tout lui est rendu", player.getGameProfile().getName(), e);
             persisted(player).putUUID(GAME, game);
+            boolean out;
             try
             {
-                exit(player, true);
+                out = exit(player, true);
             }
             catch (final RuntimeException again)
             {
                 InterregneMod.LOGGER.error("Arène : rendu impossible après l'entrée interrompue de {}, sa sauvegarde reste pour /arene quitter",
                   player.getGameProfile().getName(), again);
-                return "Entrée interrompue par une erreur : ton inventaire est à l'abri, tape /arene quitter pour le récupérer.";
+                out = false;
             }
-            return "Entrée annulée par une erreur : tout t'a été rendu.";
+            return out ? "Entrée annulée par une erreur : tout t'a été rendu."
+              : "Entrée interrompue par une erreur : ton inventaire est à l'abri, tape /arene quitter pour le récupérer.";
         }
 
         ArenaStash.setStage(stash, ArenaStashState.Stage.VALIDEE);
@@ -356,7 +371,8 @@ public final class ArenaSessions
      *
      * @param home whether they are sent back where they entered; not on a logout nor on a server stop (no dimension
      *             change on a player being removed): they go home at their next login
-     * @return false when there was no game to leave
+     * @return whether the player left their game: false when there was none, or when the exit is held back (stash
+     *   unreadable or not writable: nothing moved, tried again later)
      */
     public static boolean exit(final ServerPlayer player, final boolean home)
     {
@@ -379,16 +395,24 @@ public final class ArenaSessions
         }
         try
         {
-            final CompoundTag stash = readStash(player);
-            if (ArenaStashState.reconcile(game, ArenaStash.game(stash), ArenaStash.stage(stash)) == ArenaStashState.Action.ORPHAN)
+            final FoundStash found = findStash(player);
+            switch (action(player, game, found))
             {
-                orphan(player, game, home);
+                case ORPHAN ->
+                {
+                    orphan(player, game, home);
+                    return true;
+                }
+                case HOLD ->
+                {
+                    hold(player, "sauvegarde d'inventaire illisible (" + ArenaStash.file(player.server, player.getUUID()) + ")");
+                    return false;
+                }
+                default ->
+                {
+                    return giveBack(player, found.stash(), home);
+                }
             }
-            else
-            {
-                giveBack(player, stash, home);
-            }
-            return true;
         }
         finally
         {
@@ -396,33 +420,81 @@ public final class ArenaSessions
         }
     }
 
-    @Nullable
-    private static CompoundTag readStash(final ServerPlayer player)
+    /** The stash as found now: whether a file is there, and what it holds (null when absent or unreadable). */
+    private record FoundStash(boolean onDisk, @Nullable CompoundTag stash)
     {
+    }
+
+    private static FoundStash findStash(final ServerPlayer player)
+    {
+        if (!ArenaStash.onDisk(player.server, player.getUUID()))
+        {
+            return new FoundStash(false, null);
+        }
         try
         {
-            return ArenaStash.read(player.server, player.getUUID());
+            return new FoundStash(true, ArenaStash.read(player.server, player.getUUID()));
         }
-        catch (final IOException e)
+        catch (final IOException | RuntimeException e)
         {
-            InterregneMod.LOGGER.error("Arène : sauvegarde de {} illisible", player.getGameProfile().getName(), e);
-            return null;
+            // Once per hold, not at each try every RETRY_TICKS
+            if (!HELD.containsKey(player.getUUID()))
+            {
+                InterregneMod.LOGGER.error("Arène : sauvegarde de {} illisible", player.getGameProfile().getName(), e);
+            }
+            return new FoundStash(true, null);
+        }
+    }
+
+    private static ArenaStashState.Action action(final ServerPlayer player, @Nullable final UUID game, final FoundStash found)
+    {
+        return ArenaStashState.reconcile(game, found.onDisk(), ArenaStash.game(found.stash()), ArenaStash.stage(found.stash()),
+          ArenaDimensions.isArena(player.level()));
+    }
+
+    /**
+     * Nothing moves: the game and the stash stay as they are, the player and the admins are told (once), and the exit or
+     * the reconciliation is tried again every RETRY_TICKS while the player is online, and at their next login.
+     */
+    private static void hold(final ServerPlayer player, final String why)
+    {
+        if (HELD.put(player.getUUID(), player.server.getTickCount() + RETRY_TICKS) != null)
+        {
+            return;
+        }
+        InterregneMod.LOGGER.error("Arène : sortie de {} suspendue, rien n'a bougé : {}", player.getGameProfile().getName(), why);
+        player.sendSystemMessage(Component.literal("Arène : ton inventaire de survie est à l'abri mais ne peut pas t'être rendu pour l'instant. "
+          + "Rien n'a bougé, nouvel essai automatique dans quelques secondes.").withStyle(ChatFormatting.RED));
+        warnAdmins(player.server, "[Arène] Sortie de " + player.getGameProfile().getName() + " suspendue : " + why
+          + ". Nouvel essai toutes les " + RETRY_TICKS / 20 + " s (voir le journal du serveur).");
+    }
+
+    private static void warnAdmins(final MinecraftServer server, final String text)
+    {
+        final Component warning = Component.literal(text).withStyle(ChatFormatting.RED);
+        for (final ServerPlayer admin : server.getPlayerList().getPlayers())
+        {
+            if (admin.hasPermissions(2))
+            {
+                admin.sendSystemMessage(warning);
+            }
         }
     }
 
     /**
      * Destroys whatever belongs to the arena: grid, carried item, inventory, accessories, effects, the arena's
      * attribute modifiers. The grid and the carried item go first: closing the screen would put them in the survival
-     * inventory about to be given back.
+     * inventory about to be given back. Each step on its own: one that throws must not keep the stash from being given
+     * back, and would throw again at every try.
      */
     private static void stripArenaGear(final ServerPlayer player)
     {
-        destroyGridAndCarried(player);
-        player.closeContainer();
-        player.getInventory().clearContent();
-        ArenaAccessories.clear(player);
-        player.removeAllEffects();
-        removeArenaModifiers(player);
+        ArenaStash.bestEffort(player, "grille et curseur", () -> destroyGridAndCarried(player));
+        ArenaStash.bestEffort(player, "fermeture de l'écran", player::closeContainer);
+        ArenaStash.bestEffort(player, "inventaire d'arène", () -> player.getInventory().clearContent());
+        ArenaStash.bestEffort(player, "accessoires d'arène", () -> ArenaAccessories.clear(player));
+        ArenaStash.bestEffort(player, "effets d'arène", player::removeAllEffects);
+        ArenaStash.bestEffort(player, "modificateurs d'arène", () -> removeArenaModifiers(player));
     }
 
     private static void destroyGridAndCarried(final ServerPlayer player)
@@ -457,38 +529,48 @@ public final class ArenaSessions
         }
     }
 
-    private static void giveBack(final ServerPlayer player, @Nullable final CompoundTag stash, final boolean home)
+    /**
+     * @return false when the exit is held back: the stash could not be marked as given back, nothing moved
+     */
+    private static boolean giveBack(final ServerPlayer player, @Nullable final CompoundTag stash, final boolean home)
     {
         final MinecraftServer server = player.server;
         if (stash == null)
         {
             throw new IllegalStateException("sortie sans sauvegarde");
         }
-        stripArenaGear(player);
-        final List<ItemStack> noRoom = ArenaStash.restore(player, stash);
-        ArenaStash.setStage(stash, ArenaStashState.Stage.RENDUE);
+        // Marked rendue before anything moves. Marked after, a failed write then a failed deletion (same file, same
+        // lock) left a validee stash next to a player saved without the game, and the next reconciliation gave it a
+        // second time over whatever they held by then. Before is just as safe: nothing is on disk until savePlayer, so
+        // a crash in between finds the game with rendue, an exit again.
+        final CompoundTag givenBack = stash.copy();
+        ArenaStash.setStage(givenBack, ArenaStashState.Stage.RENDUE);
         try
         {
-            ArenaStash.write(server, player.getUUID(), stash);
+            ArenaStash.write(server, player.getUUID(), givenBack);
         }
         catch (final IOException e)
         {
-            // Still at validee: a crash before the save below gives everything back again on a player emptied first
             InterregneMod.LOGGER.error("Arène : passage à « rendue » de la sauvegarde de {} impossible", player.getGameProfile().getName(), e);
+            hold(player, "sauvegarde d'inventaire impossible à mettre à jour (" + e.getMessage() + ")");
+            return false;
         }
+        stripArenaGear(player);
+        final List<ItemStack> noRoom = ArenaStash.restore(player, stash);
         final CompoundTag persisted = persisted(player);
         persisted.remove(GAME);
         keepLeftover(player, noRoom);
         ARENAS.remove(player.getUUID());
         ArenaCamps.end(player.getUUID());
         savePlayer(player);
+        HELD.remove(player.getUUID());
         try
         {
             ArenaStash.delete(server, player.getUUID());
         }
         catch (final IOException e)
         {
-            InterregneMod.LOGGER.error("Arène : suppression de la sauvegarde de {} impossible (elle sera jetée à sa prochaine connexion)",
+            InterregneMod.LOGGER.error("Arène : suppression de la sauvegarde « rendue » de {} impossible (elle sera jetée à sa prochaine connexion)",
               player.getGameProfile().getName(), e);
         }
         if (home)
@@ -496,6 +578,7 @@ public final class ArenaSessions
             goHome(player, ArenaStash.departure(stash));
         }
         InterregneMod.LOGGER.info("Arène : {} sort, inventaire rendu", player.getGameProfile().getName());
+        return true;
     }
 
     /**
@@ -551,15 +634,8 @@ public final class ArenaSessions
         ARENAS.remove(player.getUUID());
         ArenaCamps.end(player.getUUID());
         savePlayer(player);
-        final Component warning = Component.literal("[Arène] " + player.getGameProfile().getName()
-          + " avait une partie sans sauvegarde d'inventaire : rien n'a pu lui être rendu (voir le journal du serveur).").withStyle(ChatFormatting.RED);
-        for (final ServerPlayer admin : server.getPlayerList().getPlayers())
-        {
-            if (admin.hasPermissions(2))
-            {
-                admin.sendSystemMessage(warning);
-            }
-        }
+        warnAdmins(server, "[Arène] " + player.getGameProfile().getName()
+          + " avait une partie sans sauvegarde d'inventaire : rien n'a pu lui être rendu (voir le journal du serveur).");
         final CompoundTag back = persisted(player).getCompound(RETURN);
         if (home && !back.isEmpty())
         {
@@ -623,8 +699,24 @@ public final class ArenaSessions
         {
             if (arena.equals(ARENAS.get(player.getUUID())))
             {
-                exit(player, true);
+                safely(player, "sortie à la fermeture de l'arène", () -> exit(player, true));
             }
+        }
+    }
+
+    /**
+     * For the event listeners: an exception out of a login, logout, stop or tick would kick the player at each login,
+     * leave a ghost in the PlayerList, or stop the server; the game and the stash stay for the next try.
+     */
+    private static void safely(final ServerPlayer player, final String what, final Runnable action)
+    {
+        try
+        {
+            action.run();
+        }
+        catch (final RuntimeException e)
+        {
+            InterregneMod.LOGGER.error("Arène : {} de {} impossible, sa partie et sa sauvegarde restent", what, player.getGameProfile().getName(), e);
         }
     }
 
@@ -635,8 +727,9 @@ public final class ArenaSessions
     public static ArenaStashState.Action reconcile(final ServerPlayer player)
     {
         final UUID game = gameOf(player);
-        final CompoundTag stash = readStash(player);
-        final ArenaStashState.Action action = ArenaStashState.reconcile(game, ArenaStash.game(stash), ArenaStash.stage(stash));
+        final FoundStash found = findStash(player);
+        final CompoundTag stash = found.stash();
+        final ArenaStashState.Action action = action(player, game, found);
         if (player.isDeadOrDying() && action != ArenaStashState.Action.NOTHING && action != ArenaStashState.Action.DISCARD)
         {
             // Saved dead (a real death in the arena, then a logout or a stop): settled at the respawn, see exit
@@ -658,7 +751,12 @@ public final class ArenaSessions
             {
                 if (action == ArenaStashState.Action.EXIT_LOST_GAME)
                 {
-                    InterregneMod.LOGGER.error("Arène : {} a une sauvegarde validée sans numéro de partie : sortie complète", player.getGameProfile().getName());
+                    InterregneMod.LOGGER.error("Arène : {} a une sauvegarde validée sans numéro de partie dans une arène : sortie complète",
+                      player.getGameProfile().getName());
+                    // The game back on the player and on disk first: the exit marks the stash rendue, which without the
+                    // game in the player's file reads as already given back after a crash
+                    persisted(player).putUUID(GAME, ArenaStash.game(stash));
+                    savePlayer(player);
                 }
                 EXITING.add(player.getUUID());
                 try
@@ -669,6 +767,13 @@ public final class ArenaSessions
                 {
                     EXITING.remove(player.getUUID());
                 }
+            }
+            case SET_ASIDE -> setAside(player);
+            case HOLD ->
+            {
+                // Not even sent back out of an arena: a validated stash read later must still find them there
+                hold(player, "sauvegarde d'inventaire illisible (" + ArenaStash.file(player.server, player.getUUID()) + ")");
+                return action;
             }
             case ORPHAN -> orphan(player, game, true);
         }
@@ -685,6 +790,30 @@ public final class ArenaSessions
             }
         }
         return action;
+    }
+
+    /**
+     * A validated stash, no game, the player out of the arenas: renamed out of the way (kept for the admins, no longer
+     * read at login nor at startup), nothing given, nothing taken.
+     */
+    private static void setAside(final ServerPlayer player)
+    {
+        final Path file = ArenaStash.file(player.server, player.getUUID());
+        final Path aside = file.resolveSibling(player.getUUID() + "-" + System.currentTimeMillis() + ".a_verifier");
+        try
+        {
+            Files.move(file, aside);
+        }
+        catch (final IOException e)
+        {
+            InterregneMod.LOGGER.error("Arène : mise de côté de la sauvegarde de {} impossible", player.getGameProfile().getName(), e);
+            hold(player, "sauvegarde validée sans partie, impossible à mettre de côté (" + e.getMessage() + ")");
+            return;
+        }
+        InterregneMod.LOGGER.error("Arène : {} a une sauvegarde validée sans partie, hors des arènes : sans doute déjà rendue. Rien n'est rendu ni retiré, "
+          + "sauvegarde mise de côté : {}", player.getGameProfile().getName(), aside);
+        warnAdmins(player.server, "[Arène] Sauvegarde d'inventaire de " + player.getGameProfile().getName()
+          + " validée sans partie (sans doute déjà rendue) : mise de côté sans rien rendre, à vérifier : " + aside.getFileName());
     }
 
     private static void deleteStash(final ServerPlayer player)
@@ -706,6 +835,7 @@ public final class ArenaSessions
         EXITING.clear();
         RESPAWNED.clear();
         LAST_HIT.clear();
+        HELD.clear();
         settleOffline(event.getServer());
     }
 
@@ -738,17 +868,25 @@ public final class ArenaSessions
                 {
                     continue;
                 }
-                final CompoundTag stash = NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap());
-                final ArenaStashState.Action action = ArenaStashState.reconcile(offlineGame(server, player), ArenaStash.game(stash), ArenaStash.stage(stash));
-                if (ArenaStashState.settledOffline(action))
+                try
                 {
-                    Files.deleteIfExists(file);
-                    discarded++;
+                    final CompoundTag stash = NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap());
+                    // Where the player stands only matters for a validated stash, never settled offline
+                    final ArenaStashState.Action action = ArenaStashState.reconcile(offlineGame(server, player), true, ArenaStash.game(stash),
+                      ArenaStash.stage(stash), true);
+                    if (ArenaStashState.settledOffline(action))
+                    {
+                        Files.deleteIfExists(file);
+                        discarded++;
+                        continue;
+                    }
                 }
-                else
+                catch (final IOException | RuntimeException e)
                 {
-                    waiting++;
+                    // One unreadable file must not stop the others: this one waits for its player's login
+                    InterregneMod.LOGGER.error("Arène : sauvegarde {} illisible au démarrage, elle attend la connexion de son joueur", file, e);
                 }
+                waiting++;
             }
         }
         catch (final IOException e)
@@ -800,7 +938,7 @@ public final class ArenaSessions
     {
         if (event.getEntity() instanceof ServerPlayer player)
         {
-            reconcile(player);
+            safely(player, "réconciliation à la connexion", () -> reconcile(player));
         }
     }
 
@@ -809,8 +947,9 @@ public final class ArenaSessions
     {
         if (event.getEntity() instanceof ServerPlayer player)
         {
-            exit(player, false);
+            safely(player, "sortie à la déconnexion", () -> exit(player, false));
             LAST_HIT.remove(player.getUUID());
+            HELD.remove(player.getUUID());
         }
     }
 
@@ -819,7 +958,7 @@ public final class ArenaSessions
     {
         for (final ServerPlayer player : List.copyOf(event.getServer().getPlayerList().getPlayers()))
         {
-            exit(player, false);
+            safely(player, "sortie à l'arrêt du serveur", () -> exit(player, false));
         }
     }
 
@@ -835,7 +974,7 @@ public final class ArenaSessions
             // Wherever they were sent, they go home: an unplanned way out must not become free transport
             InterregneMod.LOGGER.warn("Arène : {} a quitté {} sans passer par la sortie : sortie forcée", player.getGameProfile().getName(),
               event.getFrom().location());
-            exit(player, true);
+            safely(player, "sortie forcée", () -> exit(player, true));
         }
         else if (ArenaDimensions.isArena(event.getTo()) && !inGame(player) && !outOfPlay(player))
         {
@@ -885,7 +1024,7 @@ public final class ArenaSessions
         final ArenaDefinition arena = Arenas.get(ARENAS.getOrDefault(player.getUUID(), ""));
         final ServerLevel level = arena == null ? null : ArenaImporter.level(player.server, arena);
         player.getInventory().clearContent();
-        player.removeAllEffects();
+        ArenaStash.bestEffort(player, "effets à la réapparition", player::removeAllEffects);
         removeArenaModifiers(player);
         refresh(player);
         giveBaseKit(player);
@@ -931,22 +1070,39 @@ public final class ArenaSessions
     @SubscribeEvent
     public static void onServerTick(final ServerTickEvent.Post event)
     {
-        if (RESPAWNED.isEmpty())
-        {
-            return;
-        }
+        final MinecraftServer server = event.getServer();
         for (final UUID uuid : List.copyOf(RESPAWNED))
         {
             RESPAWNED.remove(uuid);
-            final ServerPlayer player = event.getServer().getPlayerList().getPlayer(uuid);
-            if (player != null && inGame(player))
+            settleNow(server, uuid, "sortie à la réapparition");
+        }
+        for (final Map.Entry<UUID, Integer> held : List.copyOf(HELD.entrySet()))
+        {
+            if (held.getValue() <= server.getTickCount() && HELD.remove(held.getKey(), held.getValue()))
             {
-                exit(player, true);
+                // Put back by hold() as a repeat, without telling anyone again, when the stash still cannot be settled
+                HELD.put(held.getKey(), Integer.MAX_VALUE);
+                settleNow(server, held.getKey(), "nouvel essai de sortie");
+                HELD.remove(held.getKey(), Integer.MAX_VALUE);
             }
-            else if (player != null)
-            {
-                reconcile(player);
-            }
+        }
+    }
+
+    private static void settleNow(final MinecraftServer server, final UUID uuid, final String what)
+    {
+        final ServerPlayer player = server.getPlayerList().getPlayer(uuid);
+        if (player != null)
+        {
+            safely(player, what, () -> {
+                if (inGame(player))
+                {
+                    exit(player, true);
+                }
+                else
+                {
+                    reconcile(player);
+                }
+            });
         }
     }
 

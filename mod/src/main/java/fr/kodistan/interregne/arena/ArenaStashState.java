@@ -49,8 +49,22 @@ public final class ArenaStashState
         DISCARD,
         /** The player was in the arena: the normal exit (arena inventory destroyed, survival inventory given back). */
         EXIT,
-        /** Same exit, but the player had lost the game number: should no longer happen, logged as an error. */
+        /**
+         * Same exit, but the player had lost the game number while still in an arena: should no longer happen, logged
+         * as an error.
+         */
         EXIT_LOST_GAME,
+        /**
+         * A validated stash, no game, and the player out of the arenas: most likely a stash already given back whose
+         * deletion failed. Giving it again would wipe what they hold now: it is set aside for the admins, nothing moves.
+         */
+        SET_ASIDE,
+        /**
+         * The stash is on disk but cannot be read (held by another program, damaged): nothing moves, the game and the
+         * file stay, admins warned, tried again later. Taken for an absent stash, it would make an orphan and lose the
+         * survival inventory.
+         */
+        HOLD,
         /** A game number without its stash: the arena inventory is destroyed, the game removed, admins warned. */
         ORPHAN
     }
@@ -61,21 +75,31 @@ public final class ArenaStashState
 
     /**
      * @param playerGame the game number in the player's PlayerPersisted, null when none
-     * @param stashGame  the game number of the stash file, null when there is no file
-     * @param stage      the stage of the stash file, null when there is no file
+     * @param onDisk     whether a stash file is there (or might be: its existence could not be checked)
+     * @param stashGame  the game number read from the stash file, null when there is no file or it cannot be read
+     * @param stage      the stage read from the stash file, null when there is no file or it cannot be read
+     * @param inArena    whether the player stands in an arena dimension
      */
-    public static Action reconcile(@Nullable final UUID playerGame, @Nullable final UUID stashGame, @Nullable final Stage stage)
+    public static Action reconcile(@Nullable final UUID playerGame, final boolean onDisk, @Nullable final UUID stashGame, @Nullable final Stage stage,
+      final boolean inArena)
     {
-        final boolean stash = stashGame != null && stage != null;
+        if (onDisk && (stashGame == null || stage == null))
+        {
+            return Action.HOLD;
+        }
         if (playerGame == null)
         {
-            if (!stash)
+            if (!onDisk)
             {
                 return Action.NOTHING;
             }
-            return stage == Stage.VALIDEE ? Action.EXIT_LOST_GAME : Action.DISCARD;
+            if (stage == Stage.VALIDEE)
+            {
+                return inArena ? Action.EXIT_LOST_GAME : Action.SET_ASIDE;
+            }
+            return Action.DISCARD;
         }
-        return stash && playerGame.equals(stashGame) ? Action.EXIT : Action.ORPHAN;
+        return onDisk && playerGame.equals(stashGame) ? Action.EXIT : Action.ORPHAN;
     }
 
     /**
