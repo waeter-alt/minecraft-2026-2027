@@ -755,6 +755,7 @@
    "ref": 1,
    "name": "Palais impérial",
    "kind": "batiment",
+   "entree": "sud",
    "y": 100,
    "rect": [
     -50,
@@ -796,6 +797,7 @@
    "ref": 2,
    "name": "Grand escalier",
    "kind": "escalier",
+   "entree": "sud",
    "y": 89,
    "rect": [
     -15,
