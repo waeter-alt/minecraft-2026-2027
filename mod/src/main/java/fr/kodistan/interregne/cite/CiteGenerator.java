@@ -62,7 +62,7 @@ public final class CiteGenerator
     private static final int DEPTH           = 20;
     private static final int FLAGS           = WorldCanvas.FLAGS;
     /** Over this many blocks from the edge of the area, the relief slopes down (or up) to the world's own ground. */
-    private static final int FADE            = 64;
+    private static final int FADE            = 140;
 
     private static final List<String> LAYERS = List.of("terrain", CiteRegistry.REMPARTS, CiteRegistry.RUES, CiteRegistry.BATIMENTS, CiteRegistry.DECOR, "pnj", "tout");
 

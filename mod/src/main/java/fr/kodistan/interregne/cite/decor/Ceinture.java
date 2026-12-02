@@ -368,7 +368,7 @@ public final class Ceinture implements CiteStructure
                     {
                         for (int b = -2; b <= 2; b++)
                         {
-                            if (Brush.noise(k + 9, tx + a, g, tz + b) < 0.06 && x.c.isAir(tx + a, g + 1, tz + b))
+                            if (Brush.noise(k + 9, tx + a, g, tz + b) < 0.06 && x.g(tx + a, tz + b) == g && x.c.isAir(tx + a, g + 1, tz + b))
                             {
                                 x.c.set(tx + a, g + 1, tz + b, s(Blocks.RED_MUSHROOM));
                             }

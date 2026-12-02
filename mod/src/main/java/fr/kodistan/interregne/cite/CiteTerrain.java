@@ -83,7 +83,7 @@ public final class CiteTerrain
         {
             return Surface.RIVERBED;
         }
-        if (Geo.weightInside(rock.poly(), wx(cx, cz), wz(cx, cz), 25) > 0.35 + 0.25 * noise(cx / 14, cz / 14))
+        if (Geo.weightInside(rock.poly(), wx(cx, cz), wz(cx, cz), 100) > 0.3 + 0.2 * noise(cx / 14, cz / 14))
         {
             return Surface.ROCK;
         }
@@ -112,6 +112,7 @@ public final class CiteTerrain
     public double height(final double x, final double z)
     {
         final boolean inside = insideWalls(x, z);
+        double slope = 10;
         double h;
         if (inside)
         {
@@ -122,6 +123,8 @@ public final class CiteTerrain
             h = countryside(x, z);
             // Meet the city ground at the foot of the walls
             final double toWall = Geo.distToPolyline(plan.hexagon, true, x, z);
+            // Gentle plot slopes in the open country, short ones at the foot of the walls where gates and roads need level ground
+            slope = 10 + 14 * Geo.smooth((toWall - 15) / 40);
             if (toWall < 40)
             {
                 h = lerp(cityBase(x, z), h, Geo.smooth(toWall / 40));
@@ -130,11 +133,12 @@ public final class CiteTerrain
             if (d < riverHalf)
             {
                 final double t = d / riverHalf;
-                return plan.riverY - 2 - 6 * (1 - t * t);
+                // The bed rises to the water surface at the shore: a beach, not a step
+                return plan.riverY - 1 - 7 * (1 - t * t);
             }
             if (d < riverHalf + BANK && h > plan.riverY + 1)
             {
-                h = lerp(plan.riverY + 1, h, Geo.smooth((d - riverHalf) / BANK));
+                h = lerp(plan.riverY, h, Geo.smooth((d - riverHalf) / BANK));
             }
         }
 
@@ -159,9 +163,20 @@ public final class CiteTerrain
             {
                 // Plots in the countryside fade into the hills instead of standing on walls
                 final double out = e.shape().outside(x, z);
-                if (out < 10)
+                if (out > 0 && out < slope)
                 {
-                    h = lerp(e.y(), h, Geo.smooth(out / 10));
+                    h = lerp(e.y(), h, Geo.smooth(out / slope));
+                }
+            }
+        }
+        if (!inside)
+        {
+            // A neighbour's slope must never eat into a plot: the plots themselves stay dead flat
+            for (final Element e : levelling)
+            {
+                if (!e.kind().equals("escalier") && e.shape().contains(x, z))
+                {
+                    h = e.y();
                 }
             }
         }
@@ -182,18 +197,20 @@ public final class CiteTerrain
 
     private double countryside(final double x, final double z)
     {
-        double h = 69 + 3 * noise(x / 90, z / 90);
+        // Broad swells plus a fine grain: without the grain a gentle slope rounds into long parallel bands of one block
+        double h = 69 + 3 * noise(x / 90, z / 90) + 4 * noise(x / 190 + 300, z / 190 - 40);
         final double px = wx(x, z);
         final double pz = wz(x, z);
-        final double wf = Geo.weightInside(forest.poly(), px, pz, 50);
+        final double wf = Geo.weightInside(forest.poly(), px, pz, 70);
         if (wf > 0)
         {
-            h += wf * (8 + 6 * noise(x / 50 + 100, z / 50));
+            h += wf * (9 + 8 * noise(x / 55 + 100, z / 55) + 2 * noise(x / 17, z / 17 + 5));
         }
-        final double wr = Geo.weightInside(rock.poly(), px, pz, 60);
+        // Soft billows rather than creased ridges: the crease gave a saw-tooth cliff line
+        final double wr = Geo.weightInside(rock.poly(), px, pz, 100);
         if (wr > 0)
         {
-            h += wr * (22 + 14 * ridge(x / 45, z / 45));
+            h += wr * wr * (18 + 12 * noise(x / 60 + 40, z / 60 + 11) + 2.5 * noise(x / 13, z / 13));
         }
         final double wfi = Geo.weightInside(fields.poly(), px, pz, 30);
         if (wfi > 0)
@@ -223,11 +240,6 @@ public final class CiteTerrain
     public static double noise(final double x, final double z)
     {
         return 0.7 * value(x, z) + 0.3 * value(x * 2.1 + 17, z * 2.1 - 9);
-    }
-
-    private static double ridge(final double x, final double z)
-    {
-        return 1 - 2 * Math.abs(value(x, z));
     }
 
     private static double value(final double x, final double z)

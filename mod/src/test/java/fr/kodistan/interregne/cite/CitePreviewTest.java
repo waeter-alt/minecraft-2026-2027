@@ -32,6 +32,32 @@ class CitePreviewTest
     }
 
     @Test
+    void countrysideHasNoCliffsOrSawTeeth()
+    {
+        int steps = 0;
+        int cells = 0;
+        for (int z = -430; z < 460; z++)
+        {
+            for (int x = -510; x < 550; x++)
+            {
+                if (terrain.insideWalls(x, z) || terrain.river(x, z) < 46)
+                {
+                    continue;
+                }
+                final int g = terrain.ground(x, z);
+                final int d = Math.max(Math.abs(g - terrain.ground(x + 1, z)), Math.abs(g - terrain.ground(x, z + 1)));
+                assertTrue(d <= 3, "cliff of " + d + " at " + x + "," + z);
+                cells++;
+                if (d >= 2)
+                {
+                    steps++;
+                }
+            }
+        }
+        assertTrue(steps < cells * 0.06, "too many steep columns: " + steps + "/" + cells);
+    }
+
+    @Test
     void wallsHaveGates()
     {
         assertNotNull(walls.column(245, -120), "east wall");
