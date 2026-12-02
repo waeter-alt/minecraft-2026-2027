@@ -33,6 +33,14 @@ public final class Reglages {
     public static final ModConfigSpec.DoubleValue PARAVOILE_VITESSE = B.comment("Paravoile : vitesse de vol en avant, en blocs par tick (0,36 = 7 blocs/s).").defineInRange("paravoileVitesse", 0.36, 0.1, 1.0);
     public static final ModConfigSpec.DoubleValue PARAVOILE_DESCENTE = B.comment("Paravoile : vitesse de descente a plat, en blocs par tick (0,09 = 1,8 bloc/s).").defineInRange("paravoileDescente", 0.09, 0.0, 0.5);
 
+    // Les courants d'air sont calcules chez le joueur, comme le vol : c'est le fichier du client qui compte, et il est relu sans relancer le jeu.
+    public static final ModConfigSpec.DoubleValue COURANT_AIR_MONTEE = B.comment("Courant d'air ascendant, force 2 : vitesse a laquelle monte une paravoile ouverte, en blocs par tick (0,35 = 7 blocs/s).").defineInRange("courantAirMontee", 0.35, 0.0, 1.5);
+    public static final ModConfigSpec.DoubleValue COURANT_AIR_RABATTANT = B.comment("Courant d'air descendant, force 2 : vitesse a laquelle tombe une paravoile ouverte, en blocs par tick (0,45 = 9 blocs/s).").defineInRange("courantAirRabattant", 0.45, 0.0, 1.5);
+    public static final ModConfigSpec.DoubleValue COURANT_AIR_VOL = B.comment("Courant d'air de travers, force 2 : derive d'une paravoile ouverte, en blocs par tick (0,25 = 5 blocs/s).").defineInRange("courantAirTraversVol", 0.25, 0.0, 1.5);
+    public static final ModConfigSpec.DoubleValue COURANT_AIR_PIED = B.comment("Courant d'air de travers, force 2 : poussee sur un joueur sans paravoile ouverte, en blocs par tick (0,08 = 1,6 bloc/s).").defineInRange("courantAirTraversPied", 0.08, 0.0, 0.5);
+    public static final ModConfigSpec.DoubleValue COURANT_AIR_PAS_FORCE = B.comment("Courants d'air : ce que chaque cran de force ajoute (force 3) ou retire (force 1) aux vitesses (0,3 = 30 %).").defineInRange("courantAirPasForce", 0.3, 0.0, 0.5);
+    public static final ModConfigSpec.DoubleValue COURANT_AIR_PRISE = B.comment("Courants d'air, paravoile ouverte : part de l'ecart rattrapee chaque tick (petit = le vent prend en douceur ; 1 = d'un coup).").defineInRange("courantAirPrise", 0.25, 0.05, 1.0);
+
     public static final ModConfigSpec.DoubleValue SERAPHIN_VIE = B.comment("Seraphin : points de vie du boss.").defineInRange("seraphinVie", 300.0, 20.0, 5000.0);
     public static final ModConfigSpec.DoubleValue RAYON_DEGATS = B.comment("Seraphin : degats du rayon de l'oeil.").defineInRange("seraphinRayonDegats", 14.0, 0.0, 100.0);
     public static final ModConfigSpec.DoubleValue PLUME_DEGATS = B.comment("Seraphin : degats d'une plume.").defineInRange("seraphinPlumeDegats", 7.0, 0.0, 100.0);

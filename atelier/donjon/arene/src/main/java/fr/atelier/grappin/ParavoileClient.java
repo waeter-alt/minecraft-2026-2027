@@ -78,6 +78,7 @@ public final class ParavoileClient {
         private static int depuis = 0;                          // ticks depuis l'ouverture
         private static int auSol = 0;                           // ticks consecutifs ou le jeu dit « au sol » : une simple effleure d'un bloc ne doit pas ranger la voile
         private static double vx, vy, vz;                       // vitesse de vol : la gravite et les frottements du jeu ne comptent pas en vol
+        private static double deriveX, deriveZ;                 // poussee des courants d'air de travers, a part de la vitesse de vol : elle ne change pas le cap
         /** La vue d'avant le vol, quand on l'a passee de dos a l'ouverture (null : on n'y a pas touche, ou le joueur a choisi sa vue lui-meme). */
         private static CameraType vueAvant = null;
 
@@ -139,6 +140,8 @@ public final class ParavoileClient {
                     vx = v.x;
                     vy = v.y;
                     vz = v.z;
+                    deriveX = 0;
+                    deriveZ = 0;
                     PacketDistributor.sendToServer(new PlaneurPayload(joueur.getId(), true));
                     ouvrirVue(mc);
                     piloter(joueur);
@@ -146,7 +149,8 @@ public final class ParavoileClient {
             }
         }
 
-        /** Un pas de vol : la vitesse glisse vers la cible (cap du regard, pique ou frein selon l'inclinaison de la tete). */
+        /** Un pas de vol : la vitesse glisse vers la cible (cap du regard, pique ou frein selon l'inclinaison de la tete). Un courant d'air
+         * vertical remplace la descente voulue (une poussee ajoutee a cote serait annulee au tick suivant) ; un courant de travers ajoute une derive. */
         private static void piloter(LocalPlayer joueur) {
             double plongeon = Mth.clamp(joueur.getXRot() / 60.0, -1.0, 1.0);      // > 0 : nez vers le bas
             double allure = plongeon > 0 ? 1.0 + 0.5 * plongeon : 1.0 + 0.4 * plongeon;
@@ -157,17 +161,24 @@ public final class ParavoileClient {
             double vit = Reglages.PARAVOILE_VITESSE.get();
             double cx = -Math.sin(lacet) * vit * allure * poussee + Math.cos(lacet) * cote * vit * 0.4;
             double cz = Math.cos(lacet) * vit * allure * poussee + Math.sin(lacet) * cote * vit * 0.4;
-            if (joueur.horizontalCollision) {                   // un mur arrete la glisse
+            CourantAirCalcul vent = CourantAirClient.lire(joueur);
+            double pas = Reglages.COURANT_AIR_PAS_FORCE.get(), prise = Reglages.COURANT_AIR_PRISE.get();
+            double[] travers = vent.travers(Reglages.COURANT_AIR_VOL.get(), pas);
+            double cibleY = vent.vitesseVerticale(-chute, Reglages.COURANT_AIR_MONTEE.get(), Reglages.COURANT_AIR_RABATTANT.get(), pas);
+            deriveX += (travers[0] - deriveX) * prise;
+            deriveZ += (travers[1] - deriveZ) * prise;
+            // Un mur arrete la glisse. Pas quand un courant nous plaque contre lui : on n'avancerait plus du tout le long du mur.
+            if (joueur.horizontalCollision && Math.abs(deriveX) + Math.abs(deriveZ) < 0.05) {
                 vx *= 0.3;
                 vz *= 0.3;
             }
             vx += (cx - vx) * 0.1;
             vz += (cz - vz) * 0.1;
-            vy += (-chute - vy) * 0.25;
+            vy += (cibleY - vy) * (vent.vertical() ? prise : 0.25);
             if (joueur.verticalCollision && vy > 0) {            // un plafond coupe la montee
-                vy = -chute;
+                vy = Math.min(cibleY, 0);
             }
-            joueur.setDeltaMovement(vx, vy, vz);
+            joueur.setDeltaMovement(vx + deriveX, vy, vz + deriveZ);
             joueur.resetFallDistance();
         }
     }
