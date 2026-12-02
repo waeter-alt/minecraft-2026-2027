@@ -699,6 +699,14 @@ class TestRetouches(unittest.TestCase):
                   *e["anneau"]["grille"], *e["galerie"]["leviers"]):
             self.assertIn(tuple(p), dynamiques, p)
 
+    def test_une_vitre_qui_se_raccorde_a_son_mur_n_est_pas_une_retouche(self):
+        # Vu sur une copie du monde de Luca apres l'aile A : 1 235 « differences », toutes des vitres teintees des salles dont le jeu avait relie les
+        # montants au mur ; le generateur les pose sans liaison. Une capture les aurait gardees comme 1 235 retouches.
+        pose = ("minecraft:light_blue_stained_glass_pane", (("east", "false"), ("north", "false"), ("south", "false"), ("waterlogged", "false"), ("west", "false")))
+        vue = ("minecraft:light_blue_stained_glass_pane", (("east", "false"), ("north", "true"), ("south", "true"), ("waterlogged", "false"), ("west", "false")))
+        self.assertTrue(capture.meme(vue, pose))
+        self.assertFalse(capture.meme(("minecraft:glass_pane", vue[1]), pose))                 # un autre bloc, lui, en est une
+
     def test_l_herbe_qui_meurt_sous_un_bloc_n_est_pas_une_retouche(self):
         """Vu sur le monde d'essai : le jeu change seul l'herbe couverte en terre (et l'inverse)."""
         pose = {(1, 20, 1): ("minecraft:grass_block", (("snowy", "false"),)), (2, 20, 1): ("minecraft:dirt", ())}

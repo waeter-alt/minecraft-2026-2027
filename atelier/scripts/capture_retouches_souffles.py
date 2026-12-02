@@ -31,8 +31,8 @@ def meme(vu, voulu):
         return True
     a, b = dict(vu[1]), dict(voulu[1])
     for k in b:                                                  # ce que le generateur fixe : le jeu ajoute ses valeurs par defaut
-        if k in SEULS or (vu[0] == "donjon:garde_corps" and k in ("north", "south", "east", "west")):
-            continue
+        if k in SEULS or ((vu[0] == "donjon:garde_corps" or vu[0].endswith("_pane")) and k in ("north", "south", "east", "west")):
+            continue                                             # les raccords des garde-corps et des vitres : le jeu les calcule
         if a.get(k) != b[k]:
             return False
     return True
