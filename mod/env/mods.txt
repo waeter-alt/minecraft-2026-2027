@@ -38,3 +38,4 @@ both local:atelier/exports/donjon-4.9.0.jar
 client fancymenu
 client konkrete
 client melody
+client particular-reforged
