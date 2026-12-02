@@ -50,7 +50,8 @@ final class Habillage
                     continue;
                 }
                 final int k = (int) Math.floor(w.d(x + 0.5, z + 0.5) + half);
-                if (k != -1 && k != w.thickness)
+                // An outer wall faces the countryside with its own hoardings and machicolations: only its city face is dressed here
+                if (w.outer ? k != -1 : k != -1 && k != w.thickness)
                 {
                     continue;
                 }

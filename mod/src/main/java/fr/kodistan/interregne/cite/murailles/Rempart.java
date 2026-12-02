@@ -260,6 +260,24 @@ public final class Rempart
             // Back to the plain "highest ground around + height" level, then rounded
             t[i] = c.seg.top[i];
         }
+        // A dip of a few blocks between two higher stretches is bridged: a wall built by hand runs level over a hollow
+        // (the face just gets taller there) instead of sagging into a V
+        final int[] filled = t.clone();
+        for (int i = 0; i < t.length; i++)
+        {
+            int left = Integer.MIN_VALUE;
+            int right = Integer.MIN_VALUE;
+            for (int k = Math.max(0, i - HOLLOW_SPAN); k <= i; k++)
+            {
+                left = Math.max(left, t[k]);
+            }
+            for (int k = i; k <= Math.min(t.length - 1, i + HOLLOW_SPAN); k++)
+            {
+                right = Math.max(right, t[k]);
+            }
+            filled[i] = Math.max(t[i], Math.min(left, right) - HOLLOW_DEPTH);
+        }
+        System.arraycopy(filled, 0, t, 0, t.length);
         for (int pass = 0; pass < 2; pass++)
         {
             for (int i = 1; i < t.length; i++)
@@ -272,6 +290,9 @@ public final class Rempart
             }
         }
     }
+
+    private static final int HOLLOW_SPAN  = 60;
+    private static final int HOLLOW_DEPTH = 3;
 
     private void corners()
     {

@@ -117,6 +117,8 @@ class MurailleVueTest
         toursAll.forEach(eastAll::set);
         vue(eastAll, dir, "est-long", 232, -200, 266, -20, 6, 0);
         vue(eastAll, dir, "est-long-int", 232, -200, 266, -20, 6, 2);
+        vue(build("courtine_2"), dir, "poste-sud-est", 195, 70, 235, 110, 16, 0, 2);
+        vue(east, dir, "est-poste", 232, -150, 262, -110, 14, 0, 2);
         vue(east, dir, "est-mach", 236, -180, 258, -146, 18, 0);
         vue(east, dir, "est-hourd", 236, -70, 258, -36, 18, 0);
         vue(east, dir, "est-porte", 225, -82, 262, -30, 12, 0, 3);

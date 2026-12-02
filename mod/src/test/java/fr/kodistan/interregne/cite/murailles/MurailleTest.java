@@ -393,6 +393,74 @@ class MurailleTest
     }
 
     @Test
+    void noWallSagsIntoAVOverAHollow()
+    {
+        // A dip of more than three blocks between two higher stretches within 60 blocks is bridged level
+        final List<String> problems = new ArrayList<>();
+        for (final Cote w : REMPART.cotes)
+        {
+            for (int i = 0; i < w.top.length; i++)
+            {
+                final double[] at = w.at(i, 0);
+                // Near a tower the wall is lifted to the tower's floor: that is a plateau, not a sag
+                if (REMPART.roundAt(at[0], at[1], 28) != null || Rempart.inGate(at[0], at[1], 40))
+                {
+                    continue;
+                }
+                int left = Integer.MIN_VALUE;
+                int right = Integer.MIN_VALUE;
+                for (int k = Math.max(0, i - 60); k <= i; k++)
+                {
+                    left = Math.max(left, w.top[k]);
+                }
+                for (int k = i; k <= Math.min(w.top.length - 1, i + 60); k++)
+                {
+                    right = Math.max(right, w.top[k]);
+                }
+                if (w.top[i] < Math.min(left, right) - 3)
+                {
+                    problems.add("wall " + w.index + " s=" + i);
+                    break;
+                }
+            }
+        }
+        assertTrue(problems.isEmpty(), String.join(", ", problems));
+    }
+
+    @Test
+    void guardPostsShelterTheWalkWithoutBlockingIt()
+    {
+        int posts = 0;
+        for (final Cote w : REMPART.cotes)
+        {
+            if (!w.outer)
+            {
+                continue;
+            }
+            final MemoryCanvas c = courtine(w.index);
+            for (int s = 0; s < w.top.length; s++)
+            {
+                final double[] p = w.at(s, 0);
+                final int x = (int) Math.floor(p[0]);
+                final int z = (int) Math.floor(p[1]);
+                final int walk = w.walkAt(s);
+                if (c.drawn(x, walk + 4, z) && c.get(x, walk + 4, z).getBlock() == net.minecraft.world.level.block.Blocks.BRICK_SLAB)
+                {
+                    posts++;
+                    boolean free = false;
+                    for (final double d : new double[] {-1.5, -0.5, 0.5, 1.5})
+                    {
+                        final double[] q = w.at(s, d);
+                        free |= standing(c, (int) Math.floor(q[0]), walk + 1, (int) Math.floor(q[1]));
+                    }
+                    assertTrue(free, "the walk under a guard post is blocked at wall " + w.index + " s" + s);
+                }
+            }
+        }
+        assertTrue(posts > 20, "guard post roof blocks on the walks: " + posts);
+    }
+
+    @Test
     void sameWallsEveryTime()
     {
         final MemoryCanvas a = courtine(2);

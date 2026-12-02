@@ -11,9 +11,11 @@ import fr.kodistan.interregne.cite.build.Palettes;
 import fr.kodistan.interregne.cite.murailles.Rempart.Cote;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LanternBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.Half;
+import net.minecraft.world.level.block.state.properties.SlabType;
 
 import java.util.List;
 import java.util.function.BiPredicate;
@@ -72,11 +74,9 @@ public final class Courtines
         if (w.outer)
         {
             turrets(c, r, w, features, keep);
+            guardPosts(c, r, w, features, runs, keep);
         }
-        else
-        {
-            Habillage.dress(c, r, w, keep);
-        }
+        Habillage.dress(c, r, w, keep);
     }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -762,6 +762,89 @@ public final class Courtines
         if (wallA == 0)
         {
             return;
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // Guard posts: a roofed bay over the walk where the watch shelters; the walk goes through it
+
+    private static void guardPosts(final Canvas c, final Rempart r, final Cote w, final Feature[] features, final List<Escaliers.Run> runs, final BiPredicate<Integer, Integer> keep)
+    {
+        final int n = features.length;
+        int last = -100;
+        for (int s0 = 20; s0 < n - 20; s0++)
+        {
+            if (s0 - last < 48)
+            {
+                continue;
+            }
+            boolean ok = true;
+            final int walk = w.walkAt(s0);
+            for (int s = s0 - 7; s <= s0 + 7 && ok; s++)
+            {
+                ok = (features[s] == Feature.NONE || features[s] == Feature.BUTTRESS || features[s] == Feature.MACH) && w.walkAt(s) == walk && Escaliers.at(runs, s) == null && w.opening(s) == null;
+                final double[] p = w.at(s, 0);
+                ok = ok && r.roundAt(p[0], p[1], 4) == null && !Rempart.inGate(p[0], p[1], 10);
+            }
+            final double[] mid = w.at(s0, 0);
+            if (!ok || keep != null && !keep.test((int) Math.floor(mid[0]), (int) Math.floor(mid[1])))
+            {
+                continue;
+            }
+            last = s0;
+            guardPost(c, w, s0, (int) Math.floor(mid[0]), (int) Math.floor(mid[1]), walk);
+        }
+    }
+
+    private static void guardPost(final Canvas c, final Cote w, final int s0, final int cx, final int cz, final int walk)
+    {
+        final BlockState trim = Blocks.DARK_OAK_SLAB.defaultBlockState().setValue(BlockStateProperties.SLAB_TYPE, SlabType.BOTTOM);
+        final BlockState tile = Blocks.BRICK_SLAB.defaultBlockState().setValue(BlockStateProperties.SLAB_TYPE, SlabType.BOTTOM);
+        final int t = w.thickness;
+        for (int x = cx - 8; x <= cx + 8; x++)
+        {
+            for (int z = cz - 8; z <= cz + 8; z++)
+            {
+                final double s = w.s(x + 0.5, z + 0.5) - s0;
+                final int k = (int) Math.floor(w.d(x + 0.5, z + 0.5) + t / 2.0);
+                if (k < 0 || k >= t || Math.abs(s) > 3.5)
+                {
+                    continue;
+                }
+                final boolean end = Math.abs(s) > 2.5;
+                final boolean side = k == 0 || k == t - 1;
+                // Corner posts stand on the parapet; the roof overhangs nothing, so it is carried by them alone
+                if (end && side)
+                {
+                    for (int y = 1; y <= 3; y++)
+                    {
+                        c.set(x, walk + y, z, Blocks.DARK_OAK_FENCE.defaultBlockState());
+                    }
+                }
+                c.set(x, walk + 4, z, side || end ? trim : tile);
+                // What the watch keeps there, along the sides and never in the middle of the walk
+                final int sc = (int) Math.round(s);
+                if (k == 1 && sc == -1)
+                {
+                    c.set(x, walk + 1, z, Blocks.BARREL.defaultBlockState());
+                }
+                else if (k == 1 && sc == 1)
+                {
+                    c.set(x, walk + 1, z, Blocks.CRAFTING_TABLE.defaultBlockState());
+                }
+                else if (k == t - 2 && sc == 0)
+                {
+                    c.set(x, walk + 1, z, Blocks.CAMPFIRE.defaultBlockState());
+                }
+                else if (k == t - 2 && Math.abs(sc) == 2)
+                {
+                    c.set(x, walk + 1, z, Blocks.HAY_BLOCK.defaultBlockState());
+                }
+                if (k == 2 && sc == 0)
+                {
+                    c.set(x, walk + 3, z, Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true));
+                }
+            }
         }
     }
 
