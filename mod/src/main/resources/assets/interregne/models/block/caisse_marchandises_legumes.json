@@ -1,0 +1,146 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "kit_caisse": "interregne:block/kit_caisse",
+    "kit_legumes": "interregne:block/kit_legumes",
+    "particle": "interregne:block/kit_caisse"
+  },
+  "elements": [
+    {
+      "from": [
+        1,
+        0,
+        1
+      ],
+      "to": [
+        15,
+        10,
+        15
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            1,
+            6,
+            15,
+            16
+          ],
+          "texture": "#kit_caisse"
+        },
+        "south": {
+          "uv": [
+            1,
+            6,
+            15,
+            16
+          ],
+          "texture": "#kit_caisse"
+        },
+        "east": {
+          "uv": [
+            1,
+            6,
+            15,
+            16
+          ],
+          "texture": "#kit_caisse"
+        },
+        "west": {
+          "uv": [
+            1,
+            6,
+            15,
+            16
+          ],
+          "texture": "#kit_caisse"
+        },
+        "up": {
+          "uv": [
+            1,
+            1,
+            15,
+            15
+          ],
+          "texture": "#kit_caisse"
+        },
+        "down": {
+          "uv": [
+            1,
+            1,
+            15,
+            15
+          ],
+          "texture": "#kit_caisse"
+        }
+      }
+    },
+    {
+      "from": [
+        2,
+        10,
+        2
+      ],
+      "to": [
+        14,
+        11.5,
+        14
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            2,
+            4.5,
+            14,
+            6
+          ],
+          "texture": "#kit_legumes"
+        },
+        "south": {
+          "uv": [
+            2,
+            4.5,
+            14,
+            6
+          ],
+          "texture": "#kit_legumes"
+        },
+        "east": {
+          "uv": [
+            2,
+            4.5,
+            14,
+            6
+          ],
+          "texture": "#kit_legumes"
+        },
+        "west": {
+          "uv": [
+            2,
+            4.5,
+            14,
+            6
+          ],
+          "texture": "#kit_legumes"
+        },
+        "up": {
+          "uv": [
+            2,
+            2,
+            14,
+            14
+          ],
+          "texture": "#kit_legumes"
+        },
+        "down": {
+          "uv": [
+            2,
+            2,
+            14,
+            14
+          ],
+          "texture": "#kit_legumes"
+        }
+      }
+    }
+  ]
+}

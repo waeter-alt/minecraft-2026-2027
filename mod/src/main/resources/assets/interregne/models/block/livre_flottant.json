@@ -1,0 +1,505 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "kit_or": "interregne:block/kit_or",
+    "kit_cuir_rouge": "interregne:block/kit_cuir_rouge",
+    "kit_livre_pages": "interregne:block/kit_livre_pages",
+    "particle": "interregne:block/kit_or"
+  },
+  "elements": [
+    {
+      "from": [
+        7.5,
+        5,
+        7.5
+      ],
+      "to": [
+        8.5,
+        6,
+        8.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            7.5,
+            10,
+            8.5,
+            11
+          ],
+          "texture": "#kit_or"
+        },
+        "south": {
+          "uv": [
+            7.5,
+            10,
+            8.5,
+            11
+          ],
+          "texture": "#kit_or"
+        },
+        "east": {
+          "uv": [
+            7.5,
+            10,
+            8.5,
+            11
+          ],
+          "texture": "#kit_or"
+        },
+        "west": {
+          "uv": [
+            7.5,
+            10,
+            8.5,
+            11
+          ],
+          "texture": "#kit_or"
+        },
+        "up": {
+          "uv": [
+            7.5,
+            7.5,
+            8.5,
+            8.5
+          ],
+          "texture": "#kit_or"
+        },
+        "down": {
+          "uv": [
+            7.5,
+            7.5,
+            8.5,
+            8.5
+          ],
+          "texture": "#kit_or"
+        }
+      }
+    },
+    {
+      "from": [
+        2,
+        6,
+        4
+      ],
+      "to": [
+        14,
+        7,
+        12
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            2,
+            9,
+            14,
+            10
+          ],
+          "texture": "#kit_cuir_rouge"
+        },
+        "south": {
+          "uv": [
+            2,
+            9,
+            14,
+            10
+          ],
+          "texture": "#kit_cuir_rouge"
+        },
+        "east": {
+          "uv": [
+            4,
+            9,
+            12,
+            10
+          ],
+          "texture": "#kit_cuir_rouge"
+        },
+        "west": {
+          "uv": [
+            4,
+            9,
+            12,
+            10
+          ],
+          "texture": "#kit_cuir_rouge"
+        },
+        "up": {
+          "uv": [
+            2,
+            4,
+            14,
+            12
+          ],
+          "texture": "#kit_cuir_rouge"
+        },
+        "down": {
+          "uv": [
+            2,
+            4,
+            14,
+            12
+          ],
+          "texture": "#kit_cuir_rouge"
+        }
+      }
+    },
+    {
+      "from": [
+        2.5,
+        7,
+        5
+      ],
+      "to": [
+        8,
+        8,
+        11
+      ],
+      "rotation": {
+        "angle": -22.5,
+        "axis": "z",
+        "origin": [
+          8,
+          7,
+          8
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            8,
+            8,
+            13.5,
+            9
+          ],
+          "texture": "#kit_livre_pages"
+        },
+        "south": {
+          "uv": [
+            2.5,
+            8,
+            8,
+            9
+          ],
+          "texture": "#kit_livre_pages"
+        },
+        "east": {
+          "uv": [
+            5,
+            8,
+            11,
+            9
+          ],
+          "texture": "#kit_livre_pages"
+        },
+        "west": {
+          "uv": [
+            5,
+            8,
+            11,
+            9
+          ],
+          "texture": "#kit_livre_pages"
+        },
+        "up": {
+          "uv": [
+            2.5,
+            5,
+            8,
+            11
+          ],
+          "texture": "#kit_livre_pages"
+        },
+        "down": {
+          "uv": [
+            2.5,
+            5,
+            8,
+            11
+          ],
+          "texture": "#kit_livre_pages"
+        }
+      }
+    },
+    {
+      "from": [
+        8,
+        7,
+        5
+      ],
+      "to": [
+        13.5,
+        8,
+        11
+      ],
+      "rotation": {
+        "angle": 22.5,
+        "axis": "z",
+        "origin": [
+          8,
+          7,
+          8
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            2.5,
+            8,
+            8,
+            9
+          ],
+          "texture": "#kit_livre_pages"
+        },
+        "south": {
+          "uv": [
+            8,
+            8,
+            13.5,
+            9
+          ],
+          "texture": "#kit_livre_pages"
+        },
+        "east": {
+          "uv": [
+            5,
+            8,
+            11,
+            9
+          ],
+          "texture": "#kit_livre_pages"
+        },
+        "west": {
+          "uv": [
+            5,
+            8,
+            11,
+            9
+          ],
+          "texture": "#kit_livre_pages"
+        },
+        "up": {
+          "uv": [
+            8,
+            5,
+            13.5,
+            11
+          ],
+          "texture": "#kit_livre_pages"
+        },
+        "down": {
+          "uv": [
+            8,
+            5,
+            13.5,
+            11
+          ],
+          "texture": "#kit_livre_pages"
+        }
+      }
+    },
+    {
+      "from": [
+        3,
+        11,
+        3
+      ],
+      "to": [
+        4,
+        12,
+        4
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            12,
+            4,
+            13,
+            5
+          ],
+          "texture": "#kit_or"
+        },
+        "south": {
+          "uv": [
+            3,
+            4,
+            4,
+            5
+          ],
+          "texture": "#kit_or"
+        },
+        "east": {
+          "uv": [
+            12,
+            4,
+            13,
+            5
+          ],
+          "texture": "#kit_or"
+        },
+        "west": {
+          "uv": [
+            3,
+            4,
+            4,
+            5
+          ],
+          "texture": "#kit_or"
+        },
+        "up": {
+          "uv": [
+            3,
+            3,
+            4,
+            4
+          ],
+          "texture": "#kit_or"
+        },
+        "down": {
+          "uv": [
+            3,
+            12,
+            4,
+            13
+          ],
+          "texture": "#kit_or"
+        }
+      }
+    },
+    {
+      "from": [
+        12,
+        12,
+        11
+      ],
+      "to": [
+        13,
+        13,
+        12
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            3,
+            3,
+            4,
+            4
+          ],
+          "texture": "#kit_or"
+        },
+        "south": {
+          "uv": [
+            12,
+            3,
+            13,
+            4
+          ],
+          "texture": "#kit_or"
+        },
+        "east": {
+          "uv": [
+            4,
+            3,
+            5,
+            4
+          ],
+          "texture": "#kit_or"
+        },
+        "west": {
+          "uv": [
+            11,
+            3,
+            12,
+            4
+          ],
+          "texture": "#kit_or"
+        },
+        "up": {
+          "uv": [
+            12,
+            11,
+            13,
+            12
+          ],
+          "texture": "#kit_or"
+        },
+        "down": {
+          "uv": [
+            12,
+            4,
+            13,
+            5
+          ],
+          "texture": "#kit_or"
+        }
+      }
+    },
+    {
+      "from": [
+        7.5,
+        13,
+        6
+      ],
+      "to": [
+        8.5,
+        14,
+        7
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            7.5,
+            2,
+            8.5,
+            3
+          ],
+          "texture": "#kit_or"
+        },
+        "south": {
+          "uv": [
+            7.5,
+            2,
+            8.5,
+            3
+          ],
+          "texture": "#kit_or"
+        },
+        "east": {
+          "uv": [
+            9,
+            2,
+            10,
+            3
+          ],
+          "texture": "#kit_or"
+        },
+        "west": {
+          "uv": [
+            6,
+            2,
+            7,
+            3
+          ],
+          "texture": "#kit_or"
+        },
+        "up": {
+          "uv": [
+            7.5,
+            6,
+            8.5,
+            7
+          ],
+          "texture": "#kit_or"
+        },
+        "down": {
+          "uv": [
+            7.5,
+            9,
+            8.5,
+            10
+          ],
+          "texture": "#kit_or"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,283 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "kit_fer": "interregne:block/kit_fer",
+    "kit_bois_sombre": "interregne:block/kit_bois_sombre",
+    "enseigne_etoile": "interregne:block/enseigne_etoile",
+    "particle": "interregne:block/kit_fer"
+  },
+  "elements": [
+    {
+      "from": [
+        7.25,
+        14,
+        3
+      ],
+      "to": [
+        8.75,
+        15.5,
+        16
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            7.25,
+            0.5,
+            8.75,
+            2
+          ],
+          "texture": "#kit_fer"
+        },
+        "south": {
+          "uv": [
+            7.25,
+            0.5,
+            8.75,
+            2
+          ],
+          "texture": "#kit_fer"
+        },
+        "east": {
+          "uv": [
+            0,
+            0.5,
+            13,
+            2
+          ],
+          "texture": "#kit_fer"
+        },
+        "west": {
+          "uv": [
+            3,
+            0.5,
+            16,
+            2
+          ],
+          "texture": "#kit_fer"
+        },
+        "up": {
+          "uv": [
+            7.25,
+            3,
+            8.75,
+            16
+          ],
+          "texture": "#kit_fer"
+        },
+        "down": {
+          "uv": [
+            7.25,
+            0,
+            8.75,
+            13
+          ],
+          "texture": "#kit_fer"
+        }
+      }
+    },
+    {
+      "from": [
+        7.6,
+        11.5,
+        4.5
+      ],
+      "to": [
+        8.4,
+        14,
+        5.2
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            7.6,
+            2,
+            8.4,
+            4.5
+          ],
+          "texture": "#kit_fer"
+        },
+        "south": {
+          "uv": [
+            7.6,
+            2,
+            8.4,
+            4.5
+          ],
+          "texture": "#kit_fer"
+        },
+        "east": {
+          "uv": [
+            10.8,
+            2,
+            11.5,
+            4.5
+          ],
+          "texture": "#kit_fer"
+        },
+        "west": {
+          "uv": [
+            4.5,
+            2,
+            5.2,
+            4.5
+          ],
+          "texture": "#kit_fer"
+        },
+        "up": {
+          "uv": [
+            7.6,
+            4.5,
+            8.4,
+            5.2
+          ],
+          "texture": "#kit_fer"
+        },
+        "down": {
+          "uv": [
+            7.6,
+            10.8,
+            8.4,
+            11.5
+          ],
+          "texture": "#kit_fer"
+        }
+      }
+    },
+    {
+      "from": [
+        7.6,
+        11.5,
+        10.8
+      ],
+      "to": [
+        8.4,
+        14,
+        11.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            7.6,
+            2,
+            8.4,
+            4.5
+          ],
+          "texture": "#kit_fer"
+        },
+        "south": {
+          "uv": [
+            7.6,
+            2,
+            8.4,
+            4.5
+          ],
+          "texture": "#kit_fer"
+        },
+        "east": {
+          "uv": [
+            4.5,
+            2,
+            5.2,
+            4.5
+          ],
+          "texture": "#kit_fer"
+        },
+        "west": {
+          "uv": [
+            10.8,
+            2,
+            11.5,
+            4.5
+          ],
+          "texture": "#kit_fer"
+        },
+        "up": {
+          "uv": [
+            7.6,
+            10.8,
+            8.4,
+            11.5
+          ],
+          "texture": "#kit_fer"
+        },
+        "down": {
+          "uv": [
+            7.6,
+            4.5,
+            8.4,
+            5.2
+          ],
+          "texture": "#kit_fer"
+        }
+      }
+    },
+    {
+      "from": [
+        7.25,
+        3.5,
+        3.5
+      ],
+      "to": [
+        8.75,
+        11.5,
+        12
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            7.25,
+            4.5,
+            8.75,
+            12.5
+          ],
+          "texture": "#kit_bois_sombre"
+        },
+        "south": {
+          "uv": [
+            7.25,
+            4.5,
+            8.75,
+            12.5
+          ],
+          "texture": "#kit_bois_sombre"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#enseigne_etoile"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#enseigne_etoile"
+        },
+        "up": {
+          "uv": [
+            7.25,
+            3.5,
+            8.75,
+            12
+          ],
+          "texture": "#kit_bois_sombre"
+        },
+        "down": {
+          "uv": [
+            7.25,
+            4,
+            8.75,
+            12.5
+          ],
+          "texture": "#kit_bois_sombre"
+        }
+      }
+    }
+  ]
+}

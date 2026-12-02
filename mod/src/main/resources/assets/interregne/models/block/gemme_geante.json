@@ -1,0 +1,378 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "kit_pierre_claire": "interregne:block/kit_pierre_claire",
+    "kit_pierre": "interregne:block/kit_pierre",
+    "kit_gemme": "interregne:block/kit_gemme",
+    "particle": "interregne:block/kit_pierre_claire"
+  },
+  "elements": [
+    {
+      "from": [
+        3,
+        0,
+        3
+      ],
+      "to": [
+        13,
+        3,
+        13
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            3,
+            13,
+            13,
+            16
+          ],
+          "texture": "#kit_pierre_claire"
+        },
+        "south": {
+          "uv": [
+            3,
+            13,
+            13,
+            16
+          ],
+          "texture": "#kit_pierre_claire"
+        },
+        "east": {
+          "uv": [
+            3,
+            13,
+            13,
+            16
+          ],
+          "texture": "#kit_pierre_claire"
+        },
+        "west": {
+          "uv": [
+            3,
+            13,
+            13,
+            16
+          ],
+          "texture": "#kit_pierre_claire"
+        },
+        "up": {
+          "uv": [
+            3,
+            3,
+            13,
+            13
+          ],
+          "texture": "#kit_pierre_claire"
+        },
+        "down": {
+          "uv": [
+            3,
+            3,
+            13,
+            13
+          ],
+          "texture": "#kit_pierre_claire"
+        }
+      }
+    },
+    {
+      "from": [
+        4,
+        3,
+        4
+      ],
+      "to": [
+        12,
+        4,
+        12
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            4,
+            12,
+            12,
+            13
+          ],
+          "texture": "#kit_pierre"
+        },
+        "south": {
+          "uv": [
+            4,
+            12,
+            12,
+            13
+          ],
+          "texture": "#kit_pierre"
+        },
+        "east": {
+          "uv": [
+            4,
+            12,
+            12,
+            13
+          ],
+          "texture": "#kit_pierre"
+        },
+        "west": {
+          "uv": [
+            4,
+            12,
+            12,
+            13
+          ],
+          "texture": "#kit_pierre"
+        },
+        "up": {
+          "uv": [
+            4,
+            4,
+            12,
+            12
+          ],
+          "texture": "#kit_pierre"
+        },
+        "down": {
+          "uv": [
+            4,
+            4,
+            12,
+            12
+          ],
+          "texture": "#kit_pierre"
+        }
+      }
+    },
+    {
+      "from": [
+        5.5,
+        5,
+        5.5
+      ],
+      "to": [
+        10.5,
+        13,
+        10.5
+      ],
+      "rotation": {
+        "angle": 45,
+        "axis": "y",
+        "origin": [
+          8,
+          9,
+          8
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            5.5,
+            3,
+            10.5,
+            11
+          ],
+          "texture": "#kit_gemme"
+        },
+        "south": {
+          "uv": [
+            5.5,
+            3,
+            10.5,
+            11
+          ],
+          "texture": "#kit_gemme"
+        },
+        "east": {
+          "uv": [
+            5.5,
+            3,
+            10.5,
+            11
+          ],
+          "texture": "#kit_gemme"
+        },
+        "west": {
+          "uv": [
+            5.5,
+            3,
+            10.5,
+            11
+          ],
+          "texture": "#kit_gemme"
+        },
+        "up": {
+          "uv": [
+            5.5,
+            5.5,
+            10.5,
+            10.5
+          ],
+          "texture": "#kit_gemme"
+        },
+        "down": {
+          "uv": [
+            5.5,
+            5.5,
+            10.5,
+            10.5
+          ],
+          "texture": "#kit_gemme"
+        }
+      }
+    },
+    {
+      "from": [
+        6.5,
+        13,
+        6.5
+      ],
+      "to": [
+        9.5,
+        15.5,
+        9.5
+      ],
+      "rotation": {
+        "angle": 45,
+        "axis": "y",
+        "origin": [
+          8,
+          9,
+          8
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            6.5,
+            0.5,
+            9.5,
+            3
+          ],
+          "texture": "#kit_gemme"
+        },
+        "south": {
+          "uv": [
+            6.5,
+            0.5,
+            9.5,
+            3
+          ],
+          "texture": "#kit_gemme"
+        },
+        "east": {
+          "uv": [
+            6.5,
+            0.5,
+            9.5,
+            3
+          ],
+          "texture": "#kit_gemme"
+        },
+        "west": {
+          "uv": [
+            6.5,
+            0.5,
+            9.5,
+            3
+          ],
+          "texture": "#kit_gemme"
+        },
+        "up": {
+          "uv": [
+            6.5,
+            6.5,
+            9.5,
+            9.5
+          ],
+          "texture": "#kit_gemme"
+        },
+        "down": {
+          "uv": [
+            6.5,
+            6.5,
+            9.5,
+            9.5
+          ],
+          "texture": "#kit_gemme"
+        }
+      }
+    },
+    {
+      "from": [
+        6.5,
+        4,
+        6.5
+      ],
+      "to": [
+        9.5,
+        5,
+        9.5
+      ],
+      "rotation": {
+        "angle": 45,
+        "axis": "y",
+        "origin": [
+          8,
+          9,
+          8
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            6.5,
+            11,
+            9.5,
+            12
+          ],
+          "texture": "#kit_gemme"
+        },
+        "south": {
+          "uv": [
+            6.5,
+            11,
+            9.5,
+            12
+          ],
+          "texture": "#kit_gemme"
+        },
+        "east": {
+          "uv": [
+            6.5,
+            11,
+            9.5,
+            12
+          ],
+          "texture": "#kit_gemme"
+        },
+        "west": {
+          "uv": [
+            6.5,
+            11,
+            9.5,
+            12
+          ],
+          "texture": "#kit_gemme"
+        },
+        "up": {
+          "uv": [
+            6.5,
+            6.5,
+            9.5,
+            9.5
+          ],
+          "texture": "#kit_gemme"
+        },
+        "down": {
+          "uv": [
+            6.5,
+            6.5,
+            9.5,
+            9.5
+          ],
+          "texture": "#kit_gemme"
+        }
+      }
+    }
+  ]
+}

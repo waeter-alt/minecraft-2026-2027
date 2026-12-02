@@ -1,0 +1,215 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "kit_pierre": "interregne:block/kit_pierre",
+    "kit_pierre_claire": "interregne:block/kit_pierre_claire",
+    "kit_fer": "interregne:block/kit_fer",
+    "particle": "interregne:block/kit_pierre"
+  },
+  "elements": [
+    {
+      "from": [
+        5,
+        0,
+        5
+      ],
+      "to": [
+        11,
+        10,
+        11
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5,
+            6,
+            11,
+            16
+          ],
+          "texture": "#kit_pierre"
+        },
+        "south": {
+          "uv": [
+            5,
+            6,
+            11,
+            16
+          ],
+          "texture": "#kit_pierre"
+        },
+        "east": {
+          "uv": [
+            5,
+            6,
+            11,
+            16
+          ],
+          "texture": "#kit_pierre"
+        },
+        "west": {
+          "uv": [
+            5,
+            6,
+            11,
+            16
+          ],
+          "texture": "#kit_pierre"
+        },
+        "up": {
+          "uv": [
+            5,
+            5,
+            11,
+            11
+          ],
+          "texture": "#kit_pierre"
+        },
+        "down": {
+          "uv": [
+            5,
+            5,
+            11,
+            11
+          ],
+          "texture": "#kit_pierre"
+        }
+      }
+    },
+    {
+      "from": [
+        4,
+        10,
+        4
+      ],
+      "to": [
+        12,
+        12,
+        12
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            4,
+            4,
+            12,
+            6
+          ],
+          "texture": "#kit_pierre_claire"
+        },
+        "south": {
+          "uv": [
+            4,
+            4,
+            12,
+            6
+          ],
+          "texture": "#kit_pierre_claire"
+        },
+        "east": {
+          "uv": [
+            4,
+            4,
+            12,
+            6
+          ],
+          "texture": "#kit_pierre_claire"
+        },
+        "west": {
+          "uv": [
+            4,
+            4,
+            12,
+            6
+          ],
+          "texture": "#kit_pierre_claire"
+        },
+        "up": {
+          "uv": [
+            4,
+            4,
+            12,
+            12
+          ],
+          "texture": "#kit_pierre_claire"
+        },
+        "down": {
+          "uv": [
+            4,
+            4,
+            12,
+            12
+          ],
+          "texture": "#kit_pierre_claire"
+        }
+      }
+    },
+    {
+      "from": [
+        4.5,
+        6,
+        4.5
+      ],
+      "to": [
+        11.5,
+        7.5,
+        11.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            4.5,
+            8.5,
+            11.5,
+            10
+          ],
+          "texture": "#kit_fer"
+        },
+        "south": {
+          "uv": [
+            4.5,
+            8.5,
+            11.5,
+            10
+          ],
+          "texture": "#kit_fer"
+        },
+        "east": {
+          "uv": [
+            4.5,
+            8.5,
+            11.5,
+            10
+          ],
+          "texture": "#kit_fer"
+        },
+        "west": {
+          "uv": [
+            4.5,
+            8.5,
+            11.5,
+            10
+          ],
+          "texture": "#kit_fer"
+        },
+        "up": {
+          "uv": [
+            4.5,
+            4.5,
+            11.5,
+            11.5
+          ],
+          "texture": "#kit_fer"
+        },
+        "down": {
+          "uv": [
+            4.5,
+            4.5,
+            11.5,
+            11.5
+          ],
+          "texture": "#kit_fer"
+        }
+      }
+    }
+  ]
+}

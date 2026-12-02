@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/outer_stairs",
+  "textures": {
+    "bottom": "interregne:block/tuile_rouge",
+    "top": "interregne:block/tuile_rouge",
+    "side": "interregne:block/tuile_rouge"
+  }
+}

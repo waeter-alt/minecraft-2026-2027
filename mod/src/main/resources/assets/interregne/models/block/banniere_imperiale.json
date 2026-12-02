@@ -1,0 +1,284 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "kit_bois_sombre": "interregne:block/kit_bois_sombre",
+    "kit_or": "interregne:block/kit_or",
+    "kit_banniere": "interregne:block/kit_banniere",
+    "particle": "interregne:block/kit_bois_sombre"
+  },
+  "elements": [
+    {
+      "from": [
+        1,
+        14,
+        14
+      ],
+      "to": [
+        15,
+        16,
+        16
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            1,
+            0,
+            15,
+            2
+          ],
+          "texture": "#kit_bois_sombre"
+        },
+        "south": {
+          "uv": [
+            1,
+            0,
+            15,
+            2
+          ],
+          "texture": "#kit_bois_sombre"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            2,
+            2
+          ],
+          "texture": "#kit_bois_sombre"
+        },
+        "west": {
+          "uv": [
+            14,
+            0,
+            16,
+            2
+          ],
+          "texture": "#kit_bois_sombre"
+        },
+        "up": {
+          "uv": [
+            1,
+            14,
+            15,
+            16
+          ],
+          "texture": "#kit_bois_sombre"
+        },
+        "down": {
+          "uv": [
+            1,
+            0,
+            15,
+            2
+          ],
+          "texture": "#kit_bois_sombre"
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        14.5,
+        14.5
+      ],
+      "to": [
+        1,
+        15.5,
+        15.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            15,
+            0.5,
+            16,
+            1.5
+          ],
+          "texture": "#kit_or"
+        },
+        "south": {
+          "uv": [
+            0,
+            0.5,
+            1,
+            1.5
+          ],
+          "texture": "#kit_or"
+        },
+        "east": {
+          "uv": [
+            0.5,
+            0.5,
+            1.5,
+            1.5
+          ],
+          "texture": "#kit_or"
+        },
+        "west": {
+          "uv": [
+            14.5,
+            0.5,
+            15.5,
+            1.5
+          ],
+          "texture": "#kit_or"
+        },
+        "up": {
+          "uv": [
+            0,
+            14.5,
+            1,
+            15.5
+          ],
+          "texture": "#kit_or"
+        },
+        "down": {
+          "uv": [
+            0,
+            0.5,
+            1,
+            1.5
+          ],
+          "texture": "#kit_or"
+        }
+      }
+    },
+    {
+      "from": [
+        15,
+        14.5,
+        14.5
+      ],
+      "to": [
+        16,
+        15.5,
+        15.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0.5,
+            1,
+            1.5
+          ],
+          "texture": "#kit_or"
+        },
+        "south": {
+          "uv": [
+            15,
+            0.5,
+            16,
+            1.5
+          ],
+          "texture": "#kit_or"
+        },
+        "east": {
+          "uv": [
+            0.5,
+            0.5,
+            1.5,
+            1.5
+          ],
+          "texture": "#kit_or"
+        },
+        "west": {
+          "uv": [
+            14.5,
+            0.5,
+            15.5,
+            1.5
+          ],
+          "texture": "#kit_or"
+        },
+        "up": {
+          "uv": [
+            15,
+            14.5,
+            16,
+            15.5
+          ],
+          "texture": "#kit_or"
+        },
+        "down": {
+          "uv": [
+            15,
+            0.5,
+            16,
+            1.5
+          ],
+          "texture": "#kit_or"
+        }
+      }
+    },
+    {
+      "from": [
+        3,
+        0,
+        14.2
+      ],
+      "to": [
+        13,
+        14.5,
+        14.8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            3,
+            0,
+            13,
+            14.5
+          ],
+          "texture": "#kit_banniere"
+        },
+        "south": {
+          "uv": [
+            3,
+            0,
+            13,
+            14.5
+          ],
+          "texture": "#kit_banniere"
+        },
+        "east": {
+          "uv": [
+            1.2,
+            1.5,
+            1.8,
+            16
+          ],
+          "texture": "#kit_bois_sombre"
+        },
+        "west": {
+          "uv": [
+            14.2,
+            1.5,
+            14.8,
+            16
+          ],
+          "texture": "#kit_bois_sombre"
+        },
+        "up": {
+          "uv": [
+            3,
+            14.2,
+            13,
+            14.8
+          ],
+          "texture": "#kit_bois_sombre"
+        },
+        "down": {
+          "uv": [
+            3,
+            1.2,
+            13,
+            1.8
+          ],
+          "texture": "#kit_bois_sombre"
+        }
+      }
+    }
+  ],
+  "render_type": "minecraft:cutout"
+}

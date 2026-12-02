@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "interregne:block/colombage_diagonale_miroir"
+  }
+}

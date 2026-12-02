@@ -1,0 +1,238 @@
+{
+  "meta": {
+    "format_version": "4.10",
+    "model_format": "java_block",
+    "box_uv": false
+  },
+  "name": "caisse_marchandises_poissons",
+  "parent": "block/block",
+  "ambientocclusion": true,
+  "front_gui_light": false,
+  "visible_box": [
+    1,
+    1,
+    0
+  ],
+  "variable_placeholders": "",
+  "variable_placeholder_buttons": [],
+  "timeline_setups": [],
+  "unhandled_marker_colors": [],
+  "resolution": {
+    "width": 16,
+    "height": 16
+  },
+  "elements": [
+    {
+      "name": "cube_0",
+      "box_uv": false,
+      "rescale": false,
+      "locked": false,
+      "light_emission": 0,
+      "render_order": "default",
+      "allow_mirror_modeling": true,
+      "from": [
+        1,
+        0,
+        1
+      ],
+      "to": [
+        15,
+        10,
+        15
+      ],
+      "autouv": 0,
+      "color": 0,
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            1,
+            6,
+            15,
+            16
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            1,
+            6,
+            15,
+            16
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            1,
+            6,
+            15,
+            16
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            1,
+            6,
+            15,
+            16
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            1,
+            1,
+            15,
+            15
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            1,
+            1,
+            15,
+            15
+          ],
+          "texture": 0
+        }
+      },
+      "type": "cube",
+      "uuid": "312da84c-6e84-52dd-b2d3-5ecc36e15979"
+    },
+    {
+      "name": "cube_1",
+      "box_uv": false,
+      "rescale": false,
+      "locked": false,
+      "light_emission": 0,
+      "render_order": "default",
+      "allow_mirror_modeling": true,
+      "from": [
+        2,
+        10,
+        2
+      ],
+      "to": [
+        14,
+        11.5,
+        14
+      ],
+      "autouv": 0,
+      "color": 1,
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            2,
+            4.5,
+            14,
+            6
+          ],
+          "texture": 1
+        },
+        "south": {
+          "uv": [
+            2,
+            4.5,
+            14,
+            6
+          ],
+          "texture": 1
+        },
+        "east": {
+          "uv": [
+            2,
+            4.5,
+            14,
+            6
+          ],
+          "texture": 1
+        },
+        "west": {
+          "uv": [
+            2,
+            4.5,
+            14,
+            6
+          ],
+          "texture": 1
+        },
+        "up": {
+          "uv": [
+            2,
+            2,
+            14,
+            14
+          ],
+          "texture": 1
+        },
+        "down": {
+          "uv": [
+            2,
+            2,
+            14,
+            14
+          ],
+          "texture": 1
+        }
+      },
+      "type": "cube",
+      "uuid": "cd94f478-8d2b-5a35-b450-d8f841b19832"
+    }
+  ],
+  "outliner": [
+    "312da84c-6e84-52dd-b2d3-5ecc36e15979",
+    "cd94f478-8d2b-5a35-b450-d8f841b19832"
+  ],
+  "textures": [
+    {
+      "path": "",
+      "name": "kit_caisse.png",
+      "folder": "block",
+      "namespace": "interregne",
+      "id": "0",
+      "particle": false,
+      "render_mode": "default",
+      "render_sides": "auto",
+      "frame_time": 1,
+      "frame_order_type": "loop",
+      "frame_order": "",
+      "frame_interpolate": false,
+      "visible": true,
+      "internal": true,
+      "saved": false,
+      "uuid": "317f6219-c8e7-5a8b-93cb-fd8da9d6cd82",
+      "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAU0lEQVR4nGOsijD6z8DAwODhZMBACtix7wKYZoEJPHv2ioEcwESWLmoawAJjHDlzhySNfDxcqAaE+VmRZMBoIDKMBiISoF5KtDFRIcmASzeegWkAe9Aec2e+IMoAAAAASUVORK5CYII="
+    },
+    {
+      "path": "",
+      "name": "kit_poissons.png",
+      "folder": "block",
+      "namespace": "interregne",
+      "id": "1",
+      "particle": false,
+      "render_mode": "default",
+      "render_sides": "auto",
+      "frame_time": 1,
+      "frame_order_type": "loop",
+      "frame_order": "",
+      "frame_interpolate": false,
+      "visible": true,
+      "internal": true,
+      "saved": false,
+      "uuid": "d5d3f443-dab3-57b0-8464-f7cbb0a3302d",
+      "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAe0lEQVR4nGOsX3HkPwMFgIWQAldVIYYIfz+GFRs3oYjfufuI4f4/HogB+BQxMAhhiGN1wQocik6cvoRVXERIAGHACTyKPgvIYJX7/A/JBZ8JKKIoEAmFEQsxCvGFEQsxCvGFEQuxCkFxji2MWFAEyAhMFgYCYDQlMhAEAGb2WBucW4g2AAAAAElFTkSuQmCC"
+    }
+  ]
+}
