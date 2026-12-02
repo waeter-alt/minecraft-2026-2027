@@ -107,8 +107,7 @@ public final class GroupBoardScreen extends PageScreen
         int ty = by + 18;
         if (!state.notice().isEmpty())
         {
-            Ui.chip(graphics, font, x, ty, Ui.fit(font, state.notice(), width - 8), state.ok() ? Ui.State.OK : Ui.State.BAD);
-            ty += 15;
+            ty += Ui.notice(graphics, font, x, ty, width, state.notice(), state.ok() ? Ui.State.OK : Ui.State.BAD) + 4;
         }
         return ty + 2;
     }
@@ -137,7 +136,7 @@ public final class GroupBoardScreen extends PageScreen
             final int textW = width - 26 - leftW - 12;
             final String where = (row.dungeon() ? "Donjon" : "Arène") + (row.target() == 0 ? " au choix" : " " + row.target());
             graphics.drawString(font, Component.literal(Ui.fit(font, row.name(), textW / 2)).withStyle(ChatFormatting.BOLD), textX, ry + 4, Palette.INK, false);
-            final int nameW = Math.min(font.width(row.name()), textW / 2) + 6;
+            final int nameW = Math.min(font.width(Component.literal(row.name()).withStyle(ChatFormatting.BOLD)), textW / 2) + 6;
             graphics.drawString(font, Ui.fit(font, where, textW - nameW), textX + nameW, ry + 4, row.mine() ? Palette.GREEN : Palette.MUTED, false);
             if (!row.note().isEmpty())
             {

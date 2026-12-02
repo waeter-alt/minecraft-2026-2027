@@ -143,7 +143,7 @@ public final class CasinoScreen extends GameScreen
         if (last != null && !last.notice().isEmpty() && (!last.ok() || !playing()))
         {
             final boolean win = last.ok() && last.payout() >= last.stake() && last.payout() > 0;
-            Ui.chip(graphics, font, x, ty, Ui.fit(font, last.notice(), width - 8), !last.ok() ? Ui.State.BAD : win ? Ui.State.OK : Ui.State.WAIT);
+            ty += Ui.notice(graphics, font, x, ty, width, last.notice(), !last.ok() ? Ui.State.BAD : win ? Ui.State.OK : Ui.State.WAIT) - 11;
         }
         else
         {

@@ -65,8 +65,7 @@ public final class ArcheryScreen extends GameScreen
         int ty = y;
         if (!state.notice().isEmpty())
         {
-            Ui.chip(graphics, font, x, ty, Ui.fit(font, state.notice(), width - 8), state.ok() ? Ui.State.OK : Ui.State.BAD);
-            ty += 15;
+            ty += Ui.notice(graphics, font, x, ty, width, state.notice(), state.ok() ? Ui.State.OK : Ui.State.BAD) + 4;
         }
         final String why = state.busy() ? "Un tireur est déjà en piste : patientez." : null;
         priceButton(graphics, mouseX, mouseY, x, ty, width, state.busy() ? "En piste" : "Jouer", state.fee(), purse(), !state.busy(), why,

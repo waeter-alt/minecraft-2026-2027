@@ -77,8 +77,7 @@ public final class PortalScreen extends PageScreen
         ty += 14 + extra + 4;
         if (!state.notice().isEmpty())
         {
-            Ui.chip(graphics, font, x, ty, Ui.fit(font, state.notice(), width - 8), state.ok() ? Ui.State.OK : Ui.State.BAD);
-            ty += 15;
+            ty += Ui.notice(graphics, font, x, ty, width, state.notice(), state.ok() ? Ui.State.OK : Ui.State.BAD) + 4;
         }
         return ty;
     }
