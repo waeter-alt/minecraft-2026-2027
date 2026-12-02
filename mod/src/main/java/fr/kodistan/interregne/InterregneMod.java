@@ -96,7 +96,9 @@ public class InterregneMod
      * Client-only mixin targets, checked the same way when running a client.
      */
     private static final List<String> CLIENT_MIXIN_TARGETS = List.of(
-      "com.ldtteam.structurize.client.gui.WindowExtendedBuildTool",
+      "com.ldtteam.structurize.items.ItemBuildTool",
+      "com.minecolonies.core.client.gui.WindowSuggestBuildTool",
+      "com.minecolonies.core.network.messages.client.OpenBuildWindowMessage",
       "com.minecolonies.api.blocks.AbstractBlockHut",
       "com.minecolonies.core.blocks.huts.BlockHutTownHall",
       "com.minecolonies.core.client.gui.AbstractWindowModuleBuilding",
