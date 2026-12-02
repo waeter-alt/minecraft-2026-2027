@@ -6,6 +6,7 @@ import fr.kodistan.interregne.cite.build.CiteRegistry;
 import fr.kodistan.interregne.cite.build.CiteStructure;
 import fr.kodistan.interregne.cite.build.Palettes;
 import fr.kodistan.interregne.cite.build.Site;
+import fr.kodistan.interregne.cite.maisons.MaisonColombages;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.BeehiveBlock;
 import net.minecraft.world.level.block.Blocks;
@@ -21,8 +22,8 @@ import java.util.Map;
 /**
  * The "zone libre" terraces of the plan, where the players' huts will stand: the city builds no house there, but it does
  * not leave a lawn. Paved lanes in a grid cut the terrace into plots of 27 x 19 blocks, hedged along the streets, lit,
- * with benches; a wood of trees thickens along the terrace edges. Plots that stand whole inside the zone are, a little
- * under half the time, left bare for a hut (grass, flowers, a corner post) and otherwise given a pretty use: a lily pond
+ * with benches; a wood of trees thickens along the terrace edges. Plots are, about a fifth of the time, left bare for a hut (grass, flowers, a corner post),
+ * mostly built with a pair of town houses, and otherwise given a pretty use: a lily pond
  * under a willow, an orchard, a flower meadow with a gazebo, a birch grove, a kitchen garden, a sheep pen.
  */
 public final class ZonesLibres implements CiteStructure
@@ -36,6 +37,9 @@ public final class ZonesLibres implements CiteStructure
     private static final int CD   = PZ - LANE;
 
     private static final int BARE = -1;
+    private static final int HOUSES = 6;
+
+    private final MaisonColombages house = new MaisonColombages();
 
     /** A tree's pruning looks five blocks round it: two trees closer than this would cut each other's leaves loose. */
     private static final int TREE_GAP = 9;
@@ -176,6 +180,13 @@ public final class ZonesLibres implements CiteStructure
                 case 3 -> grove(site, c, x0, z0, seed);
                 case 4 -> kitchenGarden(site, c, x0, z0, seed);
                 case 5 -> pen(site, c, x0, z0, seed);
+                case HOUSES ->
+                {
+                    if (!houses(site, c, ok, edge, x0, z0, seed, plot.getKey()))
+                    {
+                        bare(site, c, ok, edge, x0, z0, seed);
+                    }
+                }
                 default -> bare(site, c, ok, edge, x0, z0, seed);
             }
         }
@@ -215,18 +226,92 @@ public final class ZonesLibres implements CiteStructure
     {
         final int x0 = ox + cx * PX + LANE;
         final int z0 = oz + cz * PZ + LANE;
-        for (int x = x0; x < x0 + CW; x++)
+        final double n = Brush.noise(seed + 77, cx, 0, cz);
+        if (n < 0.22)
+        {
+            return BARE;
+        }
+        boolean whole = true;
+        for (int x = x0; x < x0 + CW && whole; x++)
         {
             for (int z = z0; z < z0 + CD; z++)
             {
                 if (at(edge, x, z) < 4)
                 {
-                    return BARE;
+                    whole = false;
+                    break;
                 }
             }
         }
-        final double n = Brush.noise(seed + 77, cx, 0, cz);
-        return n < 0.4 ? BARE : Math.min(5, (int) ((n - 0.4) / 0.6 * 6));
+        // Most plots carry a pair of town houses (the district must read as a town, not a lawn); the rest keep a pretty use
+        if (n < (whole ? 0.62 : 0.8))
+        {
+            return HOUSES;
+        }
+        return whole ? Math.min(5, (int) ((n - 0.62) / 0.38 * 6)) : BARE;
+    }
+
+    /**
+     * Two town houses side by side on the plot's lane side, doors on the south lane, a flowery yard behind. A house whose
+     * lot does not stand whole inside the zone is skipped; false when neither fits.
+     */
+    private boolean houses(final Site site, final Canvas c, final boolean[][] ok, final int[][] edge, final int x0, final int z0, final long seed, final long key)
+    {
+        final java.util.Random r = new java.util.Random(seed * 131 + key);
+        final int depth = Math.min(CD, MaisonColombages.MIN_D + r.nextInt(5) + 1);
+        final int w1 = 12 + r.nextInt(3);
+        final int w2 = Math.min(MaisonColombages.MAX_W, CW - w1 - 1);
+        final int lotZ = z0 + CD - depth;
+        int built = 0;
+        final int[][] lots = { { x0, w1 }, { x0 + w1 + 1, w2 } };
+        for (int i = 0; i < 2; i++)
+        {
+            final int lx = lots[i][0];
+            final int w = lots[i][1];
+            if (w < MaisonColombages.MIN_W || !lotFree(ok, edge, lx, lotZ, w, depth))
+            {
+                continue;
+            }
+            house.build(site.lot(lx, lotZ, w, depth, Direction.SOUTH, seed * 31 + key + i * 7919L, "maison-" + lx + "-" + lotZ));
+            built++;
+        }
+        // Yard behind: flowers, a bush or a tree, the light of a lantern post
+        for (int x = x0; x < x0 + CW; x++)
+        {
+            for (int z = z0; z < lotZ; z++)
+            {
+                if (x < 0 || z < 0 || x >= ok.length || z >= ok[0].length || !ok[x][z] || edge[x][z] < 2)
+                {
+                    continue;
+                }
+                final int g = site.ground(x, z);
+                final double n = Brush.noise(seed + 9, x, g, z);
+                if (n < 0.12)
+                {
+                    c.setIfAir(x, g + 1, z, Brush.flower(seed, x, g, z));
+                }
+                else if (n < 0.2)
+                {
+                    c.setIfAir(x, g + 1, z, Mats.HAIE.get());
+                }
+            }
+        }
+        return built > 0;
+    }
+
+    private static boolean lotFree(final boolean[][] ok, final int[][] edge, final int x0, final int z0, final int w, final int d)
+    {
+        for (int x = x0; x < x0 + w; x++)
+        {
+            for (int z = z0; z < z0 + d; z++)
+            {
+                if (x < 0 || z < 0 || x >= ok.length || z >= ok[0].length || !ok[x][z] || edge[x][z] < 2)
+                {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     private static void pave(final Canvas c, final long seed, final int x, final int g, final int z)

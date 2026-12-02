@@ -197,7 +197,9 @@ public final class MaisonColombages implements CiteStructure
 
         // Roof, its gables timbered like the walls
         final int slopeHalf = (kind == RoofKind.PIGNON_X ? zf - zb + 2 * j + 1 : x1 - x0 + 1) / 2 + OVER;
-        final int pitch = slopeHalf <= 6 && r.nextBoolean() ? 2 : 1;
+        // A steep hip roof leaves its ridge cap detached from the courses below it: hips stay at one block per block
+        final boolean steep = slopeHalf <= 6 && r.nextBoolean();
+        final int pitch = steep && kind != RoofKind.CROUPE ? 2 : 1;
         Brush.roof(c, x0, zb - j, x1, zf + j, yTop, kind, OVER, pitch, p.roof(), p.plaster());
         gables(c, kind, x0, x1, zb - j, zf + j, yTop, p);
 
