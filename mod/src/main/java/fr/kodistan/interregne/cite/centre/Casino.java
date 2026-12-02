@@ -99,6 +99,11 @@ public final class Casino implements CiteStructure
 
         galerie(c, x0, x1, zb, zf, mid, floorY, p, seed);
         salle(c, site, x0, x1, zb, zf, mid, floorY, p, seed);
+        Detail.lierre(c, x0, zb, x0, zf, Direction.WEST, yg + 1, yg + 5, seed, 0.5);
+        Detail.lierre(c, x1, zb, x1, zf, Direction.EAST, yg + 1, yg + 5, seed + 1, 0.5);
+        Detail.lierre(c, x0, zb, x1, zb, Direction.NORTH, yg + 1, yg + 6, seed + 2, 0.4);
+        Detail.arbre(c, 2, yg + 1, zb + 6, 5, Blocks.CHERRY_LOG, Blocks.CHERRY_LEAVES);
+        Detail.arbre(c, w - 3, yg + 1, zb + 6, 5, Blocks.CHERRY_LOG, Blocks.CHERRY_LEAVES);
         arriere(c, site, w, zb, yg, mid, seed);
     }
 
@@ -262,7 +267,7 @@ public final class Casino implements CiteStructure
         // Slot machines along the back wall: a dispenser face, a glowing lamp above
         for (int x = x0 + 4; x <= x1 - 4; x += 2)
         {
-            if (x >= mid - 6 && x <= mid + 5)
+            if ((x >= mid - 6 && x <= mid + 5) || x < x0 + 9 || x > x1 - 9)
             {
                 continue;
             }
@@ -271,6 +276,49 @@ public final class Casino implements CiteStructure
             c.set(x, yg + 3, zb + 1, Blocks.GOLD_BLOCK.defaultBlockState());
             Detail.tabouret(c, x, yg + 1, zb + 2);
         }
+        // The big prize in a glass case at the back left: a mannequin in rare armour, a gem, spotlights
+        final int vx = x0 + 3;
+        final int vz = zb + 1;
+        for (int x = vx; x <= vx + 4; x++)
+        {
+            for (int z = vz; z <= vz + 4; z++)
+            {
+                final boolean edge = x == vx || x == vx + 4 || z == vz || z == vz + 4;
+                c.set(x, yg + 1, z, edge ? Blocks.GOLD_BLOCK.defaultBlockState() : Blocks.QUARTZ_BLOCK.defaultBlockState());
+                if (edge)
+                {
+                    for (int y = yg + 2; y <= yg + 5; y++)
+                    {
+                        c.set(x, y, z, Blocks.GLASS.defaultBlockState());
+                    }
+                }
+                c.set(x, yg + 6, z, edge ? Blocks.GOLD_BLOCK.defaultBlockState() : Blocks.SEA_LANTERN.defaultBlockState());
+            }
+        }
+        c.set(vx + 2, yg + 2, vz + 2, Blocks.QUARTZ_PILLAR.defaultBlockState());
+        c.set(vx + 2, yg + 3, vz + 2, Detail.MANNEQUIN.facing(Direction.SOUTH));
+        c.set(vx + 1, yg + 2, vz + 1, Detail.GEMME.get());
+        c.set(vx + 3, yg + 2, vz + 1, Blocks.GOLD_BLOCK.defaultBlockState());
+        c.set(vx + 3, yg + 2, vz + 3, Blocks.CHEST.defaultBlockState().setValue(net.minecraft.world.level.block.ChestBlock.FACING, Direction.SOUTH));
+        c.set(vx + 1, yg + 2, vz + 3, Blocks.GOLD_BLOCK.defaultBlockState());
+        // The wheel of fortune on the back wall, right: a disc of coloured wool round a golden hub
+        final int wx = x1 - 6;
+        final int wy = yg + 5;
+        for (int dx = -3; dx <= 3; dx++)
+        {
+            for (int dy = -3; dy <= 3; dy++)
+            {
+                final double r = Math.hypot(dx, dy);
+                if (r > 3.4)
+                {
+                    continue;
+                }
+                final int sector = (int) Math.floor((Math.atan2(dy, dx) + Math.PI) / (Math.PI / 4));
+                c.set(wx + dx, wy + dy, zb + 1, r < 1.1 ? Blocks.GOLD_BLOCK.defaultBlockState() : r > 2.9 ? Blocks.DARK_OAK_PLANKS.defaultBlockState()
+                                                : (sector % 2 == 0 ? Blocks.RED_WOOL.defaultBlockState() : Blocks.WHITE_WOOL.defaultBlockState()));
+            }
+        }
+        c.set(wx, wy + 4, zb + 1, Blocks.GOLD_BLOCK.defaultBlockState());
         // The cashier's cage in the back middle: bars, two counters, a safe of gold
         for (int x = mid - 5; x <= mid + 4; x++)
         {

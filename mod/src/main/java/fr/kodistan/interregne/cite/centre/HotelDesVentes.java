@@ -111,7 +111,16 @@ public final class HotelDesVentes implements CiteStructure
         final int rz = (zb + zf) / 2;
         Brush.chimney(c, x1 - 3, zb + 2, floorY[2] + 1, roof.surface(x1 - 3, zb + 2) + 2, p);
         c.setIfAir(mid, roof.surface(mid, rz) + 1, rz, Detail.GIROUETTE.get());
+        // Ivy on the stone of the hall, trees at the back
+        Detail.lierre(c, x0, zb, x0, zf, Direction.WEST, yg + 1, yg + 5, seed, 0.6);
+        Detail.lierre(c, x1, zb, x1, zf, Direction.EAST, yg + 1, yg + 5, seed + 1, 0.6);
+        Detail.lierre(c, x0, zb, x1, zb, Direction.NORTH, yg + 1, yg + 5, seed + 2, 0.4);
         arriere(c, site, w, zb, yg, mid, seed);
+        if (zb >= 5)
+        {
+            Detail.arbre(c, 5, yg + 1, 2, 5, Blocks.OAK_LOG, Blocks.OAK_LEAVES);
+            Detail.arbre(c, w - 6, yg + 1, 2, 5, Blocks.OAK_LOG, Blocks.OAK_LEAVES);
+        }
     }
 
     private static void cour(final Canvas c, final Site site, final int w, final int d, final int yg, final int zb, final int zq, final long seed)
@@ -383,7 +392,18 @@ public final class HotelDesVentes implements CiteStructure
         }
         c.set(mid - 1, py + 1, zb + 3, Blocks.LECTERN.defaultBlockState().setValue(net.minecraft.world.level.block.LecternBlock.FACING, Direction.NORTH));
         c.set(mid, py + 1, zb + 3, Blocks.ANVIL.defaultBlockState().setValue(net.minecraft.world.level.block.AnvilBlock.FACING, Direction.NORTH));
-        site.vendor(mid - 1, py + 1, zb + 2, Direction.SOUTH, "commissaire_priseur");
+        // The reception counter just inside the door, where the Empire buys and sells: the auctioneer stands behind it
+        for (int x = mid - 9; x <= mid - 4; x++)
+        {
+            c.set(x, yg + 1, zf - 3, Blocks.DARK_OAK_SLAB.defaultBlockState().setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.SLAB_TYPE,
+              net.minecraft.world.level.block.state.properties.SlabType.DOUBLE));
+            Detail.tabouret(c, x, yg + 1, zf - 2);
+        }
+        c.set(mid - 9, yg + 2, zf - 3, Detail.candle(3));
+        c.set(mid - 4, yg + 2, zf - 3, Brush.pottedFlower(seed, mid, yg, zf));
+        c.set(mid - 6, yg + 2, zf - 3, Blocks.LECTERN.defaultBlockState().setValue(net.minecraft.world.level.block.LecternBlock.FACING, Direction.SOUTH));
+        c.set(mid - 7, yg + 2, zf - 3, Blocks.GRINDSTONE.defaultBlockState());
+        site.vendor(mid - 6, yg + 1, zf - 4, Direction.SOUTH, "commissaire_priseur");
         for (final int bx : new int[] {mid - 3, mid + 2})
         {
             Detail.accroche(c, bx, yg + 4, zb, Direction.SOUTH, Detail.BANNIERE);
@@ -391,7 +411,7 @@ public final class HotelDesVentes implements CiteStructure
         Detail.accroche(c, mid - 1, yg + 5, zb, Direction.SOUTH, Detail.ENSEIGNE_SAC);
         Detail.tapis(c, mid - 2, zb + 5, mid + 1, zf - 1, yg + 1, Blocks.RED_CARPET);
         // Benches facing the podium
-        for (int z = zb + 7; z <= zf - 4; z += 2)
+        for (int z = zb + 7; z <= zf - 7; z += 2)
         {
             for (int x = mid - 8; x <= mid + 7; x++)
             {

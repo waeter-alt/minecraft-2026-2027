@@ -34,6 +34,7 @@ final class Detail
     static final Mat ENSEIGNE_CHOPE = Mat.kit("enseigne_chope", Blocks.OAK_WALL_SIGN);
     static final Mat ENSEIGNE_DE    = Mat.kit("enseigne_de", Blocks.OAK_WALL_SIGN);
     static final Mat ENSEIGNE_SAC   = Mat.kit("enseigne_sac", Blocks.OAK_WALL_SIGN);
+    static final Mat CIBLE          = Mat.kit("cible_tir", Blocks.TARGET);
     static final Mat ETAL           = Mat.kit("etal_marche", Blocks.CRAFTING_TABLE);
     static final Mat BANNIERE       = Mat.kit("banniere_imperiale", Blocks.RED_WALL_BANNER);
     static final Mat BORNE          = Mat.kit("borne", Blocks.STONE_BRICK_WALL);
@@ -456,5 +457,95 @@ final class Detail
     static BlockState chainY()
     {
         return Blocks.CHAIN.defaultBlockState().setValue(ChainBlock.AXIS, Direction.Axis.Y);
+    }
+
+    /**
+     * Ivy on a wall that faces {@code out}, along (xa, za) to (xb, zb), from y0 up to y1: strands hanging from the top, patchy,
+     * only where the wall is there and the cell outside it is free.
+     */
+    static void lierre(final Canvas c, final int xa, final int za, final int xb, final int zb, final Direction out, final int y0, final int y1, final long seed,
+      final double density)
+    {
+        final int[] a = Brush.alongOf(out);
+        final int n = Math.max(xb - xa, zb - za) + 1;
+        final net.minecraft.world.level.block.state.properties.BooleanProperty face = net.minecraft.world.level.block.VineBlock.getPropertyForFace(out.getOpposite());
+        for (int u = 0; u < n; u++)
+        {
+            final int x = xa + a[0] * u;
+            final int z = za + a[1] * u;
+            if (Brush.noise(seed, x, y1, z) > density)
+            {
+                continue;
+            }
+            final int len = 2 + (int) (Brush.noise(seed + 1, x, y0, z) * (y1 - y0));
+            for (int y = y1; y > y1 - len && y >= y0; y--)
+            {
+                if (!c.isAir(x, y, z) && c.isAir(x + out.getStepX(), y, z + out.getStepZ()))
+                {
+                    c.set(x + out.getStepX(), y, z + out.getStepZ(), Blocks.VINE.defaultBlockState().setValue(face, true));
+                }
+            }
+        }
+    }
+
+    /**
+     * A small broadleaf tree: trunk of {@code h} logs, a rounded crown of persistent leaves.
+     */
+    static void arbre(final Canvas c, final int x, final int y, final int z, final int h, final Block log, final Block leaves)
+    {
+        for (int i = 0; i < h; i++)
+        {
+            c.set(x, y + i, z, log.defaultBlockState());
+        }
+        for (int dx = -2; dx <= 2; dx++)
+        {
+            for (int dz = -2; dz <= 2; dz++)
+            {
+                for (int dy = h - 2; dy <= h + 1; dy++)
+                {
+                    final double r = Math.hypot(dx, dz) + Math.abs(dy - (h - 0.5)) * 0.9;
+                    if (r < 2.7 && !(dx == 0 && dz == 0 && dy < h))
+                    {
+                        c.setIfAir(x + dx, y + dy, z + dz, leaves.defaultBlockState().setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT, true));
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * A basin with a rim of stone brick and water at ground level, and a pillar with a bowl in the middle when it is wide enough.
+     */
+    static void bassin(final Canvas c, final int x0, final int z0, final int w, final int d, final int yg)
+    {
+        for (int x = x0; x < x0 + w; x++)
+        {
+            for (int z = z0; z < z0 + d; z++)
+            {
+                final boolean rim = x == x0 || x == x0 + w - 1 || z == z0 || z == z0 + d - 1;
+                if (rim)
+                {
+                    c.set(x, yg, z, Blocks.STONE_BRICKS.defaultBlockState());
+                    c.set(x, yg + 1, z, Blocks.STONE_BRICK_SLAB.defaultBlockState());
+                }
+                else
+                {
+                    c.set(x, yg, z, Blocks.WATER.defaultBlockState());
+                }
+            }
+        }
+        if (w >= 5 && d >= 5)
+        {
+            final int cx = x0 + w / 2;
+            final int cz = z0 + d / 2;
+            c.set(cx, yg, cz, Blocks.STONE_BRICKS.defaultBlockState());
+            c.set(cx, yg + 1, cz, Blocks.STONE_BRICK_WALL.defaultBlockState());
+            c.set(cx, yg + 2, cz, Blocks.STONE_BRICK_WALL.defaultBlockState());
+            c.set(cx, yg + 3, cz, Blocks.STONE_BRICK_SLAB.defaultBlockState());
+            for (final Direction dir : Direction.Plane.HORIZONTAL)
+            {
+                c.set(cx + dir.getStepX(), yg + 3, cz + dir.getStepZ(), Blocks.STONE_BRICK_SLAB.defaultBlockState());
+            }
+        }
     }
 }

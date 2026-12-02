@@ -114,6 +114,13 @@ public final class Banque implements CiteStructure
         etages(c, x0, x1, zb, zf, cw, floorY, mid, seed);
         passages(c, x0, x1, zf, cw, mid, px0, px1, yg, floorY, p);
 
+        // Ivy on the stone of the sides and the back, and on the vault
+        Detail.lierre(c, x0, zb, x0, zf, Direction.WEST, yg + 1, yg + 5, seed, 0.55);
+        Detail.lierre(c, x1, zb, x1, zf, Direction.EAST, yg + 1, yg + 5, seed + 1, 0.55);
+        Detail.lierre(c, vx0, 2, vx0, zb, Direction.WEST, yg + 1, yg + 8, seed + 2, 0.7);
+        Detail.lierre(c, vx1, 2, vx1, zb, Direction.EAST, yg + 1, yg + 8, seed + 3, 0.7);
+        Detail.lierre(c, vx0, 2, vx1, 2, Direction.NORTH, yg + 1, yg + 8, seed + 4, 0.6);
+
         // Roof details: chimneys, weather vane
         for (final int cx : new int[] {x0 + 2, x1 - 2})
         {
@@ -208,31 +215,12 @@ public final class Banque implements CiteStructure
             c.set(0, yg + 1, z, Palettes.HAIE.get());
             c.set(w - 1, yg + 1, z, Palettes.HAIE.get());
         }
-        // Little trees in the side yards, benches under them
-        for (final int tx : new int[] {3, w - 4})
-        {
-            final int tz = 4;
-            for (int y = 1; y <= 4; y++)
-            {
-                c.set(tx, yg + y, tz, Blocks.CHERRY_LOG.defaultBlockState());
-            }
-            for (int dx = -2; dx <= 2; dx++)
-            {
-                for (int dz = -2; dz <= 2; dz++)
-                {
-                    for (int dy = 3; dy <= 6; dy++)
-                    {
-                        final double r = Math.hypot(dx, dz) + Math.abs(dy - 4.5) * 0.9;
-                        if (r < 2.7 && !(dx == 0 && dz == 0 && dy <= 4))
-                        {
-                            c.setIfAir(tx + dx, yg + dy, tz + dz, Blocks.CHERRY_LEAVES.defaultBlockState().setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT, true));
-                        }
-                    }
-                }
-            }
-            final int bx = tx < w / 2 ? tx + 2 : tx - 2;
-            c.set(bx, yg + 1, tz, Detail.BANC.facing(tx < w / 2 ? Direction.EAST : Direction.WEST));
-        }
+        // East yard: a cherry tree, a bench under it; west yard: a small pond with a pillar, reeds of flowers round it
+        Detail.arbre(c, w - 4, yg + 1, 4, 5, Blocks.CHERRY_LOG, Blocks.CHERRY_LEAVES);
+        c.set(w - 6, yg + 1, 4, Detail.BANC.facing(Direction.WEST));
+        c.set(w - 6, yg + 1, 5, Detail.BANC.facing(Direction.WEST));
+        Detail.bassin(c, 1, 2, 5, 5, yg);
+        Detail.arbre(c, 3, yg + 1, 9, 4, Blocks.CHERRY_LOG, Blocks.CHERRY_LEAVES);
         // Lamps and bollards along the forecourt edge
         for (int x = 1; x < w; x += 4)
         {
@@ -381,7 +369,7 @@ public final class Banque implements CiteStructure
         {
             for (int z = zb + 1; z <= zf - 1; z++)
             {
-                c.set(x, yg, z, (x + z) % 2 == 0 ? Blocks.POLISHED_ANDESITE.defaultBlockState() : Blocks.SMOOTH_STONE.defaultBlockState());
+                c.set(x, yg, z, (x + z) % 2 == 0 ? Blocks.QUARTZ_BLOCK.defaultBlockState() : Blocks.POLISHED_ANDESITE.defaultBlockState());
             }
         }
         // Void in the first-floor floor, with a rail round it
@@ -416,7 +404,7 @@ public final class Banque implements CiteStructure
         Brush.flight(c, x0 + 1, zb + 2, floorY[0], floorY[1], Direction.SOUTH, stairs);
         Brush.flight(c, x1 - 1, zf - 2, floorY[1], floorY[2], Direction.NORTH, stairs);
         // Row of wickets: posts, grilles, an open counter in each cell; the banker stands behind the middle one
-        final int cells = Math.max(2, (x1 - x0 - 12) / 4);
+        final int cells = Math.max(2, (x1 - x0 - 8) / 4);
         final int xs = mid - 2 * cells;
         final int zc = zb + 4;
         for (int i = 0; i <= cells; i++)
@@ -487,6 +475,18 @@ public final class Banque implements CiteStructure
         for (final int bx : new int[] {x0 + 6, x1 - 6})
         {
             Detail.accroche(c, bx, yg + 3, zf, Direction.NORTH, Detail.BANNIERE);
+        }
+        // Waiting benches facing the wickets, a pot of azalea in each corner
+        for (final int bz : new int[] {zf - 4, zf - 6})
+        {
+            for (final int bx : new int[] {mid - 7, mid - 6, mid - 5, mid + 4, mid + 5, mid + 6})
+            {
+                Detail.chaise(c, bx, yg + 1, bz, Direction.NORTH);
+            }
+        }
+        for (final int px : new int[] {x0 + 1, x1 - 1})
+        {
+            c.setIfAir(px, yg + 1, zb + 1, Blocks.POTTED_FLOWERING_AZALEA.defaultBlockState());
         }
         // Benches along the front, plants by the door
         for (final int bx : new int[] {x0 + 3, x1 - 3})

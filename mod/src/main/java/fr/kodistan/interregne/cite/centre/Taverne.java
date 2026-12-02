@@ -104,6 +104,11 @@ public final class Taverne implements CiteStructure
         cuisine(c, site, bx0, bx1, bz0, zb, yg, mid, seed);
         chambres(c, x0, x1, zb, zf, floorY, p, seed);
 
+        // Ivy on the stone
+        Detail.lierre(c, x0, zb, x0, zf, Direction.WEST, yg + 1, yg + 5, seed, 0.6);
+        Detail.lierre(c, x0, zb, x1, zb, Direction.NORTH, yg + 1, yg + 5, seed + 1, 0.4);
+        Detail.lierre(c, bx0, bz0, bx0, zb, Direction.WEST, yg + 1, yg + 8, seed + 2, 0.7);
+        Detail.lierre(c, bx0, bz0, bx1, bz0, Direction.NORTH, yg + 1, yg + 8, seed + 3, 0.6);
         // The big chimney on the east gable and one on the kitchen
         cheminee(c, x1, (zb + zf) / 2, yg, floorY[4], roof, p);
         Brush.chimney(c, bx1 - 1, bz0 + 1, backFloor[2] + 1, roof.surface(bx1 - 1, bz0 + 1) + 2, p);
@@ -290,12 +295,12 @@ public final class Taverne implements CiteStructure
             Brush.hangingLantern(c, x, floorY[1] - 1, bz + 1);
         }
         site.vendor(mid - 2, yg + 1, zb + 2, Direction.SOUTH, "aubergiste");
-        // Tables and chairs, left clear a path from the door to the bar
-        for (int z = zb + 6; z <= zf - 3; z += 4)
+        // Tables and chairs, left clear a path from the door to the bar and the fireplace its hearth
+        for (final int z : new int[] {zb + 7, zb + 11})
         {
-            for (int x = x0 + 5; x <= x1 - 6; x += 5)
+            for (int x = x0 + 4; x <= x1 - 5; x += 4)
             {
-                if (x >= mid - 2 && x <= mid)
+                if (x + 1 >= mid - 1 && x <= mid)
                 {
                     continue;
                 }
@@ -306,6 +311,14 @@ public final class Taverne implements CiteStructure
                 Detail.chaise(c, x + 1, yg + 1, z + 1, Direction.NORTH);
             }
         }
+        // A little stage in the front corner: planks, a jukebox, note blocks, a stool for the bard
+        c.fill(x0 + 1, yg + 1, zf - 4, x0 + 3, yg + 1, zf - 1, Blocks.SPRUCE_PLANKS.defaultBlockState());
+        c.set(x0 + 1, yg + 2, zf - 3, Blocks.JUKEBOX.defaultBlockState());
+        c.set(x0 + 1, yg + 2, zf - 2, Blocks.NOTE_BLOCK.defaultBlockState());
+        c.set(x0 + 1, yg + 2, zf - 1, Blocks.NOTE_BLOCK.defaultBlockState());
+        Detail.tabouret(c, x0 + 3, yg + 2, zf - 2);
+        Brush.hangingLantern(c, x0 + 2, floorY[1] - 1, zf - 3);
+        Detail.accroche(c, x0, yg + 3, zf - 2, Direction.EAST, Detail.CIBLE);
         // Chandeliers, and a long table by the west wall under the stairs
         Detail.lustre(c, mid - 2, floorY[1], zm + 2, 2);
         Detail.lustre(c, mid + 5, floorY[1], zm + 3, 2);
@@ -314,8 +327,6 @@ public final class Taverne implements CiteStructure
         // Stairs up, west end
         final Mat stairs = Mat.of(Blocks.SPRUCE_STAIRS);
         Brush.flight(c, x0 + 1, zb + 2, floorY[0], floorY[1], Direction.SOUTH, stairs);
-        c.set(x0 + 3, yg + 1, zf - 1, Blocks.BARREL.defaultBlockState());
-        c.set(x0 + 3, yg + 2, zf - 1, Blocks.BARREL.defaultBlockState());
         // Banners and a dartboard-like target on the walls
         Detail.accroche(c, x0 + 6, yg + 3, zf, Direction.NORTH, Detail.BANNIERE);
         Detail.accroche(c, x1 - 6, yg + 3, zf, Direction.NORTH, Detail.BANNIERE);

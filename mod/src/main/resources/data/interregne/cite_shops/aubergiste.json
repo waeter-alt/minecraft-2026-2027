@@ -1,0 +1,30 @@
+{
+  "nom": "Aubergiste",
+  "offres": [
+    { "objet": "minecraft:bread", "quantite": 2, "prix": 4 },
+    { "objet": "minecraft:baked_potato", "quantite": 3, "prix": 6 },
+    { "objet": "minecraft:cooked_chicken", "quantite": 2, "prix": 10 },
+    { "objet": "minecraft:cooked_beef", "quantite": 2, "prix": 12 },
+    { "objet": "minecraft:cooked_porkchop", "quantite": 2, "prix": 12 },
+    { "objet": "minecraft:mushroom_stew", "prix": 8 },
+    { "objet": "minecraft:rabbit_stew", "prix": 14 },
+    { "objet": "minecraft:pumpkin_pie", "quantite": 2, "prix": 9 },
+    { "objet": "minecraft:honey_bottle", "quantite": 2, "prix": 11 },
+    { "objet": "minecraft:golden_carrot", "quantite": 2, "prix": 18, "stock": 12, "reappro_minutes": 20 },
+    {
+      "objet": "minecraft:potion",
+      "composants": { "minecraft:custom_name": "\"Chope de la maison\"", "minecraft:potion_contents": { "potion": "minecraft:swiftness" } },
+      "prix": 25,
+      "stock": 8,
+      "reappro_minutes": 15
+    }
+  ],
+  "rachat": [
+    { "objet": "minecraft:potato", "quantite": 16, "prix": 5 },
+    { "objet": "minecraft:carrot", "quantite": 16, "prix": 5 },
+    { "objet": "minecraft:beetroot", "quantite": 16, "prix": 5 },
+    { "objet": "minecraft:pumpkin", "quantite": 4, "prix": 6 },
+    { "objet": "minecraft:sweet_berries", "quantite": 16, "prix": 6 },
+    { "objet": "minecraft:honeycomb", "quantite": 4, "prix": 8 }
+  ]
+}
