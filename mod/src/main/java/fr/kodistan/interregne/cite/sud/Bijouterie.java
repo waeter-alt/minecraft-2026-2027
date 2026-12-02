@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.cite.sud;
 
 import fr.kodistan.interregne.cite.build.Brush;
+import fr.kodistan.interregne.cite.build.Devanture;
 import fr.kodistan.interregne.cite.build.Brush.RoofKind;
 import fr.kodistan.interregne.cite.build.Canvas;
 import fr.kodistan.interregne.cite.build.CiteStructure;
@@ -148,7 +149,7 @@ public final class Bijouterie implements CiteStructure
         c.set(X1 - 2, f2 + 7, ZB + 1, st(Blocks.CAMPFIRE).setValue(net.minecraft.world.level.block.CampfireBlock.LIT, true)
                                         .setValue(net.minecraft.world.level.block.CampfireBlock.SIGNAL_FIRE, false));
         // Over the door: the hanging gem sign and, on brackets, the gem
-        Bati.sign(c, 7, yg + 5, ZF + 1, Direction.SOUTH, "enseigne_gemme", Blocks.SPRUCE_WALL_SIGN);
+        Devanture.put(c, 7, yg + 5, ZF + 1, Direction.SOUTH, "joaillier");
         // Gems on quartz pedestals in the yard
         for (final int x : new int[] {3, 11})
         {

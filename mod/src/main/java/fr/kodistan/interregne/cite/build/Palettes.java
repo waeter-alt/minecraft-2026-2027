@@ -54,6 +54,8 @@ public final class Palettes
     public static final Mat RAMBARDE   = Mat.kit("rambarde", Blocks.DARK_OAK_FENCE);
     public static final Mat CHEMINEE   = Mat.kit("brique_cheminee", Blocks.BRICKS);
     public static final Mat LANTERNE   = Mat.kit("lanterne", Blocks.LANTERN);
+    // The kit lantern hangs on its chain: for under a beam or a ceiling; standing ones stay the vanilla lantern
+    public static final Mat LANTERNE_SUSPENDUE = Mat.kit("lanterne_suspendue", Blocks.LANTERN);
     // Leaves left to themselves would rot away: persistent ones stay
     public static final Mat JARDINIERE = Mat.kit("jardiniere", Mat.of(Blocks.FLOWERING_AZALEA_LEAVES.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true)));
     public static final Mat HAIE       = Mat.kit("haie", Mat.of(Blocks.AZALEA_LEAVES.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true)));

@@ -84,10 +84,10 @@ Les corrections des tours 1 et 2 de vérification ont été commitées **directe
 
 **Kit et modèles**
 
-- **Le kit (55 blocs) a été généré par script, pas modélisé dans Blockbench.**
-  - Pourquoi : le serveur MCP de Blockbench est resté injoignable (ECONNREFUSED) pendant tout le workflow.
-  - **C'est un écart à la règle du dépôt** : à reprendre dans Blockbench (§6).
-- Les skins des vendeurs sont peints par code, pour la même raison.
+- **Le kit (88 blocs) est désormais modélisé et peint dans Blockbench** (branche `cite/blockbench`), les 13 devantures de boutique comprises.
+  - Il avait d'abord été généré par script (le serveur MCP de Blockbench était injoignable pendant le workflow), ce qui était un écart à la règle du dépôt, corrigé depuis.
+  - Défaut trouvé et corrigé en route : les textures `mat_*`, `tuile_*`, `crepi_*`, `colombage_*`, `pave_*` et `dalle_quai` du premier passage Blockbench avaient été exportées vides (l'image n'était pas encore chargée au moment de l'export) : toitures, façades et pavés auraient été invisibles en jeu. `KitResourcesTest` refuse désormais une texture vide.
+- Les 24 skins de PNJ (vendeurs et figurants) sont peints dans Blockbench (format Minecraft Skin) : sources `.bbmodel` et PNG dans `art/cite-vendeurs/`, pinceau `peintre.js` et fiches `vendeurs.js` exécutés dans Blockbench via `risky_eval`, exports dans `assets/interregne/textures/entity/vendeur/`.
 
 **Murailles**
 
@@ -190,7 +190,7 @@ Le workflow a été arrêté pendant l'étape « correction services / UI (véri
      - le bord de zone ;
      - l'arrière du palais.
 3. **Critiques et corrections** sur ce tour 3 : mêmes trois angles (rendu, fonctionnel, technique). Corriger ce qui bloque.
-4. **Blockbench** : refaire dans Blockbench les modèles du kit et les skins de vendeurs (sources `.bbmodel` dans `art/`, exports dans `assets/`).
+4. **Blockbench** : le kit et les skins de PNJ sont faits.
    - Démarrer Blockbench avant de lancer le MCP (`127.0.0.1:3000/bb-mcp`).
    - Duncan veut nos propres modèles : c'est l'écart le plus visible par rapport à sa demande.
 5. **Fiche de livraison** `mod/docs/cite-imperiale-livraison.md`, avec les meilleures captures dans `mod/docs/img/cite-livraison/`. Ensuite, lancer `./gradlew checkEnv`.
@@ -218,7 +218,7 @@ Pour le reprendre après un arrêt : `Workflow({scriptPath: <ce script>, resumeF
 
 ## 7. Problèmes connus
 
-- **Kit et skins générés par script, pas par Blockbench** : écart à la règle du dépôt (§3).
+- Skins de PNJ : refaits dans Blockbench ; à revoir en jeu (tour de captures).
 - **Palettes encore en vanilla**, faute de bloc dans le kit : `tuile_rouge_sombre`, `tuile_brune`, `crepi_blanc`, `crepi_ocre`, `colombage_brun`, `plancher`, `pierre_taillee`, `pierre_chainage`, volets, portes, vitres, rambarde, cheminée, haie, lanterne suspendue.
 - **Le toit rouge dominant n'est pas respecté partout** : la banque, le casino et l'Hôtel des Ventes sont en ardoise.
 - **Destinations des portails** : `cite_portails.json` est vide (l'église a 10 cadres prêts). L'enchère interactive à l'Hôtel des Ventes n'est pas faite.

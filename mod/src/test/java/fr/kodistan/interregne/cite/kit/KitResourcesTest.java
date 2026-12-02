@@ -132,6 +132,7 @@ class KitResourcesTest
                     final BufferedImage img = ImageIO.read(in);
                     assertEquals(16, img.getWidth(), path + " is 16 px wide");
                     assertEquals(0, img.getHeight() % 16, path + " height is a multiple of 16");
+                    assertFalse(isBlank(img), path + " is blank (an export before the texture finished loading)");
                 }
             }
         }
@@ -148,11 +149,77 @@ class KitResourcesTest
         }
         for (final KitCatalog.Entry e : ENTRIES)
         {
-            if (!e.boxes().isEmpty())
+            assertTrue(Files.exists(dir.resolve(e.id() + ".bbmodel")), e.id() + " has its .bbmodel source");
+        }
+    }
+
+    @Test
+    void everyShopTradeHasItsFrontSign()
+    {
+        final Set<String> ids = new HashSet<>();
+        ENTRIES.forEach(e -> ids.add(e.id()));
+        for (final String trade : List.of("apothicaire", "forgeron", "armurier", "joaillier", "enchanteur", "mage", "ecuries", "taverne", "bazar",
+          "banque", "hotel_des_ventes", "casino", "stand_de_tir"))
+        {
+            assertTrue(ids.contains("devanture_" + trade), "missing shop front sign for " + trade);
+        }
+    }
+
+    @Test
+    void modelsStayInsideWhatTheGameAcceptsAndNeverReadOutsideTheirTexture()
+    {
+        for (final KitCatalog.Entry e : ENTRIES)
+        {
+            final JsonObject state = json("assets/" + NS + "/blockstates/" + e.id() + ".json");
+            for (final var v : state.getAsJsonObject("variants").entrySet())
             {
-                assertTrue(Files.exists(dir.resolve(e.id() + ".bbmodel")), e.id() + " has its .bbmodel source");
+                final String ref = v.getValue().getAsJsonObject().get("model").getAsString();
+                final JsonObject model = json(modelPath(ref));
+                if (!model.has("elements"))
+                {
+                    continue;
+                }
+                for (final JsonElement el : model.getAsJsonArray("elements"))
+                {
+                    final JsonObject cube = el.getAsJsonObject();
+                    for (final String key : List.of("from", "to"))
+                    {
+                        for (final JsonElement c : cube.getAsJsonArray(key))
+                        {
+                            assertTrue(c.getAsDouble() >= -16 && c.getAsDouble() <= 32, e.id() + ": element beyond the -16..32 limit");
+                        }
+                    }
+                    for (final var f : cube.getAsJsonObject("faces").entrySet())
+                    {
+                        final JsonElement uv = f.getValue().getAsJsonObject().get("uv");
+                        if (uv == null)
+                        {
+                            continue;
+                        }
+                        for (final JsonElement c : uv.getAsJsonArray())
+                        {
+                            assertTrue(c.getAsDouble() >= 0 && c.getAsDouble() <= 16, e.id() + ": uv outside the texture (bleeds into the atlas)");
+                        }
+                    }
+                }
             }
         }
+    }
+
+    private static boolean isBlank(final BufferedImage img)
+    {
+        final Set<Integer> colours = new HashSet<>();
+        boolean opaque = false;
+        for (int y = 0; y < img.getHeight(); y++)
+        {
+            for (int x = 0; x < img.getWidth(); x++)
+            {
+                final int argb = img.getRGB(x, y);
+                colours.add(argb);
+                opaque |= (argb >>> 24) > 0;
+            }
+        }
+        return colours.size() < 2 || !opaque;
     }
 
     @Test

@@ -3,6 +3,7 @@ package fr.kodistan.interregne.cite.sud;
 import fr.kodistan.interregne.cite.build.Brush;
 import fr.kodistan.interregne.cite.build.Canvas;
 import fr.kodistan.interregne.cite.build.CiteStructure;
+import fr.kodistan.interregne.cite.build.Devanture;
 import fr.kodistan.interregne.cite.build.Mat;
 import fr.kodistan.interregne.cite.build.Palette;
 import fr.kodistan.interregne.cite.build.Palettes;
@@ -607,7 +608,7 @@ public final class TourDuMage implements CiteStructure
         }
         c.set(CX - 1, yg + 3, z, st(Blocks.PURPLE_STAINED_GLASS));
         c.set(CX, yg + 3, z, st(Blocks.PURPLE_STAINED_GLASS));
-        Bati.sign(c, CX, yg + 5, z + 1, Direction.SOUTH, "enseigne_etoile", Blocks.SPRUCE_WALL_SIGN);
+        Devanture.put(c, CX, yg + 5, z + 1, Direction.SOUTH, "mage");
         Bati.ramp(c, site, CX - 3, CX + 3, yg, seed);
         c.set(CX - 3, yg + 1, z + 1, st(Blocks.DARK_OAK_FENCE));
         c.set(CX - 3, yg + 2, z + 1, Bati.lantern(Blocks.SOUL_LANTERN, false));

@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.cite.sud;
 
 import fr.kodistan.interregne.cite.build.Brush;
+import fr.kodistan.interregne.cite.build.Devanture;
 import fr.kodistan.interregne.cite.build.Brush.RoofKind;
 import fr.kodistan.interregne.cite.build.Brush.Timber;
 import fr.kodistan.interregne.cite.build.Canvas;
@@ -91,8 +92,7 @@ public final class Ecuries implements CiteStructure
         c.set(13, yg + 3, ZF, st(Blocks.SPRUCE_PLANKS));
         Brush.wallLantern(c, 10, yg + 3, ZF, Direction.SOUTH, p);
         Brush.wallLantern(c, 15, yg + 3, ZF, Direction.SOUTH, p);
-        Bati.sign(c, 11, yg + 4, ZF + 1, Direction.SOUTH, "enseigne_fer_a_cheval", Blocks.SPRUCE_WALL_SIGN);
-        Bati.sign(c, 14, yg + 4, ZF + 1, Direction.SOUTH, "enseigne_fer_a_cheval", Blocks.SPRUCE_WALL_SIGN);
+        Devanture.put(c, 12, yg + 4, ZF + 1, Direction.SOUTH, "ecuries");
         // Windows high on the flanks, for the boxes
         for (final int z : new int[] {4, 8, 12, 16, 20, 25})
         {

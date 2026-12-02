@@ -3,6 +3,7 @@ package fr.kodistan.interregne.cite.sud;
 import fr.kodistan.interregne.cite.build.Brush;
 import fr.kodistan.interregne.cite.build.Canvas;
 import fr.kodistan.interregne.cite.build.CiteStructure;
+import fr.kodistan.interregne.cite.build.Devanture;
 import fr.kodistan.interregne.cite.build.Mat;
 import fr.kodistan.interregne.cite.build.Palette;
 import fr.kodistan.interregne.cite.build.Palettes;
@@ -127,10 +128,9 @@ public final class Apothicaire implements CiteStructure
         c.set(C + 1, yg + 1, C + 6, st(Blocks.STONE_BRICKS));
         c.set(C - 1, yg + 2, C + 6, st(Blocks.STONE_BRICKS));
         c.set(C + 1, yg + 2, C + 6, st(Blocks.STONE_BRICKS));
-        Bati.kit(c, C, yg + 4, C + 7, Direction.SOUTH, "pot_geant", Blocks.DECORATED_POT);
+        Devanture.put(c, C, yg + 4, C + 7, Direction.SOUTH, "apothicaire");
         Bati.kit(c, C - 4, yg + 1, C + 7, Direction.SOUTH, "pot_geant", Blocks.DECORATED_POT);
         Bati.kit(c, C + 4, yg + 1, C + 7, Direction.SOUTH, "pot_geant", Blocks.DECORATED_POT);
-        Bati.sign(c, C - 3, yg + 3, C + 6, Direction.SOUTH, "enseigne_fiole", Blocks.SPRUCE_WALL_SIGN);
         Bati.ramp(c, site, C - 2, C + 2, yg, seed);
 
         windows(c, yg, f1, ceil, p);

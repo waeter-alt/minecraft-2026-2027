@@ -1,215 +1,83 @@
 {
-  "parent": "minecraft:block/block",
-  "textures": {
-    "kit_pierre": "interregne:block/kit_pierre",
-    "kit_pierre_claire": "interregne:block/kit_pierre_claire",
-    "kit_fer": "interregne:block/kit_fer",
-    "particle": "interregne:block/kit_pierre"
-  },
-  "elements": [
-    {
-      "from": [
-        5,
-        0,
-        5
-      ],
-      "to": [
-        11,
-        10,
-        11
-      ],
-      "faces": {
-        "north": {
-          "uv": [
-            5,
-            6,
-            11,
-            16
-          ],
-          "texture": "#kit_pierre"
-        },
-        "south": {
-          "uv": [
-            5,
-            6,
-            11,
-            16
-          ],
-          "texture": "#kit_pierre"
-        },
-        "east": {
-          "uv": [
-            5,
-            6,
-            11,
-            16
-          ],
-          "texture": "#kit_pierre"
-        },
-        "west": {
-          "uv": [
-            5,
-            6,
-            11,
-            16
-          ],
-          "texture": "#kit_pierre"
-        },
-        "up": {
-          "uv": [
-            5,
-            5,
-            11,
-            11
-          ],
-          "texture": "#kit_pierre"
-        },
-        "down": {
-          "uv": [
-            5,
-            5,
-            11,
-            11
-          ],
-          "texture": "#kit_pierre"
-        }
-      }
-    },
-    {
-      "from": [
-        4,
-        10,
-        4
-      ],
-      "to": [
-        12,
-        12,
-        12
-      ],
-      "faces": {
-        "north": {
-          "uv": [
-            4,
-            4,
-            12,
-            6
-          ],
-          "texture": "#kit_pierre_claire"
-        },
-        "south": {
-          "uv": [
-            4,
-            4,
-            12,
-            6
-          ],
-          "texture": "#kit_pierre_claire"
-        },
-        "east": {
-          "uv": [
-            4,
-            4,
-            12,
-            6
-          ],
-          "texture": "#kit_pierre_claire"
-        },
-        "west": {
-          "uv": [
-            4,
-            4,
-            12,
-            6
-          ],
-          "texture": "#kit_pierre_claire"
-        },
-        "up": {
-          "uv": [
-            4,
-            4,
-            12,
-            12
-          ],
-          "texture": "#kit_pierre_claire"
-        },
-        "down": {
-          "uv": [
-            4,
-            4,
-            12,
-            12
-          ],
-          "texture": "#kit_pierre_claire"
-        }
-      }
-    },
-    {
-      "from": [
-        4.5,
-        6,
-        4.5
-      ],
-      "to": [
-        11.5,
-        7.5,
-        11.5
-      ],
-      "faces": {
-        "north": {
-          "uv": [
-            4.5,
-            8.5,
-            11.5,
-            10
-          ],
-          "texture": "#kit_fer"
-        },
-        "south": {
-          "uv": [
-            4.5,
-            8.5,
-            11.5,
-            10
-          ],
-          "texture": "#kit_fer"
-        },
-        "east": {
-          "uv": [
-            4.5,
-            8.5,
-            11.5,
-            10
-          ],
-          "texture": "#kit_fer"
-        },
-        "west": {
-          "uv": [
-            4.5,
-            8.5,
-            11.5,
-            10
-          ],
-          "texture": "#kit_fer"
-        },
-        "up": {
-          "uv": [
-            4.5,
-            4.5,
-            11.5,
-            11.5
-          ],
-          "texture": "#kit_fer"
-        },
-        "down": {
-          "uv": [
-            4.5,
-            4.5,
-            11.5,
-            11.5
-          ],
-          "texture": "#kit_fer"
-        }
-      }
-    }
-  ]
+	"format_version": "26.3",
+	"credit": "Made with Blockbench",
+	"parent": "minecraft:block/block",
+	"textures": {
+		"0": "interregne:block/mat_pierre",
+		"1": "interregne:block/mat_pierre_claire",
+		"2": "interregne:block/mat_fer",
+		"particle": "interregne:block/mat_pierre"
+	},
+	"elements": [
+		{
+			"name": "socle",
+			"from": [4, 0, 4],
+			"to": [12, 3, 12],
+			"rotation": {"angle": 0, "axis": "y", "origin": [8, 8, 8]},
+			"faces": {
+				"north": {"uv": [4, 13, 12, 16], "texture": "#0"},
+				"east": {"uv": [4, 13, 12, 16], "texture": "#0"},
+				"south": {"uv": [4, 13, 12, 16], "texture": "#0"},
+				"west": {"uv": [4, 13, 12, 16], "texture": "#0"},
+				"up": {"uv": [4, 4, 12, 12], "texture": "#0"},
+				"down": {"uv": [4, 4, 12, 12], "texture": "#0"}
+			}
+		},
+		{
+			"name": "fut",
+			"from": [5, 3, 5],
+			"to": [11, 9, 11],
+			"rotation": {"angle": 0, "axis": "y", "origin": [8, 8, 8]},
+			"faces": {
+				"north": {"uv": [5, 7, 11, 13], "texture": "#0"},
+				"east": {"uv": [5, 7, 11, 13], "texture": "#0"},
+				"south": {"uv": [5, 7, 11, 13], "texture": "#0"},
+				"west": {"uv": [5, 7, 11, 13], "texture": "#0"},
+				"up": {"uv": [5, 5, 11, 11], "texture": "#0"},
+				"down": {"uv": [5, 5, 11, 11], "texture": "#0"}
+			}
+		},
+		{
+			"name": "collier",
+			"from": [4.6, 5.5, 4.6],
+			"to": [11.4, 6.5, 11.4],
+			"rotation": {"angle": 0, "axis": "y", "origin": [8, 8, 8]},
+			"faces": {
+				"north": {"uv": [4.6, 9.5, 11.4, 10.5], "texture": "#2"},
+				"east": {"uv": [4.6, 9.5, 11.4, 10.5], "texture": "#2"},
+				"south": {"uv": [4.6, 9.5, 11.4, 10.5], "texture": "#2"},
+				"west": {"uv": [4.6, 9.5, 11.4, 10.5], "texture": "#2"},
+				"up": {"uv": [4.6, 4.6, 11.4, 11.4], "texture": "#2"},
+				"down": {"uv": [4.6, 4.6, 11.4, 11.4], "texture": "#2"}
+			}
+		},
+		{
+			"name": "chapeau",
+			"from": [4, 9, 4],
+			"to": [12, 11, 12],
+			"rotation": {"angle": 0, "axis": "y", "origin": [8, 8, 8]},
+			"faces": {
+				"north": {"uv": [4, 5, 12, 7], "texture": "#1"},
+				"east": {"uv": [4, 5, 12, 7], "texture": "#1"},
+				"south": {"uv": [4, 5, 12, 7], "texture": "#1"},
+				"west": {"uv": [4, 5, 12, 7], "texture": "#1"},
+				"up": {"uv": [4, 4, 12, 12], "texture": "#1"},
+				"down": {"uv": [4, 4, 12, 12], "texture": "#1"}
+			}
+		},
+		{
+			"name": "dome",
+			"from": [5.5, 11, 5.5],
+			"to": [10.5, 12, 10.5],
+			"rotation": {"angle": 0, "axis": "y", "origin": [8, 8, 8]},
+			"faces": {
+				"north": {"uv": [5.5, 4, 10.5, 5], "texture": "#1"},
+				"east": {"uv": [5.5, 4, 10.5, 5], "texture": "#1"},
+				"south": {"uv": [5.5, 4, 10.5, 5], "texture": "#1"},
+				"west": {"uv": [5.5, 4, 10.5, 5], "texture": "#1"},
+				"up": {"uv": [5.5, 5.5, 10.5, 10.5], "texture": "#1"},
+				"down": {"uv": [5.5, 5.5, 10.5, 10.5], "texture": "#1"}
+			}
+		}
+	]
 }

@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.cite.sud;
 
 import fr.kodistan.interregne.cite.build.Brush;
+import fr.kodistan.interregne.cite.build.Devanture;
 import fr.kodistan.interregne.cite.build.Brush.RoofKind;
 import fr.kodistan.interregne.cite.build.Brush.Timber;
 import fr.kodistan.interregne.cite.build.Canvas;
@@ -109,13 +110,7 @@ public final class Forge implements CiteStructure
         // A loading hatch under the ridge with a hoist beam, the smith's sign over the street
         c.set(5, f3 + 3, ZF, p.window().get());
         c.set(5, f3 + 4, ZF, p.window().get());
-        for (int z = ZF + 1; z <= ZF + 2; z++)
-        {
-            c.set(5, f2 + 2, z, st(Blocks.DARK_OAK_FENCE));
-        }
-        c.set(5, f2 + 1, ZF + 2, Mat.kit("enseigne_enclume", Blocks.SPRUCE_WALL_SIGN).facing(Direction.SOUTH));
-        c.set(5, f2 + 1, ZF + 1, st(Blocks.DARK_OAK_FENCE));
-        c.set(5, f2 + 2, ZF + 1, st(Blocks.DARK_OAK_FENCE));
+        Devanture.put(c, 5, f2 + 1, ZF + 1, Direction.SOUTH, "forgeron");
         // Chimney of the house, at the back
         for (int y = f3; y <= f3 + 8; y++)
         {

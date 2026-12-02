@@ -181,6 +181,9 @@ add("tableau_groupes", "Tableau des groupes", "facing",
      C((0, 15, 11), (16, 16, 16), "kit_bois_sombre")],
     light=0, hardness=1.5, sound="wood", hitbox=[(0, 0, 11, 16, 16, 16)])
 
+# Modèles refaits dans Blockbench (art/cite-kit/blockbench-scripts/build4.js, sources dans art/cite-kit/bbmodel) : ce script ne les écrit plus
+BLOCKBENCH = {"cadran_horloge", "tableau_groupes"}
+
 YROT = {"north": 0, "east": 90, "south": 180, "west": 270}
 
 
@@ -238,12 +241,13 @@ def write_all():
     for b in BLOCKS:
         bid = b["id"]
         gen_kit.wj(os.path.join(ASSETS, "blockstates", bid + ".json"), blockstate(b))
-        ms = models(b)
+        ms = {} if bid in BLOCKBENCH else models(b)
         for n, m in ms.items():
             gen_kit.wj(os.path.join(ASSETS, "models", "block", n + ".json"), m)
         item_model = "portail_arene" if bid == "portail_surface" else bid
         gen_kit.wj(os.path.join(ASSETS, "models", "item", bid + ".json"), {"parent": f"{MOD_ID}:block/{item_model}"})
-        gen_kit.wj(os.path.join(BB, bid + ".bbmodel"), gen_kit.bbmodel(b))
+        if bid not in BLOCKBENCH:
+            gen_kit.wj(os.path.join(BB, bid + ".bbmodel"), gen_kit.bbmodel(b))
         lt = loot(b)
         if lt:
             gen_kit.wj(os.path.join(DATA, "loot_table", "blocks", bid + ".json"), lt)

@@ -2,6 +2,7 @@ package fr.kodistan.interregne.cite.sud;
 
 import fr.kodistan.interregne.cite.CitePlan;
 import fr.kodistan.interregne.cite.build.Brush;
+import fr.kodistan.interregne.cite.build.Devanture;
 import fr.kodistan.interregne.cite.build.Brush.RoofKind;
 import fr.kodistan.interregne.cite.build.Brush.Timber;
 import fr.kodistan.interregne.cite.build.Canvas;
@@ -106,7 +107,7 @@ public final class StandDeTir implements CiteStructure
         }
         Brush.wallLantern(c, 3, yg + 3, ZF, Direction.SOUTH, p);
         Brush.wallLantern(c, 7, yg + 3, ZF, Direction.SOUTH, p);
-        Bati.sign(c, 5, yg + 4, ZF + 1, Direction.SOUTH, "enseigne_cible", Blocks.SPRUCE_WALL_SIGN);
+        Devanture.put(c, 5, yg + 5, ZF + 1, Direction.SOUTH, "stand_de_tir");
         final int top = Brush.roof(c, X0, ZB, X1, ZF, f2, RoofKind.CROUPE, 1, 1, p.roof(), null);
         Bati.kit(c, 5, top + 1, 10, Direction.SOUTH, "girouette", Blocks.LIGHTNING_ROD);
         Bati.kit(c, 5, top + 1, 10, Direction.SOUTH, "girouette", Blocks.LIGHTNING_ROD);

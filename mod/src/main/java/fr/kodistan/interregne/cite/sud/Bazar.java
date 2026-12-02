@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.cite.sud;
 
 import fr.kodistan.interregne.cite.build.Brush;
+import fr.kodistan.interregne.cite.build.Devanture;
 import fr.kodistan.interregne.cite.build.Brush.RoofKind;
 import fr.kodistan.interregne.cite.build.Brush.Timber;
 import fr.kodistan.interregne.cite.build.Canvas;
@@ -124,7 +125,7 @@ public final class Bazar implements CiteStructure
             final String id = x < 5 ? "auvent_raye_rouge" : x > 6 ? (x < 9 ? "auvent_raye_bleu" : "auvent_raye_vert") : "auvent_raye_rouge";
             Bati.kit(c, x, yg + 4, ZF + 1, Direction.SOUTH, id, Blocks.RED_WOOL);
         }
-        Bati.sign(c, 11, yg + 3, ZF + 1, Direction.SOUTH, "enseigne_sac", Blocks.SPRUCE_WALL_SIGN);
+        Devanture.put(c, 12, yg + 4, ZF + 1, Direction.SOUTH, "bazar");
 
         // Orange roof, ridge along the house, a cross gable of hay hoist over the door
         Brush.roof(c, X0, ZB, X1, ZF, f3, RoofKind.PIGNON_X, 1, 1, ORANGE, p.plaster());
