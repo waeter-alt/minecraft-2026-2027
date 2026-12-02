@@ -1,0 +1,32 @@
+package fr.kodistan.interregne.cite.sud;
+
+import fr.kodistan.interregne.cite.build.CiteRegistry;
+
+/**
+ * Work site "sud": the buildings of the south and of the class quarter (13, 14, 17, 18, 20 to 23, 25) and their
+ * shops. Each one is tied to its element of plan.json; the vendors' catalogues and behaviours are in {@link SudShops}.
+ */
+public final class Sud
+{
+    private Sud()
+    {
+    }
+
+    public static void register(final CiteRegistry r)
+    {
+        r.structure(TourDuMage.ID, CiteRegistry.BATIMENTS, new TourDuMage());
+        r.element("tour_du_mage", TourDuMage.ID);
+
+        r.structure(Apothicaire.ID, CiteRegistry.BATIMENTS, new Apothicaire());
+        r.element("apothicaire", Apothicaire.ID);
+
+        r.structure(Forge.ID, CiteRegistry.BATIMENTS, new Forge());
+        r.element("forge", Forge.ID);
+
+        r.structure(AtelierArmes.ID, CiteRegistry.BATIMENTS, new AtelierArmes());
+        r.element("atelier_d_armes", AtelierArmes.ID);
+
+        r.structure(Enchanteur.ID, CiteRegistry.BATIMENTS, new Enchanteur());
+        r.element("enchanteur", Enchanteur.ID);
+    }
+}

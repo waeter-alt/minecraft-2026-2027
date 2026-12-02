@@ -51,6 +51,10 @@ public final class CiteShots
             return -1;
         }
         final MapColor map = state.getMapColor(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
+        if (map == MapColor.NONE && CiteKitColors.of(state) >= 0)
+        {
+            return CiteKitColors.of(state);
+        }
         if (map == MapColor.NONE)
         {
             return state.getBlock() instanceof IronBarsBlock || state.getBlock() instanceof TransparentBlock || state.getBlock() instanceof StainedGlassPaneBlock
