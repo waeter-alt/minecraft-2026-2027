@@ -179,6 +179,13 @@ final class Jardins implements CiteStructure
                 }
                 if (x.rim(lx, lz))
                 {
+                    if (backBand(x.px(lx, lz), x.pz(lx, lz)) > 0)
+                    {
+                        // Against the north rampart a balustrade would only be a second wall
+                        x.p.set(lx, x.g, lz, Blocks.GRASS_BLOCK.defaultBlockState());
+                        Decor.hedge(x.p, lx, x.g, lz, 2);
+                        continue;
+                    }
                     parapet(x, lx, lz);
                     continue;
                 }
@@ -247,6 +254,12 @@ final class Jardins implements CiteStructure
         final int px = x.px(lx, lz);
         final int pz = x.pz(lx, lz);
         final boolean walk = px >= -56 && px <= 55 && pz >= -256 && pz <= -186;
+        final int t = backBand(px, pz);
+        if (t >= 6 && t <= 8)
+        {
+            path(x, lx, lz);
+            return;
+        }
         if (walk)
         {
             x.p.set(lx, x.g, lz, (px + pz) % 7 == 0 ? Pen.QUARTZ.get() : Pen.PAVE_PLACE.get());
@@ -255,8 +268,64 @@ final class Jardins implements CiteStructure
         massif(x, lx, lz);
     }
 
+    /**
+     * How far north of the old platform edge a plan column lies (the strip between the gardens and the north rampart), 0 when it is
+     * not in that strip. The strip is where the rear promenade runs: a paved walk, benches, lamps, a hedge against the wall.
+     */
+    private static int backBand(final int px, final int pz)
+    {
+        final int ax = Math.abs(px);
+        if (ax > 212)
+        {
+            return 0;
+        }
+        final double edge = -280 + Math.min(ax, 205) * 102.0 / 205;
+        return pz < edge ? (int) Math.ceil(edge - pz) : 0;
+    }
+
+    private static void rearPromenade(final Ctx x)
+    {
+        for (int lz = 0; lz < x.d; lz++)
+        {
+            for (int lx = 0; lx < x.w; lx++)
+            {
+                final int px = x.px(lx, lz);
+                final int pz = x.pz(lx, lz);
+                final int t = backBand(px, pz);
+                if (t == 0 || !x.ok(lx, lz) || x.rim(lx, lz) || Math.abs(px) <= 6)
+                {
+                    continue;
+                }
+                if (t == 11 || t == 12)
+                {
+                    x.p.set(lx, x.g, lz, Blocks.GRASS_BLOCK.defaultBlockState());
+                    Decor.hedge(x.p, lx, x.g, lz, 1 + (px / 5 & 1));
+                }
+                else if (t == 5 && Math.floorMod(px, 9) == 0)
+                {
+                    x.p.set(lx, x.g + 1, lz, Pen.LAMPE.get());
+                }
+                else if (t == 9 && Math.floorMod(px, 17) == 0)
+                {
+                    Decor.bench(x.p, lx, x.g, lz, Direction.SOUTH);
+                }
+                else if (t == 9 && Math.floorMod(px + 8, 17) == 0 && x.room(lx, lz, 1))
+                {
+                    Decor.planted(x.p, x.seed, lx, x.g, lz, px % 2 == 0 ? Decor.Tree.CERISIER : Decor.Tree.AZALEE);
+                }
+            }
+        }
+        final int gx = -x.site.planX(0, 0);
+        final int gz = -286 - x.site.planZ(0, 0);
+        if (x.room(gx, gz, 5))
+        {
+            Decor.gazebo(x.p, x.seed, gx, gz, x.g);
+        }
+    }
+
     private static void solFeatures(final Ctx x)
     {
+        rearPromenade(x);
         for (int lz = 2; lz < x.d - 2; lz += 3)
         {
             for (int lx = 2; lx < x.w - 2; lx += 3)

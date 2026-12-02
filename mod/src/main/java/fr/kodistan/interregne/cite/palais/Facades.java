@@ -119,6 +119,25 @@ final class Facades
         }
         // A pier only where the wall below it is the same wall: not across a roof of the next building
         b.c.set(ox, y, oz, y == m.top() - 1 ? Pen.BRICK_S.stairs(out.getOpposite(), true) : Pen.TRIM.get());
+        if (out == Direction.NORTH && (m == b.wingW || m == b.wingE))
+        {
+            buttress(b, m, x, y, z);
+        }
+    }
+
+    /** Behind the palace nothing walks along the wings: the piers step out three deep, stepped like buttresses, so the back has relief from afar. */
+    private static void buttress(final PalaisBuild b, final Box m, final int x, final int y, final int z)
+    {
+        for (int k = 2; k <= 3; k++)
+        {
+            final int limit = k == 2 ? m.top() - 7 : m.plinth() + 6;
+            final int oz = z - k;
+            if (y > limit || !b.inPlot(x, oz) || !b.c.get(x, y, oz).isAir())
+            {
+                continue;
+            }
+            b.c.set(x, y, oz, y == limit ? Pen.BRICK_S.stairs(Direction.NORTH, false) : Pen.TRIM.get());
+        }
     }
 
     /** The flat top of an annex or of the gate wall: paved inside, the stone edge outside. */

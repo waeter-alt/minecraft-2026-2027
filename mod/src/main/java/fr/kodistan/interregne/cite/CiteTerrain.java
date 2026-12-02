@@ -163,6 +163,11 @@ public final class CiteTerrain
             {
                 // Plots in the countryside fade into the hills instead of standing on walls
                 final double out = e.shape().outside(x, z);
+                if (e.kind().equals("plateforme"))
+                {
+                    // The platform lies inside the walls: the countryside never climbs to its level
+                    continue;
+                }
                 if (out > 0 && out < slope)
                 {
                     h = lerp(e.y(), h, Geo.smooth(out / slope));
