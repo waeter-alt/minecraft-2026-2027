@@ -28,7 +28,7 @@ NOMS = {
     "bouton_carillon": ("Bouton-carillon", "Chime Button"), "anneau_traction": ("Anneau de traction", "Traction Ring"),
     "deflecteur": ("Déflecteur", "Deflector"), "rotor_vent": ("Rotor à vent", "Wind Rotor"),
 }
-OBJETS = {"cle_etain": ("Clé d'étain", "Tin Key")}                              # objets sans bloc : modele plat et texture 16 x 16
+OBJETS = {"cle_etain": ("Clé d'étain", "Tin Key"), "cle_nid": ("Clé du Nid", "Nest Key")}    # objets sans bloc : modele plat, texture 16 x 16
 # les blocs invisibles, sans objet ni butin : {nom: ((fr, en), blockstate)}
 INVISIBLES = {"courant_pertuis": (("Courant du pertuis", "Sluice Current"),
                                   {"multipart": [{"apply": {"model": "donjon:block/courant_station"}}]})}
@@ -115,9 +115,17 @@ def butin(nom):
 
 def cle_etain():
     """La cle d'etain : un anneau, une tige et deux dents, en tons d'etain."""
+    return _cle((185, 196, 204, 255), (123, 135, 145, 255), (228, 236, 241, 255))
+
+
+def cle_nid():
+    """La cle du Nid : la meme cle, en vert-de-gris."""
+    return _cle((86, 160, 120, 255), (50, 104, 80, 255), (170, 226, 190, 255))
+
+
+def _cle(base, ombre, clair):
     from PIL import Image
     img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
-    base, ombre, clair = (185, 196, 204, 255), (123, 135, 145, 255), (228, 236, 241, 255)
     for dx, dy in ((-2, 0), (2, 0), (0, -2), (0, 2), (-1, -1), (1, -1), (-1, 1), (1, 1)):          # l'anneau, creux
         img.putpixel((5 + dx, 4 + dy), base)
     for dx, dy in ((-2, -1), (-2, 1), (2, -1), (2, 1), (-1, -2), (1, -2)):
@@ -146,6 +154,7 @@ def main():
         ecrire(ASSETS / "models/item" / f"{nom}.json", {"parent": "minecraft:item/generated", "textures": {"layer0": f"donjon:item/{nom}"}})
     (ASSETS / "textures/item").mkdir(parents=True, exist_ok=True)
     cle_etain().save(ASSETS / "textures/item/cle_etain.png")
+    cle_nid().save(ASSETS / "textures/item/cle_nid.png")
     ancrages = RACINE / "data/donjon/tags/block/ancrages.json"
     t = json.loads(ancrages.read_text(encoding="utf-8"))
     t["values"] += [v for v in ("donjon:anneau_traction",) if v not in t["values"]]

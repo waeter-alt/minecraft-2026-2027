@@ -181,6 +181,37 @@ n'arrive pas à la Galerie, l'anneau doit être tiré avant la grille, la rive d
 simulés dans les deux sens depuis tout le bord de chaque brèche, la grille des rotors relue dans la structure, les fonctions des
 rotors rejouées pour les 1 024 réglages.
 
+## Version 3 : la Citerne Haute et le Carillon (2/12/2026)
+
+Demandée par Luca (« Oui, version 3 »). Elle prolonge la version 2 : salles 7 et 8 du dossier, avec le grappin et la cape seuls, jusqu'à
+la clé du Nid. Mod `donjon` 4.14.0 (un seul ajout : l'objet `cle_nid`).
+
+**Parcours (tel que construit).** Retour à la salle des soufflets : la porte d'étain est maintenant dans son **mur sud** (l'ancienne,
+au mur est, donnait sur une ruelle trop étroite entre la salle et le puits : elle redevient un mur). Elle s'ouvre toute seule pour qui
+porte la clé d'étain à moins de 3,5 blocs. Derrière, une tour à escalier en vis (64 demi-marches, 32 blocs) monte à l'embarcadère de la
+**Citerne Haute** (à l'ouest, y 52) : un bassin de 8 de fond sous une voûte basse, dont le courant (`courant_pertuis`, vers l'embarcadère)
+repousse tout nageur sauf le lesté. Au bout, une cheminée de 8 × 8 en eau calme et à ciel ouvert ; sa corniche est 11 blocs plus haut que
+l'eau : le bond de la cape (8 blocs) ne suffit pas, il faut tirer le grappin sur l'ancrage de l'alcove au sommet du bond (il n'est visible
+d'aucun point de l'eau). Trois noyés, un coffre immergé dans une niche. De l'alcove, un couloir et une **galerie** (une demi-marche par
+colonne, de 64 à 51) mènent au **Carillon** (40 × 27) : quatre piliers de 6 portant chacun un bouton-carillon (A à D) et, au-dessus, son
+ancrage ; cinq fanions au fond ; deux squelettes et une Brise ; une alcove haute avec un coffre vide (hors de portée sans la paravoile) ;
+la porte du Nid, scellée.
+
+**Énigme du Carillon.** Table du dossier (`souffles_carillon.py`) : A bascule les fanions 1, 4 et 5 ; B les 1, 2 et 3 ; C les 2, 4 et 5 ;
+D les 3, 4 et 5. Les cinq doivent flotter : appuyer sur A, C et D, une fois chacun, dans n'importe quel ordre (B est un leurre). Les fanions
+sont des manches à air (molles, tendues). La réussite lance la cinématique, puis le coffre de la clé du Nid apparaît.
+
+**Écarts au dossier** : la Citerne et le Carillon sont à l'ouest de la salle des soufflets, pas à côté du puits (la place manque : la
+ruelle entre la salle et le puits ne peut pas porter l'escalier) ; le Carillon n'a donc pas la porte S3 vers la plateforme du premier
+envol ni le levier S2 (version 4) ; la tour d'escalier remplace le « long escalier » ; la corniche n'a pas de lèvre en blocs (le mur du
+bassin cache l'ancrage) ; les fanions sont des manches à air (pas de bloc fanion) ; la clé du Nid n'ouvre encore rien. Les nuages de la mer
+ne couvrent pas l'aile ouest.
+
+**Contrôles** : le bond de la cape et le grappin simulés (bond tout droit vers le haut : environ une seconde pour viser) ; l'ancrage caché
+de tous les points de l'eau de la cheminée ; chaque pilier se gagne de 7 blocs au moins ; le parcours calculé sur les blocs posés ; les
+suites d'appuis du Carillon jusqu'à six rejouées sur les fonctions. Pas vu en jeu : le bond et le tir réels, le temps pour viser, les
+noyés dans le courant, les squelettes et la Brise, les sons, les trois caméras de l'étage.
+
 ## Pour l'agent qui construit
 
 `atelier/scripts/donjon_souffles.py` et `souffles_*.py`, `verif_souffles.py`, tests `atelier/tests/test_souffles.py`, sources

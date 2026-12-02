@@ -56,7 +56,7 @@ class TestGalerie(unittest.TestCase):
             self.assertEqual(zc + 0.5 - zn, 3.5, k)                           # du bord du nord
             if k:
                 self.assertEqual(zs + 1 - (zc + 0.5), 3.5, k)                 # et du bord du sud : il sert dans les deux sens
-        self.assertEqual(len([a for a in INFOS["ancres"] if nom(a) == "donjon:ancrage"]), 1 + 4 + 2)
+        self.assertEqual(len([a for a in INFOS["ancres"] if nom(a) == "donjon:ancrage" and a[1] <= 45]), 1 + 4 + 2)       # sans ceux de l'etage 2
 
     def test_chaque_breche_se_franchit_au_grappin_dans_les_deux_sens_depuis_tout_le_bord(self):
         monde = grappin.monde(BLOCS)
@@ -546,11 +546,11 @@ class TestGalerieEtSalles(unittest.TestCase):
             self.assertIn(f"scoreboard players set #{c} souffles 0", reset)
         self.assertLess(reset.index("scoreboard players set #rotors souffles 0"), reset.index("scoreboard players set #hv souffles -1"))
 
-    def test_sept_objectifs_sans_orientation_ni_solution(self):
+    def test_objectifs_de_l_etage_1_sans_orientation_ni_solution(self):
         textes = re.findall(r'title @a\[tag=!cine\] actionbar \{"text":"([^"]+)"', F["souffles_objectif"])
-        self.assertEqual(len(textes), 7)
-        self.assertEqual(textes[3:], ["Remonte la Galerie des Girouettes", "Trouve le chemin des Rotors", "Fais tourner les trois rotors",
-                                      "Tu tiens la clé d'étain : la suite arrive"])
+        self.assertGreaterEqual(len(textes), 7)
+        self.assertEqual(textes[3:7], ["Remonte la Galerie des Girouettes", "Trouve le chemin des Rotors", "Fais tourner les trois rotors",
+                                       "Tu tiens la clé d'étain : redescends aux soufflets"])
         for t in textes:
             self.assertFalse(re.search(r"\b(nord|sud|ouest|gauche|droite|haut|bas)\b|l'est\b", t.lower()), t)       # « est » seul est le verbe
 

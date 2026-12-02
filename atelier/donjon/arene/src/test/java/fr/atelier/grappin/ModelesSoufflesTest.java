@@ -203,15 +203,17 @@ class ModelesSoufflesTest {
                 .map(JsonElement::getAsString).toList();
         assertTrue(ancrages.contains("donjon:ancrage"));
         assertTrue(ancrages.contains("donjon:anneau_traction"), ancrages.toString());
-        JsonObject objet = json(ASSETS.resolve("models/item/cle_etain.json"));
-        String texture = objet.getAsJsonObject("textures").get("layer0").getAsString();
-        Path p = ASSETS.resolve("textures/" + texture.substring(texture.indexOf(':') + 1) + ".png");
-        assertTrue(Files.exists(p), "texture absente : " + p);
-        BufferedImage img = ImageIO.read(p.toFile());
-        assertEquals(16, img.getWidth());
-        assertEquals(16, img.getHeight());
-        assertTrue(json(ASSETS.resolve("lang/fr_fr.json")).has("item.donjon.cle_etain"));
-        assertTrue(json(ASSETS.resolve("lang/en_us.json")).has("item.donjon.cle_etain"));
+        for (String cle : List.of("cle_etain", "cle_nid")) {
+            JsonObject objet = json(ASSETS.resolve("models/item/" + cle + ".json"));
+            String texture = objet.getAsJsonObject("textures").get("layer0").getAsString();
+            Path p = ASSETS.resolve("textures/" + texture.substring(texture.indexOf(':') + 1) + ".png");
+            assertTrue(Files.exists(p), "texture absente : " + p);
+            BufferedImage img = ImageIO.read(p.toFile());
+            assertEquals(16, img.getWidth());
+            assertEquals(16, img.getHeight());
+            assertTrue(json(ASSETS.resolve("lang/fr_fr.json")).has("item.donjon." + cle));
+            assertTrue(json(ASSETS.resolve("lang/en_us.json")).has("item.donjon." + cle));
+        }
     }
 
     @Test

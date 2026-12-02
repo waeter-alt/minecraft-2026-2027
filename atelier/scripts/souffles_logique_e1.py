@@ -16,7 +16,7 @@ import souffles_rotors as rot
 
 COMPTEURS = ("galerie", "trav1", "trav2", "anneau", "salle5", "rotors", "rt")
 ETAPES = {3: "Remonte la Galerie des Girouettes", 4: "Trouve le chemin des Rotors", 5: "Fais tourner les trois rotors",
-          6: "Tu tiens la clé d'étain : la suite arrive"}
+          6: "Tu tiens la clé d'étain : redescends aux soufflets"}
 SQUELETTE = ('{PersistenceRequired:1b,Tags:["souffles_mob"],ArmorItems:[{},{},{},{id:"minecraft:leather_helmet",count:1,'
              'components:{"minecraft:unbreakable":{}}}],ArmorDropChances:[0.0f,0.0f,0.0f,0.0f]}')
 ETATS = "hdbg"                                                  # l'ordre des sens d'un deflecteur dans le reglage (base 4)

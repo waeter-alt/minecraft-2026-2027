@@ -104,5 +104,6 @@
   "block.donjon.anneau_traction": "Traction Ring",
   "block.donjon.deflecteur": "Deflector",
   "block.donjon.rotor_vent": "Wind Rotor",
-  "item.donjon.cle_etain": "Tin Key"
+  "item.donjon.cle_etain": "Tin Key",
+  "item.donjon.cle_nid": "Nest Key"
 }

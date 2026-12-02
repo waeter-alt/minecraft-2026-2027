@@ -29,6 +29,10 @@ public final class IlesBlocs {
     public static final DeferredItem<net.minecraft.world.item.Item> CLE_ETAIN = Grappin.ITEMS.registerSimpleItem("cle_etain",
             new net.minecraft.world.item.Item.Properties().stacksTo(1).rarity(net.minecraft.world.item.Rarity.UNCOMMON));
 
+    /** La cle du Nid : le Carillon la donne (le coffre apparait quand les cinq fanions sont au vent). Elle ouvrira la porte du Nid. */
+    public static final DeferredItem<net.minecraft.world.item.Item> CLE_NID = Grappin.ITEMS.registerSimpleItem("cle_nid",
+            new net.minecraft.world.item.Item.Properties().stacksTo(1).rarity(net.minecraft.world.item.Rarity.UNCOMMON));
+
     /** Le courant du pertuis (invisible, garde l'eau de sa case, sans objet) : on ne le remonte que leste. */
     public static final DeferredBlock<CourantPertuis> PERTUIS = Grappin.BLOCS.register("courant_pertuis",
             () -> new CourantPertuis(BlockBehaviour.Properties.of().mapColor(MapColor.WATER).noOcclusion().noCollission()

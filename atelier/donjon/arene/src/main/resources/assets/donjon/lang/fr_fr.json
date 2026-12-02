@@ -104,5 +104,6 @@
   "block.donjon.anneau_traction": "Anneau de traction",
   "block.donjon.deflecteur": "Déflecteur",
   "block.donjon.rotor_vent": "Rotor à vent",
-  "item.donjon.cle_etain": "Clé d'étain"
+  "item.donjon.cle_etain": "Clé d'étain",
+  "item.donjon.cle_nid": "Clé du Nid"
 }

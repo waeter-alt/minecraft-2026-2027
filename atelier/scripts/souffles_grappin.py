@@ -67,6 +67,40 @@ def accroche(m, pieds, vise, ancres):
     return None
 
 
+HAUTEUR_BOND, PORTEE_BOND = 1.2, 1.0                  # tourbillonProjection, tourbillonProjectionPortee (Reglages) : blocs par tick
+
+
+def regard(lacet, tangage):
+    """Le vecteur du regard : lacet 0 = vers le sud (z croissant), 90 = vers l'ouest ; tangage positif = vers le bas."""
+    a, b = math.radians(lacet), math.radians(tangage)
+    return (-math.sin(a) * math.cos(b), -math.sin(b), math.cos(a) * math.cos(b))
+
+
+def projection(r):
+    """Vitesse du bond hors de l'eau (CapeCalcul.projection) : toujours la meme vitesse verticale, et vers l'avant du regard la portee,
+    entiere tant qu'on vise a moins de 45 degres environ au-dessus de l'horizontale."""
+    horizontal = math.hypot(r[0], r[2])
+    n = math.hypot(horizontal, r[1])
+    if horizontal < 1e-9 or n < 1e-9:
+        return (0.0, HAUTEUR_BOND, 0.0)
+    v = PORTEE_BOND * min(1.0, horizontal / n / 0.7) / horizontal
+    return (r[0] * v, HAUTEUR_BOND, r[2] * v)
+
+
+def bond(m, depart, lacet, tangage, ticks=60):
+    """Les positions (pieds) tick apres tick d'un bond qui part de `depart` en visant (lacet, tangage), avec les collisions : s'arrete
+    quand on touche un sol ou qu'on retombe sous `depart`."""
+    p, v = list(depart), list(projection(regard(lacet, tangage)))
+    trace = [tuple(p)]
+    for _ in range(ticks):
+        p, _, _, sol = sv.bouge(m, p, v)
+        trace.append(tuple(p))
+        if sol or p[1] < depart[1] - 0.5:
+            break
+        v = [v[0] * 0.91, (v[1] - 0.08) * 0.98, v[2] * 0.91]
+    return trace
+
+
 def _chute(m, p, v, fond):
     """La chute libre depuis `p` avec la vitesse `v` : ("pose", pieds) sur un sol, ("vide", pieds) sous `fond`."""
     p, v = list(p), list(v)
@@ -85,7 +119,11 @@ def tir(m, pieds, vise, ancres, fond=0.0):
     pris = accroche(m, pieds, vise, ancres)
     if pris is None:
         return {"fin": "manque", "pieds": tuple(pieds), "lache": False}
-    crochet = pris[0]
+    return traction(m, pieds, pris[0], fond)
+
+
+def traction(m, pieds, crochet, fond=0.0):
+    """La traction vers un crochet deja accroche en `crochet`, depuis `pieds` (a terre ou en l'air) : meme rendu que `tir`."""
     p, vitesse, proche, sans, v = list(pieds), 0.0, None, 0, (0.0, 0.0, 0.0)
     for _ in range(400):
         vers = _plus(crochet, _plus(p, (0, MILIEU, 0)), -1)

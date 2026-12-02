@@ -152,6 +152,7 @@ public class Grappin {
                 IlesBlocs.BLOCS_OBJETS.forEach(o -> sortie.accept(o.get()));
                 sortie.accept(DonjonBlocs.CLE_BLEUE.get());
                 sortie.accept(IlesBlocs.CLE_ETAIN.get());
+                sortie.accept(IlesBlocs.CLE_NID.get());
                 sortie.accept(DonjonBlocs.CLE_JAUNE.get());
                 sortie.accept(DonjonBlocs.CLE_ROUGE.get());
                 sortie.accept(CAPE_LESTEE.get());

@@ -28,7 +28,8 @@ class _Terrain:
     def __init__(self, blocs):
         self.monde = grappin_.monde(blocs)
         self.eau = {p for p, (n, props) in blocs.items() if n == "minecraft:water" or dict(props).get("waterlogged") == "true"}
-        self.pertuis = {p for p, (n, _) in blocs.items() if n == "donjon:courant_pertuis"}
+        sens = {"south": (0, 1), "north": (0, -1), "east": (1, 0), "west": (-1, 0)}
+        self.pertuis = {p: sens[dict(props)["facing"]] for p, (n, props) in blocs.items() if n == "donjon:courant_pertuis"}   # case -> (dx, dz)
         self.ouverts = set()                                     # les cases d'une grille ouverte
         self.dalles_basses = {p for p, (n, props) in blocs.items() if n.endswith("_slab") and dict(props).get("type") == "bottom"}
 
@@ -55,13 +56,22 @@ def _tombe(t, c, fond):
     return None
 
 
+def _contre_le_courant(t, c, n):
+    """Le pas de `c` a `n` remonte-t-il le courant d'un pertuis (celui de la case de depart ou celui de la case d'arrivee) ?"""
+    for p in (c, n):
+        sens = t.pertuis.get(p)
+        if sens and (n[0] - c[0]) * sens[0] + (n[2] - c[2]) * sens[1] < 0:
+            return True
+    return False
+
+
 def _voisins(t, c, cape, fond):
     x, y, z = c
     if c in t.eau:
         for dx, dy, dz in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)):
             n = (x + dx, y + dy, z + dz)
-            # contre le courant du pertuis (vers z decroissant) : leste seulement, donc avec la cape, et au fond
-            if dz < 0 and (c in t.pertuis or n in t.pertuis) and not (cape and t.plein((x, y - 1, z))):
+            # contre le courant du pertuis : leste seulement, donc avec la cape, et au fond
+            if _contre_le_courant(t, c, n) and not (cape and t.plein((x, y - 1, z))):
                 continue
             if n in t.eau:
                 yield n
@@ -102,6 +112,23 @@ def _proche(cellule, cible, portee, hauteur=0.9):
     return math.dist((cellule[0] + 0.5, cellule[1] + hauteur, cellule[2] + 0.5), cible) <= portee
 
 
+def bond_et_grappin(monde, depart, ancre, ancres, lacet=0, tangage=-90, a_partir_de=1):
+    """Un bond de la cape hors de l'eau depuis `depart`, puis le grappin tire sur `ancre` des que le crochet la voit : (pieds a l'arrivee,
+    tick du tir) ou None. Le crochet vole (2,4 blocs par tick) pendant que le bond continue, puis la traction commence."""
+    centre = tuple(v + 0.5 for v in ancre)
+    trace = grappin_.bond(monde, depart, lacet, tangage)
+    for k in range(a_partir_de, len(trace)):
+        p = trace[k]
+        pris = grappin_.accroche(monde, p, centre, ancres)
+        if pris is None:
+            continue
+        d = math.dist((p[0], p[1] + grappin_.YEUX, p[2]), pris[0])
+        r = grappin_.traction(monde, trace[min(len(trace) - 1, k + math.ceil(d / 2.4))], pris[0])
+        if r["fin"] == "pose":
+            return r["pieds"], k
+    return None
+
+
 def _evenements(infos, grappin, cape):
     """Ce qui ouvre un passage, dans l'ordre ou le jeu le permet : [(nom, condition(t, vus), cases ouvertes)]. La condition rend vrai quand
     ce que le joueur a deja atteint suffit a declencher le mecanisme."""
@@ -121,6 +148,22 @@ def _evenements(infos, grappin, cape):
             and grappin_.accroche(t.monde, (c[0] + 0.5, float(c[1]), c[2] + 0.5), centre, [tuple(a) for a in infos["ancres"]]) is not None
             and grappin_.accroche(t.monde, (c[0] + 0.5, float(c[1]), c[2] + 0.5), centre, [tuple(a) for a in infos["ancres"]])[1] == tuple(anneau["pos"])
             for c in vus), set(anneau["grille"])))
+    e2 = infos.get("etage2")
+    if e2:                                                         # la cle d'etain ouvre la porte du sud de la salle des soufflets
+        coffre = tuple(v + 0.5 for v in infos["etage1"]["rotors"]["coffre"])
+        liste.append(("la porte d'etain", lambda t, vus: any(_proche(a, coffre, MAIN, 1.62) for a in vus), set(e2["porte"]["cases"])))
+        if cape and grappin:                                       # du fond de la cheminee : bond hors de l'eau, puis grappin sur l'ancrage
+            ch = e2["citerne"]["cheminee"]
+            ancres = [tuple(a) for a in infos["ancres"]]
+
+            def dans_la_cheminee(t, vus):
+                return any(c in t.eau and ch[0] <= c[0] <= ch[1] and ch[2] <= c[2] <= ch[3] and c[1] >= 51 for c in vus)
+
+            def arrivee(t):
+                essai = bond_et_grappin(t.monde, ((ch[0] + ch[1] + 1) / 2, 52.5, ch[2] + 2.5), e2["citerne"]["ancre"], ancres)
+                return [tuple(math.floor(v + (0.01 if i == 1 else 0)) for i, v in enumerate(essai[0]))] if essai else []
+
+            liste.append(("le bond de la cape", dans_la_cheminee, set(), arrivee))
     return liste
 
 
@@ -154,6 +197,8 @@ def atteindre(blocs, infos, grappin=True, cape=True, depart=None, evenements=Tru
                     attente.remove(ev)
                     t.ouverts |= ev[2]
                     t.monde.solides -= ev[2]
+                    graines = ev[3](t) if len(ev) > 3 else []
+                    vu.update(graines)
                     file_.extend(vu)
     return vu
 
