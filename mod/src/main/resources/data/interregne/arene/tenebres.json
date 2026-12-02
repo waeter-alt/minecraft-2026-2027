@@ -1,0 +1,41 @@
+{
+  "active": false,
+  "nom": "Les Ténèbres",
+  "dimension": "interregne:arene_tenebres",
+  "version": 1,
+  "type": "fermee",
+  "boite": {
+    "de": [-56, 64, -56],
+    "a": [55, 122, 55]
+  },
+  "couches": [
+    {
+      "structure": "interregne:arene/tenebres",
+      "origine": [-52, 68, -52]
+    }
+  ],
+  "apparitions": [
+    {
+      "cote": "est",
+      "pos": [44, 87, -7],
+      "angle": 90
+    },
+    {
+      "cote": "sud",
+      "pos": [16, 87, 41],
+      "angle": 180
+    },
+    {
+      "cote": "ouest",
+      "pos": [-45, 87, -7],
+      "angle": -90
+    },
+    {
+      "cote": "nord",
+      "pos": [-14, 87, -43],
+      "angle": 0
+    }
+  ],
+  "mortSous": 60,
+  "sol": 86
+}

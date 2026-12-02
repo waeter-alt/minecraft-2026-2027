@@ -1,0 +1,40 @@
+{
+  "active": false,
+  "nom": "La Jungle",
+  "dimension": "interregne:arene_jungle",
+  "version": 1,
+  "type": "ouverte",
+  "boite": {
+    "de": [-56, 222, -56],
+    "a": [55, 324, 55]
+  },
+  "couches": [
+    {
+      "structure": "interregne:arene/jungle",
+      "origine": [-52, 226, -52]
+    }
+  ],
+  "apparitions": [
+    {
+      "cote": "est",
+      "pos": [45, 257, 0],
+      "angle": 90
+    },
+    {
+      "cote": "sud",
+      "pos": [0, 257, 45],
+      "angle": 180
+    },
+    {
+      "cote": "ouest",
+      "pos": [-46, 257, 0],
+      "angle": -90
+    },
+    {
+      "cote": "nord",
+      "pos": [-1, 257, -46],
+      "angle": 0
+    }
+  ],
+  "mortSous": 218
+}

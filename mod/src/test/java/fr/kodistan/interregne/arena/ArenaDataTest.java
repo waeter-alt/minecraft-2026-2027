@@ -1,0 +1,109 @@
+package fr.kodistan.interregne.arena;
+
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import net.minecraft.core.BlockPos;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * The arena files: the seven shipped ones read, a broken one is refused with the faulty field named.
+ */
+class ArenaDataTest
+{
+    private static final List<String> ARENAS = List.of("croissant", "feu", "jungle", "piege", "abysses", "tenebres", "portes");
+
+    private static JsonObject file(final String id) throws IOException
+    {
+        try (InputStream in = ArenaDataTest.class.getResourceAsStream("/data/interregne/arene/" + id + ".json"))
+        {
+            assertNotNull(in, "data/interregne/arene/" + id + ".json is missing");
+            return JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject();
+        }
+    }
+
+    @Test
+    void theSevenShippedArenasRead() throws IOException
+    {
+        for (final String id : ARENAS)
+        {
+            final ArenaDefinition arena = ArenaDefinition.parse(id, file(id));
+            assertEquals("interregne:arene_" + id, arena.dimension().toString());
+            assertEquals(1, arena.layers().size(), id + ": one structure, the current export");
+            assertTrue(arena.box().isInside(arena.layers().getFirst().origin()), id + ": the box holds the structure");
+            assertTrue(arena.box().minY() >= 0 && arena.box().maxY() < 384, id + ": the box fits the dimension height");
+            assertEquals(id.equals("jungle") ? null : 86, arena.ground(), id + ": the ground of Arene Semaine, except under the floating jungle");
+        }
+    }
+
+    @Test
+    void onlyLesPortesOpensForNow() throws IOException
+    {
+        for (final String id : ARENAS)
+        {
+            final ArenaDefinition arena = ArenaDefinition.parse(id, file(id));
+            assertEquals(id.equals("portes"), arena.openable(), id);
+        }
+        final ArenaDefinition portes = ArenaDefinition.parse("portes", file("portes"));
+        assertEquals(4, portes.counters().size());
+        assertEquals(6, portes.pedestals().size());
+        assertEquals(ArenaDefinition.Kind.OUVERTE, portes.kind());
+        assertEquals(new BlockPos(45, 87, 0), portes.spawns().getFirst().pos());
+        assertEquals(90, portes.spawns().getFirst().angle(), "the east spawn looks west, into the arena");
+    }
+
+    @Test
+    void aMissingFieldIsRefusedByName() throws IOException
+    {
+        final JsonObject json = file("portes");
+        json.remove("boite");
+        final IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () -> ArenaDefinition.parse("portes", json));
+        assertTrue(error.getMessage().contains("boite"), error.getMessage());
+    }
+
+    @Test
+    void activeMustBeWritten() throws IOException
+    {
+        final JsonObject json = file("portes");
+        json.remove("active");
+        final IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () -> ArenaDefinition.parse("portes", json));
+        assertTrue(error.getMessage().contains("active"), error.getMessage());
+    }
+
+    @Test
+    void badValuesAreRefused() throws IOException
+    {
+        final JsonObject wrongType = file("portes");
+        wrongType.addProperty("type", "fermée");
+        assertThrows(IllegalArgumentException.class, () -> ArenaDefinition.parse("portes", wrongType));
+
+        final JsonObject wrongPedestal = file("portes");
+        wrongPedestal.getAsJsonArray("socles").get(0).getAsJsonObject().addProperty("type", "cristal_moyen");
+        assertThrows(IllegalArgumentException.class, () -> ArenaDefinition.parse("portes", wrongPedestal));
+
+        final JsonObject shortPos = file("portes");
+        shortPos.getAsJsonArray("apparitions").get(0).getAsJsonObject().add("pos", JsonParser.parseString("[45, 87]"));
+        assertThrows(IllegalArgumentException.class, () -> ArenaDefinition.parse("portes", shortPos));
+    }
+
+    @Test
+    void anActiveArenaWithoutFourSpawnsDoesNotOpen() throws IOException
+    {
+        final JsonObject json = file("portes");
+        json.getAsJsonArray("apparitions").remove(3);
+        final ArenaDefinition arena = ArenaDefinition.parse("portes", json);
+        assertTrue(arena.active());
+        assertFalse(arena.openable());
+    }
+}

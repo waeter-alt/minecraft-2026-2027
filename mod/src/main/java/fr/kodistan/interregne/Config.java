@@ -681,6 +681,20 @@ public final class Config
     static
     {
         BUILDER.pop();
+        BUILDER.push("arena");
+    }
+
+    public static final ModConfigSpec.BooleanValue ARENA_AUTO_IMPORT = BUILDER
+      .comment("Whether the arena of the day is placed again on its own at startup and on every opening (off in the GameTest server)")
+      .define("autoImport", true);
+
+    public static final ModConfigSpec.ConfigValue<String> ARENA_ROTATION = BUILDER
+      .comment("Arenas in day order, Monday first, Paris time (files data/interregne/arene/<id>.json)")
+      .define("rotation", "croissant,feu,jungle,piege,abysses,tenebres,portes");
+
+    static
+    {
+        BUILDER.pop();
     }
 
     static final ModConfigSpec SPEC = BUILDER.build();

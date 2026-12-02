@@ -108,6 +108,8 @@ neoForge {
             // Its own folder, its world wiped before every run (see runGameTestServer below): never run/server nor the saves
             gameDirectory = project.file('run/gametest')
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+            // No arena placed at the start of every test run: the arena GameTests place what they need themselves
+            systemProperty 'interregne.arena.autoImport', 'false'
         }
 
         data {

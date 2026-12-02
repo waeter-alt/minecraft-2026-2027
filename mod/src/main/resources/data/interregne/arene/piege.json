@@ -1,0 +1,41 @@
+{
+  "active": false,
+  "nom": "Le Piège",
+  "dimension": "interregne:arene_piege",
+  "version": 1,
+  "type": "fermee",
+  "boite": {
+    "de": [-56, 64, -56],
+    "a": [55, 112, 55]
+  },
+  "couches": [
+    {
+      "structure": "interregne:arene/piege",
+      "origine": [-52, 68, -52]
+    }
+  ],
+  "apparitions": [
+    {
+      "cote": "est",
+      "pos": [37, 87, 5],
+      "angle": 90
+    },
+    {
+      "cote": "sud",
+      "pos": [6, 87, 39],
+      "angle": 180
+    },
+    {
+      "cote": "ouest",
+      "pos": [-38, 87, -6],
+      "angle": -90
+    },
+    {
+      "cote": "nord",
+      "pos": [-7, 87, -40],
+      "angle": 0
+    }
+  ],
+  "mortSous": 60,
+  "sol": 86
+}

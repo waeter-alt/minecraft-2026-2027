@@ -10,9 +10,14 @@ import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -49,6 +54,7 @@ import java.util.stream.Stream;
  * show=true                      (optional: the routes rise through a real site instead of being laid at once)
  * home=x,y,z,yaw,pitch           (optional: where the player is left at the end, in creative — with quit=true
  *                                 the world is saved that way, ready to be opened and played)
+ * dimension=interregne:arene_portes (optional: the dimension the poses are taken in, the overworld otherwise)
  * size=1280x720                  (optional: window size)
  * settle=60                      (optional: ticks to wait at least after each teleport)
  * quit=true                      (optional: close the game once done)
@@ -79,6 +85,7 @@ public final class RouteShot
     private static Phase phase = Phase.IDLE;
     private static int ticks;
     private static String world;
+    private static ResourceKey<Level> dimension = Level.OVERWORLD;
     private static boolean worldAsked;
     private static int width;
     private static int height;
@@ -194,6 +201,7 @@ public final class RouteShot
         optionsSaved = false;
         started = System.currentTimeMillis();
         world = props.getProperty("world", "").trim();
+        dimension = ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(props.getProperty("dimension", "minecraft:overworld").trim()));
         final String[] size = props.getProperty("size", "1280x720").trim().split("x");
         width = Integer.parseInt(size[0].trim());
         height = Integer.parseInt(size[1].trim());
@@ -472,7 +480,8 @@ public final class RouteShot
             if (player != null)
             {
                 // The pose is where the camera is: the player's feet go one eye height lower
-                player.teleportTo(server.overworld(), pose.x(), pose.y() - player.getEyeHeight(), pose.z(), offAxis(pose.yaw()), pose.pitch());
+                final ServerLevel level = server.getLevel(dimension);
+                player.teleportTo(level == null ? server.overworld() : level, pose.x(), pose.y() - player.getEyeHeight(), pose.z(), offAxis(pose.yaw()), pose.pitch());
             }
         });
         ticks = 0;

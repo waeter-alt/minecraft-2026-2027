@@ -1,0 +1,96 @@
+{
+  "active": true,
+  "nom": "Les Portes",
+  "dimension": "interregne:arene_portes",
+  "version": 1,
+  "type": "ouverte",
+  "boite": {
+    "de": [-56, 64, -56],
+    "a": [55, 116, 55]
+  },
+  "couches": [
+    {
+      "structure": "interregne:arene/portes",
+      "origine": [-52, 68, -52]
+    }
+  ],
+  "apparitions": [
+    {
+      "cote": "est",
+      "pos": [45, 87, 0],
+      "angle": 90
+    },
+    {
+      "cote": "sud",
+      "pos": [-15, 87, 43],
+      "angle": 180
+    },
+    {
+      "cote": "ouest",
+      "pos": [-45, 87, 0],
+      "angle": -90
+    },
+    {
+      "cote": "nord",
+      "pos": [-14, 87, -43],
+      "angle": 0
+    }
+  ],
+  "guichets": [
+    {
+      "cote": "est",
+      "pos": [42, 87, 0],
+      "angle": 90
+    },
+    {
+      "cote": "sud",
+      "pos": [-15, 87, 41],
+      "angle": 180
+    },
+    {
+      "cote": "ouest",
+      "pos": [-42, 87, 0],
+      "angle": -90
+    },
+    {
+      "cote": "nord",
+      "pos": [-14, 87, -40],
+      "angle": 0
+    }
+  ],
+  "socles": [
+    {
+      "pos": [2, 87, 3],
+      "type": "bonus_gros"
+    },
+    {
+      "pos": [20, 87, -20],
+      "type": "cristal_petit"
+    },
+    {
+      "pos": [-19, 87, -21],
+      "type": "cristal_petit"
+    },
+    {
+      "pos": [0, 87, 20],
+      "type": "cristal_petit"
+    },
+    {
+      "pos": [-22, 87, 20],
+      "type": "cristal_gros"
+    },
+    {
+      "pos": [0, 87, -20],
+      "type": "bonus_petit"
+    }
+  ],
+  "zonesLargage": [
+    [-30, 87, 2],
+    [32, 87, 0]
+  ],
+  "vueMort": [0, 114, 0],
+  "objectifs": [],
+  "mortSous": 60,
+  "sol": 86,
+  "bienvenue": "bienvenue"
+}

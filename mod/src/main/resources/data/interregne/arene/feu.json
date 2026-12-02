@@ -1,0 +1,41 @@
+{
+  "active": false,
+  "nom": "Le Feu",
+  "dimension": "interregne:arene_feu",
+  "version": 1,
+  "type": "ouverte",
+  "boite": {
+    "de": [-56, 52, -56],
+    "a": [55, 142, 55]
+  },
+  "couches": [
+    {
+      "structure": "interregne:arene/feu2",
+      "origine": [-52, 56, -52]
+    }
+  ],
+  "apparitions": [
+    {
+      "cote": "est",
+      "pos": [23, 87, 3],
+      "angle": 90
+    },
+    {
+      "cote": "sud",
+      "pos": [3, 87, 23],
+      "angle": 180
+    },
+    {
+      "cote": "ouest",
+      "pos": [-25, 87, -4],
+      "angle": -90
+    },
+    {
+      "cote": "nord",
+      "pos": [-4, 87, -24],
+      "angle": 0
+    }
+  ],
+  "mortSous": 48,
+  "sol": 86
+}

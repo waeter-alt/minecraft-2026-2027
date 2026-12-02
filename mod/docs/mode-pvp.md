@@ -87,9 +87,11 @@ En revanche, tout ce qui fabrique `Arene Semaine` **est versionné dans git** :
 
 **Contrôle de la pose** : après l'import, on compare la pose au monde `Arene Semaine` avec `atelier/scripts/verif_monde_semaine.py` (chez qui a ce monde, Duncan) ; c'est une vérification de la tâche T1, pas un outil du serveur. Le monde `Arene Hub` reste une **référence visuelle** ; il n'est pas utilisé par le code.
 
+**Résultat de la comparaison (T1, 2026-12-02).** `Arene Semaine` est un monde plat (bedrock, terre jusqu'à Y85, herbe en Y86). Toutes les arènes sauf la Jungle **reposent sur ce sol** : les cases que leur structure ne définit pas étaient de la terre (de 65 000 pour le Croissant à 270 000 pour le Feu), le Piège creuse ses fosses dedans (116 trous dans son plancher Y86, plus de 1 100 cases d'air qui donnent dessus) et 4 947 blocs de sable et de gravier des Abysses sont posés directement dessus. Posées dans le vide, elles montreraient des trous sur le vide et le sable des Abysses tomberait. D'où le champ `sol` (7.1) : sous l'emprise de ses structures, l'arène retrouve ce sol à chaque pose (3.3). L'eau des Abysses, elle, reste où la structure la met (pas d'océan autour) : les couches `semaine_abysses_air_*` ne sont pas nécessaires (GameTest `lesAbyssesStayAsBuilt`).
+
 ### 3.2 Les dimensions : une par arène
 
-**En jeu** : chaque arène est un monde à part, flottant dans le vide, avec son ciel, son heure et son ambiance.
+**En jeu** : chaque arène est un monde à part, une île flottant dans le vide (l'arène sur son bloc de terre, voir `sol` en 7.1), avec son ciel, son heure et son ambiance.
 
 **Choix : 7 dimensions, une par arène** (`interregne:arene_croissant`, `arene_feu`, `arene_jungle`, `arene_piege`, `arene_abysses`, `arene_tenebres`, `arene_portes`), chacune avec l'arène posée **centrée en X0 Z0**, plutôt qu'une seule dimension `interregne:arene` contenant les 7. Pourquoi :
 
@@ -103,7 +105,13 @@ Fichiers (données, dans le jar) :
 
 - `data/interregne/dimension_type/arene_jour.json`, `arene_nuit.json` : `fixed_time`, `has_skylight`, `ambient_light` (0 pour la nuit), `min_y` 0, `height` 384 (la Jungle monte à Y315).
 - `data/interregne/worldgen/biome/arene_<id>.json` : **un biome à nous par arène**, avec les effets visuels du biome d'origine (couleurs, particules, son d'ambiance), **aucun spawner** (`spawners` vides, `spawn_costs` vide) et `has_precipitation: false` (ni pluie, ni neige, ni orage, ni foudre, même quand il pleut dans l'Overworld).
-- `data/interregne/dimension/arene_<id>.json` : générateur `minecraft:flat`, `layers: []` (vide total), biome `interregne:arene_<id>`, aucune structure.
+- `data/interregne/dimension/arene_<id>.json` : générateur `minecraft:flat`, `layers: []` (vide total), biome `interregne:arene_<id>`, aucune structure. Le sol sous l'arène n'est pas généré : c'est l'import qui le pose, seulement sous l'emprise des structures (un sol plat généré partout ferait une plaine infinie autour des arènes ouvertes, d'où l'on sortirait à pied).
+
+**Serveur de GameTest** : `GameTestServer` construit ses dimensions à partir d'un registre **vide** et ignore celles des données ; le mixin `GameTestServerMixin` lui redonne les dimensions `interregne:*` des données, sinon aucun test d'arène ne trouverait sa dimension.
+
+**Monde « expérimental »** : Minecraft déclare expérimental tout monde qui a une dimension en plus des trois siennes, et un monde solo s'arrête alors à chaque ouverture sur une question de sauvegarde (UiShot et RouteShot y restent bloqués). Le mixin `WorldDimensionsMixin` garde nos dimensions d'arène stables ; une dimension d'un autre mod rend toujours le monde expérimental.
+
+**Vérifier une arène en jeu sans personne au clavier** : RouteShot accepte `dimension=interregne:arene_<id>` et `commands=arene importer <id>` (captures de T1 : Portes et Piège, posés sur leur sol, vide autour).
 
 Les dimensions venant de données, elles s'ajoutent aussi à un **monde déjà existant** (comme le font les mods qui ajoutent des dimensions), pas seulement à un monde neuf.
 
@@ -129,13 +137,13 @@ Reposer à chaque ouverture règle deux problèmes d'un coup : la montée de ver
 Étapes :
 
 1. **Fermer** l'arène (personne ne peut entrer) et charger la zone (tronçons forcés le temps de la pose).
-2. **Vider le volume** : toutes les entités dans la boîte de l'arène (sauf joueurs : il n'y en a pas, l'arène est fermée), puis tous les blocs remis à l'air. Sans ça, une nouvelle pose garde les cadres, mannequins et colles de Create de la précédente (un doublon par pose) et les blocs hors du nouveau volume. La boîte est donnée dans le fichier de l'arène (`boite`, voir 7.1).
-3. Charger les couches de la structure (liste `couches` du fichier de l'arène, en pratique **une seule** : `exports/<f>.nbt`) via le `StructureTemplateManager` du serveur, et les poser au point indiqué, entités comprises, sans mise à jour des voisins (pas de sable qui tombe ni de Create qui démarre pendant la pose), avec `setKeepLiquids(false)` (aucune eau de la dimension conservée dans les marches, bougies et lanternes : c'est ce qui noyait les Abysses dans `Arene Semaine`, posées dans l'océan ; dans le vide, le risque disparaît presque, on garde le réglage par sûreté).
+2. **Vider le volume** : toutes les entités dans la boîte de l'arène (sauf joueurs : il n'y en a pas, l'arène est fermée), puis tous les blocs remis à l'air, sauf sous l'emprise des structures d'une arène qui a un `sol` (7.1) : là, terre jusqu'à `sol - 1` et herbe en `sol`, comme dans `Arene Semaine`. Les entités d'un tronçon se chargent après ses blocs : l'import attend qu'elles soient là (jusqu'à 10 s) avant de vider, sinon les cadres d'une pose précédente, encore sur le disque, reviendraient à côté des nouveaux. L'import s'étale donc sur quelques ticks. Sans ce vidage, une nouvelle pose garde les cadres, mannequins et colles de Create de la précédente (un doublon par pose) et les blocs hors du nouveau volume. La boîte est donnée dans le fichier de l'arène (`boite`, voir 7.1).
+3. Charger les couches de la structure (liste `couches` du fichier de l'arène, en pratique **une seule** : `exports/<f>.nbt`) via le `StructureTemplateManager` du serveur, et les poser au point indiqué, entités comprises, sans mise à jour des voisins (pas de sable qui tombe ni de Create qui démarre pendant la pose), avec `setLiquidSettings(LiquidSettings.IGNORE_WATERLOGGING)` (`setKeepLiquids` n'existe pas en 1.21.1 ; aucune eau de la dimension conservée dans les marches, bougies et lanternes : c'est ce qui noyait les Abysses dans `Arene Semaine`, posées dans l'océan ; dans le vide, le risque disparaît presque, on garde le réglage par sûreté). Le sable ne tombe pas : ce qu'il y a dessous (sol compris) est posé dans le même tick.
 4. **Filtrer pendant la pose** (un `StructureProcessor` à nous) :
    - `minecraft:barrier` → air (décision de Duncan du 2026-11-08 : plus de parois invisibles ; c'est ce que faisaient les `sans_barrieres_*.nbt`) ;
-   - **blocs de commande : liste de ce qu'on garde**, tout le reste devient de l'air. Gardés : `tp`/`teleport` vers une position de la même dimension (portails des Portes), `effect give` sauf `glowing` (pièges : lenteur, cécité…), `setblock`/`fill`/`summon` limités à la boîte de l'arène (pièges du Piège, prismarine des Abysses), `playsound`, `particle`, `title`/`tellraw` ciblant `@a[distance=…]` ou `@p`. Retirés : `time`, `gamerule`, `difficulty`, `weather`, `setworldspawn`, `forceload`, `kill` sans filtre de type, `effect give … glowing` (326 blocs de commande dans les Ténèbres en posent : une surbrillance visible par tous, qui brouille le contour réservé à sa colonie et le repère « porteur de batte »), et tout ce qui n'est pas reconnu. Une commande retirée par prudence se remettra à la main dans la liste si un piège en a besoin ;
+   - **blocs de commande : liste de ce qu'on garde** (`arena/ArenaCommandFilter`), tout le reste est **vidé** : le bloc reste, sa commande devient vide. Le retirer couperait la chaîne qui en part : tous les portails des Portes pendent derrière un bloc répétitif dont la commande (`gamerule commandBlockOutput false`) est retirée, et chacune des 79 têtes de chaîne `glowing` des Ténèbres lance une chaîne de pièges à garder. **Cible locale obligatoire** : `@s`, ou un sélecteur borné (`distance=..N` ou `dx/dy/dz`) ; `@p` et `@a` nus atteignent les joueurs de toutes les dimensions et sont retirés. `execute` est suivi à travers `positioned`, `align`, `as`/`at` (cible locale), `anchored`, `facing`, `rotated`, `if`/`unless block|score|entity` ; `in`, `store` et le reste font retirer la commande. Gardés : `tp`/`teleport` d'une cible locale vers des coordonnées de la boîte (portails des Portes ; vers une entité : retiré), `effect give` sauf `glowing` (pièges : lenteur, cécité…), `setblock`/`fill`/`summon` limités à la boîte, sans bloc de commande, de structure ni de jigsaw (pièges du Piège, prismarine des Abysses), `playsound`, `particle` (spectateurs locaux), `title`/`tellraw` locaux, les **minuteries** des pièges (`scoreboard objectives add <x> dummy`, `scoreboard players set|add|remove|reset` sur un faux joueur `#…`), `damage` local (enclumes du Piège) et `kill` local limité à `type=item`. Retirés : `time`, `gamerule`, `difficulty`, `weather`, `setworldspawn`, `forceload`, `kill` sans filtre de type, `effect give … glowing` (326 blocs de commande dans les Ténèbres en posent : une surbrillance visible par tous, qui brouille le contour réservé à sa colonie et le repère « porteur de batte »), et tout ce qui n'est pas reconnu. Une commande retirée par prudence se remettra à la main dans la liste si un piège en a besoin ;
    - chaque bloc de commande rencontré (gardé ou retiré, avec sa commande) est écrit dans un rapport `logs/interregne-arenes-import.txt`, pour relecture.
-5. **Assèchement des Abysses** : si la comparaison avec `Arene Semaine` (3.1) montre de l'eau là où il n'en faut pas (salles, escalier, devant le portail), le fichier de l'arène ajoute en couche les volumes d'air `semaine_abysses_air_secs.nbt` et `semaine_abysses_air_vide.nbt` (ce sont des volumes d'assèchement, pas des correctifs de version). À trancher pendant T1 après la première pose.
+5. **Assèchement des Abysses** : tranché pendant T1, **pas nécessaire**. L'eau qui noyait les Abysses dans `Arene Semaine` venait de l'océan autour ; dans leur dimension, l'eau reste où la structure la met (même nombre de blocs d'eau 100 ticks après la pose, GameTest `lesAbyssesStayAsBuilt`). Les volumes `semaine_abysses_air_*.nbt` ne sont pas copiés.
 6. Mémoriser la version posée (`SavedData` `interregne_arenes`), libérer les tronçons, **ouvrir**.
 
 La pose d'une grande arène fige le serveur quelques secondes (les Abysses font ~600 ko compressés). Une seule arène est posée à la fois (celle qui ouvre), à minuit ou au démarrage, avant ou sans joueurs dedans ; le journal l'annonce (« Arène des Abysses : pose en cours… »).
@@ -143,6 +151,8 @@ La pose d'une grande arène fige le serveur quelques secondes (les Abysses font 
 **GameTests** : le réglage `arena.autoImport` (vrai par défaut) est coupé dans le serveur de GameTest (propriété système dans la configuration de lancement `runGameTestServer`), pour ne pas poser une arène au démarrage de chaque série de tests. Le test d'import appelle l'import lui-même.
 
 Commandes d'admin (permission 2) : `/arene importer <id>` (forcer une nouvelle pose), `/arene verifier <id>` (voir 3.9).
+
+**Résultat sur les arènes posées en test** (rapport de pose) : Portes 48/54 blocs de commande gardés, Ténèbres 237/322, Piège 98/101, Abysses 7/9.
 
 Les fichiers `.nbt` sont **copiés** de `atelier/exports/` vers `mod/src/main/resources/data/interregne/structure/arene/` (les noms gardent le nom d'origine). La refonte des builds (lots 5-8) remplacera ces copies.
 
@@ -294,7 +304,7 @@ Les fichiers sont lus au chargement des données (`AddReloadListenerEvent`) : un
 
 **Vérification** : `/arene verifier <id>` téléporte l'admin dans l'arène et contrôle chaque position (apparition et guichet : 2 blocs d'air au-dessus d'un bloc plein ; socle : bloc d'air, à plus de 3 blocs d'une entrée de portail ou d'un bloc de commande gardé ; zone de largage : ciel dégagé). Il affiche un rapport avec les positions fautives. Le même contrôle tourne en GameTest.
 
-**Données provisoires fournies** : l'arène **Les Portes** (plein jour, sans Create, la plus simple), `"active": true`, avec les apparitions prises dans `atelier/docs/arene_portes.md` (centre X0 Z0 : est 45 87 0, ouest -45 87 0, sud -15 87 43, nord -14 87 -43), les guichets 3 blocs vers l'intérieur, et 6 socles provisoires placés **à au moins 3 blocs des 10 entrées de portail** de la fiche (5 couleurs × 2 lieux, par exemple Forge 28 87 6 pour le rouge ; un socle sur une entrée téléporterait celui qui le ramasse). Les 6 autres arènes ont un fichier **`"active": false`** avec seulement leurs couches et leurs apparitions de fiche, à compléter : elles ne s'ouvrent pas (pas de guichet ni de socle) tant qu'on ne les a pas passées à `true`.
+**Données provisoires fournies** : l'arène **Les Portes** (plein jour, sans Create, la plus simple), `"active": true`, avec les apparitions prises dans `atelier/docs/arene_portes.md` (centre X0 Z0 : est 45 87 0, ouest -45 87 0, sud -15 87 43, nord -14 87 -43), les guichets 3 blocs vers l'intérieur, et 6 socles provisoires placés **à au moins 3 blocs des 16 entrées de portail** (8 couleurs × 2 lieux, relevées dans les blocs de commande de `portes.nbt` : la fiche n'en listait que 10 ; un socle sur une entrée téléporterait celui qui le ramasse). Le guichet sud est à 2 blocs de l'apparition (-15 87 41) : à 3, la case est occupée. Les 6 autres arènes ont un fichier **`"active": false`** avec seulement leurs couches et leurs apparitions de fiche, à compléter : elles ne s'ouvrent pas (pas de guichet ni de socle) tant qu'on ne les a pas passées à `true`.
 
 ---
 
@@ -534,6 +544,7 @@ Le multi-kill prime sur la série quand les deux tombent sur le même kill (une 
   "vueMort": [0, 120, 0],
   "objectifs": [],
   "mortSous": 40,
+  "sol": 86,
   "bienvenue": "bienvenue"
 }
 ```
@@ -541,7 +552,8 @@ Le multi-kill prime sur la série quand les deux tombent sur le même kill (une 
 - `active` : obligatoire et explicite. `false` = l'arène ne s'ouvre jamais (fichiers partiels des 6 autres arènes).
 - `boite` : volume vidé avant chaque pose (3.3) ; il englobe toutes les couches.
 - `couches` : posées dans l'ordre (en pratique une seule, l'export actuel) ; `origine` = coin nord-ouest-bas de la structure, en coordonnées de la dimension (centre de l'arène en X0 Z0). Les origines se déduisent de `semaine.json` en retirant le centre de l'arène dans `Arene Semaine` (exemple : le Feu posé en 204 56 -308 dans un monde où il est centré en 256 -256 → origine -52 56 -52).
-- `angle` : orientation du regard (degrés, 0 = nord, comme le `yaw` de Minecraft décalé).
+- `angle` : orientation du regard, le `yaw` de Minecraft tel quel (0 regarde le sud, 90 l'ouest, 180 le nord, -90 l'est) : l'apparition est regarde vers l'ouest, donc 90.
+- `sol` : facultatif. Hauteur de l'herbe du sol d'`Arene Semaine` (86) ; sous l'emprise des structures, l'import pose de la terre du bas de la boîte jusque-là, et l'herbe à cette hauteur, avant les structures (3.1, 3.3). Absent pour la Jungle, qui flotte.
 - `version` : informative (rapport de pose) ; l'arène est de toute façon reposée à chaque ouverture.
 - `vueMort` : facultatif (centre + 30 blocs sinon).
 - Les valeurs ci-dessus pour les Portes sont **provisoires** (la boîte et le socle d'exemple sont à relever en jeu) : `/arene verifier portes` les contrôle, y compris l'écart avec les entrées de portail.
