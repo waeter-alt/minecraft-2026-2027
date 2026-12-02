@@ -467,5 +467,26 @@ class TestLogiqueEtage2(unittest.TestCase):
         self.assertIn("function atelier:souffles_coffre_nid", F["souffles_cine_carillon"])
 
 
+class TestClochesDeRappel(unittest.TestCase):
+    """Luca (2/12) : on ne sait pas a quoi servent les cloches de rappel. Elles restent, et disent ou elles ramenent."""
+
+    CLOCHES = (("souffles_rappel", "Tu reviens au fond du Puits"), ("souffles_rappel_haut", "Tu reviens dans la salle des soufflets"))
+
+    def test_chaque_cloche_sonne_a_sa_place_puis_dit_ou_elle_ramene(self):
+        for fonction, message in self.CLOCHES:
+            corps = lignes(fonction)
+            tp = next(i for i, ligne in enumerate(corps) if ligne.startswith("tp @s "))
+            son_avant = next(i for i, ligne in enumerate(corps) if ligne.startswith("playsound minecraft:block.bell.use block @a ~ ~ ~"))
+            self.assertLess(son_avant, tp, fonction)                                                # on l'entend a la cloche, avant de partir
+            texte_ = f'title @s actionbar {{"text":"{message}","color":"gold"}}'
+            self.assertIn(texte_, corps, fonction)
+            self.assertGreater(corps.index(texte_), tp, fonction)                                   # le message arrive avec le joueur
+            self.assertIn("execute at @s run playsound minecraft:block.bell.use player @s ~ ~ ~ 1 1.2", corps[tp:], fonction)
+
+    def test_les_messages_ne_donnent_aucune_solution_ni_point_cardinal(self):
+        for _, message in self.CLOCHES:
+            self.assertFalse(re.search(r"\b(nord|sud|ouest|gauche|droite)\b|l'est\b", message.lower()), message)
+
+
 if __name__ == "__main__":
     unittest.main()

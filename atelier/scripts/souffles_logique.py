@@ -235,8 +235,10 @@ def fonctions(infos, places, bornes, version, txt, pos):
         *[f"summon minecraft:drowned {' '.join(str(v) for v in pos((x + 0.5, y, z + 0.5)))} "
           "{PersistenceRequired:1b,Tags:[\"souffles_noye\"]}" for x, y, z in infos["noyes"]])
     f["souffles_rappel"] = _fichier(
-        "La cloche de rappel ramene au fond du Puits.", "effect give @s minecraft:resistance 3 4 true", f"tp @s {point(puits_perche)}",
-        "playsound minecraft:block.bell.use player @s ~ ~ ~ 1 1.2")
+        "La cloche de rappel ramene au fond du Puits : elle sonne a sa place, puis le message dit ou l'on arrive (sans lui on ne saurait pas).",
+        "playsound minecraft:block.bell.use block @a ~ ~ ~ 2 1.0", "effect give @s minecraft:resistance 3 4 true", f"tp @s {point(puits_perche)}",
+        'title @s actionbar {"text":"Tu reviens au fond du Puits","color":"gold"}',
+        "execute at @s run playsound minecraft:block.bell.use player @s ~ ~ ~ 1 1.2")
     # -------------------------------------------------------------------------------------------- l'arrivee, l'objectif, les chutes
     f["souffles_arrivee"] = _fichier(
         "Un joueur arrive (ou revient apres une nouvelle pose) : mode aventure, le Parvis, l'equipement, puis la Tour montree une fois.",

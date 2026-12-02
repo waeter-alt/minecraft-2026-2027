@@ -168,8 +168,11 @@ def construire(infos, txt, pos):
     # -------------------------------------------------------------------------------------------- les cloches de rappel, la remise a zero
     soufflets = infos["plateformes"]["soufflets"]["perche"]
     f["souffles_rappel_haut"] = _fichier(
-        "La cloche de rappel de l'etage 1 ramene a la salle des soufflets.", "effect give @s minecraft:resistance 3 4 true",
-        f"tp @s {' '.join(str(v) for v in pos(soufflets[:3]))} {soufflets[3]} 0", "playsound minecraft:block.bell.use player @s ~ ~ ~ 1 1.2")
+        "Les cloches de rappel des etages 1 et 2 ramenent a la salle des soufflets : elles sonnent a leur place, puis le message dit ou l'on arrive.",
+        "playsound minecraft:block.bell.use block @a ~ ~ ~ 2 1.0", "effect give @s minecraft:resistance 3 4 true",
+        f"tp @s {' '.join(str(v) for v in pos(soufflets[:3]))} {soufflets[3]} 0",
+        'title @s actionbar {"text":"Tu reviens dans la salle des soufflets","color":"gold"}',
+        "execute at @s run playsound minecraft:block.bell.use player @s ~ ~ ~ 1 1.2")
     for p in e["rappels"]:
         tick.append(f"execute if {cloche(p)} positioned {txt(p)} as @a[distance=..4,gamemode=!spectator] run function atelier:souffles_rappel_haut")
     reset.append("kill @e[tag=souffles_mob]")
