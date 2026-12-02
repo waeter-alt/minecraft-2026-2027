@@ -73,7 +73,10 @@ public final class BuildingUnlocks
     {
         // The order of each category is the order of its cards. Duncan's table of 2026-12-01 (50 buildings), grouped by production chain.
         add(Group.FUNDAMENTALS, 0, false, "townhall");
-        add(Group.FUNDAMENTALS, 1, true, "warehouse", "depot_regional", "banque_regionale", "residence", "cook");
+        add(Group.FUNDAMENTALS, 1, true, "warehouse", "depot_regional", "banque_regionale");
+        // Not in Duncan's table of 2026-12-01: the Mine à couronnes (2026-12-02), from the start, beside the bank it fills
+        add(Group.FUNDAMENTALS, 1, true, "mine_couronnes");
+        add(Group.FUNDAMENTALS, 1, true, "residence", "cook");
         add(Group.FUNDAMENTALS, 2, true, "relais_commercial");
 
         add(Group.FOOD, 1, true, "chickenherder", "farmer");

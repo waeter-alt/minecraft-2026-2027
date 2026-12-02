@@ -14,6 +14,8 @@ import fr.kodistan.interregne.colony.BuildCosts;
 import fr.kodistan.interregne.economy.RegionalTreasury;
 import fr.kodistan.interregne.economy.TreasuryPayment;
 import fr.kodistan.interregne.economy.Wallet;
+import fr.kodistan.interregne.economy.mine.BuildingMineCouronnes;
+import fr.kodistan.interregne.economy.mine.MinePillage;
 import fr.kodistan.interregne.network.WarRebuildPayload;
 import fr.kodistan.interregne.network.WarRuinsSyncPayload;
 import fr.kodistan.interregne.pvp.SafeZones;
@@ -167,6 +169,8 @@ public final class WarAssaults
         int sent;
         int destroyed;
         long loot;
+        /** The part of {@link #loot} taken from the defender's mines' stock, which the per-assault loot cap leaves out. */
+        long pillaged;
         /** Defending citizens killed while the assault ran. */
         int fallen;
         boolean engaged;
@@ -1070,7 +1074,7 @@ public final class WarAssaults
     private static long takeLoot(final Assault assault, final net.minecraft.server.MinecraftServer server)
     {
         final RegionalTreasury treasury = RegionalTreasury.get(server);
-        long loot = Math.min(Config.WAR_LOOT_PER_BUILDING.get(), Config.WAR_LOOT_PER_ASSAULT.get() - assault.loot);
+        long loot = Math.min(Config.WAR_LOOT_PER_BUILDING.get(), Config.WAR_LOOT_PER_ASSAULT.get() - (assault.loot - assault.pillaged));
         if (assault.attacker != assault.defender)
         {
             loot = Math.min(loot, treasury.balance(assault.defender) - Config.WAR_TREASURY_RESERVE.get());
@@ -1119,11 +1123,16 @@ public final class WarAssaults
                 assault.townHallTaken = true;
             }
             assault.loot += loot;
+            // The gold left in a mine falls with it, apart from the treasury's loot
+            final long pillaged = building instanceof BuildingMineCouronnes mine ? MinePillage.pillage(level, assault.attacker, mine) : 0;
+            assault.loot += pillaged;
+            assault.pillaged += pillaged;
             // One deep crash reads "building coming down" from anywhere in the colony.
             level.playSound(null, hut, net.minecraft.world.level.block.SoundType.STONE.getBreakSound(),
               net.minecraft.sounds.SoundSource.HOSTILE, 3.0F, 0.6F);
             announce(assault, Component.literal("§c").append(Component.translatableEscape(building.getBuildingDisplayName()))
-              .append(Component.literal("§r en ruines (" + swept + " blocs)" + (loot > 0 ? " — butin " + loot + " couronnes." : " — rien à piller."))));
+              .append(Component.literal("§r en ruines (" + swept + " blocs)" + (loot > 0 ? " — butin " + loot + " couronnes" : pillaged > 0 ? "" : " — rien à piller")
+                + (pillaged > 0 ? " — or de la mine pillé : " + pillaged + " couronnes" : "") + ".")));
         }
         removeBar(assault, hut);
         WarRuinsData.get(level).markRuined(hut);

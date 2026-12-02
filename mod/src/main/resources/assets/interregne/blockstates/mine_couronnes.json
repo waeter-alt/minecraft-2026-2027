@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=east":  { "model": "interregne:block/mine_couronnes", "y": 0 },
+    "facing=south": { "model": "interregne:block/mine_couronnes", "y": 90 },
+    "facing=west":  { "model": "interregne:block/mine_couronnes", "y": 180 },
+    "facing=north": { "model": "interregne:block/mine_couronnes", "y": 270 }
+  }
+}

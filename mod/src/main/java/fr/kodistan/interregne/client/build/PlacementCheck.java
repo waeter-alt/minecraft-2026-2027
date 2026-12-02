@@ -10,6 +10,7 @@ import com.minecolonies.api.colony.IColonyView;
 import com.minecolonies.api.colony.buildings.views.IBuildingView;
 import com.minecolonies.api.tileentities.AbstractTileEntityColonyBuilding;
 import fr.kodistan.interregne.client.ui.Ui;
+import fr.kodistan.interregne.colony.HutQuotas;
 import fr.kodistan.interregne.colony.UniqueHuts;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Tuple;
@@ -69,9 +70,16 @@ final class PlacementCheck
         {
             final String touched = touched(level, colony, box, anchor);
             rows.add(touched == null ? new Row(Ui.State.OK, "Emplacement libre") : new Row(Ui.State.BAD, "Touche : " + touched));
-            if (hut && UniqueHuts.isUnique(buildingId) && exists(colony, buildingId))
+            if (hut && UniqueHuts.isUnique(buildingId) && count(colony, buildingId) > 0)
             {
                 rows.add(new Row(Ui.State.BAD, "Un seul par colonie : déjà construit"));
+            }
+            final int townHall = colony.getTownHall() == null ? 0 : colony.getTownHall().getBuildingLevel();
+            if (hut && HutQuotas.atQuota(buildingId, count(colony, buildingId), townHall))
+            {
+                final int next = HutQuotas.nextLevel(buildingId, townHall);
+                rows.add(new Row(Ui.State.BAD, next < 0 ? "Plafond atteint : " + HutQuotas.max(buildingId, townHall) + " au plus"
+                  : "Plafond atteint : hôtel de ville niveau " + next + " pour un autre"));
             }
         }
 
@@ -166,16 +174,17 @@ final class PlacementCheck
         return null;
     }
 
-    private static boolean exists(final IColonyView colony, final String buildingId)
+    private static int count(final IColonyView colony, final String buildingId)
     {
+        int count = 0;
         for (final IBuildingView building : colony.getBuildings())
         {
             if (building.getBuildingType().getRegistryName().getPath().equals(buildingId))
             {
-                return true;
+                count++;
             }
         }
-        return false;
+        return count;
     }
 
     /**

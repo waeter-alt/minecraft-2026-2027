@@ -141,7 +141,7 @@ public final class PlaytestBot
     }
 
     /**
-     * Sets a bank, a depot or a relais of this level near the colony's centre, registered as a building (to see their hut windows).
+     * Sets a bank, a depot, a relais or a Mine à couronnes of this level near the colony's centre, registered as a building (to see their hut windows).
      */
     private static int hut(final net.minecraft.commands.CommandSourceStack source, final int colonyId, final String type, final int level)
     {
@@ -153,15 +153,16 @@ public final class PlaytestBot
             case "banque" -> fr.kodistan.interregne.economy.RegionalBanks.BANK.get();
             case "depot" -> fr.kodistan.interregne.region.Crates.DEPOT.get();
             case "relais" -> fr.kodistan.interregne.commerce.Commerce.RELAIS_BLOCK.get();
+            case "mine" -> fr.kodistan.interregne.economy.mine.MineCouronnes.BLOCK.get();
             default -> null;
         };
         if (colony == null || block == null)
         {
-            source.sendFailure(Component.literal("Colonie inconnue ou type inconnu (banque, depot, relais)."));
+            source.sendFailure(Component.literal("Colonie inconnue ou type inconnu (banque, depot, relais, mine)."));
             return 0;
         }
-        final int dx = switch (type) { case "banque" -> 8; case "depot" -> -8; default -> 8; };
-        final int dz = switch (type) { case "banque" -> -8; case "depot" -> 8; default -> 8; };
+        final int dx = switch (type) { case "banque" -> 8; case "depot" -> -8; case "mine" -> -24; default -> 8; };
+        final int dz = switch (type) { case "banque" -> -8; case "depot" -> 8; case "mine" -> -24; default -> 8; };
         final var centre = colony.getCenter();
         final int x = centre.getX() + dx;
         final int z = centre.getZ() + dz;

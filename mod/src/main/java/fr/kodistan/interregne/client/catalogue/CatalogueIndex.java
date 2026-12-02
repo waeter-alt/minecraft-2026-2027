@@ -51,7 +51,7 @@ public final class CatalogueIndex
     public enum Need
     {
         FUNDAMENTALS("Fondamentaux", Items.BELL, BuildingUnlocks.Group.FUNDAMENTALS,
-          "Les piliers de la colonie : entrepôt, banque, logements, restaurant et commerce. À bâtir en premier."),
+          "Les piliers de la colonie : entrepôt, banque, mine à couronnes, logements, restaurant et commerce. À bâtir en premier."),
         FOOD("Nourriture et cultures", Items.COOKED_CHICKEN, BuildingUnlocks.Group.FOOD,
           "Ce qui nourrit vos citoyens et remplit l'entrepôt : élevages, ferme, pêche, boulangerie. La Plantation cultive bambou, canne à sucre, cactus, cacao… dans ses champs, posés à côté."),
         WOOD_STONE("Bois et pierre", Items.IRON_AXE, BuildingUnlocks.Group.WOOD_STONE, "Les matières premières et leur première transformation : bûcheron, carrières, scierie, verrerie."),

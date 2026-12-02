@@ -29,6 +29,7 @@ SHINGLE = 'domum_ornamentum:shingle'
 DIRS = {'north': (0, -1), 'south': (0, 1), 'east': (1, 0), 'west': (-1, 0)}
 EMPTY = {'minecraft:air', 'structurize:blocksubstitution', 'minecraft:cave_air'}
 AIR = {'minecraft:air', 'minecraft:cave_air', 'minecraft:void_air'}
+DUG = 'minecraft:cave_air'  # under the hut level: a hole the building digs on purpose (a shaft), not a forgotten cell
 HUT = 'minecolonies:colonybuilding'
 
 
@@ -172,7 +173,8 @@ def check(root, label):
 
     huts = [int(t['y']) for t in root.get('tile_entities', []) if str(t.get('id', '')) == HUT]
     if huts:
-        dug = sorted(p for p, b in g.items() if p[1] < huts[0] and b[0] in AIR)
+        # cave_air is dug on purpose (the Mine à couronnes' shaft, its races' water): plain air there is a mistake
+        dug = sorted(p for p, b in g.items() if p[1] < huts[0] and b[0] in AIR and b[0] != DUG)
         if dug:
             problems.append('%s: %d air block(s) under the hut level y=%d, e.g. %s: they dig the terrain when posed, '
                             'use structurize:blocksubstitution' % (label, len(dug), huts[0], dug[:3]))
