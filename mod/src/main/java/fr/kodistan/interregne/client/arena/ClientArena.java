@@ -26,7 +26,12 @@ public final class ClientArena
     private static Map<UUID, Integer> camps = Map.of();
 
     private static final int KEPT_EVENTS = 16;
-    private static final Deque<ArenaEventPayload> events = new ArrayDeque<>();
+    private static final Deque<Received> events = new ArrayDeque<>();
+
+    /** An arena event with the moment this client received it (System.currentTimeMillis), for the timing of the HUD. */
+    public record Received(ArenaEventPayload event, long atMillis)
+    {
+    }
 
     private ClientArena()
     {
@@ -35,6 +40,11 @@ public final class ClientArena
     public static void setCamps(final Map<UUID, Integer> received)
     {
         camps = Map.copyOf(received);
+        // The server sends no camps when the player leaves the arena: the events of the arena go with them
+        if (camps.isEmpty())
+        {
+            events.clear();
+        }
     }
 
     /** A living player of one's own arena colony: outlined in the colony's color, through walls. */
@@ -56,14 +66,14 @@ public final class ClientArena
     /** What happened in the arena, kept for the PvP HUD (kill feed, announcements): the last few, oldest first. */
     public static void onEvent(final ArenaEventPayload event)
     {
-        events.addLast(event);
+        events.addLast(new Received(event, System.currentTimeMillis()));
         while (events.size() > KEPT_EVENTS)
         {
             events.removeFirst();
         }
     }
 
-    public static List<ArenaEventPayload> events()
+    public static List<Received> events()
     {
         return List.copyOf(events);
     }

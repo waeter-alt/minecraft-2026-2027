@@ -19,9 +19,10 @@ import java.util.UUID;
  * @param streak       the killer's kills in a row after this kill (0 when the kill did not count for it)
  * @param multiKill    0, or 2 to 5 (double to penta)
  * @param reinforcement the killing blow came from a soldier of the killer's
+ * @param paid          the kill paid the Influence (false for an idle, repeated or same-address kill: shown, not rewarded)
  */
 public record ArenaEventPayload(Kind kind, UUID killer, String killerName, int killerColony, UUID victim, String victimName,
-  int victimColony, int streak, int multiKill, boolean reinforcement) implements CustomPacketPayload
+  int victimColony, int streak, int multiKill, boolean reinforcement, boolean paid) implements CustomPacketPayload
 {
     public enum Kind
     {
@@ -44,10 +45,12 @@ public record ArenaEventPayload(Kind kind, UUID killer, String killerName, int k
         ByteBufCodecs.VAR_INT.encode(buf, p.streak());
         ByteBufCodecs.VAR_INT.encode(buf, p.multiKill());
         ByteBufCodecs.BOOL.encode(buf, p.reinforcement());
+        ByteBufCodecs.BOOL.encode(buf, p.paid());
     }, buf -> new ArenaEventPayload(Kind.values()[Math.floorMod(ByteBufCodecs.VAR_INT.decode(buf), Kind.values().length)],
       UUIDUtil.STREAM_CODEC.decode(buf), ByteBufCodecs.STRING_UTF8.decode(buf), ByteBufCodecs.VAR_INT.decode(buf),
       UUIDUtil.STREAM_CODEC.decode(buf), ByteBufCodecs.STRING_UTF8.decode(buf), ByteBufCodecs.VAR_INT.decode(buf),
-      ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.BOOL.decode(buf)));
+      ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.BOOL.decode(buf),
+      ByteBufCodecs.BOOL.decode(buf)));
 
     public boolean hasKiller()
     {

@@ -137,7 +137,7 @@ public final class ArenaScoring
         {
             SCORE.death(victim.getUUID());
             send(victim, new ArenaEventPayload(ArenaEventPayload.Kind.KILL, ArenaEventPayload.NOBODY, "", -1, victim.getUUID(),
-              victim.getGameProfile().getName(), victimColony, 0, 0, false));
+              victim.getGameProfile().getName(), victimColony, 0, 0, false, false));
             return;
         }
         final ArenaScore.Result result = SCORE.kill(killer.getUUID(), victim.getUUID(), now, reinforcement, sameAddress(killer, victim), settings());
@@ -151,17 +151,18 @@ public final class ArenaScoring
         final String killerName = killer.getGameProfile().getName();
         final int killerColony = colony(killer);
         final String victimName = victim.getGameProfile().getName();
+        // The killer's series as it is now, also for a kill that paid nothing (the series is not broken by it)
         send(victim, new ArenaEventPayload(ArenaEventPayload.Kind.KILL, killerId, killerName, killerColony, victim.getUUID(), victimName,
-          victimColony, result.streak(), result.multiKill(), result.reinforcement()));
+          victimColony, SCORE.streak(killerId), result.multiKill(), result.reinforcement(), result.paid()));
         if (result.firstBlood())
         {
             send(victim, new ArenaEventPayload(ArenaEventPayload.Kind.FIRST_BLOOD, killerId, killerName, killerColony, victim.getUUID(),
-              victimName, victimColony, result.streak(), 0, false));
+              victimName, victimColony, result.streak(), 0, false, true));
         }
         if (result.shutdown())
         {
             send(victim, new ArenaEventPayload(ArenaEventPayload.Kind.SHUTDOWN, killerId, killerName, killerColony, victim.getUUID(),
-              victimName, victimColony, 0, 0, false));
+              victimName, victimColony, 0, 0, false, true));
         }
     }
 

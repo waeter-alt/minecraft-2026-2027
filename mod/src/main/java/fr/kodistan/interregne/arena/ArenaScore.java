@@ -255,6 +255,12 @@ public final class ArenaScore
         return earned;
     }
 
+    /** The kills in a row of a player right now, whatever the last kill paid. */
+    public int streak(final UUID player)
+    {
+        return player(player).streak;
+    }
+
     public Stats stats(final UUID player)
     {
         final Player p = players.get(player);
