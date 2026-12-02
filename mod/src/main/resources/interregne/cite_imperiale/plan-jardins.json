@@ -1,0 +1,95 @@
+{
+  "_doc": "Coins sans fonction (kind parcelle : le terrain les met à niveau). Chaque rect est de côté impair, centré sur un bloc.",
+  "elements": [
+    {
+      "id": "jardin_a_la_francaise",
+      "name": "Jardin à la française",
+      "kind": "parcelle",
+      "y": 77,
+      "rect": [
+        63,
+        27,
+        84,
+        48
+      ],
+      "structure": "jardin_francais",
+      "entree": "sud",
+      "coin": true
+    },
+    {
+      "id": "verger_du_boulevard",
+      "name": "Verger",
+      "kind": "parcelle",
+      "y": 74,
+      "rect": [
+        9,
+        66,
+        26,
+        83
+      ],
+      "structure": "verger",
+      "entree": "sud",
+      "coin": true
+    },
+    {
+      "id": "bassin_aux_nenuphars",
+      "name": "Bassin aux nénuphars",
+      "kind": "parcelle",
+      "y": 81,
+      "rect": [
+        17,
+        -50,
+        34,
+        -33
+      ],
+      "structure": "bassin_nenuphars",
+      "entree": "sud",
+      "coin": true
+    },
+    {
+      "id": "grand_arbre_a_lanternes",
+      "name": "Grand arbre à lanternes",
+      "kind": "parcelle",
+      "y": 81,
+      "rect": [
+        -34,
+        -54,
+        -17,
+        -37
+      ],
+      "structure": "grand_arbre_lanternes",
+      "entree": "sud",
+      "coin": true
+    },
+    {
+      "id": "tonnelle_ouest",
+      "name": "Tonnelle fleurie ouest",
+      "kind": "parcelle",
+      "y": 82,
+      "rect": [
+        -64,
+        -63,
+        -49,
+        -48
+      ],
+      "structure": "tonnelle_fleurie",
+      "entree": "sud",
+      "coin": true
+    },
+    {
+      "id": "tonnelle_est",
+      "name": "Tonnelle fleurie est",
+      "kind": "parcelle",
+      "y": 82,
+      "rect": [
+        52,
+        -61,
+        65,
+        -48
+      ],
+      "structure": "tonnelle_fleurie",
+      "entree": "sud",
+      "coin": true
+    }
+  ]
+}

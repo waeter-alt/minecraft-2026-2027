@@ -1,0 +1,65 @@
+{
+  "_doc": "Coins sans fonction (kind parcelle : le terrain les met à niveau). Chaque rect est de côté impair, centré sur un bloc.",
+  "elements": [
+    {
+      "id": "belvedere_nord_est",
+      "name": "Belvédère",
+      "kind": "parcelle",
+      "y": 85,
+      "rect": [
+        18,
+        -117,
+        37,
+        -98
+      ],
+      "structure": "belvedere",
+      "entree": "sud",
+      "coin": true
+    },
+    {
+      "id": "statue_de_l_empereur",
+      "name": "Statue de l'Empereur",
+      "kind": "parcelle",
+      "y": 85,
+      "rect": [
+        -36,
+        -122,
+        -17,
+        -103
+      ],
+      "structure": "statue_empereur",
+      "entree": "sud",
+      "coin": true
+    },
+    {
+      "id": "kiosque_a_musique",
+      "name": "Kiosque à musique",
+      "kind": "parcelle",
+      "y": 72,
+      "rect": [
+        -76,
+        106,
+        -55,
+        127
+      ],
+      "structure": "kiosque_musique",
+      "entree": "sud",
+      "coin": true
+    },
+    {
+      "id": "puits_de_la_grand_rue",
+      "name": "Puits de la Grand-rue",
+      "kind": "parcelle",
+      "y": 76,
+      "rect": [
+        -26,
+        29,
+        -13,
+        42
+      ],
+      "structure": "puits_place",
+      "entree": "sud",
+      "coin": true
+    }
+  ]
+}
