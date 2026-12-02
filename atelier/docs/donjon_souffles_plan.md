@@ -223,9 +223,16 @@ Demandée par Luca (« tu peux passer à l'étape suivante, oublie pas de rajout
 savoir pourquoi il fait ça »). Salles 9 à 11 du dossier ; aucun nouveau bloc ni objet dans le mod (4.14.0).
 
 **Le joueur sait pourquoi (tout le donjon, versions 1 à 4).** `souffles_explications.py` est la source unique : un objectif par étape en barre
-d'action (« but : raison », 17 étapes), et pour chaque lieu un titre, un sous-titre et une ligne de « journal » dans le chat, au moment où le
-joueur y arrive ou que quelque chose change. Les deux clés disent dans leur infobulle ce qu'elles ouvrent. Aucun texte ne donne une solution
-ni un point cardinal (un test le vérifie).
+d'action (« but : raison », 17 étapes), et pour chaque lieu un titre et un sous-titre, au moment où le joueur y arrive ou que quelque chose
+change. Les deux clés disent dans leur infobulle ce qu'elles ouvrent. Aucun texte ne donne une solution ni un point cardinal (un test le
+vérifie). **Rien dans le chat** pendant le parcours (Luca, 2/12, après avoir joué la V4 : les lignes de « journal » s'empilaient) ; restent
+seulement les deux messages de pose et le conseil de la cape, une fois (un test le vérifie).
+
+**La caméra des cinématiques ne se voit pas.** Luca (2/12) a vu un armor stand dans la première cinématique. Cause (lue dans le code de
+Minecraft) : un spectateur voit les entités invisibles, en fantôme ; et son mod de vue à l'épaule (Shoulder Surfing) détache la vue de l'entité
+regardée, qui se dessine alors (`LevelRenderer` : l'entité caméra n'est sautée que si la vue n'est pas détachée). La caméra est donc un
+`item_display` sans objet, qui ne dessine rien (`teleport_duration:3` le fait glisser d'une image à l'autre, comme le porte-armure). Les
+cinématiques des donjons Suspendu et Station gardent le porte-armure (même défaut chez quiconque joue avec la vue à l'épaule).
 
 **Parcours.** La clé du Nid ouvre la porte scellée du Carillon (elle s'ouvre toute seule pour qui la porte). Derrière : une galerie qui monte
 d'une demi-marche par colonne vers l'est, puis un pont vers le nord, 16 blocs plus haut, jusqu'à l'**Aire de la Bourrasque** (salle 9) :

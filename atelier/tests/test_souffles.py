@@ -300,15 +300,31 @@ class TestCinematiques(unittest.TestCase):
                   "donjon:racines_pendantes", "minecraft:water")
         for s in self.SCENES:
             images = [tuple(float(v) for v in m) for m in
-                      re.findall(r"tp @e\[type=minecraft:armor_stand,tag=cine_cam\] (\S+) (\S+) (\S+) (\S+) (\S+)", F[f"souffles_cine_{s}"])]
+                      re.findall(r"tp @e\[type=minecraft:item_display,tag=cine_cam\] (\S+) (\S+) (\S+) (\S+) (\S+)", F[f"souffles_cine_{s}"])]
             self.assertGreater(len(images), 60, s)
             lacets, tangages = {round(i[3]) for i in images}, {round(i[4]) for i in images}
             self.assertEqual((len(lacets), len(tangages)), (1, 1), (s, lacets, tangages))
             self.assertLess(abs(images[0][3]), 170, s)
             self.assertGreater(images[0][4], -80, s)
-            for x, y, z, _, _ in images:                                           # un porte-armure « marker » : ses yeux sont a ses pieds
+            for x, y, z, _, _ in images:                                           # un affichage de taille nulle : ses yeux sont a ses pieds
                 c = (math.floor(x - ds.ORIGINE[0]), math.floor(y - ds.ORIGINE[1]), math.floor(z - ds.ORIGINE[2]))
                 self.assertIn(nom(c), libres, (s, c))
+
+    def test_la_camera_ne_se_voit_jamais_meme_d_un_spectateur(self):
+        # Luca (2/12) a vu l'armor stand de la camera dans la premiere cinematique : un spectateur voit les entites invisibles (en fantome),
+        # et son mod de vue a l'epaule (Shoulder Surfing) detache la vue de l'entite regardee, qui se dessine alors. Un item_display sans objet
+        # ne dessine rien ; teleport_duration le fait glisser d'une image a l'autre, comme le faisait le porte-armure (sinon : des saccades).
+        self.assertEqual([n for n, t in F.items() if "armor_stand" in t], [])
+        for s in self.SCENES:
+            invocations = [l for l in lignes(f"souffles_cine_debut_{s}") if l.startswith("summon ")]
+            self.assertEqual(len(invocations), 1, s)
+            self.assertTrue(invocations[0].startswith("summon minecraft:item_display "), s)
+            self.assertIn('Tags:["cine_cam"]', invocations[0], s)
+            self.assertIn("teleport_duration:3", invocations[0], s)
+            self.assertNotIn("item:", invocations[0], s)                           # rien a dessiner
+        self.assertIn("kill @e[type=minecraft:item_display,tag=cine_cam]", lignes("souffles_cine_fin"))
+        self.assertIn("spectate @e[type=minecraft:item_display,tag=cine_cam,limit=1]", lignes("souffles_cine_joueur"))
+        self.assertTrue(any("unless entity @e[type=minecraft:item_display,tag=cine_cam,distance=..1.5]" in l for l in lignes("souffles_cine_cadre")))
 
     def test_le_parvis_attend_que_le_joueur_soit_arrive(self):
         self.assertIn("function atelier:souffles_prevoir_parvis", F["souffles_arrivee"])
@@ -412,7 +428,7 @@ class TestDecorDuPied(unittest.TestCase):
 
 def images(scene):
     """Les images d'une cinematique, en coordonnees du gabarit : [(x, y, z, lacet, tangage)]."""
-    vues = re.findall(r"tp @e\[type=minecraft:armor_stand,tag=cine_cam\] (\S+) (\S+) (\S+) (\S+) (\S+)", F[f"souffles_cine_{scene}"])
+    vues = re.findall(r"tp @e\[type=minecraft:item_display,tag=cine_cam\] (\S+) (\S+) (\S+) (\S+) (\S+)", F[f"souffles_cine_{scene}"])
     return [(float(x) - ds.ORIGINE[0], float(y) - ds.ORIGINE[1], float(z) - ds.ORIGINE[2], float(a), float(b)) for x, y, z, a, b in vues]
 
 

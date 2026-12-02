@@ -12,6 +12,7 @@ import souffles_logique_e1 as e1l
 import souffles_logique_e2 as e2l
 import souffles_logique_e3 as e3l
 import station_cine
+import suspendu_cine
 
 OBJECTIFS = ("souffles", "souffles_perche", "cine", "cine_mode")
 REGLES = ("gamerule doMobSpawning false", "gamerule doDaylightCycle false", "gamerule doWeatherCycle false", "gamerule keepInventory true",
@@ -92,7 +93,7 @@ def _cinematiques(txt, origine, plus=None):
     if plus:
         scenes.update(plus(scene, note))
     return {nom.replace("station_", "souffles_"): texte.replace("atelier:station_", "atelier:souffles_")
-            for nom, texte in station_cine.fonctions(scenes, origine).items()}
+            for nom, texte in station_cine.fonctions(scenes, origine, suspendu_cine.AFFICHAGE).items()}      # une camera qu'aucun spectateur ne voit
 
 
 def fonctions(infos, places, bornes, version, txt, pos):

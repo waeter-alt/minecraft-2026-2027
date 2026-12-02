@@ -1,6 +1,7 @@
 # [claude-build]
 """Les explications de la Tour des Souffles : Luca (2/12) veut que le joueur sache toujours pourquoi il fait ce qu'il fait. Chaque etape a un
-objectif qui dit le but ET la raison ; chaque lieu a un titre, un sous-titre et une ligne de « journal » ; les cles disent ce qu'elles ouvrent.
+objectif qui dit le but ET la raison ; chaque lieu a un titre et un sous-titre (jamais de ligne dans le chat, demande de Luca le 2/12) ; les cles
+disent ce qu'elles ouvrent.
 Aucun texte ne donne la solution d'une enigme ni ne parle de points cardinaux.
     cd atelier/tests && ../../../../minecraft-2026-2027/test-local/venv/Scripts/python.exe -m unittest test_souffles_explications
 """
@@ -34,25 +35,32 @@ class TestObjectifs(unittest.TestCase):
 
 
 class TestLieux(unittest.TestCase):
-    def test_chaque_lieu_a_un_titre_un_sous_titre_et_une_ligne_de_journal(self):
-        for cle, (titre, sous_titre, journal) in ex.LIEUX.items():
+    def test_chaque_lieu_a_un_titre_et_un_sous_titre(self):
+        for cle, (titre, sous_titre) in ex.LIEUX.items():
             self.assertLessEqual(len(titre), 40, cle)
             self.assertLessEqual(len(sous_titre), 70, cle)
-            self.assertLessEqual(len(journal), 260, cle)
-            for texte in (titre, sous_titre, journal):
+            for texte in (titre, sous_titre):
                 self.assertNotIn('"', texte, cle)                                     # il va dans du JSON
                 self.assertFalse(re.search(CARDINAUX, texte.lower()), (cle, texte))
                 self.assertFalse(re.search(SOLUTIONS, texte.lower()), (cle, texte))
 
-    def test_chaque_lieu_a_sa_fonction_qui_titre_sous_titre_et_ecrit_au_journal(self):
+    def test_chaque_lieu_a_sa_fonction_qui_titre_et_sous_titre_sans_rien_ecrire_dans_le_chat(self):
         for cle in ex.LIEUX:
             corps = lignes(f"souffles_expl_{cle}")
+            self.assertEqual(len(corps), 3, (cle, corps))
             self.assertEqual(corps[0], "title @a times 10 70 20", cle)
             self.assertTrue(corps[1].startswith("title @a subtitle {"), cle)           # le sous-titre d'abord : il s'affiche avec le titre
             self.assertTrue(corps[2].startswith("title @a title {"), cle)
-            self.assertTrue(corps[3].startswith("tellraw @a ["), cle)
             self.assertIn(ex.LIEUX[cle][0], corps[2])
-            self.assertIn(ex.LIEUX[cle][2], corps[3])
+            self.assertIn(ex.LIEUX[cle][1], corps[1])
+
+    def test_le_chat_reste_vide_pendant_le_parcours(self):
+        # Luca (2/12) : les lignes de « journal » s'empilaient dans le chat a chaque lieu. Seuls restent les messages de pose (le monde se
+        # construit, la Tour est prete) et le conseil de la cape, une seule fois a l'arrivee.
+        AUTORISES = {"souffles_preparer", "souffles_pose_fin", "souffles_kit"}
+        self.assertEqual([n for n, t in F.items() if "Journal de la Tour" in t], [])
+        dans_le_chat = [n for n, t in F.items() if n not in AUTORISES and re.search(r"(^|run )(tellraw|say|msg|tell) ", t, re.M)]
+        self.assertEqual(dans_le_chat, [])
 
     def test_les_lieux_de_l_etage_courant_sont_annonces_au_bon_moment(self):
         appels = {
