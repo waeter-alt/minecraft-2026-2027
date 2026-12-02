@@ -1,15 +1,21 @@
 package fr.kodistan.interregne.client.build;
 
 import com.ldtteam.structurize.api.RotationMirror;
+import com.ldtteam.structurize.api.constants.Constants;
 import com.ldtteam.structurize.blueprints.v1.Blueprint;
 import com.ldtteam.structurize.blueprints.v1.BlueprintTagUtils;
 import com.ldtteam.structurize.network.messages.BuildToolPlacementMessage;
+import com.ldtteam.structurize.storage.StructurePackMeta;
 import com.ldtteam.structurize.storage.StructurePacks;
 import com.ldtteam.structurize.storage.rendering.RenderingCache;
 import com.ldtteam.structurize.storage.rendering.types.BlueprintPreviewData;
+import com.minecolonies.core.client.gui.WindowSupplies;
+import com.minecolonies.core.client.render.worldevent.HighlightManager;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.mixin.client.AbstractBlueprintManipulationWindowAccessor;
+import fr.kodistan.interregne.mixin.client.WindowSuppliesInvoker;
 import fr.kodistan.interregne.client.camera.AerialCamera;
 import fr.kodistan.interregne.client.catalogue.CatalogueIndex;
 import fr.kodistan.interregne.client.catalogue.CatalogueScreen;
@@ -21,6 +27,7 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
@@ -52,6 +59,10 @@ import java.util.List;
 public final class BuildMode
 {
     private static final String KEY = "blueprint";
+    /** The rendering key MineColonies' starting camp or ship is drawn under. */
+    private static final String SUPPLIES_KEY = "supplies";
+    /** The category MineColonies outlines the faulty blocks of a refused camp under. */
+    private static final String SUPPLIES_HIGHLIGHTS = "placement";
     /** How far from where the mode started the camera may roam: the chunks around the player are the ones the client has. */
     private static final double RANGE = 110;
     private static final long MESSAGE_MS = 7000;
@@ -60,6 +71,18 @@ public final class BuildMode
 
     private static boolean on;
     private static boolean savedHideGui;
+    /** The key the ghost lives under in Structurize's rendering cache: the catalogue's, or the starting camp's. */
+    private static String key = KEY;
+    /**
+     * MineColonies' window of the starting camp or ship while that is what is being placed. It is never shown: it loads the plan,
+     * checks the ground and sends the order, as it always did; this mode only replaces the controls.
+     */
+    @Nullable
+    private static WindowSupplies supplies;
+    /** A path is being traced by hand ({@link PathTool}) instead of a building being placed. */
+    private static boolean path;
+    /** The window to choose another style is open over the mode: the mode waits for it instead of ending. */
+    private static boolean switching;
     @Nullable
     private static String pack;
     private static String name = "";
@@ -105,6 +128,10 @@ public final class BuildMode
     public static boolean begin(final CatalogueIndex.Entry entry, final int variant)
     {
         final List<CatalogueIndex.Ref> refs = entry.variants();
+        key = KEY;
+        supplies = null;
+        path = false;
+        PathTool.reset();
         if (refs.isEmpty() || !load(refs.get(Math.min(variant, refs.size() - 1)), RotationMirror.NONE))
         {
             return false;
@@ -120,6 +147,171 @@ public final class BuildMode
         checks = List.of();
         checksKey = "";
         return true;
+    }
+
+    /**
+     * MineColonies opened its window to place the starting camp or ship (the one that is never shown): the build mode takes the
+     * placement over, from above. The window stays the one that loads the plan, checks the ground and sends the order.
+     * Called again with a fresh window after the style choice: the ghost then keeps its place.
+     */
+    public static void openSupplies(final WindowSupplies window)
+    {
+        final Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.player == null || minecraft.level == null)
+        {
+            return;
+        }
+        if (RenderingCache.getOrCreateBlueprintPreviewData(SUPPLIES_KEY).getPos() == null)
+        {
+            // As MineColonies does: nothing to place without a position
+            minecraft.player.displayClientMessage(Component.translatable("structurize.gui.missing.pos"), false);
+            return;
+        }
+        final boolean back = switching && supplies != null;
+        switching = false;
+        path = false;
+        PathTool.reset();
+        RenderingCache.removeBlueprint(KEY);
+        key = SUPPLIES_KEY;
+        supplies = window;
+        pack = null;
+        variants = List.of();
+        variantIndex = 0;
+        name = isCamp() ? "Camp de départ" : "Navire de départ";
+        buildingId = "";
+        hut = false;
+        message = null;
+        checks = List.of();
+        checksKey = "";
+        if (!back)
+        {
+            surface = null;
+            placed = false;
+        }
+        minecraft.setScreen(new BuildModeScreen());
+    }
+
+    /**
+     * A hut block set down by hand offered the wand (MineColonies' suggestion window): the same hut goes to the build mode with its
+     * ghost already where the block was meant to stand, to confirm or to move. The catalogue's plans are read first (at once when
+     * the catalogue was opened before); if the hut is not in it, the catalogue opens as for any use of the wand.
+     */
+    public static void openFor(final Block hutBlock, final BlockPos at)
+    {
+        final Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.level == null || minecraft.player == null)
+        {
+            return;
+        }
+        StructurePacks.ensureSelectedPack();
+        final StructurePackMeta selected = StructurePacks.getSelectedPack();
+        if (selected == null)
+        {
+            open();
+            return;
+        }
+        CatalogueIndex.of(selected.getName(), minecraft.level.registryAccess()).whenCompleteAsync((entries, error) -> {
+            final CatalogueIndex.Entry entry = entries == null ? null : entries.stream().filter(e -> e.hut() == hutBlock).findFirst().orElse(null);
+            if (entry != null && begin(entry, 0))
+            {
+                surface = at.below();
+                applyPosition();
+                placed = true;
+                minecraft.setScreen(new BuildModeScreen());
+            }
+            else
+            {
+                open();
+            }
+        }, minecraft);
+    }
+
+    /**
+     * Starts tracing a path by hand instead of placing a building: points on the ground, priced by their length. From the
+     * catalogue when the mode is not up yet (the caller then shows a {@link BuildModeScreen}), or from the mode itself.
+     */
+    public static void beginPath()
+    {
+        key = KEY;
+        supplies = null;
+        switching = false;
+        RenderingCache.removeBlueprint(KEY);
+        pack = null;
+        variants = List.of();
+        variantIndex = 0;
+        name = "Chemin tracé à la main";
+        buildingId = "";
+        hut = false;
+        surface = null;
+        placed = false;
+        message = null;
+        checks = List.of();
+        checksKey = "";
+        PathTool.reset();
+        path = true;
+    }
+
+    /**
+     * From the catalogue: the build mode opens on tracing a path.
+     */
+    public static void openPath()
+    {
+        beginPath();
+        Minecraft.getInstance().setScreen(new BuildModeScreen());
+    }
+
+    /** A path is being traced. */
+    static boolean forPath()
+    {
+        return path;
+    }
+
+    /** The ship floats: the water's surface is its ground. */
+    static boolean aimsAtWater()
+    {
+        return supplies != null && !isCamp();
+    }
+
+    /** The starting camp or ship is being placed. */
+    static boolean forSupplies()
+    {
+        return supplies != null;
+    }
+
+    static boolean isCamp()
+    {
+        return supplies != null && ((AbstractBlueprintManipulationWindowAccessor) supplies).interregne$groundstyle() == Constants.GROUNDSTYLE_LEGACY_CAMP;
+    }
+
+    /**
+     * The window to choose another style opens over the mode; the plan loads again when it is done.
+     */
+    static void chooseStyle()
+    {
+        if (supplies != null)
+        {
+            switching = true;
+            ((WindowSuppliesInvoker) supplies).interregne$switchPack();
+        }
+    }
+
+    /**
+     * Height of the anchor over the ground block: the building's own tag, and for the camp or the ship the one MineColonies uses
+     * for them (the ground levels they sink into).
+     */
+    private static int anchorHeight()
+    {
+        if (supplies == null)
+        {
+            return anchorHeight;
+        }
+        final BlueprintPreviewData data = RenderingCache.getBlueprintPreviewData(SUPPLIES_KEY);
+        final Blueprint blueprint = data == null ? null : data.getBlueprint();
+        if (blueprint == null)
+        {
+            return 1;
+        }
+        return BlueprintTagUtils.getGroundAnchorOffsetFromGroundLevels(blueprint, BlueprintTagUtils.getNumberOfGroundLevels(blueprint, isCamp() ? 1 : 3));
     }
 
     /**
@@ -139,7 +331,7 @@ public final class BuildMode
         }
         // A fresh preview each time, so no rotation of the previous building carries over
         RenderingCache.removeBlueprint(KEY);
-        final BlueprintPreviewData data = RenderingCache.getOrCreateBlueprintPreviewData(KEY);
+        final BlueprintPreviewData data = RenderingCache.getOrCreateBlueprintPreviewData(key);
         data.setBlueprint(blueprint);
         data.setRotationMirror(rotation);
         pack = ref.pack();
@@ -156,7 +348,7 @@ public final class BuildMode
         {
             return;
         }
-        final RotationMirror rotation = RenderingCache.getOrCreateBlueprintPreviewData(KEY).getRotationMirror();
+        final RotationMirror rotation = RenderingCache.getOrCreateBlueprintPreviewData(key).getRotationMirror();
         final int next = Math.floorMod(variantIndex + step, variants.size());
         if (load(variants.get(next), rotation))
         {
@@ -177,6 +369,16 @@ public final class BuildMode
 
     public static boolean hasBuilding()
     {
+        if (path)
+        {
+            return false;
+        }
+        if (supplies != null)
+        {
+            // The camp's plan loads in the background: there is a ghost only once it is in
+            final BlueprintPreviewData data = RenderingCache.getBlueprintPreviewData(SUPPLIES_KEY);
+            return data != null && data.getBlueprint() != null;
+        }
         return pack != null && RenderingCache.hasBlueprint(KEY);
     }
 
@@ -199,7 +401,7 @@ public final class BuildMode
     /** The ghost has a position, from the mouse or from a click. */
     static boolean hasPosition()
     {
-        return surface != null;
+        return path ? PathTool.hasCursor() : surface != null;
     }
 
     /**
@@ -230,6 +432,17 @@ public final class BuildMode
             Minecraft.getInstance().options.hideGui = savedHideGui;
         }
         RenderingCache.removeBlueprint(KEY);
+        if (supplies != null)
+        {
+            // What the window's own "cancel" clears, without its closing of whatever screen is on top
+            HighlightManager.clearHighlightsForKey(SUPPLIES_HIGHLIGHTS);
+            RenderingCache.removeBlueprint(SUPPLIES_KEY);
+            supplies = null;
+        }
+        key = KEY;
+        switching = false;
+        path = false;
+        PathTool.reset();
         pack = null;
         message = null;
         placed = false;
@@ -244,7 +457,11 @@ public final class BuildMode
      */
     static void aim(final BlockHitResult hit)
     {
-        if (hasBuilding() && !placed)
+        if (path)
+        {
+            PathTool.aim(hit);
+        }
+        else if (hasBuilding() && !placed)
         {
             surface = hit.getBlockPos();
             applyPosition();
@@ -252,11 +469,16 @@ public final class BuildMode
     }
 
     /**
-     * Sets the ghost down on the ground block under the mouse (or moves it there when it is already down).
+     * Sets the ghost down on the ground block under the mouse (or moves it there when it is already down); when a path is being
+     * traced, sets a point of it there.
      */
     static void setDown(final BlockHitResult hit)
     {
-        if (hasBuilding())
+        if (path)
+        {
+            PathTool.add(hit);
+        }
+        else if (hasBuilding())
         {
             surface = hit.getBlockPos();
             applyPosition();
@@ -307,8 +529,8 @@ public final class BuildMode
         {
             return;
         }
-        final BlockPos pos = surface.above(anchorHeight);
-        final BlueprintPreviewData data = RenderingCache.getOrCreateBlueprintPreviewData(KEY);
+        final BlockPos pos = surface.above(anchorHeight());
+        final BlueprintPreviewData data = RenderingCache.getOrCreateBlueprintPreviewData(key);
         // Only a real change: setting the position may send it to the server
         if (!pos.equals(data.getPos()))
         {
@@ -320,7 +542,7 @@ public final class BuildMode
     {
         if (hasBuilding())
         {
-            RenderingCache.getOrCreateBlueprintPreviewData(KEY).rotate(rotation);
+            RenderingCache.getOrCreateBlueprintPreviewData(key).rotate(rotation);
         }
     }
 
@@ -328,7 +550,7 @@ public final class BuildMode
     {
         if (hasBuilding())
         {
-            RenderingCache.getOrCreateBlueprintPreviewData(KEY).mirror();
+            RenderingCache.getOrCreateBlueprintPreviewData(key).mirror();
         }
     }
 
@@ -342,7 +564,7 @@ public final class BuildMode
         {
             return null;
         }
-        final BlueprintPreviewData data = RenderingCache.getOrCreateBlueprintPreviewData(KEY);
+        final BlueprintPreviewData data = RenderingCache.getOrCreateBlueprintPreviewData(key);
         final Blueprint blueprint = data.getBlueprint();
         if (blueprint == null || data.getPos() == null)
         {
@@ -361,19 +583,26 @@ public final class BuildMode
     static List<PlacementCheck.Row> checks()
     {
         final Minecraft minecraft = Minecraft.getInstance();
+        if (path)
+        {
+            checks = PathTool.checks();
+            return checks;
+        }
         final BoundingBox box = footprint();
         if (box == null || minecraft.level == null)
         {
             return List.of();
         }
-        final BlueprintPreviewData data = RenderingCache.getOrCreateBlueprintPreviewData(KEY);
-        final String key = box + "|" + variantIndex + "|" + buildingId;
+        final BlueprintPreviewData data = RenderingCache.getOrCreateBlueprintPreviewData(key);
+        final String stamp = box + "|" + variantIndex + "|" + buildingId + "|" + data.getRotationMirror();
         final long now = Util.getMillis();
-        if (!key.equals(checksKey) || now - checksAt > CHECK_EVERY_MS)
+        if (!stamp.equals(checksKey) || now - checksAt > CHECK_EVERY_MS)
         {
-            checksKey = key;
+            checksKey = stamp;
             checksAt = now;
-            checks = PlacementCheck.of(minecraft.level, box, data.getPos(), buildingId, hut);
+            checks = supplies != null && minecraft.player != null
+              ? PlacementCheck.ofSupplies(minecraft.level, isCamp(), data.getPos(), data.getBlueprint(), minecraft.player)
+              : PlacementCheck.of(minecraft.level, box, data.getPos(), buildingId, hut);
         }
         return checks;
     }
@@ -403,11 +632,27 @@ public final class BuildMode
      */
     static boolean send()
     {
+        if (path)
+        {
+            return PathTool.send();
+        }
         if (!hasBuilding())
         {
             return false;
         }
-        final BlueprintPreviewData data = RenderingCache.getOrCreateBlueprintPreviewData(KEY);
+        if (supplies != null)
+        {
+            // MineColonies' window checks the ground again and sends the order; on a refusal it outlines the faulty blocks and says so
+            // in the chat. Done, it clears the plan: that is how a success is known.
+            ((AbstractBlueprintManipulationWindowAccessor) supplies).interregne$confirm();
+            if (RenderingCache.hasBlueprint(SUPPLIES_KEY))
+            {
+                return false;
+            }
+            end();
+            return true;
+        }
+        final BlueprintPreviewData data = RenderingCache.getOrCreateBlueprintPreviewData(key);
         final Blueprint blueprint = data.getBlueprint();
         if (blueprint == null || data.getPos() == null)
         {
@@ -456,7 +701,10 @@ public final class BuildMode
             return;
         }
         final Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.player == null || minecraft.level == null || !(minecraft.screen instanceof BuildModeScreen || minecraft.screen instanceof ParchmentScreen))
+        // Choosing another style puts MineColonies' window over the mode: it comes back, or the screen closes and the mode ends
+        final boolean choosing = switching && minecraft.screen != null;
+        if (minecraft.player == null || minecraft.level == null
+              || !(minecraft.screen instanceof BuildModeScreen || minecraft.screen instanceof ParchmentScreen || choosing))
         {
             end();
         }
@@ -481,6 +729,11 @@ public final class BuildMode
             return;
         }
         final Minecraft minecraft = Minecraft.getInstance();
+        if (path)
+        {
+            PathTool.render(event);
+            return;
+        }
         final BoundingBox box = footprint();
         if (box == null || minecraft.level == null)
         {

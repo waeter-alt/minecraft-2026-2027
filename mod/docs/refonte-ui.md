@@ -120,7 +120,7 @@ Pas faits : les ordres de travail (seulement pour le constructeur, retiré), la 
 - la colonne de gauche d'un bâtiment (`HutNav`) reste en place sur toutes ses pages, et seule la partie droite change ;
 - base `ui/PageScreen` (haut fixe, corps qui défile, champ, contrôles), dont héritent `ModuleScreen` et nos fenêtres ;
 - hôtel de ville : `PermissionsScreen` (joueurs, rangs et droits, blocs libres, journal), `AlliancesScreen`, `MercenaryScreen` (tuile « Mercenaires » de la vue d'ensemble) ;
-- camp de départ : `SuppliesScreen`, un panneau sur le côté qui pilote la fenêtre d'origine sans l'afficher ;
+- camp de départ : `SuppliesScreen`, un panneau sur le côté qui pilote la fenêtre d'origine sans l'afficher (remplacé depuis par le mode construction, voir `chantier-6-mode-construction.md`) ;
 - nos blocs (`client/blocks`) : banque, banque régionale, trône avec le trésor en onglet, marché, comptoir, choix de culture. Le registre de l'entrepôt devient `hut/TerminalScreen`. Les anciennes fenêtres BlockUI et leurs XML sont supprimées.
 
 **Fait ensuite, le 2026-11-04 (soir)** :

@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import com.minecolonies.api.colony.IColonyView;
 import com.minecolonies.api.colony.buildings.views.IBuildingView;
 import fr.kodistan.interregne.client.ClientTreasury;
+import fr.kodistan.interregne.client.camera.AerialCamera;
 import fr.kodistan.interregne.client.hut.ColonyHubScreen;
 import fr.kodistan.interregne.economy.Wallet;
 import fr.kodistan.interregne.network.WallBuildPayload;
@@ -358,14 +359,14 @@ public final class WallPlannerScreen extends Screen
         {
             final BlockPos at = focus != null ? focus : townHall.getPosition();
             final float yaw = minecraft.player == null ? 0 : minecraft.player.getYRot();
-            WallPlanner.start(at.getX(), at.getY(), at.getZ(), yaw);
+            WallPlanner.start(at, yaw, townHall.getPosition(), RANGE);
             hiddenGui = minecraft.options.hideGui;
             minecraft.options.hideGui = true;
             lastFrame = Util.getMillis();
             if (!Double.isNaN(closeYaw))
             {
-                WallPlanner.zoom(0.6);
-                WallPlanner.rotate(closeYaw, -25);
+                AerialCamera.zoom(0.6);
+                AerialCamera.rotate(closeYaw, -25);
                 helpOpen = false;
             }
         }
@@ -473,9 +474,8 @@ public final class WallPlannerScreen extends Screen
     {
         final double forward = (held(minecraft.options.keyUp) ? 1 : 0) - (held(minecraft.options.keyDown) ? 1 : 0);
         final double right = (held(minecraft.options.keyRight) ? 1 : 0) - (held(minecraft.options.keyLeft) ? 1 : 0);
-        final double speed = WallPlanner.distance() * (held(minecraft.options.keySprint) ? 1.8 : 0.9) * seconds;
-        final BlockPos anchor = townHall.getPosition();
-        WallPlanner.move(forward * speed, right * speed, anchor.getX() + 0.5, anchor.getZ() + 0.5, RANGE, seconds);
+        final double speed = AerialCamera.distance() * (held(minecraft.options.keySprint) ? 1.8 : 0.9) * seconds;
+        AerialCamera.move(forward * speed, right * speed, seconds);
     }
 
     private boolean held(final KeyMapping key)
@@ -1336,7 +1336,7 @@ public final class WallPlannerScreen extends Screen
             rightTravel += Math.abs(dragX) + Math.abs(dragY);
             if (button == 2 || rightTravel > DRAG_SLOP)
             {
-                WallPlanner.rotate(dragX * 0.5, dragY * 0.4);
+                AerialCamera.rotate(dragX * 0.5, dragY * 0.4);
             }
             return true;
         }
@@ -1380,7 +1380,7 @@ public final class WallPlannerScreen extends Screen
     @Override
     public boolean mouseScrolled(final double mouseX, final double mouseY, final double scrollX, final double scrollY)
     {
-        WallPlanner.zoom(Math.pow(0.88, scrollY));
+        AerialCamera.zoom(Math.pow(0.88, scrollY));
         return true;
     }
 

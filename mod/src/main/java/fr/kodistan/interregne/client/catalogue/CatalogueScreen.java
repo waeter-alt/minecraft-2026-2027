@@ -15,6 +15,7 @@ import fr.kodistan.interregne.colony.BuildCosts;
 import fr.kodistan.interregne.economy.Wallet;
 import fr.kodistan.interregne.client.build.BuildMode;
 import fr.kodistan.interregne.client.build.BuildModeScreen;
+import fr.kodistan.interregne.client.build.PathCard;
 import fr.kodistan.interregne.region.Crate;
 import fr.kodistan.interregne.region.CrateRequirements;
 import net.minecraft.ChatFormatting;
@@ -338,7 +339,13 @@ public final class CatalogueScreen extends ParchmentScreen
 
     private int cardsTop()
     {
-        return y0 + 25 + needDesc().size() * 9 + 5;
+        // The amenities start with the path traced by hand, which has no plan to choose
+        return y0 + 25 + needDesc().size() * 9 + 5 + (need == CatalogueIndex.Need.GROUNDS ? PathCard.HEIGHT + GAP : 0);
+    }
+
+    private boolean overPathCard(final double mouseX, final double mouseY)
+    {
+        return need == CatalogueIndex.Need.GROUNDS && inside(mouseX, mouseY, centerLeft(), cardsTop() - PathCard.HEIGHT - GAP, centerWidth(), PathCard.HEIGHT);
     }
 
     private ScrollGrid grid()
@@ -359,6 +366,10 @@ public final class CatalogueScreen extends ParchmentScreen
             descY += 9;
         }
         final int top = cardsTop();
+        if (need == CatalogueIndex.Need.GROUNDS)
+        {
+            PathCard.render(graphics, font, left, top - PathCard.HEIGHT - GAP, centerWidth(), overPathCard(mouseX, mouseY));
+        }
         if (entries.isEmpty() && !loaded)
         {
             graphics.drawCenteredString(font, "Chargement des plans…", left + centerWidth() / 2, top + 40, Palette.MUTED);
@@ -579,6 +590,11 @@ public final class CatalogueScreen extends ParchmentScreen
             }
         }
 
+        if (overPathCard(mouseX, mouseY))
+        {
+            BuildMode.openPath();
+            return true;
+        }
         final List<CatalogueIndex.Entry> list = visible();
         final int hit = grid().hit(mouseX, mouseY, list.size());
         if (hit >= 0)

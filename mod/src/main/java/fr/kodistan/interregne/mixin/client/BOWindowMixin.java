@@ -7,7 +7,7 @@ import com.minecolonies.core.client.gui.WindowClipBoard;
 import com.minecolonies.core.client.gui.WindowInteraction;
 import com.minecolonies.core.client.gui.WindowPostBox;
 import com.minecolonies.core.client.gui.WindowSupplies;
-import fr.kodistan.interregne.client.hut.SuppliesScreen;
+import fr.kodistan.interregne.client.build.BuildMode;
 import com.minecolonies.core.network.messages.server.colony.building.postbox.PostBoxRequestMessage;
 import fr.kodistan.interregne.client.hut.ItemPickerScreen;
 import com.minecolonies.api.colony.IVisitorViewData;
@@ -155,9 +155,9 @@ public abstract class BOWindowMixin
         }
         else if (type == WindowSupplies.class && HutScreen.enabled())
         {
-            // Placing the starting camp or ship: our side panel drives the unseen original
+            // Placing the starting camp or ship: the build mode takes over, the unseen original keeps the checks and the order
             ci.cancel();
-            SuppliesScreen.open((WindowSupplies) (Object) this);
+            BuildMode.openSupplies((WindowSupplies) (Object) this);
         }
         else if (type == WindowPostBox.class && HutScreen.enabled())
         {

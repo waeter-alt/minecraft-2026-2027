@@ -1,6 +1,6 @@
 # Chantier 6 — Mode construction (vue du dessus)
 
-Statut au 2026-12-01 : **exploration faite, architecture à valider par Duncan, aucun code écrit.**
+Statut au 2026-12-02 : **bâtiments, camp de départ, chemins tracés à la main et murailles sont sur le mode construction** (voir « Suite » en bas). Seule la partie « Ce que fait Structurize » ci-dessous décrit encore l'état avant le chantier.
 Décision de Duncan : la fenêtre Structurize `WindowExtendedBuildTool` est **remplacée complètement**, sans repli.
 Contexte et découpage (a/b/c) : point 6 de [plan-semaine-retours-playtest-ariuk.md](plan-semaine-retours-playtest-ariuk.md).
 
@@ -33,7 +33,7 @@ Ordre de réalisation :
 
 **Disparaissent** : `WindowExtendedBuildToolMixin`, `WindowExtendedBuildToolPackMixin`, `WindowExtendedBuildToolAccessor`, `BuildCatalogue`, `SharedPackOrigin`.
 **À adapter** : `BuildToolMode` (le bouton part, l'état `buildNow` passe au nouveau mode), `CatalogueScreen` (rendre `Ref` + blueprint au mode, au lieu de rouvrir la fenêtre), `UiScenarios`.
-**À garder** : `TownHallPlacementMixin`, `PlacementModePayload`, `BuildNow`, `SurvivalHandlerMixin`, `PlacementOverlap`, `UniqueHuts`, `ColonyBlueprintRendererMixin`, `NearPreviewRefresh`, `AbstractBlockHutMixin`. Les invokers de `AbstractBlueprintManipulationWindowAccessor` restent tant que `SuppliesScreen` (camp de départ, clé `"supplies"`) n'est pas migré.
+**À garder** : `TownHallPlacementMixin`, `PlacementModePayload`, `BuildNow`, `SurvivalHandlerMixin`, `PlacementOverlap`, `UniqueHuts`, `ColonyBlueprintRendererMixin`, `NearPreviewRefresh`, `AbstractBlockHutMixin`. `AbstractBlueprintManipulationWindowAccessor` ne garde que `groundstyle` et `confirmClicked` : le camp de départ (clé `"supplies"`) passe par le mode, la fenêtre MineColonies restant cachée pour ses vérifications.
 
 ## Risques
 
@@ -53,3 +53,12 @@ Pose survie et créatif, avec « Construire maintenant » activé et désactivé
 1. Après une pose, on **reste dans le mode** (pour enchaîner) ou on en sort ?
 2. Première version : bâtiments seuls ; routes tracées à la main (6c) et camp de départ ensuite ?
 3. Validité visuelle (boîte verte/rouge) dès la première version, ou en second temps ?
+
+## Suite (2026-12-02) : camp, chemins, murailles
+
+- **Camp et navire de départ** : `BuildMode.openSupplies` reprend la fenêtre `WindowSupplies` que MineColonies ouvre (jamais affichée). Elle charge le plan (clé `"supplies"`), vérifie le terrain (`canCampBePlaced`, `canShipBePlaced`) et envoie l'ordre (`SuppliesHandler` côté serveur, qui retire l'objet de l'inventaire) ; le mode ne remplace que les commandes : caméra aérienne, fantôme à la souris, rotation, miroir, « Changer de style ». Un refus vient en chat et les blocs fautifs sont surlignés par MineColonies ; un succès efface le plan, ce qui ferme le mode. Le navire vise la surface de l'eau (`AerialCamera.pick(..., water)`). Hauteur d'ancre : `getGroundAnchorOffsetFromGroundLevels` comme la fenêtre, sans son « -1 » (le mode pose à `surface.above(ancre)`).
+- **Chemins tracés à la main** : `client/build/PathTool` (points, aperçu, prix) et `routes/HandPath` (la ligne et l'analyse, communes au client et au serveur). Le serveur (`routes/HandPaths`) refait toute l'analyse sur les points reçus, refuse hors colonie, bâtiment ou bloc posé, eau, marche de plus d'un bloc, terrain non chargé ; il prend le prix (`pathCostPerBlock` par bloc de ligne, trésor puis bourse) et lance un chantier `RouteSite` (`PathWork`, trois blocs de large, arbres naturels abattus). Ce n'est **pas** une route du registre (`RouteRegistry`) : pas de niveaux, pas de bonus de vitesse, pas de décor. Entrée : la carte « Tracer un chemin » en tête des Aménagements du catalogue, ou la touche P dans le mode.
+- **Murailles** : `WallPlanner` n'a plus sa copie de la caméra, il utilise `AerialCamera` ; la correction de hauteur du point 9 vaut donc aussi pour elles. La caméra de l'attente d'assaut (`AssaultCamera`) reste un composant à part.
+- **Défauts de la première PR** : le rayon de visée traverse feuilles et troncs d'arbres naturels ; une hutte posée à la main puis « utiliser la baguette » ouvre le mode avec cette hutte déjà posée à l'endroit du bloc.
+
+Vérifié : `./gradlew build` (JUnit `HandPathTest`) et `runGameTestServer` (`HandPathTests` : herbe en chemin, fleur dégagée, rien hors de la colonie). **Pas vérifié en jeu** : toute l'interface, la caméra des murailles, la visée à travers les arbres, le camp et le navire de bout en bout, le paquet des chemins avec une vraie colonie (paiement, permissions), le point d'entrée dans le catalogue.

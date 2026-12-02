@@ -1,6 +1,11 @@
 package fr.kodistan.interregne.client.build;
 
+import com.ldtteam.structurize.blueprints.v1.Blueprint;
+import com.ldtteam.structurize.placement.handlers.placement.PlacementError;
 import com.minecolonies.api.colony.IColonyManager;
+import com.minecolonies.core.items.ItemSupplyCampDeployer;
+import com.minecolonies.core.items.ItemSupplyChestDeployer;
+import net.minecraft.world.entity.player.Player;
 import com.minecolonies.api.colony.IColonyView;
 import com.minecolonies.api.colony.buildings.views.IBuildingView;
 import com.minecolonies.api.tileentities.AbstractTileEntityColonyBuilding;
@@ -78,6 +83,44 @@ final class PlacementCheck
             rows.add(new Row(Ui.State.OK, "Terrain praticable"));
         }
         return rows;
+    }
+
+    /**
+     * The starting camp's or ship's own verdict, MineColonies' checks of the ground (solid ground and clear air for the camp,
+     * water for the ship, no other colony's land) summed up in a line per kind of fault.
+     */
+    static List<Row> ofSupplies(final Level level, final boolean camp, final BlockPos pos, final Blueprint blueprint, final Player player)
+    {
+        final List<PlacementError> errors = new ArrayList<>();
+        final boolean fits;
+        try
+        {
+            fits = camp ? ItemSupplyCampDeployer.canCampBePlaced(level, pos, errors, player) : ItemSupplyChestDeployer.canShipBePlaced(level, pos, blueprint, errors, player);
+        }
+        catch (final RuntimeException e)
+        {
+            return List.of(new Row(Ui.State.WAIT, "Terrain non vérifié"));
+        }
+        if (fits)
+        {
+            return List.of(new Row(Ui.State.OK, camp ? "Terrain adapté au camp" : "Assez d'eau sous le navire"));
+        }
+        final List<Row> rows = new ArrayList<>();
+        for (final PlacementError.PlacementErrorType type : PlacementError.PlacementErrorType.values())
+        {
+            final long count = errors.stream().filter(error -> error.getType() == type).count();
+            if (count > 0)
+            {
+                rows.add(new Row(Ui.State.BAD, switch (type)
+                {
+                    case INSIDE_COLONY -> "Sur les terres d'une colonie";
+                    case NOT_SOLID -> "Pas de sol solide : " + count + " blocs";
+                    case NEEDS_AIR_ABOVE -> "Des blocs gênent au-dessus : " + count;
+                    case NOT_WATER -> "Pas assez d'eau : " + count + " blocs";
+                }));
+            }
+        }
+        return rows.isEmpty() ? List.of(new Row(Ui.State.BAD, "Terrain inadapté")) : rows;
     }
 
     private static boolean inColony(final Level level, final IColonyView colony, final BoundingBox box, final int y)
