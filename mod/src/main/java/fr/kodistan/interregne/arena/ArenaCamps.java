@@ -2,6 +2,7 @@ package fr.kodistan.interregne.arena;
 
 import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.IColonyManager;
+import com.minecolonies.api.colony.permissions.Rank;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import org.jetbrains.annotations.Nullable;
@@ -14,9 +15,10 @@ import java.util.function.Function;
 
 /**
  * A player's colony in the arena (mod/docs/mode-pvp.md, 3.7). Read once, at the entry, in the Overworld where the
- * colonies live (an arena dimension has none): the colony they own, else the one they are a member of, never a mere
- * ACCESS_HUTS permission like {@code ImperialBank.colonyOf}. Kept for the whole session: everything in the arena reads
- * it through {@link #colonyOf}.
+ * colonies live (an arena dimension has none): the colony they own, else one where their rank manages the colony
+ * (officer, or a custom rank of the "Gestion" kind). Never {@code isColonyMember}: MineColonies answers true for anyone
+ * on the permission list, friend, neutral and hostile included. Kept for the whole session: everything in the arena
+ * reads it through {@link #colonyOf}.
  */
 public final class ArenaCamps
 {
@@ -34,7 +36,7 @@ public final class ArenaCamps
     {
     }
 
-    /** The owned colony, else the first one the player is a member of. */
+    /** The owned colony, else the first one where the player's rank manages the colony. */
     @Nullable
     public static IColony pick(final ServerPlayer player, @Nullable final IColony owned, final List<IColony> colonies)
     {
@@ -42,7 +44,10 @@ public final class ArenaCamps
         {
             return owned;
         }
-        return colonies.stream().filter(colony -> colony.getPermissions().isColonyMember(player)).findFirst().orElse(null);
+        return colonies.stream().filter(colony -> {
+            final Rank rank = colony.getPermissions().getRank(player);
+            return rank != null && rank.isColonyManager();
+        }).findFirst().orElse(null);
     }
 
     /** GameTests: colonies that MineColonies does not know of (null puts the Overworld lookup back). */

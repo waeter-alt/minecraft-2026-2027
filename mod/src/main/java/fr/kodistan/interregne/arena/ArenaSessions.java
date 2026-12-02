@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.arena;
 
 import com.minecolonies.api.colony.IColony;
+import com.mojang.authlib.GameProfile;
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.war.WarAssaults;
@@ -84,6 +85,16 @@ public final class ArenaSessions
     private static final Set<UUID> RESPAWNED = ConcurrentHashMap.newKeySet();
     /** GameTests: players whose death goes through, to test a real death that got past the cancelling. */
     private static final Set<UUID> LET_DIE = ConcurrentHashMap.newKeySet();
+    /** GameTests: the step where a player's next entry breaks down. */
+    private static final Map<UUID, EntryStep> BREAK_AT = new ConcurrentHashMap<>();
+
+    /** Where an entry can break down: before the stash is on disk, while emptying the player, once in the arena. */
+    public enum EntryStep
+    {
+        CAPTURE,
+        EMPTYING,
+        ARRIVAL
+    }
 
     private ArenaSessions()
     {
@@ -122,6 +133,19 @@ public final class ArenaSessions
     public static void letDie(final UUID player)
     {
         LET_DIE.add(player);
+    }
+
+    public static void breakEntryAt(final UUID player, final EntryStep step)
+    {
+        BREAK_AT.put(player, step);
+    }
+
+    private static void breakdown(final ServerPlayer player, final EntryStep step)
+    {
+        if (BREAK_AT.remove(player.getUUID(), step))
+        {
+            throw new IllegalStateException("panne d'entrée simulée : " + step);
+        }
     }
 
     private static boolean outOfPlay(final ServerPlayer player)
@@ -207,12 +231,15 @@ public final class ArenaSessions
 
         final UUID game = UUID.randomUUID();
         final int colonyId = colony == null ? -1 : colony.getID();
-        final CompoundTag stash = ArenaStash.capture(player, game, arena.id(), colonyId, grid, carried);
+        final CompoundTag stash;
         try
         {
+            breakdown(player, EntryStep.CAPTURE);
+            // Can throw too (an item component that cannot be encoded, the Accessories reflection)
+            stash = ArenaStash.capture(player, game, arena.id(), colonyId, grid, carried);
             ArenaStash.write(server, player.getUUID(), stash);
         }
-        catch (final IOException e)
+        catch (final IOException | RuntimeException e)
         {
             InterregneMod.LOGGER.error("Arène : sauvegarde de l'inventaire de {} impossible, entrée annulée", player.getGameProfile().getName(), e);
             grid.forEach(stack -> player.getInventory().placeItemBackInInventory(stack));
@@ -220,23 +247,47 @@ public final class ArenaSessions
             return "Entrée annulée : ton inventaire n'a pas pu être mis à l'abri. Rien n'a bougé.";
         }
 
-        player.getInventory().clearContent();
-        ArenaAccessories.clear(player);
-        player.removeAllEffects();
-        player.setExperienceLevels(0);
-        player.experienceProgress = 0;
-        player.totalExperience = 0;
-        refresh(player);
-        final CompoundTag persisted = persisted(player);
-        persisted.putUUID(GAME, game);
-        persisted.put(RETURN, ArenaStash.departure(stash).copy());
-        ARENAS.put(player.getUUID(), arena.id());
-        ArenaCamps.start(player.getUUID(), colonyId);
-        player.setGameMode(GameType.ADVENTURE);
-        final ArenaDefinition.Placement spawn = arena.spawns().get(player.getRandom().nextInt(arena.spawns().size()));
-        player.teleportTo(level, spawn.pos().getX() + 0.5, spawn.pos().getY(), spawn.pos().getZ() + 0.5, spawn.angle(), 0);
-        giveBaseKit(player);
-        server.getPlayerList().save(player);
+        try
+        {
+            player.getInventory().clearContent();
+            ArenaAccessories.clear(player);
+            player.removeAllEffects();
+            breakdown(player, EntryStep.EMPTYING);
+            player.setExperienceLevels(0);
+            player.experienceProgress = 0;
+            player.totalExperience = 0;
+            refresh(player);
+            final CompoundTag persisted = persisted(player);
+            persisted.putUUID(GAME, game);
+            persisted.put(RETURN, ArenaStash.departure(stash).copy());
+            ARENAS.put(player.getUUID(), arena.id());
+            ArenaCamps.start(player.getUUID(), colonyId);
+            player.setGameMode(GameType.ADVENTURE);
+            final ArenaDefinition.Placement spawn = arena.spawns().get(player.getRandom().nextInt(arena.spawns().size()));
+            player.teleportTo(level, spawn.pos().getX() + 0.5, spawn.pos().getY(), spawn.pos().getZ() + 0.5, spawn.angle(), 0);
+            giveBaseKit(player);
+            breakdown(player, EntryStep.ARRIVAL);
+            savePlayer(player);
+        }
+        catch (final RuntimeException e)
+        {
+            // Brigadier catches it and the server goes on: a player emptied without a game number would see their
+            // stash taken for a leftover (no game + en_attente) and thrown away. With the number, the stash on disk is
+            // this game's: the exit gives everything back, whichever step broke.
+            InterregneMod.LOGGER.error("Arène : entrée de {} interrompue, tout lui est rendu", player.getGameProfile().getName(), e);
+            persisted(player).putUUID(GAME, game);
+            try
+            {
+                exit(player, true);
+            }
+            catch (final RuntimeException again)
+            {
+                InterregneMod.LOGGER.error("Arène : rendu impossible après l'entrée interrompue de {}, sa sauvegarde reste pour /arene quitter",
+                  player.getGameProfile().getName(), again);
+                return "Entrée interrompue par une erreur : ton inventaire est à l'abri, tape /arene quitter pour le récupérer.";
+            }
+            return "Entrée annulée par une erreur : tout t'a été rendu.";
+        }
 
         ArenaStash.setStage(stash, ArenaStashState.Stage.VALIDEE);
         try
@@ -310,7 +361,19 @@ public final class ArenaSessions
     public static boolean exit(final ServerPlayer player, final boolean home)
     {
         final UUID game = gameOf(player);
-        if (game == null || !EXITING.add(player.getUUID()))
+        if (game == null)
+        {
+            return false;
+        }
+        if (player.isDeadOrDying())
+        {
+            // A real death got through: what is given back to a corpse is lost at the respawn (keepInventory off, and
+            // DeathRule stays out of the arena). The game and the stash wait, saved with the player if they log out;
+            // the respawn does the exit (onRespawn, or the reconciliation at the login of a player saved dead).
+            InterregneMod.LOGGER.info("Arène : {} est mort, sa sortie attend sa réapparition", player.getGameProfile().getName());
+            return false;
+        }
+        if (!EXITING.add(player.getUUID()))
         {
             return false;
         }
@@ -418,7 +481,7 @@ public final class ArenaSessions
         keepLeftover(player, noRoom);
         ARENAS.remove(player.getUUID());
         ArenaCamps.end(player.getUUID());
-        server.getPlayerList().save(player);
+        savePlayer(player);
         try
         {
             ArenaStash.delete(server, player.getUUID());
@@ -433,6 +496,30 @@ public final class ArenaSessions
             goHome(player, ArenaStash.departure(stash));
         }
         InterregneMod.LOGGER.info("Arène : {} sort, inventaire rendu", player.getGameProfile().getName());
+    }
+
+    /**
+     * The player's file. For the host of a solo world, level.dat too: a reload reads the host from its Player tag, not
+     * from playerdata, and Minecraft writes it only at a full save of the world (autosave, stop).
+     */
+    private static void savePlayer(final ServerPlayer player)
+    {
+        final MinecraftServer server = player.server;
+        server.getPlayerList().save(player);
+        if (isHost(server, player.getUUID()))
+        {
+            server.storageSource.saveDataTag(server.registryAccess(), server.getWorldData(), player.saveWithoutId(new CompoundTag()));
+        }
+    }
+
+    /**
+     * The host of a solo world: IntegratedServer.isSingleplayerOwner, by UUID (the files are named by UUID).
+     * GameTestServer answers false there whatever its profile; a GameTest makes a host by setting the profile.
+     */
+    private static boolean isHost(final MinecraftServer server, final UUID player)
+    {
+        final GameProfile host = server.getSingleplayerProfile();
+        return host != null && player.equals(host.getId());
     }
 
     /**
@@ -463,7 +550,7 @@ public final class ArenaSessions
         persisted(player).remove(GAME);
         ARENAS.remove(player.getUUID());
         ArenaCamps.end(player.getUUID());
-        server.getPlayerList().save(player);
+        savePlayer(player);
         final Component warning = Component.literal("[Arène] " + player.getGameProfile().getName()
           + " avait une partie sans sauvegarde d'inventaire : rien n'a pu lui être rendu (voir le journal du serveur).").withStyle(ChatFormatting.RED);
         for (final ServerPlayer admin : server.getPlayerList().getPlayers())
@@ -550,6 +637,12 @@ public final class ArenaSessions
         final UUID game = gameOf(player);
         final CompoundTag stash = readStash(player);
         final ArenaStashState.Action action = ArenaStashState.reconcile(game, ArenaStash.game(stash), ArenaStash.stage(stash));
+        if (player.isDeadOrDying() && action != ArenaStashState.Action.NOTHING && action != ArenaStashState.Action.DISCARD)
+        {
+            // Saved dead (a real death in the arena, then a logout or a stop): settled at the respawn, see exit
+            InterregneMod.LOGGER.info("Arène : {} revient mort, réconciliation ({}) remise à sa réapparition", player.getGameProfile().getName(), action);
+            return action;
+        }
         switch (action)
         {
             case NOTHING ->
@@ -669,17 +762,33 @@ public final class ArenaSessions
         return discarded;
     }
 
-    /** The game number in the saved file of an offline player. */
+    /**
+     * The game number in the saved file of an offline player: the one PlayerList.load will read, so level.dat for the
+     * host of a solo world when it holds them.
+     */
     @Nullable
     public static UUID offlineGame(final MinecraftServer server, final UUID player) throws IOException
     {
-        final Path file = server.getWorldPath(LevelResource.PLAYER_DATA_DIR).resolve(player + ".dat");
-        if (!Files.exists(file))
+        CompoundTag saved = null;
+        final Path levelFile = server.getWorldPath(LevelResource.LEVEL_DATA_FILE);
+        if (isHost(server, player) && Files.exists(levelFile))
         {
-            return null;
+            final CompoundTag data = NbtIo.readCompressed(levelFile, NbtAccounter.unlimitedHeap()).getCompound("Data");
+            if (data.contains("Player", Tag.TAG_COMPOUND))
+            {
+                saved = data.getCompound("Player");
+            }
         }
-        final CompoundTag persisted = NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap()).getCompound("NeoForgeData")
-          .getCompound(Player.PERSISTED_NBT_TAG);
+        if (saved == null)
+        {
+            final Path file = server.getWorldPath(LevelResource.PLAYER_DATA_DIR).resolve(player + ".dat");
+            if (!Files.exists(file))
+            {
+                return null;
+            }
+            saved = NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap());
+        }
+        final CompoundTag persisted = saved.getCompound("NeoForgeData").getCompound(Player.PERSISTED_NBT_TAG);
         return persisted.hasUUID(GAME) ? persisted.getUUID(GAME) : null;
     }
 
@@ -803,9 +912,18 @@ public final class ArenaSessions
     @SubscribeEvent
     public static void onRespawn(final PlayerEvent.PlayerRespawnEvent event)
     {
-        if (event.getEntity() instanceof ServerPlayer player && inGame(player))
+        if (!(event.getEntity() instanceof ServerPlayer player))
+        {
+            return;
+        }
+        if (inGame(player))
         {
             InterregneMod.LOGGER.warn("Arène : {} est vraiment mort dans l'arène : sortie", player.getGameProfile().getName());
+            RESPAWNED.add(player.getUUID());
+        }
+        else if (Files.exists(ArenaStash.file(player.server, player.getUUID())))
+        {
+            // A stash whose reconciliation waited for this respawn (validated, but the game number lost)
             RESPAWNED.add(player.getUUID());
         }
     }
@@ -821,9 +939,13 @@ public final class ArenaSessions
         {
             RESPAWNED.remove(uuid);
             final ServerPlayer player = event.getServer().getPlayerList().getPlayer(uuid);
-            if (player != null)
+            if (player != null && inGame(player))
             {
                 exit(player, true);
+            }
+            else if (player != null)
+            {
+                reconcile(player);
             }
         }
     }

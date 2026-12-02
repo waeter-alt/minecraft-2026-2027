@@ -2,6 +2,7 @@ package fr.kodistan.interregne.dev.gametest;
 
 import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.permissions.IPermissions;
+import com.minecolonies.api.colony.permissions.Rank;
 import com.google.gson.JsonParser;
 import com.mojang.authlib.GameProfile;
 import com.mojang.serialization.JsonOps;
@@ -285,6 +286,70 @@ public final class ArenaSessionTests
     }
 
     @GameTest(template = "empty", batch = BATCH)
+    public static void anEntryThatBreaksBeforeTheStashMovesNothing(final GameTestHelper helper)
+    {
+        open(helper);
+        final ServerPlayer player = player(helper);
+        kit(helper, player);
+        final Snapshot before = Snapshot.of(player);
+        for (int slot = 0; slot < 4; slot++)
+        {
+            player.inventoryMenu.getCraftSlots().setItem(slot, new ItemStack(Items.REDSTONE, 10 + slot));
+        }
+        player.containerMenu.setCarried(new ItemStack(Items.LAPIS_LAZULI, 9));
+        ArenaSessions.breakEntryAt(player.getUUID(), ArenaSessions.EntryStep.CAPTURE);
+        final String refusal = ArenaSessions.enter(player);
+        helper.assertTrue(refusal != null, "entrée acceptée malgré la panne");
+        helper.assertFalse(ArenaSessions.inGame(player), "partie ouverte malgré la panne");
+        helper.assertFalse(Files.exists(ArenaStash.file(player.server, player.getUUID())), "sauvegarde écrite malgré la panne");
+        // The grid and the carried item come back like a closed screen puts them: into the inventory
+        final int put = player.getInventory().clearOrCountMatchingItems(stack -> stack.is(Items.REDSTONE) || stack.is(Items.LAPIS_LAZULI), -1,
+          player.inventoryMenu.getCraftSlots());
+        helper.assertTrue(put == 46 + 9, "grille ou curseur perdus : " + put + " au lieu de 55");
+        final Snapshot after = Snapshot.of(player);
+        helper.assertTrue(before.equals(after), "le joueur a changé malgré la panne :\n" + before + "\n" + after);
+        leave(player);
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", batch = BATCH)
+    public static void anEntryThatBreaksWhileEmptyingGivesEverythingBack(final GameTestHelper helper)
+    {
+        brokenEntry(helper, ArenaSessions.EntryStep.EMPTYING);
+    }
+
+    @GameTest(template = "empty", batch = BATCH)
+    public static void anEntryThatBreaksInTheArenaGivesEverythingBack(final GameTestHelper helper)
+    {
+        brokenEntry(helper, ArenaSessions.EntryStep.ARRIVAL);
+    }
+
+    /** An exception after the stash is on disk (Brigadier would catch it, the server goes on): everything comes back. */
+    private static void brokenEntry(final GameTestHelper helper, final ArenaSessions.EntryStep step)
+    {
+        open(helper);
+        final ServerPlayer player = player(helper);
+        kit(helper, player);
+        final Snapshot before = Snapshot.of(player);
+        final ResourceKeyPos departure = ResourceKeyPos.of(player);
+        ArenaSessions.breakEntryAt(player.getUUID(), step);
+        final String refusal = ArenaSessions.enter(player);
+        helper.assertTrue(refusal != null, "entrée acceptée malgré la panne " + step);
+        helper.assertFalse(ArenaSessions.inGame(player), "numéro de partie resté après la panne " + step);
+        near(helper, player, departure, "après la panne " + step);
+        final Snapshot after = Snapshot.of(player);
+        helper.assertTrue(before.inventory().equals(after.inventory()), "inventaire différent après la panne " + step + " :\n" + before.inventory() + "\n"
+          + after.inventory());
+        helper.assertTrue(before.equals(after), "accessoires, XP, effets, vie ou faim différents après la panne " + step + " :\n" + before + "\n" + after);
+        helper.assertTrue(player.gameMode.getGameModeForPlayer() == GameType.SURVIVAL, "mode de jeu non rendu après la panne " + step);
+        helper.assertTrue(ArenaCamps.colonyOf(player) == null && ArenaSessions.arenaOf(player) == null, "session restée après la panne " + step);
+        helper.assertFalse(Files.exists(ArenaStash.file(player.server, player.getUUID())), "sauvegarde restée après la panne " + step);
+        helper.assertFalse(player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG).contains(ArenaSessions.RETURN), "position de retour restée");
+        leave(player);
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", batch = BATCH)
     public static void gridAndCursorAreStashedAndGivenBack(final GameTestHelper helper)
     {
         open(helper);
@@ -430,10 +495,15 @@ public final class ArenaSessionTests
     {
         open(helper);
         final ServerPlayer player = player(helper);
-        final IColony visited = colony(9_301, false);
-        final IColony home = colony(9_302, true);
-        // A colony where they may only use the huts comes first: it must not win
-        ArenaCamps.setResolver(p -> p == player ? ArenaCamps.pick(p, null, List.of(visited, home)) : null);
+        final Rank friend = new Rank(IPermissions.FRIEND_RANK_ID, "Ami", false, true);
+        final Rank neutral = new Rank(IPermissions.NEUTRAL_RANK_ID, "Neutre", false, true);
+        final Rank hostile = new Rank(IPermissions.HOSTILE_RANK_ID, "Hostile", false, true);
+        hostile.setHostile(true);
+        final Rank officer = new Rank(IPermissions.OFFICER_RANK_ID, "Officier", false, true);
+        officer.setColonyManager(true);
+        // Colonies where they are only on the permission list come first (isColonyMember says yes to all): none may win
+        final List<IColony> colonies = List.of(colony(9_301, friend), colony(9_303, neutral), colony(9_304, hostile), colony(9_302, officer));
+        ArenaCamps.setResolver(p -> p == player ? ArenaCamps.pick(p, null, colonies) : null);
         try
         {
             enter(helper, player);
@@ -450,12 +520,14 @@ public final class ArenaSessionTests
         helper.succeed();
     }
 
-    private static IColony colony(final int id, final boolean member)
+    /** A colony where the player holds this rank; like MineColonies 1.1.1041, isColonyMember says yes to any rank. */
+    private static IColony colony(final int id, final Rank rank)
     {
         final IPermissions permissions = (IPermissions) Proxy.newProxyInstance(ArenaSessionTests.class.getClassLoader(), new Class<?>[] {IPermissions.class},
           (proxy, method, args) -> switch (method.getName())
           {
-              case "isColonyMember" -> member;
+              case "isColonyMember" -> true;
+              case "getRank" -> rank;
               case "hasPermission" -> true;
               case "hashCode" -> id;
               case "equals" -> proxy == args[0];
@@ -530,6 +602,66 @@ public final class ArenaSessionTests
             helper.assertTrue(count(respawned, Items.ENDER_PEARL) == 12 && respawned.getItemBySlot(EquipmentSlot.CHEST).is(Items.NETHERITE_CHESTPLATE),
               "inventaire de survie non rendu après une vraie mort");
             helper.assertTrue(count(respawned, Items.IRON_SWORD) == 0, "le kit est sorti");
+            near(helper, respawned, departure, "réapparition");
+            leave(respawned);
+            helper.succeed();
+        });
+    }
+
+    /** A real death, then the arena closes before the respawn: nothing is given to the corpse, the respawn does the exit. */
+    @GameTest(template = "empty", batch = "arene_mort")
+    public static void theArenaClosingOnACorpseWaitsForTheRespawn(final GameTestHelper helper)
+    {
+        final ArenaDefinition arena = open(helper);
+        final ServerPlayer player = player(helper);
+        player.getInventory().setItem(6, new ItemStack(Items.ENDER_PEARL, 12));
+        final ResourceKeyPos departure = ResourceKeyPos.of(player);
+        enter(helper, player);
+        ArenaSessions.letDie(player.getUUID());
+        player.hurt(player.damageSources().fellOutOfWorld(), 1000);
+        helper.assertTrue(player.isDeadOrDying(), "la mort n'a pas eu lieu");
+        ArenaSessions.closeArena(player.server, arena.id());
+        helper.assertTrue(ArenaSessions.inGame(player), "sortie faite sur le cadavre");
+        helper.assertTrue(Files.exists(ArenaStash.file(player.server, player.getUUID())), "sauvegarde supprimée sur le cadavre");
+        respawnAndCheck(helper, player, departure);
+    }
+
+    /** A real death, then a logout before the respawn: saved dead in the game, the exit waits for the respawn after the login. */
+    @GameTest(template = "empty", batch = "arene_mort", timeoutTicks = 200)
+    public static void aLogoutOnTheDeathScreenWaitsForTheRespawn(final GameTestHelper helper)
+    {
+        open(helper);
+        final GameProfile profile = profile();
+        final ServerPlayer player = join(helper, profile);
+        final BlockPos at = helper.absolutePos(new BlockPos(1, 2, 1));
+        player.teleportTo(helper.getLevel(), at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0);
+        player.getInventory().setItem(6, new ItemStack(Items.ENDER_PEARL, 12));
+        final ResourceKeyPos departure = ResourceKeyPos.of(player);
+        enter(helper, player);
+        ArenaSessions.letDie(player.getUUID());
+        player.hurt(player.damageSources().fellOutOfWorld(), 1000);
+        helper.assertTrue(player.isDeadOrDying(), "la mort n'a pas eu lieu");
+        leave(player);
+        final CompoundTag persisted = playerFile(helper, profile.getId()).getCompound("NeoForgeData").getCompound(Player.PERSISTED_NBT_TAG);
+        helper.assertTrue(persisted.hasUUID(ArenaSessions.GAME), "partie retirée du fichier d'un joueur mort");
+        helper.assertTrue(Files.exists(ArenaStash.file(helper.getLevel().getServer(), profile.getId())), "sauvegarde supprimée à la déconnexion d'un mort");
+
+        final ServerPlayer back = join(helper, profile);
+        helper.assertTrue(back.isDeadOrDying(), "revenu vivant : vie " + back.getHealth());
+        helper.assertTrue(ArenaSessions.inGame(back), "réconciliation faite sur le joueur revenu mort");
+        respawnAndCheck(helper, back, departure);
+    }
+
+    private static void respawnAndCheck(final GameTestHelper helper, final ServerPlayer dead, final ResourceKeyPos departure)
+    {
+        final ServerPlayer respawned = dead.server.getPlayerList().respawn(dead, false, Entity.RemovalReason.KILLED);
+        // What the respawn button does once respawn() returns
+        respawned.connection.player = respawned;
+        helper.runAfterDelay(2, () -> {
+            helper.assertFalse(ArenaSessions.inGame(respawned), "pas de sortie à la réapparition");
+            helper.assertTrue(count(respawned, Items.ENDER_PEARL) == 12, "inventaire de survie perdu : " + count(respawned, Items.ENDER_PEARL) + " perles");
+            helper.assertTrue(count(respawned, Items.IRON_SWORD) == 0, "le kit est sorti");
+            helper.assertFalse(Files.exists(ArenaStash.file(respawned.server, respawned.getUUID())), "sauvegarde restée");
             near(helper, respawned, departure, "réapparition");
             leave(respawned);
             helper.succeed();
@@ -730,6 +862,74 @@ public final class ArenaSessionTests
         }
         leave(template);
         helper.succeed();
+    }
+
+    /**
+     * The host of a solo world is reloaded from level.dat, not playerdata: each save of the player writes it too, and
+     * the startup reads the host's game there. A batch of its own: the host profile is the server's, and the startup
+     * pass reads every stash on disk.
+     */
+    @GameTest(template = "empty", batch = "arene_solo")
+    public static void theHostOfASoloWorldIsSavedInLevelDat(final GameTestHelper helper)
+    {
+        final MinecraftServer server = helper.getLevel().getServer();
+        open(helper);
+        final GameProfile profile = profile();
+        final ServerPlayer player = join(helper, profile);
+        final BlockPos at = helper.absolutePos(new BlockPos(1, 2, 1));
+        player.teleportTo(helper.getLevel(), at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0);
+        server.setSingleplayerProfile(profile);
+        try
+        {
+            enter(helper, player);
+            final UUID game = ArenaSessions.gameOf(player);
+            helper.assertTrue(game != null && game.equals(hostGame(server)), "level.dat sans la partie après l'entrée : " + hostGame(server));
+            ArenaSessions.exit(player, true);
+            helper.assertTrue(hostGame(server) == null, "level.dat garde la partie après la sortie");
+
+            // Killed between the two writes of an exit, after an autosave in the arena: level.dat (what the host
+            // reloads) still holds the game, playerdata no longer does
+            final UUID crashed = UUID.randomUUID();
+            final CompoundTag host = player.saveWithoutId(new CompoundTag());
+            final CompoundTag neoForge = host.getCompound("NeoForgeData");
+            final CompoundTag persisted = neoForge.getCompound(Player.PERSISTED_NBT_TAG);
+            persisted.putUUID(ArenaSessions.GAME, crashed);
+            neoForge.put(Player.PERSISTED_NBT_TAG, persisted);
+            host.put("NeoForgeData", neoForge);
+            server.storageSource.saveDataTag(server.registryAccess(), server.getWorldData(), host);
+            offlineStash(player, profile.getId(), crashed, ArenaStashState.Stage.RENDUE);
+            helper.assertTrue(crashed.equals(ArenaSessions.offlineGame(server, profile.getId())), "numéro de partie de l'hôte pas lu dans level.dat");
+            ArenaSessions.settleOffline(server);
+            helper.assertTrue(Files.exists(ArenaStash.file(server, profile.getId())), "sauvegarde de l'hôte jetée alors que level.dat le dit en partie");
+            ArenaStash.delete(server, profile.getId());
+        }
+        catch (final IOException e)
+        {
+            throw new GameTestAssertException("fichiers : " + e);
+        }
+        finally
+        {
+            server.setSingleplayerProfile(null);
+            server.storageSource.saveDataTag(server.registryAccess(), server.getWorldData(), null);
+        }
+        leave(player);
+        helper.succeed();
+    }
+
+    /** The game number in the Player tag of level.dat on disk. */
+    @Nullable
+    private static UUID hostGame(final MinecraftServer server)
+    {
+        try
+        {
+            final CompoundTag persisted = NbtIo.readCompressed(server.getWorldPath(LevelResource.LEVEL_DATA_FILE), NbtAccounter.unlimitedHeap())
+              .getCompound("Data").getCompound("Player").getCompound("NeoForgeData").getCompound(Player.PERSISTED_NBT_TAG);
+            return persisted.hasUUID(ArenaSessions.GAME) ? persisted.getUUID(ArenaSessions.GAME) : null;
+        }
+        catch (final IOException e)
+        {
+            throw new GameTestAssertException("level.dat illisible : " + e);
+        }
     }
 
     private static void offlineStash(final ServerPlayer template, final UUID player, final UUID game, final ArenaStashState.Stage stage)
