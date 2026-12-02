@@ -11,6 +11,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.jetbrains.annotations.Nullable;
 
 import java.time.Clock;
+import java.time.LocalDate;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -41,6 +42,10 @@ public final class ArenaRuntime
     private ArenaRuntime()
     {
     }
+
+    /** The day the arena was last looked at (see {@link #dayChanged}). */
+    @Nullable
+    private static LocalDate day;
 
     /** The open arena, or null: none today, or being placed. */
     @Nullable
@@ -148,9 +153,21 @@ public final class ArenaRuntime
         return Objects.equals(failed, target) ? failed : null;
     }
 
+    /** Whether the day changed since the last look: the arena of the new day opens with a clean score, even when it is the same arena. */
+    static boolean dayChanged(@Nullable final LocalDate known, final LocalDate today)
+    {
+        return !today.equals(known);
+    }
+
     private static void update(final MinecraftServer server, final boolean startup)
     {
-        final Optional<String> wanted = ArenaRotation.open(ArenaRotation.today(Clock.systemUTC()), ArenaState.get(server).forcing(),
+        final LocalDate today = ArenaRotation.today(Clock.systemUTC());
+        if (dayChanged(day, today))
+        {
+            day = today;
+            ArenaScoring.newOpening();
+        }
+        final Optional<String> wanted = ArenaRotation.open(today, ArenaState.get(server).forcing(),
           ArenaRotation.parse(Config.ARENA_ROTATION.get()), id -> openable(server, id));
         final String target = wanted.orElse(null);
         failed = failedFor(failed, target);
