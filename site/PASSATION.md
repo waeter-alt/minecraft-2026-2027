@@ -2,6 +2,17 @@
 
 État au 2026-12-02. Branche `feature/site-hd` (worktree `side-projects/mc-site-hd`, partie de `origin/main` 6cd074a). Rien n'est poussé et il n'y a pas de PR.
 
+## À garder tel quel : le cadre portrait (demande de Duncan, 2026-12-02)
+
+Duncan a demandé un cadre photo posé **sur la table** (`site/js/interactions/props/portrait.js`, médias dans `site/assets/portrait/`).
+
+- Chaque clic joue la voix suivante. Les trois voix tournent en boucle ; ce sont ses propres enregistrements, recoupés de leurs silences.
+- À chaque clic, le cadre pivote sur son chevalet et montre la photo suivante (3 photos d'un ami).
+- C'est un clin d'œil voulu, hors curiosités, qui ne change pas le compteur x/21.
+- **Ne pas le supprimer, ne pas styliser ni remplacer les photos, ne pas couper les voix.**
+- On peut seulement améliorer la finition du cadre (matière, ombre, placement s'il gêne vraiment).
+- Dans Chromium headless, le pivot paraît bloqué parce que la page tourne à environ 1 image/s. Avec `engine.advance()`, il fonctionne.
+
 ## Objectif
 
 Demande de Duncan : reprendre le site « coffre de taverne » (`site/`), qui est trop pixelisé, et en faire une version léchée et haut de gamme.

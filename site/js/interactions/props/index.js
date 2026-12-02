@@ -22,6 +22,7 @@ import mushroomsProp from './mushrooms.js';
 import catProp from './cat.js';
 import firefliesProp from './fireflies.js';
 import tableProp from './table.js';
+import portraitProp from './portrait.js';
 import { hearthProp, windowProp } from './decor.js';
 
 const FACTORIES = {
@@ -48,6 +49,7 @@ const FACTORIES = {
   cat: catProp,
   firefly: firefliesProp,
   table: tableProp,
+  portrait: portraitProp,
   hearth: hearthProp,
   window: windowProp,
 };
