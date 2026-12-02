@@ -68,6 +68,16 @@ public final class InstantBuilder
         }
 
         final ServerPlayer player = BuildContext.requester();
+        final String barracksRefusal = order instanceof WorkOrderBuilding ? fr.kodistan.interregne.garrison.CaserneRules.refusal(colony,
+          colony.getBuildingManager().getBuilding(order.getLocation())) : null;
+        if (barracksRefusal != null)
+        {
+            if (player != null)
+            {
+                player.sendSystemMessage(Component.literal(barracksRefusal).withStyle(ChatFormatting.RED));
+            }
+            return true;
+        }
         if (order instanceof WorkOrderBuilding && order.getWorkOrderType() != WorkOrderType.REPAIR && order.getWorkOrderType() != WorkOrderType.REMOVE)
         {
             final IBuilding building = colony.getBuildingManager().getBuilding(order.getLocation());
@@ -108,7 +118,7 @@ public final class InstantBuilder
         {
             return true;
         }
-        final int cost = player == null || player.isCreative() ? 0 : costOf(order);
+        final int cost = player == null || player.isCreative() ? 0 : costOf(colony, order);
         // Regional treasury: the colony's treasury pays first, the coins carried make up the rest
         final TreasuryPayment payment = TreasuryPayment.pay(player, colony, cost);
         if (payment == null)
@@ -283,7 +293,7 @@ public final class InstantBuilder
         }));
     }
 
-    private static int costOf(final IServerWorkOrder order)
+    private static int costOf(final IColony colony, final IServerWorkOrder order)
     {
         if (order.getWorkOrderType() == WorkOrderType.REMOVE)
         {
@@ -297,7 +307,9 @@ public final class InstantBuilder
         {
             return BuildCosts.forRepair();
         }
-        return BuildCosts.forLevel(order.getTargetLevel());
+        final IBuilding building = colony.getBuildingManager().getBuilding(order.getLocation());
+        return building == null ? BuildCosts.forLevel(order.getTargetLevel())
+          : BuildCosts.forLevel(building.getBuildingType().getRegistryName().getPath(), order.getTargetLevel());
     }
 
     /**

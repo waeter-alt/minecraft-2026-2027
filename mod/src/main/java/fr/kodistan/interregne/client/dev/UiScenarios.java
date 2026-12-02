@@ -507,7 +507,7 @@ public final class UiScenarios
           new fr.kodistan.interregne.garrison.GarrisonStatePayload(b.getColony().getID(), 0, 5, 550, 140, 9, 11, 16, ""))));
         blocks.put("garnison-pleine", () -> ownBody(colony, "archery", null, b -> HutBodies.preview(
           new fr.kodistan.interregne.garrison.GarrisonStatePayload(b.getColony().getID(), 1, 2, 120, 5_000, 6, 12, 12,
-            "Plus de place dans les tours : construisez une tour de garde ou agrandissez la caserne."))));
+            "Plus de place dans la garnison : construisez une tour de garde ou agrandissez la caserne."))));
         blocks.put("garnison-chantier", () -> ownBody(colony, "archery", null, b -> HutBodies.preview(
           new fr.kodistan.interregne.garrison.GarrisonStatePayload(b.getColony().getID(), 1, 0, 0, 5_000, 0, 0, 4, ""))));
         blocks.put("relais-chantier", () -> relais(colony, null, 0, 0, 0, "", List.of(), cid -> List.of(), tiers, 0));

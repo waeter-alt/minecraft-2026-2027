@@ -130,16 +130,17 @@ public final class CatalogueIndex
         put(Need.PLANTATION, "plantation");
         put(Need.WOOD_STONE, "lumberjack", "miner", "simplequarry", "mediumquarry", "largequarry", "crusher", "sifter", "netherworker");
         put(Need.HOUSING, "residence", "hospital", "tavern", "graveyard", "postbox", "stash");
-        put(Need.ARMY, "guardtower", "barrackstower", "archery", "combatacademy");
+        put(Need.ARMY, "guardtower", "archery", "combatacademy");
         put(Need.KNOWLEDGE, "library", "school", "enchanter", "mysticalsite");
         put(Need.CRAFT, "sawmill", "stonemason", "blacksmith", "smeltery", "stonesmeltery", "glassblower", "fletcher", "composter", "florist", "dyer",
           "concretemixer", "mechanic", "alchemist");
     }
 
     /**
-     * Huts the modpack no longer uses: our timed sites replace the builders, the magic network the couriers.
+     * Huts the modpack no longer uses: our timed sites replace the builders, the magic network the couriers. A barracks
+     * tower is never a building of its own: the barracks is built with its towers (Caserne).
      */
-    private static final Set<String> HIDDEN = Set.of("builder", "deliveryman");
+    private static final Set<String> HIDDEN = Set.of("builder", "deliveryman", "barrackstower");
 
     private static final Map<String, CompletableFuture<List<Entry>>> CACHE = new ConcurrentHashMap<>();
     private static Map<String, JsonObject> names;
@@ -290,7 +291,8 @@ public final class CatalogueIndex
             if (anchor instanceof AbstractBlockHut<?> hut)
             {
                 final String id = hut.getBuildingEntry().getRegistryName().getPath();
-                if (HIDDEN.contains(id))
+                // The barracks is offered only where its towers are merged in: elsewhere it would put down tower huts
+                if (HIDDEN.contains(id) || fr.kodistan.interregne.garrison.Caserne.ID.equals(id) && !fr.kodistan.interregne.garrison.Caserne.converted(ref.file()))
                 {
                     continue;
                 }

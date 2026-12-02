@@ -89,7 +89,7 @@ final class GarrisonBody implements HutBody
         }
         final ItemStack icon = new ItemStack(archers ? Items.BOW : Items.IRON_SWORD);
         y = kit.hero(graphics, x, y, width, icon, archers ? "ARCHÈRES" : "LÉGIONNAIRES", String.valueOf(garrison.count()),
-          "Places dans les tours : " + garrison.total() + " / " + garrison.cap());
+          "Places dans la garnison : " + garrison.total() + " / " + garrison.cap());
         y = kit.note(graphics, x, y, width, "Niveau des recrues : " + garrison.level() + ". Montez " + hut + " pour des recrues plus fortes, et plus chères.",
           Palette.MUTED);
         y += 4;

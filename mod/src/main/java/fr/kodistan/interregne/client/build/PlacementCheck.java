@@ -51,7 +51,9 @@ final class PlacementCheck
         }
         else if (!inColony(level, colony, box, centre.getY()))
         {
-            rows.add(new Row(Ui.State.WAIT, "Déborde de la colonie"));
+            // The server refuses a barracks whose towers spill out (CaserneRules); any other building only claims more land
+            rows.add(fr.kodistan.interregne.garrison.Caserne.ID.equals(buildingId) ? new Row(Ui.State.BAD, "Déborde de la colonie : la caserne sera refusée")
+              : new Row(Ui.State.WAIT, "Déborde de la colonie"));
         }
         else
         {

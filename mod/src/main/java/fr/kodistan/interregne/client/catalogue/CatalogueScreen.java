@@ -240,7 +240,7 @@ public final class CatalogueScreen extends ParchmentScreen
 
     private int cost(final CatalogueIndex.Entry entry)
     {
-        return entry.hut() != null ? BuildCosts.forLevel(1) : BuildCosts.forDecoration(entry.blocks());
+        return entry.hut() != null ? BuildCosts.forLevel(entry.buildingId(), 1) : BuildCosts.forDecoration(entry.blocks());
     }
 
     private Map<Crate, Integer> crates(final CatalogueIndex.Entry entry)

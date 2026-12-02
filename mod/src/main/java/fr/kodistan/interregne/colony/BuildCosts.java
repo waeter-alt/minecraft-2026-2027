@@ -32,6 +32,15 @@ public final class BuildCosts
         return Config.COST_PER_LEVEL.get() * Math.max(1, targetLevel);
     }
 
+    /**
+     * The price of a building of this type reaching this level: the barracks builds its four towers in the same order, so
+     * it costs {@link fr.kodistan.interregne.garrison.Caserne#MULTIPLICATEUR_PRIX} times more.
+     */
+    public static int forLevel(final String buildingId, final int targetLevel)
+    {
+        return forLevel(targetLevel) * (fr.kodistan.interregne.garrison.Caserne.ID.equals(buildingId) ? fr.kodistan.interregne.garrison.Caserne.MULTIPLICATEUR_PRIX : 1);
+    }
+
     public static int forRepair()
     {
         return Config.REPAIR_COST.get();
