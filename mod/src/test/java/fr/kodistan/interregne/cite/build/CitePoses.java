@@ -413,4 +413,83 @@ class CitePoses
         assertTrue(problems.isEmpty(), String.join("\n", problems));
         assertTrue(coin >= 14, "Il manque des coins : " + coin);
     }
+
+    /**
+     * One street-view pose per shop-front sign: the camera stands out in front of the sign, at eye height on the ground, seeing
+     * the sign whole, with no wall or roof in between. Written to build/cite-shots/devantures/poses-devantures.txt.
+     */
+    @Test
+    void devantures() throws IOException
+    {
+        final List<String> lines = new ArrayList<>();
+        final List<String> problems = new ArrayList<>();
+        final Set<String> done = new HashSet<>();
+        for (final Part part : SCENE.parts)
+        {
+            final List<int[]> signs = new ArrayList<>();
+            final List<String> trades = new ArrayList<>();
+            part.canvas().forEach((x, y, z, state) -> {
+                if (Devanture.isSign(state))
+                {
+                    signs.add(new int[] {x, y, z, Devanture.facingOf(state).get3DDataValue()});
+                    trades.add(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath());
+                }
+            });
+            for (int i = 0; i < signs.size(); i++)
+            {
+                final int[] sg = signs.get(i);
+                final Direction out = Direction.from3DDataValue(sg[3]);
+                final double tx = sg[0] + .5;
+                final double ty = sg[1] + .8;
+                final double tz = sg[2] + .5;
+                Pose best = null;
+                double bestScore = -1e9;
+                for (double d = 5; d <= 16; d += 1)
+                {
+                    for (double side = -6; side <= 6; side += 2)
+                    {
+                        final double ex = tx + out.getStepX() * d + out.getClockWise().getStepX() * side;
+                        final double ez = tz + out.getStepZ() * d + out.getClockWise().getStepZ() * side;
+                        int floor = Integer.MIN_VALUE;
+                        for (int y = sg[1] + 1; y >= sg[1] - 14; y--)
+                        {
+                            if (SCENE.solid((int) Math.floor(ex), y - 1, (int) Math.floor(ez)) && !SCENE.solid((int) Math.floor(ex), y, (int) Math.floor(ez))
+                              && !SCENE.solid((int) Math.floor(ex), y + 1, (int) Math.floor(ez)))
+                            {
+                                floor = y;
+                                break;
+                            }
+                        }
+                        if (floor == Integer.MIN_VALUE)
+                        {
+                            continue;
+                        }
+                        final double ey = floor + EYE;
+                        if (!SCENE.roomyEye(ex, ey, ez) || !SCENE.sees(ex, ey, ez, tx, ty, tz, 1.5))
+                        {
+                            continue;
+                        }
+                        final double pitch = pitchTo(ex, ey, ez, tx, ty, tz);
+                        final double score = -Math.abs(d - 9) * 0.5 - Math.abs(side) * 0.3;
+                        if (pitch > -45 && pitch < 15 && score > bestScore)
+                        {
+                            bestScore = score;
+                            best = new Pose("92_devanture_" + trades.get(i).substring("devanture_".length()), ex, ey, ez, yawTo(ex, ez, tx, tz), pitch, tx, ty, tz, false);
+                        }
+                    }
+                }
+                if (best == null)
+                {
+                    problems.add(part.job().name() + " " + trades.get(i) + " : aucune vue de la rue");
+                }
+                else if (done.add(best.name()))
+                {
+                    lines.add(best.line());
+                }
+            }
+        }
+        Files.writeString(new File(CiteShots.folder("devantures"), "poses-devantures.txt").toPath(), String.join("\n", lines) + "\n", StandardCharsets.UTF_8);
+        assertTrue(problems.isEmpty(), String.join("\n", problems));
+        assertTrue(lines.size() >= 13, "Il manque des devantures : " + lines.size());
+    }
 }
