@@ -330,7 +330,7 @@ public final class Rempart
             {
                 continue;
             }
-            final double spacing = 68;
+            final double spacing = 52;
             final int count = Math.max(1, (int) Math.round(c.seg.length / spacing));
             for (int k = 0; k < count; k++)
             {

@@ -18,7 +18,7 @@ import java.util.List;
 public final class CiteWalls
 {
     private static final int OUTER_THICKNESS = 6;
-    private static final int INNER_THICKNESS = 4;
+    private static final int INNER_THICKNESS = 6;
     private static final int INNER_HEIGHT    = 13;
     private static final int WINDOW          = 12;
     private static final int TOWER_EXTRA     = 5;

@@ -329,26 +329,30 @@ public final class Tour
     {
         final int rad = t.r();
         final int inner = rad - th;
-        // Lantern from the ceiling, a few barrels and a bench against the wall
+        // Lantern from the ceiling
         Brush.hangingLantern(c, t.x(), deck - 1, t.z());
         c.set(t.x(), deck - 2, t.z(), AIR);
+        if (inner < 3)
+        {
+            return;
+        }
+        // Everything stands on the countryside side of the room, away from the way the wall walk takes through it
+        final Direction o = t.out();
+        final Direction across = o.getClockWise();
+        final int ox = t.x() + o.getStepX() * (inner - 1);
+        final int oz = t.z() + o.getStepZ() * (inner - 1);
+        for (int y = f + 1; y <= deck; y++)
+        {
+            c.set(ox, y, oz, Blocks.LADDER.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, o.getOpposite()));
+        }
         if (inner >= 4)
         {
-            c.set(t.x() + inner - 1, f + 1, t.z(), Blocks.BARREL.defaultBlockState());
-            c.set(t.x() + inner - 1, f + 2, t.z(), Blocks.BARREL.defaultBlockState());
-            c.set(t.x() + inner - 2, f + 1, t.z() + 1, Blocks.BARREL.defaultBlockState());
-            c.set(t.x() - inner + 1, f + 1, t.z() + 1, BANC.facing(Direction.EAST));
-            c.set(t.x() - inner + 1, f + 1, t.z() - 1, BANC.facing(Direction.EAST));
-            // A ladder up to the roof hatch on the south side
-            int k = inner;
-            while (Math.hypot(0, k) > inner)
+            for (final int side : new int[] {-2, 2})
             {
-                k--;
+                c.set(ox + across.getStepX() * side, f + 1, oz + across.getStepZ() * side, Blocks.BARREL.defaultBlockState());
             }
-            for (int y = f + 1; y <= deck; y++)
-            {
-                c.set(t.x(), y, t.z() + k, Blocks.LADDER.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.NORTH));
-            }
+            c.set(ox + across.getStepX() * 2, f + 2, oz + across.getStepZ() * 2, Blocks.BARREL.defaultBlockState());
+            c.set(ox - across.getStepX() * 3, f + 1, oz - across.getStepZ() * 3, BANC.facing(o.getOpposite()));
         }
     }
 

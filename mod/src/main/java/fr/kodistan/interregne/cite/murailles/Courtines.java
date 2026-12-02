@@ -15,6 +15,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.Half;
 
+import java.util.List;
 import java.util.function.BiPredicate;
 
 /**
@@ -42,6 +43,7 @@ public final class Courtines
     public static void draw(final Canvas c, final Rempart r, final Cote w, final BiPredicate<Integer, Integer> keep)
     {
         final Feature[] features = features(r, w);
+        final List<Escaliers.Run> runs = Escaliers.runs(r, w);
         final double reach = w.thickness / 2.0 + (w.outer ? 6 : 3);
         final double[] a = w.seg.a;
         final double[] b = w.seg.b;
@@ -64,14 +66,13 @@ public final class Courtines
                 {
                     continue;
                 }
-                column(c, r, w, features, x, z, s, d, seed);
+                column(c, r, w, features, runs, x, z, s, d, seed);
             }
         }
         if (w.outer)
         {
             turrets(c, r, w, features, keep);
         }
-        stairs(c, r, w, features, keep, seed);
     }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -92,7 +93,8 @@ public final class Courtines
                 }
                 continue;
             }
-            if (Math.floorMod(s + 31 * w.index, 260) >= 150 && Math.floorMod(s + 31 * w.index, 260) < 176)
+            final boolean straight = Math.abs(w.tx) < 0.05 || Math.abs(w.tz) < 0.05;
+            if (straight && Math.floorMod(s + 31 * w.index, 260) >= 150 && Math.floorMod(s + 31 * w.index, 260) < 176)
             {
                 f[s] = Feature.HOURD;
             }
@@ -164,7 +166,7 @@ public final class Courtines
     // ---------------------------------------------------------------------------------------------------------------
     // One column of wall
 
-    private static void column(final Canvas c, final Rempart r, final Cote w, final Feature[] features, final int x, final int z, final double s, final double d,
+    private static void column(final Canvas c, final Rempart r, final Cote w, final Feature[] features, final List<Escaliers.Run> runs, final int x, final int z, final double s, final double d,
       final long seed)
     {
         final int t = w.thickness;
@@ -178,7 +180,7 @@ public final class Courtines
 
         if (k >= 0 && k < t)
         {
-            body(c, r, w, f, o, x, z, s, k, g, walk, out, seed);
+            body(c, r, w, f, o, runs, x, z, s, k, g, walk, out, seed);
         }
         else if (k >= t)
         {
@@ -186,11 +188,11 @@ public final class Courtines
         }
         else if (k >= -3 && k < 0)
         {
-            foot(c, w, f, o, x, z, k, g, out, seed);
+            foot(c, w, f, o, Escaliers.entrance(runs, s), x, z, k, g, out, seed);
         }
     }
 
-    private static void body(final Canvas c, final Rempart r, final Cote w, final Feature f, final Opening o, final int x, final int z, final double s, final int k,
+    private static void body(final Canvas c, final Rempart r, final Cote w, final Feature f, final Opening o, final List<Escaliers.Run> runs, final int x, final int z, final double s, final int k,
       final int g, final int walk, final Direction out, final long seed)
     {
         final int t = w.thickness;
@@ -261,6 +263,8 @@ public final class Courtines
         {
             passageDressing(c, w, o, x, z, s, k, g, arch);
         }
+        final Escaliers.Run run = Escaliers.at(runs, s);
+        final boolean stair = run != null && arch <= 0 && Escaliers.carve(c, w, run, x, z, s, k, walk);
         // Parapets
         final boolean wallPoint = !(arch > 0);
         if (!wallPoint)
@@ -281,7 +285,10 @@ public final class Courtines
             else
             {
                 clearAbove(c, x, z, walk, 3);
-                lane(c, r, w, x, z, s, k, walk, f);
+                if (!stair)
+                {
+                    lane(c, r, w, x, z, s, k, walk, f);
+                }
             }
         }
         else
@@ -299,7 +306,10 @@ public final class Courtines
             else
             {
                 clearAbove(c, x, z, walk, 3);
-                lane(c, r, w, x, z, s, k, walk, f);
+                if (!stair)
+                {
+                    lane(c, r, w, x, z, s, k, walk, f);
+                }
             }
         }
     }
@@ -387,6 +397,16 @@ public final class Courtines
     private static void outerParapet(final Canvas c, final Cote w, final Feature f, final int x, final int z, final double s, final int walk, final Direction side,
       final long seed)
     {
+        if (f == Feature.HOURD && w.outer)
+        {
+            // Behind a hoarding the parapet is its back wall: timber above the stone, a doorway every few blocks
+            final boolean door = Math.floorMod((int) Math.floor(s), 6) < 2;
+            c.set(x, walk + 1, z, door ? AIR : Pierre.face(seed, x, walk + 1, z, 12));
+            c.set(x, walk + 2, z, door ? AIR : Blocks.DARK_OAK_PLANKS.defaultBlockState());
+            c.set(x, walk + 3, z, Blocks.DARK_OAK_PLANKS.defaultBlockState());
+            c.set(x, walk + 4, z, Blocks.DARK_OAK_PLANKS.defaultBlockState());
+            return;
+        }
         c.set(x, walk + 1, z, Pierre.face(seed, x, walk + 1, z, 12));
         if (Math.floorMod((int) Math.floor(s), 2) == 0)
         {
@@ -502,7 +522,10 @@ public final class Courtines
         // Banner under the walk, now and then, hung on the face
         if (f == Feature.NONE && depth == 0 && Math.floorMod((int) Math.floor(s), 30) == 15)
         {
-            c.set(x, walk - 4, z, Pierre.BANNIERE.facing(out));
+            if (!c.isAir(x - out.getStepX(), walk - 4, z - out.getStepZ()))
+            {
+                c.set(x, walk - 4, z, Pierre.BANNIERE.facing(out));
+            }
         }
     }
 
@@ -518,7 +541,7 @@ public final class Courtines
         final int len = 3 + (int) (Brush.noise(seed + 13, (int) Math.floor(s), 0, 0) * 6);
         for (int y = from; y > from - len && y > g + 4; y--)
         {
-            if (c.isAir(x, y, z))
+            if (c.isAir(x, y, z) && !c.isAir(x + toWall.getStepX(), y, z + toWall.getStepZ()))
             {
                 c.set(x, y, z, Pierre.vine(toWall));
             }
@@ -552,10 +575,10 @@ public final class Courtines
     }
 
     /** The city side of the wall: one step at its foot, then a bed of flowers along it. */
-    private static void foot(final Canvas c, final Cote w, final Feature f, final Opening o, final int x, final int z, final int k, final int g, final Direction toWall,
+    private static void foot(final Canvas c, final Cote w, final Feature f, final Opening o, final boolean door, final int x, final int z, final int k, final int g, final Direction toWall,
       final long seed)
     {
-        if (o != null || f == Feature.GATE)
+        if (o != null || f == Feature.GATE || door)
         {
             return;
         }
@@ -727,181 +750,5 @@ public final class Courtines
         final int peak = Brush.cone(c, cx, cz, radius, walk + 4, 1.4, roof);
         Tour.cap(c, cx, cz, radius, walk + 4, peak, roof);
         c.set(cx, peak, cz, Pierre.GIROUETTE.get());
-    }
-
-    // ---------------------------------------------------------------------------------------------------------------
-    // Flights of stairs from the city up to the walk
-
-    private static void stairs(final Canvas c, final Rempart r, final Cote w, final Feature[] features, final BiPredicate<Integer, Integer> keep, final long seed)
-    {
-        final CitePlan plan = r.plan;
-        final double step = w.outer ? 120 : 90;
-        final int count = Math.max(1, (int) Math.floor(w.seg.length / step));
-        for (int i = 0; i < count; i++)
-        {
-            final double centre = w.seg.length * (i + 0.5) / count;
-            // Look a little either way for a spot where the flight has room
-            for (final double shift : new double[] {0, 7, -7, 14, -14, 21, -21})
-            {
-                final double s = centre + shift;
-                if (s < 12 || s > w.seg.length - 12)
-                {
-                    continue;
-                }
-                if (flight(c, r, w, plan, features, s, keep))
-                {
-                    break;
-                }
-            }
-        }
-    }
-
-    private static boolean flight(final Canvas c, final Rempart r, final Cote w, final CitePlan plan, final Feature[] features, final double s, final BiPredicate<Integer, Integer> keep)
-    {
-        if (features[(int) Math.round(s)] != Feature.NONE && features[(int) Math.round(s)] != Feature.BUTTRESS)
-        {
-            return false;
-        }
-        final double half = w.thickness / 2.0;
-        final double[] p = w.at(s, -half - 0.5);
-        // The flight climbs toward the wall: the cardinal direction closest to the outward normal
-        final Direction climb = w.out();
-        final int ex = (int) Math.floor(p[0]);
-        final int ez = (int) Math.floor(p[1]);
-        final int walk = w.walkAt(s);
-        final int g0 = r.ground.applyAsInt(ex - climb.getStepX() * 8, ez - climb.getStepZ() * 8);
-        final int steps = walk - Math.max(g0, r.ground.applyAsInt(ex, ez));
-        if (steps < 4 || steps > 26)
-        {
-            return false;
-        }
-        final int sx = ex - climb.getStepX() * (steps - 1);
-        final int sz = ez - climb.getStepZ() * (steps - 1);
-        final int[] ground = new int[steps];
-        for (int i = 0; i < steps; i++)
-        {
-            final int x = sx + climb.getStepX() * i;
-            final int z = sz + climb.getStepZ() * i;
-            if (keep != null && !keep.test(x, z))
-            {
-                return false;
-            }
-            // Room for it: not on a road, not in a plot, not in the foot of a tower
-            for (int side = -1; side <= 1; side++)
-            {
-                final int lx = x + climb.getStepZ() * side;
-                final int lz = z + climb.getStepX() * side;
-                if (blocked(plan, r, lx, lz))
-                {
-                    return false;
-                }
-            }
-            ground[i] = r.ground.applyAsInt(x, z);
-            final int h = ground[i] - (walk - steps + 1 + i);
-            if (h > 0 || h < -3)
-            {
-                // The ground must stay under the flight, not too far below it
-                if (h > 0)
-                {
-                    return false;
-                }
-            }
-        }
-        final Direction left = climb.getClockWise();
-        final int[][] lanterns = new int[steps * 2 + 2][];
-        int n = 0;
-        for (int i = 0; i < steps; i++)
-        {
-            final int x = sx + climb.getStepX() * i;
-            final int z = sz + climb.getStepZ() * i;
-            final int y = walk - steps + 1 + i;
-            for (int side = -1; side <= 1; side++)
-            {
-                final int px = x + left.getStepX() * side;
-                final int pz = z + left.getStepZ() * side;
-                final int gs = r.ground.applyAsInt(px, pz);
-                for (int yy = gs - 1; yy < y; yy++)
-                {
-                    c.set(px, yy, pz, Pierre.face(31, px, yy, pz, yy - gs));
-                }
-                c.set(px, y, pz, Blocks.STONE_BRICK_STAIRS.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, climb));
-                for (int h = 1; h <= 3; h++)
-                {
-                    c.set(px, y + h, pz, AIR);
-                }
-            }
-            // Low walls on both sides of the flight, a lantern at the foot and at the head
-            for (final int side : new int[] {-2, 2})
-            {
-                final int px = x + left.getStepX() * side;
-                final int pz = z + left.getStepZ() * side;
-                final int gs = r.ground.applyAsInt(px, pz);
-                for (int yy = gs - 1; yy < y; yy++)
-                {
-                    c.set(px, yy, pz, Pierre.face(31, px, yy, pz, yy - gs));
-                }
-                c.set(px, y, pz, Pierre.face(31, px, y, pz, y - ground[i]));
-                c.set(px, y + 1, pz, Blocks.STONE_BRICK_WALL.defaultBlockState());
-                if (i == 0 || i == steps - 1 || (i % 6 == 0))
-                {
-                    c.set(px, y + 2, pz, Blocks.STONE_BRICK_WALL.defaultBlockState());
-                    lanterns[n++] = new int[] {px, y + 3, pz};
-                }
-                else
-                {
-                    c.set(px, y + 2, pz, AIR);
-                }
-            }
-        }
-        // The door in the parapet where the flight lands: open the wall of the city side over its width
-        for (int side = -2; side <= 2; side++)
-        {
-            for (int j = 0; j < 3; j++)
-            {
-                final int x = ex + climb.getStepX() * j + left.getStepX() * side;
-                final int z = ez + climb.getStepZ() * j + left.getStepZ() * side;
-                final double dd = w.d(x + 0.5, z + 0.5);
-                if (dd < -half + 1.0)
-                {
-                    for (int y = walk + 1; y <= walk + 3; y++)
-                    {
-                        c.set(x, y, z, AIR);
-                    }
-                    if (Math.abs(side) <= 1)
-                    {
-                        c.set(x, walk, z, Blocks.STONE_BRICKS.defaultBlockState());
-                    }
-                }
-            }
-        }
-        // Lanterns last, and only on a post that is still there
-        for (int i = 0; i < n; i++)
-        {
-            final int[] l = lanterns[i];
-            if (c.get(l[0], l[1] - 1, l[2]).getBlock() == Blocks.STONE_BRICK_WALL)
-            {
-                c.set(l[0], l[1], l[2], Blocks.LANTERN.defaultBlockState());
-            }
-        }
-        return true;
-    }
-
-    private static boolean blocked(final CitePlan plan, final Rempart r, final int x, final int z)
-    {
-        for (final Line road : plan.roads)
-        {
-            if (Geo.distToPolyline(road.points(), false, x + 0.5, z + 0.5) < road.width() / 2 + 2)
-            {
-                return true;
-            }
-        }
-        for (final Element e : plan.elements)
-        {
-            if (!e.kind().equals("terrain") && e.shape().outside(x + 0.5, z + 0.5) < 2 && !e.kind().equals("porte"))
-            {
-                return true;
-            }
-        }
-        return r.roundAt(x, z, 3) != null;
     }
 }

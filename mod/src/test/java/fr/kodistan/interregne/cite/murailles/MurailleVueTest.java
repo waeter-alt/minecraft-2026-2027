@@ -76,6 +76,14 @@ class MurailleVueTest
     @Test
     void coupes()
     {
+        final File dirP = CiteShots.folder("murailles");
+        final MemoryCanvas porte = build("porte_sud/porte_principale_et_barbacane_pont");
+        coupe(porte, dirP, "coupe-porte-x", true, new int[] {146, 153, 158}, -21, 20, 12);
+        coupe(porte, dirP, "coupe-porte-z", false, new int[] {0, 9}, 138, 245, 9);
+        final MemoryCanvas eastC = build("courtine_1");
+        coupe(eastC, dirP, "coupe-est-lane", false, new int[] {243, 244}, -140, -55, 12);
+        final MemoryCanvas pontC = build("pont_levis/pont_de_la_porte");
+        coupe(pontC, dirP, "coupe-pont-z", false, new int[] {0, 7}, 246, 329, 9);
         final File dir = CiteShots.folder("murailles");
         final MemoryCanvas east = build("courtine_1");
         // East wall (x = 245): profile across it at several z, each seen from the south, countryside on the right
