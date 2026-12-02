@@ -1,0 +1,109 @@
+{
+  "nom": "Maître archer",
+  "offres": [
+    {
+      "objet": "minecraft:bow",
+      "composants": {
+        "minecraft:custom_name": "\"Arc d'entraînement\""
+      },
+      "prix": 60
+    },
+    {
+      "objet": "minecraft:bow",
+      "prix": 90
+    },
+    {
+      "objet": "minecraft:crossbow",
+      "prix": 130
+    },
+    {
+      "objet": "minecraft:arrow",
+      "quantite": 32,
+      "prix": 40
+    },
+    {
+      "objet": "minecraft:arrow",
+      "quantite": 16,
+      "composants": {
+        "minecraft:custom_name": "\"Flèches de concours\""
+      },
+      "prix": 28
+    },
+    {
+      "objet": "minecraft:flint",
+      "quantite": 16,
+      "prix": 16
+    },
+    {
+      "objet": "minecraft:feather",
+      "quantite": 16,
+      "prix": 16
+    },
+    {
+      "objet": "minecraft:stick",
+      "quantite": 16,
+      "prix": 8
+    },
+    {
+      "objet": "minecraft:fletching_table",
+      "prix": 40
+    },
+    {
+      "objet": "minecraft:target",
+      "quantite": 4,
+      "prix": 24
+    },
+    {
+      "objet": "interregne:cible_tir",
+      "prix": 80
+    },
+    {
+      "objet": "interregne:enseigne_cible",
+      "prix": 60
+    },
+    {
+      "objet": "archers:composite_longbow",
+      "prix": 280,
+      "facultatif": true
+    },
+    {
+      "objet": "archers:mechanic_shortbow",
+      "prix": 260,
+      "facultatif": true
+    },
+    {
+      "objet": "archers:royal_longbow",
+      "prix": 600,
+      "stock": 2,
+      "reappro_minutes": 90,
+      "facultatif": true
+    },
+    {
+      "objet": "archers:rapid_crossbow",
+      "prix": 320,
+      "facultatif": true
+    },
+    {
+      "objet": "archers:heavy_crossbow",
+      "prix": 340,
+      "facultatif": true
+    }
+  ],
+  "rachat": [
+    {
+      "objet": "minecraft:feather",
+      "quantite": 16,
+      "prix": 10
+    },
+    {
+      "objet": "minecraft:flint",
+      "quantite": 8,
+      "prix": 8
+    },
+    {
+      "objet": "minecraft:string",
+      "quantite": 8,
+      "prix": 8
+    }
+  ]
+}

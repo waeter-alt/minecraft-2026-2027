@@ -1,0 +1,212 @@
+{
+  "nom": "Armurier",
+  "offres": [
+    {
+      "objet": "minecraft:iron_sword",
+      "prix": 120
+    },
+    {
+      "objet": "minecraft:iron_axe",
+      "prix": 100
+    },
+    {
+      "objet": "minecraft:shield",
+      "prix": 150
+    },
+    {
+      "objet": "minecraft:shield",
+      "composants": {
+        "minecraft:custom_name": "\"Écu de la garde\""
+      },
+      "prix": 300
+    },
+    {
+      "objet": "minecraft:bow",
+      "prix": 90
+    },
+    {
+      "objet": "minecraft:crossbow",
+      "prix": 130
+    },
+    {
+      "objet": "minecraft:arrow",
+      "quantite": 32,
+      "prix": 40
+    },
+    {
+      "objet": "minecraft:leather_helmet",
+      "prix": 40
+    },
+    {
+      "objet": "minecraft:leather_chestplate",
+      "prix": 70
+    },
+    {
+      "objet": "minecraft:leather_leggings",
+      "prix": 60
+    },
+    {
+      "objet": "minecraft:leather_boots",
+      "prix": 35
+    },
+    {
+      "objet": "minecraft:iron_helmet",
+      "prix": 100
+    },
+    {
+      "objet": "minecraft:iron_chestplate",
+      "prix": 160
+    },
+    {
+      "objet": "minecraft:iron_leggings",
+      "prix": 140
+    },
+    {
+      "objet": "minecraft:iron_boots",
+      "prix": 80
+    },
+    {
+      "objet": "minecraft:diamond_sword",
+      "prix": 480,
+      "stock": 6,
+      "reappro_minutes": 30
+    },
+    {
+      "objet": "minecraft:diamond_helmet",
+      "prix": 400,
+      "stock": 3,
+      "reappro_minutes": 60
+    },
+    {
+      "objet": "minecraft:diamond_chestplate",
+      "prix": 640,
+      "stock": 3,
+      "reappro_minutes": 60
+    },
+    {
+      "objet": "minecraft:diamond_leggings",
+      "prix": 560,
+      "stock": 3,
+      "reappro_minutes": 60
+    },
+    {
+      "objet": "minecraft:diamond_boots",
+      "prix": 320,
+      "stock": 3,
+      "reappro_minutes": 60
+    },
+    {
+      "objet": "paladins:iron_claymore",
+      "prix": 240,
+      "facultatif": true
+    },
+    {
+      "objet": "paladins:iron_great_hammer",
+      "prix": 260,
+      "facultatif": true
+    },
+    {
+      "objet": "paladins:iron_mace",
+      "prix": 210,
+      "facultatif": true
+    },
+    {
+      "objet": "paladins:diamond_claymore",
+      "prix": 640,
+      "stock": 3,
+      "reappro_minutes": 60,
+      "facultatif": true
+    },
+    {
+      "objet": "paladins:diamond_mace",
+      "prix": 600,
+      "stock": 3,
+      "reappro_minutes": 60,
+      "facultatif": true
+    },
+    {
+      "objet": "paladins:iron_kite_shield",
+      "prix": 190,
+      "facultatif": true
+    },
+    {
+      "objet": "paladins:diamond_kite_shield",
+      "prix": 460,
+      "stock": 3,
+      "reappro_minutes": 60,
+      "facultatif": true
+    },
+    {
+      "objet": "archers:composite_longbow",
+      "prix": 280,
+      "facultatif": true
+    },
+    {
+      "objet": "archers:mechanic_shortbow",
+      "prix": 260,
+      "facultatif": true
+    },
+    {
+      "objet": "archers:rapid_crossbow",
+      "prix": 320,
+      "facultatif": true
+    },
+    {
+      "objet": "archers:heavy_crossbow",
+      "prix": 340,
+      "facultatif": true
+    },
+    {
+      "objet": "archers:iron_spear",
+      "prix": 200,
+      "facultatif": true
+    },
+    {
+      "objet": "archers:diamond_spear",
+      "prix": 600,
+      "stock": 3,
+      "reappro_minutes": 60,
+      "facultatif": true
+    },
+    {
+      "objet": "interregne:mannequin_armure",
+      "prix": 180
+    },
+    {
+      "objet": "interregne:cible_tir",
+      "prix": 80
+    }
+  ],
+  "rachat": [
+    {
+      "objet": "minecraft:iron_ingot",
+      "quantite": 8,
+      "prix": 20
+    },
+    {
+      "objet": "minecraft:gold_ingot",
+      "quantite": 4,
+      "prix": 24
+    },
+    {
+      "objet": "minecraft:leather",
+      "quantite": 8,
+      "prix": 16
+    },
+    {
+      "objet": "minecraft:string",
+      "quantite": 8,
+      "prix": 8
+    },
+    {
+      "objet": "minecraft:feather",
+      "quantite": 16,
+      "prix": 10
+    },
+    {
+      "objet": "minecraft:flint",
+      "quantite": 8,
+      "prix": 8
+    }
+  ]
+}

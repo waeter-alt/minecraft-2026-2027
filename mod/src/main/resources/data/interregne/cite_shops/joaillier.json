@@ -1,0 +1,130 @@
+{
+  "nom": "Joaillier",
+  "offres": [
+    {
+      "objet": "jewelry:gold_ring",
+      "prix": 200,
+      "facultatif": true
+    },
+    {
+      "objet": "jewelry:ruby_ring",
+      "prix": 450,
+      "facultatif": true
+    },
+    {
+      "objet": "jewelry:sapphire_ring",
+      "prix": 450,
+      "facultatif": true
+    },
+    {
+      "objet": "jewelry:jade_ring",
+      "prix": 450,
+      "facultatif": true
+    },
+    {
+      "objet": "jewelry:citrine_necklace",
+      "prix": 520,
+      "facultatif": true
+    },
+    {
+      "objet": "jewelry:sapphire_necklace",
+      "prix": 560,
+      "facultatif": true
+    },
+    {
+      "objet": "jewelry:diamond_necklace",
+      "prix": 900,
+      "stock": 3,
+      "reappro_minutes": 60,
+      "facultatif": true
+    },
+    {
+      "objet": "jewelry:netherite_sapphire_ring",
+      "prix": 1400,
+      "stock": 2,
+      "reappro_minutes": 120,
+      "facultatif": true
+    },
+    {
+      "objet": "jewelry:netherite_citrine_necklace",
+      "prix": 1600,
+      "stock": 2,
+      "reappro_minutes": 120,
+      "facultatif": true
+    },
+    {
+      "objet": "minecraft:diamond",
+      "prix": 130
+    },
+    {
+      "objet": "minecraft:emerald",
+      "prix": 70
+    },
+    {
+      "objet": "minecraft:gold_ingot",
+      "quantite": 4,
+      "prix": 40
+    },
+    {
+      "objet": "minecraft:lapis_lazuli",
+      "quantite": 16,
+      "prix": 48
+    },
+    {
+      "objet": "minecraft:quartz",
+      "quantite": 8,
+      "prix": 32
+    },
+    {
+      "objet": "minecraft:amethyst_shard",
+      "quantite": 8,
+      "prix": 40
+    },
+    {
+      "objet": "minecraft:amethyst_block",
+      "prix": 120
+    },
+    {
+      "objet": "minecraft:spyglass",
+      "prix": 90
+    },
+    {
+      "objet": "interregne:gemme_geante",
+      "prix": 250
+    },
+    {
+      "objet": "interregne:enseigne_gemme",
+      "prix": 60
+    }
+  ],
+  "rachat": [
+    {
+      "objet": "minecraft:diamond",
+      "prix": 80
+    },
+    {
+      "objet": "minecraft:emerald",
+      "prix": 40
+    },
+    {
+      "objet": "minecraft:lapis_lazuli",
+      "quantite": 8,
+      "prix": 20
+    },
+    {
+      "objet": "minecraft:quartz",
+      "quantite": 8,
+      "prix": 16
+    },
+    {
+      "objet": "minecraft:amethyst_shard",
+      "quantite": 8,
+      "prix": 16
+    },
+    {
+      "objet": "minecraft:gold_ingot",
+      "quantite": 4,
+      "prix": 60
+    }
+  ]
+}
