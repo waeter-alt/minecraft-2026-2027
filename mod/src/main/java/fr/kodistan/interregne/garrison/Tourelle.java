@@ -31,6 +31,9 @@ public final class Tourelle
     /** From this level the arrows are on fire: the target burns for 5 s (vanilla's flaming arrow), never the blocks. */
     public static final int NIVEAU_FLAMME = 5;
 
+    /** A column of the plan this many blocks above the hut is part of a tower; lower parts (walls, roofs) are not shot from. */
+    public static final int HAUTEUR_MIN_TOUR = 3;
+
     /** How often the server looks at the turrets, in ticks; no turret does anything between two passes. */
     public static final int PAS_TICKS = 5;
     /** A turret that found nobody looks again after this many ticks. */

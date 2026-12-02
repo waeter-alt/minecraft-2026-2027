@@ -1694,10 +1694,12 @@ public final class WarAssaults
             return;
         }
         final Entity killer = event.getSource().getEntity();
+        // A turret's arrow has no owner: its kills (and the burns its flaming arrows light) are the garrison's all the same
+        final boolean turret = fr.kodistan.interregne.garrison.TourelleTirs.tueeParTourelle(troop, event.getSource(), assault.defender.getID());
         InterregneMod.LOGGER.info("[war] troupe {} tombée : {} ({})", troop.getId(), event.getSource().getMsgId(),
-          killer == null ? "?" : killer.getName().getString());
+          turret ? "tourelle" : killer == null ? "?" : killer.getName().getString());
         assault.troopsDead++;
-        if (killer instanceof AbstractEntityCitizen citizen && isGuardOf(assault.defender, citizen))
+        if (turret || killer instanceof AbstractEntityCitizen citizen && isGuardOf(assault.defender, citizen))
         {
             assault.guardKills++;
         }
@@ -1899,6 +1901,26 @@ public final class WarAssaults
         }
         final String wallNote = wallDamaged ? " et la muraille" : "";
         player.sendSystemMessage(Component.literal("§6Reconstruction lancée§r : " + targets.size() + " bâtiment(s)" + wallNote + "."));
+    }
+
+    /** Whether the building with this hut was brought down by an assault and not rebuilt yet (it keeps its level). */
+    public static boolean isRuined(final ServerLevel level, final BlockPos hut)
+    {
+        return WarRuinsData.get(level).isRuined(hut);
+    }
+
+    /** Dev only: marks a building a ruin as an assault leaves it (its level kept), without sweeping its blocks. */
+    public static void debugMarkRuined(final ServerLevel level, final BlockPos hut)
+    {
+        WarRuinsData.get(level).markRuined(hut);
+    }
+
+    /** Troops killed by the defender's guards and turrets, and troops dead, in the running assault: {kills, dead}, or null. */
+    @Nullable
+    public static int[] garrisonKills(final IColony defender)
+    {
+        final Assault assault = BY_DEFENDER.get(defender.getID());
+        return assault == null ? null : new int[] {assault.guardKills, assault.troopsDead};
     }
 
     public static boolean hasAssault(final IColony defender)

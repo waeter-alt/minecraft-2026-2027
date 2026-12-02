@@ -49,12 +49,11 @@ Toutes les commandes se lancent depuis `mod/`, en **Git Bash** (pas PowerShell).
 ## 2. GameTests : la logique serveur
 
 ```bash
-rm -rf run/world
 ./gradlew runGameTestServer > run/gametest.log 2>&1
-grep -a -E "GAME TESTS COMPLETE|tests failed|failed at" run/gametest.log
+grep -a -E "required tests passed|tests failed|failed at" run/gametest.log
 ```
 
-- `rm -rf run/world` d'abord : le serveur de test **garde son monde** d'un lancement à l'autre, et des tests qui réutilisent les mêmes numéros de colonie (`ImperialTradeTests`) échouent au second lancement à cause des trésors restés du premier.
+- Le serveur de GameTests tourne dans `run/gametest/` et **repart d'un monde neuf à chaque lancement** : `runGameTestServer` efface `run/gametest/world` avant de démarrer (des tests qui réutilisent les mêmes numéros de colonie, comme `ImperialTradeTests`, échouaient au second lancement sur un monde gardé). Il ne touche jamais `run/server` ni `run/client/saves`.
 - Tests dans `dev/gametest/EconomyTests`, structure vide `data/interregne/structure/empty.nbt`.
 - Il n'y a **aucune colonie** sur ce serveur : pour tout ce qui en demande une, utilise un scénario (section 4), ou une colonie de remplacement (un `Proxy` d'`IColony` qui ne connaît que son numéro, sa dimension, son nom et son centre, voir `ImperialTradeTests`).
 - Une vraie route se trace et se construit en GameTest : `RouteButtonTests` (« Tracer la route » entre deux alliés, et route impériale vers le Marché posé sur un monde neuf). Le monde de test est un vide où chaque test est enfermé dans des barrières : le test pose son propre sol de pierre et retire ses barrières, sinon l'étude ne trouve aucun tracé. Chacun a son `batch` pour tourner seul.
@@ -136,7 +135,22 @@ Pour tout ce qui a besoin d'une vraie colonie. Le jeu tourne aussi vite que la m
 
    (`24000` ticks = un jour Minecraft ; `every` = intervalle entre deux lignes de mesures.)
 
-   Scénarios disponibles : `restaurant`, `restaurant-healthy`, `intendance`, `apiary`, `production`, `war`, `war-archers`, `wall-spawn`, `mur-route` (route posée, muraille tracée dessus puis construite, route tracée ensuite vers la colonie murée ; `ticks=24000`, `every=2000`, tourne aussi sur `runServer` sans joueur).
+   Scénarios disponibles : `restaurant`, `restaurant-healthy`, `intendance`, `apiary`, `production`, `war`, `war-archers`, `wall-spawn`, `mur-route` (route posée, muraille tracée dessus puis construite, route tracée ensuite vers la colonie murée ; `ticks=24000`, `every=2000`, tourne aussi sur `runServer` sans joueur), `tourelles` (voir plus bas).
+
+   `stop=true` (optionnel) : sur `runServer`, le serveur s'arrête tout seul une fois `done.txt` écrit.
+
+   **Tourelles sur `runServer`, sans client** (tour de garde niveau 3 et caserne niveau 5 construites par un vrai chantier, sommeil sans joueur, `gardeRequise`, tirs sur des husks, plafonds de flèches, flèches enflammées, vrai assaut, attribution des morts à la garnison, tour en ruine) :
+
+   ```bash
+   rm -rf run/server/world
+   cp -r run/client/saves/SandboxV2 run/server/world
+   rm -f run/server/world/session.lock
+   mkdir -p run/server/scenario
+   echo eula=true > run/server/eula.txt
+   printf 'scenario=tourelles\nticks=16000\nevery=2000\nstop=true\n' > run/server/scenario/request.properties
+   ./gradlew runServer --console=plain -q
+   cat run/server/scenario/done.txt
+   ```
 
 3. Pour que le client ouvre le monde tout seul, écris aussi `run/client/uishot/request.properties` :
 
