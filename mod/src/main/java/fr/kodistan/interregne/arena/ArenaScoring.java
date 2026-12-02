@@ -16,6 +16,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
 import java.util.Map;
@@ -32,7 +33,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class ArenaScoring
 {
     /** What moved last: a position or a look that changes is activity, a teleport is not (see {@link #rebase}). */
-    private record Seen(Vec3 pos, float yaw, float pitch)
+    record Seen(Vec3 pos, float yaw, float pitch)
     {
     }
 
@@ -40,6 +41,10 @@ public final class ArenaScoring
     private static final Map<UUID, Seen> SEEN = new ConcurrentHashMap<>();
     private static final double MOVED_SQR = 0.01 * 0.01;
     private static final float TURNED = 1.0f;
+    /** Knockback goes on well after the hurt animation: a move this soon after a hit is the hit's, not the player's. */
+    private static final int KNOCKBACK_TICKS = 20;
+    private static final Map<UUID, Integer> HURT_UNTIL = new ConcurrentHashMap<>();
+    private static boolean warnedShared;
 
     private ArenaScoring()
     {
@@ -70,6 +75,8 @@ public final class ArenaScoring
     {
         SCORE.clear();
         SEEN.clear();
+        HURT_UNTIL.clear();
+        warnedShared = false;
     }
 
     /** A blow given counts as activity. */
@@ -167,14 +174,65 @@ public final class ArenaScoring
     static boolean sameAddress(final ServerPlayer one, final ServerPlayer other)
     {
         final String a = address(one);
-        return a != null && Objects.equals(a, address(other));
+        final boolean same = a != null && Objects.equals(a, address(other));
+        if (!same && !warnedShared && sharesLocalAddress(one, other))
+        {
+            warnedShared = true;
+            InterregneMod.LOGGER.warn("Arène : deux joueurs arrivent par une adresse locale (tunnel ?) : le contrôle « même adresse » est ignoré pour eux");
+        }
+        return same;
+    }
+
+    private static boolean sharesLocalAddress(final ServerPlayer one, final ServerPlayer other)
+    {
+        final InetAddress a = inet(one);
+        final InetAddress b = inet(other);
+        return a != null && b != null && networkAddress(a) == null && a.equals(b);
+    }
+
+    @Nullable
+    private static InetAddress inet(final ServerPlayer player)
+    {
+        final SocketAddress address = player.connection == null ? null : player.connection.getRemoteAddress();
+        return address instanceof InetSocketAddress inet ? inet.getAddress() : null;
     }
 
     @Nullable
     private static String address(final ServerPlayer player)
     {
-        final SocketAddress address = player.connection == null ? null : player.connection.getRemoteAddress();
-        return address instanceof InetSocketAddress inet && inet.getAddress() != null ? inet.getAddress().getHostAddress() : null;
+        final InetAddress inet = inet(player);
+        return inet == null ? null : networkAddress(inet);
+    }
+
+    /**
+     * The address that tells two accounts apart, or null when it cannot: a tunnel (playit.gg) or a proxy relays every
+     * player from the local machine, so a loopback or private address would flag everybody as the same person.
+     */
+    @Nullable
+    static String networkAddress(final InetAddress address)
+    {
+        if (address.isLoopbackAddress() || address.isAnyLocalAddress() || address.isSiteLocalAddress() || address.isLinkLocalAddress())
+        {
+            return null;
+        }
+        return address.getHostAddress();
+    }
+
+    /**
+     * Whether the player did something: looked around, or walked on their own. A move right after a hit, or off the
+     * ground, is the knockback's (the client applies it and reports it, even when nobody is at the keyboard).
+     */
+    static boolean activity(@Nullable final Seen before, final Seen current, final boolean pushed)
+    {
+        if (before == null)
+        {
+            return true;
+        }
+        if (Math.abs(before.yaw() - current.yaw()) > TURNED || Math.abs(before.pitch() - current.pitch()) > TURNED)
+        {
+            return true;
+        }
+        return !pushed && before.pos().distanceToSqr(current.pos()) > MOVED_SQR;
     }
 
     /** Out of the arena: the session in one line, then the score is forgotten. */
@@ -201,8 +259,12 @@ public final class ArenaScoring
             final Seen before = SEEN.get(player.getUUID());
             final Seen current = seen(player);
             SEEN.put(player.getUUID(), current);
-            if (before == null || before.pos().distanceToSqr(current.pos()) > MOVED_SQR
-              || Math.abs(before.yaw() - current.yaw()) > TURNED || Math.abs(before.pitch() - current.pitch()) > TURNED)
+            if (player.hurtTime > 0)
+            {
+                HURT_UNTIL.put(player.getUUID(), now + KNOCKBACK_TICKS);
+            }
+            final boolean pushed = !player.onGround() || now < HURT_UNTIL.getOrDefault(player.getUUID(), 0);
+            if (activity(before, current, pushed))
             {
                 SCORE.active(player.getUUID(), now);
             }

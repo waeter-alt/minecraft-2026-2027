@@ -40,6 +40,7 @@ Le cadre :
 - **Coût :** **gratuit**, ou **environ 3 $/mois** pour playit Premium (domaine personnalisé, meilleur routage, plus de tunnels).
 - **Pour :** contourne le CGNAT et la box sans rien ouvrir, et masque l'IP perso. Il fournit un tunnel TCP pour le jeu **et** un tunnel UDP pour le vocal.
 - **Contre :** quelques millisecondes de plus via le relais européen, et les mêmes limites qu'en A (PC allumé, upload).
+- **Arène PvP :** derrière le tunnel tous les joueurs arrivent de 127.0.0.1 ; le mod ignore alors le contrôle « même adresse IP » (sinon aucun kill ne rapporterait), et le journal le signale par un avertissement.
 - **Vocal :** le tunnel UDP a un port public différent. Renseigner `voice_host=<adresse playit>:<port>` dans `config/voicechat/voicechat-server.properties`.
 
 ### C. Hébergeur de jeu dédié
