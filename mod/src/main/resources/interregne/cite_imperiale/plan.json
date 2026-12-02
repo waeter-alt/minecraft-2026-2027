@@ -270,8 +270,8 @@
       -125
      ],
      [
-      -232,
-      74
+      -150,
+      107
      ]
     ]
    },
@@ -284,8 +284,8 @@
       -125
      ],
      [
-      232,
-      74
+      150,
+      107
      ]
     ]
    },
@@ -358,7 +358,7 @@
     ],
     [
      0,
-     -35
+     -24
     ]
    ],
    "largeur": 3
@@ -368,7 +368,7 @@
    "line": [
     [
      0,
-     35
+     30
     ],
     [
      0,
@@ -378,57 +378,65 @@
    "largeur": 3
   },
   {
-   "name": "Canal ouest",
+   "name": "Canal du Croissant",
    "line": [
     [
-     -35,
-     0
+     59.5,
+     -36.9
     ],
     [
-     -90,
-     8
+     50.3,
+     -32.1
     ],
     [
-     -150,
-     40
-    ]
-   ],
-   "largeur": 3
-  },
-  {
-   "name": "Canal est",
-   "line": [
-    [
-     35,
-     0
+     40.7,
+     -28.2
     ],
     [
-     90,
-     8
+     30.8,
+     -25.1
     ],
     [
-     150,
-     40
+     20.7,
+     -22.8
+    ],
+    [
+     10.4,
+     -21.5
+    ],
+    [
+     0.0,
+     -21.0
+    ],
+    [
+     -10.4,
+     -21.5
+    ],
+    [
+     -20.7,
+     -22.8
+    ],
+    [
+     -30.8,
+     -25.1
+    ],
+    [
+     -40.7,
+     -28.2
+    ],
+    [
+     -50.3,
+     -32.1
+    ],
+    [
+     -59.5,
+     -36.9
     ]
    ],
    "largeur": 3
   }
  ],
  "routes": [
-  {
-   "name": "Grand-rue sud",
-   "line": [
-    [
-     0,
-     35
-    ],
-    [
-     0,
-     150
-    ]
-   ],
-   "largeur": 10
-  },
   {
    "name": "Route impériale sud",
    "ref": 40,
@@ -445,121 +453,9 @@
    "largeur": 9
   },
   {
-   "name": "Rue diagonale SO",
-   "line": [
-    [
-     -25,
-     25
-    ],
-    [
-     -125,
-     112
-    ]
-   ],
-   "largeur": 7
-  },
-  {
-   "name": "Rue diagonale SE",
-   "line": [
-    [
-     25,
-     25
-    ],
-    [
-     125,
-     112
-    ]
-   ],
-   "largeur": 7
-  },
-  {
-   "name": "Rue de l'ouest",
-   "line": [
-    [
-     -35,
-     0
-    ],
-    [
-     -185,
-     0
-    ]
-   ],
-   "largeur": 7
-  },
-  {
-   "name": "Rue de l'est",
-   "line": [
-    [
-     35,
-     0
-    ],
-    [
-     185,
-     0
-    ]
-   ],
-   "largeur": 7
-  },
-  {
-   "name": "Grande route en arc ouest",
-   "line": [
-    [
-     -150,
-     -150
-    ],
-    [
-     -175,
-     -120
-    ],
-    [
-     -180,
-     -80
-    ],
-    [
-     -170,
-     -45
-    ],
-    [
-     -140,
-     -15
-    ]
-   ],
-   "largeur": 8
-  },
-  {
-   "name": "Grande route en arc est",
-   "line": [
-    [
-     150,
-     -150
-    ],
-    [
-     175,
-     -120
-    ],
-    [
-     180,
-     -80
-    ],
-    [
-     170,
-     -45
-    ],
-    [
-     140,
-     -15
-    ]
-   ],
-   "largeur": 8
-  },
-  {
    "name": "Route vers le hameau ouest",
    "ref": 39,
    "line": [
-    [
-     -180,
-     -55
-    ],
     [
      -245,
      -55
@@ -575,10 +471,6 @@
    "name": "Route vers le hameau est",
    "ref": 39,
    "line": [
-    [
-     180,
-     -55
-    ],
     [
      245,
      -55
@@ -641,6 +533,206 @@
     ]
    ],
    "largeur": 7
+  },
+  {
+   "name": "Rue du Croissant",
+   "line": [
+    [
+     101.5,
+     -54.8
+    ],
+    [
+     93.7,
+     -46.3
+    ],
+    [
+     85.2,
+     -38.5
+    ],
+    [
+     76.0,
+     -31.5
+    ],
+    [
+     66.3,
+     -25.3
+    ],
+    [
+     56.0,
+     -19.9
+    ],
+    [
+     45.3,
+     -15.5
+    ],
+    [
+     34.3,
+     -12.0
+    ],
+    [
+     23.0,
+     -9.5
+    ],
+    [
+     11.5,
+     -8.0
+    ],
+    [
+     0.0,
+     -7.5
+    ],
+    [
+     -11.5,
+     -8.0
+    ],
+    [
+     -23.0,
+     -9.5
+    ],
+    [
+     -34.3,
+     -12.0
+    ],
+    [
+     -45.3,
+     -15.5
+    ],
+    [
+     -56.0,
+     -19.9
+    ],
+    [
+     -66.2,
+     -25.3
+    ],
+    [
+     -76.0,
+     -31.5
+    ],
+    [
+     -85.2,
+     -38.5
+    ],
+    [
+     -93.7,
+     -46.3
+    ],
+    [
+     -101.5,
+     -54.8
+    ]
+   ],
+   "largeur": 10
+  },
+  {
+   "name": "Rue du Croissant vers la porte ouest",
+   "line": [
+    [
+     -101.5,
+     -54.8
+    ],
+    [
+     -120,
+     -60
+    ],
+    [
+     -150,
+     -60
+    ],
+    [
+     -200,
+     -56
+    ],
+    [
+     -250,
+     -55
+    ]
+   ],
+   "largeur": 8
+  },
+  {
+   "name": "Rue du Croissant vers la porte est",
+   "line": [
+    [
+     101.5,
+     -54.8
+    ],
+    [
+     120,
+     -60
+    ],
+    [
+     150,
+     -60
+    ],
+    [
+     200,
+     -56
+    ],
+    [
+     250,
+     -55
+    ]
+   ],
+   "largeur": 8
+  },
+  {
+   "name": "Grand-rue sud",
+   "line": [
+    [
+     0,
+     14
+    ],
+    [
+     0,
+     150
+    ]
+   ],
+   "largeur": 10
+  },
+  {
+   "name": "Rue diagonale SO",
+   "line": [
+    [
+     -22,
+     48
+    ],
+    [
+     -62,
+     56
+    ],
+    [
+     -64,
+     92
+    ],
+    [
+     -100,
+     116
+    ]
+   ],
+   "largeur": 7
+  },
+  {
+   "name": "Rue diagonale SE",
+   "line": [
+    [
+     22,
+     48
+    ],
+    [
+     80,
+     56
+    ],
+    [
+     98,
+     80
+    ],
+    [
+     104,
+     114
+    ]
+   ],
+   "largeur": 7
   }
  ],
  "elements": [
@@ -694,460 +786,9 @@
     -15,
     -130,
     15,
-    -35
+    -24
    ],
-   "note": "de Y100 à Y78 en paliers"
-  },
-  {
-   "ref": 6,
-   "name": "Place de la fontaine",
-   "kind": "place",
-   "y": 78,
-   "circle": [
-    0,
-    0,
-    35
-   ]
-  },
-  {
-   "ref": 7,
-   "name": "Parcelle hôtel de ville",
-   "kind": "parcelle",
-   "y": 82,
-   "rect": [
-    22,
-    -85,
-    72,
-    -40
-   ]
-  },
-  {
-   "ref": 8,
-   "name": "Banque impériale",
-   "kind": "batiment",
-   "y": 79,
-   "rect": [
-    45,
-    -35,
-    75,
-    -10
-   ]
-  },
-  {
-   "ref": 9,
-   "name": "Hôtel des Ventes",
-   "kind": "batiment",
-   "y": 79,
-   "rect": [
-    45,
-    8,
-    80,
-    38
-   ]
-  },
-  {
-   "ref": 10,
-   "name": "Étals du marché",
-   "kind": "marche",
-   "y": 78,
-   "ring": [
-    0,
-    0,
-    28,
-    34
-   ]
-  },
-  {
-   "ref": 11,
-   "name": "Église et clocher (portails)",
-   "kind": "batiment",
-   "y": 84,
-   "rect": [
-    -75,
-    -85,
-    -22,
-    -40
-   ],
-   "note": "50 × 30 + parvis ; clocher 60-70 de haut"
-  },
-  {
-   "ref": 13,
-   "name": "Écuries",
-   "kind": "batiment",
-   "y": 74,
-   "rect": [
-    -150,
-    40,
-    -105,
-    70
-   ]
-  },
-  {
-   "ref": 14,
-   "name": "Forge",
-   "kind": "batiment",
-   "y": 80,
-   "rect": [
-    -125,
-    10,
-    -100,
-    30
-   ]
-  },
-  {
-   "ref": 15,
-   "name": "Taverne-auberge",
-   "kind": "batiment",
-   "y": 79,
-   "rect": [
-    -75,
-    -35,
-    -45,
-    -10
-   ]
-  },
-  {
-   "ref": 16,
-   "name": "Tableau des groupes",
-   "kind": "batiment",
-   "y": 84,
-   "rect": [
-    -55,
-    -39,
-    -45,
-    -36
-   ]
-  },
-  {
-   "ref": 17,
-   "name": "Atelier d'armes",
-   "kind": "batiment",
-   "y": 82,
-   "rect": [
-    95,
-    10,
-    125,
-    35
-   ]
-  },
-  {
-   "ref": 18,
-   "name": "Tour du mage",
-   "kind": "batiment",
-   "y": 82,
-   "circle": [
-    147,
-    22,
-    10
-   ]
-  },
-  {
-   "ref": 20,
-   "name": "Enchanteur",
-   "kind": "batiment",
-   "y": 81,
-   "rect": [
-    95,
-    -27,
-    115,
-    -7
-   ]
-  },
-  {
-   "ref": 21,
-   "name": "Apothicaire",
-   "kind": "batiment",
-   "y": 81,
-   "rect": [
-    118,
-    -25,
-    136,
-    -7
-   ]
-  },
-  {
-   "ref": 22,
-   "name": "Bazar",
-   "kind": "batiment",
-   "y": 81,
-   "rect": [
-    -120,
-    -27,
-    -95,
-    -7
-   ]
-  },
-  {
-   "ref": 23,
-   "name": "Bijouterie",
-   "kind": "batiment",
-   "y": 81,
-   "rect": [
-    -138,
-    -22,
-    -123,
-    -7
-   ]
-  },
-  {
-   "ref": 24,
-   "name": "Casino",
-   "kind": "batiment",
-   "y": 79,
-   "rect": [
-    -80,
-    8,
-    -45,
-    38
-   ]
-  },
-  {
-   "ref": 25,
-   "name": "Stand de tir à l'arc",
-   "kind": "batiment",
-   "y": 74,
-   "rect": [
-    105,
-    45,
-    150,
-    65
-   ]
-  },
-  {
-   "ref": 26,
-   "name": "Zone de production NO",
-   "kind": "zone_libre",
-   "y": 86,
-   "rect": [
-    -235,
-    -140,
-    -115,
-    -60
-   ],
-   "note": "120 × 80, plate, vide"
-  },
-  {
-   "ref": 27,
-   "name": "Zone de production NE",
-   "kind": "zone_libre",
-   "y": 86,
-   "rect": [
-    115,
-    -140,
-    235,
-    -60
-   ],
-   "note": "120 × 80, plate, vide"
-  },
-  {
-   "ref": 28,
-   "name": "Quartier vide ouest (Intendants)",
-   "kind": "zone_libre",
-   "y": 82,
-   "poly": [
-    [
-     -235,
-     -45
-    ],
-    [
-     -120,
-     -45
-    ],
-    [
-     -222,
-     62
-    ],
-    [
-     -235,
-     62
-    ]
-   ],
-   "groupe": "Quartiers vides est et ouest (Intendants)"
-  },
-  {
-   "ref": 28,
-   "name": "Quartier vide est (Intendants)",
-   "kind": "zone_libre",
-   "y": 82,
-   "poly": [
-    [
-     235,
-     -45
-    ],
-    [
-     120,
-     -45
-    ],
-    [
-     222,
-     62
-    ],
-    [
-     235,
-     62
-    ]
-   ],
-   "groupe": "Quartiers vides est et ouest (Intendants)"
-  },
-  {
-   "ref": 29,
-   "name": "Maisons à colombages (SO)",
-   "kind": "maisons",
-   "y": 74,
-   "poly": [
-    [
-     -10,
-     40
-    ],
-    [
-     -10,
-     145
-    ],
-    [
-     -95,
-     118
-    ],
-    [
-     -95,
-     75
-    ],
-    [
-     -40,
-     40
-    ]
-   ],
-   "groupe": "Maisons à colombages"
-  },
-  {
-   "ref": 29,
-   "name": "Maisons à colombages (SE)",
-   "kind": "maisons",
-   "y": 74,
-   "poly": [
-    [
-     10,
-     40
-    ],
-    [
-     10,
-     145
-    ],
-    [
-     95,
-     118
-    ],
-    [
-     95,
-     75
-    ],
-    [
-     40,
-     40
-    ]
-   ],
-   "groupe": "Maisons à colombages"
-  },
-  {
-   "ref": 29,
-   "name": "Maisons à colombages (nord)",
-   "kind": "maisons",
-   "y": 84,
-   "poly": [
-    [
-     -20,
-     -128
-    ],
-    [
-     -20,
-     -90
-    ],
-    [
-     -70,
-     -90
-    ],
-    [
-     -55,
-     -112
-    ]
-   ],
-   "groupe": "Maisons à colombages"
-  },
-  {
-   "ref": 29,
-   "name": "Maisons à colombages (nord)",
-   "kind": "maisons",
-   "y": 84,
-   "poly": [
-    [
-     20,
-     -128
-    ],
-    [
-     20,
-     -90
-    ],
-    [
-     70,
-     -90
-    ],
-    [
-     55,
-     -112
-    ]
-   ],
-   "groupe": "Maisons à colombages"
-  },
-  {
-   "ref": 30,
-   "name": "Parcelle maisons colonie A",
-   "kind": "parcelle",
-   "y": 76,
-   "rect": [
-    -75,
-    45,
-    -50,
-    70
-   ],
-   "groupe": "Parcelles maisons de la colonie"
-  },
-  {
-   "ref": 30,
-   "name": "Parcelle maisons colonie B",
-   "kind": "parcelle",
-   "y": 76,
-   "rect": [
-    50,
-    45,
-    75,
-    70
-   ],
-   "groupe": "Parcelles maisons de la colonie"
-  },
-  {
-   "ref": 30,
-   "name": "Parcelle maisons colonie C",
-   "kind": "parcelle",
-   "y": 72,
-   "rect": [
-    -75,
-    85,
-    -50,
-    110
-   ],
-   "groupe": "Parcelles maisons de la colonie"
-  },
-  {
-   "ref": 30,
-   "name": "Parcelle maisons colonie D",
-   "kind": "parcelle",
-   "y": 72,
-   "rect": [
-    50,
-    85,
-    75,
-    110
-   ],
-   "groupe": "Parcelles maisons de la colonie"
+   "note": "de Y100 à Y78 en paliers, jusqu'au milieu du croissant"
   },
   {
    "ref": 31,
@@ -1286,6 +927,497 @@
     246,
     8,
     330
+   ]
+  },
+  {
+   "ref": 6,
+   "name": "Place du Croissant (marché)",
+   "kind": "place",
+   "y": 78,
+   "arc": [
+    0,
+    -140,
+    115,
+    150,
+    55,
+    125
+   ]
+  },
+  {
+   "ref": 6,
+   "name": "Place de la fontaine",
+   "kind": "place",
+   "y": 78,
+   "circle": [
+    0,
+    0,
+    30
+   ]
+  },
+  {
+   "ref": 10,
+   "name": "Étals du marché",
+   "kind": "marche",
+   "y": 78,
+   "arc": [
+    0,
+    -140,
+    144,
+    149,
+    60,
+    120
+   ]
+  },
+  {
+   "ref": 7,
+   "name": "Parcelle hôtel de ville",
+   "kind": "parcelle",
+   "y": 84,
+   "rect": [
+    17,
+    -92,
+    50,
+    -52
+   ]
+  },
+  {
+   "ref": 11,
+   "name": "Église et clocher (portails)",
+   "kind": "batiment",
+   "y": 86,
+   "rect": [
+    -46,
+    -100,
+    -18,
+    -56
+   ]
+  },
+  {
+   "ref": 16,
+   "name": "Tableau des groupes",
+   "kind": "batiment",
+   "y": 84,
+   "rect": [
+    -46,
+    -52,
+    -36,
+    -49
+   ]
+  },
+  {
+   "ref": 8,
+   "name": "Banque impériale",
+   "kind": "batiment",
+   "y": 79,
+   "rect": [
+    65,
+    0,
+    92,
+    25
+   ]
+  },
+  {
+   "ref": 9,
+   "name": "Hôtel des Ventes",
+   "kind": "batiment",
+   "y": 79,
+   "rect": [
+    28,
+    12,
+    61,
+    42
+   ]
+  },
+  {
+   "ref": 15,
+   "name": "Taverne-auberge",
+   "kind": "batiment",
+   "y": 79,
+   "rect": [
+    -92,
+    0,
+    -65,
+    25
+   ]
+  },
+  {
+   "ref": 24,
+   "name": "Casino",
+   "kind": "batiment",
+   "y": 79,
+   "rect": [
+    -63,
+    12,
+    -28,
+    42
+   ]
+  },
+  {
+   "ref": 20,
+   "name": "Enchanteur",
+   "kind": "batiment",
+   "y": 80,
+   "rect": [
+    94,
+    32,
+    108,
+    50
+   ]
+  },
+  {
+   "ref": 21,
+   "name": "Apothicaire",
+   "kind": "batiment",
+   "y": 78,
+   "rect": [
+    100,
+    55,
+    118,
+    73
+   ]
+  },
+  {
+   "ref": 18,
+   "name": "Tour du mage",
+   "kind": "batiment",
+   "y": 76,
+   "circle": [
+    122,
+    88,
+    10
+   ]
+  },
+  {
+   "ref": 17,
+   "name": "Atelier d'armes",
+   "kind": "batiment",
+   "y": 76,
+   "rect": [
+    64,
+    92,
+    94,
+    115
+   ]
+  },
+  {
+   "ref": 22,
+   "name": "Bazar",
+   "kind": "batiment",
+   "y": 80,
+   "rect": [
+    -105,
+    30,
+    -80,
+    50
+   ]
+  },
+  {
+   "ref": 23,
+   "name": "Bijouterie",
+   "kind": "batiment",
+   "y": 78,
+   "rect": [
+    -118,
+    55,
+    -103,
+    70
+   ]
+  },
+  {
+   "ref": 14,
+   "name": "Forge",
+   "kind": "batiment",
+   "y": 78,
+   "rect": [
+    -98,
+    55,
+    -73,
+    74
+   ]
+  },
+  {
+   "ref": 13,
+   "name": "Écuries",
+   "kind": "batiment",
+   "y": 72,
+   "rect": [
+    -50,
+    100,
+    -14,
+    124
+   ]
+  },
+  {
+   "ref": 25,
+   "name": "Stand de tir à l'arc",
+   "kind": "batiment",
+   "y": 76,
+   "rect": [
+    26,
+    66,
+    71,
+    86
+   ]
+  },
+  {
+   "ref": 30,
+   "name": "Parcelle maisons colonie A",
+   "kind": "parcelle",
+   "y": 76,
+   "rect": [
+    -45,
+    62,
+    -20,
+    87
+   ]
+  },
+  {
+   "ref": 30,
+   "name": "Parcelle maisons colonie B",
+   "kind": "parcelle",
+   "y": 72,
+   "rect": [
+    20,
+    120,
+    45,
+    131
+   ]
+  },
+  {
+   "ref": 29,
+   "name": "Maisons à colombages (sud-ouest)",
+   "kind": "maisons",
+   "y": 74,
+   "groupe": "Maisons à colombages",
+   "poly": [
+    [
+     -9,
+     128
+    ],
+    [
+     -9,
+     141
+    ],
+    [
+     -30,
+     135
+    ],
+    [
+     -48,
+     130
+    ],
+    [
+     -48,
+     128
+    ]
+   ]
+  },
+  {
+   "ref": 29,
+   "name": "Maisons à colombages (ouest)",
+   "kind": "maisons",
+   "y": 76,
+   "groupe": "Maisons à colombages",
+   "poly": [
+    [
+     -71,
+     78
+    ],
+    [
+     -128,
+     106
+    ],
+    [
+     -140,
+     103
+    ],
+    [
+     -126,
+     76
+    ],
+    [
+     -100,
+     77
+    ]
+   ]
+  },
+  {
+   "ref": 29,
+   "name": "Maisons à colombages (sud-est)",
+   "kind": "maisons",
+   "y": 74,
+   "groupe": "Maisons à colombages",
+   "poly": [
+    [
+     10,
+     92
+    ],
+    [
+     10,
+     118
+    ],
+    [
+     60,
+     118
+    ],
+    [
+     60,
+     95
+    ],
+    [
+     40,
+     90
+    ]
+   ]
+  },
+  {
+   "ref": 26,
+   "name": "Quartier résidentiel ouest (tes huttes) (terrasse Y86)",
+   "kind": "zone_libre",
+   "y": 86,
+   "groupe": "Quartier résidentiel ouest (tes huttes)",
+   "poly": [
+    [
+     -238,
+     -168
+    ],
+    [
+     -47,
+     -121
+    ],
+    [
+     -67.5,
+     -75
+    ],
+    [
+     -238.0,
+     -75
+    ]
+   ]
+  },
+  {
+   "ref": 26,
+   "name": "Quartier résidentiel ouest (tes huttes) (terrasse Y82)",
+   "kind": "zone_libre",
+   "y": 82,
+   "groupe": "Quartier résidentiel ouest (tes huttes)",
+   "poly": [
+    [
+     -67.5,
+     -75
+    ],
+    [
+     -109.9,
+     20
+    ],
+    [
+     -238.0,
+     20
+    ],
+    [
+     -238.0,
+     -75
+    ]
+   ]
+  },
+  {
+   "ref": 26,
+   "name": "Quartier résidentiel ouest (tes huttes) (terrasse Y78)",
+   "kind": "zone_libre",
+   "y": 78,
+   "groupe": "Quartier résidentiel ouest (tes huttes)",
+   "poly": [
+    [
+     -109.9,
+     20
+    ],
+    [
+     -146,
+     101
+    ],
+    [
+     -238,
+     84
+    ],
+    [
+     -238.0,
+     20
+    ]
+   ]
+  },
+  {
+   "ref": 27,
+   "name": "Quartier résidentiel est (tes huttes) (terrasse Y86)",
+   "kind": "zone_libre",
+   "y": 86,
+   "groupe": "Quartier résidentiel est (tes huttes)",
+   "poly": [
+    [
+     238,
+     -168
+    ],
+    [
+     47,
+     -121
+    ],
+    [
+     67.5,
+     -75
+    ],
+    [
+     238.0,
+     -75
+    ]
+   ]
+  },
+  {
+   "ref": 27,
+   "name": "Quartier résidentiel est (tes huttes) (terrasse Y82)",
+   "kind": "zone_libre",
+   "y": 82,
+   "groupe": "Quartier résidentiel est (tes huttes)",
+   "poly": [
+    [
+     67.5,
+     -75
+    ],
+    [
+     109.9,
+     20
+    ],
+    [
+     238.0,
+     20
+    ],
+    [
+     238.0,
+     -75
+    ]
+   ]
+  },
+  {
+   "ref": 27,
+   "name": "Quartier résidentiel est (tes huttes) (terrasse Y78)",
+   "kind": "zone_libre",
+   "y": 78,
+   "groupe": "Quartier résidentiel est (tes huttes)",
+   "poly": [
+    [
+     109.9,
+     20
+    ],
+    [
+     146,
+     101
+    ],
+    [
+     238,
+     84
+    ],
+    [
+     238.0,
+     20
+    ]
    ]
   }
  ]

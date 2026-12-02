@@ -1,4 +1,4 @@
-# CitÃ© impÃ©riale â€” plan chiffrÃ© (Ã©tape 4, premier jet)
+# CitÃ© impÃ©riale â€” plan chiffrÃ© (Ã©tape 4, rÃ©visÃ© le 2026-12-02)
 
 > **Ã€ toi, Duncan :** dis-moi ce qui ne va pas sur l'image. On ne touche Ã  aucun monde tant que ce plan n'est pas validÃ©.
 
@@ -32,70 +32,71 @@ Rien n'est plat : la ville monte du fleuve jusqu'au palais.
 | Rive sud, champs, faubourgs | 64-68 |
 | Porte sud, pÃ©ages | 68-70 |
 | Maisons du sud, Ã©curies, stand de tir | 72-76 (rues en pente) |
-| Place de la fontaine | 78 |
+| Place du Croissant et fontaine | 78 |
 | Boutiques autour de la place | 79-82 (une Ã  quatre marches de plus) |
-| Ã‰glise, hÃ´tel de ville, maisons du nord | 82-84 (paliers) |
-| Quartiers vides, zones de production | 82-86 (terrasses plates) |
-| Grand escalier | de 78 Ã  100, en paliers sur 95 blocs |
+| Ã‰glise, hÃ´tel de ville (dans le creux du croissant) | 84-86 (paliers) |
+| Quartiers rÃ©sidentiels ouest et est (tes huttes) | 78 / 82 / 86 (trois terrasses plates) |
+| Grand escalier | de 78 Ã  100, en paliers sur 106 blocs |
 | Palais et sa plateforme | 100 |
 | ForÃªt NO, zone rocheuse NE | 74-105 (collines) |
 
 ## Ce que j'ai dÃ©cidÃ© en traÃ§ant (Ã  vÃ©rifier)
 
-1. **Ouest et est de la ville** : la grande route en arc coupe chaque cÃ´tÃ© en deux. J'ai mis la **production au nord** de la route (120 Ã— 80, plate) et le **quartier vide des Intendants au sud**. Ton dessin ne dit pas lequel est oÃ¹.
+1. **Ouest et est de la ville** (rÃ©visÃ© le 2026-12-02 Ã  ta demande) : ce sont tes **deux quartiers rÃ©sidentiels MineColonies**, d'environ 35 000 blocsÂ² chacun. La muraille en V a Ã©tÃ© ramenÃ©e vers le centre pour les agrandir. Chaque quartier est en trois terrasses plates (Y86 au nord, Y82, Y78 au sud) ; la rue qui le traverse reste sur la terrasse Y82. Je n'y pose rien.
 2. **La porte sud** : sur ton dessin, c'est un long bÃ¢timent qui avance au-dessus du fleuve. J'en ai fait une barbacane de 108 blocs, prolongÃ©e par un pont jusqu'Ã  la rive sud.
 3. **Les pÃ©ages** sont hors les murs, sur la rive, juste avant les ponts SO et SE, comme sur ton dessin.
-4. **Quartier des classes** (17 atelier d'armes, 18 tour du mage) : Ã  l'est de la place, avec l'enchanteur (20) et l'apothicaire (21). **CÃ´tÃ© ouest** : bazar (22), bijouterie (23), forge (14), taverne (15) et casino (24) cÃ´te Ã  cÃ´te.
-5. **L'Ã©glise (11)** est au nord-ouest de la place, au pied du grand escalier, sur un palier. Son clocher sera le repÃ¨re le plus haut aprÃ¨s le palais. L'**hÃ´tel de ville (7)** lui fait face, de l'autre cÃ´tÃ© de l'escalier.
+4. **Quartier des classes** (17 atelier d'armes, 18 tour du mage) : au sud-est de la place, avec l'enchanteur (20) et l'apothicaire (21), le long de la rue diagonale SE. **CÃ´tÃ© sud-ouest** : bazar (22), bijouterie (23), forge (14), taverne (15) et casino (24), le long de la rue diagonale SO. Banque (8) et HÃ´tel des Ventes (9) bordent la fontaine cÃ´tÃ© est, taverne et casino cÃ´tÃ© ouest.
+5. **La place du Croissant (6, 10)** (2026-12-02) : un marchÃ© en sourire de 162 Ã— 35 sous le grand escalier, la fontaine au creux, les Ã©tals sur le bord extÃ©rieur et un canal sur le bord intÃ©rieur. Ses deux pointes se prolongent en rues qui traversent la muraille en V, puis les quartiers rÃ©sidentiels, jusqu'aux portes ouest et est. **L'Ã©glise (11)** et **l'hÃ´tel de ville (7)** sont dans le creux du sourire, de part et d'autre de l'escalier.
 6. **Les tours d'angle** ont un rayon de 22 blocs. Sur ton dessin, elles sont encore plus grosses (rayon 44 Ã  l'Ã©chelle) ; je les ai rÃ©duites pour ne pas manger les quartiers.
 
 ## CoordonnÃ©es de chaque Ã©lÃ©ment
 
-| # | Élément | Emprise (x, z) | Taille | Sol |
+| # | Ã‰lÃ©ment | Emprise (x, z) | Taille | Sol |
 |---|---|---|---|---|
-| 1 | Palais impérial | x -50…50, z -250…-190 | 100 × 60 | Y100 |
-| 2 | Grand escalier | x -15…15, z -130…-35 | 30 × 95 | Y89 |
-| 6 | Place de la fontaine | centre (0, 0) | Ø 70 | Y78 |
-| 7 | Parcelle hôtel de ville | x 22…72, z -85…-40 | 50 × 45 | Y82 |
-| 8 | Banque impériale | x 45…75, z -35…-10 | 30 × 25 | Y79 |
-| 9 | Hôtel des Ventes | x 45…80, z 8…38 | 35 × 30 | Y79 |
-| 10 | Étals du marché | autour de la place | anneau | Y78 |
-| 11 | Église et clocher (portails) | x -75…-22, z -85…-40 | 53 × 45 | Y84 |
-| 13 | Écuries | x -150…-105, z 40…70 | 45 × 30 | Y74 |
-| 14 | Forge | x -125…-100, z 10…30 | 25 × 20 | Y80 |
-| 15 | Taverne-auberge | x -75…-45, z -35…-10 | 30 × 25 | Y79 |
-| 16 | Tableau des groupes | x -55…-45, z -39…-36 | 10 × 3 | Y84 |
-| 17 | Atelier d'armes | x 95…125, z 10…35 | 30 × 25 | Y82 |
-| 18 | Tour du mage | centre (147, 22) | Ø 20 | Y82 |
-| 20 | Enchanteur | x 95…115, z -27…-7 | 20 × 20 | Y81 |
-| 21 | Apothicaire | x 118…136, z -25…-7 | 18 × 18 | Y81 |
-| 22 | Bazar | x -120…-95, z -27…-7 | 25 × 20 | Y81 |
-| 23 | Bijouterie | x -138…-123, z -22…-7 | 15 × 15 | Y81 |
-| 24 | Casino | x -80…-45, z 8…38 | 35 × 30 | Y79 |
-| 25 | Stand de tir à l'arc | x 105…150, z 45…65 | 45 × 20 | Y74 |
-| 26 | Zone de production NO | x -235…-115, z -140…-60 | 120 × 80 | Y86 |
-| 27 | Zone de production NE | x 115…235, z -140…-60 | 120 × 80 | Y86 |
-| 28 | Quartier vide ouest (Intendants) | x -235…-120, z -45…62 | polygone | Y82 |
-| 28 | Quartier vide est (Intendants) | x 120…235, z -45…62 | polygone | Y82 |
-| 29 | Maisons à colombages (SO) | x -95…-10, z 40…145 | polygone | Y74 |
-| 29 | Maisons à colombages (SE) | x 10…95, z 40…145 | polygone | Y74 |
-| 29 | Maisons à colombages (nord) | x -70…-20, z -128…-90 | polygone | Y84 |
-| 29 | Maisons à colombages (nord) | x 20…70, z -128…-90 | polygone | Y84 |
-| 30 | Parcelle maisons colonie A | x -75…-50, z 45…70 | 25 × 25 | Y76 |
-| 30 | Parcelle maisons colonie B | x 50…75, z 45…70 | 25 × 25 | Y76 |
-| 30 | Parcelle maisons colonie C | x -75…-50, z 85…110 | 25 × 25 | Y72 |
-| 30 | Parcelle maisons colonie D | x 50…75, z 85…110 | 25 × 25 | Y72 |
-| 31 | Porte principale et barbacane-pont | x -20…20, z 138…246 | 40 × 108 | Y70 |
-| 31 | Pont de la porte | x -8…8, z 246…330 | 16 × 84 | Y66 |
-| 32 | Péage SO | x -150…-135, z 118…130 | 15 × 12 | Y68 |
-| 32 | Péage SE | x 135…150, z 118…130 | 15 × 12 | Y68 |
-| 35 | Faubourg sud-ouest | x -110…-30, z 350…405 | 80 × 55 | Y66 |
-| 35 | Faubourg sud-est | x 30…110, z 350…405 | 80 × 55 | Y66 |
-| 36 | Parcelles de la forêt | x -395…-285, z -135…-25 | 110 × 110 | Y74 |
-| 37 | Parcelle de la mine | x 330…375, z -300…-255 | 45 × 45 | Y98 |
-| 38 | Moulin du fleuve | x 195…230, z 250…285 | 35 × 35 | Y64 |
-| 39 | Hameau ouest | x -470…-410, z -95…-25 | 60 × 70 | Y72 |
-| 39 | Hameau est | x 390…445, z -110…-50 | 55 × 60 | Y74 |
+| 1 | Palais impÃ©rial | x -50â€¦50, z -250â€¦-190 | 100 Ã— 60 | Y100 |
+| 1 | Plateforme du palais | x -205â€¦205, z -280â€¦-130 | polygone | Y100 |
+| 2 | Grand escalier | x -15â€¦15, z -130â€¦-24 | 30 Ã— 106 | Y89 |
+| 6 | Place du Croissant (marchÃ©) | arc de centre (0, -140), rayons 115â€¦150, de 55Â° Ã  125Â° | 162 Ã— 35 (en arc) | Y78 |
+| 6 | Place de la fontaine | centre (0, 0) | Ã˜ 60 | Y78 |
+| 7 | Parcelle hÃ´tel de ville | x 17â€¦50, z -92â€¦-52 | 33 Ã— 40 | Y84 |
+| 8 | Banque impÃ©riale | x 65â€¦92, z 0â€¦25 | 27 Ã— 25 | Y79 |
+| 9 | HÃ´tel des Ventes | x 28â€¦61, z 12â€¦42 | 33 Ã— 30 | Y79 |
+| 10 | Ã‰tals du marchÃ© | arc de centre (0, -140), rayons 144â€¦149, de 60Â° Ã  120Â° | 153 Ã— 5 (en arc) | Y78 |
+| 11 | Ã‰glise et clocher (portails) | x -46â€¦-18, z -100â€¦-56 | 28 Ã— 44 | Y86 |
+| 13 | Ã‰curies | x -50â€¦-14, z 100â€¦124 | 36 Ã— 24 | Y72 |
+| 14 | Forge | x -98â€¦-73, z 55â€¦74 | 25 Ã— 19 | Y78 |
+| 15 | Taverne-auberge | x -92â€¦-65, z 0â€¦25 | 27 Ã— 25 | Y79 |
+| 16 | Tableau des groupes | x -46â€¦-36, z -52â€¦-49 | 10 Ã— 3 | Y84 |
+| 17 | Atelier d'armes | x 64â€¦94, z 92â€¦115 | 30 Ã— 23 | Y76 |
+| 18 | Tour du mage | centre (122, 88) | Ã˜ 20 | Y76 |
+| 20 | Enchanteur | x 94â€¦108, z 32â€¦50 | 14 Ã— 18 | Y80 |
+| 21 | Apothicaire | x 100â€¦118, z 55â€¦73 | 18 Ã— 18 | Y78 |
+| 22 | Bazar | x -105â€¦-80, z 30â€¦50 | 25 Ã— 20 | Y80 |
+| 23 | Bijouterie | x -118â€¦-103, z 55â€¦70 | 15 Ã— 15 | Y78 |
+| 24 | Casino | x -63â€¦-28, z 12â€¦42 | 35 Ã— 30 | Y79 |
+| 25 | Stand de tir Ã  l'arc | x 26â€¦71, z 66â€¦86 | 45 Ã— 20 | Y76 |
+| 26 | Quartier rÃ©sidentiel ouest (tes huttes) (terrasse Y86) | x -238â€¦-47, z -168â€¦-75 | polygone | Y86 |
+| 26 | Quartier rÃ©sidentiel ouest (tes huttes) (terrasse Y82) | x -238â€¦-68, z -75â€¦20 | polygone | Y82 |
+| 26 | Quartier rÃ©sidentiel ouest (tes huttes) (terrasse Y78) | x -238â€¦-110, z 20â€¦101 | polygone | Y78 |
+| 27 | Quartier rÃ©sidentiel est (tes huttes) (terrasse Y86) | x 47â€¦238, z -168â€¦-75 | polygone | Y86 |
+| 27 | Quartier rÃ©sidentiel est (tes huttes) (terrasse Y82) | x 68â€¦238, z -75â€¦20 | polygone | Y82 |
+| 27 | Quartier rÃ©sidentiel est (tes huttes) (terrasse Y78) | x 110â€¦238, z 20â€¦101 | polygone | Y78 |
+| 29 | Maisons Ã  colombages (sud-ouest) | x -48â€¦-9, z 128â€¦141 | polygone | Y74 |
+| 29 | Maisons Ã  colombages (ouest) | x -140â€¦-71, z 76â€¦106 | polygone | Y76 |
+| 29 | Maisons Ã  colombages (sud-est) | x 10â€¦60, z 90â€¦118 | polygone | Y74 |
+| 30 | Parcelle maisons colonie A | x -45â€¦-20, z 62â€¦87 | 25 Ã— 25 | Y76 |
+| 30 | Parcelle maisons colonie B | x 20â€¦45, z 120â€¦131 | 25 Ã— 11 | Y72 |
+| 31 | Porte principale et barbacane-pont | x -20â€¦20, z 138â€¦246 | 40 Ã— 108 | Y70 |
+| 31 | Pont de la porte | x -8â€¦8, z 246â€¦330 | 16 Ã— 84 | Y66 |
+| 32 | PÃ©age SO | x -150â€¦-135, z 118â€¦130 | 15 Ã— 12 | Y68 |
+| 32 | PÃ©age SE | x 135â€¦150, z 118â€¦130 | 15 Ã— 12 | Y68 |
+| 35 | Faubourg sud-ouest | x -110â€¦-30, z 350â€¦405 | 80 Ã— 55 | Y66 |
+| 35 | Faubourg sud-est | x 30â€¦110, z 350â€¦405 | 80 Ã— 55 | Y66 |
+| 36 | Parcelles de la forÃªt | x -395â€¦-285, z -135â€¦-25 | 110 Ã— 110 | Y74 |
+| 37 | Parcelle de la mine | x 330â€¦375, z -300â€¦-255 | 45 Ã— 45 | Y98 |
+| 38 | Moulin du fleuve | x 195â€¦230, z 250â€¦285 | 35 Ã— 35 | Y64 |
+| 39 | Hameau ouest | x -470â€¦-410, z -95â€¦-25 | 60 Ã— 70 | Y72 |
+| 39 | Hameau est | x 390â€¦445, z -110â€¦-50 | 55 Ã— 60 | Y74 |
 
 ## GÃ©nÃ©ration en jeu (Ã©tape 5)
 

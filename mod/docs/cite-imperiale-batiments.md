@@ -27,8 +27,8 @@ Toutes les tailles ci-dessous ont été revues à la hausse par rapport à la ve
 | # | Bâtiment | Rôle | Taille | Source | Mécanique | Blocs / entités custom |
 |---|---|---|---|---|---|---|
 | 1 | **Palais impérial / donjon** | Siège des Intendants, cœur visuel de la silhouette vue de loin | 100 × 60, 40 à 60 de haut | D | décor (+ salle du trône pour le combat contre l'Empereur, plus tard) | tuiles rouges, tourelles coniques, girouette |
-| 2 | **Grand escalier blanc + canal** | Descente du palais vers la place, en paliers | 20 × 60 | D | décor | balustrades, bassins en cascade |
-| 3 | **Muraille intérieure en V** | Sépare le palais et la production du reste | — | D | décor | créneaux custom |
+| 2 | **Grand escalier blanc + canal** | Descente du palais vers la place, en paliers | 30 × 106 | D | décor | balustrades, bassins en cascade |
+| 3 | **Muraille intérieure en V** | Sépare le centre (palais, place, boutiques) des quartiers résidentiels | — | D | décor | créneaux custom |
 | 4 | Salle du Trésor impérial | Montre le Trésor des Intendants (tas d'or qui grossit) | 20 × 20, dans le palais | P | à coder (lecture du Trésor) | tas d'or par paliers |
 | 5 | Bloc tableau de bord des Intendants | Classement en direct des colonies, banques, or transporté | dans le palais | P (ton idée du 14/11) | à coder | pupitre / table de cartes |
 
@@ -36,11 +36,11 @@ Toutes les tailles ci-dessous ont été revues à la hausse par rapport à la ve
 
 | # | Bâtiment | Rôle | Taille | Source | Mécanique | Blocs / entités custom |
 |---|---|---|---|---|---|---|
-| 6 | **Place ronde + fontaine à étages** | Point de rencontre, toutes les rues y mènent | ∅ 70 | D | décor (+ particules de repère) | fontaine sculptée, pavage irrégulier |
+| 6 | **Place du Croissant + fontaine à étages** | Grand marché en sourire sous l'escalier, la fontaine au creux ; ses deux pointes filent en rues vers les quartiers résidentiels | croissant de 162 × 35, fontaine ∅ 60 | D | décor (+ particules de repère) | fontaine sculptée, pavage irrégulier |
 | 7 | **Parcelle de l'hôtel de ville (MineColonies)** | Tu y poses la hutte de la colonie impériale (niveau 3 à l'ouverture) | parcelle de 45 × 45 | D | existe (MineColonies) | — |
 | 8 | **Banque impériale** | Guichets pour déposer / retirer des Couronnes | 30 × 25 | D / M (`guichet_imperial`) | existe | coffre-fort visible, guichets |
 | 9 | **Hôtel des Ventes** | L'Empire rachète n'importe quel objet à prix fixe et le revend plus cher | 35 × 30 | D | à coder | comptoir, étals |
-| 10 | **Marché impérial** | Achat / vente de caisses, prix selon le stock | étals tout autour de la place | M (`marche_imperial`) | existe | étals, auvents rayés, caisses |
+| 10 | **Marché impérial** | Achat / vente de caisses, prix selon le stock | étals sur le bord extérieur du croissant | M (`marche_imperial`) | existe | étals, auvents rayés, caisses |
 | 11 | **Église / cathédrale avec clocher — salle des portails** | Un seul bâtiment : un petit portail par arène (7) et par donjon (3). Le clocher est le repère le plus haut de la ville après le palais | 50 × 30, clocher de 60 à 70 de haut | D | à coder (téléportation + file d'attente) | cadres de portail, cloches, vitraux, horloge |
 | 13 | **Écuries** | 5 chevaux à acheter en Couronnes, chacun avec ses stats et son skin ; le cheval de parade est le plus fort | 45 × 30, enclos compris | D | à coder | 5 skins de cheval, mangeoires |
 | 14 | **Forge** | Réparation payante en Couronnes **et** forges en libre-service | 25 × 20 | D | à coder (réparation payante) | enclume, soufflet, grosse enseigne |
@@ -66,18 +66,13 @@ Toutes les tailles ci-dessous ont été revues à la hausse par rapport à la ve
 | 24 | **Casino** | Parier ses Couronnes, avec un gros lot : du stuff très rare (objets uniques de RPG Series) | 35 × 30 | D | mod à trouver (NeoForge 1.21.1) + tables de lots à écrire | machines, tables de jeu, lustres |
 | 25 | **Stand de tir à l'arc** | Mini-jeu : tirer sur des cibles mouvantes, avec un tableau des scores | 45 × 20 (pas de tir de 30 blocs) | D | à coder (cibles mobiles + scores) | cibles custom, tableau des scores |
 
-## Nord-est et nord-ouest — production (dans le V, grande route en arc)
+## Ouest et est — quartiers résidentiels (de part et d'autre du V)
 
 | # | Bâtiment | Rôle | Taille | Source | Mécanique | Blocs / entités custom |
 |---|---|---|---|---|---|---|
-| 26 | **Zone de production NE** | Vide, plate et dégagée : tu y poses la menuiserie, la taille de pierre et les huttes que tu veux | au moins 120 × 80 | D | existe (huttes MineColonies) | — |
-| 27 | **Zone de production NO** | Pareil, en miroir | au moins 120 × 80 | D | existe | — |
-
-## Est et ouest — quartiers résidentiels
-
-| # | Bâtiment | Rôle | Taille | Source | Mécanique | Blocs / entités custom |
-|---|---|---|---|---|---|---|
-| 28 | **Parcelles vides** | Laissées libres exprès pour que les Intendants y développent leur colonie | grandes zones | D | — | — |
+| 26 | **Quartier résidentiel ouest (tes huttes)** | Vide, en trois terrasses plates : tu y poses les bâtiments MineColonies que tu veux (production, logements…) | ≈ 35 000 blocs² | D | existe (huttes MineColonies) | — |
+| 27 | **Quartier résidentiel est (tes huttes)** | Pareil, en miroir | ≈ 35 000 blocs² | D | existe | — |
+| 28 | ~~Parcelles vides~~ | Fondues dans les quartiers résidentiels 26 et 27 (2026-12-02) | — | — | — | — |
 
 ## Sud de la place — logements denses
 

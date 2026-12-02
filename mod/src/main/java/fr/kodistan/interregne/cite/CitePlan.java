@@ -22,7 +22,7 @@ public final class CitePlan
 {
     public static final String RESOURCE = "/interregne/cite_imperiale/plan.json";
 
-    /** A 2D shape: rectangle, circle, ring or polygon. */
+    /** A 2D shape: rectangle, circle, ring, arc (ring sector: cx, cz, r1, r2, a0, a1 in degrees from +x toward +z) or polygon. */
     public record Shape(String type, double[] v, double[][] poly)
     {
         public boolean contains(final double x, final double z)
@@ -34,6 +34,10 @@ public final class CitePlan
                 case "ring" -> {
                     final double d = Geo.dist(x, z, v[0], v[1]);
                     yield d >= v[2] && d <= v[3];
+                }
+                case "arc" -> {
+                    final double d = Geo.dist(x, z, v[0], v[1]);
+                    yield d >= v[2] && d <= v[3] && inAngle(x, z);
                 }
                 default -> Geo.inside(poly, x, z);
             };
@@ -47,8 +51,30 @@ public final class CitePlan
                 case "rect" -> Math.hypot(Math.max(0, Math.max(v[0] - x, x - v[2])), Math.max(0, Math.max(v[1] - z, z - v[3])));
                 case "circle" -> Math.max(0, Geo.dist(x, z, v[0], v[1]) - v[2]);
                 case "ring" -> Math.max(0, Geo.dist(x, z, v[0], v[1]) - v[3]);
+                case "arc" -> {
+                    final double d = Geo.dist(x, z, v[0], v[1]);
+                    if (inAngle(x, z))
+                    {
+                        yield Math.max(0, Math.max(v[2] - d, d - v[3]));
+                    }
+                    yield Math.min(endDistance(v[4], x, z), endDistance(v[5], x, z));
+                }
                 default -> Geo.inside(poly, x, z) ? 0 : Geo.distToPolyline(poly, true, x, z);
             };
+        }
+
+        private boolean inAngle(final double x, final double z)
+        {
+            final double a = Math.toDegrees(Math.atan2(z - v[1], x - v[0]));
+            return a >= v[4] && a <= v[5];
+        }
+
+        /** Distance to the straight edge closing the arc at angle a. */
+        private double endDistance(final double a, final double x, final double z)
+        {
+            final double c = Math.cos(Math.toRadians(a));
+            final double s = Math.sin(Math.toRadians(a));
+            return Geo.distToSegment(x, z, new double[] {v[0] + v[2] * c, v[1] + v[2] * s}, new double[] {v[0] + v[3] * c, v[1] + v[3] * s});
         }
     }
 
@@ -149,7 +175,7 @@ public final class CitePlan
 
     private static Shape shape(final JsonObject o)
     {
-        for (final String type : new String[] {"rect", "circle", "ring"})
+        for (final String type : new String[] {"rect", "circle", "ring", "arc"})
         {
             if (o.has(type))
             {

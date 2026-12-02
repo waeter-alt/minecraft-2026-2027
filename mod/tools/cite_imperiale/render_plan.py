@@ -62,6 +62,10 @@ def shape_bbox_center(el):
         return el["circle"][0], el["circle"][1]
     if "ring" in el:
         return el["ring"][0], el["ring"][1] - (el["ring"][2] + el["ring"][3]) / 2
+    if "arc" in el:
+        cx, cz, r1, r2, a0, a1 = el["arc"]
+        a = math.radians(a0 + (a1 - a0) * 0.3)  # pas au milieu : la fontaine y a déjà son numéro
+        return cx + (r1 + r2) / 2 * math.cos(a), cz + (r1 + r2) / 2 * math.sin(a)
     pts = el["poly"]
     return sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)
 
@@ -74,6 +78,9 @@ def size_label(el):
         return f"Ø {el['circle'][2] * 2}"
     if "ring" in el:
         return "anneau"
+    if "arc" in el:
+        cx, cz, r1, r2, a0, a1 = el["arc"]
+        return f"{round(math.radians(a1 - a0) * (r1 + r2) / 2)} × {r2 - r1}"
     return "zone"
 
 
@@ -92,8 +99,17 @@ def draw_shape(d, el, fill, outline=None, width=2):
             ax, az = cx + (r1 + r2) / 2 * math.cos(math.radians(a)), cz + (r1 + r2) / 2 * math.sin(math.radians(a))
             h = (r2 - r1) / 2
             d.rectangle([*P(ax - h, az - h), *P(ax + h, az + h)], fill=fill, outline=outline)
+    elif "arc" in el:
+        d.polygon(poly_pts(arc_poly(el["arc"])), fill=fill, outline=outline, width=width)
     else:
         d.polygon(poly_pts(el["poly"]), fill=fill, outline=outline, width=width)
+
+
+def arc_poly(arc):
+    cx, cz, r1, r2, a0, a1 = arc
+    steps = [a0 + (a1 - a0) * i / 40 for i in range(41)]
+    pt = lambda r, a: [cx + r * math.cos(math.radians(a)), cz + r * math.sin(math.radians(a))]
+    return [pt(r2, a) for a in steps] + [pt(r1, a) for a in reversed(steps)]
 
 
 def render(plan, base=None):
@@ -135,6 +151,11 @@ def render(plan, base=None):
         if el["kind"] == "plateforme":
             draw_shape(d, el, c("plateforme"))
 
+    # Quartiers d'abord : leurs rues passent par-dessus
+    for el in plan["elements"]:
+        if el["kind"] == "zone_libre":
+            draw_shape(d, el, c("zone_libre", 170 if base is None else 110), outline=(90, 90, 60, 255), width=3)
+
     for r in plan["routes"]:
         thick_line(d, r["line"], r["largeur"], c("route"))
     for e in plan["eau"]:
@@ -148,7 +169,7 @@ def render(plan, base=None):
         if el["kind"] == "pont":
             draw_shape(d, el, (110, 70, 40, 255))
 
-    order = ["zone_libre", "maisons", "parcelle", "place", "escalier", "marche", "batiment", "porte"]
+    order = ["maisons", "parcelle", "place", "escalier", "marche", "batiment", "porte"]
     for kind in order:
         for el in plan["elements"]:
             if el["kind"] != kind:
