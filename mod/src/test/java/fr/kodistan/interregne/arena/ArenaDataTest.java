@@ -47,6 +47,19 @@ class ArenaDataTest
         }
     }
 
+    /** The dead keep a hitbox: waiting in the box, they would stop the shots and hooks going through there. */
+    @Test
+    void theDeadWaitOutsideThePlayingSpace() throws IOException
+    {
+        for (final String id : ARENAS)
+        {
+            final ArenaDefinition arena = ArenaDefinition.parse(id, file(id));
+            final BlockPos view = arena.deathViewOrDefault();
+            assertFalse(arena.box().isInside(view), id + ": death view " + view + " in the box");
+            assertTrue(view.getY() + 2 < 384, id + ": death view " + view + " above the dimension");
+        }
+    }
+
     @Test
     void onlyLesPortesOpensForNow() throws IOException
     {

@@ -78,10 +78,13 @@ public record ArenaDefinition(
         return sides.size() == 4;
     }
 
-    /** Where a dead player watches from: the file's point, or 30 blocks above the centre of the box. */
+    /**
+     * Where a dead player waits: the file's point, or 5 blocks above the top of the box, at its centre. Never in the box:
+     * the dead keep a hitbox, a shot or a hook going through there would stop on someone nobody sees.
+     */
     public BlockPos deathViewOrDefault()
     {
-        return deathView != null ? deathView : new BlockPos(box.getCenter().getX(), box.getCenter().getY() + 30, box.getCenter().getZ());
+        return deathView != null ? deathView : new BlockPos(box.getCenter().getX(), box.maxY() + 5, box.getCenter().getZ());
     }
 
     /**

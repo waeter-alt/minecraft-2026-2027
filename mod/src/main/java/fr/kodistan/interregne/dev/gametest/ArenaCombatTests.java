@@ -29,6 +29,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
@@ -163,14 +164,22 @@ public final class ArenaCombatTests
             helper.assertTrue(player.getMainHandItem().isEmpty() && player.getItemBySlot(EquipmentSlot.CHEST).isEmpty() && player.getInventory().isEmpty(),
               "objets encore sur le mort");
             final float health = player.getHealth();
-            helper.assertFalse(player.hurt(player.damageSources().playerAttack(enemy), 6) || player.hurt(player.damageSources().generic(), 6)
-              || player.getHealth() < health, "le mort prend des dégâts");
+            // The fatal blow left a hurt cooldown that would refuse these on its own: cleared before each one, the void too
+            for (final DamageSource source : List.of(player.damageSources().playerAttack(enemy), player.damageSources().generic(),
+              player.damageSources().fellOutOfWorld()))
+            {
+                player.invulnerableTime = 0;
+                helper.assertFalse(player.hurt(source, 6), "le mort prend des dégâts : " + source.getMsgId());
+            }
+            helper.assertTrue(player.getHealth() == health, "le mort a perdu de la vie");
             helper.assertTrue(player.getAttributeValue(Attributes.MOVEMENT_SPEED) == 0 && player.getAttributeValue(Attributes.JUMP_STRENGTH) == 0
               && player.getAttributeValue(Attributes.GRAVITY) == 0, "le mort peut bouger");
             final PlayerTeam dead = player.getTeam();
             helper.assertTrue(dead != null && ArenaTeams.DEAD.equals(dead.getName()) && dead.getCollisionRule() == Team.CollisionRule.NEVER,
               "pas dans l'équipe des morts sans collision : " + dead);
             helper.assertTrue(player.blockPosition().equals(arena.deathViewOrDefault()), "pas au point de vue des morts : " + player.blockPosition());
+            helper.assertFalse(arena.box().isInside(player.blockPosition()), "le mort attend dans l'espace de jeu : " + player.blockPosition());
+            helper.assertFalse(player.canBeHitByProjectile(), "un projectile peut toucher le mort");
 
             ArenaDeath.choose(player, 2);
             final BlockPos chosen = arena.spawns().get(2).pos();
@@ -183,6 +192,7 @@ public final class ArenaCombatTests
                 helper.assertTrue(player.getTeam() != null && camp.equals(player.getTeam().getName()), "pas revenu dans son équipe de camp");
                 helper.assertTrue(ArenaDeath.isProtected(player), "pas protégé à la réapparition");
                 helper.assertTrue(player.getHealth() == player.getMaxHealth(), "pas réapparu en pleine vie");
+                helper.assertTrue(player.canBeHitByProjectile(), "les projectiles traversent le réapparu");
 
                 standAt(enemy, level, chosen.offset(2, 0, 0));
                 helper.assertFalse(hurts(player, enemy), "la protection n'arrête pas un coup");
@@ -415,6 +425,40 @@ public final class ArenaCombatTests
     public static void theVoidFifteenSecondsAfterAHitIsNobodys(final GameTestHelper helper)
     {
         voidAfterAHit(helper, 15 * 20, false);
+    }
+
+    /**
+     * The attacker leaves right after the hit, by the exit (still online) or by logging out: the victim's fall then is
+     * nobody's, nor is the victim's logout.
+     */
+    @GameTest(template = "empty", batch = BATCH, timeoutTicks = 300)
+    public static void anAttackerWhoLeftKillsNobody(final GameTestHelper helper)
+    {
+        final MinecraftServer server = helper.getLevel().getServer();
+        server.setPvpAllowed(true);
+        final ArenaDefinition arena = open(helper);
+        final ServerPlayer victim = fighter(helper, null);
+        final ServerPlayer attacker = fighter(helper, null);
+        final ServerPlayer quitter = fighter(helper, null);
+        final ServerPlayer runaway = fighter(helper, null);
+        helper.runAfterDelay(JOINED, () -> {
+            helper.assertTrue(hurts(victim, attacker), "le coup ne porte pas");
+            helper.assertTrue(hurts(quitter, runaway), "le coup ne porte pas");
+            ArenaSessions.exit(attacker, true);
+            done(runaway);
+            helper.runAfterDelay(20, () -> {
+                victim.teleportTo(victim.getX(), arena.deathBelow() - 5, victim.getZ());
+                leave(quitter);
+                helper.assertTrue(ArenaKillCredit.lastKill(quitter.getUUID()) == null, "déconnexion créditée à un joueur sorti : " + ArenaKillCredit.lastKill(quitter.getUUID()));
+                helper.runAfterDelay(2, () -> {
+                    final ArenaKillCredit.Kill kill = ArenaKillCredit.lastKill(victim.getUUID());
+                    helper.assertTrue(kill != null && ArenaDeath.isDead(victim), "pas mort sous la hauteur de mort de l'arène");
+                    helper.assertTrue(kill.killer() == null, "kill crédité à un joueur sorti : " + kill.killer());
+                    done(victim, attacker);
+                    helper.succeed();
+                });
+            });
+        });
     }
 
     @GameTest(template = "empty", batch = BATCH, timeoutTicks = 300)

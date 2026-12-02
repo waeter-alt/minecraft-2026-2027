@@ -25,6 +25,7 @@
     "AbstractEntityAIUsesFurnaceMixin",
     "AbstractWorkOrderMixin",
     "ArenaCommandBlockMixin",
+    "ArenaDeadPlayerMixin",
     "ArenaFireBlockMixin",
     "ArenaLavaFluidMixin",
     "BuildRequestMessageMixin",

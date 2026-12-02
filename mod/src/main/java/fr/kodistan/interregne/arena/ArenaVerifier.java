@@ -95,9 +95,9 @@ public final class ArenaVerifier
                 }
             }
         }
-        if (!arena.box().isInside(arena.deathViewOrDefault()))
+        if (arena.box().isInside(arena.deathViewOrDefault()))
         {
-            problems.add("point de vue des morts " + format(arena.deathViewOrDefault()) + " hors de la boîte");
+            problems.add("point de vue des morts " + format(arena.deathViewOrDefault()) + " dans la boîte : les tirs y toucheraient les morts");
         }
         return problems;
     }

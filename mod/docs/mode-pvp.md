@@ -241,7 +241,7 @@ C'est la partie la plus sensible du mode. La règle d'or : **le fichier du joueu
 
 **État « mort d'arène » (pas le mode Spectateur).** Le mode Spectateur est exclu : son menu (touches 1-9, molette) permet de se téléporter vers **n'importe quel joueur en ligne, dans n'importe quelle dimension** ; un mort d'arène pourrait se rendre chez un joueur de l'Overworld (base ennemie comprise), voler à travers les murs pour repérer l'arène, et la touche « contours » ferait briller tout le monde. À la place :
 - le joueur reste en **Aventure**, rendu **invisible** (et ses objets en main masqués), **invulnérable** (nos gardes annulent tout dégât reçu), immobile (modificateurs d'attributs à identifiant fixe : vitesse 0, saut 0, gravité 0), sans collision (équipe temporaire `arene_morts`, règle de collision « jamais ») ;
-- il est déplacé au **point de vue** de l'arène (champ `vueMort` du fichier, sinon centre + 30 blocs), ce qui règle aussi la mort dans le vide (plus de dégâts du vide en boucle) ;
+- il est déplacé au **point de vue** de l'arène (champ `vueMort` du fichier, sinon 5 blocs au-dessus du haut de la boîte, en son centre), ce qui règle aussi la mort dans le vide (plus de dégâts du vide en boucle). Ce point est **toujours hors de la boîte** (`/arene verifier` refuse le contraire) : le mort garde une boîte de collision, et une flèche, un sort ou le grappin qui passerait par là s'arrêterait sur lui. En plus, aucun projectile ne le touche (`mixin/ArenaDeadPlayerMixin`, côté client par l'équipe `arene_morts`) ;
 - toute attaque, utilisation d'objet ou interaction de sa part est annulée ; les soldats et sorts ne le ciblent pas ;
 - côté client, la caméra est posée sur un point fixe au-dessus du lieu de la mort (entité caméra locale, `Minecraft.setCameraEntity`), et l'écran de réapparition s'affiche.
 
@@ -285,7 +285,7 @@ L'équipe d'origine du joueur est mémorisée dans la sauvegarde et remise à la
 2. sinon le dernier frappeur, s'il a frappé dans les **10 dernières secondes** (chute dans le vide, lave, piège) ;
 3. sinon personne (mort « bête » : la série de la victime s'arrête, personne ne gagne).
 
-La déconnexion d'une victime frappée depuis moins de 10 s compte comme une mort créditée (3.5).
+La déconnexion d'une victime frappée depuis moins de 10 s compte comme une mort créditée (3.5). Un frappeur sorti de la partie (sortie ou déconnexion) ne reçoit aucun kill : ses coups donnés sont oubliés à sa sortie.
 
 **Le score** (classe de logique pure `ArenaScore`, testée en JUnit) :
 
@@ -316,7 +316,7 @@ Contenu : `active`, dimension, version de pose, boîte de l'arène, couches de s
 
 Les fichiers sont lus au chargement des données (`AddReloadListenerEvent`) : un `/reload` suffit après une modification. Une erreur de format désactive l'arène fautive (journal en erreur), pas le mod.
 
-**Vérification** : `/arene verifier <id>` téléporte l'admin dans l'arène et contrôle chaque position (apparition et guichet : 2 blocs d'air au-dessus d'un bloc plein ; socle : bloc d'air, à plus de 3 blocs d'une entrée de portail ou d'un bloc de commande gardé ; zone de largage : ciel dégagé). Il affiche un rapport avec les positions fautives. Le même contrôle tourne en GameTest.
+**Vérification** : `/arene verifier <id>` téléporte l'admin dans l'arène et contrôle chaque position (apparition et guichet : 2 blocs d'air au-dessus d'un bloc plein ; socle : bloc d'air, à plus de 3 blocs d'une entrée de portail ou d'un bloc de commande gardé ; zone de largage : ciel dégagé ; point de vue des morts : hors de la boîte). Il affiche un rapport avec les positions fautives. Le même contrôle tourne en GameTest.
 
 **Données provisoires fournies** : l'arène **Les Portes** (plein jour, sans Create, la plus simple), `"active": true`, avec les apparitions prises dans `atelier/docs/arene_portes.md` (centre X0 Z0 : est 45 87 0, ouest -45 87 0, sud -15 87 43, nord -14 87 -43), les guichets 3 blocs vers l'intérieur, et 6 socles provisoires placés **à au moins 3 blocs des 16 entrées de portail** (8 couleurs × 2 lieux, relevées dans les blocs de commande de `portes.nbt` : la fiche n'en listait que 10 ; un socle sur une entrée téléporterait celui qui le ramasse). Le guichet sud est à 2 blocs de l'apparition (-15 87 41) : à 3, la case est occupée. Les 6 autres arènes ont un fichier **`"active": false`** avec seulement leurs couches et leurs apparitions de fiche, à compléter : elles ne s'ouvrent pas (pas de guichet ni de socle) tant qu'on ne les a pas passées à `true`.
 
@@ -555,7 +555,7 @@ Le multi-kill prime sur la série quand les deux tombent sur le même kill (une 
     { "pos": [20, 87, 14], "type": "cristal_petit" }
   ],
   "zonesLargage": [ [0, 87, 20] ],
-  "vueMort": [0, 120, 0],
+  "vueMort": [0, 145, 0],
   "objectifs": [],
   "mortSous": 40,
   "sol": 86,
@@ -569,7 +569,7 @@ Le multi-kill prime sur la série quand les deux tombent sur le même kill (une 
 - `angle` : orientation du regard, le `yaw` de Minecraft tel quel (0 regarde le sud, 90 l'ouest, 180 le nord, -90 l'est) : l'apparition est regarde vers l'ouest, donc 90.
 - `sol` : facultatif. Hauteur de l'herbe du sol d'`Arene Semaine` (86) ; sous l'emprise des structures, l'import pose de la terre du bas de la boîte jusque-là, et l'herbe à cette hauteur, avant les structures (3.1, 3.3). Absent pour la Jungle, qui flotte.
 - `version` : informative (rapport de pose) ; l'arène est de toute façon reposée à chaque ouverture.
-- `vueMort` : facultatif (centre + 30 blocs sinon).
+- `vueMort` : facultatif (5 blocs au-dessus de la boîte, en son centre, sinon) ; toujours **hors** de la boîte (3.6).
 - Les valeurs ci-dessus pour les Portes sont **provisoires** (la boîte et le socle d'exemple sont à relever en jeu) : `/arene verifier portes` les contrôle, y compris l'écart avec les entrées de portail.
 
 ### 7.2 Un kit : `data/interregne/arene_kit/<id>.json`
@@ -683,7 +683,7 @@ Nouvelle section `arena` dans `Config.java` (valeurs par défaut proposées, tou
 - **Mort d'arène + changement de dimension** (téléportation vers un joueur de l'Overworld) : sortie complète et retour à la position de départ, pas chez la cible.
 - Tir ami : mêlée et flèche entre deux joueurs de même colonie → aucun dégât ; entre deux colonies alliées → dégâts.
 - **Sorts de zone** (Spell Engine) : entre deux colonies → dégâts ; contre un joueur sans colonie → dégâts ; soin de zone ennemi → ne soigne pas.
-- Crédit du kill : victime poussée dans le vide 5 s après un coup → crédit ; 15 s après → personne ; déconnexion 5 s après un coup → crédit.
+- Crédit du kill : victime poussée dans le vide 5 s après un coup → crédit ; 15 s après → personne ; déconnexion 5 s après un coup → crédit ; frappeur sorti (sortie ou déconnexion) avant la chute ou la déconnexion de sa victime → personne.
 - Changement de dimension forcé → sortie complète, retour à la position de départ.
 - Déconnexion : sortie sans téléportation, reconnexion → position de retour.
 - **Gardes de dimension** : aucune apparition de monstre, feu qui ne se propage pas, explosion qui ne casse aucun bloc.

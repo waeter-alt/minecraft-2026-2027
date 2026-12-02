@@ -72,18 +72,32 @@ public final class ArenaKillCredit
     static Kill onDeath(final ServerPlayer victim, final DamageSource source)
     {
         final ServerPlayer direct = ArenaCombat.author(source);
-        return record(victim, credit(victim.getUUID(), direct == null ? null : direct.getUUID(), LAST_HIT.remove(victim.getUUID()),
+        // An arrow still flying when its archer left: no kill for someone out of the game
+        final UUID author = direct == null || !ArenaCamps.hasSession(direct) ? null : direct.getUUID();
+        return record(victim, credit(victim.getUUID(), author, stillInGame(victim, LAST_HIT.remove(victim.getUUID())),
           victim.server.getTickCount(), window()), false);
     }
 
     /** A victim who logs out right after a hit dies for whoever hit them; otherwise nothing happens. */
     static void onLogout(final ServerPlayer victim)
     {
-        final UUID killer = credit(victim.getUUID(), null, LAST_HIT.remove(victim.getUUID()), victim.server.getTickCount(), window());
+        final UUID killer = credit(victim.getUUID(), null, stillInGame(victim, LAST_HIT.remove(victim.getUUID())), victim.server.getTickCount(), window());
         if (killer != null)
         {
             record(victim, killer, true);
         }
+    }
+
+    /** The hit, when its attacker is still in an arena game; the attacker's exit purges it already, this is the safety net. */
+    @Nullable
+    private static Hit stillInGame(final ServerPlayer victim, @Nullable final Hit hit)
+    {
+        if (hit == null)
+        {
+            return null;
+        }
+        final ServerPlayer attacker = victim.server.getPlayerList().getPlayer(hit.attacker());
+        return attacker != null && ArenaCamps.hasSession(attacker) ? hit : null;
     }
 
     private static Kill record(final ServerPlayer victim, @Nullable final UUID killer, final boolean logout)
@@ -111,10 +125,11 @@ public final class ArenaKillCredit
         return LAST_KILL.get(victim);
     }
 
-    /** Out of the arena: hits taken there no longer count. */
+    /** Out of the arena: hits taken there no longer count, nor hits given (a player who left kills nobody). */
     static void forget(final UUID player)
     {
         LAST_HIT.remove(player);
+        LAST_HIT.values().removeIf(hit -> hit.attacker().equals(player));
     }
 
     static void clear()
