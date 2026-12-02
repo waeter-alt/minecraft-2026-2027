@@ -2,6 +2,7 @@ package fr.kodistan.interregne.arena;
 
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.network.ArenaActivityPayload;
 import fr.kodistan.interregne.network.ArenaEventPayload;
 import fr.kodistan.interregne.politics.Influence;
 import net.minecraft.ChatFormatting;
@@ -14,6 +15,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.jetbrains.annotations.Nullable;
 
 import java.net.InetAddress;
@@ -83,6 +85,18 @@ public final class ArenaScoring
     static void active(final ServerPlayer player)
     {
         SCORE.active(player.getUUID(), player.server.getTickCount());
+    }
+
+    /**
+     * The client says the player used a key, a button or the mouse: activity even when the server sees no move, since a
+     * detached camera (Shoulder Surfing) turns without turning the player.
+     */
+    public static void onClientActivity(final ArenaActivityPayload payload, final IPayloadContext context)
+    {
+        if (context.player() instanceof ServerPlayer player && ArenaCamps.hasSession(player) && !ArenaDeath.isDead(player))
+        {
+            active(player);
+        }
     }
 
     /** The player was moved by the game (respawn): where they stand now is not activity. */
