@@ -1,0 +1,42 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "pierre": "minecraft:block/cobblestone",
+    "minerai": "minecraft:block/gold_ore",
+    "bois": "minecraft:block/spruce_planks",
+    "particle": "minecraft:block/gold_ore"
+  },
+  "elements": [
+    {
+      "from": [0, 0, 0], "to": [16, 3, 16],
+      "faces": {
+        "down":  {"uv": [0, 0, 16, 16], "texture": "#pierre", "cullface": "down"},
+        "up":    {"uv": [0, 0, 16, 16], "texture": "#pierre"},
+        "north": {"uv": [0, 13, 16, 16], "texture": "#pierre", "cullface": "north"},
+        "south": {"uv": [0, 13, 16, 16], "texture": "#pierre", "cullface": "south"},
+        "west":  {"uv": [0, 13, 16, 16], "texture": "#pierre", "cullface": "west"},
+        "east":  {"uv": [0, 13, 16, 16], "texture": "#pierre", "cullface": "east"}
+      }
+    },
+    {
+      "from": [2, 3, 2], "to": [14, 13, 14],
+      "faces": {
+        "north": {"uv": [2, 3, 14, 13], "texture": "#minerai"},
+        "south": {"uv": [2, 3, 14, 13], "texture": "#minerai"},
+        "west":  {"uv": [2, 3, 14, 13], "texture": "#minerai"},
+        "east":  {"uv": [2, 3, 14, 13], "texture": "#minerai"}
+      }
+    },
+    {
+      "from": [1, 13, 1], "to": [15, 16, 15],
+      "faces": {
+        "down":  {"uv": [1, 1, 15, 15], "texture": "#bois"},
+        "up":    {"uv": [1, 1, 15, 15], "texture": "#bois", "cullface": "up"},
+        "north": {"uv": [1, 0, 15, 3], "texture": "#bois"},
+        "south": {"uv": [1, 0, 15, 3], "texture": "#bois"},
+        "west":  {"uv": [1, 0, 15, 3], "texture": "#bois"},
+        "east":  {"uv": [1, 0, 15, 3], "texture": "#bois"}
+      }
+    }
+  ]
+}

@@ -63,6 +63,7 @@ public final class Couronnes
           output.accept(GUICHET_ITEM.get());
           output.accept(TRONE_ITEM.get());
           output.accept(RegionalBanks.BANK_ITEM.get());
+          output.accept(fr.kodistan.interregne.economy.mine.MineCouronnes.ITEM.get());
       })
       .build());
 

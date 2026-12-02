@@ -18,6 +18,7 @@ public final class HutBodies
     private static final HutBody DEPOT = new DepotBody();
     private static final HutBody RELAIS = new RelaisBody();
     private static final HutBody GARRISON = new GarrisonBody();
+    private static final HutBody MINE = new MineBody();
 
     private HutBodies()
     {
@@ -32,6 +33,7 @@ public final class HutBodies
             case "depot_regional" -> DEPOT;
             case "relais_commercial" -> RELAIS;
             case "combatacademy", "archery" -> GARRISON;
+            case "mine_couronnes" -> MINE;
             default -> null;
         };
     }
@@ -70,6 +72,15 @@ public final class HutBodies
     public static void openGarrison(final IBuildingView building)
     {
         GarrisonBody.open(building);
+    }
+
+    /**
+     * A frozen game of Les filons in the mine's hut window (UiShot): mid-play, or its result.
+     */
+    public static void previewFilons(final IBuildingView mine, final fr.kodistan.interregne.client.hut.filons.FilonsGame.State state, final int hits, final int shots,
+      final double time, final boolean newRecord, final boolean aim)
+    {
+        ((MineBody) MINE).preview(mine.getPosition(), state, hits, shots, time, newRecord, aim);
     }
 
     /**

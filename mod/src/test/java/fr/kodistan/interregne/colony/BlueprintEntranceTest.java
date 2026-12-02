@@ -26,7 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
  */
 class BlueprintEntranceTest
 {
-    private static final String[] PACKS = {"commerce/relais", "regions/banque", "regions/depot"};
+    private static final String[] PACKS = {"commerce/relais", "regions/banque", "regions/depot", "mine/mine"};
     private static final int DEPTH = 2;
     private static final int FLANK = 3;
     private static final Set<String> EMPTY = Set.of("minecraft:air", "minecraft:cave_air", "structurize:blocksubstitution");

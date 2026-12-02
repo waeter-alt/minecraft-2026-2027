@@ -20,6 +20,7 @@ import fr.kodistan.interregne.client.walls.ClientWalls;
 import fr.kodistan.interregne.client.walls.WallPlannerScreen;
 import fr.kodistan.interregne.colony.BuildCosts;
 import fr.kodistan.interregne.colony.BuildingUnlocks;
+import fr.kodistan.interregne.colony.HutQuotas;
 import fr.kodistan.interregne.colony.UniqueHuts;
 import fr.kodistan.interregne.economy.Wallet;
 import fr.kodistan.interregne.client.build.BuildMode;
@@ -203,7 +204,40 @@ public final class CatalogueScreen extends ParchmentScreen
 
     private boolean unavailable(final CatalogueIndex.Entry entry)
     {
-        return levelLocked(entry) || locked(entry);
+        return levelLocked(entry) || atQuota(entry) || locked(entry);
+    }
+
+    /**
+     * How many of this building the colony has, built or still a construction site.
+     */
+    private int countBuilt(final CatalogueIndex.Entry entry)
+    {
+        if (DevOverrides.hutCount != null && HutQuotas.has(entry.buildingId()))
+        {
+            return DevOverrides.hutCount;
+        }
+        final IColonyView colony = colonyView();
+        if (entry.hut() == null || colony == null)
+        {
+            return 0;
+        }
+        int count = 0;
+        for (final var building : colony.getBuildings())
+        {
+            if (building.getBuildingType().getRegistryName().getPath().equals(entry.buildingId()))
+            {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /**
+     * A building the town hall allows only so many of (the mines), when the colony has them all: greyed until a higher town hall.
+     */
+    private boolean atQuota(final CatalogueIndex.Entry entry)
+    {
+        return HutQuotas.has(entry.buildingId()) && !levelLocked(entry) && HutQuotas.atQuota(entry.buildingId(), countBuilt(entry), townHallLevel);
     }
 
     /**
@@ -252,11 +286,36 @@ public final class CatalogueScreen extends ParchmentScreen
         variant = 0;
     }
 
+    /**
+     * A full card's status on one line, or on two (the name moves up) when the card is too narrow for it: never cut.
+     */
+    private List<String> quotaLines(final CatalogueIndex.Entry entry, final int cardW)
+    {
+        final String text = HutQuotas.cardText(entry.buildingId(), countBuilt(entry), townHallLevel);
+        final boolean more = HutQuotas.nextLevel(entry.buildingId(), townHallLevel) > 0;
+        final int width = cardW - 25 - (more ? Ui.LOCK_W + 3 : 0) - 4;
+        if (font.width(text) <= width)
+        {
+            return List.of(text);
+        }
+        final String first = font.plainSubstrByWidth(text, width);
+        final int cut = first.lastIndexOf(' ');
+        final String head = cut > 0 && first.length() < text.length() ? first.substring(0, cut) : first;
+        final String tail = text.substring(head.length()).strip();
+        if (font.width(tail) <= width)
+        {
+            return List.of(head, tail);
+        }
+        // Too narrow even on two lines: the short form (« Hôtel niv. 3 »), the right panel keeps the whole sentence
+        return List.of(fit(HutQuotas.cardShort(entry.buildingId(), countBuilt(entry), townHallLevel), width));
+    }
+
     private List<MutableComponent> requirementsOf(final CatalogueIndex.Entry entry)
     {
         final List<MutableComponent> own = requirementsOfMineColonies(entry);
         final String unique = uniqueRefusal(entry);
-        if (unique == null && !levelLocked(entry))
+        final boolean capped = atQuota(entry);
+        if (unique == null && !capped && !levelLocked(entry))
         {
             return own;
         }
@@ -269,6 +328,10 @@ public final class CatalogueScreen extends ParchmentScreen
         if (unique != null)
         {
             all.add(Component.literal(unique).withStyle(ChatFormatting.RED));
+        }
+        if (capped)
+        {
+            all.add(Component.literal(HutQuotas.message(entry.buildingId(), townHallLevel)).withStyle(ChatFormatting.RED));
         }
         return all;
     }
@@ -623,7 +686,8 @@ public final class CatalogueScreen extends ParchmentScreen
             final int cy = grid.y(i);
             final var built = existing(entry);
             final boolean byLevel = built == null && levelLocked(entry);
-            final boolean locked = built == null && (byLevel || locked(entry));
+            final boolean capped = built == null && atQuota(entry);
+            final boolean locked = built == null && (byLevel || capped || locked(entry));
             Ui.card(graphics, cx, cy, cardW, CARD_H, entry == selected, inside(mouseX, mouseY, cx, cy, cardW, CARD_H), locked);
             if (UniqueHuts.isUnique(entry.buildingId()) && entry != selected)
             {
@@ -637,12 +701,13 @@ public final class CatalogueScreen extends ParchmentScreen
             {
                 entry.icon().draw(graphics, cx + 3, cy + 6, 20);
             }
-            if (byLevel)
+            if (byLevel || capped)
             {
                 // Greyed: a veil of the card's own paper over the picture
                 graphics.fill(cx + 2, cy + 4, cx + 25, cy + 28, 0xA0DCC48E);
             }
-            graphics.drawString(font, fit(entry.name(), cardW - 30), cx + 25, cy + 6, locked ? Palette.MUTED : Palette.INK, false);
+            final int nameY = capped && quotaLines(entry, cardW).size() > 1 ? cy + 3 : cy + 6;
+            graphics.drawString(font, fit(entry.name(), cardW - 30), cx + 25, nameY, locked ? Palette.MUTED : Palette.INK, false);
             if (built != null)
             {
                 final int level = built.getBuildingLevel();
@@ -653,6 +718,21 @@ public final class CatalogueScreen extends ParchmentScreen
             {
                 Ui.lock(graphics, cx + 25, cy + 17, Palette.AMBER_TEXT);
                 graphics.drawString(font, fit("Niveau " + entry.unlockLevel(), cardW - 25 - Ui.LOCK_W - 8), cx + 25 + Ui.LOCK_W + 3, cy + 18, Palette.AMBER_TEXT, false);
+            }
+            else if (capped)
+            {
+                final boolean more = HutQuotas.nextLevel(entry.buildingId(), townHallLevel) > 0;
+                final List<String> lines = quotaLines(entry, cardW);
+                int ly = lines.size() > 1 ? cy + 12 : cy + 18;
+                if (more)
+                {
+                    Ui.lock(graphics, cx + 25, ly - 1, Palette.AMBER_TEXT);
+                }
+                for (final String line : lines)
+                {
+                    graphics.drawString(font, line, cx + 25 + (more ? Ui.LOCK_W + 3 : 0), ly, more ? Palette.AMBER_TEXT : Palette.MUTED, false);
+                    ly += 9;
+                }
             }
             else if (locked)
             {
@@ -856,7 +936,9 @@ public final class CatalogueScreen extends ParchmentScreen
 
         final boolean canPlace = missing.isEmpty();
         final boolean hover = canPlace && inside(mouseX, mouseY, x, buttonY, width, 18);
-        final String action = canPlace ? "Placer" : levelLocked(selected) ? "Niveau " + selected.unlockLevel() + " requis" : "Verrouillé";
+        final int quotaLevel = atQuota(selected) ? HutQuotas.nextLevel(selected.buildingId(), townHallLevel) : 0;
+        final String action = canPlace ? "Placer" : levelLocked(selected) ? "Niveau " + selected.unlockLevel() + " requis"
+          : quotaLevel > 0 ? "Niveau " + quotaLevel + " requis" : quotaLevel < 0 ? "Maximum atteint" : "Verrouillé";
         Ui.button(graphics, font, x, buttonY, width, Ui.BUTTON_H, fit(action, width - 6), Ui.ButtonStyle.PRIMARY, canPlace, hover);
 
         for (final Ui.Slot slot : flowSlots)

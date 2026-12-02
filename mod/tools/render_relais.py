@@ -326,6 +326,9 @@ def is_opaque_cube(entry):
     return not any(k in n for k in FULL_OPAQUE_SKIP) and n != 'relais_commercial'
 
 
+NO_LAWN = set()  # cells the lawn leaves open (render_mine.py: the mouth of the shaft)
+
+
 def render_level(level, margin=3):
     blocks, (sx, sy, sz), anchor = load(level)
     cut = int(os.environ.get('CUT', '999'))  # CUT=n: leave out everything from height n up, to look inside
@@ -333,7 +336,8 @@ def render_level(level, margin=3):
     # a flat grass lawn under and around the building (not part of the blueprint)
     for x in range(-margin, sx + margin):
         for z in range(-margin, sz + margin):
-            scene[(x, -1, z)] = ('minecraft:grass_block', {})
+            if (x, -1, z) not in NO_LAWN:
+                scene.setdefault((x, -1, z), ('minecraft:grass_block', {}))
     # canvas size from the projected extent
     corners = [project(x, y, z) for x in (-margin, sx + margin) for z in (-margin, sz + margin) for y in (-1, sy + 3)]
     minx, maxx = min(c[0] for c in corners), max(c[0] for c in corners)
@@ -374,7 +378,7 @@ def render_level(level, margin=3):
                         continue
                 if n.endswith('_wall_banner'):
                     bn = n[: -len('_wall_banner')]
-                    banner = tuple(T.tint('white_wool', {'red': (190, 40, 40), 'white': (240, 240, 240)}.get(bn, (190, 40, 40))) for _ in range(3))
+                    banner = tuple(T.tint('white_wool', {'red': (190, 40, 40), 'white': (240, 240, 240), 'yellow': (235, 190, 50), 'blue': (50, 70, 170)}.get(bn, (190, 40, 40))) for _ in range(3))
                     draw_box(canvas, x, y, z, box, banner, ox, oy, cull, False)
                     continue
                 if n == 'water':

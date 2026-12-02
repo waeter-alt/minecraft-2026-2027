@@ -87,9 +87,9 @@ Le client ouvre le monde, affiche chaque écran demandé avec des données facti
    - `hubtool:<clipboard|permissions|alliances|appearance|mercenary|stats|all>`
    - `building:<type|all>` : vue d'ensemble + chaque page de la colonne de gauche, nommées `<type>-<page>` (ex. `farmer-fields`)
    - `citizen:<n>`, `hud`
-   - `catalogue` : le catalogue de construction tel que la colonie l'a ; `catalogue:<niveau>[:<catégorie>]` fait croire à un hôtel de ville de ce niveau (cadenas, bannières, page Murailles), catégories `fundamentals`, `food`, `wood_stone`, `mines`, `services`, `army`, `walls`, `knowledge`, `grounds`, `decoration` ; `catalogue:locks` = niveaux 1, 2 et 5
+   - `catalogue` : le catalogue de construction tel que la colonie l'a ; `catalogue:<niveau>[:<catégorie>]` fait croire à un hôtel de ville de ce niveau (cadenas, bannières, page Murailles), catégories `fundamentals`, `food`, `wood_stone`, `mines`, `services`, `army`, `walls`, `knowledge`, `grounds`, `decoration` ; `catalogue:locks` = niveaux 1, 2 et 5 ; `catalogue:plafond` = la carte de la Mine à couronnes sous son plafond (niveau 3, 1 mine), au plafond (niveau 2, 1 mine) et au maximum (niveau 5, 3 mines), sans poser de mine
    - `banner:<bois|pierre|ble|brique|minerai|all>` : le panneau de la colonie (celui qui descend en haut de l'écran à l'entrée d'une colonie), posé en position de repos avec le nom « Brumeval »
-   - `block:<bank|regionalbank|comptoir|market|throne|crops|all>`
+   - `block:<bank|regionalbank|comptoir|market|throne|crops|all>` ; Mine à couronnes : `block:mine`, `mine-pleine`, `mine-ralentie`, `mine-sans-banque`, `mine-sans-mineur`, le mini-jeu Les filons figé `mine-filons` (curseur), `mine-filons-viseur` (viseur Valorant), `mine-filons-record`, `mine-filons-resultat`, et l'onglet `mine-reglages` (sensibilité, DPI, record) (il faut une mine dans la colonie : `/playtest hutte <colonie> mine <niveau>`). La capture de souris et la visée réelle ne se testent qu'à la main, avec une vraie souris
    - `menu` : écran titre (`title`) et, si on est dans un monde, menu pause (`pause`) ; c'est ainsi qu'on vérifie un layout FancyMenu (voir `fancymenu.md`)
    - `list` : liste juste les types de bâtiments ; `none` : ouvre seulement le monde
 

@@ -277,6 +277,57 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
             bodyField.setValue(typed);
             addWidget(bodyField);
         }
+        if (body != null)
+        {
+            body.widgets(font, this::addWidget);
+        }
+    }
+
+    @Override
+    public void render(final GuiGraphics graphics, final int mouseX, final int mouseY, final float partialTick)
+    {
+        // A captured mouse has no cursor: its hidden position must not hover or light up anything
+        final boolean captured = body != null && body.capturing();
+        super.render(graphics, captured ? Integer.MIN_VALUE : mouseX, captured ? Integer.MIN_VALUE : mouseY, partialTick);
+    }
+
+    @Override
+    public boolean mouseClicked(final double mouseX, final double mouseY, final int button)
+    {
+        // The hidden cursor's clicks could land on ✕ or a button: while captured, they are all the body's
+        if (body != null && body.capturing())
+        {
+            body.mouseClicked(mouseX, mouseY, button);
+            return true;
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean keyPressed(final int key, final int scanCode, final int modifiers)
+    {
+        if (body != null)
+        {
+            if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE && body.escape())
+            {
+                return true;
+            }
+            if (body.capturing())
+            {
+                return true;
+            }
+        }
+        return super.keyPressed(key, scanCode, modifiers);
+    }
+
+    @Override
+    public void removed()
+    {
+        super.removed();
+        if (body != null)
+        {
+            body.removed();
+        }
     }
 
     @Override
@@ -416,7 +467,7 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         final int width = mainWidth();
         final int top = mainTop();
         final int bottom = mainBottom();
-        scroll = Math.max(0, Math.min(scroll, contentHeight - (bottom - top)));
+        scroll = body != null && body.busy() ? 0 : Math.max(0, Math.min(scroll, contentHeight - (bottom - top)));
         final boolean overMain = Ui.inside(mouseX, mouseY, x, top, width, bottom - top);
         final int my = overMain ? mouseY : Integer.MIN_VALUE;
 
@@ -425,17 +476,21 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
             renderStock(graphics, mouseX, mouseY, x, top, width, bottom);
             return;
         }
-        if (body != null)
-        {
-            graphics.enableScissor(x, top, x + width, bottom);
-            final int end = body.render(kit, graphics, mouseX, my, tab, building, x, top - scroll, width);
-            graphics.disableScissor();
-            contentHeight = end + scroll - top;
-            scrollbar(graphics, x, width, top, bottom);
-            return;
-        }
         graphics.enableScissor(x, top, x + width, bottom);
         int y = top - scroll;
+        if (body != null)
+        {
+            final int end = body.render(kit, graphics, mouseX, my, tab, building, x, y, width);
+            if (!tab.isEmpty() || !body.keepsWorkers())
+            {
+                graphics.disableScissor();
+                contentHeight = end + scroll - top;
+                scrollbar(graphics, x, width, top, bottom);
+                return;
+            }
+            // A hut with a worker: its state, workers and requests under the body (its production is the body's)
+            y = end + 4;
+        }
         final List<Worker> workers = workers();
         final List<IRequest<?>> requests = requests(workers);
 
@@ -460,7 +515,7 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         {
             y = renderResidents(graphics, mouseX, my, x, y, width, home);
         }
-        else
+        else if (body == null)
         {
             y = renderProduction(graphics, mouseX, my, x, y, width, workers);
         }
@@ -1130,13 +1185,26 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         {
             Ui.label(graphics, font, "DÉBLOQUE", x, y);
             y += 11;
-            if (Yields.isRawProducer(building.getBuildingType()))
+            final List<String> gains = body == null ? null : body.upgradeGains(building, target);
+            if (gains != null)
             {
-                graphics.drawString(font, fit("+ Récoltes ×" + format(Yields.outputMultiplier(target)), width), x, y, Palette.GREEN, false);
-                y += 10;
+                for (final String gain : gains)
+                {
+                    graphics.drawString(font, fit(gain, width), x, y, Palette.GREEN, false);
+                    y += 10;
+                }
+                y += 2;
             }
-            graphics.drawString(font, fit("+ Vitesse ×" + format(Yields.speedMultiplier(target)), width), x, y, Palette.GREEN, false);
-            y += 12;
+            else
+            {
+                if (Yields.isRawProducer(building.getBuildingType()))
+                {
+                    graphics.drawString(font, fit("+ Récoltes ×" + format(Yields.outputMultiplier(target)), width), x, y, Palette.GREEN, false);
+                    y += 10;
+                }
+                graphics.drawString(font, fit("+ Vitesse ×" + format(Yields.speedMultiplier(target)), width), x, y, Palette.GREEN, false);
+                y += 12;
+            }
         }
         else
         {
@@ -1242,6 +1310,10 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
     @Override
     protected boolean clicked(final double mouseX, final double mouseY)
     {
+        if (body != null && body.mouseClicked(mouseX, mouseY, 0))
+        {
+            return true;
+        }
         if (bodyField != null && fieldDrawn && bodyField.isMouseOver(mouseX, mouseY))
         {
             setFocused(bodyField);
@@ -1267,6 +1339,10 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
     @Override
     public boolean mouseScrolled(final double mouseX, final double mouseY, final double scrollX, final double scrollY)
     {
+        if (body != null && body.busy())
+        {
+            return true;
+        }
         scroll -= (int) (scrollY * 12);
         return true;
     }

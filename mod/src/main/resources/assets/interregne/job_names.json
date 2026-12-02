@@ -3,6 +3,7 @@
   "builder": ["Bâtisseur", "Bâtisseuse"],
   "deliveryman": ["Livreur", "Livreuse"],
   "miner": ["Mineur", "Mineuse"],
+  "mineur_or": ["Mineur d'or", "Mineuse d'or"],
   "quarrier": ["Carrier", "Carrière"],
   "lumberjack": ["Bûcheron", "Bûcheronne"],
   "farmer": ["Fermier", "Fermière"],

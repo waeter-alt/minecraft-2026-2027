@@ -9,6 +9,7 @@ import com.minecolonies.api.colony.IColonyManager;
 import com.minecolonies.api.util.SoundUtils;
 import fr.kodistan.interregne.colony.BuildNow;
 import fr.kodistan.interregne.colony.BuildingUnlocks;
+import fr.kodistan.interregne.colony.HutQuotas;
 import fr.kodistan.interregne.colony.PlacementOverlap;
 import fr.kodistan.interregne.colony.UniqueHuts;
 import net.minecraft.ChatFormatting;
@@ -54,7 +55,8 @@ public abstract class SurvivalHandlerMixin
     }
 
     /**
-     * A colony has one relais, one bank, one depot: a second blueprint of them is refused before anything is placed.
+     * A colony has one relais, one bank, one depot, and as many mines as its town hall allows: one more blueprint of them is
+     * refused before anything is placed.
      */
     @Inject(method = "handle", at = @At("HEAD"), cancellable = true)
     private void interregne$oneOfEach(
@@ -74,7 +76,8 @@ public abstract class SurvivalHandlerMixin
         }
         final Block hut = blueprint.getBlockState(blueprint.getPrimaryBlockOffset()).getBlock();
         final IColony colony = IColonyManager.getInstance().getColonyByPosFromWorld(world, blockPos);
-        final String refusal = UniqueHuts.refusal(colony, hut);
+        final String unique = UniqueHuts.refusal(colony, hut);
+        final String refusal = unique != null ? unique : HutQuotas.refusal(colony, hut);
         if (refusal != null)
         {
             player.sendSystemMessage(Component.literal(refusal).withStyle(ChatFormatting.RED));
