@@ -15,8 +15,7 @@ import itertools
 import souffles_rotors as rot
 
 COMPTEURS = ("galerie", "trav1", "trav2", "anneau", "salle5", "rotors", "rt")
-ETAPES = {3: "Remonte la Galerie des Girouettes", 4: "Trouve le chemin des Rotors", 5: "Fais tourner les trois rotors",
-          6: "Tu tiens la clé d'étain : redescends aux soufflets"}
+LORE_ETAIN = r'''components:{"minecraft:lore":["{\"text\":\"Ouvre la porte d'étain de la salle des soufflets\",\"color\":\"gray\",\"italic\":false}"]}'''
 SQUELETTE = ('{PersistenceRequired:1b,Tags:["souffles_mob"],ArmorItems:[{},{},{},{id:"minecraft:leather_helmet",count:1,'
              'components:{"minecraft:unbreakable":{}}}],ArmorDropChances:[0.0f,0.0f,0.0f,0.0f]}')
 ETATS = "hdbg"                                                  # l'ordre des sens d'un deflecteur dans le reglage (base 4)
@@ -64,8 +63,8 @@ def construire(infos, txt, pos):
     f["souffles_galerie_atteinte"] = _fichier(
         "La premiere fois qu'on sort de l'escalier : nouvel objectif, point de reapparition, la cinematique, les squelettes.",
         "scoreboard players set #galerie souffles 1", sur_etape(0, 2) + "scoreboard players set #etape souffles 3",
-        f"spawnpoint @a {apparition(perche)}", "function atelier:souffles_squelettes", "scoreboard players operation #libre cine = #t cine",
-        "execute if score #libre cine matches 0 run function atelier:souffles_cine_debut_galerie")
+        f"spawnpoint @a {apparition(perche)}", "function atelier:souffles_squelettes", "function atelier:souffles_expl_galerie",
+        "scoreboard players operation #libre cine = #t cine", "execute if score #libre cine matches 0 run function atelier:souffles_cine_debut_galerie")
     f["souffles_squelettes"] = _fichier(
         "Deux squelettes sur la Galerie (casque incassable : le jour ne les brule pas).",
         *[f"summon minecraft:skeleton {xyz(p)} {SQUELETTE}" for p in g["squelettes"]])
@@ -89,7 +88,7 @@ def construire(infos, txt, pos):
     s5 = e["salle5"]
     f["souffles_salle5_atteinte"] = _fichier(
         "La premiere fois qu'on entre dans la salle des Deux Souffles : la Brise.", "scoreboard players set #salle5 souffles 1",
-        sur_etape(0, 3) + "scoreboard players set #etape souffles 4",
+        sur_etape(0, 3) + "scoreboard players set #etape souffles 4", "function atelier:souffles_expl_salle5",
         f'summon minecraft:breeze {xyz(s5["brise"])} {{PersistenceRequired:1b,Tags:["souffles_mob","souffles_brise"]}}')
     tick.append(f"execute if score #salle5 souffles matches 0 if entity @a[{zone(s5['zone'])},gamemode=!spectator] "
                 "run function atelier:souffles_salle5_atteinte")
@@ -151,18 +150,21 @@ def construire(infos, txt, pos):
     centre = (r["zone"][0] + 10, r["zone"][1] + 1, (r["zone"][2] + r["zone"][5]) // 2)
     f["souffles_rotors_reussi"] = _fichier(
         "Les trois rotors tournent ensemble : la cinematique, puis le coffre de la cle d'etain (tout de suite si une autre scene est en cours).",
-        "scoreboard players set #rotors souffles 1", "scoreboard players set #etape souffles 6",
+        "scoreboard players set #rotors souffles 1", "scoreboard players set #etape souffles 6", "function atelier:souffles_expl_cle_etain",
         f"playsound minecraft:block.beacon.power_select master @a {xyz(centre)} 4 1.2", "scoreboard players operation #libre cine = #t cine",
         "execute if score #libre cine matches 0 run function atelier:souffles_cine_debut_rotors",
         "execute unless score #libre cine matches 0 run function atelier:souffles_coffre")
     f["souffles_coffre"] = _fichier(
         "Le coffre de la cle d'etain apparait.",
-        f'setblock {txt(r["coffre"])} minecraft:chest[facing=east]{{Items:[{{Slot:13b,id:"donjon:cle_etain",count:1}}]}} replace',
+        f'setblock {txt(r["coffre"])} minecraft:chest[facing=east]{{Items:[{{Slot:13b,id:"donjon:cle_etain",count:1,{LORE_ETAIN}}}]}} replace',
         f"playsound minecraft:ui.toast.challenge_complete master @a {xyz(r['coffre'])} 2 1",
         f"particle minecraft:happy_villager {xyz(r['coffre'], 0.6)} 0.4 0.4 0.4 0 24")
     tick.append(f"execute if entity @a[{zone(r['zone'])},gamemode=!spectator] run function atelier:souffles_rotors_tick")
+    f["souffles_chambre_atteinte"] = _fichier(
+        "La premiere fois qu'on entre dans la chambre des rotors : l'objectif, puis ce que l'on trouve ici.",
+        "scoreboard players set #etape souffles 5", "function atelier:souffles_expl_chambre")
     tick.append(f"execute if score #etape souffles matches 0..4 if entity @a[{zone(r['zone'])},gamemode=!spectator] "
-                "run scoreboard players set #etape souffles 5")
+                "run function atelier:souffles_chambre_atteinte")
     reset += [f"setblock {txt(r['levier'])} donjon:levier_girouette[face=floor,facing=north,powered=false]", "function atelier:souffles_rotors_remise",
               "function atelier:souffles_vent_efface", "scoreboard players set #hv souffles -1", f"setblock {txt(r['coffre'])} minecraft:air"]
     # -------------------------------------------------------------------------------------------- les cloches de rappel, la remise a zero
@@ -188,4 +190,4 @@ def construire(infos, txt, pos):
                              100: [note("bell", 1.0, 2)]}),
         }
 
-    return {"f": f, "tick": tick, "reset": reset, "scenes": scenes, "etapes": ETAPES}
+    return {"f": f, "tick": tick, "reset": reset, "scenes": scenes}

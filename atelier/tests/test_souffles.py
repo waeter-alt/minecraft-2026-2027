@@ -16,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import capture_retouches_souffles as capture  # noqa: E402
 import donjon_souffles as ds  # noqa: E402
 import souffles_grappin as grappin  # noqa: E402
+import souffles_explications  # noqa: E402
 import souffles_logique  # noqa: E402
 import souffles_puits as puits  # noqa: E402
 import verif_souffles as verif  # noqa: E402
@@ -262,7 +263,7 @@ class TestSoufflets(unittest.TestCase):
 class TestObjectifEtKit(unittest.TestCase):
     def test_objectifs_hors_cinematique(self):
         textes = re.findall(r'title @a\[tag=!cine\] actionbar \{"text":"([^"]+)"', F["souffles_objectif"])
-        self.assertEqual(textes[:3], ["Entre dans la Tour endormie", "Rends son souffle à la Tour", "L'escalier est ouvert"])
+        self.assertEqual(textes[:3], list(souffles_explications.ETAPES[:3]))
         self.assertIn("function atelier:souffles_objectif", F["souffles_tick"])
         self.assertIn("scoreboard players set #etape souffles 1", F["souffles_puits_atteint"])
 

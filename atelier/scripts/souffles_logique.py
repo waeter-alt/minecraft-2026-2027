@@ -7,6 +7,7 @@ cinematiques. Aucun bloc de commande, aucun texte qui donne une solution.
 fonctions(infos, places, bornes, version, txt, pos) rend {nom: texte}. `places` : [(structure, coin monde)] ; `bornes` : la boite du
 gabarit ; `txt(p)` : une case du gabarit en coordonnees monde ; `pos(p)` : le meme point (x, y, z reels) en coordonnees monde.
 """
+import souffles_explications as ex
 import souffles_logique_e1 as e1l
 import souffles_logique_e2 as e2l
 import station_cine
@@ -16,7 +17,7 @@ REGLES = ("gamerule doMobSpawning false", "gamerule doDaylightCycle false", "gam
           "gamerule fallDamage false", "gamerule commandBlockOutput false", "gamerule announceAdvancements false", "gamerule spawnRadius 0",
           "difficulty normal", "time set noon", "weather clear")
 SONS = ("minecraft:block.amethyst_block.chime", "minecraft:block.note_block.flute")
-ETAPES = ("Entre dans la Tour endormie", "Rends son souffle à la Tour", "L'escalier est ouvert", *e1l.ETAPES.values(), *e2l.ETAPES.values())
+ETAPES = ex.ETAPES
 COMPTEURS = ("etape", "souffle", "noyes", "pont", "porte", "parvis", "vu", "tic", "obj", "anim", "grand", *e1l.COMPTEURS, *e2l.COMPTEURS)
 
 
@@ -75,7 +76,8 @@ def _cinematiques(txt, origine, plus=None):
     scenes = {
         # la Tour, vue du ciel, quand on arrive
         "parvis": scene((0.5, 36.0, 0.5), (34.5, 36.5, 86.5), 0.55, 120, (0, 21, 58), 30,
-                        {10: [note("flute", 0.6)], 40: [note("flute", 0.8)], 70: [note("flute", 0.9)]}),
+                        {10: [note("flute", 0.6)], 25: ["function atelier:souffles_expl_parvis"], 40: [note("flute", 0.8)],
+                         70: [note("flute", 0.9)]}),
         # le regard monte le long du grand arbre
         "puits": scene((0.5, 78.5, -1.5), (7.5, 22.5, 13.5), 0.55, 100, (0, 21, 17), 30,
                        {8: [note("chime", 0.8)], 30: [note("chime", 1.0)], 52: [note("chime", 1.2)]}),
@@ -199,12 +201,12 @@ def fonctions(infos, places, bornes, version, txt, pos):
     # -------------------------------------------------------------------------------------------- la salle des soufflets
     f["souffles_puits_atteint"] = _fichier(
         "On est au fond du Puits : nouvel objectif, point de reapparition, le regard vers le haut.", "scoreboard players set #etape souffles 1",
-        f"spawnpoint @a {apparition(puits_perche)}", "scoreboard players operation #libre cine = #t cine",
+        f"spawnpoint @a {apparition(puits_perche)}", "function atelier:souffles_expl_puits", "scoreboard players operation #libre cine = #t cine",
         "execute if score #libre cine matches 0 run function atelier:souffles_cine_debut_puits")
     f["souffles_reussite"] = _fichier(
         "Les deux roues tournent ensemble : la Tour reprend son souffle.", "scoreboard players set #souffle souffles 1",
         "scoreboard players set #etape souffles 2", "scoreboard players set #anim souffles 0", *[roue(r, "true") for r in roues],
-        "function atelier:souffles_corniche_on",
+        "function atelier:souffles_corniche_on", "function atelier:souffles_expl_soufflets",
         f"playsound minecraft:block.beacon.power_select master @a {txt(infos['soufflets'][0]['pos'])} 4 0.6",
         "scoreboard players operation #libre cine = #t cine",
         "execute if score #libre cine matches 0 run function atelier:souffles_cine_debut_soufflets",
@@ -217,7 +219,7 @@ def fonctions(infos, places, bornes, version, txt, pos):
     g = grille[1]
     gx, gy, gz = pos((g[0] + 0.5, g[1] + 0.5, g[2] + 0.5))
     f["souffles_grille"] = _fichier(
-        "La grille de l'escalier s'ouvre.", *[f"setblock {txt(c)} minecraft:air" for c in grille],
+        "La grille de l'escalier s'ouvre.", "function atelier:souffles_expl_escalier", *[f"setblock {txt(c)} minecraft:air" for c in grille],
         f"playsound minecraft:block.iron_door.open block @a {txt(g)} 3 0.5", f"particle minecraft:cloud {gx} {gy} {gz} 0.3 1 0.3 0.02 40")
     anime = ["scoreboard players add #anim souffles 1", "execute if score #anim souffles matches 41.. run scoreboard players set #anim souffles 1"]
     for tick, gonfle, son, hauteur in ((1, "true", "minecraft:entity.breeze.inhale", 0.7), (21, "false", "minecraft:entity.breeze.shoot", 0.5)):
@@ -312,4 +314,5 @@ def fonctions(infos, places, bornes, version, txt, pos):
     f.update(_cinematiques(txt, origine, lambda scene, note: {**etage1["scenes"](scene, note), **etage2["scenes"](scene, note)}))
     f.update(etage1["f"])
     f.update(etage2["f"])
+    f.update(ex.fonctions())
     return f

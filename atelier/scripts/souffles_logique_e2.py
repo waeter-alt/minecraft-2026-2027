@@ -11,8 +11,7 @@ construire(infos, txt, pos) rend {"f": fonctions, "tick": lignes du tick, "reset
 import souffles_carillon as car
 
 COMPTEURS = ("etain", "citerne", "carillon", "nid", "bA", "bB", "bC", "bD", "f0", "f1", "f2", "f3", "f4")
-ETAPES = {7: "La porte d'étain est ouverte : monte", 8: "Remonte la Citerne Haute", 9: "Fais flotter les cinq fanions",
-          10: "Tu tiens la clé du Nid : la suite arrive"}
+LORE_NID = r'''components:{"minecraft:lore":["{\"text\":\"Ouvre la porte du Nid, au Carillon\",\"color\":\"gray\",\"italic\":false}"]}'''
 SQUELETTE = ('{PersistenceRequired:1b,Tags:["souffles_mob"],ArmorItems:[{},{},{},{id:"minecraft:leather_helmet",count:1,'
              'components:{"minecraft:unbreakable":{}}}],ArmorDropChances:[0.0f,0.0f,0.0f,0.0f]}')
 LETTRES = "ABCD"
@@ -51,7 +50,7 @@ def construire(infos, txt, pos):
 
     f["souffles_porte_etain"] = _fichier(
         "La cle d'etain est dans l'inventaire de quelqu'un tout pres de la porte du sud de la salle des soufflets : elle s'ouvre, pour de bon.",
-        "scoreboard players set #etain souffles 1", *poser_la_porte("true"),
+        "scoreboard players set #etain souffles 1", *poser_la_porte("true"), "function atelier:souffles_expl_porte_etain",
         f"playsound minecraft:block.iron_door.open block @a {xyz(bas)} 3 0.7", f"particle minecraft:cloud {xyz(bas, 1.0)} 0.5 0.8 0.5 0.02 24",
         sur_etape(0, 6) + "scoreboard players set #etape souffles 7")
     tick.append(f"execute if score #etain souffles matches 0 positioned {xyz(bas)} if entity @a[distance=..3.5,gamemode=!spectator,"
@@ -62,7 +61,7 @@ def construire(infos, txt, pos):
     f["souffles_citerne_atteinte"] = _fichier(
         "La premiere fois qu'on arrive a l'embarcadere : l'objectif, le point de reapparition, trois noyes dans le bassin, la cinematique.",
         "scoreboard players set #citerne souffles 1", sur_etape(0, 7) + "scoreboard players set #etape souffles 8",
-        f"spawnpoint @a {apparition(infos['plateformes']['embarcadere']['perche'])}",
+        "function atelier:souffles_expl_citerne", f"spawnpoint @a {apparition(infos['plateformes']['embarcadere']['perche'])}",
         *[f"summon minecraft:drowned {xyz(p)} {{PersistenceRequired:1b,Tags:[\"souffles_mob\"]}}" for p in c["noyes"]],
         "scoreboard players operation #libre cine = #t cine",
         "execute if score #libre cine matches 0 run function atelier:souffles_cine_debut_citerne")
@@ -73,7 +72,7 @@ def construire(infos, txt, pos):
     f["souffles_carillon_atteint"] = _fichier(
         "La premiere fois qu'on entre au Carillon : l'objectif, le point de reapparition, deux squelettes et une Brise.",
         "scoreboard players set #carillon souffles 1", sur_etape(0, 8) + "scoreboard players set #etape souffles 9",
-        f"spawnpoint @a {apparition(infos['plateformes']['carillon']['perche'])}",
+        "function atelier:souffles_expl_carillon", f"spawnpoint @a {apparition(infos['plateformes']['carillon']['perche'])}",
         *[f"summon minecraft:skeleton {xyz(p)} {SQUELETTE}" for p in k["squelettes"]],
         f'summon minecraft:breeze {xyz(k["brise"])} {{PersistenceRequired:1b,Tags:["souffles_mob","souffles_brise"]}}')
     tick.append(f"execute if score #carillon souffles matches 0 if entity @a[{zone(k['zone'])},gamemode=!spectator] "
@@ -103,13 +102,13 @@ def construire(infos, txt, pos):
     tick.append(f"execute if entity @a[{zone(k['zone'])},gamemode=!spectator] run function atelier:souffles_carillon_tick")
     f["souffles_carillon_reussi"] = _fichier(
         "Les cinq fanions sont au vent : la cinematique, puis le coffre de la cle du Nid (tout de suite si une autre scene est en cours).",
-        "scoreboard players set #nid souffles 1", "scoreboard players set #etape souffles 10",
+        "scoreboard players set #nid souffles 1", "scoreboard players set #etape souffles 10", "function atelier:souffles_expl_cle_nid",
         f"playsound minecraft:block.beacon.power_select master @a {xyz(k['coffre'], 3)} 4 1.4", "scoreboard players operation #libre cine = #t cine",
         "execute if score #libre cine matches 0 run function atelier:souffles_cine_debut_carillon",
         "execute unless score #libre cine matches 0 run function atelier:souffles_coffre_nid")
     f["souffles_coffre_nid"] = _fichier(
         "Le coffre de la cle du Nid apparait.",
-        f'setblock {txt(k["coffre"])} minecraft:chest[facing=north]{{Items:[{{Slot:13b,id:"donjon:cle_nid",count:1}}]}} replace',
+        f'setblock {txt(k["coffre"])} minecraft:chest[facing=north]{{Items:[{{Slot:13b,id:"donjon:cle_nid",count:1,{LORE_NID}}}]}} replace',
         f"playsound minecraft:ui.toast.challenge_complete master @a {xyz(k['coffre'])} 2 1",
         f"particle minecraft:happy_villager {xyz(k['coffre'], 0.6)} 0.4 0.4 0.4 0 24")
     for p in k["rappels"]:
@@ -129,4 +128,4 @@ def construire(infos, txt, pos):
                                100: [note("bell", 1.0, 2)]}),
         }
 
-    return {"f": f, "tick": tick, "reset": reset, "scenes": scenes, "etapes": ETAPES, "charger": ["scoreboard players set #deux souffles 2"]}
+    return {"f": f, "tick": tick, "reset": reset, "scenes": scenes, "charger": ["scoreboard players set #deux souffles 2"]}

@@ -17,6 +17,7 @@ import verif_souffles as verif  # noqa: E402
 import re  # noqa: E402
 
 import donjon_souffles as ds  # noqa: E402
+import souffles_explications  # noqa: E402
 from test_souffles import BLOCS, F, INFOS, PARTS, lignes, nom, pres  # noqa: E402
 
 VIDES = ("minecraft:air", "minecraft:light")
@@ -330,7 +331,7 @@ class Carillon:
                 self.scene += 1
             elif m.group(1) == "souffles_coffre_nid":
                 self.coffres += 1
-            elif not m.group(1).startswith("souffles_cine_"):
+            elif not m.group(1).startswith(("souffles_cine_", "souffles_expl_")):
                 self.jouer(m.group(1))
             return
         m = re.fullmatch(r"scoreboard players (set|add) (#\w+) souffles (-?\d+)", ligne)
@@ -451,8 +452,7 @@ class TestLogiqueEtage2(unittest.TestCase):
 
     def test_objectifs_de_l_etage_2_et_points_de_reapparition(self):
         textes = re.findall(r'title @a\[tag=!cine\] actionbar \{"text":"([^"]+)"', F["souffles_objectif"])
-        self.assertEqual(textes[7:], ["La porte d'étain est ouverte : monte", "Remonte la Citerne Haute", "Fais flotter les cinq fanions",
-                                      "Tu tiens la clé du Nid : la suite arrive"])
+        self.assertEqual(textes[7:11], list(souffles_explications.ETAPES[7:11]))
         arrivee = lignes("souffles_arrivee")
         self.assertTrue(any(l.startswith("execute if score #etape souffles matches 8.. run spawnpoint @s") for l in arrivee))
         self.assertTrue(any(l.startswith("execute if score #etape souffles matches 9.. run spawnpoint @s") for l in arrivee))
