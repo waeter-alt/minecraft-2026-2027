@@ -53,10 +53,43 @@ public final class CiteShots
         final MapColor map = state.getMapColor(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
         if (map == MapColor.NONE)
         {
+            final int kit = kitColor(state);
+            if (kit >= 0)
+            {
+                return kit;
+            }
             return state.getBlock() instanceof IronBarsBlock || state.getBlock() instanceof TransparentBlock || state.getBlock() instanceof StainedGlassPaneBlock
                      ? GLASS : -1;
         }
         return map.col;
+    }
+
+    /**
+     * The kit's blocks have no map colour: a stand-in by name, so they show in the pictures.
+     */
+    private static int kitColor(final BlockState state)
+    {
+        final net.minecraft.resources.ResourceLocation id = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock());
+        if (!id.getNamespace().equals("interregne"))
+        {
+            return -1;
+        }
+        final String n = id.getPath();
+        if (n.startsWith("tuile_rouge")) return 0xB0422E;
+        if (n.startsWith("tuile_ardoise")) return 0x586270;
+        if (n.startsWith("tuile_violette")) return 0x70468A;
+        if (n.startsWith("tuile_")) return 0x7A5232;
+        if (n.startsWith("crepi") || n.startsWith("colombage")) return 0xECDEBA;
+        if (n.startsWith("soubassement") || n.startsWith("pave") || n.startsWith("dalle_quai") || n.startsWith("merlon") || n.startsWith("borne")) return 0x96948E;
+        if (n.startsWith("auvent_raye_rouge")) return 0xB8302C;
+        if (n.startsWith("auvent")) return 0x3C8048;
+        if (n.startsWith("machine_a_sous")) return 0xA02A2C;
+        if (n.startsWith("table_jeu")) return 0x1F6A3A;
+        if (n.startsWith("roue_roulette")) return 0xC42C30;
+        if (n.startsWith("lustre") || n.startsWith("gemme") || n.startsWith("girouette") || n.startsWith("enseigne") || n.startsWith("banniere")) return 0xE8B838;
+        if (n.startsWith("jardiniere")) return 0xE87CAE;
+        if (n.startsWith("cible_tir") || n.startsWith("pas_de_tir") || n.startsWith("tableau")) return 0xB08454;
+        return 0xA89060;
     }
 
     public static int shade(final int rgb, final double factor)

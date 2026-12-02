@@ -25,6 +25,7 @@ final class CiteChantiers
         // Église et salle des portails (11, 16)
 
         // Banque, Hôtel des Ventes, boutiques (8, 9, 13 à 25)
+        fr.kodistan.interregne.cite.jeux.Jeux.register(r);
 
         // Murailles, porte, tours, péages (3, 31 à 33)
 

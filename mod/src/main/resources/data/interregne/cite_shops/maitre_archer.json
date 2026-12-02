@@ -1,0 +1,11 @@
+{
+  "nom": "Maître archer",
+  "offres": [
+    { "objet": "minecraft:bow", "prix": 60 },
+    { "objet": "minecraft:crossbow", "prix": 90 },
+    { "objet": "minecraft:arrow", "quantite": 32, "prix": 24 },
+    { "objet": "minecraft:spectral_arrow", "quantite": 16, "prix": 40 },
+    { "objet": "minecraft:leather_helmet", "composants": { "minecraft:custom_name": "\"Capuchon de concours\"" }, "prix": 45 }
+  ],
+  "rachat": [ { "objet": "minecraft:arrow", "quantite": 32, "prix": 8 } ]
+}

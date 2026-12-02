@@ -166,3 +166,42 @@ add("livre_flottant", "Livre flottant", "deco", "Grimoire ouvert qui lévite, au
            C((8, 7, 5), (13.5, 8, 11), "kit_livre_pages", rot=("z", 22.5, (8, 7, 8))),
            C((3, 11, 3), (4, 12, 4), "kit_or", hit=False), C((12, 12, 11), (13, 13, 12), "kit_or", hit=False), C((7.5, 13, 6), (8.5, 14, 7), "kit_or", hit=False)],
     hitbox=[(2, 5, 4, 14, 11, 12)])
+
+# 8. Jeux : casino et stand de tir ------------------------------------------
+add("machine_a_sous", "Machine à sous", "facing", "Machine à sous du casino, rouleaux et levier (le devant regarde la direction du bloc)", orient="facing", hardness=2.0, sound="metal",
+    cubes=[C((2, 0, 3), (14, 4, 13), "kit_machine_corps"),
+           C((3, 4, 4), (13, 14, 12), "kit_machine_corps", faces={"north": ("kit_machine_ecran", [0, 0, 16, 16])}),
+           C((2, 14, 3), (14, 16, 13), "kit_or"),
+           C((4, 2, 1), (12, 4, 4), "kit_bronze"),
+           C((13, 5, 7.5), (14.5, 12, 8.5), "kit_fer", hit=False), C((13, 12, 7), (15, 14, 9), "kit_cuir_rouge", hit=False)],
+    hitbox=[(2, 0, 1, 15, 16, 13)])
+add("table_jeu", "Table de jeu", "deco", "Table de jeu du casino : tapis vert, bords de bois sombre", hardness=1.5, sound="wood",
+    cubes=[C((0, 11, 0), (16, 14, 16), "kit_bois_sombre", faces={"up": ("kit_tapis_vert", [0, 0, 16, 16])}),
+           C((1, 0, 1), (3.5, 11, 3.5), "kit_bois_sombre"), C((12.5, 0, 1), (15, 11, 3.5), "kit_bois_sombre"),
+           C((1, 0, 12.5), (3.5, 11, 15), "kit_bois_sombre"), C((12.5, 0, 12.5), (15, 11, 15), "kit_bois_sombre"),
+           C((3.5, 7, 3.5), (12.5, 9, 12.5), "kit_bois_sombre", hit=False)],
+    hitbox=[(0, 0, 0, 16, 14, 16)])
+add("roue_roulette", "Roue de roulette", "facing", "Roue de roulette sur sa table, rouge et noire", orient="facing", hardness=1.5, sound="wood",
+    cubes=[C((0, 11, 0), (16, 14, 16), "kit_bois_sombre"),
+           C((1, 0, 1), (3.5, 11, 3.5), "kit_bois_sombre"), C((12.5, 0, 1), (15, 11, 3.5), "kit_bois_sombre"),
+           C((1, 0, 12.5), (3.5, 11, 15), "kit_bois_sombre"), C((12.5, 0, 12.5), (15, 11, 15), "kit_bois_sombre"),
+           C((2, 14, 2), (14, 15, 14), "kit_bois_clair", faces={"up": ("kit_roue", [0, 0, 16, 16])}),
+           C((7, 15, 7), (9, 18 - 2, 9), "kit_or"), C((6.5, 15.5, 6.5), (9.5, 16, 9.5), "kit_or", hit=False)],
+    hitbox=[(0, 0, 0, 16, 16, 16)])
+add("lustre_dore", "Lustre doré", "deco", "Lustre de cristal et d'or, à suspendre au plafond (lumière 15)", light=15, sound="lantern", hardness=1.0,
+    cubes=[C((7.5, 9, 7.5), (8.5, 16, 8.5), "kit_fer"),
+           C((2, 7, 2), (14, 8.5, 3.5), "kit_or"), C((2, 7, 12.5), (14, 8.5, 14), "kit_or"),
+           C((2, 7, 3.5), (3.5, 8.5, 12.5), "kit_or"), C((12.5, 7, 3.5), (14, 8.5, 12.5), "kit_or"),
+           C((6.5, 8, 6.5), (9.5, 10, 9.5), "kit_or"),
+           C((2, 8.5, 2), (4, 12, 4), "kit_verre_lanterne"), C((12, 8.5, 2), (14, 12, 4), "kit_verre_lanterne"),
+           C((2, 8.5, 12), (4, 12, 14), "kit_verre_lanterne"), C((12, 8.5, 12), (14, 12, 14), "kit_verre_lanterne"),
+           C((6, 5, 6), (10, 7, 10), "kit_verre_lanterne")],
+    hitbox=[(2, 5, 2, 14, 16, 14)])
+add("pas_de_tir", "Pas de tir", "facing", "Planche de tir du stand d'archerie : la ligne dorée regarde les cibles (le devant regarde la direction du bloc)", orient="facing", hardness=1.5, sound="wood",
+    cubes=[C((0, 0, 0), (16, 2, 16), "kit_bois_clair"), C((0, 2, 0), (16, 2.4, 1.5), "kit_or", hit=False),
+           C((1, 2, 12), (2.5, 11, 13.5), "kit_bois_sombre"), C((13.5, 2, 12), (15, 11, 13.5), "kit_bois_sombre"),
+           C((1, 9, 12), (15, 10.5, 13.5), "kit_bois_sombre"), C((3, 4, 12.2), (13, 5.2, 13.2), "kit_cuir_rouge", hit=False)],
+    hitbox=[(0, 0, 0, 16, 2, 16), (1, 2, 12, 15, 11, 13.5)])
+add("tableau_scores", "Tableau des scores", "facing", "Tableau de parchemin des meilleurs tireurs (dos contre le mur, le devant regarde la direction du bloc)", orient="facing", hardness=1.5, sound="wood",
+    cubes=[C((0, 0, 14), (16, 16, 16), "kit_bois_sombre", faces={"north": ("kit_scores", [0, 0, 16, 16])})],
+    hitbox=[(0, 0, 13, 16, 16, 16)])

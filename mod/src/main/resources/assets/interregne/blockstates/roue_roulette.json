@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "interregne:block/roue_roulette"
+    },
+    "facing=east": {
+      "model": "interregne:block/roue_roulette",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "interregne:block/roue_roulette",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "interregne:block/roue_roulette",
+      "y": 270
+    }
+  }
+}

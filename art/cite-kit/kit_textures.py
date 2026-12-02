@@ -558,6 +558,88 @@ def enseigne(name):
     return im
 
 
+# --- Jeux : casino et stand de tir (chantier « jeux ») -------------------------------------------------------
+def kit_machine_corps():
+    im = new(hexc('a02a2c'))
+    rect(im, 0, 0, 16, 1, hexc('d04a3c')); rect(im, 0, 15, 16, 1, hexc('701c20'))
+    for x in range(0, 16, 4):
+        rect(im, x, 3, 1, 10, hexc('8c2226'))
+    rect(im, 0, 2, 16, 1, GOLD); rect(im, 0, 13, 16, 1, GOLD_D)
+    for x in (1, 14):
+        px(im, x, 7, GOLD_L); px(im, x, 8, GOLD)
+    return im
+
+
+def kit_machine_ecran():
+    im = new(hexc('a02a2c'))
+    rect(im, 0, 0, 16, 16, hexc('a02a2c'))
+    rect(im, 0, 0, 16, 2, GOLD); rect(im, 0, 0, 16, 1, GOLD_L)
+    for (x, y) in ((2, 0), (5, 0), (8, 0), (11, 0), (14, 0)):
+        px(im, x, y, hexc('fff4b0'))
+    rect(im, 1, 3, 14, 8, IRON_D)          # écran noir
+    rect(im, 2, 4, 12, 6, hexc('f4ecd4'))  # fenêtre claire des rouleaux
+    for i, x0 in enumerate((2, 6, 10)):
+        rect(im, x0 + 3, 4, 1, 6, IRON_L)  # séparation
+    # symboles : cerise, couronne, cloche
+    rect(im, 3, 7, 2, 2, hexc('d4262c')); px(im, 4, 6, hexc('3c8048')); px(im, 3, 6, hexc('3c8048'))
+    rect(im, 7, 7, 3, 2, GOLD); px(im, 7, 6, GOLD); px(im, 9, 6, GOLD); px(im, 8, 5, GOLD_L)
+    rect(im, 11, 6, 2, 3, GOLD_D); rect(im, 10, 8, 4, 1, GOLD); px(im, 12, 9, IRON)
+    rect(im, 4, 12, 8, 2, GOLD_D); rect(im, 5, 12, 6, 1, GOLD_L)  # fente à jetons
+    rect(im, 1, 14, 14, 2, hexc('701c20'))
+    return im
+
+
+def kit_tapis_vert():
+    im = new(hexc('1f6a3a'))
+    for y in range(16):
+        for x in range(16):
+            if (x * 7 + y * 3) % 11 == 0:
+                px(im, x, y, hexc('2a7c46'))
+            elif (x * 5 + y * 9) % 13 == 0:
+                px(im, x, y, hexc('185a30'))
+    c = hexc('e8e0c0')
+    rect(im, 1, 1, 14, 1, GOLD); rect(im, 1, 14, 14, 1, GOLD); rect(im, 1, 1, 1, 14, GOLD); rect(im, 14, 1, 1, 14, GOLD)
+    rect(im, 5, 3, 6, 1, c); rect(im, 5, 12, 6, 1, c); rect(im, 5, 3, 1, 10, c); rect(im, 10, 3, 1, 10, c)
+    rect(im, 5, 7, 6, 1, c)
+    return im
+
+
+def kit_roue():
+    im = new()
+    for y in range(16):
+        for x in range(16):
+            d = math.hypot(x - 7.5, y - 7.5)
+            if d > 7.9:
+                continue
+            ang = math.atan2(y - 7.5, x - 7.5)
+            seg = int((ang + math.pi) / (2 * math.pi) * 12) % 12
+            if d > 7.0:
+                c = DWOOD_L
+            elif d > 6.0:
+                c = GOLD
+            elif d > 2.6:
+                c = hexc('c42c30') if seg % 2 == 0 else hexc('24242a')
+            elif d > 1.6:
+                c = GOLD_D
+            else:
+                c = GOLD_L
+            px(im, x, y, c)
+    return im
+
+
+def kit_scores():
+    im = new(DWOOD)
+    rect(im, 0, 0, 16, 1, DWOOD_L); rect(im, 0, 15, 16, 1, DWOOD_D)
+    rect(im, 1, 1, 14, 14, hexc('8c6038'))
+    rect(im, 2, 2, 12, 12, hexc('ead8a6'))
+    for y in range(2, 14):
+        for x in range(2, 14):
+            if (x * 5 + y * 3) % 17 == 0:
+                px(im, x, y, hexc('dcc890'))
+    rect(im, 2, 2, 12, 1, hexc('d6bf86'))
+    return im
+
+
 def all_textures():
     """nom de fichier (sans .png) -> image, ou liste d'images pour une texture animée."""
     t = {}

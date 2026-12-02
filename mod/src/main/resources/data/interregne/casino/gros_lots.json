@@ -1,0 +1,199 @@
+{
+  "_commentaire": "Gros lot du casino : un objet unique des mods RPG Series tire au poids quand trois gemmes s'alignent. Un objet absent du jeu est ignore ; si rien ne reste, c'est le repli qui est paye.",
+  "lots": [
+    {
+      "objet": "arsenal:unique_claymore_1",
+      "poids": 2
+    },
+    {
+      "objet": "arsenal:unique_claymore_2",
+      "poids": 2
+    },
+    {
+      "objet": "arsenal:unique_dagger_1",
+      "poids": 2
+    },
+    {
+      "objet": "arsenal:unique_dagger_2",
+      "poids": 2
+    },
+    {
+      "objet": "arsenal:unique_double_axe_1",
+      "poids": 2
+    },
+    {
+      "objet": "arsenal:unique_double_axe_2",
+      "poids": 2
+    },
+    {
+      "objet": "arsenal:unique_glaive_1",
+      "poids": 2
+    },
+    {
+      "objet": "arsenal:unique_glaive_2",
+      "poids": 2
+    },
+    {
+      "objet": "arsenal:unique_hammer_1",
+      "poids": 2
+    },
+    {
+      "objet": "arsenal:unique_hammer_2",
+      "poids": 2
+    },
+    {
+      "objet": "arsenal:unique_mace_1",
+      "poids": 2
+    },
+    {
+      "objet": "arsenal:unique_mace_2",
+      "poids": 2
+    },
+    {
+      "objet": "arsenal:unique_sickle_1",
+      "poids": 2
+    },
+    {
+      "objet": "arsenal:unique_sickle_2",
+      "poids": 2
+    },
+    {
+      "objet": "arsenal:unique_spear_1",
+      "poids": 2
+    },
+    {
+      "objet": "arsenal:unique_spear_2",
+      "poids": 2
+    },
+    {
+      "objet": "arsenal:unique_longbow_1",
+      "poids": 2
+    },
+    {
+      "objet": "arsenal:unique_longbow_2",
+      "poids": 2
+    },
+    {
+      "objet": "arsenal:unique_heavy_crossbow_1",
+      "poids": 2
+    },
+    {
+      "objet": "arsenal:unique_heavy_crossbow_2",
+      "poids": 2
+    },
+    {
+      "objet": "arsenal:unique_shield_1",
+      "poids": 1
+    },
+    {
+      "objet": "arsenal:unique_shield_2",
+      "poids": 1
+    },
+    {
+      "objet": "arsenal:unique_staff_damage_1",
+      "poids": 2
+    },
+    {
+      "objet": "arsenal:unique_staff_damage_2",
+      "poids": 2
+    },
+    {
+      "objet": "arsenal:unique_staff_heal_1",
+      "poids": 2
+    },
+    {
+      "objet": "arsenal:unique_staff_heal_2",
+      "poids": 2
+    },
+    {
+      "objet": "jewelry:unique_arcane_ring",
+      "poids": 3
+    },
+    {
+      "objet": "jewelry:unique_arcane_necklace",
+      "poids": 3
+    },
+    {
+      "objet": "jewelry:unique_archer_ring",
+      "poids": 3
+    },
+    {
+      "objet": "jewelry:unique_archer_necklace",
+      "poids": 3
+    },
+    {
+      "objet": "jewelry:unique_attack_ring",
+      "poids": 3
+    },
+    {
+      "objet": "jewelry:unique_attack_necklace",
+      "poids": 3
+    },
+    {
+      "objet": "jewelry:unique_crit_ring",
+      "poids": 3
+    },
+    {
+      "objet": "jewelry:unique_crit_necklace",
+      "poids": 3
+    },
+    {
+      "objet": "jewelry:unique_dex_ring",
+      "poids": 3
+    },
+    {
+      "objet": "jewelry:unique_dex_necklace",
+      "poids": 3
+    },
+    {
+      "objet": "jewelry:unique_fire_ring",
+      "poids": 3
+    },
+    {
+      "objet": "jewelry:unique_fire_necklace",
+      "poids": 3
+    },
+    {
+      "objet": "jewelry:unique_frost_ring",
+      "poids": 3
+    },
+    {
+      "objet": "jewelry:unique_frost_necklace",
+      "poids": 3
+    },
+    {
+      "objet": "jewelry:unique_healing_ring",
+      "poids": 3
+    },
+    {
+      "objet": "jewelry:unique_healing_necklace",
+      "poids": 3
+    },
+    {
+      "objet": "jewelry:unique_spell_ring",
+      "poids": 3
+    },
+    {
+      "objet": "jewelry:unique_spell_necklace",
+      "poids": 3
+    },
+    {
+      "objet": "jewelry:unique_tank_ring",
+      "poids": 3
+    },
+    {
+      "objet": "jewelry:unique_tank_necklace",
+      "poids": 3
+    }
+  ],
+  "repli": [
+    {
+      "objet": "minecraft:netherite_ingot",
+      "quantite": 4
+    },
+    {
+      "objet": "minecraft:diamond",
+      "quantite": 16
+    }
+  ]
+}

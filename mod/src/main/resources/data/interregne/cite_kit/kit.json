@@ -986,6 +986,134 @@
           12
         ]
       ]
+    },
+    {
+      "id": "machine_a_sous",
+      "kind": "facing",
+      "name": "Machine à sous",
+      "role": "Machine à sous du casino, rouleaux et levier (le devant regarde la direction du bloc)",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 2.0,
+      "sound": "metal",
+      "boxes": [
+        [
+          2,
+          0,
+          1,
+          15,
+          16,
+          13
+        ]
+      ]
+    },
+    {
+      "id": "table_jeu",
+      "kind": "deco",
+      "name": "Table de jeu",
+      "role": "Table de jeu du casino : tapis vert, bords de bois sombre",
+      "orient": "non",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "wood",
+      "boxes": [
+        [
+          0,
+          0,
+          0,
+          16,
+          14,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "roue_roulette",
+      "kind": "facing",
+      "name": "Roue de roulette",
+      "role": "Roue de roulette sur sa table, rouge et noire",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "wood",
+      "boxes": [
+        [
+          0,
+          0,
+          0,
+          16,
+          16,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "lustre_dore",
+      "kind": "deco",
+      "name": "Lustre doré",
+      "role": "Lustre de cristal et d'or, à suspendre au plafond (lumière 15)",
+      "orient": "non",
+      "light": 15,
+      "hardness": 1.0,
+      "sound": "lantern",
+      "boxes": [
+        [
+          2,
+          5,
+          2,
+          14,
+          16,
+          14
+        ]
+      ]
+    },
+    {
+      "id": "pas_de_tir",
+      "kind": "facing",
+      "name": "Pas de tir",
+      "role": "Planche de tir du stand d'archerie : la ligne dorée regarde les cibles (le devant regarde la direction du bloc)",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "wood",
+      "boxes": [
+        [
+          0,
+          0,
+          0,
+          16,
+          2,
+          16
+        ],
+        [
+          1,
+          2,
+          12,
+          15,
+          11,
+          13.5
+        ]
+      ]
+    },
+    {
+      "id": "tableau_scores",
+      "kind": "facing",
+      "name": "Tableau des scores",
+      "role": "Tableau de parchemin des meilleurs tireurs (dos contre le mur, le devant regarde la direction du bloc)",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "wood",
+      "boxes": [
+        [
+          0,
+          0,
+          13,
+          16,
+          16,
+          16
+        ]
+      ]
     }
   ]
 }
