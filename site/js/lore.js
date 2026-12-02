@@ -7,13 +7,13 @@ export const CURIOSITIES = [
   { id: 'map', name: 'La carte du royaume', text: "Les frontières se dessinent à l'encre fraîche. Personne ne sait encore qui les tiendra." },
   { id: 'pawns', name: 'Les figurines', text: 'Chaque colonie commence avec trois maisons et une ambition démesurée.' },
   { id: 'shield', name: "L'écu armorié", text: "Une alliance se scelle autour d'une chope. Elle se rompt parfois autour d'une autre." },
-  { id: 'sword', name: "L'épée courte", text: 'Aux Marches, on raconte que les murailles ne protègent que ceux qui savent les défendre.' },
+  { id: 'sword', name: "L'épée courte", text: 'Une muraille ne protège que ceux qui savent la défendre.' },
   { id: 'dagger', name: 'La dague', text: 'Toutes les lames ne se tirent pas au grand jour.' },
   { id: 'coins', name: 'Les Couronnes', text: "Ici, l'or se gagne, se prête, se perd… et se rend parfois à l'Empire." },
   { id: 'purse', name: 'La bourse', text: "Les marchands disent qu'une route bien tenue vaut dix coffres pleins." },
   { id: 'book', name: 'Le grimoire', text: "Quelqu'un a déjà écrit la fin de cette histoire. Les pages sont encore blanches." },
-  { id: 'mushrooms', name: 'Les champignons des Profondeurs', text: "Sous les montagnes, il y a des lumières qui ne viennent pas du soleil." },
-  { id: 'lantern', name: 'La lanterne', text: 'Les lucioles ne s’aventurent jamais seules dans les Profondeurs. Elles ont raison.' },
+  { id: 'mushrooms', name: 'Les champignons luisants', text: "Dans les anciens donjons, il y a des lumières qui ne viennent pas du soleil." },
+  { id: 'lantern', name: 'La lanterne', text: 'Les lucioles ne s’aventurent jamais seules dans les anciens donjons. Elles ont raison.' },
   { id: 'potions', name: "Les fioles de l'alchimiste", text: "L'alchimiste jure que la violette est sans danger. L'alchimiste a menti une fois." },
   { id: 'hourglass', name: 'Le sablier', text: "Les jours de l'Empereur sont comptés. Ce qu'on bâtit d'ici là doit lui survivre." },
   { id: 'candles', name: 'Le bougeoir', text: 'Éteins la lumière, et lis ce que la table cache.' },
@@ -21,7 +21,7 @@ export const CURIOSITIES = [
   { id: 'dice', name: 'Les dés en os', text: 'Le hasard est le seul roi qui ne se renverse pas.' },
   { id: 'letter', name: 'La lettre scellée', text: "On t'attendait." },
   { id: 'key', name: 'La clé ouvragée', text: 'Certaines serrures attendent la bonne main plus que la bonne clé.' },
-  { id: 'scrolls', name: 'Les proclamations', text: "L'Arène paie en gloire. Le sable, lui, ne rend rien." },
+  { id: 'scrolls', name: 'Les proclamations', text: "L'Arène ne paie pas en or. Elle paie en influence, sous les yeux de l'Empereur." },
   { id: 'compass', name: 'La boussole', text: "Elle n'indique pas le nord. Elle indique ce que tu n'as pas encore vu." },
   { id: 'hearth', name: 'La cheminée', text: 'Les meilleures histoires se racontent près du feu, et finissent rarement près de lui.' },
 ];
@@ -45,7 +45,7 @@ export const SECRETS = {
   all: { name: 'Maître des curiosités', text: 'Tu as tout vu, tout touché, tout lu. Le sceau du coffre brillera d’or pour toi.' },
 };
 
-// Livre : 6 chapitres (60 à 100 mots chacun).
+// Livre : 7 chapitres (60 à 100 mots chacun).
 export const BOOK = [
   {
     num: 'I',
@@ -59,52 +59,62 @@ export const BOOK = [
   },
   {
     num: 'II',
-    title: 'Les Colonies',
+    title: 'Les Fiefs',
     icon: 'house',
     text: [
-      "Tout commence par une poignée de maisons au bord d'une rivière, un feu de camp et quelques visages qui ont décidé de rester.",
-      "Puis viennent les ateliers, les champs, les marchés, les remparts. Un peuple grandit comme un arbre : lentement, puis d'un coup.",
-      "Chaque colonie porte la marque de ceux qui l'ont fondée. Certaines deviennent des cités dont on parle jusqu'à la capitale. D'autres ne laissent qu'une ligne dans un registre.",
+      "Tout seigneur commence par un hôtel de ville et une poignée de villageois. Ce sont eux qui bâtissent, récoltent et forgent : toi, tu décides.",
+      "Chaque niveau de l'hôtel de ville ouvre de nouveaux bâtiments. Puis viennent les murailles, les portes, la garnison qui veille sur les remparts.",
+      "Un fief prospère se paie en Couronnes, l'or de l'Empire. Ce que tu bâtis, tu le paies de ta bourse ; ce que tu gardes à la banque impériale ne risque rien.",
     ],
   },
   {
     num: 'III',
-    title: 'La Diplomatie',
-    icon: 'hands',
+    title: 'Routes et Couronnes',
+    icon: 'coin',
     text: [
-      "On ne survit pas seul dans l'Empire. Il faut des voisins, des routes, des promesses échangées par-dessus une table de taverne.",
-      "Une alliance se scelle d'une poignée de main, se célèbre d'une chope, et se mesure le jour où l'on frappe à ta porte pour demander de l'aide.",
-      "Les serments sont faits pour être tenus. On dit pourtant que les plus grandes trahisons de l'histoire ont commencé par un serment très sincère.",
+      "Entre deux fiefs qui s'entendent, une route se trace d'elle-même : elle contourne les collines, perce la montagne et enjambe les rivières.",
+      "Sur ces routes passent les caravanes, chargées de caisses que l'on s'échange par contrat. Ce que ton fief produit en trop se vend aux marchés de la Cité impériale.",
+      "Le commerce rapporte de l'or, jamais de l'influence. Pour faire impression sur l'Empereur, il faudra autre chose qu'une bourse bien remplie.",
     ],
   },
   {
     num: 'IV',
-    title: 'La Guerre',
-    icon: 'swords',
+    title: 'La Diplomatie',
+    icon: 'hands',
     text: [
-      "Quand les mots ne suffisent plus, les étendards se lèvent. Les cors sonnent dans les vallées, et les routes se remplissent de pas lourds.",
-      "Une muraille dressée en une nuit peut changer le cours d'une saison. Une porte mal gardée aussi.",
-      "La guerre coûte cher : en or, en pierre, en patience. Ceux qui la gagnent ne sont pas toujours les plus forts. Ce sont souvent ceux qui s'y étaient préparés pendant que les autres buvaient.",
+      "On ne survit pas seul dans l'Empire. Une alliance signée fait parler de toi, et plus elle dure, plus ton influence grandit.",
+      "Quand un allié est attaqué, tes soldats peuvent courir à son secours. On se souvient longtemps de ceux qui sont venus, et plus encore de ceux qui ne sont pas venus.",
+      "Déclarer la guerre coûte de l'influence, et l'ennemi en est prévenu. Les serments sont faits pour être tenus ; on dit pourtant que les plus grandes trahisons ont commencé par un serment très sincère.",
     ],
   },
   {
     num: 'V',
-    title: 'Les Profondeurs',
-    icon: 'mountain',
+    title: 'La Guerre',
+    icon: 'swords',
     text: [
-      "Sous les montagnes, la pierre est creuse. Des salles oubliées, des escaliers qui descendent plus loin qu'ils ne devraient, des portes que personne n'a refermées.",
-      "Ceux qui en reviennent rapportent des reliques étranges, des histoires qu'on ne croit qu'à moitié, et parfois quelques cicatrices.",
-      "Ceux qui n'en reviennent pas ne racontent rien. Les lucioles, elles, connaissent le chemin. Il suffit de savoir les suivre.",
+      "Quand les mots ne suffisent plus, tes troupes se mettent en marche : légionnaires, archères, béliers, en colonne sur la route jusqu'aux murs de l'ennemi.",
+      "Les remparts tombent, les bâtiments s'effondrent, le trésor du vaincu se pille. Mais nul n'est rayé de la carte : le perdant rebâtit tout d'un ordre, contre de l'or, et sa revanche commence.",
+      "Une guerre se finit par la paix, par une capitulation payée en tribut, ou par la chute de l'hôtel de ville. Le vainqueur en sort plus riche, et surtout plus influent.",
     ],
   },
   {
     num: 'VI',
+    title: 'Les Anciens Donjons',
+    icon: 'portal',
+    text: [
+      "Dans l'église de la Cité impériale, des portails mènent à trois anciens donjons. On y entre à trois au plus, et l'on n'en ressort pas les mains vides.",
+      "Chacun garde un objet qui change la façon de parcourir le monde : un grappin pour monter, un paravoile pour planer, une cape lestée pour vivre sous l'eau.",
+      "Et chaque objet ouvre la voie au donjon suivant. Ceux qui en reviennent le disent : les énigmes y comptent autant que l'épée.",
+    ],
+  },
+  {
+    num: 'VII',
     title: "L'Arène",
     icon: 'laurel',
     text: [
-      "Au bord de la mer, il existe un cirque de pierre où le vent sent le sel et la sueur. La foule y gronde comme une marée.",
-      "Là-bas, peu importent ton or, ta colonie ou tes alliances. Il n'y a que toi, le sable, et celui qui te fait face.",
-      "L'Arène ne paie qu'en gloire. Mais la gloire, à la taverne, se raconte longtemps, et elle se boit à volonté.",
+      "Par les portails de la Cité impériale, on gagne aussi l'Arène, le grand colisée de l'Empire.",
+      "On n'y vient pas chercher de l'or : on y vient se montrer. Sous les yeux de l'Empereur et de la foule, chaque victoire fait grandir ton influence.",
+      "Tomber dans l'Arène ne coûte rien, sauf un peu d'orgueil. On se relève, on y retourne, et l'on recommence à impressionner.",
     ],
   },
 ];
@@ -139,7 +149,7 @@ export const NOTICES = [
     title: 'Proclamation',
     body: [
       "Qu'il soit su de tous, bourgeois, paysans, marchands et aventuriers : Sa Majesté l'Empereur est souffrante, et n'a désigné aucun héritier.",
-      "En conséquence, les seigneurs de l'Empire sont convoqués. Tout fief fondé dans les Terres libres sera reconnu, compté et observé par les Intendants. Le plus digne d'entre vous succédera au Trône.",
+      "En conséquence, les seigneurs de l'Empire sont convoqués. Tout fief fondé dans l'Empire sera reconnu, compté et observé par les Intendants. Le plus digne d'entre vous succédera au Trône.",
       'Que chacun bâtisse, commerce et prospère. Que nul n’oublie que l’Empire voit tout.',
     ],
     sign: 'Scellé à la Cité impériale',
@@ -162,18 +172,18 @@ export const NOTICES = [
     title: "L'Arène",
     subtitle: 'Ouvre ses portes',
     body: [
-      'Champions, bravaches et têtes brûlées : le sable vous attend.',
-      "Venez y gagner la gloire, l'admiration de la foule, et le droit de vous en vanter à la taverne pendant des semaines.",
+      'Champions, bravaches et têtes brûlées : le colisée de l’Empire vous attend, par les portails de la Cité impériale.',
+      "Sous les yeux de l'Empereur et de la foule, chaque victoire vous vaudra de l'influence, et le droit de vous en vanter à la taverne pendant des semaines.",
     ],
-    reward: 'Entrée libre · Sortie non garantie',
+    reward: 'Tomber ne coûte rien · Gagner impressionne',
     sign: 'Les maîtres de l’Arène',
   },
 ];
 
-// Blasons de l'écu (manifeste shield.blazons) : royaumes imaginaires.
+// Blasons de l'écu (manifeste shield.blazons) : armoiries de seigneurs, décrites à la manière héraldique.
 export const BLAZONS = [
-  { cell: 'gueules_chevron', name: 'Les Marches de Gueules' },
-  { cell: 'azur_tour', name: "La Tour d'Azur" },
-  { cell: 'parti_etoile', name: "L'Étoile partagée" },
-  { cell: 'pourpre_cle', name: 'La Clé pourpre' },
+  { cell: 'gueules_chevron', name: 'De gueules au chevron d’or' },
+  { cell: 'azur_tour', name: 'D’azur à la tour d’argent' },
+  { cell: 'parti_etoile', name: 'Parti, à l’étoile brochant' },
+  { cell: 'pourpre_cle', name: 'De pourpre à la clé d’or' },
 ];

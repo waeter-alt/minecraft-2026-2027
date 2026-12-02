@@ -1,4 +1,4 @@
-// Champignons des Profondeurs (interaction 21, curiosité) : survol = lueur qui respire ; clic =
+// Champignons luisants (interaction 21, curiosité) : survol = lueur qui respire ; clic =
 // les chapeaux s'illuminent fort, nuage de spores lumineuses, les lucioles proches se rassemblent.
 import { ease } from '../kit.js';
 

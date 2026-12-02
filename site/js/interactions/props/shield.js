@@ -1,5 +1,5 @@
 // Écu armorié (interaction 17, curiosité) : l'écu pivote et révèle un autre blason ; 4 blasons
-// de royaumes imaginaires défilent. Atlas 2x2 : on décale les UV de la face (RepeatWrapping,
+// de seigneurs défilent. Atlas 2x2 : on décale les UV de la face (RepeatWrapping,
 // donc ±0,5 donnent la même case quel que soit le sens de flipY).
 import * as THREE from 'three';
 import { ease } from '../kit.js';

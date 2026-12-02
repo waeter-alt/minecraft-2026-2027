@@ -1,5 +1,5 @@
 // Grimoire (interaction 8, curiosité) : survol = le signet bouge ; clic = la couverture s'ouvre,
-// des pages tournent, puis la fenêtre « livre » (6 chapitres).
+// des pages tournent, puis la fenêtre « livre » (7 chapitres).
 import { ease } from '../kit.js';
 
 export default function bookProp({ engine, kit, audio, overlays }) {
