@@ -307,6 +307,7 @@ public final class Enchanteur implements CiteStructure
         Bati.kit(c, 6, y + 1, 8, Direction.SOUTH, "livre_flottant", Blocks.CHISELED_BOOKSHELF);
         Bati.kit(c, 7, y + 1, 8, Direction.SOUTH, "livre_flottant", Blocks.CHISELED_BOOKSHELF);
         site.vendor(6, y, 7, Direction.SOUTH, "enchanteur");
+        site.animal(8, y + 2, 8, "minecraft:cat", "chat");
         // The chapel: an enchanting table at (6, 4) in a ring of bookcases two cells away on two levels, open toward the shop
         chapel(c, 6, y, 4, X0 + 1, X1 - 1, ZB + 1);
         // Shelves along the west flank

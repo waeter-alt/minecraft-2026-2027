@@ -282,6 +282,7 @@ public final class TourDuMage implements CiteStructure
         Bati.kit(c, 11, y + 1, 11, Direction.SOUTH, "livre_flottant", Blocks.CHISELED_BOOKSHELF);
         c.set(10, y + 1, 11, st(Blocks.AMETHYST_CLUSTER));
         site.vendor(CX, y, 10, Direction.SOUTH, "mage");
+        site.animal(CX + 3, y + 2, 11, "minecraft:cat", "chat");
         // The mage's stool and the back shelves: bolts of cloth in every colour, between the stairs and the counter
         c.set(7, y, 9, st(Blocks.CAULDRON));
         c.set(13, y, 9, st(Blocks.CAULDRON));
@@ -629,6 +630,34 @@ public final class TourDuMage implements CiteStructure
                     c.set(x, yg, z, st(Blocks.GRASS_BLOCK));
                     c.set(x, yg + 1, z, i++ % 3 == 0 ? st(Blocks.SHORT_GRASS) : Brush.noise(seed, x, yg, z) < 0.5 ? st(Blocks.ALLIUM) : st(Blocks.AZURE_BLUET));
                 }
+            }
+        }
+        // Long violet banners hung down the wall of the first stage, between the ribs
+        for (final double deg : new double[] {20, 160, 200, 340, 250, 290})
+        {
+            int bx = -1;
+            int bz = -1;
+            double best = 1e9;
+            for (int x = 0; x < 20; x++)
+            {
+                for (int z = 0; z < 20; z++)
+                {
+                    if (onRing(x, z, CX, CZ, RA))
+                    {
+                        final double diff = Math.abs(((Bati.angleOf(x, z, CX, CZ) - deg) + 540) % 360 - 180);
+                        if (diff < best)
+                        {
+                            best = diff;
+                            bx = x;
+                            bz = z;
+                        }
+                    }
+                }
+            }
+            final Direction out = outward(bx, bz, CX, CZ);
+            for (int y = yg + 5; y <= yg + 8; y++)
+            {
+                c.setIfAir(bx + out.getStepX(), y, bz + out.getStepZ(), Bati.face(y == yg + 8 ? Blocks.MAGENTA_WALL_BANNER : Blocks.PURPLE_WALL_BANNER, out));
             }
         }
         c.set(CX - 5, yg + 1, CZ + 7, Bati.BANC.stairs(Direction.SOUTH, false));

@@ -55,7 +55,7 @@ public final class Ecuries implements CiteStructure
         final long seed = site.seed();
         final int yg = site.ground(12, 35);
         final int f1 = yg + 6;
-        final Palette p = Palettes.COLOMBAGES.withRoof(Palettes.TUILE_BRUNE).withPlaster(Palettes.CREPI_OCRE).withTimber(Palettes.COLOMBAGE_BRUN)
+        final Palette p = Palettes.COLOMBAGES.withRoof(Palettes.TUILE_ROUGE).withPlaster(Palettes.CREPI_OCRE).withTimber(Palettes.COLOMBAGE_BRUN)
                             .withShutter(Palettes.VOLET_ROUGE);
 
         Bati.yard(c, 0, 0, 23, 35, yg, seed);
