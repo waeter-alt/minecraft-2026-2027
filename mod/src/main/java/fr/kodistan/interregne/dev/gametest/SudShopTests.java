@@ -126,7 +126,7 @@ public final class SudShopTests
         buy(player, smith, SudShops.REPAIR_HAND);
         helper.runAfterDelay(2, () -> {
             expect(helper, 0, player.getMainHandItem().getDamageValue(), "sword damage after the repair");
-            expect(helper, 40, axe.getDamageValue(), "the axe in the bag is not touched by a repair of the hand");
+            expect(helper, 40, player.getInventory().items.stream().filter(i -> i.is(Items.IRON_AXE)).findFirst().orElse(ItemStack.EMPTY).getDamageValue(), "the axe in the bag is not touched by a repair of the hand");
             expect(helper, 500 - price, purse(helper, player), "purse after the repair");
             helper.succeed();
         });
