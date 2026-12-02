@@ -40,5 +40,9 @@ public final class Sud
 
         r.structure(StandDeTir.ID, CiteRegistry.BATIMENTS, new StandDeTir());
         r.element("stand_de_tir_a_l_arc", StandDeTir.ID);
+
+        // Corners that are only pretty, on the plan-boutiques annex
+        r.structure(ArbreViolet.ID, CiteRegistry.DECOR, new ArbreViolet());
+        r.structure(PuitsVoeux.ID, CiteRegistry.DECOR, new PuitsVoeux());
     }
 }

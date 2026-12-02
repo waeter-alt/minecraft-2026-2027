@@ -1,0 +1,211 @@
+{
+  "nom": "Marchand du bazar",
+  "offres": [
+    {
+      "objet": "minecraft:bucket",
+      "prix": 40
+    },
+    {
+      "objet": "minecraft:lead",
+      "quantite": 2,
+      "prix": 30
+    },
+    {
+      "objet": "minecraft:name_tag",
+      "prix": 50
+    },
+    {
+      "objet": "minecraft:saddle",
+      "prix": 150
+    },
+    {
+      "objet": "minecraft:shears",
+      "prix": 40
+    },
+    {
+      "objet": "minecraft:compass",
+      "prix": 50
+    },
+    {
+      "objet": "minecraft:clock",
+      "prix": 50
+    },
+    {
+      "objet": "minecraft:spyglass",
+      "prix": 90
+    },
+    {
+      "objet": "minecraft:torch",
+      "quantite": 16,
+      "prix": 8
+    },
+    {
+      "objet": "minecraft:lantern",
+      "prix": 20
+    },
+    {
+      "objet": "minecraft:ladder",
+      "quantite": 8,
+      "prix": 16
+    },
+    {
+      "objet": "minecraft:chest",
+      "quantite": 2,
+      "prix": 24
+    },
+    {
+      "objet": "minecraft:barrel",
+      "prix": 20
+    },
+    {
+      "objet": "minecraft:ender_chest",
+      "prix": 350,
+      "stock": 2,
+      "reappro_minutes": 120
+    },
+    {
+      "objet": "minecraft:fishing_rod",
+      "prix": 40
+    },
+    {
+      "objet": "minecraft:flint_and_steel",
+      "prix": 30
+    },
+    {
+      "objet": "minecraft:iron_pickaxe",
+      "prix": 90
+    },
+    {
+      "objet": "minecraft:iron_shovel",
+      "prix": 50
+    },
+    {
+      "objet": "minecraft:iron_hoe",
+      "prix": 40
+    },
+    {
+      "objet": "minecraft:bread",
+      "quantite": 4,
+      "prix": 6
+    },
+    {
+      "objet": "minecraft:cooked_beef",
+      "quantite": 4,
+      "prix": 24
+    },
+    {
+      "objet": "sophisticatedbackpacks:backpack",
+      "prix": 150,
+      "facultatif": true
+    },
+    {
+      "objet": "sophisticatedbackpacks:copper_backpack",
+      "prix": 300,
+      "facultatif": true
+    },
+    {
+      "objet": "sophisticatedbackpacks:iron_backpack",
+      "prix": 600,
+      "facultatif": true
+    },
+    {
+      "objet": "sophisticatedbackpacks:gold_backpack",
+      "prix": 1000,
+      "stock": 3,
+      "reappro_minutes": 60,
+      "facultatif": true
+    },
+    {
+      "objet": "sophisticatedbackpacks:diamond_backpack",
+      "prix": 2200,
+      "stock": 2,
+      "reappro_minutes": 120,
+      "facultatif": true
+    },
+    {
+      "objet": "interregne:etal_marche",
+      "prix": 90
+    },
+    {
+      "objet": "interregne:caisse_marchandises_pommes",
+      "prix": 30
+    },
+    {
+      "objet": "interregne:caisse_marchandises_tissus",
+      "prix": 30
+    },
+    {
+      "objet": "interregne:caisse_marchandises_legumes",
+      "prix": 30
+    },
+    {
+      "objet": "interregne:caisse_marchandises_poissons",
+      "prix": 30
+    },
+    {
+      "objet": "interregne:tonneau_couche",
+      "prix": 30
+    },
+    {
+      "objet": "interregne:auvent_raye_rouge",
+      "prix": 40
+    },
+    {
+      "objet": "interregne:auvent_raye_bleu",
+      "prix": 40
+    },
+    {
+      "objet": "interregne:auvent_raye_vert",
+      "prix": 40
+    },
+    {
+      "objet": "interregne:banc",
+      "prix": 30
+    },
+    {
+      "objet": "interregne:lanterne_rue",
+      "prix": 60
+    },
+    {
+      "objet": "interregne:jardiniere",
+      "prix": 24
+    }
+  ],
+  "rachat": [
+    {
+      "objet": "minecraft:wheat",
+      "quantite": 16,
+      "prix": 8
+    },
+    {
+      "objet": "minecraft:leather",
+      "quantite": 4,
+      "prix": 8
+    },
+    {
+      "objet": "minecraft:iron_ingot",
+      "quantite": 4,
+      "prix": 12
+    },
+    {
+      "objet": "minecraft:coal",
+      "quantite": 16,
+      "prix": 16
+    },
+    {
+      "objet": "minecraft:string",
+      "quantite": 8,
+      "prix": 8
+    },
+    {
+      "objet": "minecraft:bone",
+      "quantite": 8,
+      "prix": 8
+    },
+    {
+      "objet": "minecraft:feather",
+      "quantite": 16,
+      "prix": 10
+    }
+  ]
+}

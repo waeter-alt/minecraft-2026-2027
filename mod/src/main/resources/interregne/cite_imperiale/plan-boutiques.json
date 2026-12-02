@@ -1,0 +1,21 @@
+{
+  "_doc": "Annexe du chantier sud (boutiques de la classe et du sud) : les coins juste jolis qui accompagnent ses bâtiments. Ils ne servent à rien d'autre qu'à donner de la vie à la ville.",
+  "elements": [
+    {
+      "id": "arbre_du_mage",
+      "name": "Arbre du mage",
+      "kind": "decor",
+      "y": 76,
+      "rect": [136, 100, 148, 112],
+      "structure": "sud_arbre_violet"
+    },
+    {
+      "id": "puits_des_voeux",
+      "name": "Puits des vœux",
+      "kind": "decor",
+      "y": 75,
+      "rect": [-116, 70, -110, 75],
+      "structure": "sud_puits_voeux"
+    }
+  ]
+}

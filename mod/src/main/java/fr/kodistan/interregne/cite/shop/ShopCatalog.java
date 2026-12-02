@@ -31,6 +31,7 @@ import java.util.function.Consumer;
  *   "rachat": [ { "objet": "minecraft:wheat", "quantite": 16, "prix": 4 } ]
  * }
  * </pre>
+ * A line marked {@code "facultatif": true} is left out without a warning when its item does not exist (an optional mod's item).
  * "composants" takes the item components as in a data pack (a name is JSON text inside the string, hence the
  * escaped quotes). Prices are in Couronnes. An offer without "stock" never runs out; with one it runs out, then comes back whole
  * "reappro_minutes" after its first sale (never when 0 or absent). A line that cannot be read (unknown item, bad
@@ -120,6 +121,11 @@ public record ShopCatalog(String vendor, @Nullable String name, List<Offer> offe
         final Optional<Item> item = id == null ? Optional.empty() : BuiltInRegistries.ITEM.getOptional(id);
         if (item.isEmpty() || item.get() == Items.AIR)
         {
+            // "facultatif": an item of a mod that may not be installed (the class gear of the RPG series): silently left out
+            if (o.has("facultatif") && o.get("facultatif").getAsBoolean())
+            {
+                return null;
+            }
             warn.accept(where + " : objet inconnu « " + (o.has("objet") ? o.get("objet").getAsString() : "") + " », ligne ignorée");
             return null;
         }

@@ -1,0 +1,106 @@
+{
+  "nom": "Forgeron",
+  "offres": [
+    {
+      "objet": "minecraft:anvil",
+      "composants": {
+        "minecraft:custom_name": "\"Réparer l'objet en main\""
+      },
+      "prix": 0
+    },
+    {
+      "objet": "minecraft:smithing_table",
+      "composants": {
+        "minecraft:custom_name": "\"Réparer tout ce que je porte\""
+      },
+      "prix": 0
+    },
+    {
+      "objet": "minecraft:iron_ingot",
+      "quantite": 8,
+      "prix": 40
+    },
+    {
+      "objet": "minecraft:gold_ingot",
+      "quantite": 4,
+      "prix": 60
+    },
+    {
+      "objet": "minecraft:copper_ingot",
+      "quantite": 8,
+      "prix": 24
+    },
+    {
+      "objet": "minecraft:coal",
+      "quantite": 16,
+      "prix": 32
+    },
+    {
+      "objet": "minecraft:diamond",
+      "prix": 130
+    },
+    {
+      "objet": "minecraft:anvil",
+      "prix": 180
+    },
+    {
+      "objet": "minecraft:grindstone",
+      "prix": 40
+    },
+    {
+      "objet": "minecraft:smithing_table",
+      "prix": 60
+    },
+    {
+      "objet": "minecraft:blast_furnace",
+      "prix": 120
+    },
+    {
+      "objet": "minecraft:iron_pickaxe",
+      "prix": 90
+    },
+    {
+      "objet": "minecraft:iron_axe",
+      "prix": 80
+    },
+    {
+      "objet": "minecraft:iron_shovel",
+      "prix": 50
+    },
+    {
+      "objet": "minecraft:flint_and_steel",
+      "prix": 30
+    },
+    {
+      "objet": "interregne:enseigne_enclume",
+      "prix": 60
+    }
+  ],
+  "rachat": [
+    {
+      "objet": "minecraft:iron_ingot",
+      "quantite": 8,
+      "prix": 20
+    },
+    {
+      "objet": "minecraft:gold_ingot",
+      "quantite": 4,
+      "prix": 24
+    },
+    {
+      "objet": "minecraft:copper_ingot",
+      "quantite": 8,
+      "prix": 16
+    },
+    {
+      "objet": "minecraft:coal",
+      "quantite": 16,
+      "prix": 16
+    },
+    {
+      "objet": "minecraft:raw_iron",
+      "quantite": 8,
+      "prix": 14
+    }
+  ]
+}

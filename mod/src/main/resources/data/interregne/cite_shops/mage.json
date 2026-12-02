@@ -1,0 +1,202 @@
+{
+  "nom": "Mage",
+  "offres": [
+    {
+      "objet": "minecraft:amethyst_shard",
+      "quantite": 8,
+      "prix": 40
+    },
+    {
+      "objet": "minecraft:lapis_lazuli",
+      "quantite": 16,
+      "prix": 48
+    },
+    {
+      "objet": "minecraft:experience_bottle",
+      "quantite": 4,
+      "prix": 100,
+      "stock": 8,
+      "reappro_minutes": 30
+    },
+    {
+      "objet": "minecraft:ender_pearl",
+      "quantite": 2,
+      "prix": 140,
+      "stock": 6,
+      "reappro_minutes": 30
+    },
+    {
+      "objet": "minecraft:glowstone_dust",
+      "quantite": 8,
+      "prix": 50
+    },
+    {
+      "objet": "minecraft:end_rod",
+      "quantite": 4,
+      "prix": 60
+    },
+    {
+      "objet": "minecraft:book",
+      "quantite": 3,
+      "prix": 36
+    },
+    {
+      "objet": "minecraft:spyglass",
+      "prix": 90
+    },
+    {
+      "objet": "minecraft:purple_wool",
+      "quantite": 16,
+      "prix": 64
+    },
+    {
+      "objet": "minecraft:magenta_wool",
+      "quantite": 16,
+      "prix": 64
+    },
+    {
+      "objet": "minecraft:white_wool",
+      "quantite": 16,
+      "prix": 48
+    },
+    {
+      "objet": "minecraft:string",
+      "quantite": 16,
+      "prix": 24
+    },
+    {
+      "objet": "minecraft:purple_candle",
+      "quantite": 4,
+      "prix": 24
+    },
+    {
+      "objet": "minecraft:shears",
+      "prix": 40
+    },
+    {
+      "objet": "wizards:wand_novice",
+      "prix": 90,
+      "facultatif": true
+    },
+    {
+      "objet": "wizards:wand_arcane",
+      "prix": 280,
+      "facultatif": true
+    },
+    {
+      "objet": "wizards:wand_fire",
+      "prix": 280,
+      "facultatif": true
+    },
+    {
+      "objet": "wizards:wand_frost",
+      "prix": 280,
+      "facultatif": true
+    },
+    {
+      "objet": "wizards:staff_wizard",
+      "prix": 320,
+      "facultatif": true
+    },
+    {
+      "objet": "wizards:staff_arcane",
+      "prix": 700,
+      "facultatif": true
+    },
+    {
+      "objet": "wizards:staff_fire",
+      "prix": 700,
+      "facultatif": true
+    },
+    {
+      "objet": "wizards:staff_frost",
+      "prix": 700,
+      "facultatif": true
+    },
+    {
+      "objet": "wizards:wand_netherite_arcane",
+      "prix": 1200,
+      "stock": 2,
+      "reappro_minutes": 90,
+      "facultatif": true
+    },
+    {
+      "objet": "wizards:staff_netherite_arcane",
+      "prix": 1800,
+      "stock": 2,
+      "reappro_minutes": 90,
+      "facultatif": true
+    },
+    {
+      "objet": "elemental_wizards_rpg:wand_kelp",
+      "prix": 100,
+      "facultatif": true
+    },
+    {
+      "objet": "elemental_wizards_rpg:wand_aqua",
+      "prix": 280,
+      "facultatif": true
+    },
+    {
+      "objet": "elemental_wizards_rpg:wand_terra",
+      "prix": 280,
+      "facultatif": true
+    },
+    {
+      "objet": "elemental_wizards_rpg:wand_wind",
+      "prix": 280,
+      "facultatif": true
+    },
+    {
+      "objet": "elemental_wizards_rpg:staff_elemental",
+      "prix": 340,
+      "facultatif": true
+    },
+    {
+      "objet": "paladins:acolyte_wand",
+      "prix": 120,
+      "facultatif": true
+    },
+    {
+      "objet": "paladins:holy_wand",
+      "prix": 300,
+      "facultatif": true
+    },
+    {
+      "objet": "paladins:holy_staff",
+      "prix": 650,
+      "facultatif": true
+    },
+    {
+      "objet": "interregne:livre_flottant",
+      "prix": 220
+    }
+  ],
+  "rachat": [
+    {
+      "objet": "minecraft:amethyst_shard",
+      "quantite": 8,
+      "prix": 28
+    },
+    {
+      "objet": "minecraft:lapis_lazuli",
+      "quantite": 16,
+      "prix": 36
+    },
+    {
+      "objet": "minecraft:glowstone_dust",
+      "quantite": 8,
+      "prix": 30
+    },
+    {
+      "objet": "minecraft:string",
+      "quantite": 16,
+      "prix": 14
+    },
+    {
+      "objet": "minecraft:white_wool",
+      "quantite": 16,
+      "prix": 28
+    }
+  ]
+}

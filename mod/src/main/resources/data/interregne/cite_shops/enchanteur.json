@@ -1,0 +1,249 @@
+{
+  "nom": "Enchanteur",
+  "offres": [
+    {
+      "objet": "minecraft:enchanted_book",
+      "composants": {
+        "minecraft:stored_enchantments": {
+          "levels": {
+            "minecraft:protection": 4
+          }
+        }
+      },
+      "prix": 600
+    },
+    {
+      "objet": "minecraft:enchanted_book",
+      "composants": {
+        "minecraft:stored_enchantments": {
+          "levels": {
+            "minecraft:sharpness": 3
+          }
+        }
+      },
+      "prix": 450
+    },
+    {
+      "objet": "minecraft:enchanted_book",
+      "composants": {
+        "minecraft:stored_enchantments": {
+          "levels": {
+            "minecraft:sharpness": 5
+          }
+        }
+      },
+      "prix": 1100,
+      "stock": 2,
+      "reappro_minutes": 90
+    },
+    {
+      "objet": "minecraft:enchanted_book",
+      "composants": {
+        "minecraft:stored_enchantments": {
+          "levels": {
+            "minecraft:efficiency": 4
+          }
+        }
+      },
+      "prix": 550
+    },
+    {
+      "objet": "minecraft:enchanted_book",
+      "composants": {
+        "minecraft:stored_enchantments": {
+          "levels": {
+            "minecraft:unbreaking": 3
+          }
+        }
+      },
+      "prix": 500
+    },
+    {
+      "objet": "minecraft:enchanted_book",
+      "composants": {
+        "minecraft:stored_enchantments": {
+          "levels": {
+            "minecraft:mending": 1
+          }
+        }
+      },
+      "prix": 1500,
+      "stock": 2,
+      "reappro_minutes": 120
+    },
+    {
+      "objet": "minecraft:enchanted_book",
+      "composants": {
+        "minecraft:stored_enchantments": {
+          "levels": {
+            "minecraft:fortune": 3
+          }
+        }
+      },
+      "prix": 900
+    },
+    {
+      "objet": "minecraft:enchanted_book",
+      "composants": {
+        "minecraft:stored_enchantments": {
+          "levels": {
+            "minecraft:looting": 3
+          }
+        }
+      },
+      "prix": 800
+    },
+    {
+      "objet": "minecraft:enchanted_book",
+      "composants": {
+        "minecraft:stored_enchantments": {
+          "levels": {
+            "minecraft:power": 4
+          }
+        }
+      },
+      "prix": 600
+    },
+    {
+      "objet": "minecraft:enchanted_book",
+      "composants": {
+        "minecraft:stored_enchantments": {
+          "levels": {
+            "minecraft:feather_falling": 4
+          }
+        }
+      },
+      "prix": 450
+    },
+    {
+      "objet": "minecraft:enchanted_book",
+      "composants": {
+        "minecraft:stored_enchantments": {
+          "levels": {
+            "minecraft:thorns": 3
+          }
+        }
+      },
+      "prix": 350
+    },
+    {
+      "objet": "minecraft:enchanted_book",
+      "composants": {
+        "minecraft:stored_enchantments": {
+          "levels": {
+            "minecraft:respiration": 3
+          }
+        }
+      },
+      "prix": 400
+    },
+    {
+      "objet": "minecraft:enchanted_book",
+      "composants": {
+        "minecraft:stored_enchantments": {
+          "levels": {
+            "minecraft:depth_strider": 3
+          }
+        }
+      },
+      "prix": 400
+    },
+    {
+      "objet": "minecraft:enchanted_book",
+      "composants": {
+        "minecraft:stored_enchantments": {
+          "levels": {
+            "minecraft:silk_touch": 1
+          }
+        }
+      },
+      "prix": 700
+    },
+    {
+      "objet": "minecraft:enchanted_book",
+      "composants": {
+        "minecraft:stored_enchantments": {
+          "levels": {
+            "minecraft:flame": 1
+          }
+        }
+      },
+      "prix": 500
+    },
+    {
+      "objet": "minecraft:enchanted_book",
+      "composants": {
+        "minecraft:stored_enchantments": {
+          "levels": {
+            "minecraft:punch": 2
+          }
+        }
+      },
+      "prix": 350
+    },
+    {
+      "objet": "minecraft:enchanted_book",
+      "composants": {
+        "minecraft:stored_enchantments": {
+          "levels": {
+            "minecraft:infinity": 1
+          }
+        }
+      },
+      "prix": 1200,
+      "stock": 1,
+      "reappro_minutes": 180
+    },
+    {
+      "objet": "minecraft:lapis_lazuli",
+      "quantite": 16,
+      "prix": 48
+    },
+    {
+      "objet": "minecraft:experience_bottle",
+      "quantite": 4,
+      "prix": 100,
+      "stock": 8,
+      "reappro_minutes": 30
+    },
+    {
+      "objet": "minecraft:book",
+      "quantite": 3,
+      "prix": 36
+    },
+    {
+      "objet": "minecraft:bookshelf",
+      "quantite": 4,
+      "prix": 100
+    },
+    {
+      "objet": "minecraft:enchanting_table",
+      "prix": 300
+    },
+    {
+      "objet": "interregne:livre_flottant",
+      "prix": 220
+    },
+    {
+      "objet": "interregne:enseigne_livre",
+      "prix": 60
+    }
+  ],
+  "rachat": [
+    {
+      "objet": "minecraft:lapis_lazuli",
+      "quantite": 16,
+      "prix": 36
+    },
+    {
+      "objet": "minecraft:book",
+      "quantite": 4,
+      "prix": 30
+    },
+    {
+      "objet": "minecraft:paper",
+      "quantite": 8,
+      "prix": 8
+    }
+  ]
+}
