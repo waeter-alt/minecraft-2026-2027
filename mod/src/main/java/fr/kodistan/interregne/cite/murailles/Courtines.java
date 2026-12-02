@@ -94,7 +94,7 @@ public final class Courtines
                 continue;
             }
             final boolean straight = Math.abs(w.tx) < 0.05 || Math.abs(w.tz) < 0.05;
-            if (straight && Math.floorMod(s + 31 * w.index, 260) >= 150 && Math.floorMod(s + 31 * w.index, 260) < 176)
+            if (straight && Math.floorMod(s + 31 * w.index, 130) >= 70 && Math.floorMod(s + 31 * w.index, 130) < 100 && !nearTower(r, w, s))
             {
                 f[s] = Feature.HOURD;
             }
@@ -128,6 +128,20 @@ public final class Courtines
             }
         }
         return f;
+    }
+
+    /** A hoarding would run into a tower's ring: leave the stretch to the plain wall. */
+    private static boolean nearTower(final Rempart r, final Cote w, final int s)
+    {
+        final double[] p = w.at(s, 3.5);
+        for (final Rempart.Round t : r.rounds)
+        {
+            if (Geo.dist(t.x(), t.z(), p[0], p[1]) <= t.r() + 8)
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Hanging turrets: halfway between two towers, never on a passage. */
@@ -251,6 +265,10 @@ public final class Courtines
             // Pavement of the passage; the street layer repaves it later
             c.set(x, g, z, Palettes.PAVE.get());
         }
+        if (w.outer && outerEdge && o == null && f == Feature.NONE)
+        {
+            panel(c, x, z, s, walk, out);
+        }
         // Arrow slits in the countryside face, two deep
         if (w.outer && k >= t - 2 && o == null && Math.floorMod((int) Math.floor(s), 10) == 5 && f != Feature.BUTTRESS)
         {
@@ -314,6 +332,29 @@ public final class Courtines
         }
     }
 
+    /** A recessed blind bay in the countryside face with a banner hanging in it: breaks the length of the wall into bays. */
+    private static void panel(final Canvas c, final int x, final int z, final double s, final int walk, final Direction out)
+    {
+        final int cell = Math.floorMod((int) Math.floor(s), 16);
+        if (cell < 5 || cell > 10)
+        {
+            return;
+        }
+        for (int y = walk - 8; y <= walk - 4; y++)
+        {
+            c.set(x, y, z, y == walk - 8 ? Pierre.cordon() : Blocks.STONE.defaultBlockState());
+        }
+        if ((cell == 7 || cell == 8) && !c.isAir(x - out.getStepX(), walk - 6, z - out.getStepZ()))
+        {
+            c.set(x, walk - 5, z, Pierre.BANNIERE.facing(out));
+            c.set(x, walk - 6, z, Pierre.BANNIERE.facing(out));
+        }
+        else if (cell == 5 || cell == 10)
+        {
+            c.set(x, walk - 5, z, Blocks.LANTERN.defaultBlockState().setValue(net.minecraft.world.level.block.LanternBlock.HANGING, false));
+        }
+    }
+
     private static void clearAbove(final Canvas c, final int x, final int z, final int y, final int n)
     {
         for (int i = 1; i <= n; i++)
@@ -336,7 +377,15 @@ public final class Courtines
     private static BlockState faceBlock(final long seed, final int x, final int y, final int z, final int above, final int rel, final boolean countryside)
     {
         // Plinth and two cordons, so the height reads in storeys
-        if (above <= 1 || rel == 1 || (countryside && rel == 9) || rel == 14)
+        if (above <= 1)
+        {
+            return Pierre.socle();
+        }
+        if (countryside && (rel == 9 || rel == 1))
+        {
+            return Pierre.cordon();
+        }
+        if (rel == 1 || rel == 9 || rel == 14)
         {
             return Pierre.course();
         }
@@ -370,6 +419,23 @@ public final class Courtines
         else if (k == w.thickness - 2 && cell == 33 && f == Feature.NONE)
         {
             c.set(x, walk + 1, z, Blocks.HAY_BLOCK.defaultBlockState());
+        }
+        else if (k == 2 && cell == 8 && f == Feature.NONE)
+        {
+            // A brazier for the night watch
+            c.set(x, walk + 1, z, Blocks.CAMPFIRE.defaultBlockState());
+        }
+        else if (k == 1 && cell == 28 && f == Feature.NONE && Math.floorMod(w.index + (int) Math.floor(s / 46), 4) == 0)
+        {
+            // The watch's cat, asleep in the sun
+            c.marker(fr.kodistan.interregne.cite.build.Marker.animal(x, walk + 1, z, "minecraft:cat", "mur_chat_" + w.index + "_" + (int) Math.floor(s / 46)));
+        }
+        else if (k == 3 && cell == 14 && f == Feature.NONE)
+        {
+            // A weapon rack: a stand of spears against the parapet
+            c.set(x, walk + 1, z, Blocks.DARK_OAK_FENCE.defaultBlockState());
+            c.set(x, walk + 2, z, Blocks.DARK_OAK_FENCE.defaultBlockState());
+            c.set(x, walk + 3, z, Blocks.LIGHTNING_ROD.defaultBlockState());
         }
     }
 
@@ -417,6 +483,15 @@ public final class Courtines
             c.set(x, walk + 2, z, AIR);
         }
         c.set(x, walk + 3, z, AIR);
+        if (w.outer && Math.floorMod((int) Math.floor(s), 24) == 0 && Math.floorMod((int) Math.floor(s), 2) == 0)
+        {
+            // A pennant on a pole above a merlon, every few dozen blocks
+            for (int y = 3; y <= 5; y++)
+            {
+                c.set(x, walk + y, z, Blocks.DARK_OAK_FENCE.defaultBlockState());
+            }
+            c.set(x, walk + 6, z, Blocks.RED_BANNER.defaultBlockState());
+        }
     }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -488,7 +563,7 @@ public final class Courtines
         {
             case BUTTRESS ->
             {
-                final int top = depth == 0 ? walk - 3 : walk - 7;
+                final int top = depth == 0 ? walk - 2 : walk - 5;
                 column(c, x, z, g - 3, top, seed, g, 0);
                 c.set(x, top + 1, z, Blocks.STONE_BRICK_STAIRS.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, toWall));
                 // A dressed stone on the toe
@@ -532,13 +607,13 @@ public final class Courtines
     private static void vines(final Canvas c, final int x, final int z, final double s, final int g, final int walk, final Direction toWall, final long seed)
     {
         final double patch = Brush.noise(seed + 9, (int) Math.floor(s / 5), 0, 0);
-        if (patch > 0.3)
+        if (patch > 0.55)
         {
             return;
         }
         // Each patch hangs from a different height, a few blocks long
-        final int from = walk - 6 - (int) (Brush.noise(seed + 11, (int) Math.floor(s / 5), 0, 1) * 5);
-        final int len = 3 + (int) (Brush.noise(seed + 13, (int) Math.floor(s), 0, 0) * 6);
+        final int from = walk - 6 - (int) (Brush.noise(seed + 11, (int) Math.floor(s / 5), 0, 1) * 6);
+        final int len = 4 + (int) (Brush.noise(seed + 13, (int) Math.floor(s), 0, 0) * 8);
         for (int y = from; y > from - len && y > g + 4; y--)
         {
             if (c.isAir(x, y, z) && !c.isAir(x + toWall.getStepX(), y, z + toWall.getStepZ()))
@@ -570,7 +645,7 @@ public final class Courtines
     {
         for (int y = y0; y <= y1; y++)
         {
-            c.set(x, y, z, y <= g + 1 && y > g - 1 ? Pierre.course() : Pierre.face(seed, x, y, z, y - g));
+            c.set(x, y, z, y <= g + 1 && y > g - 1 ? Pierre.socle() : Pierre.face(seed, x, y, z, y - g));
         }
     }
 

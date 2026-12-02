@@ -78,7 +78,7 @@ public final class PontLevis implements CiteStructure
                         continue;
                     }
                     final boolean face = Math.abs(x) >= X - 1 || water && pier;
-                    c.set(x, y, z, face ? (y <= g + 1 ? Pierre.course() : Pierre.face(seed, x, y, z, y - g)) : Pierre.core());
+                    c.set(x, y, z, face ? (y <= g + 1 ? Pierre.socle() : Pierre.face(seed, x, y, z, y - g)) : Pierre.core());
                 }
                 // The deck: carriageway and a dressed border
                 c.set(x, deck, z, Math.abs(x) >= X - 1 || Math.abs(x) == 5 ? Pierre.course() : Palettes.PAVE.get());

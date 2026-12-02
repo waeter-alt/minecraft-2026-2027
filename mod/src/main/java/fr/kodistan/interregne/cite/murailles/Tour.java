@@ -118,6 +118,7 @@ public final class Tour
         if (terrace && big)
         {
             garden(c, t, deck, seed);
+            c.marker(fr.kodistan.interregne.cite.build.Marker.animal(t.x() + 3, deck + 1, t.z() + 3, "minecraft:cat", "mur_chat_tour_" + t.id()));
             keep(c, r, t, deck, seed);
         }
         else if (terrace)
@@ -125,6 +126,7 @@ public final class Tour
             // An open lookout: a brazier on the deck and a flag
             c.set(t.x(), deck + 1, t.z(), Blocks.CAMPFIRE.defaultBlockState());
             c.set(t.x(), deck + 2, t.z(), AIR);
+            c.marker(fr.kodistan.interregne.cite.build.Marker.animal(t.x() + 1, deck + 1, t.z() + 1, "minecraft:cat", "mur_chat_tour_" + t.id()));
         }
         else
         {
@@ -222,7 +224,30 @@ public final class Tour
         final boolean lane = wall && inLane(r, t, x, z);
         for (int y = g - 3; y <= f; y++)
         {
-            c.set(x, y, z, wall ? (y <= g + 1 || f - y == 1 ? Pierre.course() : Pierre.face(seed, x, y, z, y - g)) : (y == f ? Palettes.PLANCHER.get() : Pierre.core()));
+            BlockState state;
+            if (!wall)
+            {
+                state = y == f ? Palettes.PLANCHER.get() : Pierre.core();
+            }
+            else if (y <= g + 1)
+            {
+                state = Pierre.socle();
+            }
+            else if (f - y == 1 || (skin && Math.floorMod(y - g, 8) == 5))
+            {
+                // Cream cordons divide the drum into storeys
+                state = Pierre.cordon();
+            }
+            else if (skin && y > g + 6 && Math.floorMod(ang, 4) == 0 && Math.floorMod(y - g, 8) >= 2 && Math.floorMod(y - g, 8) <= 3)
+            {
+                // Arrow loops: the outer block only, the shell behind stays as the back of the niche
+                state = AIR;
+            }
+            else
+            {
+                state = Pierre.face(seed, x, y, z, y - g);
+            }
+            c.set(x, y, z, state);
         }
         // Body of the shell up to the deck
         for (int y = f + 1; y <= deck - 1; y++)
@@ -230,7 +255,17 @@ public final class Tour
             BlockState state = AIR;
             if (wall)
             {
-                state = deck - y == 1 && skin ? Pierre.course() : Pierre.face(seed, x, y, z, y - g);
+                state = deck - y == 1 && skin ? Pierre.cordon() : Pierre.face(seed, x, y, z, y - g);
+                if (!terrace && skin && y >= deck - 3 && y < deck - 1)
+                {
+                    // Half-timbered upper storey: cream plaster in a dark frame, a lead-glass window between the posts
+                    state = Math.floorMod(ang, 3) == 0 || y == deck - 3 ? Palettes.COLOMBAGE.get()
+                              : y == deck - 2 && Math.floorMod(ang, 6) == 4 ? Palettes.VITRE.get() : Palettes.CREPI_CREME.get();
+                }
+                else if (terrace && skin && y - f == 4 && Math.floorMod(ang, 5) == 2)
+                {
+                    state = Palettes.VITRE.get();
+                }
                 final boolean slitLevel = y - f == 2 || y - f == 3 || (t.kind() == Kind.COIN && (y - f == 5 || y - f == 6));
                 if (slitLevel && Math.floorMod(ang, 3) == 0 && rd > rad - th + 0.4 && Math.floorMod(y - f, 4) != 0)
                 {
@@ -284,7 +319,12 @@ public final class Tour
             c.set(x, y, z, y <= g + 1 ? Pierre.course() : Pierre.face(seed, x, y, z, y - g));
         }
         c.set(x, top + 1, z, stairs(in, false));
-        if ((t.kind() == Kind.COIN || t.kind() == Kind.BASTION) && first && Math.floorMod(ang, 7) < 2)
+        final boolean pilaster = first && ((t.kind() == Kind.COIN || t.kind() == Kind.BASTION) ? Math.floorMod(ang, 7) < 2 : Math.floorMod(ang, 9) < 1);
+        if (!pilaster && first && !t.kind().equals(Kind.PORTE))
+        {
+            vines(c, in, x, z, g, deck, ang, seed);
+        }
+        if (pilaster)
         {
             // Pilasters up the drum, capped under the corbels
             for (int y = g + 3; y <= deck - 4; y++)
@@ -300,6 +340,25 @@ public final class Tour
             c.set(x, deck, z, Pierre.face(seed, x, deck, z, 14));
             c.set(x, deck + 1, z, Pierre.face(seed, x, deck + 1, z, 14));
             c.set(x, deck + 2, z, Math.floorMod(ang, 2) == 0 ? Pierre.MERLON.facing(out) : AIR);
+        }
+    }
+
+    /** Ivy in patches climbing the drum from the ground, a few blocks wide. */
+    private static void vines(final Canvas c, final Direction in, final int x, final int z, final int g, final int deck, final int ang, final long seed)
+    {
+        final int cell = Math.floorDiv(ang, 4);
+        if (Brush.noise(seed + 9, cell, 0, 0) > 0.5)
+        {
+            return;
+        }
+        final int from = deck - 4 - (int) (Brush.noise(seed + 11, cell, 0, 1) * 9);
+        final int len = 6 + (int) (Brush.noise(seed + 13, ang, 0, 0) * 12);
+        for (int y = from; y > from - len && y > g + 3; y--)
+        {
+            if (c.isAir(x, y, z) && !c.isAir(x + in.getStepX(), y, z + in.getStepZ()))
+            {
+                c.set(x, y, z, Pierre.vine(in));
+            }
         }
     }
 

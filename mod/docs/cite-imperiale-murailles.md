@@ -85,3 +85,9 @@ Choix à connaître :
 - **Bannières** : ce sont celles du kit, sans texte ni motif au sol ; le blason de la porte est fait de blocs de couleur (terre cuite rouge, or, améthyste).
 - **Fleuve** : les piles du pont et de la barbacane descendent jusqu'au lit ; aucun éclairage sous les arches.
 - **Vie** : seuls les péages portent des marqueurs d'animaux ; des gardes ne sont pas posés (la liste des vendeurs est figée et les gardes ne sont pas des citoyens MineColonies).
+
+## Relief et matières (passe de détail)
+
+- Matières de `Pierre` : socle en briques d'ardoise sombre au pied, cordons crème (grès lisse) qui découpent le mur en niveaux, reprises de grès taillé et de briques de tuf en plaques dans la pierre grise.
+- Courtines : alcôves aveugles tous les 16 blocs avec bannière et lanternes, fanions sur mât au-dessus d'un merlon, braises de veille, râteliers de lances, chats endormis (marqueurs animaux `mur_chat_*`), lierre plus fréquent et plus long, hourds plus nombreux (jamais contre une tour).
+- Tours : socle sombre, cordons crème tous les 8 blocs, meurtrières à l'étage, fenêtres, étage supérieur à colombages crème sur les tours à toit conique, pilastres sur toutes les tours, lierre en plaques, chat sur chaque terrasse.

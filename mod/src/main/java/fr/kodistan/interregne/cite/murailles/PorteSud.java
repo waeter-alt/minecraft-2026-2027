@@ -322,7 +322,7 @@ public final class PorteSud implements CiteStructure
                         }
                     }
                     final int rel = DECK - y;
-                    c.set(x, y, z, edge || river && Math.abs(x) >= 10 ? (y <= g + 1 ? Pierre.course() : Pierre.face(seed, x, y, z, y - g)) : Pierre.core());
+                    c.set(x, y, z, edge || river && Math.abs(x) >= 10 ? (y <= g + 1 ? Pierre.socle() : Pierre.face(seed, x, y, z, y - g)) : Pierre.core());
                 }
                 // Deck, paved, with a centre line of dressed stone
                 c.set(x, DECK, z, Math.abs(x) <= 8 ? (x == 0 && Math.floorMod(z, 4) < 2 ? Pierre.course() : Palettes.PAVE.get()) : Pierre.face(seed, x, DECK, z, 1));

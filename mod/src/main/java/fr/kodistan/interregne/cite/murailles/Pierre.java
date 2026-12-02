@@ -16,8 +16,26 @@ public final class Pierre
     public static final Mat BANNIERE = Mat.kit("banniere_imperiale", Blocks.RED_WALL_BANNER);
     public static final Mat GIROUETTE = Mat.kit("girouette", Blocks.LIGHTNING_ROD);
 
+    /** Dark footing of a wall: a strong line between the earth and the masonry. */
+    public static final Mat SOCLE = Mat.of(Blocks.DEEPSLATE_BRICKS);
+    /** Cream limestone for cordons and repairs: warm against the grey, the colour of the city's plaster. */
+    public static final Mat CORDON = Mat.of(Blocks.SMOOTH_SANDSTONE);
+    public static final Mat REPRISE = Mat.of(Blocks.CUT_SANDSTONE);
+
     private Pierre()
     {
+    }
+
+    /** A dark footing block. */
+    public static BlockState socle()
+    {
+        return SOCLE.get();
+    }
+
+    /** A cream cordon block: the string course that divides a wall into storeys. */
+    public static BlockState cordon()
+    {
+        return CORDON.get();
     }
 
     /** A value in [0, 1) that is the same for every block of the same cell of size sx × sy × sz. */
@@ -43,6 +61,14 @@ public final class Pierre
         if (patch(seed, x, y, z, 6, 4, 6, 3) < 0.07)
         {
             return Blocks.ANDESITE.defaultBlockState();
+        }
+        if (above >= 4 && patch(seed, x, y, z, 5, 4, 5, 4) < 0.08)
+        {
+            return REPRISE.get();
+        }
+        if (above >= 3 && patch(seed, x, y, z, 7, 3, 7, 5) < 0.09)
+        {
+            return Blocks.TUFF_BRICKS.defaultBlockState();
         }
         return Palettes.PIERRE.get();
     }
