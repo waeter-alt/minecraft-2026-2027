@@ -72,7 +72,7 @@ public final class ShopService
             final long now = player.serverLevel().getGameTime();
             for (final ShopCatalog.Offer offer : catalog.offers())
             {
-                offers.add(new ShopStatePayload.Row(offer.index(), offer.item(), behaviour.price(player, vendor, offer), stock.left(vendor.vendor(), offer, now)));
+                offers.add(new ShopStatePayload.Row(offer.index(), offer.item(), behaviour.price(player, vendor, offer), stock.left(vendor.vendor(), offer, now), offer.category()));
             }
             for (final ShopCatalog.Offer offer : catalog.buyback())
             {

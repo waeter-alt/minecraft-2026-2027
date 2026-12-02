@@ -28,8 +28,12 @@ public final class ShopScreen extends PageScreen
     private static final int PRICE_ICON = 12;
     private static final int BUTTON_W   = 92;
 
+    /** Beyond this many lines a search field helps. */
+    private static final int SEARCH_FROM = 9;
+
     private ShopStatePayload state;
     private int tab;
+    private String category = "";
 
     private ShopScreen(final ShopStatePayload state)
     {
@@ -64,6 +68,16 @@ public final class ShopScreen extends PageScreen
         final ShopScreen screen = new ShopScreen(new ShopStatePayload(-1, "Colporteur", offers, rachat, "Acheté : 4 × Pain.", true));
         screen.tab = buyback ? 1 : 0;
         Minecraft.getInstance().setScreen(screen);
+    }
+
+    @Override
+    protected void init()
+    {
+        super.init();
+        if (state.offers().size() >= SEARCH_FROM || state.buyback().size() >= SEARCH_FROM)
+        {
+            addSearch(0);
+        }
     }
 
     @Override
@@ -112,17 +126,96 @@ public final class ShopScreen extends PageScreen
             Ui.chip(graphics, font, x, ty, text, state.ok() ? Ui.State.OK : Ui.State.BAD);
             ty += 15;
         }
+        final List<String> categories = categories();
+        if (!categories.isEmpty())
+        {
+            ty = categoryChips(graphics, mouseX, mouseY, x, ty, width, categories);
+        }
         return ty;
+    }
+
+    /**
+     * The categories of the offers, in the order the catalogue first names them; none when the buy tab is hidden or
+     * the catalogue does not sort its lines.
+     */
+    private List<String> categories()
+    {
+        if (tab == 1 && !state.buyback().isEmpty())
+        {
+            return List.of();
+        }
+        final java.util.LinkedHashSet<String> found = new java.util.LinkedHashSet<>();
+        for (final ShopStatePayload.Row row : state.offers())
+        {
+            if (!row.category().isEmpty())
+            {
+                found.add(row.category());
+            }
+        }
+        return found.size() < 2 ? List.of() : List.copyOf(found);
+    }
+
+    /**
+     * « Tout » then one chip per category, wrapped onto as many lines as the width needs; returns the next free y.
+     */
+    private int categoryChips(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int width, final List<String> categories)
+    {
+        if (!category.isEmpty() && !categories.contains(category))
+        {
+            category = "";
+        }
+        int bx = x;
+        int by = y;
+        for (int i = -1; i < categories.size(); i++)
+        {
+            final String key = i < 0 ? "" : categories.get(i);
+            final String label = i < 0 ? "Tout" : key;
+            final int bw = font.width(label) + 10;
+            if (bx > x && bx + bw > x + width)
+            {
+                bx = x;
+                by += 16;
+            }
+            final boolean on = key.equals(category);
+            final boolean over = Ui.inside(mouseX, mouseY, bx, by, bw, 14);
+            if (on)
+            {
+                Ui.plate(graphics, bx, by, bx + bw, by + 14, Palette.GREEN, Palette.EDGE, Palette.GREEN_LIGHT);
+            }
+            else
+            {
+                Ui.plate(graphics, bx, by, bx + bw, by + 14, over ? Palette.CARD_HOVER : Palette.PAPER_LIGHT, Palette.RULE, Palette.PAPER_LIGHT);
+                addHit(bx, by, bw, 14, () -> {
+                    category = key;
+                    resetScroll();
+                });
+            }
+            graphics.drawString(font, label, bx + 5, by + 3, on ? Palette.GREEN_TEXT : Palette.INK, false);
+            bx += bw + 2;
+        }
+        return by + 18;
+    }
+
+    private boolean shown(final ShopStatePayload.Row row, final boolean selling)
+    {
+        if (!selling && !category.isEmpty() && !category.equals(row.category()))
+        {
+            return false;
+        }
+        final String query = query();
+        return query.isEmpty() || row.item().getHoverName().getString().toLowerCase(java.util.Locale.ROOT).contains(query);
     }
 
     @Override
     protected int renderBody(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int width)
     {
         final boolean selling = tab == 1 && !state.buyback().isEmpty();
-        final List<ShopStatePayload.Row> rows = selling ? state.buyback() : state.offers();
+        final List<ShopStatePayload.Row> all = selling ? state.buyback() : state.offers();
+        final List<ShopStatePayload.Row> rows = all.stream().filter(row -> shown(row, selling)).toList();
         if (rows.isEmpty())
         {
-            graphics.drawString(font, selling ? "Rien à revendre ici." : "Rien à vendre pour l'instant.", x + 2, y + 2, Palette.MUTED, false);
+            final String none = !all.isEmpty() ? "Aucun article ne correspond." : selling ? "Rien à revendre ici." : "Rien à vendre pour l'instant.";
+            graphics.drawString(font, none, x + 2, y + 2, Palette.MUTED, false);
             return y + 14;
         }
         final long purse = purse();

@@ -20,13 +20,19 @@ public record ShopStatePayload(int entity, String name, List<Row> offers, List<R
     /**
      * One line: {@code stock} -1 when it never runs out.
      */
-    public record Row(int index, ItemStack item, long price, int stock)
+    public record Row(int index, ItemStack item, long price, int stock, String category)
     {
+        public Row(final int index, final ItemStack item, final long price, final int stock)
+        {
+            this(index, item, price, stock, "");
+        }
+
         public static final StreamCodec<RegistryFriendlyByteBuf, Row> STREAM_CODEC = StreamCodec.composite(
           ByteBufCodecs.VAR_INT, Row::index,
           ItemStack.STREAM_CODEC, Row::item,
           ByteBufCodecs.VAR_LONG, Row::price,
           ByteBufCodecs.INT, Row::stock,
+          ByteBufCodecs.STRING_UTF8, Row::category,
           Row::new);
     }
 
