@@ -23,7 +23,7 @@ import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
 /**
- * A free camera hovering above the ground, for screens that act on the world from above (the build mode). The focus point
+ * A free camera hovering above the ground, for screens that act on the world from above (the build mode, the wall planner). The focus point
  * slides over the terrain, the camera stands back from it along the view. Applied by CameraMixin. The ground height is the
  * highest of a small area around the focus and eases slowly, so a ravine or a tree does not make the view jump; the camera
  * never goes lower than a few blocks over it.
@@ -66,13 +66,22 @@ public final class AerialCamera
      */
     public static void start(final BlockPos at, final float startYaw, final double roamRange)
     {
+        start(at, startYaw, at, roamRange);
+    }
+
+    /**
+     * Same, free to roam within {@code roamRange} blocks of {@code roamCentre} rather than of where it starts (the wall planner
+     * roams around the town hall).
+     */
+    public static void start(final BlockPos at, final float startYaw, final BlockPos roamCentre, final double roamRange)
+    {
         active = true;
-        anchorX = at.getX() + 0.5;
-        anchorZ = at.getZ() + 0.5;
+        anchorX = roamCentre.getX() + 0.5;
+        anchorZ = roamCentre.getZ() + 0.5;
         range = roamRange;
-        focusX = anchorX;
+        focusX = at.getX() + 0.5;
         focusY = at.getY();
-        focusZ = anchorZ;
+        focusZ = at.getZ() + 0.5;
         yaw = startYaw;
         matrices = false;
     }
