@@ -48,6 +48,8 @@ class RuesDecorShotsTest
         region(all, dir, "croissant", -100, -50, 100, 22, 7);
         region(all, dir, "croissant-est", 20, -50, 100, 22, 14);
         region(all, dir, "boulevard", -30, 12, 30, 150, 6);
+        region(all, dir, "canal-sud", -14, 28, 14, 80, 14);
+        region(all, dir, "marche-ouest", -100, -40, -40, 20, 14);
         for (final Element e : PLAN.elements)
         {
             if (e.kind().equals("parcelle") && e.data().has("structure") && e.data().has("coin"))
@@ -66,7 +68,12 @@ class RuesDecorShotsTest
         final String ns = BuiltInRegistries.BLOCK.getKey(state.getBlock()).getNamespace();
         if (!ns.equals("interregne"))
         {
-            return state;
+            final String n = BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath().replace("potted_", "");
+            final Block f = n.equals("poppy") || n.equals("red_tulip") || n.equals("rose_bush") ? Blocks.RED_WOOL : n.equals("pink_tulip") || n.equals("peony") ? Blocks.PINK_WOOL
+              : n.equals("orange_tulip") ? Blocks.ORANGE_WOOL : n.equals("allium") || n.equals("lilac") ? Blocks.PURPLE_WOOL : n.equals("cornflower") || n.equals("blue_orchid") ? Blocks.BLUE_WOOL
+              : n.equals("dandelion") ? Blocks.YELLOW_WOOL : n.equals("azure_bluet") || n.equals("oxeye_daisy") || n.equals("lily_of_the_valley") ? Blocks.WHITE_WOOL
+              : n.equals("flowering_azalea") ? Blocks.PINK_WOOL : n.equals("lily_pad") ? Blocks.LIME_WOOL : null;
+            return f == null ? state : f.defaultBlockState();
         }
         final String id = BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
         final Block b = id.startsWith("pave_cite_a") ? Blocks.COBBLESTONE : id.startsWith("pave_cite_b") ? Blocks.ANDESITE : id.startsWith("pave_place") ? Blocks.SMOOTH_STONE
@@ -149,6 +156,6 @@ class RuesDecorShotsTest
             }
         });
         final int[] b = crop.bounds();
-        CiteShots.write(CiteShots.iso(crop, b, Math.max(3, Math.min(8, 900 / (w + d)))), new File(dir, name + "-iso.png"));
+        CiteShots.write(CiteShots.iso(crop, b, Math.max(3, Math.min(24, 1100 / (w + d)))), new File(dir, name + "-iso.png"));
     }
 }

@@ -113,6 +113,24 @@ class RuesDecorTest
         assertTrue(animals.containsAll(Set.of("minecraft:cat", "minecraft:chicken", "minecraft:frog", "minecraft:parrot")), "animals: " + animals);
     }
 
+    /**
+     * Where a street climbs by a block, a stair makes the way walkable; the rues layer holds a good many.
+     */
+    @Test
+    void streetsHaveRampsWhereTheyClimb()
+    {
+        final Job job = REGISTRY.jobs(PLAN, CiteRegistry.RUES).get(0);
+        final MemoryCanvas canvas = job.build(PLAN, TERRAIN);
+        final int[] stairs = {0};
+        canvas.forEach((x, y, z, s) -> {
+            if (s.is(Blocks.STONE_BRICK_STAIRS) || s.is(Blocks.COBBLESTONE_STAIRS))
+            {
+                stairs[0]++;
+            }
+        });
+        assertTrue(stairs[0] >= 100, "ramp stairs: " + stairs[0]);
+    }
+
     @Test
     void marketHasAPeddlerAndStalls()
     {
