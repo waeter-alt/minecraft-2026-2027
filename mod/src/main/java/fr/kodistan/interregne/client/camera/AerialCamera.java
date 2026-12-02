@@ -1,10 +1,14 @@
 package fr.kodistan.interregne.client.camera;
 
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.walls.Terrain;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -35,6 +39,8 @@ public final class AerialCamera
     private static final double MIN_CLEARANCE = 5;
     /** The ground is sampled on a square this many blocks either side of the focus. */
     private static final int SAMPLE = 2;
+    /** How many blocks of foliage a mouse ray goes through before giving up. */
+    private static final int FOLIAGE_PASSES = 24;
 
     private static boolean active;
     private static double anchorX;
@@ -182,14 +188,50 @@ public final class AerialCamera
     @Nullable
     public static BlockHitResult pick(final double fx, final double fy)
     {
+        return pick(fx, fy, false);
+    }
+
+    /**
+     * Same; {@code water} makes the surface of the water count as ground (a ship floats), instead of the bed under it. A tree
+     * is looked through: the ray goes on through its leaves and trunk to the ground it grows on, so a building is never aimed
+     * onto a crown.
+     */
+    @Nullable
+    public static BlockHitResult pick(final double fx, final double fy, final boolean water)
+    {
         final Minecraft minecraft = Minecraft.getInstance();
         final Vec3[] ray = ray(fx, fy);
         if (ray == null || minecraft.level == null || minecraft.player == null)
         {
             return null;
         }
-        final BlockHitResult hit = minecraft.level.clip(new ClipContext(ray[0], ray[1], ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, minecraft.player));
-        return hit.getType() == HitResult.Type.BLOCK ? hit : null;
+        final Vec3 direction = ray[1].subtract(ray[0]).normalize();
+        Vec3 from = ray[0];
+        for (int pass = 0; pass < FOLIAGE_PASSES; pass++)
+        {
+            final BlockHitResult hit = minecraft.level.clip(new ClipContext(from, ray[1], ClipContext.Block.COLLIDER,
+              water ? ClipContext.Fluid.SOURCE_ONLY : ClipContext.Fluid.NONE, minecraft.player));
+            if (hit.getType() != HitResult.Type.BLOCK)
+            {
+                return null;
+            }
+            if (!foliage(minecraft.level, hit.getBlockPos()))
+            {
+                return hit;
+            }
+            // On past this block: a start inside a block hits that block again, so go a block's width further each time
+            from = hit.getLocation().add(direction.scale(1.05));
+        }
+        return null;
+    }
+
+    /**
+     * Leaves, and the logs of a natural tree: what a crown is made of.
+     */
+    private static boolean foliage(final Level level, final BlockPos pos)
+    {
+        final BlockState state = level.getBlockState(pos);
+        return state.is(BlockTags.LEAVES) || state.is(BlockTags.LOGS) && Terrain.treeLog(level, pos);
     }
 
     /**

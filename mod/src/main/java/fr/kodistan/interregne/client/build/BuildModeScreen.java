@@ -124,7 +124,7 @@ public final class BuildModeScreen extends Screen
 
         if (!BuildMode.placed() && !orbiting && !overUi(mouseX, mouseY))
         {
-            final BlockHitResult hit = AerialCamera.pick(mouseX / (double) width, mouseY / (double) height);
+            final BlockHitResult hit = AerialCamera.pick(mouseX / (double) width, mouseY / (double) height, BuildMode.aimsAtWater());
             if (hit != null)
             {
                 BuildMode.aim(hit);
@@ -185,7 +185,8 @@ public final class BuildModeScreen extends Screen
 
         // What is being placed
         final int variants = BuildMode.variantCount();
-        final int headH = 6 + 12 + (variants > 1 ? 16 : 0) + 4;
+        final boolean supplies = BuildMode.forSupplies();
+        final int headH = 6 + 12 + (variants > 1 ? 16 : 0) + (supplies ? 18 : 0) + 4;
         card(graphics, PAD, y, w, headH);
         int cy = y + 6;
         graphics.drawString(font, Component.literal(Ui.fitBold(font, BuildMode.name(), inner - 20)).withStyle(ChatFormatting.BOLD), PAD + 6, cy + 1, Palette.INK, false);
@@ -196,6 +197,12 @@ public final class BuildModeScreen extends Screen
             graphics.drawString(font, "Variante " + (BuildMode.variantIndex() + 1) + " / " + variants, PAD + 6, cy + 2, Palette.MUTED, false);
             smallButton(graphics, mouseX, mouseY, PAD + w - 6 - 30, cy, 14, 12, "<", () -> BuildMode.switchVariant(-1));
             smallButton(graphics, mouseX, mouseY, PAD + w - 6 - 14, cy, 14, 12, ">", () -> BuildMode.switchVariant(1));
+            cy += 16;
+        }
+        if (supplies)
+        {
+            // The camp and the ship have one plan per style
+            button(graphics, mouseX, mouseY, PAD + 6, cy + 1, inner, 14, "Changer de style", Ui.ButtonStyle.SECONDARY, true, BuildMode::chooseStyle);
         }
         y += headH + GAP;
 
@@ -271,7 +278,10 @@ public final class BuildModeScreen extends Screen
         {
             rows.add(new String[] {"Tab", "Autre variante"});
         }
-        rows.add(new String[] {"Clic droit", "Catalogue"});
+        if (!BuildMode.forSupplies())
+        {
+            rows.add(new String[] {"Clic droit", "Catalogue"});
+        }
         rows.add(new String[] {keyName(minecraft.options.keyUp) + keyName(minecraft.options.keyLeft) + keyName(minecraft.options.keyDown) + keyName(minecraft.options.keyRight), "Caméra"});
         rows.add(new String[] {"Clic molette", "Orbiter"});
         rows.add(new String[] {"Molette", "Zoom"});
@@ -298,7 +308,7 @@ public final class BuildModeScreen extends Screen
         final int y = height - PAD - DOCK_H;
         if (!BuildMode.placed())
         {
-            final String text = BuildMode.hasPosition() ? "Clic gauche pour poser le fantôme" : "Pointez le sol";
+            final String text = !BuildMode.hasBuilding() ? "Chargement du plan…" : BuildMode.hasPosition() ? "Clic gauche pour poser le fantôme" : "Pointez le sol";
             final int w = font.width(text) + 16;
             Ui.plate(graphics, centre - w / 2, y + 3, centre + w / 2, y + DOCK_H - 3, Palette.PAPER_LIGHT, Palette.EDGE, Palette.PAPER_LIGHT);
             graphics.drawString(font, text, centre - w / 2 + 8, y + (DOCK_H - 8) / 2, Palette.INK, false);
@@ -308,7 +318,7 @@ public final class BuildModeScreen extends Screen
         final Ui.State state = BuildMode.worst();
         final String confirm = switch (state)
         {
-            case OK -> "Valider la construction";
+            case OK -> BuildMode.forSupplies() ? (BuildMode.isCamp() ? "Poser le camp" : "Poser le navire") : "Valider la construction";
             case WAIT -> "Valider malgré les réserves";
             case BAD -> "Valider malgré tout";
         };
@@ -448,6 +458,15 @@ public final class BuildModeScreen extends Screen
         }
         if (BuildMode.send())
         {
+            if (!BuildMode.active())
+            {
+                // The starting camp is placed: there is nothing left to place
+                if (minecraft.screen == this)
+                {
+                    minecraft.setScreen(null);
+                }
+                return;
+            }
             lastSent = now;
             status = "Ordre de construction envoyé";
             statusAt = now;
@@ -501,7 +520,7 @@ public final class BuildModeScreen extends Screen
                 }
                 else
                 {
-                    final BlockHitResult hit = AerialCamera.pick(mouseX / (double) width, mouseY / (double) height);
+                    final BlockHitResult hit = AerialCamera.pick(mouseX / (double) width, mouseY / (double) height, BuildMode.aimsAtWater());
                     if (hit != null)
                     {
                         BuildMode.setDown(hit);
@@ -512,7 +531,10 @@ public final class BuildModeScreen extends Screen
         }
         if (button == 1)
         {
-            openCatalogue();
+            if (!BuildMode.forSupplies())
+            {
+                openCatalogue();
+            }
             return true;
         }
         if (button == 2)
