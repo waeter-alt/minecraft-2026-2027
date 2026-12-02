@@ -1,0 +1,134 @@
+{
+  "meta": {
+    "format_version": "4.10",
+    "model_format": "java_block",
+    "box_uv": false
+  },
+  "name": "vitrail_rouge",
+  "parent": "block/block",
+  "ambientocclusion": true,
+  "front_gui_light": false,
+  "visible_box": [
+    1,
+    1,
+    0
+  ],
+  "variable_placeholders": "",
+  "variable_placeholder_buttons": [],
+  "timeline_setups": [],
+  "unhandled_marker_colors": [],
+  "resolution": {
+    "width": 16,
+    "height": 16
+  },
+  "elements": [
+    {
+      "name": "cube_0",
+      "box_uv": false,
+      "rescale": false,
+      "locked": false,
+      "light_emission": 0,
+      "render_order": "default",
+      "allow_mirror_modeling": true,
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "to": [
+        16,
+        16,
+        16
+      ],
+      "autouv": 0,
+      "color": 0,
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 0
+        }
+      },
+      "type": "cube",
+      "uuid": "01a609e2-8842-5d87-a260-7917934c180b"
+    }
+  ],
+  "outliner": [
+    "01a609e2-8842-5d87-a260-7917934c180b"
+  ],
+  "textures": [
+    {
+      "path": "",
+      "name": "eglise_vitrail_rouge.png",
+      "folder": "block",
+      "namespace": "interregne",
+      "id": "0",
+      "particle": false,
+      "render_mode": "default",
+      "render_sides": "auto",
+      "frame_time": 1,
+      "frame_order_type": "loop",
+      "frame_order": "",
+      "frame_interpolate": false,
+      "visible": true,
+      "internal": true,
+      "saved": false,
+      "uuid": "86fca506-d9f8-5bb2-8224-62beb4dd9847",
+      "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAA30lEQVR4nGPU0TP5z0ABYIExer59eIQuWcIlILfFiOORz7kfcrjkmUCMy00xj0AcbJpBbBCNTR5EM4GIhxvWoChC1iwfEALWgEueCWYiSCFMEUwSZjgMYJNnQlYI8yuIRnYuzBXY5JlgDJAgKCxgAYqsCNlwdHlGWDQSigWQ4TtLpmCPhR4kze49OXAFMJtANLpmFC+UIEURskKYC2DyyIajGLAFLZ5BCrGlA3TDUQJxC5IhunVLUKIKWR7dcCZsikA0LOrQ5dENRzEAOZ6RExA2eQwDsMUzsisIpgNyAQBZ2sjKuKf7vgAAAABJRU5ErkJggg=="
+    }
+  ]
+}

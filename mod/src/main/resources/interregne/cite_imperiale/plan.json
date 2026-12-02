@@ -1001,7 +1001,8 @@
    "ref": 11,
    "name": "Église et clocher (portails)",
    "kind": "batiment",
-   "y": 86,
+   "y": 84,
+   "entree": "sud",
    "rect": [
     -46,
     -100,
@@ -1014,6 +1015,7 @@
    "name": "Tableau des groupes",
    "kind": "batiment",
    "y": 84,
+   "entree": "sud",
    "rect": [
     -46,
     -52,

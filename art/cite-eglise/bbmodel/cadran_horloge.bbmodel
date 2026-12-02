@@ -1,0 +1,153 @@
+{
+  "meta": {
+    "format_version": "4.10",
+    "model_format": "java_block",
+    "box_uv": false
+  },
+  "name": "cadran_horloge",
+  "parent": "block/block",
+  "ambientocclusion": true,
+  "front_gui_light": false,
+  "visible_box": [
+    1,
+    1,
+    0
+  ],
+  "variable_placeholders": "",
+  "variable_placeholder_buttons": [],
+  "timeline_setups": [],
+  "unhandled_marker_colors": [],
+  "resolution": {
+    "width": 16,
+    "height": 16
+  },
+  "elements": [
+    {
+      "name": "cube_0",
+      "box_uv": false,
+      "rescale": false,
+      "locked": false,
+      "light_emission": 0,
+      "render_order": "default",
+      "allow_mirror_modeling": true,
+      "from": [
+        0,
+        0,
+        12
+      ],
+      "to": [
+        16,
+        16,
+        16
+      ],
+      "autouv": 0,
+      "color": 0,
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 1
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            4,
+            16
+          ],
+          "texture": 1
+        },
+        "west": {
+          "uv": [
+            12,
+            0,
+            16,
+            16
+          ],
+          "texture": 1
+        },
+        "up": {
+          "uv": [
+            0,
+            12,
+            16,
+            16
+          ],
+          "texture": 1
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            4
+          ],
+          "texture": 1
+        }
+      },
+      "type": "cube",
+      "uuid": "5b220c2f-f082-5674-acb5-e03e9c9d8e35"
+    }
+  ],
+  "outliner": [
+    "5b220c2f-f082-5674-acb5-e03e9c9d8e35"
+  ],
+  "textures": [
+    {
+      "path": "",
+      "name": "eglise_cadran.png",
+      "folder": "block",
+      "namespace": "interregne",
+      "id": "0",
+      "particle": false,
+      "render_mode": "default",
+      "render_sides": "auto",
+      "frame_time": 1,
+      "frame_order_type": "loop",
+      "frame_order": "",
+      "frame_interpolate": false,
+      "visible": true,
+      "internal": true,
+      "saved": false,
+      "uuid": "bdee01f9-d506-5c2c-a4f9-d3e7e054de40",
+      "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAABIElEQVR4nGOsqSr7LyUlwYAMnj17wQASU/ozB8y/x5ICF0NXxzhtSt9/ZEGYJlwAZBiyJSzYNDv5uDD84olhMDPzA/NPndoEZvcVCYHVHHnlA3cNE7JmkMbuBX/AmmEaQRgGQHIgNTZiW+BiTMg2e4bsYHj+7hOGs0G2gwzauGMJWA2yHiaQX2DOBimAORcXAKkBqYWFAxPMLzBnI/sZ2XZkAFML0ssEcwq6rSBNXy7kMeybpYDVSzBvMDFQCJhg8YruTBDgMZgExugAphaklwkWiGxflhBtK0wtSiDu27KHwd8DEZC4AEgNSC08EBmQkuf2NR54DQHJgdQg64HnBZBzYCkMW1IGORtmM0wz3ADknEZsZoIBFvRsipx1icnOACbMrEuPJs03AAAAAElFTkSuQmCC"
+    },
+    {
+      "path": "",
+      "name": "kit_pierre_claire.png",
+      "folder": "block",
+      "namespace": "interregne",
+      "id": "1",
+      "particle": false,
+      "render_mode": "default",
+      "render_sides": "auto",
+      "frame_time": 1,
+      "frame_order_type": "loop",
+      "frame_order": "",
+      "frame_interpolate": false,
+      "visible": true,
+      "internal": true,
+      "saved": false,
+      "uuid": "cd6e9154-dd1e-53e2-9e46-5f8b3a534694",
+      "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAQklEQVR4nGO8cGrHfwYKAMu7dx9wSj569IhBTk4OrwFMlNg+agAEsIBCGh8gJM+CHE3ERBu6GiYGCgHTqAEMAx8GAFrfFOmI9pLqAAAAAElFTkSuQmCC"
+    }
+  ]
+}

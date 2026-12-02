@@ -18,6 +18,7 @@ Chaque structure se **dessine en mémoire**, sur sa parcelle du plan, tournée v
 | `cite.rues` | Pavage des rues et places, canaux et passerelles (couche `rues`). |
 | `cite.maisons` | Maison à colombages n° 29 et quartiers de maisons (couche `batiments`). |
 | `cite.shop` | Vendeurs : entité, catalogues JSON, stock, paiement, comportements spéciaux. |
+| `cite.eglise` | Église et salle des portails (n° 11), tableau des groupes (n° 16) : voir `cite-imperiale-eglise.md`. |
 | `client.cite` | Écran de boutique et rendu des vendeurs. |
 
 Un nouveau chantier crée **son propre paquet** (`cite.palais`, `cite.place`, `cite.eglise`…) : rien de ce qu'il écrit n'est dans le paquet d'un autre.

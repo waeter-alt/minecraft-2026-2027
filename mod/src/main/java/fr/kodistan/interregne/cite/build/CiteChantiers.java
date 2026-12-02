@@ -25,6 +25,7 @@ final class CiteChantiers
         fr.kodistan.interregne.cite.place.Place.register(r);
 
         // Église et salle des portails (11, 16)
+        fr.kodistan.interregne.cite.eglise.Eglise.register(r);
 
         // Banque, Hôtel des Ventes, boutiques (8, 9, 13 à 25)
 
