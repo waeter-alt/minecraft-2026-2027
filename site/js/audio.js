@@ -1,6 +1,6 @@
 // Ambiance sonore procédurale (DESIGN §1.8) : WebAudio, aucun fichier audio.
 // Coupée par défaut ; l'état est mémorisé. Tout passe par un GainNode maître (-18 dB).
-const KEY = 'interregne.son';
+const KEY = 'couronne.son';
 const MASTER = Math.pow(10, -18 / 20);
 
 function readPref() {

@@ -3,7 +3,7 @@
 // curiosités découvertes (compteur + toasts, mémorisées dans localStorage).
 import { CURIOSITIES, CURIOSITY_IDS, TOTAL, EXTRA_LABELS, SECRETS } from '../lore.js';
 
-const STORE = 'interregne.curiosites';
+const STORE = 'couronne.curiosites';
 function loadFound() {
   try {
     const raw = JSON.parse(localStorage.getItem(STORE) || '[]');

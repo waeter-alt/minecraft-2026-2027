@@ -3,7 +3,7 @@
 
 // Les 21 curiosités (ordre d'affichage). « name » sert au toast et à la liste clavier.
 export const CURIOSITIES = [
-  { id: 'chest', name: "Le coffre de l'Interrègne", text: "Ce qu'il renferme ne t'attendra pas éternellement." },
+  { id: 'chest', name: "Le coffre impérial", text: "Ce qu'il renferme ne t'attendra pas éternellement." },
   { id: 'map', name: 'La carte du royaume', text: "Les frontières se dessinent à l'encre fraîche. Personne ne sait encore qui les tiendra." },
   { id: 'pawns', name: 'Les figurines', text: 'Chaque colonie commence avec trois maisons et une ambition démesurée.' },
   { id: 'shield', name: "L'écu armorié", text: "Une alliance se scelle autour d'une chope. Elle se rompt parfois autour d'une autre." },
@@ -15,7 +15,7 @@ export const CURIOSITIES = [
   { id: 'mushrooms', name: 'Les champignons des Profondeurs', text: "Sous les montagnes, il y a des lumières qui ne viennent pas du soleil." },
   { id: 'lantern', name: 'La lanterne', text: 'Les lucioles ne s’aventurent jamais seules dans les Profondeurs. Elles ont raison.' },
   { id: 'potions', name: "Les fioles de l'alchimiste", text: "L'alchimiste jure que la violette est sans danger. L'alchimiste a menti une fois." },
-  { id: 'hourglass', name: 'Le sablier', text: "Un Interrègne ne dure qu'une saison. Ce qu'on y bâtit doit lui survivre." },
+  { id: 'hourglass', name: 'Le sablier', text: "Les jours de l'Empereur sont comptés. Ce qu'on bâtit d'ici là doit lui survivre." },
   { id: 'candles', name: 'Le bougeoir', text: 'Éteins la lumière, et lis ce que la table cache.' },
   { id: 'mug', name: 'La chope', text: 'À la taverne, on ne parle pas de guerre. On la prépare.' },
   { id: 'dice', name: 'Les dés en os', text: 'Le hasard est le seul roi qui ne se renverse pas.' },
@@ -49,12 +49,12 @@ export const SECRETS = {
 export const BOOK = [
   {
     num: 'I',
-    title: "L'Interrègne",
+    title: 'La Couronne vacante',
     icon: 'crown',
     text: [
-      "Le trône est vide. Le dernier roi s'est éteint sans héritier, et sa couronne attend sur un coussin de velours que quelqu'un ose la mériter.",
-      "En attendant, l'Empire veille. Ses Intendants comptent, pèsent et observent. Ils ne gouvernent pas : ils regardent qui gouvernera.",
-      "On appelle cela l'Interrègne. Une saison, une seule, pour faire ses preuves. Ce qui sera bâti d'ici là restera. Ce qui tombera sera oublié.",
+      "L'Empereur se meurt. Au sommet du palais, on parle bas, on tire les rideaux, et l'on compte les jours.",
+      "Il n'a pas d'héritier. Alors il a convoqué les seigneurs de l'Empire et chargé ses Intendants de les observer : qui bâtit, qui commerce, qui combat, qui convainc.",
+      "À sa mort, la Couronne ira au seigneur dont l'influence pèsera le plus. Une saison, une seule, pour faire ses preuves… à moins que les seigneurs ne s'unissent pour qu'elle n'aille à personne.",
     ],
   },
   {
@@ -72,7 +72,7 @@ export const BOOK = [
     title: 'La Diplomatie',
     icon: 'hands',
     text: [
-      "On ne survit pas seul à un Interrègne. Il faut des voisins, des routes, des promesses échangées par-dessus une table de taverne.",
+      "On ne survit pas seul dans l'Empire. Il faut des voisins, des routes, des promesses échangées par-dessus une table de taverne.",
       "Une alliance se scelle d'une poignée de main, se célèbre d'une chope, et se mesure le jour où l'on frappe à ta porte pour demander de l'aide.",
       "Les serments sont faits pour être tenus. On dit pourtant que les plus grandes trahisons de l'histoire ont commencé par un serment très sincère.",
     ],
@@ -120,13 +120,14 @@ export const PLACES = [
 ];
 
 export const LETTER = {
-  opening: 'Voyageur,',
+  opening: 'Seigneur,',
   body: [
-    "Si cette lettre te trouve, c'est que la taverne t'a reconnu. Elle ne laisse pas entrer n'importe qui, tu sais. Elle choisit ceux qui ont encore le goût des routes inconnues.",
-    "Le trône est vide et la saison commence. Des colonies vont naître, des alliances se nouer, des murailles se dresser, et quelques-unes tomber. Il y a de la place pour toi dans cette histoire, si tu veux bien l'écrire avec nous.",
-    'Tout ce qu’il te faut est dans le coffre, au milieu de la table. Ouvre-le. Nous t’attendons de l’autre côté.',
+    "L'Empereur se meurt. Il n'a pas d'héritier, et la Couronne cherche déjà le front qui la portera après lui.",
+    "Sur son ordre, nous, ses Intendants, réunissons les seigneurs de l'Empire. Tu es de ceux-là. Fais grandir ton fief, noue des alliances, mène tes guerres s'il le faut : nous observons tout. À la mort de l'Empereur, le seigneur qui aura fait la plus forte impression accédera au Trône.",
+    "On murmure, bien sûr, que des seigneurs unis pourraient abattre la tyrannie plutôt que d'en hériter. Nous en prenons note.",
+    "Tout ce qu'il te faut est dans le coffre, au milieu de la table. Ouvre-le. Le Trône n'attendra pas.",
   ],
-  closing: 'Avec nos salutations les plus cordiales,',
+  closing: "Au nom de l'Empereur, tant qu'il vit encore,",
   signature: 'Les Intendants',
 };
 
@@ -137,8 +138,8 @@ export const NOTICES = [
     kicker: "Par ordre de l'Empire",
     title: 'Proclamation',
     body: [
-      "Qu'il soit su de tous, bourgeois, paysans, marchands et aventuriers : le trône demeure vacant.",
-      "En conséquence, l'Interrègne est déclaré ouvert. Toute colonie fondée dans les Terres libres sera reconnue, comptée et observée par les Intendants de l'Empire.",
+      "Qu'il soit su de tous, bourgeois, paysans, marchands et aventuriers : Sa Majesté l'Empereur est souffrante, et n'a désigné aucun héritier.",
+      "En conséquence, les seigneurs de l'Empire sont convoqués. Tout fief fondé dans les Terres libres sera reconnu, compté et observé par les Intendants. Le plus digne d'entre vous succédera au Trône.",
       'Que chacun bâtisse, commerce et prospère. Que nul n’oublie que l’Empire voit tout.',
     ],
     sign: 'Scellé à la Cité impériale',

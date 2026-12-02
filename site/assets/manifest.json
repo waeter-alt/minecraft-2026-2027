@@ -26,7 +26,7 @@
         "color": "#c07a3a"
       },
       "interactive": true,
-      "label": "Le coffre de l'Interrègne",
+      "label": "Le coffre impérial",
       "hint": "Clic : l'ouvrir",
       "dims": {
         "w": 5,
@@ -501,7 +501,7 @@
         "color": "#5a1f14"
       },
       "interactive": true,
-      "label": "Grimoire de l'Interrègne",
+      "label": "Chroniques de l'Empire",
       "hint": "Clic : le lire",
       "nodes": {
         "cover_back": "plat arrière + dos (statique)",

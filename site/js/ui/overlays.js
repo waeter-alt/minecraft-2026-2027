@@ -136,7 +136,7 @@ export function createOverlays({ audio, onOpenChest, getMapImage, mapHotspots, o
         <button type="button" class="btn-orne btn-orne--petit" data-dir="1"><span class="btn-orne__shine" aria-hidden="true"></span>Suivant ›</button>
       </div>`;
     const p = open('book', html, {
-      label: "Grimoire de l'Interrègne",
+      label: "Chroniques de l'Empire",
       onKey: (e) => {
         if (e.key === 'ArrowRight') go(bookPage + 1);
         if (e.key === 'ArrowLeft') go(bookPage - 1);
@@ -185,7 +185,7 @@ export function createOverlays({ audio, onOpenChest, getMapImage, mapHotspots, o
     const pic = img ? `<img class="map-picture" src="${img}" alt="" draggable="false">` : `<div class="map-picture map-picture--svg">${MAP_FALLBACK}</div>`;
     const html = `
       <p class="lecture__kicker">Carte du royaume</p>
-      <h2 class="lecture__title" id="lecture-title" tabindex="-1" data-autofocus>Le royaume de l'Interrègne</h2>
+      <h2 class="lecture__title" id="lecture-title" tabindex="-1" data-autofocus>La Cité impériale</h2>
       <div class="map-frame">${pic}<div class="map-mist" aria-hidden="true"></div>${pins}</div>
       <div class="map-legend" id="map-legend" aria-live="polite">
         <strong class="map-legend__name">Choisis un lieu</strong>

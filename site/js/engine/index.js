@@ -391,7 +391,7 @@ export async function createEngine({ canvas, manifestUrl = MANIFEST_URL, quality
     }
   }
   if (!chestRec) {
-    chestRec = makeRecord('chest', chestRoot, { label: "Le coffre de l'Interrègne", hint: "Clic : l'ouvrir", footprint: [5.2, 3.3, 3.6], lift: 0.08, canHover: () => chest.state === 'closed' });
+    chestRec = makeRecord('chest', chestRoot, { label: "Le coffre impérial", hint: "Clic : l'ouvrir", footprint: [5.2, 3.3, 3.6], lift: 0.08, canHover: () => chest.state === 'closed' });
   }
   // Le coffre de repli est posé tout de suite : aucune frame sans coffre.
   function bindChest(model, entry, placeholder) {

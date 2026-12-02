@@ -11,7 +11,7 @@ import { paintMap, paintDiceAtlas, toTexture, cached } from './textures.js';
 const MINIMAL_MANIFEST = {
   version: 1,
   models: [
-    { id: 'chest', file: 'models/chest.glb', status: 'todo', priority: 'critical', position: [0, 0, 0], rotationY: 0, scale: 1, footprint: [5.2, 3.3, 3.6], placeholder: { shape: 'code' }, interactive: true, label: "Le coffre de l'Interrègne", hint: "Clic : l'ouvrir" },
+    { id: 'chest', file: 'models/chest.glb', status: 'todo', priority: 'critical', position: [0, 0, 0], rotationY: 0, scale: 1, footprint: [5.2, 3.3, 3.6], placeholder: { shape: 'code' }, interactive: true, label: "Le coffre impérial", hint: "Clic : l'ouvrir" },
     { id: 'table', file: 'models/table.glb', status: 'todo', priority: 'critical', position: [0, 0, 0], rotationY: 0, scale: 1, footprint: [30, 1.2, 17], placeholder: { shape: 'box', color: '#6b3f22' }, interactive: false, bounds: { x: [-15, 15], z: [-9, 8] } },
   ],
   backgrounds: [],
