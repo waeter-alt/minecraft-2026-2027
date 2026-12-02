@@ -62,9 +62,9 @@ public final class ServiceScreen extends PageScreen
             case "hdv-vente" -> auction(true);
             case "forge" -> new ServiceStatePayload(-1, "forgeron", "Forgeron", List.of(
               new Row(-1, new ItemStack(Items.ANVIL), "Tout réparer", "3 objets abîmés", 145, true, "", none, 0),
-              new Row(0, new ItemStack(Items.DIAMOND_SWORD), "Épée en diamant", "Usure 410 / 1561", 21, true, "", List.of(74), 0),
-              new Row(36, new ItemStack(Items.IRON_CHESTPLATE), "Plastron en fer", "Usure 190 / 240 · portée", 10, true, "", List.of(21), 0),
-              new Row(1, new ItemStack(Items.NETHERITE_PICKAXE), "Pioche en netherite", "Usure 1 900 / 2 031", 119, true, "", List.of(6), 0)),
+              new Row(0, new ItemStack(Items.DIAMOND_SWORD), "Épée en diamant", "Durabilité 1 151 / 1 561", 21, true, "", List.of(74), 0),
+              new Row(36, new ItemStack(Items.IRON_CHESTPLATE), "Plastron en fer", "Durabilité 50 / 240 · portée", 10, true, "", List.of(21), 0),
+              new Row(1, new ItemStack(Items.NETHERITE_PICKAXE), "Pioche en netherite", "Durabilité 131 / 2 031", 119, true, "", List.of(6), 0)),
               List.of(), "Réparé : Hache en fer.", true);
             case "ecuries" -> new ServiceStatePayload(-1, "palefrenier", "Palefrenier", List.of(
               new Row(0, new ItemStack(Items.SADDLE), "Roncin", "6,8 blocs/s · saut 1,1 · 16 PV", 150, true, "", List.of(25, 10, 7), 0xFF6B4423),
@@ -173,7 +173,6 @@ public final class ServiceScreen extends PageScreen
         Ui.card(graphics, x, ry, width, height - 2, false, over, false);
         final int iconY = ry + (height - 2 - 16) / 2;
         graphics.renderItem(row.item(), x + 3, iconY);
-        graphics.renderItemDecorations(font, row.item(), x + 3, iconY);
         addSlot(x + 3, iconY, 16, row.item(), mouseY);
 
         final int buttonW = Math.min(BUTTON_W, width / 2);

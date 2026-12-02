@@ -61,7 +61,7 @@ public final class Forge implements Services.Service
                 final int max = stack.getMaxDamage();
                 final String place = where(inventory, slot);
                 rows.add(new Row(slot, stack.copy(), stack.getHoverName().getString(),
-                  "Usure " + stack.getDamageValue() + " / " + max + (place.isEmpty() ? "" : " · " + place), price, true, "",
+                  "Durabilité " + Wallet.format(max - stack.getDamageValue()) + " / " + Wallet.format(max) + (place.isEmpty() ? "" : " · " + place), price, true, "",
                   List.of(Math.round(100f * (max - stack.getDamageValue()) / max)), 0));
             }
         }

@@ -281,6 +281,15 @@ ShopBehaviour.register("portier_portails", new ShopBehaviour()
 
 Les quatre points d'entrée : `interact`, `price`, `refuse` et `deliver`. Tous tournent sur le serveur, **après** le contrôle de distance. Le paiement reste celui de `ShopService`.
 
+## Services spéciaux : Hôtel des Ventes, forge, écuries
+
+Paquet `cite.services`, écran `client.cite.ServiceScreen`. Trois vendeurs aux ids figés, dont le clic droit ouvre leur fenêtre au lieu de la boutique (comportement `ShopBehaviour` enregistré au démarrage) :
+- `commissaire_priseur` : l'Empire **rachète** tout objet de valeur au prix de `data/interregne/cite_services/rachat.json` (prix par objet ou par étiquette, 0 ou `refuses` = refusé, durabilité et enchantements comptés, boîtes pleines refusées) et le **revend** 1,6 fois plus cher (toujours au moins 1 de plus) depuis `ResaleStock`, étagères partagées et sauvegardées (80 lots, le plus ancien part en premier). Ce n'est pas un ordre de vente entre joueurs.
+- `forgeron` : réparation payante, `forge.json` (points de dégâts × 0,05 × facteur de rareté), objets du sac, portés ou en main gauche, bouton « Tout réparer ».
+- `palefrenier` : cinq chevaux de `chevaux.json` (vitesse, saut, santé, robe vanilla et marques ; le cheval de parade est le plus fort et porte une armure d'or). Le cheval apparaît apprivoisé, sellé et nommé « <Cheval> de <joueur> ».
+
+Chaque clic part avec le prix que le joueur a vu (`quote`) : si le prix a changé, le serveur ne facture pas et renvoie la fenêtre. Distance, ligne, stock et paiement (Wallet) sont revérifiés côté serveur. Tests : `ServicesTests` (GameTests : paiement exact, pas de duplication, refus, sauvegarde des étagères, chevaux), UiShot `screen=services` (`services-hdv-achat`, `-vente`, `-forge`, `-ecuries`).
+
 ## Générer en jeu
 
 ```
