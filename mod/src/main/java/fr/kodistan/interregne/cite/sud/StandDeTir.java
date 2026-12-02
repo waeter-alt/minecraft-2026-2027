@@ -313,14 +313,6 @@ public final class StandDeTir implements CiteStructure
         {
             c.set(x0, yg + 1, z, Bati.BANC.stairs(Direction.WEST, false));
         }
-        // The shooting line itself: a plank edge with a rail the archers lean on
-        for (int z = 3; z <= 15; z++)
-        {
-            if (z % 4 != 3)
-            {
-                c.set(x1 + 1, yg, z, st(Blocks.SPRUCE_SLAB));
-            }
-        }
     }
 
     private static void tree(final Canvas c, final int x, final int z, final int yg)
