@@ -23,6 +23,7 @@ final class CiteChantiers
         // Place du Croissant, fontaine, marché (6, 10)
 
         // Église et salle des portails (11, 16)
+        fr.kodistan.interregne.cite.eglise.Eglise.register(r);
 
         // Banque, Hôtel des Ventes, boutiques (8, 9, 13 à 25)
 

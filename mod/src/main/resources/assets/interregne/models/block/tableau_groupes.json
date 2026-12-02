@@ -1,0 +1,283 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "eglise_tableau": "interregne:block/eglise_tableau",
+    "kit_bois_sombre": "interregne:block/kit_bois_sombre",
+    "eglise_parchemin": "interregne:block/eglise_parchemin",
+    "particle": "interregne:block/kit_bois_sombre"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        0,
+        13
+      ],
+      "to": [
+        16,
+        16,
+        16
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#eglise_tableau"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#kit_bois_sombre"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            3,
+            16
+          ],
+          "texture": "#kit_bois_sombre"
+        },
+        "west": {
+          "uv": [
+            13,
+            0,
+            16,
+            16
+          ],
+          "texture": "#kit_bois_sombre"
+        },
+        "up": {
+          "uv": [
+            0,
+            13,
+            16,
+            16
+          ],
+          "texture": "#kit_bois_sombre"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            3
+          ],
+          "texture": "#kit_bois_sombre"
+        }
+      }
+    },
+    {
+      "from": [
+        2,
+        9,
+        12.4
+      ],
+      "to": [
+        7,
+        14,
+        13
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            9,
+            2,
+            14,
+            7
+          ],
+          "texture": "#eglise_parchemin"
+        },
+        "south": {
+          "uv": [
+            2,
+            2,
+            7,
+            7
+          ],
+          "texture": "#eglise_parchemin"
+        },
+        "east": {
+          "uv": [
+            3,
+            2,
+            3.6,
+            7
+          ],
+          "texture": "#eglise_parchemin"
+        },
+        "west": {
+          "uv": [
+            12.4,
+            2,
+            13,
+            7
+          ],
+          "texture": "#eglise_parchemin"
+        },
+        "up": {
+          "uv": [
+            2,
+            12.4,
+            7,
+            13
+          ],
+          "texture": "#eglise_parchemin"
+        },
+        "down": {
+          "uv": [
+            2,
+            3,
+            7,
+            3.6
+          ],
+          "texture": "#eglise_parchemin"
+        }
+      }
+    },
+    {
+      "from": [
+        9,
+        3,
+        12.4
+      ],
+      "to": [
+        14,
+        8,
+        13
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            2,
+            8,
+            7,
+            13
+          ],
+          "texture": "#eglise_parchemin"
+        },
+        "south": {
+          "uv": [
+            9,
+            8,
+            14,
+            13
+          ],
+          "texture": "#eglise_parchemin"
+        },
+        "east": {
+          "uv": [
+            3,
+            8,
+            3.6,
+            13
+          ],
+          "texture": "#eglise_parchemin"
+        },
+        "west": {
+          "uv": [
+            12.4,
+            8,
+            13,
+            13
+          ],
+          "texture": "#eglise_parchemin"
+        },
+        "up": {
+          "uv": [
+            9,
+            12.4,
+            14,
+            13
+          ],
+          "texture": "#eglise_parchemin"
+        },
+        "down": {
+          "uv": [
+            9,
+            3,
+            14,
+            3.6
+          ],
+          "texture": "#eglise_parchemin"
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        15,
+        11
+      ],
+      "to": [
+        16,
+        16,
+        16
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            1
+          ],
+          "texture": "#kit_bois_sombre"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            1
+          ],
+          "texture": "#kit_bois_sombre"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            5,
+            1
+          ],
+          "texture": "#kit_bois_sombre"
+        },
+        "west": {
+          "uv": [
+            11,
+            0,
+            16,
+            1
+          ],
+          "texture": "#kit_bois_sombre"
+        },
+        "up": {
+          "uv": [
+            0,
+            11,
+            16,
+            16
+          ],
+          "texture": "#kit_bois_sombre"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            5
+          ],
+          "texture": "#kit_bois_sombre"
+        }
+      }
+    }
+  ]
+}
