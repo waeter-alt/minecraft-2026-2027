@@ -273,8 +273,8 @@ class TestObjectifEtKit(unittest.TestCase):
             self.assertTrue(any(l.startswith("give @s ") and l.endswith(objet) for l in kit), objet)
         for n, texte in F.items():
             for ligne in texte.splitlines():
-                if "donjon:paravoile" in ligne:
-                    self.assertEqual(ligne, "clear @s donjon:paravoile", n)
+                if "donjon:paravoile" in ligne:                      # jamais donnee a l'arrivee : seulement par le coffre du Nid (version 4)
+                    self.assertTrue(ligne == "clear @s donjon:paravoile" or (n == "souffles_paravoile_donne" and ligne.startswith("give @s donjon:paravoile")), n)
 
     def test_aucun_raccourci_d_essai(self):
         self.assertFalse([n for n in F if n.startswith("souffles_va_") or n == "souffles_panneaux"])
@@ -286,9 +286,9 @@ class TestObjectifEtKit(unittest.TestCase):
 
 
 class TestCinematiques(unittest.TestCase):
-    SCENES = ("parvis", "puits", "soufflets", "escalier", "galerie", "rotors", "citerne", "carillon")
+    SCENES = ("parvis", "puits", "soufflets", "escalier", "galerie", "rotors", "citerne", "carillon", "aire", "bourrasque", "paravoile", "envol")
 
-    def test_les_huit_scenes_existent(self):
+    def test_les_douze_scenes_existent(self):
         for s in self.SCENES:
             self.assertIn(f"souffles_cine_debut_{s}", F)
             self.assertIn(f"souffles_cine_{s}", F)
@@ -499,7 +499,7 @@ class TestMonde(unittest.TestCase):
             if n.startswith("donjon:"):
                 self.assertIn(n.split(":")[1], connus, n)
         for texte in F.values():
-            for m in re.finditer(r"donjon:([a-z_]+)\[", texte):
+            for m in re.finditer(r"(?<!give @s )donjon:([a-z_]+)\[", texte):                      # (un objet donne n'est pas un bloc)
                 self.assertIn(m.group(1), connus)
 
     def test_aucun_texte_en_jeu_ne_parle_de_points_cardinaux(self):

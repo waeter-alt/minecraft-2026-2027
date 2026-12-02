@@ -52,6 +52,18 @@ LIEUX = {
                  "Cinq fanions pendent au fond de la salle, mous. Les boutons-carillons des piliers leur rendent le vent, chacun à sa façon."),
     "cle_nid": ("La clé du Nid", "Elle ouvre la porte scellée du Carillon",
                 "Les cinq fanions flottent : la salle te donne sa clé. Une porte scellée l'attend, dans cette même salle."),
+    "porte_nid": ("La porte du Nid s'ouvre", "Une galerie monte vers l'Aire de la Bourrasque",
+                  "La clé a fait céder la porte scellée du Carillon. Derrière, une longue galerie monte jusqu'à l'Aire de la Bourrasque, un esprit du vent."),
+    "aire": ("L'Aire de la Bourrasque", "La herse est tombée : il n'y a plus que le combat",
+             "Un esprit du vent garde le Nid. Elle n'est pas toujours intouchable : observe-la, et cherche ce qui peut l'atteindre."),
+    "bourrasque_vaincue": ("La Bourrasque est vaincue", "Le vent tombe, la herse du Sanctuaire se lève",
+                           "Trois coffres sont apparus dans l'Aire. Le chemin vers le Sanctuaire du Nid est libre."),
+    "sanctuaire": ("Le Sanctuaire du Nid", "Le calme après le vent",
+                   "Un coffre repose dans le nid. Ce qu'il contient permet de franchir ce qui était infranchissable. Une grande fenêtre s'ouvre sur le puits."),
+    "paravoile": ("La Paravoile", "Saute, puis ouvre-la en l'air",
+                  "Avec la paravoile tu planes au-dessus du vide : saute, puis appuie sur Espace en l'air. Une plateforme éclairée t'attend de l'autre côté du puits, plus bas."),
+    "envol": ("Le Grand Souffle s'éveille", "Les quatre courants du mât se lèvent",
+              "Les vents du puits montent de nouveau, un étage à la fois. Avec la paravoile, ce qui était fermé peut s'ouvrir : la suite arrive."),
 }
 
 

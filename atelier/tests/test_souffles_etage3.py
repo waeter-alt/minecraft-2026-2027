@@ -5,18 +5,21 @@ simule depuis la fenetre jusqu'a la plateforme 11, sans lancer le jeu.
     cd atelier/tests && ../../../../minecraft-2026-2027/test-local/venv/Scripts/python.exe -m unittest test_souffles_etage3
 """
 import math
+import re
 import sys
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import donjon_souffles as ds  # noqa: E402
 import souffles_etage2 as e2  # noqa: E402
 import souffles_etage3 as e3  # noqa: E402
+import souffles_explications  # noqa: E402
 import souffles_grappin as grappin  # noqa: E402
 import souffles_vol as sv  # noqa: E402
 import verif_souffles as verif  # noqa: E402
-from test_souffles import BLOCS, INFOS, nom  # noqa: E402
+from test_souffles import BLOCS, F, INFOS, lignes, nom  # noqa: E402
 
 VIDES = ("minecraft:air", "minecraft:light")
 ANCRES = [tuple(a) for a in INFOS["ancres"]]
@@ -174,6 +177,295 @@ class TestParcoursDeLEtage3(unittest.TestCase):
     def test_le_toit_du_carillon_n_est_pas_un_chemin(self):
         toit = [c for c in self.tout if c[1] == e2.TOIT_C + 1 and e2.CARILLON[0] <= c[0] <= e2.CARILLON[1] and e2.CARILLON[2] <= c[2] <= e2.CARILLON[3]]
         self.assertFalse(toit[:5])
+
+
+# ------------------------------------------------------------------------------------------------ la logique de l'etage 3
+def mondial(p):
+    return tuple(ds.monde(p))
+
+
+def texte(p):
+    return " ".join(map(str, mondial(p)))
+
+
+class Combat:
+    """Rejoue les fonctions du combat de la Bourrasque : des scores, une Brise (ses points de vie, son invulnerabilite, ses deplacements) et
+    des appels de fonction ; le reste (sons, particules, blocs) est enregistre. Une commande inconnue fait echouer le test."""
+
+    ANODINS = ("playsound ", "particle ", "fill ", "setblock ", "summon ", "tellraw ", "title ", "spawnpoint ", "effect ", "give ", "tag ", "gamemode ",
+               "scoreboard players operation #libre cine")
+
+    def __init__(self):
+        self.score = {("#trois", "souffles"): 3}
+        self.pv = 80.0
+        self.vivante = False
+        self.invulnerable = True
+        self.tp = []
+        self.appels = []
+        self.blocs = []
+        self.scene = 0
+
+    def v(self, nom_, obj="souffles"):
+        return self.score.get((nom_, obj), 0)
+
+    def dans(self, valeur, intervalle):
+        if ".." not in intervalle:
+            return valeur == int(intervalle)
+        a, b = intervalle.split("..")
+        return (a == "" or valeur >= int(a)) and (b == "" or valeur <= int(b))
+
+    def condition(self, texte_):
+        reste = texte_.strip()
+        while reste:
+            m = re.match(r"(if|unless) score (#\w+) (\w+) matches (\S+)\s*", reste)
+            if m:
+                vrai = self.dans(self.v(m.group(2), m.group(3)), m.group(4))
+            else:
+                m = re.match(r"(if|unless) entity @e\[type=minecraft:breeze,tag=souffles_boss,limit=1\]\s*", reste)
+                if not m:
+                    raise AssertionError(f"condition inconnue : {reste}")
+                vrai = self.vivante
+            if vrai != (m.group(1) == "if"):
+                return False
+            reste = reste[m.end():]
+        return True
+
+    def jouer(self, fonction):
+        for ligne in lignes(fonction):
+            if self.cmd(ligne) == "retour":
+                return
+
+    def cmd(self, ligne):
+        self.appels.append(ligne)
+        if ligne == "return 0":
+            return "retour"
+        m = re.fullmatch(r"execute store result score (#\w+) souffles run data get entity @e\[type=minecraft:breeze,tag=souffles_boss,limit=1\] Health", ligne)
+        if m:
+            self.score[(m.group(1), "souffles")] = int(self.pv)
+            return None
+        m = re.fullmatch(r"execute as @e\[type=minecraft:breeze,tag=souffles_boss,limit=1\] at @s run tp @s ~ ~ ~ facing .*", ligne)
+        if m:
+            return None
+        m = re.fullmatch(r"execute (.*?) run (.*)", ligne)
+        if m:
+            return self.cmd(m.group(2)) if self.condition(m.group(1)) else None
+        m = re.fullmatch(r"function atelier:(\w+)", ligne)
+        if m:
+            nom_ = m.group(1)
+            if nom_ == "souffles_cine_debut_bourrasque":
+                self.scene += 1
+            elif not nom_.startswith(("souffles_cine_", "souffles_expl_")):
+                self.jouer(nom_)
+            return None
+        m = re.fullmatch(r"scoreboard players (set|add) (#\w+) souffles (-?\d+)", ligne)
+        if m:
+            cle = (m.group(2), "souffles")
+            self.score[cle] = int(m.group(3)) if m.group(1) == "set" else self.v(*cle) + int(m.group(3))
+            return None
+        m = re.fullmatch(r"scoreboard players operation (#\w+) souffles (=|%=|-=) (#\w+) souffles", ligne)
+        if m:
+            a, b = (m.group(1), "souffles"), (m.group(3), "souffles")
+            op = m.group(2)
+            self.score[a] = self.v(*b) if op == "=" else self.v(*a) % self.v(*b) if op == "%=" else self.v(*a) - self.v(*b)
+            return None
+        m = re.fullmatch(r"data merge entity @e\[type=minecraft:breeze,tag=souffles_boss,limit=1\] \{Invulnerable:([01])b\}", ligne)
+        if m:
+            self.invulnerable = m.group(1) == "1"
+            return None
+        m = re.fullmatch(r"tp @e\[type=minecraft:breeze,tag=souffles_boss,limit=1\] (\S+) (\S+) (\S+)", ligne)
+        if m:
+            self.tp.append(tuple(float(g) for g in m.groups()))
+            return None
+        if ligne.startswith(("kill @e[type=minecraft:breeze,tag=souffles_boss]",)):
+            self.vivante = False
+            return None
+        if ligne.startswith(self.ANODINS):
+            if ligne.startswith(("fill ", "setblock ")):
+                self.blocs.append(ligne)
+            return None
+        raise AssertionError(f"commande inconnue : {ligne}")
+
+    def commencer(self):
+        self.vivante = True
+        self.invulnerable = True
+        self.pv = 80.0
+        self.jouer("souffles_bourrasque_debut")
+
+    def tick(self, degats=0.0):
+        """Un tick : les joueurs frappent (sans effet si elle est invulnerable), puis le datapack."""
+        if self.vivante and not self.invulnerable:
+            self.pv -= degats
+            if self.pv <= 0:
+                self.vivante = False
+        self.jouer("souffles_bourrasque_tick")
+
+
+class TestLogiqueEtage3(unittest.TestCase):
+    def test_la_porte_du_nid_s_ouvre_pour_qui_porte_la_cle_du_nid_et_se_referme_a_la_remise_a_zero(self):
+        bas, haut = INFOS["etage3"]["porte_nid"]["cases"]
+        ligne = next(l for l in lignes("souffles_tick") if l.endswith("function atelier:souffles_porte_nid"))
+        self.assertIn("execute if score #nidporte souffles matches 0 positioned", ligne)
+        self.assertIn('nbt={Inventory:[{id:"donjon:cle_nid"}]}', ligne)
+        for corps, ouverte in ((lignes("souffles_porte_nid"), "true"), (lignes("souffles_reset"), "false")):
+            sequence = [f"setblock {texte(haut)} minecraft:air", f"setblock {texte(bas)} minecraft:air",
+                        f"setblock {texte(bas)} minecraft:iron_door[facing=west,half=lower,hinge=left,open={ouverte},powered=false]",
+                        f"setblock {texte(haut)} minecraft:iron_door[facing=west,half=upper,hinge=left,open={ouverte},powered=false]"]
+            debut = corps.index(sequence[0])
+            self.assertEqual(corps[debut:debut + 4], sequence)
+
+    def test_entrer_dans_l_aire_ferme_la_herse_pose_les_ancrages_et_fait_apparaitre_la_bourrasque_une_seule_fois(self):
+        corps = lignes("souffles_aire_atteinte")
+        self.assertIn("function atelier:souffles_herse_entree_ferme", corps)
+        self.assertIn("function atelier:souffles_mats_prets", corps)
+        invoque = next(l for l in corps if l.startswith("summon minecraft:breeze "))
+        for attendu in ("NoAI:1b", "Invulnerable:1b", 'Tags:["souffles_boss","souffles_mob"]', "Health:80.0f", "generic.max_health", "La Bourrasque"):
+            self.assertIn(attendu, invoque)
+        self.assertTrue(any(l.startswith("execute if score #aire souffles matches 0 if score #boss souffles matches 0 if entity @a[") for l in lignes("souffles_tick")))
+        for a in INFOS["etage3"]["aire"]["ancres_mats"]:
+            self.assertIn(f"setblock {texte(a)} donjon:ancrage", lignes("souffles_mats_prets"))
+            self.assertIn(f"setblock {texte(a)} minecraft:waxed_lightning_rod[facing=up,powered=false]", lignes("souffles_mats_repos"))
+
+    def test_les_phases_s_enchainent_rafales_puis_elle_boit_puis_les_rafales_sans_degats(self):
+        c = Combat()
+        c.commencer()
+        phases = []
+        for _ in range(1000):
+            c.tick()
+            phases.append(c.v("#phase"))
+        self.assertEqual(phases[:399], [1] * 399)
+        self.assertEqual(phases[399:519], [2] * 120)                                                    # 20 s de rafales, puis 6 s au bassin
+        self.assertEqual(phases[519:919], [1] * 400)
+        self.assertEqual(c.v("#boss"), 1)
+
+    def test_pendant_les_rafales_elle_est_intouchable_et_elle_tourne_a_9_blocs(self):
+        c = Combat()
+        c.commencer()
+        for _ in range(300):
+            c.tick(degats=50.0)                                                                         # on frappe de toutes ses forces : sans effet
+        self.assertEqual(c.pv, 80.0)
+        self.assertTrue(c.invulnerable)
+        cx, cz = INFOS["etage3"]["aire"]["centre"]
+        wx, wy, wz = mondial((cx + 0.5, e3.PIEDS3 + 4.5, cz + 0.5))
+        orbite = [p for p in c.tp if abs(p[1] - wy) < 1e-6]
+        self.assertGreaterEqual(len(orbite), 90)
+        for x, y, z in orbite:
+            self.assertAlmostEqual(math.hypot(x - wx, z - wz), 9.0, delta=0.02)
+        self.assertGreaterEqual(len({(round(x, 2), round(z, 2)) for x, _, z in orbite}), 70)          # un tour entier, par pas de 5 degres
+
+    def test_elle_boit_au_bassin_touchable_et_perdre_12_points_de_vie_dechire_le_manteau(self):
+        c = Combat()
+        c.commencer()
+        for _ in range(400):
+            c.tick()
+        self.assertEqual(c.v("#phase"), 2)
+        self.assertFalse(c.invulnerable)
+        bx0, bx1, bz0, bz1 = e3.BASSIN
+        self.assertTrue(any(abs(p[0] - (mondial(((bx0 + bx1 + 1) / 2, 0, 0))[0])) < 1.2 for p in c.tp[-3:]))
+        c.tick(degats=5.0)
+        self.assertEqual(c.v("#phase"), 2)                                                              # 5 points : pas assez
+        c.tick(degats=7.0)
+        self.assertEqual(c.v("#phase"), 3)                                                              # 12 en tout : a nu, tout de suite
+        self.assertTrue(c.invulnerable is False)
+
+    def test_a_nu_elle_remonte_au_dessus_d_un_mat_puis_change_de_mat_et_les_rafales_reprennent(self):
+        c = Combat()
+        c.commencer()
+        mats = []
+        for _ in range(4):
+            for _ in range(400):
+                c.tick()
+            c.tick(degats=12.0)                                                                         # elle boit : le manteau se dechire
+            self.assertEqual(c.v("#phase"), 3)
+            mats.append(c.tp[-1])
+            for _ in range(139):
+                c.tick()
+            self.assertEqual(c.v("#phase"), 3)
+            c.tick()
+            self.assertEqual(c.v("#phase"), 1)
+        attendus = [mondial((mx + 0.5, a[1] + 3, mz + 0.5)) for (mx, mz), a in zip(e3.MATS, INFOS["etage3"]["aire"]["ancres_mats"])]
+        for p, a in zip(mats, attendus):
+            self.assertEqual(tuple(round(v, 1) for v in p), tuple(round(v, 1) for v in a))               # les quatre mats, l'un apres l'autre
+
+    def test_sous_la_moitie_de_sa_vie_l_eau_du_bassin_tourne_pendant_qu_elle_boit(self):
+        c = Combat()
+        c.commencer()
+        c.pv = 41.0
+        for _ in range(400):
+            c.tick()
+        self.assertFalse(any("courant_pertuis[facing=east" in l for l in c.appels[-60:]))                # au-dessus de 40 : l'eau reste calme
+        c2 = Combat()
+        c2.commencer()
+        c2.pv = 39.0
+        for _ in range(400):
+            c2.tick()
+        self.assertTrue(any("courant_pertuis[facing=east" in l for l in c2.appels[-60:]))
+
+    def test_vaincue_le_vent_tombe_les_herses_se_levent_et_la_victoire_n_arrive_qu_une_fois(self):
+        c = Combat()
+        c.commencer()
+        c.tick()
+        c.vivante = False                                                                               # les joueurs l'ont achevee
+        c.tick()
+        self.assertEqual(c.v("#boss"), 2)
+        self.assertEqual(c.scene, 1)
+        victoire = lignes("souffles_bourrasque_vaincue")
+        for attendu in ("function atelier:souffles_vent_aire_off", "function atelier:souffles_herse_entree_ouvre"):
+            self.assertIn(attendu, victoire)
+        c.tick()
+        c.tick()
+        self.assertEqual(c.scene, 1)                                                                    # plus de combat : la fonction ne reprend pas
+
+    def test_les_cinematiques_de_la_victoire_levent_la_herse_de_sortie_et_posent_les_coffres(self):
+        scene = F["souffles_cine_bourrasque"]
+        self.assertIn("function atelier:souffles_herse_sortie_ouvre", scene)
+        self.assertIn("function atelier:souffles_coffres_aire", scene)
+        self.assertEqual(len([l for l in lignes("souffles_coffres_aire") if l.startswith("setblock ")]), 3)
+        self.assertIn("function atelier:souffles_herse_entree_ferme", F["souffles_cine_aire"])
+
+    def test_le_combat_ne_tourne_que_si_quelqu_un_est_la_et_sans_cinematique_et_recommence_si_tous_sont_partis(self):
+        tick = lignes("souffles_tick")
+        combat = next(l for l in tick if l.endswith("function atelier:souffles_bourrasque_tick"))
+        self.assertIn("if score #boss souffles matches 1 if score #t cine matches 0 if entity @a[", combat)
+        recommence = next(l for l in tick if l.endswith("function atelier:souffles_bourrasque_recommence"))
+        self.assertIn("if score #boss souffles matches 1 if score #t cine matches 0 unless entity @a[", recommence)
+        corps = lignes("souffles_bourrasque_recommence")
+        for attendu in ("scoreboard players set #boss souffles 0", "scoreboard players set #aire souffles 0", "kill @e[type=minecraft:breeze,tag=souffles_boss]",
+                        "function atelier:souffles_herse_entree_ouvre", "function atelier:souffles_mats_repos"):
+            self.assertIn(attendu, corps)
+
+    def test_le_sanctuaire_une_fois_la_paravoile_une_par_joueur_avec_son_infobulle_et_la_cinematique_la_premiere_fois(self):
+        donne = lignes("souffles_paravoile_donne")
+        self.assertIn("tag @s add souffles_paravoile", donne)
+        give = next(l for l in donne if l.startswith("give @s donjon:paravoile"))
+        self.assertIn("minecraft:lore", give)
+        self.assertIn("Plane au-dessus du vide", give)
+        self.assertIn("execute if score #parav souffles matches 0 run function atelier:souffles_paravoile_premiere", donne)
+        tick = next(l for l in lignes("souffles_tick") if l.endswith("function atelier:souffles_paravoile_donne"))
+        self.assertIn("as @a[distance=..2.5,tag=!souffles_paravoile,gamemode=!spectator]", tick)
+        self.assertIn("if score #boss souffles matches 2", tick)                                        # seulement apres la victoire
+        self.assertIn("tag @a remove souffles_paravoile", lignes("souffles_reset"))
+
+    def test_l_atterrissage_sur_la_plateforme_11_leve_les_quatre_courants_l_un_apres_l_autre_puis_allume_le_levier(self):
+        scene = F["souffles_cine_envol"]
+        positions = [scene.index(f"function atelier:souffles_grand_on_{k}") for k in range(1, 5)]
+        self.assertEqual(positions, sorted(positions))
+        self.assertIn("function atelier:souffles_grand_fin", scene)
+        for k, c in enumerate([c for c in INFOS["courants"] if c["groupe"] == "grand"], start=1):
+            x0, y0, z0, x1, y1, z1 = c["boite"]
+            self.assertIn(f"fill {texte((x0, y0, z0))} {texte((x1, y1, z1))} donjon:courant_air[facing=up,force=2] replace minecraft:air",
+                          lignes(f"souffles_grand_on_{k}"))
+        fin = lignes("souffles_grand_fin")
+        self.assertIn("scoreboard players set #grand souffles 1", fin)
+        self.assertTrue(any("levier_girouette[face=floor,facing=north,powered=true]" in l for l in fin))     # sans cela le levier eteindrait tout
+        tick = next(l for l in lignes("souffles_tick") if l.endswith("function atelier:souffles_envol_atteint"))
+        self.assertIn("if score #boss souffles matches 2", tick)
+
+    def test_les_objectifs_de_l_etage_3(self):
+        textes = re.findall(r'title @a\[tag=!cine\] actionbar \{"text":"([^"]+)"', F["souffles_objectif"])
+        self.assertEqual(textes[11:], list(souffles_explications.ETAPES[11:]))
+        for corps, etape in ((lignes("souffles_porte_nid"), 11), (lignes("souffles_aire_atteinte"), 12), (lignes("souffles_bourrasque_vaincue"), 13),
+                             (lignes("souffles_sanctuaire_atteint"), 14), (lignes("souffles_paravoile_donne"), 15), (lignes("souffles_envol_atteint"), 16)):
+            self.assertTrue(any(f"scoreboard players set #etape souffles {etape}" in l for l in corps), etape)
 
 
 if __name__ == "__main__":

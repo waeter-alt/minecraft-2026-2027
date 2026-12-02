@@ -185,7 +185,7 @@ def _portes_de_l_aire(b):
         for y in range(E3 + 1, E3 + 5):
             if SORTIE_X[0] <= x <= SORTIE_X[1]:
                 sortie.append((x, y, z))
-    barreaux = S("iron_bars", north=True, south=True, east=False, west=False, waterlogged=False)
+    barreaux = S("iron_bars", north=False, south=False, east=True, west=True, waterlogged=False)
     for p in sortie:
         b[p] = barreaux                                                                  # la sortie est fermee jusqu'a la victoire
     return entree, sortie
