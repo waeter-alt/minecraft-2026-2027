@@ -50,7 +50,7 @@ class TestGalerie(unittest.TestCase):
 
     def test_un_ancrage_par_plateforme_a_3_5_blocs_au_dessus_des_pieds_et_des_bords(self):
         for k, ((zn, zs), zc) in enumerate(zip(e1.PLATEFORMES_G, e1.ZC)):
-            a = (e1.X_ANCRE, PIEDS + 3, zc)
+            a = (e1.XS[k], PIEDS + 3, zc)
             self.assertEqual(nom(a), "donjon:ancrage", k)
             self.assertIn(a, INFOS["ancres"])
             self.assertEqual(zc + 0.5 - zn, 3.5, k)                           # du bord du nord
@@ -63,10 +63,11 @@ class TestGalerie(unittest.TestCase):
         gx0, gx1 = e1.GALERIE_X
         for k in range(3):
             (nz, sz), (nz2, sz2) = e1.PLATEFORMES_G[k], e1.PLATEFORMES_G[k + 1]
-            for sens, depart_z, ancre, arrivee in (("vers le nord", nz, e1.ZC[k + 1], (nz2, sz2)), ("vers le sud", sz2, e1.ZC[k], (nz, sz))):
+            for sens, depart_z, ancre, xa, arrivee in (("vers le nord", nz, e1.ZC[k + 1], e1.XS[k + 1], (nz2, sz2)),
+                                                       ("vers le sud", sz2, e1.ZC[k], e1.XS[k], (nz, sz))):
                 for x in range(gx0 + 1, gx1):
                     pieds = (x + 0.5, float(PIEDS), depart_z + 0.5)
-                    r = grappin.tir(monde, pieds, (e1.X_ANCRE + 0.5, PIEDS + 3.5, ancre + 0.5), INFOS["ancres"])
+                    r = grappin.tir(monde, pieds, (xa + 0.5, PIEDS + 3.5, ancre + 0.5), INFOS["ancres"])
                     self.assertEqual(r["fin"], "pose", (sens, k, x, r))
                     ax, ay, az = r["pieds"]
                     self.assertAlmostEqual(ay, PIEDS, delta=0.05, msg=(sens, k, x, r))
@@ -89,6 +90,19 @@ class TestGalerie(unittest.TestCase):
             x0, y0, z0, x1, y1, z1 = c["boite"]
             self.assertGreaterEqual(z1 - z0 + 1, 7)
             self.assertGreaterEqual(x1 - x0 + 1, 21)
+
+    def test_le_levier_compte_le_courant_du_depart_pousse_vers_le_bord_proche_et_l_autre_vers_le_large(self):
+        """Sinon les leviers ne seraient que du decor : sous l'ancrage de la deuxieme et de la troisieme plateformes, le bord de côte
+        pousse est a 5,5 blocs avec le courant du depart (le vide : 0,08 bloc par tick, soit trois secondes et demie pour qui s'attarde) et a
+        15,5 avec l'autre."""
+        gx0, gx1 = e1.GALERIE_X
+        for k, c in zip((1, 2), e1.COURANTS_G):
+            centre = e1.XS[k] + 0.5
+            a_l_ouest, a_l_est = centre - gx0, gx1 + 1 - centre
+            bord_proche = {"west": a_l_ouest, "east": a_l_est}
+            self.assertEqual((bord_proche[c["sens"]], bord_proche[c["autre"]]), (5.5, 15.5), c["nom"])
+            self.assertEqual(c["sens"], "east" if k == 1 else "west")                              # alternes, comme le dit le dossier
+        self.assertEqual((e1.XS[0], e1.XS[3]), (e1.X_CENTRE, e1.X_CENTRE))
 
     def test_les_courants_de_la_galerie_sont_pose_par_le_datapack_pas_par_la_structure(self):
         for part in PARTS.values():
@@ -292,6 +306,13 @@ class TestParcoursDeLEtage1(unittest.TestCase):
         pres_de_la_rive = [c for c in self.tout if e1.RIVE[0] <= c[0] <= e1.RIVE[1] + 1 and c[1] >= e1.E1 + 4]
         self.assertFalse(pres_de_la_rive[:8])
         self.assertTrue([c for c in self.tout if c[1] == PIEDS and e1.BRECHE_DROITE[0] - 8 <= c[0] < e1.BRECHE_DROITE[0] and abs(c[2] - zc) <= 1])
+
+    def test_sans_tirer_l_anneau_ni_le_couloir_du_haut_ni_la_chambre_ne_sont_atteints(self):
+        """C'est la grille qui ferme le couloir : on fait tous les mecanismes sauf elle."""
+        sans = verif.atteindre(BLOCS, INFOS, grappin=True, cape=True, evenements=("la grille de la galerie", "la grille de l'escalier"))
+        self.assertIn(self._perche("salle5"), sans)
+        self.assertFalse([c for c in sans if c[0] >= 10 and -67 <= c[2] <= -58][:8])
+        self.assertIn(self._perche("chambre"), self.tout)
 
     def test_l_anneau_n_est_atteignable_qu_au_grappin(self):
         self.assertFalse(pres(self.sans_grappin, e1.ANNEAU, MARGE_MAIN))

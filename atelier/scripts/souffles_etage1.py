@@ -25,15 +25,19 @@ HAUT = 49                                                   # le plafond de la s
 GALERIE_X = (-48, -28)
 PLATEFORMES_G = ((-28, -20), (-42, -36), (-57, -51), (-71, -65))       # (z nord, z sud) ; la premiere recoit l'escalier
 ZC = (-25, -39, -54, -68)                                   # la ligne de l'ancrage : a 3,5 des bords de chaque plateforme
-X_ANCRE = -38
+X_CENTRE = -38                                              # le milieu des plateformes (x -48 a -28)
+# la colonne de l'ancrage de chaque plateforme : au milieu, sauf sur les deux ou souffle un courant de travers. Le courant du depart y
+# pousse vers le bord proche (5,5 blocs d'un cote, 15,5 de l'autre) : qui s'attarde sous l'ancrage finit dans le vide. Le levier le
+# retourne vers le large, et la manche a air le montre d'avance.
+XS = (X_CENTRE, X_CENTRE + 5, X_CENTRE - 5, X_CENTRE)
 LEVIERS_G = ((-46, PIEDS, -25), (-31, PIEDS, -40))          # le 1 sur la premiere plateforme, le 2 sur la deuxieme
 SORTIE = ((-31, -29), (PIEDS, PIEDS + 2))                   # l'arche de sortie de la cage : x, y (dans les murs z -18, -19 et -20)
 # deux courants de travers, sur la 2e et la 3e plateformes ; `sens` au depart, `autre` une fois le levier tire
 COURANTS_G = (
-    {"nom": "travers_1", "boite": (-48, PIEDS, -42, -28, PIEDS + 5, -36), "sens": "west", "autre": "east", "temoin": (-47, PIEDS, -37)},
-    {"nom": "travers_2", "boite": (-48, PIEDS, -57, -28, PIEDS + 5, -51), "sens": "east", "autre": "west", "temoin": (-29, PIEDS, -52)},
+    {"nom": "travers_1", "boite": (-48, PIEDS, -42, -28, PIEDS + 5, -36), "sens": "east", "autre": "west", "temoin": (-47, PIEDS, -37)},
+    {"nom": "travers_2", "boite": (-48, PIEDS, -57, -28, PIEDS + 5, -51), "sens": "west", "autre": "east", "temoin": (-29, PIEDS, -52)},
 )
-SQUELETTES = ((-34, PIEDS, -39), (-42, PIEDS, -54))
+SQUELETTES = ((-38, PIEDS, -40), (-40, PIEDS, -55))
 RAPPEL_G = (-45, PIEDS + 1, -69)
 # ------------------------------------------------------------------------------------------------ la salle 5 et ses couloirs
 SALLE5 = (-24, 9, -72, -49)                                 # murs compris, coins arrondis
@@ -80,7 +84,7 @@ def _dalle(b, x, y, z):
 
 
 # ------------------------------------------------------------------------------------------------ la Galerie
-def _plateforme(b, zn, zs, zc):
+def _plateforme(b, zn, zs, zc, xa):
     gx0, gx1 = GALERIE_X
     for x in range(gx0, gx1 + 1):
         for z in range(zn, zs + 1):
@@ -91,15 +95,15 @@ def _plateforme(b, zn, zs, zc):
         for z in range(zn + 1, zs):
             if h01(x, 0, z, 211) < 0.5:
                 b[(x, PIEDS, z)] = puits.parterre(x, z, 9)
-    for px in (X_ANCRE - 2, X_ANCRE + 2):                                         # le portique : deux colonnes, un linteau, une chaine
+    for px in (xa - 2, xa + 2):                                                   # le portique : deux colonnes, un linteau, une chaine
         for y in range(PIEDS, PIEDS + 5):
             b[(px, y, zc)] = S("donjon:colonne_blonde", axis="y")
-    for x in range(X_ANCRE - 2, X_ANCRE + 3):
+    for x in range(xa - 2, xa + 3):
         b[(x, PIEDS + 5, zc)] = S("donjon:pierre_blonde")
-    b[(X_ANCRE, PIEDS + 4, zc)] = S("chain", axis="y", waterlogged=False)
-    b[(X_ANCRE, PIEDS + 3, zc)] = S("donjon:ancrage")                             # 3,5 au-dessus des pieds : meme regle que la poterne
+    b[(xa, PIEDS + 4, zc)] = S("chain", axis="y", waterlogged=False)
+    b[(xa, PIEDS + 3, zc)] = S("donjon:ancrage")                                  # 3,5 au-dessus des pieds : meme regle que la poterne
     for dx, dz in ((0, 2), (-6, 0), (6, 0)):
-        _lumiere(b, (X_ANCRE + dx, PIEDS + 3, zc + dz))
+        _lumiere(b, (xa + dx, PIEDS + 3, zc + dz))
 
 
 def _escalier_vers_la_galerie(pied):
@@ -121,8 +125,8 @@ def _escalier_vers_la_galerie(pied):
 
 
 def _galerie(b, pied):
-    for (zn, zs), zc in zip(PLATEFORMES_G, ZC):
-        _plateforme(b, zn, zs, zc)
+    for (zn, zs), zc, xa in zip(PLATEFORMES_G, ZC, XS):
+        _plateforme(b, zn, zs, zc, xa)
     for p in LEVIERS_G:
         _socle(b, p)
         b[p] = S("donjon:levier_girouette", face="floor", facing="north", powered=False)
@@ -293,7 +297,7 @@ def construire(pied, infos):
     _chambre(b)
     plateforme = puits.plateforme
     nouvelles = {f"galerie{k + 1}": plateforme(f"La Galerie ({k + 1})", E1, *GALERIE_X, *PLATEFORMES_G[k], (0.0, 0.0),
-                                                (X_ANCRE + 0.5, PIEDS, ZC[k] + 2.5, 180), False) for k in range(4)}
+                                                (X_CENTRE + 0.5, PIEDS, ZC[k] + 2.5, 180), False) for k in range(4)}
     nouvelles["salle5"] = plateforme("Les Deux Souffles", E1, -23, 8, -71, -50, (0.0, 0.0), (-17.5, PIEDS, -60.5, 270), False)
     nouvelles["couloir_haut"] = plateforme("Le couloir du haut", E1, 10, 16, ZC_GAUCHE - 1, ZC_GAUCHE + 1, (0.0, 0.0),
                                            (12.5, PIEDS, ZC_GAUCHE + 0.5, 270), False)
@@ -303,7 +307,7 @@ def construire(pied, infos):
                                             (12.5, PIEDS, ZC_DROITE + 0.5, 270), False)
     nouvelles["chambre"] = plateforme("La chambre des rotors", E1, 37, 59, -76, -59, (0.0, 0.0), (38.5, PIEDS, ZC_GAUCHE + 0.5, 270), False)
     infos["plateformes"] = {**infos["plateformes"], **nouvelles}
-    infos["ancres"] = [infos["ancre"], *[(X_ANCRE, PIEDS + 3, zc) for zc in ZC], *ANCRES_GAUCHE, ANNEAU]
+    infos["ancres"] = [infos["ancre"], *[(xa, PIEDS + 3, zc) for xa, zc in zip(XS, ZC)], *ANCRES_GAUCHE, ANNEAU]
     infos["etage1"] = {
         "galerie": {"x": GALERIE_X, "plateformes": PLATEFORMES_G, "zc": ZC, "leviers": list(LEVIERS_G), "courants": list(COURANTS_G),
                     "squelettes": list(SQUELETTES), "sortie": SORTIE, "zone": (-48, PIEDS, -71, -28, PIEDS + 3, -20)},

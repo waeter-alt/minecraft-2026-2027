@@ -170,8 +170,11 @@ le coffre de la clé d'étain apparaît. Aucun monstre.
 21 de large ; la première en a 9 de long ; l'arche et la passerelle remplacent la grille haute de la cage sans la supprimer ; la salle 5 n'a
 pas de balcon sur le puits ; le levier S1 et l'échelle du Balcon 1 ne sont pas construits (le retour rapide est la cloche de rappel) ; la
 Chambre des Rotors est à l'est de la salle 5, derrière le couloir du haut ; la rive du couloir du bas et sa porte sont construites mais
-inertes. La porte d'étain des soufflets reste fermée : la clé d'étain sert à la version 3. Les poussées de côté de la Galerie sont douces
-(0,08 bloc par tick) : leur effet réel se juge en jeu.
+inertes ; l'anneau pend dans la salle 5 (le dossier le met « de l'autre côté de la brèche »). La porte d'étain des soufflets reste
+fermée : la clé d'étain sert à la version 3. Les poussées de côté de la Galerie sont douces (0,08 bloc par tick, à pied comme en
+l'air) : pour que les leviers comptent, l'ancrage de la deuxième et de la troisième plateformes n'est pas au milieu mais à 5,5 blocs du
+bord vers lequel pousse le courant du départ (15,5 de l'autre côté) : qui s'attarde sous l'ancrage y finit en trois secondes et
+demie ; le levier retourne le courant vers le large, la manche à air le montre d'avance. Ce que cela donne en jeu n'est pas vu.
 
 **Contrôles** : parcours calculé sur les blocs posés (sans grappin on ne passe pas la première brèche, sans la cape ni les roues on
 n'arrive pas à la Galerie, l'anneau doit être tiré avant la grille, la rive du couloir du bas reste hors d'atteinte), tirs de grappin
