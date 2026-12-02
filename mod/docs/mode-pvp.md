@@ -2,6 +2,8 @@
 
 Document de conception des lots 1 à 4 du mode PvP. Rien n'est encore codé : ce texte dit **comment** on va le construire, **pourquoi** ces choix, **où ça peut casser** et **comment on le testera**. Il sert de référence aux tâches d'implémentation (liste à la fin).
 
+Révision 2 (2026-12-02) : corrigée après une relecture adversariale. Ce qui a été retenu, nuancé ou écarté est récapitulé en [section 13](#13-relecture-ce-qui-a-changé).
+
 > Lecture rapide pour Duncan : chaque partie commence par « En jeu » (ce que le joueur voit), puis « Comment » (la technique). Les points où il faut ta décision sont regroupés dans « Questions ouvertes », tout en bas.
 
 ## Sommaire
@@ -18,6 +20,7 @@ Document de conception des lots 1 à 4 du mode PvP. Rien n'est encore codé : ce
 10. [Plan de test](#10-plan-de-test)
 11. [Hors périmètre](#11-hors-périmètre)
 12. [Questions ouvertes](#12-questions-ouvertes)
+13. [Relecture : ce qui a changé](#13-relecture-ce-qui-a-changé)
 
 ---
 
@@ -29,7 +32,7 @@ Le PvP est un **mode de jeu à part**. On y entre, on y perd son inventaire de s
 - Mêlée générale : chacun pour soi, sauf les joueurs d'une **même colonie**, qui ne peuvent pas se blesser.
 - Rythme nerveux : réapparition en 4 s, bonus sur socles, munitions à ramasser, annonces façon League of Legends.
 
-Tout le code vit dans un nouveau paquet `fr.kodistan.interregne.arena` (serveur et logique) et `fr.kodistan.interregne.client.arena` (HUD, écrans, rendus). Le paquet `pvp/` actuel (zones sûres, règle de mort en survie) ne change pas, sauf deux gardes « pas dans une arène » (voir 3.4).
+Tout le code vit dans un nouveau paquet `fr.kodistan.interregne.arena` (serveur et logique) et `fr.kodistan.interregne.client.arena` (HUD, écrans, rendus). Le paquet `pvp/` actuel (zones sûres, règle de mort en survie) ne change pas, sauf des gardes « pas dans une arène » (voir 3.5).
 
 ---
 
@@ -37,19 +40,20 @@ Tout le code vit dans un nouveau paquet `fr.kodistan.interregne.arena` (serveur 
 
 | Existant | Où | Usage dans le mode PvP |
 |---|---|---|
-| **Influence** (une réserve par joueur, `SavedData`, synchro client avec le « +5 » flottant) | `politics/Influence.java` | `Influence.add(server, joueur, montant, raison)` pour chaque gain ; `Influence.remove` pour payer un kit. Rien à changer. |
-| **Règle de mort en survie** (pièces et Influence perdues en PvP, sacs à dos qui tombent) | `pvp/DeathRule.java` | Doit **ne rien faire** dans une arène (garde explicite, en plus de l'annulation de la mort, voir 3.5). |
+| **Influence** (une réserve par joueur, `SavedData`, synchro client avec le « +5 » flottant) | `politics/Influence.java` | `Influence.add(server, joueur, montant, raison)` pour chaque gain. Pour payer un kit : **`Influence.remove` ne convient pas tel quel** (il plafonne à zéro et ne refuse jamais) ; on ajoute `Influence.tryRemove` qui vérifie le solde et retire dans le même appel, ou renvoie faux sans rien toucher. |
+| **Règle de mort en survie** (pièces et Influence perdues en PvP, sacs à dos qui tombent) | `pvp/DeathRule.java` | Doit **ne rien faire** dans une arène (garde explicite, en plus de l'annulation de la mort, voir 3.6). |
 | **Protection après réapparition** (3 s, saute au premier coup donné) | `war/AssaultRespawn.java` (`PROTECTED`, `onIncomingDamage`) | Même logique, copiée dans `arena/` (pas de factorisation : le code d'assaut est figé et testé). |
-| **Colonie d'un joueur** | `ImperialBank.colonyOf(ServerPlayer)` | Camps de l'arène. |
-| **Couleur d'une colonie** | `colony/ColonyColors` | Couleur du contour des alliés. |
+| **Colonie d'un joueur** | `ImperialBank.colonyOf(ServerPlayer)` | **Pas utilisée dans l'arène** : elle cherche dans `player.level()` (les colonies MineColonies sont rangées par dimension, donc rien dans une dimension d'arène) et prend la première colonie qui donne `ACCESS_HUTS`, même à un non-membre. La colonie d'arène est lue **une fois à l'entrée**, dans l'Overworld, avec `isColonyMember`, et mémorisée dans la session (voir 3.7). |
+| **Couleur d'une colonie** | `colony/ColonyColors` + `mixin/PlayerTeamColorMixin` | Le contour prend déjà la couleur RGB de la colonie (le mixin remplace `getTeamColor`). Il suffit que `ColonyColors.sync()` lise la colonie de la session pour un joueur en arène, sinon il lui efface sa couleur à l'entrée (même cause que ci-dessus). |
 | **Légionnaire et archère GeckoLib** (5 niveaux de modèle chacun) | `war/EntLegionnaire`, `war/EntArcher`, rendu `client/WarRenderers`, ressources `geo/entity/<nom>_N.geo.json`, `textures/entity/war/<nom>_N.png`, `animations/entity/<nom>.animation.json` | Les soldats de la bannière de renforts réutilisent **les fichiers de modèle**, pas les classes : `EntLegionnaire` hérite d'un pilleur MineColonies (`AbstractEntityMinecoloniesRaider`), ce qu'on s'interdit dans l'arène (voir 5.6). |
 | **Système de musique** (pools `music.<pool>.<morceau>`, `ZoneTracker`, pack de musiques activé tout seul) | `music/`, `client/music/`, `docs/musiques.md` | Nouvelle source « Arène ». Le mécanisme d'activation de pack (`MusicPack`) sert aussi au pack privé de l'annonceuse. |
 | **HUD du mod** (Influence, Couronnes, onglets de touches) | `client/hud/InterregneHud` | Masqué dans l'arène, remplacé par le HUD PvP. Sa palette (violet d'Influence `0xFFB27CFF`, or, vert gain, rouge perte) est reprise. |
+| **Shoulder Surfing** (plugin déjà branché) | `client/camera/CombatCameraPlugin` | Position du viseur en vue épaule, pour le cercle de la batte (6.1). |
 | **Style des écrans** | `client/ui/` (`ParchmentScreen`, `Ui`, `Palette`, `Icon`) | Menu du guichet, écran de réapparition. |
 | **UiShot / UiScenarios** | `client/dev/` | Une cible par écran et par élément de HUD. |
-| **GameTests** | `dev/gametest/` | Un fichier `ArenaTests` (et suivants). |
+| **GameTests** | `dev/gametest/` | Fichiers `Arena*Tests`. |
 
-**Pile RPG Series dans le pack** (`mod/env/mods.txt`) : Wizards 3.1.3, Paladins 3.1.3, Rogues 3.1.3, Archers 3.1.3, Elemental Wizards 3.2.2, Arsenal 1.5.0, Armory 1.5.2, Jewelry 2.5.1, Relics 1.4.0, Spell Engine 1.10.9, Runes 1.3.2, Accessories 1.1.0-beta.52 (emplacements de bijoux et de grimoire), Better Combat 2.3.0.
+**Pile RPG Series dans le pack** (`mod/env/mods.txt`) : Wizards 3.1.3, Paladins 3.1.3, Rogues 3.1.3, Archers 3.1.3, Elemental Wizards 3.2.2, Arsenal 1.5.0, Armory 1.5.2, Jewelry 2.5.1, Relics 1.4.0, Spell Engine 1.10.9, Runes 1.3.2, Accessories 1.1.0-beta.52 (emplacements de bijoux et de grimoire), Better Combat 2.3.0. Les jars sont dans `mod/run/.env-cache/mods/` après `syncEnv`.
 
 **Create 6.0.9** est déjà là pour les arènes (`libs/create-1.21.1-6.0.9.jar` en dev, `launcher/pack/mods/create.pw.toml` pour les joueurs).
 
@@ -63,30 +67,34 @@ Tout le code vit dans un nouveau paquet `fr.kodistan.interregne.arena` (serveur 
 
 En revanche, tout ce qui fabrique `Arene Semaine` **est versionné dans git** :
 
-- les structures `.nbt` de chaque arène dans `atelier/exports/` (`croissant.nbt`, `feu2.nbt`, `jungle.nbt`, `piege.nbt`, `abysses.nbt`, `tenebres.nbt`, `portes.nbt`) et leurs correctifs (`semaine_croissant.nbt`, `semaine_feu.nbt`, `semaine_jungle.nbt`, `semaine_piege.nbt`, `semaine_abysses*.nbt`) ;
+- la structure `.nbt` **actuelle** de chaque arène dans `atelier/exports/` : `croissant.nbt`, `feu2.nbt`, `jungle.nbt`, `piege.nbt`, `abysses.nbt`, `tenebres.nbt`, `portes.nbt` ;
 - l'emplacement de chacune dans `atelier/exports/semaine.json` (centre, hauteur de pose, heure, biome) ;
-- l'ordre de pose dans `atelier/scripts/semaine.py`, `maj_semaine.py` et `maj_semaine_abysses.py`.
+- l'ordre de pose dans `atelier/scripts/semaine.py`.
 
-**Choix : on importe les arènes à partir de ces structures, pas en copiant des fichiers de région.** Les `.nbt` sont copiés dans le mod (`mod/src/main/resources/data/interregne/structure/arene/`), et le serveur les pose lui-même au premier démarrage. Pourquoi :
+**Ce qu'on ne prend pas** :
+- les `semaine_croissant/feu/jungle/piege.nbt` et `semaine_abysses*.nbt` : ce sont des **correctifs** « ancienne version posée → version actuelle », calculés par `maj_semaine.py` et `maj_semaine_abysses.py` à partir de `sauvegardes/*_avant_*.nbt`, pour mettre à jour un monde déjà posé. Les `exports/<f>.nbt` sont déjà la version actuelle ; empiler les correctifs dessus décalerait ou abîmerait la pose ;
+- `piege_entites.nbt` : il contient des cadres, des mannequins et un tableau **déjà présents** dans `piege.nbt` (`MANIFEST.md` : « à reposer seuls après avoir retiré les doublons »). Le poser créerait des doublons. Le Piège n'a pas de « roue géante » en entité : `piege.nbt` ne contient qu'une colle de Create (`super_glue`), posée avec la structure.
+
+**Choix : on importe les arènes à partir de ces structures, pas en copiant des fichiers de région.** Les `.nbt` sont copiés dans le mod (`mod/src/main/resources/data/interregne/structure/arene/`), et le serveur les pose lui-même. Pourquoi :
 
 | | Structures `.nbt` dans le mod (retenu) | Copie de régions d'un monde modèle |
 |---|---|---|
 | Marche depuis un simple clone, sur un serveur neuf | oui : les fichiers voyagent dans le jar | non : il faut le monde modèle sur la machine (`Arene Semaine` n'est pas publié ; `Arene Hub` n'a pas les bonnes arènes) |
 | Poids | ~1,7 Mo de `.nbt` pour les 7 | dizaines de Mo de régions, à télécharger à part |
-| Refonte d'une arène (lots 5-8) | on remplace un `.nbt`, on monte le numéro de version de l'arène, le serveur repose | il faut refaire et republier un monde |
-| Retirer ce qui gêne (barrières, blocs de commande dangereux) | filtré pendant la pose | il faudrait éditer les régions |
-| Entités (roue géante de Create dans le Piège) | posées avec la structure (`piege_entites.nbt`) | copiées telles quelles |
+| Refonte d'une arène (lots 5-8) | on remplace un `.nbt`, le serveur repose | il faut refaire et republier un monde |
+| Retirer ce qui gêne (barrières, blocs de commande dangereux, surbrillance) | filtré pendant la pose | il faudrait éditer les régions |
+| Remise en état après un piège qui modifie les blocs | on repose (3.3) | il faudrait recopier les régions |
 
-Le monde `Arene Hub` reste une **référence visuelle** ; il n'est pas utilisé par le code.
+**Contrôle de la pose** : après l'import, on compare la pose au monde `Arene Semaine` avec `atelier/scripts/verif_monde_semaine.py` (chez qui a ce monde, Duncan) ; c'est une vérification de la tâche T1, pas un outil du serveur. Le monde `Arene Hub` reste une **référence visuelle** ; il n'est pas utilisé par le code.
 
 ### 3.2 Les dimensions : une par arène
 
-**En jeu** : chaque arène est un monde à part, flottant dans le vide, avec son ciel, son heure et son biome.
+**En jeu** : chaque arène est un monde à part, flottant dans le vide, avec son ciel, son heure et son ambiance.
 
 **Choix : 7 dimensions, une par arène** (`interregne:arene_croissant`, `arene_feu`, `arene_jungle`, `arene_piege`, `arene_abysses`, `arene_tenebres`, `arene_portes`), chacune avec l'arène posée **centrée en X0 Z0**, plutôt qu'une seule dimension `interregne:arene` contenant les 7. Pourquoi :
 
 1. **L'heure.** Les Ténèbres se jouent à minuit, les autres en plein jour. Dans `Arene Semaine`, ce sont des blocs de commande `time set` qui la fixent. Or `/time set` change l'heure de **toutes** les dimensions du serveur : dans notre serveur, il figerait l'heure des colonies. Avec une dimension par arène, l'heure est fixée par le **type de dimension** (`fixed_time`), sans commande : deux types suffisent, `interregne:arene_jour` (6000) et `interregne:arene_nuit` (18000).
-2. **Le biome** (couleur de l'herbe, de l'eau, du ciel, particules) : fixé par le générateur de la dimension (générateur plat sans couche, biome unique), plus besoin de `fillbiome`.
+2. **L'ambiance** (couleur de l'herbe, de l'eau, du ciel, particules) : fixée par un **biome à nous** par arène (voir plus bas), plus besoin de `fillbiome`.
 3. **Les coordonnées.** Chaque arène a été conçue dans son propre monde, centre X0 Z0 (voir `atelier/docs/arene_*.md`). En la posant au même endroit, toutes les coordonnées des fiches (apparitions, pièges, salles) restent vraies, et les blocs de commande qui visent des coordonnées absolues (pièges du Piège, portails des Portes) continuent de viser juste.
 4. **La musique** : « dans une dimension d'arène » suffit, sans zone à régler (c'est ce que Duncan a décidé dans la branche des musiques).
 5. **Le coût** : une dimension vide où personne ne joue ne coûte presque rien (aucun tronçon chargé, rien ne tourne). Seule l'arène ouverte du jour vit.
@@ -94,23 +102,45 @@ Le monde `Arene Hub` reste une **référence visuelle** ; il n'est pas utilisé 
 Fichiers (données, dans le jar) :
 
 - `data/interregne/dimension_type/arene_jour.json`, `arene_nuit.json` : `fixed_time`, `has_skylight`, `ambient_light` (0 pour la nuit), `min_y` 0, `height` 384 (la Jungle monte à Y315).
-- `data/interregne/dimension/arene_<id>.json` : générateur `minecraft:flat`, `layers: []` (vide total), `biome` de l'arène, aucune structure.
+- `data/interregne/worldgen/biome/arene_<id>.json` : **un biome à nous par arène**, avec les effets visuels du biome d'origine (couleurs, particules, son d'ambiance), **aucun spawner** (`spawners` vides, `spawn_costs` vide) et `has_precipitation: false` (ni pluie, ni neige, ni orage, ni foudre, même quand il pleut dans l'Overworld).
+- `data/interregne/dimension/arene_<id>.json` : générateur `minecraft:flat`, `layers: []` (vide total), biome `interregne:arene_<id>`, aucune structure.
 
 Les dimensions venant de données, elles s'ajoutent aussi à un **monde déjà existant** (comme le font les mods qui ajoutent des dimensions), pas seulement à un monde neuf.
 
+**L'arène ne s'abîme pas.** Les arènes reposaient sur des gamerules posées par blocs de commande (`doFireTick false`, `doMobSpawning false`, `doWardenSpawning false`, `weather clear`). On retire ces commandes (3.3), mais les gamerules sont **globales** et restent actives sur le serveur. D'où des gardes **par dimension**, dans `arena/ArenaWorldGuard` :
+
+| Menace | Garde |
+|---|---|
+| Monstres qui apparaissent (Ténèbres : lumière 0 ; creepers, endermen) | biomes sans spawner + annulation de toute apparition de monstre dans une dimension d'arène (`FinalizeSpawnEvent` et `MobSpawnEvent.SpawnPlacementCheck`), sauf nos entités (guichetier, soldats) |
+| Feu qui se propage (Feu : feu + lave dans `feu2.nbt` ; sorts de feu) | petit **mixin serveur** sur `FireBlock.tick` et `LavaFluid.randomTick` : dans une dimension d'arène, la lecture de la règle `doFireTick` renvoie faux (le feu reste, ne se propage pas, comme dans `Arene Semaine`). Aucun événement NeoForge ne couvre la propagation du feu |
+| Explosions qui cassent les builds (`mobGriefing` global, sorts) | `ExplosionEvent.Detonate` : liste des blocs touchés vidée dans une dimension d'arène (les dégâts aux joueurs restent) |
+| Pluie, orage, foudre de l'Overworld | `has_precipitation: false` dans les biomes d'arène |
+| Joueur qui casse ou pose | mode Aventure (3.5) |
+
 ### 3.3 La pose des arènes (import)
 
-**Classe** `arena/ArenaImporter`. Au démarrage du serveur (`ServerStartedEvent`), pour chaque arène dont la **version posée** (mémorisée dans un `SavedData` `interregne_arenes`, par dimension) diffère de la **version voulue** (champ `version` du fichier de l'arène, voir 7.1) :
+**Classe** `arena/ArenaImporter`. Une arène est (re)posée :
+- **à chaque ouverture** (changement de jour, `/arene ouvrir`) ;
+- au démarrage du serveur, pour l'arène ouverte du jour ;
+- sur `/arene importer <id>`.
 
-1. Charger les couches de la structure (liste `couches` du fichier de l'arène : base, puis correctifs, dans l'ordre de `semaine.py`), via le `StructureTemplateManager` du serveur.
-2. Les poser l'une après l'autre au point indiqué, entités comprises (`StructurePlaceSettings` sans `ignoreEntities`), drapeaux de pose sans mise à jour des voisins (pas de sable qui tombe, d'eau qui coule ou de Create qui démarre pendant la pose).
-3. **Filtrer pendant la pose** (un `StructureProcessor` à nous) :
+Reposer à chaque ouverture règle deux problèmes d'un coup : la montée de version d'une arène (lots 5-8) et la **remise en état** après des blocs de commande qui modifient l'arène (planchers du Piège, enclumes qui tombent, prismarine des Abysses). Une arène fermée au milieu d'un cycle de piège est propre à sa prochaine ouverture.
+
+Étapes :
+
+1. **Fermer** l'arène (personne ne peut entrer) et charger la zone (tronçons forcés le temps de la pose).
+2. **Vider le volume** : toutes les entités dans la boîte de l'arène (sauf joueurs : il n'y en a pas, l'arène est fermée), puis tous les blocs remis à l'air. Sans ça, une nouvelle pose garde les cadres, mannequins et colles de Create de la précédente (un doublon par pose) et les blocs hors du nouveau volume. La boîte est donnée dans le fichier de l'arène (`boite`, voir 7.1).
+3. Charger les couches de la structure (liste `couches` du fichier de l'arène, en pratique **une seule** : `exports/<f>.nbt`) via le `StructureTemplateManager` du serveur, et les poser au point indiqué, entités comprises, sans mise à jour des voisins (pas de sable qui tombe ni de Create qui démarre pendant la pose), avec `setKeepLiquids(false)` (aucune eau de la dimension conservée dans les marches, bougies et lanternes : c'est ce qui noyait les Abysses dans `Arene Semaine`, posées dans l'océan ; dans le vide, le risque disparaît presque, on garde le réglage par sûreté).
+4. **Filtrer pendant la pose** (un `StructureProcessor` à nous) :
    - `minecraft:barrier` → air (décision de Duncan du 2026-11-08 : plus de parois invisibles ; c'est ce que faisaient les `sans_barrieres_*.nbt`) ;
-   - **blocs de commande** dont la commande agit sur tout le serveur → air : `time`, `gamerule`, `difficulty`, `weather`, `setworldspawn`, `forceload`, `kill @e` sans filtre de type. Les autres blocs de commande (pièges, portails) sont gardés ; ils ne marchent que si `enable-command-block=true` (voir question ouverte 5) ;
-   - chaque bloc de commande rencontré (gardé ou retiré) est écrit dans un rapport `logs/interregne-arenes-import.txt`, pour relecture.
-4. Écrire la nouvelle version dans le `SavedData`, puis enregistrer.
+   - **blocs de commande : liste de ce qu'on garde**, tout le reste devient de l'air. Gardés : `tp`/`teleport` vers une position de la même dimension (portails des Portes), `effect give` sauf `glowing` (pièges : lenteur, cécité…), `setblock`/`fill`/`summon` limités à la boîte de l'arène (pièges du Piège, prismarine des Abysses), `playsound`, `particle`, `title`/`tellraw` ciblant `@a[distance=…]` ou `@p`. Retirés : `time`, `gamerule`, `difficulty`, `weather`, `setworldspawn`, `forceload`, `kill` sans filtre de type, `effect give … glowing` (326 blocs de commande dans les Ténèbres en posent : une surbrillance visible par tous, qui brouille le contour réservé à sa colonie et le repère « porteur de batte »), et tout ce qui n'est pas reconnu. Une commande retirée par prudence se remettra à la main dans la liste si un piège en a besoin ;
+   - chaque bloc de commande rencontré (gardé ou retiré, avec sa commande) est écrit dans un rapport `logs/interregne-arenes-import.txt`, pour relecture.
+5. **Assèchement des Abysses** : si la comparaison avec `Arene Semaine` (3.1) montre de l'eau là où il n'en faut pas (salles, escalier, devant le portail), le fichier de l'arène ajoute en couche les volumes d'air `semaine_abysses_air_secs.nbt` et `semaine_abysses_air_vide.nbt` (ce sont des volumes d'assèchement, pas des correctifs de version). À trancher pendant T1 après la première pose.
+6. Mémoriser la version posée (`SavedData` `interregne_arenes`), libérer les tronçons, **ouvrir**.
 
-La pose d'une grande arène fige le serveur quelques secondes (les Abysses font ~600 ko compressés). C'est une fois par version, au démarrage, avant que les joueurs n'arrivent ; le journal l'annonce (« Arène des Abysses : pose en cours… »). Une arène en cours de pose est **fermée**. Les arènes sont posées une par une, une par seconde, pour ne pas faire un seul gel géant.
+La pose d'une grande arène fige le serveur quelques secondes (les Abysses font ~600 ko compressés). Une seule arène est posée à la fois (celle qui ouvre), à minuit ou au démarrage, avant ou sans joueurs dedans ; le journal l'annonce (« Arène des Abysses : pose en cours… »).
+
+**GameTests** : le réglage `arena.autoImport` (vrai par défaut) est coupé dans le serveur de GameTest (propriété système dans la configuration de lancement `runGameTestServer`), pour ne pas poser une arène au démarrage de chaque série de tests. Le test d'import appelle l'import lui-même.
 
 Commandes d'admin (permission 2) : `/arene importer <id>` (forcer une nouvelle pose), `/arene verifier <id>` (voir 3.9).
 
@@ -122,60 +152,81 @@ Les fichiers `.nbt` sont **copiés** de `atelier/exports/` vers `mod/src/main/re
 
 - Le **jour** est le jour réel de la semaine, à l'heure de Paris (lundi = 1re arène de la liste… dimanche = 7e). La liste et son ordre sont dans `Config` (`arena.rotation`, par défaut l'ordre de `semaine.json` : Croissant, Feu, Jungle, Piège, Abysses, Ténèbres, Portes).
 - **Forçage admin** : `/arene ouvrir <id>` (ouvre celle-ci et ferme les autres jusqu'au prochain `auto`), `/arene fermer` (aucune arène), `/arene auto` (retour à la rotation). Mémorisé dans le `SavedData`, donc tient après un redémarrage.
-- **Changement de jour avec des joueurs dedans** : annonce 60 s avant, puis sortie propre de tout le monde (comme `/arene quitter`). Voir question ouverte 8.
+- **Changement de jour avec des joueurs dedans** : annonce 60 s avant, puis sortie propre de tout le monde (comme `/arene quitter`), puis pose de l'arène du jour. Voir question ouverte 8.
+- Une arène dont le fichier est marqué `"active": false`, ou qui n'a pas 4 apparitions valides, **ne s'ouvre jamais** : la rotation saute ce jour-là (aucune arène), avec un message.
 
 Logique pure (`ArenaRotation.open(LocalDate, override, list)`) testée en JUnit.
 
-### 3.5 Entrer, sortir, mourir : l'inventaire n'est jamais perdu ni dupliqué
+### 3.5 Entrer, sortir : l'inventaire n'est jamais perdu ni dupliqué
 
-C'est la partie la plus sensible du mode. La règle d'or : **le fichier du joueur (`playerdata`) fait foi** ; la sauvegarde d'inventaire n'est valable que si le fichier du joueur dit qu'il est dans cette partie-là.
+C'est la partie la plus sensible du mode. La règle d'or : **le fichier du joueur (`playerdata`) fait foi**, et la sauvegarde d'inventaire porte un **état** qui dit jusqu'où on est allé.
+
+**Où vit le numéro de partie.** Dans `getPersistentData().getCompound("PlayerPersisted")` du joueur (`interregne_arene_partie`, plus `interregne_arene_retour` : position, angle et dimension de retour). NeoForge ne recopie que ce sous-tag lors d'un `Clone` (vraie mort, retour de l'End) : rangé ailleurs, le numéro disparaîtrait à la première vraie mort, et la sauvegarde serait prise pour une orpheline et jetée avec l'inventaire de survie dedans.
+
+**La sauvegarde** : fichier `world/interregne/arene/<uuid-joueur>.dat`, écrit **atomiquement** (fichier temporaire, puis renommage). Champs : numéro de partie, **état** (`en_attente`, `validee`, `rendue`), colonie d'arène, et le contenu ci-dessous.
+
+**Tout se fait dans un seul tick du serveur** (l'enregistrement automatique de Minecraft ne peut pas s'intercaler) ; seuls les plantages au milieu d'une étape sont à prévoir, et c'est ce que couvrent les états.
 
 **Entrée** (`/arene rejoindre` pour l'instant, voir question ouverte 2) :
 
 1. Refusée si : aucune arène ouverte, joueur mort, en créatif/spectateur, en assaut ou en marche de guerre, ou ayant reçu un coup dans les 10 dernières secondes.
-2. On tire un **numéro de partie** (UUID).
-3. On écrit **sur disque, tout de suite**, le fichier `world/interregne/arene/<uuid-joueur>.dat` : numéro de partie, inventaire complet (41 cases : barre, sac, armure, main gauche), **emplacements Accessories** (bijoux, grimoire de sorts, carquois : la pile RPG Series s'en sert), XP (niveau, progression, total), effets actifs, vie, faim, saturation, mode de jeu, équipe de tableau des scores, position, angle et dimension de départ. Écriture **atomique** : fichier temporaire, puis renommage. Rien d'autre ne se passe si l'écriture échoue (message au joueur, entrée annulée).
-4. Seulement ensuite : on vide tout, on retire les effets, on met le numéro de partie dans les données persistantes du joueur (`interregne_arene_partie`), on le passe en **mode Aventure** (il ne peut ni casser ni poser de bloc : les arènes ne s'abîment pas), on le téléporte à un point d'apparition, on lui donne le kit de base.
-5. On **enregistre le fichier du joueur** immédiatement (`server.getPlayerList()` → sauvegarde de ce joueur), pour que le numéro de partie soit sur disque.
+2. `player.closeContainer()` (ferme tout menu ouvert), puis on récupère **la grille d'artisanat 2×2** (`inventoryMenu.getCraftSlots()`) et **l'objet tenu au curseur** (`containerMenu.getCarried()`) : sans ça, un objet laissé en grille ou au curseur n'est pas sauvegardé.
+3. On tire un **numéro de partie** (UUID) et la **colonie d'arène** du joueur (3.7).
+4. On écrit la sauvegarde, état `en_attente` : inventaire complet (41 cases : barre, sac, armure, main gauche), grille 2×2 et curseur (rangés à part, rendus dans l'inventaire à la sortie), **tous les emplacements Accessories** (bijoux, grimoire de sorts, carquois : la pile RPG Series s'en sert ; API à vérifier dans `accessories-neoforge-1.1.0-beta.52`), XP (niveau, progression, total), effets actifs, vie, faim, saturation, mode de jeu, équipe de tableau des scores, position, angle et dimension de départ. Si l'écriture échoue : message au joueur, entrée annulée, rien d'autre ne bouge.
+5. On vide tout (y compris grille, curseur, Accessories), on retire les effets, on écrit le numéro de partie et la position de retour dans `PlayerPersisted`, on passe le joueur en **mode Aventure** (il ne peut ni casser ni poser de bloc), on le téléporte à un point d'apparition, on lui donne le kit de base.
+6. On **enregistre le fichier du joueur** (`PlayerList.save(ServerPlayer)`, qui est `protected` : entrée `accesstransformer.cfg` à ajouter).
+7. On réécrit la sauvegarde en état `validee`.
 
-**Sortie** (`/arene quitter`, fermeture de l'arène, déconnexion, arrêt du serveur, ou passage dans une autre dimension par n'importe quel moyen) :
+**Sortie** (`/arene quitter`, fermeture de l'arène, déconnexion, arrêt du serveur, passage dans une autre dimension par n'importe quel moyen, ou vraie mort malgré tout) :
 
-1. On vide l'inventaire d'arène (kit, munitions, objets ramassés), on retire les effets et **tous les modificateurs d'attributs de l'arène** (taille, vitesse, saut, recul, voir lot 3).
-2. On restitue tout depuis le fichier de sauvegarde, case par case, puis on remet le joueur à sa position de départ, dans son mode de jeu et son équipe d'origine.
-3. On retire le numéro de partie du joueur et on **enregistre le fichier du joueur**.
-4. On supprime le fichier de sauvegarde.
+0. Un drapeau **« sortie en cours »** est levé pour ce joueur : l'écouteur de changement de dimension l'ignore tant qu'il est levé (sinon la téléportation de retour relancerait la sortie au milieu d'elle-même).
+1. `player.closeContainer()`, puis on **détruit** la grille 2×2 et l'objet au curseur (sinon, en fermant l'écran, Minecraft les remettrait dans l'inventaire de survie fraîchement rendu : du matériel RPG sortirait gratuitement de l'arène). On vide l'inventaire d'arène, **tous les emplacements Accessories**, on retire les effets et **tous les modificateurs d'attributs de l'arène** (taille, vitesse, saut, gravité, recul, voir lot 3). L'objet mis de côté par la batte (5.5) appartient au kit : il est détruit avec le reste.
+2. On restitue tout depuis la sauvegarde, case par case (grille et curseur d'origine rangés dans l'inventaire, ou au sol à ses pieds s'il est plein), mode de jeu et équipe d'origine.
+3. On réécrit la sauvegarde en état `rendue`.
+4. On retire le numéro de partie de `PlayerPersisted` et on **enregistre le fichier du joueur**.
+5. On supprime la sauvegarde.
+6. On téléporte le joueur à sa **position de départ** (sauf déconnexion et arrêt du serveur, voir plus bas), on baisse le drapeau.
 
 **Au retour d'un joueur** (connexion) et au démarrage du serveur, on réconcilie :
 
-| Fichier du joueur | Fichier de sauvegarde | Ce que ça veut dire | Action |
+| Joueur (`PlayerPersisted`) | Sauvegarde | Ce que ça veut dire | Action |
 |---|---|---|---|
-| pas de partie | absent | cas normal | rien |
-| pas de partie | présent | plantage entre l'étape 3 et l'étape 5 de l'entrée (l'inventaire est encore dans le fichier du joueur), ou entre l'étape 3 et l'étape 4 de la sortie (déjà restitué et enregistré) | **supprimer la sauvegarde, ne rien restituer** (sinon duplication) |
-| partie N | partie N | le joueur était dans l'arène | **sortie** (étapes 1 à 4) : on ne reprend jamais une partie après une déconnexion |
-| partie N | absente ou autre numéro | ne devrait jamais arriver | on vide l'inventaire d'arène, on retire la partie, on journalise en erreur, on prévient les admins en ligne |
+| pas de partie | absente | cas normal | rien (s'il se trouve dans une dimension d'arène : téléporté à `interregne_arene_retour`, voir déconnexion) |
+| pas de partie | `en_attente` | plantage pendant l'entrée, avant l'enregistrement du joueur : l'inventaire est encore dans son fichier | **jeter la sauvegarde, ne rien restituer** (sinon duplication) |
+| pas de partie | `validee` | le joueur a été enregistré dans l'arène, puis a perdu son numéro (ne devrait plus arriver grâce à `PlayerPersisted`) | **sortie complète** (on vide ce qu'il porte, on restitue), journal en erreur |
+| pas de partie | `rendue` | plantage après l'enregistrement de sortie, avant la suppression | jeter la sauvegarde |
+| partie N | N, `en_attente` ou `validee` | le joueur était dans l'arène | **sortie** : on ne reprend jamais une partie après une déconnexion |
+| partie N | N, `rendue` | plantage pendant la sortie, avant l'enregistrement du joueur | **sortie** : les objets rendus avant le plantage n'avaient pas été enregistrés, rien ne double |
+| partie N | absente ou autre numéro | ne devrait jamais arriver | on vide l'inventaire d'arène, on retire la partie, journal en erreur, admins en ligne prévenus |
 
-Pourquoi ça tient :
-- **Plantage pendant l'entrée** : tant que le fichier du joueur n'est pas réenregistré avec le numéro de partie, c'est l'ancien fichier (inventaire plein, hors arène) qui sera relu. La sauvegarde orpheline est jetée.
-- **Plantage pendant la sortie** : tant que le fichier du joueur n'est pas réenregistré sans numéro de partie, il dit « dans l'arène » et la sauvegarde existe encore : on refait la sortie. Les objets restitués avant le plantage n'avaient pas été enregistrés, donc rien ne double.
-- **Déconnexion** : on fait la sortie pendant la déconnexion (`PlayerLoggedOutEvent`, avant l'enregistrement de son fichier).
-- **Arrêt du serveur** : `ServerStoppingEvent` fait sortir tout le monde avant l'enregistrement final.
-- **Mort** : n'existe pas dans l'arène (voir 3.6), donc rien ne tombe, ni dans l'arène ni ailleurs.
-- **Changement de dimension forcé** (`/tp` d'un admin, portail, autre mod) : `PlayerChangedDimensionEvent` d'une arène vers ailleurs déclenche la sortie, puis le joueur reste là où on l'a envoyé. Un joueur qui arrive dans une arène **sans** partie (hors créatif/spectateur) est renvoyé à l'apparition du monde.
+**Cas par cas** :
+- **Déconnexion** (`PlayerLoggedOutEvent`) : on fait la sortie **sans téléporter** (pas de changement de dimension sur un joueur en cours de retrait). Le joueur est enregistré dans l'arène, avec son inventaire de survie et sans partie ; à sa reconnexion, il est téléporté à `interregne_arene_retour`, **pas** à l'apparition du monde. Si la victime avait été frappée depuis moins de `killCreditSeconds`, la déconnexion compte comme une mort créditée au dernier frappeur (kill, shutdown éventuel).
+- **Arrêt du serveur** : `ServerStoppingEvent` fait sortir tout le monde (même règle que la déconnexion) avant l'enregistrement final.
+- **Mort** : annulée dans l'arène (3.6). Si une vraie mort passe malgré tout (un autre mod qui contourne l'événement), le numéro de partie survit au `Clone` ; à la réapparition vanilla (`PlayerRespawnEvent`), on fait la sortie. Les objets du kit tombés au sol restent dans l'arène, sont détruits à la fermeture et ne peuvent pas en sortir (l'inventaire d'arène est vidé à chaque sortie). `LivingDropsEvent` est en plus annulé pour tout joueur d'arène.
+- **Changement de dimension non prévu** (`/tp` d'un admin, portail, autre mod) : `PlayerChangedDimensionEvent` d'une arène vers ailleurs déclenche la sortie, puis le joueur est renvoyé à **sa position de départ enregistrée**, pas là où on l'a envoyé (sinon toute faille de téléportation deviendrait un transport gratuit vers n'importe qui). Un joueur qui arrive dans une arène **sans** partie (hors créatif/spectateur) est renvoyé à `interregne_arene_retour` s'il en a une, sinon à l'apparition du monde.
 
 **Sacs à dos** (Sophisticated Backpacks) : ce sont des objets, ils partent dans la sauvegarde comme le reste. **Coffre de l'Ender** : inaccessible dans l'arène (mode Aventure, pas de coffre de l'Ender dans les kits).
 
-**Gardes à ajouter au code existant** : `DeathRule` (aucune perte de pièces ni d'Influence) et `SafeZoneGuard` ne s'appliquent pas dans une dimension d'arène. `AssaultRespawn` non plus.
+**Gardes à ajouter au code existant** : `DeathRule` (aucune perte de pièces ni d'Influence), `SafeZoneGuard` et `AssaultRespawn` ne s'appliquent pas dans une dimension d'arène. `ColonyColors.sync()` lit la colonie de la session pour un joueur en arène (3.7).
 
 ### 3.6 Mort et réapparition
 
-**En jeu** : à la mort, l'écran ne devient pas rouge ; la caméra s'élève au-dessus du corps, un écran de réapparition montre un compte à rebours de 4 s, les **4 points d'apparition** (boutons sur une mini-carte, le plus éloigné des ennemis présélectionné) et le bouton « Changer de kit ». À la fin du compte à rebours, le joueur réapparaît au point choisi avec son kit, **invulnérable 3 s** (halo visible) ; l'invulnérabilité saute dès qu'il frappe.
+**En jeu** : à la mort, l'écran ne devient pas rouge ; la caméra s'élève au-dessus du lieu de la mort, un écran de réapparition montre un compte à rebours de 4 s, les **4 points d'apparition** (boutons sur une mini-carte, le plus éloigné des ennemis présélectionné) et le bouton « Changer de kit ». À la fin du compte à rebours, le joueur réapparaît au point choisi avec son kit, **invulnérable 3 s** (halo visible) ; l'invulnérabilité saute dès qu'il frappe.
 
-**Comment** : dans une dimension d'arène, la mort vanilla **n'a jamais lieu**. Un écouteur `LivingDeathEvent` en priorité **la plus haute** l'annule, remet la vie au maximum, et fait passer le joueur en état « mort d'arène » : mode Spectateur sur place pour la durée du compte à rebours, puis réapparition. Pourquoi plutôt que la vraie mort :
+**Comment** : dans une dimension d'arène, la mort vanilla **n'a jamais lieu**. Un écouteur `LivingDeathEvent` en priorité **la plus haute** l'annule, remet la vie au maximum, et fait passer le joueur en état **« mort d'arène »** pour la durée du compte à rebours, puis le fait réapparaître. Cet écouteur arrive **dans la même tâche que la sauvegarde d'inventaire** (T2) : sans lui, une mort dans l'arène serait une vraie mort vanilla.
+
+**État « mort d'arène » (pas le mode Spectateur).** Le mode Spectateur est exclu : son menu (touches 1-9, molette) permet de se téléporter vers **n'importe quel joueur en ligne, dans n'importe quelle dimension** ; un mort d'arène pourrait se rendre chez un joueur de l'Overworld (base ennemie comprise), voler à travers les murs pour repérer l'arène, et la touche « contours » ferait briller tout le monde. À la place :
+- le joueur reste en **Aventure**, rendu **invisible** (et ses objets en main masqués), **invulnérable** (nos gardes annulent tout dégât reçu), immobile (modificateurs d'attributs à identifiant fixe : vitesse 0, saut 0, gravité 0), sans collision (équipe temporaire `arene_morts`, règle de collision « jamais ») ;
+- il est déplacé au **point de vue** de l'arène (champ `vueMort` du fichier, sinon centre + 30 blocs), ce qui règle aussi la mort dans le vide (plus de dégâts du vide en boucle) ;
+- toute attaque, utilisation d'objet ou interaction de sa part est annulée ; les soldats et sorts ne le ciblent pas ;
+- côté client, la caméra est posée sur un point fixe au-dessus du lieu de la mort (entité caméra locale, `Minecraft.setCameraEntity`), et l'écran de réapparition s'affiche.
+
+Pourquoi plutôt que la vraie mort :
 - le joueur ne passe jamais par l'écran de mort vanilla, dont le bouton « Réapparaître » le renverrait dans le monde normal (lit, point d'apparition) ;
-- aucun objet ne tombe, aucun écouteur de mort d'un autre mod ne se déclenche (MineColonies, Accessories, Spell Engine…), pas d'événement `Clone` qui recopie le joueur ;
+- aucun objet ne tombe, aucun écouteur de mort d'un autre mod ne se déclenche (MineColonies, Accessories, Spell Engine…), pas d'événement `Clone` ;
 - les messages de mort vanilla sont remplacés par notre fil des kills (lot 4).
 
-Les dégâts reçus après la « mort » (chute dans le vide, lave) sont ignorés pendant l'état mort. La chute dans le vide passe bien par la mort : les dégâts du vide déclenchent le même écouteur.
+La chute dans le vide passe bien par la mort : les dégâts du vide déclenchent le même écouteur.
 
 Ce que lâche un joueur tué : une partie de ses munitions (lot 3), rien d'autre.
 
@@ -185,15 +236,23 @@ Réglages : `arena.respawnSeconds` (4, entre 3 et 5), `arena.spawnProtectionTick
 
 **En jeu** : les joueurs d'une même colonie ne peuvent pas se blesser (coups, flèches, sorts, zones), et se voient avec un **contour de la couleur de la colonie**, à travers les murs. Les alliés d'autres colonies sont des ennemis comme les autres.
 
-**Comment : une équipe du tableau des scores par colonie**, uniquement pour les joueurs dans une arène (équipe `arene_c<id>`, tir ami désactivé, couleur la plus proche de celle de la colonie parmi les 16 couleurs de Minecraft). Pourquoi des équipes vanilla :
-- les flèches, Better Combat et **Spell Engine** les respectent déjà : Spell Engine décide qui est allié par `Entity.isAlliedTo` et `isAllowFriendlyFire` (vérifié dans `net.spell_engine.internals.target.EntityRelations`), donc les sorts de soin visent les membres de la colonie et les sorts de dégâts les épargnent, sans rien toucher à Spell Engine ;
-- le contour reprend automatiquement la couleur de l'équipe.
+**La colonie d'arène** est lue **une seule fois, à l'entrée**, dans l'**Overworld** (là où sont les colonies), avec `IColonyManager.getIColonyByOwner(overworld, joueur)` puis, à défaut, la colonie dont il est **membre** (`getPermissions().isColonyMember`, comme `Alliances`), jamais une simple permission `ACCESS_HUTS`. Elle est mémorisée dans la session et dans la sauvegarde. Tout le reste (équipe, garde de dégâts, paquets, couleur) lit la colonie de la session, à travers un **résolveur** (`ArenaCamps.colonyOf(player)`) que les GameTests peuvent alimenter avec une colonie de remplacement.
 
-En plus (ceinture et bretelles), un écouteur `LivingIncomingDamageEvent` annule tout dégât entre deux joueurs de même colonie dans une arène, en remontant au vrai auteur (projectile, sort, soldat de renfort).
+**Comment : une équipe du tableau des scores par camp**, uniquement pour les joueurs dans une arène :
+- `arene_c<idColonie>` pour une colonie ;
+- `arene_j<8 premiers caractères de l'UUID>` pour un **joueur sans colonie**, seul dans son équipe.
 
-L'équipe d'origine du joueur est mémorisée dans la sauvegarde et remise à la sortie. Un joueur sans colonie est seul dans son camp.
+Tout joueur d'arène est donc dans une équipe. C'est **obligatoire pour Spell Engine** : `net.spell_engine.internals.target.EntityRelations` ne regarde les équipes vanilla que si **les deux** entités en ont une ; sinon il applique `player_relations` de `config/spell_engine/server.json5`, qui dit `"minecraft:player": "FRIENDLY"` (les sorts de zone n'atteignent pas la cible, les soins de zone ennemis la soignent). On ne touche pas à cette config globale, qui règle aussi le PvP de survie.
 
-**Contour visible seulement par sa colonie** : l'effet vanilla « Surbrillance » se voit par tout le monde, ce qu'on ne veut pas. Il faut un **petit mixin client** sur `Minecraft.shouldEntityAppearGlowing(Entity)` : vrai si le joueur regardé est dans la même équipe d'arène que soi. Seul mixin du lot 1.
+Tir ami désactivé dans chaque équipe. Pourquoi des équipes vanilla :
+- les flèches, Better Combat et Spell Engine les respectent déjà (`isAlliedTo`, `isAllowFriendlyFire`) : les sorts de soin visent la colonie, les sorts de dégâts l'épargnent, sans rien toucher à Spell Engine ;
+- la couleur du contour, elle, vient déjà de `PlayerTeamColorMixin` (RGB de la colonie, via `ColonyColors`) : pas besoin de « la plus proche des 16 couleurs ».
+
+En plus (ceinture et bretelles), un écouteur `LivingIncomingDamageEvent` annule tout dégât entre deux joueurs de même colonie d'arène, en remontant au vrai auteur (projectile, sort, soldat de renfort).
+
+L'équipe d'origine du joueur est mémorisée dans la sauvegarde et remise à la sortie. Au démarrage du serveur, les équipes `arene_*` restées dans `scoreboard.dat` (plantage) sont supprimées.
+
+**Contour visible seulement par sa colonie** : l'effet vanilla « Surbrillance » se voit par tout le monde, ce qu'on ne veut pas. **Petit mixin client** sur `Minecraft.shouldEntityAppearGlowing(Entity)` : vrai si le joueur regardé est dans la même colonie d'arène que soi (colonie envoyée par paquet). Seul mixin client du lot 1.
 
 ### 3.8 Score, kills, Influence
 
@@ -202,17 +261,24 @@ L'équipe d'origine du joueur est mémorisée dans la sauvegarde et remise à la
 2. sinon le dernier frappeur, s'il a frappé dans les **10 dernières secondes** (chute dans le vide, lave, piège) ;
 3. sinon personne (mort « bête » : la série de la victime s'arrête, personne ne gagne).
 
+La déconnexion d'une victime frappée depuis moins de 10 s compte comme une mort créditée (3.5).
+
 **Le score** (classe de logique pure `ArenaScore`, testée en JUnit) :
 
 | Événement | Règle |
 |---|---|
 | Kill | +1 kill |
 | **Première goutte de sang** | premier kill depuis l'ouverture de l'arène du jour |
-| **Multi-kill** (double, triple, quadra, penta) | chaque kill à moins de 10 s du précédent fait monter le compteur ; au-delà de 5, ça reste « penta » |
+| **Multi-kill** (double, triple, quadra, penta) | chaque kill à moins de 10 s du précédent fait monter le compteur, **seulement sur des victimes distinctes** ; au-delà de 5, ça reste « penta » |
 | **Série** (meurtre en série 3, carnage 4, invincible 5, domination 6, divin 7, légendaire 8+) | kills d'affilée sans mourir ; la mort la remet à zéro |
 | **Shutdown** (interruption) | tuer un joueur qui avait une série d'au moins 3 |
 | Objectif | point d'entrée `ArenaScore.objective(joueur, idObjectif, points)` : les gimmicks d'arène (lots 5-8) l'appelleront ; aucun objectif n'existe encore |
 | Kill par un soldat de renfort | compte pour son propriétaire, mais au tarif « kill par renfort » (réduit), sans multi-kill |
+
+**Contre le farm** (sans plafond de gains : décision de Duncan). Sans garde, tuer la même victime toutes les ~7 s (réapparition 4 s + protection 3 s, plus court que la fenêtre de multi-kill) enchaîne double, triple, quadra, penta, puis penta à chaque kill, plus la série : un second compte laissé immobile dans l'arène serait une source d'Influence illimitée. Règles proposées (à valider, question 14) :
+- **même victime** retuée moins de `sameVictimSeconds` (120 s) après son dernier kill par le même tueur : le kill s'affiche dans le fil, mais **ne rapporte aucune Influence** et ne fait monter ni le multi-kill ni la série ;
+- **victime inactive** (aucun déplacement ni action depuis `afkSeconds`, 30 s) : même traitement ;
+- deux comptes connectés **depuis la même adresse IP** : leurs kills l'un sur l'autre ne rapportent rien (on ne refuse pas l'entrée : deux joueurs d'une même maison sont un cas réel).
 
 **Influence** : **gain fixe**, sans plafond (choix de Duncan), un montant par type d'événement, tous dans `Config` (section 8). Les gains se cumulent (un shutdown en triple kill paie le kill, le triple et le shutdown). Versés immédiatement par `Influence.add(…, "arène : triple kill")`.
 
@@ -222,13 +288,13 @@ Le score de la session (kills, morts, meilleure série, Influence gagnée) vit e
 
 Toutes les positions d'une arène sont dans **un fichier de données par arène** : `data/interregne/arene/<id>.json` (format complet en 7.1). Le code n'a aucune coordonnée en dur. La refonte des builds n'aura qu'à remplir ces fichiers.
 
-Contenu : dimension, version de pose, couches de structure, type (`fermee` ou `ouverte`), 4 apparitions (une par point cardinal, avec l'angle de vue), 4 guichets, socles (avec leur type), zones de largage (arènes ouvertes), objectifs (vide pour l'instant), hauteur sous laquelle on est tué (vide), annonce de bienvenue.
+Contenu : `active`, dimension, version de pose, boîte de l'arène, couches de structure, type (`fermee` ou `ouverte`), 4 apparitions (une par point cardinal, avec l'angle de vue), 4 guichets, socles (avec leur type), zones de largage (arènes ouvertes), point de vue des morts, objectifs (vide pour l'instant), hauteur sous laquelle on est tué, annonce de bienvenue.
 
 Les fichiers sont lus au chargement des données (`AddReloadListenerEvent`) : un `/reload` suffit après une modification. Une erreur de format désactive l'arène fautive (journal en erreur), pas le mod.
 
-**Vérification** : `/arene verifier <id>` téléporte l'admin dans l'arène et contrôle chaque position (apparition et guichet : 2 blocs d'air au-dessus d'un bloc plein ; socle : bloc d'air ; zone de largage : ciel dégagé). Il affiche un rapport avec les positions fautives. Le même contrôle tourne en GameTest.
+**Vérification** : `/arene verifier <id>` téléporte l'admin dans l'arène et contrôle chaque position (apparition et guichet : 2 blocs d'air au-dessus d'un bloc plein ; socle : bloc d'air, à plus de 3 blocs d'une entrée de portail ou d'un bloc de commande gardé ; zone de largage : ciel dégagé). Il affiche un rapport avec les positions fautives. Le même contrôle tourne en GameTest.
 
-**Données provisoires fournies** : l'arène **Les Portes** (plein jour, sans Create, la plus simple), avec les apparitions prises dans `atelier/docs/arene_portes.md` (centre X0 Z0 : est 45 87 0, ouest -45 87 0, sud -15 87 43, nord -14 87 -43), les guichets 3 blocs vers l'intérieur, et 6 socles provisoires. Les 6 autres arènes ont un fichier avec seulement leurs couches de structure et leurs apparitions de fiche, à compléter (elles restent fermées tant qu'elles n'ont pas 4 apparitions valides).
+**Données provisoires fournies** : l'arène **Les Portes** (plein jour, sans Create, la plus simple), `"active": true`, avec les apparitions prises dans `atelier/docs/arene_portes.md` (centre X0 Z0 : est 45 87 0, ouest -45 87 0, sud -15 87 43, nord -14 87 -43), les guichets 3 blocs vers l'intérieur, et 6 socles provisoires placés **à au moins 3 blocs des 10 entrées de portail** de la fiche (5 couleurs × 2 lieux, par exemple Forge 28 87 6 pour le rouge ; un socle sur une entrée téléporterait celui qui le ramasse). Les 6 autres arènes ont un fichier **`"active": false`** avec seulement leurs couches et leurs apparitions de fiche, à compléter : elles ne s'ouvrent pas (pas de guichet ni de socle) tant qu'on ne les a pas passées à `true`.
 
 ---
 
@@ -248,13 +314,15 @@ Les fichiers sont lus au chargement des données (`AddReloadListenerEvent`) : un
 
 **Règles** :
 - Le kit est donné à la réapparition (et à l'entrée).
-- **Changer de kit** : au guichet, ou pendant le compte à rebours de réapparition (bouton de l'écran de réapparition). Le nouveau kit est donné à la réapparition suivante ; au guichet, tout de suite (l'ancien est retiré, munitions comprises).
+- **Changer de kit** : depuis l'écran de réapparition (pendant le compte à rebours ; appliqué à la réapparition), ou au guichet **seulement pendant la protection d'apparition** (3 s après la réapparition, le guichet étant au point d'apparition), avec un délai minimum de `kitSwapCooldownSeconds` (30 s) entre deux changements au guichet. Le changement **garde le nombre de munitions** (converti dans la munition du nouveau kit, plafonné à son plafond) et ne redonne pas d'armes neuves en pleine vie : sans ça, changer de kit au guichet serait un plein gratuit qui contourne les cristaux et le plafond.
 - **Modèle de paiement** : par défaut, un kit payant est **acheté pour la session** (jusqu'à la sortie de l'arène), puis redonné gratuitement à chaque réapparition. Voir question ouverte 3.
-- Payer = `Influence.remove`, refusé côté serveur si le solde ne suffit pas (le client n'est jamais cru).
+- Payer = `Influence.tryRemove` (2.), dans le même tick que la vérification, refusé côté serveur si le solde ne suffit pas (le client n'est jamais cru).
 
 ### 4.3 Les kits en données
 
 Un fichier par kit : `data/interregne/arene_kit/<id>.json` (format en 7.2). Chaque objet est décrit comme une pile Minecraft (identifiant, nombre, composants), donc enchantements et objets des mods RPG sont possibles. Le kit déclare aussi **sa munition** (lot 3) et où va chaque objet (case de barre, armure, main gauche, emplacement Accessories).
+
+**Armes et armures incassables** : le chargeur ajoute le composant `minecraft:unbreakable` à toute pile qui a une durabilité. Raison : `spell_cost_durability_allowed` vaut `true` dans la config partagée de Spell Engine, chaque sort use l'arme, qui pourrait casser en pleine vie.
 
 Un kit dont un objet est inconnu (mod absent) est désactivé au chargement, avec le nom de l'objet dans le journal.
 
@@ -263,15 +331,15 @@ Un kit dont un objet est inconnu (mod absent) est désactivé au chargement, ave
 | Kit | Prix | Base | Munition |
 |---|---|---|---|
 | Base | gratuit | épée de fer, arc, armure de cuir, 16 flèches, 4 pains | flèches |
-| Mage de feu | moyen | bâton de feu Wizards, robe de mage de feu | `runes:fire_stone` |
-| Mage de givre | moyen | bâton de givre Wizards, robe de givre | `runes:frost_stone` |
+| Mage de feu | moyen | bâton de feu Wizards (`wizards:staff_fire`), robe de mage de feu, grimoire (`wizards:spell_book/fire`) | `runes:fire_stone` |
+| Mage de givre | moyen | bâton de givre Wizards (`wizards:staff_frost`), robe de givre | `runes:frost_stone` |
 | Paladin | moyen | marteau + bouclier Paladins, armure de paladin | `runes:healing_stone` |
 | Archère | moyen | arc long Archers, armure d'archer | flèches |
 | Voleur | moyen | dagues Rogues, armure de voleur | aucune (voir question 6) |
 | Guerrier | moyen | hache double Rogues & Warriors, armure de guerrier | aucune |
 | Élémentaliste | cher | bâton Elemental Wizards, bijoux Jewelry | une seule rune (à choisir) |
 
-Les identifiants exacts des objets seront relevés dans les jars au moment d'écrire les fichiers (ils figurent dans `data/<mod>/…` et `assets/<mod>/models/item/`).
+Les identifiants Wizards ci-dessus sont relevés dans le jar (`mod/run/.env-cache/mods/wizards-neoforge-3.1.3+1.21.1.jar`, fichier de langue et `models/item/`) ; ceux des autres mods le seront de la même façon au moment d'écrire les fichiers, jamais devinés.
 
 **Hors périmètre** : l'arbre Skill Tree par kit (lot ultérieur). Voir question ouverte 10 sur les points de compétence déjà acquis en survie.
 
@@ -284,7 +352,7 @@ Les identifiants exacts des objets seront relevés dans les jars au moment d'éc
 **En jeu** : un socle de même forme partout. L'objet flotte et tourne au-dessus ; un rayon de lumière monte, de la couleur de la rareté (blanc courant, bleu, violet, or). Après ramassage, un anneau se remplit sur le socle jusqu'à la réapparition. On ramasse en passant dessus.
 
 **Comment** :
-- Bloc `interregne:arena_pedestal` + entité de bloc. Le bloc est posé à l'ouverture de l'arène aux positions `socles` du fichier (s'il manque), retiré s'il n'est plus dans le fichier.
+- Bloc `interregne:arena_pedestal` + entité de bloc. Le bloc est posé à l'ouverture de l'arène aux positions `socles` du fichier (après la pose de l'arène, 3.3).
 - L'état (contenu, rareté, prochain retour) est géré côté serveur par l'arène ouverte (`ArenaRuntime`), et envoyé au client par la mise à jour de l'entité de bloc.
 - Rendu client (`PedestalRenderer`) : objet tournant, rayon (même dessin que le rayon d'une balise vanilla, à la couleur de la rareté), anneau de progression au sol. Modèle du socle : provisoire (bloc JSON simple), à refaire dans Blockbench.
 - Chaque socle a un **type** dans le fichier de l'arène : `cristal_petit`, `cristal_gros`, `bonus_petit` (Hâte ou Bond au hasard), `bonus_gros` (Rage ou Bouclier au hasard). Délais de retour dans `Config`.
@@ -320,6 +388,7 @@ Appliqués par **modificateurs d'attributs** à identifiant fixe (`interregne:ar
 ### 5.4 Gros bonus (retour 3 min après ramassage, sans annonce)
 
 - **Rage** : le joueur grandit jusqu'à ×1,5 en 1 s (attribut de **taille** `minecraft:generic.scale`, propre à la 1.21, modifié par paliers à chaque tick), gros recul sur ses coups (attribut de recul d'attaque), léger bonus de dégâts, pas lourds (léger tremblement de caméra pour les joueurs proches + poussière à chaque pas). À la fin, il rétrécit d'un coup avec un « pop » et de la fumée.
+  - **Couloirs bas** : un joueur de ~2,7 blocs étoufferait ou resterait coincé dans les couloirs de 2-3 blocs des arènes fermées. À chaque palier, la taille visée est plafonnée à la **hauteur libre** au-dessus du joueur (il grandit seulement s'il y a la place, et rapetisse jusqu'à ce qu'elle suffise s'il entre dans un couloir bas), et les dégâts `IN_WALL` sont annulés pendant la Rage (filet).
 - **Bouclier** : absorbe un gros montant de dégâts (cœurs d'absorption, en relevant l'attribut d'absorption maximale le temps du bonus) ; il disparaît quand il est vide ou à la fin.
 
 Tout bonus actif est visible sur le joueur (aura de particules de sa couleur) et dans le HUD avec un compte à rebours. Le minuteur de 3 min part **du ramassage** ; aucune annonce de réapparition.
@@ -330,19 +399,20 @@ Tout bonus actif est visible sur le joueur (aura de particules de sa couleur) et
 
 **Comment** :
 - Objet `interregne:arena_bat` avec une utilisation qui se charge comme un arc (clic droit maintenu : c'est ce que Minecraft sait faire proprement ; le clic gauche est déjà pris par Better Combat). Pas de fiche Better Combat pour la batte.
-- L'objet en main avant la batte est mis de côté (dans la session) et rendu quand la batte se casse ; la batte ne peut pas être lâchée ni rangée.
+- L'objet en main avant la batte est mis de côté (dans la session) et rendu quand la batte se casse ; la batte ne peut pas être lâchée ni rangée. À la sortie de l'arène, l'objet mis de côté (un objet du kit) est détruit avec le reste de l'inventaire d'arène.
 - Recul : `base + facteur × (vie manquante / vie max)`, multiplié par la charge (formule pure testée en JUnit, constantes dans `Config`).
 - Arrêt sur image : paquet vers la victime et le frappeur, qui figent leur caméra et leurs mouvements 4 ticks ; le serveur applique la vitesse d'éjection après ces 4 ticks et suit la victime avec des particules d'étoiles pendant le vol.
-- « Visible de loin » : effet Surbrillance vanilla (là, on veut justement que tout le monde le voie).
+- « Visible de loin » : effet Surbrillance vanilla (là, on veut justement que tout le monde le voie ; les blocs de commande qui posaient de la Surbrillance dans les Ténèbres sont retirés à la pose, 3.3, pour que ce repère reste unique).
 
 ### 5.6 Bannière de renforts
 
 **En jeu** : on la plante ; 3 soldats tombent du ciel dans un nuage de poussière (2 légionnaires, 1 archère) ; ils attaquent les ennemis du joueur et épargnent sa colonie pendant 30 s, puis disparaissent en fumée. Leurs kills comptent pour le joueur, mais rapportent moins.
 
 **Comment** :
+- La bannière est un **objet** dont l'utilisation fait apparaître une **entité** bannière au sol (comme `SiegeBannerEntity`), pas un bloc : en mode Aventure, un joueur ne peut pas poser de bloc.
 - **Entités à nous uniquement** : `ArenaSoldier` (mêlée) et `ArenaArcher`, simples créatures (`PathfinderMob`) qui ne connaissent pas MineColonies. **Jamais** de citoyen MineColonies, jamais de pilleur MineColonies (la classe `EntLegionnaire` du mode guerre en est un) : c'est ce qui a gelé le serveur pendant des heures en 2025.
 - Elles réutilisent les **fichiers** de modèle, texture et animation GeckoLib du légionnaire et de l'archère (niveau 3 par défaut) avec un petit rendu à elles.
-- Elles portent l'UUID de leur propriétaire et sont dans son équipe d'arène (donc Spell Engine et le tir ami les traitent comme lui). Cible : l'ennemi le plus proche à moins de 24 blocs, jamais le propriétaire ni sa colonie.
+- Elles implémentent **`OwnableEntity`** (UUID du propriétaire) et surchargent **`isAlliedTo`** (allié du propriétaire et de sa colonie d'arène), **au lieu d'entrer dans une équipe** : une entité inscrite dans une équipe y reste par son UUID dans `scoreboard.dat` (global), et un plantage laisserait des entrées orphelines. Spell Engine sait déjà rattacher une entité `OwnableEntity` à son propriétaire (`summoned_relation_to_owner`). Cible : l'ennemi le plus proche à moins de 24 blocs, jamais le propriétaire ni sa colonie.
 - Non persistantes (jamais enregistrées dans le monde), retirées à la fermeture de l'arène, à la sortie de leur propriétaire et au redémarrage.
 
 ### 5.7 Objets rares : socle doré et largages
@@ -362,33 +432,36 @@ L'arène est `fermee` ou `ouverte` dans son fichier de données (proposition : P
 
 ### 6.1 Le HUD PvP
 
-Dans une dimension d'arène, le HUD du mod (Influence, Couronnes, onglets de touches, bandeau de colonie) est masqué ; le HUD vanilla (vie, barre d'action) reste. Le HUD PvP s'ajoute :
+Dans une dimension d'arène, le HUD du mod (Influence, Couronnes, onglets de touches, bandeau de colonie) est masqué ; le HUD vanilla (vie, barre d'action, icônes d'effets) reste. Le HUD PvP s'ajoute :
 
 | Élément | Place | Détail |
 |---|---|---|
 | Munitions | coin bas droit | icône de la munition du kit + nombre / plafond ; rouge sous 20 % |
+| Série | **au-dessus** des munitions | compteur de kills d'affilée |
 | Annonces | centre, en grand | « PREMIER SANG », « DOUBLÉ », « TRIPLÉ », « QUADRUPLÉ », « PENTAKILL », « SÉRIE MEURTRIÈRE »…, « INTERRUPTION » ; entrée en zoom, 2 s, puis fondu ; une file si plusieurs arrivent ensemble |
-| Fil des kills | haut droit | « tueur [icône] victime », 5 lignes, 6 s chacune ; couleurs : soi en or, sa colonie en couleur de colonie, autres en blanc |
+| Fil des kills | haut droit, **sous les icônes d'effets vanilla** | « tueur [icône] victime », 5 lignes, 6 s chacune ; couleurs : soi en or, sa colonie en couleur de colonie, autres en blanc. Le HUD vanilla dessine les effets en haut à droite (une rangée bénéfiques, une rangée néfastes) ; les sorts RPG en posent beaucoup dans l'arène. Le fil commence donc sous la dernière rangée occupée (0, 1 ou 2), recalculé à chaque image |
 | Bonus actifs | haut gauche | icône + compte à rebours de chaque bonus |
-| Série | sous les munitions | compteur de kills d'affilée |
 | Influence de la session | haut gauche, sous les bonus | étoile violette + total gagné depuis l'entrée |
-| Cercle de la batte | autour du viseur | se vide en 30 s, orange puis rouge les 5 dernières |
+| Cercle de la batte | autour du **viseur** | se vide en 30 s, orange puis rouge les 5 dernières. En vue épaule (Shoulder Surfing, installé côté client), le viseur n'est plus au centre : le cercle est dessiné à la position du viseur fournie par l'API de Shoulder Surfing (déjà branchée, `CombatCameraPlugin`) ; sans ce mod, au centre de l'écran |
 | Réapparition | écran plein | compte à rebours, 4 points sur une mini-carte, « Changer de kit » |
 
 Tout suit l'échelle d'interface, sans troncature ni chevauchement à aucune échelle (vérifié par UiShot à `1553x1011@4`, `1553x1011@2`, `854x480@2`). Icônes plutôt que texte.
 
 Les événements arrivent du serveur par un paquet `ArenaEventPayload` (type, tueur, victime, leurs colonies, série, multi-kill), envoyé aux joueurs de la dimension. Le client choisit l'annonce et sa variante (voir 6.2). Les munitions et bonus passent par un paquet d'état `ArenaStatePayload` à chaque changement.
 
-Cibles UiShot à ajouter (`UiScenarios`) : `arene-hud`, `arene-hud-annonce`, `arene-hud-batte`, `arene-respawn`, `arene-guichet`, `arene-guichet-pauvre`, avec données factices (`DevOverrides`).
+Cibles UiShot à ajouter (`UiScenarios`) : `arene-hud` (avec **6 effets actifs**, bénéfiques et néfastes, pour vérifier le fil des kills), `arene-hud-annonce`, `arene-hud-batte` (cercle orange et rouge, **en vue épaule**), `arene-respawn`, `arene-guichet`, `arene-guichet-pauvre`, avec données factices (`DevOverrides`).
 
 ### 6.2 L'annonceuse (clips privés)
 
 Les clips de Duncan sont dans `atelier/arenePVP/sorted/` (un dossier par phrase, variantes numérotées, `index.json`), **hors git**. Ils ne doivent **jamais** être commités ni aller dans le pack public.
 
-**Constat** : le dossier `atelier/arenePVP/` n'est aujourd'hui **pas ignoré** par git (il apparaît en « non suivi » dans `git status`) : un `git add .` le commiterait. Première chose à faire : l'ajouter au `.gitignore` racine.
+**Constat** : le dossier `atelier/arenePVP/` n'est aujourd'hui **pas ignoré** par git (il apparaît en « non suivi » dans `git status` du dossier principal) : un `git add .` le commiterait. Première chose à faire : l'ajouter au `.gitignore` racine. Comme il n'est pas suivi, il **n'existe pas** dans un autre worktree ni dans un clone.
 
 **Comment** :
-1. Tâche Gradle `annonceusePrivee` (dans `mod/env.gradle`), lancée à la main par qui a les clips : lit `atelier/arenePVP/sorted/index.json`, convertit chaque `.wav` en `.ogg` mono avec **ffmpeg** (Minecraft ne lit pas le WAV ; si ffmpeg manque, message clair et arrêt), retire les accents des noms (`doublée` → `doublee` : Minecraft refuse les accents dans les noms de ressources), et écrit un pack de ressources dans `mod/run/client/interregne/annonceuse/` (ignoré par git, comme tout `mod/run/`) : `pack.mcmeta`, `assets/interregne/sounds.json` (un événement `annonce.<cle>` par phrase, toutes ses variantes dedans : Minecraft en tire une au hasard), `assets/interregne/sounds/annonce/*.ogg`.
+1. Tâche Gradle `annonceusePrivee` (dans `mod/env.gradle`), lancée à la main par qui a les clips, avec deux paramètres :
+   - `-Psource=<dossier sorted>` (par défaut `atelier/arenePVP/sorted` du checkout ; s'il est introuvable, message clair qui donne l'option, et arrêt) ;
+   - `-Pcible=<dossier du jeu>` (par défaut le client de dev `mod/run/client` ; pour l'instance du launcher avec laquelle Duncan joue vraiment, le dossier de cette instance).
+   Elle lit `index.json`, convertit chaque `.wav` en `.ogg` mono avec **ffmpeg** (Minecraft ne lit pas le WAV ; si ffmpeg manque, message clair et arrêt), retire les accents des noms (`doublée` → `doublee` : Minecraft refuse les accents dans les noms de ressources), et écrit un pack de ressources dans `<cible>/interregne/annonceuse/` : `pack.mcmeta`, `assets/interregne/sounds.json` (un événement `annonce.<cle>` par phrase, toutes ses variantes dedans : Minecraft en tire une au hasard), `assets/interregne/sounds/annonce/*.ogg`. Le dossier de dev est sous `mod/run/` (ignoré par git) ; celui d'une instance est hors du repo.
 2. Le mod active ce dossier tout seul s'il existe, exactement comme le pack de musiques (`MusicPack`) : même code, deuxième dossier.
 3. Le client joue `interregne:annonce.<cle>` seulement si l'événement de son existe ; sinon, **texte seul**. Tout marche sans les clips.
 4. `checkEnv` ne le signale pas comme « local non partagé » : c'est une exception voulue à la règle « le repo est la seule source de vérité », à écrire dans le `CLAUDE.md` (section environnement partagé) dans la même PR.
@@ -420,11 +493,12 @@ Le multi-kill prime sur la série quand les deux tombent sur le même kill (une 
 - **Foule** : clameur à chaque kill, applaudissements plus longs pour un multi-kill ou un shutdown, joués pour tous les joueurs de l'arène (pas en positionnel : c'est « le public »).
 - **Objets** : ramassage d'un socle (par rareté), socle doré qui apparaît, cristal, Hâte, Bond, Rage (grossissement, pas lourds, pop final), Bouclier (absorbe, se brise), batte (charge, tic-tac, impact, « HOME RUN »), bannière (plantée, soldats qui atterrissent, fumée), largage (annonce, descente, ouverture).
 - Fichiers `.ogg` à trouver dans des banques libres (comme les voix des troupes, voir `credits-sons.md`) et rangés dans `mod/src/main/resources/assets/interregne/sounds/arene/`. En attendant, des sons vanilla font l'affaire, et « HOME RUN » est du texte (question 9).
+- **`sounds.json`** : la branche des musiques (`claude/musiques-morceaux-223591`) ajoute 48 lignes **à la fin** de `mod/src/main/resources/assets/interregne/sounds.json` (entrées `music.creatif.*`). Les événements de l'arène (`arene.*`) sont donc regroupés **en tête du fichier**, juste après l'accolade ouvrante, pour que git fusionne sans conflit ; la PR le signale quand même.
 
 ### 6.4 Musique
 
 - Nouvelle source `MusicSource.ARENE`, **la plus forte** : quand la dimension du joueur est une dimension d'arène et que la pool `arene` a au moins un morceau. Tirage au hasard, jamais deux fois le même d'affilée, comme la pool colonie. `ZoneTracker.update` reçoit un booléen « dans une arène » de plus (testé en JUnit).
-- Les 6 morceaux sont sur la branche locale `claude/musiques-morceaux-223591`, **non fusionnée, qu'on ne fusionne pas**. Sans eux, la pool est vide : la source Arène ne gagne pas et c'est la musique de Minecraft qui joue. C'est attendu ; quand la branche des musiques sera fusionnée, l'arène jouera ses morceaux sans autre changement (le nom de pool `arene` est déjà celui de la branche).
+- Les 6 morceaux sont sur la branche locale `claude/musiques-morceaux-223591`, **non fusionnée, qu'on ne fusionne pas**. Ils n'iront pas dans le mod : la branche les range dans le pack de musiques (`launcher/pack/interregne/musiques`, publié à part et installé par `syncEnv`). Sans eux, la pool est vide : la source Arène ne gagne pas et c'est la musique de Minecraft qui joue. C'est attendu ; une fois la branche fusionnée et `syncEnv` passé, l'arène jouera ses morceaux sans autre changement (le nom de pool `arene` est déjà celui de la branche).
 
 ---
 
@@ -434,10 +508,12 @@ Le multi-kill prime sur la série quand les deux tombent sur le même kill (une 
 
 ```json
 {
+  "active": true,
   "nom": "Les Portes",
   "dimension": "interregne:arene_portes",
   "version": 1,
   "type": "ouverte",
+  "boite": { "de": [-60, 60, -60], "a": [60, 140, 60] },
   "couches": [
     { "structure": "interregne:arene/portes", "origine": [-52, 68, -52] }
   ],
@@ -452,40 +528,45 @@ Le multi-kill prime sur la série quand les deux tombent sur le même kill (une 
   ],
   "socles": [
     { "pos": [0, 87, 0], "type": "bonus_gros" },
-    { "pos": [28, 87, 6], "type": "cristal_petit" }
+    { "pos": [20, 87, 14], "type": "cristal_petit" }
   ],
   "zonesLargage": [ [0, 87, 20] ],
+  "vueMort": [0, 120, 0],
   "objectifs": [],
   "mortSous": 40,
   "bienvenue": "bienvenue"
 }
 ```
 
-- `couches` : posées dans l'ordre ; `origine` = coin nord-ouest-bas de la structure, en coordonnées de la dimension (centre de l'arène en X0 Z0). Les origines se déduisent de `semaine.json` et `maj_semaine*.py` en retirant le centre de l'arène dans `Arene Semaine` (exemple : `semaine_feu` posé en 204 56 -308 dans un monde où le Feu est centré en 256 -256 → origine -52 56 -52).
+- `active` : obligatoire et explicite. `false` = l'arène ne s'ouvre jamais (fichiers partiels des 6 autres arènes).
+- `boite` : volume vidé avant chaque pose (3.3) ; il englobe toutes les couches.
+- `couches` : posées dans l'ordre (en pratique une seule, l'export actuel) ; `origine` = coin nord-ouest-bas de la structure, en coordonnées de la dimension (centre de l'arène en X0 Z0). Les origines se déduisent de `semaine.json` en retirant le centre de l'arène dans `Arene Semaine` (exemple : le Feu posé en 204 56 -308 dans un monde où il est centré en 256 -256 → origine -52 56 -52).
 - `angle` : orientation du regard (degrés, 0 = nord, comme le `yaw` de Minecraft décalé).
-- `version` : à augmenter pour que le serveur repose l'arène.
-- Les valeurs ci-dessus pour les Portes sont **provisoires** : `/arene verifier portes` les contrôle.
+- `version` : informative (rapport de pose) ; l'arène est de toute façon reposée à chaque ouverture.
+- `vueMort` : facultatif (centre + 30 blocs sinon).
+- Les valeurs ci-dessus pour les Portes sont **provisoires** (la boîte et le socle d'exemple sont à relever en jeu) : `/arene verifier portes` les contrôle, y compris l'écart avec les entrées de portail.
 
 ### 7.2 Un kit : `data/interregne/arene_kit/<id>.json`
 
 ```json
 {
   "nom": "Mage de feu",
-  "icone": "wizards:fire_staff",
+  "icone": "wizards:staff_fire",
   "prix": 30,
   "ordre": 2,
   "munition": { "objet": "runes:fire_stone", "depart": 20, "plafond": 60 },
   "objets": [
-    { "case": "barre:0", "pile": { "id": "wizards:fire_staff" } },
+    { "case": "barre:0", "pile": { "id": "wizards:staff_fire" } },
     { "case": "tete",    "pile": { "id": "wizards:fire_robe_head" } },
-    { "case": "accessoire:spell_book", "pile": { "id": "wizards:spell_book_fire" } },
+    { "case": "accessoire:spell_book", "pile": { "id": "wizards:spell_book/fire" } },
     { "case": "barre:8", "pile": { "id": "minecraft:bread", "count": 4 } }
   ]
 }
 ```
 
+- Identifiants de l'exemple relevés dans le jar de Wizards 3.1.3. Le nom de l'emplacement Accessories (`spell_book`) est à confirmer dans le jar d'Accessories / Spell Engine.
 - `prix` 0 = gratuit ; le kit `base` est obligatoire et toujours gratuit.
-- `pile` : format standard d'une pile d'objet Minecraft 1.21 (identifiant, nombre, composants).
+- `pile` : format standard d'une pile d'objet Minecraft 1.21 (identifiant, nombre, composants). Le chargeur ajoute `minecraft:unbreakable` à toute pile qui a une durabilité (4.3).
 - `case` : `barre:0`…`barre:8`, `sac:0`…`sac:26`, `tete`, `torse`, `jambes`, `pieds`, `main_gauche`, `accessoire:<emplacement>`.
 - `munition` facultatif (kits de mêlée).
 
@@ -498,11 +579,15 @@ Nouvelle section `arena` dans `Config.java` (valeurs par défaut proposées, tou
 | Réglage | Défaut | Rôle |
 |---|---|---|
 | `rotation` | croissant, feu, jungle, piege, abysses, tenebres, portes | ordre des jours, lundi d'abord |
+| `autoImport` | vrai | pose automatique au démarrage et à l'ouverture ; coupé en GameTest |
 | `respawnSeconds` | 4 | compte à rebours de réapparition (3 à 5) |
 | `spawnProtectionTicks` | 60 | invulnérabilité après réapparition |
-| `killCreditSeconds` | 10 | fenêtre du dernier frappeur |
+| `killCreditSeconds` | 10 | fenêtre du dernier frappeur (et de la déconnexion créditée) |
 | `multiKillSeconds` | 10 | écart max entre deux kills d'un multi-kill |
 | `combatLockSeconds` | 10 | pas d'entrée ni de sortie volontaire si on a été frappé depuis moins que ça |
+| `sameVictimSeconds` | 120 | même victime retuée avant ce délai : aucun gain |
+| `afkSeconds` | 30 | victime inactive depuis ce délai : aucun gain |
+| `kitSwapCooldownSeconds` | 30 | délai entre deux changements de kit au guichet |
 | `influenceKill` | 5 | |
 | `influenceFirstBlood` | 5 | |
 | `influenceDouble` / `Triple` / `Quadra` / `Penta` | 3 / 6 / 10 / 20 | bonus en plus du kill |
@@ -528,49 +613,66 @@ Nouvelle section `arena` dans `Config.java` (valeurs par défaut proposées, tou
 
 | Risque | Gravité | Parade |
 |---|---|---|
-| **Perte ou duplication d'inventaire** | très haute | protocole de 3.5 (fichier du joueur fait foi, écriture atomique, réconciliation) ; GameTests qui simulent chaque plantage ; aucun autre chemin de sortie que la routine de sortie |
-| **Emplacements Accessories** oubliés (bijoux, grimoire de sorts) | haute | sauvegardés et restitués explicitement par l'API Accessories ; GameTest dédié. API d'un mod en bêta : à vérifier dans le jar au moment de coder |
-| Blocs de commande des arènes qui touchent tout le serveur (`time set` figerait l'heure des colonies) | haute | filtrés à la pose (3.3) + rapport de pose à relire |
-| Pose d'une grande arène qui fige le serveur | moyenne | une arène à la fois au démarrage, une fois par version ; arène fermée pendant la pose |
+| **Perte ou duplication d'inventaire** | très haute | protocole de 3.5 (numéro dans `PlayerPersisted`, sauvegarde à états, écriture atomique, tout en un tick, réconciliation) ; grille 2×2, curseur et Accessories couverts ; annulation de la mort livrée **avec** la sauvegarde (T2) ; GameTests qui simulent chaque plantage |
+| **Emplacements Accessories** oubliés (bijoux, grimoire de sorts) | haute | sauvegardés, vidés et restitués explicitement par l'API Accessories, à l'entrée **et** à la sortie ; GameTest dédié. API d'un mod en bêta : à vérifier dans le jar au moment de coder |
+| **Téléportation détournée** (sortie non prévue de la dimension = transport gratuit) | haute | pas de mode Spectateur (3.6) ; toute sortie non prévue renvoie à la position de départ enregistrée |
+| **Farm d'Influence** (second compte, échange de kills) | haute | règles de 3.8 (victimes distinctes, même victime, inactivité, même IP) ; question 14 |
+| Mauvaise colonie (dimension, `ACCESS_HUTS`) | haute | colonie lue à l'entrée dans l'Overworld par `isColonyMember`, mémorisée (3.7) ; GameTest dédié |
+| Sorts de zone sans effet sur un joueur sans équipe (`player_relations` FRIENDLY) | haute | chaque joueur d'arène a une équipe, solo s'il n'a pas de colonie (3.7) ; GameTest dédié |
+| Blocs de commande des arènes qui touchent tout le serveur (`time set` figerait l'heure des colonies) | haute | liste de ce qu'on garde, tout le reste retiré à la pose (3.3) + rapport de pose à relire |
+| Gamerules globales : monstres, feu, explosions, météo dans les arènes | haute | biomes à nous sans spawner ni précipitations, gardes par dimension (3.2) |
+| Arène abîmée par un piège, doublons d'entités à chaque pose | moyenne | volume vidé puis arène reposée à chaque ouverture (3.3) |
+| Pose d'une grande arène qui fige le serveur | moyenne | une seule arène posée à la fois, à minuit ou au démarrage, arène fermée pendant la pose |
 | Create absent du serveur dédié | moyenne | les blocs Create deviennent de l'air (Piège, Abysses abîmés) ; à ajouter à la config du serveur de Luca. Le mod ne dépend pas de Create |
-| Entités Create (roue du Piège) mal posées | moyenne | vérifiée à l'œil en jeu ; si ça casse, le Piège reste fermé |
-| Mort annulée : un autre mod qui tue sans passer par l'événement de mort | basse | le joueur ne peut pas mourir « vraiment » sans cet événement ; filet : un joueur d'arène qui réapparaît par l'écran vanilla est traité comme une sortie |
+| Blocs de commande : comportement différent en dev et sur le serveur dédié | moyenne | en solo et en LAN ils tournent toujours ; sur le serveur dédié seulement si `enable-command-block=true`. Signalé dans le plan de test (10) |
+| Mixin serveur du feu | basse | deux points d'entrée stables (`FireBlock.tick`, `LavaFluid.randomTick`) ; sans lui, le feu se propage dans le Feu (gênant, pas grave : l'arène est reposée à l'ouverture suivante) |
 | Mixin client du contour | basse | cible stable et connue (`Minecraft.shouldEntityAppearGlowing`) ; sans lui, seul le contour manque |
 | Kits qui référencent des objets d'un mod mis à jour | basse | kit désactivé au chargement, journal explicite |
-| Soldats de renfort : IA qui bloque ou saute dans le vide | basse | non persistants, durée 30 s, retirés à la fermeture |
-| Clips de l'annonceuse commités par erreur | haute (demande explicite de Duncan) | `.gitignore` dès la première tâche ; le pack généré est sous `mod/run/` (déjà ignoré) |
+| Soldats de renfort : IA qui bloque ou saute dans le vide | basse | non persistants, durée 30 s, retirés à la fermeture, hors équipes |
+| Clips de l'annonceuse commités par erreur | haute (demande explicite de Duncan) | `.gitignore` dès la première tâche ; le pack généré est sous `mod/run/` (ignoré) ou hors du repo |
 
 ---
 
 ## 10. Plan de test
 
 **JUnit** (logique pure, `./gradlew test`) :
-- `ArenaRotationTest` : jour de la semaine → arène, forçage, retour à la rotation.
-- `ArenaScoreTest` : première goutte de sang une seule fois par ouverture ; multi-kill dans la fenêtre et hors fenêtre ; série remise à zéro à la mort ; shutdown seulement si série ≥ 3 ; kill par renfort ; montants d'Influence cumulés.
-- `ArenaDataTest` : lecture des fichiers d'arène et de kit (valides, champ manquant, objet inconnu → désactivé).
-- `AmmoTest` : cristaux et plafond ; part lâchée à la mort.
+- `ArenaRotationTest` : jour de la semaine → arène, forçage, retour à la rotation, arène inactive sautée.
+- `ArenaScoreTest` : première goutte de sang une seule fois par ouverture ; multi-kill dans/hors fenêtre et **seulement sur victimes distinctes** ; série remise à zéro à la mort ; shutdown seulement si série ≥ 3 ; kill par renfort ; montants d'Influence cumulés ; **même victime 6 fois en 45 s → un seul kill payé, pas de multi-kill ni de série** ; victime inactive → rien ; même IP → rien.
+- `ArenaStashStateTest` : table de réconciliation de 3.5, chaque ligne (logique pure sur l'état du joueur et de la sauvegarde).
+- `ArenaDataTest` : lecture des fichiers d'arène et de kit (valides, champ manquant, `active` absent → refusé, objet inconnu → désactivé, durabilité → incassable).
+- `AmmoTest` : cristaux et plafond ; part lâchée à la mort ; conversion de munitions au changement de kit.
 - `BatTest` : formule de recul.
+- `RageScaleTest` : taille plafonnée par la hauteur libre.
 - `ZoneTrackerTest` (existant, complété) : la source Arène passe devant tout, et ne gagne pas avec une pool vide.
 - `AnnouncerKeysTest` : retrait des accents, correspondance événement → clip, variante « ennemi ».
 
-**GameTests** (`./gradlew runGameTestServer`, monde neuf à chaque fois, joueurs `FakePlayerFactory`) :
-- Pose de l'arène des Portes dans sa dimension ; quelques blocs témoins ; barrières absentes ; apparitions valides (`/arene verifier`).
+**GameTests** (`./gradlew runGameTestServer`, monde neuf à chaque fois, `arena.autoImport` coupé). **Joueurs : `GameTestHelper.makeMockServerPlayerInLevel()`** (un vrai `ServerPlayer` avec une connexion factice, inscrit dans la `PlayerList`), **jamais `FakePlayerFactory`** : le `FakePlayer` de NeoForge est invulnérable, sa mort ne déclenche pas `LivingDeathEvent`, il ne « tick » pas et n'est pas dans la `PlayerList` (impossible d'enregistrer son fichier) ; les tests de mort, tir ami, crédit de kill, protection, changement de dimension et plantage passeraient sans rien tester. **Colonies** : la « colonie de remplacement » d'`ImperialTradeTests` n'est pas inscrite dans `IColonyManager` ; elle est injectée par le résolveur `ArenaCamps` (3.7).
+- Pose de l'arène des Portes dans sa dimension ; quelques blocs témoins ; barrières absentes ; aucune Surbrillance dans le rapport ; volume vidé avant une seconde pose (aucune entité en double) ; apparitions valides (`/arene verifier`).
 - Entrée puis sortie : inventaire, armure, main gauche, Accessories, XP, effets identiques à l'octet près.
-- Plantages simulés : sauvegarde orpheline sans partie dans le joueur → jetée, rien de restitué ; partie dans le joueur + sauvegarde → restitution unique.
-- Mort dans l'arène : rien ne tombe, aucune Influence perdue, réapparition au point choisi, invulnérabilité qui saute au premier coup.
-- Tir ami : mêlée et flèche entre deux joueurs de même colonie (colonie de remplacement, voir `ImperialTradeTests`) → aucun dégât ; entre deux colonies alliées → dégâts.
-- Crédit du kill : victime poussée dans le vide 5 s après un coup → crédit ; 15 s après → personne.
-- Changement de dimension forcé → sortie complète.
-- Guichet : achat avec assez d'Influence (débit, kit donné), sans assez (refus, rien de débité).
+- **Grille 2×2 et curseur pleins** à l'entrée (sauvegardés et rendus) et pendant une sortie forcée (détruits, rien ne sort de l'arène).
+- Plantages simulés (une ligne de la table de réconciliation par test).
+- **Vraie mort forcée** dans l'arène (`kill` qui contourne l'annulation) : le numéro de partie survit au `Clone`, la sortie rend l'inventaire de survie.
+- **Colonie d'un joueur une fois dans l'arène** : la colonie de la session est bien la sienne (membre, pas simple accès), et `ColonyColors` garde sa couleur.
+- Mort dans l'arène : rien ne tombe, aucune Influence perdue, état « mort d'arène » (invisible, invulnérable, immobile, pas en Spectateur), réapparition au point choisi, protection qui saute au premier coup.
+- **Mort d'arène + changement de dimension** (téléportation vers un joueur de l'Overworld) : sortie complète et retour à la position de départ, pas chez la cible.
+- Tir ami : mêlée et flèche entre deux joueurs de même colonie → aucun dégât ; entre deux colonies alliées → dégâts.
+- **Sorts de zone** (Spell Engine) : entre deux colonies → dégâts ; contre un joueur sans colonie → dégâts ; soin de zone ennemi → ne soigne pas.
+- Crédit du kill : victime poussée dans le vide 5 s après un coup → crédit ; 15 s après → personne ; déconnexion 5 s après un coup → crédit.
+- Changement de dimension forcé → sortie complète, retour à la position de départ.
+- Déconnexion : sortie sans téléportation, reconnexion → position de retour.
+- **Gardes de dimension** : aucune apparition de monstre, feu qui ne se propage pas, explosion qui ne casse aucun bloc.
+- Guichet : achat avec assez d'Influence (débit, kit donné), **sans assez (refus, solde inchangé)** ; changement de kit hors protection refusé ; munitions conservées au changement.
 - Socles : ramassage, minuteur de retour ; munitions plafonnées.
-- Rage et Bouclier : attributs posés puis **tous retirés** à la fin, à la mort et à la sortie.
+- Rage et Bouclier : attributs posés puis **tous retirés** à la fin, à la mort et à la sortie ; **Rage dans un couloir de 2 blocs** : pas de dégât d'étouffement, taille plafonnée.
 - Batte : objet en main mis de côté et rendu ; casse après un coup ; casse à 30 s.
-- Renforts : 3 soldats, ne frappent pas la colonie du propriétaire, disparaissent à 30 s, kill crédité au tarif réduit.
+- Renforts : 3 soldats, ne frappent pas la colonie du propriétaire, disparaissent à 30 s, kill crédité au tarif réduit, aucune entrée dans le tableau des scores.
 - Largage : ouverture interrompue par un coup.
 
 **UiShot** : les 6 cibles de 6.1, aux 3 tailles, zéro ligne `!` dans `done.txt`.
 
 **En jeu, à la main** (avec un 2e joueur, Luca ou un compte de test) : ressenti du combat, son et annonces, contour des alliés, Rage (tremblement, transition), batte (arrêt sur image, éjection), largage, musique, et un **arrêt brutal du serveur pendant une partie** (fermer la fenêtre) suivi d'une reconnexion.
+
+**Attention dev / serveur** : en solo et en LAN, les blocs de commande gardés tournent toujours, quel que soit `enable-command-block` ; sur le serveur dédié de Luca, seulement si ce réglage est à `true`. Un piège qui marche en dev peut donc être inerte sur le serveur : à tester aussi avec `./gradlew runServer`.
 
 ---
 
@@ -588,7 +690,7 @@ Le point d'entrée des objectifs (`ArenaScore.objective`) et le champ `objectifs
 2. **Entrée dans l'arène** : pour l'instant `/arene rejoindre` et `/arene quitter`. Où les joueurs entrent-ils en jeu : un portail dans le bâtiment des portails de la cité impériale (ta vision : arène et donjons dans un seul bâtiment) ? Une touche ? Un PNJ ?
 3. **Paiement des kits** : acheté pour la session (jusqu'à la sortie de l'arène), à chaque vie, ou débloqué pour toujours ?
 4. **Montants d'Influence** par kill, série, shutdown, objectif : les valeurs de la section 8 sont des propositions.
-5. **Blocs de commande des arènes** (pièges du Piège, capteurs des Ténèbres, portails des Portes) : on les garde en attendant les lots 5-8 (il faut alors `enable-command-block=true` sur le serveur), ou on les retire tous et les gimmicks attendent leur version en Java ?
+5. **Blocs de commande des arènes** (pièges du Piège, capteurs des Ténèbres, portails des Portes) : on garde ceux de la liste de 3.3 en attendant les lots 5-8 (il faut alors `enable-command-block=true` sur le serveur de Luca), ou on les retire tous et les gimmicks attendent leur version en Java ?
 6. **Kits de mêlée** (voleur, guerrier) : ils n'ont pas de munition. Que donne un cristal à un guerrier : rien, un peu de vie, une charge de compétence ?
 7. **Penta kill** : la voix a « doublée », « triplée », « quadruplé » et « sextuplé », mais pas de quintuplé. On joue « sextuplé » pour un penta, du texte seul, ou tu enregistres la phrase ?
 8. **Changement de jour avec des joueurs dans l'arène** : sortie de tout le monde à minuit (avec 60 s d'avertissement), ou on les laisse finir leur session ?
@@ -596,4 +698,59 @@ Le point d'entrée des objectifs (`ArenaScore.objective`) et le champ `objectifs
 10. **Points de compétence de survie** (Skill Tree) : dans l'arène, ils restent actifs (un joueur avancé est plus fort), ou on les neutralise jusqu'au lot des kits avec arbre ?
 11. **Annonce de bienvenue par arène** : il y a des clips « forêt torturée », « brèche de cristal », « épreuve du solstice » : on les attribue à la Jungle, au Croissant et au Feu ?
 12. **Arènes fermées ou ouvertes** (socle doré ou largage) : la répartition proposée en 5.7 te va ?
-13. **L'annonceuse chez les autres joueurs** : les clips ne vont jamais dans le pack public, donc seuls ceux qui ont le dossier en local les entendront (toi). C'est bien voulu ?
+13. **L'annonceuse chez toi** : les clips ne vont jamais dans le pack public, donc seuls ceux qui lancent `annonceusePrivee` les entendent. Pour les entendre dans l'instance du launcher où tu joues vraiment, il faudra lancer la tâche avec `-Pcible=<dossier de l'instance>` : c'est bien voulu, ou tu veux que la tâche trouve l'instance toute seule ?
+14. **Anti-farm sans plafond** : les règles de 3.8 (multi-kill sur victimes distinctes, rien pour une même victime retuée avant 2 min, rien pour une victime inactive, rien entre deux comptes de la même adresse IP) te vont ? Faut-il aller jusqu'à **refuser** deux comptes de la même IP dans une même arène (au risque de bloquer deux joueurs d'une même maison) ?
+
+---
+
+## 13. Relecture : ce qui a changé
+
+Une relecture adversariale de la révision 1 a relevé 23 points. Retenus tels quels sauf mention.
+
+| Point | Verdict | Où c'est corrigé |
+|---|---|---|
+| `ImperialBank.colonyOf` lit la dimension du joueur et accepte `ACCESS_HUTS` ; `ColonyColors` efface la couleur en arène | retenu (vérifié dans le code) | 2, 3.7, T3 |
+| Mode Spectateur : téléportation vers n'importe quel joueur, toutes dimensions | retenu | 3.6 (état « mort d'arène » sans Spectateur), 3.5 (retour à la position de départ) |
+| Numéro de partie perdu au `Clone` → sauvegarde jetée | retenu | 3.5 (`PlayerPersisted`, états `en_attente`/`validee`/`rendue`), annulation de la mort dans T2 |
+| Grille 2×2, curseur, conteneur ouvert, Accessories à la sortie | retenu | 3.5 |
+| Farm d'Influence (même victime, compte AFK) | retenu, **nuancé** : pas de refus d'entrée par IP ni de condition « la victime a infligé des dégâts » (un débutant qui fuit serait un kill sans valeur) ; remplacés par l'inactivité et le gain nul entre comptes d'une même IP. La règle « moins de 2 colonies présentes » est **écartée** : un second compte sans colonie compte déjà comme un autre camp, elle n'arrêterait pas le farm | 3.8, question 14 |
+| Spell Engine : joueur sans équipe = FRIENDLY | retenu (vérifié dans `server.json5`) | 3.7 (équipe solo) |
+| Correctifs `semaine_*`, `piege_entites`, roue de Create, assèchement des Abysses | retenu ; l'assèchement est **nuancé** : l'eau venait de l'océan d'`Arene Semaine`, absent du vide ; `setKeepLiquids(false)` + vérification, volumes d'air seulement si besoin | 3.1, 3.3 |
+| Gamerules globales (monstres, feu, explosions, météo) | retenu | 3.2 |
+| `FakePlayer` inutilisable, colonie de remplacement invisible | retenu | 10 |
+| Déconnexion : réentrance, position de retour, `PlayerList.save` protégé | retenu | 3.5 |
+| HUD : effets vanilla en haut à droite, série sous les munitions, viseur Shoulder Surfing | retenu ; choix : fil des kills **sous** les effets (on garde les effets vanilla visibles, utiles en combat) | 6.1 |
+| Pose par-dessus l'ancienne, pièges qui abîment l'arène | retenu ; choix : vider puis reposer **à chaque ouverture** | 3.3 |
+| T2 livré sans annulation de la mort ; import à chaque série de GameTests | retenu | T2, `autoImport` |
+| `Influence.remove` ne refuse jamais | retenu | 2, 4.2 |
+| Changement de kit = plein gratuit | retenu | 4.2 |
+| Bannière bloc impossible en Aventure | retenu | 5.6 |
+| Rage dans les couloirs bas | retenu | 5.4 |
+| Annonceuse : instance du launcher, dossier absent d'un worktree | retenu | 6.2, question 13 |
+| Branche des musiques et `sounds.json` | **nuancé** : la branche ne supprime rien, elle **ajoute** 48 lignes en fin de fichier ; le risque de conflit est réel, on regroupe nos entrées en tête de fichier | 6.3, 6.4 |
+| Surbrillance des Ténèbres, liste de ce qu'on garde, dev ≠ serveur | retenu | 3.3, 10 |
+| Socle d'exemple sur un portail, identifiants Wizards faux, arènes partielles ouvertes | retenu (identifiants relevés dans le jar) | 3.9, 7.1, 7.2 |
+| Déconnexion pour échapper au kill | retenu | 3.5, 3.8 |
+| Soldats dans une équipe → entrées orphelines | retenu | 5.6 |
+| Armes de kit qui s'usent | retenu | 4.3 |
+
+---
+
+## Tâches d'implémentation (lots 1 à 4)
+
+Ordre conseillé : T1 → T2 → T3 → T4 → T5, puis T6 à T12. T2 est la tâche la plus sensible : elle ne se livre pas sans l'annulation de la mort.
+
+| Id | Lot | Tâche | Zone à risque |
+|---|---|---|---|
+| T1 | 1 | Dimensions, biomes, gardes de dimension, données d'arène, import (vider puis reposer à chaque ouverture), rotation | oui (dimensions, mixin du feu) |
+| T2 | 1 | Sessions, sauvegarde à états, entrée/sortie, colonie d'arène, **annulation de la mort** | oui (inventaire, Accessories) |
+| T3 | 1 | État « mort d'arène », réapparition au choix, équipes par camp, contour, crédit du kill | oui (Spell Engine, mixin client) |
+| T4 | 1 | Score, séries, anti-farm, gains d'Influence | non |
+| T5 | 4 | HUD PvP de base | non |
+| T6 | 4 | Annonceuse privée, foule, musique de l'arène | non |
+| T7 | 2 | Guichetier et kits en données | oui (pile RPG, Accessories) |
+| T8 | 3 | Socles, cristaux de munitions, petits bonus | oui (runes Spell Engine) |
+| T9 | 3 | Rage, Bouclier, socle doré | non |
+| T10 | 3 | Batte de baseball | non |
+| T11 | 3 | Bannière de renforts et soldats d'arène | oui (entités GeckoLib) |
+| T12 | 3 | Largages de coffres | non |
