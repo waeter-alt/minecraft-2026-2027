@@ -129,7 +129,31 @@ def bond_et_grappin(monde, depart, ancre, ancres, lacet=0, tangage=-90, a_partir
     return None
 
 
-def _evenements(infos, grappin, cape):
+def envol(monde, infos, depart, vitesse=0.2):
+    """Le premier envol : la paravoile ouverte au bord du Balcon 3 (`depart` : pieds), cap sur la plateforme 11 en contournant le tronc,
+    puis un piqué au-dessus d'elle. Rend (fin, pieds a l'arrivee, ticks, plus haut)."""
+    arrivee = infos["plateformes"]["etage2"]
+    x0, x1, z0, z1 = arrivee["boite"]
+    cible = ((x0 + x1 + 1) / 2, (z0 + z1 + 1) / 2)
+    sol = arrivee["y"] + 1
+    # le tronc fait 3 de rayon et ses racines (contreforts du troisieme courant) barrent le cote sud : on passe a 6 du centre, au nord
+    etat = {"detour": (TRONC[0] - 0.5, TRONC[1] - 6.0) if depart[0] < -3 and cible[0] > 3 else None}
+
+    def pilote(t, p, monte):
+        if etat["detour"] and math.hypot(p[0] - etat["detour"][0], p[2] - etat["detour"][1]) < 1.5:
+            etat["detour"] = None
+        if p[1] > sol + 0.2 and _sur(arrivee, p, -1.0):
+            return sv.lacet_vers(p, cible), 45.0, -1
+        return sv.lacet_vers(p, etat["detour"] or cible), 0.0, 1
+
+    a = math.radians(sv.lacet_vers(depart, etat["detour"] or cible))
+    fin, trace = sv.vol(monde, depart, (-math.sin(a) * vitesse, -0.1, math.cos(a) * vitesse), pilote)
+    arrive = trace[-1][1]
+    ok = fin == "pose" and abs(arrive[1] - sol) < 0.01 and _sur(arrivee, arrive, 0.3)
+    return ("pose" if ok else "rate" if fin == "pose" else fin), tuple(round(v, 2) for v in arrive), len(trace), max(p[1] for _, p, _ in trace)
+
+
+def _evenements(infos, grappin, cape, paravoile=False):
     """Ce qui ouvre un passage, dans l'ordre ou le jeu le permet : [(nom, condition(t, vus), cases ouvertes)]. La condition rend vrai quand
     ce que le joueur a deja atteint suffit a declencher le mecanisme."""
     liste = []
@@ -164,10 +188,28 @@ def _evenements(infos, grappin, cape):
                 return [tuple(math.floor(v + (0.01 if i == 1 else 0)) for i, v in enumerate(essai[0]))] if essai else []
 
             liste.append(("le bond de la cape", dans_la_cheminee, set(), arrivee))
+    e3 = infos.get("etage3")
+    if e3:                                                         # la cle du Nid ouvre la porte du Carillon ; l'Aire se vainc ; la paravoile
+        cle = tuple(v + 0.5 for v in infos["etage2"]["carillon"]["coffre"])
+        liste.append(("la porte du Nid", lambda t, vus: any(_proche(a, cle, MAIN, 1.62) for a in vus), set(e3["porte_nid"]["cases"])))
+        cx, cz = e3["aire"]["centre"]
+        r = e3["aire"]["rayon"] - 3
+        y_aire = infos["plateformes"]["aire"]["y"] + 1
+        liste.append(("la herse de l'Aire", lambda t, vus: any(a[1] == y_aire and (a[0] - cx) ** 2 + (a[2] - cz) ** 2 < r * r for a in vus),
+                      set(e3["aire"]["sortie"])))
+        if paravoile:
+            coffre_du_nid = tuple(v + 0.5 for v in e3["sanctuaire"]["coffre"])
+            bord = (-10.0, y_aire + 0.5, 0.5)                      # au bord du Balcon 3, en l'air : la paravoile s'ouvre a l'envol
+
+            def atterrissage(t):
+                fin, arrive, _, _ = envol(t.monde, infos, bord)
+                return [tuple(math.floor(v + (0.01 if i == 1 else 0)) for i, v in enumerate(arrive))] if fin == "pose" else []
+
+            liste.append(("l'envol", lambda t, vus: any(_proche(a, coffre_du_nid, MAIN, 1.62) for a in vus), set(), atterrissage))
     return liste
 
 
-def atteindre(blocs, infos, grappin=True, cape=True, depart=None, evenements=True):
+def atteindre(blocs, infos, grappin=True, cape=True, depart=None, evenements=True, paravoile=False):
     """Les cases (pieds) atteintes depuis `depart` (l'arrivee par defaut). `evenements` : les mecanismes qu'un joueur peut declencher
     (grille de la galerie, grille de l'escalier par les deux roues, grille du couloir par l'anneau) s'ouvrent quand ils sont a portee ;
     `evenements` peut aussi etre la liste des noms de ceux que l'on veut."""
@@ -175,7 +217,7 @@ def atteindre(blocs, infos, grappin=True, cape=True, depart=None, evenements=Tru
     fond = -26
     depart = tuple(math.floor(v) for v in (depart or infos["arrivee"][:3]))
     ancres = [tuple(a) for a in infos.get("ancres", [infos["ancre"]])]
-    attente = [e for e in _evenements(infos, grappin, cape) if evenements is True or (evenements and e[0] in evenements)]
+    attente = [e for e in _evenements(infos, grappin, cape, paravoile) if evenements is True or (evenements and e[0] in evenements)]
     vu, file_ = {depart}, deque([depart])
     while file_:
         c = file_.popleft()

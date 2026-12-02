@@ -237,7 +237,7 @@ class TestGalerieEtCarillon(unittest.TestCase):
         self.assertEqual(nom(coffre), "minecraft:chest")
         self.assertEqual(nom((ax0 + 1, 60, coffre[2])) not in VIDES, True)
         tout = verif.atteindre(BLOCS, INFOS, grappin=True, cape=True)
-        self.assertFalse([c for c in tout if ax0 <= c[0] <= ax1 and az0 <= c[2] <= az1 and c[1] >= 61][:3])
+        self.assertFalse([c for c in tout if ax0 <= c[0] <= ax1 and az0 <= c[2] <= az1 and 61 <= c[1] <= 65][:3])         # (le toit est a 67)
 
 
 class TestParcoursDeLEtage2(unittest.TestCase):

@@ -278,7 +278,7 @@ class TestObjectifEtKit(unittest.TestCase):
 
     def test_aucun_raccourci_d_essai(self):
         self.assertFalse([n for n in F if n.startswith("souffles_va_") or n == "souffles_panneaux"])
-        self.assertEqual(sorted(PARTS), ["souffles_etage1", "souffles_etage2", "souffles_nuages", "souffles_pied", "souffles_puits"])
+        self.assertEqual(sorted(PARTS), ["souffles_etage1", "souffles_etage2", "souffles_etage3", "souffles_nuages", "souffles_pied", "souffles_puits"])
         poses = {b[0] for b in BLOCS.values()}
         self.assertNotIn("minecraft:stone_button", poses)
         self.assertNotIn("minecraft:oak_sign", poses)
