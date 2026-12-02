@@ -91,6 +91,21 @@ class MurailleVueTest
         coupe(east, dir, "coupe-est-b", true, new int[] {-80, -62, -55, -48}, 232, 258, 14);
     }
 
+    /** The joint of the V wall and the palace wall (west), both faces, to see what hangs on them. */
+    @Test
+    void jonctionMurPalais()
+    {
+        final File dir = CiteShots.folder("murailles");
+        final MemoryCanvas all = new MemoryCanvas();
+        for (int i = 6; i < 10; i++)
+        {
+            build("courtine_" + i).forEach(all::set);
+        }
+        build("tours").forEach(all::set);
+        vue(all, dir, "jonction-ouest", -95, -150, -25, -90, 12, 0, 1, 2, 3);
+        vue(all, dir, "mur-palais-ouest", -150, -170, -50, -120, 8, 0, 3);
+    }
+
     @Test
     void vues()
     {

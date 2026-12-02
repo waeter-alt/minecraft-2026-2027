@@ -73,6 +73,10 @@ public final class Courtines
         {
             turrets(c, r, w, features, keep);
         }
+        else
+        {
+            Habillage.dress(c, r, w, keep);
+        }
     }
 
     // ---------------------------------------------------------------------------------------------------------------

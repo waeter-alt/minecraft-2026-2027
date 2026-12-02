@@ -3,6 +3,7 @@ package fr.kodistan.interregne.cite.palais;
 import com.google.gson.JsonElement;
 import fr.kodistan.interregne.cite.CitePlan;
 import fr.kodistan.interregne.cite.CitePlan.Element;
+import fr.kodistan.interregne.cite.CitePlan.Geo;
 import fr.kodistan.interregne.cite.CitePlan.Shape;
 import fr.kodistan.interregne.cite.build.Brush;
 import fr.kodistan.interregne.cite.build.CiteStructure;
@@ -251,16 +252,7 @@ final class Jardins implements CiteStructure
             x.p.set(lx, x.g, lz, (px + pz) % 7 == 0 ? Pen.QUARTZ.get() : Pen.PAVE_PLACE.get());
             return;
         }
-        x.p.set(lx, x.g, lz, Blocks.GRASS_BLOCK.defaultBlockState());
-        final double n = x.noise(lx, 14, lz);
-        if (n < 0.1)
-        {
-            x.p.set(lx, x.g + 1, lz, Brush.flower(x.seed, px, 14, pz));
-        }
-        else if (n < 0.14)
-        {
-            x.p.set(lx, x.g + 1, lz, Blocks.SHORT_GRASS.defaultBlockState());
-        }
+        massif(x, lx, lz);
     }
 
     private static void solFeatures(final Ctx x)
@@ -284,6 +276,151 @@ final class Jardins implements CiteStructure
                 {
                     Decor.hedge(x.p, lx, x.g, lz, 1);
                 }
+            }
+        }
+        groves(x, true);
+    }
+
+    // ───────────────────────────────────────────────── organic massifs
+
+    /** Smooth value noise in [0, 1) over plan coordinates, one lattice cell every {@code cell} blocks. */
+    private static double blob(final Ctx x, final int px, final int pz, final double cell, final int salt)
+    {
+        final double fx = px / cell;
+        final double fz = pz / cell;
+        final int i = (int) Math.floor(fx);
+        final int j = (int) Math.floor(fz);
+        final double u = Geo.smooth(fx - i);
+        final double v = Geo.smooth(fz - j);
+        final double a = Brush.noise(x.seed + salt, i, 0, j);
+        final double b = Brush.noise(x.seed + salt, i + 1, 0, j);
+        final double c = Brush.noise(x.seed + salt, i, 0, j + 1);
+        final double d = Brush.noise(x.seed + salt, i + 1, 0, j + 1);
+        final double top = a + (b - a) * u;
+        final double bottom = c + (d - c) * u;
+        return top + (bottom - top) * v;
+    }
+
+    private static final Block[][] FAMILIES = {{Blocks.POPPY, Blocks.RED_TULIP, Blocks.ORANGE_TULIP}, {Blocks.CORNFLOWER, Blocks.ALLIUM, Blocks.AZURE_BLUET},
+      {Blocks.PINK_TULIP, Blocks.WHITE_TULIP, Blocks.AZURE_BLUET}, {Blocks.DANDELION, Blocks.ORANGE_TULIP, Blocks.OXEYE_DAISY}};
+    private static final Block[] TALL = {Blocks.ROSE_BUSH, Blocks.PEONY, Blocks.LILAC};
+
+    /**
+     * Lawn that was neither a formal bed nor a walk: islands of flowers in rounded blobs, rising from a low edge to a core of
+     * tall roses and peonies and flowering shrubs, each island in its own colours, and gravel walks that wind between them
+     * along the contour of a slow noise, so that nothing here lines up with the strict beds beside it.
+     */
+    private static void massif(final Ctx x, final int lx, final int lz)
+    {
+        final int px = x.px(lx, lz);
+        final int pz = x.pz(lx, lz);
+        final double f = blob(x, px, pz, 10, 41);
+        final double ribbon = Math.abs(blob(x, px + 40, pz, 17, 43) - 0.5);
+        x.p.set(lx, x.g, lz, Blocks.GRASS_BLOCK.defaultBlockState());
+        if (f > 0.56)
+        {
+            final double t = (f - 0.56) / 0.44;
+            final Block[] family = FAMILIES[(int) (Brush.noise(x.seed + 7, Math.floorDiv(px, 12), 0, Math.floorDiv(pz, 12)) * FAMILIES.length)];
+            final double n = x.noise(lx, 3, lz);
+            if (t > 0.62)
+            {
+                x.p.set(lx, x.g, lz, Blocks.MOSS_BLOCK.defaultBlockState());
+                if (n < 0.34)
+                {
+                    Decor.tall(x.p, lx, x.g, lz, TALL[(int) (blob(x, px, pz, 5, 47) * TALL.length) % TALL.length]);
+                }
+                else if (n < 0.5)
+                {
+                    x.p.set(lx, x.g + 1, lz, (n < 0.42 ? Blocks.FLOWERING_AZALEA : Blocks.AZALEA).defaultBlockState());
+                }
+                else
+                {
+                    x.p.set(lx, x.g + 1, lz, family[(int) (n * 7) % family.length].defaultBlockState());
+                }
+            }
+            else if (t > 0.22)
+            {
+                if (n < 0.82)
+                {
+                    x.p.set(lx, x.g + 1, lz, family[(int) (n * 11) % family.length].defaultBlockState());
+                }
+            }
+            else if (n < 0.45)
+            {
+                x.p.set(lx, x.g + 1, lz, n < 0.3 ? Brush.flower(x.seed, px, 13, pz) : Blocks.SHORT_GRASS.defaultBlockState());
+            }
+        }
+        else if (ribbon < 0.028)
+        {
+            path(x, lx, lz);
+        }
+        else
+        {
+            final double n = x.noise(lx, 14, lz);
+            if (n < 0.07)
+            {
+                x.p.set(lx, x.g + 1, lz, Brush.flower(x.seed, px, 14, pz));
+            }
+            else if (n < 0.13)
+            {
+                x.p.set(lx, x.g + 1, lz, Blocks.SHORT_GRASS.defaultBlockState());
+            }
+        }
+    }
+
+    /** Whether a column is bare lawn or low planting: a grass (or moss) block with at most a small plant above. */
+    private static boolean lawn(final Ctx x, final int lx, final int lz)
+    {
+        if (!x.ok(lx, lz) || x.rim(lx, lz))
+        {
+            return false;
+        }
+        final Block ground = x.p.c.get(lx, x.g, lz).getBlock();
+        final Block above = x.p.c.get(lx, x.g + 1, lz).getBlock();
+        return (ground == Blocks.GRASS_BLOCK || ground == Blocks.MOSS_BLOCK) && (above == Blocks.AIR || above instanceof net.minecraft.world.level.block.FlowerBlock
+                                                                                   || above == Blocks.SHORT_GRASS);
+    }
+
+    /**
+     * Small groves of flowering trees where the lawn is wide enough: a loose group in each patch of a slow noise, never on a
+     * bed, a walk or the palace's own paving.
+     */
+    private static void groves(final Ctx x, final boolean skipPalaceWalk)
+    {
+        for (int lz = 3; lz < x.d - 3; lz += 4)
+        {
+            for (int lx = 3; lx < x.w - 3; lx += 4)
+            {
+                final int px = x.px(lx, lz);
+                final int pz = x.pz(lx, lz);
+                if (skipPalaceWalk && px >= -56 && px <= 55 && pz >= -256 && pz <= -186)
+                {
+                    continue;
+                }
+                if (blob(x, px, pz, 22, 53) < 0.68 || x.noise(lx, 19, lz) > 0.34)
+                {
+                    continue;
+                }
+                boolean wide = true;
+                for (int dx = -2; dx <= 2 && wide; dx++)
+                {
+                    for (int dz = -2; dz <= 2 && wide; dz++)
+                    {
+                        wide = lawn(x, lx + dx, lz + dz);
+                    }
+                }
+                if (!wide)
+                {
+                    continue;
+                }
+                for (int dx = -2; dx <= 2; dx++)
+                {
+                    for (int dz = -2; dz <= 2; dz++)
+                    {
+                        x.p.air(lx + dx, x.g + 1, lz + dz, lx + dx, x.g + 1, lz + dz);
+                    }
+                }
+                Decor.tree(x.p, x.seed, lx, x.g, lz, x.noise(lx, 23, lz) < 0.6 ? Decor.Tree.CERISIER : Decor.Tree.POMMIER);
             }
         }
     }
@@ -390,12 +527,8 @@ final class Jardins implements CiteStructure
         final int by = v / 23;
         if (!fullBed(x, lx, lz))
         {
-            // A bed cut by the canal: plain lawn with a scatter of flowers
-            x.p.set(lx, x.g, lz, Blocks.GRASS_BLOCK.defaultBlockState());
-            if (x.noise(lx, 12, lz) < 0.3)
-            {
-                x.p.set(lx, x.g + 1, lz, Brush.flower(x.seed, x.px(lx, lz), 12, x.pz(lx, lz)));
-            }
+            // A bed cut by the canal: not a formal bed but a natural border of massifs and winding paths
+            massif(x, lx, lz);
             return;
         }
         final Block[] pair = FLOWER_PAIRS[Math.floorMod(bx * 3 + by * 2 + (x.px(lx, lz) < 0 ? 0 : 1), FLOWER_PAIRS.length)];
@@ -421,6 +554,7 @@ final class Jardins implements CiteStructure
 
     private static void parterreFeatures(final Ctx x)
     {
+        groves(x, false);
         for (int lz = 0; lz < x.d; lz++)
         {
             for (int lx = 0; lx < x.w; lx++)

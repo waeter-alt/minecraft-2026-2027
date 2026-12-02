@@ -34,7 +34,7 @@ class CoinsVueTest
     private static final int WORLD_Y = 102;
 
     private static final java.util.Set<String> STRUCTURES = java.util.Set.of("jardin_francais", "verger", "bassin_nenuphars", "grand_arbre_lanternes", "tonnelle_fleurie",
-      "belvedere", "statue_empereur", "kiosque_musique", "puits_place", "cour_linge", "pigeonnier", "sud_arbre_violet", "sud_puits_voeux");
+      "belvedere", "statue_empereur", "cimetiere_du_clocher", "kiosque_musique", "puits_place", "cour_linge", "pigeonnier", "sud_arbre_violet", "sud_puits_voeux");
 
     /** The mage's tree stands in the void against the south-east wall, on the plot of the "boutiques" site: left out of both checks. */
     private static final String EXEMPT = "arbre_du_mage";

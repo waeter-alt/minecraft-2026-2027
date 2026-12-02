@@ -210,6 +210,8 @@ class CiteStructuresTest
         }
         CiteShots.write(picture(top, rgb, 0, 0, w, h, 1), new File(CiteShots.folder(""), "ville.png"));
         CiteShots.write(picture(top, rgb, -170 - x0, -90 - z0, 340, 260, 3), new File(CiteShots.folder(""), "ville-centre.png"));
+        CiteShots.write(picture(top, rgb, -250 - x0, -285 - z0, 240, 250, 4), new File(CiteShots.folder(""), "ville-palais-eglise.png"));
+        CiteShots.write(picture(top, rgb, -80 - x0, -130 - z0, 75, 105, 9), new File(CiteShots.folder(""), "ville-eglise.png"));
     }
 
     private static BufferedImage picture(final int[][] top, final int[][] rgb, final int i0, final int k0, final int w, final int h, final int scale)

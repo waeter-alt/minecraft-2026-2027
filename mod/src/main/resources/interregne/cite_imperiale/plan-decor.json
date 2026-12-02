@@ -60,6 +60,35 @@
       "structure": "puits_place",
       "entree": "sud",
       "coin": true
+    },
+    {
+      "id": "parvis_de_l_eglise",
+      "name": "Parvis de l'église et marché aux fleurs",
+      "kind": "parcelle",
+      "y": 84,
+      "rect": [
+        -49,
+        -56,
+        -18,
+        -47
+      ],
+      "structure": "parvis_eglise",
+      "entree": "sud"
+    },
+    {
+      "id": "cimetiere_du_clocher",
+      "name": "Cimetière du clocher",
+      "kind": "parcelle",
+      "y": 84,
+      "rect": [
+        -57,
+        -76,
+        -48,
+        -67
+      ],
+      "structure": "cimetiere_du_clocher",
+      "entree": "sud",
+      "coin": true
     }
   ]
 }

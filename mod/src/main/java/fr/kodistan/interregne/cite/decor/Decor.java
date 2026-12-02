@@ -30,6 +30,8 @@ public final class Decor
         r.structure(Ouvrages.Kiosque.ID, CiteRegistry.DECOR, new Ouvrages.Kiosque());
         r.structure(Ouvrages.Puits.ID, CiteRegistry.DECOR, new Ouvrages.Puits());
         r.structure(Ouvrages.Cour.ID, CiteRegistry.DECOR, new Ouvrages.Cour());
+        r.structure(Abords.Parvis.ID, CiteRegistry.DECOR, new Abords.Parvis());
+        r.structure(Abords.Cimetiere.ID, CiteRegistry.DECOR, new Abords.Cimetiere());
         r.structure(Ouvrages.Pigeonnier.ID, CiteRegistry.DECOR, new Ouvrages.Pigeonnier());
     }
 }
