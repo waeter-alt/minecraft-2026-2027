@@ -2,7 +2,7 @@
 
 Ce document dit comment la musique du jeu est branchée, comment ajouter un morceau, et ce qui reste à vérifier en jeu. Le code est dans `mod/src/main/java/fr/kodistan/interregne/music/` (logique pure et serveur) et `client/music/` (lecture).
 
-> **État (2026-12-02)** : la mécanique est complète et testée par JUnit. Thème de la cité publié. La pool **colonie est abandonnée** (décision de Duncan) : plus aucun morceau dedans, donc une colonie joue la musique de Minecraft comme partout ailleurs. La pool **arène** a ses 6 morceaux publiés, mais le code ne sait pas encore la jouer (il faut d'abord décider comment une arène est délimitée en jeu). **La lecture réelle n'a pas été vérifiée en jeu** (voir la liste à la fin).
+> **État (2026-12-02)** : la mécanique est complète et testée par JUnit. Thème de la cité publié. La pool **colonie est abandonnée** (décision de Duncan) : plus aucun morceau dedans, donc une colonie joue la musique de Minecraft comme partout ailleurs. La pool **arène** a ses 6 morceaux publiés, mais le code ne sait pas encore la jouer. Décision de Duncan : les arènes seront dans des **dimensions à part** (la musique jouera dans toute la dimension, sans zone à régler) ; le branchement est à faire plus tard. **La lecture réelle n'a pas été vérifiée en jeu** (voir la liste à la fin).
 
 ## Qui décide de la musique
 
