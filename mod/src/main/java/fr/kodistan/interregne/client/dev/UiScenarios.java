@@ -176,6 +176,13 @@ public final class UiScenarios
                 }
                 case "portails" -> targets.add(new Target("portails", () -> fr.kodistan.interregne.client.cite.PortalScreen.openForUiShot()));
                 case "tableau" -> targets.add(new Target("tableau", () -> fr.kodistan.interregne.client.cite.GroupBoardScreen.openForUiShot()));
+                case "services" -> {
+                    // The auction house (buy and sell tabs), the forge and the stables with fake lines
+                    for (final String state : new String[] {"hdv-achat", "hdv-vente", "forge", "ecuries"})
+                    {
+                        targets.add(new Target("services-" + state, () -> fr.kodistan.interregne.client.cite.ServiceScreen.openForUiShot(state)));
+                    }
+                }
                 case "catalogue" -> catalogue(targets, arg);
                 case "style" -> targets.add(new Target("style", 60, () -> {
                     final BlockPos pos = Minecraft.getInstance().player.blockPosition();
