@@ -17,6 +17,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import monde_atelier  # noqa: E402
+import souffles_etage1  # noqa: E402
 import souffles_logique  # noqa: E402
 import souffles_pied  # noqa: E402
 import souffles_puits as puits  # noqa: E402
@@ -27,8 +28,8 @@ RACINE = Path(__file__).resolve().parent.parent
 SAVES = RACINE.parent / "mod/run/client/saves"
 NOM_MONDE = "Tour des Souffles"
 ORIGINE = (0, 190, 0)                       # monde = gabarit + ORIGINE : les nuages du jeu (y 192) passent sous le bassin
-BORNES = ((-64, -26, -64), (80, 122, 80))   # l'emprise videe avant chaque pose (gabarit)
-STRUCTURES = ("souffles_puits", "souffles_pied", "souffles_nuages")
+BORNES = ((-64, -26, -84), (80, 122, 80))   # l'emprise videe avant chaque pose (gabarit)
+STRUCTURES = ("souffles_puits", "souffles_pied", "souffles_etage1", "souffles_nuages")
 # les eaux sous le seuil de chute, vues de dessus (x0, z0, x1, z1) : le bassin en trois boites, le pertuis et le bassin de la poterne,
 # les deux fosses des soufflets ; le rattrapage les epargne
 BASSIN = ((-17, -8, 17, 8), (-8, -17, 8, 17), (-12, -12, 12, 12), (-14, -10, 14, 10), (-10, -14, 10, 14), (-3, 15, 3, 35),
@@ -49,8 +50,9 @@ def construire():
     """({structure: {(x, y, z): etat}}, infos) en coordonnees du gabarit."""
     blocs, infos = puits.construire()
     pied, nuages = souffles_pied.construire(blocs, infos)
+    etage1 = souffles_etage1.construire(pied, infos)
     infos.update(bassin=BASSIN, chute=CHUTE)
-    parts = {"souffles_puits": blocs, "souffles_pied": pied, "souffles_nuages": nuages}
+    parts = {"souffles_puits": blocs, "souffles_pied": pied, "souffles_etage1": etage1, "souffles_nuages": nuages}
     # les points ou l'on arrive restent degages : on y ote les plantes
     for x, y, z, _ in [infos["arrivee"]] + [p["perche"] for p in infos["plateformes"].values()]:
         for part in parts.values():
@@ -112,6 +114,9 @@ def ecrire(save, parts, infos, exports=RACINE / "exports"):
     textes = fonctions(parts, infos)
     for nom, texte in textes.items():
         (fn / f"{nom}.mcfunction").write_text(texte, encoding="utf-8")
+    perte = dp / "data/minecraft/loot_table/entities/breeze.json"            # la Brise de la salle des Deux Souffles ne laisse aucune tige
+    perte.parent.mkdir(parents=True, exist_ok=True)
+    perte.write_text(json.dumps({"type": "minecraft:entity", "pools": []}, indent=2), encoding="utf-8")
     for etiquette, valeur in (("tick", "atelier:souffles_tick"), ("load", "atelier:souffles_charger")):
         chemin = dp / f"data/minecraft/tags/function/{etiquette}.json"
         chemin.parent.mkdir(parents=True, exist_ok=True)

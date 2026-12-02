@@ -70,6 +70,7 @@ class TestParcours(unittest.TestCase):
         cls.tout = verif.atteindre(BLOCS, INFOS, grappin=True, cape=True)
         cls.sans_grappin = verif.atteindre(BLOCS, INFOS, grappin=False, cape=True)
         cls.sans_cape = verif.atteindre(BLOCS, INFOS, grappin=True, cape=False)
+        cls.avant_les_roues = verif.atteindre(BLOCS, INFOS, grappin=True, cape=True, evenements=("la grille de la galerie",))
 
     def test_avec_le_grappin_et_la_cape_on_va_du_parvis_aux_soufflets(self):
         for etape in ("parvis", "poterne", "puits", "soufflets"):
@@ -82,9 +83,9 @@ class TestParcours(unittest.TestCase):
         for coffre in INFOS["coffres"]:
             self.assertTrue(pres(self.tout, coffre, MARGE_MAIN), coffre)
 
-    def test_ni_les_balcons_ni_la_corniche_haute_ni_l_escalier(self):
-        self.assertFalse([c for c in self.tout if c[1] >= 30][:8])
-        self.assertFalse([c for c in self.tout if dans(c, ESCALIER) or dans(c, GALERIE_HAUTE)][:8])
+    def test_avant_les_deux_roues_ni_les_balcons_ni_la_corniche_haute_ni_l_escalier(self):
+        self.assertFalse([c for c in self.avant_les_roues if c[1] >= 30][:8])
+        self.assertFalse([c for c in self.avant_les_roues if dans(c, ESCALIER) or dans(c, GALERIE_HAUTE)][:8])
 
     def test_sans_le_grappin_on_reste_sur_le_parvis(self):
         ailleurs = [c for c in self.sans_grappin if c[2] < 50]
@@ -134,8 +135,8 @@ class TestParcours(unittest.TestCase):
 
 
 class TestGrappin(unittest.TestCase):
-    def test_un_seul_ancrage_celui_de_la_poterne(self):
-        self.assertEqual([p for p, b in BLOCS.items() if b[0] == "donjon:ancrage"], [INFOS["ancre"]])
+    def test_au_rez_de_chaussee_un_seul_ancrage_celui_de_la_poterne(self):
+        self.assertEqual([p for p, b in BLOCS.items() if b[0] == "donjon:ancrage" and p[1] < 36], [INFOS["ancre"]])
 
     def tir(self, pieds):
         cible = tuple(v + 0.5 for v in INFOS["ancre"])
@@ -259,9 +260,9 @@ class TestSoufflets(unittest.TestCase):
 
 
 class TestObjectifEtKit(unittest.TestCase):
-    def test_trois_objectifs_hors_cinematique(self):
+    def test_objectifs_hors_cinematique(self):
         textes = re.findall(r'title @a\[tag=!cine\] actionbar \{"text":"([^"]+)"', F["souffles_objectif"])
-        self.assertEqual(textes, ["Entre dans la Tour endormie", "Rends son souffle à la Tour", "L'escalier est ouvert : la suite arrive"])
+        self.assertEqual(textes[:3], ["Entre dans la Tour endormie", "Rends son souffle à la Tour", "L'escalier est ouvert"])
         self.assertIn("function atelier:souffles_objectif", F["souffles_tick"])
         self.assertIn("scoreboard players set #etape souffles 1", F["souffles_puits_atteint"])
 
@@ -276,7 +277,7 @@ class TestObjectifEtKit(unittest.TestCase):
 
     def test_aucun_raccourci_d_essai(self):
         self.assertFalse([n for n in F if n.startswith("souffles_va_") or n == "souffles_panneaux"])
-        self.assertEqual(sorted(PARTS), ["souffles_nuages", "souffles_pied", "souffles_puits"])
+        self.assertEqual(sorted(PARTS), ["souffles_etage1", "souffles_nuages", "souffles_pied", "souffles_puits"])
         poses = {b[0] for b in BLOCS.values()}
         self.assertNotIn("minecraft:stone_button", poses)
         self.assertNotIn("minecraft:oak_sign", poses)
@@ -284,9 +285,9 @@ class TestObjectifEtKit(unittest.TestCase):
 
 
 class TestCinematiques(unittest.TestCase):
-    SCENES = ("parvis", "puits", "soufflets", "escalier")
+    SCENES = ("parvis", "puits", "soufflets", "escalier", "galerie", "rotors")
 
-    def test_les_quatre_scenes_existent(self):
+    def test_les_six_scenes_existent(self):
         for s in self.SCENES:
             self.assertIn(f"souffles_cine_debut_{s}", F)
             self.assertIn(f"souffles_cine_{s}", F)
@@ -670,8 +671,13 @@ class TestRetouches(unittest.TestCase):
 
     def test_la_pose_ne_compte_pas_comme_une_case_du_jeu(self):
         """Le grand effacement avant la pose ne doit pas faire de toute l'emprise une zone ou l'on ne cherche plus rien."""
-        self.assertLess(len(capture.cases_dynamiques(F)), 4000)
-        self.assertIn(INFOS["pont"]["baisse"][0], capture.cases_dynamiques(F))
+        dynamiques = capture.cases_dynamiques(F)
+        self.assertLess(len(dynamiques), 9000)                                   # les courants de travers (version 2) en font ~3 500 de plus
+        self.assertIn(INFOS["pont"]["baisse"][0], dynamiques)
+        e = INFOS["etage1"]                                                      # ce que les joueurs tournent, tirent ou ouvrent n'est pas une retouche
+        for p in (*e["rotors"]["deflecteurs"], *e["rotors"]["rotors"], e["rotors"]["levier"], e["rotors"]["coffre"], e["anneau"]["pos"],
+                  *e["anneau"]["grille"], *e["galerie"]["leviers"]):
+            self.assertIn(tuple(p), dynamiques, p)
 
     def test_l_herbe_qui_meurt_sous_un_bloc_n_est_pas_une_retouche(self):
         """Vu sur le monde d'essai : le jeu change seul l'herbe couverte en terre (et l'inverse)."""

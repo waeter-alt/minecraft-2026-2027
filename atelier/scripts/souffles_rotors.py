@@ -18,8 +18,9 @@ MURS = [(6, 1), (2, 5), (8, 3), (1, 1), (1, 5)]
 DEPART = ("d", "g", "b", "h", "h")                                # le reglage de depart : il ne gagne pas
 
 
-def souffle(orient):
-    """Les cases que traverse le souffle, pour les orientations `orient` des cinq deflecteurs (dans l'ordre A a E)."""
+def souffle_dirige(orient):
+    """Les cases que traverse le souffle, chacune avec le sens dans lequel il la quitte, pour les orientations `orient` des cinq
+    deflecteurs (dans l'ordre A a E)."""
     (x, y), d = SOURCE
     chemin, vus = [], set()
     while 0 <= x < TAILLE[0] and 0 <= y < TAILLE[1] and (x, y) not in MURS:
@@ -28,9 +29,14 @@ def souffle(orient):
         if (x, y, d) in vus:
             break
         vus.add((x, y, d))
-        chemin.append((x, y))
+        chemin.append(((x, y), d))
         x, y = x + DIRS[d][0], y + DIRS[d][1]
     return chemin
+
+
+def souffle(orient):
+    """Les cases que traverse le souffle, pour les orientations `orient` des cinq deflecteurs (dans l'ordre A a E)."""
+    return [case for case, _ in souffle_dirige(orient)]
 
 
 def tous_tournent(orient):

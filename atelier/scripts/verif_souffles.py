@@ -30,6 +30,7 @@ class _Terrain:
         self.eau = {p for p, (n, props) in blocs.items() if n == "minecraft:water" or dict(props).get("waterlogged") == "true"}
         self.pertuis = {p for p, (n, _) in blocs.items() if n == "donjon:courant_pertuis"}
         self.ouverts = set()                                     # les cases d'une grille ouverte
+        self.dalles_basses = {p for p, (n, props) in blocs.items() if n.endswith("_slab") and dict(props).get("type") == "bottom"}
 
     def plein(self, c):
         return c in self.monde.solides and c not in self.ouverts and c not in self.eau
@@ -82,7 +83,8 @@ def _voisins(t, c, cape, fond):
             if fin:
                 yield fin
         haut = (x + dx, y + 1, z + dz)
-        if t.debout(haut) and not t.plein((x, y + 2, z)):          # monter d'un bloc
+        demi_marche = (haut[0], y, haut[2]) in t.dalles_basses and (x, y - 1, z) not in t.dalles_basses     # une dalle basse : pas de saut
+        if t.debout(haut) and (demi_marche or not t.plein((x, y + 2, z))):          # monter d'un bloc
             yield haut
         for portee in (2, 3, 4, 5):                                # sauter par-dessus un vide
             entre = [(x + dx * k, y + h, z + dz * k) for k in range(1, portee) for h in (0, 1)]
@@ -96,12 +98,41 @@ def _voisins(t, c, cape, fond):
                     yield but
 
 
-def atteindre(blocs, infos, grappin=True, cape=True, depart=None):
-    """Les cases (pieds) atteintes depuis `depart` (l'arrivee par defaut)."""
+def _proche(cellule, cible, portee, hauteur=0.9):
+    return math.dist((cellule[0] + 0.5, cellule[1] + hauteur, cellule[2] + 0.5), cible) <= portee
+
+
+def _evenements(infos, grappin, cape):
+    """Ce qui ouvre un passage, dans l'ordre ou le jeu le permet : [(nom, condition(t, vus), cases ouvertes)]. La condition rend vrai quand
+    ce que le joueur a deja atteint suffit a declencher le mecanisme."""
+    liste = []
+    porte = infos["porte"]
+    bouton = tuple(v + 0.5 for v in porte["bouton"])
+    liste.append(("la grille de la galerie", lambda t, vus: any(_proche(a, bouton, MAIN, 1.62) for a in vus), set(porte["cases"])))
+    if cape:                                                       # une roue se lance a la nage, d'un tourbillon, a moins de 3,4 blocs
+        roues = [tuple(v + 0.5 for v in r["pos"]) for r in infos["roues"]]
+        liste.append(("la grille de l'escalier",
+                      lambda t, vus: all(any(c in t.eau and _proche(c, r, 3.4) for c in vus) for r in roues), set(infos["grille"])))
+    anneau = infos.get("etage1", {}).get("anneau")
+    if grappin and anneau:
+        centre = tuple(v + 0.5 for v in anneau["pos"])
+        liste.append(("la grille de l'anneau", lambda t, vus: any(
+            t.plein((c[0], c[1] - 1, c[2])) and c not in t.eau and math.dist((c[0] + 0.5, c[1], c[2] + 0.5), centre) <= grappin_.PORTEE
+            and grappin_.accroche(t.monde, (c[0] + 0.5, float(c[1]), c[2] + 0.5), centre, [tuple(a) for a in infos["ancres"]]) is not None
+            and grappin_.accroche(t.monde, (c[0] + 0.5, float(c[1]), c[2] + 0.5), centre, [tuple(a) for a in infos["ancres"]])[1] == tuple(anneau["pos"])
+            for c in vus), set(anneau["grille"])))
+    return liste
+
+
+def atteindre(blocs, infos, grappin=True, cape=True, depart=None, evenements=True):
+    """Les cases (pieds) atteintes depuis `depart` (l'arrivee par defaut). `evenements` : les mecanismes qu'un joueur peut declencher
+    (grille de la galerie, grille de l'escalier par les deux roues, grille du couloir par l'anneau) s'ouvrent quand ils sont a portee ;
+    `evenements` peut aussi etre la liste des noms de ceux que l'on veut."""
     t = _Terrain(blocs)
     fond = -26
     depart = tuple(math.floor(v) for v in (depart or infos["arrivee"][:3]))
-    ancres = [infos["ancre"]]
+    ancres = [tuple(a) for a in infos.get("ancres", [infos["ancre"]])]
+    attente = [e for e in _evenements(infos, grappin, cape) if evenements is True or (evenements and e[0] in evenements)]
     vu, file_ = {depart}, deque([depart])
     while file_:
         c = file_.popleft()
@@ -117,12 +148,13 @@ def atteindre(blocs, infos, grappin=True, cape=True, depart=None):
             if n not in vu and (n[1] > infos["chute"] or n in t.eau or any(x0 <= n[0] <= x1 and z0 <= n[2] <= z1 for x0, z0, x1, z1 in infos["bassin"])):
                 vu.add(n)
                 file_.append(n)
-        if not t.ouverts and not file_:                          # tout est vu : la grille s'ouvre-t-elle ?
-            bouton = tuple(v + 0.5 for v in infos["porte"]["bouton"])
-            if any(math.dist((a[0] + 0.5, a[1] + 1.62, a[2] + 0.5), bouton) <= MAIN for a in vu):
-                t.ouverts = set(infos["porte"]["cases"])
-                t.monde.solides -= t.ouverts
-                file_.extend(vu)
+        if not file_:                                            # tout est vu : un mecanisme s'ouvre-t-il ?
+            for ev in list(attente):
+                if ev[1](t, vu):
+                    attente.remove(ev)
+                    t.ouverts |= ev[2]
+                    t.monde.solides -= ev[2]
+                    file_.extend(vu)
     return vu
 
 

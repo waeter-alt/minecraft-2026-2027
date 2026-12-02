@@ -7,6 +7,7 @@ cinematiques. Aucun bloc de commande, aucun texte qui donne une solution.
 fonctions(infos, places, bornes, version, txt, pos) rend {nom: texte}. `places` : [(structure, coin monde)] ; `bornes` : la boite du
 gabarit ; `txt(p)` : une case du gabarit en coordonnees monde ; `pos(p)` : le meme point (x, y, z reels) en coordonnees monde.
 """
+import souffles_logique_e1 as e1l
 import station_cine
 
 OBJECTIFS = ("souffles", "souffles_perche", "cine", "cine_mode")
@@ -14,8 +15,8 @@ REGLES = ("gamerule doMobSpawning false", "gamerule doDaylightCycle false", "gam
           "gamerule fallDamage false", "gamerule commandBlockOutput false", "gamerule announceAdvancements false", "gamerule spawnRadius 0",
           "difficulty normal", "time set noon", "weather clear")
 SONS = ("minecraft:block.amethyst_block.chime", "minecraft:block.note_block.flute")
-ETAPES = ("Entre dans la Tour endormie", "Rends son souffle à la Tour", "L'escalier est ouvert : la suite arrive")
-COMPTEURS = ("etape", "souffle", "noyes", "pont", "porte", "parvis", "vu", "tic", "obj", "anim", "grand")
+ETAPES = ("Entre dans la Tour endormie", "Rends son souffle à la Tour", "L'escalier est ouvert", *e1l.ETAPES.values())
+COMPTEURS = ("etape", "souffle", "noyes", "pont", "porte", "parvis", "vu", "tic", "obj", "anim", "grand", *e1l.COMPTEURS)
 
 
 def _commandes_de_zone(bornes, txt, bloc):
@@ -65,7 +66,7 @@ def _avant(cible, depart, reste, duree):
     return [(1, depart), (duree, fin)], [(1, cible), (duree, cible)]
 
 
-def _cinematiques(txt, origine):
+def _cinematiques(txt, origine, plus=None):
     def scene(cible, depart, reste, duree, centre, rayon, evenements):
         return {"cles": _avant(cible, depart, reste, duree), "duree": duree, "centre": txt(centre), "rayon": rayon, "evenements": evenements}
 
@@ -84,6 +85,8 @@ def _cinematiques(txt, origine):
         "escalier": scene((-29.5, 23.0, -11.5), (-36.5, 27.0, 0.5), 0.45, 90, (-40, 22, 0), 30,
                           {35: ["function atelier:souffles_grille"], 40: [note("bell", 1.0, 2)]}),
     }
+    if plus:
+        scenes.update(plus(scene, note))
     return {nom.replace("station_", "souffles_"): texte.replace("atelier:station_", "atelier:souffles_")
             for nom, texte in station_cine.fonctions(scenes, origine).items()}
 
@@ -103,6 +106,7 @@ def fonctions(infos, places, bornes, version, txt, pos):
         return f"{' '.join(str(int(v)) for v in (c // 1 for c in pos(p[:3])))} {p[3]}"
 
     puits_perche = infos["plateformes"]["puits"]["perche"]
+    etage1 = e1l.construire(infos, txt, pos)
     # -------------------------------------------------------------------------------------------- la pose
     f["souffles_charger"] = _fichier(
         "A chaque chargement : les objectifs ; si le monde n'est pas a cette version de la pose, on repose.",
@@ -142,7 +146,7 @@ def fonctions(infos, places, bornes, version, txt, pos):
         *[f"setblock {txt(c)} {barreaux}" for c in grille], *[roue(r, "false") for r in roues],
         *[soufflet(s, "false") for s in infos["soufflets"]], *[tuyau(s, "false") for s in infos["tuyaux"]],
         "function atelier:souffles_corniche_off", "function atelier:souffles_grand_off", "function atelier:souffles_petit_off",
-        "kill @e[type=minecraft:drowned,tag=souffles_noye]", "tag @a remove souffles_ici")
+        "kill @e[type=minecraft:drowned,tag=souffles_noye]", "tag @a remove souffles_ici", *etage1["reset"])
     # -------------------------------------------------------------------------------------------- les courants (endormis dans cette version)
     for groupe in ("grand", "petit"):
         liste = [c for c in infos["courants"] if c["groupe"] == groupe]
@@ -235,7 +239,9 @@ def fonctions(infos, places, bornes, version, txt, pos):
     f["souffles_arrivee"] = _fichier(
         "Un joueur arrive (ou revient apres une nouvelle pose) : mode aventure, le Parvis, l'equipement, puis la Tour montree une fois.",
         "tag @s add souffles_ici", "gamemode adventure @s", f"tp @s {point(arrivee)}", f"spawnpoint @s {apparition(arrivee)}",
-        f"execute if score #etape souffles matches 1.. run spawnpoint @s {apparition(puits_perche)}", "scoreboard players set @s souffles_perche 0",
+        f"execute if score #etape souffles matches 1.. run spawnpoint @s {apparition(puits_perche)}",
+        f"execute if score #etape souffles matches 3.. run spawnpoint @s {apparition(infos['plateformes']['galerie1']['perche'])}",
+        "scoreboard players set @s souffles_perche 0",
         "execute unless entity @s[tag=souffles_kit_v1] run function atelier:souffles_kit", "function atelier:souffles_prevoir_parvis")
     f["souffles_prevoir_parvis"] = _fichier(
         "La premiere arrivee : la cinematique du Parvis dans deux secondes (le temps que le monde s'affiche).",
@@ -284,6 +290,7 @@ def fonctions(infos, places, bornes, version, txt, pos):
              "execute if score #souffle souffles matches 1 run function atelier:souffles_anime",
              f"execute if {cloche(infos['rappel'])} positioned {txt(infos['rappel'])} as @a[distance=..4,gamemode=!spectator] "
              "run function atelier:souffles_rappel"]
+    tick += etage1["tick"]
     for k, (cle, p) in enumerate(plateformes, start=1):
         tick.append(f"execute as @a[{_selecteur(p, 1, 3, pos)},gamemode=!spectator] run scoreboard players set @s souffles_perche {k}")
     # les pieds sous le chemin de ronde, hors des eaux : on a manque son passage (la gorge, le bord d'une ile)
@@ -296,5 +303,6 @@ def fonctions(infos, places, bornes, version, txt, pos):
              "scoreboard players add #tic souffles 1", "execute if score #tic souffles matches 40.. run function atelier:souffles_son",
              "scoreboard players add #obj souffles 1", "execute if score #obj souffles matches 40.. run function atelier:souffles_objectif"]
     f["souffles_tick"] = _fichier("Chaque tick : rien avant la fin de la pose ; puis les arrivees, les mecanismes, les chutes, les sons.", *tick)
-    f.update(_cinematiques(txt, origine))
+    f.update(_cinematiques(txt, origine, etage1["scenes"]))
+    f.update(etage1["f"])
     return f

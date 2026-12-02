@@ -40,6 +40,17 @@ class TestGrilleDuDossier(unittest.TestCase):
                 essai[i] = autre
                 self.assertFalse(sr.tous_tournent(essai), (i, autre))
 
+    def test_le_chemin_dirige_donne_le_sens_dans_lequel_le_souffle_quitte_chaque_case(self):
+        solution = ("h", "d", "b", "g", "h")
+        dirige = sr.souffle_dirige(solution)
+        self.assertEqual([c for c, _ in dirige], sr.souffle(solution))
+        self.assertEqual(dirige[0], (sr.SOURCE[0], sr.SOURCE[1]))                     # la source envoie vers la droite
+        for (c, d), suivant in zip(dirige, dirige[1:]):
+            self.assertEqual((c[0] + sr.DIRS[d][0], c[1] + sr.DIRS[d][1]), suivant[0])  # la case suivante est dans ce sens
+        for c, d in dirige:
+            if c in sr.DEFLECTEURS:
+                self.assertEqual(d, solution[sr.DEFLECTEURS.index(c)])                # un deflecteur renvoie dans son sens
+
     def test_le_souffle_s_arrete_aux_murs_et_aux_bords_et_ne_boucle_pas(self):
         for o in itertools.product("hdbg", repeat=5):
             chemin = sr.souffle(o)

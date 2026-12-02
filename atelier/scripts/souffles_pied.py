@@ -342,6 +342,15 @@ def _salle(b):
     _roche(b, x0, x1, z0, z1, SOL - 1, 15, 129)
 
 
+def tour_de_l_escalier():
+    """Les 16 cases d'un tour de la cage, dans l'ordre ou l'escalier les monte (la premiere est au pied de la porte)."""
+    x0, x1, z0, z1 = ESCALIER
+    cx = (x0 + x1) // 2
+    return ([(x, z1 - 1) for x in range(cx, x0, -1)] + [(x0 + 1, z) for z in range(z1 - 2, z0 + 1, -1)]
+            + [(x, z0 + 1) for x in range(x0 + 1, x1)] + [(x1 - 1, z) for z in range(z0 + 2, z1)]
+            + [(x, z1 - 1) for x in range(x1 - 2, cx, -1)])
+
+
 def _escalier(b):
     """L'escalier blanc de l'image 3 dans sa cage : 32 demi-marches autour d'une colonne, un palier et une grille fermee en haut."""
     x0, x1, z0, z1 = ESCALIER
@@ -357,9 +366,7 @@ def _escalier(b):
                     b[(x, y, z)] = S("quartz_block")
                 else:
                     b.pop((x, y, z), None)
-    tour = ([(x, z1 - 1) for x in range(cx, x0, -1)] + [(x0 + 1, z) for z in range(z1 - 2, z0 + 1, -1)]
-            + [(x, z0 + 1) for x in range(x0 + 1, x1)] + [(x1 - 1, z) for z in range(z0 + 2, z1)]
-            + [(x, z1 - 1) for x in range(x1 - 2, cx, -1)])
+    tour = tour_de_l_escalier()
     for i in range(32):
         x, z = tour[i % len(tour)]
         haut = SOL + 1 + (i + 1) / 2

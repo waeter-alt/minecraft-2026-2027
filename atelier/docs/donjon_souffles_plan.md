@@ -144,32 +144,39 @@ un monde installé mais pas encore rouvert (ses blocs sont ceux de la version d'
 Demandée par Luca (« tu peux faire la suite du donjon »). Elle prolonge la version 1 depuis l'escalier : salles 4 à 6 du dossier, avec le
 grappin et la cape seuls, jusqu'à la clé d'étain. Mod `donjon` 4.13.0.
 
-**Parcours.** L'escalier de la cage débouche (au lieu de la grille fermée de la version 1) par une arche au nord de la salle des
-soufflets, sur la Galerie (salle 4), à l'étage 1 (sol 36) : quatre plateformes de 20 de large et 7 de long (la première, plus longue,
-reçoit l'escalier), séparées de brèches de 7, 8 et 7, un ancrage sous un portique au milieu de chacune (donc dans les deux sens). Des
-courants de travers (poussée à pied) soufflent sur la deuxième et la troisième ; deux leviers-girouettes les retournent ; une manche à air
-chacune. Deux squelettes. Un couloir en L mène de la dernière plateforme à la Salle des Deux Souffles (salle 5), ronde, au nord du
-puits, ouverte sur le Balcon 1 du puits par une arcade (c'est « le balcon de cette même salle » du dossier). Une Brise la garde. À l'est,
-le couloir de gauche : une plateforme, une brèche de 10, l'anneau de traction (un ancrage qui, accroché, lève la grille), la grille, puis la
-Chambre des Rotors (salle 6). Au nord, le couloir de droite : 22 blocs de vide, un courant ascendant au milieu, une rive 3 blocs plus
-haut et une porte scellée : fermé jusqu'à la paravoile (version 4).
+**Parcours (tel que construit).** Le sol de l'étage 1 est à 36. En haut de l'escalier, une passerelle suit le palier jusqu'à une
+arche percée dans le mur nord de la salle des soufflets : elle donne sur la Galerie (salle 4). Quatre plateformes de 21 de large
+(x -48 à -28) et 7 de long (la première, plus longue, reçoit l'arche), séparées de brèches de 7, 8 et 7 ; un ancrage sous un portique
+au milieu de chacune, à 3,5 blocs au-dessus des pieds et de ses deux bords (il sert dans les deux sens). Des courants de travers
+(poussée à pied, force 2) soufflent sur la deuxième (vers l'ouest) et la troisième (vers l'est) ; le levier 1 (première plateforme) et
+le levier 2 (deuxième) retournent chacun le sien, la manche à air suit. Deux squelettes au casque incassable (le jour ne les brûle
+pas). Un petit pont mène de la quatrième plateforme à la Salle des Deux Souffles (salle 5, 34 × 24, coins arrondis, au nord du puits,
+sans lien avec lui), gardée par une Brise. À l'est : le couloir du haut (une grille baissée, que lève l'anneau de traction accroché au
+mur nord de la salle ; une brèche de 10 avec un ancrage de chaque côté ; la Chambre des Rotors au bout) et le couloir du bas (22 blocs
+de vide, un courant ascendant endormi au milieu, une rive 3 blocs plus haut, une porte d'étain scellée : fermé jusqu'à la paravoile,
+version 4). Trois cloches de rappel (Galerie, salle 5, Chambre) ramènent à la salle des soufflets.
 
-**Chambre des Rotors.** Grille de 9 × 7 cases de 2 blocs, un souffle entre par l'ouest, cinq déflecteurs (clic droit : quart de tour,
-A à E), trois rotors. Une seule solution pour A à D (le déflecteur E est un leurre), vérifiée par le test sur tous les 1 024 réglages ;
-les rubans (particules) montrent le chemin en direct ; un levier remet tout au départ. Réussite : cinématique, le coffre de la clé d'étain
-apparaît, le levier S1 apparaît et déroule l'échelle du Balcon 1 vers le chemin de ronde du puits (retour rapide).
+**Chambre des Rotors.** Grille de 9 × 7 cases de 2 blocs (x 40 à 57, z -74 à -61), murs de 3 de haut, entrée par une antichambre
+(coffre, levier de remise, cloche). Le souffle entre par la case de gauche de la quatrième ligne, cinq déflecteurs (clic droit : quart
+de tour, A à E), trois rotors ; les rubans sont de vrais courants d'air (force 1) que le datapack pose. Une seule solution pour A à D
+(le déflecteur E est un leurre), vérifiée sur les 1 024 réglages. Le jeu ne calcule pas le souffle : il lit le réglage (un nombre de 0 à
+1 023) et appelle l'une des 16 fonctions de trajet, écrites d'après le modèle du dossier (`souffles_rotors.py`). Réussite : cinématique,
+le coffre de la clé d'étain apparaît. Aucun monstre.
 
-**Mod (4.13.0).** `anneau_traction` (dans le tag `donjon:ancrages`, passe à `tire` quand le crochet s'y prend, reste tiré),
-`deflecteur` (clic droit : quart de tour), `rotor_vent` (`tourne`), item `cle_etain`. Le chemin du souffle est calculé par le datapack
-(un marcheur qui avance de 2 blocs en 2 blocs, lit déflecteurs et rotors) ; un modèle Python de la même règle prouve l'unicité.
+**Mod (4.13.0).** `anneau_traction` (dans le tag `donjon:ancrages`, passe à `tire` quand le crochet s'y prend), `deflecteur`,
+`rotor_vent` (`tourne`, `phase`), objet `cle_etain`.
 
-**Écarts au dossier** : la première plateforme de la Galerie fait 9 de long ; couloir en L entre la Galerie et la salle 5 ; la salle 6 est à
-l'est de la salle 5 ; le levier S1 n'apparaît qu'avec la clé. La porte d'étain des soufflets reste fermée : ce qu'elle ouvre est la
-version 3. Les squelettes et la Brise sont ceux du dossier (provisoires, invoqués une seule fois, sans butin pour la Brise).
+**Écarts au dossier** : la Galerie est au nord de la salle des soufflets (le dossier la met sur son toit couvert) et ses plateformes font
+21 de large ; la première en a 9 de long ; l'arche et la passerelle remplacent la grille haute de la cage sans la supprimer ; la salle 5 n'a
+pas de balcon sur le puits ; le levier S1 et l'échelle du Balcon 1 ne sont pas construits (le retour rapide est la cloche de rappel) ; la
+Chambre des Rotors est à l'est de la salle 5, derrière le couloir du haut ; la rive du couloir du bas et sa porte sont construites mais
+inertes. La porte d'étain des soufflets reste fermée : la clé d'étain sert à la version 3. Les poussées de côté de la Galerie sont douces
+(0,08 bloc par tick) : leur effet réel se juge en jeu.
 
-**Contrôles prévus** : parcours calculé sur les blocs posés (sans grappin on ne passe pas la première brèche, sans la cape ni les roues
-on n'arrive pas à la Galerie, l'anneau est tiré avant la grille), tirs de grappin simulés avec la poussée des courants, unicité de la
-solution des rotors, mécanismes sur le serveur d'essai, puis client piloté.
+**Contrôles** : parcours calculé sur les blocs posés (sans grappin on ne passe pas la première brèche, sans la cape ni les roues on
+n'arrive pas à la Galerie, l'anneau doit être tiré avant la grille, la rive du couloir du bas reste hors d'atteinte), tirs de grappin
+simulés dans les deux sens depuis tout le bord de chaque brèche, la grille des rotors relue dans la structure, les fonctions des
+rotors rejouées pour les 1 024 réglages.
 
 ## Pour l'agent qui construit
 
