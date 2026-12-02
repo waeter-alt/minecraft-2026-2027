@@ -207,7 +207,12 @@ envol ni le levier S2 (version 4) ; la tour d'escalier remplace le « long escal
 bassin cache l'ancrage) ; les fanions sont des manches à air (pas de bloc fanion) ; la clé du Nid n'ouvre encore rien. Les nuages de la mer
 ne couvrent pas l'aile ouest.
 
-**Contrôles** : le bond de la cape et le grappin simulés (bond tout droit vers le haut : environ une seconde pour viser) ; l'ancrage caché
+**Limite connue du saut de la Citerne** : le tir ne réussit qu'après un bond presque **à la verticale** (environ une seconde pour viser) ;
+en regardant l'alcove (50° au-dessus de l'horizontale) le bond dérive vers le mur sud et son bord cache l'ancrage (0 réussite sur 12
+départs). Approfondir la cheminée rend l'ancrage visible depuis l'eau (le saut n'est plus nécessaire). C'est la première chose à
+essayer en jeu ; le recours du dossier est un second ancrage sur le côté de la cheminée.
+
+**Contrôles** : le bond de la cape et le grappin simulés (bond tout droit vers le haut) ; l'ancrage caché
 de tous les points de l'eau de la cheminée ; chaque pilier se gagne de 7 blocs au moins ; le parcours calculé sur les blocs posés ; les
 suites d'appuis du Carillon jusqu'à six rejouées sur les fonctions. Pas vu en jeu : le bond et le tir réels, le temps pour viser, les
 noyés dans le courant, les squelettes et la Brise, les sons, les trois caméras de l'étage.
