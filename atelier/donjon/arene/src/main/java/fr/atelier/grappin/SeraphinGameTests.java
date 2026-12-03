@@ -1,0 +1,187 @@
+// [claude-build] Essais dans le jeu (./gradlew runGameTestServer) du Seraphin : ce que JUnit ne voit pas, le branchement des degats et ce que
+// /summon et la sauvegarde relisent.
+package fr.atelier.grappin;
+
+import com.mojang.logging.LogUtils;
+import org.slf4j.Logger;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.DoubleTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+@GameTestHolder(Grappin.MODID)
+@PrefixGameTestTemplate(false)
+public final class SeraphinGameTests {
+    private static final Logger LOG = LogUtils.getLogger();
+
+    private SeraphinGameTests() {
+    }
+
+    /** Fait apparaitre un Seraphin comme /summon : ses donnees sont relues, avec ou sans perche. */
+    private static Seraphin invoque(GameTestHelper aide, boolean siege) {
+        Seraphin boss = aide.spawnWithNoFreeWill(Grappin.SERAPHIN.get(), 1, 2, 1);
+        CompoundTag donnees = new CompoundTag();
+        boss.saveWithoutId(donnees);
+        donnees.remove("NoGravity");
+        if (siege) {
+            donnees.put("Perche", liste(boss.position().add(0, 10, 0)));
+        }
+        boss.load(donnees);
+        return boss;
+    }
+
+    private static ListTag liste(Vec3 p) {
+        ListTag liste = new ListTag();
+        liste.add(DoubleTag.valueOf(p.x));
+        liste.add(DoubleTag.valueOf(p.y));
+        liste.add(DoubleTag.valueOf(p.z));
+        return liste;
+    }
+
+    private static void coup(Seraphin boss, Player joueur) {
+        boss.invulnerableTime = 0;
+        boss.hurt(boss.damageSources().playerAttack(joueur), 6.0F);
+    }
+
+    @GameTest(template = "vide")
+    public static void relireSesDonneesNeLeFaitPasTomber(GameTestHelper aide) {
+        aide.assertTrue(invoque(aide, false).isNoGravity(), "il a retrouve la gravite");
+        aide.succeed();
+    }
+
+    @GameTest(template = "vide")
+    public static void auSiegeSeulUnPlongeonSurLOeilOuvertLeBlesse(GameTestHelper aide) {
+        Seraphin boss = invoque(aide, true);
+        Player joueur = aide.makeMockPlayer(GameType.SURVIVAL);
+        float vie = boss.getHealth();
+
+        boss.hurt(boss.damageSources().generic(), 20.0F);
+        aide.assertTrue(boss.getHealth() == vie, "des degats sans joueur l'ont blesse");
+        joueur.setOnGround(false);
+        coup(boss, joueur);
+        aide.assertTrue(boss.getHealth() == vie, "un coup sur l'oeil ferme l'a blesse");
+        boss.setOeilOuvert(true);
+        joueur.setOnGround(true);
+        coup(boss, joueur);
+        aide.assertTrue(boss.getHealth() == vie, "un coup porte depuis le sol l'a blesse");
+
+        joueur.setOnGround(false);
+        coup(boss, joueur);
+        float attendu = vie - vie / 10.0F;
+        aide.assertTrue(Math.abs(boss.getHealth() - attendu) < 0.01F, "un plongeon retire un dixieme : " + boss.getHealth());
+        aide.assertTrue(!boss.oeilOuvert(), "l'oeil reste ouvert apres le plongeon");
+        coup(boss, joueur);
+        aide.assertTrue(Math.abs(boss.getHealth() - attendu) < 0.01F, "un second coup du meme passage a compte");
+
+        boss.kill();
+        aide.assertTrue(boss.isDeadOrDying(), "/kill ne passe plus");
+        aide.succeed();
+    }
+
+    private static final Vec3 CIBLE = new Vec3(1.5, 2, 1.5);           // le joueur, au sol
+    private static final Vec3 PERCHE = CIBLE.add(0, 10, 0);
+
+    /** Un Seraphin avec tout son comportement, parti de `depart`, qui vise un joueur factice sous sa perche (positions relatives a l'essai). */
+    private static Seraphin auCombat(GameTestHelper aide, Vec3 depart) {
+        ChunkPos c = new ChunkPos(aide.absolutePos(BlockPos.ZERO));
+        for (int dx = -3; dx <= 3; dx++) {
+            for (int dz = -3; dz <= 3; dz++) {
+                aide.getLevel().setChunkForced(c.x + dx, c.z + dz, true);       // il vole loin de la structure
+            }
+        }
+        Seraphin boss = aide.spawn(Grappin.SERAPHIN.get(), 1, 2, 1);
+        Vec3 d = aide.absoluteVec(depart);
+        boss.moveTo(d.x, d.y, d.z);
+        CompoundTag donnees = new CompoundTag();
+        boss.saveWithoutId(donnees);
+        donnees.put("Perche", liste(aide.absoluteVec(PERCHE)));
+        boss.load(donnees);
+        Player joueur = aide.makeMockPlayer(GameType.SURVIVAL);
+        Vec3 sol = aide.absoluteVec(CIBLE);
+        joueur.setPos(sol.x, sol.y, sol.z);
+        boss.setTarget(joueur);
+        return boss;
+    }
+
+    /** Rien n'est force : il charge, monte a sa perche, un plongeon le touche, puis il recommence et y reste jusqu'a la fermeture de l'oeil. */
+    @GameTest(template = "vide", batch = "siege_vol", timeoutTicks = 3000)
+    public static void auSiegeIlTientSaPercheEtRecommenceApresUnPlongeon(GameTestHelper aide) {
+        Seraphin boss = auCombat(aide, PERCHE.add(14, -1, 0));
+        Player joueur = (Player) boss.getTarget();
+        float vie = boss.getHealth();
+        long[] ouvert = {-1};                      // instant ou l'oeil s'est ouvert
+        long[] arrive = {-1};                      // instant ou il a atteint sa perche
+        int[] passage = {0};
+        aide.onEachTick(() -> {
+            if (passage[0] == 2) {
+                return;
+            }
+            aide.assertTrue(!boss.aPortee(), "au Siege il redescend a hauteur du joueur");
+            long t = aide.getTick();
+            if (!boss.oeilOuvert()) {
+                if (ouvert[0] >= 0) {               // l'oeil s'est referme tout seul
+                    aide.assertTrue(arrive[0] >= 0, "l'oeil s'est referme avant qu'il atteigne sa perche");
+                    LOG.info("[essai] passage sans plongeon : {} ticks a la perche", t - arrive[0]);
+                    aide.assertTrue(t - arrive[0] >= Reglages.OEIL_OUVERT.get(), "il n'est reste que " + (t - arrive[0]) + " ticks a la perche");
+                    passage[0] = 2;
+                    boss.discard();
+                    aide.succeed();
+                }
+                return;
+            }
+            if (ouvert[0] < 0) {
+                ouvert[0] = t;
+            }
+            double ecart = boss.position().distanceTo(boss.perche());
+            if (arrive[0] < 0 && ecart < 1.5) {
+                arrive[0] = t;
+                LOG.info("[essai] perche atteinte {} ticks apres l'ouverture de l'oeil", t - ouvert[0]);
+                if (passage[0] == 0) {
+                    joueur.setOnGround(false);
+                    coup(boss, joueur);
+                    aide.assertTrue(Math.abs(boss.getHealth() - (vie - vie / 10.0F)) < 0.01F, "le plongeon n'a pas compte : " + boss.getHealth());
+                    aide.assertTrue(!boss.oeilOuvert(), "l'oeil reste ouvert apres le plongeon");
+                    passage[0] = 1;
+                    ouvert[0] = -1;
+                    arrive[0] = -1;
+                }
+            } else if (arrive[0] >= 0) {
+                aide.assertTrue(ecart < 1.5, "il a quitte sa perche, oeil ouvert : " + ecart);
+            }
+        });
+    }
+
+    /** Les mats de la Couronne sont en diagonale de la perche, a 11 et 11 : il part au-dela de l'un d'eux, pile sur la diagonale. */
+    @GameTest(template = "vide", batch = "siege_mat", timeoutTicks = 200)
+    public static void unMatEntreLuiEtSaPercheNeLArretePas(GameTestHelper aide) {
+        for (int y = 2; y <= 14; y++) {
+            aide.setBlock(new BlockPos(12, y, 12), Blocks.QUARTZ_PILLAR);
+        }
+        Seraphin boss = auCombat(aide, PERCHE.add(15, -1, 15));
+        boss.setOeilOuvert(true);
+        aide.succeedWhen(() -> {
+            double ecart = boss.position().distanceTo(boss.perche());
+            aide.assertTrue(ecart < 1.5, "arrete a " + ecart + " blocs de sa perche");
+            boss.discard();
+        });
+    }
+
+    @GameTest(template = "vide")
+    public static void sansPercheIlSeBatCommeAvant(GameTestHelper aide) {
+        Seraphin boss = invoque(aide, false);
+        float vie = boss.getHealth();
+        boss.hurt(boss.damageSources().generic(), 20.0F);
+        aide.assertTrue(Math.abs(boss.getHealth() - (vie - 6.0F)) < 0.01F, "ailes fermees : 30 % des degats, pas " + (vie - boss.getHealth()));
+        aide.succeed();
+    }
+}

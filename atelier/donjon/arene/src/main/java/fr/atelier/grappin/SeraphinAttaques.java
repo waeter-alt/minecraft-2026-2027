@@ -100,7 +100,11 @@ public final class SeraphinAttaques {
                 return;
             }
             double vol = boss.getAttributeValue(Attributes.FLYING_SPEED);
-            if (boss.aPortee()) {                                   // apres le tir : il descend a hauteur du joueur, a 3 blocs, pour qu'on le frappe a l'epee
+            if (boss.perche() != null && boss.oeilOuvert()) {      // le Siege : charge et fenetre, il se tient a sa perche (sans la depasser)
+                Vec3 v = boss.perche().subtract(boss.position()).scale(0.12);
+                boss.setDeltaMovement(v.length() > vol * 1.2 ? v.normalize().scale(vol * 1.2) : v);
+                etape = 0;
+            } else if (boss.aPortee()) {                            // apres le tir : il descend a hauteur du joueur, a 3 blocs, pour qu'on le frappe a l'epee
                 Vec3 loin = boss.position().subtract(cible.position());
                 Vec3 dir = new Vec3(loin.x, 0, loin.z);
                 dir = dir.lengthSqr() < 1.0E-4 ? new Vec3(1, 0, 0) : dir.normalize();
@@ -213,6 +217,12 @@ public final class SeraphinAttaques {
             if (delaiBalayage > 0) {
                 delaiBalayage--;
             }
+            if (boss.consommerPlongeon()) {        // touche en plein vol : il reprend son rythme, sans balayage dans la foulee
+                etat = Etat.ATTENTE;
+                delai = SeraphinLogique.recharge(boss.phase(), RECHARGE_BASE);
+                delaiBalayage = RECHARGE_BALAYAGE;
+                boss.setAPortee(false);
+            }
             switch (etat) {
                 case ATTENTE -> {
                     if (delaiBalayage == 0 && !joueursProches().isEmpty()) {
@@ -243,7 +253,7 @@ public final class SeraphinAttaques {
                     }
                     if (--minuteur <= 0) {
                         tirer();
-                        boss.setAPortee(true);
+                        boss.setAPortee(boss.perche() == null);
                         etat = Etat.TIR;
                         minuteur = Reglages.OEIL_OUVERT.get();
                     }

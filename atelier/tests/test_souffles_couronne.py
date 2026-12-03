@@ -278,6 +278,41 @@ class TestPorteDesPennes(unittest.TestCase):
             self.assertIn(f"setblock {monde(p)} {BLOCS[p][0]}", lignes("souffles_reset"))
 
 
+class TestPlongeon(unittest.TestCase):
+    """Le Siege (version 6b) : le Seraphin se tient a sa perche au-dessus du bassin ; un joueur parti d'un mat doit pouvoir le frapper."""
+
+    @staticmethod
+    def a_portee(pieds):
+        """De ses yeux a la boite du Seraphin (3 x 3 x 3 posee sur la perche) : 3 blocs, l'allonge a l'epee."""
+        x, y, z = sc.PERCHE
+        oeil = (pieds[0], pieds[1] + 1.62, pieds[2])
+        proche = [min(max(oeil[0], x - 1.5), x + 1.5), min(max(oeil[1], y), y + 3), min(max(oeil[2], z - 1.5), z + 1.5)]
+        return math.dist(oeil, proche) <= 3.0
+
+    def ticks_a_portee(self, depart):
+        monde = sv.Monde(BLOCS, courants=[])
+        x, _, z = sc.PERCHE
+        lacet = sv.lacet_vers(depart, (x, z))
+        _, trace = sv.vol(monde, depart, (0.0, 0.0, 0.0), lambda t, p, monte: (lacet, 0.0, 1))
+        return sum(self.a_portee(p) for _, p, _ in trace)
+
+    def test_en_sautant_du_haut_d_un_mat_la_paravoile_l_atteint(self):
+        for x, z in sc.MATS:                                # debout sur l'ancrage, au sommet du saut
+            self.assertGreaterEqual(self.ticks_a_portee((x + 0.5, sc.Y_ANCRE + 2.2, z + 0.5)), 16, (x, z))
+
+    def test_lache_a_cote_de_l_ancrage_apres_le_grappin_aussi(self):
+        for x, z in sc.MATS:                                # pendu a un bloc de l'ancrage, vers le centre
+            depart = (x + 0.5 - math.copysign(1, x), sc.Y_ANCRE - 0.5, z + 0.5 - math.copysign(1, z - CZ))
+            self.assertGreaterEqual(self.ticks_a_portee(depart), 12, (x, z))
+
+    def test_du_sol_meme_en_sautant_il_est_hors_d_atteinte(self):
+        self.assertGreater(sc.PERCHE[1] - (sc.Y1 + 1 + 1.25 + 1.62), 3.0)
+
+    def test_il_est_au_dessus_du_bassin(self):
+        self.assertEqual((sc.PERCHE[0], sc.PERCHE[2]), (CX + 0.5, CZ + 0.5))
+        self.assertEqual(INFOS["couronne"]["perche"], sc.PERCHE)
+
+
 class TestCombat(unittest.TestCase):
     def test_la_premiere_entree_fait_venir_le_seraphin_une_seule_fois(self):
         tick = [l for l in lignes("souffles_tick") if l.endswith("run function atelier:souffles_couronne_atteinte")]
@@ -290,6 +325,7 @@ class TestCombat(unittest.TestCase):
         self.assertIn(f"summon donjon:seraphin {monde(sc.APPARITION)} ", invocations[0])
         self.assertIn('Tags:["souffles_seraphin","souffles_mob"]', invocations[0])
         self.assertIn("NoGravity:1b", invocations[0])       # /summon relit ce drapeau : sans lui il tombe au sol (vu au serveur)
+        self.assertIn("Perche:[0.5d,301.0d,58.5d]", invocations[0])     # le Siege : ou il monte, en coordonnees du monde
         self.assertIn("execute if score #etape souffles matches ..22 run scoreboard players set #etape souffles 23", f)
         # un reste d'ancien combat part AVANT que le combat soit declare : sa mort ne compte pas comme une victoire
         self.assertLess(indice("souffles_couronne_atteinte", "kill @e[type=donjon:seraphin"),

@@ -5,7 +5,7 @@ s'ouvre quand les trois lampes brillent, le combat contre le Seraphin du mod sur
 l'est qui s'ouvre : le Grand Saut), le lac et ses cloches, le rattrapage de l'escalier et de la Couronne. Aucun texte qui donne une solution,
 rien dans le chat. construire(infos, txt, pos) rend {"f", "tick", "reset", "scenes", "charger", "arrivee", "apres"} comme les ailes.
 
-Le Seraphin se bat avec sa propre intelligence (donjon 4.15.0). A sa mort le mod appelle le tag donjon:seraphin_mort, que donjon_souffles.py
+Le Seraphin se bat avec sa propre intelligence (donjon 4.16.0 : invoque avec une « Perche », il tient le Siege). A sa mort le mod appelle le tag donjon:seraphin_mort, que donjon_souffles.py
 ecrit : souffles_seraphin_mort. Le combat est declare par #couronne 1 ; tout ce qui tue le Seraphin sans que ce soit une victoire remet
 d'abord #couronne a 0.
 """
@@ -16,8 +16,8 @@ LOIN = 40                                                   # au-dela, le Seraph
 SOUS_ESCALIER, SOUS_COURONNE = 82, 90                       # les pieds sous cette hauteur : tombe de l'escalier, de la Couronne
 TOIT_DU_PUITS = (-22, 90, -22, 22, 130, 22)                 # de l'escalier ou de la Couronne, on ne va pas au faite du Puits (ni en planant)
 SERAPHIN = 'donjon:seraphin'
-# NoGravity : un /summon relit ce drapeau dans les donnees ; sans lui le Seraphin du mod, qui vole, tombe au sol (constate au serveur d'essai)
-BOSS = '{PersistenceRequired:1b,NoGravity:1b,Tags:["souffles_seraphin","souffles_mob"]}'
+# NoGravity : un /summon relit ce drapeau dans les donnees ; sans lui le Seraphin de donjon 4.15.0 tombe (4.16.0 le remet lui-meme)
+BOSS = '{{PersistenceRequired:1b,NoGravity:1b,Perche:[{perche}],Tags:["souffles_seraphin","souffles_mob"]}}'
 BORD = "donjon:garde_corps[north=true,south=true,east=false,west=false]"
 
 
@@ -72,11 +72,12 @@ def construire(infos, txt, pos):
     centre = c["centre"]
     seraphin = f"@e[type={SERAPHIN},tag=souffles_seraphin"
     apparait = " ".join(str(v) for v in pos(c["apparition"]))
+    boss = BOSS.format(perche=",".join(f"{v}d" for v in pos(c["perche"])))
     menage = [f"kill @e[type={SERAPHIN},tag=souffles_seraphin]", "kill @e[type=donjon:plume]"]
     f["souffles_couronne_atteinte"] = _fichier(
         "La premiere fois qu'on entre sur la Couronne : le Seraphin apparait, le point de reapparition est a l'entree, cinematique.", *menage,
         "scoreboard players set #couronne souffles 1", "scoreboard players set #absent souffles 0", avant(23),
-        f"summon {SERAPHIN} {apparait} {BOSS}", f"spawnpoint @a {apparition(perche('couronne'))}", "function atelier:souffles_expl_couronne",
+        f"summon {SERAPHIN} {apparait} {boss}", f"spawnpoint @a {apparition(perche('couronne'))}", "function atelier:souffles_expl_couronne",
         libre, scene("couronne"))
     tick.append(f"execute if score #couronne souffles matches 0 if entity {joueurs(c['entree'])} run function atelier:souffles_couronne_atteinte")
     f["souffles_couronne_tick"] = _fichier(

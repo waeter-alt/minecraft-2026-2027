@@ -30,6 +30,31 @@ class SeraphinLogiqueTest {
     }
 
     @Test
+    void auSiegeSeulUnPlongeonSurLOeilOuvertLeBlesse() {
+        assertEquals(30f, SeraphinLogique.degatsSiege(true, true, true, 300f, 5), 0.01f);
+        assertEquals(0f, SeraphinLogique.degatsSiege(false, true, true, 300f, 5));     // une fleche, une explosion
+        assertEquals(0f, SeraphinLogique.degatsSiege(true, false, true, 300f, 5));     // un coup porte depuis le sol
+        assertEquals(0f, SeraphinLogique.degatsSiege(true, true, false, 300f, 5));     // oeil ferme
+    }
+
+    @Test
+    void autantDePlongeonsQueRegleOuvrentLaPhaseDeuxPuisLeTuent() {
+        for (int parPhase = 1; parPhase <= 20; parPhase++) {
+            float vie = 300f;
+            int coups = 0, phaseDeux = 0;
+            while (vie > 0 && coups < 100) {
+                vie -= SeraphinLogique.degatsSiege(true, true, true, 300f, parPhase);
+                coups++;
+                if (phaseDeux == 0 && SeraphinLogique.phase(vie, 300f) == 2) {
+                    phaseDeux = coups;
+                }
+            }
+            assertEquals(parPhase, phaseDeux, "phase 2 avec " + parPhase + " par phase");
+            assertEquals(2 * parPhase, coups, "mort avec " + parPhase + " par phase");
+        }
+    }
+
+    @Test
     void eventailSymetrique() {
         assertArrayEquals(new double[] {0}, SeraphinLogique.anglesEventail(1, 60), 1e-9);
         assertEquals(0, SeraphinLogique.anglesEventail(0, 60).length);

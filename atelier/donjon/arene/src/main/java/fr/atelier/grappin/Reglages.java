@@ -49,6 +49,7 @@ public final class Reglages {
     public static final ModConfigSpec.DoubleValue AILES_FERMEES = B.comment("Seraphin : part des degats recus quand ses ailes sont fermees (1 = pas de reduction, l'oeil ouvert prend toujours tout).").defineInRange("seraphinAilesFermees", 0.3, 0.0, 1.0);
     public static final ModConfigSpec.IntValue OEIL_OUVERT = B.comment("Seraphin : duree pendant laquelle l'oeil reste ouvert apres le tir du rayon, en ticks (20 = 1 s) : c'est la fenetre ou il prend tous les degats.").defineInRange("seraphinOeilOuvert", 100, 10, 600);
     public static final ModConfigSpec.IntValue RAYON_CHARGE = B.comment("Seraphin : duree d'avertissement avant le rayon, en ticks (20 = 1 s).").defineInRange("seraphinRayonCharge", 30, 5, 200);
+    public static final ModConfigSpec.IntValue PLONGEONS = B.comment("Seraphin, Siege de la Tour des Souffles : plongeons reussis qu'il faut pour chaque moitie de sa vie.").defineInRange("seraphinPlongeonsParPhase", 5, 1, 20);
 
     public static final ModConfigSpec.DoubleValue GOLEM_VIE = B.comment("Gardien des Racines : points de vie du boss.").defineInRange("golemVie", 240.0, 20.0, 1024.0);
     public static final ModConfigSpec.DoubleValue GOLEM_FACTEUR_POINT = B.comment("Gardien : multiplicateur des degats d'une fleche sur un point faible ouvert.").defineInRange("golemFacteurPoint", 3.0, 0.1, 50.0);

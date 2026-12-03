@@ -15,6 +15,14 @@ public final class SeraphinLogique {
         return oeilOuvert ? 1.0 : facteurAilesFermees;
     }
 
+    /**
+     * Le Siege (Tour des Souffles) : seul un coup porte en l'air par un joueur sur l'oeil ouvert le blesse, d'une part fixe quelle que soit l'arme
+     * (`parPhase` plongeons par moitie de vie ; le millieme en plus evite qu'un reste d'arrondi demande un coup de trop).
+     */
+    public static float degatsSiege(boolean coupDeJoueur, boolean enLAir, boolean oeilOuvert, float vieMax, int parPhase) {
+        return coupDeJoueur && enLAir && oeilOuvert ? vieMax / (2 * parPhase) + 0.001F : 0;
+    }
+
     public static int nombreRayons(int phase) {
         return phase >= 2 ? 2 : 1;
     }

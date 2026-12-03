@@ -437,6 +437,26 @@ comme le jeu.
 Pour essayer sans refaire la Tour : `/tp @s -12.5 275 -12.5 90 0`, `/give @s donjon:paravoile`, `/gamemode adventure`, puis
 `/scoreboard players set #lampes souffles 3`.
 
+## Version 6b, première livraison : le Siège (3/12/2026)
+
+Choix de Luca (3/12) : **5 plongeons réussis par phase**, quelle que soit l'arme ; le Siège livré avant la Tempête ; le râtelier de secours
+après le combat.
+
+- **Le mod** (`donjon` 4.16.0, sur son PC seulement, accord de Duncan avant tout partage) : un Séraphin invoqué avec `Perche:[x,y,z]` monte à
+  cette perche (10 au-dessus du sol, au centre du bassin) dès que son œil s'ouvre (charge du rayon puis 5 s) au lieu de descendre près du
+  joueur. Seul un coup d'épée porté en l'air sur l'œil ouvert le blesse : un dixième de sa vie, un seul par passage
+  (`seraphinPlongeonsParPhase`). Flèches, coups au sol et second coup rebondissent (bruit de bouclier) ; `/kill` passe. Sans perche, il se bat
+  comme avant. Dans les deux cas il ne retombe plus après un `/summon` ou un chargement.
+- **Le joueur** : monter à un mât au grappin, sauter, ouvrir la paravoile (au dos ou en main secondaire, pour garder l'épée en main) et fondre
+  sur l'œil.
+- **Phase 2 en attendant la Tempête** : le même Siège, avec deux rayons et des attaques rapprochées.
+- **Tests** : `SeraphinLogiqueTest`, `SeraphinGameTests` (`./gradlew runGameTestServer`), `TestPlongeon` (le vol rejoué depuis les mâts).
+- **Reste** : la Tempête (coque de vent, roues du bassin, courants montants), puis le râtelier de secours.
+
+Vérifié sans joueur humain : au serveur d'essai (la perche est lue, une flèche ne le blesse pas, `/kill` donne la victoire) et par des essais
+en jeu du mod où rien n'est forcé (le boss atteint sa perche environ 1 s après l'ouverture de l'œil et y reste 5,5 s ; un mât sur sa route ne
+l'arrête pas). La fenêtre et le plongeon à l'épée restent à juger en jouant (`seraphinOeilOuvert`, `seraphinPlongeonsParPhase`).
+
 ## Pour l'agent qui construit
 
 `atelier/scripts/donjon_souffles.py` et `souffles_*.py`, `verif_souffles.py`, tests `atelier/tests/test_souffles.py`, sources

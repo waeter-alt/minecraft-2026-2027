@@ -629,11 +629,12 @@ class TestLeBlocNidBrindilles(unittest.TestCase):
             with Image.open(MOD / f"assets/donjon/textures/block/souffles/{t}.png") as img:
                 self.assertEqual(img.size, (16, 16), t)
 
-    def test_le_bloc_est_inscrit_dans_le_mod_et_la_version_est_4_15_0(self):
+    def test_le_bloc_est_inscrit_dans_le_mod_et_la_version_est_au_moins_4_15_0(self):
         java = (MOD.parent / "java/fr/atelier/grappin/IlesBlocs.java").read_text(encoding="utf-8")
         self.assertIn('inscrire("nid_brindilles"', java)
         propres = (MOD.parent.parent.parent / "gradle.properties").read_text(encoding="utf-8")
-        self.assertIn("mod_version=4.15.0", propres)
+        version = re.search(r"^mod_version=(\d+)\.(\d+)\.(\d+)$", propres, re.M)
+        self.assertGreaterEqual(tuple(map(int, version.groups())), (4, 15, 0))
 
 
 class TestLeNidDuSanctuaire(unittest.TestCase):

@@ -30,6 +30,7 @@ OUVERTURE_NORD = tuple((x, 36) for x in (-1, 0, 1))
 BORD_EST = tuple((22, Y1 + 1, z) for z in range(56, 61))    # le garde-corps qui s'ouvre a la victoire : le Grand Saut
 COFFRES = tuple((-18, Y1 + 1, z) for z in (52, 54, 56, 60, 62, 64))
 APPARITION = (0.5, 112.0, 69.5)                             # ou le Seraphin apparait, face a qui entre
+PERCHE = (0.5, Y1 + 11.0, 58.5)                             # le Siege : 10 au-dessus du sol, au centre ; on l'atteint en plongeant d'un mat
 LAC, Y_LAC, R_EAU, R_RIVE = (36, 58), 28, 14.0, 17.4
 CLOCHES = ((36, Y_LAC + 1, 43), (51, Y_LAC + 1, 58))
 AUTOUR = tuple((dx, dz) for dx in (-1, 0, 1) for dz in (-1, 0, 1) if dx or dz)
@@ -218,6 +219,7 @@ def construire(puits_blocs, infos):
         "bord_est": list(BORD_EST),
         "coffres": list(COFFRES),
         "apparition": APPARITION,
+        "perche": PERCHE,
         "cloches": list(CLOCHES),
     }
     return b
