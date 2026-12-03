@@ -18,7 +18,7 @@ Le chantier est découpé en 8 lots. **Duncan a choisi de faire les lots 1 à 4 
 | 4 | HUD PvP et son : annonces, fil des kills, annonceuse privée, foule, musique | **codé** (T5, T6) ; sons libres pas encore téléchargés |
 | 5-8 | Gimmick propre à chaque arène, refonte des 7 builds avec guichets et cibles de grappin, modèles Blockbench, vérification finale | hors de cette passation |
 
-« Codé » veut dire : le code existe, le build et les JUnit sont verts, les captures sont regardées. **Les GameTests ne sont pas tous verts** : au dernier passage, 149 sur 151, dont le test des renforts (`threeSoldiersSpareTheOwnersColonyAndStrikeAnEnemy`) qui échoue à chaque passage (détail en section 5). **Personne n'a encore joué ces lots avec un vrai client** : c'est l'étape suivante (section 11), une fois les GameTests repassés au vert.
+« Codé » veut dire : le code existe, le build et les JUnit sont verts, les GameTests sont verts sur **3 passages sur 3 (151/151 à chaque fois)** au commit `f93e5c2e`, les captures sont regardées (détail en section 5). **Personne n'a encore joué ces lots avec un vrai client** : c'est l'étape suivante, et la branche est prête pour elle (section 11, test à deux comptes).
 
 ## 2. Ce qui est fait (commits, du plus ancien au plus récent)
 
@@ -66,7 +66,16 @@ Le chantier est découpé en 8 lots. **Duncan a choisi de faire les lots 1 à 4 
 | `aa0a9c70` | T8-T9 | Socles, cristaux, Hâte, Bond, Rage, Bouclier, socle doré |
 | `bad81d39` | T12 | Le coffre de largage porte une texture à nous |
 | `5c2e14fb` | T11 | Les soldats frappent encore pendant la mort du propriétaire ; rendu d'objet de la bannière |
-| (ce commit) | Vérification | Spécification et passation à jour |
+| `c46f3299` | Vérification | Spécification et passation à jour après la vérification complète |
+| `897403cc` | T10, T7 | Batte avec un rendu d'objet, menu des kits entier à toutes les tailles |
+| `7289514a` | Outils | `tools/gametest_repete.sh` : bilan des GameTests sur plusieurs passages, lié au commit |
+| `82f11bcd` | T6 | Script qui pose un son libre téléchargé (ogg, `sounds.json`, crédits) en une commande |
+| `769504cb` | Passation | État réel des GameTests, serveur à deux comptes préparé par `serveurArene` |
+| `7cd1e146` | T10 | « HOME RUN » en grand chez le frappeur et la victime ; GameTest de la batte qui ne dépend plus du tick |
+| `7d627c9b` | T10 | GameTests de la batte : un échec ne laisse plus de joueurs dans l'arène, chaque coup a son lot |
+| `c086713c` | T11 | GameTest `renforts_camps` : une seule échéance pour ses deux vérifications (les deux tombaient au même tick, d'où l'échec) |
+| `f93e5c2e` | T11 | Une bannière sans soldats ou un soldat disparu laisse une trace dans le journal du serveur |
+| (ce commit) | Passation | Passation alignée sur le bilan vert du 2026-12-03 |
 
 Le code est dans `mod/src/main/java/fr/kodistan/interregne/arena/` (serveur, logique, entités, objets, bloc du socle) et `client/arena/` (HUD, annonceuse, écrans, rendus), plus quelques mixins dans `mixin/`. Les données sont dans `mod/src/main/resources/data/interregne/` : `dimension_type/`, `dimension/`, `worldgen/biome/`, `structure/arene/`, `arene/<id>.json`, `arene_kit/<id>.json`.
 
@@ -111,14 +120,14 @@ Le code est dans `mod/src/main/java/fr/kodistan/interregne/arena/` (serveur, log
 ## 4. Ce qui reste, dans l'ordre
 
 1. ~~Corriger deux défauts trouvés par la vérification finale~~ : **corrigés** après la vérification. La batte a un rendu d'objet provisoire à nous (`models/item/arena_bat.json`, `textures/item/arena_bat.png`, cible UiShot `arene-batte-objet`) ; le menu des kits ne coupe plus aucun nom et montre ses trois rangées à `854x480@2` (cartes compactes). Voir 5.
-2. **Remettre les GameTests au vert** (section 5) : `threeSoldiersSpareTheOwnersColonyAndStrikeAnEnemy` (renforts, « 0 soldiers au lieu de 3 ») échoue à chaque passage ; `aVictimGoneDuringTheFreezeIsNotThrown` (batte, « le coup de batte ne porte pas ») échoue un passage sur deux. Tant que ce n'est pas fait, les renforts (5.6) ne sont **pas** prouvés.
+2. ~~Remettre les GameTests au vert~~ : **fait**. `threeSoldiersSpareTheOwnersColonyAndStrikeAnEnemy` (renforts) échouait parce que ses deux vérifications avaient la même échéance (`c086713c`) ; `aVictimGoneDuringTheFreezeIsNotThrown` (batte) dépendait du tick d'un joueur factice (`7cd1e146`, `7d627c9b`). Bilan de `tools/gametest_repete.sh 3` au commit `f93e5c2e` : 3 passages sur 3 à 151/151 (section 5).
 3. **Test humain à deux comptes** (section 11), puis décision de Duncan sur la PR.
 4. **Télécharger les sons libres** (foule, batte, « HOME RUN ») une fois la liste de `mod/docs/credits-sons.md`, section « Arène », validée par Duncan ; aujourd'hui ce sont des sons vanilla.
-5. Remarques mineures de relecture encore ouvertes : « HOME RUN ! » affiché petit dans la barre d'action au lieu d'un texte en grand (la clé `interregne.arena.announce.home_run` existe mais n'est pas utilisée) ; un socle qui devient doré perd son contenu normal ; un cristal ramassé par un kit de mêlée sans recharge en cours est consommé pour rien ; l'ancien coffre de largage disparaît dès l'annonce du suivant ; couleur de camp dans le fil et icône de la série à revoir en jeu ; les sons `arene.*` de `sounds.json` n'ont pas de champ `subtitle` (les sous-titres existent dans les fichiers de langue mais ne sont pas reliés).
+5. Remarques mineures de relecture encore ouvertes (« HOME RUN » est réglé : il s'écrit en grand au-dessus du viseur chez le frappeur et la victime, `7cd1e146`, UiShot `arene-hud-homerun`) : un socle qui devient doré perd son contenu normal ; un cristal ramassé par un kit de mêlée sans recharge en cours est consommé pour rien ; l'ancien coffre de largage disparaît dès l'annonce du suivant ; couleur de camp dans le fil et icône de la série à revoir en jeu ; les sons `arene.*` de `sounds.json` n'ont pas de champ `subtitle` (les sous-titres existent dans les fichiers de langue mais ne sont pas reliés).
 6. Après ce chantier (fiche) : retrouver l'enregistrement « penta kill » ; Duncan enregistre les voix d'entrée des arènes. Pour les brancher : déposer `atelier/arenePVP/sorted/penta/*.wav` ou `sorted/entree_<id>/*.wav`, puis `./gradlew annonceusePrivee`. Aucun code à changer.
 7. Lots 5 à 8.
 
-## 5. État des tests (vérification complète du 2026-12-03, après la correction de la batte et du menu des kits)
+## 5. État des tests (vérification complète du 2026-12-03, au commit `f93e5c2e`)
 
 Toutes ces commandes ont été lancées depuis `mod/` du worktree, par le verrou machine, une à la fois.
 
@@ -126,13 +135,13 @@ Toutes ces commandes ont été lancées depuis `mod/` du worktree, par le verrou
 |---|---|
 | `./gradlew build --console=plain -q` | réussi |
 | `./gradlew test` (JUnit) | 289 tests dans 42 classes, 0 échec, 0 erreur, 0 ignoré |
-| `./gradlew runGameTestServer` | **rouge** : 151 GameTests lancés (dont 104 d'arène), deux passages : 150 puis 149 réussis. `threeSoldiersSpareTheOwnersColonyAndStrikeAnEnemy` (lot `arene_renforts_camps`) échoue aux deux passages, « 0 soldiers au lieu de 3 » ; `aVictimGoneDuringTheFreezeIsNotThrown` (batte) échoue au second, « le coup de batte ne porte pas ». Fin de `run/gametest.log` : « 2 required tests failed » |
-| UiShot, 19 cibles d'arène × 3 tailles (`1553x1011@4`, `1553x1011@2`, `854x480@2`) | 57 captures (`run/client/uishot/out/`), **`Layout problems: 0`**, aucune ligne `!` ; captures du menu des kits et de la batte regardées. Le journal du client ne contient plus `Unable to load model` pour un objet `interregne` |
+| `./tools/gametest_repete.sh 3` (GameTests, 3 passages) | **vert** : `run/gametest-repete/bilan.txt` donne le commit `f93e5c2e`, 0 fichier suivi modifié, « verts : 3/3 » ; chaque passage : « All 151 required tests passed » (151 GameTests, dont 104 d'arène). Les deux tests rouges de la vérification précédente (renforts `threeSoldiersSpareTheOwnersColonyAndStrikeAnEnemy`, batte `aVictimGoneDuringTheFreezeIsNotThrown`) passent aux trois passages |
+| UiShot, 20 cibles d'arène × 3 tailles (`1553x1011@4`, `1553x1011@2`, `854x480@2`) | 60 captures (`run/client/uishot/out/`), **`Layout problems: 0`**, aucune ligne `!` ; captures du menu des kits et de la batte regardées. Le journal du client ne contient plus `Unable to load model` pour un objet `interregne` |
 | `./gradlew checkEnv` | aucun `PROBLÈME` ; 3 lignes `AVERTISSEMENT` (voir ci-dessous) |
 | `./gradlew annonceusePrivee` (réel) | 28 phrases ; pack écrit dans `mod/run/client/interregne/annonceuse/` ; instances retenues : `C:\Interregne\PrismLauncher\…\Interregne` et `Y:\Games\Interregne\…\Interregne` ; `C:\Interregne\zip-build\PrismLauncher` **écarté** (pack public) ; aucun clip suivi par git |
 | Client UiShot avec le pack | journal : « Pack « Interrègne : annonceuse » actif » ; aucune erreur d'arène |
 
-Cibles UiShot : `arene-respawn`, `arene-respawn-chute`, `arene-respawn-nom-long`, `arene-hud`, `arene-hud-annonce`, `arene-hud-entree`, `arene-guichet`, `arene-guichet-pauvre`, `arene-guichet-reapparition`, `arene-hud-bonus`, `arene-socle`, `arene-hud-batte`, `arene-hud-batte-epaule`, `arene-hud-batte-rouge`, `arene-hud-annonce-largage`, `arene-coffre-largage`, `arene-renforts`, `arene-renforts-objet`, `arene-batte-objet`. Pour les relancer : `screen=` avec ces noms (`arene-respawn` produit aussi `-chute` et `-nom-long` : ne pas les demander à part, UiShot refuserait la liste) dans `run/client/uishot/request.properties`, monde `SandboxV2` (mode d'emploi dans `outils-de-test.md`, section 3). Ce qu'on voit : HUD compact à la même taille qu'à l'échelle 2 (comme le HUD du mod), fil des kills sous les deux rangées d'effets, aucun chevauchement ; annonces et nom d'arène centrés et entiers ; cercle de la batte orange puis rouge, décalé sur le viseur en vue épaule ; soldats GeckoLib et bannière rendus ; coffre de largage à notre texture ; menu des kits entier à toutes les tailles (nom long de démonstration sur deux lignes, trois rangées visibles à `854x480@2`) ; batte rendue dans l'inventaire et au sol (en main, la vue de face de la capture la montre par la tranche, comme toute arme tenue). Un compteur « Cascades: 0 » d'un autre mod apparaît en haut à gauche aux échelles 4 et `854x480@2` : il ne vient pas du HUD d'arène.
+Cibles UiShot : `arene-respawn`, `arene-respawn-chute`, `arene-respawn-nom-long`, `arene-hud`, `arene-hud-annonce`, `arene-hud-entree`, `arene-guichet`, `arene-guichet-pauvre`, `arene-guichet-reapparition`, `arene-hud-bonus`, `arene-socle`, `arene-hud-batte`, `arene-hud-batte-epaule`, `arene-hud-batte-rouge`, `arene-hud-annonce-largage`, `arene-coffre-largage`, `arene-renforts`, `arene-renforts-objet`, `arene-batte-objet`, `arene-hud-homerun`. Pour les relancer : `screen=` avec ces noms (`arene-respawn` produit aussi `-chute` et `-nom-long` : ne pas les demander à part, UiShot refuserait la liste) dans `run/client/uishot/request.properties`, monde `SandboxV2` (mode d'emploi dans `outils-de-test.md`, section 3). Ce qu'on voit : HUD compact à la même taille qu'à l'échelle 2 (comme le HUD du mod), fil des kills sous les deux rangées d'effets, aucun chevauchement ; annonces et nom d'arène centrés et entiers ; cercle de la batte orange puis rouge, décalé sur le viseur en vue épaule ; « HOME RUN » en grandes lettres dorées au-dessus du viseur, entier aux trois tailles ; soldats GeckoLib et bannière rendus ; coffre de largage à notre texture ; menu des kits entier à toutes les tailles (nom long de démonstration sur deux lignes, trois rangées visibles à `854x480@2`) ; batte rendue dans l'inventaire et au sol (en main, la vue de face de la capture la montre par la tranche, comme toute arme tenue). Un compteur « Cascades: 0 » d'un autre mod apparaît en haut à gauche aux échelles 4 et `854x480@2` : il ne vient pas du HUD d'arène.
 
 **Avertissements de `checkEnv`, justifiés** : 67 configs modifiées par rapport à `env/config` et 18 fichiers de config locaux absents de `env/config` (mods RPG et FancyMenu qui réécrivent leurs fichiers au lancement du client de test). Aucun réglage d'arène n'est dans ces fichiers : rien à capturer pour ce chantier.
 
@@ -142,13 +151,12 @@ Cibles UiShot : `arene-respawn`, `arene-respawn-chute`, `arene-respawn-nom-long`
 - Les vrais kits RPG (mods absents du serveur de GameTests) : couverts par le JUnit de lecture des fichiers et par le test en jeu.
 - Arrêt brutal du serveur en pleine partie, puis reconnexion : seulement simulé.
 - Caméra de mort, ressenti du combat, Rage (tremblement, couloirs), batte (arrêt sur image, éjection, vibration), renforts, largage, sons et annonces, positions provisoires des Portes.
-- **Renforts : le GameTest qui prouve que les 3 soldats apparaissent, épargnent la colonie du propriétaire et frappent un ennemi est rouge.** Les autres tests de renforts (durée, sortie, tarif réduit, aucune classe MineColonies) passent, mais l'apparition des soldats face à un ennemi n'est pas prouvée.
 - Le serveur de test à deux comptes préparé par `./gradlew serveurArene` : la tâche a été lancée (fichiers écrits, arrêt sur l'EULA comme prévu), mais le serveur n'a pas démarré, faute d'EULA acceptée (décision de Duncan).
 - Garde « même IP » : seulement en JUnit.
 
 ## 6. Problèmes connus
 
-- **Tests instables préexistants, sans lien avec les arènes** : `ColonyGoneTests.theContractsOfADeletedColonyAreRefunded` (« getPermissions ») et `CommerceTests` (escorte). Ils sont passés au dernier passage.
+- **Tests instables préexistants, sans lien avec les arènes** : `ColonyGoneTests.theContractsOfADeletedColonyAreRefunded` (« getPermissions ») et `CommerceTests` (escorte). Ils sont passés aux trois passages du bilan. C'est pour eux qu'on ne cite que le bilan de `tools/gametest_repete.sh`, jamais un passage seul.
 - **Une sauvegarde mise de côté** (`.a_verifier`) n'a pas d'outil de restitution en jeu : un admin doit la traiter à la main. Ce cas ne devrait plus se produire.
 - **Si un autre mod casse la gestion des effets**, les effets d'arène peuvent rester sur le joueur à sa sortie. Seuls les objets sont garantis. Les modificateurs `interregne:arene_*` (bonus, Rage) sont retirés par leur identifiant.
 - **Changement de jour avec des joueurs dans l'arène** : `ArenaRuntime.close()` ne fait que journaliser. Pas de sortie forcée tant que Duncan n'a pas décidé du rythme des journées.
@@ -190,7 +198,8 @@ Depuis `mod/`, en Git Bash, client Minecraft fermé pour les commandes Gradle :
 |---|---|
 | `./gradlew build --console=plain -q` | compiler |
 | `./gradlew test --console=plain` | JUnit |
-| `./gradlew runGameTestServer > run/gametest.log 2>&1` | GameTests ; la fin du journal doit dire « All N required tests passed » |
+| `./gradlew runGameTestServer > run/gametest.log 2>&1` | GameTests, un passage ; la fin du journal doit dire « All N required tests passed » |
+| `./tools/gametest_repete.sh 3` | GameTests trois fois, bilan lié au commit dans `run/gametest-repete/bilan.txt` : seul ce bilan permet de dire « GameTests verts » |
 | `./gradlew runClient` | client de test (compte « Dev », monde `SandboxV2`) |
 | `./gradlew runServer` | serveur de test du worktree (`run/server/`) |
 | `./gradlew serveurArene runServer` | prépare `run/server/` pour le test à deux comptes (hors ligne, blocs de commande, Duncan et Luca ops, `sameVictimSeconds = 0`), puis le lance ; s'arrête avant si l'EULA n'est pas acceptée |
@@ -242,7 +251,7 @@ Préparation : serveur et clients lancés comme en section 10 (`sameVictimSecond
 9. **Guichet et kits** : clic droit sur le guichetier juste après la réapparition → menu des kits, prix dans le bouton ; achat avec assez d'Influence, refus sans assez ; le kit acheté revient gratuitement à chaque réapparition, et disparaît à la sortie ; changement depuis l'écran de réapparition (« Changer de kit ») ; vérifier que les vrais kits RPG (sorts, grimoire, runes) marchent, ce que les GameTests ne peuvent pas faire.
 10. **Socles et munitions** : ramasser en passant, rayon de couleur, anneau de retour ; munitions en bas à droite, rouges sous 20 % ; cristaux lâchés à la mort de l'autre ; cristal sur voleur ou guerrier : recharges raccourcies.
 11. **Bonus** : `/arene dev bonus rage` dans un couloir bas des Portes (taille plafonnée, pas d'étouffement, tremblement chez l'autre joueur), `bouclier` (absorbe puis se brise), `hate`, `bond`.
-12. **Batte** : `/arene dev donner batte` ; charge (vibre, brille), coup sur l'autre : arrêt sur image puis éjection ; cercle orange puis rouge autour du viseur, aussi en vue épaule ; batte cassée après un coup ou 30 s, l'objet d'avant revient. Rendu provisoire : batte plate à notre texture.
+12. **Batte** : `/arene dev donner batte` ; charge (vibre, brille), coup sur l'autre : arrêt sur image puis éjection ; cercle orange puis rouge autour du viseur, aussi en vue épaule ; « HOME RUN » en grand au-dessus du viseur, sur les deux écrans, au moment du coup ; batte cassée après un coup ou 30 s, l'objet d'avant revient. Rendu provisoire : batte plate à notre texture.
 13. **Renforts** : `/arene dev donner banniere`, la planter : 3 soldats qui attaquent l'autre compte (s'il est d'une autre colonie), pas le propriétaire ; disparus après 30 s ; kill payé au tarif réduit (« +2 »).
 14. **Largage** : `/arene dev largage` : annonce LARGAGE, colonne de lumière, coffre qui descend ; ouverture 3 s de clic droit maintenu, interrompue si l'autre compte frappe ; contient la batte ou la bannière.
 15. **Socle doré** : `/arene dev socledore` : un socle devient doré et porte la batte ou la bannière.
@@ -306,11 +315,11 @@ Légende : **fait** (codé et prouvé par test ou capture) ; **écart** (fait au
 | 5.5 Recul selon la vie manquante, arrêt sur image 4 ticks, éjection | fait, en jeu | JUnit `BatTest`, `aVictimGoneDuringTheFreezeIsNotThrown`, `aFallUnderTheArenaAfterABatThrowIsTheBattersKill` |
 | 5.5 Casse après un coup ou à 30 s | fait | `ArenaBatTests` (durée vérifiée) |
 | 5.5 Cercle du viseur, vue épaule | fait | UiShot `arene-hud-batte`, `-epaule`, `-rouge` |
-| 5.5 Son batte + foule + « HOME RUN » | écart | sons vanilla en attendant les sons libres ; « HOME RUN ! » petit, dans la barre d'action |
+| 5.5 Son batte + foule + « HOME RUN » | fait pour le texte, écart pour le son | « HOME RUN » en grand chez le frappeur et la victime (`7cd1e146`, UiShot `arene-hud-homerun`) ; sons vanilla en attendant les sons libres |
 | 5.5 Modèle de l'objet | fait, provisoire | objet plat à texture à nous, UiShot `arene-batte-objet` ; Blockbench au lot 7 |
-| 5.6 Bannière objet → entité, 3 soldats (2 légionnaires, 1 archère) | codé, **pas prouvé** | GameTest `threeSoldiersSpareTheOwnersColonyAndStrikeAnEnemy` **rouge** aux deux derniers passages (« 0 soldiers au lieu de 3 ») ; seule la capture UiShot `arene-renforts` montre les soldats |
+| 5.6 Bannière objet → entité, 3 soldats (2 légionnaires, 1 archère) | fait | GameTest `threeSoldiersSpareTheOwnersColonyAndStrikeAnEnemy`, vert aux 3 passages du bilan ; UiShot `arene-renforts` |
 | 5.6 Entités à nous, aucune classe MineColonies | fait | `noMineColoniesInTheSoldiersHierarchy` |
-| 5.6 `OwnableEntity` + `isAlliedTo`, aucune équipe | fait, en partie | `noMineColoniesInTheSoldiersHierarchy` ; la colonie épargnée dépend du test rouge ci-dessus |
+| 5.6 `OwnableEntity` + `isAlliedTo`, aucune équipe | fait | `noMineColoniesInTheSoldiersHierarchy`, `threeSoldiersSpareTheOwnersColonyAndStrikeAnEnemy` (colonie du propriétaire épargnée, ennemi frappé) |
 | 5.6 30 s, sortie du propriétaire, fermeture | fait | `soldiersOutliveTheOwnersDeathAndGoAfterTheirTime`, `soldiersGoAtTheOwnersExit` |
 | 5.6 Kills au tarif réduit | fait | `aSoldiersKillPaysTheReducedRate` |
 | 5.7 Socle doré dans les arènes fermées seulement, 5 ± 1 min | fait | `aGoldenPedestalOnlyInAClosedArena` ; perte du contenu normal (4.4) |
@@ -328,7 +337,7 @@ Légende : **fait** (codé et prouvé par test ou capture) ; **écart** (fait au
 | 6.1 Bonus et Influence de la session en haut à gauche | fait | UiShot `arene-hud-bonus` |
 | 6.1 Cercle de la batte au viseur Shoulder Surfing | fait | UiShot `arene-hud-batte-epaule` |
 | 6.1 Réapparition : compte à rebours, mini-carte, « Changer de kit » | fait | UiShot `arene-respawn*` |
-| 6.1 Aucune troncature à aucune échelle | fait | UiShot 57 captures (19 cibles × 3 tailles), zéro `!` (menu des kits corrigé après la vérification) |
+| 6.1 Aucune troncature à aucune échelle | fait | UiShot 60 captures (20 cibles × 3 tailles), `Layout problems: 0`, zéro `!` |
 | 6.2 `.gitignore`, pack privé, conversion ffmpeg, accents retirés | fait | exécution réelle de `annonceusePrivee` (5) ; aucun clip suivi |
 | 6.2 Le mod active le pack seul ; texte seul sans pack | fait | journal du client ; JUnit `AnnouncerKeysTest` |
 | 6.2 Instance du launcher trouvée seule, jamais le zip public | fait | `zip-build` écarté à l'exécution réelle |
@@ -363,16 +372,16 @@ Légende : **fait** (codé et prouvé par test ou capture) ; **écart** (fait au
 | GameTests guichet (achat, refus, hors protection, munitions) | fait (`ArenaKitTests`, 8 tests) |
 | GameTests socles (ramassage, minuteur, plafond) | fait (`ArenaPickupTests`) |
 | GameTests Rage et Bouclier (retrait fin/mort/sortie, couloir de 2 blocs) | fait (`ArenaBonusTests`) |
-| GameTests batte (mise de côté, casse après un coup, à 30 s) | écrits (`ArenaBatTests`, 7 tests) ; **instable** : `aVictimGoneDuringTheFreezeIsNotThrown` a échoué au dernier passage |
-| GameTests renforts (3 soldats, colonie épargnée, 30 s, tarif réduit, aucune équipe) | écrits (`ArenaReinforcementTests`, 6 tests) ; **rouge** : `threeSoldiersSpareTheOwnersColonyAndStrikeAnEnemy` échoue à chaque passage |
+| GameTests batte (mise de côté, casse après un coup, à 30 s) | fait (`ArenaBatTests`, 7 tests), verts aux 3 passages du bilan |
+| GameTests renforts (3 soldats, colonie épargnée, 30 s, tarif réduit, aucune équipe) | fait (`ArenaReinforcementTests`, 6 tests), verts aux 3 passages du bilan |
 | GameTest largage interrompu par un coup | fait (`anEnemyBlowStopsTheOpeningButACancelledAllyBlowDoesNot`) |
-| UiShot des cibles de 6.1 aux 3 tailles, zéro `!` | fait : 57 captures, `Layout problems: 0` |
-| En jeu à deux comptes | à faire (section 11), après le retour au vert des GameTests |
+| UiShot des cibles de 6.1 aux 3 tailles, zéro `!` | fait : 60 captures, `Layout problems: 0` |
+| En jeu à deux comptes | à faire (section 11) : rien ne le bloque, les GameTests sont verts |
 | Blocs de commande sur le serveur dédié (`enable-command-block`) | à faire avec `serveurArene runServer` |
 
 ## 13. Journal des GameTests : chaque erreur classée
 
-Passage du 2026-12-03 (`run/gametest.log`, 69 lignes `ERROR`, toutes attendues ou sans lien) :
+Bilan du 2026-12-03 au commit `f93e5c2e` (`run/gametest-repete/passage-1.log` à `passage-3.log`, 69 lignes `ERROR` par passage, toutes attendues ou sans lien ; les numéros `arene_N` des joueurs factices changent d'un passage à l'autre) :
 
 | Erreur | Nombre | Classement |
 |---|---|---|
