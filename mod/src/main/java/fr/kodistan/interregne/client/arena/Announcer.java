@@ -149,6 +149,10 @@ public final class Announcer
     @Nullable
     static Announcement of(final ArenaEventPayload event, final boolean mine)
     {
+        if (event.kind() == ArenaEventPayload.Kind.AIRDROP)
+        {
+            return airdrop();
+        }
         if (!event.hasKiller())
         {
             return null;
@@ -167,7 +171,18 @@ public final class Announcer
                 }
                 yield streak == null ? null : new Announcement(streak, null, event.killerName(), voice, mine);
             }
+            case AIRDROP -> airdrop();
         };
+    }
+
+    /**
+     * « LARGAGE », and under it what it means. Nobody's side: written in gold for everyone. No voice yet (no clip for it
+     * in the announcer's folders); the announcement's sound is {@link ArenaSounds#AIRDROP_ANNOUNCE}.
+     */
+    public static Announcement airdrop()
+    {
+        return new Announcement("interregne.arena.announce.airdrop", null,
+          net.minecraft.network.chat.Component.translatable("interregne.arena.airdrop.incoming").getString(), null, true);
     }
 
     @Nullable
@@ -194,7 +209,7 @@ public final class Announcer
         {
             case KILL -> event.multiKill() >= 2 ? Crowd.BIG : Crowd.KILL;
             case SHUTDOWN -> Crowd.BIG;
-            case FIRST_BLOOD -> Crowd.NONE;
+            case FIRST_BLOOD, AIRDROP -> Crowd.NONE;
         };
     }
 
@@ -218,6 +233,7 @@ public final class Announcer
         }
         final List<ClientArena.Received> events = ClientArena.events();
         Crowd crowd = Crowd.NONE;
+        boolean airdrop = false;
         for (final ClientArena.Received received : events)
         {
             if (!SEEN.add(received))
@@ -225,6 +241,7 @@ public final class Announcer
                 continue;
             }
             final ArenaEventPayload payload = received.event();
+            airdrop |= payload.kind() == ArenaEventPayload.Kind.AIRDROP;
             final Announcement announcement = of(payload, ownSide(payload.killer(), payload.killerColony()));
             if (announcement != null)
             {
@@ -241,6 +258,10 @@ public final class Announcer
         if (crowd != Crowd.NONE)
         {
             play((crowd == Crowd.BIG ? ArenaSounds.CROWD_BIG : ArenaSounds.CROWD_KILL).getLocation(), SoundSource.AMBIENT);
+        }
+        if (airdrop)
+        {
+            play(ArenaSounds.AIRDROP_ANNOUNCE.getLocation(), SoundSource.AMBIENT);
         }
         final Announcement started = QUEUE.advance(System.currentTimeMillis(), entrySeen + ENTRY_MS);
         if (started != null && started.voice() != null)
