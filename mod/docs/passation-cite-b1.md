@@ -66,13 +66,13 @@ Limites des captures :
 - **`checkEnv`** (2026-12-03 17:07Z, worktree `mc-cite-imperiale`) : aucun `PROBLÈME`, mods conformes à `env/mods.txt`. Deux avertissements : 7 configs de `run/` modifiées par rapport à `env/config`, et 27 fichiers de config locaux absents de `env/config` (FancyMenu surtout). Ce sont des réglages écrits par les clients et serveurs de test du chantier dans le dossier `run/` du worktree. Ils ne sont pas recapturés : `captureConfig` publierait ces réglages de test dans l'environnement partagé.
 - **Le contrôleur sur le plan généré** : 8 erreurs. Le générateur ne trouve pas la porte de 6 grandes structures ou huttes, et la porte de la taverne est décalée de 2 blocs. Le plan JSON, lui, est à 0 erreur (détail au §10.2 du plan).
 - **JUnit** : 6 tests rouges au dernier passage, plus 2 GameTests d'après le journal (§10.3 du plan).
-- **Textures des chevaux** : rien n'est fait, c'est un choix réservé (entité `cheval_imperial`).
+- **Textures des chevaux** : faites, sans nouvelle entité. Les 5 robes (roncin, alezan, palefroi, destrier, cheval de parade) sont peintes par-dessus le cheval vanilla, sur les chevaux achetés et sur ceux des box et des prés. Elles ont été générées par un script sur le patron du modèle vanilla, pas peintes à la main. Leur source à retoucher dans Blockbench : `art/cite-ecuries/chevaux.bbmodel`.
 - **Rien de tout cela n'a été testé en jeu par un humain.** Les preuves sont les captures, le contrôleur et les tests.
 
 ## 6. Questions ouvertes pour Duncan
 
 Le muret de l'entrée de la place et les 15 blocs ne sont pas des questions : ce sont deux défauts à corriger dans B1 (§5).
 
-1. **Chevaux** : valides-tu l'entité `cheval_imperial` (sous-classe du cheval vanilla, robe lue dans `chevaux.json`) pour porter les 5 textures ?
+1. **Chevaux** : les robes passent par une couche de rendu sur le cheval vanilla, pas par une entité `cheval_imperial`. Rien de neuf dans la sauvegarde, en dehors d'une chaîne dans les données du cheval. Les robes te conviennent-elles telles quelles, ou veux-tu les repeindre dans Blockbench ?
 2. **Questions du §9 du plan appliquées telles qu'écrites** (Q3, Q4, Q8, Q10, Q11, Q12, Q15) : à confirmer en marchant. Q9 (couleur des particules de la banque), Q13 (ardoise de l'église) et Q14 (portes décentrées) restent ouvertes.
 3. **À juger en jeu** : la largeur de l'axe et des diagonales, la hauteur des ponts sur la rigole et sur le canal du palais, les bornes du bras ouest.

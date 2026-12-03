@@ -186,6 +186,11 @@ public final class SudShops
         horse.setCustomName(Component.literal(spec.name()));
         horse.setPersistenceRequired();
         horse.equipSaddle(new ItemStack(Items.SADDLE), SoundSource.NEUTRAL);
+        final int line = HORSES.indexOf(spec);
+        if (line >= 0 && line < fr.kodistan.interregne.cite.services.Robes.COATS.size())
+        {
+            fr.kodistan.interregne.cite.services.Robes.dress(horse, fr.kodistan.interregne.cite.services.Robes.COATS.get(line));
+        }
         player.serverLevel().addFreshEntity(horse);
         return horse;
     }

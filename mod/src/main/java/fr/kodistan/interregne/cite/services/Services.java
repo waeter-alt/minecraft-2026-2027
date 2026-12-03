@@ -67,6 +67,7 @@ public final class Services
     public static void register(final PayloadRegistrar r)
     {
         r.playToServer(ServiceActionPayload.TYPE, ServiceActionPayload.STREAM_CODEC, Services::onAction);
+        Robes.register(r);
         Net.toClient(r, ServiceStatePayload.TYPE, ServiceStatePayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.cite.ServiceScreen.receive(p));
     }
 

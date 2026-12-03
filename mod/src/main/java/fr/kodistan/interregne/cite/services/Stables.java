@@ -21,8 +21,9 @@ import java.util.List;
 
 /**
  * Les écuries: five horses to buy, each with its own speed, jump, health and coat; the parade horse is the strongest.
- * A bought horse appears next to the buyer already tamed, saddled and named after them. The coats are the vanilla
- * horse skins (a coat and a marking each), chosen in data/interregne/cite_services/chevaux.json.
+ * A bought horse appears next to the buyer already tamed, saddled and named after them. Its coat is the stables' own
+ * (textures/entity/cheval/&lt;id&gt;.png, see {@link Robes}); the vanilla coat of chevaux.json stays underneath, for a
+ * client without the mod's resources and for the colour swatch of the window.
  */
 final class Stables implements Services.Service
 {
@@ -144,5 +145,6 @@ final class Stables implements Services.Service
         {
             horse.setBodyArmorItem(new ItemStack(Items.GOLDEN_HORSE_ARMOR));
         }
+        Robes.dress(horse, data.id());
     }
 }

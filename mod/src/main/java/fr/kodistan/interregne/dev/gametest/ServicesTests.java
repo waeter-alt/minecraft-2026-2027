@@ -413,6 +413,10 @@ public final class ServicesTests
             {
                 helper.fail("the horse has no saddle");
             }
+            if (!alezan.id().equals(fr.kodistan.interregne.cite.services.Robes.coat(horse)))
+            {
+                helper.fail("the horse does not wear the stables' coat: " + fr.kodistan.interregne.cite.services.Robes.coat(horse));
+            }
             if (horse.getCustomName() == null || !horse.getCustomName().getString().contains("client-service") || !horse.getCustomName().getString().contains(alezan.name()))
             {
                 helper.fail("the horse is not named after the buyer: " + horse.getCustomName());
@@ -435,9 +439,11 @@ public final class ServicesTests
         act(player, vendor, ServiceActionPayload.BUY_HORSE, ServiceData.horses().size() - 1, parade.price());
         helper.runAfterDelay(2, () -> {
             final Horse horse = horsesAround(helper, player).getFirst();
-            if (horse.getVariant() != parade.coat() || horse.getMarkings() != parade.marks())
+            // The stables' own coat is drawn over the vanilla one; the vanilla markings would show through it, so they go
+            if (horse.getVariant() != parade.coat() || horse.getMarkings() != net.minecraft.world.entity.animal.horse.Markings.NONE
+                  || !parade.id().equals(fr.kodistan.interregne.cite.services.Robes.coat(horse)))
             {
-                helper.fail("the parade horse has coat " + horse.getVariant() + "/" + horse.getMarkings());
+                helper.fail("the parade horse has coat " + horse.getVariant() + "/" + horse.getMarkings() + ", robe " + fr.kodistan.interregne.cite.services.Robes.coat(horse));
             }
             if (!horse.getBodyArmorItem().is(Items.GOLDEN_HORSE_ARMOR))
             {
