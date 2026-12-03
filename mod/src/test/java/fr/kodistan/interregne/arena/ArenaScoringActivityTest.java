@@ -1,5 +1,6 @@
 package fr.kodistan.interregne.arena;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.net.InetAddress;
@@ -14,6 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ArenaScoringActivityTest
 {
     @Test
+    @DisplayName("rotation serveur seule ne compte pas")
     void theServerSeenLookAloneIsNotActivity()
     {
         // Shoulder Surfing turns the camera, not the player: the look the server sees is no longer a source of activity.
@@ -29,6 +31,7 @@ class ArenaScoringActivityTest
     }
 
     @Test
+    @DisplayName("saut après un coup ignoré")
     void aJumpRightAfterABlowIsIgnored()
     {
         // The knockback lifts the victim off the ground: the server sees a jump that the player did not do
@@ -36,6 +39,18 @@ class ArenaScoringActivityTest
         assertFalse(ArenaScoring.jumpCounts(100, 100 + ArenaScoring.KNOCKBACK_TICKS));
         assertTrue(ArenaScoring.jumpCounts(100, 101 + ArenaScoring.KNOCKBACK_TICKS));
         assertTrue(ArenaScoring.jumpCounts(null, 5), "never hurt: every jump is the player's");
+    }
+
+    @Test
+    @DisplayName("rotation imposée à la réapparition ignorée")
+    void anActivityPacketRightAfterARespawnIsIgnored()
+    {
+        // The death camera stops and the teleport turns the player to the spawn's angle: the client sees the camera turn
+        // and sends a packet the player did not ask for
+        assertFalse(ArenaScoring.clientPacketCounts(100, 100));
+        assertFalse(ArenaScoring.clientPacketCounts(100, 100 + ArenaScoring.RESPAWN_GRACE_TICKS));
+        assertTrue(ArenaScoring.clientPacketCounts(100, 101 + ArenaScoring.RESPAWN_GRACE_TICKS));
+        assertTrue(ArenaScoring.clientPacketCounts(null, 5), "never respawned: every packet is the player's");
     }
 
     @Test

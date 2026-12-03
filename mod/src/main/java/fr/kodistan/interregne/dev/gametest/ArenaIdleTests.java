@@ -3,6 +3,7 @@ package fr.kodistan.interregne.dev.gametest;
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.arena.ArenaCamps;
+import fr.kodistan.interregne.arena.ArenaDeath;
 import fr.kodistan.interregne.arena.ArenaScore;
 import fr.kodistan.interregne.arena.ArenaScoring;
 import fr.kodistan.interregne.arena.ArenaSessions;
@@ -13,6 +14,8 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static fr.kodistan.interregne.dev.gametest.ArenaSessionTests.enter;
 import static fr.kodistan.interregne.dev.gametest.ArenaSessionTests.leave;
@@ -129,6 +132,56 @@ public final class ArenaIdleTests
             killIdleThenActive(helper, server, killer, witness, jumper);
             finish(helper, killer, jumper, witness);
         });
+    }
+
+    /**
+     * An idle victim killed, then respawned by the game: her client sees the camera snap back (death camera stopped,
+     * teleport to the spawn's angle) and sends an activity packet in the first tick. That turn is not hers: she stays idle
+     * from one life to the next, and a second killer (not the same-victim guard) is paid nothing either.
+     *
+     * <p>As above, the packet is simulated by calling what its handler calls, in the tick the respawn is seen.
+     */
+    @GameTest(template = "empty", batch = "arene_idle_reapparition", timeoutTicks = 1500)
+    public static void anIdleVictimStaysIdleAcrossARespawn(final GameTestHelper helper)
+    {
+        final MinecraftServer server = helper.getLevel().getServer();
+        final ServerPlayer killer = start(helper);
+        final ServerPlayer second = player(helper);
+        final ServerPlayer victim = player(helper);
+        enter(helper, killer);
+        enter(helper, second);
+        enter(helper, victim);
+        final int killedAt = JOINED + Config.ARENA_AFK_SECONDS.get() * 20 + 20;
+        final AtomicInteger respawnedAt = new AtomicInteger(-1);
+        helper.runAfterDelay(killedAt, () -> {
+            hit(victim, killer, 1000);
+            helper.assertTrue(ArenaDeath.isDead(victim), "victime pas morte d'arène");
+            helper.assertTrue(Influence.get(server, killer.getUUID()) == 0, "kill de la victime inactive payé : "
+              + Influence.get(server, killer.getUUID()) + " Influence");
+        });
+        final int wait = Config.ARENA_RESPAWN_SECONDS.get() * 20 + 40;
+        final int protection = Config.ARENA_SPAWN_PROTECTION_TICKS.get();
+        // One check per tick (no runAfterDelay from inside a scheduled one: the schedule is being walked through)
+        for (int at = killedAt + 1; at <= killedAt + wait + protection + 5; at++)
+        {
+            helper.runAfterDelay(at, () -> {
+                final int now = server.getTickCount();
+                if (respawnedAt.get() < 0 && !ArenaDeath.isDead(victim))
+                {
+                    respawnedAt.set(now);
+                    ArenaScoring.clientActivity(victim);
+                }
+                else if (respawnedAt.get() >= 0 && now == respawnedAt.get() + protection + 5)
+                {
+                    hit(victim, second, 1000);
+                    helper.assertTrue(ArenaDeath.isDead(victim), "victime pas tuée après la protection");
+                    helper.assertTrue(Influence.get(server, second.getUUID()) == 0, "kill d'une victime restée immobile depuis sa réapparition payé : "
+                      + Influence.get(server, second.getUUID()) + " Influence");
+                    finish(helper, killer, second, victim);
+                }
+            });
+        }
+        helper.runAfterDelay(killedAt + wait, () -> helper.assertTrue(respawnedAt.get() >= 0, "victime pas réapparue"));
     }
 
     private static ServerPlayer start(final GameTestHelper helper)

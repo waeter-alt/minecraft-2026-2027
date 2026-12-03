@@ -46,6 +46,14 @@ public final class ArenaScoring
     private static final Map<UUID, Integer> HURT = new ConcurrentHashMap<>();
     /** How long after a blow taken a jump seen by the server is still taken for knockback. */
     static final int KNOCKBACK_TICKS = 20;
+    /** When each player was last handed a new life by the game (respawn). */
+    private static final Map<UUID, Integer> REBASED = new ConcurrentHashMap<>();
+    /**
+     * How long after a respawn the client's activity packet is ignored: the client cannot tell the camera snapped back by
+     * the game (death camera stopped, teleport to the spawn's angle) from a mouse move, and sends a packet for it. Covers
+     * the round trip, with room for a slow connection.
+     */
+    static final int RESPAWN_GRACE_TICKS = 40;
     private static boolean warnedShared;
 
     private ArenaScoring()
@@ -78,6 +86,7 @@ public final class ArenaScoring
         SCORE.clear();
         SLOT.clear();
         HURT.clear();
+        REBASED.clear();
         warnedShared = false;
     }
 
@@ -111,13 +120,26 @@ public final class ArenaScoring
     /** What the activity packet does once it reached the server; public for the GameTests, whose fake players send none. */
     public static void clientActivity(final ServerPlayer player)
     {
-        act(player);
+        if (clientPacketCounts(REBASED.get(player.getUUID()), player.server.getTickCount()))
+        {
+            act(player);
+        }
     }
 
-    /** The player was handed a new life by the game (respawn): the slot they hold now is not their doing. */
+    /**
+     * The player was handed a new life by the game (respawn): the slot they hold now and the turn of their camera are not
+     * their doing.
+     */
     static void rebase(final ServerPlayer player)
     {
         SLOT.put(player.getUUID(), player.getInventory().selected);
+        REBASED.put(player.getUUID(), player.server.getTickCount());
+    }
+
+    /** Whether an activity packet is the player's: not within {@link #RESPAWN_GRACE_TICKS} of a respawn. */
+    static boolean clientPacketCounts(@Nullable final Integer rebasedAt, final int now)
+    {
+        return rebasedAt == null || now - rebasedAt > RESPAWN_GRACE_TICKS;
     }
 
     /**
@@ -276,6 +298,7 @@ public final class ArenaScoring
         SCORE.forget(player.getUUID());
         SLOT.remove(player.getUUID());
         HURT.remove(player.getUUID());
+        REBASED.remove(player.getUUID());
         player.sendSystemMessage(Component.literal("Arène : " + stats.kills() + " kill(s), " + stats.deaths() + " mort(s), meilleure série "
           + stats.bestStreak() + ", " + stats.influence() + " Influence gagnée.").withStyle(ChatFormatting.LIGHT_PURPLE));
     }
