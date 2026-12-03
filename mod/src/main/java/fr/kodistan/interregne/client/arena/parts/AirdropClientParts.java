@@ -3,6 +3,7 @@ package fr.kodistan.interregne.client.arena.parts;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.arena.ArenaAirdropParts;
 import fr.kodistan.interregne.arena.entity.ArenaCrateEntity;
 import fr.kodistan.interregne.client.arena.ClientArena;
@@ -12,7 +13,6 @@ import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -61,12 +61,15 @@ public final class AirdropClientParts
     }
 
     /**
-     * Provisional look (mod/docs/mode-pvp.md, 5.7): the vanilla chest, one and a half times its size, closed. The Blockbench
-     * model replaces this renderer, not the entity.
+     * Provisional look (mod/docs/mode-pvp.md, 5.7): the vanilla chest geometry, one and a half times its size, closed,
+     * painted with our own texture (mod/tools/gen_coffre_largage_texture.py). The Blockbench model replaces this renderer,
+     * not the entity.
      */
     static final class CrateRenderer extends EntityRenderer<ArenaCrateEntity>
     {
         private static final float SCALE = 1.5F;
+        private static final ResourceLocation TEXTURE =
+          ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "textures/entity/arene/coffre_largage.png");
         private final ModelPart bottom;
         private final ModelPart lid;
         private final ModelPart lock;
@@ -89,7 +92,7 @@ public final class AirdropClientParts
             pose.mulPose(Axis.YP.rotationDegrees(-crate.getYRot()));
             pose.scale(SCALE, SCALE, SCALE);
             pose.translate(-0.5, 0, -0.5);
-            final VertexConsumer consumer = Sheets.CHEST_LOCATION.buffer(buffers, RenderType::entityCutout);
+            final VertexConsumer consumer = buffers.getBuffer(RenderType.entityCutout(TEXTURE));
             lid.xRot = 0;
             lock.xRot = 0;
             bottom.render(pose, consumer, light, OverlayTexture.NO_OVERLAY);
@@ -102,7 +105,7 @@ public final class AirdropClientParts
         @Override
         public ResourceLocation getTextureLocation(final ArenaCrateEntity crate)
         {
-            return Sheets.CHEST_SHEET;
+            return TEXTURE;
         }
     }
 }
