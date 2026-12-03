@@ -23,6 +23,7 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -107,19 +108,12 @@ class EgliseBuildTest
     }
 
     @Test
-    void theBoardIsMadeOfTheWorkingPanel()
+    void theBoardIsNoLongerOnThePlan()
     {
-        final CiteRegistry.Job job = CiteRegistry.get().allJobs(PLAN).stream().filter(j -> j.structure().id().equals(Eglise.TABLEAU_GROUPES) && j.element() != null)
-          .findFirst().orElseThrow();
-        final MemoryCanvas canvas = job.build(PLAN, TERRAIN);
-        final int[] panels = {0};
-        canvas.forEach((x, y, z, s) -> {
-            if (s.getBlock() instanceof GroupBoardBlock)
-            {
-                panels[0]++;
-            }
-        });
-        assertEquals(12, panels[0], "six panels, two high");
+        // Withdrawn for now (Duncan, 2026-12-03): the block and its screen stay registered, but no element builds the board
+        assertTrue(CiteRegistry.get().allJobs(PLAN).stream().noneMatch(j -> j.structure().id().equals(Eglise.TABLEAU_GROUPES) && j.element() != null),
+          "no plan element builds the group board");
+        assertNull(PLAN.element(Eglise.TABLEAU_GROUPES), "the group board is out of plan.json");
     }
 
     // --- the files the blocks need -------------------------------------------------------------------------------

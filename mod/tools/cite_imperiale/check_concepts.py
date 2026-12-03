@@ -11,7 +11,7 @@ Vérifie, pour chaque boutique ou service :
 - banque : aucune couleur de particules (question réservée à Duncan).
 
 La liste des ids vient de plan-circulation.json (batiments de catégorie boutique ou service)
-s'il existe, sinon de la liste des 16 ids de la conception (§5.5).
+s'il existe, sinon de la liste des 15 ids de la conception (§5.5 ; le tableau des groupes est retiré le 2026-12-03).
 
 Usage : python check_concepts.py   (sort 0 si tout passe, 1 sinon)
 """
@@ -31,7 +31,7 @@ IMG = os.path.join(MOD, "docs", "img", "concepts")
 IDS_CONCEPTION = [
     "banque_imperiale", "hotel_des_ventes", "casino", "taverne_auberge", "forge", "ecuries",
     "atelier_d_armes", "tour_du_mage", "enchanteur", "apothicaire", "bazar", "bijouterie",
-    "stand_de_tir_a_l_arc", "etals_du_marche", "eglise_et_clocher_portails", "tableau_des_groupes",
+    "stand_de_tir_a_l_arc", "etals_du_marche", "eglise_et_clocher_portails",
 ]
 
 RUBRIQUES = [

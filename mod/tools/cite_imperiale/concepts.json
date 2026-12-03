@@ -1,5 +1,5 @@
 {
-  "_doc": "Croquis de volume et de couleur des 16 boutiques et services (chantier A, mod/docs/cite-imperiale-concepts.md). Ce n'est pas un modèle : Blockbench reste l'outil de B. Repère local : x le long de la façade, y vers le haut, z de l'arrière (0) vers la façade (z = emprise[1]) ; la façade regarde toujours +z, le côté vu à gauche du croquis. 'porte' = [x, z] au sol. Primitives : box (p = coin bas, s = taille), cyl (p = centre de la première face, l = longueur le long de 'axe', 'inner' = rayon creux, 'garde' = haut|bas pour un demi-anneau, 'ymin' coupe sous cette hauteur), cone (p = centre de la base), prism (toit à deux pentes, 'faitage' x|z), sphere, octa (p = centre), line (a -> b, épaisseur e). 'rep' = {n, pas: [dx, dy, dz]} répète une primitive n fois (compte pour une). 'role' : mur, toit, enseigne, porte, detail, effet. Au plus 12 primitives par concept. Lu par croquis_iso.py et check_concepts.py.",
+  "_doc": "Croquis de volume et de couleur des 15 boutiques et services (chantier A, mod/docs/cite-imperiale-concepts.md). Ce n'est pas un modèle : Blockbench reste l'outil de B. Repère local : x le long de la façade, y vers le haut, z de l'arrière (0) vers la façade (z = emprise[1]) ; la façade regarde toujours +z, le côté vu à gauche du croquis. 'porte' = [x, z] au sol. Primitives : box (p = coin bas, s = taille), cyl (p = centre de la première face, l = longueur le long de 'axe', 'inner' = rayon creux, 'garde' = haut|bas pour un demi-anneau, 'ymin' coupe sous cette hauteur), cone (p = centre de la base), prism (toit à deux pentes, 'faitage' x|z), sphere, octa (p = centre), line (a -> b, épaisseur e). 'rep' = {n, pas: [dx, dy, dz]} répète une primitive n fois (compte pour une). 'role' : mur, toit, enseigne, porte, detail, effet. Au plus 12 primitives par concept. Lu par croquis_iso.py et check_concepts.py.",
   "echelle_px_par_bloc": 9,
   "concepts": [
     {
@@ -24,8 +24,11 @@
         {"t": "box", "p": [0, 12, 0], "s": [33, 1, 30], "c": "#c8a040", "role": "detail"},
         {"t": "prism", "p": [-1, 13, -1], "s": [35, 16, 31], "faitage": "z", "c": "#34466e", "role": "toit"},
         {"t": "prism", "p": [0, 13, 30], "s": [33, 15, 1], "faitage": "z", "c": "#5a3d24", "role": "detail"},
-        {"t": "line", "a": [10.5, 18, 31.5], "b": [17.5, 25, 31.5], "e": 4, "c": "#d8ac3c", "role": "enseigne"},
-        {"t": "line", "a": [14, 21.5, 31.5], "b": [21.8, 13.7, 31.5], "e": 1.5, "c": "#b07a40", "role": "enseigne"},
+        {"t": "line", "a": [16.5, 27.5, 31], "b": [16.5, 25, 33], "e": 0.6, "c": "#3a2616", "role": "detail"},
+        {"t": "sphere", "p": [16.5, 18, 33], "r": 4.6, "c": "#c8962c", "role": "enseigne"},
+        {"t": "cyl", "p": [16.5, 22.4, 33], "r": 1.6, "l": 1.4, "axe": "y", "c": "#8a2a2a", "role": "enseigne"},
+        {"t": "cone", "p": [16.5, 23.6, 33], "r": 2.8, "h": 2, "c": "#c8962c", "role": "enseigne"},
+        {"t": "cyl", "p": [14.3, 24.8, 33.5], "r": 1.1, "l": 1, "axe": "z", "rep": {"n": 2, "pas": [4, 0.6, 0]}, "c": "#f2d04a", "role": "enseigne"},
         {"t": "box", "p": [14, 26, 13], "s": [5, 5, 5], "c": "#2c3a5c", "role": "detail"},
         {"t": "cyl", "p": [16.5, 28.5, 18], "r": 1.8, "l": 1, "axe": "z", "c": "#f0e6c0", "role": "detail"}
       ],
@@ -251,21 +254,6 @@
       "particules": [
         {"c": "#c8a0ff", "pts": [[9, 1.5, 47], [12, 2.5, 48], [16, 1.5, 47.5], [19, 2.5, 48], [14, 3.5, 49]]}
       ]
-    },
-    {
-      "id": "tableau_des_groupes", "nom": "Tableau des groupes", "emprise": [10, 3], "porte": [4, 3],
-      "primitives": [
-        {"t": "box", "p": [0, 0, 1], "s": [1, 8, 1], "c": "#6a4a2a", "role": "mur"},
-        {"t": "box", "p": [7, 0, 1], "s": [1, 8, 1], "c": "#6a4a2a", "role": "mur"},
-        {"t": "box", "p": [0, 2, 1], "s": [8, 5, 1], "c": "#8a6a40", "role": "enseigne"},
-        {"t": "box", "p": [1, 4, 2], "s": [2, 2, 1], "c": "#f0e6c8", "role": "enseigne"},
-        {"t": "box", "p": [3, 3, 2], "s": [2, 3, 1], "c": "#2a4a9a", "role": "enseigne"},
-        {"t": "box", "p": [5, 4, 2], "s": [2, 2, 1], "c": "#f0e6c8", "role": "enseigne"},
-        {"t": "box", "p": [9, 0, 1], "s": [1, 8, 1], "c": "#6a4a2a", "role": "detail"},
-        {"t": "box", "p": [7, 7, 1], "s": [3, 1, 1], "c": "#6a4a2a", "role": "detail"},
-        {"t": "cone", "p": [8.5, 4.5, 1.5], "r": 1.3, "h": 2.5, "c": "#d8a830", "role": "detail"}
-      ],
-      "particules": []
     }
   ]
 }

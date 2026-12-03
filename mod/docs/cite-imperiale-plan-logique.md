@@ -19,7 +19,7 @@ Fichiers du chantier A :
 
 | Quoi | Fichier |
 |---|---|
-| Plan logique (annexe **inerte** : absente de `plan.json › annexes`, le générateur l'ignore) | `mod/src/main/resources/interregne/cite_imperiale/plan-circulation.json` |
+| Plan logique (annexe **active** depuis le chantier B1 : listée en dernier dans `plan.json › annexes`, variante d'eau « rigole ») | `mod/src/main/resources/interregne/cite_imperiale/plan-circulation.json` |
 | Contrôleur et ses tests | `mod/tools/cite_imperiale/check_plan_logique.py`, `test_check_plan_logique.py` |
 | Rendus vus du ciel | `mod/tools/cite_imperiale/render_plan_logique.py` → `mod/docs/img/cite-plan-logique*.png` |
 | Concepts | `mod/docs/cite-imperiale-concepts.md`, `mod/tools/cite_imperiale/concepts.json`, `croquis_iso.py`, `check_concepts.py`, `mod/docs/img/concepts/` |
@@ -43,7 +43,7 @@ Le joueur entre par la porte sud. Il remonte la rue sud jusqu'à la fontaine et 
 ![Plan logique, la zone palais (question 7)](img/cite-plan-logique-palais.png)
 
 Lecture des rendus :
-- **Vue entière** : chaque bâtiment porte un numéro, la liste à droite donne son nom et sa catégorie. Deux cadres noirs renvoient aux vues zoomées : le centre-ville (noms écrits, de la rue sud jusqu'à l'église, au tableau des groupes et à la parcelle de l'hôtel de ville) et la zone palais (bras, ponts, Bassin haut, avenue, terrasse).
+- **Vue entière** : chaque bâtiment porte un numéro, la liste à droite donne son nom et sa catégorie. Deux cadres noirs renvoient aux vues zoomées : le centre-ville (noms écrits, de la rue sud jusqu'à l'église et à la parcelle de l'hôtel de ville) et la zone palais (bras, ponts, Bassin haut, avenue, terrasse).
 - **Rang 1**, bande dorée épaisse : l'axe porte sud → fontaine → croissant → escalier → palais. Les places qu'il traverse (fontaine, terrasse, avenue) ont un liseré doré : le parcours se suit d'un bout à l'autre.
 - **Rang 2**, bande blanche cernée de gris foncé : les rues secondaires.
 - **Rang 3**, bande blanche fine cernée de gris clair : les allées de porte et les sentiers.
@@ -90,6 +90,8 @@ Devant chaque porte qui n'ouvre pas directement sur une rue, un **parvis dégag�
 
 ### 1.5 Chaque bâtiment : façade, porte, rue visée
 
+Le tableau des groupes est retiré du plan pour l'instant (Duncan, 2026-12-03). Son emprise (-46…-36, -52…-49) devient le dégagé `parvis_eglise_est`, pavé avec le parvis de l'église. Le bloc et son écran restent dans le mod, mais aucun élément du plan ne le pose. Les sorties du contrôleur du §2 datent d'avant ce retrait.
+
 | Bâtiment | Catégorie | Façade | Regarde | Porte | Déplacé ? |
 |---|---|---|---|---|---|
 | Banque impériale | service | nord | `anneau_fontaine` | (78,5, 0) | non |
@@ -97,7 +99,6 @@ Devant chaque porte qui n'ouvre pas directement sur une rue, un **parvis dégag�
 | Casino | service | est | `parvis_casino` | (-28, 21) | non, **tourné** |
 | Taverne-auberge | service | nord | `anneau_fontaine` | (-78,5, 0) | non |
 | Église et clocher | service | sud | `parvis_eglise` | (-32, -56) | non |
-| Tableau des groupes | service | sud | `parvis_eglise` | (-41, -49) | non |
 | Étals du marché | service, **14 étals** (§1.6) | comptoir vers l'intérieur de l'arc | `croissant` | une par étal | non |
 | Forge | boutique | est | `axe_sud` | (-7, 66,5) | **oui**, à l'ouest de l'axe |
 | Apothicaire | boutique | est | `axe_sud` | (-7, 87) | **oui**, à l'ouest de l'axe |
@@ -559,7 +560,7 @@ Au nord, le polygone suit le croissant (anneau de rayon 115 à 150 autour de (0,
 
 **Un seul bâtiment de plus entre** : l'arc `etals_du_marche`, un service. Le croissant et la moitié nord de la fontaine ne portent rien d'autre que la place elle-même. Le contrôle 8 ignorait les étals (kind `marche`, absent de `HUB_KINDS`) ; il les compte désormais (§5.2). L'église n'est pas sur le croissant : son emprise est à 20 blocs de la place. Une version précédente de ce document disait le contraire.
 
-La lecture large (« la place et ses abords », avec l'église, le tableau des groupes et l'hôtel de ville) reste une décision de Duncan : question 15.
+La lecture large (« la place et ses abords », avec l'église et l'hôtel de ville) reste une décision de Duncan : question 15.
 
 ### 5.2 Le pourcentage
 
@@ -701,12 +702,12 @@ Recomptée depuis `plan-circulation.json` (L1) et `cite-imperiale-concepts.md` (
 | Parvis dégagés | **11**. |
 | Éléments déplacés (`deplace`) | **14** : 8 boutiques et services (forge, apothicaire, écuries, stand de tir, bijouterie, bazar, tour du mage, atelier d'armes), 2 parcelles colonie, 2 groupes de maisons, 2 décors (verger, cour au linge). |
 | Rotations de façade (C10) | **6** : HdV, casino, enchanteur, stand de tir (structures à reprendre) ; parcelle de l'hôtel de ville et parcelle colonie A (parcelles de hutte : seul le côté d'entrée change, question 12). |
-| Concepts à construire | **16**. Refonte de la structure : banque, HdV, casino (enveloppe), forge, tour du mage, bijouterie (façade) = 6. Ajouts sur la structure existante : taverne, écuries, atelier d'armes, enchanteur, apothicaire, bazar, stand de tir, étals, église, tableau des groupes = 10. |
-| Blocs Blockbench des concepts | **56** entrées « Blocs Blockbench » des 16 pages (le crépi bleu nuit, commun à l'HdV et à l'enchanteur, compté une fois). Plusieurs sont des **pièces géantes** qui seront des assemblages de plusieurs tuiles (pièce d'or, marteau, livre, gemme, fiole, arc…) : le nombre de fichiers de modèle sera plus élevé, selon la réponse à la question 5. |
+| Concepts à construire | **15** (le tableau des groupes est retiré le 2026-12-03). Refonte de la structure : banque, HdV, casino (enveloppe), forge, tour du mage, bijouterie (façade) = 6. Ajouts sur la structure existante : taverne, écuries, atelier d'armes, enchanteur, apothicaire, bazar, stand de tir, étals, église = 9. |
+| Blocs Blockbench des concepts | **53** entrées « Blocs Blockbench » des 15 pages (56 avant le retrait du tableau des groupes ; la bourse de l'HdV remplace le marteau, sans changer le compte) (le crépi bleu nuit, commun à l'HdV et à l'enchanteur, compté une fois). Plusieurs sont des **pièces géantes** qui seront des assemblages de plusieurs tuiles (pièce d'or, bourse, marteau, livre, gemme, fiole, arc…) : le nombre de fichiers de modèle sera plus élevé, selon la réponse à la question 5. |
 | Palettes encore en vanilla | **15** (`passation-cite-imperiale.md §7`) : `tuile_rouge_sombre`, `tuile_brune`, `crepi_blanc`, `crepi_ocre`, `colombage_brun`, `plancher`, `pierre_taillee`, `pierre_chainage`, volets, portes, vitres, rambarde, cheminée, haie, lanterne suspendue. |
 | Blocs sans modèle en jeu | **15** (fiche §B) : cause à trouver avant tout nouveau modèle. |
 
-La conception estimait 30 à 40 blocs d'enseigne ; le recompte en donne **56**, d'où le poste Blockbench revu à la hausse.
+La conception estimait 30 à 40 blocs d'enseigne ; le recompte en donne **53** (56 avant le retrait du tableau des groupes), d'où le poste Blockbench revu à la hausse.
 
 ### 8.2 Les durées
 
@@ -719,7 +720,7 @@ La conception estimait 30 à 40 blocs d'enseigne ; le recompte en donne **56**, 
 | Services | Stock initial de l'HdV, 5 textures de chevaux, catalogues du sud et `SudShopsTest` | — | ≈ 1 h 30 |
 | Monde `Cite_test` propre | Nom affiché « Cite_test », sans la colline striée, `publishSave` | `mod/env/saves.json` | ≈ 45 min |
 | 16 concepts construits | 6 refontes (≈ 40 min) + 10 ajouts (≈ 20 min) + clignotement du casino (code, ≈ 30 min) | structures `centre/*`, `sud/*`, `jeux/*`, `eglise/*` | ≈ 7 h 30 |
-| Blockbench | 15 palettes + 56 pièces de concept, export, intégration au kit | `art/*.bbmodel`, `assets/` | ≈ 7 à 8 h |
+| Blockbench | 15 palettes + 53 pièces de concept, export, intégration au kit | `art/*.bbmodel`, `assets/` | ≈ 7 à 8 h |
 | Captures au regard du joueur et 2 tours de vérification | Marche sur l'axe sud, sur la place, depuis le palais | — | ≈ 3 h |
 | Build, JUnit, GameTests, `checkEnv` | — | — | ≈ 1 h |
 | **Total** | | | **≈ 29 à 30 h d'agent** |
@@ -757,7 +758,7 @@ Décisions réservées ou ambiguës. Aucune n'a été tranchée par le chantier 
 14. **Portes décentrées** de l'atelier d'armes et de l'apothicaire : vitrine des deux côtés de la porte, ou exception justifiée ?
 15. **Jusqu'où va le centre-ville au nord ?** Le hub contrôlé contient la fontaine entière et le croissant (§5.1). Deux lectures :
     - **la place seule** : la fontaine entière et la place du croissant. Seul l'arc des étals entre ; avec les parcelles colonie sorties (§5.2), le centre est à 11 sur 11, soit 100 %. C'est la lecture de la conception, appliquée au polygone et prouvée par le contrôle 8 ;
-    - **la place et ses abords** : les bâtiments à 14 à 20 blocs de la place. Le tableau des groupes et l'église comptent comme services. La parcelle de l'hôtel de ville compte comme parcelle de hutte. Le compte passe alors à 13 sur 14, soit 93 % (il était à 12 sur 15, soit 80 %, quand les parcelles colonie étaient dans le hub). Les quartiers 26/27, à 7 blocs du croissant, entreraient eux aussi. Ce sont ses parcelles, et ils n'ont pas de catégorie : il faudrait lui demander laquelle leur donner. S'ils comptent comme parcelles de hutte, le centre passe sous le seuil. Les décors (grand arbre à lanternes, bassin aux nénuphars, tonnelles) devraient aussi recevoir une catégorie.
+    - **la place et ses abords** : les bâtiments à 14 à 20 blocs de la place. L'église compte comme service. La parcelle de l'hôtel de ville compte comme parcelle de hutte. Le compte passe alors à 12 sur 13, soit 92 % (13 sur 14 avec le tableau des groupes, retiré depuis) (il était à 12 sur 15, soit 80 %, quand les parcelles colonie étaient dans le hub). Les quartiers 26/27, à 7 blocs du croissant, entreraient eux aussi. Ce sont ses parcelles, et ils n'ont pas de catégorie : il faudrait lui demander laquelle leur donner. S'ils comptent comme parcelles de hutte, le centre passe sous le seuil. Les décors (grand arbre à lanternes, bassin aux nénuphars, tonnelles) devraient aussi recevoir une catégorie.
 
     Laquelle veut-il ?
 

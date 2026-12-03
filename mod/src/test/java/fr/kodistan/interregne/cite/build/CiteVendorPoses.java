@@ -3,7 +3,6 @@ package fr.kodistan.interregne.cite.build;
 import fr.kodistan.interregne.cite.CitePlan.Element;
 import fr.kodistan.interregne.cite.build.CiteScene.Part;
 import net.minecraft.core.Direction;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.block.state.BlockState;
 import org.junit.jupiter.api.Test;
 
@@ -400,36 +399,6 @@ class CiteVendorPoses
             if (hasVendor && part.job().element() != null && !low.contains("colporteur") && !low.contains("kiosque"))
             {
                 all.addAll(interior(part, String.format(Locale.ROOT, "I%02d_%s", interiorNo++, n)));
-            }
-        }
-        // The group board is a block, not a vendor: one pose in front of its middle, so its screen has a photographed place
-        int boardNo = 0;
-        for (final Part part : SCENE.parts)
-        {
-            final int[] b = part.bounds();
-            final List<int[]> boards = new ArrayList<>();
-            for (int x = b[0]; x <= b[3]; x++)
-            {
-                for (int y = b[1]; y <= b[4]; y++)
-                {
-                    for (int z = b[2]; z <= b[5]; z++)
-                    {
-                        if (part.canvas().drawn(x, y, z) && BuiltInRegistries.BLOCK.getKey(part.canvas().get(x, y, z).getBlock()).getPath().equals("tableau_groupes"))
-                        {
-                            boards.add(new int[] {x, y, z});
-                        }
-                    }
-                }
-            }
-            if (!boards.isEmpty())
-            {
-                final int[] mid = boards.get(boards.size() / 2);
-                final List<Pose> poses = vendor(Marker.vendor(mid[0], mid[1] - 1, mid[2], Direction.SOUTH, "tableau_groupes"), String.format(Locale.ROOT, "T%02d_tableau_groupes", boardNo++));
-                if (poses.isEmpty())
-                {
-                    problems.add("tableau des groupes : aucune pose possible devant");
-                }
-                all.addAll(poses);
             }
         }
         for (final Pose p : all)

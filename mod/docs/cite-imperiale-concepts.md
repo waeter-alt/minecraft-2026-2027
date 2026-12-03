@@ -2,7 +2,7 @@
 
 Chantier A (`cite-plan-logique`), critère 4 de la fiche. **Proposition soumise à Duncan : rien de ce qui suit n'est construit**, la reconstruction se fait en B, après son go.
 
-Une page par boutique ou service, soit 16 pages. L'hôtel de ville est exclu : c'est une hutte MineColonies posée par Duncan.
+Une page par boutique ou service, soit 15 pages. Le tableau des groupes est retiré du plan pour l'instant (Duncan, 2026-12-03) : sa page est supprimée. L'hôtel de ville est exclu : c'est une hutte MineColonies posée par Duncan.
 
 ## Le parti pris
 
@@ -22,7 +22,7 @@ Conventions des pages :
 
 Rappel commun à toutes les pages pour B : **les devantures `devanture_armurier`, `devanture_casino`, `devanture_enchanteur`, `devanture_forgeron`, `devanture_hotel_des_ventes` et `devanture_joaillier` font partie des 15 blocs sans modèle en jeu** (cubes violet et noir, fiche §B). Leur cause est à trouver avant de modéliser quoi que ce soit de neuf.
 
-Sommaire : [Banque](#1-banque-impériale--banque_imperiale) · [Hôtel des Ventes](#2-hôtel-des-ventes--hotel_des_ventes) · [Casino](#3-casino--casino) · [Taverne](#4-taverne-auberge--taverne_auberge) · [Forge](#5-forge--forge) · [Écuries](#6-écuries--ecuries) · [Atelier d'armes](#7-atelier-darmes--atelier_d_armes) · [Tour du mage](#8-tour-du-mage--tour_du_mage) · [Enchanteur](#9-enchanteur--enchanteur) · [Apothicaire](#10-apothicaire--apothicaire) · [Bazar](#11-bazar--bazar) · [Bijouterie](#12-bijouterie--bijouterie) · [Stand de tir](#13-stand-de-tir-à-larc--stand_de_tir_a_l_arc) · [Marché](#14-étals-du-marché--etals_du_marche) · [Église](#15-église-et-clocher-portails--eglise_et_clocher_portails) · [Tableau des groupes](#16-tableau-des-groupes--tableau_des_groupes)
+Sommaire : [Banque](#1-banque-impériale--banque_imperiale) · [Hôtel des Ventes](#2-hôtel-des-ventes--hotel_des_ventes) · [Casino](#3-casino--casino) · [Taverne](#4-taverne-auberge--taverne_auberge) · [Forge](#5-forge--forge) · [Écuries](#6-écuries--ecuries) · [Atelier d'armes](#7-atelier-darmes--atelier_d_armes) · [Tour du mage](#8-tour-du-mage--tour_du_mage) · [Enchanteur](#9-enchanteur--enchanteur) · [Apothicaire](#10-apothicaire--apothicaire) · [Bazar](#11-bazar--bazar) · [Bijouterie](#12-bijouterie--bijouterie) · [Stand de tir](#13-stand-de-tir-à-larc--stand_de_tir_a_l_arc) · [Marché](#14-étals-du-marché--etals_du_marche) · [Église](#15-église-et-clocher-portails--eglise_et_clocher_portails)
 
 ---
 
@@ -75,7 +75,7 @@ Particules de repère prévues par l'idée « bâtiments repères » (mémoire `
 L'Empire rachète n'importe quel objet à prix fixe et le revend plus cher
 
 ### 2. Ce qui le fait reconnaître de loin
-Une grande halle ouverte sur la place, avec un marteau de commissaire-priseur géant suspendu au-dessus de l'arche.
+Une grande halle ouverte sur la place, avec une bourse géante, pleine de pièces d'or, suspendue au-dessus de l'arche.
 
 ### 3. Silhouette
 - Halle profonde : un mur de fond plein, et une façade entièrement ouverte sur quatre piliers de bois.
@@ -89,7 +89,7 @@ Une grande halle ouverte sur la place, avec un marteau de commissaire-priseur g�
 - Couverture en ardoise bleutée (`tuile_ardoise`, ou une variante bleue à modéliser).
 
 ### 5. Enseigne
-Le **marteau de commissaire-priseur** : tête de 10 × 4 blocs, manche de 11 blocs, penché à 45° dans le pignon ouvert, au-dessus de l'entrée, en or sur la charpente sombre. L'horloge du lanternon (cadran de 4 blocs) complète l'ensemble.
+La **bourse géante** (choix de Duncan, 2026-12-03, à la place du marteau de commissaire-priseur) : un sac de cuir doré d'environ 9 blocs de large et 11 de haut avec son col, noué d'un cordon rouge sombre, d'où dépassent deux pièces d'or. Elle pend à une corde sous le faîte, dans le pignon ouvert, au-dessus de l'entrée, en or sur la charpente sombre. L'horloge du lanternon (cadran de 4 blocs) complète l'ensemble.
 
 ### 6. Entrée
 Toute la façade est une grande arche ouverte entre les piliers. Le comptoir du commissaire-priseur est visible depuis la place, dans l'axe de la halle.
@@ -107,7 +107,7 @@ Pas de particules. Le soir, des lanternes (`lanterne_suspendue`) éclairent le c
 
 ### 10. Ce qu'il faut en B
 - Refaire la structure en halle ouverte : la toiture à ailes disparaît.
-- Blocs Blockbench : marteau géant, cadran d'horloge, crépi bleu nuit, poutre de laiton.
+- Blocs Blockbench : bourse géante (sac, cordon, pièces d'or), cadran d'horloge, crépi bleu nuit, poutre de laiton.
 - Le stock initial de l'Hôtel des Ventes est déjà au programme de B (fiche).
 
 ---
@@ -658,44 +658,6 @@ Particules de portail vanilla qui flottent sur le parvis, pour annoncer la salle
 - Changer la couverture si Duncan valide l'ardoise, percer la rosace, ajouter les particules du parvis.
 - Blocs Blockbench : rosace en vitrail.
 - Les destinations des portails sont hors périmètre de B (fiche).
-
----
-
-## 16. Tableau des groupes — `tableau_des_groupes`
-
-### 1. Rôle
-Panneau pour trouver un groupe (arène, donjons)
-
-### 2. Ce qui le fait reconnaître de loin
-Un grand panneau d'affichage couvert d'affiches et de blasons, avec une cloche d'appel à côté.
-
-### 3. Silhouette
-- Panneau de 8 × 5 sur deux poteaux, sans toit.
-- Une potence à droite, qui porte une cloche.
-
-### 4. Couleurs et matériaux
-- Bois pour le panneau et les poteaux (`plancher`, `colombage_brun`).
-- Affiches crème, blasons de couleur (à modéliser : affiche, blason).
-- Cloche dorée (le kit a `enseigne_cloche`).
-
-### 5. Enseigne
-Le **panneau entier**, 8 × 5 blocs : il est à la fois le bâtiment et l'enseigne.
-
-### 6. Entrée
-Pas de porte : on se place face au panneau, sur le parvis de l'église.
-
-### 7. Effet
-Aucun.
-
-### 8. Croquis
-![Croquis du tableau des groupes](img/concepts/tableau_des_groupes.png)
-
-### 9. Ce qui existe déjà
-- Structure `eglise/TableauGroupes.java` (petit toit actuel en tuile rouge), bloc `GroupBoardBlock`, service `GroupBoardService`.
-
-### 10. Ce qu'il faut en B
-- Retirer le petit toit, agrandir le panneau, ajouter la potence et la cloche.
-- Blocs Blockbench : affiche, blason, cloche.
 
 ---
 

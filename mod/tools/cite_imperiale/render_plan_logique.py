@@ -23,7 +23,7 @@ import check_plan_logique as cpl  # noqa: E402
 OUT = HERE.parents[1] / "docs" / "img"
 
 FULL = (-285, -320, 285, 215)
-# Le centre monte jusqu'à l'église, au tableau des groupes et à la parcelle de l'hôtel de ville (questions 12, 13, 15).
+# Le centre monte jusqu'à l'église et à la parcelle de l'hôtel de ville (questions 12, 13, 15).
 CENTRE = (-128, -108, 128, 148)
 # La zone palais de la question 7 : bras, ponts sur le Canal du palais, Bassin haut, avenue, terrasse.
 # L'îlot résidentiel sud-ouest : maisons ouest, SO et SE, rangée, ruelles et venelles.
@@ -284,7 +284,7 @@ def render_map(m, sources, v, avant=False, variante="rigole", labels=None, decor
             if m.original[i] is not e.shape:
                 outline_shape(d, v, m.original[i], (110, 110, 110), 1)
 
-    # Décor d'abord, bâtiments ensuite : le parvis de l'église recouvrait le tableau des groupes.
+    # Décor d'abord, bâtiments ensuite : un parvis ne doit pas recouvrir un bâtiment posé dessus.
     for i, e in sorted(m.elements.items(), key=lambda t: m.categories.get(t[0], "decor") != "decor"):
         if e.kind in FOND_KINDS or e.id in m.traversables or i in m.place_refs:
             continue
@@ -322,9 +322,6 @@ def render_map(m, sources, v, avant=False, variante="rigole", labels=None, decor
     elif labels == "noms":
         fl = font(max(11, int(v.s * 2.1)), bold=True)
         for i, e, cx, cz in batiments_nommes(m, v, decor):
-            if i in PETITS:
-                rappels(d, v, [(e.name, (cx, cz), PETITS[i])], fl)
-                continue
             x, y = v.P(cx, cz)
             d.multiline_text((x, y), wrap(e.name, 16), font=fl, fill=COL["texte"], anchor="mm", align="center",
                              stroke_width=2, stroke_fill=(255, 255, 255))
@@ -344,8 +341,6 @@ RAPPELS_PALAIS = [
     ("Avenue du palais (traversable)", (0, -172), (0, -172)),
     ("Terrasse (traversable)", (-32, -138), (-52, -134)),
 ]
-# Bâtiments plus petits que leur nom : étiquette déportée, sinon le nom les recouvre.
-PETITS = {"tableau_des_groupes": (-88, -56)}
 DECOR_PALAIS = {"labyrinthe_ouest", "verger_est", "belvedere_ouest",
                 "belvedere_est", "statue_de_l_empereur", "belvedere_nord_est"}
 

@@ -27,14 +27,14 @@ public final class Eglise
     }
 
     /**
-     * Joins the church and the board to the plan's elements.
+     * Joins the church to the plan's element. The group board is withdrawn from the plan for now (Duncan, 2026-12-03):
+     * its structure and its block stay registered, so worlds that already hold one keep working, but no element builds it.
      */
     public static void register(final CiteRegistry r)
     {
         r.structure(CATHEDRALE, CiteRegistry.BATIMENTS, new Cathedrale());
         r.element("eglise_et_clocher_portails", CATHEDRALE);
         r.structure(TABLEAU_GROUPES, CiteRegistry.BATIMENTS, new TableauGroupes());
-        r.element("tableau_des_groupes", TABLEAU_GROUPES);
     }
 
     public static void register(final IEventBus modBus)

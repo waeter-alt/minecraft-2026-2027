@@ -13,7 +13,8 @@
   "plan-decor.json",
   "plan-vie.json",
   "plan-jardins.json",
-  "plan-hors-murs.json"
+  "plan-hors-murs.json",
+  "plan-circulation.json"
  ],
  "echelle_dessin": {
   "blocs_par_pixel": 1.2,
@@ -1016,19 +1017,6 @@
     -100,
     -18,
     -56
-   ]
-  },
-  {
-   "ref": 16,
-   "name": "Tableau des groupes",
-   "kind": "batiment",
-   "y": 84,
-   "entree": "sud",
-   "rect": [
-    -46,
-    -52,
-    -36,
-    -49
    ]
   },
   {

@@ -1,5 +1,5 @@
 {
- "_doc": "Plan logique (chantier A). Inerte tant qu'il n'est pas listé dans plan.json › annexes. Lu par check_plan_logique.py et render_plan_logique.py. Format : docs/oneshot/cite-plan-logique-conception.md §3. Tout ce fichier est une proposition soumise à Duncan.",
+ "_doc": "Plan logique (chantier A), validé par Duncan le 2026-12-03. Actif : listé en dernier dans plan.json › annexes, le générateur l'applique après toutes les autres annexes. Lu aussi par check_plan_logique.py et render_plan_logique.py. Format : docs/oneshot/cite-plan-logique-conception.md §3.",
  "hub": [
   [
    -95,
@@ -1098,7 +1098,7 @@
   {
    "id": "parvis_eglise",
    "ref": "parvis_de_l_eglise",
-   "pourquoi": "le parvis existant devient la place devant l'église et le tableau des groupes"
+   "pourquoi": "le parvis existant devient la place devant l'église ; la terrasse libérée par le tableau des groupes (retiré) est la zone dégagée parvis_eglise_est"
   },
   {
    "id": "croix_des_echoppes",
@@ -1504,6 +1504,16 @@
     99,
     105.5
    ]
+  },
+  {
+   "id": "parvis_eglise_est",
+   "rect": [
+    -46,
+    -52,
+    -36,
+    -49
+   ],
+   "pourquoi": "ancienne emprise du tableau des groupes, retiré pour l'instant (Duncan, 2026-12-03) : le parvis s'étend dessus, sans décor"
   }
  ],
  "eaux": {
@@ -1536,7 +1546,7 @@
    "actuel": []
   },
   "defaut": "rigole",
-  "_doc": "Question 2 réservée à Duncan : aucune variante n'est retenue. « actuel » est le témoin qui doit échouer au contrôle 3."
+  "_doc": "Variante retenue par Duncan (2026-12-03) : « rigole », une rangée d'eau sur le côté de la rue sud (x 7,5) que le générateur applique. « suppression » reste ici pour que le contrôleur la teste avec --variante toutes, mais n'est plus à porter. « actuel » est le témoin qui doit échouer au contrôle 3."
  },
  "traversables": [
   {
@@ -1812,16 +1822,6 @@
    "porte": [
     -32,
     -56
-   ],
-   "facade": "sud",
-   "regarde": "parvis_eglise",
-   "deplace": null
-  },
-  "tableau_des_groupes": {
-   "categorie": "service",
-   "porte": [
-    -41,
-    -49
    ],
    "facade": "sud",
    "regarde": "parvis_eglise",

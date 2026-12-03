@@ -3,9 +3,14 @@ puis disparaître une fois corrigé.
 
 python -m unittest discover -s mod/tools/cite_imperiale -p "test_*.py"
 """
+import contextlib
 import copy
+import io
+import json
 import math
+import shutil
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -427,6 +432,39 @@ class PlanReel(unittest.TestCase):
         self.assertTrue({n.id: n for n in m.nodes}["allee_colonies"].shape.cells() <= hub)
         hors = {h["id"] for h in m.circ["hors_centre"]}
         self.assertTrue({"parcelle_maisons_colonie_a", "parcelle_maisons_colonie_b"} <= hors)
+
+
+@unittest.skipUnless((RES / cpl.CIRCULATION).exists(), "plan-circulation.json pas encore écrit")
+class ExportFausse(unittest.TestCase):
+    """Conception B1 §4.1 : le contrôleur relit un export du plan généré (--res). Une porte que le générateur aurait
+    posée ailleurs doit le faire échouer, sinon la preuve « sur le plan réellement généré » ne prouve rien."""
+
+    def export(self, dossier):
+        for f in RES.glob("plan*.json"):
+            shutil.copy(f, Path(dossier) / f.name)
+        return Path(dossier) / cpl.CIRCULATION
+
+    @staticmethod
+    def controle(dossier):
+        with contextlib.redirect_stdout(io.StringIO()):
+            return cpl.main(["--res", str(dossier), "--variante", "rigole"])
+
+    def test_export_fidele_passe(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.export(d)
+            self.assertEqual(self.controle(d), 0)
+
+    def test_porte_faussee_echoue(self):
+        with tempfile.TemporaryDirectory() as d:
+            circ_path = self.export(d)
+            circ = cpl.read_json(circ_path)
+            x, z = circ["batiments"]["banque_imperiale"]["porte"]
+            circ["batiments"]["banque_imperiale"]["porte"] = [x + 30, z]  # hors de son bord, comme une porte mal posée
+            with open(circ_path, "w", encoding="utf-8") as f:
+                json.dump(circ, f, ensure_ascii=False)
+            self.assertEqual(self.controle(d), 1)
+            r = cpl.run(cpl.load_sources(d), variante="rigole")
+            self.assertIn("banque_imperiale", ids(r, 4))
 
 
 class Lots(unittest.TestCase):
