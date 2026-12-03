@@ -100,6 +100,85 @@ class TestAire(unittest.TestCase):
             self.assertEqual(nom(c), "minecraft:iron_bars", c)
 
 
+MINCES = ("minecraft:iron_bars", "donjon:garde_corps")                                # 2 px sur 16, et un bras vers chaque cote relie
+
+
+def _boites(c, levees):
+    """Les boites de collision (x0, z0, x1, z1) de la case `c`, hautes d'un bloc. `levees` : les cases d'une herse levee."""
+    n, etat = BLOCS.get(c, ("minecraft:air", ()))
+    if c in levees or n in VIDES + ("minecraft:white_carpet", "minecraft:cobweb"):
+        return []
+    x, _, z = c
+    if n in MINCES:
+        bras = {"north": (7, 0, 9, 7), "south": (7, 9, 9, 16), "west": (0, 7, 7, 9), "east": (9, 7, 16, 9)}
+        formes = [(7, 7, 9, 9)] + [f for cote, f in bras.items() if dict(etat).get(cote) == "true"]
+    elif n == "donjon:colonne_blonde":
+        formes = [(2, 2, 14, 14)]
+    else:
+        formes = [(0, 0, 16, 16)]
+    return [(x + a / 16, z + b / 16, x + d / 16, z + e / 16) for a, b, d, e in formes]
+
+
+def _se_faufile(depart, arrive, bornes, pieds, levees=()):
+    """Un joueur (0,6 de large, 1,8 de haut) va-t-il de `depart` (x, z) a une position ou `arrive(x, z)` est vrai ? `pieds` : ses hauteurs
+    possibles (au sol, en saut). Il avance par seiziemes de bloc, sans gravite pendant un saut : on surestime, donc un refus vaut preuve."""
+    x0, x1, z0, z1 = bornes
+
+    def libre(x, z, y):
+        return not any(a < x + 0.3 - 1e-6 and d > x - 0.3 + 1e-6 and b < z + 0.3 - 1e-6 and e > z - 0.3 + 1e-6
+                       for i in range(math.floor(x - 0.3), math.floor(x + 0.3) + 1)
+                       for j in range(math.floor(y), math.floor(y + 1.8 - 1e-6) + 1)
+                       for k in range(math.floor(z - 0.3), math.floor(z + 0.3) + 1)
+                       for a, b, d, e in _boites((i, j, k), levees))
+
+    debut = (round(depart[0] * 16), round(depart[1] * 16), 0)
+    assert libre(debut[0] / 16, debut[1] / 16, pieds[0]), "le depart n'est pas libre"
+    vu, file_ = {debut}, deque([debut])
+    while file_:
+        i, k, h = file_.popleft()
+        if arrive(i / 16, k / 16):
+            return True
+        for n in ((i + 1, k, h), (i - 1, k, h), (i, k + 1, h), (i, k - 1, h), (i, k, h + 1), (i, k, h - 1)):
+            if n not in vu and 0 <= n[2] < len(pieds) and x0 <= n[0] / 16 <= x1 and z0 <= n[1] / 16 <= z1:
+                vu.add(n)
+                if libre(n[0] / 16, n[1] / 16, pieds[n[2]]):
+                    file_.append(n)
+    return False
+
+
+class TestHerses(unittest.TestCase):
+    AIRE = INFOS["etage3"]["aire"]
+
+    def _passe_au_sanctuaire(self, pieds, levees=()):
+        sx0, sx1 = e3.SORTIE_X
+        z = max(c[2] for c in self.AIRE["sortie"])
+        return _se_faufile((sx1 + 0.5, z + 2.0), lambda x, zz: sx0 < x < sx1 + 1 and zz < z - 2,
+                           (sx0 - 3, sx1 + 3, z - 4, z + 3), pieds, levees)
+
+    def test_herse_baissee_personne_ne_passe_au_sanctuaire_meme_en_sautant(self):
+        sol = float(e3.PIEDS3)
+        self.assertTrue(self._passe_au_sanctuaire((sol,), set(self.AIRE["sortie"])), "levee, on passe a pied")
+        self.assertFalse(self._passe_au_sanctuaire((sol, sol + 1.2, sol + 2.2)), "baissee, personne ne passe")
+
+    def test_chaque_herse_est_droite_et_va_d_un_montant_plein_a_l_autre(self):
+        for nom_ in ("entree", "sortie"):
+            cases = set(map(tuple, self.AIRE[nom_]))
+            self.assertEqual(len({c[2] for c in cases}), 1, nom_)
+            for x, y, z in cases:
+                for voisin in ((x - 1, y, z), (x + 1, y, z)):
+                    self.assertTrue(voisin in cases or nom(voisin) == "donjon:pierre_blonde", (nom_, voisin, nom(voisin)))
+
+    def test_rien_ne_traine_devant_ni_derriere_les_herses_ni_dans_le_couloir(self):
+        restes = []
+        for nom_ in ("entree", "sortie"):
+            for x, y, z in self.AIRE[nom_]:
+                restes += [(c, nom(c)) for c in ((x, y, z - 1), (x, y, z + 1)) if not vide(c)]
+        z_sortie = max(c[2] for c in self.AIRE["sortie"])
+        restes += [((x, y, z), nom((x, y, z))) for x in range(e3.SORTIE_X[0], e3.SORTIE_X[1] + 1) for y in range(e3.PIEDS3, e3.PIEDS3 + 4)
+                   for z in range(e3.COULOIR_Z[0], z_sortie) if not vide((x, y, z))]
+        self.assertEqual(restes, [])
+
+
 class TestReapparitionDansLaTour(unittest.TestCase):
     """On y revient apres une mort ou une chute : le point doit etre un sol libre, du bon cote de la herse d'entree (qui reste tombee
     pendant tout le combat), sinon on reapparait dans les barreaux."""

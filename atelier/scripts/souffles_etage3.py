@@ -167,24 +167,28 @@ def _aire(b):
 
 
 def _portes_de_l_aire(b):
-    """Les deux ouvertures de la ceinture : l'entree (au bout du pont) et la sortie (le couloir). Deux herses de barreaux, 3 de large, 4 de haut."""
+    """Les deux ouvertures de la ceinture : l'entree (au bout du pont) et la sortie (le couloir). Deux herses de barreaux, 3 de large, 4 de haut,
+    droites (un seul z) d'un montant plein a l'autre : a suivre l'arrondi de la ceinture, on se faufilait en biais entre les barreaux."""
     cx, cz = AIRE_C
-    entree = []
-    for x in range(ENTREE[0] - 1, ENTREE[1] + 2):
-        z = round(cz + math.sqrt(max(0.0, (AIRE_R - 1) ** 2 - (x - cx) ** 2)))
+    hauteurs = range(E3 + 1, E3 + 5)
+    # l'entree : au bout du pont, entre deux montants ; les garde-corps et le pilier de la ceinture sortent du passage (chapeau compris)
+    z_entree = PONT_Z1
+    for x in range(ENTREE[0], ENTREE[1] + 1):
+        for z in (z_entree - 1, z_entree, z_entree + 1):
+            for y in range(E3 + 1, E3 + 9):
+                if b.get((x, y, z), ("",))[0] in ("donjon:garde_corps", "donjon:colonne_blonde", "donjon:pierre_blonde"):
+                    del b[(x, y, z)]
+    for x in (ENTREE[0] - 1, ENTREE[1] + 1):
+        for y in hauteurs:
+            b[(x, y, z_entree)] = S("donjon:pierre_blonde")
+    entree = [(x, y, z_entree) for x in range(ENTREE[0], ENTREE[1] + 1) for y in hauteurs]
+    # la sortie : a la bouche du couloir, dont les murs et le plafond la ferment
+    arc = {x: round(cz - math.sqrt(max(0.0, (AIRE_R - 1) ** 2 - (x - cx) ** 2))) for x in range(SORTIE_X[0] - 1, SORTIE_X[1] + 2)}
+    for x, z in arc.items():
         for y in range(E3 + 1, E3 + 8):
             b.pop((x, y, z), None)
-        for y in range(E3 + 1, E3 + 5):
-            if ENTREE[0] <= x <= ENTREE[1]:
-                entree.append((x, y, z))
-    sortie = []
-    for x in range(SORTIE_X[0] - 1, SORTIE_X[1] + 2):
-        z = round(cz - math.sqrt(max(0.0, (AIRE_R - 1) ** 2 - (x - cx) ** 2)))
-        for y in range(E3 + 1, E3 + 8):
-            b.pop((x, y, z), None)
-        for y in range(E3 + 1, E3 + 5):
-            if SORTIE_X[0] <= x <= SORTIE_X[1]:
-                sortie.append((x, y, z))
+    z_sortie = max(arc[x] for x in range(SORTIE_X[0], SORTIE_X[1] + 1))
+    sortie = [(x, y, z_sortie) for x in range(SORTIE_X[0], SORTIE_X[1] + 1) for y in hauteurs]
     barreaux = S("iron_bars", north=False, south=False, east=True, west=True, waterlogged=False)
     for p in sortie:
         b[p] = barreaux                                                                  # la sortie est fermee jusqu'a la victoire
@@ -236,8 +240,8 @@ def _couloir(b, sortie):
             for y in range(E3 + 1, E3 + 5):
                 if mur:
                     b[(x, y, z)] = S("donjon:pierre_blonde")
-                elif (x, y, z) not in b:
-                    b.pop((x, y, z), None)
+                elif z < z_porte:
+                    b.pop((x, y, z), None)                      # les restes de la ceinture dans le couloir (a z_porte, la herse reste)
             b[(x, E3 + 5, z)] = S("donjon:pierre_blonde")
         if z % 4 == 0:
             _lumiere(b, (SORTIE_X[0] + 1, E3 + 3, z))
