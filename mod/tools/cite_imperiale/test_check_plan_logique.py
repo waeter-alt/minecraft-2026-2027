@@ -211,6 +211,35 @@ class Controles(unittest.TestCase):
         self.assertIn("gue", {d.id for d in r.a_valider})
         self.assertFalse(r.ctrl(7))
 
+    def test_deplace_dans_un_quartier_reserve_a_valider(self):
+        p = base_plan()
+        p["elements"] += [bat("Forge", [0, 0, 10, 10]),
+                          {"name": "Quartier 26", "kind": "zone_libre", "y": 78, "rect": [50, 50, 90, 90]}]
+        c = base_circ()
+        c["batiments"] = {"forge": {"categorie": "boutique", "deplace": {"rect": [60, 60, 70, 70]}}}
+        r = self.run_plan(p, c)
+        self.assertIn("forge", {d.id for d in r.a_valider})
+        c["batiments"]["forge"]["deplace"] = {"rect": [20, 20, 30, 30]}
+        self.assertNotIn("forge", {d.id for d in self.run_plan(p, c).a_valider})
+
+    def test_deplace_sur_le_fleuve_a_valider(self):
+        p = base_plan()
+        p["elements"].append(bat("Forge", [0, 0, 10, 10]))
+        c = base_circ()
+        c["batiments"] = {"forge": {"categorie": "boutique", "deplace": {"rect": [0, 370, 10, 385]}}}
+        self.assertIn("forge", {d.id for d in self.run_plan(p, c).a_valider})
+
+    # 4 et 5 hors les murs
+    def test_batiment_hors_les_murs_ignore(self):
+        p = base_plan()
+        p["elements"].append(bat("Peage", [320, 0, 330, 10]))
+        c = base_circ()
+        c["batiments"] = {"peage": {"categorie": "service"}}
+        r = self.run_plan(p, c)
+        self.assertNotIn("peage", ids(r, 4) | ids(r, 5))
+        p["elements"][0]["rect"] = [200, 0, 210, 10]
+        self.assertIn("peage", ids(self.run_plan(p, c), 4))
+
     # 8
     def test_centre_a_cinquante_pour_cent(self):
         p = base_plan()
@@ -266,6 +295,39 @@ class Controles(unittest.TestCase):
         actuel = [r for r in reports if r.title.endswith("actuel")][0]
         self.assertTrue(any("échoue bien" in s for s in actuel.infos))
 
+    def test_temoin_actuel_ignore_une_autre_eau(self):
+        # L'axe ne coupe que le bassin, pas le canal que les variantes changent : le témoin ne doit pas s'en contenter.
+        p = base_plan()
+        p["eau"] += [{"name": "Canal sud", "line": [[40, 0], [40, 60]], "largeur": 3}, {"name": "Bassin", "circle": [0, 30, 5]}]
+        c = base_circ()
+        c["chemins"] = [chemin("axe", [[0, 0], [0, 60]], largeur=8, rang=1)]
+        c["eaux"]["variantes"] = {"suppression": [{"supprime": "Canal sud"}], "actuel": []}
+        reports, ok = cpl.run_variantes(sources(p, c))
+        actuel = [r for r in reports if r.title.endswith("actuel")][0]
+        self.assertIn("axe", ids(actuel, 3))
+        self.assertTrue(any("NE détecte PAS" in s for s in actuel.infos))
+        self.assertFalse(ok)
+
+    # escalier
+    def test_volee_coupee_net(self):
+        s = cpl.Shape.of({"line": [[-8.5, -24], [-8.5, -130]], "largeur": 11, "escalier": True})
+        zs = {z for _, z in s.cells()}
+        xs = {x for x, _ in s.cells()}
+        self.assertEqual((min(zs), max(zs)), (-130, -25))
+        self.assertEqual((min(xs), max(xs)), (-14, -4))
+        rue = cpl.Shape.of({"line": [[-8.5, -24], [-8.5, -130]], "largeur": 11})
+        self.assertLess(min(z for _, z in rue.cells()), -130)  # une rue garde ses bouts ronds
+
+    def test_volee_reliee_au_palier_apres_le_joint(self):
+        c = base_circ()
+        c["places"] = [{"id": "haut", "rect": [-20, -50, 20, -41]}, {"id": "bas", "rect": [-20, 0, 20, 10]}]
+        c["chemins"] = [chemin("volee", [[0, 0], [0, -40]], largeur=11, rang=1, escalier=True)]
+        r = self.run_plan(base_plan(), c)
+        self.assertFalse(r.ctrl(1))
+        self.assertNotIn("volee", ids(r, 2))
+        c["places"][0]["rect"] = [-20, -50, 20, -43]
+        self.assertTrue(self.run_plan(base_plan(), c).ctrl(1))
+
     # --avant
     def test_avant_porte_deduite(self):
         p = base_plan()
@@ -292,6 +354,9 @@ class PlanReel(unittest.TestCase):
         self.assertIn("avenue", ids(r, 1))
         self.assertIn("grand_rue_sud", ids(r, 3))
         self.assertIn("tour_du_mage", ids(r, 4))
+        for d in r.ctrl(3):  # les volées s'arrêtent au rect du Grand escalier : pas de faux croisement au loin
+            self.assertNotEqual((d.id, d.key[-1]), ("volee_ouest", "canal_du_croissant"))
+            self.assertNotEqual((d.id, d.key[-1]), ("volee_est", "canal_du_croissant"))
 
     @unittest.skipUnless((RES / cpl.CIRCULATION).exists(), "plan-circulation.json pas encore écrit")
     def test_hub_contient_le_centre(self):

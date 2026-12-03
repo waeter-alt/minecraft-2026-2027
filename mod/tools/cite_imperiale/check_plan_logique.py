@@ -4,12 +4,13 @@ python mod/tools/cite_imperiale/check_plan_logique.py [--avant] [--variante rigo
 
 Sans --avant : plan.json, ses annexes chargées, puis plan-circulation.json (déplacements, remplacements, traversables et
 variante d'eau appliqués). --variante vaut « toutes » par défaut : sortie 0 seulement si chaque variante passe, sauf
-« actuel », témoin qui doit échouer au contrôle 3 sur un chemin de rang 1.
+« actuel », témoin qui doit échouer au contrôle 3 sur l'axe sud (rang 1, hors escalier) et le Canal sud (eau des variantes).
 --avant : le plan d'aujourd'hui (routes, places existantes, eau telle quelle, portes déduites comme Site.entrance()).
 
 Toute la géométrie est rastérisée au bloc, comme le générateur : une case (x, z) appartient à une forme si son centre
-(x + 0,5, z + 0,5) est dedans. Les contrôles case par case (3, 6, 9) ne portent que sur l'intérieur de l'enceinte ;
-les extrémités hors les murs (routes vers la campagne) sont admises au contrôle 2.
+(x + 0,5, z + 0,5) est dedans. Les contrôles case par case (3, 6, 9) ne portent que sur l'intérieur de l'enceinte,
+les contrôles 4 et 5 que sur les bâtiments dont le centre y est ; les extrémités hors les murs (routes vers la campagne)
+sont admises au contrôle 2.
 """
 import argparse
 import json
@@ -103,11 +104,27 @@ def near_cells(px, pz, cells, r=1.0):
     return False
 
 
-class Shape:
-    """rect, circle, ring, arc (comme CitePlan.Shape), poly, et band (ligne + largeur)."""
+def dist_seg_butt(x, z, a, b, cut_a, cut_b):
+    """dist_seg, mais infinie au-delà d'un bout coupé net (cut_a : avant a, cut_b : après b)."""
+    dx, dz = b[0] - a[0], b[1] - a[1]
+    l2 = dx * dx + dz * dz
+    if l2 > 0:
+        t = ((x - a[0]) * dx + (z - a[1]) * dz) / l2
+        if (cut_a and t < -1e-9) or (cut_b and t > 1 + 1e-9):
+            return math.inf
+    return dist_seg(x, z, a, b)
 
-    def __init__(self, kind, v=None, pts=None, width=0.0, closed=False):
+
+class Shape:
+    """rect, circle, ring, arc (comme CitePlan.Shape), poly, et band (ligne + largeur).
+
+    Une band `butt` (volée d'escalier) s'arrête net à ses deux extrémités : une volée finit à sa dernière marche, elle ne
+    déborde pas d'une demi-largeur au-delà comme une rue à bouts ronds.
+    """
+
+    def __init__(self, kind, v=None, pts=None, width=0.0, closed=False, butt=False):
         self.kind, self.v, self.pts, self.width, self.closed = kind, v, pts, width, closed
+        self.butt = butt and not closed and pts is not None and len(pts) > 1
         self._cells = None
 
     @staticmethod
@@ -118,7 +135,8 @@ class Shape:
         if "poly" in o:
             return Shape("poly", pts=[[float(a), float(b)] for a, b in o["poly"]])
         if "line" in o:
-            return Shape("band", pts=[[float(a), float(b)] for a, b in o["line"]], width=float(o.get("largeur", 1)) + 2 * extra)
+            return Shape("band", pts=[[float(a), float(b)] for a, b in o["line"]], width=float(o.get("largeur", 1)) + 2 * extra,
+                         butt=bool(o.get("escalier")))
         return None
 
     def contains(self, x, z):
@@ -134,7 +152,13 @@ class Shape:
             return v[2] <= d <= v[3] and self._in_angle(x, z)
         if self.kind == "poly":
             return inside_poly(self.pts, x, z)
-        return dist_polyline(self.pts, self.closed, x, z) <= self.width / 2 + 1e-9
+        return self._band_dist(x, z) <= self.width / 2 + 1e-9
+
+    def _band_dist(self, x, z):
+        if not self.butt:
+            return dist_polyline(self.pts, self.closed, x, z)
+        pts, n = self.pts, len(self.pts) - 1
+        return min(dist_seg_butt(x, z, pts[i], pts[i + 1], i == 0, i == n - 1) for i in range(n))
 
     def _in_angle(self, x, z):
         a = math.degrees(math.atan2(z - self.v[1], x - self.v[0]))
@@ -169,7 +193,10 @@ class Shape:
             return min(self._end(v[4], x, z), self._end(v[5], x, z))
         if self.kind == "poly":
             return 0 if inside_poly(self.pts, x, z) else dist_polyline(self.pts, True, x, z)
-        return max(0, dist_polyline(self.pts, self.closed, x, z) - self.width / 2)
+        d = self._band_dist(x, z)
+        if d == math.inf:  # au-delà d'un bout coupé : distance au segment, à peine pessimiste près des coins
+            d = dist_polyline(self.pts, False, x, z)
+        return max(0, d - self.width / 2)
 
     def _end(self, a, x, z):
         c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
@@ -185,7 +212,9 @@ class Shape:
                 a, b = pts[i], pts[(i + 1) % len(pts)] if len(pts) > 1 else pts[i]
                 for x in range(int(math.floor(min(a[0], b[0]) - h)) - 1, int(math.ceil(max(a[0], b[0]) + h)) + 1):
                     for z in range(int(math.floor(min(a[1], b[1]) - h)) - 1, int(math.ceil(max(a[1], b[1]) + h)) + 1):
-                        if dist_seg(x + 0.5, z + 0.5, a, b) <= h + 1e-9:
+                        cut = self.butt and (i == 0, i == n - 1)
+                        dd = dist_seg_butt(x + 0.5, z + 0.5, a, b, *cut) if cut else dist_seg(x + 0.5, z + 0.5, a, b)
+                        if dd <= h + 1e-9:
                             out.add((x, z))
             self._cells = frozenset(out)
         if self._cells is None:
@@ -197,6 +226,21 @@ class Shape:
                         out.add((x, z))
             self._cells = frozenset(out)
         return self._cells
+
+    def link_cells(self):
+        """Cases qui relient la forme à ses voisins (contrôles 1 et 2). Une volée coupée net relie aussi ce qui commence à
+        ≤ 1 bloc après sa dernière marche (même tolérance que les contrôles 2 et 4) : dans plan.json, le rect du Grand
+        escalier (z ≥ -130) et le polygone de la terrasse (z ≤ -131) laissent une rangée de joint entre eux."""
+        if not self.butt:
+            return self.cells()
+        if getattr(self, "_link", None) is None:
+            pts = [list(p) for p in self.pts]
+            for end, prev in ((0, 1), (-1, -2)):
+                dx, dz = pts[end][0] - pts[prev][0], pts[end][1] - pts[prev][1]
+                n = math.hypot(dx, dz) or 1
+                pts[end] = [pts[end][0] + 2 * dx / n, pts[end][1] + 2 * dz / n]
+            self._link = Shape("band", pts=pts, width=self.width, butt=True).cells() | self.cells()
+        return self._link
 
     def edge(self, px, pz):
         """Distance du point au bord de la forme (dedans ou dehors)."""
@@ -606,8 +650,7 @@ class Model:
             if self.avant:
                 if self.categories[i] not in BATI or e.kind in GROUP_KINDS:
                     continue
-                b = e.shape.bounds()
-                if not self.inside_walls((b[0] + b[2]) / 2, (b[1] + b[3]) / 2):
+                if not _centre_inside(self, e):
                     continue
                 d = self.deduce(e, self.routes)
                 if d:
@@ -659,7 +702,7 @@ def ctrl1_graph(m, rep):
             a, b = boxes[i], boxes[j]
             if a[0] > b[2] + 1 or b[0] > a[2] + 1 or a[1] > b[3] + 1 or b[1] > a[3] + 1:
                 continue
-            ci, cj = nodes[i].shape.cells(), nodes[j].shape.cells()
+            ci, cj = nodes[i].shape.link_cells(), nodes[j].shape.link_cells()
             small, big = (ci, cj) if len(ci) < len(cj) else (cj, ci)
             if any(c in big for c in small):
                 parent[find(i)] = find(j)
@@ -683,11 +726,11 @@ def ctrl1_graph(m, rep):
 
 def _touches(m, node, p):
     w = node.shape.width / 2 + 1
-    end = {c for c in node.shape.cells() if math.hypot(c[0] + 0.5 - p[0], c[1] + 0.5 - p[1]) <= w}
+    end = {c for c in node.shape.link_cells() if math.hypot(c[0] + 0.5 - p[0], c[1] + 0.5 - p[1]) <= w}
     for o in m.nodes:
         if o is node:
             continue
-        if end & o.shape.cells():
+        if end & o.shape.link_cells():
             return True
     return False
 
@@ -746,9 +789,16 @@ def ctrl3_water(m, rep):
                 rep.err(3, n.id, f"coupe l'eau « {wname} » sans pont déclaré ({len(hit)} cases)", (c[0], c[1]), key=(3, n.id, wid))
 
 
+def _centre_inside(m, e):
+    b = e.shape.bounds()
+    return m.inside_walls((b[0] + b[2]) / 2, (b[1] + b[3]) / 2)
+
+
 def _targets_4(m):
+    """Bâtiments contrôlés par 4 et 5 : dans l'enceinte seulement, en --avant comme en mode normal (péages, faubourgs,
+    hameaux, moulin… sont hors du plan logique du hub)."""
     for i, e in m.elements.items():
-        if m.categories[i] in BATI and e.kind not in GROUP_KINDS and e.shape.kind in ("rect", "circle"):
+        if m.categories[i] in BATI and e.kind not in GROUP_KINDS and e.shape.kind in ("rect", "circle") and _centre_inside(m, e):
             yield i, e
 
 
@@ -789,8 +839,7 @@ def ctrl4_doors(m, rep):
     for i, e in m.elements.items():
         if e.kind not in GROUP_KINDS:
             continue
-        b = e.shape.bounds()
-        if m.avant and not m.inside_walls((b[0] + b[2]) / 2, (b[1] + b[3]) / 2):
+        if not _centre_inside(m, e):
             continue
         cells = set()
         for n in m.nodes:
@@ -912,14 +961,19 @@ def ctrl7_reserved(m, rep):
         zones.append(("fleuve", next((s.cells() for wid, _, s in m.water if wid == "fleuve"), frozenset())))
     if "enceinte" in m.reserve_cles:
         zones.append(("enceinte", m.wall_cells()))
-    geo = [n for n in m.nodes + m.degages if n.l1 and not n.existant]
-    for n in geo:
-        cells = n.shape.cells()
+    geo = [(n.id, n.kind, n.shape) for n in m.nodes + m.degages if n.l1 and not n.existant]
+    # Les nouvelles emprises des bâtiments déplacés aussi (conception §5.3 : jamais dans les quartiers 26/27 sans Duncan).
+    geo += [(i, "deplace", m.elements[i].shape) for i, b in sorted(m.batiments.items())
+            if b.get("deplace") and i in m.elements and i not in m.reserve_ids]
+    for gid, kind, shape in geo:
+        cells = shape.cells()
         for zid, zc in zones:
+            if zid == gid:
+                continue
             hit = cells & zc
             if hit:
                 c = min(hit)
-                rep.a_valider.append(Defect(7, n.id, f"{n.kind} sur la zone réservée « {zid} » ({len(hit)} cases)", (c[0], c[1])))
+                rep.a_valider.append(Defect(7, gid, f"{kind} sur la zone réservée « {zid} » ({len(hit)} cases)", (c[0], c[1])))
 
 
 def _wall_cells(self):
@@ -1061,7 +1115,8 @@ def run(sources, avant=False, variante="rigole"):
 
 
 def run_variantes(sources, variante="toutes"):
-    """Renvoie (reports, ok). « actuel » est un témoin : il doit échouer au contrôle 3 sur un chemin de rang 1."""
+    """Renvoie (reports, ok). « actuel » est un témoin : il doit échouer au contrôle 3 sur un chemin de rang 1 hors
+    escalier (l'axe sud), et sur une eau que les autres variantes remplacent ou suppriment (le Canal sud)."""
     circ = sources.get("circulation") or {}
     if not circ:
         return [run(sources)], False
@@ -1069,14 +1124,18 @@ def run_variantes(sources, variante="toutes"):
     if not names:
         names = ["actuel"]
     reports, ok = [], True
-    rang1 = {c["id"] for c in circ.get("chemins", []) if c.get("rang") == 1}
+    rang1 = {c["id"] for c in circ.get("chemins", []) if c.get("rang") == 1 and not c.get("escalier")}
+    # Les eaux que les autres variantes modifient (le Canal sud) : c'est sur elles que le témoin doit échouer.
+    eaux_en_jeu = {slug(op.get("remplace") or op.get("supprime")) for ops in circ.get("eaux", {}).get("variantes", {}).values()
+                   for op in ops if op.get("remplace") or op.get("supprime")}
     for v in names:
         r = run(sources, variante=v)
         reports.append(r)
         if v == "actuel" and variante == "toutes":
-            temoin = any(d.id in rang1 for d in r.ctrl(3))
-            r.infos.append("Témoin « actuel » : " + ("échoue bien au contrôle 3 sur l'axe de rang 1" if temoin else
-                                                       "NE détecte PAS l'eau sur l'axe de rang 1 : le contrôle 3 ne prouve rien"))
+            temoin = any(d.id in rang1 and d.key[-1] in eaux_en_jeu for d in r.ctrl(3))
+            r.infos.append("Témoin « actuel » : " + ("échoue bien au contrôle 3 sur l'axe de rang 1, sur l'eau que les variantes changent"
+                                                       if temoin else "NE détecte PAS l'eau des variantes sur l'axe de rang 1 "
+                                                       "(hors escalier) : le contrôle 3 ne prouve rien"))
             ok = ok and temoin
         else:
             ok = ok and r.ok
