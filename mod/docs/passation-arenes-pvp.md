@@ -1,8 +1,8 @@
 # Passation : mode PvP (arènes), lots 1 à 4
 
-Écrit le 2026-12-02 à la demande de Duncan, pour reprendre le chantier à l'identique. Branche `feature/mode-pvp`, worktree `.claude/worktrees/mode-pvp`, tirée de `origin/main` (6cd074a, PR #134). **Rien n'est poussé, aucune PR n'est ouverte.**
+Écrit le 2026-12-02 à la demande de Duncan, **mis à jour le 2026-12-03** à la fin du chantier autonome `mode-pvp` (lots 1 à 4 terminés côté code). Branche `feature/mode-pvp`, worktree `.claude/worktrees/mode-pvp`, tirée de `origin/main` (6cd074a, PR #134). **Rien n'est poussé, aucune PR n'est ouverte** : le merge reste la décision de Duncan.
 
-La conception complète est dans [`mode-pvp.md`](mode-pvp.md). Ce document-ci dit où on en est et comment reprendre.
+La spécification est dans [`mode-pvp.md`](mode-pvp.md) (chaque partie codée y porte un paragraphe « Livré »). La conception du chantier du 2026-12-03 est dans `docs/oneshot/mode-pvp-conception.md`. Ce document-ci dit où on en est, comment tester, et ce qui reste.
 
 ## 1. Objectif
 
@@ -12,15 +12,17 @@ Le chantier est découpé en 8 lots. **Duncan a choisi de faire les lots 1 à 4 
 
 | Lot | Contenu | État |
 |---|---|---|
-| 1 | Socle : dimensions, pose des arènes, rotation, entrée/sortie sans perte, mort et réapparition, camps, score et Influence | **presque fini** (T1 à T4) |
-| 2 | Guichet tenu par un PNJ et kits en données | pas commencé (T7) |
-| 3 | Objets communs : socles, munitions, bonus, batte, renforts, socle doré, largages | pas commencé (T8 à T12) |
-| 4 | HUD PvP et son : annonces, fil des kills, annonceuse privée, foule, musique | pas commencé (T5, T6) |
+| 1 | Socle : dimensions, pose des arènes, rotation, entrée/sortie sans perte, mort et réapparition, camps, score et Influence | **codé** (T1 à T4) |
+| 2 | Guichet tenu par un PNJ et kits en données | **codé** (T7) |
+| 3 | Objets communs : socles, munitions, bonus, batte, renforts, socle doré, largages | **codé** (T8 à T12) |
+| 4 | HUD PvP et son : annonces, fil des kills, annonceuse privée, foule, musique | **codé** (T5, T6) ; sons libres pas encore téléchargés |
 | 5-8 | Gimmick propre à chaque arène, refonte des 7 builds avec guichets et cibles de grappin, modèles Blockbench, vérification finale | hors de cette passation |
 
-Le travail a été fait par un workflow autonome (`mode-pvp-moteur`, run `wf_df45de18-6f1`, script dans le dossier de session de Claude). Ce workflow a été **arrêté** pour la passation, après la relecture n°2 de T4.
+« Codé » veut dire : build, JUnit et GameTests verts, captures regardées. **Personne n'a encore joué ces lots avec un vrai client** : c'est l'étape suivante (section 11).
 
 ## 2. Ce qui est fait (commits, du plus ancien au plus récent)
+
+### Avant le 2026-12-03 (lot 1)
 
 | Commit | Tâche | Contenu |
 |---|---|---|
@@ -44,132 +46,353 @@ Le travail a été fait par un workflow autonome (`mode-pvp-moteur`, run `wf_df4
 | `19936303` | T4 | Les IPv6 privées (`fc00::/7`) ne comptent pas comme une adresse publique (annexe A, 7, partiel) |
 | `b12c4bc9` | T4 | Le fil des kills indique si le kill a payé et garde la vraie série (annexe A, 6) |
 
-Le code est dans `mod/src/main/java/fr/kodistan/interregne/arena/` (plus quelques mixins dans `mixin/` et l'écran de réapparition côté client). Les données sont dans `mod/src/main/resources/data/interregne/` : `dimension_type/`, `dimension/`, `worldgen/biome/`, `structure/arene/`, `arene/<id>.json`.
+### Chantier autonome du 2026-12-03 (clore T4, puis T5 à T12)
+
+| Commit | Tâche | Contenu |
+|---|---|---|
+| `6ae99161`, `0afb2c57` | Conception | Conception du chantier, puis révision après deux relectures (24 remarques) |
+| `434295a0` | T4 | L'inactivité ne se lit plus dans la rotation vue par le serveur |
+| `fb477e00` | T4 | Le paquet d'activité est ignoré 2 s après une réapparition |
+| `dc5ba914` | T6 | Annonceuse privée, sons d'arène, musique d'arène |
+| `e2391bc5` | T6 | Liste des sons libres proposés (rien téléchargé, en attente de l'accord de Duncan) |
+| `395be561` | Fondations | Config, textes, paquets, crochets mort/sortie, ouverture unique, `/arene dev` |
+| `1c1ad036` | T5 | HUD PvP, annonces, foule, musique d'arène |
+| `8260ee5e` | T7 | Kits achetés au guichetier ou à la réapparition |
+| `e9874106` | T7 | Les kits RPG portent les sorts de leur grimoire de classe |
+| `dc3f031f` | T10 | Batte de baseball |
+| `ea59b97e` | T12 | Largages de coffres dans les arènes ouvertes |
+| `9f97079f` | T11 | Bannière de renforts et soldats d'arène à nous |
+| `6190d556` | T10 | Le cercle de la batte suit vraiment le viseur en vue épaule |
+| `aa0a9c70` | T8-T9 | Socles, cristaux, Hâte, Bond, Rage, Bouclier, socle doré |
+| `bad81d39` | T12 | Le coffre de largage porte une texture à nous |
+| `5c2e14fb` | T11 | Les soldats frappent encore pendant la mort du propriétaire ; rendu d'objet de la bannière |
+| (ce commit) | Vérification | Spécification et passation à jour |
+
+Le code est dans `mod/src/main/java/fr/kodistan/interregne/arena/` (serveur, logique, entités, objets, bloc du socle) et `client/arena/` (HUD, annonceuse, écrans, rendus), plus quelques mixins dans `mixin/`. Les données sont dans `mod/src/main/resources/data/interregne/` : `dimension_type/`, `dimension/`, `worldgen/biome/`, `structure/arene/`, `arene/<id>.json`, `arene_kit/<id>.json`.
 
 ## 3. Décisions prises, avec le pourquoi
 
-### Décidées par Duncan (conversation du 2026-12-02)
+### Décidées par Duncan (conversations du 2026-12-02 et du 2026-12-03)
 
 - **Le PvP est un mode à part**, principal moyen de gagner de l'Influence, **sans quota**.
-- **Influence = gain fixe** par kill, série, shutdown et objectif, réglable dans la config. Claude recommandait plutôt « les objectifs créent l'Influence, les kills la déplacent » ; Duncan a choisi le gain fixe, plus simple et lisible.
+- **Influence = gain fixe** par kill, série, shutdown et objectif, réglable dans la config, aux montants de la section 8 de la spéc (kill 5, première goutte 5, double/triple/quadra/penta 3/6/10/20, série 2, shutdown 8, renfort 2, objectif 5).
 - **Les arènes vivent dans des dimensions dédiées**, pas dans l'overworld.
 - **4 points d'apparition** aux points cardinaux de chaque arène, sans lien avec les colonies. **Mêlée générale** : les joueurs d'une même colonie ne se blessent pas, les alliés d'autres colonies si.
-- **Guichet tenu par un PNJ vendeur de kits**, modélisé par nous, à chacun des 4 spawns. Un kit de base gratuit, plus des builds payants plus ou moins chers.
-- **Objets communs** : munitions de sorts à ramasser façon Quake, Hâte, Bond, Rage (le joueur devient géant et ses coups repoussent plus), Bouclier (Rage et Bouclier réapparaissent 3 min après le ramassage, sans annonce), batte de baseball (30 s, cercle autour du viseur, se casse après un coup), bannière de 3 renforts. Batte et renforts sont rares : socle doré dans les arènes fermées, largages dans les ouvertes.
-- **Gimmicks des arènes** (lots 5 et plus) : arrêtés dans la mémoire du projet. Ténèbres = la lumière clignote puis s'éteint de temps en temps. Abysses = combat sous l'eau (tout le monde a la cape lestée, les poches d'air ne servent plus).
-- **Cibles d'accroche de grappin** à disséminer dans toutes les arènes (lot 6).
-- **Rejeté** : la « bourse d'arène » à encaisser, qui pousserait à encaisser tout de suite pour rejouer tranquille.
+- **Guichet tenu par un PNJ vendeur de kits**, à chacun des 4 spawns. Un kit de base gratuit, plus des builds payants. **Kit acheté pour la session.**
+- **Objets communs** : munitions façon Quake, Hâte, Bond, Rage, Bouclier (Rage et Bouclier reviennent 3 min après le ramassage, sans annonce), batte de baseball, bannière de 3 renforts. Batte et renforts sont rares : socle doré dans les arènes fermées, largages dans les ouvertes. **Répartition fermées (Piège, Ténèbres, Abysses) / ouvertes (Croissant, Feu, Jungle, Portes) confirmée.**
+- **Cristal pour les kits de mêlée** (voleur, guerrier) : il raccourcit les temps de recharge, petit et gros cristal en proportion.
+- **Penta kill** : annonce écrite seule, avec un point de branchement pour un futur enregistrement « penta » (pas « sextuplé »).
+- **Entrée dans une arène** : pas de voix pour l'instant ; le nom de l'arène s'affiche en grand, avec un point de branchement par arène pour des enregistrements futurs.
+- **Sons** de foule, de batte et « HOME RUN » pris dans des banques libres, source notée.
+- **Points de compétence de survie** actifs dans l'arène.
+- **Annonceuse** : pack privé construit depuis `atelier/arenePVP/sorted/`, jamais commité ; la tâche trouve seule l'instance du launcher ; tout marche sans.
+- **Jamais de refus d'entrée par IP.** La garde « même IP » sur les gains reste.
+- Arènes posées depuis les `.nbt` d'`atelier/exports/`.
+- **Gimmicks des arènes** (lots 5 et plus) : arrêtés dans la mémoire du projet. **Cibles d'accroche de grappin** à disséminer (lot 6).
+- **Rejeté** : la « bourse d'arène » à encaisser.
 
 ### Prises pendant la conception et l'implémentation (à valider par Duncan)
 
-- **7 dimensions, une par arène**, et non une seule dimension pour les 7. Raison : l'heure (minuit aux Ténèbres) se fixe par type de dimension, alors que `/time set` changerait l'heure de tout le serveur, colonies comprises. Autres raisons : l'ambiance par biome, et les coordonnées des fiches qui restent vraies si chaque arène est centrée en X0 Z0. C'est conforme au choix « dimension dédiée », mais plus fin que ce qui avait été demandé.
-- **Les arènes sont posées depuis les structures `.nbt` d'`atelier/exports/`**, copiées dans le mod, et non depuis le monde `Arene Hub`. Constat : `Arene Hub` ne contient que **l'ancienne série de 4 arènes Ø104**. Les 7 arènes actuelles viennent du monde `Arene Semaine`, qui n'est pas partagé. Les `.nbt` voyagent dans le jar, donc ça marche depuis un simple clone. Les correctifs `semaine_*.nbt` et `piege_entites.nbt` ne sont pas utilisés (ils créeraient des doublons). Chaque pose remet aussi le sol de terre sous l'emprise de l'arène (champ `sol`).
-- **Gardes par dimension** plutôt que des gamerules globales : pas de monstres, pas de propagation du feu (mixin sur `FireBlock`/`LavaFluid`), pas de pluie. Les blocs de commande sont filtrés à la pose (liste blanche : pièges, portails) et n'écrivent plus aux ops (mixin `ArenaCommandBlockMixin`).
-- **Mixins de test** : `GameTestServerMixin` (le serveur de GameTests ignorait les dimensions des données) et `WorldDimensionsMixin` (sinon le monde solo est déclaré « expérimental » et bloque UiShot/RouteShot à l'ouverture).
-- **Seules les Portes sont actives** pour l'instant (4 apparitions, 4 guichets, 6 socles, zones de largage, point de vue des morts provisoires). Les 6 autres arènes ont `active:false` : il leur manque les positions, qui viendront avec la refonte des builds. La rotation saute un jour dont l'arène est inactive. Le Croissant n'a qu'une apparition connue (est, 40 87 0).
-- **Sauvegarde de l'inventaire à états** (`en_attente` → `validee` → `rendue`), écrite de façon atomique dans `world/interregne/arene/<uuid>.dat`, avec une table de réconciliation à la connexion et au démarrage. Elle couvre aussi la grille d'artisanat 2x2, le curseur, l'XP, les effets et les Accessories. Une sauvegarde illisible n'est jamais traitée comme absente : action `HOLD`, rien ne bouge, nouvel essai toutes les 10 s, admins prévenus. En solo, l'écriture de `level.dat` pour l'hôte est gérée.
-- **Mort d'arène sans mode Spectateur** : le joueur passe en Aventure, invisible et immobile, au point de vue des morts placé au-dessus de l'arène. Raison : le menu du Spectateur permet de se téléporter vers n'importe quel joueur, y compris hors de l'arène. Réapparition au point choisi, protection 3 s qui saute au premier coup. Un mort ne bloque pas les projectiles (mixin `ArenaDeadPlayerMixin`).
-- **Camps** : une équipe vanilla par colonie dans l'arène (Spell Engine ne respecte l'équipe vanilla que si les deux entités en ont une). Contour à la couleur de sa colonie, à travers les murs (`MinecraftGlowMixin`). La colonie retenue est celle dont le joueur est membre, pas seulement celle qu'il possède.
-- **Kill crédité au dernier frappeur** pendant 10 s (chute, vide, lave), seulement s'il est encore en partie.
-- **Anti-farm sans plafond** : 0 gain pour une même victime retuée avant 2 min, pour une victime inactive depuis 30 s (le recul et les sauts ne comptent pas comme de l'activité), et entre deux comptes de même IP. Les adresses locales, de bouclage ou privées (tunnel playit.gg) sont ignorées pour cette comparaison, sinon tous les joueurs passés par le tunnel partageraient une IP. Le multi-kill ne compte que des victimes distinctes.
-- **Les clips de l'annonceuse** (`atelier/arenePVP/`) sont ajoutés au `.gitignore`. Prévu : un pack de ressources privé construit en local par une tâche Gradle. Ils ne vont jamais dans git ni dans le pack public.
+- **7 dimensions, une par arène** (l'heure se fixe par type de dimension ; `/time set` changerait l'heure des colonies).
+- **Gardes par dimension** plutôt que des gamerules globales : pas de monstres, pas de propagation du feu, pas de pluie. Les blocs de commande sont filtrés à la pose (liste blanche : pièges, portails ; choix technique laissé à l'agent) et n'écrivent plus aux ops.
+- **Seules les Portes sont actives** (positions provisoires). Les 6 autres arènes ont `active:false` jusqu'à la refonte des builds.
+- **Sauvegarde de l'inventaire à états** (`en_attente` → `validee` → `rendue`), écrite de façon atomique, réconciliée à la connexion et au démarrage ; une sauvegarde illisible n'est jamais traitée comme absente.
+- **Mort d'arène sans mode Spectateur** (Aventure, invisible, immobile, au point de vue des morts) ; réapparition automatique à 4 s au point choisi, protection 3 s.
+- **Camps** : une équipe vanilla par colonie, contour à la couleur de sa colonie à travers les murs.
+- **Kill crédité au dernier frappeur** pendant 10 s.
+- **Anti-farm sans plafond** : rien pour une même victime retuée avant 2 min, pour une victime inactive depuis 30 s (seules ses **vraies entrées** comptent : paquet client, saut, changement d'emplacement, objet utilisé, coup donné ; ni la rotation vue par le serveur, ni une poussée, ni le recul), ni entre deux comptes de même IP publique.
+- **Prix des kits** : 30 Influence pour les kits « moyens », 60 pour l'élémentaliste. De la donnée (`data/interregne/arene_kit/*.json`), à équilibrer.
+- **Fenêtre du guichet** : le clic sur le guichetier pendant la protection d'apparition ouvre une fenêtre de 15 s pour choisir (la protection ne dure que 3 s) ; la protection n'est pas prolongée.
+- **Kits RPG absents du serveur de GameTests** : les GameTests injectent des kits de test en objets vanilla ; les vrais kits ne se vérifient qu'en jeu.
+- **Guichetiers, socles et soldats non persistants**, reposés par `ensureFixtures` (à l'entrée d'un joueur puis toutes les 100 ticks) plutôt que de forcer le chargement des chunks.
+- Les modèles du guichetier, du socle, du cristal, de la bannière et du coffre sont **provisoires** (JSON simples ou modèle vanilla, textures à nous). Blockbench MCP ne répondait pas pendant le chantier ; les modèles définitifs sont au lot 7.
 
 ## 4. Ce qui reste, dans l'ordre
 
-1. **Clore T4 (score).** La relecture n°2 de T4 a tourné juste avant l'arrêt : ses remarques sont reprises en annexe A. Prochaine action exacte : traiter ces remarques, puis écrire le GameTest manquant (victime immobile 30 s, deux coups avec recul, kill non payé `IDLE_VICTIM`), puis lancer `./gradlew runGameTestServer` (ce n'a pas été fait après `a802c6f`).
-2. **T5 : HUD PvP de base.** Annonces au centre, fil des kills, série, Influence de la session, avec une cible UiScenarios et des captures UiShot à plusieurs échelles. Aujourd'hui, le fil des kills n'est qu'une ligne de chat.
-3. **T6 : son.** Annonceuse privée (tâche Gradle qui construit le pack depuis `atelier/arenePVP/sorted/`), foule, musique de l'arène (pool `arene`).
-4. **T7 : guichetier et menu des kits en données.** Le bouton « Changer de kit » de l'écran de réapparition est désactivé en attendant.
-5. **T8 : socles, cristaux de munitions, petits bonus.**
-6. **T9 : Rage, Bouclier, socle doré.**
-7. **T10 : batte de baseball.**
-8. **T11 : bannière de renforts et soldats d'arène** (entités à nous, jamais de vrais citoyens MineColonies).
-9. **T12 : largages de coffres.**
-10. **Vérification complète** : build, JUnit, GameTests, UiShot de tous les écrans à plusieurs échelles, `checkEnv`, comparaison point par point à la spécification. Puis ouvrir la PR (merge décidé par Duncan).
+1. **Corriger deux défauts trouvés par la vérification finale** (pas dans les fichiers que la vérification avait le droit de toucher) :
+   - **La batte n'a pas de modèle d'objet** : `assets/interregne/models/item/arena_bat.json` et sa texture manquent. Le client le dit au démarrage (`Unable to load model: 'interregne:item/arena_bat'`). En main et dans l'inventaire, elle s'affichera en cube violet et noir. À faire avant le test en jeu (modèle Blockbench, ou provisoire si Duncan l'accepte).
+   - **Menu des kits** : à `1553x1011@4`, le nom du kit de démonstration le plus long est coupé (« Élémentaliste des Abysses insond… », seule ligne `!` de UiShot). À `854x480@2`, la grille défilante n'occupe que les deux tiers du panneau et cache deux rangées de cartes alors que la place existe en dessous.
+2. **Test humain à deux comptes** (section 11), puis décision de Duncan sur la PR.
+3. **Télécharger les sons libres** (foule, batte, « HOME RUN ») une fois la liste de `mod/docs/credits-sons.md`, section « Arène », validée par Duncan ; aujourd'hui ce sont des sons vanilla.
+4. Remarques mineures de relecture encore ouvertes : « HOME RUN ! » affiché petit dans la barre d'action au lieu d'un texte en grand (la clé `interregne.arena.announce.home_run` existe mais n'est pas utilisée) ; un socle qui devient doré perd son contenu normal ; un cristal ramassé par un kit de mêlée sans recharge en cours est consommé pour rien ; l'ancien coffre de largage disparaît dès l'annonce du suivant ; couleur de camp dans le fil et icône de la série à revoir en jeu ; les sons `arene.*` de `sounds.json` n'ont pas de champ `subtitle` (les sous-titres existent dans les fichiers de langue mais ne sont pas reliés).
+5. Après ce chantier (fiche) : retrouver l'enregistrement « penta kill » ; Duncan enregistre les voix d'entrée des arènes. Pour les brancher : déposer `atelier/arenePVP/sorted/penta/*.wav` ou `sorted/entree_<id>/*.wav`, puis `./gradlew annonceusePrivee`. Aucun code à changer.
+6. Lots 5 à 8.
 
-Le détail de chaque tâche (périmètre, critère d'acceptation) est à la fin de `mode-pvp.md`, section « Tâches d'implémentation ». Pour relancer le workflow, il suffit de reprendre son script à partir de T4 (le résultat de chaque agent est dans le journal du run).
+## 5. État des tests (vérification finale du 2026-12-03, HEAD `5c2e14fb` + docs)
 
-## 5. État des tests
+Toutes ces commandes ont été lancées depuis `mod/` du worktree, par le verrou machine, une à la fois.
 
-**Vérifié automatiquement :**
-- `./gradlew build` et `./gradlew test` (JUnit) verts au dernier commit d'implémentation (`a802c6f`).
-- GameTests : 109/109 au dernier passage (après `8f316e5`). **Non relancés après les deux commits de T4.**
-- JUnit dédiés : `ArenaStashStateTest` (une ligne par cas de réconciliation), `ArenaKillCreditTest`, tests de `ArenaScore` (séries, shutdown, gardes).
-- GameTests dédiés : pose des arènes (dont `lesAbyssesStayAsBuilt`), entrée et sortie avec de vrais fichiers et de vraies reconnexions, `ArenaCombatTests` (état de mort, réapparition au point choisi, protection, dégâts dans une même colonie et entre alliés, dégâts de zone et soins Spell Engine, vide à 5 s et 15 s, déconnexion).
-- UiShot : écran de réapparition (cible `arene-respawn`, 3 tailles, aucune ligne `!`), regardé par l'agent. RouteShot : captures des Portes et du Piège posés dans leur dimension.
+| Contrôle | Résultat |
+|---|---|
+| `./gradlew build --console=plain -q` | réussi |
+| `./gradlew test` (JUnit) | 289 tests dans 42 classes, 0 échec, 0 erreur, 0 ignoré |
+| `./gradlew runGameTestServer` | **« All 151 required tests passed »** (dont 104 GameTests d'arène) |
+| UiShot, 18 cibles d'arène × 3 tailles (`1553x1011@4`, `1553x1011@2`, `854x480@2`) | 54 captures, **1 ligne `!`** (`cut "Abysses insond…"` sur `arene-guichet-pauvre` à `@4`, voir 4.1) ; images regardées une par une |
+| `./gradlew checkEnv` | aucun `PROBLÈME` ; 3 lignes `AVERTISSEMENT` (voir ci-dessous) |
+| `./gradlew annonceusePrivee` (réel) | 28 phrases ; pack écrit dans `mod/run/client/interregne/annonceuse/` ; instances retenues : `C:\Interregne\PrismLauncher\…\Interregne` et `Y:\Games\Interregne\…\Interregne` ; `C:\Interregne\zip-build\PrismLauncher` **écarté** (pack public) ; aucun clip suivi par git |
+| Client UiShot avec le pack | journal : « Pack « Interrègne : annonceuse » actif » ; aucune erreur d'arène |
+
+Cibles UiShot : `arene-respawn`, `arene-respawn-chute`, `arene-respawn-nom-long`, `arene-hud`, `arene-hud-annonce`, `arene-hud-entree`, `arene-guichet`, `arene-guichet-pauvre`, `arene-guichet-reapparition`, `arene-hud-bonus`, `arene-socle`, `arene-hud-batte`, `arene-hud-batte-epaule`, `arene-hud-batte-rouge`, `arene-hud-annonce-largage`, `arene-coffre-largage`, `arene-renforts`, `arene-renforts-objet`. Pour les relancer : `screen=` avec ces noms dans `run/client/uishot/request.properties`, monde `SandboxV2` (mode d'emploi dans `outils-de-test.md`, section 3). Ce qu'on voit : HUD compact à la même taille qu'à l'échelle 2 (comme le HUD du mod), fil des kills sous les deux rangées d'effets, aucun chevauchement ; annonces et nom d'arène centrés et entiers ; cercle de la batte orange puis rouge, décalé sur le viseur en vue épaule ; soldats GeckoLib et bannière rendus ; coffre de largage à notre texture. Un compteur « Cascades: 0 » d'un autre mod apparaît en haut à gauche aux échelles 4 et `854x480@2` : il ne vient pas du HUD d'arène.
+
+**Avertissements de `checkEnv`, justifiés** : 67 configs modifiées par rapport à `env/config` et 18 fichiers de config locaux absents de `env/config` (mods RPG et FancyMenu qui réécrivent leurs fichiers au lancement du client de test). Aucun réglage d'arène n'est dans ces fichiers : rien à capturer pour ce chantier.
 
 **Pas vérifié :**
 - **Rien n'a été testé avec un vrai client en partie réelle.**
-- Arrêt brutal du serveur en pleine partie, puis reconnexion : seulement simulé par GameTests (le serveur dédié du worktree exige d'accepter l'EULA, ce que seul Duncan peut faire).
-- Test à deux joueurs : contour de la couleur de sa colonie à travers les murs, rien chez une autre colonie, contour coupé sur un allié mort, plus de contour après la sortie. Il faut deux clients et un second compte.
-- Caméra de mort (point de vue au-dessus de l'arène, recadrage après une chute) et ressenti de l'écran de réapparition.
-- Positions provisoires des Portes (guichets, socles, point de vue des morts `0 121 0`) : à valider en jeu.
-- Garde « même IP » : seulement en JUnit (les connexions de test n'ont pas d'adresse).
-- Rendu de la mini-carte de l'écran de réapparition dans une vraie arène (UiShot l'a capturée dans SandboxV2).
-- `./gradlew checkEnv` n'a pas été lancé dans ce worktree.
+- Le chemin réel du paquet d'activité (`ArenaActivitySender` → `ArenaNetwork` → `onClientActivity`) : les joueurs factices des GameTests ne peuvent pas envoyer de paquet. Les tests appellent `ArenaScoring.clientActivity` directement.
+- Les vrais kits RPG (mods absents du serveur de GameTests) : couverts par le JUnit de lecture des fichiers et par le test en jeu.
+- Arrêt brutal du serveur en pleine partie, puis reconnexion : seulement simulé.
+- Caméra de mort, ressenti du combat, Rage (tremblement, couloirs), batte (arrêt sur image, éjection, vibration), renforts, largage, sons et annonces, positions provisoires des Portes.
+- Garde « même IP » : seulement en JUnit.
 
 ## 6. Problèmes connus
 
-- **Tests instables préexistants, sans lien avec les arènes** : `ColonyGoneTests.theContractsOfADeletedColonyAreRefunded` (« getPermissions ») et `CommerceTests` (escorte) ont échoué chacun une fois, puis sont repassés.
+- **Tests instables préexistants, sans lien avec les arènes** : `ColonyGoneTests.theContractsOfADeletedColonyAreRefunded` (« getPermissions ») et `CommerceTests` (escorte). Ils sont passés au dernier passage.
 - **Une sauvegarde mise de côté** (`.a_verifier`) n'a pas d'outil de restitution en jeu : un admin doit la traiter à la main. Ce cas ne devrait plus se produire.
-- **Si un autre mod casse la gestion des effets**, les effets d'arène peuvent rester sur le joueur à sa sortie. Seuls les objets sont garantis.
-- **Changement de jour avec des joueurs dans l'arène** : `ArenaRuntime.close()` ne fait que journaliser. L'avertissement de 60 s et la sortie propre ne sont pas faits (question ouverte).
-- **Deux clients sur la même machine** ont la même IP et ne se rapportent donc rien l'un à l'autre, sauf derrière le tunnel (adresses locales ignorées). C'est écrit dans `mode-pvp.md` 3.8.
-- **Derrière playit.gg, la garde « même IP » ne protège de rien** : toutes les connexions arrivent d'une adresse locale, ignorée. La réparer demanderait le PROXY protocol (playit l'envoie, Minecraft/NeoForge ne le lit pas sans mod) : hors périmètre, à décider si le serveur de Luca passe par le tunnel en production. Jamais de refus d'entrée par IP (décision de Duncan). Détail dans `mode-pvp.md` 3.8.
-- **Le chemin réel du paquet d'activité n'est pas couvert par GameTest** : les joueurs factices ne peuvent pas envoyer `ArenaActivityPayload`, les tests appellent `ArenaScoring.clientActivity` directement. L'envoi par `ArenaActivitySender`, l'enregistrement dans `ArenaNetwork` et le passage par `onClientActivity` ne sont vérifiés que par lecture et par le test à deux comptes. Cas connu et corrigé côté serveur : à la réapparition, la caméra remise en place par le jeu fait envoyer un paquet par le client ; le serveur ignore le paquet 40 ticks après `rebase()` (`ArenaScoring.clientPacketCounts`). Le GameTest `anIdleVictimStaysIdleAcrossARespawn` simule ce paquet au tick de la réapparition, il ne prouve pas le délai réel du client : **à vérifier en jeu** : un compte immobile 30 s, tué, qui réapparaît sans toucher à rien, puis retué dans les 30 s qui suivent sa réapparition. Le journal du serveur doit dire « sans gain (IDLE_VICTIM) » pour le second kill. À deux comptes, mettre d'abord `sameVictimSeconds` à 0 dans la config serveur, sinon la garde « même victime » passe avant et le journal dit `SAME_VICTIM` ; à trois comptes, le second kill vient du troisième.
-- **Toute entité apprivoisée par un joueur** (loup, invocation Spell Engine) compte aujourd'hui comme « soldat de renfort » pour le tarif réduit. À restreindre quand les soldats d'arène existeront (T11).
-- **La musique de l'arène reste muette** tant que la branche locale `claude/musiques-morceaux-223591` (pool `arene`, 6 morceaux publiés dans la release `env-musiques`) n'est pas poussée et mergée. Elle n'est **pas** mergée dans `feature/mode-pvp`, exprès.
+- **Si un autre mod casse la gestion des effets**, les effets d'arène peuvent rester sur le joueur à sa sortie. Seuls les objets sont garantis. Les modificateurs `interregne:arene_*` (bonus, Rage) sont retirés par leur identifiant.
+- **Changement de jour avec des joueurs dans l'arène** : `ArenaRuntime.close()` ne fait que journaliser. Pas de sortie forcée tant que Duncan n'a pas décidé du rythme des journées.
+- **Deux clients sur la même machine** arrivent de `127.0.0.1` : cette adresse ne compte jamais comme « même IP », donc leurs kills l'un sur l'autre **paient** (c'est ce qui permet le test à deux comptes).
+- **Derrière playit.gg, la garde « même IP » ne protège de rien** : toutes les connexions arrivent d'une adresse locale, ignorée. La réparer demanderait le PROXY protocol (playit l'envoie, Minecraft/NeoForge ne le lit pas sans mod) : hors périmètre, à décider si le serveur de Luca passe par le tunnel en production. Jamais de refus d'entrée par IP. Détail dans `mode-pvp.md` 3.8.
+- **Le chemin réel du paquet d'activité n'est pas couvert par GameTest** (voir 5). Cas connu et corrigé côté serveur : à la réapparition, la caméra remise en place par le jeu fait envoyer un paquet par le client ; le serveur ignore le paquet 40 ticks après une réapparition. **À vérifier en jeu** (section 11, test 3).
+- **Loup ou invocation Spell Engine** : un kill fait par eux est un kill normal de leur propriétaire (plein tarif). Seuls nos soldats de renfort paient le tarif réduit (réglé en T11).
+- **La musique de l'arène reste muette** tant que la branche locale `claude/musiques-morceaux-223591` (pool `arene`) n'est pas poussée et mergée. Elle n'est **pas** mergée dans `feature/mode-pvp`, exprès.
+- **La batte n'a pas de modèle d'objet** et le menu des kits a un nom coupé et une grille trop basse à petite taille : voir 4.1.
 
 ## 7. Questions ouvertes pour Duncan
 
-Reprises de `mode-pvp.md` section 12 :
+### Réponses de Duncan (2026-12-03), appliquées
 
-1. Source des arènes : les `.nbt` actuels d'`atelier/exports/` plutôt qu'`Arene Hub` (ancienne série) : d'accord ?
-2. Entrée dans l'arène : `/arene rejoindre|quitter` pour l'instant. En jeu : portail dans le bâtiment des portails de la cité impériale, touche ou PNJ ?
-3. Paiement des kits : acheté pour la session, à chaque vie, ou débloqué pour toujours ?
-4. Montants d'Influence (`mode-pvp.md` section 8) : est-ce qu'ils conviennent ?
-5. Blocs de commande : on garde la liste blanche (pièges, portails ; exige `enable-command-block=true` sur le serveur de Luca), ou on les retire tous en attendant les gimmicks en Java ?
-6. Kits de mêlée (voleur, guerrier) : que leur donne un cristal de munitions ?
-7. Penta kill : clip « sextuplé », texte seul, ou nouvel enregistrement ?
-8. Changement de jour avec des joueurs dans l'arène : sortie forcée à minuit avec 60 s d'avertissement, ou on les laisse finir ?
-9. Sons de foule, de batte et « HOME RUN » : pris dans des banques libres, ou fichiers fournis ?
-10. Points de compétence de survie (Skill Tree) actifs dans l'arène, ou neutralisés jusqu'au lot des kits avec arbre ?
-11. Clips de bienvenue par arène (forêt torturée, brèche de cristal, épreuve du solstice) : pour la Jungle, le Croissant et le Feu ?
-12. Répartition arènes fermées (Piège, Ténèbres, Abysses) / ouvertes (Croissant, Feu, Jungle, Portes) : d'accord ?
-13. Annonceuse dans l'instance du launcher : lancer la tâche à la main avec le dossier de l'instance, ou la tâche doit-elle trouver l'instance seule ?
-14. Anti-farm : faut-il en plus refuser l'entrée à deux comptes de même IP, au risque de bloquer deux joueurs d'une même maison ?
+- **1 : oui**, `.nbt` d'`atelier/exports/`. **2 : portail** dans le bâtiment des portails de la cité impériale (pas encore sur `main` : `/arene rejoindre|quitter` reste l'entrée de développement). **3 : kit acheté pour la session.** **4 :** montants du §8 de la spéc, réglables. **5 :** choix technique laissé à l'agent (liste blanche gardée). **6 :** le cristal recharge les compétences des kits de mêlée. **7 :** penta = texte seul, branchement prêt. **8 : rythme du jour pas décidé**, pas de sortie forcée. **9 : sons pris sur le web** (banques libres). **10 : oui**, points de compétence actifs. **11 :** pas de voix d'entrée pour l'instant, branchement par arène prêt. **12 : oui**, fermées/ouvertes. **13 : l'annonceuse se débrouille seule.** **14 : non, surtout pas** de refus d'entrée par IP.
 
-### Réponses de Duncan (2026-12-03)
+### Questions nouvelles, issues du chantier
 
-Duncan a répondu point par point. Ces réponses priment sur les questions ci-dessus.
-
-- **1 : oui**, on prend les `.nbt` d'`atelier/exports/`.
-- **2 : portail** dans le bâtiment des portails de la cité impériale (pas `/arene`, pas de PNJ pour l'instant).
-- **3 : kit acheté pour la session.**
-- **4 : non tranché dans l'échange** (à redemander avant T7).
-- **5 : peu importe.** Choix technique laissé à l'agent ; à documenter dans le commit.
-- **6 : ne sait pas.** Question à reposer quand le lot des kits de mêlée arrive.
-- **7 : Duncan n'a pas compris la question.** Reformuler avant de trancher.
-- **8 : rythme du jour pas décidé**, un reboot est probable. Ne pas coder de sortie forcée à minuit tant que ce n'est pas tranché.
-- **9 : sons pris sur le web** (banques libres).
-- **10 : oui**, les points de compétence de survie sont actifs dans l'arène.
-- **11 : Duncan ne comprend pas le mot « clips ».** Reformuler avant de trancher.
-- **12 : oui**, répartition fermées/ouvertes telle qu'écrite.
-- **13 : l'annonceuse se débrouille seule**, tout est dans le workspace : la tâche doit trouver l'instance toute seule.
-- **14 : non, surtout pas.** Pas de refus d'entrée par IP. C'est un événement privé entre gens connus : on ne bloque personne. La garde « même IP » sur les gains reste, mais sans refus à l'entrée. Cette question venait de la passation d'origine (écrite par l'agent précédent) ; elle n'avait pas été tranchée.
+1. **Sons libres** : valider la liste de `credits-sons.md` (section « Arène ») avant téléchargement. La source du « HOME RUN » (pack de voix d'annonceur sportif) n'a pas été écoutée : sa licence et la présence de la phrase sont à confirmer.
+2. **Modèle de la batte** (absent aujourd'hui) et modèles provisoires du socle, du cristal, du coffre, de la bannière, du guichetier : relancer Blockbench pour des provisoires, ou accepter des JSON simples avec textures à nous jusqu'au lot 7 ?
+3. **Prix des kits** : 30 (moyen) et 60 (élémentaliste) Influence, base gratuite. À valider.
+4. **Proportion du cristal des kits de mêlée** : petit = 25 % de la recharge restante, gros = 100 %. À valider en jeu.
+5. **Menu des kits pendant le compte à rebours de réapparition** (4 s, automatique) : aujourd'hui le compte continue. Faut-il le geler tant que le menu est ouvert (avec un plafond) ?
+6. **Fenêtre du guichet** : 15 s après le clic, protection non prolongée. Ressenti à valider en jeu.
+7. Le champ `bienvenue` des fichiers d'arène pointait vers un clip LoL ; il n'est plus utilisé. Le retirer, ou le garder pour plus tard ?
+8. Rythme des journées et sort des joueurs dans l'arène au changement de jour (réservé).
+9. Positions des Portes, caméra de mort, ressenti : à valider en jeu (réservé).
 
 ## 8. Fichiers encore ouverts
 
-Aucun : le worktree est propre, tout est commité. Aucun serveur ni client de test ne tourne, et `.claude/testing.flag` n'est pas levé. L'agent « correction T4 n°2 » a été arrêté juste après son démarrage, sans avoir rien modifié.
+Aucun : le worktree est propre, tout est commité. Aucun serveur ni client de test ne tourne, `.claude/testing.flag` n'est pas levé, et `run/client/uishot/request.properties` a été supprimé après les captures. Les socles et soldats posés par les captures `arene-socle` et `arene-renforts` restent dans le monde `SandboxV2` **du worktree** (pas celui de Duncan).
 
-## Annexe A : relecture n°2 de T4, à traiter (prochaine action)
+## 9. Commandes
 
-État au 2026-12-03 (HEAD `b12c4bc9`) : les remarques 1, 3, 4 et 6 sont traitées dans le code, la 2 est partielle, la 5 est ouverte (T11), la 7 est partielle (PROXY protocol ouvert). Commits dans la table de la section 2. Tests relancés le 2026-12-03 sur `b12c4bc9` : `./gradlew build` réussi ; `./gradlew cleanTest test` : 238 tests JUnit, 0 échec ; `./gradlew runGameTestServer` : « All 111 required tests passed ». Les GameTests passent, mais le journal contient des erreurs logguées (blocs `domum_ornamentum` non créés, et traces du test de l'écouteur d'effet cassé), non analysées.
+Depuis `mod/`, en Git Bash, client Minecraft fermé pour les commandes Gradle :
 
-1. **Important. La garde « victime inactive » se trompe avec Shoulder Surfing** (`ArenaScoring.java:231`). L'environnement partagé utilise une caméra découplée : tourner la souris sans marcher ne change pas la rotation que le serveur voit. Un joueur qui guette un couloir pendant 30 s est donc noté inactif, et son tueur ne gagne rien. Correctif proposé : détecter l'activité à partir des entrées réelles du joueur (petit paquet client « actif », au plus une fois par seconde, ou entrées serveur : saut, changement d'emplacement, utilisation d'objet), puis tester en jeu un joueur immobile qui regarde autour de lui.
-2. **Important. On contourne la garde d'inactivité par collision** (`ArenaScoring.java:235, 266` ; `ArenaTeams.java:60-66`). Frôler un second compte resté inactif le pousse : il compte alors comme actif, et le kill est payé (multi-kill compris). Correctif : le même que le point 1, ou ignorer les déplacements quand un autre joueur vivant est au contact, ou mettre `collisionRule NEVER` sur les équipes vivantes de l'arène.
-3. Mineur. La première goutte de sang et la mémoire « même victime » ne se remettent à zéro qu'à la fermeture d'une arène. Si la même arène reste ouverte plusieurs jours (forçage), il n'y a qu'une seule première goutte de sang. Correctif : appeler `newOpening()` quand le jour change.
-4. Mineur. `HURT_UNTIL` n'est pas vidé dans `onExit` : petite fuite mémoire.
-5. Mineur. Tout `OwnableEntity` d'un joueur compte comme renfort (tarif réduit). Il faut reconnaître nos soldats par leur type (T11).
-6. Mineur. `ArenaEventPayload` n'indique pas si le kill a été payé, et envoie `streak=0` pour un kill non payé. Côté client, `ClientArena.events` n'est jamais vidé à la sortie. À régler avant le HUD (T5) : champ `paid`, série réelle du tueur, vidage à la sortie, heure de réception.
-7. Mineur. Derrière playit.gg, la garde « même IP » est désactivée, et les adresses IPv6 ULA (`fc00::/7`) ne sont pas traitées comme locales. Il faudrait le PROXY protocol, et un GameTest de la garde d'inactivité réellement câblée.
+| Commande | Rôle |
+|---|---|
+| `./gradlew build --console=plain -q` | compiler |
+| `./gradlew test --console=plain` | JUnit |
+| `./gradlew runGameTestServer > run/gametest.log 2>&1` | GameTests ; la fin du journal doit dire « All N required tests passed » |
+| `./gradlew runClient` | client de test (compte « Dev », monde `SandboxV2`) |
+| `./gradlew runServer` | serveur de test du worktree (`run/server/`) |
+| `./gradlew runPilote1`, `./gradlew runPilote2` | clients « Duncan » (`run/client1`) et « Luca » (`run/client2`), recopiés depuis `run/client` à chaque lancement |
+| `./gradlew annonceusePrivee` | construit le pack privé de l'annonceuse depuis `atelier/arenePVP/sorted/` et le copie dans le client de dev, `run/client2` et les instances du launcher qui ont déjà joué. Options : `-Psource=<dossier>`, `-Pcible=<dossier .minecraft>`, `-Pffmpeg=<exe>` |
+| `./gradlew checkEnv` | aucun `PROBLÈME` avant de dire « prêt » |
+
+En jeu (opérateur, ou monde solo avec les commandes autorisées) :
+
+| Commande | Rôle |
+|---|---|
+| `/arene rejoindre`, `/arene quitter` | entrer dans l'arène du jour, en sortir (refusé moins de 10 s après un coup reçu) |
+| `/arene ouvrir portes` | forcer l'ouverture des Portes (seule arène active) jusqu'au prochain `/arene auto` |
+| `/arene fermer`, `/arene auto` | tout fermer ; revenir à la rotation |
+| `/arene importer portes` | reposer l'arène |
+| `/arene verifier portes` | téléporte et contrôle chaque position du fichier d'arène |
+| `/arene dev` | liste les commandes de développement (permission 2, chaque usage journalisé) |
+| `/arene dev socledore` | force un socle doré, **même dans une arène ouverte** (les Portes n'en ont jamais sinon) |
+| `/arene dev largage` / `/arene dev largage ici` | largage immédiat à une des zones / le coffre au sol à côté de soi |
+| `/arene dev donner batte`, `donner banniere`, `donner cristal_petit`, `donner cristal_gros` | objets rares et cristaux tout de suite |
+| `/arene dev bonus hate\|bond\|rage\|bouclier` | applique un bonus |
+| `/arene dev guichet` | ouvre la fenêtre du guichet sans la condition de protection |
+
+Réglages utiles pour le test (section `arena` de la config serveur : `mod/run/client/config/interregne-server.toml` pour le client de test en solo, `mod/run/server/config/interregne-server.toml` pour le serveur à deux comptes ; jeu fermé) : `sameVictimSeconds` (mettre 0 pour retuer la même victime à deux comptes), `afkSeconds`, `respawnSeconds`, `airdropMinutes`, `goldPedestalMinutes`, et les montants d'Influence.
+
+## 10. Monde de test
+
+- **Un compte** : monde `SandboxV2` du client de test (installé par `./gradlew syncEnv`, aucune préparation à la main). `/arene ouvrir portes` puis `/arene rejoindre`.
+- **Deux comptes** : le serveur de test du worktree, comme pour le pré-playtest.
+  1. Une seule fois : `./gradlew runServer` crée `run/server/` puis s'arrête sur l'EULA. **Duncan** l'accepte (`eula=true` dans `run/server/eula.txt` : seul lui peut le faire) et met `online-mode=false` dans `run/server/server.properties` (les clients de dev n'ont pas de vrai compte).
+  2. `./gradlew runServer` ; dans sa console : `op Duncan`, `op Luca`.
+  3. `./gradlew runPilote1` (compte « Duncan », `run/client1`) et `./gradlew runPilote2` (compte « Luca », `run/client2`) : Multijoueur, connexion directe à `localhost`. Les deux clients et le serveur ensemble demandent beaucoup de mémoire : fermer tout le reste.
+  Les réglages d'arène de ce test sont dans `run/server/config/interregne-server.toml` (serveur fermé). Le journal des kills est `run/server/logs/latest.log`. L'arène des Portes se pose toute seule au premier `/arene ouvrir portes` (compter une minute).
+  Le partage en réseau local depuis un monde solo n'est pas conseillé : un monde solo partagé vérifie les comptes auprès de Mojang, ce que les comptes de dev ne passent pas (non essayé).
+- Les deux comptes n'ont pas de colonie sur ce serveur neuf : chacun est dans son camp (dégâts possibles entre eux). Pour tester « même colonie = pas de dégâts » et le contour des alliés, fonder une colonie avec l'un et y ajouter l'autre comme membre (rang de gestion), puis rejoindre l'arène.
+
+## 11. Ce qui se teste à deux comptes (Duncan et Luca)
+
+Préparation : les deux comptes dans les Portes (`/arene ouvrir portes`, puis `/arene rejoindre` sur chaque client). Mettre `sameVictimSeconds = 0` pour les tests 2 à 4 (sinon le second kill de la même victime ne paie pas et le journal dit `SAME_VICTIM`). Le journal du serveur (`mod/run/server/logs/latest.log`) dit pour chaque kill « +N » ou « sans gain (raison) ».
+
+1. **Entrée et sortie** : le nom « Les Portes » s'affiche en grand ; le HUD du mod et le bandeau de colonie disparaissent, le HUD PvP apparaît ; à `/arene quitter`, l'inventaire de survie revient à l'identique, avec le récapitulatif violet dans le chat.
+2. **Kill payé** : Duncan tue Luca. Fil des kills en haut à droite, annonce « PREMIER SANG » au centre, clameur de la foule, Influence de la session qui monte en haut à gauche, journal « +10 » (kill + première goutte).
+3. **Joueur immobile en vue épaule (annexe A, point 1)** : Luca passe en vue épaule (Shoulder Surfing), ne touche ni au clavier ni aux boutons pendant plus de 30 s, et **ne fait que bouger la souris** pour regarder autour de lui. Duncan le tue : le kill doit **payer** (pas « sans gain (IDLE_VICTIM) »). Témoin : Luca ne touche plus à rien du tout pendant 35 s, ni souris ni clavier ; le kill suivant doit dire « sans gain (IDLE_VICTIM) ».
+4. **Réapparition d'une victime inactive** : Luca reste inactif 30 s, Duncan le tue ; Luca réapparaît **sans toucher à rien** ; Duncan le retue dans les 30 s : « sans gain (IDLE_VICTIM) » (le virage de caméra imposé par la réapparition ne doit pas compter comme une activité).
+5. **Poussée** : Luca inactif ; Duncan le pousse en marchant contre lui, puis le tue : « sans gain (IDLE_VICTIM) ».
+6. **Multi-kill et série** : enchaîner des kills (avec un troisième compte si possible, le multi-kill ne compte que des victimes distinctes) ; annonces DOUBLÉ… et SÉRIE MEURTRIÈRE…, PENTAKILL en texte seul ; une série de 3 interrompue donne INTERRUPTION.
+7. **Mort et réapparition** : écran « Éliminé », mini-carte des 4 points, choix d'un point, réapparition à 4 s, protection 3 s qui saute au premier coup donné ; caméra de mort au-dessus de l'arène, et sur le dernier sol après une chute.
+8. **Contour des alliés** : même colonie → contour à sa couleur à travers les murs ; autre colonie → aucun ; allié mort → contour coupé ; après la sortie → plus rien. Même colonie → aucun dégât entre eux.
+9. **Guichet et kits** : clic droit sur le guichetier juste après la réapparition → menu des kits, prix dans le bouton ; achat avec assez d'Influence, refus sans assez ; le kit acheté revient gratuitement à chaque réapparition, et disparaît à la sortie ; changement depuis l'écran de réapparition (« Changer de kit ») ; vérifier que les vrais kits RPG (sorts, grimoire, runes) marchent, ce que les GameTests ne peuvent pas faire.
+10. **Socles et munitions** : ramasser en passant, rayon de couleur, anneau de retour ; munitions en bas à droite, rouges sous 20 % ; cristaux lâchés à la mort de l'autre ; cristal sur voleur ou guerrier : recharges raccourcies.
+11. **Bonus** : `/arene dev bonus rage` dans un couloir bas des Portes (taille plafonnée, pas d'étouffement, tremblement chez l'autre joueur), `bouclier` (absorbe puis se brise), `hate`, `bond`.
+12. **Batte** : `/arene dev donner batte` ; charge (vibre, brille), coup sur l'autre : arrêt sur image puis éjection ; cercle orange puis rouge autour du viseur, aussi en vue épaule ; batte cassée après un coup ou 30 s, l'objet d'avant revient. Attention : sans modèle d'objet (4.1), elle s'affiche en cube violet et noir.
+13. **Renforts** : `/arene dev donner banniere`, la planter : 3 soldats qui attaquent l'autre compte (s'il est d'une autre colonie), pas le propriétaire ; disparus après 30 s ; kill payé au tarif réduit (« +2 »).
+14. **Largage** : `/arene dev largage` : annonce LARGAGE, colonne de lumière, coffre qui descend ; ouverture 3 s de clic droit maintenu, interrompue si l'autre compte frappe ; contient la batte ou la bannière.
+15. **Socle doré** : `/arene dev socledore` : un socle devient doré et porte la batte ou la bannière.
+16. **Annonceuse** : après `./gradlew annonceusePrivee`, les voix jouent sur les annonces ; sans le pack, tout s'affiche en texte seul, sans erreur.
+17. **Arrêt brutal** : tuer le serveur en pleine partie (fermer sa fenêtre), le relancer, se reconnecter : l'inventaire de survie revient. Tester aussi un piège à bloc de commande sur ce serveur dédié (`enable-command-block=true` dans `server.properties`).
+
+## 12. Comparaison point par point avec la spécification
+
+Légende : **fait** (codé et prouvé par test ou capture) ; **écart** (fait autrement, ou pas fait) ; **en jeu** (codé, à valider par un humain).
+
+### §3 Lot 1 : le socle
+
+| Point de la spéc | État | Preuve ou écart |
+|---|---|---|
+| 3.1 Arènes depuis les `.nbt` d'`atelier/exports/` | fait | `ArenaImportTests` |
+| 3.2 Une dimension par arène, gardes (monstres, feu, explosions, météo) | fait | `theArenaDimensionsExist`, `ArenaWorldGuardTests` |
+| 3.3 Pose : vider puis reposer, blocs de commande filtrés, Surbrillance des Ténèbres retirée | fait | `lesPortesIsPlacedAndChecked`, `aSecondPlacementDuplicatesNoEntity`, `lesTenebresLoseTheirGlowing`, `aKeptCommandBlockStaysSilent` |
+| 3.4 Rotation, forçage `/arene ouvrir|fermer|auto`, arène inactive sautée | fait | JUnit `ArenaRotationTest` |
+| 3.4 Changement de jour avec des joueurs dedans (annonce 60 s, sortie) | écart | non codé : décision réservée à Duncan |
+| 3.5 Entrée/sortie sans perte ni duplication, sauvegarde à états, plantages | fait | 30 GameTests `ArenaSessionTests`, JUnit `ArenaStashStateTest` |
+| 3.6 Mort sans Spectateur, réapparition au choix, protection | fait, en jeu | `ArenaCombatTests` ; caméra de mort à valider en jeu |
+| 3.7 Camps par colonie, contour | fait, en jeu | `theColonyColorStaysInTheArena`, JUnit `ArenaOutlineTest` ; rendu du contour en jeu |
+| 3.8 Crédit du kill (10 s), déconnexion créditée | fait | `theVoidFiveSecondsAfterAHitIsCredited`, `aLogoutFiveSecondsAfterAHitIsCredited`, `anAttackerWhoLeftKillsNobody` |
+| 3.8 Score, multi-kill sur victimes distinctes, séries, shutdown, renfort | fait | JUnit `ArenaScoreTest`, GameTest `aKillPaysTheKillerTheConfiguredInfluence` |
+| 3.8 Anti-farm : même victime, inactivité par vraies entrées, même IP | fait, en jeu | `ArenaIdleTests` (4 cas, avec témoins), JUnit `ArenaScoringActivityTest` ; chemin réel du paquet en jeu (11.3, 11.4) |
+| 3.8 Jamais de refus d'entrée par IP | fait | aucune condition d'adresse dans l'entrée (`ArenaSessions`) |
+| 3.9 Données par arène, `/arene verifier` | fait | `lesPortesIsPlacedAndChecked`, JUnit `ArenaDataTest` ; positions des Portes provisoires, en jeu |
+
+### §4 Lot 2 : guichet et kits
+
+| Point de la spéc | État | Preuve ou écart |
+|---|---|---|
+| 4.1 Guichetier à nous, immobile, invulnérable, non persistant, posé et retiré | fait | `theClerksArePutBackAndTakenAwayAtTheClosing` (posé, reposé sans doublon, retiré) |
+| 4.1 Modèle provisoire, rendu séparé | fait | `VendorRenderer`, texture à nous ; modèle Blockbench au lot 7 |
+| 4.2 Grille de cartes, prix dans le bouton, vert/gris, « avoir/coût » en rouge | fait, écart mineur | UiShot `arene-guichet*` ; nom long coupé à `@4`, grille trop basse à `854x480@2` (4.1) |
+| 4.2 Kit donné à l'entrée et à la réapparition | fait | `aBoughtKitComesBackAfterADeathWithoutPayingAgain` |
+| 4.2 Changement depuis l'écran de réapparition | fait | `aRespawnChoiceWhileAliveIsRefused`, UiShot `arene-guichet-reapparition` |
+| 4.2 Changement au guichet seulement pendant la protection, délai 30 s | fait, écart voulu | fenêtre de 15 s ouverte par le clic pendant la protection (`theCounterWindowOutlivesTheProtectionAndTheCooldownHolds`) ; question 7.6 |
+| 4.2 Munitions conservées et plafonnées au changement | fait | `theCounterSwapsTheKitAndKeepsTheAmmunition` |
+| 4.2 Acheté pour la session, `Influence.tryRemove` | fait | `notEnoughInfluenceIsRefused`, `theExitForgetsTheKitsAndLosesNothing`, JUnit `InfluenceTryRemoveTest` |
+| 4.3 Kits en données, objet inconnu → kit désactivé, incassable | fait | JUnit `ArenaKitTest` ; 8 kits actifs |
+| 4.3 Kits RPG avec leurs sorts | fait, en jeu | `theKitsCarryTheirClassSpells` (avec kits de test) ; vrais kits en jeu |
+| 4.3 Munition des kits voleur/guerrier | fait | mode « recharge » (décision de Duncan) |
+
+### §5 Lot 3 : objets communs
+
+| Point de la spéc | État | Preuve ou écart |
+|---|---|---|
+| 5.1 Socle posé aux positions du fichier, ramassage au passage, rayon, anneau | fait, en jeu | `aCrystalIsPickedUpInPassingAndComesBack`, UiShot `arene-socle` ; bloc provisoire |
+| 5.2 Cristaux +5/+20 plafonnés, en vraies runes ou flèches | fait | `ArenaPickupTests`, JUnit `AmmoTest` |
+| 5.2 Moitié des munitions lâchée à la mort en cristaux | fait | `aVictimsCrystalsTurnIntoTheTouchersAmmunition` |
+| 5.2 Flèches tirées non ramassables | fait | `arrowsShotInTheArenaCannotBePickedUp` |
+| (fiche) Cristal des kits de mêlée = recharge | fait | `aMeleeKitsCrystalShortensItsCooldowns` ; proportion en jeu |
+| 5.3 Hâte +40 %, Bond ×2 sans dégâts de chute, modificateurs à identifiant fixe | fait | `everyModifierGoesAtTheEndAtDeathAndAtTheExit` |
+| 5.4 Rage : taille ×1,5 plafonnée par la hauteur libre, recul, dégâts, étouffement annulé | fait | `theRageInACorridorOfTwoBlocksNeverChokes`, JUnit `RageScaleTest` |
+| 5.4 Rage : tremblement de caméra des joueurs proches, pop final | fait, en jeu | `ArenaShakePayload` ; ressenti en jeu |
+| 5.4 Bouclier : absorption, disparaît vide ou à la fin | fait | `theShieldGoesOnceEmpty` |
+| 5.4 Retour 3 min après ramassage, sans annonce ; aura et HUD | fait | UiShot `arene-hud-bonus` |
+| 5.5 Batte : remplace l'objet en main, rendu après, ni lâchée ni rangée | fait | `theBatSetsTheHandAsideStaysInItsSlotAndGivesItBack`, `anExitWithTheBatLosesNothing` |
+| 5.5 Charge comme un arc, vibre et brille | fait, en jeu | `ArenaBatItem` (`isFoil`), `BatClientParts` |
+| 5.5 Recul selon la vie manquante, arrêt sur image 4 ticks, éjection | fait, en jeu | JUnit `BatTest`, `aVictimGoneDuringTheFreezeIsNotThrown`, `aFallUnderTheArenaAfterABatThrowIsTheBattersKill` |
+| 5.5 Casse après un coup ou à 30 s | fait | `ArenaBatTests` (durée vérifiée) |
+| 5.5 Cercle du viseur, vue épaule | fait | UiShot `arene-hud-batte`, `-epaule`, `-rouge` |
+| 5.5 Son batte + foule + « HOME RUN » | écart | sons vanilla en attendant les sons libres ; « HOME RUN ! » petit, dans la barre d'action |
+| 5.5 Modèle de l'objet | **écart** | aucun modèle d'objet (4.1) |
+| 5.6 Bannière objet → entité, 3 soldats (2 légionnaires, 1 archère) | fait | `threeSoldiersSpareTheOwnersColonyAndStrikeAnEnemy`, UiShot `arene-renforts` |
+| 5.6 Entités à nous, aucune classe MineColonies | fait | `noMineColoniesInTheSoldiersHierarchy` |
+| 5.6 `OwnableEntity` + `isAlliedTo`, aucune équipe | fait | même test |
+| 5.6 30 s, sortie du propriétaire, fermeture | fait | `soldiersOutliveTheOwnersDeathAndGoAfterTheirTime`, `soldiersGoAtTheOwnersExit` |
+| 5.6 Kills au tarif réduit | fait | `aSoldiersKillPaysTheReducedRate` |
+| 5.7 Socle doré dans les arènes fermées seulement, 5 ± 1 min | fait | `aGoldenPedestalOnlyInAClosedArena` ; perte du contenu normal (4.4) |
+| 5.7 Largage dans les ouvertes : annonce, colonne 10 s, descente, 3 s maintenu, interrompu par un coup | fait | `ArenaAirdropTests` (4 tests), UiShot `arene-hud-annonce-largage`, `arene-coffre-largage` |
+| 5.7 Coffre provisoire à nous | fait | texture à nous (`bad81d39`) ; modèle Blockbench au lot 7 |
+
+### §6 Lot 4 : HUD et son
+
+| Point de la spéc | État | Preuve ou écart |
+|---|---|---|
+| 6.1 HUD du mod et bandeau masqués, HUD vanilla gardé | fait | `InterregneHud`, `ColonyBanner` ; captures |
+| 6.1 Munitions bas droit, rouge sous 20 %, série au-dessus | fait | UiShot `arene-hud` |
+| 6.1 Annonces au centre, file | fait | UiShot `arene-hud-annonce` ; JUnit `ArenaFeedLayoutTest` |
+| 6.1 Fil des kills sous les effets vanilla, 5 lignes, 6 s, couleurs | fait | UiShot `arene-hud` (6 effets), JUnit `ArenaFeedLayoutTest` |
+| 6.1 Bonus et Influence de la session en haut à gauche | fait | UiShot `arene-hud-bonus` |
+| 6.1 Cercle de la batte au viseur Shoulder Surfing | fait | UiShot `arene-hud-batte-epaule` |
+| 6.1 Réapparition : compte à rebours, mini-carte, « Changer de kit » | fait | UiShot `arene-respawn*` |
+| 6.1 Aucune troncature à aucune échelle | écart mineur | 1 ligne `!` dans le menu des kits (4.1) ; HUD : aucune |
+| 6.2 `.gitignore`, pack privé, conversion ffmpeg, accents retirés | fait | exécution réelle de `annonceusePrivee` (5) ; aucun clip suivi |
+| 6.2 Le mod active le pack seul ; texte seul sans pack | fait | journal du client ; JUnit `AnnouncerKeysTest` |
+| 6.2 Instance du launcher trouvée seule, jamais le zip public | fait | `zip-build` écarté à l'exécution réelle |
+| 6.2 Correspondance événement → clip, variante « ennemi » | fait | `AnnouncerKeysTest` |
+| 6.2 Penta | fait (décision) | texte seul, clés `penta`/`penta_ennemi` prêtes, jamais `sextuplé` |
+| 6.2 Entrée : bienvenue | écart voulu (décision) | pas de voix, nom en grand, clé `entree_<id>` prête |
+| 6.3 Foule à chaque kill, plus forte sur multi-kill et shutdown | fait, en jeu | `Announcer` ; sons vanilla |
+| 6.3 Sons des objets | fait | événements `arene.*` en tête de `sounds.json`, sons vanilla |
+| 6.3 Sons libres foule, batte, « HOME RUN » | écart | liste prête, pas téléchargés (accord de Duncan) |
+| 6.4 Musique : source Arène la plus forte, pool vide sans la branche | fait | JUnit `ZoneTrackerTest` |
+
+### §7 Formats de données
+
+| Point de la spéc | État | Preuve ou écart |
+|---|---|---|
+| 7.1 Fichier d'arène (guichets, socles, zones de largage, type, `bienvenue`) | fait | `ArenaDefinition`, `ArenaDataTest` ; `bienvenue` lu sans effet |
+| 7.2 Fichier de kit (nom, icône, prix, ordre, munition, cases) | fait, ajout | `munition: {"recharge": true}` ajouté pour les kits de mêlée ; `ArenaKitTest` |
+
+### §8 Réglages
+
+| Point de la spéc | État | Preuve ou écart |
+|---|---|---|
+| Tous les réglages et leurs valeurs par défaut | fait | relus dans `Config.java` le 2026-12-03 : identiques au tableau du §8 (le JUnit `ArenaConfigDefaultsTest` prévu par la conception n'a pas été écrit : la preuve est cette relecture) ; `crystalRespawnSeconds` est en deux réglages (`crystalRespawnSmallSeconds` 20, `crystalRespawnLargeSeconds` 45) |
+| Réglages ajoutés (pas des prix ni des gains) | ajout | `crystalCooldownSmall` 0,25, `crystalCooldownLarge` 1,0 |
+
+### §10 Plan de test
+
+| Point du plan | État |
+|---|---|
+| JUnit `ArenaRotationTest`, `ArenaScoreTest`, `ArenaStashStateTest`, `ArenaDataTest`, `AmmoTest`, `BatTest`, `RageScaleTest`, `ZoneTrackerTest`, `AnnouncerKeysTest`, `ArenaDeathFocusTest`, `ArenaOutlineTest` | fait, tous verts (289 tests JUnit en tout) |
+| GameTests : pose, entrée/sortie, grille et curseur, plantages, vraie mort, colonie, mort d'arène, chute, changement de dimension, tir ami, sorts de zone, crédit, déconnexion, gardes | fait (`ArenaImportTests`, `ArenaSessionTests`, `ArenaCombatTests`, `ArenaWorldGuardTests`) |
+| GameTests guichet (achat, refus, hors protection, munitions) | fait (`ArenaKitTests`, 8 tests) |
+| GameTests socles (ramassage, minuteur, plafond) | fait (`ArenaPickupTests`) |
+| GameTests Rage et Bouclier (retrait fin/mort/sortie, couloir de 2 blocs) | fait (`ArenaBonusTests`) |
+| GameTests batte (mise de côté, casse après un coup, à 30 s) | fait (`ArenaBatTests`, 7 tests) |
+| GameTests renforts (3 soldats, colonie épargnée, 30 s, tarif réduit, aucune équipe) | fait (`ArenaReinforcementTests`, 6 tests) |
+| GameTest largage interrompu par un coup | fait (`anEnemyBlowStopsTheOpeningButACancelledAllyBlowDoesNot`) |
+| UiShot des cibles de 6.1 aux 3 tailles, zéro `!` | **écart** : 54 captures, 1 `!` (menu des kits, nom long à `@4`) |
+| En jeu à deux comptes | à faire (section 11) |
+| Blocs de commande sur le serveur dédié (`enable-command-block`) | à faire avec `runServer` |
+
+## 13. Journal des GameTests : chaque erreur classée
+
+Passage du 2026-12-03 (`run/gametest.log`, 69 lignes `ERROR`, toutes attendues ou sans lien) :
+
+| Erreur | Nombre | Classement |
+|---|---|---|
+| `Missing translations: effect.spell_power.*`, `attribute.name.spell_power.*`, `attribute.name.spell_engine.*` | 26 | **sans lien, bruit** : le serveur de GameTests charge Spell Power et Spell Engine sans leurs fichiers de langue client. Rien à corriger chez nous. |
+| `Block-attached entity at invalid position: BlockPos{x=0, y=0, z=0}` | 16 | **bruit vanilla** à la pose du Piège : les entités accrochées (cadres, tableaux) de la structure sont lues avant d'avoir leur position. Le même message sort au chargement des mondes du client. `aSecondPlacementDuplicatesNoEntity` est vert. À regarder en jeu : que les cadres du Piège soient bien là. |
+| `Exception caught during firing event: écouteur d'effets d'un autre mod en panne (simulé)` | 5 | **attendue par un test** : `aBrokenEffectListenerStillGivesEverythingBackAtTheEntry`, `aBrokenEffectListenerDoesNotBreakTheLogout` simulent un mod qui casse les effets. |
+| `Arène : étape « effets rendus » / « effets d'arène » impossible pour arene_27, arene_31, on continue` | 4 | **attendue** : mêmes tests, la sortie continue malgré la panne. |
+| `Failed to create block entity domum_ornamentum:materially_retexturable` | 4 | **sans lien** : blocs Domum Ornamentum d'une structure de colonie de test, mod absent du serveur de GameTests. Préexistant. |
+| `Arène : sauvegarde de arene_17 illisible`, `sortie de arene_17 suspendue, rien n'a bougé` | 3 + 3 | **attendue** : `anUnreadableStashHoldsTheExitUntilItReads` (sauvegarde illisible : la sortie attend, rien ne bouge). |
+| `Arène : passage à « rendue » de la sauvegarde de arene_35 impossible`, `sortie de arene_35 suspendue` | 1 + 1 | **attendue** : `aStashThatCannotBeMarkedHoldsTheExit`. |
+| `Arène : sauvegarde de l'inventaire de arene_34 impossible, entrée annulée` | 1 | **attendue** : `anEntryThatBreaksBeforeTheStashMovesNothing`. |
+| `Arène : entrée de arene_18 / arene_31 / arene_38 interrompue, tout lui est rendu` | 3 | **attendue** : tests d'entrée qui cassent pendant le vidage ou dans l'arène. |
+| `Arène : étape « crochet de sortie » impossible pour arene_101, on continue` (`crochet cassé exprès`) | 1 | **attendue** : `ArenaHooksTests.aBrokenExitHookDoesNotStopTheExit`. |
+
+**À corriger : aucune.** Le client UiShot ajoute une seule alerte qui compte : le modèle d'objet de la batte introuvable (4.1).
+
+## Annexe A : relecture n°2 de T4 (close)
+
+État au 2026-12-03, fin du chantier : **toutes les remarques sont traitées**, sauf la partie PROXY protocol du point 7, documentée et hors périmètre.
+
+1. **Activité faussée par Shoulder Surfing** : traité (`fd6c207b`, `434295a0`, `fb477e00`). L'activité vient des vraies entrées : paquet client (y compris la rotation de la caméra), saut (ignoré 20 ticks après un coup reçu), changement d'emplacement, objet utilisé, coup donné. La rotation vue par le serveur ne compte plus. GameTests `aStillVictimWhoLooksAroundPays`, `aStillVictimWhoJumpsPays` (avec témoins). Reste à vérifier en jeu (11.3).
+2. **Contournement par collision** : traité (`bd88a74e`, `c31fabd1`) : un déplacement subi n'est jamais une activité. GameTest `aVictimWhoStandsStillAndIsPushedPaysNothing`.
+3. **Première goutte au changement de jour** : traité (`5e61c7a4`).
+4. **`HURT_UNTIL`** : retiré (`bd88a74e`).
+5. **Tout `OwnableEntity` = renfort** : traité en T11, seuls nos soldats paient le tarif réduit.
+6. **Paiement et série dans le paquet, vidage client** : traité (`b12c4bc9`).
+7. **PROXY protocol, ULA** : ULA traité (`19936303`) ; PROXY protocol documenté (section 6 et `mode-pvp.md` 3.8), hors périmètre.

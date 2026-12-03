@@ -1,6 +1,8 @@
 # Mode PvP : les arènes
 
-Document de conception des lots 1 à 4 du mode PvP. Rien n'est encore codé : ce texte dit **comment** on va le construire, **pourquoi** ces choix, **où ça peut casser** et **comment on le testera**. Il sert de référence aux tâches d'implémentation (liste à la fin).
+Document de conception des lots 1 à 4 du mode PvP. Ce texte dit **comment** on le construit, **pourquoi** ces choix, **où ça peut casser** et **comment on le teste**. Il sert de référence aux tâches d'implémentation (liste à la fin).
+
+**État au 2026-12-03 : les lots 1 à 4 (T1 à T12) sont codés** sur `feature/mode-pvp`, avec build, JUnit et GameTests verts. Chaque partie livrée porte un paragraphe « **Livré** » qui dit ce qui a été fait et où le code s'écarte du texte de conception. Rien n'a encore été testé par un humain en jeu : l'état, les commandes et le test à deux comptes sont dans [`passation-arenes-pvp.md`](passation-arenes-pvp.md).
 
 Révision 2 (2026-12-02) : corrigée après une relecture adversariale. Ce qui a été retenu, nuancé ou écarté est récapitulé en [section 13](#13-relecture-ce-qui-a-changé).
 
@@ -376,6 +378,14 @@ Les identifiants Wizards ci-dessus sont relevés dans le jar (`mod/run/.env-cach
 
 **Hors périmètre** : l'arbre Skill Tree par kit (lot ultérieur). Voir question ouverte 10 sur les points de compétence déjà acquis en survie.
 
+**Livré en T7** (`arena/ArenaKit`, `ArenaKits`, `ArenaLoadout`, `ArenaKitParts`, `entity/ArenaVendor` ; client `ArenaKitScreen`, `VendorRenderer`) :
+- **Guichetier** : `ArenaVendor extends PathfinderMob`, aucune classe MineColonies, invulnérable, immobile, regarde le joueur proche, non persistant. Posé à l'ouverture (`ArenaRuntime.onOpened`, par les trois chemins d'ouverture), **reposé sans doublon** par `ensureFixtures` à l'entrée d'un joueur puis toutes les 100 ticks tant que quelqu'un joue (il disparaîtrait sinon au déchargement des chunks), retiré à la fermeture. Rendu provisoire : modèle humanoïde vanilla, texture à nous `textures/entity/guichetier.png`.
+- **Huit kits** dans `data/interregne/arene_kit/` : base (gratuit, flèches 16/32), mage de feu, mage de givre, paladin (runes 20/60), archère (flèches 32/64), voleur et guerrier (mode « recharge », sans munition), élémentaliste (`mrpg_lib:aqua_stone`, 20/60). **Prix posés : 30 pour les kits « moyens », 60 pour l'élémentaliste (« cher »)** : de la donnée, à valider par Duncan. Les kits RPG portent leur grimoire de classe et ses sorts (`ArenaAccessories`). Identifiants relevés dans les jars ; un objet inconnu désactive le kit au chargement.
+- **Acheté pour la session** (décision de Duncan) : redonné gratuitement à chaque réapparition, oublié à la sortie. Paiement par `Influence.tryRemove` côté serveur.
+- **Changement de kit** : depuis l'écran de réapparition (appliqué à la réapparition ; un choix reçu alors que le joueur est déjà vivant est refusé, rien n'est débité), ou au guichet : le clic sur le guichetier **pendant la protection d'apparition** et à moins de 4 blocs ouvre une **fenêtre de 15 s** (la protection ne dure que 3 s, trop peu pour lire un menu) ; le joueur n'est pas protégé plus longtemps pour autant. Délai de 30 s entre deux changements au guichet. Les munitions sont converties et plafonnées, jamais un plein gratuit.
+- **Écart** : le compte à rebours de réapparition (4 s) continue pendant le menu des kits ; geler le compte tant que le menu est ouvert est une question pour Duncan (passation, section 7).
+- GameTests `ArenaKitTests` (avec des kits de test en objets vanilla : le serveur de GameTests ne charge pas les mods RPG) ; JUnit `ArenaKitTest`, `InfluenceTryRemoveTest`. UiShot `arene-guichet`, `arene-guichet-pauvre`, `arene-guichet-reapparition`.
+
 ---
 
 ## 5. Lot 3 : les objets communs
@@ -457,7 +467,21 @@ La batte et la bannière ne se trouvent que là :
 
 Le coffre emblématique du site du launcher n'existe pas dans le mod (seulement sur `site/`) : coffre provisoire (modèle de coffre vanilla agrandi), à remplacer par un modèle Blockbench.
 
-L'arène est `fermee` ou `ouverte` dans son fichier de données (proposition : Piège, Ténèbres, Abysses fermées ; Croissant, Feu, Jungle, Portes ouvertes ; à confirmer).
+L'arène est `fermee` ou `ouverte` dans son fichier de données (Piège, Ténèbres, Abysses fermées ; Croissant, Feu, Jungle, Portes ouvertes ; confirmé par Duncan le 2026-12-03).
+
+**Livré en T8 et T9** (`arena/ArenaPickups`, `ArenaPickupParts`, `ArenaAmmo`, `ArenaCooldowns`, `ArenaBonuses`, `RageScale`, `block/ArenaPedestalBlock`, `item/ArenaCrystalItem` ; client `PedestalRenderer`) :
+- Socles posés à l'ouverture et reposés par `ensureFixtures`, sans jamais charger de chunk ; les minuteries ne tournent que si quelqu'un joue dans l'arène. Ramassage **au passage** (boîte au-dessus du socle), rayon de la couleur de la rareté, anneau de retour. Bloc provisoire en JSON simple (Blockbench pour le définitif, lots 5-8).
+- Cristaux : de **vraies runes ou flèches** du kit, plafonnées. Pour un kit de mêlée (mode « recharge »), le cristal **raccourcit les temps de recharge** : petit = 25 % de la recharge restante, gros = 100 % (`crystalCooldownSmall`, `crystalCooldownLarge`, décision de Duncan pour le principe, proportion à valider en jeu). À la mort, la moitié des munitions tombe en petits cristaux (comptés avant le vidage de l'inventaire), qui durent 30 s et se convertissent au ramassage, sans jamais entrer dans un inventaire. Les flèches tirées dans l'arène ne se ramassent pas.
+- Hâte, Bond, Rage, Bouclier par modificateurs d'attributs `interregne:arene_*`, retirés à la fin, à la mort d'arène et à la sortie. Rage : taille plafonnée à la hauteur libre à chaque tick, étouffement annulé, tremblement de caméra des joueurs proches (`ArenaShakePayload`, réglé par l'option vanilla « effets d'écran »).
+- Socle doré dans les arènes fermées seulement (5 min ± 1). Comme seules les Portes (ouvertes) sont actives, `/arene dev socledore` le force pour les tests.
+- Remarque de relecture encore ouverte : un socle qui devient doré perd son contenu normal, et un cristal ramassé par un kit de mêlée sans aucune recharge en cours est consommé pour rien. Mineur.
+- GameTests `ArenaPickupTests`, `ArenaBonusTests` ; JUnit `AmmoTest`, `RageScaleTest`. UiShot `arene-hud-bonus`, `arene-socle`.
+
+**Livré en T10** (`arena/ArenaBat`, `BatKnockback`, `ArenaBatParts`, `item/ArenaBatItem` ; client `BatClientParts`) : la batte prend la case en main (l'objet d'avant est gardé dans la session et rendu), ne peut être ni lâchée ni rangée (recréée dans sa case si elle en sort), se charge comme un arc (vibre, brille une fois pleine), frappe par un **vrai coup** (donc soumis aux gardes : allié, joueur protégé = rien, batte intacte), crédite le porteur, fige les deux joueurs 4 ticks puis éjecte la victime si elle est toujours là. Cassée après un coup ou à 30 s. Le cercle du viseur suit le viseur de Shoulder Surfing en vue épaule. Remarques de relecture encore ouvertes : « HOME RUN ! » s'affiche dans la barre d'action (petit) tant que le son n'existe pas, au lieu d'un texte en grand. GameTests `ArenaBatTests`, JUnit `BatTest`, UiShot `arene-hud-batte`, `arene-hud-batte-epaule`, `arene-hud-batte-rouge`.
+
+**Livré en T11** (`arena/ArenaReinforcements`, `ArenaReinforcementParts`, `entity/ArenaSoldier`, `ArenaArcher`, `ArenaBannerEntity`, `item/ArenaBannerItem` ; client `ArenaTroopRenderer`) : soldats à nous (`PathfinderMob`, hiérarchie vérifiée sans MineColonies par un GameTest), modèles GeckoLib niveau 3 du légionnaire et de l'archère réutilisés, alliés du propriétaire et de sa colonie par `isAlliedTo` (aucune équipe de tableau des scores), 30 s puis fumée, partis à la sortie du propriétaire ; ils continuent de se battre pendant la mort d'arène de leur propriétaire. Kill payé `influenceReinforcementKill` ; seul `ArenaScoring.byReinforcement` reconnaît nos soldats par leur type (un loup ou une invocation reste un kill normal du propriétaire). GameTests `ArenaReinforcementTests`, UiShot `arene-renforts`, `arene-renforts-objet`.
+
+**Livré en T12** (`arena/ArenaAirdrops`, `ArenaAirdropParts`, `entity/ArenaCrateEntity` ; client `AirdropClientParts`) : arènes ouvertes seulement, toutes les 5 min, annonce « LARGAGE » (type `AIRDROP` d'`ArenaEventPayload`), colonne de lumière 10 s avant, coffre qui descend lentement, texture à nous. Ouverture : 3 s de clic droit maintenu (`ArenaCrateHoldPayload` toutes les 5 ticks), interrompue par un coup réel reçu (un coup d'allié annulé n'interrompt rien), une attaque, un objet utilisé ou un éloignement. Remarque de relecture encore ouverte : l'ancien coffre non ouvert disparaît dès l'annonce du suivant, pas à son arrivée. GameTests `ArenaAirdropTests`, UiShot `arene-hud-annonce-largage`, `arene-coffre-largage`.
 
 ---
 
@@ -532,6 +556,16 @@ Le multi-kill prime sur la série quand les deux tombent sur le même kill (une 
 
 - Nouvelle source `MusicSource.ARENE`, **la plus forte** : quand la dimension du joueur est une dimension d'arène et que la pool `arene` a au moins un morceau. Tirage au hasard, jamais deux fois le même d'affilée, comme la pool colonie. `ZoneTracker.update` reçoit un booléen « dans une arène » de plus (testé en JUnit).
 - Les 6 morceaux sont sur la branche locale `claude/musiques-morceaux-223591`, **non fusionnée, qu'on ne fusionne pas**. Ils n'iront pas dans le mod : la branche les range dans le pack de musiques (`launcher/pack/interregne/musiques`, publié à part et installé par `syncEnv`). Sans eux, la pool est vide : la source Arène ne gagne pas et c'est la musique de Minecraft qui joue. C'est attendu ; une fois la branche fusionnée et `syncEnv` passé, l'arène jouera ses morceaux sans autre changement (le nom de pool `arene` est déjà celui de la branche).
+
+**Livré en T5** (`client/arena/ArenaHudLayer`, `Announcer`, `ClientArena` ; serveur `arena/ArenaHud`, paquets `ArenaEnterPayload` et `ArenaStatePayload`) : une couche `interregne:arena_hud` au-dessus de la barre d'action. Le HUD du mod et le bandeau de colonie sont masqués tant que `ClientArena.inArena()` ; le paquet d'activité n'est plus envoyé hors de l'arène. Munitions en bas à droite (rouge sous 20 %, icône de recharge pour un kit de mêlée), série au-dessus, bonus et Influence de la session en haut à gauche, fil des kills en haut à droite sous les rangées d'effets vanilla (kill non payé grisé), annonces au centre une à la fois, nom de l'arène en grand à l'entrée. L'état arrive par paquet à chaque changement, jamais à chaque tick ; les comptes à rebours sont calculés côté client. UiShot `arene-hud` (6 effets, noms longs, kill non payé), `arene-hud-annonce` (PENTAKILL), `arene-hud-entree` (« Croissant de glace »). Remarques mineures de relecture encore ouvertes (journal du chantier `mode-pvp`) : la couleur du camp dans le fil et l'icône de la série, à revoir en jeu.
+
+**Livré en T6** (`mod/env.gradle` tâche `annonceusePrivee`, `client/arena/AnnouncerPack`, `AnnouncerKeys`, `arena/ArenaSounds`, `music/MusicSource.ARENE`, `ZoneTracker`) :
+- `./gradlew annonceusePrivee` parcourt les dossiers de `atelier/arenePVP/sorted/` (un dossier = une phrase, `index.json` en complément seulement, dossiers commençant par `_` ignorés), convertit en `.ogg` mono avec ffmpeg, retire les accents et écrit le pack dans le client de dev (`mod/run/client/interregne/annonceuse/`), dans `run/client2` s'il existe, et dans **chaque instance Prism qui a déjà joué** (`accounts.json` + `minecraft/logs/`) ; le dossier de construction du zip public (`zip-build`) est écarté et affiché comme tel. Source introuvable : message et arrêt sans échec. Le pack n'est jamais commité ; tout marche sans lui (texte seul).
+- **Penta** : texte « PENTAKILL » seul ; clés réservées `penta` et `penta_ennemi` : déposer `sorted/penta/*.wav` puis relancer la tâche suffit, sans code. `sextuplé`, `ace`, `bienvenue*` ne sont jamais joués.
+- **Entrée dans une arène** : nom en grand, pas de voix ; clé réservée `entree_<id>` (ex. `sorted/entree_portes/`). Le champ `bienvenue` des fichiers d'arène est lu mais sans effet.
+- **Sons** : tous les événements `arene.*` sont en tête de `sounds.json` et pointent vers des sons vanilla. Foule, batte et « HOME RUN » pris dans des banques libres : candidats listés dans `credits-sons.md`, **pas encore téléchargés** (un téléchargement attend l'accord explicite de Duncan, fichier par fichier).
+- Musique : `MusicSource.ARENE` passe devant tout quand le joueur est dans une arène et que la pool `arene` a un morceau ; pool vide tant que la branche des musiques n'est pas fusionnée.
+- JUnit `AnnouncerKeysTest`, `ZoneTrackerTest`.
 
 ---
 
@@ -723,6 +757,8 @@ Le point d'entrée des objectifs (`ArenaScore.objective`) et le champ `objectifs
 ---
 
 ## 12. Questions ouvertes
+
+Duncan a répondu le 2026-12-03 (réponses dans `passation-arenes-pvp.md`, section 7) : 1, 3, 9, 10, 12, 13 et 14 sont tranchées et appliquées ; 2 (portail de la cité) et 8 (rythme des journées) attendent ; 4 (montants du §8, réglables), 6 (cristal des kits de mêlée = recharge), 7 (penta = texte seul) et 11 (pas de voix d'entrée pour l'instant, une clé par arène prête) ont été tranchées dans la fiche du chantier ; 5 a été laissée au choix technique (liste blanche gardée). Les questions nouvelles issues de l'implémentation sont dans la passation.
 
 1. **Source des arènes** : `Arene Hub` contient l'ancienne série (hub + Feu/forge, Air, Nature, Glace en Ø104), pas les 7 arènes de la semaine. On part des `.nbt` d'`Arene Semaine` versionnés dans `atelier/exports/` (Croissant, Feu, Jungle, Piège, Abysses, Ténèbres, Portes) : d'accord ?
 2. **Entrée dans l'arène** : pour l'instant `/arene rejoindre` et `/arene quitter`. Où les joueurs entrent-ils en jeu : un portail dans le bâtiment des portails de la cité impériale (ta vision : arène et donjons dans un seul bâtiment) ? Une touche ? Un PNJ ?
