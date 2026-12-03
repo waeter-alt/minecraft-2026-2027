@@ -8,6 +8,7 @@ import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import fr.kodistan.interregne.cite.CitePlan.Element;
 import fr.kodistan.interregne.cite.build.CiteScene;
+import fr.kodistan.interregne.cite.build.SceneWalker;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -34,9 +35,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *   the file it came from; the roads and canals as they were, since the controller applies the paths' "remplace" and the
  *   water variant itself (exporting them applied would count every path twice);</li>
  *   <li>plan-circulation.json: the moves emptied (already in the elements), each door replaced by the door found in the
- *   generated city, the "remplace" and water variants kept.</li>
+ *   generated city (a door block, or else an open doorway: a covered threshold in a wall with the open air in front of
+ *   it), the "remplace" and water variants kept. A declared door with neither is written null: the controller then
+ *   reports « pas de porte déclarée ». This test only writes: the controller is the proof, so that a missing door does not
+ *   break the build while the generator is being fixed.</li>
  * </ul>
- * A door the generator put elsewhere, or a façade turned the wrong way, then fails the controller itself.
+ * A door the generator put elsewhere or left out, or a façade turned the wrong way, then fails the controller itself.
  */
 class CitePlanExport
 {
@@ -103,7 +107,7 @@ class CitePlanExport
         final StringBuilder report = new StringBuilder();
         report.append("Portes déplacées d'après le monde généré (").append(shifted.size()).append(") :\n");
         shifted.forEach(s -> report.append("  ").append(s).append('\n'));
-        report.append("Portes déclarées introuvables dans le monde généré, laissées telles quelles avec « porte_generee »: false (")
+        report.append("Portes déclarées introuvables dans le monde généré, écrites null, que le contrôleur refuse (")
           .append(notFound.size()).append(") :\n");
         notFound.forEach(s -> report.append("  ").append(s).append('\n'));
         Files.writeString(new File(out, "portes.txt").toPath(), report.toString(), StandardCharsets.UTF_8);
@@ -148,8 +152,15 @@ class CitePlanExport
                 }
             }
         }
+        String kind = "porte";
         if (best == null)
         {
+            best = doorway(scene, side, px, pz);
+            kind = "ouverture";
+        }
+        if (best == null)
+        {
+            b.add("porte", JsonNull.INSTANCE);
             b.addProperty("porte_generee", false);
             notFound.add(id + " " + px + " " + pz);
             return;
@@ -170,11 +181,79 @@ class CitePlanExport
         door.add(x);
         door.add(z);
         b.add("porte", door);
-        b.addProperty("porte_generee", true);
-        if (Math.abs(x - px) > 1e-9 || Math.abs(z - pz) > 1e-9)
+        b.addProperty("porte_generee", kind);
+        if (Math.abs(x - px) > 1e-9 || Math.abs(z - pz) > 1e-9 || !kind.equals("porte"))
         {
-            shifted.add(id + " " + px + " " + pz + " -> " + x + " " + z);
+            shifted.add(id + " " + px + " " + pz + " -> " + x + " " + z + (kind.equals("porte") ? "" : " (" + kind + ")"));
         }
+    }
+
+    /**
+     * The nearest open doorway (within {@link #SEARCH} blocks) of a façade facing {@code side}: a threshold a body stands in,
+     * under a lintel or a roof (within 4 blocks above the head), with a jamb beside it (within 2 blocks along the façade),
+     * the open air in front (nothing above within the same 4 blocks) and a covered cell behind. Null when there is none.
+     */
+    private static int[] doorway(final CiteScene scene, final Direction side, final double px, final double pz)
+    {
+        final SceneWalker walker = new SceneWalker(scene);
+        final int ox = side.getStepX();
+        final int oz = side.getStepZ();
+        final int lx = oz;
+        final int lz = ox;
+        int[] best = null;
+        double bestDistance = Double.MAX_VALUE;
+        for (int x = (int) Math.floor(px) - SEARCH; x <= (int) Math.floor(px) + SEARCH; x++)
+        {
+            for (int z = (int) Math.floor(pz) - SEARCH; z <= (int) Math.floor(pz) + SEARCH; z++)
+            {
+                final double d = Math.hypot(x + 0.5 - px, z + 0.5 - pz);
+                if (d >= bestDistance)
+                {
+                    continue;
+                }
+                final int g = scene.terrain.ground(x, z);
+                for (int y = g - 6; y <= g + 12; y++)
+                {
+                    if (walker.standable(x, y, z) && covered(walker, x, y, z)
+                          && walker.standable(x + ox, y, z + oz) && !covered(walker, x + ox, y, z + oz)
+                          && walker.standable(x - ox, y, z - oz) && covered(walker, x - ox, y, z - oz)
+                          && jamb(walker, x, y, z, lx, lz))
+                    {
+                        bestDistance = d;
+                        best = new int[] {x, z};
+                        break;
+                    }
+                }
+            }
+        }
+        return best;
+    }
+
+    private static boolean covered(final SceneWalker walker, final int x, final int y, final int z)
+    {
+        for (int dy = 2; dy <= 5; dy++)
+        {
+            if (walker.collision(x, y + dy, z) > 0)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean jamb(final SceneWalker walker, final int x, final int y, final int z, final int lx, final int lz)
+    {
+        for (int k = 1; k <= 2; k++)
+        {
+            for (final int sign : new int[] {1, -1})
+            {
+                if (walker.collision(x + sign * k * lx, y + 1, z + sign * k * lz) > 0)
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private static void write(final File file, final JsonObject root) throws IOException

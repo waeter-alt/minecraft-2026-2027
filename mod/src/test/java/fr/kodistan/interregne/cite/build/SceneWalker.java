@@ -14,7 +14,9 @@ import java.util.Map;
 /**
  * A walker on the whole city ({@link CiteScene}), with a player's rules: a step goes to one of the four neighbouring
  * columns and climbs or drops one block at most; the feet cell may hold something low (carpet, pressure plate, slab, a
- * stair the player walks up: collision top at most 0.5) and the head cell nothing at all; no water, no lava. Doors and
+ * stair the player walks up: collision top at most 0.5) and the head cell nothing at all; no water, no lava. A fence,
+ * wall or lantern post below (collision 1.5) lifts the body half a block, and no step may rise more than a jump
+ * ({@link #MAX_RISE}): a fence is never climbed from the ground beside it. Doors and
  * fence gates count as open. Shared by the path tests (doors to their path, south gate to the palace).
  */
 public final class SceneWalker
@@ -46,6 +48,9 @@ public final class SceneWalker
 
     /** The highest feet a body may have on a block: a slab or a stair's low half, not a fence. */
     public static final double MAX_FEET = 0.5;
+
+    /** The highest rise of one step, feet to feet: a jump (about 1.25 blocks), so a block yes, a fence or a slab on a block no. */
+    public static final double MAX_RISE = 1.25;
 
     private static final int[][] SIDES = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
 
@@ -88,7 +93,24 @@ public final class SceneWalker
             // Standing on a slab: the head reaches into the second block above
             return collision(x, y + 2, z) <= 0;
         }
-        return collision(x, y - 1, z) > 0 && !scene.fluid(x, y - 1, z);
+        final double below = collision(x, y - 1, z);
+        if (below <= 0 || scene.fluid(x, y - 1, z))
+        {
+            return false;
+        }
+        // On a fence or a wall the body stands half a block up, as on a slab
+        return below <= 1 || collision(x, y + 2, z) <= 0;
+    }
+
+    /** How high above the bottom of this feet cell the body stands: a slab in it, or a fence below it. */
+    public double floor(final int x, final int y, final int z)
+    {
+        final double feet = collision(x, y, z);
+        if (feet > 0)
+        {
+            return feet;
+        }
+        return Math.max(0, collision(x, y - 1, z) - 1);
     }
 
     /**
@@ -145,6 +167,11 @@ public final class SceneWalker
                     final long k = key(nx, y + dy, nz);
                     if (parent.containsKey(k) || !standable(nx, y + dy, nz))
                     {
+                        continue;
+                    }
+                    if (dy + floor(nx, y + dy, nz) - floor(x, y, z) > MAX_RISE + 1e-9)
+                    {
+                        // Higher than a jump: a fence, a wall or a slab on a block
                         continue;
                     }
                     if (dy > 0 && collision(x, y + 2, z) > 0)
