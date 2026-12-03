@@ -24,6 +24,8 @@ import java.util.Locale;
 public final class CitePlan
 {
     public static final String RESOURCE = "/interregne/cite_imperiale/plan.json";
+    /** The logical plan (paths, squares, bridges, moves, façades): applied last, once every annex is in. */
+    public static final String CIRCULATION = "plan-circulation.json";
 
     /** A 2D shape: rectangle, circle, ring, arc (ring sector: cx, cz, r1, r2, a0, a1 in degrees from +x toward +z) or polygon. */
     public record Shape(String type, double[] v, double[][] poly)
@@ -150,10 +152,16 @@ public final class CitePlan
     public double              riverWidth;
     public int                 riverY;
     public int                 wallHeight;
+    /** What plan-circulation.json added, or null when it is not listed in the annexes. */
+    @Nullable
+    public CiteCirculation     circulation;
+    @Nullable
+    private CiteClearance      clearance;
 
     public static CitePlan load()
     {
         final CitePlan plan = parse(read(RESOURCE));
+        JsonObject logical = null;
         for (final String annex : plan.annexes)
         {
             final String path = RESOURCE.substring(0, RESOURCE.lastIndexOf('/') + 1) + annex;
@@ -162,9 +170,45 @@ public final class CitePlan
                 // Annexes are listed ahead of the work sites that write them
                 continue;
             }
+            if (annex.equals(CIRCULATION))
+            {
+                logical = read(path);
+                continue;
+            }
             addAnnex(plan, read(path));
         }
+        if (logical != null)
+        {
+            plan.applyCirculation(logical, CiteCirculation.defaultVariant(logical));
+        }
         return plan;
+    }
+
+    /**
+     * Applies the logical plan once, after every annex: paths replace their roads, the water variant replaces its canal,
+     * moved plots get their new shape, façades their entrance, and every element that faced the nearest road keeps the
+     * side it faced before the roads changed.
+     */
+    public void applyCirculation(final JsonObject json, final String variant)
+    {
+        if (circulation != null)
+        {
+            throw new IllegalStateException("The logical plan is already applied");
+        }
+        circulation = CiteCirculation.apply(this, json, variant);
+        clearance = null;
+    }
+
+    /**
+     * The cells that decoration must leave free (paths, squares, bridges, forecourts, landings); empty without a logical plan.
+     */
+    public synchronized CiteClearance clearance()
+    {
+        if (clearance == null)
+        {
+            clearance = new CiteClearance(this);
+        }
+        return clearance;
     }
 
     private static JsonObject read(final String path)
@@ -284,7 +328,7 @@ public final class CitePlan
         return plain.replaceAll("[^a-z0-9]+", "_").replaceAll("^_+|_+$", "");
     }
 
-    private static Shape shape(final JsonObject o)
+    static Shape shape(final JsonObject o)
     {
         for (final String type : new String[] {"rect", "circle", "ring", "arc"})
         {
@@ -302,7 +346,7 @@ public final class CitePlan
         return new Shape("poly", null, points(o.getAsJsonArray("poly")));
     }
 
-    private static double[][] points(final JsonArray array)
+    static double[][] points(final JsonArray array)
     {
         final double[][] pts = new double[array.size()][];
         for (int i = 0; i < pts.length; i++)

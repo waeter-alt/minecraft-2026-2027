@@ -4,10 +4,16 @@ import fr.kodistan.interregne.cite.CitePlan;
 import fr.kodistan.interregne.cite.CiteTerrain;
 import fr.kodistan.interregne.cite.CiteWalls;
 import fr.kodistan.interregne.cite.build.CiteRegistry.Job;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * The whole city in memory: every job's canvas plus the terrain and the rampart model, so that "is this block solid" has
@@ -116,6 +122,125 @@ public final class CiteScene
     public boolean free(final int x, final int y, final int z)
     {
         return !solid(x, y, z);
+    }
+
+    private Map<Long, List<Part>> index;
+
+    /** The parts whose bounds cross this 16×16 column, so a walk over the whole city does not test every part per cell. */
+    private synchronized List<Part> partsAt(final int x, final int z)
+    {
+        if (index == null)
+        {
+            index = new HashMap<>();
+            for (final Part p : parts)
+            {
+                final int[] b = p.bounds();
+                for (int cx = b[0] >> 4; cx <= b[3] >> 4; cx++)
+                {
+                    for (int cz = b[2] >> 4; cz <= b[5] >> 4; cz++)
+                    {
+                        index.computeIfAbsent(columnKey(cx, cz), k -> new ArrayList<>()).add(p);
+                    }
+                }
+            }
+        }
+        return index.getOrDefault(columnKey(x >> 4, z >> 4), List.of());
+    }
+
+    private static long columnKey(final int cx, final int cz)
+    {
+        return ((long) cx << 32) ^ (cz & 0xffffffffL);
+    }
+
+    /**
+     * How high a body stands on this cell: the top of the block's collision shape (0 when it has none, 1 for a full block,
+     * 0.5 for a slab, 0.0625 for a carpet). Unlike {@link #solid}, fences, walls, lantern posts, leaves and pots count: they
+     * do not hide the view but they stop a walker. Several parts on one cell: the highest wins; a cell a part cleared to
+     * air has no terrain either, as in {@link #solidState}.
+     */
+    public double collision(final int x, final int y, final int z)
+    {
+        double top = 0;
+        boolean drawn = false;
+        boolean drawnAir = false;
+        for (final Part p : partsAt(x, z))
+        {
+            final int[] b = p.bounds();
+            if (x < b[0] || x > b[3] || y < b[1] || y > b[4] || z < b[2] || z > b[5] || !p.canvas().drawn(x, y, z))
+            {
+                continue;
+            }
+            final BlockState s = p.canvas().get(x, y, z);
+            if (s.isAir())
+            {
+                drawnAir = true;
+                continue;
+            }
+            drawn = true;
+            final VoxelShape shape = s.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
+            top = Math.max(top, shape.isEmpty() ? 0 : shape.max(Direction.Axis.Y));
+        }
+        if (drawn || drawnAir)
+        {
+            return top;
+        }
+        final int g = terrain.ground(x, z);
+        if (y <= g)
+        {
+            return 1;
+        }
+        if (walls.near(x, z))
+        {
+            final CiteWalls.Column col = walls.column(x, z);
+            if (col != null && y <= col.top() && (col.passage() <= 0 || y > g + col.passage()))
+            {
+                return 1;
+            }
+        }
+        return 0;
+    }
+
+    /** The block drawn here (the highest-collision one when parts overlap), or null when nothing is drawn. */
+    public BlockState drawnState(final int x, final int y, final int z)
+    {
+        BlockState best = null;
+        double top = -1;
+        for (final Part p : partsAt(x, z))
+        {
+            final int[] b = p.bounds();
+            if (x < b[0] || x > b[3] || y < b[1] || y > b[4] || z < b[2] || z > b[5] || !p.canvas().drawn(x, y, z))
+            {
+                continue;
+            }
+            final BlockState s = p.canvas().get(x, y, z);
+            final VoxelShape shape = s.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
+            final double h = shape.isEmpty() ? 0 : shape.max(Direction.Axis.Y);
+            if (best == null || h > top || (best.isAir() && !s.isAir()))
+            {
+                best = s;
+                top = h;
+            }
+        }
+        return best;
+    }
+
+    /** Whether this cell holds water or lava (a drawn canal, or the river outside the walls). */
+    public boolean fluid(final int x, final int y, final int z)
+    {
+        for (final Part p : partsAt(x, z))
+        {
+            final int[] b = p.bounds();
+            if (x < b[0] || x > b[3] || y < b[1] || y > b[4] || z < b[2] || z > b[5] || !p.canvas().drawn(x, y, z))
+            {
+                continue;
+            }
+            if (!p.canvas().get(x, y, z).getFluidState().isEmpty())
+            {
+                return true;
+            }
+        }
+        final int w = terrain.water(x, z);
+        return w != Integer.MIN_VALUE && y > terrain.ground(x, z) && y <= w;
     }
 
     /** How far, in blocks, a ray from the eye goes before it meets something (capped). */

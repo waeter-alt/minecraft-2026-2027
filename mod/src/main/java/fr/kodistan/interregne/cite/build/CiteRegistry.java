@@ -54,12 +54,15 @@ public final class CiteRegistry
         /**
          * Builds the structure in memory, in plan coordinates: a building's plot is cleared above the ground first (what is
          * not drawn becomes air, so a rebuilt plot keeps nothing of the old one), then stair corners and fence links are
-         * set. The generator copies the result into the world; the checks read it as it is.
+         * set. Free decoration draws through a {@link ClearanceCanvas}, which keeps it off the paths of the logical plan.
+         * The generator copies the result into the world; the checks read it as it is.
          */
         public MemoryCanvas build(final CitePlan plan, final CiteTerrain terrain)
         {
             final MemoryCanvas canvas = new MemoryCanvas();
-            structure.structure().build(site(plan, terrain, canvas));
+            final Canvas target = ClearanceCanvas.FREE_DECOR.contains(structure.id())
+              ? new ClearanceCanvas(canvas, plan.clearance(), terrain::ground, name()) : canvas;
+            structure.structure().build(site(plan, terrain, target));
             final int clear = structure.structure().clearHeight();
             if (element != null && clear > 0 && structure.layer().equals(BATIMENTS))
             {
