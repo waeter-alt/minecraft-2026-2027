@@ -1,0 +1,16 @@
+{
+  "nom": "Paladin",
+  "icone": "paladins:iron_mace",
+  "prix": 30,
+  "ordre": 30,
+  "munition": { "objet": "runes:healing_stone", "depart": 20, "plafond": 60 },
+  "objets": [
+    { "case": "barre:0", "pile": { "id": "paladins:iron_mace" } },
+    { "case": "main_gauche", "pile": { "id": "paladins:iron_kite_shield" } },
+    { "case": "barre:8", "pile": { "id": "minecraft:bread", "count": 4 } },
+    { "case": "tete", "pile": { "id": "paladins:paladin_armor_head" } },
+    { "case": "torse", "pile": { "id": "paladins:paladin_armor_chest" } },
+    { "case": "jambes", "pile": { "id": "paladins:paladin_armor_legs" } },
+    { "case": "pieds", "pile": { "id": "paladins:paladin_armor_feet" } }
+  ]
+}

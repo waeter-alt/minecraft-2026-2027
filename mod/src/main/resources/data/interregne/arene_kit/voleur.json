@@ -1,0 +1,16 @@
+{
+  "nom": "Voleur",
+  "icone": "rogues:iron_dagger",
+  "prix": 30,
+  "ordre": 50,
+  "munition": { "recharge": true },
+  "objets": [
+    { "case": "barre:0", "pile": { "id": "rogues:iron_dagger" } },
+    { "case": "main_gauche", "pile": { "id": "rogues:iron_dagger" } },
+    { "case": "barre:8", "pile": { "id": "minecraft:bread", "count": 4 } },
+    { "case": "tete", "pile": { "id": "rogues:rogue_armor_head" } },
+    { "case": "torse", "pile": { "id": "rogues:rogue_armor_chest" } },
+    { "case": "jambes", "pile": { "id": "rogues:rogue_armor_legs" } },
+    { "case": "pieds", "pile": { "id": "rogues:rogue_armor_feet" } }
+  ]
+}

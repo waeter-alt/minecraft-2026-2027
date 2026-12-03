@@ -10,7 +10,6 @@ import fr.kodistan.interregne.war.WarAssaults;
 import fr.kodistan.interregne.war.WarMarches;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Holder;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -22,7 +21,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
@@ -30,8 +28,6 @@ import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.CraftingContainer;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.item.component.Unbreakable;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.Vec3;
@@ -442,23 +438,10 @@ public final class ArenaSessions
         player.setDeltaMovement(Vec3.ZERO);
     }
 
-    /** The base kit, until the kits come as data (T7). */
+    /** The player's kit (the base one until they pick another), at the entry and at each respawn. */
     static void giveBaseKit(final ServerPlayer player)
     {
-        player.getInventory().setItem(0, unbreakable(new ItemStack(Items.IRON_SWORD)));
-        player.getInventory().setItem(1, unbreakable(new ItemStack(Items.BOW)));
-        player.getInventory().setItem(2, new ItemStack(Items.BREAD, 4));
-        player.getInventory().setItem(9, new ItemStack(Items.ARROW, 16));
-        player.setItemSlot(EquipmentSlot.HEAD, unbreakable(new ItemStack(Items.LEATHER_HELMET)));
-        player.setItemSlot(EquipmentSlot.CHEST, unbreakable(new ItemStack(Items.LEATHER_CHESTPLATE)));
-        player.setItemSlot(EquipmentSlot.LEGS, unbreakable(new ItemStack(Items.LEATHER_LEGGINGS)));
-        player.setItemSlot(EquipmentSlot.FEET, unbreakable(new ItemStack(Items.LEATHER_BOOTS)));
-    }
-
-    private static ItemStack unbreakable(final ItemStack stack)
-    {
-        stack.set(DataComponents.UNBREAKABLE, new Unbreakable(true));
-        return stack;
+        ArenaLoadout.give(player);
     }
 
     // ---------------------------------------------------------------------------------------------------------------

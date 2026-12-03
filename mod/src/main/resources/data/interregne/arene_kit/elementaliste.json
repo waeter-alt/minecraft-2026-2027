@@ -1,0 +1,17 @@
+{
+  "nom": "Élémentaliste",
+  "icone": "elemental_wizards_rpg:staff_aqua",
+  "prix": 60,
+  "ordre": 70,
+  "munition": { "objet": "mrpg_lib:aqua_stone", "depart": 20, "plafond": 60 },
+  "objets": [
+    { "case": "barre:0", "pile": { "id": "elemental_wizards_rpg:staff_aqua" } },
+    { "case": "barre:8", "pile": { "id": "minecraft:bread", "count": 4 } },
+    { "case": "tete", "pile": { "id": "elemental_wizards_rpg:ocean_robe_head" } },
+    { "case": "torse", "pile": { "id": "elemental_wizards_rpg:ocean_robe_chest" } },
+    { "case": "jambes", "pile": { "id": "elemental_wizards_rpg:ocean_robe_legs" } },
+    { "case": "pieds", "pile": { "id": "elemental_wizards_rpg:ocean_robe_feet" } },
+    { "case": "accessoire:ring", "pile": { "id": "jewelry:sapphire_ring" } },
+    { "case": "accessoire:necklace", "pile": { "id": "jewelry:sapphire_necklace" } }
+  ]
+}

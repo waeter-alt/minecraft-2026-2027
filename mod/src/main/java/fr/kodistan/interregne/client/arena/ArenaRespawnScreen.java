@@ -123,10 +123,13 @@ public final class ArenaRespawnScreen extends Screen
 
     private int buttonWidth()
     {
-        return Math.max(110, font.width(KIT) + 16);
+        return Math.max(110, font.width(kitLabel()) + 16);
     }
 
-    private static final String KIT = "Changer de kit";
+    private static String kitLabel()
+    {
+        return Component.translatable("interregne.arena.kits.change").getString();
+    }
 
     private long leftMs()
     {
@@ -257,8 +260,7 @@ public final class ArenaRespawnScreen extends Screen
 
         final int buttonX = (width - buttonWidth()) / 2;
         final boolean overKit = Ui.inside(mouseX, mouseY, buttonX, at.buttonY(), buttonWidth(), Ui.BUTTON_H);
-        // The kits and their counter come with lot 2 (T7): until then the base kit is the only one
-        Ui.button(graphics, font, buttonX, at.buttonY(), buttonWidth(), Ui.BUTTON_H, KIT, Ui.ButtonStyle.SECONDARY, false, overKit);
+        Ui.button(graphics, font, buttonX, at.buttonY(), buttonWidth(), Ui.BUTTON_H, kitLabel(), Ui.ButtonStyle.SECONDARY, left > 0, overKit);
 
         final int barW = Math.min(at.mapSize(), width - 32);
         final float progress = 1f - (float) left / totalMs;
@@ -269,9 +271,9 @@ public final class ArenaRespawnScreen extends Screen
         {
             graphics.renderTooltip(font, Component.literal(hovered == chosen ? "Tu réapparais ici" : "Réapparaître ici"), mouseX, mouseY);
         }
-        else if (overKit)
+        else if (overKit && left > 0)
         {
-            graphics.renderTooltip(font, Component.literal("Les kits arrivent avec le guichet"), mouseX, mouseY);
+            graphics.renderTooltip(font, Component.translatable("interregne.arena.kits.session"), mouseX, mouseY);
         }
     }
 
@@ -364,7 +366,13 @@ public final class ArenaRespawnScreen extends Screen
     {
         if (button == 0)
         {
-            final int spawn = markerAt(layout(), mouseX, mouseY);
+            final Layout at = layout();
+            if (leftMs() > 0 && Ui.inside(mouseX, mouseY, (width - buttonWidth()) / 2, at.buttonY(), buttonWidth(), Ui.BUTTON_H))
+            {
+                openKits();
+                return true;
+            }
+            final int spawn = markerAt(at, mouseX, mouseY);
             if (spawn >= 0)
             {
                 if (spawn != chosen)
@@ -380,6 +388,23 @@ public final class ArenaRespawnScreen extends Screen
             }
         }
         return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    /**
+     * The kit menu, with the content the server sent at this death; the countdown goes on there and the respawn closes
+     * it. Escape comes back here.
+     */
+    private void openKits()
+    {
+        minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.value(), 1.0f));
+        if (demo)
+        {
+            ArenaKitScreen.openDemo(fr.kodistan.interregne.network.ArenaKitsPayload.Context.RESPAWN, false, this);
+        }
+        else
+        {
+            fr.kodistan.interregne.client.arena.parts.KitClientParts.openFromRespawn(this);
+        }
     }
 
     @Override

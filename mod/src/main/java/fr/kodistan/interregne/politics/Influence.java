@@ -90,6 +90,61 @@ public final class Influence extends SavedData
         return before - add(server, player, -Math.max(0, amount), reason);
     }
 
+    /**
+     * Pays with Influence: checks the balance and takes the amount in the same call, or takes nothing at all. Unlike
+     * {@link #remove}, never takes less than asked.
+     *
+     * @return whether the amount was taken (always for 0; never for a negative amount)
+     */
+    public static boolean tryRemove(final MinecraftServer server, final UUID player, final long amount, final String reason)
+    {
+        final long before = get(server, player);
+        if (!data(server).take(player, amount))
+        {
+            return false;
+        }
+        if (amount > 0)
+        {
+            InterregneMod.LOGGER.info("Influence of {}: {} -> {} ({})", player, before, before - amount, reason);
+            final ServerPlayer online = server.getPlayerList().getPlayer(player);
+            if (online != null)
+            {
+                PacketDistributor.sendToPlayer(online, new InfluenceSyncPayload(before - amount, -amount));
+            }
+        }
+        return true;
+    }
+
+    /** The check and the debit of {@link #tryRemove}, on this data alone. */
+    boolean take(final UUID player, final long amount)
+    {
+        final long before = points.getOrDefault(player, 0L);
+        if (amount < 0 || before < amount)
+        {
+            return false;
+        }
+        if (amount > 0)
+        {
+            points.put(player, before - amount);
+            setDirty();
+        }
+        return true;
+    }
+
+    /** This player's balance in this data (tests). */
+    long balance(final UUID player)
+    {
+        return points.getOrDefault(player, 0L);
+    }
+
+    /** Data holding these balances, not attached to a world (tests). */
+    static Influence of(final Map<UUID, Long> balances)
+    {
+        final Influence data = new Influence();
+        data.points.putAll(balances);
+        return data;
+    }
+
     @Override
     public CompoundTag save(final CompoundTag tag, final HolderLookup.Provider provider)
     {

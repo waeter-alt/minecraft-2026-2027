@@ -1,0 +1,15 @@
+{
+  "nom": "Mage de givre",
+  "icone": "wizards:staff_frost",
+  "prix": 30,
+  "ordre": 20,
+  "munition": { "objet": "runes:frost_stone", "depart": 20, "plafond": 60 },
+  "objets": [
+    { "case": "barre:0", "pile": { "id": "wizards:staff_frost" } },
+    { "case": "barre:8", "pile": { "id": "minecraft:bread", "count": 4 } },
+    { "case": "tete", "pile": { "id": "wizards:frost_robe_head" } },
+    { "case": "torse", "pile": { "id": "wizards:frost_robe_chest" } },
+    { "case": "jambes", "pile": { "id": "wizards:frost_robe_legs" } },
+    { "case": "pieds", "pile": { "id": "wizards:frost_robe_feet" } }
+  ]
+}

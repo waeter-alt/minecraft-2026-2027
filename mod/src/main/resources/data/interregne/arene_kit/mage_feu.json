@@ -1,0 +1,15 @@
+{
+  "nom": "Mage de feu",
+  "icone": "wizards:staff_fire",
+  "prix": 30,
+  "ordre": 10,
+  "munition": { "objet": "runes:fire_stone", "depart": 20, "plafond": 60 },
+  "objets": [
+    { "case": "barre:0", "pile": { "id": "wizards:staff_fire" } },
+    { "case": "barre:8", "pile": { "id": "minecraft:bread", "count": 4 } },
+    { "case": "tete", "pile": { "id": "wizards:fire_robe_head" } },
+    { "case": "torse", "pile": { "id": "wizards:fire_robe_chest" } },
+    { "case": "jambes", "pile": { "id": "wizards:fire_robe_legs" } },
+    { "case": "pieds", "pile": { "id": "wizards:fire_robe_feet" } }
+  ]
+}
