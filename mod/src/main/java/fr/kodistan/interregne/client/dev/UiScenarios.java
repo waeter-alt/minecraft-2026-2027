@@ -58,7 +58,8 @@ import java.util.Map;
  * <li>{@code citizen:<n>}: the n-th citizen's sheet (0 by default).</li>
  * <li>{@code hud}: no screen, the in-game HUD alone.</li>
  * <li>{@code hud-war}: the HUD with the war indicator forced on.</li>
- * <li>{@code block:<bank|regionalbank|comptoir|market|throne|crops>|all}: our blocks' screens with fake data. They
+ * <li>{@code block:<name>|all}: our blocks' screens with fake data (bank, regionalbank, comptoir-*, depot-recolte-*, mine-*, market,
+ * throne, relais-*, garnison-*, crops...). They
  * send nothing to the server unless a button is clicked, and captures never click.</li>
  * <li>{@code catalogue[:<town hall level>[:<category>]]}: the build catalogue, optionally with a faked town hall level.</li>
  * <li>{@code war}: the end-of-war recap, as the winner, the loser, and after a capitulation.</li>
@@ -520,6 +521,44 @@ public final class UiScenarios
         }
     }
 
+    /** The Dépôt régional's reserve at levels 1 to 5, as {@code comptoirReserve} ships. */
+    private static final int[] DEPOT_RESERVE = {48, 60, 80, 120, 240};
+
+    /**
+     * Opens the Dépôt's hut window (on a page when given) with fake data that the server's answer never replaces.
+     */
+    private static void depot(final IColonyView colony, final String tab, final String region, final int level, final int stock, final byte warehouse,
+      final int room, final int carryMilli, final int[] spoils, final boolean assault)
+    {
+        ownBody(colony, "depot_regional", tab, b -> depotData(b, region, level, stock, warehouse, room, carryMilli, spoils, assault));
+    }
+
+    private static void depotData(final IBuildingView b, final String region, final int level, final int stock, final byte warehouse, final int room,
+      final int carryMilli, final int[] spoils, final boolean assault)
+    {
+        final int next = level < DEPOT_RESERVE.length ? DEPOT_RESERVE[level] : -1;
+        HutBodies.previewComptoir(new OpenComptoirPayload(b.getPosition(), "Val-de-Loire", region, level, 90, level < DEPOT_RESERVE.length ? 60 : 0,
+          level < DEPOT_RESERVE.length ? 1_500 : -1, stock, DEPOT_RESERVE[level - 1], next, warehouse, room, carryMilli, spoils, assault, 37, 2_340));
+    }
+
+    /**
+     * A frozen game of La récolte in a level 2 Dépôt of this crate type, its warehouse ready with {@code room} crates of space.
+     */
+    private static void recolte(final IColonyView colony, final String region, final int stock, final int room,
+      final fr.kodistan.interregne.client.hut.recolte.RecolteGame.State state, final int caught, final int missed, final int best, final int streak,
+      final double time, final double heap)
+    {
+        ownBody(colony, "depot_regional", null, b -> {
+            depotData(b, region, 2, stock, OpenComptoirPayload.WAREHOUSE_READY, room, 910, new int[Crate.values().length], false);
+            HutBodies.previewRecolte(b, state, caught, missed, best, streak, time, heap);
+        });
+    }
+
+    private static double heap(final int caught)
+    {
+        return fr.kodistan.interregne.client.hut.recolte.RecolteGame.heapHeight(caught);
+    }
+
     private static void relais(final IColonyView colony, final String tab, final int level, final int capacity, final long available, final String notice,
       final List<RelaisStatePayload.Partner> partners, final java.util.function.IntFunction<List<RelaisStatePayload.Row>> rows, final List<RelaisStatePayload.Tier> tiers,
       final int escort)
@@ -551,12 +590,35 @@ public final class UiScenarios
           new OpenRegionalBankPayload(b.getPosition(), "dev", "Val-de-Loire", 8_400, 10_000, 2, 2_500, 25_000, true, true))));
         blocks.put("regionalbank-visitor", () -> ownBody(colony, "banque_regionale", null, b -> HutBodies.receive(
           new OpenRegionalBankPayload(b.getPosition(), "dev", "Val-de-Loire", 8_400, 10_000, 2, 2_500, 25_000, false, false))));
-        blocks.put("comptoir", () -> ownBody(colony, "depot_regional", null, b -> HutBodies.receive(
-          new OpenComptoirPayload(b.getPosition(), "Val-de-Loire", "bois", 2, 90, 60, 1_500, 14, 32, true, 37, 2_340))));
-        blocks.put("comptoir-caisses", () -> ownBody(colony, "depot_regional", "caisses", b -> HutBodies.receive(
-          new OpenComptoirPayload(b.getPosition(), "Val-de-Loire", "bois", 2, 90, 60, 1_500, 14, 32, true, 37, 2_340))));
-        blocks.put("comptoir-nowarehouse", () -> ownBody(colony, "depot_regional", null, b -> HutBodies.receive(
-          new OpenComptoirPayload(b.getPosition(), "Val-de-Loire", "bois", 1, 120, 90, 800, 0, 16, false, 0, 40))));
+        // Dépôt régional: reserve 60 at level 2 (80 at level 3); the warehouse racks ready, unloaded, missing or full
+        final int[] noSpoils = new int[Crate.values().length];
+        final int[] spoils = new int[Crate.values().length];
+        spoils[Crate.BOIS.ordinal()] = 12;
+        spoils[Crate.PIERRE.ordinal()] = 14;
+        spoils[Crate.MINERAI.ordinal()] = 8;
+        final byte ready = OpenComptoirPayload.WAREHOUSE_READY;
+        blocks.put("comptoir", () -> depot(colony, null, "bois", 2, 30, ready, 200, 450, noSpoils, false));
+        blocks.put("comptoir-pleine", () -> depot(colony, null, "bois", 2, 60, ready, 200, 450, noSpoils, false));
+        blocks.put("comptoir-nowarehouse", () -> depot(colony, null, "bois", 1, 20, OpenComptoirPayload.WAREHOUSE_NONE, 0, 0, noSpoils, false));
+        blocks.put("comptoir-horsportee", () -> depot(colony, null, "bois", 2, 30, OpenComptoirPayload.WAREHOUSE_UNLOADED, 0, 450, noSpoils, false));
+        blocks.put("comptoir-entrepot-plein", () -> depot(colony, null, "bois", 2, 30, ready, 0, 450, noSpoils, false));
+        blocks.put("comptoir-assaut", () -> depot(colony, null, "bois", 2, 30, ready, 200, 450, noSpoils, true));
+        blocks.put("comptoir-butin", () -> depot(colony, null, "bois", 2, 30, ready, 200, 450, spoils, false));
+        blocks.put("comptoir-caisses", () -> depot(colony, "caisses", "bois", 2, 30, ready, 200, 450, noSpoils, false));
+        // La récolte, frozen: countdown, mid-play with a milestone banner, bonus max (rays, rainbow gauge), a forced heap for
+        // the camera's pull-back, the result (racks too small for it all, a fraction carried over), then each crate skin
+        final var readyState = fr.kodistan.interregne.client.hut.recolte.RecolteGame.State.READY;
+        final var playState = fr.kodistan.interregne.client.hut.recolte.RecolteGame.State.PLAY;
+        final var doneState = fr.kodistan.interregne.client.hut.recolte.RecolteGame.State.DONE;
+        blocks.put("depot-recolte-debut", () -> recolte(colony, "bois", 30, 200, readyState, 0, 0, 0, 0, -0.5, 0));
+        blocks.put("depot-recolte-milieu", () -> recolte(colony, "bois", 30, 200, playState, 22, 5, 12, 7, 5.0, heap(22)));
+        blocks.put("depot-recolte-max", () -> recolte(colony, "bois", 30, 200, playState, 45, 4, 25, 15, 8.5, heap(45)));
+        blocks.put("depot-recolte-recul", () -> recolte(colony, "bois", 30, 200, playState, 45, 4, 25, 15, 8.5, 120));
+        blocks.put("depot-recolte-fin", () -> recolte(colony, "bois", 30, 25, doneState, 23, 9, 11, 0, 10, heap(23)));
+        for (final String skin : List.of("ble", "brique", "pierre", "minerai"))
+        {
+            blocks.put("depot-recolte-" + skin, () -> recolte(colony, skin, 30, 200, playState, 22, 5, 12, 7, 5.0, heap(22)));
+        }
         // Mine à couronnes: the figures live on the building's view (a resync from the server replaces them)
         blocks.put("mine", () -> ownBody(colony, "mine_couronnes", null, b -> mine(b, 640, 2_000, 200, 1.0, true, true)));
         blocks.put("mine-pleine", () -> ownBody(colony, "mine_couronnes", null, b -> mine(b, 2_000, 2_000, 200, 1.0, true, true)));
