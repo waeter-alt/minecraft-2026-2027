@@ -193,26 +193,40 @@ public final class ArenaReinforcementTests
             standBy(enemy, owner, 0, 7);
             plantBanner(helper, owner);
         }, owner, ally, enemy);
-        helper.runAfterDelay(LANDED, () -> step(() -> {
-            final List<ArenaSoldier> troops = ArenaReinforcements.troopsOf(owner.getUUID());
-            helper.assertTrue(troops.size() == 3, troops.size() + " soldiers au lieu de 3");
-            helper.assertTrue(troops.stream().filter(t -> t.getClass() == ArenaSoldier.class).count() == 2, "pas 2 légionnaires");
-            helper.assertTrue(troops.stream().filter(t -> t.getClass() == ArenaArcher.class).count() == 1, "pas 1 archère");
-            for (final ArenaSoldier troop : troops)
-            {
-                helper.assertTrue(troop.getOwner() == owner, "propriétaire faux");
-                helper.assertTrue(troop.getTeam() == null && helper.getLevel().getScoreboard().getPlayersTeam(troop.getScoreboardName()) == null,
-                  "un soldat est dans une équipe de tableau des scores");
-                helper.assertTrue(troop.isAlliedTo(owner) && troop.isAlliedTo(ally), "le propriétaire ou sa colonie n'est pas allié");
-                helper.assertFalse(troop.isAlliedTo(enemy), "l'ennemi est allié");
-                helper.assertFalse(ArenaReinforcements.isEnemy(troop, owner), "le propriétaire est une cible");
-                helper.assertFalse(ArenaReinforcements.isEnemy(troop, ally), "un allié est une cible");
-                helper.assertTrue(ArenaReinforcements.isEnemy(troop, enemy), "l'ennemi n'est pas une cible");
-            }
-        }, owner, ally, enemy));
+        // One callback for both checks: two scheduled at the same tick run in no set order, and the second one's exit of
+        // the players (once it passed) left the first counting the soldiers of an owner already gone
+        helper.runAfterDelay(LANDED, () -> {
+            step(() -> landed(helper, owner, ally, enemy), owner, ally, enemy);
+            strikes(helper, owner, ally, enemy);
+        });
+    }
+
+    /** Three soldiers down, two légionnaires and an archer, sparing the owner's colony and after the enemy, in no team. */
+    private static void landed(final GameTestHelper helper, final ServerPlayer owner, final ServerPlayer ally, final ServerPlayer enemy)
+    {
+        final List<ArenaSoldier> troops = ArenaReinforcements.troopsOf(owner.getUUID());
+        helper.assertTrue(troops.size() == 3, troops.size() + " soldats au lieu de 3 : " + state(owner));
+        helper.assertTrue(troops.stream().filter(t -> t.getClass() == ArenaSoldier.class).count() == 2, "pas 2 légionnaires");
+        helper.assertTrue(troops.stream().filter(t -> t.getClass() == ArenaArcher.class).count() == 1, "pas 1 archère");
+        for (final ArenaSoldier troop : troops)
+        {
+            helper.assertTrue(troop.getOwner() == owner, "propriétaire faux");
+            helper.assertTrue(troop.getTeam() == null && helper.getLevel().getScoreboard().getPlayersTeam(troop.getScoreboardName()) == null,
+              "un soldat est dans une équipe de tableau des scores");
+            helper.assertTrue(troop.isAlliedTo(owner) && troop.isAlliedTo(ally), "le propriétaire ou sa colonie n'est pas allié");
+            helper.assertFalse(troop.isAlliedTo(enemy), "l'ennemi est allié");
+            helper.assertFalse(ArenaReinforcements.isEnemy(troop, owner), "le propriétaire est une cible");
+            helper.assertFalse(ArenaReinforcements.isEnemy(troop, ally), "un allié est une cible");
+            helper.assertTrue(ArenaReinforcements.isEnemy(troop, enemy), "l'ennemi n'est pas une cible");
+        }
+    }
+
+    /** Their blows on the enemy land, none on their side; then the players leave. */
+    private static void strikes(final GameTestHelper helper, final ServerPlayer owner, final ServerPlayer ally, final ServerPlayer enemy)
+    {
         // A joined player is spawn-invulnerable for a while that only runs down while their chunk ticks: tried each tick until
         // the enemy can be hurt at all, each refusal checked against a control blow that does land
-        helper.runAfterDelay(LANDED, () -> poll(helper, POLL_TICKS, () -> {
+        poll(helper, POLL_TICKS, () -> {
             final List<ArenaSoldier> troops = ArenaReinforcements.troopsOf(owner.getUUID());
             final ArenaSoldier soldier = troops.stream().filter(t -> t.getClass() == ArenaSoldier.class).findFirst().orElseThrow();
             final ArenaSoldier archer = troops.stream().filter(t -> t instanceof ArenaArcher).findFirst().orElseThrow();
@@ -238,7 +252,7 @@ public final class ArenaReinforcementTests
             helper.assertTrue(soldier.getHealth() < soldier.getMaxHealth(), "témoin : l'ennemi ne blesse pas un soldat");
             done(owner, ally, enemy);
             helper.assertTrue(ArenaReinforcements.troopsOf(owner.getUUID()).isEmpty(), "soldats restés après la sortie");
-        }, owner, ally, enemy));
+        }, owner, ally, enemy);
     }
 
     /** A kill by a soldier is the owner's, at the reduced rate. */
@@ -442,6 +456,21 @@ public final class ArenaReinforcementTests
         {
             return "?";
         }
+    }
+
+    /** Where the owner and their banners stand, when the soldiers are not there. */
+    private static String state(final ServerPlayer owner)
+    {
+        final StringBuilder text = new StringBuilder("tick ").append(owner.server.getTickCount()).append(", propriétaire en partie ")
+          .append(ArenaCamps.hasSession(owner)).append(" mort ").append(ArenaDeath.isDead(owner)).append(" monde ").append(owner.level().dimension().location())
+          .append(" en ").append(owner.blockPosition()).append(" retiré ").append(owner.isRemoved());
+        for (final ArenaBannerEntity banner : ArenaReinforcements.bannersOf(owner.getUUID()))
+        {
+            text.append(" ; bannière plantée au tick ").append(banner.plantedAt()).append(" posée ").append(banner.landed())
+              .append(" monde ").append(banner.level().dimension().location()).append(" en ").append(banner.blockPosition());
+        }
+        text.append(" ; entités de soldats : ").append(remaining(owner));
+        return text.toString();
     }
 
     private static List<Entity> remaining(final ServerPlayer owner)
