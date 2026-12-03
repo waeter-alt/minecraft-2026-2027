@@ -190,14 +190,14 @@ final class GrandEscalier implements CiteStructure
         final int s2 = surf2(z);
         final boolean slab = (s2 & 1) == 1;
         final int yb = slab ? (s2 - 1) / 2 : s2 / 2 - 1;
-        if ((x == 0 || x == W - 1) && !open(site, x, z))
+        if ((x == 0 || x == W - 1) && !passage(site, x, z))
         {
             // Parapet: one block above the tread, a balustrade on it
             final int top = (s2 + 1) / 2;
             support(site, p, x, z, top);
             p.set(x, top, z, (z % 6 == 0) ? Pen.TRIM.get() : Pen.STONE.get());
             p.rail(x, top + 1, z);
-            if (z % 12 == 0 && z > 0)
+            if (z % 12 == 0 && z > 0 && !open(site, x, z))
             {
                 p.lamp(x, top + 2, z);
             }
@@ -313,6 +313,16 @@ final class GrandEscalier implements CiteStructure
     private static boolean open(final Site site, final int x, final int z)
     {
         return MaskedCanvas.reserved(site, x, z);
+    }
+
+    /**
+     * Whether the parapet opens here: a path of the plan crosses it and the ground beyond is at most a step from the landing.
+     * Where a path is drawn to a lower ground (the town hall's alley, five blocks under landing B), the parapet stays: an
+     * opening there would be a fall, and the way down is the plan's to draw, not the stair's.
+     */
+    private static boolean passage(final Site site, final int x, final int z)
+    {
+        return open(site, x, z) && Math.abs(site.ground(x == 0 ? -1 : W, z) - treadTop(z)) <= 1;
     }
 
     /** The coping of a parapet at row z: one block above the tread, the balustrade stands on it. */
