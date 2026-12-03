@@ -32,6 +32,8 @@ Contexte : mod NeoForge custom (`mod/`) pour un serveur Minecraft communautaire 
 
 Tout ce qui sert à développer ou tester (mods installés, configs, options, mondes de test, outils) doit pouvoir être reconstruit **depuis un simple clone** par `./gradlew syncEnv`. Si une ressource n'existe que sur la machine de quelqu'un, c'est un bug à corriger dans la foulée, pas une surprise à découvrir plus tard. Détail technique : `mod/env.gradle` et le dossier `mod/env/`.
 
+Exception voulue : le pack de l'annonceuse de l'arène (`interregne/annonceuse/`) est privé, construit par `./gradlew annonceusePrivee` depuis `atelier/arenePVP/sorted/`, jamais commité ; tout marche sans lui, et `checkEnv` ne le signale pas.
+
 ### Mettre à jour mon environnement (séquence pour l'agent)
 
 À suivre dans l'ordre quand l'utilisateur demande de se mettre à jour / d'avoir le même environnement que Duncan, et après chaque `git pull` qui touche `mod/env/`, `launcher/pack/` ou `mod/build.gradle` :

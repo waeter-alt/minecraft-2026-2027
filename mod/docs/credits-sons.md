@@ -14,3 +14,24 @@ Les fichiers utilisés sont sous `mod/src/main/resources/assets/interregne/sound
 
 Seules les voix d'archère `hurt` et `shoot` ne sont pas CC0. Si la licence pose problème, les remplacer par des
 sons CC0 (ou retirer `archer.hurt` / `archer.shoot` de `sounds.json`).
+
+## Arène (mode PvP)
+
+Les événements `interregne:arene.*` sont en tête de `sounds.json` (foule, socles, cristal, Hâte, Bond, Rage, Bouclier,
+batte, renforts, largage). **Aujourd'hui, tous pointent vers des sons de Minecraft** (`"type": "event"`) : aucun fichier
+n'a encore été téléchargé. Les sons de foule, de batte et le « HOME RUN » viendront de banques libres (OpenGameArt,
+freesound), mais chaque téléchargement attend l'accord de Duncan sur la liste (titre, lien, taille).
+
+Pour remplacer un son : déposer le `.ogg` (mono) dans `mod/src/main/resources/assets/interregne/sounds/arene/`,
+remplacer l'entrée `"name": "minecraft:…", "type": "event"` par `"name": "interregne:arene/<fichier sans .ogg>"`, et
+ajouter ici une ligne au tableau. Aucun code à changer.
+
+| Usage | Source | Auteur | Licence |
+|---|---|---|---|
+| *(aucun fichier pour l'instant : sons de Minecraft en attendant)* | | | |
+
+## Annonceuse de l'arène (privée, jamais dans le dépôt)
+
+Les voix de l'annonceuse viennent des enregistrements de Duncan (`atelier/arenePVP/sorted/`, ignoré par git). Elles ne
+sont ni commitées ni distribuées : `./gradlew annonceusePrivee` en fait un pack de ressources local
+(`interregne/annonceuse/` du client de dev et de l'instance du launcher où l'on joue). Tout marche sans ce pack.

@@ -68,6 +68,22 @@ class ZoneTrackerTest
     }
 
     @Test
+    void theArenaBeatsTheCityAndTheColony()
+    {
+        assertEquals(MusicSource.ARENE, tracker.update(CITY, OVERWORLD, 0, 0, true, true, true, true, true), "in an arena: its pool, whatever the zone");
+        assertEquals(MusicSource.ARENE, tracker.update(null, "interregne:arene_portes", 0, 0, false, false, false, true, true));
+        assertTrue(tracker.silencesVanilla(), "the arena's music holds Minecraft's back");
+        assertEquals(MusicSource.CITY, tracker.update(CITY, OVERWORLD, 0, 0, true, true, true, false, true), "out of the arena: the usual order");
+    }
+
+    @Test
+    void anEmptyArenaPoolNeverWins()
+    {
+        assertEquals(MusicSource.CITY, tracker.update(CITY, OVERWORLD, 0, 0, true, true, true, true, false), "no arena track yet: the next source plays");
+        assertEquals(MusicSource.SURVIVAL, tracker.update(null, "interregne:arene_portes", 0, 0, false, false, false, true, false), "nothing at all: Minecraft's music");
+    }
+
+    @Test
     void minecraftsMusicWaitsAfterAZoneLetGo()
     {
         assertFalse(tracker.silencesVanilla());

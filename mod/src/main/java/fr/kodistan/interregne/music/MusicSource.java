@@ -6,6 +6,10 @@ package fr.kodistan.interregne.music;
 public enum MusicSource
 {
     /**
+     * Inside a PvP arena: its own pool, over everything else.
+     */
+    ARENE("Arène"),
+    /**
      * The imperial city: one theme, looped, over everything else.
      */
     CITY("Cité impériale"),

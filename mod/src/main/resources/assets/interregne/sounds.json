@@ -1,4 +1,204 @@
 {
+  "arene.foule.kill": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.firework_rocket.blast_far",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.foule.grand": {
+    "sounds": [
+      {
+        "name": "minecraft:ui.toast.challenge_complete",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.socle.courant": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.item.pickup",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.socle.rare": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.experience_orb.pickup",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.socle.epique": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.player.levelup",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.socle.legendaire": {
+    "sounds": [
+      {
+        "name": "minecraft:ui.toast.challenge_complete",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.socle.dore": {
+    "sounds": [
+      {
+        "name": "minecraft:block.beacon.activate",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.cristal": {
+    "sounds": [
+      {
+        "name": "minecraft:block.amethyst_block.chime",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.hate": {
+    "sounds": [
+      {
+        "name": "minecraft:block.beacon.power_select",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.bond": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.goat.long_jump",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.rage.debut": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.ravager.roar",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.rage.pas": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.ravager.step",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.rage.pop": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.puffer_fish.blow_out",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.bouclier.absorbe": {
+    "sounds": [
+      {
+        "name": "minecraft:item.shield.block",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.bouclier.brise": {
+    "sounds": [
+      {
+        "name": "minecraft:item.shield.break",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.batte.charge": {
+    "sounds": [
+      {
+        "name": "minecraft:item.crossbow.loading_middle",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.batte.tictac": {
+    "sounds": [
+      {
+        "name": "minecraft:block.note_block.hat",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.batte.impact": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.player.attack.knockback",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.batte.homerun": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.firework_rocket.large_blast",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.renforts.plante": {
+    "sounds": [
+      {
+        "name": "minecraft:block.wood.place",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.renforts.atterrit": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.generic.big_fall",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.renforts.fumee": {
+    "sounds": [
+      {
+        "name": "minecraft:block.fire.extinguish",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.largage.annonce": {
+    "sounds": [
+      {
+        "name": "minecraft:block.bell.use",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.largage.descente": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.phantom.flap",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.largage.ouvre": {
+    "sounds": [
+      {
+        "name": "minecraft:block.chest.open",
+        "type": "event"
+      }
+    ]
+  },
   "legionnaire.hurt": {
     "subtitle": "subtitles.interregne.legionnaire.hurt",
     "sounds": [

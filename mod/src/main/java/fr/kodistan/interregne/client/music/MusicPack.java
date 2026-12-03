@@ -40,25 +40,34 @@ public final class MusicPack
     @SubscribeEvent
     public static void onAddPacks(final AddPackFindersEvent event)
     {
+        folderPack(event, FOLDER, "interregne_musiques", "Interrègne : musiques");
+    }
+
+    /**
+     * Switches on, at the top, the client resource pack sitting in {@code <dossier du jeu>/<folder>}, if it has a
+     * {@code pack.mcmeta}. Nothing otherwise. Shared with the announcer's private pack.
+     */
+    public static void folderPack(final AddPackFindersEvent event, final String folder, final String id, final String label)
+    {
         if (event.getPackType() != PackType.CLIENT_RESOURCES)
         {
             return;
         }
-        final Path folder = FMLPaths.GAMEDIR.get().resolve(FOLDER);
-        if (!Files.isRegularFile(folder.resolve("pack.mcmeta")))
+        final Path dir = FMLPaths.GAMEDIR.get().resolve(folder);
+        if (!Files.isRegularFile(dir.resolve("pack.mcmeta")))
         {
             return;
         }
-        final PackLocationInfo info = new PackLocationInfo("interregne_musiques", Component.literal("Interrègne : musiques"), PackSource.BUILT_IN, Optional.empty());
-        final Pack pack = Pack.readMetaAndCreate(info, new PathPackResources.PathResourcesSupplier(folder), PackType.CLIENT_RESOURCES,
+        final PackLocationInfo info = new PackLocationInfo(id, Component.literal(label), PackSource.BUILT_IN, Optional.empty());
+        final Pack pack = Pack.readMetaAndCreate(info, new PathPackResources.PathResourcesSupplier(dir), PackType.CLIENT_RESOURCES,
           new PackSelectionConfig(true, Pack.Position.TOP, false));
         if (pack == null)
         {
-            InterregneMod.LOGGER.warn("Pack de musiques ignoré : {}/pack.mcmeta est illisible", folder);
+            InterregneMod.LOGGER.warn("Pack « {} » ignoré : {}/pack.mcmeta est illisible", label, dir);
             return;
         }
         event.addRepositorySource(consumer -> consumer.accept(pack));
-        InterregneMod.LOGGER.info("Pack de musiques actif : {}", folder);
+        InterregneMod.LOGGER.info("Pack « {} » actif : {}", label, dir);
     }
 
     @SubscribeEvent
