@@ -1,0 +1,304 @@
+"""Tests du contrôleur du plan logique (conception §4.4) : chaque défaut fabriqué sur un mini-plan doit être trouvé,
+puis disparaître une fois corrigé.
+
+python -m unittest discover -s mod/tools/cite_imperiale -p "test_*.py"
+"""
+import copy
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import check_plan_logique as cpl  # noqa: E402
+
+
+def base_plan():
+    """Une enceinte large, un fleuve loin au sud, aucune rue."""
+    return {
+        "fleuve": {"y": 62, "largeur": 10, "points": [[-400, 380], [400, 380]]},
+        "enceinte": {"hexagone": [[-300, -300], [300, -300], [300, 300], [-300, 300]], "tours": [], "murs_interieurs": []},
+        "eau": [],
+        "routes": [],
+        "elements": [],
+    }
+
+
+def base_circ():
+    return {"hub": [[-200, -200], [200, -200], [200, 200], [-200, 200]], "chemins": [], "places": [], "ponts": [],
+            "degages": [], "traversables": [], "batiments": {}, "hors_centre": [],
+            "eaux": {"variantes": {"rigole": [], "suppression": [], "actuel": []}, "defaut": "rigole"},
+            "ne_pas_toucher": {"ids": [], "cles": ["fleuve", "enceinte"]}}
+
+
+def sources(plan=None, circ=None):
+    return {"plan": plan or base_plan(), "annexes": [], "circulation": circ if circ is not None else base_circ()}
+
+
+def chemin(cid, line, largeur=4, rang=2, **k):
+    d = {"id": cid, "rang": rang, "line": line, "largeur": largeur}
+    d.update(k)
+    return d
+
+
+def bat(name, rect, **k):
+    d = {"name": name, "kind": "batiment", "y": 70, "rect": rect}
+    d.update(k)
+    return d
+
+
+def ids(rep, ctrl):
+    return {d.id for d in rep.ctrl(ctrl)}
+
+
+class Geometrie(unittest.TestCase):
+    def test_arc_quatre_points(self):
+        # Place du Croissant : centre (0, -140), rayons 115-150, angles 55-125.
+        arc = cpl.Shape("arc", [0, -140, 115, 150, 55, 125])
+        self.assertTrue(arc.contains(0, -10))     # r 130, angle 90
+        self.assertFalse(arc.contains(0, -40))    # r 100 : sous le rayon intérieur
+        self.assertFalse(arc.contains(130, -140))  # angle 0 : hors du secteur
+        self.assertTrue(arc.contains(120 * 0.5, -140 + 120 * 0.866))  # r 120, angle 60
+
+    def test_rect_au_bloc(self):
+        self.assertEqual(len(cpl.Shape("rect", [0, 0, 3, 2]).cells()), 6)
+
+    def test_slug(self):
+        self.assertEqual(cpl.slug("Banque impériale"), "banque_imperiale")
+        self.assertEqual(cpl.slug("Porte principale et barbacane-pont"), "porte_principale_et_barbacane_pont")
+
+
+class Controles(unittest.TestCase):
+    def run_plan(self, plan, circ, variante="rigole"):
+        return cpl.run(sources(plan, circ), variante=variante)
+
+    # 1
+    def test_chemins_disjoints(self):
+        c = base_circ()
+        c["chemins"] = [chemin("a", [[0, 0], [20, 0]], fin="coin:x"), chemin("b", [[0, 30], [20, 30]], fin="coin:x")]
+        self.assertTrue(self.run_plan(base_plan(), c).ctrl(1))
+        c["chemins"].append(chemin("c", [[10, 0], [10, 30]]))
+        self.assertFalse(self.run_plan(base_plan(), c).ctrl(1))
+
+    # 2
+    def test_impasse_sans_fin(self):
+        p = base_plan()
+        c = base_circ()
+        c["places"] = [{"id": "pl", "rect": [-10, -10, 10, 10]}]
+        c["chemins"] = [chemin("a", [[0, 0], [40, 0]])]
+        r = self.run_plan(p, c)
+        self.assertIn("a", ids(r, 2))
+        p["elements"].append({"id": "x", "name": "Puits", "kind": "decor", "y": 70, "rect": [40, -3, 46, 3]})
+        c["chemins"][0]["fin"] = "coin:x"
+        self.assertNotIn("a", ids(self.run_plan(p, c), 2))
+
+    def test_fin_qui_ne_justifie_rien(self):
+        p = base_plan()
+        p["elements"].append({"id": "x", "name": "Puits", "kind": "decor", "y": 70, "rect": [80, 80, 86, 86]})
+        c = base_circ()
+        c["places"] = [{"id": "pl", "rect": [-10, -10, 10, 10]}]
+        c["chemins"] = [chemin("a", [[0, 0], [40, 0]], fin="coin:x")]
+        self.assertIn("a", ids(self.run_plan(p, c), 2))
+
+    # 3
+    def test_canal_sans_puis_avec_pont(self):
+        p = base_plan()
+        p["eau"].append({"name": "Canal", "line": [[20, -50], [20, 50]], "largeur": 3})
+        c = base_circ()
+        c["places"] = [{"id": "pl", "rect": [-10, -10, 0, 10]}, {"id": "pl2", "rect": [40, -10, 50, 10]}]
+        c["chemins"] = [chemin("a", [[0, 0], [40, 0]])]
+        self.assertIn("a", ids(self.run_plan(p, c), 3))
+        c["ponts"] = [{"id": "pont", "line": [[14, 0], [26, 0]], "largeur": 6}]
+        self.assertNotIn("a", ids(self.run_plan(p, c), 3))
+
+    def test_bassin_circulaire(self):
+        p = base_plan()
+        p["eau"].append({"name": "Bassin", "circle": [20, 0, 5]})
+        c = base_circ()
+        c["places"] = [{"id": "pl", "rect": [-10, -10, 0, 10]}, {"id": "pl2", "rect": [40, -10, 50, 10]}]
+        c["chemins"] = [chemin("a", [[0, 0], [40, 0]])]
+        self.assertIn("a", ids(self.run_plan(p, c), 3))
+
+    # 4
+    def mini_rue(self):
+        """Une rue est-ouest en z = 0 (cases z -2..1) et une boutique au nord, façade sud sur la rue."""
+        p = base_plan()
+        p["elements"].append(bat("Boutique", [0, -20, 10, -10]))
+        c = base_circ()
+        c["chemins"] = [chemin("rue", [[-30, 0], [40, 0]], largeur=4, fin="coin:x")]
+        c["batiments"] = {"boutique": {"categorie": "boutique", "porte": [5, -10], "facade": "sud", "regarde": "rue"}}
+        return p, c
+
+    def test_porte_a_cinq_blocs(self):
+        # Rue de largeur 4 en z = 0 : cases z -2..1, bord nord en z = -2.
+        p, c = self.mini_rue()
+        p["elements"][0]["rect"] = [0, -20, 10, -7]
+        c["batiments"]["boutique"]["porte"] = [5, -7]
+        self.assertIn("boutique", ids(self.run_plan(p, c), 4))
+        p["elements"][0]["rect"] = [0, -20, 10, -3]
+        c["batiments"]["boutique"]["porte"] = [5, -3]
+        self.assertNotIn("boutique", ids(self.run_plan(p, c), 4))
+
+    def test_porte_decentree(self):
+        p, c = self.mini_rue()
+        p["elements"][0]["rect"] = [0, -20, 10, -2]
+        c["batiments"]["boutique"]["porte"] = [1, -2]
+        self.assertIn("boutique", ids(self.run_plan(p, c), 4))
+        c["batiments"]["boutique"]["porte_decentree"] = "vitrine au centre"
+        self.assertNotIn("boutique", ids(self.run_plan(p, c), 4))
+
+    def test_porte_hors_du_bord(self):
+        p, c = self.mini_rue()
+        c["batiments"]["boutique"]["porte"] = [5, -15]
+        self.assertIn("boutique", ids(self.run_plan(p, c), 4))
+
+    # 5
+    def test_facade_vers_un_mur(self):
+        p, c = self.mini_rue()
+        p["elements"][0]["rect"] = [0, -20, 10, -2]
+        c["batiments"]["boutique"].update({"porte": [5, -20], "facade": "nord"})
+        self.assertIn("boutique", ids(self.run_plan(p, c), 5))
+        c["batiments"]["boutique"].update({"porte": [5, -2], "facade": "sud"})
+        self.assertNotIn("boutique", ids(self.run_plan(p, c), 5))
+
+    def test_facade_vers_sa_propre_allee_arriere(self):
+        p, c = self.mini_rue()
+        p["elements"][0]["rect"] = [0, -20, 10, -4]
+        c["batiments"]["boutique"].update({"porte": [5, -20], "facade": "nord", "regarde": "allee"})
+        c["chemins"].append(chemin("allee", [[5, -21], [5, -30], [-25, -30], [-25, 0]], largeur=3, rang=3, fin="entree:boutique"))
+        r = self.run_plan(p, c)
+        self.assertIn("boutique", ids(r, 5))
+
+    def test_batiment_dans_l_arc_vers_la_place(self):
+        p = base_plan()
+        p["elements"].append(bat("Echoppe", [-5, -37, 5, -26]))
+        c = base_circ()
+        c["places"] = [{"id": "croissant", "arc": [0, -140, 115, 150, 55, 125]}]
+        c["batiments"] = {"echoppe": {"categorie": "boutique", "porte": [0, -26], "facade": "sud", "regarde": "croissant"}}
+        r = self.run_plan(p, c)
+        self.assertNotIn("echoppe", ids(r, 4))
+        self.assertNotIn("echoppe", ids(r, 5))
+
+    # 6
+    def test_kiosque_sur_chemin(self):
+        p, c = self.mini_rue()
+        p["elements"].append({"id": "kiosque", "name": "Kiosque", "kind": "decor", "y": 70, "rect": [20, -2, 26, 4]})
+        self.assertIn("kiosque", ids(self.run_plan(p, c), 6))
+        p["elements"][-1]["rect"] = [20, 5, 26, 11]
+        self.assertNotIn("kiosque", ids(self.run_plan(p, c), 6))
+
+    def test_allee_qui_entre_dans_sa_porte(self):
+        p, c = self.mini_rue()
+        p["elements"][0]["rect"] = [0, -20, 10, -8]
+        c["batiments"]["boutique"]["porte"] = [5, -8]
+        c["chemins"].append(chemin("allee", [[5, -1], [5, -8]], largeur=3, rang=3, fin="entree:boutique"))
+        r = self.run_plan(p, c)
+        self.assertNotIn("boutique", ids(r, 6) | ids(r, 9))
+        self.assertNotIn("allee", ids(r, 2))
+
+    # 7
+    def test_deplace_sur_le_palais(self):
+        p = base_plan()
+        p["elements"].append(bat("Palais impérial", [-50, -250, 50, -190]))
+        c = base_circ()
+        c["batiments"] = {"palais_imperial": {"categorie": "service", "deplace": {"rect": [0, 0, 10, 10]}}}
+        self.assertIn("palais_imperial", ids(self.run_plan(p, c), 7))
+
+    def test_chemin_sur_le_fleuve_a_valider(self):
+        c = base_circ()
+        c["chemins"] = [chemin("gue", [[0, 370], [0, 390]], largeur=4, fin="coin:x")]
+        r = self.run_plan(base_plan(), c)
+        self.assertIn("gue", {d.id for d in r.a_valider})
+        self.assertFalse(r.ctrl(7))
+
+    # 8
+    def test_centre_a_cinquante_pour_cent(self):
+        p = base_plan()
+        p["elements"] += [bat("A", [0, 0, 5, 5]), bat("B", [20, 0, 25, 5])]
+        c = base_circ()
+        c["batiments"] = {"a": {"categorie": "boutique"}, "b": {"categorie": "maison"}}
+        r = self.run_plan(p, c)
+        self.assertIn("hub", ids(r, 8))
+        self.assertAlmostEqual(r.centre["pourcentage"], 0.5)
+        c["batiments"]["b"]["categorie"] = "service"
+        self.assertNotIn("hub", ids(self.run_plan(p, c), 8))
+
+    def test_batiment_du_hub_absent(self):
+        p = base_plan()
+        p["elements"] += [bat("A", [0, 0, 5, 5])]
+        self.assertIn("a", ids(self.run_plan(p, base_circ()), 8))
+
+    def test_decor_refuse_pour_un_batiment(self):
+        p = base_plan()
+        p["elements"] += [bat("A", [0, 0, 5, 5])]
+        c = base_circ()
+        c["batiments"] = {"a": {"categorie": "decor", "pourquoi": "joli"}}
+        self.assertIn("a", ids(self.run_plan(p, c), 8))
+
+    # 9
+    def test_recouvrement_apres_deplacement(self):
+        p = base_plan()
+        p["elements"] += [bat("A", [0, 0, 5, 5]), bat("B", [20, 0, 25, 5])]
+        c = base_circ()
+        c["batiments"] = {"a": {"categorie": "boutique"}, "b": {"categorie": "boutique", "deplace": {"rect": [3, 3, 8, 8]}}}
+        self.assertTrue(self.run_plan(p, c).ctrl(9))
+
+    # eaux
+    def test_variante_qui_supprime_un_canal(self):
+        p = base_plan()
+        p["eau"].append({"name": "Canal sud", "line": [[0, 0], [0, 60]], "largeur": 3})
+        c = base_circ()
+        c["places"] = [{"id": "pl", "rect": [-10, -10, 10, 0]}]
+        c["chemins"] = [chemin("axe", [[0, 0], [0, 60]], largeur=8, rang=1, fin="coin:x")]
+        c["eaux"]["variantes"] = {"suppression": [{"supprime": "Canal sud"}], "actuel": []}
+        self.assertNotIn("axe", ids(self.run_plan(p, c, "suppression"), 3))
+        self.assertIn("axe", ids(self.run_plan(p, c, "actuel"), 3))
+        c["eaux"]["variantes"]["suppression"] = [{"supprime": "Canal Sud"}]
+        self.assertTrue(self.run_plan(p, c, "suppression").ctrl(0))
+
+    def test_temoin_actuel(self):
+        p = base_plan()
+        p["eau"].append({"name": "Canal sud", "line": [[0, 0], [0, 60]], "largeur": 3})
+        c = base_circ()
+        c["chemins"] = [chemin("axe", [[0, 0], [0, 60]], largeur=8, rang=1)]
+        c["eaux"]["variantes"] = {"rigole": [{"remplace": "Canal sud", "line": [[8, 0], [8, 60]], "largeur": 1}], "actuel": []}
+        reports, _ = cpl.run_variantes(sources(p, c))
+        actuel = [r for r in reports if r.title.endswith("actuel")][0]
+        self.assertTrue(any("échoue bien" in s for s in actuel.infos))
+
+    # --avant
+    def test_avant_porte_deduite(self):
+        p = base_plan()
+        p["routes"].append({"name": "Rue", "line": [[30, -40], [30, 40]], "largeur": 6})
+        p["elements"].append(bat("Tour", [0, -5, 20, 5]))
+        r = cpl.run(sources(p, None), avant=True)
+        m = cpl.Model(sources(p, None), True, None, cpl.Report("t"))
+        self.assertEqual(m.portes["tour"]["facade"], "est")
+        self.assertEqual(m.portes["tour"]["porte"], (20.0, 0.0))
+        self.assertIn("tour", ids(r, 4))  # porte en x 20, rue à partir de x 27
+
+
+RES = cpl.RES
+
+
+@unittest.skipUnless((RES / "plan.json").exists(), "plan.json absent")
+class PlanReel(unittest.TestCase):
+    def test_avant_trouve_les_defauts_connus(self):
+        r = cpl.run(cpl.load_sources(), avant=True)
+        self.assertFalse(r.ok)
+        isoles = " ".join(d.msg for d in r.ctrl(1))
+        self.assertIn("rue_diagonale_so", isoles)
+        self.assertIn("rue_diagonale_se", isoles)
+        self.assertIn("avenue", ids(r, 1))
+        self.assertIn("grand_rue_sud", ids(r, 3))
+        self.assertIn("tour_du_mage", ids(r, 4))
+
+    @unittest.skipUnless((RES / cpl.CIRCULATION).exists(), "plan-circulation.json pas encore écrit")
+    def test_hub_contient_le_centre(self):
+        hub = cpl.load_sources()["circulation"]["hub"]
+        for x, z in [(78.5, 12.5), (44.5, 27), (-45.5, 27), (-78.5, 12.5), (48.5, 76), (0, 0)]:
+            self.assertTrue(cpl.inside_poly(hub, x, z), f"({x}, {z}) hors du hub")
+
+
+if __name__ == "__main__":
+    unittest.main()
