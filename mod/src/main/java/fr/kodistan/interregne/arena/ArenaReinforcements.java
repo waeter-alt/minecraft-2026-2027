@@ -110,6 +110,7 @@ public final class ArenaReinforcements
             if (troop.isRemoved())
             {
                 TROOPS.remove(troop);
+                InterregneMod.LOGGER.info("Arène : un soldat de renfort est retiré ({})", troop.getRemovalReason());
             }
             else if (now >= troop.vanishAt())
             {
@@ -118,6 +119,7 @@ public final class ArenaReinforcements
             }
             else if (owner(troop) == null)
             {
+                InterregneMod.LOGGER.info("Arène : soldats de renfort renvoyés, leur propriétaire {} n'est plus en partie", troop.getOwnerUUID());
                 vanish(troop);
             }
         }
@@ -138,6 +140,8 @@ public final class ArenaReinforcements
         final ServerPlayer owner = ownerId == null ? null : server.getPlayerList().getPlayer(ownerId);
         if (owner == null || !inGame(owner, banner.level()))
         {
+            InterregneMod.LOGGER.warn("Arène : bannière de renforts sans soldats, propriétaire {} {}", ownerId,
+              owner == null ? "hors ligne" : ArenaCamps.hasSession(owner) ? "dans un autre monde" : "sans partie");
             return;
         }
         final ServerLevel level = (ServerLevel) banner.level();
@@ -161,6 +165,10 @@ public final class ArenaReinforcements
             if (level.addFreshEntity(troop))
             {
                 TROOPS.add(troop);
+            }
+            else
+            {
+                InterregneMod.LOGGER.warn("Arène : un soldat de renfort refusé par le monde en {}", troop.blockPosition());
             }
         }
         level.sendParticles(ParticleTypes.CLOUD, banner.getX(), banner.getY() + 0.3, banner.getZ(), 60, 2.0, 0.4, 2.0, 0.05);
