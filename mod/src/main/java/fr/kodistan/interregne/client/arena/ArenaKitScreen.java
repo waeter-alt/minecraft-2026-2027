@@ -17,6 +17,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -37,7 +38,6 @@ public final class ArenaKitScreen extends ParchmentScreen
 {
     private static final int GAP = 4;
     private static final int MIN_CARD = 112;
-    private static final int CARD_H = 61;
     private static final int ITEM = 17;
     private static final int STAR = 9;
 
@@ -45,6 +45,9 @@ public final class ArenaKitScreen extends ParchmentScreen
     private long receivedAt;
     private final boolean demo;
     private final ScrollGrid grid = new ScrollGrid(3, GAP);
+    // Laid out each frame: the compact card (no class icon, tighter margins) when the full one would hide a row
+    private boolean compact;
+    private int cardH;
 
     ArenaKitScreen(final ArenaKitsPayload state, final long receivedAt, @Nullable final Screen parent, final boolean demo)
     {
@@ -108,9 +111,65 @@ public final class ArenaKitScreen extends ParchmentScreen
     private void layoutGrid()
     {
         final int width = w - 16 - 4;
-        grid.setColumns(Mth.clamp((width + GAP) / (MIN_CARD + GAP), 1, 4));
-        grid.layout(x0 + 8, y0 + HEADER + 4 + statusLines() * 11 + 2, width, y0 + h - 6, CARD_H);
+        final int columns = Mth.clamp((width + GAP) / (MIN_CARD + GAP), 1, 4);
+        grid.setColumns(columns);
+        final int top = y0 + HEADER + 4 + statusLines() * 11 + 2;
+        final int bottom = y0 + h - 6;
+        final int cardW = (width - (columns - 1) * GAP) / columns;
+        final int rows = (state.kits().size() + columns - 1) / columns;
+        compact = false;
+        cardH = tallestCard(cardW);
+        if (rows * (cardH + GAP) - GAP > bottom - top)
+        {
+            compact = true;
+            cardH = tallestCard(cardW);
+        }
+        grid.layout(x0 + 8, top, width, bottom, cardH);
         grid.clamp(state.kits().size());
+    }
+
+    private int nameWidth(final int cardW)
+    {
+        return compact ? cardW - 8 : cardW - 26;
+    }
+
+    /** The kit's name wrapped on as many lines as it needs: never cut. */
+    private List<FormattedCharSequence> nameLines(final String name, final int cardW)
+    {
+        return font.split(Component.literal(name), Math.max(20, nameWidth(cardW)));
+    }
+
+    /** Where the row of items starts, from the card's top: under the icon, or under a name taller than it. */
+    private int itemsTop(final int lines)
+    {
+        return compact ? 3 + lines * 9 + 1 : 4 + Math.max(18, lines * 9);
+    }
+
+    private int buttonTop(final int lines)
+    {
+        return itemsTop(lines) + ITEM;
+    }
+
+    private int pad()
+    {
+        return compact ? 3 : 4;
+    }
+
+    // A compact card's button is lower, so that three rows still fit at 854x480 with a two-line name
+    private int buttonH()
+    {
+        return compact ? 14 : Ui.BUTTON_H;
+    }
+
+    // Every card at the height of the one with the longest name, so the grid stays a grid
+    private int tallestCard(final int cardW)
+    {
+        int lines = 1;
+        for (final ArenaKitsPayload.Kit kit : state.kits())
+        {
+            lines = Math.max(lines, nameLines(kit.name(), cardW).size());
+        }
+        return buttonTop(lines) + buttonH() + pad();
     }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -168,28 +227,29 @@ public final class ArenaKitScreen extends ParchmentScreen
     {
         final boolean equipped = kit.id().equals(state.current());
         final boolean owned = state.owned().contains(kit.id()) || kit.price() == 0;
-        final boolean hover = Ui.inside(mouseX, mouseY, x, y, width, CARD_H);
-        Ui.card(graphics, x, y, width, CARD_H, equipped, hover, false);
+        final boolean hover = Ui.inside(mouseX, mouseY, x, y, width, cardH);
+        Ui.card(graphics, x, y, width, cardH, equipped, hover, false);
 
-        graphics.renderItem(kit.icon(), x + 4, y + 4);
-        final String[] name = twoLines(kit.name(), width - 26);
-        if (name[1].isEmpty())
+        final List<FormattedCharSequence> name = nameLines(kit.name(), width);
+        final int nameX = compact ? x + 4 : x + 23;
+        int nameY = compact ? y + 3 : (name.size() == 1 ? y + 8 : y + 4);
+        if (!compact)
         {
-            graphics.drawString(font, name[0], x + 23, y + 8, Palette.INK, false);
+            graphics.renderItem(kit.icon(), x + 4, y + 4);
         }
-        else
+        for (final FormattedCharSequence line : name)
         {
-            graphics.drawString(font, name[0], x + 23, y + 4, Palette.INK, false);
-            graphics.drawString(font, name[1], x + 23, y + 13, Palette.INK, false);
+            graphics.drawString(font, line, nameX, nameY, Palette.INK, false);
+            nameY += 9;
         }
 
         Runnable tooltip = null;
         final int fits = Math.min(kit.items().size(), (width - 8 + 1) / ITEM);
+        final int iy = y + itemsTop(name.size());
         for (int i = 0; i < fits; i++)
         {
             final ItemStack stack = kit.items().get(i);
             final int ix = x + 4 + i * ITEM;
-            final int iy = y + 22;
             graphics.renderItem(stack, ix, iy);
             graphics.renderItemDecorations(font, stack, ix, iy);
             if (Ui.inside(mouseX, mouseY, ix, iy, 16, 16))
@@ -199,20 +259,20 @@ public final class ArenaKitScreen extends ParchmentScreen
         }
 
         final int bx = x + 4;
-        final int by = y + CARD_H - 4 - Ui.BUTTON_H;
+        final int by = y + cardH - pad() - buttonH();
         final int bw = width - 8;
         final String why = refusal(kit, equipped, owned);
-        final boolean overButton = Ui.inside(mouseX, mouseY, bx, by, bw, Ui.BUTTON_H);
+        final boolean overButton = Ui.inside(mouseX, mouseY, bx, by, bw, buttonH());
         if (equipped)
         {
-            Ui.button(graphics, font, bx, by, bw, Ui.BUTTON_H, fit(Component.translatable("interregne.arena.kits.equipped").getString(), bw - 6),
+            Ui.button(graphics, font, bx, by, bw, buttonH(), fit(Component.translatable("interregne.arena.kits.equipped").getString(), bw - 6),
               Ui.ButtonStyle.PRIMARY, false, overButton);
         }
         else if (owned)
         {
             // Already paid for this session (or free): the button says so, a click takes it without paying
             final String label = kit.price() == 0 ? "interregne.arena.kits.free" : "interregne.arena.kits.owned";
-            Ui.button(graphics, font, bx, by, bw, Ui.BUTTON_H, fit(Component.translatable(label).getString(), bw - 6),
+            Ui.button(graphics, font, bx, by, bw, buttonH(), fit(Component.translatable(label).getString(), bw - 6),
               Ui.ButtonStyle.PRIMARY, why == null, overButton);
         }
         else
@@ -224,27 +284,6 @@ public final class ArenaKitScreen extends ParchmentScreen
             tooltip = () -> graphics.renderTooltip(font, font.split(Component.literal(why), 200), mouseX, mouseY);
         }
         return tooltip;
-    }
-
-    /** The kit's name on one or two lines cut at a word, the second shortened with « … » when still too long. */
-    private String[] twoLines(final String text, final int max)
-    {
-        if (font.width(text) <= max)
-        {
-            return new String[] {text, ""};
-        }
-        final String[] words = text.split(" ");
-        String first = words[0];
-        int i = 1;
-        while (i < words.length && font.width(first + " " + words[i]) <= max)
-        {
-            first += " " + words[i++];
-        }
-        if (font.width(first) > max)
-        {
-            return new String[] {fit(text, max), ""};
-        }
-        return new String[] {first, fit(String.join(" ", java.util.Arrays.copyOfRange(words, i, words.length)), max)};
     }
 
     /** Why the card's button does nothing now, null when it can be pressed. */
@@ -280,7 +319,7 @@ public final class ArenaKitScreen extends ParchmentScreen
     {
         final boolean payable = state.balance() >= price;
         final String verb0 = Component.translatable("interregne.arena.kits.buy").getString();
-        Ui.button(graphics, font, x, y, width, Ui.BUTTON_H, "", Ui.ButtonStyle.PRIMARY, enabled, hover);
+        Ui.button(graphics, font, x, y, width, buttonH(), "", Ui.ButtonStyle.PRIMARY, enabled, hover);
         String verb = verb0;
         String figure = payable ? Wallet.format(price) : Wallet.format(state.balance()) + "/" + Wallet.format(price);
         while (bold(verb) + (verb.isEmpty() ? 0 : 6) + STAR + 2 + bold(figure) > width - 8)
@@ -300,13 +339,13 @@ public final class ArenaKitScreen extends ParchmentScreen
         }
         final int total = (verb.isEmpty() ? 0 : bold(verb) + 6) + STAR + 2 + bold(figure);
         int cx = x + (width - total) / 2;
-        final int textY = y + (Ui.BUTTON_H - 8) / 2;
+        final int textY = y + (buttonH() - 8) / 2;
         if (!verb.isEmpty())
         {
             graphics.drawString(font, Component.literal(verb).withStyle(ChatFormatting.BOLD), cx, textY, enabled ? Palette.GREEN_TEXT : Palette.MUTED, false);
             cx += bold(verb) + 6;
         }
-        Ui.influence(graphics, cx, y + (Ui.BUTTON_H - STAR) / 2, STAR);
+        Ui.influence(graphics, cx, y + (buttonH() - STAR) / 2, STAR);
         cx += STAR + 2;
         graphics.drawString(font, Component.literal(figure).withStyle(ChatFormatting.BOLD), cx, textY,
           payable ? (enabled ? Palette.GREEN_TEXT : Palette.INK) : Palette.RED, false);
@@ -332,10 +371,10 @@ public final class ArenaKitScreen extends ParchmentScreen
         }
         final ArenaKitsPayload.Kit kit = kits.get(index);
         final int bx = grid.x(index) + 4;
-        final int by = grid.y(index) + CARD_H - 4 - Ui.BUTTON_H;
+        final int by = grid.y(index) + cardH - pad() - buttonH();
         final boolean equipped = kit.id().equals(state.current());
         final boolean owned = state.owned().contains(kit.id()) || kit.price() == 0;
-        if (!Ui.inside(mouseX, mouseY, bx, by, grid.cardWidth() - 8, Ui.BUTTON_H) || refusal(kit, equipped, owned) != null)
+        if (!Ui.inside(mouseX, mouseY, bx, by, grid.cardWidth() - 8, buttonH()) || refusal(kit, equipped, owned) != null)
         {
             return true;
         }

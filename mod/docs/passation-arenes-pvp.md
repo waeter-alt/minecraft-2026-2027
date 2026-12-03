@@ -105,20 +105,19 @@ Le code est dans `mod/src/main/java/fr/kodistan/interregne/arena/` (serveur, log
 - **Fenêtre du guichet** : le clic sur le guichetier pendant la protection d'apparition ouvre une fenêtre de 15 s pour choisir (la protection ne dure que 3 s) ; la protection n'est pas prolongée.
 - **Kits RPG absents du serveur de GameTests** : les GameTests injectent des kits de test en objets vanilla ; les vrais kits ne se vérifient qu'en jeu.
 - **Guichetiers, socles et soldats non persistants**, reposés par `ensureFixtures` (à l'entrée d'un joueur puis toutes les 100 ticks) plutôt que de forcer le chargement des chunks.
-- Les modèles du guichetier, du socle, du cristal, de la bannière et du coffre sont **provisoires** (JSON simples ou modèle vanilla, textures à nous). Blockbench MCP ne répondait pas pendant le chantier ; les modèles définitifs sont au lot 7.
+- Les modèles du guichetier, du socle, du cristal, de la bannière, du coffre et de la batte sont **provisoires** (JSON simples ou modèle vanilla, textures à nous). Blockbench MCP ne répondait pas pendant le chantier ; les modèles définitifs sont au lot 7. La batte est un objet plat tenu comme un outil, texture 16×16 peinte par `mod/tools/gen_batte_texture.py`.
+- **Menu des kits** : un nom de kit passe sur autant de lignes qu'il faut, jamais coupé. Quand la grille complète cacherait une rangée, les cartes passent en compact (sans l'icône de classe, marges et bouton plus bas).
 
 ## 4. Ce qui reste, dans l'ordre
 
-1. **Corriger deux défauts trouvés par la vérification finale** (pas dans les fichiers que la vérification avait le droit de toucher) :
-   - **La batte n'a pas de modèle d'objet** : `assets/interregne/models/item/arena_bat.json` et sa texture manquent. Le client le dit au démarrage (`Unable to load model: 'interregne:item/arena_bat'`). En main et dans l'inventaire, elle s'affichera en cube violet et noir. À faire avant le test en jeu (modèle Blockbench, ou provisoire si Duncan l'accepte).
-   - **Menu des kits** : à `1553x1011@4`, le nom du kit de démonstration le plus long est coupé (« Élémentaliste des Abysses insond… », seule ligne `!` de UiShot). À `854x480@2`, la grille défilante n'occupe que les deux tiers du panneau et cache deux rangées de cartes alors que la place existe en dessous.
+1. ~~Corriger deux défauts trouvés par la vérification finale~~ : **corrigés** après la vérification. La batte a un rendu d'objet provisoire à nous (`models/item/arena_bat.json`, `textures/item/arena_bat.png`, cible UiShot `arene-batte-objet`) ; le menu des kits ne coupe plus aucun nom et montre ses trois rangées à `854x480@2` (cartes compactes). Voir 5.
 2. **Test humain à deux comptes** (section 11), puis décision de Duncan sur la PR.
 3. **Télécharger les sons libres** (foule, batte, « HOME RUN ») une fois la liste de `mod/docs/credits-sons.md`, section « Arène », validée par Duncan ; aujourd'hui ce sont des sons vanilla.
 4. Remarques mineures de relecture encore ouvertes : « HOME RUN ! » affiché petit dans la barre d'action au lieu d'un texte en grand (la clé `interregne.arena.announce.home_run` existe mais n'est pas utilisée) ; un socle qui devient doré perd son contenu normal ; un cristal ramassé par un kit de mêlée sans recharge en cours est consommé pour rien ; l'ancien coffre de largage disparaît dès l'annonce du suivant ; couleur de camp dans le fil et icône de la série à revoir en jeu ; les sons `arene.*` de `sounds.json` n'ont pas de champ `subtitle` (les sous-titres existent dans les fichiers de langue mais ne sont pas reliés).
 5. Après ce chantier (fiche) : retrouver l'enregistrement « penta kill » ; Duncan enregistre les voix d'entrée des arènes. Pour les brancher : déposer `atelier/arenePVP/sorted/penta/*.wav` ou `sorted/entree_<id>/*.wav`, puis `./gradlew annonceusePrivee`. Aucun code à changer.
 6. Lots 5 à 8.
 
-## 5. État des tests (vérification finale du 2026-12-03, HEAD `5c2e14fb` + docs)
+## 5. État des tests (vérification finale du 2026-12-03, repassée après la correction de la batte et du menu des kits)
 
 Toutes ces commandes ont été lancées depuis `mod/` du worktree, par le verrou machine, une à la fois.
 
@@ -127,12 +126,12 @@ Toutes ces commandes ont été lancées depuis `mod/` du worktree, par le verrou
 | `./gradlew build --console=plain -q` | réussi |
 | `./gradlew test` (JUnit) | 289 tests dans 42 classes, 0 échec, 0 erreur, 0 ignoré |
 | `./gradlew runGameTestServer` | **« All 151 required tests passed »** (dont 104 GameTests d'arène) |
-| UiShot, 18 cibles d'arène × 3 tailles (`1553x1011@4`, `1553x1011@2`, `854x480@2`) | 54 captures, **1 ligne `!`** (`cut "Abysses insond…"` sur `arene-guichet-pauvre` à `@4`, voir 4.1) ; images regardées une par une |
+| UiShot, 21 cibles d'arène × 3 tailles (`1553x1011@4`, `1553x1011@2`, `854x480@2`) | 63 captures, **`Layout problems: 0`**, aucune ligne `!` ; captures du menu des kits et de la batte regardées. Le journal du client ne contient plus `Unable to load model` pour un objet `interregne` |
 | `./gradlew checkEnv` | aucun `PROBLÈME` ; 3 lignes `AVERTISSEMENT` (voir ci-dessous) |
 | `./gradlew annonceusePrivee` (réel) | 28 phrases ; pack écrit dans `mod/run/client/interregne/annonceuse/` ; instances retenues : `C:\Interregne\PrismLauncher\…\Interregne` et `Y:\Games\Interregne\…\Interregne` ; `C:\Interregne\zip-build\PrismLauncher` **écarté** (pack public) ; aucun clip suivi par git |
 | Client UiShot avec le pack | journal : « Pack « Interrègne : annonceuse » actif » ; aucune erreur d'arène |
 
-Cibles UiShot : `arene-respawn`, `arene-respawn-chute`, `arene-respawn-nom-long`, `arene-hud`, `arene-hud-annonce`, `arene-hud-entree`, `arene-guichet`, `arene-guichet-pauvre`, `arene-guichet-reapparition`, `arene-hud-bonus`, `arene-socle`, `arene-hud-batte`, `arene-hud-batte-epaule`, `arene-hud-batte-rouge`, `arene-hud-annonce-largage`, `arene-coffre-largage`, `arene-renforts`, `arene-renforts-objet`. Pour les relancer : `screen=` avec ces noms dans `run/client/uishot/request.properties`, monde `SandboxV2` (mode d'emploi dans `outils-de-test.md`, section 3). Ce qu'on voit : HUD compact à la même taille qu'à l'échelle 2 (comme le HUD du mod), fil des kills sous les deux rangées d'effets, aucun chevauchement ; annonces et nom d'arène centrés et entiers ; cercle de la batte orange puis rouge, décalé sur le viseur en vue épaule ; soldats GeckoLib et bannière rendus ; coffre de largage à notre texture. Un compteur « Cascades: 0 » d'un autre mod apparaît en haut à gauche aux échelles 4 et `854x480@2` : il ne vient pas du HUD d'arène.
+Cibles UiShot : `arene-respawn`, `arene-respawn-chute`, `arene-respawn-nom-long`, `arene-hud`, `arene-hud-annonce`, `arene-hud-entree`, `arene-guichet`, `arene-guichet-pauvre`, `arene-guichet-reapparition`, `arene-hud-bonus`, `arene-socle`, `arene-hud-batte`, `arene-hud-batte-epaule`, `arene-hud-batte-rouge`, `arene-hud-annonce-largage`, `arene-coffre-largage`, `arene-renforts`, `arene-renforts-objet`, `arene-batte-objet`. Pour les relancer : `screen=` avec ces noms (`arene-respawn` produit aussi `-chute` et `-nom-long` : ne pas les demander à part, UiShot refuserait la liste) dans `run/client/uishot/request.properties`, monde `SandboxV2` (mode d'emploi dans `outils-de-test.md`, section 3). Ce qu'on voit : HUD compact à la même taille qu'à l'échelle 2 (comme le HUD du mod), fil des kills sous les deux rangées d'effets, aucun chevauchement ; annonces et nom d'arène centrés et entiers ; cercle de la batte orange puis rouge, décalé sur le viseur en vue épaule ; soldats GeckoLib et bannière rendus ; coffre de largage à notre texture ; menu des kits entier à toutes les tailles (nom long de démonstration sur deux lignes, trois rangées visibles à `854x480@2`) ; batte rendue dans l'inventaire et au sol (en main, la vue de face de la capture la montre par la tranche, comme toute arme tenue). Un compteur « Cascades: 0 » d'un autre mod apparaît en haut à gauche aux échelles 4 et `854x480@2` : il ne vient pas du HUD d'arène.
 
 **Avertissements de `checkEnv`, justifiés** : 67 configs modifiées par rapport à `env/config` et 18 fichiers de config locaux absents de `env/config` (mods RPG et FancyMenu qui réécrivent leurs fichiers au lancement du client de test). Aucun réglage d'arène n'est dans ces fichiers : rien à capturer pour ce chantier.
 
@@ -155,7 +154,7 @@ Cibles UiShot : `arene-respawn`, `arene-respawn-chute`, `arene-respawn-nom-long`
 - **Le chemin réel du paquet d'activité n'est pas couvert par GameTest** (voir 5). Cas connu et corrigé côté serveur : à la réapparition, la caméra remise en place par le jeu fait envoyer un paquet par le client ; le serveur ignore le paquet 40 ticks après une réapparition. **À vérifier en jeu** (section 11, test 3).
 - **Loup ou invocation Spell Engine** : un kill fait par eux est un kill normal de leur propriétaire (plein tarif). Seuls nos soldats de renfort paient le tarif réduit (réglé en T11).
 - **La musique de l'arène reste muette** tant que la branche locale `claude/musiques-morceaux-223591` (pool `arene`) n'est pas poussée et mergée. Elle n'est **pas** mergée dans `feature/mode-pvp`, exprès.
-- **La batte n'a pas de modèle d'objet** et le menu des kits a un nom coupé et une grille trop basse à petite taille : voir 4.1.
+- La batte et les autres objets d'arène n'ont qu'un **rendu provisoire** (lot 7 pour les modèles Blockbench).
 
 ## 7. Questions ouvertes pour Duncan
 
@@ -166,7 +165,7 @@ Cibles UiShot : `arene-respawn`, `arene-respawn-chute`, `arene-respawn-nom-long`
 ### Questions nouvelles, issues du chantier
 
 1. **Sons libres** : valider la liste de `credits-sons.md` (section « Arène ») avant téléchargement. La source du « HOME RUN » (pack de voix d'annonceur sportif) n'a pas été écoutée : sa licence et la présence de la phrase sont à confirmer.
-2. **Modèle de la batte** (absent aujourd'hui) et modèles provisoires du socle, du cristal, du coffre, de la bannière, du guichetier : relancer Blockbench pour des provisoires, ou accepter des JSON simples avec textures à nous jusqu'au lot 7 ?
+2. **Modèles provisoires** de la batte (objet plat 16×16, ajouté après la vérification), du socle, du cristal, du coffre, de la bannière, du guichetier : les garder jusqu'au lot 7, ou relancer Blockbench pour des provisoires ?
 3. **Prix des kits** : 30 (moyen) et 60 (élémentaliste) Influence, base gratuite. À valider.
 4. **Proportion du cristal des kits de mêlée** : petit = 25 % de la recharge restante, gros = 100 %. À valider en jeu.
 5. **Menu des kits pendant le compte à rebours de réapparition** (4 s, automatique) : aujourd'hui le compte continue. Faut-il le geler tant que le menu est ouvert (avec un plafond) ?
@@ -238,7 +237,7 @@ Préparation : les deux comptes dans les Portes (`/arene ouvrir portes`, puis `/
 9. **Guichet et kits** : clic droit sur le guichetier juste après la réapparition → menu des kits, prix dans le bouton ; achat avec assez d'Influence, refus sans assez ; le kit acheté revient gratuitement à chaque réapparition, et disparaît à la sortie ; changement depuis l'écran de réapparition (« Changer de kit ») ; vérifier que les vrais kits RPG (sorts, grimoire, runes) marchent, ce que les GameTests ne peuvent pas faire.
 10. **Socles et munitions** : ramasser en passant, rayon de couleur, anneau de retour ; munitions en bas à droite, rouges sous 20 % ; cristaux lâchés à la mort de l'autre ; cristal sur voleur ou guerrier : recharges raccourcies.
 11. **Bonus** : `/arene dev bonus rage` dans un couloir bas des Portes (taille plafonnée, pas d'étouffement, tremblement chez l'autre joueur), `bouclier` (absorbe puis se brise), `hate`, `bond`.
-12. **Batte** : `/arene dev donner batte` ; charge (vibre, brille), coup sur l'autre : arrêt sur image puis éjection ; cercle orange puis rouge autour du viseur, aussi en vue épaule ; batte cassée après un coup ou 30 s, l'objet d'avant revient. Attention : sans modèle d'objet (4.1), elle s'affiche en cube violet et noir.
+12. **Batte** : `/arene dev donner batte` ; charge (vibre, brille), coup sur l'autre : arrêt sur image puis éjection ; cercle orange puis rouge autour du viseur, aussi en vue épaule ; batte cassée après un coup ou 30 s, l'objet d'avant revient. Rendu provisoire : batte plate à notre texture.
 13. **Renforts** : `/arene dev donner banniere`, la planter : 3 soldats qui attaquent l'autre compte (s'il est d'une autre colonie), pas le propriétaire ; disparus après 30 s ; kill payé au tarif réduit (« +2 »).
 14. **Largage** : `/arene dev largage` : annonce LARGAGE, colonne de lumière, coffre qui descend ; ouverture 3 s de clic droit maintenu, interrompue si l'autre compte frappe ; contient la batte ou la bannière.
 15. **Socle doré** : `/arene dev socledore` : un socle devient doré et porte la batte ou la bannière.
@@ -273,7 +272,7 @@ Légende : **fait** (codé et prouvé par test ou capture) ; **écart** (fait au
 |---|---|---|
 | 4.1 Guichetier à nous, immobile, invulnérable, non persistant, posé et retiré | fait | `theClerksArePutBackAndTakenAwayAtTheClosing` (posé, reposé sans doublon, retiré) |
 | 4.1 Modèle provisoire, rendu séparé | fait | `VendorRenderer`, texture à nous ; modèle Blockbench au lot 7 |
-| 4.2 Grille de cartes, prix dans le bouton, vert/gris, « avoir/coût » en rouge | fait, écart mineur | UiShot `arene-guichet*` ; nom long coupé à `@4`, grille trop basse à `854x480@2` (4.1) |
+| 4.2 Grille de cartes, prix dans le bouton, vert/gris, « avoir/coût » en rouge | fait | UiShot `arene-guichet*`, zéro `!` ; cartes compactes à `854x480@2` |
 | 4.2 Kit donné à l'entrée et à la réapparition | fait | `aBoughtKitComesBackAfterADeathWithoutPayingAgain` |
 | 4.2 Changement depuis l'écran de réapparition | fait | `aRespawnChoiceWhileAliveIsRefused`, UiShot `arene-guichet-reapparition` |
 | 4.2 Changement au guichet seulement pendant la protection, délai 30 s | fait, écart voulu | fenêtre de 15 s ouverte par le clic pendant la protection (`theCounterWindowOutlivesTheProtectionAndTheCooldownHolds`) ; question 7.6 |
@@ -303,7 +302,7 @@ Légende : **fait** (codé et prouvé par test ou capture) ; **écart** (fait au
 | 5.5 Casse après un coup ou à 30 s | fait | `ArenaBatTests` (durée vérifiée) |
 | 5.5 Cercle du viseur, vue épaule | fait | UiShot `arene-hud-batte`, `-epaule`, `-rouge` |
 | 5.5 Son batte + foule + « HOME RUN » | écart | sons vanilla en attendant les sons libres ; « HOME RUN ! » petit, dans la barre d'action |
-| 5.5 Modèle de l'objet | **écart** | aucun modèle d'objet (4.1) |
+| 5.5 Modèle de l'objet | fait, provisoire | objet plat à texture à nous, UiShot `arene-batte-objet` ; Blockbench au lot 7 |
 | 5.6 Bannière objet → entité, 3 soldats (2 légionnaires, 1 archère) | fait | `threeSoldiersSpareTheOwnersColonyAndStrikeAnEnemy`, UiShot `arene-renforts` |
 | 5.6 Entités à nous, aucune classe MineColonies | fait | `noMineColoniesInTheSoldiersHierarchy` |
 | 5.6 `OwnableEntity` + `isAlliedTo`, aucune équipe | fait | même test |
@@ -324,7 +323,7 @@ Légende : **fait** (codé et prouvé par test ou capture) ; **écart** (fait au
 | 6.1 Bonus et Influence de la session en haut à gauche | fait | UiShot `arene-hud-bonus` |
 | 6.1 Cercle de la batte au viseur Shoulder Surfing | fait | UiShot `arene-hud-batte-epaule` |
 | 6.1 Réapparition : compte à rebours, mini-carte, « Changer de kit » | fait | UiShot `arene-respawn*` |
-| 6.1 Aucune troncature à aucune échelle | écart mineur | 1 ligne `!` dans le menu des kits (4.1) ; HUD : aucune |
+| 6.1 Aucune troncature à aucune échelle | fait | UiShot 63 captures, zéro `!` (menu des kits corrigé après la vérification) |
 | 6.2 `.gitignore`, pack privé, conversion ffmpeg, accents retirés | fait | exécution réelle de `annonceusePrivee` (5) ; aucun clip suivi |
 | 6.2 Le mod active le pack seul ; texte seul sans pack | fait | journal du client ; JUnit `AnnouncerKeysTest` |
 | 6.2 Instance du launcher trouvée seule, jamais le zip public | fait | `zip-build` écarté à l'exécution réelle |
@@ -362,7 +361,7 @@ Légende : **fait** (codé et prouvé par test ou capture) ; **écart** (fait au
 | GameTests batte (mise de côté, casse après un coup, à 30 s) | fait (`ArenaBatTests`, 7 tests) |
 | GameTests renforts (3 soldats, colonie épargnée, 30 s, tarif réduit, aucune équipe) | fait (`ArenaReinforcementTests`, 6 tests) |
 | GameTest largage interrompu par un coup | fait (`anEnemyBlowStopsTheOpeningButACancelledAllyBlowDoesNot`) |
-| UiShot des cibles de 6.1 aux 3 tailles, zéro `!` | **écart** : 54 captures, 1 `!` (menu des kits, nom long à `@4`) |
+| UiShot des cibles de 6.1 aux 3 tailles, zéro `!` | fait : 63 captures, `Layout problems: 0` |
 | En jeu à deux comptes | à faire (section 11) |
 | Blocs de commande sur le serveur dédié (`enable-command-block`) | à faire avec `runServer` |
 
@@ -383,7 +382,7 @@ Passage du 2026-12-03 (`run/gametest.log`, 69 lignes `ERROR`, toutes attendues o
 | `Arène : entrée de arene_18 / arene_31 / arene_38 interrompue, tout lui est rendu` | 3 | **attendue** : tests d'entrée qui cassent pendant le vidage ou dans l'arène. |
 | `Arène : étape « crochet de sortie » impossible pour arene_101, on continue` (`crochet cassé exprès`) | 1 | **attendue** : `ArenaHooksTests.aBrokenExitHookDoesNotStopTheExit`. |
 
-**À corriger : aucune.** Le client UiShot ajoute une seule alerte qui compte : le modèle d'objet de la batte introuvable (4.1).
+**À corriger : aucune.** Le client UiShot ne signale plus de modèle d'objet introuvable pour le mod.
 
 ## Annexe A : relecture n°2 de T4 (close)
 

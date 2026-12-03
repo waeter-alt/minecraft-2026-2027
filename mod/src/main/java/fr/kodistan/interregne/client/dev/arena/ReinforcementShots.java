@@ -1,5 +1,6 @@
 package fr.kodistan.interregne.client.dev.arena;
 
+import fr.kodistan.interregne.arena.ArenaBatParts;
 import fr.kodistan.interregne.arena.ArenaReinforcementParts;
 import fr.kodistan.interregne.arena.entity.ArenaArcher;
 import fr.kodistan.interregne.arena.entity.ArenaBannerEntity;
@@ -31,7 +32,8 @@ import java.util.List;
  * a banner item lies on the ground before the soldiers.
  * Put without an owner and outside {@code ArenaReinforcements}: they fight nobody and are not timed; never saved, they
  * go with the world. {@code arene-renforts-objet}: the banner item alone, through its real item renderer, as the
- * inventory draws it (16, 32 and 64 px) and as it is held in first and third person and lies on the ground.
+ * inventory draws it (16, 32 and 64 px) and as it is held in first and third person and lies on the ground;
+ * {@code arene-batte-objet}: the same for the bat (T10).
  */
 public final class ReinforcementShots
 {
@@ -42,12 +44,14 @@ public final class ReinforcementShots
     /** @return whether {@code spec} is one of this feature's targets, which are then added */
     static boolean add(final List<UiScenarios.Target> targets, final String spec)
     {
-        if ("arene-renforts-objet".equals(spec))
+        if ("arene-renforts-objet".equals(spec) || "arene-batte-objet".equals(spec))
         {
-            targets.add(new UiScenarios.Target("arene-renforts-objet", 20, () -> {
+            targets.add(new UiScenarios.Target(spec, 20, () -> {
                 final Minecraft mc = Minecraft.getInstance();
                 mc.options.pauseOnLostFocus = false;
-                mc.setScreen(new ItemView(new ItemStack(ArenaReinforcementParts.BANNER_ITEM.get())));
+                final ItemStack stack = "arene-batte-objet".equals(spec) ? new ItemStack(ArenaBatParts.BAT.get())
+                  : new ItemStack(ArenaReinforcementParts.BANNER_ITEM.get());
+                mc.setScreen(new ItemView(spec, stack));
             }));
             return true;
         }
@@ -110,7 +114,7 @@ public final class ReinforcementShots
         level.addFreshEntity(entity);
     }
 
-    /** The banner item in each place it is drawn, each panel labelled. */
+    /** An item (the banner, or the bat) in each place it is drawn, each panel labelled. */
     private static final class ItemView extends Screen
     {
         private static final ItemDisplayContext[] CONTEXTS = {ItemDisplayContext.FIRST_PERSON_RIGHT_HAND, ItemDisplayContext.THIRD_PERSON_RIGHT_HAND,
@@ -119,9 +123,9 @@ public final class ReinforcementShots
 
         private final ItemStack stack;
 
-        ItemView(final ItemStack stack)
+        ItemView(final String name, final ItemStack stack)
         {
-            super(Component.literal("arene-renforts-objet"));
+            super(Component.literal(name));
             this.stack = stack;
         }
 
