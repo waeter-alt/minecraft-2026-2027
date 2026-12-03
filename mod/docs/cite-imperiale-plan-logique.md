@@ -1,0 +1,640 @@
+# Cité impériale — plan logique (chantier A)
+
+Chantier A (`cite-plan-logique`) de la refonte de la lisibilité, après la visite de Duncan du 2026-12-03. **Rien de ce document n'est construit.** C'est une proposition soumise à Duncan : le chantier B (reconstruction) ne démarre qu'après son go.
+
+Ce qu'il contient :
+1. [Le réseau de chemins hiérarchisé et ses rendus](#1-le-réseau-de-chemins) (critère 1 de la fiche)
+2. [La preuve : sorties du contrôleur du jour](#2-la-preuve--sorties-du-contrôleur) (critère 1)
+3. [À valider par Duncan, et ce qui était déjà là](#3-à-valider-par-duncan-et-préexistant)
+4. [Les anomalies 01 à 08 de la visite](#4-les-anomalies-01-à-08) (critère 2)
+5. [Le centre-ville sert le gameplay](#5-le-centre-ville-sert-le-gameplay) (critère 3)
+6. [Les toits](#6-les-toits) (critère 5)
+7. [Les entorses et limites connues du plan](#7-entorses-et-limites-connues)
+8. [La liste chiffrée du chantier B, avec B1 et B2](#8-liste-chiffrée-du-chantier-b) (critère 6)
+9. [Les questions pour Duncan](#9-questions-pour-duncan)
+
+Les concepts de chaque boutique et service (critère 4) sont dans [`cite-imperiale-concepts.md`](cite-imperiale-concepts.md).
+
+Fichiers du chantier A :
+
+| Quoi | Fichier |
+|---|---|
+| Plan logique (annexe **inerte** : absente de `plan.json › annexes`, le générateur l'ignore) | `mod/src/main/resources/interregne/cite_imperiale/plan-circulation.json` |
+| Contrôleur et ses tests | `mod/tools/cite_imperiale/check_plan_logique.py`, `test_check_plan_logique.py` |
+| Rendus vus du ciel | `mod/tools/cite_imperiale/render_plan_logique.py` → `mod/docs/img/cite-plan-logique*.png` |
+| Concepts | `mod/docs/cite-imperiale-concepts.md`, `mod/tools/cite_imperiale/concepts.json`, `croquis_iso.py`, `check_concepts.py`, `mod/docs/img/concepts/` |
+| Toits | `docs/oneshot/cite-toits-diagnostic.md` (notes brutes), `mod/docs/img/cite-toits/` |
+| Captures de Duncan | `mod/docs/img/retours-duncan/` (copie des captures 01 à 08) |
+
+Coordonnées : celles de `plan.json`. L'origine est le centre de la fontaine, x va vers l'est, z vers le sud.
+
+---
+
+## 1. Le réseau de chemins
+
+### 1.1 Le parcours du joueur
+
+Le joueur entre par la porte sud. Il remonte la rue sud jusqu'à la fontaine et à la place du marché, puis il monte l'escalier vers le palais. Tout le plan suit ce trajet.
+
+![Plan logique, vue entière (variante d'eau « rigole », encart « suppression »)](img/cite-plan-logique.png)
+
+![Plan logique, le centre-ville](img/cite-plan-logique-centre.png)
+
+Lecture des rendus :
+- **Rang 1**, bande dorée épaisse : l'axe porte sud → fontaine → croissant → escalier → palais. Les places qu'il traverse (fontaine, terrasse, avenue) ont un liseré doré : le parcours se suit d'un bout à l'autre.
+- **Rang 2**, bande crème moyenne : les rues secondaires.
+- **Rang 3**, trait fin : les allées de porte et les sentiers.
+- Pour chaque bâtiment, **une flèche part de la façade** vers la rue ou la place qu'il regarde, et **un point marque la porte**.
+- **Hachures** : les zones sans obstacle (paliers, parvis, croix des échoppes).
+- **Eau** peinte par-dessus les sols : canaux, rigole et ponts restent visibles.
+- Le rendu principal montre la variante d'eau `rigole`, l'encart la variante `suppression`. **Ce n'est pas un choix** : c'est la question 2.
+
+### 1.2 Rang 1 : l'axe
+
+| Chemin | De → à | Largeur | Ce qui change |
+|---|---|---|---|
+| `axe_sud` | porte sud (0, 138) → fontaine (0, 30) | 12 | Remplace la Grand-rue sud. La chaussée x -6…5 est **libre** : plus de canal au milieu, plus d'arbres sur le pavé. |
+| `axe_croissant` | fontaine (0, -8) → palier D (0, -23) | 12 | Nouveau. Pont déclaré sur le Canal du Croissant (`pont_axe_croissant_1`). |
+| `volee_ouest`, `volee_est` | z -24 → -130, en x -8,5 et 8,5 | 11 | Les deux volées **existantes** du Grand escalier. Jamais de chemin en x = 0 : c'est le Canal de l'escalier. |
+| `bras_palais_ouest`, `bras_palais_est` | haut des volées → avenue du palais | 4 | Nouveaux. Ils contournent le Bassin haut et franchissent le Canal du palais sur des ponts déclarés. C'est la réponse à la capture 04, sur la zone palais : à valider (§3). |
+
+Les paliers A à D de l'escalier sont des places **dégagées**, toute leur surface doit être libre : A z -108…-95, B -82…-69, C -56…-43, D -34…-25.
+
+### 1.3 Rang 2 : les rues secondaires
+
+| Chemin | Rôle |
+|---|---|
+| `anneau_fontaine` | Un **fer à cheval** au sud de l'arc des étals, de la pointe ouest du croissant (-82, -16) à la pointe est (82, -16). La taverne et la banque ouvrent dessus. Ce n'est pas un anneau complet : l'arc `etals_du_marche` traverse la place de la fontaine dans le JSON (§7). |
+| `diagonale_so` | Remplace la Rue diagonale SO. Elle part maintenant **du bord de l'axe** (-6, 48), au lieu de s'arrêter à x -22 dans l'herbe, et rejoint la Route SO en (-125, 112), entre les maisons à colombages et le rempart. |
+| `diagonale_se` | Remplace la Rue diagonale SE. Même départ au bord de l'axe (6, 48). Elle s'arrête à l'allée de l'atelier d'armes (102, 104), au lieu de buter sur le rempart. |
+| `liaison_route_se` | De la diagonale SE (94, 75) à la Route SE (125, 112), en contournant la tour du mage par le nord et l'arbre du mage par l'est. |
+| `traverse_est` | Traverse en z 80,5, de l'axe vers l'est, jusqu'au pigeonnier. |
+| `rue_des_ruelles` | Dessert l'îlot sud-ouest devenu résidentiel. |
+
+Au départ des diagonales, la **croix des échoppes** (place dégagée en z ≈ 48) fait le carrefour avec l'axe.
+
+### 1.4 Rang 3 : les allées
+
+20 allées. Chacune finit soit sur une porte (`fin: entree:<id>`), soit sur un coin de décor (`fin: coin:<id>`), soit sur un autre chemin.
+- **Allées de porte** : stand de tir, bijouterie et bazar (côté est de l'axe, avec un pont-dalle sur la rigole), atelier d'armes, hôtel de ville, ruelle de la bijouterie, et les quatre accès aux quartiers 26/27.
+- **Sentiers vers les coins jolis**, repris de `plan-rues.json` et terminés proprement : puits, kiosque, pigeonnier, tonnelles ouest et est.
+- **Nouvelles allées** : `rue_des_jardins` (l'enchanteur ouvre dessus), `allee_colonies`, `allee_puits_des_voeux`, `venelle_taverne`, `passage_eglise`.
+
+Devant chaque porte qui n'ouvre pas directement sur une rue, un **parvis dégagé** : 11 parvis (`parvis_tour_du_mage`, `parvis_banque`, `parvis_forge`…).
+
+### 1.5 Chaque bâtiment : façade, porte, rue visée
+
+| Bâtiment | Catégorie | Façade | Regarde | Porte | Déplacé ? |
+|---|---|---|---|---|---|
+| Banque impériale | service | nord | `anneau_fontaine` | (78,5, 0) | non |
+| Hôtel des Ventes | service | ouest | `parvis_hdv` | (28, 21) | non, **tourné** |
+| Casino | service | est | `parvis_casino` | (-28, 21) | non, **tourné** |
+| Taverne-auberge | service | nord | `anneau_fontaine` | (-78,5, 0) | non |
+| Église et clocher | service | sud | `parvis_eglise` | (-32, -56) | non |
+| Tableau des groupes | service | sud | `parvis_eglise` | (-41, -49) | non |
+| Étals du marché | service | arc : pas de façade unique | — | — | non |
+| Forge | boutique | est | `axe_sud` | (-7, 66,5) | **oui**, à l'ouest de l'axe |
+| Apothicaire | boutique | est | `axe_sud` | (-7, 87) | **oui**, à l'ouest de l'axe |
+| Écuries | service | est | `axe_sud` | (-7, 112) | **oui**, à l'ouest de l'axe |
+| Stand de tir à l'arc | service | ouest | `axe_sud` | (9, 67) | **oui**, à l'est de l'axe, **tourné** |
+| Bijouterie | boutique | ouest | `axe_sud` | (9, 90,5) | **oui**, à l'est de l'axe |
+| Bazar | boutique | ouest | `axe_sud` | (9, 109) | **oui**, à l'est de l'axe |
+| Enchanteur | boutique | ouest | `rue_des_jardins` | (94, 41) | non, **tourné** |
+| Tour du mage | boutique | ouest | `diagonale_se` | (104, 88) | **oui**, 8 blocs vers l'ouest |
+| Atelier d'armes | boutique | est | `diagonale_se` | (96, 103,5) | **oui**, 2 blocs vers l'est |
+| Parcelle de l'hôtel de ville | parcelle de hutte | ouest | `volee_est` | (17, -72) | non, **tourné** |
+| Parcelles colonie A et B | parcelle de hutte | ouest | `allee_colonies` | (38, 95) et (38, 114,5) | **oui**, bloc à l'est derrière les boutiques |
+| Maisons à colombages SO et SE | maison (groupe) | — | — | — | **oui**, hors du centre (§5) |
+| Maisons à colombages ouest | maison (groupe) | — | — | — | non |
+| Rangée et ruelles du sud | **sans catégorie** (vendeur inconnu, question 4) | — | — | — | non |
+
+« Tourné » veut dire que la façade n'est plus sur le côté que le générateur choisit aujourd'hui. Le contrôle 10 le signale, parce qu'une rotation de 90° change la largeur de la façade (§2.2).
+
+Un rendu du plan **actuel**, avec une croix rouge sur chacun des 77 défauts trouvés par `--avant` :
+
+![Plan actuel, défauts du contrôleur marqués d'une croix rouge](img/cite-plan-logique-avant.png)
+
+---
+
+## 2. La preuve : sorties du contrôleur
+
+Le contrôleur `check_plan_logique.py` vérifie le plan (`plan.json`, ses annexes chargées et `plan-circulation.json`) case par case. Ses dix contrôles :
+
+| # | Contrôle |
+|---|---|
+| C1 | Tous les chemins, places et ponts forment **un seul graphe connexe**. |
+| C2 | Pas d'impasse involontaire : toute extrémité libre porte une `fin` justifiée (porte, coin de décor, sortie de ville). |
+| C3 | L'eau se franchit par un pont déclaré. |
+| C4 | Chaque porte est sur le bord de son emprise, à 1 bloc au plus d'un chemin, et centrée sur sa façade. |
+| C5 | La façade regarde le chemin ou la place **le plus proche** (lettre de la fiche), sans compter l'allée propre du bâtiment. |
+| C6 | Aucun décor ni bâtiment sur un chemin, un pont, un palier ou un parvis. |
+| C7 | Décisions réservées : erreur si on déplace ou supprime un élément réservé ; liste « À valider » pour toute géométrie neuve qui touche le palais, les remparts, le fleuve ou les quartiers 26/27. |
+| C8 | Centre-ville : au moins 80 % de boutiques et services. |
+| C9 | Aucun recouvrement entre bâtiments, ni entre un bâtiment et un chemin. |
+| C10 | Avertissement en cas de rotation de façade. |
+
+Sorties collées telles quelles, exécution du **2026-12-03 à 06:06:48Z** (commit `75d4bd8a`), depuis la racine du worktree.
+
+### 2.1 Le plan actuel : `--avant` (doit échouer, et échoue)
+
+Le mode `--avant` reproduit le plan d'aujourd'hui sans rien inventer. Il retrouve tous les défauts attendus :
+- les diagonales SO et SE non reliées à la Grand-rue (C1, C2) ;
+- la Grand-rue qui longe le Canal sud sans pont (C3, 676 cases) ;
+- l'avenue du palais isolée, coupée par le Bassin haut (C1, C3) ;
+- les portes sans chemin, dont la tour du mage (C4) ;
+- les décors posés sur les sentiers (C6) ;
+- le recouvrement des maisons SO avec la porte sud (C9).
+
+```
+$ python mod/tools/cite_imperiale/check_plan_logique.py --avant
+=== Plan actuel (--avant) ===
+ERREURS (77)
+  [C1] avenue : non relié au réseau principal (composante isolée : avenue) (0, -171.5)
+  [C1] route_se : non relié au réseau principal (composante isolée : route_se) (342.5, 231)
+  [C1] route_so : non relié au réseau principal (composante isolée : route_so) (-322.5, 231)
+  [C1] rue_diagonale_se : non relié au réseau principal (composante isolée : rue_diagonale_se, sentier_du_pigeonnier) (63, 81)
+  [C1] rue_diagonale_so : non relié au réseau principal (composante isolée : rue_diagonale_so, sentier_du_kiosque) (-61, 82)
+  [C1] sentier_du_puits : non relié au réseau principal (composante isolée : sentier_du_puits) (-10.5, 35)
+  [C2] route_se : impasse sans « fin » (125, 112)
+  [C2] route_so : impasse sans « fin » (-125, 112)
+  [C2] rue_diagonale_se : impasse sans « fin » (22, 48)
+  [C2] rue_diagonale_se : impasse sans « fin » (104, 114)
+  [C2] rue_diagonale_so : impasse sans « fin » (-22, 48)
+  [C2] rue_diagonale_so : impasse sans « fin » (-100, 116)
+  [C2] sentier_de_la_tonnelle_est : impasse sans « fin » (58, -47)
+  [C2] sentier_de_la_tonnelle_ouest : impasse sans « fin » (-57, -48)
+  [C2] sentier_du_kiosque : impasse sans « fin » (-61, 101)
+  [C2] sentier_du_pigeonnier : impasse sans « fin » (88, 82)
+  [C2] sentier_du_puits : impasse sans « fin » (-8, 35)
+  [C2] sentier_du_puits : impasse sans « fin » (-13, 35)
+  [C3] grand_rue_sud : coupe l'eau « Canal sud » sans pont déclaré (676 cases) (-3, 30)
+  [C3] sentier_de_la_tonnelle_est : coupe l'eau « Canal du Croissant » sans pont déclaré (14 cases) (58, -39)
+  [C3] sentier_de_la_tonnelle_ouest : coupe l'eau « Canal du Croissant » sans pont déclaré (13 cases) (-62, -38)
+  [C3] volee_est : coupe l'eau « Bassin haut » sans pont déclaré (3 cases) (3, -130)
+  [C3] volee_ouest : coupe l'eau « Bassin haut » sans pont déclaré (3 cases) (-6, -130)
+  [C4] apothicaire : porte déduite côté ouest : aucun chemin ni place à ≤ 1 bloc (100, 64)
+  [C4] atelier_d_armes : porte déduite côté est : aucun chemin ni place à ≤ 1 bloc (94, 103.5)
+  [C4] banque_imperiale : porte déduite côté nord : aucun chemin ni place à ≤ 1 bloc (78.5, 0)
+  [C4] bazar : porte déduite côté est : aucun chemin ni place à ≤ 1 bloc (-80, 40)
+  [C4] bijouterie : porte déduite côté est : aucun chemin ni place à ≤ 1 bloc (-103, 62.5)
+  [C4] casino : porte déduite côté sud : aucun chemin ni place à ≤ 1 bloc (-45.5, 42)
+  [C4] ecuries : porte déduite côté est : aucun chemin ni place à ≤ 1 bloc (-14, 112)
+  [C4] eglise_et_clocher_portails : porte déduite côté sud : aucun chemin ni place à ≤ 1 bloc (-32, -56)
+  [C4] enchanteur : porte déduite côté sud : aucun chemin ni place à ≤ 1 bloc (101, 50)
+  [C4] forge : porte déduite côté est : aucun chemin ni place à ≤ 1 bloc (-73, 64.5)
+  [C4] hotel_des_ventes : porte déduite côté sud : aucun chemin ni place à ≤ 1 bloc (44.5, 42)
+  [C4] maisons_a_colombages_ouest : groupe sans chemin de rang 2 ou 3 à ≤ 1 bloc de son bord
+  [C4] maisons_a_colombages_sud_est : groupe sans chemin de rang 2 ou 3 à ≤ 1 bloc de son bord
+  [C4] maisons_a_colombages_sud_ouest : groupe sans chemin de rang 2 ou 3 à ≤ 1 bloc de son bord
+  [C4] parcelle_hotel_de_ville : porte déduite côté sud : aucun chemin ni place à ≤ 1 bloc (33.5, -52)
+  [C4] parcelle_maisons_colonie_a : porte déduite côté nord : aucun chemin ni place à ≤ 1 bloc (-32.5, 62)
+  [C4] parcelle_maisons_colonie_b : porte déduite côté ouest : aucun chemin ni place à ≤ 1 bloc (20, 125.5)
+  [C4] quartier_residentiel_est_tes_huttes_terrasse_y78 : groupe sans chemin de rang 2 ou 3 à ≤ 1 bloc de son bord
+  [C4] quartier_residentiel_est_tes_huttes_terrasse_y86 : groupe sans chemin de rang 2 ou 3 à ≤ 1 bloc de son bord
+  [C4] quartier_residentiel_ouest_tes_huttes_terrasse_y78 : groupe sans chemin de rang 2 ou 3 à ≤ 1 bloc de son bord
+  [C4] quartier_residentiel_ouest_tes_huttes_terrasse_y86 : groupe sans chemin de rang 2 ou 3 à ≤ 1 bloc de son bord
+  [C4] ruelle_bazar : porte déduite côté ouest : aucun chemin ni place à ≤ 1 bloc (-105, 52.5)
+  [C4] ruelle_bijouterie : porte déduite côté sud : aucun chemin ni place à ≤ 1 bloc (-100.5, 70)
+  [C4] ruelle_enchanteur : porte déduite côté ouest : aucun chemin ni place à ≤ 1 bloc (94, 52.5)
+  [C4] stand_de_tir_a_l_arc : porte déduite côté nord : aucun chemin ni place à ≤ 1 bloc (48.5, 66)
+  [C4] tableau_des_groupes : porte déduite côté sud : aucun chemin ni place à ≤ 1 bloc (-41, -49)
+  [C4] taverne_auberge : porte déduite côté nord : aucun chemin ni place à ≤ 1 bloc (-78.5, 0)
+  [C4] tour_du_mage : porte déduite côté ouest : aucun chemin ni place à ≤ 1 bloc (112, 88)
+  [C5] apothicaire : la façade ouest ne regarde pas le chemin le plus proche (rue_diagonale_se) (97, 64)
+  [C5] atelier_d_armes : la façade est ne regarde pas le chemin le plus proche (rue_diagonale_se) (97, 103.5)
+  [C5] banque_imperiale : la façade nord ne regarde pas le chemin le plus proche (croissant) (78.5, -3)
+  [C5] bazar : la façade est ne regarde pas le chemin le plus proche (rue_diagonale_so) (-77, 40)
+  [C5] bijouterie : la façade est ne regarde pas le chemin le plus proche (rue_diagonale_so) (-100, 62.5)
+  [C5] casino : la façade sud ne regarde pas le chemin le plus proche (fontaine) (-45.5, 45)
+  [C5] ecuries : la façade est ne regarde pas le chemin le plus proche (grand_rue_sud, sentier_du_kiosque) (-11, 112)
+  [C5] eglise_et_clocher_portails : la façade sud ne regarde pas le chemin le plus proche (palier_a_ouest, palier_b_ouest, palier_c_ouest, volee_ouest) (-32, -53)
+  [C5] enchanteur : la façade sud ne regarde pas le chemin le plus proche (rue_diagonale_se) (101, 53)
+  [C5] forge : la façade est ne regarde pas le chemin le plus proche (rue_diagonale_so) (-70, 64.5)
+  [C5] hotel_des_ventes : la façade sud ne regarde pas le chemin le plus proche (fontaine) (44.5, 45)
+  [C5] parcelle_hotel_de_ville : la façade sud ne regarde pas le chemin le plus proche (palier_a_est, palier_b_est, palier_c_est, volee_est) (33.5, -49)
+  [C5] parcelle_maisons_colonie_a : la façade nord ne regarde pas le chemin le plus proche (rue_diagonale_so) (-32.5, 59)
+  [C5] parcelle_maisons_colonie_b : la façade ouest ne regarde pas le chemin le plus proche (grand_rue_sud) (17, 125.5)
+  [C5] ruelle_bazar : la façade ouest ne regarde pas le chemin le plus proche (rue_diagonale_so) (-108, 52.5)
+  [C5] ruelle_bijouterie : la façade sud ne regarde pas le chemin le plus proche (rue_diagonale_so) (-100.5, 73)
+  [C5] ruelle_enchanteur : la façade ouest ne regarde pas le chemin le plus proche (rue_diagonale_se) (91, 52.5)
+  [C5] stand_de_tir_a_l_arc : la façade nord ne regarde pas le chemin le plus proche (rue_diagonale_se) (48.5, 63)
+  [C5] tableau_des_groupes : la façade sud ne regarde pas le chemin le plus proche (sentier_de_la_tonnelle_ouest) (-41, -46)
+  [C5] taverne_auberge : la façade nord ne regarde pas le chemin le plus proche (croissant) (-78.5, -3)
+  [C5] tour_du_mage : la façade ouest ne regarde pas le chemin le plus proche (rue_diagonale_se) (109, 88)
+  [C6] kiosque_a_musique : posé sur chemin « sentier_du_kiosque » (2 cases) (-62, 101)
+  [C6] pigeonnier_de_l_est : posé sur chemin « sentier_du_pigeonnier » (2 cases) (87, 81)
+  [C6] puits_de_la_grand_rue : posé sur chemin « sentier_du_puits » (2 cases) (-14, 34)
+  [C6] tonnelle_ouest : posé sur chemin « sentier_de_la_tonnelle_ouest » (2 cases) (-58, -49)
+  [C9] maisons_a_colombages_sud_ouest : recouvre « porte_principale_et_barbacane_pont » (16 cases) (-18, 138)
+À VALIDER PAR DUNCAN (0)
+  rien
+Préexistant (0) : défauts déjà présents dans --avant et toujours là (bloquants)
+  rien
+  Contrôle 1 : 7 composante(s) pour 32 nœuds
+  Contrôle 2 : extrémité de route_imperiale_sud hors les murs (0, 470), admise (vers la campagne)
+  Contrôle 2 : extrémité de route_vers_le_hameau_ouest hors les murs (-520, -60), admise (vers la campagne)
+  Contrôle 2 : extrémité de route_vers_le_hameau_est hors les murs (390, -75), admise (vers la campagne)
+  Contrôle 2 : extrémité de route_so hors les murs (-520, 350), admise (vers la campagne)
+  Contrôle 2 : extrémité de route_se hors les murs (560, 350), admise (vers la campagne)
+  Contrôle 6 : « sol_de_la_plateforme » déclaré traversable
+  Contrôle 8 : non applicable à --avant (aucune catégorie déclarée aujourd'hui)
+RÉSULTAT : ÉCHEC (77 erreur(s))
+
+SORTIE : 1
+```
+
+Remarque : en `--avant`, les portes sont **déduites** comme le fait le générateur (`Site.entrance()` : côté le plus proche d'une route, porte au milieu). Dans le jeu, la porte réelle peut être ailleurs sur ce côté.
+
+### 2.2 Le plan logique : `--variante toutes` (doit passer, et passe)
+
+Les variantes `rigole` et `suppression` passent avec 0 erreur. La variante `actuel`, qui garde le Canal sud au milieu de l'axe, sert de **témoin** : elle doit échouer au contrôle 3, et elle échoue. Le code de sortie global est 0.
+
+Les 33 lignes « À VALIDER PAR DUNCAN » sont identiques dans les trois variantes ; elles ne sont recopiées qu'une fois ci-dessous, et commentées au §3.
+
+```
+$ python mod/tools/cite_imperiale/check_plan_logique.py --variante toutes
+=== Plan logique — variante rigole ===
+ERREURS (0)
+  aucune
+AVERTISSEMENTS (6)
+  [C10] hotel_des_ventes : rotation 90° (sud → ouest) : largeur de façade 33 → 30, structure à reprendre en B
+  [C10] casino : rotation 90° (sud → est) : largeur de façade 35 → 30, structure à reprendre en B
+  [C10] parcelle_hotel_de_ville : rotation 90° (sud → ouest) : largeur de façade 33 → 40, structure à reprendre en B
+  [C10] enchanteur : rotation 90° (sud → ouest) : largeur de façade 14 → 18, structure à reprendre en B
+  [C10] parcelle_maisons_colonie_a : rotation 90° (nord → ouest) : largeur de façade 25 → 25, structure à reprendre en B
+  [C10] stand_de_tir_a_l_arc : rotation 90° (nord → ouest) : largeur de façade 45 → 20, structure à reprendre en B
+À VALIDER PAR DUNCAN (33)
+  [C7] avenue_du_palais : déclaré traversable, élément réservé
+  [C7] sol_de_la_plateforme : déclaré traversable, élément réservé
+  [C7] terrasse_du_grand_escalier : déclaré traversable, élément réservé
+  [C7] bras_palais_ouest : chemin sur la zone réservée « avenue_du_palais » (14 cases) (-9, -156)
+  [C7] bras_palais_ouest : chemin sur la zone réservée « plateforme_du_palais » (116 cases) (-17, -140)
+  [C7] bras_palais_ouest : chemin sur la zone réservée « sol_de_la_plateforme » (116 cases) (-17, -140)
+  [C7] bras_palais_ouest : chemin sur la zone réservée « terrasse_du_grand_escalier » (69 cases) (-17, -140)
+  [C7] bras_palais_est : chemin sur la zone réservée « avenue_du_palais » (14 cases) (5, -156)
+  [C7] bras_palais_est : chemin sur la zone réservée « plateforme_du_palais » (116 cases) (5, -156)
+  [C7] bras_palais_est : chemin sur la zone réservée « sol_de_la_plateforme » (116 cases) (5, -156)
+  [C7] bras_palais_est : chemin sur la zone réservée « terrasse_du_grand_escalier » (69 cases) (8, -146)
+  [C7] diagonale_so : chemin sur la zone réservée « enceinte » (17 cases) (-128, 111)
+  [C7] liaison_route_se : chemin sur la zone réservée « enceinte » (8 cases) (123, 113)
+  [C7] acces_quartier_ouest_haut : chemin sur la zone réservée « quartier_residentiel_ouest_tes_huttes_terrasse_y82 » (66 cases) (-182, -75)
+  [C7] acces_quartier_ouest_haut : chemin sur la zone réservée « quartier_residentiel_ouest_tes_huttes_terrasse_y86 » (34 cases) (-182, -83)
+  [C7] acces_quartier_ouest_bas : chemin sur la zone réservée « quartier_residentiel_ouest_tes_huttes_terrasse_y78 » (30 cases) (-182, 20)
+  [C7] acces_quartier_ouest_bas : chemin sur la zone réservée « quartier_residentiel_ouest_tes_huttes_terrasse_y82 » (306 cases) (-182, -56)
+  [C7] acces_quartier_est_haut : chemin sur la zone réservée « quartier_residentiel_est_tes_huttes_terrasse_y82 » (66 cases) (178, -75)
+  [C7] acces_quartier_est_haut : chemin sur la zone réservée « quartier_residentiel_est_tes_huttes_terrasse_y86 » (34 cases) (178, -83)
+  [C7] acces_quartier_est_bas : chemin sur la zone réservée « quartier_residentiel_est_tes_huttes_terrasse_y78 » (30 cases) (178, 20)
+  [C7] acces_quartier_est_bas : chemin sur la zone réservée « quartier_residentiel_est_tes_huttes_terrasse_y82 » (306 cases) (178, -56)
+  [C7] pont_volee_ouest_1 : pont sur la zone réservée « plateforme_du_palais » (48 cases) (-14, -132)
+  [C7] pont_volee_ouest_1 : pont sur la zone réservée « sol_de_la_plateforme » (48 cases) (-14, -132)
+  [C7] pont_volee_ouest_1 : pont sur la zone réservée « terrasse_du_grand_escalier » (37 cases) (-14, -132)
+  [C7] pont_volee_est_1 : pont sur la zone réservée « plateforme_du_palais » (48 cases) (3, -132)
+  [C7] pont_volee_est_1 : pont sur la zone réservée « sol_de_la_plateforme » (48 cases) (3, -132)
+  [C7] pont_volee_est_1 : pont sur la zone réservée « terrasse_du_grand_escalier » (37 cases) (3, -132)
+  [C7] pont_bras_palais_ouest_1 : pont sur la zone réservée « plateforme_du_palais » (81 cases) (-17, -140)
+  [C7] pont_bras_palais_ouest_1 : pont sur la zone réservée « sol_de_la_plateforme » (81 cases) (-17, -140)
+  [C7] pont_bras_palais_ouest_1 : pont sur la zone réservée « terrasse_du_grand_escalier » (52 cases) (-17, -140)
+  [C7] pont_bras_palais_est_1 : pont sur la zone réservée « plateforme_du_palais » (81 cases) (6, -153)
+  [C7] pont_bras_palais_est_1 : pont sur la zone réservée « sol_de_la_plateforme » (81 cases) (6, -153)
+  [C7] pont_bras_palais_est_1 : pont sur la zone réservée « terrasse_du_grand_escalier » (52 cases) (8, -146)
+Préexistant (0) : défauts déjà présents dans --avant et toujours là (bloquants)
+  rien
+Centre-ville (contrôle 8)
+  apothicaire : boutique
+  banque_imperiale : service
+  bazar : boutique
+  bijouterie : boutique
+  casino : service
+  cour_au_linge : decor
+  ecuries : service
+  forge : boutique
+  hotel_des_ventes : service
+  parcelle_maisons_colonie_a : parcelle_hutte
+  parcelle_maisons_colonie_b : parcelle_hutte
+  puits_de_la_grand_rue : decor
+  stand_de_tir_a_l_arc : service
+  taverne_auberge : service
+  gameplay = 10/12 = 83% (seuil 80%)
+  hors centre : maisons_a_colombages_sud_ouest → ancienne place de la forge (-98…-73, 57…73) (collée à la porte sud et recouvrant la barbacane)
+  hors centre : maisons_a_colombages_sud_est → ancienne place du bazar (-105…-80, 30…50) (bordait l'axe sud)
+  hors centre : verger_du_boulevard → ancienne place de l'apothicaire (100…117, 55…72) (laisse l'axe aux boutiques)
+  Contrôle 1 : 1 composante(s) pour 71 nœuds
+  Contrôle 2 : extrémité de route_imperiale_sud hors les murs (0, 470), admise (vers la campagne)
+  Contrôle 2 : extrémité de route_vers_le_hameau_ouest hors les murs (-520, -60), admise (vers la campagne)
+  Contrôle 2 : extrémité de route_vers_le_hameau_est hors les murs (390, -75), admise (vers la campagne)
+  Contrôle 2 : extrémité de route_so hors les murs (-520, 350), admise (vers la campagne)
+  Contrôle 2 : extrémité de route_se hors les murs (560, 350), admise (vers la campagne)
+  Contrôle 6 : « avenue_du_palais » déclaré traversable
+  Contrôle 6 : « sol_de_la_plateforme » déclaré traversable
+  Contrôle 6 : « terrasse_du_grand_escalier » déclaré traversable
+RÉSULTAT : OK
+
+=== Plan logique — variante suppression ===
+ERREURS (0)
+  aucune
+AVERTISSEMENTS (6)
+  [mêmes 6 lignes C10 que la variante rigole]
+À VALIDER PAR DUNCAN (33)
+  [mêmes 33 lignes C7 que la variante rigole]
+Préexistant (0) : défauts déjà présents dans --avant et toujours là (bloquants)
+  rien
+Centre-ville (contrôle 8)
+  [même liste que la variante rigole]
+  gameplay = 10/12 = 83% (seuil 80%)
+  [mêmes 3 lignes « hors centre »]
+  Contrôle 1 : 1 composante(s) pour 71 nœuds
+  [mêmes lignes C2 et C6 que la variante rigole]
+RÉSULTAT : OK
+
+=== Plan logique — variante actuel ===
+ERREURS (2)
+  [C3] axe_sud : coupe l'eau « Canal sud » sans pont déclaré (676 cases) (-3, 30)
+  [C3] croix_des_echoppes : coupe l'eau « Canal sud » sans pont déclaré (78 cases) (-3, 42)
+AVERTISSEMENTS (6)
+  [mêmes 6 lignes C10 que la variante rigole]
+À VALIDER PAR DUNCAN (33)
+  [mêmes 33 lignes C7 que la variante rigole]
+Préexistant (0) : défauts déjà présents dans --avant et toujours là (bloquants)
+  rien
+Centre-ville (contrôle 8)
+  [même liste que la variante rigole]
+  gameplay = 10/12 = 83% (seuil 80%)
+  [mêmes 3 lignes « hors centre »]
+  Contrôle 1 : 1 composante(s) pour 71 nœuds
+  [mêmes lignes C2 et C6 que la variante rigole]
+  Témoin « actuel » : échoue bien au contrôle 3 sur l'axe de rang 1, sur l'eau que les variantes changent
+RÉSULTAT : ÉCHEC (2 erreur(s))
+
+SORTIE : 0
+```
+
+Les passages entre crochets abrègent des blocs **strictement identiques** à ceux de la variante `rigole` ; la sortie complète se reproduit avec la commande ci-dessus.
+
+### 2.3 Les tests du contrôleur (doivent passer, et passent)
+
+33 tests fabriquent de petits plans défectueux (deux chemins disjoints, impasse, canal sans pont, porte à 5 blocs, façade vers un mur, kiosque sur un chemin, déplacement du palais, centre à 50 % de maisons, etc.). Chacun vérifie que le contrôle échoue, puis qu'il passe une fois le défaut corrigé. C'est la preuve que la preuve marche.
+
+```
+$ python -m unittest discover -s mod/tools/cite_imperiale -p "test_*.py"
+.................................
+----------------------------------------------------------------------
+Ran 33 tests in 8.275s
+
+OK
+```
+
+Et la présence des 16 fiches concept (critère 4) :
+
+```
+$ python mod/tools/cite_imperiale/check_concepts.py
+ids attendus : 16 (plan-circulation.json)
+OK    banque_imperiale
+OK    hotel_des_ventes
+OK    etals_du_marche
+OK    casino
+OK    taverne_auberge
+OK    eglise_et_clocher_portails
+OK    tableau_des_groupes
+OK    enchanteur
+OK    tour_du_mage
+OK    atelier_d_armes
+OK    forge
+OK    apothicaire
+OK    ecuries
+OK    stand_de_tir_a_l_arc
+OK    bijouterie
+OK    bazar
+16 ids, 0 erreur(s)
+```
+
+---
+
+## 3. À valider par Duncan, et préexistant
+
+### 3.1 À valider par Duncan (33 lignes, 4 sujets)
+
+Le contrôle 7 ne bloque pas ces lignes, mais il les liste : elles touchent des zones dont la décision revient à Duncan. **Rien n'y est déplacé ni supprimé** ; il s'agit de chemins neufs qui passent dessus.
+
+| Sujet | Lignes | Ce qui est proposé | Pourquoi |
+|---|---|---|---|
+| **Zone palais** | 25 lignes : `avenue_du_palais`, `terrasse_du_grand_escalier` et `sol_de_la_plateforme` déclarés traversables ; `bras_palais_ouest/est` ; ponts `pont_volee_*_1` et `pont_bras_palais_*_1` | Deux bras qui partent du haut des volées, passent sur le rebord du Bassin haut et franchissent le Canal du palais sur des ponts, puis rejoignent l'avenue. Les piliers à urnes de la terrasse qui gênent sortent de la bande en B. | C'est la capture 04 : aujourd'hui, le joueur qui monte l'escalier tombe dans le bassin. Ni le palais, ni la plateforme, ni le bassin ne bougent. Question 7. |
+| **Remparts** | 2 lignes : `diagonale_so` (17 cases de muraille), `liaison_route_se` (8 cases) | Une **poterne** dans le rempart à chacun des deux départs de route, SO et SE. | Les Routes SO et SE commencent dans `plan.json` à 2 blocs à l'intérieur du rempart, **sans porte dessinée** : aujourd'hui elles sont isolées (C1 de `--avant`). Toute liaison doit franchir la muraille. Question 10. |
+| **Quartiers 26/27** | 8 lignes : `acces_quartier_{ouest,est}_{haut,bas}` | Quatre allées de 4 blocs qui partent des rues du Croissant vers une porte par zone (y78 et y86), sans rien déplacer. | Le contrôle 4 de groupe exige qu'une zone touche un chemin de rang 2 ou 3. Ce sont les parcelles de Duncan. Question 11. |
+| **Fleuve** | 0 ligne | — | Aucun chemin neuf ne touche le fleuve. |
+
+### 3.2 Préexistant
+
+La section « Préexistant » du contrôleur est **vide dans les trois variantes** : aucun défaut de `--avant` ne survit dans le plan logique. En particulier, le seul recouvrement déjà présent (C9 : les maisons SO sur la barbacane de la porte sud, 16 cases) disparaît, parce que ce groupe sort du centre (§5).
+
+---
+
+## 4. Les anomalies 01 à 08
+
+Pour chaque capture : ce qu'on voit, la cause trouvée dans le code ou dans les données, la règle du **plan** (prouvée en A par le contrôleur) et la règle du **générateur** (à faire en B, prouvée par un test JUnit). Les captures sont de Duncan, visite du 2026-12-03.
+
+Une limite à garder en tête : **le contrôleur vérifie le plan, pas le code**. Les peupliers d'`Allees`, le décor des paliers de `GrandEscalier` ou les haies de `Verdure` sont posés par le générateur, ils ne figurent dans aucun JSON. Le contrôleur prouve que le plan réserve la place ; B prouvera que le générateur la respecte, avec le nouveau test `pathsClear`.
+
+| Capture | Ce qu'on voit | Cause | Règle du plan (A) | Règle du générateur (B) |
+|---|---|---|---|---|
+| ![01](img/retours-duncan/01-arbres-sur-chemins-canal.webp) **01** | Arbres plantés sur la chaussée de l'axe sud, au bord du canal. | `decor/Allees` plante un peuplier tous les 13 blocs « sur le pavé juste au-delà du quai » de chaque canal qui traverse une rue. `decor/Verdure` boise les bandes libres au bord de l'axe. Le Canal sud occupe le milieu de la Grand-rue (±6 blocs avec les quais). | C6 : aucune emprise de décor dans une bande de chemin. L'axe sud a 12 blocs de chaussée libre ; le canal devient une rigole en x 7,5 ou disparaît (question 2). | **Masque de dégagement** commun, construit une fois depuis le plan : `Allees`, `Verdure`, `Lampadaires`, `ZonesLibres`, `Trees` (`CiteGenerator.clearOfTrees`) et `Jardins` n'y posent rien. Les peupliers passent derrière la bordure. Test `pathsClear`. |
+| ![02](img/retours-duncan/02-escalier-palais-obstacles.webp) **02** | Obstacles sur les marches du grand escalier qui monte au palais. | `palais/GrandEscalier` pose son décor sur les bandes de marche : pavillons (palier B), orangers en bacs (C), piliers-portail en x local 2-3 et 27-28 (D), lampadaires de `lamps()` en x local 2 et 27 sur chaque palier. En travers, les marches sont en x local 1…11 et 18…28. | C6 avec les deux volées en chemins de rang 1 et les paliers A à D en places dégagées. | Décor des paliers limité aux parapets (x local 0 et 29) et à la bande centrale (12…17, rebords et bassins). Ce qui n'y tient pas disparaît. Test `pathsClear`. |
+| ![03](img/retours-duncan/03-jardinieres-sur-escalier.webp) **03** | Jardinières au milieu d'un palier de l'escalier. | `GrandEscalier.landingA` : massifs posés au milieu du palier A. | Idem 02 : le palier A est une place dégagée. | Idem 02. |
+| ![04](img/retours-duncan/04-fontaine-palais-chemins-a-relier.webp) **04** | Le haut de l'escalier débouche sur la fontaine du palais ; les chemins vers le palais ne sont pas reliés. | Le Bassin haut (cercle de rayon 12 en (0, -140)) et le Canal du palais occupent tout le passage entre la terrasse (z -130) et l'avenue (z -153). Aucun pont sur le Canal du palais. `--avant` : l'avenue est une composante isolée (C1), et la dernière marche de chaque volée tombe dans le bassin (C3, 3 cases). | C1 (un seul graphe, avenue comprise) et C3 (ponts déclarés). Bras ouest et est par le rebord du bassin, ponts sur le canal. Zone palais : à valider (§3.1). | Couche `rues` : poser les ponts déclarés **en plus** de ceux posés tous les 24 blocs. La vraie correction (bassin plus petit ou avenue raccourcie) touche la zone palais : question 7. |
+| ![05](img/retours-duncan/05-tour-mage-sans-acces.webp) **05** | La tour du mage n'a aucun chemin d'accès. | `entree` vaut `null` : le générateur tourne la porte vers « le côté le plus proche d'une route » (`Site.java:288-324`). Aucun parvis. `Verdure` met une haie au contact. `--avant` : C4 et C5 sur la tour. | C4 : porte à 1 bloc au plus d'un chemin. La tour se décale de 8 blocs vers l'ouest et ouvre directement sur la diagonale SE, avec `parvis_tour_du_mage`. | Allées de porte et parvis pavés **avant** le décor ; `Verdure` ne met pas de haie dans un parvis. `Site.entrance()` lit `facade` et pose la porte à la position `porte`. Test `doorsReachPath`. |
+| ![06](img/retours-duncan/06-defaut-toit-pignon.webp) **06** | Toit qui dépasse du pignon, pignon coupé. | Voir §6 : rive de pignon remplie en tuiles pleines (`Brush.java:436`, `:441` ; `Toiture.java:194`, `:199-201`). Capture localisée : une maison à colombages des groupes SE ou SO, côté pignon. | — (hors plan) | Correction H5 du §6. Test `roofsClosed`. |
+| ![07](img/retours-duncan/07-entree-sans-chemin.webp) **07** | Une porte ouvre sur du pré, sans chemin vers la rue. | **Probable : la banque** (couverture d'ardoise, volets bleus, pièce d'or au-dessus de la porte, étals au premier plan). Sa porte est au nord, vers l'arc des étals, avec du pré entre les deux. `--avant` : C4 et C5 sur la banque. | C4 et C5 : la banque ouvre au nord sur l'`anneau_fontaine`, avec `parvis_banque`. | Idem 05. |
+| ![08](img/retours-duncan/08-allees-coupees-canal.webp) **08** | Allées coupées par le canal, qui ne mènent nulle part. | Les diagonales SO et SE s'arrêtent à x ±22, à 16 blocs d'herbe des quais du Canal sud. Aucun pont sur les quais. `Verdure` comble le vide. `--avant` : C1, C2 et C3. | C1, C2 et C3 : les diagonales partent du bord de l'axe, la croix des échoppes fait le carrefour, un pont est déclaré à chaque croisement d'eau. | Pont posé à chaque croisement déclaré, et non plus seulement tous les 24 blocs. Test `pathsClear`. |
+
+Captures en grand : [01](img/retours-duncan/01-arbres-sur-chemins-canal.webp) · [02](img/retours-duncan/02-escalier-palais-obstacles.webp) · [03](img/retours-duncan/03-jardinieres-sur-escalier.webp) · [04](img/retours-duncan/04-fontaine-palais-chemins-a-relier.webp) · [05](img/retours-duncan/05-tour-mage-sans-acces.webp) · [06](img/retours-duncan/06-defaut-toit-pignon.webp) · [07](img/retours-duncan/07-entree-sans-chemin.webp) · [08](img/retours-duncan/08-allees-coupees-canal.webp)
+
+---
+
+## 5. Le centre-ville sert le gameplay
+
+### 5.1 Le hub
+
+Le centre-ville est le polygone `hub` de `plan-circulation.json`. Il couvre la place de la fontaine au sud de z -5, les emprises entières de la banque, de l'Hôtel des Ventes, du casino et de la taverne, et une bande de x -44 à x 40,5 le long de l'axe sud, de z 30 à la porte sud (z 138,5), élargie à l'est pour contenir le stand de tir.
+
+**Limite** : le hub s'arrête en z -5. La moitié nord de la fontaine, le croissant et les étals n'y sont pas. Le croissant ne contient que des étals (service) et l'église : l'inclure ne ferait pas baisser le pourcentage, mais le contrôle ne le prouve pas.
+
+### 5.2 Le pourcentage
+
+Contrôle 8, sortie du jour : **10 boutiques et services sur 12 bâtiments du hub, soit 83 %** (seuil fixé à 80 % avant le travail, non assoupli).
+
+| Dans le hub | Catégorie |
+|---|---|
+| Banque, Hôtel des Ventes, casino, taverne, écuries, stand de tir | service (6) |
+| Forge, apothicaire, bazar, bijouterie | boutique (4) |
+| Parcelles colonie A et B | parcelle de hutte (2) |
+| Puits de la Grand-rue, cour au linge | décor : hors du compte |
+
+Les **deux parcelles colonie** restent dans le hub. Elles sont repoussées dans un bloc à l'est (x 38…63, z 83…120), à plus de 30 blocs de l'axe, derrière le stand de tir, la bijouterie et le bazar. Le joueur qui monte l'axe ne les longe plus. Les sortir vraiment du centre demande une autre destination : question 3.
+
+### 5.3 Ce qui sort du centre (`hors_centre`)
+
+| Élément | Va vers | Pourquoi |
+|---|---|---|
+| Maisons à colombages SO | ancienne place de la forge (-98…-73, 57…73) | collées à la porte sud, et recouvrant la barbacane |
+| Maisons à colombages SE | ancienne place du bazar (-105…-80, 30…50) | bordaient l'axe sud |
+| Verger du boulevard | ancienne place de l'apothicaire (100…117, 55…72) | laisse l'axe aux boutiques |
+
+L'îlot sud-ouest, où se trouvaient le bazar, la bijouterie et la forge, devient résidentiel. Il est desservi par `rue_des_ruelles` et `allee_puits_des_voeux`. Les trois ruelles restent en place.
+
+En échange, **six boutiques et services viennent border l'axe sud**, façade vers lui :
+- à l'ouest (porte en x -7) : forge, apothicaire, écuries ;
+- à l'est (porte en x 9, avec une allée et un pont-dalle sur la rigole) : stand de tir, bijouterie, bazar.
+
+**Surface des groupes de maisons déplacés** : le groupe SE passe de 1 320 à 500 blocs², soit environ 60 % de maisons en moins ; le groupe SO passe de 291 à 400 blocs². Le générateur remplit le polygone, il y aura donc moins de maisons SE (question 3).
+
+### 5.4 Limite de la preuve pour les maisons
+
+Les groupes `maisons` et les paires de maisons des `ZonesLibres` n'ont **aucune porte individuelle dans le JSON** : leurs maisons sont posées par le code. En A, la preuve se limite donc aux **groupes** : un bord du groupe touche un chemin de rang 2 ou 3 (C4 de groupe), le groupe ne recouvre rien (C9), il est compté au centre-ville (C8). La porte de **chaque maison** ne sera prouvée qu'en B, par le test `doorsReachPath`, qui part à pied de chaque porte jusqu'à un chemin.
+
+---
+
+## 6. Les toits
+
+Repris de `docs/oneshot/cite-toits-diagnostic.md`. Le diagnostic repose sur des vues **régénérées pendant ce chantier** : `CiteStructuresTest` lancé le 2026-12-03 à 05:08:01Z, BUILD SUCCESSFUL, vues datées de 05:08Z. Il n'utilise pas les vues anciennes de 00:56. Aucun fichier Java n'a été modifié. Les numéros de ligne correspondent au commit `ba499846`.
+
+### 6.1 La capture 06
+
+C'est une **maison à colombages** (`maisons/MaisonColombages`, deux étages, pente à 45°), très probablement des groupes SE ou SO près de la porte sud. On la voit côté gouttereau, le pignon à droite. Le crépi du pignon s'arrête à peu près au niveau de l'avant-toit ; au-dessus, un triangle plein de tuiles rouges d'un bloc d'épaisseur avance d'un bloc devant le mur. C'est à la fois « le pignon coupé » et « l'aile qui dépasse ».
+
+Le même défaut se retrouve sur **toutes** les vues de toits à pignon régénérées : maisons, taverne, banque, HdV, rangée et ruelles du sud, péage.
+
+### 6.2 La cause principale : la rive de pignon en tuiles pleines (H5)
+
+Sur un toit à deux pentes, la rangée de colonnes au bout du faîtage a un voisin « hors toit ». Le code donne à ce voisin la hauteur `yBase - 1`, puis remplit la colonne **en blocs pleins depuis `yBase` jusqu'au toit**. Chaque bout de faîtage devient un triangle massif de tuiles :
+- `build/Brush.java:436` : `lowest = … ? yBase - 1 : top[ni][nk]` ;
+- `build/Brush.java:441` : `for (int y = Math.max(yBase, lowest + 1); y < t; y++) c.set(…, m.full())` ;
+- même logique dans `centre/Toiture.java:194` et `:199-201`.
+
+Conséquences :
+- avec un débord `over = 1` (maisons, taverne, banque, HdV, péage, forge, écuries…), le triangle de tuiles est **un bloc devant** le mur de pignon. Le crépi existe derrière, mais il est caché, avec les colombages et la fenêtre ;
+- avec `over = 0` (rangée du sud, ruelles, façades du palais), le triangle de tuiles **est** le plan du pignon : `setIfAir` trouve des tuiles et ne pose aucun crépi.
+
+### 6.3 Les hypothèses de départ
+
+| | Verdict |
+|---|---|
+| **H1** — l'aile basse qui déborde hors des murs d'une aile haute | **Infirmée telle que formulée, variante confirmée sur la banque** : les ailes en croix, plus raides que le corps principal, ont leur rangée de débord arrière qui tombe dans les murs du corps, au-dessus de son toit. `insideWalls` ne l'écarte que si elle est plus basse (`Toiture.java:238`). Cela fait des « dents » en escalier qui sortent de la pente principale. |
+| **H2** — pignon arrêté à la hauteur d'une aile plus basse | **Non observée**, possible en code (`Toiture.java:246-266`). Ce n'est pas la cause de la capture 06. |
+| **H3** — maisons : encorbellement hors du pignon | **Infirmée** : toit, pignon et murs reçoivent la même boîte. Le crépi est posé, mais caché par H5. |
+| **H4** — `Brush.roof` sur boîtes accolées de hauteurs différentes | **Confirmée à la marge** pour la rangée du sud ; ailleurs (péage, ruelles, église), H5 seule. |
+
+### 6.4 Vues probantes
+
+| Vue | Ce qu'elle montre |
+|---|---|
+| ![maison haute](img/cite-toits/maison-haute-iso.png) | Maison à colombages, pente 2 : pignon entièrement en tuiles pleines (H5 ; H3 infirmée). |
+| ![maisons SE](img/cite-toits/maisons-sud-est-iso.png) | Le groupe probable de la capture 06 : tous les pignons en tuiles pleines. |
+| ![taverne est](img/cite-toits/taverne-est.png) | Pignon est de l'auberge : triangle de tuiles, aucun crépi (H5 via `Toiture`). |
+| ![banque](img/cite-toits/banque-iso.png) | Ailes en croix qui sortent de la pente principale (variante de H1). |
+| ![rangée du sud](img/cite-toits/sud-rangee-iso.png) | `over = 0` : pignons en tuiles, ressauts entre maisons (H4 + H5). |
+| ![péage](img/cite-toits/peage-iso.png) | `Brush.roof` simple : rive en tuiles pleines (H5). |
+
+Ce sont des rendus de test, pas le jeu.
+
+### 6.5 La correction, décrite pour B
+
+1. **H5, prioritaire** : elle corrige la capture 06 et presque tous les toits. Pour une colonne de bord, ne prendre `yBase - 1` (`base - 1` dans `Toiture`) que pour le voisin hors toit **dans le sens de la pente**, côté égout. Côté pignon, prendre la hauteur de la colonne elle-même. La rive se réduit alors à une marche et sa contremarche renversée, et le pignon de crépi en retrait devient visible, avec ses colombages et sa fenêtre. Quand `over = 0`, remplir le pignon **avant** le toit, ou en `set` jusqu'à `t - 1`. Fichiers : `Brush.roof` (`:431-442`), `Toiture.build` (`:189-202`), et le cône de `Brush` (`:552-561`) si le cas s'y présente.
+2. **Variante de H1** : dans `Toiture.build`, ignorer le débord arrière d'une aile en croix là où il tombe dans les murs d'une autre aile, **quelle que soit sa hauteur** (étendre `insideWalls`, `:234-244`). Sinon, prolonger l'aile en croix jusqu'à la pente principale (vraie noue).
+3. **H2** : remplir les pignons après la fusion des ailes, sur la carte de hauteur finale (`Toiture.java:220-226`), par précaution.
+4. **H3** : rien à corriger. **H4** : la correction H5 suffit.
+5. **Preuve en B** : nouveau contrôle `CiteChecks.roofsClosed`, appelé partout où `roofsClimb` l'est déjà : aucune tuile hors des murs et du débord autorisé, aucune colonne de pignon dont le crépi s'arrête sous le toit ou le dépasse, aucune colonne de rive pleine sur plus de 2 blocs de haut.
+
+La banque, l'HdV et le casino sortent de `Toiture` avec leur concept (temple à fronton, halle, cube à toit plat) : leurs défauts de pignon disparaissent avec la structure.
+
+---
+
+## 7. Entorses et limites connues
+
+Ce qui passe le contrôleur, mais au prix d'une entorse ou d'une approximation. Rien n'a été assoupli dans le contrôleur pour y arriver.
+
+**Le plan :**
+1. **Bassin haut et haut de l'escalier.** Le cercle du bassin empiète sur la dernière marche des deux volées (3 cases chacune, déjà vues par `--avant`) et occupe tout le passage vers l'avenue. Entre les parterres d'honneur et le bassin, il ne reste qu'une colonne libre. Les bras passent donc **sur le rebord du bassin**, par des ponts déclarés. La vraie correction touche la zone palais (question 7).
+2. **Rigole en x 7,5, pas en x 8** : elle occupe les cases 6 à 8, juste derrière la chaussée. En x 8, les bâtiments de l'est seraient à 5 blocs de l'axe, et la traverse deviendrait « le chemin le plus proche » au contrôle 5. Elle va de z 42 à z 134 : elle naît à la croix des échoppes, pas dans la fontaine.
+3. **`anneau_fontaine` est un fer à cheval.** L'arc `etals_du_marche` (r 144…149 autour de (0, -140)) traverse la place de la fontaine dans le JSON. Le générateur n'y pose pas d'étal (`place/Marche.java`, `FOUNTAIN_CLEAR = 19`), mais le JSON ne le dit pas : un anneau complet tombait au contrôle 6.
+4. **Le stand de tir garde son emprise de 45 × 20**, façade sur le petit côté (20) vers l'axe : la structure est à reprendre (C10).
+5. **Hauteurs des emprises déplacées** : reprises des voisins (y 72 à 80), sans comparaison à `CiteTerrain`. Les écuries (y 72) jouxtent l'apothicaire (y 77) : à vérifier en B.
+6. **Portes déclarées = intentions.** En A, rien ne relie le point `porte` à la porte réellement générée : `Site` ne fixe que le côté. B doit poser la porte à cette position, et `doorOnEntrance` vérifiera la position à ±1 bloc.
+
+**Le contrôleur (non modifié, limites relevées pendant le travail) :**
+1. **Une ruelle ne peut pas être `decor`.** Le contrôle 8 refuse `decor` pour un élément de kind `batiment`. Or `ruelle_enchanteur`, `ruelle_bazar` et `ruelle_bijouterie` sont des passages pavés (`sud/Ruelle.java`). Elles restent sans catégorie, ont reçu une porte, et `ruelle_bijouterie` une allée : c'est artificiel. Piste : les déclarer comme places.
+2. **L'arc des étals est vu comme continu**, alors que le générateur laisse un passage de 3 blocs tous les 8 blocs. Aucun chemin ne peut donc traverser le marché dans le plan, même là où le jeu le permet.
+3. **Un pont n'a aucun contrôle d'extrémité** (C2) : rien n'empêche un « pont » de servir d'allée. Ce n'est pas exploité ici : les ponts ne couvrent que l'eau, plus 1,5 bloc de part et d'autre.
+4. **Contrôle 10** : le message garde la largeur de l'emprise d'origine, même si un `deplace` la tourne. Il est juste pour les six cas actuels, aucune emprise n'ayant été tournée.
+5. **Le hub s'arrête en z -5** (§5.1).
+
+---
+
+## 8. Liste chiffrée du chantier B
+
+Recomptée depuis `plan-circulation.json` (L1) et `cite-imperiale-concepts.md` (L9). Durées : temps d'agent estimé, hors attente de Duncan.
+
+### 8.1 Les comptes
+
+| Poste | Compté dans L1 / L9 |
+|---|---|
+| Chemins | **32** : 6 de rang 1, 6 de rang 2, 20 de rang 3. 2 existent déjà (les volées) ; 8 remplacent une route actuelle ; 22 sont neufs. |
+| Places | 16, dont 12 existantes (fontaine, croissant, terrasse, avenue, 8 paliers) et 4 neuves (croix des échoppes, parvis de l'HdV, du casino, de l'église). |
+| Ponts déclarés | **13**, dont 4 sur la zone palais. |
+| Parvis dégagés | **11**. |
+| Éléments déplacés (`deplace`) | **14** : 8 boutiques et services (forge, apothicaire, écuries, stand de tir, bijouterie, bazar, tour du mage, atelier d'armes), 2 parcelles colonie, 2 groupes de maisons, 2 décors (verger, cour au linge). |
+| Rotations de façade (C10) | **6** : HdV, casino, enchanteur, stand de tir (structures à reprendre) ; parcelle de l'hôtel de ville et parcelle colonie A (parcelles de hutte : seul le côté d'entrée change, question 12). |
+| Concepts à construire | **16**. Refonte de la structure : banque, HdV, casino (enveloppe), forge, tour du mage, bijouterie (façade) = 6. Ajouts sur la structure existante : taverne, écuries, atelier d'armes, enchanteur, apothicaire, bazar, stand de tir, étals, église, tableau des groupes = 10. |
+| Blocs Blockbench des concepts | **56** entrées « Blocs Blockbench » des 16 pages (le crépi bleu nuit, commun à l'HdV et à l'enchanteur, compté une fois). Plusieurs sont des **pièces géantes** qui seront des assemblages de plusieurs tuiles (pièce d'or, marteau, livre, gemme, fiole, arc…) : le nombre de fichiers de modèle sera plus élevé, selon la réponse à la question 5. |
+| Palettes encore en vanilla | **15** (`passation-cite-imperiale.md §7`) : `tuile_rouge_sombre`, `tuile_brune`, `crepi_blanc`, `crepi_ocre`, `colombage_brun`, `plancher`, `pierre_taillee`, `pierre_chainage`, volets, portes, vitres, rambarde, cheminée, haie, lanterne suspendue. |
+| Blocs sans modèle en jeu | **15** (fiche §B) : cause à trouver avant tout nouveau modèle. |
+
+La conception estimait 30 à 40 blocs d'enseigne ; le recompte en donne **56**, d'où le poste Blockbench revu à la hausse.
+
+### 8.2 Les durées
+
+| Poste | Contenu | Fichiers ou classes | Durée |
+|---|---|---|---|
+| Plan appliqué au générateur | Annexe chargée ; `CitePlan` lit chemins, places, ponts, dégagés, variante d'eau retenue, traversables, façades et portes ; masque de dégagement ; 22 chemins neufs et 8 remplacés pavés ; 13 ponts ; allées de porte avant le décor ; `Allees`, `Verdure`, `Lampadaires`, `ZonesLibres`, `Trees`, `Jardins`, décor des paliers de `GrandEscalier` (dont `lamps()`) ; tests `pathsClear` et `doorsReachPath` | `CitePlan`, `Site`, `rues/*`, `decor/*`, `palais/GrandEscalier`, `CiteChecks` | ≈ 3 h |
+| Déplacements et rotations | 14 éléments déplacés, 6 rotations, hauteurs à confronter à `CiteTerrain` | `plan.json` et annexes | ≈ 1 h 30 |
+| Toits | H5, variante de H1, H2 par précaution, `roofsClosed` | `Brush`, `Toiture`, `CiteChecks` | ≈ 1 h 30 |
+| 15 blocs sans modèle | Trouver la cause, corriger | ressources `assets/`, enregistrement | ≈ 1 h |
+| Services | Stock initial de l'HdV, 5 textures de chevaux, catalogues du sud et `SudShopsTest` | — | ≈ 1 h 30 |
+| Monde `Cite_test` propre | Nom affiché « Cite_test », sans la colline striée, `publishSave` | `mod/env/saves.json` | ≈ 45 min |
+| 16 concepts construits | 6 refontes (≈ 40 min) + 10 ajouts (≈ 20 min) + clignotement du casino (code, ≈ 30 min) | structures `centre/*`, `sud/*`, `jeux/*`, `eglise/*` | ≈ 7 h 30 |
+| Blockbench | 15 palettes + 56 pièces de concept, export, intégration au kit | `art/*.bbmodel`, `assets/` | ≈ 7 à 8 h |
+| Captures au regard du joueur et 2 tours de vérification | Marche sur l'axe sud, sur la place, depuis le palais | — | ≈ 3 h |
+| Build, JUnit, GameTests, `checkEnv` | — | — | ≈ 1 h |
+| **Total** | | | **≈ 28 à 29 h d'agent** |
+
+C'est **près de trois fois les 10 h** proposées par la fiche pour B. D'où la proposition de couper B en deux, avec un point de validation entre les deux.
+
+### 8.3 Proposition B1 / B2
+
+| | Contenu | Durée | Ce que Duncan voit à la fin |
+|---|---|---|---|
+| **B1 — une ville lisible** | Plan appliqué, déplacements et rotations, toits, 15 blocs sans modèle, services, monde `Cite_test` propre, captures au regard du joueur, build et tests | ≈ 12 h | Une ville où l'on marche de la porte sud au palais sans obstacle, chaque porte reliée à un chemin, les boutiques en bord d'axe, des toits fermés. Les boutiques ont encore leur ancienne apparence, à leur nouvelle place. |
+| **B2 — des boutiques qui disent ce qu'elles sont** | 16 concepts construits, Blockbench (palettes et pièces d'enseigne), captures et vérification | ≈ 17 h | Chaque boutique reconnaissable de loin, enseignes en grand, plus aucune palette vanilla. |
+
+B1 ne dépend d'aucune modélisation Blockbench, sauf si la cause des 15 blocs sans modèle l'exige. B2 démarre sur un plan déjà construit et vérifié, donc sans risque de régénération complète pour une erreur de plan.
+
+---
+
+## 9. Questions pour Duncan
+
+Décisions réservées ou ambiguës. Aucune n'a été tranchée par le chantier A.
+
+1. **Validation du plan de circulation et de chaque concept.** C'est le point d'arrêt du chantier A.
+2. **Canal sud** : rigole latérale (x 7,5) ou suppression ? Les deux variantes passent le contrôleur. Garder le canal au milieu de l'axe (variante `actuel`) empêche d'en faire une rue lisible : le contrôle 3 échoue.
+3. **Parcelles colonie A et B** (ses huttes) : elles quittent le bord de l'axe pour un bloc à l'est, mais restent dans le hub. Les envoyer ailleurs (poches résidentielles du sud, ou quartiers 26/27, qui sont à lui) ? Et accepter que le groupe de maisons SE perde environ 60 % de ses maisons en changeant de place ?
+4. **Rangée de boutiques SO et ruelles** (`sud_rangee`, `sud_ruelle`) : elles n'ont pas de vendeur. Leur donner des métiers existants, ou les traiter comme des maisons, donc hors du centre ?
+5. **Enseignes géantes** : un modèle de bloc tient dans 3 × 3 × 3 blocs au plus. Assemblage de blocs-tuiles (simple, reste dans le kit) ou rendu de block entity (plus libre, plus de code) ? C'est un choix d'architecture durable.
+6. **Durée de B** : environ 28 h au lieu de 10 h. Accepter, ou couper en B1 (≈ 12 h) puis B2 (≈ 17 h) ?
+7. **Zone palais** : les deux bras sur le rebord du Bassin haut, leurs ponts sur le Canal du palais, l'avenue, la terrasse et la plateforme déclarées traversables, le retrait des piliers à urnes de la bande. Rien ne déplace le palais ni la plateforme. Accord sur chacun ? Ou préfère-t-il réduire le bassin ou raccourcir l'avenue ?
+8. **« La façade regarde le chemin le plus proche »** : le contrôleur applique la lettre de la fiche (le plus proche, sans compter l'allée propre du bâtiment). Une autre lecture, plus proche de sa règle « ceux qui bordent la rue sud la regardent », ferait primer le chemin de rang le plus faible à portée. Laquelle veut-il ?
+9. **Couleur des particules de la banque** (mémoire `landmark-particles` : une couleur propre, pas encore choisie). Aucune n'est proposée.
+10. **Poternes** : les Routes SO et SE commencent à l'intérieur du rempart, sans porte. Les relier au réseau demande une poterne à chacun des deux départs. Accepte-t-il de percer le rempart, ou faut-il laisser ces routes isolées ?
+11. **Quartiers 26/27** : quatre allées d'accès y sont tracées, avec une porte par zone, pour que chaque zone touche un chemin. Veut-il ces allées dans ses parcelles ? Sinon, le contrôle de groupe doit ignorer ces zones.
+12. **Parcelle de l'hôtel de ville** : sa façade passe du sud à l'ouest, vers la volée est de l'escalier. C'est sa hutte : accepte-t-il ce changement de côté ?
+13. **Couverture de l'église** : passer en ardoise, ou garder ? (fiche concept 15.)
+14. **Portes décentrées** de l'atelier d'armes et de l'apothicaire : vitrine des deux côtés de la porte, ou exception justifiée ?
+
+**Ce qui n'a pas été fait** : rien de ce plan n'a été vu en jeu. Les preuves sont celles du contrôleur, de ses tests et des rendus vus du ciel. Le test en jeu par un humain vient avec B.
