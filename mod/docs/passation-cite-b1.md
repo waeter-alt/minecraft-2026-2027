@@ -30,7 +30,7 @@ Pour la visite de Duncan. Le détail de ce qui est fait, des écarts et de ce qu
 
 Les captures « avant » sont celles de Duncan. Les « après » sont prises au même endroit, d'une pose déduite de l'image et du §4 du plan. Pour 06 et 07, le lieu est probable, pas certain.
 
-**Limite** : ces huit « après » datent de 17:05Z (commit `ff3ccae2`), avant les correctifs du tour 1. On y voit encore les blocs du kit en cube violet et noir, et ni les portails, ni la rampe, ni le pied d'escalier dégagé. Elles ne sont pas reprises à ce jour.
+**Limite** : ces huit « après » ont été refaites à 19:30Z sur le `Cite_test` régénéré (commit `6a54642a`), sans cube violet. Seule la borne de quai du pied d'escalier, retirée ensuite (`7c90fa74`), y est encore visible.
 
 | | Avant | Après | Ce qui a changé |
 |---|---|---|---|
@@ -76,7 +76,7 @@ Fait et prouvé (preuves datées au §10.2 et §10.3 du plan) :
 - **`checkEnv`** (2026-12-03 17:07Z) : aucun `PROBLÈME`, deux avertissements de configs écrites par les clients de test dans `run/`, non recapturées volontairement (détail au §10.3 du plan).
 
 Pas fini :
-- **Les captures de marche** (axe sud 1 à 4, place, escalier, palais, toits, « après » 01 à 08) sont antérieures aux correctifs du tour 1 : à reprendre sur le monde régénéré.
+- **Les captures de marche** (axe sud 1 à 4, place, escalier, palais, toits, « après » 01 à 08) sont refaites sur le monde régénéré (`6a54642a`) ; les vues du pied d'escalier montrent encore la borne retirée en `7c90fa74`, comme le `Cite_test` publié.
 - **Rien de tout cela n'a été testé en jeu par un humain.** Les preuves sont les captures, le contrôleur et les tests.
 
 ## 6. Questions ouvertes pour Duncan
