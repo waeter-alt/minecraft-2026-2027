@@ -56,6 +56,12 @@ public final class ArenaScoring
     static final int RESPAWN_GRACE_TICKS = 40;
     private static boolean warnedShared;
 
+    static
+    {
+        // The streak shown over the ammunition in the PvP HUD
+        ArenaHud.addProvider((player, state) -> state.streak = SCORE.streak(player.getUUID()));
+    }
+
     private ArenaScoring()
     {
     }
@@ -172,6 +178,7 @@ public final class ArenaScoring
             SCORE.death(victim.getUUID());
             send(victim, new ArenaEventPayload(ArenaEventPayload.Kind.KILL, ArenaEventPayload.NOBODY, "", -1, victim.getUUID(),
               victim.getGameProfile().getName(), victimColony, 0, 0, false, false));
+            ArenaHud.push(victim);
             return;
         }
         final ArenaScore.Result result = SCORE.kill(killer.getUUID(), victim.getUUID(), now, reinforcement, sameAddress(killer, victim), settings());
@@ -198,6 +205,9 @@ public final class ArenaScoring
             send(victim, new ArenaEventPayload(ArenaEventPayload.Kind.SHUTDOWN, killerId, killerName, killerColony, victim.getUUID(),
               victimName, victimColony, 0, 0, false, true));
         }
+        // The killer's streak and Influence went up, the victim's streak back to 0
+        ArenaHud.push(killer);
+        ArenaHud.push(victim);
     }
 
     private static void send(final ServerPlayer victim, final ArenaEventPayload payload)

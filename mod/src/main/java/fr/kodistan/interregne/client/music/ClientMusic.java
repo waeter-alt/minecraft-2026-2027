@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.client.music;
 
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.client.arena.ClientArena;
 import fr.kodistan.interregne.music.CityZone;
 import fr.kodistan.interregne.music.MusicSource;
 import fr.kodistan.interregne.music.TrackPools;
@@ -29,7 +30,9 @@ import java.util.Map;
 /**
  * The music of the imperial city, of the colonies and of survival, played on this client. See {@code mod/docs/musiques.md}.
  * <ul>
- *   <li>City (strongest): its theme, looped, fades in over everything else; Minecraft's own music is held silent.</li>
+ *   <li>Arena (strongest): its pool, drawn at random like the colony's, with a short pause; empty until the music pack
+ *   has arena tracks, and then Minecraft's own music plays.</li>
+ *   <li>City: its theme, looped, fades in over everything else; Minecraft's own music is held silent.</li>
  *   <li>Colony: its pool, tracks drawn at random (never the same twice in a row), a pause between two tracks.</li>
  *   <li>Survival (weakest): Minecraft's own choice, with the creative tracks drawn in now and then.</li>
  * </ul>
@@ -59,6 +62,15 @@ public final class ClientMusic
     private static final int CITY_FIRST = 20;
     private static final int CITY_RESTART = 40;
     /**
+     * Pool of the arenas, as the music pack names it (music.arene.*).
+     */
+    static final String ARENA_POOL = "arene";
+    /**
+     * Wait before the first arena track and between two (1 to 4 s): a fight is not the place for long silences.
+     */
+    private static final int ARENA_GAP_MIN = 20;
+    private static final int ARENA_GAP_MAX = 80;
+    /**
      * A new track needs a few ticks before the sound engine reports it as playing.
      */
     private static final int SETTLE_TICKS = 5;
@@ -83,6 +95,8 @@ public final class ClientMusic
     private static int gap;
     @Nullable
     private static String lastColonyTrack;
+    @Nullable
+    private static String lastArenaTrack;
 
     /**
      * What the survival mix decided for the next track: set once per track, so Minecraft's per-tick question
@@ -172,20 +186,28 @@ public final class ClientMusic
         final double z = mc.player.getZ();
         final CityZone city = forced == MusicSource.CITY ? new CityZone(dimension, (int) x, (int) z, 1_000_000) : forced == null ? cityZone : null;
         final boolean colony = forced == MusicSource.COLONY || (forced == null && inColony);
-        final MusicSource now = TRACKER.update(city, dimension, x, z, colony, !pool(TrackPools.CITY).isEmpty(), !pool(TrackPools.COLONY).isEmpty());
+        final boolean arena = forced == MusicSource.ARENE || (forced == null && ClientArena.inArena());
+        final MusicSource now = TRACKER.update(city, dimension, x, z, colony, !pool(TrackPools.CITY).isEmpty(), !pool(TrackPools.COLONY).isEmpty(),
+          arena, !pool(ARENA_POOL).isEmpty());
 
         if (now != owner)
         {
             fadeCurrentOut();
             owner = now;
-            gap = now == MusicSource.CITY ? CITY_FIRST : now == MusicSource.COLONY ? between(COLONY_FIRST_MIN, COLONY_FIRST_MAX) : 0;
+            gap = switch (now)
+            {
+                case ARENE -> between(ARENA_GAP_MIN, ARENA_GAP_MAX);
+                case CITY -> CITY_FIRST;
+                case COLONY -> between(COLONY_FIRST_MIN, COLONY_FIRST_MAX);
+                case SURVIVAL -> 0;
+            };
         }
         FADING.removeIf(track -> track.isStopped() || (track.age() > SETTLE_TICKS && !sounds.isActive(track)));
         if (current != null && current.age() > SETTLE_TICKS && !sounds.isActive(current))
         {
             // The track ended (or could not play: no file, slider at zero): the next one comes after a pause
             current = null;
-            gap = owner == MusicSource.CITY ? CITY_RESTART : between(COLONY_GAP_MIN, COLONY_GAP_MAX);
+            gap = owner == MusicSource.CITY ? CITY_RESTART : owner == MusicSource.ARENE ? between(ARENA_GAP_MIN, ARENA_GAP_MAX) : between(COLONY_GAP_MIN, COLONY_GAP_MAX);
         }
         if (current == null && owner != MusicSource.SURVIVAL && gap-- <= 0)
         {
@@ -196,13 +218,18 @@ public final class ClientMusic
     private static void startTrack(final SoundManager sounds)
     {
         final boolean city = owner == MusicSource.CITY;
-        final List<String> pool = pool(city ? TrackPools.CITY : TrackPools.COLONY);
-        final String track = city ? TrackPools.theme(pool) : TrackPools.pick(pool, lastColonyTrack, RANDOM::nextInt);
+        final boolean arena = owner == MusicSource.ARENE;
+        final List<String> pool = pool(city ? TrackPools.CITY : arena ? ARENA_POOL : TrackPools.COLONY);
+        final String track = city ? TrackPools.theme(pool) : TrackPools.pick(pool, arena ? lastArenaTrack : lastColonyTrack, RANDOM::nextInt);
         if (track == null)
         {
             return;
         }
-        if (!city)
+        if (arena)
+        {
+            lastArenaTrack = track;
+        }
+        else if (!city)
         {
             lastColonyTrack = track;
         }
@@ -274,7 +301,7 @@ public final class ClientMusic
                 }
             }
             final Map<String, List<String>> built = new HashMap<>();
-            for (final String name : List.of(TrackPools.CITY, TrackPools.COLONY, TrackPools.CREATIVE))
+            for (final String name : List.of(ARENA_POOL, TrackPools.CITY, TrackPools.COLONY, TrackPools.CREATIVE))
             {
                 built.put(name, TrackPools.tracks(paths, name));
             }

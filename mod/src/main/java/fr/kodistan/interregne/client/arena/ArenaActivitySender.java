@@ -14,7 +14,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
  * Tells the server the player is active from what the player does, not from what the server sees move: with Shoulder
- * Surfing the camera turns on its own, and the player's body does not. Sends at most once a second.
+ * Surfing the camera turns on its own, and the player's body does not. Sends at most once a second, only in an arena.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID, value = Dist.CLIENT)
 public final class ArenaActivitySender
@@ -35,7 +35,8 @@ public final class ArenaActivitySender
     {
         final Minecraft mc = Minecraft.getInstance();
         final LocalPlayer player = mc.player;
-        if (player == null || mc.level == null)
+        // Out of the arenas nobody counts the activity: no packet at all
+        if (player == null || mc.level == null || !ClientArena.inArena())
         {
             lastYaw = Float.NaN;
             lastPitch = Float.NaN;
