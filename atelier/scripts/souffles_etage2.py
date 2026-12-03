@@ -41,6 +41,12 @@ HAUT_CHEMINEE = 75
 CORNICHE = 63                                               # le sol de l'alcove (bloc) : pieds a 64, 11 au-dessus de l'eau (53)
 ALCOVE = (-75, -70, 40, 45)                                 # x0, x1, z0, z1 ; la levre de la corniche est le bord de son sol, sur la ligne z0
 ANCRE_CITERNE = (-73, CORNICHE + 4, 43)                     # 3,5 au-dessus des pieds de la corniche, a 3,5 de son bord
+# le toit de la voute et le dessus de la tour sont hors du parcours : (x0, y0, z0, x1, y1, z1) des pieds qui renvoient au dernier perchoir
+HORS_TOIT = ((MUR_CHEMINEE, VOUTE + 2, CITERNE[2], -53, VOUTE + 4, CITERNE[3] - 1),   # la ou le mur de la galerie borde le toit
+             (-52, VOUTE + 2, CITERNE[2], CITERNE[1], VOUTE + 4, CITERNE[3]),          # plus a l'est, jusqu'au bord sud
+             (TOUR[0], VOUTE + 1, TOUR[2], TOUR[1], VOUTE + 3, TOUR[3]))               # le dessus de la tour, un bloc plus bas
+# qui touche aussi la cheminee n'est pas sur le toit (colle a sa paroi, l'arrondi du jeu deborde d'un cheveu)
+SAUF_CHEMINEE = (CHEMINEE[0], VOUTE, CHEMINEE[2], CHEMINEE[1], HAUT_CHEMINEE - 1, CHEMINEE[3])
 VITESSE_COURANT = 8
 NICHE = (-50, 45, 21)                                       # le coffre immerge, dans le mur nord du bassin
 NOYES = ((-60, 45, 30), (-52, 45, 40), (-45, 45, 28))
@@ -368,5 +374,6 @@ def construire(pied, infos):
                      "fanions": [(x, PIEDS_C + 3, FANIONS_Z) for x in FANIONS_X], "coffre": COFFRE_NID, "porte_nid": PORTE_NID,
                      "squelettes": list(SQUELETTES), "brise": BRISE, "rappels": list(RAPPELS), "alcove_haute": ALCOVE_HAUTE},
         "rappels": list(RAPPELS),
+        "toit": {"boites": list(HORS_TOIT), "sauf": SAUF_CHEMINEE},
     }
     return b

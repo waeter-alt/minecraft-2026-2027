@@ -370,8 +370,9 @@ l'emprise (`BORNES`), pour l'aile C.
 
 **Le toit de la Citerne (retour de Luca, 3/12) : on ne doit pas y monter.** Deux accès fermés : la paroi est de la cheminée, restée à la
 hauteur de la voûte (elle monte désormais jusqu'à `HAUT_CHEMINEE`), et le bord nord de la galerie (un mur de quatre blocs à partir de la
-marche, avec des jours à hauteur d'yeux). Un garde-corps ne suffit pas : c'est un bloc de barreaux, haut d'un bloc, qu'on saute. Reste
-possible : se laisser tomber de l'Aire (bord ouest) sur ce toit, ou y planer à la paravoile ; on redescend par le bas de la galerie.
+marche, avec des jours à hauteur d'yeux). Un garde-corps ne suffit pas : c'est un bloc de barreaux, haut d'un bloc, qu'on saute. Restait
+la chute depuis le bord ouest de l'Aire (et la paravoile) : qui se pose sur ce toit ou sur le dessus de la tour de l'escalier est renvoyé au
+dernier perchoir (`HORS_TOIT`, `souffles_rattrape`, trois boîtes dans le tick). Ni en créatif ni en spectateur.
 
 **La remise à zéro** reprend aussi les clés d'étain et du Nid et redonne l'équipement de départ. Elle ne vide pas les emplacements
 d'accessoires (paravoile au dos, cape).

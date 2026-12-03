@@ -67,6 +67,10 @@ def construire(infos, txt, pos):
         "execute if score #libre cine matches 0 run function atelier:souffles_cine_debut_citerne")
     tick.append(f"execute if score #citerne souffles matches 0 if entity @a[{zone(c['zone'])},gamemode=!spectator] "
                 "run function atelier:souffles_citerne_atteinte")
+    # -------------------------------------------------------------------------------------------- le toit
+    toit = e["toit"]                                    # qui s'y pose (de l'Aire, en planant) repart comme apres une chute dans le vide
+    tick += [f"execute as @a[{zone(b)},gamemode=!spectator,gamemode=!creative] at @s unless entity @s[{zone(toit['sauf'])}] "
+             "run function atelier:souffles_rattrape" for b in toit["boites"]]
     # -------------------------------------------------------------------------------------------- le Carillon
     k = e["carillon"]
     f["souffles_carillon_atteint"] = _fichier(

@@ -6,13 +6,16 @@ bond de la cape puis du grappin (simulee), le parcours controle sur les blocs po
 import math
 import sys
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import souffles_etage1 as e1  # noqa: E402
 import souffles_etage2 as e2  # noqa: E402
+import souffles_etage3 as e3  # noqa: E402
 import souffles_grappin as grappin  # noqa: E402
+import souffles_vol as sv  # noqa: E402
 import verif_souffles as verif  # noqa: E402
 import re  # noqa: E402
 
@@ -519,6 +522,76 @@ class TestClochesDeRappel(unittest.TestCase):
     def test_les_messages_ne_donnent_aucune_solution_ni_point_cardinal(self):
         for _, message in self.CLOCHES:
             self.assertFalse(re.search(r"\b(nord|sud|ouest|gauche|droite)\b|l'est\b", message.lower()), message)
+
+
+class TestToitHorsParcours(unittest.TestCase):
+    """Le toit de la Citerne et le dessus de la tour : qui s'y pose (en sautant de l'Aire, en planant) est renvoye au dernier perchoir.
+    Les boites sont relues dans les commandes du tick, en coordonnees du monde."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.regles = [l for l in lignes("souffles_tick") if "unless entity @s[x=" in l and l.endswith("run function atelier:souffles_rattrape")]
+        motif = re.compile(r"x=(-?\d+),y=(-?\d+),z=(-?\d+),dx=(\d+),dy=(\d+),dz=(\d+)")
+        boite = lambda m: tuple((int(m[i]), int(m[i]) + int(m[i + 3]) + 1) for i in range(3))  # noqa: E731
+        cls.boites = [boite(motif.findall(l)[0]) for l in cls.regles]
+        cls.sauf = [boite(motif.findall(l)[1]) for l in cls.regles]
+        cls.tout = verif.atteindre(BLOCS, INFOS, grappin=True, cape=True)
+        cls.avant_l_aire = verif.atteindre(BLOCS, INFOS, evenements=["la grille de la galerie", "la grille de l'escalier",
+                                                                     "la grille de l'anneau", "la porte d'etain", "le bond de la cape"])
+        tx0, tx1, tz0, tz1 = e2.TOUR
+        cls.toit = {c for c in cls.tout - cls.avant_l_aire
+                    if (c[1] == e2.VOUTE + 2 and e2.MUR_CHEMINEE <= c[0] <= e2.CITERNE[1] and e2.CITERNE[2] <= c[2] <= e2.CITERNE[3])
+                    or (c[1] == e2.VOUTE + 1 and tx0 <= c[0] <= tx1 and tz0 <= c[2] <= tz1)}
+
+    def pris(self, xs, ys, zs):
+        """Le corps (intervalles du gabarit) declenche-t-il une des regles ? Comme le jeu : les boites qui se touchent seulement ne comptent pas."""
+        corps = [(a + o, b + o) for (a, b), o in zip((xs, ys, zs), ds.ORIGINE)]
+        touche = lambda boite: all(a < d and c < b for (a, b), (c, d) in zip(corps, boite))  # noqa: E731
+        return any(touche(b) and not touche(s) for b, s in zip(self.boites, self.sauf))
+
+    def test_les_joueurs_en_creatif_ou_en_spectateur_ne_sont_pas_renvoyes(self):
+        self.assertTrue(self.regles)
+        for ligne in self.regles:
+            self.assertIn("gamemode=!spectator,gamemode=!creative", ligne)
+
+    def test_chaque_case_du_toit_ou_l_on_tombe_est_couverte(self):
+        self.assertGreater(len(self.toit), 1000)
+        manquees = [(x, y, z) for x, y, z in sorted(self.toit) if not self.pris((x + 0.2, x + 0.8), (y, y + 1.8), (z + 0.2, z + 0.8))]
+        self.assertEqual(manquees[:5], [])
+
+    def test_aucun_passage_prevu_n_est_renvoye_meme_en_sautant_contre_les_murs(self):
+        cases = set(self.avant_l_aire)
+        for p in INFOS["plateformes"].values():
+            x0, x1, z0, z1 = p["boite"]
+            cases |= {(x, p["y"] + 1, z) for x in range(x0, x1 + 1) for z in range(z0, z1 + 1)}
+        prises = [(x, y, z) for x, y, z in sorted(cases) if self.pris((x, x + 1), (y, y + 3.05), (z, z + 1))]
+        self.assertEqual(prises[:5], [])
+        apres = [(x, y, z) for x, y, z in sorted(self.tout - self.toit) if self.pris((x + 0.2, x + 0.8), (y, y + 1.8), (z + 0.2, z + 0.8))]
+        self.assertEqual(apres[:5], [])
+
+    def test_dans_la_cheminee_on_ne_declenche_rien_meme_colle_a_sa_paroi(self):
+        x0, x1, z0, z1 = e2.CHEMINEE
+        for x in range(x0, x1 + 1):
+            for z in range(z0, z1 + 1):
+                for y in range(e2.PIEDS2, e2.HAUT_CHEMINEE - 1):
+                    # un cheveu au-dela de la paroi : c'est ce que donne l'arrondi du jeu quand on s'y colle
+                    self.assertFalse(self.pris((x, x + 1 + 1e-6), (y, y + 1.8), (z - 1e-6, z + 1 + 1e-6)), (x, y, z))
+
+    def test_aucun_vol_du_puits_ni_le_premier_envol_ne_traverse_les_boites(self):
+        traces, vrai = [], sv.vol
+
+        def espion(*a, **k):
+            fin, trace = vrai(*a, **k)
+            traces.append(trace)
+            return fin, trace
+
+        with mock.patch.object(sv, "vol", espion):
+            verif.vols(BLOCS, INFOS)
+            verif.envol(sv.Monde(BLOCS, []), INFOS, (-10.0, e3.PIEDS3 + 0.5, 0.5))
+        self.assertGreater(len(traces), 5)
+        for trace in traces:
+            for _, p, _ in trace:
+                self.assertFalse(self.pris((p[0] - 0.3, p[0] + 0.3), (p[1], p[1] + 1.8), (p[2] - 0.3, p[2] + 0.3)), p)
 
 
 if __name__ == "__main__":
