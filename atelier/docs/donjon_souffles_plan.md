@@ -406,8 +406,36 @@ capture les aurait gardés comme des retouches). `_raccorder` écrit les raccord
 qu'il survole le haut du Puits. Les lignes viennent après celles qui retiennent la dernière plateforme. Restent possibles, sans danger : se
 tenir sur les garde-corps de la passerelle ou sur l'anneau.
 
-**La suite** : la Porte des Trois Pennes et Séraphin (version 6) ne sont pas construits ; à l'étape 21 l'objectif annonce une porte qui
-n'existe pas encore.
+**La suite** : la Porte des Trois Pennes et Séraphin, version 6 ci-dessous.
+
+## Version 6a : la Porte des Trois Pennes, la Couronne, le Séraphin tel quel, le Grand Saut (3/12/2026)
+
+Choix de Luca (3/12) : arène sur une île à part au sud ; deux étapes (6a : tout le parcours avec le Séraphin du mod tel qu'il est, aucun
+changement du mod ; 6b : le Séraphin adapté et sa tempête, donjon 4.16.0 sur son PC seulement, accord de Duncan avant tout partage) ; le
+Grand Saut finit dans un lac sur une île plus bas.
+
+- **La porte** : trois lampes allumées et aucune scène en cours, la porte de cuivre du perron disparaît (cinématique « pennes »).
+- **Le chemin** : un couloir à travers la paroi du Puits, un palier, 32 demi-marches vers le sud (aucun saut), une passerelle, l'entrée de la
+  Couronne. Départ à y 84, arrivée à y 100.
+- **La Couronne** : disque de 44 de large, bassin central de 14 sur 6 de profondeur avec ses deux roues (inutiles en 6a), quatre mâts à
+  ancrage, garde-corps tout autour sauf l'entrée.
+- **Le combat** : le Séraphin (`donjon:seraphin`, 300 PV) apparaît à la première entrée, point de réapparition à l'entrée. Il est ramené s'il
+  s'éloigne de plus de 40 blocs. Personne pendant 10 s : il disparaît et reviendra avec toute sa vie. Mourir ne la lui rend pas si
+l'on réapparaît aussitôt : on revient à l'entrée de la Couronne. Une chute avant la victoire ramène aussi à l'entrée.
+- **La victoire** : le mod appelle le tag `donjon:seraphin_mort` (écrit par `donjon_souffles.py`) ; six coffres vides (contenu à décider par
+  Luca) et le garde-corps de l'est s'ouvre.
+- **Le Grand Saut** : on tombe de 72 blocs dans le lac ; deux cloches sur la rive ramènent au Parvis, « La Tour des Souffles est délivrée ».
+- **Pas de sortie de parcours** : tombé de l'escalier (pieds sous 82) ou de la Couronne avant la victoire (sous 90) : retour à la dernière
+  plateforme ; de l'escalier comme de la Couronne on ne rejoint pas le faîte du Puits, même en planant.
+
+**Écarts avec le dossier de conception** : la Couronne n'est pas au sommet du Puits (la cime de l'arbre géant l'occupe) mais sur une île au
+sud ; en 6a il n'y a ni courants ascendants ni tempête, le Séraphin se bat comme dans l'archipel.
+
+**Garde-corps** : à côté de la paroi, l'escalier touche la margelle double du faîte ; `puits.raccorder` raccorde désormais aux dalles doubles,
+comme le jeu.
+
+Pour essayer sans refaire la Tour : `/tp @s -12.5 275 -12.5 90 0`, `/give @s donjon:paravoile`, `/gamemode adventure`, puis
+`/scoreboard players set #lampes souffles 3`.
 
 ## Pour l'agent qui construit
 

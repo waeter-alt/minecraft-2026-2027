@@ -20,6 +20,7 @@ import monde_atelier  # noqa: E402
 import souffles_aile_a  # noqa: E402
 import souffles_aile_b  # noqa: E402
 import souffles_aile_c  # noqa: E402
+import souffles_couronne  # noqa: E402
 import souffles_etage1  # noqa: E402
 import souffles_etage2  # noqa: E402
 import souffles_etage3  # noqa: E402
@@ -35,7 +36,7 @@ NOM_MONDE = "Tour des Souffles"
 ORIGINE = (0, 190, 0)                       # monde = gabarit + ORIGINE : les nuages du jeu (y 192) passent sous le bassin
 BORNES = ((-144, -26, -84), (100, 122, 96))  # l'emprise videe avant chaque pose (gabarit) ; l'aile A va jusqu'a x 93, l'aile B jusqu'a x -141
 STRUCTURES = ("souffles_puits", "souffles_pied", "souffles_etage1", "souffles_etage2", "souffles_etage3", "souffles_aile_a", "souffles_aile_b",
-              "souffles_aile_c", "souffles_nuages")
+              "souffles_aile_c", "souffles_couronne", "souffles_nuages")
 # les eaux sous le seuil de chute, vues de dessus (x0, z0, x1, z1) : le bassin en trois boites, le pertuis et le bassin de la poterne,
 # les deux fosses des soufflets, le bassin de la Fosse et la salle noyee de la Roue Maitresse ; le rattrapage les epargne. Aucune colonne
 # de vide n'y entre : qui rate le saut au-dessus du gouffre est rattrape, il ne tombe pas dans la salle noyee.
@@ -64,10 +65,11 @@ def construire():
     aile_b = souffles_aile_b.construire(pied, tout({"p": blocs, "d": pied, "1": etage1, "2": etage2, "3": etage3, "a": aile_a, "n": nuages}), infos)
     aile_c = souffles_aile_c.construire(blocs, tout({"p": blocs, "d": pied, "1": etage1, "2": etage2, "3": etage3, "a": aile_a, "b": aile_b,
                                                      "n": nuages}), infos)
+    couronne = souffles_couronne.construire(blocs, infos)
     infos.update(bassin=BASSIN, chute=CHUTE)
     parts = {"souffles_puits": blocs, "souffles_pied": pied, "souffles_etage1": etage1, "souffles_etage2": etage2, "souffles_etage3": etage3,
              "souffles_aile_a": aile_a, "souffles_aile_b": aile_b,
-             "souffles_aile_c": aile_c, "souffles_nuages": nuages}
+             "souffles_aile_c": aile_c, "souffles_couronne": couronne, "souffles_nuages": nuages}
     # les points ou l'on arrive restent degages : on y ote les plantes
     for x, y, z, _ in [infos["arrivee"]] + [p["perche"] for p in infos["plateformes"].values()]:
         for part in parts.values():
@@ -132,8 +134,9 @@ def ecrire(save, parts, infos, exports=RACINE / "exports"):
     perte = dp / "data/minecraft/loot_table/entities/breeze.json"            # la Brise de la salle des Deux Souffles ne laisse aucune tige
     perte.parent.mkdir(parents=True, exist_ok=True)
     perte.write_text(json.dumps({"type": "minecraft:entity", "pools": []}, indent=2), encoding="utf-8")
-    for etiquette, valeur in (("tick", "atelier:souffles_tick"), ("load", "atelier:souffles_charger")):
-        chemin = dp / f"data/minecraft/tags/function/{etiquette}.json"
+    for etiquette, valeur in (("minecraft/tags/function/tick", "atelier:souffles_tick"), ("minecraft/tags/function/load", "atelier:souffles_charger"),
+                             ("donjon/tags/function/seraphin_mort", "atelier:souffles_seraphin_mort")):    # le mod l'appelle a sa mort
+        chemin = dp / f"data/{etiquette}.json"
         chemin.parent.mkdir(parents=True, exist_ok=True)
         existantes = json.loads(chemin.read_text(encoding="utf-8"))["values"] if chemin.exists() else []
         chemin.write_text(json.dumps({"values": existantes + [v for v in (valeur,) if v not in existantes]}, indent=2), encoding="utf-8")

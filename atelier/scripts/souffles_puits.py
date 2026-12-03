@@ -341,6 +341,8 @@ def raccorder(blocs):
         if nom != "donjon:garde_corps":
             continue
         x, y, z = p
-        voisins = {f: blocs.get((x + dx, y, z + dz), AIR)[0] in pleins for f, (dx, dz) in
-                   (("north", (0, -1)), ("south", (0, 1)), ("east", (1, 0)), ("west", (-1, 0)))}
+        voisins = {}
+        for f, (dx, dz) in (("north", (0, -1)), ("south", (0, 1)), ("east", (1, 0)), ("west", (-1, 0))):
+            voisin, etat = blocs.get((x + dx, y, z + dz), AIR)
+            voisins[f] = voisin in pleins or dict(etat).get("type") == "double"        # une dalle double (le faite de la paroi) est pleine
         blocs[p] = S(nom, **dict(dict(props), **voisins))

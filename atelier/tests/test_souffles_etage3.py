@@ -88,7 +88,7 @@ class TestAire(unittest.TestCase):
             self.assertEqual(nom(haut), "minecraft:lightning_rod")                                                # inerte au depart
             self.assertNotIn(haut, INFOS["ancres"])
         self.assertEqual(INFOS["etage3"]["aire"]["ancres_mats"], [(mx, e3.E3 + 9, mz) for mx, mz in e3.MATS])
-        self.assertFalse([p for p, b in BLOCS.items() if b[0] == "donjon:ancrage" and p[1] >= e3.E3 + 5 and p[0] > -30 and p[2] < 60 and p[2] > 20])
+        self.assertFalse([p for p, b in BLOCS.items() if b[0] == "donjon:ancrage" and e3.E3 + 5 <= p[1] < e3.E3 + 30 and p[0] > -30 and p[2] < 60 and p[2] > 20])      # (la Couronne est 47 plus haut)
 
     def test_l_entree_est_ouverte_et_la_sortie_fermee_par_une_herse_de_trois_de_large_et_4_de_haut(self):
         aire = INFOS["etage3"]["aire"]

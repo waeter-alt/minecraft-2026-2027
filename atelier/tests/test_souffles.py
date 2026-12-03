@@ -295,8 +295,8 @@ class TestObjectifEtKit(unittest.TestCase):
         # les retouches gardees (atelier/donjon/souffles_retouches.json) ne sont pas versionnees : sur la machine de Luca elles forment une
         # piece de plus, sur un clone il n'y en a pas. Ce n'est pas un raccourci d'essai.
         self.assertEqual(sorted(n for n in PARTS if n != "souffles_retouches"),
-                         ["souffles_aile_a", "souffles_aile_b", "souffles_aile_c", "souffles_etage1", "souffles_etage2", "souffles_etage3", "souffles_nuages",
-                          "souffles_pied", "souffles_puits"])
+                         ["souffles_aile_a", "souffles_aile_b", "souffles_aile_c", "souffles_couronne", "souffles_etage1", "souffles_etage2",
+                          "souffles_etage3", "souffles_nuages", "souffles_pied", "souffles_puits"])
         poses = {b[0] for b in BLOCS.values()}
         self.assertNotIn("minecraft:stone_button", poses)
         self.assertNotIn("minecraft:oak_sign", poses)

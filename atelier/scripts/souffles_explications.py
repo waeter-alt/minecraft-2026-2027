@@ -28,7 +28,11 @@ ETAPES = (
     "Une penne repose sur son piédestal : prends-la, elle réveille quelque chose",                      # 18
     "La lampe d'azur est allumée : deux autres attendent, ailleurs dans la Tour",                       # 19
     "Deux lampes sont allumées : la dernière attend, ailleurs dans la Tour",                            # 20
-    "Les trois lampes brillent : la Porte des Trois Pennes les attendait, sur le perron",               # 21
+    "Les trois lampes brillent : la Porte des Trois Pennes s'ouvre, sur le perron",                    # 21
+    "La porte est ouverte : monte vers la Couronne",                                                    # 22
+    "La Couronne : le Séraphin retient le vent, abats-le",                                              # 23
+    "Le Séraphin est tombé : le Grand Saut t'attend au bord de la Couronne",                            # 24
+    "La Tour des Souffles est délivrée : le vent y chante de nouveau",                                  # 25
 )
 
 # l'objectif dans la Fosse aux Rabattants (aile B), par avancement (#progb de 1 a 7) : il remplace l'objectif ci-dessus tant qu'on y est
@@ -79,6 +83,11 @@ LIEUX = {
     "courant17": ("Un souffle se lève", "Au-dessus du gouffre, l'air monte"),
     "tour": ("Le Paratonnerre", "L'orage gronde, une penne luit"),
     "penne_orage": ("La penne d'orage", "Quelque part, une lampe s'allume"),
+    "porte_pennes": ("La Porte des Trois Pennes s'ouvre", "Un escalier monte vers le ciel"),
+    "couronne": ("La Couronne", "Le Séraphin retient le vent"),
+    "seraphin_vaincu": ("Le Séraphin est tombé", "Au bord, le garde-corps s'ouvre : le Grand Saut"),
+    "lac": ("Le Grand Saut", "Une cloche attend sur la rive"),
+    "delivree": ("La Tour des Souffles est délivrée", "Le vent y chante de nouveau"),
 }
 
 

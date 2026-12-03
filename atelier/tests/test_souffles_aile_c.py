@@ -563,7 +563,7 @@ class TestLogiqueDeLAileC(unittest.TestCase):
                           "execute if score #pennec souffles matches 1 run scoreboard players add #lampes souffles 1",
                           "execute if score #lampes souffles matches 2 run scoreboard players set #etape souffles 20",
                           "execute if score #lampes souffles matches 3 run scoreboard players set #etape souffles 21"])
-        self.assertEqual(len(ex.ETAPES), 22)
+        self.assertGreater(len(ex.ETAPES), 21)                                   # l'etape 21 a son objectif (la suite : version 6)
         # penne_a ecrit encore 19 (sa lampe seule), avant le compte
         a = lignes("souffles_penne_a")
         self.assertLess(a.index("execute if score #etape souffles matches 0..18 run scoreboard players set #etape souffles 19"),
