@@ -168,30 +168,40 @@ class SudBuildTest
         assertTrue(stands[0] >= 4, "brewing stands in the apothecary: " + stands[0]);
     }
 
-    /** The reserved volumes of the archery range are where the doc says they are (plan coordinates). */
+    /**
+     * The reserved volumes of the archery range are where the doc says they are, in the range's own frame: the plan no
+     * longer builds this structure on the range's plot (the games site's stand is built there, on a moved and turned
+     * plot), so plan coordinates would only test where the plot happens to be.
+     */
     @Test
     void archeryRangeZoneMatchesItsDoc()
     {
-        final MemoryCanvas range = build("sud_stand_de_tir", "stand_de_tir_a_l_arc");
         final int y = 76;
-        // Shooting line, in yellow, at plan x = 50 across the three lanes
-        for (final int z : new int[] {80, 76, 72})
+        final MemoryCanvas range = new MemoryCanvas();
+        new StandDeTir().build(Site.flat(range, 45, 20, y, 25, "sud_stand_de_tir/essai"));
+        final int[] middles = new int[StandDeTir.LANES.length];
+        for (int i = 0; i < middles.length; i++)
         {
-            assertTrue(range.get(50, y, z).is(Blocks.YELLOW_CONCRETE), "shooting line at z " + z);
+            middles[i] = (StandDeTir.LANES[i][0] + StandDeTir.LANES[i][1]) / 2;
         }
-        // The rail of the moving targets: plan x = 28, z 70…82, on smooth stone, nothing over it
-        for (int z = 70; z <= 82; z++)
+        // Shooting line, in yellow, across the three lanes
+        for (final int z : middles)
         {
-            assertTrue(range.get(28, y + 1, z).is(Blocks.RAIL), "rail at z " + z);
+            assertTrue(range.get(StandDeTir.LINE, y, z).is(Blocks.YELLOW_CONCRETE), "shooting line at z " + z);
+        }
+        // The rail of the moving targets, on smooth stone, nothing over it
+        for (int z = StandDeTir.RAIL_Z0; z <= StandDeTir.RAIL_Z1; z++)
+        {
+            assertTrue(range.get(StandDeTir.RAIL_X, y + 1, z).is(Blocks.RAIL), "rail at z " + z);
             for (int h = 2; h <= 8; h++)
             {
-                assertTrue(range.get(28, y + h, z).isAir(), "free over the rail at z " + z + " y " + (y + h));
+                assertTrue(range.get(StandDeTir.RAIL_X, y + h, z).isAir(), "free over the rail at z " + z + " y " + (y + h));
             }
         }
-        // The lanes stay open above the sand: only the fence posts of the lane edges rise
-        for (final int z : new int[] {80, 76, 72})
+        // The lanes stay open above the sand, from the line to the targets
+        for (final int z : middles)
         {
-            for (int x = 31; x <= 49; x++)
+            for (int x = StandDeTir.LINE + 1; x < StandDeTir.TARGET_X; x++)
             {
                 for (int h = 1; h <= 8; h++)
                 {
@@ -199,14 +209,15 @@ class SudBuildTest
                 }
             }
         }
-        // One fixed target per lane at plan x = 30, the scoreboard panel on the clubhouse wall at x = 59
-        for (final int z : new int[] {80, 76, 72})
+        // One fixed target per lane, the scoreboard panel on the clubhouse wall
+        for (final int z : middles)
         {
-            assertTrue(!range.get(30, y + 3, z).isAir(), "target at z " + z);
+            assertTrue(!range.get(StandDeTir.TARGET_X, y + 3, z).isAir(), "target at z " + z);
         }
-        for (int z = 73; z <= 79; z++)
+        for (int z = StandDeTir.PANEL_Z0; z <= StandDeTir.PANEL_Z1; z++)
         {
-            assertTrue(range.get(59, y + 3, z).is(Blocks.BLACK_CONCRETE) || range.get(59, y + 3, z).is(Blocks.GOLD_BLOCK), "panel at z " + z);
+            final var s = range.get(StandDeTir.PANEL_X, y + 3, z);
+            assertTrue(s.is(Blocks.BLACK_CONCRETE) || s.is(Blocks.GOLD_BLOCK), "panel at z " + z);
         }
     }
 }

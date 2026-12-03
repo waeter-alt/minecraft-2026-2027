@@ -1,16 +1,18 @@
 # Stand de tir à l'arc (n° 25) : la zone réservée pour le mini-jeu
 
-Le bâtiment est construit par `cite.sud.StandDeTir` (id de structure `sud_stand_de_tir`, élément `stand_de_tir_a_l_arc` de `plan.json`). Il pose tout ce qui se voit **et réserve** les volumes dont le mini-jeu de tir (cibles mobiles, scores) a besoin, de sorte qu'il n'y ait aucun bloc à déplacer le jour où la logique arrive. Ce fichier décrit ces volumes. Les constantes sont publiques dans `StandDeTir` ; `StandDeTir.lanesInPlan(plan, site)` et `StandDeTir.planBox(site, x0, z0, x1, z1)` les convertissent en coordonnées de plan.
+> **État depuis le plan logique (B1)** : ce n'est plus ce bâtiment qui est posé dans la cité. La parcelle n° 25 a été déplacée et tournée par `plan-circulation.json` (`rect [9, 57, 54, 77]`, `y = 76`, porte en `[9, 67]`, façade à l'ouest, sur l'axe sud) et c'est le stand du chantier des jeux (`cite.jeux.StandDeTir`, id `stand_de_tir`) qui y est construit, avec son propre contrat de tir (`ArcheryRange` : le bloc `pas_de_tir`). Le stand décrit ici (`cite.sud.StandDeTir`, id `sud_stand_de_tir`) reste enregistré sans parcelle. Ses volumes réservés restent valables **dans son repère local** (colonne « Local », vérifiée par `SudBuildTest.archeryRangeZoneMatchesItsDoc`). La colonne « Plan » et le tableau des repères décrivent son **ancienne** parcelle (`rect [26, 66, 71, 86]`, rue au nord) : ils ne correspondent plus à rien dans le monde.
 
-## Repères
+Le bâtiment pose tout ce qui se voit **et réserve** les volumes dont le mini-jeu de tir (cibles mobiles, scores) a besoin, de sorte qu'il n'y ait aucun bloc à déplacer le jour où la logique arrive. Ce fichier décrit ces volumes. Les constantes sont publiques dans `StandDeTir` ; `StandDeTir.lanesInPlan(plan, site)` et `StandDeTir.planBox(site, x0, z0, x1, z1)` les convertissent en coordonnées de plan pour un site donné.
 
-Le stand est dessiné dans son repère local (façade au sud, x le long de la façade, z du fond vers la rue), puis tourné vers sa rue. Ici la rue est **au nord** du plan : `entree = nord`, rotation de 180°.
+## Repères (ancienne parcelle)
+
+Le stand est dessiné dans son repère local (façade au sud, x le long de la façade, z du fond vers la rue), puis tourné vers sa rue. Sur l'ancienne parcelle, la rue était **au nord** du plan : `entree = nord`, rotation de 180°.
 
 | | |
 |---|---|
-| Élément du plan | `rect [26, 66, 71, 86]`, `y = 76` |
+| Élément du plan (avant B1) | `rect [26, 66, 71, 86]`, `y = 76` |
 | Taille locale | 45 × 20 (largeur x, profondeur z) |
-| Local → plan (monde de la cité) | `x_plan = 70 - x_local`, `z_plan = 85 - z_local` |
+| Local → plan (ancienne parcelle) | `x_plan = 70 - x_local`, `z_plan = 85 - z_local` |
 | Niveau du sol | `y = 76` (le dernier bloc plein) ; les pieds du tireur sont à `y = 77` |
 
 Dans le jeu, ajouter à `x_plan`, `z_plan` la position où la cité est générée (la fontaine est l'origine du plan : `/interregne cite generer tout <x> <y> <z>`).
@@ -19,7 +21,7 @@ Dans le jeu, ajouter à `x_plan`, `z_plan` la position où la cité est génér�
 
 Les trois couloirs de tir sont parallèles à la rue (est-ouest). On tire vers l'**ouest** (vers les x du plan qui diminuent).
 
-| Quoi | Local | Plan |
+| Quoi | Local | Plan (ancienne parcelle) |
 |---|---|---|
 | Ligne de tir | `x = 20` (constante `LINE`) | `x = 50` |
 | Couloir 1 | `z 4…6`, `x 20…40` | `z 79…81`, `x 30…50` |
