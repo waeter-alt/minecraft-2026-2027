@@ -16,7 +16,17 @@ import fr.kodistan.interregne.arena.ArenaState;
 import fr.kodistan.interregne.arena.entity.ArenaVendor;
 import fr.kodistan.interregne.network.ArenaKitsPayload;
 import fr.kodistan.interregne.politics.Influence;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.mojang.serialization.JsonOps;
+import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.resources.RegistryOps;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.server.MinecraftServer;
@@ -30,8 +40,14 @@ import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -327,6 +343,122 @@ public final class ArenaKitTests
             helper.assertTrue("interregne.arena.kit.refused.influence".equals(refusal), "kit pas à repayer après la sortie : " + refusal);
             finish(helper, player);
         }));
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // Class spells
+
+    /** The RPG kits and where each carries its class spells (the pack has no Curios: Spell Engine has no spell_book slot). */
+    private static final Map<String, ArenaKit.Where> SPELL_CARRIERS = Map.of("mage_feu", ArenaKit.Where.OFFHAND, "mage_givre", ArenaKit.Where.OFFHAND,
+      "archere", ArenaKit.Where.OFFHAND, "guerrier", ArenaKit.Where.OFFHAND, "elementaliste", ArenaKit.Where.OFFHAND,
+      "paladin", ArenaKit.Where.CHEST, "voleur", ArenaKit.Where.CHEST);
+    private static final String CONTAINER = "spell_engine:spell_container";
+    private static final String WHIRLWIND = "rpg_series:whirlwind";
+
+    private static JsonObject kitFile(final String id)
+    {
+        try (InputStream in = ArenaKitTests.class.getResourceAsStream("/data/interregne/arene_kit/" + id + ".json"))
+        {
+            if (in == null)
+            {
+                throw new IllegalStateException("arene_kit/" + id + ".json introuvable");
+            }
+            return JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject();
+        }
+        catch (final IOException e)
+        {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private static ItemStack stack(final ServerPlayer player, final String pile)
+    {
+        return ItemStack.CODEC.parse(RegistryOps.create(JsonOps.INSTANCE, player.registryAccess()), JsonParser.parseString(pile))
+          .getOrThrow(IllegalArgumentException::new);
+    }
+
+    private static boolean hasContainer(final ItemStack stack)
+    {
+        final DataComponentType<?> type = BuiltInRegistries.DATA_COMPONENT_TYPE.get(ResourceLocation.parse(CONTAINER));
+        return type != null && stack.has(type);
+    }
+
+    /** The active spells Spell Engine finds on the player now, recomputed from the hands and the armor. */
+    private static List<String> activeSpells(final ServerPlayer player)
+    {
+        try
+        {
+            final Class<?> source = Class.forName("net.spell_engine.internals.container.SpellContainerSource");
+            for (final String name : List.of("main_hand", "off_hand", "armor"))
+            {
+                source.getMethod("setDirty", Player.class, String.class).invoke(null, player, name);
+            }
+            source.getMethod("update", Player.class).invoke(null, player);
+            final List<?> actives = (List<?>) source.getMethod("activeSpellsOf", Player.class).invoke(null, player);
+            return actives.stream().map(holder -> ((Holder<?>) holder).unwrapKey().map(key -> key.location().toString()).orElse("?")).toList();
+        }
+        catch (final ReflectiveOperationException e)
+        {
+            throw new IllegalStateException("Spell Engine : sorts actifs illisibles", e);
+        }
+    }
+
+    /**
+     * Each RPG kit carries the six spells of its class book (mod/docs/mode-pvp.md, 4.3). With Spell Engine 1.10 and no
+     * Curios in the pack, there is no spell_book slot: a book only counts in the off hand when its container says
+     * {@code offhand}, and armor always counts. Checked here with a vanilla sword and a spell of Spell Engine itself
+     * (the RPG mods are not on this server): the off-hand book of the kits gives its spell, the same book without
+     * {@code offhand} gives nothing, a chestplate carrying the spells gives them. Then every kit file: one carrier, in
+     * the expected place, six spells, and a book that reads.
+     */
+    @GameTest(template = "empty", batch = BATCH)
+    public static void theKitsCarryTheirClassSpells(final GameTestHelper helper)
+    {
+        final ServerPlayer player = ArenaSessionTests.player(helper);
+        try
+        {
+            player.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SWORD));
+            player.setItemSlot(EquipmentSlot.OFFHAND, stack(player,
+              "{\"id\": \"spell_engine:spell_book\", \"components\": {\"" + CONTAINER + "\": {\"slot\": \"offhand\", \"spell_ids\": [\"" + WHIRLWIND + "\"]}}}"));
+            helper.assertTrue(activeSpells(player).contains(WHIRLWIND), "grimoire en main gauche ignoré : " + activeSpells(player));
+            player.setItemSlot(EquipmentSlot.OFFHAND, stack(player,
+              "{\"id\": \"spell_engine:spell_book\", \"components\": {\"" + CONTAINER + "\": {\"spell_ids\": [\"" + WHIRLWIND + "\"]}}}"));
+            helper.assertFalse(activeSpells(player).contains(WHIRLWIND), "grimoire sans « offhand » compté : la vérification ne prouve rien");
+            player.setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
+            player.setItemSlot(EquipmentSlot.CHEST, stack(player,
+              "{\"id\": \"minecraft:iron_chestplate\", \"components\": {\"" + CONTAINER + "\": {\"spell_ids\": [\"" + WHIRLWIND + "\"]}}}"));
+            helper.assertTrue(activeSpells(player).contains(WHIRLWIND), "sorts du plastron ignorés : " + activeSpells(player));
+
+            for (final Map.Entry<String, ArenaKit.Where> expected : SPELL_CARRIERS.entrySet())
+            {
+                final String id = expected.getKey();
+                final ArenaKit kit = ArenaKit.parse(id, kitFile(id), item -> true, item -> false);
+                final List<ArenaKit.Entry> carriers = kit.items().stream()
+                  .filter(entry -> entry.pile().has("components") && entry.pile().getAsJsonObject("components").has(CONTAINER)).toList();
+                helper.assertTrue(carriers.size() == 1, id + " : " + carriers.size() + " porteurs de sorts au lieu d'un");
+                final ArenaKit.Entry carrier = carriers.getFirst();
+                helper.assertTrue(carrier.slot().where() == expected.getValue(), id + " : sorts en " + carrier.slot().where());
+                final JsonObject container = carrier.pile().getAsJsonObject("components").getAsJsonObject(CONTAINER);
+                helper.assertTrue(container.getAsJsonArray("spell_ids").size() == 6, id + " : pas les six sorts du grimoire");
+                final JsonObject pile = carrier.pile().deepCopy();
+                if (expected.getValue() == ArenaKit.Where.OFFHAND)
+                {
+                    helper.assertTrue("spell_engine:spell_book".equals(carrier.item()), id + " : pas un grimoire en main gauche");
+                    helper.assertTrue("offhand".equals(container.get("slot").getAsString()), id + " : grimoire sans « offhand », ignoré en main gauche");
+                }
+                else
+                {
+                    // The RPG armor is not on this server: the container is read on a vanilla chestplate
+                    pile.addProperty("id", "minecraft:iron_chestplate");
+                }
+                helper.assertTrue(hasContainer(stack(player, pile.toString())), id + " : sorts perdus à la lecture de la pile");
+            }
+        }
+        finally
+        {
+            ArenaSessionTests.leave(player);
+        }
+        helper.succeed();
     }
 
     /**

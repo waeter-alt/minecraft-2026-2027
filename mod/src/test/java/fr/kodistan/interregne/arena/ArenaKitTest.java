@@ -68,6 +68,39 @@ class ArenaKitTest
         assertTrue(kits.stream().filter(kit -> !kit.id().equals("voleur") && !kit.id().equals("guerrier")).noneMatch(ArenaKit::recharge));
     }
 
+    /**
+     * Each RPG kit carries the six spells of its class book: without them the staff only casts its weapon spell and the
+     * melee kits have no skill at all. No Curios in the pack, so no spell_book slot: a book in the off hand, marked
+     * {@code offhand} for Spell Engine, or the chestplate when the off hand holds a shield or a dagger
+     * (ArenaKitTests.theKitsCarryTheirClassSpells checks both in the game).
+     */
+    @Test
+    void theRpgKitsCarryTheirClassSpells() throws IOException
+    {
+        for (final String id : KITS.subList(1, KITS.size()))
+        {
+            final List<ArenaKit.Entry> carriers = ArenaKit.parse(id, file(id), ALL, WEARS::contains).items().stream()
+              .filter(entry -> entry.pile().has("components") && entry.pile().getAsJsonObject("components").has("spell_engine:spell_container"))
+              .toList();
+            assertEquals(1, carriers.size(), id);
+            final ArenaKit.Entry carrier = carriers.getFirst();
+            final JsonObject container = carrier.pile().getAsJsonObject("components").getAsJsonObject("spell_engine:spell_container");
+            assertEquals(6, container.getAsJsonArray("spell_ids").size(), id);
+            assertTrue(container.get("pool").getAsString().contains(":spell_book/"), id);
+            if (carrier.slot().where() == ArenaKit.Where.OFFHAND)
+            {
+                assertEquals("spell_engine:spell_book", carrier.item(), id);
+                assertEquals("offhand", container.get("slot").getAsString(), id + " : ignored in the off hand without it");
+            }
+            else
+            {
+                assertEquals(ArenaKit.Where.CHEST, carrier.slot().where(), id);
+                assertTrue(file(id).getAsJsonArray("objets").asList().stream()
+                  .anyMatch(entry -> entry.getAsJsonObject().get("case").getAsString().equals("main_gauche")), id + " : off hand free, the book goes there");
+            }
+        }
+    }
+
     /** The base kit gives what it gave before the kits came as data: the arena tests count on its iron sword. */
     @Test
     void theBaseKitIsTheOldOne() throws IOException
