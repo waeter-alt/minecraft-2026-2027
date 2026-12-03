@@ -28,6 +28,21 @@ public record RegionActionPayload(BlockPos block, int action, int crate, int amo
 
     public static final int MARKET_SELL = 3;
 
+    /**
+     * Start a game of La récolte: the server records when it began.
+     */
+    public static final int COMPTOIR_GAME_START = 4;
+
+    /**
+     * Send the reserve to the warehouse without playing.
+     */
+    public static final int COMPTOIR_CASH = 5;
+
+    /**
+     * Send the reserve to the warehouse after a game: amount = catches, crate = resources missed.
+     */
+    public static final int COMPTOIR_CASH_BONUS = 6;
+
     public static final Type<RegionActionPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "region_action"));
 
     public static final StreamCodec<ByteBuf, RegionActionPayload> STREAM_CODEC = StreamCodec.composite(
