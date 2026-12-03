@@ -30,7 +30,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
 /**
  * The numbers of the city's special services, read from data/interregne/cite_services/ at start and on /reload:
  * {@code rachat.json} (what the auction house pays), {@code forge.json} (what a repair costs) and
- * {@code chevaux.json} (the five horses of the stables). A line that cannot be read is dropped with a warning kept in
+ * {@code chevaux.json} (the five horses of the stables) and {@code stock_initial.json} (the lots on the auction house's shelves
+ * when a world first opens, see {@link ResaleStock}). A line that cannot be read is dropped with a warning kept in
  * {@link #warnings()}; the rest still loads, and a missing file leaves the built-in defaults.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID)
@@ -63,9 +64,17 @@ public final class ServiceData extends SimpleJsonResourceReloadListener
     {
     }
 
+    /**
+     * One lot of the auction house's first shelves: {@code count} units of a plain {@code item}.
+     */
+    public record StockLine(Item item, int count)
+    {
+    }
+
     private static volatile Buyback buyback = Buyback.DEFAULT;
     private static volatile Smith smith = Smith.DEFAULT;
     private static volatile List<Horse> horses = List.of();
+    private static volatile List<StockLine> initialStock = List.of();
     private static final List<String> WARNINGS = new CopyOnWriteArrayList<>();
 
     private ServiceData()
@@ -94,6 +103,11 @@ public final class ServiceData extends SimpleJsonResourceReloadListener
         return horses;
     }
 
+    public static List<StockLine> initialStock()
+    {
+        return initialStock;
+    }
+
     public static List<String> warnings()
     {
         return List.copyOf(WARNINGS);
@@ -106,6 +120,7 @@ public final class ServiceData extends SimpleJsonResourceReloadListener
         buyback = Buyback.DEFAULT;
         smith = Smith.DEFAULT;
         horses = List.of();
+        initialStock = List.of();
         files.forEach((id, json) -> {
             try
             {
@@ -114,6 +129,7 @@ public final class ServiceData extends SimpleJsonResourceReloadListener
                     case "rachat" -> buyback = parseBuyback(json.getAsJsonObject());
                     case "forge" -> smith = parseSmith(json.getAsJsonObject());
                     case "chevaux" -> horses = parseHorses(json.getAsJsonObject());
+                    case "stock_initial" -> initialStock = parseStock(json.getAsJsonObject());
                     default -> warn("fichier " + id + " inconnu");
                 }
             }
@@ -122,7 +138,7 @@ public final class ServiceData extends SimpleJsonResourceReloadListener
                 warn("fichier " + id + " illisible : " + e.getMessage());
             }
         });
-        InterregneMod.LOGGER.info("Cité : services chargés ({} prix de rachat, {} chevaux)", buyback.prices().size(), horses.size());
+        InterregneMod.LOGGER.info("Cité : services chargés ({} prix de rachat, {} chevaux, {} lots de départ)", buyback.prices().size(), horses.size(), initialStock.size());
     }
 
     private static void warn(final String text)
@@ -203,6 +219,34 @@ public final class ServiceData extends SimpleJsonResourceReloadListener
             catch (final RuntimeException e)
             {
                 warn("cheval illisible " + element + " : " + e.getMessage());
+            }
+        });
+        return List.copyOf(list);
+    }
+
+    private static List<StockLine> parseStock(final JsonObject json)
+    {
+        final List<StockLine> list = new ArrayList<>();
+        json.getAsJsonArray("lots").forEach(element -> {
+            try
+            {
+                final JsonObject line = element.getAsJsonObject();
+                final Item item = item(line.get("objet").getAsString());
+                final int count = line.get("quantite").getAsInt();
+                if (item == null)
+                {
+                    return;
+                }
+                if (count <= 0)
+                {
+                    warn("lot de départ sans quantité " + element);
+                    return;
+                }
+                list.add(new StockLine(item, count));
+            }
+            catch (final RuntimeException e)
+            {
+                warn("lot de départ illisible " + element + " : " + e.getMessage());
             }
         });
         return List.copyOf(list);

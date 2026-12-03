@@ -53,7 +53,7 @@ class SudShopsTest
         for (final String vendor : new String[] {"armurier", "mage", "enchanteur", "apothicaire", "marchand_bazar", "joaillier", "forgeron", "palefrenier", "maitre_archer"})
         {
             final ShopCatalog catalog = shipped(vendor);
-            assertTrue(catalog.offers().size() >= 1, vendor + " sells only " + catalog.offers().size() + " things with the mods absent");
+            assertTrue(catalog.offers().size() >= 10, vendor + " sells only " + catalog.offers().size() + " things with the mods absent");
             assertTrue(!catalog.buyback().isEmpty(), vendor + " buys nothing back");
             for (final ShopCatalog.Offer offer : catalog.offers())
             {

@@ -41,7 +41,14 @@
     {"objet": "jewelry:netherite_sapphire_necklace", "prix": 6600, "categorie": "Colliers"},
     {"objet": "jewelry:netherite_tanzanite_necklace", "prix": 6900, "categorie": "Colliers"},
     {"objet": "jewelry:jewelers_kit", "prix": 600, "categorie": "Atelier"},
-    {"objet": "jewelry:socket_mount", "prix": 240, "categorie": "Atelier"}
+    {"objet": "jewelry:socket_mount", "prix": 240, "categorie": "Atelier"},
+    {"objet": "minecraft:gold_ingot", "quantite": 4, "prix": 40, "categorie": "Gemmes"},
+    {"objet": "minecraft:lapis_lazuli", "quantite": 16, "prix": 48, "categorie": "Gemmes"},
+    {"objet": "minecraft:quartz", "quantite": 8, "prix": 32, "categorie": "Gemmes"},
+    {"objet": "minecraft:amethyst_block", "prix": 120, "categorie": "Gemmes"},
+    {"objet": "minecraft:spyglass", "prix": 90},
+    {"objet": "interregne:gemme_geante", "prix": 250},
+    {"objet": "interregne:enseigne_gemme", "prix": 60}
   ],
   "rachat": [
     {"objet": "minecraft:diamond", "quantite": 2, "prix": 120},

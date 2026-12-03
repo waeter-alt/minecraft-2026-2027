@@ -1,5 +1,6 @@
 package fr.kodistan.interregne.cite.services;
 
+import fr.kodistan.interregne.InterregneMod;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -16,6 +17,10 @@ import java.util.List;
  * The auction house's shelves, shared by every player and kept with the world: whatever the Empire bought is here,
  * in lots of identical items (same item, same components), until someone buys it back. The shelves hold
  * {@link #MAX_LOTS} lots; past that the oldest lot is cleared out (the Empire liquidates).
+ * <p>
+ * A world's shelves start with the lots of {@link ServiceData#initialStock()}, once: only while they are empty, never
+ * evicting anything, and the {@code seeded} mark is saved only when at least one lot went up. A world that already has
+ * lots (one from before the initial stock existed) is marked without receiving anything.
  */
 public final class ResaleStock extends SavedData
 {
@@ -56,10 +61,69 @@ public final class ResaleStock extends SavedData
 
     private final List<Lot> lots = new ArrayList<>();
     private int nextId = 1;
+    private boolean seeded;
 
     public static ResaleStock get(final MinecraftServer server)
     {
-        return server.overworld().getDataStorage().computeIfAbsent(new Factory<>(ResaleStock::new, ResaleStock::load, null), NAME);
+        final ResaleStock stock = server.overworld().getDataStorage().computeIfAbsent(new Factory<>(ResaleStock::new, ResaleStock::load, null), NAME);
+        if (!stock.seeded)
+        {
+            stock.seed(ServiceData.initialStock());
+        }
+        return stock;
+    }
+
+    public boolean seeded()
+    {
+        return seeded;
+    }
+
+    /**
+     * Puts the initial lots up if these shelves were never seeded; returns whether they are seeded afterwards. An empty
+     * list (file missing, empty or unreadable) leaves them unseeded with a warning, so a fixed file fills them at the
+     * next start.
+     */
+    public boolean seed(final List<ServiceData.StockLine> lines)
+    {
+        if (seeded)
+        {
+            return true;
+        }
+        if (!lots.isEmpty())
+        {
+            seeded = true;
+            setDirty();
+            return true;
+        }
+        for (final ServiceData.StockLine line : lines)
+        {
+            if (lots.size() >= MAX_LOTS)
+            {
+                break;
+            }
+            final ItemStack one = new ItemStack(line.item());
+            if (one.isEmpty() || line.count() <= 0)
+            {
+                continue;
+            }
+            final Lot same = lots.stream().filter(lot -> ItemStack.isSameItemSameComponents(lot.item, one)).findFirst().orElse(null);
+            if (same != null)
+            {
+                same.count += line.count();
+            }
+            else
+            {
+                lots.add(new Lot(nextId++, one, line.count()));
+            }
+        }
+        if (lots.isEmpty())
+        {
+            InterregneMod.LOGGER.warn("Cité : Hôtel des Ventes : aucun lot de départ lisible dans cite_services/stock_initial.json, étagères laissées vides");
+            return false;
+        }
+        seeded = true;
+        setDirty();
+        return true;
     }
 
     public List<Lot> lots()
@@ -127,6 +191,7 @@ public final class ResaleStock extends SavedData
     {
         final ResaleStock stock = new ResaleStock();
         stock.nextId = Math.max(1, tag.getInt("next"));
+        stock.seeded = tag.getBoolean("seeded");
         final ListTag list = tag.getList("lots", Tag.TAG_COMPOUND);
         for (int i = 0; i < list.size(); i++)
         {
@@ -153,6 +218,7 @@ public final class ResaleStock extends SavedData
             list.add(entry);
         }
         tag.putInt("next", nextId);
+        tag.putBoolean("seeded", seeded);
         tag.put("lots", list);
         return tag;
     }
