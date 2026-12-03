@@ -10,17 +10,17 @@ import net.minecraft.resources.ResourceLocation;
 
 /**
  * Client to server: an operation at a Dépôt Régional or a Marché impérial.
- * The crate (ordinal) and amount only matter at the market.
+ * The crate (ordinal) and amount only matter at the market and for {@link #COMPTOIR_CASH_BONUS}.
  */
 public record RegionActionPayload(BlockPos block, int action, int crate, int amount) implements CustomPacketPayload
 {
     /**
-     * Open the Dépôt's window (sent when its hut is used).
+     * Ask for the Dépôt's window state (sent when its hut sheet opens, from anywhere).
      */
     public static final int COMPTOIR_OPEN = 0;
 
     /**
-     * Take the crates kept inside the Dépôt.
+     * Take the reserve, then the pillaged spoils, into the inventory (within reach of the hut).
      */
     public static final int COMPTOIR_TAKE = 1;
 
