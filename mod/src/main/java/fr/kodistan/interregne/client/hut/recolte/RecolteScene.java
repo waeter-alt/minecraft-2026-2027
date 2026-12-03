@@ -135,22 +135,35 @@ public final class RecolteScene
         final double share = Math.min(1, b / (double) DepotTuning.BONUS_MAX);
         c.rect(gx + 1, gy + 1, (gw - 2) * share, 6, full ? rainbow(t) : RecolteGame.GOLD);
         c.rect(gx + 1, gy + 1, (gw - 2) * share, 2, 0x59FFFFFF);
+        // Rows of the mock-up (21, 32, 58), pushed down only when the GUI scale's text floor makes a row taller than the
+        // scene leaves for it (a small scene at a big GUI scale): no text then runs over the timer, the row above or the banner
+        final double row1 = Math.max(gy + 4, 14 + 4.5 * scale(8, 1, s) / s);
+        final double row1Bottom = row1 + 6.5 * scale(8, 1, s) / s;
+        final double row2 = Math.max(32, row1Bottom + 1 + 4.5 * scale(7, 1, s) / s);
+        final double row2Bottom = row2 + 6.5 * scale(7, 1, s) / s;
         final String bonus = "+" + b + " %";
-        final double bonusLeft = text(c, font, bonus, gx - 4, gy + 4, full ? RecolteGame.GREEN : RecolteGame.CREAM, 8, Align.RIGHT, 1 + game.punch() * 0.45, s);
-        // The crate's name on the first row, unless the GUI scale's floor makes it reach the bonus: then under the bar
-        final double nameRight = 10 + width(font, sk.name(), 7, 1, s);
+        final double bonusLeft = text(c, font, bonus, gx - 4, row1, full ? RecolteGame.GREEN : RecolteGame.CREAM, 8, Align.RIGHT, 1 + game.punch() * 0.45, s);
         final boolean streakShown = game.streak() >= 3 && state != RecolteGame.State.DONE && state != RecolteGame.State.IDLE;
-        text(c, font, sk.name(), 10, nameRight + 3 <= bonusLeft ? 21 : 33, RecolteGame.CREAM, 7, Align.LEFT, 1, s);
-        if (streakShown)
+        final double streakLeft = streakShown
+          ? text(c, font, "Série ×" + game.streak(), W - 10, row2, RecolteGame.GREEN, 6, Align.RIGHT, 1 + game.punch() * 0.25, s) : W;
+        // The crate's name on the first row; if it reaches the bonus, on the second, left of the streak; else not at all
+        // (the crate's skin already says it), never under the result
+        final double nameRight = 10 + width(font, sk.name(), 7, 1, s);
+        if (nameRight + 3 <= bonusLeft)
         {
-            text(c, font, "Série ×" + game.streak(), W - 10, 32, RecolteGame.GREEN, 6, Align.RIGHT, 1 + game.punch() * 0.25, s);
+            text(c, font, sk.name(), 10, row1, RecolteGame.CREAM, 7, Align.LEFT, 1, s);
+        }
+        else if (state != RecolteGame.State.DONE && nameRight + 3 <= streakLeft)
+        {
+            text(c, font, sk.name(), 10, row2, RecolteGame.CREAM, 7, Align.LEFT, 1, s);
         }
 
         final RecolteGame.Banner banner = game.banner();
         if (banner != null)
         {
             c.alpha(banner.alpha());
-            text(c, font, banner.text, W / 2.0, 58, banner.color, 13, Align.CENTER, banner.scale(), s);
+            final double bannerY = Math.max(58, row2Bottom + 1 + 4.5 * scale(13, 1, s) / s);
+            text(c, font, banner.text, W / 2.0, bannerY, banner.color, 13, Align.CENTER, banner.scale(), s);
             c.alpha(1);
         }
         if (state == RecolteGame.State.READY && game.countdown() > 0)
@@ -161,7 +174,7 @@ public final class RecolteScene
         {
             c.layer();
             c.alpha(Math.min(1, game.overTime() * 4));
-            result(c, font, game, s, hint);
+            result(c, font, game, s, hint, Math.max(30, row1Bottom + 1));
             c.alpha(1);
         }
 
@@ -229,9 +242,10 @@ public final class RecolteScene
     }
 
     /**
-     * The compact result at the top (the mock-up's 50,30 → 270,76), growing down only when the text floor wraps a line.
+     * The compact result at the top (the mock-up's 50,30 → 270,76), starting under the bonus at {@code top}; when the
+     * text floor wraps a line, it first widens to the scene, then grows down.
      */
-    private static void result(final Canvas c, final Font font, final RecolteGame game, final double s, final String hint)
+    private static void result(final Canvas c, final Font font, final RecolteGame game, final double s, final String hint, final double top)
     {
         final int b = game.bonusPercent();
         final String[] texts = {
@@ -241,8 +255,11 @@ public final class RecolteScene
         final int[] colors = {RecolteGame.GOLD, TXT, DIM};
         final double[] sizes = {8.5, 6, 5.5};
         final double[] minRows = {14, 12, 12};
-        final double panelX = 50;
-        final double panelW = 220;
+        final boolean fits = font.width(bold(texts[0])) * scale(sizes[0], 1, s) <= 220 * s - 8
+          && font.width(bold(texts[1])) * scale(sizes[1], 1, s) <= 220 * s - 8
+          && (hint == null || font.width(bold(hint)) * scale(sizes[2], 1, s) <= 220 * s - 8);
+        final double panelX = fits ? 50 : 8;
+        final double panelW = W - 2 * panelX;
         final double avail = panelW * s - 8;
 
         final List<FormattedCharSequence> rows = new ArrayList<>();
@@ -265,12 +282,12 @@ public final class RecolteScene
             }
         }
         final double panelH = Math.max(46, used + 4);
-        c.rect(panelX, 30, panelW, panelH, 0xE6140F0C);
-        c.rect(panelX, 30, panelW, 2, RecolteGame.GOLD);
+        c.rect(panelX, top, panelW, panelH, 0xE6140F0C);
+        c.rect(panelX, top, panelW, 2, RecolteGame.GOLD);
         for (int i = 0; i < rows.size(); i++)
         {
             final double[] m = metrics.get(i);
-            draw(c, font, rows.get(i), panelX + panelW / 2, 30 + m[0], (int) m[2], m[1], Align.CENTER, s);
+            draw(c, font, rows.get(i), panelX + panelW / 2, top + m[0], (int) m[2], m[1], Align.CENTER, s);
         }
     }
 
