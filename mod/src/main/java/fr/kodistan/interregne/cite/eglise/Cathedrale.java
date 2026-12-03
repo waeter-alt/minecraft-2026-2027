@@ -7,6 +7,7 @@ import fr.kodistan.interregne.cite.build.MemoryCanvas;
 import fr.kodistan.interregne.cite.build.Palettes;
 import fr.kodistan.interregne.cite.build.Site;
 import fr.kodistan.interregne.cite.build.Spots;
+import fr.kodistan.interregne.cite.sud.Portail;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CandleBlock;
@@ -581,6 +582,13 @@ public final class Cathedrale implements CiteStructure
         Spots.figurant(k.site, 13, k.g + 1, 44, Direction.NORTH, "pretre", "parvis");
         Spots.figurant(k.site, 9, k.g + 1, 45, Direction.NORTH, "passante", "parvis-1");
         Spots.figurant(k.site, 17, k.g + 1, 45, Direction.NORTH, "bourgeois", "parvis-2");
+        // The plot's gate on its edge, where the logical plan declares the door: three leaves on the axis, at the foot of
+        // the steps, on the level of the bottom step. No fence: the forecourt stays open
+        if (Portail.declared(k.site))
+        {
+            final int foot = Math.max(Math.min(k.site.ground(Ctx.AXIS, 44), k.g), k.g - 3);
+            Portail.gate(k.site, k.c, Ctx.AXIS - 1, 3, foot, Palettes.PORTE_SOMBRE, Ctx.CHISELED.get(), Palettes.PAVE.get(), null);
+        }
     }
 
     // --- garden --------------------------------------------------------------------------------------------------------

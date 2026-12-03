@@ -12,6 +12,7 @@ import fr.kodistan.interregne.cite.build.Palettes;
 import fr.kodistan.interregne.cite.build.Site;
 import fr.kodistan.interregne.cite.build.Spots;
 import fr.kodistan.interregne.cite.centre.Toiture.Aile;
+import fr.kodistan.interregne.cite.sud.Portail;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -116,6 +117,14 @@ public final class Taverne implements CiteStructure
         Brush.chimney(c, bx1 - 1, bz0 + 1, backFloor[2] + 1, roof.surface(bx1 - 1, bz0 + 1) + 2, p);
         c.setIfAir(mid, roof.surface(mid, (zb + zf) / 2) + 1, (zb + zf) / 2, Detail.GIROUETTE.get());
         terrasse(c, w, d, ramp, zf, zq, yg, x0, x1, mid, px0, px1, seed);
+
+        // The plot's gate on its edge, where the logical plan declares the door (the inn stands back behind its terrace),
+        // on the front row's own level where the yard steps down to the street. No fence: the terrace stays open until B2
+        if (Portail.declared(site))
+        {
+            final int gx = Portail.declaredX(site);
+            Portail.gate(site, c, gx, 2, Math.min(yg, site.ground(gx, d) + 1), p.door(), p.trim().get(), Palettes.PAVE.get(), null);
+        }
     }
 
     private static int cour(final Canvas c, final Site site, final int w, final int d, final int yg, final int x0, final int x1, final int zf, final int zq, final int mid,

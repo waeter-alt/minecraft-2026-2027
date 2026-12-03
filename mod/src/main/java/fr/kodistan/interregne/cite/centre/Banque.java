@@ -12,6 +12,7 @@ import fr.kodistan.interregne.cite.build.Palettes;
 import fr.kodistan.interregne.cite.build.Site;
 import fr.kodistan.interregne.cite.build.Spots;
 import fr.kodistan.interregne.cite.centre.Toiture.Aile;
+import fr.kodistan.interregne.cite.sud.Portail;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -132,6 +133,13 @@ public final class Banque implements CiteStructure
         }
         final int ridge = roof.surface(mid, (zb + zf) / 2);
         c.setIfAir(mid, ridge + 1, (zb + zf) / 2, Detail.GIROUETTE.get());
+
+        // The plot's gate on its edge, where the logical plan declares the door (the bank stands back behind its forecourt).
+        // No fence: the forecourt stays open until B2
+        if (Portail.declared(site))
+        {
+            Portail.gate(site, c, Portail.declaredX(site), 2, yg, p.door(), p.trim().get(), Detail.PAVE_PLACE.get(), null);
+        }
     }
 
     /**

@@ -36,7 +36,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *   water variant itself (exporting them applied would count every path twice);</li>
  *   <li>plan-circulation.json: the moves emptied (already in the elements), each door replaced by the door found in the
  *   generated city (a door block, or else an open doorway: a covered threshold in a wall with the open air in front of
- *   it), the "remplace" and water variants kept. A declared door with neither is written null: the controller then
+ *   it; a bare hut plot keeps its declared point when its edge cell there can be stood on), the "remplace" and water
+ *   variants kept. A declared door with neither is written null: the controller then
  *   reports « pas de porte déclarée ». This test only writes: the controller is the proof, so that a missing door does not
  *   break the build while the generator is being fixed.</li>
  * </ul>
@@ -153,6 +154,14 @@ class CitePlanExport
             }
         }
         String kind = "porte";
+        final Element plot = scene.plan.element(id);
+        if (best == null && plot != null && "parcelle".equals(plot.kind()))
+        {
+            // A bare hut plot (the generator leaves it empty, the hut is posed in game): no door block, its entrance is the
+            // edge cell at the declared point, kept when a body can stand there (as CiteDoorsTest checks it)
+            best = bareEdge(scene, side, px, pz, plot.y());
+            kind = "bord de parcelle nue";
+        }
         if (best == null)
         {
             best = doorway(scene, side, px, pz);
@@ -165,13 +174,14 @@ class CitePlanExport
             notFound.add(id + " " + px + " " + pz);
             return;
         }
-        final double x = switch (side)
+        final boolean bare = kind.startsWith("bord");
+        final double x = bare ? px : switch (side)
         {
             case WEST -> best[0];
             case EAST -> best[0] + 1;
             default -> best[0] + 0.5;
         };
-        final double z = switch (side)
+        final double z = bare ? pz : switch (side)
         {
             case NORTH -> best[1];
             case SOUTH -> best[1] + 1;
@@ -186,6 +196,14 @@ class CitePlanExport
         {
             shifted.add(id + " " + px + " " + pz + " -> " + x + " " + z + (kind.equals("porte") ? "" : " (" + kind + ")"));
         }
+    }
+
+    /** The plot cell just inside the declared point (CiteDoorsTest.edgeCell), when a body can stand on it; else null. */
+    private static int[] bareEdge(final CiteScene scene, final Direction side, final double px, final double pz, final int y)
+    {
+        final int x = side == Direction.EAST ? (int) Math.ceil(px) - 1 : (int) Math.floor(px);
+        final int z = side == Direction.SOUTH ? (int) Math.ceil(pz) - 1 : (int) Math.floor(pz);
+        return new SceneWalker(scene).stand(x, z, y + 1, 6) == null ? null : new int[] {x, z};
     }
 
     /**

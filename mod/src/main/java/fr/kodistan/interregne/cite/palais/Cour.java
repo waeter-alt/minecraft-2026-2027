@@ -2,6 +2,7 @@ package fr.kodistan.interregne.cite.palais;
 
 import fr.kodistan.interregne.cite.build.Brush;
 import fr.kodistan.interregne.cite.build.Palettes;
+import fr.kodistan.interregne.cite.sud.Portail;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeavesBlock;
@@ -99,6 +100,19 @@ final class Cour
         fountains(b);
         trees(b);
         benches(b);
+        gate(b);
+    }
+
+    /**
+     * The plot's gate on its edge, where the logical plan declares the palace's door: four leaves in front of the gate
+     * arch, on the terrace row the avenue meets. No fence: the terrace stays open.
+     */
+    private static void gate(final PalaisBuild b)
+    {
+        if (Portail.declared(b.site))
+        {
+            Portail.gate(b.site, b.c, Portail.declaredX(b.site) - 1, 4, b.g, Palettes.PORTE_SOMBRE, Pen.TRIM.get(), Pen.PAVE_PLACE.get(), null);
+        }
     }
 
     // ───────────────────────────────────────────────── gate

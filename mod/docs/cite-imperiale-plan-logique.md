@@ -800,19 +800,18 @@ Chantier B1 « une ville lisible », workflow `cite-b1`, branche `feature/cite-i
 
 ### 10.2 Sorties du contrôleur, datées
 
-`check_plan_logique.py --variante rigole`, 2026-12-03 16:18Z :
+`check_plan_logique.py --variante rigole`, 2026-12-03 17:29Z :
 
 | Source | Erreurs | À valider | Préexistant | Résultat |
 |---|---|---|---|---|
 | Le JSON du plan (`src/main/resources/.../cite_imperiale`) | **0** | 39 | 0 | OK |
-| Le plan réellement généré (`--res build/cite-plan-effectif`, export `CitePlanExport` du 2026-12-03 15:54Z) | **8** | 39 | 0 | ÉCHEC |
+| Le plan réellement généré (`--res build/cite-plan-effectif`, export `CitePlanExport` du 2026-12-03 17:28Z) | **0** | 39 | 0 | OK |
 
-Les 8 erreurs sur le plan généré :
-- [C2] `allee_hotel_de_ville` : impasse, la cible `entree:parcelle_hotel_de_ville` est absente ou à plus d'1 bloc (17, -72) ;
-- [C4] pas de « porte » déclarée pour `banque_imperiale`, `eglise_et_clocher_portails`, `palais_imperial`, `parcelle_hotel_de_ville`, `parcelle_maisons_colonie_a` et `parcelle_maisons_colonie_b` ;
-- [C4] `taverne_auberge` : porte hors du bord de l'emprise (-76,5, 2).
+La sortie précédente (16:18Z, export de 15:54Z) donnait 8 erreurs sur le plan généré : `allee_hotel_de_ville` en impasse (C2), aucune porte trouvée pour 6 éléments et la porte de la taverne décalée (C4). Deux causes, deux corrections :
+- **Banque, taverne, palais, église** : le bâtiment est en retrait derrière son parvis, sa cour ou ses marches, et sa porte n'est pas au bord de l'emprise, où le plan la déclare. Comme pour l'HdV et le casino (T8), chacun reçoit un portail `sud/Portail` sur la rangée du bord, au point déclaré, sans clôture : la cour reste ouverte. Banque et taverne : deux battants ; palais : quatre battants devant l'arc de la muraille, sur la terrasse ; église : trois battants dans l'axe, au pied des marches, au niveau de la dernière marche. Leur apparence se juge en jeu et sera reprise en B2.
+- **Parcelles nues** (hôtel de ville, colonies A et B) : le générateur les laisse vides, la hutte est posée en jeu, il n'y a donc pas de bloc de porte. L'export garde leur point déclaré quand on peut se tenir sur la case du bord, comme `CiteDoorsTest` le vérifie déjà (`bord de parcelle nue` dans `portes.txt`).
 
-Lecture : le générateur ne repère pas la porte de ces 6 éléments, qui sont des huttes ou de grandes structures. Pour la taverne, la porte générée est décalée de 2 blocs. Sur la capture `apres_07_banque`, la banque a bien une porte au milieu de sa façade nord, avec son parvis pavé jusqu'à l'anneau de la fontaine. L'écart porte donc sur la position exacte de cette porte, ou sur sa détection, pas sur son existence. À corriger avant B2.
+Reste rouge dans `CiteDoorsTest.doorsReachPath` (1 porte sur 43) : `parcelle_hotel_de_ville`, dont le bord (17, -72) ne mène pas à `volee_est` en 40 pas. Le parapet du palier B est resté fermé (commit 4d9fef41) parce que la parcelle est 5 blocs sous le palier. La descente reste à tracer : décision de Duncan (hauteur de la parcelle ou escalier dans l'allée).
 
 ### 10.3 Écarts et ce qui n'est pas fini
 
@@ -838,7 +837,7 @@ Lecture : le générateur ne repère pas la porte de ces 6 éléments, qui sont 
 ### 10.4 Ce qui reste pour B2
 
 Inchangé par rapport au §8.3 : les 15 concepts de boutiques et de services construits (dont la bourse géante de l'HdV), les enseignes géantes (question 5), le clignotement du casino, les 15 palettes vanilla et les 53 pièces Blockbench. S'ajoutent, venus de B1 :
-- les 8 erreurs du contrôleur sur le plan généré (§10.2), et les JUnit rouges, s'ils ne sont pas levés avant la fin de B1 ;
+- les JUnit rouges, s'ils ne sont pas levés avant la fin de B1 (les 8 erreurs du contrôleur sur le plan généré sont levées, §10.2) ;
 - Q13 et Q14, qui touchent les structures.
 
 Ne partent **pas** en B2 : les 15 blocs sans modèle (critère 4, bloquant par décision de Duncan) et le muret de l'entrée de la place (contraire à l'objectif de B1). Les deux restent à faire dans B1.
