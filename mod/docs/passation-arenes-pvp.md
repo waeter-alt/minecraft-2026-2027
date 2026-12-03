@@ -18,7 +18,7 @@ Le chantier est découpé en 8 lots. **Duncan a choisi de faire les lots 1 à 4 
 | 4 | HUD PvP et son : annonces, fil des kills, annonceuse privée, foule, musique | **codé** (T5, T6) ; sons libres pas encore téléchargés |
 | 5-8 | Gimmick propre à chaque arène, refonte des 7 builds avec guichets et cibles de grappin, modèles Blockbench, vérification finale | hors de cette passation |
 
-« Codé » veut dire : build, JUnit et GameTests verts, captures regardées. **Personne n'a encore joué ces lots avec un vrai client** : c'est l'étape suivante (section 11).
+« Codé » veut dire : le code existe, le build et les JUnit sont verts, les captures sont regardées. **Les GameTests ne sont pas tous verts** : au dernier passage, 149 sur 151, dont le test des renforts (`threeSoldiersSpareTheOwnersColonyAndStrikeAnEnemy`) qui échoue à chaque passage (détail en section 5). **Personne n'a encore joué ces lots avec un vrai client** : c'est l'étape suivante (section 11), une fois les GameTests repassés au vert.
 
 ## 2. Ce qui est fait (commits, du plus ancien au plus récent)
 
@@ -111,13 +111,14 @@ Le code est dans `mod/src/main/java/fr/kodistan/interregne/arena/` (serveur, log
 ## 4. Ce qui reste, dans l'ordre
 
 1. ~~Corriger deux défauts trouvés par la vérification finale~~ : **corrigés** après la vérification. La batte a un rendu d'objet provisoire à nous (`models/item/arena_bat.json`, `textures/item/arena_bat.png`, cible UiShot `arene-batte-objet`) ; le menu des kits ne coupe plus aucun nom et montre ses trois rangées à `854x480@2` (cartes compactes). Voir 5.
-2. **Test humain à deux comptes** (section 11), puis décision de Duncan sur la PR.
-3. **Télécharger les sons libres** (foule, batte, « HOME RUN ») une fois la liste de `mod/docs/credits-sons.md`, section « Arène », validée par Duncan ; aujourd'hui ce sont des sons vanilla.
-4. Remarques mineures de relecture encore ouvertes : « HOME RUN ! » affiché petit dans la barre d'action au lieu d'un texte en grand (la clé `interregne.arena.announce.home_run` existe mais n'est pas utilisée) ; un socle qui devient doré perd son contenu normal ; un cristal ramassé par un kit de mêlée sans recharge en cours est consommé pour rien ; l'ancien coffre de largage disparaît dès l'annonce du suivant ; couleur de camp dans le fil et icône de la série à revoir en jeu ; les sons `arene.*` de `sounds.json` n'ont pas de champ `subtitle` (les sous-titres existent dans les fichiers de langue mais ne sont pas reliés).
-5. Après ce chantier (fiche) : retrouver l'enregistrement « penta kill » ; Duncan enregistre les voix d'entrée des arènes. Pour les brancher : déposer `atelier/arenePVP/sorted/penta/*.wav` ou `sorted/entree_<id>/*.wav`, puis `./gradlew annonceusePrivee`. Aucun code à changer.
-6. Lots 5 à 8.
+2. **Remettre les GameTests au vert** (section 5) : `threeSoldiersSpareTheOwnersColonyAndStrikeAnEnemy` (renforts, « 0 soldiers au lieu de 3 ») échoue à chaque passage ; `aVictimGoneDuringTheFreezeIsNotThrown` (batte, « le coup de batte ne porte pas ») échoue un passage sur deux. Tant que ce n'est pas fait, les renforts (5.6) ne sont **pas** prouvés.
+3. **Test humain à deux comptes** (section 11), puis décision de Duncan sur la PR.
+4. **Télécharger les sons libres** (foule, batte, « HOME RUN ») une fois la liste de `mod/docs/credits-sons.md`, section « Arène », validée par Duncan ; aujourd'hui ce sont des sons vanilla.
+5. Remarques mineures de relecture encore ouvertes : « HOME RUN ! » affiché petit dans la barre d'action au lieu d'un texte en grand (la clé `interregne.arena.announce.home_run` existe mais n'est pas utilisée) ; un socle qui devient doré perd son contenu normal ; un cristal ramassé par un kit de mêlée sans recharge en cours est consommé pour rien ; l'ancien coffre de largage disparaît dès l'annonce du suivant ; couleur de camp dans le fil et icône de la série à revoir en jeu ; les sons `arene.*` de `sounds.json` n'ont pas de champ `subtitle` (les sous-titres existent dans les fichiers de langue mais ne sont pas reliés).
+6. Après ce chantier (fiche) : retrouver l'enregistrement « penta kill » ; Duncan enregistre les voix d'entrée des arènes. Pour les brancher : déposer `atelier/arenePVP/sorted/penta/*.wav` ou `sorted/entree_<id>/*.wav`, puis `./gradlew annonceusePrivee`. Aucun code à changer.
+7. Lots 5 à 8.
 
-## 5. État des tests (vérification finale du 2026-12-03, repassée après la correction de la batte et du menu des kits)
+## 5. État des tests (vérification complète du 2026-12-03, après la correction de la batte et du menu des kits)
 
 Toutes ces commandes ont été lancées depuis `mod/` du worktree, par le verrou machine, une à la fois.
 
@@ -125,8 +126,8 @@ Toutes ces commandes ont été lancées depuis `mod/` du worktree, par le verrou
 |---|---|
 | `./gradlew build --console=plain -q` | réussi |
 | `./gradlew test` (JUnit) | 289 tests dans 42 classes, 0 échec, 0 erreur, 0 ignoré |
-| `./gradlew runGameTestServer` | **« All 151 required tests passed »** (dont 104 GameTests d'arène) |
-| UiShot, 21 cibles d'arène × 3 tailles (`1553x1011@4`, `1553x1011@2`, `854x480@2`) | 63 captures, **`Layout problems: 0`**, aucune ligne `!` ; captures du menu des kits et de la batte regardées. Le journal du client ne contient plus `Unable to load model` pour un objet `interregne` |
+| `./gradlew runGameTestServer` | **rouge** : 151 GameTests lancés (dont 104 d'arène), deux passages : 150 puis 149 réussis. `threeSoldiersSpareTheOwnersColonyAndStrikeAnEnemy` (lot `arene_renforts_camps`) échoue aux deux passages, « 0 soldiers au lieu de 3 » ; `aVictimGoneDuringTheFreezeIsNotThrown` (batte) échoue au second, « le coup de batte ne porte pas ». Fin de `run/gametest.log` : « 2 required tests failed » |
+| UiShot, 19 cibles d'arène × 3 tailles (`1553x1011@4`, `1553x1011@2`, `854x480@2`) | 57 captures (`run/client/uishot/out/`), **`Layout problems: 0`**, aucune ligne `!` ; captures du menu des kits et de la batte regardées. Le journal du client ne contient plus `Unable to load model` pour un objet `interregne` |
 | `./gradlew checkEnv` | aucun `PROBLÈME` ; 3 lignes `AVERTISSEMENT` (voir ci-dessous) |
 | `./gradlew annonceusePrivee` (réel) | 28 phrases ; pack écrit dans `mod/run/client/interregne/annonceuse/` ; instances retenues : `C:\Interregne\PrismLauncher\…\Interregne` et `Y:\Games\Interregne\…\Interregne` ; `C:\Interregne\zip-build\PrismLauncher` **écarté** (pack public) ; aucun clip suivi par git |
 | Client UiShot avec le pack | journal : « Pack « Interrègne : annonceuse » actif » ; aucune erreur d'arène |
@@ -141,6 +142,8 @@ Cibles UiShot : `arene-respawn`, `arene-respawn-chute`, `arene-respawn-nom-long`
 - Les vrais kits RPG (mods absents du serveur de GameTests) : couverts par le JUnit de lecture des fichiers et par le test en jeu.
 - Arrêt brutal du serveur en pleine partie, puis reconnexion : seulement simulé.
 - Caméra de mort, ressenti du combat, Rage (tremblement, couloirs), batte (arrêt sur image, éjection, vibration), renforts, largage, sons et annonces, positions provisoires des Portes.
+- **Renforts : le GameTest qui prouve que les 3 soldats apparaissent, épargnent la colonie du propriétaire et frappent un ennemi est rouge.** Les autres tests de renforts (durée, sortie, tarif réduit, aucune classe MineColonies) passent, mais l'apparition des soldats face à un ennemi n'est pas prouvée.
+- Le serveur de test à deux comptes préparé par `./gradlew serveurArene` : la tâche a été lancée (fichiers écrits, arrêt sur l'EULA comme prévu), mais le serveur n'a pas démarré, faute d'EULA acceptée (décision de Duncan).
 - Garde « même IP » : seulement en JUnit.
 
 ## 6. Problèmes connus
@@ -173,6 +176,7 @@ Cibles UiShot : `arene-respawn`, `arene-respawn-chute`, `arene-respawn-nom-long`
 7. Le champ `bienvenue` des fichiers d'arène pointait vers un clip LoL ; il n'est plus utilisé. Le retirer, ou le garder pour plus tard ?
 8. Rythme des journées et sort des joueurs dans l'arène au changement de jour (réservé).
 9. Positions des Portes, caméra de mort, ressenti : à valider en jeu (réservé).
+10. **Colonie commune toute prête pour le test des alliés** (11.8) : aujourd'hui, Duncan fonde une colonie en jeu et y ajoute Luca. Pour l'éviter, il faudrait soit un monde serveur publié avec une colonie à Duncan et Luca, soit une commande de développement qui crée une colonie de test. Les deux touchent aux données de MineColonies : à décider avant de le coder.
 
 ## 8. Fichiers encore ouverts
 
@@ -189,6 +193,7 @@ Depuis `mod/`, en Git Bash, client Minecraft fermé pour les commandes Gradle :
 | `./gradlew runGameTestServer > run/gametest.log 2>&1` | GameTests ; la fin du journal doit dire « All N required tests passed » |
 | `./gradlew runClient` | client de test (compte « Dev », monde `SandboxV2`) |
 | `./gradlew runServer` | serveur de test du worktree (`run/server/`) |
+| `./gradlew serveurArene runServer` | prépare `run/server/` pour le test à deux comptes (hors ligne, blocs de commande, Duncan et Luca ops, `sameVictimSeconds = 0`), puis le lance ; s'arrête avant si l'EULA n'est pas acceptée |
 | `./gradlew runPilote1`, `./gradlew runPilote2` | clients « Duncan » (`run/client1`) et « Luca » (`run/client2`), recopiés depuis `run/client` à chaque lancement |
 | `./gradlew annonceusePrivee` | construit le pack privé de l'annonceuse depuis `atelier/arenePVP/sorted/` et le copie dans le client de dev, `run/client2` et les instances du launcher qui ont déjà joué. Options : `-Psource=<dossier>`, `-Pcible=<dossier .minecraft>`, `-Pffmpeg=<exe>` |
 | `./gradlew checkEnv` | aucun `PROBLÈME` avant de dire « prêt » |
@@ -209,22 +214,22 @@ En jeu (opérateur, ou monde solo avec les commandes autorisées) :
 | `/arene dev bonus hate\|bond\|rage\|bouclier` | applique un bonus |
 | `/arene dev guichet` | ouvre la fenêtre du guichet sans la condition de protection |
 
-Réglages utiles pour le test (section `arena` de la config serveur : `mod/run/client/config/interregne-server.toml` pour le client de test en solo, `mod/run/server/config/interregne-server.toml` pour le serveur à deux comptes ; jeu fermé) : `sameVictimSeconds` (mettre 0 pour retuer la même victime à deux comptes), `afkSeconds`, `respawnSeconds`, `airdropMinutes`, `goldPedestalMinutes`, et les montants d'Influence.
+Réglages utiles pour le test (section `arena` de la config serveur : `mod/run/client/config/interregne-server.toml` pour le client de test en solo, `mod/run/server/config/interregne-server.toml` pour le serveur à deux comptes ; jeu fermé ; rien à changer pour la section 11) : `sameVictimSeconds` (mis à 0 par `serveurArene` sur le serveur à deux comptes), `afkSeconds`, `respawnSeconds`, `airdropMinutes`, `goldPedestalMinutes`, et les montants d'Influence.
 
 ## 10. Monde de test
 
 - **Un compte** : monde `SandboxV2` du client de test (installé par `./gradlew syncEnv`, aucune préparation à la main). `/arene ouvrir portes` puis `/arene rejoindre`.
 - **Deux comptes** : le serveur de test du worktree, comme pour le pré-playtest.
-  1. Une seule fois : `./gradlew runServer` crée `run/server/` puis s'arrête sur l'EULA. **Duncan** l'accepte (`eula=true` dans `run/server/eula.txt` : seul lui peut le faire) et met `online-mode=false` dans `run/server/server.properties` (les clients de dev n'ont pas de vrai compte).
-  2. `./gradlew runServer` ; dans sa console : `op Duncan`, `op Luca`.
-  3. `./gradlew runPilote1` (compte « Duncan », `run/client1`) et `./gradlew runPilote2` (compte « Luca », `run/client2`) : Multijoueur, connexion directe à `localhost`. Les deux clients et le serveur ensemble demandent beaucoup de mémoire : fermer tout le reste.
-  Les réglages d'arène de ce test sont dans `run/server/config/interregne-server.toml` (serveur fermé). Le journal des kills est `run/server/logs/latest.log`. L'arène des Portes se pose toute seule au premier `/arene ouvrir portes` (compter une minute).
+  1. `./gradlew serveurArene runServer` (Git Bash, depuis `mod/`). La tâche `serveurArene` prépare `run/server/` toute seule : `online-mode=false` (les clients de dev n'ont pas de compte Mojang), `enable-command-block=true` (pièges), Duncan et Luca opérateurs, `sameVictimSeconds = 0` dans la config d'arène du serveur (retuer la même victime paie). Elle se relance sans danger avant chaque partie.
+     **Seule étape à la main, une fois, et réservée à Duncan** : la première fois, la tâche s'arrête et demande d'accepter l'EULA de Minecraft, en mettant `eula=true` dans `mod/run/server/eula.txt` (le fichier est déjà créé). Relancer ensuite la même commande.
+  2. `./gradlew runPilote1` (compte « Duncan », `run/client1`) et `./gradlew runPilote2` (compte « Luca », `run/client2`) : Multijoueur, connexion directe à `localhost`. Les deux clients et le serveur ensemble demandent beaucoup de mémoire : fermer tout le reste.
+  Le journal des kills est `run/server/logs/latest.log`. L'arène des Portes se pose toute seule au premier `/arene ouvrir portes` (compter une minute).
   Le partage en réseau local depuis un monde solo n'est pas conseillé : un monde solo partagé vérifie les comptes auprès de Mojang, ce que les comptes de dev ne passent pas (non essayé).
-- Les deux comptes n'ont pas de colonie sur ce serveur neuf : chacun est dans son camp (dégâts possibles entre eux). Pour tester « même colonie = pas de dégâts » et le contour des alliés, fonder une colonie avec l'un et y ajouter l'autre comme membre (rang de gestion), puis rejoindre l'arène.
+- Sur ce serveur neuf, les deux comptes n'ont pas de colonie : chacun est dans son camp, ils peuvent se blesser. C'est ce qu'il faut pour les tests 2 à 7 et 9 à 17. Seul le test 8 (alliés) a besoin d'une colonie commune : il se joue en partie, comme un joueur le ferait (voir test 8). Aucun outil ne prépare encore une colonie commune toute faite (question 7.10).
 
 ## 11. Ce qui se teste à deux comptes (Duncan et Luca)
 
-Préparation : les deux comptes dans les Portes (`/arene ouvrir portes`, puis `/arene rejoindre` sur chaque client). Mettre `sameVictimSeconds = 0` pour les tests 2 à 4 (sinon le second kill de la même victime ne paie pas et le journal dit `SAME_VICTIM`). Le journal du serveur (`mod/run/server/logs/latest.log`) dit pour chaque kill « +N » ou « sans gain (raison) ».
+Préparation : serveur et clients lancés comme en section 10 (`sameVictimSeconds` y est déjà à 0, rien à éditer), puis les deux comptes dans les Portes (`/arene ouvrir portes`, puis `/arene rejoindre` sur chaque client). Le journal du serveur (`mod/run/server/logs/latest.log`) dit pour chaque kill « +N » ou « sans gain (raison) ».
 
 1. **Entrée et sortie** : le nom « Les Portes » s'affiche en grand ; le HUD du mod et le bandeau de colonie disparaissent, le HUD PvP apparaît ; à `/arene quitter`, l'inventaire de survie revient à l'identique, avec le récapitulatif violet dans le chat.
 2. **Kill payé** : Duncan tue Luca. Fil des kills en haut à droite, annonce « PREMIER SANG » au centre, clameur de la foule, Influence de la session qui monte en haut à gauche, journal « +10 » (kill + première goutte).
@@ -233,7 +238,7 @@ Préparation : les deux comptes dans les Portes (`/arene ouvrir portes`, puis `/
 5. **Poussée** : Luca inactif ; Duncan le pousse en marchant contre lui, puis le tue : « sans gain (IDLE_VICTIM) ».
 6. **Multi-kill et série** : enchaîner des kills (avec un troisième compte si possible, le multi-kill ne compte que des victimes distinctes) ; annonces DOUBLÉ… et SÉRIE MEURTRIÈRE…, PENTAKILL en texte seul ; une série de 3 interrompue donne INTERRUPTION.
 7. **Mort et réapparition** : écran « Éliminé », mini-carte des 4 points, choix d'un point, réapparition à 4 s, protection 3 s qui saute au premier coup donné ; caméra de mort au-dessus de l'arène, et sur le dernier sol après une chute.
-8. **Contour des alliés** : même colonie → contour à sa couleur à travers les murs ; autre colonie → aucun ; allié mort → contour coupé ; après la sortie → plus rien. Même colonie → aucun dégât entre eux.
+8. **Contour des alliés** (le seul test qui demande une colonie commune : Duncan fonde une colonie en jeu et ajoute Luca comme membre depuis l'hôtel de ville, comme le ferait un joueur ; les deux quittent puis rejoignent l'arène) : même colonie → contour à sa couleur à travers les murs ; autre colonie → aucun ; allié mort → contour coupé ; après la sortie → plus rien. Même colonie → aucun dégât entre eux.
 9. **Guichet et kits** : clic droit sur le guichetier juste après la réapparition → menu des kits, prix dans le bouton ; achat avec assez d'Influence, refus sans assez ; le kit acheté revient gratuitement à chaque réapparition, et disparaît à la sortie ; changement depuis l'écran de réapparition (« Changer de kit ») ; vérifier que les vrais kits RPG (sorts, grimoire, runes) marchent, ce que les GameTests ne peuvent pas faire.
 10. **Socles et munitions** : ramasser en passant, rayon de couleur, anneau de retour ; munitions en bas à droite, rouges sous 20 % ; cristaux lâchés à la mort de l'autre ; cristal sur voleur ou guerrier : recharges raccourcies.
 11. **Bonus** : `/arene dev bonus rage` dans un couloir bas des Portes (taille plafonnée, pas d'étouffement, tremblement chez l'autre joueur), `bouclier` (absorbe puis se brise), `hate`, `bond`.
@@ -242,7 +247,7 @@ Préparation : les deux comptes dans les Portes (`/arene ouvrir portes`, puis `/
 14. **Largage** : `/arene dev largage` : annonce LARGAGE, colonne de lumière, coffre qui descend ; ouverture 3 s de clic droit maintenu, interrompue si l'autre compte frappe ; contient la batte ou la bannière.
 15. **Socle doré** : `/arene dev socledore` : un socle devient doré et porte la batte ou la bannière.
 16. **Annonceuse** : après `./gradlew annonceusePrivee`, les voix jouent sur les annonces ; sans le pack, tout s'affiche en texte seul, sans erreur.
-17. **Arrêt brutal** : tuer le serveur en pleine partie (fermer sa fenêtre), le relancer, se reconnecter : l'inventaire de survie revient. Tester aussi un piège à bloc de commande sur ce serveur dédié (`enable-command-block=true` dans `server.properties`).
+17. **Arrêt brutal** : tuer le serveur en pleine partie (fermer sa fenêtre), le relancer, se reconnecter : l'inventaire de survie revient. Tester aussi un piège à bloc de commande sur ce serveur dédié (`enable-command-block=true` est déjà mis par `serveurArene`).
 
 ## 12. Comparaison point par point avec la spécification
 
@@ -303,9 +308,9 @@ Légende : **fait** (codé et prouvé par test ou capture) ; **écart** (fait au
 | 5.5 Cercle du viseur, vue épaule | fait | UiShot `arene-hud-batte`, `-epaule`, `-rouge` |
 | 5.5 Son batte + foule + « HOME RUN » | écart | sons vanilla en attendant les sons libres ; « HOME RUN ! » petit, dans la barre d'action |
 | 5.5 Modèle de l'objet | fait, provisoire | objet plat à texture à nous, UiShot `arene-batte-objet` ; Blockbench au lot 7 |
-| 5.6 Bannière objet → entité, 3 soldats (2 légionnaires, 1 archère) | fait | `threeSoldiersSpareTheOwnersColonyAndStrikeAnEnemy`, UiShot `arene-renforts` |
+| 5.6 Bannière objet → entité, 3 soldats (2 légionnaires, 1 archère) | codé, **pas prouvé** | GameTest `threeSoldiersSpareTheOwnersColonyAndStrikeAnEnemy` **rouge** aux deux derniers passages (« 0 soldiers au lieu de 3 ») ; seule la capture UiShot `arene-renforts` montre les soldats |
 | 5.6 Entités à nous, aucune classe MineColonies | fait | `noMineColoniesInTheSoldiersHierarchy` |
-| 5.6 `OwnableEntity` + `isAlliedTo`, aucune équipe | fait | même test |
+| 5.6 `OwnableEntity` + `isAlliedTo`, aucune équipe | fait, en partie | `noMineColoniesInTheSoldiersHierarchy` ; la colonie épargnée dépend du test rouge ci-dessus |
 | 5.6 30 s, sortie du propriétaire, fermeture | fait | `soldiersOutliveTheOwnersDeathAndGoAfterTheirTime`, `soldiersGoAtTheOwnersExit` |
 | 5.6 Kills au tarif réduit | fait | `aSoldiersKillPaysTheReducedRate` |
 | 5.7 Socle doré dans les arènes fermées seulement, 5 ± 1 min | fait | `aGoldenPedestalOnlyInAClosedArena` ; perte du contenu normal (4.4) |
@@ -323,7 +328,7 @@ Légende : **fait** (codé et prouvé par test ou capture) ; **écart** (fait au
 | 6.1 Bonus et Influence de la session en haut à gauche | fait | UiShot `arene-hud-bonus` |
 | 6.1 Cercle de la batte au viseur Shoulder Surfing | fait | UiShot `arene-hud-batte-epaule` |
 | 6.1 Réapparition : compte à rebours, mini-carte, « Changer de kit » | fait | UiShot `arene-respawn*` |
-| 6.1 Aucune troncature à aucune échelle | fait | UiShot 63 captures, zéro `!` (menu des kits corrigé après la vérification) |
+| 6.1 Aucune troncature à aucune échelle | fait | UiShot 57 captures (19 cibles × 3 tailles), zéro `!` (menu des kits corrigé après la vérification) |
 | 6.2 `.gitignore`, pack privé, conversion ffmpeg, accents retirés | fait | exécution réelle de `annonceusePrivee` (5) ; aucun clip suivi |
 | 6.2 Le mod active le pack seul ; texte seul sans pack | fait | journal du client ; JUnit `AnnouncerKeysTest` |
 | 6.2 Instance du launcher trouvée seule, jamais le zip public | fait | `zip-build` écarté à l'exécution réelle |
@@ -358,12 +363,12 @@ Légende : **fait** (codé et prouvé par test ou capture) ; **écart** (fait au
 | GameTests guichet (achat, refus, hors protection, munitions) | fait (`ArenaKitTests`, 8 tests) |
 | GameTests socles (ramassage, minuteur, plafond) | fait (`ArenaPickupTests`) |
 | GameTests Rage et Bouclier (retrait fin/mort/sortie, couloir de 2 blocs) | fait (`ArenaBonusTests`) |
-| GameTests batte (mise de côté, casse après un coup, à 30 s) | fait (`ArenaBatTests`, 7 tests) |
-| GameTests renforts (3 soldats, colonie épargnée, 30 s, tarif réduit, aucune équipe) | fait (`ArenaReinforcementTests`, 6 tests) |
+| GameTests batte (mise de côté, casse après un coup, à 30 s) | écrits (`ArenaBatTests`, 7 tests) ; **instable** : `aVictimGoneDuringTheFreezeIsNotThrown` a échoué au dernier passage |
+| GameTests renforts (3 soldats, colonie épargnée, 30 s, tarif réduit, aucune équipe) | écrits (`ArenaReinforcementTests`, 6 tests) ; **rouge** : `threeSoldiersSpareTheOwnersColonyAndStrikeAnEnemy` échoue à chaque passage |
 | GameTest largage interrompu par un coup | fait (`anEnemyBlowStopsTheOpeningButACancelledAllyBlowDoesNot`) |
-| UiShot des cibles de 6.1 aux 3 tailles, zéro `!` | fait : 63 captures, `Layout problems: 0` |
-| En jeu à deux comptes | à faire (section 11) |
-| Blocs de commande sur le serveur dédié (`enable-command-block`) | à faire avec `runServer` |
+| UiShot des cibles de 6.1 aux 3 tailles, zéro `!` | fait : 57 captures, `Layout problems: 0` |
+| En jeu à deux comptes | à faire (section 11), après le retour au vert des GameTests |
+| Blocs de commande sur le serveur dédié (`enable-command-block`) | à faire avec `serveurArene runServer` |
 
 ## 13. Journal des GameTests : chaque erreur classée
 
