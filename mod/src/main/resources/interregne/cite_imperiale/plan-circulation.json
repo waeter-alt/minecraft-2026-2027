@@ -366,7 +366,7 @@
    "line": [
     [
      0,
-     -8
+     -10
     ],
     [
      0,
@@ -374,7 +374,7 @@
     ]
    ],
    "largeur": 12,
-   "pourquoi": "fontaine → pied du Grand escalier, avec un pont sur le Canal du Croissant en (0, -21)"
+   "pourquoi": "fontaine → pied du Grand escalier, avec un pont sur le Canal du Croissant en (0, -21) ; part au ras de la vasque (z -10), pas sur sa margelle"
   },
   {
    "id": "volee_ouest",
@@ -547,11 +547,11 @@
      107
     ],
     [
-     -118,
-     108
+     -124,
+     106
     ],
     [
-     -125,
+     -126,
      112
     ]
    ],
@@ -597,11 +597,11 @@
      75
     ],
     [
-     129,
+     128,
      75
     ],
     [
-     129,
+     128,
      102
     ],
     [
@@ -733,12 +733,12 @@
      -51.5
     ],
     [
-     -20,
+     -19,
      -51.5
     ]
    ],
    "largeur": 3,
-   "pourquoi": "du palier C de la volée ouest au parvis de l'église (même hauteur, Y≈84)"
+   "pourquoi": "du palier C de la volée ouest au parvis de l'église ; s'arrête au bord du parvis, avant l'étal du primeur"
   },
   {
    "id": "sentier_puits",
@@ -831,16 +831,20 @@
    "line": [
     [
      12,
-     -72
+     -53
     ],
     [
-     17,
+     16,
+     -53
+    ],
+    [
+     16,
      -72
     ]
    ],
-   "largeur": 3,
+   "largeur": 2,
    "fin": "entree:parcelle_hotel_de_ville",
-   "pourquoi": "du palier B de la volée est à la porte de la parcelle de l'hôtel de ville"
+   "pourquoi": "du palier C de la volée est (à peu près au niveau de la parcelle) le long du flanc de l'escalier jusqu'à la porte de la parcelle de l'hôtel de ville : le palier B est 5 blocs au-dessus de la parcelle, il n'y a pas de passage de plain-pied"
   },
   {
    "id": "allee_atelier_d_armes",
@@ -1472,11 +1476,12 @@
   {
    "id": "parvis_hotel_de_ville",
    "rect": [
-    12,
+    15,
     -74,
     17,
     -70
-   ]
+   ],
+   "pourquoi": "devant la porte de la parcelle, entre le flanc de l'escalier et la parcelle"
   },
   {
    "id": "parvis_banque",

@@ -202,12 +202,21 @@ public final class Courtines
         }
         else if (k >= t)
         {
-            ring(c, w, f, o, x, z, s, k, g, walk, out, seed);
+            // The flower bed and the foot step along the wall stop where a path of the plan runs: nothing on the way
+            if (k - t < 2 || !onPath(r, x, z))
+            {
+                ring(c, w, f, o, x, z, s, k, g, walk, out, seed);
+            }
         }
-        else if (k >= -3 && k < 0)
+        else if (k >= -3 && k < 0 && !onPath(r, x, z))
         {
             foot(c, w, f, o, Escaliers.entrance(runs, s), x, z, k, g, out, seed);
         }
+    }
+
+    private static boolean onPath(final Rempart r, final int x, final int z)
+    {
+        return r.plan != null && r.plan.clearance().reserved(x, z);
     }
 
     private static void body(final Canvas c, final Rempart r, final Cote w, final Feature f, final Opening o, final List<Escaliers.Run> runs, final int x, final int z, final double s, final int k,
