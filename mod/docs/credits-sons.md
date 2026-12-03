@@ -30,6 +30,21 @@ ajouter ici une ligne au tableau. Aucun code à changer.
 |---|---|---|---|
 | *(aucun fichier pour l'instant : sons de Minecraft en attendant)* | | | |
 
+### Candidats proposés (2026-12-03), rien de téléchargé
+
+Liste repérée par recherche, à valider par Duncan avant tout téléchargement. La licence et la taille sont à
+confirmer sur la page au moment du téléchargement : la recherche n'en donne qu'un aperçu.
+
+| Usage visé | Candidat | Auteur | Licence annoncée | Remarque |
+|---|---|---|---|---|
+| Foule (`arene.foule.kill`, `arene.foule.grand`) | [Crowd Shouting/Speaking Ambience](https://opengameart.org/content/crowd-shoutingspeaking-ambience) | StarNinjas | CC0 | foule qui crie, plutôt rugueuse |
+| Foule, variante | [Free Crowd Cheering Sounds](https://opengameart.org/content/free-crowd-cheering-sounds) | Gregor Quendel | CC BY 4.0 (attribution) | vraies acclamations, fortes / douces / rythmées |
+| Coup de batte (`arene.batte.impact`) | [RPG Sound Effect Pack](https://opengameart.org/content/rpg-sound-effect-pack), fichier `baseballbat.ogg` | Delta12 Studio | CC0 | le seul vrai son de batte trouvé |
+| Coup de batte, variantes | [Thwack Sounds](https://opengameart.org/content/thwack-sounds) | AntumDeluge | CC0 | impacts secs |
+| « HOME RUN » (`arene.batte.homerun`) | [Announcer Voice Pack (Sports, Female)](https://opengameart.org/content/announcer-voice-pack-sports-female) | WinterWalrus | à confirmer | couvre le baseball ; la présence d'un « home run » n'est pas vérifiée |
+
+Si aucun « home run » libre ne convient, l'autre piste est une prise de voix de Duncan, déposée comme l'annonceuse.
+
 ## Annonceuse de l'arène (privée, jamais dans le dépôt)
 
 Les voix de l'annonceuse viennent des enregistrements de Duncan (`atelier/arenePVP/sorted/`, ignoré par git). Elles ne
