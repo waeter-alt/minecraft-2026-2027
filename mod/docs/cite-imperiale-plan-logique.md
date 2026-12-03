@@ -38,12 +38,17 @@ Le joueur entre par la porte sud. Il remonte la rue sud jusqu'à la fontaine et 
 
 ![Plan logique, vue entière (variante d'eau « rigole », encart « suppression »)](img/cite-plan-logique.png)
 
-![Plan logique, le centre-ville](img/cite-plan-logique-centre.png)
+![Plan logique, le centre-ville jusqu'à l'église et l'hôtel de ville](img/cite-plan-logique-centre.png)
+
+![Plan logique, la zone palais (question 7)](img/cite-plan-logique-palais.png)
 
 Lecture des rendus :
+- **Vue entière** : chaque bâtiment porte un numéro, la liste à droite donne son nom et sa catégorie. Deux cadres noirs renvoient aux vues zoomées : le centre-ville (noms écrits, de la rue sud jusqu'à l'église, au tableau des groupes et à la parcelle de l'hôtel de ville) et la zone palais (bras, ponts, Bassin haut, avenue, terrasse).
 - **Rang 1**, bande dorée épaisse : l'axe porte sud → fontaine → croissant → escalier → palais. Les places qu'il traverse (fontaine, terrasse, avenue) ont un liseré doré : le parcours se suit d'un bout à l'autre.
-- **Rang 2**, bande crème moyenne : les rues secondaires.
-- **Rang 3**, trait fin : les allées de porte et les sentiers.
+- **Rang 2**, bande blanche cernée de gris foncé : les rues secondaires.
+- **Rang 3**, bande blanche fine cernée de gris clair : les allées de porte et les sentiers.
+- **Route gardée** telle quelle : gris-bleu, trait central tireté. **Place** : sable. **Pont** : bois sombre cerné de clair.
+- **Bâtiments** : orange = boutique, violet = service, brun = maisons, blanc = parcelle de huttes, rose = sans catégorie (rangée de boutiques SO et ruelles, question 4 ; péages).
 - Pour chaque bâtiment, **une flèche part de la façade** vers la rue ou la place qu'il regarde, et **un point marque la porte**.
 - **Hachures** : les zones sans obstacle (paliers, parvis, croix des échoppes).
 - **Eau** peinte par-dessus les sols : canaux, rigole et ponts restent visibles.

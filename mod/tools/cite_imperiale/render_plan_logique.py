@@ -1,8 +1,9 @@
 """Rendus vus du ciel du plan logique de la cité impériale (chantier A, conception §2 L4 et §7 critères 1 et 2).
 
 python mod/tools/cite_imperiale/render_plan_logique.py
-  -> mod/docs/img/cite-plan-logique.png         vue entière, variante d'eau « rigole » (encart : « suppression »)
-  -> mod/docs/img/cite-plan-logique-centre.png  le hub (rue sud, fontaine, place) et le pied de l'escalier
+  -> mod/docs/img/cite-plan-logique.png         vue entière numérotée, variante d'eau « rigole » (encart : « suppression »)
+  -> mod/docs/img/cite-plan-logique-centre.png  le hub (rue sud, fontaine, place), l'église et l'hôtel de ville, noms écrits
+  -> mod/docs/img/cite-plan-logique-palais.png  la zone palais (question 7) : bras, ponts, Bassin haut, avenue, terrasse
   -> mod/docs/img/cite-plan-logique-avant.png   le plan actuel, une croix rouge numérotée par défaut de --avant
 
 Les données passent par check_plan_logique.py (load_sources, Model, run) : le rendu montre exactement ce que le
@@ -22,21 +23,30 @@ import check_plan_logique as cpl  # noqa: E402
 OUT = HERE.parents[1] / "docs" / "img"
 
 FULL = (-285, -320, 285, 215)
-CENTRE = (-128, -48, 128, 148)
+# Le centre monte jusqu'à l'église, au tableau des groupes et à la parcelle de l'hôtel de ville (questions 12, 13, 15).
+CENTRE = (-128, -108, 128, 148)
+# La zone palais de la question 7 : bras, ponts sur le Canal du palais, Bassin haut, avenue, terrasse.
+PALAIS = (-70, -262, 70, -96)
 
+# Une couleur par sens, sans deux teintes voisines : les chemins en blanc cerné (rang 2 cerné foncé, rang 3 fin),
+# les places en sable, les routes gardées en gris-bleu, les ponts en bois sombre cerné clair, les bâtiments à
+# classer en rose. Les bruns proches de l'ancienne palette confondaient maisons, ruelles sans catégorie et ponts.
 COL = {
-    "dehors": (92, 140, 70), "sol": (196, 192, 178), "mur": (55, 52, 56), "eau": (110, 180, 230), "fleuve": (40, 130, 200),
-    "rigole": (20, 90, 190), "place": (232, 218, 176), "pont": (120, 84, 52), "hub": (150, 40, 150),
-    "rang1": (226, 170, 30), "rang1_bord": (140, 96, 10), "rang2": (238, 222, 172), "rang2_trait": (150, 120, 70),
-    "rang3": (246, 238, 210), "rang3_trait": (150, 130, 100), "route": (226, 210, 160), "route_trait": (120, 110, 90),
+    "dehors": (92, 140, 70), "sol": (184, 180, 166), "mur": (55, 52, 56), "eau": (110, 180, 230), "fleuve": (40, 130, 200),
+    "rigole": (20, 90, 190), "place": (236, 208, 140), "pont": (62, 40, 24), "pont_bord": (240, 214, 160),
+    "hub": (150, 40, 150),
+    "rang1": (226, 170, 30), "rang1_bord": (140, 96, 10), "rang2": (255, 255, 255), "rang2_bord": (60, 60, 60),
+    "rang3": (255, 255, 255), "rang3_bord": (130, 130, 130), "route": (160, 176, 198), "route_trait": (70, 84, 110),
     "hachure": (40, 40, 40), "texte": (20, 20, 20), "croix": (220, 20, 20),
 }
 CAT = {
-    "boutique": (232, 122, 40), "service": (120, 70, 175), "maison": (150, 105, 65), "parcelle_hutte": (250, 250, 250),
-    "batiment": (125, 90, 60), "porte_ville": (60, 60, 64), "decor": (55, 120, 55), "zone_libre": (226, 226, 204),
-    "plateforme": (190, 120, 120), "escalier": (240, 240, 236), "place": (232, 218, 176), "pont": (120, 84, 52),
+    "boutique": (232, 122, 40), "service": (120, 70, 175), "maison": (150, 100, 60), "parcelle_hutte": (250, 250, 250),
+    "batiment": (240, 140, 200), "porte_ville": (60, 60, 64), "decor": (55, 120, 55), "zone_libre": (226, 226, 204),
+    "plateforme": (190, 120, 120), "escalier": (240, 240, 236), "place": COL["place"], "pont": COL["pont"],
     "marche": (232, 160, 100), "palais": (170, 30, 45),
 }
+CAT_NOM = {"boutique": "boutique", "service": "service", "maison": "maisons", "parcelle_hutte": "parcelle",
+           "batiment": "non classé", "porte_ville": "porte", "palais": "palais"}
 FOND_KINDS = ("zone_libre", "plateforme", "escalier", "place", "marche", "pont")
 
 
@@ -170,7 +180,7 @@ def water_items(sources, avant, variante):
 
 # ---------------------------------------------------------------- rendu d'une carte
 
-def render_map(m, sources, v, avant=False, variante="rigole", labels=False):
+def render_map(m, sources, v, avant=False, variante="rigole", labels=None, decor=()):
     img = Image.new("RGB", (v.w, v.h), COL["dehors"])
     d = ImageDraw.Draw(img)
     plan = sources["plan"]
@@ -204,16 +214,23 @@ def render_map(m, sources, v, avant=False, variante="rigole", labels=False):
     for n in places:
         fill_shape(d, v, n.shape, COL["place"], outline=(170, 150, 110))
     chemins = [n for n in m.nodes if n.kind == "chemin"]
+    # Chaque rang : un liseré d'abord, puis la bande. Rang 2 cerné foncé et épais, rang 3 cerné gris et fin, route
+    # gardée en gris-bleu avec un trait central tireté.
+    casing = {None: (COL["route_trait"], 1), 3: (COL["rang3_bord"], 1), 2: (COL["rang2_bord"], 2)}
     for rang in (None, 3, 2):
-        for n in chemins:
-            if n.rang != rang:
-                continue
-            fill_c = {None: COL["route"], 3: COL["rang3"], 2: COL["rang2"]}[rang]
-            band(d, v, n.shape.pts, n.shape.width, fill_c, n.shape.butt)
-    for rang, col, px in ((None, COL["route_trait"], 1.2), (3, COL["rang3_trait"], 1.0), (2, COL["rang2_trait"], 2.2)):
+        col_b, px = casing[rang]
         for n in chemins:
             if n.rang == rang:
-                d.line(v.pts(n.shape.pts), fill=col, width=max(1, int(px * v.s / 2.4 + 0.5)) if rang != 3 else 1)
+                band(d, v, n.shape.pts, n.shape.width + 2 * px / v.s, col_b, n.shape.butt)
+        fill_c = {None: COL["route"], 3: COL["rang3"], 2: COL["rang2"]}[rang]
+        for n in chemins:
+            if n.rang == rang:
+                band(d, v, n.shape.pts, n.shape.width, fill_c, n.shape.butt)
+    for n in chemins:
+        if n.rang is None:
+            pts = v.pts(n.shape.pts)
+            for a, b in zip(pts, pts[1:]):
+                dash(d, a, b, COL["route_trait"], 1, 5, 4)
     for n in chemins:
         if n.rang == 1:
             band(d, v, n.shape.pts, n.shape.width + 2 / v.s * 2, COL["rang1_bord"], n.shape.butt)
@@ -232,7 +249,7 @@ def render_map(m, sources, v, avant=False, variante="rigole", labels=False):
             fill_shape(d, v, s, COL["eau"])
     for n in m.nodes:
         if n.kind == "pont":
-            fill_shape(d, v, n.shape, COL["pont"], outline=(60, 40, 20))
+            fill_shape(d, v, n.shape, COL["pont"], outline=COL["pont_bord"], width=2)
     # Places que l'axe de rang 1 traverse (fontaine, terrasse, avenue) : liseré doré, le parcours reste lisible d'un bout
     # à l'autre. La place du Croissant, immense, n'en reçoit pas : l'axe ne fait que la couper.
     r1 = set()
@@ -265,8 +282,8 @@ def render_map(m, sources, v, avant=False, variante="rigole", labels=False):
             if m.original[i] is not e.shape:
                 outline_shape(d, v, m.original[i], (110, 110, 110), 1)
 
-    # Bâtiments et décor.
-    for i, e in m.elements.items():
+    # Décor d'abord, bâtiments ensuite : le parvis de l'église recouvrait le tableau des groupes.
+    for i, e in sorted(m.elements.items(), key=lambda t: m.categories.get(t[0], "decor") != "decor"):
         if e.kind in FOND_KINDS or e.id in m.traversables:
             continue
         cat = m.categories.get(i, "decor")
@@ -290,21 +307,78 @@ def render_map(m, sources, v, avant=False, variante="rigole", labels=False):
         else:
             d.ellipse([x - dot, y - dot, x + dot, y + dot], fill=(255, 230, 40), outline=(20, 20, 20), width=2)
 
-    if labels:
+    if labels == "numeros":
+        fn = font(max(11, int(v.s * 4.6)), bold=True)
+        r = max(9, int(v.s * 3.8))
+        for k, (i, e, cx, cz) in enumerate(batiments_nommes(m, v), 1):
+            x, y = v.P(cx, cz)
+            d.ellipse([x - r, y - r, x + r, y + r], fill=(255, 255, 255), outline=(20, 20, 20), width=2)
+            d.text((x, y), str(k), font=fn, fill=COL["texte"], anchor="mm")
+    elif labels == "noms":
         fl = font(max(11, int(v.s * 2.1)), bold=True)
-        for i, e in m.elements.items():
-            cat = m.categories.get(i)
-            if cat not in ("boutique", "service", "porte_ville") and e.kind != "maisons" and i != "palais_imperial":
-                continue
-            if e.kind in FOND_KINDS:
-                continue
-            cx, cz = centre_of(e.shape)
-            if not v.inside(cx, cz):
+        for i, e, cx, cz in batiments_nommes(m, v, decor):
+            if i in PETITS:
+                rappels(d, v, [(e.name, (cx, cz), PETITS[i])], fl)
                 continue
             x, y = v.P(cx, cz)
-            name = e.name if len(e.name) <= 22 else e.name[:21] + "…"
-            d.text((x, y), name, font=fl, fill=COL["texte"], anchor="mm", stroke_width=2, stroke_fill=(255, 255, 255))
+            d.multiline_text((x, y), wrap(e.name, 16), font=fl, fill=COL["texte"], anchor="mm", align="center",
+                             stroke_width=2, stroke_fill=(255, 255, 255))
     return img
+
+
+# Repères de lecture : (texte, point visé, position du texte), en blocs. Les bras et leurs ponts se chevauchent sur
+# quelques blocs : une étiquette posée dessus les masquerait, d'où la ligne de rappel.
+RAPPELS_PALAIS = [
+    ("Bras ouest (rang 1)", (-7, -154), (-42, -170)),
+    ("Pont du bras ouest", (-12, -143), (-45, -120)),
+    ("Bras est (rang 1)", (7, -154), (42, -170)),
+    ("Pont du bras est", (12, -143), (45, -120)),
+    ("Bassin haut", (0, -140), (0, -108)),
+    ("Canal du palais", (-50, -146), (-50, -146)),
+    ("Canal du palais", (50, -146), (50, -146)),
+    ("Avenue du palais (traversable)", (0, -172), (0, -172)),
+    ("Terrasse (traversable)", (-32, -138), (-52, -134)),
+]
+# Bâtiments plus petits que leur nom : étiquette déportée, sinon le nom les recouvre.
+PETITS = {"tableau_des_groupes": (-88, -56)}
+DECOR_PALAIS = {"labyrinthe_ouest", "verger_est", "belvedere_ouest",
+                "belvedere_est", "statue_de_l_empereur", "belvedere_nord_est"}
+
+
+def rappels(d, v, items, f):
+    for text, (ax, az), (tx, tz) in items:
+        A, T = v.P(ax, az), v.P(tx, tz)
+        if (ax, az) != (tx, tz):
+            d.line([A, T], fill=(20, 20, 20), width=2)
+            d.ellipse([A[0] - 3, A[1] - 3, A[0] + 3, A[1] + 3], fill=(20, 20, 20))
+        d.text(T, text, font=f, fill=COL["texte"], anchor="mm", stroke_width=3, stroke_fill=(255, 255, 255))
+
+
+def wrap(text, n):
+    lines, cur = [], ""
+    for w in text.split():
+        if cur and len(cur) + 1 + len(w) > n:
+            lines.append(cur)
+            cur = w
+        else:
+            cur = f"{cur} {w}".strip()
+    return "\n".join(lines + [cur])
+
+
+def batiments_nommes(m, v, decor=()):
+    """Les bâtiments à repérer dans la vue (tout sauf sols et décor), dans l'ordre nord → sud puis ouest → est."""
+    out = []
+    for i, e in m.elements.items():
+        if e.kind in FOND_KINDS or e.id in m.traversables:
+            continue
+        cat = m.categories.get(i, "decor")
+        if cat == "decor" and i not in decor:
+            continue
+        cx, cz = centre_of(e.shape)
+        if v.inside(cx, cz):
+            out.append((i, e, cx, cz))
+    out.sort(key=lambda t: (round(t[3] / 12), t[2]))
+    return out
 
 
 def dash(d, a, b, col, w, on=8, off=6):
@@ -339,29 +413,35 @@ def legend(d, x, y, f, fb, avant=False):
                  ("band3", COL["rang3"], "Rang 3 : allées (portes, sentiers)")]
     rows += [("band0", COL["route"], "Route existante" + ("" if avant else " gardée telle quelle")),
              ("box", COL["place"], "Place"),
-             ("box", COL["pont"], "Pont" + ("" if avant else " (déclaré)")),
+             ("pont", COL["pont"], "Pont" + ("" if avant else " (déclaré)")),
              ("hatch", None, "Zone sans obstacle (volées, paliers, parvis)" if not avant else "Volées de l'escalier"),
              ("box", COL["eau"], "Eau (canaux, bassins)")]
     if not avant:
         rows += [("rigole", COL["rigole"], "Rigole sud (variante « rigole », trait plein)"),
+                 ("frame", None, "Cadre d'une vue zoomée"),
                  ("hub", COL["hub"], "Limite du centre-ville (hub)"),
                  ("ghost", None, "Ancienne emprise d'un bâtiment déplacé")]
     if not avant:
         rows.insert(1, ("gold", None, "Place traversée par l'axe de rang 1 (liseré doré)"))
     rows += [("box", CAT["palais"], "Palais impérial"), ("box", CAT["boutique"], "Boutique"), ("box", CAT["service"], "Service"),
              ("box", CAT["maison"], "Maisons"), ("box", CAT["parcelle_hutte"], "Parcelle de huttes"),
-             ("box", CAT["batiment"], "Bâtiment non classé"), ("box", CAT["decor"], "Décor (kiosque, puits, jardin…)")]
+             ("box", CAT["batiment"], "Bâtiment sans catégorie (rangée, ruelle, péage)"), ("box", CAT["decor"], "Décor (kiosque, puits, jardin…)")]
     rows += [("door", None, "Porte déduite (Site.entrance) et façade" if avant else "Porte et flèche de façade")]
     if avant:
         rows += [("cross", None, "Défaut trouvé par --avant (numéro : liste)")]
     for kind, col, text in rows:
         if kind.startswith("band"):
-            w = {"band": 10, "band2": 7, "band3": 4, "band0": 5}[kind]
-            if kind == "band":
-                d.line([(x, y + 8), (x + 34, y + 8)], fill=COL["rang1_bord"], width=w + 4)
+            w = {"band": 10, "band2": 8, "band3": 5, "band0": 6}[kind]
+            bord = {"band": (COL["rang1_bord"], 4), "band2": (COL["rang2_bord"], 4), "band3": (COL["rang3_bord"], 2),
+                    "band0": (COL["route_trait"], 2)}[kind]
+            d.line([(x, y + 8), (x + 34, y + 8)], fill=bord[0], width=w + bord[1])
             d.line([(x, y + 8), (x + 34, y + 8)], fill=col, width=w)
+            if kind == "band0":
+                dash(d, (x, y + 8), (x + 34, y + 8), COL["route_trait"], 1, 5, 4)
         elif kind == "box":
             d.rectangle([x, y, x + 34, y + 16], fill=col, outline=(40, 40, 40))
+        elif kind == "pont":
+            d.rectangle([x, y, x + 34, y + 16], fill=col, outline=COL["pont_bord"], width=2)
         elif kind == "hatch":
             d.rectangle([x, y, x + 34, y + 16], fill=COL["sol"], outline=(40, 40, 40))
             for k in range(-16, 34, 6):
@@ -373,6 +453,8 @@ def legend(d, x, y, f, fb, avant=False):
             d.line([(x, y + 8), (x + 34, y + 8)], fill=col, width=3)
         elif kind == "hub":
             dash(d, (x, y + 8), (x + 34, y + 8), col, 2, 6, 4)
+        elif kind == "frame":
+            d.rectangle([x, y, x + 34, y + 16], outline=(20, 20, 20), width=3)
         elif kind == "ghost":
             d.rectangle([x, y, x + 34, y + 16], outline=(110, 110, 110))
         elif kind == "door":
@@ -398,10 +480,12 @@ def panel_suppression(sources, frame, s, f, fb):
     return img
 
 
-def compose(main, title, subtitle, sources, inset_frame, inset_s, avant=False, extra=None):
-    f, fb, ft = font(15), font(19, bold=True), font(26, bold=True)
+def compose(main, title, subtitle, sources, inset_frame, inset_s, avant=False, index=None):
+    """Carte + panneau : titre, légende, encart éventuel, et la liste des numéros de la carte (index) en 2e colonne."""
+    f, fb, ft, fs = font(15), font(19, bold=True), font(26, bold=True), font(14)
     PW = 470
-    out = Image.new("RGB", (main.width + PW, max(main.height, 1000)), (250, 248, 242))
+    IW = 450 if index else 0
+    out = Image.new("RGB", (main.width + PW + IW, max(main.height, 1000)), (250, 248, 242))
     out.paste(main, (0, 0))
     d = ImageDraw.Draw(out)
     x = main.width + 20
@@ -416,6 +500,19 @@ def compose(main, title, subtitle, sources, inset_frame, inset_s, avant=False, e
         d.text((x, y + 24), "(Canal sud supprimé ; question 2 réservée à Duncan)", font=f, fill=(70, 70, 70))
         ins = panel_suppression(sources, inset_frame, inset_s, f, fb)
         out.paste(ins, (x, y + 50))
+    if index:
+        x = main.width + PW
+        d.text((x, 16), "Bâtiments numérotés", font=fb, fill=COL["texte"])
+        y = 46
+        step = min(22, (out.height - y - 10) // len(index))
+        for k, (i, e, cat) in enumerate(index, 1):
+            d.ellipse([x, y, x + 18, y + 18], fill=CAT["palais"] if i == "palais_imperial" else CAT.get(cat, CAT["batiment"]),
+                      outline=(20, 20, 20))
+            txt = f"{k}. {e.name} ({CAT_NOM.get(cat, cat)})"
+            while d.textlength(txt, font=fs) > IW - 40:
+                txt = txt[:-2] + "…"
+            d.text((x + 26, y + 1), txt, font=fs, fill=COL["texte"])
+            y += step
     return out
 
 
@@ -445,23 +542,40 @@ def main():
     sub = [f"Variante d'eau rendue : « {defaut} » (non décidée)", "Origine : centre de la fontaine ; x vers l'est, z vers le sud"]
 
     v = Vue(FULL, 2.4)
-    img = render_map(m, sources, v, variante=defaut)
+    img = render_map(m, sources, v, variante=defaut, labels="numeros")
     d = ImageDraw.Draw(img)
+    fz = font(14, bold=True)
+    for frame, nom in ((CENTRE, "zoom : cite-plan-logique-centre.png"), (PALAIS, "zoom : cite-plan-logique-palais.png")):
+        a, b = v.P(frame[0], frame[1]), v.P(frame[2], frame[3])
+        d.rectangle([a, b], outline=(20, 20, 20), width=3)
+        d.text((a[0] + 4, a[1] + 3), nom, font=fz, fill=COL["texte"], stroke_width=3, stroke_fill=(255, 255, 255))
     north(d, 40, 20)
     scale_bar(d, v, 20, v.h - 40)
-    out = compose(img, "Cité impériale : plan logique", sub, sources, (-32, 18, 32, 152), 2.6)
+    index = [(i, e, "palais" if i == "palais_imperial" else m.categories.get(i, "batiment")) for i, e, _, _ in batiments_nommes(m, v)]
+    out = compose(img, "Cité impériale : plan logique", sub, sources, (-32, 18, 32, 152), 2.6, index=index)
     out.save(OUT / "cite-plan-logique.png")
 
     v = Vue(CENTRE, 6.0)
-    img = render_map(m, sources, v, variante=defaut, labels=True)
+    img = render_map(m, sources, v, variante=defaut, labels="noms")
     d = ImageDraw.Draw(img)
     north(d, 40, 20)
     scale_bar(d, v, 20, v.h - 40, 20)
     out = compose(img, "Plan logique : le centre-ville", sub, sources, (-32, 18, 32, 152), 2.6)
     out.save(OUT / "cite-plan-logique-centre.png")
 
+    v = Vue(PALAIS, 6.5)
+    img = render_map(m, sources, v, variante=defaut, labels="noms", decor=DECOR_PALAIS)
+    d = ImageDraw.Draw(img)
+    rappels(d, v, RAPPELS_PALAIS, font(15, bold=True))
+    north(d, 40, 20)
+    scale_bar(d, v, 20, v.h - 40, 20)
+    sub_p = sub + ["Question 7 : bras, ponts sur le Canal du palais, avenue,", "terrasse et plateforme traversables"]
+    out = compose(img, "Plan logique : la zone palais", sub_p, sources, None, None)
+    out.save(OUT / "cite-plan-logique-palais.png")
+
     render_avant(sources)
-    for name in ("cite-plan-logique.png", "cite-plan-logique-centre.png", "cite-plan-logique-avant.png"):
+    for name in ("cite-plan-logique.png", "cite-plan-logique-centre.png", "cite-plan-logique-palais.png",
+                 "cite-plan-logique-avant.png"):
         p = OUT / name
         with Image.open(p) as im:
             print(f"{p} : {im.width} x {im.height}")
