@@ -13,14 +13,25 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
+import software.bernie.geckolib.animatable.GeoItem;
+import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.animation.AnimatableManager;
+import software.bernie.geckolib.animation.AnimationController;
+import software.bernie.geckolib.animation.RawAnimation;
+import software.bernie.geckolib.util.GeckoLibUtil;
 
 /**
  * The reinforcement banner (mod/docs/mode-pvp.md, 5.6), a rare item of the golden pedestal and the airdrops: used on a
  * block it is planted there, used in the air at the player's feet. Planting is the server's call
- * ({@link ArenaReinforcements#plant}); the item goes only when it worked.
+ * ({@link ArenaReinforcements#plant}); the item goes only when it worked. Drawn as the planted banner, the war's
+ * gonfanon (GeckoLib, {@code ArenaTroopRenderer.BannerItemRenderer}), in hand, on the ground and in the inventory.
  */
-public class ArenaBannerItem extends Item
+public class ArenaBannerItem extends Item implements GeoItem
 {
+    private static final RawAnimation IDLE = RawAnimation.begin().thenLoop("animation.etendard_siege.idle");
+
+    private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
+
     public ArenaBannerItem(final Properties properties)
     {
         super(properties);
@@ -60,5 +71,17 @@ public class ArenaBannerItem extends Item
         }
         stack.shrink(1);
         return true;
+    }
+
+    @Override
+    public void registerControllers(final AnimatableManager.ControllerRegistrar controllers)
+    {
+        controllers.add(new AnimationController<>(this, "flag", 0, state -> state.setAndContinue(IDLE)));
+    }
+
+    @Override
+    public AnimatableInstanceCache getAnimatableInstanceCache()
+    {
+        return cache;
     }
 }

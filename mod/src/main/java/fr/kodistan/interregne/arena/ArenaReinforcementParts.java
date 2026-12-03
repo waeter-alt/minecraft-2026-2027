@@ -80,6 +80,7 @@ public final class ArenaReinforcementParts
         NeoForge.EVENT_BUS.addListener(ServerTickEvent.Post.class, event -> ArenaReinforcements.tick(event.getServer()));
         NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, event -> ArenaReinforcements.clear());
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGH, false, LivingIncomingDamageEvent.class, ArenaReinforcements::onIncomingDamage);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, true, LivingIncomingDamageEvent.class, ArenaReinforcements::onIncomingDamageWhileOwnerDead);
 
         ArenaSessions.addExitHook(ArenaReinforcements::dismiss);
         ArenaRuntime.addCloseHook(ArenaReinforcements::removeAll);

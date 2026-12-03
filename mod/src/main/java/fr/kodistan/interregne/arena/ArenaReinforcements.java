@@ -27,8 +27,8 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * The reinforcement banner and its soldiers (mod/docs/mode-pvp.md, 5.6): planting, landing, who they fight and spare,
- * and their going away. Everything timed runs from the server tick over the banners and soldiers known here, so that a
+ * The reinforcement banner and its soldiers (mod/docs/mode-pvp.md, 5.6): planting, landing, who they fight and spare
+ * (still while their owner is dead in the arena), and their going away. Everything timed runs from the server tick over the banners and soldiers known here, so that a
  * soldier whose chunk stopped ticking still goes on time. They go after {@code reinforcementSeconds}, at their owner's
  * exit (command, logout: the session's exit hook), at the arena's closing, and at a restart (never saved); not at their
  * owner's death.
@@ -377,6 +377,24 @@ public final class ArenaReinforcements
           && player.getUUID().equals(troop.getOwnerUUID()))
         {
             event.setCanceled(true);
+        }
+    }
+
+    /**
+     * {@link ArenaCombat} cancels every blow whose author is dead in the arena, and a soldier's author is its owner: the
+     * soldiers would stand harmless through the owner's whole respawn countdown, while 5.6 has them fight their 30 s.
+     * Runs last, cancelled events included, and lets through a soldier's blow (or its archer's arrow) on a real enemy
+     * ({@link #isEnemy}: alive, in game, not protected, not of the owner's colony) when its owner is dead.
+     */
+    static void onIncomingDamageWhileOwnerDead(final LivingIncomingDamageEvent event)
+    {
+        if (event.isCanceled() && event.getSource().getEntity() instanceof ArenaSoldier troop && event.getEntity() instanceof ServerPlayer victim)
+        {
+            final ServerPlayer owner = owner(troop);
+            if (owner != null && ArenaDeath.isDead(owner) && isEnemy(troop, victim))
+            {
+                event.setCanceled(false);
+            }
         }
     }
 }

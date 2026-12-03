@@ -3,6 +3,12 @@ package fr.kodistan.interregne.client.arena;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.arena.entity.ArenaBannerEntity;
 import fr.kodistan.interregne.arena.entity.ArenaSoldier;
+import fr.kodistan.interregne.arena.item.ArenaBannerItem;
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
+import software.bernie.geckolib.renderer.GeoItemRenderer;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.resources.ResourceLocation;
@@ -23,6 +29,10 @@ public final class ArenaTroopRenderer<T extends ArenaSoldier> extends GeoEntityR
 {
     /** The war troop level whose look the soldiers wear. */
     public static final int LEVEL = 3;
+
+    private static final ResourceLocation BANNER_GEO = ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "geo/entity/etendard_siege.geo.json");
+    private static final ResourceLocation BANNER_TEXTURE = ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "textures/entity/war/etendard_siege.png");
+    private static final ResourceLocation BANNER_ANIMATION = ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "animations/entity/etendard_siege.animation.json");
 
     public ArenaTroopRenderer(final EntityRendererProvider.Context context, final String troop)
     {
@@ -100,28 +110,72 @@ public final class ArenaTroopRenderer<T extends ArenaSoldier> extends GeoEntityR
         }
     }
 
+    /**
+     * The banner item, drawn as the planted banner. The gonfanon is about 15 blocks tall unscaled: brought to one block,
+     * standing in the middle of the item's cube; the item model's display transforms ({@code models/item/arena_banner.json})
+     * place it in hand, on the ground and in the inventory.
+     */
+    public static final class BannerItemRenderer extends GeoItemRenderer<ArenaBannerItem>
+    {
+        private static final float SCALE = 1.0F / 14.75F;
+
+        public BannerItemRenderer()
+        {
+            super(new ItemModel());
+            withScale(SCALE);
+        }
+
+        @Override
+        public void renderByItem(final ItemStack stack, final ItemDisplayContext context, final PoseStack poseStack, final MultiBufferSource buffers,
+          final int light, final int overlay)
+        {
+            poseStack.pushPose();
+            // GeckoLib draws the model from the cube's corner: brought to its middle
+            poseStack.translate(0.5, 0, 0.5);
+            super.renderByItem(stack, context, poseStack, buffers, light, overlay);
+            poseStack.popPose();
+        }
+    }
+
     private static final class BannerModel extends GeoModel<ArenaBannerEntity>
     {
-        private static final ResourceLocation GEO = ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "geo/entity/etendard_siege.geo.json");
-        private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "textures/entity/war/etendard_siege.png");
-        private static final ResourceLocation ANIMATION = ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "animations/entity/etendard_siege.animation.json");
-
         @Override
         public ResourceLocation getModelResource(final ArenaBannerEntity animatable)
         {
-            return GEO;
+            return BANNER_GEO;
         }
 
         @Override
         public ResourceLocation getTextureResource(final ArenaBannerEntity animatable)
         {
-            return TEXTURE;
+            return BANNER_TEXTURE;
         }
 
         @Override
         public ResourceLocation getAnimationResource(final ArenaBannerEntity animatable)
         {
-            return ANIMATION;
+            return BANNER_ANIMATION;
+        }
+    }
+
+    private static final class ItemModel extends GeoModel<ArenaBannerItem>
+    {
+        @Override
+        public ResourceLocation getModelResource(final ArenaBannerItem animatable)
+        {
+            return BANNER_GEO;
+        }
+
+        @Override
+        public ResourceLocation getTextureResource(final ArenaBannerItem animatable)
+        {
+            return BANNER_TEXTURE;
+        }
+
+        @Override
+        public ResourceLocation getAnimationResource(final ArenaBannerItem animatable)
+        {
+            return BANNER_ANIMATION;
         }
     }
 }

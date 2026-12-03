@@ -308,6 +308,40 @@ public final class ArenaReinforcementTests
         }, owner));
     }
 
+    /** While their owner waits out an arena death, the soldiers' blows and arrows still land on an enemy. */
+    @GameTest(template = "empty", batch = "arene_renforts_orphelins", timeoutTicks = 300)
+    public static void soldiersStillStrikeWhileTheirOwnerIsDead(final GameTestHelper helper)
+    {
+        helper.getLevel().getServer().setPvpAllowed(true);
+        open(helper);
+        final ServerPlayer owner = fighter(helper, 541);
+        final ServerPlayer enemy = fighter(helper, 542);
+        step(() -> {
+            floor(owner);
+            standBy(enemy, owner, 0, 7);
+            plantBanner(helper, owner);
+        }, owner, enemy);
+        helper.runAfterDelay(LANDED, () -> poll(helper, POLL_TICKS, () -> {
+            if (!ArenaDeath.isDead(owner))
+            {
+                // Killed again should the countdown have run out while the enemy was still spawn-protected
+                owner.invulnerableTime = 0;
+                owner.hurt(owner.damageSources().fellOutOfWorld(), 1000);
+            }
+            helper.assertTrue(ArenaDeath.isDead(owner), "le propriétaire n'est pas en mort d'arène");
+            final List<ArenaSoldier> troops = ArenaReinforcements.troopsOf(owner.getUUID());
+            helper.assertTrue(troops.size() == 3, troops.size() + " soldats au lieu de 3 après la mort du propriétaire");
+            final ArenaSoldier soldier = troops.stream().filter(t -> t.getClass() == ArenaSoldier.class).findFirst().orElseThrow();
+            final ArenaSoldier archer = troops.stream().filter(t -> t instanceof ArenaArcher).findFirst().orElseThrow();
+            helper.assertTrue(ArenaReinforcements.isEnemy(soldier, enemy), "l'ennemi n'est plus une cible");
+            helper.assertTrue(hurtBy(enemy, () -> soldier.doHurtTarget(enemy)),
+              "propriétaire mort : un légionnaire ne blesse pas l'ennemi : " + describe(troops, enemy));
+            helper.assertTrue(hurtBy(enemy, () -> enemy.hurt(enemy.damageSources().arrow(new Arrow(archer.level(), archer, new ItemStack(Items.ARROW), null), archer), 4)),
+              "propriétaire mort : une flèche de l'archère ne blesse pas l'ennemi");
+            done(owner, enemy);
+        }, owner, enemy));
+    }
+
     /** The owner leaves the arena: soldiers and banner go at once. */
     @GameTest(template = "empty", batch = "arene_renforts_sortie", timeoutTicks = 200)
     public static void soldiersGoAtTheOwnersExit(final GameTestHelper helper)

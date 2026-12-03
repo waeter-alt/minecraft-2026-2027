@@ -5,19 +5,33 @@ import fr.kodistan.interregne.arena.entity.ArenaArcher;
 import fr.kodistan.interregne.arena.entity.ArenaBannerEntity;
 import fr.kodistan.interregne.arena.entity.ArenaSoldier;
 import fr.kodistan.interregne.client.dev.UiScenarios;
+import com.mojang.blaze3d.platform.Lighting;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.entity.Entity;
 
 import java.util.List;
 
 /**
  * UiShot capture of the reinforcements (T11): {@code arene-renforts}, the three soldiers and their banner put in the
- * world a few blocks in front of the player, facing them, to check the GeckoLib look (level 3 légionnaires and archer).
+ * world a few blocks in front of the player, facing them, to check the GeckoLib look (level 3 légionnaires and archer);
+ * a banner item lies on the ground before the soldiers.
  * Put without an owner and outside {@code ArenaReinforcements}: they fight nobody and are not timed; never saved, they
- * go with the world.
+ * go with the world. {@code arene-renforts-objet}: the banner item alone, through its real item renderer, as the
+ * inventory draws it (16, 32 and 64 px) and as it is held in first and third person and lies on the ground.
  */
 public final class ReinforcementShots
 {
@@ -28,6 +42,15 @@ public final class ReinforcementShots
     /** @return whether {@code spec} is one of this feature's targets, which are then added */
     static boolean add(final List<UiScenarios.Target> targets, final String spec)
     {
+        if ("arene-renforts-objet".equals(spec))
+        {
+            targets.add(new UiScenarios.Target("arene-renforts-objet", 20, () -> {
+                final Minecraft mc = Minecraft.getInstance();
+                mc.options.pauseOnLostFocus = false;
+                mc.setScreen(new ItemView(new ItemStack(ArenaReinforcementParts.BANNER_ITEM.get())));
+            }));
+            return true;
+        }
         if (!"arene-renforts".equals(spec))
         {
             return false;
@@ -65,6 +88,12 @@ public final class ReinforcementShots
             put(level, new ArenaSoldier(ArenaReinforcementParts.SOLDIER.get(), level), x, y, z, sin, cos, -1.4, 4.0, yaw + 180);
             put(level, new ArenaSoldier(ArenaReinforcementParts.SOLDIER.get(), level), x, y, z, sin, cos, 1.4, 4.0, yaw + 180);
             put(level, new ArenaArcher(ArenaReinforcementParts.ARCHER.get(), level), x, y, z, sin, cos, 2.6, 6.0, yaw + 160);
+            final ItemEntity dropped = new ItemEntity(EntityType.ITEM, level);
+            dropped.setItem(new ItemStack(ArenaReinforcementParts.BANNER_ITEM.get()));
+            dropped.setNeverPickUp();
+            dropped.setUnlimitedLifetime();
+            dropped.setDeltaMovement(0, 0, 0);
+            put(level, dropped, x, y, z, sin, cos, -0.8, 2.5, yaw);
         });
     }
 
@@ -79,5 +108,64 @@ public final class ReinforcementShots
             soldier.setYBodyRot(facing);
         }
         level.addFreshEntity(entity);
+    }
+
+    /** The banner item in each place it is drawn, each panel labelled. */
+    private static final class ItemView extends Screen
+    {
+        private static final ItemDisplayContext[] CONTEXTS = {ItemDisplayContext.FIRST_PERSON_RIGHT_HAND, ItemDisplayContext.THIRD_PERSON_RIGHT_HAND,
+          ItemDisplayContext.GROUND};
+        private static final String[] LABELS = {"main (1re pers.)", "main (3e pers.)", "au sol"};
+
+        private final ItemStack stack;
+
+        ItemView(final ItemStack stack)
+        {
+            super(Component.literal("arene-renforts-objet"));
+            this.stack = stack;
+        }
+
+        @Override
+        public void render(final GuiGraphics graphics, final int mouseX, final int mouseY, final float partialTick)
+        {
+            super.render(graphics, mouseX, mouseY, partialTick);
+            final PoseStack pose = graphics.pose();
+            // Inventory: the slot as drawn, then twice and four times larger
+            int x = 10;
+            graphics.drawString(font, "inventaire", 10, 10, 0xFFFFFF);
+            for (final int scale : new int[] {1, 2, 4})
+            {
+                graphics.fill(x - 1, 23, x + 16 * scale + 1, 25 + 16 * scale, 0xFF8B8B8B);
+                pose.pushPose();
+                pose.translate(x, 24, 0);
+                pose.scale(scale, scale, 1);
+                graphics.renderItem(stack, 0, 0);
+                pose.popPose();
+                x += 16 * scale + 12;
+            }
+            final int panel = Math.min((width - 40) / 3, height - 120);
+            for (int i = 0; i < CONTEXTS.length; i++)
+            {
+                final int left = 10 + i * (panel + 10);
+                final int top = 100;
+                graphics.fill(left, top, left + panel, top + panel, 0xFF3A5A40);
+                graphics.drawString(font, LABELS[i], left + 3, top + 3, 0xFFFFFF);
+                pose.pushPose();
+                pose.translate(left + panel / 2F, top + panel * 0.6F, 100);
+                pose.scale(panel * 0.6F, -panel * 0.6F, panel * 0.6F);
+                pose.mulPose(Axis.YP.rotationDegrees(i == 2 ? 30 : 0));
+                Lighting.setupFor3DItems();
+                Minecraft.getInstance().getItemRenderer().renderStatic(stack, CONTEXTS[i], LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, pose,
+                  graphics.bufferSource(), Minecraft.getInstance().level, 0);
+                graphics.flush();
+                pose.popPose();
+            }
+        }
+
+        @Override
+        public boolean isPauseScreen()
+        {
+            return false;
+        }
     }
 }
