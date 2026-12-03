@@ -16,7 +16,7 @@ import java.util.List;
  * A roof made of several wings that cross: each wing is a gable or hip roof over its own wall box, and each column takes
  * the highest of the wings that cover it, climbing the way that wing climbs. Cross gables, valleys and dormers come
  * out of it without special cases. Every stair is reported with {@link Canvas#roof}, so the checks verify it climbs toward
- * a ridge. Walls end at {@code yBase} like {@link Brush#roof}.
+ * a ridge, and every full block under it with {@link Canvas#roofFill}. Walls end at {@code yBase} like {@link Brush#roof}.
  */
 final class Toiture
 {
@@ -64,6 +64,55 @@ final class Toiture
         }
 
         /**
+         * Whether this wing's slope runs along x at a column (along z otherwise), ridge included.
+         */
+        boolean alongX(final int x, final int z)
+        {
+            final int nx = bx() - ax() + 1;
+            final int nz = bz() - az() + 1;
+            final int i = x - ax();
+            final int k = z - az();
+            final int dx = Math.min(i, nx - 1 - i);
+            final int dz = Math.min(k, nz - 1 - k);
+            return switch (kind)
+            {
+                case PIGNON_Z -> true;
+                case PIGNON_X -> false;
+                case CROUPE -> dx < dz || (dx == dz && !(nx % 2 == 1 && i == nx / 2));
+            };
+        }
+
+        /**
+         * Whether a column stands on the plane of one of this wing's gable end walls.
+         */
+        boolean gableEnd(final int x, final int z)
+        {
+            if (kind == RoofKind.CROUPE || !insideOwnWalls(x, z))
+            {
+                return false;
+            }
+            return kind == RoofKind.PIGNON_Z ? z == z0 || z == z1 : x == x0 || x == x1;
+        }
+
+        /**
+         * Whether a column lies past one of this wing's gable ends, on its overhang.
+         */
+        boolean beyondGable(final int x, final int z)
+        {
+            return switch (kind)
+            {
+                case PIGNON_Z -> z < z0 || z > z1;
+                case PIGNON_X -> x < x0 || x > x1;
+                case CROUPE -> false;
+            };
+        }
+
+        boolean insideOwnWalls(final int x, final int z)
+        {
+            return x >= x0 && x <= x1 && z >= z0 && z <= z1;
+        }
+
+        /**
          * Which way this wing climbs at a column; null on the ridge of an odd-width roof.
          */
         @Nullable
@@ -73,15 +122,7 @@ final class Toiture
             final int nz = bz() - az() + 1;
             final int i = x - ax();
             final int k = z - az();
-            final int dx = Math.min(i, nx - 1 - i);
-            final int dz = Math.min(k, nz - 1 - k);
-            final boolean alongX = switch (kind)
-            {
-                case PIGNON_Z -> true;
-                case PIGNON_X -> false;
-                case CROUPE -> dx < dz || (dx == dz && !(nx % 2 == 1 && i == nx / 2));
-            };
-            if (alongX)
+            if (alongX(x, z))
             {
                 if (nx % 2 == 1 && i == nx / 2)
                 {
@@ -176,6 +217,25 @@ final class Toiture
                 max = Math.max(max, top[i][k]);
             }
         }
+        // Where a gable overhangs a lower roof, that roof's course goes on under it: what its neighbours close down to
+        final Aile[][] under = new Aile[nx][nz];
+        final int[][] floor = new int[nx][nz];
+        for (int i = 0; i < nx; i++)
+        {
+            for (int k = 0; k < nz; k++)
+            {
+                floor[i][k] = top[i][k];
+                final Aile a = win[i][k];
+                if (gable != null && a != null && a.beyondGable(ax + i, az + k))
+                {
+                    under[i][k] = below(ailes, a, ax + i, az + k, top[i][k]);
+                    if (under[i][k] != null)
+                    {
+                        floor[i][k] = under[i][k].height(ax + i, az + k);
+                    }
+                }
+            }
+        }
         for (int i = 0; i < nx; i++)
         {
             for (int k = 0; k < nz; k++)
@@ -186,56 +246,160 @@ final class Toiture
                     continue;
                 }
                 final int t = top[i][k];
+                final int x = ax + i;
+                final int z = az + k;
+                final boolean slopeX = a.alongX(x, z);
                 int lowest = Integer.MAX_VALUE;
                 for (final Direction d : Direction.Plane.HORIZONTAL)
                 {
                     final int ni = i + d.getStepX();
                     final int nk = k + d.getStepZ();
                     final boolean out = ni < 0 || nk < 0 || ni >= nx || nk >= nz || win[ni][nk] == null;
-                    lowest = Math.min(lowest, out ? base[i][k] - 1 : top[ni][nk]);
+                    // Past a gable end there is no lower course to reach: filling down to the eave there walled the
+                    // gable up in tiles, a block in front of its plaster. Without plaster, the tiles close it
+                    final boolean downSlope = a.kind() == RoofKind.CROUPE || (d.getAxis() == Direction.Axis.X) == slopeX;
+                    lowest = Math.min(lowest, !out ? (a.gableEnd(x, z) ? floor[ni][nk] : top[ni][nk]) : gable == null || downSlope ? base[i][k] - 1 : t);
                 }
-                final int x = ax + i;
-                final int z = az + k;
-                for (int y = Math.max(base[i][k], t - lowest >= 2 ? lowest : lowest + 1); y < t; y++)
+                final Aile b = under[i][k];
+                if (b != null)
+                {
+                    // A gable that overhangs a lower roof (a dormer's front over the slope): that roof goes on under it
+                    // and the gable keeps a single course above, its window in sight
+                    lowerCourse(c, b, x, z, base[i][k], m);
+                    final Direction up = a.climb(x, z);
+                    if (up == null)
+                    {
+                        c.set(x, t, z, m.slab().slab(false));
+                    }
+                    else
+                    {
+                        c.set(x, t, z, m.stairs().stairs(up, false));
+                        c.roof(x, t, z);
+                        if (c.isAir(x, t - 1, z) && t - 1 > b.height(x, z))
+                        {
+                            c.set(x, t - 1, z, m.stairs().stairs(up.getOpposite(), true));
+                        }
+                    }
+                    continue;
+                }
+                // The plane of a gable end is plaster up to the roof, laid below: no tile in it above the wing's eave
+                final boolean plane = gable != null && a.gableEnd(x, z);
+                // Under a dormer's front wall, down to the slope it stands on: that slope's own course is left out there
+                final int from = plane ? Math.min(base[i][k], lowestBase(ailes, x, z)) : base[i][k];
+                for (int y = Math.max(from, t - lowest >= 2 ? lowest : lowest + 1); y < (plane ? Math.min(t, a.yBase()) : t); y++)
                 {
                     c.set(x, y, z, m.full().get());
+                    c.roofFill(x, y, z);
                 }
                 final Direction up = a.climb(x, z);
                 if (up != null)
                 {
                     c.set(x, t, z, m.stairs().stairs(up, false));
                     c.roof(x, t, z);
-                    if (c.isAir(x, t - 1, z) && t - 1 >= base[i][k])
+                    if (!plane && c.isAir(x, t - 1, z) && t - 1 >= base[i][k])
                     {
                         c.set(x, t - 1, z, m.stairs().stairs(up.getOpposite(), true));
                     }
                 }
                 else
                 {
-                    c.set(x, t - 1, z, m.full().get());
+                    if (!plane)
+                    {
+                        c.set(x, t - 1, z, m.full().get());
+                        c.roofFill(x, t - 1, z);
+                    }
                     c.set(x, t, z, m.slab().slab(false));
                 }
             }
         }
         if (gable != null)
         {
+            // Where a gable overhangs a lower roof, the roof right over a wall there is that lower one
+            final Result over = new Result(ax, az, floor, max);
             for (final Aile a : ailes)
             {
-                fillGables(c, a, gable.get());
+                fillGables(c, ailes, a, over, gable.get());
             }
         }
         return new Result(ax, az, top, max);
     }
 
+    private static int lowestBase(final List<Aile> ailes, final int x, final int z)
+    {
+        int b = Integer.MAX_VALUE;
+        for (final Aile a : ailes)
+        {
+            if (a.covers(x, z))
+            {
+                b = Math.min(b, a.yBase());
+            }
+        }
+        return b;
+    }
+
+    /**
+     * The highest other wing under {@code a} at a column, lower than {@code t}; null when none.
+     */
+    @Nullable
+    private static Aile below(final List<Aile> ailes, final Aile a, final int x, final int z, final int t)
+    {
+        Aile best = null;
+        for (final Aile b : ailes)
+        {
+            final int h = b.covers(x, z) ? b.height(x, z) : Integer.MIN_VALUE;
+            if (b != a && h != Integer.MIN_VALUE && h < t && !insideWalls(ailes, b, x, z, h) && (best == null || h > best.height(x, z)))
+            {
+                best = b;
+            }
+        }
+        return best;
+    }
+
+    /**
+     * The course of wing {@code b} at a column another wing overhangs: its stair, filled down to its own lower neighbour.
+     */
+    private static void lowerCourse(final Canvas c, final Aile b, final int x, final int z, final int base, final Palette.Roof m)
+    {
+        final int h = b.height(x, z);
+        int lowest = Integer.MAX_VALUE;
+        for (final Direction d : Direction.Plane.HORIZONTAL)
+        {
+            final int nx = x + d.getStepX();
+            final int nz = z + d.getStepZ();
+            lowest = Math.min(lowest, b.covers(nx, nz) ? b.height(nx, nz) : base - 1);
+        }
+        for (int y = Math.max(base, h - lowest >= 2 ? lowest : lowest + 1); y < h; y++)
+        {
+            c.set(x, y, z, m.full().get());
+            c.roofFill(x, y, z);
+        }
+        final Direction up = b.climb(x, z);
+        if (up == null)
+        {
+            c.set(x, h - 1, z, m.full().get());
+            c.roofFill(x, h - 1, z);
+            c.set(x, h, z, m.slab().slab(false));
+            return;
+        }
+        c.set(x, h, z, m.stairs().stairs(up, false));
+        c.roof(x, h, z);
+        if (c.isAir(x, h - 1, z) && h - 1 >= base)
+        {
+            c.set(x, h - 1, z, m.stairs().stairs(up.getOpposite(), true));
+        }
+    }
+
     /**
      * Whether a column of {@code a}'s roof at height {@code h} lies inside the walls of another wing that rise higher: the
-     * overhang of a lower wing that leans on a taller one would otherwise cut into its rooms.
+     * overhang of a lower wing that leans on a taller one would otherwise cut into its rooms. The overhang of a wing that
+     * starts no higher than the other's eave is left out there whatever its height: the back overhang of the bank's
+     * steep cross gables stood out of the main slope in steps. A dormer, which starts above the eave, keeps its own.
      */
     private static boolean insideWalls(final List<Aile> ailes, final Aile a, final int x, final int z, final int h)
     {
         for (final Aile o : ailes)
         {
-            if (o != a && x >= o.x0() && x <= o.x1() && z >= o.z0() && z <= o.z1() && h < o.yBase())
+            if (o != a && o.insideOwnWalls(x, z) && (h < o.yBase() || (!a.insideOwnWalls(x, z) && a.yBase() <= o.yBase())))
             {
                 return true;
             }
@@ -243,7 +407,12 @@ final class Toiture
         return false;
     }
 
-    private static void fillGables(final Canvas c, final Aile a, final BlockState wall)
+    /**
+     * Walls up the gable ends of a wing to just under the roof that ends up over them, whichever wing that is: a taller
+     * wing whose overhang covers a gable leaves no gap above it. Inside another wing's walls the plaster stops at the
+     * wing's own slope, so as not to fill that wing's rooms.
+     */
+    private static void fillGables(final Canvas c, final List<Aile> ailes, final Aile a, final Result roof, final BlockState wall)
     {
         if (a.kind() == RoofKind.CROUPE)
         {
@@ -253,17 +422,30 @@ final class Toiture
         {
             for (int z = a.z0(); z <= a.z1(); z++)
             {
-                final boolean end = a.kind() == RoofKind.PIGNON_Z ? (z == a.z0() || z == a.z1()) : (x == a.x0() || x == a.x1());
-                if (!end)
+                if (!a.gableEnd(x, z))
                 {
                     continue;
                 }
-                for (int y = a.yBase(); y < a.height(x, z); y++)
+                final int surface = roof.surface(x, z);
+                final int under = surface == Integer.MIN_VALUE || insideOther(ailes, a, x, z) ? a.height(x, z) : Math.max(a.height(x, z), surface);
+                for (int y = a.yBase(); y < under; y++)
                 {
                     c.setIfAir(x, y, z, wall);
                 }
             }
         }
+    }
+
+    private static boolean insideOther(final List<Aile> ailes, final Aile a, final int x, final int z)
+    {
+        for (final Aile o : ailes)
+        {
+            if (o != a && o.insideOwnWalls(x, z))
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -422,6 +604,7 @@ final class Toiture
                 for (int y = Math.max(yBase, t - lowest >= 2 ? lowest : lowest + 1); y < t; y++)
                 {
                     c.set(x, y, z, m.full().get());
+                    c.roofFill(x, y, z);
                 }
                 if (i == n && k == n)
                 {

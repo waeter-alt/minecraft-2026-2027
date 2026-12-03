@@ -49,6 +49,7 @@ class CiteStructuresTest
                 final MemoryCanvas canvas = job.build(PLAN, TERRAIN);
                 final List<String> problems = new ArrayList<>();
                 problems.addAll(CiteChecks.roofsClimb(canvas));
+                problems.addAll(CiteChecks.roofsClosed(canvas));
                 problems.addAll(CiteChecks.nothingFloats(canvas, TERRAIN::ground));
                 if (job.element() != null)
                 {
@@ -83,6 +84,7 @@ class CiteStructuresTest
                     final List<String> problems = new ArrayList<>();
                     problems.addAll(CiteChecks.insidePlot(canvas, lot));
                     problems.addAll(CiteChecks.roofsClimb(canvas));
+                    problems.addAll(CiteChecks.roofsClosed(canvas));
                     problems.addAll(CiteChecks.nothingFloats(canvas, (x, z) -> y));
                     if (r.structure().needsDoor())
                     {
@@ -114,6 +116,7 @@ class CiteStructuresTest
             final List<String> problems = new ArrayList<>();
             problems.addAll(CiteChecks.insidePlot(canvas, plot.shape()::containsBlock));
             problems.addAll(CiteChecks.roofsClimb(canvas));
+            problems.addAll(CiteChecks.roofsClosed(canvas));
             problems.addAll(CiteChecks.doorOnEntrance(canvas, site.entrance(), plot.shape()::containsBlock, (x, z) -> 80));
             assertEquals(Site.entrance(PLAN, plot), site.entrance());
             assertTrue(problems.isEmpty(), side + ":\n  " + String.join("\n  ", problems));

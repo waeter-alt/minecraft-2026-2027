@@ -4,6 +4,7 @@ import it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -67,6 +68,15 @@ public final class MemoryCanvas implements Canvas
     public boolean isRoof(final int x, final int y, final int z)
     {
         return roof.contains(BlockPos.asLong(x, y, z));
+    }
+
+    /**
+     * Whether this is a full block of a roof, under its surface: reported with {@link Canvas#roofFill} (or
+     * {@link Canvas#roof}) and still a full cube.
+     */
+    public boolean isRoofFill(final int x, final int y, final int z)
+    {
+        return roof.contains(BlockPos.asLong(x, y, z)) && get(x, y, z).isCollisionShapeFullBlock(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
     }
 
     public LongSet roofBlocks()

@@ -28,6 +28,16 @@ public interface Canvas
     {
     }
 
+    /**
+     * Notes that this full block fills a roof under its surface (a steep course, a ridge cap), so the checks can measure
+     * its rives. It goes through {@link #roof}: every canvas that forwards roofs forwards it, and
+     * {@link MemoryCanvas#isRoofFill} tells it from a surface by its shape.
+     */
+    default void roofFill(final int x, final int y, final int z)
+    {
+        roof(x, y, z);
+    }
+
     default boolean isAir(final int x, final int y, final int z)
     {
         return get(x, y, z).isAir();

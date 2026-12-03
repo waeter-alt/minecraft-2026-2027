@@ -59,6 +59,7 @@ class SudBuildTest
                 final MemoryCanvas canvas = job.build(PLAN, TERRAIN);
                 final List<String> problems = new ArrayList<>();
                 problems.addAll(CiteChecks.roofsClimb(canvas));
+                problems.addAll(CiteChecks.roofsClosed(canvas));
                 problems.addAll(CiteChecks.nothingFloats(canvas, TERRAIN::ground));
                 problems.addAll(CiteChecks.insidePlot(canvas, job.element().shape()::containsBlock));
                 if (job.structure().structure().needsDoor())

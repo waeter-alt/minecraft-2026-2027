@@ -393,8 +393,9 @@ public final class Brush
     /**
      * A roof over the walls' outer box x0…x1, z0…z1, overhanging by {@code over}: its lowest course sits at yBase on the
      * overhang and it climbs {@code pitch} blocks per block inward. Every surface stair climbs toward the ridge by
-     * construction and is reported with {@link Canvas#roof}. With {@code gable} the
-     * gable ends of a two-slope roof are walled up to the roof. Returns the top Y.
+     * construction and is reported with {@link Canvas#roof}, every full block under it with {@link Canvas#roofFill}. With
+     * {@code gable} the gable ends of a two-slope roof are walled up to just under the roof, and the rive in front of
+     * them is a single course. Returns the top Y.
      */
     public static int roof(final Canvas c, final int x0, final int z0, final int x1, final int z1, final int yBase, final RoofKind kind, final int over,
       final int pitch, final Roof m, @Nullable final Mat gable)
@@ -423,6 +424,7 @@ public final class Brush
                 max = Math.max(max, top[i][k]);
             }
         }
+        final boolean gables = gable != null && kind != RoofKind.CROUPE;
         for (int i = 0; i < nx; i++)
         {
             for (int k = 0; k < nz; k++)
@@ -433,38 +435,53 @@ public final class Brush
                 {
                     final int ni = i + d.getStepX();
                     final int nk = k + d.getStepZ();
-                    lowest = Math.min(lowest, ni < 0 || nk < 0 || ni >= nx || nk >= nz ? yBase - 1 : top[ni][nk]);
+                    final boolean out = ni < 0 || nk < 0 || ni >= nx || nk >= nz;
+                    // Past a gable end that gets its plaster wall there is no lower course to reach: filling down to
+                    // the eave walled the gable up in tiles, a block in front of its plaster. Without one, the tiles close it
+                    lowest = Math.min(lowest, !out ? top[ni][nk] : !gables || downSlope(kind, d) ? yBase - 1 : t);
                 }
                 final int x = ax + i;
                 final int z = az + k;
-                // Fill down to the lower neighbour so a steep roof shows no hole
-                for (int y = Math.max(yBase, lowest + 1); y < t; y++)
+                // The plane of a gable end is plaster up to the roof, laid below: no tile in it
+                final boolean plane = gables && gableEnd(kind, i, k, nx, nz, over);
+                if (!plane)
                 {
-                    c.set(x, y, z, m.full().get());
+                    // Fill down to the lower neighbour so a steep roof shows no hole
+                    for (int y = Math.max(yBase, lowest + 1); y < t; y++)
+                    {
+                        c.set(x, y, z, m.full().get());
+                        c.roofFill(x, y, z);
+                    }
                 }
                 final Direction up = climb(kind, i, k, nx, nz);
                 if (up != null)
                 {
                     c.set(x, t, z, m.stairs().stairs(up, false));
                     c.roof(x, t, z);
-                    underside(c, x, t - 1, z, yBase, up, m);
+                    if (!plane)
+                    {
+                        underside(c, x, t - 1, z, yBase, up, m);
+                    }
                 }
                 else
                 {
                     // The ridge of an odd-width roof: a half-block cap
-                    c.set(x, t - 1, z, m.full().get());
+                    if (!plane)
+                    {
+                        c.set(x, t - 1, z, m.full().get());
+                        c.roofFill(x, t - 1, z);
+                    }
                     c.set(x, t, z, m.slab().slab(false));
                 }
             }
         }
-        if (gable != null && kind != RoofKind.CROUPE)
+        if (gables)
         {
             for (int i = over; i < nx - over; i++)
             {
                 for (int k = over; k < nz - over; k++)
                 {
-                    final boolean end = kind == RoofKind.PIGNON_Z ? (k == over || k == nz - 1 - over) : (i == over || i == nx - 1 - over);
-                    if (!end)
+                    if (!gableEnd(kind, i, k, nx, nz, over))
                     {
                         continue;
                     }
@@ -476,6 +493,36 @@ public final class Brush
             }
         }
         return max;
+    }
+
+    /**
+     * Whether a step toward {@code d} goes down the slope: off the eave there, off a gable end otherwise.
+     */
+    private static boolean downSlope(final RoofKind kind, final Direction d)
+    {
+        return switch (kind)
+        {
+            case PIGNON_X -> d.getAxis() == Direction.Axis.Z;
+            case PIGNON_Z -> d.getAxis() == Direction.Axis.X;
+            case CROUPE -> true;
+        };
+    }
+
+    /**
+     * Whether column (i, k) of a roof overhanging by {@code over} stands on the plane of a gable end wall.
+     */
+    private static boolean gableEnd(final RoofKind kind, final int i, final int k, final int nx, final int nz, final int over)
+    {
+        if (i < over || k < over || i > nx - 1 - over || k > nz - 1 - over)
+        {
+            return false;
+        }
+        return switch (kind)
+        {
+            case PIGNON_Z -> k == over || k == nz - 1 - over;
+            case PIGNON_X -> i == over || i == nx - 1 - over;
+            case CROUPE -> false;
+        };
     }
 
     /**
@@ -561,6 +608,7 @@ public final class Brush
                 for (int y = Math.max(yBase, lowest + 1); y < t; y++)
                 {
                     c.set(x, y, z, m.full().get());
+                    c.roofFill(x, y, z);
                 }
                 if (i == n && k == n)
                 {
