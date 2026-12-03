@@ -136,6 +136,10 @@ class CiteDoorsTest
     /** Null when the door is there and leads to its street, else what is wrong. */
     private String door(final Declared d)
     {
+        if ("parcelle".equals(d.plot().kind()))
+        {
+            return bareEdge(d);
+        }
         final int[] found = findDoor(d);
         if (found == null)
         {
@@ -154,6 +158,22 @@ class CiteDoorsTest
               + " pas";
         }
         return null;
+    }
+
+    /**
+     * A bare plot (kind "parcelle": a hut plot the generator leaves empty) has no door block: the edge cell at its declared
+     * point must be standable and lead to what it looks at.
+     */
+    private String bareEdge(final Declared d)
+    {
+        final int[] cell = edgeCell(d);
+        final SceneWalker.Cell start = walker.stand(cell[0], cell[1], d.plot().y() + 1, 6);
+        if (start == null)
+        {
+            return d.id() + " : parcelle nue, rien où poser le pied au bord en " + cell[0] + " " + cell[1];
+        }
+        final SceneWalker.Walk walk = walker.walk(start, (x, y, z) -> looksAt(d.door().looksAt(), x, z), MAX_STEPS, MAX_CELLS);
+        return walk.found() ? null : d.id() + " : parcelle nue, bord en " + cell[0] + " " + cell[1] + ", « " + d.door().looksAt() + " » hors d'atteinte";
     }
 
     /** A stall: its counter within two blocks of the declared point, and the square it looks at within reach. */

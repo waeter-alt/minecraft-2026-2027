@@ -126,10 +126,11 @@ public final class HotelDesVentes implements CiteStructure
             Detail.arbre(c, 5, yg + 1, 2, 5, Blocks.OAK_LOG, Blocks.OAK_LEAVES);
             Detail.arbre(c, w - 6, yg + 1, 2, 5, Blocks.OAK_LOG, Blocks.OAK_LEAVES);
         }
-        // The plot's gate on its edge, where the logical plan declares the door (the building stands back behind its yard)
+        // The plot's gate on its edge, where the logical plan declares the door (the building stands back behind its yard).
+        // No fence: the yard stays open with its stalls; the gate off the arch's axis waits for B2 to redraw the hall
         if (Portail.declared(site))
         {
-            Portail.gate(site, c, Portail.declaredX(site), 2, yg, p.door(), p.trim().get(), Palettes.PAVE.get(), Blocks.STONE_BRICK_WALL.defaultBlockState());
+            Portail.gate(site, c, Portail.declaredX(site), 2, yg, p.door(), p.trim().get(), Palettes.PAVE.get(), null);
         }
     }
 

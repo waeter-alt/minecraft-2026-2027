@@ -84,10 +84,11 @@ public final class CasinoImperial implements CiteStructure
         Spots.figurant(s, w - 5, g + 1, wz0 + 8, Direction.EAST, "bourgeois", "machines-e");
         Spots.figurant(s, cx - 4, g + 1, cz - 2, Direction.SOUTH, "garde_imperial", "porte-o");
         Spots.figurant(s, cx + 4, g + 1, cz - 2, Direction.SOUTH, "garde_imperial", "porte-e");
-        // The plot's gate on its edge, where the logical plan declares the door (the building stands back behind its yard)
+        // The plot's gate on its edge, where the logical plan declares the door (the building stands back behind its yard).
+        // No fence: the forecourt stays open; the gate off the door's axis waits for B2 to redraw the casino
         if (Portail.declared(s))
         {
-            Portail.gate(s, c, Portail.declaredX(s), 2, g, stone.door(), stone.trim().get(), Palettes.PAVE.get(), Blocks.STONE_BRICK_WALL.defaultBlockState());
+            Portail.gate(s, c, Portail.declaredX(s), 2, g, stone.door(), stone.trim().get(), Palettes.PAVE.get(), null);
         }
     }
 

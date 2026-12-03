@@ -2355,18 +2355,6 @@
     "y": 74
    }
   },
-  "ruelle_bijouterie": {
-   "deplace": {
-    "rect": [
-     -103,
-     55,
-     -98,
-     75
-    ],
-    "y": 78
-   },
-   "pourquoi": "prolongée de 5 blocs au sud, jusqu'à l'allée du puits des vœux (plan logique §1.6) : la ruelle traverse l'îlot au lieu de finir dans l'herbe"
-  },
   "quartier_residentiel_ouest_tes_huttes_terrasse_y86": {
    "porte": [
     -180,
