@@ -144,7 +144,8 @@ final class DepotBody implements HutBody
     @Override
     public boolean escape()
     {
-        if (busy() && !frozen)
+        // Only a game in progress is stopped; a finished one keeps its result and lets the window close, like ✕
+        if (game != null && game.running() && !frozen)
         {
             discard();
             return true;
@@ -189,7 +190,7 @@ final class DepotBody implements HutBody
     }
 
     /**
-     * Stops the game and forgets its result (Escape, « Retour », cashed, played again).
+     * Stops the game and forgets its result (Escape during a game, « Retour », cashed, played again).
      */
     private void discard()
     {
