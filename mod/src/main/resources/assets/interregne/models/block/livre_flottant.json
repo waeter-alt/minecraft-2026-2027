@@ -1,5 +1,5 @@
 {
-  "format_version": "26.3",
+  "format_version": "1.9.0",
   "credit": "Made with Blockbench",
   "parent": "minecraft:block/block",
   "textures": {
@@ -100,8 +100,8 @@
         12.6
       ],
       "rotation": {
-        "angle": -10,
-        "axis": "z",
+        "angle": 0,
+        "axis": "y",
         "origin": [
           7,
           5.5,
@@ -178,8 +178,8 @@
         12.6
       ],
       "rotation": {
-        "angle": 10,
-        "axis": "z",
+        "angle": 0,
+        "axis": "y",
         "origin": [
           9,
           5.5,
@@ -256,7 +256,7 @@
         12
       ],
       "rotation": {
-        "angle": -14,
+        "angle": -22.5,
         "axis": "z",
         "origin": [
           7.4,
@@ -334,7 +334,7 @@
         12
       ],
       "rotation": {
-        "angle": 14,
+        "angle": 22.5,
         "axis": "z",
         "origin": [
           8.6,
@@ -412,7 +412,7 @@
         11.6
       ],
       "rotation": {
-        "angle": -22,
+        "angle": -22.5,
         "axis": "z",
         "origin": [
           7.4,
@@ -490,7 +490,7 @@
         11.6
       ],
       "rotation": {
-        "angle": 22,
+        "angle": 22.5,
         "axis": "z",
         "origin": [
           8.6,
@@ -558,19 +558,18 @@
     {
       "name": "page_volante",
       "from": [
-        9,
+        8.2,
         8.4,
         5
       ],
       "to": [
-        12.4,
-        9.2,
+        9,
+        11.8,
         10
       ],
       "rotation": {
-        "x": 0,
-        "y": 0,
-        "z": 50,
+        "angle": -45,
+        "axis": "z",
         "origin": [
           9,
           8.4,
@@ -585,15 +584,17 @@
             7,
             7.6
           ],
+          "rotation": 90,
           "texture": "#9"
         },
         "east": {
           "uv": [
+            9,
             6,
-            6.8,
-            11,
-            7.6
+            12.4,
+            11
           ],
+          "rotation": 270,
           "texture": "#9"
         },
         "south": {
@@ -603,33 +604,37 @@
             12.4,
             7.6
           ],
+          "rotation": 270,
           "texture": "#9"
         },
         "west": {
-          "uv": [
-            5,
-            6.8,
-            10,
-            7.6
-          ],
-          "texture": "#9"
-        },
-        "up": {
           "uv": [
             9,
             5,
             12.4,
             10
           ],
+          "rotation": 270,
+          "texture": "#9"
+        },
+        "up": {
+          "uv": [
+            6,
+            6.8,
+            11,
+            7.6
+          ],
+          "rotation": 270,
           "texture": "#9"
         },
         "down": {
           "uv": [
-            9,
-            6,
-            12.4,
-            11
+            5,
+            6.8,
+            10,
+            7.6
           ],
+          "rotation": 270,
           "texture": "#9"
         }
       }

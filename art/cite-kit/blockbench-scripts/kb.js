@@ -64,8 +64,29 @@ KB.cube = function(name, from, to, opts){
   });
   return cb;
 };
+// Le mod tourne en 1.21.1 : un modèle Java n'y accepte qu'une rotation par élément, sur un seul axe, parmi -45/-22.5/0/22.5/45.
+// Blockbench exporte par défaut pour la dernière version (angles libres) : 15 blocs du kit sont sortis en cube violet et noir.
+// On cible donc 1.9-1.21.5 et on ramène chaque rotation à un angle permis (les quarts de tour sont reportés dans la géométrie).
+KB.legalize = function(){
+  Project.java_block_version = '1.9.0';
+  var ALLOWED=[-45,-22.5,0,22.5,45], changed=[];
+  function snap(v){ var b=0,d=1e9; ALLOWED.forEach(function(a){ var e=Math.abs(a-v); if(e<d-1e-9){d=e;b=a;} }); return b; }
+  Cube.all.forEach(function(cb){
+    var r=cb.rotation, axes=[0,1,2].filter(function(i){return Math.abs(r[i])>1e-9;});
+    if(axes.length>1) throw new Error(cb.name+' : rotation sur plusieurs axes, interdite en 1.21.1');
+    if(!axes.length) return;
+    var i=axes[0], a=r[i], k=(Math.abs(a)<=45?0:Math.round(a/90)), steps=((k%4)+4)%4;
+    // roll() tourne en sens inverse de la rotation d'élément sur Y (vérifié sur le maillage rendu)
+    if(steps){ r[i]=0; cb.roll(i, i===1 ? (4-steps)%4 : steps, cb.origin.slice()); }
+    r[i]=snap(a-90*k);
+    if(r[i]!==a) changed.push(cb.name);
+  });
+  Canvas.updateAll();
+  return changed;
+};
 KB.save = function(id, opts){
   opts = opts||{};
+  KB.legalize();
   var json = Codecs.java_block.compile({});
   var outModel = KB.ASSETS + '/models/block/' + (opts.modelName||id) + '.json';
   fs.mkdirSync(KB.ASSETS + '/models/block', {recursive:true});

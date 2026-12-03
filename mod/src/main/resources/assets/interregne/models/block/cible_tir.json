@@ -1,5 +1,5 @@
 {
-  "format_version": "26.3",
+  "format_version": "1.9.0",
   "credit": "Made with Blockbench",
   "parent": "minecraft:block/block",
   "textures": {
@@ -646,7 +646,7 @@
         12
       ],
       "rotation": {
-        "angle": 22,
+        "angle": 22.5,
         "axis": "x",
         "origin": [
           8,

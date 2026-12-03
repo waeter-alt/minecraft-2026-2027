@@ -1,5 +1,5 @@
 {
-  "format_version": "26.3",
+  "format_version": "1.9.0",
   "credit": "Made with Blockbench",
   "parent": "minecraft:block/block",
   "textures": {
@@ -1584,7 +1584,7 @@
         5
       ],
       "rotation": {
-        "angle": 29,
+        "angle": 22.5,
         "axis": "y",
         "origin": [
           8,
@@ -1662,7 +1662,7 @@
         5.4
       ],
       "rotation": {
-        "angle": 13,
+        "angle": 22.5,
         "axis": "y",
         "origin": [
           8,
@@ -1740,7 +1740,7 @@
         5.2
       ],
       "rotation": {
-        "angle": 42,
+        "angle": 45,
         "axis": "y",
         "origin": [
           8,
@@ -1818,7 +1818,7 @@
         8.4
       ],
       "rotation": {
-        "angle": 26,
+        "angle": 22.5,
         "axis": "y",
         "origin": [
           8,
@@ -1896,7 +1896,7 @@
         8.6
       ],
       "rotation": {
-        "angle": 10,
+        "angle": 0,
         "axis": "y",
         "origin": [
           8,
@@ -1974,7 +1974,7 @@
         8.2
       ],
       "rotation": {
-        "angle": 39,
+        "angle": 45,
         "axis": "y",
         "origin": [
           8,
@@ -2052,7 +2052,7 @@
         8.6
       ],
       "rotation": {
-        "angle": 23,
+        "angle": 22.5,
         "axis": "y",
         "origin": [
           8,
@@ -2130,7 +2130,7 @@
         11.8
       ],
       "rotation": {
-        "angle": 7,
+        "angle": 0,
         "axis": "y",
         "origin": [
           8,
@@ -2208,7 +2208,7 @@
         12
       ],
       "rotation": {
-        "angle": 36,
+        "angle": 45,
         "axis": "y",
         "origin": [
           8,
@@ -2286,7 +2286,7 @@
         11.8
       ],
       "rotation": {
-        "angle": 20,
+        "angle": 22.5,
         "axis": "y",
         "origin": [
           8,
@@ -2364,7 +2364,7 @@
         12
       ],
       "rotation": {
-        "angle": 4,
+        "angle": 0,
         "axis": "y",
         "origin": [
           8,
@@ -2442,7 +2442,7 @@
         6.7
       ],
       "rotation": {
-        "angle": 33,
+        "angle": 22.5,
         "axis": "y",
         "origin": [
           8,
@@ -2520,7 +2520,7 @@
         6.8
       ],
       "rotation": {
-        "angle": 17,
+        "angle": 22.5,
         "axis": "y",
         "origin": [
           8,
@@ -2598,7 +2598,7 @@
         10.2
       ],
       "rotation": {
-        "angle": 1,
+        "angle": 0,
         "axis": "y",
         "origin": [
           8,
@@ -2676,7 +2676,7 @@
         10.2
       ],
       "rotation": {
-        "angle": 30,
+        "angle": 22.5,
         "axis": "y",
         "origin": [
           8,
@@ -2754,7 +2754,7 @@
         10.2
       ],
       "rotation": {
-        "angle": 14,
+        "angle": 22.5,
         "axis": "y",
         "origin": [
           8,
@@ -2832,7 +2832,7 @@
         14
       ],
       "rotation": {
-        "angle": 43,
+        "angle": 45,
         "axis": "y",
         "origin": [
           8,
@@ -2910,7 +2910,7 @@
         14.2
       ],
       "rotation": {
-        "angle": 27,
+        "angle": 22.5,
         "axis": "y",
         "origin": [
           8,

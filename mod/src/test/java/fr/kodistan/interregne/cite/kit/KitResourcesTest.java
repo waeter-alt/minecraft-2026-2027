@@ -217,9 +217,7 @@ class KitResourcesTest
      * They are to be redone in Blockbench (art/cite-kit/blockbench-scripts), never by editing the JSON; remove an id once
      * its model is re-exported clean.
      */
-    private static final Set<String> CASSES_CONNUS = Set.of("banniere_imperiale", "caisse_marchandises_legumes", "caisse_marchandises_poissons",
-      "caisse_marchandises_pommes", "cible_tir", "devanture_armurier", "devanture_casino", "devanture_enchanteur", "devanture_forgeron",
-      "devanture_hotel_des_ventes", "devanture_joaillier", "etal_marche", "livre_flottant", "mannequin_armure", "table_jeu");
+    private static final Set<String> CASSES_CONNUS = Set.of();
 
     /** Same rule as BlockElement$Deserializer in 1.21.1: one named axis, angle in -45/-22.5/0/22.5/45, coordinates in -16..32. */
     private static String why1211Refuses(final JsonObject model)
