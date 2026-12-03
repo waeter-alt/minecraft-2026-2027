@@ -62,7 +62,7 @@ Toutes sont prises avec RouteShot sur une copie jetable de `Cite_test`, à haute
 | Blocs en situation | `situ_forge`, `situ_bijouterie`, `situ_casino`, `situ_hotel_des_ventes`, `situ_enchanteur`, `situ_atelier_d_armes`, `situ_etals`, `situ_peage_caisses` |
 
 Limites des captures :
-- Les 47 captures du commit `ff3ccae2` (17:05Z : axe sud 1 à 4, place, escalier, palais, ciel, bords, toits, « après » 01 à 08) précèdent les correctifs du tour 1 ; seules les lignes « 15 blocs », « Chevaux », `axe_sud_5`, `axe_sud_6` et `muret_*` sont postérieures.
+- Les 48 captures prises à 17:03Z (commit `ff3ccae2` : axe sud 1 à 4, porte sud, place, escalier, palais, ciel, bords, toits, « après » 01 à 08, et `muret_avant_z34`, l'ancienne `axe_sud_6`) précèdent les correctifs du tour 1 ; seules les lignes « 15 blocs », « Chevaux », `axe_sud_5`, `axe_sud_6` et `muret_apres_z40` sont postérieures.
 - Toutes les poses ont attendu leur délai maximal (35 s) sans que le rendu se déclare stable. Quelques tronçons lointains peuvent manquer, mais aucune vue citée n'en souffre.
 - `toit_peage_dos` est prise du haut du rempart : le dos du péage, collé au mur, se lit mal.
 
