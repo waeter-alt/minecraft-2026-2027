@@ -106,7 +106,8 @@ public final class Regions
     }
 
     /**
-     * Crates a Dépôt's reserve holds at this level.
+     * Crates a Dépôt's reserve holds at this level. The one source for the cap: production stops on it and the
+     * fiche's gauge must show it, so the two never disagree.
      */
     public static int reserveCap(final int level)
     {
