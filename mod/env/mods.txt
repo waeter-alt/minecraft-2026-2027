@@ -44,3 +44,5 @@ client melody
 client particular-reforged
 both sophisticated-core
 both sophisticated-backpacks
+client sodium
+client iris
