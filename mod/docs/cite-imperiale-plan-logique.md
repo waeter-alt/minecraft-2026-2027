@@ -98,7 +98,7 @@ Le tableau des groupes est retiré du plan pour l'instant (Duncan, 2026-12-03). 
 | Bâtiment | Catégorie | Façade | Regarde | Porte | Déplacé ? |
 |---|---|---|---|---|---|
 | Banque impériale | service | nord | `anneau_fontaine` | (78,5, 0) | non |
-| Hôtel des Ventes | service | ouest | `parvis_hdv` | (28, 21) | non, **tourné** |
+| Hôtel des Ventes | service | ouest | `parvis_hdv` | (28, 27) | non, **tourné** |
 | Casino | service | est | `parvis_casino` | (-28, 21) | non, **tourné** |
 | Taverne-auberge | service | nord | `anneau_fontaine` | (-78,5, 0) | non |
 | Église et clocher | service | sud | `parvis_eglise` | (-32, -56) | non |

@@ -127,10 +127,54 @@ public final class HotelDesVentes implements CiteStructure
             Detail.arbre(c, w - 6, yg + 1, 2, 5, Blocks.OAK_LOG, Blocks.OAK_LEAVES);
         }
         // The plot's gate on its edge, where the logical plan declares the door (the building stands back behind its yard).
-        // No fence: the yard stays open with its stalls; the gate off the arch's axis waits for B2 to redraw the hall
+        // No fence: the yard stays open with its stalls. On the hall's axis, a roofed porch joins the gate to the hall's door,
+        // or the gate stood alone in the yard like a stone box with a door, and nobody saw where the way in was
         if (Portail.declared(site))
         {
-            Portail.gate(site, c, Portail.declaredX(site), 2, yg, p.door(), p.trim().get(), Palettes.PAVE.get(), null);
+            final int gx = Portail.declaredX(site);
+            Portail.gate(site, c, gx, 2, yg, p.door(), p.trim().get(), Palettes.PAVE.get(), null);
+            if (gx == mid - 1)
+            {
+                porche(c, mid, zq, d - 1, yg, p);
+            }
+        }
+    }
+
+    /**
+     * The covered way from the plot's gate (row zg) to the hall's door (row zq), two blocks wide between stone walls under a
+     * low tiled roof, the hall's own door left an open archway so the gate is the only door. The roof stays under the shop
+     * sign hung above the hall's door, which needs the cells around it empty.
+     */
+    private static void porche(final Canvas c, final int mid, final int zq, final int zg, final int yg, final Palette p)
+    {
+        c.clear(mid - 1, yg + 1, zq, mid, yg + 2, zq);
+        final Mat stairs = p.roof().stairs();
+        for (int z = zq + 1; z < zg; z++)
+        {
+            for (int x = mid - 1; x <= mid; x++)
+            {
+                c.set(x, yg, z, (x + z) % 2 == 0 ? Blocks.POLISHED_ANDESITE.defaultBlockState() : Blocks.STONE_BRICKS.defaultBlockState());
+                c.clear(x, yg + 1, z, x, yg + 2, z);
+                c.set(x, yg + 3, z, p.roof().full().get());
+                c.roof(x, yg + 3, z);
+                if (z > zq + 1)
+                {
+                    c.set(x, yg + 4, z, p.roof().slab().slab(false));
+                    c.roof(x, yg + 4, z);
+                }
+            }
+            for (final int x : new int[] {mid - 2, mid + 1})
+            {
+                c.set(x, yg + 1, z, p.trim().get());
+                c.set(x, yg + 2, z, (z - zq) % 3 == 0 ? Blocks.GLASS_PANE.defaultBlockState() : p.trim().get());
+                c.set(x, yg + 3, z, stairs.stairs(x < mid ? Direction.EAST : Direction.WEST, false));
+                c.roof(x, yg + 3, z);
+            }
+        }
+        for (int x = mid - 1; x <= mid; x++)
+        {
+            c.set(x, yg + 4, zg, p.roof().slab().slab(false));
+            c.roof(x, yg + 4, zg);
         }
     }
 

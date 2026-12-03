@@ -192,7 +192,7 @@ class CiteCirculationTest
         assertNotNull(stalls.get(0).door());
         assertEquals(4, plan.circulation.lotsOf("rangee_grand_rue_ouest").size());
         assertEquals("ouest", plan.circulation.lotsOf("rangee_grand_rue_ouest").get(0).facade());
-        assertEquals(new CiteCirculation.Door(28, 21, "ouest", "parvis_hdv"), plan.circulation.doors.get("hotel_des_ventes"));
+        assertEquals(new CiteCirculation.Door(28, 27, "ouest", "parvis_hdv"), plan.circulation.doors.get("hotel_des_ventes"));
     }
 
     @Test
