@@ -53,6 +53,8 @@ Toutes les commandes se lancent depuis `mod/`, en **Git Bash** (pas PowerShell).
 grep -a -E "required tests passed|tests failed|failed at" run/gametest.log
 ```
 
+**Pour affirmer « GameTests verts »** (rapport, passation, PR) : un seul passage ne suffit pas, certains tests sont instables. Lance `./tools/gametest_repete.sh 3` : trois passages, chacun avec son journal dans `run/gametest-repete/`, et un bilan (`bilan.txt`) qui donne le commit testé, les fichiers non commités, et chaque test tombé avec son nombre d'échecs. On ne cite que ce bilan, jamais un `run/gametest.log` qu'un autre lancement a pu réécrire. Il sort en erreur si un passage est rouge ou si l'arbre n'est pas propre.
+
 - Le serveur de GameTests tourne dans `run/gametest/` et **repart d'un monde neuf à chaque lancement** : `runGameTestServer` efface `run/gametest/world` avant de démarrer (des tests qui réutilisent les mêmes numéros de colonie, comme `ImperialTradeTests`, échouaient au second lancement sur un monde gardé). Il ne touche jamais `run/server` ni `run/client/saves`.
 - Tests dans `dev/gametest/EconomyTests`, structure vide `data/interregne/structure/empty.nbt`.
 - Il n'y a **aucune colonie** sur ce serveur : pour tout ce qui en demande une, utilise un scénario (section 4), ou une colonie de remplacement (un `Proxy` d'`IColony` qui ne connaît que son numéro, sa dimension, son nom et son centre, voir `ImperialTradeTests`).
