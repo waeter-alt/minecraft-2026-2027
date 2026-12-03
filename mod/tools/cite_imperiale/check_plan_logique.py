@@ -31,6 +31,10 @@ BATI = ("boutique", "service", "maison", "parcelle_hutte", "batiment")
 # Éléments qui sont un sol, une infrastructure ou une zone, jamais un obstacle au contrôle 6.
 INFRA_KINDS = ("place", "plateforme", "escalier", "pont", "porte", "zone_libre")
 GROUP_KINDS = ("maisons", "zone_libre")
+# Ce qui n'est ni un rectangle ni un cercle (groupe de maisons, arc d'étals) ou qui aligne plusieurs boutiques (rangée)
+# est découpé en « lots » (plan-circulation.json › batiments › <id> › lots) : chaque maison, étal ou boutique a sa façade
+# et sa porte, contrôlées comme celles d'un bâtiment (4, 5, 9). Le contrôle 8 compte toujours le parent, pas ses lots.
+LOT_KINDS = ("lot", "etal")
 # « marche » : l'arc des étals du marché, un service posé sur le croissant ; sans lui le contrôle 8 l'ignorait.
 HUB_KINDS = ("batiment", "maisons", "parcelle", "zone_libre", "marche")
 DIRS = {"nord": (0, -1), "sud": (0, 1), "est": (1, 0), "ouest": (-1, 0),
@@ -314,7 +318,7 @@ def load_sources(res=RES):
 
 
 class Element:
-    def __init__(self, o, source):
+    def __init__(self, o, source, parent=None):
         self.data = o
         self.name = o["name"]
         self.id = o.get("id") or slug(self.name)
@@ -322,6 +326,7 @@ class Element:
         self.y = o.get("y")
         self.shape = Shape.of(o)
         self.source = source
+        self.parent = parent
 
 
 class Node:
@@ -445,8 +450,10 @@ class Model:
         self.reserve_cles = set(RESERVE_CLES) | set(npt.get("cles", []))
 
         self.original = {i: e.shape for i, e in self.elements.items()}
+        self.lots = {}  # parent -> ids de ses lots
         if not avant:
             self._apply_moves()
+            self._build_lots()
         self._build_water(plan, variante, circ)
         self._build_nodes(circ)
         self.categories = {i: self._category(e) for i, e in self.elements.items()}
@@ -474,6 +481,30 @@ class Model:
                     self.rep.err(0, i, "deplace sans forme")
                 else:
                     self.elements[i].shape = s
+
+    def _build_lots(self):
+        """Chaque lot devient l'élément « <parent>.<id> », qui doit tenir dans l'emprise (déplacée) de son parent."""
+        for pid, b in self.batiments.items():
+            lots = b.get("lots")
+            if not lots or pid not in self.elements:
+                continue
+            parent = self.elements[pid]
+            pcells = parent.shape.cells()
+            kind = "etal" if parent.kind == "marche" else "lot"
+            self.lots[pid] = []
+            for lot in lots:
+                lid = f"{pid}.{lot.get('id', '?')}"
+                e = Element(dict(lot, name=lid, id=lid, kind=kind), CIRCULATION, parent=pid)
+                if e.shape is None or lid in self.elements:
+                    self.rep.err(0, lid, "lot sans forme ou en double")
+                    continue
+                out = e.shape.cells() - pcells
+                if out:
+                    c = min(out)
+                    self.rep.err(4, lid, f"lot hors de l'emprise de « {pid} » ({len(out)} cases)", (c[0], c[1]))
+                self.elements[lid] = e
+                self.original[lid] = e.shape
+                self.lots[pid].append(lid)
 
     def _build_water(self, plan, variante, circ):
         self.water = []  # (id, nom, Shape)
@@ -529,15 +560,23 @@ class Model:
             if r["name"] in replaced:
                 continue
             self.nodes.append(Node(slug(r["name"]), "chemin", Shape.of(r), {"rang": None}, r["name"]))
+        self.place_refs = {}
         for c in l1_chemins:
             s = Shape.of(c)
             if s is None:
                 rep.err(0, c.get("id", "?"), "chemin sans forme")
                 continue
+            ref = c.get("ref")
+            if ref:
+                # Une ruelle (sud/Ruelle.java) est un passage pavé, pas un bâtiment : son élément devient ce chemin, qui
+                # passe les contrôles 1 et 2 comme les autres (relié des deux bouts, ou « fin » justifiée).
+                if ref in self.elements:
+                    self.place_refs[ref] = c["id"]
+                else:
+                    rep.err(0, c["id"], f"chemin : ref « {ref} » inconnue")
             n = Node(c["id"], "chemin", s, c)
             n.l1 = True
             self.nodes.append(n)
-        self.place_refs = {}
         by_ref = {p.get("ref"): p for p in l1_places if p.get("ref")}
         for e in self.elements.values():
             if e.kind == "place" and e.id not in by_ref:
@@ -589,6 +628,11 @@ class Model:
                 self.pont_cells |= n.shape.cells()
 
     def _category(self, e):
+        if e.id in self.place_refs and e.kind != "place":
+            return "sol"
+        if e.parent is not None:
+            pb = self.batiments.get(e.parent) or {}
+            return pb["categorie"] if "categorie" in pb else self._category(self.elements[e.parent])
         b = self.batiments.get(e.id)
         if b and "categorie" in b:
             return b["categorie"]
@@ -657,7 +701,7 @@ class Model:
                 if d:
                     self.portes[i] = {"porte": d[1], "facade": d[0], "deduite": True}
             else:
-                b = self.batiments.get(i)
+                b = e.data if e.parent is not None else self.batiments.get(i)
                 if b and b.get("porte") is not None:
                     self.portes[i] = {"porte": (float(b["porte"][0]), float(b["porte"][1])), "facade": b.get("facade"),
                                       "deduite": False, "regarde": b.get("regarde"), "decentree": b.get("porte_decentree")}
@@ -799,6 +843,8 @@ def _targets_4(m):
     """Bâtiments contrôlés par 4 et 5 : dans l'enceinte seulement, en --avant comme en mode normal (péages, faubourgs,
     hameaux, moulin… sont hors du plan logique du hub)."""
     for i, e in m.elements.items():
+        if i in m.lots:
+            continue  # contrôlé lot par lot
         if m.categories[i] in BATI and e.kind not in GROUP_KINDS and e.shape.kind in ("rect", "circle") and _centre_inside(m, e):
             yield i, e
 
@@ -836,6 +882,21 @@ def ctrl4_doors(m, rep):
         if not near_cells(px, pz, m.path_cells, 1.0):
             what = f"{tag} côté {d.get('facade')}" if d["deduite"] else tag
             rep.err(4, i, f"{what} : aucun chemin ni place à ≤ 1 bloc", (px, pz), key=(4, i, "sans chemin"))
+    # Ce qui ne peut pas porter une porte unique (groupe de maisons, arc) doit être découpé en lots qui ont la leur.
+    if not m.avant:
+        for i, e in m.elements.items():
+            if m.categories[i] not in BATI or e.parent is not None or i in m.lots or not _centre_inside(m, e):
+                continue
+            if e.kind == "zone_libre" or (e.shape.kind in ("rect", "circle") and e.kind not in GROUP_KINDS):
+                continue
+            rep.err(4, i, f"{e.kind} ({e.shape.kind}) sans « lots » : aucune façade ni porte pour ce qu'il contient",
+                    key=(4, i, "lots"))
+        if m.lots:
+            rep.infos.append(f"Contrôle 4 : {sum(len(v) for v in m.lots.values())} lots contrôlés un par un (porte, façade, "
+                             "recouvrement) : " + ", ".join(f"{p} {len(v)}" for p, v in sorted(m.lots.items())))
+        for i in sorted(i for i, e in m.elements.items() if e.kind == "zone_libre" and _centre_inside(m, e)):
+            rep.a_valider.append(Defect(4, i, "zone réservée : les maisons que ZonesLibres y pose ne sont pas déclarées lot "
+                                              "par lot (question 11)"))
     # Groupes (maisons en polygone, zones libres) : un bord à <= 1 bloc d'un chemin de rang 2 ou 3.
     for i, e in m.elements.items():
         if e.kind not in GROUP_KINDS:
@@ -1066,6 +1127,8 @@ def ctrl9_overlaps(m, rep):
         for p in portes:
             pairs.append((group[a], p))
     for (i, e), (j, f) in pairs:
+        if e.parent == j or f.parent == i:
+            continue  # un lot est dans son parent par construction
         eb, fb = e.shape.bounds(), f.shape.bounds()
         if eb[0] > fb[2] + 1 or fb[0] > eb[2] + 1 or eb[1] > fb[3] + 1 or fb[1] > eb[3] + 1:
             continue
@@ -1075,7 +1138,8 @@ def ctrl9_overlaps(m, rep):
             rep.err(9, i, f"recouvre « {j} » ({len(hit)} cases)", (c[0], c[1]), key=(9, i, j))
     nodes = _checked_nodes(m)
     for i, e in group:
-        if e.kind == "zone_libre" or i in m.traversables:
+        # Un groupe loti est un îlot que ses venelles traversent : ce sont ses lots qui ne doivent rien recouvrir.
+        if e.kind == "zone_libre" or i in m.traversables or i in m.lots:
             continue
         cells = e.shape.cells()
         tol = _tolerance(m, i, nodes)

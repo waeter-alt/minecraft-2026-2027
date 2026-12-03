@@ -4,6 +4,7 @@ puis disparaître une fois corrigé.
 python -m unittest discover -s mod/tools/cite_imperiale -p "test_*.py"
 """
 import copy
+import math
 import sys
 import unittest
 from pathlib import Path
@@ -427,6 +428,80 @@ class PlanReel(unittest.TestCase):
         hors = {h["id"] for h in m.circ["hors_centre"]}
         self.assertTrue({"parcelle_maisons_colonie_a", "parcelle_maisons_colonie_b"} <= hors)
 
+
+class Lots(unittest.TestCase):
+    """Chaque maison d'un groupe, chaque étal, chaque boutique d'une rangée a sa façade et sa porte (zone portes et façades)."""
+
+    def plan(self):
+        p = base_plan()
+        p["elements"].append({"name": "Groupe", "kind": "maisons", "y": 70, "poly": [[0, 0], [40, 0], [40, 20], [0, 20]]})
+        c = base_circ()
+        c["hub"] = [[500, 500], [501, 500], [501, 501]]
+        c["chemins"] = [chemin("rue", [[-5, 22], [45, 22]], largeur=4, fin=["coin:x"])]
+        p["elements"].append({"id": "x", "name": "Puits", "kind": "decor", "y": 70, "rect": [46, 19, 50, 25]})
+        c["batiments"] = {"groupe": {"categorie": "maison"}}
+        return p, c
+
+    def test_groupe_sans_lots(self):
+        p, c = self.plan()
+        r = cpl.run(sources(p, c))
+        self.assertIn("groupe", ids(r, 4))
+        c["batiments"]["groupe"]["lots"] = [{"id": "m1", "rect": [2, 6, 14, 20], "facade": "sud", "porte": [8, 20], "regarde": "rue"}]
+        r = cpl.run(sources(p, c))
+        self.assertEqual(ids(r, 4), set())
+        self.assertEqual(ids(r, 5), set())
+
+    def test_lot_porte_loin_du_chemin(self):
+        p, c = self.plan()
+        c["batiments"]["groupe"]["lots"] = [{"id": "m1", "rect": [2, 2, 14, 14], "facade": "sud", "porte": [8, 14], "regarde": "rue"}]
+        self.assertIn("groupe.m1", ids(cpl.run(sources(p, c)), 4))
+
+    def test_lot_tourne_vers_le_mur(self):
+        p, c = self.plan()
+        c["batiments"]["groupe"]["lots"] = [{"id": "m1", "rect": [2, 6, 14, 20], "facade": "nord", "porte": [8, 6], "regarde": "rue"}]
+        r = cpl.run(sources(p, c))
+        self.assertIn("groupe.m1", ids(r, 4) | ids(r, 5))
+
+    def test_lot_hors_du_groupe(self):
+        p, c = self.plan()
+        c["batiments"]["groupe"]["lots"] = [{"id": "m1", "rect": [30, 6, 46, 20], "facade": "sud", "porte": [38, 20], "regarde": "rue"}]
+        self.assertIn("groupe.m1", ids(cpl.run(sources(p, c)), 4))
+
+    def test_lots_qui_se_recouvrent(self):
+        p, c = self.plan()
+        c["batiments"]["groupe"]["lots"] = [
+            {"id": "m1", "rect": [2, 6, 14, 20], "facade": "sud", "porte": [8, 20], "regarde": "rue"},
+            {"id": "m2", "rect": [12, 6, 24, 20], "facade": "sud", "porte": [18, 20], "regarde": "rue"}]
+        r = cpl.run(sources(p, c))
+        self.assertTrue({"groupe.m1", "groupe.m2"} & ids(r, 9))
+
+    def test_arc_sans_lots(self):
+        p = base_plan()
+        p["elements"].append({"name": "Etals", "kind": "marche", "y": 70, "arc": [0, 0, 40, 45, 60, 120]})
+        c = base_circ()
+        c["hub"] = [[500, 500], [501, 500], [501, 501]]
+        c["places"] = [{"id": "place", "circle": [0, 0, 40]}]
+        c["batiments"] = {"etals": {"categorie": "service"}}
+        self.assertIn("etals", ids(cpl.run(sources(p, c)), 4))
+        a = math.radians(90)
+        c["batiments"]["etals"]["lots"] = [{"id": "e1", "circle": [42.5 * math.cos(a), 42.5 * math.sin(a), 2.5],
+                                            "porte": [40 * math.cos(a), 40 * math.sin(a)], "facade": "vers la place",
+                                            "regarde": "place"}]
+        r = cpl.run(sources(p, c))
+        self.assertEqual(ids(r, 4) | ids(r, 5), set())
+
+    def test_ruelle_est_un_chemin(self):
+        p = base_plan()
+        p["elements"].append(bat("Ruelle", [0, 0, 20, 5]))
+        c = base_circ()
+        c["hub"] = [[500, 500], [501, 500], [501, 501]]
+        c["places"] = [{"id": "pl", "rect": [-10, -10, 0, 10]}]
+        r = cpl.run(sources(p, c))
+        self.assertIn("ruelle", ids(r, 4))
+        c["chemins"] = [chemin("ruelle", [[0, 2.5], [20, 2.5]], largeur=5, rang=3, ref="ruelle")]
+        r = cpl.run(sources(p, c))
+        self.assertNotIn("ruelle", ids(r, 4) | ids(r, 9))
+        self.assertIn("ruelle", ids(r, 2))  # le bout est (20, 2,5) ne mène nulle part
 
 
 if __name__ == "__main__":

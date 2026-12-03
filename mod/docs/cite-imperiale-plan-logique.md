@@ -80,10 +80,11 @@ Au départ des diagonales, la **croix des échoppes** (place dégagée en z ≈ 
 
 ### 1.4 Rang 3 : les allées
 
-20 allées. Chacune finit soit sur une porte (`fin: entree:<id>`), soit sur un coin de décor (`fin: coin:<id>`), soit sur un autre chemin.
-- **Allées de porte** : stand de tir, bijouterie et bazar (côté est de l'axe, avec un pont-dalle sur la rigole), atelier d'armes, hôtel de ville, ruelle de la bijouterie, et les quatre accès aux quartiers 26/27.
+24 allées. Chacune finit soit sur une porte (`fin: entree:<id>`), soit sur un coin de décor (`fin: coin:<id>`), soit sur un autre chemin.
+- **Allées de porte** : stand de tir, bijouterie et bazar (côté est de l'axe, avec un pont-dalle sur la rigole), atelier d'armes, hôtel de ville, et les quatre accès aux quartiers 26/27.
 - **Sentiers vers les coins jolis**, repris de `plan-rues.json` et terminés proprement : puits, kiosque, pigeonnier, tonnelles ouest et est.
 - **Nouvelles allées** : `rue_des_jardins` (l'enchanteur ouvre dessus), `allee_colonies`, `allee_puits_des_voeux`, `venelle_taverne`, `passage_eglise`.
+- **Ruelles et venelles** : les trois ruelles du sud sont des chemins, plus des bâtiments (§1.6). `venelle_des_colombages` traverse les maisons ouest de l'allée du puits des vœux à la diagonale SO ; `boucle_des_colombages` dessert le fond du groupe et rejoint la diagonale SO. Aucune des deux n'est une impasse.
 
 Devant chaque porte qui n'ouvre pas directement sur une rue, un **parvis dégagé** : 11 parvis (`parvis_tour_du_mage`, `parvis_banque`, `parvis_forge`…).
 
@@ -97,7 +98,7 @@ Devant chaque porte qui n'ouvre pas directement sur une rue, un **parvis dégag�
 | Taverne-auberge | service | nord | `anneau_fontaine` | (-78,5, 0) | non |
 | Église et clocher | service | sud | `parvis_eglise` | (-32, -56) | non |
 | Tableau des groupes | service | sud | `parvis_eglise` | (-41, -49) | non |
-| Étals du marché | service | arc : pas de façade unique | — | — | non |
+| Étals du marché | service, **14 étals** (§1.6) | comptoir vers l'intérieur de l'arc | `croissant` | une par étal | non |
 | Forge | boutique | est | `axe_sud` | (-7, 66,5) | **oui**, à l'ouest de l'axe |
 | Apothicaire | boutique | est | `axe_sud` | (-7, 87) | **oui**, à l'ouest de l'axe |
 | Écuries | service | est | `axe_sud` | (-7, 112) | **oui**, à l'ouest de l'axe |
@@ -108,10 +109,35 @@ Devant chaque porte qui n'ouvre pas directement sur une rue, un **parvis dégag�
 | Tour du mage | boutique | ouest | `diagonale_se` | (104, 88) | **oui**, 8 blocs vers l'ouest |
 | Atelier d'armes | boutique | est | `diagonale_se` | (96, 103,5) | **oui**, 2 blocs vers l'est |
 | Parcelle de l'hôtel de ville | parcelle de hutte | ouest | `volee_est` | (17, -72) | non, **tourné** |
-| Parcelles colonie A et B | parcelle de hutte | ouest | `allee_colonies` | (38, 95) et (38, 114,5) | **oui**, bloc à l'est derrière les boutiques |
-| Maisons à colombages SO et SE | maison (groupe) | — | — | — | **oui**, hors du centre (§5) |
-| Maisons à colombages ouest | maison (groupe) | — | — | — | non |
-| Rangée et ruelles du sud | **sans catégorie** (vendeur inconnu, question 4) | — | — | — | non |
+| Parcelles colonie A et B | parcelle de hutte | ouest | `allee_colonies` | (38, 95) et (38, 114,5) | **oui**, bloc à l'est derrière les boutiques, hors du hub |
+| Maisons à colombages SO | maison, **2 lots** (§1.6) | sud | `allee_puits_des_voeux` | (-92, 73) et (-80, 73) | **oui**, hors du centre (§5) |
+| Maisons à colombages SE | maison, **2 lots** | sud | `ruelle_bazar` | (-99, 50) et (-87, 50) | **oui**, hors du centre (§5) |
+| Maisons à colombages ouest | maison, **3 lots** | est ; sud ; nord | `venelle_des_colombages` ; `boucle_des_colombages` | (-98, 83) ; (-117,5, 89) ; (-128, 91) | non |
+| Rangée de boutiques du sud-ouest | **sans catégorie** (vendeur inconnu, question 4), **4 lots** | ouest | `diagonale_so` | (-59, 65,5), (-59, 72,5), (-59, 79,5), (-59, 86,5) | non |
+| Ruelles du Bazar, de la Bijouterie, de l'Enchanteur | **chemins** de rang 3 (§1.6), plus des bâtiments | — | — | — | la ruelle de la Bijouterie est prolongée de 5 blocs au sud |
+
+### 1.6 Les lots : une porte par maison, par étal, par boutique
+
+Un groupe de maisons, l'arc des étals ou la rangée du sud-ouest ne peuvent pas porter **une** porte : ils en contiennent plusieurs. Chacun est donc découpé en **lots** (`plan-circulation.json › batiments › <id> › lots`). Un lot a son emprise, sa façade, sa porte et la rue qu'il regarde, comme un bâtiment, et le contrôleur le vérifie comme un bâtiment : porte au bord de l'emprise, centrée sur la façade et à 1 bloc au plus d'un chemin (C4), façade vers le chemin le plus proche (C5), aucun recouvrement (C9). Un lot doit en plus tenir dans l'emprise de son parent. Un groupe ou un arc **sans** lots est une erreur C4 ; seuls les quartiers 26/27, réservés, en sont dispensés et listés « À valider » (question 11).
+
+![Plan logique, l'îlot résidentiel sud-ouest : une flèche et un point par maison et par boutique](img/cite-plan-logique-lots.png)
+
+| Parent | Lots | Emprise de chaque lot | Façade → chemin | Ce qui change |
+|---|---|---|---|---|
+| Maisons à colombages SE (25 × 20) | 2 maisons, 12 × 14 | x -105…-93 et -93…-81, z 36…50 | sud → `ruelle_bazar` | Jardins derrière, côté nord. |
+| Maisons à colombages SO (25 × 16) | 2 maisons, 12 × 14 | x -98…-86 et -86…-74, z 59…73 | sud → `allee_puits_des_voeux` | — |
+| Maisons à colombages ouest (polygone) | 3 maisons : 13 × 12, 13 × 12, 10 × 12 | (-111…-98, 77…89), (-124…-111, 77…89), (-133…-123, 91…103) | est → `venelle_des_colombages` ; sud et nord → `boucle_des_colombages` | Deux venelles neuves traversent le groupe (§1.4). Le bord sud du polygone est en biais : plus de 3 maisons de 12 blocs de profondeur n'y tiennent pas. Le reste est jardin. |
+| Rangée de boutiques du sud-ouest (13 × 28) | 4 boutiques, 7 × 13 | z 62…69, 69…76, 76…83, 83…90 | ouest → `diagonale_so` | La porte unique déclarée avant disparaît : chaque boutique a la sienne. |
+| Étals du marché (arc) | 14 étals, cercle de rayon 2,5 | sur l'arc r 144…149, un tous les 8 blocs (`place/Marche.java`) | comptoir vers l'intérieur → `croissant` | Les étals 08 à 12, écornés ou effacés par la fontaine (`FOUNTAIN_CLEAR = 19`), ne sont pas déclarés : B ne doit poser aucun étal partiel. |
+
+Portes des étals : `etal_01` (68,57, -13,37) · `etal_02` (61,56, -9,82) · `etal_03` (54,36, -6,65) · `etal_04` (47, -3,89) · `etal_05` (39,5, -1,52) · `etal_06` (31,88, 0,43) · `etal_07` (24,17, 1,96) · `etal_13` (-22,8, 2,18) · `etal_14` (-30,53, 0,73) · `etal_15` (-38,16, -1,15) · `etal_16` (-45,68, -3,44) · `etal_17` (-53,07, -6,14) · `etal_18` (-60,3, -9,23) · `etal_19` (-67,34, -12,72).
+
+Les trois **ruelles** (`sud/Ruelle.java`) ne sont plus des bâtiments avec une porte inventée : ce sont des chemins de rang 3 qui portent la `ref` de leur élément, et passent les contrôles 1 et 2 comme les autres.
+- `ruelle_bazar` relie la rue des Ruelles à la ruelle de la Bijouterie, entre les deux groupes de maisons ; les maisons SE y ouvrent.
+- `ruelle_bijouterie` est prolongée de 5 blocs au sud, jusqu'à l'allée du puits des vœux : elle traverse l'îlot au lieu de finir dans l'herbe. L'ancienne allée `allee_ruelle_bijouterie` est supprimée.
+- `ruelle_enchanteur` va de la rue des Jardins au portillon du verger (`fin: coin:verger_du_boulevard`).
+
+**Ce que B doit faire** : `QuartierMaisons`, `Rangee` et `Marche` posent leurs maisons, boutiques et étals **sur les lots déclarés**, porte à la position `porte`, au lieu de les tirer au hasard. Le test `doorsReachPath` le vérifiera dans le monde généré.
 
 « Tourné » veut dire que la façade n'est plus sur le côté que le générateur choisit aujourd'hui. Le contrôle 10 le signale, parce qu'une rotation de 90° change la largeur de la façade (§2.2).
 
@@ -138,7 +164,7 @@ Le contrôleur `check_plan_logique.py` vérifie le plan (`plan.json`, ses annexe
 | C9 | Aucun recouvrement entre bâtiments, ni entre un bâtiment et un chemin. |
 | C10 | Avertissement en cas de rotation de façade. |
 
-Sorties collées telles quelles, exécution du **2026-12-03 à 06:06:48Z** (commit `75d4bd8a`), depuis la racine du worktree. Seul le bloc « Centre-ville (contrôle 8) » du §2.2 a été recollé le **2026-12-03 à 08:34:57Z**, après la sortie des parcelles colonie du hub (§5.2) : le reste de la sortie n'a pas changé.
+Sorties collées telles quelles, exécution du **2026-12-03 à 06:06:48Z** (commit `75d4bd8a`), depuis la racine du worktree. Seul le bloc « Centre-ville (contrôle 8) » du §2.2 a été recollé le **2026-12-03 à 08:34:57Z**, après la sortie des parcelles colonie du hub (§5.2), et sa ligne « sans catégorie » le **2026-12-03 à 08:52:09Z**, après le passage des ruelles en chemins (§1.6) : le reste de la sortie n'a pas changé.
 
 ### 2.1 Le plan actuel : `--avant` (doit échouer, et échoue)
 
@@ -325,7 +351,7 @@ Centre-ville (contrôle 8)
   hors centre : parcelle_maisons_colonie_a → bord est du centre (38…63, 83…108), derrière l'allée des colonies, hors du hub (huttes à habitants : quittent le bord de l'axe ; aucune place libre plus loin dans l'enceinte hors zones réservées (question 3))
   hors centre : parcelle_maisons_colonie_b → bord est du centre (38…63, 109…120), derrière l'allée des colonies, hors du hub (huttes à habitants : quittent le bord de l'axe ; aucune place libre plus loin dans l'enceinte hors zones réservées (question 3))
   marge = 2 maison(s) ou parcelle(s) de plus avant de passer sous le seuil
-  sans catégorie (hors du hub, sinon erreur) : palais_imperial, quartier_residentiel_est_tes_huttes_terrasse_y78, quartier_residentiel_est_tes_huttes_terrasse_y86, quartier_residentiel_ouest_tes_huttes_terrasse_y78, quartier_residentiel_ouest_tes_huttes_terrasse_y86, rangee_grand_rue_ouest, ruelle_bazar, ruelle_bijouterie, ruelle_enchanteur
+  sans catégorie (hors du hub, sinon erreur) : palais_imperial, quartier_residentiel_est_tes_huttes_terrasse_y78, quartier_residentiel_est_tes_huttes_terrasse_y86, quartier_residentiel_ouest_tes_huttes_terrasse_y78, quartier_residentiel_ouest_tes_huttes_terrasse_y86, rangee_grand_rue_ouest
   Contrôle 1 : 1 composante(s) pour 71 nœuds
   Contrôle 2 : extrémité de route_imperiale_sud hors les murs (0, 470), admise (vers la campagne)
   Contrôle 2 : extrémité de route_vers_le_hameau_ouest hors les murs (-520, -60), admise (vers la campagne)
@@ -380,13 +406,13 @@ Les passages entre crochets abrègent des blocs **strictement identiques** à ce
 
 ### 2.3 Les tests du contrôleur (doivent passer, et passent)
 
-38 tests fabriquent de petits plans défectueux (deux chemins disjoints, impasse, canal sans pont, porte à 5 blocs, façade vers un mur, kiosque sur un chemin, déplacement du palais, centre à 50 % de maisons, etc.). Chacun vérifie que le contrôle échoue, puis qu'il passe une fois le défaut corrigé. C'est la preuve que la preuve marche.
+45 tests fabriquent de petits plans défectueux (deux chemins disjoints, impasse, canal sans pont, porte à 5 blocs, façade vers un mur, kiosque sur un chemin, déplacement du palais, centre à 50 % de maisons, etc.). Chacun vérifie que le contrôle échoue, puis qu'il passe une fois le défaut corrigé. C'est la preuve que la preuve marche.
 
 ```
 $ python -m unittest discover -s mod/tools/cite_imperiale -p "test_*.py"
-......................................
+.............................................
 ----------------------------------------------------------------------
-Ran 38 tests in 10.774s
+Ran 45 tests in 11.228s
 
 OK
 ```
@@ -415,11 +441,71 @@ OK    bazar
 16 ids, 0 erreur(s)
 ```
 
+### 2.4 Portes et façades, lot par lot (doit passer, et passe)
+
+Exécution du **2026-12-03 à 08:52:09Z**, sur le commit `332000cf` et les fichiers du worktree, depuis sa racine. Extrait de `--variante toutes` : la ligne qui compte les lots, et les 6 nouvelles lignes « À valider ». Les trois variantes donnent les mêmes lignes ; `rigole` et `suppression` passent avec 0 erreur, le témoin `actuel` échoue au seul contrôle 3, et la sortie globale vaut 0.
+
+```
+$ python mod/tools/cite_imperiale/check_plan_logique.py --variante toutes
+=== Plan logique — variante rigole ===
+ERREURS (0)
+À VALIDER PAR DUNCAN (39)
+  [C4] quartier_residentiel_est_tes_huttes_terrasse_y78 : zone réservée : les maisons que ZonesLibres y pose ne sont pas déclarées lot par lot (question 11)
+  [C4] quartier_residentiel_est_tes_huttes_terrasse_y82 : (idem)
+  [C4] quartier_residentiel_est_tes_huttes_terrasse_y86 : (idem)
+  [C4] quartier_residentiel_ouest_tes_huttes_terrasse_y78 : (idem)
+  [C4] quartier_residentiel_ouest_tes_huttes_terrasse_y82 : (idem)
+  [C4] quartier_residentiel_ouest_tes_huttes_terrasse_y86 : (idem)
+  [les 33 lignes C7 du §3.1]
+  Contrôle 1 : 1 composante(s) pour 75 nœuds
+  Contrôle 4 : 25 lots contrôlés un par un (porte, façade, recouvrement) : etals_du_marche 14, maisons_a_colombages_ouest 3, maisons_a_colombages_sud_est 2, maisons_a_colombages_sud_ouest 2, rangee_grand_rue_ouest 4
+RÉSULTAT : OK
+[...]
+SORTIE : 0
+```
+
+**La preuve mord.** Sonde du même instant, sur une copie du plan en mémoire (rien n'est écrit) : on retire ou on fausse un lot, et le contrôleur tombe. Le témoin, sans rien changer, donne 0 erreur. Pour chaque essai, le nombre d'erreurs et les premières lignes :
+
+```
+témoin (rien changé) -> 0 erreur(s)
+sans les lots du groupe ouest -> 3 erreur(s)
+    [C4] maisons_a_colombages_ouest : maisons (poly) sans « lots » : aucune façade ni porte pour ce qu'il contient
+    [C9] maisons_a_colombages_ouest : empiète sur chemin « venelle_des_colombages » (54 cases) (-98, 77)
+    [C9] maisons_a_colombages_ouest : empiète sur chemin « boucle_des_colombages » (120 cases) (-136, 94)
+sans les lots des étals -> 1 erreur(s)
+    [C4] etals_du_marche : marche (arc) sans « lots » : aucune façade ni porte pour ce qu'il contient
+sans les lots de la rangée -> 1 erreur(s)
+    [C4] rangee_grand_rue_ouest : pas de « porte » déclarée
+maison SE m1 tournée vers le nord -> 2 erreur(s)
+    [C4] maisons_a_colombages_sud_est.m1 : porte : aucun chemin ni place à ≤ 1 bloc (-99, 36)
+    [C5] maisons_a_colombages_sud_est.m1 : la façade nord ne regarde pas le chemin le plus proche (ruelle_bazar, ruelle_bijouterie) (-99, 33)
+sans le chemin ruelle_bazar -> 7 erreur(s)
+    [C2] ruelle_bijouterie : impasse sans « fin » (-100.5, 52.5)
+    [C4] ruelle_bazar : pas de « porte » déclarée
+    [C4] maisons_a_colombages_sud_est.m2 : porte : aucun chemin ni place à ≤ 1 bloc (-87, 50)
+    [C5] maisons_a_colombages_sud_est.m1 : regarde « ruelle_bazar » ≠ chemin le plus proche (ruelle_bijouterie)
+```
+
+Sept tests de plus (classe `Lots` de `test_check_plan_logique.py`) font la même chose sur des mini-plans : groupe sans lots, porte loin du chemin, lot tourné vers le mur, lot hors de son groupe, lots qui se recouvrent, arc d'étals sans lots, ruelle déclarée comme chemin.
+
+```
+$ python -m unittest test_check_plan_logique.Lots -v
+test_arc_sans_lots ... ok
+test_groupe_sans_lots ... ok
+test_lot_hors_du_groupe ... ok
+test_lot_porte_loin_du_chemin ... ok
+test_lot_tourne_vers_le_mur ... ok
+test_lots_qui_se_recouvrent ... ok
+test_ruelle_est_un_chemin ... ok
+Ran 7 tests in 0.326s
+OK
+```
+
 ---
 
 ## 3. À valider par Duncan, et préexistant
 
-### 3.1 À valider par Duncan (33 lignes, 4 sujets)
+### 3.1 À valider par Duncan (39 lignes, 5 sujets)
 
 Le contrôle 7 ne bloque pas ces lignes, mais il les liste : elles touchent des zones dont la décision revient à Duncan. **Rien n'y est déplacé ni supprimé** ; il s'agit de chemins neufs qui passent dessus.
 
@@ -428,6 +514,7 @@ Le contrôle 7 ne bloque pas ces lignes, mais il les liste : elles touchent des 
 | **Zone palais** | 23 lignes : `avenue_du_palais`, `terrasse_du_grand_escalier` et `sol_de_la_plateforme` déclarés traversables ; `bras_palais_ouest/est` ; ponts `pont_volee_*_1` et `pont_bras_palais_*_1` | Deux bras qui partent du haut des volées, passent sur le rebord du Bassin haut et franchissent le Canal du palais sur des ponts, puis rejoignent l'avenue. Les piliers à urnes de la terrasse qui gênent sortent de la bande en B. | C'est la capture 04 : aujourd'hui, le joueur qui monte l'escalier tombe dans le bassin. Ni le palais, ni la plateforme, ni le bassin ne bougent. Question 7. |
 | **Remparts** | 2 lignes : `diagonale_so` (17 cases de muraille), `liaison_route_se` (8 cases) | Une **poterne** dans le rempart à chacun des deux départs de route, SO et SE. | Les Routes SO et SE commencent dans `plan.json` à 2 blocs à l'intérieur du rempart, **sans porte dessinée** : aujourd'hui elles sont isolées (C1 de `--avant`). Toute liaison doit franchir la muraille. Question 10. |
 | **Quartiers 26/27** | 8 lignes : `acces_quartier_{ouest,est}_{haut,bas}` | Quatre allées de 4 blocs qui partent des rues du Croissant vers une porte par zone (y78 et y86), sans rien déplacer. | Le contrôle 4 de groupe exige qu'une zone touche un chemin de rang 2 ou 3. Ce sont les parcelles de Duncan. Question 11. |
+| **Maisons des quartiers 26/27** | 6 lignes C4 : une par zone `quartier_residentiel_*` | Rien : les maisons que `ZonesLibres` pose dans ces zones (deux par parcelle, porte sur la venelle sud de la parcelle) ne sont pas déclarées lot par lot. | Ce sont les parcelles de Duncan : y tracer des lots, c'est décider à sa place. Tout autre groupe ou arc sans lots est une erreur C4. Question 11. |
 | **Fleuve** | 0 ligne | — | Aucun chemin neuf ne touche le fleuve. |
 
 ### 3.2 Préexistant
@@ -489,7 +576,7 @@ Contrôle 8, sortie du jour : **11 boutiques et services sur 11 bâtiments du hu
 - **Aucune maison ordinaire dans le hub.** C'est une règle à part entière, plus seulement une part du pourcentage. Une maison qui entre dans le hub est une erreur du contrôle 8, même si le centre reste au-dessus de 80 % (test `test_maison_refusee_dans_le_hub_meme_au_seuil`). La fiche le demande en toutes lettres : « les maisons ordinaires vont aux bords ».
 - **La marge est affichée.** Le contrôle 8 écrit combien de maisons ou parcelles de plus le hub supporte avant de passer sous le seuil (test `test_marge_du_centre`). Aujourd'hui : **marge = 2**. Avec les parcelles colonie dans le hub, elle valait 0 : à 11 sur 13, une parcelle de plus faisait 11 sur 14, soit 79 %. Leur sortie rend la réserve.
 - **Tout ce qui entre dans le hub doit avoir une catégorie**, sinon c'est une erreur. Les onze coins de décor proches du centre (grand arbre à lanternes, bassin aux nénuphars, tonnelles, jardin à la française, kiosque, parvis, cimetière, pigeonnier, belvédère, statue) ont reçu la catégorie `decor`, avec leur raison. Ils restent hors du ratio si le hub s'élargit (question 15), au lieu de faire échouer le contrôle.
-- **Les neuf entrées sans catégorie sont listées** par le contrôle 8 : le palais (réservé), les quatre terrasses des quartiers 26/27 (question 11), la rangée de la Grand-rue ouest et les trois ruelles (question 4). Toutes sont hors du hub. Leur catégorie est une décision de Duncan ; tant qu'elle manque, aucune ne peut entrer dans le hub sans faire échouer le contrôle.
+- **Les six entrées sans catégorie sont listées** par le contrôle 8 : le palais (réservé), les quatre terrasses des quartiers 26/27 (question 11) et la rangée de la Grand-rue ouest (question 4). Les trois ruelles n'y sont plus : ce sont des chemins (§1.6). Toutes sont hors du hub. Leur catégorie est une décision de Duncan ; tant qu'elle manque, aucune ne peut entrer dans le hub sans faire échouer le contrôle.
 
 **Les deux parcelles colonie sortent du hub.** Ce sont des huttes à habitants : la fiche veut les habitations aux bords. Elles occupent le bloc x 38…63, z 83…120, de l'autre côté de l'`allee_colonies`, à 33 blocs de l'axe, derrière la bijouterie et le bazar, entre le centre et le rempart sud-est (10 à 22 blocs). Le polygone `hub` s'arrêtait en x 40,5 et mordait sur leurs trois premières colonnes (x 38 à 40). Il s'arrête maintenant en x 37,5, juste derrière l'allée, qui reste dans le hub avec la rangée de boutiques qu'elle dessert. Les deux parcelles sont listées dans `hors_centre` (§5.3).
 
@@ -516,7 +603,9 @@ En échange, **six boutiques et services viennent border l'axe sud**, façade ve
 
 ### 5.4 Limite de la preuve pour les maisons
 
-Les groupes `maisons` et les paires de maisons des `ZonesLibres` n'ont **aucune porte individuelle dans le JSON** : leurs maisons sont posées par le code. En A, la preuve se limite donc aux **groupes** : un bord du groupe touche un chemin de rang 2 ou 3 (C4 de groupe), le groupe ne recouvre rien (C9), il est compté au centre-ville (C8). La porte de **chaque maison** ne sera prouvée qu'en B, par le test `doorsReachPath`, qui part à pied de chaque porte jusqu'à un chemin.
+Chaque maison des trois groupes de maisons à colombages a maintenant **sa** porte dans le JSON, comme chaque boutique de la rangée et chaque étal (§1.6) : la preuve se fait **porte par porte** dès A (C4, C5 et C9 sur chacun des 25 lots, §2.4). Le groupe, lui, reste compté une fois au centre-ville (C8).
+
+Restent hors de cette preuve : les maisons que `ZonesLibres` pose dans les quartiers 26/27, réservés à Duncan (6 lignes « À valider », question 11). En B, `doorsReachPath` vérifiera en plus que la porte **générée** est bien à la position déclarée et qu'on rejoint un chemin à pied.
 
 ---
 
@@ -585,10 +674,11 @@ Ce qui passe le contrôleur, mais au prix d'une entorse ou d'une approximation. 
 3. **`anneau_fontaine` est un fer à cheval.** L'arc `etals_du_marche` (r 144…149 autour de (0, -140)) traverse la place de la fontaine dans le JSON. Le générateur n'y pose pas d'étal (`place/Marche.java`, `FOUNTAIN_CLEAR = 19`), mais le JSON ne le dit pas : un anneau complet tombait au contrôle 6.
 4. **Le stand de tir garde son emprise de 45 × 20**, façade sur le petit côté (20) vers l'axe : la structure est à reprendre (C10).
 5. **Hauteurs des emprises déplacées** : reprises des voisins (y 72 à 80), sans comparaison à `CiteTerrain`. Les écuries (y 72) jouxtent l'apothicaire (y 77) : à vérifier en B.
-6. **Portes déclarées = intentions.** En A, rien ne relie le point `porte` à la porte réellement générée : `Site` ne fixe que le côté. B doit poser la porte à cette position, et `doorOnEntrance` vérifiera la position à ±1 bloc.
+6. **Peu de maisons dans les groupes.** Avec des maisons de 10 à 16 blocs sur 12 à 18 (`MaisonColombages`), le groupe ouest n'en tient que 3, les groupes SO et SE 2 chacun (§1.6). Le reste devient jardin. Plus de maisons demanderait des lots plus petits que ceux du générateur.
+7. **Portes déclarées = intentions.** En A, rien ne relie le point `porte` à la porte réellement générée : `Site` ne fixe que le côté. B doit poser la porte à cette position, et `doorOnEntrance` vérifiera la position à ±1 bloc.
 
 **Le contrôleur (non modifié, limites relevées pendant le travail) :**
-1. **Une ruelle ne peut pas être `decor`.** Le contrôle 8 refuse `decor` pour un élément de kind `batiment`. Or `ruelle_enchanteur`, `ruelle_bazar` et `ruelle_bijouterie` sont des passages pavés (`sud/Ruelle.java`). Elles restent sans catégorie, ont reçu une porte, et `ruelle_bijouterie` une allée : c'est artificiel. Piste : les déclarer comme places.
+1. **Les ruelles sont des chemins** (corrigé le 2026-12-03, §1.6) : un chemin peut porter la `ref` d'un élément, qui cesse alors d'être un bâtiment. Plus de porte ni d'allée inventées pour elles.
 2. **L'arc des étals est vu comme continu**, alors que le générateur laisse un passage de 3 blocs tous les 8 blocs. Aucun chemin ne peut donc traverser le marché dans le plan, même là où le jeu le permet.
 3. **Un pont n'a aucun contrôle d'extrémité** (C2) : rien n'empêche un « pont » de servir d'allée. Ce n'est pas exploité ici : les ponts ne couvrent que l'eau, plus 1,5 bloc de part et d'autre.
 4. **Contrôle 10** : le message garde la largeur de l'emprise d'origine, même si un `deplace` la tourne. Il est juste pour les six cas actuels, aucune emprise n'ayant été tournée.
@@ -604,7 +694,8 @@ Recomptée depuis `plan-circulation.json` (L1) et `cite-imperiale-concepts.md` (
 
 | Poste | Compté dans L1 / L9 |
 |---|---|
-| Chemins | **32** : 6 de rang 1, 6 de rang 2, 20 de rang 3. 2 existent déjà (les volées) ; 8 remplacent une route actuelle ; 22 sont neufs. |
+| Chemins | **36** : 6 de rang 1, 6 de rang 2, 24 de rang 3. 2 existent déjà (les volées) ; 8 remplacent une route actuelle ; 3 sont les ruelles existantes, devenues chemins ; 23 sont neufs. |
+| Lots (§1.6) | **25** : 14 étals, 7 maisons, 4 boutiques de rangée, chacun avec sa porte. |
 | Places | 16, dont 12 existantes (fontaine, croissant, terrasse, avenue, 8 paliers) et 4 neuves (croix des échoppes, parvis de l'HdV, du casino, de l'église). |
 | Ponts déclarés | **13**, dont 4 sur la zone palais. |
 | Parvis dégagés | **11**. |
@@ -621,7 +712,7 @@ La conception estimait 30 à 40 blocs d'enseigne ; le recompte en donne **56**, 
 
 | Poste | Contenu | Fichiers ou classes | Durée |
 |---|---|---|---|
-| Plan appliqué au générateur | Annexe chargée ; `CitePlan` lit chemins, places, ponts, dégagés, variante d'eau retenue, traversables, façades et portes ; masque de dégagement ; 22 chemins neufs et 8 remplacés pavés ; 13 ponts ; allées de porte avant le décor ; `Allees`, `Verdure`, `Lampadaires`, `ZonesLibres`, `Trees`, `Jardins`, décor des paliers de `GrandEscalier` (dont `lamps()`) ; tests `pathsClear` et `doorsReachPath` | `CitePlan`, `Site`, `rues/*`, `decor/*`, `palais/GrandEscalier`, `CiteChecks` | ≈ 3 h |
+| Plan appliqué au générateur | Annexe chargée ; `CitePlan` lit chemins, places, ponts, dégagés, variante d'eau retenue, traversables, façades et portes ; masque de dégagement ; 22 chemins neufs et 8 remplacés pavés ; 13 ponts ; allées de porte avant le décor ; `Allees`, `Verdure`, `Lampadaires`, `ZonesLibres`, `Trees`, `Jardins`, décor des paliers de `GrandEscalier` (dont `lamps()`) ; `QuartierMaisons`, `Rangee` et `Marche` posés sur les 25 lots déclarés ; tests `pathsClear` et `doorsReachPath` | `CitePlan`, `Site`, `rues/*`, `decor/*`, `maisons/QuartierMaisons`, `sud/Rangee`, `place/Marche`, `palais/GrandEscalier`, `CiteChecks` | ≈ 4 h |
 | Déplacements et rotations | 14 éléments déplacés, 6 rotations, hauteurs à confronter à `CiteTerrain` | `plan.json` et annexes | ≈ 1 h 30 |
 | Toits | H5, variante de H1, H2 par précaution, `roofsClosed` | `Brush`, `Toiture`, `CiteChecks` | ≈ 1 h 30 |
 | 15 blocs sans modèle | Trouver la cause, corriger | ressources `assets/`, enregistrement | ≈ 1 h |
@@ -631,7 +722,7 @@ La conception estimait 30 à 40 blocs d'enseigne ; le recompte en donne **56**, 
 | Blockbench | 15 palettes + 56 pièces de concept, export, intégration au kit | `art/*.bbmodel`, `assets/` | ≈ 7 à 8 h |
 | Captures au regard du joueur et 2 tours de vérification | Marche sur l'axe sud, sur la place, depuis le palais | — | ≈ 3 h |
 | Build, JUnit, GameTests, `checkEnv` | — | — | ≈ 1 h |
-| **Total** | | | **≈ 28 à 29 h d'agent** |
+| **Total** | | | **≈ 29 à 30 h d'agent** |
 
 C'est **près de trois fois les 10 h** proposées par la fiche pour B. D'où la proposition de couper B en deux, avec un point de validation entre les deux.
 
@@ -639,7 +730,7 @@ C'est **près de trois fois les 10 h** proposées par la fiche pour B. D'où la 
 
 | | Contenu | Durée | Ce que Duncan voit à la fin |
 |---|---|---|---|
-| **B1 — une ville lisible** | Plan appliqué, déplacements et rotations, toits, 15 blocs sans modèle, services, monde `Cite_test` propre, captures au regard du joueur, build et tests | ≈ 12 h | Une ville où l'on marche de la porte sud au palais sans obstacle, chaque porte reliée à un chemin, les boutiques en bord d'axe, des toits fermés. Les boutiques ont encore leur ancienne apparence, à leur nouvelle place. |
+| **B1 — une ville lisible** | Plan appliqué, déplacements et rotations, toits, 15 blocs sans modèle, services, monde `Cite_test` propre, captures au regard du joueur, build et tests | ≈ 13 h | Une ville où l'on marche de la porte sud au palais sans obstacle, chaque porte reliée à un chemin, les boutiques en bord d'axe, des toits fermés. Les boutiques ont encore leur ancienne apparence, à leur nouvelle place. |
 | **B2 — des boutiques qui disent ce qu'elles sont** | 16 concepts construits, Blockbench (palettes et pièces d'enseigne), captures et vérification | ≈ 17 h | Chaque boutique reconnaissable de loin, enseignes en grand, plus aucune palette vanilla. |
 
 B1 ne dépend d'aucune modélisation Blockbench, sauf si la cause des 15 blocs sans modèle l'exige. B2 démarre sur un plan déjà construit et vérifié, donc sans risque de régénération complète pour une erreur de plan.
@@ -655,12 +746,12 @@ Décisions réservées ou ambiguës. Aucune n'a été tranchée par le chantier 
 3. **Parcelles colonie A et B** (ses huttes) : elles quittent le bord de l'axe et sortent du hub, au bord est du centre, derrière l'allée des colonies (§5.2). Aucune place libre plus loin dans l'enceinte hors zones réservées. Les envoyer plus loin (quartiers 26/27, qui sont à lui ; faubourg sud-est hors les murs, avec une poterne ; ou parcelles plus petites) ? Et accepter que le groupe de maisons SE perde environ 60 % de ses maisons en changeant de place ?
 4. **Rangée de boutiques SO et ruelles** (`sud_rangee`, `sud_ruelle`) : elles n'ont pas de vendeur. Leur donner des métiers existants, ou les traiter comme des maisons, donc hors du centre ?
 5. **Enseignes géantes** : un modèle de bloc tient dans 3 × 3 × 3 blocs au plus. Assemblage de blocs-tuiles (simple, reste dans le kit) ou rendu de block entity (plus libre, plus de code) ? C'est un choix d'architecture durable.
-6. **Durée de B** : environ 28 h au lieu de 10 h. Accepter, ou couper en B1 (≈ 12 h) puis B2 (≈ 17 h) ?
+6. **Durée de B** : environ 29 h au lieu de 10 h. Accepter, ou couper en B1 (≈ 13 h) puis B2 (≈ 17 h) ?
 7. **Zone palais** : les deux bras sur le rebord du Bassin haut, leurs ponts sur le Canal du palais, l'avenue, la terrasse et la plateforme déclarées traversables, le retrait des piliers à urnes de la bande. Rien ne déplace le palais ni la plateforme. Accord sur chacun ? Ou préfère-t-il réduire le bassin ou raccourcir l'avenue ?
 8. **« La façade regarde le chemin le plus proche »** : le contrôleur applique la lettre de la fiche (le plus proche, sans compter l'allée propre du bâtiment). Une autre lecture, plus proche de sa règle « ceux qui bordent la rue sud la regardent », ferait primer le chemin de rang le plus faible à portée. Laquelle veut-il ?
 9. **Couleur des particules de la banque** (mémoire `landmark-particles` : une couleur propre, pas encore choisie). Aucune n'est proposée.
 10. **Poternes** : les Routes SO et SE commencent à l'intérieur du rempart, sans porte. Les relier au réseau demande une poterne à chacun des deux départs. Accepte-t-il de percer le rempart, ou faut-il laisser ces routes isolées ?
-11. **Quartiers 26/27** : quatre allées d'accès y sont tracées, avec une porte par zone, pour que chaque zone touche un chemin. Veut-il ces allées dans ses parcelles ? Sinon, le contrôle de groupe doit ignorer ces zones.
+11. **Quartiers 26/27** : quatre allées d'accès y sont tracées, avec une porte par zone, pour que chaque zone touche un chemin. Veut-il ces allées dans ses parcelles ? Sinon, le contrôle de groupe doit ignorer ces zones. Et les maisons que `ZonesLibres` y pose : faut-il les déclarer lot par lot, comme celles des groupes (§1.6), ou les laisser au générateur ?
 12. **Parcelle de l'hôtel de ville** : sa façade passe du sud à l'ouest, vers la volée est de l'escalier. C'est sa hutte : accepte-t-il ce changement de côté ?
 13. **Couverture de l'église** : passer en ardoise, ou garder ? (fiche concept 15.)
 14. **Portes décentrées** de l'atelier d'armes et de l'apothicaire : vitrine des deux côtés de la porte, ou exception justifiée ?

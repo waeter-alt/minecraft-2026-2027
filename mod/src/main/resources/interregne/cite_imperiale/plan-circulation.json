@@ -670,23 +670,6 @@
    "pourquoi": "venelle entre la taverne et le casino : relie la rue des ruelles à l'anneau"
   },
   {
-   "id": "allee_ruelle_bijouterie",
-   "rang": 3,
-   "line": [
-    [
-     -100.5,
-     74
-    ],
-    [
-     -100.5,
-     70
-    ]
-   ],
-   "largeur": 3,
-   "fin": "entree:ruelle_bijouterie",
-   "pourquoi": "de l'allée du puits des vœux au bout de la ruelle de la bijouterie"
-  },
-  {
    "id": "allee_puits_des_voeux",
    "rang": 3,
    "line": [
@@ -993,6 +976,102 @@
    "largeur": 3,
    "fin": "entree:bazar",
    "pourquoi": "de la chaussée à la porte, par-dessus la rigole"
+  },
+  {
+   "id": "ruelle_bazar",
+   "rang": 3,
+   "ref": "ruelle_bazar",
+   "line": [
+    [
+     -102.5,
+     52.5
+    ],
+    [
+     -79,
+     52.5
+    ]
+   ],
+   "largeur": 5,
+   "pourquoi": "la Ruelle du Bazar est un passage pavé, pas un bâtiment : de la rue des Ruelles à la ruelle de la bijouterie, entre les deux groupes de maisons ; les maisons SE y ouvrent"
+  },
+  {
+   "id": "ruelle_bijouterie",
+   "rang": 3,
+   "ref": "ruelle_bijouterie",
+   "line": [
+    [
+     -100.5,
+     52.5
+    ],
+    [
+     -100.5,
+     74
+    ]
+   ],
+   "largeur": 5,
+   "pourquoi": "passage pavé de la ruelle du Bazar à l'allée du puits des vœux, prolongé de 5 blocs au sud (la bijouterie est partie sur l'axe sud) : il traverse l'îlot au lieu de buter dans l'herbe"
+  },
+  {
+   "id": "ruelle_enchanteur",
+   "rang": 3,
+   "ref": "ruelle_enchanteur",
+   "line": [
+    [
+     94,
+     52.5
+    ],
+    [
+     104,
+     52.5
+    ],
+    [
+     104,
+     54.5
+    ]
+   ],
+   "largeur": 5,
+   "fin": "coin:verger_du_boulevard",
+   "pourquoi": "passage pavé entre l'enchanteur et le verger : de la rue des Jardins au portillon du verger"
+  },
+  {
+   "id": "venelle_des_colombages",
+   "rang": 3,
+   "line": [
+    [
+     -96,
+     76
+    ],
+    [
+     -96,
+     103
+    ]
+   ],
+   "largeur": 3,
+   "pourquoi": "traverse les maisons ouest du nord au sud, de l'allée du puits des vœux à la diagonale SO"
+  },
+  {
+   "id": "boucle_des_colombages",
+   "rang": 3,
+   "line": [
+    [
+     -96,
+     90
+    ],
+    [
+     -134.5,
+     90
+    ],
+    [
+     -134.5,
+     103
+    ],
+    [
+     -124,
+     108
+    ]
+   ],
+   "largeur": 2,
+   "pourquoi": "dessert les deux maisons du fond du groupe ouest puis rejoint la diagonale SO : pas d'impasse"
   }
  ],
  "places": [
@@ -1508,7 +1587,205 @@
   "etals_du_marche": {
    "categorie": "service",
    "deplace": null,
-   "pourquoi": "arc d'étals autour de la place (place/Marche.java) : un service à fiche concept ; arc, donc ni porte ni façade (contrôles 4 et 5 ne portent que sur les rectangles et cercles)"
+   "pourquoi": "arc d'étals autour de la place (place/Marche.java) : un service à fiche concept, découpé en étals de 5 blocs, comptoir tourné vers le croissant ; ceux que la fontaine écorne ne sont pas déclarés",
+   "lots": [
+    {
+     "id": "etal_01",
+     "circle": [
+      69.76,
+      -11.17,
+      2.5
+     ],
+     "porte": [
+      68.57,
+      -13.37
+     ],
+     "facade": "vers le croissant",
+     "regarde": "croissant"
+    },
+    {
+     "id": "etal_02",
+     "circle": [
+      62.62,
+      -7.56,
+      2.5
+     ],
+     "porte": [
+      61.56,
+      -9.82
+     ],
+     "facade": "vers le croissant",
+     "regarde": "croissant"
+    },
+    {
+     "id": "etal_03",
+     "circle": [
+      55.3,
+      -4.34,
+      2.5
+     ],
+     "porte": [
+      54.36,
+      -6.65
+     ],
+     "facade": "vers le croissant",
+     "regarde": "croissant"
+    },
+    {
+     "id": "etal_04",
+     "circle": [
+      47.81,
+      -1.52,
+      2.5
+     ],
+     "porte": [
+      47.0,
+      -3.89
+     ],
+     "facade": "vers le croissant",
+     "regarde": "croissant"
+    },
+    {
+     "id": "etal_05",
+     "circle": [
+      40.19,
+      0.88,
+      2.5
+     ],
+     "porte": [
+      39.5,
+      -1.52
+     ],
+     "facade": "vers le croissant",
+     "regarde": "croissant"
+    },
+    {
+     "id": "etal_06",
+     "circle": [
+      32.44,
+      2.86,
+      2.5
+     ],
+     "porte": [
+      31.88,
+      0.43
+     ],
+     "facade": "vers le croissant",
+     "regarde": "croissant"
+    },
+    {
+     "id": "etal_07",
+     "circle": [
+      24.59,
+      4.42,
+      2.5
+     ],
+     "porte": [
+      24.17,
+      1.96
+     ],
+     "facade": "vers le croissant",
+     "regarde": "croissant"
+    },
+    {
+     "id": "etal_13",
+     "circle": [
+      -23.19,
+      4.65,
+      2.5
+     ],
+     "porte": [
+      -22.8,
+      2.18
+     ],
+     "facade": "vers le croissant",
+     "regarde": "croissant"
+    },
+    {
+     "id": "etal_14",
+     "circle": [
+      -31.06,
+      3.17,
+      2.5
+     ],
+     "porte": [
+      -30.53,
+      0.73
+     ],
+     "facade": "vers le croissant",
+     "regarde": "croissant"
+    },
+    {
+     "id": "etal_15",
+     "circle": [
+      -38.82,
+      1.26,
+      2.5
+     ],
+     "porte": [
+      -38.16,
+      -1.15
+     ],
+     "facade": "vers le croissant",
+     "regarde": "croissant"
+    },
+    {
+     "id": "etal_16",
+     "circle": [
+      -46.48,
+      -1.07,
+      2.5
+     ],
+     "porte": [
+      -45.68,
+      -3.44
+     ],
+     "facade": "vers le croissant",
+     "regarde": "croissant"
+    },
+    {
+     "id": "etal_17",
+     "circle": [
+      -53.99,
+      -3.81,
+      2.5
+     ],
+     "porte": [
+      -53.07,
+      -6.14
+     ],
+     "facade": "vers le croissant",
+     "regarde": "croissant"
+    },
+    {
+     "id": "etal_18",
+     "circle": [
+      -61.34,
+      -6.96,
+      2.5
+     ],
+     "porte": [
+      -60.3,
+      -9.23
+     ],
+     "facade": "vers le croissant",
+     "regarde": "croissant"
+    },
+    {
+     "id": "etal_19",
+     "circle": [
+      -68.51,
+      -10.51,
+      2.5
+     ],
+     "porte": [
+      -67.34,
+      -12.72
+     ],
+     "facade": "vers le croissant",
+     "regarde": "croissant"
+    }
+   ]
   },
   "casino": {
    "categorie": "service",
@@ -1607,44 +1884,70 @@
    }
   },
   "rangee_grand_rue_ouest": {
-   "porte": [
-    -59,
-    76
-   ],
-   "facade": "ouest",
-   "regarde": "diagonale_so",
    "deplace": null,
-   "pourquoi": "« rangée de boutiques » d'après son nom, mais aucun vendeur identifié : sans catégorie tant que la question 4 n'est pas tranchée (pas de métier inventé)"
-  },
-  "ruelle_enchanteur": {
-   "porte": [
-    94,
-    52.5
-   ],
-   "facade": "ouest",
-   "regarde": "rue_des_jardins",
-   "deplace": null,
-   "pourquoi": "Ruelle (sud/Ruelle.java) : un passage pavé entre deux bâtiments, pas un bâtiment. Sans catégorie : le contrôleur refuse « decor » pour un kind batiment (noté pour T6)."
-  },
-  "ruelle_bazar": {
-   "porte": [
-    -80,
-    52.5
-   ],
-   "facade": "est",
-   "regarde": "rue_des_ruelles",
-   "deplace": null,
-   "pourquoi": "Ruelle (sud/Ruelle.java) : un passage pavé entre deux bâtiments, pas un bâtiment. Sans catégorie : le contrôleur refuse « decor » pour un kind batiment (noté pour T6). Désormais entre les deux groupes de maisons."
-  },
-  "ruelle_bijouterie": {
-   "porte": [
-    -100.5,
-    70
-   ],
-   "facade": "sud",
-   "regarde": "allee_puits_des_voeux",
-   "deplace": null,
-   "pourquoi": "Ruelle (sud/Ruelle.java) : un passage pavé entre deux bâtiments, pas un bâtiment. Sans catégorie : le contrôleur refuse « decor » pour un kind batiment (noté pour T6). La bijouterie est partie sur l'axe sud."
+   "pourquoi": "« rangée de boutiques » d'après son nom, mais aucun vendeur identifié : sans catégorie tant que la question 4 n'est pas tranchée (pas de métier inventé)",
+   "lots": [
+    {
+     "id": "b1",
+     "rect": [
+      -59,
+      62,
+      -46,
+      69
+     ],
+     "facade": "ouest",
+     "porte": [
+      -59,
+      65.5
+     ],
+     "regarde": "diagonale_so"
+    },
+    {
+     "id": "b2",
+     "rect": [
+      -59,
+      69,
+      -46,
+      76
+     ],
+     "facade": "ouest",
+     "porte": [
+      -59,
+      72.5
+     ],
+     "regarde": "diagonale_so"
+    },
+    {
+     "id": "b3",
+     "rect": [
+      -59,
+      76,
+      -46,
+      83
+     ],
+     "facade": "ouest",
+     "porte": [
+      -59,
+      79.5
+     ],
+     "regarde": "diagonale_so"
+    },
+    {
+     "id": "b4",
+     "rect": [
+      -59,
+      83,
+      -46,
+      90
+     ],
+     "facade": "ouest",
+     "porte": [
+      -59,
+      86.5
+     ],
+     "regarde": "diagonale_so"
+    }
+   ]
   },
   "puits_de_la_grand_rue": {
    "categorie": "decor",
@@ -1791,7 +2094,39 @@
     ],
     "y": 78
    },
-   "pourquoi": "quitte la porte sud (recouvrement avec la barbacane) pour l'ancienne place de la forge"
+   "pourquoi": "quitte la porte sud (recouvrement avec la barbacane) pour l'ancienne place de la forge",
+   "lots": [
+    {
+     "id": "m1",
+     "rect": [
+      -98,
+      59,
+      -86,
+      73
+     ],
+     "facade": "sud",
+     "porte": [
+      -92,
+      73
+     ],
+     "regarde": "allee_puits_des_voeux"
+    },
+    {
+     "id": "m2",
+     "rect": [
+      -86,
+      59,
+      -74,
+      73
+     ],
+     "facade": "sud",
+     "porte": [
+      -80,
+      73
+     ],
+     "regarde": "allee_puits_des_voeux"
+    }
+   ]
   },
   "maisons_a_colombages_sud_est": {
    "categorie": "maison",
@@ -1816,12 +2151,91 @@
     ],
     "y": 80
    },
-   "pourquoi": "quitte l'axe sud pour l'ancienne place du bazar"
+   "pourquoi": "quitte l'axe sud pour l'ancienne place du bazar",
+   "lots": [
+    {
+     "id": "m1",
+     "rect": [
+      -105,
+      36,
+      -93,
+      50
+     ],
+     "facade": "sud",
+     "porte": [
+      -99,
+      50
+     ],
+     "regarde": "ruelle_bazar"
+    },
+    {
+     "id": "m2",
+     "rect": [
+      -93,
+      36,
+      -81,
+      50
+     ],
+     "facade": "sud",
+     "porte": [
+      -87,
+      50
+     ],
+     "regarde": "ruelle_bazar"
+    }
+   ]
   },
   "maisons_a_colombages_ouest": {
    "categorie": "maison",
    "deplace": null,
-   "pourquoi": "reste en place, desservie par l'allée du puits des vœux"
+   "pourquoi": "reste en place ; deux venelles neuves le traversent (comme les ruelles que QuartierMaisons trace déjà entre ses rangées) pour que chaque maison ait sa porte sur un chemin",
+   "lots": [
+    {
+     "id": "m1",
+     "rect": [
+      -111,
+      77,
+      -98,
+      89
+     ],
+     "facade": "est",
+     "porte": [
+      -98,
+      83
+     ],
+     "regarde": "venelle_des_colombages"
+    },
+    {
+     "id": "m2",
+     "rect": [
+      -124,
+      77,
+      -111,
+      89
+     ],
+     "facade": "sud",
+     "porte": [
+      -117.5,
+      89
+     ],
+     "regarde": "boucle_des_colombages"
+    },
+    {
+     "id": "m3",
+     "rect": [
+      -133,
+      91,
+      -123,
+      103
+     ],
+     "facade": "nord",
+     "porte": [
+      -128,
+      91
+     ],
+     "regarde": "boucle_des_colombages"
+    }
+   ]
   },
   "forge": {
    "categorie": "boutique",

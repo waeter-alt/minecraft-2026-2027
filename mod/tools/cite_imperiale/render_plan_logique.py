@@ -26,6 +26,8 @@ FULL = (-285, -320, 285, 215)
 # Le centre monte jusqu'à l'église, au tableau des groupes et à la parcelle de l'hôtel de ville (questions 12, 13, 15).
 CENTRE = (-128, -108, 128, 148)
 # La zone palais de la question 7 : bras, ponts sur le Canal du palais, Bassin haut, avenue, terrasse.
+# L'îlot résidentiel sud-ouest : maisons ouest, SO et SE, rangée, ruelles et venelles.
+LOTS = (-140, 26, -40, 112)
 PALAIS = (-70, -262, 70, -96)
 
 # Une couleur par sens, sans deux teintes voisines : les chemins en blanc cerné (rang 2 cerné foncé, rang 3 fin),
@@ -284,10 +286,13 @@ def render_map(m, sources, v, avant=False, variante="rigole", labels=None, decor
 
     # Décor d'abord, bâtiments ensuite : le parvis de l'église recouvrait le tableau des groupes.
     for i, e in sorted(m.elements.items(), key=lambda t: m.categories.get(t[0], "decor") != "decor"):
-        if e.kind in FOND_KINDS or e.id in m.traversables:
+        if e.kind in FOND_KINDS or e.id in m.traversables or i in m.place_refs:
             continue
         cat = m.categories.get(i, "decor")
         col = CAT["palais"] if i == "palais_imperial" else CAT.get(cat, CAT["batiment"])
+        if i in m.lots:  # un groupe loti n'est que son contour : ses venelles le traversent, ses lots sont pleins
+            outline_shape(d, v, e.shape, col, 3)
+            continue
         fill_shape(d, v, e.shape, col, outline=(30, 30, 30))
 
     # Portes et façades.
@@ -371,6 +376,8 @@ def batiments_nommes(m, v, decor=()):
     for i, e in m.elements.items():
         if e.kind in FOND_KINDS or e.id in m.traversables:
             continue
+        if getattr(e, "parent", None) is not None or i in m.place_refs:
+            continue  # lots (repérés par leur parent) et ruelles (dessinées comme chemins)
         cat = m.categories.get(i, "decor")
         if cat == "decor" and i not in decor:
             continue
@@ -573,9 +580,19 @@ def main():
     out = compose(img, "Plan logique : la zone palais", sub_p, sources, None, None)
     out.save(OUT / "cite-plan-logique-palais.png")
 
+    # Chaque maison des groupes ouest, SO et SE, chaque boutique de la rangée : sa façade et sa porte (lots).
+    v = Vue(LOTS, 7.0)
+    img = render_map(m, sources, v, variante=defaut, labels="noms")
+    d = ImageDraw.Draw(img)
+    north(d, 40, 20)
+    scale_bar(d, v, 20, v.h - 40, 20)
+    sub_l = sub + ["Une flèche et un point par maison ou boutique (« lots ») ;", "ruelles et venelles dessinées comme chemins"]
+    out = compose(img, "Plan logique : îlot sud-ouest", sub_l, sources, None, None)
+    out.save(OUT / "cite-plan-logique-lots.png")
+
     render_avant(sources)
     for name in ("cite-plan-logique.png", "cite-plan-logique-centre.png", "cite-plan-logique-palais.png",
-                 "cite-plan-logique-avant.png"):
+                 "cite-plan-logique-lots.png", "cite-plan-logique-avant.png"):
         p = OUT / name
         with Image.open(p) as im:
             print(f"{p} : {im.width} x {im.height}")
