@@ -250,6 +250,7 @@ final class Toiture
                 final int z = az + k;
                 final boolean slopeX = a.alongX(x, z);
                 int lowest = Integer.MAX_VALUE;
+                int slopeLowest = Integer.MAX_VALUE;
                 for (final Direction d : Direction.Plane.HORIZONTAL)
                 {
                     final int ni = i + d.getStepX();
@@ -259,6 +260,13 @@ final class Toiture
                     // gable up in tiles, a block in front of its plaster. Without plaster, the tiles close it
                     final boolean downSlope = a.kind() == RoofKind.CROUPE || (d.getAxis() == Direction.Axis.X) == slopeX;
                     lowest = Math.min(lowest, !out ? (a.gableEnd(x, z) ? floor[ni][nk] : top[ni][nk]) : gable == null || downSlope ? base[i][k] - 1 : t);
+                    if (downSlope)
+                    {
+                        // This wing's own next course, even where a taller roof wins that column
+                        final int sx = x + d.getStepX();
+                        final int sz = z + d.getStepZ();
+                        slopeLowest = Math.min(slopeLowest, a.covers(sx, sz) ? a.height(sx, sz) : !out ? top[ni][nk] : base[i][k] - 1);
+                    }
                 }
                 final Aile b = under[i][k];
                 if (b != null)
@@ -282,7 +290,7 @@ final class Toiture
                     }
                     continue;
                 }
-                // The plane of a gable end is plaster up to the roof, laid below: no tile in it above the wing's eave
+                // The plane of a gable end is plaster up to the roof, laid below: no tile in it above the wing's eave but its riser
                 final boolean plane = gable != null && a.gableEnd(x, z);
                 // Under a dormer's front wall, down to the slope it stands on: that slope's own course is left out there
                 final int from = plane ? Math.min(base[i][k], lowestBase(ailes, x, z)) : base[i][k];
@@ -290,6 +298,16 @@ final class Toiture
                 {
                     c.set(x, y, z, m.full().get());
                     c.roofFill(x, y, z);
+                }
+                if (plane)
+                {
+                    // Its riser above the next course along the slope does show on a steep roof: in plaster it was a
+                    // square in the tiles
+                    for (int y = Math.max(a.yBase(), slopeLowest + 1); y < t; y++)
+                    {
+                        c.set(x, y, z, m.full().get());
+                        c.roofFill(x, y, z);
+                    }
                 }
                 final Direction up = a.climb(x, z);
                 if (up != null)

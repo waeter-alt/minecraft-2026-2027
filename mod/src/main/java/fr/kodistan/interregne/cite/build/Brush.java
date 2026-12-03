@@ -442,16 +442,15 @@ public final class Brush
                 }
                 final int x = ax + i;
                 final int z = az + k;
-                // The plane of a gable end is plaster up to the roof, laid below: no tile in it
+                // The plane of a gable end is plaster up to the roof, laid below, but keeps its riser: on a steep roof
+                // that riser shows on the slope, and in plaster it was a square in the tiles. Its lower neighbour is
+                // the next course along the slope, never the eave, so the gable stays plaster under it
                 final boolean plane = gables && gableEnd(kind, i, k, nx, nz, over);
-                if (!plane)
+                // Fill down to the lower neighbour so a steep roof shows no hole
+                for (int y = Math.max(yBase, lowest + 1); y < t; y++)
                 {
-                    // Fill down to the lower neighbour so a steep roof shows no hole
-                    for (int y = Math.max(yBase, lowest + 1); y < t; y++)
-                    {
-                        c.set(x, y, z, m.full().get());
-                        c.roofFill(x, y, z);
-                    }
+                    c.set(x, y, z, m.full().get());
+                    c.roofFill(x, y, z);
                 }
                 final Direction up = climb(kind, i, k, nx, nz);
                 if (up != null)

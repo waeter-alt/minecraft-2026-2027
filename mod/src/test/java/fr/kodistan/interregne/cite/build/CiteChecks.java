@@ -80,7 +80,8 @@ public final class CiteChecks
      * <li>no roof block stands more than {@link #MAX_OVERHANG} blocks out from a wall or a floor under it;</li>
      * <li>no rive, the edge of a slope with no roof or a lower roof beside it, shows more than {@link #MAX_RIVE} full blocks
      * of roof under its stair (a gable walled up in tiles, a wing standing out of a lower slope in steps);</li>
-     * <li>at a gable end, the wall goes up to just under the roof: no gap between them, no wall through the roof.</li>
+     * <li>at a gable end, the wall goes up to just under the roof: no gap between them, no wall through the roof;</li>
+     * <li>on a steep slope, the riser between two courses is roof, the gable's plane included.</li>
      * </ul>
      */
     public static List<String> roofsClosed(final MemoryCanvas c)
@@ -130,6 +131,7 @@ public final class CiteChecks
 
         int rives = 0;
         int gables = 0;
+        int risers = 0;
         for (final long p : c.roofBlocks())
         {
             final int x = BlockPos.getX(p);
@@ -141,6 +143,35 @@ public final class CiteChecks
                 continue;
             }
             final Direction f = s.getValue(StairBlock.FACING);
+            // On a steep slope the riser above the course below shows its face: a wall block there, where the rows
+            // beside have their tiles, is a square of plaster in the roof. Air is an eave over a lower roof, not a riser
+            for (int y = t - 1; y >= t - 4; y--)
+            {
+                if (!sameSlope(c, x - f.getStepX(), y, z - f.getStepZ(), f))
+                {
+                    continue;
+                }
+                for (int r = y + 1; r < t; r++)
+                {
+                    final BlockState riser = c.get(x, r, z);
+                    if (riser.isAir() || c.isRoof(x, r, z) || underside(riser))
+                    {
+                        continue;
+                    }
+                    boolean square = false;
+                    for (final Direction side : new Direction[] {f.getClockWise(), f.getCounterClockWise()})
+                    {
+                        final int bx = x + side.getStepX();
+                        final int bz = z + side.getStepZ();
+                        square |= c.isRoofFill(bx, r, bz) && c.get(bx, r, bz).getBlock() != riser.getBlock();
+                    }
+                    if (square && risers++ < 3)
+                    {
+                        problems.add("riser at " + x + " " + r + " " + z + " is " + riser.getBlock() + ", not roof");
+                    }
+                }
+                break;
+            }
             for (final Direction side : new Direction[] {f.getClockWise(), f.getCounterClockWise()})
             {
                 final long beside = column(x + side.getStepX(), z + side.getStepZ());
@@ -182,6 +213,10 @@ public final class CiteChecks
         if (gables > 3)
         {
             problems.add("… " + gables + " gables not closed in all");
+        }
+        if (risers > 3)
+        {
+            problems.add("… " + risers + " risers not roof in all");
         }
         return problems;
     }
