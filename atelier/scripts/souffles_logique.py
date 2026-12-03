@@ -163,8 +163,10 @@ def fonctions(infos, places, bornes, version, txt, pos):
         *[f"setblock {txt(c)} {barreaux}" for c in grille], *[roue(r, "false") for r in roues],
         *[soufflet(s, "false") for s in infos["soufflets"]], *[tuyau(s, "false") for s in infos["tuyaux"]],
         "function atelier:souffles_corniche_off", "function atelier:souffles_grand_off", "function atelier:souffles_petit_off",
-        "kill @e[type=minecraft:drowned,tag=souffles_noye]", "tag @a remove souffles_ici", *etage1["reset"], *etage2["reset"], *etage3["reset"],
-        *aile_a["reset"], *aile_b["reset"])
+        "kill @e[type=minecraft:drowned,tag=souffles_noye]", "tag @a remove souffles_ici",
+        # les cles repartent (une cle gardee ouvre sa porte toute seule) et l'equipement de depart sera redonne a l'arrivee
+        "clear @a donjon:cle_etain", "clear @a donjon:cle_nid", "tag @a remove souffles_kit_v1",
+        *etage1["reset"], *etage2["reset"], *etage3["reset"], *aile_a["reset"], *aile_b["reset"])
     # -------------------------------------------------------------------------------------------- les courants (endormis dans cette version)
     for groupe in ("grand", "petit"):
         liste = [c for c in infos["courants"] if c["groupe"] == groupe]

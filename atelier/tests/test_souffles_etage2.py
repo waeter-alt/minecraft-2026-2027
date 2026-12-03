@@ -90,6 +90,11 @@ class TestCiterne(unittest.TestCase):
             for y in range(e2.EAU[0], e2.VOUTE):
                 self.assertIn(nom((e2.MUR_CHEMINEE, y, z)), ("minecraft:water", "minecraft:air", "minecraft:light"), (y, z))
 
+    def test_la_cheminee_est_fermee_a_l_est_au_dessus_de_la_voute(self):
+        for z in range(e2.CHEMINEE[2], e2.CHEMINEE[3] + 1):
+            for y in range(e2.VOUTE, e2.HAUT_CHEMINEE + 1):
+                self.assertFalse(vide((e2.MUR_CHEMINEE, y, z)), (y, z))
+
     def test_la_corniche_est_11_blocs_au_dessus_de_l_eau_et_l_ancrage_a_3_5_de_haut_et_du_bord(self):
         surface_eau = e2.EAU[1] + 1
         self.assertEqual(e2.CORNICHE + 1 - surface_eau, 11)
@@ -179,6 +184,17 @@ class TestGalerieEtCarillon(unittest.TestCase):
                     self.assertTrue(vide((x, y, z)), (x, y, z))
         self.assertFalse([c for c in vu if c[1] <= 50 and c[2] >= 51 and c[2] <= 54][:5])         # sans tomber de la galerie
 
+    def test_un_mur_borde_la_galerie_au_nord_la_ou_elle_domine_le_toit_avec_des_jours_pour_voir(self):
+        z = e2.CITERNE[3]
+        jours = 0
+        for x in range(e2.MUR_CHEMINEE, -52):
+            marche = max(y for y in range(40, 70) if nom((x, y, z + 1)) == "minecraft:smooth_quartz_slab")
+            # quatre blocs a partir de la marche : un saut en biais depuis une marche plus haute ne passe pas par-dessus
+            for y in range(e2.VOUTE + 2, marche + 5):
+                self.assertFalse(vide((x, y, z)), (x, y, z))
+            jours += nom((x, marche + 2, z)) == "donjon:garde_corps"
+        self.assertGreaterEqual(jours, 8)
+
     def test_le_carillon_fait_40_sur_27_avec_quatre_piliers_de_6_un_bouton_et_un_ancrage_chacun(self):
         x0, x1, z0, z1 = e2.CARILLON
         self.assertEqual((x1 - x0 - 1, z1 - z0 - 1), (40, 27))
@@ -256,6 +272,18 @@ class TestParcoursDeLEtage2(unittest.TestCase):
         for p in INFOS["etage2"]["carillon"]["boutons"]:
             self.assertTrue(pres(self.tout, p, MARGE_MAIN), p)
         self.assertTrue(pres(self.tout, e2.NICHE, MARGE_MAIN))
+
+    def test_on_ne_monte_jamais_sur_le_toit_de_la_citerne(self):
+        def sur_le_toit(vu):
+            return sorted(c for c in vu if e2.MUR_CHEMINEE <= c[0] <= e2.CITERNE[1] and e2.CITERNE[2] <= c[2] < e2.CITERNE[3]
+                          and c[1] >= e2.VOUTE + 2)
+        a_pied = verif.atteindre(BLOCS, INFOS, grappin=False, cape=False, depart=(-72, 64, 43), evenements=False)
+        self.assertEqual(sur_le_toit(a_pied)[:5], [])
+        # tout le parcours jusqu'au Carillon : sans la porte du Nid, car de l'Aire on peut encore se laisser tomber sur ce toit
+        jusqu_au_carillon = verif.atteindre(BLOCS, INFOS, evenements=["la grille de la galerie", "la grille de l'escalier", "la grille de l'anneau",
+                                                                      "la porte d'etain", "le bond de la cape"])
+        self.assertIn(self._perche("carillon"), jusqu_au_carillon)
+        self.assertEqual(sur_le_toit(jusqu_au_carillon)[:5], [])
 
     def test_sans_la_cape_on_ne_passe_ni_le_courant_ni_les_roues(self):
         self.assertFalse([c for c in self.sans_cape if c[1] >= 36][:5])
@@ -381,6 +409,11 @@ class TestLogiqueEtage2(unittest.TestCase):
             self.assertEqual(corps[debut:debut + 4], sequence)          # les deux moities retirees d'abord : sinon le jeu refuse de les poser
         self.assertIn("scoreboard players set #etain souffles 1", ouvre)
         self.assertIn("scoreboard players set #etain souffles 0", reset)
+
+    def test_la_remise_a_zero_reprend_les_cles_et_redonne_l_equipement_de_depart(self):
+        reset = lignes("souffles_reset")                   # sinon les portes s'ouvrent toutes seules a la partie suivante
+        for ligne in ("clear @a donjon:cle_etain", "clear @a donjon:cle_nid", "tag @a remove souffles_kit_v1"):
+            self.assertIn(ligne, reset)
 
     def test_la_citerne_une_fois_trois_noyes_et_la_cinematique(self):
         corps = lignes("souffles_citerne_atteinte")

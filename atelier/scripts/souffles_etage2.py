@@ -176,8 +176,9 @@ def _citerne(b):
     x0, x1, z0, z1 = CITERNE
     cx0, cx1, cz0, cz1 = CHEMINEE
     for x in range(x0, x1 + 1):
-        haut = HAUT_CHEMINEE if x < MUR_CHEMINEE else VOUTE + 1
         for z in range(z0, z1 + 1):
+            # la paroi est de la cheminee monte aussi haut que les trois autres : sinon on passe de la sur le toit de la voute
+            haut = HAUT_CHEMINEE if x < MUR_CHEMINEE or (x == MUR_CHEMINEE and cz0 <= z <= cz1) else VOUTE + 1
             mur = x in (x0, x1) or z in (z0, z1)
             for y in range(FOND, haut + 1):
                 if _est_vide(x, y, z):
@@ -256,6 +257,12 @@ def _galerie(b):
                 b[(x, y - dy, z)] = S("donjon:pierre_blonde") if dy < 3 else S("stone")
         if x < GALERIE_X0 + GALERIE_COLONNES - 1:                                       # un garde-corps au sud, sauf devant la porte du Carillon
             b[(x, y + 1, z1 + 1)] = S("donjon:garde_corps", north=False, south=False, east=True, west=True, waterlogged=False)
+        if x >= MUR_CHEMINEE:
+            # au nord, le toit de la Citerne : un vrai mur (un garde-corps d'un bloc se saute), avec des jours a hauteur d'yeux
+            for dy in range(VOUTE + 2 - y, 5):
+                jour = dy == 2 and x % 3
+                b[(x, y + dy, z0 - 1)] = (S("donjon:garde_corps", north=False, south=False, east=True, west=True, waterlogged=False)
+                                          if jour else _mur(x, z0 - 1))
         if x % 5 == 0:
             _lumiere(b, (x, y + 3, z0 + 1))
     xf = GALERIE_X0 + GALERIE_COLONNES - 1

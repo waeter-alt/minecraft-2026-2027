@@ -368,6 +368,14 @@ sur les mêmes boîtes) dans le même tick ; aucune source ne reste à côté d'
 Contrôle sur une copie du monde de Luca : `ident.py` (0 case d'eau hors plan) après une pose à froid. À refaire à chaque changement de
 l'emprise (`BORNES`), pour l'aile C.
 
+**Le toit de la Citerne (retour de Luca, 3/12) : on ne doit pas y monter.** Deux accès fermés : la paroi est de la cheminée, restée à la
+hauteur de la voûte (elle monte désormais jusqu'à `HAUT_CHEMINEE`), et le bord nord de la galerie (un mur de quatre blocs à partir de la
+marche, avec des jours à hauteur d'yeux). Un garde-corps ne suffit pas : c'est un bloc de barreaux, haut d'un bloc, qu'on saute. Reste
+possible : se laisser tomber de l'Aire (bord ouest) sur ce toit, ou y planer à la paravoile ; on redescend par le bas de la galerie.
+
+**La remise à zéro** reprend aussi les clés d'étain et du Nid et redonne l'équipement de départ. Elle ne vide pas les emplacements
+d'accessoires (paravoile au dos, cape).
+
 ## Pour l'agent qui construit
 
 `atelier/scripts/donjon_souffles.py` et `souffles_*.py`, `verif_souffles.py`, tests `atelier/tests/test_souffles.py`, sources
