@@ -1506,6 +1506,16 @@
    ]
   },
   {
+   "id": "parvis_rangee_grand_rue_ouest",
+   "rect": [
+    -60,
+    62,
+    -59,
+    90
+   ],
+   "pourquoi": "la bande devant les quatre boutiques de la rangée, entre leurs portes et la diagonale SO : sans elle, un lampadaire tombait devant une porte"
+  },
+  {
    "id": "parvis_eglise_est",
    "rect": [
     -46,
@@ -1862,7 +1872,7 @@
      88,
      10
     ],
-    "y": 76
+    "y": 74
    }
   },
   "atelier_d_armes": {
@@ -1880,7 +1890,7 @@
      96,
      115
     ],
-    "y": 76
+    "y": 73
    }
   },
   "rangee_grand_rue_ouest": {
@@ -2252,7 +2262,7 @@
      -7,
      76
     ],
-    "y": 78
+    "y": 75
    }
   },
   "apothicaire": {
@@ -2270,7 +2280,7 @@
      -7,
      96
     ],
-    "y": 77
+    "y": 74
    }
   },
   "ecuries": {
@@ -2324,7 +2334,7 @@
      24,
      98
     ],
-    "y": 77
+    "y": 74
    }
   },
   "bazar": {
@@ -2344,6 +2354,18 @@
     ],
     "y": 74
    }
+  },
+  "ruelle_bijouterie": {
+   "deplace": {
+    "rect": [
+     -103,
+     55,
+     -98,
+     75
+    ],
+    "y": 78
+   },
+   "pourquoi": "prolongée de 5 blocs au sud, jusqu'à l'allée du puits des vœux (plan logique §1.6) : la ruelle traverse l'îlot au lieu de finir dans l'herbe"
   },
   "quartier_residentiel_ouest_tes_huttes_terrasse_y86": {
    "porte": [

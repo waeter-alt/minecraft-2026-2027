@@ -1035,7 +1035,7 @@
    "ref": 9,
    "name": "Hôtel des Ventes",
    "kind": "batiment",
-   "y": 79,
+   "y": 78,
    "rect": [
     28,
     12,
@@ -1059,7 +1059,7 @@
    "ref": 24,
    "name": "Casino",
    "kind": "batiment",
-   "y": 79,
+   "y": 78,
    "rect": [
     -63,
     12,
@@ -1071,7 +1071,7 @@
    "ref": 20,
    "name": "Enchanteur",
    "kind": "batiment",
-   "y": 80,
+   "y": 78,
    "rect": [
     94,
     32,
@@ -1261,6 +1261,7 @@
    "name": "Maisons à colombages (sud-est)",
    "kind": "maisons",
    "y": 74,
+   "entree": "sud",
    "groupe": "Maisons à colombages",
    "poly": [
     [

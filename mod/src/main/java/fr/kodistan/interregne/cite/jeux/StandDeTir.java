@@ -10,6 +10,7 @@ import fr.kodistan.interregne.cite.build.Mat;
 import fr.kodistan.interregne.cite.build.Palette;
 import fr.kodistan.interregne.cite.build.Palettes;
 import fr.kodistan.interregne.cite.build.Site;
+import fr.kodistan.interregne.cite.sud.Portail;
 import fr.kodistan.interregne.cite.build.Spots;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Blocks;
@@ -63,7 +64,12 @@ public final class StandDeTir implements CiteStructure
         else
         {
             // The lane runs along the plot's z: the same stand in a lot turned so that its +x is the plot's north
-            draw(site.lot(0, 0, site.width(), site.depth(), Direction.EAST, site.seed(), "stand"));
+            final Site lot = site.lot(0, 0, site.width(), site.depth(), Direction.EAST, site.seed(), "stand");
+            draw(lot);
+            if (Portail.declared(site))
+            {
+                porch(lot);
+            }
         }
     }
 
@@ -96,6 +102,30 @@ public final class StandDeTir implements CiteStructure
         Spots.figurant(s, 22, g + 2, 3, Direction.EAST, "passante", "gradins-2");
         Spots.figurant(s, 12, g + 1, 6, Direction.EAST, "ouvrier", "attente");
         s.animal(4, g + 2, Z0 + 1, "minecraft:text_display", ArcheryBoard.MARKER);
+    }
+
+    /**
+     * The door the logical plan declares on the plot's edge (the street end, x = 0, the lodge's west wall standing a block
+     * back): a porch in front of the west door, a door between two posts under the little roof.
+     */
+    private static void porch(final Site s)
+    {
+        final Canvas c = s.canvas();
+        final int g = s.y();
+        final Palette p = Palettes.COLOMBAGES.withDoor(Palettes.PORTE_SOMBRE);
+        // The lodge's west door becomes the porch's open doorway: the porch door is the way in
+        c.clear(X0, g + 1, ANCHOR_Z, X0, g + 2, ANCHOR_Z);
+        c.set(0, g, ANCHOR_Z, Palettes.PAVE.get());
+        c.clear(0, g + 1, ANCHOR_Z, 0, g + 2, ANCHOR_Z);
+        Brush.door(c, 0, g + 1, ANCHOR_Z, Direction.WEST, p.door(), false);
+        for (final int z : new int[] {ANCHOR_Z - 1, ANCHOR_Z + 1})
+        {
+            for (int y = g + 1; y <= g + 3; y++)
+            {
+                c.set(0, y, z, p.timber().axis(Direction.Axis.Y));
+            }
+        }
+        c.set(0, g + 3, ANCHOR_Z, p.timber().axis(Direction.Axis.Z));
     }
 
     /** Level ground under everything, with grass, a gravel lane and flowers; the earth is made up to the pad. */

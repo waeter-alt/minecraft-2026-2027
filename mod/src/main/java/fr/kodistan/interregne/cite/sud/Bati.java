@@ -22,6 +22,13 @@ import net.minecraft.world.level.block.state.properties.SlabType;
  */
 final class Bati
 {
+    /** The building's own door column when it is within a block of the declared one (the gate lines up with it), else the declared one. */
+    static int near(final int own, final int declared)
+    {
+        return Math.abs(own - declared) <= 1 ? own : declared;
+    }
+
+
     // Kit blocks the buildings share, each with the vanilla block it stands in for until the kit is registered
     static final Mat PAVE_A     = Palettes.PAVE;
     static final Mat PAVE_B     = Mat.kit("pave_cite_b", Blocks.STONE_BRICKS);

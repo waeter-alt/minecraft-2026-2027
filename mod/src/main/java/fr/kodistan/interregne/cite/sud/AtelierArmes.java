@@ -462,5 +462,14 @@ public final class AtelierArmes implements CiteStructure
         Bati.sign(c, 9, yg + 3, GATE, Direction.EAST, "banniere_imperiale", Blocks.RED_WALL_BANNER);
         Bati.sign(c, 13, yg + 3, GATE, Direction.WEST, "banniere_imperiale", Blocks.RED_WALL_BANNER);
         Bati.ramp(c, site, 9, 13, yg, seed);
+        if (Portail.declared(site))
+        {
+            // The logical plan declares the door here, on the plot's edge: wooden leaves across the gateway
+            for (int x = 9; x <= 13; x++)
+            {
+                c.set(x, yg, GATE, Bati.PAVE_A.get());
+                Brush.door(c, x, yg + 1, GATE, Direction.SOUTH, p.door(), x % 2 == 1);
+            }
+        }
     }
 }

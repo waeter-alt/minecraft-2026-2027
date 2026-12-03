@@ -108,6 +108,11 @@ public final class Ecuries implements CiteStructure
         forecourt(c, yg, seed);
         Bati.retain(c, site, yg, seed);
         Bati.ramp(c, site, 11, 14, yg, seed);
+        // The plot's gate on its edge, where the logical plan declares the door (the building stands back behind its yard)
+        if (Portail.declared(site))
+        {
+            Portail.gate(site, c, Bati.near(12, Portail.declaredX(site)), 2, yg, p.door(), p.timber().axis(Direction.Axis.Y), Bati.PAVE_A.get(), st(Blocks.SPRUCE_FENCE));
+        }
     }
 
     private static void grounds(final Canvas c, final int yg, final long seed)

@@ -145,6 +145,12 @@ public final class Apothicaire implements CiteStructure
         }
         c.set(C - 3, ceil + H + 3, C - 4, st(Blocks.CAMPFIRE).setValue(net.minecraft.world.level.block.CampfireBlock.LIT, true)
                                          .setValue(net.minecraft.world.level.block.CampfireBlock.SIGNAL_FIRE, false));
+
+        // The plot's gate on its edge, where the logical plan declares the door (the building stands back behind its yard)
+        if (Portail.declared(site))
+        {
+            Portail.gate(site, c, Bati.near(C, Portail.declaredX(site)), 1, yg, p.door(), st(Blocks.STONE_BRICKS), Bati.PAVE_A.get(), st(Blocks.SPRUCE_FENCE));
+        }
     }
 
     private static boolean isRib(final int x, final int z)

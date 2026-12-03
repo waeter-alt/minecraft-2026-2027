@@ -1,5 +1,6 @@
 package fr.kodistan.interregne.cite.place;
 
+import fr.kodistan.interregne.cite.CiteCirculation;
 import fr.kodistan.interregne.cite.CitePlan;
 import fr.kodistan.interregne.cite.CitePlan.Element;
 import fr.kodistan.interregne.cite.build.Brush;
@@ -15,6 +16,9 @@ import fr.kodistan.interregne.cite.decor.Trees;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+
+import java.util.Set;
+import java.util.TreeSet;
 
 /**
  * The market crescent: along its outer edge a row of stalls, each five blocks wide and five deep on a wooden floor,
@@ -59,6 +63,8 @@ public final class Marche implements CiteStructure
         final Canvas c = site.canvas();
         final long seed = site.seed();
         final double mid = (v[2] + v[3]) / 2;
+        // The stalls the logical plan declares (none declared: every stall clear of the fountain)
+        final Set<Integer> declared = declared(plan, v, mid);
         for (int x = -100; x <= 100; x++)
         {
             for (int z = -60; z <= 25; z++)
@@ -67,12 +73,17 @@ public final class Marche implements CiteStructure
                 final double dz = z + 0.5 - v[1];
                 final double d = Math.hypot(dx, dz);
                 // The fountain's square interrupts the row of stalls: its side opens onto the Grand-rue
-                if (!arc.shape().contains(x + 0.5, z + 0.5) || Math.hypot(x + 0.5, z + 0.5) < FOUNTAIN_CLEAR)
+                if (!arc.shape().contains(x + 0.5, z + 0.5) || declared == null && Math.hypot(x + 0.5, z + 0.5) < FOUNTAIN_CLEAR)
                 {
                     continue;
                 }
                 final double s = (Math.toDegrees(Math.atan2(dz, dx)) - v[4]) * Math.PI / 180 * mid;
                 final int k = (int) Math.floor(s / UNIT);
+                if (declared != null && !declared.contains(k))
+                {
+                    // No stall on this lot of the arc, nor anything in the gap after it: the square stays open there
+                    continue;
+                }
                 final double u = s - k * UNIT;
                 final int iv = (int) Math.floor(v[3] - d);
                 final int g = site.ground(x, z);
@@ -104,8 +115,8 @@ public final class Marche implements CiteStructure
             }
         }
         life(site, v, mid);
-        // One peddler in the middle stall, looking at the square
-        final int kMid = (int) (Math.toRadians((v[5] - v[4]) / 2) * mid / UNIT);
+        // One peddler in the middle stall (the declared stall nearest the middle), looking at the square
+        final int kMid = nearest(declared, (int) (Math.toRadians((v[5] - v[4]) / 2) * mid / UNIT));
         final double sMid = kMid * UNIT + FIRST + 2.5;
         final double ang = Math.toRadians(v[4]) + sMid / mid;
         final double rr = v[3] - 2.5;
@@ -113,6 +124,45 @@ public final class Marche implements CiteStructure
         final int pz = (int) Math.floor(v[1] + Math.sin(ang) * rr);
         site.vendor(px, site.ground(px, pz) + 1, pz, inward(Math.cos(ang), Math.sin(ang)), "colporteur");
         crowd(site, v, mid);
+    }
+
+    /**
+     * The stall numbers k (counted along the arc, as in {@link #build}) of the lots the logical plan declares for the arc,
+     * or null when it declares none. A lot's centre falls in the middle of its stall.
+     */
+    private static Set<Integer> declared(final CitePlan plan, final double[] v, final double mid)
+    {
+        if (plan.circulation == null || plan.circulation.lotsOf("etals_du_marche").isEmpty())
+        {
+            return null;
+        }
+        final Set<Integer> ks = new TreeSet<>();
+        for (final CiteCirculation.Lot lot : plan.circulation.lotsOf("etals_du_marche"))
+        {
+            final double[] b = lot.shape().bounds();
+            final double dx = (b[0] + b[2]) / 2 - v[0];
+            final double dz = (b[1] + b[3]) / 2 - v[1];
+            final double s = (Math.toDegrees(Math.atan2(dz, dx)) - v[4]) * Math.PI / 180 * mid;
+            ks.add((int) Math.floor(s / UNIT));
+        }
+        return ks;
+    }
+
+    private static int nearest(final Set<Integer> declared, final int k)
+    {
+        if (declared == null || declared.contains(k))
+        {
+            return k;
+        }
+        int best = k;
+        for (final int d : declared)
+        {
+            if (best == k || Math.abs(d - k) < Math.abs(best - k))
+            {
+                best = d;
+            }
+        }
+        return best;
     }
 
     /**

@@ -1,5 +1,7 @@
 package fr.kodistan.interregne.cite.sud;
 
+import fr.kodistan.interregne.cite.CiteCirculation;
+import fr.kodistan.interregne.cite.CitePlan;
 import fr.kodistan.interregne.cite.build.Brush;
 import fr.kodistan.interregne.cite.build.Brush.RoofKind;
 import fr.kodistan.interregne.cite.build.Brush.Timber;
@@ -50,6 +52,19 @@ public final class Rangee implements CiteStructure
         final Canvas c = site.canvas();
         final Random r = site.random();
 
+        final List<CiteCirculation.Lot> lots = lots(site);
+        if (!lots.isEmpty())
+        {
+            // The logical plan's shops: one per declared lot, its door in the middle of the lot's front, on the edge
+            int idx = 0;
+            for (final CiteCirculation.Lot lot : lots)
+            {
+                final int[] span = span(site, lot);
+                house(site, span[0], span[1], idx++, r.nextLong(), true);
+            }
+            return;
+        }
+
         int x = 0;
         int idx = 0;
         while (x < width)
@@ -65,7 +80,7 @@ public final class Rangee implements CiteStructure
             {
                 w = remaining <= 11 ? remaining : remaining - MIN_W;
             }
-            house(site, x, x + w - 1, idx, r.nextLong());
+            house(site, x, x + w - 1, idx, r.nextLong(), false);
             x += w;
             // A lane after every second house, when two more houses still fit behind it
             if (idx % 2 == 1 && width - x >= LANE + 2 * MIN_W)
@@ -85,7 +100,37 @@ public final class Rangee implements CiteStructure
         }
     }
 
-    private void house(final Site site, final int x0, final int x1, final int idx, final long houseSeed)
+    private static List<CiteCirculation.Lot> lots(final Site site)
+    {
+        final CitePlan plan = site.plan();
+        return plan == null || plan.circulation == null || site.element() == null ? List.of() : plan.circulation.lotsOf(site.element().id());
+    }
+
+    /** The columns x0, x1 of the row (its own frame) a declared lot covers along the street. */
+    private static int[] span(final Site site, final CiteCirculation.Lot lot)
+    {
+        int x0 = Integer.MAX_VALUE;
+        int x1 = Integer.MIN_VALUE;
+        for (int x = 0; x < site.width(); x++)
+        {
+            if (lot.shape().containsBlock(site.planX(x, site.depth() - 1), site.planZ(x, site.depth() - 1)))
+            {
+                x0 = Math.min(x0, x);
+                x1 = Math.max(x1, x);
+            }
+        }
+        if (x0 > x1)
+        {
+            throw new IllegalStateException("lot " + lot.id() + " is not on the front of " + site.key());
+        }
+        return new int[] {x0, x1};
+    }
+
+    /**
+     * One shop-house on the columns x0…x1. {@code onLot}: on a lot the logical plan declares, its door in the middle, at the
+     * street's level, and the lot's gate on the plot's edge in line with it.
+     */
+    private void house(final Site site, final int x0, final int x1, final int idx, final long houseSeed, final boolean onLot)
     {
         final Canvas c = site.canvas();
         final int depth = site.depth();
@@ -109,7 +154,8 @@ public final class Rangee implements CiteStructure
           .withTimber(r.nextFloat() < 0.75f ? Palettes.COLOMBAGE : Palettes.COLOMBAGE_BRUN).withDoor(idx % 2 == 0 ? Palettes.PORTE : Palettes.PORTE_SOMBRE);
         final Timber pattern = Timber.values()[(idx + r.nextInt(2)) % Timber.values().length];
         final long seed = site.seed() + idx * 977L;
-        final int yg = site.ground((x0 + x1) / 2, zf + 1);
+        // On a declared lot the door opens at the level of the street in front of the lot
+        final int yg = site.ground((x0 + x1) / 2, onLot ? depth : zf + 1);
 
         final int[] floorY = new int[storeys + 1];
         for (int i = 0; i <= storeys; i++)
@@ -162,14 +208,23 @@ public final class Rangee implements CiteStructure
         }
 
         // Shopfront: the door on one side, a wide window with a ledge on the other, a lantern, a sign
-        final int doorX = idx % 2 == 0 ? x0 + 1 : x1 - 1;
+        final int doorX = onLot ? (x0 + x1) / 2 : idx % 2 == 0 ? x0 + 1 : x1 - 1;
         Brush.door(c, doorX, yg + 1, zf, Direction.SOUTH, p.door(), idx % 2 == 0);
-        final int a = idx % 2 == 0 ? x0 + 3 : x0 + 1;
-        final int b = idx % 2 == 0 ? x1 - 1 : x1 - 3;
-        final int ww = Math.min(3, b - a + 1);
-        if (ww > 0)
+        if (onLot)
         {
-            Brush.window(c, a + (b - a + 1 - ww) / 2, yg + 2, zf, ww, 2, Direction.SOUTH, p, true, shop);
+            // A narrow window either side of the door in the middle
+            Brush.window(c, x0 + 1, yg + 2, zf, doorX - x0 - 1, 2, Direction.SOUTH, p, false, shop);
+            Brush.window(c, doorX + 1, yg + 2, zf, x1 - doorX - 1, 2, Direction.SOUTH, p, false, shop);
+        }
+        else
+        {
+            final int a = idx % 2 == 0 ? x0 + 3 : x0 + 1;
+            final int b = idx % 2 == 0 ? x1 - 1 : x1 - 3;
+            final int ww = Math.min(3, b - a + 1);
+            if (ww > 0)
+            {
+                Brush.window(c, a + (b - a + 1 - ww) / 2, yg + 2, zf, ww, 2, Direction.SOUTH, p, true, shop);
+            }
         }
         final int lampX = idx % 2 == 0 ? doorX + 1 : doorX - 1;
         Brush.wallLantern(c, lampX, yg + 3, zf, Direction.SOUTH, p);
@@ -217,7 +272,15 @@ public final class Rangee implements CiteStructure
         Brush.chimney(c, cx, cz, yTop + 1, Math.max(roofTop + 1, yTop + 3), p);
 
         interior(c, x0, x1, zb, f, floorY, storeys, shop, p, seed);
-        yard(site, x0, x1, zf, yg, idx, shop, seed);
+        if (onLot)
+        {
+            // The lot's gate on its edge, in line with the door: the stall would stand in the way, the yard keeps its pots
+            Portail.gate(site, c, doorX, 1, yg, p.door(), p.timber().axis(Direction.Axis.Y), Bati.PAVE_A.get(), st(Blocks.SPRUCE_FENCE));
+        }
+        else
+        {
+            yard(site, x0, x1, zf, yg, idx, shop, seed);
+        }
         backGarden(site, x0, x1, zb, seed);
     }
 

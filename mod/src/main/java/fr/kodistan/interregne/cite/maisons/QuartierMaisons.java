@@ -1,10 +1,14 @@
 package fr.kodistan.interregne.cite.maisons;
 
+import fr.kodistan.interregne.cite.CiteCirculation;
+import fr.kodistan.interregne.cite.CitePlan;
+import fr.kodistan.interregne.cite.CitePlan.Element;
 import fr.kodistan.interregne.cite.build.Brush;
 import fr.kodistan.interregne.cite.build.Canvas;
 import fr.kodistan.interregne.cite.build.CiteStructure;
 import fr.kodistan.interregne.cite.build.Palettes;
 import fr.kodistan.interregne.cite.build.Site;
+import com.google.gson.JsonPrimitive;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LanternBlock;
@@ -12,6 +16,7 @@ import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
+import java.util.List;
 import java.util.Random;
 
 /**
@@ -45,6 +50,28 @@ public final class QuartierMaisons implements CiteStructure
             {
                 role[x][z] = site.inside(x, z) && site.roadDistance(x, z) > 1 ? FREE : OUT;
             }
+        }
+
+        final List<CiteCirculation.Lot> lots = declaredLots(site);
+        if (!lots.isEmpty())
+        {
+            // The logical plan places each house: one per declared lot, its door on the declared side; the rest is garden
+            for (final CiteCirculation.Lot lot : lots)
+            {
+                for (int x = 0; x < width; x++)
+                {
+                    for (int z = 0; z < depth; z++)
+                    {
+                        if (lot.shape().containsBlock(site.planX(x, z), site.planZ(x, z)))
+                        {
+                            role[x][z] = LOT;
+                        }
+                    }
+                }
+                house.buildOnLot(lotSite(site, lot));
+            }
+            gardens(site, site.canvas(), role, r);
+            return;
         }
 
         int front = depth - 1;
@@ -105,6 +132,38 @@ public final class QuartierMaisons implements CiteStructure
         final Canvas c = site.canvas();
         lanes(site, c, role, r);
         gardens(site, c, role, r);
+    }
+
+    /** The lots the logical plan declares for this group of houses, none without a plan. */
+    static List<CiteCirculation.Lot> declaredLots(final Site site)
+    {
+        final CitePlan plan = site.plan();
+        final Element e = site.element();
+        if (plan == null || plan.circulation == null || e == null)
+        {
+            return List.of();
+        }
+        return plan.circulation.lotsOf(e.id());
+    }
+
+    /**
+     * A declared lot as a plot of its own, in plan coordinates, facing its declared side, on the ground of its group: the
+     * lot's rectangle is in plan coordinates, and its side is not the group's.
+     */
+    static Site lotSite(final Site group, final CiteCirculation.Lot lot)
+    {
+        final Element parent = group.element();
+        final Element plot = new Element(parent.id() + "." + lot.id(), parent.ref(), lot.id(), parent.kind(), parent.y(), lot.shape(), parent.structure(),
+          new JsonPrimitive(lot.facade()), lot.data());
+        // The group's frame turned back: plan column -> the group's local column, for its ground
+        final int ox = group.planX(0, 0);
+        final int oz = group.planZ(0, 0);
+        final int axx = group.planX(1, 0) - ox;
+        final int axz = group.planZ(1, 0) - oz;
+        final int azx = group.planX(0, 1) - ox;
+        final int azz = group.planZ(0, 1) - oz;
+        return Site.of(group.plan(), (x, z) -> group.ground(axx * (x - ox) + axz * (z - oz), azx * (x - ox) + azz * (z - oz)), plot, group.planCanvas(),
+          MaisonColombages.ID);
     }
 
     private static boolean fits(final byte[][] role, final int x0, final int z0, final int w, final int d)

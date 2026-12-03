@@ -9,6 +9,7 @@ import fr.kodistan.interregne.cite.build.Mat;
 import fr.kodistan.interregne.cite.build.Palette;
 import fr.kodistan.interregne.cite.build.Palettes;
 import fr.kodistan.interregne.cite.build.Site;
+import fr.kodistan.interregne.cite.sud.Portail;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LanternBlock;
@@ -47,12 +48,27 @@ public final class MaisonColombages implements CiteStructure
     @Override
     public void build(final Site site)
     {
+        build(site, false);
+    }
+
+    /**
+     * The same house on a lot the logical plan declares: its door in the middle of the front, at the level of the street in
+     * front of the lot, and the lot's gate on its edge in line with it (the door the plan declares), the yard behind a low
+     * fence.
+     */
+    public void buildOnLot(final Site site)
+    {
+        build(site, true);
+    }
+
+    private void build(final Site site, final boolean declared)
+    {
         if (site.width() > MAX_W || site.depth() > MAX_D)
         {
             // A plot bigger than a house: the biggest house, on the street, in the middle
             final int w = Math.min(MAX_W, site.width());
             final int d = Math.min(MAX_D, site.depth());
-            build(site.lot((site.width() - w) / 2, site.depth() - d, w, d, Direction.SOUTH, site.seed(), "maison"));
+            build(site.lot((site.width() - w) / 2, site.depth() - d, w, d, Direction.SOUTH, site.seed(), "maison"), declared);
             return;
         }
         final Random r = site.random();
@@ -79,8 +95,9 @@ public final class MaisonColombages implements CiteStructure
         final int x1 = width - 1 - OVER;
         final int zb = OVER + j;
         final int zf = depth - 1 - OVER - j - (balcony ? 1 : 0);
-        final int doorX = Math.max(x0 + 2, Math.min(x1 - 2, (x0 + x1) / 2 + r.nextInt(3) - 1));
-        final int yg = site.ground(doorX, depth - 1);
+        final int shift = r.nextInt(3) - 1;
+        final int doorX = declared ? (x0 + x1) / 2 : Math.max(x0 + 2, Math.min(x1 - 2, (x0 + x1) / 2 + shift));
+        final int yg = site.ground(doorX, declared ? depth : depth - 1);
 
         final int[] floorY = new int[storeys + 1];
         floorY[0] = yg;
@@ -204,6 +221,11 @@ public final class MaisonColombages implements CiteStructure
         gables(c, kind, x0, x1, zb - j, zf + j, yTop, p);
 
         interior(c, r, x0, x1, zb, zf, j, floorY, p);
+
+        if (declared)
+        {
+            Portail.gate(site, c, doorX, 1, yg, p.door(), p.timber().axis(Direction.Axis.Y), Palettes.PAVE.get(), Blocks.SPRUCE_FENCE.defaultBlockState());
+        }
 
         // Chimney through the roof, smoking
         final int cx = x0 + 1;

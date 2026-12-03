@@ -10,6 +10,7 @@ import fr.kodistan.interregne.cite.build.Mat;
 import fr.kodistan.interregne.cite.build.Palette;
 import fr.kodistan.interregne.cite.build.Palettes;
 import fr.kodistan.interregne.cite.build.Site;
+import fr.kodistan.interregne.cite.sud.Portail;
 import fr.kodistan.interregne.cite.build.Spots;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Blocks;
@@ -83,6 +84,11 @@ public final class CasinoImperial implements CiteStructure
         Spots.figurant(s, w - 5, g + 1, wz0 + 8, Direction.EAST, "bourgeois", "machines-e");
         Spots.figurant(s, cx - 4, g + 1, cz - 2, Direction.SOUTH, "garde_imperial", "porte-o");
         Spots.figurant(s, cx + 4, g + 1, cz - 2, Direction.SOUTH, "garde_imperial", "porte-e");
+        // The plot's gate on its edge, where the logical plan declares the door (the building stands back behind its yard)
+        if (Portail.declared(s))
+        {
+            Portail.gate(s, c, Portail.declaredX(s), 2, g, stone.door(), stone.trim().get(), Palettes.PAVE.get(), Blocks.STONE_BRICK_WALL.defaultBlockState());
+        }
     }
 
     // --- the ground and the forecourt -------------------------------------------------------------------------------

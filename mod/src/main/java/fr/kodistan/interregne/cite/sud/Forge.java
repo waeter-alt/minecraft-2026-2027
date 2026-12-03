@@ -123,6 +123,11 @@ public final class Forge implements CiteStructure
         interior(c, site, yg, f1, f2, f3, p, seed);
         Bati.ramp(c, site, 1, 8, yg, seed);
         Bati.ramp(c, site, 11, 17, yg, seed);
+        // The plot's gate on its edge, where the logical plan declares the door (the building stands back behind its yard)
+        if (Portail.declared(site))
+        {
+            Portail.gate(site, c, Portail.declaredX(site), 1, yg, p.door(), p.timber().axis(Direction.Axis.Y), Bati.PAVE_A.get(), st(Blocks.SPRUCE_FENCE));
+        }
     }
 
     /** Posts and a collar beam over the plaster of the street gable. */

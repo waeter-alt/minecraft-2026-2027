@@ -126,6 +126,11 @@ public final class TourDuMage implements CiteStructure
         windows(c, yg, f1, f2, f3, f4, p);
         entrance(c, site, p, yg, seed);
         outside(c, yg, f2, f3, seed);
+        // The plot's gate on its edge, where the logical plan declares the door (the building stands back behind its yard)
+        if (Portail.declared(site))
+        {
+            Portail.gate(site, c, CX - 1, 2, yg, p.door(), st(Blocks.STONE_BRICKS), Bati.PAVE_A.get(), st(Blocks.STONE_BRICK_WALL));
+        }
     }
 
     /** A round wall of ring radius r from y0 to y1: stone foot (stage A), plaster, ribs and beam rings. */

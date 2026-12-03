@@ -10,6 +10,7 @@ import fr.kodistan.interregne.cite.build.Mat;
 import fr.kodistan.interregne.cite.build.Palette;
 import fr.kodistan.interregne.cite.build.Palettes;
 import fr.kodistan.interregne.cite.build.Site;
+import fr.kodistan.interregne.cite.sud.Portail;
 import fr.kodistan.interregne.cite.build.Spots;
 import fr.kodistan.interregne.cite.centre.Toiture.Aile;
 import net.minecraft.core.Direction;
@@ -75,7 +76,9 @@ public final class HotelDesVentes implements CiteStructure
         final Aile front = new Aile(px0, zf, px1, zq, RoofKind.PIGNON_Z, floorY[2], 1, 2);
         main.add(front);
         final List<Aile> roofs = new ArrayList<>(main);
-        final int[] dormers = {mid - 10, mid + 10};
+        // A dormer kept three blocks from each gable, or its roof runs into the gable's rive on a narrower hall
+        final int spread = Math.min(10, x1 - mid - 3);
+        final int[] dormers = {mid - spread, mid + spread};
         final int dz = zf - 3;
         for (final int dx : dormers)
         {
@@ -122,6 +125,11 @@ public final class HotelDesVentes implements CiteStructure
         {
             Detail.arbre(c, 5, yg + 1, 2, 5, Blocks.OAK_LOG, Blocks.OAK_LEAVES);
             Detail.arbre(c, w - 6, yg + 1, 2, 5, Blocks.OAK_LOG, Blocks.OAK_LEAVES);
+        }
+        // The plot's gate on its edge, where the logical plan declares the door (the building stands back behind its yard)
+        if (Portail.declared(site))
+        {
+            Portail.gate(site, c, Portail.declaredX(site), 2, yg, p.door(), p.trim().get(), Palettes.PAVE.get(), Blocks.STONE_BRICK_WALL.defaultBlockState());
         }
     }
 

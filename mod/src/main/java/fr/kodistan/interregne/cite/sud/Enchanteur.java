@@ -57,9 +57,14 @@ public final class Enchanteur implements CiteStructure
     @Override
     public void build(final Site site)
     {
-        final Canvas c = site.canvas();
+        // Turned by the logical plan, the plot is 18 wide and 14 deep: the 14 x 18 house is centred on it and moved forward
+        // so that its door is on the plot's edge, where the plan declares it; its yard and back garden fall off the plot
+        final boolean declared = Portail.declared(site);
+        final int dx = declared ? (site.width() - 14) / 2 : 0;
+        final int dz = declared ? site.depth() - 1 - TZ1 : 0;
+        final Canvas c = dx == 0 && dz == 0 ? site.canvas() : new Decale(site.canvas(), dx, dz, site.width(), site.depth(), Integer.MAX_VALUE);
         final long seed = site.seed();
-        final int yg = site.ground(7, 17);
+        final int yg = site.ground(7 + dx, Math.min(17 + dz, site.depth() - 1));
         final int f1 = yg + 6;
         final int f2 = yg + 11;
         final Palette p = Palettes.PIERRE_NOBLE.withRoof(Palettes.ARDOISE).withDoor(Palettes.PORTE_SOMBRE);
@@ -124,9 +129,15 @@ public final class Enchanteur implements CiteStructure
                                          .setValue(net.minecraft.world.level.block.CampfireBlock.SIGNAL_FIRE, false));
 
         tower(c, site, yg, f1, f2, p, seed);
-        interior(c, site, yg, f1, f2, seed);
-        Bati.retain(c, site, yg, seed);
-        Bati.ramp(c, site, 5, 8, yg, seed);
+        if (dz < 0)
+        {
+            // The sign in front of the tower would hang over the street: it goes on the nave's front, beside the tower
+            Devanture.put(c, X0 + 1, yg + 5, ZF + 1, Direction.SOUTH, "enchanteur");
+        }
+        interior(c, site, yg, f1, f2, seed, dx, dz);
+        // The plot's own retaining wall and steps, in the plot's frame
+        Bati.retain(site.canvas(), site, yg, seed);
+        Bati.ramp(site.canvas(), site, 5 + dx, 8 + dx, yg, seed);
     }
 
     private static void garden(final Canvas c, final int yg, final long seed)
@@ -294,7 +305,7 @@ public final class Enchanteur implements CiteStructure
 
     // ---------------------------------------------------------------- Interior
 
-    private static void interior(final Canvas c, final Site site, final int yg, final int f1, final int f2, final long seed)
+    private static void interior(final Canvas c, final Site site, final int yg, final int f1, final int f2, final long seed, final int dx, final int dz)
     {
         final int y = yg + 1;
         // The counter and the shopkeeper, between the chapel and the arch of the tower
@@ -307,9 +318,9 @@ public final class Enchanteur implements CiteStructure
         c.set(9, y + 1, 8, Bati.candle(Blocks.PURPLE_CANDLE, 2));
         Bati.kit(c, 6, y + 1, 8, Direction.SOUTH, "livre_flottant", Blocks.CHISELED_BOOKSHELF);
         Bati.kit(c, 7, y + 1, 8, Direction.SOUTH, "livre_flottant", Blocks.CHISELED_BOOKSHELF);
-        site.vendor(6, y, 7, Direction.SOUTH, "enchanteur");
-        Spots.figurant(site, 6, y, 10, Direction.NORTH, "passante", "client-1");
-        site.animal(8, y + 2, 8, "minecraft:cat", "chat");
+        site.vendor(6 + dx, y, 7 + dz, Direction.SOUTH, "enchanteur");
+        Spots.figurant(site, 6 + dx, y, 10 + dz, Direction.NORTH, "passante", "client-1");
+        site.animal(8 + dx, y + 2, 8 + dz, "minecraft:cat", "chat");
         // The chapel: an enchanting table at (6, 4) in a ring of bookcases two cells away on two levels, open toward the shop
         chapel(c, 6, y, 4, X0 + 1, X1 - 1, ZB + 1);
         // Shelves along the west flank

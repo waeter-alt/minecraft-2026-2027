@@ -166,6 +166,11 @@ public final class Bijouterie implements CiteStructure
         interior(c, site, yg, f1, f2, seed);
         Bati.retain(c, site, yg, seed);
         Bati.ramp(c, site, 6, 8, yg, seed);
+        // The plot's gate on its edge, where the logical plan declares the door (the building stands back behind its yard)
+        if (Portail.declared(site))
+        {
+            Portail.gate(site, c, Bati.near(7, Portail.declaredX(site)), 1, yg, p.door(), st(Blocks.STONE_BRICKS), Bati.PAVE_A.get(), st(Blocks.STONE_BRICK_WALL));
+        }
     }
 
     /** A display window w wide from x, three high, with a gem set on a velvet plinth behind the pane. */
