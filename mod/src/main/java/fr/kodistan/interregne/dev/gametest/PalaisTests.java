@@ -14,6 +14,7 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -32,6 +33,14 @@ public final class PalaisTests
     /** The anchor of the mound, and its crown column (6 east, 6 south of it, as in the palace's frame: x 11, z 34). */
     private static final BlockPos ANCHOR = new BlockPos(1, 1, 1);
 
+    /**
+     * The mound is 14 × 14: in the 5 × 5 "empty" template it spilled into the neighbouring tests, which then left blocks where
+     * these tests look. "empty_large" (24 × 6 × 16) holds it whole, turned or not; turned to the west it grows toward -x, so
+     * its anchor stands at x 15.
+     */
+    private static final String ROOM = "empty_large";
+    private static final BlockPos TURNED_ANCHOR = new BlockPos(15, 1, 1);
+
     private PalaisTests()
     {
     }
@@ -49,7 +58,7 @@ public final class PalaisTests
         return top;
     }
 
-    @GameTest(template = "empty")
+    @GameTest(template = ROOM)
     public static void theMoundGrowsWithTheTreasury(final GameTestHelper helper)
     {
         final BlockPos anchor = helper.absolutePos(ANCHOR);
@@ -90,24 +99,30 @@ public final class PalaisTests
         helper.succeed();
     }
 
-    @GameTest(template = "empty")
+    @GameTest(template = ROOM)
     public static void theMoundTurnsWithThePalace(final GameTestHelper helper)
     {
-        final BlockPos anchor = helper.absolutePos(ANCHOR);
-        helper.setBlock(ANCHOR, RegionalBanks.HOARD.get().defaultBlockState());
+        final BlockPos anchor = helper.absolutePos(TURNED_ANCHOR);
+        helper.setBlock(TURNED_ANCHOR, RegionalBanks.HOARD.get().defaultBlockState());
         ImperialHoard.layOut(helper.getLevel(), anchor, Direction.WEST, 100_000);
-        // Turned to the west, the palace's south is the west: the crown is 6 blocks west and 6 north-ish of the anchor, not east
-        final BlockPos turned = ANCHOR.offset(-6, 0, 6);
-        final BlockPos unturned = ANCHOR.offset(6, 0, 6);
+        // Turned to the west, the palace's south is the west: the crown is 6 blocks west and 6 south of the anchor, not east
+        final BlockPos turned = TURNED_ANCHOR.offset(-6, 0, 6);
+        final BlockPos unturned = TURNED_ANCHOR.offset(6, 0, 6);
         if (height(helper, turned) != 3)
         {
             helper.fail("the crown should stand at the turned place, found height " + height(helper, turned));
             return;
         }
-        if (height(helper, unturned) != -1)
+        // Only the mound's own blocks count here: the tests of a batch run side by side, and a neighbour's stray block is not
+        // a mound left at the unturned place
+        for (int dy = 0; dy < 4; dy++)
         {
-            helper.fail("the mound also stands at the unturned place");
-            return;
+            final BlockState there = helper.getBlockState(unturned.above(dy));
+            if (there.is(Blocks.GOLD_BLOCK) || there.getBlock() instanceof VaultHoardBlock)
+            {
+                helper.fail("the mound also stands at the unturned place: " + there + " at dy " + dy);
+                return;
+            }
         }
         helper.succeed();
     }

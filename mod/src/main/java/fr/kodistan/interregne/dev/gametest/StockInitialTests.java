@@ -104,7 +104,9 @@ public final class StockInitialTests
         stock.seed(ServiceData.initialStock());
         final int lots = stock.lots().size();
         final ResaleStock.Lot first = stock.lots().getFirst();
-        for (int i = 0; i < first.count(); i++)
+        // count() goes down with each take: read it once, or only half the lot is bought
+        final int units = first.count();
+        for (int i = 0; i < units; i++)
         {
             stock.takeOne(first.id());
         }
@@ -123,9 +125,10 @@ public final class StockInitialTests
 
         final ResaleStock emptied = new ResaleStock();
         emptied.seed(ServiceData.initialStock());
-        for (final ResaleStock.Lot lot : emptied.lots())
+        for (final ResaleStock.Lot lot : List.copyOf(emptied.lots()))
         {
-            for (int i = 0; i < lot.count(); i++)
+            final int left = lot.count();
+            for (int i = 0; i < left; i++)
             {
                 emptied.takeOne(lot.id());
             }
