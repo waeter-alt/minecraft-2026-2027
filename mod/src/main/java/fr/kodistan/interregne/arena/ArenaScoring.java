@@ -10,8 +10,13 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.OwnableEntity;
+import net.minecraft.world.entity.player.Player;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
+import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent;
+import net.neoforged.neoforge.event.entity.living.LivingEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
@@ -34,17 +39,13 @@ import java.util.concurrent.ConcurrentHashMap;
 @EventBusSubscriber(modid = InterregneMod.MODID)
 public final class ArenaScoring
 {
-    /**
-     * Where the player looks last tick. Only the look counts as activity here: a position changes by knockback or by
-     * another player's body, which the player does not do (see {@link #activity}).
-     */
-    record Seen(float yaw, float pitch)
-    {
-    }
-
     private static final ArenaScore SCORE = new ArenaScore();
-    private static final Map<UUID, Seen> SEEN = new ConcurrentHashMap<>();
-    private static final float TURNED = 1.0f;
+    /** The hotbar slot each player held last tick. */
+    private static final Map<UUID, Integer> SLOT = new ConcurrentHashMap<>();
+    /** When each player last took damage: the knockback that follows makes the server see a jump the player did not do. */
+    private static final Map<UUID, Integer> HURT = new ConcurrentHashMap<>();
+    /** How long after a blow taken a jump seen by the server is still taken for knockback. */
+    static final int KNOCKBACK_TICKS = 20;
     private static boolean warnedShared;
 
     private ArenaScoring()
@@ -75,7 +76,8 @@ public final class ArenaScoring
     public static void reset()
     {
         SCORE.clear();
-        SEEN.clear();
+        SLOT.clear();
+        HURT.clear();
         warnedShared = false;
     }
 
@@ -85,27 +87,37 @@ public final class ArenaScoring
         SCORE.active(player.getUUID(), player.server.getTickCount());
     }
 
+    /** Activity of a living player in an arena session; a dead one (waiting to respawn) is never active. */
+    private static void act(final Player player)
+    {
+        if (player instanceof ServerPlayer server && ArenaCamps.hasSession(server) && !ArenaDeath.isDead(server))
+        {
+            active(server);
+        }
+    }
+
     /**
      * The client says the player used a key, a button or the mouse: activity even when the server sees no move, since a
      * detached camera (Shoulder Surfing) turns without turning the player.
      */
     public static void onClientActivity(final ArenaActivityPayload payload, final IPayloadContext context)
     {
-        if (context.player() instanceof ServerPlayer player && ArenaCamps.hasSession(player) && !ArenaDeath.isDead(player))
+        if (context.player() instanceof ServerPlayer player)
         {
-            active(player);
+            clientActivity(player);
         }
     }
 
-    /** The player was moved by the game (respawn): where they stand now is not activity. */
-    static void rebase(final ServerPlayer player)
+    /** What the activity packet does once it reached the server; public for the GameTests, whose fake players send none. */
+    public static void clientActivity(final ServerPlayer player)
     {
-        SEEN.put(player.getUUID(), seen(player));
+        act(player);
     }
 
-    private static Seen seen(final ServerPlayer player)
+    /** The player was handed a new life by the game (respawn): the slot they hold now is not their doing. */
+    static void rebase(final ServerPlayer player)
     {
-        return new Seen(player.getYRot(), player.getXRot());
+        SLOT.put(player.getUUID(), player.getInventory().selected);
     }
 
     /**
@@ -243,17 +255,18 @@ public final class ArenaScoring
     }
 
     /**
-     * Whether the player looked around since last tick. Walking and blows are reported by the client
-     * ({@link #onClientActivity}); a position change alone is not activity: knockback and the bodies of other players
-     * move a player without them doing anything.
+     * Whether the player picked another hotbar slot since last tick; the first slot seen in a session counts, so the idle
+     * clock starts at the entry.
      */
-    static boolean activity(@Nullable final Seen before, final Seen current)
+    static boolean slotChanged(@Nullable final Integer before, final int after)
     {
-        if (before == null)
-        {
-            return true;
-        }
-        return Math.abs(before.yaw() - current.yaw()) > TURNED || Math.abs(before.pitch() - current.pitch()) > TURNED;
+        return before == null || before != after;
+    }
+
+    /** Whether a jump the server saw is the player's: not within {@link #KNOCKBACK_TICKS} of a blow taken. */
+    static boolean jumpCounts(@Nullable final Integer lastHurt, final int now)
+    {
+        return lastHurt == null || now - lastHurt > KNOCKBACK_TICKS;
     }
 
     /** Out of the arena: the session in one line, then the score is forgotten. */
@@ -261,12 +274,17 @@ public final class ArenaScoring
     {
         final ArenaScore.Stats stats = SCORE.stats(player.getUUID());
         SCORE.forget(player.getUUID());
-        SEEN.remove(player.getUUID());
+        SLOT.remove(player.getUUID());
+        HURT.remove(player.getUUID());
         player.sendSystemMessage(Component.literal("Arène : " + stats.kills() + " kill(s), " + stats.deaths() + " mort(s), meilleure série "
           + stats.bestStreak() + ", " + stats.influence() + " Influence gagnée.").withStyle(ChatFormatting.LIGHT_PURPLE));
     }
 
-    /** Idle means neither moving nor looking around nor striking: the player in the arena who does any is active. */
+    /**
+     * Activity seen by the server itself, besides the client packet and the blows given: a hotbar slot changed. The look
+     * the server sees is not used: a detached camera (Shoulder Surfing) turns without turning the player, and a position
+     * change is moved by knockback or another player's body.
+     */
     @SubscribeEvent
     public static void onServerTick(final ServerTickEvent.Post event)
     {
@@ -277,13 +295,57 @@ public final class ArenaScoring
             {
                 continue;
             }
-            final Seen before = SEEN.get(player.getUUID());
-            final Seen current = seen(player);
-            SEEN.put(player.getUUID(), current);
-            if (activity(before, current))
+            final int slot = player.getInventory().selected;
+            if (slotChanged(SLOT.put(player.getUUID(), slot), slot))
             {
                 SCORE.active(player.getUUID(), now);
             }
         }
+    }
+
+    @SubscribeEvent
+    public static void onHurt(final LivingDamageEvent.Post event)
+    {
+        if (event.getEntity() instanceof ServerPlayer player && ArenaCamps.hasSession(player))
+        {
+            HURT.put(player.getUUID(), player.server.getTickCount());
+        }
+    }
+
+    /** The server makes a player jump when a move packet leaves the ground going up, knockback included: filtered. */
+    @SubscribeEvent
+    public static void onJump(final LivingEvent.LivingJumpEvent event)
+    {
+        if (event.getEntity() instanceof ServerPlayer player && jumpCounts(HURT.get(player.getUUID()), player.server.getTickCount()))
+        {
+            act(player);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onUseItem(final LivingEntityUseItemEvent.Start event)
+    {
+        if (event.getEntity() instanceof Player player)
+        {
+            act(player);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onRightClickItem(final PlayerInteractEvent.RightClickItem event)
+    {
+        act(event.getEntity());
+    }
+
+    @SubscribeEvent
+    public static void onRightClickBlock(final PlayerInteractEvent.RightClickBlock event)
+    {
+        act(event.getEntity());
+    }
+
+    @SubscribeEvent
+    public static void onLeftClickBlock(final PlayerInteractEvent.LeftClickBlock event)
+    {
+        act(event.getEntity());
     }
 }

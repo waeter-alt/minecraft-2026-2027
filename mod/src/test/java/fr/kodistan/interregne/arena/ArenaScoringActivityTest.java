@@ -10,24 +10,32 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** What counts as activity for the idle-victim guard, and which IP addresses can tell two accounts apart. */
+/** What the server counts as activity for the idle-victim guard, and which IP addresses can tell two accounts apart. */
 class ArenaScoringActivityTest
 {
-    private static final ArenaScoring.Seen HERE = new ArenaScoring.Seen(10, 0);
-
     @Test
-    void aMoveWithoutALookIsNotActivity()
+    void theServerSeenLookAloneIsNotActivity()
     {
-        // Knockback or another player's body moves a position; only the player's own input is activity (reported by the client)
-        assertFalse(ArenaScoring.activity(HERE, new ArenaScoring.Seen(10, 0)), "a still victim moved by a push");
+        // Shoulder Surfing turns the camera, not the player: the look the server sees is no longer a source of activity.
+        // Without a slot change, a jump, an item used, a blow given or the client packet, nothing makes a player active.
+        assertFalse(ArenaScoring.slotChanged(4, 4), "a player who only turns, same slot held");
     }
 
     @Test
-    void lookingAroundCountsEvenRightAfterAHit()
+    void aHotbarSlotChangeIsActivity()
     {
-        assertTrue(ArenaScoring.activity(HERE, new ArenaScoring.Seen(40, 0)));
-        assertTrue(ArenaScoring.activity(HERE, new ArenaScoring.Seen(10, 20)));
-        assertTrue(ArenaScoring.activity(null, HERE), "the first look of a player is activity");
+        assertTrue(ArenaScoring.slotChanged(4, 5));
+        assertTrue(ArenaScoring.slotChanged(null, 0), "the first slot seen in a session starts the idle clock");
+    }
+
+    @Test
+    void aJumpRightAfterABlowIsIgnored()
+    {
+        // The knockback lifts the victim off the ground: the server sees a jump that the player did not do
+        assertFalse(ArenaScoring.jumpCounts(100, 100));
+        assertFalse(ArenaScoring.jumpCounts(100, 100 + ArenaScoring.KNOCKBACK_TICKS));
+        assertTrue(ArenaScoring.jumpCounts(100, 101 + ArenaScoring.KNOCKBACK_TICKS));
+        assertTrue(ArenaScoring.jumpCounts(null, 5), "never hurt: every jump is the player's");
     }
 
     @Test
