@@ -3,6 +3,7 @@ package fr.kodistan.interregne.cite.rues;
 import fr.kodistan.interregne.cite.CiteCirculation;
 import fr.kodistan.interregne.cite.CiteCirculation.Path;
 import fr.kodistan.interregne.cite.CiteCirculation.Zone;
+import fr.kodistan.interregne.cite.CiteClearance;
 import fr.kodistan.interregne.cite.CitePlan;
 import fr.kodistan.interregne.cite.CitePlan.Element;
 import fr.kodistan.interregne.cite.CitePlan.Geo;
@@ -144,6 +145,11 @@ public final class Rues implements CiteStructure
                 canalAt[i] = canal;
             }
         }
+        final short[] terrainGround = ground.clone();
+        if (circ != null)
+        {
+            level(plan, terrain, circ, kind, ground);
+        }
         final Map<Line, int[]> levels = new IdentityHashMap<>();
         final Map<Line, Gutter> gutters = new IdentityHashMap<>();
         for (final Line canal : plan.canals)
@@ -163,6 +169,14 @@ public final class Rues implements CiteStructure
             {
                 final int i = index(x, z);
                 final int g = ground[i];
+                if (g > terrainGround[i] && kind[i] != NONE && kind[i] != CANAL)
+                {
+                    // A way the plan lifts over a step of the ground: stone under its paving
+                    for (int y = terrainGround[i]; y < g; y++)
+                    {
+                        c.set(x, y, z, Brush.noise(seed, x, y, z) < 0.2 ? Palettes.PIERRE_USEE.get() : Palettes.PIERRE.get());
+                    }
+                }
                 switch (kind[i])
                 {
                     case CANAL ->
@@ -208,7 +222,9 @@ public final class Rues implements CiteStructure
     }
 
     /**
-     * Where a paved neighbour is one block higher, a stair climbs toward it on this cell (the way up in two half steps).
+     * Where a paved neighbour is one block lower, this cell's paving becomes a stair that climbs away from it: the step is
+     * taken in two halves, and the way keeps the height of the ground (a stair laid on the lower cell lifted it by a block,
+     * a step of two to the next one down).
      */
     private static void ramp(final Canvas c, final byte[] kind, final short[] ground, final int x, final int z, final int g, final long seed)
     {
@@ -217,13 +233,179 @@ public final class Rues implements CiteStructure
             final int nx = x + d.getStepX();
             final int nz = z + d.getStepZ();
             final byte k = kindAt(kind, nx, nz);
-            if ((k == ROAD || k == PLACE || k == CLEARED) && ground[index(nx, nz)] == g + 1)
+            if ((k == ROAD || k == PLACE || k == CLEARED) && ground[index(nx, nz)] == g - 1)
             {
                 final BlockState stair = Brush.noise(seed, x, g, z) < 0.5 ? Blocks.STONE_BRICK_STAIRS.defaultBlockState() : Blocks.COBBLESTONE_STAIRS.defaultBlockState();
-                c.set(x, g + 1, z, stair.setValue(StairBlock.FACING, d));
+                c.set(x, g, z, stair.setValue(StairBlock.FACING, d.getOpposite()));
                 return;
             }
         }
+    }
+
+    /** Highest a way is lifted over the ground to meet its neighbours; a taller step is left for the plan to redraw. */
+    private static final int MAX_LIFT = 6;
+
+    /**
+     * Levels the ways of the logical plan: on a path's band, a drawn square, a forecourt or a bridge's deck, no two
+     * neighbouring cells (diagonals too) differ by more than a block. Only lifts, never digs: a cell under a higher
+     * neighbour is raised to one block below it, so a terrace edge or a dip between two levels becomes a run of single
+     * steps (the stairs of {@link #ramp}). The cells of other structures on the way count as they stand on the terrain,
+     * except the row that touches the paving: that edge (a parapet, a sill) is theirs to fit to the street.
+     */
+    private static void level(final CitePlan plan, final CiteTerrain terrain, final CiteCirculation circ, final byte[] kind, final short[] ground)
+    {
+        final int x0 = CiteClearance.MIN_X;
+        final int z0 = CiteClearance.MIN_Z;
+        final int w = CiteClearance.MAX_X - x0 + 1;
+        final int d = CiteClearance.MAX_Z - z0 + 1;
+        // 1 = a cell of ours to level, 2 = a fixed cell of another structure
+        final byte[] role = new byte[w * d];
+        final int[] top = new int[w * d];
+        final List<int[]> cells = new ArrayList<>();
+        final CiteClearance mask = plan.clearance();
+        for (int x = x0; x <= x0 + w - 1; x++)
+        {
+            for (int z = z0; z <= z0 + d - 1; z++)
+            {
+                if (!mask.reserved(x, z) || !onWay(circ, x, z) || x < MIN_X || x > MAX_X || z < MIN_Z || z > MAX_Z)
+                {
+                    continue;
+                }
+                final int j = (x - x0) * d + (z - z0);
+                final byte k = kind[index(x, z)];
+                final boolean deck = k == CANAL && bridgeAt(plan, x, z) != null && !parapetAt(bridgeAt(plan, x, z), x, z);
+                if (k == ROAD || k == PLACE || k == CLEARED || deck)
+                {
+                    role[j] = 1;
+                    top[j] = ground[index(x, z)];
+                    cells.add(new int[] {x, z});
+                }
+                else if (k == NONE)
+                {
+                    role[j] = 2;
+                    top[j] = terrain.ground(x, z);
+                }
+            }
+        }
+        // The edge row of another structure touching our paving does not pull the street up: it is fitted to it
+        for (final int[] cell : cells)
+        {
+            for (int dx = -1; dx <= 1; dx++)
+            {
+                for (int dz = -1; dz <= 1; dz++)
+                {
+                    final int nx = cell[0] + dx - x0;
+                    final int nz = cell[1] + dz - z0;
+                    if (nx >= 0 && nz >= 0 && nx < w && nz < d && role[nx * d + nz] == 2)
+                    {
+                        role[nx * d + nz] = 3;
+                    }
+                }
+            }
+        }
+        boolean changed = true;
+        for (int pass = 0; changed && pass < 4 * MAX_LIFT; pass++)
+        {
+            changed = false;
+            for (final int[] cell : cells)
+            {
+                final int j = (cell[0] - x0) * d + (cell[1] - z0);
+                final int g = ground[index(cell[0], cell[1])];
+                int want = top[j];
+                for (int dx = -1; dx <= 1; dx++)
+                {
+                    for (int dz = -1; dz <= 1; dz++)
+                    {
+                        final int nx = cell[0] + dx - x0;
+                        final int nz = cell[1] + dz - z0;
+                        if ((dx != 0 || dz != 0) && nx >= 0 && nz >= 0 && nx < w && nz < d && (role[nx * d + nz] == 1 || role[nx * d + nz] == 2))
+                        {
+                            want = Math.max(want, top[nx * d + nz] - 1);
+                        }
+                    }
+                }
+                if (want > top[j] && want - g <= MAX_LIFT)
+                {
+                    top[j] = want;
+                    changed = true;
+                }
+            }
+        }
+        for (final int[] cell : cells)
+        {
+            ground[index(cell[0], cell[1])] = (short) top[(cell[0] - x0) * d + (cell[1] - z0)];
+        }
+        // A lifted deck carries its parapets up with it
+        for (final int[] cell : cells)
+        {
+            for (int dx = -1; dx <= 1; dx++)
+            {
+                for (int dz = -1; dz <= 1; dz++)
+                {
+                    final int nx = cell[0] + dx;
+                    final int nz = cell[1] + dz;
+                    if (kindAt(kind, nx, nz) != CANAL)
+                    {
+                        continue;
+                    }
+                    final Zone bridge = bridgeAt(plan, nx, nz);
+                    if (bridge != null && parapetAt(bridge, nx, nz))
+                    {
+                        final int n = index(nx, nz);
+                        ground[n] = (short) Math.max(ground[n], ground[index(cell[0], cell[1])]);
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Whether a cell is on a way the plan draws (what {@code CitePathsTest} walks): a path's band without its rounded ends,
+     * a drawn square or forecourt, a bridge's deck.
+     */
+    static boolean onWay(final CiteCirculation circ, final int x, final int z)
+    {
+        for (final Path path : circ.paths)
+        {
+            if (band(path.line(), path.width(), x, z))
+            {
+                return true;
+            }
+        }
+        for (final List<Zone> zones : List.of(circ.squares, circ.cleared, circ.bridges))
+        {
+            for (final Zone zone : zones)
+            {
+                if (zone.drawn() && (zone.shape() != null || zone.line() == null ? zone.containsBlock(x, z) : band(zone.line(), zone.width(), x, z)))
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Within {@code width / 2} of a segment of the line, measured square to it (no rounded ends). */
+    private static boolean band(final double[][] l, final double width, final int x, final int z)
+    {
+        final double cx = x + 0.5;
+        final double cz = z + 0.5;
+        for (int i = 0; i + 1 < l.length; i++)
+        {
+            final double dx = l[i + 1][0] - l[i][0];
+            final double dz = l[i + 1][1] - l[i][1];
+            final double len2 = dx * dx + dz * dz;
+            if (len2 == 0)
+            {
+                continue;
+            }
+            final double t = ((cx - l[i][0]) * dx + (cz - l[i][1]) * dz) / len2;
+            if (t >= 0 && t <= 1 && Math.hypot(cx - (l[i][0] + t * dx), cz - (l[i][1] + t * dz)) <= width / 2)
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static boolean within(final List<Element> elements, final double x, final double z)
@@ -283,7 +465,7 @@ public final class Rues implements CiteStructure
         return false;
     }
 
-    /** The bridge the logical plan declares over this block, or null. */
+    /** The bridge the logical plan declares over this block (its deck, or the parapet row along one of its sides), or null. */
     @Nullable
     public static Zone bridgeAt(final CitePlan plan, final int x, final int z)
     {
@@ -293,7 +475,7 @@ public final class Rues implements CiteStructure
         }
         for (final Zone bridge : plan.circulation.bridges)
         {
-            if (bridge.drawn() && bridge.containsBlock(x, z))
+            if (bridge.drawn() && (bridge.containsBlock(x, z) || parapetAt(bridge, x, z)))
             {
                 return bridge;
             }
@@ -302,8 +484,9 @@ public final class Rues implements CiteStructure
     }
 
     /**
-     * Whether a declared bridge has a parapet on this block: on the outer row of each side, parallel to the path it carries,
-     * never across its ends (a bridge drawn as a rectangle is a flat slab and has none).
+     * Whether a declared bridge has a parapet on this block: on the row just outside each side, parallel to the path it
+     * carries, never across its ends (a bridge drawn as a rectangle is a flat slab and has none). Outside, not on its outer
+     * row: the deck keeps the whole width of the path it carries.
      */
     public static boolean parapetAt(final Zone bridge, final int x, final int z)
     {
@@ -331,7 +514,7 @@ public final class Rues implements CiteStructure
                 bestT = (raw <= 0 && i > 0) || (raw >= 1 && i + 2 < pts.length) ? 0.5 : raw;
             }
         }
-        return bestT > 0 && bestT < 1 && best > bridge.width() / 2 - 1;
+        return bestT > 0 && bestT < 1 && best > bridge.width() / 2 && best <= bridge.width() / 2 + 1;
     }
 
     @Nullable
