@@ -826,7 +826,7 @@ Reste rouge dans `CiteDoorsTest.doorsReachPath` (1 porte sur 43) : `parcelle_hot
   - `ShopCatalogTest` : l'offre 149 de l'armurier n'a pas de catégorie.
 
   D'après le journal du chantier (T9), 2 GameTests étaient aussi rouges. Cette tâche n'a relancé ni le build ni les tests (ce n'est pas sa zone) ; elle a relancé `checkEnv` (ci-dessous).
-- **Défaut sur le trajet de la porte sud au palais : l'entrée de la place de la fontaine.** Depuis l'axe sud, un muret de pierre de 2 blocs barre toute la largeur de la chaussée vers z 30 (`axe_sud_5_z48`, `axe_sud_6_z34`). Les marches ne sont que sur le côté est, et la place est plus haute que l'axe (sol Y -26 contre Y -28). C'est contraire à l'objectif de la fiche (« marcher de la porte sud au palais sans obstacle ») : à corriger dans B1, avec une montée sur toute la largeur de l'axe.
+- **Entrée de la place de la fontaine, corrigée.** Un muret de 2 blocs barrait l'axe sud vers z 30 (`muret_avant_z34`) : la place est à Y78, et le sol de l'axe, à Y76, faisait une marche de 2 que le générateur change en mur de soutènement. Désormais, un axe de rang 1 monte vers la place où il finit, sur toute sa largeur, d'un bloc tous les 4 blocs (`CiteTerrain.rampToSquare`). Les rues posent les marches. Preuves : JUnit `CiteAxeSudTest` (aucune marche de plus d'un bloc sur l'axe, de la porte à la place), et `muret_apres_z40` et `axe_sud_6_z34` sur `Cite_test` régénéré.
 - **`checkEnv`** (2026-12-03 17:07Z, worktree `mc-cite-imperiale`) : aucun `PROBLÈME`, mods conformes à `env/mods.txt`. Deux avertissements : 7 configs modifiées par rapport à `env/config` (`donjon-common.toml`, `interregne-server.toml`, les trois `minecolonies-*.toml`, `shouldersurfing-client.toml`, `fabric/indigo-renderer.properties`) et 27 fichiers locaux absents de `env/config` (FancyMenu surtout). Ce sont des réglages écrits dans le `run/` du worktree par les clients et serveurs de test du chantier ; ils ne sont pas recapturés, car `captureConfig` publierait ces réglages de test dans l'environnement partagé.
 - **Vu sur les captures, à confirmer en marchant** :
   - **Bras ouest du palais** : des bornes de pierre et une trappe sombre sont au bord du bassin, sur le bras (`escalier_7_bras_ouest`).
@@ -840,4 +840,4 @@ Inchangé par rapport au §8.3 : les 15 concepts de boutiques et de services con
 - les JUnit rouges, s'ils ne sont pas levés avant la fin de B1 (les 8 erreurs du contrôleur sur le plan généré sont levées, §10.2) ;
 - Q13 et Q14, qui touchent les structures.
 
-Ne partent **pas** en B2 : les 15 blocs sans modèle (critère 4, bloquant par décision de Duncan) et le muret de l'entrée de la place (contraire à l'objectif de B1). Les deux restent à faire dans B1.
+Ne partent **pas** en B2 : les 15 blocs sans modèle (critère 4, bloquant par décision de Duncan) restent à faire dans B1. Le muret de l'entrée de la place est corrigé (§10.3).
