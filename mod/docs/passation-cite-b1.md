@@ -5,7 +5,7 @@ Pour la visite de Duncan. Le détail de ce qui est fait, des écarts et de ce qu
 ## 1. Où entrer
 
 - **Code** : worktree `side-projects/mc-cite-imperiale`, branche `feature/cite-imperiale`.
-- **Monde** : `Cite_test` (dans `mod/run/client/saves/`). **Attention : la version publiée dans `mod/env/saves.json` (commit `948e5723`, 2026-12-03 15:50Z) date d'avant les correctifs du tour 1 (17:20Z à 18:10Z : portails, rampe de l'axe sud, chemins dégagés, pied d'escalier, robes des chevaux, 15 blocs réexportés).** Les blocs et les robes sont dans le mod, donc ils s'affichent quand même ; tout ce qui est posé par le générateur (rues, portails, rampe, arbres) n'y est pas. Tant que le monde n'est pas republié, le refaire de rien avant la visite : `bash tools/cite_test_world.sh` depuis `mod/`, client fermé.
+- **Monde** : `Cite_test` (dans `mod/run/client/saves/`, publié dans `mod/env/saves.json`, donc récupérable par `./gradlew syncEnv`). Il a été régénéré et republié après les correctifs du tour 1 (commit `83c84787`, 2026-12-03 18:46Z) : rampe de l'axe sud, chemins nivelés, portails, pied d'escalier dégagé, robes des chevaux. Faire `./gradlew syncEnv` avant la visite pour l'avoir. Pour le refaire de rien : `bash tools/cite_test_world.sh` depuis `mod/`, client fermé.
 - **Lancer** : `./gradlew runClient` depuis `mod/`, en Git Bash, puis ouvrir `Cite_test`. On apparaît en créatif devant la porte sud (`3000 -32 138`). Midi fixe, sans météo ni monstres.
 - Coordonnées : la fontaine est en `3000 0`. Un point (x, z) du plan se trouve en jeu en `3000 + x`, z.
 
@@ -76,7 +76,6 @@ Fait et prouvé (preuves datées au §10.2 et §10.3 du plan) :
 - **`checkEnv`** (2026-12-03 17:07Z) : aucun `PROBLÈME`, deux avertissements de configs écrites par les clients de test dans `run/`, non recapturées volontairement (détail au §10.3 du plan).
 
 Pas fini :
-- **`Cite_test` publié est périmé** : il date d'avant les correctifs du tour 1 (§1). Il faut le régénérer puis le republier (`./gradlew publishSave -Psave="Cite_test"`, puis commit de `mod/env/saves.json`).
 - **Les captures de marche** (axe sud 1 à 4, place, escalier, palais, toits, « après » 01 à 08) sont antérieures aux correctifs du tour 1 : à reprendre sur le monde régénéré.
 - **Rien de tout cela n'a été testé en jeu par un humain.** Les preuves sont les captures, le contrôleur et les tests.
 
