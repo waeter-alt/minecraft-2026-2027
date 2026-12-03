@@ -138,7 +138,7 @@ Le contrôleur `check_plan_logique.py` vérifie le plan (`plan.json`, ses annexe
 | C9 | Aucun recouvrement entre bâtiments, ni entre un bâtiment et un chemin. |
 | C10 | Avertissement en cas de rotation de façade. |
 
-Sorties collées telles quelles, exécution du **2026-12-03 à 06:06:48Z** (commit `75d4bd8a`), depuis la racine du worktree.
+Sorties collées telles quelles, exécution du **2026-12-03 à 06:06:48Z** (commit `75d4bd8a`), depuis la racine du worktree. Seul le bloc « Centre-ville (contrôle 8) » du §2.2 a été recollé le **2026-12-03 à 08:34:57Z**, après la sortie des parcelles colonie du hub (§5.2) : le reste de la sortie n'a pas changé.
 
 ### 2.1 Le plan actuel : `--avant` (doit échouer, et échoue)
 
@@ -312,17 +312,20 @@ Centre-ville (contrôle 8)
   casino : service
   cour_au_linge : decor
   ecuries : service
+  etals_du_marche : service
   forge : boutique
   hotel_des_ventes : service
-  parcelle_maisons_colonie_a : parcelle_hutte
-  parcelle_maisons_colonie_b : parcelle_hutte
   puits_de_la_grand_rue : decor
   stand_de_tir_a_l_arc : service
   taverne_auberge : service
-  gameplay = 10/12 = 83% (seuil 80%)
+  gameplay = 11/11 = 100% (seuil 80%)
   hors centre : maisons_a_colombages_sud_ouest → ancienne place de la forge (-98…-73, 57…73) (collée à la porte sud et recouvrant la barbacane)
   hors centre : maisons_a_colombages_sud_est → ancienne place du bazar (-105…-80, 30…50) (bordait l'axe sud)
   hors centre : verger_du_boulevard → ancienne place de l'apothicaire (100…117, 55…72) (laisse l'axe aux boutiques)
+  hors centre : parcelle_maisons_colonie_a → bord est du centre (38…63, 83…108), derrière l'allée des colonies, hors du hub (huttes à habitants : quittent le bord de l'axe ; aucune place libre plus loin dans l'enceinte hors zones réservées (question 3))
+  hors centre : parcelle_maisons_colonie_b → bord est du centre (38…63, 109…120), derrière l'allée des colonies, hors du hub (huttes à habitants : quittent le bord de l'axe ; aucune place libre plus loin dans l'enceinte hors zones réservées (question 3))
+  marge = 2 maison(s) ou parcelle(s) de plus avant de passer sous le seuil
+  sans catégorie (hors du hub, sinon erreur) : palais_imperial, quartier_residentiel_est_tes_huttes_terrasse_y78, quartier_residentiel_est_tes_huttes_terrasse_y86, quartier_residentiel_ouest_tes_huttes_terrasse_y78, quartier_residentiel_ouest_tes_huttes_terrasse_y86, rangee_grand_rue_ouest, ruelle_bazar, ruelle_bijouterie, ruelle_enchanteur
   Contrôle 1 : 1 composante(s) pour 71 nœuds
   Contrôle 2 : extrémité de route_imperiale_sud hors les murs (0, 470), admise (vers la campagne)
   Contrôle 2 : extrémité de route_vers_le_hameau_ouest hors les murs (-520, -60), admise (vers la campagne)
@@ -345,8 +348,8 @@ Préexistant (0) : défauts déjà présents dans --avant et toujours là (bloqu
   rien
 Centre-ville (contrôle 8)
   [même liste que la variante rigole]
-  gameplay = 10/12 = 83% (seuil 80%)
-  [mêmes 3 lignes « hors centre »]
+  gameplay = 11/11 = 100% (seuil 80%)
+  [mêmes 5 lignes « hors centre », même marge, même liste « sans catégorie »]
   Contrôle 1 : 1 composante(s) pour 71 nœuds
   [mêmes lignes C2 et C6 que la variante rigole]
 RÉSULTAT : OK
@@ -363,8 +366,8 @@ Préexistant (0) : défauts déjà présents dans --avant et toujours là (bloqu
   rien
 Centre-ville (contrôle 8)
   [même liste que la variante rigole]
-  gameplay = 10/12 = 83% (seuil 80%)
-  [mêmes 3 lignes « hors centre »]
+  gameplay = 11/11 = 100% (seuil 80%)
+  [mêmes 5 lignes « hors centre », même marge, même liste « sans catégorie »]
   Contrôle 1 : 1 composante(s) pour 71 nœuds
   [mêmes lignes C2 et C6 que la variante rigole]
   Témoin « actuel » : échoue bien au contrôle 3 sur l'axe de rang 1, sur l'eau que les variantes changent
@@ -377,13 +380,13 @@ Les passages entre crochets abrègent des blocs **strictement identiques** à ce
 
 ### 2.3 Les tests du contrôleur (doivent passer, et passent)
 
-34 tests fabriquent de petits plans défectueux (deux chemins disjoints, impasse, canal sans pont, porte à 5 blocs, façade vers un mur, kiosque sur un chemin, déplacement du palais, centre à 50 % de maisons, etc.). Chacun vérifie que le contrôle échoue, puis qu'il passe une fois le défaut corrigé. C'est la preuve que la preuve marche.
+38 tests fabriquent de petits plans défectueux (deux chemins disjoints, impasse, canal sans pont, porte à 5 blocs, façade vers un mur, kiosque sur un chemin, déplacement du palais, centre à 50 % de maisons, etc.). Chacun vérifie que le contrôle échoue, puis qu'il passe une fois le défaut corrigé. C'est la preuve que la preuve marche.
 
 ```
 $ python -m unittest discover -s mod/tools/cite_imperiale -p "test_*.py"
-..................................
+......................................
 ----------------------------------------------------------------------
-Ran 34 tests in 9.159s
+Ran 38 tests in 10.774s
 
 OK
 ```
@@ -458,7 +461,7 @@ Captures en grand : [01](img/retours-duncan/01-arbres-sur-chemins-canal.webp) ·
 
 ### 5.1 Le hub
 
-Le centre-ville est le polygone `hub` de `plan-circulation.json`. Il couvre la place de la fontaine et la place du croissant **en entier**, les emprises entières de la banque, de l'Hôtel des Ventes, du casino et de la taverne, et une bande de x -44 à x 40,5 le long de l'axe sud, de z 30 à la porte sud (z 138,5), élargie à l'est pour contenir le stand de tir.
+Le centre-ville est le polygone `hub` de `plan-circulation.json`. Il couvre la place de la fontaine et la place du croissant **en entier**, les emprises entières de la banque, de l'Hôtel des Ventes, du casino et de la taverne, et une bande de x -44 à x 37,5 le long de l'axe sud, de z 30 à la porte sud (z 138,5), élargie à l'est pour contenir le stand de tir. À l'est, la bande s'arrête juste derrière l'`allee_colonies` (x 35-36), l'allée de service de la rangée bijouterie-bazar : la rue sud et sa première rangée sont dedans, les parcelles colonie, de l'autre côté de l'allée, sont dehors (§5.2).
 
 Au nord, le polygone suit le croissant (anneau de rayon 115 à 150 autour de (0, -140), de 55° à 125°) et le bord nord de la fontaine, un sommet tous les 2°. Il couvre donc ce que la fiche appelle « place, rue sud, abords de la fontaine » et ce que la conception (§5.3) exige « au minimum » : la fontaine entière et le croissant, la place du marché.
 
@@ -473,23 +476,26 @@ La lecture large (« la place et ses abords », avec l'église, le tableau des g
 
 ### 5.2 Le pourcentage
 
-Contrôle 8, sortie du jour : **11 boutiques et services sur 13 bâtiments du hub, soit 85 %** (seuil fixé à 80 % avant le travail, non assoupli). Ce chiffre porte sur le hub complet du §5.1, fontaine et croissant compris, étals du marché comptés.
+Contrôle 8, sortie du jour : **11 boutiques et services sur 11 bâtiments du hub, soit 100 %, marge 2** (seuil fixé à 80 % avant le travail, non assoupli). Ce chiffre porte sur le hub complet du §5.1, fontaine et croissant compris, étals du marché comptés, parcelles colonie sorties. Avant leur sortie, il valait 11 sur 13, soit 85 %, marge 0.
 
 | Dans le hub | Catégorie |
 |---|---|
 | Banque, Hôtel des Ventes, casino, taverne, écuries, stand de tir, étals du marché | service (7) |
 | Forge, apothicaire, bazar, bijouterie | boutique (4) |
-| Parcelles colonie A et B | parcelle de hutte (2) |
 | Puits de la Grand-rue, cour au linge | décor : hors du compte |
-| Maisons ordinaires | aucune |
+| Maisons ordinaires, parcelles de hutte | aucune |
 
 **Le seuil seul ne suffit pas, le contrôle 8 dit donc aussi ce qui le rend solide :**
 - **Aucune maison ordinaire dans le hub.** C'est une règle à part entière, plus seulement une part du pourcentage. Une maison qui entre dans le hub est une erreur du contrôle 8, même si le centre reste au-dessus de 80 % (test `test_maison_refusee_dans_le_hub_meme_au_seuil`). La fiche le demande en toutes lettres : « les maisons ordinaires vont aux bords ».
-- **La marge est affichée.** Le contrôle 8 écrit combien de maisons ou parcelles de plus le hub supporte avant de passer sous le seuil (test `test_marge_du_centre`). Aujourd'hui : **marge = 0**. À 11 sur 13, une seule parcelle de plus ferait 11 sur 14, soit 79 %. Le 85 % tient, mais sans réserve : ce sont les deux parcelles colonie qui la mangent (question 3).
+- **La marge est affichée.** Le contrôle 8 écrit combien de maisons ou parcelles de plus le hub supporte avant de passer sous le seuil (test `test_marge_du_centre`). Aujourd'hui : **marge = 2**. Avec les parcelles colonie dans le hub, elle valait 0 : à 11 sur 13, une parcelle de plus faisait 11 sur 14, soit 79 %. Leur sortie rend la réserve.
 - **Tout ce qui entre dans le hub doit avoir une catégorie**, sinon c'est une erreur. Les onze coins de décor proches du centre (grand arbre à lanternes, bassin aux nénuphars, tonnelles, jardin à la française, kiosque, parvis, cimetière, pigeonnier, belvédère, statue) ont reçu la catégorie `decor`, avec leur raison. Ils restent hors du ratio si le hub s'élargit (question 15), au lieu de faire échouer le contrôle.
 - **Les neuf entrées sans catégorie sont listées** par le contrôle 8 : le palais (réservé), les quatre terrasses des quartiers 26/27 (question 11), la rangée de la Grand-rue ouest et les trois ruelles (question 4). Toutes sont hors du hub. Leur catégorie est une décision de Duncan ; tant qu'elle manque, aucune ne peut entrer dans le hub sans faire échouer le contrôle.
 
-Les **deux parcelles colonie** restent dans le hub. Elles sont repoussées dans un bloc à l'est (x 38…63, z 83…120), à plus de 30 blocs de l'axe, derrière le stand de tir, la bijouterie et le bazar. Le joueur qui monte l'axe ne les longe plus. Les sortir vraiment du centre demande une autre destination : question 3. Sorties, le centre passerait à 11 sur 11, avec une marge de 2.
+**Les deux parcelles colonie sortent du hub.** Ce sont des huttes à habitants : la fiche veut les habitations aux bords. Elles occupent le bloc x 38…63, z 83…120, de l'autre côté de l'`allee_colonies`, à 33 blocs de l'axe, derrière la bijouterie et le bazar, entre le centre et le rempart sud-est (10 à 22 blocs). Le polygone `hub` s'arrêtait en x 40,5 et mordait sur leurs trois premières colonnes (x 38 à 40). Il s'arrête maintenant en x 37,5, juste derrière l'allée, qui reste dans le hub avec la rangée de boutiques qu'elle dessert. Les deux parcelles sont listées dans `hors_centre` (§5.3).
+
+**Preuve** : le contrôle 8 ne les liste plus, dans les deux variantes. `test_parcelles_colonie_au_bord_du_hub` vérifie, case par case, qu'aucune case des deux parcelles n'est dans le hub, que la bijouterie, le bazar, le stand de tir et l'allée y sont entiers, et que les deux parcelles figurent dans `hors_centre`.
+
+**Pourquoi pas plus loin** : une sonde du même jour cherche, dans toute l'enceinte, un emplacement de 25 × 37 blocs (ou 37 × 25) libre de tout bâtiment, chemin, place, eau, rempart et zone réservée, en acceptant de recouvrir un décor. Elle ne trouve que leur bloc actuel. Les envoyer plus loin demande l'une des décisions de la question 3 : les quartiers 26/27, le faubourg sud-est hors les murs (avec la poterne de la question 10), ou des parcelles plus petites.
 
 ### 5.3 Ce qui sort du centre (`hors_centre`)
 
@@ -498,6 +504,7 @@ Les **deux parcelles colonie** restent dans le hub. Elles sont repoussées dans 
 | Maisons à colombages SO | ancienne place de la forge (-98…-73, 57…73) | collées à la porte sud, et recouvrant la barbacane |
 | Maisons à colombages SE | ancienne place du bazar (-105…-80, 30…50) | bordaient l'axe sud |
 | Verger du boulevard | ancienne place de l'apothicaire (100…117, 55…72) | laisse l'axe aux boutiques |
+| Parcelles colonie A et B (huttes à habitants) | bord est du centre (38…63, 83…120), derrière l'`allee_colonies`, hors du hub | quittent le bord de l'axe ; aucune place libre plus loin dans l'enceinte hors zones réservées (question 3) |
 
 L'îlot sud-ouest, où se trouvaient le bazar, la bijouterie et la forge, devient résidentiel. Il est desservi par `rue_des_ruelles` et `allee_puits_des_voeux`. Les trois ruelles restent en place.
 
@@ -645,7 +652,7 @@ Décisions réservées ou ambiguës. Aucune n'a été tranchée par le chantier 
 
 1. **Validation du plan de circulation et de chaque concept.** C'est le point d'arrêt du chantier A.
 2. **Canal sud** : rigole latérale (x 7,5) ou suppression ? Les deux variantes passent le contrôleur. Garder le canal au milieu de l'axe (variante `actuel`) empêche d'en faire une rue lisible : le contrôle 3 échoue.
-3. **Parcelles colonie A et B** (ses huttes) : elles quittent le bord de l'axe pour un bloc à l'est, mais restent dans le hub. Les envoyer ailleurs (poches résidentielles du sud, ou quartiers 26/27, qui sont à lui) ? Et accepter que le groupe de maisons SE perde environ 60 % de ses maisons en changeant de place ?
+3. **Parcelles colonie A et B** (ses huttes) : elles quittent le bord de l'axe et sortent du hub, au bord est du centre, derrière l'allée des colonies (§5.2). Aucune place libre plus loin dans l'enceinte hors zones réservées. Les envoyer plus loin (quartiers 26/27, qui sont à lui ; faubourg sud-est hors les murs, avec une poterne ; ou parcelles plus petites) ? Et accepter que le groupe de maisons SE perde environ 60 % de ses maisons en changeant de place ?
 4. **Rangée de boutiques SO et ruelles** (`sud_rangee`, `sud_ruelle`) : elles n'ont pas de vendeur. Leur donner des métiers existants, ou les traiter comme des maisons, donc hors du centre ?
 5. **Enseignes géantes** : un modèle de bloc tient dans 3 × 3 × 3 blocs au plus. Assemblage de blocs-tuiles (simple, reste dans le kit) ou rendu de block entity (plus libre, plus de code) ? C'est un choix d'architecture durable.
 6. **Durée de B** : environ 28 h au lieu de 10 h. Accepter, ou couper en B1 (≈ 12 h) puis B2 (≈ 17 h) ?
@@ -658,8 +665,8 @@ Décisions réservées ou ambiguës. Aucune n'a été tranchée par le chantier 
 13. **Couverture de l'église** : passer en ardoise, ou garder ? (fiche concept 15.)
 14. **Portes décentrées** de l'atelier d'armes et de l'apothicaire : vitrine des deux côtés de la porte, ou exception justifiée ?
 15. **Jusqu'où va le centre-ville au nord ?** Le hub contrôlé contient la fontaine entière et le croissant (§5.1). Deux lectures :
-    - **la place seule** : la fontaine entière et la place du croissant. Aucun bâtiment de plus n'entre et le centre reste à 83 %. C'est la lecture de la conception, appliquée au polygone et prouvée par le contrôle 8 ;
-    - **la place et ses abords** : les bâtiments à 14 à 20 blocs de la place. Le tableau des groupes et l'église comptent comme services. La parcelle de l'hôtel de ville compte comme parcelle de hutte. Le compte passe alors à 12 sur 15, soit 80 %, tout juste au seuil. Les quartiers 26/27, à 7 blocs du croissant, entreraient eux aussi. Ce sont ses parcelles, et ils n'ont pas de catégorie : il faudrait lui demander laquelle leur donner. S'ils comptent comme parcelles de hutte, le centre passe sous le seuil. Les décors (grand arbre à lanternes, bassin aux nénuphars, tonnelles) devraient aussi recevoir une catégorie.
+    - **la place seule** : la fontaine entière et la place du croissant. Seul l'arc des étals entre ; avec les parcelles colonie sorties (§5.2), le centre est à 11 sur 11, soit 100 %. C'est la lecture de la conception, appliquée au polygone et prouvée par le contrôle 8 ;
+    - **la place et ses abords** : les bâtiments à 14 à 20 blocs de la place. Le tableau des groupes et l'église comptent comme services. La parcelle de l'hôtel de ville compte comme parcelle de hutte. Le compte passe alors à 13 sur 14, soit 93 % (il était à 12 sur 15, soit 80 %, quand les parcelles colonie étaient dans le hub). Les quartiers 26/27, à 7 blocs du croissant, entreraient eux aussi. Ce sont ses parcelles, et ils n'ont pas de catégorie : il faudrait lui demander laquelle leur donner. S'ils comptent comme parcelles de hutte, le centre passe sous le seuil. Les décors (grand arbre à lanternes, bassin aux nénuphars, tonnelles) devraient aussi recevoir une catégorie.
 
     Laquelle veut-il ?
 

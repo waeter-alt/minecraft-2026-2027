@@ -314,11 +314,11 @@
    79
   ],
   [
-   40.5,
+   37.5,
    79
   ],
   [
-   40.5,
+   37.5,
    138.5
   ],
   [
@@ -1975,6 +1975,16 @@
    "id": "verger_du_boulevard",
    "vers": "ancienne place de l'apothicaire (100…117, 55…72)",
    "pourquoi": "laisse l'axe aux boutiques"
+  },
+  {
+   "id": "parcelle_maisons_colonie_a",
+   "vers": "bord est du centre (38…63, 83…108), derrière l'allée des colonies, hors du hub",
+   "pourquoi": "huttes à habitants : quittent le bord de l'axe ; aucune place libre plus loin dans l'enceinte hors zones réservées (question 3)"
+  },
+  {
+   "id": "parcelle_maisons_colonie_b",
+   "vers": "bord est du centre (38…63, 109…120), derrière l'allée des colonies, hors du hub",
+   "pourquoi": "huttes à habitants : quittent le bord de l'axe ; aucune place libre plus loin dans l'enceinte hors zones réservées (question 3)"
   }
  ],
  "ne_pas_toucher": {

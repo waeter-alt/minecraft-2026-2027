@@ -413,6 +413,21 @@ class PlanReel(unittest.TestCase):
             manque = places[pid].shape.cells() - hub
             self.assertFalse(manque, f"{pid} : {len(manque)} cases hors du hub, ex. {sorted(manque)[:5]}")
 
+    @unittest.skipUnless((RES / cpl.CIRCULATION).exists(), "plan-circulation.json pas encore écrit")
+    def test_parcelles_colonie_au_bord_du_hub(self):
+        # Fiche, critère 3 : les habitations vont aux bords. Les parcelles colonie (huttes à habitants) restent
+        # derrière l'allée des colonies, hors du hub ; les boutiques de la rangée est de l'axe restent dedans.
+        m = cpl.Model(cpl.load_sources(), False, "rigole", cpl.Report("test"))
+        hub = cpl.Shape("poly", pts=m.circ["hub"]).cells()
+        for i in ("parcelle_maisons_colonie_a", "parcelle_maisons_colonie_b"):
+            self.assertFalse(m.elements[i].shape.cells() & hub, f"{i} touche le hub")
+        for i in ("bijouterie", "bazar", "stand_de_tir_a_l_arc"):
+            self.assertTrue(m.elements[i].shape.cells() <= hub, f"{i} pas entièrement dans le hub")
+        self.assertTrue({n.id: n for n in m.nodes}["allee_colonies"].shape.cells() <= hub)
+        hors = {h["id"] for h in m.circ["hors_centre"]}
+        self.assertTrue({"parcelle_maisons_colonie_a", "parcelle_maisons_colonie_b"} <= hors)
+
+
 
 if __name__ == "__main__":
     unittest.main()
