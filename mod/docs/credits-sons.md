@@ -22,9 +22,16 @@ batte, renforts, largage). **Aujourd'hui, tous pointent vers des sons de Minecra
 n'a encore été téléchargé. Les sons de foule, de batte et le « HOME RUN » viendront de banques libres (OpenGameArt,
 freesound), mais chaque téléchargement attend l'accord de Duncan sur la liste (titre, lien, taille).
 
-Pour remplacer un son : déposer le `.ogg` (mono) dans `mod/src/main/resources/assets/interregne/sounds/arene/`,
-remplacer l'entrée `"name": "minecraft:…", "type": "event"` par `"name": "interregne:arene/<fichier sans .ogg>"`, et
-ajouter ici une ligne au tableau. Aucun code à changer.
+Pour remplacer un son, une commande par fichier téléchargé, depuis la racine du dépôt (ffmpeg requis) :
+
+```
+python mod/tools/son_arene.py <événement> <fichier téléchargé> --source <page> --auteur <nom> --licence <licence>
+    [--debut <s>] [--duree <s>] [--nom <nom_du_ogg>] [--ajouter]
+```
+
+Le script convertit en Ogg mono dans `mod/src/main/resources/assets/interregne/sounds/arene/`, réécrit l'entrée de
+`sounds.json` (le son vanilla d'attente disparaît ; `--ajouter` garde les fichiers déjà posés comme variantes tirées au
+hasard) et ajoute la ligne au tableau ci-dessous. Il ne télécharge rien. Aucun code à changer.
 
 | Usage | Source | Auteur | Licence |
 |---|---|---|---|
@@ -44,6 +51,20 @@ confirmer sur la page au moment du téléchargement : la recherche n'en donne qu
 | « HOME RUN » (`arene.batte.homerun`) | [Announcer Voice Pack (Sports, Female)](https://opengameart.org/content/announcer-voice-pack-sports-female) | WinterWalrus | à confirmer | couvre le baseball ; la présence d'un « home run » n'est pas vérifiée |
 
 Si aucun « home run » libre ne convient, l'autre piste est une prise de voix de Duncan, déposée comme l'annonceuse.
+
+**Ce qui bloque (2026-12-03)** : OpenGameArt refuse la lecture automatique de ces pages (HTTP 403). Ni la taille, ni la
+liste exacte des fichiers des archives, ni la licence n'ont donc pu être confirmées par un agent, et aucun téléchargement
+n'a été fait sans l'accord de Duncan. Une fois la liste validée et les fichiers récupérés, il reste une commande par son :
+
+```
+python mod/tools/son_arene.py arene.foule.kill   <clameur courte>  --duree 2 --source <page> --auteur <nom> --licence <licence>
+python mod/tools/son_arene.py arene.foule.grand  <acclamations>    --duree 5 --source <page> --auteur <nom> --licence <licence>
+python mod/tools/son_arene.py arene.batte.impact <baseballbat.ogg>           --source https://opengameart.org/content/rpg-sound-effect-pack --auteur "Delta12 Studio" --licence CC0
+python mod/tools/son_arene.py arene.batte.homerun <voix « home run »>        --source <page> --auteur <nom> --licence <licence>
+```
+
+Les autres événements `arene.*` (socles, cristal, Rage, Bouclier, renforts, largage) gardent leurs sons vanilla : la
+fiche du chantier ne demande des banques libres que pour la foule, la batte et le « HOME RUN ».
 
 ## Annonceuse de l'arène (privée, jamais dans le dépôt)
 
