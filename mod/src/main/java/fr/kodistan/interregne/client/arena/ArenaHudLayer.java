@@ -24,6 +24,7 @@ import net.minecraft.world.item.Items;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.extensions.common.IClientMobEffectExtensions;
@@ -62,6 +63,11 @@ public final class ArenaHudLayer
     private static final int VELVET_EDGE = 0xFF140A28;
     private static final int VELVET_LIGHT = 0xFF4E3282;
     private static final int FEED_BACK = 0x90000000;
+    private static final int BAT_ORANGE = 0xFFFF9A1F;
+    private static final int BAT_EMPTY = 0x60000000;
+    private static final int BAT_RED_TICKS = 100;
+    private static final int BAT_RADIUS = 11;
+    private static final int BAT_DOTS = 72;
 
     /** On screen, the size the small elements have at GUI scale 2. */
     private static final double SCREEN_SIZE = 1.95;
@@ -407,12 +413,92 @@ public final class ArenaHudLayer
      */
     static float[] crosshairPos(final GuiGraphics graphics)
     {
-        return new float[] {graphics.guiWidth() / 2F, graphics.guiHeight() / 2F};
+        final float[] pos = {graphics.guiWidth() / 2F, graphics.guiHeight() / 2F};
+        if (ModList.get().isLoaded("shouldersurfing"))
+        {
+            final float[] offset = ShoulderCrosshair.offset();
+            if (offset != null)
+            {
+                pos[0] += offset[0];
+                pos[1] -= offset[1];
+            }
+        }
+        return pos;
     }
 
-    /** The bat's circle around the crosshair (T10 draws it here, from {@link ArenaStatePayload#batTicks()}). */
+    /**
+     * Shoulder Surfing moves its crosshair by an offset it keeps to itself (no API for it in 5.3.1): read by
+     * reflection, in GUI units, the way its own renderer applies it. Any surprise (another version) and the circle stays
+     * in the middle, for good. Only loaded with that mod.
+     */
+    private static final class ShoulderCrosshair
+    {
+        private static java.lang.reflect.Field field;
+        private static boolean broken;
+
+        @org.jetbrains.annotations.Nullable
+        static float[] offset()
+        {
+            if (broken)
+            {
+                return null;
+            }
+            try
+            {
+                final com.github.exopandora.shouldersurfing.api.client.IShoulderSurfing instance =
+                  com.github.exopandora.shouldersurfing.api.client.ShoulderSurfing.getInstance();
+                if (!instance.isShoulderSurfing())
+                {
+                    return null;
+                }
+                final Object renderer = instance.getCrosshairRenderer();
+                if (field == null)
+                {
+                    field = renderer.getClass().getDeclaredField("crosshairOffset");
+                    field.setAccessible(true);
+                }
+                final Object value = field.get(renderer);
+                return value instanceof com.github.exopandora.shouldersurfing.api.math.Vec2f offset ? new float[] {offset.x(), offset.y()} : null;
+            }
+            catch (final ReflectiveOperationException | RuntimeException | LinkageError e)
+            {
+                broken = true;
+                InterregneMod.LOGGER.warn("Arène : position du viseur de Shoulder Surfing illisible, cercle de la batte au centre", e);
+                return null;
+            }
+        }
+    }
+
+    /**
+     * The bat's circle around the crosshair: empties over the bat's time, orange, then red for the last 5 seconds. In GUI
+     * units, like the crosshair it surrounds.
+     */
     private static void batCircle(final GuiGraphics graphics, final ArenaStatePayload state)
     {
+        if (state.batTicks() <= 0 || state.batTotalTicks() <= 0)
+        {
+            return;
+        }
+        final int left = ClientArena.ticksLeft(state.batTicks());
+        if (left <= 0)
+        {
+            return;
+        }
+        final float[] center = crosshairPos(graphics);
+        final float share = Math.min(1F, left / (float) state.batTotalTicks());
+        final int color = left <= BAT_RED_TICKS ? LOW : BAT_ORANGE;
+        final int filled = Math.round(share * BAT_DOTS);
+        for (int i = 0; i < BAT_DOTS; i++)
+        {
+            // Clockwise from the top; the full part is the one still to run
+            final double angle = 2 * Math.PI * i / BAT_DOTS;
+            final int x = Math.round(center[0] + (float) Math.sin(angle) * BAT_RADIUS - 0.5F);
+            final int y = Math.round(center[1] - (float) Math.cos(angle) * BAT_RADIUS - 0.5F);
+            graphics.fill(x, y, x + 1, y + 1, i < filled ? color : BAT_EMPTY);
+            final int x2 = Math.round(center[0] + (float) Math.sin(angle) * (BAT_RADIUS + 1) - 0.5F);
+            final int y2 = Math.round(center[1] - (float) Math.cos(angle) * (BAT_RADIUS + 1) - 0.5F);
+            graphics.fill(x2, y2, x2 + 1, y2 + 1, i < filled ? color : BAT_EMPTY);
+        }
     }
 
     // Middle: the arena's name at the entry, then the announcements, under the crosshair
