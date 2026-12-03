@@ -5,7 +5,7 @@ Pour la visite de Duncan. Le détail de ce qui est fait, des écarts et de ce qu
 ## 1. Où entrer
 
 - **Code** : worktree `side-projects/mc-cite-imperiale`, branche `feature/cite-imperiale`.
-- **Monde** : `Cite_test` (dans `mod/run/client/saves/`, publié dans `mod/env/saves.json`, donc récupérable par `./gradlew syncEnv`). Pour le refaire de rien : `bash tools/cite_test_world.sh` depuis `mod/`, client fermé.
+- **Monde** : `Cite_test` (dans `mod/run/client/saves/`). **Attention : la version publiée dans `mod/env/saves.json` (commit `948e5723`, 2026-12-03 15:50Z) date d'avant les correctifs du tour 1 (17:20Z à 18:10Z : portails, rampe de l'axe sud, chemins dégagés, pied d'escalier, robes des chevaux, 15 blocs réexportés).** Les blocs et les robes sont dans le mod, donc ils s'affichent quand même ; tout ce qui est posé par le générateur (rues, portails, rampe, arbres) n'y est pas. Tant que le monde n'est pas republié, le refaire de rien avant la visite : `bash tools/cite_test_world.sh` depuis `mod/`, client fermé.
 - **Lancer** : `./gradlew runClient` depuis `mod/`, en Git Bash, puis ouvrir `Cite_test`. On apparaît en créatif devant la porte sud (`3000 -32 138`). Midi fixe, sans météo ni monstres.
 - Coordonnées : la fontaine est en `3000 0`. Un point (x, z) du plan se trouve en jeu en `3000 + x`, z.
 
@@ -15,18 +15,22 @@ Pour la visite de Duncan. Le détail de ce qui est fait, des écarts et de ce qu
 
 1. **Porte sud** (`3000 -32 138`) : on remonte l'axe vers le nord. La chaussée (x 2994…3005) est libre de la porte jusqu'à la place, et la rigole longe le côté est. Les boutiques bordent l'axe : la forge, l'apothicaire et les écuries à l'ouest, le stand de tir, la bijouterie et le bazar à l'est. Chacune a sa porte sur l'axe.
 2. **Croix des échoppes** (z ≈ 48) : les diagonales SO et SE partent du bord de l'axe, pavées.
-3. **Entrée de la place de la fontaine** (z ≈ 30) : la place est 2 blocs plus haute que l'axe (Y -26 contre Y -28). Le muret qui barrait la chaussée a disparu : l'axe monte sur toute sa largeur, en deux rangées de marches d'un bloc, vers z 36 et z 32 (avant `muret_avant_z34`, après `muret_apres_z40` et `axe_sud_6_z34`). À vérifier en survie : on doit monter sans sauter.
-4. **Place et fontaine** : faire le tour. La taverne (ouest) et la banque (est) ouvrent au nord, sur l'anneau de la fontaine. L'HdV et le casino ont chacun leur parvis.
-5. **Croissant et étals** : les étals sont posés lot par lot, mais leur bloc s'affiche encore en cube violet et noir.
-6. **Grand escalier** (pied en `2991 -25 -22`, volées en x 2991 et 3009) : les paliers A à D doivent être vides. Plus de pavillons, d'orangers ni de jardinières.
+3. **Entrée de la place de la fontaine** (z ≈ 30) : la place est 2 blocs plus haute que l'axe (Y -26 contre Y -28). Le muret qui barrait la chaussée a disparu : l'axe monte sur toute sa largeur, d'un bloc tous les 4 blocs (avant `muret_avant_z34`, après `muret_apres_z40` et `axe_sud_6_z34`). À vérifier en survie : on doit monter sans sauter.
+4. **Place et fontaine** : faire le tour. La taverne (ouest) et la banque (est) ouvrent au nord, sur l'anneau de la fontaine, par un portail à deux battants posé au bord de leur cour. L'HdV et le casino ont chacun leur parvis ; à l'HdV, le portail du bord rejoint la porte de la halle par un porche couvert. L'apparence de ces portails est provisoire (reprise en B2) : dire s'ils gênent.
+5. **Croissant et étals** : les étals sont posés lot par lot, avec leur modèle (plus de cube violet et noir, voir §5).
+6. **Grand escalier** (pied en `2991 -25 -22`, volées en x 2991 et 3009) : les paliers A à D doivent être vides. Plus de pavillons, d'orangers ni de jardinières. Au pied, le grand arbre penche à l'ouest et le saule est passé à l'est du bassin : aucune couronne au-dessus des piliers. L'allée de l'hôtel de ville part du palier C, de plain-pied, et longe le flanc de l'escalier jusqu'à la parcelle.
 7. **Haut de l'escalier** : les bras ouest et est contournent le Bassin haut par son rebord et passent le canal du palais sur des ponts. Vérifier les bornes de pierre sur le bras ouest (`escalier_7_bras_ouest`).
-8. **Avenue et terrasse du palais** (z ≈ -186) : se retourner pour la vue sur la ville (`terrasse_palais_haut`).
+8. **Avenue et terrasse du palais** (z ≈ -186) : le portail à quatre battants est devant l'arc de la muraille. Se retourner pour la vue sur la ville (`terrasse_palais_haut`).
 9. **Toits**, de près et de dos : maisons à colombages SE (`2907 … 43`) et SO (`2914 … 66`), taverne, banque, rangée du sud-ouest (`2948 … 76`), péage SO (`2858 … 124`). Le pignon doit être en crépi jusqu'au toit, sans triangle de tuiles qui dépasse.
 10. **Tour du mage** (`3104 … 88`) et **banque** (parvis nord) : les deux anomalies « porte sans chemin » de la première visite.
+11. **Écuries** : les 5 chevaux portent chacun leur robe (roncin, alezan, palefroi, destrier, cheval de parade), dans les box, dans les prés et une fois achetés.
+12. **Les 15 blocs du kit** : bannières sur les murs, devantures des six boutiques, caisses du péage, cible du stand de tir, étals, livre de l'enchanteur, mannequin de l'armurier, table du casino. Tous ont leur modèle.
 
 ## 3. Avant / après des anomalies 01 à 08
 
 Les captures « avant » sont celles de Duncan. Les « après » sont prises au même endroit, d'une pose déduite de l'image et du §4 du plan. Pour 06 et 07, le lieu est probable, pas certain.
+
+**Limite** : ces huit « après » datent de 17:05Z (commit `ff3ccae2`), avant les correctifs du tour 1. On y voit encore les blocs du kit en cube violet et noir, et ni les portails, ni la rampe, ni le pied d'escalier dégagé. Elles ne sont pas reprises à ce jour.
 
 | | Avant | Après | Ce qui a changé |
 |---|---|---|---|
@@ -45,33 +49,39 @@ Toutes sont prises avec RouteShot sur une copie jetable de `Cite_test`, à haute
 
 | Lot | Fichiers |
 |---|---|
-| Axe sud, de la porte à la fontaine (6) | `axe_sud_1_z128` … `axe_sud_6_z34`, plus `porte_sud_depuis_barbacane` |
+| Axe sud, de la porte à la fontaine (6) | `axe_sud_1_z128` … `axe_sud_6_z34`, plus `porte_sud_depuis_barbacane` ; `muret_avant_z34` et `muret_apres_z40` pour l'entrée de la place |
 | Place et fontaine, 4 côtés | `place_sud`, `place_nord`, `place_est`, `place_ouest` |
 | Montée de l'escalier (7) | `escalier_1_pied`, `escalier_2_palier_D` … `escalier_6_haut`, `escalier_7_bras_ouest` |
 | Palais | `terrasse_palais_vers_sud`, `terrasse_palais_haut` |
 | Vue du ciel | `ciel_vertical` (voilée par le brouillard, à comparer avec `img/cite-plan-logique.png`) |
 | Bords de zone | `bord_ouest_sortie_fleuve`, `bord_est_sortie_fleuve` : aucune eau répandue |
 | Toits (18) | `toit_<maisons_SE, maisons_SO, taverne, banque, rangee_sud, peage>_<face, dos, pres>` |
-| 15 blocs sans modèle | `bloc_01_banniere_imperiale` … `bloc_15_table_jeu`, `blocs_rangee`, `blocs_rangee_dos` : **encore cassés** |
+| 15 blocs du kit | `bloc_01_banniere_imperiale` … `bloc_15_table_jeu`, `blocs_rangee`, `blocs_rangee_dos` : réparés, repris le 2026-12-03 à 18:10Z (commit `21437a29`) |
+| 15 blocs en ville, après réparation | `blocs_repares_axe_sud_1_z128`, `blocs_repares_place_sud`, `blocs_repares_escalier_1_pied`, `blocs_repares_terrasse_palais_vers_sud` |
+| Chevaux | `chevaux_robes_rang`, `chevaux_robes_pres`, `chevaux_robes_dos` |
 | Blocs en situation | `situ_forge`, `situ_bijouterie`, `situ_casino`, `situ_hotel_des_ventes`, `situ_enchanteur`, `situ_atelier_d_armes`, `situ_etals`, `situ_peage_caisses` |
 
 Limites des captures :
+- Les 47 captures du commit `ff3ccae2` (17:05Z : axe sud 1 à 4, place, escalier, palais, ciel, bords, toits, « après » 01 à 08) précèdent les correctifs du tour 1 ; seules les lignes « 15 blocs », « Chevaux », `axe_sud_5`, `axe_sud_6` et `muret_*` sont postérieures.
 - Toutes les poses ont attendu leur délai maximal (35 s) sans que le rendu se déclare stable. Quelques tronçons lointains peuvent manquer, mais aucune vue citée n'en souffre.
 - `toit_peage_dos` est prise du haut du rempart : le dos du péage, collé au mur, se lit mal.
 
-## 5. Ce qui n'est pas fini
+## 5. État au moment de la visite, et ce qui n'est pas fini
 
-- **Les 15 blocs sans modèle : bloquant de B1, pas encore levé.** Duncan a décidé (fiche, critère 4, ajout du 2026-12-03) que la réparation se fait dans ce chantier. Tant qu'elle n'est pas faite, avec une capture de chaque bloc et un `latest.log` sans « Failed to load model interregne: », B1 n'est pas fini. La cause est connue (rotations 1.21.1) et le test `kitModelsLoadIn1211` liste les 15. Le `latest.log` du client de captures (16:51Z) contient encore l'erreur pour les 15. La réparation passe par Blockbench, et elle ne relève pas de la tâche des captures.
-- **`checkEnv`** (2026-12-03 17:07Z, worktree `mc-cite-imperiale`) : aucun `PROBLÈME`, mods conformes à `env/mods.txt`. Deux avertissements : 7 configs de `run/` modifiées par rapport à `env/config`, et 27 fichiers de config locaux absents de `env/config` (FancyMenu surtout). Ce sont des réglages écrits par les clients et serveurs de test du chantier dans le dossier `run/` du worktree. Ils ne sont pas recapturés : `captureConfig` publierait ces réglages de test dans l'environnement partagé.
-- **Le contrôleur sur le plan généré** : 8 erreurs. Le générateur ne trouve pas la porte de 6 grandes structures ou huttes, et la porte de la taverne est décalée de 2 blocs. Le plan JSON, lui, est à 0 erreur (détail au §10.2 du plan).
-- **JUnit** : 6 tests rouges au dernier passage, plus 2 GameTests d'après le journal (§10.3 du plan).
-- **Textures des chevaux** : faites, sans nouvelle entité. Les 5 robes (roncin, alezan, palefroi, destrier, cheval de parade) sont peintes par-dessus le cheval vanilla, sur les chevaux achetés et sur ceux des box et des prés. Elles ont été générées par un script sur le patron du modèle vanilla, pas peintes à la main. Leur source à retoucher dans Blockbench : `art/cite-ecuries/chevaux.bbmodel`.
+Fait et prouvé (preuves datées au §10.2 et §10.3 du plan) :
+- **Les 15 blocs du kit sont réparés** (commit `9b167a1a`). La cause était la cible d'export de Blockbench (angles libres, que 1.21.1 refuse) : les projets sont repassés en cible 1.21.1 et réexportés depuis Blockbench. Le test `kitModelsLoadIn1211` ne tolère plus aucun modèle, et le `latest.log` du client de captures ne contient plus aucun « Failed to load model ». Une capture en jeu de chacun : `bloc_01` à `bloc_15` (commit `21437a29`).
+- **Les 5 robes des chevaux sont faites** (commit `79f11000`), sans nouvelle entité : une couche de rendu peint la robe par-dessus le cheval vanilla, sur les chevaux achetés et sur ceux des box et des prés. Les textures ont été générées par un script sur le patron du modèle vanilla, pas peintes à la main ; leur source à retoucher est `art/cite-ecuries/chevaux.bbmodel`. Test `RobesTest`.
+- **Le contrôleur est à 0 erreur**, sur le JSON du plan comme sur le plan réellement généré.
+- **JUnit et GameTests verts** : voir le §10.2 du plan pour le décompte et l'heure du dernier passage.
+- **`checkEnv`** (2026-12-03 17:07Z) : aucun `PROBLÈME`, deux avertissements de configs écrites par les clients de test dans `run/`, non recapturées volontairement (détail au §10.3 du plan).
+
+Pas fini :
+- **`Cite_test` publié est périmé** : il date d'avant les correctifs du tour 1 (§1). Il faut le régénérer puis le republier (`./gradlew publishSave -Psave="Cite_test"`, puis commit de `mod/env/saves.json`).
+- **Les captures de marche** (axe sud 1 à 4, place, escalier, palais, toits, « après » 01 à 08) sont antérieures aux correctifs du tour 1 : à reprendre sur le monde régénéré.
 - **Rien de tout cela n'a été testé en jeu par un humain.** Les preuves sont les captures, le contrôleur et les tests.
 
 ## 6. Questions ouvertes pour Duncan
 
-Les 15 blocs ne sont pas une question : c'est un défaut à corriger dans B1 (§5).
-
 1. **Chevaux** : les robes passent par une couche de rendu sur le cheval vanilla, pas par une entité `cheval_imperial`. Rien de neuf dans la sauvegarde, en dehors d'une chaîne dans les données du cheval. Les robes te conviennent-elles telles quelles, ou veux-tu les repeindre dans Blockbench ?
 2. **Questions du §9 du plan appliquées telles qu'écrites** (Q3, Q4, Q8, Q10, Q11, Q12, Q15) : à confirmer en marchant. Q9 (couleur des particules de la banque), Q13 (ardoise de l'église) et Q14 (portes décentrées) restent ouvertes.
-3. **À juger en jeu** : la largeur de l'axe et des diagonales, la hauteur des ponts sur la rigole et sur le canal du palais, les bornes du bras ouest.
+3. **À juger en jeu** : la largeur de l'axe et des diagonales, la hauteur des ponts sur la rigole et sur le canal du palais, les bornes du bras ouest, l'allure des portails posés au bord des cours (banque, taverne, palais, église, HdV) et du porche de l'HdV.
