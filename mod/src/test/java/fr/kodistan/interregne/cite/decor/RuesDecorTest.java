@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -72,7 +73,8 @@ class RuesDecorTest
     void sentiersDoNotTurnBuildings()
     {
         final CitePlan without = CitePlan.load();
-        without.roads.removeIf(r -> r.name().startsWith("Sentier"));
+        // The plan logique renamed them sentier_puits, sentier_kiosque… (they replace the old « Sentier du … »)
+        without.roads.removeIf(r -> r.name().toLowerCase(Locale.ROOT).startsWith("sentier"));
         assertTrue(without.roads.size() < PLAN.roads.size(), "the sentiers are in the plan");
         final List<String> turned = new ArrayList<>();
         for (final Element e : PLAN.elements)

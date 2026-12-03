@@ -1,5 +1,6 @@
 package fr.kodistan.interregne.cite;
 
+import fr.kodistan.interregne.cite.murailles.Rempart;
 import org.junit.jupiter.api.Test;
 
 import javax.imageio.ImageIO;
@@ -62,9 +63,9 @@ class CitePreviewTest
     {
         assertNotNull(walls.column(245, -120), "east wall");
         assertNull(walls.column(0, 0), "no wall on the square");
-        final CiteWalls.Column gate = walls.column(0, 148);
-        assertNotNull(gate, "south gate is in the wall");
-        assertTrue(gate.passage() >= 8, "south gate passage is open");
+        // axe_sud stops short of the wall: the south gate is the gatehouse box, where the curtain is not drawn (CiteWallsOpeningsTest)
+        assertNotNull(walls.column(0, 148), "south gate is in the wall");
+        assertTrue(Rempart.inGate(0, 148, 0), "south gate passage is the gatehouse");
         final CiteWalls.Column west = walls.column(-245, -55);
         assertNotNull(west);
         assertTrue(west.passage() > 0, "west road goes through the wall");
