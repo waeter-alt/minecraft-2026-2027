@@ -18,8 +18,10 @@ import java.util.List;
  * Builds the imperial city in a fresh world (the Cite_test test world): the whole generation, asynchronous so the
  * server keeps ticking, then the rules of a test world (noon, no weather, no monsters, spawn in front of the south gate).
  * <p>
- * Meant for {@code runServer} on a new flat world whose surface is at Y -40 (see mod/docs/outils-de-test.md): the river
- * level passed to the generator is -42, so the ground outside the city meets the world's own ground.
+ * Run by {@code mod/tools/cite_test_world.sh}, which writes the server.properties of a new flat world whose surface is
+ * at Y -40, then {@code runServer}: the river level passed to the generator is -42, so the ground outside the city meets
+ * the world's own ground. On any other ground the fade would pour a wall of water at the edge of the zone, so the
+ * scenario refuses to generate there.
  */
 public final class CiteScenario implements ScenarioRunner.WithoutColony
 {
@@ -28,6 +30,10 @@ public final class CiteScenario implements ScenarioRunner.WithoutColony
     private static final int Z = 0;
     /** In front of the south gate, on the axis (cite-b1-conception.md, risk R9). */
     private static final int SPAWN_Z = 138;
+    /** Top block of the flat world written by tools/cite_test_world.sh. */
+    private static final int WORLD_GROUND_Y = -40;
+    /** Well outside the generated zone (1081 blocks wide around X), where the world's own ground is untouched. */
+    private static final int OUTSIDE_X = X + 1000;
 
     private final List<String> messages = new ArrayList<>();
     private boolean launched;
@@ -51,6 +57,14 @@ public final class CiteScenario implements ScenarioRunner.WithoutColony
         {
             server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withPermission(4).withSuppressedOutput(), command);
             lines.add(command);
+        }
+        level.getChunk(OUTSIDE_X >> 4, Z >> 4);
+        final int ground = level.getHeight(Heightmap.Types.WORLD_SURFACE, OUTSIDE_X, Z) - 1;
+        if (ground != WORLD_GROUND_Y)
+        {
+            lines.add(check("sol du monde en Y " + WORLD_GROUND_Y + " (trouvé : Y " + ground
+              + ") : monde plat de mod/tools/cite_test_world.sh requis, génération refusée", false));
+            return lines;
         }
         final String generate = "interregne cite generer tout " + X + " " + RIVER_Y + " " + Z;
         server.getCommands().performPrefixedCommand(source(server, level), generate);
