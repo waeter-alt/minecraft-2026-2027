@@ -188,7 +188,7 @@ public final class Rues implements CiteStructure
                         }
                         else
                         {
-                            canal(canalAt[i], levels.get(canalAt[i]), bridgeAt(plan, x, z), c, x, z, g, seed);
+                            canal(canalAt[i], levels.get(canalAt[i]), bridgeAt(plan, x, z), plan.clearance(), c, x, z, g, seed);
                         }
                     }
                     case PLACE -> c.set(x, g, z, square(places, seed, x, g, z));
@@ -586,8 +586,8 @@ public final class Rues implements CiteStructure
      * A stone channel with its quay on both sides; a bridge band (deck, parapets at both ends) every {@link #BRIDGE_EVERY}
      * blocks, a weir hidden under its middle.
      */
-    private static void canal(final Line canal, final int[] levels, @Nullable final Zone declared, final Canvas c, final int x, final int z, final int g,
-      final long seed)
+    private static void canal(final Line canal, final int[] levels, @Nullable final Zone declared, final CiteClearance mask, final Canvas c, final int x,
+      final int z, final int g, final long seed)
     {
         final double[] hit = closest(canal.points(), x + 0.5, z + 0.5);
         final double along = hit[1];
@@ -637,9 +637,10 @@ public final class Rues implements CiteStructure
             {
                 c.set(x, street + 1, z, Palettes.RAMBARDE.get());
             }
-            // A bollard now and then along the quay, never near a bridge
+            // A bollard now and then along the quay, never near a bridge nor on or beside a path of the plan: the round end of a
+            // path band (the foot of the great stair, between the Crescent bridge and landing D) is quay too
             final boolean nearBridge = phase < BRIDGE_LEN + 2 || phase > BRIDGE_EVERY - 2 || declared != null;
-            if (!nearBridge && (int) Math.floor(along) % 6 == 3 && hit[0] > canal.width() / 2 + 0.5)
+            if (!nearBridge && (int) Math.floor(along) % 6 == 3 && hit[0] > canal.width() / 2 + 0.5 && !mask.reservedNear(x, z, 1))
             {
                 c.set(x, street + 1, z, Mats.BORNE.get());
             }

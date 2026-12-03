@@ -1,10 +1,15 @@
 package fr.kodistan.interregne.cite.palais;
 
+import fr.kodistan.interregne.cite.CiteClearance;
+import fr.kodistan.interregne.cite.build.CiteRegistry;
 import fr.kodistan.interregne.cite.build.CiteScene;
+import fr.kodistan.interregne.cite.decor.Mats;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.RotatedPillarBlock;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
@@ -53,5 +58,34 @@ class PiedEscalierTest
           .append(" y ").append(e[1]).append("..").append(e[4]).append(" z ").append(e[2]).append("..").append(e[5]));
         System.out.println("PIED " + (found.isEmpty() ? "dégagé" : b));
         assertTrue(found.isEmpty(), "arbres à moins de " + MARGIN + " blocs des parapets, au pied du grand escalier :" + b);
+    }
+
+    /**
+     * The quay bollards of the canals keep off the plan's paths and their edges (capture escalier_1_pied: one stood in the
+     * middle of the foot of the stair, at x -8 z -24, on the round end of volee_ouest that the band test of pathsClear skips).
+     */
+    @Test
+    void noBollardOnTheWay()
+    {
+        final CiteScene scene = CiteScene.get();
+        final CiteClearance mask = scene.plan.clearance();
+        final CiteScene.Part rues = scene.part(CiteRegistry.RUES);
+        final net.minecraft.world.level.block.Block borne = Mats.BORNE.get().getBlock();
+        final List<String> found = new ArrayList<>();
+        final int[] count = {0};
+        rues.canvas().forEach((x, y, z, s) -> {
+            if (s.getBlock() != borne)
+            {
+                return;
+            }
+            count[0]++;
+            if (mask.reservedNear(x, z, 1))
+            {
+                found.add(x + " " + y + " " + z + " (" + mask.kind(x, z) + ")");
+            }
+        });
+        System.out.println("BORNES " + count[0] + " sur les quais, " + found.size() + " sur un chemin ou au bord");
+        assertTrue(count[0] > 0, "plus aucune borne sur les quais : le test ne voit plus rien");
+        assertTrue(found.isEmpty(), "bornes sur un chemin du plan ou contre lui : " + found);
     }
 }
