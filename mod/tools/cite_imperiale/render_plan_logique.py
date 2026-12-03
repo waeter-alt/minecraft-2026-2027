@@ -180,14 +180,6 @@ def render_map(m, sources, v, avant=False, variante="rigole", labels=False):
     f = plan.get("fleuve")
     if f:
         band(d, v, f["points"], f["largeur"], COL["fleuve"])
-    for o in water_items(sources, avant, variante):
-        s = cpl.Shape.of(o)
-        if s is None:
-            continue
-        if o.get("nature") == "rigole":
-            band(d, v, s.pts, s.width, COL["rigole"], min_px=3)  # trait plein, même à petite échelle
-        else:
-            fill_shape(d, v, s, COL["eau"])
 
     # Sols et fonds (plateforme, escalier, places, zones libres) sous les chemins.
     # Les sols pavés traversables (terrasse, avenue, sol de la plateforme) sont des fonds, pas des obstacles.
@@ -228,6 +220,16 @@ def render_map(m, sources, v, avant=False, variante="rigole", labels=False):
     for n in chemins:
         if n.rang == 1:
             band(d, v, n.shape.pts, n.shape.width, COL["rang1"], n.shape.butt)
+    # L'eau après les sols, places et chemins : peinte dessous, elle disparaissait sous la Grand-rue, l'escalier et les
+    # places, et ni les ponts ni les défauts C3 « coupe l'eau sans pont » ne se lisaient. Les ponts passent par-dessus.
+    for o in water_items(sources, avant, variante):
+        s = cpl.Shape.of(o)
+        if s is None:
+            continue
+        if o.get("nature") == "rigole":
+            band(d, v, s.pts, s.width, COL["rigole"], min_px=3)  # trait plein, même à petite échelle
+        else:
+            fill_shape(d, v, s, COL["eau"])
     for n in m.nodes:
         if n.kind == "pont":
             fill_shape(d, v, n.shape, COL["pont"], outline=(60, 40, 20))
