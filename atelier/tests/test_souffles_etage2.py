@@ -159,6 +159,10 @@ class TestCiterne(unittest.TestCase):
         self.assertEqual(nom(e2.NICHE), "minecraft:chest")
         self.assertEqual(dict(BLOCS[e2.NICHE][1])["waterlogged"], "true")
         self.assertTrue(eau((e2.NICHE[0], e2.NICHE[1], e2.NICHE[2] + 1)))                          # de l'eau devant la niche
+        nx, ny, nz = e2.NICHE
+        self.assertEqual(nom((nx, ny + 1, nz)), "minecraft:water")                       # sous un bloc plein, le coffre ne s'ouvre pas
+        for autour in ((nx, ny + 1, nz - 1), (nx - 1, ny + 1, nz), (nx + 1, ny + 1, nz), (nx, ny + 2, nz)):
+            self.assertNotIn(nom(autour), ("minecraft:air", "minecraft:water", "minecraft:light"), autour)       # l'eau ne fuit pas
 
 
 class TestGalerieEtCarillon(unittest.TestCase):

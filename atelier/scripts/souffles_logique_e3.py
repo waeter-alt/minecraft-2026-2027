@@ -2,7 +2,7 @@
 """
 souffles_logique_e3.py - les fonctions de datapack de l'etage 3 de la Tour des Souffles (version 4) : la porte du Nid que la cle du Nid ouvre,
 l'Aire de la Bourrasque (la herse d'entree qui tombe, le combat, la herse de sortie et les trois coffres a la victoire), le Sanctuaire (la
-paravoile, une pour chaque joueur qui vient l'ouvrir) et le premier envol (a l'atterrissage sur la plateforme 11, les quatre courants du Grand
+paravoile dans le coffre du Nid, une pour chaque joueur) et le premier envol (a l'atterrissage sur la plateforme 11, les quatre courants du Grand
 Souffle se levent l'un apres l'autre). Les cinematiques : l'Aire, la victoire, la paravoile, l'envol. Aucun texte qui donne une solution.
 
 Le combat (dossier § 7.2) : la Bourrasque est une Brise de Minecraft sans cerveau (NoAI), dont le datapack tient les mouvements.
@@ -16,7 +16,7 @@ construire(infos, txt, pos) rend {"f", "tick", "reset", "scenes", "charger"} com
 """
 import math
 
-COMPTEURS = ("nidporte", "aire", "boss", "phase", "pt", "pv", "hp", "diff", "ang", "mat", "sanct", "parav", "envol")
+COMPTEURS = ("nidporte", "aire", "boss", "phase", "pt", "pv", "hp", "diff", "ang", "mat", "sanct", "parav", "rempli", "vide", "envol")
 PV_MAX = 80
 DUREES = {1: 400, 2: 120, 3: 140}                                # phases 1, 2 et 3, en ticks
 DECHIRURE = 12                                                   # points de vie perdus pendant « elle boit » : le manteau est dechire
@@ -198,17 +198,33 @@ def construire(infos, txt, pos):
         f"spawnpoint @a {apparition(infos['plateformes']['sanctuaire']['perche'])}")
     tick.append(f"execute if score #sanct souffles matches 0 if score #boss souffles matches 2 if entity @a[{zone(s['zone'])},gamemode=!spectator] "
                 "run function atelier:souffles_sanctuaire_atteint")
-    f["souffles_paravoile_donne"] = _fichier(
-        "Un joueur s'approche du coffre du Nid : il recoit sa paravoile (une pour chaque joueur) ; la premiere fois, la cinematique.",
-        "tag @s add souffles_paravoile", f"give @s donjon:paravoile{LORE_PARAVOILE}", "function atelier:souffles_expl_paravoile",
+    coffre = txt(s["coffre"])
+    dedans = f'data block {coffre} Items[{{id:"donjon:paravoile"}}]'
+    f["souffles_paravoile_coffre"] = _fichier(
+        "La paravoile attend au milieu du coffre du Nid : a la victoire, puis quand un autre joueur le trouve vide.",
+        f"item replace block {coffre} container.13 with donjon:paravoile{LORE_PARAVOILE}", "scoreboard players set #rempli souffles 1",
+        "scoreboard players set #vide souffles 0")
+    f["souffles_paravoile_prise"] = _fichier(
+        "Un joueur a pris sa paravoile (une fois par joueur) ; la premiere fois, la cinematique.",
+        "tag @s add souffles_paravoile", "function atelier:souffles_expl_paravoile",
         "scoreboard players set #etape souffles 15", "playsound minecraft:ui.toast.challenge_complete player @s ~ ~ ~ 1 1",
         "execute if score #parav souffles matches 0 run function atelier:souffles_paravoile_premiere")
     f["souffles_paravoile_premiere"] = _fichier(
         "La premiere paravoile donnee : la cinematique du coffre du Nid (tout de suite si une autre scene est en cours).",
         "scoreboard players set #parav souffles 1", "scoreboard players operation #libre cine = #t cine",
         "execute if score #libre cine matches 0 run function atelier:souffles_cine_debut_paravoile")
-    tick.append(f"execute if score #boss souffles matches 2 {sans_scene} positioned {xyz(s['coffre'])} as @a[distance=..2.5,tag=!souffles_paravoile,"
-                "gamemode=!spectator] run function atelier:souffles_paravoile_donne")
+    # la prise d'abord : une paravoile sortie d'un maj-clic compte avant qu'on regarnisse le coffre. Une paravoile tenue au curseur n'est pas
+    # encore dans l'inventaire : on ne regarnit donc qu'apres une premiere prise reelle (#parav), et 3 s plus tard.
+    tick += ['execute if score #boss souffles matches 2 as @a[tag=!souffles_paravoile,gamemode=!spectator,'
+             'nbt={Inventory:[{id:"donjon:paravoile"}]}] at @s run function atelier:souffles_paravoile_prise',
+             f"execute if score #boss souffles matches 2 if score #rempli souffles matches 0 if block {coffre} minecraft:chest "
+             "run function atelier:souffles_paravoile_coffre",
+             f"execute if {dedans} run scoreboard players set #vide souffles 0",
+             f"execute if score #boss souffles matches 2 if score #rempli souffles matches 1 if score #parav souffles matches 1.. unless {dedans} "
+             f"positioned {xyz(s['coffre'])} if entity @a[distance=..8,tag=!souffles_paravoile,gamemode=!spectator] "
+             "run scoreboard players add #vide souffles 1",
+             "execute if score #vide souffles matches 60.. run function atelier:souffles_paravoile_coffre"]
+    reset.append(f"data remove block {coffre} Items")
     # -------------------------------------------------------------------------------------------- le premier envol et le Grand Souffle
     grand = [c for c in infos["courants"] if c["groupe"] == "grand"]
     for k, c in enumerate(grand, start=1):

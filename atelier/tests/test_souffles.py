@@ -261,6 +261,18 @@ class TestSoufflets(unittest.TestCase):
         self.assertIn("function atelier:souffles_corniche_off", lignes("souffles_reset"))
 
 
+class TestCoffres(unittest.TestCase):
+    def test_chaque_coffre_peut_s_ouvrir_rien_de_plein_au_dessus(self):
+        # un coffre sous un bloc plein ne s'ouvre pas (vu en jeu le 3/12 : la niche immergee de la Citerne)
+        coffres = [c for c in BLOCS if nom(c) == "minecraft:chest"]
+        for texte in F.values():
+            for m in re.finditer(r"setblock (-?\d+) (-?\d+) (-?\d+) minecraft:chest", texte):
+                coffres.append(tuple(int(v) - o for v, o in zip(m.groups(), ds.ORIGINE)))
+        self.assertGreaterEqual(len(coffres), 11)
+        libre = ("minecraft:air", "minecraft:water", "minecraft:light")
+        self.assertEqual([c for c in coffres if nom((c[0], c[1] + 1, c[2])) not in libre], [])
+
+
 class TestObjectifEtKit(unittest.TestCase):
     def test_objectifs_hors_cinematique(self):
         textes = re.findall(r'title @a\[tag=!cine\] actionbar \{"text":"([^"]+)"', F["souffles_objectif"])
@@ -274,8 +286,9 @@ class TestObjectifEtKit(unittest.TestCase):
             self.assertTrue(any(l.startswith("give @s ") and l.endswith(objet) for l in kit), objet)
         for n, texte in F.items():
             for ligne in texte.splitlines():
-                if "donjon:paravoile" in ligne:                      # jamais donnee a l'arrivee : seulement par le coffre du Nid (version 4)
-                    self.assertTrue(ligne == "clear @s donjon:paravoile" or (n == "souffles_paravoile_donne" and ligne.startswith("give @s donjon:paravoile")), n)
+                self.assertFalse(re.search(r"\bgive \S+ donjon:paravoile", ligne), n)      # jamais donnee : on la prend dans le coffre du Nid
+                if "with donjon:paravoile" in ligne:
+                    self.assertEqual(n, "souffles_paravoile_coffre")
 
     def test_aucun_raccourci_d_essai(self):
         self.assertFalse([n for n in F if n.startswith("souffles_va_") or n == "souffles_panneaux"])
@@ -521,7 +534,7 @@ class TestMonde(unittest.TestCase):
             if n.startswith("donjon:"):
                 self.assertIn(n.split(":")[1], connus, n)
         for texte in F.values():
-            for m in re.finditer(r"(?<!give @s )donjon:([a-z_]+)\[", texte):                      # (un objet donne n'est pas un bloc)
+            for m in re.finditer(r"(?<!give @s )(?<!with )donjon:([a-z_]+)\[", texte):            # (un objet donne ou range n'est pas un bloc)
                 self.assertIn(m.group(1), connus)
 
     def test_aucun_texte_en_jeu_ne_parle_de_points_cardinaux(self):

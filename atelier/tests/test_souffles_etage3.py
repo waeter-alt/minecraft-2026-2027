@@ -460,17 +460,44 @@ class TestLogiqueEtage3(unittest.TestCase):
                         "function atelier:souffles_herse_entree_ouvre", "function atelier:souffles_mats_repos"):
             self.assertIn(attendu, corps)
 
-    def test_le_sanctuaire_une_fois_la_paravoile_une_par_joueur_avec_son_infobulle_et_la_cinematique_la_premiere_fois(self):
-        donne = lignes("souffles_paravoile_donne")
-        self.assertIn("tag @s add souffles_paravoile", donne)
-        give = next(l for l in donne if l.startswith("give @s donjon:paravoile"))
-        self.assertIn("minecraft:lore", give)
-        self.assertIn("Plane au-dessus du vide", give)
-        self.assertIn("execute if score #parav souffles matches 0 run function atelier:souffles_paravoile_premiere", donne)
-        tick = next(l for l in lignes("souffles_tick") if l.endswith("function atelier:souffles_paravoile_donne"))
-        self.assertIn("as @a[distance=..2.5,tag=!souffles_paravoile,gamemode=!spectator]", tick)
-        self.assertIn("if score #boss souffles matches 2", tick)                                        # seulement apres la victoire
+    def test_la_paravoile_est_dans_le_coffre_du_nid_des_la_victoire_avec_son_infobulle(self):
+        # vu en jeu le 3/12 : donnee a 2,5 blocs d'un coffre vide qu'on ouvre de bien plus loin, elle n'arrivait jamais
+        coffre = texte(INFOS["etage3"]["sanctuaire"]["coffre"])
+        pose = lignes("souffles_paravoile_coffre")
+        objet = next(l for l in pose if l.startswith(f"item replace block {coffre} container.13 with donjon:paravoile["))
+        self.assertIn("minecraft:lore", objet)
+        self.assertIn("Plane au-dessus du vide", objet)
+        self.assertIn("scoreboard players set #rempli souffles 1", pose)
+        self.assertIn(f"execute if score #boss souffles matches 2 if score #rempli souffles matches 0 if block {coffre} minecraft:chest "
+                      "run function atelier:souffles_paravoile_coffre", lignes("souffles_tick"))
+        remise = lignes("souffles_reset")
+        self.assertIn(f"data remove block {coffre} Items", remise)
+        for compteur in ("rempli", "vide"):
+            self.assertIn(f"scoreboard players set #{compteur} souffles 0", remise)
+
+    def test_la_prendre_compte_une_fois_par_joueur_avec_la_cinematique_la_premiere_fois(self):
+        prise = lignes("souffles_paravoile_prise")
+        self.assertIn("tag @s add souffles_paravoile", prise)
+        self.assertIn("execute if score #parav souffles matches 0 run function atelier:souffles_paravoile_premiere", prise)
+        tick = next(l for l in lignes("souffles_tick") if l.endswith("function atelier:souffles_paravoile_prise"))
+        self.assertEqual(tick, 'execute if score #boss souffles matches 2 as @a[tag=!souffles_paravoile,gamemode=!spectator,'
+                               'nbt={Inventory:[{id:"donjon:paravoile"}]}] at @s run function atelier:souffles_paravoile_prise')
         self.assertIn("tag @a remove souffles_paravoile", lignes("souffles_reset"))
+
+    def test_un_autre_joueur_sans_paravoile_trouve_le_coffre_regarni(self):
+        coffre = texte(INFOS["etage3"]["sanctuaire"]["coffre"])
+        plein = f'data block {coffre} Items[{{id:"donjon:paravoile"}}]'
+        tick = lignes("souffles_tick")
+        self.assertIn(f"execute if {plein} run scoreboard players set #vide souffles 0", tick)
+        compte = next(l for l in tick if l.endswith("run scoreboard players add #vide souffles 1"))
+        for morceau in ("if score #rempli souffles matches 1", f"unless {plein}",
+                        "if score #parav souffles matches 1..",     # quelqu'un l'a bien prise : pas de seconde pendant qu'il la tient au curseur
+                        "if entity @a[distance=..8,tag=!souffles_paravoile,gamemode=!spectator]"):
+            self.assertIn(morceau, compte)
+        regarni = "execute if score #vide souffles matches 60.. run function atelier:souffles_paravoile_coffre"
+        self.assertIn(regarni, tick)
+        # la prise passe avant le compte : une paravoile prise d'un maj-clic n'est pas remplacee
+        self.assertLess(next(i for i, l in enumerate(tick) if l.endswith("souffles_paravoile_prise")), tick.index(compte))
 
     def test_l_atterrissage_sur_la_plateforme_11_leve_les_quatre_courants_l_un_apres_l_autre_puis_allume_le_levier(self):
         scene = F["souffles_cine_envol"]
@@ -491,7 +518,7 @@ class TestLogiqueEtage3(unittest.TestCase):
         textes = re.findall(r'title @a\[tag=!cine\] actionbar \{"text":"([^"]+)"', F["souffles_objectif"])
         self.assertEqual(textes[11:], list(souffles_explications.ETAPES[11:]))
         for corps, etape in ((lignes("souffles_porte_nid"), 11), (lignes("souffles_aire_atteinte"), 12), (lignes("souffles_bourrasque_vaincue"), 13),
-                             (lignes("souffles_sanctuaire_atteint"), 14), (lignes("souffles_paravoile_donne"), 15), (lignes("souffles_envol_atteint"), 16)):
+                             (lignes("souffles_sanctuaire_atteint"), 14), (lignes("souffles_paravoile_prise"), 15), (lignes("souffles_envol_atteint"), 16)):
             self.assertTrue(any(f"scoreboard players set #etape souffles {etape}" in l for l in corps), etape)
 
 

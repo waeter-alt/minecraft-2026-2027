@@ -224,7 +224,9 @@ def _citerne(b):
     souffles_pied._roche(b, x0, x1, z0, z1, FOND - 1, 18, 311)
     nx, ny, nz = NICHE                                                                  # le coffre immerge : une niche dans le mur nord
     b[NICHE] = S("chest", facing="south", type="single", waterlogged=True)
-    b[(nx, ny, nz - 1)] = S("donjon:pierre_blonde")                                    # son dos : l'eau ne doit pas fuir dehors
+    b[(nx, ny + 1, nz)] = S("water", level=0)                                          # sous un bloc plein, le coffre ne s'ouvre pas
+    for dy in (0, 1):
+        b[(nx, ny + dy, nz - 1)] = S("donjon:pierre_blonde")                           # son dos : l'eau ne doit pas fuir dehors
     b[(nx + 1, ny, nz)] = S("sea_lantern")
 
 

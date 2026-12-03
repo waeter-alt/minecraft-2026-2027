@@ -250,8 +250,10 @@ pose les ancrages des mâts (ils ne sont pas dans la structure : sinon on les ti
 Victoire : le vent tombe, les deux herses se lèvent, trois coffres vides apparaissent. Si tous les joueurs partent ou meurent, le combat
 recommence. Le tourbillon blesse déjà tout être vivant à sa portée (le mod) : il sert de « déchireur ».
 
-**La paravoile.** Pas de coffre qui se vide : en s'approchant du coffre du Nid après la victoire, chaque joueur reçoit sa paravoile (une pour
-chacun, comme le dit le dossier), une seule cinématique la première fois. Elle porte une infobulle. **Le premier envol** : à l'atterrissage sur
+**La paravoile.** À la victoire, elle est posée au milieu du coffre du Nid : on l'ouvre et on la prend. Une par joueur (comme le dit le
+dossier) : un autre joueur sans la sienne devant le coffre vide le retrouve garni 3 s plus tard. Une seule cinématique, à la première prise.
+Elle porte une infobulle. (Avant le 3/12 elle était donnée à 2,5 blocs d'un coffre vide : on l'ouvre de plus loin, elle n'arrivait pas.)
+**Le premier envol** : à l'atterrissage sur
 la plateforme 11, cinématique : les quatre courants du mât se lèvent l'un après l'autre, les manches à air se tendent, le Grand Souffle rugit ;
 le levier de la corniche passe en position haute (sans cela il éteindrait tout).
 
@@ -267,8 +269,8 @@ Tests : le nid s'atteint à pied jusqu'à 2 blocs du coffre, la caméra ne trave
 `souffles_nid_plan.md`. Rendu du bloc pas encore vu en jeu. Le bloc de la lampe de l'aile C passe en 4.16.0.
 
 **Écarts au dossier** : l'Aire et le Sanctuaire ne sont pas à côté de la Citerne : l'Aire est à l'est du Carillon, au-dessus du Parvis, et le
-Sanctuaire au-dessus de la salle des soufflets ; ni S2 ni S3 (le retour se fait par l'eau du puits) ; le coffre du Nid donne la paravoile par
-commande plutôt que par son contenu ; les flèches ne sont pas détournées ; les rafales sont de vrais courants d'air (poussée douce).
+Sanctuaire au-dessus de la salle des soufflets ; ni S2 ni S3 (le retour se fait par l'eau du puits) ; les flèches ne sont pas détournées ;
+les rafales sont de vrais courants d'air (poussée douce).
 
 **Contrôles** : le parcours calculé (la clé ouvre la porte, rien de l'étage 3 sans elle, aucun raccourci vers l'Aire ni le Sanctuaire, pas de
 plateforme 11 sans paravoile), le vol simulé depuis tout le bord du Balcon 3, la machine à phases du combat rejouée tick par tick sur les
