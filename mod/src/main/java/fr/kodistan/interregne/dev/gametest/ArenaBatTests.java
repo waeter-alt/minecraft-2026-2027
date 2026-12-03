@@ -45,7 +45,8 @@ import static fr.kodistan.interregne.dev.gametest.ArenaSessionTests.player;
  * The baseball bat (mod/docs/mode-pvp.md, 5.5; docs/oneshot/mode-pvp-conception.md, 8): it stays in its slot whatever
  * the player does, the arena's guards stop its blow (and then nothing happens), a fall after a throw is the batter's
  * kill, a victim gone during the freeze frame is not thrown, and the exit loses nothing. Real mock players, as in
- * ArenaCombatTests (their spawn invulnerability runs out before any blow).
+ * ArenaCombatTests. Their spawn invulnerability only runs out as they tick, and a mock player in the arena does not
+ * always tick: the victim's is ended by hand, or a blow could fail on a timing no real player meets.
  */
 @GameTestHolder(InterregneMod.MODID)
 @PrefixGameTestTemplate(false)
@@ -89,6 +90,46 @@ public final class ArenaBatTests
         standAt(victim, level, at);
         standAt(batter, level, at.north(2));
         victim.invulnerableTime = 0;
+        setSpawnInvulnerability(victim, 0);
+    }
+
+    /** ServerPlayer.spawnInvulnerableTime, private, counted down only when the player ticks; -1 when out of reach. */
+    private static int spawnInvulnerability(final ServerPlayer player)
+    {
+        try
+        {
+            final java.lang.reflect.Field field = ServerPlayer.class.getDeclaredField("spawnInvulnerableTime");
+            field.setAccessible(true);
+            return field.getInt(player);
+        }
+        catch (final ReflectiveOperationException | RuntimeException e)
+        {
+            return -1;
+        }
+    }
+
+    private static void setSpawnInvulnerability(final ServerPlayer player, final int ticks)
+    {
+        try
+        {
+            final java.lang.reflect.Field field = ServerPlayer.class.getDeclaredField("spawnInvulnerableTime");
+            field.setAccessible(true);
+            field.setInt(player, ticks);
+        }
+        catch (final ReflectiveOperationException e)
+        {
+            throw new IllegalStateException("ServerPlayer.spawnInvulnerableTime introuvable", e);
+        }
+    }
+
+    /** Why a blow may not land, for a failure message that says it instead of a bare « ne porte pas ». */
+    private static String state(final ServerPlayer batter, final ServerPlayer victim)
+    {
+        return "batte " + ArenaBat.carries(batter) + ", en main " + ArenaBat.isBat(batter.getMainHandItem())
+          + " ; victime : invulnérable d'arrivée " + spawnInvulnerability(victim) + " ticks, recharge " + victim.invulnerableTime
+          + ", change de dimension " + victim.isChangingDimension() + ", morte " + ArenaDeath.isDead(victim)
+          + ", protégée " + ArenaDeath.isProtected(victim) + ", même niveau " + (victim.level() == batter.level())
+          + ", distance " + String.format(java.util.Locale.ROOT, "%.2f", victim.position().distanceTo(batter.position()));
     }
 
     private static void done(final ServerPlayer... players)
@@ -238,6 +279,8 @@ public final class ArenaBatTests
                 final BlockPos at = victim.blockPosition();
                 standAt(batter, level, at.north(2));
                 victim.invulnerableTime = 0;
+                // Else the blow could fail on this and not on the protection the test is about
+                setSpawnInvulnerability(victim, 0);
                 final float health = victim.getHealth();
                 ArenaBat.give(batter);
                 helper.assertFalse(ArenaBat.swing(batter, 1), "la batte a frappé un joueur protégé");
@@ -266,7 +309,7 @@ public final class ArenaBatTests
             final int slot = batter.getInventory().selected;
             ArenaBat.give(batter);
             final ItemStack setAside = ArenaBat.setAside(batter);
-            helper.assertTrue(ArenaBat.swing(batter, 1), "le coup de batte ne porte pas");
+            helper.assertTrue(ArenaBat.swing(batter, 1), "le coup de batte ne porte pas : " + state(batter, victim));
             helper.assertFalse(ArenaBat.carries(batter), "batte pas cassée après un coup");
             helper.assertTrue(bats(batter) == 0, "batte restée après un coup");
             helper.assertTrue(ItemStack.matches(batter.getInventory().getItem(slot), setAside), "objet mis de côté pas rendu après le coup");
@@ -298,7 +341,7 @@ public final class ArenaBatTests
         helper.runAfterDelay(JOINED, () -> {
             faceOff(batter, victim, level, arena.spawns().get(0).pos().offset(4, 0, -4));
             ArenaBat.give(batter);
-            helper.assertTrue(ArenaBat.swing(batter, 1), "le coup de batte ne porte pas");
+            helper.assertTrue(ArenaBat.swing(batter, 1), "le coup de batte ne porte pas : " + state(batter, victim));
             helper.assertTrue(ArenaSessions.exit(victim, true), "sortie de la victime refusée");
             final Vec3 before = victim.getDeltaMovement();
             final net.minecraft.resources.ResourceKey<Level> outside = victim.level().dimension();

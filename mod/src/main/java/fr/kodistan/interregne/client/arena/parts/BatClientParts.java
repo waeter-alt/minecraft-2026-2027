@@ -8,12 +8,17 @@ import fr.kodistan.interregne.arena.item.ArenaBatItem;
 import fr.kodistan.interregne.client.arena.ClientArena;
 import fr.kodistan.interregne.network.ArenaBatHitPayload;
 import fr.kodistan.interregne.network.ArenaStatePayload;
+import net.minecraft.Util;
+import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.client.resources.model.ModelBakery;
 import net.minecraft.client.resources.model.ModelResourceLocation;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
@@ -25,9 +30,11 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.ModelEvent;
 import net.neoforged.neoforge.client.event.MovementInputUpdateEvent;
+import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RenderHandEvent;
 import net.neoforged.neoforge.client.event.RenderPlayerEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
+import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.common.NeoForge;
 
 import java.util.Map;
@@ -35,7 +42,8 @@ import java.util.Map;
 /**
  * Client side of the bat (T10, mod/docs/mode-pvp.md, 5.5): the freeze frame of a hit (camera and inputs held for its
  * ticks), the charge that shakes the bat (in hand, and the whole batter seen from outside) and makes it glow once full,
- * the tick-tock of the last 5 seconds, and a stand-in look while the bat has no model of its own.
+ * the tick-tock of the last 5 seconds, « HOME RUN » in big for the batter and the victim, and a stand-in look while
+ * the bat has no model of its own.
  */
 public final class BatClientParts
 {
@@ -56,6 +64,24 @@ public final class BatClientParts
     private static float[] handShake;
     private static int lastTickTock = -1;
 
+    /**
+     * « HOME RUN » at a hit: punched in, held, faded out, in real time (the freeze frame holds the game, not this).
+     * Above the crosshair, so it never covers the announcements, which are written under it.
+     */
+    private static final long HOME_RUN_ZOOM_MS = 150;
+    private static final long HOME_RUN_MS = 1600;
+    private static final long HOME_RUN_FADE_MS = 450;
+    /** Text scale in GUI pixels, its floor in screen pixels (big at any GUI scale), and the widest it may be. */
+    private static final float HOME_RUN_SCALE = 3F;
+    private static final float HOME_RUN_MIN_PIXELS = 48F;
+    private static final float HOME_RUN_MAX_WIDTH = 0.9F;
+    private static final int HOME_RUN_GAP = 14;
+    private static final int HOME_RUN_COLOR = 0xFFC940;
+    /** Real time of the last hit, 0 without one. */
+    private static long homeRunAt;
+    /** UiShot: client ticks left during which the text is shown held, 0 otherwise. */
+    private static int homeRunDemoTicks;
+
     private BatClientParts()
     {
     }
@@ -65,6 +91,8 @@ public final class BatClientParts
     {
         ArenaBatItem.setFoil(BatClientParts::glows);
         modBus.addListener(ModelEvent.ModifyBakingResult.class, BatClientParts::standInModel);
+        modBus.addListener(RegisterGuiLayersEvent.class, event -> event.registerAbove(VanillaGuiLayers.HOTBAR,
+          ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "arena_home_run"), BatClientParts::renderHomeRun));
         NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, event -> tick());
         NeoForge.EVENT_BUS.addListener(MovementInputUpdateEvent.class, BatClientParts::holdInputs);
         NeoForge.EVENT_BUS.addListener(InputEvent.InteractionKeyMappingTriggered.class, BatClientParts::holdClicks);
@@ -87,6 +115,8 @@ public final class BatClientParts
         frozenPitch = player.getXRot();
         cameraYaw = Float.NaN;
         cameraPitch = Float.NaN;
+        homeRunAt = Util.getMillis();
+        homeRunDemoTicks = 0;
     }
 
     private static boolean frozen()
@@ -227,6 +257,10 @@ public final class BatClientParts
     /** Tick-tock once a second over the bat's last 5 seconds, from the HUD state's countdown. */
     private static void tick()
     {
+        if (homeRunDemoTicks > 0)
+        {
+            homeRunDemoTicks--;
+        }
         final Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || !ClientArena.inArena())
         {
@@ -246,6 +280,66 @@ public final class BatClientParts
             lastTickTock = second;
             mc.getSoundManager().play(SimpleSoundInstance.forUI(ArenaSounds.BAT_TICK, 1F));
         }
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // HOME RUN
+
+    /** For UiShot: the text held in full for 2 seconds, long enough for a capture and gone before the next one. */
+    public static void demoHomeRun(final boolean shown)
+    {
+        homeRunDemoTicks = shown ? 40 : 0;
+        homeRunAt = 0;
+    }
+
+    private static void renderHomeRun(final GuiGraphics graphics, final DeltaTracker delta)
+    {
+        final Minecraft mc = Minecraft.getInstance();
+        if (mc.options.hideGui || !ClientArena.inArena())
+        {
+            return;
+        }
+        final long elapsed;
+        if (homeRunDemoTicks > 0)
+        {
+            elapsed = HOME_RUN_ZOOM_MS;
+        }
+        else if (homeRunAt != 0 && Util.getMillis() - homeRunAt < HOME_RUN_MS)
+        {
+            elapsed = Util.getMillis() - homeRunAt;
+        }
+        else
+        {
+            homeRunAt = 0;
+            return;
+        }
+        final float fadeLeft = (HOME_RUN_MS - elapsed) / (float) HOME_RUN_FADE_MS;
+        final int alpha = (int) (Math.min(1F, fadeLeft) * 255);
+        // Minecraft draws a text with almost no alpha fully opaque
+        if (alpha < 8)
+        {
+            return;
+        }
+        final Font font = mc.font;
+        final String text = Component.translatableWithFallback("interregne.arena.announce.home_run", "HOME RUN").getString();
+        final int screenWidth = graphics.guiWidth();
+        final float size = Math.max(HOME_RUN_SCALE, HOME_RUN_MIN_PIXELS / font.lineHeight / (float) mc.getWindow().getGuiScale());
+        // Punched in: from half again as big down to its size; never wider than the screen allows
+        final float zoom = elapsed < HOME_RUN_ZOOM_MS ? 1.5F - 0.5F * elapsed / HOME_RUN_ZOOM_MS : 1F;
+        final float scale = Math.min(size * zoom, screenWidth * HOME_RUN_MAX_WIDTH / Math.max(1, font.width(text) + 2));
+        final float bottom = graphics.guiHeight() / 2F - HOME_RUN_GAP;
+        final int color = (alpha << 24) | HOME_RUN_COLOR;
+        final int outline = (alpha << 24) | 0x1A0A00;
+        graphics.pose().pushPose();
+        graphics.pose().translate(screenWidth / 2F, bottom - font.lineHeight * scale, 0);
+        graphics.pose().scale(scale, scale, 1);
+        final int left = -font.width(text) / 2;
+        graphics.drawString(font, text, left - 1, 0, outline, false);
+        graphics.drawString(font, text, left + 1, 0, outline, false);
+        graphics.drawString(font, text, left, -1, outline, false);
+        graphics.drawString(font, text, left, 1, outline, false);
+        graphics.drawString(font, text, left, 0, color, false);
+        graphics.pose().popPose();
     }
 
     // ---------------------------------------------------------------------------------------------------------------

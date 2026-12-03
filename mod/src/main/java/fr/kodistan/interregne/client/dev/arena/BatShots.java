@@ -3,6 +3,7 @@ package fr.kodistan.interregne.client.dev.arena;
 import fr.kodistan.interregne.arena.ArenaBatParts;
 import fr.kodistan.interregne.client.arena.Announcer;
 import fr.kodistan.interregne.client.arena.ClientArena;
+import fr.kodistan.interregne.client.arena.parts.BatClientParts;
 import fr.kodistan.interregne.client.dev.UiScenarios;
 import fr.kodistan.interregne.network.ArenaEnterPayload;
 import fr.kodistan.interregne.network.ArenaStatePayload;
@@ -21,8 +22,9 @@ import java.util.List;
  *   <li>{@code arene-hud-batte-epaule}: the same in Shoulder Surfing's view, looking at the ground close by with its
  *   crosshair made dynamic, so that the crosshair (and the circle with it) leaves the middle.</li>
  *   <li>{@code arene-hud-batte-rouge}: shoulder view, the last seconds (red).</li>
+ *   <li>{@code arene-hud-homerun}: « HOME RUN » in big over the crosshair, as at a hit (the bat is gone then).</li>
  * </ul>
- * {@code arene-hud-batte} as a spec adds all three. The view, the pitch and Shoulder Surfing's crosshair type are put
+ * {@code arene-hud-batte} as a spec adds all four. The view, the pitch and Shoulder Surfing's crosshair type are put
  * back by the next normal target; the crosshair type is only changed in memory, never saved.
  */
 public final class BatShots
@@ -43,9 +45,11 @@ public final class BatShots
                 targets.add(target("arene-hud-batte", false, 360));
                 targets.add(target("arene-hud-batte-epaule", true, 360));
                 targets.add(target("arene-hud-batte-rouge", true, 99));
+                targets.add(homeRun());
             }
             case "arene-hud-batte-epaule" -> targets.add(target(spec, true, 360));
             case "arene-hud-batte-rouge" -> targets.add(target(spec, true, 99));
+            case "arene-hud-homerun" -> targets.add(homeRun());
             default ->
             {
                 return false;
@@ -73,6 +77,27 @@ public final class BatShots
             ClientArena.demo(new ArenaEnterPayload("portes", "Les Portes", "fermee"),
               new ArenaStatePayload("", 0, 0, true, 2, 12, List.of(), ticksLeft + 30, TOTAL, "guerrier"), 60_000);
             Announcer.demo(null, 0, List.of());
+            BatClientParts.demoHomeRun(false);
+        });
+    }
+
+    /** Right after a hit: the bat is broken, the circle gone, the text held at its full size. */
+    private static UiScenarios.Target homeRun()
+    {
+        return new UiScenarios.Target("arene-hud-homerun", 20, () -> {
+            final Minecraft mc = Minecraft.getInstance();
+            mc.setScreen(null);
+            mc.options.pauseOnLostFocus = false;
+            final LocalPlayer player = mc.player;
+            player.getActiveEffectsMap().clear();
+            player.getInventory().setItem(player.getInventory().selected, ItemStack.EMPTY);
+            view(mc, false);
+            player.setXRot(0F);
+            player.xRotO = 0F;
+            ClientArena.demo(new ArenaEnterPayload("portes", "Les Portes", "fermee"),
+              new ArenaStatePayload("", 0, 0, true, 2, 12, List.of(), 0, TOTAL, "guerrier"), 60_000);
+            Announcer.demo(null, 0, List.of());
+            BatClientParts.demoHomeRun(true);
         });
     }
 

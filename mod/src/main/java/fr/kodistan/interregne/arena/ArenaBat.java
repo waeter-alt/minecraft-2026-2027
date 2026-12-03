@@ -410,6 +410,7 @@ public final class ArenaBat
             PENDING.put(victim.getUUID(), new Launch(victim.getUUID(), game, victim.level().dimension(), new Vec3(speed[0], speed[1], speed[2]),
               batter.server.getTickCount() + BatKnockback.FREEZE_TICKS));
         }
+        // Both clients write « HOME RUN » in big at this payload (BatClientParts)
         final ArenaBatHitPayload freeze = new ArenaBatHitPayload(BatKnockback.FREEZE_TICKS, batter.getId(), victim.getId());
         PacketDistributor.sendToPlayer(batter, freeze);
         PacketDistributor.sendToPlayer(victim, freeze);
@@ -417,7 +418,6 @@ public final class ArenaBat
         level.playSound(null, victim.getX(), victim.getY(), victim.getZ(), ArenaSounds.BAT_IMPACT, SoundSource.PLAYERS, 1.5F, 1F);
         level.playSound(null, victim.getX(), victim.getY(), victim.getZ(), ArenaSounds.BAT_HOME_RUN, SoundSource.PLAYERS, 1.5F, 1F);
         level.playSound(null, victim.getX(), victim.getY(), victim.getZ(), ArenaSounds.CROWD_BIG, SoundSource.PLAYERS, 1F, 1F);
-        batter.displayClientMessage(Component.literal("HOME RUN !").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), true);
         breakBat(batter, true);
         return true;
     }
