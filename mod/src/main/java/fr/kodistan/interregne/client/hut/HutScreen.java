@@ -123,6 +123,8 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
     @Nullable
     private EditBox bodyField;
     private boolean fieldDrawn;
+    /** Whether the body was told the window opened: init runs again on every resize and on the way back from a page on top. */
+    private boolean bodyOpened;
     private final BodyKit kit = new BodyKit(this);
 
     private HutScreen(final IBuildingView building, @Nullable final Screen parent)
@@ -280,6 +282,11 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         if (body != null)
         {
             body.widgets(font, this::addWidget);
+            if (!bodyOpened)
+            {
+                bodyOpened = true;
+                body.opened(building);
+            }
         }
     }
 

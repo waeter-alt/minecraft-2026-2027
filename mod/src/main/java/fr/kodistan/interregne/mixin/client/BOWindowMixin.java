@@ -67,13 +67,6 @@ public abstract class BOWindowMixin
                 net.neoforged.neoforge.network.PacketDistributor.sendToServer(new fr.kodistan.interregne.network.RegionalBankActionPayload(
                   building.getPosition(), fr.kodistan.interregne.network.RegionalBankActionPayload.OPEN, 0));
             }
-            else if (building instanceof fr.kodistan.interregne.region.BuildingDepotRegional.View)
-            {
-                // The Dépôt Régional is a hut window with its own body: open it now, the server answers with the state it shows
-                HutScreen.open(building);
-                net.neoforged.neoforge.network.PacketDistributor.sendToServer(new fr.kodistan.interregne.network.RegionActionPayload(
-                  building.getPosition(), fr.kodistan.interregne.network.RegionActionPayload.COMPTOIR_OPEN, 0, 0));
-            }
             else if (building instanceof fr.kodistan.interregne.commerce.BuildingRelaisCommercial.View)
             {
                 // The Relais commercial is a hut window with its own body: open it now, the server answers with the state it shows

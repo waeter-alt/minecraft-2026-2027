@@ -25,6 +25,14 @@ public interface HutBody
     }
 
     /**
+     * The window opens on this building, whatever opened it (the hut block, the colony hub, a citizen's sheet): once per
+     * window, not again when it lays itself out anew. A body that shows the server's answer asks for it here.
+     */
+    default void opened(final IBuildingView building)
+    {
+    }
+
+    /**
      * The pages after the overview.
      */
     default List<Tab> tabs(final IBuildingView building)
