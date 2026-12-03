@@ -19,6 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import monde_atelier  # noqa: E402
 import souffles_aile_a  # noqa: E402
 import souffles_aile_b  # noqa: E402
+import souffles_aile_c  # noqa: E402
 import souffles_etage1  # noqa: E402
 import souffles_etage2  # noqa: E402
 import souffles_etage3  # noqa: E402
@@ -34,7 +35,7 @@ NOM_MONDE = "Tour des Souffles"
 ORIGINE = (0, 190, 0)                       # monde = gabarit + ORIGINE : les nuages du jeu (y 192) passent sous le bassin
 BORNES = ((-144, -26, -84), (100, 122, 96))  # l'emprise videe avant chaque pose (gabarit) ; l'aile A va jusqu'a x 93, l'aile B jusqu'a x -141
 STRUCTURES = ("souffles_puits", "souffles_pied", "souffles_etage1", "souffles_etage2", "souffles_etage3", "souffles_aile_a", "souffles_aile_b",
-              "souffles_nuages")
+              "souffles_aile_c", "souffles_nuages")
 # les eaux sous le seuil de chute, vues de dessus (x0, z0, x1, z1) : le bassin en trois boites, le pertuis et le bassin de la poterne,
 # les deux fosses des soufflets, le bassin de la Fosse et la salle noyee de la Roue Maitresse ; le rattrapage les epargne. Aucune colonne
 # de vide n'y entre : qui rate le saut au-dessus du gouffre est rattrape, il ne tombe pas dans la salle noyee.
@@ -61,9 +62,12 @@ def construire():
     etage3 = souffles_etage3.construire(blocs, infos)
     aile_a = souffles_aile_a.construire(blocs, tout({"p": blocs, "d": pied, "1": etage1, "2": etage2, "3": etage3, "n": nuages}), infos)
     aile_b = souffles_aile_b.construire(pied, tout({"p": blocs, "d": pied, "1": etage1, "2": etage2, "3": etage3, "a": aile_a, "n": nuages}), infos)
+    aile_c = souffles_aile_c.construire(blocs, tout({"p": blocs, "d": pied, "1": etage1, "2": etage2, "3": etage3, "a": aile_a, "b": aile_b,
+                                                     "n": nuages}), infos)
     infos.update(bassin=BASSIN, chute=CHUTE)
     parts = {"souffles_puits": blocs, "souffles_pied": pied, "souffles_etage1": etage1, "souffles_etage2": etage2, "souffles_etage3": etage3,
-             "souffles_aile_a": aile_a, "souffles_aile_b": aile_b, "souffles_nuages": nuages}
+             "souffles_aile_a": aile_a, "souffles_aile_b": aile_b,
+             "souffles_aile_c": aile_c, "souffles_nuages": nuages}
     # les points ou l'on arrive restent degages : on y ote les plantes
     for x, y, z, _ in [infos["arrivee"]] + [p["perche"] for p in infos["plateformes"].values()]:
         for part in parts.values():

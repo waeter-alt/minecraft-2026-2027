@@ -379,6 +379,36 @@ dernier perchoir (`HORS_TOIT`, `souffles_rattrape`, trois boîtes dans le tick).
 **La remise à zéro** reprend aussi les clés d'étain et du Nid et redonne l'équipement de départ. Elle ne vide pas les emplacements
 d'accessoires (paravoile au dos, cape).
 
+## Version 5, aile C : la Volière, la passerelle haute, le Paratonnerre (3/12/2026)
+
+L'aile se fait dans n'importe quel ordre avec A et B. On y entre depuis le perron de l'étage 4, par un couloir percé au nord dans la paroi
+du Puits. Aucun changement du mod : la paravoile se replie déjà quand le crochet tient, la lampe d'orage est en blocs de Minecraft.
+
+- **La Volière (salle 16)** : une cage fermée (trois fantômes). 21 blocs de vide séparent le sol d'entrée du second perchoir, 6 blocs plus
+  haut. Un pan de pierre pend au-dessus du vide et cache l'ancrage depuis l'entrée. On s'élance voile ouverte, on passe sous le pan, on tire,
+  la voile se replie pendant la traction, on la rouvre (ESPACE) et on plane jusqu'au perchoir. Marge simulée pour rouvrir : environ 0,6 s.
+- **La passerelle haute**, puis **le Paratonnerre (salle 17)** : un anneau de traction lève pour de bon un courant au-dessus du gouffre ;
+  on y monte et on plane jusqu'à la tour, 6 blocs plus haut que le départ. La penne d'orage allume la troisième lampe du perron.
+- **Retour** : trois cloches ramènent au perron (`souffles_rappel_perron`).
+- **Trois lampes** : `souffles_lampes_etape`, appelée par les trois pennes ; deux lampes = étape 20, trois = étape 21.
+
+**Écarts avec le dossier de conception** : l'ancrage de la Volière est plus haut (y 104) et le perchoir plus grand et plus près de l'entrée
+(sinon il fallait rouvrir la voile en moins de 0,3 s) ; il touche la paroi ouest pour qu'un vol trop long ne finisse pas dans le vide. Le
+« grand saut » de retour est remplacé par une cloche : il ne passait pas la margelle du Puits. L'orage est un décor (sons et étincelles),
+aucun éclair n'est appelé.
+
+**La grille de la cage** : les montants sont en `quartz_pillar` (plein), pas en colonne blonde. Le jeu recalcule les raccords des barreaux à
+la pose et ne les raccorde pas à une colonne de 12 pixels : il restait des jours aux montants, et 1 402 barreaux différaient du gabarit (la
+capture les aurait gardés comme des retouches). `_raccorder` écrit les raccords tels que le jeu les rend ; vérifier avec `ident.py` (0 écart).
+
+**Pas de sortie de parcours** : depuis l'aile on planait jusqu'aux toits de l'aile A et de l'étage 1, et sur le faîte du Puits. Règle
+`rattrapage` : qui a foulé en dernier une plateforme de l'aile C revient à elle dès que ses pieds passent sous y 76 (où qu'il soit) ou
+qu'il survole le haut du Puits. Les lignes viennent après celles qui retiennent la dernière plateforme. Restent possibles, sans danger : se
+tenir sur les garde-corps de la passerelle ou sur l'anneau.
+
+**La suite** : la Porte des Trois Pennes et Séraphin (version 6) ne sont pas construits ; à l'étape 21 l'objectif annonce une porte qui
+n'existe pas encore.
+
 ## Pour l'agent qui construit
 
 `atelier/scripts/donjon_souffles.py` et `souffles_*.py`, `verif_souffles.py`, tests `atelier/tests/test_souffles.py`, sources

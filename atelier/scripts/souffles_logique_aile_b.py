@@ -6,7 +6,7 @@ Fosse (3 s de souffle, 4 s de silence, leurs manches a air), les perchoirs et le
 de l'etage 4, que la penne allume pendant une cinematique. Aucun texte qui donne une solution, rien dans le chat.
 construire(infos, txt, pos) rend {"f", "tick", "reset", "scenes", "charger", "arrivee", "objectif"} comme souffles_logique_aile_a.
 
-L'aile B se fait avant ou apres l'aile A : elle n'ecrit donc jamais dans #etape sauf pour les deux lampes (etape 20 quand les deux brillent).
+L'aile B se fait avant ou apres les autres : elle n'ecrit jamais dans #etape ; sa penne appelle le compte commun des lampes (aile C).
 Son propre avancement est #progb (0 : rien ; 1 : la Fosse ; 2 : le perchoir ; 3 : la corniche ; 4 : la salle noyee ; 5 : les freins ont cede ;
 6 : la roue tourne ; 7 : la penne est prise), qui ne fait que monter ; sa ligne d'objectif ne s'affiche que dans la Fosse.
 #aile dit laquelle des deux ailes on a visitee en dernier (1 : A, 2 : B) : c'est elle qui choisit le point de reapparition d'un joueur qui arrive.
@@ -136,7 +136,7 @@ def construire(infos, txt, pos):
         "scoreboard players set #penneb souffles 1", sur_prog(0, 6, 7), "kill @e[type=minecraft:item_display,tag=souffles_penne_b]",
         f"playsound minecraft:entity.allay.item_thrown master @a {xyz(pedestal, 1.0)} 3 1.2",
         f"particle minecraft:end_rod {xyz(pedestal, 1.6)} 0.2 0.3 0.2 0.05 24", "function atelier:souffles_expl_penne_cuivre",
-        sur_etape(19, 19) + "scoreboard players set #etape souffles 20", "scoreboard players operation #libre cine = #t cine",
+        "function atelier:souffles_lampes_etape", "scoreboard players operation #libre cine = #t cine",
         "execute if score #libre cine matches 0 run function atelier:souffles_cine_debut_penne_b",
         "execute unless score #libre cine matches 0 run function atelier:souffles_lampe_cuivre_allume")
     tick.append(f"execute if score #penneb souffles matches 0 if score #roueb souffles matches 1 if score #t cine matches 0 positioned {xyz(pedestal)} "

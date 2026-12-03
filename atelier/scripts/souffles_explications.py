@@ -28,6 +28,7 @@ ETAPES = (
     "Une penne repose sur son piédestal : prends-la, elle réveille quelque chose",                      # 18
     "La lampe d'azur est allumée : deux autres attendent, ailleurs dans la Tour",                       # 19
     "Deux lampes sont allumées : la dernière attend, ailleurs dans la Tour",                            # 20
+    "Les trois lampes brillent : la Porte des Trois Pennes les attendait, sur le perron",               # 21
 )
 
 # l'objectif dans la Fosse aux Rabattants (aile B), par avancement (#progb de 1 a 7) : il remplace l'objectif ci-dessus tant qu'on y est
@@ -73,6 +74,11 @@ LIEUX = {
     "freins": ("Les freins ont cédé", "Elle n'attend plus qu'un élan"),
     "roue_lancee": ("La Roue Maîtresse tourne", "L'eau s'apaise, un éclat brille en haut"),
     "penne_cuivre": ("La penne de cuivre", "Quelque part, une lampe s'allume"),
+    "voliere": ("La Volière", "Un vide, et un perchoir plus haut que toi"),
+    "perchoir16": ("Le second perchoir", "Une passerelle repart d'ici"),
+    "courant17": ("Un souffle se lève", "Au-dessus du gouffre, l'air monte"),
+    "tour": ("Le Paratonnerre", "L'orage gronde, une penne luit"),
+    "penne_orage": ("La penne d'orage", "Quelque part, une lampe s'allume"),
 }
 
 

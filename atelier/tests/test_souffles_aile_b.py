@@ -575,10 +575,10 @@ class TestLogiqueDeLAileB(unittest.TestCase):
         self.assertGreater(math.dist(vues[0][:3], but), 12)
 
     def test_les_deux_lampes_font_passer_l_objectif_commun_a_l_etape_20_quelque_soit_l_ordre(self):
-        self.assertIn("execute if score #etape souffles matches 19..19 run scoreboard players set #etape souffles 20", lignes("souffles_penne_b"))
-        self.assertIn("execute if score #penneb souffles matches 1 run scoreboard players set #etape souffles 20", lignes("souffles_penne_a"))
-        self.assertEqual(len(ex.ETAPES), 21)
-        # l'aile B n'ecrit jamais dans #etape, sauf pour cette etape commune
+        for f in ("souffles_penne_a", "souffles_penne_b"):                       # le compte commun des lampes (voir aile C)
+            self.assertIn("function atelier:souffles_lampes_etape", lignes(f), f)
+        self.assertIn("execute if score #lampes souffles matches 2 run scoreboard players set #etape souffles 20", lignes("souffles_lampes_etape"))
+        # l'aile B n'ecrit jamais dans #etape elle-meme
         for nom_f, corps in F.items():
             if nom_f.startswith(("souffles_rabat", "souffles_fosse", "souffles_perchoir_fosse", "souffles_corniche_roue", "souffles_salle15",
                                  "souffles_roue_", "souffles_freins", "souffles_lampe_cuivre")):

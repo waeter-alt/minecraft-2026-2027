@@ -12,6 +12,7 @@ import souffles_vol as sv
 PORTEE, VITESSE_CROCHET, FREIN, AIMANT = 30.0, 2.5, 0.99, 1.0
 TRACTION, ACCELERATION, ARRIVEE = 0.75, 0.15, 1.2
 YEUX, MILIEU = 1.62, 0.9                      # les yeux et le milieu du corps, au-dessus des pieds
+CONSERVATION, SAUT_LACHER = 1.0, 0.42         # ESPACE en route : part de la vitesse gardee, saut ajoute (vitesseAuLacher, sautAuLacher)
 
 
 def monde(blocs):
@@ -143,26 +144,34 @@ def tir(m, pieds, vise, ancres, fond=0.0):
     return traction(m, pieds, pris[0], fond)
 
 
-def traction(m, pieds, crochet, fond=0.0):
-    """La traction vers un crochet deja accroche en `crochet`, depuis `pieds` (a terre ou en l'air) : meme rendu que `tir`."""
+def traction(m, pieds, crochet, fond=0.0, chute=True, espace=None):
+    """La traction vers un crochet deja accroche en `crochet`, depuis `pieds` (a terre ou en l'air) : meme rendu que `tir`. `espace` : le tick de
+    traction ou l'on appuie sur ESPACE (on lache avec son elan, plus un saut). `chute=False` : rend l'instant du lacher au lieu de la fin de
+    la chute, {fin: "arrive" | "lache" | "espace", pieds, vitesse} : c'est de la qu'on rouvre la paravoile."""
     p, vitesse, proche, sans, v = list(pieds), 0.0, None, 0, (0.0, 0.0, 0.0)
-    for _ in range(400):
+
+    def lacher(etat, v_, lache):
+        if not chute:
+            return {"fin": etat, "pieds": tuple(p), "vitesse": v_}
+        fin, ou = _chute(m, p, v_, fond)
+        return {"fin": fin, "pieds": ou, "lache": lache}
+
+    for t in range(400):
         vers = _plus(crochet, _plus(p, (0, MILIEU, 0)), -1)
         d = math.sqrt(sum(x * x for x in vers))
         proche = d if proche is None else proche
+        if espace is not None and t == espace:
+            return lacher("espace", (v[0] * CONSERVATION, v[1] * CONSERVATION + SAUT_LACHER, v[2] * CONSERVATION), True)
         if d <= ARRIVEE + 0.05:
-            fin, ou = _chute(m, p, (0.0, 0.0, 0.0), fond)
-            return {"fin": fin, "pieds": ou, "lache": False}
+            return lacher("arrive", (0.0, 0.0, 0.0), False)
         if d < proche - 0.02:
             proche, sans = d, 0
         else:
             sans += 1
             if sans > 10:
-                fin, ou = _chute(m, p, v, fond)
-                return {"fin": fin, "pieds": ou, "lache": True}
+                return lacher("lache", v, True)
         vitesse = min(TRACTION, vitesse + ACCELERATION)
         pas = min(vitesse, max(0.12, (d - ARRIVEE) * 0.4))
         v = tuple(x * pas / d for x in vers)
         p, _, _, _ = sv.bouge(m, p, v)
-    fin, ou = _chute(m, p, v, fond)
-    return {"fin": fin, "pieds": ou, "lache": True}
+    return lacher("lache", v, True)

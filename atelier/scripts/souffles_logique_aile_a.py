@@ -125,7 +125,7 @@ def construire(infos, txt, pos):
         "scoreboard players set #pennea souffles 1", "kill @e[type=minecraft:item_display,tag=souffles_penne]",
         f"playsound minecraft:entity.allay.item_thrown master @a {xyz(piedestal, 1.0)} 3 1.6",
         f"particle minecraft:end_rod {xyz(piedestal, 1.6)} 0.2 0.3 0.2 0.05 24", "function atelier:souffles_expl_penne_azur",
-        sur_etape(0, 18) + "scoreboard players set #etape souffles 19", "execute if score #penneb souffles matches 1 run scoreboard players set #etape souffles 20",
+        sur_etape(0, 18) + "scoreboard players set #etape souffles 19", "function atelier:souffles_lampes_etape",
         "scoreboard players operation #libre cine = #t cine",
         "execute if score #libre cine matches 0 run function atelier:souffles_cine_debut_penne_a",
         "execute unless score #libre cine matches 0 run function atelier:souffles_lampe_azur_allume")

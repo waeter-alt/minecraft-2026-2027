@@ -10,6 +10,7 @@ gabarit ; `txt(p)` : une case du gabarit en coordonnees monde ; `pos(p)` : le me
 import souffles_explications as ex
 import souffles_logique_aile_a as ail
 import souffles_logique_aile_b as ailb
+import souffles_logique_aile_c as ailc
 import souffles_logique_e1 as e1l
 import souffles_logique_e2 as e2l
 import souffles_logique_e3 as e3l
@@ -23,7 +24,7 @@ REGLES = ("gamerule doMobSpawning false", "gamerule doDaylightCycle false", "gam
 SONS = ("minecraft:block.amethyst_block.chime", "minecraft:block.note_block.flute")
 ETAPES = ex.ETAPES
 COMPTEURS = ("etape", "souffle", "noyes", "pont", "porte", "parvis", "vu", "tic", "obj", "anim", "grand", *e1l.COMPTEURS, *e2l.COMPTEURS, *e3l.COMPTEURS,
-              *ail.COMPTEURS, *ailb.COMPTEURS)
+              *ail.COMPTEURS, *ailb.COMPTEURS, *ailc.COMPTEURS)
 
 
 def _commandes_de_zone(bornes, txt, bloc):
@@ -119,6 +120,7 @@ def fonctions(infos, places, bornes, version, txt, pos):
     etage3 = e3l.construire(infos, txt, pos)
     aile_a = ail.construire(infos, txt, pos)
     aile_b = ailb.construire(infos, txt, pos)
+    aile_c = ailc.construire(infos, txt, pos)
     # -------------------------------------------------------------------------------------------- la pose
     f["souffles_charger"] = _fichier(
         "A chaque chargement : les objectifs ; si le monde n'est pas a cette version de la pose, on repose.",
@@ -166,7 +168,7 @@ def fonctions(infos, places, bornes, version, txt, pos):
         "kill @e[type=minecraft:drowned,tag=souffles_noye]", "tag @a remove souffles_ici",
         # les cles repartent (une cle gardee ouvre sa porte toute seule) et l'equipement de depart sera redonne a l'arrivee
         "clear @a donjon:cle_etain", "clear @a donjon:cle_nid", "tag @a remove souffles_kit_v1",
-        *etage1["reset"], *etage2["reset"], *etage3["reset"], *aile_a["reset"], *aile_b["reset"])
+        *etage1["reset"], *etage2["reset"], *etage3["reset"], *aile_a["reset"], *aile_b["reset"], *aile_c["reset"])
     # -------------------------------------------------------------------------------------------- les courants (endormis dans cette version)
     for groupe in ("grand", "petit"):
         liste = [c for c in infos["courants"] if c["groupe"] == groupe]
@@ -269,7 +271,7 @@ def fonctions(infos, places, bornes, version, txt, pos):
         f"execute if score #etape souffles matches 14.. run spawnpoint @s {apparition(infos['plateformes']['sanctuaire']['perche'])}",
         f"execute if score #etape souffles matches 17.. run spawnpoint @s {apparition(infos['plateformes']['travers_levre']['perche'])}",
         f"execute if score #etape souffles matches 18.. run spawnpoint @s {apparition(infos['plateformes']['perchoir_13']['perche'])}",
-        *aile_b["arrivee"], "scoreboard players set @s souffles_perche 0",
+        *aile_b["arrivee"], *aile_c["arrivee"], "scoreboard players set @s souffles_perche 0",
         "execute unless entity @s[tag=souffles_kit_v1] run function atelier:souffles_kit", "function atelier:souffles_prevoir_parvis")
     f["souffles_prevoir_parvis"] = _fichier(
         "La premiere arrivee : la cinematique du Parvis dans deux secondes (le temps que le monde s'affiche).",
@@ -318,9 +320,10 @@ def fonctions(infos, places, bornes, version, txt, pos):
              "execute if score #souffle souffles matches 1 run function atelier:souffles_anime",
              f"execute if {cloche(infos['rappel'])} positioned {txt(infos['rappel'])} as @a[distance=..4,gamemode=!spectator] "
              "run function atelier:souffles_rappel"]
-    tick += etage1["tick"] + etage2["tick"] + etage3["tick"] + aile_a["tick"] + aile_b["tick"]
+    tick += etage1["tick"] + etage2["tick"] + etage3["tick"] + aile_a["tick"] + aile_b["tick"] + aile_c["tick"]
     for k, (cle, p) in enumerate(plateformes, start=1):
         tick.append(f"execute as @a[{_selecteur(p, 1, 3, pos)},gamemode=!spectator] run scoreboard players set @s souffles_perche {k}")
+    tick += aile_c["apres"]                                  # il lit la plateforme qu'on vient de retenir
     # les pieds sous le chemin de ronde, hors des eaux : on a manque son passage (la gorge, le bord d'une ile)
     for bx0, bz0, bx1, bz1 in infos["bassin"]:
         coin = pos((bx0, -26, bz0))
@@ -333,11 +336,13 @@ def fonctions(infos, places, bornes, version, txt, pos):
     f["souffles_tick"] = _fichier("Chaque tick : rien avant la fin de la pose ; puis les arrivees, les mecanismes, les chutes, les sons.", *tick)
     f.update(_cinematiques(txt, origine, lambda scene, note: {**etage1["scenes"](scene, note), **etage2["scenes"](scene, note),
                                                                **etage3["scenes"](scene, note), **aile_a["scenes"](scene, note),
-                                                               **aile_b["scenes"](scene, note)}))
+                                                               **aile_b["scenes"](scene, note),
+                                                               **aile_c["scenes"](scene, note)}))
     f.update(etage1["f"])
     f.update(etage2["f"])
     f.update(etage3["f"])
     f.update(aile_a["f"])
     f.update(aile_b["f"])
+    f.update(aile_c["f"])
     f.update(ex.fonctions())
     return f
