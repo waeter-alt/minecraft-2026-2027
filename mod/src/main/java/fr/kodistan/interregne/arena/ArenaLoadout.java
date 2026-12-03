@@ -205,6 +205,54 @@ public final class ArenaLoadout
     }
 
     /**
+     * A crystal touched (pedestal or ground, mod/docs/mode-pvp.md 5.2), converted for the player's kit: real runes or
+     * arrows of the kit, under its cap, into the stacks already there; for a melee kit, its cooldowns shortened in
+     * proportion (small: {@code crystalCooldownSmall}, large: {@code crystalCooldownLarge}).
+     *
+     * @return whether it was taken: false at the cap, where it stays
+     */
+    public static boolean applyCrystal(final ServerPlayer player, final boolean large)
+    {
+        final ArenaKit kit = current(player);
+        if (kit.recharge())
+        {
+            ArenaCooldowns.reduce(player, large ? Config.ARENA_CRYSTAL_COOLDOWN_LARGE.get() : Config.ARENA_CRYSTAL_COOLDOWN_SMALL.get());
+            return true;
+        }
+        final int had = ammo(player, kit);
+        final int gained = ArenaAmmo.gained(had, kit.ammo().cap(), large ? Config.ARENA_AMMO_LARGE.get() : Config.ARENA_AMMO_SMALL.get());
+        if (gained <= 0)
+        {
+            return false;
+        }
+        final Item item = ArenaKits.ammoItem(kit);
+        int left = gained;
+        while (left > 0)
+        {
+            final ItemStack stack = ArenaKits.ammo(kit, Math.min(left, item.getDefaultMaxStackSize()));
+            if (stack.isEmpty())
+            {
+                break;
+            }
+            final int size = stack.getCount();
+            player.getInventory().add(stack);
+            left -= size - stack.getCount();
+            if (!stack.isEmpty())
+            {
+                // A full bag: what did not fit is not given, never dropped
+                break;
+            }
+        }
+        if (left == gained)
+        {
+            return false;
+        }
+        player.inventoryMenu.broadcastChanges();
+        ArenaHud.push(player);
+        return true;
+    }
+
+    /**
      * A change at the counter: the old kit's items go, the new kit's come, and the ammunition count stays (converted,
      * capped). What is not of the old kit (a rare item picked up) stays where it is.
      */
@@ -233,7 +281,7 @@ public final class ArenaLoadout
         }
         player.getInventory().clearOrCountMatchingItems(stack -> old.contains(stack.getItem()), -1, player.inventoryMenu.getCraftSlots());
         place(player, to);
-        giveAmmo(player, to, ArenaKit.ammoAfterSwap(from.ammo(), had, to.ammo()));
+        giveAmmo(player, to, ArenaAmmo.convert(from.ammo(), had, to.ammo()));
         player.inventoryMenu.broadcastChanges();
     }
 

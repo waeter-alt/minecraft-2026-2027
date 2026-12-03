@@ -1,10 +1,37 @@
 package fr.kodistan.interregne.client.dev.arena;
 
+import fr.kodistan.interregne.arena.ArenaPickupParts;
+import fr.kodistan.interregne.arena.ArenaPickups;
+import fr.kodistan.interregne.arena.ArenaRewards;
+import fr.kodistan.interregne.arena.block.ArenaPedestalBlockEntity;
+import fr.kodistan.interregne.client.arena.Announcer;
+import fr.kodistan.interregne.client.arena.ClientArena;
 import fr.kodistan.interregne.client.dev.UiScenarios;
+import fr.kodistan.interregne.network.ArenaEnterPayload;
+import fr.kodistan.interregne.network.ArenaStatePayload;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 
 import java.util.List;
+import java.util.UUID;
 
-/** UiShot captures of the pedestals and bonuses (T8, T9). Empty until its feature fills it. */
+/**
+ * UiShot captures of the pedestals and bonuses (T8, T9).
+ * <ul>
+ *   <li>{@code arene-hud-bonus}: the PvP HUD with the four bonuses at once (Hâte, Bond, Rage, Bouclier), and the
+ *   ammunition near its cap. The red of a bonus about to end is in {@code arene-hud}.</li>
+ *   <li>{@code arene-socle}: four pedestals put in the test world in front of the player: a small crystal, a Rage, a
+ *   golden one with its rare item, and a large crystal coming back (its ring half full).</li>
+ * </ul>
+ * The pedestals stay in the test world of the worktree after the capture.
+ */
 public final class PickupShots
 {
     private PickupShots()
@@ -14,6 +41,73 @@ public final class PickupShots
     /** @return whether {@code spec} is one of this feature's targets, which are then added */
     static boolean add(final List<UiScenarios.Target> targets, final String spec)
     {
-        return false;
+        switch (spec)
+        {
+            case "arene-hud-bonus" -> targets.add(new UiScenarios.Target("arene-hud-bonus", 0, PickupShots::bonuses));
+            case "arene-socle" -> targets.add(new UiScenarios.Target("arene-socle", 60, PickupShots::pedestals));
+            default -> {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static void bonuses()
+    {
+        final Minecraft mc = Minecraft.getInstance();
+        mc.setScreen(null);
+        mc.options.pauseOnLostFocus = false;
+        mc.player.getActiveEffectsMap().clear();
+        ClientArena.demo(new ArenaEnterPayload("portes", "Les Portes", "ouverte"), new ArenaStatePayload("minecraft:arrow", 30, 32, false, 2, 12,
+          List.of(new ArenaStatePayload.Bonus("hate", 300, 360), new ArenaStatePayload.Bonus("bond", 200, 360),
+            new ArenaStatePayload.Bonus("rage", 340, 400), new ArenaStatePayload.Bonus("bouclier", 240, 400)), 0, 0, "base"), 60_000);
+        Announcer.demo(null, 0, List.of());
+    }
+
+    private static void pedestals()
+    {
+        final Minecraft mc = Minecraft.getInstance();
+        mc.setScreen(null);
+        mc.options.pauseOnLostFocus = false;
+        final MinecraftServer server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null)
+        {
+            return;
+        }
+        mc.player.setXRot(22);
+        final UUID id = mc.player.getUUID();
+        final String golden = ArenaRewards.ids().isEmpty() ? BuiltInRegistries.ITEM.getKey(ArenaPickupParts.CRYSTAL_LARGE.get()).toString()
+          : BuiltInRegistries.ITEM.getKey(ArenaRewards.get(ArenaRewards.ids().getFirst()).getItem()).toString();
+        final String small = BuiltInRegistries.ITEM.getKey(ArenaPickupParts.CRYSTAL_SMALL.get()).toString();
+        final String large = BuiltInRegistries.ITEM.getKey(ArenaPickupParts.CRYSTAL_LARGE.get()).toString();
+        server.execute(() -> {
+            final ServerPlayer player = server.getPlayerList().getPlayer(id);
+            if (player == null)
+            {
+                return;
+            }
+            final ServerLevel level = player.serverLevel();
+            final Direction facing = player.getDirection();
+            final Direction side = facing.getClockWise();
+            final BlockPos front = player.blockPosition().relative(facing, 6);
+            put(level, front.relative(side, -3), small, ArenaPickups.COMMON, 0, 0, false);
+            put(level, front.relative(side, -1), "bonus:rage", ArenaPickups.EPIC, 0, 0, false);
+            put(level, front.relative(side, 1), golden, ArenaPickups.LEGENDARY, 0, 0, true);
+            put(level, front.relative(side, 3), large, ArenaPickups.RARE, 400, 900, false);
+        });
+    }
+
+    private static void put(final ServerLevel level, final BlockPos pos, final String display, final int color, final int remaining, final int total,
+      final boolean golden)
+    {
+        for (int up = 1; up <= 3; up++)
+        {
+            level.setBlock(pos.above(up), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+        }
+        level.setBlock(pos, ArenaPickupParts.PEDESTAL.get().defaultBlockState(), Block.UPDATE_ALL);
+        if (level.getBlockEntity(pos) instanceof ArenaPedestalBlockEntity pedestal)
+        {
+            pedestal.show(display, color, remaining, total, golden);
+        }
     }
 }
