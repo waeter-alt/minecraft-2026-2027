@@ -31,7 +31,8 @@ BATI = ("boutique", "service", "maison", "parcelle_hutte", "batiment")
 # Éléments qui sont un sol, une infrastructure ou une zone, jamais un obstacle au contrôle 6.
 INFRA_KINDS = ("place", "plateforme", "escalier", "pont", "porte", "zone_libre")
 GROUP_KINDS = ("maisons", "zone_libre")
-HUB_KINDS = ("batiment", "maisons", "parcelle", "zone_libre")
+# « marche » : l'arc des étals du marché, un service posé sur le croissant ; sans lui le contrôle 8 l'ignorait.
+HUB_KINDS = ("batiment", "maisons", "parcelle", "zone_libre", "marche")
 DIRS = {"nord": (0, -1), "sud": (0, 1), "est": (1, 0), "ouest": (-1, 0),
         "north": (0, -1), "south": (0, 1), "east": (1, 0), "west": (-1, 0)}
 WALL_WIDTH = 4
@@ -1033,7 +1034,17 @@ def ctrl8_centre(m, rep):
     lignes.append(f"gameplay = {g}/{den} = {pct:.0%} (seuil {SEUIL_CENTRE:.0%})")
     for h in m.circ.get("hors_centre", []):
         lignes.append(f"hors centre : {h.get('id')} → {h.get('vers')} ({h.get('pourquoi')})")
-    rep.centre = {"pourcentage": pct, "gameplay": g, "denominateur": den, "lignes": lignes}
+    # Marge : combien de maisons ou parcelles de plus le hub supporte avant de passer sous le seuil. Un 83 % à marge 0
+    # tombe au premier bâtiment ordinaire ajouté : le pourcentage seul ne dit pas si la preuve est solide.
+    marge = max(0, math.floor(g / SEUIL_CENTRE - den + 1e-9))
+    lignes.append(f"marge = {marge} maison(s) ou parcelle(s) de plus avant de passer sous le seuil")
+    sans = sorted(i for i, b in m.batiments.items() if "categorie" not in b)
+    if sans:
+        lignes.append("sans catégorie (hors du hub, sinon erreur) : " + ", ".join(sans))
+    rep.centre = {"pourcentage": pct, "gameplay": g, "denominateur": den, "marge": marge, "lignes": lignes}
+    for i, cat in inside:
+        if cat == "maison":
+            rep.err(8, i, "maisons ordinaires dans le hub : elles vont aux bords ou dans une zone résidentielle")
     if pct < SEUIL_CENTRE:
         rep.err(8, "hub", f"centre-ville à {pct:.0%} de boutiques et services (< {SEUIL_CENTRE:.0%})")
     axe = set()

@@ -264,6 +264,43 @@ class Controles(unittest.TestCase):
         c["batiments"] = {"a": {"categorie": "decor", "pourquoi": "joli"}}
         self.assertIn("a", ids(self.run_plan(p, c), 8))
 
+    def test_etals_comptes_dans_le_hub(self):
+        # L'arc des étals (kind « marche ») est un service posé sur le croissant : le contrôle 8 l'ignorait.
+        p = base_plan()
+        p["elements"] += [bat("A", [0, 0, 5, 5]), {"name": "Etals", "kind": "marche", "y": 70, "rect": [20, 0, 25, 5]}]
+        c = base_circ()
+        c["batiments"] = {"a": {"categorie": "parcelle_hutte"}}
+        self.assertIn("etals", ids(self.run_plan(p, c), 8))
+        c["batiments"]["etals"] = {"categorie": "service"}
+        r = self.run_plan(p, c)
+        self.assertEqual((r.centre["gameplay"], r.centre["denominateur"]), (1, 2))
+
+    def test_maison_refusee_dans_le_hub_meme_au_seuil(self):
+        p = base_plan()
+        p["elements"] += [bat(n, [20 * k, 0, 20 * k + 5, 5]) for k, n in enumerate("ABCDE")]
+        p["elements"][-1]["kind"] = "maisons"
+        c = base_circ()
+        c["batiments"] = {n: {"categorie": "boutique"} for n in "abcd"}
+        c["batiments"]["e"] = {"categorie": "maison"}
+        r = self.run_plan(p, c)
+        self.assertAlmostEqual(r.centre["pourcentage"], 0.8)
+        self.assertNotIn("hub", ids(r, 8))
+        self.assertIn("e", ids(r, 8))
+        c["batiments"]["e"]["categorie"] = "parcelle_hutte"
+        self.assertNotIn("e", ids(self.run_plan(p, c), 8))
+
+    def test_marge_du_centre(self):
+        # 4 sur 5 : 80 % pile, la moindre parcelle de plus fait tomber le centre. 9 sur 10 : une de plus tient (9/11 = 82 %).
+        def centre(n_gameplay, n_parcelles):
+            p, c = base_plan(), base_circ()
+            for k in range(n_gameplay + n_parcelles):
+                p["elements"].append(bat(f"B{k}", [20 * k - 190, 0, 20 * k - 185, 5]))
+                c["batiments"][f"b{k}"] = {"categorie": "boutique" if k < n_gameplay else "parcelle_hutte"}
+            return self.run_plan(p, c).centre
+        self.assertEqual(centre(4, 1)["marge"], 0)
+        self.assertEqual(centre(9, 1)["marge"], 1)
+        self.assertEqual(centre(4, 2)["marge"], 0)
+
     # 9
     def test_recouvrement_apres_deplacement(self):
         p = base_plan()

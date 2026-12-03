@@ -467,22 +467,29 @@ Au nord, le polygone suit le croissant (anneau de rayon 115 à 150 autour de (0,
 - Le test L3 `test_hub_contient_le_centre` vérifie aussi sept points du croissant et du nord de la fontaine : (0, -28), (±60, -20), (±75, -25) et (±62, -42). Aucun n'était dans l'ancien hub.
 - Le polygone n'ajoute que 2 cases hors de ces deux places, au raccord de la fontaine et du bord intérieur du croissant. Aucune emprise de bâtiment n'y touche.
 
-**Aucun bâtiment de plus n'entre** : le contrôle 8 donne toujours 10 sur 12, soit 83 %, dans les variantes `rigole` et `suppression`. Le croissant et la moitié nord de la fontaine ne portent que la place elle-même et l'arc `etals_du_marche`. Or le contrôle 8 ne compte pas les étals : leur kind est `marche`, absent de `HUB_KINDS`. L'église n'est pas sur le croissant : son emprise est à 20 blocs de la place. Une version précédente de ce document disait le contraire.
+**Un seul bâtiment de plus entre** : l'arc `etals_du_marche`, un service. Le croissant et la moitié nord de la fontaine ne portent rien d'autre que la place elle-même. Le contrôle 8 ignorait les étals (kind `marche`, absent de `HUB_KINDS`) ; il les compte désormais (§5.2). L'église n'est pas sur le croissant : son emprise est à 20 blocs de la place. Une version précédente de ce document disait le contraire.
 
 La lecture large (« la place et ses abords », avec l'église, le tableau des groupes et l'hôtel de ville) reste une décision de Duncan : question 15.
 
 ### 5.2 Le pourcentage
 
-Contrôle 8, sortie du jour : **10 boutiques et services sur 12 bâtiments du hub, soit 83 %** (seuil fixé à 80 % avant le travail, non assoupli). Ce chiffre porte sur le hub complet du §5.1, fontaine et croissant compris.
+Contrôle 8, sortie du jour : **11 boutiques et services sur 13 bâtiments du hub, soit 85 %** (seuil fixé à 80 % avant le travail, non assoupli). Ce chiffre porte sur le hub complet du §5.1, fontaine et croissant compris, étals du marché comptés.
 
 | Dans le hub | Catégorie |
 |---|---|
-| Banque, Hôtel des Ventes, casino, taverne, écuries, stand de tir | service (6) |
+| Banque, Hôtel des Ventes, casino, taverne, écuries, stand de tir, étals du marché | service (7) |
 | Forge, apothicaire, bazar, bijouterie | boutique (4) |
 | Parcelles colonie A et B | parcelle de hutte (2) |
 | Puits de la Grand-rue, cour au linge | décor : hors du compte |
+| Maisons ordinaires | aucune |
 
-Les **deux parcelles colonie** restent dans le hub. Elles sont repoussées dans un bloc à l'est (x 38…63, z 83…120), à plus de 30 blocs de l'axe, derrière le stand de tir, la bijouterie et le bazar. Le joueur qui monte l'axe ne les longe plus. Les sortir vraiment du centre demande une autre destination : question 3.
+**Le seuil seul ne suffit pas, le contrôle 8 dit donc aussi ce qui le rend solide :**
+- **Aucune maison ordinaire dans le hub.** C'est une règle à part entière, plus seulement une part du pourcentage. Une maison qui entre dans le hub est une erreur du contrôle 8, même si le centre reste au-dessus de 80 % (test `test_maison_refusee_dans_le_hub_meme_au_seuil`). La fiche le demande en toutes lettres : « les maisons ordinaires vont aux bords ».
+- **La marge est affichée.** Le contrôle 8 écrit combien de maisons ou parcelles de plus le hub supporte avant de passer sous le seuil (test `test_marge_du_centre`). Aujourd'hui : **marge = 0**. À 11 sur 13, une seule parcelle de plus ferait 11 sur 14, soit 79 %. Le 85 % tient, mais sans réserve : ce sont les deux parcelles colonie qui la mangent (question 3).
+- **Tout ce qui entre dans le hub doit avoir une catégorie**, sinon c'est une erreur. Les onze coins de décor proches du centre (grand arbre à lanternes, bassin aux nénuphars, tonnelles, jardin à la française, kiosque, parvis, cimetière, pigeonnier, belvédère, statue) ont reçu la catégorie `decor`, avec leur raison. Ils restent hors du ratio si le hub s'élargit (question 15), au lieu de faire échouer le contrôle.
+- **Les neuf entrées sans catégorie sont listées** par le contrôle 8 : le palais (réservé), les quatre terrasses des quartiers 26/27 (question 11), la rangée de la Grand-rue ouest et les trois ruelles (question 4). Toutes sont hors du hub. Leur catégorie est une décision de Duncan ; tant qu'elle manque, aucune ne peut entrer dans le hub sans faire échouer le contrôle.
+
+Les **deux parcelles colonie** restent dans le hub. Elles sont repoussées dans un bloc à l'est (x 38…63, z 83…120), à plus de 30 blocs de l'axe, derrière le stand de tir, la bijouterie et le bazar. Le joueur qui monte l'axe ne les longe plus. Les sortir vraiment du centre demande une autre destination : question 3. Sorties, le centre passerait à 11 sur 11, avec une marge de 2.
 
 ### 5.3 Ce qui sort du centre (`hors_centre`)
 

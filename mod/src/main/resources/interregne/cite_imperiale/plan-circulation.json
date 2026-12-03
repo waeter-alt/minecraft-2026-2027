@@ -1677,6 +1677,61 @@
    },
    "pourquoi": "coin de vie : quitte le bord de l'axe, au bout de l'allée des colonies"
   },
+  "grand_arbre_a_lanternes": {
+   "categorie": "decor",
+   "deplace": null,
+   "pourquoi": "arbre et lanternes au bord nord du croissant, à 1 bloc du hub ; coin de décor posé par le générateur, sans vendeur ni hutte : catégorie posée pour que le contrôle 8 le compte hors du ratio s'il entre dans un hub élargi (question 15)"
+  },
+  "jardin_a_la_francaise": {
+   "categorie": "decor",
+   "deplace": null,
+   "pourquoi": "jardin entre la banque et l'enchanteur, à 1 bloc du hub ; coin de décor posé par le générateur, sans vendeur ni hutte : catégorie posée pour que le contrôle 8 le compte hors du ratio s'il entre dans un hub élargi (question 15)"
+  },
+  "bassin_aux_nenuphars": {
+   "categorie": "decor",
+   "deplace": null,
+   "pourquoi": "bassin au bord nord du croissant, côté est ; coin de décor posé par le générateur, sans vendeur ni hutte : catégorie posée pour que le contrôle 8 le compte hors du ratio s'il entre dans un hub élargi (question 15)"
+  },
+  "tonnelle_ouest": {
+   "categorie": "decor",
+   "deplace": null,
+   "pourquoi": "tonnelle fleurie au nord-ouest du croissant ; coin de décor posé par le générateur, sans vendeur ni hutte : catégorie posée pour que le contrôle 8 le compte hors du ratio s'il entre dans un hub élargi (question 15)"
+  },
+  "tonnelle_est": {
+   "categorie": "decor",
+   "deplace": null,
+   "pourquoi": "tonnelle fleurie au nord-est du croissant ; coin de décor posé par le générateur, sans vendeur ni hutte : catégorie posée pour que le contrôle 8 le compte hors du ratio s'il entre dans un hub élargi (question 15)"
+  },
+  "kiosque_a_musique": {
+   "categorie": "decor",
+   "deplace": null,
+   "pourquoi": "kiosque à l'ouest de la rue sud, hors du hub ; coin de décor posé par le générateur, sans vendeur ni hutte : catégorie posée pour que le contrôle 8 le compte hors du ratio s'il entre dans un hub élargi (question 15)"
+  },
+  "parvis_de_l_eglise": {
+   "categorie": "decor",
+   "deplace": null,
+   "pourquoi": "parvis devant l'église, au-dessus du croissant ; coin de décor posé par le générateur, sans vendeur ni hutte : catégorie posée pour que le contrôle 8 le compte hors du ratio s'il entre dans un hub élargi (question 15)"
+  },
+  "cimetiere_du_clocher": {
+   "categorie": "decor",
+   "deplace": null,
+   "pourquoi": "cimetière au pied du clocher ; coin de décor posé par le générateur, sans vendeur ni hutte : catégorie posée pour que le contrôle 8 le compte hors du ratio s'il entre dans un hub élargi (question 15)"
+  },
+  "pigeonnier_de_l_est": {
+   "categorie": "decor",
+   "deplace": null,
+   "pourquoi": "pigeonnier du quartier est ; coin de décor posé par le générateur, sans vendeur ni hutte : catégorie posée pour que le contrôle 8 le compte hors du ratio s'il entre dans un hub élargi (question 15)"
+  },
+  "belvedere_nord_est": {
+   "categorie": "decor",
+   "deplace": null,
+   "pourquoi": "belvédère sur le rebord du palais ; coin de décor posé par le générateur, sans vendeur ni hutte : catégorie posée pour que le contrôle 8 le compte hors du ratio s'il entre dans un hub élargi (question 15)"
+  },
+  "statue_de_l_empereur": {
+   "categorie": "decor",
+   "deplace": null,
+   "pourquoi": "statue sur le rebord du palais ; coin de décor posé par le générateur, sans vendeur ni hutte : catégorie posée pour que le contrôle 8 le compte hors du ratio s'il entre dans un hub élargi (question 15)"
+  },
   "parcelle_maisons_colonie_a": {
    "categorie": "parcelle_hutte",
    "porte": [
