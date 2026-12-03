@@ -361,8 +361,20 @@ class PlanReel(unittest.TestCase):
     @unittest.skipUnless((RES / cpl.CIRCULATION).exists(), "plan-circulation.json pas encore écrit")
     def test_hub_contient_le_centre(self):
         hub = cpl.load_sources()["circulation"]["hub"]
-        for x, z in [(78.5, 12.5), (44.5, 27), (-45.5, 27), (-78.5, 12.5), (48.5, 76), (0, 0)]:
+        for x, z in [(78.5, 12.5), (44.5, 27), (-45.5, 27), (-78.5, 12.5), (48.5, 76), (0, 0),
+                     (0, -28), (-60, -20), (60, -20), (-75, -25), (75, -25), (-62, -42), (62, -42)]:
             self.assertTrue(cpl.inside_poly(hub, x, z), f"({x}, {z}) hors du hub")
+
+    @unittest.skipUnless((RES / cpl.CIRCULATION).exists(), "plan-circulation.json pas encore écrit")
+    def test_hub_couvre_fontaine_et_croissant(self):
+        # La fiche définit le hub comme « place, rue sud, abords de la fontaine » : le contrôle 8
+        # ne prouve le critère 3 que si le polygone contient ces deux places en entier.
+        m = cpl.Model(cpl.load_sources(), False, "rigole", cpl.Report("test"))
+        hub = cpl.Shape("poly", pts=m.circ["hub"]).cells()
+        places = {n.id: n for n in m.nodes}
+        for pid in ("fontaine", "croissant"):
+            manque = places[pid].shape.cells() - hub
+            self.assertFalse(manque, f"{pid} : {len(manque)} cases hors du hub, ex. {sorted(manque)[:5]}")
 
 
 if __name__ == "__main__":
