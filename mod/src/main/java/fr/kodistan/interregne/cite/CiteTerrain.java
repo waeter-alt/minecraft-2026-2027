@@ -23,6 +23,8 @@ public final class CiteTerrain
     private static final Set<String> LEVELLING = Set.of("batiment", "parcelle", "zone_libre", "place", "plateforme", "escalier");
 
     private static final double BANK = 30;
+    /** Blocks of a main axis per block of climb where it meets a square: one step of 1 every 4 blocks, never a wall. */
+    private static final double RAMP_RUN = 4;
 
     private final CitePlan  plan;
     private final Area      forest;
@@ -116,7 +118,7 @@ public final class CiteTerrain
         double h;
         if (inside)
         {
-            h = cityBase(x, z);
+            h = rampToSquare(cityBase(x, z), x, z);
         }
         else
         {
@@ -186,6 +188,34 @@ public final class CiteTerrain
             }
         }
         return h;
+    }
+
+    /**
+     * A main axis (rank 1 path) rises to the square it ends on across its whole width, one block at a time: the ground
+     * alone dropped 2 blocks at the edge of the fountain square, which made a retaining wall straight across the south axis.
+     */
+    private double rampToSquare(final double h, final double x, final double z)
+    {
+        if (plan.circulation == null)
+        {
+            return h;
+        }
+        double out = h;
+        for (final CiteCirculation.Path path : plan.circulation.paths)
+        {
+            if (path.rank() != 1 || !path.paved() || Geo.distToPolyline(path.line(), false, x, z) > path.width() / 2)
+            {
+                continue;
+            }
+            for (final Element e : levelling)
+            {
+                if (e.kind().equals("place") && e.y() > h)
+                {
+                    out = Math.max(out, e.y() - e.shape().outside(x, z) / RAMP_RUN);
+                }
+            }
+        }
+        return out;
     }
 
     /** City ground before the plots are levelled: Y70 at the south gate, Y78 at the fountain, Y86 at the foot of the palace. */
