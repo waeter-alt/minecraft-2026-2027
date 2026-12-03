@@ -3,12 +3,10 @@ package fr.kodistan.interregne.cite.palais;
 import fr.kodistan.interregne.cite.build.Brush;
 import fr.kodistan.interregne.cite.build.Canvas;
 import fr.kodistan.interregne.cite.build.CiteStructure;
-import fr.kodistan.interregne.cite.build.Palettes;
 import fr.kodistan.interregne.cite.build.Site;
+import fr.kodistan.interregne.cite.decor.MaskedCanvas;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.LeavesBlock;
-import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * The great white stair (n° 2), 30 × 106 from the palace platform (Y100, north) down to the square of the Crescent (Y78,
@@ -17,12 +15,16 @@ import net.minecraft.world.level.block.state.BlockState;
  * <pre>
  *   z 0…9     top terrace, level 101 (surface), the basin of the platform feeds the channel
  *   z 10…21   flight A, six blocks down
- *   z 22…35   landing A: flower beds
- *   z 36…47   flight B                       z 48…61  landing B: two garden pavilions
- *   z 62…73   flight C                       z 74…87  landing C: orange trees
- *   z 88…95   flight D, four blocks down     z 96…105 landing D: gate piers at the foot
+ *   z 22…35   landing A: flowers in pots along the basins
+ *   z 36…47   flight B                       z 48…61  landing B
+ *   z 62…73   flight C                       z 74…87  landing C: orange trees in pots on the parapets
+ *   z 88…95   flight D, four blocks down     z 96…105 landing D: gate piers on the parapets
  * </pre>
  * Across: x 0 and 29 are the parapets, 1…11 and 18…28 the treads, 12 and 17 the basins' rims, 13…16 the water.
+ * <p>
+ * The treads are the two flights of the logical plan (volee_ouest, volee_est) and the landings its "paliers": nothing stands
+ * on them. Every ornament is on a parapet or on a rim; what did not fit there (the landing A beds, the landing B pavilions,
+ * the benches, the urns of the top terrace) is gone (plan logique §4, line 02).
  * <p>
  * Heights are counted in half blocks ({@code surf2} = twice the walking surface): an even value is a full block, an odd one a
  * slab.
@@ -160,7 +162,6 @@ final class GrandEscalier implements CiteStructure
             }
         }
         landingA(site, p);
-        pavilions(site, p, 53);
         landingC(site, p);
         piers(site, p);
         topTerrace(site, p);
@@ -189,7 +190,7 @@ final class GrandEscalier implements CiteStructure
         final int s2 = surf2(z);
         final boolean slab = (s2 & 1) == 1;
         final int yb = slab ? (s2 - 1) / 2 : s2 / 2 - 1;
-        if (x == 0 || x == W - 1)
+        if ((x == 0 || x == W - 1) && !open(site, x, z))
         {
             // Parapet: one block above the tread, a balustrade on it
             final int top = (s2 + 1) / 2;
@@ -215,9 +216,9 @@ final class GrandEscalier implements CiteStructure
             channel(site, p, x, z);
             return;
         }
-        // Treads and landings
+        // Treads and landings, and the parapet where a path of the plan leaves a landing (the passage to the church)
         support(site, p, x, z, yb);
-        final boolean edge = x == 1 || x == 11 || x == 18 || x == 28;
+        final boolean edge = x == 1 || x == 11 || x == 18 || x == 28 || x == 0 || x == W - 1;
         if (flight(z))
         {
             if (slab)
@@ -308,195 +309,88 @@ final class GrandEscalier implements CiteStructure
         return (s2 & 1) == 1 ? (s2 - 1) / 2 : s2 / 2 - 1;
     }
 
-    /** Landing A: two flower beds, hedged, with a bench each side. */
+    /** Whether a path of the logical plan crosses this column: the parapet opens there and no ornament stands on it. */
+    private static boolean open(final Site site, final int x, final int z)
+    {
+        return MaskedCanvas.reserved(site, x, z);
+    }
+
+    /** The coping of a parapet at row z: one block above the tread, the balustrade stands on it. */
+    private static int parapetTop(final int z)
+    {
+        return (surf2(z) + 1) / 2;
+    }
+
+    /** Landing A: a pot of flowers every other block along both rims, where the slab of the rim would be. */
     private static void landingA(final Site site, final Pen p)
     {
-        for (final int x0 : new int[] {3, 20})
+        for (int z = 24; z <= 34; z += 2)
         {
-            parterre(site, p, x0, 25, x0 + 6, 33);
-        }
-        for (final int z : new int[] {24, 34})
-        {
-            p.set(10, treadTop(z) + 1, z, Pen.BANC.facing(Direction.WEST));
-            p.set(19, treadTop(z) + 1, z, Pen.BANC.facing(Direction.EAST));
+            for (final int x : new int[] {12, 17})
+            {
+                final int y = rimTop(z) + 1;
+                p.set(x, y, z, Brush.pottedFlower(site.seed(), x, y, z));
+            }
         }
     }
 
-    /** A bed of flowers inside a low hedge, on grass laid over the paving. */
-    private static void parterre(final Site site, final Pen p, final int x0, final int z0, final int x1, final int z1)
-    {
-        final int y = treadTop(z0);
-        final BlockState hedge = Palettes.HAIE.get();
-        for (int x = x0; x <= x1; x++)
-        {
-            for (int z = z0; z <= z1; z++)
-            {
-                p.set(x, y, z, Blocks.GRASS_BLOCK.defaultBlockState());
-                final boolean border = x == x0 || x == x1 || z == z0 || z == z1;
-                if (border)
-                {
-                    p.set(x, y + 1, z, hedge);
-                }
-                else if ((x + z) % 3 != 0)
-                {
-                    p.set(x, y + 1, z, Brush.flower(site.seed(), x, y, z));
-                }
-            }
-        }
-        // A pinnacle at each corner of the hedge
-        for (final int[] k : new int[][] {{x0, z0}, {x1, z0}, {x0, z1}, {x1, z1}})
-        {
-            p.set(k[0], y + 2, k[1], hedge);
-        }
-    }
-
-    /** Landing B: a round garden pavilion with a red cone on each side of the water. */
-    private static void pavilions(final Site site, final Pen p, final int cz)
-    {
-        final int y = treadTop(cz);
-        for (final int cx : new int[] {6, 23})
-        {
-            final int r = 4;
-            for (int x = cx - r; x <= cx + r; x++)
-            {
-                for (int z = cz - r; z <= cz + r; z++)
-                {
-                    if (Pen.disc(cx, cz, r - 0.4, x, z))
-                    {
-                        p.set(x, y, z, ((x + z) & 1) == 0 ? Pen.QUARTZ.get() : Pen.TRIM.get());
-                    }
-                }
-            }
-            for (final int[] k : new int[][] {{3, 0}, {-3, 0}, {0, 3}, {0, -3}, {2, 2}, {-2, 2}, {2, -2}, {-2, -2}})
-            {
-                final int px = cx + k[0];
-                final int pz = cz + k[1];
-                p.set(px, y + 1, pz, Pen.QUARTZ.get());
-                p.box(px, y + 2, pz, px, y + 5, pz, Pen.PILLAR);
-                p.set(px, y + 6, pz, Pen.QUARTZ.get());
-            }
-            // A plank ceiling with a stone ring beam, then the roof on it
-            for (int x = cx - r; x <= cx + r; x++)
-            {
-                for (int z = cz - r; z <= cz + r; z++)
-                {
-                    if (Pen.disc(cx, cz, 3.4, x, z))
-                    {
-                        p.set(x, y + 6, z, Pen.outline(cx, cz, 3.4, x, z) ? Pen.TRIM.get() : Pen.PLANKS.get());
-                    }
-                }
-            }
-            final int apex = Pen.cone(p.c, cx, cz, 3.4, y + 7, 1.7, Palettes.TUILE_ROUGE);
-            p.set(cx, apex, cz, Pen.GOLD.get());
-            p.set(cx, apex + 1, cz, Pen.GIROUETTE.get());
-            // Inside: a bench round the middle, a lantern, a pot of flowers
-            p.set(cx, y + 1, cz, Pen.QUARTZ.get());
-            p.set(cx, y + 2, cz, Brush.pottedFlower(site.seed(), cx, y, cz));
-            p.chandelier(cx, y + 6, cz, 0);
-            p.set(cx + 1, y + 1, cz, Pen.BANC.facing(Direction.EAST));
-            p.set(cx - 1, y + 1, cz, Pen.BANC.facing(Direction.WEST));
-        }
-    }
-
-    /** Landing C: orange trees in planters along the cheeks, benches facing the water. */
+    /** Landing C: orange trees in pots on the parapets, in place of the balustrade. */
     private static void landingC(final Site site, final Pen p)
     {
-        final int y = treadTop(75);
-        for (final int[] t : new int[][] {{4, 78}, {4, 84}, {25, 78}, {25, 84}})
+        for (final int z : new int[] {76, 84})
         {
-            for (int x = t[0] - 1; x <= t[0] + 1; x++)
+            for (final int x : new int[] {0, W - 1})
             {
-                for (int z = t[1] - 1; z <= t[1] + 1; z++)
+                if (!open(site, x, z))
                 {
-                    p.set(x, y, z, x == t[0] && z == t[1] ? Blocks.GRASS_BLOCK.defaultBlockState() : Pen.STONE.get());
-                    if (!(x == t[0] && z == t[1]))
-                    {
-                        p.set(x, y + 1, z, Pen.QUARTZ_B.slab(false));
-                    }
+                    p.set(x, parapetTop(z) + 1, z, Blocks.POTTED_FLOWERING_AZALEA.defaultBlockState());
                 }
             }
-            p.box(t[0], y + 1, t[1], t[0], y + 4, t[1], Blocks.OAK_LOG.defaultBlockState());
-            final BlockState leaf = Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true);
-            final BlockState bloom = Blocks.FLOWERING_AZALEA_LEAVES.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true);
-            for (int dx = -2; dx <= 2; dx++)
-            {
-                for (int dz = -2; dz <= 2; dz++)
-                {
-                    for (int dy = 0; dy <= 3; dy++)
-                    {
-                        if (Math.abs(dx) + Math.abs(dz) + dy * 1.2 <= 3.4 && !(dx == 0 && dz == 0 && dy < 1))
-                        {
-                            p.setIfAir(t[0] + dx, y + 4 + dy, t[1] + dz, Brush.noise(site.seed(), t[0] + dx, dy, t[1] + dz) < 0.3 ? bloom : leaf);
-                        }
-                    }
-                }
-            }
-        }
-        for (final int z : new int[] {80, 82})
-        {
-            p.set(10, y + 1, z, Pen.BANC.facing(Direction.WEST));
-            p.set(19, y + 1, z, Pen.BANC.facing(Direction.EAST));
         }
     }
 
-    /** At the foot: a pair of tall piers with gold finials and imperial banners, the stair's gate to the square. */
+    /** At the foot: a tall pier with a gold finial and imperial banners on each parapet, the stair's gate to the square. */
     private static void piers(final Site site, final Pen p)
     {
         final int y = treadTop(102);
-        for (final int x : new int[] {2, 27})
+        for (final int x : new int[] {0, W - 1})
         {
-            for (int dx = 0; dx <= 1; dx++)
+            for (int z = 101; z <= 102; z++)
             {
-                for (int dz = 0; dz <= 1; dz++)
-                {
-                    p.box(x + dx, y + 1, 101 + dz, x + dx, y + 7, 101 + dz, Pen.STONE);
-                    p.set(x + dx, y + 8, 101 + dz, Pen.TRIM.get());
-                }
+                p.box(x, y + 1, z, x, y + 7, z, Pen.STONE);
+                p.set(x, y + 8, z, Pen.TRIM.get());
+                p.set(x, y + 9, z, Pen.GOLD.get());
             }
-            p.set(x, y + 9, 101, Pen.GOLD.get());
-            p.set(x + 1, y + 9, 101, Pen.GOLD.get());
-            p.set(x, y + 9, 102, Pen.GOLD.get());
-            p.set(x + 1, y + 9, 102, Pen.GOLD.get());
             p.set(x, y + 10, 101, Pen.GIROUETTE.get());
-            p.set(x + 1, y + 10, 102, Pen.LAMPE.get());
-            // Banners on the faces looking at the water and at the square
-            final Direction in = x < 15 ? Direction.EAST : Direction.WEST;
-            final int bx = x < 15 ? x + 2 : x - 1;
-            p.set(bx, y + 5, 101, Pen.BANNIERE.facing(in));
-            p.set(bx, y + 5, 102, Pen.BANNIERE.facing(in));
+            p.set(x, y + 10, 102, Pen.LAMPE.get());
             p.set(x, y + 5, 103, Pen.BANNIERE.facing(Direction.SOUTH));
-            p.set(x + 1, y + 5, 103, Pen.BANNIERE.facing(Direction.SOUTH));
         }
     }
 
-    /** The top terrace, where the stair meets the garden: urns on piers and two lamps. */
+    /** The top terrace, where the stair meets the garden: two lamps on the parapets. */
     private static void topTerrace(final Site site, final Pen p)
     {
-        final int y = treadTop(0);
-        for (final int x : new int[] {3, 26})
+        for (final int x : new int[] {0, W - 1})
         {
-            p.box(x, y + 1, 2, x, y + 2, 2, Pen.STONE);
-            p.set(x, y + 3, 2, Pen.POT.get());
-        }
-        for (final int x : new int[] {6, 23})
-        {
-            p.set(x, y + 1, 7, Pen.LAMPE.get());
-        }
-        // Two benches facing the water, flowers in tubs behind them
-        for (final int x : new int[] {9, 20})
-        {
-            p.set(x, y + 1, 3, Pen.BANC.facing(x < 15 ? Direction.EAST : Direction.WEST));
+            p.lamp(x, parapetTop(7) + 2, 7);
         }
     }
 
-    /** Street lamps on each landing, and at the heads of the flights. */
+    /** Street lamps on the parapets at each landing and at the heads of the flights (the parapet has its own every 12 rows). */
     private static void lamps(final Site site, final Pen p)
     {
         for (final int z : new int[] {22, 35, 48, 61, 74, 87, 96})
         {
-            for (final int x : new int[] {2, 27})
+            if (z % 12 == 0)
             {
-                p.set(x, treadTop(z) + 1, z, Pen.LAMPE.get());
+                continue;
+            }
+            for (final int x : new int[] {0, W - 1})
+            {
+                if (!open(site, x, z))
+                {
+                    p.lamp(x, parapetTop(z) + 2, z);
+                }
             }
         }
     }

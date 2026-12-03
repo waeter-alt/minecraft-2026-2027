@@ -9,6 +9,7 @@ import fr.kodistan.interregne.cite.build.Brush;
 import fr.kodistan.interregne.cite.build.CiteStructure;
 import fr.kodistan.interregne.cite.build.Palettes;
 import fr.kodistan.interregne.cite.build.Site;
+import fr.kodistan.interregne.cite.decor.MaskedCanvas;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -29,7 +30,7 @@ import java.util.Random;
  *   <li>{@code terrasse}: the terrace at the head of the stair.</li>
  * </ul>
  * Drawn column by column in plan coordinates (for symmetry) but only on the platform and never on the canal or the basin; the
- * platform's edge gets a balustrade.
+ * platform's edge gets a balustrade. Nothing stands on a cell the logical plan keeps for walking (the arms of the stair).
  */
 final class Jardins implements CiteStructure
 {
@@ -111,14 +112,20 @@ final class Jardins implements CiteStructure
             return !platform.containsBlock(x + 1, z) || !platform.containsBlock(x - 1, z) || !platform.containsBlock(x, z + 1) || !platform.containsBlock(x, z - 1);
         }
 
-        /** Whether the square of radius r round a local column is all drawable and off the rim. */
+        /** Whether nothing may stand on a local column: a walking cell of the logical plan (the arms of the stair). */
+        boolean kept(final int lx, final int lz)
+        {
+            return MaskedCanvas.reserved(site, lx, lz);
+        }
+
+        /** Whether the square of radius r round a local column is all drawable, off the rim and off the walking cells. */
         boolean room(final int lx, final int lz, final int r)
         {
             for (int dx = -r; dx <= r; dx++)
             {
                 for (int dz = -r; dz <= r; dz++)
                 {
-                    if (!ok(lx + dx, lz + dz) || rim(lx + dx, lz + dz))
+                    if (!ok(lx + dx, lz + dz) || rim(lx + dx, lz + dz) || kept(lx + dx, lz + dz))
                     {
                         return false;
                     }
@@ -144,7 +151,8 @@ final class Jardins implements CiteStructure
             return;
         }
         final JsonElement style = me.data().get("style");
-        final Ctx x = new Ctx(site, new Pen(site.canvas()), plan, platform.shape());
+        // The arms of the stair cross the platform: nothing of the gardens stands on them (conception B1 §2.4)
+        final Ctx x = new Ctx(site, new Pen(MaskedCanvas.of(site, site.y())), plan, platform.shape());
         final String s = style == null ? "parterres" : style.getAsString();
         if (s.equals("sol"))
         {
@@ -520,7 +528,7 @@ final class Jardins implements CiteStructure
         // Lamps on either side of the lane, statues of the Empire's guard on pedestals, orange trees in planters
         for (int lz = 2; lz < x.d - 1; lz += 6)
         {
-            if (x.ok(4, lz))
+            if (x.ok(4, lz) && !x.kept(4, lz) && !x.kept(x.w - 5, lz))
             {
                 x.p.set(4, x.g + 1, lz, Pen.LAMPE.get());
                 x.p.set(x.w - 5, x.g + 1, lz, Pen.LAMPE.get());
@@ -551,7 +559,7 @@ final class Jardins implements CiteStructure
         // A pair of banners on gilded poles at the gate end
         for (final int lx : new int[] {6, x.w - 7})
         {
-            if (x.ok(lx, 1))
+            if (x.ok(lx, 1) && !x.kept(lx, 1) && !x.kept(lx, 2))
             {
                 x.p.box(lx, x.g + 1, 1, lx, x.g + 6, 1, Pen.LOG);
                 x.p.set(lx, x.g + 7, 1, Pen.GOLD.get());

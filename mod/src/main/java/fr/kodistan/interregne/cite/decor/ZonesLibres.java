@@ -1,5 +1,6 @@
 package fr.kodistan.interregne.cite.decor;
 
+import fr.kodistan.interregne.cite.CitePlan;
 import fr.kodistan.interregne.cite.build.Brush;
 import fr.kodistan.interregne.cite.build.Canvas;
 import fr.kodistan.interregne.cite.build.CiteRegistry;
@@ -110,6 +111,7 @@ public final class ZonesLibres implements CiteStructure
     public void build(final Site site)
     {
         final Canvas c = site.canvas();
+        final CitePlan plan = site.plan();
         final int w = site.width();
         final int d = site.depth();
         final long seed = site.seed();
@@ -118,7 +120,8 @@ public final class ZonesLibres implements CiteStructure
         {
             for (int z = 0; z < d; z++)
             {
-                ok[x][z] = site.inside(x, z) && site.roadDistance(x, z) > 2;
+                // The access lanes of the plan cross the zone: three blocks clear of them, so no hedge, tree or house closes them
+                ok[x][z] = site.inside(x, z) && site.roadDistance(x, z) > 2 && (plan == null || !plan.clearance().reservedNear(site.planX(x, z), site.planZ(x, z), 3));
             }
         }
         final int[][] edge = distances(ok);

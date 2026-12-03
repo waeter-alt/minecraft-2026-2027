@@ -88,6 +88,11 @@ public final class Verdure implements CiteStructure
         {
             return false;
         }
+        // Not on a path, a square, a bridge or a forecourt, nor two blocks from one: a hedge never closes a way
+        if (plan.clearance().reservedNear((int) Math.floor(x), (int) Math.floor(z), 2))
+        {
+            return false;
+        }
         for (final Element e : plan.elements)
         {
             if (e.shape().contains(x, z))

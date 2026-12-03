@@ -451,10 +451,10 @@ public final class CiteGenerator
             });
         }
 
-        /** Roads, plots and the foot of the walls stay free of trees. */
+        /** Roads, plots, the foot of the walls, and three blocks round the squares, bridges and forecourts stay free of trees. */
         private boolean clearOfTrees(final int x, final int z)
         {
-            if (CitePlan.Geo.distToPolyline(plan.hexagon, true, x, z) < 25)
+            if (CitePlan.Geo.distToPolyline(plan.hexagon, true, x, z) < 25 || plan.clearance().reservedNear(x, z, 3))
             {
                 return true;
             }

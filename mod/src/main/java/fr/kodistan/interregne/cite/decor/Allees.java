@@ -18,7 +18,9 @@ import java.util.Set;
 
 /**
  * "decor" layer, across the plan: a row of poplars on each side of every canal that runs through a street or a square,
- * one every 13 blocks, each in a small pit of earth on the paving just beyond the quay, never at a bridge.
+ * one every 13 blocks, each in a small pit of earth on the paving just beyond the quay, never at a bridge, and never with
+ * its crown (three blocks round the trunk) over a cell the logical plan keeps for walking. A gutter (one row of water, no
+ * quay) has no poplars.
  */
 public final class Allees implements CiteStructure
 {
@@ -60,6 +62,10 @@ public final class Allees implements CiteStructure
         final List<Element> places = plan.elements.stream().filter(e -> e.kind().equals("place")).toList();
         for (final Line canal : plan.canals)
         {
+            if (plan.circulation != null && plan.circulation.gutters.contains(canal.name()))
+            {
+                continue;
+            }
             final double[][] p = canal.points();
             double run = 0;
             double next = 3;
@@ -124,7 +130,8 @@ public final class Allees implements CiteStructure
                 final int bz = (int) Math.floor(z);
                 final double cx = bx + 0.5;
                 final double cz = bz + 0.5;
-                if (!terrain.insideWalls(cx, cz) || Rues.within(owned, cx, cz) || Rues.within(places, cx, cz) || !Rues.quay(plan, cx, cz) || Rues.nearCanal(plan, cx, cz) != null)
+                if (!terrain.insideWalls(cx, cz) || Rues.within(owned, cx, cz) || Rues.within(places, cx, cz) || !Rues.quay(plan, cx, cz) || Rues.nearCanal(plan, cx, cz) != null
+                      || plan.clearance().reserved(bx, bz) || plan.clearance().reserved(bx, bz + 1))
                 {
                     continue;
                 }
@@ -147,7 +154,8 @@ public final class Allees implements CiteStructure
     {
         final double cx = x + 0.5;
         final double cz = z + 0.5;
-        if (!terrain.insideWalls(cx, cz) || Rues.within(owned, cx, cz) || (!Rues.onRoad(plan, cx, cz) && !Rues.quay(plan, cx, cz) && !Rues.within(places, cx, cz)))
+        if (!terrain.insideWalls(cx, cz) || Rues.within(owned, cx, cz) || (!Rues.onRoad(plan, cx, cz) && !Rues.quay(plan, cx, cz) && !Rues.within(places, cx, cz))
+              || plan.clearance().reservedNear(x, z, 3))
         {
             return;
         }

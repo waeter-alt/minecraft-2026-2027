@@ -15,7 +15,8 @@ import java.util.Set;
 
 /**
  * "decor" layer, across the plan: a lamp post on each side of every shop front inside the walls, so a door is never lost
- * in the dark at night (the street lamps alone leave the fronts between two posts unlit).
+ * in the dark at night (the street lamps alone leave the fronts between two posts unlit). Never on a cell the logical plan
+ * keeps for walking: a post in front of a door would block the way to it.
  */
 public final class Eclairage implements CiteStructure
 {
@@ -76,7 +77,7 @@ public final class Eclairage implements CiteStructure
             {
                 final double px = p[0] + 0.5;
                 final double pz = p[1] + 0.5;
-                if (terrain.insideWalls(px, pz) && Rues.nearCanal(plan, px, pz) == null && !Rues.within(blocked, px, pz))
+                if (terrain.insideWalls(px, pz) && Rues.nearCanal(plan, px, pz) == null && !Rues.within(blocked, px, pz) && !plan.clearance().reserved(p[0], p[1]))
                 {
                     Lampadaires.lamp(c, p[0], terrain.ground(p[0], p[1]), p[1]);
                 }

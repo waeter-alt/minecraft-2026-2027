@@ -12,7 +12,7 @@ import net.minecraft.world.level.block.state.BlockState;
 /**
  * A decorative corner of the city: a square plot levelled by the plan (kind "parcelle"), odd in size, drawn around its
  * centre block, facing south. It has no function: it is there to be pretty, to rest in, to look at. The plot is lawn
- * before the corner draws on it; nothing may leave the plot.
+ * before the corner draws on it; nothing may leave the plot, and nothing stands where a path of the logical plan comes in.
  */
 public abstract class Coin implements CiteStructure
 {
@@ -31,9 +31,10 @@ public abstract class Coin implements CiteStructure
     @Override
     public final void build(final Site site)
     {
-        final Canvas c = site.canvas();
         final int w = site.width();
         final int g = site.ground(w / 2, site.depth() / 2);
+        // The footpath that ends at the plot reaches over its edge: that edge stays open, nothing stands on it
+        final Canvas c = MaskedCanvas.of(site, g);
         for (int x = 0; x < w; x++)
         {
             for (int z = 0; z < site.depth(); z++)
