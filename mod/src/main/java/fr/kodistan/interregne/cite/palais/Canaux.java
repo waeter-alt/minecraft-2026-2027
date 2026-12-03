@@ -1,5 +1,6 @@
 package fr.kodistan.interregne.cite.palais;
 
+import fr.kodistan.interregne.cite.CiteCirculation.Zone;
 import fr.kodistan.interregne.cite.CitePlan;
 import fr.kodistan.interregne.cite.CitePlan.Element;
 import fr.kodistan.interregne.cite.CitePlan.Geo;
@@ -7,6 +8,7 @@ import fr.kodistan.interregne.cite.CitePlan.Line;
 import fr.kodistan.interregne.cite.build.Canvas;
 import fr.kodistan.interregne.cite.build.CiteStructure;
 import fr.kodistan.interregne.cite.build.Site;
+import fr.kodistan.interregne.cite.rues.Rues;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Blocks;
 import org.jetbrains.annotations.Nullable;
@@ -17,6 +19,9 @@ import org.jetbrains.annotations.Nullable;
  * in the same way: stone curbs, water one block below the walk.
  * <p>
  * The canal stops two blocks short of the platform's edge, closed by a wall, so that no water ever finds a way out.
+ * <p>
+ * The bridges the logical plan declares on the platform (the arms along the basin's rim, the tops of the flights) get a
+ * quartz deck on every block of water they cover, with balustrades along their sides only.
  */
 final class Canaux implements CiteStructure
 {
@@ -98,10 +103,11 @@ final class Canaux implements CiteStructure
                     p.set(x, g, z, Pen.QUARTZ.get());
                     continue;
                 }
-                canalCell(p, g, x, z, d <= canal.width() / 2, bridge(x));
+                final Zone declared = Rues.bridgeAt(plan, x, z);
+                canalCell(p, g, x, z, d <= canal.width() / 2, bridge(x) || declared != null, declared);
             }
         }
-        bassin(site, platform, p);
+        bassin(site, plan, platform, p);
         p.finishRails();
     }
 
@@ -133,7 +139,7 @@ final class Canaux implements CiteStructure
         return false;
     }
 
-    private static void canalCell(final Pen p, final int g, final int x, final int z, final boolean water, final boolean bridge)
+    private static void canalCell(final Pen p, final int g, final int x, final int z, final boolean water, final boolean bridge, @Nullable final Zone declared)
     {
         if (water)
         {
@@ -149,15 +155,20 @@ final class Canaux implements CiteStructure
                 p.set(x, y, z, Pen.STONE.get());
             }
             p.set(x, g, z, Pen.QUARTZ.get());
-            if (bridge)
-            {
-                p.rail(x, g + 1, z);
-            }
+        }
+        // A declared bridge keeps its balustrades along its sides; the garden footbridges keep theirs on the curbs
+        if (declared != null ? Rues.parapetAt(declared, x, z) : bridge && !water)
+        {
+            p.rail(x, g + 1, z);
+        }
+        else if (declared != null)
+        {
+            p.set(x, g + 1, z, Pen.AIR);
         }
     }
 
     /** The high basin: a quartz rim, water, a fountain, lamps; open on its south side onto the stair's channel. */
-    private static void bassin(final Site site, final Element platform, final Pen p)
+    private static void bassin(final Site site, final CitePlan plan, final Element platform, final Pen p)
     {
         final int cx = (int) BASSIN_X;
         final int cz = (int) BASSIN_Z;
@@ -173,7 +184,27 @@ final class Canaux implements CiteStructure
                 }
                 final boolean ring = Pen.outline(cx, cz, r + 0.4, x, z) || !Pen.disc(cx, cz, r - 1.0, x, z);
                 final boolean channel = x >= -2 && x <= 1 && z >= cz + 6;
-                if (ring && !channel)
+                final Zone declared = Rues.bridgeAt(plan, x, z);
+                if (declared != null)
+                {
+                    // An arm of the path crosses the rim here: a flat quartz deck over rim and water alike
+                    if (!ring || channel)
+                    {
+                        p.set(x, g - 3, z, Pen.STONE.get());
+                        p.set(x, g - 2, z, Blocks.WATER.defaultBlockState());
+                        p.set(x, g - 1, z, Blocks.WATER.defaultBlockState());
+                    }
+                    p.set(x, g, z, Pen.QUARTZ.get());
+                    if (Rues.parapetAt(declared, x, z))
+                    {
+                        p.rail(x, g + 1, z);
+                    }
+                    else
+                    {
+                        p.set(x, g + 1, z, Pen.AIR);
+                    }
+                }
+                else if (ring && !channel)
                 {
                     p.set(x, g, z, Pen.QUARTZ.get());
                     p.set(x, g + 1, z, Pen.QUARTZ_B.slab(false));
@@ -210,7 +241,7 @@ final class Canaux implements CiteStructure
             final double a = i * Math.PI / 6;
             final int lx = cx + (int) Math.round(Math.cos(a) * r);
             final int lz = cz + (int) Math.round(Math.sin(a) * r);
-            if (platform.shape().containsBlock(lx, lz) && !(lx >= -2 && lx <= 1 && lz >= cz + 6) && site.ground(lx, lz) == g
+            if (platform.shape().containsBlock(lx, lz) && !(lx >= -2 && lx <= 1 && lz >= cz + 6) && site.ground(lx, lz) == g && Rues.bridgeAt(plan, lx, lz) == null
                   && p.c.get(lx, g + 1, lz).getBlock() != Blocks.AIR)
             {
                 p.c.set(lx, g + 2, lz, Pen.LAMPE.get());

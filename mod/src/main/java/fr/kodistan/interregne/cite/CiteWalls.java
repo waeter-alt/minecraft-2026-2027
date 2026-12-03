@@ -29,8 +29,8 @@ public final class CiteWalls
     {
     }
 
-    /** A passage through a wall: where along it (s), how far each way (half), how high above the ground. */
-    public record Opening(double s, double half, int height)
+    /** A passage through a wall: where along it (s), how far each way (half), how high above the ground, and the road that opens it. */
+    public record Opening(double s, double half, int height, String road)
     {
     }
 
@@ -106,7 +106,7 @@ public final class CiteWalls
             profile(seg, seg.outer ? plan.wallHeight : INNER_HEIGHT);
             for (final Line road : plan.roads)
             {
-                openings(seg, road);
+                openings(seg, road, stopsShort(plan, road));
             }
         }
         towerTop = new int[towers.size()];
@@ -148,7 +148,17 @@ public final class CiteWalls
         }
     }
 
-    private static void openings(final Segment seg, final Line road)
+    /**
+     * Whether a road ending near a wall must stop there instead of going through: an alley (rank 3) or a path leading to a
+     * corner or a door. Only the streets the plan means as passages (and the old roads) pierce the wall at their end.
+     */
+    private static boolean stopsShort(final CitePlan plan, final Line road)
+    {
+        final CiteCirculation.Path path = plan.circulation == null ? null : plan.circulation.path(road.name());
+        return path != null && (path.rank() >= 3 || path.end() != null);
+    }
+
+    private static void openings(final Segment seg, final Line road, final boolean stopsShort)
     {
         final double[][] pts = road.points();
         final double half = road.width() / 2 + 2;
@@ -158,15 +168,19 @@ public final class CiteWalls
             if (Geo.crosses(pts[i], pts[i + 1], seg.a, seg.b))
             {
                 final double[] hit = Geo.intersection(pts[i], pts[i + 1], seg.a, seg.b);
-                seg.openings.add(new Opening(seg.along(hit[0], hit[1]), half, height));
+                seg.openings.add(new Opening(seg.along(hit[0], hit[1]), half, height, road.name()));
             }
         }
-        // A road that stops right at a wall (the main street at the south gate) goes through it too
+        if (stopsShort)
+        {
+            return;
+        }
+        // A road that stops right at a wall (the side gates, the two posterns) goes through it too
         for (final double[] end : new double[][] {pts[0], pts[pts.length - 1]})
         {
             if (Geo.distToSegment(end[0], end[1], seg.a, seg.b) < 5)
             {
-                seg.openings.add(new Opening(Math.max(0, Math.min(seg.length, seg.along(end[0], end[1]))), half, height));
+                seg.openings.add(new Opening(Math.max(0, Math.min(seg.length, seg.along(end[0], end[1]))), half, height, road.name()));
             }
         }
     }

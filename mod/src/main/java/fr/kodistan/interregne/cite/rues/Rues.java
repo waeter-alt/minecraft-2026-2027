@@ -1,5 +1,8 @@
 package fr.kodistan.interregne.cite.rues;
 
+import fr.kodistan.interregne.cite.CiteCirculation;
+import fr.kodistan.interregne.cite.CiteCirculation.Path;
+import fr.kodistan.interregne.cite.CiteCirculation.Zone;
 import fr.kodistan.interregne.cite.CitePlan;
 import fr.kodistan.interregne.cite.CitePlan.Element;
 import fr.kodistan.interregne.cite.CitePlan.Geo;
@@ -19,7 +22,9 @@ import net.minecraft.world.level.block.state.BlockState;
 
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -34,6 +39,10 @@ import java.util.Set;
  *   <li>A canal keeps one water level per stretch between two bridges; where the ground rises the stretches are
  *   separated by a stone weir hidden under the bridge, so the water never spills into the next, lower one.</li>
  * </ul>
+ * With the logical plan (plan-circulation.json): each path is paved by its rank (1 wide cobbles with a gutter of worn
+ * stones from 9 blocks, 2 plain cobbles, 3 flagstones), the new squares and the forecourts are paved, the south gutter is
+ * one row of water beside the street with no quay, and every declared bridge gets its deck at street level, with parapets
+ * along its sides only.
  * Buildings, gates, bridges and the great stair keep their own ground.
  */
 public final class Rues implements CiteStructure
@@ -60,6 +69,8 @@ public final class Rues implements CiteStructure
     private static final byte TRACK = 2;
     private static final byte PLACE = 3;
     private static final byte CANAL = 4;
+    /** A new square or a forecourt of the logical plan: plainly paved. */
+    private static final byte CLEARED = 5;
 
     private Rues()
     {
@@ -95,6 +106,18 @@ public final class Rues implements CiteStructure
         final Canvas c = site.canvas();
         final List<Element> places = plan.elements.stream().filter(e -> e.kind().equals("place")).toList();
         final List<Element> owned = plan.elements.stream().filter(e -> OWN_GROUND.contains(e.kind())).toList();
+        final CiteCirculation circ = plan.circulation;
+        final List<Zone> cleared = new ArrayList<>();
+        final Map<String, Integer> ranks = new HashMap<>();
+        if (circ != null)
+        {
+            circ.squares.stream().filter(Zone::drawn).forEach(cleared::add);
+            circ.cleared.stream().filter(Zone::drawn).forEach(cleared::add);
+            for (final Path path : circ.paths)
+            {
+                ranks.put(path.id(), path.rank());
+            }
+        }
         final long seed = site.seed();
         final int size = (MAX_X - MIN_X + 1) * H;
         final byte[] kind = new byte[size];
@@ -109,21 +132,30 @@ public final class Rues implements CiteStructure
                 final boolean inside = terrain.insideWalls(cx, cz);
                 final Line canal = inside ? nearCanal(plan, cx, cz) : null;
                 final boolean place = canal == null && inside && within(places, cx, cz);
-                final boolean road = canal == null && !place && (onRoad(plan, cx, cz) || (inside && quay(plan, cx, cz)));
-                if ((canal == null && !place && !road) || within(owned, cx, cz) || terrain.water(x, z) != Integer.MIN_VALUE)
+                final boolean open = canal == null && !place && inZone(cleared, x, z);
+                final boolean road = canal == null && !place && !open && (onRoad(plan, cx, cz) || (inside && quay(plan, cx, cz)));
+                if ((canal == null && !place && !open && !road) || within(owned, cx, cz) || terrain.water(x, z) != Integer.MIN_VALUE)
                 {
                     continue;
                 }
                 final int i = index(x, z);
-                kind[i] = canal != null ? CANAL : place ? PLACE : inside ? ROAD : TRACK;
+                kind[i] = canal != null ? CANAL : place ? PLACE : open ? CLEARED : inside ? ROAD : TRACK;
                 ground[i] = (short) terrain.ground(x, z);
                 canalAt[i] = canal;
             }
         }
         final Map<Line, int[]> levels = new IdentityHashMap<>();
+        final Map<Line, Gutter> gutters = new IdentityHashMap<>();
         for (final Line canal : plan.canals)
         {
-            levels.put(canal, waterLevels(canal, terrain));
+            if (isGutter(plan, canal))
+            {
+                gutters.put(canal, new Gutter(canal, terrain, circ.bridges));
+            }
+            else
+            {
+                levels.put(canal, waterLevels(canal, terrain));
+            }
         }
         for (int x = MIN_X; x <= MAX_X; x++)
         {
@@ -133,11 +165,27 @@ public final class Rues implements CiteStructure
                 final int g = ground[i];
                 switch (kind[i])
                 {
-                    case CANAL -> canal(canalAt[i], levels.get(canalAt[i]), c, x, z, g, seed);
+                    case CANAL ->
+                    {
+                        final Gutter gutter = gutters.get(canalAt[i]);
+                        if (gutter != null)
+                        {
+                            gutter.cell(c, x, z, g, seed);
+                        }
+                        else
+                        {
+                            canal(canalAt[i], levels.get(canalAt[i]), bridgeAt(plan, x, z), c, x, z, g, seed);
+                        }
+                    }
                     case PLACE -> c.set(x, g, z, square(places, seed, x, g, z));
+                    case CLEARED ->
+                    {
+                        c.set(x, g, z, plainSquare(seed, x, g, z));
+                        ramp(c, kind, ground, x, z, g, seed);
+                    }
                     case ROAD ->
                     {
-                        c.set(x, g, z, street(plan, seed, x, g, z));
+                        c.set(x, g, z, street(plan, ranks, seed, x, g, z));
                         ramp(c, kind, ground, x, z, g, seed);
                     }
                     case TRACK -> c.set(x, g, z, track(seed, x, g, z));
@@ -169,7 +217,7 @@ public final class Rues implements CiteStructure
             final int nx = x + d.getStepX();
             final int nz = z + d.getStepZ();
             final byte k = kindAt(kind, nx, nz);
-            if ((k == ROAD || k == PLACE) && ground[index(nx, nz)] == g + 1)
+            if ((k == ROAD || k == PLACE || k == CLEARED) && ground[index(nx, nz)] == g + 1)
             {
                 final BlockState stair = Brush.noise(seed, x, g, z) < 0.5 ? Blocks.STONE_BRICK_STAIRS.defaultBlockState() : Blocks.COBBLESTONE_STAIRS.defaultBlockState();
                 c.set(x, g + 1, z, stair.setValue(StairBlock.FACING, d));
@@ -209,12 +257,81 @@ public final class Rues implements CiteStructure
     {
         for (final Line canal : plan.canals)
         {
-            if (Geo.distToPolyline(canal.points(), false, x, z) <= canal.width() / 2 + 1 + QUAY)
+            if (!isGutter(plan, canal) && Geo.distToPolyline(canal.points(), false, x, z) <= canal.width() / 2 + 1 + QUAY)
             {
                 return true;
             }
         }
         return false;
+    }
+
+    /** Whether this canal is a gutter of the logical plan: one row of water, no quay, no regular bridges. */
+    public static boolean isGutter(final CitePlan plan, final Line canal)
+    {
+        return plan.circulation != null && plan.circulation.gutters.contains(canal.name());
+    }
+
+    private static boolean inZone(final List<Zone> zones, final int x, final int z)
+    {
+        for (final Zone zone : zones)
+        {
+            if (zone.containsBlock(x, z))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The bridge the logical plan declares over this block, or null. */
+    @Nullable
+    public static Zone bridgeAt(final CitePlan plan, final int x, final int z)
+    {
+        if (plan.circulation == null)
+        {
+            return null;
+        }
+        for (final Zone bridge : plan.circulation.bridges)
+        {
+            if (bridge.drawn() && bridge.containsBlock(x, z))
+            {
+                return bridge;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Whether a declared bridge has a parapet on this block: on the outer row of each side, parallel to the path it carries,
+     * never across its ends (a bridge drawn as a rectangle is a flat slab and has none).
+     */
+    public static boolean parapetAt(final Zone bridge, final int x, final int z)
+    {
+        final double[][] pts = bridge.line();
+        if (pts == null)
+        {
+            return false;
+        }
+        final double px = x + 0.5;
+        final double pz = z + 0.5;
+        double best = Double.MAX_VALUE;
+        double bestT = 0;
+        for (int i = 0; i + 1 < pts.length; i++)
+        {
+            final double dx = pts[i + 1][0] - pts[i][0];
+            final double dz = pts[i + 1][1] - pts[i][1];
+            final double len2 = dx * dx + dz * dz;
+            final double raw = len2 == 0 ? 0 : ((px - pts[i][0]) * dx + (pz - pts[i][1]) * dz) / len2;
+            final double t = Math.max(0, Math.min(1, raw));
+            final double d = Geo.dist(px, pz, pts[i][0] + t * dx, pts[i][1] + t * dz);
+            if (d < best)
+            {
+                best = d;
+                // Inner joints of a bent bridge count as along its side
+                bestT = (raw <= 0 && i > 0) || (raw >= 1 && i + 2 < pts.length) ? 0.5 : raw;
+            }
+        }
+        return bestT > 0 && bestT < 1 && best > bridge.width() / 2 - 1;
     }
 
     @Nullable
@@ -286,15 +403,17 @@ public final class Rues implements CiteStructure
      * A stone channel with its quay on both sides; a bridge band (deck, parapets at both ends) every {@link #BRIDGE_EVERY}
      * blocks, a weir hidden under its middle.
      */
-    private static void canal(final Line canal, final int[] levels, final Canvas c, final int x, final int z, final int g, final long seed)
+    private static void canal(final Line canal, final int[] levels, @Nullable final Zone declared, final Canvas c, final int x, final int z, final int g,
+      final long seed)
     {
         final double[] hit = closest(canal.points(), x + 0.5, z + 0.5);
         final double along = hit[1];
         final int idx = Math.min(levels.length - 1, (int) ((along + 12) / BRIDGE_EVERY));
         final int level = levels[idx];
         final double phase = Math.floorMod((int) Math.floor(along) - BRIDGE_AT, BRIDGE_EVERY) + (along - Math.floor(along));
-        final boolean bridge = phase < BRIDGE_LEN;
-        final boolean parapet = phase < 1 || phase >= BRIDGE_LEN - 1;
+        // A declared bridge carries a path across at street level, its parapets along the path; the regular ones stand elsewhere
+        final boolean bridge = declared != null || phase < BRIDGE_LEN;
+        final boolean parapet = declared != null ? parapetAt(declared, x, z) : phase < 1 || phase >= BRIDGE_LEN - 1;
         final boolean weir = idx > 0 && phase >= 2 && phase < 3;
         // Where the ground falls away below the channel, the edges stand up as a dyke and the floor rests on solid stone
         final int street = Math.max(g, level);
@@ -318,7 +437,7 @@ public final class Rues implements CiteStructure
             if (bridge && parapet)
             {
                 c.set(x, street + 1, z, Palettes.RAMBARDE.get());
-                if (hit[0] > canal.width() / 2 - 1.0)
+                if (declared == null && hit[0] > canal.width() / 2 - 1.0)
                 {
                     c.set(x, street + 2, z, Blocks.LANTERN.defaultBlockState());
                 }
@@ -331,11 +450,157 @@ public final class Rues implements CiteStructure
                 c.set(x, y, z, Brush.noise(seed, x, y, z) < 0.2 ? Palettes.PIERRE_USEE.get() : Palettes.PIERRE.get());
             }
             c.set(x, street, z, Mats.DALLE_QUAI.get());
+            if (declared != null && parapetAt(declared, x, z))
+            {
+                c.set(x, street + 1, z, Palettes.RAMBARDE.get());
+            }
             // A bollard now and then along the quay, never near a bridge
-            final boolean nearBridge = phase < BRIDGE_LEN + 2 || phase > BRIDGE_EVERY - 2;
+            final boolean nearBridge = phase < BRIDGE_LEN + 2 || phase > BRIDGE_EVERY - 2 || declared != null;
             if (!nearBridge && (int) Math.floor(along) % 6 == 3 && hit[0] > canal.width() / 2 + 0.5)
             {
                 c.set(x, street + 1, z, Mats.BORNE.get());
+            }
+        }
+    }
+
+    /**
+     * A gutter of the logical plan (the south one, beside the street): one row of water on its line, a stone kerb on each
+     * side, the water one block below the street. No quay, no bollard, no regular bridge: only the declared slab bridges,
+     * which also bound the stretches. Each stretch keeps one water level (its lowest street); where two stretches differ, a
+     * stone sill under the slab separates them so no water spills downhill.
+     */
+    private static final class Gutter
+    {
+        private final Line       line;
+        private final List<Zone> bridges;
+        private final int[]      level;
+        private final boolean[]  sill;
+
+        Gutter(final Line line, final CiteTerrain terrain, final List<Zone> bridges)
+        {
+            this.line = line;
+            this.bridges = bridges.stream().filter(Zone::drawn).toList();
+            final int n = (int) Math.ceil(length(line.points())) + 1;
+            final int[] ground = new int[n];
+            final boolean[] under = new boolean[n];
+            for (int s = 0; s < n; s++)
+            {
+                final double[] p = pointAt(line.points(), s);
+                final int bx = (int) Math.floor(p[0]);
+                final int bz = (int) Math.floor(p[1]);
+                ground[s] = terrain.ground(bx, bz);
+                under[s] = bridged(bx, bz);
+            }
+            // Stretches: a new one starts at the middle of each bridge
+            final int[] stretch = new int[n];
+            final List<int[]> runs = new ArrayList<>();
+            int id = 0;
+            for (int s = 0; s < n; )
+            {
+                if (!under[s])
+                {
+                    stretch[s++] = id;
+                    continue;
+                }
+                int end = s;
+                while (end + 1 < n && under[end + 1])
+                {
+                    end++;
+                }
+                final int mid = (s + end) / 2;
+                for (int k = s; k <= end; k++)
+                {
+                    stretch[k] = k <= mid ? id : id + 1;
+                }
+                runs.add(new int[] {s, end, id});
+                id++;
+                s = end + 1;
+            }
+            final int[] lowest = new int[id + 1];
+            Arrays.fill(lowest, Integer.MAX_VALUE);
+            for (int s = 0; s < n; s++)
+            {
+                if (!under[s])
+                {
+                    lowest[stretch[s]] = Math.min(lowest[stretch[s]], ground[s]);
+                }
+            }
+            // A stretch all under a bridge (the gutter starts or ends beneath one) takes its neighbour's level
+            for (int k = 1; k <= id; k++)
+            {
+                if (lowest[k] == Integer.MAX_VALUE)
+                {
+                    lowest[k] = lowest[k - 1];
+                }
+            }
+            for (int k = id - 1; k >= 0; k--)
+            {
+                if (lowest[k] == Integer.MAX_VALUE)
+                {
+                    lowest[k] = lowest[k + 1];
+                }
+            }
+            level = new int[n];
+            sill = new boolean[n];
+            for (int s = 0; s < n; s++)
+            {
+                level[s] = lowest[stretch[s]] == Integer.MAX_VALUE ? ground[s] : lowest[stretch[s]];
+            }
+            for (final int[] run : runs)
+            {
+                if (lowest[run[2]] != lowest[run[2] + 1])
+                {
+                    Arrays.fill(sill, run[0], run[1] + 1, true);
+                }
+            }
+        }
+
+        private boolean bridged(final int x, final int z)
+        {
+            for (final Zone b : bridges)
+            {
+                if (b.containsBlock(x, z))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        void cell(final Canvas c, final int x, final int z, final int g, final long seed)
+        {
+            final double[] hit = closest(line.points(), x + 0.5, z + 0.5);
+            final int s = Math.max(0, Math.min(level.length - 1, (int) Math.floor(hit[1])));
+            final int water = level[s] - 1;
+            final int street = Math.max(g, level[s]);
+            final boolean bridge = bridged(x, z);
+            if (hit[0] <= line.width() / 2)
+            {
+                c.set(x, water - 1, z, Palettes.PIERRE.get());
+                if (bridge && sill[s])
+                {
+                    for (int y = water; y < street; y++)
+                    {
+                        c.set(x, y, z, Palettes.PIERRE.get());
+                    }
+                }
+                else
+                {
+                    c.set(x, water, z, Blocks.WATER.defaultBlockState());
+                    for (int y = water + 1; y < street; y++)
+                    {
+                        c.set(x, y, z, Blocks.AIR.defaultBlockState());
+                    }
+                }
+                c.set(x, street, z, bridge ? Mats.DALLE_QUAI.get() : Blocks.AIR.defaultBlockState());
+            }
+            else
+            {
+                for (int y = water - 1; y < street; y++)
+                {
+                    c.set(x, y, z, Brush.noise(seed, x, y, z) < 0.2 ? Palettes.PIERRE_USEE.get() : Palettes.PIERRE.get());
+                }
+                c.set(x, street, z, bridge ? Mats.DALLE_QUAI.get() : Palettes.PIERRE.get());
             }
         }
     }
@@ -371,11 +636,12 @@ public final class Rues implements CiteStructure
      * Cobbles of the kit mixed with a few older stones; a kerb on the outer cell of each side and, on the wide avenues, a
      * gutter of worn stones down the middle.
      */
-    private static BlockState street(final CitePlan plan, final long seed, final int x, final int y, final int z)
+    private static BlockState street(final CitePlan plan, final Map<String, Integer> ranks, final long seed, final int x, final int y, final int z)
     {
         double depth = -1;
         double centre = Double.MAX_VALUE;
         double width = 0;
+        int rank = 1;
         for (final Line road : plan.roads)
         {
             final double d = Geo.distToPolyline(road.points(), false, x + 0.5, z + 0.5);
@@ -384,29 +650,48 @@ public final class Rues implements CiteStructure
                 depth = road.width() / 2 - d;
                 centre = d;
                 width = road.width();
+                // A road the logical plan does not rank (the old streets) is paved as a main street
+                rank = ranks.getOrDefault(road.name(), 1);
             }
         }
         for (final Line canal : plan.canals)
         {
+            if (isGutter(plan, canal))
+            {
+                continue;
+            }
             final double reach = canal.width() / 2 + 1 + QUAY;
             final double d = Geo.distToPolyline(canal.points(), false, x + 0.5, z + 0.5);
             if (d <= reach && reach - d > depth)
             {
                 depth = reach - d;
                 centre = Double.MAX_VALUE;
+                rank = 1;
             }
+        }
+        final double n = Brush.noise(seed, x, y, z);
+        if (rank >= 3)
+        {
+            // An alley reads as an alley: lighter flagstones, no kerb
+            return n < 0.6 ? Mats.DALLE_QUAI.get() : Mats.PAVE_B.get();
         }
         if (depth < 1.0)
         {
             return Mats.DALLE_QUAI.get();
         }
-        final double n = Brush.noise(seed, x, y, z);
-        if (width >= 9 && centre < 0.9)
+        if (rank == 1 && width >= 9 && centre < 0.9)
         {
             return n < 0.5 ? Palettes.PIERRE_USEE.get() : Blocks.MOSSY_COBBLESTONE.defaultBlockState();
         }
         return n < 0.42 ? Palettes.PAVE.get() : n < 0.74 ? Mats.PAVE_B.get() : n < 0.82 ? Blocks.ANDESITE.defaultBlockState()
           : n < 0.89 ? Blocks.MOSSY_COBBLESTONE.defaultBlockState() : n < 0.95 ? Blocks.TUFF.defaultBlockState() : Blocks.PACKED_MUD.defaultBlockState();
+    }
+
+    /** The new squares and the forecourts: the stone of the fountain square, a few joints of stone bricks and andesite. */
+    private static BlockState plainSquare(final long seed, final int x, final int y, final int z)
+    {
+        final double n = Brush.noise(seed, x, y, z);
+        return n < 0.86 ? Mats.PAVE_PLACE.get() : n < 0.94 ? Blocks.STONE_BRICKS.defaultBlockState() : Blocks.ANDESITE.defaultBlockState();
     }
 
     private static BlockState track(final long seed, final int x, final int y, final int z)
