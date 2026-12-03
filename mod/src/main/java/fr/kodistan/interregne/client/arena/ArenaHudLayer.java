@@ -428,11 +428,17 @@ public final class ArenaHudLayer
 
     /**
      * Shoulder Surfing moves its crosshair by an offset it keeps to itself (no API for it in 5.3.1): read by
-     * reflection, in GUI units, the way its own renderer applies it. Any surprise (another version) and the circle stays
-     * in the middle, for good. Only loaded with that mod.
+     * reflection, in GUI units, the way its own renderer applies it. The public API's getCrosshairRenderer() hands out a
+     * legacy adapter without that field, so the renderer is taken from the mod's own client.ShoulderSurfing instead. Any
+     * surprise (another version) and the circle stays in the middle, for good. Only loaded with that mod.
      */
     private static final class ShoulderCrosshair
     {
+        private static final String CLIENT = "com.github.exopandora.shouldersurfing.client.ShoulderSurfing";
+        private static final String RENDERER = "com.github.exopandora.shouldersurfing.client.renderer.CrosshairRenderer";
+
+        private static java.lang.reflect.Method getInstance;
+        private static java.lang.reflect.Method getRenderer;
         private static java.lang.reflect.Field field;
         private static boolean broken;
 
@@ -445,17 +451,29 @@ public final class ArenaHudLayer
             }
             try
             {
-                final com.github.exopandora.shouldersurfing.api.client.IShoulderSurfing instance =
-                  com.github.exopandora.shouldersurfing.api.client.ShoulderSurfing.getInstance();
-                if (!instance.isShoulderSurfing())
+                if (!com.github.exopandora.shouldersurfing.api.client.ShoulderSurfing.getInstance().isShoulderSurfing())
                 {
                     return null;
                 }
-                final Object renderer = instance.getCrosshairRenderer();
                 if (field == null)
                 {
-                    field = renderer.getClass().getDeclaredField("crosshairOffset");
+                    final Class<?> client = Class.forName(CLIENT);
+                    final Class<?> renderer = Class.forName(RENDERER);
+                    getInstance = client.getMethod("getInstance");
+                    getRenderer = client.getMethod("getCrosshairRenderer");
+                    field = renderer.getDeclaredField("crosshairOffset");
                     field.setAccessible(true);
+                }
+                final Object renderer = getRenderer.invoke(getInstance.invoke(null));
+                if (!(renderer instanceof com.github.exopandora.shouldersurfing.api.client.renderer.ICrosshairRenderer crosshair)
+                  || !field.getDeclaringClass().isInstance(renderer))
+                {
+                    throw new IllegalStateException("renderer inattendu : " + (renderer == null ? "null" : renderer.getClass().getName()));
+                }
+                // Same rule as its preRenderCrosshair: the offset is kept even when the crosshair stays in the middle
+                if (!crosshair.isCrosshairDynamic() && !crosshair.isObstructionCrosshairVisible())
+                {
+                    return null;
                 }
                 final Object value = field.get(renderer);
                 return value instanceof com.github.exopandora.shouldersurfing.api.math.Vec2f offset ? new float[] {offset.x(), offset.y()} : null;
