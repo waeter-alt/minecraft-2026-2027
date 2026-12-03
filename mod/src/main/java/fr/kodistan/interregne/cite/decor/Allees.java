@@ -149,13 +149,27 @@ public final class Allees implements CiteStructure
         }
     }
 
+    /** Blocks kept free of trees round the great stair: its gate piers stand clear against the sky, seen from the square. */
+    private static final double STAIR_MARGIN = 9;
+
+    private static boolean nearGreatStair(final CitePlan plan, final double x, final double z)
+    {
+        final Element stair = plan.element("grand_escalier");
+        if (stair == null)
+        {
+            return false;
+        }
+        final double[] b = stair.shape().bounds();
+        return x > b[0] - STAIR_MARGIN && x < b[2] + STAIR_MARGIN && z > b[1] - STAIR_MARGIN && z < b[3] + STAIR_MARGIN;
+    }
+
     private static void plant(final Canvas c, final CitePlan plan, final CiteTerrain terrain, final List<Element> owned, final List<Element> places, final int x,
       final int z)
     {
         final double cx = x + 0.5;
         final double cz = z + 0.5;
         if (!terrain.insideWalls(cx, cz) || Rues.within(owned, cx, cz) || (!Rues.onRoad(plan, cx, cz) && !Rues.quay(plan, cx, cz) && !Rues.within(places, cx, cz))
-              || plan.clearance().reservedNear(x, z, 3))
+              || plan.clearance().reservedNear(x, z, 3) || nearGreatStair(plan, cx, cz))
         {
             return;
         }

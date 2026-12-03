@@ -28,8 +28,8 @@ Chacun est une parcelle carrée (`kind: "parcelle"`, côté impair) que le terra
 |---|---|---|---|
 | Jardin à la française | `jardin_francais` | (73, 37) | quatre parterres bordés de buis, topiaires, bassin rond, portiques fleuris, urnes |
 | Verger | `verger` | (17, 74) | neuf pommiers et cerisiers en fleur, épouvantail, ruches, caisses de pommes, foin |
-| Bassin aux nénuphars | `bassin_nenuphars` | (25, -42) | étang irrégulier, nénuphars, roseaux, pas japonais, saule pleureur, banc, grenouille |
-| Grand arbre à lanternes | `grand_arbre_lanternes` | (-26, -46) | chêne de 18 blocs, vingt-six lanternes sur chaînes, bancs, deux chats |
+| Bassin aux nénuphars | `bassin_nenuphars` | (25, -42) | étang irrégulier, nénuphars, roseaux, pas japonais, saule pleureur côté est (loin du grand escalier), banc, grenouille |
+| Grand arbre à lanternes | `grand_arbre_lanternes` | (-26, -46) | chêne de 18 blocs, couronne penchée à l'ouest (dégage le pied du grand escalier), vingt-six lanternes sur chaînes, bancs, deux chats |
 | Tonnelle fleurie ×2 | `tonnelle_fleurie` | (-57, -56) et (57, -55) | allée couverte de feuilles en fleurs, lanternes, lianes, bancs, massifs |
 | Belvédère | `belvedere` | (25, -108) | terrasse ronde avec rose des vents, balustrade, pupitre, bancs, bannières, cerisiers |
 | Statue de l'Empereur | `statue_empereur` | (-26, -112) | socle à gradins, statue de quartz couronnée d'or, mannequins d'armure du kit, bannières |

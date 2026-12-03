@@ -168,10 +168,12 @@ public final class Trees
     }
 
     /**
-     * The great tree of the town: a trunk three blocks thick at its foot, a broad crown of 8 blocks of radius, and lanterns
-     * hanging under the branches on chains. Returns the Y of the top of the crown.
+     * The great tree of the town: a trunk three blocks thick at its foot, a broad crown of 7 blocks of radius, and lanterns
+     * hanging under the branches on chains. The crown leans {@code lean} blocks along x off the trunk: the tree at the foot of
+     * the great stair leans away from it, so that its crown does not hang over the stair's gate (plan logique §4, line 02).
+     * Returns the Y of the top of the crown.
      */
-    public static int lanternTree(final Canvas c, final int x, final int g, final int z, final long seed)
+    public static int lanternTree(final Canvas c, final int x, final int g, final int z, final long seed, final int lean)
     {
         final BlockState log = Blocks.OAK_LOG.defaultBlockState();
         for (int y = g + 1; y <= g + 4; y++)
@@ -204,22 +206,24 @@ public final class Trees
         final Random r = new Random(seed);
         for (final Direction d : Direction.Plane.HORIZONTAL)
         {
-            for (int k = 1; k <= 4; k++)
+            final int reach = Math.max(2, 4 + lean * d.getStepX());
+            for (int k = 1; k <= reach; k++)
             {
-                c.set(x + k * d.getStepX(), g + 9 + k / 2, z + k * d.getStepZ(), log);
+                c.set(x + k * d.getStepX(), g + 9 + Math.min(k, 4) / 2, z + k * d.getStepZ(), log);
             }
         }
         final int cy = g + 13;
-        ball(c, x, cy, z, 7.4, 5.0, Mats.FEUILLES_CHENE, seed, 0.28);
-        ball(c, x + 4, cy - 2, z + 2, 3.4, 2.8, Mats.FEUILLES_CHENE, seed + 1, 0.3);
-        ball(c, x - 4, cy - 2, z - 2, 3.4, 2.8, Mats.FEUILLES_CHENE, seed + 2, 0.3);
+        final int cx = x + lean;
+        ball(c, cx, cy, z, 6.4, 4.6, Mats.FEUILLES_CHENE, seed, 0.28);
+        ball(c, cx + 3, cy - 2, z + 2, 3.0, 2.6, Mats.FEUILLES_CHENE, seed + 1, 0.3);
+        ball(c, cx - 3, cy - 2, z - 2, 3.0, 2.6, Mats.FEUILLES_CHENE, seed + 2, 0.3);
         prune(c, x, g + 1, z, 12, 24);
         // Lanterns on chains under the crown
         for (int i = 0; i < 26; i++)
         {
             final double a = r.nextDouble() * Math.PI * 2;
             final double rad = 1.5 + r.nextDouble() * 5.5;
-            final int lx = x + (int) Math.round(Math.cos(a) * rad);
+            final int lx = cx + (int) Math.round(Math.cos(a) * rad);
             final int lz = z + (int) Math.round(Math.sin(a) * rad);
             int top = Integer.MIN_VALUE;
             for (int y = cy; y >= g + 9; y--)
@@ -250,7 +254,7 @@ public final class Trees
         }
         for (int i = 0; i < 8; i++)
         {
-            final int lx = x + r.nextInt(9) - 4;
+            final int lx = cx + r.nextInt(9) - 4;
             final int lz = z + r.nextInt(9) - 4;
             final int ly = cy - 2 + r.nextInt(4);
             if (!c.isAir(lx, ly, lz) && c.get(lx, ly, lz).is(Blocks.OAK_LEAVES))

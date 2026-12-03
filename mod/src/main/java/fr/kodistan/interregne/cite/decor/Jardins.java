@@ -233,7 +233,9 @@ public final class Jardins
         protected void draw(final Site site, final Canvas c, final int g, final int m, final long seed)
         {
             final int w = site.width();
-            final int px = m + 2;
+            // The willow stands east of the pond, away from the plot's west edge: that edge runs along the great stair
+            final int tx = w - 5;
+            final int px = m - 2;
             final int pz = m;
             for (int x = 0; x < w; x++)
             {
@@ -295,11 +297,11 @@ public final class Jardins
                     c.set(x, g + 2, z, s(Blocks.LANTERN));
                 }
             }
-            Trees.willow(c, 4, g, m, seed);
-            c.set(5, g + 1, m + 3, Mats.BANC.facing(Direction.EAST));
-            c.set(5, g + 1, m - 3, s(Blocks.MOSSY_COBBLESTONE));
-            c.set(5, g + 2, m - 3, Brush.pottedFlower(seed, 5, g + 2, m - 3));
-            site.animal(px + 2, g + 1, pz + 1, "minecraft:frog", "grenouille");
+            Trees.willow(c, tx, g, m, seed);
+            c.set(tx - 1, g + 1, m + 3, Mats.BANC.facing(Direction.WEST));
+            c.set(tx - 1, g + 1, m - 3, s(Blocks.MOSSY_COBBLESTONE));
+            c.set(tx - 1, g + 2, m - 3, Brush.pottedFlower(seed, tx - 1, g + 2, m - 3));
+            site.animal(px - 2, g + 1, pz + 1, "minecraft:frog", "grenouille");
         }
     }
 
@@ -409,7 +411,8 @@ public final class Jardins
                     }
                 }
             }
-            Trees.lanternTree(c, m, g, m, seed);
+            // The plot's east edge runs along the great stair: the crown leans west, off the stair's gate
+            Trees.lanternTree(c, m, g, m, seed, -2);
             for (final int sx : new int[] {-1, 1})
             {
                 for (final int sz : new int[] {-1, 1})
