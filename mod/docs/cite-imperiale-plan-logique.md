@@ -771,7 +771,7 @@ Décisions réservées ou ambiguës. Aucune n'a été tranchée par le chantier 
 
 ## 10. Appliqué en B1
 
-Chantier B1 « une ville lisible », workflow `cite-b1`, branche `feature/cite-imperiale`, du 2026-12-03 13:20Z au 2026-12-03 17:10Z. Rien n'est poussé. La visite guidée et le tableau avant/après sont dans [`passation-cite-b1.md`](passation-cite-b1.md). Les captures sont dans `mod/docs/img/cite-b1/`, et leurs poses dans `mod/docs/oneshot/cite-b1-poses.txt`.
+Chantier B1 « une ville lisible », workflow `cite-b1`, branche `feature/cite-imperiale`, du 2026-12-03 13:20Z au 2026-12-03 18:40Z (deux tours de vérification). Rien n'est poussé. La visite guidée et le tableau avant/après sont dans [`passation-cite-b1.md`](passation-cite-b1.md). Les captures sont dans `mod/docs/img/cite-b1/`, et leurs poses dans `mod/docs/oneshot/cite-b1-poses.txt`. Les heures sont en UTC ; `git log` les affiche en heure de Paris (+1 h).
 
 ### 10.1 Ce qui est fait
 
@@ -779,14 +779,16 @@ Chantier B1 « une ville lisible », workflow `cite-b1`, branche `feature/cite-i
 |---|---|---|
 | Données du plan | Le tableau des groupes est retiré (plan, générateur, documents) : sa place devient `parvis_eglise_est`. La bourse remplace le marteau dans la fiche de l'HdV. L'annexe `plan-circulation.json` est active, avec la variante `rigole` par défaut. | `bc3c29e2` |
 | Plan lu par le générateur | `CiteCirculation` lit chemins, places, ponts, dégagés, traversables, façades et portes. Il applique les 14 déplacements et les 6 rotations, ainsi qu'un masque de dégagement commun (`Allees`, `Verdure`, `Lampadaires`, `ZonesLibres`, `Trees`, `Jardins`, paliers du `GrandEscalier`). | `00691d9e`, `64dc0062` |
-| Rues | Pavage par rang, places et parvis pavés avant le décor, rigole sans quai en x 7,5, un pont à chaque croisement déclaré. Les remparts ne sont percés que là où passent les rues voulues. | `0e32f6ad` |
-| Décor sous masque | Plus rien n'est posé sur un chemin, une place, un parvis ou un palier. Le parapet du palier B est refermé côté hôtel de ville. | `76674511`, `4d9fef41` |
-| Portes | Chaque porte de boutique et de maison donne sur sa rue. Les cours de l'HdV et du casino sont rouvertes. | `19db7db8`, `f1bff2ab` |
+| Rues | Pavage par rang, places et parvis pavés avant le décor, rigole sans quai en x 7,5, un pont à chaque croisement déclaré. Les remparts ne sont percés que là où passent les rues voulues. Les chemins se nivellent en marches d'un bloc, et les ponts gardent toute leur largeur (rambardes hors du tablier). | `0e32f6ad`, `8596322e` |
+| Décor sous masque | Plus rien n'est posé sur un chemin, une place, un parvis ou un palier : ni massif ni marche au pied des courtines, ni margelle, ni étal. Le parapet du palier B est refermé côté hôtel de ville. La cour au linge passe en 11 x 11 et ne touche plus le rempart. Le pied du grand escalier est dégagé (grand arbre, saule, peupliers). | `76674511`, `4d9fef41`, `386d2c4e`, `d17d4f2d`, `d37e1d80` |
+| Portes | Chaque porte de boutique et de maison donne sur sa rue. Les cours de l'HdV et du casino sont rouvertes. Banque, taverne, palais et église ont un portail au bord de leur emprise, au point déclaré. Le portail de l'HdV rejoint la porte de la halle par un porche couvert. L'allée de la parcelle de l'hôtel de ville part du palier C, de plain-pied. | `19db7db8`, `f1bff2ab`, `0a120a45`, `6f54babb`, `386d2c4e` |
+| Entrée de la place | Le muret qui barrait l'axe sud vers z 30 a disparu : l'axe monte vers la place d'un bloc tous les 4 blocs (`CiteTerrain.rampToSquare`). | `b1e65445`, `7f7e4b1a` |
 | Toits | H5 : la rive de pignon n'a plus qu'une marche, et le pignon en crépi monte jusqu'au toit. La contremarche des toits raides reste en tuiles. Variante de H1 : le débord arrière des ailes de la banque est coupé. H2 est traité par précaution. Test `roofsClosed`. | `c4d80f40`, `5a07fe8b` |
-| Services | Les catalogues du sud sont rétablis (`SudShopsTest` au seuil 10). L'HdV a un stock de départ. | `cebd0c04` |
-| 15 blocs sans modèle | La cause est trouvée : la règle de rotation de 1.21.1. Le test `kitModelsLoadIn1211` liste les 15 modèles cassés. **Ils ne sont pas réparés** : c'est un bloquant de B1 (§10.3). | `2b61164b` |
-| `Cite_test` | Le monde est régénéré de rien par le scénario `cite`, sur un monde plat dont la surface est en Y -40. Son nom affiché est « Cite_test », la colline striée a disparu et le spawn est devant la porte sud. Il est publié (`mod/env/saves.json`), et sa recette est versionnée dans `mod/tools/cite_test_world.sh`. | `948e5723`, `8cbe4b6a` |
-| Captures au regard du joueur | 74 captures RouteShot prises sur une copie jetable de `Cite_test`, supprimée ensuite : axe sud, place, escalier, terrasse, ciel, bords de zone, toits, les « après » des anomalies 01 à 08, les 15 blocs et les blocs en situation. | ce commit |
+| 15 blocs sans modèle | **Réparés.** Cause : Blockbench exportait pour la dernière version (angles libres), que 1.21.1 refuse. Les 15 projets sont repassés en cible 1.9-1.21.5 et réexportés depuis Blockbench : les quarts de tour sont reportés dans la géométrie, et le reste est ramené à l'angle permis le plus proche. `kb.js` le fait à chaque export. Le test `kitModelsLoadIn1211` ne tolère plus aucun modèle. Le `latest.log` du client de captures (17:52Z à 18:09Z) ne contient aucun « Failed to load model ». Les captures `bloc_01` à `bloc_15`, `blocs_rangee*`, `situ_*` et `blocs_repares_*` ont été reprises à 18:10Z. | `2b61164b`, `9b167a1a`, `21437a29` |
+| Services | Les catalogues du sud sont rétablis (`SudShopsTest` au seuil 10), et les offres ajoutées ont leur catégorie. L'HdV a un stock de départ. Les 5 chevaux portent leur robe : une couche de rendu sur le cheval vanilla, sans nouvelle entité (§10.3). | `cebd0c04`, `d17d4f2d`, `79f11000` |
+| Tests remis d'aplomb | Quatre tests visaient encore le plan d'avant B1 (stand de tir, porte sud, sentiers), et deux GameTests échouaient à tort (butte du palais, stock de l'HdV). | `6b629a6e`, `38a06dcd`, `0dd94292` |
+| `Cite_test` | Le scénario `cite` le régénère de rien, sur un monde plat dont la surface est en Y -40. Son nom affiché est « Cite_test », la colline striée a disparu et le spawn est devant la porte sud. Sa recette est versionnée dans `mod/tools/cite_test_world.sh`. **La version publiée dans `mod/env/saves.json` date d'avant les correctifs du tour 1** (§10.3). | `948e5723`, `8cbe4b6a` |
+| Captures au regard du joueur | Les captures RouteShot sont prises sur une copie jetable de `Cite_test`, supprimée ensuite : axe sud, place, escalier, terrasse, ciel, bords de zone, toits, les « après » des anomalies 01 à 08, les 15 blocs et les blocs en situation, les chevaux. Plusieurs lots sont antérieurs aux correctifs du tour 1 (§10.3). | `ff3ccae2`, `7f7e4b1a`, `79f11000`, `21437a29` |
 
 **Choix du plan validé appliqués tels qu'écrits** (questions du §9, rien d'autre n'a été inventé) :
 - Q3 : les parcelles colonie A et B sont au bord est du centre, derrière l'allée des colonies.
@@ -798,46 +800,38 @@ Chantier B1 « une ville lisible », workflow `cite-b1`, branche `feature/cite-i
 - Q15 : le hub, c'est la place seule.
 - Q13 (ardoise de l'église) et Q14 (portes décentrées) touchent des structures : elles relèvent de B2. Q9 (couleur des particules de la banque) n'est pas tranchée.
 
-### 10.2 Sorties du contrôleur, datées
+### 10.2 Preuves, datées
 
-`check_plan_logique.py --variante rigole`, 2026-12-03 17:29Z :
+`check_plan_logique.py --variante rigole`, relancé le 2026-12-03 à 18:31Z :
 
 | Source | Erreurs | À valider | Préexistant | Résultat |
 |---|---|---|---|---|
 | Le JSON du plan (`src/main/resources/.../cite_imperiale`) | **0** | 39 | 0 | OK |
-| Le plan réellement généré (`--res build/cite-plan-effectif`, export `CitePlanExport` du 2026-12-03 17:28Z) | **0** | 39 | 0 | OK |
+| Le plan réellement généré (`--res build/cite-plan-effectif`, export `CitePlanExport` du 2026-12-03 18:12Z, postérieur au dernier commit de code) | **0** | 39 | 0 | OK |
 
-La sortie précédente (16:18Z, export de 15:54Z) donnait 8 erreurs sur le plan généré : `allee_hotel_de_ville` en impasse (C2), aucune porte trouvée pour 6 éléments et la porte de la taverne décalée (C4). Deux causes, deux corrections :
-- **Banque, taverne, palais, église** : le bâtiment est en retrait derrière son parvis, sa cour ou ses marches, et sa porte n'est pas au bord de l'emprise, où le plan la déclare. Comme pour l'HdV et le casino (T8), chacun reçoit un portail `sud/Portail` sur la rangée du bord, au point déclaré, sans clôture : la cour reste ouverte. Banque et taverne : deux battants ; palais : quatre battants devant l'arc de la muraille, sur la terrasse ; église : trois battants dans l'axe, au pied des marches, au niveau de la dernière marche. Leur apparence se juge en jeu et sera reprise en B2.
-- **Parcelles nues** (hôtel de ville, colonies A et B) : le générateur les laisse vides, la hutte est posée en jeu, il n'y a donc pas de bloc de porte. L'export garde leur point déclaré quand on peut se tenir sur la case du bord, comme `CiteDoorsTest` le vérifie déjà (`bord de parcelle nue` dans `portes.txt`).
+Avant le tour 1, le plan généré donnait 8 erreurs : `allee_hotel_de_ville` en impasse (C2), aucune porte trouvée pour 6 éléments, et la porte de la taverne décalée (C4). Elles sont levées par les portails au bord (banque, taverne, palais, église), par le point déclaré gardé pour les parcelles nues (hôtel de ville, colonies A et B) et par l'allée de l'hôtel de ville tirée depuis le palier C (`0a120a45`, `386d2c4e`). Les portails se jugent en jeu, et leur apparence sera reprise en B2.
 
-Reste rouge dans `CiteDoorsTest.doorsReachPath` (1 porte sur 43) : `parcelle_hotel_de_ville`, dont le bord (17, -72) ne mène pas à `volee_est` en 40 pas. Le parapet du palier B est resté fermé (commit 4d9fef41) parce que la parcelle est 5 blocs sous le palier. La descente reste à tracer : décision de Duncan (hauteur de la parcelle ou escalier dans l'allée).
+Tests, sur le code de `7f7e4b1a` (dernier commit de code) :
+- **JUnit** : 438 tests, 0 échec et 0 erreur. Passage de 18:22Z (`build/test-results/test`). En particulier, `CitePathsTest.pathsClear` donne 0 case bloquée sur 9 927, et `CiteDoorsTest.doorsReachPath` est vert sur toutes les portes. `CitePreviewTest`, `CoinsVueTest`, `RuesDecorTest`, `ShopCatalogTest`, `SudShopsTest`, `KitResourcesTest` (dont `kitModelsLoadIn1211`), `RobesTest`, `CiteAxeSudTest` et `PiedEscalierTest` sont verts.
+- **GameTests** : « All 119 required tests passed », passage de 18:23Z (`run/gametest.log`).
 
 ### 10.3 Écarts et ce qui n'est pas fini
 
-- **Les 15 blocs sans modèle ne sont pas réparés : bloquant de B1.** Le critère 4 n'est pas rempli, et Duncan a décidé (fiche, critère 4, ajout du 2026-12-03) que la réparation se fait dans ce chantier : ils ne partent pas en B2. Le `latest.log` du client de captures (2026-12-03 16:51Z) contient encore « Failed to load model » pour les 15 : `banniere_imperiale`, `caisse_marchandises_{pommes,poissons,legumes}`, `cible_tir`, `devanture_{armurier,casino,enchanteur,forgeron,hotel_des_ventes,joaillier}`, `etal_marche`, `livre_flottant`, `mannequin_armure` et `table_jeu`. Ils apparaissent en cubes violet et noir sur `bloc_01` à `bloc_15`, `blocs_rangee`, `situ_etals`, sur les murs (bannières) et sur les devantures. La réparation passe par Blockbench ; elle ne relève pas de la tâche des captures (T10).
-- **Textures des 5 chevaux** : réservées à Duncan. C'est un choix d'architecture : une entité `cheval_imperial` (conception B1, §6.3). Rien n'est fait.
-- **Tests JUnit rouges** au dernier passage complet (2026-12-03 16:02Z, run interrompue à l'arrêt des services Gradle) :
-  - `CiteDoorsTest.doorsReachPath` : 5 portes sur 43 (palais, banque, taverne…) ;
-  - `CitePathsTest.pathsClear` : 115 cases réservées bloquées sur 9 910, le détail est dans `build/cite-shots/chemins-bloques.txt` ;
-  - `CitePreviewTest.wallsHaveGates` : « south gate passage is open » est faux. Pourtant, la capture `porte_sud_depuis_barbacane` montre la porte ouverte, avec le jour au bout : c'est à vérifier en jeu ;
-  - `CoinsVueTest` : la cour au linge touche une muraille en (36, 134) ;
-  - `RuesDecorTest.sentiersDoNotTurnBuildings` : « the sentiers are in the plan » ;
-  - `ShopCatalogTest` : l'offre 149 de l'armurier n'a pas de catégorie.
-
-  D'après le journal du chantier (T9), 2 GameTests étaient aussi rouges. Cette tâche n'a relancé ni le build ni les tests (ce n'est pas sa zone) ; elle a relancé `checkEnv` (ci-dessous).
-- **Entrée de la place de la fontaine, corrigée.** Un muret de 2 blocs barrait l'axe sud vers z 30 (`muret_avant_z34`) : la place est à Y78, et le sol de l'axe, à Y76, faisait une marche de 2 que le générateur change en mur de soutènement. Désormais, un axe de rang 1 monte vers la place où il finit, sur toute sa largeur, d'un bloc tous les 4 blocs (`CiteTerrain.rampToSquare`). Les rues posent les marches. Preuves : JUnit `CiteAxeSudTest` (aucune marche de plus d'un bloc sur l'axe, de la porte à la place), et `muret_apres_z40` et `axe_sud_6_z34` sur `Cite_test` régénéré.
+- **`Cite_test` publié est périmé.** Le monde de `mod/env/saves.json` a été publié à 15:50Z (`948e5723`). C'est avant les rues nivelées, la rampe de la place, les portails, l'allée de l'hôtel de ville, le pied d'escalier dégagé et les robes des chevaux. Les 15 blocs sont réparés dans les ressources du mod, pas dans le monde : ils s'affichent donc partout dès que le mod est à jour. Tant que le monde n'est pas republié, `./gradlew syncEnv` redonne la ville d'avant les correctifs. Il faut alors la refaire avec `bash tools/cite_test_world.sh`, puis la republier (`./gradlew publishSave -Psave="Cite_test"` et commit de `mod/env/saves.json`). À 18:31Z, une régénération du monde était en cours dans le tour 2 ; ce paragraphe vaut jusqu'à un nouveau commit de `mod/env/saves.json`.
+- **Captures antérieures aux correctifs.** Les 48 captures de 17:03Z (axe sud 1 à 4, porte sud, place, escalier, terrasse, ciel, bords, toits, « après » 01 à 08, `muret_avant_z34`) ont été prises avant les correctifs du tour 1 : elles ne montrent ni les rues nivelées, ni les portails au bord, ni le pied d'escalier dégagé, et les blocs du kit y sont encore violet et noir. Seuls sont postérieurs : `axe_sud_5_z48`, `axe_sud_6_z34` et `muret_apres_z40` (17:52Z), les 3 vues des chevaux (17:46Z) et les 29 vues des blocs réparés (18:10Z). Toutes ont été prises sur une copie régénérée localement, pas sur le monde publié.
+- **Chevaux** : la robe passe par une couche de rendu sur le cheval vanilla, pas par une entité `cheval_imperial` (`79f11000`). La sauvegarde ne garde qu'une chaîne dans les données du cheval. Les robes ont été générées par un script sur le patron du modèle vanilla, pas peintes à la main ; leur source à retoucher dans Blockbench est `art/cite-ecuries/chevaux.bbmodel`. Le choix de cette solution, à la place de l'entité de la conception, est à confirmer par Duncan.
 - **`checkEnv`** (2026-12-03 17:07Z, worktree `mc-cite-imperiale`) : aucun `PROBLÈME`, mods conformes à `env/mods.txt`. Deux avertissements : 7 configs modifiées par rapport à `env/config` (`donjon-common.toml`, `interregne-server.toml`, les trois `minecolonies-*.toml`, `shouldersurfing-client.toml`, `fabric/indigo-renderer.properties`) et 27 fichiers locaux absents de `env/config` (FancyMenu surtout). Ce sont des réglages écrits dans le `run/` du worktree par les clients et serveurs de test du chantier ; ils ne sont pas recapturés, car `captureConfig` publierait ces réglages de test dans l'environnement partagé.
-- **Vu sur les captures, à confirmer en marchant** :
+- **Vu sur les captures de 17:03Z, à confirmer en marchant** :
   - **Bras ouest du palais** : des bornes de pierre et une trappe sombre sont au bord du bassin, sur le bras (`escalier_7_bras_ouest`).
   - **Haut des volées** : un pilier à pommeau reste au bord gauche (`escalier_6_haut`), et deux piliers à pommeau jaune sont au pied de l'escalier (`apres_02_escalier`). Ils semblent sur les têtes de parapet, hors des bandes de marche.
   - **Vue du ciel** (`ciel_vertical`, à 183 blocs au-dessus de la place) : elle est voilée par le brouillard de distance. On y lit l'axe, la place, le croissant et l'escalier, pas le détail.
 - **Bords de zone** : aucune eau répandue. Le fleuve finit dans sa tranchée, et le sol plat (Y -40) la ferme à l'ouest comme à l'est (`bord_ouest_sortie_fleuve`, `bord_est_sortie_fleuve`).
+- **Rien n'a été testé en jeu par un humain.** Les preuves sont le contrôleur, les tests et les captures.
 
 ### 10.4 Ce qui reste pour B2
 
 Inchangé par rapport au §8.3 : les 15 concepts de boutiques et de services construits (dont la bourse géante de l'HdV), les enseignes géantes (question 5), le clignotement du casino, les 15 palettes vanilla et les 53 pièces Blockbench. S'ajoutent, venus de B1 :
-- les JUnit rouges, s'ils ne sont pas levés avant la fin de B1 (les 8 erreurs du contrôleur sur le plan généré sont levées, §10.2) ;
+- l'apparence des portails au bord (banque, taverne, palais, église) et du porche de l'HdV ;
 - Q13 et Q14, qui touchent les structures.
 
-Ne partent **pas** en B2 : les 15 blocs sans modèle (critère 4, bloquant par décision de Duncan) restent à faire dans B1. Le muret de l'entrée de la place est corrigé (§10.3).
+Les 15 blocs sans modèle, le muret de l'entrée de la place, les tests rouges et les 8 erreurs du contrôleur sur le plan généré ne partent pas en B2 : ils sont levés dans B1 (§10.1 et §10.2).
