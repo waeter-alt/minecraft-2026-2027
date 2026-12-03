@@ -1,13 +1,15 @@
 # Chantier B1 : poses RouteShot au regard du joueur. Format « name x y z yaw pitch [time] », coordonnées du MONDE
 # (Cite_test : fontaine en 3000 0, x monde = x plan + 3000, z identique). y = sol (heightmap de la save) + 1,62 à hauteur d'yeux.
 # Généré depuis la save par un script jetable ; à reprendre si la cité est régénérée ailleurs.
-axe_sud_1_z128 2999 -29.38 128 180 0
+# Tour 2 (2026-12-03) : hauteurs relues sur le Cite_test régénéré après les correctifs (19:35) ; blocs_repares_* reprennent les poses axe_sud_1_z128, place_sud, escalier_1_pied, terrasse_palais_vers_sud.
+# Piège : les 5 premières poses d'un passage RouteShot sont sorties décalées (caméra pas encore à sa place) ; commencer par 3 poses de chauffe à jeter.
+axe_sud_1_z128 2999 -30.38 128 180 0
 axe_sud_2_z108 2999 -28.38 108 180 0
 axe_sud_3_z88 2999 -27.38 88 180 0
 axe_sud_4_z68 2999 -26.38 68 180 0
 axe_sud_5_z48 2999 -25.38 48 180 0
 axe_sud_6_z34 2999 -24.38 34 180 0
-muret_apres_z40 2999 -23.38 40 180 12
+muret_apres_z40 2999 -25.38 40 180 12
 place_sud 3000 -23.38 27 180 5
 place_nord 2990 -23.38 -26 -21.0 5
 place_est 3027 -23.38 0 90 5
