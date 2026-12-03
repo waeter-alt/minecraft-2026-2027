@@ -7,6 +7,10 @@
 - Variante `actuel` : le témoin échoue bien au contrôle 3 (`axe_sud` et `croix_des_echoppes` sur le Canal sud).
 - `plan.json` et les autres annexes ne sont pas modifiés. L1 n'est pas ajouté à `plan.json › annexes`.
 - Aucune règle du contrôleur n'a été assouplie. Le contrôleur et ses tests ne sont pas modifiés ; les 33 tests passent.
+- `check_concepts.py` tire ses ids de L1 (catégories `boutique` et `service`) : il passe, 16 ids, 0 erreur. Pour cela :
+  - `palais_imperial` n'a plus de catégorie. C'est un élément réservé, hors du hub, sans fiche concept. Une première version le rangeait en `service`.
+  - `rangee_grand_rue_ouest` n'a plus de catégorie non plus : son vendeur est inconnu, et on ne lui invente pas de métier (§5.5, question 4). Elle est hors du hub et ne pèse pas sur le contrôle 8.
+  - `etals_du_marche` est ajouté en `service`. C'est un arc : les contrôles 4 et 5 ne s'y appliquent pas, et il ne compte pas au contrôle 8.
 
 Les ponts sont calculés pour chaque croisement d'un chemin avec l'eau d'une variante (rigole ou fond actuel). Ils sont déclarés une fois, pour toutes les variantes : en variante `suppression`, les dalles sur la rigole ne franchissent rien.
 
@@ -25,7 +29,14 @@ Les ponts sont calculés pour chaque croisement d'un chemin avec l'eau d'une var
 - **L'enchanteur** ouvre à l'ouest sur une nouvelle `rue_des_jardins`, de la diagonale SE au jardin à la française.
 - **Îlot sud-ouest** (anciens bazar, bijouterie, forge) : il devient résidentiel. Les maisons à colombages SE et SO y partent (`hors_centre`), desservies par `rue_des_ruelles` et `allee_puits_des_voeux`. Les trois ruelles restent en place.
 - **Colonies A et B** : bloc à l'est derrière les boutiques (38…63, 83…120), avec `allee_colonies`, qui finit à la cour au linge (déplacée). C'est la question 3 : leur destination est une proposition.
-- **Route SO et Route SE** étaient isolées (contrôle 1 de `--avant`) : la diagonale SO est prolongée jusqu'à (-125, 112), et `liaison_route_se` relie la diagonale SE à (125, 114).
+  - **Elles restent dans le centre-ville.** Le hub couvre au moins la bande de la conception §5.3 (x -40…40, z 30…138) : bord est en x 40,5 de z 79 à 138,5. Une première version rognait le hub à x 36,5 et z 125 pour les en exclure, ce qui était faux. Elles ne sont donc plus dans `hors_centre`, pas plus que la cour au linge (un coin de vie, admis dans le hub).
+  - Le contrôle 8 compte 10 boutiques et services sur 12 (83 %, seuil 80 %). Les deux parcelles sont à plus de 30 blocs de l'axe, derrière le stand de tir, la bijouterie et le bazar. Les sortir vraiment du centre demande une autre destination : question 3.
+- **Route SO et Route SE** étaient isolées (contrôle 1 de `--avant`). Dans `plan.json`, elles commencent en (∓125, 112), à 2 blocs à l'intérieur de l'axe du rempart, **sans porte dessinée** : toute liaison doit donc franchir la muraille à cet endroit.
+  - Une première version longeait le rempart dans son épaisseur (55 cases de muraille pour la diagonale SO, 80 pour `liaison_route_se`) : impraticable. Elle est remplacée.
+  - `diagonale_so` passe entre les maisons à colombages (ouest) et le rempart, à 8 blocs au moins de son axe, par (-100, 107) et (-118, 108), puis rejoint (-125, 112). Il reste 17 cases sur la muraille, celles du franchissement.
+  - `liaison_route_se` part de la diagonale SE en (94, 75), contourne par le nord la tour du mage (z 75) et par l'est l'arbre du mage (x 129), puis rejoint (125, 112). Il reste 8 cases sur la muraille. Entre l'arbre du mage (z ≤ 110) et le rempart, il n'y avait pas la place d'un chemin.
+  - `diagonale_se` s'arrête à l'allée de l'atelier d'armes, en (102, 104), au lieu de finir contre le rempart en (104, 114).
+  - **Ces deux franchissements exigent une poterne dans le rempart**, aux deux départs de route. C'est une décision sur les remparts, réservée à Duncan. Le contrôle 7 les liste dans « À valider ».
 - **Quartiers 26/27** : le contrôle 4 de groupe exige un chemin de rang 2 ou 3 à ≤ 1 bloc de chaque zone. Les terrasses y78 et y86 n'en avaient pas. Quatre `acces_quartier_*` partent des rues du Croissant vers les portes, et chaque zone reçoit un point `porte`, sans déplacement. Tout cela est dans « À valider par Duncan ».
 
 ### Règles qui passent, mais au prix d'une entorse à signaler

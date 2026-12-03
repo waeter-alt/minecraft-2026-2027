@@ -30,24 +30,16 @@
    79
   ],
   [
-   36.5,
+   40.5,
    79
   ],
   [
-   36.5,
-   120
-  ],
-  [
-   29,
-   120
-  ],
-  [
-   29,
-   126
+   40.5,
+   138.5
   ],
   [
    -44,
-   126
+   138.5
   ],
   [
    -44,
@@ -268,7 +260,11 @@
     ],
     [
      -100,
-     116
+     107
+    ],
+    [
+     -118,
+     108
     ],
     [
      -125,
@@ -277,7 +273,7 @@
    ],
    "largeur": 7,
    "remplace": "Rue diagonale SO",
-   "pourquoi": "part du bord de l'axe sud (croix des échoppes) et rejoint la Route SO"
+   "pourquoi": "part du bord de l'axe sud (croix des échoppes) et rejoint la Route SO : entre les maisons à colombages (ouest) et le rempart, à 8 blocs au moins de son axe, puis le franchit en (-125, 112), où la Route SO commence sans porte dessinée (poterne à décider : remparts, question réservée)"
   },
   {
    "id": "diagonale_se",
@@ -300,33 +296,37 @@
      80
     ],
     [
-     104,
-     114
+     102,
+     104
     ]
    ],
    "largeur": 7,
    "remplace": "Rue diagonale SE",
-   "pourquoi": "part du bord de l'axe sud (croix des échoppes)"
+   "pourquoi": "part du bord de l'axe sud (croix des échoppes) ; s'arrête à l'allée de l'atelier d'armes au lieu de finir contre le rempart en (104, 114)"
   },
   {
    "id": "liaison_route_se",
    "rang": 2,
    "line": [
     [
-     104,
-     114
+     94,
+     75
     ],
     [
-     112,
-     118
+     129,
+     75
+    ],
+    [
+     129,
+     102
     ],
     [
      125,
-     114
+     112
     ]
    ],
    "largeur": 5,
-   "pourquoi": "relie la diagonale SE à la Route SE (isolée aujourd'hui), en passant sous l'arbre du mage"
+   "pourquoi": "relie la diagonale SE à la Route SE en contournant par le nord la tour du mage, puis par l'est l'arbre du mage, à 12 blocs au moins de l'axe du rempart ; le franchit en (125, 112), où la Route SE commence sans porte dessinée (poterne à décider : remparts, question réservée)"
   },
   {
    "id": "traverse_est",
@@ -1191,7 +1191,6 @@
  ],
  "batiments": {
   "palais_imperial": {
-   "categorie": "service",
    "porte": [
     0,
     -190
@@ -1199,7 +1198,8 @@
    "facade": "sud",
    "regarde": "avenue",
    "deplace": null,
-   "pourquoi_porte": "porte d'honneur sur l'avenue, inchangée"
+   "pourquoi_porte": "porte d'honneur sur l'avenue, inchangée",
+   "pourquoi_categorie": "sans catégorie : élément réservé (zone palais), hors du hub et sans fiche concept"
   },
   "banque_imperiale": {
    "categorie": "service",
@@ -1220,6 +1220,11 @@
    "facade": "ouest",
    "regarde": "parvis_hdv",
    "deplace": null
+  },
+  "etals_du_marche": {
+   "categorie": "service",
+   "deplace": null,
+   "pourquoi": "arc d'étals autour de la place (place/Marche.java) : un service à fiche concept ; arc, donc ni porte ni façade (contrôles 4 et 5 ne portent que sur les rectangles et cercles)"
   },
   "casino": {
    "categorie": "service",
@@ -1318,7 +1323,6 @@
    }
   },
   "rangee_grand_rue_ouest": {
-   "categorie": "boutique",
    "porte": [
     -59,
     76
@@ -1326,7 +1330,7 @@
    "facade": "ouest",
    "regarde": "diagonale_so",
    "deplace": null,
-   "pourquoi": "« rangée de boutiques » d'après son nom ; aucun vendeur identifié (question 4)"
+   "pourquoi": "« rangée de boutiques » d'après son nom, mais aucun vendeur identifié : sans catégorie tant que la question 4 n'est pas tranchée (pas de métier inventé)"
   },
   "ruelle_enchanteur": {
    "porte": [
@@ -1619,16 +1623,6 @@
  },
  "hors_centre": [
   {
-   "id": "parcelle_maisons_colonie_a",
-   "vers": "bloc des colonies, à l'est derrière les boutiques (38…63, 83…108)",
-   "pourquoi": "une parcelle de huttes ne borde plus l'axe sud ; question 3"
-  },
-  {
-   "id": "parcelle_maisons_colonie_b",
-   "vers": "bloc des colonies (38…63, 109…120)",
-   "pourquoi": "idem ; question 3"
-  },
-  {
    "id": "maisons_a_colombages_sud_ouest",
    "vers": "ancienne place de la forge (-98…-73, 57…73)",
    "pourquoi": "collée à la porte sud et recouvrant la barbacane"
@@ -1636,11 +1630,6 @@
   {
    "id": "maisons_a_colombages_sud_est",
    "vers": "ancienne place du bazar (-105…-80, 30…50)",
-   "pourquoi": "bordait l'axe sud"
-  },
-  {
-   "id": "cour_au_linge",
-   "vers": "bout de l'allée des colonies (30…43, 121…134)",
    "pourquoi": "bordait l'axe sud"
   },
   {
