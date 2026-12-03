@@ -177,12 +177,14 @@ public final class ArenaDeath
         final Vec3 lastGround = LAST_GROUND.remove(player.getUUID());
 
         // The kit goes (given again at the respawn): nothing in hand nor on the body of an invisible player
+        ArenaSessions.beforeDeathClear(player);
         ArenaStash.bestEffort(player, "grille et curseur à la mort", () -> ArenaSessions.destroyGridAndCarried(player));
         player.getInventory().clearContent();
         ArenaStash.bestEffort(player, "accessoires à la mort", () -> ArenaAccessories.clear(player));
         ArenaStash.bestEffort(player, "effets à la mort", player::removeAllEffects);
         ArenaSessions.removeArenaModifiers(player);
         ArenaSessions.refresh(player);
+        ArenaSessions.onArenaDeath(player);
         player.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, MobEffectInstance.INFINITE_DURATION, 0, false, false, false));
         player.setInvisible(true);
         still(player, Attributes.MOVEMENT_SPEED, STILL_SPEED);
@@ -261,6 +263,7 @@ public final class ArenaDeath
         ArenaScoring.rebase(player);
         PROTECTED.put(player.getUUID(), player.server.getTickCount() + Config.ARENA_SPAWN_PROTECTION_TICKS.get());
         PacketDistributor.sendToPlayer(player, ArenaDeathPayload.ALIVE);
+        ArenaStash.bestEffort(player, "HUD à la réapparition", () -> ArenaHud.push(player));
     }
 
     /** At the exit: nothing of the death state stays (the exit takes off the effects, modifiers and team). */

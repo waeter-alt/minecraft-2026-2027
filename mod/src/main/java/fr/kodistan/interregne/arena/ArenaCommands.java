@@ -1,6 +1,8 @@
 package fr.kodistan.interregne.arena;
 
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.builder.ArgumentBuilder;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -19,15 +21,75 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentSkipListMap;
+import java.util.function.Supplier;
 
 /**
  * /arene rejoindre|quitter for everyone; ouvrir|fermer|auto|importer|verifier : the admins' hand on the arenas (permission 2).
+ * /arene dev …: the development commands of the lot 2-4 features (permission 2, logged), each subcommand added by its
+ * feature with {@link #addDev}, so that the features never edit this file.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID)
 public final class ArenaCommands
 {
+    /** Subcommands of /arene dev, by name: each makes its own literal (with its arguments) when the commands register. */
+    private static final Map<String, Supplier<ArgumentBuilder<CommandSourceStack, ?>>> DEV = new ConcurrentSkipListMap<>();
+
     private ArenaCommands()
     {
+    }
+
+    /**
+     * A subcommand of /arene dev. Called from a feature's parts, before the server starts.
+     *
+     * @param name    the word after {@code dev}
+     * @param command a new {@code Commands.literal(name)} with its arguments and executes, at each registration
+     */
+    public static void addDev(final String name, final Supplier<ArgumentBuilder<CommandSourceStack, ?>> command)
+    {
+        DEV.put(name, command);
+    }
+
+    /** What a dev subcommand does goes to the server log, with who did it. */
+    public static void devLog(final CommandSourceStack source, final String what)
+    {
+        InterregneMod.LOGGER.info("Arène, commande de développement par {} : {}", source.getTextName(), what);
+    }
+
+    /** The player who typed a dev subcommand, in an arena game; null after telling them why not. */
+    @org.jetbrains.annotations.Nullable
+    public static ServerPlayer devPlayer(final CommandContext<CommandSourceStack> context)
+    {
+        final ServerPlayer player = context.getSource().getPlayer();
+        if (player == null || !ArenaSessions.inGame(player))
+        {
+            context.getSource().sendFailure(Component.translatable("interregne.arena.dev.not_in_game"));
+            return null;
+        }
+        return player;
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> dev()
+    {
+        final LiteralArgumentBuilder<CommandSourceStack> dev = Commands.literal("dev").requires(ArenaCommands::admin)
+          .executes(context -> {
+              context.getSource().sendSuccess(() -> DEV.isEmpty() ? Component.translatable("interregne.arena.dev.none")
+                : Component.translatable("interregne.arena.dev.list", String.join(", ", DEV.keySet())), false);
+              return DEV.size();
+          });
+        for (final Map.Entry<String, Supplier<ArgumentBuilder<CommandSourceStack, ?>>> entry : DEV.entrySet())
+        {
+            try
+            {
+                dev.then(entry.getValue().get());
+            }
+            catch (final RuntimeException e)
+            {
+                InterregneMod.LOGGER.error("Arène : commande de développement {} non enregistrée", entry.getKey(), e);
+            }
+        }
+        return dev;
     }
 
     @SubscribeEvent
@@ -40,7 +102,8 @@ public final class ArenaCommands
           .then(Commands.literal("fermer").requires(ArenaCommands::admin).executes(ArenaCommands::close))
           .then(Commands.literal("auto").requires(ArenaCommands::admin).executes(ArenaCommands::auto))
           .then(Commands.literal("importer").requires(ArenaCommands::admin).then(arena().executes(ArenaCommands::importArena)))
-          .then(Commands.literal("verifier").requires(ArenaCommands::admin).then(arena().executes(ArenaCommands::verify))));
+          .then(Commands.literal("verifier").requires(ArenaCommands::admin).then(arena().executes(ArenaCommands::verify)))
+          .then(dev()));
     }
 
     private static boolean admin(final CommandSourceStack source)

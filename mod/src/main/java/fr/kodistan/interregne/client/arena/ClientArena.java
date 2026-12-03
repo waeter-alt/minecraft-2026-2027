@@ -3,7 +3,9 @@ package fr.kodistan.interregne.client.arena;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.arena.ArenaCamps;
 import fr.kodistan.interregne.network.ArenaDeathPayload;
+import fr.kodistan.interregne.network.ArenaEnterPayload;
 import fr.kodistan.interregne.network.ArenaEventPayload;
+import fr.kodistan.interregne.network.ArenaStatePayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
@@ -12,6 +14,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -19,7 +22,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/** What the client knows of the arena: every arena player's colony, and its own death state. */
+/**
+ * What the client knows of the arena: which one it is in, every arena player's colony, its own death state and its PvP
+ * HUD state. Stored here only; the HUD, the music and the announcer read it.
+ */
 @EventBusSubscriber(modid = InterregneMod.MODID, value = Dist.CLIENT)
 public final class ClientArena
 {
@@ -33,6 +39,15 @@ public final class ClientArena
     {
     }
 
+    /** The arena entered, null out of the arenas. */
+    @Nullable
+    private static ArenaEnterPayload arena;
+    /** When the arena was entered (System.currentTimeMillis), for the name shown in big. */
+    private static long enteredAtMillis;
+    private static ArenaStatePayload state = ArenaStatePayload.EMPTY;
+    /** The client's game time when the state arrived: its durations count down from there. */
+    private static long stateGameTime;
+
     private ClientArena()
     {
     }
@@ -43,8 +58,71 @@ public final class ClientArena
         // The server sends no camps when the player leaves the arena: the events of the arena go with them
         if (camps.isEmpty())
         {
-            events.clear();
+            leave();
         }
+    }
+
+    private static void leave()
+    {
+        events.clear();
+        arena = null;
+        state = ArenaStatePayload.EMPTY;
+    }
+
+    /** In an arena: from the entry until the server says the player left (empty camps), or the logout. */
+    public static boolean inArena()
+    {
+        return arena != null;
+    }
+
+    @Nullable
+    public static ArenaEnterPayload arena()
+    {
+        return arena;
+    }
+
+    public static long enteredAtMillis()
+    {
+        return enteredAtMillis;
+    }
+
+    public static void onEnter(final ArenaEnterPayload payload)
+    {
+        arena = payload;
+        enteredAtMillis = System.currentTimeMillis();
+        state = ArenaStatePayload.EMPTY;
+        events.clear();
+    }
+
+    public static void onState(final ArenaStatePayload payload)
+    {
+        state = payload;
+        stateGameTime = gameTime();
+    }
+
+    public static ArenaStatePayload state()
+    {
+        return state;
+    }
+
+    /** What is left now of a duration the last state carried (bonus, bat), never below 0. */
+    public static int ticksLeft(final int ticksWhenSent)
+    {
+        return (int) Math.max(0, ticksWhenSent - Math.max(0, gameTime() - stateGameTime));
+    }
+
+    private static long gameTime()
+    {
+        final Minecraft minecraft = Minecraft.getInstance();
+        return minecraft.level == null ? 0 : minecraft.level.getGameTime();
+    }
+
+    /** Fake data for the UiShot captures: as if the player had entered this arena and received this state. */
+    public static void demo(final ArenaEnterPayload entered, final ArenaStatePayload demoState, final long enteredMillisAgo)
+    {
+        onEnter(entered);
+        enteredAtMillis = System.currentTimeMillis() - enteredMillisAgo;
+        onState(demoState);
     }
 
     /** A living player of one's own arena colony: outlined in the colony's color, through walls. */
@@ -100,7 +178,7 @@ public final class ClientArena
     public static void onLoggingOut(final ClientPlayerNetworkEvent.LoggingOut event)
     {
         camps = Map.of();
-        events.clear();
+        leave();
         ArenaDeathCamera.stop();
     }
 }

@@ -1,7 +1,8 @@
 package fr.kodistan.interregne.arena;
 
 import fr.kodistan.interregne.InterregneMod;
-import net.minecraft.core.registries.BuiltInRegistries;
+import fr.kodistan.interregne.arena.entity.ArenaEntity;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.monster.Enemy;
@@ -23,17 +24,25 @@ public final class ArenaWorldGuard
     {
     }
 
-    /** A hostile creature that is not one of ours (the counter clerk, the reinforcement soldiers). */
+    /**
+     * A hostile creature that is not an {@link ArenaEntity} (counter clerk, reinforcement soldiers, crate). The rest of
+     * the mod gets no pass: the war troops are MineColonies raiders, kept out of the arenas.
+     */
+    public static boolean forbidden(final Entity entity)
+    {
+        return !(entity instanceof ArenaEntity) && forbidden(entity.getType(), entity instanceof Enemy);
+    }
+
+    /** By type alone, for a natural spawn: ours never spawn that way, every monster is refused. */
     public static boolean forbidden(final EntityType<?> type, final boolean hostile)
     {
-        return (hostile || type.getCategory() == MobCategory.MONSTER)
-          && !InterregneMod.MODID.equals(BuiltInRegistries.ENTITY_TYPE.getKey(type).getNamespace());
+        return hostile || type.getCategory() == MobCategory.MONSTER;
     }
 
     @SubscribeEvent
     public static void onFinalizeSpawn(final FinalizeSpawnEvent event)
     {
-        if (ArenaDimensions.isArena(event.getLevel().getLevel()) && forbidden(event.getEntity().getType(), event.getEntity() instanceof Enemy))
+        if (ArenaDimensions.isArena(event.getLevel().getLevel()) && forbidden(event.getEntity()))
         {
             event.setSpawnCancelled(true);
         }

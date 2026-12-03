@@ -760,6 +760,94 @@ public final class Config
       .comment("Influence for an arena objective that does not say")
       .defineInRange("influenceObjectiveDefault", 5, 0, 1000);
 
+    public static final ModConfigSpec.IntValue ARENA_KIT_SWAP_COOLDOWN_SECONDS = BUILDER
+      .comment("Shortest time between two kit changes at the counter")
+      .defineInRange("kitSwapCooldownSeconds", 30, 0, 600);
+
+    public static final ModConfigSpec.IntValue ARENA_AMMO_SMALL = BUILDER
+      .comment("Ammunition given by a small crystal (runes or arrows of the kit), never above the kit's cap")
+      .defineInRange("ammoSmall", 5, 1, 1000);
+
+    public static final ModConfigSpec.IntValue ARENA_AMMO_LARGE = BUILDER
+      .comment("Ammunition given by a large crystal, never above the kit's cap")
+      .defineInRange("ammoLarge", 20, 1, 1000);
+
+    public static final ModConfigSpec.DoubleValue ARENA_AMMO_DROP_SHARE = BUILDER
+      .comment("Share of a killed player's ammunition dropped as small crystals (rounded down to whole crystals)")
+      .defineInRange("ammoDropShare", 0.5, 0.0, 1.0);
+
+    public static final ModConfigSpec.DoubleValue ARENA_CRYSTAL_COOLDOWN_SMALL = BUILDER
+      .comment("Melee kits (no ammunition): share of the skills' remaining cooldowns a small crystal takes off")
+      .defineInRange("crystalCooldownSmall", 0.25, 0.0, 1.0);
+
+    public static final ModConfigSpec.DoubleValue ARENA_CRYSTAL_COOLDOWN_LARGE = BUILDER
+      .comment("Melee kits (no ammunition): share of the skills' remaining cooldowns a large crystal takes off")
+      .defineInRange("crystalCooldownLarge", 1.0, 0.0, 1.0);
+
+    public static final ModConfigSpec.IntValue ARENA_CRYSTAL_RESPAWN_SMALL_SECONDS = BUILDER
+      .comment("A small crystal comes back on its pedestal this long after being picked up")
+      .defineInRange("crystalRespawnSmallSeconds", 20, 1, 3600);
+
+    public static final ModConfigSpec.IntValue ARENA_CRYSTAL_RESPAWN_LARGE_SECONDS = BUILDER
+      .comment("A large crystal comes back on its pedestal this long after being picked up")
+      .defineInRange("crystalRespawnLargeSeconds", 45, 1, 3600);
+
+    public static final ModConfigSpec.IntValue ARENA_SMALL_BONUS_SECONDS = BUILDER
+      .comment("Length of a small bonus (Haste, Leap)")
+      .defineInRange("smallBonusSeconds", 18, 1, 600);
+
+    public static final ModConfigSpec.IntValue ARENA_SMALL_BONUS_RESPAWN_SECONDS = BUILDER
+      .comment("A small bonus comes back on its pedestal this long after being picked up")
+      .defineInRange("smallBonusRespawnSeconds", 45, 1, 3600);
+
+    public static final ModConfigSpec.IntValue ARENA_BIG_BONUS_SECONDS = BUILDER
+      .comment("Length of a big bonus (Rage, Shield)")
+      .defineInRange("bigBonusSeconds", 20, 1, 600);
+
+    public static final ModConfigSpec.IntValue ARENA_BIG_BONUS_RESPAWN_SECONDS = BUILDER
+      .comment("A big bonus comes back on its pedestal this long after being picked up, without announcement")
+      .defineInRange("bigBonusRespawnSeconds", 180, 1, 3600);
+
+    public static final ModConfigSpec.DoubleValue ARENA_RAGE_SCALE = BUILDER
+      .comment("Size reached under Rage (capped by the free height above the player)")
+      .defineInRange("rageScale", 1.5, 1.0, 3.0);
+
+    public static final ModConfigSpec.DoubleValue ARENA_RAGE_DAMAGE_BONUS = BUILDER
+      .comment("Extra attack damage under Rage, as a share (0.2 = +20 %)")
+      .defineInRange("rageDamageBonus", 0.2, 0.0, 5.0);
+
+    public static final ModConfigSpec.IntValue ARENA_SHIELD_AMOUNT = BUILDER
+      .comment("Absorption given by the Shield (2 = one heart)")
+      .defineInRange("shieldAmount", 20, 1, 200);
+
+    public static final ModConfigSpec.IntValue ARENA_GOLD_PEDESTAL_MINUTES = BUILDER
+      .comment("Closed arenas: a pedestal turns golden (bat or banner) about this often")
+      .defineInRange("goldPedestalMinutes", 5, 1, 120);
+
+    public static final ModConfigSpec.IntValue ARENA_GOLD_PEDESTAL_JITTER = BUILDER
+      .comment("Random spread around goldPedestalMinutes, in minutes either way")
+      .defineInRange("goldPedestalJitter", 1, 0, 60);
+
+    public static final ModConfigSpec.IntValue ARENA_AIRDROP_MINUTES = BUILDER
+      .comment("Open arenas: a crate (bat or banner) falls this often")
+      .defineInRange("airdropMinutes", 5, 1, 120);
+
+    public static final ModConfigSpec.IntValue ARENA_BAT_SECONDS = BUILDER
+      .comment("The bat breaks after one hit or after this long")
+      .defineInRange("batSeconds", 30, 1, 600);
+
+    public static final ModConfigSpec.DoubleValue ARENA_BAT_KNOCKBACK_BASE = BUILDER
+      .comment("Bat knockback on a victim at full health, at full charge")
+      .defineInRange("batKnockbackBase", 1.5, 0.0, 20.0);
+
+    public static final ModConfigSpec.DoubleValue ARENA_BAT_KNOCKBACK_FACTOR = BUILDER
+      .comment("Bat knockback added by the victim's missing health (times missing/max), at full charge")
+      .defineInRange("batKnockbackFactor", 4.0, 0.0, 50.0);
+
+    public static final ModConfigSpec.IntValue ARENA_REINFORCEMENT_SECONDS = BUILDER
+      .comment("Reinforcement soldiers vanish this long after landing")
+      .defineInRange("reinforcementSeconds", 30, 1, 600);
+
     static
     {
         BUILDER.pop();

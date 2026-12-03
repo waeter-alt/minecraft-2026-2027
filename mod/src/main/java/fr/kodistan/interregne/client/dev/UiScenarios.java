@@ -63,6 +63,7 @@ import java.util.Map;
  * <li>{@code catalogue[:<town hall level>[:<category>]]}: the build catalogue, optionally with a faked town hall level.</li>
  * <li>{@code war}: the end-of-war recap, as the winner, the loser, and after a capitulation.</li>
  * <li>{@code arene-respawn}: the arena respawn screen (countdown, spawn map), over the terrain around the player.</li>
+ * <li>{@code arene-…}: the other PvP mode captures, listed in {@code client/dev/arena} (one file per feature).</li>
  * </ul>
  * Names of the real colony's data are captured as they are; fake states exist where the real colony can't show them.
  */
@@ -226,7 +227,13 @@ public final class UiScenarios
                     targets.add(new Target("war-recap-defense-aid-win", 60, () -> fr.kodistan.interregne.client.war.WarRecapScreen.open(withAid(fakeRecap(true, fr.kodistan.interregne.network.WarRecapPayload.ABANDON)))));
                     targets.add(new Target("war-recap-break", 60, () -> fr.kodistan.interregne.client.war.WarRecapScreen.open(fakeRecap(true, fr.kodistan.interregne.network.WarRecapPayload.BREAK))));
                 }
-                default -> throw new IllegalArgumentException("Unknown screen " + spec);
+                default -> {
+                    // The PvP mode's captures, one file per feature (client/dev/arena)
+                    if (!fr.kodistan.interregne.client.dev.arena.ArenaShots.add(targets, spec))
+                    {
+                        throw new IllegalArgumentException("Unknown screen " + spec);
+                    }
+                }
             }
         }
         return targets;

@@ -5,6 +5,7 @@ import com.mojang.authlib.GameProfile;
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.colony.ColonyColors;
+import fr.kodistan.interregne.network.ArenaEnterPayload;
 import fr.kodistan.interregne.war.WarAssaults;
 import fr.kodistan.interregne.war.WarMarches;
 import net.minecraft.ChatFormatting;
@@ -46,6 +47,7 @@ import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
@@ -54,10 +56,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
 
 /**
  * Entering and leaving an arena without ever losing or duplicating an item (mod/docs/mode-pvp.md, 3.5). The player's
@@ -101,6 +106,89 @@ public final class ArenaSessions
 
     private ArenaSessions()
     {
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // Hooks of the lot 2-4 features (docs/oneshot/mode-pvp-conception.md, 1.3), each added from its feature's parts
+
+    private static final List<Consumer<ServerPlayer>> BEFORE_CLEAR_HOOKS = new CopyOnWriteArrayList<>();
+    private static final List<Consumer<ServerPlayer>> DEATH_HOOKS = new CopyOnWriteArrayList<>();
+    private static final List<Consumer<ServerPlayer>> EXIT_HOOKS = new CopyOnWriteArrayList<>();
+
+    /**
+     * At an arena death, before the kit is cleared: the arena inventory is still there (ammunition counted for the
+     * crystals the victim drops). Never at the exit.
+     */
+    public static void addBeforeClearHook(final Consumer<ServerPlayer> hook)
+    {
+        BEFORE_CLEAR_HOOKS.add(hook);
+    }
+
+    /**
+     * At an arena death, once the kit is cleared (bonuses, bat), and again at the exit (a player can leave without dying):
+     * must be harmless when run twice. What the session keeps until the exit (kits bought, reinforcements) is not
+     * touched here: see {@link #addExitHook}.
+     */
+    public static void addDeathHook(final Consumer<ServerPlayer> hook)
+    {
+        DEATH_HOOKS.add(hook);
+    }
+
+    /**
+     * At the exit only (command, logout, closing, restart, forced dimension change), after the death hooks: what lives
+     * for the whole session (kits bought, counter window, reinforcements). Never at a death.
+     */
+    public static void addExitHook(final Consumer<ServerPlayer> hook)
+    {
+        EXIT_HOOKS.add(hook);
+    }
+
+    /** For the GameTests, which add hooks of their own for the time of a test. */
+    public static void removeHook(final Consumer<ServerPlayer> hook)
+    {
+        BEFORE_CLEAR_HOOKS.remove(hook);
+        DEATH_HOOKS.remove(hook);
+        EXIT_HOOKS.remove(hook);
+    }
+
+    /** Each hook on its own: one that throws must not keep the others, nor the death or the exit, from going on. */
+    private static void runHooks(final ServerPlayer player, final String what, final List<Consumer<ServerPlayer>> hooks)
+    {
+        for (final Consumer<ServerPlayer> hook : hooks)
+        {
+            ArenaStash.bestEffort(player, what, () -> hook.accept(player));
+        }
+    }
+
+    static void beforeDeathClear(final ServerPlayer player)
+    {
+        runHooks(player, "crochet avant vidage à la mort", BEFORE_CLEAR_HOOKS);
+    }
+
+    static void onArenaDeath(final ServerPlayer player)
+    {
+        runHooks(player, "crochet de mort", DEATH_HOOKS);
+    }
+
+    private static void onArenaExit(final ServerPlayer player)
+    {
+        runHooks(player, "crochet de mort à la sortie", DEATH_HOOKS);
+        runHooks(player, "crochet de sortie", EXIT_HOOKS);
+    }
+
+    /** Players online in a game of this arena. */
+    public static List<ServerPlayer> playersIn(final MinecraftServer server, final String arena)
+    {
+        final List<ServerPlayer> players = new ArrayList<>();
+        for (final Map.Entry<UUID, String> entry : ARENAS.entrySet())
+        {
+            final ServerPlayer player = arena.equals(entry.getValue()) ? server.getPlayerList().getPlayer(entry.getKey()) : null;
+            if (player != null)
+            {
+                players.add(player);
+            }
+        }
+        return players;
     }
 
     private static CompoundTag persisted(final Player player)
@@ -319,6 +407,11 @@ public final class ArenaSessions
             ArenaCamps.broadcast(server, null);
             ColonyColors.sync(server);
         });
+        ArenaStash.bestEffort(player, "arène annoncée au client", () -> {
+            PacketDistributor.sendToPlayer(player, new ArenaEnterPayload(arena.id(), arena.name(), arena.kind().name().toLowerCase(Locale.ROOT)));
+            ArenaHud.push(player);
+        });
+        ArenaStash.bestEffort(player, "installations de l'arène", () -> ArenaRuntime.ensureFixtures(level, arena));
         InterregneMod.LOGGER.info("Arène : {} entre dans {} (partie {})", player.getGameProfile().getName(), arena.name(), game);
         player.sendSystemMessage(Component.literal("⚔ " + arena.name() + " : ton inventaire est à l'abri jusqu'à ta sortie (/arene quitter).")
           .withStyle(ChatFormatting.GOLD));
@@ -496,6 +589,7 @@ public final class ArenaSessions
     {
         ArenaStash.bestEffort(player, "état de mort d'arène", () -> ArenaDeath.forget(player));
         ArenaStash.bestEffort(player, "score de session", () -> ArenaScoring.onExit(player));
+        onArenaExit(player);
         ArenaStash.bestEffort(player, "grille et curseur", () -> destroyGridAndCarried(player));
         ArenaStash.bestEffort(player, "fermeture de l'écran", player::closeContainer);
         ArenaStash.bestEffort(player, "inventaire d'arène", () -> player.getInventory().clearContent());
