@@ -46,9 +46,9 @@
     {"objet": "minecraft:lapis_lazuli", "quantite": 16, "prix": 48, "categorie": "Gemmes"},
     {"objet": "minecraft:quartz", "quantite": 8, "prix": 32, "categorie": "Gemmes"},
     {"objet": "minecraft:amethyst_block", "prix": 120, "categorie": "Gemmes"},
-    {"objet": "minecraft:spyglass", "prix": 90},
-    {"objet": "interregne:gemme_geante", "prix": 250},
-    {"objet": "interregne:enseigne_gemme", "prix": 60}
+    {"objet": "minecraft:spyglass", "prix": 90, "categorie": "Atelier"},
+    {"objet": "interregne:gemme_geante", "prix": 250, "categorie": "Divers"},
+    {"objet": "interregne:enseigne_gemme", "prix": 60, "categorie": "Divers"}
   ],
   "rachat": [
     {"objet": "minecraft:diamond", "quantite": 2, "prix": 120},

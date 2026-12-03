@@ -150,7 +150,7 @@
     {"objet": "minecraft:diamond_leggings", "prix": 560, "stock": 3, "reappro_minutes": 60, "categorie": "Guerrier"},
     {"objet": "minecraft:diamond_boots", "prix": 320, "stock": 3, "reappro_minutes": 60, "categorie": "Guerrier"},
     {"objet": "interregne:mannequin_armure", "prix": 180, "categorie": "Guerrier"},
-    {"objet": "interregne:cible_tir", "prix": 80}
+    {"objet": "interregne:cible_tir", "prix": 80, "categorie": "Archer"}
   ],
   "rachat": [
     {"objet": "minecraft:iron_ingot", "quantite": 16, "prix": 48},

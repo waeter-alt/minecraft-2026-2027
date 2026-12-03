@@ -1598,7 +1598,7 @@
    "categorie": "service",
    "porte": [
     28,
-    21
+    27
    ],
    "facade": "ouest",
    "regarde": "parvis_hdv",
@@ -1981,14 +1981,14 @@
    "categorie": "decor",
    "deplace": {
     "rect": [
-     30,
+     31,
      121,
-     43,
-     134
+     42,
+     132
     ],
     "y": 72
    },
-   "pourquoi": "coin de vie : quitte le bord de l'axe, au bout de l'allée des colonies"
+   "pourquoi": "coin de vie : quitte le bord de l'axe, au bout de l'allée des colonies ; 11 x 11 et non 13 x 13 : entre la parcelle colonie B au nord et la muraille sud-est au sud, 13 de profondeur touchait le rempart"
   },
   "grand_arbre_a_lanternes": {
    "categorie": "decor",
