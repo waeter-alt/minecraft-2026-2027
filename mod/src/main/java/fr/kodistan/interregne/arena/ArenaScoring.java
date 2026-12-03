@@ -1,5 +1,7 @@
 package fr.kodistan.interregne.arena;
 
+import fr.kodistan.interregne.arena.entity.ArenaArcher;
+import fr.kodistan.interregne.arena.entity.ArenaSoldier;
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.network.ArenaActivityPayload;
@@ -9,7 +11,6 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -221,10 +222,14 @@ public final class ArenaScoring
         return colony == null ? -1 : colony;
     }
 
-    /** Whether the killing blow came from a soldier of a player (not from the player nor their projectile). */
+    /**
+     * Whether the killing blow came from a reinforcement soldier of a player (a blow, or an arrow of an archer), not from
+     * the player nor their projectile. Only our arena soldiers ({@link ArenaSoldier}, which {@link ArenaArcher} extends):
+     * a wolf or a Spell Engine summon is a normal kill of its owner, at the full rate (annex A, point 5).
+     */
     static boolean byReinforcement(final DamageSource source)
     {
-        return source.getEntity() instanceof OwnableEntity ownable && ownable.getOwner() instanceof ServerPlayer;
+        return source.getEntity() instanceof ArenaSoldier soldier && soldier.getOwner() instanceof ServerPlayer;
     }
 
     /** Both connect from the same IP address; an address that is not a network one (a test connection) never matches. */
