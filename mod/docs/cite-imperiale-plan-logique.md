@@ -7,7 +7,7 @@ Ce qu'il contient :
 2. [La preuve : sorties du contrôleur du jour](#2-la-preuve--sorties-du-contrôleur) (critère 1)
 3. [À valider par Duncan, et ce qui était déjà là](#3-à-valider-par-duncan-et-préexistant)
 4. [Les anomalies 01 à 08 de la visite](#4-les-anomalies-01-à-08) (critère 2)
-5. [Le centre-ville sert le gameplay](#5-le-centre-ville-sert-le-gameplay) (critère 3)
+5. [Le centre-ville sert le gameplay](#5-le-centre-ville-sert-le-gameplay) (critère 3, prouvé en partie seulement : le hub n'inclut pas le croissant)
 6. [Les toits](#6-les-toits) (critère 5)
 7. [Les entorses et limites connues du plan](#7-entorses-et-limites-connues)
 8. [La liste chiffrée du chantier B, avec B1 et B2](#8-liste-chiffrée-du-chantier-b) (critère 6)
@@ -417,7 +417,7 @@ Le contrôle 7 ne bloque pas ces lignes, mais il les liste : elles touchent des 
 
 | Sujet | Lignes | Ce qui est proposé | Pourquoi |
 |---|---|---|---|
-| **Zone palais** | 25 lignes : `avenue_du_palais`, `terrasse_du_grand_escalier` et `sol_de_la_plateforme` déclarés traversables ; `bras_palais_ouest/est` ; ponts `pont_volee_*_1` et `pont_bras_palais_*_1` | Deux bras qui partent du haut des volées, passent sur le rebord du Bassin haut et franchissent le Canal du palais sur des ponts, puis rejoignent l'avenue. Les piliers à urnes de la terrasse qui gênent sortent de la bande en B. | C'est la capture 04 : aujourd'hui, le joueur qui monte l'escalier tombe dans le bassin. Ni le palais, ni la plateforme, ni le bassin ne bougent. Question 7. |
+| **Zone palais** | 23 lignes : `avenue_du_palais`, `terrasse_du_grand_escalier` et `sol_de_la_plateforme` déclarés traversables ; `bras_palais_ouest/est` ; ponts `pont_volee_*_1` et `pont_bras_palais_*_1` | Deux bras qui partent du haut des volées, passent sur le rebord du Bassin haut et franchissent le Canal du palais sur des ponts, puis rejoignent l'avenue. Les piliers à urnes de la terrasse qui gênent sortent de la bande en B. | C'est la capture 04 : aujourd'hui, le joueur qui monte l'escalier tombe dans le bassin. Ni le palais, ni la plateforme, ni le bassin ne bougent. Question 7. |
 | **Remparts** | 2 lignes : `diagonale_so` (17 cases de muraille), `liaison_route_se` (8 cases) | Une **poterne** dans le rempart à chacun des deux départs de route, SO et SE. | Les Routes SO et SE commencent dans `plan.json` à 2 blocs à l'intérieur du rempart, **sans porte dessinée** : aujourd'hui elles sont isolées (C1 de `--avant`). Toute liaison doit franchir la muraille. Question 10. |
 | **Quartiers 26/27** | 8 lignes : `acces_quartier_{ouest,est}_{haut,bas}` | Quatre allées de 4 blocs qui partent des rues du Croissant vers une porte par zone (y78 et y86), sans rien déplacer. | Le contrôle 4 de groupe exige qu'une zone touche un chemin de rang 2 ou 3. Ce sont les parcelles de Duncan. Question 11. |
 | **Fleuve** | 0 ligne | — | Aucun chemin neuf ne touche le fleuve. |
@@ -455,11 +455,33 @@ Captures en grand : [01](img/retours-duncan/01-arbres-sur-chemins-canal.webp) ·
 
 Le centre-ville est le polygone `hub` de `plan-circulation.json`. Il couvre la place de la fontaine au sud de z -5, les emprises entières de la banque, de l'Hôtel des Ventes, du casino et de la taverne, et une bande de x -44 à x 40,5 le long de l'axe sud, de z 30 à la porte sud (z 138,5), élargie à l'est pour contenir le stand de tir.
 
-**Limite** : le hub s'arrête en z -5. La moitié nord de la fontaine, le croissant et les étals n'y sont pas. Le croissant ne contient que des étals (service) et l'église : l'inclure ne ferait pas baisser le pourcentage, mais le contrôle ne le prouve pas.
+**Le hub est incomplet : le critère 3 n'est prouvé qu'en partie.** Le polygone s'arrête en z -5. Il laisse dehors la moitié nord de la fontaine et tout le croissant, la place du marché. Or la conception (§5.3) exige qu'il contienne « au minimum » la place de la fontaine et le croissant, et la fiche nomme « place, rue sud, abords de la fontaine ». Le test L3 `test_hub_contient_le_centre` ne teste aucun point du croissant, il ne l'a donc pas vu. Le pourcentage du §5.2 vaut pour ce hub incomplet, pas pour le hub exigé.
+
+Ce qui manque à la preuve se mesure sans modifier le contrôleur. La sonde ci-dessous est lancée depuis `mod/tools/cite_imperiale`, ce 2026-12-03 à 06:17Z, sur le commit `1acd0e75`. Elle reprend la règle du contrôle 8 avec le hub du JSON, puis avec ce hub augmenté de la place `croissant` et de la place `fontaine` entières, soit 4 440 cases de plus :
+
+```python
+import check_plan_logique as cpl
+m = cpl.Model(cpl.load_sources(), False, variante, cpl.Report("sonde"))
+hub = cpl.Shape("poly", pts=m.circ["hub"]).cells()
+places = {n.id: n for n in m.nodes}
+etendu = hub | places["croissant"].shape.cells() | places["fontaine"].shape.cells()
+# puis le même comptage que ctrl8_centre (HUB_KINDS, GAMEPLAY, maison + parcelle_hutte au dénominateur)
+```
+
+```
+variante rigole hub actuel (10, 12) hub etendu (10, 12)
+  cases ajoutees: 4440
+variante suppression hub actuel (10, 12) hub etendu (10, 12)
+  cases ajoutees: 4440
+```
+
+**Aucun bâtiment de plus n'entre** : le pourcentage reste de 10 sur 12, soit 83 %. Le croissant et la moitié nord de la fontaine ne portent que la place elle-même et l'arc `etals_du_marche`. Or le contrôle 8 ne compte pas les étals : leur kind est `marche`, absent de `HUB_KINDS`. L'église n'est pas sur le croissant : son emprise est à 20 blocs de la place. Une version précédente de ce document disait le contraire.
+
+Cette sonde n'est **pas** la preuve exigée : la preuve, c'est le contrôle 8 sur un `hub` qui contient le croissant. Deux corrections restent à faire, hors du périmètre de ce document (T6) : étendre le polygone `hub` de `plan-circulation.json` à la fontaine entière et au croissant, puis ajouter au test L3 des points du croissant, par exemple (0, -30), (-60, -20) et (60, -20). Voir §7, point 5 du contrôleur, et la question 15.
 
 ### 5.2 Le pourcentage
 
-Contrôle 8, sortie du jour : **10 boutiques et services sur 12 bâtiments du hub, soit 83 %** (seuil fixé à 80 % avant le travail, non assoupli).
+Contrôle 8, sortie du jour : **10 boutiques et services sur 12 bâtiments du hub, soit 83 %** (seuil fixé à 80 % avant le travail, non assoupli). Ce chiffre porte sur le hub **incomplet** du §5.1. La sonde du §5.1 donne le même résultat avec le croissant et la fontaine entière, mais le contrôleur ne le prouve pas encore.
 
 | Dans le hub | Catégorie |
 |---|---|
@@ -564,7 +586,7 @@ Ce qui passe le contrôleur, mais au prix d'une entorse ou d'une approximation. 
 2. **L'arc des étals est vu comme continu**, alors que le générateur laisse un passage de 3 blocs tous les 8 blocs. Aucun chemin ne peut donc traverser le marché dans le plan, même là où le jeu le permet.
 3. **Un pont n'a aucun contrôle d'extrémité** (C2) : rien n'empêche un « pont » de servir d'allée. Ce n'est pas exploité ici : les ponts ne couvrent que l'eau, plus 1,5 bloc de part et d'autre.
 4. **Contrôle 10** : le message garde la largeur de l'emprise d'origine, même si un `deplace` la tourne. Il est juste pour les six cas actuels, aucune emprise n'ayant été tournée.
-5. **Le hub s'arrête en z -5** (§5.1).
+5. **Le hub s'arrête en z -5 : le critère 3 n'est prouvé qu'en partie** (§5.1). Le croissant et la moitié nord de la fontaine manquent au polygone `hub`, alors que la conception les exige ; le test L3 ne teste pas le croissant. Une sonde du jour montre qu'ils n'ajoutent aucun bâtiment compté (83 % dans les deux cas), mais le contrôle 8 ne le prouve pas. À corriger dans `plan-circulation.json` et `test_check_plan_logique.py` avant de déclarer le critère 3 prouvé.
 
 ---
 
@@ -636,5 +658,10 @@ Décisions réservées ou ambiguës. Aucune n'a été tranchée par le chantier 
 12. **Parcelle de l'hôtel de ville** : sa façade passe du sud à l'ouest, vers la volée est de l'escalier. C'est sa hutte : accepte-t-il ce changement de côté ?
 13. **Couverture de l'église** : passer en ardoise, ou garder ? (fiche concept 15.)
 14. **Portes décentrées** de l'atelier d'armes et de l'apothicaire : vitrine des deux côtés de la porte, ou exception justifiée ?
+15. **Jusqu'où va le centre-ville au nord ?** Le hub prouvé s'arrête en z -5, sans le croissant (§5.1). Deux lectures :
+    - **la place seule** : la fontaine entière et la place du croissant. Aucun bâtiment de plus n'entre et le centre reste à 83 %. C'est la lecture de la conception ; il reste à corriger le polygone et le test ;
+    - **la place et ses abords** : les bâtiments à 14 à 20 blocs de la place. Le tableau des groupes et l'église comptent comme services. La parcelle de l'hôtel de ville compte comme parcelle de hutte. Le compte passe alors à 12 sur 15, soit 80 %, tout juste au seuil. Les quartiers 26/27, à 7 blocs du croissant, entreraient eux aussi. Ce sont ses parcelles, et ils n'ont pas de catégorie : il faudrait lui demander laquelle leur donner. S'ils comptent comme parcelles de hutte, le centre passe sous le seuil. Les décors (grand arbre à lanternes, bassin aux nénuphars, tonnelles) devraient aussi recevoir une catégorie.
+
+    Laquelle veut-il ?
 
 **Ce qui n'a pas été fait** : rien de ce plan n'a été vu en jeu. Les preuves sont celles du contrôleur, de ses tests et des rendus vus du ciel. Le test en jeu par un humain vient avec B.
