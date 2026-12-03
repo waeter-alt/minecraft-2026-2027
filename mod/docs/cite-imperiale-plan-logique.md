@@ -784,7 +784,7 @@ Chantier B1 « une ville lisible », workflow `cite-b1`, branche `feature/cite-i
 | Portes | Chaque porte de boutique et de maison donne sur sa rue. Les cours de l'HdV et du casino sont rouvertes. | `19db7db8`, `f1bff2ab` |
 | Toits | H5 : la rive de pignon n'a plus qu'une marche, et le pignon en crépi monte jusqu'au toit. La contremarche des toits raides reste en tuiles. Variante de H1 : le débord arrière des ailes de la banque est coupé. H2 est traité par précaution. Test `roofsClosed`. | `c4d80f40`, `5a07fe8b` |
 | Services | Les catalogues du sud sont rétablis (`SudShopsTest` au seuil 10). L'HdV a un stock de départ. | `cebd0c04` |
-| 15 blocs sans modèle | La cause est trouvée : la règle de rotation de 1.21.1. Le test `kitModelsLoadIn1211` liste les 15 modèles cassés. **Ils ne sont pas réparés** (§10.3). | `2b61164b` |
+| 15 blocs sans modèle | La cause est trouvée : la règle de rotation de 1.21.1. Le test `kitModelsLoadIn1211` liste les 15 modèles cassés. **Ils ne sont pas réparés** : c'est un bloquant de B1 (§10.3). | `2b61164b` |
 | `Cite_test` | Le monde est régénéré de rien par le scénario `cite`, sur un monde plat dont la surface est en Y -40. Son nom affiché est « Cite_test », la colline striée a disparu et le spawn est devant la porte sud. Il est publié (`mod/env/saves.json`), et sa recette est versionnée dans `mod/tools/cite_test_world.sh`. | `948e5723`, `8cbe4b6a` |
 | Captures au regard du joueur | 74 captures RouteShot prises sur une copie jetable de `Cite_test`, supprimée ensuite : axe sud, place, escalier, terrasse, ciel, bords de zone, toits, les « après » des anomalies 01 à 08, les 15 blocs et les blocs en situation. | ce commit |
 
@@ -816,7 +816,7 @@ Lecture : le générateur ne repère pas la porte de ces 6 éléments, qui sont 
 
 ### 10.3 Écarts et ce qui n'est pas fini
 
-- **Les 15 blocs sans modèle ne sont pas réparés** : le critère 4 n'est pas rempli. Le `latest.log` du client de captures (2026-12-03 16:51Z) contient encore « Failed to load model » pour les 15 : `banniere_imperiale`, `caisse_marchandises_{pommes,poissons,legumes}`, `cible_tir`, `devanture_{armurier,casino,enchanteur,forgeron,hotel_des_ventes,joaillier}`, `etal_marche`, `livre_flottant`, `mannequin_armure` et `table_jeu`. Ils apparaissent en cubes violet et noir sur `bloc_01` à `bloc_15`, `blocs_rangee`, `situ_etals`, sur les murs (bannières) et sur les devantures. La réparation passe par Blockbench, et son MCP ne répondait pas pendant cette tâche.
+- **Les 15 blocs sans modèle ne sont pas réparés : bloquant de B1.** Le critère 4 n'est pas rempli, et Duncan a décidé (fiche, critère 4, ajout du 2026-12-03) que la réparation se fait dans ce chantier : ils ne partent pas en B2. Le `latest.log` du client de captures (2026-12-03 16:51Z) contient encore « Failed to load model » pour les 15 : `banniere_imperiale`, `caisse_marchandises_{pommes,poissons,legumes}`, `cible_tir`, `devanture_{armurier,casino,enchanteur,forgeron,hotel_des_ventes,joaillier}`, `etal_marche`, `livre_flottant`, `mannequin_armure` et `table_jeu`. Ils apparaissent en cubes violet et noir sur `bloc_01` à `bloc_15`, `blocs_rangee`, `situ_etals`, sur les murs (bannières) et sur les devantures. La réparation passe par Blockbench ; elle ne relève pas de la tâche des captures (T10).
 - **Textures des 5 chevaux** : réservées à Duncan. C'est un choix d'architecture : une entité `cheval_imperial` (conception B1, §6.3). Rien n'est fait.
 - **Tests JUnit rouges** au dernier passage complet (2026-12-03 16:02Z, run interrompue à l'arrêt des services Gradle) :
   - `CiteDoorsTest.doorsReachPath` : 5 portes sur 43 (palais, banque, taverne…) ;
@@ -826,9 +826,10 @@ Lecture : le générateur ne repère pas la porte de ces 6 éléments, qui sont 
   - `RuesDecorTest.sentiersDoNotTurnBuildings` : « the sentiers are in the plan » ;
   - `ShopCatalogTest` : l'offre 149 de l'armurier n'a pas de catégorie.
 
-  D'après le journal du chantier (T9), 2 GameTests étaient aussi rouges. Cette tâche n'a relancé ni le build ni les tests : ce n'est pas sa zone.
+  D'après le journal du chantier (T9), 2 GameTests étaient aussi rouges. Cette tâche n'a relancé ni le build ni les tests (ce n'est pas sa zone) ; elle a relancé `checkEnv` (ci-dessous).
+- **Défaut sur le trajet de la porte sud au palais : l'entrée de la place de la fontaine.** Depuis l'axe sud, un muret de pierre de 2 blocs barre toute la largeur de la chaussée vers z 30 (`axe_sud_5_z48`, `axe_sud_6_z34`). Les marches ne sont que sur le côté est, et la place est plus haute que l'axe (sol Y -26 contre Y -28). C'est contraire à l'objectif de la fiche (« marcher de la porte sud au palais sans obstacle ») : à corriger dans B1, avec une montée sur toute la largeur de l'axe.
+- **`checkEnv`** (2026-12-03 17:07Z, worktree `mc-cite-imperiale`) : aucun `PROBLÈME`, mods conformes à `env/mods.txt`. Deux avertissements : 7 configs modifiées par rapport à `env/config` (`donjon-common.toml`, `interregne-server.toml`, les trois `minecolonies-*.toml`, `shouldersurfing-client.toml`, `fabric/indigo-renderer.properties`) et 27 fichiers locaux absents de `env/config` (FancyMenu surtout). Ce sont des réglages écrits dans le `run/` du worktree par les clients et serveurs de test du chantier ; ils ne sont pas recapturés, car `captureConfig` publierait ces réglages de test dans l'environnement partagé.
 - **Vu sur les captures, à confirmer en marchant** :
-  - **Entrée de la place de la fontaine** : depuis l'axe sud, un muret de pierre de 2 blocs barre la largeur de l'axe vers z 30 (`axe_sud_5_z48`, `axe_sud_6_z34`). Les marches ne sont visibles que sur le côté est. La place est plus haute que l'axe (sol Y -26 contre Y -28). C'est l'obstacle le plus net sur le trajet de la porte sud au palais.
   - **Bras ouest du palais** : des bornes de pierre et une trappe sombre sont au bord du bassin, sur le bras (`escalier_7_bras_ouest`).
   - **Haut des volées** : un pilier à pommeau reste au bord gauche (`escalier_6_haut`), et deux piliers à pommeau jaune sont au pied de l'escalier (`apres_02_escalier`). Ils semblent sur les têtes de parapet, hors des bandes de marche.
   - **Vue du ciel** (`ciel_vertical`, à 183 blocs au-dessus de la place) : elle est voilée par le brouillard de distance. On y lit l'axe, la place, le croissant et l'escalier, pas le détail.
@@ -837,7 +838,7 @@ Lecture : le générateur ne repère pas la porte de ces 6 éléments, qui sont 
 ### 10.4 Ce qui reste pour B2
 
 Inchangé par rapport au §8.3 : les 15 concepts de boutiques et de services construits (dont la bourse géante de l'HdV), les enseignes géantes (question 5), le clignotement du casino, les 15 palettes vanilla et les 53 pièces Blockbench. S'ajoutent, venus de B1 :
-- les 15 blocs sans modèle, si B1 ne les répare pas avant ;
-- les 8 erreurs du contrôleur sur le plan généré (§10.2), et les JUnit rouges ;
-- l'entrée de la place de la fontaine depuis l'axe sud ;
+- les 8 erreurs du contrôleur sur le plan généré (§10.2), et les JUnit rouges, s'ils ne sont pas levés avant la fin de B1 ;
 - Q13 et Q14, qui touchent les structures.
+
+Ne partent **pas** en B2 : les 15 blocs sans modèle (critère 4, bloquant par décision de Duncan) et le muret de l'entrée de la place (contraire à l'objectif de B1). Les deux restent à faire dans B1.

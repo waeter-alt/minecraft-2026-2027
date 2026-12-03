@@ -13,9 +13,9 @@ Pour la visite de Duncan. Le détail de ce qui est fait, des écarts et de ce qu
 
 À pied, en survie si possible (`/gamemode survival`), pour sentir les obstacles :
 
-1. **Porte sud** (`3000 -32 138`) : on remonte l'axe vers le nord. La chaussée est libre (x 2994…3005) et la rigole longe le côté est. Les boutiques bordent l'axe : la forge, l'apothicaire et les écuries à l'ouest, le stand de tir, la bijouterie et le bazar à l'est. Chacune a sa porte sur l'axe.
+1. **Porte sud** (`3000 -32 138`) : on remonte l'axe vers le nord. La chaussée (x 2994…3005) est libre de la porte jusqu'à la croix des échoppes, et la rigole longe le côté est. Elle **ne l'est plus à l'entrée de la place** (point 3). Les boutiques bordent l'axe : la forge, l'apothicaire et les écuries à l'ouest, le stand de tir, la bijouterie et le bazar à l'est. Chacune a sa porte sur l'axe.
 2. **Croix des échoppes** (z ≈ 48) : les diagonales SO et SE partent du bord de l'axe, pavées.
-3. **Entrée de la place de la fontaine** (z ≈ 30) : **le point à juger**. Un muret de 2 blocs semble barrer l'axe, avec des marches seulement côté est (captures `axe_sud_5_z48` et `axe_sud_6_z34`).
+3. **Entrée de la place de la fontaine** (z ≈ 30) : **défaut, pas encore corrigé**. Un muret de pierre de 2 blocs barre toute la largeur de la chaussée, et les marches ne sont que côté est (captures `axe_sud_5_z48` et `axe_sud_6_z34`). La place est 2 blocs plus haute que l'axe (Y -26 contre Y -28). C'est contraire à l'objectif de B1, « marcher de la porte sud au palais sans obstacle » : la montée doit se faire sur toute la largeur de l'axe.
 4. **Place et fontaine** : faire le tour. La taverne (ouest) et la banque (est) ouvrent au nord, sur l'anneau de la fontaine. L'HdV et le casino ont chacun leur parvis.
 5. **Croissant et étals** : les étals sont posés lot par lot, mais leur bloc s'affiche encore en cube violet et noir.
 6. **Grand escalier** (pied en `2991 -25 -22`, volées en x 2991 et 3009) : les paliers A à D doivent être vides. Plus de pavillons, d'orangers ni de jardinières.
@@ -61,7 +61,9 @@ Limites des captures :
 
 ## 5. Ce qui n'est pas fini
 
-- **Les 15 blocs sans modèle** : la cause est connue (rotations 1.21.1), mais rien n'est réparé. Le `latest.log` du client de captures contient encore « Failed to load model » pour les 15. La réparation passe par Blockbench.
+- **Les 15 blocs sans modèle : bloquant de B1, pas encore levé.** Duncan a décidé (fiche, critère 4, ajout du 2026-12-03) que la réparation se fait dans ce chantier. Tant qu'elle n'est pas faite, avec une capture de chaque bloc et un `latest.log` sans « Failed to load model interregne: », B1 n'est pas fini. La cause est connue (rotations 1.21.1) et le test `kitModelsLoadIn1211` liste les 15. Le `latest.log` du client de captures (16:51Z) contient encore l'erreur pour les 15. La réparation passe par Blockbench, et elle ne relève pas de la tâche des captures.
+- **Le muret à l'entrée de la place** (§2, point 3) : défaut à corriger dans B1, puisqu'il bloque le trajet de la porte sud au palais.
+- **`checkEnv`** (2026-12-03 17:07Z, worktree `mc-cite-imperiale`) : aucun `PROBLÈME`, mods conformes à `env/mods.txt`. Deux avertissements : 7 configs de `run/` modifiées par rapport à `env/config`, et 27 fichiers de config locaux absents de `env/config` (FancyMenu surtout). Ce sont des réglages écrits par les clients et serveurs de test du chantier dans le dossier `run/` du worktree. Ils ne sont pas recapturés : `captureConfig` publierait ces réglages de test dans l'environnement partagé.
 - **Le contrôleur sur le plan généré** : 8 erreurs. Le générateur ne trouve pas la porte de 6 grandes structures ou huttes, et la porte de la taverne est décalée de 2 blocs. Le plan JSON, lui, est à 0 erreur (détail au §10.2 du plan).
 - **JUnit** : 6 tests rouges au dernier passage, plus 2 GameTests d'après le journal (§10.3 du plan).
 - **Textures des chevaux** : rien n'est fait, c'est un choix réservé (entité `cheval_imperial`).
@@ -69,8 +71,8 @@ Limites des captures :
 
 ## 6. Questions ouvertes pour Duncan
 
-1. **Entrée de la place de la fontaine** : faut-il un escalier sur toute la largeur de l'axe à la place du muret ?
-2. **Les 15 blocs** : les réparer dans B1 (Blockbench ouvert), ou les reporter en B2 avec les pièces d'enseigne ?
-3. **Chevaux** : valides-tu l'entité `cheval_imperial` (sous-classe du cheval vanilla, robe lue dans `chevaux.json`) pour porter les 5 textures ?
-4. **Questions du §9 du plan appliquées telles qu'écrites** (Q3, Q4, Q8, Q10, Q11, Q12, Q15) : à confirmer en marchant. Q9 (couleur des particules de la banque), Q13 (ardoise de l'église) et Q14 (portes décentrées) restent ouvertes.
-5. **À juger en jeu** : la largeur de l'axe et des diagonales, la hauteur des ponts sur la rigole et sur le canal du palais, les bornes du bras ouest.
+Le muret de l'entrée de la place et les 15 blocs ne sont pas des questions : ce sont deux défauts à corriger dans B1 (§5).
+
+1. **Chevaux** : valides-tu l'entité `cheval_imperial` (sous-classe du cheval vanilla, robe lue dans `chevaux.json`) pour porter les 5 textures ?
+2. **Questions du §9 du plan appliquées telles qu'écrites** (Q3, Q4, Q8, Q10, Q11, Q12, Q15) : à confirmer en marchant. Q9 (couleur des particules de la banque), Q13 (ardoise de l'église) et Q14 (portes décentrées) restent ouvertes.
+3. **À juger en jeu** : la largeur de l'axe et des diagonales, la hauteur des ponts sur la rigole et sur le canal du palais, les bornes du bras ouest.
