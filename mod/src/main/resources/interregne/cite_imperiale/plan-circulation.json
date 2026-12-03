@@ -1,0 +1,1678 @@
+{
+ "_doc": "Plan logique (chantier A). Inerte tant qu'il n'est pas listé dans plan.json › annexes. Lu par check_plan_logique.py et render_plan_logique.py. Format : docs/oneshot/cite-plan-logique-conception.md §3. Tout ce fichier est une proposition soumise à Duncan.",
+ "hub": [
+  [
+   -95,
+   -5
+  ],
+  [
+   95,
+   -5
+  ],
+  [
+   95,
+   27
+  ],
+  [
+   62,
+   27
+  ],
+  [
+   62,
+   44
+  ],
+  [
+   56,
+   44
+  ],
+  [
+   56,
+   79
+  ],
+  [
+   36.5,
+   79
+  ],
+  [
+   36.5,
+   120
+  ],
+  [
+   29,
+   120
+  ],
+  [
+   29,
+   126
+  ],
+  [
+   -44,
+   126
+  ],
+  [
+   -44,
+   56
+  ],
+  [
+   -64,
+   44
+  ],
+  [
+   -64,
+   27
+  ],
+  [
+   -95,
+   27
+  ]
+ ],
+ "chemins": [
+  {
+   "id": "axe_sud",
+   "rang": 1,
+   "line": [
+    [
+     0,
+     138
+    ],
+    [
+     0,
+     30
+    ]
+   ],
+   "largeur": 12,
+   "remplace": "Grand-rue sud",
+   "pourquoi": "porte sud → fontaine : 12 blocs de chaussée libre, plus de canal au milieu"
+  },
+  {
+   "id": "axe_croissant",
+   "rang": 1,
+   "line": [
+    [
+     0,
+     -8
+    ],
+    [
+     0,
+     -23
+    ]
+   ],
+   "largeur": 12,
+   "pourquoi": "fontaine → pied du Grand escalier, avec un pont sur le Canal du Croissant en (0, -21)"
+  },
+  {
+   "id": "volee_ouest",
+   "rang": 1,
+   "line": [
+    [
+     -8.5,
+     -24
+    ],
+    [
+     -8.5,
+     -130
+    ]
+   ],
+   "largeur": 11,
+   "escalier": true,
+   "existant": true
+  },
+  {
+   "id": "volee_est",
+   "rang": 1,
+   "line": [
+    [
+     8.5,
+     -24
+    ],
+    [
+     8.5,
+     -130
+    ]
+   ],
+   "largeur": 11,
+   "escalier": true,
+   "existant": true
+  },
+  {
+   "id": "bras_palais_ouest",
+   "rang": 1,
+   "line": [
+    [
+     -12,
+     -131
+    ],
+    [
+     -15,
+     -139
+    ],
+    [
+     -9,
+     -147
+    ],
+    [
+     -7,
+     -155
+    ]
+   ],
+   "largeur": 4,
+   "pourquoi": "haut de la volée ouest → avenue du palais, en contournant le Bassin haut"
+  },
+  {
+   "id": "bras_palais_est",
+   "rang": 1,
+   "line": [
+    [
+     12,
+     -131
+    ],
+    [
+     15,
+     -139
+    ],
+    [
+     9,
+     -147
+    ],
+    [
+     7,
+     -155
+    ]
+   ],
+   "largeur": 4,
+   "pourquoi": "haut de la volée est → avenue du palais, en contournant le Bassin haut"
+  },
+  {
+   "id": "anneau_fontaine",
+   "rang": 2,
+   "line": [
+    [
+     -82,
+     -16
+    ],
+    [
+     -84,
+     -2
+    ],
+    [
+     -63,
+     -2
+    ],
+    [
+     -56,
+     5
+    ],
+    [
+     -34,
+     8.5
+    ],
+    [
+     -26,
+     9.5
+    ],
+    [
+     -18,
+     19
+    ],
+    [
+     18,
+     19
+    ],
+    [
+     26,
+     9.5
+    ],
+    [
+     34,
+     8.5
+    ],
+    [
+     56,
+     5
+    ],
+    [
+     63,
+     -2
+    ],
+    [
+     84,
+     -2
+    ],
+    [
+     82,
+     -16
+    ]
+   ],
+   "largeur": 4,
+   "pourquoi": "fer à cheval au sud de la fontaine, entre les étals et les quatre grands bâtiments ; il ouvre devant la taverne et la banque et rejoint le croissant à ses deux pointes"
+  },
+  {
+   "id": "diagonale_so",
+   "rang": 2,
+   "line": [
+    [
+     -6,
+     48
+    ],
+    [
+     -22,
+     48
+    ],
+    [
+     -62,
+     56
+    ],
+    [
+     -64,
+     92
+    ],
+    [
+     -100,
+     116
+    ],
+    [
+     -125,
+     112
+    ]
+   ],
+   "largeur": 7,
+   "remplace": "Rue diagonale SO",
+   "pourquoi": "part du bord de l'axe sud (croix des échoppes) et rejoint la Route SO"
+  },
+  {
+   "id": "diagonale_se",
+   "rang": 2,
+   "line": [
+    [
+     6,
+     48
+    ],
+    [
+     22,
+     48
+    ],
+    [
+     80,
+     56
+    ],
+    [
+     98,
+     80
+    ],
+    [
+     104,
+     114
+    ]
+   ],
+   "largeur": 7,
+   "remplace": "Rue diagonale SE",
+   "pourquoi": "part du bord de l'axe sud (croix des échoppes)"
+  },
+  {
+   "id": "liaison_route_se",
+   "rang": 2,
+   "line": [
+    [
+     104,
+     114
+    ],
+    [
+     112,
+     118
+    ],
+    [
+     125,
+     114
+    ]
+   ],
+   "largeur": 5,
+   "pourquoi": "relie la diagonale SE à la Route SE (isolée aujourd'hui), en passant sous l'arbre du mage"
+  },
+  {
+   "id": "traverse_est",
+   "rang": 2,
+   "line": [
+    [
+     5,
+     80.5
+    ],
+    [
+     72,
+     80.5
+    ]
+   ],
+   "largeur": 3,
+   "fin": "coin:pigeonnier_de_l_est",
+   "pourquoi": "traverse de l'axe sud vers le pigeonnier ; dessert les colonies"
+  },
+  {
+   "id": "rue_des_ruelles",
+   "rang": 2,
+   "line": [
+    [
+     -60,
+     56
+    ],
+    [
+     -76,
+     52
+    ],
+    [
+     -76,
+     29
+    ]
+   ],
+   "largeur": 8,
+   "pourquoi": "de la diagonale SO vers l'îlot des ruelles (anciens bazar et forge), devenu résidentiel"
+  },
+  {
+   "id": "venelle_taverne",
+   "rang": 3,
+   "line": [
+    [
+     -74,
+     28
+    ],
+    [
+     -64,
+     26
+    ],
+    [
+     -64,
+     -1
+    ]
+   ],
+   "largeur": 2,
+   "pourquoi": "venelle entre la taverne et le casino : relie la rue des ruelles à l'anneau"
+  },
+  {
+   "id": "allee_ruelle_bijouterie",
+   "rang": 3,
+   "line": [
+    [
+     -100.5,
+     74
+    ],
+    [
+     -100.5,
+     70
+    ]
+   ],
+   "largeur": 3,
+   "fin": "entree:ruelle_bijouterie",
+   "pourquoi": "de l'allée du puits des vœux au bout de la ruelle de la bijouterie"
+  },
+  {
+   "id": "allee_puits_des_voeux",
+   "rang": 3,
+   "line": [
+    [
+     -66,
+     75.5
+    ],
+    [
+     -110,
+     75.5
+    ]
+   ],
+   "largeur": 2,
+   "fin": "coin:puits_des_voeux",
+   "pourquoi": "longe les maisons ouest jusqu'au puits des vœux"
+  },
+  {
+   "id": "rue_des_jardins",
+   "rang": 3,
+   "line": [
+    [
+     91,
+     71
+    ],
+    [
+     91,
+     36
+    ],
+    [
+     85,
+     30
+    ]
+   ],
+   "largeur": 6,
+   "fin": "coin:jardin_a_la_francaise",
+   "pourquoi": "de la diagonale SE au jardin à la française, devant l'enchanteur et sa ruelle"
+  },
+  {
+   "id": "allee_colonies",
+   "rang": 3,
+   "line": [
+    [
+     36,
+     80
+    ],
+    [
+     36,
+     120.5
+    ]
+   ],
+   "largeur": 2,
+   "fin": "coin:cour_au_linge",
+   "pourquoi": "dessert les deux parcelles de colonie ; finit à la cour au linge"
+  },
+  {
+   "id": "passage_eglise",
+   "rang": 3,
+   "line": [
+    [
+     -12,
+     -51.5
+    ],
+    [
+     -20,
+     -51.5
+    ]
+   ],
+   "largeur": 3,
+   "pourquoi": "du palier C de la volée ouest au parvis de l'église (même hauteur, Y≈84)"
+  },
+  {
+   "id": "sentier_puits",
+   "rang": 3,
+   "line": [
+    [
+     -6,
+     35
+    ],
+    [
+     -13,
+     35
+    ]
+   ],
+   "largeur": 3,
+   "remplace": "Sentier du puits",
+   "fin": "coin:puits_de_la_grand_rue"
+  },
+  {
+   "id": "sentier_kiosque",
+   "rang": 3,
+   "line": [
+    [
+     -64,
+     92
+    ],
+    [
+     -61,
+     101
+    ]
+   ],
+   "largeur": 3,
+   "remplace": "Sentier du kiosque",
+   "fin": "coin:kiosque_a_musique"
+  },
+  {
+   "id": "sentier_pigeonnier",
+   "rang": 3,
+   "line": [
+    [
+     98,
+     80
+    ],
+    [
+     88,
+     82
+    ]
+   ],
+   "largeur": 3,
+   "remplace": "Sentier du pigeonnier",
+   "fin": "coin:pigeonnier_de_l_est"
+  },
+  {
+   "id": "sentier_tonnelle_ouest",
+   "rang": 3,
+   "line": [
+    [
+     -62,
+     -31
+    ],
+    [
+     -57,
+     -48
+    ]
+   ],
+   "largeur": 3,
+   "remplace": "Sentier de la tonnelle ouest",
+   "fin": "coin:tonnelle_ouest"
+  },
+  {
+   "id": "sentier_tonnelle_est",
+   "rang": 3,
+   "line": [
+    [
+     60,
+     -31
+    ],
+    [
+     58,
+     -47
+    ]
+   ],
+   "largeur": 3,
+   "remplace": "Sentier de la tonnelle est",
+   "fin": "coin:tonnelle_est"
+  },
+  {
+   "id": "allee_hotel_de_ville",
+   "rang": 3,
+   "line": [
+    [
+     12,
+     -72
+    ],
+    [
+     17,
+     -72
+    ]
+   ],
+   "largeur": 3,
+   "fin": "entree:parcelle_hotel_de_ville",
+   "pourquoi": "du palier B de la volée est à la porte de la parcelle de l'hôtel de ville"
+  },
+  {
+   "id": "allee_atelier_d_armes",
+   "rang": 3,
+   "line": [
+    [
+     100,
+     103.5
+    ],
+    [
+     96,
+     103.5
+    ]
+   ],
+   "largeur": 3,
+   "fin": "entree:atelier_d_armes"
+  },
+  {
+   "id": "acces_quartier_ouest_haut",
+   "rang": 3,
+   "line": [
+    [
+     -180,
+     -60
+    ],
+    [
+     -180,
+     -82
+    ]
+   ],
+   "largeur": 4,
+   "fin": "entree:quartier_residentiel_ouest_tes_huttes_terrasse_y86",
+   "pourquoi": "accès depuis la rue du Croissant vers la porte ; la zone reste à Duncan"
+  },
+  {
+   "id": "acces_quartier_ouest_bas",
+   "rang": 3,
+   "line": [
+    [
+     -180,
+     -55
+    ],
+    [
+     -180,
+     26
+    ]
+   ],
+   "largeur": 4,
+   "fin": "entree:quartier_residentiel_ouest_tes_huttes_terrasse_y78",
+   "pourquoi": "accès depuis la rue du Croissant vers la porte ; la zone reste à Duncan"
+  },
+  {
+   "id": "acces_quartier_est_haut",
+   "rang": 3,
+   "line": [
+    [
+     180,
+     -60
+    ],
+    [
+     180,
+     -82
+    ]
+   ],
+   "largeur": 4,
+   "fin": "entree:quartier_residentiel_est_tes_huttes_terrasse_y86",
+   "pourquoi": "accès depuis la rue du Croissant vers la porte ; la zone reste à Duncan"
+  },
+  {
+   "id": "acces_quartier_est_bas",
+   "rang": 3,
+   "line": [
+    [
+     180,
+     -55
+    ],
+    [
+     180,
+     26
+    ]
+   ],
+   "largeur": 4,
+   "fin": "entree:quartier_residentiel_est_tes_huttes_terrasse_y78",
+   "pourquoi": "accès depuis la rue du Croissant vers la porte ; la zone reste à Duncan"
+  },
+  {
+   "id": "allee_stand_de_tir_a_l_arc",
+   "rang": 3,
+   "line": [
+    [
+     5,
+     67.0
+    ],
+    [
+     9,
+     67.0
+    ]
+   ],
+   "largeur": 3,
+   "fin": "entree:stand_de_tir_a_l_arc",
+   "pourquoi": "de la chaussée à la porte, par-dessus la rigole"
+  },
+  {
+   "id": "allee_bijouterie",
+   "rang": 3,
+   "line": [
+    [
+     5,
+     90.5
+    ],
+    [
+     9,
+     90.5
+    ]
+   ],
+   "largeur": 3,
+   "fin": "entree:bijouterie",
+   "pourquoi": "de la chaussée à la porte, par-dessus la rigole"
+  },
+  {
+   "id": "allee_bazar",
+   "rang": 3,
+   "line": [
+    [
+     5,
+     109.0
+    ],
+    [
+     9,
+     109.0
+    ]
+   ],
+   "largeur": 3,
+   "fin": "entree:bazar",
+   "pourquoi": "de la chaussée à la porte, par-dessus la rigole"
+  }
+ ],
+ "places": [
+  {
+   "id": "fontaine",
+   "ref": "place_de_la_fontaine",
+   "existant": true
+  },
+  {
+   "id": "croissant",
+   "ref": "place_du_croissant_marche",
+   "existant": true
+  },
+  {
+   "id": "terrasse",
+   "ref": "terrasse_du_grand_escalier",
+   "existant": true
+  },
+  {
+   "id": "avenue",
+   "ref": "avenue_du_palais",
+   "existant": true
+  },
+  {
+   "id": "parvis_eglise",
+   "ref": "parvis_de_l_eglise",
+   "pourquoi": "le parvis existant devient la place devant l'église et le tableau des groupes"
+  },
+  {
+   "id": "croix_des_echoppes",
+   "rect": [
+    -14,
+    42,
+    14,
+    55
+   ],
+   "degagee": true,
+   "pourquoi": "carrefour pavé où les deux diagonales touchent l'axe sud"
+  },
+  {
+   "id": "parvis_hdv",
+   "rect": [
+    10,
+    14,
+    27.5,
+    28.5
+   ],
+   "degagee": true,
+   "pourquoi": "devant l'arche de l'Hôtel des Ventes"
+  },
+  {
+   "id": "parvis_casino",
+   "rect": [
+    -27.5,
+    14,
+    -10,
+    28.5
+   ],
+   "degagee": true,
+   "pourquoi": "devant la devanture du casino"
+  },
+  {
+   "id": "palier_a_ouest",
+   "rect": [
+    -14,
+    -108,
+    -3.5,
+    -95
+   ],
+   "degagee": true,
+   "existant": true
+  },
+  {
+   "id": "palier_a_est",
+   "rect": [
+    3,
+    -108,
+    13.5,
+    -95
+   ],
+   "degagee": true,
+   "existant": true
+  },
+  {
+   "id": "palier_b_ouest",
+   "rect": [
+    -14,
+    -82,
+    -3.5,
+    -69
+   ],
+   "degagee": true,
+   "existant": true
+  },
+  {
+   "id": "palier_b_est",
+   "rect": [
+    3,
+    -82,
+    13.5,
+    -69
+   ],
+   "degagee": true,
+   "existant": true
+  },
+  {
+   "id": "palier_c_ouest",
+   "rect": [
+    -14,
+    -56,
+    -3.5,
+    -43
+   ],
+   "degagee": true,
+   "existant": true
+  },
+  {
+   "id": "palier_c_est",
+   "rect": [
+    3,
+    -56,
+    13.5,
+    -43
+   ],
+   "degagee": true,
+   "existant": true
+  },
+  {
+   "id": "palier_d_ouest",
+   "rect": [
+    -14,
+    -34,
+    -3.5,
+    -25
+   ],
+   "degagee": true,
+   "existant": true
+  },
+  {
+   "id": "palier_d_est",
+   "rect": [
+    3,
+    -34,
+    13.5,
+    -25
+   ],
+   "degagee": true,
+   "existant": true
+  }
+ ],
+ "ponts": [
+  {
+   "id": "dalle_stand_de_tir_a_l_arc",
+   "rect": [
+    6,
+    65.0,
+    9,
+    69.0
+   ],
+   "pourquoi": "pont-dalle sur la rigole (variante rigole)"
+  },
+  {
+   "id": "dalle_bijouterie",
+   "rect": [
+    6,
+    88.5,
+    9,
+    92.5
+   ],
+   "pourquoi": "pont-dalle sur la rigole (variante rigole)"
+  },
+  {
+   "id": "dalle_bazar",
+   "rect": [
+    6,
+    107.0,
+    9,
+    111.0
+   ],
+   "pourquoi": "pont-dalle sur la rigole (variante rigole)"
+  },
+  {
+   "id": "pont_axe_croissant_1",
+   "line": [
+    [
+     0.0,
+     -18.0
+    ],
+    [
+     0.0,
+     -23.0
+    ]
+   ],
+   "largeur": 12
+  },
+  {
+   "id": "pont_volee_ouest_1",
+   "line": [
+    [
+     -8.5,
+     -128.0
+    ],
+    [
+     -8.5,
+     -130.0
+    ]
+   ],
+   "largeur": 11
+  },
+  {
+   "id": "pont_volee_est_1",
+   "line": [
+    [
+     8.5,
+     -128.0
+    ],
+    [
+     8.5,
+     -130.0
+    ]
+   ],
+   "largeur": 11
+  },
+  {
+   "id": "pont_bras_palais_ouest_1",
+   "line": [
+    [
+     -14.12,
+     -136.66
+    ],
+    [
+     -15.0,
+     -139.0
+    ],
+    [
+     -9.0,
+     -147.0
+    ],
+    [
+     -7.9,
+     -151.4
+    ]
+   ],
+   "largeur": 4
+  },
+  {
+   "id": "pont_bras_palais_est_1",
+   "line": [
+    [
+     14.12,
+     -136.66
+    ],
+    [
+     15.0,
+     -139.0
+    ],
+    [
+     9.0,
+     -147.0
+    ],
+    [
+     7.9,
+     -151.4
+    ]
+   ],
+   "largeur": 4
+  },
+  {
+   "id": "pont_diagonale_se_1",
+   "line": [
+    [
+     6.0,
+     48.0
+    ],
+    [
+     10.0,
+     48.0
+    ]
+   ],
+   "largeur": 7
+  },
+  {
+   "id": "pont_traverse_est_1",
+   "line": [
+    [
+     5.0,
+     80.5
+    ],
+    [
+     10.0,
+     80.5
+    ]
+   ],
+   "largeur": 3
+  },
+  {
+   "id": "pont_sentier_tonnelle_ouest_1",
+   "line": [
+    [
+     -61.28,
+     -33.46
+    ],
+    [
+     -59.27,
+     -40.29
+    ]
+   ],
+   "largeur": 3
+  },
+  {
+   "id": "pont_sentier_tonnelle_est_1",
+   "line": [
+    [
+     59.75,
+     -33.02
+    ],
+    [
+     58.87,
+     -40.06
+    ]
+   ],
+   "largeur": 3
+  },
+  {
+   "id": "pont_croix_des_echoppes_1",
+   "rect": [
+    6,
+    42,
+    9,
+    55
+   ]
+  }
+ ],
+ "degages": [
+  {
+   "id": "parvis_stand_de_tir_a_l_arc",
+   "rect": [
+    5,
+    65.0,
+    9,
+    69.0
+   ]
+  },
+  {
+   "id": "parvis_bijouterie",
+   "rect": [
+    5,
+    88.5,
+    9,
+    92.5
+   ]
+  },
+  {
+   "id": "parvis_bazar",
+   "rect": [
+    5,
+    107.0,
+    9,
+    111.0
+   ]
+  },
+  {
+   "id": "parvis_forge",
+   "rect": [
+    -7,
+    64.5,
+    -4,
+    68.5
+   ]
+  },
+  {
+   "id": "parvis_apothicaire",
+   "rect": [
+    -7,
+    85.0,
+    -4,
+    89.0
+   ]
+  },
+  {
+   "id": "parvis_ecuries",
+   "rect": [
+    -7,
+    110.0,
+    -4,
+    114.0
+   ]
+  },
+  {
+   "id": "parvis_tour_du_mage",
+   "rect": [
+    100.5,
+    85.5,
+    104,
+    90.5
+   ]
+  },
+  {
+   "id": "parvis_hotel_de_ville",
+   "rect": [
+    12,
+    -74,
+    17,
+    -70
+   ]
+  },
+  {
+   "id": "parvis_banque",
+   "rect": [
+    74.5,
+    -4,
+    82.5,
+    0
+   ]
+  },
+  {
+   "id": "parvis_taverne",
+   "rect": [
+    -82.5,
+    -4,
+    -74.5,
+    0
+   ]
+  },
+  {
+   "id": "parvis_atelier_d_armes",
+   "rect": [
+    96,
+    101.5,
+    99,
+    105.5
+   ]
+  }
+ ],
+ "eaux": {
+  "variantes": {
+   "rigole": [
+    {
+     "remplace": "Canal sud",
+     "id": "Rigole sud",
+     "line": [
+      [
+       7.5,
+       42
+      ],
+      [
+       7.5,
+       134
+      ]
+     ],
+     "largeur": 1,
+     "nature": "rigole",
+     "pourquoi": "un bloc d'eau en x = 7,5, hors de la chaussée (x -6…5), un pont-dalle à chaque croisement"
+    }
+   ],
+   "suppression": [
+    {
+     "supprime": "Canal sud",
+     "pourquoi": "l'eau reste dans la fontaine et l'escalier"
+    }
+   ],
+   "actuel": []
+  },
+  "defaut": "rigole",
+  "_doc": "Question 2 réservée à Duncan : aucune variante n'est retenue. « actuel » est le témoin qui doit échouer au contrôle 3."
+ },
+ "traversables": [
+  {
+   "id": "avenue_du_palais",
+   "pourquoi": "sol pavé de l'avenue"
+  },
+  {
+   "id": "terrasse_du_grand_escalier",
+   "pourquoi": "sol pavé de la terrasse"
+  },
+  {
+   "id": "sol_de_la_plateforme",
+   "pourquoi": "sol pavé de toute la plateforme du palais, sous les bras et les ponts"
+  }
+ ],
+ "batiments": {
+  "palais_imperial": {
+   "categorie": "service",
+   "porte": [
+    0,
+    -190
+   ],
+   "facade": "sud",
+   "regarde": "avenue",
+   "deplace": null,
+   "pourquoi_porte": "porte d'honneur sur l'avenue, inchangée"
+  },
+  "banque_imperiale": {
+   "categorie": "service",
+   "porte": [
+    78.5,
+    0
+   ],
+   "facade": "nord",
+   "regarde": "anneau_fontaine",
+   "deplace": null
+  },
+  "hotel_des_ventes": {
+   "categorie": "service",
+   "porte": [
+    28,
+    21
+   ],
+   "facade": "ouest",
+   "regarde": "parvis_hdv",
+   "deplace": null
+  },
+  "casino": {
+   "categorie": "service",
+   "porte": [
+    -28,
+    21
+   ],
+   "facade": "est",
+   "regarde": "parvis_casino",
+   "deplace": null
+  },
+  "taverne_auberge": {
+   "categorie": "service",
+   "porte": [
+    -78.5,
+    0
+   ],
+   "facade": "nord",
+   "regarde": "anneau_fontaine",
+   "deplace": null
+  },
+  "eglise_et_clocher_portails": {
+   "categorie": "service",
+   "porte": [
+    -32,
+    -56
+   ],
+   "facade": "sud",
+   "regarde": "parvis_eglise",
+   "deplace": null
+  },
+  "tableau_des_groupes": {
+   "categorie": "service",
+   "porte": [
+    -41,
+    -49
+   ],
+   "facade": "sud",
+   "regarde": "parvis_eglise",
+   "deplace": null
+  },
+  "parcelle_hotel_de_ville": {
+   "categorie": "parcelle_hutte",
+   "porte": [
+    17,
+    -72
+   ],
+   "facade": "ouest",
+   "regarde": "volee_est",
+   "deplace": null,
+   "pourquoi": "hutte de l'hôtel de ville posée par Duncan ; seule son allée est proposée"
+  },
+  "enchanteur": {
+   "categorie": "boutique",
+   "porte": [
+    94,
+    41
+   ],
+   "facade": "ouest",
+   "regarde": "rue_des_jardins",
+   "deplace": null
+  },
+  "tour_du_mage": {
+   "categorie": "boutique",
+   "porte": [
+    104,
+    88
+   ],
+   "facade": "ouest",
+   "regarde": "diagonale_se",
+   "deplace": {
+    "circle": [
+     114,
+     88,
+     10
+    ],
+    "y": 76
+   }
+  },
+  "atelier_d_armes": {
+   "categorie": "boutique",
+   "porte": [
+    96,
+    103.5
+   ],
+   "facade": "est",
+   "regarde": "diagonale_se",
+   "deplace": {
+    "rect": [
+     66,
+     92,
+     96,
+     115
+    ],
+    "y": 76
+   }
+  },
+  "rangee_grand_rue_ouest": {
+   "categorie": "boutique",
+   "porte": [
+    -59,
+    76
+   ],
+   "facade": "ouest",
+   "regarde": "diagonale_so",
+   "deplace": null,
+   "pourquoi": "« rangée de boutiques » d'après son nom ; aucun vendeur identifié (question 4)"
+  },
+  "ruelle_enchanteur": {
+   "porte": [
+    94,
+    52.5
+   ],
+   "facade": "ouest",
+   "regarde": "rue_des_jardins",
+   "deplace": null,
+   "pourquoi": "Ruelle (sud/Ruelle.java) : un passage pavé entre deux bâtiments, pas un bâtiment. Sans catégorie : le contrôleur refuse « decor » pour un kind batiment (noté pour T6)."
+  },
+  "ruelle_bazar": {
+   "porte": [
+    -80,
+    52.5
+   ],
+   "facade": "est",
+   "regarde": "rue_des_ruelles",
+   "deplace": null,
+   "pourquoi": "Ruelle (sud/Ruelle.java) : un passage pavé entre deux bâtiments, pas un bâtiment. Sans catégorie : le contrôleur refuse « decor » pour un kind batiment (noté pour T6). Désormais entre les deux groupes de maisons."
+  },
+  "ruelle_bijouterie": {
+   "porte": [
+    -100.5,
+    70
+   ],
+   "facade": "sud",
+   "regarde": "allee_puits_des_voeux",
+   "deplace": null,
+   "pourquoi": "Ruelle (sud/Ruelle.java) : un passage pavé entre deux bâtiments, pas un bâtiment. Sans catégorie : le contrôleur refuse « decor » pour un kind batiment (noté pour T6). La bijouterie est partie sur l'axe sud."
+  },
+  "puits_de_la_grand_rue": {
+   "categorie": "decor",
+   "deplace": null,
+   "pourquoi": "coin joli au bord de l'axe, au bout du sentier du puits"
+  },
+  "verger_du_boulevard": {
+   "categorie": "decor",
+   "deplace": {
+    "rect": [
+     100,
+     55,
+     117,
+     72
+    ],
+    "y": 78
+   },
+   "pourquoi": "coin joli : laisse la place au stand de tir sur l'axe"
+  },
+  "cour_au_linge": {
+   "categorie": "decor",
+   "deplace": {
+    "rect": [
+     30,
+     121,
+     43,
+     134
+    ],
+    "y": 72
+   },
+   "pourquoi": "coin de vie : quitte le bord de l'axe, au bout de l'allée des colonies"
+  },
+  "parcelle_maisons_colonie_a": {
+   "categorie": "parcelle_hutte",
+   "porte": [
+    38,
+    95
+   ],
+   "facade": "ouest",
+   "regarde": "allee_colonies",
+   "deplace": {
+    "rect": [
+     38,
+     83,
+     63,
+     108
+    ],
+    "y": 74
+   }
+  },
+  "parcelle_maisons_colonie_b": {
+   "categorie": "parcelle_hutte",
+   "porte": [
+    38,
+    114.5
+   ],
+   "facade": "ouest",
+   "regarde": "allee_colonies",
+   "deplace": {
+    "rect": [
+     38,
+     109,
+     63,
+     120
+    ],
+    "y": 72
+   }
+  },
+  "maisons_a_colombages_sud_ouest": {
+   "categorie": "maison",
+   "deplace": {
+    "poly": [
+     [
+      -98,
+      57
+     ],
+     [
+      -73,
+      57
+     ],
+     [
+      -73,
+      73
+     ],
+     [
+      -98,
+      73
+     ]
+    ],
+    "y": 78
+   },
+   "pourquoi": "quitte la porte sud (recouvrement avec la barbacane) pour l'ancienne place de la forge"
+  },
+  "maisons_a_colombages_sud_est": {
+   "categorie": "maison",
+   "deplace": {
+    "poly": [
+     [
+      -105,
+      30
+     ],
+     [
+      -80,
+      30
+     ],
+     [
+      -80,
+      50
+     ],
+     [
+      -105,
+      50
+     ]
+    ],
+    "y": 80
+   },
+   "pourquoi": "quitte l'axe sud pour l'ancienne place du bazar"
+  },
+  "maisons_a_colombages_ouest": {
+   "categorie": "maison",
+   "deplace": null,
+   "pourquoi": "reste en place, desservie par l'allée du puits des vœux"
+  },
+  "forge": {
+   "categorie": "boutique",
+   "porte": [
+    -7,
+    66.5
+   ],
+   "facade": "est",
+   "regarde": "axe_sud",
+   "deplace": {
+    "rect": [
+     -32,
+     57,
+     -7,
+     76
+    ],
+    "y": 78
+   }
+  },
+  "apothicaire": {
+   "categorie": "boutique",
+   "porte": [
+    -7,
+    87.0
+   ],
+   "facade": "est",
+   "regarde": "axe_sud",
+   "deplace": {
+    "rect": [
+     -25,
+     78,
+     -7,
+     96
+    ],
+    "y": 77
+   }
+  },
+  "ecuries": {
+   "categorie": "service",
+   "porte": [
+    -7,
+    112.0
+   ],
+   "facade": "est",
+   "regarde": "axe_sud",
+   "deplace": {
+    "rect": [
+     -43,
+     100,
+     -7,
+     124
+    ],
+    "y": 72
+   }
+  },
+  "stand_de_tir_a_l_arc": {
+   "categorie": "service",
+   "porte": [
+    9,
+    67.0
+   ],
+   "facade": "ouest",
+   "regarde": "axe_sud",
+   "deplace": {
+    "rect": [
+     9,
+     57,
+     54,
+     77
+    ],
+    "y": 76
+   }
+  },
+  "bijouterie": {
+   "categorie": "boutique",
+   "porte": [
+    9,
+    90.5
+   ],
+   "facade": "ouest",
+   "regarde": "axe_sud",
+   "deplace": {
+    "rect": [
+     9,
+     83,
+     24,
+     98
+    ],
+    "y": 77
+   }
+  },
+  "bazar": {
+   "categorie": "boutique",
+   "porte": [
+    9,
+    109.0
+   ],
+   "facade": "ouest",
+   "regarde": "axe_sud",
+   "deplace": {
+    "rect": [
+     9,
+     99,
+     34,
+     119
+    ],
+    "y": 74
+   }
+  },
+  "quartier_residentiel_ouest_tes_huttes_terrasse_y86": {
+   "porte": [
+    -180,
+    -82
+   ],
+   "pourquoi": "point d'arrivée de l'allée d'accès ; zone réservée, rien n'y est déplacé"
+  },
+  "quartier_residentiel_ouest_tes_huttes_terrasse_y78": {
+   "porte": [
+    -180,
+    26
+   ],
+   "pourquoi": "point d'arrivée de l'allée d'accès ; zone réservée, rien n'y est déplacé"
+  },
+  "quartier_residentiel_est_tes_huttes_terrasse_y86": {
+   "porte": [
+    180,
+    -82
+   ],
+   "pourquoi": "point d'arrivée de l'allée d'accès ; zone réservée, rien n'y est déplacé"
+  },
+  "quartier_residentiel_est_tes_huttes_terrasse_y78": {
+   "porte": [
+    180,
+    26
+   ],
+   "pourquoi": "point d'arrivée de l'allée d'accès ; zone réservée, rien n'y est déplacé"
+  }
+ },
+ "hors_centre": [
+  {
+   "id": "parcelle_maisons_colonie_a",
+   "vers": "bloc des colonies, à l'est derrière les boutiques (38…63, 83…108)",
+   "pourquoi": "une parcelle de huttes ne borde plus l'axe sud ; question 3"
+  },
+  {
+   "id": "parcelle_maisons_colonie_b",
+   "vers": "bloc des colonies (38…63, 109…120)",
+   "pourquoi": "idem ; question 3"
+  },
+  {
+   "id": "maisons_a_colombages_sud_ouest",
+   "vers": "ancienne place de la forge (-98…-73, 57…73)",
+   "pourquoi": "collée à la porte sud et recouvrant la barbacane"
+  },
+  {
+   "id": "maisons_a_colombages_sud_est",
+   "vers": "ancienne place du bazar (-105…-80, 30…50)",
+   "pourquoi": "bordait l'axe sud"
+  },
+  {
+   "id": "cour_au_linge",
+   "vers": "bout de l'allée des colonies (30…43, 121…134)",
+   "pourquoi": "bordait l'axe sud"
+  },
+  {
+   "id": "verger_du_boulevard",
+   "vers": "ancienne place de l'apothicaire (100…117, 55…72)",
+   "pourquoi": "laisse l'axe aux boutiques"
+  }
+ ],
+ "ne_pas_toucher": {
+  "ids": [
+   "palais_imperial",
+   "plateforme_du_palais",
+   "sol_de_la_plateforme",
+   "avenue_du_palais",
+   "parterres_d_honneur_ouest",
+   "parterres_d_honneur_est",
+   "labyrinthe_ouest",
+   "verger_est",
+   "belvedere_ouest",
+   "belvedere_est",
+   "jardin_secret_du_palais",
+   "terrasse_du_grand_escalier",
+   "quartier_residentiel_ouest_tes_huttes_terrasse_y86",
+   "quartier_residentiel_ouest_tes_huttes_terrasse_y82",
+   "quartier_residentiel_ouest_tes_huttes_terrasse_y78",
+   "quartier_residentiel_est_tes_huttes_terrasse_y86",
+   "quartier_residentiel_est_tes_huttes_terrasse_y82",
+   "quartier_residentiel_est_tes_huttes_terrasse_y78"
+  ],
+  "cles": [
+   "fleuve",
+   "enceinte"
+  ]
+ }
+}
