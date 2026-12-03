@@ -2,7 +2,8 @@
 
 Lit concepts.json (même dossier), voxelise chaque concept au bloc près et le rend en
 isométrie vraie, éclairé par face, avec le sol, l'allée qui part de la porte, un repère
-de porte et un personnage de 2 blocs pour l'échelle. Tous les croquis partagent la même
+de porte et un personnage de 2 blocs pour l'échelle. À droite, la façade vue de face depuis la rue,
+à la même échelle : c'est là que l'enseigne se lit. Tous les croquis partagent la même
 échelle et la même taille d'image.
 
 Usage : python croquis_iso.py [--sortie DOSSIER] [--id ID ...]
@@ -39,8 +40,21 @@ def plage(a, b):
     return range(int(math.floor(a)) - 1, int(math.ceil(b)) + 1)
 
 
+def decaler(p, k):
+    """Copie de la primitive décalée de k fois le pas de 'rep'."""
+    dx, dy, dz = p["rep"]["pas"]
+    q = {c: v for c, v in p.items() if c != "rep"}
+    for cle in ("p", "a", "b"):
+        if cle in q:
+            q[cle] = [q[cle][0] + k * dx, q[cle][1] + k * dy, q[cle][2] + k * dz]
+    return q
+
+
 def voxels(p):
-    """Rend la liste des voxels (x, y, z) d'une primitive, testés en leur centre."""
+    """Rend la liste des voxels (x, y, z) d'une primitive, testés en leur centre.
+    'rep' = {"n": N, "pas": [dx, dy, dz]} répète la primitive N fois (colonnes, piliers)."""
+    if "rep" in p:
+        return [v for k in range(p["rep"]["n"]) for v in voxels(decaler(p, k))]
     t = p["t"]
     out = []
     if t == "box":
@@ -87,6 +101,8 @@ def voxels(p):
                     if garde == "haut" and py < cy:
                         continue
                     if garde == "bas" and py > cy:
+                        continue
+                    if py < p.get("ymin", py):
                         continue
                     out.append((x, y, z))
     elif t == "cone":
@@ -186,7 +202,35 @@ def police(taille):
     return ImageFont.load_default()
 
 
-def rendre(concept, vox, humain, proj, taille, decal, chemin):
+def bornes_facade(vox):
+    """x min, x max, y max des voxels hors sol : la vue de face."""
+    pts = [v for v in vox if v[1] >= 0]
+    return min(v[0] for v in pts), max(v[0] for v in pts), max(v[1] for v in pts)
+
+
+def facade(dr, concept, vox, s, x_img, sol_img):
+    """Élévation de la façade, vue de face depuis la rue (+z) : la lecture de l'enseigne.
+    Chaque colonne (x, y) montre le voxel le plus proche ; plus il est loin, plus il est sombre."""
+    devant = {}
+    for (x, y, z), c in vox.items():
+        if y >= 0 and ((x, y) not in devant or z > devant[(x, y)][0]):
+            devant[(x, y)] = (z, c)
+    zs = [z for z, _ in devant.values()]
+    zmin, zmax = min(zs), max(zs)
+    x0, x1, _ = bornes_facade(vox)
+    for (x, y), (z, c) in devant.items():
+        f = .55 + .45 * (z - zmin) / max(1, zmax - zmin)
+        u, v = x_img + (x - x0) * s, sol_img - (y + 1) * s
+        dr.rectangle([u, v, u + s - 1, v + s - 1], fill=ombre(c, f), outline=ombre(c, f * .75))
+    dr.line([(x_img - 10, sol_img), (x_img + (x1 - x0 + 1) * s + 10, sol_img)], fill=(110, 110, 100), width=2)
+    px = x_img + (concept["porte"][0] - x0) * s
+    dr.polygon([(px, sol_img + 4), (px - 8, sol_img + 16), (px + 8, sol_img + 16)], fill=(60, 60, 60))
+    f = police(15)
+    dr.text((px - 22, sol_img + 18), "entrée", fill=(40, 40, 40), font=f)
+    dr.text((x_img, sol_img + 44), "façade vue de face, depuis la rue", fill=(40, 40, 40), font=f)
+
+
+def rendre(concept, vox, humain, proj, taille, decal, chemin, panneau):
     W, H = taille
     img = Image.new("RGB", (W, H), rgb(FOND))
     dr = ImageDraw.Draw(img)
@@ -233,6 +277,7 @@ def rendre(concept, vox, humain, proj, taille, decal, chemin):
     dr.text((20, 52), concept["id"], fill=(90, 90, 90), font=police(15))
     dr.text((20, 72), "croquis de volume et de couleur, pas un modèle ; façade à gauche ; échelle commune "
             + str(int(proj.c)) + " px par bloc", fill=(90, 90, 90), font=police(13))
+    facade(dr, concept, vox, int(proj.c), *panneau)
     img.save(chemin)
 
 
@@ -248,14 +293,20 @@ def main():
     boites = [emprise_ecran(v, proj) for (_, v, _) in mondes]
     larg = max(b[2] - b[0] for b in boites)
     haut = max(b[3] - b[1] for b in boites)
-    taille = (max(900, int(larg) + 80), int(haut) + 140)
+    iso_l = max(900, int(larg) + 80)
+    s = int(proj.c)
+    fac = [bornes_facade(v) for (_, v, _) in mondes]
+    fac_l = max(b[1] - b[0] + 1 for b in fac) * s
+    fac_h = max(b[2] + 1 for b in fac) * s
+    taille = (iso_l + fac_l + 60, max(int(haut) + 140, 110 + fac_h + 80))
+    sol_fac = taille[1] - 80
     os.makedirs(args.sortie, exist_ok=True)
     for (c, vox, humain), b in zip(mondes, boites):
         if args.id and c["id"] not in args.id:
             continue
-        decal = ((taille[0] - (b[2] - b[0])) / 2 - b[0], 110 + (haut - (b[3] - b[1])) - b[1])
+        decal = ((iso_l - (b[2] - b[0])) / 2 - b[0], 110 + (haut - (b[3] - b[1])) - b[1])
         chemin = os.path.join(args.sortie, c["id"] + ".png")
-        rendre(c, vox, humain, proj, taille, decal, chemin)
+        rendre(c, vox, humain, proj, taille, decal, chemin, (iso_l, sol_fac))
         print("écrit", os.path.relpath(chemin, MOD))
     return 0
 

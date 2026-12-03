@@ -18,7 +18,7 @@ Conventions des pages :
 - **Tailles** : en blocs, ordres de grandeur. L'emprise reste celle du plan (`plan.json`), sauf déplacement décidé dans le plan logique.
 - **Matériaux** : les blocs du kit (`data/interregne/cite_kit/kit.json`) ou des `Palettes` sont nommés par leur id. Le reste est noté « à modéliser » : c'est du travail Blockbench pour B.
 - **Effets** : on s'en tient aux particules et lumières vanilla nommées (fumée, lave, enchantement, portail…). Aucune couleur de repère nouvelle n'est inventée. La couleur de la banque est une question ouverte.
-- **Croquis** : vue isométrique de volume et de couleur, à la même échelle pour tous (9 px par bloc), avec un personnage de 2 blocs et une flèche « entrée ». La façade est toujours le côté gauche du croquis. Ce n'est pas un modèle : il fixe la silhouette, les couleurs et la taille de l'enseigne, rien de plus. Les croquis sont produits par `mod/tools/cite_imperiale/croquis_iso.py` depuis `concepts.json`.
+- **Croquis** : vue isométrique de volume et de couleur, à la même échelle pour tous (9 px par bloc), avec un personnage de 2 blocs et une flèche « entrée ». La façade est toujours le côté gauche du croquis ; à droite, la même façade vue de face depuis la rue, à la même échelle, pour lire l'enseigne. Ce n'est pas un modèle : il fixe la silhouette, les couleurs et la taille de l'enseigne, rien de plus. Les croquis sont produits par `mod/tools/cite_imperiale/croquis_iso.py` depuis `concepts.json`.
 
 Rappel commun à toutes les pages pour B : **les devantures `devanture_armurier`, `devanture_casino`, `devanture_enchanteur`, `devanture_forgeron`, `devanture_hotel_des_ventes` et `devanture_joaillier` font partie des 15 blocs sans modèle en jeu** (cubes violet et noir, fiche §B). Leur cause est à trouver avant de modéliser quoi que ce soit de neuf.
 
@@ -47,7 +47,7 @@ Un temple romain caricatural, blanc et austère, avec une pièce d'or géante au
 - Bronze sombre pour la porte.
 
 ### 5. Enseigne
-La **pièce d'or géante** au centre du fronton, environ 7 × 7 blocs. Le kit a déjà `enseigne_piece`, mais en petit : il faut une version géante. Le fronton entier (25 × 5) sert de cadre à l'enseigne.
+La **pièce d'or géante** au centre du fronton, environ 5 × 5 blocs pour tenir dans ses 5 blocs de haut. Le kit a déjà `enseigne_piece`, mais en petit : il faut une version géante. Le fronton entier (25 × 5) sert de cadre à l'enseigne.
 
 ### 6. Entrée
 Une porte de bronze haute (5 × 7), centrée sur la façade, au fond du portique, en haut des marches du podium. Elle regarde l'anneau de la fontaine (plan logique, `regarde: anneau_fontaine`).
@@ -89,7 +89,7 @@ Une grande halle ouverte sur la place, avec un marteau de commissaire-priseur g�
 - Couverture en ardoise bleutée (`tuile_ardoise`, ou une variante bleue à modéliser).
 
 ### 5. Enseigne
-Le **marteau de commissaire-priseur** : tête de 10 × 4 blocs, manche de 11 blocs, accroché sous le pignon, au-dessus de l'entrée. L'horloge du lanternon (cadran de 4 blocs) complète l'ensemble.
+Le **marteau de commissaire-priseur** : tête de 10 × 4 blocs, manche de 11 blocs, penché à 45° dans le pignon ouvert, au-dessus de l'entrée, en or sur la charpente sombre. L'horloge du lanternon (cadran de 4 blocs) complète l'ensemble.
 
 ### 6. Entrée
 Toute la façade est une grande arche ouverte entre les piliers. Le comptoir du commissaire-priseur est visible depuis la place, dans l'axe de la halle.
@@ -549,7 +549,7 @@ Ce n'est pas la cible géante traversée d'une flèche de la référence 10 : ic
 
 ### 3. Silhouette
 - Pavillon de tir en bois, toit à deux pentes vert forêt, pignon sur rue.
-- Devant le pavillon, le portique : deux poteaux de 11 blocs, l'arc de 13 blocs posé dessus, la corde tendue, la flèche verticale.
+- Devant le pavillon, le portique : deux poteaux de 14 blocs, de part et d'autre du pavillon, l'arc de 19 blocs posé dessus et qui dépasse le toit, la corde tirée en V, la flèche verticale.
 - Derrière, le pas de tir de 30 blocs, longé d'une palissade basse, avec des bottes de paille et les cibles au fond.
 
 ### 4. Couleurs et matériaux
@@ -559,7 +559,7 @@ Ce n'est pas la cible géante traversée d'une flèche de la référence 10 : ic
 - Fanions sur la palissade (à modéliser).
 
 ### 5. Enseigne
-L'**arc bandé** et sa **flèche** : 13 × 11 blocs, au-dessus de l'entrée.
+L'**arc bandé** et sa **flèche** : 19 × 16 blocs, au-dessus de l'entrée. Plus large et plus haut que le pavillon : c'est l'enseigne qu'on voit, pas la maison.
 
 ### 6. Entrée
 Sous le portique, au centre de la façade du pavillon. Le plan logique tourne la façade vers l'axe sud.
