@@ -444,7 +444,7 @@ après le combat.
 
 - **Le mod** (`donjon` 4.16.0, sur son PC seulement, accord de Duncan avant tout partage) : un Séraphin invoqué avec `Perche:[x,y,z]` monte à
   cette perche (10 au-dessus du sol, au centre du bassin) dès que son œil s'ouvre (charge du rayon puis 5 s) au lieu de descendre près du
-  joueur. Seul un coup d'épée porté en l'air sur l'œil ouvert le blesse : un dixième de sa vie, un seul par passage
+  joueur. Seul un coup au corps à corps (quelle que soit l'arme) porté en l'air sur l'œil ouvert le blesse : un dixième de sa vie, un seul par passage
   (`seraphinPlongeonsParPhase`). Flèches, coups au sol et second coup rebondissent (bruit de bouclier) ; `/kill` passe. Sans perche, il se bat
   comme avant. Dans les deux cas il ne retombe plus après un `/summon` ou un chargement.
 - **Le joueur** : monter à un mât au grappin, sauter, ouvrir la paravoile (au dos ou en main secondaire, pour garder l'épée en main) et fondre
