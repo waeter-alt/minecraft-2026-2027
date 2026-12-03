@@ -10,18 +10,24 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.net.URISyntaxException;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.TreeSet;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 /**
  * Every kit block must come with a blockstate, a model, its textures, an item model, a loot table and a French name:
@@ -203,6 +209,93 @@ class KitResourcesTest
                     }
                 }
             }
+        }
+    }
+
+    /**
+     * Models that 1.21.1 still refuses (purple cube): free rotation angles, or the three-axis rotation of newer versions.
+     * They are to be redone in Blockbench (art/cite-kit/blockbench-scripts), never by editing the JSON; remove an id once
+     * its model is re-exported clean.
+     */
+    private static final Set<String> CASSES_CONNUS = Set.of("banniere_imperiale", "caisse_marchandises_legumes", "caisse_marchandises_poissons",
+      "caisse_marchandises_pommes", "cible_tir", "devanture_armurier", "devanture_casino", "devanture_enchanteur", "devanture_forgeron",
+      "devanture_hotel_des_ventes", "devanture_joaillier", "etal_marche", "livre_flottant", "mannequin_armure", "table_jeu");
+
+    /** Same rule as BlockElement$Deserializer in 1.21.1: one named axis, angle in -45/-22.5/0/22.5/45, coordinates in -16..32. */
+    private static String why1211Refuses(final JsonObject model)
+    {
+        if (!model.has("elements"))
+        {
+            return null;
+        }
+        for (final JsonElement el : model.getAsJsonArray("elements"))
+        {
+            final JsonObject cube = el.getAsJsonObject();
+            for (final String key : List.of("from", "to"))
+            {
+                for (final JsonElement c : cube.getAsJsonArray(key))
+                {
+                    if (c.getAsDouble() < -16 || c.getAsDouble() > 32)
+                    {
+                        return key + " " + cube.get(key) + " beyond -16..32";
+                    }
+                }
+            }
+            if (!cube.has("rotation"))
+            {
+                continue;
+            }
+            final JsonObject rot = cube.getAsJsonObject("rotation");
+            final JsonElement axis = rot.get("axis");
+            if (axis == null || !axis.isJsonPrimitive() || !List.of("x", "y", "z").contains(axis.getAsString()))
+            {
+                return "rotation without a single axis " + rot;
+            }
+            final double a = rot.has("angle") ? rot.get("angle").getAsDouble() : Double.NaN;
+            if (a != 0 && Math.abs(a) != 22.5 && Math.abs(a) != 45)
+            {
+                return "rotation angle " + a + " (only -45/-22.5/0/22.5/45)";
+            }
+        }
+        return null;
+    }
+
+    @Test
+    void kitModelsLoadIn1211() throws IOException, URISyntaxException
+    {
+        final URL url = KitResourcesTest.class.getResource("/assets/" + NS + "/models/block");
+        assertNotNull(url, "block models folder");
+        final List<String> newlyBroken = new ArrayList<>();
+        final Set<String> nowClean = new TreeSet<>(CASSES_CONNUS);
+        final Set<String> seen = new HashSet<>();
+        try (Stream<Path> files = Files.list(Path.of(url.toURI())))
+        {
+            for (final Path f : files.filter(p -> p.toString().endsWith(".json")).sorted().toList())
+            {
+                final String id = f.getFileName().toString().replace(".json", "");
+                seen.add(id);
+                final String why = why1211Refuses(JsonParser.parseString(Files.readString(f, StandardCharsets.UTF_8)).getAsJsonObject());
+                if (why != null)
+                {
+                    nowClean.remove(id);
+                    if (!CASSES_CONNUS.contains(id))
+                    {
+                        newlyBroken.add(id + ": " + why);
+                    }
+                }
+            }
+        }
+        for (final String id : CASSES_CONNUS)
+        {
+            assertTrue(seen.contains(id), "CASSES_CONNUS lists a model that no longer exists: " + id);
+        }
+        if (!newlyBroken.isEmpty())
+        {
+            fail("models 1.21.1 refuses (purple cube in game): " + newlyBroken);
+        }
+        if (!nowClean.isEmpty())
+        {
+            fail("now loads in 1.21.1, remove from CASSES_CONNUS: " + nowClean);
         }
     }
 
