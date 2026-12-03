@@ -37,6 +37,12 @@ Le travail a été fait par un workflow autonome (`mode-pvp-moteur`, run `wf_df4
 | `8f316e5` | T3 | La caméra de mort montre le lieu de la chute, le choix du point est vraiment testé |
 | `efeedde` | T4 | Score, séries et gains d'Influence, avec les trois gardes contre le farm |
 | `a802c6f` | T4 | Le recul ne rend plus la victime active, un tunnel ne bloque plus tout gain |
+| `fd6c207b` | T4 | L'activité vient des entrées du joueur (saut, coups, objets), plus de la caméra (annexe A, 1) |
+| `bd88a74e` | T4 | Une poussée n'est plus une activité ; retrait de `HURT_UNTIL` (annexe A, 2 et 4) |
+| `c31fabd1` | T4 | Test : une victime immobile poussée ne rapporte rien (annexe A, 2) |
+| `5e61c7a4` | T4 | Le changement de jour remet la première goutte à zéro (annexe A, 3) |
+| `19936303` | T4 | Les IPv6 privées (`fc00::/7`) ne comptent pas comme une adresse publique (annexe A, 7, partiel) |
+| `b12c4bc9` | T4 | Le fil des kills indique si le kill a payé et garde la vraie série (annexe A, 6) |
 
 Le code est dans `mod/src/main/java/fr/kodistan/interregne/arena/` (plus quelques mixins dans `mixin/` et l'écran de réapparition côté client). Les données sont dans `mod/src/main/resources/data/interregne/` : `dimension_type/`, `dimension/`, `worldgen/biome/`, `structure/arene/`, `arene/<id>.json`.
 
@@ -131,13 +137,32 @@ Reprises de `mode-pvp.md` section 12 :
 13. Annonceuse dans l'instance du launcher : lancer la tâche à la main avec le dossier de l'instance, ou la tâche doit-elle trouver l'instance seule ?
 14. Anti-farm : faut-il en plus refuser l'entrée à deux comptes de même IP, au risque de bloquer deux joueurs d'une même maison ?
 
+### Réponses de Duncan (2026-12-03)
+
+Duncan a répondu point par point. Ces réponses priment sur les questions ci-dessus.
+
+- **1 : oui**, on prend les `.nbt` d'`atelier/exports/`.
+- **2 : portail** dans le bâtiment des portails de la cité impériale (pas `/arene`, pas de PNJ pour l'instant).
+- **3 : kit acheté pour la session.**
+- **4 : non tranché dans l'échange** (à redemander avant T7).
+- **5 : peu importe.** Choix technique laissé à l'agent ; à documenter dans le commit.
+- **6 : ne sait pas.** Question à reposer quand le lot des kits de mêlée arrive.
+- **7 : Duncan n'a pas compris la question.** Reformuler avant de trancher.
+- **8 : rythme du jour pas décidé**, un reboot est probable. Ne pas coder de sortie forcée à minuit tant que ce n'est pas tranché.
+- **9 : sons pris sur le web** (banques libres).
+- **10 : oui**, les points de compétence de survie sont actifs dans l'arène.
+- **11 : Duncan ne comprend pas le mot « clips ».** Reformuler avant de trancher.
+- **12 : oui**, répartition fermées/ouvertes telle qu'écrite.
+- **13 : l'annonceuse se débrouille seule**, tout est dans le workspace : la tâche doit trouver l'instance toute seule.
+- **14 : non, surtout pas.** Pas de refus d'entrée par IP. C'est un événement privé entre gens connus : on ne bloque personne. La garde « même IP » sur les gains reste, mais sans refus à l'entrée. Cette question venait de la passation d'origine (écrite par l'agent précédent) ; elle n'avait pas été tranchée.
+
 ## 8. Fichiers encore ouverts
 
 Aucun : le worktree est propre, tout est commité. Aucun serveur ni client de test ne tourne, et `.claude/testing.flag` n'est pas levé. L'agent « correction T4 n°2 » a été arrêté juste après son démarrage, sans avoir rien modifié.
 
 ## Annexe A : relecture n°2 de T4, à traiter (prochaine action)
 
-Aucune de ces remarques n'est corrigée.
+État au 2026-12-03 (HEAD `b12c4bc9`) : les remarques 1, 3, 4 et 6 sont traitées dans le code, la 2 est partielle, la 5 est ouverte (T11), la 7 est partielle (PROXY protocol ouvert). Commits dans la table de la section 2. Tests : voir le bilan de la session du 2026-12-03 ci-dessous.
 
 1. **Important. La garde « victime inactive » se trompe avec Shoulder Surfing** (`ArenaScoring.java:231`). L'environnement partagé utilise une caméra découplée : tourner la souris sans marcher ne change pas la rotation que le serveur voit. Un joueur qui guette un couloir pendant 30 s est donc noté inactif, et son tueur ne gagne rien. Correctif proposé : détecter l'activité à partir des entrées réelles du joueur (petit paquet client « actif », au plus une fois par seconde, ou entrées serveur : saut, changement d'emplacement, utilisation d'objet), puis tester en jeu un joueur immobile qui regarde autour de lui.
 2. **Important. On contourne la garde d'inactivité par collision** (`ArenaScoring.java:235, 266` ; `ArenaTeams.java:60-66`). Frôler un second compte resté inactif le pousse : il compte alors comme actif, et le kill est payé (multi-kill compris). Correctif : le même que le point 1, ou ignorer les déplacements quand un autre joueur vivant est au contact, ou mettre `collisionRule NEVER` sur les équipes vivantes de l'arène.
