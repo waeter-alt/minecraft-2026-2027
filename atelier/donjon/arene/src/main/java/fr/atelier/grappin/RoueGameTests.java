@@ -1,4 +1,4 @@
-// [claude-build] Essai dans le jeu (./gradlew runGameTestServer) du clic gauche sur une roue a aubes : ce que le serveur en fait.
+// [claude-build] Essai dans le jeu (./gradlew runGameTestServer) du clic droit sur une roue a aubes : ce que le serveur en fait.
 package fr.atelier.grappin;
 
 import net.minecraft.core.BlockPos;
@@ -30,7 +30,7 @@ public final class RoueGameTests {
         RoueAubes.cliquer(joueur, pos);
         aide.assertTrue(!aide.getBlockState(ici).getValue(RoueAubes.LANCEE), "un clic a 20 blocs l'a lancee");
 
-        joueur.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() - 4);
+        joueur.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() - 9);       // le bord d'un bassin des soufflets
         RoueAubes.cliquer(joueur, pos);
         BlockState apres = aide.getBlockState(ici);
         aide.assertTrue(apres.getValue(RoueAubes.LANCEE) && apres.getValue(RoueAubes.ELAN) == RoueCalcul.DUREE, "le clic ne l'a pas lancee");

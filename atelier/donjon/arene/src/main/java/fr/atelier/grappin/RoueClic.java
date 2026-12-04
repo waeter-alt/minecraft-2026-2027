@@ -1,5 +1,5 @@
-// [claude-build] Le clic gauche sur une roue a aubes, pris a la souris, avant tout le reste : le jeu seul ne porte qu'a 3 blocs (et entre
-// 3 et 4,5 il ne donne rien), la Cape lestee fait du meme bouton son dash, et Better Combat remplace l'attaque quand on tient une arme.
+// [claude-build] Le clic droit sur une roue a aubes, pris a la souris, avant tout le reste : le jeu seul ne porte pas assez loin, la zone
+// cliquable que le datapack pose sur chaque roue prendrait le clic, et le grappin ou l'objet en main s'en serviraient.
 package fr.atelier.grappin;
 
 import com.mojang.logging.LogUtils;
@@ -36,14 +36,14 @@ public final class RoueClic {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer j = mc.player;
         if (evenement.getAction() != GLFW.GLFW_PRESS || j == null || mc.level == null || mc.screen != null || mc.getOverlay() != null
-                || j.isSpectator() || !mc.options.keyAttack.matchesMouse(evenement.getButton())) {
+                || j.isSpectator() || !mc.options.keyUse.matchesMouse(evenement.getButton())) {
             return;
         }
         BlockPos roue = visee(mc, j);
         if (roue == null) {
             return;
         }
-        // Annule : ni attaque, ni dash, ni coup d'arme, ni bloc casse en creatif derriere la roue.
+        // Annule : ni grappin lance, ni bloc pose, ni objet utilise derriere la roue.
         evenement.setCanceled(true);
         PacketDistributor.sendToServer(new RoueClicPayload(roue));
         j.swing(InteractionHand.MAIN_HAND);

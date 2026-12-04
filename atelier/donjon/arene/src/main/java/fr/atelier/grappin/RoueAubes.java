@@ -95,7 +95,7 @@ public class RoueAubes extends HorizontalDirectionalBlock implements SimpleWater
         niveau.setBlock(pos, etat.setValue(LANCEE, true).setValue(ELAN, RoueCalcul.DUREE), Block.UPDATE_ALL);
     }
 
-    /** Le clic gauche d'un joueur sur une roue (RoueClic l'envoie) : tout est reverifie ici. */
+    /** Le clic droit d'un joueur sur une roue (RoueClic l'envoie) : tout est reverifie ici. */
     static void cliquer(Player joueur, BlockPos pos) {
         Level niveau = joueur.level();
         if (joueur.isSpectator() || !niveau.isLoaded(pos) || joueur.getEyePosition().distanceTo(Vec3.atCenterOf(pos)) > RoueCalcul.PORTEE_CLIC + 2) {
@@ -106,11 +106,16 @@ public class RoueAubes extends HorizontalDirectionalBlock implements SimpleWater
             return;
         }
         LOG.info("[Roue] clic de {} en {} : {}", joueur.getScoreboardName(), pos.toShortString(), etat.getValue(FIXEE) ? "verrouillee" : "lancee");
-        if (etat.getValue(FIXEE)) {
-            joueur.displayClientMessage(Component.translatable("message.donjon.roue_aubes.verrouillee").withStyle(ChatFormatting.AQUA), true);
-        } else {
+        if (!etat.getValue(FIXEE)) {
             lancer(niveau, pos, etat);
+            return;
         }
+        // Le donjon reecrit la barre d'action toutes les deux secondes : le coup de bois et les etincelles disent que le clic a porte.
+        niveau.playSound(null, pos, SoundEvents.WOOD_PLACE, SoundSource.BLOCKS, 2.0F, 0.6F);
+        if (niveau instanceof ServerLevel monde) {
+            monde.sendParticles(ParticleTypes.WAX_ON, pos.getX() + 0.5, pos.getY() + 1.1, pos.getZ() + 0.5, 30, 0.6, 0.6, 0.6, 0.5);
+        }
+        joueur.displayClientMessage(Component.translatable("message.donjon.roue_aubes.verrouillee").withStyle(ChatFormatting.YELLOW), true);
     }
 
     /** Toute roue lancee a une image en attente, qu'elle le soit par un tourbillon ou par une fonction du donjon. */

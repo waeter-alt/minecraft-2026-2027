@@ -483,6 +483,11 @@ l'arrête pas). La fenêtre et le plongeon à l'épée restent à juger en jouan
   verrouillée ; le journal le note (`[Roue]`). Les zones du datapack restent en
   place, inutiles à la souris : à retirer à la prochaine reconstruction (pas de repose pour cela seul). Un vrai clic n'est pas testable
   sans joueur.
+- **Clic droit, et jusqu'à 10 blocs** (`donjon` 4.16.2, demande de Luca « clic droit pas gauche »). La 4.16.1 recevait bien le clic de près
+  (journal `[Roue]`, 6 fois), mais Luca ne voyait rien : depuis le bord du bassin il était à 8 blocs (portée 6) ; les roues des soufflets
+  étaient déjà verrouillées ; et leur message était recouvert en moins de 2 s par l'objectif, de la même couleur. Une roue verrouillée donne
+  maintenant un coup de bois et des étincelles. Le clic gauche tout contre la roue marche encore (zones du datapack) : à retirer, avec leur
+  test `test_souffles_roues.py`, à la prochaine reconstruction.
 
 ## Le Séraphin devient un mini-boss (4/12)
 

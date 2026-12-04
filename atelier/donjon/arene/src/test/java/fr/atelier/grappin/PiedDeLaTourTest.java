@@ -52,13 +52,17 @@ class PiedDeLaTourTest {
         assertTrue(temps >= 20 * 24 && temps <= 20 * 26, "arret au bout de " + temps / 20.0 + " s");
     }
 
-    /** Le clic gauche : le regard doit toucher la roue telle qu'on la voit (elle deborde de son bloc), jusqu'a 6 blocs. Le jeu seul ne porte
-     *  qu'a 3 blocs et, entre 3 et 4,5, ne donne rien du tout. */
+    /** Le clic droit : le regard doit toucher la roue telle qu'on la voit (elle deborde de son bloc), jusqu'a 10 blocs. Les roues des
+     *  soufflets sont au fond d'un bassin de 6 blocs : depuis son bord, on en est a 7 ou 9. */
     @Test
-    void onViseUneRoueJusquaSixBlocs() {
+    void onViseUneRoueDepuisLeBordDuBassin() {
+        // Luca au bord (-41.76, 211, 4.73), la roue en (-46, 205, 10), les yeux sur son coeur
+        double[] regard = {-3.74, -6.52, 5.77};
+        double n = Math.sqrt(regard[0] * regard[0] + regard[1] * regard[1] + regard[2] * regard[2]);
+        assertEquals(8.17, viser(4.24, 7.62, -5.27, regard[0] / n, regard[1] / n, regard[2] / n), 0.01);
         assertEquals(3.1, viser(0.5, 1.0, -3.5, 0, 0, 1), 1e-9);       // a 4 blocs de son centre
-        assertEquals(5.6, viser(0.5, 1.0, -6.0, 0, 0, 1), 1e-9);
-        assertEquals(-1, viser(0.5, 1.0, -6.5, 0, 0, 1), 0);           // trop loin
+        assertEquals(9.6, viser(0.5, 1.0, -10.0, 0, 0, 1), 1e-9);
+        assertEquals(-1, viser(0.5, 1.0, -10.5, 0, 0, 1), 0);          // trop loin
         assertEquals(1.6, viser(3.0, 1.9, 0.5, -1, 0, 0), 1e-9);       // le haut de la roue, au-dessus de son bloc, de cote
         assertEquals(-1, viser(0.5, 2.1, -3.5, 0, 0, 1), 0);           // par-dessus
         assertEquals(-1, viser(0.5, 1.0, -3.5, 0, 0, -1), 0);          // dos tourne

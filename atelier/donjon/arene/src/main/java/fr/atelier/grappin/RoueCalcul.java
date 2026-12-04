@@ -6,8 +6,8 @@ public final class RoueCalcul {
     public static final int DUREE = 25;
     /** Ticks entre deux images de la roue (un diviseur de 20 : une seule image par seconde decompte). */
     public static final int PERIODE = 4;
-    /** Portee du clic gauche sur une roue, en blocs (le jeu seul s'arrete a 3). */
-    public static final double PORTEE_CLIC = 6.0;
+    /** Portee du clic droit sur une roue, en blocs : les roues des soufflets sont a pres de 9 blocs du bord de leur bassin. */
+    public static final double PORTEE_CLIC = 10.0;
 
     private RoueCalcul() {
     }
