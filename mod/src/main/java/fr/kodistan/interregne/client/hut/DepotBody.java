@@ -420,7 +420,7 @@ final class DepotBody implements HutBody
         }
         if (depot.warehouse() == OpenComptoirPayload.WAREHOUSE_UNLOADED)
         {
-            return "L'entrepôt de " + depot.colonyName() + " est trop loin pour être chargé : reviens dans la colonie pour encaisser. Les caisses attendent dans la réserve.";
+            return "L'entrepôt de " + depot.colonyName() + " est trop loin pour être chargé : reviens dans la colonie pour récolter ou encaisser. Les caisses attendent dans la réserve.";
         }
         if (depot.room() <= 0)
         {
@@ -442,15 +442,13 @@ final class DepotBody implements HutBody
     }
 
     /**
-     * Why a game cannot start; null when it can. A warehouse too far away does not stop it: the score keeps on the server
-     * until it expires, long enough to come back into the colony.
+     * Why a game cannot start; null when it can. The same reasons as cashing, a warehouse out of reach included: its score
+     * lasts {@link DepotTuning#GAME_MAX_MS}, too short to come back into the colony, so a game there would be lost.
      */
     @Nullable
     private static String playWhy(final OpenComptoirPayload depot, final int total)
     {
-        final String why = whyNot(depot, total);
-        return depot.warehouse() == OpenComptoirPayload.WAREHOUSE_UNLOADED && why != null && !(depot.assault() && !DepotTuning.CASH_DURING_ASSAULT) && total > 0
-          ? null : why;
+        return whyNot(depot, total);
     }
 
     /**
