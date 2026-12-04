@@ -1,31 +1,24 @@
 # [claude-build]
 """
 souffles_logique_e3.py - les fonctions de datapack de l'etage 3 de la Tour des Souffles (version 4) : la porte du Nid que la cle du Nid ouvre,
-l'Aire de la Bourrasque (le combat, la herse de sortie et les trois coffres a la victoire ; l'entree reste ouverte), le Sanctuaire (la
-paravoile dans le coffre du Nid, une pour chaque joueur) et le premier envol (a l'atterrissage sur la plateforme 11, les quatre courants du Grand
-Souffle se levent l'un apres l'autre). Les cinematiques : la victoire, la paravoile, l'envol. Aucun texte qui donne une solution.
+l'Aire du Seraphin (la paravoile dans le coffre de l'entree, une pour chaque joueur ; le combat ; la herse de sortie et les trois coffres a la
+victoire ; l'entree reste ouverte), le Sanctuaire du Nid et le premier envol (a l'atterrissage sur la plateforme 11, les quatre courants du
+Grand Souffle se levent l'un apres l'autre). Les cinematiques : la victoire, l'envol. Aucun texte qui donne une solution.
 
-Le combat (dossier § 7.2) : la Bourrasque est une Brise de Minecraft sans cerveau (NoAI), dont le datapack tient les mouvements.
-  1 · les rafales (20 s) : elle tourne a 9 blocs, intouchable ; des courants d'air poussent vers le bassin ;
-  2 · elle boit (6 s) : elle descend a la surface du bassin ; touchable : le tourbillon de la cape, par-dessous, lui dechire le manteau
-      (12 points de vie perdus d'un coup : on passe a la phase 3 tout de suite) ; sinon elle remonte ;
-  3 · a nu (7 s) : sonnee au-dessus d'un mat, touchable : on s'y tire au grappin (l'ancrage du mat est pose pour le combat) et on frappe.
-Sous la moitie de sa vie, l'eau du bassin tourne pendant qu'elle boit (sauf juste sous elle). Vaincue : le vent tombe, la herse de sortie se
-leve, trois coffres apparaissent. Si tous les joueurs quittent l'Aire, le combat recommence.
+Le combat : le Seraphin du mod, au Siege (invoque avec une « Perche » : seuls les plongeons sur son oeil ouvert le blessent), garde dans son
+« Arene » (donjon 4.17.0). Les ancrages des mats sont poses pour le combat. A sa mort le mod appelle le tag donjon:seraphin_mort, que
+donjon_souffles.py ecrit : souffles_seraphin_mort. Le combat est declare par #boss 1 ; tout ce qui tue le Seraphin sans que ce soit une
+victoire remet d'abord #boss a 0. Si tous les joueurs quittent l'Aire dix secondes, le combat recommence.
 construire(infos, txt, pos) rend {"f", "tick", "reset", "scenes", "charger"} comme souffles_logique_e1 et _e2.
 """
-import math
-
-COMPTEURS = ("nidporte", "aire", "boss", "phase", "pt", "pv", "hp", "diff", "ang", "mat", "sanct", "parav", "rempli", "vide", "envol", "parmsg")
-PV_MAX = 80
-DUREES = {1: 400, 2: 120, 3: 140}                                # phases 1, 2 et 3, en ticks
-DECHIRURE = 12                                                   # points de vie perdus pendant « elle boit » : le manteau est dechire
-POSITIONS_ORBITE = 72                                            # une position tous les 5 degres
+COMPTEURS = ("nidporte", "aire", "boss", "absent", "sanct", "parav", "rempli", "vide", "envol", "parmsg")
+ABSENCE = 200                                                    # ticks sans personne dans l'Aire avant que le combat recommence
 LORE_PARAVOILE = (r'''[minecraft:lore=["{\"text\":\"Plane au-dessus du vide : saute, puis ouvre-la en l'air avec Espace\",'''
                   r'''\"color\":\"gray\",\"italic\":false}","{\"text\":\"Au dos (case Back), elle s'ouvre même le grappin en main\",'''
                   r'''\"color\":\"gray\",\"italic\":false}"]]''')
-BOSS = (f'{{NoAI:1b,PersistenceRequired:1b,Invulnerable:1b,Tags:["souffles_boss","souffles_mob"],CustomName:\'{{"text":"La Bourrasque","color":"aqua"}}\','
-        f'CustomNameVisible:1b,Health:{PV_MAX}.0f,attributes:[{{id:"minecraft:generic.max_health",base:{PV_MAX}.0}}]}}')
+SERAPHIN = "donjon:seraphin"
+# NoGravity : un /summon relit ce drapeau dans les donnees ; sans lui le Seraphin de donjon 4.15.0 tombe (4.16.0 le remet lui-meme)
+BOSS = '{{PersistenceRequired:1b,NoGravity:1b,Perche:[{perche}],Arene:[{arene}],Tags:["souffles_seraphin","souffles_mob"]}}'
 
 
 def _fichier(titre, *lignes):
@@ -54,7 +47,6 @@ def construire(infos, txt, pos):
         return " ".join(str(v) for v in pos((x, y, z)))
 
     sur_etape = lambda minimum, maximum: f"execute if score #etape souffles matches {minimum}..{maximum} run "      # noqa: E731
-    boss = "@e[type=minecraft:breeze,tag=souffles_boss,limit=1]"
     sans_scene = "if score #t cine matches 0"
     # -------------------------------------------------------------------------------------------- la porte du Nid
     porte = e["porte_nid"]
@@ -88,145 +80,80 @@ def construire(infos, txt, pos):
                                         *[f"playsound minecraft:block.chain.place block @a {xyz(a)} 3 0.8" for a in aire["ancres_mats"]])
     f["souffles_mats_repos"] = _fichier("Les mats retrouvent leur tete inerte.",
                                         *[f"setblock {txt(a)} minecraft:lightning_rod[facing=up,powered=false]" for a in aire["ancres_mats"]])
-    # -------------------------------------------------------------------------------------------- le vent de l'Aire et le bassin
-    r = aire["rayon"] - 2
-    bouches = (((cx - r, cz - r, cx - 9, cz + r), "east"), ((cx + 9, cz - r, cx + r, cz + r), "west"),
-               ((cx - 8, cz - r, cx + 8, cz - 9), "south"), ((cx - 8, cz + 9, cx + 8, cz + r), "north"))
-    f["souffles_vent_aire_on"] = _fichier(
-        "Les rafales : de l'air pousse vers le bassin depuis les quatre bords de l'Aire.",
-        *[f"fill {txt((x0, y_pieds, z0))} {txt((x1, y_pieds + 3, z1))} donjon:courant_air[facing={sens},force=2] replace minecraft:air"
-          for (x0, z0, x1, z1), sens in bouches])
-    f["souffles_vent_aire_off"] = _fichier(
-        "Le vent tombe sur l'Aire.", *[f"fill {txt((x0, y_pieds, z0))} {txt((x1, y_pieds + 3, z1))} minecraft:air replace donjon:courant_air"
-                                       for (x0, z0, x1, z1), sens in bouches])
-    bx0, bx1, bz0, bz1 = aire["bassin"]
-    bassin = f"{txt((bx0, y_pieds - 5, bz0))} {txt((bx1, y_pieds - 1, bz1))}"
-    centre_bassin = ((bx0 + bx1 + 1) // 2 - 1, (bz0 + bz1 + 1) // 2 - 1)
-    calme = f"{txt((centre_bassin[0] - 1, y_pieds - 5, centre_bassin[1] - 1))} {txt((centre_bassin[0] + 2, y_pieds - 1, centre_bassin[1] + 2))}"
-    f["souffles_bassin_tourne"] = _fichier(
-        "L'eau du bassin tourne (courant vers l'est), sauf un carre calme au milieu, juste sous la Bourrasque.",
-        f"fill {bassin} donjon:courant_pertuis[facing=east,vitesse=8,waterlogged=true] replace minecraft:water",
-        f"fill {calme} minecraft:water replace donjon:courant_pertuis")
-    f["souffles_bassin_calme"] = _fichier("L'eau du bassin retombe.", f"fill {bassin} minecraft:water replace donjon:courant_pertuis")
     # -------------------------------------------------------------------------------------------- le combat
+    ax, az, rayon, plafond = aire["arene"]
+    wx, wy, wz = pos((ax, plafond, az))
+    boss = BOSS.format(perche=",".join(f"{v}d" for v in pos(aire["perche"])), arene=f"{wx}d,{wz}d,{rayon}.0d,{wy}.0d")
+    menage = [f"kill @e[type={SERAPHIN},tag=souffles_seraphin]", "kill @e[type=donjon:plume]"]
     f["souffles_aire_atteinte"] = _fichier(
-        "La porte franchie : les mats prennent leur ancrage et la Bourrasque apparait. Ni herse d'entree ni cinematique (Luca, 4/12).",
-        "scoreboard players set #aire souffles 1", sur_etape(0, 11) + "scoreboard players set #etape souffles 12", "function atelier:souffles_expl_aire",
-        "function atelier:souffles_mats_prets", f"kill @e[type=minecraft:breeze,tag=souffles_boss]",
-        f"summon minecraft:breeze {mondial(cx + 9.0, y_pieds + 4.5, cz + 0.5)} {BOSS}",
-        f"spawnpoint @a {apparition(infos['plateformes']['aire']['perche'])}", "function atelier:souffles_bourrasque_debut")
+        "La porte franchie : les mats prennent leur ancrage et le Seraphin apparait. Ni herse d'entree ni cinematique (Luca, 4/12).", *menage,
+        "scoreboard players set #aire souffles 1", "scoreboard players set #boss souffles 1", "scoreboard players set #absent souffles 0",
+        sur_etape(0, 11) + "scoreboard players set #etape souffles 12", "function atelier:souffles_expl_aire",
+        "function atelier:souffles_mats_prets", f"summon {SERAPHIN} {mondial(*aire['apparition'])} {boss}",
+        f"spawnpoint @a {apparition(infos['plateformes']['aire']['perche'])}")
     # deux boites : on entre en combat une fois la porte passee ; on ne le quitte que parti pour de bon (mats, bassin et seuil compris)
     tick.append(f"execute if score #aire souffles matches 0 if score #boss souffles matches 0 if entity @a[{zone(aire['declenche'])},gamemode=!spectator] "
                 "run function atelier:souffles_aire_atteinte")
-    f["souffles_bourrasque_debut"] = _fichier("Le combat commence : phase 1, les rafales.", "scoreboard players set #boss souffles 1",
-                                              "scoreboard players set #pt souffles 0", "scoreboard players set #ang souffles 0",
-                                              "scoreboard players set #mat souffles 0", "function atelier:souffles_phase_1")
-    f["souffles_phase_1"] = _fichier("Phase 1 : les rafales (20 s). Elle tourne, intouchable ; le vent pousse vers le bassin.",
-                                     "scoreboard players set #phase souffles 1", "scoreboard players set #pt souffles 0",
-                                     f"data merge entity {boss} {{Invulnerable:1b}}", "function atelier:souffles_bassin_calme", "function atelier:souffles_vent_aire_on",
-                                     f"playsound minecraft:entity.breeze.idle_air hostile @a {mondial(cx + 0.5, y_pieds + 4, cz + 0.5)} 4 0.6")
-    f["souffles_phase_2"] = _fichier(
-        "Phase 2 : elle boit (6 s). Elle descend au bassin, touchable ; le tourbillon, par-dessous, lui dechire le manteau.",
-        "scoreboard players set #phase souffles 2", "scoreboard players set #pt souffles 0", "function atelier:souffles_vent_aire_off",
-        f"data merge entity {boss} {{Invulnerable:0b}}", f"execute store result score #pv souffles run data get entity {boss} Health",
-        f"execute if score #pv souffles matches ..{PV_MAX // 2} run function atelier:souffles_bassin_tourne",
-        f"tp {boss} {mondial(centre_bassin[0] + 0.5, y_pieds + 1.4, centre_bassin[1] + 0.5)}",
-        f"playsound minecraft:entity.breeze.inhale hostile @a {mondial(centre_bassin[0] + 0.5, y_pieds, centre_bassin[1] + 0.5)} 4 0.8")
-    f["souffles_phase_3"] = _fichier(
-        "Phase 3 : a nu (7 s). Sans manteau, elle remonte au-dessus d'un mat, sonnee ; on s'y tire au grappin et on frappe.",
-        "scoreboard players set #phase souffles 3", "scoreboard players set #pt souffles 0", "function atelier:souffles_bassin_calme",
-        f"data merge entity {boss} {{Invulnerable:0b}}",
-        *[f"execute if score #mat souffles matches {k} run tp {boss} {mondial(mx + 0.5, aire['ancres_mats'][k][1] + 1.0, mz + 0.5)}"        # a portee d'epee d'un joueur tire au mat
-          for k, (mx, mz) in enumerate(aire["mats"])],
-        f"playsound minecraft:entity.breeze.hurt hostile @a {mondial(cx + 0.5, y_pieds + 4, cz + 0.5)} 4 0.5",
-        f"particle minecraft:cloud {mondial(cx + 0.5, y_pieds + 6, cz + 0.5)} 6 3 6 0.05 120")
-    orbite = [f"execute if score #ang souffles matches {k} run tp {boss} "
-              f"{mondial(cx + 0.5 + 9 * math.cos(2 * math.pi * k / POSITIONS_ORBITE), y_pieds + 4.5, cz + 0.5 + 9 * math.sin(2 * math.pi * k / POSITIONS_ORBITE))}"
-              for k in range(POSITIONS_ORBITE)]
-    f["souffles_bourrasque_orbite"] = _fichier("Phase 1 : un pas sur le cercle de 9 blocs (toutes les 3 ticks).", *orbite,
-                                               f"execute as {boss} at @s run tp @s ~ ~ ~ facing {mondial(cx + 0.5, y_pieds + 4, cz + 0.5)}")
-    f["souffles_bourrasque_tick"] = _fichier(
-        "Chaque tick du combat (jamais pendant une cinematique) : la mort de la Bourrasque, le chronometre, la phase en cours.",
-        "execute unless score #boss souffles matches 1 run return 0", f"execute unless entity {boss} run function atelier:souffles_bourrasque_vaincue",
-        "execute unless score #boss souffles matches 1 run return 0", "scoreboard players add #pt souffles 1",
-        f"execute if score #phase souffles matches 1 if score #pt souffles matches {DUREES[1]}.. run function atelier:souffles_phase_2",
-        f"execute if score #phase souffles matches 2 if score #pt souffles matches {DUREES[2]}.. run function atelier:souffles_phase_1",
-        f"execute if score #phase souffles matches 3 if score #pt souffles matches {DUREES[3]}.. run function atelier:souffles_mat_suivant",
-        "execute if score #phase souffles matches 1 run function atelier:souffles_phase_1_pas",
-        "execute if score #phase souffles matches 2 run function atelier:souffles_phase_2_pas")
-    f["souffles_phase_1_pas"] = _fichier("Un tick de rafales : un pas sur le cercle tous les 3 ticks.",
-                                         "scoreboard players operation #hp souffles = #pt souffles", "scoreboard players operation #hp souffles %= #trois souffles",
-                                         "execute if score #hp souffles matches 0 run scoreboard players add #ang souffles 1",
-                                         f"execute if score #ang souffles matches {POSITIONS_ORBITE}.. run scoreboard players set #ang souffles 0",
-                                         "execute if score #hp souffles matches 0 run function atelier:souffles_bourrasque_orbite")
-    f["souffles_phase_2_pas"] = _fichier(
-        "Un tick de « elle boit » : le manteau est-il dechire ? (12 points de vie perdus depuis le debut de la phase).",
-        f"execute store result score #hp souffles run data get entity {boss} Health", "scoreboard players operation #diff souffles = #pv souffles",
-        "scoreboard players operation #diff souffles -= #hp souffles",
-        f"execute if score #diff souffles matches {DECHIRURE}.. run function atelier:souffles_phase_3")
-    f["souffles_mat_suivant"] = _fichier("Fin de la phase 3 : elle change de mat, puis les rafales reprennent.", "scoreboard players add #mat souffles 1",
-                                         "execute if score #mat souffles matches 4.. run scoreboard players set #mat souffles 0",
-                                         "function atelier:souffles_phase_1")
-    tick.append(f"execute if score #boss souffles matches 1 {sans_scene} if entity @a[{zone(aire['zone'])}] run function atelier:souffles_bourrasque_tick")
-    f["souffles_bourrasque_recommence"] = _fichier(
-        "Tous les joueurs ont quitte l'Aire : le combat recommencera quand l'un d'eux y rentrera.",
-        "scoreboard players set #boss souffles 0", "scoreboard players set #aire souffles 0", "scoreboard players set #phase souffles 0",
-        "kill @e[type=minecraft:breeze,tag=souffles_boss]", "function atelier:souffles_vent_aire_off", "function atelier:souffles_bassin_calme",
-        "function atelier:souffles_mats_repos")
-    tick.append(f"execute if score #boss souffles matches 1 {sans_scene} unless entity @a[{zone(aire['zone'])}] run function atelier:souffles_bourrasque_recommence")
-    reset += ["kill @e[type=minecraft:breeze,tag=souffles_boss]", "function atelier:souffles_vent_aire_off", "function atelier:souffles_bassin_calme",
-              "function atelier:souffles_mats_repos", *[f"setblock {txt(c)} {barreaux}" for c in aire["sortie"]], "tag @a remove souffles_paravoile"]
+    f["souffles_siege_tick"] = _fichier(
+        "Le combat : s'il n'y a plus personne dans l'Aire pendant dix secondes, il recommencera.",
+        f"execute if entity @a[{zone(aire['zone'])}] run scoreboard players set #absent souffles 0",
+        f"execute unless entity @a[{zone(aire['zone'])}] run scoreboard players add #absent souffles 1",
+        f"execute if score #absent souffles matches {ABSENCE}.. run function atelier:souffles_siege_recommence")
+    tick.append(f"execute if score #boss souffles matches 1 {sans_scene} run function atelier:souffles_siege_tick")
+    f["souffles_siege_recommence"] = _fichier(
+        "Plus personne dans l'Aire : le Seraphin disparait, il reviendra a la prochaine entree.",
+        "scoreboard players set #boss souffles 0", "scoreboard players set #aire souffles 0", "scoreboard players set #absent souffles 0",
+        *menage, "function atelier:souffles_mats_repos")
+    reset += [*menage, "function atelier:souffles_mats_repos", *[f"setblock {txt(c)} {barreaux}" for c in aire["sortie"]],
+              "tag @a remove souffles_paravoile"]
     # -------------------------------------------------------------------------------------------- la victoire
     coffres = [(cx + dx, y_pieds, cz - 12) for dx in (-4, 0, 4)]
-    f["souffles_bourrasque_vaincue"] = _fichier(
-        "La Bourrasque est vaincue : le vent tombe, la herse de sortie se leve, trois coffres apparaissent (vides pour l'instant).",
-        "scoreboard players set #boss souffles 2", "scoreboard players set #phase souffles 0", "function atelier:souffles_vent_aire_off",
-        "function atelier:souffles_bassin_calme", sur_etape(0, 12) + "scoreboard players set #etape souffles 13",
-        "function atelier:souffles_expl_bourrasque_vaincue", "scoreboard players operation #libre cine = #t cine",
-        "execute if score #libre cine matches 0 run function atelier:souffles_cine_debut_bourrasque",
+    f["souffles_seraphin_mort"] = _fichier(
+        "Le mod appelle ceci a la mort du Seraphin (tag donjon:seraphin_mort) : une victoire seulement pendant le combat. La herse de sortie se "
+        "leve, trois coffres apparaissent.",
+        "execute unless score #boss souffles matches 1 run return 0", "scoreboard players set #boss souffles 2", "kill @e[type=donjon:plume]",
+        sur_etape(0, 12) + "scoreboard players set #etape souffles 13", "function atelier:souffles_expl_seraphin_vaincu",
+        "scoreboard players operation #libre cine = #t cine",
+        "execute if score #libre cine matches 0 run function atelier:souffles_cine_debut_seraphin",
         "execute unless score #libre cine matches 0 run function atelier:souffles_herse_sortie_ouvre",
         "execute unless score #libre cine matches 0 run function atelier:souffles_coffres_aire")
     f["souffles_coffres_aire"] = _fichier("Les trois coffres de la victoire apparaissent (vides pour l'instant).",
                                           *[f"setblock {txt(c)} minecraft:chest[facing=south]" for c in coffres],
                                           *[f"particle minecraft:happy_villager {xyz(c, 0.8)} 0.4 0.4 0.4 0 16" for c in coffres])
     reset += [f"setblock {txt(c)} minecraft:air" for c in coffres]
-    # -------------------------------------------------------------------------------------------- le Sanctuaire et la paravoile
+    # -------------------------------------------------------------------------------------------- le Sanctuaire
     s = e["sanctuaire"]
     f["souffles_sanctuaire_atteint"] = _fichier(
-        "La premiere fois qu'on entre au Sanctuaire : l'objectif et le point de reapparition.", "scoreboard players set #sanct souffles 1",
-        sur_etape(0, 13) + "scoreboard players set #etape souffles 14", "function atelier:souffles_expl_sanctuaire",
+        "La premiere fois qu'on entre au Sanctuaire apres la victoire : l'objectif (la grande fenetre) et le point de reapparition.",
+        "scoreboard players set #sanct souffles 1", sur_etape(0, 14) + "scoreboard players set #etape souffles 15",
+        "scoreboard players set #parmsg souffles 0", "function atelier:souffles_expl_sanctuaire",
         f"spawnpoint @a {apparition(infos['plateformes']['sanctuaire']['perche'])}")
     tick.append(f"execute if score #sanct souffles matches 0 if score #boss souffles matches 2 if entity @a[{zone(s['zone'])},gamemode=!spectator] "
                 "run function atelier:souffles_sanctuaire_atteint")
-    coffre = txt(s["coffre"])
+    # -------------------------------------------------------------------------------------------- la paravoile, dans le coffre de l'entree
+    voile = aire["coffre_voile"]
+    coffre = txt(voile)
     dedans = f'data block {coffre} Items[{{id:"donjon:paravoile"}}]'
     f["souffles_paravoile_coffre"] = _fichier(
-        "La paravoile attend au milieu du coffre du Nid : a la victoire, puis quand un autre joueur le trouve vide.",
+        "La paravoile attend au milieu du coffre de l'entree de l'Aire : des le depart, puis quand un autre joueur le trouve vide.",
         f"item replace block {coffre} container.13 with donjon:paravoile{LORE_PARAVOILE}", "scoreboard players set #rempli souffles 1",
         "scoreboard players set #vide souffles 0")
     f["souffles_paravoile_prise"] = _fichier(
-        "Un joueur a pris sa paravoile (une fois par joueur) ; la premiere fois, la cinematique.",
-        "tag @s add souffles_paravoile", "function atelier:souffles_expl_paravoile",
-        "scoreboard players set #etape souffles 15", "scoreboard players set #parmsg souffles 0",
-        "playsound minecraft:ui.toast.challenge_complete player @s ~ ~ ~ 1 1",
-        "execute if score #parav souffles matches 0 run function atelier:souffles_paravoile_premiere")
-    f["souffles_paravoile_premiere"] = _fichier(
-        "La premiere paravoile donnee : la cinematique du coffre du Nid (tout de suite si une autre scene est en cours).",
-        "scoreboard players set #parav souffles 1", "scoreboard players operation #libre cine = #t cine",
-        "execute if score #libre cine matches 0 run function atelier:souffles_cine_debut_paravoile")
+        "Un joueur a pris sa paravoile (une fois par joueur) : comment la porter. Pas de cinematique, l'objectif reste le combat.",
+        "tag @s add souffles_paravoile", "scoreboard players set #parav souffles 1", "function atelier:souffles_expl_paravoile",
+        "playsound minecraft:ui.toast.challenge_complete player @s ~ ~ ~ 1 1")
     # la prise d'abord : une paravoile sortie d'un maj-clic compte avant qu'on regarnisse le coffre. Une paravoile tenue au curseur n'est pas
     # encore dans l'inventaire : on ne regarnit donc qu'apres une premiere prise reelle (#parav), et 3 s plus tard.
-    tick += ['execute if score #boss souffles matches 2 as @a[tag=!souffles_paravoile,gamemode=!spectator,'
+    tick += ['execute as @a[tag=!souffles_paravoile,gamemode=!spectator,'
              'nbt={Inventory:[{id:"donjon:paravoile"}]}] at @s run function atelier:souffles_paravoile_prise',
-             f"execute if score #boss souffles matches 2 if score #rempli souffles matches 0 if block {coffre} minecraft:chest "
-             "run function atelier:souffles_paravoile_coffre",
+             f"execute if score #rempli souffles matches 0 if block {coffre} minecraft:chest run function atelier:souffles_paravoile_coffre",
              f"execute if {dedans} run scoreboard players set #vide souffles 0",
-             f"execute if score #boss souffles matches 2 if score #rempli souffles matches 1 if score #parav souffles matches 1.. unless {dedans} "
-             f"positioned {xyz(s['coffre'])} if entity @a[distance=..8,tag=!souffles_paravoile,gamemode=!spectator] "
+             f"execute if score #rempli souffles matches 1 if score #parav souffles matches 1.. unless {dedans} "
+             f"positioned {xyz(voile)} if entity @a[distance=..8,tag=!souffles_paravoile,gamemode=!spectator] "
              "run scoreboard players add #vide souffles 1",
              "execute if score #vide souffles matches 60.. run function atelier:souffles_paravoile_coffre"]
     reset.append(f"data remove block {coffre} Items")
-    # « Tu as la paravoile... » s'efface 7 s apres la prise (Luca, 4/12) ; les ticks de la cinematique, qui cache l'ecran, ne comptent pas.
+    # « Tu as la paravoile : lance-toi... » (au Sanctuaire) s'efface apres 7 s (Luca, 4/12) ; les ticks d'une cinematique ne comptent pas.
     # L'objectif cesse de l'afficher a 140 (voir souffles_objectif) ; au premier tick on l'envoie sans attendre son tour.
     efface = f"execute if score #etape souffles matches 15 {sans_scene} if score #parmsg souffles matches "
     tick += [f"{efface}..140 run scoreboard players add #parmsg souffles 1",
@@ -260,13 +187,9 @@ def construire(infos, txt, pos):
     def scenes(scene, note):
         return {
             # la victoire : la herse de sortie se leve, les trois coffres apparaissent
-            "bourrasque": scene((cx - 10.5, y_pieds + 8.0, cz - 14.5), (cx + 6.5, y_pieds + 12.0, cz + 8.5), 0.5, 120, (cx, y_pieds, cz), 30,
-                                {30: ["function atelier:souffles_herse_sortie_ouvre"], 60: ["function atelier:souffles_coffres_aire"],
-                                 70: [note("chime", 1.0)], 95: [note("chime", 1.3)]}),
-            # le coffre du Nid, vu de la fenetre : la paravoile
-            "paravoile": scene((s["coffre"][0] + 0.5, s["coffre"][1] + 1.0, s["coffre"][2] + 0.5), (s["coffre"][0] + 9.5, s["coffre"][1] + 4.0, s["coffre"][2] + 6.5),
-                               0.4, 100, (s["coffre"][0], s["coffre"][1], s["coffre"][2]), 24,
-                               {20: [note("chime", 0.8)], 50: [note("flute", 1.0)], 80: [note("flute", 1.4)]}),
+            "seraphin": scene((cx - 10.5, y_pieds + 8.0, cz - 14.5), (cx + 6.5, y_pieds + 12.0, cz + 8.5), 0.5, 120, (cx, y_pieds, cz), 30,
+                              {30: ["function atelier:souffles_herse_sortie_ouvre"], 60: ["function atelier:souffles_coffres_aire"],
+                               70: [note("chime", 1.0)], 95: [note("chime", 1.3)]}),
             # le premier envol : de la plateforme, le regard monte le long du mat ; un a un, les quatre courants se levent
             "envol": scene((3.5, 80.0, 3.5), (p11["boite"][1] - 1.5, 60.5, p11["boite"][3] - 0.5), 0.55, 160, (16, 55, 1), 26,
                            {15: ["function atelier:souffles_grand_on_1"], 45: ["function atelier:souffles_grand_on_2"],
@@ -274,4 +197,4 @@ def construire(infos, txt, pos):
                             130: ["function atelier:souffles_grand_fin"]}),
         }
 
-    return {"f": f, "tick": tick, "reset": reset, "scenes": scenes, "charger": ["scoreboard players set #trois souffles 3"]}
+    return {"f": f, "tick": tick, "reset": reset, "scenes": scenes, "charger": []}

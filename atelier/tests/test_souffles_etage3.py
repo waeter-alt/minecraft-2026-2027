@@ -79,15 +79,16 @@ class TestAire(unittest.TestCase):
                 self.assertNotIn(nom((x, e3.BASSIN_FOND, z)), VIDES)
         self.assertEqual(e3.E3 - e3.BASSIN_FOND, 5)
 
-    def test_quatre_mats_de_8_dont_l_ancrage_n_existe_que_pendant_le_combat(self):
+    def test_quatre_mats_de_12_dont_l_ancrage_n_existe_que_pendant_le_combat(self):
         self.assertEqual(len(e3.MATS), 4)
+        self.assertEqual(e3.HAUT_MAT, 12)                                                 # la hauteur d'ou l'on plonge sur le Seraphin
         for mx, mz in e3.MATS:
             for y in range(e3.E3 + 1, e3.E3 + 1 + e3.HAUT_MAT):
                 self.assertEqual(nom((mx, y, mz)), "minecraft:stripped_oak_log")
             haut = (mx, e3.E3 + 1 + e3.HAUT_MAT, mz)
             self.assertEqual(nom(haut), "minecraft:lightning_rod")                                                # inerte au depart
             self.assertNotIn(haut, INFOS["ancres"])
-        self.assertEqual(INFOS["etage3"]["aire"]["ancres_mats"], [(mx, e3.E3 + 9, mz) for mx, mz in e3.MATS])
+        self.assertEqual(INFOS["etage3"]["aire"]["ancres_mats"], [(mx, e3.E3 + 13, mz) for mx, mz in e3.MATS])
         self.assertFalse([p for p, b in BLOCS.items() if b[0] == "donjon:ancrage" and e3.E3 + 5 <= p[1] < e3.E3 + 30 and p[0] > -30 and p[2] < 60 and p[2] > 20])      # (la Couronne est 47 plus haut)
 
     def test_l_entree_est_ouverte_et_la_sortie_fermee_par_une_herse_de_trois_de_large_et_4_de_haut(self):
@@ -98,6 +99,56 @@ class TestAire(unittest.TestCase):
             self.assertTrue(vide(c), c)
         for c in aire["sortie"]:
             self.assertEqual(nom(c), "minecraft:iron_bars", c)
+
+
+class TestLePerchoirEtLArene(unittest.TestCase):
+    AIRE = INFOS["etage3"]["aire"]
+
+    def test_le_perchoir_est_au_centre_de_l_aire_hors_d_atteinte_du_sol(self):
+        cx, cz = e3.AIRE_C
+        self.assertEqual(self.AIRE["perche"], (cx + 0.5, e3.PIEDS3 + 10, cz + 0.5))
+        self.assertGreater(self.AIRE["perche"][1] - (e3.PIEDS3 + 1.25 + 1.62), 3.0)         # meme en sautant
+
+    def test_son_arene_tient_dans_la_ceinture_et_sous_la_roche_de_la_couronne(self):
+        ax, az, rayon, plafond = self.AIRE["arene"]
+        px, py, pz = self.AIRE["perche"]
+        self.assertEqual((ax, az), (px, pz))
+        self.assertLessEqual(py, plafond)
+        self.assertLessEqual(plafond, self.AIRE["zone"][4])
+        dedans = [(c, b[0]) for c, b in BLOCS.items()                                      # sa boite fait 3 x 3 x 3
+                  if b[0] not in VIDES and e3.PIEDS3 + 3 <= c[1] < plafond + 3 and math.hypot(c[0] + 0.5 - ax, c[2] + 0.5 - az) < rayon + 1.5
+                  and not ((c[0], c[2]) in e3.MATS and c[1] <= e3.E3 + 13)]
+        self.assertEqual(dedans[:5], [])                                                   # rien que les mats
+        self.assertTrue(math.hypot(self.AIRE["apparition"][0] - ax, self.AIRE["apparition"][2] - az) < rayon)
+        self.assertLess(self.AIRE["apparition"][1], plafond)
+
+
+class TestPlongeonDeLAire(unittest.TestCase):
+    """Le Siege : le Seraphin se tient a sa perche au-dessus du bassin ; un joueur parti d'un mat doit pouvoir le frapper."""
+    AIRE = INFOS["etage3"]["aire"]
+
+    def a_portee(self, pieds):
+        """De ses yeux a la boite du Seraphin (3 x 3 x 3 posee sur la perche) : 3 blocs, l'allonge a l'epee."""
+        x, y, z = self.AIRE["perche"]
+        oeil = (pieds[0], pieds[1] + 1.62, pieds[2])
+        proche = [min(max(oeil[0], x - 1.5), x + 1.5), min(max(oeil[1], y), y + 3), min(max(oeil[2], z - 1.5), z + 1.5)]
+        return math.dist(oeil, proche) <= 3.0
+
+    def ticks_a_portee(self, depart):
+        x, _, z = self.AIRE["perche"]
+        lacet = sv.lacet_vers(depart, (x, z))
+        _, trace = sv.vol(sv.Monde(BLOCS, courants=[]), depart, (0.0, 0.0, 0.0), lambda t, p, monte: (lacet, 0.0, 1))
+        return sum(self.a_portee(p) for _, p, _ in trace)
+
+    def test_en_sautant_du_haut_d_un_mat_la_paravoile_l_atteint(self):
+        for (mx, mz), ancre in zip(e3.MATS, self.AIRE["ancres_mats"]):                     # debout sur l'ancrage, au sommet du saut
+            self.assertGreaterEqual(self.ticks_a_portee((mx + 0.5, ancre[1] + 2.2, mz + 0.5)), 16, (mx, mz))
+
+    def test_lache_a_cote_de_l_ancrage_apres_le_grappin_aussi(self):
+        cx, cz = e3.AIRE_C
+        for (mx, mz), ancre in zip(e3.MATS, self.AIRE["ancres_mats"]):                     # pendu a un bloc de l'ancrage, vers le centre
+            depart = (mx + 0.5 - math.copysign(1, mx - cx), ancre[1] - 0.5, mz + 0.5 - math.copysign(1, mz - cz))
+            self.assertGreaterEqual(self.ticks_a_portee(depart), 12, (mx, mz))
 
 
 MINCES = ("minecraft:iron_bars", "donjon:garde_corps")                                # 2 px sur 16, et un bras vers chaque cote relie
@@ -302,20 +353,17 @@ def dans_la_zone(regle, gabarit):
 
 
 class Combat:
-    """Rejoue les fonctions du combat de la Bourrasque : des scores, une Brise (ses points de vie, son invulnerabilite, ses deplacements) et
-    des appels de fonction ; le reste (sons, particules, blocs) est enregistre. Une commande inconnue fait echouer le test."""
+    """Rejoue les fonctions du combat du Seraphin : des scores, un Seraphin (vivant ou non ; comme dans le mod, un /kill declenche sa mort),
+    des joueurs presents ou non. Le reste (sons, particules, blocs) est enregistre. Une commande inconnue fait echouer le test."""
 
-    ANODINS = ("playsound ", "particle ", "fill ", "setblock ", "summon ", "tellraw ", "title ", "spawnpoint ", "effect ", "give ", "tag ", "gamemode ",
-               "scoreboard players operation #libre cine")
+    ANODINS = ("playsound ", "particle ", "fill ", "setblock ", "tellraw ", "title ", "spawnpoint ", "effect ", "give ", "tag ", "gamemode ",
+               "scoreboard players operation #libre cine", "kill @e[type=donjon:plume]")
 
     def __init__(self):
-        self.score = {("#trois", "souffles"): 3}
-        self.pv = 80.0
-        self.vivante = False
-        self.invulnerable = True
-        self.tp = []
+        self.score = {}
+        self.vivant = False
+        self.present = True
         self.appels = []
-        self.blocs = []
         self.scene = 0
 
     def v(self, nom_, obj="souffles"):
@@ -334,10 +382,10 @@ class Combat:
             if m:
                 vrai = self.dans(self.v(m.group(2), m.group(3)), m.group(4))
             else:
-                m = re.match(r"(if|unless) entity @e\[type=minecraft:breeze,tag=souffles_boss,limit=1\]\s*", reste)
+                m = re.match(r"(if|unless) entity @a\[[^\]]*\]\s*", reste)
                 if not m:
                     raise AssertionError(f"condition inconnue : {reste}")
-                vrai = self.vivante
+                vrai = self.present
             if vrai != (m.group(1) == "if"):
                 return False
             reste = reste[m.end():]
@@ -352,20 +400,13 @@ class Combat:
         self.appels.append(ligne)
         if ligne == "return 0":
             return "retour"
-        m = re.fullmatch(r"execute store result score (#\w+) souffles run data get entity @e\[type=minecraft:breeze,tag=souffles_boss,limit=1\] Health", ligne)
-        if m:
-            self.score[(m.group(1), "souffles")] = int(self.pv)
-            return None
-        m = re.fullmatch(r"execute as @e\[type=minecraft:breeze,tag=souffles_boss,limit=1\] at @s run tp @s ~ ~ ~ facing .*", ligne)
-        if m:
-            return None
         m = re.fullmatch(r"execute (.*?) run (.*)", ligne)
         if m:
             return self.cmd(m.group(2)) if self.condition(m.group(1)) else None
         m = re.fullmatch(r"function atelier:(\w+)", ligne)
         if m:
             nom_ = m.group(1)
-            if nom_ == "souffles_cine_debut_bourrasque":
+            if nom_ == "souffles_cine_debut_seraphin":
                 self.scene += 1
             elif not nom_.startswith(("souffles_cine_", "souffles_expl_")):
                 self.jouer(nom_)
@@ -375,42 +416,31 @@ class Combat:
             cle = (m.group(2), "souffles")
             self.score[cle] = int(m.group(3)) if m.group(1) == "set" else self.v(*cle) + int(m.group(3))
             return None
-        m = re.fullmatch(r"scoreboard players operation (#\w+) souffles (=|%=|-=) (#\w+) souffles", ligne)
-        if m:
-            a, b = (m.group(1), "souffles"), (m.group(3), "souffles")
-            op = m.group(2)
-            self.score[a] = self.v(*b) if op == "=" else self.v(*a) % self.v(*b) if op == "%=" else self.v(*a) - self.v(*b)
+        if ligne.startswith("summon donjon:seraphin "):
+            self.vivant = True
             return None
-        m = re.fullmatch(r"data merge entity @e\[type=minecraft:breeze,tag=souffles_boss,limit=1\] \{Invulnerable:([01])b\}", ligne)
-        if m:
-            self.invulnerable = m.group(1) == "1"
-            return None
-        m = re.fullmatch(r"tp @e\[type=minecraft:breeze,tag=souffles_boss,limit=1\] (\S+) (\S+) (\S+)", ligne)
-        if m:
-            self.tp.append(tuple(float(g) for g in m.groups()))
-            return None
-        if ligne.startswith(("kill @e[type=minecraft:breeze,tag=souffles_boss]",)):
-            self.vivante = False
+        if ligne == "kill @e[type=donjon:seraphin,tag=souffles_seraphin]":
+            if self.vivant:                                                              # /kill passe par die() : le tag seraphin_mort
+                self.vivant = False
+                self.jouer("souffles_seraphin_mort")
             return None
         if ligne.startswith(self.ANODINS):
-            if ligne.startswith(("fill ", "setblock ")):
-                self.blocs.append(ligne)
             return None
         raise AssertionError(f"commande inconnue : {ligne}")
 
     def commencer(self):
-        self.vivante = True
-        self.invulnerable = True
-        self.pv = 80.0
-        self.jouer("souffles_bourrasque_debut")
+        self.jouer("souffles_aire_atteinte")
 
-    def tick(self, degats=0.0):
-        """Un tick : les joueurs frappent (sans effet si elle est invulnerable), puis le datapack."""
-        if self.vivante and not self.invulnerable:
-            self.pv -= degats
-            if self.pv <= 0:
-                self.vivante = False
-        self.jouer("souffles_bourrasque_tick")
+    def tick(self):
+        """Un tick du combat : les lignes de souffles_tick qui le font avancer."""
+        for ligne in lignes("souffles_tick"):
+            if ligne.endswith("run function atelier:souffles_siege_tick"):
+                self.cmd(ligne)
+
+    def abattre(self):
+        """Les joueurs l'ont acheve : le mod appelle le tag de sa mort."""
+        self.vivant = False
+        self.jouer("souffles_seraphin_mort")
 
 
 class TestLogiqueEtage3(unittest.TestCase):
@@ -426,16 +456,31 @@ class TestLogiqueEtage3(unittest.TestCase):
             debut = corps.index(sequence[0])
             self.assertEqual(corps[debut:debut + 4], sequence)
 
-    def test_entrer_dans_l_aire_pose_les_ancrages_et_fait_apparaitre_la_bourrasque_une_seule_fois(self):
+    def test_entrer_dans_l_aire_pose_les_ancrages_et_fait_venir_le_seraphin_une_seule_fois(self):
+        aire = INFOS["etage3"]["aire"]
         corps = lignes("souffles_aire_atteinte")
         self.assertIn("function atelier:souffles_mats_prets", corps)
-        invoque = next(l for l in corps if l.startswith("summon minecraft:breeze "))
-        for attendu in ("NoAI:1b", "Invulnerable:1b", 'Tags:["souffles_boss","souffles_mob"]', "Health:80.0f", "generic.max_health", "La Bourrasque"):
-            self.assertIn(attendu, invoque)
+        invocations = [l for l in corps if l.startswith("summon ")]
+        self.assertEqual(len(invocations), 1)
+        self.assertTrue(invocations[0].startswith(f"summon donjon:seraphin {texte(aire['apparition'])} "), invocations[0])
+        perche = ",".join(f"{v}d" for v in mondial(aire["perche"]))
+        ax, az, rayon, plafond = aire["arene"]
+        wx, wy, wz = mondial((ax, plafond, az))
+        for attendu in ('Tags:["souffles_seraphin","souffles_mob"]', "PersistenceRequired:1b", "NoGravity:1b", f"Perche:[{perche}]",
+                        f"Arene:[{wx}d,{wz}d,{rayon}.0d,{wy}.0d]"):
+            self.assertIn(attendu, invocations[0])
+        # un reste d'ancien combat part AVANT que le combat soit declare : sa mort ne compte pas comme une victoire
+        self.assertLess(corps.index("kill @e[type=donjon:seraphin,tag=souffles_seraphin]"), corps.index("scoreboard players set #boss souffles 1"))
+        self.assertLess(corps.index("scoreboard players set #boss souffles 1"), corps.index(invocations[0]))
+        self.assertIn("kill @e[type=donjon:plume]", corps)
         self.assertTrue(any(l.startswith("execute if score #aire souffles matches 0 if score #boss souffles matches 0 if entity @a[") for l in lignes("souffles_tick")))
-        for a in INFOS["etage3"]["aire"]["ancres_mats"]:
+        for a in aire["ancres_mats"]:
             self.assertIn(f"setblock {texte(a)} donjon:ancrage", lignes("souffles_mats_prets"))
             self.assertIn(f"setblock {texte(a)} minecraft:lightning_rod[facing=up,powered=false]", lignes("souffles_mats_repos"))
+
+    def test_il_ne_reste_rien_de_la_bourrasque(self):
+        self.assertEqual([n for n, t in F.items() if "bourrasque" in n or "Bourrasque" in t or "breeze,tag=souffles_boss" in t
+                          or "vent_aire" in t or "bassin_tourne" in t], [])
 
     def test_ni_herse_d_entree_ni_cinematique_a_l_arrivee(self):
         # demande de Luca (4/12) : la herse tombait devant lui sur le seuil et la cinematique revenait ; les deux sont retirees
@@ -456,9 +501,10 @@ class TestLogiqueEtage3(unittest.TestCase):
 
     def test_le_combat_continue_sur_un_mat_dans_le_bassin_ou_a_la_porte_et_s_arrete_quand_on_s_en_va(self):
         aire = INFOS["etage3"]["aire"]
-        recommence = next(l for l in lignes("souffles_tick") if l.endswith("function atelier:souffles_bourrasque_recommence"))
-        combat = next(l for l in lignes("souffles_tick") if l.endswith("function atelier:souffles_bourrasque_tick"))
-        self.assertEqual(re.findall(r"@a\[[^\]]*\]", recommence), re.findall(r"@a\[[^\]]*\]", combat))
+        tick = lignes("souffles_siege_tick")
+        la = next(l for l in tick if l.startswith("execute if entity @a[") and l.endswith("run scoreboard players set #absent souffles 0"))
+        partis = next(l for l in tick if l.startswith("execute unless entity @a[") and l.endswith("run scoreboard players add #absent souffles 1"))
+        self.assertEqual(re.findall(r"@a\[[^\]]*\]", la), re.findall(r"@a\[[^\]]*\]", partis))
         cx, cz = aire["centre"]
         bx0, bx1, bz0, bz1 = e3.BASSIN
         porte = aire["entree"][0][2]
@@ -469,16 +515,16 @@ class TestLogiqueEtage3(unittest.TestCase):
         for (mx, mz), ancre in zip(e3.MATS, aire["ancres_mats"]):
             reste[f"au-dessus du mat {mx} {mz}, grappin puis saut"] = (mx + 0.5, ancre[1] + 3, mz + 0.5)
         for ou, p in reste.items():
-            self.assertTrue(dans_la_zone(recommence, p), ou)
+            self.assertTrue(dans_la_zone(la, p), ou)
         for p in ((x, e3.PIEDS3, porte + 10.5), (-40.5, e3.PIEDS3, 0.5)):                   # loin sur le pont, au Sanctuaire
-            self.assertFalse(dans_la_zone(recommence, p), p)
+            self.assertFalse(dans_la_zone(la, p), p)
 
     def test_le_message_de_la_paravoile_s_efface_7_secondes_apres_la_prise(self):
-        # demande de Luca (4/12). La cinematique du coffre cache l'ecran : ses ticks ne comptent pas dans les 7 s.
+        # demande de Luca (4/12). Une cinematique cache l'ecran : ses ticks ne comptent pas dans les 7 s.
         regles = [l for l in lignes("souffles_tick") if "#obj " in l or "#parmsg " in l]
         message = f'actionbar {{"text":"{souffles_explications.ETAPES[15]}"'
         c = Combat()
-        c.score[("#etape", "souffles")] = 15
+        c.score[("#etape", "souffles")] = 15                                             # on vient d'entrer au Sanctuaire
         affiche, efface = [], []
         for t in range(1, 600):
             c.score[("#t", "cine")] = 1 if t <= 100 else 0
@@ -494,7 +540,7 @@ class TestLogiqueEtage3(unittest.TestCase):
         self.assertEqual(efface, [240])                                                 # 140 ticks plus tard, une seule fois
         self.assertLess(affiche[-1], 240)
         self.assertIn("scoreboard players set #parmsg souffles 0", lignes("souffles_reset"))
-        self.assertIn("scoreboard players set #parmsg souffles 0", lignes("souffles_paravoile_prise"))      # un second joueur le lit aussi
+        self.assertIn("scoreboard players set #parmsg souffles 0", lignes("souffles_sanctuaire_atteint"))
 
     def test_les_autres_objectifs_restent_affiches(self):
         regles = [l for l in lignes("souffles_tick") if "#obj " in l or "#parmsg " in l]
@@ -507,138 +553,96 @@ class TestLogiqueEtage3(unittest.TestCase):
         self.assertGreaterEqual(len([l for l in faits if souffles_explications.ETAPES[16] in l]), 14)
         self.assertNotIn('title @a[tag=!cine] actionbar {"text":""}', faits)
 
-    def test_les_phases_s_enchainent_rafales_puis_elle_boit_puis_les_rafales_sans_degats(self):
+    def test_sa_mort_ouvre_la_victoire_une_seule_fois_et_seulement_pendant_le_combat(self):
+        self.assertEqual(lignes("souffles_seraphin_mort")[0], "execute unless score #boss souffles matches 1 run return 0")
+        avant = Combat()
+        avant.abattre()                                                                  # un Seraphin tue hors du combat ne compte pas
+        self.assertEqual((avant.v("#boss"), avant.scene), (0, 0))
         c = Combat()
         c.commencer()
-        phases = []
-        for _ in range(1000):
-            c.tick()
-            phases.append(c.v("#phase"))
-        self.assertEqual(phases[:399], [1] * 399)
-        self.assertEqual(phases[399:519], [2] * 120)                                                    # 20 s de rafales, puis 6 s au bassin
-        self.assertEqual(phases[519:919], [1] * 400)
-        self.assertEqual(c.v("#boss"), 1)
-
-    def test_pendant_les_rafales_elle_est_intouchable_et_elle_tourne_a_9_blocs(self):
-        c = Combat()
-        c.commencer()
-        for _ in range(300):
-            c.tick(degats=50.0)                                                                         # on frappe de toutes ses forces : sans effet
-        self.assertEqual(c.pv, 80.0)
-        self.assertTrue(c.invulnerable)
-        cx, cz = INFOS["etage3"]["aire"]["centre"]
-        wx, wy, wz = mondial((cx + 0.5, e3.PIEDS3 + 4.5, cz + 0.5))
-        orbite = [p for p in c.tp if abs(p[1] - wy) < 1e-6]
-        self.assertGreaterEqual(len(orbite), 90)
-        for x, y, z in orbite:
-            self.assertAlmostEqual(math.hypot(x - wx, z - wz), 9.0, delta=0.02)
-        self.assertGreaterEqual(len({(round(x, 2), round(z, 2)) for x, _, z in orbite}), 70)          # un tour entier, par pas de 5 degres
-
-    def test_elle_boit_au_bassin_touchable_et_perdre_12_points_de_vie_dechire_le_manteau(self):
-        c = Combat()
-        c.commencer()
-        for _ in range(400):
-            c.tick()
-        self.assertEqual(c.v("#phase"), 2)
-        self.assertFalse(c.invulnerable)
-        bx0, bx1, bz0, bz1 = e3.BASSIN
-        self.assertTrue(any(abs(p[0] - (mondial(((bx0 + bx1 + 1) / 2, 0, 0))[0])) < 1.2 for p in c.tp[-3:]))
-        c.tick(degats=5.0)
-        self.assertEqual(c.v("#phase"), 2)                                                              # 5 points : pas assez
-        c.tick(degats=7.0)
-        self.assertEqual(c.v("#phase"), 3)                                                              # 12 en tout : a nu, tout de suite
-        self.assertTrue(c.invulnerable is False)
-
-    def test_a_nu_elle_remonte_au_dessus_d_un_mat_puis_change_de_mat_et_les_rafales_reprennent(self):
-        c = Combat()
-        c.commencer()
-        mats = []
-        for _ in range(4):
-            for _ in range(400):
-                c.tick()
-            c.tick(degats=12.0)                                                                         # elle boit : le manteau se dechire
-            self.assertEqual(c.v("#phase"), 3)
-            mats.append(c.tp[-1])
-            for _ in range(139):
-                c.tick()
-            self.assertEqual(c.v("#phase"), 3)
-            c.tick()
-            self.assertEqual(c.v("#phase"), 1)
-        attendus = [mondial((mx + 0.5, a[1] + 1.0, mz + 0.5)) for (mx, mz), a in zip(e3.MATS, INFOS["etage3"]["aire"]["ancres_mats"])]
-        for p, a in zip(mats, attendus):
-            self.assertEqual(tuple(round(v, 1) for v in p), tuple(round(v, 1) for v in a))               # les quatre mats, l'un apres l'autre
-
-    def test_sous_la_moitie_de_sa_vie_l_eau_du_bassin_tourne_pendant_qu_elle_boit(self):
-        c = Combat()
-        c.commencer()
-        c.pv = 41.0
-        for _ in range(400):
-            c.tick()
-        self.assertFalse(any("courant_pertuis[facing=east" in l for l in c.appels[-60:]))                # au-dessus de 40 : l'eau reste calme
-        c2 = Combat()
-        c2.commencer()
-        c2.pv = 39.0
-        for _ in range(400):
-            c2.tick()
-        self.assertTrue(any("courant_pertuis[facing=east" in l for l in c2.appels[-60:]))
-
-    def test_vaincue_le_vent_tombe_et_la_victoire_n_arrive_qu_une_fois(self):
-        c = Combat()
-        c.commencer()
+        self.assertTrue(c.vivant)
         c.tick()
-        c.vivante = False                                                                               # les joueurs l'ont achevee
+        c.abattre()
+        self.assertEqual((c.v("#boss"), c.scene), (2, 1))
+        c.abattre()
         c.tick()
-        self.assertEqual(c.v("#boss"), 2)
         self.assertEqual(c.scene, 1)
-        self.assertIn("function atelier:souffles_vent_aire_off", lignes("souffles_bourrasque_vaincue"))
-        c.tick()
-        c.tick()
-        self.assertEqual(c.scene, 1)                                                                    # plus de combat : la fonction ne reprend pas
 
     def test_les_cinematiques_de_la_victoire_levent_la_herse_de_sortie_et_posent_les_coffres(self):
-        scene = F["souffles_cine_bourrasque"]
+        scene = F["souffles_cine_seraphin"]
         self.assertIn("function atelier:souffles_herse_sortie_ouvre", scene)
         self.assertIn("function atelier:souffles_coffres_aire", scene)
         self.assertEqual(len([l for l in lignes("souffles_coffres_aire") if l.startswith("setblock ")]), 3)
+        mort = lignes("souffles_seraphin_mort")
+        for suite in ("herse_sortie_ouvre", "coffres_aire"):                               # une autre scene en cours : tout de suite
+            self.assertIn(f"execute unless score #libre cine matches 0 run function atelier:souffles_{suite}", mort)
 
-    def test_le_combat_ne_tourne_que_si_quelqu_un_est_la_et_sans_cinematique_et_recommence_si_tous_sont_partis(self):
-        tick = lignes("souffles_tick")
-        combat = next(l for l in tick if l.endswith("function atelier:souffles_bourrasque_tick"))
-        self.assertIn("if score #boss souffles matches 1 if score #t cine matches 0 if entity @a[", combat)
-        recommence = next(l for l in tick if l.endswith("function atelier:souffles_bourrasque_recommence"))
-        self.assertIn("if score #boss souffles matches 1 if score #t cine matches 0 unless entity @a[", recommence)
-        corps = lignes("souffles_bourrasque_recommence")
-        for attendu in ("scoreboard players set #boss souffles 0", "scoreboard players set #aire souffles 0", "kill @e[type=minecraft:breeze,tag=souffles_boss]",
-                        "function atelier:souffles_mats_repos"):
-            self.assertIn(attendu, corps)
+    def test_personne_pendant_10_s_le_combat_recommence_et_ce_n_est_pas_une_victoire(self):
+        self.assertIn("execute if score #boss souffles matches 1 if score #t cine matches 0 run function atelier:souffles_siege_tick",
+                      lignes("souffles_tick"))
+        c = Combat()
+        c.commencer()
+        c.present = False
+        for _ in range(150):
+            c.tick()
+        c.present = True
+        c.tick()                                                                         # il revient : le compte repart de zero
+        c.present = False
+        for _ in range(199):
+            c.tick()
+        self.assertEqual((c.v("#boss"), c.vivant), (1, True))
+        c.tick()
+        self.assertEqual((c.v("#boss"), c.v("#aire"), c.vivant, c.scene), (0, 0, False, 0))
+        self.assertIn("function atelier:souffles_mats_repos", lignes("souffles_siege_recommence"))
+        self.assertIn("kill @e[type=donjon:plume]", lignes("souffles_siege_recommence"))
 
-    def test_la_paravoile_est_dans_le_coffre_du_nid_des_la_victoire_avec_son_infobulle(self):
-        # vu en jeu le 3/12 : donnee a 2,5 blocs d'un coffre vide qu'on ouvre de bien plus loin, elle n'arrivait jamais
-        coffre = texte(INFOS["etage3"]["sanctuaire"]["coffre"])
+    def test_la_remise_a_zero_retire_le_seraphin_sans_compter_une_victoire(self):
+        r = lignes("souffles_reset")
+        self.assertLess(r.index("scoreboard players set #boss souffles 0"), r.index("kill @e[type=donjon:seraphin,tag=souffles_seraphin]"))
+        for attendu in ("kill @e[type=donjon:plume]", "function atelier:souffles_mats_repos", "tag @a remove souffles_paravoile",
+                        "scoreboard players set #absent souffles 0"):
+            self.assertIn(attendu, r)
+
+    def test_la_paravoile_attend_dans_le_coffre_de_l_entree_des_le_depart_avec_son_infobulle(self):
+        # le Seraphin ne se touche qu'en plongeant : la voile se prend avant le combat. Un objet promis par un coffre est DANS le coffre.
+        aire = INFOS["etage3"]["aire"]
+        c = aire["coffre_voile"]
+        self.assertEqual(nom(c), "minecraft:chest")
+        self.assertTrue(vide((c[0], c[1] + 1, c[2])))
+        self.assertFalse(vide((c[0], c[1] - 1, c[2])))
+        px, py, pz, _ = INFOS["plateformes"]["aire"]["perche"]
+        self.assertLessEqual(math.dist((px, pz), (c[0] + 0.5, c[2] + 0.5)), 4)
+        regle = next(l for l in lignes("souffles_tick") if l.endswith("function atelier:souffles_aire_atteinte"))
+        self.assertFalse(dans_la_zone(regle, (px, py, pz)))
+        for dx, dz in ((1, 0), (0, 1), (1, 1), (0, 0)):                                    # on l'ouvre sans reveiller le Seraphin
+            self.assertFalse(dans_la_zone(regle, (c[0] + 0.5 + dx, e3.PIEDS3, c[2] + 0.5 + dz)), (dx, dz))
+        coffre = texte(c)
         pose = lignes("souffles_paravoile_coffre")
         objet = next(l for l in pose if l.startswith(f"item replace block {coffre} container.13 with donjon:paravoile["))
         self.assertIn("minecraft:lore", objet)
         self.assertIn("Plane au-dessus du vide", objet)
         self.assertIn("grappin en main", objet)                     # au dos, la voile reste ouverte quand on prend le grappin (Voliere)
         self.assertIn("scoreboard players set #rempli souffles 1", pose)
-        self.assertIn(f"execute if score #boss souffles matches 2 if score #rempli souffles matches 0 if block {coffre} minecraft:chest "
+        self.assertIn(f"execute if score #rempli souffles matches 0 if block {coffre} minecraft:chest "
                       "run function atelier:souffles_paravoile_coffre", lignes("souffles_tick"))
         remise = lignes("souffles_reset")
         self.assertIn(f"data remove block {coffre} Items", remise)
         for compteur in ("rempli", "vide"):
             self.assertIn(f"scoreboard players set #{compteur} souffles 0", remise)
+        nid = texte(INFOS["etage3"]["sanctuaire"]["coffre"])
+        self.assertEqual([n for n, t in F.items() if f"item replace block {nid} " in t], [])
 
-    def test_la_prendre_compte_une_fois_par_joueur_avec_la_cinematique_la_premiere_fois(self):
+    def test_la_prendre_compte_une_fois_par_joueur_sans_cinematique_ni_saut_d_objectif(self):
         prise = lignes("souffles_paravoile_prise")
         self.assertIn("tag @s add souffles_paravoile", prise)
-        self.assertIn("execute if score #parav souffles matches 0 run function atelier:souffles_paravoile_premiere", prise)
-        tick = next(l for l in lignes("souffles_tick") if l.endswith("function atelier:souffles_paravoile_prise"))
-        self.assertEqual(tick, 'execute if score #boss souffles matches 2 as @a[tag=!souffles_paravoile,gamemode=!spectator,'
-                               'nbt={Inventory:[{id:"donjon:paravoile"}]}] at @s run function atelier:souffles_paravoile_prise')
-        self.assertIn("tag @a remove souffles_paravoile", lignes("souffles_reset"))
+        self.assertIn("scoreboard players set #parav souffles 1", prise)
+        self.assertEqual([l for l in prise if "#etape" in l or "cine" in l], [])          # l'objectif reste le combat ; pas de camera
+        self.assertNotIn("souffles_cine_paravoile", F)
+        self.assertIn('execute as @a[tag=!souffles_paravoile,gamemode=!spectator,nbt={Inventory:[{id:"donjon:paravoile"}]}] at @s '
+                      "run function atelier:souffles_paravoile_prise", lignes("souffles_tick"))
 
     def test_un_autre_joueur_sans_paravoile_trouve_le_coffre_regarni(self):
-        coffre = texte(INFOS["etage3"]["sanctuaire"]["coffre"])
+        coffre = texte(INFOS["etage3"]["aire"]["coffre_voile"])
         plein = f'data block {coffre} Items[{{id:"donjon:paravoile"}}]'
         tick = lignes("souffles_tick")
         self.assertIn(f"execute if {plein} run scoreboard players set #vide souffles 0", tick)
@@ -670,9 +674,12 @@ class TestLogiqueEtage3(unittest.TestCase):
     def test_les_objectifs_de_l_etage_3(self):
         textes = re.findall(r'title @a\[tag=!cine\] actionbar \{"text":"([^"]+)"', F["souffles_objectif"])
         self.assertEqual(textes[11:], list(souffles_explications.ETAPES[11:]))
-        for corps, etape in ((lignes("souffles_porte_nid"), 11), (lignes("souffles_aire_atteinte"), 12), (lignes("souffles_bourrasque_vaincue"), 13),
-                             (lignes("souffles_sanctuaire_atteint"), 14), (lignes("souffles_paravoile_prise"), 15), (lignes("souffles_envol_atteint"), 16)):
+        for corps, etape in ((lignes("souffles_porte_nid"), 11), (lignes("souffles_aire_atteinte"), 12), (lignes("souffles_seraphin_mort"), 13),
+                             (lignes("souffles_sanctuaire_atteint"), 15), (lignes("souffles_envol_atteint"), 16)):
             self.assertTrue(any(f"scoreboard players set #etape souffles {etape}" in l for l in corps), etape)
+        self.assertIn("Séraphin", souffles_explications.ETAPES[12])
+        self.assertIn("coffre", souffles_explications.ETAPES[12])                          # ou prendre la voile
+        self.assertNotIn("coffre", souffles_explications.ETAPES[13] + souffles_explications.ETAPES[15])    # le coffre du Nid est vide
 
 
 MOD = Path(__file__).resolve().parent.parent / "donjon/arene/src/main/resources"

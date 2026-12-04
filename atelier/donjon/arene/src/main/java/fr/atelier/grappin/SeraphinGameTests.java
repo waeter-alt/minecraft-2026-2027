@@ -11,6 +11,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.DoubleTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
@@ -173,6 +174,42 @@ public final class SeraphinGameTests {
             double ecart = boss.position().distanceTo(boss.perche());
             aide.assertTrue(ecart < 1.5, "arrete a " + ecart + " blocs de sa perche");
             boss.discard();
+        });
+    }
+
+    /** L'Aire de la Tour : sa cible au bord, il tournerait jusqu'a 26 blocs du centre ; son arene (relue avec ses donnees) le garde dedans. */
+    @GameTest(template = "vide", batch = "siege_arene", timeoutTicks = 900)
+    public static void sonAreneLeGardeDedansMemeAvecUneCibleAuBord(GameTestHelper aide) {
+        Seraphin boss = auCombat(aide, PERCHE.add(10, -1, 0));
+        Player joueur = (Player) boss.getTarget();
+        Vec3 centre = aide.absoluteVec(CIBLE);
+        double plafond = centre.y + 17;
+        ListTag arene = new ListTag();
+        for (double v : new double[] {centre.x, centre.z, 14, plafond}) {
+            arene.add(DoubleTag.valueOf(v));
+        }
+        CompoundTag donnees = new CompoundTag();
+        boss.saveWithoutId(donnees);
+        donnees.put("Arene", arene);
+        boss.load(donnees);
+        CompoundTag relues = new CompoundTag();
+        boss.saveWithoutId(relues);
+        aide.assertTrue(relues.getList("Arene", Tag.TAG_DOUBLE).size() == 4, "l'arene n'est pas sauvegardee");
+        boss.setTarget(joueur);
+        boss.getRandom().setSeed(1L);
+        joueur.setPos(centre.x + 14, centre.y, centre.z);
+        double[] loin = {0}, haut = {0};
+        aide.onEachTick(() -> {
+            double d = Math.hypot(boss.getX() - centre.x, boss.getZ() - centre.z);
+            loin[0] = Math.max(loin[0], d);
+            haut[0] = Math.max(haut[0], boss.getY() - centre.y);
+            aide.assertTrue(d <= 14.1, "sorti de son arene : " + d);
+            aide.assertTrue(boss.getY() <= plafond + 0.1, "au-dessus de son plafond : " + (boss.getY() - centre.y));
+            if (aide.getTick() >= 800) {
+                LOG.info("[essai] arene : au plus loin {} blocs du centre, au plus haut {}", loin[0], haut[0]);
+                boss.discard();
+                aide.succeed();
+            }
         });
     }
 

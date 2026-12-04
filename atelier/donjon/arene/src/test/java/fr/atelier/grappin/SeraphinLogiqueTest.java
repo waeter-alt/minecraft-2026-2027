@@ -55,6 +55,15 @@ class SeraphinLogiqueTest {
     }
 
     @Test
+    void sonAreneRameneToutPointDansLeCylindreSousLePlafond() {
+        // centre (-15.5, 44.5), rayon 10, plafond 84
+        assertArrayEquals(new double[] {-13.5, 70, 44.5}, SeraphinLogique.dansLArene(-13.5, 70, 44.5, -15.5, 44.5, 10, 84), 1e-9);
+        assertArrayEquals(new double[] {-9.5, 70, 52.5}, SeraphinLogique.dansLArene(14.5, 70, 84.5, -15.5, 44.5, 10, 84), 1e-9);   // 30 et 40 : ramene a 10
+        assertArrayEquals(new double[] {-15.5, 84, 44.5}, SeraphinLogique.dansLArene(-15.5, 99, 44.5, -15.5, 44.5, 10, 84), 1e-9);  // au centre exact
+        assertArrayEquals(new double[] {-15.5, 20, 34.5}, SeraphinLogique.dansLArene(-15.5, 20, -100, -15.5, 44.5, 10, 84), 1e-9);  // pas de plancher
+    }
+
+    @Test
     void eventailSymetrique() {
         assertArrayEquals(new double[] {0}, SeraphinLogique.anglesEventail(1, 60), 1e-9);
         assertEquals(0, SeraphinLogique.anglesEventail(0, 60).length);

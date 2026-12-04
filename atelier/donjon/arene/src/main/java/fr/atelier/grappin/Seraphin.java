@@ -33,6 +33,7 @@ public class Seraphin extends Monster {
 
     private boolean aPortee = false;                  // vrai apres le tir : il descend a hauteur des joueurs pour qu'on le frappe a l'epee (pas sauvegarde)
     private Vec3 perche;                              // le Siege : ou il monte quand son oeil s'ouvre ; null = il se bat comme d'origine
+    private double[] arene;                           // {x du centre, z du centre, rayon, plafond} : il n'en sort pas ; null = pas de limite
     private boolean frappe = false;                   // un plongeon vient de le toucher : Combat le lit et reprend son rythme
 
     private final ServerBossEvent barre = new ServerBossEvent(Component.translatable("entity.donjon.seraphin"),
@@ -102,6 +103,9 @@ public class Seraphin extends Monster {
         if (perche != null) {
             donnees.put("Perche", this.newDoubleList(perche.x, perche.y, perche.z));
         }
+        if (arene != null) {
+            donnees.put("Arene", this.newDoubleList(arene));
+        }
     }
 
     @Override
@@ -110,6 +114,19 @@ public class Seraphin extends Monster {
         this.setNoGravity(true);       // /summon relit NoGravity dans les donnees (faux s'il manque) : sans cela il tombe
         ListTag liste = donnees.getList("Perche", Tag.TAG_DOUBLE);
         this.perche = liste.size() == 3 ? new Vec3(liste.getDouble(0), liste.getDouble(1), liste.getDouble(2)) : null;
+        ListTag a = donnees.getList("Arene", Tag.TAG_DOUBLE);
+        this.arene = a.size() == 4 ? new double[] {a.getDouble(0), a.getDouble(1), a.getDouble(2), a.getDouble(3)} : null;
+    }
+
+    /** Ramene son prochain pas dans l'arene, quel que soit le deplacement choisi ; deja dehors, il revient a sa vitesse de vol. */
+    private void resterDansLArene() {
+        Vec3 ici = position(), suivant = ici.add(getDeltaMovement());
+        double[] b = SeraphinLogique.dansLArene(suivant.x, suivant.y, suivant.z, arene[0], arene[1], arene[2], arene[3]);
+        if (b[0] != suivant.x || b[1] != suivant.y || b[2] != suivant.z) {
+            Vec3 v = new Vec3(b[0] - ici.x, b[1] - ici.y, b[2] - ici.z);
+            double max = getAttributeValue(Attributes.FLYING_SPEED) * 1.3;
+            setDeltaMovement(v.length() > max ? v.normalize().scale(max) : v);
+        }
     }
 
     /** Vrai des que la phase 2 a commence (donnee synchronisee : le rendu s'en sert pour changer d'aspect). */
@@ -192,6 +209,9 @@ public class Seraphin extends Monster {
     @Override
     protected void customServerAiStep() {
         super.customServerAiStep();
+        if (arene != null) {                                 // apres les deplacements choisis par ses goals, avant qu'il bouge
+            resterDansLArene();
+        }
         if (this.tickCount % 40 == 0 && this.getTarget() != null) {           // avec plusieurs joueurs : il passe sur un joueur nettement plus proche que sa cible
             Player proche = this.level().getNearestPlayer(this.getX(), this.getY(), this.getZ(), 64.0, e -> e instanceof Player p && p.isAlive() && !p.isCreative() && !p.isSpectator());
             if (proche != null && proche != this.getTarget() && proche.distanceToSqr(this) < this.getTarget().distanceToSqr(this) * 0.64) {

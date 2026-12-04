@@ -287,7 +287,7 @@ class TestObjectifEtKit(unittest.TestCase):
             self.assertTrue(any(l.startswith("give @s ") and l.endswith(objet) for l in kit), objet)
         for n, texte in F.items():
             for ligne in texte.splitlines():
-                self.assertFalse(re.search(r"\bgive \S+ donjon:paravoile", ligne), n)      # jamais donnee : on la prend dans le coffre du Nid
+                self.assertFalse(re.search(r"\bgive \S+ donjon:paravoile", ligne), n)      # jamais donnee : on la prend dans le coffre de l'Aire
                 if "with donjon:paravoile" in ligne:
                     self.assertEqual(n, "souffles_paravoile_coffre")
 
@@ -305,9 +305,9 @@ class TestObjectifEtKit(unittest.TestCase):
 
 
 class TestCinematiques(unittest.TestCase):
-    SCENES = ("parvis", "puits", "soufflets", "escalier", "galerie", "rotors", "citerne", "carillon", "bourrasque", "paravoile", "envol")
+    SCENES = ("parvis", "puits", "soufflets", "escalier", "galerie", "rotors", "citerne", "carillon", "seraphin", "envol")
 
-    def test_les_onze_scenes_existent(self):
+    def test_les_dix_scenes_existent(self):
         for s in self.SCENES:
             self.assertIn(f"souffles_cine_debut_{s}", F)
             self.assertIn(f"souffles_cine_{s}", F)

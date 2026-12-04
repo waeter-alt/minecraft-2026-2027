@@ -18,10 +18,10 @@ ETAPES = (
     "Remonte la Citerne Haute : la suite est au bout de l'eau",                                         # 8
     "Cinq fanions sont mous : fais-les tous flotter pour obtenir la clé du Nid",                        # 9
     "Tu tiens la clé du Nid : une porte scellée du Carillon l'attend",                                  # 10
-    "La porte du Nid est ouverte : monte, la Bourrasque garde ce qui se cache plus haut",               # 11
-    "La Bourrasque garde le Nid : vaincs-la pour que la herse du Sanctuaire se lève",                   # 12
-    "La herse est levée : entre au Sanctuaire, un coffre y attend",                                     # 13
-    "Ouvre le coffre du Nid : il contient de quoi franchir le vide",                                    # 14
+    "La porte du Nid est ouverte : monte, quelque chose garde ce qui se cache plus haut",              # 11
+    "Le Séraphin garde le Nid : le coffre de l'entrée contient de quoi l'atteindre",                   # 12
+    "La herse est levée : entre au Sanctuaire, il mène plus loin",                                      # 13
+    "Entre au Sanctuaire du Nid : sa grande fenêtre ouvre sur le vide",                                 # 14
     "Tu as la paravoile : lance-toi par la grande fenêtre, une plateforme éclairée t'attend",           # 15
     "Un ruban d'air s'est levé : le couloir de la salle des Deux Souffles se franchit en vol",          # 16
     "La porte de cuivre est ouverte : plus loin, le sol manque, il faudra voler",                       # 17
@@ -30,8 +30,8 @@ ETAPES = (
     "Deux lampes sont allumées : la dernière attend, ailleurs dans la Tour",                            # 20
     "Les trois lampes brillent : la Porte des Trois Pennes s'ouvre, sur le perron",                    # 21
     "La porte est ouverte : monte vers la Couronne",                                                    # 22
-    "La Couronne : le Séraphin retient le vent, abats-le",                                              # 23
-    "Le Séraphin est tombé : le Grand Saut t'attend au bord de la Couronne",                            # 24
+    "La Couronne : avance, le sommet de la Tour est à toi",                                             # 23
+    "Le sommet se tait : le Grand Saut t'attend au bord de la Couronne",                                # 24
     "La Tour des Souffles est délivrée : le vent y chante de nouveau",                                  # 25
 )
 
@@ -60,10 +60,10 @@ LIEUX = {
     "citerne": ("La Citerne Haute", "Un courant qui repousse, une corniche trop haute"),
     "carillon": ("Le Carillon", "Cinq fanions, quatre piliers"),
     "cle_nid": ("La clé du Nid", "Elle ouvre la porte scellée du Carillon"),
-    "porte_nid": ("La porte du Nid s'ouvre", "Une galerie monte vers l'Aire de la Bourrasque"),
-    "aire": ("L'Aire de la Bourrasque", "La Bourrasque se lève"),
-    "bourrasque_vaincue": ("La Bourrasque est vaincue", "Le vent tombe, la herse du Sanctuaire se lève"),
-    "sanctuaire": ("Le Sanctuaire du Nid", "Le calme après le vent"),
+    "porte_nid": ("La porte du Nid s'ouvre", "Une galerie monte vers l'Aire du Séraphin"),
+    "aire": ("L'Aire du Séraphin", "Son œil ne craint que les coups venus du ciel"),
+    "seraphin_vaincu": ("Le Séraphin est tombé", "La herse du Sanctuaire se lève"),
+    "sanctuaire": ("Le Sanctuaire du Nid", "Le calme après le combat"),
     "paravoile": ("La Paravoile", "Porte-la au dos (case Back), saute, puis Espace en l'air"),
     "envol": ("Le Grand Souffle s'éveille", "Les quatre courants du mât se lèvent"),
     "droite": ("Le second couloir", "Un ruban d'air s'est levé au milieu du vide"),
@@ -84,8 +84,7 @@ LIEUX = {
     "tour": ("Le Paratonnerre", "L'orage gronde, une penne luit"),
     "penne_orage": ("La penne d'orage", "Quelque part, une lampe s'allume"),
     "porte_pennes": ("La Porte des Trois Pennes s'ouvre", "Un escalier monte vers le ciel"),
-    "couronne": ("La Couronne", "Le Séraphin retient le vent"),
-    "seraphin_vaincu": ("Le Séraphin est tombé", "Au bord, le garde-corps s'ouvre : le Grand Saut"),
+    "couronne": ("La Couronne", "Le sommet se tait : au bord, le Grand Saut"),
     "lac": ("Le Grand Saut", "Une cloche attend sur la rive"),
     "delivree": ("La Tour des Souffles est délivrée", "Le vent y chante de nouveau"),
 }

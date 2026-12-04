@@ -81,7 +81,6 @@ def construire():
     if retouches:
         parts["souffles_retouches"] = retouches
     fusion = tout(parts)                                       # les garde-corps se joignent d'une structure a l'autre
-    infos["clics_roues"] = [(p, dict(b[1])["facing"]) for p, b in sorted(fusion.items()) if b[0] == "donjon:roue_aubes"]
     puits.raccorder(fusion)
     for part in parts.values():
         for p in part:

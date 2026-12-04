@@ -501,6 +501,22 @@ Choix de Luca (4/12) : le Séraphin n'est plus le boss final de la Tour ; le bos
 - **Le Grand Saut reste la sortie** tant que le boss final n'existe pas.
 - **Pas essayé en jeu** : un plongeon demande un vrai joueur.
 
+## Le Séraphin prend l'Aire (4/12)
+
+Choix de Luca (4/12, « Oui, remplace-la ») : le Séraphin tient la place de la Bourrasque dans l'Aire de l'étage 3. La Bourrasque est
+retirée (vent, bassin, phases) ; le sommet reste vide jusqu'au boss final.
+
+- **La paravoile est à l'entrée de l'Aire** (coffre à droite en arrivant) : le Séraphin ne se touche qu'en plongeant. Le coffre du nid, au
+  Sanctuaire, reste en place mais vide (contenu à décider par Luca).
+- **Les mâts passent de 10 à 12** : mêmes hauteurs relatives qu'à la Couronne, le plongeon passe depuis les quatre.
+- **Une limite dans le mod** (`donjon` 4.17.0) : son vol se règle sur le joueur et sortait de l'Aire (la ceinture, le couloir, et la roche
+  de la Couronne qui surplombe le sud-est à partir de y 88). Invoqué avec `Arene:[cx, cz, rayon, plafond]`, il reste dans ce cylindre
+  (rayon 13, 17 au-dessus du sol). Sans `Arene`, rien ne change.
+- **Après la victoire** : herse de sortie, trois coffres, Sanctuaire. La Couronne ouvre directement le Grand Saut.
+- **Rubans** : l'aile A demande maintenant le Séraphin vaincu (elle ne dépendait que de la paravoile). La Fosse de l'aile B reste
+  faisable avant lui avec la paravoile et la Cape, en redescendant par la corniche des soufflets : non fermé.
+- **Pas essayé en jeu** : le combat dans l'Aire.
+
 ## Pour l'agent qui construit
 
 `atelier/scripts/donjon_souffles.py` et `souffles_*.py`, `verif_souffles.py`, tests `atelier/tests/test_souffles.py`, sources

@@ -23,6 +23,13 @@ public final class SeraphinLogique {
         return coupDeJoueur && enLAir && oeilOuvert ? vieMax / (2 * parPhase) + 0.001F : 0;
     }
 
+    /** Le point {x, y, z} le plus proche dans son arene : un cylindre de centre (cx, cz) et de rayon `rayon`, ferme en haut par `plafond`. */
+    public static double[] dansLArene(double x, double y, double z, double cx, double cz, double rayon, double plafond) {
+        double dx = x - cx, dz = z - cz, d = Math.hypot(dx, dz);
+        double f = d > rayon ? rayon / d : 1;
+        return new double[] {f == 1 ? x : cx + dx * f, Math.min(y, plafond), f == 1 ? z : cz + dz * f};
+    }
+
     public static int nombreRayons(int phase) {
         return phase >= 2 ? 2 : 1;
     }

@@ -1,7 +1,7 @@
 # [claude-build]
 """
 souffles_logique_aile_a.py - les fonctions de datapack de l'aile A de la Tour des Souffles (version 5) : le ruban d'air du couloir de la salle
-des Deux Souffles (il se leve des qu'une paravoile existe), la porte de cuivre qui s'ouvre pour de bon quand on se tient sur la rive d'en
+des Deux Souffles (il se leve quand une paravoile existe et que le Seraphin est tombe), la porte de cuivre qui s'ouvre pour de bon quand on se tient sur la rive d'en
 face, la Salle des Travers (un fantome, deux courants de travers dont le second se retourne au levier-girouette), le Perchoir (la penne
 d'azur sur son piedestal) et la lampe d'azur du perron de l'etage 4, que la penne allume pendant une cinematique. Aucun texte qui donne une
 solution, rien dans le chat.
@@ -50,7 +50,7 @@ def construire(infos, txt, pos):
     d = a["couloir"]["courant"]
     manche = lambda force: f"setblock {txt(d['temoin'])} donjon:manche_a_air[facing={d['temoin_face']},force={force}]"        # noqa: E731
     f["souffles_droite_on"] = _fichier(
-        "La premiere paravoile existe : le ruban d'air se leve au milieu du vide du second couloir de la salle des Deux Souffles.",
+        "Le Seraphin est tombe : le ruban d'air se leve au milieu du vide du second couloir de la salle des Deux Souffles.",
         remplir(d["boite"], "donjon:courant_air[facing=up,force=2]", "minecraft:air"), manche(2), "scoreboard players set #droite souffles 1",
         f"playsound minecraft:block.beacon.activate master @a {txt(d['temoin'])} 3 1.2")
     f["souffles_droite_off"] = _fichier(
@@ -59,7 +59,9 @@ def construire(infos, txt, pos):
     f["souffles_droite_atteint"] = _fichier(
         "La premiere fois qu'on entre dans le second couloir une fois le ruban leve : ce qui a change.", "scoreboard players set #droite souffles 2",
         "function atelier:souffles_expl_droite")
-    tick.append("execute if score #droite souffles matches 0 if score #parav souffles matches 1.. run function atelier:souffles_droite_on")
+    # la paravoile se prend avant le Seraphin (4/12) : sans cette seconde condition, l'aile A s'ouvrirait avant le combat
+    tick.append("execute if score #droite souffles matches 0 if score #parav souffles matches 1.. if score #boss souffles matches 2 "
+                "run function atelier:souffles_droite_on")
     tick.append(f"execute if score #droite souffles matches 1 if {entre(a['couloir']['zone'])} run function atelier:souffles_droite_atteint")
     reset.append("function atelier:souffles_droite_off")
     # -------------------------------------------------------------------------------------------- la porte de cuivre

@@ -68,7 +68,8 @@ class TestLieux(unittest.TestCase):
             "souffles_galerie_atteinte": "galerie", "souffles_salle5_atteinte": "salle5", "souffles_chambre_atteinte": "chambre",
             "souffles_rotors_reussi": "cle_etain", "souffles_porte_etain": "porte_etain", "souffles_citerne_atteinte": "citerne",
             "souffles_carillon_atteint": "carillon", "souffles_carillon_reussi": "cle_nid", "souffles_porte_nid": "porte_nid",
-            "souffles_aire_atteinte": "aire", "souffles_bourrasque_vaincue": "bourrasque_vaincue", "souffles_sanctuaire_atteint": "sanctuaire",
+            "souffles_aire_atteinte": "aire", "souffles_seraphin_mort": "seraphin_vaincu", "souffles_sanctuaire_atteint": "sanctuaire",
+            "souffles_couronne_atteinte": "couronne",
             "souffles_paravoile_prise": "paravoile", "souffles_envol_atteint": "envol",
         }
         for fonction, cle in appels.items():

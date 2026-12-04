@@ -21,7 +21,7 @@ import souffles_explications as ex  # noqa: E402
 import souffles_vol as sv  # noqa: E402
 import verif_souffles as verif  # noqa: E402
 from suspendu_outils import AIR  # noqa: E402
-from test_souffles import BLOCS, INFOS, PARTS, images, lignes, nom  # noqa: E402
+from test_souffles import BLOCS, F, INFOS, PARTS, images, lignes, nom  # noqa: E402
 
 VIDES = ("minecraft:air", "minecraft:light")
 CX, CZ = 0, 58                                              # le centre de la Couronne
@@ -278,66 +278,31 @@ class TestPorteDesPennes(unittest.TestCase):
             self.assertIn(f"setblock {monde(p)} {BLOCS[p][0]}", lignes("souffles_reset"))
 
 
-class TestPlongeon(unittest.TestCase):
-    """Le Siege (version 6b) : le Seraphin se tient a sa perche au-dessus du bassin ; un joueur parti d'un mat doit pouvoir le frapper."""
+class TestLeSommet(unittest.TestCase):
+    """Le Seraphin se bat desormais dans l'Aire (decision de Luca, 4/12) : la Couronne attend le boss final, le Grand Saut s'ouvre a l'arrivee."""
 
-    @staticmethod
-    def a_portee(pieds):
-        """De ses yeux a la boite du Seraphin (3 x 3 x 3 posee sur la perche) : 3 blocs, l'allonge a l'epee."""
-        x, y, z = sc.PERCHE
-        oeil = (pieds[0], pieds[1] + 1.62, pieds[2])
-        proche = [min(max(oeil[0], x - 1.5), x + 1.5), min(max(oeil[1], y), y + 3), min(max(oeil[2], z - 1.5), z + 1.5)]
-        return math.dist(oeil, proche) <= 3.0
-
-    def ticks_a_portee(self, depart):
-        monde = sv.Monde(BLOCS, courants=[])
-        x, _, z = sc.PERCHE
-        lacet = sv.lacet_vers(depart, (x, z))
-        _, trace = sv.vol(monde, depart, (0.0, 0.0, 0.0), lambda t, p, monte: (lacet, 0.0, 1))
-        return sum(self.a_portee(p) for _, p, _ in trace)
-
-    def test_en_sautant_du_haut_d_un_mat_la_paravoile_l_atteint(self):
-        for x, z in sc.MATS:                                # debout sur l'ancrage, au sommet du saut
-            self.assertGreaterEqual(self.ticks_a_portee((x + 0.5, sc.Y_ANCRE + 2.2, z + 0.5)), 16, (x, z))
-
-    def test_lache_a_cote_de_l_ancrage_apres_le_grappin_aussi(self):
-        for x, z in sc.MATS:                                # pendu a un bloc de l'ancrage, vers le centre
-            depart = (x + 0.5 - math.copysign(1, x), sc.Y_ANCRE - 0.5, z + 0.5 - math.copysign(1, z - CZ))
-            self.assertGreaterEqual(self.ticks_a_portee(depart), 12, (x, z))
-
-    def test_du_sol_meme_en_sautant_il_est_hors_d_atteinte(self):
-        self.assertGreater(sc.PERCHE[1] - (sc.Y1 + 1 + 1.25 + 1.62), 3.0)
-
-    def test_il_est_au_dessus_du_bassin(self):
-        self.assertEqual((sc.PERCHE[0], sc.PERCHE[2]), (CX + 0.5, CZ + 0.5))
-        self.assertEqual(INFOS["couronne"]["perche"], sc.PERCHE)
-
-
-class TestCombat(unittest.TestCase):
-    def test_la_premiere_entree_fait_venir_le_seraphin_une_seule_fois(self):
+    def test_y_entrer_ouvre_le_grand_saut_une_seule_fois_sans_boss(self):
         tick = [l for l in lignes("souffles_tick") if l.endswith("run function atelier:souffles_couronne_atteinte")]
         self.assertEqual(len(tick), 1)
         self.assertTrue(tick[0].startswith("execute if score #couronne souffles matches 0 if entity @a["), tick)
         self.assertIn("gamemode=!spectator", tick[0])
         f = lignes("souffles_couronne_atteinte")
-        invocations = [l for l in f if l.startswith("summon donjon:seraphin ")]
-        self.assertEqual(len(invocations), 1)
-        self.assertIn(f"summon donjon:seraphin {monde(sc.APPARITION)} ", invocations[0])
-        self.assertIn('Tags:["souffles_seraphin","souffles_mob"]', invocations[0])
-        self.assertIn("NoGravity:1b", invocations[0])       # /summon relit ce drapeau : sans lui il tombe au sol (vu au serveur)
-        self.assertIn("Perche:[0.5d,301.0d,58.5d]", invocations[0])     # le Siege : ou il monte, en coordonnees du monde
-        self.assertIn("execute if score #etape souffles matches ..22 run scoreboard players set #etape souffles 23", f)
-        # un reste d'ancien combat part AVANT que le combat soit declare : sa mort ne compte pas comme une victoire
-        self.assertLess(indice("souffles_couronne_atteinte", "kill @e[type=donjon:seraphin"),
-                        indice("souffles_couronne_atteinte", "scoreboard players set #couronne souffles 1"))
-        self.assertLess(indice("souffles_couronne_atteinte", "scoreboard players set #couronne souffles 1"),
-                        indice("souffles_couronne_atteinte", "summon donjon:seraphin"))
+        for attendu in ("scoreboard players set #couronne souffles 2", "execute if score #etape souffles matches ..23 run scoreboard players set #etape souffles 24",
+                        "function atelier:souffles_expl_couronne", "function atelier:souffles_saut_ouvre"):
+            self.assertIn(attendu, f)
+        self.assertTrue(any(l.startswith("spawnpoint @a ") for l in f))
+        for p in sc.BORD_EST:
+            self.assertIn(f"setblock {monde(p)} minecraft:air", lignes("souffles_saut_ouvre"))
+        self.assertTrue(any(l.startswith("execute if score #couronne souffles matches 2 if score #t cine matches 0 if block ")
+                            and l.endswith("run function atelier:souffles_saut_ouvre") for l in lignes("souffles_tick")))
 
-    def test_sa_mort_ne_compte_que_pendant_le_combat(self):
-        f = lignes("souffles_seraphin_mort")
-        self.assertEqual(f[0], "execute unless score #couronne souffles matches 1 run return 0")
-        self.assertIn("scoreboard players set #couronne souffles 2", f)
-        self.assertIn("execute if score #etape souffles matches ..23 run scoreboard players set #etape souffles 24", f)
+    def test_rien_du_combat_ni_des_six_coffres_n_y_reste(self):
+        for nom_ in ("souffles_couronne_tick", "souffles_couronne_recommence", "souffles_coffres_couronne", "souffles_cine_couronne"):
+            self.assertNotIn(nom_, F)
+        summons = [n for n, t in F.items() if "summon donjon:seraphin " in t]
+        self.assertEqual(summons, ["souffles_aire_atteinte"])
+        for p in sc.COFFRES:
+            self.assertEqual([n for n, t in F.items() if f"setblock {monde(p)} minecraft:chest" in t], [])
 
     def test_le_monde_declare_le_tag_que_le_mod_appelle_a_sa_mort(self):
         with tempfile.TemporaryDirectory() as dossier:
@@ -351,50 +316,14 @@ class TestCombat(unittest.TestCase):
                 ds.ecrire(save, PARTS, INFOS, exports)
             self.assertEqual(json.loads(chemin.read_text(encoding="utf-8"))["values"], ["autre:fonction", "atelier:souffles_seraphin_mort"])
 
-    def test_personne_pendant_dix_secondes_et_le_combat_recommence(self):
-        self.assertIn("execute if score #couronne souffles matches 1 if score #t cine matches 0 run function atelier:souffles_couronne_tick",
-                      lignes("souffles_tick"))
-        t = lignes("souffles_couronne_tick")
-        self.assertTrue(any(l.startswith("execute if entity @a[") and l.endswith("run scoreboard players set #absent souffles 0") for l in t), t)
-        self.assertTrue(any(l.startswith("execute unless entity @a[") and l.endswith("run scoreboard players add #absent souffles 1") for l in t), t)
-        self.assertIn("execute if score #absent souffles matches 200.. run function atelier:souffles_couronne_recommence", t)
-        self.assertLess(indice("souffles_couronne_recommence", "scoreboard players set #couronne souffles 0"),
-                        indice("souffles_couronne_recommence", "kill @e[type=donjon:seraphin"))
-        self.assertIn("kill @e[type=donjon:plume]", lignes("souffles_couronne_recommence"))
-
-    def test_il_ne_s_eloigne_pas_de_la_couronne(self):
-        centre = monde(INFOS["couronne"]["centre"])
-        self.assertTrue(any(l.startswith(f"execute positioned {centre} as @e[type=donjon:seraphin,tag=souffles_seraphin,distance=40..] run tp @s ")
-                            for l in lignes("souffles_couronne_tick")))
-
     def test_le_seraphin_est_un_mini_boss_trois_plongeons_par_moitie_de_sa_vie(self):
         reglages = (Path(__file__).resolve().parents[2] / "mod/env/config/donjon-common.toml").read_text(encoding="utf-8")
         self.assertRegex(reglages, r"(?m)^seraphinPlongeonsParPhase = 3$")     # 6 plongeons en tout ; le boss final viendra plus tard
 
-    def test_la_victoire_ouvre_le_saut_et_pose_six_coffres(self):
-        for p in sc.BORD_EST:
-            self.assertIn(f"setblock {monde(p)} minecraft:air", lignes("souffles_saut_ouvre"))
-        coffres = [l for l in lignes("souffles_coffres_couronne") if l.startswith("setblock ")]
-        self.assertEqual(len(coffres), 6)
-        for p in sc.COFFRES:
-            self.assertIn(f"setblock {monde(p)} minecraft:chest[facing=east]", coffres)
-            self.assertTrue(libre(p) and dur((p[0], p[1] - 1, p[2])), p)
-        mort = lignes("souffles_seraphin_mort")
-        self.assertIn("execute if score #libre cine matches 0 run function atelier:souffles_cine_debut_seraphin", mort)
-        for suite in ("saut_ouvre", "coffres_couronne"):
-            self.assertIn(f"execute unless score #libre cine matches 0 run function atelier:souffles_{suite}", mort)
-        self.assertTrue(any(l.startswith("execute if score #couronne souffles matches 2 if score #t cine matches 0 if block ")
-                            and l.endswith("run function atelier:souffles_saut_ouvre") for l in lignes("souffles_tick")))
-
-    def test_la_remise_a_zero_couche_tout(self):
+    def test_la_remise_a_zero_rescelle_le_bord(self):
         r = lignes("souffles_reset")
-        self.assertIn("kill @e[type=donjon:plume]", r)
-        self.assertLess(indice("souffles_reset", "scoreboard players set #couronne souffles 0"),
-                        indice("souffles_reset", "kill @e[type=donjon:seraphin,tag=souffles_seraphin]"))
-        for c in ("porte3", "couronne", "absent", "lac"):
+        for c in ("porte3", "couronne", "lac"):
             self.assertIn(f"scoreboard players set #{c} souffles 0", r)
-        for p in sc.COFFRES:
-            self.assertIn(f"setblock {monde(p)} minecraft:air", r)
         for p in sc.BORD_EST:
             self.assertIn(f"setblock {monde(p)} donjon:garde_corps[north=true,south=true,east=false,west=false]", r)
             self.assertEqual({k: v for k, v in BLOCS[p][1] if v == "true"}, {"north": "true", "south": "true"}, p)
@@ -448,7 +377,8 @@ class TestObjectifsEtReprise(unittest.TestCase):
     def test_les_nouveaux_objectifs(self):
         self.assertEqual(len(ex.ETAPES), 26)
         self.assertIn("s'ouvre", ex.ETAPES[21])
-        self.assertIn("Séraphin", ex.ETAPES[23])
+        self.assertIn("Grand Saut", ex.ETAPES[24])
+        self.assertNotIn("Séraphin", ex.ETAPES[23] + ex.ETAPES[24])                       # il est tombe a l'Aire
 
     def test_on_reprend_au_bon_endroit(self):
         a = lignes("souffles_arrivee")
@@ -460,7 +390,7 @@ class TestObjectifsEtReprise(unittest.TestCase):
 
 
 class TestScenes(unittest.TestCase):
-    SCENES = ("pennes", "couronne", "seraphin")
+    SCENES = ("pennes",)
 
     def test_la_camera_ne_tourne_pas_et_ne_traverse_rien(self):
         for s in self.SCENES:

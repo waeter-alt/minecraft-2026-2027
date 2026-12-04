@@ -1,7 +1,7 @@
 # [claude-build]
 """
-souffles_etage3.py - l'etage 3 de la Tour des Souffles (version 4) : la galerie qui monte de la porte du Nid, le pont, l'Aire de la
-Bourrasque (salle 9), le couloir et le Sanctuaire du Nid (salle 10) dont la grande fenetre ouvre sur le puits : de la, la paravoile mene a la
+souffles_etage3.py - l'etage 3 de la Tour des Souffles (version 4) : la galerie qui monte de la porte du Nid, le pont, l'Aire du
+Seraphin (salle 9), le couloir et le Sanctuaire du Nid (salle 10) dont la grande fenetre ouvre sur le puits : de la, la paravoile mene a la
 plateforme du premier envol (salle 11, le balcon de l'etage 2). D'apres le dossier de conception (§ 6.4, figure 9) ; les ecarts sont dans
 atelier/docs/donjon_souffles_plan.md.
 Memes coordonnees que souffles_puits.py. Pur calcul : construire(puits_blocs, infos) rend les blocs de l'etage 3, perce la paroi du puits (il
@@ -30,13 +30,19 @@ GAL_COLONNES = 26                                           # puis une demi-marc
 PONT_X = (-9, -7)
 PONT_Z0 = GAL_Z[0] - 1                                      # le pont part du coin de la galerie vers le nord
 PONT_Z1 = 59                                                # et finit sur le bord de l'Aire (son dernier rang est dans l'Aire)
-# ------------------------------------------------------------------------------------------------ l'Aire de la Bourrasque (salle 9)
+# ------------------------------------------------------------------------------------------------ l'Aire du Seraphin (salle 9)
 AIRE_C = (-16, 44)                                          # assez a l'est pour ne pas toucher le toit du Carillon
 AIRE_R = 18
 BASSIN = (-22, -11, 38, 49)                                 # x0, x1, z0, z1 : 12 x 12, eau de y 62 a 66
 BASSIN_FOND = 61
 MATS = ((-25, 35), (-7, 35), (-25, 53), (-7, 53))
-HAUT_MAT = 8                                                # un mat de 8 : son ancrage, pose par le combat, est au-dessus
+HAUT_MAT = 12                                               # un mat de 12 : son ancrage, pose par le combat, est au-dessus ; on en plonge
+PERCHE_SERAPHIN = (AIRE_C[0] + 0.5, PIEDS3 + 10, AIRE_C[1] + 0.5)         # ou il se tient oeil ouvert : 10 au-dessus du sol, au centre
+APPARITION_SERAPHIN = (AIRE_C[0] + 0.5, PIEDS3 + 11, AIRE_C[1] - 8.5)
+# le cylindre d'ou il ne sort pas (centre x, centre z, rayon, plafond de ses pieds) : il tient dans la ceinture, et sa boite (3 de haut)
+# reste sous le dessous de roche de la Couronne, qui commence a y 88 au-dessus de l'est de l'Aire
+ARENE_SERAPHIN = (AIRE_C[0] + 0.5, AIRE_C[1] + 0.5, 13, PIEDS3 + 17)         # a 14, la bouche du couloir (a 15,3 du centre) le touchait
+COFFRE_VOILE = (-13, PIEDS3, 57)                            # le coffre de la paravoile, pres de l'entree, avant la ligne ou le combat commence
 ENTREE = (PONT_X[0], PONT_X[1])                             # la herse d'entree, sur l'axe du pont
 SORTIE_X = (-27, -25)                                       # le couloir du Sanctuaire
 COULOIR_Z = (14, 26)
@@ -153,7 +159,7 @@ def _aire(b):
         x, z = round(cx + (AIRE_R - 1) * math.cos(a)), round(cz + (AIRE_R - 1) * math.sin(a))
         if (x, E3 + 1, z) not in b:
             b[(x, E3 + 1, z)] = S("donjon:garde_corps", north=True, south=True, east=True, west=True, waterlogged=False)
-    # les quatre mats : un tronc de 8, un ancrage au sommet, une manche a air
+    # les quatre mats : un tronc de 12, un ancrage au sommet, une manche a air
     for mx, mz in MATS:
         for y in range(E3 + 1, E3 + 1 + HAUT_MAT):
             b[(mx, y, mz)] = S("stripped_oak_log", axis="y")
@@ -229,6 +235,14 @@ def _habiller_l_aire(b, entree, sortie):
                 if (dx, dz) != (0, 0):
                     b[(px + dx, E3 + 8, pz + dz)] = S(NID)
         b[(px, E3 + 9, pz)] = S(NID)
+
+
+def _coffre_de_la_voile(b):
+    """Le Seraphin ne se touche qu'en plongeant : un coffre, a droite de l'entree, tient la paravoile."""
+    x, y, z = COFFRE_VOILE
+    b[COFFRE_VOILE] = S("chest", facing="east", type="single", waterlogged=False)
+    b.pop((x, y + 1, z), None)
+    _lumiere(b, (x, y + 2, z))
 
 
 def _couloir(b, sortie):
@@ -344,6 +358,7 @@ def construire(puits_blocs, infos):
     _aire(b)
     entree, sortie = _portes_de_l_aire(b)
     _habiller_l_aire(b, entree, sortie)
+    _coffre_de_la_voile(b)
     _couloir(b, sortie)
     _sanctuaire(b, puits_blocs)
     _plateforme_11(b)
@@ -352,12 +367,12 @@ def construire(puits_blocs, infos):
     nouvelles = {
         "galerie_nid": plateforme("La galerie du Nid", e2.SOL_C, GAL_X0, GAL_X0 + GAL_PLAT - 1, GAL_Z[0], GAL_Z[1], (0.0, 0.0),
                                   (GAL_X0 + 0.5, e2.PIEDS_C, GAL_Z[0] + 1.5, 270), False),
-        "aire": plateforme("L'Aire de la Bourrasque", E3, cx - 4, cx + 4, cz + 12, cz + 15, (0.0, 0.0), (-14.5, PIEDS3, 56.5, 180), False),   # dans l'arene, pas dans la herse d'entree (x -9..-7, z 58..59)
+        "aire": plateforme("L'Aire du Séraphin", E3, cx - 4, cx + 4, cz + 12, cz + 15, (0.0, 0.0), (-14.5, PIEDS3, 56.5, 180), False),   # dans l'arene, pas dans la herse d'entree (x -9..-7, z 58..59)
         "sanctuaire": plateforme("Le Sanctuaire du Nid", E3, -52, -26, -12, 12, (0.0, 0.0), PERCHE_NID, False),
     }
     infos["plateformes"] = {**infos["plateformes"], **nouvelles}
     # les ancrages des mats ne sont pas dans la structure : le combat les pose (sinon, du pont de la tour ou de la Citerne, a moins de 30 blocs,
-    # on les tirerait sans la cle ni la Bourrasque)
+    # on les tirerait sans la cle)
     infos["etage3"] = {
         "porte_nid": {"cases": [(e2.PORTE_NID[0], e2.PORTE_NID[1], e2.PORTE_NID[2]), (e2.PORTE_NID[0], e2.PORTE_NID[1] + 1, e2.PORTE_NID[2])],
                       "pos": e2.PORTE_NID, "zone": (e2.PORTE_NID[0] - 4, e2.PIEDS_C, e2.PORTE_NID[2] - 3, e2.PORTE_NID[0] + 1, e2.PIEDS_C + 2,
@@ -365,6 +380,7 @@ def construire(puits_blocs, infos):
         "galerie": {"x0": GAL_X0, "colonnes": GAL_COLONNES, "z": GAL_Z, "pont_x": PONT_X, "pont_z": (PONT_Z1, PONT_Z0), "haut": sf},
         "aire": {"centre": AIRE_C, "rayon": AIRE_R, "bassin": BASSIN, "mats": list(MATS), "haut_mat": HAUT_MAT, "entree": entree, "sortie": sortie,
                  "ancres_mats": [(mx, E3 + 1 + HAUT_MAT, mz) for mx, mz in MATS],
+                 "perche": PERCHE_SERAPHIN, "apparition": APPARITION_SERAPHIN, "arene": ARENE_SERAPHIN, "coffre_voile": COFFRE_VOILE,
                  # le combat commence bien apres la porte (z cz + 15) et ne s'arrete que parti pour de bon : du fond du bassin au-dessus des
                  # mats, seuil compris. Une seule boite au ras du sol le relancait au grappin, a la nage ou d'un pas en arriere.
                  "declenche": (cx - 11, PIEDS3, cz - 11, cx + 11, PIEDS3 + 4, cz + 11),
