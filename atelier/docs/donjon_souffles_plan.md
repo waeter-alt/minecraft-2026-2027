@@ -449,9 +449,10 @@ après le combat.
   comme avant. Dans les deux cas il ne retombe plus après un `/summon` ou un chargement.
 - **Le joueur** : monter à un mât au grappin, sauter, ouvrir la paravoile (au dos ou en main secondaire, pour garder l'épée en main) et fondre
   sur l'œil.
-- **Phase 2 en attendant la Tempête** : le même Siège, avec deux rayons et des attaques rapprochées.
+- **Phase 2** : le même Siège, avec deux rayons et des attaques rapprochées (définitive depuis le 4/12, voir « Le Séraphin devient un
+  mini-boss »).
 - **Tests** : `SeraphinLogiqueTest`, `SeraphinGameTests` (`./gradlew runGameTestServer`), `TestPlongeon` (le vol rejoué depuis les mâts).
-- **Reste** : la Tempête (coque de vent, roues du bassin, courants montants), puis le râtelier de secours.
+- **Reste** : le râtelier de secours.
 
 Vérifié sans joueur humain : au serveur d'essai (la perche est lue, une flèche ne le blesse pas, `/kill` donne la victoire) et par des essais
 en jeu du mod où rien n'est forcé (le boss atteint sa perche environ 1 s après l'ouverture de l'œil et y reste 5,5 s ; un mât sur sa route ne
@@ -475,6 +476,18 @@ l'arrête pas). La fenêtre et le plongeon à l'épée restent à juger en jouan
   roue porte une zone cliquable (`minecraft:interaction`, posée à la fin de la pose) que le datapack lit. La roue repart pour 25 s, comme avec
   la Cape, qui marche toujours ; une roue verrouillée ne bouge pas. Les freins de la Roue Maîtresse se brisent toujours à la Cape. Datapack
   seul, mod inchangé.
+
+## Le Séraphin devient un mini-boss (4/12)
+
+Choix de Luca (4/12) : le Séraphin n'est plus le boss final de la Tour ; le boss final sera modélisé plus tard (Blockbench).
+
+- **Même arène, même Siège, plus court** : 3 plongeons réussis par moitié de sa vie, 6 en tout (au lieu de 10). C'est le réglage
+  `seraphinPlongeonsParPhase` de `mod/env/config/donjon-common.toml` ; mod et datapack inchangés. Il ne vaut que pour un Séraphin invoqué
+  avec `Perche`, donc la Tour seule.
+- **Points de vie** : inchangés. Au Siège chaque plongeon retire une part fixe de la vie, leur nombre ne change pas la durée du combat.
+- **La Tempête est abandonnée** pour le Séraphin ; les deux roues du bassin restent sans usage.
+- **Le Grand Saut reste la sortie** tant que le boss final n'existe pas.
+- **Pas essayé en jeu** : un plongeon demande un vrai joueur.
 
 ## Pour l'agent qui construit
 

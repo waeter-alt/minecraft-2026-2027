@@ -367,6 +367,10 @@ class TestCombat(unittest.TestCase):
         self.assertTrue(any(l.startswith(f"execute positioned {centre} as @e[type=donjon:seraphin,tag=souffles_seraphin,distance=40..] run tp @s ")
                             for l in lignes("souffles_couronne_tick")))
 
+    def test_le_seraphin_est_un_mini_boss_trois_plongeons_par_moitie_de_sa_vie(self):
+        reglages = (Path(__file__).resolve().parents[2] / "mod/env/config/donjon-common.toml").read_text(encoding="utf-8")
+        self.assertRegex(reglages, r"(?m)^seraphinPlongeonsParPhase = 3$")     # 6 plongeons en tout ; le boss final viendra plus tard
+
     def test_la_victoire_ouvre_le_saut_et_pose_six_coffres(self):
         for p in sc.BORD_EST:
             self.assertIn(f"setblock {monde(p)} minecraft:air", lignes("souffles_saut_ouvre"))
