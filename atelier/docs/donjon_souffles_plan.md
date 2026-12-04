@@ -471,6 +471,10 @@ l'arrête pas). La fenêtre et le plongeon à l'épée restent à juger en jouan
   pas. Et la paravoile doit être au dos (case « Back » d'Accessories, sans français) ou en seconde main, sinon elle se ferme quand on prend le
   grappin : le sous-titre à la prise et l'infobulle le disent maintenant. Les simulations de vol ne connaissent pas les mains : elles ne
   pouvaient pas voir ce défaut.
+- **Un clic gauche suffit sur les roues à aubes** (les cinq). En aventure, le jeu n'envoie rien au serveur pour un clic sur un bloc : chaque
+  roue porte une zone cliquable (`minecraft:interaction`, posée à la fin de la pose) que le datapack lit. La roue repart pour 25 s, comme avec
+  la Cape, qui marche toujours ; une roue verrouillée ne bouge pas. Les freins de la Roue Maîtresse se brisent toujours à la Cape. Datapack
+  seul, mod inchangé.
 
 ## Pour l'agent qui construit
 

@@ -23,6 +23,7 @@ REGLES = ("gamerule doMobSpawning false", "gamerule doDaylightCycle false", "gam
           "gamerule fallDamage false", "gamerule commandBlockOutput false", "gamerule announceAdvancements false", "gamerule spawnRadius 0",
           "difficulty normal", "time set noon", "weather clear")
 SONS = ("minecraft:block.amethyst_block.chime", "minecraft:block.note_block.flute")
+ELAN_ROUE = 25              # RoueCalcul.DUREE : un clic vaut un coup de tourbillon
 ETAPES = ex.ETAPES
 COMPTEURS = ("etape", "souffle", "noyes", "pont", "porte", "parvis", "vu", "tic", "obj", "anim", "grand", *e1l.COMPTEURS, *e2l.COMPTEURS, *e3l.COMPTEURS,
               *ail.COMPTEURS, *ailb.COMPTEURS, *ailc.COMPTEURS,
@@ -124,6 +125,22 @@ def fonctions(infos, places, bornes, version, txt, pos):
     aile_b = ailb.construire(infos, txt, pos)
     aile_c = ailc.construire(infos, txt, pos)
     couronne = sommet.construire(infos, txt, pos)
+    # -------------------------------------------------------------------------------------------- le clic sur les roues
+    # En aventure, un clic gauche sur un bloc ne part pas du client : chaque roue porte une zone cliquable, qui la lance comme un tourbillon.
+    zones_clic, tick_clic = ["kill @e[type=minecraft:interaction,tag=souffles_roue_clic]"], []
+    for k, (p, facing) in enumerate(infos["clics_roues"]):
+        x, y, z = pos(p)
+        nom = f"souffles_roue_clic_{k}"
+        zones_clic.append(f'summon minecraft:interaction {x + 0.5} {y} {z + 0.5} {{Tags:["souffles_roue_clic","{nom}"],width:1.8f,height:2.0f,'
+                          "response:1b}")
+        tick_clic.append(f"execute as @e[type=minecraft:interaction,tag={nom}] if data entity @s attack run function atelier:{nom}")
+        libre = f"execute if block {txt(p)} donjon:roue_aubes[fixee=false] run "
+        f[nom] = _fichier(
+            "Un coup sur cette roue : elle repart, sauf si elle est deja verrouillee.",
+            f"{libre}playsound minecraft:block.wooden_trapdoor.open block @a {x} {y} {z} 1.5 0.6",
+            f"{libre}playsound minecraft:block.bubble_column.whirlpool_ambient block @a {x} {y} {z} 2 1",
+            f"{libre}setblock {txt(p)} donjon:roue_aubes[facing={facing},lancee=true,fixee=false,phase=0,elan={ELAN_ROUE},waterlogged=true]",
+            "data remove entity @s attack")
     # -------------------------------------------------------------------------------------------- la pose
     f["souffles_charger"] = _fichier(
         "A chaque chargement : les objectifs ; si le monde n'est pas a cette version de la pose, on repose.",
@@ -148,7 +165,7 @@ def fonctions(infos, places, bornes, version, txt, pos):
         suite = f"schedule function atelier:souffles_pose_{i + 3} 2t" if i + 1 < len(etapes) else "schedule function atelier:souffles_pose_fin 20t"
         f[f"souffles_pose_{i + 2}"] = _fichier(f"Pose, etape {i + 1} sur {len(etapes)}.", *cmds, suite)
     f["souffles_pose_fin"] = _fichier(
-        "La pose est faite : etat de depart, regles du monde, version retenue.", "kill @e[type=minecraft:item]",
+        "La pose est faite : etat de depart, regles du monde, version retenue.", "kill @e[type=minecraft:item]", *zones_clic,
         *REGLES, "defaultgamemode adventure", f"setworldspawn {apparition(arrivee)}", "function atelier:souffles_reset",
         f"forceload remove {coins}", f"scoreboard players set #version souffles {version}", "scoreboard players set #pret souffles 1",
         'tellraw @a {"text":"La Tour des Souffles est prête.","color":"green"}')
@@ -302,7 +319,7 @@ def fonctions(infos, places, bornes, version, txt, pos):
         "execute as @a[tag=!souffles_ici] run function atelier:souffles_arrivee",
         "execute if score #t cine matches 1.. run function atelier:souffles_cine_cadre",
         "execute if score #parvis souffles matches 1 if score #t cine matches 0 run function atelier:souffles_cine_debut_parvis",
-        "execute if score #parvis souffles matches 1.. run scoreboard players remove #parvis souffles 1"]
+        "execute if score #parvis souffles matches 1.. run scoreboard players remove #parvis souffles 1", *tick_clic]
     leviers = infos["leviers_grand"]
     tick += [f"execute if score #grand souffles matches 0 if {levier(p, 'true')} run function atelier:souffles_grand_on" for p in leviers]
     eteints = " ".join(f"if {levier(p, 'false')}" for p in leviers)
