@@ -536,6 +536,15 @@ retirée (vent, bassin, phases) ; le sommet reste vide jusqu'au boss final.
   frein du haut, devant son cœur, perdait le clic. Désormais un premier clic droit sur la roue brise les planches `donjon:cassable` qui la
   touchent, sans la lancer (« Les freins ont cédé »), et le suivant la lance. La Cape marche toujours. Mod seul. Le clic à la souris n'est pas
   testable sans joueur.
+- **Son dessin ne s'enfonce plus** (`donjon` 4.21.0, « Avec les attaques », après ses idées sur le Séraphin). Il était centré sur ses pieds :
+  la moitié sous la surface une fois posé. L'œil est maintenant au milieu de sa boîte (le rayon et les plumes en partent) ; posé, il flotte
+  0,9 au-dessus du sol, les ailes du bas repliées. Sur le bassin il se pose sur l'eau (en 4.20.0 il allait au fond, hors d'atteinte).
+- **Le coup d'aile se voit venir** : 1 s (réglage `seraphinBalayagePrevient`, 20 ticks, 0 = comme avant) ailes levées, teinte orangée qui
+  pulse, bruit de brise qui se charge et cercle de nuages à la portée du coup ; sortir du cercle l'évite. Une demi-seconde, d'abord proposée,
+  ne laissait pas le temps d'en sortir. Il n'en prépare pas pendant son plongeon.
+- **Fenêtre après le plongeon** (la Tour seulement, avec `Perche`) : le plongeon s'arrête au choc, puis, touché ou raté, il se pose près de
+  sa cible, œil ouvert, environ 2 s au sol (réglage `seraphinSonne`, 40 ticks, 0 = comme avant). Mod seul : la Tour n'est pas reposée.
+- **Pas vu en jeu** (4.21.0) : le dessin posé (mesuré avec le vrai modèle, hors du jeu), la teinte, les particules, les sons.
 
 ## Pour l'agent qui construit
 

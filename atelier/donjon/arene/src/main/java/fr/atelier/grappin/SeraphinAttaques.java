@@ -37,6 +37,8 @@ public final class SeraphinAttaques {
     private static final int RECHARGE_BALAYAGE = 100;
     private static final double DISTANCE_POSE = 4.5;    // le Siege : ou il se pose, a quelques pas de sa cible
     private static final int DESCENTE = 25;             // le temps de s'y poser, ajoute a la fenetre de l'oeil
+    private static final double HAUTEUR_POSE = 0.9;     // pose, il flotte : son dessin descend 2,4 blocs sous son oeil
+    private static final double ANNEAU = PORTEE_BALAYAGE + 1.5;    // jusqu'ou porte son coup d'aile : le cercle annonce
 
     /** Distance d'un point a un segment. */
     static double distanceAuSegment(Vec3 p, Vec3 a, Vec3 b) {
@@ -48,7 +50,7 @@ public final class SeraphinAttaques {
 
     /** Les déplacements du Seraphin : il en change toutes les 5 a 8 s (orbite, vague, montee, plongeon), et quand l'oeil est ouvert il descend pres des joueurs pour etre atteignable. */
     public static class Orbite extends Goal {
-        private enum Mode { ORBITE, VAGUE, MONTEE, PLONGEON }
+        enum Mode { ORBITE, VAGUE, MONTEE, PLONGEON }
 
         private final Seraphin boss;
         private double angle;
@@ -83,7 +85,11 @@ public final class SeraphinAttaques {
             while (i < 3 && (tirage -= poids[i]) >= 0) {
                 i++;
             }
-            mode = Mode.values()[i];
+            commencer(Mode.values()[i]);
+        }
+
+        void commencer(Mode choisi) {
+            mode = choisi;
             duree = 100 + boss.getRandom().nextInt(60);
             sens = boss.getRandom().nextBoolean() ? 1 : -1;
             etape = 0;
@@ -104,7 +110,10 @@ public final class SeraphinAttaques {
                 return;
             }
             double vol = boss.getAttributeValue(Attributes.FLYING_SPEED);
-            if (boss.atterrissage() != null) {                              // le Siege, apres le rayon : il se pose et n'en bouge plus
+            if (boss.ailesLevees()) {                                      // il prepare son coup d'aile : il s'immobilise
+                boss.setDeltaMovement(boss.getDeltaMovement().scale(0.6));
+                etape = 0;
+            } else if (boss.atterrissage() != null) {                       // le Siege : il se pose et n'en bouge plus
                 Vec3 v = boss.atterrissage().subtract(boss.position()).scale(0.2);
                 boss.setDeltaMovement(v.lengthSqr() < 0.001 ? Vec3.ZERO : v.length() > 1.0 ? v.normalize() : v);
                 etape = 0;
@@ -147,7 +156,7 @@ public final class SeraphinAttaques {
                         etape++;
                         if (etape < 30) {                           // il prend de la hauteur au-dessus du joueur
                             allerVers(cible.position().add(0, 18, 0), vol * 1.3);
-                        } else if (etape < 55) {                    // puis fonce sur lui
+                        } else if (etape < 55 && !(contact && boss.perche() != null)) {    // puis fonce sur lui (la Tour : jusqu'au choc)
                             Vec3 vers = cible.getBoundingBox().getCenter().subtract(boss.position());
                             boss.setDeltaMovement(vers.normalize().scale(1.25));
                             if (!contact && vers.length() < 3.5) {
@@ -164,10 +173,15 @@ public final class SeraphinAttaques {
                         } else {
                             mode = Mode.ORBITE;                     // il repart en orbite
                             duree = 60;
+                            etape = 0;
+                            if (boss.perche() != null) {
+                                boss.finirLePlongeon();
+                            }
                         }
                     }
                 }
             }
+            boss.setEnPlongeon(etape > 0);
             Vec3 vers = cible.getBoundingBox().getCenter().subtract(boss.getEyePosition());
             float lacet = (float) (Math.toDegrees(Math.atan2(vers.z, vers.x)) - 90.0);
             float tangage = (float) -Math.toDegrees(Math.atan2(vers.y, Math.sqrt(vers.x * vers.x + vers.z * vers.z)));
@@ -186,6 +200,7 @@ public final class SeraphinAttaques {
         private Etat etat = Etat.ATTENTE;
         private int delai = 60;             // premier tir apres 3 s
         private int delaiBalayage = 0;
+        private int preparation = 0;        // ticks avant le coup d'aile annonce
         private int minuteur = 0;
         private Vec3 point = Vec3.ZERO;     // ou le rayon va frapper ; un point et non une direction : le boss vole pendant la charge
 
@@ -209,6 +224,8 @@ public final class SeraphinAttaques {
             boss.setOeilOuvert(false);
             boss.setAPortee(false);
             boss.setAtterrissage(null);
+            boss.setAilesLevees(false);
+            preparation = 0;
             etat = Etat.ATTENTE;
             delai = 40;
         }
@@ -226,12 +243,28 @@ public final class SeraphinAttaques {
             if (delaiBalayage > 0) {
                 delaiBalayage--;
             }
+            if (boss.consommerPlongeon() && etat == Etat.ATTENTE && Reglages.SONNE.get() > 0) {
+                sonne(cible);
+                return;
+            }
             switch (etat) {
                 case ATTENTE -> {
-                    if (delaiBalayage == 0 && !joueursProches().isEmpty()) {
-                        LOG.info("[Seraphin] balayage d'ailes");
-                        balayage();
-                        delaiBalayage = RECHARGE_BALAYAGE;
+                    if (preparation > 0) {                          // il leve les ailes : rien d'autre avant le coup
+                        annoncer();
+                        if (--preparation == 0) {
+                            frapper();
+                        }
+                        return;
+                    }
+                    if (delaiBalayage == 0 && !boss.enPlongeon() && !joueursProches().isEmpty()) {
+                        preparation = Reglages.BALAYAGE_PREVIENT.get();
+                        if (preparation == 0) {
+                            frapper();
+                        } else {
+                            boss.setAilesLevees(true);
+                            boss.playSound(SoundEvents.BREEZE_CHARGE, 4.0F, 0.7F);
+                        }
+                        return;
                     }
                     if (delai > 0) {
                         delai--;
@@ -281,15 +314,47 @@ public final class SeraphinAttaques {
             }
         }
 
-        /** Un point au sol a quelques pas de la cible, du cote ou il se trouve (depuis sa perche : vers le centre de l'arene). */
+        /** Apres un plongeon : pose pres de sa cible, oeil ouvert, comme apres le rayon mais moins longtemps. */
+        private void sonne(LivingEntity cible) {
+            LOG.info("[Seraphin] sonne apres son plongeon");
+            boss.setAilesLevees(false);
+            preparation = 0;
+            boss.setOeilOuvert(true);
+            boss.setAtterrissage(auSolPres(cible));
+            boss.playSound(SoundEvents.BEACON_DEACTIVATE, 3.0F, 1.2F);
+            etat = Etat.TIR;
+            minuteur = Reglages.SONNE.get() + DESCENTE;
+        }
+
+        private void frapper() {
+            LOG.info("[Seraphin] balayage d'ailes");
+            boss.setAilesLevees(false);
+            balayage();
+            delaiBalayage = RECHARGE_BALAYAGE;
+        }
+
+        /** Le cercle que son coup d'aile va balayer, dessine a la hauteur des joueurs pris dedans : reculer au-dela, c'est l'eviter. */
+        private void annoncer() {
+            if (preparation % 4 != 0) {
+                return;
+            }
+            List<Player> proches = joueursProches();
+            double y = (proches.isEmpty() ? boss.getY() : proches.get(0).getY()) + 0.2;
+            for (int i = 0; i < 40; i++) {
+                double a = i * Math.PI * 2 / 40;
+                niveau().sendParticles(ParticleTypes.CLOUD, boss.getX() + Math.cos(a) * ANNEAU, y, boss.getZ() + Math.sin(a) * ANNEAU, 1, 0, 0, 0, 0);
+            }
+        }
+
+        /** Un point a quelques pas de la cible, du cote ou il se trouve (depuis sa perche : vers le centre de l'arene), juste au-dessus du sol. */
         private Vec3 auSolPres(LivingEntity cible) {
             Vec3 loin = boss.position().subtract(cible.position());
             Vec3 dir = new Vec3(loin.x, 0, loin.z);
             dir = dir.lengthSqr() < 1.0E-4 ? new Vec3(1, 0, 0) : dir.normalize();
             Vec3 p = cible.position().add(dir.scale(DISTANCE_POSE));
             Vec3 haut = new Vec3(p.x, boss.perche().y, p.z);
-            BlockHitResult sol = boss.level().clip(new ClipContext(haut, haut.add(0, -48, 0), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, boss));
-            return new Vec3(p.x, sol.getType() == HitResult.Type.MISS ? cible.getY() : sol.getLocation().y, p.z);
+            BlockHitResult sol = boss.level().clip(new ClipContext(haut, haut.add(0, -48, 0), ClipContext.Block.COLLIDER, ClipContext.Fluid.ANY, boss));
+            return new Vec3(p.x, (sol.getType() == HitResult.Type.MISS ? cible.getY() : sol.getLocation().y) + HAUTEUR_POSE, p.z);
         }
 
         private List<Player> joueursProches() {

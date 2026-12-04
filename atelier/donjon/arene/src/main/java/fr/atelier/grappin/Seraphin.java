@@ -17,6 +17,7 @@ import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.util.Mth;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -37,7 +38,12 @@ public class Seraphin extends Monster {
             ResourceLocation.fromNamespaceAndPath(Grappin.MODID, "seraphin"));
     private static final EntityDataAccessor<Boolean> OEIL_OUVERT = SynchedEntityData.defineId(Seraphin.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> DEUXIEME_PHASE = SynchedEntityData.defineId(Seraphin.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> POSE = SynchedEntityData.defineId(Seraphin.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> AILES_LEVEES = SynchedEntityData.defineId(Seraphin.class, EntityDataSerializers.BOOLEAN);
 
+    private float repli, repliAvant, leve, leveAvant; // client : ou en sont les deux postures (SeraphinModele.poserLesAiles), de 0 a 1
+    private boolean enPlongeon;                       // il fond sur sa cible : pas de coup d'aile a preparer
+    private boolean plongeonFini;                     // le Siege : un plongeon vient de finir, Combat ouvre son oeil
     private boolean aPortee = false;                  // vrai apres le tir : il descend a hauteur des joueurs pour qu'on le frappe a l'epee (pas sauvegarde)
     private Vec3 perche;                              // le Siege : ou il monte quand son oeil s'ouvre ; null = il se bat comme d'origine
     private double[] arene;                           // {x du centre, z du centre, rayon, plafond} : il n'en sort pas ; null = pas de limite
@@ -75,6 +81,58 @@ public class Seraphin extends Monster {
         super.defineSynchedData(builder);
         builder.define(OEIL_OUVERT, false);
         builder.define(DEUXIEME_PHASE, false);
+        builder.define(POSE, false);
+        builder.define(AILES_LEVEES, false);
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (this.level().isClientSide) {
+            repliAvant = repli;
+            leveAvant = leve;
+            if (this.entityData.get(POSE)) {
+                repli = Mth.approach(repli, 1, 0.1F);
+            } else if (!ailesLevees()) {              // pendant qu'il prepare son coup, encore pres du sol : elles restent relevees
+                repli = Mth.approach(repli, 0, 0.03F);
+            }
+            leve = Mth.approach(leve, ailesLevees() ? 1 : 0, 0.12F);
+        }
+    }
+
+    float repli(float partiel) {
+        return Mth.lerp(partiel, repliAvant, repli);
+    }
+
+    float leve(float partiel) {
+        return Mth.lerp(partiel, leveAvant, leve);
+    }
+
+    boolean ailesLevees() {
+        return this.entityData.get(AILES_LEVEES);
+    }
+
+    void setAilesLevees(boolean levees) {
+        this.entityData.set(AILES_LEVEES, levees);
+    }
+
+    boolean enPlongeon() {
+        return enPlongeon;
+    }
+
+    void setEnPlongeon(boolean plonge) {
+        this.enPlongeon = plonge;
+    }
+
+    void finirLePlongeon() {
+        this.plongeonFini = true;
+    }
+
+    /** Vrai une seule fois apres chaque plongeon fini. */
+    boolean consommerPlongeon() {
+        boolean fini = plongeonFini;
+        plongeonFini = false;
+        return fini;
     }
 
     public boolean oeilOuvert() {
@@ -103,6 +161,7 @@ public class Seraphin extends Monster {
 
     public void setAtterrissage(Vec3 point) {
         this.atterrissage = point;
+        this.entityData.set(POSE, point != null);
     }
 
     @Override

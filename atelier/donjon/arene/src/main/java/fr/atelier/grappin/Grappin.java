@@ -64,6 +64,7 @@ public class Grappin {
     public static final DeferredHolder<EntityType<?>, EntityType<Seraphin>> SERAPHIN = ENTITES.register("seraphin",
             () -> EntityType.Builder.<Seraphin>of(Seraphin::new, MobCategory.MONSTER)
                     .sized(3.0F, 3.0F)
+                    .eyeHeight(1.5F)          // au milieu de sa boite, la ou son oeil est dessine : rayon et plumes en partent
                     .fireImmune()
                     .clientTrackingRange(10)
                     .build("seraphin"));

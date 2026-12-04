@@ -126,17 +126,151 @@ public final class SeraphinGameTests {
         return boss;
     }
 
+    private static boolean arretePresDuSol(Seraphin boss, double sol) {
+        return boss.getY() - sol < 3 && boss.getDeltaMovement().length() < 0.02;
+    }
+
+    /** Pose, il flotte a 0,9 bloc : plus bas, la moitie de son dessin (centre sur son oeil, a 1,5 bloc) passerait sous le sol. */
+    private static void aPoseHauteur(GameTestHelper aide, Seraphin boss, double sol) {
+        aide.assertTrue(Math.abs(boss.getY() - sol - 0.9) < 0.15, "pose a " + (boss.getY() - sol) + " bloc du sol au lieu de 0,9");
+    }
+
+    @GameTest(template = "vide")
+    public static void sonOeilEstAuMilieuDeCeQuOnPeutToucher(GameTestHelper aide) {
+        Seraphin boss = invoque(aide, false);
+        double oeil = boss.getEyeY() - boss.getY();
+        aide.assertTrue(Math.abs(oeil - boss.getBbHeight() / 2) < 0.01, "oeil a " + oeil + " sur " + boss.getBbHeight());
+        aide.succeed();
+    }
+
     /**
-     * Rien n'est force : il charge, tire, puis se pose au sol pres du joueur et n'en bouge plus tant que l'oeil est ouvert, meme quand le
-     * joueur vient contre lui ; les coups portes du sol comptent. Sur un dallage en l'air, a l'ecart des barrieres de la structure d'essai.
+     * Joue le combat sans attendre le jeu, avec un joueur a 3 blocs qui recule hors de portee au tick `recule` (0 : jamais) ; dit a quel
+     * tick le coup d'aile le blesse (-1 : jamais).
      */
-    @GameTest(template = "vide", batch = "siege_vol", timeoutTicks = 3000)
-    public static void auSiegeApresSonRayonIlSePoseEtNeBougePlus(GameTestHelper aide) {
+    private static int coupDAile(GameTestHelper aide, int recule) {
+        Seraphin boss = invoque(aide, false);
+        boss.moveTo(boss.getX(), boss.getY() + 40, boss.getZ());
+        Player joueur = aide.makeMockPlayer(GameType.SURVIVAL);
+        joueur.setPos(boss.getX(), boss.getY(), boss.getZ() + 3);
+        aide.getLevel().addFreshEntity(joueur);
+        boss.setTarget(joueur);
+        SeraphinAttaques.Combat combat = new SeraphinAttaques.Combat(boss);
+        int touche = -1;
+        for (int t = 1; t <= 40 && touche < 0; t++) {
+            if (t == recule) {
+                joueur.setPos(boss.getX(), boss.getY(), boss.getZ() + 12);
+            }
+            combat.tick();
+            if (joueur.getHealth() < joueur.getMaxHealth()) {
+                touche = t;
+            }
+        }
+        joueur.discard();
+        boss.discard();
+        return touche;
+    }
+
+    @GameTest(template = "vide")
+    public static void ilPrevientUneSecondeAvantSonCoupDAile(GameTestHelper aide) {
+        int touche = coupDAile(aide, 0);
+        aide.assertTrue(touche == 21, "coup d'aile au tick " + touche + " au lieu de 21");
+        aide.assertTrue(coupDAile(aide, 15) == -1, "recule pendant l'avertissement, il est quand meme touche");
+        aide.succeed();
+    }
+
+    /** Un plongeon, dans la Tour : qu'il touche ou non, il reste ensuite pose, oeil ouvert, et les coups comptent. */
+    @GameTest(template = "vide", batch = "siege_plongeon", timeoutTicks = 3000)
+    public static void apresSonPlongeonIlResteSonneOeilOuvert(GameTestHelper aide) {
+        dallage(aide);
+        Vec3 pieds = new Vec3(1.5, 31, 1.5);
+        Seraphin boss = auCombat(aide, pieds.add(9, 9, 0), pieds);
+        Player joueur = (Player) boss.getTarget();
+        boss.goalSelector.getAvailableGoals().forEach(g -> {
+            if (g.getGoal() instanceof SeraphinAttaques.Orbite orbite) {
+                orbite.commencer(SeraphinAttaques.Orbite.Mode.PLONGEON);
+            }
+        });
+        double sol = aide.absoluteVec(pieds).y;
+        float vie = boss.getHealth();
+        long debut = aide.getTick();
+        long[] ouvert = {-1};
+        long[] pose = {-1};
+        boolean[] fini = {false};
+        aide.onEachTick(() -> {
+            if (fini[0]) {
+                return;
+            }
+            joueur.setHealth(joueur.getMaxHealth());
+            long t = aide.getTick();
+            if (ouvert[0] < 0) {
+                if (boss.oeilOuvert()) {
+                    ouvert[0] = t;
+                } else {
+                    aide.assertTrue(t - debut < 58, "plongeon fini sans que l'oeil s'ouvre");   // son premier rayon : pas avant 60
+                }
+                return;
+            }
+            if (!boss.oeilOuvert()) {
+                aide.assertTrue(pose[0] >= 0 && t - pose[0] >= 40, "l'oeil se referme trop tot");
+                LOG.info("[essai] sonne {} ticks au sol", t - pose[0]);
+                fini[0] = true;
+                boss.discard();
+                aide.succeed();
+                return;
+            }
+            if (pose[0] < 0) {
+                if (arretePresDuSol(boss, sol)) {
+                    pose[0] = t;
+                    aPoseHauteur(aide, boss, sol);
+                    joueur.setOnGround(true);
+                    coup(boss, joueur);
+                    aPerdu(aide, boss, vie, 6, "un coup sur le boss sonne n'a pas compte");
+                } else {
+                    aide.assertTrue(t - ouvert[0] < 60, "sonne mais toujours en l'air : " + (boss.getY() - sol));
+                }
+            } else {
+                aide.assertTrue(t - pose[0] < 70, "l'oeil reste ouvert bien trop longtemps apres le plongeon");
+            }
+        });
+    }
+
+    /** L'Aire a un bassin profond au milieu du combat : il se pose a la surface, pas au fond ou l'on ne pourrait pas le frapper. */
+    @GameTest(template = "vide", batch = "siege_eau", timeoutTicks = 100)
+    public static void auDessusDuBassinIlSePoseSurLEau(GameTestHelper aide) {
+        for (int x = -7; x <= 9; x++) {
+            for (int z = -7; z <= 9; z++) {
+                boolean bord = x == -7 || x == 9 || z == -7 || z == 9;
+                aide.setBlock(new BlockPos(x, 25, z), Blocks.STONE);
+                for (int y = 26; y <= 30; y++) {
+                    aide.setBlock(new BlockPos(x, y, z), bord ? Blocks.STONE : Blocks.WATER);
+                }
+            }
+        }
+        Vec3 pieds = new Vec3(1.5, 31, 1.5);
+        Seraphin boss = auCombat(aide, pieds.add(5, 9, 0), pieds);
+        boss.finirLePlongeon();
+        new SeraphinAttaques.Combat(boss).tick();           // le plongeon fini : il choisit ou se poser
+        double hauteur = boss.atterrissage().y - aide.absoluteVec(pieds).y;
+        aide.assertTrue(hauteur > 0.5 && hauteur < 1.1, "il se poserait a " + hauteur + " bloc de la surface");
+        boss.discard();
+        aide.succeed();
+    }
+
+    private static void dallage(GameTestHelper aide) {
         for (int x = -14; x <= 16; x++) {
             for (int z = -14; z <= 16; z++) {
                 aide.setBlock(new BlockPos(x, 30, z), Blocks.STONE);
             }
         }
+    }
+
+    /**
+     * Rien n'est force : il charge, tire, puis se pose pres du joueur et n'en bouge plus tant que l'oeil est ouvert, meme quand le
+     * joueur vient contre lui ; les coups portes du sol comptent. Sur un dallage en l'air, a l'ecart des barrieres de la structure d'essai.
+     */
+    @GameTest(template = "vide", batch = "siege_vol", timeoutTicks = 3000)
+    public static void auSiegeApresSonRayonIlSePoseEtNeBougePlus(GameTestHelper aide) {
+        dallage(aide);
         Vec3 pieds = new Vec3(1.5, 31, 1.5);
         Seraphin boss = auCombat(aide, pieds.add(9, 9, 0), pieds);
         Player joueur = (Player) boss.getTarget();
@@ -169,9 +303,10 @@ public final class SeraphinGameTests {
                 ouvert[0] = t;
             }
             if (pose[0] < 0) {
-                if (boss.getY() - sol < 0.3) {
+                if (arretePresDuSol(boss, sol)) {
                     pose[0] = t;
                     place[0] = boss.position();
+                    aPoseHauteur(aide, boss, sol);
                     double loin = Math.hypot(boss.getX() - joueur.getX(), boss.getZ() - joueur.getZ());
                     LOG.info("[essai] pose {} ticks apres l'ouverture de l'oeil, a {} blocs du joueur", t - ouvert[0], loin);
                     aide.assertTrue(loin > 3 && loin < 6, "pose a " + loin + " blocs du joueur");
