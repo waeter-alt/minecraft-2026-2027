@@ -3,6 +3,7 @@
 // Invoque avec une « Perche » (Tour des Souffles, le Siege) : apres son rayon il s'y tient au lieu de descendre, et seuls les plongeons le blessent.
 package fr.atelier.grappin;
 
+import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -10,6 +11,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -23,11 +26,15 @@ import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 public class Seraphin extends Monster {
+    /** Ses coups : data/donjon/damage_type/seraphin.json. */
+    static final ResourceKey<DamageType> DEGATS = ResourceKey.create(Registries.DAMAGE_TYPE,
+            ResourceLocation.fromNamespaceAndPath(Grappin.MODID, "seraphin"));
     private static final EntityDataAccessor<Boolean> OEIL_OUVERT = SynchedEntityData.defineId(Seraphin.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> DEUXIEME_PHASE = SynchedEntityData.defineId(Seraphin.class, EntityDataSerializers.BOOLEAN);
 
@@ -145,9 +152,9 @@ public class Seraphin extends Monster {
         return cible.canBeSeenAsEnemy();
     }
 
-    /** Degats sans cause : Minecraft ne les reduit pas a zero en difficulte Paisible (ceux d'un monstre le sont). */
+    /** Un type a lui, sans cause : l'armure compte, et aucune difficulte ne les change (ceux d'un monstre tombent a zero en Paisible). */
     public DamageSource sourceDegats() {
-        return this.damageSources().magic();
+        return this.damageSources().source(DEGATS);
     }
 
     /** Un monstre invoque par /summon perd son drapeau « persistant » (Mob le relit depuis ses donnees) : sans cela il disparait tout seul, inactif ou loin des joueurs. */

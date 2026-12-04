@@ -12,10 +12,13 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.DoubleTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -211,6 +214,43 @@ public final class SeraphinGameTests {
                 aide.succeed();
             }
         });
+    }
+
+    /** Un joueur factice avec les points d'une armure complete en netherite (armure 20, robustesse 12). */
+    private static Player enNetherite(GameTestHelper aide) {
+        Player joueur = aide.makeMockPlayer(GameType.SURVIVAL);
+        joueur.getAttribute(Attributes.ARMOR).setBaseValue(20);
+        joueur.getAttribute(Attributes.ARMOR_TOUGHNESS).setBaseValue(12);
+        return joueur;
+    }
+
+    private static float perdu(Player joueur) {
+        return joueur.getMaxHealth() - joueur.getHealth();
+    }
+
+    /** L'armure compte contre lui ; sans armure ses coups restent entiers, en toute difficulte, et sans recul propre. */
+    @GameTest(template = "vide")
+    public static void sonArmureProtegeLeJoueur(GameTestHelper aide) {
+        Seraphin boss = invoque(aide, false);
+        aide.assertTrue(!boss.sourceDegats().scalesWithDifficulty(), "en Paisible ses degats tomberaient a zero");
+        aide.assertTrue(boss.sourceDegats().is(DamageTypeTags.NO_KNOCKBACK), "ses coups repoussent au hasard");
+
+        Player nu = aide.makeMockPlayer(GameType.SURVIVAL);
+        nu.hurt(boss.sourceDegats(), 14.0F);
+        aide.assertTrue(Math.abs(perdu(nu) - 14.0F) < 0.01F, "sans armure : " + perdu(nu) + " au lieu de 14");
+
+        Player blinde = enNetherite(aide);
+        blinde.hurt(boss.sourceDegats(), 14.0F);
+        aide.assertTrue(Math.abs(perdu(blinde) - 4.37F) < 0.05F, "netherite complete : " + perdu(blinde) + " au lieu de 4,37");
+        aide.succeed();
+    }
+
+    @GameTest(template = "vide")
+    public static void sonArmureProtegeAussiDesPlumes(GameTestHelper aide) {
+        Player blinde = enNetherite(aide);
+        new Plume(aide.getLevel(), invoque(aide, false), new Vec3(1, 0, 0)).onHitEntity(new EntityHitResult(blinde));
+        aide.assertTrue(perdu(blinde) > 0 && perdu(blinde) < 0.3F * Reglages.PLUME_DEGATS.get().floatValue(), "plume sur la netherite : " + perdu(blinde));
+        aide.succeed();
     }
 
     @GameTest(template = "vide")

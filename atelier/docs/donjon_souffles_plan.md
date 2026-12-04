@@ -517,6 +517,10 @@ retirée (vent, bassin, phases) ; le sommet reste vide jusqu'au boss final.
   Séraphin vaincu ; sans cela on montait la Tour sans le combattre. La Fosse de l'aile B reste faisable avant lui avec la paravoile et la
   Cape, en redescendant par la corniche des soufflets : non fermé.
 - **Pas essayé en jeu** : le combat dans l'Aire.
+- **L'armure compte contre lui** (`donjon` 4.18.0, choix de Luca après l'avoir joué : mort en 2 coups en netherite complète). Ses coups ont
+  leur propre type de dégâts (`donjon:seraphin`, jamais mis à l'échelle de la difficulté) au lieu de « magic », qui ignore l'armure. Chiffres
+  inchangés ; en netherite complète sans enchantement : rayon environ 4,4, coup d'aile 2,8, plume 1,8. Sans armure, rien ne change. Vaut pour
+  tout Séraphin, ancien donjon céleste compris. Le rayon vise toujours jusqu'à l'instant du tir (signalé à Luca, pas changé).
 
 ## Pour l'agent qui construit
 

@@ -40,6 +40,8 @@
   "entity.donjon.golem.phase2": "The Root Guardian unleashes its fury!",
   "item.donjon.golem_spawn_egg": "Root Guardian Spawn Egg",
   "entity.donjon.seraphin.phase2": "The Seraph unleashes its fury!",
+  "death.attack.donjon.seraphin": "%1$s was struck down by the Seraph",
+  "death.attack.donjon.seraphin.player": "%1$s was struck down by the Seraph",
   "entity.donjon.plume": "Seraph Feather",
   "item.donjon.seraphin_spawn_egg": "Seraph Spawn Egg",
   "entity.donjon.rodeur": "Root Prowler",
