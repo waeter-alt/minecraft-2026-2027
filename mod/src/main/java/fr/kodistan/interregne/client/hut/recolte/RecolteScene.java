@@ -142,18 +142,28 @@ public final class RecolteScene
         final double row2 = Math.max(32, row1Bottom + 1 + 4.5 * scale(7, 1, s) / s);
         final double row2Bottom = row2 + 6.5 * scale(7, 1, s) / s;
         final String bonus = "+" + b + " %";
-        final double bonusLeft = text(c, font, bonus, gx - 4, row1, full ? RecolteGame.GREEN : RecolteGame.CREAM, 8, Align.RIGHT, 1 + game.punch() * 0.45, s);
+        text(c, font, bonus, gx - 4, row1, full ? RecolteGame.GREEN : RecolteGame.CREAM, 8, Align.RIGHT, 1 + game.punch() * 0.45, s);
         final boolean streakShown = game.streak() >= 3 && state != RecolteGame.State.DONE && state != RecolteGame.State.IDLE;
-        final double streakLeft = streakShown
-          ? text(c, font, "Série ×" + game.streak(), W - 10, row2, RecolteGame.GREEN, 6, Align.RIGHT, 1 + game.punch() * 0.25, s) : W;
-        // The crate's name on the first row; if it reaches the bonus, on the second, left of the streak; else not at all
-        // (the crate's skin already says it), never under the result
-        final double nameRight = 10 + width(font, sk.name(), 7, 1, s);
-        if (nameRight + 3 <= bonusLeft)
+        if (streakShown)
+        {
+            text(c, font, "Série ×" + game.streak(), W - 10, row2, RecolteGame.GREEN, 6, Align.RIGHT, 1 + game.punch() * 0.25, s);
+        }
+        // The crate's name always on the same row whatever the crate and during a catch's punch: the row is chosen from the
+        // longest name against the widest bonus and streak at their full punch, with a clear gap. First row when it fits,
+        // else the second (except under the result), else not at all: the crate's skin already says it
+        final double gap = Math.max(6, 4 / s);
+        double nameWidth = 0;
+        for (final RecolteSkins.Skin any : RecolteSkins.all())
+        {
+            nameWidth = Math.max(nameWidth, width(font, any.name(), 7, 1, s));
+        }
+        final double bonusRoom = gx - 4 - width(font, "+" + DepotTuning.BONUS_MAX + " %", 8, 1.45, s);
+        final double streakRoom = W - 10 - width(font, "Série ×" + DepotTuning.MAX_PLAUSIBLE_CATCHES, 6, 1.25, s);
+        if (10 + nameWidth + gap <= bonusRoom)
         {
             text(c, font, sk.name(), 10, row1, RecolteGame.CREAM, 7, Align.LEFT, 1, s);
         }
-        else if (state != RecolteGame.State.DONE && nameRight + 3 <= streakLeft)
+        else if (state != RecolteGame.State.DONE && 10 + nameWidth + gap <= streakRoom)
         {
             text(c, font, sk.name(), 10, row2, RecolteGame.CREAM, 7, Align.LEFT, 1, s);
         }

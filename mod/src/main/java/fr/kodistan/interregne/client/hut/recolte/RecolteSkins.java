@@ -53,4 +53,12 @@ public final class RecolteSkins
     {
         return SKINS.getOrDefault(crate, SKINS.get(Crate.BOIS));
     }
+
+    /**
+     * Every skin, so the HUD can lay out the crate's name the same way whatever the crate.
+     */
+    public static Iterable<Skin> all()
+    {
+        return SKINS.values();
+    }
 }
