@@ -3,6 +3,7 @@ package fr.kodistan.interregne.client.hut.recolte;
 import fr.kodistan.interregne.region.Crate;
 import fr.kodistan.interregne.region.DepotTuning;
 import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.LightTexture;
@@ -23,7 +24,8 @@ import java.util.concurrent.ThreadLocalRandom;
  * The scene keeps the mock-up's 320 × 200 frame at the width it is given; shapes are drawn in its units on a
  * {@link Canvas}. Text is Minecraft's, outlined in black like the mock-up's stroked text, at the mock-up's size (its
  * cap height: size × scale / 9 GUI units) but never under 1 GUI unit, so the small labels stay readable at every GUI
- * scale; the result's lines wrap when that floor makes them wider than the panel.
+ * scale. The end result has a lower floor (two screen pixels per font pixel) so it stays compact and leaves the heap
+ * in sight; see {@link #result}.
  */
 public final class RecolteScene
 {
@@ -252,52 +254,78 @@ public final class RecolteScene
     }
 
     /**
-     * The compact result at the top (the mock-up's 50,30 → 270,76), starting under the bonus at {@code top}; when the
-     * text floor wraps a line, it first widens to the scene, then grows down.
+     * The compact result at the top (the mock-up's 50,30 → 270,76), starting under the bonus at {@code top}. Its text
+     * floor is two screen pixels per font pixel rather than one GUI unit: at a big GUI scale the scene is small, and a
+     * one-GUI-unit floor made the panel five rows tall, hiding the heap it must leave in sight. When a line still does
+     * not fit, the panel widens to the scene; if it then reaches past the mock-up's bottom, the hint (the cash button
+     * under the scene says the same) is left out.
      */
     private static void result(final Canvas c, final Font font, final RecolteGame game, final double s, final String hint, final double top)
     {
+        final double floor = Math.min(1, 2 / Math.max(1, Minecraft.getInstance().getWindow().getGuiScale()));
         final int b = game.bonusPercent();
-        final String[] texts = {
-          "Récolte terminée !  +" + b + " %" + (b >= DepotTuning.BONUS_MAX ? " (max)" : ""),
-          game.caught() + " attrapées · " + game.missed() + " tombées · meilleure série " + game.best(),
-          hint};
-        final int[] colors = {RecolteGame.GOLD, TXT, DIM};
-        final double[] sizes = {8.5, 6, 5.5};
-        final double[] minRows = {14, 12, 12};
-        final boolean fits = font.width(bold(texts[0])) * scale(sizes[0], 1, s) <= 220 * s - 8
-          && font.width(bold(texts[1])) * scale(sizes[1], 1, s) <= 220 * s - 8
-          && (hint == null || font.width(bold(hint)) * scale(sizes[2], 1, s) <= 220 * s - 8);
-        final double panelX = fits ? 50 : 8;
-        final double panelW = W - 2 * panelX;
-        final double avail = panelW * s - 8;
-
-        final List<FormattedCharSequence> rows = new ArrayList<>();
-        final List<double[]> metrics = new ArrayList<>();
-        double used = 5;
-        for (int i = 0; i < texts.length; i++)
+        final String title = "Récolte terminée !  +" + b + " %" + (b >= DepotTuning.BONUS_MAX ? " (max)" : "");
+        final String stats = game.caught() + " attrapées · " + game.missed() + " tombées · meilleure série " + game.best();
+        ResultLayout layout = ResultLayout.of(font, s, floor, top, title, stats, hint);
+        if (hint != null && !hint.isEmpty() && top + layout.height > RESULT_BOTTOM)
         {
-            if (texts[i] == null || texts[i].isEmpty())
-            {
-                continue;
-            }
-            final double k = scale(sizes[i], 1, s);
-            final List<FormattedCharSequence> split = font.split(bold(texts[i]), Math.max(20, (int) Math.floor(avail / k)));
-            for (int r = 0; r < split.size(); r++)
-            {
-                final double rowH = Math.max(r == 0 ? minRows[i] : 0, (9 * k + 1) / s);
-                rows.add(split.get(r));
-                metrics.add(new double[] {used + rowH / 2, k, colors[i], rowH});
-                used += rowH;
-            }
+            layout = ResultLayout.of(font, s, floor, top, title, stats, null);
         }
-        final double panelH = Math.max(46, used + 4);
-        c.rect(panelX, top, panelW, panelH, 0xE6140F0C);
-        c.rect(panelX, top, panelW, 2, RecolteGame.GOLD);
-        for (int i = 0; i < rows.size(); i++)
+        c.rect(layout.x, top, layout.width, layout.height, 0xE6140F0C);
+        c.rect(layout.x, top, layout.width, 2, RecolteGame.GOLD);
+        for (int i = 0; i < layout.rows.size(); i++)
         {
-            final double[] m = metrics.get(i);
-            draw(c, font, rows.get(i), panelX + panelW / 2, top + m[0], (int) m[2], m[1], Align.CENTER, s);
+            final double[] m = layout.metrics.get(i);
+            draw(c, font, layout.rows.get(i), layout.x + layout.width / 2, top + m[0], (int) m[2], m[1], Align.CENTER, s);
+        }
+    }
+
+    /**
+     * Where the mock-up's result panel ends (30 + 46), plus a little room for the push under the bonus row.
+     */
+    private static final double RESULT_BOTTOM = 80;
+
+    private record ResultLayout(double x, double width, double height, List<FormattedCharSequence> rows, List<double[]> metrics)
+    {
+        static ResultLayout of(final Font font, final double s, final double floor, final double top, final String title, final String stats,
+          @Nullable final String hint)
+        {
+            final String[] texts = {title, stats, hint};
+            final int[] colors = {RecolteGame.GOLD, TXT, DIM};
+            final double[] sizes = {8.5, 6, 5.5};
+            final double[] minRows = {14, 12, 12};
+            boolean fits = true;
+            for (int i = 0; i < texts.length; i++)
+            {
+                if (texts[i] != null && font.width(bold(texts[i])) * scale(sizes[i], 1, s, floor) > 220 * s - 8)
+                {
+                    fits = false;
+                }
+            }
+            final double panelX = fits ? 50 : 8;
+            final double panelW = W - 2 * panelX;
+            final double avail = panelW * s - 8;
+
+            final List<FormattedCharSequence> rows = new ArrayList<>();
+            final List<double[]> metrics = new ArrayList<>();
+            double used = 5;
+            for (int i = 0; i < texts.length; i++)
+            {
+                if (texts[i] == null || texts[i].isEmpty())
+                {
+                    continue;
+                }
+                final double k = scale(sizes[i], 1, s, floor);
+                final List<FormattedCharSequence> split = font.split(bold(texts[i]), Math.max(20, (int) Math.floor(avail / k)));
+                for (int r = 0; r < split.size(); r++)
+                {
+                    final double rowH = Math.max(r == 0 ? minRows[i] : 0, (9 * k + 1) / s);
+                    rows.add(split.get(r));
+                    metrics.add(new double[] {used + rowH / 2, k, colors[i], rowH});
+                    used += rowH;
+                }
+            }
+            return new ResultLayout(panelX, panelW, Math.max(46, used + 4), rows, metrics);
         }
     }
 
@@ -316,7 +344,12 @@ public final class RecolteScene
      */
     private static double scale(final double size, final double pop, final double s)
     {
-        return Math.max(1, size * s / 9) * pop;
+        return scale(size, pop, s, 1);
+    }
+
+    private static double scale(final double size, final double pop, final double s, final double floor)
+    {
+        return Math.max(floor, size * s / 9) * pop;
     }
 
     private static double width(final Font font, final String text, final double size, final double pop, final double s)
