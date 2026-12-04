@@ -7,6 +7,7 @@ import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.heraldry.Heraldry;
 import fr.kodistan.interregne.network.RegionActionPayload;
+import fr.kodistan.interregne.war.WarAssaults;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -233,19 +234,29 @@ public final class Regions
             }
             comptoir.pos = depot.getPosition();
             comptoir.level = depot.getBuildingLevel();
-            produce(level, comptoir);
+            if (produceUnlessRuined(level, comptoir, level.getGameTime()) > 0)
+            {
+                final BlockPos pos = comptoir.pos;
+                level.sendParticles(ParticleTypes.HAPPY_VILLAGER, pos.getX() + 0.5, pos.getY() + 1.1, pos.getZ() + 0.5, 6, 0.3, 0.2, 0.3, 0.02);
+                level.playSound(null, pos, SoundEvents.WOOD_PLACE, SoundSource.BLOCKS, 0.6F, 0.9F);
+            }
             data.touch();
         }
     }
 
-    private static void produce(final ServerLevel level, final RegionData.Comptoir comptoir)
+    /**
+     * Like the mine, a Dépôt left in ruins by an assault makes nothing until it is rebuilt: otherwise its reserve would
+     * fill again after the pillage, out of reach of any later assault (the pillage only happens when the building falls).
+     * The clock still moves, so the rebuilt Dépôt does not catch up on the time it lay in ruins. Returns the crates made.
+     */
+    public static int produceUnlessRuined(final ServerLevel level, final RegionData.Comptoir comptoir, final long now)
     {
-        if (produce(comptoir, level.getGameTime()) > 0)
+        if (comptoir.pos != null && WarAssaults.isRuined(level, comptoir.pos))
         {
-            final BlockPos pos = comptoir.pos;
-            level.sendParticles(ParticleTypes.HAPPY_VILLAGER, pos.getX() + 0.5, pos.getY() + 1.1, pos.getZ() + 0.5, 6, 0.3, 0.2, 0.3, 0.02);
-            level.playSound(null, pos, SoundEvents.WOOD_PLACE, SoundSource.BLOCKS, 0.6F, 0.9F);
+            comptoir.lastTime = now;
+            return 0;
         }
+        return produce(comptoir, now);
     }
 
     /**
