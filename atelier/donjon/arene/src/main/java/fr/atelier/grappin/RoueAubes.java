@@ -105,7 +105,12 @@ public class RoueAubes extends HorizontalDirectionalBlock implements SimpleWater
         if (!(etat.getBlock() instanceof RoueAubes)) {
             return;
         }
-        LOG.info("[Roue] clic de {} en {} : {}", joueur.getScoreboardName(), pos.toShortString(), etat.getValue(FIXEE) ? "verrouillee" : "lancee");
+        boolean freinee = !etat.getValue(FIXEE) && briserFreins(joueur, pos);
+        LOG.info("[Roue] clic de {} en {} : {}", joueur.getScoreboardName(), pos.toShortString(),
+                freinee ? "freins brises" : etat.getValue(FIXEE) ? "verrouillee" : "lancee");
+        if (freinee) {
+            return;     // elle ne part qu'au clic suivant : lancee maintenant, le donjon (Roue Maitresse) la remettrait aussitot a l'arret
+        }
         if (!etat.getValue(FIXEE)) {
             lancer(niveau, pos, etat);
             return;
@@ -116,6 +121,24 @@ public class RoueAubes extends HorizontalDirectionalBlock implements SimpleWater
             monde.sendParticles(ParticleTypes.WAX_ON, pos.getX() + 0.5, pos.getY() + 1.1, pos.getZ() + 0.5, 30, 0.6, 0.6, 0.6, 0.5);
         }
         joueur.displayClientMessage(Component.translatable("message.donjon.roue_aubes.verrouillee").withStyle(ChatFormatting.YELLOW), true);
+    }
+
+    /** Un frein : un bloc que le tourbillon sait briser (tag donjon:cassable), colle a la roue. */
+    static boolean estFrein(Level niveau, BlockPos bloc, BlockPos roue) {
+        return bloc.distManhattan(roue) == 1 && niveau.getBlockState(bloc).is(CapeEvenements.CASSABLE);
+    }
+
+    private static boolean briserFreins(Player joueur, BlockPos roue) {
+        Level niveau = joueur.level();
+        boolean brises = false;
+        for (Direction cote : Direction.values()) {
+            BlockPos voisin = roue.relative(cote);
+            if (estFrein(niveau, voisin, roue)) {
+                niveau.destroyBlock(voisin, false, joueur);
+                brises = true;
+            }
+        }
+        return brises;
     }
 
     /** Toute roue lancee a une image en attente, qu'elle le soit par un tourbillon ou par une fonction du donjon. */

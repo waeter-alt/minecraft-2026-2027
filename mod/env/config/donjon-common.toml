@@ -74,7 +74,3 @@ paravoileVitesse = 0.36
 # Default: 0.09
 # Range: 0.0 ~ 0.5
 paravoileDescente = 0.09
-#Seraphin, Siege de la Tour des Souffles : plongeons reussis qu'il faut pour chaque moitie de sa vie.
-# Default: 5
-# Range: 1 ~ 20
-seraphinPlongeonsParPhase = 3

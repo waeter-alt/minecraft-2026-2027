@@ -1,6 +1,6 @@
 // [claude-build] Le Seraphin : boss volant du donjon n°3. Un oeil entoure d'ailes qui flotte au-dessus de ses cibles (sans gravite), avec une barre de vie de boss.
 // Les attaques sont dans SeraphinAttaques, les chiffres de combat dans SeraphinLogique ; ici : attributs, etat de l'oeil, barre de vie, degats.
-// Invoque avec une « Perche » (Tour des Souffles, le Siege) : apres son rayon il s'y tient au lieu de descendre, et seuls les plongeons le blessent.
+// Invoque avec une « Perche » (Tour des Souffles, le Siege) : il y charge son rayon puis se pose au sol, immobile ; seule une arme en main le blesse, oeil ouvert.
 package fr.atelier.grappin;
 
 import net.minecraft.core.registries.Registries;
@@ -41,7 +41,7 @@ public class Seraphin extends Monster {
     private boolean aPortee = false;                  // vrai apres le tir : il descend a hauteur des joueurs pour qu'on le frappe a l'epee (pas sauvegarde)
     private Vec3 perche;                              // le Siege : ou il monte quand son oeil s'ouvre ; null = il se bat comme d'origine
     private double[] arene;                           // {x du centre, z du centre, rayon, plafond} : il n'en sort pas ; null = pas de limite
-    private boolean frappe = false;                   // un plongeon vient de le toucher : Combat le lit et reprend son rythme
+    private Vec3 atterrissage;                        // le Siege : ou il se pose apres son rayon, sans plus bouger ; null = en vol (pas sauvegarde)
 
     private final ServerBossEvent barre = new ServerBossEvent(Component.translatable("entity.donjon.seraphin"),
             BossEvent.BossBarColor.WHITE, BossEvent.BossBarOverlay.NOTCHED_10);
@@ -97,11 +97,12 @@ public class Seraphin extends Monster {
         return perche;
     }
 
-    /** Vrai une fois apres chaque plongeon qui l'a touche. */
-    public boolean consommerPlongeon() {
-        boolean f = frappe;
-        frappe = false;
-        return f;
+    public Vec3 atterrissage() {
+        return atterrissage;
+    }
+
+    public void setAtterrissage(Vec3 point) {
+        this.atterrissage = point;
     }
 
     @Override
@@ -176,26 +177,21 @@ public class Seraphin extends Monster {
     @Override
     public boolean hurt(DamageSource source, float amount) {
         if (perche != null && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {      // /kill et le vide passent toujours
-            return blesseAuSiege(source);
+            return blesseAuSiege(source, amount);
         }
         return super.hurt(source, (float) (amount * SeraphinLogique.facteurDegats(oeilOuvert(), Reglages.AILES_FERMEES.get())));
     }
 
-    /** Le Siege : un plongeon retire une part fixe et referme l'oeil ; tout le reste (fleches, coups au sol, second coup) rebondit. */
-    private boolean blesseAuSiege(DamageSource source) {
+    /** Le Siege : seule une arme en main le blesse, oeil ouvert (au sol comme en plongeant) ; tout le reste rebondit. */
+    private boolean blesseAuSiege(DamageSource source, float amount) {
         Entity direct = source.getDirectEntity();
-        float degats = SeraphinLogique.degatsSiege(source.is(DamageTypes.PLAYER_ATTACK) && direct instanceof Player,
-                direct != null && !direct.onGround(), oeilOuvert(), getMaxHealth(), Reglages.PLONGEONS.get());
-        if (degats <= 0 || !super.hurt(source, degats)) {
-            if (direct != null) {
-                this.playSound(SoundEvents.SHIELD_BLOCK, 1.5F, 0.7F);
-            }
-            return false;
+        if (oeilOuvert() && source.is(DamageTypes.PLAYER_ATTACK) && direct instanceof Player) {
+            return super.hurt(source, amount);          // un coup trop rapproche est ignore par le jeu, sans le bruit du bouclier
         }
-        setOeilOuvert(false);
-        frappe = true;
-        this.playSound(SoundEvents.PLAYER_ATTACK_CRIT, 4.0F, 0.6F);
-        return true;
+        if (direct != null) {
+            this.playSound(SoundEvents.SHIELD_BLOCK, 1.5F, 0.7F);
+        }
+        return false;
     }
 
     /** Fonctions executees a la mort du boss : un monde (datapack) les declare dans le tag donjon:seraphin_mort, comme le donjon n°3 pour ouvrir sa sortie. */

@@ -393,7 +393,27 @@ def coup_de_tourbillon(m, freins_brises):
     m.cases[txt(B["roue"]["pos"])] = "donjon:roue_aubes[facing=east,lancee=true,fixee=false]"
 
 
+def clic_droit(m):
+    """Un clic droit (comme dans le mod, RoueAubes.cliquer) : des freins encore la, il les brise sans lancer ; sinon il lance la roue."""
+    tiennent = [fr for fr in B["freins"] if "planche_station" in m.cases[txt(fr["pos"])]]
+    if tiennent:
+        for fr in tiennent:
+            m.cases[txt(fr["pos"])] = "minecraft:water"
+    else:
+        m.cases[txt(B["roue"]["pos"])] = "donjon:roue_aubes[facing=east,lancee=true,fixee=false]"
+
+
 class TestLesFreinsEtLaRoue(unittest.TestCase):
+    def test_deux_clics_droits_suffisent_sans_la_cape(self):
+        m = depart()
+        clic_droit(m)
+        m.tick()
+        self.assertEqual((m.s("freins"), m.s("roueb")), (1, 0))
+        clic_droit(m)
+        m.tick()
+        self.assertEqual(m.s("roueb"), 1)
+        self.assertIn(("fill", "minecraft:water", "donjon:courant_pertuis"), m.evenements)
+
     def test_un_premier_tourbillon_qui_brise_les_trois_freins_ne_lance_pas_la_roue(self):
         m = depart()
         coup_de_tourbillon(m, B["freins"])

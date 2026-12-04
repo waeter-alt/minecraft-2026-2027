@@ -178,7 +178,7 @@ public final class CapeEvenements {
         }
     }
 
-    private static final net.minecraft.tags.TagKey<net.minecraft.world.level.block.Block> CASSABLE = net.minecraft.tags.TagKey.create(
+    static final net.minecraft.tags.TagKey<net.minecraft.world.level.block.Block> CASSABLE = net.minecraft.tags.TagKey.create(
             net.minecraft.core.registries.Registries.BLOCK, net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(Grappin.MODID, "cassable"));
 
     /** Le tourbillon, sur les blocs a sa portee : il brise les barrages de planches (tag donjon:cassable) et lance les roues a aubes. */

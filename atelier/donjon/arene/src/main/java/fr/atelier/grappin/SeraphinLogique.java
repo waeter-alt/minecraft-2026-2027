@@ -15,14 +15,6 @@ public final class SeraphinLogique {
         return oeilOuvert ? 1.0 : facteurAilesFermees;
     }
 
-    /**
-     * Le Siege (Tour des Souffles) : seul un coup porte en l'air par un joueur sur l'oeil ouvert le blesse, d'une part fixe quelle que soit l'arme
-     * (`parPhase` plongeons par moitie de vie ; le millieme en plus evite qu'un reste d'arrondi demande un coup de trop).
-     */
-    public static float degatsSiege(boolean coupDeJoueur, boolean enLAir, boolean oeilOuvert, float vieMax, int parPhase) {
-        return coupDeJoueur && enLAir && oeilOuvert ? vieMax / (2 * parPhase) + 0.001F : 0;
-    }
-
     /** Le point {x, y, z} le plus proche dans son arene : un cylindre de centre (cx, cz) et de rayon `rayon`, ferme en haut par `plafond`. */
     public static double[] dansLArene(double x, double y, double z, double cx, double cz, double rayon, double plafond) {
         double dx = x - cx, dz = z - cz, d = Math.hypot(dx, dz);

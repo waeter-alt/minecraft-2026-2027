@@ -63,29 +63,34 @@ public final class SeraphinGameTests {
         aide.succeed();
     }
 
+    private static void aPerdu(GameTestHelper aide, Seraphin boss, float vieAvant, float attendu, String message) {
+        aide.assertTrue(Math.abs(vieAvant - boss.getHealth() - attendu) < 0.01F, message + " : il a perdu " + (vieAvant - boss.getHealth()));
+    }
+
     @GameTest(template = "vide")
-    public static void auSiegeSeulUnPlongeonSurLOeilOuvertLeBlesse(GameTestHelper aide) {
+    public static void auSiegeChaqueCoupDEpeeSurLOeilOuvertCompte(GameTestHelper aide) {
         Seraphin boss = invoque(aide, true);
         Player joueur = aide.makeMockPlayer(GameType.SURVIVAL);
         float vie = boss.getHealth();
 
         boss.hurt(boss.damageSources().generic(), 20.0F);
-        aide.assertTrue(boss.getHealth() == vie, "des degats sans joueur l'ont blesse");
-        joueur.setOnGround(false);
-        coup(boss, joueur);
-        aide.assertTrue(boss.getHealth() == vie, "un coup sur l'oeil ferme l'a blesse");
-        boss.setOeilOuvert(true);
+        aPerdu(aide, boss, vie, 0, "des degats sans joueur l'ont blesse");
         joueur.setOnGround(true);
         coup(boss, joueur);
-        aide.assertTrue(boss.getHealth() == vie, "un coup porte depuis le sol l'a blesse");
+        aPerdu(aide, boss, vie, 0, "un coup sur l'oeil ferme l'a blesse");
 
+        boss.setOeilOuvert(true);
+        boss.invulnerableTime = 0;
+        boss.hurt(boss.damageSources().explosion(joueur, joueur), 20.0F);
+        aPerdu(aide, boss, vie, 0, "autre chose qu'une arme en main l'a blesse");
+        coup(boss, joueur);
+        aPerdu(aide, boss, vie, 6, "un coup porte depuis le sol n'a pas compte");
+        coup(boss, joueur);
+        aPerdu(aide, boss, vie, 12, "le deuxieme coup n'a pas compte");
+        aide.assertTrue(boss.oeilOuvert(), "l'oeil se referme au premier coup");
         joueur.setOnGround(false);
         coup(boss, joueur);
-        float attendu = vie - vie / 10.0F;
-        aide.assertTrue(Math.abs(boss.getHealth() - attendu) < 0.01F, "un plongeon retire un dixieme : " + boss.getHealth());
-        aide.assertTrue(!boss.oeilOuvert(), "l'oeil reste ouvert apres le plongeon");
-        coup(boss, joueur);
-        aide.assertTrue(Math.abs(boss.getHealth() - attendu) < 0.01F, "un second coup du meme passage a compte");
+        aPerdu(aide, boss, vie, 18, "un coup porte en plongeant n'a pas compte");
 
         boss.kill();
         aide.assertTrue(boss.isDeadOrDying(), "/kill ne passe plus");
@@ -97,6 +102,10 @@ public final class SeraphinGameTests {
 
     /** Un Seraphin avec tout son comportement, parti de `depart`, qui vise un joueur factice sous sa perche (positions relatives a l'essai). */
     private static Seraphin auCombat(GameTestHelper aide, Vec3 depart) {
+        return auCombat(aide, depart, CIBLE);
+    }
+
+    private static Seraphin auCombat(GameTestHelper aide, Vec3 depart, Vec3 pieds) {
         ChunkPos c = new ChunkPos(aide.absolutePos(BlockPos.ZERO));
         for (int dx = -3; dx <= 3; dx++) {
             for (int dz = -3; dz <= 3; dz++) {
@@ -108,36 +117,49 @@ public final class SeraphinGameTests {
         boss.moveTo(d.x, d.y, d.z);
         CompoundTag donnees = new CompoundTag();
         boss.saveWithoutId(donnees);
-        donnees.put("Perche", liste(aide.absoluteVec(PERCHE)));
+        donnees.put("Perche", liste(aide.absoluteVec(pieds.add(0, 10, 0))));
         boss.load(donnees);
         Player joueur = aide.makeMockPlayer(GameType.SURVIVAL);
-        Vec3 sol = aide.absoluteVec(CIBLE);
+        Vec3 sol = aide.absoluteVec(pieds);
         joueur.setPos(sol.x, sol.y, sol.z);
         boss.setTarget(joueur);
         return boss;
     }
 
-    /** Rien n'est force : il charge, monte a sa perche, un plongeon le touche, puis il recommence et y reste jusqu'a la fermeture de l'oeil. */
+    /**
+     * Rien n'est force : il charge, tire, puis se pose au sol pres du joueur et n'en bouge plus tant que l'oeil est ouvert, meme quand le
+     * joueur vient contre lui ; les coups portes du sol comptent. Sur un dallage en l'air, a l'ecart des barrieres de la structure d'essai.
+     */
     @GameTest(template = "vide", batch = "siege_vol", timeoutTicks = 3000)
-    public static void auSiegeIlTientSaPercheEtRecommenceApresUnPlongeon(GameTestHelper aide) {
-        Seraphin boss = auCombat(aide, PERCHE.add(14, -1, 0));
+    public static void auSiegeApresSonRayonIlSePoseEtNeBougePlus(GameTestHelper aide) {
+        for (int x = -14; x <= 16; x++) {
+            for (int z = -14; z <= 16; z++) {
+                aide.setBlock(new BlockPos(x, 30, z), Blocks.STONE);
+            }
+        }
+        Vec3 pieds = new Vec3(1.5, 31, 1.5);
+        Seraphin boss = auCombat(aide, pieds.add(9, 9, 0), pieds);
         Player joueur = (Player) boss.getTarget();
+        double sol = aide.absoluteVec(pieds).y;
         float vie = boss.getHealth();
-        long[] ouvert = {-1};                      // instant ou l'oeil s'est ouvert
-        long[] arrive = {-1};                      // instant ou il a atteint sa perche
-        int[] passage = {0};
+        long[] ouvert = {-1};                       // instant ou l'oeil s'est ouvert
+        long[] pose = {-1};                         // instant ou il a touche le sol
+        Vec3[] place = {null};
+        boolean[] fini = {false};
         aide.onEachTick(() -> {
-            if (passage[0] == 2) {
+            if (fini[0]) {
                 return;
             }
-            aide.assertTrue(!boss.aPortee(), "au Siege il redescend a hauteur du joueur");
+            joueur.setHealth(joueur.getMaxHealth());      // ses plongeons d'attaque ne doivent pas finir l'essai
             long t = aide.getTick();
             if (!boss.oeilOuvert()) {
-                if (ouvert[0] >= 0) {               // l'oeil s'est referme tout seul
-                    aide.assertTrue(arrive[0] >= 0, "l'oeil s'est referme avant qu'il atteigne sa perche");
-                    LOG.info("[essai] passage sans plongeon : {} ticks a la perche", t - arrive[0]);
-                    aide.assertTrue(t - arrive[0] >= Reglages.OEIL_OUVERT.get(), "il n'est reste que " + (t - arrive[0]) + " ticks a la perche");
-                    passage[0] = 2;
+                if (ouvert[0] >= 0) {
+                    aide.assertTrue(pose[0] >= 0, "l'oeil s'est referme sans qu'il se soit pose");
+                    LOG.info("[essai] au sol {} ticks", t - pose[0]);
+                    aide.assertTrue(t - pose[0] >= 80, "il n'est reste que " + (t - pose[0]) + " ticks au sol");
+                    coup(boss, joueur);
+                    aPerdu(aide, boss, vie, 12, "un coup apres la fermeture de l'oeil a compte");
+                    fini[0] = true;
                     boss.discard();
                     aide.succeed();
                 }
@@ -146,21 +168,28 @@ public final class SeraphinGameTests {
             if (ouvert[0] < 0) {
                 ouvert[0] = t;
             }
-            double ecart = boss.position().distanceTo(boss.perche());
-            if (arrive[0] < 0 && ecart < 1.5) {
-                arrive[0] = t;
-                LOG.info("[essai] perche atteinte {} ticks apres l'ouverture de l'oeil", t - ouvert[0]);
-                if (passage[0] == 0) {
-                    joueur.setOnGround(false);
-                    coup(boss, joueur);
-                    aide.assertTrue(Math.abs(boss.getHealth() - (vie - vie / 10.0F)) < 0.01F, "le plongeon n'a pas compte : " + boss.getHealth());
-                    aide.assertTrue(!boss.oeilOuvert(), "l'oeil reste ouvert apres le plongeon");
-                    passage[0] = 1;
-                    ouvert[0] = -1;
-                    arrive[0] = -1;
+            if (pose[0] < 0) {
+                if (boss.getY() - sol < 0.3) {
+                    pose[0] = t;
+                    place[0] = boss.position();
+                    double loin = Math.hypot(boss.getX() - joueur.getX(), boss.getZ() - joueur.getZ());
+                    LOG.info("[essai] pose {} ticks apres l'ouverture de l'oeil, a {} blocs du joueur", t - ouvert[0], loin);
+                    aide.assertTrue(loin > 3 && loin < 6, "pose a " + loin + " blocs du joueur");
+                } else {
+                    aide.assertTrue(t - ouvert[0] < 90, "toujours en l'air " + (t - ouvert[0]) + " ticks apres l'ouverture de l'oeil : " + (boss.getY() - sol));
                 }
-            } else if (arrive[0] >= 0) {
-                aide.assertTrue(ecart < 1.5, "il a quitte sa perche, oeil ouvert : " + ecart);
+                return;
+            }
+            aide.assertTrue(boss.position().distanceTo(place[0]) < 0.4, "il a bouge de " + boss.position().distanceTo(place[0]) + " une fois pose");
+            if (t == pose[0] + 20) {
+                joueur.setPos(place[0].x + 2.0, sol, place[0].z);        // le joueur vient contre lui
+            } else if (t == pose[0] + 30) {
+                joueur.setOnGround(true);
+                coup(boss, joueur);
+                aPerdu(aide, boss, vie, 6, "un coup porte du sol n'a pas compte");
+            } else if (t == pose[0] + 45) {
+                coup(boss, joueur);
+                aPerdu(aide, boss, vie, 12, "le deuxieme coup n'a pas compte");
             }
         });
     }

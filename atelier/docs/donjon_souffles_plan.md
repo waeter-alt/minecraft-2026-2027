@@ -524,6 +524,18 @@ retirée (vent, bassin, phases) ; le sommet reste vide jusqu'au boss final.
 - **Le rayon s'esquive** (`donjon` 4.19.0, « Oui, fige-la ») : il suit sa cible, puis le point visé se fige 10 ticks (0,5 s) avant le tir
   (réglage `seraphinRayonFige`, 0 = comme avant). Un point et non une direction : le boss vole pendant la charge, le rayon part de son œil
   vers ce point. Marcher de côté suffit ; immobile, on est touché. Pas essayé en jeu.
+- **Il se touche à l'épée** (`donjon` 4.20.0, Luca : « il est trop dans les airs », puis « Chaque coup compte »). Après son rayon il descend
+  (25 ticks au plus) se poser à 4,5 blocs du joueur, du côté d'où il venait, et ne bouge plus tant que l'œil est ouvert (environ 5 s au sol) ;
+  puis il remonte, et son coup d'aile pousse qui reste collé. Tout coup porté à la main sur l'œil ouvert retire ses vrais dégâts, du sol
+  comme en plongeant ; œil fermé, ou flèche, rien (bruit de bouclier). Le réglage `seraphinPlongeonsParPhase` et sa « part fixe » par
+  plongeon disparaissent : la durée du combat dépend de l'arme (environ 5 descentes avec une épée en netherite sans enchantement). Mod seul :
+  la Tour n'est pas reposée. Le sous-titre de l'entrée (« Son œil ne craint que les coups venus du ciel ») et l'objectif restent faux jusqu'à la
+  prochaine reconstruction. Pas essayé en jeu, dont la portée sous Better Combat.
+- **La Roue Maîtresse se passe au clic droit** (`donjon` 4.20.0, Luca : « celui la aussi doit s'activer avec un clic droit » ; remplace
+  « Garde la Cape »). Son clic arrivait déjà au serveur, mais les freins tenant, le datapack la remettait aussitôt à l'arrêt ; et viser le
+  frein du haut, devant son cœur, perdait le clic. Désormais un premier clic droit sur la roue brise les planches `donjon:cassable` qui la
+  touchent, sans la lancer (« Les freins ont cédé »), et le suivant la lance. La Cape marche toujours. Mod seul. Le clic à la souris n'est pas
+  testable sans joueur.
 
 ## Pour l'agent qui construit
 

@@ -316,10 +316,6 @@ class TestLeSommet(unittest.TestCase):
                 ds.ecrire(save, PARTS, INFOS, exports)
             self.assertEqual(json.loads(chemin.read_text(encoding="utf-8"))["values"], ["autre:fonction", "atelier:souffles_seraphin_mort"])
 
-    def test_le_seraphin_est_un_mini_boss_trois_plongeons_par_moitie_de_sa_vie(self):
-        reglages = (Path(__file__).resolve().parents[2] / "mod/env/config/donjon-common.toml").read_text(encoding="utf-8")
-        self.assertRegex(reglages, r"(?m)^seraphinPlongeonsParPhase = 3$")     # 6 plongeons en tout ; le boss final viendra plus tard
-
     def test_la_remise_a_zero_rescelle_le_bord(self):
         r = lignes("souffles_reset")
         for c in ("porte3", "couronne", "lac"):

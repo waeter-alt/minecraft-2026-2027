@@ -49,7 +49,7 @@ public final class RoueClic {
         j.swing(InteractionHand.MAIN_HAND);
     }
 
-    /** La roue que le joueur regarde, ou null : un autre bloc (un frein, un mur) ou une creature devant son coeur gardent le clic. */
+    /** La roue que le joueur regarde, ou null : un autre bloc (un mur, pas ses freins) ou une creature devant son coeur gardent le clic. */
     private static BlockPos visee(Minecraft mc, LocalPlayer j) {
         Vec3 oeil = j.getEyePosition(), regard = j.getViewVector(1.0F);
         BlockPos roue = null;
@@ -71,7 +71,8 @@ public final class RoueClic {
         double coeur = oeil.distanceTo(new Vec3(roue.getX() + 0.5, roue.getY() + 1.1, roue.getZ() + 0.5));
         Vec3 fin = oeil.add(regard.scale(RoueCalcul.PORTEE_CLIC));
         BlockHitResult bloc = mc.level.clip(new ClipContext(oeil, fin, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, j));
-        if (bloc.getType() == HitResult.Type.BLOCK && !bloc.getBlockPos().equals(roue) && bloc.getLocation().distanceTo(oeil) < coeur) {
+        if (bloc.getType() == HitResult.Type.BLOCK && !bloc.getBlockPos().equals(roue) && !RoueAubes.estFrein(mc.level, bloc.getBlockPos(), roue)
+                && bloc.getLocation().distanceTo(oeil) < coeur) {
             LOG.info("[Roue] clic laisse au bloc {} devant la roue {}", bloc.getBlockPos().toShortString(), roue.toShortString());
             return null;
         }

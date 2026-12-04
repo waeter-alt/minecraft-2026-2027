@@ -19,6 +19,8 @@ import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 public final class SeraphinAttaques {
@@ -33,6 +35,8 @@ public final class SeraphinAttaques {
     private static final double PORTEE_RAYON = 48.0;
     private static final int RECHARGE_BASE = 90;
     private static final int RECHARGE_BALAYAGE = 100;
+    private static final double DISTANCE_POSE = 4.5;    // le Siege : ou il se pose, a quelques pas de sa cible
+    private static final int DESCENTE = 25;             // le temps de s'y poser, ajoute a la fenetre de l'oeil
 
     /** Distance d'un point a un segment. */
     static double distanceAuSegment(Vec3 p, Vec3 a, Vec3 b) {
@@ -100,7 +104,11 @@ public final class SeraphinAttaques {
                 return;
             }
             double vol = boss.getAttributeValue(Attributes.FLYING_SPEED);
-            if (boss.perche() != null && boss.oeilOuvert()) {      // le Siege : charge et fenetre, il se tient a sa perche (sans la depasser)
+            if (boss.atterrissage() != null) {                              // le Siege, apres le rayon : il se pose et n'en bouge plus
+                Vec3 v = boss.atterrissage().subtract(boss.position()).scale(0.2);
+                boss.setDeltaMovement(v.lengthSqr() < 0.001 ? Vec3.ZERO : v.length() > 1.0 ? v.normalize() : v);
+                etape = 0;
+            } else if (boss.perche() != null && boss.oeilOuvert()) {   // le Siege, pendant la charge : a sa perche (sans la depasser)
                 Vec3 v = boss.perche().subtract(boss.position()).scale(0.12);
                 boss.setDeltaMovement(v.length() > vol * 1.2 ? v.normalize().scale(vol * 1.2) : v);
                 etape = 0;
@@ -200,6 +208,7 @@ public final class SeraphinAttaques {
         public void stop() {
             boss.setOeilOuvert(false);
             boss.setAPortee(false);
+            boss.setAtterrissage(null);
             etat = Etat.ATTENTE;
             delai = 40;
         }
@@ -216,12 +225,6 @@ public final class SeraphinAttaques {
             }
             if (delaiBalayage > 0) {
                 delaiBalayage--;
-            }
-            if (boss.consommerPlongeon()) {        // touche en plein vol : il reprend son rythme, sans balayage dans la foulee
-                etat = Etat.ATTENTE;
-                delai = SeraphinLogique.recharge(boss.phase(), RECHARGE_BASE);
-                delaiBalayage = RECHARGE_BALAYAGE;
-                boss.setAPortee(false);
             }
             switch (etat) {
                 case ATTENTE -> {
@@ -260,17 +263,33 @@ public final class SeraphinAttaques {
                         boss.setAPortee(boss.perche() == null);
                         etat = Etat.TIR;
                         minuteur = Reglages.OEIL_OUVERT.get();
+                        if (boss.perche() != null) {
+                            boss.setAtterrissage(auSolPres(cible));
+                            minuteur += DESCENTE;
+                        }
                     }
                 }
                 case TIR -> {
                     if (--minuteur <= 0) {
                         boss.setOeilOuvert(false);
                         boss.setAPortee(false);
+                        boss.setAtterrissage(null);
                         etat = Etat.ATTENTE;
                         delai = SeraphinLogique.recharge(boss.phase(), RECHARGE_BASE);
                     }
                 }
             }
+        }
+
+        /** Un point au sol a quelques pas de la cible, du cote ou il se trouve (depuis sa perche : vers le centre de l'arene). */
+        private Vec3 auSolPres(LivingEntity cible) {
+            Vec3 loin = boss.position().subtract(cible.position());
+            Vec3 dir = new Vec3(loin.x, 0, loin.z);
+            dir = dir.lengthSqr() < 1.0E-4 ? new Vec3(1, 0, 0) : dir.normalize();
+            Vec3 p = cible.position().add(dir.scale(DISTANCE_POSE));
+            Vec3 haut = new Vec3(p.x, boss.perche().y, p.z);
+            BlockHitResult sol = boss.level().clip(new ClipContext(haut, haut.add(0, -48, 0), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, boss));
+            return new Vec3(p.x, sol.getType() == HitResult.Type.MISS ? cible.getY() : sol.getLocation().y, p.z);
         }
 
         private List<Player> joueursProches() {
