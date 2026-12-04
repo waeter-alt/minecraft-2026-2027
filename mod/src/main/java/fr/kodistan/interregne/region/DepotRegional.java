@@ -196,11 +196,12 @@ public final class DepotRegional
         final int interval = Regions.ticksPerCrate(comptoir.level);
         final int secondsLeft = (int) Math.max(0, (interval - Math.min(comptoir.progress, interval)) / 20);
         final CrateSink sink = CrateStores.sink(colony);
+        // Outside the colony the warehouse counts as out of reach: cashing is done from inside it only
         final byte warehouse = switch (sink.reach())
         {
             case NONE -> OpenComptoirPayload.WAREHOUSE_NONE;
             case UNLOADED -> OpenComptoirPayload.WAREHOUSE_UNLOADED;
-            case READY -> OpenComptoirPayload.WAREHOUSE_READY;
+            case READY -> DepotCollect.inColony(player, colony) ? OpenComptoirPayload.WAREHOUSE_READY : OpenComptoirPayload.WAREHOUSE_UNLOADED;
         };
         final int room = warehouse == OpenComptoirPayload.WAREHOUSE_READY && crate != null ? Math.min(MAX_ROOM, sink.room(crate)) : 0;
         PacketDistributor.sendToPlayer(player, new OpenComptoirPayload(pos, colony.getName(), crate == null ? "" : crate.id(), comptoir.level,

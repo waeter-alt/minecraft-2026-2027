@@ -130,6 +130,16 @@ final class DepotBody implements HutBody
         return game != null && game.state() != RecolteGame.State.IDLE;
     }
 
+    /**
+     * At GUI scale 4 the window's main column is too narrow for the game (Duncan, 2026-12-04): the game and its result
+     * take the whole screen.
+     */
+    @Override
+    public boolean fullscreen()
+    {
+        return busy() && net.minecraft.client.Minecraft.getInstance().getWindow().getGuiScale() >= 4;
+    }
+
     @Override
     public boolean mouseClicked(final double mouseX, final double mouseY, final int button)
     {
@@ -421,7 +431,7 @@ final class DepotBody implements HutBody
         }
         if (depot.warehouse() == OpenComptoirPayload.WAREHOUSE_UNLOADED)
         {
-            return "L'entrepôt de " + depot.colonyName() + " est trop loin pour être chargé : reviens dans la colonie pour récolter ou encaisser. Les caisses attendent dans la réserve.";
+            return "Reviens dans " + depot.colonyName() + " pour récolter ou encaisser : les caisses attendent dans la réserve.";
         }
         if (depot.room() <= 0)
         {
@@ -438,7 +448,7 @@ final class DepotBody implements HutBody
         return depot.assault() && !DepotTuning.CASH_DURING_ASSAULT ? "Assaut en cours"
           : total <= 0 ? "Réserve vide"
             : depot.warehouse() == OpenComptoirPayload.WAREHOUSE_NONE ? "Pas d'entrepôt"
-              : depot.warehouse() == OpenComptoirPayload.WAREHOUSE_UNLOADED ? "Entrepôt hors de portée"
+              : depot.warehouse() == OpenComptoirPayload.WAREHOUSE_UNLOADED ? "Hors de la colonie"
                 : "Entrepôt plein";
     }
 

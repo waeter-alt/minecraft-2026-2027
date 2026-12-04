@@ -95,6 +95,15 @@ public interface HutBody
     }
 
     /**
+     * Whether the body takes the whole screen for now (a mini-game too cramped beside the window's columns): the frame,
+     * header and side column are not drawn, the body is laid out centred over the screen.
+     */
+    default boolean fullscreen()
+    {
+        return false;
+    }
+
+    /**
      * Whether the body holds the mouse (captured, no cursor): every click and key goes to it, and nothing else of the
      * window reacts to the hidden cursor.
      */

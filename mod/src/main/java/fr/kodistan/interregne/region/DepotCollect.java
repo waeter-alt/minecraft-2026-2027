@@ -64,6 +64,19 @@ public final class DepotCollect
         return "L'entrepôt de " + colonyName + " est trop loin pour être chargé : reviens dans la colonie pour encaisser. Les caisses attendent dans la réserve.";
     }
 
+    public static String outside(final String colonyName)
+    {
+        return "Reviens dans " + colonyName + " pour récolter ou encaisser : les caisses attendent dans la réserve.";
+    }
+
+    /**
+     * Whether the player stands inside the colony's territory, where cashing (and playing for a bonus) is allowed.
+     */
+    public static boolean inColony(final ServerPlayer player, final IColony colony)
+    {
+        return colony.getWorld() == player.level() && colony.isCoordInColony(player.level(), player.blockPosition());
+    }
+
     public static void onAction(final RegionActionPayload payload, final ServerPlayer player)
     {
         final int action = payload.action();
@@ -90,6 +103,13 @@ public final class DepotCollect
         {
             player.sendSystemMessage(Component.literal("Seuls les membres de " + colony.getName() + " peuvent encaisser la réserve de ce Dépôt.")
                                        .withStyle(ChatFormatting.RED));
+            return;
+        }
+        // Cashed only from inside the colony (Duncan, 2026-12-04): its warehouse is loaded there, and nowhere else for sure
+        if (!inColony(player, colony))
+        {
+            player.sendSystemMessage(Component.literal(outside(colony.getName())).withStyle(ChatFormatting.RED));
+            DepotRegional.sendWindow(player, colony, pos);
             return;
         }
         // Refused before the start too, so the server and the greyed « Récolter » button agree

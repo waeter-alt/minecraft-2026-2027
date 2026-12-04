@@ -295,7 +295,33 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
     {
         // A captured mouse has no cursor: its hidden position must not hover or light up anything
         final boolean captured = body != null && body.capturing();
+        if (body != null && body.fullscreen())
+        {
+            renderFullscreen(graphics, captured ? Integer.MIN_VALUE : mouseX, captured ? Integer.MIN_VALUE : mouseY);
+            return;
+        }
         super.render(graphics, captured ? Integer.MIN_VALUE : mouseX, captured ? Integer.MIN_VALUE : mouseY, partialTick);
+    }
+
+    /**
+     * The body alone over the whole screen (La récolte at GUI scale 4, where the window's main column is only ~115 px wide):
+     * its 16:10 scene as large as fits, its buttons under it, centred.
+     */
+    private void renderFullscreen(final GuiGraphics graphics, final int mouseX, final int mouseY)
+    {
+        hits.clear();
+        slots.clear();
+        hint = null;
+        graphics.fill(0, 0, width, height, 0xFF15110C);
+        final int below = 64;
+        final int w = Math.max(120, Math.min(width - 16, (height - below - 12) * 16 / 10));
+        final int x = (width - w) / 2;
+        final int y = Math.max(6, (height - (w * 10 / 16 + below)) / 2);
+        body.render(kit, graphics, mouseX, mouseY, tab, building, x, y, w);
+        if (hint != null)
+        {
+            graphics.renderTooltip(font, font.split(Component.literal(hint), 220), mouseX, mouseY);
+        }
     }
 
     @Override
