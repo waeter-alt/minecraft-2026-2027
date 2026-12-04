@@ -112,7 +112,8 @@ public final class RecolteScene
         for (final RecolteGame.Floater f : game.floaters())
         {
             c.alpha(f.alpha());
-            text(c, font, f.text, ox + zoom * f.x, oy + zoom * f.shownY(), f.color, f.size, Align.CENTER, f.pop(), s);
+            draw(c, font, bold(f.text).getVisualOrderText(), ox + zoom * f.x, oy + zoom * f.shownY(), f.color, floaterScale(f.size, s) * f.pop(),
+              Align.CENTER, s);
             c.alpha(1);
         }
 
@@ -350,6 +351,18 @@ public final class RecolteScene
     private static double scale(final double size, final double pop, final double s, final double floor)
     {
         return Math.max(floor, size * s / 9) * pop;
+    }
+
+    /**
+     * A rising text's scale in GUI units: the mock-up's size, rounded down to whole screen pixels per font pixel (never
+     * bigger than the mock-up, Minecraft's font being wider than its own), never under one screen pixel. Not the HUD's
+     * 1 GUI unit floor: in a scene narrower than the mock-up, it made the « +1 % » of every catch (4 to 8 a second)
+     * cover the heap.
+     */
+    private static double floaterScale(final double size, final double s)
+    {
+        final double gui = Minecraft.getInstance().getWindow().getGuiScale();
+        return Math.max(1, Math.floor(size * s / 9 * gui)) / gui;
     }
 
     private static double width(final Font font, final String text, final double size, final double pop, final double s)
