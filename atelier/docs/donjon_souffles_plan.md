@@ -513,8 +513,9 @@ retirée (vent, bassin, phases) ; le sommet reste vide jusqu'au boss final.
   de la Couronne qui surplombe le sud-est à partir de y 88). Invoqué avec `Arene:[cx, cz, rayon, plafond]`, il reste dans ce cylindre
   (rayon 13, 17 au-dessus du sol). Sans `Arene`, rien ne change.
 - **Après la victoire** : herse de sortie, trois coffres, Sanctuaire. La Couronne ouvre directement le Grand Saut.
-- **Rubans** : l'aile A demande maintenant le Séraphin vaincu (elle ne dépendait que de la paravoile). La Fosse de l'aile B reste
-  faisable avant lui avec la paravoile et la Cape, en redescendant par la corniche des soufflets : non fermé.
+- **Ce que la paravoile seule ouvrait** : l'aile A et le levier du Grand Souffle (sur la corniche du Puits) demandent maintenant le
+  Séraphin vaincu ; sans cela on montait la Tour sans le combattre. La Fosse de l'aile B reste faisable avant lui avec la paravoile et la
+  Cape, en redescendant par la corniche des soufflets : non fermé.
 - **Pas essayé en jeu** : le combat dans l'Aire.
 
 ## Pour l'agent qui construit

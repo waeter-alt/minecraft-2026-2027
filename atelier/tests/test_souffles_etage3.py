@@ -671,6 +671,13 @@ class TestLogiqueEtage3(unittest.TestCase):
         tick = next(l for l in lignes("souffles_tick") if l.endswith("function atelier:souffles_envol_atteint"))
         self.assertIn("if score #boss souffles matches 2", tick)
 
+    def test_le_levier_de_la_corniche_ne_leve_rien_tant_que_le_seraphin_vit(self):
+        """La paravoile, prise avant le combat, mene a ce levier : sans cette condition on monterait la Tour sans battre le Seraphin."""
+        allume = [l for l in lignes("souffles_tick") if l.endswith("run function atelier:souffles_grand_on")]
+        self.assertEqual(len(allume), len(INFOS["leviers_grand"]))
+        for ligne in allume:
+            self.assertIn("if score #boss souffles matches 2", ligne)
+
     def test_les_objectifs_de_l_etage_3(self):
         textes = re.findall(r'title @a\[tag=!cine\] actionbar \{"text":"([^"]+)"', F["souffles_objectif"])
         self.assertEqual(textes[11:], list(souffles_explications.ETAPES[11:]))
