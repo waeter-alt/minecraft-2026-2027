@@ -13,7 +13,6 @@ import fr.kodistan.interregne.colony.BuildCosts;
 import fr.kodistan.interregne.network.OpenComptoirPayload;
 import fr.kodistan.interregne.network.RegionActionPayload;
 import fr.kodistan.interregne.region.Crate;
-import fr.kodistan.interregne.region.DepotCollect;
 import fr.kodistan.interregne.region.DepotReserve;
 import fr.kodistan.interregne.region.DepotTuning;
 import net.minecraft.ChatFormatting;
@@ -336,11 +335,10 @@ final class DepotBody implements HutBody
             y += 25;
         }
 
-        // Into the inventory, as before (on the spot, no bonus); held during an assault like cashing, as the server does
-        final boolean held = depot.assault() && !DepotTuning.CASH_DURING_ASSAULT;
-        kit.button(graphics, mouseX, mouseY, x, y, total > 0 ? "Prendre " + total : "Prendre", Ui.ButtonStyle.SECONDARY, total > 0 && !held,
-          held ? DepotCollect.ASSAULT
-            : total > 0 ? "Met " + crates(total) + " dans ton inventaire, sans bonus. À moins de 8 blocs du Dépôt." : "La réserve est vide.",
+        // Into the inventory, as before La récolte: the reserve only, on the spot, no bonus, even during an assault
+        final int reserve = Math.max(0, depot.stock());
+        kit.button(graphics, mouseX, mouseY, x, y, reserve > 0 ? "Prendre " + reserve : "Prendre", Ui.ButtonStyle.SECONDARY, reserve > 0,
+          reserve > 0 ? "Met " + crates(reserve) + " de la réserve dans ton inventaire, sans bonus. À moins de 8 blocs du Dépôt." : "La réserve est vide.",
           () -> PacketDistributor.sendToServer(new RegionActionPayload(depot.comptoir(), RegionActionPayload.COMPTOIR_TAKE, 0, 0)));
         y += 18;
         final String rhythm = top(depot) ? "Niveau maximal · une caisse toutes les " + BuildCosts.formatSeconds(depot.seconds())
