@@ -52,6 +52,24 @@ class PiedDeLaTourTest {
         assertTrue(temps >= 20 * 24 && temps <= 20 * 26, "arret au bout de " + temps / 20.0 + " s");
     }
 
+    /** Le clic gauche : le regard doit toucher la roue telle qu'on la voit (elle deborde de son bloc), jusqu'a 6 blocs. Le jeu seul ne porte
+     *  qu'a 3 blocs et, entre 3 et 4,5, ne donne rien du tout. */
+    @Test
+    void onViseUneRoueJusquaSixBlocs() {
+        assertEquals(3.1, viser(0.5, 1.0, -3.5, 0, 0, 1), 1e-9);       // a 4 blocs de son centre
+        assertEquals(5.6, viser(0.5, 1.0, -6.0, 0, 0, 1), 1e-9);
+        assertEquals(-1, viser(0.5, 1.0, -6.5, 0, 0, 1), 0);           // trop loin
+        assertEquals(1.6, viser(3.0, 1.9, 0.5, -1, 0, 0), 1e-9);       // le haut de la roue, au-dessus de son bloc, de cote
+        assertEquals(-1, viser(0.5, 2.1, -3.5, 0, 0, 1), 0);           // par-dessus
+        assertEquals(-1, viser(0.5, 1.0, -3.5, 0, 0, -1), 0);          // dos tourne
+        assertEquals(0, viser(0.5, 1.0, 0.5, 0, 0, 1), 0);             // le nez dedans
+    }
+
+    /** La roue est en (0, 0, 0). */
+    private static double viser(double ox, double oy, double oz, double dx, double dy, double dz) {
+        return RoueCalcul.viser(ox, oy, oz, dx, dy, dz, 0, 0, 0);
+    }
+
     @Test
     void uneRoueFixeeParLesDeuxSoufflesNeSArretePlus() {
         assertEquals(0, RoueCalcul.apres(0, true, 40));

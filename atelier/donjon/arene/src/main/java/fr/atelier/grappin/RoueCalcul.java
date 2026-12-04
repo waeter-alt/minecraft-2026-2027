@@ -6,8 +6,29 @@ public final class RoueCalcul {
     public static final int DUREE = 25;
     /** Ticks entre deux images de la roue (un diviseur de 20 : une seule image par seconde decompte). */
     public static final int PERIODE = 4;
+    /** Portee du clic gauche sur une roue, en blocs (le jeu seul s'arrete a 3). */
+    public static final double PORTEE_CLIC = 6.0;
 
     private RoueCalcul() {
+    }
+
+    /** Distance, le long du regard (unitaire), jusqu'a la roue du bloc (x, y, z) telle qu'on la voit : 1,8 de cote et 2 de haut, centree
+     *  sur son bloc. -1 si le regard la manque ou si elle est au-dela de la portee. */
+    static double viser(double ox, double oy, double oz, double dx, double dy, double dz, int x, int y, int z) {
+        double[] oeil = {ox, oy, oz}, regard = {dx, dy, dz}, min = {x - 0.4, y, z - 0.4}, max = {x + 1.4, y + 2, z + 1.4};
+        double entree = 0, sortie = PORTEE_CLIC;
+        for (int i = 0; i < 3; i++) {
+            if (Math.abs(regard[i]) < 1e-9) {
+                if (oeil[i] < min[i] || oeil[i] > max[i]) {
+                    return -1;
+                }
+                continue;
+            }
+            double a = (min[i] - oeil[i]) / regard[i], b = (max[i] - oeil[i]) / regard[i];
+            entree = Math.max(entree, Math.min(a, b));
+            sortie = Math.min(sortie, Math.max(a, b));
+        }
+        return entree <= sortie ? entree : -1;
     }
 
     public static boolean tourne(int elan, boolean fixee) {

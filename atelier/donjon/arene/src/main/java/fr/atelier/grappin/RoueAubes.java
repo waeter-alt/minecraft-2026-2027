@@ -3,15 +3,20 @@
 // `fixee` (elles ne s'arretent plus). `facing` = le cote que regarde sa face ; `phase` = l'image montree pendant la rotation.
 package fr.atelier.grappin;
 
+import com.mojang.logging.LogUtils;
 import com.mojang.serialization.MapCodec;
+import org.slf4j.Logger;
 
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
@@ -26,6 +31,7 @@ import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
@@ -37,6 +43,7 @@ public class RoueAubes extends HorizontalDirectionalBlock implements SimpleWater
     public static final BooleanProperty EAU = BlockStateProperties.WATERLOGGED;
     public static final MapCodec<RoueAubes> CODEC = simpleCodec(RoueAubes::new);
     private static final VoxelShape FORME = Block.box(2, 0, 4, 14, 16, 14);
+    private static final Logger LOG = LogUtils.getLogger();
 
     public RoueAubes(Properties proprietes) {
         super(proprietes);
@@ -86,6 +93,24 @@ public class RoueAubes extends HorizontalDirectionalBlock implements SimpleWater
         niveau.playSound(null, pos, SoundEvents.WOODEN_TRAPDOOR_OPEN, SoundSource.BLOCKS, 1.5F, 0.6F);
         niveau.playSound(null, pos, SoundEvents.BUBBLE_COLUMN_WHIRLPOOL_AMBIENT, SoundSource.BLOCKS, 2.0F, 1.0F);
         niveau.setBlock(pos, etat.setValue(LANCEE, true).setValue(ELAN, RoueCalcul.DUREE), Block.UPDATE_ALL);
+    }
+
+    /** Le clic gauche d'un joueur sur une roue (RoueClic l'envoie) : tout est reverifie ici. */
+    static void cliquer(Player joueur, BlockPos pos) {
+        Level niveau = joueur.level();
+        if (joueur.isSpectator() || !niveau.isLoaded(pos) || joueur.getEyePosition().distanceTo(Vec3.atCenterOf(pos)) > RoueCalcul.PORTEE_CLIC + 2) {
+            return;
+        }
+        BlockState etat = niveau.getBlockState(pos);
+        if (!(etat.getBlock() instanceof RoueAubes)) {
+            return;
+        }
+        LOG.info("[Roue] clic de {} en {} : {}", joueur.getScoreboardName(), pos.toShortString(), etat.getValue(FIXEE) ? "verrouillee" : "lancee");
+        if (etat.getValue(FIXEE)) {
+            joueur.displayClientMessage(Component.translatable("message.donjon.roue_aubes.verrouillee").withStyle(ChatFormatting.AQUA), true);
+        } else {
+            lancer(niveau, pos, etat);
+        }
     }
 
     /** Toute roue lancee a une image en attente, qu'elle le soit par un tourbillon ou par une fonction du donjon. */

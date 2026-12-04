@@ -187,6 +187,7 @@ public class Grappin {
     private void reseau(RegisterPayloadHandlersEvent event) {
         var registrar = event.registrar("1");
         registrar.playToServer(LacherPayload.TYPE, LacherPayload.CODEC, LacherPayload::traiter);
+        registrar.playToServer(RoueClicPayload.TYPE, RoueClicPayload.CODEC, RoueClicPayload::traiter);
         registrar.playBidirectional(PlaneurPayload.TYPE, PlaneurPayload.CODEC, PlaneurPayload::traiter);
         registrar.playBidirectional(LestePayload.TYPE, LestePayload.CODEC, LestePayload::traiter);
         registrar.playBidirectional(TourbillonPayload.TYPE, TourbillonPayload.CODEC, TourbillonPayload::traiter);

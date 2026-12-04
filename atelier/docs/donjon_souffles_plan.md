@@ -476,6 +476,13 @@ l'arrête pas). La fenêtre et le plongeon à l'épée restent à juger en jouan
   roue porte une zone cliquable (`minecraft:interaction`, posée à la fin de la pose) que le datapack lit. La roue repart pour 25 s, comme avec
   la Cape, qui marche toujours ; une roue verrouillée ne bouge pas. Les freins de la Roue Maîtresse se brisent toujours à la Cape. Datapack
   seul, mod inchangé.
+- **Le clic passe maintenant par le mod** (`donjon` 4.16.1) : pour Luca, le clic n'a « jamais » lancé une roue. Deux défauts certains, sans
+  preuve que ce soient ceux qu'il a rencontrés (probable) : entre 3 et 4,5 blocs, la zone cliquable passe devant le bloc mais hors de la
+  portée du jeu (le clic ne donne rien) ; une roue verrouillée ne disait rien. `RoueClic` prend l'appui à la souris avant le jeu, la Cape et
+  Better Combat, vise la roue telle qu'on la voit jusqu'à 6 blocs, et le serveur la lance (`RoueAubes.cliquer`) ou dit qu'elle est
+  verrouillée ; le journal le note (`[Roue]`). Les zones du datapack restent en
+  place, inutiles à la souris : à retirer à la prochaine reconstruction (pas de repose pour cela seul). Un vrai clic n'est pas testable
+  sans joueur.
 
 ## Le Séraphin devient un mini-boss (4/12)
 

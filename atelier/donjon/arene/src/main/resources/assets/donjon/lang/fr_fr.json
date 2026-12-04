@@ -14,6 +14,7 @@
   "message.donjon.cape_lestee.leste": "Lesté : on coule",
   "message.donjon.cape_lestee.deleste": "Délesté",
   "message.donjon.cape_lestee.hors_eau": "Le lest ne sert que sous l'eau",
+  "message.donjon.roue_aubes.verrouillee": "Cette roue tourne déjà : elle ne s'arrêtera plus",
   "item.donjon.paravoile": "Paravoile",
   "item.donjon.paravoile.aide1": "Dans la main (principale ou secondaire) : en l'air, Espace déploie la voile et on plane",
   "item.donjon.paravoile.aide2": "Le regard dirige : tête baissée on pique, tête haute on freine ; Espace ou s'accroupir range la voile",
