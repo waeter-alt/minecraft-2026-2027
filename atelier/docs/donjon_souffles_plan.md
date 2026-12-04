@@ -466,6 +466,11 @@ l'arrête pas). La fenêtre et le plongeon à l'épée restent à juger en jouan
   sans battre la Bourrasque.
 - **« Tu as la paravoile… » s'efface 7 s après la prise** (`#parmsg`), sans compter la cinématique du coffre qui cache l'écran. Les autres
   objectifs restent affichés.
+- **La Volière devinable** (« comment on est censé passer sans courant d'air ? ») : sous l'ancrage caché pendent une chaîne et sa lanterne,
+  visibles de l'entrée sous le pan. Ce sont des `block_display` posés à la première arrivée, sans collision : le vol et le grappin ne changent
+  pas. Et la paravoile doit être au dos (case « Back » d'Accessories, sans français) ou en seconde main, sinon elle se ferme quand on prend le
+  grappin : le sous-titre à la prise et l'infobulle le disent maintenant. Les simulations de vol ne connaissent pas les mains : elles ne
+  pouvaient pas voir ce défaut.
 
 ## Pour l'agent qui construit
 

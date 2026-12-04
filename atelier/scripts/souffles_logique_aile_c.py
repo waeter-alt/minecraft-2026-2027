@@ -42,10 +42,19 @@ def construire(infos, txt, pos):
     perche = lambda cle: infos["plateformes"][cle]["perche"]                                                       # noqa: E731
     # -------------------------------------------------------------------------------------------- la Voliere
     v = c["voliere"]
+    # sous l'ancrage cache, une chaine et sa lanterne pendent jusque sous le pan : des affichages, que ni le vol ni le grappin ne rencontrent
+    retrait_repere = "kill @e[type=minecraft:block_display,tag=souffles_repere]"
+    affiche = lambda p, bloc, etat: (f"summon minecraft:block_display {' '.join(str(x) for x in pos(p))} "           # noqa: E731
+                                     f'{{block_state:{{Name:"minecraft:{bloc}",Properties:{{{etat}}}}},'
+                                     'brightness:{sky:15,block:15},Tags:["souffles_repere"]}')
     f["souffles_voliere_atteinte"] = _fichier(
-        "La premiere fois qu'on entre dans la Voliere : trois fantomes y tournent (trois seulement).", "scoreboard players set #voliere souffles 1",
+        "La premiere fois qu'on entre dans la Voliere : trois fantomes y tournent (trois seulement), le repere de l'ancrage se pend.",
+        "scoreboard players set #voliere souffles 1",
         "scoreboard players set #aile souffles 3", f"spawnpoint @a {apparition(perche('voliere'))}", "function atelier:souffles_expl_voliere",
-        *[f"summon minecraft:phantom {' '.join(str(x) for x in pos(p))} {aile_a.FANTOME}" for p in v["fantomes"]])
+        *[f"summon minecraft:phantom {' '.join(str(x) for x in pos(p))} {aile_a.FANTOME}" for p in v["fantomes"]],
+        retrait_repere, *[affiche(p, "chain", 'axis:"y"') for p in v["repere"]["chaine"]],
+        affiche(v["repere"]["lanterne"], "lantern", 'hanging:"true"'))
+    reset.append(retrait_repere)
     tick.append(f"execute if score #voliere souffles matches 0 if {entre(v['zone'])} run function atelier:souffles_voliere_atteinte")
     f["souffles_perchoir16_atteint"] = _fichier(
         "La premiere fois qu'on se pose sur le second perchoir de la Voliere : le point de reapparition.", "scoreboard players set #perch16 souffles 1",

@@ -30,6 +30,7 @@ VOILE_X = (-20, -19)                                        # le pan de pierre q
 VOILE_BAS = 87                                              # on passe dessous en planant
 ANCRE_16 = (-28, Y0 + 20, -33)
 PERCHOIR_16 = (-51, -36, -45, -34)
+REPERE_BAS = Y0 + 1                                         # la lanterne qui pend sous l'ancrage, visible de l'entree sous le pan
 COFFRE_16 = (-49, Y16 + 1, -43)
 RAPPEL_16 = (-49, Y16 + 1, -36)
 FANTOMES = ((-20.5, 97.0, -44.5), (-34.5, 96.0, -27.5), (-45.5, 98.0, -28.5))
@@ -239,7 +240,9 @@ def construire(puits_blocs, autres, infos):
     infos["plateformes"] = {**infos["plateformes"], **nouvelles}
     infos["ancres"] = list(infos["ancres"]) + [ANCRE_16, ANNEAU]
     infos["aile_c"] = {
-        "voliere": {"zone": (CAGE[0] + 1, Y0 - 4, CAGE[2] + 1, CAGE[1] - 1, HAUT_CAGE - 1, CAGE[3] - 1), "fantomes": [list(p) for p in FANTOMES]},
+        "voliere": {"zone": (CAGE[0] + 1, Y0 - 4, CAGE[2] + 1, CAGE[1] - 1, HAUT_CAGE - 1, CAGE[3] - 1), "fantomes": [list(p) for p in FANTOMES],
+                    "repere": {"lanterne": (ANCRE_16[0], REPERE_BAS, ANCRE_16[2]),
+                               "chaine": [(ANCRE_16[0], y, ANCRE_16[2]) for y in range(REPERE_BAS + 1, ANCRE_16[1])]}},
         "perchoir16": {"zone": (PERCHOIR_16[0], Y16 + 1, PERCHOIR_16[2], PERCHOIR_16[1], Y16 + 4, PERCHOIR_16[3])},
         "anneau": {"pos": ANNEAU},
         "courant": COURANT_17,

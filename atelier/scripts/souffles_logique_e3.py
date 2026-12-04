@@ -22,6 +22,7 @@ DUREES = {1: 400, 2: 120, 3: 140}                                # phases 1, 2 e
 DECHIRURE = 12                                                   # points de vie perdus pendant « elle boit » : le manteau est dechire
 POSITIONS_ORBITE = 72                                            # une position tous les 5 degres
 LORE_PARAVOILE = (r'''[minecraft:lore=["{\"text\":\"Plane au-dessus du vide : saute, puis ouvre-la en l'air avec Espace\",'''
+                  r'''\"color\":\"gray\",\"italic\":false}","{\"text\":\"Au dos (case Back), elle s'ouvre même le grappin en main\",'''
                   r'''\"color\":\"gray\",\"italic\":false}"]]''')
 BOSS = (f'{{NoAI:1b,PersistenceRequired:1b,Invulnerable:1b,Tags:["souffles_boss","souffles_mob"],CustomName:\'{{"text":"La Bourrasque","color":"aqua"}}\','
         f'CustomNameVisible:1b,Health:{PV_MAX}.0f,attributes:[{{id:"minecraft:generic.max_health",base:{PV_MAX}.0}}]}}')

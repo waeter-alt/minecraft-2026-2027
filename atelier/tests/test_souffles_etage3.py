@@ -619,6 +619,7 @@ class TestLogiqueEtage3(unittest.TestCase):
         objet = next(l for l in pose if l.startswith(f"item replace block {coffre} container.13 with donjon:paravoile["))
         self.assertIn("minecraft:lore", objet)
         self.assertIn("Plane au-dessus du vide", objet)
+        self.assertIn("grappin en main", objet)                     # au dos, la voile reste ouverte quand on prend le grappin (Voliere)
         self.assertIn("scoreboard players set #rempli souffles 1", pose)
         self.assertIn(f"execute if score #boss souffles matches 2 if score #rempli souffles matches 0 if block {coffre} minecraft:chest "
                       "run function atelier:souffles_paravoile_coffre", lignes("souffles_tick"))

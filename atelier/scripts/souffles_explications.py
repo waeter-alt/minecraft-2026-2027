@@ -64,7 +64,7 @@ LIEUX = {
     "aire": ("L'Aire de la Bourrasque", "La Bourrasque se lève"),
     "bourrasque_vaincue": ("La Bourrasque est vaincue", "Le vent tombe, la herse du Sanctuaire se lève"),
     "sanctuaire": ("Le Sanctuaire du Nid", "Le calme après le vent"),
-    "paravoile": ("La Paravoile", "Saute, puis ouvre-la en l'air"),
+    "paravoile": ("La Paravoile", "Porte-la au dos (case Back), saute, puis Espace en l'air"),
     "envol": ("Le Grand Souffle s'éveille", "Les quatre courants du mât se lèvent"),
     "droite": ("Le second couloir", "Un ruban d'air s'est levé au milieu du vide"),
     "porte_cuivre": ("La porte de cuivre s'ouvre", "Au-delà, le sol manque"),

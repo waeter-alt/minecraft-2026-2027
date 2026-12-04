@@ -635,5 +635,48 @@ class TestLogiqueDeLAileC(unittest.TestCase):
         self.assertEqual(len(quand), 1, quand)
 
 
+# Luca (4/12) n'a pas devine l'ancrage de la Voliere (« comment on est cense passer sans courant d'air ? ») : une chaine et sa lanterne pendent
+# sous lui jusque sous le pan. Des entites d'affichage, sans collision : ni le vol ni le grappin ne les rencontrent.
+class TestLeRepereDeLaVoliere(unittest.TestCase):
+    RETRAIT = "kill @e[type=minecraft:block_display,tag=souffles_repere]"
+
+    def poses(self):
+        """[(bloc, case du gabarit)] de ce que pose l'arrivee dans la Voliere."""
+        vu = []
+        for l in lignes("souffles_voliere_atteinte"):
+            m = re.match(r'summon minecraft:block_display (\S+) (\S+) (\S+) \{block_state:\{Name:"([^"]+)"', l)
+            if m:
+                self.assertIn('Tags:["souffles_repere"]', l)
+                vu.append((m.group(4), tuple(int(float(m.group(i + 1))) - ds.ORIGINE[i] for i in range(3))))
+        return vu
+
+    def lanterne(self):
+        la = [p for n, p in self.poses() if n == "minecraft:lantern"]
+        self.assertEqual(len(la), 1, self.poses())
+        return la[0]
+
+    def test_une_chaine_continue_descend_de_l_ancrage_jusqu_a_une_lanterne_sous_le_pan(self):
+        ax, ay, az = ac.ANCRE_16
+        lx, ly, lz = self.lanterne()
+        self.assertEqual((lx, lz), (ax, az))
+        self.assertLess(ly, ac.VOILE_BAS - 1)
+        self.assertEqual(sorted(p for n, p in self.poses() if n == "minecraft:chain"), [(ax, y, az) for y in range(ly + 1, ay)])
+        for y in range(ly, ay):                                                     # l'affichage ne remplace aucun bloc
+            self.assertTrue(vide((ax, y, az)), (y, nom((ax, y, az))))
+
+    def test_depuis_le_sol_d_entree_on_voit_la_lanterne_mais_pas_l_ancrage(self):
+        case = self.lanterne()
+        for x in (-13.0, -9.0, -5.5):
+            for z in DEPARTS_VOLIERE:
+                oeil = (x, ac.Y0 + 1 + 1.62, z)
+                self.assertTrue(rien_devant(oeil, centre(case), case), (x, z))
+                self.assertFalse(rien_devant(oeil, centre(ac.ANCRE_16), ac.ANCRE_16), (x, z))
+
+    def test_le_repere_n_est_jamais_en_double_et_la_remise_a_zero_le_retire(self):
+        corps = lignes("souffles_voliere_atteinte")
+        self.assertLess(corps.index(self.RETRAIT), min(i for i, l in enumerate(corps) if l.startswith("summon minecraft:block_display")))
+        self.assertIn(self.RETRAIT, lignes("souffles_reset"))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -74,6 +74,16 @@ class TestLieux(unittest.TestCase):
         for fonction, cle in appels.items():
             self.assertIn(f"function atelier:souffles_expl_{cle}", lignes(fonction), fonction)
 
+    def test_a_la_prise_de_la_paravoile_on_apprend_a_la_porter_au_dos(self):
+        # Luca (4/12) la gardait dans la barre d'objets : elle se ferme des qu'on prend le grappin. La case s'affiche « Back » en jeu
+        # (Accessories n'a pas de francais) ; le conseil n'est vrai que si la case du dos l'accepte.
+        sous_titre = ex.LIEUX["paravoile"][1]
+        for mot in ("au dos", "Back", "Espace"):
+            self.assertIn(mot, sous_titre)
+        self.assertLessEqual(len(sous_titre), 60)                       # plus long, le sous-titre deborde de l'ecran
+        case = Path(__file__).resolve().parent.parent / "donjon/arene/src/main/resources/data/accessories/tags/item/back.json"
+        self.assertIn("donjon:paravoile", case.read_text(encoding="utf-8"))
+
     def test_le_parvis_est_explique_pendant_sa_cinematique(self):
         self.assertIn("function atelier:souffles_expl_parvis", F["souffles_cine_parvis"])
 
