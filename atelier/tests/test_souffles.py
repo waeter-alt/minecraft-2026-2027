@@ -304,9 +304,9 @@ class TestObjectifEtKit(unittest.TestCase):
 
 
 class TestCinematiques(unittest.TestCase):
-    SCENES = ("parvis", "puits", "soufflets", "escalier", "galerie", "rotors", "citerne", "carillon", "aire", "bourrasque", "paravoile", "envol")
+    SCENES = ("parvis", "puits", "soufflets", "escalier", "galerie", "rotors", "citerne", "carillon", "bourrasque", "paravoile", "envol")
 
-    def test_les_douze_scenes_existent(self):
+    def test_les_onze_scenes_existent(self):
         for s in self.SCENES:
             self.assertIn(f"souffles_cine_debut_{s}", F)
             self.assertIn(f"souffles_cine_{s}", F)

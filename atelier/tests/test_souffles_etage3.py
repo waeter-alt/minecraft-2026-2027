@@ -180,8 +180,7 @@ class TestHerses(unittest.TestCase):
 
 
 class TestReapparitionDansLaTour(unittest.TestCase):
-    """On y revient apres une mort ou une chute : le point doit etre un sol libre, du bon cote de la herse d'entree (qui reste tombee
-    pendant tout le combat), sinon on reapparait dans les barreaux."""
+    """On y revient apres une mort ou une chute : le point doit etre un sol libre ; a l'Aire, dans l'arene, la ou le combat continue."""
 
     def _pieds(self, cle):
         return tuple(math.floor(v) for v in INFOS["plateformes"][cle]["perche"][:3])
@@ -292,6 +291,14 @@ def mondial(p):
 
 def texte(p):
     return " ".join(map(str, mondial(p)))
+
+
+def dans_la_zone(regle, gabarit):
+    """La boite du selecteur de `regle` prend-elle un joueur debout en `gabarit` ? Il suffit que sa boite (0,6 x 1,8) la touche."""
+    b = {cle: int(v) for cle, v in re.findall(r"\b(d?[xyz])=(-?\d+)", regle)}
+    p = mondial(gabarit)
+    return all(p[i] + haut > b[axe] and p[i] + bas < b[axe] + b["d" + axe] + 1
+               for i, (axe, bas, haut) in enumerate((("x", -0.3, 0.3), ("y", 0.0, 1.8), ("z", -0.3, 0.3))))
 
 
 class Combat:
@@ -419,9 +426,8 @@ class TestLogiqueEtage3(unittest.TestCase):
             debut = corps.index(sequence[0])
             self.assertEqual(corps[debut:debut + 4], sequence)
 
-    def test_entrer_dans_l_aire_ferme_la_herse_pose_les_ancrages_et_fait_apparaitre_la_bourrasque_une_seule_fois(self):
+    def test_entrer_dans_l_aire_pose_les_ancrages_et_fait_apparaitre_la_bourrasque_une_seule_fois(self):
         corps = lignes("souffles_aire_atteinte")
-        self.assertIn("function atelier:souffles_herse_entree_ferme", corps)
         self.assertIn("function atelier:souffles_mats_prets", corps)
         invoque = next(l for l in corps if l.startswith("summon minecraft:breeze "))
         for attendu in ("NoAI:1b", "Invulnerable:1b", 'Tags:["souffles_boss","souffles_mob"]', "Health:80.0f", "generic.max_health", "La Bourrasque"):
@@ -430,6 +436,76 @@ class TestLogiqueEtage3(unittest.TestCase):
         for a in INFOS["etage3"]["aire"]["ancres_mats"]:
             self.assertIn(f"setblock {texte(a)} donjon:ancrage", lignes("souffles_mats_prets"))
             self.assertIn(f"setblock {texte(a)} minecraft:lightning_rod[facing=up,powered=false]", lignes("souffles_mats_repos"))
+
+    def test_ni_herse_d_entree_ni_cinematique_a_l_arrivee(self):
+        # demande de Luca (4/12) : la herse tombait devant lui sur le seuil et la cinematique revenait ; les deux sont retirees
+        self.assertFalse([n for n, t in F.items() if "herse_entree" in n or "herse_entree" in t])
+        self.assertNotIn("souffles_cine_aire", F)
+        self.assertNotIn("cine_debut_aire", "".join(F.values()))
+        for c in INFOS["etage3"]["aire"]["entree"]:
+            self.assertFalse([t for t in F.values() if f"setblock {texte(c)} minecraft:iron_bars" in t], c)
+
+    def test_le_combat_commence_une_fois_la_porte_franchie_pas_sur_le_seuil(self):
+        aire = INFOS["etage3"]["aire"]
+        regle = next(l for l in lignes("souffles_tick") if l.endswith("function atelier:souffles_aire_atteinte"))
+        porte = aire["entree"][0][2]
+        x = e3.ENTREE[0] + 1.5
+        for z in (porte + 3.5, porte + 1.3, porte + 0.5, porte - 0.5, porte - 1.2):        # le pont, le seuil, la porte, juste derriere
+            self.assertFalse(dans_la_zone(regle, (x, e3.PIEDS3, z)), z)
+        self.assertTrue(dans_la_zone(regle, (x, e3.PIEDS3, porte - 3.5)))
+
+    def test_le_combat_continue_sur_un_mat_dans_le_bassin_ou_a_la_porte_et_s_arrete_quand_on_s_en_va(self):
+        aire = INFOS["etage3"]["aire"]
+        recommence = next(l for l in lignes("souffles_tick") if l.endswith("function atelier:souffles_bourrasque_recommence"))
+        combat = next(l for l in lignes("souffles_tick") if l.endswith("function atelier:souffles_bourrasque_tick"))
+        self.assertEqual(re.findall(r"@a\[[^\]]*\]", recommence), re.findall(r"@a\[[^\]]*\]", combat))
+        cx, cz = aire["centre"]
+        bx0, bx1, bz0, bz1 = e3.BASSIN
+        porte = aire["entree"][0][2]
+        x = e3.ENTREE[0] + 1.5
+        reste = {"sur le seuil": (x, e3.PIEDS3, porte + 0.5), "quelques pas en arriere": (x, e3.PIEDS3, porte + 3.5),
+                 "au fond du bassin": ((bx0 + bx1 + 1) / 2, e3.BASSIN_FOND + 1, (bz0 + bz1 + 1) / 2),
+                 "a la nage dans un coin du bassin": (bx0 + 0.5, e3.E3 - 2, bz0 + 0.5), "en planant haut": (cx + 0.5, e3.PIEDS3 + 18, cz + 0.5)}
+        for (mx, mz), ancre in zip(e3.MATS, aire["ancres_mats"]):
+            reste[f"au-dessus du mat {mx} {mz}, grappin puis saut"] = (mx + 0.5, ancre[1] + 3, mz + 0.5)
+        for ou, p in reste.items():
+            self.assertTrue(dans_la_zone(recommence, p), ou)
+        for p in ((x, e3.PIEDS3, porte + 10.5), (-40.5, e3.PIEDS3, 0.5)):                   # loin sur le pont, au Sanctuaire
+            self.assertFalse(dans_la_zone(recommence, p), p)
+
+    def test_le_message_de_la_paravoile_s_efface_7_secondes_apres_la_prise(self):
+        # demande de Luca (4/12). La cinematique du coffre cache l'ecran : ses ticks ne comptent pas dans les 7 s.
+        regles = [l for l in lignes("souffles_tick") if "#obj " in l or "#parmsg " in l]
+        message = f'actionbar {{"text":"{souffles_explications.ETAPES[15]}"'
+        c = Combat()
+        c.score[("#etape", "souffles")] = 15
+        affiche, efface = [], []
+        for t in range(1, 600):
+            c.score[("#t", "cine")] = 1 if t <= 100 else 0
+            debut = len(c.appels)
+            for regle in regles:
+                c.cmd(regle)
+            faits = [l for l in c.appels[debut:] if l.startswith("title ")]            # ce qui a vraiment ete execute
+            if t > 100 and any(message in l for l in faits):
+                affiche.append(t)
+            if t > 100 and 'title @a[tag=!cine] actionbar {"text":""}' in faits:
+                efface.append(t)
+        self.assertEqual(affiche[0], 101)                                               # des que la cinematique rend la vue
+        self.assertEqual(efface, [240])                                                 # 140 ticks plus tard, une seule fois
+        self.assertLess(affiche[-1], 240)
+        self.assertIn("scoreboard players set #parmsg souffles 0", lignes("souffles_reset"))
+        self.assertIn("scoreboard players set #parmsg souffles 0", lignes("souffles_paravoile_prise"))      # un second joueur le lit aussi
+
+    def test_les_autres_objectifs_restent_affiches(self):
+        regles = [l for l in lignes("souffles_tick") if "#obj " in l or "#parmsg " in l]
+        c = Combat()
+        c.score.update({("#etape", "souffles"): 16, ("#parmsg", "souffles"): 140})
+        for _ in range(600):
+            for regle in regles:
+                c.cmd(regle)
+        faits = [l for l in c.appels if l.startswith("title ")]
+        self.assertGreaterEqual(len([l for l in faits if souffles_explications.ETAPES[16] in l]), 14)
+        self.assertNotIn('title @a[tag=!cine] actionbar {"text":""}', faits)
 
     def test_les_phases_s_enchainent_rafales_puis_elle_boit_puis_les_rafales_sans_degats(self):
         c = Combat()
@@ -506,7 +582,7 @@ class TestLogiqueEtage3(unittest.TestCase):
             c2.tick()
         self.assertTrue(any("courant_pertuis[facing=east" in l for l in c2.appels[-60:]))
 
-    def test_vaincue_le_vent_tombe_les_herses_se_levent_et_la_victoire_n_arrive_qu_une_fois(self):
+    def test_vaincue_le_vent_tombe_et_la_victoire_n_arrive_qu_une_fois(self):
         c = Combat()
         c.commencer()
         c.tick()
@@ -514,9 +590,7 @@ class TestLogiqueEtage3(unittest.TestCase):
         c.tick()
         self.assertEqual(c.v("#boss"), 2)
         self.assertEqual(c.scene, 1)
-        victoire = lignes("souffles_bourrasque_vaincue")
-        for attendu in ("function atelier:souffles_vent_aire_off", "function atelier:souffles_herse_entree_ouvre"):
-            self.assertIn(attendu, victoire)
+        self.assertIn("function atelier:souffles_vent_aire_off", lignes("souffles_bourrasque_vaincue"))
         c.tick()
         c.tick()
         self.assertEqual(c.scene, 1)                                                                    # plus de combat : la fonction ne reprend pas
@@ -526,7 +600,6 @@ class TestLogiqueEtage3(unittest.TestCase):
         self.assertIn("function atelier:souffles_herse_sortie_ouvre", scene)
         self.assertIn("function atelier:souffles_coffres_aire", scene)
         self.assertEqual(len([l for l in lignes("souffles_coffres_aire") if l.startswith("setblock ")]), 3)
-        self.assertIn("function atelier:souffles_herse_entree_ferme", F["souffles_cine_aire"])
 
     def test_le_combat_ne_tourne_que_si_quelqu_un_est_la_et_sans_cinematique_et_recommence_si_tous_sont_partis(self):
         tick = lignes("souffles_tick")
@@ -536,7 +609,7 @@ class TestLogiqueEtage3(unittest.TestCase):
         self.assertIn("if score #boss souffles matches 1 if score #t cine matches 0 unless entity @a[", recommence)
         corps = lignes("souffles_bourrasque_recommence")
         for attendu in ("scoreboard players set #boss souffles 0", "scoreboard players set #aire souffles 0", "kill @e[type=minecraft:breeze,tag=souffles_boss]",
-                        "function atelier:souffles_herse_entree_ouvre", "function atelier:souffles_mats_repos"):
+                        "function atelier:souffles_mats_repos"):
             self.assertIn(attendu, corps)
 
     def test_la_paravoile_est_dans_le_coffre_du_nid_des_la_victoire_avec_son_infobulle(self):

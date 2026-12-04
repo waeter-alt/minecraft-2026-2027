@@ -9,7 +9,7 @@ en retire des blocs) et complete `infos["etage3"]`.
 
 Disposition : de la porte du Nid (mur est du Carillon, y 51) une galerie monte d'une demi-marche par colonne vers l'est puis un pont vers le
 nord (16 blocs de haut) jusqu'a l'Aire : un cercle de 18 de rayon, a ciel ouvert, ceint de piliers, avec un bassin carre, quatre mats a
-ancrage et deux herses (l'entree, qui tombe quand le combat commence, et la sortie, qui se leve a la victoire). Un couloir mene de l'Aire au
+ancrage, une entree ouverte entre deux montants et une herse a la sortie, qui se leve a la victoire. Un couloir mene de l'Aire au
 Sanctuaire, au-dessus de la salle des soufflets : une chambre calme, un nid, un coffre, et une immense fenetre qui s'ouvre dans la paroi du
 puits sur le Balcon 3. Du Balcon 3, la plateforme du premier envol (le balcon de l'etage 2) est 12 blocs plus bas, de l'autre cote.
 """
@@ -167,8 +167,9 @@ def _aire(b):
 
 
 def _portes_de_l_aire(b):
-    """Les deux ouvertures de la ceinture : l'entree (au bout du pont) et la sortie (le couloir). Deux herses de barreaux, 3 de large, 4 de haut,
-    droites (un seul z) d'un montant plein a l'autre : a suivre l'arrondi de la ceinture, on se faufilait en biais entre les barreaux."""
+    """Les deux ouvertures de la ceinture, 3 de large, 4 de haut, droites (un seul z) d'un montant plein a l'autre : l'entree (au bout du
+    pont), toujours ouverte, et la sortie (le couloir), fermee par une herse. A suivre l'arrondi de la ceinture, on se faufilait en biais
+    entre les barreaux."""
     cx, cz = AIRE_C
     hauteurs = range(E3 + 1, E3 + 5)
     # l'entree : au bout du pont, entre deux montants ; les garde-corps et le pilier de la ceinture sortent du passage (chapeau compris)
@@ -364,7 +365,10 @@ def construire(puits_blocs, infos):
         "galerie": {"x0": GAL_X0, "colonnes": GAL_COLONNES, "z": GAL_Z, "pont_x": PONT_X, "pont_z": (PONT_Z1, PONT_Z0), "haut": sf},
         "aire": {"centre": AIRE_C, "rayon": AIRE_R, "bassin": BASSIN, "mats": list(MATS), "haut_mat": HAUT_MAT, "entree": entree, "sortie": sortie,
                  "ancres_mats": [(mx, E3 + 1 + HAUT_MAT, mz) for mx, mz in MATS],
-                 "zone": (cx - AIRE_R + 3, PIEDS3, cz - AIRE_R + 3, cx + AIRE_R - 3, PIEDS3 + 4, cz + AIRE_R - 3), "squelettes": [],
+                 # le combat commence bien apres la porte (z cz + 15) et ne s'arrete que parti pour de bon : du fond du bassin au-dessus des
+                 # mats, seuil compris. Une seule boite au ras du sol le relancait au grappin, a la nage ou d'un pas en arriere.
+                 "declenche": (cx - 11, PIEDS3, cz - 11, cx + 11, PIEDS3 + 4, cz + 11),
+                 "zone": (cx - AIRE_R, BASSIN_FOND, cz - AIRE_R, cx + AIRE_R, PIEDS3 + 24, cz + AIRE_R + 1), "squelettes": [],
                  "bassin_eau": [(BASSIN[0], BASSIN_FOND + 1, BASSIN[2]), (BASSIN[1], E3, BASSIN[3])]},
         "couloir": {"z": COULOIR_Z, "x": SORTIE_X},
         "sanctuaire": {"boite": SANCTUAIRE, "fenetre": FENETRE, "coffre": COFFRE_NID_SALLE, "perche": PERCHE_NID,

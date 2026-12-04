@@ -457,6 +457,16 @@ Vérifié sans joueur humain : au serveur d'essai (la perche est lue, une flèch
 en jeu du mod où rien n'est forcé (le boss atteint sa perche environ 1 s après l'ouverture de l'œil et y reste 5,5 s ; un mât sur sa route ne
 l'arrête pas). La fenêtre et le plongeon à l'épée restent à juger en jouant (`seraphinOeilOuvert`, `seraphinPlongeonsParPhase`).
 
+## Retours de Luca du 4/12 : l'Aire et le message de la paravoile
+
+- **L'Aire n'a plus de herse d'entrée ni de cinématique à l'arrivée.** La boîte qui lançait le combat allait jusqu'à la rangée de la herse (elle
+  tombait devant le joueur, encore sur le seuil), et la même boîte, haute de 5 blocs, servait à « tout le monde est parti » : un grappin sur un
+  mât, un plongeon dans le bassin ou un pas en arrière relançaient le combat, cinématique comprise. Deux boîtes désormais : `declenche` (bien
+  après la porte) et `zone` (du fond du bassin au-dessus des mâts, seuil compris). La herse de sortie reste : sans elle on atteint le Sanctuaire
+  sans battre la Bourrasque.
+- **« Tu as la paravoile… » s'efface 7 s après la prise** (`#parmsg`), sans compter la cinématique du coffre qui cache l'écran. Les autres
+  objectifs restent affichés.
+
 ## Pour l'agent qui construit
 
 `atelier/scripts/donjon_souffles.py` et `souffles_*.py`, `verif_souffles.py`, tests `atelier/tests/test_souffles.py`, sources

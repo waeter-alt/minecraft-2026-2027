@@ -1,22 +1,22 @@
 # [claude-build]
 """
 souffles_logique_e3.py - les fonctions de datapack de l'etage 3 de la Tour des Souffles (version 4) : la porte du Nid que la cle du Nid ouvre,
-l'Aire de la Bourrasque (la herse d'entree qui tombe, le combat, la herse de sortie et les trois coffres a la victoire), le Sanctuaire (la
+l'Aire de la Bourrasque (le combat, la herse de sortie et les trois coffres a la victoire ; l'entree reste ouverte), le Sanctuaire (la
 paravoile dans le coffre du Nid, une pour chaque joueur) et le premier envol (a l'atterrissage sur la plateforme 11, les quatre courants du Grand
-Souffle se levent l'un apres l'autre). Les cinematiques : l'Aire, la victoire, la paravoile, l'envol. Aucun texte qui donne une solution.
+Souffle se levent l'un apres l'autre). Les cinematiques : la victoire, la paravoile, l'envol. Aucun texte qui donne une solution.
 
 Le combat (dossier § 7.2) : la Bourrasque est une Brise de Minecraft sans cerveau (NoAI), dont le datapack tient les mouvements.
   1 · les rafales (20 s) : elle tourne a 9 blocs, intouchable ; des courants d'air poussent vers le bassin ;
   2 · elle boit (6 s) : elle descend a la surface du bassin ; touchable : le tourbillon de la cape, par-dessous, lui dechire le manteau
       (12 points de vie perdus d'un coup : on passe a la phase 3 tout de suite) ; sinon elle remonte ;
   3 · a nu (7 s) : sonnee au-dessus d'un mat, touchable : on s'y tire au grappin (l'ancrage du mat est pose pour le combat) et on frappe.
-Sous la moitie de sa vie, l'eau du bassin tourne pendant qu'elle boit (sauf juste sous elle). Vaincue : le vent tombe, les herses se levent,
-trois coffres apparaissent. Si tous les joueurs partent ou meurent, le combat recommence.
+Sous la moitie de sa vie, l'eau du bassin tourne pendant qu'elle boit (sauf juste sous elle). Vaincue : le vent tombe, la herse de sortie se
+leve, trois coffres apparaissent. Si tous les joueurs quittent l'Aire, le combat recommence.
 construire(infos, txt, pos) rend {"f", "tick", "reset", "scenes", "charger"} comme souffles_logique_e1 et _e2.
 """
 import math
 
-COMPTEURS = ("nidporte", "aire", "boss", "phase", "pt", "pv", "hp", "diff", "ang", "mat", "sanct", "parav", "rempli", "vide", "envol")
+COMPTEURS = ("nidporte", "aire", "boss", "phase", "pt", "pv", "hp", "diff", "ang", "mat", "sanct", "parav", "rempli", "vide", "envol", "parmsg")
 PV_MAX = 80
 DUREES = {1: 400, 2: 120, 3: 140}                                # phases 1, 2 et 3, en ticks
 DECHIRURE = 12                                                   # points de vie perdus pendant « elle boit » : le manteau est dechire
@@ -73,15 +73,15 @@ def construire(infos, txt, pos):
     tick.append(f"execute if score #nidporte souffles matches 0 positioned {xyz(bas)} if entity @a[distance=..3.5,gamemode=!spectator,"
                 'nbt={Inventory:[{id:"donjon:cle_nid"}]}] run function atelier:souffles_porte_nid')
     reset += poser_la_porte("false")
-    # -------------------------------------------------------------------------------------------- les herses et les mats
+    # -------------------------------------------------------------------------------------------- la herse de sortie et les mats
     barreaux = "minecraft:iron_bars[east=true,west=true]"                                # le chemin va du sud au nord : la herse court d'est en ouest
-    for nom_, cases, bloc in (("entree", aire["entree"], barreaux), ("sortie", aire["sortie"], barreaux)):
-        f[f"souffles_herse_{nom_}_ferme"] = _fichier(f"La herse de {nom_} de l'Aire tombe.", *[f"setblock {txt(c)} {bloc}" for c in cases],
-                                                     f"playsound minecraft:block.iron_door.close block @a {xyz(cases[5])} 4 0.6",
-                                                     f"playsound minecraft:block.chain.fall block @a {xyz(cases[5])} 3 0.7")
-        f[f"souffles_herse_{nom_}_ouvre"] = _fichier(f"La herse de {nom_} de l'Aire se leve.", *[f"setblock {txt(c)} minecraft:air" for c in cases],
-                                                     f"playsound minecraft:block.iron_door.open block @a {xyz(cases[5])} 4 0.6",
-                                                     f"playsound minecraft:block.chain.break block @a {xyz(cases[5])} 3 0.7")
+    herse = aire["sortie"]                                                              # l'entree reste ouverte : seule la sortie a une herse
+    f["souffles_herse_sortie_ferme"] = _fichier("La herse de sortie de l'Aire tombe.", *[f"setblock {txt(c)} {barreaux}" for c in herse],
+                                                f"playsound minecraft:block.iron_door.close block @a {xyz(herse[5])} 4 0.6",
+                                                f"playsound minecraft:block.chain.fall block @a {xyz(herse[5])} 3 0.7")
+    f["souffles_herse_sortie_ouvre"] = _fichier("La herse de sortie de l'Aire se leve.", *[f"setblock {txt(c)} minecraft:air" for c in herse],
+                                                f"playsound minecraft:block.iron_door.open block @a {xyz(herse[5])} 4 0.6",
+                                                f"playsound minecraft:block.chain.break block @a {xyz(herse[5])} 3 0.7")
     f["souffles_mats_prets"] = _fichier("Les quatre mats de l'Aire prennent leur ancrage pour le combat.",
                                         *[f"setblock {txt(a)} donjon:ancrage" for a in aire["ancres_mats"]],
                                         *[f"playsound minecraft:block.chain.place block @a {xyz(a)} 3 0.8" for a in aire["ancres_mats"]])
@@ -109,13 +109,13 @@ def construire(infos, txt, pos):
     f["souffles_bassin_calme"] = _fichier("L'eau du bassin retombe.", f"fill {bassin} minecraft:water replace donjon:courant_pertuis")
     # -------------------------------------------------------------------------------------------- le combat
     f["souffles_aire_atteinte"] = _fichier(
-        "La premiere fois qu'on entre dans l'Aire : la herse tombe derriere, les mats prennent leur ancrage, la Bourrasque apparait, la cinematique.",
+        "La porte franchie : les mats prennent leur ancrage et la Bourrasque apparait. Ni herse d'entree ni cinematique (Luca, 4/12).",
         "scoreboard players set #aire souffles 1", sur_etape(0, 11) + "scoreboard players set #etape souffles 12", "function atelier:souffles_expl_aire",
-        "function atelier:souffles_herse_entree_ferme", "function atelier:souffles_mats_prets", f"kill @e[type=minecraft:breeze,tag=souffles_boss]",
+        "function atelier:souffles_mats_prets", f"kill @e[type=minecraft:breeze,tag=souffles_boss]",
         f"summon minecraft:breeze {mondial(cx + 9.0, y_pieds + 4.5, cz + 0.5)} {BOSS}",
-        f"spawnpoint @a {apparition(infos['plateformes']['aire']['perche'])}", "function atelier:souffles_bourrasque_debut",
-        "scoreboard players operation #libre cine = #t cine", "execute if score #libre cine matches 0 run function atelier:souffles_cine_debut_aire")
-    tick.append(f"execute if score #aire souffles matches 0 if score #boss souffles matches 0 if entity @a[{zone(aire['zone'])},gamemode=!spectator] "
+        f"spawnpoint @a {apparition(infos['plateformes']['aire']['perche'])}", "function atelier:souffles_bourrasque_debut")
+    # deux boites : on entre en combat une fois la porte passee ; on ne le quitte que parti pour de bon (mats, bassin et seuil compris)
+    tick.append(f"execute if score #aire souffles matches 0 if score #boss souffles matches 0 if entity @a[{zone(aire['declenche'])},gamemode=!spectator] "
                 "run function atelier:souffles_aire_atteinte")
     f["souffles_bourrasque_debut"] = _fichier("Le combat commence : phase 1, les rafales.", "scoreboard players set #boss souffles 1",
                                               "scoreboard players set #pt souffles 0", "scoreboard players set #ang souffles 0",
@@ -168,20 +168,19 @@ def construire(infos, txt, pos):
                                          "function atelier:souffles_phase_1")
     tick.append(f"execute if score #boss souffles matches 1 {sans_scene} if entity @a[{zone(aire['zone'])}] run function atelier:souffles_bourrasque_tick")
     f["souffles_bourrasque_recommence"] = _fichier(
-        "Tous les joueurs sont partis ou ont succombe : le combat recommence (la herse d'entree se leve, tout est a refaire).",
+        "Tous les joueurs ont quitte l'Aire : le combat recommencera quand l'un d'eux y rentrera.",
         "scoreboard players set #boss souffles 0", "scoreboard players set #aire souffles 0", "scoreboard players set #phase souffles 0",
         "kill @e[type=minecraft:breeze,tag=souffles_boss]", "function atelier:souffles_vent_aire_off", "function atelier:souffles_bassin_calme",
-        "function atelier:souffles_herse_entree_ouvre", "function atelier:souffles_mats_repos")
+        "function atelier:souffles_mats_repos")
     tick.append(f"execute if score #boss souffles matches 1 {sans_scene} unless entity @a[{zone(aire['zone'])}] run function atelier:souffles_bourrasque_recommence")
     reset += ["kill @e[type=minecraft:breeze,tag=souffles_boss]", "function atelier:souffles_vent_aire_off", "function atelier:souffles_bassin_calme",
-              "function atelier:souffles_mats_repos", *[f"setblock {txt(c)} minecraft:air" for c in aire["entree"]],
-              *[f"setblock {txt(c)} {barreaux}" for c in aire["sortie"]], "tag @a remove souffles_paravoile"]
+              "function atelier:souffles_mats_repos", *[f"setblock {txt(c)} {barreaux}" for c in aire["sortie"]], "tag @a remove souffles_paravoile"]
     # -------------------------------------------------------------------------------------------- la victoire
     coffres = [(cx + dx, y_pieds, cz - 12) for dx in (-4, 0, 4)]
     f["souffles_bourrasque_vaincue"] = _fichier(
         "La Bourrasque est vaincue : le vent tombe, la herse de sortie se leve, trois coffres apparaissent (vides pour l'instant).",
         "scoreboard players set #boss souffles 2", "scoreboard players set #phase souffles 0", "function atelier:souffles_vent_aire_off",
-        "function atelier:souffles_bassin_calme", "function atelier:souffles_herse_entree_ouvre", sur_etape(0, 12) + "scoreboard players set #etape souffles 13",
+        "function atelier:souffles_bassin_calme", sur_etape(0, 12) + "scoreboard players set #etape souffles 13",
         "function atelier:souffles_expl_bourrasque_vaincue", "scoreboard players operation #libre cine = #t cine",
         "execute if score #libre cine matches 0 run function atelier:souffles_cine_debut_bourrasque",
         "execute unless score #libre cine matches 0 run function atelier:souffles_herse_sortie_ouvre",
@@ -207,7 +206,8 @@ def construire(infos, txt, pos):
     f["souffles_paravoile_prise"] = _fichier(
         "Un joueur a pris sa paravoile (une fois par joueur) ; la premiere fois, la cinematique.",
         "tag @s add souffles_paravoile", "function atelier:souffles_expl_paravoile",
-        "scoreboard players set #etape souffles 15", "playsound minecraft:ui.toast.challenge_complete player @s ~ ~ ~ 1 1",
+        "scoreboard players set #etape souffles 15", "scoreboard players set #parmsg souffles 0",
+        "playsound minecraft:ui.toast.challenge_complete player @s ~ ~ ~ 1 1",
         "execute if score #parav souffles matches 0 run function atelier:souffles_paravoile_premiere")
     f["souffles_paravoile_premiere"] = _fichier(
         "La premiere paravoile donnee : la cinematique du coffre du Nid (tout de suite si une autre scene est en cours).",
@@ -225,6 +225,12 @@ def construire(infos, txt, pos):
              "run scoreboard players add #vide souffles 1",
              "execute if score #vide souffles matches 60.. run function atelier:souffles_paravoile_coffre"]
     reset.append(f"data remove block {coffre} Items")
+    # « Tu as la paravoile... » s'efface 7 s apres la prise (Luca, 4/12) ; les ticks de la cinematique, qui cache l'ecran, ne comptent pas.
+    # L'objectif cesse de l'afficher a 140 (voir souffles_objectif) ; au premier tick on l'envoie sans attendre son tour.
+    efface = f"execute if score #etape souffles matches 15 {sans_scene} if score #parmsg souffles matches "
+    tick += [f"{efface}..140 run scoreboard players add #parmsg souffles 1",
+             f"{efface}1 run scoreboard players set #obj souffles 40",
+             f'{efface}140 run title @a[tag=!cine] actionbar {{"text":""}}']
     # -------------------------------------------------------------------------------------------- le premier envol et le Grand Souffle
     grand = [c for c in infos["courants"] if c["groupe"] == "grand"]
     for k, c in enumerate(grand, start=1):
@@ -251,11 +257,7 @@ def construire(infos, txt, pos):
                 "run function atelier:souffles_envol_atteint")
 
     def scenes(scene, note):
-        sa = aire["entree"][5]
         return {
-            # l'Aire vue d'au-dessus de la ceinture, depuis le pont : la herse tombe derriere
-            "aire": scene((cx - 2.5, y_pieds + 12.0, cz + 0.5), (-5.5, y_pieds + 12.0, cz + 22.5), 0.45, 110, (cx, y_pieds, cz), 30,
-                          {20: [note("bass", 0.6, 2)], 45: ["function atelier:souffles_herse_entree_ferme"], 80: [note("bell", 0.7, 2)]}),
             # la victoire : la herse de sortie se leve, les trois coffres apparaissent
             "bourrasque": scene((cx - 10.5, y_pieds + 8.0, cz - 14.5), (cx + 6.5, y_pieds + 12.0, cz + 8.5), 0.5, 120, (cx, y_pieds, cz), 30,
                                 {30: ["function atelier:souffles_herse_sortie_ouvre"], 60: ["function atelier:souffles_coffres_aire"],

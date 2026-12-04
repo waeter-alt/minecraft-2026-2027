@@ -61,7 +61,7 @@ LIEUX = {
     "carillon": ("Le Carillon", "Cinq fanions, quatre piliers"),
     "cle_nid": ("La clé du Nid", "Elle ouvre la porte scellée du Carillon"),
     "porte_nid": ("La porte du Nid s'ouvre", "Une galerie monte vers l'Aire de la Bourrasque"),
-    "aire": ("L'Aire de la Bourrasque", "La herse est tombée : il n'y a plus que le combat"),
+    "aire": ("L'Aire de la Bourrasque", "La Bourrasque se lève"),
     "bourrasque_vaincue": ("La Bourrasque est vaincue", "Le vent tombe, la herse du Sanctuaire se lève"),
     "sanctuaire": ("Le Sanctuaire du Nid", "Le calme après le vent"),
     "paravoile": ("La Paravoile", "Saute, puis ouvre-la en l'air"),

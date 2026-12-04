@@ -284,9 +284,10 @@ def fonctions(infos, places, bornes, version, txt, pos):
         "tag @s add souffles_kit_v1", "clear @s donjon:paravoile", "clear @s donjon:grappin", "clear @s donjon:cape_lestee",
         "give @s donjon:grappin", "give @s donjon:cape_lestee", "give @s minecraft:iron_sword", "give @s minecraft:cooked_beef 16",
         'tellraw @s {"text":"Porte la Cape lestée dans son emplacement « cape » (inventaire).","color":"aqua"}')
+    encore = {15: "if score #parmsg souffles matches ..139 "}      # « Tu as la paravoile... » : 7 s seulement (voir souffles_logique_e3)
     f["souffles_objectif"] = _fichier(
         "L'objectif du moment, en barre d'action (jamais pendant une cinematique).", "scoreboard players set #obj souffles 0",
-        *[f'execute if score #etape souffles matches {k} run title @a[tag=!cine] actionbar {{"text":"{t}","color":"aqua"}}'
+        *[f'execute if score #etape souffles matches {k} {encore.get(k, "")}run title @a[tag=!cine] actionbar {{"text":"{t}","color":"aqua"}}'
           for k, t in enumerate(ETAPES)], *aile_b["objectif"])       # dans la Fosse, sa ligne vient apres et remplace celle du moment
     rattrape = ["effect give @s minecraft:resistance 3 4 true", f"execute unless score @s souffles_perche matches 1.. run tp @s {point(arrivee)}"]
     for k, (cle, p) in enumerate(plateformes, start=1):
