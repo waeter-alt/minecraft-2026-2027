@@ -253,6 +253,51 @@ public final class SeraphinGameTests {
         aide.succeed();
     }
 
+    /**
+     * Joue une charge de rayon, sans attendre de ticks du jeu, sur un joueur factice a 12 blocs qui fait 4 blocs de cote juste avant le
+     * `pas`-ieme tick de la charge, tandis que le boss en fait 5 juste avant le `pasBoss`-ieme (0 : ne bouge pas) ; dit s'il est touche.
+     */
+    private static boolean rayonTouche(GameTestHelper aide, int pas, int pasBoss) {
+        Seraphin boss = invoque(aide, false);
+        boss.moveTo(boss.getX(), boss.getY() + 40, boss.getZ());   // au-dessus de la structure d'essai et de ses barrieres, rien sur la ligne
+        Player joueur = aide.makeMockPlayer(GameType.SURVIVAL);
+        Vec3 place = boss.position().add(0, 0, 12);
+        joueur.setPos(place.x, place.y, place.z);
+        aide.getLevel().addFreshEntity(joueur);                    // le rayon ne touche que les joueurs presents dans le monde
+        boss.setTarget(joueur);
+        SeraphinAttaques.Combat combat = new SeraphinAttaques.Combat(boss);
+        for (int i = 0; i < 2000 && !boss.oeilOuvert(); i++) {
+            combat.tick();                                          // l'attente et les volees de plumes, jusqu'au rayon
+        }
+        aide.assertTrue(boss.oeilOuvert(), "aucun rayon");
+        aide.assertTrue(joueur.getHealth() == joueur.getMaxHealth(), "blesse avant le rayon");
+        for (int i = 1; i <= Reglages.RAYON_CHARGE.get(); i++) {
+            if (i == pas) {
+                joueur.setPos(place.x + 4, place.y, place.z);
+            }
+            if (i == pasBoss) {
+                boss.setPos(boss.getX() + 5, boss.getY(), boss.getZ());
+            }
+            combat.tick();
+        }
+        boolean touche = joueur.getHealth() < joueur.getMaxHealth();
+        aide.getLevel().getEntitiesOfClass(Plume.class, boss.getBoundingBox().inflate(8)).forEach(Plume::discard);
+        joueur.discard();
+        boss.discard();
+        return touche;
+    }
+
+    /** Le rayon suit sa cible puis se fige une demi-seconde (10 ticks) avant de partir : sortir de sa ligne ensuite, c'est l'eviter. */
+    @GameTest(template = "vide")
+    public static void leRayonSeFigeUneDemiSecondeAvantDePartir(GameTestHelper aide) {
+        int figeA = Reglages.RAYON_CHARGE.get() - 10;              // dernier tick de la charge ou il suit encore
+        aide.assertTrue(rayonTouche(aide, 0, 0), "il manque un joueur immobile");
+        aide.assertTrue(rayonTouche(aide, figeA, 0), "il ne suit pas jusqu'a la derniere demi-seconde");
+        aide.assertTrue(!rayonTouche(aide, figeA + 1, 0), "il suit encore un joueur dans la derniere demi-seconde");
+        aide.assertTrue(rayonTouche(aide, 0, figeA + 1), "il vole pendant la charge : le rayon doit quand meme aller au point fige");
+        aide.succeed();
+    }
+
     @GameTest(template = "vide")
     public static void sansPercheIlSeBatCommeAvant(GameTestHelper aide) {
         Seraphin boss = invoque(aide, false);

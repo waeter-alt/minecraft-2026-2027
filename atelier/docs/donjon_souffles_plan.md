@@ -520,7 +520,10 @@ retirée (vent, bassin, phases) ; le sommet reste vide jusqu'au boss final.
 - **L'armure compte contre lui** (`donjon` 4.18.0, choix de Luca après l'avoir joué : mort en 2 coups en netherite complète). Ses coups ont
   leur propre type de dégâts (`donjon:seraphin`, jamais mis à l'échelle de la difficulté) au lieu de « magic », qui ignore l'armure. Chiffres
   inchangés ; en netherite complète sans enchantement : rayon environ 4,4, coup d'aile 2,8, plume 1,8. Sans armure, rien ne change. Vaut pour
-  tout Séraphin, ancien donjon céleste compris. Le rayon vise toujours jusqu'à l'instant du tir (signalé à Luca, pas changé).
+  tout Séraphin, ancien donjon céleste compris.
+- **Le rayon s'esquive** (`donjon` 4.19.0, « Oui, fige-la ») : il suit sa cible, puis le point visé se fige 10 ticks (0,5 s) avant le tir
+  (réglage `seraphinRayonFige`, 0 = comme avant). Un point et non une direction : le boss vole pendant la charge, le rayon part de son œil
+  vers ce point. Marcher de côté suffit ; immobile, on est touché. Pas essayé en jeu.
 
 ## Pour l'agent qui construit
 

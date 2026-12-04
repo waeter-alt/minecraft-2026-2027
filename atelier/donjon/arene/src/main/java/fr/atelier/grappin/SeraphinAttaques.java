@@ -179,7 +179,7 @@ public final class SeraphinAttaques {
         private int delai = 60;             // premier tir apres 3 s
         private int delaiBalayage = 0;
         private int minuteur = 0;
-        private Vec3 visee = Vec3.ZERO;
+        private Vec3 point = Vec3.ZERO;     // ou le rayon va frapper ; un point et non une direction : le boss vole pendant la charge
 
         public Combat(Seraphin boss) {
             this.boss = boss;
@@ -235,6 +235,7 @@ public final class SeraphinAttaques {
                     } else if (boss.getRandom().nextFloat() < 0.6F) {
                         etat = Etat.CHARGE;
                         minuteur = Reglages.RAYON_CHARGE.get();
+                        point = cible.getBoundingBox().getCenter();
                         boss.setOeilOuvert(true);
                         LOG.info("[Seraphin] rayon : charge (phase {})", boss.phase());
                         boss.playSound(SoundEvents.BEACON_ACTIVATE, 3.0F, 1.5F);
@@ -245,8 +246,11 @@ public final class SeraphinAttaques {
                     }
                 }
                 case CHARGE -> {
-                    visee = cible.getBoundingBox().getCenter().subtract(boss.getEyePosition()).normalize();
+                    if (minuteur > Reglages.RAYON_FIGE.get()) {   // ensuite il ne bouge plus : on peut sortir de la ligne
+                        point = cible.getBoundingBox().getCenter();
+                    }
                     Vec3 o = boss.getEyePosition();
+                    Vec3 visee = point.subtract(o).normalize();
                     for (int i = 1; i <= 6; i++) {                // l'avertissement : des etincelles le long de la future ligne de tir
                         Vec3 p = o.add(visee.scale(i * 2.0));
                         niveau().sendParticles(ParticleTypes.END_ROD, p.x, p.y, p.z, 1, 0, 0, 0, 0);
@@ -303,6 +307,7 @@ public final class SeraphinAttaques {
             boss.playSound(SoundEvents.ENDER_DRAGON_SHOOT, 4.0F, 0.8F);
             int n = SeraphinLogique.nombreRayons(boss.phase());
             Vec3 o = boss.getEyePosition();
+            Vec3 visee = point.subtract(o).normalize();
             for (int i = 0; i < n; i++) {
                 Vec3 dir = visee.yRot((float) Math.toRadians(i == 0 ? 0 : 8));
                 Vec3 fin = boss.level().clip(new ClipContext(o, o.add(dir.scale(PORTEE_RAYON)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, boss)).getLocation();
