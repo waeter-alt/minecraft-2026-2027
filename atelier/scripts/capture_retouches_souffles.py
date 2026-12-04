@@ -4,7 +4,7 @@ capture_retouches_souffles.py - garde les retouches faites a la main, en jeu, su
 Lit le monde (jeu ferme), compare chaque case de l'emprise a ce que son propre datapack y a pose, et ajoute les differences a
 atelier/donjon/souffles_retouches.json ; donjon_souffles.py les repose par-dessus tout.
 Ne sont PAS des retouches : les cases que le datapack change (courants, mecanismes, portes, pont), un etat qui bouge seul
-(alimente, noye, raccords des garde-corps, distance des feuilles) et l'eau qui coule.
+(alimente, noye, raccords des garde-corps, distance des feuilles, rotation d'une roue a aubes) et l'eau qui coule.
   test-local/venv/Scripts/python.exe atelier/scripts/capture_retouches_souffles.py [--monde "<dossier du monde>"]
 """
 import argparse
@@ -33,6 +33,8 @@ def meme(vu, voulu):
     for k in b:                                                  # ce que le generateur fixe : le jeu ajoute ses valeurs par defaut
         if k in SEULS or ((vu[0] == "donjon:garde_corps" or vu[0].endswith("_pane")) and k in ("north", "south", "east", "west")):
             continue                                             # les raccords des garde-corps et des vitres : le jeu les calcule
+        if vu[0] == "donjon:roue_aubes" and k in ("lancee", "elan", "phase"):
+            continue                                             # une roue lancee par la Cape tourne puis s'arrete seule
         if a.get(k) != b[k]:
             return False
     return True

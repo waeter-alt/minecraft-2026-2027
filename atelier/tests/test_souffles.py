@@ -17,6 +17,7 @@ import capture_retouches_souffles as capture  # noqa: E402
 import donjon_souffles as ds  # noqa: E402
 import souffles_grappin as grappin  # noqa: E402
 import souffles_aile_b  # noqa: E402
+import souffles_couronne  # noqa: E402
 import souffles_explications  # noqa: E402
 import souffles_logique  # noqa: E402
 import souffles_puits as puits  # noqa: E402
@@ -739,6 +740,20 @@ class TestRetouches(unittest.TestCase):
         vue = ("minecraft:light_blue_stained_glass_pane", (("east", "false"), ("north", "true"), ("south", "true"), ("waterlogged", "false"), ("west", "false")))
         self.assertTrue(capture.meme(vue, pose))
         self.assertFalse(capture.meme(("minecraft:glass_pane", vue[1]), pose))                 # un autre bloc, lui, en est une
+
+    def test_une_roue_de_la_couronne_qui_tourne_n_est_pas_une_retouche(self):
+        """Vu le 4/12 sur le monde de Luca : les roues de la Couronne, lancees par la Cape, etaient gardees comme retouches (et reposees
+        en train de tourner). Aucune fonction du datapack ne les vise : elles ne sont pas ecartees avec les cases dynamiques."""
+        roue = souffles_couronne.ROUES[0]
+        self.assertNotIn(roue, capture.cases_dynamiques(F))
+        pose = {roue: BLOCS[roue]}
+        etat = {"facing": "east", "fixee": "false", "lancee": "false", "elan": "0", "phase": "0", "waterlogged": "true"}
+        vue = lambda **change: {roue: ("donjon:roue_aubes", tuple(sorted({**etat, **change}.items())))}      # noqa: E731
+        tourne = vue(lancee="true", elan="10", phase="1")
+        self.assertEqual(capture.differences(tourne.get, pose, set(), [roue]), {})
+        for retouche in (vue(facing="west"), vue(fixee="true")):                       # ce que le jeu ne change pas seul reste une retouche
+            self.assertEqual(capture.differences(retouche.get, pose, set(), [roue]), retouche)
+        self.assertEqual(capture.differences(tourne.get, {}, set(), [roue]), tourne)           # une roue posee a la main aussi
 
     def test_l_herbe_qui_meurt_sous_un_bloc_n_est_pas_une_retouche(self):
         """Vu sur le monde d'essai : le jeu change seul l'herbe couverte en terre (et l'inverse)."""
