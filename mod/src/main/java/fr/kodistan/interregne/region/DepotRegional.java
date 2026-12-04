@@ -134,28 +134,13 @@ public final class DepotRegional
         if (payload.action() == RegionActionPayload.COMPTOIR_TAKE && comptoir.stock + comptoir.spoilTotal() > 0)
         {
             final Crate crate = data.regionOf(colony);
-            int given = 0;
-            boolean full = false;
-            if (crate != null && comptoir.stock > 0)
+            final boolean assault = !DepotTuning.CASH_DURING_ASSAULT && WarAssaults.hasAssault(colony);
+            final int given = take(comptoir, crate, purse, assault);
+            if (assault)
             {
-                final int placed = give(purse, crate, comptoir.stock);
-                comptoir.stock -= placed;
-                given += placed;
-                full = comptoir.stock > 0;
+                player.sendSystemMessage(Component.literal(DepotCollect.ASSAULT).withStyle(ChatFormatting.RED));
             }
-            // Then the pillaged spoils, which have no other way out but cashing
-            final Crate[] types = Crate.values();
-            for (int i = 0; i < comptoir.spoils.length && i < types.length && !full; i++)
-            {
-                if (comptoir.spoils[i] > 0)
-                {
-                    final int placed = give(purse, types[i], comptoir.spoils[i]);
-                    comptoir.spoils[i] -= placed;
-                    given += placed;
-                    full = comptoir.spoils[i] > 0;
-                }
-            }
-            if (given > 0)
+            else if (given > 0)
             {
                 data.touch();
             }
@@ -165,6 +150,48 @@ public final class DepotRegional
             }
         }
         sendWindow(player, colony, payload.block());
+    }
+
+    /**
+     * What {@link #take} answers when an assault forbids it.
+     */
+    public static final int TAKE_REFUSED = -1;
+
+    /**
+     * « Prendre »: the reserve, then the pillaged spoils, into the inventory until it is full. Refused during an assault
+     * on the colony, as cashing is ({@link DepotTuning#CASH_DURING_ASSAULT}): otherwise a defender would empty the
+     * reserve the moment the assault is announced and leave nothing to pillage.
+     *
+     * @return how many crates were placed, or {@link #TAKE_REFUSED}.
+     */
+    public static int take(final RegionData.Comptoir comptoir, @Nullable final Crate crate, final IItemHandler purse, final boolean assault)
+    {
+        if (assault && !DepotTuning.CASH_DURING_ASSAULT)
+        {
+            return TAKE_REFUSED;
+        }
+        int given = 0;
+        boolean full = false;
+        if (crate != null && comptoir.stock > 0)
+        {
+            final int placed = give(purse, crate, comptoir.stock);
+            comptoir.stock -= placed;
+            given += placed;
+            full = comptoir.stock > 0;
+        }
+        // Then the pillaged spoils, which have no other way out but cashing
+        final Crate[] types = Crate.values();
+        for (int i = 0; i < comptoir.spoils.length && i < types.length && !full; i++)
+        {
+            if (comptoir.spoils[i] > 0)
+            {
+                final int placed = give(purse, types[i], comptoir.spoils[i]);
+                comptoir.spoils[i] -= placed;
+                given += placed;
+                full = comptoir.spoils[i] > 0;
+            }
+        }
+        return given;
     }
 
     /**
