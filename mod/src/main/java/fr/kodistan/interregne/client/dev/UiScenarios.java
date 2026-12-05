@@ -29,6 +29,7 @@ import fr.kodistan.interregne.commerce.RelaisStatePayload;
 import fr.kodistan.interregne.client.commerce.KingdomMapScreen;
 import fr.kodistan.interregne.commerce.MapStatePayload;
 import fr.kodistan.interregne.network.OpenComptoirPayload;
+import fr.kodistan.interregne.network.OpenFarmCropPayload;
 import fr.kodistan.interregne.network.OpenMarketPayload;
 import fr.kodistan.interregne.network.OpenRegionalBankPayload;
 import fr.kodistan.interregne.network.OpenThronePayload;
@@ -631,8 +632,9 @@ public final class UiScenarios
         blocks.put("route-pauvre", () -> RoadScreen.preview(new RoadStatePayload(NOWHERE, "Vielle Ville", "Ville Neuve", 481, 3, false, 4_000, 650, 120, "", perks)));
         blocks.put("route-travaux", () -> RoadScreen.preview(new RoadStatePayload(NOWHERE, "Vielle Ville", "Ville Neuve", 481, 1, true, 500, 5_000, 120, "", perks)));
         blocks.put("route-max", () -> RoadScreen.preview(new RoadStatePayload(NOWHERE, "Vielle Ville", "Ville Neuve", 481, 5, false, -1, 5_000, 120, "", perks)));
-        // The field variant: the farm one would cancel a construction when closed
         blocks.put("crops", () -> CropChoiceScreen.openForField(() -> { }, stack -> { }));
+        // The farm variant: closing it only sends a cancel the server ignores, no construction waits for it here
+        blocks.put("crops-ferme", () -> CropChoiceScreen.openForFarm(new OpenFarmCropPayload(NOWHERE, "tomate", false)));
         for (final Map.Entry<String, Runnable> block : blocks.entrySet())
         {
             if (arg.isEmpty() || arg.equals("all") || block.getKey().equals(arg) || block.getKey().startsWith(arg + "-"))

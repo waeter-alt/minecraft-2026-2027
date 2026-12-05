@@ -23,7 +23,8 @@ import java.util.function.Consumer;
 
 /**
  * Picking a crop, in two places: for a farm, right before its construction or upgrade starts (every crop allowed),
- * and for a scarecrow field (only the crops the colony's farms grow, listed first; the others greyed out with why).
+ * and for a scarecrow field (only the crops the colony's farms grow, shown first; the others greyed out, with why on
+ * hover). A grid of tiles: nineteen crops would not fit as a list.
  */
 public final class CropChoiceScreen extends PageScreen
 {
@@ -38,13 +39,17 @@ public final class CropChoiceScreen extends PageScreen
     private final Runnable back;
     private boolean answered;
 
+    private static final int TILE_H   = 22;
+    private static final int TILE_MIN = 88;
+    private static final int GAP      = 4;
+
     private CropChoiceScreen(final String title, @Nullable final OpenFarmCropPayload farm, @Nullable final Consumer<ItemStack> sow, @Nullable final Runnable back)
     {
         super(Component.literal(title), null, 300);
         this.farm = farm;
         this.sow = sow;
         this.back = back;
-        this.preferredHeight = 170;
+        this.preferredHeight = 250;
     }
 
     /**
@@ -63,35 +68,45 @@ public final class CropChoiceScreen extends PageScreen
         Minecraft.getInstance().setScreen(new CropChoiceScreen("Semer ce champ", null, sow, back));
     }
 
-    private List<Crop> order()
+    /**
+     * The sections of the grid: for a farm, the plain crops then MineColonies' vegetables; for a field, the crops the
+     * colony's farms grow, then the others (greyed out).
+     */
+    private List<Section> sections()
     {
-        final List<Crop> order = new ArrayList<>();
-        if (farm == null)
-        {
-            // The crops the colony grows first
-            for (final Crop crop : Crop.values())
-            {
-                if (ClientFarmCrops.get().contains(crop.id()))
-                {
-                    order.add(crop);
-                }
-            }
-        }
+        final List<Crop> first = new ArrayList<>();
+        final List<Crop> rest = new ArrayList<>();
         for (final Crop crop : Crop.values())
         {
-            if (!order.contains(crop))
-            {
-                order.add(crop);
-            }
+            final boolean inFirst = farm != null ? crop.ordinal() <= Crop.BETTERAVE.ordinal() : ClientFarmCrops.get().contains(crop.id());
+            (inFirst ? first : rest).add(crop);
         }
-        return order;
+        final List<Section> sections = new ArrayList<>();
+        if (farm != null)
+        {
+            sections.add(new Section("Cultures de base", first));
+            sections.add(new Section("Légumes de la colonie", rest));
+        }
+        else
+        {
+            if (!first.isEmpty())
+            {
+                sections.add(new Section("Cultures de tes fermes", first));
+            }
+            sections.add(new Section(first.isEmpty() ? "Il faut d'abord une ferme" : "Autres cultures", rest));
+        }
+        return sections;
+    }
+
+    private record Section(String title, List<Crop> crops)
+    {
     }
 
     @Override
     protected int renderTop(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int width)
     {
-        graphics.drawString(font, farm != null ? "Que produira cette ferme ? Une ferme, une culture." : "Le champ renforce les fermes de sa culture.", x + 2, y + 3,
-          Palette.MUTED, false);
+        final String line = farm != null ? "Que produira cette ferme ? Une ferme, une culture." : "Le champ renforce les fermes de sa culture.";
+        graphics.drawString(font, Ui.fit(font, line, width - 4), x + 2, y + 3, Palette.MUTED, false);
         return y + 16;
     }
 
@@ -99,31 +114,41 @@ public final class CropChoiceScreen extends PageScreen
     protected int renderBody(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, int y, final int width)
     {
         final Crop current = farm == null ? null : Crop.byId(farm.current());
-        for (final Crop crop : order())
+        final int columns = Math.max(1, Math.min(4, (width + GAP) / (TILE_MIN + GAP)));
+        final int tileW = (width - (columns - 1) * GAP) / columns;
+        for (final Section section : sections())
         {
-            final boolean available = farm != null || ClientFarmCrops.get().contains(crop.id());
-            final boolean over = available && Ui.inside(mouseX, mouseY, x, y, width, 24);
-            Ui.card(graphics, x, y, width, 24, crop == current, over, !available);
-            Icon.of(crop.produceStack()).draw(graphics, x + 4, y + 4, 16);
-            final Component label = Component.literal(crop.label()).withStyle(ChatFormatting.BOLD);
-            final String note = crop == current ? "Culture actuelle" : available ? "" : "Il faut d'abord une ferme de " + crop.label().toLowerCase(Locale.FRENCH);
-            final int noteColor = available ? Palette.GREEN : Palette.RED;
-            if (26 + font.width(label) + 10 + font.width(note) + 6 <= width)
+            graphics.drawString(font, Component.literal(section.title()).withStyle(ChatFormatting.BOLD), x + 2, y + 2, Palette.INK, false);
+            y += 13;
+            int column = 0;
+            for (final Crop crop : section.crops())
             {
-                graphics.drawString(font, label, x + 26, y + 8, available ? Palette.INK : Palette.MUTED, false);
-                graphics.drawString(font, note, x + width - 6 - font.width(note), y + 8, noteColor, false);
+                final int tx = x + column * (tileW + GAP);
+                final boolean available = farm != null || ClientFarmCrops.get().contains(crop.id());
+                final boolean over = Ui.inside(mouseX, mouseY, tx, y, tileW, TILE_H);
+                Ui.card(graphics, tx, y, tileW, TILE_H, crop == current, available && over, !available);
+                Icon.of(crop.produceStack()).draw(graphics, tx + 3, y + 3, 16);
+                graphics.drawString(font, Ui.fit(font, crop.label(), tileW - 26), tx + 22, y + 7, available ? Palette.INK : Palette.MUTED, false);
+                if (over)
+                {
+                    hint = crop == current ? crop.label() + " : culture actuelle"
+                      : available ? crop.label() : "Il faut d'abord une ferme de " + crop.label().toLowerCase(Locale.FRENCH) + ".";
+                }
+                if (available)
+                {
+                    addHit(tx, y, tileW, TILE_H, () -> choose(crop));
+                }
+                if (++column == columns)
+                {
+                    column = 0;
+                    y += TILE_H + GAP;
+                }
             }
-            else
+            if (column != 0)
             {
-                // Too narrow for both on one line: the note goes under the name
-                graphics.drawString(font, label, x + 26, y + 3, available ? Palette.INK : Palette.MUTED, false);
-                graphics.drawString(font, Ui.fit(font, note, width - 32), x + 26, y + 13, noteColor, false);
+                y += TILE_H + GAP;
             }
-            if (available)
-            {
-                addHit(x, y, width, 24, () -> choose(crop));
-            }
-            y += 26;
+            y += 4;
         }
         return y;
     }
