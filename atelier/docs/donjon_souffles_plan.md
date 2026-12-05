@@ -268,6 +268,11 @@ ceinture et un petit nid au sommet d'un pilier sur trois (jamais à moins de 5 c
 Tests : le nid s'atteint à pied jusqu'à 2 blocs du coffre, la caméra ne traverse rien. Dossier : `souffles_nid_conception.md`, plan :
 `souffles_nid_plan.md`. Rendu du bloc pas encore vu en jeu. Le bloc de la lampe de l'aile C passe en 4.16.0.
 
+**Le nid passe à la paille** (`donjon` 4.23.1, 5/12). Luca : « que ça fasse plus paille », piste A choisie sur trois (paille dorée ;
+les autres : paille mêlée de brindilles, paille sèche pâle). Textures seules (`nid_brindilles`, et `nid_branche` pour les brins qui
+dépassent, presque unie : un brin d'un pixel n'en montre qu'une ligne) ; modèles, collision et identifiant inchangés, donc la Tour n'est
+pas reposée pour ça. Le nom reste « Nid de brindilles ». Pas vu en jeu : en main, au sol, dans les nids.
+
 **Écarts au dossier** : l'Aire et le Sanctuaire ne sont pas à côté de la Citerne : l'Aire est à l'est du Carillon, au-dessus du Parvis, et le
 Sanctuaire au-dessus de la salle des soufflets ; ni S2 ni S3 (le retour se fait par l'eau du puits) ; les flèches ne sont pas détournées ;
 les rafales sont de vrais courants d'air (poussée douce).

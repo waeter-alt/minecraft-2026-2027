@@ -386,33 +386,47 @@ def email_bleu():
     return img
 
 
+def tige_de_paille(img, x, y, angle, longueur, corps, ombre, noeud, r):
+    """Un brin de paille d'un pixel, son ombre juste dessous (a cote s'il est debout), un noeud plus sombre ca et la. Se raccorde d'un bord
+    a l'autre."""
+    debout = abs(math.sin(angle)) > abs(math.cos(angle))
+    vus = set()
+    for k in range(longueur * 2):
+        t = k / 2
+        px, py = round(x + t * math.cos(angle)) % 16, round(y + t * math.sin(angle)) % 16
+        if (px, py) in vus:
+            continue
+        vus.add((px, py))
+        img.putpixel(((px + 1) % 16, py) if debout else (px, (py + 1) % 16), rgb(ombre))
+        img.putpixel((px, py), rgb(noeud if r.random() < 0.08 else corps))
+
+
 def nid_brindilles():
-    """Des brindilles enchevetrees : une vingtaine de brins bruns de trois pixels de large (le dessus clair, le corps, l'ombre), surtout
-    couches, quelques-uns debout, tous un peu de travers, poses les uns sur les autres sur un fond sombre ; un peu de paille. La texture
-    se raccorde d'un bord a l'autre."""
-    r = random.Random(130)
-    img = image(rgb("#3a2813"))
-    tons = (("#a37a42", "#7a5630", "#4f361b"), ("#8f6a38", "#6a4a26", "#44301a"), ("#b08850", "#85602f", "#5a3d1e"))
-    paille = ("#e0c57a", "#c3a55a", "#93793f")
-    for _ in range(21):
+    """De la paille doree (Luca, 5/12 : « que ca fasse plus paille », piste A) : vingt-six brins longs, presque tous couches un peu de
+    travers, quelques-uns en biais, sur un fond de paille dans l'ombre. Remplace l'osier brun de la 4.15.0."""
+    r = random.Random(201)
+    img = image(rgb("#6e5222"))
+    tons = (("#f0d77e", "#a8822f", "#c9a043"), ("#e2c262", "#97722a", "#b88f36"), ("#d7b250", "#8a6523", "#ad8530"),
+            ("#f6e49c", "#b48e3c", "#d6b25a"))                                                  # le brin, son ombre, ses noeuds
+    for _ in range(26):
         x, y = r.uniform(0, 16), r.uniform(0, 16)
-        angle = math.radians(r.choice((0, 0, 0, 0, 90)) + r.uniform(-25, 25))
-        brin = paille if r.random() < 0.12 else r.choice(tons)
-        debout = abs(math.sin(angle)) > abs(math.cos(angle))
-        for k in range(r.randint(9, 16)):
-            px, py = round(x + k * math.cos(angle)), round(y + k * math.sin(angle))
-            for e in range(3):                                                                  # le dessus du brin, son corps, son ombre
-                point(img, (px + (e if debout else 0)) % 16, (py + (0 if debout else e)) % 16, rgb(brin[e]))
+        if r.random() < 0.85:
+            angle = math.radians(r.choice((-1, 1)) * r.uniform(6, 22))
+        else:
+            angle = math.radians(r.choice((-1, 1)) * r.uniform(35, 55))
+        corps, ombre, noeud = r.choice(tons)
+        tige_de_paille(img, x, y, angle, r.randint(11, 16), corps, ombre, noeud, r)
     return img
 
 
 def nid_branche():
-    """L'ecorce d'un bout de branche qui depasse du nid : plus sombre que le tressage."""
-    r = random.Random(131)
+    """Les brins qui depassent du nid : un pixel de large, ils ne montrent qu'une ligne de cette texture ; donc une paille presque unie (des
+    rayures y feraient scintiller un brin couche), avec quelques noeuds. Sert aussi aux eclats quand on casse le bloc."""
+    r = random.Random(211)
     img = image()
     for y in range(16):
         for x in range(16):
-            point(img, x, y, rgb(r.choices(["#4a3320", "#5f4426", "#7a5a32", "#a47f4c"], [4, 4, 3, 1])[0]))
+            point(img, x, y, rgb(r.choices(["#f0d77e", "#e2c262", "#d7b250", "#c9a043"], [5, 4, 2, 1])[0]))
     return img
 
 

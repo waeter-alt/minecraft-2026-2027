@@ -690,6 +690,16 @@ class TestLeBlocNidBrindilles(unittest.TestCase):
             with Image.open(MOD / f"assets/donjon/textures/block/souffles/{t}.png") as img:
                 self.assertEqual(img.size, (16, 16), t)
 
+    def test_le_nid_est_en_paille_doree(self):
+        # Luca (5/12) : « que ça fasse plus paille », piste A choisie. L'osier brun d'avant : clarte 97, 36 % de pixels dores.
+        for t in ("nid_brindilles", "nid_branche"):                                       # le coeur et les brins qui depassent
+            with Image.open(MOD / f"assets/donjon/textures/block/souffles/{t}.png") as img:
+                pixels = [img.convert("RGB").getpixel((x, y)) for x in range(16) for y in range(16)]
+            clarte = sum(sum(p) / 3 for p in pixels) / len(pixels)
+            dores = sum(1 for r, g, b in pixels if r >= 150 and g >= 110 and r - b >= 60) / len(pixels)
+            self.assertGreaterEqual(clarte, 125, t)
+            self.assertGreaterEqual(dores, 0.75, t)
+
     def test_le_bloc_est_inscrit_dans_le_mod_et_la_version_est_au_moins_4_15_0(self):
         java = (MOD.parent / "java/fr/atelier/grappin/IlesBlocs.java").read_text(encoding="utf-8")
         self.assertIn('inscrire("nid_brindilles"', java)
