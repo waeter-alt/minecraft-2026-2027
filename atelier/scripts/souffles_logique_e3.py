@@ -5,20 +5,21 @@ l'Aire du Seraphin (la paravoile dans le coffre de l'entree, une pour chaque jou
 victoire ; l'entree reste ouverte), le Sanctuaire du Nid et le premier envol (a l'atterrissage sur la plateforme 11, les quatre courants du
 Grand Souffle se levent l'un apres l'autre). Les cinematiques : la victoire, l'envol. Aucun texte qui donne une solution.
 
-Le combat : le Seraphin du mod, au Siege (invoque avec une « Perche » : seuls les plongeons sur son oeil ouvert le blessent), garde dans son
-« Arene » (donjon 4.17.0). Les ancrages des mats sont poses pour le combat. A sa mort le mod appelle le tag donjon:seraphin_mort, que
+Le combat : le Seraphin du mod, au Siege (invoque avec une « Perche »), garde dans son « Arene » (donjon 4.17.0), un mini-boss de VIE
+points. Les ancrages des mats sont poses pour le combat. A sa mort le mod appelle le tag donjon:seraphin_mort, que
 donjon_souffles.py ecrit : souffles_seraphin_mort. Le combat est declare par #boss 1 ; tout ce qui tue le Seraphin sans que ce soit une
-victoire remet d'abord #boss a 0. Si tous les joueurs quittent l'Aire dix secondes, le combat recommence.
+victoire remet d'abord #boss a 0. Une fois venu, il reste tel qu'il est jusqu'a sa mort ou la remise a zero : partir ne le soigne pas.
 construire(infos, txt, pos) rend {"f", "tick", "reset", "scenes", "charger"} comme souffles_logique_e1 et _e2.
 """
-COMPTEURS = ("nidporte", "aire", "boss", "absent", "sanct", "parav", "rempli", "vide", "envol", "parmsg")
-ABSENCE = 200                                                    # ticks sans personne dans l'Aire avant que le combat recommence
+COMPTEURS = ("nidporte", "aire", "boss", "sanct", "parav", "rempli", "vide", "envol", "parmsg")
+VIE = 150                                                        # les points de vie du Seraphin de la Tour (la config reste a l'ancien donjon)
 LORE_PARAVOILE = (r'''[minecraft:lore=["{\"text\":\"Plane au-dessus du vide : saute, puis ouvre-la en l'air avec Espace\",'''
                   r'''\"color\":\"gray\",\"italic\":false}","{\"text\":\"Au dos (case Back), elle s'ouvre même le grappin en main\",'''
                   r'''\"color\":\"gray\",\"italic\":false}"]]''')
 SERAPHIN = "donjon:seraphin"
 # NoGravity : un /summon relit ce drapeau dans les donnees ; sans lui le Seraphin de donjon 4.15.0 tombe (4.16.0 le remet lui-meme)
-BOSS = '{{PersistenceRequired:1b,NoGravity:1b,Perche:[{perche}],Arene:[{arene}],Tags:["souffles_seraphin","souffles_mob"]}}'
+BOSS = ('{{PersistenceRequired:1b,NoGravity:1b,Perche:[{perche}],Arene:[{arene}],'
+        'attributes:[{{id:"minecraft:generic.max_health",base:{vie}d}}],Health:{vie}f,Tags:["souffles_seraphin","souffles_mob"]}}')
 
 
 def _fichier(titre, *lignes):
@@ -83,27 +84,17 @@ def construire(infos, txt, pos):
     # -------------------------------------------------------------------------------------------- le combat
     ax, az, rayon, plafond = aire["arene"]
     wx, wy, wz = pos((ax, plafond, az))
-    boss = BOSS.format(perche=",".join(f"{v}d" for v in pos(aire["perche"])), arene=f"{wx}d,{wz}d,{rayon}.0d,{wy}.0d")
+    boss = BOSS.format(perche=",".join(f"{v}d" for v in pos(aire["perche"])), arene=f"{wx}d,{wz}d,{rayon}.0d,{wy}.0d", vie=VIE)
     menage = [f"kill @e[type={SERAPHIN},tag=souffles_seraphin]", "kill @e[type=donjon:plume]"]
     f["souffles_aire_atteinte"] = _fichier(
         "La porte franchie : les mats prennent leur ancrage et le Seraphin apparait. Ni herse d'entree ni cinematique (Luca, 4/12).", *menage,
-        "scoreboard players set #aire souffles 1", "scoreboard players set #boss souffles 1", "scoreboard players set #absent souffles 0",
+        "scoreboard players set #aire souffles 1", "scoreboard players set #boss souffles 1",
         sur_etape(0, 11) + "scoreboard players set #etape souffles 12", "function atelier:souffles_expl_aire",
         "function atelier:souffles_mats_prets", f"summon {SERAPHIN} {mondial(*aire['apparition'])} {boss}",
         f"spawnpoint @a {apparition(infos['plateformes']['aire']['perche'])}")
-    # deux boites : on entre en combat une fois la porte passee ; on ne le quitte que parti pour de bon (mats, bassin et seuil compris)
+    # on entre en combat une fois la porte passee, et on n'en sort que par sa mort
     tick.append(f"execute if score #aire souffles matches 0 if score #boss souffles matches 0 if entity @a[{zone(aire['declenche'])},gamemode=!spectator] "
                 "run function atelier:souffles_aire_atteinte")
-    f["souffles_siege_tick"] = _fichier(
-        "Le combat : s'il n'y a plus personne dans l'Aire pendant dix secondes, il recommencera.",
-        f"execute if entity @a[{zone(aire['zone'])}] run scoreboard players set #absent souffles 0",
-        f"execute unless entity @a[{zone(aire['zone'])}] run scoreboard players add #absent souffles 1",
-        f"execute if score #absent souffles matches {ABSENCE}.. run function atelier:souffles_siege_recommence")
-    tick.append(f"execute if score #boss souffles matches 1 {sans_scene} run function atelier:souffles_siege_tick")
-    f["souffles_siege_recommence"] = _fichier(
-        "Plus personne dans l'Aire : le Seraphin disparait, il reviendra a la prochaine entree.",
-        "scoreboard players set #boss souffles 0", "scoreboard players set #aire souffles 0", "scoreboard players set #absent souffles 0",
-        *menage, "function atelier:souffles_mats_repos")
     reset += [*menage, "function atelier:souffles_mats_repos", *[f"setblock {txt(c)} {barreaux}" for c in aire["sortie"]],
               "tag @a remove souffles_paravoile"]
     # -------------------------------------------------------------------------------------------- la victoire

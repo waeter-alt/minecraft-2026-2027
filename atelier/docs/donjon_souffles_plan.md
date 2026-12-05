@@ -554,6 +554,17 @@ retirée (vent, bassin, phases) ; le sommet reste vide jusqu'au boss final.
   pourrait pas le couvrir. Un rayon pouvait couper le plongeon (deux fenêtres collées) : plus rien ne le coupe. 300 PV inchangés.
 - Cela remplace la pose après le rayon (4.20.0, à 4,5 blocs du joueur) et la fenêtre après tout plongeon (4.21.0).
 - **Pas vu en jeu** (4.22.0) : la difficulté (les essais prouvent les mécanismes, pas qu'elle est juste), le cercle, les sous-titres, les sons.
+- **Retours sur la 4.22.0** (`donjon` 4.23.0). Luca : « interminable », « il s'est soigné », « c'est un mini-boss », « l'arc ne lui fait pas
+  de dégâts, on aura accès à de la magie, il faut qu'il prenne les dégâts de tout ce qui peut en faire ».
+  - *Soin* : c'était le redémarrage du datapack (10 s sans personne dans l'Aire : Séraphin retiré puis réinvoqué à pleine vie). Cause
+    déduite du journal (phase 2 puis phase 1 après un passage en créatif), les positions n'y sont pas. Le redémarrage est retiré : une fois
+    venu, il reste tel qu'il est jusqu'à sa mort ou la remise à zéro.
+  - *Dégâts* (avec `Perche`) : la porte « arme en main seulement » est retirée, et le feu et la lave le blessent aussi. Ailes fermées il n'en
+    prend que 30 % (`seraphinAilesFermees`, la règle de l'ancien donjon ; 1.0 = tout, tout le temps), tout sur l'œil ouvert. L'étouffement
+    dans un mât, la noyade et l'écrasement entre créatures ne comptent pas.
+  - *Durée* : 150 PV au lieu de 300, écrits dans l'invocation du datapack (`VIE`) ; la config `seraphinVie` ne sert plus qu'à l'ancien donjon.
+  - *Textes* : le sous-titre d'arrivée « Son œil ne craint que les coups venus du ciel », devenu faux, est réécrit.
+- **Pas vu en jeu** (4.23.0) : la durée du combat, l'arc, les sorts des mods de magie (essayés ici avec la magie du jeu seulement).
 
 ## Pour l'agent qui construit
 

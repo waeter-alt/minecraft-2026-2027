@@ -2,6 +2,11 @@
 // /summon et la sauvegarde relisent.
 package fr.atelier.grappin;
 
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
 import com.mojang.logging.LogUtils;
 import org.slf4j.Logger;
 
@@ -13,11 +18,15 @@ import net.minecraft.nbt.DoubleTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.Arrow;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -67,34 +76,76 @@ public final class SeraphinGameTests {
         aide.assertTrue(Math.abs(vieAvant - boss.getHealth() - attendu) < 0.01F, message + " : il a perdu " + (vieAvant - boss.getHealth()));
     }
 
+    private static void touche(Seraphin boss, DamageSource source, float montant) {
+        boss.invulnerableTime = 0;
+        boss.hurt(source, montant);
+    }
+
+    /** Tour des Souffles : tout ce qui fait des degats le blesse (Luca, 5/12), en entier sur l'oeil ouvert, en partie ailes fermees. */
     @GameTest(template = "vide")
-    public static void auSiegeChaqueCoupDEpeeSurLOeilOuvertCompte(GameTestHelper aide) {
+    public static void auSiegeToutCeQuiFaitDesDegatsLeBlesse(GameTestHelper aide) {
         Seraphin boss = invoque(aide, true);
         Player joueur = aide.makeMockPlayer(GameType.SURVIVAL);
-        float vie = boss.getHealth();
-
-        boss.hurt(boss.damageSources().generic(), 20.0F);
-        aPerdu(aide, boss, vie, 0, "des degats sans joueur l'ont blesse");
-        joueur.setOnGround(true);
-        coup(boss, joueur);
-        aPerdu(aide, boss, vie, 0, "un coup sur l'oeil ferme l'a blesse");
-
-        boss.setOeilOuvert(true);
-        boss.invulnerableTime = 0;
-        boss.hurt(boss.damageSources().explosion(joueur, joueur), 20.0F);
-        aPerdu(aide, boss, vie, 0, "autre chose qu'une arme en main l'a blesse");
-        coup(boss, joueur);
-        aPerdu(aide, boss, vie, 6, "un coup porte depuis le sol n'a pas compte");
-        coup(boss, joueur);
-        aPerdu(aide, boss, vie, 12, "le deuxieme coup n'a pas compte");
-        aide.assertTrue(boss.oeilOuvert(), "l'oeil se referme au premier coup");
-        joueur.setOnGround(false);
-        coup(boss, joueur);
-        aPerdu(aide, boss, vie, 18, "un coup porte en plongeant n'a pas compte");
-
+        var s = boss.damageSources();
+        Map<String, DamageSource> sources = new LinkedHashMap<>();
+        sources.put("epee", s.playerAttack(joueur));
+        sources.put("fleche", s.arrow(EntityType.ARROW.create(aide.getLevel()), joueur));
+        sources.put("magie", s.indirectMagic(joueur, joueur));
+        sources.put("explosion", s.explosion(joueur, joueur));
+        sources.put("brulure", s.onFire());
+        sources.put("lave", s.lava());
+        sources.put("cause inconnue", s.generic());
+        for (boolean ouvert : new boolean[] {false, true}) {
+            boss.setOeilOuvert(ouvert);
+            float part = ouvert ? 1 : Reglages.AILES_FERMEES.get().floatValue();
+            sources.forEach((nom, source) -> {
+                boss.setHealth(boss.getMaxHealth());
+                touche(boss, source, 10);
+                aPerdu(aide, boss, boss.getMaxHealth(), 10 * part, nom + (ouvert ? " sur l'oeil ouvert" : " ailes fermees"));
+            });
+        }
+        boss.setHealth(boss.getMaxHealth());
+        for (DamageSource decor : List.of(s.inWall(), s.drown(), s.cramming())) {
+            touche(boss, decor, 10);
+            aPerdu(aide, boss, boss.getMaxHealth(), 0, "l'arene seule l'a use (" + decor.getMsgId() + ")");
+        }
         boss.kill();
         aide.assertTrue(boss.isDeadOrDying(), "/kill ne passe plus");
         aide.succeed();
+    }
+
+    /** « L'arc ne lui fait pas de degats » : une vraie fleche tiree sur lui, pas seulement sa source de degats. */
+    @GameTest(template = "vide", batch = "siege_fleche", timeoutTicks = 100)
+    public static void uneVraieFlecheLeBlesse(GameTestHelper aide) {
+        forcerLesMorceaux(aide);
+        Seraphin boss = invoque(aide, true);
+        boss.moveTo(boss.getX(), boss.getY() + 40, boss.getZ());
+        Arrow fleche = EntityType.ARROW.create(aide.getLevel());
+        fleche.setPos(boss.getX(), boss.getEyeY(), boss.getZ() - 6);
+        fleche.shoot(0, 0, 1, 3.0F, 0);
+        aide.getLevel().addFreshEntity(fleche);
+        aide.succeedWhen(() -> {
+            aide.assertTrue(boss.getHealth() < boss.getMaxHealth(), "la fleche ne l'a pas blesse");
+            boss.discard();
+        });
+    }
+
+    /** Le datapack de la Tour ecrit ses points de vie dans l'invocation (mini-boss) : /summon relit bien ces donnees-la. */
+    @GameTest(template = "vide", batch = "siege_vie", timeoutTicks = 100)
+    public static void lInvocationDeLaTourFixeSesPointsDeVie(GameTestHelper aide) {
+        forcerLesMorceaux(aide);
+        Vec3 p = aide.absoluteVec(new Vec3(1.5, 42, 1.5));
+        var serveur = aide.getLevel().getServer();
+        serveur.getCommands().performPrefixedCommand(serveur.createCommandSourceStack().withLevel(aide.getLevel()).withSuppressedOutput(),
+                String.format(Locale.ROOT, "summon donjon:seraphin %.2f %.2f %.2f", p.x, p.y, p.z)
+                        + " {NoGravity:1b,attributes:[{id:\"minecraft:generic.max_health\",base:150d}],Health:150f}");
+        aide.succeedWhen(() -> {
+            var venus = aide.getLevel().getEntitiesOfClass(Seraphin.class, new AABB(p, p).inflate(3));
+            aide.assertTrue(venus.size() == 1, venus.size() + " Seraphin invoque");
+            Seraphin boss = venus.get(0);
+            aide.assertTrue(boss.getMaxHealth() == 150 && boss.getHealth() == 150, boss.getHealth() + " / " + boss.getMaxHealth());
+            boss.discard();
+        });
     }
 
     private static final Vec3 CIBLE = new Vec3(1.5, 2, 1.5);           // le joueur, au sol
@@ -105,13 +156,17 @@ public final class SeraphinGameTests {
         return auCombat(aide, depart, CIBLE);
     }
 
-    private static Seraphin auCombat(GameTestHelper aide, Vec3 depart, Vec3 pieds) {
+    private static void forcerLesMorceaux(GameTestHelper aide) {
         ChunkPos c = new ChunkPos(aide.absolutePos(BlockPos.ZERO));
         for (int dx = -3; dx <= 3; dx++) {
             for (int dz = -3; dz <= 3; dz++) {
-                aide.getLevel().setChunkForced(c.x + dx, c.z + dz, true);       // il vole loin de la structure
+                aide.getLevel().setChunkForced(c.x + dx, c.z + dz, true);
             }
         }
+    }
+
+    private static Seraphin auCombat(GameTestHelper aide, Vec3 depart, Vec3 pieds) {
+        forcerLesMorceaux(aide);                                                // il vole loin de la structure
         Seraphin boss = aide.spawn(Grappin.SERAPHIN.get(), 1, 2, 1);
         Vec3 d = aide.absoluteVec(depart);
         boss.moveTo(d.x, d.y, d.z);
@@ -264,7 +319,7 @@ public final class SeraphinGameTests {
                 aide.assertTrue(pose[0] >= 0 && t - ouvert[0] >= Reglages.SONNE.get() - 2, "l'oeil se referme trop tot : " + (t - ouvert[0]));
                 LOG.info("[essai] sonne {} ticks, pose au tick {} apres l'ouverture", t - ouvert[0], pose[0] - ouvert[0]);
                 coup(boss, joueur);
-                aPerdu(aide, boss, vie, 12, "un coup apres la fermeture de l'oeil a compte");
+                aPerdu(aide, boss, vie, 12 + 6 * Reglages.AILES_FERMEES.get().floatValue(), "ailes fermees, le coup ne compte qu'en partie");
                 fini[0] = true;
                 finir(aide, boss, joueur);
                 return;
@@ -574,6 +629,9 @@ public final class SeraphinGameTests {
         float vie = boss.getHealth();
         boss.hurt(boss.damageSources().generic(), 20.0F);
         aide.assertTrue(Math.abs(boss.getHealth() - (vie - 6.0F)) < 0.01F, "ailes fermees : 30 % des degats, pas " + (vie - boss.getHealth()));
+        float reste = boss.getHealth();
+        touche(boss, boss.damageSources().lava(), 20.0F);
+        aPerdu(aide, boss, reste, 0, "hors de la Tour il reste insensible au feu");
         aide.succeed();
     }
 }

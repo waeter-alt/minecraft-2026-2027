@@ -61,7 +61,7 @@ LIEUX = {
     "carillon": ("Le Carillon", "Cinq fanions, quatre piliers"),
     "cle_nid": ("La clé du Nid", "Elle ouvre la porte scellée du Carillon"),
     "porte_nid": ("La porte du Nid s'ouvre", "Une galerie monte vers l'Aire du Séraphin"),
-    "aire": ("L'Aire du Séraphin", "Son œil ne craint que les coups venus du ciel"),
+    "aire": ("L'Aire du Séraphin", "Le gardien du Nid t'attend"),
     "seraphin_vaincu": ("Le Séraphin est tombé", "La herse du Sanctuaire se lève"),
     "sanctuaire": ("Le Sanctuaire du Nid", "Le calme après le combat"),
     "paravoile": ("La Paravoile", "Porte-la au dos (case Back), saute, puis Espace en l'air"),

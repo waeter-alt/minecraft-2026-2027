@@ -1,6 +1,7 @@
 // [claude-build] Le Seraphin : boss volant du donjon n°3. Un oeil entoure d'ailes qui flotte au-dessus de ses cibles (sans gravite), avec une barre de vie de boss.
 // Les attaques sont dans SeraphinAttaques, les chiffres de combat dans SeraphinLogique ; ici : attributs, etat de l'oeil, barre de vie, degats.
-// Invoque avec une « Perche » (Tour des Souffles, le Siege) : il y charge son rayon, et ne tombe au sol que si son plongeon manque ; seule une arme en main le blesse, oeil ouvert.
+// Invoque avec une « Perche » (Tour des Souffles, le Siege) : il y charge son rayon, et ne tombe au sol que si son plongeon manque ;
+// tout ce qui fait des degats le blesse, feu compris, en partie seulement ailes fermees.
 package fr.atelier.grappin;
 
 import net.minecraft.core.registries.Registries;
@@ -15,8 +16,6 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.entity.Entity;
@@ -267,22 +266,16 @@ public class Seraphin extends Monster {
 
     @Override
     public boolean hurt(DamageSource source, float amount) {
-        if (perche != null && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {      // /kill et le vide passent toujours
-            return blesseAuSiege(source, amount);
+        if (perche != null && (source.is(DamageTypes.IN_WALL) || source.is(DamageTypes.DROWN) || source.is(DamageTypes.CRAMMING))) {
+            return false;                           // le Siege : un mat ou le bassin de l'Aire ne l'usent pas tout seuls
         }
         return super.hurt(source, (float) (amount * SeraphinLogique.facteurDegats(oeilOuvert(), Reglages.AILES_FERMEES.get())));
     }
 
-    /** Le Siege : seule une arme en main le blesse, oeil ouvert (au sol comme en plongeant) ; tout le reste rebondit. */
-    private boolean blesseAuSiege(DamageSource source, float amount) {
-        Entity direct = source.getDirectEntity();
-        if (oeilOuvert() && source.is(DamageTypes.PLAYER_ATTACK) && direct instanceof Player) {
-            return super.hurt(source, amount);          // un coup trop rapproche est ignore par le jeu, sans le bruit du bouclier
-        }
-        if (direct != null) {
-            this.playSound(SoundEvents.SHIELD_BLOCK, 1.5F, 0.7F);
-        }
-        return false;
+    /** Le Siege : le feu et la lave le blessent comme le reste ; ailleurs il y reste insensible, comme son type. */
+    @Override
+    public boolean fireImmune() {
+        return perche == null && super.fireImmune();
     }
 
     /** Fonctions executees a la mort du boss : un monde (datapack) les declare dans le tag donjon:seraphin_mort, comme le donjon n°3 pour ouvrir sa sortie. */

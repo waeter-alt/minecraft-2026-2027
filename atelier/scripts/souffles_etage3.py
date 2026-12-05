@@ -238,7 +238,7 @@ def _habiller_l_aire(b, entree, sortie):
 
 
 def _coffre_de_la_voile(b):
-    """Le Seraphin ne se touche qu'en plongeant : un coffre, a droite de l'entree, tient la paravoile."""
+    """Un coffre, a droite de l'entree, tient la paravoile : on la prend avant le combat."""
     x, y, z = COFFRE_VOILE
     b[COFFRE_VOILE] = S("chest", facing="east", type="single", waterlogged=False)
     b.pop((x, y + 1, z), None)

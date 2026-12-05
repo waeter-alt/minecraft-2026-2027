@@ -467,7 +467,9 @@ class TestLogiqueEtage3(unittest.TestCase):
         ax, az, rayon, plafond = aire["arene"]
         wx, wy, wz = mondial((ax, plafond, az))
         for attendu in ('Tags:["souffles_seraphin","souffles_mob"]', "PersistenceRequired:1b", "NoGravity:1b", f"Perche:[{perche}]",
-                        f"Arene:[{wx}d,{wz}d,{rayon}.0d,{wy}.0d]"):
+                        f"Arene:[{wx}d,{wz}d,{rayon}.0d,{wy}.0d]",
+                        # un mini-boss (Luca, 5/12 : « interminable ») : 150 PV et non les 300 de la config, qui reste a l'ancien donjon celeste
+                        'attributes:[{id:"minecraft:generic.max_health",base:150d}],Health:150f'):
             self.assertIn(attendu, invocations[0])
         # un reste d'ancien combat part AVANT que le combat soit declare : sa mort ne compte pas comme une victoire
         self.assertLess(corps.index("kill @e[type=donjon:seraphin,tag=souffles_seraphin]"), corps.index("scoreboard players set #boss souffles 1"))
@@ -498,26 +500,6 @@ class TestLogiqueEtage3(unittest.TestCase):
         for z in (porte + 3.5, porte + 1.3, porte + 0.5, porte - 0.5, porte - 1.2):        # le pont, le seuil, la porte, juste derriere
             self.assertFalse(dans_la_zone(regle, (x, e3.PIEDS3, z)), z)
         self.assertTrue(dans_la_zone(regle, (x, e3.PIEDS3, porte - 3.5)))
-
-    def test_le_combat_continue_sur_un_mat_dans_le_bassin_ou_a_la_porte_et_s_arrete_quand_on_s_en_va(self):
-        aire = INFOS["etage3"]["aire"]
-        tick = lignes("souffles_siege_tick")
-        la = next(l for l in tick if l.startswith("execute if entity @a[") and l.endswith("run scoreboard players set #absent souffles 0"))
-        partis = next(l for l in tick if l.startswith("execute unless entity @a[") and l.endswith("run scoreboard players add #absent souffles 1"))
-        self.assertEqual(re.findall(r"@a\[[^\]]*\]", la), re.findall(r"@a\[[^\]]*\]", partis))
-        cx, cz = aire["centre"]
-        bx0, bx1, bz0, bz1 = e3.BASSIN
-        porte = aire["entree"][0][2]
-        x = e3.ENTREE[0] + 1.5
-        reste = {"sur le seuil": (x, e3.PIEDS3, porte + 0.5), "quelques pas en arriere": (x, e3.PIEDS3, porte + 3.5),
-                 "au fond du bassin": ((bx0 + bx1 + 1) / 2, e3.BASSIN_FOND + 1, (bz0 + bz1 + 1) / 2),
-                 "a la nage dans un coin du bassin": (bx0 + 0.5, e3.E3 - 2, bz0 + 0.5), "en planant haut": (cx + 0.5, e3.PIEDS3 + 18, cz + 0.5)}
-        for (mx, mz), ancre in zip(e3.MATS, aire["ancres_mats"]):
-            reste[f"au-dessus du mat {mx} {mz}, grappin puis saut"] = (mx + 0.5, ancre[1] + 3, mz + 0.5)
-        for ou, p in reste.items():
-            self.assertTrue(dans_la_zone(la, p), ou)
-        for p in ((x, e3.PIEDS3, porte + 10.5), (-40.5, e3.PIEDS3, 0.5)):                   # loin sur le pont, au Sanctuaire
-            self.assertFalse(dans_la_zone(la, p), p)
 
     def test_le_message_de_la_paravoile_s_efface_7_secondes_apres_la_prise(self):
         # demande de Luca (4/12). Une cinematique cache l'ecran : ses ticks ne comptent pas dans les 7 s.
@@ -577,30 +559,18 @@ class TestLogiqueEtage3(unittest.TestCase):
         for suite in ("herse_sortie_ouvre", "coffres_aire"):                               # une autre scene en cours : tout de suite
             self.assertIn(f"execute unless score #libre cine matches 0 run function atelier:souffles_{suite}", mort)
 
-    def test_personne_pendant_10_s_le_combat_recommence_et_ce_n_est_pas_une_victoire(self):
-        self.assertIn("execute if score #boss souffles matches 1 if score #t cine matches 0 run function atelier:souffles_siege_tick",
-                      lignes("souffles_tick"))
-        c = Combat()
-        c.commencer()
-        c.present = False
-        for _ in range(150):
-            c.tick()
-        c.present = True
-        c.tick()                                                                         # il revient : le compte repart de zero
-        c.present = False
-        for _ in range(199):
-            c.tick()
-        self.assertEqual((c.v("#boss"), c.vivant), (1, True))
-        c.tick()
-        self.assertEqual((c.v("#boss"), c.v("#aire"), c.vivant, c.scene), (0, 0, False, 0))
-        self.assertIn("function atelier:souffles_mats_repos", lignes("souffles_siege_recommence"))
-        self.assertIn("kill @e[type=donjon:plume]", lignes("souffles_siege_recommence"))
+    def test_quitter_l_aire_ne_le_soigne_pas(self):
+        # Luca (5/12) : « il s'est soigne a un moment ? enleve ca ». Apres 10 s sans personne il etait tue puis reinvoque, a pleine vie :
+        # seules l'arrivee (une fois) et la remise a zero peuvent le retirer ou en faire venir un neuf
+        tueurs = sorted(n for n in F if "kill @e[type=donjon:seraphin,tag=souffles_seraphin]" in lignes(n))
+        self.assertEqual(tueurs, ["souffles_aire_atteinte", "souffles_reset"])
+        self.assertEqual([n for n in F if "scoreboard players set #aire souffles 0" in lignes(n)], ["souffles_reset"])
+        self.assertFalse([n for n in F if "siege_tick" in n or "siege_recommence" in n or "#absent" in F[n]])
 
     def test_la_remise_a_zero_retire_le_seraphin_sans_compter_une_victoire(self):
         r = lignes("souffles_reset")
         self.assertLess(r.index("scoreboard players set #boss souffles 0"), r.index("kill @e[type=donjon:seraphin,tag=souffles_seraphin]"))
-        for attendu in ("kill @e[type=donjon:plume]", "function atelier:souffles_mats_repos", "tag @a remove souffles_paravoile",
-                        "scoreboard players set #absent souffles 0"):
+        for attendu in ("kill @e[type=donjon:plume]", "function atelier:souffles_mats_repos", "tag @a remove souffles_paravoile"):
             self.assertIn(attendu, r)
 
     def test_la_paravoile_attend_dans_le_coffre_de_l_entree_des_le_depart_avec_son_infobulle(self):
