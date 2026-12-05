@@ -182,6 +182,66 @@ class TestCouronne(unittest.TestCase):
         self.assertFalse(sorted(set(couronne()) & autres)[:8])
 
 
+MATS = [(x, z) for x in (-11, 11) for z in (CZ - 11, CZ + 11)]
+ANCRE, HUNE = 113, 110                                      # on se tient sur la hune a 111, deux blocs sous l'ancrage
+# ronde, de 5 de large : une hune carree cacherait l'ancrage en diagonale jusqu'a 13,5 blocs du mat
+TOUR = [(i, j) for i in range(-2, 3) for j in range(-2, 3) if 0 < i * i + j * j <= 4]
+DIRECTIONS = range(0, 360, 15)                              # 8 directions laisseraient passer les angles morts a 20-30 degres
+
+
+def _autre_mat(c, mat):
+    return 101 <= c[1] <= ANCRE and any((x, z) != mat and abs(c[0] - x) <= 2 and abs(c[2] - z) <= 2 for x, z in MATS)
+
+
+class TestHunes(unittest.TestCase):
+    def test_quatre_hunes_sous_les_ancrages(self):
+        self.assertEqual(getattr(sc, "Y_HUNE", None), HUNE)
+        self.assertEqual(sorted(map(tuple, INFOS["couronne"].get("mats", []))), sorted((x, ANCRE, z) for x, z in MATS))
+        self.assertEqual(sorted(map(tuple, INFOS["couronne"].get("hunes", []))), sorted((x, HUNE, z) for x, z in MATS))
+        for x, z in MATS:
+            for y in range(101, ANCRE):
+                self.assertEqual(nom((x, y, z)), "minecraft:quartz_pillar", (x, y, z))
+            self.assertEqual(nom((x, ANCRE, z)), "donjon:ancrage", (x, z))
+            for i, j in TOUR:
+                self.assertEqual(nom((x + i, HUNE, z + j)), "minecraft:smooth_quartz", (x + i, z + j))
+                for y in (HUNE + 1, HUNE + 2):
+                    self.assertTrue(libre((x + i, y, z + j)), (x + i, y, z + j))
+
+    def test_depuis_le_sol_on_vise_chaque_ancrage_a_dix_blocs_et_plus(self):
+        vus = 0
+        for x, z in MATS:
+            haut = (x + 0.5, ANCRE + 1.0, z + 0.5)                                  # le centre du dessus de l'ancrage
+            for d in (10, 15, 20, 25):
+                for deg in DIRECTIONS:
+                    a = math.radians(deg)
+                    oeil = (haut[0] + d * math.cos(a), 101 + 1.62, haut[2] + d * math.sin(a))
+                    pied = (math.floor(oeil[0]), 101, math.floor(oeil[2]))
+                    if not (disque(pied[0], pied[2]) and libre(pied) and dur((pied[0], 100, pied[2]))):
+                        continue                                                    # hors de la Couronne, ou dans un mat
+                    n = int(math.dist(oeil, haut) / 0.05)
+                    cache = None
+                    for k in range(n):
+                        c = tuple(math.floor(o + (h - o) * k / n) for o, h in zip(oeil, haut))
+                        if c != (x, ANCRE, z) and not libre(c):
+                            cache = c
+                            break
+                    if cache and _autre_mat(cache, (x, z)):
+                        continue                                                    # un autre mat est devant
+                    self.assertIsNone(cache, (x, z, d, deg, nom(cache) if cache else None))
+                    vus += 1
+        self.assertGreater(vus, 100)
+
+    def test_le_grappin_depose_sur_la_hune(self):
+        for x, z in MATS:
+            for deg in DIRECTIONS:
+                a = math.radians(deg)
+                px, pz = x + 0.5 + 1.2 * math.cos(a), z + 0.5 + 1.2 * math.sin(a)  # RocLogique.arrivee, vers le joueur
+                sous = {(bx, bz) for bx in (math.floor(px - 0.3), math.floor(px + 0.3 - 1e-9))
+                        for bz in (math.floor(pz - 0.3), math.floor(pz + 0.3 - 1e-9))}
+                for bx, bz in sous:
+                    self.assertEqual(nom((bx, HUNE, bz)), "minecraft:smooth_quartz", (x, z, deg, bx, bz))
+
+
 class TestSaut(unittest.TestCase):
     def _chute(self, z, vitesse, commande):
         """Quitte le bord est : (« eau » ou « sol », pieds)."""

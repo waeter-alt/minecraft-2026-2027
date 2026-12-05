@@ -1,7 +1,7 @@
 # [claude-build]
 """
 souffles_couronne.py - la fin de la Tour des Souffles (version 6a) : derriere la Porte des Trois Pennes, un couloir, l'escalier du ciel (32
-demi-marches), la passerelle, puis la Couronne (une ile ronde de 44 de large : un bassin et ses deux roues, quatre mats a ancrage) ou vit le
+demi-marches), la passerelle, puis la Couronne (une ile ronde de 44 de large : un bassin et ses deux roues, quatre mats a ancrage et a hune) ou vit le
 Seraphin, et en contrebas le lac ou finit le Grand Saut. D'apres le dossier de conception (§ 7) ; les ecarts sont dans
 atelier/docs/donjon_souffles_plan.md : la Couronne est une ile a part, au sud (la cime de l'arbre geant occupe le dessus du Puits).
 Memes coordonnees que souffles_puits.py. Pur calcul : construire(puits_blocs, infos) rend les blocs, perce la paroi du Puits derriere la porte
@@ -25,6 +25,9 @@ PASSERELLE = (PALIER_HAUT, (-23, 1, 29, 31), (-1, 1, 32, 35))
 CENTRE, RAYON, RAYON_BASSIN = (0, 58), 22.4, 7.4
 MATS = tuple((CENTRE[0] + dx, CENTRE[1] + dz) for dx in (-11, 11) for dz in (-11, 11))
 Y_ANCRE = Y1 + 13
+Y_HUNE = Y_ANCRE - 3                                        # on s'y tient deux blocs sous l'ancrage, pour frapper le Roc perche
+# ronde, de 5 de large : carree, ses coins cacheraient l'ancrage depuis le sol jusqu'a 13,5 blocs du mat en diagonale
+HUNE = tuple((i, j) for i in range(-2, 3) for j in range(-2, 3) if 0 < i * i + j * j <= 4)
 ROUES = ((-4, Y1 - 5, CENTRE[1]), (4, Y1 - 5, CENTRE[1]))
 OUVERTURE_NORD = tuple((x, 36) for x in (-1, 0, 1))
 BORD_EST = tuple((22, Y1 + 1, z) for z in range(56, 61))    # le garde-corps qui s'ouvre a la victoire : le Grand Saut
@@ -148,6 +151,8 @@ def _couronne(b):
         for y in range(Y1 + 1, Y_ANCRE):
             b[(x, y, z)] = S("quartz_pillar", axis="y")
         b[(x, Y_ANCRE, z)] = S("donjon:ancrage")
+        for i, j in HUNE:
+            b[(x + i, Y_HUNE, z + j)] = S("smooth_quartz")
         for dx in (-2, 2):
             aa._lumiere(b, (x + dx, Y1 + 5, z))
     for x, z in disque:                                                                     # le garde-corps du tour
@@ -221,5 +226,7 @@ def construire(puits_blocs, infos):
         "apparition": APPARITION,
         "perche": PERCHE,
         "cloches": list(CLOCHES),
+        "mats": [(x, Y_ANCRE, z) for x, z in MATS],
+        "hunes": [(x, Y_HUNE, z) for x, z in MATS],
     }
     return b

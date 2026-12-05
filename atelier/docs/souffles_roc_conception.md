@@ -159,7 +159,8 @@ toutes les 3 à 4 s.*
 - **Une hune en haut de chaque mât** *(choix de Claude, nécessaire)* :
   - aujourd'hui, le mât n'est qu'un pilier d'un bloc, et le grappin s'arrête à côté de l'ancrage puis lâche le joueur : il retombe aussitôt
     (`GrappinClient`, environ 0,2 s pour agir) ;
-  - chaque mât reçoit donc une hune, une plateforme de 5 × 5 sans garde-corps, dont le dessus est **2 blocs sous l'ancrage** : le mât
+  - chaque mât reçoit donc une hune, une plateforme ronde de 5 blocs de large (12 blocs autour du mât ; carrée, ses coins cacheraient
+    l'ancrage en diagonale jusqu'à 13,5 blocs) sans garde-corps, dont le dessus est **2 blocs sous l'ancrage** : le mât
     continue au-dessus en poteau de 2 blocs ;
   - si la hune affleurait l'ancrage, son bord le cacherait depuis le sol à moins de 28 blocs, et le grappin ne l'atteindrait plus ; avec
     2 blocs de poteau, on le vise depuis le sol dès environ 10 blocs du mât (un test de ligne de vue le garde) ;
