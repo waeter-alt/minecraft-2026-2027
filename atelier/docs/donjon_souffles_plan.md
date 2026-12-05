@@ -564,7 +564,10 @@ retirée (vent, bassin, phases) ; le sommet reste vide jusqu'au boss final.
     dans un mât, la noyade et l'écrasement entre créatures ne comptent pas.
   - *Durée* : 150 PV au lieu de 300, écrits dans l'invocation du datapack (`VIE`) ; la config `seraphinVie` ne sert plus qu'à l'ancien donjon.
   - *Textes* : le sous-titre d'arrivée « Son œil ne craint que les coups venus du ciel », devenu faux, est réécrit.
-- **Pas vu en jeu** (4.23.0) : la durée du combat, l'arc, les sorts des mods de magie (essayés ici avec la magie du jeu seulement).
+- **Validé** (4.23.0, joué par Luca le 5/12) : « le combat est bien, on laisse comme ça ». Son journal : environ 1 min 40 jusqu'au début
+  de la phase 2 puis sa mort ; la victoire n'y est pas.
+- **Pas vu en jeu** (4.23.0) : les sorts des mods de magie (essayés avec la magie du jeu seulement). Connu, lu dans le code : quand il brûle,
+  aucune flamme ne s'affiche sur lui (il perd bien de la vie).
 
 ## Pour l'agent qui construit
 
