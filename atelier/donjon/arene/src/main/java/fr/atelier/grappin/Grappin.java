@@ -140,6 +140,22 @@ public class Grappin {
     public static final DeferredItem<DeferredSpawnEggItem> SERAPHIN_OEUF = ITEMS.register("seraphin_spawn_egg",
             () -> new DeferredSpawnEggItem(SERAPHIN, 0xE8E8E8, 0x202020, new Item.Properties()));
 
+    /** Le Roc des Souffles, boss final de la Tour des Souffles (boite du corps de 4 x 3 blocs ; tete, ailes et queue : RocPiece), son oeuf et sa plume. */
+    public static final DeferredHolder<EntityType<?>, EntityType<Roc>> ROC = ENTITES.register("roc",
+            () -> EntityType.Builder.<Roc>of(Roc::new, MobCategory.MONSTER)
+                    .sized(4.0F, 3.0F)
+                    .clientTrackingRange(16)
+                    .build("roc"));
+    public static final DeferredItem<DeferredSpawnEggItem> ROC_OEUF = ITEMS.register("roc_spawn_egg",
+            () -> new DeferredSpawnEggItem(ROC, 0x5B6B80, 0x5AB4EA, new Item.Properties()));
+    public static final DeferredHolder<EntityType<?>, EntityType<PlumeRoc>> PLUME_ROC = ENTITES.register("plume_roc",
+            () -> EntityType.Builder.<PlumeRoc>of(PlumeRoc::new, MobCategory.MISC)
+                    .sized(0.3F, 0.3F)
+                    .clientTrackingRange(8)
+                    .updateInterval(1)
+                    .noSave()
+                    .build("plume_roc"));
+
     /** Onglet creatif dedie aux objets de donjon . */
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> ONGLET = ONGLETS.register("donjon", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.donjon.donjon"))
@@ -159,6 +175,7 @@ public class Grappin {
                 sortie.accept(CAPE_LESTEE.get());
                 sortie.accept(PARAVOILE.get());
                 sortie.accept(SERAPHIN_OEUF.get());
+                sortie.accept(ROC_OEUF.get());
                 sortie.accept(GOLEM_OEUF.get());
                 sortie.accept(RODEUR_OEUF.get());
                 sortie.accept(LEVIATHAN_OEUF.get());
@@ -179,6 +196,7 @@ public class Grappin {
 
     private void attributs(EntityAttributeCreationEvent event) {
         event.put(SERAPHIN.get(), Seraphin.attributs().build());
+        event.put(ROC.get(), Roc.attributs().build());
         event.put(GOLEM.get(), Golem.attributs().build());
         event.put(RODEUR.get(), Rodeur.attributs().build());
         event.put(LEVIATHAN.get(), Leviathan.attributs().build());

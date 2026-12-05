@@ -55,6 +55,18 @@ public final class Reglages {
     public static final ModConfigSpec.IntValue PLONGEON_DELAI = B.comment("Seraphin (Tour des Souffles) : attente entre deux plongeons, en ticks (20 = 1 s) ; un tiers plus courte en phase 2.").defineInRange("seraphinPlongeonDelai", 140, 20, 1200);
     public static final ModConfigSpec.IntValue PLONGEON_FIGE = B.comment("Seraphin (Tour des Souffles) : le cercle de son plongeon suit sa cible, puis se fige ce temps avant qu'il fonde dessus, en ticks (20 = 1 s).").defineInRange("seraphinPlongeonFige", 10, 0, 100);
 
+    public static final ModConfigSpec.DoubleValue ROC_PIQUE_DEGATS = B.comment("Roc des Souffles : degats de son pique, sur les joueurs a 2,5 blocs du point vise.").defineInRange("rocPiqueDegats", 12.0, 0.0, 100.0);
+    public static final ModConfigSpec.DoubleValue ROC_RAFALE_DEGATS = B.comment("Roc des Souffles : degats de sa rafale, sur les joueurs dans son cone.").defineInRange("rocRafaleDegats", 4.0, 0.0, 100.0);
+    public static final ModConfigSpec.DoubleValue ROC_PLUME_DEGATS = B.comment("Roc des Souffles : degats d'une plume.").defineInRange("rocPlumeDegats", 6.0, 0.0, 100.0);
+    public static final ModConfigSpec.DoubleValue ROC_RAFALE_POUSSEE = B.comment("Roc des Souffles : vitesse a laquelle sa rafale repousse, en blocs par tick.").defineInRange("rocRafalePoussee", 1.6, 0.0, 6.0);
+    public static final ModConfigSpec.IntValue ROC_ATTAQUE_DELAI = B.comment("Roc des Souffles : attente entre deux attaques, en ticks (20 = 1 s).").defineInRange("rocAttaqueDelai", 70, 10, 1200);
+    public static final ModConfigSpec.IntValue ROC_PIQUE_ANNONCE = B.comment("Roc des Souffles : duree de l'ombre qui annonce son pique, en ticks (20 = 1 s).").defineInRange("rocPiqueAnnonce", 30, 5, 200);
+    public static final ModConfigSpec.IntValue ROC_PIQUE_FIGE = B.comment("Roc des Souffles : l'ombre suit sa cible, puis se fige ce temps avant qu'il fonde dessus, en ticks (20 = 1 s).").defineInRange("rocPiqueFige", 10, 0, 100);
+    public static final ModConfigSpec.IntValue ROC_RAFALE_PREVIENT = B.comment("Roc des Souffles : il leve les ailes ce temps avant sa rafale, en ticks (20 = 1 s).").defineInRange("rocRafalePrevient", 20, 0, 200);
+    public static final ModConfigSpec.IntValue ROC_SOUFFLE_DUREE = B.comment("Roc des Souffles : temps qu'il reste pose sur un mat pour reprendre son souffle, en ticks (20 = 1 s).").defineInRange("rocSouffleDuree", 160, 20, 1200);
+    public static final ModConfigSpec.IntValue ROC_SOUFFLE_BATTEMENT = B.comment("Roc des Souffles : au perchoir, un battement d'ailes qui repousse toutes les ... ticks.").defineInRange("rocSouffleBattement", 40, 10, 600);
+    public static final ModConfigSpec.IntValue ROC_SOUFFLE_COUPS = B.comment("Roc des Souffles : au perchoir, il s'envole apres ce nombre de coups recus.").defineInRange("rocSouffleCoups", 3, 1, 50);
+
     public static final ModConfigSpec.DoubleValue GOLEM_VIE = B.comment("Gardien des Racines : points de vie du boss.").defineInRange("golemVie", 240.0, 20.0, 1024.0);
     public static final ModConfigSpec.DoubleValue GOLEM_FACTEUR_POINT = B.comment("Gardien : multiplicateur des degats d'une fleche sur un point faible ouvert.").defineInRange("golemFacteurPoint", 3.0, 0.1, 50.0);
     public static final ModConfigSpec.DoubleValue GOLEM_FACTEUR_CORPS = B.comment("Gardien : part des degats recus sur le reste du corps (0,15 = 15 %).").defineInRange("golemFacteurCorps", 0.15, 0.0, 1.0);

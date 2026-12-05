@@ -76,6 +76,7 @@ public final class GrappinClient {
             event.registerLayerDefinition(ValveStationRendu.COUCHE, ValveStationGeometrie::creerCouche);
             event.registerLayerDefinition(PorteStationRendu.COUCHE, PorteStationGeometrie::creerCouche);
             event.registerLayerDefinition(LeviathanModele.COUCHE, LeviathanModele::creerCouche);
+            event.registerLayerDefinition(RocModele.COUCHE, RocModele::creerCouche);
         }
 
         @SubscribeEvent
@@ -97,6 +98,8 @@ public final class GrappinClient {
             event.registerEntityRenderer(Grappin.CRISTAL.get(), CristalMarinRendu::new);
             event.registerEntityRenderer(StationBlocs.PORTE.get(), PorteStationRendu::new);
             event.registerEntityRenderer(Grappin.LEVIATHAN.get(), LeviathanRendu::new);
+            event.registerEntityRenderer(Grappin.ROC.get(), RocRendu::new);
+            event.registerEntityRenderer(Grappin.PLUME_ROC.get(), net.minecraft.client.renderer.entity.NoopRenderer::new);   // comme la plume du Seraphin
         }
     }
 
