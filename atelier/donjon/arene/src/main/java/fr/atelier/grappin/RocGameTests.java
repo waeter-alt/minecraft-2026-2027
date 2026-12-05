@@ -19,6 +19,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.Arrow;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.EntityHitResult;
@@ -201,6 +202,28 @@ public final class RocGameTests {
         aide.assertTrue(Math.abs(d[0]) <= 2.2 + 0.1, "aile droite repliee a " + d[0] + " bloc de cote");
         roc.discard();
         aide.succeed();
+    }
+
+    /**
+     * « L'arc ne lui fait pas de degats » (deja vu sur le Seraphin) : une vraie fleche, tiree le long de son flanc gauche, ne peut toucher
+     * que le bout de son aile, loin de la boite du corps. Le corps part tourne d'un quart de tour : a chaque tick il se cale sur son cap,
+     * sinon serveur et client ne placeraient pas les ailes au meme endroit.
+     */
+    @GameTest(template = "vide", batch = "roc_fleche", timeoutTicks = 100)
+    public static void uneVraieFlecheToucheLeBoutDeSonAile(GameTestHelper aide) {
+        forcerLesMorceaux(aide);
+        Roc roc = invoque(aide, false);
+        roc.setYRot(0);
+        roc.setYBodyRot(90);
+        roc.setYHeadRot(90);
+        Arrow fleche = EntityType.ARROW.create(aide.getLevel());
+        fleche.setPos(roc.getX() + 7.25, roc.getY() + 2.1, roc.getZ() - 7);
+        fleche.shoot(0, 0, 1, 3.0F, 0);
+        aide.getLevel().addFreshEntity(fleche);
+        aide.succeedWhen(() -> {
+            aide.assertTrue(roc.getHealth() < roc.getMaxHealth(), "la fleche n'a pas touche le bout de l'aile gauche");
+            roc.discard();
+        });
     }
 
     /** Repli 5 des points de vigilance : jamais de barre fantome quand le Roc est supprime. */

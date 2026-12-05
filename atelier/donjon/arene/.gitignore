@@ -38,3 +38,5 @@ run/
 **/src/generated/**/.cache/
 repo/
 !**/src/**/repo/
+# journaux vides crees par la config log4j de Minecraft quand les tests JUnit chargent ses classes (RocModeleTest)
+/logs/

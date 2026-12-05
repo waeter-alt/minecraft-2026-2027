@@ -96,6 +96,9 @@ public class Roc extends Monster {
     @Override
     public void tick() {
         super.tick();
+        // Corps et tete suivent son cap (yRot, synchronise) : chaque cote recalcule yBodyRot a sa facon, et le serveur juge un coup
+        // d'epee sur sa propre copie des pieces. Sans cela, client et serveur placeraient les ailes differemment.
+        this.yBodyRot = this.yHeadRot = this.getYRot();
         placerPieces(etat() == PERCHE);
         if (this.level().isClientSide) {
             animer();
