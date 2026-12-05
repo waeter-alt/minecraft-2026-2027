@@ -135,7 +135,8 @@ def ecrire(save, parts, infos, exports=RACINE / "exports"):
     perte.parent.mkdir(parents=True, exist_ok=True)
     perte.write_text(json.dumps({"type": "minecraft:entity", "pools": []}, indent=2), encoding="utf-8")
     for etiquette, valeur in (("minecraft/tags/function/tick", "atelier:souffles_tick"), ("minecraft/tags/function/load", "atelier:souffles_charger"),
-                             ("donjon/tags/function/seraphin_mort", "atelier:souffles_seraphin_mort")):    # le mod l'appelle a sa mort
+                             ("donjon/tags/function/seraphin_mort", "atelier:souffles_seraphin_mort"),     # le mod les appelle a leur mort
+                             ("donjon/tags/function/roc_mort", "atelier:souffles_roc_mort")):
         chemin = dp / f"data/{etiquette}.json"
         chemin.parent.mkdir(parents=True, exist_ok=True)
         existantes = json.loads(chemin.read_text(encoding="utf-8"))["values"] if chemin.exists() else []

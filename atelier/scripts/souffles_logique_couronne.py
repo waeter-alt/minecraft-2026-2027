@@ -1,18 +1,27 @@
 # [claude-build]
 """
 souffles_logique_couronne.py - les fonctions de datapack de la fin de la Tour des Souffles (version 6a) : la Porte des Trois Pennes qui
-s'ouvre quand les trois lampes brillent, la Couronne (le garde-corps de l'est qui s'ouvre a l'arrivee : le Grand Saut), le lac et ses
-cloches, le rattrapage de l'escalier et de la Couronne. Aucun texte qui donne une solution, rien dans le chat. construire(infos, txt, pos)
-rend {"f", "tick", "reset", "scenes", "charger", "arrivee", "apres"} comme les ailes.
+s'ouvre quand les trois lampes brillent, la Couronne (le combat du Roc des Souffles ; a sa mort, le garde-corps de l'est s'ouvre : le Grand
+Saut, et six coffres apparaissent), le lac et ses cloches, le rattrapage de l'escalier et de la Couronne. Aucun texte qui donne une solution,
+rien dans le chat. construire(infos, txt, pos) rend {"f", "tick", "reset", "scenes", "charger", "arrivee", "apres"} comme les ailes.
 
-Le Seraphin se bat dans l'Aire (souffles_logique_e3, decision de Luca du 4/12) : la Couronne attend le boss final, pas encore modelise.
-D'ici la, y arriver suffit : #couronne 2 (comme une victoire pour le lac, la delivrance et le rattrapage), sans coffres.
+Le combat : #couronne 0 avant, 1 pendant, 2 apres la victoire. A sa mort le mod appelle le tag donjon:roc_mort, que donjon_souffles.py ecrit :
+souffles_roc_mort. Tout ce qui le tue sans que ce soit une victoire remet d'abord #couronne a 0. Une fois venu, il reste tel qu'il est
+jusqu'a sa mort ou la remise a zero : partir ne le soigne pas. Pendant sa scene, les joueurs portent l'etiquette cine : il ne les vise pas
+et va se poser sur le mat le plus proche, ou la camera le montre.
 """
+import math
+
 COMPTEURS = ("porte3", "couronne", "lac")
 PLATEFORMES = ("pied_escalier", "haut_escalier", "couronne", "lac")
 SOUS_ESCALIER, SOUS_COURONNE = 82, 90                       # les pieds sous cette hauteur : tombe de l'escalier, de la Couronne
 TOIT_DU_PUITS = (-22, 90, -22, 22, 130, 22)                 # de l'escalier ou de la Couronne, on ne va pas au faite du Puits (ni en planant)
 BORD = "donjon:garde_corps[north=true,south=true,east=false,west=false]"
+VIE_ROC = 200
+ROC = "donjon:roc"
+# NoGravity : un /summon relit ce drapeau dans les donnees (voir le Seraphin, souffles_logique_e3)
+BOSS_ROC = ('{{PersistenceRequired:1b,NoGravity:1b,Arene:[{arene}],Mats:[{mats}],'
+            'attributes:[{{id:"minecraft:generic.max_health",base:{vie}d}}],Health:{vie}f,Tags:["souffles_roc","souffles_mob"]}}')
 
 
 def _fichier(titre, *lignes):
@@ -59,13 +68,31 @@ def construire(infos, txt, pos):
              f"execute if score #porte3 souffles matches 1 if score #t cine matches 0 if block {txt(porte[0])} minecraft:waxed_copper_block "
              "run function atelier:souffles_porte_pennes_ouvre"]
     reset += [f"setblock {txt(p)} {metal(p)}" for p in porte]
-    # -------------------------------------------------------------------------------------------- la Couronne : le Grand Saut
-    bord = c["bord_est"]
+    # -------------------------------------------------------------------------------------------- la Couronne : le Roc des Souffles
+    ax, az, rayon, plafond = c["arene"]
+    wx, wy, wz = pos((ax, plafond, az))
+    mats = ",".join(f"{v}d" for x, y, z in c["mats"] for v in pos((x + 0.5, y, z + 0.5)))
+    boss = BOSS_ROC.format(arene=f"{wx}d,{wz}d,{rayon}d,{wy}d", mats=mats, vie=VIE_ROC)
+    menage = [f"kill @e[type={ROC},tag=souffles_roc]", "kill @e[type=donjon:plume_roc]"]
     f["souffles_couronne_atteinte"] = _fichier(
-        "La premiere fois qu'on entre sur la Couronne : le point de reapparition est a l'entree, le garde-corps de l'est s'ouvre.",
-        "scoreboard players set #couronne souffles 2", avant(24), f"spawnpoint @a {apparition(perche('couronne'))}",
-        "function atelier:souffles_expl_couronne", "function atelier:souffles_saut_ouvre")
+        "La premiere fois qu'on entre sur la Couronne : le point de reapparition est a l'entree, le Roc des Souffles apparait (le menage "
+        "d'abord, a #couronne 0 : sa mort n'y est pas une victoire). Le Grand Saut attend sa mort.", *menage,
+        "scoreboard players set #couronne souffles 1", avant(23), f"spawnpoint @a {apparition(perche('couronne'))}",
+        "function atelier:souffles_expl_couronne", f"summon {ROC} {' '.join(str(v) for v in pos(c['apparition']))} {boss}",
+        "execute if score #t cine matches 0 run function atelier:souffles_cine_debut_roc")
     tick.append(f"execute if score #couronne souffles matches 0 if entity {joueurs(c['entree'])} run function atelier:souffles_couronne_atteinte")
+    f["souffles_roc_mort"] = _fichier(
+        "Le mod appelle ceci a la mort du Roc (tag donjon:roc_mort) : une victoire seulement pendant le combat. Le Grand Saut s'ouvre, six "
+        "coffres apparaissent.",
+        "execute unless score #couronne souffles matches 1 run return 0", "scoreboard players set #couronne souffles 2",
+        "kill @e[type=donjon:plume_roc]", avant(24), "function atelier:souffles_expl_roc_vaincu", "function atelier:souffles_saut_ouvre",
+        "function atelier:souffles_coffres_couronne")
+    f["souffles_coffres_couronne"] = _fichier("Les six coffres de la victoire apparaissent (vides pour l'instant).",
+                                              *[f"setblock {txt(p)} minecraft:chest[facing=east]" for p in c["coffres"]],
+                                              *[f"particle minecraft:happy_villager {xyz(p, 0.8)} 0.4 0.4 0.4 0 16" for p in c["coffres"]])
+    reset += [*menage, *[f"setblock {txt(p)} minecraft:air" for p in c["coffres"]]]
+    # -------------------------------------------------------------------------------------------- le Grand Saut
+    bord = c["bord_est"]
     f["souffles_saut_ouvre"] = _fichier(
         "Le garde-corps de l'est disparait : le Grand Saut.", *[f"setblock {txt(p)} minecraft:air" for p in bord],
         f"playsound minecraft:block.beacon.activate master @a {xyz(bord[2])} 6 0.8",
@@ -106,8 +133,20 @@ def construire(infos, txt, pos):
                f"execute if score #etape souffles matches 23..24 run spawnpoint @s {apparition(perche('couronne'))}",
                f"execute if score #etape souffles matches 25 run spawnpoint @s {apparition(infos['arrivee'])}"]
 
+    # sans cible pendant sa scene, il se pose sur le mat le plus proche (RocChasse.allerAttendre ; a egalite, le premier), cote exterieur ;
+    # la camera ne tourne jamais : elle vise entre le centre et ce perchoir, pour cadrer les deux
+    ox, _, oz = c["apparition"]
+    mx, my, mz = min(c["mats"], key=lambda m: math.hypot(m[0] + 0.5 - ox, m[2] + 0.5 - oz))
+    loin = math.hypot(mx + 0.5 - ax, mz + 0.5 - az)
+    pose = (mx + 0.5 + 1.5 * (mx + 0.5 - ax) / loin, my - 0.5, mz + 0.5 + 1.5 * (mz + 0.5 - az) / loin)
+    sol = c["centre"][1]
+    vise = tuple((a + b) / 2 for a, b in zip((ax, sol, az), pose))
+
     def scenes(scene_, note):
         return {
+            # de l'entree de la Couronne : le Roc arrive et se pose sur un mat
+            "roc": scene_(vise, (ax, sol + 6.5, az - 21.0), 0.8, 100, (c["centre"][0], sol, c["centre"][2]), 30,
+                          {20: [note("bass", 0.5, 2)], 60: [note("chime", 1.3)]}),
             # du perron, la camera s'approche de la porte de cuivre : elle disparait
             # (rayon large : la derniere penne se prend loin du perron, on doit voir la porte s'ouvrir quand meme)
             "pennes": scene_((-15.5, 87.0, -10.5), (-8.5, 87.5, -10.5), 0.5, 100, (-15, 85, -11), 200,

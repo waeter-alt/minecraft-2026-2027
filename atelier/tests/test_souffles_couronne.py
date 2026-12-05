@@ -338,43 +338,91 @@ class TestPorteDesPennes(unittest.TestCase):
             self.assertIn(f"setblock {monde(p)} {BLOCS[p][0]}", lignes("souffles_reset"))
 
 
-class TestLeSommet(unittest.TestCase):
-    """Le Seraphin se bat desormais dans l'Aire (decision de Luca, 4/12) : la Couronne attend le boss final, le Grand Saut s'ouvre a l'arrivee."""
+TUE_LE_ROC = "kill @e[type=donjon:roc,tag=souffles_roc]"
 
-    def test_y_entrer_ouvre_le_grand_saut_une_seule_fois_sans_boss(self):
+
+class TestLeSommet(unittest.TestCase):
+    """Le boss final de la Tour : le Roc des Souffles attend sur la Couronne. Le Grand Saut ne s'ouvre qu'a sa mort."""
+
+    def test_y_entrer_lance_le_combat_une_seule_fois(self):
         tick = [l for l in lignes("souffles_tick") if l.endswith("run function atelier:souffles_couronne_atteinte")]
         self.assertEqual(len(tick), 1)
         self.assertTrue(tick[0].startswith("execute if score #couronne souffles matches 0 if entity @a["), tick)
         self.assertIn("gamemode=!spectator", tick[0])
         f = lignes("souffles_couronne_atteinte")
-        for attendu in ("scoreboard players set #couronne souffles 2", "execute if score #etape souffles matches ..23 run scoreboard players set #etape souffles 24",
-                        "function atelier:souffles_expl_couronne", "function atelier:souffles_saut_ouvre"):
+        for attendu in ("scoreboard players set #couronne souffles 1", "execute if score #etape souffles matches ..22 run scoreboard players set #etape souffles 23",
+                        "function atelier:souffles_expl_couronne", TUE_LE_ROC, "kill @e[type=donjon:plume_roc]",
+                        "execute if score #t cine matches 0 run function atelier:souffles_cine_debut_roc"):
             self.assertIn(attendu, f)
+        self.assertNotIn("scoreboard players set #couronne souffles 2", f)
+        self.assertNotIn("function atelier:souffles_saut_ouvre", f)
         self.assertTrue(any(l.startswith("spawnpoint @a ") for l in f))
+        # le menage avant d'ouvrir le combat : un Roc reste d'avant, tue a #couronne 1, serait une victoire
+        self.assertLess(f.index(TUE_LE_ROC), f.index("scoreboard players set #couronne souffles 1"))
+        summon = [l for l in f if l.startswith("summon donjon:roc ")]
+        self.assertEqual(len(summon), 1, f)
+        self.assertLess(f.index(TUE_LE_ROC), f.index(summon[0]))
+        self.assertEqual(summon[0].split()[2:5], [str(v) for v in ds.monde(sc.APPARITION)])
+        for attendu in ("PersistenceRequired:1b", "NoGravity:1b", "Health:200f", "base:200d", 'Tags:["souffles_roc","souffles_mob"]'):
+            self.assertIn(attendu, summon[0])
+        cx, cy, cz = ds.monde((sc.CENTRE[0] + 0.5, sc.Y1 + 16, sc.CENTRE[1] + 0.5))
+        self.assertIn(f"Arene:[{cx}d,{cz}d,22.4d,{cy}d]", summon[0])
+        mats = ",".join(f"{v}d" for x, z in sc.MATS for v in ds.monde((x + 0.5, sc.Y_ANCRE, z + 0.5)))
+        self.assertIn(f"Mats:[{mats}]", summon[0])
+
+    def test_le_grand_saut_reste_ferme_pendant_le_combat(self):
+        regles = [l for l in lignes("souffles_tick") if "function atelier:souffles_saut_ouvre" in l]
+        self.assertEqual(len(regles), 1, regles)
+        self.assertTrue(regles[0].startswith("execute if score #couronne souffles matches 2 "), regles)
+        self.assertEqual(sorted(n for n, t in F.items() if "function atelier:souffles_saut_ouvre" in t), ["souffles_roc_mort", "souffles_tick"])
         for p in sc.BORD_EST:
-            self.assertIn(f"setblock {monde(p)} minecraft:air", lignes("souffles_saut_ouvre"))
-        self.assertTrue(any(l.startswith("execute if score #couronne souffles matches 2 if score #t cine matches 0 if block ")
-                            and l.endswith("run function atelier:souffles_saut_ouvre") for l in lignes("souffles_tick")))
+            self.assertEqual([n for n, t in F.items() if f"setblock {monde(p)} minecraft:air" in t], ["souffles_saut_ouvre"])
 
-    def test_rien_du_combat_ni_des_six_coffres_n_y_reste(self):
-        for nom_ in ("souffles_couronne_tick", "souffles_couronne_recommence", "souffles_coffres_couronne", "souffles_cine_couronne"):
-            self.assertNotIn(nom_, F)
-        summons = [n for n, t in F.items() if "summon donjon:seraphin " in t]
-        self.assertEqual(summons, ["souffles_aire_atteinte"])
+    def test_la_victoire_seulement_pendant_le_combat(self):
+        self.assertEqual(lignes("souffles_roc_mort"), [
+            "execute unless score #couronne souffles matches 1 run return 0", "scoreboard players set #couronne souffles 2",
+            "kill @e[type=donjon:plume_roc]", "execute if score #etape souffles matches ..23 run scoreboard players set #etape souffles 24",
+            "function atelier:souffles_expl_roc_vaincu", "function atelier:souffles_saut_ouvre", "function atelier:souffles_coffres_couronne"])
+
+    def test_six_coffres_a_la_victoire_seulement(self):
         for p in sc.COFFRES:
-            self.assertEqual([n for n, t in F.items() if f"setblock {monde(p)} minecraft:chest" in t], [])
+            self.assertEqual([n for n, t in F.items() if f"setblock {monde(p)} minecraft:chest" in t], ["souffles_coffres_couronne"], p)
+            self.assertIn(f"setblock {monde(p)} minecraft:chest[facing=east]", lignes("souffles_coffres_couronne"))
 
-    def test_le_monde_declare_le_tag_que_le_mod_appelle_a_sa_mort(self):
+    def _declare(self, tag, valeur):
         with tempfile.TemporaryDirectory() as dossier:
             save = Path(dossier) / "monde"
             exports = Path(dossier) / "exports"
             exports.mkdir()
-            chemin = monde_atelier.datapack(save) / "data/donjon/tags/function/seraphin_mort.json"
+            chemin = monde_atelier.datapack(save) / f"data/donjon/tags/function/{tag}.json"
             chemin.parent.mkdir(parents=True, exist_ok=True)
             chemin.write_text(json.dumps({"values": ["autre:fonction"]}), encoding="utf-8")        # un autre donjon du meme monde
             for _ in range(2):                                                                      # deux poses : pas de doublon
                 ds.ecrire(save, PARTS, INFOS, exports)
-            self.assertEqual(json.loads(chemin.read_text(encoding="utf-8"))["values"], ["autre:fonction", "atelier:souffles_seraphin_mort"])
+            self.assertEqual(json.loads(chemin.read_text(encoding="utf-8"))["values"], ["autre:fonction", valeur])
+
+    def test_le_monde_declare_le_tag_que_le_mod_appelle_a_la_mort_du_roc(self):
+        self._declare("roc_mort", "atelier:souffles_roc_mort")
+
+    def test_le_monde_declare_le_tag_que_le_mod_appelle_a_la_mort_du_seraphin(self):
+        self._declare("seraphin_mort", "atelier:souffles_seraphin_mort")
+
+    def test_aucune_regle_de_presence_ne_le_remet_a_zero(self):
+        vues, file_ = {"souffles_tick"}, ["souffles_tick"]
+        while file_:
+            for appel in re.findall(r"function atelier:(\w+)", F[file_.pop()]):
+                if appel not in vues and appel != "souffles_couronne_atteinte" and appel in F:
+                    vues.add(appel)
+                    file_.append(appel)
+        self.assertFalse([(n, l) for n in vues for l in lignes(n) if "kill @e[type=donjon:roc" in l or "summon donjon:roc" in l])
+
+    def test_la_remise_a_zero_retire_le_roc_et_ses_coffres(self):
+        r = lignes("souffles_reset")
+        self.assertIn(TUE_LE_ROC, r)
+        self.assertIn("kill @e[type=donjon:plume_roc]", r)
+        self.assertLess(r.index("scoreboard players set #couronne souffles 0"), r.index(TUE_LE_ROC))     # sinon sa mort serait une victoire
+        for p in sc.COFFRES:
+            self.assertIn(f"setblock {monde(p)} minecraft:air", r)
 
     def test_la_remise_a_zero_rescelle_le_bord(self):
         r = lignes("souffles_reset")
@@ -383,6 +431,26 @@ class TestLeSommet(unittest.TestCase):
         for p in sc.BORD_EST:
             self.assertIn(f"setblock {monde(p)} donjon:garde_corps[north=true,south=true,east=false,west=false]", r)
             self.assertEqual({k: v for k, v in BLOCS[p][1] if v == "true"}, {"north": "true", "south": "true"}, p)
+
+    def test_sa_scene_cadre_le_centre_et_le_mat_ou_il_se_pose(self):
+        # sans cible (les joueurs de la scene portent l'etiquette cine), il va au mat le plus proche (RocChasse.allerAttendre, egalite : le premier)
+        ax, _, az = sc.APPARITION
+        x, z = min(sc.MATS, key=lambda m: math.hypot(m[0] + 0.5 - ax, m[1] + 0.5 - az))
+        cx, cz = sc.CENTRE[0] + 0.5, sc.CENTRE[1] + 0.5
+        loin = math.hypot(x + 0.5 - cx, z + 0.5 - cz)
+        perchoir = (x + 0.5 + 1.5 * (x + 0.5 - cx) / loin, sc.Y_HUNE + 2.5, z + 0.5 + 1.5 * (z + 0.5 - cz) / loin)
+        vues = images("roc")
+        lacet, tangage = math.radians(vues[0][3]), math.radians(vues[0][4])
+        regard = (-math.sin(lacet) * math.cos(tangage), -math.sin(tangage), math.cos(lacet) * math.cos(tangage))
+        for oeil in (vues[0][:3], vues[-1][:3]):
+            for but in ((cx, sc.Y1 + 1.0, cz), perchoir):
+                v = [b - o for b, o in zip(but, oeil)]
+                angle = math.degrees(math.acos(sum(a * b for a, b in zip(regard, v)) / math.hypot(*v)))
+                self.assertLess(angle, 30, (oeil, but))
+
+    def test_les_boss_ne_viennent_que_la_ou_on_les_attend(self):
+        self.assertEqual([n for n, t in F.items() if "summon donjon:seraphin " in t], ["souffles_aire_atteinte"])
+        self.assertEqual([n for n, t in F.items() if "summon donjon:roc " in t], ["souffles_couronne_atteinte"])
 
 
 class TestSautEtLac(unittest.TestCase):
@@ -433,6 +501,7 @@ class TestObjectifsEtReprise(unittest.TestCase):
     def test_les_nouveaux_objectifs(self):
         self.assertEqual(len(ex.ETAPES), 26)
         self.assertIn("s'ouvre", ex.ETAPES[21])
+        self.assertIn("Roc", ex.ETAPES[23])
         self.assertIn("Grand Saut", ex.ETAPES[24])
         self.assertNotIn("Séraphin", ex.ETAPES[23] + ex.ETAPES[24])                       # il est tombe a l'Aire
 
@@ -446,7 +515,7 @@ class TestObjectifsEtReprise(unittest.TestCase):
 
 
 class TestScenes(unittest.TestCase):
-    SCENES = ("pennes",)
+    SCENES = ("pennes", "roc")
 
     def test_la_camera_ne_tourne_pas_et_ne_traverse_rien(self):
         for s in self.SCENES:

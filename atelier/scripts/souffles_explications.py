@@ -30,8 +30,8 @@ ETAPES = (
     "Deux lampes sont allumées : la dernière attend, ailleurs dans la Tour",                            # 20
     "Les trois lampes brillent : la Porte des Trois Pennes s'ouvre, sur le perron",                    # 21
     "La porte est ouverte : monte vers la Couronne",                                                    # 22
-    "La Couronne : avance, le sommet de la Tour est à toi",                                             # 23
-    "Le sommet se tait : le Grand Saut t'attend au bord de la Couronne",                                # 24
+    "La Couronne : le Roc des Souffles garde le sommet, abats-le",                                      # 23
+    "Le Roc est tombé : le Grand Saut t'attend au bord de la Couronne",                                 # 24
     "La Tour des Souffles est délivrée : le vent y chante de nouveau",                                  # 25
 )
 
@@ -84,7 +84,8 @@ LIEUX = {
     "tour": ("Le Paratonnerre", "L'orage gronde, une penne luit"),
     "penne_orage": ("La penne d'orage", "Quelque part, une lampe s'allume"),
     "porte_pennes": ("La Porte des Trois Pennes s'ouvre", "Un escalier monte vers le ciel"),
-    "couronne": ("La Couronne", "Le sommet se tait : au bord, le Grand Saut"),
+    "couronne": ("La Couronne", "Le maître du Nid fond sur toi"),
+    "roc_vaincu": ("Le Roc des Souffles est tombé", "Au bord, le Grand Saut s'ouvre"),
     "lac": ("Le Grand Saut", "Une cloche attend sur la rive"),
     "delivree": ("La Tour des Souffles est délivrée", "Le vent y chante de nouveau"),
 }

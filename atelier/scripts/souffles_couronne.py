@@ -226,6 +226,7 @@ def construire(puits_blocs, infos):
         "apparition": APPARITION,
         "perche": PERCHE,
         "cloches": list(CLOCHES),
+        "arene": (cx + 0.5, cz + 0.5, RAYON, Y1 + 16),                                     # la laisse du Roc : centre, rayon, plafond
         "mats": [(x, Y_ANCRE, z) for x, z in MATS],
         "hunes": [(x, Y_HUNE, z) for x, z in MATS],
     }
