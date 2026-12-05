@@ -85,7 +85,7 @@ Les cinq cas que le dossier implique sans qu'une tâche les teste d'office. Chac
 
 ---
 
-### Tâche 1 : `RocLogique`, les calculs du combat sans Minecraft
+### Task 1 : `RocLogique`, les calculs du combat sans Minecraft
 
 **Fichiers :**
 - Créer : `atelier/donjon/arene/src/main/java/fr/atelier/grappin/RocLogique.java`
@@ -135,7 +135,7 @@ Les cinq cas que le dossier implique sans qu'une tâche les teste d'office. Chac
 - [ ] **Étape 4 : vérifier.** Même commande : PASS. Puis `./gradlew test` : tout est vert.
 - [ ] **Étape 5 : commit.** Message : « Roc des Souffles : les calculs du combat (attaques, souffle, perchoir, pièces) ».
 
-### Tâche 2 : le modèle et la texture du Roc (allure A)
+### Task 2 : le modèle et la texture du Roc (allure A)
 
 **Fichiers :**
 - Créer : `atelier/scripts/roc_vers_bbmodel.py`. Il écrit :
@@ -186,7 +186,7 @@ Les cinq cas que le dossier implique sans qu'une tâche les teste d'office. Chac
   - Une fois le `.bbmodel` retouché à la main dans Blockbench, c'est lui la source : ne plus relancer le script (il l'écraserait).
 - [ ] **Étape 6 : commit.** Message : « Roc des Souffles : modèle Blockbench, texture et animations ».
 
-### Tâche 3 : l'entité Roc, ses pièces, son rendu
+### Task 3 : l'entité Roc, ses pièces, son rendu
 
 **Fichiers :**
 - Créer :
@@ -283,7 +283,7 @@ Les cinq cas que le dossier implique sans qu'une tâche les teste d'office. Chac
   bouger). Puis `./gradlew build --console=plain -q`.
 - [ ] **Étape 5 : commit.** Message : « Roc des Souffles : l'entité en plusieurs pièces, son rendu, sa plume, tout le blesse ».
 
-### Tâche 4 : la chasse (phase 1)
+### Task 4 : la chasse (phase 1)
 
 **Fichiers :**
 - Créer : `atelier/donjon/arene/src/main/java/fr/atelier/grappin/RocChasse.java`.
@@ -351,7 +351,7 @@ Les cinq cas que le dossier implique sans qu'une tâche les teste d'office. Chac
   - Remettre le code.
 - [ ] **Étape 5 : commit.** Message : « Roc des Souffles : la chasse (piqué, rafale, plumes, souffle sur les mâts) ».
 
-### Tâche 5 : les hunes de la Couronne
+### Task 5 : les hunes de la Couronne
 
 **Fichiers :**
 - Modifier : `atelier/scripts/souffles_couronne.py`.
@@ -379,7 +379,7 @@ Les cinq cas que le dossier implique sans qu'une tâche les teste d'office. Chac
 - [ ] **Étape 4 : vérifier.** `test_souffles_couronne` passe en entier, puis toute la suite `test_souffles*` (un seul échec, le connu).
 - [ ] **Étape 5 : commit.** Message : « Couronne : une hune sous l'ancrage de chaque mât, pour frapper le Roc perché ».
 
-### Tâche 6 : le combat dans le datapack de la Couronne
+### Task 6 : le combat dans le datapack de la Couronne
 
 **Fichiers :**
 - Modifier :
@@ -444,7 +444,7 @@ Les cinq cas que le dossier implique sans qu'une tâche les teste d'office. Chac
 - [ ] **Étape 4 : vérifier.** Les deux modules passent, puis toute la suite `test_souffles*` (un seul échec, le connu).
 - [ ] **Étape 5 : commit.** Message : « Couronne : le combat du Roc, la victoire ouvre le Grand Saut et six coffres ».
 
-### Tâche 7 : version 4.24.0 et essai sur une copie du monde de Luca
+### Task 7 : version 4.24.0 et essai sur une copie du monde de Luca
 
 **Fichiers :**
 - Modifier : `atelier/donjon/arene/gradle.properties` (`mod_version=4.24.0`), `mod/env/mods.txt` (ligne du `donjon`).
@@ -466,7 +466,7 @@ Les cinq cas que le dossier implique sans qu'une tâche les teste d'office. Chac
   4. Le journal ne contient aucune erreur du donjon.
 - [ ] **Étape 5 : commit.** Message : « Tour des Souffles : donjon 4.24.0, le Roc des Souffles (étape 1) ».
 
-### Tâche 8 : installation chez Luca (seulement sur son « installe »)
+### Task 8 : installation chez Luca (seulement sur son « installe »)
 
 - [ ] **Étape 1 : vérifier qu'il est d'accord.** Lui demander s'il est d'accord, en lui rappelant que la Tour se repose, que sa
   progression repart de zéro et que ses 298 retouches sont reposées. Attendre son accord **et** qu'il ait fermé le jeu.
