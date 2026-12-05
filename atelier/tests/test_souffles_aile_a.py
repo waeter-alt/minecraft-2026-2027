@@ -238,7 +238,7 @@ def toutes_les_lignes():
 
 class TestLogiqueDeLAileA(unittest.TestCase):
     def test_le_ruban_du_couloir_de_droite_se_leve_avec_la_premiere_paravoile_et_se_couche_a_la_remise_a_zero(self):
-        # la voile se prend avant le Seraphin (4/12) : le ruban attend aussi sa defaite, comme avant
+        # la voile ne s'obtient qu'apres le Seraphin (5/12) ; le ruban verifie quand meme sa defaite
         self.assertIn("execute if score #droite souffles matches 0 if score #parav souffles matches 1.. if score #boss souffles matches 2 "
                       "run function atelier:souffles_droite_on",
                       lignes("souffles_tick"))

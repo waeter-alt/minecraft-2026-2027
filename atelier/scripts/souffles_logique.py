@@ -305,7 +305,7 @@ def fonctions(infos, places, bornes, version, txt, pos):
         "execute if score #parvis souffles matches 1 if score #t cine matches 0 run function atelier:souffles_cine_debut_parvis",
         "execute if score #parvis souffles matches 1.. run scoreboard players remove #parvis souffles 1"]
     leviers = infos["leviers_grand"]
-    # « #boss 2 » : la paravoile se prend avant le Seraphin et mene a ce levier ; sans cela on monterait la Tour sans le combattre
+    # « #boss 2 » : la paravoile mene a ce levier ; meme venue d'ailleurs, elle ne doit pas faire monter la Tour sans combattre le Seraphin
     tick += [f"execute if score #grand souffles matches 0 if score #boss souffles matches 2 if {levier(p, 'true')} "
              "run function atelier:souffles_grand_on" for p in leviers]
     eteints = " ".join(f"if {levier(p, 'false')}" for p in leviers)

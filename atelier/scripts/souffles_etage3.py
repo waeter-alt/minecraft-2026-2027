@@ -36,13 +36,12 @@ AIRE_R = 18
 BASSIN = (-22, -11, 38, 49)                                 # x0, x1, z0, z1 : 12 x 12, eau de y 62 a 66
 BASSIN_FOND = 61
 MATS = ((-25, 35), (-7, 35), (-25, 53), (-7, 53))
-HAUT_MAT = 12                                               # un mat de 12 : son ancrage, pose par le combat, est au-dessus ; on en plonge
+HAUT_MAT = 12                                               # un mat de 12 : son ancrage, pose par le combat, est au-dessus
 PERCHE_SERAPHIN = (AIRE_C[0] + 0.5, PIEDS3 + 10, AIRE_C[1] + 0.5)         # ou il se tient oeil ouvert : 10 au-dessus du sol, au centre
 APPARITION_SERAPHIN = (AIRE_C[0] + 0.5, PIEDS3 + 11, AIRE_C[1] - 8.5)
 # le cylindre d'ou il ne sort pas (centre x, centre z, rayon, plafond de ses pieds) : il tient dans la ceinture, et sa boite (3 de haut)
 # reste sous le dessous de roche de la Couronne, qui commence a y 88 au-dessus de l'est de l'Aire
 ARENE_SERAPHIN = (AIRE_C[0] + 0.5, AIRE_C[1] + 0.5, 13, PIEDS3 + 17)         # a 14, la bouche du couloir (a 15,3 du centre) le touchait
-COFFRE_VOILE = (-13, PIEDS3, 57)                            # le coffre de la paravoile, pres de l'entree, avant la ligne ou le combat commence
 ENTREE = (PONT_X[0], PONT_X[1])                             # la herse d'entree, sur l'axe du pont
 SORTIE_X = (-27, -25)                                       # le couloir du Sanctuaire
 COULOIR_Z = (14, 26)
@@ -237,14 +236,6 @@ def _habiller_l_aire(b, entree, sortie):
         b[(px, E3 + 9, pz)] = S(NID)
 
 
-def _coffre_de_la_voile(b):
-    """Un coffre, a droite de l'entree, tient la paravoile : on la prend avant le combat."""
-    x, y, z = COFFRE_VOILE
-    b[COFFRE_VOILE] = S("chest", facing="east", type="single", waterlogged=False)
-    b.pop((x, y + 1, z), None)
-    _lumiere(b, (x, y + 2, z))
-
-
 def _couloir(b, sortie):
     z0, z1 = COULOIR_Z
     z_porte = sortie[0][2]
@@ -358,7 +349,6 @@ def construire(puits_blocs, infos):
     _aire(b)
     entree, sortie = _portes_de_l_aire(b)
     _habiller_l_aire(b, entree, sortie)
-    _coffre_de_la_voile(b)
     _couloir(b, sortie)
     _sanctuaire(b, puits_blocs)
     _plateforme_11(b)
@@ -380,7 +370,7 @@ def construire(puits_blocs, infos):
         "galerie": {"x0": GAL_X0, "colonnes": GAL_COLONNES, "z": GAL_Z, "pont_x": PONT_X, "pont_z": (PONT_Z1, PONT_Z0), "haut": sf},
         "aire": {"centre": AIRE_C, "rayon": AIRE_R, "bassin": BASSIN, "mats": list(MATS), "haut_mat": HAUT_MAT, "entree": entree, "sortie": sortie,
                  "ancres_mats": [(mx, E3 + 1 + HAUT_MAT, mz) for mx, mz in MATS],
-                 "perche": PERCHE_SERAPHIN, "apparition": APPARITION_SERAPHIN, "arene": ARENE_SERAPHIN, "coffre_voile": COFFRE_VOILE,
+                 "perche": PERCHE_SERAPHIN, "apparition": APPARITION_SERAPHIN, "arene": ARENE_SERAPHIN,
                  # le combat commence bien apres la porte (z cz + 15) et ne s'arrete que parti pour de bon : du fond du bassin au-dessus des
                  # mats, seuil compris. Une seule boite au ras du sol le relancait au grappin, a la nage ou d'un pas en arriere.
                  "declenche": (cx - 11, PIEDS3, cz - 11, cx + 11, PIEDS3 + 4, cz + 11),

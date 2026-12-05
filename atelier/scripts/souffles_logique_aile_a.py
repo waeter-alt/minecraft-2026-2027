@@ -59,7 +59,7 @@ def construire(infos, txt, pos):
     f["souffles_droite_atteint"] = _fichier(
         "La premiere fois qu'on entre dans le second couloir une fois le ruban leve : ce qui a change.", "scoreboard players set #droite souffles 2",
         "function atelier:souffles_expl_droite")
-    # la paravoile se prend avant le Seraphin (4/12) : sans cette seconde condition, l'aile A s'ouvrirait avant le combat
+    # la paravoile ne s'obtient qu'apres le Seraphin (5/12) ; la seconde condition reste en garde-fou : l'aile A ne s'ouvre jamais avant lui
     tick.append("execute if score #droite souffles matches 0 if score #parav souffles matches 1.. if score #boss souffles matches 2 "
                 "run function atelier:souffles_droite_on")
     tick.append(f"execute if score #droite souffles matches 1 if {entre(a['couloir']['zone'])} run function atelier:souffles_droite_atteint")

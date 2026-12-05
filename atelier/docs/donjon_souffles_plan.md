@@ -568,6 +568,16 @@ retirée (vent, bassin, phases) ; le sommet reste vide jusqu'au boss final.
   de la phase 2 puis sa mort ; la victoire n'y est pas.
 - **Pas vu en jeu** (4.23.0) : les sorts des mods de magie (essayés avec la magie du jeu seulement). Connu, lu dans le code : quand il brûle,
   aucune flamme ne s'affiche sur lui (il perd bien de la vie).
+- **La paravoile s'obtient après le mini-boss** (5/12, Luca : « la paravoile s'obtient après le mini boss », « enlever le coffre que tu
+  m'as mis avec ») : le coffre de l'entrée de l'Aire est retiré. À la victoire elle est posée dans le coffre du Nid, au Sanctuaire, comme
+  avant la 4.17.0, sans la cinématique qui accompagnait la prise. Objectifs : « vaincs-le », « un coffre y attend », « Ouvre le coffre du
+  Nid », puis « lance-toi ». Remplace la première puce de cette section ; la Fosse de l'aile B ne se fait plus avant lui.
+  - Le combat validé avait été joué paravoile en main : sans elle, plus de plongeon depuis les mâts. Restent l'arc, et l'épée quand il est
+    au sol. Aucun réglage du combat n'a changé.
+  - Données seulement (pas de nouveau jar) : la Tour se repose et la progression repart de zéro. Un joueur qui portait la paravoile au dos
+    la perd à son arrivée (le `clear` de l'équipement de départ atteint les cases d'Accessories).
+  - Essayé sur le serveur local : ancienne place vide, coffre du Nid vide avant et pendant le combat, paravoile dedans à la victoire, vide
+    après la remise à zéro. **Pas vu en jeu** : la prise par un joueur et la suite des objectifs.
 
 ## Pour l'agent qui construit
 

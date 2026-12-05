@@ -124,7 +124,8 @@ class TestLePerchoirEtLArene(unittest.TestCase):
 
 
 class TestPlongeonDeLAire(unittest.TestCase):
-    """Le Siege : le Seraphin se tient a sa perche au-dessus du bassin ; un joueur parti d'un mat doit pouvoir le frapper."""
+    """Le Siege : le Seraphin se tient a sa perche au-dessus du bassin ; avec la paravoile, un joueur parti d'un mat peut le frapper (depuis
+    le 5/12 on ne l'a qu'apres lui : au premier combat on l'atteint a l'arc, et a l'epee quand il est au sol)."""
     AIRE = INFOS["etage3"]["aire"]
 
     def a_portee(self, pieds):
@@ -506,7 +507,7 @@ class TestLogiqueEtage3(unittest.TestCase):
         regles = [l for l in lignes("souffles_tick") if "#obj " in l or "#parmsg " in l]
         message = f'actionbar {{"text":"{souffles_explications.ETAPES[15]}"'
         c = Combat()
-        c.score[("#etape", "souffles")] = 15                                             # on vient d'entrer au Sanctuaire
+        c.score[("#etape", "souffles")] = 15                                             # on vient de prendre la paravoile
         affiche, efface = [], []
         for t in range(1, 600):
             c.score[("#t", "cine")] = 1 if t <= 100 else 0
@@ -522,7 +523,7 @@ class TestLogiqueEtage3(unittest.TestCase):
         self.assertEqual(efface, [240])                                                 # 140 ticks plus tard, une seule fois
         self.assertLess(affiche[-1], 240)
         self.assertIn("scoreboard players set #parmsg souffles 0", lignes("souffles_reset"))
-        self.assertIn("scoreboard players set #parmsg souffles 0", lignes("souffles_sanctuaire_atteint"))
+        self.assertIn("scoreboard players set #parmsg souffles 0", lignes("souffles_paravoile_prise"))
 
     def test_les_autres_objectifs_restent_affiches(self):
         regles = [l for l in lignes("souffles_tick") if "#obj " in l or "#parmsg " in l]
@@ -573,51 +574,51 @@ class TestLogiqueEtage3(unittest.TestCase):
         for attendu in ("kill @e[type=donjon:plume]", "function atelier:souffles_mats_repos", "tag @a remove souffles_paravoile"):
             self.assertIn(attendu, r)
 
-    def test_la_paravoile_attend_dans_le_coffre_de_l_entree_des_le_depart_avec_son_infobulle(self):
-        # le Seraphin ne se touche qu'en plongeant : la voile se prend avant le combat. Un objet promis par un coffre est DANS le coffre.
-        aire = INFOS["etage3"]["aire"]
-        c = aire["coffre_voile"]
-        self.assertEqual(nom(c), "minecraft:chest")
-        self.assertTrue(vide((c[0], c[1] + 1, c[2])))
-        self.assertFalse(vide((c[0], c[1] - 1, c[2])))
-        px, py, pz, _ = INFOS["plateformes"]["aire"]["perche"]
-        self.assertLessEqual(math.dist((px, pz), (c[0] + 0.5, c[2] + 0.5)), 4)
-        regle = next(l for l in lignes("souffles_tick") if l.endswith("function atelier:souffles_aire_atteinte"))
-        self.assertFalse(dans_la_zone(regle, (px, py, pz)))
-        for dx, dz in ((1, 0), (0, 1), (1, 1), (0, 0)):                                    # on l'ouvre sans reveiller le Seraphin
-            self.assertFalse(dans_la_zone(regle, (c[0] + 0.5 + dx, e3.PIEDS3, c[2] + 0.5 + dz)), (dx, dz))
-        coffre = texte(c)
+    def test_plus_aucun_coffre_a_l_entree_de_l_aire(self):
+        # Luca (5/12) : la paravoile s'obtient apres le mini-boss ; le coffre qui la tenait a l'entree de l'Aire disparait.
+        x0, y0, z0, x1, y1, z1 = INFOS["etage3"]["aire"]["zone"]
+        coffres = [q for q, b in BLOCS.items() if b[0] == "minecraft:chest" and x0 <= q[0] <= x1 and y0 <= q[1] <= y1 and z0 <= q[2] <= z1]
+        self.assertEqual(coffres, [])
+
+    def test_la_paravoile_est_dans_le_coffre_du_nid_a_la_victoire_pas_avant_avec_son_infobulle(self):
+        # Un objet promis par un coffre est DANS le coffre ; et celui du Nid reste vide tant que le Seraphin vit.
+        self.assertEqual(nom(INFOS["etage3"]["sanctuaire"]["coffre"]), "minecraft:chest")
+        coffre = texte(INFOS["etage3"]["sanctuaire"]["coffre"])
         pose = lignes("souffles_paravoile_coffre")
         objet = next(l for l in pose if l.startswith(f"item replace block {coffre} container.13 with donjon:paravoile["))
         self.assertIn("minecraft:lore", objet)
         self.assertIn("Plane au-dessus du vide", objet)
         self.assertIn("grappin en main", objet)                     # au dos, la voile reste ouverte quand on prend le grappin (Voliere)
         self.assertIn("scoreboard players set #rempli souffles 1", pose)
-        self.assertIn(f"execute if score #rempli souffles matches 0 if block {coffre} minecraft:chest "
+        self.assertIn(f"execute if score #boss souffles matches 2 if score #rempli souffles matches 0 if block {coffre} minecraft:chest "
                       "run function atelier:souffles_paravoile_coffre", lignes("souffles_tick"))
+        # seules deux regles la font apparaitre : celle-la, et le regarnissage (dont le compte exige aussi la victoire, voir plus bas)
+        appels = [l for t in F.values() for l in t.splitlines() if l.endswith("function atelier:souffles_paravoile_coffre")]
+        self.assertEqual(len(appels), 2, appels)
         remise = lignes("souffles_reset")
         self.assertIn(f"data remove block {coffre} Items", remise)
         for compteur in ("rempli", "vide"):
             self.assertIn(f"scoreboard players set #{compteur} souffles 0", remise)
-        nid = texte(INFOS["etage3"]["sanctuaire"]["coffre"])
-        self.assertEqual([n for n, t in F.items() if f"item replace block {nid} " in t], [])
 
-    def test_la_prendre_compte_une_fois_par_joueur_sans_cinematique_ni_saut_d_objectif(self):
+    def test_la_prendre_compte_une_fois_par_joueur_apres_la_victoire_et_passe_a_l_objectif_suivant(self):
         prise = lignes("souffles_paravoile_prise")
         self.assertIn("tag @s add souffles_paravoile", prise)
         self.assertIn("scoreboard players set #parav souffles 1", prise)
-        self.assertEqual([l for l in prise if "#etape" in l or "cine" in l], [])          # l'objectif reste le combat ; pas de camera
+        # un second joueur qui la prend plus tard ne ramene pas l'objectif de tous en arriere
+        self.assertEqual([l for l in prise if "#etape" in l],
+                         ["execute if score #etape souffles matches 0..14 run scoreboard players set #etape souffles 15"])
+        self.assertEqual([l for l in prise if "cine" in l], [])
         self.assertNotIn("souffles_cine_paravoile", F)
-        self.assertIn('execute as @a[tag=!souffles_paravoile,gamemode=!spectator,nbt={Inventory:[{id:"donjon:paravoile"}]}] at @s '
-                      "run function atelier:souffles_paravoile_prise", lignes("souffles_tick"))
+        self.assertIn('execute if score #boss souffles matches 2 as @a[tag=!souffles_paravoile,gamemode=!spectator,'
+                      'nbt={Inventory:[{id:"donjon:paravoile"}]}] at @s run function atelier:souffles_paravoile_prise', lignes("souffles_tick"))
 
     def test_un_autre_joueur_sans_paravoile_trouve_le_coffre_regarni(self):
-        coffre = texte(INFOS["etage3"]["aire"]["coffre_voile"])
+        coffre = texte(INFOS["etage3"]["sanctuaire"]["coffre"])
         plein = f'data block {coffre} Items[{{id:"donjon:paravoile"}}]'
         tick = lignes("souffles_tick")
         self.assertIn(f"execute if {plein} run scoreboard players set #vide souffles 0", tick)
         compte = next(l for l in tick if l.endswith("run scoreboard players add #vide souffles 1"))
-        for morceau in ("if score #rempli souffles matches 1", f"unless {plein}",
+        for morceau in ("if score #boss souffles matches 2", "if score #rempli souffles matches 1", f"unless {plein}",
                         "if score #parav souffles matches 1..",     # quelqu'un l'a bien prise : pas de seconde pendant qu'il la tient au curseur
                         "if entity @a[distance=..8,tag=!souffles_paravoile,gamemode=!spectator]"):
             self.assertIn(morceau, compte)
@@ -642,7 +643,7 @@ class TestLogiqueEtage3(unittest.TestCase):
         self.assertIn("if score #boss souffles matches 2", tick)
 
     def test_le_levier_de_la_corniche_ne_leve_rien_tant_que_le_seraphin_vit(self):
-        """La paravoile, prise avant le combat, mene a ce levier : sans cette condition on monterait la Tour sans battre le Seraphin."""
+        """La paravoile mene a ce levier ; elle ne s'obtient qu'apres le Seraphin, et la regle verifie quand meme sa defaite."""
         allume = [l for l in lignes("souffles_tick") if l.endswith("run function atelier:souffles_grand_on")]
         self.assertEqual(len(allume), len(INFOS["leviers_grand"]))
         for ligne in allume:
@@ -652,11 +653,13 @@ class TestLogiqueEtage3(unittest.TestCase):
         textes = re.findall(r'title @a\[tag=!cine\] actionbar \{"text":"([^"]+)"', F["souffles_objectif"])
         self.assertEqual(textes[11:], list(souffles_explications.ETAPES[11:]))
         for corps, etape in ((lignes("souffles_porte_nid"), 11), (lignes("souffles_aire_atteinte"), 12), (lignes("souffles_seraphin_mort"), 13),
-                             (lignes("souffles_sanctuaire_atteint"), 15), (lignes("souffles_envol_atteint"), 16)):
+                             (lignes("souffles_sanctuaire_atteint"), 14), (lignes("souffles_paravoile_prise"), 15),
+                             (lignes("souffles_envol_atteint"), 16)):
             self.assertTrue(any(f"scoreboard players set #etape souffles {etape}" in l for l in corps), etape)
         self.assertIn("Séraphin", souffles_explications.ETAPES[12])
-        self.assertIn("coffre", souffles_explications.ETAPES[12])                          # ou prendre la voile
-        self.assertNotIn("coffre", souffles_explications.ETAPES[13] + souffles_explications.ETAPES[15])    # le coffre du Nid est vide
+        self.assertNotIn("coffre", souffles_explications.ETAPES[12])                       # rien a ouvrir avant le combat
+        for k in (13, 14):                                                                 # apres : la paravoile est au coffre du Nid
+            self.assertIn("coffre", souffles_explications.ETAPES[k], k)
 
 
 MOD = Path(__file__).resolve().parent.parent / "donjon/arene/src/main/resources"

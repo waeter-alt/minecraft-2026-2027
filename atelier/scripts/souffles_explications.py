@@ -19,9 +19,9 @@ ETAPES = (
     "Cinq fanions sont mous : fais-les tous flotter pour obtenir la clé du Nid",                        # 9
     "Tu tiens la clé du Nid : une porte scellée du Carillon l'attend",                                  # 10
     "La porte du Nid est ouverte : monte, quelque chose garde ce qui se cache plus haut",              # 11
-    "Le Séraphin garde le Nid : le coffre de l'entrée contient de quoi l'atteindre",                   # 12
-    "La herse est levée : entre au Sanctuaire, il mène plus loin",                                      # 13
-    "Entre au Sanctuaire du Nid : sa grande fenêtre ouvre sur le vide",                                 # 14
+    "Le Séraphin garde le Nid : vaincs-le pour que la herse du Sanctuaire se lève",                    # 12
+    "La herse est levée : entre au Sanctuaire, un coffre y attend",                                     # 13
+    "Ouvre le coffre du Nid : il contient de quoi franchir le vide",                                    # 14
     "Tu as la paravoile : lance-toi par la grande fenêtre, une plateforme éclairée t'attend",           # 15
     "Un ruban d'air s'est levé : le couloir de la salle des Deux Souffles se franchit en vol",          # 16
     "La porte de cuivre est ouverte : plus loin, le sol manque, il faudra voler",                       # 17

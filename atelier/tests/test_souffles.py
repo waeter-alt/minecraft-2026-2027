@@ -287,7 +287,7 @@ class TestObjectifEtKit(unittest.TestCase):
             self.assertTrue(any(l.startswith("give @s ") and l.endswith(objet) for l in kit), objet)
         for n, texte in F.items():
             for ligne in texte.splitlines():
-                self.assertFalse(re.search(r"\bgive \S+ donjon:paravoile", ligne), n)      # jamais donnee : on la prend dans le coffre de l'Aire
+                self.assertFalse(re.search(r"\bgive \S+ donjon:paravoile", ligne), n)      # jamais donnee : on la prend dans le coffre du Nid
                 if "with donjon:paravoile" in ligne:
                     self.assertEqual(n, "souffles_paravoile_coffre")
 

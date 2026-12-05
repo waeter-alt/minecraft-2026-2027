@@ -1,9 +1,9 @@
 # [claude-build]
 """
 souffles_logique_e3.py - les fonctions de datapack de l'etage 3 de la Tour des Souffles (version 4) : la porte du Nid que la cle du Nid ouvre,
-l'Aire du Seraphin (la paravoile dans le coffre de l'entree, une pour chaque joueur ; le combat ; la herse de sortie et les trois coffres a la
-victoire ; l'entree reste ouverte), le Sanctuaire du Nid et le premier envol (a l'atterrissage sur la plateforme 11, les quatre courants du
-Grand Souffle se levent l'un apres l'autre). Les cinematiques : la victoire, l'envol. Aucun texte qui donne une solution.
+l'Aire du Seraphin (le combat ; la herse de sortie et les trois coffres a la victoire ; l'entree reste ouverte), le Sanctuaire du Nid (la
+paravoile dans le coffre du Nid a la victoire, une pour chaque joueur) et le premier envol (a l'atterrissage sur la plateforme 11, les quatre
+courants du Grand Souffle se levent l'un apres l'autre). Les cinematiques : la victoire, l'envol. Aucun texte qui donne une solution.
 
 Le combat : le Seraphin du mod, au Siege (invoque avec une « Perche »), garde dans son « Arene » (donjon 4.17.0), un mini-boss de VIE
 points. Les ancrages des mats sont poses pour le combat. A sa mort le mod appelle le tag donjon:seraphin_mort, que
@@ -115,36 +115,39 @@ def construire(infos, txt, pos):
     # -------------------------------------------------------------------------------------------- le Sanctuaire
     s = e["sanctuaire"]
     f["souffles_sanctuaire_atteint"] = _fichier(
-        "La premiere fois qu'on entre au Sanctuaire apres la victoire : l'objectif (la grande fenetre) et le point de reapparition.",
-        "scoreboard players set #sanct souffles 1", sur_etape(0, 14) + "scoreboard players set #etape souffles 15",
-        "scoreboard players set #parmsg souffles 0", "function atelier:souffles_expl_sanctuaire",
+        "La premiere fois qu'on entre au Sanctuaire apres la victoire : l'objectif (le coffre du Nid) et le point de reapparition.",
+        "scoreboard players set #sanct souffles 1", sur_etape(0, 13) + "scoreboard players set #etape souffles 14",
+        "function atelier:souffles_expl_sanctuaire",
         f"spawnpoint @a {apparition(infos['plateformes']['sanctuaire']['perche'])}")
     tick.append(f"execute if score #sanct souffles matches 0 if score #boss souffles matches 2 if entity @a[{zone(s['zone'])},gamemode=!spectator] "
                 "run function atelier:souffles_sanctuaire_atteint")
-    # -------------------------------------------------------------------------------------------- la paravoile, dans le coffre de l'entree
-    voile = aire["coffre_voile"]
-    coffre = txt(voile)
+    # -------------------------------------------------------------------------------------------- la paravoile, dans le coffre du Nid
+    # elle s'obtient apres le mini-boss (Luca, 5/12) : les trois regles du tick attendent la victoire
+    coffre = txt(s["coffre"])
     dedans = f'data block {coffre} Items[{{id:"donjon:paravoile"}}]'
+    vaincu = "execute if score #boss souffles matches 2 "
     f["souffles_paravoile_coffre"] = _fichier(
-        "La paravoile attend au milieu du coffre de l'entree de l'Aire : des le depart, puis quand un autre joueur le trouve vide.",
+        "La paravoile attend au milieu du coffre du Nid : a la victoire, puis quand un autre joueur le trouve vide.",
         f"item replace block {coffre} container.13 with donjon:paravoile{LORE_PARAVOILE}", "scoreboard players set #rempli souffles 1",
         "scoreboard players set #vide souffles 0")
     f["souffles_paravoile_prise"] = _fichier(
-        "Un joueur a pris sa paravoile (une fois par joueur) : comment la porter. Pas de cinematique, l'objectif reste le combat.",
+        "Un joueur a pris sa paravoile (une fois par joueur) : comment la porter, et ou aller.",
         "tag @s add souffles_paravoile", "scoreboard players set #parav souffles 1", "function atelier:souffles_expl_paravoile",
+        # un second joueur qui la prend plus tard ne ramene pas l'objectif de tous en arriere
+        sur_etape(0, 14) + "scoreboard players set #etape souffles 15", "scoreboard players set #parmsg souffles 0",
         "playsound minecraft:ui.toast.challenge_complete player @s ~ ~ ~ 1 1")
     # la prise d'abord : une paravoile sortie d'un maj-clic compte avant qu'on regarnisse le coffre. Une paravoile tenue au curseur n'est pas
     # encore dans l'inventaire : on ne regarnit donc qu'apres une premiere prise reelle (#parav), et 3 s plus tard.
-    tick += ['execute as @a[tag=!souffles_paravoile,gamemode=!spectator,'
+    tick += [vaincu + 'as @a[tag=!souffles_paravoile,gamemode=!spectator,'
              'nbt={Inventory:[{id:"donjon:paravoile"}]}] at @s run function atelier:souffles_paravoile_prise',
-             f"execute if score #rempli souffles matches 0 if block {coffre} minecraft:chest run function atelier:souffles_paravoile_coffre",
+             vaincu + f"if score #rempli souffles matches 0 if block {coffre} minecraft:chest run function atelier:souffles_paravoile_coffre",
              f"execute if {dedans} run scoreboard players set #vide souffles 0",
-             f"execute if score #rempli souffles matches 1 if score #parav souffles matches 1.. unless {dedans} "
-             f"positioned {xyz(voile)} if entity @a[distance=..8,tag=!souffles_paravoile,gamemode=!spectator] "
+             vaincu + f"if score #rempli souffles matches 1 if score #parav souffles matches 1.. unless {dedans} "
+             f"positioned {xyz(s['coffre'])} if entity @a[distance=..8,tag=!souffles_paravoile,gamemode=!spectator] "
              "run scoreboard players add #vide souffles 1",
              "execute if score #vide souffles matches 60.. run function atelier:souffles_paravoile_coffre"]
     reset.append(f"data remove block {coffre} Items")
-    # « Tu as la paravoile : lance-toi... » (au Sanctuaire) s'efface apres 7 s (Luca, 4/12) ; les ticks d'une cinematique ne comptent pas.
+    # « Tu as la paravoile : lance-toi... » s'efface 7 s apres la prise (Luca, 4/12) ; les ticks d'une cinematique ne comptent pas.
     # L'objectif cesse de l'afficher a 140 (voir souffles_objectif) ; au premier tick on l'envoie sans attendre son tour.
     efface = f"execute if score #etape souffles matches 15 {sans_scene} if score #parmsg souffles matches "
     tick += [f"{efface}..140 run scoreboard players add #parmsg souffles 1",
