@@ -40,12 +40,12 @@ public final class CropChoiceScreen extends PageScreen
     private boolean answered;
 
     private static final int TILE_H   = 22;
-    private static final int TILE_MIN = 88;
+    private static final int TILE_MIN = 114;
     private static final int GAP      = 4;
 
     private CropChoiceScreen(final String title, @Nullable final OpenFarmCropPayload farm, @Nullable final Consumer<ItemStack> sow, @Nullable final Runnable back)
     {
-        super(Component.literal(title), null, 300);
+        super(Component.literal(title), null, 380);
         this.farm = farm;
         this.sow = sow;
         this.back = back;
