@@ -40,6 +40,8 @@
   "entity.donjon.golem.phase2": "Le Gardien des Racines se déchaîne !",
   "item.donjon.golem_spawn_egg": "Œuf d'apparition de Gardien des Racines",
   "entity.donjon.seraphin.phase2": "Le Séraphin se déchaîne !",
+  "entity.donjon.seraphin.plonge": "Il va plonger : sors du cercle !",
+  "entity.donjon.seraphin.sonne": "Il est sonné : frappe son œil !",
   "death.attack.donjon.seraphin": "Le Séraphin a terrassé %1$s",
   "death.attack.donjon.seraphin.player": "Le Séraphin a terrassé %1$s",
   "entity.donjon.plume": "Plume du Séraphin",

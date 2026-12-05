@@ -545,6 +545,15 @@ retirée (vent, bassin, phases) ; le sommet reste vide jusqu'au boss final.
 - **Fenêtre après le plongeon** (la Tour seulement, avec `Perche`) : le plongeon s'arrête au choc, puis, touché ou raté, il se pose près de
   sa cible, œil ouvert, environ 2 s au sol (réglage `seraphinSonne`, 40 ticks, 0 = comme avant). Mod seul : la Tour n'est pas reposée.
 - **Pas vu en jeu** (4.21.0) : le dessin posé (mesuré avec le vrai modèle, hors du jeu), la teinte, les particules, les sons.
+- **La fenêtre se mérite** (`donjon` 4.22.0). Luca, après la 4.21.0 : « il n'attaque pas assez », « il suffit d'attendre qu'il descende ».
+  Journal de son combat : environ 50 s, dont 22 s posé sans attaquer. Choix « B : à mériter », dans la Tour seulement (avec `Perche`) :
+  pauses entre attaques de 90 à 45 ticks (30 en phase 2), coup d'aile toutes les 60 ; le rayon ne le fait plus descendre (œil refermé au tir) ;
+  il plonge toutes les 11 à 14 s : un cercle de 3 blocs de rayon suit la cible 1,5 s (blanc), se fige (rouge, `seraphinPlongeonFige`
+  10 ticks) puis il fond dessus. Dedans : touché, pas de fenêtre. Dehors : il s'écrase à la marque, œil ouvert (`seraphinSonne` 70 au lieu
+  de 40). Un sous-titre le dit jusqu'à la première réussite. Il ne plonge pas sur qui est à plus de 15,5 blocs du centre : son cercle ne
+  pourrait pas le couvrir. Un rayon pouvait couper le plongeon (deux fenêtres collées) : plus rien ne le coupe. 300 PV inchangés.
+- Cela remplace la pose après le rayon (4.20.0, à 4,5 blocs du joueur) et la fenêtre après tout plongeon (4.21.0).
+- **Pas vu en jeu** (4.22.0) : la difficulté (les essais prouvent les mécanismes, pas qu'elle est juste), le cercle, les sous-titres, les sons.
 
 ## Pour l'agent qui construit
 

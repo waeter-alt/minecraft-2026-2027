@@ -1,6 +1,6 @@
 // [claude-build] Le Seraphin : boss volant du donjon n°3. Un oeil entoure d'ailes qui flotte au-dessus de ses cibles (sans gravite), avec une barre de vie de boss.
 // Les attaques sont dans SeraphinAttaques, les chiffres de combat dans SeraphinLogique ; ici : attributs, etat de l'oeil, barre de vie, degats.
-// Invoque avec une « Perche » (Tour des Souffles, le Siege) : il y charge son rayon puis se pose au sol, immobile ; seule une arme en main le blesse, oeil ouvert.
+// Invoque avec une « Perche » (Tour des Souffles, le Siege) : il y charge son rayon, et ne tombe au sol que si son plongeon manque ; seule une arme en main le blesse, oeil ouvert.
 package fr.atelier.grappin;
 
 import net.minecraft.core.registries.Registries;
@@ -43,11 +43,12 @@ public class Seraphin extends Monster {
 
     private float repli, repliAvant, leve, leveAvant; // client : ou en sont les deux postures (SeraphinModele.poserLesAiles), de 0 a 1
     private boolean enPlongeon;                       // il fond sur sa cible : pas de coup d'aile a preparer
-    private boolean plongeonFini;                     // le Siege : un plongeon vient de finir, Combat ouvre son oeil
+    private boolean plongeonDemande;                  // le Siege : Combat l'a decide, Orbite ne l'a pas encore commence
+    private Vec3 chute;                               // le Siege : ou son plongeon manque vient de l'ecraser, Combat ouvre son oeil
     private boolean aPortee = false;                  // vrai apres le tir : il descend a hauteur des joueurs pour qu'on le frappe a l'epee (pas sauvegarde)
     private Vec3 perche;                              // le Siege : ou il monte quand son oeil s'ouvre ; null = il se bat comme d'origine
     private double[] arene;                           // {x du centre, z du centre, rayon, plafond} : il n'en sort pas ; null = pas de limite
-    private Vec3 atterrissage;                        // le Siege : ou il se pose apres son rayon, sans plus bouger ; null = en vol (pas sauvegarde)
+    private Vec3 atterrissage;                        // le Siege : ou il reste ecrase, sans plus bouger ; null = en vol (pas sauvegarde)
 
     private final ServerBossEvent barre = new ServerBossEvent(Component.translatable("entity.donjon.seraphin"),
             BossEvent.BossBarColor.WHITE, BossEvent.BossBarOverlay.NOTCHED_10);
@@ -117,22 +118,53 @@ public class Seraphin extends Monster {
     }
 
     boolean enPlongeon() {
-        return enPlongeon;
+        return enPlongeon || plongeonDemande;
     }
 
     void setEnPlongeon(boolean plonge) {
         this.enPlongeon = plonge;
     }
 
-    void finirLePlongeon() {
-        this.plongeonFini = true;
+    void demanderPlongeon() {
+        this.plongeonDemande = true;
     }
 
-    /** Vrai une seule fois apres chaque plongeon fini. */
-    boolean consommerPlongeon() {
-        boolean fini = plongeonFini;
-        plongeonFini = false;
-        return fini;
+    /** Vrai une fois par demande : le plongeon commence. */
+    boolean commencerPlongeonDemande() {
+        boolean demande = plongeonDemande;
+        plongeonDemande = false;
+        enPlongeon |= demande;
+        return demande;
+    }
+
+    void annulerPlongeon() {
+        this.plongeonDemande = false;
+        this.enPlongeon = false;
+    }
+
+    void finirLePlongeon(Vec3 point) {
+        this.chute = point;
+    }
+
+    /** Le point de chute, une seule fois par plongeon manque ; sinon null. */
+    Vec3 consommerChute() {
+        Vec3 c = chute;
+        chute = null;
+        return c;
+    }
+
+    /** Le point de son arene le plus proche de p. */
+    Vec3 dansLArene(Vec3 p) {
+        if (arene == null) {
+            return p;
+        }
+        double[] b = SeraphinLogique.dansLArene(p.x, p.y, p.z, arene[0], arene[1], arene[2], Double.MAX_VALUE);
+        return new Vec3(b[0], b[1], b[2]);
+    }
+
+    /** Vrai si un cercle de `rayon` pose dans son arene peut encore couvrir p. */
+    boolean peutCouvrir(Vec3 p, double rayon) {
+        return arene == null || Math.hypot(p.x - arene[0], p.z - arene[1]) <= arene[2] + rayon;
     }
 
     public boolean oeilOuvert() {

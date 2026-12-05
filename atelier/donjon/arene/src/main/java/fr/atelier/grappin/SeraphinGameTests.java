@@ -178,63 +178,120 @@ public final class SeraphinGameTests {
         aide.succeed();
     }
 
-    /** Un plongeon, dans la Tour : qu'il touche ou non, il reste ensuite pose, oeil ouvert, et les coups comptent. */
-    @GameTest(template = "vide", batch = "siege_plongeon", timeoutTicks = 3000)
-    public static void apresSonPlongeonIlResteSonneOeilOuvert(GameTestHelper aide) {
+    /** Le combat de la Tour sur un dallage en l'air, plongeon demande tout de suite ; le joueur est dans le monde : le plongeon ne cherche que ceux-la. */
+    private static Seraphin enPique(GameTestHelper aide, Vec3 pieds) {
         dallage(aide);
-        Vec3 pieds = new Vec3(1.5, 31, 1.5);
         Seraphin boss = auCombat(aide, pieds.add(9, 9, 0), pieds);
         Player joueur = (Player) boss.getTarget();
-        boss.goalSelector.getAvailableGoals().forEach(g -> {
-            if (g.getGoal() instanceof SeraphinAttaques.Orbite orbite) {
-                orbite.commencer(SeraphinAttaques.Orbite.Mode.PLONGEON);
-            }
-        });
-        double sol = aide.absoluteVec(pieds).y;
-        float vie = boss.getHealth();
+        joueur.setNoGravity(true);
+        aide.getLevel().addFreshEntity(joueur);
+        boss.demanderPlongeon();
+        return boss;
+    }
+
+    private static void finir(GameTestHelper aide, Seraphin boss, Player joueur) {
+        joueur.discard();
+        boss.discard();
+        aide.succeed();
+    }
+
+    /** Le cercle le suit pendant qu'il monte : s'ecarter trop tot ne sert a rien, il touche, et n'offre alors aucune fenetre. */
+    @GameTest(template = "vide", batch = "siege_pique", timeoutTicks = 200)
+    public static void sonPlongeonSuitPuisToucheEtNOffreRien(GameTestHelper aide) {
+        Vec3 pieds = new Vec3(1.5, 31, 1.5);
+        Seraphin boss = enPique(aide, pieds);
+        Player joueur = (Player) boss.getTarget();
         long debut = aide.getTick();
-        long[] ouvert = {-1};
-        long[] pose = {-1};
+        long[] touche = {-1};
         boolean[] fini = {false};
         aide.onEachTick(() -> {
             if (fini[0]) {
                 return;
             }
-            joueur.setHealth(joueur.getMaxHealth());
-            long t = aide.getTick();
-            if (ouvert[0] < 0) {
-                if (boss.oeilOuvert()) {
-                    ouvert[0] = t;
-                } else {
-                    aide.assertTrue(t - debut < 58, "plongeon fini sans que l'oeil s'ouvre");   // son premier rayon : pas avant 60
-                }
-                return;
+            long t = aide.getTick() - debut;
+            aide.assertTrue(!boss.oeilOuvert(), "l'oeil s'ouvre alors qu'il a touche");
+            if (t == 20) {
+                Vec3 p = aide.absoluteVec(pieds.add(5, 0, 0));
+                joueur.setPos(p.x, p.y, p.z);
             }
-            if (!boss.oeilOuvert()) {
-                aide.assertTrue(pose[0] >= 0 && t - pose[0] >= 40, "l'oeil se referme trop tot");
-                LOG.info("[essai] sonne {} ticks au sol", t - pose[0]);
+            if (touche[0] < 0) {
+                if (joueur.getHealth() < joueur.getMaxHealth()) {
+                    touche[0] = t;
+                    aide.assertTrue(t > 35, "touche avant meme d'avoir plonge : tick " + t);
+                    LOG.info("[essai] plongeon : touche au tick {}", t);
+                } else {
+                    aide.assertTrue(t < 90, "le plongeon n'a pas touche un joueur reste dans le cercle");
+                }
+            } else if (t - touche[0] >= 30) {
                 fini[0] = true;
-                boss.discard();
-                aide.succeed();
-                return;
-            }
-            if (pose[0] < 0) {
-                if (arretePresDuSol(boss, sol)) {
-                    pose[0] = t;
-                    aPoseHauteur(aide, boss, sol);
-                    joueur.setOnGround(true);
-                    coup(boss, joueur);
-                    aPerdu(aide, boss, vie, 6, "un coup sur le boss sonne n'a pas compte");
-                } else {
-                    aide.assertTrue(t - ouvert[0] < 60, "sonne mais toujours en l'air : " + (boss.getY() - sol));
-                }
-            } else {
-                aide.assertTrue(t - pose[0] < 70, "l'oeil reste ouvert bien trop longtemps apres le plongeon");
+                finir(aide, boss, joueur);
             }
         });
     }
 
-    /** L'Aire a un bassin profond au milieu du combat : il se pose a la surface, pas au fond ou l'on ne pourrait pas le frapper. */
+    /** Le cercle fige, on en sort : il s'ecrase a la place marquee, oeil ouvert, immobile, et les coups portes du sol comptent. */
+    @GameTest(template = "vide", batch = "siege_pique_rate", timeoutTicks = 400)
+    public static void sonPlongeonRateIlResteSonneOeilOuvert(GameTestHelper aide) {
+        Vec3 pieds = new Vec3(1.5, 31, 1.5);
+        Seraphin boss = enPique(aide, pieds);
+        Player joueur = (Player) boss.getTarget();
+        Vec3 marque = aide.absoluteVec(pieds);
+        float vie = boss.getHealth();
+        long debut = aide.getTick();
+        long[] ouvert = {-1};
+        long[] pose = {-1};
+        Vec3[] place = {null};
+        boolean[] fini = {false};
+        aide.onEachTick(() -> {
+            if (fini[0]) {
+                return;
+            }
+            long t = aide.getTick() - debut;
+            if (t == 35) {
+                Vec3 p = aide.absoluteVec(pieds.add(5, 0, 0));
+                joueur.setPos(p.x, p.y, p.z);
+            }
+            if (ouvert[0] < 0) {
+                aide.assertTrue(joueur.getHealth() == joueur.getMaxHealth(), "touche alors qu'il est sorti du cercle fige");
+                if (boss.oeilOuvert()) {
+                    ouvert[0] = t;
+                } else {
+                    aide.assertTrue(t < 90, "plongeon rate mais l'oeil ne s'ouvre pas");
+                }
+                return;
+            }
+            if (!boss.oeilOuvert()) {
+                aide.assertTrue(pose[0] >= 0 && t - ouvert[0] >= Reglages.SONNE.get() - 2, "l'oeil se referme trop tot : " + (t - ouvert[0]));
+                LOG.info("[essai] sonne {} ticks, pose au tick {} apres l'ouverture", t - ouvert[0], pose[0] - ouvert[0]);
+                coup(boss, joueur);
+                aPerdu(aide, boss, vie, 12, "un coup apres la fermeture de l'oeil a compte");
+                fini[0] = true;
+                finir(aide, boss, joueur);
+                return;
+            }
+            aide.assertTrue(t - ouvert[0] < Reglages.SONNE.get() + 5, "l'oeil reste ouvert bien trop longtemps");
+            if (pose[0] < 0) {
+                if (arretePresDuSol(boss, marque.y)) {
+                    pose[0] = t;
+                    place[0] = boss.position();
+                    aPoseHauteur(aide, boss, marque.y);
+                    double loin = Math.hypot(boss.getX() - marque.x, boss.getZ() - marque.z);
+                    aide.assertTrue(loin < 1.0, "ecrase a " + loin + " blocs du point marque");
+                    joueur.setOnGround(true);
+                    coup(boss, joueur);
+                    aPerdu(aide, boss, vie, 6, "un coup porte du sol n'a pas compte");
+                    coup(boss, joueur);
+                    aPerdu(aide, boss, vie, 12, "le deuxieme coup n'a pas compte");
+                } else {
+                    aide.assertTrue(t - ouvert[0] < 20, "sonne mais toujours en l'air : " + (boss.getY() - marque.y));
+                }
+                return;
+            }
+            aide.assertTrue(boss.position().distanceTo(place[0]) < 0.4, "il a bouge de " + boss.position().distanceTo(place[0]) + " une fois sonne");
+        });
+    }
+
+    /** L'Aire a un bassin profond au milieu du combat : il s'ecrase a la surface, pas au fond ou l'on ne pourrait pas le frapper. */
     @GameTest(template = "vide", batch = "siege_eau", timeoutTicks = 100)
     public static void auDessusDuBassinIlSePoseSurLEau(GameTestHelper aide) {
         for (int x = -7; x <= 9; x++) {
@@ -248,11 +305,125 @@ public final class SeraphinGameTests {
         }
         Vec3 pieds = new Vec3(1.5, 31, 1.5);
         Seraphin boss = auCombat(aide, pieds.add(5, 9, 0), pieds);
-        boss.finirLePlongeon();
-        new SeraphinAttaques.Combat(boss).tick();           // le plongeon fini : il choisit ou se poser
-        double hauteur = boss.atterrissage().y - aide.absoluteVec(pieds).y;
+        double hauteur = SeraphinAttaques.auSol(boss, aide.absoluteVec(pieds)).y - aide.absoluteVec(pieds).y;
         aide.assertTrue(hauteur > 0.5 && hauteur < 1.1, "il se poserait a " + hauteur + " bloc de la surface");
         boss.discard();
+        aide.succeed();
+    }
+
+    /** Un Seraphin de la Tour tres haut (rien sur ses lignes de tir), sa cible a `loin` blocs, et seul son combat qu'on avance a la main. */
+    private static Seraphin sansDeplacements(GameTestHelper aide, boolean tour, double loin) {
+        Seraphin boss = invoque(aide, tour);
+        boss.moveTo(boss.getX(), boss.getY() + 40, boss.getZ());
+        Player joueur = aide.makeMockPlayer(GameType.SURVIVAL);
+        joueur.setPos(boss.getX(), boss.getY(), boss.getZ() + loin);
+        aide.getLevel().addFreshEntity(joueur);
+        boss.setTarget(joueur);
+        return boss;
+    }
+
+    private static int oterLesPlumes(GameTestHelper aide, Seraphin boss) {
+        var plumes = aide.getLevel().getEntitiesOfClass(Plume.class, boss.getBoundingBox().inflate(8));
+        plumes.forEach(Plume::discard);
+        return plumes.size();
+    }
+
+    /** Ticks entre une volee de plumes et l'attaque suivante. */
+    private static int pauseApresUneVolee(GameTestHelper aide, boolean tour) {
+        Seraphin boss = sansDeplacements(aide, tour, 12);
+        SeraphinAttaques.Combat combat = new SeraphinAttaques.Combat(boss);
+        int volee = -1, pause = -1;
+        for (int t = 1; t <= 3000 && pause < 0; t++) {
+            boolean ouvert = boss.oeilOuvert();
+            combat.tick();
+            boss.annulerPlongeon();
+            boolean plumes = oterLesPlumes(aide, boss) > 0;
+            boolean charge = !ouvert && boss.oeilOuvert();
+            if (volee >= 0 && (plumes || charge)) {
+                pause = t - volee;
+            } else if (plumes) {
+                volee = t;
+            }
+        }
+        boss.getTarget().discard();
+        boss.discard();
+        return pause;
+    }
+
+    @GameTest(template = "vide")
+    public static void dansLaTourSesAttaquesSEnchainentDeuxFoisPlusVite(GameTestHelper aide) {
+        int tour = pauseApresUneVolee(aide, true), ailleurs = pauseApresUneVolee(aide, false);
+        aide.assertTrue(tour >= 45 && tour <= 48, "dans la Tour, " + tour + " ticks entre deux attaques");
+        aide.assertTrue(ailleurs >= 90, "ailleurs il doit rester comme avant : " + ailleurs);
+        aide.succeed();
+    }
+
+    @GameTest(template = "vide")
+    public static void dansLaTourSonRayonNeLeFaitPlusDescendre(GameTestHelper aide) {
+        Seraphin boss = sansDeplacements(aide, true, 12);
+        SeraphinAttaques.Combat combat = new SeraphinAttaques.Combat(boss);
+        for (int t = 0; t < 3000 && !boss.oeilOuvert(); t++) {
+            combat.tick();
+            boss.annulerPlongeon();
+        }
+        aide.assertTrue(boss.oeilOuvert(), "aucun rayon");
+        for (int i = 0; i < Reglages.RAYON_CHARGE.get(); i++) {
+            combat.tick();
+        }
+        aide.assertTrue(!boss.oeilOuvert() && boss.atterrissage() == null, "apres son rayon il offre encore une fenetre");
+        oterLesPlumes(aide, boss);
+        boss.getTarget().discard();
+        boss.discard();
+        aide.succeed();
+    }
+
+    /** C'est le defaut vu en jeu : un rayon parti pendant le plongeon l'interrompait et doublait les fenetres. */
+    @GameTest(template = "vide")
+    public static void pendantSonPlongeonIlNeFaitRienDAutre(GameTestHelper aide) {
+        Seraphin boss = sansDeplacements(aide, true, 3);
+        Player joueur = (Player) boss.getTarget();
+        SeraphinAttaques.Combat combat = new SeraphinAttaques.Combat(boss);
+        boss.demanderPlongeon();
+        for (int t = 1; t <= 200; t++) {
+            combat.tick();
+            aide.assertTrue(!boss.oeilOuvert() && !boss.ailesLevees() && oterLesPlumes(aide, boss) == 0, "une attaque pendant le plongeon, au tick " + t);
+        }
+        aide.assertTrue(joueur.getHealth() == joueur.getMaxHealth(), "le joueur est blesse pendant le plongeon");
+        joueur.discard();
+        boss.discard();
+        aide.succeed();
+    }
+
+    private static boolean plongeEn(GameTestHelper aide, double loinDuCentre, int ticks) {
+        Seraphin boss = sansDeplacements(aide, true, loinDuCentre);
+        Player joueur = (Player) boss.getTarget();
+        ListTag arene = new ListTag();
+        for (double v : new double[] {boss.getX(), boss.getZ(), 13, boss.getY() + 17}) {
+            arene.add(DoubleTag.valueOf(v));
+        }
+        CompoundTag donnees = new CompoundTag();
+        boss.saveWithoutId(donnees);
+        donnees.put("Arene", arene);
+        boss.load(donnees);
+        boss.setTarget(joueur);
+        SeraphinAttaques.Combat combat = new SeraphinAttaques.Combat(boss);
+        boolean plonge = false;
+        for (int t = 1; t <= ticks && !plonge; t++) {
+            combat.tick();
+            plonge = boss.enPlongeon();
+            oterLesPlumes(aide, boss);
+        }
+        joueur.discard();
+        boss.discard();
+        return plonge;
+    }
+
+    /** Son cercle de 3 blocs doit pouvoir couvrir la cible depuis l'arene : sinon rester au bord offrirait une fenetre sans bouger. */
+    @GameTest(template = "vide")
+    public static void ilPlongeToutSeulSaufSurQuiEstHorsDAtteinte(GameTestHelper aide) {
+        aide.assertTrue(plongeEn(aide, 12, 200), "aucun plongeon en 10 s");
+        aide.assertTrue(plongeEn(aide, 15, 200), "aucun plongeon sur un joueur que le cercle couvre encore");
+        aide.assertTrue(!plongeEn(aide, 17, 600), "il plonge sur un joueur que son cercle ne peut pas atteindre");
         aide.succeed();
     }
 
@@ -262,71 +433,6 @@ public final class SeraphinGameTests {
                 aide.setBlock(new BlockPos(x, 30, z), Blocks.STONE);
             }
         }
-    }
-
-    /**
-     * Rien n'est force : il charge, tire, puis se pose pres du joueur et n'en bouge plus tant que l'oeil est ouvert, meme quand le
-     * joueur vient contre lui ; les coups portes du sol comptent. Sur un dallage en l'air, a l'ecart des barrieres de la structure d'essai.
-     */
-    @GameTest(template = "vide", batch = "siege_vol", timeoutTicks = 3000)
-    public static void auSiegeApresSonRayonIlSePoseEtNeBougePlus(GameTestHelper aide) {
-        dallage(aide);
-        Vec3 pieds = new Vec3(1.5, 31, 1.5);
-        Seraphin boss = auCombat(aide, pieds.add(9, 9, 0), pieds);
-        Player joueur = (Player) boss.getTarget();
-        double sol = aide.absoluteVec(pieds).y;
-        float vie = boss.getHealth();
-        long[] ouvert = {-1};                       // instant ou l'oeil s'est ouvert
-        long[] pose = {-1};                         // instant ou il a touche le sol
-        Vec3[] place = {null};
-        boolean[] fini = {false};
-        aide.onEachTick(() -> {
-            if (fini[0]) {
-                return;
-            }
-            joueur.setHealth(joueur.getMaxHealth());      // ses plongeons d'attaque ne doivent pas finir l'essai
-            long t = aide.getTick();
-            if (!boss.oeilOuvert()) {
-                if (ouvert[0] >= 0) {
-                    aide.assertTrue(pose[0] >= 0, "l'oeil s'est referme sans qu'il se soit pose");
-                    LOG.info("[essai] au sol {} ticks", t - pose[0]);
-                    aide.assertTrue(t - pose[0] >= 80, "il n'est reste que " + (t - pose[0]) + " ticks au sol");
-                    coup(boss, joueur);
-                    aPerdu(aide, boss, vie, 12, "un coup apres la fermeture de l'oeil a compte");
-                    fini[0] = true;
-                    boss.discard();
-                    aide.succeed();
-                }
-                return;
-            }
-            if (ouvert[0] < 0) {
-                ouvert[0] = t;
-            }
-            if (pose[0] < 0) {
-                if (arretePresDuSol(boss, sol)) {
-                    pose[0] = t;
-                    place[0] = boss.position();
-                    aPoseHauteur(aide, boss, sol);
-                    double loin = Math.hypot(boss.getX() - joueur.getX(), boss.getZ() - joueur.getZ());
-                    LOG.info("[essai] pose {} ticks apres l'ouverture de l'oeil, a {} blocs du joueur", t - ouvert[0], loin);
-                    aide.assertTrue(loin > 3 && loin < 6, "pose a " + loin + " blocs du joueur");
-                } else {
-                    aide.assertTrue(t - ouvert[0] < 90, "toujours en l'air " + (t - ouvert[0]) + " ticks apres l'ouverture de l'oeil : " + (boss.getY() - sol));
-                }
-                return;
-            }
-            aide.assertTrue(boss.position().distanceTo(place[0]) < 0.4, "il a bouge de " + boss.position().distanceTo(place[0]) + " une fois pose");
-            if (t == pose[0] + 20) {
-                joueur.setPos(place[0].x + 2.0, sol, place[0].z);        // le joueur vient contre lui
-            } else if (t == pose[0] + 30) {
-                joueur.setOnGround(true);
-                coup(boss, joueur);
-                aPerdu(aide, boss, vie, 6, "un coup porte du sol n'a pas compte");
-            } else if (t == pose[0] + 45) {
-                coup(boss, joueur);
-                aPerdu(aide, boss, vie, 12, "le deuxieme coup n'a pas compte");
-            }
-        });
     }
 
     /** Les mats de la Couronne sont en diagonale de la perche, a 11 et 11 : il part au-dela de l'un d'eux, pile sur la diagonale. */
