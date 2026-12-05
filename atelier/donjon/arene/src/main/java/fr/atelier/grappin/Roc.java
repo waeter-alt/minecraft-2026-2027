@@ -1,7 +1,7 @@
 // [claude-build] Le Roc des Souffles : boss final de la Tour des Souffles (donjon n°3), un grand oiseau de 18 blocs d'envergure qui vole
 // sans gravite dans l'arene de la Couronne et se pose sur ses mats pour reprendre son souffle. Ici : attributs, etat synchronise (que le
-// modele anime), donnees posees par la Couronne (arene, mats), pieces de collision des ailes, degats, barre de boss. Ses chiffres sont
-// dans RocLogique. Tout ce qui fait des degats le blesse en entier (Luca, 5/12), sauf le decor.
+// modele anime), donnees posees par la Couronne (arene, mats), pieces de collision des ailes, degats, barre de boss, laisse. Son
+// comportement est dans RocChasse, ses chiffres dans RocLogique. Tout ce qui fait des degats le blesse en entier (Luca, 5/12), sauf le decor.
 package fr.atelier.grappin;
 
 import net.minecraft.core.registries.Registries;
@@ -28,6 +28,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -41,6 +42,8 @@ public class Roc extends Monster {
     private static final ResourceLocation TAG_MORT = ResourceLocation.fromNamespaceAndPath(Grappin.MODID, "roc_mort");
 
     public static final byte VOL = 0, PIQUE = 1, RAFALE = 2, PERCHE = 3, BATTEMENT = 4;
+    /** L'etiquette des joueurs en cinematique : il ne les vise pas (son arrivee, au datapack de la Tour). */
+    static final String CINE = "cine";
     private static final EntityDataAccessor<Byte> ETAT = SynchedEntityData.defineId(Roc.class, EntityDataSerializers.BYTE);
 
     // Client : en VOL il bat des ailes trois fois, puis plane un cycle de PLANE. Le battement reprend a 0,3 s de son cycle, la ou sa pose
@@ -55,6 +58,7 @@ public class Roc extends Monster {
     private double[] arene;                           // {x du centre, z du centre, rayon, plafond} ; null = pas de limite
     private double[][] mats = new double[0][];        // les ancrages des mats de la Couronne {x, y, z} ; vide si absents
     private int coupsAuPerchoir;                      // coups recus depuis qu'il s'est pose (pas sauvegarde)
+    private Player dernierFrappeur;                   // le dernier joueur qui l'a frappe au perchoir : il le projette en s'envolant
 
     private final ServerBossEvent barre = new ServerBossEvent(Component.translatable("entity.donjon.roc"),
             BossEvent.BossBarColor.BLUE, BossEvent.BossBarOverlay.NOTCHED_10);
@@ -66,6 +70,9 @@ public class Roc extends Monster {
         }
         this.setId(ENTITY_COUNTER.getAndAdd(pieces.length + 1) + 1);       // reserve les identifiants des pieces (comme le dragon de l'Ender)
         this.setNoGravity(true);
+        // Sans collisions : perche a 1,5 bloc de l'axe d'un mat, sa boite de 4 blocs chevauche le poteau, et son vol coupe les hunes.
+        // Ses hauteurs de vol le gardent au-dessus du dallage ; il ne pousse personne et rien ne le pousse.
+        this.noPhysics = true;
         this.setPersistenceRequired();
         this.xpReward = 0;
         this.placerPieces(false);
@@ -77,6 +84,19 @@ public class Roc extends Monster {
                 .add(Attributes.KNOCKBACK_RESISTANCE, 1.0)
                 .add(Attributes.FLYING_SPEED, 0.7)
                 .add(Attributes.FOLLOW_RANGE, 64.0);
+    }
+
+    private RocChasse chasse;                         // cree par registerGoals, que le constructeur de Mob appelle avant ceux de Roc
+
+    @Override
+    protected void registerGoals() {
+        this.chasse = new RocChasse(this);
+        this.goalSelector.addGoal(1, chasse);
+        this.targetSelector.addGoal(1, new RocChasse.Cible(this, chasse));
+    }
+
+    RocChasse chasse() {
+        return chasse;
     }
 
     @Override
@@ -229,8 +249,11 @@ public class Roc extends Monster {
             return false;                              // un mat, le plafond ou une chute ne l'usent pas tout seuls
         }
         boolean blesse = super.hurt(source, montant);
-        if (blesse && etat() == PERCHE) {
+        if (blesse && (etat() == PERCHE || etat() == BATTEMENT)) {      // il bat des ailes sans quitter son mat : le coup compte aussi
             coupsAuPerchoir++;
+            if (source.getEntity() instanceof Player joueur) {
+                dernierFrappeur = joueur;
+            }
         }
         return blesse;
     }
@@ -241,6 +264,11 @@ public class Roc extends Monster {
 
     public void remettreCoupsAuPerchoir() {
         coupsAuPerchoir = 0;
+        dernierFrappeur = null;
+    }
+
+    Player dernierFrappeur() {
+        return dernierFrappeur;
     }
 
     @Override
@@ -262,10 +290,14 @@ public class Roc extends Monster {
 
     // ------------------------------------------------------------------ un boss : persistant, combat a toutes les difficultes
 
-    /** Dans les mondes de donjon (Paisible) un monstre n'attaque normalement pas les joueurs : le boss, lui, combat a toutes les difficultes. */
+    /**
+     * Dans les mondes de donjon (Paisible) un monstre n'attaque normalement pas les joueurs : le boss, lui, combat a toutes les difficultes.
+     * Il laisse les joueurs en creatif, en spectateur et ceux d'une cinematique (etiquette cine), meme sans l'invulnerabilite du creatif.
+     */
     @Override
     public boolean canAttack(LivingEntity cible) {
-        return cible.canBeSeenAsEnemy();
+        return cible.canBeSeenAsEnemy()
+                && !(cible instanceof Player joueur && (joueur.isCreative() || joueur.isSpectator() || joueur.getTags().contains(CINE)));
     }
 
     /** Un monstre invoque par /summon perd son drapeau « persistant » (Mob le relit depuis ses donnees) : sans cela il disparait tout seul. */
@@ -293,7 +325,21 @@ public class Roc extends Monster {
     @Override
     protected void customServerAiStep() {
         super.customServerAiStep();
+        if (arene != null) {                                 // apres les deplacements choisis par ses goals, avant qu'il bouge
+            resterDansLArene();
+        }
         this.barre.setProgress(this.getHealth() / this.getMaxHealth());
+    }
+
+    /** Sa laisse (comme le Seraphin) : ramene son prochain pas dans l'arene ; deja dehors (une explosion), il revient a sa vitesse de vol. */
+    private void resterDansLArene() {
+        Vec3 ici = position(), suivant = ici.add(getDeltaMovement());
+        double[] b = SeraphinLogique.dansLArene(suivant.x, suivant.y, suivant.z, arene[0], arene[1], arene[2], arene[3]);
+        if (b[0] != suivant.x || b[1] != suivant.y || b[2] != suivant.z) {
+            Vec3 v = new Vec3(b[0] - ici.x, b[1] - ici.y, b[2] - ici.z);
+            double max = getAttributeValue(Attributes.FLYING_SPEED) * 1.3;
+            setDeltaMovement(v.length() > max ? v.normalize().scale(max) : v);
+        }
     }
 
     @Override

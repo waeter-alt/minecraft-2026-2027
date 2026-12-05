@@ -1,5 +1,6 @@
 // [claude-build] Essais dans le jeu (./gradlew runGameTestServer) du Roc des Souffles, boss final de la Tour : ce que /summon et la
-// sauvegarde relisent, ce qui le blesse (partout, ailes comprises) et ce qui ne l'use pas, ses pieces, sa barre et sa plume.
+// sauvegarde relisent, ce qui le blesse (partout, ailes comprises) et ce qui ne l'use pas, ses pieces, sa barre et sa plume ; puis sa
+// chasse dans une Couronne reduite (pique, rafale, souffle sur les mats, choix de cible).
 package fr.atelier.grappin;
 
 import java.util.ArrayList;
@@ -7,6 +8,9 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+
+import com.mojang.logging.LogUtils;
+import org.slf4j.Logger;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
@@ -18,10 +22,14 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Arrow;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
@@ -31,6 +39,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @GameTestHolder(Grappin.MODID)
 @PrefixGameTestTemplate(false)
 public final class RocGameTests {
+    private static final Logger LOG = LogUtils.getLogger();
     private static final double RAYON = 22.4, PLAFOND = 16;
 
     private RocGameTests() {
@@ -62,10 +71,11 @@ public final class RocGameTests {
         return liste;
     }
 
+    /** Sans joueur, rien ne tourne hors des morceaux forces : ±2 couvre la Couronne reduite (31 blocs de large) ou que tombe l'essai. */
     private static void forcerLesMorceaux(GameTestHelper aide) {
         ChunkPos c = new ChunkPos(aide.absolutePos(BlockPos.ZERO));
-        for (int dx = -1; dx <= 1; dx++) {
-            for (int dz = -1; dz <= 1; dz++) {
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
                 aide.getLevel().setChunkForced(c.x + dx, c.z + dz, true);
             }
         }
@@ -249,5 +259,443 @@ public final class RocGameTests {
         aide.assertTrue(cause != null && cause.is(Roc.DEGATS), "cause : " + (cause == null ? "aucune" : cause.getMsgId()));
         roc.discard();
         aide.succeed();
+    }
+
+    // ------------------------------------------------------------------ la chasse, dans une Couronne reduite
+    //
+    // Chaque essai a son propre lot : des essais d'un meme lot tournent cote a cote, et un Roc en chasse prendrait le joueur factice du
+    // voisin. Les joueurs factices sont ajoutes au monde avant le Roc : ils bougent avant lui a chaque tick, et onEachTick lit donc la
+    // poussee qu'il vient de leur donner, avant tout frottement.
+
+    // Le dallage, 100 blocs au-dessus de l'essai : les essais voisins sont a 8 blocs, et un essai rate laisse son decor (hors du gabarit,
+    // rien ne l'efface). Plus bas, il arretait le Seraphin des essais suivants.
+    private static final int DALLE = 100;
+    private static final int DEMI = 15;                          // 31 x 31 blocs
+    private static final int ECART_MATS = 8;                     // la Couronne les a a ±11
+    private static final int ANCRAGE = DALLE + 13, HUNE = ANCRAGE - 3;     // comme souffles_couronne.py : Y_ANCRE = Y1 + 13, hune 3 dessous
+    private static final int[][] COINS = {{1, 1}, {-1, 1}, {-1, -1}, {1, -1}};
+
+    /** Le decor d'un essai de chasse, et ce qu'il y a pose. */
+    private static final class Decor {
+        final GameTestHelper aide;
+        final Vec3 centre;                                       // au milieu du dallage, a ras
+        final double[][] mats = new double[4][];                 // les ancrages {x, y, z}, comme les donne la Couronne
+        final List<Entity> poses = new ArrayList<>();
+
+        Decor(GameTestHelper aide) {
+            this.aide = aide;
+            forcerLesMorceaux(aide);
+            for (Entity reste : aide.getLevel().getEntitiesOfClass(Entity.class, zone(), e -> e instanceof Roc || e instanceof Player && !(e instanceof ServerPlayer))) {
+                reste.discard();                                 // un essai rate plus tot a pu laisser un Roc en chasse, et ses joueurs factices
+            }
+            poser(Blocks.STONE, Blocks.QUARTZ_PILLAR, Blocks.SPRUCE_PLANKS);
+            for (int i = 0; i < 4; i++) {
+                Vec3 a = aide.absoluteVec(new Vec3(COINS[i][0] * ECART_MATS + 0.5, ANCRAGE, COINS[i][1] * ECART_MATS + 0.5));
+                mats[i] = new double[] {a.x, a.y, a.z};
+            }
+            centre = aide.absoluteVec(new Vec3(0.5, DALLE + 1, 0.5));
+        }
+
+        private AABB zone() {
+            return new AABB(aide.absolutePos(new BlockPos(0, DALLE, 0))).inflate(48);
+        }
+
+        private void poser(Block dallage, Block mat, Block hune) {
+            for (int x = -DEMI; x <= DEMI; x++) {
+                for (int z = -DEMI; z <= DEMI; z++) {
+                    aide.setBlock(x, DALLE, z, dallage);
+                }
+            }
+            for (int[] coin : COINS) {
+                int mx = coin[0] * ECART_MATS, mz = coin[1] * ECART_MATS;
+                for (int dx = -2; dx <= 2; dx++) {
+                    for (int dz = -2; dz <= 2; dz++) {
+                        aide.setBlock(mx + dx, HUNE, mz + dz, hune);
+                    }
+                }
+                for (int y = DALLE + 1; y <= ANCRAGE; y++) {
+                    aide.setBlock(mx, y, mz, mat);
+                }
+            }
+        }
+
+        Vec3 au(double dx, double dz) {
+            return centre.add(dx, 0, dz);
+        }
+
+        /** Un point du dallage a l'oppose du mat : c'est le mat le plus loin de lui. */
+        Vec3 oppose(int mat) {
+            return new Vec3(centre.x - (mats[mat][0] - centre.x) / 2, centre.y, centre.z - (mats[mat][2] - centre.z) / 2);
+        }
+
+        /** `robuste` : 1000 PV, pour encaisser toutes ses attaques pendant un long essai. */
+        Player joueur(GameType mode, Vec3 pieds, boolean robuste) {
+            Player j = aide.makeMockPlayer(mode);
+            j.setPos(pieds.x, pieds.y, pieds.z);
+            if (robuste) {
+                j.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);
+                j.setHealth(1000);
+            }
+            aide.getLevel().addFreshEntity(j);
+            poses.add(j);
+            return j;
+        }
+
+        /** Le Roc avec son comportement, comme le pose la Couronne : son arene (le dallage) et les quatre mats. */
+        Roc roc(Vec3 ou) {
+            Roc roc = aide.spawn(Grappin.ROC.get(), 1, 2, 1);
+            roc.moveTo(ou.x, ou.y, ou.z);
+            CompoundTag donnees = new CompoundTag();
+            roc.saveWithoutId(donnees);
+            donnees.remove("NoGravity");
+            donnees.put("Arene", doubles(centre.x, centre.z, DEMI, centre.y + 34));
+            double[] plats = new double[12];
+            for (int i = 0; i < 4; i++) {
+                System.arraycopy(mats[i], 0, plats, i * 3, 3);
+            }
+            donnees.put("Mats", doubles(plats));
+            roc.load(donnees);
+            poses.add(roc);
+            return roc;
+        }
+
+        void finir() {
+            poses.forEach(Entity::discard);
+            aide.getLevel().getEntitiesOfClass(PlumeRoc.class, zone()).forEach(Entity::discard);
+            poser(Blocks.AIR, Blocks.AIR, Blocks.AIR);
+            aide.succeed();
+        }
+    }
+
+    private static void epingler(Player j, Vec3 pieds) {
+        j.setPos(pieds.x, pieds.y, pieds.z);
+        j.setDeltaMovement(Vec3.ZERO);
+        j.fallDistance = 0;
+    }
+
+    private static double horizontal(Vec3 a, Vec3 b) {
+        return Math.hypot(a.x - b.x, a.z - b.z);
+    }
+
+    /** Un joueur au sol, rien d'impose : en 60 s au plus il va reprendre son souffle, pose sur le perchoir du mat le plus loin du joueur. */
+    @GameTest(template = "vide", batch = "roc_cycle", timeoutTicks = 1300)
+    public static void unCycleDeChasseFinitParUnSouffle(GameTestHelper aide) {
+        Decor d = new Decor(aide);
+        Vec3 pieds = d.au(3, 2);
+        Player joueur = d.joueur(GameType.SURVIVAL, pieds, true);
+        Roc roc = d.roc(d.centre.add(10, 11, 0));
+        int loin = RocLogique.matLePlusLoin(d.mats, pieds.x, pieds.z);
+        long debut = aide.getTick();
+        boolean[] fini = {false};
+        aide.onEachTick(() -> {
+            if (fini[0]) {
+                return;
+            }
+            epingler(joueur, pieds);
+            if (roc.etat() == Roc.PERCHE) {
+                fini[0] = true;
+                double[] p = RocLogique.perchoir(d.mats[loin], pieds.x, pieds.z);
+                double ecart = roc.position().distanceTo(new Vec3(p[0], p[1], p[2]));
+                LOG.info("[essai] Roc : premier souffle au tick {}, a {} bloc du perchoir attendu", aide.getTick() - debut, ecart);
+                aide.assertTrue(aide.getTick() - debut <= 1200, "il ne s'est pose qu'au bout de " + (aide.getTick() - debut) + " ticks");
+                aide.assertTrue(ecart < 0.5, "pose a " + ecart + " bloc du perchoir du mat le plus loin du joueur (n°" + loin + ")");
+                d.finir();
+            }
+        });
+    }
+
+    /** Pour chacun des quatre mats : perche, son corps est a portee d'epee (3 blocs) de l'oeil d'un joueur que le grappin pose sur la hune. */
+    @GameTest(template = "vide", batch = "roc_hune", timeoutTicks = 1200)
+    public static void percheSonCorpsEstAPorteeDepuisLaHune(GameTestHelper aide) {
+        Decor d = new Decor(aide);
+        int[] mat = {0};
+        Vec3[] pieds = {d.oppose(0)};
+        Player joueur = d.joueur(GameType.SURVIVAL, pieds[0], true);
+        Roc roc = d.roc(d.centre.add(0, 11, 0));
+        roc.setTarget(joueur);
+        roc.chasse().souffleSur(0);
+        boolean[] fini = {false};
+        aide.onEachTick(() -> {
+            if (fini[0]) {
+                return;
+            }
+            epingler(joueur, pieds[0]);
+            if (roc.etat() != Roc.PERCHE) {
+                return;
+            }
+            double[] a = RocLogique.arrivee(d.mats[mat[0]], pieds[0].x, pieds[0].z);
+            Vec3 oeil = new Vec3(a[0], a[1] + joueur.getEyeHeight(), a[2]);
+            double portee = Math.sqrt(roc.getBoundingBox().distanceToSqr(oeil));
+            LOG.info("[essai] Roc perche sur le mat n°{} : son corps a {} bloc de l'oeil du joueur sur la hune", mat[0], portee);
+            aide.assertTrue(portee <= 3, "mat n°" + mat[0] + " : son corps est a " + portee + " bloc de l'oeil du joueur pose sur la hune");
+            if (++mat[0] == 4) {
+                fini[0] = true;
+                d.finir();
+                return;
+            }
+            pieds[0] = d.oppose(mat[0]);
+            epingler(joueur, pieds[0]);
+            roc.chasse().souffleSur(mat[0]);
+        });
+    }
+
+    /** Trois coups au perchoir : il s'envole dans les 10 ticks et projette le frappeur loin de l'axe du mat (il retombe de la hune). */
+    @GameTest(template = "vide", batch = "roc_coups", timeoutTicks = 600)
+    public static void troisCoupsAuPerchoirLeFontPartir(GameTestHelper aide) {
+        Decor d = new Decor(aide);
+        Vec3 attente = d.au(2, -5);
+        Player frappeur = d.joueur(GameType.SURVIVAL, attente, true);
+        Vec3 pieds = d.oppose(0);
+        Player cible = d.joueur(GameType.SURVIVAL, pieds, true);
+        Roc roc = d.roc(d.centre.add(0, 11, 0));
+        roc.setTarget(cible);
+        roc.chasse().souffleSur(0);
+        double[] axe = d.mats[0];
+        long[] pose = {-1};
+        boolean[] fini = {false};
+        aide.onEachTick(() -> {
+            if (fini[0]) {
+                return;
+            }
+            epingler(cible, pieds);
+            if (pose[0] < 0) {
+                epingler(frappeur, attente);
+                if (roc.etat() != Roc.PERCHE) {
+                    return;
+                }
+                Vec3 versAxe = new Vec3(axe[0] - roc.getX(), 0, axe[2] - roc.getZ()).normalize();     // le grappin pose de l'autre cote
+                epingler(frappeur, new Vec3(axe[0] + versAxe.x * 1.2, axe[1] - 2, axe[2] + versAxe.z * 1.2));
+                pose[0] = aide.getTick();
+            }
+            long t = aide.getTick() - pose[0];
+            if (t <= 2) {
+                aide.assertTrue(roc.etat() == Roc.PERCHE, "il n'est plus perche au coup n°" + (t + 1));
+                roc.invulnerableTime = 0;
+                roc.hurt(roc.damageSources().playerAttack(frappeur), 5);
+                return;
+            }
+            if (roc.etat() == Roc.PERCHE) {
+                aide.assertTrue(t <= 12, "toujours perche " + (t - 2) + " ticks apres le troisieme coup");
+                return;
+            }
+            fini[0] = true;
+            Vec3 dehors = new Vec3(frappeur.getX() - axe[0], 0, frappeur.getZ() - axe[2]).normalize();
+            Vec3 v = frappeur.getDeltaMovement();
+            double versDehors = v.x * dehors.x + v.z * dehors.z;
+            LOG.info("[essai] Roc : envole {} ticks apres le 3e coup, frappeur projete a {} bloc/tick", t - 2, versDehors);
+            aide.assertTrue(versDehors > 1, "le frappeur part a " + versDehors + " bloc/tick loin du mat (plus de 1 attendu)");
+            d.finir();
+        });
+    }
+
+    /** L'ombre se fige sous sa cible, qui en sort : elle ne perd rien. Son voisin, reste dans le cercle, perd 12 (sans armure). */
+    @GameTest(template = "vide", batch = "roc_pique", timeoutTicks = 300)
+    public static void lePiqueSEsquiveApresLeGel(GameTestHelper aide) {
+        Decor d = new Decor(aide);
+        Player vise = d.joueur(GameType.SURVIVAL, d.au(0, -2), false);
+        Player voisin = d.joueur(GameType.SURVIVAL, d.au(1, -2), false);
+        Roc roc = d.roc(d.centre.add(6, 11, 6));
+        roc.setTarget(vise);
+        roc.chasse().commencer(RocLogique.Attaque.PIQUE);
+        boolean[] gele = {false}, fini = {false};
+        long[] gelAu = {-1};
+        aide.onEachTick(() -> {
+            if (fini[0]) {
+                return;
+            }
+            if (!gele[0]) {
+                if (roc.etat() == Roc.PIQUE) {                 // il fond : l'ombre est figee, on sort du cercle
+                    gele[0] = true;
+                    gelAu[0] = aide.getTick();
+                    epingler(vise, d.au(0, -9));
+                }
+                return;
+            }
+            if (roc.etat() == Roc.PIQUE) {
+                return;
+            }
+            fini[0] = true;                                    // l'impact
+            LOG.info("[essai] Roc : pique, impact {} ticks apres le gel", aide.getTick() - gelAu[0]);
+            float perduVise = vise.getMaxHealth() - vise.getHealth(), perduVoisin = voisin.getMaxHealth() - voisin.getHealth();
+            aide.assertTrue(perduVise == 0, "sorti du cercle apres le gel, il perd quand meme " + perduVise);
+            aide.assertTrue(Math.abs(perduVoisin - Reglages.ROC_PIQUE_DEGATS.get()) < 0.01, "reste dans le cercle, il perd " + perduVoisin
+                    + " au lieu de " + Reglages.ROC_PIQUE_DEGATS.get());
+            d.finir();
+        });
+    }
+
+    /** La rafale : au moment ou elle souffle, le joueur part a 1,2 bloc/tick au moins, loin du Roc, et finit 6 a 8 blocs plus loin (± 2). */
+    @GameTest(template = "vide", batch = "roc_rafale", timeoutTicks = 300)
+    public static void laRafalePousseLoinDuRoc(GameTestHelper aide) {
+        Decor d = new Decor(aide);
+        Player joueur = d.joueur(GameType.SURVIVAL, d.au(0, 0), false);
+        Roc roc = d.roc(d.centre.add(8, 7, 0));
+        roc.setTarget(joueur);
+        roc.chasse().commencer(RocLogique.Attaque.RAFALE);
+        boolean[] leve = {false}, fini = {false};
+        Vec3[] depart = {null};
+        long[] quand = {-1};
+        aide.onEachTick(() -> {
+            if (fini[0]) {
+                return;
+            }
+            if (depart[0] == null) {
+                if (roc.etat() == Roc.RAFALE) {
+                    leve[0] = true;
+                } else if (leve[0]) {                          // elle vient de souffler
+                    Vec3 loin = new Vec3(joueur.getX() - roc.getX(), 0, joueur.getZ() - roc.getZ()).normalize();
+                    Vec3 v = joueur.getDeltaMovement();
+                    double versLoin = v.x * loin.x + v.z * loin.z;
+                    LOG.info("[essai] Roc : la rafale pousse a {} bloc/tick", versLoin);
+                    aide.assertTrue(versLoin >= 1.2, "la rafale le pousse a " + versLoin + " bloc/tick loin du Roc (1,2 au moins)");
+                    float perdu = joueur.getMaxHealth() - joueur.getHealth();
+                    aide.assertTrue(Math.abs(perdu - Reglages.ROC_RAFALE_DEGATS.get()) < 0.01, "la rafale fait " + perdu + " de degats");
+                    depart[0] = joueur.position();
+                    quand[0] = aide.getTick();
+                }
+                return;
+            }
+            if (aide.getTick() - quand[0] >= 40) {
+                fini[0] = true;
+                double parcouru = horizontal(joueur.position(), depart[0]);
+                LOG.info("[essai] Roc : la rafale a pousse le joueur de {} blocs", parcouru);
+                aide.assertTrue(parcouru >= 6 && parcouru <= 10, "la rafale l'a pousse de " + parcouru + " blocs (6 a 8 voulus)");
+                d.finir();
+            }
+        });
+    }
+
+    /** En creatif, en spectateur ou en cinematique (etiquette cine), personne n'est vise pendant 10 s ; un joueur en survie l'est aussitot. */
+    @GameTest(template = "vide", batch = "roc_cine", timeoutTicks = 400)
+    public static void ilIgnoreCreatifSpectateurEtCine(GameTestHelper aide) {
+        Decor d = new Decor(aide);
+        Vec3 a = d.au(-2, 0), b = d.au(0, 2), c = d.au(2, 0), e = d.au(0, -3);
+        Player createur = d.joueur(GameType.CREATIVE, a, false);
+        Player spectateur = d.joueur(GameType.SPECTATOR, b, false);
+        Player cine = d.joueur(GameType.SURVIVAL, c, false);
+        cine.addTag("cine");
+        Roc roc = d.roc(d.centre.add(6, 11, 0));
+        long debut = aide.getTick();
+        Player[] survivant = {null};
+        boolean[] fini = {false};
+        aide.onEachTick(() -> {
+            if (fini[0]) {
+                return;
+            }
+            epingler(createur, a);
+            epingler(spectateur, b);
+            epingler(cine, c);
+            long t = aide.getTick() - debut;
+            if (survivant[0] == null) {
+                aide.assertTrue(roc.getTarget() == null, "au tick " + t + " il vise " + roc.getTarget());
+                if (t >= 200) {
+                    survivant[0] = d.joueur(GameType.SURVIVAL, e, false);
+                }
+                return;
+            }
+            epingler(survivant[0], e);
+            if (roc.getTarget() == survivant[0]) {
+                fini[0] = true;
+                d.finir();
+            } else {
+                aide.assertTrue(t <= 260, "le joueur en survie n'est toujours pas vise " + (t - 200) + " ticks apres son arrivee");
+            }
+        });
+    }
+
+    /**
+     * Repli 1 des points de vigilance : sa cible disparait pendant l'annonce du pique. Il ne fond pas dans le vide, et vise l'autre joueur
+     * en 40 ticks au plus.
+     */
+    @GameTest(template = "vide", batch = "roc_cible", timeoutTicks = 300)
+    public static void ilChangeDeCibleQuandLaSienneDisparait(GameTestHelper aide) {
+        Decor d = new Decor(aide);
+        Vec3 pa = d.au(-3, 0), pb = d.au(7, 5);
+        Player premier = d.joueur(GameType.SURVIVAL, pa, true);
+        Player autre = d.joueur(GameType.SURVIVAL, pb, true);
+        Roc roc = d.roc(d.centre.add(0, 11, -8));
+        roc.setTarget(premier);
+        roc.chasse().commencer(RocLogique.Attaque.PIQUE);
+        long debut = aide.getTick();
+        long[] retire = {-1};
+        boolean[] vu = {false}, fini = {false};
+        aide.onEachTick(() -> {
+            if (fini[0]) {
+                return;
+            }
+            epingler(autre, pb);
+            long t = aide.getTick() - debut;
+            if (retire[0] < 0) {
+                epingler(premier, pa);
+                if (t >= 5) {                                  // l'ombre le suit encore : elle suit sa cible pendant 20 ticks
+                    aide.assertTrue(roc.etat() != Roc.PIQUE, "il fond deja au tick " + t);
+                    premier.discard();
+                    retire[0] = t;
+                }
+                return;
+            }
+            long apres = t - retire[0];
+            aide.assertTrue(roc.etat() != Roc.PIQUE, "il fond dans le vide " + apres + " ticks apres le depart de sa cible");
+            vu[0] |= roc.getTarget() == autre;
+            if (apres >= 40) {
+                fini[0] = true;
+                aide.assertTrue(vu[0], "40 ticks apres, il vise " + roc.getTarget() + " et non l'autre joueur");
+                d.finir();
+            }
+        });
+    }
+
+    /**
+     * Repli 3 des points de vigilance : sa cible part pendant un souffle. Il le finit, reste perche sur un mat sans minuterie et sans se
+     * soigner, puis reprend la chasse des qu'un joueur arrive.
+     */
+    @GameTest(template = "vide", batch = "roc_attente", timeoutTicks = 800)
+    public static void sansCibleIlAttendPercheSansSeSoigner(GameTestHelper aide) {
+        Decor d = new Decor(aide);
+        Vec3 pieds = d.oppose(1), ailleurs = d.au(4, -4);
+        Player joueur = d.joueur(GameType.SURVIVAL, pieds, true);
+        Roc roc = d.roc(d.centre.add(0, 11, 0));
+        roc.setHealth(300);
+        roc.setTarget(joueur);
+        roc.chasse().souffleSur(1);
+        int duree = Reglages.ROC_SOUFFLE_DUREE.get();
+        long[] pose = {-1}, arrivee = {-1};
+        Player[] nouveau = {null};
+        boolean[] fini = {false};
+        aide.onEachTick(() -> {
+            if (fini[0]) {
+                return;
+            }
+            long t = aide.getTick();
+            if (pose[0] < 0) {
+                epingler(joueur, pieds);
+                if (roc.etat() == Roc.PERCHE) {
+                    pose[0] = t;
+                    joueur.discard();
+                }
+                return;
+            }
+            aide.assertTrue(roc.getHealth() == 300, "il a " + roc.getHealth() + " PV au lieu de 300");
+            if (nouveau[0] == null) {
+                if (t - pose[0] >= duree + 20) {
+                    aide.assertTrue(roc.etat() == Roc.PERCHE, "souffle fini sans personne : etat " + roc.etat() + " au lieu de PERCHE");
+                    double mat = Double.MAX_VALUE;
+                    for (double[] m : d.mats) {
+                        mat = Math.min(mat, Math.hypot(roc.getX() - m[0], roc.getZ() - m[2]));
+                    }
+                    aide.assertTrue(mat <= 2, "il attend a " + mat + " blocs du mat le plus proche");
+                    nouveau[0] = d.joueur(GameType.SURVIVAL, ailleurs, true);
+                    arrivee[0] = t;
+                }
+                return;
+            }
+            epingler(nouveau[0], ailleurs);
+            if (roc.etat() != Roc.PERCHE) {
+                fini[0] = true;
+                d.finir();
+            } else {
+                aide.assertTrue(t - arrivee[0] <= 100, "toujours perche " + (t - arrivee[0]) + " ticks apres l'arrivee d'un joueur");
+            }
+        });
     }
 }
