@@ -245,7 +245,7 @@ public final class CitizenScreen extends ParchmentScreen
         }
         else if (job == null || work == null)
         {
-            y = line(graphics, rx, y, rw, "Sans emploi", Palette.RED);
+            y = line(graphics, rx, y, rw, "Sans emploi", Palette.MUTED);
         }
         else
         {
