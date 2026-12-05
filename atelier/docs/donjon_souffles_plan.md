@@ -584,6 +584,32 @@ retirée (vent, bassin, phases) ; le sommet reste vide jusqu'au boss final.
   - Essayé sur le serveur local : ancienne place vide, coffre du Nid vide avant et pendant le combat, paravoile dedans à la victoire, vide
     après la remise à zéro. **Pas vu en jeu** : la prise par un joueur et la suite des objectifs.
 
+## Le Roc des Souffles, étape 1 (donjon 4.24.0, 5/12)
+
+Le boss final, choisi par Luca le 5/12 (allure A « trois pennes ») : dossier `souffles_roc_conception.md`, plan `souffles_roc_plan.md`.
+
+- **Le Roc** : entité en plusieurs pièces (modèle Blockbench `atelier/modeles/roc/roc.bbmodel`), 18 blocs d'envergure. Tout ce qui fait
+  des dégâts le blesse à 100 %. Il a 200 PV, écrits dans l'invocation, et une laisse de 22,4 blocs sous un plafond au sol + 16.
+- **La chasse (phase 1)** : il tourne, puis il pique (ombre qui suit puis se fige), lance une rafale (cône qui repousse) ou cinq plumes.
+  Toutes les quatre ou cinq attaques, il va se percher sur le mât le plus loin de sa cible : battements qui repoussent, une plume sur qui
+  reste au sol. Trois coups au perchoir le font partir, et il projette celui qui l'a frappé. Sans cible, il attend perché, sans se soigner.
+- **Les hunes** : une plateforme sous l'ancrage de chaque mât, où le grappin dépose le joueur pour frapper le Roc perché. *Écart* : rondes,
+  de 5 blocs de large, au lieu du carré de 5 × 5 du dossier : les coins carrés cachaient l'ancrage depuis le sol jusqu'à 13,5 blocs du mât
+  en diagonale.
+- **Le combat** : entrer sur la Couronne invoque le Roc et lance sa scène. Le Grand Saut ne s'ouvre plus qu'à sa mort (tag
+  `donjon:roc_mort`), avec six coffres (vides). La remise à zéro le retire, même en plein combat, sans que cela compte pour une victoire.
+  *Écart* : la caméra de la scène ne tourne pas (comme toutes celles de la Tour). Elle cadre à la fois le centre et le mât où il se pose.
+- **Jar** : `atelier/exports/donjon-4.24.0.jar`. La ligne de `mod/env/mods.txt` reste sur 4.23.1 jusqu'au mot de Luca.
+- **Essayé sur une copie de son monde** (serveur local, sans joueur) :
+  - pose identique au plan, 0 écart ;
+  - la Couronne atteinte invoque le Roc (200 PV, laisse, mâts), qui se pose au perchoir que la scène cadre ;
+  - sa mort donne la victoire, l'ouverture du bord et les six coffres ;
+  - la remise à zéro en plein combat repart de zéro ;
+  - journal sans erreur du donjon.
+- **Pas vu en jeu** : le rendu et les animations, les sons et les particules, la lisibilité des attaques, le grappin vers la hune, la
+  durée et la difficulté du combat.
+- **Plus tard** : l'étape 2 (il enlève un joueur au-dessus du vide) et l'étape 3 (la tempête), planifiées après l'essai de Luca.
+
 ## Pour l'agent qui construit
 
 `atelier/scripts/donjon_souffles.py` et `souffles_*.py`, `verif_souffles.py`, tests `atelier/tests/test_souffles.py`, sources
