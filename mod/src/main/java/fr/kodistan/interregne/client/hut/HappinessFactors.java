@@ -2,7 +2,6 @@ package fr.kodistan.interregne.client.hut;
 
 import com.minecolonies.api.colony.ICitizenDataView;
 import com.minecolonies.api.colony.IColonyView;
-import com.minecolonies.api.colony.buildings.views.IBuildingView;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.Nullable;
 
@@ -29,8 +28,6 @@ public final class HappinessFactors
 
     public static Reading read(final String id, final boolean good, final ICitizenDataView citizen, final IColonyView colony)
     {
-        final IBuildingView home = citizen.getHomeBuilding() == null ? null : colony.getBuilding(citizen.getHomeBuilding());
-        final int homeLevel = home == null ? 0 : home.getBuildingLevel();
         return switch (id)
         {
             case "security" -> good
@@ -38,18 +35,9 @@ public final class HappinessFactors
               : new Reading("Sécurité", "Aucun garde ne protège la colonie.", "Achetez des gardes à l'académie ou au champ de tir.");
             case "social" -> good
               ? new Reading("Ambiance", "Ses voisins vont bien.", null)
-              : new Reading("Ambiance", "Des voisins sont sans emploi, sans maison, malades ou affamés, et ça le touche.",
+              : new Reading("Ambiance", "Des voisins sont sans maison, malades ou affamés, et ça le touche.",
                 "Réglez les problèmes des autres citoyens.");
             case "health" -> new Reading("Santé", "Il est malade.", "Cliquez sur la pastille « Malade » de sa fiche.");
-            case "homelessness" -> good
-              ? new Reading("Logement", "Sa maison est spacieuse.", null)
-              : home == null
-                ? new Reading("Logement", "Il n'a pas de maison.", "Construisez ou agrandissez une maison.")
-                : new Reading("Logement", "Sa maison (niveau " + homeLevel + ") est trop modeste : il est content à partir du niveau 3.",
-                  "Améliorez sa maison.");
-            case "unemployment" -> good
-              ? new Reading("Travail", "Il travaille dans un bâtiment de niveau 4 ou plus, et il en est fier.", null)
-              : new Reading("Travail", "Il n'a pas d'emploi.", "Embauchez-le dans une hutte.");
             case "idleatjob" -> new Reading("Désœuvrement", "Il est à son poste mais ne peut pas travailler.",
               "Voyez ce qui manque dans les demandes de sa hutte.");
             case "slepttonight" -> good

@@ -30,6 +30,7 @@
     "CitizenAIMixin",
     "CitizenColorMixin",
     "CitizenHappinessHandlerMixin",
+    "InteractionValidatorInitializerMixin",
     "CitizenManagerMixin",
     "TownHallPlacementMixin",
     "CreateColonyMessageMixin",
