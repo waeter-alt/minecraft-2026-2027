@@ -2,12 +2,8 @@ acacia/agriculture/horticulture/farmer
 birch/agriculture/horticulture/farmer
 caledonia/agriculture/horticulture/alfarmer
 caledonia/agriculture/horticulture/farmer
-cavern/agriculture/horticulture/default/farmer
-cavern/agriculture/horticulture/megahall/farmer
-darkoak/agriculture/horticulture/farmer
 fortress/agriculture/horticulture/farmer
 incan/agriculture/horticulture/farmer
-jungle/agriculture/horticulture/farmer
 lostcity/agriculture/horticulture/farmer
 medievalbirch/agriculture/horticulture/altfarmer
 medievalbirch/agriculture/horticulture/farmer
@@ -21,5 +17,3 @@ nordic/agriculture/horticulture/farmer
 original/agriculture/horticulture/farmer
 pagoda/agriculture/horticulture/farmer
 spacewars/agriculture/horticulture/farmer
-truedwarven/agriculture/horticulture/farmer
-warped/agriculture/horticulture/farmer

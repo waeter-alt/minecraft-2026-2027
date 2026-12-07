@@ -163,7 +163,7 @@ class FarmBlueprintTest
 
     /**
      * The build tool (BuildMode, like Structurize) puts the plan's groundlevel layer on the block the player aims at, and
-     * layer -1 when the plan has no such tag. Without the tag at the field's level, the medieval, dark oak and jungle farms
+     * layer -1 when the plan has no such tag. Without the tag at the field's level, the medieval farms
      * would have their field sunk in a pit; and a box grown downwards must not lift any farm onto a dirt stand.
      */
     @Test

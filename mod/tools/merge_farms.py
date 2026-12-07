@@ -1,7 +1,8 @@
 """Ajoute un champ aux fermes MineColonies et retire leurs epouvantails (chantier fermes-champ, conception §4).
 
 Chez nous il n'y a plus de champ a epouvantail : chaque ferme a son propre champ, dans son plan, qui grandit avec elle.
-Ce script ecrit, pour chaque ferme du jar (les 25 variantes `(alt|al)?farmer` des 19 styles, exclus compris), ses cinq
+Ce script ecrit, pour chaque ferme du jar (les variantes `(alt|al)?farmer` des styles du catalogue ; les styles de
+StylePacks.EXCLUDED gardent la ferme du jar), ses cinq
 niveaux avec :
 - un champ colle au bord de la boite d'origine, a l'arriere de la hutte par defaut (jamais a l'avant : la porte ne
   bouge pas), large de la boite moins 2 (entre 5 et 15), profond de 3, 4, 5, 6 et 7 rangees aux niveaux 1 a 5, avec
@@ -55,13 +56,13 @@ FILE = re.compile(r'(%s[^/]+/agriculture/horticulture/(?:[^/]+/)?)((?:alt|al)?)f
 # Cote du champ par variante (cle : chemin sans le niveau), apres la vue de dessus : 'back' (defaut), 'left', 'right'
 # (gauche et droite vues depuis la hutte, en regardant vers sa porte)
 SIDE = {}
+# Dossiers des styles que StylePacks.EXCLUDED retire du catalogue (Cavern, Stalactite Caves, Jungle Treehouse, Dark Oak
+# Treehouse, Warped Netherlands) : on ne les pose jamais, donc on ne reecrit pas leurs fermes (decision de Duncan).
+EXCLUDED = {'cavern', 'truedwarven', 'jungle', 'darkoak', 'warped'}
 # Sol du champ force par variante (y relatif a la hutte), quand le bord ne dit pas la verite.
-# jungle : ferme sur pilotis ; le bord n'est que de la substitution jusqu'a y=-5, mais les poteaux partent de la
-# couche 0 de la boite (y=-9, toute en blocksolidsubstitution) : c'est le sol, sinon le champ flotte a 4 blocs.
 # medieval*/altfarmer : le bord n'est que de la substitution, la hutte retombe sur y=-1, mais la cour du jar (chemins,
 # plein sous l'air de y=-1) est a y=-2 : a -1, le champ dominait une cour en fosse.
-GROUND = {'jungle/agriculture/horticulture/farmer': -9}
-GROUND.update({'medieval%s/agriculture/horticulture/altfarmer' % w: -2 for w in ('oak', 'birch', 'spruce', 'darkoak')})
+GROUND = {'medieval%s/agriculture/horticulture/altfarmer' % w: -2 for w in ('oak', 'birch', 'spruce', 'darkoak')}
 PLANT_WORDS = ('grass', 'fern', 'flower', 'bush', 'sapling', 'torch', 'tulip', 'poppy', 'dandelion', 'orchid',
                'allium', 'bluet', 'daisy', 'lily', 'rose', 'peony', 'lilac', 'vine', 'carpet', 'button', 'snow', 'leaves')
 
@@ -415,7 +416,7 @@ def main():
     written = []
     for folder, prefix in variants(z):
         style = folder[len(PACKS):].split('/')[0]
-        if only and style not in only:
+        if style in EXCLUDED or (only and style not in only):
             continue
         key, results, info = convert(z, folder, prefix)
         written.append((key, results))
