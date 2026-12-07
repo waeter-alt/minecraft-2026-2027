@@ -185,7 +185,7 @@ public final class SudShopTests
             {
                 helper.fail("the horse must be tamed and saddled");
             }
-            if (horse.getCustomName() == null || !horse.getCustomName().getString().equals("Étalon de parade"))
+            if (horse.getCustomName() == null || !horse.getCustomName().getString().startsWith("Étalon de parade de "))
             {
                 helper.fail("the horse of the fifth line is the parade stallion");
             }
