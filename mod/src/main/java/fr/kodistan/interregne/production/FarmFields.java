@@ -88,7 +88,7 @@ public final class FarmFields
                 }
                 // Without neighbour updates: the old plant would otherwise pop off as the soil changes under it
                 level.setBlock(above, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
-                level.setBlockAndUpdate(cell, crop.farmland());
+                level.setBlockAndUpdate(cell, dry(crop.farmland()));
                 level.setBlockAndUpdate(above, ripe);
             }
         }
@@ -141,6 +141,17 @@ public final class FarmFields
     }
 
     /**
+     * This soil without water in it. MineColonies' flooded farmland (rice) is waterlogged by default, so it is a water source:
+     * on the edge of a field next to a hole or a slope it would pour out, and a player digging beside a rice field would flood
+     * it. The field keeps its moisture from {@link #onLevelTick}, not from the water.
+     */
+    static BlockState dry(final BlockState state)
+    {
+        return state.hasProperty(MinecoloniesFarmland.WATERLOGGED) && state.getValue(MinecoloniesFarmland.WATERLOGGED)
+                 ? state.setValue(MinecoloniesFarmland.WATERLOGGED, false) : state;
+    }
+
+    /**
      * Keep every loaded field cell at full moisture: the plans carry no water, and a dry MineColonies farmland would
      * otherwise turn to dirt under its crop (it only stays farmland under its own special plants), with no break event
      * to cancel.
@@ -162,20 +173,23 @@ public final class FarmFields
             final BlockState wet = moistened(state);
             if (wet != state)
             {
-                level.setBlock(cell, wet, Block.UPDATE_CLIENTS);
+                // Neighbours are told only when water leaves the cell, so the water it already let out drains away
+                level.setBlock(cell, wet, state.getFluidState().isEmpty() ? Block.UPDATE_CLIENTS : Block.UPDATE_ALL);
             }
         }
     }
 
     /**
-     * This farmland at full moisture, or the same state when it is already wet or is not farmland.
+     * This farmland at full moisture and without water in it (a rice cell planted before {@link #dry}), or the same state
+     * when there is nothing to change or it is not farmland.
      */
     static BlockState moistened(final BlockState state)
     {
-        if (state.getBlock() instanceof MinecoloniesFarmland && state.hasProperty(MinecoloniesFarmland.MOISTURE)
-              && state.getValue(MinecoloniesFarmland.MOISTURE) < FarmBlock.MAX_MOISTURE)
+        if (state.getBlock() instanceof MinecoloniesFarmland && state.hasProperty(MinecoloniesFarmland.MOISTURE))
         {
-            return state.setValue(MinecoloniesFarmland.MOISTURE, FarmBlock.MAX_MOISTURE);
+            final BlockState dry = dry(state);
+            return dry.getValue(MinecoloniesFarmland.MOISTURE) < FarmBlock.MAX_MOISTURE
+                     ? dry.setValue(MinecoloniesFarmland.MOISTURE, FarmBlock.MAX_MOISTURE) : dry;
         }
         if (state.is(Blocks.FARMLAND) && state.getValue(FarmBlock.MOISTURE) < FarmBlock.MAX_MOISTURE)
         {
