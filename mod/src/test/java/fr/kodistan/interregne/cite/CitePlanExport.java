@@ -9,6 +9,7 @@ import com.google.gson.JsonObject;
 import fr.kodistan.interregne.cite.CitePlan.Element;
 import fr.kodistan.interregne.cite.build.CiteScene;
 import fr.kodistan.interregne.cite.build.SceneWalker;
+import fr.kodistan.interregne.cite.murailles.Rempart;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -20,8 +21,10 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -40,6 +43,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *   variants kept. A declared door with neither is written null: the controller then
  *   reports « pas de porte déclarée ». This test only writes: the controller is the proof, so that a missing door does not
  *   break the build while the generator is being fixed.</li>
+ *   <li>murs.json: the ground footprint of the rampart and its passages, which the controller's C11 reads instead of its
+ *   own reconstruction.</li>
  * </ul>
  * A door the generator put elsewhere or left out, or a façade turned the wrong way, then fails the controller itself.
  */
@@ -49,6 +54,8 @@ class CitePlanExport
     private static final Gson   GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
     /** How far from the declared door the generated one is looked for. */
     private static final int    SEARCH = 3;
+    /** Read by check_plan_logique.py (MURS_EXPORT) in --res mode instead of its own reconstruction of the rampart. */
+    private static final String MURS   = "murs.json";
 
     @Test
     void exportTheGeneratedPlan() throws IOException
@@ -104,6 +111,8 @@ class CitePlanExport
             }
         }
         write(new File(out, CitePlan.CIRCULATION), circulation);
+        final JsonObject murs = walls(scene);
+        write(new File(out, MURS), murs);
 
         final StringBuilder report = new StringBuilder();
         report.append("Portes déplacées d'après le monde généré (").append(shifted.size()).append(") :\n");
@@ -111,9 +120,87 @@ class CitePlanExport
         report.append("Portes déclarées introuvables dans le monde généré, écrites null, que le contrôleur refuse (")
           .append(notFound.size()).append(") :\n");
         notFound.forEach(s -> report.append("  ").append(s).append('\n'));
+        report.append("Rempart exporté dans ").append(MURS).append(" : ").append(murs.getAsJsonArray("rempart").size())
+          .append(" cases, dont ").append(murs.getAsJsonArray("passages").size()).append(" de passage\n");
         Files.writeString(new File(out, "portes.txt").toPath(), report.toString(), StandardCharsets.UTF_8);
         System.out.println(report);
         assertTrue(new File(out, "plan.json").isFile());
+        assertTrue(murs.getAsJsonArray("rempart").size() > 0, "no rampart cell exported");
+    }
+
+    /**
+     * The ground footprint of the rampart as the generator lays it, with the same {@link Rempart} and the same tests as
+     * {@code Tour.draw} (a tower cell: within r + 0.4 of its centre, the gate's own towers included) and
+     * {@code Courtines.draw} (a wall cell: 0 ≤ s ≤ length, -thickness/2 ≤ d < thickness/2, not in a tower ring). A wall
+     * cell is a passage where an opening of a street covers it; a tower is never pierced. The wall cells inside the south
+     * gate box are kept: the châtelet stands there instead, and the controller leaves that box out itself.
+     * {"rempart": [[x, z]…], "passages": [[x, z]…]}, the passages being rampart cells too.
+     */
+    private static JsonObject walls(final CiteScene scene)
+    {
+        final Rempart rempart = new Rempart(scene.plan, scene.terrain::ground);
+        final Set<Long> cells = new LinkedHashSet<>();
+        final Set<Long> passages = new LinkedHashSet<>();
+        for (final Rempart.Round t : rempart.rounds)
+        {
+            final int reach = t.r() + 1;
+            for (int dx = -reach; dx <= reach; dx++)
+            {
+                for (int dz = -reach; dz <= reach; dz++)
+                {
+                    if (Math.hypot(dx, dz) <= t.r() + 0.4)
+                    {
+                        cells.add(key(t.x() + dx, t.z() + dz));
+                    }
+                }
+            }
+        }
+        for (final Rempart.Cote w : rempart.cotes)
+        {
+            final double half = w.thickness / 2.0;
+            final double[] a = w.seg.a;
+            final double[] b = w.seg.b;
+            for (int x = (int) Math.floor(Math.min(a[0], b[0]) - half) - 1; x <= (int) Math.ceil(Math.max(a[0], b[0]) + half) + 1; x++)
+            {
+                for (int z = (int) Math.floor(Math.min(a[1], b[1]) - half) - 1; z <= (int) Math.ceil(Math.max(a[1], b[1]) + half) + 1; z++)
+                {
+                    final double s = w.s(x + 0.5, z + 0.5);
+                    final double d = w.d(x + 0.5, z + 0.5);
+                    if (s < 0 || s > w.seg.length || d < -half || d >= half || rempart.roundAt(x, z, w.outer ? 0.5 : 0.0) != null)
+                    {
+                        continue;
+                    }
+                    final long k = key(x, z);
+                    cells.add(k);
+                    if (w.opening(s) != null)
+                    {
+                        passages.add(k);
+                    }
+                }
+            }
+        }
+        final JsonObject murs = new JsonObject();
+        murs.add("rempart", cellArray(cells));
+        murs.add("passages", cellArray(passages));
+        return murs;
+    }
+
+    private static long key(final int x, final int z)
+    {
+        return ((long) x << 32) | (z & 0xFFFFFFFFL);
+    }
+
+    private static JsonArray cellArray(final Set<Long> keys)
+    {
+        final JsonArray out = new JsonArray();
+        for (final long k : keys)
+        {
+            final JsonArray cell = new JsonArray();
+            cell.add((int) (k >> 32));
+            cell.add((int) k);
+            out.add(cell);
+        }
+        return out;
     }
 
     /**
