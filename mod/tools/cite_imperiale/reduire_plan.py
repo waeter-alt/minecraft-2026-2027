@@ -13,7 +13,8 @@ et n'appelle pas git : il marche depuis un simple clone, et ses sorties sont tou
 
 Chaque élément reçoit un traitement :
   fixe       rien ne change, au bloc près (tout ce qui n'est pas listé ci-dessous) ;
-  mobile     translation seule (péages, groupes de campagne ouest et est, maison m3, arbre du mage) ;
+  mobile     translation seule (péages, groupes de campagne ouest et est, forêt NO, roches NE, maison m3, arbre du
+             mage) ; les champs glissent par moitié (ouest et est), les routes de campagne s'arrêtent au bord de la zone ;
   enveloppe  forme recalculée à partir des murs (hexagone, tours, murs intérieurs, quartiers 26/27, plateforme, canal
              du palais, bouts de rues et de routes aux portes et aux poternes, allées des quartiers) ;
   retiré     rangée de boutiques sans vendeur et son parvis.
@@ -75,6 +76,10 @@ APPROCHE_POTERNE = 7
 
 GROUPE_OUEST = ("Parcelles de la forêt", "Hameau ouest", "Route vers le hameau ouest")
 GROUPE_EST = ("Hameau est", "Route vers le hameau est")
+# Terrain de campagne rapproché du rempart (demande de Duncan du 2026-12-07) : chaque pièce glisse en x vers la ville
+# jusqu'à retrouver sa distance au rempart de 100 %, au bloc entier près (jamais plus près). Les champs, qui bordent les
+# deux côtés, glissent par moitié : sommets ouest vers l'est, sommets est vers l'ouest. Le fleuve est fixe (FIXES_EXIGEES).
+CAMPAGNE = {"Forêt NO": "ouest", "Zone rocheuse NE": "est", "Champs de l'Empire": "deux"}
 PEAGES = {"Péage SO": "Route SO", "Péage SE": "Route SE"}
 
 RANGEE = "rangee_grand_rue_ouest"
@@ -307,6 +312,63 @@ def ecart_tours(tours, o):
     return min(math.hypot(p[0] - t["c"][0], p[1] - t["c"][1]) for p in pts for t in tours) - r
 
 
+def ecart_polys(a, b):
+    """Distance entre deux polygones disjoints : sommets de l'un aux côtés de l'autre, dans les deux sens."""
+    best = math.inf
+    for p, q in ((a, b), (b, a)):
+        for v in p:
+            for i in range(len(q)):
+                best = min(best, dist_seg(v[0], v[1], q[i], q[(i + 1) % len(q)]))
+    return best
+
+
+def glisser(poly, dx_ouest, dx_est):
+    """Les sommets ouest (x < 0) glissent de dx_ouest, les sommets est de dx_est."""
+    return [pt((p[0] + (dx_ouest if p[0] < 0 else dx_est), p[1])) for p in poly]
+
+
+def ecart_cote(poly, hexa, cote):
+    """Écart au rempart de la moitié `cote` d'une pièce : ses sommets de ce côté aux murs, et les sommets du rempart de
+    ce côté (ou sur l'axe) à ses côtés qui touchent un sommet de ce côté. Pour une pièce d'un seul côté, c'est
+    ecart_polys."""
+    ouest = cote == "ouest"
+    mien = [(p[0] < 0) == ouest for p in poly]
+    best = math.inf
+    for v, m in zip(poly, mien):
+        if m:
+            best = min(best, min(dist_seg(v[0], v[1], hexa[i], hexa[(i + 1) % len(hexa)]) for i in range(len(hexa))))
+    for h in hexa:
+        if h[0] == 0 or (h[0] < 0) == ouest:
+            for i in range(len(poly)):
+                k = (i + 1) % len(poly)
+                if mien[i] or mien[k]:
+                    best = min(best, dist_seg(h[0], h[1], poly[i], poly[k]))
+    return best
+
+
+def rapprocher(poly, hex100, hex80, cote, autre=0):
+    """Plus grand glissement entier vers la ville qui garde la moitié `cote` de la pièce au moins aussi loin du rempart
+    80 % qu'elle l'était du rempart 100 %, sans qu'aucun de ses sommets passe de l'autre côté de l'axe nord-sud.
+    `autre` : glissement déjà décidé pour l'autre moitié."""
+    pts = [tuple(p) for p in poly]
+    cible = ecart_cote(pts, hex100, cote)
+    ouest = cote == "ouest"
+    sens = 1 if ouest else -1
+
+    def bouge(d):
+        return [tuple(p) for p in (glisser(poly, sens * d, autre) if ouest else glisser(poly, autre, sens * d))]
+
+    def ok(d):
+        moved = bouge(d)
+        cote_ok = all((m[0] < 0) == ouest for p, m in zip(pts, moved) if (p[0] < 0) == ouest)
+        return cote_ok and ecart_cote(moved, hex80, cote) >= cible - 1e-9
+
+    d = 0
+    while d < 400 and ok(d + 1):
+        d += 1
+    return sens * d, cible, ecart_cote(bouge(d), hex80, cote)
+
+
 def centre(o):
     b = bbox(o)
     return (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
@@ -508,6 +570,25 @@ def reduire(ref, j):
                 j.mobiles.append((f"plan.json › routes › {nom}", (dx, 0),
                                   f"groupe {'est' if est else 'ouest'} ; premier point recalé sur la porte {portes[est]}"))
 
+    # -- campagne : forêt NO, roches NE et champs, glissés en x jusqu'à leur distance au rempart de 100 %
+    terrain100 = {t["name"]: t for t in ref["plan.json"]["terrain"]}
+    for t in plan["terrain"]:
+        cote = CAMPAGNE.get(t["name"])
+        if cote is None:
+            continue
+        lib = f"plan.json › terrain › {t['name']}"
+        avant = terrain100[t["name"]]["poly"]
+        if cote == "deux":
+            dxo, co, ao = rapprocher(avant, hex100, hex80, "ouest")
+            dxe, ce, ae = rapprocher(avant, hex100, hex80, "est", autre=dxo)
+            t["poly"] = glisser(avant, dxo, dxe)
+            j.enveloppes.append((lib, f"sommets ouest glissés de x {dxo} (écart au rempart {co:.1f} -> {ao:.1f}), sommets est "
+                                      f"de x {dxe} ({ce:.1f} -> {ae:.1f}) : chaque moitié garde sa distance de 100 %"))
+        else:
+            dx, cible, apres = rapprocher(avant, hex100, hex80, cote)
+            t["poly"] = glisser(avant, dx, dx)
+            j.mobiles.append((lib, (dx, 0), f"écart au rempart {cible:.1f} -> {apres:.1f} (même distance qu'à 100 %)"))
+
     # -- poternes SO et SE : péage et premier tronçon de route translatés ensemble
     poternes = {}
     for est, ancienne in ((False, POTERNE_SO_100), (True, POTERNE_SE_100)):
@@ -692,6 +773,18 @@ def reduire(ref, j):
     bornes = {"_doc": "Zone de génération (CiteBounds) : la boîte de la campagne (forêt NO, roches NE, champs), qui contient "
                       "aussi hameaux et parcelles. Recalculée par reduire_plan.py.",
               "min_x": min(xs), "max_x": max(xs), "min_z": min(zs), "max_z": max(zs)}
+    # Les routes qui couraient jusqu'au bord de l'ancienne zone s'arrêtent au nouveau bord, sur leur propre tracé.
+    for r in plan["routes"]:
+        a, b = r["line"][-2], r["line"][-1]
+        t = 1.0
+        for k, (lo, hi) in ((0, (bornes["min_x"], bornes["max_x"])), (1, (bornes["min_z"], bornes["max_z"]))):
+            for lim in (lo, hi):
+                if (b[k] < lo and lim == lo) or (b[k] > hi and lim == hi):
+                    t = min(t, (lim - a[k]) / (b[k] - a[k]))
+        if t < 1.0:
+            fin = pt((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t))
+            j.enveloppes.append((f"plan.json › routes › {r['name']}", f"bout {tuple(b)} -> {tuple(fin)}, au bord de la zone de génération"))
+            r["line"][-1] = fin
     a100, a80 = raster(hex100), raster(hex80)
     reduction = {
         "_doc": f"Plan 80 % écrit par mod/tools/cite_imperiale/reduire_plan.py à partir de reference_100/ (commit {COMMIT_REF}, "

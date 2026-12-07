@@ -19,7 +19,7 @@ public final class CiteBounds
      * Used while plan.json has no "bornes" yet, so a plan written before reduire_plan.py still loads instead of failing
      * every class that reads the bounds. CiteBoundsTest fails until the key is there.
      */
-    static final int[] DEFAULT = {-520, 560, -440, 470}; // reduction: inchangé, la campagne qui fixe les bornes ne rétrécit pas
+    static final int[] DEFAULT = {-520, 560, -440, 470}; // reduction: inchangé, bornes du plan 100 % (sans clé « bornes »)
 
     static
     {

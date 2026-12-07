@@ -86,7 +86,9 @@
     "plan.json › routes › Route SE (premier tronçon)",
     "plan.json › routes › Route SO (premier tronçon)",
     "plan.json › routes › Route vers le hameau est",
-    "plan.json › routes › Route vers le hameau ouest"
+    "plan.json › routes › Route vers le hameau ouest",
+    "plan.json › terrain › Forêt NO",
+    "plan.json › terrain › Zone rocheuse NE"
    ],
    "enveloppe": [
     "plan-circulation.json › batiments › quartier_residentiel_est_tes_huttes_terrasse_y78 › porte",
@@ -116,8 +118,11 @@
     "plan.json › enceinte › tour (-245, 80)",
     "plan.json › enceinte › tour (245, -175)",
     "plan.json › enceinte › tour (245, 80)",
+    "plan.json › routes › Route SE",
+    "plan.json › routes › Route SO",
     "plan.json › routes › Rue du Croissant vers la porte est",
-    "plan.json › routes › Rue du Croissant vers la porte ouest"
+    "plan.json › routes › Rue du Croissant vers la porte ouest",
+    "plan.json › terrain › Champs de l'Empire"
    ],
    "retire": [
     "la rangée de boutiques sans vendeur de la rue du Sud-Ouest (plan-boutiques, plan-circulation › batiments) et son parvis (plan-circulation › degages)"
@@ -127,8 +132,8 @@
  },
  "bornes": {
   "_doc": "Zone de génération (CiteBounds) : la boîte de la campagne (forêt NO, roches NE, champs), qui contient aussi hameaux et parcelles. Recalculée par reduire_plan.py.",
-  "min_x": -520,
-  "max_x": 560,
+  "min_x": -499,
+  "max_x": 539,
   "min_z": -440,
   "max_z": 470
  },
@@ -147,31 +152,31 @@
    "y": 80,
    "poly": [
     [
-     -520,
+     -499,
      -440
     ],
     [
-     -180,
+     -159,
      -440
     ],
     [
-     -200,
+     -179,
      -330
     ],
     [
-     -280,
+     -259,
      -250
     ],
     [
-     -300,
+     -279,
      -150
     ],
     [
-     -380,
+     -359,
      -90
     ],
     [
-     -520,
+     -499,
      -80
     ]
    ]
@@ -183,31 +188,31 @@
    "y": 105,
    "poly": [
     [
-     120,
+     99,
      -440
     ],
     [
-     560,
+     539,
      -440
     ],
     [
-     530,
+     509,
      -260
     ],
     [
-     440,
+     419,
      -180
     ],
     [
-     330,
+     309,
      -160
     ],
     [
-     300,
+     279,
      -230
     ],
     [
-     200,
+     179,
      -330
     ]
    ]
@@ -219,47 +224,47 @@
    "y": 66,
    "poly": [
     [
-     -520,
+     -486,
      215
     ],
     [
-     -300,
+     -266,
      215
     ],
     [
-     -150,
+     -116,
      290
     ],
     [
-     -60,
+     -26,
      330
     ],
     [
-     60,
+     35,
      340
     ],
     [
-     160,
+     135,
      290
     ],
     [
-     300,
+     275,
      230
     ],
     [
-     440,
+     415,
      160
     ],
     [
-     560,
+     535,
      60
     ],
     [
-     560,
+     535,
      470
     ],
     [
-     -520,
+     -486,
      470
     ]
    ]
@@ -634,8 +639,8 @@
      330
     ],
     [
-     -520,
-     350
+     -499,
+     348.09
     ]
    ],
    "largeur": 7
@@ -660,8 +665,8 @@
      330
     ],
     [
-     560,
-     350
+     539,
+     348.38
     ]
    ],
    "largeur": 7

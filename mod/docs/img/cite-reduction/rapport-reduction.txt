@@ -19,6 +19,8 @@ Référence 100 % : mod/tools/cite_imperiale/reference_100/ (commit 4b118d3e).
   plan.json › routes › Route vers le hameau ouest : translation (32.6, 0) ; groupe ouest ; premier point recalé sur la porte (-189.24, -55)
   plan.json › elements › Hameau est : translation (-39.8, 0) ; groupe est de la campagne
   plan.json › routes › Route vers le hameau est : translation (-39.8, 0) ; groupe est ; premier point recalé sur la porte (189.24, -55)
+  plan.json › terrain › Forêt NO : translation (21, 0) ; écart au rempart 49.0 -> 49.0 (même distance qu'à 100 %)
+  plan.json › terrain › Zone rocheuse NE : translation (-21, 0) ; écart au rempart 72.2 -> 72.2 (même distance qu'à 100 %)
   plan.json › elements › Péage SO : translation (30, 14.25) ; avec sa poterne, de (-125, 112) à (-95, 126.25)
   plan.json › routes › Route SO (premier tronçon) : translation (30, 14.25) ; translaté avec le péage ; la suite est inchangée
   plan.json › elements › Péage SE : translation (-30, 14.25) ; avec sa poterne, de (125, 112) à (95, 126.25)
@@ -41,6 +43,7 @@ Référence 100 % : mod/tools/cite_imperiale/reference_100/ (commit 4b118d3e).
   plan.json › eau › Canal du palais : bouts (-230, -168) et (230, -168) -> (-209, -168) et (209, -168), à 15 blocs du coin comme avant
   plan.json › routes › Rue du Croissant vers la porte ouest : finit dans la porte recalculée (-189.24, -55) (au lieu de (-250, -55))
   plan.json › routes › Rue du Croissant vers la porte est : finit dans la porte recalculée (189.24, -55) (au lieu de (250, -55))
+  plan.json › terrain › Champs de l'Empire : sommets ouest glissés de x 34 (écart au rempart 145.8 -> 145.8), sommets est de x -25 (158.8 -> 158.9) : chaque moitié garde sa distance de 100 %
   plan.json › elements › Plateforme du palais : 37575 -> 35043 cases (93%), marge 7 au rempart, 4.9 aux murs du palais comme aujourd'hui
   plan-palais.json › elements › Sol de la plateforme : 37575 -> 35043 cases (93%), marge 7 au rempart, 4.9 aux murs du palais comme aujourd'hui
   plan.json › elements › Quartier résidentiel ouest (tes huttes) (terrasse Y86) : 12804 -> 9457 cases (74%)
@@ -58,6 +61,8 @@ Référence 100 % : mod/tools/cite_imperiale/reference_100/ (commit 4b118d3e).
   plan-circulation.json › batiments › quartier_residentiel_ouest_tes_huttes_terrasse_y78 › porte : (-180, 26) -> (-155, 26)
   plan-circulation.json › chemins › acces_quartier_est_bas : porte (180, 26) -> (155, 26) (à 10.4 de l'axe du mur)
   plan-circulation.json › batiments › quartier_residentiel_est_tes_huttes_terrasse_y78 › porte : (180, 26) -> (155, 26)
+  plan.json › routes › Route SO : bout (-520, 350) -> (-499, 348.09), au bord de la zone de génération
+  plan.json › routes › Route SE : bout (560, 350) -> (539, 348.38), au bord de la zone de génération
 
 == Vérifications des poternes et des portes
   Route SO coupe le Péage SO par est, sud avant, est, sud après : identique
@@ -91,9 +96,9 @@ Référence 100 % : mod/tools/cite_imperiale/reference_100/ (commit 4b118d3e).
   routes › Route impériale sud : 91.5 -> 91.5
   routes › Route vers le hameau est : touche le mur -> touche le mur
   routes › Route vers le hameau ouest : touche le mur -> touche le mur
-  terrain › Champs de l'Empire : 145.8 -> 172.2
-  terrain › Forêt NO : 55.0 -> 80.0
-  terrain › Zone rocheuse NE : 77.8 -> 93.8
+  terrain › Champs de l'Empire : 145.8 -> 160.9
+  terrain › Forêt NO : 55.0 -> 59.8
+  terrain › Zone rocheuse NE : 77.8 -> 77.8
 
 == Ville : bâtiments déplacés par plan-circulation, à leur position du jeu (80 %)
   apothicaire : 46.3 du mur, 116.6 du centre d'une tour
@@ -128,7 +133,7 @@ Référence 100 % : mod/tools/cite_imperiale/reference_100/ (commit 4b118d3e).
   plan.json › routes › Rue du Croissant vers la porte ouest : -4.0 du mur, 120.9 du centre d'une tour
   (14 ; les rues, routes et chemins qui finissent à une porte ou à une poterne y sont attendus)
 
-== Fixe : 187 pièces de la référence, forme identique au bloc près
+== Fixe : 184 pièces de la référence, forme identique au bloc près
   plan-boutiques.json › elements › puits_des_voeux : forme identique, translation (0, 0)
   plan-boutiques.json › elements › ruelle_bazar : forme identique, translation (0, 0)
   plan-boutiques.json › elements › ruelle_bijouterie : forme identique, translation (0, 0)
@@ -313,11 +318,8 @@ Référence 100 % : mod/tools/cite_imperiale/reference_100/ (commit 4b118d3e).
   plan.json › routes › Rue diagonale SE : forme identique, translation (0, 0)
   plan.json › routes › Rue diagonale SO : forme identique, translation (0, 0)
   plan.json › routes › Rue du Croissant : forme identique, translation (0, 0)
-  plan.json › terrain › Champs de l'Empire : forme identique, translation (0, 0)
-  plan.json › terrain › Forêt NO : forme identique, translation (0, 0)
-  plan.json › terrain › Zone rocheuse NE : forme identique, translation (0, 0)
 
-== Pièces de la référence changées ou retirées : 42 (chacune figure plus haut)
+== Pièces de la référence changées ou retirées : 45 (chacune figure plus haut)
   plan-boutiques.json › elements › arbre_du_mage
   plan-boutiques.json › elements › rangee_grand_rue_ouest
   plan-circulation.json › batiments › maisons_a_colombages_ouest
@@ -360,6 +362,9 @@ Référence 100 % : mod/tools/cite_imperiale/reference_100/ (commit 4b118d3e).
   plan.json › routes › Route vers le hameau ouest
   plan.json › routes › Rue du Croissant vers la porte est
   plan.json › routes › Rue du Croissant vers la porte ouest
+  plan.json › terrain › Champs de l'Empire
+  plan.json › terrain › Forêt NO
+  plan.json › terrain › Zone rocheuse NE
 == Pièces ajoutées : 7
   plan-circulation.json › batiments › maisons_a_colombages_ancienne_rangee
   plan-circulation.json › places › place_de_l_ancienne_rangee
