@@ -33,7 +33,7 @@ public final class FarmPlans
     public static String override(final Path path)
     {
         final Path name = path.getFileName();
-        if (name == null || !name.toString().matches("(alt|al)?farmer[1-5]\.blueprint"))
+        if (name == null || !name.toString().matches("(alt|al)?farmer[1-5]\\.blueprint"))
         {
             return null;
         }
