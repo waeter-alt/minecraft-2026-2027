@@ -11,6 +11,8 @@
 #   l'axe, la place, l'escalier et le palais sont fixes), SAUF hourd_mur_ouest (pose propre au 80 %, y estimé). CiteTerrain.cityBase
 #   dépend de |x| / demi-largeur de l'hexagone : hors de l'axe, le sol bouge. Relire TOUS les y de la liste 80 % dans la heightmap de
 #   Cite_test_80 avant la capture, et corriger ce fichier.
+#   Relu le 2026-12-07 (T11-fix) dans la heightmap de Cite_test_80 : tous les y tombent juste (sol + 1,62, ou même écart au sol
+#   que le 100 % pour les vues hautes) ; seul coin_SO_haut est 24 blocs au-dessus du sol au lieu de 25, gardé identique au 100 %.
 #
 # Repris de B1 (fiche, point 8) : porte sud, axe jusqu'à la fontaine, place, montée au palais.
 # Nouveaux : emplacement de la rangée retirée, écuries, coin SO (poterne + péage), coin SE (atelier + poterne), quartier 26 depuis le

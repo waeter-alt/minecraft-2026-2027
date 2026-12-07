@@ -13,6 +13,12 @@
             "size": 9569362
         },
         {
+            "name": "Cite_test_80",
+            "url": "https://github.com/waeter-alt/minecraft-2026-2027/releases/download/env-saves/Cite_test_80-a95b98b3.zip",
+            "sha256": "a95b98b310116e5c8a4272a68c00a61a5cfaa022db5affe3effeb4662638164f",
+            "size": 9068546
+        },
+        {
             "name": "ColoniesV2",
             "url": "https://github.com/waeter-alt/minecraft-2026-2027/releases/download/env-saves/ColoniesV2-31950983.zip",
             "sha256": "3195098363ebd2129f57081a56d2793b8af27c8175aec75b9ca31fe8e2bd04e0",
