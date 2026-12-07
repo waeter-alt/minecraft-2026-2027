@@ -105,8 +105,21 @@ class CiteWallsOpeningsTest
     void theGuardHoldsForAPathAddedLater()
     {
         // An alley of the plan and an unknown road, both made to stop 2 blocks short of the south-west wall
-        final double[] a = {-245, 80};
-        final double[] b = {0, 150};
+        // The south-west corner and the south point of the enclosure, read in plan.hexagon
+        double[] a = null;
+        double[] b = plan.hexagon[0];
+        for (final double[] p : plan.hexagon)
+        {
+            if (p[0] < 0 && (a == null || p[1] > a[1]))
+            {
+                a = p;
+            }
+            if (p[1] > b[1])
+            {
+                b = p;
+            }
+        }
+        assertNotNull(a, "no south-west corner in the plan");
         final double[] mid = {(a[0] + b[0]) / 2, (a[1] + b[1]) / 2};
         plan.roads.add(new Line("allee_puits_des_voeux", new double[][] {{mid[0], mid[1] - 30}, {mid[0], mid[1] - 2}}, 2));
         plan.roads.add(new Line("essai sans rang", new double[][] {{mid[0] + 40, mid[1] - 20}, {mid[0] + 40, mid[1] + 9}}, 5));

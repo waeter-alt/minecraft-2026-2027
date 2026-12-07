@@ -53,6 +53,8 @@ final class Jardins implements CiteStructure
         final Pen p;
         final CitePlan plan;
         final Shape platform;
+        /** How close the platform comes to the enclosure (read in the plan): its rim this close to a wall stands against it. */
+        final double rampartMargin;
         final int g;
         final long seed;
         final int w;
@@ -68,6 +70,7 @@ final class Jardins implements CiteStructure
             this.p = p;
             this.plan = plan;
             this.platform = platform;
+            this.rampartMargin = rampartMargin(plan, platform);
             this.g = site.y();
             this.seed = site.seed();
             this.w = site.width();
@@ -187,7 +190,7 @@ final class Jardins implements CiteStructure
                 }
                 if (x.rim(lx, lz))
                 {
-                    if (backBand(x.px(lx, lz), x.pz(lx, lz)) > 0)
+                    if (againstRampart(x, x.px(lx, lz), x.pz(lx, lz)))
                     {
                         // Against the north rampart a balustrade would only be a second wall
                         x.p.set(lx, x.g, lz, Blocks.GRASS_BLOCK.defaultBlockState());
@@ -262,7 +265,7 @@ final class Jardins implements CiteStructure
         final int px = x.px(lx, lz);
         final int pz = x.pz(lx, lz);
         final boolean walk = px >= -56 && px <= 55 && pz >= -256 && pz <= -186;
-        final int t = backBand(px, pz);
+        final int t = backBand(x.plan, px, pz);
         if (t >= 6 && t <= 8)
         {
             path(x, lx, lz);
@@ -276,19 +279,83 @@ final class Jardins implements CiteStructure
         massif(x, lx, lz);
     }
 
+    /** Depth of the rear promenade, from the axis of the north rampart to where the gardens stop at the centre of the platform. */
+    private static final int BAND = 20;
+    /** Rows of the promenade, counted from the rampart axis: the hedge against the wall, and the furthest a lamp or bench may come. */
+    private static final int HEDGE_FROM = 8;
+    private static final int HEDGE_TO   = 9;
+    private static final int FURNITURE  = 10;
+    /** The northernmost z tried for the gazebo at the back of the gardens, at the foot of the north bastion. */
+    static final int GAZEBO_NORTH = -286;
+
     /**
-     * How far north of the old platform edge a plan column lies (the strip between the gardens and the north rampart), 0 when it is
-     * not in that strip. The strip is where the rear promenade runs: a paved walk, benches, lamps, a hedge against the wall.
+     * How far inside the strip between the gardens and the north rampart a plan column lies, counted from the garden side (1 there,
+     * BAND on the rampart axis), 0 when it is not in that strip. The strip follows the axis of the two walls that meet at the north
+     * point of the enclosure (plan.hexagon), so it moves with them; the gardens and the platform, which stay where they are, cut it
+     * where the wall comes close (toward the corner towers only the hedge is left).
      */
-    private static int backBand(final int px, final int pz)
+    private static int backBand(final CitePlan plan, final int px, final int pz)
     {
-        final int ax = Math.abs(px);
-        if (ax > 212)
+        final double wall = northWallZ(plan, px + 0.5);
+        if (Double.isNaN(wall))
         {
             return 0;
         }
-        final double edge = -280 + Math.min(ax, 205) * 102.0 / 205;
-        return pz < edge ? (int) Math.ceil(edge - pz) : 0;
+        final int a = (int) Math.floor(pz - wall);
+        return a >= 0 && a < BAND ? BAND - a : 0;
+    }
+
+    /** The z of the axis of the north rampart above a plan x: the wall from the north point to the next corner on that side, NaN beyond. */
+    private static double northWallZ(final CitePlan plan, final double px)
+    {
+        final double[][] h = plan.hexagon;
+        int n = 0;
+        for (int i = 1; i < h.length; i++)
+        {
+            if (h[i][1] < h[n][1])
+            {
+                n = i;
+            }
+        }
+        final double[] top = h[n];
+        for (final double[] next : new double[][] {h[(n + 1) % h.length], h[(n + h.length - 1) % h.length]})
+        {
+            final double dx = next[0] - top[0];
+            if (dx != 0 && (px - top[0]) / dx >= 0 && (px - top[0]) / dx <= 1)
+            {
+                return top[1] + (next[1] - top[1]) * (px - top[0]) / dx;
+            }
+        }
+        return Double.NaN;
+    }
+
+    private static double toEnclosure(final CitePlan plan, final double px, final double pz)
+    {
+        double best = Double.MAX_VALUE;
+        for (int i = 0; i < plan.hexagon.length; i++)
+        {
+            best = Math.min(best, Geo.distToSegment(px, pz, plan.hexagon[i], plan.hexagon[(i + 1) % plan.hexagon.length]));
+        }
+        return best;
+    }
+
+    /** The narrowest gap the platform leaves to the wall axis, from its outline in the plan. */
+    private static double rampartMargin(final CitePlan plan, final Shape platform)
+    {
+        final double[] b = platform.bounds();
+        final double[][] corners = platform.poly() != null ? platform.poly() : new double[][] {{b[0], b[1]}, {b[2], b[1]}, {b[2], b[3]}, {b[0], b[3]}};
+        double best = Double.MAX_VALUE;
+        for (final double[] c : corners)
+        {
+            best = Math.min(best, toEnclosure(plan, c[0], c[1]));
+        }
+        return best;
+    }
+
+    /** A rim column of the platform that stands against the enclosure, where a balustrade would only be a second wall. */
+    private static boolean againstRampart(final Ctx x, final int px, final int pz)
+    {
+        return toEnclosure(x.plan, px + 0.5, pz + 0.5) <= x.rampartMargin + 2.5;
     }
 
     private static void rearPromenade(final Ctx x)
@@ -299,15 +366,20 @@ final class Jardins implements CiteStructure
             {
                 final int px = x.px(lx, lz);
                 final int pz = x.pz(lx, lz);
-                final int t = backBand(px, pz);
+                final int t = backBand(x.plan, px, pz);
                 if (t == 0 || !x.ok(lx, lz) || x.rim(lx, lz) || Math.abs(px) <= 6)
                 {
                     continue;
                 }
-                if (t == 11 || t == 12)
+                final int fromWall = BAND - t;
+                if (fromWall >= HEDGE_FROM && fromWall <= HEDGE_TO)
                 {
                     x.p.set(lx, x.g, lz, Blocks.GRASS_BLOCK.defaultBlockState());
                     Decor.hedge(x.p, lx, x.g, lz, 1 + (px / 5 & 1));
+                }
+                else if (fromWall <= FURNITURE)
+                {
+                    continue;
                 }
                 else if (t == 5 && Math.floorMod(px, 9) == 0)
                 {
@@ -323,11 +395,17 @@ final class Jardins implements CiteStructure
                 }
             }
         }
+        // The gazebo at the back of the gardens, on the axis, as far north as it has room. Its old spot, z -286, is inside the ring of
+        // the north bastion and where the point of the platform is too narrow: it was always left out without a word.
         final int gx = -x.site.planX(0, 0);
-        final int gz = -286 - x.site.planZ(0, 0);
-        if (x.room(gx, gz, 5))
+        for (int pz = GAZEBO_NORTH; pz <= GAZEBO_NORTH + 10; pz++)
         {
-            Decor.gazebo(x.p, x.seed, gx, gz, x.g);
+            final int gz = pz - x.site.planZ(0, 0);
+            if (x.room(gx, gz, 5))
+            {
+                Decor.gazebo(x.p, x.seed, gx, gz, x.g);
+                break;
+            }
         }
     }
 

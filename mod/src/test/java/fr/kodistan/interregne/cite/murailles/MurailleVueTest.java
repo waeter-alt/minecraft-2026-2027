@@ -15,6 +15,87 @@ class MurailleVueTest
 {
     static final CitePlan    PLAN    = CitePlan.load();
     static final CiteTerrain TERRAIN = new CiteTerrain(PLAN);
+    static final Rempart     REMPART = new Rempart(PLAN, TERRAIN::ground);
+
+    /** The east side wall of the enclosure (from the north-east corner tower to the south-east one), read in plan.hexagon. */
+    static Rempart.Cote eastWall()
+    {
+        for (final Rempart.Cote w : REMPART.cotes)
+        {
+            if (Courtines.linksCorners(REMPART, w) && w.seg.a[0] + w.seg.b[0] > 0)
+            {
+                return w;
+            }
+        }
+        throw new IllegalStateException("no east side wall in the plan");
+    }
+
+    /** The outer wall that starts where this one ends. */
+    static Rempart.Cote next(final Rempart.Cote w)
+    {
+        for (final Rempart.Cote o : REMPART.cotes)
+        {
+            if (o.outer && Math.hypot(o.seg.a[0] - w.seg.b[0], o.seg.a[1] - w.seg.b[1]) < 1)
+            {
+                return o;
+            }
+        }
+        throw new IllegalStateException("no wall after " + w.index);
+    }
+
+    /** {x0, z0, x1, z1} round the part of a wall between s0 and s1 along it and d0 and d1 across it (d positive toward the countryside). */
+    static int[] box(final Rempart.Cote w, final double s0, final double s1, final double d0, final double d1)
+    {
+        int x0 = Integer.MAX_VALUE;
+        int z0 = Integer.MAX_VALUE;
+        int x1 = Integer.MIN_VALUE;
+        int z1 = Integer.MIN_VALUE;
+        for (final double s : new double[] {s0, s1})
+        {
+            for (final double d : new double[] {d0, d1})
+            {
+                final double[] p = w.at(s, d);
+                x0 = Math.min(x0, (int) Math.floor(p[0]));
+                z0 = Math.min(z0, (int) Math.floor(p[1]));
+                x1 = Math.max(x1, (int) Math.ceil(p[0]));
+                z1 = Math.max(z1, (int) Math.ceil(p[1]));
+            }
+        }
+        return new int[] {x0, z0, x1, z1};
+    }
+
+    /** Where the side gate opens the wall, along it. */
+    static double gate(final Rempart.Cote w)
+    {
+        double best = w.seg.length / 2;
+        double half = -1;
+        for (final fr.kodistan.interregne.cite.CiteWalls.Opening o : w.seg.openings)
+        {
+            if (o.half() > half)
+            {
+                half = o.half();
+                best = o.s();
+            }
+        }
+        return best;
+    }
+
+    static void vue(final MemoryCanvas c, final File dir, final String name, final int[] b, final int scale, final int... rots)
+    {
+        vue(c, dir, name, b[0], b[1], b[2], b[3], scale, rots);
+    }
+
+    /** Profiles across a wall at several places along it, each seen from the south: one shot per place, named name-1, name-2… */
+    static void coupesTravers(final MemoryCanvas c, final File dir, final String name, final Rempart.Cote w, final double[] at, final int scale)
+    {
+        int i = 0;
+        for (final double s : at)
+        {
+            final int[] b = box(w, s, s, -13, 13);
+            final int z = (int) Math.floor(w.at(s, 0)[1]);
+            coupe(c, dir, name + "-" + ++i, true, new int[] {z}, b[0], b[2], scale);
+        }
+    }
 
     static MemoryCanvas build(final String id)
     {
@@ -79,16 +160,23 @@ class MurailleVueTest
         final File dirP = CiteShots.folder("murailles");
         final MemoryCanvas porte = build("porte_sud/porte_principale_et_barbacane_pont");
         coupe(porte, dirP, "coupe-porte-x", true, new int[] {146, 153, 158}, -21, 20, 12);
-        coupe(porte, dirP, "coupe-porte-z", false, new int[] {0, 9}, 138, 245, 9);
-        final MemoryCanvas eastC = build("courtine_1");
-        coupe(eastC, dirP, "coupe-est-lane", false, new int[] {243, 244}, -140, -55, 12);
+        coupe(porte, dirP, "coupe-porte-z", false, new int[] {0, 9}, 138, 245, 9); // reduction: inchangé, fin de la barbacane (porte sud fixe), pas un mur latéral
+        final Rempart.Cote eastWall = eastWall();
+        final double g = gate(eastWall);
+        final MemoryCanvas eastC = build("courtine_" + eastWall.index);
+        // Along the wall walk, from the inner face: two columns, from a third of the way down to the side gate
+        final double[] lane0 = eastWall.at(Math.min(35, g / 3), -2);
+        final double[] lane1 = eastWall.at(g, -2);
+        final int laneX = (int) Math.floor((lane0[0] + lane1[0]) / 2);
+        coupe(eastC, dirP, "coupe-est-lane", false, new int[] {laneX, laneX + 1}, (int) Math.floor(Math.min(lane0[1], lane1[1])), (int) Math.ceil(Math.max(lane0[1], lane1[1])), 12);
         final MemoryCanvas pontC = build("pont_levis/pont_de_la_porte");
         coupe(pontC, dirP, "coupe-pont-z", false, new int[] {0, 7}, 246, 329, 9);
         final File dir = CiteShots.folder("murailles");
-        final MemoryCanvas east = build("courtine_1");
-        // East wall (x = 245): profile across it at several z, each seen from the south, countryside on the right
-        coupe(east, dir, "coupe-est-a", true, new int[] {-160, -140, -118, -100}, 232, 258, 14);
-        coupe(east, dir, "coupe-est-b", true, new int[] {-80, -62, -55, -48}, 232, 258, 14);
+        final MemoryCanvas east = build("courtine_" + eastWall.index);
+        // East side wall: profile across it at several places, each seen from the south, countryside on the right; a: north of the side
+        // gate, b: round the side gate
+        coupesTravers(east, dir, "coupe-est-a", eastWall, new double[] {15, 35, 57, 75}, 14);
+        coupesTravers(east, dir, "coupe-est-b", eastWall, new double[] {g - 25, g - 7, g, g + 7}, 14);
     }
 
     /** The joint of the V wall and the palace wall (west), both faces, to see what hangs on them. */
@@ -110,22 +198,44 @@ class MurailleVueTest
     void vues()
     {
         final File dir = CiteShots.folder("murailles");
-        final MemoryCanvas east = build("courtine_1");
+        // The east side wall and its corners, read in the plan (plan.hexagon, corner towers), so the shots follow the enclosure
+        final Rempart.Cote w = eastWall();
+        final Rempart.Cote south = next(w);
+        final double g = gate(w);
+        final MemoryCanvas east = build("courtine_" + w.index);
         final MemoryCanvas toursAll = build("tours");
         final MemoryCanvas eastAll = new MemoryCanvas();
         east.forEach(eastAll::set);
         toursAll.forEach(eastAll::set);
-        vue(eastAll, dir, "est-long", 232, -200, 266, -20, 6, 0);
-        vue(eastAll, dir, "est-long-int", 232, -200, 266, -20, 6, 2);
-        vue(build("courtine_2"), dir, "poste-sud-est", 195, 70, 235, 110, 16, 0, 2);
-        vue(east, dir, "est-poste", 232, -150, 262, -110, 14, 0, 2);
-        vue(east, dir, "est-mach", 236, -180, 258, -146, 18, 0);
-        vue(east, dir, "est-hourd", 236, -70, 258, -36, 18, 0);
-        vue(east, dir, "est-porte", 225, -82, 262, -30, 12, 0, 3);
+        vue(eastAll, dir, "est-long", box(w, -25, g + 35, -13, 21), 6, 0);
+        vue(eastAll, dir, "est-long-int", box(w, -25, g + 35, -13, 21), 6, 2);
+        // The guard post at the south-east corner, on the wall toward the south gate
+        final int[] se = {(int) Math.round(south.seg.a[0]), (int) Math.round(south.seg.a[1])};
+        vue(build("courtine_" + south.index), dir, "poste-sud-est", se[0] - 50, se[1] - 10, se[0] - 10, se[1] + 30, 16, 0, 2);
+        vue(east, dir, "est-poste", box(w, 25, 65, -13, 17), 14, 0, 2);
+        vue(east, dir, "est-mach", box(w, -5, 29, -9, 13), 18, 0);
+        final Courtines.Feature[] f = Courtines.features(REMPART, w);
+        int h0 = -1;
+        int h1 = -1;
+        for (int s = 0; s < f.length && (h0 < 0 || f[s] == Courtines.Feature.HOURD); s++)
+        {
+            if (f[s] == Courtines.Feature.HOURD)
+            {
+                h0 = h0 < 0 ? s : h0;
+                h1 = s;
+            }
+        }
+        if (h0 >= 0)
+        {
+            vue(east, dir, "est-hourd", box(w, h0 - 2, h1 + 2, -9, 13), 18, 0);
+        }
+        final int[] porte = box(w, g - 27, g + 25, -20, 17);
+        vue(east, dir, "est-porte", porte, 12, 0, 3);
         final MemoryCanvas tours = build("tours");
-        vue(tours, dir, "coin-ne", 215, -205, 275, -145, 9, 0, 3);
+        final int[] ne = {(int) Math.round(w.seg.a[0]), (int) Math.round(w.seg.a[1])};
+        vue(tours, dir, "coin-ne", ne[0] - 30, ne[1] - 30, ne[0] + 30, ne[1] + 30, 9, 0, 3);
         vue(tours, dir, "bastion", -22, -325, 22, -285, 14, 0, 2);
-        final Rempart rempart = new Rempart(PLAN, TERRAIN::ground);
+        final Rempart rempart = REMPART;
         int shown = 0;
         for (final Rempart.Round t : rempart.rounds(Rempart.Kind.FLANC))
         {
@@ -144,8 +254,9 @@ class MurailleVueTest
         vue(gate, dir, "porte-barbacane", -14, 160, 14, 246, 9, 0, 1);
         final MemoryCanvas pont = build("pont_levis/pont_de_la_porte");
         vue(pont, dir, "pont-levis", -9, 246, 9, 300, 11, 0, 1);
-        vue(pont, dir, "pont-sud", -9, 290, 9, 330, 11, 0);
+        vue(pont, dir, "pont-sud", -9, 290, 9, 330, 11, 0); // reduction: inchangé, pont de la porte sud (fixe)
         final MemoryCanvas peage = build("peage/peage_so");
-        vue(peage, dir, "peage", -152, 116, -133, 132, 22, 0, 1);
+        final double[] pb = PLAN.element("peage_so").shape().bounds();
+        vue(peage, dir, "peage", (int) Math.floor(pb[0]) - 2, (int) Math.floor(pb[1]) - 2, (int) Math.ceil(pb[2]) + 2, (int) Math.ceil(pb[3]) + 2, 22, 0, 1);
     }
 }

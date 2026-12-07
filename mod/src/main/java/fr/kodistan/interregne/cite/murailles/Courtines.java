@@ -28,7 +28,7 @@ import java.util.function.BiPredicate;
  */
 public final class Courtines
 {
-    private enum Feature
+    enum Feature
     {
         NONE, BUTTRESS, MACH, HOURD, TURRET, GATE
     }
@@ -82,9 +82,10 @@ public final class Courtines
     // ---------------------------------------------------------------------------------------------------------------
     // What each stretch of the wall is doing along its length
 
-    private static Feature[] features(final Rempart r, final Cote w)
+    static Feature[] features(final Rempart r, final Cote w)
     {
         final int n = w.top.length;
+        final boolean side = linksCorners(r, w);
         final Feature[] f = new Feature[n];
         for (int s = 0; s < n; s++)
         {
@@ -97,8 +98,7 @@ public final class Courtines
                 }
                 continue;
             }
-            final boolean straight = Math.abs(w.tx) < 0.05 || Math.abs(w.tz) < 0.05;
-            if (straight && Math.floorMod(s + 31 * w.index, 130) >= 70 && Math.floorMod(s + 31 * w.index, 130) < 100 && !nearTower(r, w, s))
+            if (side && Math.floorMod(s + 31 * w.index, 130) >= 70 && Math.floorMod(s + 31 * w.index, 130) < 100 && !nearTower(r, w, s))
             {
                 f[s] = Feature.HOURD;
             }
@@ -132,6 +132,27 @@ public final class Courtines
             }
         }
         return f;
+    }
+
+    /**
+     * The side walls of the enclosure, from one corner tower to the next, carry the timber hoardings. Chosen by role rather than by
+     * slope: on the reduced enclosure these walls are no longer parallel to an axis, and a slope test would drop every hoarding.
+     */
+    static boolean linksCorners(final Rempart r, final Cote w)
+    {
+        return w.outer && atCorner(r, w.seg.a) && atCorner(r, w.seg.b);
+    }
+
+    private static boolean atCorner(final Rempart r, final double[] p)
+    {
+        for (final Rempart.Round t : r.rounds(Rempart.Kind.COIN))
+        {
+            if (Geo.dist(t.x(), t.z(), p[0], p[1]) <= 2)
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** A hoarding would run into a tower's ring: leave the stretch to the plain wall. */
@@ -192,7 +213,7 @@ public final class Courtines
         final int k = (int) Math.floor(d + half);
         final int g = r.ground.applyAsInt(x, z);
         final int walk = w.walkAt(s);
-        final Feature f = features[(int) Math.max(0, Math.min(features.length - 1, Math.round(s)))];
+        final Feature f = hoardingRow(w, features, s, d);
         final Opening o = w.opening(s);
         final Direction out = w.out(x, z);
 
@@ -212,6 +233,38 @@ public final class Courtines
         {
             foot(c, w, f, o, Escaliers.entrance(runs, s), x, z, k, g, out, seed);
         }
+    }
+
+    private static Feature featureAt(final Feature[] features, final double s)
+    {
+        return features[(int) Math.max(0, Math.min(features.length - 1, Math.round(s)))];
+    }
+
+    /**
+     * The feature of a column, except that a hoarding is decided for the whole row of blocks across the wall (along its main
+     * outward direction): on a sloping side wall the s of one row spans a few blocks, and a gallery whose end cut that row would
+     * leave its roof hanging over a plain parapet. On a wall parallel to an axis the row has one s, and nothing changes.
+     */
+    private static Feature hoardingRow(final Cote w, final Feature[] features, final double s, final double d)
+    {
+        final Feature f = featureAt(features, s);
+        if (!w.outer || f == Feature.GATE || f == Feature.TURRET)
+        {
+            return f;
+        }
+        final Direction o = w.out();
+        final double along = w.tx * o.getStepX() + w.tz * o.getStepZ();
+        final double across = w.nx * o.getStepX() + w.nz * o.getStepZ();
+        final Feature row = featureAt(features, s - d * along / across);
+        if (row == Feature.HOURD)
+        {
+            return row;
+        }
+        if (f == Feature.HOURD)
+        {
+            return row == Feature.GATE || row == Feature.TURRET ? Feature.NONE : row;
+        }
+        return f;
     }
 
     private static boolean onPath(final Rempart r, final int x, final int z)
