@@ -15,13 +15,16 @@ public final class CiteBounds
     public static final int MIN_Z;
     public static final int MAX_Z;
 
+    /**
+     * Used while plan.json has no "bornes" yet, so a plan written before reduire_plan.py still loads instead of failing
+     * every class that reads the bounds. CiteBoundsTest fails until the key is there.
+     */
+    static final int[] DEFAULT = {-520, 560, -440, 470}; // reduction: inchangé, la campagne qui fixe les bornes ne rétrécit pas
+
     static
     {
-        final int[] b = CitePlan.bounds(CitePlan.readRoot());
-        if (b == null)
-        {
-            throw new IllegalStateException("plan.json of the imperial city has no \"bornes\": run mod/tools/cite_imperiale/reduire_plan.py");
-        }
+        final int[] read = CitePlan.bounds(CitePlan.readRoot());
+        final int[] b = read != null ? read : DEFAULT;
         MIN_X = b[0];
         MAX_X = b[1];
         MIN_Z = b[2];

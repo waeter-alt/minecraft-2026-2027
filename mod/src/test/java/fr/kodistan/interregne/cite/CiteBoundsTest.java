@@ -23,7 +23,7 @@ class CiteBoundsTest
     @Test
     void boundsAreThePlans()
     {
-        assertNotNull(plan.bounds, "plan.json has no \"bornes\"");
+        assertNotNull(plan.bounds, "plan.json has no \"bornes\": run mod/tools/cite_imperiale/reduire_plan.py (CiteBounds falls back to its default meanwhile)");
         assertArrayEquals(plan.bounds, new int[] {CiteBounds.MIN_X, CiteBounds.MAX_X, CiteBounds.MIN_Z, CiteBounds.MAX_Z});
         assertArrayEquals(plan.bounds, new int[] {CiteClearance.MIN_X, CiteClearance.MAX_X, CiteClearance.MIN_Z, CiteClearance.MAX_Z});
     }

@@ -8,6 +8,10 @@ MurailleVueTest (232, 236, 258, 266), et les bornes 520 / 560 hors de CiteBounds
 Une ligne est acceptée si elle porte le marqueur « // reduction: inchangé, <raison> » : à réserver aux constantes qui ne
 dépendent pas de l'enceinte (un angle de 245°, le sud de la campagne qui ne bouge pas…).
 
+Les pièces fixes d'autres fichiers (porte sud, grand escalier, angles de la tour du mage, couleur des poses) sont
+justifiées ici, dans EXCEPTIONS, ligne par ligne : chaque entrée donne le fichier, un motif que la ligne doit
+contenir et la raison. Une ligne qui change sort de l'exception et redevient signalée.
+
 Usage :
     python mod/tools/cite_imperiale/audit_reduction.py              # tout le Java de la cité
     python mod/tools/cite_imperiale/audit_reduction.py A.java B.java  # seulement ces fichiers
@@ -27,6 +31,28 @@ SEULS = [245, 252, 302, 238, 330, 380, 230, 280, 205, 212, 102, 232, 236, 258, 2
 BORNES = [520, 560]
 FICHIERS_BORNES = {"CiteBounds.java", "CiteBoundsTest.java"}
 PAIRES = [(150, 107), (250, -55), (245, -55), (125, 112), (172, 80)]
+
+# (fichier, motif de la ligne, raison) : lignes de pièces fixes dont les littéraux ne dépendent pas de l'enceinte. Le
+# motif reprend la ligne au plus près : si elle change, elle redevient signalée.
+EXCEPTIONS = [
+    ("PorteSud.java", r"static final int DECK_Z1 = 245;", "pont de la barbacane, porte sud fixe"),
+    ("PorteSud.java", r"SPANS = \{\{216, 225\}, \{230, 237\}\};", "arches du pont, porte sud fixe"),
+    ("PorteSud.java", r"final boolean river = g < 64 && z >= 212;", "fleuve au sud, campagne fixe"),
+    ("PorteSud.java", r"if \(Math\.abs\(x\) == 8 && z > 172 && z < 236\)", "parapets de la barbacane, porte sud fixe"),
+    ("PorteSud.java", r"final int z0 = 238;", "pont-levis, porte sud fixe"),
+    ("GrandEscalier.java", r"final int y = treadTop\(102\);", "pied du grand escalier, chaîne fixe"),
+    ("GrandEscalier.java", r"for \(int z = 101; z <= 102; z\+\+\)", "pied du grand escalier, chaîne fixe"),
+    ("GrandEscalier.java", r"p\.set\(x, y \+ 10, 102, Pen\.LAMPE\.get\(\)\);", "lanterne au pied du grand escalier, chaîne fixe"),
+    ("TourDuMage.java", r"final double\[\] angles = \{200, 215, 230, 245, 295, 310, 325, 340, 160, 145, 20, 35\};", "angles en degrés, pas des coordonnées"),
+    ("TourDuMage.java", r"for \(final double deg : new double\[\] \{200, 230, 260, 280, 310, 340, 20, 50, 130, 160\}\)", "angles en degrés, pas des coordonnées"),
+    ("CitePoses.java", r"new Color\(150, 190, 230\)", "composante RGB d'une couleur de carte, pas une coordonnée"),
+]
+EXCEPTIONS = [(f, re.compile(m), r) for f, m, r in EXCEPTIONS]
+
+
+def excepte(nom, brute):
+    return any(f == nom and m.search(brute) for f, m, _ in EXCEPTIONS)
+
 
 MARQUEUR = re.compile(r"//\s*reduction:\s*inchang[ée]\s*,\s*\S")
 NOMBRE = r"(?:\.0+)?[dDfFlL]?"
@@ -97,7 +123,7 @@ def auditer(chemin):
             continue
         motifs = MOTIFS_PAIRES + MOTIFS_SEULS + ([] if nom in FICHIERS_BORNES else MOTIFS_BORNES)
         for etiquette, motif in motifs:
-            if motif.search(code):
+            if motif.search(code) and not excepte(nom, brute):
                 trouves.append((chemin, no, etiquette, brute.strip()))
                 break
     return trouves
