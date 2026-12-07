@@ -42,13 +42,13 @@ Une différence vient du monde et pas de la réduction : la **borne de quai au p
 Les mêmes points dans les deux mondes, de préférence à pied (`/gamemode survival`), pour sentir les distances. Les coordonnées sont celles des captures du comparatif.
 
 1. **Porte sud** (`3000 -31 200`, regard nord) puis l'**axe** jusqu'à la fontaine (z 128 → 34) : quasi identiques, c'est attendu.
-2. **Place** : regarder vers l'est (`3027 -23 0`) et vers l'ouest (`2973 -23 0`). Le rempart est plus proche en 80 %.
+2. **Place** : depuis le côté est (`3027 -23 0`, regard ouest) et depuis le côté ouest (`2973 -23 0`, regard est). Le rempart est plus proche en 80 %.
 3. **Montée au palais** : pied de l'escalier (`2991 -23 -20`), palier C, haut des volées. Seule la borne du pied diffère.
 4. **Quartier 26** depuis le palier B (`2991 -13 -76`, regard ouest, et `2991 2 -76` pour voir par-dessus le V) : c'est là que la réduction se voit le plus.
 5. **Emplacement de la rangée** (`2934 -27 76`, regard est) : la rangée en 100 %, la maison `m3` et le dégagé en 80 %.
 6. **Écuries** (`3002 -29 112`, regard ouest) : acheter un cheval pour vérifier le vendeur unique.
 7. **Coin sud-ouest** (poterne et péage : en 100 % vers `2875 112`, en 80 % vers `2905 126`) et **coin sud-est** (atelier d'armes et poterne : `3125 112` contre `3095 126`).
-8. **Hourds du mur ouest**, de près : en 100 % vers `2770 -8 -120` (regard est), en 80 % vers `2806 -8 -124` (regard vers le mur oblique).
+8. **Hourds du mur ouest**, de près : en 100 % vers `2770 -8 -120` (regard ouest, face au mur), en 80 % vers `2806 -8 -124` (regard vers le mur oblique).
 9. **Devanture de l'enchanteur** (`3085 -24 41`, regard ouest) : l'étoile à 8 branches, la même dans les deux mondes (voir §2).
 10. **Jardins du palais** : les belvédères sont plus près du mur en 80 % (25,7 blocs du centre de la tour d'angle, au lieu de 46,6).
 
