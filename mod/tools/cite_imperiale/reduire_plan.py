@@ -1,6 +1,8 @@
 """Plan 80 % de la cité impériale, recalculé à partir du plan 100 % (chantier cite-reduction, conception §2.3-2.4).
 
 python mod/tools/cite_imperiale/reduire_plan.py             réécrit les JSON du plan et le rapport
+python mod/tools/cite_imperiale/reduire_plan.py --variantes  chiffre, sans rien écrire, les variantes B (fixe en place) et C
+                                                            (enceinte ×0,89, fixe rapproché) : voir la note plus bas
 python mod/tools/cite_imperiale/reduire_plan.py --verifier  ne fait que recalculer et comparer : code 1 si un JSON du
                                                             dépôt ou le rapport diffère de ce que le script produirait,
                                                             si le ratio d'aire sort de [0,77 ; 0,83], si une pièce fixe
@@ -16,6 +18,12 @@ Chaque élément reçoit un traitement :
              du palais, bouts de rues et de routes aux portes et aux poternes, allées des quartiers) ;
   retiré     rangée de boutiques sans vendeur et son parvis.
 Les positions tranchées à la main sont toutes dans PLACEMENTS.
+
+EN ATTENTE DE DUNCAN. Le traitement « enveloppe » des quartiers 26/27 (terrasses à 74/57/21 %, parcelles 30 × 22 de 40 à
+18 par côté), de la plateforme du palais (93 %) et du canal du palais redessine des pièces que la fiche (point 3) déclare
+fixes, et l'hexagone HEX_80 (448 × 450) n'est pas l'« environ 440 × 400, ×0,89 sur chaque côté » qu'il a décidé. Ce plan
+est donc une proposition (variante A), pas une décision : --variantes montre que ni B ni C n'atteignent 80 % sans
+redessiner une pièce fixe, et le choix entre A, B et C lui revient.
 """
 import argparse
 import copy
@@ -886,17 +894,212 @@ def rapport(ref, out, info, j):
     return "\n".join(L) + "\n", ratio
 
 
+# ---------------------------------------------------------------- variantes (--variantes)
+#
+# Le plan 80 % écrit par ce script RÉDUIT les quartiers 26/27 et la plateforme du palais, et son enceinte (448 × 450) n'est
+# pas l'hexagone « environ 440 × 400, ×0,89 sur chaque côté » décidé par Duncan. Ces deux points sont des décisions qui
+# lui reviennent (fiche, point 3). --variantes chiffre les deux autres façons de faire, sans rien écrire, pour qu'il
+# tranche sur pièces : A = ce plan ; B = tout le fixe à sa place ; C = enceinte ×0,89, le fixe rapproché par homothétie.
+
+# Pièces de la liste « fixe » de la fiche (point 3), telles que nommées dans plan.json.
+FIXE_POINT3 = ("Palais impérial", "Plateforme du palais", "Grand escalier", "Porte principale et barbacane-pont",
+               "Pont de la porte", "Péage SO", "Péage SE", "Bassin haut", "Canal du palais", "Canal de l'escalier",
+               "Canal sud", "Canal du Croissant")
+QUARTIERS = "Quartier résidentiel"
+K_HOMOTHETIE = 0.89
+CENTRE_HOMOTHETIE = (0, -75)   # centre de l'emprise 100 % (x -245…245, z -300…150)
+# Marges au rempart d'aujourd'hui (100 %) : quartiers et plateforme à 7 de l'axe du mur.
+MARGES = {"Plateforme du palais": MARGE_PLATEFORME}
+# Accrochées au mur (portes, péages hors les murs) : elles suivent le mur, on ne contrôle pas leur marge.
+ACCROCHEES = ("Porte principale et barbacane-pont", "Péage SO", "Péage SE")
+
+
+def _shape(o):
+    from check_plan_logique import Shape  # même tramage que le contrôleur
+    return Shape.of(o)
+
+
+def _pieces_ville(plan, hexa):
+    """Éléments et eaux de plan.json dans l'enceinte (ou accrochés au mur), avec leurs cases."""
+    out = []
+    for sec in ("elements", "eau"):
+        for o in plan[sec]:
+            if ecart_hors(hexa, o) >= 0 and o.get("name") not in ACCROCHEES:
+                continue
+            s = _shape(o)
+            if s is not None:
+                out.append((o["name"], o, s.cells()))
+    return out
+
+
+def _translate(o, dx, dz):
+    o = translate(o, dx, dz)
+    if "arc" in o:
+        o["arc"] = [num(o["arc"][0] + dx), num(o["arc"][1] + dz)] + o["arc"][2:]
+    return o
+
+
+def _ecart(m_ou_hexa, cells):
+    """Distance la plus faible des cases à l'axe d'un mur (Mur) ou du rempart (hexagone), bord de case compris."""
+    if isinstance(m_ou_hexa, Mur):
+        return min(m_ou_hexa.d((x + 0.5, z + 0.5)) for x, z in cells) - 0.5
+    ms = murs(m_ou_hexa)
+    return min(m.d((x + 0.5, z + 0.5)) for m in ms for x, z in cells) - 0.5
+
+
+def _marge(nom):
+    return MARGES.get(nom, MARGE_QUARTIERS if nom.startswith(QUARTIERS) else 0)
+
+
+def _homothetie(pieces, qui):
+    """Translate chaque pièce retenue par `qui` : le centre de son groupe (champ « groupe », sinon elle-même) va à
+    son image par l'homothétie ; les terrasses d'un même quartier bougent donc ensemble."""
+    cx, cz = CENTRE_HOMOTHETIE
+    boites = {}
+    for nom, o, _ in pieces:
+        g = o.get("groupe", nom)
+        b = bbox(o)
+        if g in boites:
+            a = boites[g]
+            b = (min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3]))
+        boites[g] = b
+    out, vecteurs = [], {}
+    for nom, o, cells in pieces:
+        if not qui(nom):
+            out.append((nom, o, cells))
+            continue
+        g = o.get("groupe", nom)
+        b = boites[g]
+        x, z = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
+        dx, dz = round((K_HOMOTHETIE - 1) * (x - cx)), round((K_HOMOTHETIE - 1) * (z - cz))
+        vecteurs[g] = (dx, dz)
+        o2 = _translate(o, dx, dz)
+        out.append((nom, o2, _shape(o2).cells()))
+    return out, vecteurs
+
+
+def _fixe(nom):
+    return nom in FIXE_POINT3 or nom.startswith(QUARTIERS)
+
+
+def _chevauchements(avant, apres):
+    """Paires de pièces qui se chevauchent après et ne se chevauchaient pas avant : {(a, b): cases}."""
+    base = set()
+    for i in range(len(avant)):
+        for k in range(i + 1, len(avant)):
+            if avant[i][2] & avant[k][2]:
+                base.add((avant[i][0], avant[k][0]))
+    out = {}
+    for i in range(len(apres)):
+        for k in range(i + 1, len(apres)):
+            n = len(apres[i][2] & apres[k][2])
+            if n and (apres[i][0], apres[k][0]) not in base:
+                out[(apres[i][0], apres[k][0])] = n
+    return out
+
+
+def _hors_mur(hexa, pieces):
+    out = []
+    for nom, o, cells in pieces:
+        if nom in ACCROCHEES:
+            continue
+        marge = _marge(nom)
+        e = _ecart(hexa, cells)
+        if e < marge - 1e-6:
+            out.append((nom, e, marge))
+    return out
+
+
+def variantes(ref):
+    plan = ref["plan.json"]
+    hex100 = [tuple(p) for p in plan["enceinte"]["hexagone"]]
+    a100 = raster(hex100)
+    L = []
+    w = L.append
+    base = _pieces_ville(plan, hex100)
+
+    # B : tout le fixe à sa place. Chaque côté de l'hexagone ne peut rentrer que de la plus petite marge libre des pièces
+    # fixes (moins la marge exigée) ; aucun bâtiment non fixe ne bouge non plus.
+    w("== Variante B : tout le fixe à sa place (quartiers 26/27, plateforme, canal, péages, porte sud)")
+    ms = murs(hex100)
+    reculs = []
+    for i, m in enumerate(ms):
+        a, b = hex100[i], hex100[(i + 1) % len(hex100)]
+        best, qui = math.inf, None
+        for nom, o, cells in base:
+            if nom in ACCROCHEES:
+                continue
+            d = _ecart(m, cells) - _marge(nom)
+            if d < best:
+                best, qui = d, nom
+        reculs.append(max(0.0, best))
+        w(f"  côté {fmt(a)}-{fmt(b)} : peut rentrer de {num(max(0.0, best))} blocs au plus (bloqué par {qui})")
+    # Hexagone B : chaque côté décalé vers l'intérieur de son recul, sommets = intersections des côtés voisins.
+    dec = []
+    for m, rcl in zip(ms, reculs):
+        dec.append(((m.a[0] + rcl * m.nx, m.a[1] + rcl * m.nz), (m.b[0] + rcl * m.nx, m.b[1] + rcl * m.nz)))
+    hexb = [inter(*dec[i - 1], *dec[i]) for i in range(len(dec))]
+    ab = raster(hexb)
+    w(f"  aire au mieux : {ab} blocs², soit {ab / a100:.1%} du 100 % (cible 80 % ± 3) : la cible est hors d'atteinte")
+    w("  sans redessiner au moins une pièce fixe. Les quartiers 26/27 vont du V jusqu'à 7 blocs des murs latéraux et")
+    w("  sud : ils remplissent tout l'espace entre la ville et le rempart, c'est là que se prendrait la surface.")
+    w("")
+
+    # C : enceinte ×0,89 autour du centre de l'emprise ; le fixe est rapproché par homothétie (son centre suit, sa forme
+    # ne change pas) ; le reste (boutiques, maisons, places) reste à sa place, comme le demande la fiche.
+    cx, cz = CENTRE_HOMOTHETIE
+    hexc = [(cx + K_HOMOTHETIE * (x - cx), cz + K_HOMOTHETIE * (z - cz)) for x, z in hex100]
+    ac = raster(hexc)
+    xs = [p[0] for p in hexc]
+    zs = [p[1] for p in hexc]
+    w(f"== Variante C : enceinte ×{str(K_HOMOTHETIE).replace('.', ',')} autour de {fmt(CENTRE_HOMOTHETIE)}, fixe rapproché par homothétie, forme gardée")
+    w(f"  hexagone {' '.join(fmt(p) for p in hexc)}")
+    w(f"  emprise {num(max(xs) - min(xs))} × {num(max(zs) - min(zs))} blocs ; aire {ac} blocs², soit {ac / a100:.1%} du 100 %")
+    apres, deplace = _homothetie(base, _fixe)
+    w("  pièces fixes rapprochées (translation, forme identique) :")
+    for nom, (dx, dz) in deplace.items():
+        w(f"    {nom} : translation {fmt((dx, dz))}")
+    hors = _hors_mur(hexc, apres)
+    w(f"  pièces qui sortent du nouveau rempart ou passent sous leur marge : {len(hors)}")
+    for nom, e, marge in hors:
+        w(f"    {nom} : à {num(e)} de l'axe du mur (marge exigée {marge})")
+    ch = _chevauchements(base, apres)
+    w(f"  chevauchements nouveaux entre pièces : {len(ch)}")
+    for (a, b), n in sorted(ch.items(), key=lambda kv: -kv[1]):
+        w(f"    {a} / {b} : {n} cases")
+    w("  Un seul de ces défauts suffit à dire qu'il faudrait redessiner une pièce fixe ou déplacer des boutiques.")
+    w("")
+
+    # C' : homothétie de tout le plan (centres de toutes les pièces ×0,89, formes gardées).
+    w("== Variante C' : même enceinte, TOUTES les pièces rapprochées par homothétie (boutiques comprises), formes gardées")
+    tout, _ = _homothetie(base, lambda nom: True)
+    hors = _hors_mur(hexc, tout)
+    ch = _chevauchements(base, tout)
+    w(f"  pièces hors du rempart ou sous leur marge : {len(hors)} ; chevauchements nouveaux : {len(ch)}")
+    for nom, e, marge in hors:
+        w(f"    hors mur : {nom} à {num(e)} (marge {marge})")
+    for (a, b), n in sorted(ch.items(), key=lambda kv: -kv[1]):
+        w(f"    {a} / {b} : {n} cases")
+    return "\n".join(L) + "\n"
+
+
 # ---------------------------------------------------------------- programme
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--verifier", action="store_true", help="recalcule et compare, n'écrit rien")
+    ap.add_argument("--variantes", action="store_true",
+                    help="chiffre les variantes B (fixe en place) et C (×0,89, fixe rapproché), n'écrit rien")
     args = ap.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
 
     ref = lire_reference()
+    if args.variantes:
+        sys.path.insert(0, str(HERE))
+        print(variantes(ref), end="")
+        return 0
     j = Journal()
     out, info = reduire(ref, j)
     rap, ratio = rapport(ref, out, info, j)

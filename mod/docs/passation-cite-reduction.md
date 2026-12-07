@@ -4,6 +4,24 @@ Pour la visite de Duncan, qui doit choisir entre la version 100 % et la version 
 
 **Rien de ce chantier n'a été testé en jeu par un humain.** Les preuves sont le contrôleur du plan, les tests (JUnit, GameTests) et des captures prises par RouteShot sur des copies jetables des deux mondes.
 
+## 0. À lire avant de comparer : le 80 % livré sort de la fiche sur deux points
+
+`Cite_test_80` est **une proposition (variante A), pas une décision prise à la place de Duncan**. Elle fait deux choses que la fiche lui réservait :
+
+1. **Elle redessine des pièces « fixes » (fiche, point 3).** Les quartiers 26/27, ses terrasses à huttes, perdent plus de la moitié de leurs emplacements : les parcelles de 30 × 22 passent de **40 à 18 par côté** (Y86 : 14 → 9, Y82 : 18 → 8, Y78 : 8 → 1). La plateforme du palais tombe à 93 % (coins nord coupés), le bout du canal du palais suit les coins, et les péages sont déplacés avec leur poterne.
+2. **Elle ne suit pas la forme que Duncan avait fixée.** Il avait dit environ 440 × 400, ×0,89 sur chaque côté. On a livré 448 × 450 : le nord-sud ne change pas, les coins sud rentrent de 105 blocs, et la ville finit en pointe vers le sud. Les murs latéraux deviennent obliques, et la marche de la porte sud au palais garde sa longueur.
+
+**Pourquoi.** La fiche demandait trois choses qu'on ne peut pas tenir ensemble : 80 % de la surface, une forme ×0,89, et toutes les pièces fixes gardées telles quelles. Le script le chiffre (`python mod/tools/cite_imperiale/reduire_plan.py --variantes`, qui n'écrit rien) :
+
+| Variante | Enceinte | Surface | Ce qu'elle casse |
+|---|---|---|---|
+| **A**, le monde `Cite_test_80` | 448 × 450, en pointe vers le sud | 80,2 % | quartiers 26/27 et plateforme redessinés (ci-dessus) |
+| **B**, tout le fixe reste à sa place | 490 × 450 | **100 %** | rien, mais **aucune réduction possible** : les quartiers 26/27 vont du V jusqu'à 7 blocs des murs latéraux et sud, et la plateforme touche le rempart nord. Aucun côté de l'hexagone ne peut rentrer d'un seul bloc. |
+| **C**, sa forme : ×0,89 autour du centre de l'emprise, le fixe rapproché par homothétie (déplacé, même forme) | 436 × 400 | 79,2 % | les 6 terrasses et la plateforme dépassent le rempart, de 3 à 17 blocs ; la porte sud recule de 29 blocs et vient sur les écuries et les maisons sud-est ; la plateforme glisse sur le grand escalier (450 cases) ; les terrasses chevauchent l'église, l'hôtel de ville, la taverne, la banque et des boutiques des deux côtés. 22 chevauchements en tout. |
+| **C'**, comme C, mais toutes les pièces rapprochées, boutiques comprises | 436 × 400 | 79,2 % | même problème aux murs, et 31 chevauchements, dont le croissant sur le casino, l'HdV, la banque et la taverne |
+
+Donc toute version à 80 % oblige à redessiner au moins une pièce fixe. Choisir **laquelle** revient à Duncan : réduire les quartiers 26/27 (A), réduire les quartiers et en plus raccourcir l'axe porte sud → palais (C), ou garder la cité à 100 % (B). Ce sont les questions 2 et 4 du §6. Tant qu'il n'a pas tranché, le point 3 de la fiche n'est pas rempli, et la branche ne doit pas être fusionnée.
+
 ## 1. La version 100 % est intacte
 
 - La branche `feature/cite-imperiale` et le worktree `mc-cite-imperiale` n'ont reçu aucun commit.
@@ -27,8 +45,8 @@ Une différence vient du monde et pas de la réduction : la **borne de quai au p
 ## 3. Ce qui a changé dans la version 80 %
 
 - **L'enceinte** passe de 172 725 à 138 460 blocs² : **80,2 %**. Elle mesure 448 × 450 blocs (au lieu de 490 × 450). Le sommet nord et la porte sud ne bougent pas. Les coins nord rentrent de 21 blocs, les portes ouest et est de 56, et les coins sud de 105 : la ville finit plus en pointe vers le sud.
-- **Ce qui ne bouge pas** : la porte sud et la barbacane, l'axe, la place et la fontaine, le croissant et les étals, le grand escalier, le Bassin haut, l'avenue, le palais et ses jardins, et toutes les boutiques et services, à leur taille et à leur place. **La marche de la porte sud au palais garde donc sa longueur** : la réduction retire surtout du vide sur les côtés.
-- **Ce qui rétrécit** : les quartiers 26/27 (les terrasses à huttes, environ 55 % de leur surface : parcelles de 30 × 22 par côté, 14 → 9 sur Y86, 18 → 8 sur Y82, 8 → 1 sur Y78), la plateforme du palais (93 %, coins NE et NO coupés).
+- **Ce qui ne bouge pas** : la porte sud et la barbacane, l'axe, la place et la fontaine, le croissant et les étals, le grand escalier, le Bassin haut, l'avenue, le palais et ses jardins, et toutes les boutiques et services, à leur taille et à leur place. **La marche de la porte sud au palais garde donc sa longueur** : la surface retirée est prise sur les quartiers 26/27 et sur les côtés (voir §0).
+- **Ce qui rétrécit, hors fiche (voir §0)** : les quartiers 26/27 (les terrasses à huttes, environ 55 % de leur surface : parcelles de 30 × 22 par côté, 14 → 9 sur Y86, 18 → 8 sur Y82, 8 → 1 sur Y78), la plateforme du palais (93 %, coins NE et NO coupés).
 - **Ce qui a bougé, sans changer de taille** :
   - la **rangée sans vendeur** du sud-ouest est retirée. Sa place reçoit la maison à colombages `m3`, porte à l'ouest sur la diagonale SO, et un petit dégagé pavé ;
   - les **poternes SO et SE**, avec leurs péages et le premier tronçon de leur route, se sont rapprochées de la porte sud d'environ 33 blocs ;
@@ -66,9 +84,9 @@ Dans `mod/docs/img/cite-reduction/` :
 Aucune n'est tranchée. La version 100 % intacte sert justement à les juger.
 
 1. **100 % ou 80 % ?** C'est la question du chantier.
-2. **Quartiers 26/27, plateforme, jardins, canal, péages.** Les 80 % ne s'obtiennent qu'en réduisant les quartiers 26/27 (41 % de la surface, le nord étant fixe). Pour la même raison, la plateforme du palais perd ses coins nord, le bout du canal du palais suit les coins, les jardins se rapprochent du mur et les péages sont déplacés avec leur poterne. Ces pièces étaient dans la liste « fixe » de la fiche : accepte-t-il qu'elles soient réduites ou déplacées ?
+2. **Quelle pièce fixe redessiner, s'il en faut une (§0) ?** A : réduire les quartiers 26/27 (40 → 18 parcelles par côté), la plateforme (93 %), le canal du palais, et déplacer les péages, c'est-à-dire `Cite_test_80`. C : sa forme 440 × 400. Même rapprochés, les quartiers dépassent encore le rempart, donc il faut les redessiner aussi, et en plus raccourcir l'axe porte sud → palais (palais, plateforme, escalier ou porte sud). B : ne rien réduire. Aucune de ces trois options n'est prise à sa place.
 3. **La marche porte sud → palais garde sa longueur.** Veut-il en plus un axe plus court (porte reculée), ou un croissant et un escalier resserrés ? Ce sont des pièces réservées.
-4. **La forme** : 448 × 450 au lieu des « environ 440 × 400 » annoncés, avec une ville plus en pointe vers le sud. Ça lui va ?
+4. **La forme** : Duncan avait décidé environ 440 × 400 (×0,89). `Cite_test_80` fait 448 × 450, en pointe vers le sud, avec des murs latéraux obliques d'environ 16°. C'est un écart à sa décision, pas un point ouvert. S'il tient au 440 × 400, c'est la variante C (§0) : il faut redessiner l'axe du palais en plus des quartiers. Si l'écu en pointe lui va, on garde A.
 5. **« Deux rangées »** : les données n'en contenaient qu'une (`rangee_grand_rue_ouest`, « rue du Sud-Ouest »), sous deux noms. Seule celle-là est retirée ; les trois ruelles pavées restent. Pensait-il aussi à elles ?
 6. **`m3`** a changé de place et de façade (nord → ouest), à taille égale. L'arbre du mage, les poternes et le kiosque ont bougé (§3). À valider en jeu.
 7. **La borne du pied d'escalier** : republier `Cite_test` plus tard, une fois le choix fait ?
@@ -80,6 +98,7 @@ Aucune n'est tranchée. La version 100 % intacte sert justement à les juger.
 
 ## 7. Et après
 
-- Si le 80 % est retenu : fusionner `feature/cite-reduction` dans `feature/cite-imperiale`, puis décider du sort de `Cite_test` (le remplacer par `Cite_test_80`, ou le republier régénéré).
+- **Avant toute fusion** : Duncan choisit A, B ou C (§0). Si c'est C, il faut un nouveau plan et un nouveau monde : `Cite_test_80` ne correspond qu'à A.
+- Si le 80 % de la variante A est retenu : fusionner `feature/cite-reduction` dans `feature/cite-imperiale`, puis décider du sort de `Cite_test` (le remplacer par `Cite_test_80`, ou le republier régénéré).
 - Si le 100 % est retenu : il suffit de ne pas fusionner la branche. Les correctifs indépendants de la taille (étoile à 8 branches, vendeur de chevaux unique, hourds par rôle, kiosque posé, chemins de ronde accessibles) peuvent être repris à part.
 - Ensuite, B2 : les boutiques selon leurs concepts.
