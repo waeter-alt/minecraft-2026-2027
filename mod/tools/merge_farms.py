@@ -56,9 +56,15 @@ SIDE = {}
 # Sol du champ force par variante (y relatif a la hutte), quand le bord ne dit pas la verite.
 # jungle : ferme sur pilotis ; le bord n'est que de la substitution jusqu'a y=-5, mais les poteaux partent de la
 # couche 0 de la boite (y=-9, toute en blocksolidsubstitution) : c'est le sol, sinon le champ flotte a 4 blocs.
+# medieval*/altfarmer : le bord n'est que de la substitution, la hutte retombe sur y=-1, mais la cour du jar (chemins,
+# plein sous l'air de y=-1) est a y=-2 : a -1, le champ dominait une cour en fosse.
 GROUND = {'jungle/agriculture/horticulture/farmer': -9}
+GROUND.update({'medieval%s/agriculture/horticulture/altfarmer' % w: -2 for w in ('oak', 'birch', 'spruce', 'darkoak')})
 PLANT_WORDS = ('grass', 'fern', 'flower', 'bush', 'sapling', 'torch', 'tulip', 'poppy', 'dandelion', 'orchid',
                'allium', 'bluet', 'daisy', 'lily', 'rose', 'peony', 'lilac', 'vine', 'carpet', 'button', 'snow', 'leaves')
+
+
+PERCHED = ('lantern', 'torch', 'candle', 'flower_pot')
 
 
 def entry(name, **props):
@@ -105,7 +111,8 @@ def read_level(z, path):
 
 def remove_scarecrows(cells, tiles):
     """Les deux moities de chaque epouvantail. La moitie basse devient le bloc qui l'entoure le plus souvent dans sa
-    couche s'il porte quelque chose (sol, substitution), sinon l'air de sa couche ; la haute, l'air de sa couche."""
+    couche s'il porte quelque chose (sol, substitution), sinon l'air de sa couche ; la haute, l'air de sa couche, et ce
+    qui etait pose dessus (lanterne, torche) part avec elle."""
     found = [p for p, e in cells.items() if str(e['Name']) == SCARECROW]
     done = []
     for p in found:
@@ -113,6 +120,11 @@ def remove_scarecrows(cells, tiles):
         x, y, z_ = p
         if str(e.get('Properties', {}).get('half', 'lower')) == 'upper':
             cells[p] = layer_air(y)
+            # truedwarven pose une lanterne ou une torche sur la tete de l'epouvantail : sans lui, elle flotterait
+            top = (x, y + 1, z_)
+            if top in cells and any(w in str(cells[top]['Name']) for w in PERCHED)                     and str(cells[top].get('Properties', {}).get('hanging', 'false')) != 'true':
+                cells[top] = layer_air(y + 1)
+                tiles.pop(top, None)
         else:
             around = [cells[n] for n in ((x + 1, y, z_), (x - 1, y, z_), (x, y, z_ + 1), (x, y, z_ - 1))
                       if n in cells and str(cells[n]['Name']) != SCARECROW]

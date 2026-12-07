@@ -19,6 +19,8 @@ Controle automatique par image (ecrit dans controle.txt et imprime) :
 - champ : chaque case etiquetee est une terre labouree a la surface, posee sur du plein, sans rien au-dessus d'elle
   (chevauchement avec le batiment) ;
 - porte : positions des portes relatives a la hutte, comparees au niveau 1.
+Pour « en l'air » et « trous », le plan du jar est pose de la meme facon : « dont N absents du plan du jar » compte ce
+qui est de notre fait (0 = defauts herites de MineColonies).
 """
 import collections
 import json
@@ -227,16 +229,35 @@ def doors(cells, off):
 _jar = []
 
 
-def changed(key, level, cells, off):
-    """Cases du plan du jar (porte comprise) qui ne sont plus les memes chez nous, hors epouvantails retires."""
+def jar_cells(key, level):
+    """Le plan du jar, en cases relatives a la hutte (entrees nbtlib)."""
     import merge_farms as M
     if not _jar:
         _jar.append(M.jar())
-    _, jc, _, _, _, _, _ = M.read_level(_jar[0], M.PACKS + key + '%d.blueprint' % level)
+    return M.read_level(_jar[0], M.PACKS + key + '%d.blueprint' % level)[1]
+
+
+def jar_defects(key, level, size, off, surface, top):
+    """Les defauts du plan du jar pose de la meme facon, dans notre repere : ce qui y est deja n'est pas de notre fait."""
+    cells = {(x, y, z): (SUB, {}) for x in range(size[0]) for y in range(size[1]) for z in range(size[2])}
+    for (x, y, z), e in jar_cells(key, level).items():
+        props = {str(k): str(v) for k, v in e['Properties'].items()} if 'Properties' in e else {}
+        cells[(x + off[0], y + off[1], z + off[2])] = (str(e['Name']), props)
+    return control(simulate(cells, size, surface, []), size, surface, [], top)
+
+
+def changed(key, level, cells, off):
+    """Cases du plan du jar (porte comprise) qui ne sont plus les memes chez nous, hors epouvantails retires et ce qui
+    etait pose sur leur tete."""
+    import merge_farms as M
+    jc = jar_cells(key, level)
     out = []
     for (x, y, z), e in jc.items():
         name = str(e['Name'])
         if name == M.SCARECROW:
+            continue
+        below = jc.get((x, y - 1, z))
+        if below is not None and str(below['Name']) == M.SCARECROW and any(w in name for w in M.PERCHED):
             continue
         props = {str(k): str(v) for k, v in e['Properties'].items()} if 'Properties' in e else {}
         if cells.get((x + off[0], y + off[1], z + off[2])) != (name, props):
@@ -355,9 +376,8 @@ def render(key, level, info, door_ref):
     top = size[1] + 1
     scene = simulate(cells, size, surface, tags)
     report = control(scene, size, surface, tags, top)
-    lo = [info['box']['lo'][i] + off[i] for i in range(3)]
-    hi = [info['box']['hi'][i] + off[i] for i in range(3)]
-    report['origine'] = lambda p: all(lo[i] <= p[i] <= hi[i] for i in range(3))
+    jar = jar_defects(key, level, size, off, surface, top)
+    report['du_jar'] = {k: set(jar[k]) for k in ('en_l_air', 'trous')}
     ds = doors(cells, off)
     if door_ref is not None:
         report['porte_deplacee'] = [] if (set(door_ref) & set(ds)) or not door_ref else ds
@@ -385,8 +405,8 @@ def summary(report):
     for k, label in labels.items():
         v = report.get(k)
         if v and k in ('en_l_air', 'trous'):
-            added = [p for p in v if not report['origine'](p)]
-            bad.append('%s %d dont %d hors du plan du jar (ex. %s)' % (label, len(v), len(added), (added or v)[0]))
+            added = [p for p in v if p not in report['du_jar'][k]]
+            bad.append('%s %d dont %d absents du plan du jar (ex. %s)' % (label, len(v), len(added), (added or v)[0]))
         elif v:
             bad.append('%s %d (ex. %s)' % (label, len(v), v[0]))
     return '; '.join(bad) if bad else 'OK'
@@ -419,10 +439,10 @@ def main():
             print(line, flush=True)
         if len(images) == 5 and None not in images.values():
             scale = 0.4
-            small = [images[lv].resize((int(images[lv].width * scale), int(images[lv].height * scale)), Image.LANCZOS) for lv in range(1, 6)]
-            sheet = Image.new('RGB', (max(i.width for i in small) + 20, sum(i.height for i in small) + 10 * 6), (232, 238, 245))
+            thumbs = [images[lv].resize((int(images[lv].width * scale), int(images[lv].height * scale)), Image.LANCZOS) for lv in range(1, 6)]
+            sheet = Image.new('RGB', (max(i.width for i in thumbs) + 20, sum(i.height for i in thumbs) + 10 * 6), (232, 238, 245))
             y = 10
-            for im in small:
+            for im in thumbs:
                 sheet.paste(im, (10, y))
                 y += im.height + 10
             small(sheet).save(os.path.join(OUT, '%s_planche.png' % name_of(key)), optimize=True)
