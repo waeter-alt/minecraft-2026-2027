@@ -414,7 +414,7 @@ class CiteVendorPoses
                 problems.add(p.name() + " : PNJ masque");
             }
         }
-        File build = new File(CiteVendorPoses.class.getProtectionDomain().getCodeSource().getLocation().getPath());
+        File build = new File(java.net.URLDecoder.decode(CiteVendorPoses.class.getProtectionDomain().getCodeSource().getLocation().getPath(), java.nio.charset.StandardCharsets.UTF_8));
         while (build != null && !build.getName().equals("build"))
         {
             build = build.getParentFile();

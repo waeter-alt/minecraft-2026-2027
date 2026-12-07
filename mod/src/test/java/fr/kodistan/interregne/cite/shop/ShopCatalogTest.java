@@ -156,7 +156,7 @@ class ShopCatalogTest
     private static File shippedFolder()
     {
         // The tests run from build/minecraft-junit: the sources are next to the build folder
-        File build = new File(ShopCatalogTest.class.getProtectionDomain().getCodeSource().getLocation().getPath());
+        File build = new File(java.net.URLDecoder.decode(ShopCatalogTest.class.getProtectionDomain().getCodeSource().getLocation().getPath(), java.nio.charset.StandardCharsets.UTF_8));
         while (build != null && !build.getName().equals("build"))
         {
             build = build.getParentFile();

@@ -369,7 +369,7 @@ class CitePlanExport
     /** build/cite-plan-effectif, created. */
     private static File folder()
     {
-        File build = new File(CitePlanExport.class.getProtectionDomain().getCodeSource().getLocation().getPath());
+        File build = new File(java.net.URLDecoder.decode(CitePlanExport.class.getProtectionDomain().getCodeSource().getLocation().getPath(), java.nio.charset.StandardCharsets.UTF_8));
         while (build != null && !build.getName().equals("build"))
         {
             build = build.getParentFile();

@@ -122,7 +122,7 @@ class CitePreviewTest
             }
         }
         // Tests run from another folder: write next to the compiled classes, in build/
-        File build = new File(CitePreviewTest.class.getProtectionDomain().getCodeSource().getLocation().getPath());
+        File build = new File(java.net.URLDecoder.decode(CitePreviewTest.class.getProtectionDomain().getCodeSource().getLocation().getPath(), java.nio.charset.StandardCharsets.UTF_8));
         while (build != null && !build.getName().equals("build"))
         {
             build = build.getParentFile();

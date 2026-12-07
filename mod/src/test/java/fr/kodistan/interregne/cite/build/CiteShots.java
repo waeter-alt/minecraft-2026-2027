@@ -31,7 +31,7 @@ public final class CiteShots
      */
     public static File folder(final String folder)
     {
-        File build = new File(CiteShots.class.getProtectionDomain().getCodeSource().getLocation().getPath());
+        File build = new File(java.net.URLDecoder.decode(CiteShots.class.getProtectionDomain().getCodeSource().getLocation().getPath(), java.nio.charset.StandardCharsets.UTF_8));
         while (build != null && !build.getName().equals("build"))
         {
             build = build.getParentFile();

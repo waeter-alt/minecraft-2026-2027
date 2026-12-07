@@ -62,6 +62,8 @@ PARCELLE = (30, 22)       # ZonesLibres.PX, PZ
 # Poternes : là où un chemin de la ville franchit le mur SO ou SE (conception §2.4).
 POTERNE_SO_100, POTERNE_SE_100 = (-125, 112), (125, 112)
 X_POTERNE = 95
+# Longueur du dernier tronçon des rues qui finissent à une poterne, pris à angle droit du mur (abord_poterne).
+APPROCHE_POTERNE = 7
 
 GROUPE_OUEST = ("Parcelles de la forêt", "Hameau ouest", "Route vers le hameau ouest")
 GROUPE_EST = ("Hameau est", "Route vers le hameau est")
@@ -230,6 +232,19 @@ def z_mur_sud(hexa, x):
     """z du mur SO ou SE (entre la tour sud et la porte sud) à l'abscisse x."""
     a, b = (hexa[2], hexa[3]) if x > 0 else (hexa[4], hexa[3])
     return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0])
+
+
+def abord_poterne(hexa, poterne):
+    """Point de la rue à APPROCHE_POTERNE blocs de la poterne, sur la normale du mur côté ville : la rue franchit le
+    rempart à angle droit. En biais, sa largeur mesurée le long du mur dépassait le passage que Courtines creuse
+    (demi-largeur + 2 - 1,5) et le bord de la rue butait sur le jambage (pathsClear, cité 80 %)."""
+    a, b = (hexa[2], hexa[3]) if poterne[0] > 0 else (hexa[4], hexa[3])
+    dx, dz = b[0] - a[0], b[1] - a[1]
+    n = math.hypot(dx, dz)
+    nx, nz = -dz / n, dx / n
+    if nz > 0:
+        nx, nz = -nx, -nz
+    return pt((poterne[0] + APPROCHE_POTERNE * nx, poterne[1] + APPROCHE_POTERNE * nz))
 
 
 def bbox(o):
@@ -598,14 +613,14 @@ def reduire(ref, j):
     d = chemin(circ, "diagonale_so")
     old = d["line"]
     k = next(i for i, p in enumerate(old) if p == [-100, 107])
-    d["line"] = old[:k + 1] + [list(so)]
+    d["line"] = old[:k + 1] + [abord_poterne(hex80, so), list(so)]
     d["pourquoi"] = ("part du bord de l'axe sud (croix des échoppes) et rejoint la Route SO : entre les maisons à colombages "
                      f"(ouest) et le rempart, puis le franchit à la poterne SO {fmt(so)} (cité 80 %), où la Route SO commence")
     j.enveloppes.append(("plan-circulation.json › chemins › diagonale_so", f"fin {tuple(old[-1])} -> poterne SO {so}"))
     lse = chemin(circ, "liaison_route_se")
     old = lse["line"]
     fin_se = chemin(circ, "diagonale_se")["line"][-1]
-    lse["line"] = [list(fin_se), [100, 118], list(se)]
+    lse["line"] = [list(fin_se), [100, 118], abord_poterne(hex80, se), list(se)]
     lse["pourquoi"] = ("prolonge la diagonale SE jusqu'à la Route SE et franchit le rempart à la poterne SE "
                        f"{fmt(se)} (cité 80 %) ; l'ancien détour par le nord de la tour du mage et l'est de l'arbre n'a plus d'objet")
     j.enveloppes.append(("plan-circulation.json › chemins › liaison_route_se", f"{len(old)} points -> {lse['line']}"))

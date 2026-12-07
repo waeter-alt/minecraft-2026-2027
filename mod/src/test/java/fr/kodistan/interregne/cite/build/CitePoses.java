@@ -385,7 +385,7 @@ class CitePoses
                 problems.add(n + " : aucun PNJ a regarder");
             }
         }
-        File build = new File(CitePoses.class.getProtectionDomain().getCodeSource().getLocation().getPath());
+        File build = new File(java.net.URLDecoder.decode(CitePoses.class.getProtectionDomain().getCodeSource().getLocation().getPath(), java.nio.charset.StandardCharsets.UTF_8));
         while (build != null && !build.getName().equals("build"))
         {
             build = build.getParentFile();

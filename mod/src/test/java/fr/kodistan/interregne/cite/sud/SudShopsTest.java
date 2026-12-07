@@ -32,7 +32,7 @@ class SudShopsTest
 
     private static ShopCatalog shipped(final String vendor) throws IOException
     {
-        File build = new File(SudShopsTest.class.getProtectionDomain().getCodeSource().getLocation().getPath());
+        File build = new File(java.net.URLDecoder.decode(SudShopsTest.class.getProtectionDomain().getCodeSource().getLocation().getPath(), java.nio.charset.StandardCharsets.UTF_8));
         while (build != null && !build.getName().equals("build"))
         {
             build = build.getParentFile();

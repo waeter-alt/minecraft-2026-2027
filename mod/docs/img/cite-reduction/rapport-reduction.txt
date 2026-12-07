@@ -52,7 +52,7 @@ Référence 100 % : mod/tools/cite_imperiale/reference_100/ (commit 4b118d3e).
   plan.json › elements › Maisons à colombages (ouest) : contour réduit à la boîte de m1 + m2 (était 5 sommets jusqu'à x -140)
   plan-circulation.json › places › place_de_l_ancienne_rangee : nouvelle, sur le reste de l'emprise de la rangée
   plan-circulation.json › chemins › diagonale_so : fin (-126, 112) -> poterne SO (-95, 126.25)
-  plan-circulation.json › chemins › liaison_route_se : 4 points -> [[102, 104], [100, 118], [95, 126.25]]
+  plan-circulation.json › chemins › liaison_route_se : 4 points -> [[102, 104], [100, 118], [93.3, 119.46], [95, 126.25]]
   plan-circulation.json › chemins › boucle_des_colombages : raccourcie : venelle -> m2 -> diagonale SO
   plan-circulation.json › chemins › acces_quartier_ouest_bas : porte (-180, 26) -> (-155, 26) (à 10.4 de l'axe du mur)
   plan-circulation.json › batiments › quartier_residentiel_ouest_tes_huttes_terrasse_y78 › porte : (-180, 26) -> (-155, 26)
