@@ -1,0 +1,81 @@
+# Chantier cite-reduction : poses RouteShot du comparatif 100 % / 80 %. Format « name x y z yaw pitch [time] »
+# (format RouteShot shots=), coordonnées du MONDE : x monde = x plan + 3000, z identique. Une pose par ligne.
+# Deux listes, une par monde, séparées par les lignes « # === monde: <nom> === ». Les noms sont les MÊMES dans les deux :
+# planche_comparatif.py apparie les captures par nom (<dossier 100>/<name>.png et <dossier 80>/<name>.png).
+# Captures sur des copies jetables seulement : run/client/saves/_cmp_100 (copie de Cite_test) et _cmp_80 (copie de Cite_test_80).
+#
+# Hauteurs. y = sol (heightmap MOTION_BLOCKING_NO_LEAVES) + 1,62 à hauteur d'yeux.
+# - Cite_test : sols relus le 2026-12-07 dans la save Cite_test (lecture seule) pour les poses nouvelles ; poses B1 reprises telles quelles
+#   de cite-b1-poses.txt (tour 2, relues sur le Cite_test régénéré).
+# - Cite_test_80 : le monde n'existe pas encore quand ce fichier est écrit. Les y de la liste 80 % sont ceux du 100 % (le centre,
+#   l'axe, la place, l'escalier et le palais sont fixes), SAUF hourd_mur_ouest (pose propre au 80 %, y estimé). CiteTerrain.cityBase
+#   dépend de |x| / demi-largeur de l'hexagone : hors de l'axe, le sol bouge. Relire TOUS les y de la liste 80 % dans la heightmap de
+#   Cite_test_80 avant la capture, et corriger ce fichier.
+#
+# Repris de B1 (fiche, point 8) : porte sud, axe jusqu'à la fontaine, place, montée au palais.
+# Nouveaux : emplacement de la rangée retirée, écuries, coin SO (poterne + péage), coin SE (atelier + poterne), quartier 26 depuis le
+# palier B, hourd du mur ouest de près.
+# Retirée : la devanture de l'enchanteur. Le modèle à 8 branches est une ressource du mod : le client du worktree la montre dans les
+# DEUX mondes, la comparaison ne montrerait aucune différence et laisserait croire que le 100 % a déjà 8 branches. Sa preuve
+# (critère 6) est une capture de près dans Cite_test_80 seul, légendée comme telle, hors de la planche.
+#
+# Notes de cadrage :
+# - place_est / place_ouest : tangage relevé de 5 à 0 par rapport à B1, pour que le rempart (plus proche en 80 %) entre dans le cadre.
+# - escalier_1_pied : la borne de quai du pied d'escalier n'existe que dans Cite_test (retirée en 7c90fa74, Cite_test pas republié) ;
+#   la planche le légende.
+# - coin_SO_haut / coin_SE_haut : caméra 25 blocs au-dessus du sol, même pose dans les deux mondes ; le cadre (lacet ±40, tangage 22)
+#   contient l'ancienne poterne (100 %, vers (∓125, 112)) et la nouvelle (80 %, (∓95, 126,25)) avec leurs péages.
+# - quartier26_palier_B : depuis le palier B de l'escalier, regard ouest vers le quartier 26 ; la variante _haut voit par-dessus le V.
+# - hourd_mur_ouest : 15 blocs devant le mur ouest, face au mur, à z ≈ -120 (loin de la porte ouest). 100 % : mur droit en x -245,
+#   lacet 90. 80 % : mur oblique (-224,-175) → (-140,115), lacet 73,8 (perpendiculaire au mur), position recalculée sur le même écart.
+# - Piège RouteShot : les premières poses d'un passage sortent décalées. Les 3 poses chauffe_* sont à jeter (la planche les ignore).
+
+# === monde: Cite_test ===
+chauffe_1 3000 -23.38 10 180 0
+chauffe_2 3000 -23.38 12 180 0
+chauffe_3 3000 -23.38 14 180 0
+porte_sud_depuis_barbacane 3000 -31.38 200 180 0
+axe_sud_1_z128 2999 -30.38 128 180 0
+axe_sud_2_z108 2999 -28.38 108 180 0
+axe_sud_3_z88 2999 -27.38 88 180 0
+axe_sud_4_z68 2999 -26.38 68 180 0
+axe_sud_5_z48 2999 -25.38 48 180 0
+axe_sud_6_z34 2999 -24.38 34 180 0
+place_sud 3000 -23.38 27 180 5
+place_est 3027 -23.38 0 90 0
+place_ouest 2973 -23.38 0 -90 0
+escalier_1_pied 2991 -23.38 -20 180 -5
+escalier_3_palier_C 2991 -19.38 -50 180 -5
+escalier_6_haut 2991 -1.38 -127 180 -5
+rangee_emplacement 2960 -27.38 76 90 0
+ecuries 3002 -29.38 112 90 0
+coin_SO_haut 2930 -4.00 70 40 22
+coin_SE_haut 3070 -3.00 70 -40 22
+quartier26_palier_B 2991 -13.38 -76 90 0
+quartier26_palier_B_haut 2991 2.00 -76 100 15
+hourd_mur_ouest 2770 -8.00 -120 90 -20
+
+# === monde: Cite_test_80 ===
+chauffe_1 3000 -23.38 10 180 0
+chauffe_2 3000 -23.38 12 180 0
+chauffe_3 3000 -23.38 14 180 0
+porte_sud_depuis_barbacane 3000 -31.38 200 180 0
+axe_sud_1_z128 2999 -30.38 128 180 0
+axe_sud_2_z108 2999 -28.38 108 180 0
+axe_sud_3_z88 2999 -27.38 88 180 0
+axe_sud_4_z68 2999 -26.38 68 180 0
+axe_sud_5_z48 2999 -25.38 48 180 0
+axe_sud_6_z34 2999 -24.38 34 180 0
+place_sud 3000 -23.38 27 180 5
+place_est 3027 -23.38 0 90 0
+place_ouest 2973 -23.38 0 -90 0
+escalier_1_pied 2991 -23.38 -20 180 -5
+escalier_3_palier_C 2991 -19.38 -50 180 -5
+escalier_6_haut 2991 -1.38 -127 180 -5
+rangee_emplacement 2960 -27.38 76 90 0
+ecuries 3002 -29.38 112 90 0
+coin_SO_haut 2930 -4.00 70 40 22
+coin_SE_haut 3070 -3.00 70 -40 22
+quartier26_palier_B 2991 -13.38 -76 90 0
+quartier26_palier_B_haut 2991 2.00 -76 100 15
+hourd_mur_ouest 2806 -8.00 -124 73.8 -20
