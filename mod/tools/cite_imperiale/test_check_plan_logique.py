@@ -542,5 +542,121 @@ class Lots(unittest.TestCase):
         self.assertIn("ruelle", ids(r, 2))  # le bout est (20, 2,5) ne mène nulle part
 
 
+class Enceinte(unittest.TestCase):
+    """Contrôle 11 (conception cite-reduction §2.6) : rien sur l'emprise réelle du rempart, rien hors de l'enceinte."""
+
+    @staticmethod
+    def msgs(rep):
+        return " | ".join(d.msg for d in rep.ctrl(11))
+
+    def test_batiment_pousse_de_trois_blocs_sur_le_rempart(self):
+        # Mur est en x = 300 : cœur de 6 blocs, cases x 297..302. Entre les tours de flanc z -25 et z 25.
+        p = base_plan()
+        p["elements"].append(bat("Forge", [280, -10, 296, 10]))
+        self.assertNotIn("forge", ids(cpl.run(sources(p, base_circ())), 11))
+        p["elements"][0]["rect"] = [283, -10, 299, 10]
+        r = cpl.run(sources(p, base_circ()))
+        self.assertIn("forge", ids(r, 11))
+        self.assertIn("mur 1", self.msgs(r))
+
+    def test_batiment_dans_le_bastion_nord_hors_de_la_bande(self):
+        # Sommet nord (0, -300) : bastion de rayon 14, alors que le bâtiment est à plus de 7 blocs de l'axe des murs.
+        p = base_plan()
+        p["enceinte"]["hexagone"] = [[0, -300], [300, -100], [300, 300], [-300, 300], [-300, -100]]
+        p["elements"].append(bat("Kiosque", [-5, -288, 5, -280]))
+        m = cpl.Model(sources(p, base_circ()), False, "rigole", cpl.Report("t"))
+        axe = min(cpl.dist_polyline(p["enceinte"]["hexagone"], True, x + 0.5, z + 0.5) for x, z in m.elements["kiosque"].shape.cells())
+        self.assertGreater(axe, 3 + 2)
+        r = cpl.run(sources(p, base_circ()))
+        self.assertIn("kiosque", ids(r, 11))
+        self.assertIn("bastion nord", self.msgs(r))
+        p["elements"][0]["rect"] = [-5, -260, 5, -250]
+        self.assertNotIn("kiosque", ids(cpl.run(sources(p, base_circ())), 11))
+
+    def test_chemin_par_un_percement_mais_pas_ailleurs(self):
+        p = base_plan()
+        p["routes"].append({"name": "Route de l'est", "line": [[200, 0], [400, 0]], "largeur": 6})
+        c = base_circ()
+        r = cpl.run(sources(p, c))
+        self.assertNotIn("route_de_l_est", ids(r, 11))
+        # Une allée (rang 3) qui finit contre le mur ne le perce pas : elle bute sur la courtine.
+        c["chemins"] = [chemin("allee", [[250, 100], [299, 100]], largeur=3, rang=3, fin="coin:x")]
+        self.assertIn("allee", ids(cpl.run(sources(p, c)), 11))
+
+    def test_poterne_declaree_sans_percement(self):
+        p = base_plan()
+        c = base_circ()
+        c["poternes"] = [{"id": "poterne_est", "c": [300, 0]}]
+        self.assertIn("poterne_est", ids(cpl.run(sources(p, c)), 11))
+        p["routes"].append({"name": "Route de l'est", "line": [[200, 0], [400, 0]], "largeur": 6})
+        self.assertNotIn("poterne_est", ids(cpl.run(sources(p, c)), 11))
+
+    def test_porte_sud_exceptee(self):
+        # La boîte du châtelet (Rempart.GATE) est dessinée par la porte elle-même : un pont-levis y passe.
+        p = base_plan()
+        p["enceinte"]["hexagone"] = [[0, -300], [245, -175], [245, 80], [0, 150], [-245, 80], [-245, -175]]
+        c = base_circ()
+        c["chemins"] = [chemin("axe_sud", [[0, 100], [0, 158]], largeur=8, rang=1, fin="coin:x")]
+        self.assertNotIn("axe_sud", ids(cpl.run(sources(p, c)), 11))
+
+    def test_debord_hors_de_l_enceinte(self):
+        p = base_plan()
+        p["elements"].append(bat("Halle", [270, -50, 320, -40]))
+        r = cpl.run(sources(p, base_circ()))
+        self.assertIn("déborde hors de l'enceinte", self.msgs(r))
+
+    def test_decor_et_reserve_a_valider(self):
+        p = base_plan()
+        p["elements"].append({"id": "arbre", "name": "Arbre", "kind": "decor", "y": 70, "rect": [283, -10, 299, 10]})
+        r = cpl.run(sources(p, base_circ()))
+        self.assertNotIn("arbre", ids(r, 11))
+        self.assertIn("arbre", {d.id for d in r.a_valider if d.ctrl == 11})
+
+    def test_murs_json_remplace_la_reconstruction(self):
+        p = base_plan()
+        p["elements"].append(bat("Forge", [0, 0, 4, 4]))
+        s = sources(p, base_circ())
+        s["murs"] = {"rempart": [[2, 2]], "passages": []}
+        r = cpl.run(s)
+        self.assertIn("forge", ids(r, 11))
+        self.assertTrue(any("murs.json" in i for i in r.infos))
+
+    def test_flancs_comme_le_java(self):
+        # Rempart.flanks : un côté de 600 blocs porte round(600 / 52) = 12 flancs, à 3 blocs vers la campagne.
+        m = cpl.Model(sources(base_plan(), base_circ()), False, "rigole", cpl.Report("t"))
+        flancs = [t for t in cpl.Rempart(m).rounds if t[0] == "tour de flanc"]
+        est = sorted(t[2] for t in flancs if t[1] > 0 and abs(t[1] - 303) <= 1)
+        self.assertEqual(len(est), 12)
+        self.assertEqual(est[0], -275)
+
+
+@unittest.skipUnless((RES / "plan.json").exists(), "plan.json absent")
+class EnceinteReelle(unittest.TestCase):
+    def test_plan_livre_sans_erreur_c11(self):
+        r = cpl.run(cpl.load_sources(), variante="rigole")
+        self.assertEqual([d.line() for d in r.ctrl(11)], [])
+
+    EXPORT = cpl.HERE.parents[1] / "build" / "cite-plan-effectif"
+
+    @unittest.skipUnless((EXPORT / cpl.MURS_EXPORT).exists(), "pas d'export murs.json (./gradlew test)")
+    def test_reconstruction_egale_l_export(self):
+        s = cpl.load_sources(self.EXPORT)
+        m = cpl.Model(s, False, "rigole", cpl.Report("t"))
+        ecart = cpl.ecart_emprises(m)
+        self.assertEqual(ecart["export_seul"][:10], [])
+        self.assertEqual(ecart["reconstruction_seule"][:10], [])
+
+    @unittest.skipUnless("_reduction" in cpl.read_json(RES / "plan.json") if (RES / "plan.json").exists() else False,
+                         "plan 80 % pas encore livré (tâche T1)")
+    def test_lots_apres_retrait_de_la_rangee(self):
+        # 25 lots à 100 % : rangée 4, colombages ouest 3 (m1, m2, m3). À 80 % : rangée retirée, m3 seul sur son emprise.
+        m = cpl.Model(cpl.load_sources(), False, "rigole", cpl.Report("t"))
+        self.assertEqual(sum(len(v) for v in m.lots.values()), 21)
+        self.assertNotIn("rangee_grand_rue_ouest", m.elements)
+        self.assertEqual(sorted(l.rsplit(".", 1)[1] for l in m.lots["maisons_a_colombages_ouest"]), ["m1", "m2"])
+        seuls = [p for p, v in m.lots.items() if p != "maisons_a_colombages_ouest" and len(v) == 1 and "m3" in (p + v[0])]
+        self.assertEqual(len(seuls), 1, f"m3 autonome introuvable : {sorted(m.lots)}")
+
+
 if __name__ == "__main__":
     unittest.main()

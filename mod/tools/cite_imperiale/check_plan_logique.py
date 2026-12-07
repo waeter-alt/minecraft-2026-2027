@@ -42,6 +42,24 @@ DIRS = {"nord": (0, -1), "sud": (0, 1), "est": (1, 0), "ouest": (-1, 0),
 WALL_WIDTH = 4
 SEUIL_CENTRE = 0.80
 
+# Contrôle 11 : l'emprise du rempart telle que le générateur la pose, mesures recopiées du Java (à suivre s'il change).
+MUR_EPAISSEUR = 6           # CiteWalls.java:20-21 (OUTER_THICKNESS, INNER_THICKNESS) ; cœur -3 ≤ d < 3 (Courtines.java:190-192)
+TOUR_BORD = 0.4             # Tour.java:108 : case de tour si hypot(dx, dz) ≤ r + 0,4 (dx, dz entiers depuis le centre)
+BASTION_R = 14              # Rempart.java:309 : bastion du sommet nord, centre (int) hexagone[0]
+PORTE_TOURS = ((-12, 153, 6), (12, 153, 6))  # Rempart.java:311-312
+JONCTION_R = 8              # Rempart.java:338 : bout d'un mur intérieur sans tour à moins de 10
+JONCTION_CONNUE = 10        # Rempart.java:331
+FLANC_R = 6                 # Rempart.java:374
+FLANC_PAS = 52              # Rempart.java:354
+FLANC_RECUL = 3             # Rempart.java:359 : c.at(s, 3), 3 blocs vers la campagne
+FLANC_ECART_TOUR = 16       # Rempart.java:365
+FLANC_ECART_OUVERTURE = 12  # Rempart.java:369
+FLANC_ECART_PORTE = 24      # Rempart.java:371
+GATE = (-20, 138, 19, 160)  # Rempart.java:28 ; le châtelet dessine lui-même cette boîte (inGate, Rempart.java:452-455)
+OUVERTURE_MARGE = 2         # CiteWalls.java:164 : demi-largeur d'un percement = largeur de la rue / 2 + 2
+OUVERTURE_BOUT = 5          # CiteWalls.java:180 : une rue qui finit à < 5 du mur le perce aussi (sauf « stopsShort »)
+MURS_EXPORT = "murs.json"   # écrit par CitePlanExport : {"rempart": [[x, z]…], "passages": [[x, z]…]}
+
 # Géométrie déjà construite, utilisée par --avant quand plan-circulation.json ne la décrit pas (même id ou même ref).
 AVANT_DEFAUT = {
     "chemins": [
@@ -314,7 +332,8 @@ def load_sources(res=RES):
         if name != CIRCULATION and (res / name).exists():
             annexes.append((name, read_json(res / name)))
     circ = read_json(res / CIRCULATION) if (res / CIRCULATION).exists() else None
-    return {"plan": plan, "annexes": annexes, "circulation": circ}
+    murs = read_json(res / MURS_EXPORT) if (res / MURS_EXPORT).exists() else None
+    return {"plan": plan, "annexes": annexes, "circulation": circ, "murs": murs}
 
 
 class Element:
@@ -441,6 +460,7 @@ class Model:
                 self.waters.append(o)
         self.enceinte = plan.get("enceinte", {})
         self.hexagon = self.enceinte.get("hexagone")
+        self.murs = sources.get("murs")
         self.batiments = self.circ.get("batiments", {})
 
         # Réservé (contrôle 7) : garde-fou du code + ce que déclare L1.
@@ -1169,8 +1189,251 @@ def ctrl10_rotation(m, rep):
             rep.warn(10, i, f"rotation 90° ({before[0]} → {f}) : largeur de façade {x:g} → {y:g}, structure à reprendre en B")
 
 
+# ---------------------------------------------------------------- contrôle 11 : l'enceinte réelle
+
+def jround(v):
+    """Math.round du Java (demi vers +∞), pas l'arrondi bancaire de Python."""
+    return int(math.floor(v + 0.5))
+
+
+def _crosses(p1, p2, q1, q2):
+    """Port de CitePlan.Geo.crosses."""
+    def cross(a, b, c):
+        return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+    d1, d2, d3, d4 = cross(q1, q2, p1), cross(q1, q2, p2), cross(p1, p2, q1), cross(p1, p2, q2)
+    return (d1 > 0) != (d2 > 0) and (d3 > 0) != (d4 > 0)
+
+
+def _intersection(p1, p2, q1, q2):
+    rx, rz, sx, sz = p2[0] - p1[0], p2[1] - p1[1], q2[0] - q1[0], q2[1] - q1[1]
+    t = ((q1[0] - p1[0]) * sz - (q1[1] - p1[1]) * sx) / (rx * sz - rz * sx)
+    return p1[0] + t * rx, p1[1] + t * rz
+
+
+class Rempart:
+    """Reconstruction de l'emprise au sol du rempart (CiteWalls + Rempart + Courtines + Tour) : côtés de l'hexagone et
+    murs intérieurs dans leur épaisseur, tours d'angle, bastion nord, tours de la porte sud, jonctions et flancs, et les
+    percements que le générateur ouvre là où une rue franchit un mur (portes ouest et est, poternes)."""
+
+    def __init__(self, m):
+        enc = m.enceinte
+        hexa = [[float(a), float(b)] for a, b in (enc.get("hexagone") or [])]
+        self.cotes = []
+        if hexa:
+            cx = sum(p[0] for p in hexa) / len(hexa)
+            cz = sum(p[1] for p in hexa) / len(hexa)
+            for i in range(len(hexa)):
+                self.cotes.append(self._cote(f"mur {i}", hexa[i], hexa[(i + 1) % len(hexa)], True, cx, cz))
+        for k, w in enumerate(enc.get("murs_interieurs", [])):
+            a, b = w["line"][0], w["line"][1]
+            self.cotes.append(self._cote(w.get("name", f"mur intérieur {k}"), [float(a[0]), float(a[1])],
+                                         [float(b[0]), float(b[1])], False, 0, 0))
+        roads = self._roads(m)
+        for c in self.cotes:
+            for name, pts, width, short in roads:
+                self._openings(c, name, pts, width, short)
+        # Rempart.corners() puis junctions() puis flanks() : l'ordre compte, un flanc évite les tours déjà posées.
+        self.rounds = []
+        for t in enc.get("tours", []):
+            self.rounds.append(("tour d'angle", jround(t["c"][0]), jround(t["c"][1]), jround(t["r"])))
+        if hexa:
+            self.rounds.append(("bastion nord", int(hexa[0][0]), int(hexa[0][1]), BASTION_R))
+        for x, z, r in PORTE_TOURS:
+            self.rounds.append(("tour de la porte sud", x, z, r))
+        for c in self.cotes:
+            if c["outer"]:
+                continue
+            for end in (c["a"], c["b"]):
+                x, z = jround(end[0]), jround(end[1])
+                if not any(math.hypot(rx - x, rz - z) < JONCTION_CONNUE for _, rx, rz, _ in self.rounds):
+                    self.rounds.append(("jonction", x, z, JONCTION_R))
+        for c in self.cotes:
+            if not c["outer"]:
+                continue
+            count = max(1, jround(c["len"] / FLANC_PAS))
+            for k in range(count):
+                s = c["len"] * (k + 0.5) / count
+                px = c["a"][0] + c["tx"] * s + c["nx"] * FLANC_RECUL
+                pz = c["a"][1] + c["tz"] * s + c["nz"] * FLANC_RECUL
+                x, z = jround(px - 0.5), jround(pz - 0.5)
+                ok = all(math.hypot(rx - x, rz - z) > r + FLANC_ECART_TOUR for _, rx, rz, r in self.rounds)
+                ok = ok and all(abs(s - o[0]) > o[1] + FLANC_ECART_OUVERTURE for o in c["openings"])
+                ok = ok and not in_gate(x, z, FLANC_ECART_PORTE)
+                if ok:
+                    self.rounds.append(("tour de flanc", x, z, FLANC_R))
+        self.cells = {}      # case -> ce qui l'occupe
+        self.passages = set()
+        self._rasterize()
+
+    @staticmethod
+    def _cote(name, a, b, outer, cx, cz):
+        length = math.hypot(b[0] - a[0], b[1] - a[1]) or 1.0
+        tx, tz = (b[0] - a[0]) / length, (b[1] - a[1]) / length
+        nx, nz = -tz, tx
+        if outer and (a[0] - cx) * nx + (a[1] - cz) * nz < 0:
+            nx, nz = -nx, -nz
+        return {"name": name, "a": a, "b": b, "outer": outer, "len": length, "tx": tx, "tz": tz, "nx": nx, "nz": nz,
+                "openings": []}
+
+    @staticmethod
+    def _roads(m):
+        """CitePlan.roads après le plan logique (CiteCirculation.apply, étape 4) : les routes non remplacées, puis chaque
+        chemin pavé (ni volée, ni ruelle). « short » : CiteWalls.stopsShort (rang ≥ 3 ou « fin » simple)."""
+        chemins = m.circ.get("chemins", []) if not m.avant else []
+        replaced = {c.get("remplace") for c in chemins if c.get("remplace")}
+        paths = {c["id"]: c for c in chemins if "id" in c}
+        out = []
+
+        def short(name):
+            p = paths.get(name)
+            return p is not None and (p.get("rang", 3) >= 3 or isinstance(p.get("fin"), str))
+        for r in m.routes:
+            if r["name"] not in replaced:
+                out.append((r["name"], r["line"], float(r["largeur"]), short(r["name"])))
+        for c in chemins:
+            if c.get("escalier") or c.get("ref") or "line" not in c:
+                continue
+            out.append((c["id"], c["line"], float(c["largeur"]), short(c["id"])))
+        return out
+
+    @staticmethod
+    def _openings(c, name, pts, width, short):
+        """Port de CiteWalls.openings : (s, demi-largeur, rue)."""
+        half = width / 2 + OUVERTURE_MARGE
+        a, b = c["a"], c["b"]
+
+        def along(x, z):
+            return (x - a[0]) * c["tx"] + (z - a[1]) * c["tz"]
+        for i in range(len(pts) - 1):
+            if _crosses(pts[i], pts[i + 1], a, b):
+                c["openings"].append((along(*_intersection(pts[i], pts[i + 1], a, b)), half, name))
+        if short:
+            return
+        for end in (pts[0], pts[-1]):
+            if dist_seg(end[0], end[1], a, b) < OUVERTURE_BOUT:
+                c["openings"].append((max(0.0, min(c["len"], along(end[0], end[1]))), half, name))
+
+    def _rasterize(self):
+        for label, rx, rz, r in self.rounds:
+            k = r + 1
+            for dx in range(-k, k + 1):
+                for dz in range(-k, k + 1):
+                    if math.hypot(dx, dz) <= r + TOUR_BORD:
+                        self.cells.setdefault((rx + dx, rz + dz), f"{label} ({rx}, {rz}) r{r}")
+        h = MUR_EPAISSEUR / 2
+        for c in self.cotes:
+            a, b = c["a"], c["b"]
+            x0, x1 = int(math.floor(min(a[0], b[0]) - h)) - 1, int(math.ceil(max(a[0], b[0]) + h)) + 1
+            z0, z1 = int(math.floor(min(a[1], b[1]) - h)) - 1, int(math.ceil(max(a[1], b[1]) + h)) + 1
+            for x in range(x0, x1 + 1):
+                for z in range(z0, z1 + 1):
+                    px, pz = x + 0.5 - a[0], z + 0.5 - a[1]
+                    s = px * c["tx"] + pz * c["tz"]
+                    d = px * c["nx"] + pz * c["nz"]
+                    if s < 0 or s > c["len"] or not (-h <= d < h):
+                        continue
+                    # Une tour n'est jamais percée (Courtines.draw saute les cases d'une tour) : seule la courtine l'est.
+                    if self.cells.setdefault((x, z), c["name"]) == c["name"] and \
+                            any(abs(s - o[0]) <= o[1] for o in c["openings"]):
+                        self.passages.add((x, z))
+
+    def openings(self):
+        return [(c["name"], o) for c in self.cotes for o in c["openings"]]
+
+
+def in_gate(x, z, margin):
+    """Rempart.inGate : la boîte du châtelet de la porte sud, sans borne au sud."""
+    return GATE[0] - margin <= x <= GATE[2] + margin and z >= GATE[1] - margin
+
+
+def emprise_rempart(m, rempart=None):
+    """(cases du rempart -> ce qui l'occupe, cases de passage) : murs.json de l'export s'il est là, sinon la reconstruction."""
+    if m.murs:
+        cells = {(int(x), int(z)): "rempart (murs.json)" for x, z in m.murs.get("rempart", [])}
+        return cells, {(int(x), int(z)) for x, z in m.murs.get("passages", [])}
+    r = rempart or Rempart(m)
+    return r.cells, r.passages
+
+
+def ecart_emprises(m):
+    """Cases de murs.json sans case reconstruite à ≤ 1 case (Chebyshev), et l'inverse : la preuve que la reconstruction
+    du contrôleur est bien le mur du générateur. None sans murs.json."""
+    if not m.murs:
+        return None
+    exp = {(int(x), int(z)) for x, z in m.murs.get("rempart", [])}
+    rec = set(Rempart(m).cells)
+
+    def loin(src, ref):
+        return sorted(c for c in src if not any((c[0] + dx, c[1] + dz) in ref for dx in (-1, 0, 1) for dz in (-1, 0, 1)))
+    return {"export_seul": loin(exp, rec), "reconstruction_seule": loin(rec, exp)}
+
+
+def ctrl11_enceinte(m, rep):
+    """Aucun bâtiment, lot, place, dégagé ou chemin de l'intérieur sur l'emprise réelle du rempart, sauf la porte sud et
+    sa barbacane (boîte du châtelet, catégorie porte_ville), les percements que le générateur ouvre pour une rue (portes
+    ouest et est, poternes : un chemin y passe, un bâtiment jamais) et les ponts. Aucun élément dont le centre est dans
+    l'enceinte ne déborde de l'hexagone.
+
+    Une poterne est déclarée par la rue qui franchit le mur : c'est elle qui fait percer CiteWalls. La clé facultative
+    plan-circulation.json › poternes ([{"id", "c": [x, z]}]) nomme une poterne voulue ; elle est refusée si aucune rue ne
+    perce le mur à cet endroit.
+
+    Sols et zones bornés par les murs par nature (plateforme, escalier, quartiers 26/27) ne sont pas contrôlés sur le
+    rempart. Les pièces réservées à Duncan (contrôle 7) et le décor vont « à valider » au lieu d'être des erreurs :
+    les redessiner est une décision réservée (fiche, point 3)."""
+    if m.avant or not m.hexagon:
+        return
+    r = None if m.murs else Rempart(m)
+    walls, passages = emprise_rempart(m, r)
+    if r is not None:
+        ouv = sorted({o[2] for _, o in r.openings()})
+        rep.infos.append(f"Contrôle 11 : rempart reconstruit ({len(r.rounds)} tours, {len(walls)} cases), percements : "
+                         + (", ".join(ouv) or "aucun"))
+        for p in m.circ.get("poternes", []):
+            c = p.get("c") or [0, 0]
+            if not any(math.hypot(c[0] - (cot["a"][0] + cot["tx"] * o[0]), c[1] - (cot["a"][1] + cot["tz"] * o[0])) <= o[1]
+                       for cot in r.cotes for o in cot["openings"]):
+                rep.err(11, p.get("id", "poterne"), "poterne déclarée sans rue qui perce le mur à cet endroit",
+                        (c[0], c[1]), key=(11, p.get("id"), "poterne"))
+    else:
+        rep.infos.append(f"Contrôle 11 : rempart lu dans {MURS_EXPORT} ({len(walls)} cases, {len(passages)} de passage)")
+    gate = {c for c in walls if in_gate(c[0], c[1], 0)}
+
+    def report(ident, msg, cell, key, souple):
+        if souple:
+            rep.a_valider.append(Defect(11, ident, msg + " (pièce réservée ou décor)", cell, key=key))
+        else:
+            rep.err(11, ident, msg, cell, key=key)
+
+    def check(ident, cells, chemin, souple):
+        hit = (cells & walls.keys()) - gate - (passages if chemin else set())
+        if hit:
+            parts = sorted({walls[h] for h in hit})
+            report(ident, f"posé sur le rempart ({len(hit)} cases : {', '.join(parts[:3])}" + (", …" if len(parts) > 3 else "")
+                   + ")", min(hit), (11, ident, "rempart"), souple)
+
+    for i, e in m.elements.items():
+        if m.categories[i] == "porte_ville" or e.kind in ("pont", "porte") or i in m.place_refs or not _centre_inside(m, e):
+            continue
+        souple = i in m.reserve_ids or m.categories[i] == "decor"
+        cells = e.shape.cells()
+        if e.kind not in INFRA_KINDS:
+            check(i, cells, False, souple)
+        out = {c for c in cells if not m.inside_walls(c[0] + 0.5, c[1] + 0.5)} - gate
+        if out:
+            report(i, f"déborde hors de l'enceinte ({len(out)} cases)", min(out), (11, i, "hors"), souple)
+    refs = {v: k for k, v in m.place_refs.items()}
+    for n in m.nodes + m.degages:
+        if n.kind in ("pont", "porte"):
+            continue
+        cells = n.shape.cells()
+        if not m.inner(cells):
+            continue  # route de campagne : hors du plan logique
+        check(n.id, cells, n.kind == "chemin", refs.get(n.id) in m.reserve_ids)
+
+
 CONTROLES = (ctrl1_graph, ctrl2_dead_ends, ctrl3_water, ctrl4_doors, ctrl5_facade, ctrl6_clear, ctrl7_reserved,
-             ctrl8_centre, ctrl9_overlaps, ctrl10_rotation)
+             ctrl8_centre, ctrl9_overlaps, ctrl10_rotation, ctrl11_enceinte)
 
 
 def run(sources, avant=False, variante="rigole"):
