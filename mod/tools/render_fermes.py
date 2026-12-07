@@ -1,7 +1,7 @@
 """Rendus isometriques des fermes reecrites par merge_farms.py (chantier fermes-champ, conception §7 E3). PAS des captures en jeu.
 
 Depuis la racine du repo :
-    python -I -X utf8 mod/tools/render_fermes.py                 # les 25 variantes aux niveaux 1 et 5, et les 3 variantes
+    python -I -X utf8 mod/tools/render_fermes.py                 # les 18 variantes aux niveaux 1 et 5, et les 3 variantes
                                                                  # de reference (FULL) aux 5 niveaux, avec leur planche
     python -I -X utf8 mod/tools/render_fermes.py nordic 1 3      # les variantes dont le chemin contient "nordic", niveaux 1 et 3
 Lit mod/src/main/resources/interregne_fermes/index.txt et fields.json. Ecrit screenshots/fermes/rendus/<variante>_niveauN.png
