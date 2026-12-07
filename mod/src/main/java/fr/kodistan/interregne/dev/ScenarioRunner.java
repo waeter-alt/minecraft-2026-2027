@@ -36,17 +36,23 @@ import java.util.function.Supplier;
 @EventBusSubscriber(modid = InterregneMod.MODID)
 public final class ScenarioRunner
 {
-    private static final Map<String, Supplier<Scenario>> SCENARIOS = Map.of(
-      "restaurant", () -> new RestaurantScenario(false),
-      "restaurant-healthy", () -> new RestaurantScenario(true),
-      "intendance", IntendanceScenario::new,
-      "apiary", ApiaryScenario::new,
-      "production", ProductionScenario::new,
-      "war", WarScenario::new,
-      "war-archers", () -> new WarScenario(2, 4),
-      "wall-spawn", WallSpawnScenario::new,
-      "mur-route", WallRoadScenario::new,
-      "tourelles", TourelleScenario::new);
+    private static final Map<String, Supplier<Scenario>> SCENARIOS = Map.ofEntries(
+      scenario("restaurant", () -> new RestaurantScenario(false)),
+      scenario("restaurant-healthy", () -> new RestaurantScenario(true)),
+      scenario("intendance", IntendanceScenario::new),
+      scenario("apiary", ApiaryScenario::new),
+      scenario("production", ProductionScenario::new),
+      scenario("war", WarScenario::new),
+      scenario("war-archers", () -> new WarScenario(2, 4)),
+      scenario("wall-spawn", WallSpawnScenario::new),
+      scenario("mur-route", WallRoadScenario::new),
+      scenario("tourelles", TourelleScenario::new),
+      scenario("ferme-champ", FarmFieldScenario::new));
+
+    private static Map.Entry<String, Supplier<Scenario>> scenario(final String key, final Supplier<Scenario> factory)
+    {
+        return Map.entry(key, factory);
+    }
 
     /** Colonies load their buildings a little after the world: wait this long before touching them. */
     private static final int WARMUP_TICKS = 200;
