@@ -16,4 +16,3 @@ medievalspruce/agriculture/horticulture/farmer
 nordic/agriculture/horticulture/farmer
 original/agriculture/horticulture/farmer
 pagoda/agriculture/horticulture/farmer
-spacewars/agriculture/horticulture/farmer

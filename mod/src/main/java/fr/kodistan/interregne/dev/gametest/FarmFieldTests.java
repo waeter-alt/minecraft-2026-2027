@@ -94,9 +94,9 @@ public final class FarmFieldTests
         final List<String> variants = index();
         final List<String> problems = new ArrayList<>();
         final List<String> seen = new ArrayList<>();
-        if (variants.size() != 19)
+        if (variants.size() != 18)
         {
-            problems.add("index.txt lists " + variants.size() + " farms, 19 expected (styles of StylePacks.EXCLUDED keep the jar farm)");
+            problems.add("index.txt lists " + variants.size() + " farms, 18 expected (styles of StylePacks.EXCLUDED keep the jar farm)");
         }
         for (final String variant : variants)
         {

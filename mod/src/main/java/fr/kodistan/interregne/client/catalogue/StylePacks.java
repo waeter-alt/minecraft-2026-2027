@@ -24,10 +24,10 @@ public final class StylePacks
     static final String LOCAL_DESC = "This is your local Structurepack. This is where all your scans go.";
 
     /**
-     * Styles left out of the catalogue by choice: underground, perched in trees or made for the Nether, they don't fit the
-     * game's open-air kingdoms.
+     * Styles left out of the catalogue by choice: underground, perched in trees, made for the Nether or set in space, they
+     * don't fit the game's open-air medieval kingdoms. Keep merge_farms.py's EXCLUDED in step: their farms are not rewritten.
      */
-    static final Set<String> EXCLUDED = Set.of("Cavern", "Stalactite Caves", "Jungle Treehouse", "Dark Oak Treehouse", "Warped Netherlands");
+    static final Set<String> EXCLUDED = Set.of("Cavern", "Stalactite Caves", "Jungle Treehouse", "Dark Oak Treehouse", "Warped Netherlands", "Space Wars");
 
     private StylePacks()
     {

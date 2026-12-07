@@ -27,7 +27,7 @@ variante par ligne, sans le niveau) et fields.json (par variante : yg et sa sour
 a la hutte, et les cases du champ par niveau, relatives a la hutte ; lu par les tests et les rendus).
 
 Usage (depuis la racine du repo ; pip install nbtlib) :
-    python -I -X utf8 mod/tools/merge_farms.py                  # les 25 variantes
+    python -I -X utf8 mod/tools/merge_farms.py                  # les 18 variantes
     python -I -X utf8 mod/tools/merge_farms.py nordic caledonia # seulement ces styles (index et fields.json gardent les autres)
 Puis : python -I -X utf8 mod/tools/check_blueprints.py --baseline
 On peut le relancer : le resultat ne change plus.
@@ -57,8 +57,9 @@ FILE = re.compile(r'(%s[^/]+/agriculture/horticulture/(?:[^/]+/)?)((?:alt|al)?)f
 # (gauche et droite vues depuis la hutte, en regardant vers sa porte)
 SIDE = {}
 # Dossiers des styles que StylePacks.EXCLUDED retire du catalogue (Cavern, Stalactite Caves, Jungle Treehouse, Dark Oak
-# Treehouse, Warped Netherlands) : on ne les pose jamais, donc on ne reecrit pas leurs fermes (decision de Duncan).
-EXCLUDED = {'cavern', 'truedwarven', 'jungle', 'darkoak', 'warped'}
+# Treehouse, Warped Netherlands, Space Wars) : on ne les pose jamais, donc on ne reecrit pas leurs fermes (decision de
+# Duncan).
+EXCLUDED = {'cavern', 'truedwarven', 'jungle', 'darkoak', 'warped', 'spacewars'}
 # Sol du champ force par variante (y relatif a la hutte), quand le bord ne dit pas la verite.
 # medieval*/altfarmer : le bord n'est que de la substitution, la hutte retombe sur y=-1, mais la cour du jar (chemins,
 # plein sous l'air de y=-1) est a y=-2 : a -1, le champ dominait une cour en fosse.
