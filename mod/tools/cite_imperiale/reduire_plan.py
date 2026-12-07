@@ -78,11 +78,16 @@ PLACEMENTS = {
     # retirée (x -59…-46, z 62…90), au nord. Conception : [-56,62,-46,74] ; posé 3 blocs plus à l'ouest, sur l'ancien
     # front de la rangée, pour que sa porte donne sur diagonale_so comme le faisaient celles de la rangée. À -56, le
     # contrôleur refuse (essayé le 2026-12-07) : C4 « groupe sans chemin de rang 2 ou 3 à ≤ 1 bloc de son bord » et C5
-    # « regarde diagonale_so ≠ chemin le plus proche ». Même taille, même y. Façade ouest (seule rue à cet
-    # endroit), même taille 10 × 12. y = 77, celui de la rangée qu'il remplace sur la même emprise (règle du §2.3).
-    "m3": {"rect": [-59, 62, -49, 74], "facade": "ouest", "porte": [-59, 68], "regarde": "diagonale_so", "y": 77},
-    # Reste de l'emprise de la rangée : place pavée, devant la porte de m3 et au sud jusqu'à z 90.
-    "place_de_l_ancienne_rangee": {"poly": [[-60, 62], [-59, 62], [-59, 74], [-46, 74], [-46, 90], [-60, 90]]},
+    # « regarde diagonale_so ≠ chemin le plus proche ». Façade ouest (seule rue à cet endroit). Le générateur tourne
+    # le terrain vers la façade (Site.of -> Frame.footprint) : la maison d'aujourd'hui, 10 de large sur 12 de profondeur
+    # façade au nord, devient un rectangle 12 (x) × 10 (z) façade à l'ouest. Un rectangle 10 × 12 l'aurait rendue
+    # 12 de large sur 10 de profondeur, sous MaisonColombages.MIN_D = 12. y = 77, celui de la rangée qu'il remplace sur
+    # la même emprise (règle du §2.3).
+    "m3": {"rect": [-59, 62, -47, 72], "facade": "ouest", "porte": [-59, 67], "regarde": "diagonale_so", "y": 77},
+    # Reste de l'emprise de la rangée (x -59…-46, z 62…90) : place pavée, devant la porte de m3, le long de son flanc
+    # est et au sud jusqu'à z 90.
+    "place_de_l_ancienne_rangee": {"poly": [[-60, 62], [-59, 62], [-59, 72], [-47, 72], [-47, 62], [-46, 62], [-46, 90],
+                                            [-60, 90]]},
     # Arbre du mage (12 × 12) : à 21 blocs du centre de la tour SE. Il va dans le pré au nord du pigeonnier, entre le stand
     # de tir et diagonale_se, sans chemin dessus. y = 76 : celui de l'arbre à 100 % et du stand de tir voisin ; à confirmer
     # par l'export CitePlanExport du premier build 80 % (movedPlotsMeetTheirStreet tranche).
@@ -811,18 +816,29 @@ def rapport(ref, out, info, j):
         s1 = "touche le mur" if e1 < 0 else f"{e1:.1f}"
         w(f"  {sec} › {ident} : {s0} -> {s1}")
     w("")
+    deplaces = {k: v["deplace"] for k, v in out["plan-circulation.json"]["batiments"].items()
+                if isinstance(v.get("deplace"), dict)}
+    w("== Ville : bâtiments déplacés par plan-circulation, à leur position du jeu (80 %)")
+    for k, d in sorted(deplaces.items()):
+        if any(x in d for x in ("rect", "circle", "poly")) and inside_poly(hex80, *centre(d)):
+            w(f"  {k} : {ecart_mur(hex80, d):.1f} du mur, {ecart_tours(tours, d):.1f} du centre d'une tour")
+    w("")
     w(f"== Ville : éléments à moins de {SEUIL_MUR} blocs de l'axe du mur ou de {SEUIL_TOUR} du centre d'une tour (80 %)")
     proches = 0
     for (f, sec, ident), o in sorted(p_out.items(), key=lambda kv: str(kv[0])):
         if not isinstance(o, dict) or sec in ("enceinte", "fleuve", "hub", "eaux", "traversables", "terrain"):
             continue
         o = o.get("deplace") if isinstance(o.get("deplace"), dict) else o
+        note = ""
+        if f == "plan.json" and sec == "elements" and slug(str(ident)) in deplaces:
+            # Le générateur pose l'élément là où plan-circulation le déplace (CiteCirculation.apply, étape 2).
+            o, note = deplaces[slug(str(ident))], " (position déplacée par plan-circulation, celle du jeu)"
         if not any(k in o for k in ("rect", "circle", "poly", "line", "arc")) or not inside_poly(hex80, *centre(o)):
             continue
         dm, dt = ecart_mur(hex80, o), ecart_tours(tours, o)
         if dm < SEUIL_MUR or dt < SEUIL_TOUR:
             proches += 1
-            w(f"  {f} › {sec} › {ident} : {dm:.1f} du mur, {dt:.1f} du centre d'une tour")
+            w(f"  {f} › {sec} › {ident} : {dm:.1f} du mur, {dt:.1f} du centre d'une tour{note}")
     w(f"  ({proches} ; les rues, routes et chemins qui finissent à une porte ou à une poterne y sont attendus)")
     w("")
     fixes = []

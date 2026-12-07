@@ -23,7 +23,7 @@ Référence 100 % : mod/tools/cite_imperiale/reference_100/ (commit 4b118d3e).
   plan.json › routes › Route SO (premier tronçon) : translation (30, 14.25) ; translaté avec le péage ; la suite est inchangée
   plan.json › elements › Péage SE : translation (-30, 14.25) ; avec sa poterne, de (125, 112) à (95, 126.25)
   plan.json › routes › Route SE (premier tronçon) : translation (-30, 14.25) ; translaté avec le péage ; la suite est inchangée
-  maison m3 (maisons_a_colombages_ouest.m3 -> maisons_a_colombages_ancienne_rangee.m3) : translation (74, -29) ; [-133, 91, -123, 103] -> [-59, 62, -49, 74], façade nord -> ouest, y 76 -> 77
+  maison m3 (maisons_a_colombages_ouest.m3 -> maisons_a_colombages_ancienne_rangee.m3) : translation (74, -29) ; [-133, 91, -123, 103] -> [-59, 62, -47, 72], façade nord -> ouest, y 76 -> 77
   plan-boutiques.json › elements › arbre_du_mage : translation (-51, -38) ; [108, 99, 120, 111] -> [57, 61, 69, 73] : pré au nord du pigeonnier, sans chemin dessus
   groupe ouest : plus petite avancée du mur sur z -135…-25 = 32.586, translation x 32.6
   groupe est : plus petite avancée du mur sur z -110…-50 = 39.828, translation x -39.8
@@ -95,6 +95,22 @@ Référence 100 % : mod/tools/cite_imperiale/reference_100/ (commit 4b118d3e).
   terrain › Forêt NO : 55.0 -> 80.0
   terrain › Zone rocheuse NE : 77.8 -> 93.8
 
+== Ville : bâtiments déplacés par plan-circulation, à leur position du jeu (80 %)
+  apothicaire : 46.3 du mur, 116.6 du centre d'une tour
+  atelier_d_armes : 10.7 du mur, 44.0 du centre d'une tour
+  bazar : 21.8 du mur, 106.1 du centre d'une tour
+  bijouterie : 44.6 du mur, 117.2 du centre d'une tour
+  cour_au_linge : 7.3 du mur, 98.2 du centre d'une tour
+  ecuries : 14.8 du mur, 97.4 du centre d'une tour
+  forge : 64.0 du mur, 114.8 du centre d'une tour
+  maisons_a_colombages_sud_est : 51.7 du mur, 73.8 du centre d'une tour
+  maisons_a_colombages_sud_ouest : 50.9 du mur, 59.4 du centre d'une tour
+  parcelle_maisons_colonie_a : 25.5 du mur, 77.3 du centre d'une tour
+  parcelle_maisons_colonie_b : 13.8 du mur, 77.2 du centre d'une tour
+  stand_de_tir_a_l_arc : 57.7 du mur, 94.0 du centre d'une tour
+  tour_du_mage : 22.5 du mur, 27.5 du centre d'une tour
+  verger_du_boulevard : 34.1 du mur, 48.8 du centre d'une tour
+
 == Ville : éléments à moins de 6 blocs de l'axe du mur ou de 24 du centre d'une tour (80 %)
   plan-circulation.json › chemins › axe_sud : 5.6 du mur, 135.9 du centre d'une tour
   plan-circulation.json › chemins › diagonale_so : -3.5 du mur, 37.3 du centre d'une tour
@@ -105,13 +121,12 @@ Référence 100 % : mod/tools/cite_imperiale/reference_100/ (commit 4b118d3e).
   plan.json › elements › Plateforme du palais : 7.0 du mur, 19.7 du centre d'une tour
   plan.json › elements › Quartier résidentiel est (tes huttes) (terrasse Y86) : 7.0 du mur, 17.2 du centre d'une tour
   plan.json › elements › Quartier résidentiel ouest (tes huttes) (terrasse Y86) : 7.0 du mur, 17.2 du centre d'une tour
-  plan.json › elements › Tour du mage : 14.8 du mur, 22.4 du centre d'une tour
   plan.json › elements › Étals du marché : -63.0 du mur, 106.4 du centre d'une tour
   plan.json › routes › Grand-rue sud : -5.0 du mur, 139.3 du centre d'une tour
   plan.json › routes › Rue diagonale SO : 5.2 du mur, 36.5 du centre d'une tour
   plan.json › routes › Rue du Croissant vers la porte est : -4.0 du mur, 120.9 du centre d'une tour
   plan.json › routes › Rue du Croissant vers la porte ouest : -4.0 du mur, 120.9 du centre d'une tour
-  (15 ; les rues, routes et chemins qui finissent à une porte ou à une poterne y sont attendus)
+  (14 ; les rues, routes et chemins qui finissent à une porte ou à une poterne y sont attendus)
 
 == Fixe : 187 pièces de la référence, forme identique au bloc près
   plan-boutiques.json › elements › puits_des_voeux : forme identique, translation (0, 0)
