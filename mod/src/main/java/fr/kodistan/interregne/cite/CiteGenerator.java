@@ -52,17 +52,16 @@ import java.util.List;
 @EventBusSubscriber(modid = InterregneMod.MODID)
 public final class CiteGenerator
 {
-    private static final int MIN_X           = -520;
-    private static final int MAX_X           = 560;
-    private static final int MIN_Z           = -440;
-    private static final int MAX_Z           = 470;
+    private static final int MIN_X           = CiteBounds.MIN_X;
+    private static final int MAX_X           = CiteBounds.MAX_X;
+    private static final int MIN_Z           = CiteBounds.MIN_Z;
+    private static final int MAX_Z           = CiteBounds.MAX_Z;
     private static final int COLUMNS_PER_TICK = 1500;
     private static final int BLOCKS_PER_TICK  = 40_000;
     /** Below this many blocks under the river level the world is left alone. */
     private static final int DEPTH           = 20;
     private static final int FLAGS           = WorldCanvas.FLAGS;
-    /** Over this many blocks from the edge of the area, the relief slopes down (or up) to the world's own ground. */
-    private static final int FADE            = 140;
+    private static final int FADE            = CiteBounds.FADE;
 
     private static final List<String> LAYERS = List.of("terrain", CiteRegistry.REMPARTS, CiteRegistry.RUES, CiteRegistry.BATIMENTS, CiteRegistry.DECOR, "pnj", "tout");
 

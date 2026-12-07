@@ -32,6 +32,8 @@ public final class CiteTerrain
     private final Area      fields;
     private final List<Element> levelling;
     private final double    riverHalf;
+    /** How far the walls reach east or west of the fountain: the side terraces rise toward it. */
+    private final double    halfWidth;
 
     public CiteTerrain(final CitePlan plan)
     {
@@ -42,6 +44,7 @@ public final class CiteTerrain
         this.levelling = plan.elements.stream().filter(e -> LEVELLING.contains(e.kind())).sorted((a, b) -> Boolean.compare(!a.kind().equals("plateforme"),
           !b.kind().equals("plateforme"))).toList();
         this.riverHalf = plan.riverWidth / 2;
+        this.halfWidth = plan.halfWidth();
     }
 
     private static Area area(final CitePlan plan, final String kind)
@@ -226,7 +229,7 @@ public final class CiteTerrain
         {
             h += 2 * Math.min(1, (-z - 125) / 175);
         }
-        h += 3 * Geo.smooth(Math.abs(x) / 245) * (z < 80 ? 1 : 0.3);
+        h += 3 * Geo.smooth(Math.abs(x) / halfWidth) * (z < 80 ? 1 : 0.3);
         return h + 0.8 * noise(x / 40, z / 40);
     }
 

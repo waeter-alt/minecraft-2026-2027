@@ -2,6 +2,7 @@ package fr.kodistan.interregne.cite.build;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
+import fr.kodistan.interregne.cite.CiteBounds;
 import fr.kodistan.interregne.cite.CitePlan;
 import fr.kodistan.interregne.cite.CitePlan.Element;
 import fr.kodistan.interregne.cite.CitePlan.Shape;
@@ -140,10 +141,10 @@ class CiteStructuresTest
     @Test
     void drawTheCity()
     {
-        final int x0 = -520;
-        final int z0 = -440;
-        final int w = 1081;
-        final int h = 911;
+        final int x0 = CiteBounds.MIN_X;
+        final int z0 = CiteBounds.MIN_Z;
+        final int w = CiteBounds.MAX_X - x0 + 1;
+        final int h = CiteBounds.MAX_Z - z0 + 1;
         final CiteWalls walls = new CiteWalls(PLAN, TERRAIN);
         final int[][] top = new int[w][h];
         final int[][] rgb = new int[w][h];

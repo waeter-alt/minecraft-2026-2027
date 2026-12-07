@@ -37,9 +37,9 @@ class CitePreviewTest
     {
         int steps = 0;
         int cells = 0;
-        for (int z = -430; z < 460; z++)
+        for (int z = CiteBounds.MIN_Z + 10; z < CiteBounds.MAX_Z - 10; z++)
         {
-            for (int x = -510; x < 550; x++)
+            for (int x = CiteBounds.MIN_X + 10; x < CiteBounds.MAX_X - 10; x++)
             {
                 if (terrain.insideWalls(x, z) || terrain.river(x, z) < 46)
                 {
@@ -61,12 +61,12 @@ class CitePreviewTest
     @Test
     void wallsHaveGates()
     {
-        assertNotNull(walls.column(245, -120), "east wall");
+        assertNotNull(walls.column((int) Math.round(wallX(-120, true)), -120), "east wall");
         assertNull(walls.column(0, 0), "no wall on the square");
         // axe_sud stops short of the wall: the south gate is the gatehouse box, where the curtain is not drawn (CiteWallsOpeningsTest)
         assertNotNull(walls.column(0, 148), "south gate is in the wall");
         assertTrue(Rempart.inGate(0, 148, 0), "south gate passage is the gatehouse");
-        final CiteWalls.Column west = walls.column(-245, -55);
+        final CiteWalls.Column west = walls.column((int) Math.round(wallX(-55, false)), -55);
         assertNotNull(west);
         assertTrue(west.passage() > 0, "west road goes through the wall");
     }
@@ -74,10 +74,10 @@ class CitePreviewTest
     @Test
     void drawPreview() throws IOException
     {
-        final int x0 = -520;
-        final int z0 = -440;
-        final int w = 1080;
-        final int h = 910;
+        final int x0 = CiteBounds.MIN_X;
+        final int z0 = CiteBounds.MIN_Z;
+        final int w = CiteBounds.MAX_X - x0;
+        final int h = CiteBounds.MAX_Z - z0;
         final BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
         for (int z = 0; z < h; z++)
         {
@@ -130,6 +130,25 @@ class CitePreviewTest
         final File out = new File(build, "cite-preview.png");
         ImageIO.write(img, "png", out);
         assertTrue(out.length() > 0);
+    }
+
+    /** x where the line z crosses the outer wall, on the east or the west side of the hexagon. */
+    private double wallX(final double z, final boolean east)
+    {
+        double best = east ? -Double.MAX_VALUE : Double.MAX_VALUE;
+        final double[][] h = plan.hexagon;
+        for (int i = 0; i < h.length; i++)
+        {
+            final double[] a = h[i];
+            final double[] b = h[(i + 1) % h.length];
+            if ((a[1] - z) * (b[1] - z) > 0 || a[1] == b[1])
+            {
+                continue;
+            }
+            final double x = a[0] + (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]);
+            best = east ? Math.max(best, x) : Math.min(best, x);
+        }
+        return best;
     }
 
     private static int shade(final int rgb, final int delta)

@@ -16,11 +16,11 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 public final class CiteClearance
 {
-    /** Same area as the street grid (rues/Rues). */
-    public static final int MIN_X = -520;
-    public static final int MAX_X = 560;
-    public static final int MIN_Z = -440;
-    public static final int MAX_Z = 470;
+    /** Same area as the street grid (rues/Rues): the generation bounds. */
+    public static final int MIN_X = CiteBounds.MIN_X;
+    public static final int MAX_X = CiteBounds.MAX_X;
+    public static final int MIN_Z = CiteBounds.MIN_Z;
+    public static final int MAX_Z = CiteBounds.MAX_Z;
 
     /** What reserves a cell, for the tests' messages. Later kinds win over earlier ones. */
     public enum Kind

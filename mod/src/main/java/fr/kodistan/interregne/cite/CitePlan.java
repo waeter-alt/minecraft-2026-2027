@@ -148,6 +148,9 @@ public final class CitePlan
     /** Annex files next to plan.json, in load order; one that does not exist yet is skipped. */
     public final List<String>  annexes       = new ArrayList<>();
     public double[][]          hexagon;
+    /** Generation area {minX, maxX, minZ, maxZ} from the "bornes" key, or null when the plan has none (see {@link CiteBounds}). */
+    @Nullable
+    public int[]               bounds;
     public double[][]          river;
     public double              riverWidth;
     public int                 riverY;
@@ -211,6 +214,12 @@ public final class CitePlan
         return clearance;
     }
 
+    /** The bare plan.json, without its annexes: enough for the generation bounds. */
+    static JsonObject readRoot()
+    {
+        return read(RESOURCE);
+    }
+
     private static JsonObject read(final String path)
     {
         try (InputStream in = CitePlan.class.getResourceAsStream(path))
@@ -257,6 +266,7 @@ public final class CitePlan
             final JsonObject o = e.getAsJsonObject();
             plan.innerWalls.add(new Line(o.get("name").getAsString(), points(o.getAsJsonArray("line")), 4));
         }
+        plan.bounds = bounds(root);
         if (root.has("annexes"))
         {
             root.getAsJsonArray("annexes").forEach(a -> plan.annexes.add(a.getAsString()));
@@ -306,6 +316,64 @@ public final class CitePlan
             plan.elements.add(new Element(id, o.has("ref") ? o.get("ref").getAsInt() : 0, name, o.get("kind").getAsString(), o.get("y").getAsInt(), shape(o),
               o.has("structure") && o.get("structure").isJsonPrimitive() ? o.get("structure").getAsString() : null, o.get("entree"), o));
         }
+    }
+
+    /**
+     * The "bornes" key of plan.json as {minX, maxX, minZ, maxZ}, or null without it. Written by
+     * mod/tools/cite_imperiale/reduire_plan.py as the countryside's box plus margins, either
+     * {"min_x": …, "max_x": …, "min_z": …, "max_z": …} or [minX, maxX, minZ, maxZ].
+     */
+    @Nullable
+    static int[] bounds(final JsonObject root)
+    {
+        if (!root.has("bornes"))
+        {
+            return null;
+        }
+        final JsonElement e = root.get("bornes");
+        final int[] b;
+        if (e.isJsonArray())
+        {
+            final JsonArray a = e.getAsJsonArray();
+            if (a.size() != 4)
+            {
+                throw new IllegalStateException("\"bornes\" of the imperial city plan needs 4 numbers [minX, maxX, minZ, maxZ], got " + a);
+            }
+            b = new int[] {a.get(0).getAsInt(), a.get(1).getAsInt(), a.get(2).getAsInt(), a.get(3).getAsInt()};
+        }
+        else
+        {
+            final JsonObject o = e.getAsJsonObject();
+            b = new int[] {o.get("min_x").getAsInt(), o.get("max_x").getAsInt(), o.get("min_z").getAsInt(), o.get("max_z").getAsInt()};
+        }
+        if (b[0] >= b[1] || b[2] >= b[3])
+        {
+            throw new IllegalStateException("\"bornes\" of the imperial city plan is not {minX < maxX, minZ < maxZ}: " + e);
+        }
+        return b;
+    }
+
+    /** The hexagon's box {minX, minZ, maxX, maxZ}. */
+    public double[] hexagonBounds()
+    {
+        return new Shape("poly", null, hexagon).bounds();
+    }
+
+    /** Largest |x| of the hexagon: how far the walls reach east or west of the fountain. */
+    public double halfWidth()
+    {
+        double w = 0;
+        for (final double[] p : hexagon)
+        {
+            w = Math.max(w, Math.abs(p[0]));
+        }
+        return w;
+    }
+
+    /** z of the hexagon's northernmost vertex (the north bastion). */
+    public double northZ()
+    {
+        return hexagonBounds()[1];
     }
 
     @Nullable

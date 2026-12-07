@@ -24,10 +24,9 @@ public final class Verdure implements CiteStructure
 {
     public static final String ID = "verdure_cite";
 
-    private static final int X0 = -252;
-    private static final int X1 = 252;
-    private static final int Z0 = -302;
-    private static final int Z1 = 152;
+    /** Margin round the hexagon's box, east-west and north-south: the band at the foot of the wall is in, the countryside out. */
+    private static final int MARGIN_X = 7;
+    private static final int MARGIN_Z = 2;
 
     public static void register(final CiteRegistry r)
     {
@@ -57,14 +56,19 @@ public final class Verdure implements CiteStructure
         }
         final CiteTerrain terrain = new CiteTerrain(plan);
         final Canvas c = site.canvas();
-        final int w = X1 - X0 + 1;
-        final int d = Z1 - Z0 + 1;
+        final double[] hex = plan.hexagonBounds();
+        final int minX = (int) Math.floor(hex[0]) - MARGIN_X;
+        final int maxX = (int) Math.ceil(hex[2]) + MARGIN_X;
+        final int minZ = (int) Math.floor(hex[1]) - MARGIN_Z;
+        final int maxZ = (int) Math.ceil(hex[3]) + MARGIN_Z;
+        final int w = maxX - minX + 1;
+        final int d = maxZ - minZ + 1;
         final boolean[][] free = new boolean[w][d];
         for (int i = 0; i < w; i++)
         {
             for (int j = 0; j < d; j++)
             {
-                free[i][j] = isFree(plan, terrain, X0 + i + 0.5, Z0 + j + 0.5);
+                free[i][j] = isFree(plan, terrain, minX + i + 0.5, minZ + j + 0.5);
             }
         }
         final int[][] dist = ZonesLibres.distances(free);
@@ -76,7 +80,7 @@ public final class Verdure implements CiteStructure
             {
                 if (dist[i][j] > 0)
                 {
-                    plant(c, terrain, dist, tree, seed, X0 + i, Z0 + j, i, j);
+                    plant(c, terrain, dist, tree, seed, minX + i, minZ + j, i, j);
                 }
             }
         }

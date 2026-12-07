@@ -41,10 +41,11 @@ public final class Ceinture implements CiteStructure
     /** The belt is bounded by the walls and by this distance from them. */
     public static final int REACH = 76;
 
-    private static final int X0 = -330;
-    private static final int X1 = 330;
-    private static final int Z0 = -380;
-    private static final int Z1 = 230;
+    /** The belt's box: the hexagon's, widened by this much east and west and pushed this much north of the bastion. */
+    private static final int MARGIN_X = 85;
+    private static final int MARGIN_NORTH = 80;
+    /** South edge of the belt: the river, the bridge and the south suburbs, which the walls do not move. */
+    private static final int SOUTH_Z = 230; // reduction: inchangé, campagne sud (fleuve, faubourgs) fixe
 
     private static final int CELL = 26;
     private static final int PLOT = 22;
@@ -84,9 +85,17 @@ public final class Ceinture implements CiteStructure
         final int[][] dist;
         final boolean[][] claimed;
         final boolean[][] tree;
+        final int minX;
+        final int maxX;
+        final int minZ;
+        final int maxZ;
 
-        Ctx(final Site site, final CitePlan plan, final CiteTerrain terrain, final boolean[][] valid, final int[][] dist)
+        Ctx(final Site site, final CitePlan plan, final CiteTerrain terrain, final int[] box, final boolean[][] valid, final int[][] dist)
         {
+            this.minX = box[0];
+            this.maxX = box[1];
+            this.minZ = box[2];
+            this.maxZ = box[3];
             this.site = site;
             this.plan = plan;
             this.terrain = terrain;
@@ -113,17 +122,20 @@ public final class Ceinture implements CiteStructure
             return;
         }
         final CiteTerrain terrain = new CiteTerrain(plan);
-        final int w = X1 - X0 + 1;
-        final int d = Z1 - Z0 + 1;
+        final int[] box = box(plan);
+        final int minX = box[0];
+        final int minZ = box[2];
+        final int w = box[1] - minX + 1;
+        final int d = box[3] - minZ + 1;
         final boolean[][] valid = new boolean[w][d];
         for (int i = 0; i < w; i++)
         {
             for (int j = 0; j < d; j++)
             {
-                valid[i][j] = outerFree(plan, terrain, X0 + i, Z0 + j);
+                valid[i][j] = outerFree(plan, terrain, minX + i, minZ + j);
             }
         }
-        final Ctx x = new Ctx(site, plan, terrain, valid, ZonesLibres.distances(valid));
+        final Ctx x = new Ctx(site, plan, terrain, box, valid, ZonesLibres.distances(valid));
         scenes(x);
         for (int i = 0; i < w; i++)
         {
@@ -131,11 +143,18 @@ public final class Ceinture implements CiteStructure
             {
                 if (valid[i][j] && !x.claimed[i][j])
                 {
-                    plant(x, X0 + i, Z0 + j, i, j);
+                    plant(x, minX + i, minZ + j, i, j);
                 }
             }
         }
         footOfTheWall(x);
+    }
+
+    /** {minX, maxX, minZ, maxZ} of the belt, from the walls. */
+    private static int[] box(final CitePlan plan)
+    {
+        final double[] hex = plan.hexagonBounds();
+        return new int[] {(int) Math.floor(hex[0]) - MARGIN_X, (int) Math.ceil(hex[2]) + MARGIN_X, (int) Math.floor(plan.northZ()) - MARGIN_NORTH, SOUTH_Z};
     }
 
     /** Dry, plain grass outside the walls that no plot, road, tower or bank claims. */
@@ -185,13 +204,13 @@ public final class Ceinture implements CiteStructure
 
     private static void scenes(final Ctx x)
     {
-        for (int cx = Math.floorDiv(X0, CELL); cx <= Math.floorDiv(X1, CELL); cx++)
+        for (int cx = Math.floorDiv(x.minX, CELL); cx <= Math.floorDiv(x.maxX, CELL); cx++)
         {
-            for (int cz = Math.floorDiv(Z0, CELL); cz <= Math.floorDiv(Z1, CELL); cz++)
+            for (int cz = Math.floorDiv(x.minZ, CELL); cz <= Math.floorDiv(x.maxZ, CELL); cz++)
             {
                 final int x0 = cx * CELL + 2;
                 final int z0 = cz * CELL + 2;
-                if (x0 - 1 <= X0 || z0 - 1 <= Z0 || x0 + PLOT + 1 >= X1 || z0 + PLOT + 1 >= Z1 || !whole(x, x0, z0))
+                if (x0 - 1 <= x.minX || z0 - 1 <= x.minZ || x0 + PLOT + 1 >= x.maxX || z0 + PLOT + 1 >= x.maxZ || !whole(x, x0, z0))
                 {
                     continue;
                 }
@@ -228,8 +247,8 @@ public final class Ceinture implements CiteStructure
         {
             for (int dz = -1; dz <= PLOT; dz++)
             {
-                final int i = x0 + dx - X0;
-                final int j = z0 + dz - Z0;
+                final int i = x0 + dx - x.minX;
+                final int j = z0 + dz - x.minZ;
                 if (!x.valid[i][j])
                 {
                     return false;
@@ -262,7 +281,7 @@ public final class Ceinture implements CiteStructure
         {
             for (int dz = -1; dz <= PLOT; dz++)
             {
-                x.claimed[x0 + dx - X0][z0 + dz - Z0] = true;
+                x.claimed[x0 + dx - x.minX][z0 + dz - x.minZ] = true;
             }
         }
     }
@@ -730,9 +749,9 @@ public final class Ceinture implements CiteStructure
     private static void footOfTheWall(final Ctx x)
     {
         final CitePlan plan = x.plan;
-        for (int bx = X0; bx <= X1; bx++)
+        for (int bx = x.minX; bx <= x.maxX; bx++)
         {
-            for (int bz = Z0; bz <= Z1; bz++)
+            for (int bz = x.minZ; bz <= x.maxZ; bz++)
             {
                 final double px = bx + 0.5;
                 final double pz = bz + 0.5;

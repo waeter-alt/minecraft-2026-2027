@@ -1,5 +1,6 @@
 package fr.kodistan.interregne.cite.rues;
 
+import fr.kodistan.interregne.cite.CiteBounds;
 import fr.kodistan.interregne.cite.CiteCirculation;
 import fr.kodistan.interregne.cite.CiteCirculation.Path;
 import fr.kodistan.interregne.cite.CiteCirculation.Zone;
@@ -50,10 +51,10 @@ public final class Rues implements CiteStructure
 {
     public static final String ID = "rues";
 
-    private static final int MIN_X = -520;
-    private static final int MAX_X = 560;
-    private static final int MIN_Z = -440;
-    private static final int MAX_Z = 470;
+    private static final int MIN_X = CiteBounds.MIN_X;
+    private static final int MAX_X = CiteBounds.MAX_X;
+    private static final int MIN_Z = CiteBounds.MIN_Z;
+    private static final int MAX_Z = CiteBounds.MAX_Z;
     private static final int H = MAX_Z - MIN_Z + 1;
     /** Distance along a canal between two bridges. */
     public static final int BRIDGE_EVERY = 24;
