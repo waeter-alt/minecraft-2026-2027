@@ -4,9 +4,10 @@ Chez nous il n'y a plus de champ a epouvantail : chaque ferme a son propre champ
 Ce script ecrit, pour chaque ferme du jar (les 25 variantes `(alt|al)?farmer` des 19 styles, exclus compris), ses cinq
 niveaux avec :
 - un champ colle au bord de la boite d'origine, a l'arriere de la hutte par defaut (jamais a l'avant : la porte ne
-  bouge pas), large de la boite moins 2 (entre 5 et 15), profond de 3, 4, 5, 6 et 7 rangees aux niveaux 1 a 5 ; les
-  rangees des niveaux suivants sont en jachere (terre grossiere), et une bordure de buches fait le tour du champ du
-  niveau 5. La boite est donc la meme aux cinq niveaux ;
+  bouge pas), large de la boite moins 2 (entre 5 et 15), profond de 3, 4, 5, 6 et 7 rangees aux niveaux 1 a 5, avec
+  une bordure de buches autour du champ du niveau. La place des rangees des niveaux suivants est reservee (la boite est
+  la meme aux cinq niveaux) mais laissee au terrain (blocksolidsubstitution sous de l'air) : un champ plus petit et
+  entier, pas un grand champ a moitie vide ;
 - chaque case de terre labouree etiquetee `interregne_champ` dans le posTagMap de la hutte : le code (FarmFields) y
   plante la culture choisie, Structurize tourne les etiquettes avec la hutte ;
 - plus aucun `minecolonies:blockhutfield` (les deux moities, et l'entite-bloc) ;
@@ -14,7 +15,7 @@ niveaux avec :
 
 Le sol `yg` du champ est pris sur le bord de la boite d'origine cote champ ; table GROUND pour le forcer. Les couches
 des cases ajoutees : air au-dessus (cave_air sous le niveau de la hutte, que check_blueprints accepte comme creusement
-voulu), terre labouree / jachere / buche / blocksolidsubstitution a yg, blocksolidsubstitution sous le champ et
+voulu), terre labouree / buche / blocksolidsubstitution a yg (place des niveaux suivants comprise), blocksolidsubstitution sous le champ et
 blocksubstitution ailleurs en dessous. Si yg-1 sort de la boite, elle descend d'une couche (primary_offset.y + 1).
 
 Rien n'est ecrit si un garde-fou echoue (conception B2.8), dont : aucun probleme check_blueprints nouveau par rapport
@@ -76,7 +77,6 @@ def entry(name, **props):
 AIR, CAVE_AIR = entry('minecraft:air'), entry('minecraft:cave_air')
 SUB, SOLID = entry(SUBSTITUTION), entry(SOLID_SUB)
 FARMLAND = entry('minecraft:farmland', moisture='7')
-FALLOW = entry('minecraft:coarse_dirt')
 
 
 def layer_air(y):
@@ -219,16 +219,20 @@ def convert(z, folder, prefix):
     yg = min(yg, -1)
     log = most_common_log(cells1)
 
-    # Colonnes ajoutees : champ (avec sa rangee), bordure
-    field, border = {}, set()
-    for t in range(1, 10):
+    # Colonnes ajoutees : champ (avec sa rangee), bordure de chaque niveau (autour de ses rangees) ; columns = l'emprise
+    # du niveau 5, la meme a tous les niveaux
+    far = {n: ROWS[n] + 2 for n in ROWS}
+    field, border = {}, {n: set() for n in ROWS}
+    for t in range(1, far[5] + 1):
         for lat in range(start - 1, start + width + 1):
             col = at(t, lat)
-            if t in (1, 9) or lat in (start - 1, start + width):
-                border.add(col)
-            else:
+            if t not in (1, far[5]) and lat not in (start - 1, start + width):
                 field[col] = t - 1
-    columns = set(field) | border
+            for n in ROWS:
+                if t <= far[n] and (t in (1, far[n]) or lat in (start - 1, start + width)):
+                    border[n].add(col)
+    border_all = set().union(*border.values())
+    columns = set(field) | border_all
     if any(lo[0] <= x <= hi[0] and lo[2] <= z_ <= hi[2] for x, z_ in columns):
         sys.exit('%s : le champ chevauche la boite d\'origine' % key)
     nlo = (min(lo[0], min(c[0] for c in columns)), min(lo[1], yg - 1), min(lo[2], min(c[1] for c in columns)))
@@ -236,10 +240,10 @@ def convert(z, folder, prefix):
     lat_axis = 'z' if along_x else 'x'
     out_axis = 'x' if along_x else 'z'
 
-    def log_at(col):
+    def log_at(col, n):
         lat = col[1] if along_x else col[0]
         return entry(log, axis=out_axis if lat in (start - 1, start + width) and col not in
-                     {at(1, lat), at(9, lat)} else lat_axis)
+                     {at(1, lat), at(far[n], lat)} else lat_axis)
 
     def inside(x, y, z_):
         return lo[0] <= x <= hi[0] and lo[1] <= y <= hi[1] and lo[2] <= z_ <= hi[2]
@@ -264,13 +268,11 @@ def convert(z, folder, prefix):
                     if y > yg:
                         e = layer_air(y)
                     elif y == yg:
-                        if col in border:
-                            e = log_at(col)
+                        if col in border[n]:
+                            e = log_at(col, n)
                         elif col in field and field[col] <= rows:
                             e = FARMLAND
                             here.append((x, y, z_))
-                        elif col in field:
-                            e = FALLOW
                         else:
                             e = SOLID
                     elif y == yg - 1:
