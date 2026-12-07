@@ -1,7 +1,7 @@
 # Chantier cite-reduction : poses RouteShot du comparatif 100 % / 80 %. Format « name x y z yaw pitch [time] »
 # (format RouteShot shots=), coordonnées du MONDE : x monde = x plan + 3000, z identique. Une pose par ligne.
 # Deux listes, une par monde, séparées par les lignes « # === monde: <nom> === ». Les noms sont les MÊMES dans les deux :
-# planche_comparatif.py apparie les captures par nom (<dossier 100>/<name>.png et <dossier 80>/<name>.png).
+# planche_comparatif.py apparie les captures par nom (<dossier 100>/<name>.jpg et <dossier 80>/<name>.jpg, ou .png).
 # Captures sur des copies jetables seulement : run/client/saves/_cmp_100 (copie de Cite_test) et _cmp_80 (copie de Cite_test_80).
 #
 # Hauteurs. y = sol (heightmap MOTION_BLOCKING_NO_LEAVES) + 1,62 à hauteur d'yeux.

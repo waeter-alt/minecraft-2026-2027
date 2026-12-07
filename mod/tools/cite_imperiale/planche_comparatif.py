@@ -4,7 +4,8 @@ Une ligne par vue (100 % à gauche, 80 % à droite, légendée), puis les deux c
 échelle : barre de 50 blocs, contour de l'hexagone 100 % en pointillé sur la carte 80 %.
 
 Les vues sont lues dans le fichier de poses (mod/docs/oneshot/cite-reduction-poses.txt) : ordre et noms de la liste
-« Cite_test », poses chauffe_* ignorées. Chaque vue attend <dossier>/<nom>.png dans les deux dossiers de captures.
+« Cite_test », poses chauffe_* ignorées. Chaque vue attend <dossier>/<nom>.jpg (ou .png) dans les deux dossiers de
+captures. Une sortie en .jpg est écrite en qualité JPEG_QUALITE : la planche PNG pesait 14 Mo dans git.
 
 Échoue (code 1) si les deux cartes n'ont pas la même taille en pixels, si une carte ne correspond pas au cadre
 annoncé, si une capture manque ou si les deux listes de poses n'ont pas les mêmes noms.
@@ -28,6 +29,18 @@ HEXAGONE_100 = [(0, -300), (245, -175), (245, 80), (0, 150), (-245, 80), (-245, 
 
 # Cadre commun des deux cartes (bornes 100 %, conception §2.11), 1 pixel par bloc.
 CADRE = (-520, 560, -440, 470)  # x0, x1, z0, z1
+
+# Qualité des JPG du comparatif (planche et captures) : le texte des légendes reste net à 88.
+JPEG_QUALITE = 88
+
+
+def capture(dossier, vue):
+    """Chemin de la capture d'une vue : .jpg d'abord, sinon .png ; None si aucune."""
+    for ext in (".jpg", ".png"):
+        chemin = os.path.join(dossier, vue + ext)
+        if os.path.isfile(chemin):
+            return chemin
+    return None
 
 LEGENDES = {
     "porte_sud_depuis_barbacane": "Porte sud, depuis la barbacane",
@@ -168,8 +181,7 @@ def construire(poses_chemin, dir100, dir80, ciel100, ciel80, sortie, cadre=CADRE
     c80 = Image.open(ciel80)
     verifier_cartes(c100, c80, cadre)
 
-    manquantes = [os.path.join(d, v + ".png") for v in vues for d in (dir100, dir80)
-                  if not os.path.isfile(os.path.join(d, v + ".png"))]
+    manquantes = [os.path.join(d, v + ".jpg") for v in vues for d in (dir100, dir80) if capture(d, v) is None]
     if manquantes:
         raise ErreurPlanche("captures manquantes :\n  " + "\n  ".join(manquantes))
 
@@ -178,8 +190,8 @@ def construire(poses_chemin, dir100, dir80, ciel100, ciel80, sortie, cadre=CADRE
 
     lignes = []
     for v in vues:
-        a = ajuster(Image.open(os.path.join(dir100, v + ".png")), LARGEUR_VUE)
-        b = ajuster(Image.open(os.path.join(dir80, v + ".png")), LARGEUR_VUE)
+        a = ajuster(Image.open(capture(dir100, v)).convert("RGB"), LARGEUR_VUE)
+        b = ajuster(Image.open(capture(dir80, v)).convert("RGB"), LARGEUR_VUE)
         lignes.append((v, a, b))
 
     # Cartes : même facteur pour les deux (même taille d'entrée, même largeur de sortie) → même échelle.
@@ -226,7 +238,10 @@ def construire(poses_chemin, dir100, dir80, ciel100, ciel80, sortie, cadre=CADRE
     for xb in (x_g, x_d):
         barre_echelle(d, xb + 14, y + k100.height - 14, facteur, f_note)
 
-    planche.save(sortie)
+    if sortie.lower().endswith((".jpg", ".jpeg")):
+        planche.save(sortie, quality=JPEG_QUALITE, optimize=True)
+    else:
+        planche.save(sortie)
     return sortie, len(vues)
 
 
