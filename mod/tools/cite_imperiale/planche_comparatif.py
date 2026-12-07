@@ -47,12 +47,25 @@ LEGENDES = {
     "ecuries": "Écuries, depuis l'axe",
     "coin_SO_haut": "Coin sud-ouest : poterne et péage (vue haute)",
     "coin_SE_haut": "Coin sud-est : atelier d'armes et poterne (vue haute)",
-    "quartier26_palier_B": "Quartier 26, depuis le palier B",
-    "quartier26_palier_B_haut": "Quartier 26, depuis le palier B (vue haute)",
     "hourd_mur_ouest": "Hourds du mur ouest, de près",
+    "rue_huttes_ouest": "Rue des terrasses à huttes ouest (quartier 26), regard vers le rempart",
+    "rue_huttes_est": "Rue des terrasses à huttes est (quartier 27), regard vers le rempart",
+    "terrasses_haut": "Terrasses à huttes ouest, vue haute depuis la même rue",
+    "poterne_SO": "Poterne sud-ouest, depuis l'intérieur",
+    "poterne_SE": "Poterne sud-est, depuis l'intérieur",
+    "mur_ouest_longe": "Le long du mur ouest, vers le nord",
+    "devanture_enchanteur": "Devanture de l'enchanteur",
+    "etoile_enchanteur_pres": "Étoile de l'enchanteur, à 1 bloc",
 }
 NOTES = {
     "escalier_1_pied": "borne présente seulement dans le 100 %",
+    "rue_huttes_ouest": "le rempart du fond : environ 150 blocs en 100 %, 96 en 80 %",
+    "rue_huttes_est": "le rempart du fond : environ 150 blocs en 100 %, 96 en 80 %",
+    "poterne_SO": "la poterne n'est pas au même endroit : 100 % vers (-125, 112), 80 % vers (-95, 126)",
+    "poterne_SE": "la poterne n'est pas au même endroit : 100 % vers (125, 112), 80 % vers (95, 126)",
+    "mur_ouest_longe": "100 % : mur droit ; 80 % : mur oblique, caméra parallèle au mur",
+    "devanture_enchanteur": "même modèle dans les deux mondes (il vient du mod, pas du monde) : étoile à 8 branches",
+    "etoile_enchanteur_pres": "même modèle dans les deux mondes (il vient du mod, pas du monde) : étoile à 8 branches",
 }
 
 LARGEUR_VUE = 640
@@ -105,8 +118,6 @@ def vues_du_comparatif(poses):
     if set(v100) != set(v80):
         raise ErreurPlanche(f"les listes {m100} et {m80} n'ont pas les mêmes vues : "
                             f"{sorted(set(v100) ^ set(v80))}")
-    if "devanture_enchanteur" in v100:
-        raise ErreurPlanche("la devanture de l'enchanteur est retirée du comparatif (même modèle dans les deux mondes)")
     return v100
 
 
