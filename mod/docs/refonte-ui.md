@@ -107,7 +107,7 @@ Pas faits : les ordres de travail (seulement pour le constructeur, retiré), la 
 
 **Cas particuliers faits le 2026-11-04** :
 - parler à un citoyen ouvre sa fiche, et le dialogue à 4 réponses est supprimé (les visiteurs de la taverne le gardent pour le recrutement) ;
-- maisons (`HousingScreen` et les habitants dans `HutScreen`), menu du restaurant (`MenuScreen`), champs et parcelles (`FieldsScreen`), outil (`ToolScreen`), niveaux et gardes de la mine (`MineLevelsScreen`, `MineGuardsScreen`) et cimetière (`GraveyardScreen`) ;
+- maisons (`HousingScreen` et les habitants dans `HutScreen`), menu du restaurant (`MenuScreen`), parcelles de la Plantation (`FieldsScreen` ; la page « Champs » de la ferme est retirée depuis le 2026-12-07 : chaque ferme a son champ dans son plan), outil (`ToolScreen`), niveaux et gardes de la mine (`MineLevelsScreen`, `MineGuardsScreen`) et cimetière (`GraveyardScreen`) ;
 - `EnchanterScreen` : les lieux de travail où puiser l'expérience, une carte verte par lieu choisi ;
 - `WarehouseOptionsScreen` : « Ranger », et « Agrandir » contre un bloc d'émeraude ;
 - `ExpeditionScreen` : l'état, la vie, la faim, l'équipement, les combats et le butin ;
@@ -165,7 +165,7 @@ Liste d'origine des cas particuliers : layoutbuilderres, layoutenchanter, layout
 
 Déjà modifiés par nos mixins (à intégrer, pas à casser) :
 - WindowBuildBuildingMixin (prix) ;
-- WindowFieldMixin ;
+- ~~WindowFieldMixin~~ (retiré le 2026-12-07 avec les champs à épouvantail) ;
 - WindowBuildDecorationMixin ;
 - AbstractWindowModuleBuildingMixin (terminal de l'entrepôt) ;
 - `WindowWarehouseTerminal`, `WindowThrone`, `WindowImperialTreasury`.
