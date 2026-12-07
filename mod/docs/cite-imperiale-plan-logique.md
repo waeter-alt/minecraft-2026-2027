@@ -4,6 +4,8 @@ Chantier A (`cite-plan-logique`) de la refonte de la lisibilité, après la visi
 
 **Mise à jour du 2026-12-03 (chantier B1)** : Duncan a validé le plan, et B1 l'a appliqué au générateur et au monde `Cite_test`. Ce qui est fait, les écarts et ce qui reste pour B2 sont au [§10](#10-appliqué-en-b1). Les §1 à §9 restent le plan tel que validé.
 
+**Mise à jour du 2026-12-07 (chantier `cite-reduction`)** : une version de la cité réduite à 80 % de sa surface est construite sur la branche `feature/cite-reduction`, dans un monde à part (`Cite_test_80`), pour que Duncan la compare à la version 100 %, laissée intacte. Enceinte, entorses et preuves au [§11](#11-réduction-à-80--chantier-cite-reduction). Les lignes des §1 à §8 qui citent la rangée du sud-ouest ou la maison `m3` portent la mention « cité 80 % » ou « retirée le 2026-12-07 ».
+
 Ce qu'il contient :
 1. [Le réseau de chemins hiérarchisé et ses rendus](#1-le-réseau-de-chemins) (critère 1 de la fiche)
 2. [La preuve : sorties du contrôleur du jour](#2-la-preuve--sorties-du-contrôleur) (critère 1)
@@ -15,6 +17,7 @@ Ce qu'il contient :
 8. [La liste chiffrée du chantier B, avec B1 et B2](#8-liste-chiffrée-du-chantier-b) (critère 6)
 9. [Les questions pour Duncan](#9-questions-pour-duncan)
 10. [Appliqué en B1](#10-appliqué-en-b1) : fait, écarts, reste pour B2, sorties du contrôleur datées
+11. [Réduction à 80 %](#11-réduction-à-80--chantier-cite-reduction) : enceinte, entorses, preuves datées
 
 Les concepts de chaque boutique et service (critère 4) sont dans [`cite-imperiale-concepts.md`](cite-imperiale-concepts.md).
 
@@ -841,3 +844,62 @@ Inchangé par rapport au §8.3 : les 15 concepts de boutiques et de services con
 - Q13 et Q14, qui touchent les structures.
 
 Les 15 blocs sans modèle, le muret de l'entrée de la place, les tests rouges et les 8 erreurs du contrôleur sur le plan généré ne partent pas en B2 : ils sont levés dans B1 (§10.1 et §10.2).
+
+---
+
+## 11. Réduction à 80 % (chantier `cite-reduction`)
+
+Chantier `cite-reduction`, workflow lancé le 2026-12-07 à 13:02Z, branche `feature/cite-reduction` tirée de `feature/cite-imperiale` au commit `4b118d3e`. Ce commit est la **référence 100 %** : la branche `feature/cite-imperiale`, le worktree `mc-cite-imperiale` et le monde `Cite_test` n'ont pas été modifiés, pour que Duncan puisse comparer (demande du 2026-12-07). Rien n'est poussé. La visite des deux mondes et les questions ouvertes sont dans [`passation-cite-reduction.md`](passation-cite-reduction.md) ; la conception est `docs/oneshot/cite-reduction-conception.md`. Les heures sont en UTC ; `git log` les affiche en heure de Paris (+1 h).
+
+### 11.1 L'enceinte
+
+```
+hexagone 100 % : (0,-300) (245,-175) (245,80)  (0,150) (-245,80)  (-245,-175)   aire 172 725 blocs²
+hexagone  80 % : (0,-300) (224,-175) (140,115) (0,150) (-140,115) (-224,-175)   aire 138 460 blocs²  (80,16 %)
+```
+
+- **Aire** : 80,2 % de la référence, dans la marge de la fiche (80 % ±3). Emprise 448 × 450 blocs, au lieu des « environ 440 × 400 » annoncés au cadrage : la profondeur est tenue par la chaîne fixe du nord (croissant, escalier, Bassin haut, canal, avenue, palais, jardin secret), d'un seul tenant de la fontaine à z -277. Seule l'aire est le critère mesuré.
+- **Sommets gardés** : le nord (0, -300), pour que le bastion reste à 23,5 blocs du jardin secret, et le sud (0, 150), pour que la porte sud, la barbacane, le pont et le point d'apparition ne bougent pas.
+- **Coins nord** (±224, -175) : la tour d'angle reste à 25,7 blocs du centre des belvédères (seuil 24). **Coins sud** (±140, 115) : aucun bâtiment de la ville ne touche le nouveau mur. Les murs latéraux deviennent obliques.
+- **Points recalculés** par le script : portes ouest et est en (±189,24, -55), poternes SO et SE en (∓95, 126,25), pied du V coupé au mur latéral en (±145,23, 96,94), bouts du canal du palais en (±209, -168), à 15 blocs du coin comme avant.
+- **La méthode** : `mod/tools/cite_imperiale/reduire_plan.py` recalcule tout le plan 80 % depuis l'instantané versionné `reference_100/` (copie à l'octet du plan de `4b118d3e`). Chaque pièce y est fixe, mobile (translation seule), enveloppe (recalculée sur les murs) ou retirée ; le détail chiffré est dans `mod/docs/img/cite-reduction/rapport-reduction.txt` (187 pièces fixes « forme identique au bloc près », 42 changées ou retirées, 7 ajoutées). `--verifier` prouve que les JSON du dépôt sont exactement sa sortie.
+- **Les bornes de génération** sont lues dans `plan.json › bornes` (`CiteBounds`) au lieu d'être recopiées dans trois classes. Leurs valeurs restent -520, 560, -440, 470 : la forêt NO, les roches NE et les champs, qui les fixent, ne bougent pas (question 9 de la conception).
+
+### 11.2 Entorses
+
+Ce qui passe le contrôleur et les tests, mais au prix d'un écart à la fiche ou à la conception. Aucune n'est tranchée pour Duncan : la version 100 % intacte permet de les juger.
+
+1. **Quartiers 26/27 à environ 55 %.** Ils font 41 % de l'hexagone, et le nord est fixe : sans eux, pas de 80 %. Ils suivent le nouveau mur (enveloppe). Surface gardée par terrasse : Y86 74 %, Y82 57 %, Y78 21 %. Parcelles de 30 × 22 possibles par côté : 14 → 9, 18 → 8, 8 → 1 ; aucune terrasse n'est vide. Les portes des deux terrasses basses passent de x ±180 à ±155, à 10,4 blocs de l'axe du mur. Ces quartiers étaient dans la liste « fixe » de la fiche (point 3) : c'est la question 1 de la passation.
+2. **Plateforme, jardins, canal du palais.** Pour la même raison, la plateforme du palais garde 93 % de sa surface (coins NE et NO coupés, marge de 7 blocs au rempart), les belvédères passent de 17,6 à 9,4 blocs du mur, et les bouts du canal du palais suivent les coins nord. Au nord, la fente de 7 blocs restée entre la plateforme et le rempart est comblée en terre-plein, pour que les escaliers du chemin de ronde s'ouvrent sur la plateforme (`d3177719`).
+3. **Péages translatés.** Les péages SO et SE, pièces fixes « rapprochées par homothétie si besoin », sont translatés de (±30, 14,25) avec leur poterne et le premier tronçon de leur route, sans être redessinés. Le script vérifie que chaque route coupe son péage par les mêmes côtés qu'avant. Les rues qui finissent aux poternes (`diagonale_so`, `liaison_route_se`) y arrivent à angle droit du rempart : en biais, elles butaient sur le jambage (`b2cab299`).
+4. **Façade de `m3`.** La maison `m3` du groupe ouest était à 14,6 blocs du centre de la nouvelle tour SO. Elle passe sur l'emprise de la rangée retirée, en (-59…-47, 62…72), et **sa façade tourne du nord à l'ouest**, vers `diagonale_so`, la seule rue à cet endroit. Pour garder la même maison une fois tournée, l'emprise passe de 10 × 12 à 12 × 10 : même taille, sens inversé, car une profondeur de 10 était sous le minimum de `MaisonColombages` (`ec787308`). Le reste de l'emprise devient le dégagé pavé `place_de_l_ancienne_rangee`. C'est la seule façade qui change.
+5. **Autres déplacements sans changement de taille** : l'arbre du mage (pré au nord du pigeonnier, translation (-51, -38)), les groupes de campagne ouest (+32,6 en x) et est (-39,8 en x), translatés de la plus petite avancée du mur sur leur plage de z, et le premier point des routes des hameaux, recalé sur les portes recalculées.
+6. **Hourds sur les murs obliques.** Aucun mur n'est plus parallèle à un axe : l'ancien critère de pente retirait tous les hourds. Ils sont maintenant posés par rôle (murs latéraux, de tour d'angle à tour d'angle), et décidés rangée par rangée sur un mur oblique pour que leur toit ne pende pas au-dessus d'un parapet nu (`1ce8a4f6`). Sur l'hexagone 100 %, le rôle choisit les mêmes murs qu'avant. Rendu en escalier : à juger sur la vue `hourd_mur_ouest`.
+7. **Kiosque du fond des jardins.** Il n'était jamais posé, ni en 100 % ni avant ce chantier : sa place (0, -286) tombait dans le bastion et sur la pointe de la plateforme. Il se pose maintenant au premier endroit libre plus au sud, et un test le vérifie. Ce déplacement n'était pas dans la conception : il est signalé, pas décidé.
+8. **Choix pour `CiteTerrain`.** La pente latérale du sol de la ville (`cityBase`) est normalisée par la demi-largeur de l'hexagone lue dans le plan (224 en 80 %, au lieu de 245 en dur). La parade de repli prévue par la conception (une constante de forme qui vaudrait 245 au même endroit, pour garder le sol identique) **n'a pas été nécessaire** : `pathsClear`, `doorsReachPath`, `CiteAxeSudTest`, `PiedEscalierTest` sont verts avec la pente dérivée. Hors de l'axe, le sol du 80 % peut donc différer de quelques dixièmes de bloc de celui du 100 % ; sur l'axe, la place et l'escalier, il est identique (les hauteurs des poses du comparatif, relues dans les deux mondes, y tombent au même bloc).
+9. **Une seule rangée retirée.** La fiche parle de deux rangées sans vendeur ; les données n'en contiennent qu'une, sous deux noms (`rangee_grand_rue_ouest`, « rue du Sud-Ouest », `[-59,62,-46,90]`). Elle sort du plan, du générateur (`sud/Rangee.java` supprimé, `lane()` déplacé dans `Ruelle`), des tests et des documents. Les trois ruelles pavées, sans vendeur elles aussi, restent : ce sont des chemins depuis B1.
+
+### 11.3 Le reste du chantier
+
+- **Un seul vendeur de chevaux** (`ab6ef427`, `c436e8c0`) : `services/Stables.java` et `cite_services/chevaux.json` sont retirés, `SudShops` fait foi pour les noms et les prix. Il reprend l'apparition sur une case libre au-dessus d'un sol solide, l'armure d'or de l'étalon de parade, le nom « <cheval> de <joueur> » et le refus « trop loin ». **Le refus « le prix vient de changer » de l'ancien palefrenier n'est pas porté.** Le GameTest `onlyOneHorseVendor` vérifie qu'il n'en reste qu'un.
+- **Étoile à 8 branches** (`24764573`) : 4 barres à 0° et ±45° dans `art/cite-kit/bbmodel/devanture_enchanteur.bbmodel`, faites dans Blockbench par son MCP, exportées en cible 1.21.1. Vue de près dans `Cite_test_80` (`mod/docs/img/cite-reduction/enchanteur_80/`), sans « Failed to load model » dans le `latest.log` du client de captures.
+- **`Cite_test_80`** : généré par `bash tools/cite_test_world.sh Cite_test_80` (le script exige maintenant un nom et refuse `Cite_test` sans option explicite), publié en release (`d2606ecb`). `mod/env/saves.json` garde les deux mondes, et l'entrée `Cite_test` est inchangée.
+- **Comparatif** (`502a8417`, `2cdc2763`) : les mêmes 20 poses RouteShot sur des copies jetables des deux mondes, et deux cartes du ciel au même cadre (-520…560, -440…470, 1 pixel par bloc) lues dans les mondes par le scénario serveur `citemap`. `planche_comparatif.py` les assemble dans `mod/docs/img/cite-reduction/planche.png` (relancée le 2026-12-07 à 17:30Z sur les captures commitées : 20 vues et 2 cartes, image identique à l'octet à celle de `502a8417`).
+- **Rendus du plan.** `render_plan_logique.py` tourne sans erreur sur le plan 80 % (2026-12-07, 17:30Z) : enceinte réduite, `m3` sur l'ancienne rangée (n° 11), péages et poternes rapprochés. Les images `mod/docs/img/cite-plan-logique*.png` du dépôt **n'ont pas été remplacées** dans ce chantier : elles montrent encore le plan de B1 (100 %). Pour les refaire : `python mod/tools/cite_imperiale/render_plan_logique.py`.
+
+### 11.4 Preuves, datées
+
+Le dernier commit de code est `c436e8c0` (2026-12-07 15:31Z, GameTest de l'étalon). Les commits suivants ne portent que des images, `saves.json` et des documents. Tout ce qui suit a été lancé sur `502a8417`, après lui.
+
+| Preuve | Heure (UTC) | Résultat |
+|---|---|---|
+| `check_plan_logique.py --variante toutes`, sur le JSON | 2026-12-07 17:31Z | « rigole » et « suppression » : **0 erreur**, 42 à valider, 6 avertissements C10 (rotations de B1) ; le témoin « actuel » échoue comme prévu. Sortie 0. C11 (emprise réelle du rempart, 25 tours) compris. |
+| `check_plan_logique.py --res build/cite-plan-effectif` (export `CitePlanExport` du 17:30:56Z) | 2026-12-07 17:43Z | **0 erreur**, 42 à valider. Sortie 0. |
+| `test_check_plan_logique.py` | 2026-12-07 17:31Z | 59 tests, OK. |
+| `reduire_plan.py --verifier` | 2026-12-07 17:31Z | ratio 0,8016 ; « les JSON et le rapport du dépôt sont ceux du script ». |
+| `audit_reduction.py` | 2026-12-07 17:31Z | 209 fichiers, 0 littéral de l'enceinte 100 % sans justification. |
+| `./gradlew build` (JUnit compris) | 2026-12-07 17:30Z → 17:43Z | BUILD SUCCESSFUL ; **443 tests, 0 échec, 0 erreur**. Dont `pathsClear`, `doorsReachPath`, `roofsClosed` (par `CiteStructuresTest`), `movedPlotsMeetTheirStreet`, `CiteCirculationTest`, `CiteBoundsTest`, `CourtinesTest`, `CiteAxeSudTest`, `PiedEscalierTest`, `RobesTest`, `kitModelsLoadIn1211`. |
+| `./gradlew runGameTestServer` | 2026-12-07 17:43Z → 17:44Z | « All 120 required tests passed » (`run/gametest.log`), dont `onlyOneHorseVendor` et les GameTests des écuries sur `SudShops`. |
+| `./gradlew checkEnv` | 2026-12-07 17:44Z | Aucun `PROBLÈME`, mods conformes à `env/mods.txt`. Deux avertissements, les mêmes qu'en B1 : 6 configs modifiées et 27 fichiers locaux (FancyMenu surtout) écrits dans le `run/` du worktree par les clients et serveurs de test ; non recapturés, `captureConfig` publierait ces réglages de test. |
+
+**Rien n'a été testé en jeu par un humain.** Les preuves sont le contrôleur, les tests et les captures.
