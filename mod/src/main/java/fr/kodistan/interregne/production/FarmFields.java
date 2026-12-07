@@ -18,12 +18,15 @@ import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.level.block.FarmBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -37,6 +40,13 @@ import java.util.Set;
 public final class FarmFields
 {
     public static final String TAG = "interregne_champ";
+
+    /**
+     * How often the field is wetted again. Farmland far from water dries by one step per random tick (about one a
+     * minute) and MineColonies' farmland under one of its own crops turns to dirt once dry, dropping the crop: seven
+     * random ticks in thirty seconds never happen in practice.
+     */
+    private static final int MOISTEN_TICKS = 600;
 
     private FarmFields()
     {
@@ -128,6 +138,50 @@ public final class FarmFields
             return false;
         }
         return true;
+    }
+
+    /**
+     * Keep every loaded field cell at full moisture: the plans carry no water, and a dry MineColonies farmland would
+     * otherwise turn to dirt under its crop (it only stays farmland under its own special plants), with no break event
+     * to cancel.
+     */
+    @SubscribeEvent
+    public static void onLevelTick(final LevelTickEvent.Post event)
+    {
+        if (!(event.getLevel() instanceof ServerLevel level) || level.getGameTime() % MOISTEN_TICKS != 0)
+        {
+            return;
+        }
+        for (final BlockPos cell : new ArrayList<>(FarmFieldsData.get(level).allCells()))
+        {
+            if (!level.isLoaded(cell))
+            {
+                continue;
+            }
+            final BlockState state = level.getBlockState(cell);
+            final BlockState wet = moistened(state);
+            if (wet != state)
+            {
+                level.setBlock(cell, wet, Block.UPDATE_CLIENTS);
+            }
+        }
+    }
+
+    /**
+     * This farmland at full moisture, or the same state when it is already wet or is not farmland.
+     */
+    static BlockState moistened(final BlockState state)
+    {
+        if (state.getBlock() instanceof MinecoloniesFarmland && state.hasProperty(MinecoloniesFarmland.MOISTURE)
+              && state.getValue(MinecoloniesFarmland.MOISTURE) < FarmBlock.MAX_MOISTURE)
+        {
+            return state.setValue(MinecoloniesFarmland.MOISTURE, FarmBlock.MAX_MOISTURE);
+        }
+        if (state.is(Blocks.FARMLAND) && state.getValue(FarmBlock.MOISTURE) < FarmBlock.MAX_MOISTURE)
+        {
+            return state.setValue(FarmBlock.MOISTURE, FarmBlock.MAX_MOISTURE);
+        }
+        return state;
     }
 
     @SubscribeEvent

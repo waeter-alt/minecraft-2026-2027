@@ -38,6 +38,14 @@ public final class FarmFieldsData extends SavedData
     }
 
     /**
+     * Every field cell of this dimension, whatever its hut.
+     */
+    Set<BlockPos> allCells()
+    {
+        return hutOfCell.keySet();
+    }
+
+    /**
      * Make these the only cells of this hut's field.
      */
     void replace(final BlockPos hut, final Set<BlockPos> cells)
