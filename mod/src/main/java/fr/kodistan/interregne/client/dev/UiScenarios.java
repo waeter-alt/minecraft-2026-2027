@@ -188,8 +188,8 @@ public final class UiScenarios
                 case "portails" -> targets.add(new Target("portails", () -> fr.kodistan.interregne.client.cite.PortalScreen.openForUiShot()));
                 case "tableau" -> targets.add(new Target("tableau", () -> fr.kodistan.interregne.client.cite.GroupBoardScreen.openForUiShot()));
                 case "services" -> {
-                    // The auction house (buy and sell tabs), the forge and the stables with fake lines
-                    for (final String state : new String[] {"hdv-achat", "hdv-vente", "forge", "ecuries"})
+                    // The auction house (buy and sell tabs) and the forge with fake lines
+                    for (final String state : new String[] {"hdv-achat", "hdv-vente", "forge"})
                     {
                         targets.add(new Target("services-" + state, () -> fr.kodistan.interregne.client.cite.ServiceScreen.openForUiShot(state)));
                         targets.add(new Target("services-" + state + "-riche", () -> {

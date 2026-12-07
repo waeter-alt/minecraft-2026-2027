@@ -2,8 +2,11 @@ package fr.kodistan.interregne.cite.sud;
 
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.cite.shop.ShopBehaviour;
+import fr.kodistan.interregne.cite.services.Robes;
 import fr.kodistan.interregne.cite.shop.ShopCatalog;
+import fr.kodistan.interregne.cite.shop.ShopService;
 import fr.kodistan.interregne.cite.shop.ShopkeeperEntity;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.EntityType;
@@ -25,7 +28,8 @@ import java.util.List;
 
 /**
  * What the south's two service vendors do beyond selling their catalogue: the smith repairs (paid in Couronnes, by the
- * missing durability), the stable-master sells horses that come out of the stable tamed, saddled and named. The other shops
+ * missing durability), the stable-master (the city's only horse vendor) sells horses that come out of the stable tamed,
+ * saddled and named after their buyer. The other shops
  * of the class quarter only sell, buy back and have their catalogue in data/interregne/cite_shops.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID)
@@ -140,6 +144,7 @@ public final class SudShops
 
     // ---------------------------------------------------------------- Horses
 
+    /** The only horse vendor of the city: the stable-master's shop window, with what the old palefrenier service did on top. */
     private static final class Stable implements ShopBehaviour
     {
         @Nullable
@@ -149,6 +154,11 @@ public final class SudShops
             if (offer.index() < 0 || offer.index() >= HORSES.size())
             {
                 return null;
+            }
+            // ShopService checks the reach before calling in, but buy() is public: a far buyer gets nothing either way
+            if (player.distanceToSqr(vendor) > ShopService.REACH_SQ)
+            {
+                return "Approchez-vous du palefrenier.";
             }
             final long owned = player.serverLevel().getEntitiesOfClass(AbstractHorse.class, player.getBoundingBox().inflate(96),
               horse -> player.getUUID().equals(horse.getOwnerUUID())).size();
@@ -167,7 +177,16 @@ public final class SudShops
         }
     }
 
-    /** A horse beside the player: tamed to them, saddled, named, with the stats of its line in the catalogue. */
+    /** The last line of the stables, the only one that comes in golden armour. */
+    public static boolean parade(final HorseSpec spec)
+    {
+        return HORSES.indexOf(spec) == HORSES.size() - 1;
+    }
+
+    /**
+     * A horse beside the player: tamed to them, saddled, named "&lt;horse&gt; de &lt;player&gt;", with the stats of its line in
+     * the catalogue, the stables' coat of the same rank and, for the parade stallion, its golden armour.
+     */
     public static Horse spawn(final ServerPlayer player, final HorseSpec spec)
     {
         final Horse horse = EntityType.HORSE.create(player.serverLevel());
@@ -175,7 +194,7 @@ public final class SudShops
         {
             throw new IllegalStateException("no horse entity type");
         }
-        horse.moveTo(player.getX() + 1.5, player.getY(), player.getZ(), player.getYRot(), 0);
+        place(player, horse);
         horse.setTamed(true);
         horse.setOwnerUUID(player.getUUID());
         horse.setVariant(spec.coat());
@@ -183,15 +202,42 @@ public final class SudShops
         horse.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(spec.speed());
         horse.getAttribute(Attributes.JUMP_STRENGTH).setBaseValue(spec.jump());
         horse.setHealth(horse.getMaxHealth());
-        horse.setCustomName(Component.literal(spec.name()));
+        horse.setCustomName(Component.literal(spec.name() + " de " + player.getGameProfile().getName()));
         horse.setPersistenceRequired();
         horse.equipSaddle(new ItemStack(Items.SADDLE), SoundSource.NEUTRAL);
-        final int line = HORSES.indexOf(spec);
-        if (line >= 0 && line < fr.kodistan.interregne.cite.services.Robes.COATS.size())
+        if (parade(spec))
         {
-            fr.kodistan.interregne.cite.services.Robes.dress(horse, fr.kodistan.interregne.cite.services.Robes.COATS.get(line));
+            horse.setBodyArmorItem(new ItemStack(Items.GOLDEN_HORSE_ARMOR));
+        }
+        final int line = HORSES.indexOf(spec);
+        if (line >= 0 && line < Robes.COATS.size())
+        {
+            // The stables' coat replaces the vanilla markings too (Robes.dress takes them off, they would show through)
+            Robes.dress(horse, Robes.COATS.get(line));
         }
         player.serverLevel().addFreshEntity(horse);
         return horse;
+    }
+
+    /**
+     * Puts the horse on a free spot over solid ground around the buyer, so it never lands in a counter or a stall; where
+     * there is none within four blocks, on the buyer's own spot, which is free since they stand there.
+     */
+    private static void place(final ServerPlayer player, final Horse horse)
+    {
+        final ServerLevel level = player.serverLevel();
+        for (int radius = 2; radius <= 4; radius++)
+        {
+            for (int step = 0; step < 8; step++)
+            {
+                final double angle = (player.getYRot() + 45 * step) * Math.PI / 180;
+                horse.moveTo(player.getX() - Math.sin(angle) * radius, player.getY(), player.getZ() + Math.cos(angle) * radius, player.getYRot() + 90, 0);
+                if (level.noCollision(horse) && level.getBlockState(horse.blockPosition().below()).isSolid())
+                {
+                    return;
+                }
+            }
+        }
+        horse.moveTo(player.getX(), player.getY(), player.getZ(), player.getYRot(), 0);
     }
 }

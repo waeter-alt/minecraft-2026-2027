@@ -11,8 +11,6 @@ import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.profiling.ProfilerFiller;
-import net.minecraft.world.entity.animal.horse.Markings;
-import net.minecraft.world.entity.animal.horse.Variant;
 import net.minecraft.world.item.Item;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -22,15 +20,13 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * The numbers of the city's special services, read from data/interregne/cite_services/ at start and on /reload:
- * {@code rachat.json} (what the auction house pays), {@code forge.json} (what a repair costs) and
- * {@code chevaux.json} (the five horses of the stables) and {@code stock_initial.json} (the lots on the auction house's shelves
+ * {@code rachat.json} (what the auction house pays), {@code forge.json} (what a repair costs) and {@code stock_initial.json} (the lots on the auction house's shelves
  * when a world first opens, see {@link ResaleStock}). A line that cannot be read is dropped with a warning kept in
  * {@link #warnings()}; the rest still loads, and a missing file leaves the built-in defaults.
  */
@@ -57,14 +53,6 @@ public final class ServiceData extends SimpleJsonResourceReloadListener
     }
 
     /**
-     * One horse: speed and jump are the attribute values (a vanilla horse: 0.1125 to 0.3375 and 0.4 to 1.0), health in
-     * half-hearts (15 to 30). {@code coat} and {@code marks} pick one of the vanilla skins.
-     */
-    public record Horse(String id, String name, long price, double speed, double jump, double health, Variant coat, Markings marks, String note, boolean parade)
-    {
-    }
-
-    /**
      * One lot of the auction house's first shelves: {@code count} units of a plain {@code item}.
      */
     public record StockLine(Item item, int count)
@@ -73,7 +61,6 @@ public final class ServiceData extends SimpleJsonResourceReloadListener
 
     private static volatile Buyback buyback = Buyback.DEFAULT;
     private static volatile Smith smith = Smith.DEFAULT;
-    private static volatile List<Horse> horses = List.of();
     private static volatile List<StockLine> initialStock = List.of();
     private static final List<String> WARNINGS = new CopyOnWriteArrayList<>();
 
@@ -98,11 +85,6 @@ public final class ServiceData extends SimpleJsonResourceReloadListener
         return smith;
     }
 
-    public static List<Horse> horses()
-    {
-        return horses;
-    }
-
     public static List<StockLine> initialStock()
     {
         return initialStock;
@@ -119,7 +101,6 @@ public final class ServiceData extends SimpleJsonResourceReloadListener
         WARNINGS.clear();
         buyback = Buyback.DEFAULT;
         smith = Smith.DEFAULT;
-        horses = List.of();
         initialStock = List.of();
         files.forEach((id, json) -> {
             try
@@ -128,7 +109,6 @@ public final class ServiceData extends SimpleJsonResourceReloadListener
                 {
                     case "rachat" -> buyback = parseBuyback(json.getAsJsonObject());
                     case "forge" -> smith = parseSmith(json.getAsJsonObject());
-                    case "chevaux" -> horses = parseHorses(json.getAsJsonObject());
                     case "stock_initial" -> initialStock = parseStock(json.getAsJsonObject());
                     default -> warn("fichier " + id + " inconnu");
                 }
@@ -138,7 +118,7 @@ public final class ServiceData extends SimpleJsonResourceReloadListener
                 warn("fichier " + id + " illisible : " + e.getMessage());
             }
         });
-        InterregneMod.LOGGER.info("Cité : services chargés ({} prix de rachat, {} chevaux, {} lots de départ)", buyback.prices().size(), horses.size(), initialStock.size());
+        InterregneMod.LOGGER.info("Cité : services chargés ({} prix de rachat, {} lots de départ)", buyback.prices().size(), initialStock.size());
     }
 
     private static void warn(final String text)
@@ -202,26 +182,6 @@ public final class ServiceData extends SimpleJsonResourceReloadListener
         }
         return new Smith(json.has("par_point") ? json.get("par_point").getAsDouble() : d.perPoint(),
           json.has("minimum") ? json.get("minimum").getAsLong() : d.minimum(), Map.copyOf(rarity));
-    }
-
-    private static List<Horse> parseHorses(final JsonObject json)
-    {
-        final List<Horse> list = new ArrayList<>();
-        json.getAsJsonArray("chevaux").forEach(element -> {
-            final JsonObject h = element.getAsJsonObject();
-            try
-            {
-                list.add(new Horse(h.get("id").getAsString(), h.get("nom").getAsString(), h.get("prix").getAsLong(), h.get("vitesse").getAsDouble(),
-                  h.get("saut").getAsDouble(), h.get("sante").getAsDouble(),
-                  Variant.valueOf(h.get("robe").getAsString().toUpperCase(Locale.ROOT)), Markings.valueOf(h.get("marques").getAsString().toUpperCase(Locale.ROOT)),
-                  h.has("note") ? h.get("note").getAsString() : "", h.has("parade") && h.get("parade").getAsBoolean()));
-            }
-            catch (final RuntimeException e)
-            {
-                warn("cheval illisible " + element + " : " + e.getMessage());
-            }
-        });
-        return List.copyOf(list);
     }
 
     private static List<StockLine> parseStock(final JsonObject json)

@@ -26,7 +26,7 @@ import java.util.Map;
 /**
  * The stables' own coats. A horse of the écuries stays a vanilla horse (nothing new in the save but one string in its
  * NeoForge data): {@link #KEY} names its coat, the client draws textures/entity/cheval/&lt;coat&gt;.png over it. The
- * coat ids are the horse ids of chevaux.json. The horses the city generator puts in the boxes and the paddocks get theirs
+ * coats go to the horses of {@code SudShops.HORSES} by rank (the first coat to the first horse on sale). The horses the city generator puts in the boxes and the paddocks get theirs
  * from their marker key when they join the world.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID)
@@ -34,7 +34,7 @@ public final class Robes
 {
     public static final String KEY = "interregne_robe";
 
-    /** The five coats, in the order of chevaux.json (the default file; a datapack may rename the horses). */
+    /** The five coats, one per horse of {@code SudShops.HORSES}, in the same order. */
     public static final List<String> COATS = List.of("roncin", "alezan", "palefroi", "destrier", "parade");
 
     /** Paddock horses of the écuries (Ecuries: pre-ouest-1, pre-ouest-2, pre-est-1, pre-est-2): the cheaper coats. */

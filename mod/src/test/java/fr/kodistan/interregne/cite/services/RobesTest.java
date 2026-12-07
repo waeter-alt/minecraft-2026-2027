@@ -1,17 +1,13 @@
 package fr.kodistan.interregne.cite.services;
 
-import com.google.gson.JsonElement;
-import com.google.gson.JsonParser;
+import fr.kodistan.interregne.cite.sud.SudShops;
 import org.junit.jupiter.api.Test;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -19,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The stables' five coats: one texture per horse of chevaux.json, covering the whole horse (an uncovered pixel would let
+ * The stables' five coats: one texture per horse of SudShops.HORSES, covering the whole horse (an uncovered pixel would let
  * the vanilla coat show through) and leaving the saddle and bridle to the game; the generated écuries horses get theirs.
  */
 class RobesTest
@@ -38,18 +34,13 @@ class RobesTest
     }
 
     @Test
-    void oneCoatPerHorseOfTheStables() throws IOException
+    void oneCoatPerHorseOfTheStables()
     {
-        try (InputStream in = RobesTest.class.getResourceAsStream("/data/interregne/cite_services/chevaux.json"))
-        {
-            assertNotNull(in);
-            final List<String> ids = new ArrayList<>();
-            for (final JsonElement h : JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject().getAsJsonArray("chevaux"))
-            {
-                ids.add(h.getAsJsonObject().get("id").getAsString());
-            }
-            assertEquals(Robes.COATS, ids);
-        }
+        // The coats go to the horses on sale by rank: one each, and the parade coat to the parade stallion
+        assertEquals(SudShops.HORSES.size(), Robes.COATS.size());
+        assertEquals("parade", Robes.COATS.get(SudShops.HORSES.size() - 1));
+        assertTrue(SudShops.parade(SudShops.HORSES.getLast()));
+        assertEquals(Robes.COATS.size(), Set.copyOf(Robes.COATS).size(), "two horses share a coat");
     }
 
     @Test

@@ -20,10 +20,9 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * The window of the city's three special vendors, one layout for all: the auction house (a "Acheter" tab with the
- * resale catalogue and a "Vendre" tab with what the Empire will take from the bag), the forge (damaged items with their
- * remaining durability and the repair price on the button) and the stables (five horses with their speed, jump and
- * health bars). The price is inside the button, green when the purse holds it, grey with what you have / what it costs
+ * The window of the city's special vendors, one layout for all: the auction house (a "Acheter" tab with the
+ * resale catalogue and a "Vendre" tab with what the Empire will take from the bag) and the forge (damaged items with their
+ * remaining durability and the repair price on the button). The price is inside the button, green when the purse holds it, grey with what you have / what it costs
  * in red otherwise; every click goes to the server, which checks it all again and answers with the new state.
  */
 public final class ServiceScreen extends PageScreen
@@ -66,13 +65,6 @@ public final class ServiceScreen extends PageScreen
               new Row(36, new ItemStack(Items.IRON_CHESTPLATE), "Plastron en fer", "Durabilité 50 / 240 · portée", 10, true, "", List.of(21), 0),
               new Row(1, new ItemStack(Items.NETHERITE_PICKAXE), "Pioche en netherite", "Durabilité 131 / 2 031", 119, true, "", List.of(6), 0)),
               List.of(), "Réparé : Hache en fer.", true);
-            case "ecuries" -> new ServiceStatePayload(-1, "palefrenier", "Palefrenier", List.of(
-              new Row(0, new ItemStack(Items.SADDLE), "Roncin", "6,8 blocs/s · saut 1,1 · 16 PV", 150, true, "", List.of(25, 10, 7), 0xFF6B4423),
-              new Row(1, new ItemStack(Items.SADDLE), "Alezan", "9,1 blocs/s · saut 1,6 · 20 PV", 400, true, "", List.of(43, 33, 33), 0xFF9A5A2E),
-              new Row(2, new ItemStack(Items.SADDLE), "Palefroi", "10,8 blocs/s · saut 2,2 · 24 PV", 900, true, "", List.of(61, 53, 60), 0xFF8E9096),
-              new Row(3, new ItemStack(Items.SADDLE), "Destrier", "12,5 blocs/s · saut 3,0 · 28 PV", 2000, true, "", List.of(79, 77, 87), 0xFF2B2624),
-              new Row(4, new ItemStack(Items.GOLDEN_HORSE_ARMOR), "Cheval de parade", "14,6 blocs/s · saut 5,3 · 30 PV", 5000, true, "", List.of(100, 100, 100), 0xFFF2EFE6)),
-              List.of(), "Roncin vous attend, sellé et à votre nom.", true);
             default -> auction(false);
         };
         final ServiceScreen screen = new ServiceScreen(payload);
@@ -141,7 +133,6 @@ public final class ServiceScreen extends PageScreen
         return switch (state.vendor())
         {
             case "forgeron" -> "Rien à réparer : tout ce que vous portez est en bon état.";
-            case "palefrenier" -> "Les stalles sont vides pour l'instant.";
             default -> selling ? "Rien que l'Empire puisse acheter dans votre sac." : "Les étagères sont vides : elles se remplissent de ce que vous vendez à l'Empire.";
         };
     }
@@ -167,7 +158,7 @@ public final class ServiceScreen extends PageScreen
 
     private static int rowHeight(final Row row)
     {
-        return row.stats().size() >= 3 ? 38 : row.stats().size() == 1 ? 30 : 24;
+        return row.stats().size() == 1 ? 30 : 24;
     }
 
     private int drawRow(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int ry, final int width, final int height, final Row row,
@@ -199,36 +190,14 @@ public final class ServiceScreen extends PageScreen
             final int pct = row.stats().getFirst();
             Ui.progressBar(graphics, textX, ry + 23, textW, 3, pct / 100f, pct > 50 ? Palette.GREEN_LIGHT : pct > 20 ? Palette.AMBER : Palette.RED, Palette.RULE);
         }
-        else if (row.stats().size() >= 3)
-        {
-            final ItemStack[] icons = {new ItemStack(Items.SUGAR), new ItemStack(Items.SLIME_BALL), new ItemStack(Items.GOLDEN_APPLE)};
-            final int gap = 6;
-            final int cell = (textW - 2 * gap) / 3;
-            for (int i = 0; i < 3; i++)
-            {
-                final int cx = textX + i * (cell + gap);
-                graphics.pose().pushPose();
-                graphics.pose().translate(cx, ry + 23, 0);
-                graphics.pose().scale(0.5f, 0.5f, 1);
-                graphics.renderItem(icons[i], 0, 0);
-                graphics.pose().popPose();
-                final int pct = row.stats().get(i);
-                Ui.progressBar(graphics, cx + 10, ry + 26, cell - 10, 4, pct / 100f, i == 2 ? Palette.RED : i == 1 ? Palette.GREEN_LIGHT : Palette.AMBER, Palette.RULE);
-            }
-            if (Ui.inside(mouseX, mouseY, textX, ry + 21, textW, 12))
-            {
-                hint = "Vitesse, saut, santé : pleine barre = le meilleur des chevaux";
-            }
-        }
 
         final int bx = x + width - buttonW - 3;
         final int by = ry + (height - 2 - 18) / 2;
-        final String verb = selling ? "Vendre" : state.vendor().equals("forgeron") ? "Réparer" : state.vendor().equals("palefrenier") ? "" : "";
+        final String verb = selling ? "Vendre" : state.vendor().equals("forgeron") ? "Réparer" : "";
         final boolean payable = selling || (row.price() > 0 && purse >= row.price());
         final int action = selling ? ServiceActionPayload.SELL_SLOT : switch (state.vendor())
         {
             case "forgeron" -> ServiceActionPayload.REPAIR;
-            case "palefrenier" -> ServiceActionPayload.BUY_HORSE;
             default -> ServiceActionPayload.BUY_LOT;
         };
         priceButton(graphics, mouseX, mouseY, bx, by, buttonW, verb, row.price(), row.enabled() && payable, row.why().isEmpty() ? null : row.why(),
