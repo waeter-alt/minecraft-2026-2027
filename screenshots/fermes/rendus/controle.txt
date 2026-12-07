@@ -1,0 +1,59 @@
+acacia_farmer niveau 1 (36 cases) : OK
+acacia_farmer niveau 5 (84 cases) : en l'air 10 dont 0 hors du plan du jar (ex. (9, 14, 2))
+birch_farmer niveau 1 (39 cases) : OK
+birch_farmer niveau 5 (91 cases) : OK
+caledonia_alfarmer niveau 1 (45 cases) : OK
+caledonia_alfarmer niveau 2 (60 cases) : OK
+caledonia_alfarmer niveau 3 (75 cases) : OK
+caledonia_alfarmer niveau 4 (90 cases) : OK
+caledonia_alfarmer niveau 5 (105 cases) : OK
+caledonia_farmer niveau 1 (33 cases) : OK
+caledonia_farmer niveau 5 (77 cases) : OK
+cavern_default_farmer niveau 1 (30 cases) : OK
+cavern_default_farmer niveau 5 (70 cases) : OK
+cavern_megahall_farmer niveau 1 (45 cases) : en l'air 16 dont 0 hors du plan du jar (ex. (23, 4, 25))
+cavern_megahall_farmer niveau 5 (105 cases) : en l'air 11 dont 0 hors du plan du jar (ex. (1, 6, 2))
+darkoak_farmer niveau 1 (45 cases) : en l'air 5 dont 0 hors du plan du jar (ex. (15, 11, 14))
+darkoak_farmer niveau 5 (105 cases) : en l'air 5 dont 0 hors du plan du jar (ex. (15, 11, 14))
+fortress_farmer niveau 1 (42 cases) : OK
+fortress_farmer niveau 5 (98 cases) : en l'air 4 dont 0 hors du plan du jar (ex. (7, 14, 7))
+incan_farmer niveau 1 (45 cases) : en l'air 6 dont 0 hors du plan du jar (ex. (6, 5, 13))
+incan_farmer niveau 5 (105 cases) : OK
+jungle_farmer niveau 1 (36 cases) : OK
+jungle_farmer niveau 5 (84 cases) : OK
+lostcity_farmer niveau 1 (27 cases) : OK
+lostcity_farmer niveau 5 (63 cases) : OK
+medievalbirch_altfarmer niveau 1 (45 cases) : trous a l'air libre 112 dont 0 hors du plan du jar (ex. (11, 1, 4))
+medievalbirch_altfarmer niveau 5 (105 cases) : trous a l'air libre 45 dont 0 hors du plan du jar (ex. (10, 1, 3))
+medievalbirch_farmer niveau 1 (45 cases) : OK
+medievalbirch_farmer niveau 5 (105 cases) : OK
+medievaldarkoak_altfarmer niveau 1 (45 cases) : trous a l'air libre 112 dont 0 hors du plan du jar (ex. (11, 1, 4))
+medievaldarkoak_altfarmer niveau 5 (105 cases) : trous a l'air libre 45 dont 0 hors du plan du jar (ex. (10, 1, 3))
+medievaldarkoak_farmer niveau 1 (45 cases) : OK
+medievaldarkoak_farmer niveau 5 (105 cases) : OK
+medievaloak_altfarmer niveau 1 (45 cases) : trous a l'air libre 112 dont 0 hors du plan du jar (ex. (11, 1, 4))
+medievaloak_altfarmer niveau 5 (105 cases) : trous a l'air libre 45 dont 0 hors du plan du jar (ex. (10, 1, 3))
+medievaloak_farmer niveau 1 (45 cases) : OK
+medievaloak_farmer niveau 2 (60 cases) : OK
+medievaloak_farmer niveau 3 (75 cases) : OK
+medievaloak_farmer niveau 4 (90 cases) : OK
+medievaloak_farmer niveau 5 (105 cases) : OK
+medievalspruce_altfarmer niveau 1 (45 cases) : trous a l'air libre 112 dont 0 hors du plan du jar (ex. (11, 1, 4))
+medievalspruce_altfarmer niveau 5 (105 cases) : trous a l'air libre 43 dont 0 hors du plan du jar (ex. (10, 1, 3))
+medievalspruce_farmer niveau 1 (45 cases) : en l'air 3 dont 0 hors du plan du jar (ex. (13, 6, 17))
+medievalspruce_farmer niveau 5 (105 cases) : OK
+nordic_farmer niveau 1 (45 cases) : OK
+nordic_farmer niveau 2 (60 cases) : OK
+nordic_farmer niveau 3 (75 cases) : OK
+nordic_farmer niveau 4 (90 cases) : OK
+nordic_farmer niveau 5 (105 cases) : OK
+original_farmer niveau 1 (39 cases) : en l'air 5 dont 0 hors du plan du jar (ex. (3, 6, 3))
+original_farmer niveau 5 (91 cases) : OK
+pagoda_farmer niveau 1 (33 cases) : OK
+pagoda_farmer niveau 5 (77 cases) : OK
+spacewars_farmer niveau 1 (45 cases) : OK
+spacewars_farmer niveau 5 (105 cases) : en l'air 32 dont 0 hors du plan du jar (ex. (17, 6, 10))
+truedwarven_farmer niveau 1 (45 cases) : en l'air 1 dont 0 hors du plan du jar (ex. (26, 4, 25))
+truedwarven_farmer niveau 5 (105 cases) : en l'air 5 dont 0 hors du plan du jar (ex. (6, 4, 5))
+warped_farmer niveau 1 (39 cases) : OK
+warped_farmer niveau 5 (91 cases) : OK
