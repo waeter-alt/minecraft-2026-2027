@@ -2,6 +2,7 @@ package fr.kodistan.interregne.dev;
 
 import com.ldtteam.structurize.api.RotationMirror;
 import com.ldtteam.structurize.blueprints.v1.Blueprint;
+import com.ldtteam.structurize.blueprints.v1.BlueprintTagUtils;
 import com.ldtteam.structurize.blueprints.v1.BlueprintUtil;
 import com.ldtteam.structurize.storage.StructurePackMeta;
 import com.ldtteam.structurize.storage.StructurePacks;
@@ -642,7 +643,8 @@ public class FarmFieldScenario implements Scenario
 
     private static BlockPos findSpot(final ServerLevel level, final IColony colony, final Blueprint blueprint, final List<AABB> taken)
     {
-        final BlockPos offset = blueprint.getPrimaryBlockOffset();
+        // Where a player's build tool puts the hut (BuildMode.load): the plan's groundlevel layer on the ground block
+        final int anchorHeight = BlueprintTagUtils.getGroundAnchorOffset(blueprint, 1);
         final BlockPos c = colony.getCenter();
         for (int r = 16; r <= 110; r += 4)
         {
@@ -653,7 +655,7 @@ public class FarmFieldScenario implements Scenario
                 final int z = c.getZ() + (int) (Math.sin(angle) * r);
                 level.getChunk(x >> 4, z >> 4);
                 final int ground = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
-                final BlockPos hut = new BlockPos(x, ground - 1 + offset.getY(), z);
+                final BlockPos hut = new BlockPos(x, ground - 1 + anchorHeight, z);
                 final Tuple<BlockPos, BlockPos> corners = ColonyUtils.calculateCorners(hut, level, blueprint, RotationMirror.NONE);
                 final AABB box = AABB.encapsulatingFullBlocks(corners.getA(), corners.getB());
                 if (taken.stream().anyMatch(box::intersects) || !inColony(level, colony, corners))

@@ -9,7 +9,8 @@ niveaux avec :
   niveau 5. La boite est donc la meme aux cinq niveaux ;
 - chaque case de terre labouree etiquetee `interregne_champ` dans le posTagMap de la hutte : le code (FarmFields) y
   plante la culture choisie, Structurize tourne les etiquettes avec la hutte ;
-- plus aucun `minecolonies:blockhutfield` (les deux moities, et l'entite-bloc).
+- plus aucun `minecolonies:blockhutfield` (les deux moities, et l'entite-bloc) ;
+- une etiquette `groundlevel` a y=yg (voir ground_tag) : l'outil de construction pose le champ au ras du sol.
 
 Le sol `yg` du champ est pris sur le bord de la boite d'origine cote champ ; table GROUND pour le forcer. Les couches
 des cases ajoutees : air au-dessus (cave_air sous le niveau de la hutte, que check_blueprints accepte comme creusement
@@ -285,6 +286,7 @@ def convert(z, folder, prefix):
                 'corner1': Compound({k: Int(0) for k in 'xyz'}), 'corner2': Compound({k: Int(0) for k in 'xyz'}),
                 'schematicName': String(prefix + 'farmer%d' % n), 'posTagMap': List[Compound]([])})
         kept = [t for t in provider.get('posTagMap', []) if not any(str(m['tagName']) == TAG for m in t['tagNameList'])]
+        ground_tag(key, n, kept, yg)
         provider['posTagMap'] = List[Compound](kept + [Compound({
             'tagPos': Compound({'x': Int(x), 'y': Int(y), 'z': Int(z_)}),
             'tagNameList': List[Compound]([Compound({'tagName': String(TAG)})])}) for x, y, z_ in here])
@@ -300,6 +302,24 @@ def convert(z, folder, prefix):
         tuple(nhi[i] - nlo[i] + 1 for i in range(3)),
         ', %d moitie(s) d\'epouvantail retiree(s)' % info['scarecrows'] if info['scarecrows'] else ''))
     return key, results, info
+
+
+def ground_tag(key, n, tags, yg):
+    """Le plan dit ou est son sol : etiquette `groundlevel` a y=yg, que l'outil de construction (BuildMode, comme
+    Structurize) pose sur le bloc vise. Sans elle, c'est la couche y=-1 qui s'y pose : les fermes dont le sol est plus
+    bas (medieval*, darkoak, jungle) auraient leur champ en fosse. Une etiquette du jar est gardee, a condition qu'elle
+    soit deja a yg (acacia, caledonia, lostcity, original, pagoda)."""
+    ys = {int(t['tagPos']['y']) for t in tags if any(str(m['tagName']) == 'groundlevel' for m in t['tagNameList'])}
+    if ys:
+        if ys != {yg}:
+            sys.exit('%s niveau %d : etiquette groundlevel a y=%s, sol du champ a y=%d' % (key, n, sorted(ys), yg))
+        return
+    for t in tags:
+        if (int(t['tagPos']['x']), int(t['tagPos']['y']), int(t['tagPos']['z'])) == (0, yg, 0):
+            t['tagNameList'].append(Compound({'tagName': String('groundlevel')}))
+            return
+    tags.append(Compound({'tagPos': Compound({'x': Int(0), 'y': Int(yg), 'z': Int(0)}),
+                          'tagNameList': List[Compound]([Compound({'tagName': String('groundlevel')})])}))
 
 
 def assemble(root, cells, tiles, entities, lo, hi):

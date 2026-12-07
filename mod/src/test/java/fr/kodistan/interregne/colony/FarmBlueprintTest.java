@@ -161,6 +161,33 @@ class FarmBlueprintTest
         assertEquals(new HashSet<>(variants), fields().keySet());
     }
 
+    /**
+     * The build tool (BuildMode, like Structurize) puts the plan's groundlevel layer on the block the player aims at, and
+     * layer -1 when the plan has no such tag. Without the tag at the field's level, the medieval, dark oak and jungle farms
+     * would have their field sunk in a pit; and a box grown downwards must not lift any farm onto a dirt stand.
+     */
+    @Test
+    void everyFarmSitsWithItsFieldOnTheGround() throws Exception
+    {
+        final JsonObject fields = fields();
+        final List<String> problems = new ArrayList<>();
+        for (final String variant : variants())
+        {
+            final int yg = fields.getAsJsonObject(variant).get("yg").getAsInt();
+            for (int level = 1; level <= 5; level++)
+            {
+                final Plan p = load(variant, level);
+                final Set<Integer> ys = new HashSet<>();
+                p.tagged("groundlevel").forEach(c -> ys.add(c.get(1)));
+                if (!ys.equals(Set.of(yg)))
+                {
+                    problems.add(p.name + ": groundlevel tag(s) at y=" + ys + ", the field is at y=" + yg);
+                }
+            }
+        }
+        assertEquals(List.of(), problems);
+    }
+
     @Test
     void everyFarmHasItsFieldBehindTheBuilding() throws Exception
     {
