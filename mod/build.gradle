@@ -73,6 +73,10 @@ neoForge {
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
             // Duncan's preferred test window size
             programArguments.addAll '--width', '1553', '--height', '1011'
+            // ./gradlew runClient -PquickPlay="Nom du monde" : ouvre directement ce monde, sans passer par les menus
+            if (project.hasProperty('quickPlay')) {
+                programArguments.addAll '--quickPlaySingleplayer', project.property('quickPlay').toString()
+            }
         }
 
         // Pre-playtest: two real clients on one machine, each driven through PlayDriver (client/dev/PlayDriver.java).
