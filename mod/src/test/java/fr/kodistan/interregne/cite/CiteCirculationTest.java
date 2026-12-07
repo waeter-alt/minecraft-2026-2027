@@ -136,7 +136,8 @@ class CiteCirculationTest
         }
         assertEquals(14, moves);
         assertEquals(14, plan.circulation.moved.size());
-        // 24 in the conception, 23 since the group board left the plan (T1)
+        // 24 in the conception, 23 since the group board left the plan (T1). Cité 80 %: the row left the plan, its null move
+        // taken over by the m3 house on its footprint (maisons_a_colombages_ancienne_rangee)
         assertEquals(23, nulls, "the plan loads in spite of the null moves");
     }
 
@@ -190,8 +191,11 @@ class CiteCirculationTest
         assertFalse(stalls.isEmpty());
         assertEquals("vers le croissant", stalls.get(0).facade());
         assertNotNull(stalls.get(0).door());
-        assertEquals(4, plan.circulation.lotsOf("rangee_grand_rue_ouest").size());
-        assertEquals("ouest", plan.circulation.lotsOf("rangee_grand_rue_ouest").get(0).facade());
+        // Cité 80 %: the m3 house stands alone on the footprint of the row removed on 2026-12-07, its door to the west
+        assertNotNull(plan.element("maisons_a_colombages_ancienne_rangee"));
+        assertEquals(1, plan.circulation.lotsOf("maisons_a_colombages_ancienne_rangee").size());
+        assertEquals("ouest", plan.circulation.lotsOf("maisons_a_colombages_ancienne_rangee").get(0).facade());
+        assertEquals("m3", plan.circulation.lotsOf("maisons_a_colombages_ancienne_rangee").get(0).id());
         assertEquals(new CiteCirculation.Door(28, 27, "ouest", "parvis_hdv"), plan.circulation.doors.get("hotel_des_ventes"));
     }
 

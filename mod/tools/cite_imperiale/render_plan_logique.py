@@ -26,7 +26,8 @@ FULL = (-285, -320, 285, 215)
 # Le centre monte jusqu'à l'église et à la parcelle de l'hôtel de ville (questions 12, 13, 15).
 CENTRE = (-128, -108, 128, 148)
 # La zone palais de la question 7 : bras, ponts sur le Canal du palais, Bassin haut, avenue, terrasse.
-# L'îlot résidentiel sud-ouest : maisons ouest, SO et SE, rangée, ruelles et venelles.
+# L'îlot résidentiel sud-ouest : maisons ouest, SO et SE, maison m3 sur l'emprise de l'ancienne rangée (retirée le
+# 2026-12-07), ruelles et venelles.
 LOTS = (-140, 26, -40, 112)
 PALAIS = (-70, -262, 70, -96)
 
@@ -427,7 +428,7 @@ def legend(d, x, y, f, fb, avant=False):
         rows.insert(1, ("gold", None, "Place traversée par l'axe de rang 1 (liseré doré)"))
     rows += [("box", CAT["palais"], "Palais impérial"), ("box", CAT["boutique"], "Boutique"), ("box", CAT["service"], "Service"),
              ("box", CAT["maison"], "Maisons"), ("box", CAT["parcelle_hutte"], "Parcelle de huttes"),
-             ("box", CAT["batiment"], "Bâtiment sans catégorie (rangée, ruelle, péage)"), ("box", CAT["decor"], "Décor (kiosque, puits, jardin…)")]
+             ("box", CAT["batiment"], "Bâtiment sans catégorie (péage)"), ("box", CAT["decor"], "Décor (kiosque, puits, jardin…)")]
     rows += [("door", None, "Porte déduite (Site.entrance) et façade" if avant else "Porte et flèche de façade")]
     if avant:
         rows += [("cross", None, "Défaut trouvé par --avant (numéro : liste)")]
@@ -575,13 +576,13 @@ def main():
     out = compose(img, "Plan logique : la zone palais", sub_p, sources, None, None)
     out.save(OUT / "cite-plan-logique-palais.png")
 
-    # Chaque maison des groupes ouest, SO et SE, chaque boutique de la rangée : sa façade et sa porte (lots).
+    # Chaque maison des groupes ouest, SO et SE, et m3 sur l'ancienne rangée : sa façade et sa porte (lots).
     v = Vue(LOTS, 7.0)
     img = render_map(m, sources, v, variante=defaut, labels="noms")
     d = ImageDraw.Draw(img)
     north(d, 40, 20)
     scale_bar(d, v, 20, v.h - 40, 20)
-    sub_l = sub + ["Une flèche et un point par maison ou boutique (« lots ») ;", "ruelles et venelles dessinées comme chemins"]
+    sub_l = sub + ["Une flèche et un point par maison (« lots ») ;", "ruelles et venelles dessinées comme chemins"]
     out = compose(img, "Plan logique : îlot sud-ouest", sub_l, sources, None, None)
     out.save(OUT / "cite-plan-logique-lots.png")
 

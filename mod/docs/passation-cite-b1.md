@@ -21,7 +21,7 @@ Pour la visite de Duncan. Le détail de ce qui est fait, des écarts et de ce qu
 6. **Grand escalier** (pied en `2991 -25 -22`, volées en x 2991 et 3009) : les paliers A à D doivent être vides. Plus de pavillons, d'orangers ni de jardinières. Au pied, le grand arbre penche à l'ouest et le saule est passé à l'est du bassin : aucune couronne au-dessus des piliers. L'allée de l'hôtel de ville part du palier C, de plain-pied, et longe le flanc de l'escalier jusqu'à la parcelle.
 7. **Haut de l'escalier** : les bras ouest et est contournent le Bassin haut par son rebord et passent le canal du palais sur des ponts. Vérifier les bornes de pierre sur le bras ouest (`escalier_7_bras_ouest`).
 8. **Avenue et terrasse du palais** (z ≈ -186) : le portail à quatre battants est devant l'arc de la muraille. Se retourner pour la vue sur la ville (`terrasse_palais_haut`).
-9. **Toits**, de près et de dos : maisons à colombages SE (`2907 … 43`) et SO (`2914 … 66`), taverne, banque, rangée du sud-ouest (`2948 … 76`), péage SO (`2858 … 124`). Le pignon doit être en crépi jusqu'au toit, sans triangle de tuiles qui dépasse.
+9. **Toits**, de près et de dos : maisons à colombages SE (`2907 … 43`) et SO (`2914 … 66`), taverne, banque, rangée du sud-ouest (`2948 … 76`, retirée le 2026-12-07 : dans `Cite_test_80`, la maison `m3` et un dégagé pavé la remplacent), péage SO (`2858 … 124`). Le pignon doit être en crépi jusqu'au toit, sans triangle de tuiles qui dépasse.
 10. **Tour du mage** (`3104 … 88`) et **banque** (parvis nord) : les deux anomalies « porte sans chemin » de la première visite.
 11. **Écuries** : les 5 chevaux portent chacun leur robe (roncin, alezan, palefroi, destrier, cheval de parade), dans les box, dans les prés et une fois achetés.
 12. **Les 15 blocs du kit** : bannières sur les murs, devantures des six boutiques, caisses du péage, cible du stand de tir, étals, livre de l'enchanteur, mannequin de l'armurier, table du casino. Tous ont leur modèle.
@@ -55,7 +55,7 @@ Toutes sont prises avec RouteShot sur une copie jetable de `Cite_test`, à haute
 | Palais | `terrasse_palais_vers_sud`, `terrasse_palais_haut` |
 | Vue du ciel | `ciel_vertical` (voilée par le brouillard, à comparer avec `img/cite-plan-logique.png`) |
 | Bords de zone | `bord_ouest_sortie_fleuve`, `bord_est_sortie_fleuve` : aucune eau répandue |
-| Toits (18) | `toit_<maisons_SE, maisons_SO, taverne, banque, rangee_sud, peage>_<face, dos, pres>` |
+| Toits (18) | `toit_<maisons_SE, maisons_SO, taverne, banque, rangee_sud, peage>_<face, dos, pres>` (la rangée est retirée le 2026-12-07, ses captures restent pour le 100 %) |
 | 15 blocs du kit | `bloc_01_banniere_imperiale` … `bloc_15_table_jeu`, `blocs_rangee`, `blocs_rangee_dos` : réparés, repris le 2026-12-03 à 18:10Z (commit `21437a29`) |
 | 15 blocs en ville, après réparation | `blocs_repares_axe_sud_1_z128`, `blocs_repares_place_sud`, `blocs_repares_escalier_1_pied`, `blocs_repares_terrasse_palais_vers_sud` |
 | Chevaux | `chevaux_robes_rang`, `chevaux_robes_pres`, `chevaux_robes_dos` |

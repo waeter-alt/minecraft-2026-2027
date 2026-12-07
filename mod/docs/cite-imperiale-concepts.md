@@ -667,5 +667,5 @@ Particules de portail vanilla qui flottent sur le parvis, pour annoncer la salle
 2. **Couleur des particules de la banque** (mémoire `landmark-particles` : une couleur propre, non choisie). Aucune n'est proposée.
 3. **Couverture de l'église** : la silhouette est jugée réussie, mais elle est aujourd'hui couverte comme les maisons. Passer en ardoise, ou garder ?
 4. **Enseignes géantes** : un modèle de bloc tient dans 3 × 3 × 3 blocs au plus. Assemblage de blocs-tuiles ou rendu de block entity ? (question 5 du plan logique.)
-5. **Rangée de boutiques SO et ruelles** (`sud_rangee`, `sud_ruelle`) : elles n'ont pas de vendeur identifié, donc pas de page ici. Leur donner des métiers existants, ou les traiter comme des maisons ?
+5. **Rangée de boutiques SO et ruelles** (`sud_rangee`, `sud_ruelle`) : elles n'ont pas de vendeur identifié, donc pas de page ici. Leur donner des métiers existants, ou les traiter comme des maisons ? *Rangée retirée le 2026-12-07 (cité 80 %, décision de Duncan) : la question ne vaut plus que pour les ruelles, devenues des chemins en B1.*
 6. **Portes décentrées** (atelier d'armes, apothicaire) : vitrine des deux côtés de la porte, ou exception justifiée ?

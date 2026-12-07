@@ -41,8 +41,7 @@ public final class Sud
         r.structure(StandDeTir.ID, CiteRegistry.BATIMENTS, new StandDeTir());
         // Not tied to the range's plot: the games site's stand (jeux/StandDeTir) is the one built there, with its playable range
 
-        // The frontage of mitoyen shop-houses and the lanes between the shops: what turns isolated buildings into streets
-        r.structure(Rangee.ID, CiteRegistry.BATIMENTS, new Rangee());
+        // The lanes between the shops: what turns isolated buildings into streets
         r.structure(Ruelle.ID, CiteRegistry.BATIMENTS, new Ruelle());
 
         // Corners that are only pretty, on the plan-boutiques annex
