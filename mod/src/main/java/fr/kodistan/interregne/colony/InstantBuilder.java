@@ -20,6 +20,8 @@ import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.economy.RegionalTreasury;
 import fr.kodistan.interregne.economy.TreasuryPayment;
 import fr.kodistan.interregne.economy.Wallet;
+import fr.kodistan.interregne.production.FarmFields;
+import fr.kodistan.interregne.production.Farms;
 import fr.kodistan.interregne.production.HutProduction;
 import fr.kodistan.interregne.production.Huts;
 import fr.kodistan.interregne.production.WaterSeal;
@@ -202,15 +204,23 @@ public final class InstantBuilder
         {
             fr.kodistan.interregne.war.WarAssaults.onRepairCompleted(level, colony, building.getID());
         }
-        if (building != null && order instanceof WorkOrderBuilding && order.getWorkOrderType() != WorkOrderType.REPAIR)
+        if (building != null && order instanceof WorkOrderBuilding)
         {
             try
             {
-                if (Huts.FISHERMAN.equals(Huts.id(building)))
+                if (order.getWorkOrderType() != WorkOrderType.REPAIR)
                 {
-                    WaterSeal.seal(level, building);
+                    if (Huts.FISHERMAN.equals(Huts.id(building)))
+                    {
+                        WaterSeal.seal(level, building);
+                    }
+                    HutProduction.afterConstruction(level, colony, building);
                 }
-                HutProduction.afterConstruction(level, colony, building);
+                else if (Huts.FARMER.equals(Huts.id(building)))
+                {
+                    // A repair lays the plan again, air included on the field: plant it anew
+                    FarmFields.plant(level, building.getPosition(), Farms.cropOf(level.getServer(), building));
+                }
             }
             catch (final RuntimeException e)
             {
@@ -232,6 +242,10 @@ public final class InstantBuilder
     {
         if (building != null)
         {
+            if (Huts.FARMER.equals(Huts.id(building)))
+            {
+                FarmFields.forget((ServerLevel) colony.getWorld(), building.getPosition());
+            }
             building.setDeconstructed();
             if (order instanceof WorkOrderBuilding workOrderBuilding)
             {
@@ -315,9 +329,9 @@ public final class InstantBuilder
 
     /**
      * Push the blueprint data (schematic name and pack) into every placed hut and decoration controller,
-     * which is how MineColonies learns the new building level.
+     * which is how MineColonies learns the new building level. Public for the GameTests, which place plans by hand.
      */
-    private static void syncBlueprintData(final ServerLevel level, final BlockPos anchor, final Blueprint blueprint)
+    public static void syncBlueprintData(final ServerLevel level, final BlockPos anchor, final Blueprint blueprint)
     {
         final CompoundTag[][][] tileEntityData = blueprint.getTileEntities();
         for (short x = 0; x < blueprint.getSizeX(); x++)

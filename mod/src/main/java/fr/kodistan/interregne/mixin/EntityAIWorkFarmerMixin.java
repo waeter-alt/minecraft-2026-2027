@@ -10,8 +10,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import static com.minecolonies.api.entity.ai.statemachine.states.AIWorkerState.PREPARING;
 
 /**
- * A farm yields its crop on its own (Farms) and scarecrow fields are decoration: the farmer never hoes, sows or
- * harvests them, and never asks for seeds.
+ * A farm yields its crop on its own (Farms), and the field in its plan is scenery planted by FarmFields: the farmer
+ * never hoes, sows or harvests anything, and never asks for seeds. That field is no FarmField extension, so MineColonies'
+ * AI does not even know it; a scarecrow field left in an old world stays untouched too.
  */
 @Mixin(value = EntityAIWorkFarmer.class, remap = false)
 public abstract class EntityAIWorkFarmerMixin
