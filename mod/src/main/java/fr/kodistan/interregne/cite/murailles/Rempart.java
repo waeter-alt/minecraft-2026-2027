@@ -449,6 +449,38 @@ public final class Rempart
         return Math.abs(dx) >= Math.abs(dz) ? (dx > 0 ? Direction.EAST : Direction.WEST) : (dz > 0 ? Direction.SOUTH : Direction.NORTH);
     }
 
+    /** How far past the city face of a wall the raised ground of a terre-plein is read (beyond the gap it fills). */
+    private static final double BANK_PROBE = 5;
+
+    /**
+     * The level the city-side foot of an outer wall is filled to where the palace platform stops a few blocks short of it, or
+     * Integer.MIN_VALUE. Left at the low city ground, that strip is a slot a dozen blocks deep between the platform and the wall,
+     * and the wall-walk stairs opened at its bottom: from the platform nobody reached the north walks.
+     */
+    public int bank(final Cote w, final double s)
+    {
+        if (!w.outer || plan == null)
+        {
+            return Integer.MIN_VALUE;
+        }
+        final double[] p = w.at(s, -w.thickness / 2.0 - BANK_PROBE);
+        final double[] f = w.at(s, -w.thickness / 2.0 - 1.5);
+        if (roundAt(p[0], p[1], 0) != null)
+        {
+            return Integer.MIN_VALUE;
+        }
+        for (final CitePlan.Element e : plan.elements)
+        {
+            if (e.kind().equals("plateforme") && e.shape().contains(p[0], p[1]))
+            {
+                final int behind = ground.applyAsInt((int) Math.floor(p[0]), (int) Math.floor(p[1]));
+                final int foot = ground.applyAsInt((int) Math.floor(f[0]), (int) Math.floor(f[1]));
+                return behind - foot >= 3 ? behind : Integer.MIN_VALUE;
+            }
+        }
+        return Integer.MIN_VALUE;
+    }
+
     public static boolean inGate(final double x, final double z, final double margin)
     {
         return x >= GATE[0] - margin && x <= GATE[2] + margin && z >= GATE[1] - margin;

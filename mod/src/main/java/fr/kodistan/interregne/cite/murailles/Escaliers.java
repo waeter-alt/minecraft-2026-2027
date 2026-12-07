@@ -30,10 +30,11 @@ final class Escaliers
             return dir > 0 ? (int) Math.floor(s - s0) : (int) Math.floor(s0 - s);
         }
 
+        /** From the slice before the hall (see {@link #behindDoor}) to the last step. */
         boolean covers(final double s)
         {
             final int i = step(s);
-            return i >= -1 && i < length;
+            return i >= -2 && i < length;
         }
     }
 
@@ -51,17 +52,19 @@ final class Escaliers
         {
             final double centre = w.seg.length * (i + 0.5) / n;
             final int dir = i % 2 == 0 ? 1 : -1;
-            for (final double shift : new double[] {0, 6, -6, 12, -12, 18, -18, 24, -24})
+            // The further shifts only serve a short wall crowded by a flank tower and a gate, which had no stair at all
+            for (final double shift : new double[] {0, 6, -6, 12, -12, 18, -18, 24, -24, 30, -30, 36, -36, 42, -42})
             {
                 final double s0 = Math.round(centre + shift);
                 final double[] foot = w.at(s0 - dir, -half - 1.5);
-                final int g = r.ground.applyAsInt((int) Math.floor(foot[0]), (int) Math.floor(foot[1]));
+                // On a terre-plein the door opens at the platform level, a few steps under the walk
+                final int g = Math.max(r.ground.applyAsInt((int) Math.floor(foot[0]), (int) Math.floor(foot[1])), r.bank(w, s0 - dir));
                 int length = 16;
                 for (int k = 0; k < 4; k++)
                 {
                     length = w.walkAt(s0 + dir * length) - g;
                 }
-                if (length < 4 || length > 28)
+                if (length < 3 || length > 28)
                 {
                     continue;
                 }
@@ -123,6 +126,15 @@ final class Escaliers
         return false;
     }
 
+    /** Whether the block one step into the wall from the door of the run is this one. */
+    private static boolean behindDoor(final Cote w, final Run run, final int x, final int z)
+    {
+        final Direction in = w.out();
+        final double dx = x - in.getStepX() + 0.5;
+        final double dz = z - in.getStepZ() + 0.5;
+        return (int) Math.floor(w.d(dx, dz) + w.thickness / 2.0) == 0 && run.step(w.s(dx, dz)) == -1;
+    }
+
     private static Direction cardinal(final double dx, final double dz)
     {
         return Math.abs(dx) >= Math.abs(dz) ? (dx > 0 ? Direction.EAST : Direction.WEST) : (dz > 0 ? Direction.SOUTH : Direction.NORTH);
@@ -147,7 +159,15 @@ final class Escaliers
             Brush.door(c, x, y + 1, z, w.out(x, z).getOpposite(), Palettes.PORTE_SOMBRE, false);
             return false;
         }
-        if (k < run.bandLo() || k > run.bandHi())
+        if ((i < -1 || k < run.bandLo() || k > run.bandHi()) && behindDoor(w, run, x, z))
+        {
+            // On a slanting wall the hall can touch the door only by a corner: the block straight behind the door is opened too
+            c.set(x, run.ground(), z, Palettes.PAVE.get());
+            c.set(x, run.ground() + 1, z, AIR);
+            c.set(x, run.ground() + 2, z, AIR);
+            return true;
+        }
+        if (i < -1 || k < run.bandLo() || k > run.bandHi())
         {
             return false;
         }

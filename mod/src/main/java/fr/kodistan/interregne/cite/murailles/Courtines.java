@@ -229,9 +229,23 @@ public final class Courtines
                 ring(c, w, f, o, x, z, s, k, g, walk, out, seed);
             }
         }
-        else if (k >= -3 && k < 0 && !onPath(r, x, z))
+        else if (k < 0 && !onPath(r, x, z))
         {
-            foot(c, w, f, o, Escaliers.entrance(runs, s), x, z, k, g, out, seed);
+            final int bank = r.bank(w, s);
+            final int foot = Math.max(g, bank);
+            if (bank > g)
+            {
+                // Terre-plein: the platform runs on to the wall, the stair door and the foot step open at its level
+                for (int y = g; y < bank; y++)
+                {
+                    c.set(x, y, z, Blocks.DIRT.defaultBlockState());
+                }
+                c.set(x, bank, z, Blocks.GRASS_BLOCK.defaultBlockState());
+            }
+            if (k >= -3)
+            {
+                foot(c, w, f, o, Escaliers.entrance(runs, s), x, z, k, foot, out, seed);
+            }
         }
     }
 
