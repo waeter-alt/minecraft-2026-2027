@@ -632,8 +632,7 @@ public final class UiScenarios
         blocks.put("route-pauvre", () -> RoadScreen.preview(new RoadStatePayload(NOWHERE, "Vielle Ville", "Ville Neuve", 481, 3, false, 4_000, 650, 120, "", perks)));
         blocks.put("route-travaux", () -> RoadScreen.preview(new RoadStatePayload(NOWHERE, "Vielle Ville", "Ville Neuve", 481, 1, true, 500, 5_000, 120, "", perks)));
         blocks.put("route-max", () -> RoadScreen.preview(new RoadStatePayload(NOWHERE, "Vielle Ville", "Ville Neuve", 481, 5, false, -1, 5_000, 120, "", perks)));
-        blocks.put("crops", () -> CropChoiceScreen.openForField(() -> { }, stack -> { }));
-        // The farm variant: closing it only sends a cancel the server ignores, no construction waits for it here
+        // Closing it only sends a cancel the server ignores, no construction waits for it here
         blocks.put("crops-ferme", () -> CropChoiceScreen.openForFarm(new OpenFarmCropPayload(NOWHERE, "tomate", false)));
         for (final Map.Entry<String, Runnable> block : blocks.entrySet())
         {
