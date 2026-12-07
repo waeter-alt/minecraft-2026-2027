@@ -26,7 +26,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * The numbers of the city's special services, read from data/interregne/cite_services/ at start and on /reload:
- * {@code rachat.json} (what the auction house pays), {@code forge.json} (what a repair costs) and {@code stock_initial.json} (the lots on the auction house's shelves
+ * {@code rachat.json} (what the auction house pays) and {@code stock_initial.json} (the lots on the auction house's shelves
  * when a world first opens, see {@link ResaleStock}). A line that cannot be read is dropped with a warning kept in
  * {@link #warnings()}; the rest still loads, and a missing file leaves the built-in defaults.
  */
@@ -45,14 +45,6 @@ public final class ServiceData extends SimpleJsonResourceReloadListener
     }
 
     /**
-     * {@code perPoint} Couronnes per point of damage, times the item's rarity, at least {@code minimum}.
-     */
-    public record Smith(double perPoint, long minimum, Map<String, Double> rarity)
-    {
-        static final Smith DEFAULT = new Smith(0.05, 1, Map.of("common", 1.0, "uncommon", 1.5, "rare", 2.5, "epic", 4.0));
-    }
-
-    /**
      * One lot of the auction house's first shelves: {@code count} units of a plain {@code item}.
      */
     public record StockLine(Item item, int count)
@@ -60,7 +52,6 @@ public final class ServiceData extends SimpleJsonResourceReloadListener
     }
 
     private static volatile Buyback buyback = Buyback.DEFAULT;
-    private static volatile Smith smith = Smith.DEFAULT;
     private static volatile List<StockLine> initialStock = List.of();
     private static final List<String> WARNINGS = new CopyOnWriteArrayList<>();
 
@@ -80,11 +71,6 @@ public final class ServiceData extends SimpleJsonResourceReloadListener
         return buyback;
     }
 
-    public static Smith smith()
-    {
-        return smith;
-    }
-
     public static List<StockLine> initialStock()
     {
         return initialStock;
@@ -100,7 +86,6 @@ public final class ServiceData extends SimpleJsonResourceReloadListener
     {
         WARNINGS.clear();
         buyback = Buyback.DEFAULT;
-        smith = Smith.DEFAULT;
         initialStock = List.of();
         files.forEach((id, json) -> {
             try
@@ -108,7 +93,6 @@ public final class ServiceData extends SimpleJsonResourceReloadListener
                 switch (id.getPath())
                 {
                     case "rachat" -> buyback = parseBuyback(json.getAsJsonObject());
-                    case "forge" -> smith = parseSmith(json.getAsJsonObject());
                     case "stock_initial" -> initialStock = parseStock(json.getAsJsonObject());
                     default -> warn("fichier " + id + " inconnu");
                 }
@@ -170,18 +154,6 @@ public final class ServiceData extends SimpleJsonResourceReloadListener
           json.has("par_durabilite") ? json.get("par_durabilite").getAsDouble() : d.perDurability(),
           json.has("par_niveau_enchantement") ? json.get("par_niveau_enchantement").getAsLong() : d.perEnchantLevel(),
           Map.copyOf(prices), Map.copyOf(tags), Set.copyOf(refused));
-    }
-
-    private static Smith parseSmith(final JsonObject json)
-    {
-        final Smith d = Smith.DEFAULT;
-        final Map<String, Double> rarity = new HashMap<>(d.rarity());
-        if (json.has("rarete"))
-        {
-            json.getAsJsonObject("rarete").entrySet().forEach(e -> rarity.put(e.getKey(), e.getValue().getAsDouble()));
-        }
-        return new Smith(json.has("par_point") ? json.get("par_point").getAsDouble() : d.perPoint(),
-          json.has("minimum") ? json.get("minimum").getAsLong() : d.minimum(), Map.copyOf(rarity));
     }
 
     private static List<StockLine> parseStock(final JsonObject json)

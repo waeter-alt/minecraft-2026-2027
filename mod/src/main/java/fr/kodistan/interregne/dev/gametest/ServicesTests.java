@@ -5,7 +5,6 @@ import com.google.gson.JsonParser;
 import com.mojang.authlib.GameProfile;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.cite.services.Appraisal;
-import fr.kodistan.interregne.cite.services.Forge;
 import fr.kodistan.interregne.cite.services.ResaleStock;
 import fr.kodistan.interregne.cite.services.ServiceActionPayload;
 import fr.kodistan.interregne.cite.services.ServiceData;
@@ -339,90 +338,25 @@ public final class ServicesTests
         helper.succeed();
     }
 
-    // ---- the forge ----
-
-    private static ItemStack worn(final Item item, final int damage)
-    {
-        final ItemStack stack = new ItemStack(item);
-        stack.setDamageValue(damage);
-        return stack;
-    }
+    // ---- the forge (SudShops, the smith's shop window) ----
 
     @GameTest(template = "empty")
-    public static void forgeRepairsForTheQuotedPriceAndNothingElse(final GameTestHelper helper)
+    public static void onlyOneSmith(final GameTestHelper helper)
     {
-        final ShopkeeperEntity vendor = vendor(helper, "forgeron");
-        final ServerPlayer player = customer(helper, 500);
-        final int slot = 20;
-        player.getInventory().items.set(slot, worn(Items.IRON_SWORD, 100));
-        // 100 points at 0.05, common: 5 Couronnes
-        act(player, vendor, ServiceActionPayload.REPAIR, slot, 5);
-        expect(helper, 0, player.getInventory().getItem(slot).getDamageValue(), "damage after the repair");
-        expect(helper, 495, Wallet.value(purse(player)), "purse after the repair");
-        expect(helper, 1, count(player, Items.IRON_SWORD), "swords carried (no copy made)");
-        helper.succeed();
-    }
-
-    @GameTest(template = "empty")
-    public static void forgeRarityRaisesThePrice(final GameTestHelper helper)
-    {
-        final long common = Forge.price(worn(Items.DIAMOND_SWORD, 400));
-        final long rare = Forge.price(worn(Items.ELYTRA, 400));
-        if (rare <= common)
+        if (Services.BY_VENDOR.containsKey(SudShops.SMITH))
         {
-            helper.fail("an elytra (uncommon) at 400 damage costs " + rare + ", not more than a diamond sword's " + common);
+            helper.fail("the forgeron is still a Services vendor: two windows for one smith");
         }
-        expect(helper, 20, common, "400 damage on a common item");
-        helper.succeed();
-    }
-
-    @GameTest(template = "empty")
-    public static void repairingThenSellingNeverMakesMoney(final GameTestHelper helper)
-    {
-        for (final Item item : new Item[] {Items.ELYTRA, Items.DIAMOND_SWORD, Items.IRON_PICKAXE, Items.NETHERITE_CHESTPLATE})
+        final ShopBehaviour behaviour = ShopBehaviour.of(SudShops.SMITH);
+        if (behaviour.getClass().getEnclosingClass() != SudShops.class)
         {
-            final ItemStack damaged = worn(item, item.getDefaultInstance().getMaxDamage() - 1);
-            final long repair = Forge.price(damaged);
-            final long gain = Appraisal.unit(worn(item, 0)) - Appraisal.unit(damaged);
-            if (repair <= gain)
-            {
-                helper.fail(item + ": repair costs " + repair + " but adds " + gain + " to what the Empire pays");
-            }
+            helper.fail("the forgeron behaves as " + behaviour.getClass().getName() + ", not as the smith of SudShops");
         }
-        helper.succeed();
-    }
-
-    @GameTest(template = "empty")
-    public static void forgeShortPurseOrStaleQuoteRepairsNothing(final GameTestHelper helper)
-    {
-        final ShopkeeperEntity vendor = vendor(helper, "forgeron");
-        final ServerPlayer player = customer(helper, 4);
-        player.getInventory().items.set(20, worn(Items.IRON_SWORD, 100));
-        act(player, vendor, ServiceActionPayload.REPAIR, 20, 5);
-        expect(helper, 100, player.getInventory().getItem(20).getDamageValue(), "damage with a purse of 4 for a price of 5");
-        expect(helper, 4, Wallet.value(purse(player)), "purse too short");
-        Wallet.give(purse(player), 50, stack -> helper.fail("overflow"));
-        act(player, vendor, ServiceActionPayload.REPAIR, 20, 1);
-        expect(helper, 100, player.getInventory().getItem(20).getDamageValue(), "damage after a stale quote");
-        expect(helper, 54, Wallet.value(purse(player)), "purse after a stale quote");
-        helper.succeed();
-    }
-
-    @GameTest(template = "empty")
-    public static void forgeRepairsEverythingWornForTheSumOfTheQuotes(final GameTestHelper helper)
-    {
-        final ShopkeeperEntity vendor = vendor(helper, "forgeron");
-        final ServerPlayer player = customer(helper, 200);
-        player.getInventory().items.set(20, worn(Items.IRON_SWORD, 100));
-        player.getInventory().items.set(21, worn(Items.IRON_PICKAXE, 40));
-        player.getInventory().armor.set(2, worn(Items.IRON_CHESTPLATE, 80));
-        // 5 + 2 + 4 = 11 Couronnes
-        act(player, vendor, ServiceActionPayload.REPAIR, ServiceActionPayload.ALL, 11);
-        for (final ItemStack stack : List.of(player.getInventory().getItem(20), player.getInventory().getItem(21), player.getInventory().armor.get(2)))
+        final ShopkeeperEntity vendor = vendor(helper, SudShops.SMITH);
+        if (behaviour.interact(customer(helper, 0), vendor))
         {
-            expect(helper, 0, stack.getDamageValue(), "damage of " + stack.getHoverName().getString());
+            helper.fail("a right-click on the forgeron must open his shop window");
         }
-        expect(helper, 189, Wallet.value(purse(player)), "purse after repairing everything");
         helper.succeed();
     }
 

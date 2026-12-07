@@ -19,8 +19,8 @@ import java.util.Map;
 
 /**
  * The vendors of the city who do more than sell a catalogue: the commissaire-priseur (the Empire buys anything of value
- * at a fixed price and sells it back dearer) and the forgeron (paid repairs). The horses are sold by the stable-master's
- * shop window alone ({@code SudShops}).
+ * at a fixed price and sells it back dearer). Repairs and horses are sold by the smith's and the stable-master's shop
+ * windows alone ({@code SudShops}).
  * Each is a {@link Service}; the vendor's right-click opens its window instead of the shop's, and every click comes
  * back here as a {@link ServiceActionPayload}, checked on the server (vendor alive and within reach, line still
  * there, price still the one quoted, purse paid through the Wallet).
@@ -43,8 +43,7 @@ public final class Services
     }
 
     public static final Map<String, Service> BY_VENDOR = Map.of(
-      "commissaire_priseur", new AuctionHouse(),
-      "forgeron", new Forge());
+      "commissaire_priseur", new AuctionHouse());
 
     private Services()
     {

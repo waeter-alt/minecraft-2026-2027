@@ -21,8 +21,7 @@ import java.util.List;
 
 /**
  * The window of the city's special vendors, one layout for all: the auction house (a "Acheter" tab with the
- * resale catalogue and a "Vendre" tab with what the Empire will take from the bag) and the forge (damaged items with their
- * remaining durability and the repair price on the button). The price is inside the button, green when the purse holds it, grey with what you have / what it costs
+ * resale catalogue and a "Vendre" tab with what the Empire will take from the bag). The price is inside the button, green when the purse holds it, grey with what you have / what it costs
  * in red otherwise; every click goes to the server, which checks it all again and answers with the new state.
  */
 public final class ServiceScreen extends PageScreen
@@ -55,18 +54,7 @@ public final class ServiceScreen extends PageScreen
      */
     public static void openForUiShot(final String which)
     {
-        final List<Integer> none = List.of();
-        final ServiceStatePayload payload = switch (which)
-        {
-            case "hdv-vente" -> auction(true);
-            case "forge" -> new ServiceStatePayload(-1, "forgeron", "Forgeron", List.of(
-              new Row(-1, new ItemStack(Items.ANVIL), "Tout réparer", "3 objets abîmés", 145, true, "", none, 0),
-              new Row(0, new ItemStack(Items.DIAMOND_SWORD), "Épée en diamant", "Durabilité 1 151 / 1 561", 21, true, "", List.of(74), 0),
-              new Row(36, new ItemStack(Items.IRON_CHESTPLATE), "Plastron en fer", "Durabilité 50 / 240 · portée", 10, true, "", List.of(21), 0),
-              new Row(1, new ItemStack(Items.NETHERITE_PICKAXE), "Pioche en netherite", "Durabilité 131 / 2 031", 119, true, "", List.of(6), 0)),
-              List.of(), "Réparé : Hache en fer.", true);
-            default -> auction(false);
-        };
+        final ServiceStatePayload payload = auction(which.equals("hdv-vente"));
         final ServiceScreen screen = new ServiceScreen(payload);
         screen.tab = which.equals("hdv-vente") ? 1 : 0;
         Minecraft.getInstance().setScreen(screen);
@@ -128,13 +116,9 @@ public final class ServiceScreen extends PageScreen
         return ty;
     }
 
-    private String emptyText(final boolean selling)
+    private static String emptyText(final boolean selling)
     {
-        return switch (state.vendor())
-        {
-            case "forgeron" -> "Rien à réparer : tout ce que vous portez est en bon état.";
-            default -> selling ? "Rien que l'Empire puisse acheter dans votre sac." : "Les étagères sont vides : elles se remplissent de ce que vous vendez à l'Empire.";
-        };
+        return selling ? "Rien que l'Empire puisse acheter dans votre sac." : "Les étagères sont vides : elles se remplissent de ce que vous vendez à l'Empire.";
     }
 
     @Override
@@ -193,13 +177,9 @@ public final class ServiceScreen extends PageScreen
 
         final int bx = x + width - buttonW - 3;
         final int by = ry + (height - 2 - 18) / 2;
-        final String verb = selling ? "Vendre" : state.vendor().equals("forgeron") ? "Réparer" : "";
+        final String verb = selling ? "Vendre" : "";
         final boolean payable = selling || (row.price() > 0 && purse >= row.price());
-        final int action = selling ? ServiceActionPayload.SELL_SLOT : switch (state.vendor())
-        {
-            case "forgeron" -> ServiceActionPayload.REPAIR;
-            default -> ServiceActionPayload.BUY_LOT;
-        };
+        final int action = selling ? ServiceActionPayload.SELL_SLOT : ServiceActionPayload.BUY_LOT;
         priceButton(graphics, mouseX, mouseY, bx, by, buttonW, verb, row.price(), row.enabled() && payable, row.why().isEmpty() ? null : row.why(),
           payable ? row.price() : purse, selling, () -> PacketDistributor.sendToServer(new ServiceActionPayload(state.entity(), action, row.index(), row.price())));
         return height;

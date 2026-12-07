@@ -12,8 +12,7 @@ import java.util.List;
 
 /**
  * Server to client: a service window as this player sees it. {@code vendor} tells the screen which service it is
- * (commissaire_priseur: {@code first} is the resale catalogue and {@code second} what the player can sell; forgeron:
- * {@code first} is the damaged items; palefrenier: {@code first} is the horses). Opens the window, or refreshes it
+ * (commissaire_priseur: {@code first} is the resale catalogue and {@code second} what the player can sell). Opens the window, or refreshes it
  * after an action with {@code notice} (empty for none; {@code ok} false for a refusal).
  */
 public record ServiceStatePayload(int entity, String vendor, String name, List<Row> first, List<Row> second, String notice, boolean ok) implements CustomPacketPayload

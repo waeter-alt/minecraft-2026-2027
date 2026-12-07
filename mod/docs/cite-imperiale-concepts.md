@@ -235,7 +235,7 @@ Fumée en haut de la cheminée, étincelles de lave vanilla autour du sommet et 
 ### 9. Ce qui existe déjà
 - Structure `sud/Forge.java` : toit actuel en tuile rouge et en tuile brune.
 - Devanture `devanture_forgeron`, qui fait partie des blocs sans modèle en jeu.
-- Vendeur `forgeron`, catalogue `cite_shops/forgeron.json`, service de réparation `cite_services/forge.json` (`services/Forge.java`).
+- Vendeur `forgeron`, catalogue `cite_shops/forgeron.json`, réparation par `SudShops.Smith` (le service `services/Forge.java` et `cite_services/forge.json` sont retirés depuis la réduction 80 %).
 
 ### 10. Ce qu'il faut en B
 - Refaire la structure : bâtiment bas, baie ouverte, cheminée géante.
@@ -277,7 +277,7 @@ Aucun. Ce sont les chevaux de l'enclos qui animent la façade.
 
 ### 9. Ce qui existe déjà
 - Structure `sud/Ecuries.java` : toit actuel en tuile rouge.
-- Devanture `devanture_ecuries`, vendeur `palefrenier`, catalogue `cite_shops/palefrenier.json`, service `cite_services/chevaux.json` (`services/Stables.java`).
+- Devanture `devanture_ecuries`, vendeur `palefrenier`, catalogue `cite_shops/palefrenier.json`, vente par `SudShops` (`services/Stables.java` et `cite_services/chevaux.json` sont retirés depuis la réduction 80 %).
 
 ### 10. Ce qu'il faut en B
 - Changer la couverture et ajouter l'enclos en façade. Si la rotation de façade change la largeur (contrôle 10 du plan logique), refaire la structure.
