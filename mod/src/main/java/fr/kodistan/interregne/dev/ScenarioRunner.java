@@ -47,7 +47,8 @@ public final class ScenarioRunner
       Map.entry("wall-spawn", WallSpawnScenario::new),
       Map.entry("mur-route", WallRoadScenario::new),
       Map.entry("tourelles", TourelleScenario::new),
-      Map.entry("cite", CiteScenario::new));
+      Map.entry("cite", CiteScenario::new),
+      Map.entry("citemap", CiteMapScenario::new));
 
     /**
      * A scenario that runs on any world, a fresh one included: no colony is looked for (the colony passed to it is
@@ -85,9 +86,18 @@ public final class ScenarioRunner
     /** {@code stop=true}: the server shuts down once the report is written, so a headless run ends on its own. */
     private static boolean stopAfter;
     private static final List<String> report = new ArrayList<>();
+    private static Properties requestKeys = new Properties();
 
     private ScenarioRunner()
     {
+    }
+
+    /**
+     * @return the keys of the request being started, for a scenario that takes its own arguments (read when it is built).
+     */
+    static Properties request()
+    {
+        return requestKeys;
     }
 
     private static Path dir(final MinecraftServer server)
@@ -142,6 +152,7 @@ public final class ScenarioRunner
         duration = Integer.parseInt(props.getProperty("ticks", "24000").trim());
         every = Integer.parseInt(props.getProperty("every", "2400").trim());
         stopAfter = Boolean.parseBoolean(props.getProperty("stop", "false").trim());
+        requestKeys = props;
         final Supplier<Scenario> factory = SCENARIOS.get(name);
         if (factory == null)
         {
