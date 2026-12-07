@@ -305,12 +305,38 @@ public class FarmFieldScenario implements Scenario
     {
         final Set<BlockPos> cells = FarmFields.cells(level, farm.getPosition());
         lines.add(fieldCheck("1. construction", level, cells, Blocks.WHEAT, Blocks.FARMLAND, 0));
+        lines.add(groundCheck(level, cells));
         final Farms.Crop crop = Farms.cropOf(level.getServer(), farm);
         lines.add(crop == Farms.Crop.BLE ? "PASS 1. la ferme produit du blé" : "FAIL 1. la ferme produit " + crop.id() + " au lieu du blé");
         final String next = farm.getBlueprintPath().replace("1.blueprint", "2.blueprint");
         lines.add("INFO 1. plan de la hutte après construction : pack « " + farm.getStructurePack() + " », chemin « " + farm.getBlueprintPath() + " », niveau 2 "
                     + (StructurePacks.getBlueprint(farm.getStructurePack(), next, level.registryAccess()) == null ? "introuvable" : "trouvé"));
         return cells.size();
+    }
+
+    /**
+     * The field lies flush with the terrain around the farm (the ground block two steps out of each corner), neither on a
+     * dirt stand nor in a pit: the farm was placed by the build tool's rule (findSpot), so this checks the plan's groundlevel.
+     */
+    private String groundCheck(final ServerLevel level, final Set<BlockPos> cells)
+    {
+        final Tuple<BlockPos, BlockPos> corners = farm.getCorners();
+        if (cells.isEmpty() || corners == null)
+        {
+            return "FAIL 1. sol : pas de champ ou pas d'emprise";
+        }
+        final BlockPos a = corners.getA();
+        final BlockPos b = corners.getB();
+        final List<Integer> terrain = new ArrayList<>();
+        for (final int[] xz : new int[][] {{a.getX() - 2, a.getZ() - 2}, {a.getX() - 2, b.getZ() + 2}, {b.getX() + 2, a.getZ() - 2}, {b.getX() + 2, b.getZ() + 2}})
+        {
+            terrain.add(level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, xz[0], xz[1]) - 1);
+        }
+        final Set<Integer> fieldY = new java.util.TreeSet<>();
+        cells.forEach(cell -> fieldY.add(cell.getY()));
+        final boolean flush = fieldY.size() == 1 && terrain.stream().allMatch(y -> y.equals(fieldY.iterator().next()));
+        return (flush ? "PASS" : "FAIL") + " 1. sol : terre du champ à y=" + fieldY + ", terrain autour de la ferme à y=" + terrain
+                 + (flush ? ", au ras du sol" : " (estrade ou fosse)");
     }
 
     // ---- 2. upgrade with rice ----
