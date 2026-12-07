@@ -28,6 +28,10 @@
 # - quartier26_palier_B : depuis le palier B de l'escalier, regard ouest vers le quartier 26 ; la variante _haut voit par-dessus le V.
 # - hourd_mur_ouest : 15 blocs devant le mur ouest, face au mur, à z ≈ -120 (loin de la porte ouest). 100 % : mur droit en x -245,
 #   lacet 90. 80 % : mur oblique (-224,-175) → (-140,115), lacet 73,8 (perpendiculaire au mur), position recalculée sur le même écart.
+# - rangee_emplacement : sur diagonale_so (plan (-66, 76), segment (-62,56)→(-64,92), large de 7), regard est (lacet -90) vers
+#   l'emprise de la rangée retirée [-59,62,-46,90] : on voit ses façades et portes (ouest, x -59) à 7 blocs, pas son dos ; en 80 %,
+#   ce qui occupe la place (m3, porte à l'ouest) est vu de face. L'ancienne pose (-40, 76) tombait dans la « Parcelle maisons
+#   colonie A » [-45,62,-20,87], derrière la rangée. Sol relu dans Cite_test : -29 en (2934, 76) (façade -23 en 2941).
 # - Piège RouteShot : les premières poses d'un passage sortent décalées. Les 3 poses chauffe_* sont à jeter (la planche les ignore).
 
 # === monde: Cite_test ===
@@ -47,7 +51,7 @@ place_ouest 2973 -23.38 0 -90 0
 escalier_1_pied 2991 -23.38 -20 180 -5
 escalier_3_palier_C 2991 -19.38 -50 180 -5
 escalier_6_haut 2991 -1.38 -127 180 -5
-rangee_emplacement 2960 -27.38 76 90 0
+rangee_emplacement 2934 -27.38 76 -90 0
 ecuries 3002 -29.38 112 90 0
 coin_SO_haut 2930 -4.00 70 40 22
 coin_SE_haut 3070 -3.00 70 -40 22
@@ -72,7 +76,7 @@ place_ouest 2973 -23.38 0 -90 0
 escalier_1_pied 2991 -23.38 -20 180 -5
 escalier_3_palier_C 2991 -19.38 -50 180 -5
 escalier_6_haut 2991 -1.38 -127 180 -5
-rangee_emplacement 2960 -27.38 76 90 0
+rangee_emplacement 2934 -27.38 76 -90 0
 ecuries 3002 -29.38 112 90 0
 coin_SO_haut 2930 -4.00 70 40 22
 coin_SE_haut 3070 -3.00 70 -40 22

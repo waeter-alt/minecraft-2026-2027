@@ -43,7 +43,7 @@ LEGENDES = {
     "escalier_1_pied": "Pied du grand escalier",
     "escalier_3_palier_C": "Escalier, palier C",
     "escalier_6_haut": "Escalier, haut des volées",
-    "rangee_emplacement": "Emplacement de la rangée (100 % : rangée ; 80 % : maison m3 et dégagé)",
+    "rangee_emplacement": "Emplacement de la rangée, depuis la diagonale SO (100 % : rangée ; 80 % : maison m3 et dégagé)",
     "ecuries": "Écuries, depuis l'axe",
     "coin_SO_haut": "Coin sud-ouest : poterne et péage (vue haute)",
     "coin_SE_haut": "Coin sud-est : atelier d'armes et poterne (vue haute)",
