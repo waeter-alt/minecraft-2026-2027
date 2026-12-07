@@ -53,8 +53,10 @@ FILE = re.compile(r'(%s[^/]+/agriculture/horticulture/(?:[^/]+/)?)((?:alt|al)?)f
 # Cote du champ par variante (cle : chemin sans le niveau), apres la vue de dessus : 'back' (defaut), 'left', 'right'
 # (gauche et droite vues depuis la hutte, en regardant vers sa porte)
 SIDE = {}
-# Sol du champ force par variante (y relatif a la hutte), quand le bord ne dit pas la verite
-GROUND = {}
+# Sol du champ force par variante (y relatif a la hutte), quand le bord ne dit pas la verite.
+# jungle : ferme sur pilotis ; le bord n'est que de la substitution jusqu'a y=-5, mais les poteaux partent de la
+# couche 0 de la boite (y=-9, toute en blocksolidsubstitution) : c'est le sol, sinon le champ flotte a 4 blocs.
+GROUND = {'jungle/agriculture/horticulture/farmer': -9}
 PLANT_WORDS = ('grass', 'fern', 'flower', 'bush', 'sapling', 'torch', 'tulip', 'poppy', 'dandelion', 'orchid',
                'allium', 'bluet', 'daisy', 'lily', 'rose', 'peony', 'lilac', 'vine', 'carpet', 'button', 'snow', 'leaves')
 
@@ -142,6 +144,12 @@ def find_ground(cells, lo, hi, edge):
     return None, None
 
 
+def real_ground(cells, y, edge):
+    """La moitie du bord porte-t-elle a y un vrai bloc ou de la blocksolidsubstitution (sans compter blocksubstitution) ?"""
+    row = [cells[(x, y, z_)] for x, z_ in edge]
+    return 2 * sum(ground_like(e) for e in row) >= len(row)
+
+
 def plan_field(lo, hi, facing, side):
     """Geometrie du champ : direction vers l'exterieur, fonction (rangee t depuis le bord, coordonnee laterale) -> (x, z),
     et les bornes laterales du champ."""
@@ -188,6 +196,13 @@ def convert(z, folder, prefix):
                 yg, source = tag[1], 'etiquette groundlevel'
             else:
                 yg, source = -1, 'hutte'
+        lowest = min(y for (_, y, _), e in cells1.items() if str(e['Name']) not in AIRS
+                     and str(e['Name']) not in (SUBSTITUTION, SOLID_SUB))
+        if source == 'bord' and lowest < yg and not real_ground(cells1, yg, edge):
+            # Le bord n'a de sol a yg que par de la blocksubstitution alors que le batiment descend plus bas : le champ
+            # flotterait (cas jungle avant sa ligne GROUND). Une ligne GROUND tranche.
+            sys.exit('%s : sol du bord a y=%d porte par de la substitution seule, batiment jusqu\'a y=%d : '
+                     'ajouter la variante a GROUND' % (key, yg, lowest))
     yg = min(yg, -1)
     log = most_common_log(cells1)
 
