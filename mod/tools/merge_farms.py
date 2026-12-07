@@ -5,8 +5,11 @@ Ce script ecrit, pour chaque ferme du jar (les variantes `(alt|al)?farmer` des s
 StylePacks.EXCLUDED gardent la ferme du jar), ses cinq
 niveaux avec :
 - un champ colle au bord de la boite d'origine, a l'arriere de la hutte par defaut (jamais a l'avant : la porte ne
-  bouge pas), large de la boite moins 2 (entre 5 et 15), profond de 3, 4, 5, 6 et 7 rangees aux niveaux 1 a 5, avec
-  une bordure de buches autour du champ du niveau. La place des rangees des niveaux suivants est reservee (la boite est
+  bouge pas), centre sur elle et large de 1,75 fois (la boite moins 2, entre 5 et 15) : il deborde de la boite sur
+  les cotes quand il le faut. Profond de 6, 8, 10, 12 et 14 rangees aux niveaux 1 a 5, avec une bordure de buches
+  autour du champ du niveau. Duncan voulait des champs 3 a 4 fois plus grands (2026-12-07) : 1,75 x 2 = 3,5 fois les
+  cases de la premiere version (3 a 7 rangees, large de la boite moins 2), un champ lisible plutot qu'une longue bande.
+  Le long du batiment, la boite agrandie laisse le terrain tel quel (blocksubstitution) : rien n'y est creuse. La place des rangees des niveaux suivants est reservee (la boite est
   la meme aux cinq niveaux) mais laissee au terrain (blocksolidsubstitution sous de l'air) : un champ plus petit et
   entier, pas un grand champ a moitie vide ;
 - chaque case de terre labouree etiquetee `interregne_champ` dans le posTagMap de la hutte : le code (FarmFields) y
@@ -51,7 +54,7 @@ SCARECROW = 'minecolonies:blockhutfield'
 SOLID_SUB = 'structurize:blocksolidsubstitution'
 TAG = 'interregne_champ'
 DIRS = {'north': (0, -1), 'south': (0, 1), 'east': (1, 0), 'west': (-1, 0)}
-ROWS = {1: 3, 2: 4, 3: 5, 4: 6, 5: 7}   # rangees de culture par niveau ; le niveau 5 donne la place du champ
+ROWS = {1: 6, 2: 8, 3: 10, 4: 12, 5: 14}   # rangees de culture par niveau ; le niveau 5 donne la place du champ
 FILE = re.compile(r'(%s[^/]+/agriculture/horticulture/(?:[^/]+/)?)((?:alt|al)?)farmer1\.blueprint$' % re.escape(PACKS))
 # Cote du champ par variante (cle : chemin sans le niveau), apres la vue de dessus : 'back' (defaut), 'left', 'right'
 # (gauche et droite vues depuis la hutte, en regardant vers sa porte)
@@ -173,7 +176,7 @@ def plan_field(lo, hi, facing, side):
     along_x = d[0] != 0
     edge = (hi[0] if d[0] > 0 else lo[0]) if along_x else (hi[2] if d[1] > 0 else lo[2])
     a, b = (lo[2], hi[2]) if along_x else (lo[0], hi[0])
-    width = max(5, min(15, b - a + 1 - 2))
+    width = int(1.75 * max(5, min(15, b - a + 1 - 2)) + 0.5)
     start = a + (b - a + 1 - width) // 2
 
     def at(t, lat):
@@ -267,7 +270,9 @@ def convert(z, folder, prefix):
                         new[(x, y, z_)] = SUB   # couche ajoutee sous le batiment : le terrain reste
                         continue
                     special = col in columns
-                    if y > yg:
+                    if not special:
+                        e = SUB   # le long du batiment, hors du champ : le terrain reste
+                    elif y > yg:
                         e = layer_air(y)
                     elif y == yg:
                         if col in border[n]:
