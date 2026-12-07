@@ -7,10 +7,10 @@
       "kind": "decor",
       "y": 76,
       "rect": [
-        108,
-        99,
-        120,
-        111
+        57,
+        61,
+        69,
+        73
       ],
       "structure": "sud_arbre_violet"
     },
@@ -26,20 +26,6 @@
         75
       ],
       "structure": "sud_puits_voeux"
-    },
-    {
-      "id": "rangee_grand_rue_ouest",
-      "name": "Rangée de boutiques de la rue du Sud-Ouest",
-      "kind": "batiment",
-      "y": 77,
-      "rect": [
-        -59,
-        62,
-        -46,
-        90
-      ],
-      "entree": "ouest",
-      "structure": "sud_rangee"
     },
     {
       "id": "ruelle_enchanteur",

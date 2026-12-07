@@ -547,17 +547,13 @@
      107
     ],
     [
-     -124,
-     106
-    ],
-    [
-     -126,
-     112
+     -95,
+     126.25
     ]
    ],
    "largeur": 7,
    "remplace": "Rue diagonale SO",
-   "pourquoi": "part du bord de l'axe sud (croix des échoppes) et rejoint la Route SO : entre les maisons à colombages (ouest) et le rempart, à 8 blocs au moins de son axe, puis le franchit en (-125, 112), où la Route SO commence sans porte dessinée (poterne à décider : remparts, question réservée)"
+   "pourquoi": "part du bord de l'axe sud (croix des échoppes) et rejoint la Route SO : entre les maisons à colombages (ouest) et le rempart, puis le franchit à la poterne SO (-95, 126,25) (cité 80 %), où la Route SO commence"
   },
   {
    "id": "diagonale_se",
@@ -593,24 +589,20 @@
    "rang": 2,
    "line": [
     [
-     94,
-     75
+     102,
+     104
     ],
     [
-     128,
-     75
+     100,
+     118
     ],
     [
-     128,
-     102
-    ],
-    [
-     125,
-     112
+     95,
+     126.25
     ]
    ],
    "largeur": 5,
-   "pourquoi": "relie la diagonale SE à la Route SE en contournant par le nord la tour du mage, puis par l'est l'arbre du mage, à 12 blocs au moins de l'axe du rempart ; le franchit en (125, 112), où la Route SE commence sans porte dessinée (poterne à décider : remparts, question réservée)"
+   "pourquoi": "prolonge la diagonale SE jusqu'à la Route SE et franchit le rempart à la poterne SE (95, 126,25) (cité 80 %) ; l'ancien détour par le nord de la tour du mage et l'est de l'arbre n'a plus d'objet"
   },
   {
    "id": "traverse_est",
@@ -884,11 +876,11 @@
    "rang": 3,
    "line": [
     [
-     -180,
+     -155,
      -55
     ],
     [
-     -180,
+     -155,
      26
     ]
    ],
@@ -918,11 +910,11 @@
    "rang": 3,
    "line": [
     [
-     180,
+     155,
      -55
     ],
     [
-     180,
+     155,
      26
     ]
    ],
@@ -1062,20 +1054,20 @@
      90
     ],
     [
-     -134.5,
+     -117.5,
      90
     ],
     [
-     -134.5,
-     103
+     -117.5,
+     100
     ],
     [
-     -124,
+     -103,
      108
     ]
    ],
    "largeur": 2,
-   "pourquoi": "dessert les deux maisons du fond du groupe ouest puis rejoint la diagonale SO : pas d'impasse"
+   "pourquoi": "dessert m2 (maison du fond du groupe ouest) puis rejoint la diagonale SO : pas d'impasse ; ne passe plus par l'ancien m3 (cité 80 %)"
   }
  ],
  "places": [
@@ -1224,6 +1216,37 @@
    ],
    "degagee": true,
    "existant": true
+  },
+  {
+   "id": "place_de_l_ancienne_rangee",
+   "poly": [
+    [
+     -60,
+     62
+    ],
+    [
+     -59,
+     62
+    ],
+    [
+     -59,
+     74
+    ],
+    [
+     -46,
+     74
+    ],
+    [
+     -46,
+     90
+    ],
+    [
+     -60,
+     90
+    ]
+   ],
+   "degagee": true,
+   "pourquoi": "cité 80 % : l'emprise de la rangée retirée (x -59…-46, z 62…90) moins la maison m3, pavée : une respiration sur diagonale_so, et le seuil de la porte de m3"
   }
  ],
  "ponts": [
@@ -1509,16 +1532,6 @@
     99,
     105.5
    ]
-  },
-  {
-   "id": "parvis_rangee_grand_rue_ouest",
-   "rect": [
-    -60,
-    62,
-    -59,
-    90
-   ],
-   "pourquoi": "la bande devant les quatre boutiques de la rangée, entre leurs portes et la diagonale SO : sans elle, un lampadaire tombait devant une porte"
   },
   {
    "id": "parvis_eglise_est",
@@ -1898,72 +1911,6 @@
     "y": 73
    }
   },
-  "rangee_grand_rue_ouest": {
-   "deplace": null,
-   "pourquoi": "« rangée de boutiques » d'après son nom, mais aucun vendeur identifié : sans catégorie tant que la question 4 n'est pas tranchée (pas de métier inventé)",
-   "lots": [
-    {
-     "id": "b1",
-     "rect": [
-      -59,
-      62,
-      -46,
-      69
-     ],
-     "facade": "ouest",
-     "porte": [
-      -59,
-      65.5
-     ],
-     "regarde": "diagonale_so"
-    },
-    {
-     "id": "b2",
-     "rect": [
-      -59,
-      69,
-      -46,
-      76
-     ],
-     "facade": "ouest",
-     "porte": [
-      -59,
-      72.5
-     ],
-     "regarde": "diagonale_so"
-    },
-    {
-     "id": "b3",
-     "rect": [
-      -59,
-      76,
-      -46,
-      83
-     ],
-     "facade": "ouest",
-     "porte": [
-      -59,
-      79.5
-     ],
-     "regarde": "diagonale_so"
-    },
-    {
-     "id": "b4",
-     "rect": [
-      -59,
-      83,
-      -46,
-      90
-     ],
-     "facade": "ouest",
-     "porte": [
-      -59,
-      86.5
-     ],
-     "regarde": "diagonale_so"
-    }
-   ]
-  },
   "puits_de_la_grand_rue": {
    "categorie": "decor",
    "deplace": null,
@@ -2203,7 +2150,7 @@
   "maisons_a_colombages_ouest": {
    "categorie": "maison",
    "deplace": null,
-   "pourquoi": "reste en place ; deux venelles neuves le traversent (comme les ruelles que QuartierMaisons trace déjà entre ses rangées) pour que chaque maison ait sa porte sur un chemin",
+   "pourquoi": "reste en place ; une venelle et la boucle le traversent pour que chaque maison ait sa porte sur un chemin. Cité 80 % : m3, trop près de la tour SO, passe sur l'emprise de la rangée retirée (maisons_a_colombages_ancienne_rangee)",
    "lots": [
     {
      "id": "m1",
@@ -2234,21 +2181,28 @@
       89
      ],
      "regarde": "boucle_des_colombages"
-    },
+    }
+   ]
+  },
+  "maisons_a_colombages_ancienne_rangee": {
+   "categorie": "maison",
+   "deplace": null,
+   "pourquoi": "cité 80 % : le lot m3 des maisons ouest, à 14,6 blocs du centre de la nouvelle tour SO, passe sur l'emprise de la rangée retirée ; même taille, porte à l'ouest sur diagonale_so (seule rue à cet endroit), y de la rangée",
+   "lots": [
     {
      "id": "m3",
      "rect": [
-      -133,
-      91,
-      -123,
-      103
+      -59,
+      62,
+      -49,
+      74
      ],
-     "facade": "nord",
+     "facade": "ouest",
      "porte": [
-      -128,
-      91
+      -59,
+      68
      ],
-     "regarde": "boucle_des_colombages"
+     "regarde": "diagonale_so"
     }
    ]
   },
@@ -2369,7 +2323,7 @@
   },
   "quartier_residentiel_ouest_tes_huttes_terrasse_y78": {
    "porte": [
-    -180,
+    -155,
     26
    ],
    "pourquoi": "point d'arrivée de l'allée d'accès ; zone réservée, rien n'y est déplacé"
@@ -2383,7 +2337,7 @@
   },
   "quartier_residentiel_est_tes_huttes_terrasse_y78": {
    "porte": [
-    180,
+    155,
     26
    ],
    "pourquoi": "point d'arrivée de l'allée d'accès ; zone réservée, rien n'y est déplacé"

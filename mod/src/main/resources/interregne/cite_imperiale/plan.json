@@ -16,6 +16,122 @@
   "plan-hors-murs.json",
   "plan-circulation.json"
  ],
+ "_reduction": {
+  "_doc": "Plan 80 % écrit par mod/tools/cite_imperiale/reduire_plan.py à partir de reference_100/ (commit 4b118d3e, version 100 % gardée pour le comparatif) : ne pas éditer ces JSON à la main, changer le script et le relancer. Détail des traitements : mod/docs/img/cite-reduction/rapport-reduction.txt",
+  "reference": "mod/tools/cite_imperiale/reference_100 (4b118d3e)",
+  "enceinte_100": [
+   [
+    0,
+    -300
+   ],
+   [
+    245,
+    -175
+   ],
+   [
+    245,
+    80
+   ],
+   [
+    0,
+    150
+   ],
+   [
+    -245,
+    80
+   ],
+   [
+    -245,
+    -175
+   ]
+  ],
+  "enceinte_80": [
+   [
+    0,
+    -300
+   ],
+   [
+    224,
+    -175
+   ],
+   [
+    140,
+    115
+   ],
+   [
+    0,
+    150
+   ],
+   [
+    -140,
+    115
+   ],
+   [
+    -224,
+    -175
+   ]
+  ],
+  "aire_100": 172725,
+  "aire_80": 138460,
+  "ratio": 0.802,
+  "traitement": {
+   "mobile": [
+    "maison m3 (maisons_a_colombages_ouest.m3 -> maisons_a_colombages_ancienne_rangee.m3)",
+    "plan-boutiques.json › elements › arbre_du_mage",
+    "plan.json › elements › Hameau est",
+    "plan.json › elements › Hameau ouest",
+    "plan.json › elements › Parcelles de la forêt",
+    "plan.json › elements › Péage SE",
+    "plan.json › elements › Péage SO",
+    "plan.json › routes › Route SE (premier tronçon)",
+    "plan.json › routes › Route SO (premier tronçon)",
+    "plan.json › routes › Route vers le hameau est",
+    "plan.json › routes › Route vers le hameau ouest"
+   ],
+   "enveloppe": [
+    "plan-circulation.json › batiments › quartier_residentiel_est_tes_huttes_terrasse_y78 › porte",
+    "plan-circulation.json › batiments › quartier_residentiel_ouest_tes_huttes_terrasse_y78 › porte",
+    "plan-circulation.json › chemins › acces_quartier_est_bas",
+    "plan-circulation.json › chemins › acces_quartier_ouest_bas",
+    "plan-circulation.json › chemins › boucle_des_colombages",
+    "plan-circulation.json › chemins › diagonale_so",
+    "plan-circulation.json › chemins › liaison_route_se",
+    "plan-circulation.json › places › place_de_l_ancienne_rangee",
+    "plan-palais.json › elements › Sol de la plateforme",
+    "plan.json › eau › Canal du palais",
+    "plan.json › elements › Maisons à colombages (ouest)",
+    "plan.json › elements › Plateforme du palais",
+    "plan.json › elements › Quartier résidentiel est (tes huttes) (terrasse Y78)",
+    "plan.json › elements › Quartier résidentiel est (tes huttes) (terrasse Y82)",
+    "plan.json › elements › Quartier résidentiel est (tes huttes) (terrasse Y86)",
+    "plan.json › elements › Quartier résidentiel ouest (tes huttes) (terrasse Y78)",
+    "plan.json › elements › Quartier résidentiel ouest (tes huttes) (terrasse Y82)",
+    "plan.json › elements › Quartier résidentiel ouest (tes huttes) (terrasse Y86)",
+    "plan.json › enceinte › Mur du palais (est)",
+    "plan.json › enceinte › Mur du palais (ouest)",
+    "plan.json › enceinte › Muraille en V (est)",
+    "plan.json › enceinte › Muraille en V (ouest)",
+    "plan.json › enceinte › hexagone",
+    "plan.json › enceinte › tour (-245, -175)",
+    "plan.json › enceinte › tour (-245, 80)",
+    "plan.json › enceinte › tour (245, -175)",
+    "plan.json › enceinte › tour (245, 80)",
+    "plan.json › routes › Rue du Croissant vers la porte est",
+    "plan.json › routes › Rue du Croissant vers la porte ouest"
+   ],
+   "retire": [
+    "la rangée de boutiques sans vendeur de la rue du Sud-Ouest (plan-boutiques, plan-circulation › batiments) et son parvis (plan-circulation › degages)"
+   ],
+   "fixe": "tout le reste, au bloc près"
+  }
+ },
+ "bornes": {
+  "_doc": "Zone de génération (CiteBounds) : la boîte de la campagne (forêt NO, roches NE, champs), qui contient aussi hameaux et parcelles. Recalculée par reduire_plan.py.",
+  "min_x": -520,
+  "max_x": 560,
+  "min_z": -440,
+  "max_z": 470
+ },
  "echelle_dessin": {
   "blocs_par_pixel": 1.2,
   "fontaine_px": [
@@ -226,52 +342,52 @@
     -300
    ],
    [
-    245,
+    224,
     -175
    ],
    [
-    245,
-    80
+    140,
+    115
    ],
    [
     0,
     150
    ],
    [
-    -245,
-    80
+    -140,
+    115
    ],
    [
-    -245,
+    -224,
     -175
    ]
   ],
   "tours": [
    {
     "c": [
-     -245,
+     -224,
      -175
     ],
     "r": 22
    },
    {
     "c": [
-     245,
+     224,
      -175
     ],
     "r": 22
    },
    {
     "c": [
-     -245,
-     80
+     -140,
+     115
     ],
     "r": 22
    },
    {
     "c": [
-     245,
-     80
+     140,
+     115
     ],
     "r": 22
    }
@@ -286,8 +402,8 @@
       -125
      ],
      [
-      -150,
-      107
+      -145.23,
+      96.94
      ]
     ]
    },
@@ -300,8 +416,8 @@
       -125
      ],
      [
-      150,
-      107
+      145.23,
+      96.94
      ]
     ]
    },
@@ -310,7 +426,7 @@
     "ref": 3,
     "line": [
      [
-      -245,
+      -224,
       -175
      ],
      [
@@ -324,7 +440,7 @@
     "ref": 3,
     "line": [
      [
-      245,
+      224,
       -175
      ],
      [
@@ -341,7 +457,7 @@
    "ref": 2,
    "line": [
     [
-     -230,
+     -209,
      -168
     ],
     [
@@ -349,7 +465,7 @@
      -140
     ],
     [
-     230,
+     209,
      -168
     ]
    ],
@@ -473,11 +589,11 @@
    "ref": 39,
    "line": [
     [
-     -245,
+     -189.24,
      -55
     ],
     [
-     -520,
+     -487.4,
      -60
     ]
    ],
@@ -488,11 +604,11 @@
    "ref": 39,
    "line": [
     [
-     245,
+     189.24,
      -55
     ],
     [
-     390,
+     350.2,
      -75
     ]
    ],
@@ -502,12 +618,12 @@
    "name": "Route SO",
    "line": [
     [
-     -125,
-     112
+     -95,
+     126.25
     ],
     [
-     -140,
-     135
+     -110,
+     149.25
     ],
     [
      -185,
@@ -528,12 +644,12 @@
    "name": "Route SE",
    "line": [
     [
-     125,
-     112
+     95,
+     126.25
     ],
     [
-     140,
-     135
+     110,
+     149.25
     ],
     [
      185,
@@ -656,11 +772,7 @@
      -60
     ],
     [
-     -200,
-     -56
-    ],
-    [
-     -250,
+     -189.24,
      -55
     ]
    ],
@@ -682,11 +794,7 @@
      -60
     ],
     [
-     200,
-     -56
-    ],
-    [
-     250,
+     189.24,
      -55
     ]
    ],
@@ -773,32 +881,32 @@
    "y": 100,
    "poly": [
     [
-     0,
-     -293
+     204.51,
+     -177.86
     ],
     [
-     212,
-     -185
+     41.76,
+     -130.51
     ],
     [
-     205,
-     -178
-    ],
-    [
-     40,
+     39.88,
      -130
     ],
     [
-     -40,
+     -39.88,
      -130
     ],
     [
-     -205,
-     -178
+     -41.76,
+     -130.51
     ],
     [
-     -212,
-     -185
+     -204.51,
+     -177.86
+    ],
+    [
+     0.01,
+     -291.99
     ]
    ]
   },
@@ -835,10 +943,10 @@
    "kind": "batiment",
    "y": 68,
    "rect": [
-    -150,
-    118,
-    -135,
-    130
+    -120,
+    132.25,
+    -105,
+    144.25
    ],
    "groupe": "Péages SO et SE"
   },
@@ -848,10 +956,10 @@
    "kind": "batiment",
    "y": 68,
    "rect": [
-    135,
-    118,
-    150,
-    130
+    105,
+    132.25,
+    120,
+    144.25
    ],
    "groupe": "Péages SO et SE"
   },
@@ -887,9 +995,9 @@
    "kind": "parcelle",
    "y": 74,
    "rect": [
-    -395,
+    -362.4,
     -135,
-    -285,
+    -252.4,
     -25
    ]
   },
@@ -923,9 +1031,9 @@
    "kind": "parcelle",
    "y": 72,
    "rect": [
-    -470,
+    -437.4,
     -95,
-    -410,
+    -377.4,
     -25
    ],
    "groupe": "Hameaux est et ouest"
@@ -936,9 +1044,9 @@
    "kind": "parcelle",
    "y": 74,
    "rect": [
-    390,
+    350.2,
     -110,
-    445,
+    405.2,
     -50
    ],
    "groupe": "Hameaux est et ouest"
@@ -1235,25 +1343,34 @@
    "groupe": "Maisons à colombages",
    "poly": [
     [
-     -71,
-     78
-    ],
-    [
-     -128,
-     106
-    ],
-    [
-     -140,
-     103
-    ],
-    [
-     -126,
-     76
-    ],
-    [
-     -100,
+     -124,
      77
+    ],
+    [
+     -98,
+     77
+    ],
+    [
+     -98,
+     89
+    ],
+    [
+     -124,
+     89
     ]
+   ]
+  },
+  {
+   "ref": 29,
+   "name": "Maisons à colombages (ancienne rangée)",
+   "kind": "maisons",
+   "y": 77,
+   "groupe": "Maisons à colombages",
+   "rect": [
+    -59,
+    62,
+    -49,
+    74
    ]
   },
   {
@@ -1294,8 +1411,8 @@
    "groupe": "Quartier résidentiel ouest (tes huttes)",
    "poly": [
     [
-     -238,
-     -168
+     -212.9,
+     -161.82
     ],
     [
      -47,
@@ -1306,7 +1423,7 @@
      -75
     ],
     [
-     -238.0,
+     -187.75,
      -75
     ]
    ]
@@ -1327,11 +1444,11 @@
      20
     ],
     [
-     -238.0,
+     -160.23,
      20
     ],
     [
-     -238.0,
+     -187.75,
      -75
     ]
    ]
@@ -1348,15 +1465,11 @@
      20
     ],
     [
-     -146,
-     101
+     -140.4,
+     88.44
     ],
     [
-     -238,
-     84
-    ],
-    [
-     -238.0,
+     -160.23,
      20
     ]
    ]
@@ -1369,8 +1482,8 @@
    "groupe": "Quartier résidentiel est (tes huttes)",
    "poly": [
     [
-     238,
-     -168
+     212.9,
+     -161.82
     ],
     [
      47,
@@ -1381,7 +1494,7 @@
      -75
     ],
     [
-     238.0,
+     187.75,
      -75
     ]
    ]
@@ -1402,11 +1515,11 @@
      20
     ],
     [
-     238.0,
+     160.23,
      20
     ],
     [
-     238.0,
+     187.75,
      -75
     ]
    ]
@@ -1423,15 +1536,11 @@
      20
     ],
     [
-     146,
-     101
+     140.4,
+     88.44
     ],
     [
-     238,
-     84
-    ],
-    [
-     238.0,
+     160.23,
      20
     ]
    ]

@@ -1,0 +1,357 @@
+Cité impériale à 80 % : rapport de reduire_plan.py (ne pas éditer : le script le réécrit)
+Référence 100 % : mod/tools/cite_imperiale/reference_100/ (commit 4b118d3e).
+
+== Aire de l'enceinte (cases dont le centre est dans l'hexagone, comme le contrôleur)
+  100 % : 172725 blocs²  hexagone (0, -300) (245, -175) (245, 80) (0, 150) (-245, 80) (-245, -175)
+   80 % : 138460 blocs²  hexagone (0, -300) (224, -175) (140, 115) (0, 150) (-140, 115) (-224, -175)
+  ratio : 0.8016 (attendu entre 0.77 et 0.83) : OK
+  emprise 80 % : 448 × 450 blocs (polygone exact : 138460 blocs²)
+  portes ouest et est : (-189.24, -55) et (189.24, -55) ; poternes SO et SE : (-95, 126.25) et (95, 126.25)
+
+== Retiré
+  plan-boutiques.json › elements › rangee_grand_rue_ouest : rangée sans vendeur (fiche, décision du 2026-12-07)
+  plan-circulation.json › batiments › rangee_grand_rue_ouest : et ses 4 lots
+  plan-circulation.json › degages › parvis_rangee_grand_rue_ouest : parvis de la rangée
+
+== Mobile (translation seule, même forme)
+  plan.json › elements › Parcelles de la forêt : translation (32.6, 0) ; groupe ouest de la campagne
+  plan.json › elements › Hameau ouest : translation (32.6, 0) ; groupe ouest de la campagne
+  plan.json › routes › Route vers le hameau ouest : translation (32.6, 0) ; groupe ouest ; premier point recalé sur la porte (-189.24, -55)
+  plan.json › elements › Hameau est : translation (-39.8, 0) ; groupe est de la campagne
+  plan.json › routes › Route vers le hameau est : translation (-39.8, 0) ; groupe est ; premier point recalé sur la porte (189.24, -55)
+  plan.json › elements › Péage SO : translation (30, 14.25) ; avec sa poterne, de (-125, 112) à (-95, 126.25)
+  plan.json › routes › Route SO (premier tronçon) : translation (30, 14.25) ; translaté avec le péage ; la suite est inchangée
+  plan.json › elements › Péage SE : translation (-30, 14.25) ; avec sa poterne, de (125, 112) à (95, 126.25)
+  plan.json › routes › Route SE (premier tronçon) : translation (-30, 14.25) ; translaté avec le péage ; la suite est inchangée
+  maison m3 (maisons_a_colombages_ouest.m3 -> maisons_a_colombages_ancienne_rangee.m3) : translation (74, -29) ; [-133, 91, -123, 103] -> [-59, 62, -49, 74], façade nord -> ouest, y 76 -> 77
+  plan-boutiques.json › elements › arbre_du_mage : translation (-51, -38) ; [108, 99, 120, 111] -> [57, 61, 69, 73] : pré au nord du pigeonnier, sans chemin dessus
+  groupe ouest : plus petite avancée du mur sur z -135…-25 = 32.586, translation x 32.6
+  groupe est : plus petite avancée du mur sur z -110…-50 = 39.828, translation x -39.8
+
+== Enveloppe (forme recalculée à partir des murs)
+  plan.json › enceinte › hexagone : sommets (0, -300) (224, -175) (140, 115) (0, 150) (-140, 115) (-224, -175)
+  plan.json › enceinte › tour (-245, -175) : centre au nouveau coin (-224, -175), rayon 22 inchangé
+  plan.json › enceinte › tour (245, -175) : centre au nouveau coin (224, -175), rayon 22 inchangé
+  plan.json › enceinte › tour (-245, 80) : centre au nouveau coin (-140, 115), rayon 22 inchangé
+  plan.json › enceinte › tour (245, 80) : centre au nouveau coin (140, 115), rayon 22 inchangé
+  plan.json › enceinte › Muraille en V (ouest) : coupé au mur latéral en (-145.23, 96.94)
+  plan.json › enceinte › Muraille en V (est) : coupé au mur latéral en (145.23, 96.94)
+  plan.json › enceinte › Mur du palais (ouest) : part du nouveau coin (-224, -175)
+  plan.json › enceinte › Mur du palais (est) : part du nouveau coin (224, -175)
+  plan.json › eau › Canal du palais : bouts (-230, -168) et (230, -168) -> (-209, -168) et (209, -168), à 15 blocs du coin comme avant
+  plan.json › routes › Rue du Croissant vers la porte ouest : finit dans la porte recalculée (-189.24, -55) (au lieu de (-250, -55))
+  plan.json › routes › Rue du Croissant vers la porte est : finit dans la porte recalculée (189.24, -55) (au lieu de (250, -55))
+  plan.json › elements › Plateforme du palais : 37575 -> 35043 cases (93%), marge 7 au rempart, 4.9 aux murs du palais comme aujourd'hui
+  plan-palais.json › elements › Sol de la plateforme : 37575 -> 35043 cases (93%), marge 7 au rempart, 4.9 aux murs du palais comme aujourd'hui
+  plan.json › elements › Quartier résidentiel ouest (tes huttes) (terrasse Y86) : 12804 -> 9457 cases (74%)
+  plan.json › elements › Quartier résidentiel ouest (tes huttes) (terrasse Y82) : 14182 -> 8101 cases (57%)
+  plan.json › elements › Quartier résidentiel ouest (tes huttes) (terrasse Y78) : 8132 -> 1722 cases (21%)
+  plan.json › elements › Quartier résidentiel est (tes huttes) (terrasse Y86) : 12805 -> 9457 cases (74%)
+  plan.json › elements › Quartier résidentiel est (tes huttes) (terrasse Y82) : 14182 -> 8101 cases (57%)
+  plan.json › elements › Quartier résidentiel est (tes huttes) (terrasse Y78) : 8132 -> 1722 cases (21%)
+  plan.json › elements › Maisons à colombages (ouest) : contour réduit à la boîte de m1 + m2 (était 5 sommets jusqu'à x -140)
+  plan-circulation.json › places › place_de_l_ancienne_rangee : nouvelle, sur le reste de l'emprise de la rangée
+  plan-circulation.json › chemins › diagonale_so : fin (-126, 112) -> poterne SO (-95, 126.25)
+  plan-circulation.json › chemins › liaison_route_se : 4 points -> [[102, 104], [100, 118], [95, 126.25]]
+  plan-circulation.json › chemins › boucle_des_colombages : raccourcie : venelle -> m2 -> diagonale SO
+  plan-circulation.json › chemins › acces_quartier_ouest_bas : porte (-180, 26) -> (-155, 26) (à 10.4 de l'axe du mur)
+  plan-circulation.json › batiments › quartier_residentiel_ouest_tes_huttes_terrasse_y78 › porte : (-180, 26) -> (-155, 26)
+  plan-circulation.json › chemins › acces_quartier_est_bas : porte (180, 26) -> (155, 26) (à 10.4 de l'axe du mur)
+  plan-circulation.json › batiments › quartier_residentiel_est_tes_huttes_terrasse_y78 › porte : (180, 26) -> (155, 26)
+
+== Vérifications des poternes et des portes
+  Route SO coupe le Péage SO par est, sud avant, est, sud après : identique
+  Route SE coupe le Péage SE par ouest, sud avant, ouest, sud après : identique
+  quartier_residentiel_ouest_tes_huttes_terrasse_y86 : porte (-180, -82) gardée, à 16.4 de l'axe du mur
+  quartier_residentiel_est_tes_huttes_terrasse_y86 : porte (180, -82) gardée, à 16.4 de l'axe du mur
+
+== Quartiers 26/27 : parcelles 30 × 22 (grille de ZonesLibres, meilleur calage) avant -> après
+  quartier_residentiel_ouest_tes_huttes_terrasse_y86 : 14 -> 9
+  quartier_residentiel_ouest_tes_huttes_terrasse_y82 : 18 -> 8
+  quartier_residentiel_ouest_tes_huttes_terrasse_y78 : 8 -> 1
+  quartier_residentiel_est_tes_huttes_terrasse_y86 : 14 -> 9
+  quartier_residentiel_est_tes_huttes_terrasse_y82 : 18 -> 8
+  quartier_residentiel_est_tes_huttes_terrasse_y78 : 8 -> 1
+  terrasses sans parcelle 30 × 22 : 0
+
+== Campagne : écart au mur (distance au polygone de l'enceinte) avant -> après
+  elements › Faubourg sud-est : 202.2 -> 202.2
+  elements › Faubourg sud-ouest : 202.2 -> 202.2
+  elements › Hameau est : 145.0 -> 139.3
+  elements › Hameau ouest : 165.0 -> 169.6
+  elements › Moulin du fleuve : 149.7 -> 145.8
+  elements › Parcelle de la mine : 116.7 -> 132.8
+  elements › Parcelles de la forêt : 40.0 -> 38.4
+  elements › Pont de la porte : 96.3 -> 96.3
+  elements › Porte principale et barbacane-pont : touche le mur -> touche le mur
+  elements › Péage SE : 6.3 -> 8.2
+  elements › Péage SO : 6.3 -> 8.2
+  routes › Route SE : touche le mur -> touche le mur
+  routes › Route SO : touche le mur -> touche le mur
+  routes › Route impériale sud : 91.5 -> 91.5
+  routes › Route vers le hameau est : touche le mur -> touche le mur
+  routes › Route vers le hameau ouest : touche le mur -> touche le mur
+  terrain › Champs de l'Empire : 145.8 -> 172.2
+  terrain › Forêt NO : 55.0 -> 80.0
+  terrain › Zone rocheuse NE : 77.8 -> 93.8
+
+== Ville : éléments à moins de 6 blocs de l'axe du mur ou de 24 du centre d'une tour (80 %)
+  plan-circulation.json › chemins › axe_sud : 5.6 du mur, 135.9 du centre d'une tour
+  plan-circulation.json › chemins › diagonale_so : -3.5 du mur, 37.3 du centre d'une tour
+  plan-circulation.json › chemins › liaison_route_se : -2.5 du mur, 37.1 du centre d'une tour
+  plan-palais.json › elements › Sol de la plateforme : 7.0 du mur, 19.7 du centre d'une tour
+  plan.json › eau › Canal du palais : 10.0 du mur, 14.1 du centre d'une tour
+  plan.json › elements › Place du Croissant (marché) : -64.4 du mur, 105.5 du centre d'une tour
+  plan.json › elements › Plateforme du palais : 7.0 du mur, 19.7 du centre d'une tour
+  plan.json › elements › Quartier résidentiel est (tes huttes) (terrasse Y86) : 7.0 du mur, 17.2 du centre d'une tour
+  plan.json › elements › Quartier résidentiel ouest (tes huttes) (terrasse Y86) : 7.0 du mur, 17.2 du centre d'une tour
+  plan.json › elements › Tour du mage : 14.8 du mur, 22.4 du centre d'une tour
+  plan.json › elements › Étals du marché : -63.0 du mur, 106.4 du centre d'une tour
+  plan.json › routes › Grand-rue sud : -5.0 du mur, 139.3 du centre d'une tour
+  plan.json › routes › Rue diagonale SO : 5.2 du mur, 36.5 du centre d'une tour
+  plan.json › routes › Rue du Croissant vers la porte est : -4.0 du mur, 120.9 du centre d'une tour
+  plan.json › routes › Rue du Croissant vers la porte ouest : -4.0 du mur, 120.9 du centre d'une tour
+  (15 ; les rues, routes et chemins qui finissent à une porte ou à une poterne y sont attendus)
+
+== Fixe : 187 pièces de la référence, forme identique au bloc près
+  plan-boutiques.json › elements › puits_des_voeux : forme identique, translation (0, 0)
+  plan-boutiques.json › elements › ruelle_bazar : forme identique, translation (0, 0)
+  plan-boutiques.json › elements › ruelle_bijouterie : forme identique, translation (0, 0)
+  plan-boutiques.json › elements › ruelle_enchanteur : forme identique, translation (0, 0)
+  plan-circulation.json › batiments › apothicaire : forme identique, translation (0, 0)
+  plan-circulation.json › batiments › atelier_d_armes : forme identique, translation (0, 0)
+  plan-circulation.json › batiments › banque_imperiale : forme identique, translation (0, 0)
+  plan-circulation.json › batiments › bassin_aux_nenuphars : forme identique, translation (0, 0)
+  plan-circulation.json › batiments › bazar : forme identique, translation (0, 0)
+  plan-circulation.json › batiments › belvedere_nord_est : forme identique, translation (0, 0)
+  plan-circulation.json › batiments › bijouterie : forme identique, translation (0, 0)
+  plan-circulation.json › batiments › casino : forme identique, translation (0, 0)
+  plan-circulation.json › batiments › cimetiere_du_clocher : forme identique, translation (0, 0)
+  plan-circulation.json › batiments › cour_au_linge : forme identique, translation (0, 0)
+  plan-circulation.json › batiments › ecuries : forme identique, translation (0, 0)
+  plan-circulation.json › batiments › eglise_et_clocher_portails : forme identique, translation (0, 0)
+  plan-circulation.json › batiments › enchanteur : forme identique, translation (0, 0)
+  plan-circulation.json › batiments › etals_du_marche : forme identique, translation (0, 0)
+  plan-circulation.json › batiments › forge : forme identique, translation (0, 0)
+  plan-circulation.json › batiments › grand_arbre_a_lanternes : forme identique, translation (0, 0)
+  plan-circulation.json › batiments › hotel_des_ventes : forme identique, translation (0, 0)
+  plan-circulation.json › batiments › jardin_a_la_francaise : forme identique, translation (0, 0)
+  plan-circulation.json › batiments › kiosque_a_musique : forme identique, translation (0, 0)
+  plan-circulation.json › batiments › maisons_a_colombages_sud_est : forme identique, translation (0, 0)
+  plan-circulation.json › batiments › maisons_a_colombages_sud_ouest : forme identique, translation (0, 0)
+  plan-circulation.json › batiments › palais_imperial : forme identique, translation (0, 0)
+  plan-circulation.json › batiments › parcelle_hotel_de_ville : forme identique, translation (0, 0)
+  plan-circulation.json › batiments › parcelle_maisons_colonie_a : forme identique, translation (0, 0)
+  plan-circulation.json › batiments › parcelle_maisons_colonie_b : forme identique, translation (0, 0)
+  plan-circulation.json › batiments › parvis_de_l_eglise : forme identique, translation (0, 0)
+  plan-circulation.json › batiments › pigeonnier_de_l_est : forme identique, translation (0, 0)
+  plan-circulation.json › batiments › puits_de_la_grand_rue : forme identique, translation (0, 0)
+  plan-circulation.json › batiments › quartier_residentiel_est_tes_huttes_terrasse_y86 : forme identique, translation (0, 0)
+  plan-circulation.json › batiments › quartier_residentiel_ouest_tes_huttes_terrasse_y86 : forme identique, translation (0, 0)
+  plan-circulation.json › batiments › stand_de_tir_a_l_arc : forme identique, translation (0, 0)
+  plan-circulation.json › batiments › statue_de_l_empereur : forme identique, translation (0, 0)
+  plan-circulation.json › batiments › taverne_auberge : forme identique, translation (0, 0)
+  plan-circulation.json › batiments › tonnelle_est : forme identique, translation (0, 0)
+  plan-circulation.json › batiments › tonnelle_ouest : forme identique, translation (0, 0)
+  plan-circulation.json › batiments › tour_du_mage : forme identique, translation (0, 0)
+  plan-circulation.json › batiments › verger_du_boulevard : forme identique, translation (0, 0)
+  plan-circulation.json › chemins › acces_quartier_est_haut : forme identique, translation (0, 0)
+  plan-circulation.json › chemins › acces_quartier_ouest_haut : forme identique, translation (0, 0)
+  plan-circulation.json › chemins › allee_atelier_d_armes : forme identique, translation (0, 0)
+  plan-circulation.json › chemins › allee_bazar : forme identique, translation (0, 0)
+  plan-circulation.json › chemins › allee_bijouterie : forme identique, translation (0, 0)
+  plan-circulation.json › chemins › allee_colonies : forme identique, translation (0, 0)
+  plan-circulation.json › chemins › allee_hotel_de_ville : forme identique, translation (0, 0)
+  plan-circulation.json › chemins › allee_puits_des_voeux : forme identique, translation (0, 0)
+  plan-circulation.json › chemins › allee_stand_de_tir_a_l_arc : forme identique, translation (0, 0)
+  plan-circulation.json › chemins › anneau_fontaine : forme identique, translation (0, 0)
+  plan-circulation.json › chemins › axe_croissant : forme identique, translation (0, 0)
+  plan-circulation.json › chemins › axe_sud : forme identique, translation (0, 0)
+  plan-circulation.json › chemins › bras_palais_est : forme identique, translation (0, 0)
+  plan-circulation.json › chemins › bras_palais_ouest : forme identique, translation (0, 0)
+  plan-circulation.json › chemins › diagonale_se : forme identique, translation (0, 0)
+  plan-circulation.json › chemins › passage_eglise : forme identique, translation (0, 0)
+  plan-circulation.json › chemins › rue_des_jardins : forme identique, translation (0, 0)
+  plan-circulation.json › chemins › rue_des_ruelles : forme identique, translation (0, 0)
+  plan-circulation.json › chemins › ruelle_bazar : forme identique, translation (0, 0)
+  plan-circulation.json › chemins › ruelle_bijouterie : forme identique, translation (0, 0)
+  plan-circulation.json › chemins › ruelle_enchanteur : forme identique, translation (0, 0)
+  plan-circulation.json › chemins › sentier_kiosque : forme identique, translation (0, 0)
+  plan-circulation.json › chemins › sentier_pigeonnier : forme identique, translation (0, 0)
+  plan-circulation.json › chemins › sentier_puits : forme identique, translation (0, 0)
+  plan-circulation.json › chemins › sentier_tonnelle_est : forme identique, translation (0, 0)
+  plan-circulation.json › chemins › sentier_tonnelle_ouest : forme identique, translation (0, 0)
+  plan-circulation.json › chemins › traverse_est : forme identique, translation (0, 0)
+  plan-circulation.json › chemins › venelle_des_colombages : forme identique, translation (0, 0)
+  plan-circulation.json › chemins › venelle_taverne : forme identique, translation (0, 0)
+  plan-circulation.json › chemins › volee_est : forme identique, translation (0, 0)
+  plan-circulation.json › chemins › volee_ouest : forme identique, translation (0, 0)
+  plan-circulation.json › degages › parvis_apothicaire : forme identique, translation (0, 0)
+  plan-circulation.json › degages › parvis_atelier_d_armes : forme identique, translation (0, 0)
+  plan-circulation.json › degages › parvis_banque : forme identique, translation (0, 0)
+  plan-circulation.json › degages › parvis_bazar : forme identique, translation (0, 0)
+  plan-circulation.json › degages › parvis_bijouterie : forme identique, translation (0, 0)
+  plan-circulation.json › degages › parvis_ecuries : forme identique, translation (0, 0)
+  plan-circulation.json › degages › parvis_eglise_est : forme identique, translation (0, 0)
+  plan-circulation.json › degages › parvis_forge : forme identique, translation (0, 0)
+  plan-circulation.json › degages › parvis_hotel_de_ville : forme identique, translation (0, 0)
+  plan-circulation.json › degages › parvis_stand_de_tir_a_l_arc : forme identique, translation (0, 0)
+  plan-circulation.json › degages › parvis_taverne : forme identique, translation (0, 0)
+  plan-circulation.json › degages › parvis_tour_du_mage : forme identique, translation (0, 0)
+  plan-circulation.json › eaux › eaux : forme identique, translation (0, 0)
+  plan-circulation.json › hub › hub : forme identique, translation (0, 0)
+  plan-circulation.json › places › avenue : forme identique, translation (0, 0)
+  plan-circulation.json › places › croissant : forme identique, translation (0, 0)
+  plan-circulation.json › places › croix_des_echoppes : forme identique, translation (0, 0)
+  plan-circulation.json › places › fontaine : forme identique, translation (0, 0)
+  plan-circulation.json › places › palier_a_est : forme identique, translation (0, 0)
+  plan-circulation.json › places › palier_a_ouest : forme identique, translation (0, 0)
+  plan-circulation.json › places › palier_b_est : forme identique, translation (0, 0)
+  plan-circulation.json › places › palier_b_ouest : forme identique, translation (0, 0)
+  plan-circulation.json › places › palier_c_est : forme identique, translation (0, 0)
+  plan-circulation.json › places › palier_c_ouest : forme identique, translation (0, 0)
+  plan-circulation.json › places › palier_d_est : forme identique, translation (0, 0)
+  plan-circulation.json › places › palier_d_ouest : forme identique, translation (0, 0)
+  plan-circulation.json › places › parvis_casino : forme identique, translation (0, 0)
+  plan-circulation.json › places › parvis_eglise : forme identique, translation (0, 0)
+  plan-circulation.json › places › parvis_hdv : forme identique, translation (0, 0)
+  plan-circulation.json › places › terrasse : forme identique, translation (0, 0)
+  plan-circulation.json › ponts › dalle_bazar : forme identique, translation (0, 0)
+  plan-circulation.json › ponts › dalle_bijouterie : forme identique, translation (0, 0)
+  plan-circulation.json › ponts › dalle_stand_de_tir_a_l_arc : forme identique, translation (0, 0)
+  plan-circulation.json › ponts › pont_axe_croissant_1 : forme identique, translation (0, 0)
+  plan-circulation.json › ponts › pont_bras_palais_est_1 : forme identique, translation (0, 0)
+  plan-circulation.json › ponts › pont_bras_palais_ouest_1 : forme identique, translation (0, 0)
+  plan-circulation.json › ponts › pont_croix_des_echoppes_1 : forme identique, translation (0, 0)
+  plan-circulation.json › ponts › pont_diagonale_se_1 : forme identique, translation (0, 0)
+  plan-circulation.json › ponts › pont_sentier_tonnelle_est_1 : forme identique, translation (0, 0)
+  plan-circulation.json › ponts › pont_sentier_tonnelle_ouest_1 : forme identique, translation (0, 0)
+  plan-circulation.json › ponts › pont_traverse_est_1 : forme identique, translation (0, 0)
+  plan-circulation.json › ponts › pont_volee_est_1 : forme identique, translation (0, 0)
+  plan-circulation.json › ponts › pont_volee_ouest_1 : forme identique, translation (0, 0)
+  plan-circulation.json › traversables › traversables : forme identique, translation (0, 0)
+  plan-decor.json › elements › belvedere_nord_est : forme identique, translation (0, 0)
+  plan-decor.json › elements › cimetiere_du_clocher : forme identique, translation (0, 0)
+  plan-decor.json › elements › kiosque_a_musique : forme identique, translation (0, 0)
+  plan-decor.json › elements › parvis_de_l_eglise : forme identique, translation (0, 0)
+  plan-decor.json › elements › puits_de_la_grand_rue : forme identique, translation (0, 0)
+  plan-decor.json › elements › statue_de_l_empereur : forme identique, translation (0, 0)
+  plan-jardins.json › elements › bassin_aux_nenuphars : forme identique, translation (0, 0)
+  plan-jardins.json › elements › grand_arbre_a_lanternes : forme identique, translation (0, 0)
+  plan-jardins.json › elements › jardin_a_la_francaise : forme identique, translation (0, 0)
+  plan-jardins.json › elements › tonnelle_est : forme identique, translation (0, 0)
+  plan-jardins.json › elements › tonnelle_ouest : forme identique, translation (0, 0)
+  plan-jardins.json › elements › verger_du_boulevard : forme identique, translation (0, 0)
+  plan-palais.json › elements › Parterres d'honneur est : forme identique, translation (0, 0)
+  plan-palais.json › elements › Parterres d'honneur ouest : forme identique, translation (0, 0)
+  plan-palais.json › elements › Avenue du palais : forme identique, translation (0, 0)
+  plan-palais.json › elements › Belvédère est : forme identique, translation (0, 0)
+  plan-palais.json › elements › Belvédère ouest : forme identique, translation (0, 0)
+  plan-palais.json › elements › Jardin secret du palais : forme identique, translation (0, 0)
+  plan-palais.json › elements › Labyrinthe ouest : forme identique, translation (0, 0)
+  plan-palais.json › elements › Terrasse du grand escalier : forme identique, translation (0, 0)
+  plan-palais.json › elements › Verger est : forme identique, translation (0, 0)
+  plan-rues.json › routes › Sentier de la tonnelle est : forme identique, translation (0, 0)
+  plan-rues.json › routes › Sentier de la tonnelle ouest : forme identique, translation (0, 0)
+  plan-rues.json › routes › Sentier du kiosque : forme identique, translation (0, 0)
+  plan-rues.json › routes › Sentier du pigeonnier : forme identique, translation (0, 0)
+  plan-rues.json › routes › Sentier du puits : forme identique, translation (0, 0)
+  plan-vie.json › elements › cour_au_linge : forme identique, translation (0, 0)
+  plan-vie.json › elements › pigeonnier_de_l_est : forme identique, translation (0, 0)
+  plan.json › eau › Canal de l'escalier : forme identique, translation (0, 0)
+  plan.json › eau › Bassin haut : forme identique, translation (0, 0)
+  plan.json › eau › Canal du Croissant : forme identique, translation (0, 0)
+  plan.json › eau › Canal sud : forme identique, translation (0, 0)
+  plan.json › elements › Atelier d'armes : forme identique, translation (0, 0)
+  plan.json › elements › Stand de tir à l'arc : forme identique, translation (0, 0)
+  plan.json › elements › Apothicaire : forme identique, translation (0, 0)
+  plan.json › elements › Banque impériale : forme identique, translation (0, 0)
+  plan.json › elements › Bazar : forme identique, translation (0, 0)
+  plan.json › elements › Bijouterie : forme identique, translation (0, 0)
+  plan.json › elements › Casino : forme identique, translation (0, 0)
+  plan.json › elements › Enchanteur : forme identique, translation (0, 0)
+  plan.json › elements › Faubourg sud-est : forme identique, translation (0, 0)
+  plan.json › elements › Faubourg sud-ouest : forme identique, translation (0, 0)
+  plan.json › elements › Forge : forme identique, translation (0, 0)
+  plan.json › elements › Grand escalier : forme identique, translation (0, 0)
+  plan.json › elements › Hôtel des Ventes : forme identique, translation (0, 0)
+  plan.json › elements › Maisons à colombages (sud-est) : forme identique, translation (0, 0)
+  plan.json › elements › Maisons à colombages (sud-ouest) : forme identique, translation (0, 0)
+  plan.json › elements › Moulin du fleuve : forme identique, translation (0, 0)
+  plan.json › elements › Palais impérial : forme identique, translation (0, 0)
+  plan.json › elements › Parcelle de la mine : forme identique, translation (0, 0)
+  plan.json › elements › Parcelle hôtel de ville : forme identique, translation (0, 0)
+  plan.json › elements › Parcelle maisons colonie A : forme identique, translation (0, 0)
+  plan.json › elements › Parcelle maisons colonie B : forme identique, translation (0, 0)
+  plan.json › elements › Place de la fontaine : forme identique, translation (0, 0)
+  plan.json › elements › Place du Croissant (marché) : forme identique, translation (0, 0)
+  plan.json › elements › Pont de la porte : forme identique, translation (0, 0)
+  plan.json › elements › Porte principale et barbacane-pont : forme identique, translation (0, 0)
+  plan.json › elements › Taverne-auberge : forme identique, translation (0, 0)
+  plan.json › elements › Tour du mage : forme identique, translation (0, 0)
+  plan.json › elements › Écuries : forme identique, translation (0, 0)
+  plan.json › elements › Église et clocher (portails) : forme identique, translation (0, 0)
+  plan.json › elements › Étals du marché : forme identique, translation (0, 0)
+  plan.json › fleuve › fleuve : forme identique, translation (0, 0)
+  plan.json › routes › Grand-rue sud : forme identique, translation (0, 0)
+  plan.json › routes › Route impériale sud : forme identique, translation (0, 0)
+  plan.json › routes › Rue diagonale SE : forme identique, translation (0, 0)
+  plan.json › routes › Rue diagonale SO : forme identique, translation (0, 0)
+  plan.json › routes › Rue du Croissant : forme identique, translation (0, 0)
+  plan.json › terrain › Champs de l'Empire : forme identique, translation (0, 0)
+  plan.json › terrain › Forêt NO : forme identique, translation (0, 0)
+  plan.json › terrain › Zone rocheuse NE : forme identique, translation (0, 0)
+
+== Pièces de la référence changées ou retirées : 42 (chacune figure plus haut)
+  plan-boutiques.json › elements › arbre_du_mage
+  plan-boutiques.json › elements › rangee_grand_rue_ouest
+  plan-circulation.json › batiments › maisons_a_colombages_ouest
+  plan-circulation.json › batiments › quartier_residentiel_est_tes_huttes_terrasse_y78
+  plan-circulation.json › batiments › quartier_residentiel_ouest_tes_huttes_terrasse_y78
+  plan-circulation.json › batiments › rangee_grand_rue_ouest
+  plan-circulation.json › chemins › acces_quartier_est_bas
+  plan-circulation.json › chemins › acces_quartier_ouest_bas
+  plan-circulation.json › chemins › boucle_des_colombages
+  plan-circulation.json › chemins › diagonale_so
+  plan-circulation.json › chemins › liaison_route_se
+  plan-circulation.json › degages › parvis_rangee_grand_rue_ouest
+  plan-palais.json › elements › Sol de la plateforme
+  plan.json › eau › Canal du palais
+  plan.json › elements › Hameau est
+  plan.json › elements › Hameau ouest
+  plan.json › elements › Maisons à colombages (ouest)
+  plan.json › elements › Parcelles de la forêt
+  plan.json › elements › Plateforme du palais
+  plan.json › elements › Péage SE
+  plan.json › elements › Péage SO
+  plan.json › elements › Quartier résidentiel est (tes huttes) (terrasse Y78)
+  plan.json › elements › Quartier résidentiel est (tes huttes) (terrasse Y82)
+  plan.json › elements › Quartier résidentiel est (tes huttes) (terrasse Y86)
+  plan.json › elements › Quartier résidentiel ouest (tes huttes) (terrasse Y78)
+  plan.json › elements › Quartier résidentiel ouest (tes huttes) (terrasse Y82)
+  plan.json › elements › Quartier résidentiel ouest (tes huttes) (terrasse Y86)
+  plan.json › enceinte › Mur du palais (est)
+  plan.json › enceinte › Mur du palais (ouest)
+  plan.json › enceinte › Muraille en V (est)
+  plan.json › enceinte › Muraille en V (ouest)
+  plan.json › enceinte › hexagone
+  plan.json › enceinte › tour [-245, -175]
+  plan.json › enceinte › tour [-245, 80]
+  plan.json › enceinte › tour [245, -175]
+  plan.json › enceinte › tour [245, 80]
+  plan.json › routes › Route SE
+  plan.json › routes › Route SO
+  plan.json › routes › Route vers le hameau est
+  plan.json › routes › Route vers le hameau ouest
+  plan.json › routes › Rue du Croissant vers la porte est
+  plan.json › routes › Rue du Croissant vers la porte ouest
+== Pièces ajoutées : 7
+  plan-circulation.json › batiments › maisons_a_colombages_ancienne_rangee
+  plan-circulation.json › places › place_de_l_ancienne_rangee
+  plan.json › elements › Maisons à colombages (ancienne rangée)
+  plan.json › enceinte › tour [-140, 115]
+  plan.json › enceinte › tour [-224, -175]
+  plan.json › enceinte › tour [140, 115]
+  plan.json › enceinte › tour [224, -175]
+
+== Erreurs : aucune
