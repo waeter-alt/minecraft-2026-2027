@@ -69,7 +69,37 @@ public final class Tour
                 }
             }
         };
-        drawAll(cv, r, t);
+        drawAll(cv, r, t, false);
+    }
+
+    /**
+     * A tower with a prow ("tour à bec", conception cite-b2a §3.2): round toward the city, two straight faces meeting in a
+     * point toward the countryside, the point on the drum's own radius so the tower keeps its footprint. Its conical roof sits
+     * on the round part and overhangs the prow's faces on a ring of corbels.
+     */
+    static void drawProw(final Canvas c, final Rempart r, final Round t)
+    {
+        drawAll(c, r, t, true);
+    }
+
+    /**
+     * The distance that shapes a tower's plan: the plain distance to its centre, or, on the countryside half of a tower with a
+     * prow, the sum of the distances along and across its outward direction, whose level lines are the two faces of the prow.
+     */
+    static double shapeDist(final Round t, final int dx, final int dz, final boolean prow)
+    {
+        final double round = Math.hypot(dx, dz);
+        if (!prow)
+        {
+            return round;
+        }
+        final int along = dx * t.out().getStepX() + dz * t.out().getStepZ();
+        if (along <= 0)
+        {
+            return round;
+        }
+        final int across = Math.abs(dx * t.out().getStepZ() - dz * t.out().getStepX());
+        return along + across;
     }
 
     /**
@@ -183,7 +213,7 @@ public final class Tour
         return false;
     }
 
-    private static void drawAll(final Canvas c, final Rempart r, final Round t)
+    private static void drawAll(final Canvas c, final Rempart r, final Round t, final boolean prow)
     {
         final int rad = t.r();
         final boolean big = t.kind() == Kind.COIN || t.kind() == Kind.BASTION;
@@ -201,7 +231,7 @@ public final class Tour
         {
             for (int dz = -reach; dz <= reach; dz++)
             {
-                final double rd = Math.hypot(dx, dz);
+                final double rd = shapeDist(t, dx, dz, prow);
                 if (rd > rad + 2.5)
                 {
                     continue;
@@ -237,16 +267,64 @@ public final class Tour
         {
             // A taller drum under the same cone would look squat: the spire steepens with the tower
             final double pitch = deck - foot > 30 ? 2.0 : 1.5;
-            final int peak = Brush.cone(c, t.x(), t.z(), rad, deck + 1, pitch, roof);
+            // Over a prow the cone keeps to the drum's radius, so its eave never runs past the point
+            final int coneR = prow ? rad - 1 : rad;
+            if (prow)
+            {
+                prowCorbels(c, t, deck, coneR);
+            }
+            final int peak = Brush.cone(c, t.x(), t.z(), coneR, deck + 1, pitch, roof);
             if (pitch > 1.5)
             {
-                underlay(c, t.x(), t.z(), rad, deck + 1, peak, roof);
+                underlay(c, t.x(), t.z(), coneR, deck + 1, peak, roof);
             }
-            cap(c, t.x(), t.z(), rad, deck + 1, peak, roof);
+            cap(c, t.x(), t.z(), coneR, deck + 1, peak, roof);
             c.set(t.x(), peak, t.z(), Pierre.GIROUETTE.get());
         }
-        interior(c, r, t, f, deck, floors, th, terrace && big ? deck + 1 : deck);
+        // In a prow tower the room narrows toward the point: what is put in it stays inside its walls
+        final double room = rad - th + 0.4;
+        final Canvas inside = !prow ? c : new Canvas()
+        {
+            @Override
+            public BlockState get(final int x, final int y, final int z)
+            {
+                return c.get(x, y, z);
+            }
+
+            @Override
+            public void set(final int x, final int y, final int z, final BlockState state)
+            {
+                if (shapeDist(t, x - t.x(), z - t.z(), true) <= room)
+                {
+                    c.set(x, y, z, state);
+                }
+            }
+
+            @Override
+            public void marker(final fr.kodistan.interregne.cite.build.Marker marker)
+            {
+                c.marker(marker);
+            }
+        };
+        interior(inside, r, t, f, deck, floors, th, terrace && big ? deck + 1 : deck);
         banners(c, t, deck, rad);
+    }
+
+    /** Under the eave of a prow tower's cone, where it overhangs the faces of the prow: upturned stairs that carry the cornice. */
+    private static void prowCorbels(final Canvas c, final Round t, final int deck, final int coneR)
+    {
+        final int rad = t.r();
+        final int n = coneR + 1;
+        for (int dx = -n; dx <= n; dx++)
+        {
+            for (int dz = -n; dz <= n; dz++)
+            {
+                if (Math.hypot(dx, dz) <= coneR + 1.0 && shapeDist(t, dx, dz, true) > rad + 1.4 && c.isAir(t.x() + dx, deck - 1, t.z() + dz))
+                {
+                    c.set(t.x() + dx, deck - 1, t.z() + dz, stairs(toward(dx, dz), true));
+                }
+            }
+        }
     }
 
     /** A flower bed on the grass at the foot of a wall: a hedge, a few flowers, the odd tall grass; nothing in the water or on paving. */
