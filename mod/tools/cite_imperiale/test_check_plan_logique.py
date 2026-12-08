@@ -528,6 +528,25 @@ class Lots(unittest.TestCase):
         r = cpl.run(sources(p, c))
         self.assertEqual(ids(r, 4) | ids(r, 5), set())
 
+    def test_etal_sur_l_eau(self):
+        # Le cercle de l'étal frôle le canal ; c'est le coin du 5 × 5 tourné vers sa porte qui tombe dedans.
+        p = base_plan()
+        p["elements"].append({"name": "Etals", "kind": "marche", "y": 70, "arc": [0, 0, 40, 46, 60, 120]})
+        p["eau"].append({"name": "Canal", "line": [[-30, 45.2], [30, 45.2]], "largeur": 1})
+        c = base_circ()
+        c["hub"] = [[500, 500], [501, 500], [501, 501]]
+        c["places"] = [{"id": "place", "circle": [0, 0, 40]}]
+        a = math.radians(80)
+        lot = {"id": "e1", "circle": [42.5 * math.cos(a), 42.5 * math.sin(a), 2.5],
+               "porte": [40 * math.cos(a), 40 * math.sin(a)], "facade": "vers la place", "regarde": "place"}
+        c["batiments"] = {"etals": {"categorie": "service", "lots": [lot]}}
+        m = cpl.Model(sources(p, c), False, "rigole", cpl.Report("t"))
+        e = m.elements["etals.e1"]
+        self.assertFalse(e.shape.cells() & m.water_cells, "le cercle seul reste hors de l'eau")
+        self.assertIn("etals.e1", ids(cpl.run(sources(p, c)), 3))
+        p["eau"][0]["line"] = [[-30, 49], [30, 49]]
+        self.assertNotIn("etals.e1", ids(cpl.run(sources(p, c)), 3))
+
     def test_ruelle_est_un_chemin(self):
         p = base_plan()
         p["elements"].append(bat("Ruelle", [0, 0, 20, 5]))
@@ -660,6 +679,13 @@ class EnceinteReelle(unittest.TestCase):
         self.assertEqual(sorted(l.rsplit(".", 1)[1] for l in m.lots["maisons_a_colombages_ouest"]), ["m1", "m2"])
         seuls = [p for p, v in m.lots.items() if p != "maisons_a_colombages_ouest" and len(v) == 1 and "m3" in (p + v[0])]
         self.assertEqual(len(seuls), 1, f"m3 autonome introuvable : {sorted(m.lots)}")
+
+    def test_etals_de_la_fontaine_hors_de_l_eau(self):
+        # Revue B2a : les étals du nord mordaient sur le Canal du Croissant (z -20 à -23), cercle déclaré et 5 × 5 tourné.
+        for v in ("rigole", "suppression"):
+            m = cpl.Model(cpl.load_sources(), False, v, cpl.Report("t"))
+            for lid in m.lots["etals_de_la_fontaine"]:
+                self.assertEqual(cpl.emprise_posee(m.elements[lid]) & m.water_cells, set(), f"{lid} ({v})")
 
 
 if __name__ == "__main__":

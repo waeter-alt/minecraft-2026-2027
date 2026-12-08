@@ -852,6 +852,36 @@ def ctrl3_water(m, rep):
             if hit:
                 c = min(hit)
                 rep.err(3, n.id, f"coupe l'eau « {wname} » sans pont déclaré ({len(hit)} cases)", (c[0], c[1]), key=(3, n.id, wid))
+    # Un bâtiment ou un lot posé sur l'eau hors pont déclaré : son plancher et ses poteaux tomberaient dans le canal.
+    for i, e in m.elements.items():
+        if m.categories[i] not in BATI or i in m.lots or not _centre_inside(m, e):
+            continue  # un groupe loti est contrôlé lot par lot
+        hit = m.inner((emprise_posee(e) & m.water_cells) - m.pont_cells)
+        if hit:
+            c = min(hit)
+            rep.err(3, i, f"posé sur l'eau ({len(hit)} cases)", (c[0], c[1]), key=(3, i, "sur l'eau"))
+
+
+def emprise_posee(e):
+    """Les cases que le générateur bâtit pour `e` : sa forme, plus, pour un lot en cercle qui déclare sa porte (étal),
+    le carré de côté 2 r tourné vers cette porte, dont les coins dépassent le cercle (Marche.stall : iu, iv de 0 à 4)."""
+    cells = e.shape.cells()
+    d = e.data
+    if e.parent is None or e.shape.kind != "circle" or not d.get("porte"):
+        return cells
+    cx, cz, r = e.shape.v[:3]
+    ux, uz = d["porte"][0] - cx, d["porte"][1] - cz
+    n = math.hypot(ux, uz)
+    if n < 1e-9:
+        return cells
+    ux, uz = ux / n, uz / n
+    out = set(cells)
+    for x in range(math.floor(cx - 2 * r), math.ceil(cx + 2 * r) + 1):
+        for z in range(math.floor(cz - 2 * r), math.ceil(cz + 2 * r) + 1):
+            dx, dz = x + 0.5 - cx, z + 0.5 - cz
+            if max(abs(dx * ux + dz * uz), abs(dz * ux - dx * uz)) <= r + 1e-9:
+                out.add((x, z))
+    return out
 
 
 def _centre_inside(m, e):

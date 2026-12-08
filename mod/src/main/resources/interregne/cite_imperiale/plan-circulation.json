@@ -2101,7 +2101,7 @@
   "etals_de_la_fontaine": {
    "categorie": "service",
    "deplace": null,
-   "pourquoi": "anneau d'étals autour de la fontaine (B2a, capture 10) : 8 étals de 5 blocs, trois par arc au sud (18°, 40°, 62° et symétriques), un par arc au nord (233°, 307°), entre Rue du Croissant et canal, comptoir tourné vers la fontaine ; les allées N, S, E et O restent libres",
+   "pourquoi": "anneau d'étals autour de la fontaine (B2a, capture 10) : 8 étals de 5 blocs, trois par arc au sud (18°, 40°, 62° et symétriques), un par arc au nord (231°, 309°, rapprochés à r 20,6 pour que leur 5 × 5 tourné reste hors du Canal du Croissant), entre Rue du Croissant et canal, comptoir tourné vers la fontaine ; les allées N, S, E et O restent libres",
    "lots": [
     {
      "id": "etal_fruits",
@@ -2190,13 +2190,13 @@
     {
      "id": "etal_epices",
      "circle": [
-      -12.94,
-      -17.17,
+      -12.96,
+      -16.01,
       2.5
      ],
      "porte": [
-      -11.43,
-      -15.17
+      -11.39,
+      -14.07
      ],
      "facade": "vers la fontaine",
      "regarde": "fontaine"
@@ -2204,13 +2204,13 @@
     {
      "id": "etal_pain",
      "circle": [
-      12.94,
-      -17.17,
+      12.96,
+      -16.01,
       2.5
      ],
      "porte": [
-      11.43,
-      -15.17
+      11.39,
+      -14.07
      ],
      "facade": "vers la fontaine",
      "regarde": "fontaine"

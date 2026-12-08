@@ -137,8 +137,9 @@ class CiteCirculationTest
         assertEquals(14, moves);
         assertEquals(14, plan.circulation.moved.size());
         // 24 in the conception, 23 since the group board left the plan (T1). Cité 80 %: the row left the plan, its null move
-        // taken over by the m3 house on its footprint (maisons_a_colombages_ancienne_rangee)
-        assertEquals(23, nulls, "the plan loads in spite of the null moves");
+        // taken over by the m3 house on its footprint (maisons_a_colombages_ancienne_rangee). B2a: one more, the fountain's
+        // stalls (etals_de_la_fontaine)
+        assertEquals(24, nulls, "the plan loads in spite of the null moves");
     }
 
     @Test
@@ -187,16 +188,18 @@ class CiteCirculationTest
     @Test
     void lotsKeepTheirRawFacade()
     {
-        final var stalls = plan.circulation.lotsOf("etals_du_marche");
-        assertFalse(stalls.isEmpty());
-        assertEquals("vers le croissant", stalls.get(0).facade());
+        // B2a: the crescent's arc carries no stall any more, the eight stalls stand around the fountain, counters toward it
+        assertTrue(plan.circulation.lotsOf("etals_du_marche").isEmpty());
+        final var stalls = plan.circulation.lotsOf("etals_de_la_fontaine");
+        assertEquals(8, stalls.size());
+        assertEquals("vers la fontaine", stalls.get(0).facade());
         assertNotNull(stalls.get(0).door());
         // Cité 80 %: the m3 house stands alone on the footprint of the row removed on 2026-12-07, its door to the west
         assertNotNull(plan.element("maisons_a_colombages_ancienne_rangee"));
         assertEquals(1, plan.circulation.lotsOf("maisons_a_colombages_ancienne_rangee").size());
         assertEquals("ouest", plan.circulation.lotsOf("maisons_a_colombages_ancienne_rangee").get(0).facade());
         assertEquals("m3", plan.circulation.lotsOf("maisons_a_colombages_ancienne_rangee").get(0).id());
-        assertEquals(new CiteCirculation.Door(28, 27, "ouest", "parvis_hdv"), plan.circulation.doors.get("hotel_des_ventes"));
+        assertEquals(new CiteCirculation.Door(44.5, 12, "nord", "parvis_hdv"), plan.circulation.doors.get("hotel_des_ventes"));
     }
 
     @Test
