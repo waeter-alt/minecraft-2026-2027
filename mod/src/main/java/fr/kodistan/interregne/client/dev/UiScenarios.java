@@ -64,6 +64,7 @@ import java.util.Map;
  * <li>{@code block:<bank|regionalbank|comptoir|market|throne|crops>|all}: our blocks' screens with fake data. They
  * send nothing to the server unless a button is clicked, and captures never click.</li>
  * <li>{@code catalogue[:<town hall level>[:<category>]]}: the build catalogue, optionally with a faked town hall level.</li>
+ * <li>{@code creatif[:<tab id>]}: the creative inventory on one tab, the city's {@code interregne:cite_kit} by default.</li>
  * <li>{@code war}: the end-of-war recap, as the winner, the loser, and after a capitulation.</li>
  * </ul>
  * Names of the real colony's data are captured as they are; fake states exist where the real colony can't show them.
@@ -200,6 +201,7 @@ public final class UiScenarios
                         targets.add(new Target("boutique-" + arg + "-revente", () -> fr.kodistan.interregne.client.cite.ShopScreen.openForUiShot(arg, -1, true)));
                     }
                 }
+                case "creatif" -> creative(targets, arg.isEmpty() ? "interregne:cite_kit" : arg);
                 case "portails" -> targets.add(new Target("portails", () -> fr.kodistan.interregne.client.cite.PortalScreen.openForUiShot()));
                 case "tableau" -> targets.add(new Target("tableau", () -> fr.kodistan.interregne.client.cite.GroupBoardScreen.openForUiShot()));
                 case "services" -> {
@@ -706,6 +708,70 @@ public final class UiScenarios
         }
     }
 
+    /**
+     * {@code creatif[:<tab id>]}: the vanilla creative inventory on one tab ({@code interregne:cite_kit} by default), one
+     * capture per screenful of five rows so every item of the tab is seen. The player is switched to creative first:
+     * the screen falls back to the survival inventory otherwise.
+     */
+    private static void creative(final List<Target> targets, final String tabId)
+    {
+        final Minecraft mc = Minecraft.getInstance();
+        final net.minecraft.world.item.CreativeModeTab tab = net.minecraft.core.registries.BuiltInRegistries.CREATIVE_MODE_TAB
+          .get(net.minecraft.resources.ResourceLocation.parse(tabId));
+        if (tab == null)
+        {
+            throw new IllegalArgumentException("Unknown creative tab " + tabId);
+        }
+        net.minecraft.world.item.CreativeModeTabs.tryRebuildTabContents(mc.player.connection.enabledFeatures(), true, mc.level.registryAccess());
+        final int rows = (tab.getDisplayItems().size() + 8) / 9;
+        final int screenfuls = Math.max(1, (rows - 5 + 4) / 5 + 1);
+        final String name = "creatif-" + tabId.substring(tabId.indexOf(':') + 1).replace('/', '-');
+        for (int i = 0; i < screenfuls; i++)
+        {
+            final int scrollRows = Math.min(i * 5, Math.max(0, rows - 5));
+            targets.add(new Target(screenfuls == 1 ? name : name + "-" + (i + 1), 20, () -> openCreative(tab, scrollRows)));
+        }
+    }
+
+    private static void openCreative(final net.minecraft.world.item.CreativeModeTab tab, final int scrollRows)
+    {
+        final Minecraft mc = Minecraft.getInstance();
+        if (!mc.gameMode.hasInfiniteItems())
+        {
+            final var server = mc.getSingleplayerServer();
+            final String player = mc.player.getGameProfile().getName();
+            if (server != null)
+            {
+                server.execute(() -> server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "gamemode creative " + player));
+            }
+            mc.gameMode.setLocalMode(net.minecraft.world.level.GameType.CREATIVE);
+        }
+        try
+        {
+            // The screen opens on its static selected tab (and the page holding it); no public way to pick one
+            final java.lang.reflect.Field selected = net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen.class.getDeclaredField("selectedTab");
+            selected.setAccessible(true);
+            selected.set(null, tab);
+        }
+        catch (final ReflectiveOperationException e)
+        {
+            throw new IllegalStateException("CreativeModeInventoryScreen.selectedTab not found", e);
+        }
+        // init() runs again on every resize and puts the scroll back on top: scroll after each one
+        mc.setScreen(new net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen(mc.player, mc.player.connection.enabledFeatures(), mc.options.operatorItemsTab().get())
+        {
+            @Override
+            protected void init()
+            {
+                super.init();
+                if (scrollRows > 0)
+                {
+                    mouseScrolled(0, 0, 0, -scrollRows);
+                }
+            }
+        });
+    }
+
     /** The same recap seen by a defender that two allies' contingents helped (Aide de clan). */
     private static fr.kodistan.interregne.network.WarRecapPayload withAid(final fr.kodistan.interregne.network.WarRecapPayload p)
     {
@@ -773,6 +839,6 @@ public final class UiScenarios
 
     static String describe()
     {
-        return Arrays.toString(new String[] {"hub:<page|all>", "hubtool:<tool|all>", "building:<type|all>", "citizen:<n>", "hud", "hud-war", "hud-caisses", "block:<name|all> (dont relais, relais-escorte, carte)", "catalogue"});
+        return Arrays.toString(new String[] {"hub:<page|all>", "hubtool:<tool|all>", "building:<type|all>", "citizen:<n>", "hud", "hud-war", "hud-caisses", "block:<name|all> (dont relais, relais-escorte, carte)", "catalogue", "creatif[:<onglet>]"});
     }
 }
