@@ -187,23 +187,8 @@ public final class ZonesLibres implements CiteStructure
                 }
             }
         }
-        // Serpentine, row by row, so that the kept ranks spread along every street: east-going rows, then west-going
-        final List<Integer> rows = houses.stream().map(k -> (int) (long) k).distinct().sorted().toList();
-        houses.sort(Comparator.<Long>comparingInt(k -> (int) (long) k)
-          .thenComparingInt(k -> rows.indexOf((int) (long) k) % 2 == 0 ? (int) (k >> 32) : -(int) (k >> 32)));
-        final int shift = (int) Math.floorMod(seed, 3L);
-        final Set<Long> kept = new HashSet<>();
-        for (int i = 0; i < houses.size(); i++)
-        {
-            if ((i + shift) % 3 == 0)
-            {
-                kept.add(houses.get(i));
-            }
-        }
-        if (kept.isEmpty() && !houses.isEmpty())
-        {
-            kept.add(houses.get(0));
-        }
+        houses.sort(Comparator.<Long>comparingInt(k -> (int) (long) k).thenComparingInt(k -> (int) (k >> 32)));
+        final Set<Long> kept = keep(site, houses, ox, oz, seed);
         // Every plot given back is a hut plot, cut ones too: left bare, they would fill with the edge wood's trees
         for (final long k : houses)
         {
@@ -213,6 +198,91 @@ public final class ZonesLibres implements CiteStructure
             }
         }
         return new Layout(ok, edge, ox, oz, plots, List.copyOf(houses), Set.copyOf(kept));
+    }
+
+    /**
+     * Which house plots keep their houses: one in three, rounded, at least one. Sorting the plots in a serpentine and taking
+     * every third one (2026-12-08) left the houses wherever the count fell, often on corner plots cut by the terrace's edge,
+     * and the street the players walk had one side all grass. Here the plots are picked one by one, in checkerboard: a plot
+     * never stands next to a kept one in its row, is two plots from every kept one when it can, else only touches them by a
+     * corner; then a street (row of plots) with no kept plot yet, the longest first, so every lane gets houses; then the
+     * plot closest to a road of the plan, the one seen from the street.
+     */
+    private static Set<Long> keep(final Site site, final List<Long> houses, final int ox, final int oz, final long seed)
+    {
+        final int want = houses.isEmpty() ? 0 : Math.max(1, Math.round(houses.size() / 3f));
+        final Map<Long, Double> front = new HashMap<>();
+        for (final long k : houses)
+        {
+            front.put(k, frontage(site, ox + (int) (k >> 32) * PX + LANE, oz + (int) k * PZ + LANE));
+        }
+        final Map<Integer, Integer> rowSize = new HashMap<>();
+        for (final long k : houses)
+        {
+            rowSize.merge((int) k, 1, Integer::sum);
+        }
+        final Set<Long> kept = new HashSet<>();
+        final Set<Integer> keptRows = new HashSet<>();
+        while (kept.size() < want)
+        {
+            Long best = null;
+            int bestSpread = -1;
+            int bestRow = 0;
+            double bestFront = 0;
+            long bestTie = 0;
+            for (final long k : houses)
+            {
+                final int cx = (int) (k >> 32);
+                final int cz = (int) k;
+                if (kept.contains(k) || kept.contains(key(cx - 1, cz)) || kept.contains(key(cx + 1, cz)))
+                {
+                    continue;
+                }
+                // 4: two plots away or more, 3: a corner touches, 2: a side touches
+                int spread = 4;
+                for (final long o : kept)
+                {
+                    final int dx = Math.abs((int) (o >> 32) - cx);
+                    final int dz = Math.abs((int) o - cz);
+                    spread = Math.min(spread, Math.max(dx, dz) >= 2 ? 4 : dx == 1 && dz == 1 ? 3 : 2);
+                }
+                final int row = keptRows.contains(cz) ? 0 : rowSize.get(cz);
+                final double f = front.get(k);
+                final long tie = Long.rotateLeft(k * 0x9E3779B97F4A7C15L ^ seed, 17);
+                if (best == null || spread > bestSpread
+                  || spread == bestSpread && (row > bestRow
+                  || row == bestRow && (f < bestFront || f == bestFront && tie < bestTie)))
+                {
+                    best = k;
+                    bestSpread = spread;
+                    bestRow = row;
+                    bestFront = f;
+                    bestTie = tie;
+                }
+            }
+            if (best == null)
+            {
+                break;
+            }
+            kept.add(best);
+            keptRows.add((int) (long) best);
+        }
+        return kept;
+    }
+
+    /** Distance from a plot to the nearest road of the plan, measured on a ring four blocks round it, past its lanes. */
+    private static double frontage(final Site site, final int x0, final int z0)
+    {
+        double best = Double.MAX_VALUE;
+        for (int i = -4; i <= CW + 4; i += 2)
+        {
+            best = Math.min(best, Math.min(site.roadDistance(x0 + i, z0 - 4), site.roadDistance(x0 + i, z0 + CD + 4)));
+        }
+        for (int i = -4; i <= CD + 4; i += 2)
+        {
+            best = Math.min(best, Math.min(site.roadDistance(x0 - 4, z0 + i), site.roadDistance(x0 + CW + 4, z0 + i)));
+        }
+        return Math.max(0, best);
     }
 
     @Override
