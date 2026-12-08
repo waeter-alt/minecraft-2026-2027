@@ -23,10 +23,20 @@
 #   regard sud), etal_* (les 8 étals de près), crieur.
 # - §7.3 auberge : aubergiste (l'aubergiste derrière son comptoir) ; l'écran de vente est en UiShot (img/cite-b2a/uishot/).
 # - §8.4 terrasses : rue_terrasse_ouest et _est (rue des terrasses à huttes, regard vers le rempart, pose 4 de la passation de
-#   la réduction), terrasses_haut_ouest ; carte du ciel citemap avant/après : img/cite-b2a/ciel_*.png.
+#   la réduction), terrasses_haut_ouest. Vue du ciel avant/après (critère 6) : tools/cite_map.sh (scénario citemap,
+#   1 pixel par bloc, même boîte pour les deux mondes) sur Cite_test_80 et Cite_b2a, rangée dans
+#   img/cite-b2a/ciel_Cite_test_80.png et ciel_Cite_b2a.png ; recadrage x3 des deux quartiers (plan x -225..-35 et
+#   35..225, z -175..100, nord en haut) côte à côte : img/cite-b2a/ciel_quartier_ouest_avant_apres.png et _est_.
+#   Lecture : les maisons gardées se groupent (ouest : moitié ouest de la terrasse Y86 ; est : terrasse Y86 vide côté
+#   rempart nord-est, terrasse Y82 vide au centre) ; la répartition est à faire juger par Duncan.
 # - §9.5 salle des portails : salle_portails (depuis l'escalier, regard vers l'estrade) et salle_portails_portier.
-# - §10.2 bancs : RouteShot ne fait que la vue du joueur, pas de troisième personne : la preuve reste le GameTest
-#   KitTests.sitOnBenchThenStandUp.
+# - §10.2 bancs : pas de capture d'un joueur assis, preuve = GameTest KitTests.sitOnBenchThenStandUp seulement.
+#   RouteShot ne peut pas la faire sans changer son code : le joueur y est spectateur, chaque pose le téléporte
+#   (teleportTo le fait descendre de toute monture), le siège (interregne:siege) est noSummon et seul le Poste
+#   commercial accepte un clic (clicks=). Une vue « à hauteur d'yeux assise » ne prouverait rien : assis, les yeux
+#   sont à banc + 0,5 - 0,6 + 1,62 = banc + 1,52, soit 0,1 bloc sous la vue debout. Il faut une clé RouteShot
+#   (par ex. sit=x,y,z : mode créatif, clic droit sur le banc par KitSeatBlock, caméra en troisième personne, pose sans
+#   téléportation) : hors de cette zone, remonté en question.
 # - §11.2 bornes et lampadaires : axe_sud_z100, diagonale_so, croissant_lampadaires, et toutes les poses en _nuit (minuit,
 #   sous le shader Complementary Unbound installé par syncEnv).
 # - §12.2 onglet créatif : pas de cible UiShot pour l'inventaire créatif vanilla ; la preuve reste KitTests.citeTabHoldsEveryCiteItem.
