@@ -707,6 +707,7 @@ public final class Tour
                 break;
             }
         }
+        lanternGrid(c, r, t, f, inner, p0 - 1);
         // The storeys above: a lantern under the ceiling, a barrel and a bench on the countryside side
         for (int i = 0; i < floors.length; i++)
         {
@@ -717,6 +718,7 @@ public final class Tour
             if (ceiling - floor >= 4)
             {
                 Brush.hangingLantern(c, lx, ceiling - 1, lz);
+                lanternGrid(c, r, t, f, inner, ceiling - 1);
             }
             final int bx = t.x() + (o.getStepX() - across.getStepX()) * 2;
             final int bz = t.z() + (o.getStepZ() - across.getStepZ()) * 2;
@@ -771,6 +773,38 @@ public final class Tour
                 else
                 {
                     c.set(x, y, z, AIR);
+                }
+            }
+        }
+        // A lantern under every fourth step, on the straight ones: the stair is lit all the way up, where the storeys' own
+        // lanterns hang too far from the newel. Nobody walks there: the step over it is the only way through that cell.
+        for (int y = from + 1; y <= top; y++)
+        {
+            final int step = Math.floorMod(y - from, VIS.length);
+            if (step % 4 == 0 && c.isAir(t.x() + VIS[step][0], y - 1, t.z() + VIS[step][1]))
+            {
+                Brush.hangingLantern(c, t.x() + VIS[step][0], y - 1, t.z() + VIS[step][1]);
+            }
+        }
+    }
+
+    /**
+     * Lanterns hung under a ceiling on a grid of 6 across the room, off the newel's ring and the wall walk: a corner tower's
+     * room is nearly 40 blocks across, far too wide for its one lantern, and a floor left at light 0 lets monsters appear.
+     */
+    private static void lanternGrid(final Canvas c, final Rempart r, final Round t, final int f, final int inner, final int y)
+    {
+        final int n = inner / 6 * 6;
+        for (int dx = -n; dx <= n; dx += 6)
+        {
+            for (int dz = -n; dz <= n; dz += 6)
+            {
+                final int x = t.x() + dx;
+                final int z = t.z() + dz;
+                if (Math.max(Math.abs(dx), Math.abs(dz)) > 1 && Math.hypot(dx, dz) <= inner - 0.6 && c.isAir(x, y, z) && !c.isAir(x, y + 1, z)
+                    && offLane(r, t, f, x, y, z))
+                {
+                    Brush.hangingLantern(c, x, y, z);
                 }
             }
         }
@@ -888,6 +922,13 @@ public final class Tour
                 }
                 c.set(x, deck + 1, z, wall ? Pierre.course() : Palettes.PLANCHER.get());
             }
+        }
+        // Four lamp posts inside, off the line from the door to the stair: the turret is where the spiral stair comes out
+        final int d = rt >= 8 ? 4 : 2;
+        for (final int[] p : new int[][] {{d, d}, {d, -d}, {-d, d}, {-d, -d}})
+        {
+            c.set(t.x() + p[0], deck + 2, t.z() + p[1], Blocks.STONE_BRICK_WALL.defaultBlockState());
+            c.set(t.x() + p[0], deck + 3, t.z() + p[1], Blocks.LANTERN.defaultBlockState());
         }
         Brush.door(c, t.x(), deck + 2, t.z() + rt, Direction.SOUTH, Palettes.PORTE_SOMBRE, false);
         c.set(t.x(), deck + 4, t.z() + rt, Palettes.VITRE.get());
