@@ -1,0 +1,74 @@
+{
+  "variants": {
+    "axis=x,portail=0": {
+      "model": "interregne:block/portail_arene"
+    },
+    "axis=x,portail=1": {
+      "model": "interregne:block/portail_arene"
+    },
+    "axis=x,portail=2": {
+      "model": "interregne:block/portail_arene"
+    },
+    "axis=x,portail=3": {
+      "model": "interregne:block/portail_arene"
+    },
+    "axis=x,portail=4": {
+      "model": "interregne:block/portail_arene"
+    },
+    "axis=x,portail=5": {
+      "model": "interregne:block/portail_arene"
+    },
+    "axis=x,portail=6": {
+      "model": "interregne:block/portail_arene"
+    },
+    "axis=x,portail=7": {
+      "model": "interregne:block/portail_donjon"
+    },
+    "axis=x,portail=8": {
+      "model": "interregne:block/portail_donjon"
+    },
+    "axis=x,portail=9": {
+      "model": "interregne:block/portail_donjon"
+    },
+    "axis=z,portail=0": {
+      "model": "interregne:block/portail_arene",
+      "y": 90
+    },
+    "axis=z,portail=1": {
+      "model": "interregne:block/portail_arene",
+      "y": 90
+    },
+    "axis=z,portail=2": {
+      "model": "interregne:block/portail_arene",
+      "y": 90
+    },
+    "axis=z,portail=3": {
+      "model": "interregne:block/portail_arene",
+      "y": 90
+    },
+    "axis=z,portail=4": {
+      "model": "interregne:block/portail_arene",
+      "y": 90
+    },
+    "axis=z,portail=5": {
+      "model": "interregne:block/portail_arene",
+      "y": 90
+    },
+    "axis=z,portail=6": {
+      "model": "interregne:block/portail_arene",
+      "y": 90
+    },
+    "axis=z,portail=7": {
+      "model": "interregne:block/portail_donjon",
+      "y": 90
+    },
+    "axis=z,portail=8": {
+      "model": "interregne:block/portail_donjon",
+      "y": 90
+    },
+    "axis=z,portail=9": {
+      "model": "interregne:block/portail_donjon",
+      "y": 90
+    }
+  }
+}

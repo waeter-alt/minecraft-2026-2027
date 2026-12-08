@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=y": {
+      "model": "interregne:block/colombage_brun"
+    },
+    "axis=z": {
+      "model": "interregne:block/colombage_brun",
+      "x": 90
+    },
+    "axis=x": {
+      "model": "interregne:block/colombage_brun",
+      "x": 90,
+      "y": 90
+    }
+  }
+}

@@ -218,3 +218,12 @@ Pour jouer ta colonie face à une colonie pilotée par le serveur, sans second c
 ## Musiques (`/musique`)
 
 Commande **client** : `/musique` dit quelle source décide de la musique (cité impériale, colonie, survie), la pool et la piste actives, la zone de la cité et la distance au bord, l'état de la musique de Minecraft. `/musique pistes` liste les pools (placeholders marqués), `/musique forcer cite|colonie|survie|auto` fait comme si on était dans une zone, pour entendre une pool sans y aller. La logique pure est couverte par JUnit (`music/`) ; la lecture réelle ne l'est pas : liste des quatre cas à vérifier en jeu dans `mod/docs/musiques.md`.
+
+## Église, portails et tableau des groupes
+
+Détail dans `cite-imperiale-eglise.md`. Pour tester :
+
+- `./gradlew test --tests "fr.kodistan.interregne.cite.eglise.*"` : logique (config des portails, files, tableau), blocs et fichiers, **marcheur** (tout l'intérieur se parcourt à pied) et images dans `build/cite-shots/cathedrale/` (`apercu-*` vues d'ensemble, `coupe-*` et `crypte-*` coupes pour voir dedans) ;
+- `./gradlew runGameTestServer` : `EgliseTests` (files d'attente, tableau, portée du portier) ;
+- UiShot : `screen=portails` (fenêtre du portier) et `screen=tableau` (tableau des groupes). Le changeur du casino est une boutique ordinaire : `screen=boutique:croupier`. Les GameTests des jeux du casino (`JeuxTests`) ont besoin du jar de Kirri's Casino dans `run/gametest/mods` : `./gradlew syncEnv` l'y met (ligne `gametest kirris-casino` de `env/mods.txt`).
+- Etat payable des interfaces à prix : chaque cible a une jumelle `-riche` (bourse factice de 500 000 Couronnes : boutons verts, prix en pièces) en plus de la cible à bourse vide : `boutique-achat-riche`, `boutique-<vendeur>-riche`, `services-<fenêtre>-riche`, `tir-libre-riche`. Une capture de boutique ou de service n'est « vérifiée » qu'avec les deux états.

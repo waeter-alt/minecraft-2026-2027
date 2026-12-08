@@ -1,0 +1,134 @@
+{
+  "meta": {
+    "format_version": "4.10",
+    "model_format": "java_block",
+    "box_uv": false
+  },
+  "name": "portail_surface",
+  "parent": "block/block",
+  "ambientocclusion": true,
+  "front_gui_light": false,
+  "visible_box": [
+    1,
+    1,
+    0
+  ],
+  "variable_placeholders": "",
+  "variable_placeholder_buttons": [],
+  "timeline_setups": [],
+  "unhandled_marker_colors": [],
+  "resolution": {
+    "width": 16,
+    "height": 16
+  },
+  "elements": [
+    {
+      "name": "cube_0",
+      "box_uv": false,
+      "rescale": false,
+      "locked": false,
+      "light_emission": 0,
+      "render_order": "default",
+      "allow_mirror_modeling": true,
+      "from": [
+        0,
+        0,
+        7
+      ],
+      "to": [
+        16,
+        16,
+        9
+      ],
+      "autouv": 0,
+      "color": 0,
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            7,
+            0,
+            9,
+            16
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            7,
+            0,
+            9,
+            16
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            0,
+            7,
+            16,
+            9
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            0,
+            7,
+            16,
+            9
+          ],
+          "texture": 0
+        }
+      },
+      "type": "cube",
+      "uuid": "bbfabd27-8433-5f45-bfff-f229ce13579e"
+    }
+  ],
+  "outliner": [
+    "bbfabd27-8433-5f45-bfff-f229ce13579e"
+  ],
+  "textures": [
+    {
+      "path": "",
+      "name": "eglise_portail_arene.png",
+      "folder": "block",
+      "namespace": "interregne",
+      "id": "0",
+      "particle": false,
+      "render_mode": "default",
+      "render_sides": "auto",
+      "frame_time": 1,
+      "frame_order_type": "loop",
+      "frame_order": "",
+      "frame_interpolate": false,
+      "visible": true,
+      "internal": true,
+      "saved": false,
+      "uuid": "4b88cff7-50ed-5302-8711-f21bd9ae31a9",
+      "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAACACAYAAAAClekiAAAEFElEQVR4nKVaTW5TQQweW3OESg/2oLIgh6iUA3CALLthRwWcokXdwYZlDsABKjhEN604AETkDkHziB9+37M9M6k3kMybzz/jsb/nlA6HwyE9Xu2Tkt3Xu/sEsv22f0iG8KeXz7/ghuH6/gIf3Lw5e2UCJEPr7uPqh2jVmgsIAtHNi2efLQ1osmVBeSZ7C5a5o3uX69UEmu7+u1ATC7SAcTpVzm/Pyj9sabCCJc9MwT4ePf3+8Po7bo7Mx/WMvpXP5SEMFgKJcIu7AmYdNVsbJl+PgdIgWgogeymqMzJKcypB1JpRg2WdXs8zH4Nged9TsUD7Z13lCJTEBQxSAfI2ade4prkmrO88glhBXGRiOoqAlED+O6rFsZuAhHfBe7iAlrzAgLPnG4KaSVXqwXC5XnnZaFmGcWLPAssNK9jkpXJrXcj6gfc/f70tfUIWowwVMPLKOgIICMaF0xOFo0Urvc1M3ARdSa64a8FGBcyqfdgfS0bqdRrrQcl91eJbr/LownC5XllpGok+HRazapq0Szq47PEB8dUDEhCSVD6lIk/HuO3gAyjcyweaARai2twCYNPBB/RaCTTpeqAXW4OZe/lA03UeAj6Az/LCVwDRYrnDtfuPae4y1VMI1sRUtx18APkEWccYbcYTo8PDuz+9RURbwelEkYBzTZMVON3icsRMIgpY7UyDwwf05pkL2xY+YNROtsyaAWkXH6/2yCc48tkjX1qytxlBsB5KBme9uYUPaEWFT5BO5RGg1L5j+WrJTl6sQO2rCffyAZTcywcQlFpbGwZRAk7lOndfZcUncgvNX7A1leYcaRLTIyXcywcQnCKiWavIC6rbwgea64HXnVC49kAXwDaIuPCB8n8dbCpzpELxT54fpMervXzZwgeQT3AvH3BjMDTyAQE2O1MLH9BSQAi7sxUwaTLWlc/e5plIPzDIF0eb8Tsd7CkPbhTFifxeBPn89qzkD6dGwQyVosI17bX5Qq6ZroGsK054jDU+gMrY0+jxAbSILJrXM9FhC7V1orMIYgsf0J+biObGOFbd3khPtk9hq2zxgcI8UqOwpUnXyEiqTFUkKnWM8wHcUJsvEF7nGh/AYGd8WLTpz9F8gXv5AFrKvXwA+QTNiOb1/YUcYevvDSSp7Gm1Ns9cSJ18AEE5PVG4xexovkC98wMd6CIU9UYN4hVbrm22RN8JRk3Whmi+wJa5nmYr4GTNDyI+gABsqlLvh7LJKnPVIA4qWHilZ+/Omw4+0OZC8vmAlsV7Y/Ru5HXqnBzxWpyWsaAcjHrQ0uJEuJcPLAB2lfmAPn93lrYLqnD0KjC+/m87+QBKRvOwrSEfWIyFbwym6mm0uBP38gEU7uUD+J2ZiT2/N0xjYdzc+ntDdQw0/nwQ/DnBXxCHLTEw+VeIAAAAAElFTkSuQmCC"
+    }
+  ]
+}

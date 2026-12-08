@@ -38,7 +38,7 @@ import java.util.stream.Stream;
  * <pre>
  * world=Routes_A                 (optional: opened from the title screen when no world is loaded)
  * shots=routeshot/shots.txt      (optional, relative to the game directory: one pose per line,
- *                                 "name x y z yaw pitch" — the camera's own position, Minecraft degrees;
+ *                                 "name x y z yaw pitch [time]" — time of day in ticks, 18000 for midnight, kept for the next poses — the camera's own position, Minecraft degrees;
  *                                 empty lines and lines starting with # are skipped)
  * posts=x,z;x,z;...             (optional: a Poste commercial set on the ground of each column first)
  * routes=ax,ay,az,bx,by,bz;...   (optional: routes laid at once through {@link RouteDev#build} next; the poses
@@ -64,7 +64,7 @@ public final class RouteShot
 {
     private static final int LOAD_TIMEOUT_TICKS = 20 * 180;
     private static final int STABLE_TICKS = 20;
-    private static final int SHOT_TIMEOUT_TICKS = 400;
+    private static final int SHOT_TIMEOUT_TICKS = 700;
     private static final int RENDER_DISTANCE = 16;
 
     private enum Phase
@@ -72,7 +72,8 @@ public final class RouteShot
         IDLE, LOADING, SETUP, ROUTES, MOVE, WAIT, DONE
     }
 
-    private record Pose(String name, double x, double y, double z, float yaw, float pitch)
+    /** time: time of day in ticks (6000 noon, 18000 midnight), or -1 to leave the clock where the previous pose put it. */
+    private record Pose(String name, double x, double y, double z, float yaw, float pitch, long time)
     {
     }
 
@@ -83,6 +84,8 @@ public final class RouteShot
     private static int width;
     private static int height;
     private static int settle;
+    /** Chunks; "distance" in the request, for wide views such as the imperial city (defaults to 16). */
+    private static int renderDistance;
     private static boolean quit;
     private static final List<Pose> poses = new ArrayList<>();
     private static final List<BlockPos[]> routes = new ArrayList<>();
@@ -102,6 +105,8 @@ public final class RouteShot
     private static CompletableFuture<?> pending;
     private static int stable;
     private static int lastSections;
+    /** Section count when the current run of "still" ticks began: the drift is measured from it, not tick to tick. */
+    private static int stableBase;
     private static int lastChunks;
     private static final List<String> report = new ArrayList<>();
     private static long started;
@@ -198,6 +203,7 @@ public final class RouteShot
         width = Integer.parseInt(size[0].trim());
         height = Integer.parseInt(size[1].trim());
         settle = Integer.parseInt(props.getProperty("settle", "60").trim());
+        renderDistance = Integer.parseInt(props.getProperty("distance", String.valueOf(RENDER_DISTANCE)).trim());
         quit = Boolean.parseBoolean(props.getProperty("quit", "true").trim());
 
         posts.clear();
@@ -318,7 +324,7 @@ public final class RouteShot
         // A window in the background would pause the game, and the integrated server with it
         mc.options.pauseOnLostFocus = false;
         mc.options.cloudStatus().set(CloudStatus.OFF);
-        mc.options.renderDistance().set(RENDER_DISTANCE);
+        mc.options.renderDistance().set(renderDistance);
 
         final UUID id = mc.player.getUUID();
         pending = server.submit(() -> {
@@ -391,13 +397,13 @@ public final class RouteShot
                 continue;
             }
             final String[] p = trimmed.split("\\s+");
-            if (p.length != 6)
+            if (p.length != 6 && p.length != 7)
             {
-                report.add("ERROR pose ignored, expected name x y z yaw pitch: " + trimmed);
+                report.add("ERROR pose ignored, expected name x y z yaw pitch [time]: " + trimmed);
                 continue;
             }
             poses.add(new Pose(p[0], Double.parseDouble(p[1]), Double.parseDouble(p[2]), Double.parseDouble(p[3]),
-              Float.parseFloat(p[4]), Float.parseFloat(p[5])));
+              Float.parseFloat(p[4]), Float.parseFloat(p[5]), p.length == 7 ? Long.parseLong(p[6]) : -1L));
         }
     }
 
@@ -468,6 +474,10 @@ public final class RouteShot
         final Pose pose = poses.get(index);
         final UUID id = mc.player.getUUID();
         server.execute(() -> {
+            if (pose.time() >= 0)
+            {
+                server.overworld().setDayTime(pose.time());
+            }
             final ServerPlayer player = server.getPlayerList().getPlayer(id);
             if (player != null)
             {
@@ -478,6 +488,7 @@ public final class RouteShot
         ticks = 0;
         stable = 0;
         lastSections = -1;
+        stableBase = -1;
         lastChunks = -1;
         phase = Phase.WAIT;
     }
@@ -504,8 +515,41 @@ public final class RouteShot
         }
         final int sections = mc.levelRenderer.countRenderedSections();
         final int chunks = mc.level.getChunkSource().getLoadedChunksCount();
-        if (sections == lastSections && chunks == lastChunks && sections > 0 && mc.levelRenderer.hasRenderedAllSections())
+        // Chunks of the view ring still missing on the client: the loaded count alone can hold still for a moment while a whole
+        // side of the ring has not arrived yet, which is how a half-empty sky view got photographed as "stable"
+        final int viewRadius = Math.max(2, mc.options.getEffectiveRenderDistance() - 1);
+        final int cx = mc.player.chunkPosition().x;
+        final int cz = mc.player.chunkPosition().z;
+        int missing = 0;
+        for (int dx = -viewRadius; dx <= viewRadius; dx++)
         {
+            for (int dz = -viewRadius; dz <= viewRadius; dz++)
+            {
+                if (mc.level.getChunkSource().getChunk(cx + dx, cz + dz, net.minecraft.world.level.chunk.status.ChunkStatus.FULL, false) == null)
+                {
+                    missing++;
+                }
+            }
+        }
+        // A busy city never reports "all sections rendered" (animals, particles, lanterns keep recompiling a few): the counts holding
+        // still is what matters, with a tolerance that follows the size of the view, and hasRenderedAllSections only decides when
+        // the pose has waited long enough for that to be unreliable
+        final int tolerance = Math.max(2, sections / 300);
+        // The drift is measured from the first still tick, not from the previous one: a tick-to-tick tolerance accepts a renderer
+        // that is still compiling a dozen sections every tick, which is how pictures with light-blue holes got photographed as "stable"
+        final boolean calm = missing == 0 && chunks == lastChunks && sections > 0 && Math.abs(sections - lastSections) <= tolerance;
+        if (calm && stable > 0 && Math.abs(sections - stableBase) > tolerance)
+        {
+            stable = 0;
+        }
+        if (calm && (mc.levelRenderer.hasRenderedAllSections() || ticks >= settle + 100))
+        {
+            if (stable == 0)
+            {
+                stableBase = sections;
+                // sections the visibility graph left behind get a fresh traversal
+                mc.levelRenderer.needsUpdate();
+            }
             stable++;
         }
         else
@@ -527,7 +571,7 @@ public final class RouteShot
             image.writeToFile(dir().resolve("out").resolve(name));
         }
         report.add(name + "  " + mc.getWindow().getWidth() + "x" + mc.getWindow().getHeight() + ", " + ticks + " ticks, " + sections + " sections"
-                     + (timedOut ? "  (TIMEOUT: chunks still arriving)" : ""));
+                     + (timedOut ? (missing > 0 ? "  (TIMEOUT: " + missing + " chunks missing on the client)" : "  (TIMEOUT: all chunks loaded, the renderer was still compiling sections)") : ""));
         index++;
         phase = Phase.MOVE;
     }
@@ -558,6 +602,8 @@ public final class RouteShot
                 }
             }).join();
         }
+        final long timeouts = report.stream().filter(l -> l.contains("TIMEOUT")).count();
+        report.add(timeouts == 0 ? "RESULT: every pose waited for its chunks" : "RESULT: " + timeouts + " pose(s) TIMED OUT, their pictures may show unloaded chunks");
         report.add("ran in " + (System.currentTimeMillis() - started) / 1000 + " s");
         try
         {

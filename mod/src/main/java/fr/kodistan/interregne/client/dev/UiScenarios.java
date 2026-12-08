@@ -8,7 +8,9 @@ import com.minecolonies.core.colony.buildings.workerbuildings.BuildingTownHall;
 import fr.kodistan.interregne.client.blocks.BankScreen;
 import fr.kodistan.interregne.client.blocks.CropChoiceScreen;
 import fr.kodistan.interregne.client.blocks.MarketScreen;
+import fr.kodistan.interregne.client.blocks.BoardScreen;
 import fr.kodistan.interregne.client.blocks.ThroneScreen;
+import fr.kodistan.interregne.network.OpenBoardPayload;
 import fr.kodistan.interregne.client.catalogue.CatalogueScreen;
 import fr.kodistan.interregne.client.hut.AppearanceScreen;
 import fr.kodistan.interregne.client.hut.CitizenScreen;
@@ -172,6 +174,59 @@ public final class UiScenarios
                     DevOverrides.war = true;
                 }));
                 case "block" -> blocks(targets, arg, colony);
+                case "boutique" -> {
+                    if (arg.isEmpty())
+                    {
+                        // A city vendor's shop with fake lines: one sold out, one too dear for the UiShot purse, a buy-back tab
+                        for (final String state : new String[] {"achat", "revente"})
+                        {
+                            targets.add(new Target("boutique-" + state, () -> fr.kodistan.interregne.client.cite.ShopScreen.openForUiShot(state.equals("revente"))));
+                        }
+                        // Same shop with a full purse: green buttons and the "Acheté" line, the state players actually see
+                        targets.add(new Target("boutique-achat-riche", () -> {
+                            DevOverrides.purse = 500_000L;
+                            fr.kodistan.interregne.client.cite.ShopScreen.openForUiShot(false);
+                        }));
+                    }
+                    else
+                    {
+                        // boutique:armurier -> the real catalogue, "Tout" then its second category, then its buy-back tab
+                        targets.add(new Target("boutique-" + arg, () -> fr.kodistan.interregne.client.cite.ShopScreen.openForUiShot(arg, -1, false)));
+                        targets.add(new Target("boutique-" + arg + "-riche", () -> {
+                            DevOverrides.purse = 500_000L;
+                            fr.kodistan.interregne.client.cite.ShopScreen.openForUiShot(arg, -1, false);
+                        }));
+                        targets.add(new Target("boutique-" + arg + "-categorie", () -> fr.kodistan.interregne.client.cite.ShopScreen.openForUiShot(arg, 1, false)));
+                        targets.add(new Target("boutique-" + arg + "-revente", () -> fr.kodistan.interregne.client.cite.ShopScreen.openForUiShot(arg, -1, true)));
+                    }
+                }
+                case "portails" -> targets.add(new Target("portails", () -> fr.kodistan.interregne.client.cite.PortalScreen.openForUiShot()));
+                case "tableau" -> targets.add(new Target("tableau", () -> fr.kodistan.interregne.client.cite.GroupBoardScreen.openForUiShot()));
+                case "services" -> {
+                    // The auction house (buy and sell tabs) with fake lines
+                    for (final String state : new String[] {"hdv-achat", "hdv-vente"})
+                    {
+                        targets.add(new Target("services-" + state, () -> fr.kodistan.interregne.client.cite.ServiceScreen.openForUiShot(state)));
+                        targets.add(new Target("services-" + state + "-riche", () -> {
+                            DevOverrides.purse = 500_000L;
+                            fr.kodistan.interregne.client.cite.ServiceScreen.openForUiShot(state);
+                        }));
+                    }
+                }
+                case "tir" -> {
+                    // The master archer's window: free, range busy, a refusal, a game just started
+                    for (final String state : new String[] {"libre", "occupe", "refus", "lance"})
+                    {
+                        targets.add(new Target("tir-" + state, () -> fr.kodistan.interregne.client.cite.ArcheryScreen.openForUiShot(state)));
+                        if (state.equals("libre"))
+                        {
+                            targets.add(new Target("tir-libre-riche", () -> {
+                                DevOverrides.purse = 500_000L;
+                                fr.kodistan.interregne.client.cite.ArcheryScreen.openForUiShot(state);
+                            }));
+                        }
+                    }
+                }
                 case "catalogue" -> catalogue(targets, arg);
                 case "style" -> targets.add(new Target("style", 60, () -> {
                     final BlockPos pos = Minecraft.getInstance().player.blockPosition();
@@ -593,6 +648,13 @@ public final class UiScenarios
           series(crates, 6, 2), series(crates, 4, -1), 12_500)));
         blocks.put("throne-member", () -> ThroneScreen.open(new OpenThronePayload(NOWHERE, false, 1, true, 754, true, "Val-de-Loire",
           series(crates, 6, 2), new int[crates], 12_500)));
+        final var boardColonies = List.of(new OpenBoardPayload.ColonyRow("Val-de-Loire", "Aurélien", 24, 31, 480, 8_200, 10_000),
+          new OpenBoardPayload.ColonyRow("Marches de l'Ouest et de la Grande Forêt Sombre", "Maëlle", 17, 22, 310, 1_450, 10_000),
+          new OpenBoardPayload.ColonyRow("Ville Neuve", "Ariuk", 9, 12, 95, 0, 2_500));
+        blocks.put("board", () -> BoardScreen.open(new OpenBoardPayload(NOWHERE, true, 12_500, 3, boardColonies,
+          List.of(new OpenBoardPayload.CarrierRow("Aurélien", "Val-de-Loire", 3_250), new OpenBoardPayload.CarrierRow("Maëlle", "Marches de l'Ouest et de la Grande Forêt Sombre", 120),
+            new OpenBoardPayload.CarrierRow("Visiteur", "", 0)))));
+        blocks.put("board-member", () -> BoardScreen.open(new OpenBoardPayload(NOWHERE, false, 12_500, 3, boardColonies, List.of())));
         final var partners = List.of(new RelaisStatePayload.Partner(2, "Ville Neuve", true), new RelaisStatePayload.Partner(3, "Marches de l'Ouest", true),
           new RelaisStatePayload.Partner(4, "Val-de-Loire", false));
         final var tiers = List.of(new RelaisStatePayload.Tier(150, 2, 1), new RelaisStatePayload.Tier(400, 3, 1), new RelaisStatePayload.Tier(900, 4, 2),

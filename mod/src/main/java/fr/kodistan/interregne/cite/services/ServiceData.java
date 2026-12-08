@@ -1,0 +1,197 @@
+package fr.kodistan.interregne.cite.services;
+
+import com.google.gson.Gson;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import fr.kodistan.interregne.InterregneMod;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
+import net.minecraft.tags.TagKey;
+import net.minecraft.util.profiling.ProfilerFiller;
+import net.minecraft.world.item.Item;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.AddReloadListenerEvent;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
+
+/**
+ * The numbers of the city's special services, read from data/interregne/cite_services/ at start and on /reload:
+ * {@code rachat.json} (what the auction house pays) and {@code stock_initial.json} (the lots on the auction house's shelves
+ * when a world first opens, see {@link ResaleStock}). A line that cannot be read is dropped with a warning kept in
+ * {@link #warnings()}; the rest still loads, and a missing file leaves the built-in defaults.
+ */
+@EventBusSubscriber(modid = InterregneMod.MODID)
+public final class ServiceData extends SimpleJsonResourceReloadListener
+{
+    public static final String FOLDER = "cite_services";
+
+    /**
+     * What the Empire pays per item. {@code base} is for an item neither listed nor tagged; a damageable one is worth
+     * its durability times {@code perDurability} instead, so modded gear gets a price without being listed.
+     */
+    public record Buyback(long base, double margin, double perDurability, long perEnchantLevel, Map<Item, Long> prices, Map<TagKey<Item>, Long> tags, Set<Item> refused)
+    {
+        static final Buyback DEFAULT = new Buyback(1, 1.6, 0.03, 12, Map.of(), Map.of(), Set.of());
+    }
+
+    /**
+     * One lot of the auction house's first shelves: {@code count} units of a plain {@code item}.
+     */
+    public record StockLine(Item item, int count)
+    {
+    }
+
+    private static volatile Buyback buyback = Buyback.DEFAULT;
+    private static volatile List<StockLine> initialStock = List.of();
+    private static final List<String> WARNINGS = new CopyOnWriteArrayList<>();
+
+    private ServiceData()
+    {
+        super(new Gson(), FOLDER);
+    }
+
+    @SubscribeEvent
+    public static void onAddReloadListeners(final AddReloadListenerEvent event)
+    {
+        event.addListener(new ServiceData());
+    }
+
+    public static Buyback buyback()
+    {
+        return buyback;
+    }
+
+    public static List<StockLine> initialStock()
+    {
+        return initialStock;
+    }
+
+    public static List<String> warnings()
+    {
+        return List.copyOf(WARNINGS);
+    }
+
+    @Override
+    protected void apply(final Map<ResourceLocation, JsonElement> files, final ResourceManager manager, final ProfilerFiller profiler)
+    {
+        WARNINGS.clear();
+        buyback = Buyback.DEFAULT;
+        initialStock = List.of();
+        files.forEach((id, json) -> {
+            try
+            {
+                switch (id.getPath())
+                {
+                    case "rachat" -> buyback = parseBuyback(json.getAsJsonObject());
+                    case "stock_initial" -> initialStock = parseStock(json.getAsJsonObject());
+                    default -> warn("fichier " + id + " inconnu");
+                }
+            }
+            catch (final RuntimeException e)
+            {
+                warn("fichier " + id + " illisible : " + e.getMessage());
+            }
+        });
+        InterregneMod.LOGGER.info("Cité : services chargés ({} prix de rachat, {} lots de départ)", buyback.prices().size(), initialStock.size());
+    }
+
+    private static void warn(final String text)
+    {
+        WARNINGS.add(text);
+        InterregneMod.LOGGER.warn("Cité : services : {}", text);
+    }
+
+    private static Buyback parseBuyback(final JsonObject json)
+    {
+        final Buyback d = Buyback.DEFAULT;
+        final Map<Item, Long> prices = new HashMap<>();
+        final Map<TagKey<Item>, Long> tags = new HashMap<>();
+        final Set<Item> refused = new HashSet<>();
+        if (json.has("prix"))
+        {
+            json.getAsJsonObject("prix").entrySet().forEach(e -> {
+                final Item item = item(e.getKey());
+                if (item != null)
+                {
+                    prices.put(item, e.getValue().getAsLong());
+                }
+            });
+        }
+        if (json.has("tags"))
+        {
+            json.getAsJsonObject("tags").entrySet().forEach(e -> {
+                final ResourceLocation tag = ResourceLocation.tryParse(e.getKey());
+                if (tag == null)
+                {
+                    warn("étiquette " + e.getKey() + " illisible");
+                    return;
+                }
+                tags.put(TagKey.create(Registries.ITEM, tag), e.getValue().getAsLong());
+            });
+        }
+        if (json.has("refuses"))
+        {
+            json.getAsJsonArray("refuses").forEach(e -> {
+                final Item item = item(e.getAsString());
+                if (item != null)
+                {
+                    refused.add(item);
+                }
+            });
+        }
+        return new Buyback(json.has("defaut") ? json.get("defaut").getAsLong() : d.base(),
+          json.has("marge_revente") ? json.get("marge_revente").getAsDouble() : d.margin(),
+          json.has("par_durabilite") ? json.get("par_durabilite").getAsDouble() : d.perDurability(),
+          json.has("par_niveau_enchantement") ? json.get("par_niveau_enchantement").getAsLong() : d.perEnchantLevel(),
+          Map.copyOf(prices), Map.copyOf(tags), Set.copyOf(refused));
+    }
+
+    private static List<StockLine> parseStock(final JsonObject json)
+    {
+        final List<StockLine> list = new ArrayList<>();
+        json.getAsJsonArray("lots").forEach(element -> {
+            try
+            {
+                final JsonObject line = element.getAsJsonObject();
+                final Item item = item(line.get("objet").getAsString());
+                final int count = line.get("quantite").getAsInt();
+                if (item == null)
+                {
+                    return;
+                }
+                if (count <= 0)
+                {
+                    warn("lot de départ sans quantité " + element);
+                    return;
+                }
+                list.add(new StockLine(item, count));
+            }
+            catch (final RuntimeException e)
+            {
+                warn("lot de départ illisible " + element + " : " + e.getMessage());
+            }
+        });
+        return List.copyOf(list);
+    }
+
+    private static Item item(final String id)
+    {
+        final ResourceLocation location = ResourceLocation.tryParse(id);
+        final Item item = location == null ? null : BuiltInRegistries.ITEM.getOptional(location).orElse(null);
+        if (item == null)
+        {
+            warn("objet inconnu " + id);
+        }
+        return item;
+    }
+}

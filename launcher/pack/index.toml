@@ -57,6 +57,14 @@ file = "config/fml.toml"
 hash = "514ca389c59f890c74e1a83f82f74a250f106f1a7bab77045a158366badd473a"
 
 [[files]]
+file = "interregne/musiques/assets/interregne/sounds.json"
+hash = "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"
+
+[[files]]
+file = "interregne/musiques/pack.mcmeta"
+hash = "1ee788206e5fd2d5f117407bcf6163484dc1cb840e232d4415be63621c9f4cd8"
+
+[[files]]
 file = "mods/accessories.pw.toml"
 hash = "2bca646a0bf5b465b350a9b9573571b561f597e09fdb267c47063547f4ef3aef"
 metafile = true
@@ -199,6 +207,11 @@ metafile = true
 [[files]]
 file = "mods/jewelry.pw.toml"
 hash = "f54c60bae5a1dc97d6d471f75199b8e379c0d9e604d8680584a48d8b5470cfcc"
+metafile = true
+
+[[files]]
+file = "mods/kirris-casino.pw.toml"
+hash = "bb2b1066998d6556c712c81182b78281373feb93fbaf614f83026965d4da4a91"
 metafile = true
 
 [[files]]

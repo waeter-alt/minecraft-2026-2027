@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "interregne:block/pot_geant"
+    },
+    "facing=east": {
+      "model": "interregne:block/pot_geant",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "interregne:block/pot_geant",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "interregne:block/pot_geant",
+      "y": 270
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "interregne:block/tonneau_couche"
+    },
+    "facing=east": {
+      "model": "interregne:block/tonneau_couche",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "interregne:block/tonneau_couche",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "interregne:block/tonneau_couche",
+      "y": 270
+    }
+  }
+}
