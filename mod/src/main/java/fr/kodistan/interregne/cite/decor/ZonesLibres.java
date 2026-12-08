@@ -167,15 +167,24 @@ public final class ZonesLibres implements CiteStructure
             }
         }
 
-        // One house plot in three keeps its houses. The plots cut by the terrace's edge count too: they carry most of the
-        // houses of these narrow terraces (7 whole house plots out of the six terraces on 2026-12-08), so sorting only the
-        // whole ones would keep one house in five
+        // One house plot in three keeps its houses. Only the plots where a house really fits are sorted: the cut ones carry
+        // most of the houses of these narrow terraces (7 whole house plots out of the six terraces on 2026-12-08), but a cut
+        // plot with no room for a house, once "kept", left a whole street without a roof (terrace y78). Those stay bare
         final List<Long> houses = new ArrayList<>();
         for (final Map.Entry<Long, Integer> plot : plots.entrySet())
         {
             if (plot.getValue() == HOUSES)
             {
-                houses.add(plot.getKey());
+                final int cx = (int) (plot.getKey() >> 32);
+                final int cz = (int) (long) plot.getKey();
+                if (housable(ok, edge, ox + cx * PX + LANE, oz + cz * PZ + LANE))
+                {
+                    houses.add(plot.getKey());
+                }
+                else
+                {
+                    plot.setValue(BARE);
+                }
             }
         }
         // Serpentine, row by row, so that the kept ranks spread along every street: east-going rows, then west-going
@@ -313,7 +322,7 @@ public final class ZonesLibres implements CiteStructure
             return BARE;
         }
         // Most plots are for a pair of town houses (the district must read as a town, not a lawn); the rest keep a pretty use.
-        // A plot cut by the terrace's edge is a house plot too, made bare by layout()
+        // A plot cut by the terrace's edge is a house plot too: layout() makes it bare when no house fits on it
         if (!whole(edge, cx, cz, ox, oz) || n < 0.76)
         {
             return HOUSES;
@@ -476,6 +485,26 @@ public final class ZonesLibres implements CiteStructure
             }
         }
         return built > 0;
+    }
+
+    /**
+     * Whether houses() finds a lot for at least one house on the plot: its smallest lot, at every place its search tries.
+     * The plots kept for houses are taken among these, so a kept plot always shows a roof.
+     */
+    static boolean housable(final boolean[][] ok, final int[][] edge, final int x0, final int z0)
+    {
+        for (int back = 0; back <= 4; back++)
+        {
+            final int lz = z0 + CD - MaisonColombages.MIN_D - back;
+            for (int lx = x0; lx + MaisonColombages.MIN_W <= x0 + CW; lx++)
+            {
+                if (lz >= z0 && lotFree(ok, edge, lx, lz, MaisonColombages.MIN_W, MaisonColombages.MIN_D))
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private static boolean lotFree(final boolean[][] ok, final int[][] edge, final int x0, final int z0, final int w, final int d)

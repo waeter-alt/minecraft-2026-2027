@@ -112,6 +112,41 @@ class QuartiersResidentielsTest
         }
     }
 
+    /**
+     * Counting the kept plots is not enough: a kept plot where no house fits used to fall back to bare ground, and terrace
+     * y78 kept 2 plots of 6 without a single roof. Each kept plot must show a roof, so each terrace with house plots does.
+     */
+    @Test
+    void everyKeptPlotShowsARoof()
+    {
+        for (final Job job : terraces())
+        {
+            final Site site = job.site(PLAN, TERRAIN, new MemoryCanvas());
+            final ZonesLibres.Layout l = ZonesLibres.layout(site);
+            final MemoryCanvas canvas = job.build(PLAN, TERRAIN);
+            final Set<Long> roofs = new HashSet<>();
+            canvas.roofBlocks().forEach(p -> roofs.add(((long) BlockPos.getX(p) << 32) | (BlockPos.getZ(p) & 0xFFFFFFFFL)));
+            for (final long k : l.kept())
+            {
+                final int x0 = l.x0(k);
+                final int z0 = l.z0(k);
+                boolean roofed = false;
+                for (int x = x0; x < x0 + 27 && !roofed; x++)
+                {
+                    for (int z = z0; z < z0 + 19 && !roofed; z++)
+                    {
+                        roofed = roofs.contains(((long) site.planX(x, z) << 32) | (site.planZ(x, z) & 0xFFFFFFFFL));
+                    }
+                }
+                assertTrue(roofed, job.name() + ": kept house plot " + (k >> 32) + "," + (int) k + " shows no roof");
+            }
+            if (!l.houses().isEmpty())
+            {
+                assertTrue(!roofs.isEmpty(), job.name() + " keeps " + l.kept().size() + " house plots but has no roof");
+            }
+        }
+    }
+
     @Test
     void housesStillFillTheResidentialQuarters()
     {
