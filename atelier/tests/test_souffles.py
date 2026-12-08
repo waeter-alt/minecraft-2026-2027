@@ -668,6 +668,23 @@ class TestAspect(unittest.TestCase):
         sombres = verif.sombres(BLOCS, cases_vues)
         self.assertFalse(sombres, sombres[:8])
 
+    def test_le_parvis_sous_la_couronne_est_eclaire_comme_en_plein_jour(self):
+        """Luca (8/12) : « la zone d'apparition est sacrément assombrie ». La Couronne, posée au-dessus, cache le ciel à tout le Parvis."""
+        import souffles_pied
+        sol = souffles_pied.SOL
+        x0, x1, z0, z1 = souffles_pied.PARVIS
+        parvis = [(x, z) for x in range(x0, x1 + 1) for z in range(z0, z1 + 1) if souffles_pied._dans_le_parvis(x, z)]
+        sans_ciel = [(x, z) for x, z in parvis if any((x, y, z) in BLOCS and nom((x, y, z)) not in ("minecraft:air", "minecraft:light")
+                                                     for y in range(sol + 3, 160))]
+        self.assertEqual(len(sans_ciel), len(parvis))                                       # d'où la lumière à poser
+        pieds = [(x, sol + 1, z) for x, z in parvis if (x, sol, z) in BLOCS
+                 and not any(m in nom((x, sol + 1, z)) for m in ("colonne", "log", "quartz_pillar", "slab", "garde_corps"))]
+        self.assertGreater(len(pieds), 300)
+        sombres = verif.sombres(BLOCS, pieds, minimum=12)
+        self.assertFalse(sombres, f"{len(sombres)} cases sous 12 : {sombres[:8]}")
+        visibles = {nom((x, y, z)) for x, z in parvis for y in (sol + 1, sol + 2) if "light" in nom((x, y, z))}
+        self.assertLessEqual(visibles, {"minecraft:light"})                               # aucune lanterne : rien de visible ne change
+
     def test_le_dessous_des_balcons_n_est_pas_de_la_terre(self):
         for n, p in INFOS["plateformes"].items():
             x0, x1, z0, z1 = p["boite"]
