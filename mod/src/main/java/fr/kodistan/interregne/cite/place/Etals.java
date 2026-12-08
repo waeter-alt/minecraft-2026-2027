@@ -8,7 +8,7 @@ import java.util.Map;
 
 /**
  * What each stall around the fountain sells and shows: its vendor (a catalogue data/interregne/cite_shops/&lt;vendeur&gt;.json),
- * its awning and the two crates of goods on its floor, keyed by the lot id of plan-circulation.json
+ * its awning and the two crates of goods on its counter, keyed by the lot id of plan-circulation.json
  * (batiments › etals_de_la_fontaine › lots). Red, green and blue awnings alternate in the order of the ring.
  */
 public final class Etals

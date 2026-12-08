@@ -13,9 +13,12 @@ import fr.kodistan.interregne.cite.decor.Lampadaires;
 import fr.kodistan.interregne.cite.decor.Mats;
 import fr.kodistan.interregne.cite.decor.Trees;
 import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.BarrelBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LanternBlock;
+import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.SlabType;
 
 import java.util.Set;
 
@@ -25,7 +28,8 @@ import java.util.Set;
  * lamps, the animals, and the peddler with his barrel and crate; none of it inside the fountain's square (radius
  * {@link #FOUNTAIN_CLEAR}), whose four ways must stay open. Then the stalls around the fountain, one per lot of
  * "etals_de_la_fontaine": five blocks by five on a wooden floor, turned toward the fountain, with a striped awning, a
- * counter of the kit, two crates of the vendor's goods and the vendor behind the counter (table {@link Etals#METIERS}).
+ * counter whose middle shows the two crates of the vendor's goods on either side of his barrel, and the vendor behind it
+ * (table {@link Etals#METIERS}).
  * The crowd (the town crier, two guards, shoppers) stands at the edge of the four ways. Drawn in plan coordinates.
  */
 public final class Marche implements CiteStructure
@@ -40,6 +44,8 @@ public final class Marche implements CiteStructure
     static final int[] CRIER = {4, 16};
     private static final double UNIT = 8;
     private static final double FIRST = 1.5;
+    /** The bare board of a stall's counter, at the height of a table. */
+    private static final BlockState COUNTER = Blocks.SPRUCE_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.TOP);
 
     @Override
     public boolean needsDoor()
@@ -219,7 +225,7 @@ public final class Marche implements CiteStructure
                 c.set(x, g + 4, z, iv >= 1 ? metier.auvent().facing(in) : Palettes.PLANCHER.get());
                 if (iv == 3)
                 {
-                    c.set(x, g + 1, z, Mats.ETAL.facing(in));
+                    c.set(x, g + 1, z, COUNTER);
                 }
             }
         }
@@ -238,18 +244,36 @@ public final class Marche implements CiteStructure
         // A lantern hanging from the back beam
         int[] p = cell(cx, cz, ux, uz, half, 2, 0);
         c.set(p[0], site.ground(p[0], p[1]) + 3, p[1], Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true));
-        // The two crates of the goods, a barrel on its side
-        p = cell(cx, cz, ux, uz, half, 1, 1);
-        c.set(p[0], site.ground(p[0], p[1]) + 1, p[1], metier.caisseA().get());
-        p = cell(cx, cz, ux, uz, half, 3, 1);
-        c.set(p[0], site.ground(p[0], p[1]) + 1, p[1], metier.caisseB().get());
+        // The goods on the counter, in front of the customer: the two crates of the trade on either side of the vendor's
+        // barrel. Not the kit's etal_marche: that counter is heaped with apples and made every stall look like the fruiterer's
+        // On a stall turned at an angle two cells of the grid can fall on the same block: a crate then moves one cell out
+        final int[] till = cell(cx, cz, ux, uz, half, 2, 3);
+        c.set(till[0], site.ground(till[0], till[1]) + 1, till[1], Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING, Direction.UP));
+        final int[] left = freeCell(cx, cz, ux, uz, half, till, null, 1, 0);
+        c.set(left[0], site.ground(left[0], left[1]) + 1, left[1], metier.caisseA().get());
+        final int[] right = freeCell(cx, cz, ux, uz, half, till, left, 3, 4);
+        c.set(right[0], site.ground(right[0], right[1]) + 1, right[1], metier.caisseB().get());
+        // Barrels on their side at the back corners, the stall's stock
         p = cell(cx, cz, ux, uz, half, 0, 2);
         c.set(p[0], site.ground(p[0], p[1]) + 1, p[1], Mats.TONNEAU.facing(in.getClockWise()));
+        p = cell(cx, cz, ux, uz, half, 4, 2);
+        c.set(p[0], site.ground(p[0], p[1]) + 1, p[1], Mats.TONNEAU.facing(in.getCounterClockWise()));
         // The vendor behind the counter, in the middle of the stall, nothing over his head but the awning
         p = cell(cx, cz, ux, uz, half, 2, 2);
         final int g = site.ground(p[0], p[1]);
         c.clear(p[0], g + 1, p[1], p[0], g + 3, p[1]);
         site.vendor(p[0], g + 1, p[1], in, metier.vendeur());
+    }
+
+    /**
+     * The block of counter cell (first, 3), or of (second, 3) when the first falls on a block already taken.
+     */
+    private static int[] freeCell(final double cx, final double cz, final double ux, final double uz, final double half, final int[] taken,
+      final int[] other, final int first, final int second)
+    {
+        final int[] p = cell(cx, cz, ux, uz, half, first, 3);
+        final boolean clash = java.util.Arrays.equals(p, taken) || java.util.Arrays.equals(p, other);
+        return clash ? cell(cx, cz, ux, uz, half, second, 3) : p;
     }
 
     /**
