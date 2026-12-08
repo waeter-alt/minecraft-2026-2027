@@ -95,6 +95,7 @@ public final class Seuils implements CiteStructure
                 final int nz = cell[1] + d.getStepZ();
                 if (band.contains(key(nx, nz)) && grid.level(nx, nz) == h - 1)
                 {
+                    footing(c, terrain, seed, cell[0], h, cell[1]);
                     c.set(cell[0], h, cell[1], Blocks.STONE_BRICK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, d.getOpposite()));
                     break;
                 }
@@ -150,6 +151,7 @@ public final class Seuils implements CiteStructure
             final int top = e.getIntValue();
             final int from = surface(grid, terrain, x, z);
             final boolean paved = grid.paved(x, z);
+            footing(c, terrain, seed, x, from + 1, z);
             for (int y = from + 1; y < top; y++)
             {
                 c.set(x, y, z, paved ? Palettes.PIERRE.get() : Blocks.DIRT.defaultBlockState());
@@ -185,11 +187,24 @@ public final class Seuils implements CiteStructure
             final int z = BlockPos.getZ(e.getLongKey());
             final int top = e.getIntValue();
             final int from = surface(grid, terrain, x, z);
+            footing(c, terrain, seed, x, from, z);
             for (int y = from; y <= top; y++)
             {
                 c.set(x, y, z, y == from ? Palettes.PIERRE_USEE.get() : y == top ? Palettes.PIERRE_CHAINE.get() : Palettes.PIERRE.get());
             }
             c.set(x, top + 1, z, Blocks.STONE_BRICK_WALL.defaultBlockState());
+        }
+    }
+
+    /**
+     * The fill under a block of the threshold, from the terrain up to just below {@code below}: the same stone as the
+     * raised street's ({@link Rues}), so a step on a street that Rues lifted stands on this structure's own blocks too.
+     */
+    private static void footing(final Canvas c, final CiteTerrain terrain, final long seed, final int x, final int below, final int z)
+    {
+        for (int y = terrain.ground(x, z) + 1; y < below; y++)
+        {
+            c.set(x, y, z, Brush.noise(seed, x, y, z) < 0.2 ? Palettes.PIERRE_USEE.get() : Palettes.PIERRE.get());
         }
     }
 

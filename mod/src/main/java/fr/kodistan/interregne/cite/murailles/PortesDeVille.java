@@ -279,7 +279,7 @@ public final class PortesDeVille extends Murailles.Pass
     /** The height of the roof's surface over (s, d), or Integer.MIN_VALUE off it: two slopes falling from a ridge along the wall. */
     static int roofTop(final CityGate g, final double s, final double d, final int base)
     {
-        final double over = 1;
+        final double over = eaves(g);
         if (s < g.s0() - over || s > g.s1() + over || d < g.d0() - over || d >= g.d1() + over)
         {
             return Integer.MIN_VALUE;
@@ -289,10 +289,22 @@ public final class PortesDeVille extends Murailles.Pass
         return base + (int) Math.floor(half - Math.abs(d - mid) - 0.5);
     }
 
+    /**
+     * The eaves' reach past the walls: one block on a straight wall, none on a diagonal one. On a diagonal the rows of the
+     * slope are rasterised steps that touch each other by their corners only: an eave there hung in the air, and so did
+     * every stair not filled down to its lower neighbour (CiteStructuresTest, nothing floats).
+     */
+    private static double eaves(final CityGate g)
+    {
+        final Cote w = g.cote();
+        return Math.abs(w.nx) < 1e-6 || Math.abs(w.nz) < 1e-6 ? 1 : 0;
+    }
+
     private static void roof(final Canvas c, final CityGate g, final int x0, final int z0, final int x1, final int z1, final int base)
     {
         final Cote w = g.cote();
         final double mid = (g.d0() + g.d1()) / 2;
+        final boolean diagonal = eaves(g) == 0;
         for (int x = x0; x <= x1; x++)
         {
             for (int z = z0; z <= z1; z++)
@@ -324,7 +336,7 @@ public final class PortesDeVille extends Murailles.Pass
                         {
                             c.set(x, y, z, Palettes.PIERRE.get());
                         }
-                        else if (y > lowest || onWalls || (Math.abs(d - mid) < 0.5 && y == t - 1))
+                        else if (y > lowest || (diagonal && y == lowest) || onWalls || (Math.abs(d - mid) < 0.5 && y == t - 1))
                         {
                             c.set(x, y, z, ROOF.full().get());
                             c.roofFill(x, y, z);

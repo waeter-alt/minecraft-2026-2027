@@ -176,11 +176,17 @@ class CiteDoorsTest
         return walk.found() ? null : d.id() + " : parcelle nue, bord en " + cell[0] + " " + cell[1] + ", « " + d.door().looksAt() + " » hors d'atteinte";
     }
 
-    /** A stall: its counter within two blocks of the declared point, and the square it looks at within reach. */
+    /**
+     * A stall: its counter within two blocks of the declared point, and the square it looks at within reach. The counter
+     * blocks near the declared point (the middle of the front) are tried nearest first, and the first one with room to stand
+     * in front is walked from: on a turned stall, an end of the counter row sits behind a corner post, which says nothing
+     * about whether the stall can be served.
+     */
     private String stall(final Declared d)
     {
         final double px = d.door().x();
         final double pz = d.door().z();
+        final List<int[]> counters = new ArrayList<>();
         for (int x = (int) Math.floor(px) - 2; x <= (int) Math.floor(px) + 2; x++)
         {
             for (int z = (int) Math.floor(pz) - 2; z <= (int) Math.floor(pz) + 2; z++)
@@ -193,26 +199,35 @@ class CiteDoorsTest
                 for (int y = g - 3; y <= g + 4; y++)
                 {
                     final BlockState s = scene.drawnState(x, y, z);
-                    if (s == null || !isCounter(s))
+                    if (s != null && isCounter(s))
                     {
-                        continue;
+                        counters.add(new int[] {x, y, z});
+                        break;
                     }
-                    // In front of the counter, away from the stall's centre
-                    final double[] centre = d.plot().shape().v();
-                    final double dx = px - centre[0];
-                    final double dz = pz - centre[1];
-                    final Direction out = Math.abs(dx) >= Math.abs(dz) ? (dx > 0 ? Direction.EAST : Direction.WEST) : (dz > 0 ? Direction.SOUTH : Direction.NORTH);
-                    final SceneWalker.Cell start = walker.stand(x + out.getStepX(), z + out.getStepZ(), y, 2);
-                    if (start == null)
-                    {
-                        return d.id() + " : comptoir en " + x + " " + y + " " + z + ", rien où poser le pied devant";
-                    }
-                    final SceneWalker.Walk walk = walker.walk(start, (wx, wy, wz) -> looksAt(d.door().looksAt(), wx, wz), MAX_STEPS, MAX_CELLS);
-                    return walk.found() ? null : d.id() + " : comptoir en " + x + " " + y + " " + z + ", « " + d.door().looksAt() + " » hors d'atteinte";
                 }
             }
         }
-        return d.id() + " : pas de comptoir à 2 blocs de " + px + " " + pz;
+        if (counters.isEmpty())
+        {
+            return d.id() + " : pas de comptoir à 2 blocs de " + px + " " + pz;
+        }
+        counters.sort(java.util.Comparator.comparingDouble(k -> Math.hypot(k[0] + 0.5 - px, k[2] + 0.5 - pz)));
+        // In front of the counter, away from the stall's centre
+        final double[] centre = d.plot().shape().v();
+        final double dx = px - centre[0];
+        final double dz = pz - centre[1];
+        final Direction out = Math.abs(dx) >= Math.abs(dz) ? (dx > 0 ? Direction.EAST : Direction.WEST) : (dz > 0 ? Direction.SOUTH : Direction.NORTH);
+        for (final int[] k : counters)
+        {
+            final SceneWalker.Cell start = walker.stand(k[0] + out.getStepX(), k[2] + out.getStepZ(), k[1], 2);
+            if (start != null)
+            {
+                final SceneWalker.Walk walk = walker.walk(start, (wx, wy, wz) -> looksAt(d.door().looksAt(), wx, wz), MAX_STEPS, MAX_CELLS);
+                return walk.found() ? null : d.id() + " : comptoir en " + k[0] + " " + k[1] + " " + k[2] + ", « " + d.door().looksAt() + " » hors d'atteinte";
+            }
+        }
+        final int[] k = counters.get(0);
+        return d.id() + " : comptoir en " + k[0] + " " + k[1] + " " + k[2] + " (et " + (counters.size() - 1) + " autres), rien où poser le pied devant";
     }
 
     private static boolean isCounter(final BlockState s)
