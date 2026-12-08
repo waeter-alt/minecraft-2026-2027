@@ -61,6 +61,13 @@ Source de vérité : `art/cite-kit/kit_models.py` pour le catalogue ; les modèl
 | `caisse_marchandises_poissons` | Caisse de poissons | Caisse de marchandises pour garnir les étals et les quais | non |
 | `caisse_marchandises_tissus` | Caisse de tissus | Caisse de marchandises pour garnir les étals et les quais | non |
 | `caisse_marchandises_legumes` | Caisse de légumes | Caisse de marchandises pour garnir les étals et les quais | non |
+| `caisse_marchandises_viande` | Caisse de viande | Caisse de marchandises pour garnir les étals et les quais | non |
+| `caisse_marchandises_fromages` | Caisse de fromages | Caisse de marchandises pour garnir les étals et les quais | non |
+| `caisse_marchandises_pains` | Caisse de pains | Caisse de marchandises pour garnir les étals et les quais | non |
+| `caisse_marchandises_grain` | Caisse de grain | Caisse de marchandises pour garnir les étals et les quais | non |
+| `caisse_marchandises_oeufs` | Caisse d'œufs | Caisse de marchandises pour garnir les étals et les quais | non |
+| `caisse_marchandises_epices` | Caisse d'épices | Caisse de marchandises pour garnir les étals et les quais | non |
+| `caisse_marchandises_baies` | Caisse de baies | Caisse de marchandises pour garnir les étals et les quais | non |
 | `tonneau_couche` | Tonneau couché | Tonneau posé sur le flanc (axe est-ouest quand il regarde le nord) | orientable (facing) |
 | `devanture_apothicaire` | Devanture : apothicaire | Panneau de devanture de la boutique « apothicaire » : une fiole verte géante suspendue par une corde, étiquette à croix rouge. Dos contre le mur, tourne vers la rue ; se pose au-dessus de la porte | orientable (facing) |
 | `devanture_forgeron` | Devanture : forgeron | Panneau de devanture de la boutique « forgeron » : une enclume géante sur une console, avec son marteau et une barre incandescente. Dos contre le mur, tourne vers la rue ; se pose au-dessus de la porte | orientable (facing) |

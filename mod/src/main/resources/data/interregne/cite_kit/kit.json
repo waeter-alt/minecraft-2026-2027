@@ -734,6 +734,146 @@
       ]
     },
     {
+      "id": "caisse_marchandises_viande",
+      "kind": "deco",
+      "name": "Caisse de viande",
+      "role": "Caisse de marchandises pour garnir les étals et les quais",
+      "orient": "non",
+      "light": 0,
+      "hardness": 1.0,
+      "sound": "wood",
+      "boxes": [
+        [
+          1,
+          0,
+          1,
+          15,
+          11.5,
+          15
+        ]
+      ]
+    },
+    {
+      "id": "caisse_marchandises_fromages",
+      "kind": "deco",
+      "name": "Caisse de fromages",
+      "role": "Caisse de marchandises pour garnir les étals et les quais",
+      "orient": "non",
+      "light": 0,
+      "hardness": 1.0,
+      "sound": "wood",
+      "boxes": [
+        [
+          1,
+          0,
+          1,
+          15,
+          11.5,
+          15
+        ]
+      ]
+    },
+    {
+      "id": "caisse_marchandises_pains",
+      "kind": "deco",
+      "name": "Caisse de pains",
+      "role": "Caisse de marchandises pour garnir les étals et les quais",
+      "orient": "non",
+      "light": 0,
+      "hardness": 1.0,
+      "sound": "wood",
+      "boxes": [
+        [
+          1,
+          0,
+          1,
+          15,
+          11.5,
+          15
+        ]
+      ]
+    },
+    {
+      "id": "caisse_marchandises_grain",
+      "kind": "deco",
+      "name": "Caisse de grain",
+      "role": "Caisse de marchandises pour garnir les étals et les quais",
+      "orient": "non",
+      "light": 0,
+      "hardness": 1.0,
+      "sound": "wood",
+      "boxes": [
+        [
+          1,
+          0,
+          1,
+          15,
+          11.5,
+          15
+        ]
+      ]
+    },
+    {
+      "id": "caisse_marchandises_oeufs",
+      "kind": "deco",
+      "name": "Caisse d'œufs",
+      "role": "Caisse de marchandises pour garnir les étals et les quais",
+      "orient": "non",
+      "light": 0,
+      "hardness": 1.0,
+      "sound": "wood",
+      "boxes": [
+        [
+          1,
+          0,
+          1,
+          15,
+          11.5,
+          15
+        ]
+      ]
+    },
+    {
+      "id": "caisse_marchandises_epices",
+      "kind": "deco",
+      "name": "Caisse d'épices",
+      "role": "Caisse de marchandises pour garnir les étals et les quais",
+      "orient": "non",
+      "light": 0,
+      "hardness": 1.0,
+      "sound": "wood",
+      "boxes": [
+        [
+          1,
+          0,
+          1,
+          15,
+          11.5,
+          15
+        ]
+      ]
+    },
+    {
+      "id": "caisse_marchandises_baies",
+      "kind": "deco",
+      "name": "Caisse de baies",
+      "role": "Caisse de marchandises pour garnir les étals et les quais",
+      "orient": "non",
+      "light": 0,
+      "hardness": 1.0,
+      "sound": "wood",
+      "boxes": [
+        [
+          1,
+          0,
+          1,
+          15,
+          11.5,
+          15
+        ]
+      ]
+    },
+    {
       "id": "tonneau_couche",
       "kind": "facing",
       "name": "Tonneau couché",

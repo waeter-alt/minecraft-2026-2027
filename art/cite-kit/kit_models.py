@@ -71,6 +71,11 @@ add("etal_marche", "Étal de marché", "facing", "Comptoir de vente garni de fru
 for key, nom, tex in (("pommes", "de pommes", "kit_pommes"), ("poissons", "de poissons", "kit_poissons"),
                       ("tissus", "de tissus", "kit_tissus"), ("legumes", "de légumes", "kit_legumes")):
     add("caisse_marchandises_" + key, "Caisse " + nom, "deco", "Caisse de marchandises pour garnir les étals et les quais", hardness=1.0, sound="wood")
+# Caisses des marchands de la place (B2a) : même caisse de bois 14 × 11,5 × 14 que celle des pommes, d'où la même hitbox.
+for key, nom in (("viande", "de viande"), ("fromages", "de fromages"), ("pains", "de pains"), ("grain", "de grain"),
+                 ("oeufs", "d'œufs"), ("epices", "d'épices"), ("baies", "de baies")):
+    add("caisse_marchandises_" + key, "Caisse " + nom, "deco", "Caisse de marchandises pour garnir les étals et les quais", hardness=1.0, sound="wood",
+        hitbox=[[1, 0, 1, 15, 11.5, 15]])
 add("tonneau_couche", "Tonneau couché", "facing", "Tonneau posé sur le flanc (axe est-ouest quand il regarde le nord)", orient="facing", hardness=1.5, sound="wood")
 
 # Devantures : grands panneaux de boutique, un par métier (modèles Blockbench dépassant du bloc : environ 2 blocs de haut, un demi-bloc de chaque côté)
@@ -129,4 +134,4 @@ _HITS = _json.load(open(_HB, encoding="utf-8")) if _os.path.exists(_HB) else {}
 for _b in BLOCKS:
     _b["bb"] = True
     _b["cubes"] = None
-    _b["hitbox"] = _HITS.get(_b["id"]) or None
+    _b["hitbox"] = _HITS.get(_b["id"]) or _b["hitbox"] or None
