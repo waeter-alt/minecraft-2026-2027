@@ -1096,7 +1096,7 @@
   {
    "ref": 10,
    "name": "Étals du marché",
-   "kind": "marche",
+   "kind": "place",
    "y": 78,
    "arc": [
     0,
@@ -1105,6 +1105,18 @@
     149,
     60,
     120
+   ]
+  },
+  {
+   "ref": 10,
+   "name": "Étals de la fontaine",
+   "kind": "marche",
+   "y": 78,
+   "ring": [
+    0,
+    0,
+    18,
+    25
    ]
   },
   {

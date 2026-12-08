@@ -487,12 +487,12 @@
      9.5
     ],
     [
-     -18,
-     19
+     -24,
+     27
     ],
     [
-     18,
-     19
+     24,
+     27
     ],
     [
      26,
@@ -520,7 +520,7 @@
     ]
    ],
    "largeur": 4,
-   "pourquoi": "fer à cheval au sud de la fontaine, entre les étals et les quatre grands bâtiments ; il ouvre devant la taverne et la banque et rejoint le croissant à ses deux pointes"
+   "pourquoi": "fer à cheval au sud de la fontaine, entre les étals et les quatre grands bâtiments ; il ouvre devant la taverne et la banque et rejoint le croissant à ses deux pointes ; B2a : le bas du fer à cheval passe de z 19 à z 27, sur les anciens parvis de l'HdV et du casino, pour laisser la place aux étals de la fontaine"
   },
   {
    "id": "diagonale_so",
@@ -1118,24 +1118,479 @@
   {
    "id": "parvis_hdv",
    "rect": [
-    10,
-    14,
-    27.5,
-    28.5
+    36,
+    8,
+    53,
+    12
    ],
    "degagee": true,
-   "pourquoi": "devant l'arche de l'Hôtel des Ventes"
+   "pourquoi": "devant la façade nord de l'Hôtel des Ventes, entre anneau_fontaine et la porte (B2a)"
   },
   {
    "id": "parvis_casino",
    "rect": [
-    -27.5,
-    14,
-    -10,
-    28.5
+    -53,
+    8,
+    -36,
+    12
    ],
    "degagee": true,
-   "pourquoi": "devant la devanture du casino"
+   "pourquoi": "devant la façade nord du casino, entre anneau_fontaine et la porte (B2a)"
+  },
+  {
+   "id": "abords_sud_fontaine",
+   "poly": [
+    [
+     -27.75,
+     14.0
+    ],
+    [
+     -19.97,
+     14.0
+    ],
+    [
+     -19.91,
+     14.44
+    ],
+    [
+     -19.81,
+     14.87
+    ],
+    [
+     -19.65,
+     15.28
+    ],
+    [
+     -19.44,
+     15.67
+    ],
+    [
+     -19.18,
+     16.03
+    ],
+    [
+     -18.88,
+     16.36
+    ],
+    [
+     -18.54,
+     16.64
+    ],
+    [
+     -18.17,
+     16.88
+    ],
+    [
+     -17.77,
+     17.07
+    ],
+    [
+     -17.35,
+     17.21
+    ],
+    [
+     -16.91,
+     17.29
+    ],
+    [
+     -16.47,
+     17.32
+    ],
+    [
+     -16.03,
+     17.29
+    ],
+    [
+     -15.59,
+     17.21
+    ],
+    [
+     -15.17,
+     17.07
+    ],
+    [
+     -14.77,
+     16.88
+    ],
+    [
+     -14.4,
+     16.64
+    ],
+    [
+     -14.06,
+     16.36
+    ],
+    [
+     -13.76,
+     16.03
+    ],
+    [
+     -13.5,
+     15.67
+    ],
+    [
+     -13.29,
+     15.28
+    ],
+    [
+     -13.13,
+     14.87
+    ],
+    [
+     -13.03,
+     14.44
+    ],
+    [
+     -12.97,
+     14.0
+    ],
+    [
+     -10.09,
+     14.0
+    ],
+    [
+     -10.09,
+     15.48
+    ],
+    [
+     -9.18,
+     15.6
+    ],
+    [
+     -8.34,
+     15.95
+    ],
+    [
+     -7.62,
+     16.51
+    ],
+    [
+     -7.06,
+     17.23
+    ],
+    [
+     -6.71,
+     18.07
+    ],
+    [
+     -6.59,
+     18.98
+    ],
+    [
+     -6.71,
+     19.89
+    ],
+    [
+     -7.06,
+     20.73
+    ],
+    [
+     -7.62,
+     21.45
+    ],
+    [
+     -8.34,
+     22.01
+    ],
+    [
+     -9.18,
+     22.36
+    ],
+    [
+     -10.09,
+     22.48
+    ],
+    [
+     -11.0,
+     22.36
+    ],
+    [
+     -11.84,
+     22.01
+    ],
+    [
+     -12.56,
+     21.45
+    ],
+    [
+     -13.12,
+     20.73
+    ],
+    [
+     -13.47,
+     19.89
+    ],
+    [
+     -13.59,
+     18.98
+    ],
+    [
+     -13.47,
+     18.07
+    ],
+    [
+     -13.12,
+     17.23
+    ],
+    [
+     -12.56,
+     16.51
+    ],
+    [
+     -11.84,
+     15.95
+    ],
+    [
+     -11.0,
+     15.6
+    ],
+    [
+     -10.09,
+     15.48
+    ],
+    [
+     -10.09,
+     14.0
+    ],
+    [
+     10.09,
+     14.0
+    ],
+    [
+     10.09,
+     15.48
+    ],
+    [
+     11.0,
+     15.6
+    ],
+    [
+     11.84,
+     15.95
+    ],
+    [
+     12.56,
+     16.51
+    ],
+    [
+     13.12,
+     17.23
+    ],
+    [
+     13.47,
+     18.07
+    ],
+    [
+     13.59,
+     18.98
+    ],
+    [
+     13.47,
+     19.89
+    ],
+    [
+     13.12,
+     20.73
+    ],
+    [
+     12.56,
+     21.45
+    ],
+    [
+     11.84,
+     22.01
+    ],
+    [
+     11.0,
+     22.36
+    ],
+    [
+     10.09,
+     22.48
+    ],
+    [
+     9.18,
+     22.36
+    ],
+    [
+     8.34,
+     22.01
+    ],
+    [
+     7.62,
+     21.45
+    ],
+    [
+     7.06,
+     20.73
+    ],
+    [
+     6.71,
+     19.89
+    ],
+    [
+     6.59,
+     18.98
+    ],
+    [
+     6.71,
+     18.07
+    ],
+    [
+     7.06,
+     17.23
+    ],
+    [
+     7.62,
+     16.51
+    ],
+    [
+     8.34,
+     15.95
+    ],
+    [
+     9.18,
+     15.6
+    ],
+    [
+     10.09,
+     15.48
+    ],
+    [
+     10.09,
+     14.0
+    ],
+    [
+     12.97,
+     14.0
+    ],
+    [
+     13.03,
+     14.44
+    ],
+    [
+     13.13,
+     14.87
+    ],
+    [
+     13.29,
+     15.28
+    ],
+    [
+     13.5,
+     15.67
+    ],
+    [
+     13.76,
+     16.03
+    ],
+    [
+     14.06,
+     16.36
+    ],
+    [
+     14.4,
+     16.64
+    ],
+    [
+     14.77,
+     16.88
+    ],
+    [
+     15.17,
+     17.07
+    ],
+    [
+     15.59,
+     17.21
+    ],
+    [
+     16.03,
+     17.29
+    ],
+    [
+     16.47,
+     17.32
+    ],
+    [
+     16.91,
+     17.29
+    ],
+    [
+     17.35,
+     17.21
+    ],
+    [
+     17.77,
+     17.07
+    ],
+    [
+     18.17,
+     16.88
+    ],
+    [
+     18.54,
+     16.64
+    ],
+    [
+     18.88,
+     16.36
+    ],
+    [
+     19.18,
+     16.03
+    ],
+    [
+     19.44,
+     15.67
+    ],
+    [
+     19.65,
+     15.28
+    ],
+    [
+     19.81,
+     14.87
+    ],
+    [
+     19.91,
+     14.44
+    ],
+    [
+     19.97,
+     14.0
+    ],
+    [
+     27.75,
+     14.0
+    ],
+    [
+     27.75,
+     30.0
+    ],
+    [
+     -13,
+     30.0
+    ],
+    [
+     -13,
+     29
+    ],
+    [
+     -26,
+     29
+    ],
+    [
+     -26,
+     30.0
+    ],
+    [
+     -27.75,
+     30.0
+    ]
+   ],
+   "degagee": true,
+   "pourquoi": "B2a : anciennes emprises des parvis de l'HdV et du casino, place pavée au sud de la fontaine (x -27,5…27,5, z 14…30), moins les étals du sud et un bloc autour, et le bord du puits ; le bas d'anneau_fontaine passe dessus"
   },
   {
    "id": "palier_a_ouest",
@@ -1631,223 +2086,144 @@
   "hotel_des_ventes": {
    "categorie": "service",
    "porte": [
-    28,
-    27
+    44.5,
+    12
    ],
-   "facade": "ouest",
+   "facade": "nord",
    "regarde": "parvis_hdv",
    "deplace": null
   },
   "etals_du_marche": {
+   "deplace": null,
+   "pourquoi": "arc du croissant (place/Marche.java) : il ne porte plus d'étals (B2a), seulement le décor du croissant (promenade, bannières, îlots, lampadaires) ; les étals sont autour de la fontaine (etals_de_la_fontaine)",
+   "lots": []
+  },
+  "etals_de_la_fontaine": {
    "categorie": "service",
    "deplace": null,
-   "pourquoi": "arc d'étals autour de la place (place/Marche.java) : un service à fiche concept, découpé en étals de 5 blocs, comptoir tourné vers le croissant ; ceux que la fontaine écorne ne sont pas déclarés",
+   "pourquoi": "anneau d'étals autour de la fontaine (B2a, capture 10) : 8 étals de 5 blocs, trois par arc au sud (18°, 40°, 62° et symétriques), un par arc au nord (233°, 307°), entre Rue du Croissant et canal, comptoir tourné vers la fontaine ; les allées N, S, E et O restent libres",
    "lots": [
     {
-     "id": "etal_01",
+     "id": "etal_fruits",
      "circle": [
-      69.76,
-      -11.17,
+      20.45,
+      6.64,
       2.5
      ],
      "porte": [
-      68.57,
-      -13.37
+      18.07,
+      5.87
      ],
-     "facade": "vers le croissant",
-     "regarde": "croissant"
+     "facade": "vers la fontaine",
+     "regarde": "fontaine"
     },
     {
-     "id": "etal_02",
+     "id": "etal_legumes",
      "circle": [
-      62.62,
-      -7.56,
+      16.47,
+      13.82,
       2.5
      ],
      "porte": [
-      61.56,
-      -9.82
+      14.55,
+      12.21
      ],
-     "facade": "vers le croissant",
-     "regarde": "croissant"
+     "facade": "vers la fontaine",
+     "regarde": "fontaine"
     },
     {
-     "id": "etal_03",
+     "id": "etal_fromages",
      "circle": [
-      55.3,
-      -4.34,
+      10.09,
+      18.98,
       2.5
      ],
      "porte": [
-      54.36,
-      -6.65
+      8.92,
+      16.78
      ],
-     "facade": "vers le croissant",
-     "regarde": "croissant"
+     "facade": "vers la fontaine",
+     "regarde": "fontaine"
     },
     {
-     "id": "etal_04",
+     "id": "etal_viande",
      "circle": [
-      47.81,
-      -1.52,
+      -10.09,
+      18.98,
       2.5
      ],
      "porte": [
-      47.0,
-      -3.89
+      -8.92,
+      16.78
      ],
-     "facade": "vers le croissant",
-     "regarde": "croissant"
+     "facade": "vers la fontaine",
+     "regarde": "fontaine"
     },
     {
-     "id": "etal_05",
+     "id": "etal_volaille",
      "circle": [
-      40.19,
-      0.88,
+      -16.47,
+      13.82,
       2.5
      ],
      "porte": [
-      39.5,
-      -1.52
+      -14.55,
+      12.21
      ],
-     "facade": "vers le croissant",
-     "regarde": "croissant"
+     "facade": "vers la fontaine",
+     "regarde": "fontaine"
     },
     {
-     "id": "etal_06",
+     "id": "etal_poissons",
      "circle": [
-      32.44,
-      2.86,
+      -20.45,
+      6.64,
       2.5
      ],
      "porte": [
-      31.88,
-      0.43
+      -18.07,
+      5.87
      ],
-     "facade": "vers le croissant",
-     "regarde": "croissant"
+     "facade": "vers la fontaine",
+     "regarde": "fontaine"
     },
     {
-     "id": "etal_07",
+     "id": "etal_epices",
      "circle": [
-      24.59,
-      4.42,
+      -12.94,
+      -17.17,
       2.5
      ],
      "porte": [
-      24.17,
-      1.96
+      -11.43,
+      -15.17
      ],
-     "facade": "vers le croissant",
-     "regarde": "croissant"
+     "facade": "vers la fontaine",
+     "regarde": "fontaine"
     },
     {
-     "id": "etal_13",
+     "id": "etal_pain",
      "circle": [
-      -23.19,
-      4.65,
+      12.94,
+      -17.17,
       2.5
      ],
      "porte": [
-      -22.8,
-      2.18
+      11.43,
+      -15.17
      ],
-     "facade": "vers le croissant",
-     "regarde": "croissant"
-    },
-    {
-     "id": "etal_14",
-     "circle": [
-      -31.06,
-      3.17,
-      2.5
-     ],
-     "porte": [
-      -30.53,
-      0.73
-     ],
-     "facade": "vers le croissant",
-     "regarde": "croissant"
-    },
-    {
-     "id": "etal_15",
-     "circle": [
-      -38.82,
-      1.26,
-      2.5
-     ],
-     "porte": [
-      -38.16,
-      -1.15
-     ],
-     "facade": "vers le croissant",
-     "regarde": "croissant"
-    },
-    {
-     "id": "etal_16",
-     "circle": [
-      -46.48,
-      -1.07,
-      2.5
-     ],
-     "porte": [
-      -45.68,
-      -3.44
-     ],
-     "facade": "vers le croissant",
-     "regarde": "croissant"
-    },
-    {
-     "id": "etal_17",
-     "circle": [
-      -53.99,
-      -3.81,
-      2.5
-     ],
-     "porte": [
-      -53.07,
-      -6.14
-     ],
-     "facade": "vers le croissant",
-     "regarde": "croissant"
-    },
-    {
-     "id": "etal_18",
-     "circle": [
-      -61.34,
-      -6.96,
-      2.5
-     ],
-     "porte": [
-      -60.3,
-      -9.23
-     ],
-     "facade": "vers le croissant",
-     "regarde": "croissant"
-    },
-    {
-     "id": "etal_19",
-     "circle": [
-      -68.51,
-      -10.51,
-      2.5
-     ],
-     "porte": [
-      -67.34,
-      -12.72
-     ],
-     "facade": "vers le croissant",
-     "regarde": "croissant"
+     "facade": "vers la fontaine",
+     "regarde": "fontaine"
     }
    ]
   },
   "casino": {
    "categorie": "service",
    "porte": [
-    -28,
-    21
+    -45.5,
+    12
    ],
-   "facade": "est",
+   "facade": "nord",
    "regarde": "parvis_casino",
    "deplace": null
   },

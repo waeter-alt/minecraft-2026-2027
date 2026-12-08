@@ -650,8 +650,12 @@ class EnceinteReelle(unittest.TestCase):
                          "plan 80 % pas encore livré (tâche T1)")
     def test_lots_apres_retrait_de_la_rangee(self):
         # 25 lots à 100 % : rangée 4, colombages ouest 3 (m1, m2, m3). À 80 % : rangée retirée, m3 seul sur son emprise.
+        # B2a : les 14 étals de l'arc du croissant laissent la place aux 8 étals de la fontaine (7 maisons + 8 étals).
         m = cpl.Model(cpl.load_sources(), False, "rigole", cpl.Report("t"))
-        self.assertEqual(sum(len(v) for v in m.lots.values()), 21)
+        self.assertEqual(sum(len(v) for v in m.lots.values()), 15)
+        self.assertEqual(len(m.lots["etals_de_la_fontaine"]), 8)
+        self.assertNotIn("etals_du_marche", m.lots)
+        self.assertEqual(m.elements["etals_du_marche"].kind, "place")
         self.assertNotIn("rangee_grand_rue_ouest", m.elements)
         self.assertEqual(sorted(l.rsplit(".", 1)[1] for l in m.lots["maisons_a_colombages_ouest"]), ["m1", "m2"])
         seuls = [p for p, v in m.lots.items() if p != "maisons_a_colombages_ouest" and len(v) == 1 and "m3" in (p + v[0])]
