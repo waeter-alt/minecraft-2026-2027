@@ -1,0 +1,110 @@
+# Chantier cite-reduction : poses RouteShot du comparatif 100 % / 80 %. Format « name x y z yaw pitch [time] »
+# (format RouteShot shots=), coordonnées du MONDE : x monde = x plan + 3000, z identique. Une pose par ligne.
+# Deux listes, une par monde, séparées par les lignes « # === monde: <nom> === ». Les noms sont les MÊMES dans les deux :
+# planche_comparatif.py apparie les captures par nom (<dossier 100>/<name>.jpg et <dossier 80>/<name>.jpg, ou .png).
+# Captures sur des copies jetables seulement : run/client/saves/_cmp_100 (copie de Cite_test) et _cmp_80 (copie de Cite_test_80).
+#
+# Hauteurs. y = sol (heightmap MOTION_BLOCKING_NO_LEAVES) + 1,62 à hauteur d'yeux.
+# - Cite_test : sols relus le 2026-12-07 dans la save Cite_test (lecture seule) pour les poses nouvelles ; poses B1 reprises telles quelles
+#   de cite-b1-poses.txt (tour 2, relues sur le Cite_test régénéré).
+# - Cite_test_80 : le monde n'existe pas encore quand ce fichier est écrit. Les y de la liste 80 % sont ceux du 100 % (le centre,
+#   l'axe, la place, l'escalier et le palais sont fixes), SAUF hourd_mur_ouest (pose propre au 80 %, y estimé). CiteTerrain.cityBase
+#   dépend de |x| / demi-largeur de l'hexagone : hors de l'axe, le sol bouge. Relire TOUS les y de la liste 80 % dans la heightmap de
+#   Cite_test_80 avant la capture, et corriger ce fichier.
+#   Relu le 2026-12-07 (T11-fix) dans la heightmap de Cite_test_80 : tous les y tombent juste (sol + 1,62, ou même écart au sol
+#   que le 100 % pour les vues hautes) ; seul coin_SO_haut est 24 blocs au-dessus du sol au lieu de 25, gardé identique au 100 %.
+#
+# Repris de B1 (fiche, point 8) : porte sud, axe jusqu'à la fontaine, place, montée au palais.
+# Nouveaux : emplacement de la rangée retirée, écuries, coin SO (poterne + péage), coin SE (atelier + poterne), quartier 26 depuis le
+# palier B, hourd du mur ouest de près.
+# Tour 1 de vérification (2026-12-07) : vues à hauteur d'yeux là où la réduction se voit, et devanture de l'enchanteur.
+# - quartier26_palier_B et _haut retirées : l'église et l'escalier bouchaient le cadre dans les deux mondes.
+# - rue_huttes_ouest / rue_huttes_est : dans la rue des terrasses à huttes (plan z -60, terrasse Y82), à 10 blocs à
+#   l'extérieur du V, regard vers le rempart. Le mur du fond est à environ 150 blocs en 100 %, 96 en 80 %.
+# - terrasses_haut : même rue, caméra 25 blocs au-dessus du sol, regard ouest, tangage 20 : l'emprise des terrasses.
+# - poterne_SO / poterne_SE : à hauteur d'yeux, 10 blocs à l'intérieur de chaque poterne, face à elle (perpendiculaire
+#   au mur ; le péage est dehors, hors cadre). Pose PROPRE à chaque monde : 100 % poterne vers (∓125, 112), mur droit ; 80 % vers (∓95, 126,25), mur oblique.
+# - mur_ouest_longe : à 12 blocs du mur ouest, à z 10, regard le long du mur vers le nord. 100 % : mur droit en x -245,
+#   lacet 180 ; 80 % : mur oblique (-224,-175) → (-140,115), lacet 164 (parallèle au mur), même écart.
+# - devanture_enchanteur / etoile_enchanteur_pres : regard est, à la hauteur de l'étoile (y -19,66), sur la rue de la
+#   devanture (z 37,5). Les x sont choisis sur une échelle de captures (x 3095,6 → 3099,0, un passage par monde) :
+#   3097,4 montre toute l'enseigne, 3098,6 met l'étoile plein cadre (environ 1 bloc). Le modèle est une ressource du mod :
+#   les deux mondes montrent la même étoile à 8 branches, la planche le légende. etoile_enchanteur_pres est la preuve du
+#   critère 6 (copie dans img/cite-reduction/enchanteur_80/).
+# Sols des autres vues relus dans les heightmaps de Cite_test et Cite_test_80 (y = sommet + 2,62), ligne de vue dégagée sur 8 blocs.
+#
+# Notes de cadrage :
+# - place_est / place_ouest : tangage relevé de 5 à 0 par rapport à B1, pour que le rempart (plus proche en 80 %) entre dans le cadre.
+# - escalier_1_pied : la borne de quai du pied d'escalier n'existe que dans Cite_test (retirée en 7c90fa74, Cite_test pas republié) ;
+#   la planche le légende.
+# - coin_SO_haut / coin_SE_haut : caméra 25 blocs au-dessus du sol, même pose dans les deux mondes ; le cadre (lacet ±40, tangage 22)
+#   contient l'ancienne poterne (100 %, vers (∓125, 112)) et la nouvelle (80 %, (∓95, 126,25)) avec leurs péages.
+# - hourd_mur_ouest : 15 blocs devant le mur ouest, face au mur, à z ≈ -120 (loin de la porte ouest). 100 % : mur droit en x -245,
+#   lacet 90. 80 % : mur oblique (-224,-175) → (-140,115), lacet 73,8 (perpendiculaire au mur), position recalculée sur le même écart.
+# - rangee_emplacement : sur diagonale_so (plan (-66, 76), segment (-62,56)→(-64,92), large de 7), regard est (lacet -90) vers
+#   l'emprise de la rangée retirée [-59,62,-46,90] : on voit ses façades et portes (ouest, x -59) à 7 blocs, pas son dos ; en 80 %,
+#   ce qui occupe la place (m3, porte à l'ouest) est vu de face. L'ancienne pose (-40, 76) tombait dans la « Parcelle maisons
+#   colonie A » [-45,62,-20,87], derrière la rangée. Sol relu dans Cite_test : -29 en (2934, 76) (façade -23 en 2941).
+# - Piège RouteShot : les premières poses d'un passage sortent décalées. Les 3 poses chauffe_* sont à jeter (la planche les ignore).
+
+# === monde: Cite_test ===
+chauffe_1 3000 -23.38 10 180 0
+chauffe_2 3000 -23.38 12 180 0
+chauffe_3 3000 -23.38 14 180 0
+porte_sud_depuis_barbacane 3000 -31.38 200 180 0
+axe_sud_1_z128 2999 -30.38 128 180 0
+axe_sud_2_z108 2999 -28.38 108 180 0
+axe_sud_3_z88 2999 -27.38 88 180 0
+axe_sud_4_z68 2999 -26.38 68 180 0
+axe_sud_5_z48 2999 -25.38 48 180 0
+axe_sud_6_z34 2999 -24.38 34 180 0
+place_sud 3000 -23.38 27 180 5
+place_est 3027 -23.38 0 90 0
+place_ouest 2973 -23.38 0 -90 0
+escalier_1_pied 2991 -23.38 -20 180 -5
+escalier_3_palier_C 2991 -19.38 -50 180 -5
+escalier_6_haut 2991 -1.38 -127 180 -5
+rangee_emplacement 2934 -27.38 76 -90 0
+ecuries 3002 -29.38 112 90 0
+coin_SO_haut 2930 -4.00 70 40 22
+coin_SE_haut 3070 -3.00 70 -40 22
+hourd_mur_ouest 2770 -8.00 -120 90 -20
+rue_huttes_ouest 2905 -19.38 -60 90 0
+rue_huttes_est 3095 -19.38 -60 -90 0
+terrasses_haut 2940 3.00 -60 90 20
+poterne_SO 2877.75 -28.38 102.4 16 0
+poterne_SE 3122.25 -28.38 102.4 -16 0
+mur_ouest_longe 2766 -19.38 10 180 0
+devanture_enchanteur 3097.4 -19.66 37.5 -90 0
+etoile_enchanteur_pres 3098.6 -19.66 37.5 -90 0
+
+# === monde: Cite_test_80 ===
+chauffe_1 3000 -23.38 10 180 0
+chauffe_2 3000 -23.38 12 180 0
+chauffe_3 3000 -23.38 14 180 0
+porte_sud_depuis_barbacane 3000 -31.38 200 180 0
+axe_sud_1_z128 2999 -30.38 128 180 0
+axe_sud_2_z108 2999 -28.38 108 180 0
+axe_sud_3_z88 2999 -27.38 88 180 0
+axe_sud_4_z68 2999 -26.38 68 180 0
+axe_sud_5_z48 2999 -25.38 48 180 0
+axe_sud_6_z34 2999 -24.38 34 180 0
+place_sud 3000 -23.38 27 180 5
+place_est 3027 -23.38 0 90 0
+place_ouest 2973 -23.38 0 -90 0
+escalier_1_pied 2991 -23.38 -20 180 -5
+escalier_3_palier_C 2991 -19.38 -50 180 -5
+escalier_6_haut 2991 -1.38 -127 180 -5
+rangee_emplacement 2934 -27.38 76 -90 0
+ecuries 3002 -29.38 112 90 0
+coin_SO_haut 2930 -4.00 70 40 22
+coin_SE_haut 3070 -3.00 70 -40 22
+hourd_mur_ouest 2806 -8.00 -124 73.8 -20
+rue_huttes_ouest 2905 -19.38 -60 90 0
+rue_huttes_est 3095 -19.38 -60 -90 0
+terrasses_haut 2940 3.00 -60 90 20
+poterne_SO 2907.4 -29.38 116.5 14 0
+poterne_SE 3092.6 -29.38 116.5 -14 0
+mur_ouest_longe 2842 -19.38 10 164 0
+devanture_enchanteur 3097.4 -19.66 37.5 -90 0
+etoile_enchanteur_pres 3098.6 -19.66 37.5 -90 0

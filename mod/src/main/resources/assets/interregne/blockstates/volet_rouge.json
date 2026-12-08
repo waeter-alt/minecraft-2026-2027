@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "interregne:block/volet_rouge"
+    },
+    "facing=east": {
+      "model": "interregne:block/volet_rouge",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "interregne:block/volet_rouge",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "interregne:block/volet_rouge",
+      "y": 270
+    }
+  }
+}

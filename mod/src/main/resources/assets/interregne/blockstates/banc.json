@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "interregne:block/banc"
+    },
+    "facing=east": {
+      "model": "interregne:block/banc",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "interregne:block/banc",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "interregne:block/banc",
+      "y": 270
+    }
+  }
+}

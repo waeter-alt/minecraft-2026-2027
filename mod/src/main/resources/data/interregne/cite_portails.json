@@ -1,0 +1,105 @@
+{
+  "_doc": "Destination de chaque portail de la salle des portails (église). Tant que la dimension, x, y et z ne sont pas tous remplis, le portail est inactif : les joueurs s'inscrivent dans sa file et y sont envoyés dès qu'il s'ouvre. 'orientation' : sens du regard à l'arrivée, en degrés (0 = sud, 90 = ouest, 180 = nord, -90 = est). Relu par /reload.",
+  "portails": {
+    "arene_1": {
+      "nom": "Arène 1",
+      "destination": {
+        "dimension": "",
+        "x": null,
+        "y": null,
+        "z": null,
+        "orientation": null
+      }
+    },
+    "arene_2": {
+      "nom": "Arène 2",
+      "destination": {
+        "dimension": "",
+        "x": null,
+        "y": null,
+        "z": null,
+        "orientation": null
+      }
+    },
+    "arene_3": {
+      "nom": "Arène 3",
+      "destination": {
+        "dimension": "",
+        "x": null,
+        "y": null,
+        "z": null,
+        "orientation": null
+      }
+    },
+    "arene_4": {
+      "nom": "Arène 4",
+      "destination": {
+        "dimension": "",
+        "x": null,
+        "y": null,
+        "z": null,
+        "orientation": null
+      }
+    },
+    "arene_5": {
+      "nom": "Arène 5",
+      "destination": {
+        "dimension": "",
+        "x": null,
+        "y": null,
+        "z": null,
+        "orientation": null
+      }
+    },
+    "arene_6": {
+      "nom": "Arène 6",
+      "destination": {
+        "dimension": "",
+        "x": null,
+        "y": null,
+        "z": null,
+        "orientation": null
+      }
+    },
+    "arene_7": {
+      "nom": "Arène 7",
+      "destination": {
+        "dimension": "",
+        "x": null,
+        "y": null,
+        "z": null,
+        "orientation": null
+      }
+    },
+    "donjon_1": {
+      "nom": "Donjon 1",
+      "destination": {
+        "dimension": "",
+        "x": null,
+        "y": null,
+        "z": null,
+        "orientation": null
+      }
+    },
+    "donjon_2": {
+      "nom": "Donjon 2",
+      "destination": {
+        "dimension": "",
+        "x": null,
+        "y": null,
+        "z": null,
+        "orientation": null
+      }
+    },
+    "donjon_3": {
+      "nom": "Donjon 3",
+      "destination": {
+        "dimension": "",
+        "x": null,
+        "y": null,
+        "z": null,
+        "orientation": null
+      }
+    }
+  }
+}

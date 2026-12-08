@@ -353,6 +353,28 @@ public final class Ui
     }
 
     /**
+     * A notice chip that wraps on as many lines as it needs instead of being cut; returns its height.
+     */
+    public static int notice(final GuiGraphics graphics, final Font font, final int x, final int y, final int width, final String text, final State state)
+    {
+        final List<FormattedCharSequence> lines = font.split(Component.literal(text), width - 8);
+        final int height = 11 + 10 * (lines.size() - 1);
+        int widest = 0;
+        for (final FormattedCharSequence line : lines)
+        {
+            widest = Math.max(widest, font.width(line));
+        }
+        plate(graphics, x, y, x + widest + 8, y + height, state.soft, state.soft, state.soft);
+        int ty = y + 2;
+        for (final FormattedCharSequence line : lines)
+        {
+            graphics.drawString(font, line, x + 4, ty, state.text, false);
+            ty += 10;
+        }
+        return height;
+    }
+
+    /**
      * A small rounded chip; returns its width.
      */
     public static int chip(final GuiGraphics graphics, final Font font, final int x, final int y, final String text, final State state)
