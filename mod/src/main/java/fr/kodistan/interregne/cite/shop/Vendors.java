@@ -31,6 +31,15 @@ public final class Vendors
         NAMES.put("banquier", "Banquier");
         NAMES.put("crieur_marche", "Crieur du marché");
         NAMES.put("colporteur", "Colporteur");
+        // The market's stalls around the fountain (place/Etals): trade names only
+        NAMES.put("fruitier", "Fruitier");
+        NAMES.put("poissonnier", "Poissonnier");
+        NAMES.put("boucher", "Boucher");
+        NAMES.put("fromager", "Fromager");
+        NAMES.put("boulanger", "Boulanger");
+        NAMES.put("maraicher", "Maraîcher");
+        NAMES.put("volailler", "Volailler");
+        NAMES.put("epicier", "Épicier");
         // Figurants: no shop, they only give the city its crowd (see Figurants)
         NAMES.put("garde_imperial", "Garde impérial");
         NAMES.put("passant", "Passant");
@@ -48,6 +57,20 @@ public final class Vendors
     public static final java.util.Set<String> WALKERS = java.util.Set.of("passant", "passante", "bourgeois", "ouvrier");
 
     public static final List<String> IDS = List.copyOf(NAMES.keySet());
+
+    /**
+     * Vendors that wear another vendor's skin until their own is painted (vendor id → id of the skin worn). Empty: every
+     * vendor has its own textures/entity/vendeur/&lt;id&gt;.png. An entry here is a debt, to be listed in the report.
+     */
+    public static final Map<String, String> SKIN_ALIASES = Map.of();
+
+    /**
+     * The id of the skin this vendor wears: its own, or the one its alias names.
+     */
+    public static String skin(final String id)
+    {
+        return SKIN_ALIASES.getOrDefault(id, id);
+    }
 
     private Vendors()
     {

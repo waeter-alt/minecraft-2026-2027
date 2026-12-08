@@ -1,0 +1,133 @@
+package fr.kodistan.interregne.cite.build;
+
+import fr.kodistan.interregne.cite.CiteBounds;
+import fr.kodistan.interregne.cite.build.CiteScene.Part;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.Half;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * No one of the city appears in the water or in a wall (retour 11 : the town crier stood in the fountain's basin). For every
+ * vendor and figurant marker of the whole city in memory (crier and guards included): the cells of its feet and head are
+ * neither full ({@link CiteScene#solidState}, or a collision a body cannot share) nor liquid ({@link CiteScene#fluid}, canals drawn by any part and the
+ * terrain's water alike), the cell under its feet is something to stand on and dry, and the marker is inside the area the
+ * generator works on. The animals are only listed: a cat on a roof or a duck on the canal is not a mistake.
+ */
+class CiteSpawnsClearTest
+{
+    private static final CiteScene SCENE = CiteScene.get();
+
+    private static String name(final BlockState s)
+    {
+        return BuiltInRegistries.BLOCK.getKey(s.getBlock()).getPath();
+    }
+
+    private static boolean seat(final BlockState s)
+    {
+        return s != null && (s.getBlock() instanceof StairBlock && s.getValue(StairBlock.HALF) == Half.BOTTOM || name(s).equals("banc"));
+    }
+
+    /** What is wrong with a body standing at this cell, or null. */
+    static String problem(final int x, final int y, final int z)
+    {
+        if (x < CiteBounds.MIN_X || x > CiteBounds.MAX_X || z < CiteBounds.MIN_Z || z > CiteBounds.MAX_Z)
+        {
+            return "hors de la zone générée";
+        }
+        for (final int h : new int[] {0, 1})
+        {
+            final String where = h == 0 ? "pieds" : "tête";
+            // Full: a block that hides the view, or one a body cannot share its cell with (a fence, a wall, leaves); the
+            // feet may stand on a slab or a carpet laid in their own cell, the head shares its cell with nothing
+            final BlockState solid = SCENE.solidState(x, y + h, z);
+            final double top = SCENE.collision(x, y + h, z);
+            if (h == 0 && seat(SCENE.drawnState(x, y, z)))
+            {
+                // Seated on a bench or a stair used as one (a bar stool, the bank's benches): the body sits on it
+                continue;
+            }
+            if (h == 0 ? top > 0.5 : top > 0 || solid != null)
+            {
+                final BlockState s = solid != null ? solid : SCENE.drawnState(x, y + h, z);
+                return where + " dans un bloc plein (" + (s == null ? "terrain" : name(s)) + ")";
+            }
+            if (SCENE.fluid(x, y + h, z))
+            {
+                return where + " dans l'eau";
+            }
+        }
+        if (SCENE.fluid(x, y - 1, z))
+        {
+            return "sol mouillé";
+        }
+        // Something to stand on under the feet (a block, a carpet, a bench), or a slab, a carpet or a seat in their own cell
+        final double under = SCENE.collision(x, y - 1, z);
+        final double feet = SCENE.collision(x, y, z);
+        if (under <= 0 && !(feet > 0 && feet <= 0.5) && !seat(SCENE.drawnState(x, y, z)))
+        {
+            return "rien de plein sous les pieds (" + (SCENE.drawnState(x, y - 1, z) == null ? "vide" : name(SCENE.drawnState(x, y - 1, z))) + ")";
+        }
+        return null;
+    }
+
+    @Test
+    void noOneAppearsInTheWaterOrInABlock()
+    {
+        final List<String> problems = new ArrayList<>();
+        final List<String> animals = new ArrayList<>();
+        int checked = 0;
+        for (final Part part : SCENE.parts)
+        {
+            for (final Marker m : part.canvas().markers())
+            {
+                if (m.kind() == Marker.Kind.COMPTOIR)
+                {
+                    continue;
+                }
+                final String why = problem(m.x(), m.y(), m.z());
+                if (why == null)
+                {
+                    checked++;
+                    continue;
+                }
+                final String line = String.format(Locale.ROOT, "%s %s (%s) en %d %d %d : %s", part.job().name(), m.id(), m.key(), m.x(), m.y(), m.z(), why);
+                (m.kind() == Marker.Kind.PNJ ? problems : animals).add(line);
+            }
+        }
+        if (!animals.isEmpty())
+        {
+            System.out.println("AVERTISSEMENT animaux (" + animals.size() + ") :\n  " + String.join("\n  ", animals));
+        }
+        System.out.println("PNJ vérifiés : " + checked);
+        assertTrue(checked > 50, "too few markers checked: " + checked);
+        assertTrue(problems.isEmpty(), problems.size() + " PNJ mal placés :\n" + String.join("\n", problems));
+    }
+
+    @Test
+    void theTownCrierStandsOutOfTheFountain()
+    {
+        boolean found = false;
+        for (final Part part : SCENE.parts)
+        {
+            for (final Marker m : part.canvas().markers())
+            {
+                if (m.kind() == Marker.Kind.PNJ && m.id().equals("crieur_marche"))
+                {
+                    found = true;
+                    // The fountain's decor is a disc of radius 14 (Fontaine.build)
+                    assertTrue(Math.hypot(m.x() + 0.5, m.z() + 0.5) > 14, "the crier stands in the fountain at " + m.x() + " " + m.z());
+                    assertTrue(problem(m.x(), m.y(), m.z()) == null, "crier: " + problem(m.x(), m.y(), m.z()));
+                }
+            }
+        }
+        assertTrue(found, "no town crier in the city");
+    }
+}

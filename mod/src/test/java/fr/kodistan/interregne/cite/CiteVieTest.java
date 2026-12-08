@@ -48,9 +48,18 @@ class CiteVieTest
         final List<String> problems = new ArrayList<>();
         for (final String id : Vendors.IDS)
         {
-            if (CiteVieTest.class.getResource("/assets/interregne/textures/entity/vendeur/" + id + ".png") == null)
+            // A vendor without its own skin yet wears another's (Vendors.SKIN_ALIASES): that one must exist
+            final String skin = Vendors.skin(id);
+            if (CiteVieTest.class.getResource("/assets/interregne/textures/entity/vendeur/" + skin + ".png") == null)
             {
-                problems.add("no skin for " + id);
+                problems.add("no skin for " + id + (skin.equals(id) ? "" : " (alias " + skin + ")"));
+            }
+        }
+        for (final var alias : Vendors.SKIN_ALIASES.entrySet())
+        {
+            if (!Vendors.known(alias.getKey()) || !Vendors.known(alias.getValue()) || Vendors.SKIN_ALIASES.containsKey(alias.getValue()))
+            {
+                problems.add("skin alias " + alias.getKey() + " -> " + alias.getValue() + " names an unknown vendor or another alias");
             }
         }
         for (final String id : Vendors.WALKERS)

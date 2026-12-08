@@ -32,7 +32,8 @@ class CiteVendorPoses
     private static final int OX = 3000;
     private static final int OFF = -104;
     private static final double EYE = 1.62;
-    private static final Set<String> EXTRAS = Set.of("crieur_marche", "colporteur", "passant", "passante", "bourgeois", "ouvrier", "courtisan", "garde_imperial", "pretre", "menestrel");
+    private static final List<String> MARCHE = List.of("fruitier", "poissonnier", "boucher", "fromager", "boulanger", "maraicher", "volailler", "epicier");
+    private static final Set<String> EXTRAS =Set.of("crieur_marche", "colporteur", "passant", "passante", "bourgeois", "ouvrier", "courtisan", "garde_imperial", "pretre", "menestrel");
 
     private record Pose(String name, double x, double y, double z, double yaw, double pitch, double tx, double ty, double tz, boolean indoor)
     {
@@ -376,6 +377,7 @@ class CiteVendorPoses
         final File dir = CiteShots.folder("vendors");
         int vendorNo = 0;
         int interiorNo = 0;
+        final Set<String> posed = new HashSet<>();
         for (final Part part : SCENE.parts)
         {
             final String n = part.job().name().replace('/', '_');
@@ -392,6 +394,10 @@ class CiteVendorPoses
                 if (poses.isEmpty() && !EXTRAS.contains(m.id()))
                 {
                     problems.add(n + " / " + m.id() + " : aucune pose possible devant le PNJ");
+                }
+                if (!poses.isEmpty())
+                {
+                    posed.add(m.id());
                 }
                 all.addAll(poses);
             }
@@ -421,6 +427,14 @@ class CiteVendorPoses
         }
         Files.writeString(new File(build, "cite-poses-services.txt").toPath(), String.join("\n", lines) + "\n", StandardCharsets.UTF_8);
         lines.forEach(System.out::println);
+        // The eight stalls around the fountain: one close-up each (fiche B2a, point 9)
+        for (final String id : MARCHE)
+        {
+            if (!posed.contains(id))
+            {
+                problems.add(id + " : aucune pose devant le marchand de son étal");
+            }
+        }
         assertTrue(problems.isEmpty(), String.join("\n", problems));
         assertTrue(vendorNo >= 15, "Il manque des PNJ : " + vendorNo);
     }

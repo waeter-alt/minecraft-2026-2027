@@ -1,0 +1,39 @@
+package fr.kodistan.interregne.cite.place;
+
+import fr.kodistan.interregne.cite.build.Mat;
+import fr.kodistan.interregne.cite.decor.Mats;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/**
+ * What each stall around the fountain sells and shows: its vendor (a catalogue data/interregne/cite_shops/&lt;vendeur&gt;.json),
+ * its awning and the two crates of goods on its floor, keyed by the lot id of plan-circulation.json
+ * (batiments › etals_de_la_fontaine › lots). Red, green and blue awnings alternate in the order of the ring.
+ */
+public final class Etals
+{
+    public record Metier(String vendeur, Mat auvent, Mat caisseA, Mat caisseB)
+    {
+    }
+
+    public static final Map<String, Metier> METIERS;
+
+    static
+    {
+        final Map<String, Metier> m = new LinkedHashMap<>();
+        m.put("etal_fruits", new Metier("fruitier", Mats.AUVENT_ROUGE, Mats.CAISSE_POMMES, Mats.CAISSE_BAIES));
+        m.put("etal_legumes", new Metier("maraicher", Mats.AUVENT_VERT, Mats.CAISSE_LEGUMES, Mats.CAISSE_LEGUMES));
+        m.put("etal_fromages", new Metier("fromager", Mats.AUVENT_BLEU, Mats.CAISSE_FROMAGES, Mats.CAISSE_FROMAGES));
+        m.put("etal_viande", new Metier("boucher", Mats.AUVENT_ROUGE, Mats.CAISSE_VIANDE, Mats.CAISSE_VIANDE));
+        m.put("etal_volaille", new Metier("volailler", Mats.AUVENT_VERT, Mats.CAISSE_OEUFS, Mats.CAISSE_OEUFS));
+        m.put("etal_poissons", new Metier("poissonnier", Mats.AUVENT_BLEU, Mats.CAISSE_POISSONS, Mats.CAISSE_POISSONS));
+        m.put("etal_epices", new Metier("epicier", Mats.AUVENT_ROUGE, Mats.CAISSE_EPICES, Mats.CAISSE_EPICES));
+        m.put("etal_pain", new Metier("boulanger", Mats.AUVENT_VERT, Mats.CAISSE_PAINS, Mats.CAISSE_GRAIN));
+        METIERS = java.util.Collections.unmodifiableMap(m);
+    }
+
+    private Etals()
+    {
+    }
+}

@@ -6,7 +6,6 @@ import fr.kodistan.interregne.cite.CitePlan.Element;
 import fr.kodistan.interregne.cite.build.Brush;
 import fr.kodistan.interregne.cite.build.Canvas;
 import fr.kodistan.interregne.cite.build.CiteStructure;
-import fr.kodistan.interregne.cite.build.Mat;
 import fr.kodistan.interregne.cite.build.Palettes;
 import fr.kodistan.interregne.cite.build.Site;
 import fr.kodistan.interregne.cite.build.Spots;
@@ -15,28 +14,32 @@ import fr.kodistan.interregne.cite.decor.Mats;
 import fr.kodistan.interregne.cite.decor.Trees;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LanternBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.Set;
-import java.util.TreeSet;
 
 /**
- * The market crescent: along its outer edge a row of stalls, each five blocks wide and five deep on a wooden floor,
- * with a striped awning (red, blue, green in turn), a counter of the kit, crates of goods (apples, fish, cloth, vegetables
- * by turns), a barrel on its side and the posts that carry the roof; three blocks of passage between two stalls, with a
- * lamp in every other gap and a barrel or a pile of crates in the rest. Along the canal on the inner edge, a promenade
- * of benches, flower boxes and lamps; banners on tall poles in the middle of the square. One peddler stands in a stall.
- * Drawn in plan coordinates, from the plan's "etals_du_marche" arc.
+ * The market, in two passes under one structure id. First the crescent's decor, from the plan's "etals_du_marche" arc:
+ * a promenade of benches, flower boxes and lamps along the canal, banners on tall poles, round beds with a tree, a row of
+ * lamps, the animals, and the peddler with his barrel and crate; none of it inside the fountain's square (radius
+ * {@link #FOUNTAIN_CLEAR}), whose four ways must stay open. Then the stalls around the fountain, one per lot of
+ * "etals_de_la_fontaine": five blocks by five on a wooden floor, turned toward the fountain, with a striped awning, a
+ * counter of the kit, two crates of the vendor's goods and the vendor behind the counter (table {@link Etals#METIERS}).
+ * The crowd (the town crier, two guards, shoppers) stands at the edge of the four ways. Drawn in plan coordinates.
  */
 public final class Marche implements CiteStructure
 {
     public static final String ID = "marche_croissant";
-
-    private static final Mat[] AWNINGS = {Mats.AUVENT_ROUGE, Mats.AUVENT_BLEU, Mats.AUVENT_VERT};
-    private static final Mat[] CRATES = {Mats.CAISSE_POMMES, Mats.CAISSE_POISSONS, Mats.CAISSE_TISSUS, Mats.CAISSE_LEGUMES};
+    public static final String STALLS = "etals_de_la_fontaine";
+    /** No piece of the crescent's decor within this distance of the fountain's centre. */
+    public static final double FOUNTAIN_CLEAR = 31;
+    /** The peddler's place on the crescent: this angle of its arc, two blocks out from the promenade. */
+    static final double PEDDLER_ANGLE = 75;
+    /** The town crier: in the fountain's walk, beside the south way, looking at who comes up from the Grand-rue. */
+    static final int[] CRIER = {4, 16};
     private static final double UNIT = 8;
     private static final double FIRST = 1.5;
-    private static final double FOUNTAIN_CLEAR = 19;
 
     @Override
     public boolean needsDoor()
@@ -54,156 +57,113 @@ public final class Marche implements CiteStructure
     public void build(final Site site)
     {
         final CitePlan plan = site.plan();
-        final Element arc = plan == null ? null : plan.element("etals_du_marche");
-        if (arc == null)
+        if (plan == null)
         {
             return;
         }
-        final double[] v = arc.shape().v();
-        final Canvas c = site.canvas();
-        final long seed = site.seed();
-        final double mid = (v[2] + v[3]) / 2;
-        // The stalls the logical plan declares (none declared: every stall clear of the fountain)
-        final Set<Integer> declared = declared(plan, v, mid);
-        for (int x = -100; x <= 100; x++)
+        final Element arc = plan.element("etals_du_marche");
+        if (arc != null)
         {
-            for (int z = -60; z <= 25; z++)
+            crescent(site, plan, arc.shape().v());
+        }
+        if (plan.circulation != null)
+        {
+            for (final CiteCirculation.Lot lot : plan.circulation.lotsOf(STALLS))
             {
-                final double dx = x + 0.5 - v[0];
-                final double dz = z + 0.5 - v[1];
-                final double d = Math.hypot(dx, dz);
-                // The fountain's square interrupts the row of stalls: its side opens onto the Grand-rue
-                if (!arc.shape().contains(x + 0.5, z + 0.5) || declared == null && Math.hypot(x + 0.5, z + 0.5) < FOUNTAIN_CLEAR)
+                final Etals.Metier metier = Etals.METIERS.get(lot.id());
+                if (metier != null && lot.door() != null && "circle".equals(lot.shape().type()))
                 {
-                    continue;
-                }
-                final double s = (Math.toDegrees(Math.atan2(dz, dx)) - v[4]) * Math.PI / 180 * mid;
-                final int k = (int) Math.floor(s / UNIT);
-                if (declared != null && !declared.contains(k))
-                {
-                    // No stall on this lot of the arc, nor anything in the gap after it: the square stays open there
-                    continue;
-                }
-                final double u = s - k * UNIT;
-                final int iv = (int) Math.floor(v[3] - d);
-                final int g = site.ground(x, z);
-                final Direction in = inward(dx, dz);
-                if (u >= FIRST && u < FIRST + 5)
-                {
-                    stall(c, x, z, g, k, (int) Math.floor(u - FIRST), iv, in, seed);
-                }
-                else
-                {
-                    gap(c, x, z, g, k, u - (FIRST + 5), iv, seed);
+                    stall(site, lot, metier);
                 }
             }
         }
+        crowd(site);
+    }
+
+    private static boolean clearOfFountain(final double x, final double z, final double reach)
+    {
+        return Math.hypot(x + 0.5, z + 0.5) - reach >= FOUNTAIN_CLEAR;
+    }
+
+    /**
+     * The first pass: the crescent's decor, every piece clear of the fountain's square.
+     */
+    private static void crescent(final Site site, final CitePlan plan, final double[] v)
+    {
+        final Canvas c = site.canvas();
+        final long seed = site.seed();
+        final double mid = (v[2] + v[3]) / 2;
         final Element square = plan.element("place_du_croissant_marche");
         final double inner = square == null ? 115 : square.shape().v()[2];
         promenade(c, site, v, inner, seed);
         banners(c, site, v, inner);
         islands(c, site, v, inner, seed);
-        // A row of lamps between the beds and the stalls, so the square is lit from end to end
+        // A row of lamps between the beds and the old row of stalls, so the square is lit from end to end
         for (double a = v[4] + 3; a <= v[5] - 3; a += 6)
         {
             final double ang = Math.toRadians(a);
             final int lx = (int) Math.floor(v[0] + Math.cos(ang) * ((inner + v[2]) / 2 + 10));
             final int lz = (int) Math.floor(v[1] + Math.sin(ang) * ((inner + v[2]) / 2 + 10));
-            if (Math.hypot(lx + 0.5, lz + 0.5) >= FOUNTAIN_CLEAR)
+            if (clearOfFountain(lx, lz, 1))
             {
                 Lampadaires.lamp(c, lx, site.ground(lx, lz), lz);
             }
         }
         life(site, v, mid);
-        // One peddler in the middle stall (the declared stall nearest the middle), looking at the square
-        final int kMid = nearest(declared, (int) (Math.toRadians((v[5] - v[4]) / 2) * mid / UNIT));
-        final double sMid = kMid * UNIT + FIRST + 2.5;
-        final double ang = Math.toRadians(v[4]) + sMid / mid;
-        final double rr = v[3] - 2.5;
-        final int px = (int) Math.floor(v[0] + Math.cos(ang) * rr);
-        final int pz = (int) Math.floor(v[1] + Math.sin(ang) * rr);
-        site.vendor(px, site.ground(px, pz) + 1, pz, inward(Math.cos(ang), Math.sin(ang)), "colporteur");
-        crowd(site, v, mid);
+        // The peddler keeps his own catalogue and his place on the crescent, beside his barrel and a crate of cloth
+        final double ang = Math.toRadians(PEDDLER_ANGLE);
+        final double r = inner + 9.5;
+        final int px = (int) Math.floor(v[0] + Math.cos(ang) * r);
+        final int pz = (int) Math.floor(v[1] + Math.sin(ang) * r);
+        final Direction toSquare = inward(Math.cos(ang), Math.sin(ang)).getOpposite();
+        final int g = site.ground(px, pz);
+        site.vendor(px, g + 1, pz, toSquare, "colporteur");
+        final Direction side = toSquare.getClockWise();
+        c.set(px + side.getStepX(), site.ground(px + side.getStepX(), pz + side.getStepZ()) + 1, pz + side.getStepZ(), Mats.TONNEAU.facing(toSquare));
+        c.set(px - side.getStepX(), site.ground(px - side.getStepX(), pz - side.getStepZ()) + 1, pz - side.getStepZ(), Mats.CAISSE_TISSUS.get());
+        // Two of his customers, in front of him
+        for (int i = 0; i < 2; i++)
+        {
+            final int sx = px + toSquare.getStepX() * 2 + side.getStepX() * (i == 0 ? 1 : -1);
+            final int sz = pz + toSquare.getStepZ() * 2 + side.getStepZ() * (i == 0 ? 1 : -1);
+            Spots.figurant(site, sx, site.ground(sx, sz) + 1, sz, toSquare.getOpposite(), i == 0 ? "bourgeois" : "passante", "colporteur-" + i);
+        }
     }
 
     /**
-     * The stall numbers k (counted along the arc, as in {@link #build}) of the lots the logical plan declares for the arc,
-     * or null when it declares none. A lot's centre falls in the middle of its stall.
+     * The crowd of the fountain's square, at the edge of its four ways: the town crier beside the south way, a guard at the
+     * mouth of the east and of the west way, and a shopper in front of each stall next to a way, looking at its wares.
      */
-    private static Set<Integer> declared(final CitePlan plan, final double[] v, final double mid)
+    private static void crowd(final Site site)
     {
-        if (plan.circulation == null || plan.circulation.lotsOf("etals_du_marche").isEmpty())
-        {
-            return null;
-        }
-        final Set<Integer> ks = new TreeSet<>();
-        for (final CiteCirculation.Lot lot : plan.circulation.lotsOf("etals_du_marche"))
-        {
-            final double[] b = lot.shape().bounds();
-            final double dx = (b[0] + b[2]) / 2 - v[0];
-            final double dz = (b[1] + b[3]) / 2 - v[1];
-            final double s = (Math.toDegrees(Math.atan2(dz, dx)) - v[4]) * Math.PI / 180 * mid;
-            ks.add((int) Math.floor(s / UNIT));
-        }
-        return ks;
-    }
-
-    private static int nearest(final Set<Integer> declared, final int k)
-    {
-        if (declared == null || declared.contains(k))
-        {
-            return k;
-        }
-        int best = k;
-        for (final int d : declared)
-        {
-            if (best == k || Math.abs(d - k) < Math.abs(best - k))
-            {
-                best = d;
-            }
-        }
-        return best;
-    }
-
-    /**
-     * The market's crowd, in the open walk in front of the stalls: the town crier at the middle of the arc, a guard at each end,
-     * and every third stall a shopper or two to stroll and look at the wares.
-     */
-    private static void crowd(final Site site, final double[] v, final double mid)
-    {
-        final int stalls = (int) (Math.toRadians(v[5] - v[4]) * mid / UNIT);
+        Spots.figurant(site, CRIER[0], site.ground(CRIER[0], CRIER[1]) + 1, CRIER[1], Direction.SOUTH, "crieur_marche", "milieu");
+        Spots.figurant(site, 16, site.ground(16, -5) + 1, -5, Direction.EAST, "garde_imperial", "marche-est");
+        Spots.figurant(site, -17, site.ground(-17, -5) + 1, -5, Direction.WEST, "garde_imperial", "marche-ouest");
         final String[] shoppers = {"passante", "bourgeois", "passant", "ouvrier"};
-        final double depth = 8.5;
-        final int[] c = at(v, mid, stalls / 2, 2.5, depth);
-        Spots.figurant(site, c[0], site.ground(c[0], c[1]) + 1, c[1], facingStall(v, c), "crieur_marche", "milieu");
-        for (final int k : new int[] {2, stalls - 3})
+        final CitePlan plan = site.plan();
+        if (plan == null || plan.circulation == null)
         {
-            final int[] g = at(v, mid, k, 2.5, depth);
-            Spots.figurant(site, g[0], site.ground(g[0], g[1]) + 1, g[1], facingStall(v, g), "garde_imperial", "marche" + k);
+            return;
         }
         int i = 0;
-        for (int k = 3; k < stalls - 3; k += 3)
+        for (final CiteCirculation.Lot lot : plan.circulation.lotsOf(STALLS))
         {
-            for (int j = 0; j < 2; j++)
+            if (!SHOPPED.contains(lot.id()))
             {
-                if (Math.abs(k - stalls / 2) <= 1)
-                {
-                    continue;
-                }
-                final int[] s = at(v, mid, k, 1.0 + j * 2.5, depth + j * 2);
-                final String who = shoppers[Math.floorMod(i++, shoppers.length)];
-                Spots.figurant(site, s[0], site.ground(s[0], s[1]) + 1, s[1], facingStall(v, s), who, "marche" + k + "-" + j);
+                continue;
             }
+            final double[] s = lot.shape().v();
+            final double d = Math.hypot(s[0], s[1]);
+            // In the walk between the fountain's rim and the counter, on the line from the fountain to the stall
+            final int x = (int) Math.floor(s[0] / d * 16);
+            final int z = (int) Math.floor(s[1] / d * 16);
+            final String who = shoppers[Math.floorMod(i++, shoppers.length)];
+            Spots.figurant(site, x, site.ground(x, z) + 1, z, cardinal(s[0] - x - 0.5, s[1] - z - 0.5), who, "marche-" + lot.id());
         }
     }
 
-    /**
-     * Toward the stalls (away from the square's centre).
-     */
-    private static Direction facingStall(final double[] v, final int[] at)
-    {
-        return inward(at[0] - v[0], at[1] - v[1]).getOpposite();
-    }
+    /** The stalls next to a way, each with a shopper in front: east and west the outermost, south the two by the Grand-rue, north both. */
+    private static final Set<String> SHOPPED = Set.of("etal_fruits", "etal_poissons", "etal_fromages", "etal_viande", "etal_epices", "etal_pain");
 
     /**
      * The side of the square, the cardinal direction closest to the way from this point to the arc's centre.
@@ -214,72 +174,116 @@ public final class Marche implements CiteStructure
     }
 
     /**
-     * iu 0…4 along the stall, iv 0 (the back, on the rim) to 4 (the front, toward the square).
+     * The cardinal direction closest to this way.
      */
-    private static void stall(final Canvas c, final int x, final int z, final int g, final int k, final int iu, final int iv, final Direction in, final long seed)
+    static Direction cardinal(final double dx, final double dz)
     {
-        final Mat awning = AWNINGS[Math.floorMod(k, AWNINGS.length)];
-        final Mat crate = CRATES[Math.floorMod(k, CRATES.length)];
-        c.set(x, g, z, Palettes.PLANCHER.get());
-        final boolean corner = (iu == 0 || iu == 4) && (iv == 0 || iv == 4);
-        if (corner)
-        {
-            for (int y = g + 1; y <= g + 3; y++)
-            {
-                c.set(x, y, z, Palettes.RAMBARDE.get());
-            }
-            if (iv == 4)
-            {
-                c.set(x, g + 3, z, Blocks.LANTERN.defaultBlockState().setValue(net.minecraft.world.level.block.LanternBlock.HANGING, true));
-            }
-        }
-        if (iv >= 1)
-        {
-            c.set(x, g + 4, z, awning.facing(in));
-        }
-        else
-        {
-            c.set(x, g + 4, z, Palettes.PLANCHER.get());
-        }
-        if (iv == 3)
-        {
-            c.set(x, g + 1, z, Mats.ETAL.facing(in));
-        }
-        else if (iv == 1 && (iu == 1 || iu == 3))
-        {
-            c.set(x, g + 1, z, crate.get());
-            if (iu == 3)
-            {
-                c.set(x, g + 2, z, CRATES[Math.floorMod(k + 1, CRATES.length)].get());
-            }
-        }
-        else if (iv == 2 && iu == 0)
-        {
-            c.set(x, g + 1, z, Mats.TONNEAU.facing(in.getClockWise()));
-        }
-        else if (iv == 0 && iu == 2)
-        {
-            // A hanging lantern from the back beam
-            c.set(x, g + 3, z, Blocks.LANTERN.defaultBlockState().setValue(net.minecraft.world.level.block.LanternBlock.HANGING, true));
-            c.set(x, g + 4, z, Palettes.PLANCHER.get());
-        }
+        return Math.abs(dx) >= Math.abs(dz) ? (dx > 0 ? Direction.EAST : Direction.WEST) : (dz > 0 ? Direction.SOUTH : Direction.NORTH);
     }
 
-    private static void gap(final Canvas c, final int x, final int z, final int g, final int k, final double along, final int iv, final long seed)
+    /**
+     * One stall on its lot: the 5 × 5 square of the lot's diameter, turned so its front faces the lot's door (toward the
+     * fountain), as the controller's C3 sees it. In the stall's own grid, iu 0…4 runs along the front and iv 0 (the back)
+     * to 4 (the front); the grid is turned, so the cells of a feature drawn once (a post, a crate, the vendor) are the ones
+     * nearest to its place on that grid, and a crate is never drawn twice.
+     */
+    private static void stall(final Site site, final CiteCirculation.Lot lot, final Etals.Metier metier)
     {
-        if (along < 0.5 || along >= 2.5 || iv != 2)
+        final Canvas c = site.canvas();
+        final double[] s = lot.shape().v();
+        final double cx = s[0];
+        final double cz = s[1];
+        final double half = s[2];
+        double ux = lot.door().x() - cx;
+        double uz = lot.door().z() - cz;
+        final double n = Math.hypot(ux, uz);
+        ux /= n;
+        uz /= n;
+        final Direction in = cardinal(ux, uz);
+        final int reach = (int) Math.ceil(half * Math.sqrt(2)) + 1;
+        for (int x = (int) Math.floor(cx) - reach; x <= (int) Math.floor(cx) + reach; x++)
         {
-            return;
+            for (int z = (int) Math.floor(cz) - reach; z <= (int) Math.floor(cz) + reach; z++)
+            {
+                final double dx = x + 0.5 - cx;
+                final double dz = z + 0.5 - cz;
+                final double a = dx * ux + dz * uz;
+                final double b = dz * ux - dx * uz;
+                if (Math.max(Math.abs(a), Math.abs(b)) > half + 1e-9)
+                {
+                    continue;
+                }
+                final int iv = Math.min(4, Math.max(0, (int) Math.floor(a + half)));
+                final int g = site.ground(x, z);
+                c.set(x, g, z, Palettes.PLANCHER.get());
+                c.set(x, g + 4, z, iv >= 1 ? metier.auvent().facing(in) : Palettes.PLANCHER.get());
+                if (iv == 3)
+                {
+                    c.set(x, g + 1, z, Mats.ETAL.facing(in));
+                }
+            }
         }
-        if (Math.floorMod(k, 2) == 0 && along >= 1.0 && along < 2.0)
+        // Posts at the four corners, a hanging lantern on the two in front
+        for (final int iu : new int[] {0, 4})
         {
-            Lampadaires.lamp(c, x, g, z);
+            for (final int iv : new int[] {0, 4})
+            {
+                final int[] p = cell(cx, cz, ux, uz, half, iu, iv);
+                final int g = site.ground(p[0], p[1]);
+                c.set(p[0], g + 1, p[1], Palettes.RAMBARDE.get());
+                c.set(p[0], g + 2, p[1], Palettes.RAMBARDE.get());
+                c.set(p[0], g + 3, p[1], iv == 4 ? Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true) : Palettes.RAMBARDE.get());
+            }
         }
-        else if (along >= 1.0 && along < 2.0)
+        // A lantern hanging from the back beam
+        int[] p = cell(cx, cz, ux, uz, half, 2, 0);
+        c.set(p[0], site.ground(p[0], p[1]) + 3, p[1], Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true));
+        // The two crates of the goods, a barrel on its side
+        p = cell(cx, cz, ux, uz, half, 1, 1);
+        c.set(p[0], site.ground(p[0], p[1]) + 1, p[1], metier.caisseA().get());
+        p = cell(cx, cz, ux, uz, half, 3, 1);
+        c.set(p[0], site.ground(p[0], p[1]) + 1, p[1], metier.caisseB().get());
+        p = cell(cx, cz, ux, uz, half, 0, 2);
+        c.set(p[0], site.ground(p[0], p[1]) + 1, p[1], Mats.TONNEAU.facing(in.getClockWise()));
+        // The vendor behind the counter, in the middle of the stall, nothing over his head but the awning
+        p = cell(cx, cz, ux, uz, half, 2, 2);
+        final int g = site.ground(p[0], p[1]);
+        c.clear(p[0], g + 1, p[1], p[0], g + 3, p[1]);
+        site.vendor(p[0], g + 1, p[1], in, metier.vendeur());
+    }
+
+    /**
+     * The block nearest to the centre of cell (iu, iv) of a stall's turned grid.
+     */
+    static int[] cell(final double cx, final double cz, final double ux, final double uz, final double half, final int iu, final int iv)
+    {
+        final double a = iv + 0.5 - half;
+        final double b = iu + 0.5 - half;
+        // b runs along dz·ux − dx·uz: its unit vector is (−uz, ux)
+        final double px = cx + a * ux - b * uz;
+        final double pz = cz + a * uz + b * ux;
+        // The nearest block whose centre is on the stall's floor (a corner's nearest block can fall just outside it)
+        int[] best = null;
+        double bestDistance = Double.MAX_VALUE;
+        for (int x = (int) Math.floor(px) - 1; x <= (int) Math.floor(px) + 1; x++)
         {
-            c.set(x, g + 1, z, Blocks.BARREL.defaultBlockState());
-            c.set(x, g + 2, z, Brush.pottedFlower(seed, x, g + 2, z));
+            for (int z = (int) Math.floor(pz) - 1; z <= (int) Math.floor(pz) + 1; z++)
+            {
+                final double dx = x + 0.5 - cx;
+                final double dz = z + 0.5 - cz;
+                if (Math.max(Math.abs(dx * ux + dz * uz), Math.abs(dz * ux - dx * uz)) > half + 1e-9)
+                {
+                    continue;
+                }
+                final double d = Math.hypot(x + 0.5 - px, z + 0.5 - pz);
+                if (d < bestDistance - 1e-9)
+                {
+                    bestDistance = d;
+                    best = new int[] {x, z};
+                }
+            }
         }
+        return best != null ? best : new int[] {(int) Math.floor(px), (int) Math.floor(pz)};
     }
 
     /**
@@ -294,7 +298,7 @@ public final class Marche implements CiteStructure
             final int x = (int) Math.floor(v[0] + Math.cos(ang) * r);
             final int z = (int) Math.floor(v[1] + Math.sin(ang) * r);
             final int step = (int) Math.round((a - v[4]) / 1.0);
-            if (Math.hypot(x + 0.5, z + 0.5) < FOUNTAIN_CLEAR)
+            if (!clearOfFountain(x, z, 0))
             {
                 continue;
             }
@@ -321,12 +325,17 @@ public final class Marche implements CiteStructure
     private static void islands(final Canvas c, final Site site, final double[] v, final double inner, final long seed)
     {
         final double r = (inner + v[2]) / 2 + 4;
-        final double[] angles = {v[4] + 7, v[4] + 16, v[5] - 16, v[5] - 7};
+        // The two inner beds a degree further out than before, or their benches entered the fountain's square
+        final double[] angles = {v[4] + 7, v[4] + 15, v[5] - 15, v[5] - 7};
         for (int i = 0; i < angles.length; i++)
         {
             final double ang = Math.toRadians(angles[i]);
             final int cx = (int) Math.floor(v[0] + Math.cos(ang) * r);
             final int cz = (int) Math.floor(v[1] + Math.sin(ang) * r);
+            if (!clearOfFountain(cx, cz, 4.5))
+            {
+                continue;
+            }
             final int g = site.ground(cx, cz);
             for (int dx = -3; dx <= 3; dx++)
             {
@@ -352,7 +361,8 @@ public final class Marche implements CiteStructure
     }
 
     /**
-     * Where a point lies in the stall row: stall k, {@code along} blocks into its five, {@code depth} blocks in from the rim.
+     * Where a point lies along the crescent's outer edge, laid out as the old row of stalls was: lot k of {@link #UNIT}
+     * blocks, {@code along} blocks into its five, {@code depth} blocks in from the rim.
      */
     private static int[] at(final double[] v, final double mid, final int k, final double along, final double depth)
     {
@@ -362,24 +372,24 @@ public final class Marche implements CiteStructure
     }
 
     /**
-     * Animals and a donkey of the market: parrots on two stalls' back beams, hens pecking in front of the apple stall, a
-     * cat on a stall floor, a donkey in a gap with its hay.
+     * Animals and a donkey of the crescent, all clear of the fountain's square: parrots, hens pecking, two cats, a donkey
+     * with its hay.
      */
     private static void life(final Site site, final double[] v, final double mid)
     {
         final Canvas c = site.canvas();
         int[] p = at(v, mid, 2, 0.5, 0.5);
-        site.animal(p[0], site.ground(p[0], p[1]) + 5, p[1], "minecraft:parrot", "perroquet-0");
-        p = at(v, mid, 13, 0.5, 0.5);
-        site.animal(p[0], site.ground(p[0], p[1]) + 5, p[1], "minecraft:parrot", "perroquet-1");
+        site.animal(p[0], site.ground(p[0], p[1]) + 1, p[1], "minecraft:parrot", "perroquet-0");
+        p = at(v, mid, 16, 0.5, 0.5);
+        site.animal(p[0], site.ground(p[0], p[1]) + 1, p[1], "minecraft:parrot", "perroquet-1");
         for (int i = 0; i < 3; i++)
         {
-            p = at(v, mid, 7, 1 + i * 1.5, 5.8);
+            p = at(v, mid, 3, 1 + i * 1.5, 5.8);
             site.animal(p[0], site.ground(p[0], p[1]) + 1, p[1], "minecraft:chicken", "poule-" + i);
         }
         p = at(v, mid, 1, 2.5, 2.5);
         site.animal(p[0], site.ground(p[0], p[1]) + 1, p[1], "minecraft:cat", "chat-0");
-        p = at(v, mid, 11, 0.5, 2.5);
+        p = at(v, mid, 17, 0.5, 2.5);
         site.animal(p[0], site.ground(p[0], p[1]) + 1, p[1], "minecraft:cat", "chat-1");
         p = at(v, mid, 4, 5.3, 2.0);
         final int g = site.ground(p[0], p[1]);
@@ -400,6 +410,10 @@ public final class Marche implements CiteStructure
             final double ang = Math.toRadians(a);
             final int x = (int) Math.floor(v[0] + Math.cos(ang) * r);
             final int z = (int) Math.floor(v[1] + Math.sin(ang) * r);
+            if (!clearOfFountain(x, z, 0))
+            {
+                continue;
+            }
             final int g = site.ground(x, z);
             c.set(x, g, z, Palettes.PIERRE_CHAINE.get());
             for (int y = g + 1; y <= g + 7; y++)

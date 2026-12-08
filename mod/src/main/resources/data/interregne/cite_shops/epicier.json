@@ -1,0 +1,14 @@
+{
+  "nom": "Épicier",
+  "offres": [
+    {"objet": "minecraft:sugar", "quantite": 16, "prix": 24, "categorie": "Épices"},
+    {"objet": "minecraft:honey_bottle", "quantite": 2, "prix": 30, "categorie": "Épices"},
+    {"objet": "minecraft:cocoa_beans", "quantite": 16, "prix": 24, "categorie": "Épices"},
+    {"objet": "minecolonies:soysauce", "quantite": 4, "prix": 16, "categorie": "Épices"},
+    {"objet": "minecolonies:nether_pepper", "quantite": 8, "prix": 12, "categorie": "Épices"},
+    {"objet": "minecolonies:mint", "quantite": 8, "prix": 12, "categorie": "Épices"}
+  ],
+  "rachat": [
+    {"objet": "minecraft:cocoa_beans", "quantite": 16, "prix": 8}
+  ]
+}

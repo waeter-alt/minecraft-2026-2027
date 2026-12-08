@@ -7,7 +7,8 @@ l'équilibrage on retouche ce fichier puis on relance :
     python -I -X utf8 mod/tools/gen_boutiques.py
 
 Les objets des mods du pack sont vérifiés contre mod/src/test/resources/objets_du_pack.txt (extrait des fichiers de
-langue des jars) ; les objets vanilla sont vérifiés par ShopCatalogTest. Les sacs à dos de Sophisticated Backpacks ne
+langue des jars, MineColonies par tools/extraire_objets_minecolonies.py) ; les objets vanilla sont vérifiés par
+ShopCatalogTest. Les sacs à dos de Sophisticated Backpacks ne
 sont pas dans la liste (leur jar n'est pas dans le dépôt) : leurs identifiants sont ceux de la version 3 du mod.
 """
 import json
@@ -349,10 +350,80 @@ def aubergiste():
     offres += [o("minecraft:bread", 10, c, quantite=4), o("minecraft:apple", 8, c, quantite=4), o("minecraft:cooked_beef", 28, c, quantite=4),
                o("minecraft:cooked_chicken", 26, c, quantite=4), o("minecraft:baked_potato", 14, c, quantite=4), o("minecraft:cooked_salmon", 24, c, quantite=4),
                o("minecraft:milk_bucket", 12, c)]
-    return {"nom": "Aubergiste", "offres": offres, "rachat": [
-        rachat("minecraft:beef", 8, 20), rachat("minecraft:porkchop", 8, 18), rachat("minecraft:chicken", 8, 16), rachat("minecraft:mutton", 8, 16),
-        rachat("minecraft:cod", 8, 12), rachat("minecraft:salmon", 8, 14), rachat("minecraft:potato", 16, 10), rachat("minecraft:carrot", 16, 10),
-        rachat("minecraft:egg", 16, 12), rachat("minecraft:wheat", 16, 8), rachat("minecraft:pumpkin", 8, 12), rachat("minecraft:sweet_berries", 16, 12)]}
+    # Ses rachats de produits crus sont passés aux marchands du marché qui les vendent (boucher, poissonnier, volailler…)
+    return {"nom": "Aubergiste", "offres": offres, "rachat": []}
+
+
+# --------------------------------------------------------------------------------------------------------------------
+# Le marché de la fontaine (place/Etals.java) : des produits de base, au lot, sur l'échelle des Provisions de l'aubergiste
+# (pain à 10 les 4, pomme à 8 les 4). Le cru coûte moins que le cuit de l'auberge, et chaque objet se vend plus cher à
+# l'unité que tout ce qu'on en rachète dans la cité (règle anti-boucle, vérifiée plus bas et par ShopCatalogTest).
+LEGUMES_MINECOLONIES = ("tomato", "onion", "garlic", "corn", "rice", "eggplant", "bell_pepper", "cabbage", "chickpea", "durum",
+                        "soybean", "peas", "mint", "nether_pepper", "butternut_squash")
+
+
+def fruitier():
+    c = "Fruits"
+    offres = [o("minecraft:apple", 8, c, quantite=4), o("minecraft:sweet_berries", 24, c, quantite=16), o("minecraft:glow_berries", 32, c, quantite=16),
+              o("minecraft:melon_slice", 12, c, quantite=8), o("minecraft:melon", 10, c), o("minecraft:pumpkin", 16, c, quantite=4),
+              rare("minecraft:golden_apple", 90, c, stock=2)]
+    return {"nom": "Fruitier", "offres": offres, "rachat": [
+        rachat("minecraft:apple", 16, 12), rachat("minecraft:sweet_berries", 16, 12), rachat("minecraft:pumpkin", 8, 12)]}
+
+
+def poissonnier():
+    c = "Poissons"
+    offres = [o("minecraft:cod", 24, c, quantite=8), o("minecraft:salmon", 28, c, quantite=8), o("minecraft:tropical_fish", 16, c, quantite=4),
+              o("minecraft:ink_sac", 24, c, quantite=8), o("minecraft:dried_kelp", 20, c, quantite=16)]
+    return {"nom": "Poissonnier", "offres": offres, "rachat": [rachat("minecraft:cod", 8, 12), rachat("minecraft:salmon", 8, 14)]}
+
+
+def boucher():
+    c = "Viandes"
+    offres = [o("minecraft:beef", 28, c, quantite=8), o("minecraft:porkchop", 26, c, quantite=8), o("minecraft:mutton", 24, c, quantite=8),
+              o("minecraft:rabbit", 14, c, quantite=4), o("minecraft:leather", 24, c, quantite=8)]
+    return {"nom": "Boucher", "offres": offres, "rachat": [
+        rachat("minecraft:beef", 8, 20), rachat("minecraft:porkchop", 8, 18), rachat("minecraft:mutton", 8, 16)]}
+
+
+def fromager():
+    c = "Fromages"
+    offres = [o("minecolonies:cheddar_cheese", 24, c, quantite=4), o("minecolonies:feta_cheese", 24, c, quantite=4),
+              o("minecolonies:creamcheese", 20, c, quantite=4), o("minecolonies:butter", 16, c, quantite=4),
+              o("minecraft:milk_bucket", 12, c), o("minecolonies:large_milk_bottle", 10, c)]
+    return {"nom": "Fromager", "offres": offres, "rachat": [rachat("minecraft:milk_bucket", 1, 4)]}
+
+
+def boulanger():
+    c = "Pains et grains"
+    offres = [o("minecraft:wheat", 20, c, quantite=16), o("minecolonies:durum", 24, c, quantite=16), o("minecraft:bread", 10, c, quantite=4),
+              o("minecolonies:manchet_bread", 14, c, quantite=4), o("minecolonies:flatbread", 12, c, quantite=4),
+              o("minecolonies:cornmeal", 16, c, quantite=8)]
+    return {"nom": "Boulanger", "offres": offres, "rachat": [rachat("minecraft:wheat", 16, 8)]}
+
+
+def maraicher():
+    offres = [o("minecolonies:" + legume, 12, "Légumes", quantite=8) for legume in LEGUMES_MINECOLONIES]
+    c = "Racines"
+    offres += [o("minecraft:potato", 20, c, quantite=16), o("minecraft:carrot", 20, c, quantite=16), o("minecraft:beetroot", 20, c, quantite=16)]
+    return {"nom": "Maraîcher", "offres": offres, "rachat": [rachat("minecraft:potato", 16, 10), rachat("minecraft:carrot", 16, 10)]}
+
+
+def volailler():
+    c = "Volailles"
+    offres = [o("minecraft:chicken", 20, c, quantite=8), o("minecraft:egg", 20, c, quantite=16), o("minecraft:feather", 20, c, quantite=16)]
+    return {"nom": "Volailler", "offres": offres, "rachat": [rachat("minecraft:chicken", 8, 16), rachat("minecraft:egg", 16, 12)]}
+
+
+def epicier():
+    c = "Épices"
+    offres = [o("minecraft:sugar", 24, c, quantite=16), o("minecraft:honey_bottle", 30, c, quantite=2), o("minecraft:cocoa_beans", 24, c, quantite=16),
+              o("minecolonies:soysauce", 16, c, quantite=4), o("minecolonies:nether_pepper", 12, c, quantite=8), o("minecolonies:mint", 12, c, quantite=8)]
+    return {"nom": "Épicier", "offres": offres, "rachat": [rachat("minecraft:cocoa_beans", 16, 8)]}
+
+
+MARCHE = {"fruitier": fruitier, "poissonnier": poissonnier, "boucher": boucher, "fromager": fromager, "boulanger": boulanger,
+          "maraicher": maraicher, "volailler": volailler, "epicier": epicier}
 
 
 def croupier():
@@ -381,6 +452,48 @@ def ecrire(vendeur, catalogue):
     print(f"{vendeur}: {len(catalogue['offres'])} offres, {len(catalogue['rachat'])} rachats")
 
 
+def rachat_imperial():
+    """Ce que l'Empire paie à l'unité (cite_services/rachat.json, comme services/Appraisal) : prix listé, sinon le défaut ;
+    rien pour un objet refusé. Les objets à durabilité et les étiquettes sont laissés de côté (le marché n'en vend pas)."""
+    with open(os.path.join(MOD, "src", "main", "resources", "data", "interregne", "cite_services", "rachat.json"), encoding="utf-8") as f:
+        t = json.load(f)
+    refuses = set(t.get("refuses", []))
+    return lambda objet: 0 if objet in refuses else t.get("prix", {}).get(objet, t.get("defaut", 0))
+
+
+def boucles_d_argent(catalogues):
+    """La règle anti-boucle : pour chaque objet vendu sans composant par un marchand du marché, le prix à l'unité est
+    strictement au-dessus de tout rachat à l'unité, chez n'importe quel vendeur de la cité (les catalogues écrits ici et
+    ceux de cite_shops écrits à la main) comme au rachat impérial de l'Hôtel des Ventes. Rend la liste des fautes."""
+    tous = dict(catalogues)
+    for nom in os.listdir(SORTIE):
+        vendeur = nom[:-5]
+        if nom.endswith(".json") and vendeur not in tous:
+            with open(os.path.join(SORTIE, nom), encoding="utf-8") as f:
+                tous[vendeur] = json.load(f)
+    rachats = {}
+    for vendeur, cat in tous.items():
+        for ligne in cat.get("rachat", []):
+            if "composants" not in ligne:
+                unite = ligne["prix"] / ligne.get("quantite", 1)
+                if unite > rachats.get(ligne["objet"], (0, ""))[0]:
+                    rachats[ligne["objet"]] = (unite, vendeur)
+    imperial = rachat_imperial()
+    fautes = []
+    for vendeur in MARCHE:
+        for ligne in tous[vendeur]["offres"]:
+            if "composants" in ligne:
+                continue
+            objet = ligne["objet"]
+            vente = ligne["prix"] / ligne.get("quantite", 1)
+            haut, qui = rachats.get(objet, (0, ""))
+            if imperial(objet) > haut:
+                haut, qui = imperial(objet), "rachat impérial"
+            if vente <= haut:
+                fautes.append(f"boucle d'argent : {vendeur} vend {objet} {vente:.2f} l'unité, {qui} le rachète {haut:.2f}")
+    return fautes
+
+
 if __name__ == "__main__":
     ecrire("armurier", armurier())
     ecrire("mage", mage())
@@ -390,6 +503,10 @@ if __name__ == "__main__":
     ecrire("joaillier", joaillier())
     ecrire("aubergiste", aubergiste())
     ecrire("croupier", croupier())
+    marche = {vendeur: fabrique() for vendeur, fabrique in MARCHE.items()}
+    for vendeur, catalogue in marche.items():
+        ecrire(vendeur, catalogue)
+    ERREURS += boucles_d_argent(marche)
     if ERREURS:
         print("\n".join(sorted(set(ERREURS))))
         sys.exit(1)

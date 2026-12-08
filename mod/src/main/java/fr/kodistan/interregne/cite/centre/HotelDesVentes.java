@@ -49,6 +49,10 @@ public final class HotelDesVentes implements CiteStructure
         final int yg = site.y();
         final long seed = site.seed();
         final int mid = w / 2;
+        // The hall's door on the gate's axis: a plot turned to face north puts the declared door one column off the middle,
+        // and the porch only joins a gate and a door that line up
+        final int gx = Portail.declared(site) ? Portail.declaredX(site) : -1;
+        final int dm = gx >= 0 && Math.abs(gx + 1 - mid) <= 1 ? gx + 1 : mid;
         final Palette p = Palettes.COLOMBAGES.withPlaster(Palettes.CREPI_CREME).withShutter(Palettes.VOLET_VERT);
 
         final int x0 = 3;
@@ -102,8 +106,8 @@ public final class HotelDesVentes implements CiteStructure
         Detail.baiesAutour(boxes, boxes.get(0), c, new int[] {yg + 2, floorY[1] + 1}, new int[] {3, 2}, 2, p, true, 0.4, seed, u -> true, Direction.SOUTH);
         Detail.baiesAutour(boxes, boxes.get(1), c, new int[] {yg + 2, towerFloor[1] + 1}, new int[] {2, 2}, 1, p, true, 0.0, seed + 5, u -> true, Direction.SOUTH);
         Detail.baiesAutour(boxes, boxes.get(2), c, new int[] {yg + 2, floorY[1] + 1}, new int[] {3, 2}, 2, p, true, 0.4, seed + 9, u -> true, Direction.SOUTH);
-        porte(c, mid, zq, yg, p);
-        for (int x = mid - 2; x <= mid + 1; x++)
+        porte(c, dm, zq, yg, p);
+        for (int x = dm - 2; x <= dm + 1; x++)
         {
             c.clear(x, yg + 1, zf, x, yg + 4, zf);
             c.set(x, yg + 5, zf, p.timber().axis(Direction.Axis.X));
@@ -129,13 +133,12 @@ public final class HotelDesVentes implements CiteStructure
         // The plot's gate on its edge, where the logical plan declares the door (the building stands back behind its yard).
         // No fence: the yard stays open with its stalls. On the hall's axis, a roofed porch joins the gate to the hall's door,
         // or the gate stood alone in the yard like a stone box with a door, and nobody saw where the way in was
-        if (Portail.declared(site))
+        if (gx >= 0)
         {
-            final int gx = Portail.declaredX(site);
             Portail.gate(site, c, gx, 2, yg, p.door(), p.trim().get(), Palettes.PAVE.get(), null);
-            if (gx == mid - 1)
+            if (gx == dm - 1)
             {
-                porche(c, mid, zq, d - 1, yg, p);
+                porche(c, dm, zq, d - 1, yg, p);
             }
         }
     }

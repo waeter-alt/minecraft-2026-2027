@@ -39,6 +39,13 @@ public final class Mats
     public static final Mat CAISSE_POISSONS = Mat.kit("caisse_marchandises_poissons", Blocks.LIGHT_BLUE_TERRACOTTA);
     public static final Mat CAISSE_TISSUS   = Mat.kit("caisse_marchandises_tissus", Blocks.MAGENTA_TERRACOTTA);
     public static final Mat CAISSE_LEGUMES  = Mat.kit("caisse_marchandises_legumes", Blocks.GREEN_TERRACOTTA);
+    public static final Mat CAISSE_VIANDE   = Mat.kit("caisse_marchandises_viande", Blocks.PINK_TERRACOTTA);
+    public static final Mat CAISSE_FROMAGES = Mat.kit("caisse_marchandises_fromages", Blocks.YELLOW_TERRACOTTA);
+    public static final Mat CAISSE_PAINS    = Mat.kit("caisse_marchandises_pains", Blocks.ORANGE_TERRACOTTA);
+    public static final Mat CAISSE_GRAIN    = Mat.kit("caisse_marchandises_grain", Blocks.HAY_BLOCK);
+    public static final Mat CAISSE_OEUFS    = Mat.kit("caisse_marchandises_oeufs", Blocks.WHITE_TERRACOTTA);
+    public static final Mat CAISSE_EPICES   = Mat.kit("caisse_marchandises_epices", Blocks.BROWN_TERRACOTTA);
+    public static final Mat CAISSE_BAIES    = Mat.kit("caisse_marchandises_baies", Blocks.PURPLE_TERRACOTTA);
 
     // Soft materials
     public static final Mat FEUILLES_CHENE   = leaves(Blocks.OAK_LEAVES);
