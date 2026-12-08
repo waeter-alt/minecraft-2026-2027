@@ -578,10 +578,6 @@ public final class Cathedrale implements CiteStructure
         k.set(22, 1, 42, Mat.kit("caisse_marchandises_pommes", Blocks.BARREL).get());
         k.set(22, 1, 41, Mat.kit("tonneau_couche", Blocks.BARREL).facing(Direction.SOUTH));
         k.site.vendor(21, k.g + 1, 42, Direction.SOUTH, "colporteur");
-        // Worshippers on the forecourt, a priest at the door
-        Spots.figurant(k.site, 13, k.g + 1, 44, Direction.NORTH, "pretre", "parvis");
-        Spots.figurant(k.site, 9, k.g + 1, 45, Direction.NORTH, "passante", "parvis-1");
-        Spots.figurant(k.site, 17, k.g + 1, 45, Direction.NORTH, "bourgeois", "parvis-2");
         // The plot's gate on its edge, where the logical plan declares the door: three leaves on the axis, at the foot of
         // the steps, on the level of the bottom step. No fence: the forecourt stays open
         if (Portail.declared(k.site))
@@ -589,6 +585,11 @@ public final class Cathedrale implements CiteStructure
             final int foot = Math.max(Math.min(k.site.ground(Ctx.AXIS, 44), k.g), k.g - 3);
             Portail.gate(k.site, k.c, Ctx.AXIS - 1, 3, foot, Palettes.PORTE_SOMBRE, Ctx.CHISELED.get(), Palettes.PAVE.get(), null);
         }
+        // Worshippers on the forecourt, a priest at the door; after the gate, so that
+        // Spots sees its leaves and pillars and stands no one in them (CiteSpawnsClearTest)
+        Spots.figurant(k.site, 13, k.g + 1, 44, Direction.NORTH, "pretre", "parvis");
+        Spots.figurant(k.site, 9, k.g + 1, 45, Direction.NORTH, "passante", "parvis-1");
+        Spots.figurant(k.site, 17, k.g + 1, 45, Direction.NORTH, "bourgeois", "parvis-2");
     }
 
     // --- garden --------------------------------------------------------------------------------------------------------
