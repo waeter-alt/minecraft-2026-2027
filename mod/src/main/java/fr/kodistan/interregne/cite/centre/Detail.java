@@ -14,7 +14,6 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CandleBlock;
 import net.minecraft.world.level.block.ChainBlock;
 import net.minecraft.world.level.block.LanternBlock;
-import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -329,11 +328,12 @@ final class Detail
     }
 
     /**
-     * A chair at (x, y, z) whose sitter looks toward {@code look}.
+     * A seat at (x, y, z) whose sitter looks toward {@code look}: the kit bench, so a right click sits the player down
+     * (the auction hall's bidders, the bank's and the tavern's tables). A vanilla stair here could not be sat on.
      */
     static void chaise(final Canvas c, final int x, final int y, final int z, final Direction look)
     {
-        c.set(x, y, z, Blocks.SPRUCE_STAIRS.defaultBlockState().setValue(StairBlock.FACING, look.getOpposite()));
+        c.set(x, y, z, BANC.facing(look));
     }
 
     /**

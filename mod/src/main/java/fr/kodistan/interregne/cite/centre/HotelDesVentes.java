@@ -27,7 +27,7 @@ import java.util.List;
 /**
  * The Auction House (n° 9): a tall timber-framed market hall with a covered arcade of stalls along its front and a belfry
  * at one corner whose bell calls the sales. Inside, a raised podium where the auctioneer stands (the
- * {@code commissaire_priseur}), benches for the bidders, side stalls and mannequins showing the lots, a gallery above. Behind,
+ * {@code commissaire_priseur}), benches for the bidders (kit benches, players sit on them), side stalls and mannequins showing the lots, a gallery above. Behind,
  * a loading yard with crates and a cart.
  */
 public final class HotelDesVentes implements CiteStructure
