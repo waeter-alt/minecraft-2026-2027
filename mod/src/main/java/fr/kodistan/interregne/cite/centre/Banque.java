@@ -499,18 +499,18 @@ public final class Banque implements CiteStructure
         {
             for (final int bx : new int[] {mid - 7, mid - 6, mid - 5, mid + 4, mid + 5, mid + 6})
             {
-                Detail.chaise(c, bx, yg + 1, bz, Direction.NORTH);
+                c.set(bx, yg + 1, bz, Detail.BANC.facing(Direction.NORTH));
             }
         }
         for (final int px : new int[] {x0 + 1, x1 - 1})
         {
             c.setIfAir(px, yg + 1, zb + 1, Blocks.POTTED_FLOWERING_AZALEA.defaultBlockState());
         }
-        // Benches along the front, plants by the door
+        // Benches along the front, backs to the wall, a pot of flowers beside each on the door side
         for (final int bx : new int[] {x0 + 3, x1 - 3})
         {
-            c.setIfAir(bx, yg + 1, zf - 1, Blocks.SPRUCE_STAIRS.defaultBlockState().setValue(net.minecraft.world.level.block.StairBlock.FACING, Direction.NORTH));
-            c.setIfAir(bx, yg + 2, zf - 1, Brush.pottedFlower(seed, bx, yg, zf));
+            c.setIfAir(bx, yg + 1, zf - 1, Detail.BANC.facing(Direction.NORTH));
+            c.setIfAir(bx < mid ? bx + 1 : bx - 1, yg + 1, zf - 1, Brush.pottedFlower(seed, bx, yg, zf));
         }
     }
 
@@ -611,8 +611,8 @@ public final class Banque implements CiteStructure
             if (i == 1)
             {
                 Detail.tapis(c, mid - 2, zf + 1, mid + 1, zf + 3, y, Blocks.RED_CARPET);
-                c.setIfAir(mid - 3, y, zf + 1, Blocks.DARK_OAK_STAIRS.defaultBlockState().setValue(net.minecraft.world.level.block.StairBlock.FACING, Direction.EAST));
-                c.setIfAir(mid - 3, y, zf + 2, Blocks.DARK_OAK_STAIRS.defaultBlockState().setValue(net.minecraft.world.level.block.StairBlock.FACING, Direction.EAST));
+                c.setIfAir(mid - 3, y, zf + 1, Detail.BANC.facing(Direction.EAST));
+                c.setIfAir(mid - 3, y, zf + 2, Detail.BANC.facing(Direction.EAST));
                 c.setIfAir(mid + 2, y, zf + 1, Blocks.POTTED_FLOWERING_AZALEA.defaultBlockState());
                 Brush.hangingLantern(c, mid, floorY[2] - 1, zf + 2);
             }

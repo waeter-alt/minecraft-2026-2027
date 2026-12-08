@@ -173,9 +173,9 @@ class EgliseBuildTest
                 problems.add(id + ": no French name");
             }
         }
-        if (!fr.has("itemGroup.interregne.cite_eglise"))
+        if (fr.has("itemGroup.interregne.cite_eglise"))
         {
-            problems.add("no French name for the creative tab");
+            problems.add("the church tab is merged into « Cité impériale » (cite_kit): its name has no use left");
         }
         assertEquals(List.of(), problems);
     }

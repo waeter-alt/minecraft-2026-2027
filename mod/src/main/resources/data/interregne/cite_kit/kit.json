@@ -330,6 +330,7 @@
       "light": 0,
       "hardness": 1.5,
       "sound": "wood",
+      "assise": true,
       "boxes": [
         [
           0,
@@ -403,7 +404,7 @@
       "name": "Borne de pierre",
       "role": "Borne qui protège les coins de rue et les quais",
       "orient": "non",
-      "light": 0,
+      "light": 9,
       "hardness": 2.0,
       "sound": "stone",
       "boxes": [

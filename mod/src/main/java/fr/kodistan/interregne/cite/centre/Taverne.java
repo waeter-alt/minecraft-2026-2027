@@ -281,8 +281,9 @@ public final class Taverne implements CiteStructure
         c.set(x1 - 1, yg + 2, zm, Blocks.AIR.defaultBlockState());
         c.set(x1 - 1, yg + 1, zm, Blocks.CAMPFIRE.defaultBlockState().setValue(CampfireBlock.LIT, true).setValue(CampfireBlock.SIGNAL_FIRE, false));
         c.set(x1 - 2, yg + 2, zm - 1, Blocks.LANTERN.defaultBlockState());
-        c.set(x1 - 3, yg + 1, zm - 1, Blocks.DARK_OAK_STAIRS.defaultBlockState().setValue(net.minecraft.world.level.block.StairBlock.FACING, Direction.EAST));
-        c.set(x1 - 3, yg + 1, zm + 1, Blocks.DARK_OAK_STAIRS.defaultBlockState().setValue(net.minecraft.world.level.block.StairBlock.FACING, Direction.EAST));
+        // Two benches with their backs to the hearth (kit benches: players sit on them)
+        c.set(x1 - 3, yg + 1, zm - 1, Detail.BANC.facing(Direction.WEST));
+        c.set(x1 - 3, yg + 1, zm + 1, Detail.BANC.facing(Direction.WEST));
         // The bar: counter with stools, shelf of barrels behind, the innkeeper
         final int bx0 = mid - 6;
         final int bx1 = mid + 3;

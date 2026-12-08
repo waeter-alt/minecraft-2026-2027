@@ -14,9 +14,10 @@ BLOCKS = []
 
 
 def add(id, nom, kind, role, orient="non", cubes=None, tex=None, base=None, light=0, sound="stone", hardness=2.0,
-        hitbox=None, cutout=False, parent_full=False):
+        hitbox=None, cutout=False, parent_full=False, seat=False):
+    """seat=True : un clic droit fait asseoir le joueur sur le bloc (KitSeatBlock)."""
     BLOCKS.append(dict(id=id, name=nom, kind=kind, role=role, orient=orient, cubes=cubes, tex=tex, base=base,
-                       light=light, sound=sound, hardness=hardness, hitbox=hitbox, cutout=cutout, bb=False))
+                       light=light, sound=sound, hardness=hardness, hitbox=hitbox, cutout=cutout, bb=False, seat=seat))
 
 
 # 1. Toitures -------------------------------------------------------------
@@ -54,10 +55,10 @@ add("dalle_quai", "Dalle de quai", "full", "Quais du fleuve et des canaux", tex=
 
 # 4. Mobilier urbain ------------------------------------------------------
 add("lanterne_rue", "Lanterne de rue", "deco", "Lampadaire sur poteau, éclaire la rue (lumière 15)", light=15, sound="lantern", hardness=1.0)
-add("banc", "Banc de rue", "facing", "Banc en bois, dossier côté mur (le devant regarde la direction du bloc)", orient="facing", hardness=1.5, sound="wood")
+add("banc", "Banc de rue", "facing", "Banc en bois, dossier côté mur (le devant regarde la direction du bloc)", orient="facing", hardness=1.5, sound="wood", seat=True)
 add("jardiniere", "Jardinière fleurie", "facing", "Bac de fleurs à poser aux fenêtres et au bord des rues", orient="facing", hardness=1.0, sound="wood")
 add("fontaine_bec", "Bec de fontaine", "facing", "Fontaine murale : un bec verse l'eau dans un petit bassin (dos contre le mur)", orient="facing", hardness=2.0)
-add("borne", "Borne de pierre", "deco", "Borne qui protège les coins de rue et les quais", hardness=2.0)
+add("borne", "Borne de pierre", "deco", "Borne qui protège les coins de rue et les quais", light=9, hardness=2.0)
 
 add("lanterne_suspendue", "Lanterne suspendue", "deco", "Lanterne à chaîne, à suspendre sous une poutre ou un auvent (lumière 15)", light=15, sound="lantern", hardness=1.0)
 for key, nom in (("", "bois"), ("_vert", "vert"), ("_rouge", "rouge"), ("_bleu", "bleu")):

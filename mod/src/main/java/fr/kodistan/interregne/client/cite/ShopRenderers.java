@@ -2,6 +2,7 @@ package fr.kodistan.interregne.client.cite;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.cite.kit.KitEntities;
 import fr.kodistan.interregne.cite.shop.ShopEntities;
 import fr.kodistan.interregne.cite.shop.ShopkeeperEntity;
 import net.minecraft.client.Minecraft;
@@ -10,6 +11,7 @@ import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.HumanoidMobRenderer;
+import net.minecraft.client.renderer.entity.NoopRenderer;
 import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.resources.ResourceLocation;
@@ -39,6 +41,7 @@ public final class ShopRenderers
     public static void onRenderers(final EntityRenderersEvent.RegisterRenderers event)
     {
         event.registerEntityRenderer(ShopEntities.VENDEUR.get(), Vendor::new);
+        event.registerEntityRenderer(KitEntities.SIEGE.get(), NoopRenderer::new);
     }
 
     private static final class Vendor extends HumanoidMobRenderer<ShopkeeperEntity, PlayerModel<ShopkeeperEntity>>

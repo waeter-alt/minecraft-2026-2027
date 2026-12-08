@@ -289,6 +289,7 @@ def write_all():
         e = {"id": bid, "kind": b["kind"], "name": b["name"], "role": b["role"], "orient": b["orient"], "light": b["light"],
              "hardness": b["hardness"], "sound": b["sound"]}
         if b["base"]: e["base"] = b["base"]
+        if b.get("seat"): e["assise"] = True
         if b["cubes"] or b["hitbox"]: e["boxes"] = hitboxes(b)
         kit.append(e)
     wj(os.path.join(DATA, "cite_kit", "kit.json"), {"tab": TAB_TITLE, "blocks": kit})
