@@ -1,0 +1,55 @@
+# PlayDriver (client du worktree, copie jetable de Cite_b2a, 2026-12-08) : actions jouées comme un joueur, résultat de chacune
+# Lancement : JAVA_TOOL_OPTIONS=-Dinterregne.playdriver=true ./gradlew runClient -PquickPlay=<copie>, puis ces lignes dans run/client/playdriver/inbox.txt.
+# ShoulderSurfing démarre en vue d'épaule : la 1re touche F5 passe en vue de face, la 2e en 1re personne. D'où les noms des fichiers gardés :
+#   banc_assis_premiere_personne -> banc_assis_dos.jpg (vue d'épaule, assis sur le banc 2996 -25 10 près de la fontaine)
+#   banc_assis_dos               -> banc_assis_face.jpg (vue de face, assis)
+#   banc_releve_face             -> banc_releve.jpg (1re personne après Maj : debout, le banc vide devant)
+#   tab_p2c3                     -> onglet_creatif_cite.jpg (page 2/5 du menu créatif, onglet « Cité impériale »)
+# Le passage assis se lit dans les « state » : pieds à y -25.1 sur le banc (10.5), puis debout à côté (9.5) après Maj.
+# Les lignes #40 à #56 (pages 2 à 5 parcourues pour trouver l'onglet, sans intérêt) sont retirées.
+134 #1 log debut preuves banc -> ok
+235 #2 wait 100 -> ok
+236 #3 state -> Dev pos 3000.5 -32.0 138.5, vie 20.0, CREATIVE, minecraft:overworld, main 1 structurize:sceptergold, écran aucun
+237 #4 say /gamemode creative -> ok
+238 #5 say /gamerule doDaylightCycle false -> ok
+239 #6 say /gamerule doWeatherCycle false -> ok
+240 #7 say /time set 6000 -> ok
+241 #8 say /weather clear -> ok
+262 #9 wait 20 -> ok
+263 #10 say /tp @s 2996.5 -25 12.5 180 25 -> ok
+564 #11 wait 300 -> ok
+565 #12 state -> Dev pos 2996.5 -25.0 12.5, vie 20.0, CREATIVE, minecraft:overworld, main 1 structurize:sceptergold, écran aucun
+566 #13 use 2996 -25 10 up -> ok SUCCESS
+607 #14 wait 40 -> ok
+608 #15 state -> Dev pos 2996.5 -25.1 10.5, vie 20.0, CREATIVE, minecraft:overworld, main 1 structurize:sceptergold, écran aucun
+609 #16 look 0 5 -> ok
+630 #17 wait 20 -> ok
+631 #18 shot banc_assis_premiere_personne -> ok .\playdriver\out\banc_assis_premiere_personne.png
+632 #19 press key.togglePerspective -> ok key.togglePerspective
+663 #20 wait 30 -> ok
+664 #21 shot banc_assis_dos -> ok .\playdriver\out\banc_assis_dos.png
+665 #22 press key.togglePerspective -> ok key.togglePerspective
+696 #23 wait 30 -> ok
+697 #24 look 0 5 -> ok
+708 #25 wait 10 -> ok
+709 #26 shot banc_assis_face -> ok .\playdriver\out\banc_assis_face.png
+710 #27 sneak on -> ok
+726 #28 wait 15 -> ok
+727 #29 sneak off -> ok
+758 #30 wait 30 -> ok
+759 #31 state -> Dev pos 2996.5 -25.0 9.5, vie 20.0, CREATIVE, minecraft:overworld, main 1 structurize:sceptergold, écran aucun
+760 #32 shot banc_releve_face -> ok .\playdriver\out\banc_releve_face.png
+1268 #33 press key.togglePerspective -> ok key.togglePerspective
+1299 #34 wait 30 -> ok
+1300 #35 shot banc_releve_dos -> ok .\playdriver\out\banc_releve_dos.png
+1301 #36 press key.inventory -> ok key.inventory
+1332 #37 wait 30 -> ok
+1333 #38 screen -> CreativeModeInventoryScreen «  » | gui x4 389x253 | <<>@107,18 <>>@282,18
+1334 #39 shot creatif_ouvert -> ok .\playdriver\out\creatif_ouvert.png
+1889 #57 wait 10 -> ok
+1890 #58 clickat 191 46 -> ok
+1906 #59 wait 15 -> ok
+1907 #60 shot tab_p2c3 -> ok .\playdriver\out\tab_p2c3.png
+2308 #61 close -> ok
+2319 #62 wait 10 -> ok
+2320 #63 quit -> ok
