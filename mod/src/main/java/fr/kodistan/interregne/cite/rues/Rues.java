@@ -561,6 +561,17 @@ public final class Rues implements CiteStructure
             final double origin = project(road.points(), p[0], p[1])[0];
             final double half = road.width() / 2 + 1;
             final double wallHalf = w.thickness / 2.0;
+            // The rows run along the grid axis nearest to the street, not square to it (capture 09, round 2 of B2a): on a
+            // street askew, rows square to it are rasterised lines and every step of the flight came out as a saw edge.
+            // Rows along an axis make each step one straight line of blocks, the street's own sign kept.
+            final double[] ta = pointAt(road.points(), origin + 2);
+            final double[] tb = pointAt(road.points(), origin - 2);
+            final double tx = ta[0] - tb[0];
+            final double tz = ta[1] - tb[1];
+            final int ax = Math.abs(tx) >= Math.abs(tz) ? (tx >= 0 ? 1 : -1) : 0;
+            final int az = ax == 0 ? (tz >= 0 ? 1 : -1) : 0;
+            final int px = (int) Math.floor(p[0]);
+            final int pz = (int) Math.floor(p[1]);
             // The band: the street's own cells, numbered by row along it
             final List<int[]> cells = new ArrayList<>();
             for (int x = (int) Math.floor(p[0] - REACH - half); x <= (int) Math.ceil(p[0] + REACH + half); x++)
@@ -573,8 +584,8 @@ public final class Rues implements CiteStructure
                         continue;
                     }
                     final double[] pr = project(road.points(), x + 0.5, z + 0.5);
-                    final int row = (int) Math.round(pr[0] - origin);
-                    if (pr[1] <= half && Math.abs(row) <= REACH)
+                    final int row = (x - px) * ax + (z - pz) * az;
+                    if (pr[1] <= half && Math.abs(pr[0] - origin) <= REACH && Math.abs(row) <= REACH)
                     {
                         cells.add(new int[] {x, z, row});
                     }
@@ -666,6 +677,7 @@ public final class Rues implements CiteStructure
                 }
                 profile[i] = best;
             }
+            squareUp(kind, ground, rempart, w, wallHalf, cells, profile, min, low, high, lowSide, ax, az, px, pz);
             for (final int[] cell : cells)
             {
                 final int i = index(cell[0], cell[1]);
@@ -674,6 +686,77 @@ public final class Rues implements CiteStructure
             }
         }
         return out;
+    }
+
+    /**
+     * Squares up the footprint of a flight on its low side: on a street askew, the band's sides run askew too, and the flight
+     * read as a ragged patch from the square. In every row of the slope and its top (from the foot row up to the wall),
+     * every paved cell across the band's whole width that touches the band joins it, clear of the wall and of the
+     * gate tower: the sides of the flight become two straight lines along the rows' axis. Adds to {@code cells}.
+     */
+    private static void squareUp(final byte[] kind, final short[] ground, final Rempart rempart, final Rempart.Cote w, final double wallHalf, final List<int[]> cells,
+      final int[] profile, final int min, final int low, final int high, final int lowSide, final int ax, final int az, final int px, final int pz)
+    {
+        int latMin = Integer.MAX_VALUE;
+        int latMax = Integer.MIN_VALUE;
+        int rowMin = Integer.MAX_VALUE;
+        int rowMax = Integer.MIN_VALUE;
+        final Set<Long> band = new java.util.HashSet<>();
+        for (final int[] cell : cells)
+        {
+            band.add(key(cell[0], cell[1]));
+            final int p = profile[cell[2] - min];
+            if (Integer.signum(cell[2]) == lowSide && p > low && p <= high && Math.abs(w.d(cell[0] + 0.5, cell[1] + 0.5)) > wallHalf)
+            {
+                final int lat = ax != 0 ? cell[1] : cell[0];
+                latMin = Math.min(latMin, lat);
+                latMax = Math.max(latMax, lat);
+                rowMin = Math.min(rowMin, cell[2]);
+                rowMax = Math.max(rowMax, cell[2]);
+            }
+        }
+        if (latMin > latMax)
+        {
+            return;
+        }
+        // And the foot row, so the last step lands on the full width
+        if (lowSide > 0)
+        {
+            rowMax++;
+        }
+        else
+        {
+            rowMin--;
+        }
+        // Grown from the band, so a paved cell cut off from it by another structure is left alone
+        final java.util.ArrayDeque<int[]> todo = new java.util.ArrayDeque<>(cells);
+        while (!todo.isEmpty())
+        {
+            final int[] from = todo.poll();
+            for (final Direction d : Direction.Plane.HORIZONTAL)
+            {
+                final int x = from[0] + d.getStepX();
+                final int z = from[1] + d.getStepZ();
+                final int row = (x - px) * ax + (z - pz) * az;
+                final int lat = ax != 0 ? z : x;
+                final byte k = kindAt(kind, x, z);
+                if (row < rowMin || row > rowMax || lat < latMin || lat > latMax || row - min < 0 || row - min >= profile.length || band.contains(key(x, z))
+                  || (k != ROAD && k != PLACE && k != CLEARED) || Math.abs(w.d(x + 0.5, z + 0.5)) <= wallHalf + 1 || rempart.cityGateAt(x, z) != null
+                  || ground[index(x, z)] > profile[row - min])
+                {
+                    continue;
+                }
+                band.add(key(x, z));
+                final int[] cell = {x, z, row};
+                cells.add(cell);
+                todo.add(cell);
+            }
+        }
+    }
+
+    private static long key(final int x, final int z)
+    {
+        return ((long) x << 32) ^ (z & 0xffffffffL);
     }
 
     /** Whether the low side of the band has a cell of the street in every row the slope needs, from the face of the wall on. */

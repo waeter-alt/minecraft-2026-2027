@@ -22,8 +22,8 @@ import net.minecraft.world.level.block.StairBlock;
 /**
  * Dresses the thresholds of the inner walls' passages, whose heights {@link Rues} has already laid (conception B2a §4.2):
  * a flight of grey stone brick in half blocks over the band, and on each side of it, where the street now stands above the ground
- * beside it, a bank that comes down a block per block over three blocks (paved steps on a square, grass elsewhere), or a
- * retaining wall with its coping where three blocks are not enough. Never changes the street's own heights, never digs,
+ * beside it, a grass bank that comes down a block per block over three blocks, or a retaining wall with its parapet beside
+ * the paving of a square and where three blocks are not enough. Never changes the street's own heights, never digs,
  * never builds on a wall, a gate tower, a reserved way or another structure's ground.
  */
 public final class Seuils implements CiteStructure
@@ -103,13 +103,16 @@ public final class Seuils implements CiteStructure
                     continue;
                 }
                 final int step = h - surface(grid, terrain, nx, nz);
-                if (step <= 1)
+                final boolean paved = grid.paved(nx, nz);
+                if (step <= 0 || (step == 1 && !paved))
                 {
                     continue;
                 }
-                if (step > BANK + 1)
+                if (step > BANK + 1 || paved)
                 {
-                    // Too high for a bank: a retaining wall up to the street, a coping above it
+                    // Too high for a bank, or beside a paved square: a retaining wall up to the street, a parapet above it.
+                    // On the paving a bank was a fan of steps on each side of the flight (round 2 of B2a); a flight between
+                    // two straight parapets reads as one staircase.
                     walls.put(key(nx, nz), Math.max(walls.get(key(nx, nz)), h));
                     continue;
                 }
@@ -181,7 +184,8 @@ public final class Seuils implements CiteStructure
             boolean lower = false;
             for (final Direction d : Direction.Plane.HORIZONTAL)
             {
-                final int n = topAt(grid, tops, piers, x + d.getStepX(), z + d.getStepZ());
+                // Only the flight's own cells: a side of it has a parapet, not a lower street to step down to
+                final int n = tops.get(key(x + d.getStepX(), z + d.getStepZ()));
                 if (n == Integer.MIN_VALUE)
                 {
                     continue;
@@ -272,17 +276,6 @@ public final class Seuils implements CiteStructure
                 c.set(x, g, z, Palettes.PIERRE_CHAINE.get());
             }
         }
-    }
-
-    /** The top of a walking column round a threshold: the flight's own, the street's, or none (a pier, the bare ground). */
-    private static int topAt(final Grid grid, final Long2IntOpenHashMap tops, final LongOpenHashSet piers, final int x, final int z)
-    {
-        final long k = key(x, z);
-        if (tops.containsKey(k))
-        {
-            return tops.get(k);
-        }
-        return piers.contains(k) ? Integer.MIN_VALUE : grid.level(x, z);
     }
 
     /**
