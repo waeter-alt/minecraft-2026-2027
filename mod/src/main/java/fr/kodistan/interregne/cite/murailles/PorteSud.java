@@ -222,7 +222,7 @@ public final class PorteSud implements CiteStructure
     /**
      * The gatehouse after Carcassonne's Porte Narbonnaise (conception cite-b2a §3.2): the two towers stand forward, the central
      * body behind them in three planes (a battered plinth, the face with the pointed arch, the bretèche and the guard room over
-     * it); toward the city a back with its own arch, two flights up to the wall walk, lanterns and banners.
+     * it); toward the city the back of {@link Revers}, with the two flights up to the wall walk inside it.
      */
     private static void gatehouse(final Canvas c, final Rempart r)
     {
@@ -296,6 +296,7 @@ public final class PorteSud implements CiteStructure
         parapets(c, r, f, seed);
         passageDressing(c, r);
         breteche(c, gp);
+        Revers.draw(c, r, gp);
     }
 
     /** A voussoir of the arch: dressed stone, an upturned stair where the curve steps, so the intrados reads as a curve. */
@@ -335,9 +336,9 @@ public final class PorteSud implements CiteStructure
     }
 
     /**
-     * The back, toward the city: on each side of the arch a doorway on the street, a flight along the back behind a balustrade,
-     * a landing against the side of the box, a second flight back toward the arch up to the top of the gatehouse; a lantern
-     * and a banner on the piers beside the arch.
+     * The stairs of the back, toward the city: on each side of the arch a doorway on the street, a flight inside the wall
+     * (lit by lanterns set in its back wall, so the back shows no diagonal slot), a landing against the side of the box that
+     * opens on the city, a second flight back toward the arch up to the top of the gatehouse.
      */
     private static void flights(final Canvas c, final Rempart r, final int gp)
     {
@@ -360,13 +361,10 @@ public final class PorteSud implements CiteStructure
             {
                 Brush.flight(c, s * 8, z, gb, mid, out, steps);
             }
-            for (int i = 0; i < mid - gb; i++)
+            // Two steps above the tread, in the back wall of the flight, clear of the second flight that climbs higher in it
+            for (final int i : new int[] {2, 5, 8})
             {
-                final int x = s * (8 + i);
-                final int step = gb + 1 + i;
-                c.set(x, step + 1, Z0, Blocks.STONE_BRICK_WALL.defaultBlockState());
-                c.set(x, step + 2, Z0, AIR);
-                c.set(x, step + 3, Z0, AIR);
+                c.set(s * (8 + i), gb + 3 + i, Z0 + 3, Blocks.LANTERN.defaultBlockState());
             }
             final int edge = s < 0 ? X0 : X1;
             for (int x = s * 19; s < 0 ? x >= edge : x <= edge; x += s)
@@ -385,10 +383,6 @@ public final class PorteSud implements CiteStructure
             }
             Brush.hangingLantern(c, s * 19, mid + 3, Z0 + 2);
             Brush.flight(c, s * 18, Z0 + 3, mid, f, out.getOpposite(), steps);
-            // On the pier between the arch and the doorway
-            c.set(s * 6, gp + 7, Z0 - 1, stairs(Direction.SOUTH, true));
-            Brush.hangingLantern(c, s * 6, gp + 6, Z0 - 1);
-            c.set(s * 6, gp + 10, Z0 - 1, Pierre.BANNIERE.facing(Direction.NORTH));
         }
     }
 
@@ -419,21 +413,14 @@ public final class PorteSud implements CiteStructure
                         break;
                     }
                 }
-                if (out == null)
+                // The back's parapet stands out over machicolations instead (revers)
+                if (out == null || out == Direction.NORTH && z == Z0)
                 {
                     continue;
                 }
                 final int along = out.getAxis() == Direction.Axis.X ? z : x;
                 c.set(x, f + 1, z, Pierre.face(seed, x, f + 1, z, 14));
                 c.set(x, f + 2, z, Math.floorMod(along, 2) == 0 ? Pierre.MERLON.facing(out) : AIR);
-            }
-        }
-        // Lanterns on the back parapet
-        for (int x = -16; x <= 16; x += 8)
-        {
-            if (Math.abs(x) > 6)
-            {
-                c.set(x, f + 3, Z0, Blocks.LANTERN.defaultBlockState());
             }
         }
     }
@@ -908,5 +895,337 @@ public final class PorteSud implements CiteStructure
     private static boolean y(final int x, final int z, final int z0, final int z1)
     {
         return Math.abs(x) == 11 || z == z0 || z == z1;
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+
+    /**
+     * The back of the gatehouse, what one sees leaving the city (Duncan's review of B2a: the 80 % back was one flat face
+     * cut by two diagonal slots). In the strip of the gate's box before the back face (z 138 to 140): a porch that stands
+     * out two blocks round the arch, with a stepped archivolt, a doorway each side for the stairs and the arms of the Empire
+     * on a small gable over its crown; on the wings two cordons, buttresses stepped three times, a cross loop, benches and
+     * planters at their foot; along the whole top a parapet out over machicolations, the porch's one block further out
+     * than the wings'.
+     */
+    private static final class Revers
+    {
+        private static final int PORCH = 9;
+        private static final int OUT_Z0 = Rempart.GATE[1];
+        private static final long SEED = 6161;
+
+        private static boolean inPorch(final int x, final int z)
+        {
+            return Math.abs(x) <= PORCH && z >= OUT_Z0 + 1 && z < Z0;
+        }
+
+        /** What stands up to the top of the gatehouse, seen from the crown: the box behind the towers' centres and the porch. */
+        private static boolean top(final int x, final int z)
+        {
+            return inPorch(x, z) || inBody(x, z) && z <= BACK;
+        }
+
+        static void draw(final Canvas c, final Rempart r, final int gp)
+        {
+            final int f = r.gateFloor;
+            approach(c, r, gp);
+            porch(c, r, gp, f);
+            wings(c, r, gp);
+            crown(c, f);
+            arms(c, f);
+        }
+
+        /** The paving from the end of the street into the porch, down to the passage's floor by half steps. */
+        private static void approach(final Canvas c, final Rempart r, final int gp)
+        {
+            for (int x = -5; x <= 5; x++)
+            {
+                final int g = r.ground.applyAsInt(x, OUT_Z0);
+                c.set(x, gp, OUT_Z0, passagePaving(x, OUT_Z0));
+                if (g == gp + 1)
+                {
+                    c.set(x, gp + 1, OUT_Z0, Blocks.STONE_BRICK_SLAB.defaultBlockState().setValue(BlockStateProperties.SLAB_TYPE, SlabType.BOTTOM));
+                }
+                for (int y = gp + 2; y <= gp + 4; y++)
+                {
+                    c.set(x, y, OUT_Z0, AIR);
+                }
+            }
+        }
+
+        /** The opening of the arch in the porch: one block higher in its front plane, so the archivolt steps back. */
+        private static boolean opening(final int x, final int y, final int z, final int gp)
+        {
+            return carved(x, y, gp, z == OUT_Z0 + 1 ? 1.0 : 0);
+        }
+
+        private static void porch(final Canvas c, final Rempart r, final int gp, final int f)
+        {
+            for (int x = -PORCH; x <= PORCH; x++)
+            {
+                for (int z = OUT_Z0 + 1; z < Z0; z++)
+                {
+                    final int g = r.ground.applyAsInt(x, z);
+                    final int gb = r.ground.applyAsInt(Integer.signum(x) * 7, Z0 - 1);
+                    final boolean front = z == OUT_Z0 + 1;
+                    final boolean face = front || Math.abs(x) == PORCH;
+                    final double ring = front ? 2.0 : 1.0;
+                    for (int y = Math.min(g, gp) - 3; y <= f; y++)
+                    {
+                        final BlockState state;
+                        if (opening(x, y, z, gp) || Math.abs(x) == 7 && y > gb && y <= gb + 3)
+                        {
+                            state = AIR;
+                        }
+                        else if (y == f)
+                        {
+                            state = Math.floorMod(x + z, 6) == 0 ? Pierre.course() : Palettes.PAVE.get();
+                        }
+                        else if (carved(x, y, gp, ring))
+                        {
+                            state = voussoir(x, y, gp, ring - 1.0);
+                        }
+                        else if (!face)
+                        {
+                            state = Pierre.core();
+                        }
+                        else if (y == gp + 10 && Math.abs(x) >= 6 || y == gp + 16)
+                        {
+                            state = Pierre.cordon();
+                        }
+                        else if (y <= g + 1 || Math.abs(x) == PORCH && Math.floorMod(y, 2) == 0 || front && Math.abs(x) == 6 && y <= gp + 4)
+                        {
+                            // Base course, quoins on the corners, dressed jambs under the springing
+                            state = Pierre.course();
+                        }
+                        else
+                        {
+                            state = Pierre.face(SEED, x, y, z, y - g);
+                        }
+                        c.set(x, y, z, state);
+                    }
+                    if (Math.abs(x) <= 5)
+                    {
+                        c.set(x, gp, z, passagePaving(x, z));
+                    }
+                    else if (Math.abs(x) == 7)
+                    {
+                        c.set(x, gb, z, Palettes.PAVE.get());
+                    }
+                    for (int y = f + 1; y <= f + 3; y++)
+                    {
+                        c.set(x, y, z, AIR);
+                    }
+                }
+            }
+            for (final int s : new int[] {-1, 1})
+            {
+                final int gb = r.ground.applyAsInt(s * 7, Z0 - 1);
+                // Over each doorway: a lintel, a lantern under a corbel, a loop
+                c.set(s * 7, gb + 4, OUT_Z0 + 1, Pierre.course());
+                c.set(s * 7, gb + 5, OUT_Z0, stairs(Direction.SOUTH, true));
+                Brush.hangingLantern(c, s * 7, gb + 4, OUT_Z0);
+                for (int y = gp + 7; y <= gp + 9; y++)
+                {
+                    c.set(s * 7, y, OUT_Z0 + 1, AIR);
+                    c.set(s * 7, y, OUT_Z0 + 2, Pierre.socle());
+                }
+                // A battered foot on the corners of the porch, banners on its face
+                for (final int x : new int[] {s * 8, s * 9})
+                {
+                    c.set(x, r.ground.applyAsInt(x, OUT_Z0) + 1, OUT_Z0, stairs(Direction.SOUTH, false));
+                }
+                c.set(s * 8, gp + 12, OUT_Z0, Pierre.BANNIERE.facing(Direction.NORTH));
+                c.set(s * 8, gp + 11, OUT_Z0, Pierre.BANNIERE.facing(Direction.NORTH));
+            }
+            // A lantern under the crown of the archivolt
+            int crown = gp;
+            for (int y = gp + 1; y < gp + 16; y++)
+            {
+                if (opening(0, y, OUT_Z0 + 1, gp))
+                {
+                    crown = y;
+                }
+            }
+            Brush.hangingLantern(c, 0, crown, OUT_Z0 + 1);
+        }
+
+        /** A voussoir round an opening carved with {@code extra}: an upturned stair where the curve steps. */
+        private static BlockState voussoir(final int x, final int y, final int g, final double extra)
+        {
+            if (x != 0 && carved(x, y - 1, g, extra) && carved(x - Integer.signum(x), y, g, extra))
+            {
+                return stairs(x < 0 ? Direction.WEST : Direction.EAST, true);
+            }
+            return Pierre.course();
+        }
+
+        /**
+         * The wings, from the porch to the corners: cordons at the porch's levels, two buttresses a side stepped back three
+         * times, a cross loop between them over two benches and two planters, ivy at the foot.
+         */
+        private static void wings(final Canvas c, final Rempart r, final int gp)
+        {
+            for (final int s : new int[] {-1, 1})
+            {
+                final int edge = s < 0 ? X0 : X1;
+                for (int x = s * (PORCH + 1); s < 0 ? x >= edge : x <= edge; x += s)
+                {
+                    for (final int y : new int[] {gp + 10, gp + 16})
+                    {
+                        if (!c.get(x, y, Z0).isAir())
+                        {
+                            c.set(x, y, Z0, Pierre.cordon());
+                        }
+                    }
+                }
+                for (final int x : new int[] {s * 11, s * 17})
+                {
+                    buttress(c, r, x, gp);
+                }
+                // Cross loop: a recess in the face, dark at the back, over the benches
+                final int lx = s * 14;
+                for (int y = gp + 12; y <= gp + 15; y++)
+                {
+                    loop(c, lx, y);
+                }
+                loop(c, lx - 1, gp + 14);
+                loop(c, lx + 1, gp + 14);
+                for (int x = s * 12; s < 0 ? x >= s * 16 : x <= s * 16; x += s)
+                {
+                    final int g = r.ground.applyAsInt(x, Z0 - 1);
+                    if (Math.abs(x) == 12 || Math.abs(x) == 16)
+                    {
+                        c.set(x, g + 1, Z0 - 1, Palettes.HAIE.get());
+                        c.set(x, g + 2, Z0 - 1, Brush.flower(SEED, x, g + 2, Z0 - 1));
+                    }
+                    else
+                    {
+                        c.set(x, g + 1, Z0 - 1, BANC.facing(Direction.NORTH));
+                    }
+                }
+                for (final int x : new int[] {s * 10, s * 18, s * 19})
+                {
+                    final int g = r.ground.applyAsInt(x, Z0 - 1);
+                    final int high = g + 3 + (int) (Brush.noise(SEED, x, g, Z0) * 5);
+                    for (int y = g + 1; y <= high; y++)
+                    {
+                        if (c.get(x, y, Z0 - 1).isAir() && !c.get(x, y, Z0).isAir())
+                        {
+                            c.set(x, y, Z0 - 1, Pierre.vine(Direction.SOUTH));
+                        }
+                    }
+                }
+            }
+        }
+
+        private static void loop(final Canvas c, final int x, final int y)
+        {
+            c.set(x, y, Z0, AIR);
+            if (!c.get(x, y, Z0 + 1).isAir())
+            {
+                c.set(x, y, Z0 + 1, Pierre.socle());
+            }
+        }
+
+        /** A buttress against the back: three blocks deep at its foot, two, then one, each setback under a sloping stair. */
+        private static void buttress(final Canvas c, final Rempart r, final int x, final int gp)
+        {
+            final int[] tops = {gp + 15, gp + 9, gp + 4};
+            for (int k = 0; k < 3; k++)
+            {
+                final int z = Z0 - 1 - k;
+                final int g = r.ground.applyAsInt(x, z);
+                for (int y = g - 2; y <= tops[k]; y++)
+                {
+                    c.set(x, y, z, y <= g + 1 ? Pierre.course() : Pierre.face(SEED, x, y, z, y - g));
+                }
+                c.set(x, tops[k] + 1, z, stairs(Direction.SOUTH, false));
+            }
+        }
+
+        /**
+         * The parapet along the top of the back and round the porch, one block out over a row of corbels: two courses of
+         * stone under every other block, open between them as machicolations, a merlon over each corbel.
+         */
+        private static void crown(final Canvas c, final int f)
+        {
+            for (int x = X0; x <= X1; x++)
+            {
+                for (int z = OUT_Z0; z < Z0; z++)
+                {
+                    if (top(x, z) || !near(x, z))
+                    {
+                        continue;
+                    }
+                    final Direction in = top(x, z + 1) ? Direction.SOUTH : top(x + 1, z) ? Direction.EAST : top(x - 1, z) ? Direction.WEST : null;
+                    final boolean on = in == null || Math.floorMod(in == Direction.SOUTH ? x : z, 2) == 0;
+                    c.set(x, f - 2, z, in == null ? Pierre.course() : on ? stairs(in, true) : AIR);
+                    c.set(x, f - 1, z, on ? Pierre.course() : AIR);
+                    c.set(x, f, z, Pierre.course());
+                    c.set(x, f + 1, z, Pierre.face(SEED, x, f + 1, z, 14));
+                    c.set(x, f + 2, z, on ? Pierre.MERLON.facing(in == null ? Direction.NORTH : in.getOpposite()) : AIR);
+                    c.set(x, f + 3, z, AIR);
+                }
+            }
+            for (final int x : new int[] {-14, -6, 6, 14})
+            {
+                c.set(x, f + 3, Math.abs(x) > PORCH ? Z0 - 1 : OUT_Z0, Blocks.LANTERN.defaultBlockState());
+            }
+        }
+
+        private static boolean near(final int x, final int z)
+        {
+            for (int dx = -1; dx <= 1; dx++)
+            {
+                for (int dz = -1; dz <= 1; dz++)
+                {
+                    if (top(x + dx, z + dz))
+                    {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        /** The arms of the Empire on a small gable over the porch's crown, the crown of the shield over its red field. */
+        private static void arms(final Canvas c, final int f)
+        {
+            final BlockState red = Blocks.RED_TERRACOTTA.defaultBlockState();
+            final BlockState gold = Blocks.GOLD_BLOCK.defaultBlockState();
+            final BlockState gem = Blocks.AMETHYST_BLOCK.defaultBlockState();
+            final String[] rows = {"G.G.G", "GGGGG", "GRRRG", "GRARG", " GRG ", "  G  "};
+            for (int row = 0; row < rows.length; row++)
+            {
+                final int y = f + 6 - row;
+                for (int x = -2; x <= 2; x++)
+                {
+                    final char k = rows[row].charAt(x + 2);
+                    final BlockState state = switch (k)
+                    {
+                        case 'G' -> gold;
+                        case 'R' -> red;
+                        case 'A' -> gem;
+                        case '.' -> red;
+                        default -> Pierre.face(SEED, x, y, OUT_Z0, 14);
+                    };
+                    c.set(x, y, OUT_Z0, state);
+                    c.set(x, y, OUT_Z0 + 1, Pierre.face(SEED, x, y, OUT_Z0 + 1, 14));
+                }
+            }
+            for (int z = OUT_Z0; z <= OUT_Z0 + 1; z++)
+            {
+                c.set(-2, f + 7, z, stairs(Direction.EAST, false));
+                c.set(2, f + 7, z, stairs(Direction.WEST, false));
+                for (int x = -1; x <= 1; x++)
+                {
+                    c.set(x, f + 7, z, Pierre.course());
+                }
+                c.set(-1, f + 8, z, stairs(Direction.EAST, false));
+                c.set(1, f + 8, z, stairs(Direction.WEST, false));
+                c.set(0, f + 8, z, Pierre.course());
+            }
+            c.set(0, f + 9, OUT_Z0, Pierre.GIROUETTE.get());
+        }
     }
 }
