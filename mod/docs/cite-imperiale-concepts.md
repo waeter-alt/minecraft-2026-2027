@@ -22,7 +22,7 @@ Conventions des pages :
 
 Rappel commun à toutes les pages pour B : **les devantures `devanture_armurier`, `devanture_casino`, `devanture_enchanteur`, `devanture_forgeron`, `devanture_hotel_des_ventes` et `devanture_joaillier` font partie des 15 blocs sans modèle en jeu** (cubes violet et noir, fiche §B). Leur cause est à trouver avant de modéliser quoi que ce soit de neuf.
 
-Sommaire : [Banque](#1-banque-impériale--banque_imperiale) · [Hôtel des Ventes](#2-hôtel-des-ventes--hotel_des_ventes) · [Casino](#3-casino--casino) · [Taverne](#4-taverne-auberge--taverne_auberge) · [Forge](#5-forge--forge) · [Écuries](#6-écuries--ecuries) · [Atelier d'armes](#7-atelier-darmes--atelier_d_armes) · [Tour du mage](#8-tour-du-mage--tour_du_mage) · [Enchanteur](#9-enchanteur--enchanteur) · [Apothicaire](#10-apothicaire--apothicaire) · [Bazar](#11-bazar--bazar) · [Bijouterie](#12-bijouterie--bijouterie) · [Stand de tir](#13-stand-de-tir-à-larc--stand_de_tir_a_l_arc) · [Marché](#14-étals-du-marché--etals_du_marche) · [Église](#15-église-et-clocher-portails--eglise_et_clocher_portails)
+Sommaire : [Banque](#1-banque-impériale--banque_imperiale) · [Hôtel des Ventes](#2-hôtel-des-ventes--hotel_des_ventes) · [Casino](#3-casino--casino) · [Taverne](#4-taverne-auberge--taverne_auberge) · [Forge](#5-forge--forge) · [Écuries](#6-écuries--ecuries) · [Atelier d'armes](#7-atelier-darmes--atelier_d_armes) · [Tour du mage](#8-tour-du-mage--tour_du_mage) · [Enchanteur](#9-enchanteur--enchanteur) · [Apothicaire](#10-apothicaire--apothicaire) · [Bazar](#11-bazar--bazar) · [Bijouterie](#12-bijouterie--bijouterie) · [Stand de tir](#13-stand-de-tir-à-larc--stand_de_tir_a_l_arc) · [Marché](#14-étals-de-la-fontaine--etals_de_la_fontaine) · [Église](#15-église-et-clocher-portails--eglise_et_clocher_portails)
 
 ---
 
@@ -580,17 +580,17 @@ Aucun.
 
 ---
 
-## 14. Étals du marché — `etals_du_marche`
+## 14. Étals de la fontaine — `etals_de_la_fontaine`
 
 ### 1. Rôle
 Achat / vente de caisses, prix selon le stock
 
 ### 2. Ce qui le fait reconnaître de loin
-Une arche d'entrée de marché à chacune des deux pointes du croissant, avec un grand panneau, et derrière, les auvents rayés des étals.
+Une arche d'entrée de marché à chacune des deux pointes du croissant, avec un grand panneau, et au centre de la place, autour de la fontaine, les auvents rayés des étals.
 
 ### 3. Silhouette
 - Une arche de pierre et de bois à chaque pointe du croissant : deux piles de 10 blocs, un linteau, un panneau au-dessus.
-- Derrière, les étals existants sous leurs auvents rayés, et des caisses empilées.
+- Autour de la fontaine, les 8 étals existants sous leurs auvents rayés, comptoir tourné vers la fontaine, et leurs caisses de marchandises en façade.
 
 ### 4. Couleurs et matériaux
 - Pierre claire pour les piles (`pierre_chainage`), bois pour le linteau.
@@ -607,12 +607,12 @@ Sous chaque arche, 10 blocs de passage, dans l'axe de la rue qui part de la poin
 Aucun.
 
 ### 8. Croquis
-![Croquis des étals du marché](img/concepts/etals_du_marche.png)
+![Croquis des étals de la fontaine](img/concepts/etals_de_la_fontaine.png)
 
 Le croquis montre une seule pointe : l'arche et deux étals.
 
 ### 9. Ce qui existe déjà
-- Structure `place/Marche.java`, étals sur l'arc du croissant.
+- Structure `place/Marche.java`, en deux passes : le décor du croissant (promenade, bannières, îlots, lampadaires) sur l'arc `etals_du_marche`, qui ne porte plus d'étal depuis B2a, puis 8 étals de 5 blocs en anneau autour de la fontaine (`etals_de_la_fontaine`, lots `etal_*` de `plan-circulation.json`), les allées nord, sud, est et ouest laissées libres.
 - Vendeur `crieur_marche` (`boutiques/CrieurMarche.java`), `etal_marche`, `auvent_raye_*`, `caisse_marchandises_*`. L'étal et les 3 caisses font partie des blocs sans modèle en jeu.
 
 ### 10. Ce qu'il faut en B
