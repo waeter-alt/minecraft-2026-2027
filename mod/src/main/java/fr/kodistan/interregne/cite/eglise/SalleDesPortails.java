@@ -188,9 +188,10 @@ final class SalleDesPortails
         {
             k.set(7, FLOOR + 7, z, Blocks.GOLD_BLOCK.defaultBlockState());
         }
+        // Inlaid in the floor, not a carpet on it: a carpet's collision lifts the walker off FLOOR + 1 in front of the gate
         for (int z = jamb + 1; z <= end - 1; z++)
         {
-            k.set(8, FLOOR + 1, z, z == jamb + 1 || z == end - 1 ? Blocks.YELLOW_CARPET.defaultBlockState() : Blocks.RED_CARPET.defaultBlockState());
+            k.set(8, FLOOR, z, z == jamb + 1 || z == end - 1 ? Blocks.YELLOW_WOOL.defaultBlockState() : Blocks.RED_WOOL.defaultBlockState());
         }
     }
 
