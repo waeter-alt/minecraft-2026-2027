@@ -9,13 +9,15 @@ import net.minecraft.world.level.block.CandleBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * The portal hall, under the nave: a long vaulted room reached by a wide stair from the porch, with ten gates set into
- * its two long walls (seven arenas in red and gold, three dungeons in violet and black), a dais at the far end where the
- * portal keeper stands before a giant gem, and floating books. Each gate is a stone frame around a
- * {@link PortalBlock} surface that carries its portal's number.
+ * The portal hall, under the nave: a long vaulted room reached by a wide stair from the porch, with four gates set into
+ * its two long walls (the arena of the day in red and gold, three dungeons in violet and black), a dais at the far end
+ * where the portal keeper stands before a giant gem, and floating books. Each gate is a stone frame around a
+ * {@link PortalBlock} surface that carries its portal's index.
  *
  * <p>The hall is x 8…18 between the frames' planes (x 7 and x 19), z 6…38, floor at h {@value #FLOOR}, its ceiling the
- * nave's floor. West wall: arenas 1 to 5, from the back; east wall: arenas 6 and 7, then dungeons 1 to 3.
+ * nave's floor. Each wall has five bays between the jambs {@link #JAMBS}, counted from the dais. West wall: the arena
+ * portal, a bay twice as wide over bays 2 and 3; east wall: dungeons 1 to 3 in bays 2 to 4. The other bays are niches
+ * (banner, brazier, benches) that keep the rhythm of the jambs and their lanterns.
  */
 final class SalleDesPortails
 {
@@ -84,71 +86,138 @@ final class SalleDesPortails
 
     private void gates()
     {
-        int arena = 0;
-        for (int side = 0; side < 2; side++)
+        for (final int n : new int[] {0, 3, 4})
         {
-            for (int n = 0; n < 5; n++)
-            {
-                final int index = side == 0 ? n : n < 2 ? PortalDefs.ARENAS - 2 + n : PortalDefs.ARENAS + (n - 2);
-                gate(side == 0, JAMBS[n], index);
-                arena++;
-            }
+            niche(true, JAMBS[n]);
         }
-        if (arena != PortalDefs.COUNT)
+        for (final int n : new int[] {0, 4})
         {
-            throw new IllegalStateException("dix portails attendus");
+            niche(false, JAMBS[n]);
+        }
+        arenaGate();
+        for (int i = 0; i < PortalDefs.DUNGEONS; i++)
+        {
+            final PortalDefs.Def def = PortalDefs.byId("donjon_" + (i + 1));
+            gate(false, JAMBS[1 + i], def.index());
         }
     }
 
     /**
-     * One gate: jambs, a lintel with its keystone, the surface in the wall behind, a lantern at each side.
+     * The stone frame of a bay from {@code jamb} to {@code end}: both jambs, the lintel at {@code lintelH} with its
+     * keystone, and the lantern posts in front of the jambs.
      */
-    private void gate(final boolean west, final int jamb, final int index)
+    private void frame(final boolean west, final int jamb, final int end, final int lintelH, final boolean dungeon)
     {
-        final boolean dungeon = PortalDefs.byIndex(index).dungeon();
         final int frame = west ? 7 : 19;
-        final int surface = west ? 6 : 20;
-        final Direction toHall = west ? Direction.EAST : Direction.WEST;
         final Mat post = dungeon ? Mat.of(Blocks.POLISHED_BLACKSTONE_BRICKS) : Palettes.PIERRE_CHAINE;
         final Mat lintel = dungeon ? Mat.of(Blocks.CRYING_OBSIDIAN) : EgliseMats.RUNIQUE;
-        for (int h = FLOOR + 1; h <= FLOOR + 6; h++)
+        for (int h = FLOOR + 1; h <= lintelH; h++)
         {
-            for (final int z : new int[] {jamb, jamb + 4})
+            for (final int z : new int[] {jamb, end})
             {
                 k.set(frame, h, z, h == FLOOR + 3 ? EgliseMats.RUNIQUE.get() : h % 2 == 0 ? post.get() : Ctx.CHISELED.get());
             }
         }
-        for (int z = jamb; z <= jamb + 4; z++)
+        for (int z = jamb; z <= end; z++)
         {
-            k.set(frame, FLOOR + 6, z, lintel.get());
-            k.set(frame, FLOOR + 7, z, k.stone(frame, FLOOR + 7, z));
+            k.set(frame, lintelH, z, lintel.get());
+            if (lintelH + 1 <= -2)
+            {
+                k.set(frame, lintelH + 1, z, k.stone(frame, lintelH + 1, z));
+            }
         }
-        k.set(frame, FLOOR + 6, jamb + 2, dungeon ? EgliseMats.RUNIQUE.get() : Blocks.GOLD_BLOCK.defaultBlockState());
-        // Behind the opening: the surface of the portal and, above, the wall
+        k.set(frame, lintelH, (jamb + end) / 2, dungeon ? EgliseMats.RUNIQUE.get() : Blocks.GOLD_BLOCK.defaultBlockState());
+        final int hallSide = west ? frame + 1 : frame - 1;
+        for (final int z : new int[] {jamb, end})
+        {
+            k.set(hallSide, FLOOR + 1, z, Ctx.STONE_WALL.get());
+            k.set(hallSide, FLOOR + 2, z, dungeon ? Blocks.SOUL_LANTERN.defaultBlockState() : Palettes.LANTERNE.get());
+        }
+    }
+
+    /**
+     * The surface of a portal in the wall behind the opening z {@code from}…{@code to}, {@code height} high, the wall
+     * above it, and the banner over the gate.
+     */
+    private void surface(final boolean west, final int from, final int to, final int height, final int index, final boolean dungeon)
+    {
+        final int frame = west ? 7 : 19;
+        final int surface = west ? 6 : 20;
+        for (int z = from; z <= to; z++)
+        {
+            for (int h = FLOOR + 1; h <= FLOOR + height; h++)
+            {
+                k.set(frame, h, z, Blocks.AIR.defaultBlockState());
+                k.set(surface, h, z, EgliseMats.portal(index, Direction.Axis.Z));
+            }
+            k.set(surface, FLOOR + height + 1, z, EgliseMats.RUNIQUE.get());
+            k.set(frame, FLOOR, z, Palettes.PIERRE_CHAINE.get());
+        }
+        // The gate's wall continues up to the ceiling, the banner hangs on it; its colour tells what it leads to
+        final int mid = (from + to) / 2;
+        for (int h = FLOOR + height + 2; h <= -1; h++)
+        {
+            k.set(frame, h, mid, k.stone(frame, h, mid));
+        }
+        final Mat banner = dungeon ? Mat.kit("banniere_imperiale", Blocks.PURPLE_WALL_BANNER) : Mat.kit("banniere_imperiale", Blocks.RED_WALL_BANNER);
+        k.set(west ? frame + 1 : frame - 1, FLOOR + 8, mid, banner.facing(west ? Direction.EAST : Direction.WEST));
+    }
+
+    /**
+     * One dungeon gate: a bay of the wall, 3 wide and 5 high.
+     */
+    private void gate(final boolean west, final int jamb, final int index)
+    {
+        final boolean dungeon = PortalDefs.byIndex(index).dungeon();
+        frame(west, jamb, jamb + 4, FLOOR + 6, dungeon);
+        surface(west, jamb + 1, jamb + 3, 5, index, dungeon);
+    }
+
+    /**
+     * The arena of the day: bays 2 and 3 of the west wall made one, 7 wide and 6 high, with a gold-studded lintel and a
+     * red runner before it, so the single arena portal reads as the hall's main gate.
+     */
+    private void arenaGate()
+    {
+        final PortalDefs.Def def = PortalDefs.byId(PortalDefs.ARENA);
+        final int jamb = JAMBS[1];
+        final int end = JAMBS[3];
+        frame(true, jamb, end, FLOOR + 7, false);
+        surface(true, jamb + 1, end - 1, 6, def.index(), false);
+        for (final int z : new int[] {jamb + 1, end - 1})
+        {
+            k.set(7, FLOOR + 7, z, Blocks.GOLD_BLOCK.defaultBlockState());
+        }
+        for (int z = jamb + 1; z <= end - 1; z++)
+        {
+            k.set(8, FLOOR + 1, z, z == jamb + 1 || z == end - 1 ? Blocks.YELLOW_CARPET.defaultBlockState() : Blocks.RED_CARPET.defaultBlockState());
+        }
+    }
+
+    /**
+     * A bay without a portal: a shallow recess with a banner, a brazier between two benches of the kit, the frame and
+     * lanterns of a gate so the rhythm of the wall holds.
+     */
+    private void niche(final boolean west, final int jamb)
+    {
+        final int frame = west ? 7 : 19;
+        final Direction toHall = west ? Direction.EAST : Direction.WEST;
+        frame(west, jamb, jamb + 4, FLOOR + 6, false);
         for (int z = jamb + 1; z <= jamb + 3; z++)
         {
             for (int h = FLOOR + 1; h <= FLOOR + 5; h++)
             {
                 k.set(frame, h, z, Blocks.AIR.defaultBlockState());
-                k.set(surface, h, z, EgliseMats.portal(index, Direction.Axis.Z));
             }
-            k.set(surface, FLOOR + 6, z, EgliseMats.RUNIQUE.get());
             k.set(frame, FLOOR, z, Palettes.PIERRE_CHAINE.get());
         }
-        // Lanterns on little posts in front of both jambs; a banner above the gate, its colour tells what it leads to
-        final int hallSide = west ? frame + 1 : frame - 1;
-        for (final int z : new int[] {jamb, jamb + 4})
-        {
-            k.set(hallSide, FLOOR + 1, z, Ctx.STONE_WALL.get());
-            k.set(hallSide, FLOOR + 2, z, dungeon ? Blocks.SOUL_LANTERN.defaultBlockState() : Palettes.LANTERNE.get());
-        }
-        final Mat banner = dungeon ? Mat.kit("banniere_imperiale", Blocks.PURPLE_WALL_BANNER) : Mat.kit("banniere_imperiale", Blocks.RED_WALL_BANNER);
-        // The gate's wall continues up to the ceiling, the banner hangs on it
-        for (int h = FLOOR + 7; h <= -2; h++)
-        {
-            k.set(frame, h, jamb + 2, k.stone(frame, h, jamb + 2));
-        }
-        k.set(hallSide, FLOOR + 8, jamb + 2, banner.facing(toHall));
+        final Mat bench = Mat.kit("banc", Blocks.SPRUCE_STAIRS);
+        k.set(frame, FLOOR + 1, jamb + 1, bench.facing(toHall));
+        k.set(frame, FLOOR + 1, jamb + 3, bench.facing(toHall));
+        k.set(frame, FLOOR + 1, jamb + 2, (west ? Blocks.CAMPFIRE : Blocks.SOUL_CAMPFIRE).defaultBlockState()
+          .setValue(net.minecraft.world.level.block.CampfireBlock.FACING, toHall));
+        final Mat banner = west ? Mat.kit("banniere_imperiale", Blocks.RED_WALL_BANNER) : Mat.kit("banniere_imperiale", Blocks.PURPLE_WALL_BANNER);
+        k.set(frame, FLOOR + 4, jamb + 2, banner.facing(toHall));
     }
 
     private void dais()

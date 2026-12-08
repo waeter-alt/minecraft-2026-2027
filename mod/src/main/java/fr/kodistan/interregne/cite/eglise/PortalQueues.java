@@ -13,6 +13,9 @@ import java.util.UUID;
  * The waiting lines of the portals, in memory (a restart empties them, which is the right thing: nobody is still
  * waiting). A player is in one line at most: signing up to another portal moves them. Pure bookkeeping, no
  * Minecraft types, so it can be tested alone; {@link PortalService} does the teleporting.
+ *
+ * <p>A line is keyed by {@link #key}: a dungeon's id, or for the arena {@code arene@<day>}, so a line signed up for one
+ * day's arena never leads to the next day's ({@link #dropOtherDays}).
  */
 public final class PortalQueues
 {
@@ -22,6 +25,32 @@ public final class PortalQueues
     public static final int MAX_LENGTH = 64;
 
     private final Map<String, LinkedHashMap<UUID, Long>> lines = new HashMap<>();
+
+    /**
+     * The line of this portal on this day (1…7): the arena's line belongs to its day, a dungeon's does not.
+     */
+    public static String key(final PortalDefs.Def def, final int day)
+    {
+        return def.dungeon() ? def.id() : def.id() + "@" + day;
+    }
+
+    /**
+     * Empties, without sending anybody anywhere, every line of the portal {@code id} kept for another day than
+     * {@code current} (a line key from {@link #key}); returns who was in them.
+     */
+    public List<UUID> dropOtherDays(final String id, final String current)
+    {
+        final List<UUID> gone = new ArrayList<>();
+        lines.entrySet().removeIf(e -> {
+            final boolean stale = e.getKey().startsWith(id + "@") && !e.getKey().equals(current);
+            if (stale)
+            {
+                gone.addAll(e.getValue().keySet());
+            }
+            return stale;
+        });
+        return gone;
+    }
 
     /**
      * Signs the player up at the end of the line of {@code portal}, leaving any other. Returns the position (1 = next),

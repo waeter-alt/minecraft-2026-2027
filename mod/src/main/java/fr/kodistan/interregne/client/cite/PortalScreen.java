@@ -16,7 +16,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import java.util.List;
 
 /**
- * The portal keeper's window: what the ten portals of the hall are, which ones are open, and a line to wait in for the
+ * The portal keeper's window: what the four portals of the hall are, which ones are open, and a line to wait in for the
  * closed ones. An open portal has an "Entrer" button; a closed one "S'inscrire", then "Quitter" once you are in its
  * line. Every click goes to the server, which answers with the new list and a notice.
  */
@@ -44,22 +44,18 @@ public final class PortalScreen extends PageScreen
     }
 
     /**
-     * UiShot (screen=portails): a hall with one portal open, one with a line you are in, and the others closed.
+     * UiShot (screen=portails): the arena of the day with the longest name, closed, with a line you are in; one dungeon
+     * open, one with a line, one closed.
      */
     public static void openForUiShot()
     {
         final List<PortalStatePayload.Row> rows = List.of(
-          new PortalStatePayload.Row(0, "Arène 1", false, true, 0, 0),
-          new PortalStatePayload.Row(1, "Arène 2", false, false, 3, 2),
-          new PortalStatePayload.Row(2, "Arène 3", false, false, 0, 0),
-          new PortalStatePayload.Row(3, "Arène 4", false, false, 12, 0),
-          new PortalStatePayload.Row(4, "Arène 5", false, false, 0, 0),
-          new PortalStatePayload.Row(5, "Arène 6", false, false, 1, 0),
-          new PortalStatePayload.Row(6, "Arène 7", false, false, 0, 0),
-          new PortalStatePayload.Row(7, "Donjon 1", true, false, 0, 0),
+          new PortalStatePayload.Row(0, "Arène du jour : Les Ténèbres", false, false, 3, 2),
+          new PortalStatePayload.Row(7, "Donjon 1", true, true, 0, 0),
           new PortalStatePayload.Row(8, "Donjon 2", true, false, 5, 0),
           new PortalStatePayload.Row(9, "Donjon 3", true, false, 0, 0));
-        Minecraft.getInstance().setScreen(new PortalScreen(new PortalStatePayload(-1, rows, "Arène 2 n'est pas encore ouvert. Vous êtes inscrit : place 2.", true)));
+        Minecraft.getInstance().setScreen(new PortalScreen(new PortalStatePayload(-1, rows,
+          "Arène du jour : Les Ténèbres n'est pas encore ouvert. Vous êtes inscrit : place 2. Vous y serez envoyé dès son ouverture.", true)));
     }
 
     @Override

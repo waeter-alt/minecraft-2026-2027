@@ -27,8 +27,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * What the church must hold, beyond the shared checks of CiteStructuresTest: the ten gates, each with the surface of its
- * own portal, the portal keeper in the hall, the bell tower's height, and the files the blocks need.
+ * What the church must hold, beyond the shared checks of CiteStructuresTest: the four gates (the arena of the day and
+ * three dungeons), each with the surface of its own portal, the portal keeper in the hall, the bell tower's height, and the files the blocks need.
  */
 class EgliseBuildTest
 {
@@ -45,7 +45,7 @@ class EgliseBuildTest
     }
 
     @Test
-    void theHallHasTenGatesEachWithItsOwnPortal()
+    void theHallHasFourGatesTheArenaOfTheDayAndThreeDungeons()
     {
         final MemoryCanvas canvas = church();
         final Set<Integer> seen = new HashSet<>();
@@ -58,10 +58,16 @@ class EgliseBuildTest
                 cells[index]++;
             }
         });
-        assertEquals(PortalDefs.COUNT, seen.size(), "portals present: " + seen);
-        for (int i = 0; i < PortalDefs.COUNT; i++)
+        assertEquals(Set.of(0, 7, 8, 9), seen, "the indexes of the portals present, kept from the worlds already generated");
+        assertEquals(42, cells[0], "the arena's surface is the main gate, 7 wide and 6 high");
+        for (final int i : new int[] {7, 8, 9})
         {
-            assertEquals(15, cells[i], "the surface of portal " + i + " is 3 wide and 5 high");
+            assertEquals(15, cells[i], "the surface of dungeon portal " + i + " is 3 wide and 5 high");
+            assertTrue(PortalDefs.byIndex(i).dungeon());
+        }
+        for (int i = 1; i <= 6; i++)
+        {
+            assertTrue(PortalDefs.retired(i) && PortalDefs.byIndex(i) == null, "index " + i + " is a withdrawn arena");
         }
     }
 
