@@ -14,14 +14,20 @@ import fr.kodistan.interregne.cite.shop.Vendors;
 import fr.kodistan.interregne.economy.Couronnes;
 import fr.kodistan.interregne.economy.Wallet;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
+import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -29,6 +35,7 @@ import net.neoforged.neoforge.items.wrapper.PlayerMainInvWrapper;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 import java.lang.reflect.Proxy;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -178,6 +185,102 @@ public final class BoutiquesTests
             }
         }
         helper.fail("the dish was not delivered");
+    }
+
+    /** A fake player whose item use can be ticked by hand: the stock one never ticks. */
+    private static final class Eater extends FakePlayer
+    {
+        Eater(final ServerLevel level)
+        {
+            super(level, new GameProfile(UUID.randomUUID(), "convive-" + UUID.randomUUID().toString().substring(0, 4)));
+        }
+
+        void chew()
+        {
+            updateUsingItem(getUseItem());
+        }
+    }
+
+    /**
+     * Every line the inn serves (dishes, the four ex-drinks, provisions) is eaten the way a player eats it: a right click
+     * ({@code use}) has to start the use, the use runs its full duration tick by tick, and the line's effects land. Calling
+     * {@code finishUsingItem} straight away would pass even for an item whose click never starts eating.
+     */
+    @GameTest(template = "empty", timeoutTicks = 200)
+    public static void everyInnDishIsEdible(final GameTestHelper helper)
+    {
+        final ShopCatalog inn = ShopCatalogs.get("aubergiste");
+        if (inn == null)
+        {
+            helper.fail("no catalogue loaded for the inn");
+            return;
+        }
+        final Eater player = new Eater(helper.getLevel());
+        final BlockPos at = helper.absolutePos(VENDOR);
+        player.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+        final List<String> refused = new ArrayList<>();
+        int eaten = 0;
+        for (final ShopCatalog.Offer offer : inn.offers())
+        {
+            if (offer.category().equals("Chambre"))
+            {
+                continue;
+            }
+            final ItemStack stack = offer.item().copyWithCount(1);
+            final String name = BuiltInRegistries.ITEM.getKey(stack.getItem()) + " (" + stack.getHoverName().getString() + ")";
+            player.removeAllEffects();
+            player.getFoodData().setFoodLevel(0);
+            player.getInventory().clearContent();
+            player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+            final InteractionResultHolder<ItemStack> click = stack.use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
+            if (!click.getResult().consumesAction() || !player.isUsingItem())
+            {
+                refused.add(name + " : le clic droit ne lance pas la consommation (" + click.getResult() + ")");
+                player.stopUsingItem();
+                continue;
+            }
+            final int duration = player.getUseItem().getUseDuration(player);
+            int ticks = 0;
+            while (player.isUsingItem() && ticks <= duration + 5)
+            {
+                player.chew();
+                ticks++;
+            }
+            if (player.isUsingItem() || ticks != duration)
+            {
+                refused.add(name + " : consommation pas finie en " + duration + " ticks (" + ticks + ")");
+                player.stopUsingItem();
+                continue;
+            }
+            if (player.getFoodData().getFoodLevel() <= 0)
+            {
+                refused.add(name + " : mangé sans nourrir");
+                continue;
+            }
+            final FoodProperties food = offer.item().get(DataComponents.FOOD);
+            if (food != null)
+            {
+                for (final FoodProperties.PossibleEffect effect : food.effects())
+                {
+                    if (!player.hasEffect(effect.effect().getEffect()))
+                    {
+                        refused.add(name + " : effet " + effect.effect().getEffect().getRegisteredName() + " absent");
+                    }
+                }
+            }
+            eaten++;
+        }
+        if (!refused.isEmpty())
+        {
+            helper.fail(String.join(" ; ", refused));
+            return;
+        }
+        if (eaten < 21)
+        {
+            helper.fail("only " + eaten + " lines of the inn loaded and eaten, expected 21");
+            return;
+        }
+        helper.succeed();
     }
 
     @GameTest(template = "empty")

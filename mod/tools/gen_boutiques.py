@@ -299,59 +299,56 @@ def gras(texte, couleur="gold"):
     return json.dumps({"text": texte, "color": couleur, "italic": False}, ensure_ascii=False)
 
 
-def plat(objet, nom, prix, nutrition, satiete, effets, lignes, quantite=None, couleur_boisson=None):
-    """Un plat : un objet de nourriture vanilla dont le nom, les effets et l'infobulle sont dans l'objet lui-même."""
+def plat(objet, prix, nutrition, satiete, effets, lignes, quantite=None):
+    """Un plat de l'auberge : un objet de nourriture MineColonies, sous son propre nom. Les effets et l'infobulle sont dans
+    l'objet lui-même, et le composant food le rend mangeable quelle que soit sa nourriture d'origine."""
     possibles = [{"effect": {"id": "minecraft:" + e, "duration": duree * 20, "amplifier": niveau - 1}, "probability": 1.0} for e, niveau, duree in effets]
     composants = {
-        "minecraft:custom_name": gras(nom),
         "minecraft:lore": [gras(ligne, "gray") for ligne in lignes],
         "minecraft:food": {"nutrition": nutrition, "saturation": satiete, "can_always_eat": True, "eat_seconds": 1.6, "effects": possibles},
     }
     return o(objet, prix, "Plats", quantite=quantite, composants=composants)
 
 
-def boisson(nom, prix, couleur, effets, lignes):
-    custom = [{"id": "minecraft:" + e, "duration": duree * 20, "amplifier": niveau - 1} for e, niveau, duree in effets]
-    composants = {"minecraft:custom_name": gras(nom), "minecraft:lore": [gras(ligne, "gray") for ligne in lignes],
-                  "minecraft:potion_contents": {"custom_color": couleur, "custom_effects": custom}}
-    return o("minecraft:potion", prix, "Boissons", composants=composants)
-
-
 def aubergiste():
+    """Rien que de la cuisine MineColonies (retour de Duncan du 2026-12-08) : les effets des anciens plats et boissons vanilla
+    passent chacun sur un plat qui lui va. MineColonies n'a pas d'alcool : les boissons deviennent un thé et trois soupes,
+    rangées avec les plats (ShopCatalogTest attend des potions sous « Boissons »). Les grandes bouteilles de lait sont
+    écartées : leur clic droit est propre à MineColonies et ne lance pas toujours la consommation."""
     offres = []
     c = "Chambre"
-    offres.append(o("minecraft:red_bed", 60, c, composants={
+    # La nuitée est un service (Aubergiste.rest, rien n'est donné) : l'enseigne de la taverne du kit lui sert d'icône
+    offres.append(o("interregne:enseigne_chope", 60, c, composants={
         "minecraft:custom_name": gras("Nuitée à l'auberge"),
         "minecraft:lore": [gras("Réapparition à l'auberge", "gray"), gras("Soins complets, repas, repos réparateur.", "gray")],
         "minecraft:custom_data": {"service": "nuitee"}}))
+    m = "minecolonies:"
     offres += [
-        plat("minecraft:rabbit_stew", "Potée du Croissant", 55, 10, 12.0, [("regeneration", 1, 15), ("resistance", 1, 60)],
-             ["Régénération I (0:15)", "Résistance I (1:00)"]),
-        plat("minecraft:cooked_porkchop", "Rôti de sanglier", 60, 9, 12.0, [("strength", 1, 90)], ["Force I (1:30)"]),
-        plat("minecraft:cooked_chicken", "Poulet aux herbes", 48, 8, 10.0, [("speed", 1, 120)], ["Vitesse I (2:00)"]),
-        plat("minecraft:cooked_cod", "Truite du fleuve", 45, 7, 9.0, [("water_breathing", 1, 180), ("dolphins_grace", 1, 60)],
+        plat(m + "lamb_stew", 55, 10, 12.0, [("regeneration", 1, 15), ("resistance", 1, 60)], ["Régénération I (0:15)", "Résistance I (1:00)"]),
+        plat(m + "schnitzel", 60, 9, 12.0, [("strength", 1, 90)], ["Force I (1:30)"]),
+        plat(m + "spicy_grilled_chicken", 48, 8, 10.0, [("speed", 1, 120)], ["Vitesse I (2:00)"]),
+        plat(m + "fish_dinner", 45, 7, 9.0, [("water_breathing", 1, 180), ("dolphins_grace", 1, 60)],
              ["Respiration aquatique (3:00)", "Grâce du dauphin (1:00)"]),
-        plat("minecraft:pumpkin_pie", "Tourte du chef", 52, 8, 8.0, [("absorption", 2, 120)], ["Absorption II (2:00)"]),
-        plat("minecraft:mushroom_stew", "Ragoût du mineur", 58, 8, 10.0, [("haste", 2, 120), ("night_vision", 1, 180)],
-             ["Célérité II (2:00)", "Vision nocturne (3:00)"]),
-        plat("minecraft:baked_potato", "Pommes fumantes", 34, 6, 8.0, [("fire_resistance", 1, 240)], ["Résistance au feu (4:00)"]),
-        plat("minecraft:cooked_mutton", "Brochette du festin", 40, 8, 10.0, [("luck", 1, 300)], ["Chance I (5:00)"]),
-        plat("minecraft:cookie", "Biscuits au miel", 22, 3, 3.0, [("regeneration", 1, 8)], ["Régénération I (0:08)"], quantite=4),
-        plat("minecraft:cooked_beef", "Festin impérial", 180, 12, 16.0,
-             [("strength", 1, 180), ("resistance", 1, 180), ("regeneration", 1, 20)], ["Force I (3:00)", "Résistance I (3:00)", "Régénération I (0:20)"]),
-    ]
-    offres += [
-        boisson("Hydromel du Croissant", 25, 15110680, [("regeneration", 1, 30), ("speed", 1, 60)], ["Doux et doré comme un jour de marché."]),
-        boisson("Cidre pétillant", 18, 14529111, [("jump_boost", 2, 120), ("slow_falling", 1, 30)], ["Les pieds légers, la tête aussi."]),
-        boisson("Bière brune de l'auberge", 22, 7420439, [("resistance", 1, 120), ("nausea", 1, 8)], ["Elle tient chaud. Elle tient aussi au corps."]),
-        boisson("Vin chaud des remparts", 30, 10040115, [("fire_resistance", 1, 180)], ["Épicé à la cannelle, servi bouillant."]),
+        plat(m + "hand_pie", 52, 8, 8.0, [("absorption", 2, 120)], ["Absorption II (2:00)"]),
+        plat(m + "stew_trencher", 58, 8, 10.0, [("haste", 2, 120), ("night_vision", 1, 180)], ["Célérité II (2:00)", "Vision nocturne (3:00)"]),
+        plat(m + "spicy_eggplant", 34, 6, 8.0, [("fire_resistance", 1, 240)], ["Résistance au feu (4:00)"]),
+        plat(m + "kebab", 40, 8, 10.0, [("luck", 1, 300)], ["Chance I (5:00)"]),
+        plat(m + "muffin", 22, 3, 3.0, [("regeneration", 1, 8)], ["Régénération I (0:08)"], quantite=4),
+        plat(m + "steak_dinner", 180, 12, 16.0, [("strength", 1, 180), ("resistance", 1, 180), ("regeneration", 1, 20)],
+             ["Force I (3:00)", "Résistance I (3:00)", "Régénération I (0:20)"]),
+        # Les quatre anciennes boissons, mêmes prix et mêmes effets
+        plat(m + "mint_tea", 25, 2, 2.0, [("regeneration", 1, 30), ("speed", 1, 60)], ["Régénération I (0:30)", "Vitesse I (1:00)"]),
+        plat(m + "squash_soup", 18, 6, 7.0, [("jump_boost", 2, 120), ("slow_falling", 1, 30)], ["Saut II (2:00)", "Chute lente (0:30)"]),
+        plat(m + "pea_soup", 22, 6, 7.0, [("resistance", 1, 120), ("nausea", 1, 8)], ["Résistance I (2:00)", "Nausée (0:08)"]),
+        plat(m + "corn_chowder", 30, 6, 7.0, [("fire_resistance", 1, 180)], ["Résistance au feu (3:00)"]),
     ]
     c = "Provisions"
-    offres += [o("minecraft:bread", 10, c, quantite=4), o("minecraft:apple", 8, c, quantite=4), o("minecraft:cooked_beef", 28, c, quantite=4),
-               o("minecraft:cooked_chicken", 26, c, quantite=4), o("minecraft:baked_potato", 14, c, quantite=4), o("minecraft:cooked_salmon", 24, c, quantite=4),
-               o("minecraft:milk_bucket", 12, c)]
-    # Ses rachats de produits crus sont passés aux marchands du marché qui les vendent (boucher, poissonnier, volailler…)
-    return {"nom": "Aubergiste", "offres": offres, "rachat": []}
+    offres += [o(m + "manchet_bread", 14, c, quantite=4), o(m + "flatbread", 12, c, quantite=4), o(m + "cheddar_cheese", 24, c, quantite=4),
+               o(m + "cooked_rice", 14, c, quantite=4), o(m + "rice_ball", 20, c, quantite=4), o(m + "pottage", 26, c, quantite=4),
+               o(m + "baked_salmon", 24, c, quantite=4)]
+    # Les produits crus vanilla se revendent aux marchands du marché ; l'auberge rachète les ingrédients de sa cuisine
+    ingredients = ("tomato", "onion", "rice", "corn", "garlic", "cabbage", "butternut_squash", "durum")
+    return {"nom": "Aubergiste", "offres": offres, "rachat": [rachat(m + i, 16, 10) for i in ingredients]}
 
 
 # --------------------------------------------------------------------------------------------------------------------
