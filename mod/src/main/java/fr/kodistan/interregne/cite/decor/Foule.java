@@ -8,6 +8,10 @@ import fr.kodistan.interregne.cite.build.CiteRegistry;
 import fr.kodistan.interregne.cite.build.CiteStructure;
 import fr.kodistan.interregne.cite.build.Site;
 import fr.kodistan.interregne.cite.rues.Rues;
+import fr.kodistan.interregne.cite.rues.Rues.Grid;
+import fr.kodistan.interregne.cite.rues.Rues.Seuil;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 
 import java.util.List;
@@ -52,7 +56,7 @@ public final class Foule implements CiteStructure
         {
             return;
         }
-        final CiteTerrain terrain = new CiteTerrain(plan);
+        final Street street = new Street(plan, new CiteTerrain(plan));
         final List<Element> blocked = plan.elements.stream().filter(e -> NO_ONE_ON.contains(e.kind())).toList();
         int side = 1;
         int n = 0;
@@ -75,45 +79,80 @@ public final class Foule implements CiteStructure
                     side = -side;
                     next += EVERY;
                     final Direction along = Math.abs(dx) >= Math.abs(dz) ? (dx > 0 ? Direction.EAST : Direction.WEST) : (dz > 0 ? Direction.SOUTH : Direction.NORTH);
-                    place(site, terrain, plan, blocked, px, pz, along, n++);
+                    place(site, street, plan, blocked, px, pz, along, n++);
                 }
                 run += len;
             }
         }
     }
 
-    private static void place(final Site site, final CiteTerrain terrain, final CitePlan plan, final List<Element> blocked, final double px, final double pz,
+    /**
+     * Where a figurant stands on a street: on its paving, which {@link Rues} lifts above the terrain to level the ways (a
+     * figurant put at the terrain's height stood inside a step of the street, and the "pnj" layer had to move it), and
+     * never on the flight of a threshold, whose half blocks and stairs are no place to stand about.
+     */
+    private record Street(CiteTerrain terrain, Grid grid, LongOpenHashSet flights)
+    {
+        Street(final CitePlan plan, final CiteTerrain terrain)
+        {
+            this(terrain, Rues.grid(plan), new LongOpenHashSet());
+            for (final Seuil seuil : grid.seuils)
+            {
+                if (seuil.laid())
+                {
+                    for (final int[] cell : seuil.cells())
+                    {
+                        flights.add(BlockPos.asLong(cell[0], 0, cell[1]));
+                    }
+                }
+            }
+        }
+
+        /** The cell a body stands in: just above the paving, or above the terrain where the streets draw nothing. */
+        int feet(final int x, final int z)
+        {
+            final int level = grid.level(x, z);
+            return (level != Integer.MIN_VALUE ? level : terrain.ground(x, z)) + 1;
+        }
+
+        boolean flight(final int x, final int z)
+        {
+            return flights.contains(BlockPos.asLong(x, 0, z));
+        }
+    }
+
+    private static void place(final Site site, final Street street, final CitePlan plan, final List<Element> blocked, final double px, final double pz,
       final Direction along, final int n)
     {
         final String who = WHO[n % WHO.length];
         final boolean pair = n % 3 == 1;
         final int x = (int) Math.floor(px);
         final int z = (int) Math.floor(pz);
-        if (!ok(terrain, plan, blocked, x, z))
+        if (!ok(street, plan, blocked, x, z))
         {
             return;
         }
         if (n % 9 == 4)
         {
-            site.planFigurant(x, terrain.ground(x, z) + 1, z, along.getClockWise(), "garde_imperial", "rue" + n);
+            site.planFigurant(x, street.feet(x, z), z, along.getClockWise(), "garde_imperial", "rue" + n);
             return;
         }
-        site.planFigurant(x, terrain.ground(x, z) + 1, z, pair ? along : along.getOpposite(), who, "rue" + n);
+        site.planFigurant(x, street.feet(x, z), z, pair ? along : along.getOpposite(), who, "rue" + n);
         if (pair)
         {
             // A second one two blocks on, turned toward the first: a conversation
             final int x2 = x + along.getStepX() * 2;
             final int z2 = z + along.getStepZ() * 2;
-            if (ok(terrain, plan, blocked, x2, z2))
+            if (ok(street, plan, blocked, x2, z2))
             {
-                site.planFigurant(x2, terrain.ground(x2, z2) + 1, z2, along.getOpposite(), WHO[(n + 2) % WHO.length], "rue" + n + "b");
+                site.planFigurant(x2, street.feet(x2, z2), z2, along.getOpposite(), WHO[(n + 2) % WHO.length], "rue" + n + "b");
             }
         }
     }
 
-    private static boolean ok(final CiteTerrain terrain, final CitePlan plan, final List<Element> blocked, final int x, final int z)
+    private static boolean ok(final Street street, final CitePlan plan, final List<Element> blocked, final int x, final int z)
     {
-        return terrain.insideWalls(x + 0.5, z + 0.5) && Rues.onRoad(plan, x + 0.5, z + 0.5) && Rues.nearCanal(plan, x + 0.5, z + 0.5) == null
+        return street.terrain().insideWalls(x + 0.5, z + 0.5) && !street.flight(x, z) && Rues.onRoad(plan, x + 0.5, z + 0.5) && Rues.nearCanal(plan, x + 0.5, z + 0.5) == null
                  && !Rues.within(blocked, x + 0.5, z + 0.5);
     }
 }

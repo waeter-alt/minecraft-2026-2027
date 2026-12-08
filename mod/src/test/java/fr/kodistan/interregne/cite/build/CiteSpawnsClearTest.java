@@ -9,14 +9,16 @@ import net.minecraft.world.level.block.state.properties.Half;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * No one of the city appears in the water or in a wall (retour 11 : the town crier stood in the fountain's basin). For every
- * vendor and figurant marker of the whole city in memory (crier and guards included): the cells of its feet and head are
+ * vendor and figurant marker of the whole city in memory (crier, guards and the crowd of the streets included): the cells of its feet and head are
  * neither full ({@link CiteScene#solidState}, or a collision a body cannot share) nor liquid ({@link CiteScene#fluid}, canals drawn by any part and the
  * terrain's water alike), the cell under its feet is something to stand on and dry, and the marker is inside the area the
  * generator works on. The animals are only listed: a cat on a roof or a duck on the canal is not a mistake.
@@ -24,6 +26,40 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class CiteSpawnsClearTest
 {
     private static final CiteScene SCENE = CiteScene.get();
+
+    /** A marker and the job that put it there. */
+    private record Placed(String job, Marker marker)
+    {
+    }
+
+    private static List<Placed> markers;
+
+    /**
+     * Every marker of the city: the scene's parts, and the jobs the scene leaves out because they draw no block at all (the
+     * crowd of the streets, foule_rues, is only markers: an empty canvas has no bounds and is not a part of the scene, so
+     * its figurants went unchecked while two of them stood in a step of the street in every generated world).
+     */
+    private static synchronized List<Placed> markers()
+    {
+        if (markers == null)
+        {
+            markers = new ArrayList<>();
+            final Set<String> inScene = new HashSet<>();
+            for (final Part part : SCENE.parts)
+            {
+                inScene.add(part.job().name());
+                part.canvas().markers().forEach(m -> markers.add(new Placed(part.job().name(), m)));
+            }
+            for (final CiteRegistry.Job job : CiteRegistry.get().allJobs(SCENE.plan))
+            {
+                if (!inScene.contains(job.name()))
+                {
+                    job.build(SCENE.plan, SCENE.terrain).markers().forEach(m -> markers.add(new Placed(job.name(), m)));
+                }
+            }
+        }
+        return markers;
+    }
 
     private static String name(final BlockState s)
     {
@@ -84,30 +120,34 @@ class CiteSpawnsClearTest
         final List<String> problems = new ArrayList<>();
         final List<String> animals = new ArrayList<>();
         int checked = 0;
-        for (final Part part : SCENE.parts)
+        int crowd = 0;
+        for (final Placed p : markers())
         {
-            for (final Marker m : part.canvas().markers())
+            final Marker m = p.marker();
+            if (m.kind() == Marker.Kind.COMPTOIR)
             {
-                if (m.kind() == Marker.Kind.COMPTOIR)
-                {
-                    continue;
-                }
-                final String why = problem(m.x(), m.y(), m.z());
-                if (why == null)
-                {
-                    checked++;
-                    continue;
-                }
-                final String line = String.format(Locale.ROOT, "%s %s (%s) en %d %d %d : %s", part.job().name(), m.id(), m.key(), m.x(), m.y(), m.z(), why);
-                (m.kind() == Marker.Kind.PNJ ? problems : animals).add(line);
+                continue;
             }
+            if (p.job().equals(fr.kodistan.interregne.cite.decor.Foule.ID))
+            {
+                crowd++;
+            }
+            final String why = problem(m.x(), m.y(), m.z());
+            if (why == null)
+            {
+                checked++;
+                continue;
+            }
+            final String line = String.format(Locale.ROOT, "%s %s (%s) en %d %d %d : %s", p.job(), m.id(), m.key(), m.x(), m.y(), m.z(), why);
+            (m.kind() == Marker.Kind.PNJ ? problems : animals).add(line);
         }
         if (!animals.isEmpty())
         {
             System.out.println("AVERTISSEMENT animaux (" + animals.size() + ") :\n  " + String.join("\n  ", animals));
         }
-        System.out.println("PNJ vérifiés : " + checked);
+        System.out.println("PNJ vérifiés : " + checked + ", dont la foule des rues : " + crowd);
         assertTrue(checked > 50, "too few markers checked: " + checked);
+        assertTrue(crowd > 20, "the crowd of the streets is not checked: " + crowd + " markers");
         assertTrue(problems.isEmpty(), problems.size() + " PNJ mal placés :\n" + String.join("\n", problems));
     }
 
@@ -115,17 +155,15 @@ class CiteSpawnsClearTest
     void theTownCrierStandsOutOfTheFountain()
     {
         boolean found = false;
-        for (final Part part : SCENE.parts)
+        for (final Placed p : markers())
         {
-            for (final Marker m : part.canvas().markers())
+            final Marker m = p.marker();
+            if (m.kind() == Marker.Kind.PNJ && m.id().equals("crieur_marche"))
             {
-                if (m.kind() == Marker.Kind.PNJ && m.id().equals("crieur_marche"))
-                {
-                    found = true;
-                    // The fountain's decor is a disc of radius 14 (Fontaine.build)
-                    assertTrue(Math.hypot(m.x() + 0.5, m.z() + 0.5) > 14, "the crier stands in the fountain at " + m.x() + " " + m.z());
-                    assertTrue(problem(m.x(), m.y(), m.z()) == null, "crier: " + problem(m.x(), m.y(), m.z()));
-                }
+                found = true;
+                // The fountain's decor is a disc of radius 14 (Fontaine.build)
+                assertTrue(Math.hypot(m.x() + 0.5, m.z() + 0.5) > 14, "the crier stands in the fountain at " + m.x() + " " + m.z());
+                assertTrue(problem(m.x(), m.y(), m.z()) == null, "crier: " + problem(m.x(), m.y(), m.z()));
             }
         }
         assertTrue(found, "no town crier in the city");
