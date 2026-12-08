@@ -58,6 +58,9 @@ FLANC_ECART_PORTE = 24      # Rempart.java:371
 GATE = (-20, 138, 19, 160)  # Rempart.java:28 ; le châtelet dessine lui-même cette boîte (inGate, Rempart.java:452-455)
 OUVERTURE_MARGE = 2         # CiteWalls.java:164 : demi-largeur d'un percement = largeur de la rue / 2 + 2
 OUVERTURE_BOUT = 5          # CiteWalls.java:180 : une rue qui finit à < 5 du mur le perce aussi (sauf « stopsShort »)
+TOUR_PORTE_COTE = 3         # Rempart.GATE_TOWER_SIDE : la tour-porte d'un mur intérieur dépasse le percement de 3 de chaque côté
+TOUR_PORTE_SAILLIE = 2      # Rempart.GATE_TOWER_JUT : et sort de 2 de chaque face du mur
+TOUR_PORTE_RETRAIT = 0.5     # PortesDeVille.PASSAGE_INSET : le passage voûté va jusqu'à 0,5 du bord du percement
 MURS_EXPORT = "murs.json"   # écrit par CitePlanExport : {"rempart": [[x, z]…], "passages": [[x, z]…]}
 
 # Géométrie déjà construite, utilisée par --avant quand plan-circulation.json ne la décrit pas (même id ou même ref).
@@ -1294,6 +1297,11 @@ class Rempart:
         self.cells = {}      # case -> ce qui l'occupe
         self.passages = set()
         self._rasterize()
+        # Rempart.cityGates() : une tour-porte carrée à cheval sur chaque percement d'un mur intérieur (PortesDeVille).
+        # Elle sort de l'épaisseur du mur, donc de l'emprise exportée : gardée à part, ajoutée par emprise_rempart.
+        self.tours_portes = {}
+        self.tours_portes_passages = set()
+        self._city_gates()
 
     @staticmethod
     def _cote(name, a, b, outer, cx, cz):
@@ -1370,6 +1378,31 @@ class Rempart:
     def openings(self):
         return [(c["name"], o) for c in self.cotes for o in c["openings"]]
 
+    def _city_gates(self):
+        """Port de Rempart.cityGates() et de PortesDeVille.inPassage : la boîte s0..s1 × d0..d1 de chaque tour-porte, et le
+        passage voûté (|s - o| ≤ demi-largeur - 0,5) où une rue la traverse."""
+        h = MUR_EPAISSEUR / 2
+        for c in self.cotes:
+            if c["outer"]:
+                continue
+            for o in c["openings"]:
+                mx, mz = c["a"][0] + c["tx"] * o[0], c["a"][1] + c["tz"] * o[0]
+                if any(math.hypot(mx - rx, mz - rz) <= r + o[1] + TOUR_PORTE_COTE for _, rx, rz, r in self.rounds):
+                    continue
+                s0, s1 = o[0] - o[1] - TOUR_PORTE_COTE, o[0] + o[1] + TOUR_PORTE_COTE
+                d0, d1 = -h - TOUR_PORTE_SAILLIE, h + TOUR_PORTE_SAILLIE
+                label = f"tour-porte de {c['name']} ({jround(mx)}, {jround(mz)})"
+                reach = max(abs(s0), abs(s1)) + abs(d0) + 2
+                for x in range(int(math.floor(mx - reach)), int(math.ceil(mx + reach)) + 1):
+                    for z in range(int(math.floor(mz - reach)), int(math.ceil(mz + reach)) + 1):
+                        px, pz = x + 0.5 - c["a"][0], z + 0.5 - c["a"][1]
+                        s = px * c["tx"] + pz * c["tz"]
+                        d = px * c["nx"] + pz * c["nz"]
+                        if s0 <= s <= s1 and d0 <= d < d1:
+                            self.tours_portes.setdefault((x, z), label)
+                            if abs(s - o[0]) <= o[1] - TOUR_PORTE_RETRAIT:
+                                self.tours_portes_passages.add((x, z))
+
 
 def in_gate(x, z, margin):
     """Rempart.inGate : la boîte du châtelet de la porte sud, sans borne au sud."""
@@ -1378,11 +1411,17 @@ def in_gate(x, z, margin):
 
 def emprise_rempart(m, rempart=None):
     """(cases du rempart -> ce qui l'occupe, cases de passage) : murs.json de l'export s'il est là, sinon la reconstruction."""
+    r = rempart or Rempart(m)
     if m.murs:
         cells = {(int(x), int(z)): "rempart (murs.json)" for x, z in m.murs.get("rempart", [])}
-        return cells, {(int(x), int(z)) for x, z in m.murs.get("passages", [])}
-    r = rempart or Rempart(m)
-    return r.cells, r.passages
+        passages = {(int(x), int(z)) for x, z in m.murs.get("passages", [])}
+    else:
+        cells, passages = dict(r.cells), set(r.passages)
+    # Les tours-portes des murs intérieurs : tout leur pied est rempart, leur passage voûté est un percement
+    for c, label in r.tours_portes.items():
+        cells.setdefault(c, label)
+    piles = set(r.tours_portes) - r.tours_portes_passages
+    return cells, (passages - piles) | r.tours_portes_passages
 
 
 def ecart_emprises(m):

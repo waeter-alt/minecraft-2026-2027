@@ -8,7 +8,8 @@ import fr.kodistan.interregne.cite.murailles.Rempart.Round;
 
 /**
  * Ramparts, towers, south gate and tolls (plan items 3, 31, 32, 33). The curtain walls and towers are passes over the
- * whole plan in their own layer, built before the streets so the streets pave through the passages.
+ * whole plan in their own layer, built before the streets so the streets pave through the passages. The gate towers of the
+ * inner walls come after the curtains, and the thresholds that dress the streets through them in the decoration layer.
  */
 public final class Murailles
 {
@@ -38,6 +39,10 @@ public final class Murailles
             });
             r.pass("courtine_" + i);
         }
+        r.structure(PortesDeVille.ID, CiteRegistry.REMPARTS, new PortesDeVille());
+        r.pass(PortesDeVille.ID);
+        r.structure(fr.kodistan.interregne.cite.rues.Seuils.ID, CiteRegistry.DECOR, new fr.kodistan.interregne.cite.rues.Seuils());
+        r.pass(fr.kodistan.interregne.cite.rues.Seuils.ID);
         r.structure("tours", CiteRegistry.REMPARTS, new Pass()
         {
             @Override

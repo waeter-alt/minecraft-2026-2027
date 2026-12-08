@@ -412,7 +412,7 @@ public final class Courtines
         }
         if (arch > 0)
         {
-            passageDressing(c, w, o, x, z, s, k, g, arch);
+            passageDressing(c, r, w, o, x, z, s, k, g, arch);
         }
         final Escaliers.Run run = Escaliers.at(runs, s);
         final boolean stair = run != null && arch <= 0 && Escaliers.carve(c, w, run, x, z, s, k, walk);
@@ -799,9 +799,14 @@ public final class Courtines
     // ---------------------------------------------------------------------------------------------------------------
     // Passage through the wall
 
-    private static void passageDressing(final Canvas c, final Cote w, final Opening o, final int x, final int z, final double s, final int k, final int g,
-      final int arch)
+    private static void passageDressing(final Canvas c, final Rempart r, final Cote w, final Opening o, final int x, final int z, final double s, final int k,
+      final int g, final int arch)
     {
+        if (!w.outer && r.cityGateAt(x, z) != null)
+        {
+            // The gate tower astride this passage dresses it (PortesDeVille), and draws over the curtain in its box
+            return;
+        }
         final double off = s - o.s();
         final int t = w.thickness;
         final double clear = o.half() - 1.5;

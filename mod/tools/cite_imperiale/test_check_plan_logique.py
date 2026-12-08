@@ -640,6 +640,34 @@ class Enceinte(unittest.TestCase):
         self.assertIn("forge", ids(r, 11))
         self.assertTrue(any("murs.json" in i for i in r.infos))
 
+    def test_tour_porte_d_un_mur_interieur(self):
+        # Mur intérieur x = 0 (cases x -3..2), percé en z = 0 par une rue de 6 (demi-percement 5) : la tour-porte de
+        # PortesDeVille couvre s 192..208 (z -8..7) et d -5..5 (x -5..4), son passage voûté |s - 200| <= 4,5 (z -5..4).
+        p = base_plan()
+        p["enceinte"]["murs_interieurs"] = [{"name": "Mur du test", "line": [[0, -200], [0, 200]]}]
+        p["routes"].append({"name": "Rue du test", "line": [[-100, 0], [100, 0]], "largeur": 6})
+        p["elements"].append(bat("Echoppe", [4, 6, 10, 12]))
+        m = cpl.Model(sources(p, base_circ()), False, "rigole", cpl.Report("t"))
+        r = cpl.Rempart(m)
+        self.assertIn((4, 7), r.tours_portes)
+        self.assertNotIn((4, 8), r.tours_portes)
+        self.assertNotIn((5, 7), r.tours_portes)
+        self.assertIn((-5, 4), r.tours_portes_passages)
+        self.assertNotIn((-5, 5), r.tours_portes_passages)
+        # La tour sort du mur : l'échoppe collée à sa face est sur l'emprise, la rue passe sous la voûte
+        rep = cpl.run(sources(p, base_circ()))
+        self.assertIn("echoppe", ids(rep, 11))
+        self.assertIn("tour-porte", self.msgs(rep))
+        self.assertNotIn("rue_du_test", ids(rep, 11))
+        p["elements"][0]["rect"] = [4, 10, 10, 16]
+        self.assertNotIn("echoppe", ids(cpl.run(sources(p, base_circ())), 11))
+        # Une allée qui longe la face du mur passe sous la voûte mais bute sur les piles de la tour
+        c = base_circ()
+        c["chemins"] = [chemin("allee_du_test", [[4.5, -50], [4.5, 50]], largeur=1, rang=3)]
+        rep = cpl.run(sources(p, c))
+        self.assertIn("allee_du_test", ids(rep, 11))
+        self.assertIn("tour-porte", self.msgs(rep))
+
     def test_flancs_comme_le_java(self):
         # Rempart.flanks : un côté de 600 blocs porte round(600 / 52) = 12 flancs, à 3 blocs vers la campagne.
         m = cpl.Model(sources(base_plan(), base_circ()), False, "rigole", cpl.Report("t"))
