@@ -2,6 +2,7 @@ package fr.kodistan.interregne.cite.sud;
 
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.cite.shop.ShopBehaviour;
+import fr.kodistan.interregne.cite.services.Appraisal;
 import fr.kodistan.interregne.cite.services.Robes;
 import fr.kodistan.interregne.cite.shop.ShopCatalog;
 import fr.kodistan.interregne.cite.shop.ShopService;
@@ -74,7 +75,8 @@ public final class SudShops
 
     /**
      * What the smith asks to make this item whole: nothing for an item that is not damaged, else a few Couronnes plus one
-     * per eight missing points of durability, a quarter more when it is enchanted (the work is finer).
+     * per eight missing points of durability, a quarter more when it is enchanted (the work is finer). Never less than
+     * what the repair adds to the Empire's buyback price, plus one: otherwise repairing then selling would print money.
      */
     public static long repairPrice(final ItemStack stack)
     {
@@ -83,7 +85,11 @@ public final class SudShops
             return 0;
         }
         final long base = 3 + (stack.getDamageValue() + 7) / 8;
-        return stack.isEnchanted() ? base + (base + 3) / 4 : base;
+        final long byDamage = stack.isEnchanted() ? base + (base + 3) / 4 : base;
+        final ItemStack whole = stack.copy();
+        whole.setDamageValue(0);
+        final long gained = Appraisal.unit(whole) - Appraisal.unit(stack);
+        return Math.max(byDamage, gained > 0 ? gained + 1 : 0);
     }
 
     /** Everything a player wears or holds that the smith can repair. */

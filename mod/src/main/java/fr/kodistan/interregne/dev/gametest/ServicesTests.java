@@ -341,6 +341,24 @@ public final class ServicesTests
     // ---- the forge (SudShops, the smith's shop window) ----
 
     @GameTest(template = "empty")
+    public static void repairingThenSellingNeverMakesMoney(final GameTestHelper helper)
+    {
+        for (final Item item : new Item[] {Items.ELYTRA, Items.DIAMOND_SWORD, Items.IRON_PICKAXE, Items.NETHERITE_CHESTPLATE, Items.TRIDENT})
+        {
+            final ItemStack damaged = new ItemStack(item);
+            damaged.setDamageValue(damaged.getMaxDamage() - 1);
+            final ItemStack whole = new ItemStack(item);
+            final long repair = SudShops.repairPrice(damaged);
+            final long gain = Appraisal.unit(whole) - Appraisal.unit(damaged);
+            if (repair <= gain)
+            {
+                helper.fail(item + ": the smith asks " + repair + " but the repair adds " + gain + " to what the Empire pays");
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
     public static void onlyOneSmith(final GameTestHelper helper)
     {
         if (Services.BY_VENDOR.containsKey(SudShops.SMITH))
