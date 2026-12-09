@@ -227,3 +227,24 @@ ecuries_coupe 2975.0 -26.50 123.0 180.0 12.0
 stand_tir_coupe 3031.5 -22.50 58.0 0.0 12.0
 bijouterie_coupe 3016.5 -24.50 84.0 0.0 12.0
 bazar_coupe 3021.5 -24.50 100.0 0.0 12.0
+# === lot D (correctifs des rouges, après l'intégration) : copie jetable _shot_b2b_t11 de Cite_test_80 régénéré à 04:18Z ===
+# Images : mod/docs/img/cite-b2b/vues/<name>_t11.jpg. Les poses « sous » sont prises depuis la case de l'entrée de parcelle
+# que lit CiteSignsTest, regard levé : ce que la ligne de vue du test doit trouver.
+chauffe_1 3000.0 -20 40.0 180 0 6000
+chauffe_2 3000.0 -20 41.0 180 0
+forge_face30 3016.0 -24.00 47.2 50.0 0.0
+forge_pres 3002.0 -26.38 66.5 90.0 0.8
+forge_sous_console 2993.5 -22.38 66.5 90.0 -45.0
+casino_face30 2954.5 -21.00 -18.0 0.0 0.0
+casino_pres 2954.5 -23.38 3.0 -0.0 0.5
+casino_sous_dais 2954.5 -19.38 10.5 0.0 -40.0
+stand_tir_face30 2983.0 -24.00 51.5 -60.0 0.0
+stand_tir_pres 3000.0 -26.38 66.5 -90.0 0.8
+ecuries_face30 3023.0 -11.38 112.0 90.0 27.5
+ecuries_pres 3002.0 -29.38 111.5 90.0 0.4
+eglise_face30 2973.2 -15.00 -26.5 170.0 0.0
+eglise_rosace_parvis 2962.5 -13.38 -53.5 180.0 -20.0
+palais_porte_pres 2999.5 14.50 -179.0 -180.0 0.0
+palais_porte_30 2999.5 12.50 -161.0 -180.0 0.0
+courtine_5_porte 2950.5 2.62 -264.0 180.0 5.0
+courtine_6_porte 2950.5 -14.38 -87.5 90.0 5.0

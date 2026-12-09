@@ -981,7 +981,7 @@ Branche `feature/cite-b2b`, tirée de la fin de B2a. Fiche : `.claude/oneshot/ci
 
 ### 13.1 Ce qui est fait
 
-- **Entrées** : chaque bâtiment du plan déclare son entrée de parcelle (`porte`), sa vraie porte (`porte_batiment`) ou une entrée ouverte (`entree_ouverte` : Hôtel des Ventes, forge). Plus aucun portail de parcelle : `sud/Portail.java` est supprimé (T10). Le seul portail restant, celui de la cour d'honneur du palais, est écrit directement dans `palais/Cour.java` (mêmes 4 vantaux, mêmes charnières qu'avant).
+- **Entrées** : chaque bâtiment du plan déclare son entrée de parcelle (`porte`), sa vraie porte (`porte_batiment`) ou une entrée ouverte (`entree_ouverte` : Hôtel des Ventes, forge). Plus aucun portail de parcelle : `sud/Portail.java` est supprimé (T10). Le seul portail restant est celui de la cour d'honneur du palais. Il est écrit directement dans `palais/Cour.java` : les mêmes 4 vantaux, mais posés depuis le correctif en deux paires `Brush.doubleDoor` (voir §13.5).
 - **Portes** : les doubles portes passent par `Brush.doubleDoor` (charnières aux bords). La reproduction (`build/cite-portes-reproduction.txt`) a montré que les portes simples étaient déjà dans le bon sens et que les fautes des captures 02 à 04 venaient des charnières des doubles portes (14 paires fautives mesurées avant correction).
 - **Enseignes, pièces géantes, auvents, becs, horloge, bannières** : voir la passation §1 et les puces concept par concept.
 - **Garde `CITE_B2B_STRICT` retirée** (T10) : `CiteDoorsTest`, `CiteKitDecorTest` et `CiteSignsTest` s'exécutent sans condition sur la ville entière.
@@ -1007,17 +1007,49 @@ Branche `feature/cite-b2b`, tirée de la fin de B2a. Fiche : `.claude/oneshot/ci
 | `bash tools/cite_test_world.sh Cite_test_80` | 03:31Z → 03:32Z | Tous les PASS (83 structures, 333 PNJ, apparition en 3000 -5 138). Monde prêt dans `run/client/saves/` du worktree. **Non publié** : `publishSave` envoie le monde sur une release du dépôt public, ce qui attend l'accord de Duncan ; `mod/env/saves.json` n'est donc pas modifié (`gh` est connecté). Son `level.dat` a `allowCommands` = 0, comme tout monde sorti du serveur dédié. |
 | `./gradlew checkEnv` | 03:32Z | Aucun PROBLÈME. Avertissements : 7 configs de `run/` modifiées par les clients de test, 26 configs locales FancyMenu non versionnées, monde local `Cite_b2b` non partagé (jetable). |
 
-### 13.3 Ce qui reste rouge
+### 13.3 Ce qui restait rouge à l'intégration (corrigé, voir §13.5)
 
-Aucun de ces fichiers n'était dans le périmètre de l'intégration (T10) : rien n'a été corrigé, tout est rapporté.
+À la fin de l'intégration (03:33Z), il restait 25 JUnit et 1 GameTest en rouge. Ils avaient été laissés en l'état au motif que les fichiers en cause sortaient du périmètre. Or le mandat de T10 comprenait « toute retouche demandée par un test rouge ». Tous sont corrigés au §13.5 :
 
-- **`CiteDoorsTest.noDoubleEntry`** : une porte devant rien en `-50 101 -270` (plan), dans `courtine_5`.
-- **`CiteDoorsTest.doorsOpenInward`** (`build/cite-portes-sens.txt`) : 118 portes, 1 à l'envers (`courtine_6`, porte en `-56 85 -88`), 3 doubles portes aux charnières fautives, toutes au palais : la paire en `-28 103 -221` (charnières inversées) et les deux paires du portail de la cour d'honneur (`-2/-1` et `0/1`, y 101, z -191 ; charnières ouest/ouest). Ce portail est celui que j'ai recopié de `Portail.java` dans `Cour.java` **à l'identique** : la faute existait déjà, elle n'était pas vue tant que la garde coupait le test.
-- **`CiteKitDecorTest.bigBannersHaveRoomInTheWholeCity`** : la grande bannière de la cathédrale en `-33 92 -98` n'a pas de mur derrière.
-- **`CiteSignsTest.giantPiecesFreeAndSeenFromTheStreet`** : la rosace n'est vue que d'un des 4 points ; `nom_casino`, `enclume_geante` et `marteau_geant` ne se voient pas depuis l'entrée de la parcelle.
-- **`CiteStructuresTest` (`nothingFloats`)**, 16 cas : les pièces géantes posées en hauteur (chope de la taverne, fiole de l'apothicaire, enclume de la forge, trophée de l'atelier, gemme de la bijouterie, tête et fer des écuries : 85 blocs, arc du stand : 80 blocs) sont comptées « flottantes ». Le contrôle ne relie pas entre elles les tuiles d'une même pièce (`GeantBlock` + `GeantPleinBlock`) ; la correction est dans `CiteChecks.nothingFloats`, hors périmètre.
-- **GameTest `everyKitBlockIsRegisteredAndPlaceable`** : `neon_cyan` déclare `light: 15` dans `kit.json` mais le bloc enregistré n'émet pas 15 (lot T3, `KitBlocks`).
+- `CiteDoorsTest.noDoubleEntry` : une porte devant rien en `-50 101 -270`, dans `courtine_5`.
+- `CiteDoorsTest.doorsOpenInward` : une porte de `courtine_6` à l'envers (`-56 85 -88`), et 3 paires de charnières fautives au palais. Il s'agit de la porte du trésor (`-28 103 -221`) et des deux paires du portail de la cour d'honneur (y 101, z -191).
+- `CiteKitDecorTest.bigBannersHaveRoomInTheWholeCity` : la grande bannière de la cathédrale en `-33 92 -98` n'avait pas de mur derrière elle.
+- `CiteSignsTest.giantPiecesFreeAndSeenFromTheStreet` : la rosace, `nom_casino`, `enclume_geante` et `marteau_geant`.
+- `nothingFloats` : 16 cas dans `CiteStructuresTest` et 5 dans `SudBuildTest`.
+- Le GameTest `everyKitBlockIsRegisteredAndPlaceable` : `neon_cyan` n'émettait aucune lumière.
+- L'exécuteur de tests mourait en cours de route, et 37 classes ne tournaient pas : c'était un `OutOfMemoryError` (tas de 512 Mo par défaut).
 
 ### 13.4 Lumière
 
 Relevé grossier (cases sous le sommet de la colonne dans chaque parcelle, combles compris) : **1 160 cases à lumière de bloc 0**. Banque 25, Hôtel des Ventes 7, casino 47, taverne 143, église 309, enchanteur 67, tour du mage 132, atelier d'armes 117, forge 0, apothicaire 16, écuries 154, stand de tir 13, bijouterie 0, bazar 130. Une partie est dans des combles où l'on ne va pas ; aucun luminaire n'a été ajouté en T10 (générateurs hors périmètre).
+
+### 13.5 Correctifs des rouges (2026-12-09, après l'intégration)
+
+Tous ces correctifs sont dans un seul commit (`a106a147`). Chacun traite la cause, aucun ne pose de garde. Les contrôles portes, bannières et enseignes tournent toujours sur la ville entière.
+
+| Rouge | Cause | Correctif |
+|---|---|---|
+| `nothingFloats` : 21 cas sur 25 | Une tuile ancrée dans une case vide de sa pièce (coin de fiole, de gemme…) ne touche aucune autre case. | `CiteChecks.nothingFloats` relie toutes les cases d'une même pièce géante, à l'aide de `Geant.poseOf`. Le contrôle a alors trouvé deux pièces qui flottaient vraiment : l'arc du stand (posé 1 bloc au-dessus de ses poteaux, la colonne du second poteau n'ayant aucune case de l'arc) et la tête des écuries (à côté du faîtage). Les poteaux du stand montent désormais jusqu'à la flèche, et le second est avancé d'un bloc, sous l'empennage. La tête est décalée de 2 blocs : son encolure repose sur le faîtage. |
+| Portail de la cour d'honneur, charnières ouest/ouest | Les 4 vantaux étaient posés par `Brush.door(..., false)`. | Deux paires `Brush.doubleDoor`. |
+| Porte du trésor du palais (`-28 103 -221`), charnières inversées | Le côté de la charnière était choisi à la main. | `Brush.doubleDoor`. |
+| `courtine_6`, porte à l'envers (`-56 85 -88`) | Sur un mur en biais, la couche de façade fait 2 blocs à l'entrée de l'escalier : deux portes l'une derrière l'autre, la seconde vue à l'envers. | `Escaliers.carve` ne pose la porte que dans la case qui donne sur la rue. L'autre devient le vestibule. |
+| `courtine_5`, porte devant rien (`-50 101 -270`) | Là où le chemin de ronde n'est qu'à 3 blocs au-dessus de la rue, le vestibule (3 de haut) perçait le sol du chemin : il y avait du ciel des deux côtés de la porte. | Le vestibule ne monte plus jamais jusqu'au sol du chemin de ronde (2 de haut à cet endroit). L'escalier reste en place, c'est le seul de ce mur (`MurailleTest`). |
+| Grande bannière de la cathédrale (`-33 92 -98`) | Elle était posée devant le vitrail de l'abside, que le contrôle ne compte pas comme un mur. | Une grande bannière se pose seulement si ses 3 rangs ont un mur plein derrière. Celle du milieu disparaît. |
+| Rosace vue d'un seul point | Le parvis est une place déclarée par `ref` (`parvis_de_l_eglise`) : `CiteSignsTest.onStreet` ne la reconnaissait pas, et 3 des 4 points de rue n'avaient « nulle part où se tenir ». | `onStreet` lit la forme de l'élément référencé. La rosace est vue depuis le parvis. |
+| `nom_casino` caché depuis l'entrée | Le dais de 4 rangs couvrait tout le regard levé vers le panneau. | Le dais passe à 3 rangs. |
+| Enclume et marteau cachés depuis l'entrée | Ils étaient posés sur une console de 4 rangs, à l'aplomb de l'entrée : depuis la rue, on ne voit que le dessous de la console. | La console passe à 2 rangs et monte au niveau de l'égout du toit. L'enclume est posée de l'égout jusqu'à un rang au-delà de la console, et le marteau dépasse l'enclume d'un rang vers la rue. |
+| GameTest `neon_cyan` | `KitBlocks.create` n'appliquait `light` qu'aux blocs décorés, pas aux blocs `full`. | La lumière déclarée s'applique à tous les genres de blocs. |
+| Exécuteur de tests mort | `OutOfMemoryError: Java heap space` dans `MemoryCanvas` (scène de la ville entière). | `maxHeapSize = "4g"` pour la tâche `test` (`mod/build.gradle`). |
+
+Preuves (heures UTC) :
+
+| Preuve | Heure | Résultat |
+|---|---|---|
+| `./gradlew build` (JUnit complet, sans garde) | 04:15Z | **Vert** : 79 classes, 551 tests, 0 échec, 0 ignoré. |
+| `./gradlew runGameTestServer` | 04:16Z | **Vert** : « All 129 required tests passed ». |
+| `check_plan_logique.py --res build/cite-plan-effectif` | 04:02Z | Variantes rigole et suppression : **0 erreur**. Le témoin « actuel » échoue comme prévu. |
+| `test_check_plan_logique.py`, `check_concepts.py`, `check_blueprints.py` | 04:02Z | 64 tests OK. 15 concepts, 0 erreur. Blueprints OK. |
+| `bash tools/cite_test_world.sh Cite_test_80` | 04:18Z | Tous les PASS. Le monde est prêt dans `run/client/saves/` du worktree, **non publié** (§13.2, question 15 de la passation). |
+| RouteShot lot D (copie jetable `_shot_b2b_t11` du monde ci-dessus, supprimée ensuite) | 04:19Z → 04:30Z | 16 images `img/cite-b2b/vues/*_t11.jpg` : forge (dont la vue levée depuis l'entrée, enclume et marteau visibles), casino, stand de tir (l'arc sur ses poteaux), écuries (la tête sur le faîtage), église et rosace depuis le parvis, portail du palais, deux portes de rempart. Chaque pose signale « TIMEOUT : chunks missing », comme aux lots A à C ; les images, regardées, montrent la ville. `latest.log` : 0 « Failed to load model ». Poses : `docs/oneshot/cite-b2b-poses.txt`, lot D. |
+| `./gradlew checkEnv` | 04:31Z | Aucun PROBLÈME. Les avertissements sont ceux du §13.2 (configs de `run/` modifiées par les clients de test, configs FancyMenu locales, monde jetable `Cite_b2b`). |
+

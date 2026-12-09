@@ -152,7 +152,7 @@ Les ampoules du cadre clignotent en alternance : c'est l'effet demandé par Dunc
 - Devanture `devanture_casino`, qui fait partie des blocs sans modèle en jeu.
 - Vendeur « Changeur du casino » (`croupier`, `ChangeurBehaviour`), catalogue `cite_shops/croupier.json`.
 - Les jeux sont les blocs du mod Kirri's Casino (`cite-imperiale-jeux.md`). `machine_a_sous`, `table_jeu` et `roue_roulette` ne sont plus posés.
-- **Depuis B2b (2026-12-09)** : `jeux/CasinoImperial.java` : panneau `nom_casino` violet cadré d'or sur dais doré à deux poteaux, `ampoule_casino` en deux phases (clignotement en code, `Ampoules`), dés géants, double porte de 5 à guichet (`vantail_*`). Captures : `img/cite-b2b/vues/` et `img/cite-b2b/coupes/`.
+- **Depuis B2b (2026-12-09)** : `jeux/CasinoImperial.java` : panneau `nom_casino` violet cadré d'or sur dais doré à deux poteaux, `ampoule_casino` en deux phases (clignotement en code, `Ampoules`), dés géants, double porte de 5 à guichet (`vantail_*`). Le dais a 3 rangs de profondeur, et non 4 : avec 4, depuis l'entrée de la parcelle, il cachait entièrement le nom géant (correctif du 2026-12-09). Le `neon_cyan` éclaire enfin (lumière 15). Captures : `img/cite-b2b/vues/` et `img/cite-b2b/coupes/`.
 
 ### 10. Ce qu'il faut en B
 - Refaire l'enveloppe en cube à toit plat avec le panneau en façade ; l'intérieur (jeux du mod) ne change pas.
@@ -240,7 +240,7 @@ Fumée en haut de la cheminée, étincelles de lave vanilla autour du sommet et 
 - Structure `sud/Forge.java` : toit actuel en tuile rouge et en tuile brune.
 - Devanture `devanture_forgeron`, qui fait partie des blocs sans modèle en jeu.
 - Vendeur `forgeron`, catalogue `cite_shops/forgeron.json`, réparation par `SudShops.Smith` (le service `services/Forge.java` et `cite_services/forge.json` sont retirés depuis la réduction 80 %).
-- **Depuis B2b (2026-12-09)** : `sud/Forge.java` : baie ouverte sans porte (`entree_ouverte`), `enclume_geante` et `marteau_geant` au-dessus, cheminée carrée de 22 blocs qui fume. Captures : `img/cite-b2b/vues/` et `img/cite-b2b/coupes/`.
+- **Depuis B2b (2026-12-09)** : `sud/Forge.java` : baie ouverte sans porte (`entree_ouverte`), `enclume_geante` et `marteau_geant` au-dessus, cheminée carrée de 22 blocs qui fume. Correctif du 2026-12-09 : la console de brique passe de 4 à 2 rangs et monte d'un bloc, au niveau de l'égout du toit. L'enclume y est posée et dépasse d'un rang vers la rue, et le marteau dépasse de l'enclume d'un rang. Avant, depuis l'entrée, on ne voyait que le dessous de la console. Captures : `img/cite-b2b/vues/` et `img/cite-b2b/coupes/`.
 
 ### 10. Ce qu'il faut en B
 - Refaire la structure : bâtiment bas, baie ouverte, cheminée géante.
@@ -283,7 +283,7 @@ Aucun. Ce sont les chevaux de l'enclos qui animent la façade.
 ### 9. Ce qui existe déjà
 - Structure `sud/Ecuries.java` : toit actuel en tuile rouge.
 - Devanture `devanture_ecuries`, vendeur `palefrenier`, catalogue `cite_shops/palefrenier.json`, vente par `SudShops` (`services/Stables.java` et `cite_services/chevaux.json` sont retirés depuis la réduction 80 %).
-- **Depuis B2b (2026-12-09)** : `sud/Ecuries.java` : porte charretière seule (porte latérale supprimée), `tete_cheval_geante` et `fer_cheval_geant`, toit de `chaume`. Captures : `img/cite-b2b/vues/` et `img/cite-b2b/coupes/`.
+- **Depuis B2b (2026-12-09)** : `sud/Ecuries.java` : porte charretière seule (porte latérale supprimée), `tete_cheval_geante` et `fer_cheval_geant`, toit de `chaume`. Correctif du 2026-12-09 : la tête est décalée de 2 blocs, pour que son encolure repose sur le faîtage. Avant, elle flottait à côté du pignon. Captures : `img/cite-b2b/vues/` et `img/cite-b2b/coupes/`.
 
 ### 10. Ce qu'il faut en B
 - Changer la couverture et ajouter l'enclos en façade. Si la rotation de façade change la largeur (contrôle 10 du plan logique), refaire la structure.
@@ -585,7 +585,7 @@ Aucun.
 ### 9. Ce qui existe déjà
 - Structure `jeux/StandDeTir.java` (celle qui est enregistrée ; `sud/StandDeTir.java` existe aussi) : toit actuel en tuile rouge.
 - Devanture `devanture_stand_de_tir`, vendeur `maitre_archer`, catalogue `cite_shops/maitre_archer.json`, jeu `ArcheryGame`, `pas_de_tir`, `tableau_scores`, `cible_tir` (sans modèle en jeu).
-- **Depuis B2b (2026-12-09)** : `jeux/StandDeTir.java` : `arc_geant` au-dessus de la porte, toit `tuile_verte`, `fanion`, plus de porche devant la porte. Captures : `img/cite-b2b/vues/` et `img/cite-b2b/coupes/`.
+- **Depuis B2b (2026-12-09)** : `jeux/StandDeTir.java` : `arc_geant` au-dessus de la porte, toit `tuile_verte`, `fanion`, plus de porche devant la porte. Correctif du 2026-12-09 : les deux poteaux montent jusqu'à la flèche de l'arc, qui repose sur eux par la pointe et l'empennage. Le second poteau est avancé d'un bloc, sous l'empennage. Avant, l'arc flottait. Captures : `img/cite-b2b/vues/` et `img/cite-b2b/coupes/`.
 
 ### 10. Ce qu'il faut en B
 - Ajouter le portique et changer la couverture.
@@ -667,7 +667,7 @@ Particules de portail vanilla qui flottent sur le parvis, pour annoncer la salle
 ### 9. Ce qui existe déjà
 - Structure `eglise/Cathedrale.java` (avec `CathedraleTour`, `Gothique`) et salle `eglise/SalleDesPortails.java` : toit et flèche actuels en tuile rouge.
 - Vendeurs `portier_portails` et `colporteur` (catalogue `cite_shops/colporteur.json`), portails `PortalBlock`, définitions `data/interregne/cite_portails.json`, parvis `parvis_de_l_eglise` dans `plan-decor.json`.
-- **Depuis B2b (2026-12-09)** : `eglise/Cathedrale.java`, `CathedraleTour.java` et `EgliseMats` : couverture en ardoise (`EgliseMats.TOIT`, Q13), `rosace` lumineuse, `cadran_clocher` (pièce géante) et `horloge_clocher` (aiguilles qui suivent l'heure) (blocs d'aiguilles relevés dans la save sur les faces est, sud et ouest ; la face nord n'en a pas), grandes bannières dans les bas-côtés. Captures : `img/cite-b2b/vues/` et `img/cite-b2b/coupes/`.
+- **Depuis B2b (2026-12-09)** : `eglise/Cathedrale.java`, `CathedraleTour.java` et `EgliseMats` : couverture en ardoise (`EgliseMats.TOIT`, Q13), `rosace` lumineuse, `cadran_clocher` (pièce géante) et `horloge_clocher` (aiguilles qui suivent l'heure) (blocs d'aiguilles relevés dans la save sur les faces est, sud et ouest ; la face nord n'en a pas), grandes bannières dans les bas-côtés. Correctif du 2026-12-09 : derrière l'autel, plus de grande bannière devant le vitrail de l'abside. Il n'en reste que là où le mur est plein. Captures : `img/cite-b2b/vues/` et `img/cite-b2b/coupes/`.
 
 ### 10. Ce qu'il faut en B
 - Changer la couverture si Duncan valide l'ardoise, percer la rosace, ajouter les particules du parvis.
