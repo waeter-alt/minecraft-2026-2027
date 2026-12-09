@@ -1,0 +1,11 @@
+# [claude-build] poses RouteShot du Piege (arene_pvp_piege.py) : nom x y z yaw pitch [heure]
+# dimension=interregne:arene_piege, commands=arene importer piege
+ensemble 0.5 132.0 60.5 180 35 6000
+ensemble-haut 0.5 158.0 0.5 0 90
+cabine-interieur 41.5 100.6 0.5 90 25
+cabine-vue-cour 30.5 88.6 6.5 -110 -35
+noyau 0.5 95.6 -6.5 0 55
+couloir-nord 0.5 88.6 -14.5 180 5
+galerie-nord -4.5 95.6 -25.5 -90 50
+ressort-labo 20.5 88.6 0.5 -90 -20
+hauteur-joueur -30.5 88.6 0.5 -90 0
