@@ -61,9 +61,15 @@ public final class Geant
      * @param tuile    side of a tile, 1 to 3
      * @param repli    colour of the stand-in concrete ({@code minecraft:<repli>_concrete})
      * @param creux    boxes (x0, y0, z0, x1, y1, z1, bounds included) never occupied while kb.js has not given the cells
+     * @param lumiere  light level of every tile block (rosace, pages of the giant book), 0 for none
      */
-    public record Piece(String id, String nom, int[] taille, int[] accroche, int tuile, String repli, String son, List<int[]> creux)
+    public record Piece(String id, String nom, int[] taille, int[] accroche, int tuile, String repli, String son, List<int[]> creux, int lumiere)
     {
+        public Piece(String id, String nom, int[] taille, int[] accroche, int tuile, String repli, String son, List<int[]> creux)
+        {
+            this(id, nom, taille, accroche, tuile, repli, son, creux, 0);
+        }
+
         public int l()
         {
             return taille[0];
@@ -508,7 +514,8 @@ public final class Geant
             }
             final Piece piece = new Piece(o.get("id").getAsString(), o.get("nom").getAsString(), ints(o.getAsJsonArray("taille")),
               ints(o.getAsJsonArray("accroche")), o.has("tuile") ? o.get("tuile").getAsInt() : 3, o.get("repli").getAsString(),
-              o.has("son") ? o.get("son").getAsString() : "stone", Collections.unmodifiableList(creux));
+              o.has("son") ? o.get("son").getAsString() : "stone", Collections.unmodifiableList(creux),
+              o.has("lumiere") ? o.get("lumiere").getAsInt() : 0);
             if (piece.tuiles() > MAX_TUILES)
             {
                 throw new IllegalStateException(piece.id() + ": " + piece.tuiles() + " tiles, at most " + MAX_TUILES);

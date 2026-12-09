@@ -246,7 +246,7 @@ KB.cubeData = function(cb){
     if(!tex) return;
     faces[dir] = {uv: fc.uv.slice(), tex: tex, rotation: fc.rotation || 0};
   });
-  return {name: cb.name, from: cb.from.slice(), to: cb.to.slice(), faces: faces, own: cb.name.charAt(0) === '#',
+  return {name: cb.name, from: cb.from.slice(), to: cb.to.slice(), faces: faces, own: cb.name.charAt(0) === '#', light: cb.light_emission || 0,
           rot: axes.length ? {axis: 'xyz'.charAt(axes[0]), angle: r[axes[0]], origin: cb.origin.slice()} : null};
 };
 KB.clip = function(cd, lo, hi, grid){
@@ -270,7 +270,7 @@ KB.clip = function(cd, lo, hi, grid){
     }
     faces[dir] = {uv: uv, tex: fc.tex, rotation: fc.rotation};
   });
-  return {name: cd.name, from: f, to: t, faces: faces, rot: cd.rot, own: cd.own};
+  return {name: cd.name, from: f, to: t, faces: faces, rot: cd.rot, own: cd.own, light: cd.light};
 };
 KB.inside = function(cd, p){
   var q = p;
@@ -299,6 +299,8 @@ KB.elementJson = function(cd, d, keys){
   var r4 = function(v){ return Math.round(v * 10000) / 10000; };
   var e = {from: cd.from.map(function(v, i){ return r4(v - d[i]); }), to: cd.to.map(function(v, i){ return r4(v - d[i]); }), faces: {}};
   if(cd.rot) e.rotation = {angle: cd.rot.angle, axis: cd.rot.axis, origin: cd.rot.origin.map(function(v, i){ return r4(v - d[i]); })};
+  // « Émission de lumière » du cube dans Blockbench : faces éclairées par elles-mêmes (NeoForge 21.1 lit neoforge_data, pas light_emission)
+  if(cd.light > 0) e.neoforge_data = {block_light: cd.light, sky_light: cd.light, ambient_occlusion: false};
   Object.keys(cd.faces).forEach(function(dir){
     var fc = cd.faces[dir], nm = fc.tex.name.replace(/\.png$/, '');
     if(!(nm in keys)) keys[nm] = String(Object.keys(keys).length);
@@ -384,7 +386,7 @@ KB.saveGeant = function(id, opts){
   // modèle d'item : la pièce entière réduite à un bloc, centrée
   var s = 1 / Math.max(L, H, D), keys = {}, els = [], off = [(16 - L*16*s) / 2, 0, (16 - D*16*s) / 2];
   cubes.forEach(function(cd){
-    var sc = {name: cd.name, from: cd.from.map(function(v, i){ return v*s + off[i]; }), to: cd.to.map(function(v, i){ return v*s + off[i]; }), faces: {}, rot: null};
+    var sc = {name: cd.name, from: cd.from.map(function(v, i){ return v*s + off[i]; }), to: cd.to.map(function(v, i){ return v*s + off[i]; }), faces: {}, rot: null, light: cd.light};
     if(cd.rot) sc.rot = {axis: cd.rot.axis, angle: cd.rot.angle, origin: cd.rot.origin.map(function(v, i){ return v*s + off[i]; })};
     Object.keys(cd.faces).forEach(function(dir){ sc.faces[dir] = {uv: cd.own ? cd.faces[dir].uv : [0,0,16,16], tex: cd.faces[dir].tex, rotation: cd.faces[dir].rotation}; });
     var e = KB.elementJson(sc, [0,0,0], keys);

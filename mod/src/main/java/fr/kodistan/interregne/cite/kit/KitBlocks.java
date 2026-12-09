@@ -96,7 +96,7 @@ public final class KitBlocks
         for (final Geant.Piece piece : Geant.pieces())
         {
             final DeferredBlock<GeantBlock> block = BLOCKS.register(piece.id(), () -> new GeantBlock(BlockBehaviour.Properties.of().strength(2.0f, 6.0f)
-              .sound(sound(piece.son())).noOcclusion().noLootTable().pushReaction(PushReaction.BLOCK).isValidSpawn((s, l, p, e) -> false)
+              .sound(sound(piece.son())).lightLevel(s -> piece.lumiere()).noOcclusion().noLootTable().pushReaction(PushReaction.BLOCK).isValidSpawn((s, l, p, e) -> false)
               .isViewBlocking((s, l, p) -> false).isSuffocating((s, l, p) -> false), piece.id()));
             ALL.put(piece.id(), block);
             ALL_ITEMS.add(ITEMS.register(piece.id(), () -> new GeantItem(block.get(), new Item.Properties())));

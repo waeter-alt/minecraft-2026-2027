@@ -7,6 +7,7 @@
     "Ancre d'une tuile : son coin min + (tuile - 1) / 2 sur chaque axe, ramené dans la pièce ; le modèle de la tuile est dessiné autour de cette cellule.",
     "creux : boîtes [x0, y0, z0, x1, y1, z1] (bornes comprises) jamais occupées, tant que geants_cellules.json ne donne pas les cellules de la pièce.",
     "repli : couleur du béton posé tant que la pièce n'est pas exportée (absente de geants_cellules.json). son : wood, metal, wool, glass ou stone.",
+    "lumiere : niveau de lumière (0 à 15) émis par chaque tuile de la pièce, 0 si absent ; les faces lumineuses du modèle viennent de l'émission des cubes dans Blockbench.",
     "Vantaux (grandes portes, conception §7.1) : le creux est le guichet posé par Brush.door, 2 × 2 (deux battants) au centre et en bas de la baie ; baie de 3, un seul battant. Baie impaire de 5 : les deux battants sont en x = 1..2, décalés d'un demi-bloc vers x − (pas de centrage possible).",
     "Forme de collision d'une tuile : celle de sa cellule d'ancrage. geants_cellules.json peut la donner par part (\"formes\": {\"<part>\": [x0, y0, z0, x1, y1, z1]} en pixels 0..16, repère du modèle, boîte des cubes de la tuile ramenée à la cellule) ; à défaut, cube plein si l'ancre est occupée, aucune collision sinon."
   ],
@@ -240,7 +241,8 @@
       ],
       "tuile": 3,
       "repli": "red",
-      "son": "wood"
+      "son": "wood",
+      "lumiere": 10
     },
     {
       "id": "fiole_geante",
@@ -342,7 +344,8 @@
       ],
       "tuile": 3,
       "repli": "light_blue",
-      "son": "glass"
+      "son": "glass",
+      "lumiere": 12
     },
     {
       "id": "cadran_clocher",

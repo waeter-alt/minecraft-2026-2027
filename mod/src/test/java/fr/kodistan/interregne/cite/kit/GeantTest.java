@@ -59,6 +59,30 @@ class GeantTest
         assertEquals(64, Geant.piece("gemme_taillee_geante").tuiles(), "the gem is the biggest piece allowed");
     }
 
+    /** Concepts: the rosace and the pages of the giant book glow, so their tiles give light and some faces of their models are lit. */
+    @Test
+    void rosaceAndBookPagesGlow() throws java.io.IOException
+    {
+        for (final String id : List.of("rosace", "livre_geant"))
+        {
+            final Geant.Piece p = Geant.piece(id);
+            assertTrue(p.lumiere() > 0, id + " gives light");
+            int lit = 0;
+            for (int part = 0; part < p.tuiles(); part++)
+            {
+                try (java.io.InputStream in = GeantTest.class.getResourceAsStream("/assets/interregne/models/block/" + id + "_t" + part + ".json"))
+                {
+                    if (in != null && new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).contains("\"block_light\": 15"))
+                    {
+                        lit++;
+                    }
+                }
+            }
+            assertTrue(lit > 0, id + ": no tile model with a lit face");
+        }
+        assertEquals(0, Geant.piece("tonneau_geant").lumiere(), "the other pieces stay dark");
+    }
+
     @Test
     void tileModelsStayWithinWhatTheGameAccepts()
     {
