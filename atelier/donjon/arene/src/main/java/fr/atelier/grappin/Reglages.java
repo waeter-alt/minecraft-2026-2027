@@ -66,6 +66,9 @@ public final class Reglages {
     public static final ModConfigSpec.IntValue ROC_SOUFFLE_DUREE = B.comment("Roc des Souffles : temps qu'il reste pose sur un mat pour reprendre son souffle, en ticks (20 = 1 s).").defineInRange("rocSouffleDuree", 160, 20, 1200);
     public static final ModConfigSpec.IntValue ROC_SOUFFLE_BATTEMENT = B.comment("Roc des Souffles : au perchoir, un battement d'ailes qui repousse toutes les ... ticks.").defineInRange("rocSouffleBattement", 40, 10, 600);
     public static final ModConfigSpec.IntValue ROC_SOUFFLE_COUPS = B.comment("Roc des Souffles : au perchoir, il s'envole apres ce nombre de coups recus.").defineInRange("rocSouffleCoups", 3, 1, 50);
+    public static final ModConfigSpec.IntValue ROC_TROMBE_ANNONCE = B.comment("Roc des Souffles : duree du cercle de vent qui annonce sa trombe, en ticks (20 = 1 s).").defineInRange("rocTrombeAnnonce", 30, 5, 200);
+    public static final ModConfigSpec.IntValue ROC_TROMBE_FIGE = B.comment("Roc des Souffles : le cercle de sa trombe suit sa cible, puis se fige ce temps avant de projeter, en ticks (20 = 1 s).").defineInRange("rocTrombeFige", 20, 0, 200);
+    public static final ModConfigSpec.DoubleValue ROC_TROMBE_ELAN = B.comment("Roc des Souffles : vitesse a laquelle sa trombe projette vers le haut, en blocs par tick (2,4 : environ 27 blocs).").defineInRange("rocTrombeElan", 2.4, 0.5, 3.9);
 
     public static final ModConfigSpec.DoubleValue GOLEM_VIE = B.comment("Gardien des Racines : points de vie du boss.").defineInRange("golemVie", 240.0, 20.0, 1024.0);
     public static final ModConfigSpec.DoubleValue GOLEM_FACTEUR_POINT = B.comment("Gardien : multiplicateur des degats d'une fleche sur un point faible ouvert.").defineInRange("golemFacteurPoint", 3.0, 0.1, 50.0);

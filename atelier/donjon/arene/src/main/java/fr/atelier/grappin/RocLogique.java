@@ -3,11 +3,11 @@
 package fr.atelier.grappin;
 
 public final class RocLogique {
-    public enum Attaque { PIQUE, RAFALE, PLUMES }
+    public enum Attaque { PIQUE, RAFALE, PLUMES, TROMBE }
 
     public static final int TETE = 0, AILE_G_INT = 1, AILE_G_EXT = 2, AILE_D_INT = 3, AILE_D_EXT = 4, QUEUE = 5;
 
-    private static final double P_PIQUE = 0.45, P_RAFALE = 0.30;
+    private static final double[] POIDS = {0.35, 0.25, 0.20, 0.20};      // dans l'ordre de Attaque
     private static final double RECUL_PERCHOIR = 1.5;      // le corps, de l'autre cote de l'axe du mat
     private static final double ARRIVEE_GRAPPIN = 1.2;     // Reglages.ARRIVEE par defaut : le grappin s'arrete a cette distance de l'ancrage
     private static final double HAUTEUR_HUNE = 2.0;        // le dessus de la hune, sous l'ancrage
@@ -31,12 +31,29 @@ public final class RocLogique {
     private RocLogique() {
     }
 
-    /** L'attaque suivante pour u dans [0, 1[ (poids 0,45 / 0,30 / 0,25), jamais deux rafales de suite. */
+    /**
+     * L'attaque suivante pour u dans [0, 1[ (poids 0,35 / 0,25 / 0,20 / 0,20). Jamais deux rafales ni deux trombes de suite : la precedente
+     * sort alors du tirage, les autres gardent leurs proportions.
+     */
     public static Attaque attaque(double u, Attaque precedente) {
-        if (precedente == Attaque.RAFALE) {
-            return u < P_PIQUE / (1 - P_RAFALE) ? Attaque.PIQUE : Attaque.PLUMES;
+        Attaque exclue = precedente == Attaque.RAFALE || precedente == Attaque.TROMBE ? precedente : null;
+        double total = 0;
+        for (Attaque a : Attaque.values()) {
+            total += a == exclue ? 0 : POIDS[a.ordinal()];
         }
-        return u < P_PIQUE ? Attaque.PIQUE : u < P_PIQUE + P_RAFALE ? Attaque.RAFALE : Attaque.PLUMES;
+        double cumul = 0;
+        Attaque derniere = Attaque.PIQUE;
+        for (Attaque a : Attaque.values()) {
+            if (a == exclue) {
+                continue;
+            }
+            cumul += POIDS[a.ordinal()] / total;
+            derniere = a;
+            if (u < cumul) {
+                return a;
+            }
+        }
+        return derniere;
     }
 
     /** Il va reprendre son souffle sur un mat : a 5 attaques, ou a 4 une fois sur deux. */

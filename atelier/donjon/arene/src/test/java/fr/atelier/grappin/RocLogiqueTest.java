@@ -18,10 +18,32 @@ class RocLogiqueTest {
     }
 
     @Test
+    void jamaisDeuxTrombesDeSuite() {
+        for (int i = 0; i < 1000; i++) {
+            assertNotEquals(RocLogique.Attaque.TROMBE, RocLogique.attaque(i / 1000.0, RocLogique.Attaque.TROMBE), "u = " + i / 1000.0);
+        }
+    }
+
+    /** Piqué 35 %, rafale 25 %, plumes 20 %, trombe 20 % (fiche 4.25.0). */
+    @Test
     void lesPoidsDesAttaques() {
-        assertEquals(RocLogique.Attaque.PIQUE, RocLogique.attaque(0.44, RocLogique.Attaque.PIQUE));
-        assertEquals(RocLogique.Attaque.RAFALE, RocLogique.attaque(0.46, RocLogique.Attaque.PIQUE));
-        assertEquals(RocLogique.Attaque.PLUMES, RocLogique.attaque(0.76, RocLogique.Attaque.PIQUE));
+        assertEquals(RocLogique.Attaque.PIQUE, RocLogique.attaque(0.34, RocLogique.Attaque.PIQUE));
+        assertEquals(RocLogique.Attaque.RAFALE, RocLogique.attaque(0.36, RocLogique.Attaque.PIQUE));
+        assertEquals(RocLogique.Attaque.RAFALE, RocLogique.attaque(0.59, RocLogique.Attaque.PIQUE));
+        assertEquals(RocLogique.Attaque.PLUMES, RocLogique.attaque(0.61, RocLogique.Attaque.PIQUE));
+        assertEquals(RocLogique.Attaque.PLUMES, RocLogique.attaque(0.79, RocLogique.Attaque.PIQUE));
+        assertEquals(RocLogique.Attaque.TROMBE, RocLogique.attaque(0.81, RocLogique.Attaque.PIQUE));
+        assertEquals(RocLogique.Attaque.TROMBE, RocLogique.attaque(0.999, RocLogique.Attaque.PIQUE));
+    }
+
+    /** Apres une rafale, les trois autres gardent leurs proportions : 0,35 / 0,20 / 0,20 sur 0,75. */
+    @Test
+    void apresUneRafaleLesAutresGardentLeursProportions() {
+        assertEquals(RocLogique.Attaque.PIQUE, RocLogique.attaque(0.46, RocLogique.Attaque.RAFALE));
+        assertEquals(RocLogique.Attaque.PLUMES, RocLogique.attaque(0.48, RocLogique.Attaque.RAFALE));
+        assertEquals(RocLogique.Attaque.PLUMES, RocLogique.attaque(0.73, RocLogique.Attaque.RAFALE));
+        assertEquals(RocLogique.Attaque.TROMBE, RocLogique.attaque(0.74, RocLogique.Attaque.RAFALE));
+        assertEquals(RocLogique.Attaque.RAFALE, RocLogique.attaque(0.50, RocLogique.Attaque.TROMBE));
     }
 
     @Test

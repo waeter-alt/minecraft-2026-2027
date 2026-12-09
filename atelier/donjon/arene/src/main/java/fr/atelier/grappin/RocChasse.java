@@ -1,17 +1,25 @@
 // [claude-build] La chasse du Roc des Souffles (phase 1 du combat). Il tourne au-dessus de la Couronne et attaque toutes les 3,5 s : un
-// pique annonce par son ombre, une rafale qui repousse, ou une volee de plumes (RocLogique.attaque). Toutes les 4 ou 5 attaques il
+// pique annonce par son ombre, une rafale qui repousse, une volee de plumes, ou une trombe qui projette en l'air ceux qui restent dans son
+// cercle de vent : sans paravoile, la chute les blesse (RocTrombe), bien que la Tour coupe les chutes (RocLogique.attaque). Toutes les 4 ou 5 attaques il
 // reprend son souffle, perche sur le mat le plus loin de sa cible : c'est la qu'on vient le frapper au grappin. Sans cible, il attend
 // perche, sans minuterie. Ses chiffres reglables sont dans Reglages, ses calculs dans RocLogique. Rien de cet etat n'est sauvegarde :
 // apres un chargement il repart en vol. Il vole sans collisions (Roc.noPhysics) : ses hauteurs de vol le gardent au-dessus du dallage.
 package fr.atelier.grappin;
 
 import java.util.EnumSet;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
 
 import org.joml.Vector3f;
 
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -27,7 +35,7 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 public class RocChasse extends Goal {
-    private enum Phase { TOURNER, PIQUE, RAFALE, PLUMES, VERS_MAT, SOUFFLE, ATTENTE }
+    private enum Phase { TOURNER, PIQUE, RAFALE, PLUMES, TROMBE, VERS_MAT, SOUFFLE, ATTENTE }
 
     private static final double RAYON_ORBITE = 15, ORBITE_BAS = 8, ORBITE_HAUT = 14;      // au-dessus du dallage
     private static final double ANCRAGE_SUR_SOL = 12;      // un ancrage est 13 blocs au-dessus du dallage : 12 au-dessus des pieds
@@ -43,6 +51,7 @@ public class RocChasse extends Goal {
     private static final int PLUME_DECALAGE = 20;
     private static final int PLUMES_PAUSE = 10;
     private static final double SE_POSER = 1.5;
+    private static final double TROMBE_RAYON = 3.5, TROMBE_HAUTEUR = 3;     // les pieds a moins de 3 blocs de son sol
     private static final DustParticleOptions OMBRE = new DustParticleOptions(new Vector3f(0.08F, 0.08F, 0.12F), 2.5F);
 
     private final Roc roc;
@@ -60,6 +69,7 @@ public class RocChasse extends Goal {
     private int battu = -1;
     private double angle = Double.NaN;
     private double sens = 1;
+    private final Set<UUID> conseilles = new HashSet<>();      // les joueurs a qui il a deja montre la paravoile
 
     public RocChasse(Roc roc) {
         this.roc = roc;
@@ -93,6 +103,7 @@ public class RocChasse extends Goal {
             case PIQUE -> pique(cible);
             case RAFALE -> rafale(cible);
             case PLUMES -> plumes(cible);
+            case TROMBE -> trombe(cible);
             case VERS_MAT -> versMat(cible);
             case SOUFFLE -> souffle(cible);
             case ATTENTE -> attente(cible);
@@ -139,6 +150,7 @@ public class RocChasse extends Goal {
             case PIQUE -> Phase.PIQUE;
             case RAFALE -> Phase.RAFALE;
             case PLUMES -> Phase.PLUMES;
+            case TROMBE -> Phase.TROMBE;
         });
     }
 
@@ -307,6 +319,81 @@ public class RocChasse extends Goal {
         }
         if (etape >= PLUMES_PAUSE) {
             finAttaque();
+        }
+    }
+
+    // ------------------------------------------------------------------ la trombe
+
+    /** Un cercle de vent se dessine sous sa cible, la suit, puis se fige ; a la fin de l'annonce, ceux qui y sont restes partent en l'air. */
+    private void trombe(LivingEntity cible) {
+        if (cible != cibleAttaque) {
+            abandonner();
+            return;
+        }
+        int annonce = Reglages.ROC_TROMBE_ANNONCE.get();
+        int gel = Math.max(1, annonce - Reglages.ROC_TROMBE_FIGE.get());
+        if (etape == 1) {
+            roc.setEtat(Roc.RAFALE);                                           // ailes levees, comme avant la rafale
+            roc.playSound(SoundEvents.BREEZE_CHARGE, 6.0F, 0.6F);
+        }
+        if (etape <= gel) {
+            point = ombre(cible);
+        }
+        roc.setDeltaMovement(roc.getDeltaMovement().scale(0.6));               // il se tient en l'air
+        cap(point.subtract(roc.position()), 15);
+        if (etape >= annonce) {
+            projeter();
+            finAttaque();
+            return;
+        }
+        if (etape % 2 == 0) {
+            dessinerTrombe(etape > gel);
+        }
+    }
+
+    /** Un anneau qui tourne et trois bras en spirale ; une fois fige, des bourrasques sur l'anneau. */
+    private void dessinerTrombe(boolean fige) {
+        ServerLevel niveau = (ServerLevel) roc.level();
+        double tour = etape * 0.3;
+        for (ServerPlayer j : niveau.players()) {
+            for (int i = 0; i < 28; i++) {
+                double a = tour + i * Math.PI * 2 / 28;
+                niveau.sendParticles(j, ParticleTypes.CLOUD, true, point.x + Math.cos(a) * TROMBE_RAYON, point.y + 0.2, point.z + Math.sin(a) * TROMBE_RAYON, 1, 0, 0, 0, 0);
+            }
+            for (int bras = 0; bras < 3; bras++) {
+                for (double r = 0.6; r < TROMBE_RAYON; r += 0.7) {
+                    double a = tour + bras * Math.PI * 2 / 3 + r * 0.9;
+                    niveau.sendParticles(j, ParticleTypes.CLOUD, true, point.x + Math.cos(a) * r, point.y + 0.2, point.z + Math.sin(a) * r, 1, 0, 0, 0, 0);
+                }
+            }
+            if (fige && etape % 6 == 0) {
+                for (int i = 0; i < 6; i++) {
+                    double a = tour + i * Math.PI / 3;
+                    niveau.sendParticles(j, ParticleTypes.SMALL_GUST, true, point.x + Math.cos(a) * TROMBE_RAYON, point.y + 0.5, point.z + Math.sin(a) * TROMBE_RAYON, 1, 0, 0, 0, 0);
+                }
+            }
+        }
+    }
+
+    /** Chaque joueur reste dans le cercle part tout droit vers le haut ; la premiere fois, on lui rappelle sa paravoile. */
+    private void projeter() {
+        double elan = Reglages.ROC_TROMBE_ELAN.get();
+        AABB zone = new AABB(point.x - TROMBE_RAYON, point.y - 1, point.z - TROMBE_RAYON, point.x + TROMBE_RAYON, point.y + TROMBE_HAUTEUR, point.z + TROMBE_RAYON);
+        for (Player j : roc.level().getEntitiesOfClass(Player.class, zone, roc::canAttack)) {
+            if (Math.hypot(j.getX() - point.x, j.getZ() - point.z) > TROMBE_RAYON) {
+                continue;
+            }
+            RocTrombe.lancer(j, elan);
+            if (j instanceof ServerPlayer sp && conseilles.add(sp.getUUID())) {
+                sp.connection.send(new ClientboundSetTitlesAnimationPacket(5, 40, 10));
+                sp.connection.send(new ClientboundSetSubtitleTextPacket(Component.translatable("entity.donjon.roc.trombe")));
+                sp.connection.send(new ClientboundSetTitleTextPacket(Component.empty()));
+            }
+        }
+        roc.playSound(SoundEvents.BREEZE_WIND_CHARGE_BURST.value(), 8.0F, 0.6F);
+        ((ServerLevel) roc.level()).sendParticles(ParticleTypes.GUST_EMITTER_LARGE, point.x, point.y + 0.5, point.z, 1, 0, 0, 0, 0);
+        for (double h = 0; h <= 12; h += 1.5) {
+            nuage(point.add(0, h, 0), 1.2, 8);
         }
     }
 
@@ -530,9 +617,9 @@ public class RocChasse extends Goal {
 
     // ------------------------------------------------------------------ le choix de cible
 
-    /** Vrai si `e` peut etre sa cible : Roc.canAttack (vivant, ni creatif, ni spectateur, ni en cinematique) et dans sa Couronne. */
+    /** Vrai si `e` peut etre sa cible : Roc.canAttack (vivant, ni creatif, ni spectateur, ni en cinematique), pas projete, dans sa Couronne. */
     boolean visable(LivingEntity e) {
-        if (!e.isAlive() || !roc.canAttack(e)) {
+        if (!e.isAlive() || !roc.canAttack(e) || e instanceof Player p && RocTrombe.enLAir(p)) {
             return false;
         }
         double[] a = roc.arene();

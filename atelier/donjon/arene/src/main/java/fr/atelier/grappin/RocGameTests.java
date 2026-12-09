@@ -26,6 +26,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Arrow;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -562,6 +563,57 @@ public final class RocGameTests {
                 aide.assertTrue(parcouru >= 6 && parcouru <= 10, "la rafale l'a pousse de " + parcouru + " blocs (6 a 8 voulus)");
                 d.finir();
             }
+        });
+    }
+
+    /**
+     * La trombe (fiche 4.25.0), chutes coupees comme dans la Tour : le vise sort du cercle fige et reste au sol ; son voisin, reste dedans,
+     * monte de 20 blocs au moins, n'est plus vise en l'air, et perd de 18 a 30 en retombant ; un temoin lache d'aussi haut, sans trombe,
+     * ne perd rien.
+     */
+    @GameTest(template = "vide", batch = "roc_trombe", timeoutTicks = 400)
+    public static void laTrombeLanceCeuxDuCercleEtLaChuteBlesse(GameTestHelper aide) {
+        Decor d = new Decor(aide);
+        GameRules.BooleanValue chutes = aide.getLevel().getGameRules().getRule(GameRules.RULE_FALL_DAMAGE);
+        boolean avant = chutes.get();
+        chutes.set(false, aide.getLevel().getServer());
+        Player vise = d.joueur(GameType.SURVIVAL, d.au(0, -2), true);
+        Player voisin = d.joueur(GameType.SURVIVAL, d.au(1, -2), true);
+        Player temoin = d.joueur(GameType.SURVIVAL, d.au(-6, 6).add(0, 27, 0), true);
+        double sol = d.centre.y;
+        Roc roc = d.roc(d.centre.add(8, 11, 0));
+        roc.setTarget(vise);
+        roc.chasse().commencer(RocLogique.Attaque.TROMBE);
+        int annonce = Reglages.ROC_TROMBE_ANNONCE.get(), gel = annonce - Reglages.ROC_TROMBE_FIGE.get();
+        long debut = aide.getTick();
+        double[] sommet = {sol, sol};
+        boolean[] fini = {false};
+        aide.onEachTick(() -> {
+            if (fini[0]) {
+                return;
+            }
+            long t = aide.getTick() - debut;
+            if (t == gel + 2) {
+                epingler(vise, d.au(0, -9));                    // le cercle est fige : il en sort
+            }
+            sommet[0] = Math.max(sommet[0], vise.getY());
+            sommet[1] = Math.max(sommet[1], voisin.getY());
+            if (t == annonce + 10) {
+                aide.assertTrue(RocTrombe.enLAir(voisin) && !roc.chasse().visable(voisin), "en l'air, le voisin est encore vise");
+            }
+            if (!(sommet[1] > sol + 5 && voisin.onGround() && temoin.onGround())) {
+                return;
+            }
+            fini[0] = true;
+            chutes.set(avant, aide.getLevel().getServer());
+            float perduVoisin = voisin.getMaxHealth() - voisin.getHealth(), perduTemoin = temoin.getMaxHealth() - temoin.getHealth();
+            LOG.info("[essai] Roc : trombe, le voisin monte de {} blocs et perd {} en retombant ; le temoin perd {}", sommet[1] - sol, perduVoisin, perduTemoin);
+            aide.assertTrue(sommet[0] - sol < 1.5, "sorti du cercle, le vise est monte de " + (sommet[0] - sol));
+            aide.assertTrue(sommet[1] - sol >= 20, "le voisin n'est monte que de " + (sommet[1] - sol) + " blocs");
+            aide.assertTrue(perduVoisin >= 18 && perduVoisin <= 30, "en retombant, le voisin perd " + perduVoisin + " (18 a 30 voulus)");
+            aide.assertTrue(perduTemoin == 0, "sans trombe, la chute coupee de la Tour blesse quand meme : " + perduTemoin);
+            aide.assertTrue(!RocTrombe.enLAir(voisin), "retombe, le voisin reste marque");
+            d.finir();
         });
     }
 
