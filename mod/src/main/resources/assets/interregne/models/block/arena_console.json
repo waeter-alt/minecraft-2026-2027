@@ -1,0 +1,311 @@
+{
+  "parent": "block/block",
+  "textures": {
+    "particle": "minecraft:block/polished_blackstone",
+    "body": "minecraft:block/polished_blackstone",
+    "top": "minecraft:block/polished_blackstone_bricks",
+    "metal": "minecraft:block/iron_block",
+    "light": "minecraft:block/white_concrete",
+    "handle": "minecraft:block/lever"
+  },
+  "elements": [
+    {
+      "name": "pupitre",
+      "from": [
+        2,
+        0,
+        2
+      ],
+      "to": [
+        14,
+        9,
+        14
+      ],
+      "faces": {
+        "down": {
+          "texture": "#body",
+          "cullface": "down"
+        },
+        "up": {
+          "texture": "#body"
+        },
+        "north": {
+          "texture": "#body"
+        },
+        "south": {
+          "texture": "#body"
+        },
+        "west": {
+          "texture": "#body"
+        },
+        "east": {
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "plateau",
+      "from": [
+        1,
+        9,
+        1
+      ],
+      "to": [
+        15,
+        11,
+        15
+      ],
+      "faces": {
+        "down": {
+          "texture": "#top"
+        },
+        "up": {
+          "texture": "#top"
+        },
+        "north": {
+          "texture": "#top"
+        },
+        "south": {
+          "texture": "#top"
+        },
+        "west": {
+          "texture": "#top"
+        },
+        "east": {
+          "texture": "#top"
+        }
+      }
+    },
+    {
+      "name": "socle du levier",
+      "from": [
+        6,
+        11,
+        7
+      ],
+      "to": [
+        10,
+        12,
+        11
+      ],
+      "faces": {
+        "down": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "levier",
+      "from": [
+        7.5,
+        11.5,
+        8
+      ],
+      "to": [
+        8.5,
+        19,
+        9
+      ],
+      "rotation": {
+        "angle": -22.5,
+        "axis": "x",
+        "origin": [
+          8,
+          12,
+          9
+        ]
+      },
+      "faces": {
+        "down": {
+          "texture": "#handle",
+          "uv": [
+            7,
+            6,
+            9,
+            16
+          ]
+        },
+        "up": {
+          "texture": "#handle",
+          "uv": [
+            7,
+            6,
+            9,
+            16
+          ]
+        },
+        "north": {
+          "texture": "#handle",
+          "uv": [
+            7,
+            6,
+            9,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#handle",
+          "uv": [
+            7,
+            6,
+            9,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#handle",
+          "uv": [
+            7,
+            6,
+            9,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#handle",
+          "uv": [
+            7,
+            6,
+            9,
+            16
+          ]
+        }
+      }
+    },
+    {
+      "name": "poignée",
+      "from": [
+        7,
+        18,
+        7.5
+      ],
+      "to": [
+        9,
+        20,
+        9.5
+      ],
+      "rotation": {
+        "angle": -22.5,
+        "axis": "x",
+        "origin": [
+          8,
+          12,
+          9
+        ]
+      },
+      "faces": {
+        "down": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "voyant",
+      "from": [
+        11,
+        11,
+        3
+      ],
+      "to": [
+        14,
+        13,
+        6
+      ],
+      "faces": {
+        "down": {
+          "texture": "#light",
+          "tintindex": 0
+        },
+        "up": {
+          "texture": "#light",
+          "tintindex": 0
+        },
+        "north": {
+          "texture": "#light",
+          "tintindex": 0
+        },
+        "south": {
+          "texture": "#light",
+          "tintindex": 0
+        },
+        "west": {
+          "texture": "#light",
+          "tintindex": 0
+        },
+        "east": {
+          "texture": "#light",
+          "tintindex": 0
+        }
+      }
+    },
+    {
+      "name": "bandeau du voyant en façade",
+      "from": [
+        3,
+        6,
+        1.5
+      ],
+      "to": [
+        13,
+        8,
+        2
+      ],
+      "faces": {
+        "down": {
+          "texture": "#light",
+          "tintindex": 0
+        },
+        "up": {
+          "texture": "#light",
+          "tintindex": 0
+        },
+        "north": {
+          "texture": "#light",
+          "tintindex": 0
+        },
+        "south": {
+          "texture": "#light",
+          "tintindex": 0
+        },
+        "west": {
+          "texture": "#light",
+          "tintindex": 0
+        },
+        "east": {
+          "texture": "#light",
+          "tintindex": 0
+        }
+      }
+    }
+  ]
+}
