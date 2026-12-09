@@ -1,0 +1,13 @@
+# [claude-build] poses RouteShot des Abysses (arene_pvp_abysses.py) : nom x y z yaw pitch [heure]
+# dimension=interregne:arene_abysses, commands=arene importer abysses
+abysses-ensemble 0.5 140 -70 0 35 6000
+abysses-ensemble-est 75 132 0.5 90 30
+abysses-cloche-interieur 41.8 118.8 0.5 90 10
+abysses-cloche-depuis-eau 29.5 107.5 6.5 -131 -33
+abysses-trappe 38.5 118.6 0.5 90 70
+abysses-coeur 8.5 83 8.5 135 25
+abysses-fosse 0.5 100 -22 0 40
+abysses-courant-est -37.5 93 9.5 -90 5
+abysses-courant-nord 1.5 90 30.5 180 5
+abysses-palais -25.5 93.6 -9.5 180 10
+abysses-dome-dessous 0.5 112 20.5 180 -40
