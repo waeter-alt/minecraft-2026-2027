@@ -114,11 +114,12 @@ public final class ArenaEvents
     /**
      * A periodic event of every arena (the Frenzy), run by the same clock as the arena's own: never at the same time.
      *
-     * @param spec read again at each opening (its timings come from the config)
+     * @param id   the id of the spec: given apart, because the parts register before the config is loaded
+     * @param spec read only at each opening (its timings come from the config), its id must be {@code id}
      */
-    public static void addCommonEvent(final Supplier<ArenaEventClock.Spec> spec, final CommonEvent handler)
+    public static void addCommonEvent(final String id, final Supplier<ArenaEventClock.Spec> spec, final CommonEvent handler)
     {
-        COMMON.put(spec.get().id(), new Common(spec, handler));
+        COMMON.put(id, new Common(spec, handler));
     }
 
     /** What a feature puts in each player's {@link ArenaGimmickPayload} (objectives, bounty, safe zone, gimmick extras). */
@@ -192,11 +193,19 @@ public final class ArenaEvents
                 InterregneMod.LOGGER.error("Arène {} : événements du gimmick illisibles", arena.id(), e);
             }
         }
-        for (final Common common : COMMON.values())
+        for (final Map.Entry<String, Common> common : COMMON.entrySet())
         {
             try
             {
-                specs.add(common.spec().get());
+                final ArenaEventClock.Spec spec = common.getValue().spec().get();
+                if (spec.id().equals(common.getKey()))
+                {
+                    specs.add(spec);
+                }
+                else
+                {
+                    InterregneMod.LOGGER.error("Arène {} : événement commun {} inscrit sous l'id {}", arena.id(), spec.id(), common.getKey());
+                }
             }
             catch (final RuntimeException e)
             {
