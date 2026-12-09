@@ -10,6 +10,7 @@ import fr.kodistan.interregne.cite.build.CiteStructure;
 import fr.kodistan.interregne.cite.build.Geant;
 import fr.kodistan.interregne.cite.build.Mat;
 import fr.kodistan.interregne.cite.build.Palette;
+import fr.kodistan.interregne.cite.build.Palette.Roof;
 import fr.kodistan.interregne.cite.build.Palettes;
 import fr.kodistan.interregne.cite.build.Site;
 import fr.kodistan.interregne.cite.build.Spots;
@@ -50,6 +51,10 @@ public final class StandDeTir implements CiteStructure
     private static final int Z0 = 2;
     private static final int Z1 = 17;
 
+    /** The green tiles of the concept: the stand is told from the shops by its roof. */
+    private static final Roof TUILE_VERTE = new Roof(Mat.kit("tuile_verte_escalier", Blocks.MOSSY_STONE_BRICK_STAIRS),
+      Mat.kit("tuile_verte_dalle", Blocks.MOSSY_STONE_BRICK_SLAB), Mat.kit("tuile_verte", Blocks.MOSSY_STONE_BRICKS));
+
     @Override
     public int clearHeight()
     {
@@ -84,7 +89,7 @@ public final class StandDeTir implements CiteStructure
         final Random r = s.random();
         final long seed = s.seed();
         final int g = s.y();
-        final Palette p = Palettes.COLOMBAGES.withRoof(Palettes.TUILE_ROUGE).withTimber(Palettes.COLOMBAGE).withShutter(Palettes.VOLET_VERT).withDoor(Palettes.PORTE_SOMBRE);
+        final Palette p = Palettes.COLOMBAGES.withRoof(TUILE_VERTE).withTimber(Palettes.COLOMBAGE).withShutter(Palettes.VOLET_VERT).withDoor(Palettes.PORTE_SOMBRE);
 
         ground(c, s, g, seed);
         lane(c, g, seed);
@@ -297,8 +302,14 @@ public final class StandDeTir implements CiteStructure
         c.set(X1 + 1, mid + 2, ANCHOR_Z - 3, Deco.BANNIERE.facing(Direction.EAST));
         c.set(X1 + 1, mid + 2, ANCHOR_Z + 3, Deco.BANNIERE.facing(Direction.EAST));
 
-        // The west wall opens into the vestibule on the street (see front)
-        c.clear(X0, g + 1, ANCHOR_Z, X0, g + 2, ANCHOR_Z);
+        // The street front: the stone ground floor comes out to the plot's edge (x = 0), the timbered storey stays at
+        // X0, so the shop's own wall stands on the street and its door is the only one (no porch in front of it)
+        c.fill(0, g, Z0, 0, g, Z1, p.base().get());
+        Brush.stoneWall(c, 0, Z0, 0, Z1, g + 1, mid - 1, p, seed);
+        c.clear(X0, g + 1, Z0 + 1, X0, mid - 1, Z1 - 1);
+        c.fill(X0, g, Z0 + 1, X0, g, Z1 - 1, p.floor().get());
+        c.clear(0, g + 1, ANCHOR_Z, 0, g + 2, ANCHOR_Z);
+        Brush.door(c, 0, g + 1, ANCHOR_Z, Direction.WEST, p.door(), false);
 
         // Windows: the north wall and the corners get glazing, the street walls keep theirs beside the doors
         for (final int x : new int[] {3, 9})
@@ -307,14 +318,17 @@ public final class StandDeTir implements CiteStructure
         }
         Brush.window(c, 3, g + 2, Z1, 2, 2, Direction.SOUTH, p, true, true);
         Brush.window(c, 8, g + 2, Z1, 2, 2, Direction.SOUTH, p, true, false);
-        Brush.window(c, X0, g + 2, 4, 2, 2, Direction.WEST, p, true, true);
-        Brush.window(c, X0, g + 2, 13, 2, 2, Direction.WEST, p, false, false);
+        // The street wall's windows are glazed in place: Brush.window would hang shutters and planters on the street
+        for (final int z : new int[] {4, 5, 13, 14})
+        {
+            c.fill(0, g + 2, z, 0, g + 3, z, p.window().get());
+        }
         for (final int x : new int[] {3, 6, 9})
         {
             Brush.window(c, x, mid + 1, Z1, 1, 2, Direction.SOUTH, p, true, true);
             Brush.window(c, x, mid + 1, Z0, 1, 2, Direction.NORTH, p, true, false);
         }
-        for (final int z : new int[] {4, 7, 14})
+        for (final int z : new int[] {4, 7, 15})
         {
             Brush.window(c, X0, mid + 1, z, 1, 2, Direction.WEST, p, true, z % 2 == 0);
         }
@@ -500,43 +514,39 @@ public final class StandDeTir implements CiteStructure
         }
         for (int z = 0; z < DEPTH; z++)
         {
-            if (z < ANCHOR_Z - 1 || z > ANCHOR_Z + 1)
+            if (z < Z0 || z > Z1)
             {
                 c.set(0, g + 1, z, Palettes.RAMBARDE.get());
             }
         }
-        for (final int x : new int[] {6, 20, 32, 40})
+        // Garlands of pennants strung between posts along both long sides
+        final int[] posts = {6, 20, 32, 40};
+        for (final int z : new int[] {0, DEPTH - 1})
         {
-            for (final int z : new int[] {0, DEPTH - 1})
+            for (final int x : posts)
             {
                 c.set(x, g + 2, z, Blocks.DARK_OAK_FENCE.defaultBlockState());
-                c.set(x, g + 3, z, (x % 4 == 0 ? Blocks.LIME_BANNER : Blocks.YELLOW_BANNER).defaultBlockState());
+                c.set(x, g + 3, z, Blocks.DARK_OAK_FENCE.defaultBlockState());
+            }
+            for (int x = posts[0] + 1; x < posts[posts.length - 1]; x++)
+            {
+                if (c.get(x, g + 3, z).isAir())
+                {
+                    c.set(x, g + 3, z, Mat.kit("fanion", Blocks.AIR).facing(z == 0 ? Direction.NORTH : Direction.SOUTH));
+                }
             }
         }
     }
 
     /**
-     * The front on the street (x = 0): a vestibule in front of the lodge's west wall, its door on the lane's axis, the
-     * master archer's sign beside it; two tall posts at the front's ends carry the giant bow over it.
+     * The front on the street (x = 0): the lodge's door in its own wall, nothing built in front of it (no porch: Duncan
+     * saw it as a second entrance), the master archer's sign beside it; two tall posts at the front's ends carry the
+     * giant bow over it.
      */
     private static void front(final Canvas c, final int g, final Palette p)
     {
-        c.set(0, g, ANCHOR_Z, Palettes.PAVE.get());
-        c.clear(0, g + 1, ANCHOR_Z, 0, g + 2, ANCHOR_Z);
-        Brush.door(c, 0, g + 1, ANCHOR_Z, Direction.WEST, p.door(), false);
-        for (final int z : new int[] {ANCHOR_Z - 1, ANCHOR_Z + 1})
-        {
-            for (int y = g + 1; y <= g + 3; y++)
-            {
-                c.set(0, y, z, p.timber().axis(Direction.Axis.Y));
-            }
-        }
-        for (int z = ANCHOR_Z - 1; z <= ANCHOR_Z + 1; z++)
-        {
-            c.set(0, g + 3, z, z == ANCHOR_Z ? p.timber().axis(Direction.Axis.Z) : c.get(0, g + 3, z));
-            c.set(0, g + 4, z, p.roof().slab().slab(false));
-        }
-        Devanture.put(c, 0, g + 4, ANCHOR_Z + 3, Direction.WEST, "stand_de_tir");
+        // The sign on the storey's wall, above the stone ground floor, beside the door
+        Devanture.put(c, 0, g + 6, ANCHOR_Z + 3, Direction.WEST, "stand_de_tir");
         // The bow: two posts at the front's ends, the giant bow from one to the other, over the door
         for (final int z : new int[] {0, DEPTH - 2})
         {
