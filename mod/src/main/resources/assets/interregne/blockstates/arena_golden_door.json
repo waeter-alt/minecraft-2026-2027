@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "ouverte=false": {
+      "model": "interregne:block/arena_golden_door"
+    },
+    "ouverte=true": {
+      "model": "interregne:block/arena_golden_door"
+    }
+  }
+}
