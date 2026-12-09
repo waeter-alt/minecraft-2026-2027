@@ -84,6 +84,8 @@ public final class CroissantGimmick implements ArenaGimmick
     public static final float HEAT_HEAL = 1F;
     /** The side that took the Feu de la tour feels no cold this long, and the fire burns as long. */
     public static final int WARM_TICKS = 30 * 20;
+    /** The great fire lit by {@code /arene dev gimmick feu} burns longer, for the captures to find it lit. */
+    public static final int DEV_FIRE_TICKS = 3 * 60 * 20;
     /** A frozen player is kept just under the vanilla freezing mark: the frost shows, but the damage is ours alone. */
     private static final int FROST_MARGIN = 1;
 
@@ -437,7 +439,7 @@ public final class CroissantGimmick implements ArenaGimmick
                 warmColonies.put(colony, until);
             }
         }
-        light(level, arena, layout);
+        light(level, arena, layout, WARM_TICKS);
         for (final ServerPlayer player : ArenaSessions.playersIn(level.getServer(), arena.id()))
         {
             if (isWarm(player))
@@ -450,10 +452,10 @@ public final class CroissantGimmick implements ArenaGimmick
           winners.stream().map(player -> player.getGameProfile().getName()).toList());
     }
 
-    /** The great fire lit for {@link #WARM_TICKS}: the blocks, a roar for everyone, a warm flash on every screen. */
-    private void light(final ServerLevel level, final ArenaDefinition arena, final ArenaLayout layout)
+    /** The great fire lit for {@code ticks}: the blocks, a roar for everyone, a warm flash on every screen. */
+    private void light(final ServerLevel level, final ArenaDefinition arena, final ArenaLayout layout, final int ticks)
     {
-        fireUntil = clock + WARM_TICKS;
+        fireUntil = clock + ticks;
         setFire(level, layout, true);
         for (final BlockPos fire : fires(layout))
         {
@@ -528,7 +530,7 @@ public final class CroissantGimmick implements ArenaGimmick
         {
             return false;
         }
-        light(level, arena, layout);
+        light(level, arena, layout, DEV_FIRE_TICKS);
         return true;
     }
 
