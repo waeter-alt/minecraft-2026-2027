@@ -632,6 +632,10 @@ public final class UiScenarios
         final Map<String, Runnable> blocks = new LinkedHashMap<>();
         blocks.put("bank", () -> BankScreen.open(new OpenBankPayload(NOWHERE, 48_250, 0.02)));
         blocks.put("bank-empty", () -> BankScreen.open(new OpenBankPayload(NOWHERE, 0, 0.02)));
+        blocks.put("bank-bourse", () -> {
+            DevOverrides.purse = 3_275L;
+            BankScreen.open(new OpenBankPayload(NOWHERE, 7_400, 0.02));
+        });
         blocks.put("regionalbank", () -> ownBody(colony, "banque_regionale", null, b -> HutBodies.receive(
           new OpenRegionalBankPayload(b.getPosition(), "dev", "Val-de-Loire", 8_400, 10_000, 2, 2_500, 25_000, true, true))));
         blocks.put("regionalbank-visitor", () -> ownBody(colony, "banque_regionale", null, b -> HutBodies.receive(
