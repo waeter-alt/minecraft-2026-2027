@@ -1,13 +1,17 @@
 # [claude-build] arene_pvp_portes.py : poses RouteShot de l'arene Les Portes (dimension interregne:arene_portes)
 vue_ensemble 0 150 70 180 50 6000
 vue_ensemble_nord 0 140 -75 0 40
-zone_est_dedans 48.5 99.6 0.5 90 10
+zone_est_dedans 39.5 100.2 0.5 270 12
+zone_est_vue_arene 41.5 99.6 0.5 90 22
 zone_est_depuis_arene 27.5 92 0.5 270 -15
-zone_ouest_dedans -48.5 99.6 0.5 -90 10
+zone_ouest_dedans -39.5 100.2 0.5 90 12
+zone_ouest_vue_arene -41.5 99.6 0.5 -90 22
 zone_ouest_depuis_arene -27.5 92 0.5 90 -15
-zone_sud_dedans 0.5 99.6 48.5 180 10
+zone_sud_dedans 0.5 100.2 39.5 360 12
+zone_sud_vue_arene 0.5 99.6 41.5 180 22
 zone_sud_depuis_arene 0.5 92 27.5 360 -15
-zone_nord_dedans -0.5 99.6 -48.5 0 10
+zone_nord_dedans -0.5 100.2 -39.5 180 12
+zone_nord_vue_arene -0.5 99.6 -41.5 0 22
 zone_nord_depuis_arene -0.5 92 -27.5 180 -15
 porte_doree_0 24.4 89.6 24.4 135 10
 porte_doree_1 -24.4 89.6 24.4 -135 10

@@ -707,11 +707,13 @@ ecrire_json(ACCES, acces)
 poses = ["# [claude-build] arene_pvp_portes.py : poses RouteShot de l'arene Les Portes (dimension interregne:arene_portes)",
          "vue_ensemble 0 150 70 180 50 6000", "vue_ensemble_nord 0 140 -75 0 40"]
 for z in zones:
-    a = w(z["apparition"])
     t = w(z["tremplin"])
     dx, dz = {"est": (1, 0), "ouest": (-1, 0), "sud": (0, 1), "nord": (0, -1)}[z["cote"]]
     yaw = {"est": 90, "ouest": -90, "sud": 180, "nord": 0}[z["cote"]]
-    poses.append(f"zone_{z['cote']}_dedans {a[0] + .5} {a[1] + 1.6} {a[2] + .5} {yaw} 10")
+    # Une camera dans le balcon en serait chassee (personne n'y entre sans y apparaitre) : on regarde dedans depuis
+    # quatre blocs devant le tremplin, puis l'arene depuis deux blocs devant, comme le joueur juste apres le saut
+    poses.append(f"zone_{z['cote']}_dedans {t[0] - dx * 4 + .5} {t[1] + 2.2} {t[2] - dz * 4 + .5} {yaw + 180} 12")
+    poses.append(f"zone_{z['cote']}_vue_arene {t[0] - dx * 2 + .5} {t[1] + 1.6} {t[2] - dz * 2 + .5} {yaw} 22")
     poses.append(f"zone_{z['cote']}_depuis_arene {t[0] - dx * 16 + .5} {t[1] - 6} {t[2] - dz * 16 + .5} {yaw + 180} -15")
 for i, d in enumerate(portes[:3]):
     p = w(d["pos"])
