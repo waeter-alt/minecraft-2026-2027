@@ -226,3 +226,33 @@ Détail dans `cite-imperiale-eglise.md`. Pour tester :
 - `./gradlew runGameTestServer` : `EgliseTests` (files d'attente, tableau, portée du portier) ;
 - UiShot : `screen=portails` (fenêtre du portier) et `screen=tableau` (tableau des groupes). Le changeur du casino est une boutique ordinaire : `screen=boutique:croupier`. Les GameTests des jeux du casino (`JeuxTests`) ont besoin du jar de Kirri's Casino dans `run/gametest/mods` : `./gradlew syncEnv` l'y met (ligne `gametest kirris-casino` de `env/mods.txt`).
 - Etat payable des interfaces à prix : chaque cible a une jumelle `-riche` (bourse factice de 500 000 Couronnes : boutons verts, prix en pièces) en plus de la cible à bourse vide : `boutique-achat-riche`, `boutique-<vendeur>-riche`, `services-<fenêtre>-riche`, `tir-libre-riche`. Une capture de boutique ou de service n'est « vérifiée » qu'avec les deux états.
+
+## Boutiques, raretés et jetons (cité impériale, B2c)
+
+**Raretés.** La rareté de chaque objet vient de la data map `data/interregne/data_maps/item/rarete.json` (non communs seulement : un objet absent est commun). Elle est **générée**, jamais écrite à la main :
+
+1. Corrections à la main, si besoin, dans `mod/tools/raretes/corrections.json` (elles gagnent toujours sur les règles de `RareteRegles`).
+2. Build, puis UiShot avec `world=SandboxV2`, `screen=none` et `commands=interregne raretes generer` : le client de dev voit tous les objets du pack. La commande écrit la data map, `mod/docs/raretes/table.tsv` (une ligne par objet du registre : rareté, règle appliquée, prix, « douteux », « à classer ») et `mod/docs/raretes/resume.txt` (comptes par mod, liste des douteux et des objets à classer avec Duncan).
+3. UiShot ne ferme pas le client après `done.txt` : arrête-le toi-même (seulement le client de ton dossier, jamais le démon Gradle).
+4. Rebuild, puis `./gradlew test` : `RareteTableTest` vérifie que la table et la data map disent la même chose, `RareteDataMapTest` que la data map se lit (condition `neoforge:item_exists` sur chaque objet d'un autre mod que `minecraft` et `interregne`), `RareteReglesTest` les règles.
+5. Les mods du pack absents du client de dev sont listés en tête de la table. Avant d'affirmer qu'ils n'ont pas d'objet, vérifie leur jar : `unzip -l <jar> | grep models/item` (0 ligne attendue).
+
+Tests liés : `BoutiquesSansLegendaireTest` (aucune offre légendaire dans `cite_shops/`), `TraductionsBoutiquesTest` (aucun objet vendu sans nom `fr_fr` ; il lit les jars de `run/client/mods` et de `libs/`, donc `syncEnv` d'abord), `KirriJetonsConfigTest` (les trois `kirriscasino.json` du dépôt en jetons). GameTests : `JeuxTests` (10 Couronnes → 10 jetons → 10 Couronnes, l'HdV refuse les jetons), `ShopTests`, `ServicesTests` (lots, Tout vendre, rachat, une seule clé par vendeur).
+
+**Cibles UiShot.**
+
+- `boutique:<vendeur>` donne six captures : la boutique, `-riche`, `-categorie`, `-revente`, `-fiche` (un article sélectionné, sa fiche) et `-rachat` (bande de rachat remplie). Vendeurs à couvrir après un changement des écrans : `armurier`, `mage`, `enchanteur` (liste de livres), `apothicaire` (potions), `marchand_bazar` (sacs 3D), `forgeron` (services), `aubergiste`, `palefrenier` (chevaux), `croupier`, `maitre_archer`.
+- `services` : l'HdV, `services-hdv-achat` et `services-hdv-vente`, chacun avec `-riche`, `-fiche` et `-rachat`.
+- `casino` : le changeur en jetons (`casino-acheter`, `casino-encaisser`).
+- `inventaire` (écran d'inventaire vanilla, objets de chaque rareté, survol du grappin) et `conteneur` (sac Sophisticated Backpacks, écran d'un autre mod) : cadres de rareté dans les cases, nom coloré et ligne « Rareté » dans l'infobulle.
+- `block:bank`, `block:market`, `tir` (`tir-libre`, `-occupe`, `-refus`, `-lance`, `tir-libre-riche`).
+
+**Tailles.** `sizes=1553x1011@4,1553x1011@3,1553x1011@2,1024x768@3`. La dernière montre la disposition étroite (cadre de moins de 360 px, barre d'achat sous la grille) : `854x480@3` ne sert à rien, Minecraft y plafonne l'échelle à 2 et la capture retombe sur la disposition moyenne (ligne « (asked … ) » dans `done.txt`).
+
+**Le jeton en main, au sol et dans l'inventaire.** `screen=hud,inventaire` avec ces commandes (le joueur regarde vers le bas, un tas de jetons à 2 blocs, une machine à sous de Kirri à côté) :
+
+```properties
+commands=item replace entity @p weapon.mainhand with interregne:jeton 32;execute as @p at @s run tp @s ~ ~ ~ ~ 25;execute as @p at @s rotated ~ 0 run summon item ^ ^ ^2 {Item:{id:"interregne:jeton",count:8},PickupDelay:32767};execute as @p at @s rotated ~ 0 run setblock ^1 ^ ^3 kirriscasino:slot_machine_gold
+```
+
+Le jeu réel (miser des jetons à une table de Kirri) reste un test à la main.
