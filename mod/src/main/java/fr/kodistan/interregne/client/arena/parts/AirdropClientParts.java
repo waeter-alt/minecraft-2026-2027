@@ -2,27 +2,34 @@ package fr.kodistan.interregne.client.arena.parts;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.math.Axis;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.arena.ArenaAirdropParts;
 import fr.kodistan.interregne.arena.entity.ArenaCrateEntity;
 import fr.kodistan.interregne.client.arena.ClientArena;
 import fr.kodistan.interregne.network.ArenaCrateHoldPayload;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.model.geom.ModelLayers;
-import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.entity.EntityRenderer;
+import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.phys.EntityHitResult;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.network.PacketDistributor;
+import software.bernie.geckolib.animatable.GeoReplacedEntity;
+import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.animation.AnimatableManager;
+import software.bernie.geckolib.animation.AnimationController;
+import software.bernie.geckolib.animation.RawAnimation;
+import software.bernie.geckolib.cache.object.BakedGeoModel;
+import software.bernie.geckolib.constant.DataTickets;
+import software.bernie.geckolib.model.GeoModel;
+import software.bernie.geckolib.renderer.GeoReplacedEntityRenderer;
+import software.bernie.geckolib.renderer.layer.AutoGlowingGeoLayer;
+import software.bernie.geckolib.util.GeckoLibUtil;
 
 /**
  * Client side of the airdrops (T12): the crate's renderer, and the hold packets sent every 5 ticks while the use key
@@ -61,51 +68,92 @@ public final class AirdropClientParts
     }
 
     /**
-     * Provisional look (mod/docs/mode-pvp.md, 5.7): the vanilla chest geometry, one and a half times its size, closed,
-     * painted with our own texture (mod/tools/gen_coffre_largage_texture.py). The Blockbench model replaces this renderer,
-     * not the entity.
+     * The crate (Blockbench source art/arene/coffre_largage.bbmodel, GeckoLib): under its parachute while it comes down,
+     * swaying; landed, the parachute is gone and the gem on the lid pulses, glowing ({@code _glowmask}) so that it is seen
+     * from afar. The entity stays a plain one: GeckoLib draws it through the stand-in {@link Crate}.
      */
-    static final class CrateRenderer extends EntityRenderer<ArenaCrateEntity>
+    public static final class CrateRenderer extends GeoReplacedEntityRenderer<ArenaCrateEntity, CrateRenderer.Crate>
     {
-        private static final float SCALE = 1.5F;
-        private static final ResourceLocation TEXTURE =
-          ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "textures/entity/arene/coffre_largage.png");
-        private final ModelPart bottom;
-        private final ModelPart lid;
-        private final ModelPart lock;
-
         CrateRenderer(final EntityRendererProvider.Context context)
         {
-            super(context);
-            final ModelPart root = context.bakeLayer(ModelLayers.CHEST);
-            bottom = root.getChild("bottom");
-            lid = root.getChild("lid");
-            lock = root.getChild("lock");
+            super(context, new Model(), new Crate());
+            addRenderLayer(new AutoGlowingGeoLayer<>(this));
             shadowRadius = 0.8F;
         }
 
         @Override
-        public void render(final ArenaCrateEntity crate, final float yaw, final float partialTick, final PoseStack pose,
-                           final MultiBufferSource buffers, final int light)
+        public void preRender(final PoseStack pose, final Crate animatable, final BakedGeoModel model, final MultiBufferSource buffers,
+          final VertexConsumer buffer, final boolean isReRender, final float partialTick, final int light, final int overlay, final int colour)
         {
-            pose.pushPose();
-            pose.mulPose(Axis.YP.rotationDegrees(-crate.getYRot()));
-            pose.scale(SCALE, SCALE, SCALE);
-            pose.translate(-0.5, 0, -0.5);
-            final VertexConsumer consumer = buffers.getBuffer(RenderType.entityCutout(TEXTURE));
-            lid.xRot = 0;
-            lock.xRot = 0;
-            bottom.render(pose, consumer, light, OverlayTexture.NO_OVERLAY);
-            lid.render(pose, consumer, light, OverlayTexture.NO_OVERLAY);
-            lock.render(pose, consumer, light, OverlayTexture.NO_OVERLAY);
-            pose.popPose();
-            super.render(crate, yaw, partialTick, pose, buffers, light);
+            final boolean landed = currentEntity != null && currentEntity.landed();
+            model.getBone("parachute").ifPresent(bone -> bone.setHidden(landed));
+            super.preRender(pose, animatable, model, buffers, buffer, isReRender, partialTick, light, overlay, colour);
         }
 
         @Override
-        public ResourceLocation getTextureLocation(final ArenaCrateEntity crate)
+        public boolean shouldRender(final ArenaCrateEntity crate, final Frustum frustum, final double x, final double y, final double z)
         {
-            return TEXTURE;
+            // The hitbox is only the crate; the parachute opens 3 blocks above it
+            return crate.shouldRender(x, y, z) && frustum.isVisible(crate.getBoundingBox().expandTowards(0, 3.5, 0).inflate(1.4));
+        }
+
+        public static final class Crate implements GeoReplacedEntity
+        {
+            private static final RawAnimation FALL = RawAnimation.begin().thenLoop("animation.arena_crate.chute");
+            private static final RawAnimation LANDED = RawAnimation.begin().thenLoop("animation.arena_crate.pose");
+            private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
+
+            @Override
+            public EntityType<?> getReplacingEntityType()
+            {
+                return ArenaAirdropParts.CRATE.get();
+            }
+
+            @Override
+            public void registerControllers(final AnimatableManager.ControllerRegistrar controllers)
+            {
+                controllers.add(new AnimationController<>(this, "etat", 3, state ->
+                  state.setAndContinue(state.getData(DataTickets.ENTITY) instanceof ArenaCrateEntity crate && crate.landed() ? LANDED : FALL)));
+            }
+
+            @Override
+            public AnimatableInstanceCache getAnimatableInstanceCache()
+            {
+                return cache;
+            }
+
+            @Override
+            public double getTick(final Object object)
+            {
+                return object instanceof ArenaCrateEntity crate ? crate.tickCount : 0;
+            }
+        }
+
+        private static final class Model extends GeoModel<Crate>
+        {
+            private static final ResourceLocation GEO = ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "geo/entity/arena_crate.geo.json");
+            private static final ResourceLocation TEXTURE =
+              ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "textures/entity/arene/coffre_largage.png");
+            private static final ResourceLocation ANIMATION =
+              ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "animations/entity/arena_crate.animation.json");
+
+            @Override
+            public ResourceLocation getModelResource(final Crate animatable)
+            {
+                return GEO;
+            }
+
+            @Override
+            public ResourceLocation getTextureResource(final Crate animatable)
+            {
+                return TEXTURE;
+            }
+
+            @Override
+            public ResourceLocation getAnimationResource(final Crate animatable)
+            {
+                return ANIMATION;
+            }
         }
     }
 }
