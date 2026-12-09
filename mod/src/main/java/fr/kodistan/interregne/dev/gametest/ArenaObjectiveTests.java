@@ -225,8 +225,9 @@ public final class ArenaObjectiveTests
 
     /**
      * A relic: shown at its base, picked up by walking over it (the carrier glows), its 30 s hold paid once, back at its
-     * base; picked up again, sent back at once when its carrier leaves; carried, then dropped where its carrier is
-     * killed, and back at its base 10 s later, not before.
+     * base, where the one just paid cannot take it back before its delay and a step off it; picked up again, sent back
+     * at once when its carrier leaves; carried, then dropped where its carrier is killed, and back at its base 10 s
+     * later, not before.
      */
     @GameTest(template = "empty", batch = "arene_objectif_porteur", timeoutTicks = 400)
     public static void aRelicIsCarriedHeldPaidDroppedAndSentBack(final GameTestHelper helper)
@@ -259,10 +260,19 @@ public final class ArenaObjectiveTests
                 helper.assertTrue(ArenaObjectives.atBase("relique"), "la relique ne revient pas à sa base après la tenue");
                 helper.assertTrue(!carrier.hasEffect(MobEffects.GLOWING), "l'ancien porteur brille encore");
 
+                // The one just paid cannot camp its base: kept off it for a while, then until stepping off
+                setup.stand(carrier, base);
+                setup.tick(1);
+                helper.assertTrue(ArenaObjectives.atBase("relique"), "le gagnant reprend la relique dès le tick suivant");
+                setup.tick(ArenaObjectives.REPICK_SECONDS * 20);
+                helper.assertTrue(ArenaObjectives.atBase("relique"), "le gagnant la reprend sans être descendu de la base");
+                setup.stand(carrier, base.offset(5, 0, 0));
+                setup.tick(1);
+
                 // Its carrier leaves the arena: back at once
                 setup.stand(carrier, base);
                 setup.tick(1);
-                helper.assertTrue(carrier.getUUID().equals(ArenaObjectives.carrier("relique")), "pas reprise");
+                helper.assertTrue(carrier.getUUID().equals(ArenaObjectives.carrier("relique")), "pas reprise après le délai et un pas hors de la base");
                 ArenaSessions.exit(carrier, true);
                 helper.assertTrue(ArenaObjectives.atBase("relique"), "la relique n'est pas rendue à la sortie de son porteur");
 

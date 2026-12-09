@@ -84,6 +84,11 @@ public final class ArenaObjectives
 
     /** A dropped relic waits this long on the ground, then goes back to its base. */
     public static final int DROP_SECONDS = 10;
+    /**
+     * Whoever was just paid for a relic cannot take it back before this delay, nor before stepping off it: otherwise a
+     * single-base relic is farmed by standing on it.
+     */
+    public static final int REPICK_SECONDS = 10;
     /** Door defaults, for an entry without {@code intervalle}, {@code duree} or {@code premiere}. */
     public static final int DOOR_INTERVAL_SECONDS = 60;
     public static final int DOOR_OPEN_SECONDS = 30;
@@ -180,6 +185,10 @@ public final class ArenaObjectives
         Vec3 lastGround;
         @Nullable
         UUID entity;
+        /** The last one paid, kept off the relic for {@link #REPICK_SECONDS} and until off its reach. */
+        @Nullable
+        UUID winner;
+        int winnerLeft;
         final ItemStack item;
 
         Carrier(final ArenaLayout.Objective def)
@@ -563,8 +572,13 @@ public final class ArenaObjectives
                 backToBase(level, arena, state, carrier, true);
             }
             final Vec3 at = carrier.ground != null ? carrier.ground : base(carrier);
+            releaseWinner(level, arena, carrier, at);
             for (final ServerPlayer fighter : fighters)
             {
+                if (fighter.getUUID().equals(carrier.winner))
+                {
+                    continue;
+                }
                 if (reaches(fighter.position(), at))
                 {
                     pickUp(level, arena, state, carrier, fighter);
@@ -606,8 +620,28 @@ public final class ArenaObjectives
             player.removeEffect(MobEffects.GLOWING);
             carrier.carrier = null;
             carrier.held = 0;
+            carrier.winner = player.getUUID();
+            carrier.winnerLeft = REPICK_SECONDS * 20;
             carrier.place = pickPlace(arena, state, carrier.def, List.of(), carrier.place);
             tellListeners(level, arena, carrier.def, where, List.of(player));
+        }
+    }
+
+    private static void releaseWinner(final ServerLevel level, final ArenaDefinition arena, final Carrier carrier, final Vec3 at)
+    {
+        if (carrier.winner == null)
+        {
+            return;
+        }
+        if (carrier.winnerLeft > 0)
+        {
+            carrier.winnerLeft--;
+        }
+        final ServerPlayer winner = level.getServer().getPlayerList().getPlayer(carrier.winner);
+        if (winner == null || !ArenaTargets.isFighter(winner, arena) || carrier.winnerLeft <= 0 && !reaches(winner.position(), at))
+        {
+            carrier.winner = null;
+            carrier.winnerLeft = 0;
         }
     }
 
@@ -628,6 +662,8 @@ public final class ArenaObjectives
         carrier.held = 0;
         carrier.ground = null;
         carrier.droppedBy = null;
+        carrier.winner = null;
+        carrier.winnerLeft = 0;
         carrier.lastGround = player.position();
         player.addEffect(new MobEffectInstance(MobEffects.GLOWING, 40, 0, false, false, false));
         show(level, carrier, null);
