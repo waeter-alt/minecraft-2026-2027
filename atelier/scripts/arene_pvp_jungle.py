@@ -580,16 +580,19 @@ def ecrire_captures(zones, tremplins):
     """Les poses RouteShot (camera, monde) : vue d'ensemble, interieur d'un nid, nid vu de l'arene, relique, tremplins."""
     lignes = ["# [claude-build] poses RouteShot de la Jungle suspendue (arene_pvp_jungle.py) : nom x y z yaw pitch [heure]",
               "# dimension=interregne:arene_jungle",
-              "ensemble_sud 0 330 120 180 35 6000",
-              "ensemble_est 125 315 10 90 25",
+              "ensemble_sud 0 318 92 180 28 6000",
+              "ensemble_est 96 304 10 90 20",
               "ensemble_haut 0 360 1 180 89"]
     for z in zones:
         cote = z["cote"]
         dx, dz = DEHORS[cote]
-        app = w(z["apparition"])
-        lignes.append(f"nid_{cote}_interieur {app[0] + 0.5} {app[1] + 1.6} {app[2] + 0.5} {ANGLE_VERS_CENTRE[cote]} 12")
-        att = w(z["atterrissage"])
+        # Une camera dans le nid en serait chassee (personne n'y entre sans y apparaitre) : on regarde dedans depuis
+        # deux blocs devant l'ouverture, puis l'arene depuis le seuil, comme le joueur avant de sauter
+        seuil = w(z["tremplin"])
         yaw_vers_nid = {"est": -90, "ouest": 90, "sud": 0, "nord": 180}[cote]
+        lignes.append(f"nid_{cote}_interieur {seuil[0] - dx * 3 + 0.5} {seuil[1] + 2.2} {seuil[2] - dz * 3 + 0.5} {yaw_vers_nid} 12")
+        lignes.append(f"nid_{cote}_vue_arene {seuil[0] - dx * 2 + 0.5} {seuil[1] + 1.6} {seuil[2] - dz * 2 + 0.5} {ANGLE_VERS_CENTRE[cote]} 22")
+        att = w(z["atterrissage"])
         lignes.append(f"nid_{cote}_depuis_arene {att[0] - dx * 4 + 0.5} {att[1] + 1.6} {att[2] - dz * 4 + 0.5} {yaw_vers_nid} -28")
     r = RELIQUE
     lignes.append(f"relique_sommet {r[0] + 6.5} {r[1] + 3} {r[2] + 6.5} 135 25")

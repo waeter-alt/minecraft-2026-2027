@@ -1,15 +1,19 @@
 # [claude-build] poses RouteShot de la Jungle suspendue (arene_pvp_jungle.py) : nom x y z yaw pitch [heure]
 # dimension=interregne:arene_jungle
-ensemble_sud 0 330 120 180 35 6000
-ensemble_est 125 315 10 90 25
+ensemble_sud 0 318 92 180 28 6000
+ensemble_est 96 304 10 90 20
 ensemble_haut 0 360 1 180 89
-nid_est_interieur 61.5 274.6 0.5 90.0 12
+nid_est_interieur 53.5 275.2 0.5 -90 12
+nid_est_vue_arene 54.5 274.6 0.5 90.0 22
 nid_est_depuis_arene 40.5 258.6 0.5 -90 -28
-nid_sud_interieur -0.5 274.6 61.5 180.0 12
+nid_sud_interieur -0.5 275.2 53.5 0 12
+nid_sud_vue_arene -0.5 274.6 54.5 180.0 22
 nid_sud_depuis_arene -0.5 258.6 41.5 0 -28
-nid_ouest_interieur -61.5 274.6 0.5 -90.0 12
+nid_ouest_interieur -53.5 275.2 0.5 90 12
+nid_ouest_vue_arene -54.5 274.6 0.5 -90.0 22
 nid_ouest_depuis_arene -41.5 258.6 0.5 90 -28
-nid_nord_interieur 0.5 274.6 -61.5 0.0 12
+nid_nord_interieur 0.5 275.2 -53.5 180 12
+nid_nord_vue_arene 0.5 274.6 -54.5 0.0 22
 nid_nord_depuis_arene 0.5 258.6 -41.5 180 -28
 relique_sommet 10.5 316 3.5 135 25
 fromager_pied 18.5 262 -2.5 90 -20
