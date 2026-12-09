@@ -18,6 +18,7 @@ import software.bernie.geckolib.constant.DataTickets;
 import software.bernie.geckolib.model.GeoModel;
 import software.bernie.geckolib.model.data.EntityModelData;
 import software.bernie.geckolib.renderer.GeoEntityRenderer;
+import software.bernie.geckolib.renderer.layer.AutoGlowingGeoLayer;
 
 /**
  * The reinforcement soldiers (mod/docs/mode-pvp.md, 5.6), drawn with the GeckoLib files of the war's troops at level 3
@@ -30,9 +31,9 @@ public final class ArenaTroopRenderer<T extends ArenaSoldier> extends GeoEntityR
     /** The war troop level whose look the soldiers wear. */
     public static final int LEVEL = 3;
 
-    private static final ResourceLocation BANNER_GEO = ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "geo/entity/etendard_siege.geo.json");
-    private static final ResourceLocation BANNER_TEXTURE = ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "textures/entity/war/etendard_siege.png");
-    private static final ResourceLocation BANNER_ANIMATION = ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "animations/entity/etendard_siege.animation.json");
+    private static final ResourceLocation BANNER_GEO = ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "geo/entity/arena_banner.geo.json");
+    private static final ResourceLocation BANNER_TEXTURE = ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "textures/entity/arene/banniere.png");
+    private static final ResourceLocation BANNER_ANIMATION = ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "animations/entity/arena_banner.animation.json");
 
     public ArenaTroopRenderer(final EntityRendererProvider.Context context, final String troop)
     {
@@ -89,17 +90,15 @@ public final class ArenaTroopRenderer<T extends ArenaSoldier> extends GeoEntityR
     }
 
     /**
-     * The planted banner, provisional (the Blockbench model of its own is for later): the war's gonfanon at a quarter
-     * of its size, so about three blocks high.
+     * The planted banner (Blockbench source art/arene/banniere.bbmodel, GeckoLib): about three blocks high at its own
+     * size, the pommels glowing ({@code banniere_glowmask}) so that it is found from afar.
      */
     public static final class BannerRenderer extends GeoEntityRenderer<ArenaBannerEntity>
     {
-        private static final float SCALE = 0.25F;
-
         public BannerRenderer(final EntityRendererProvider.Context context)
         {
             super(context, new BannerModel());
-            withScale(SCALE);
+            addRenderLayer(new AutoGlowingGeoLayer<>(this));
             this.shadowRadius = 0.4F;
         }
 
@@ -111,18 +110,20 @@ public final class ArenaTroopRenderer<T extends ArenaSoldier> extends GeoEntityR
     }
 
     /**
-     * The banner item, drawn as the planted banner. The gonfanon is about 15 blocks tall unscaled: brought to one block,
-     * standing in the middle of the item's cube; the item model's display transforms ({@code models/item/arena_banner.json})
+     * The banner item, drawn as the planted banner. The model is 46 pixels tall, its tip 3 pixels under the ground:
+     * brought to one block, standing on the bottom of the item's cube, in its middle; the item model's display transforms ({@code models/item/arena_banner.json})
      * place it in hand, on the ground and in the inventory.
      */
     public static final class BannerItemRenderer extends GeoItemRenderer<ArenaBannerItem>
     {
-        private static final float SCALE = 1.0F / 14.75F;
+        private static final float SCALE = 16.0F / 46.0F;
+        private static final float TIP = 3.0F / 46.0F;
 
         public BannerItemRenderer()
         {
             super(new ItemModel());
             withScale(SCALE);
+            addRenderLayer(new AutoGlowingGeoLayer<>(this));
         }
 
         @Override
@@ -131,7 +132,7 @@ public final class ArenaTroopRenderer<T extends ArenaSoldier> extends GeoEntityR
         {
             poseStack.pushPose();
             // GeckoLib draws the model from the cube's corner: brought to its middle
-            poseStack.translate(0.5, 0, 0.5);
+            poseStack.translate(0.5, TIP, 0.5);
             super.renderByItem(stack, context, poseStack, buffers, light, overlay);
             poseStack.popPose();
         }

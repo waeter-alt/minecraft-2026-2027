@@ -21,11 +21,11 @@ import java.util.UUID;
  * The planted reinforcement banner (mod/docs/mode-pvp.md, 5.6): an entity, not a block, since an arena player is in
  * Adventure mode. It stands a few seconds while its soldiers come down, then goes. What happens when is driven by
  * {@code ArenaReinforcements} from the server tick, not by this entity's own tick, which only runs where its chunk ticks.
- * Never saved. Provisional look: the war's gonfanon, scaled down.
+ * Never saved. Drawn from art/arene/banniere.bbmodel (GeckoLib).
  */
 public class ArenaBannerEntity extends Entity implements GeoEntity, ArenaEntity
 {
-    private static final RawAnimation IDLE = RawAnimation.begin().thenLoop("animation.etendard_siege.idle");
+    private static final RawAnimation IDLE = RawAnimation.begin().thenLoop("animation.arena_banner.flotte");
 
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
     @Nullable

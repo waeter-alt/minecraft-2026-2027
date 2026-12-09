@@ -7,6 +7,8 @@ import com.mojang.math.Axis;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.arena.ArenaAirdropParts;
 import fr.kodistan.interregne.arena.ArenaKitParts;
+import fr.kodistan.interregne.arena.ArenaReinforcementParts;
+import fr.kodistan.interregne.arena.entity.ArenaBannerEntity;
 import fr.kodistan.interregne.arena.entity.ArenaCrateEntity;
 import fr.kodistan.interregne.arena.entity.ArenaVendor;
 import fr.kodistan.interregne.client.dev.UiScenarios;
@@ -39,7 +41,7 @@ import java.util.List;
  *   <li>{@code arene-objets-planche}: every object drawn big with its name, the clerk and the airdrop crate (falling and
  *   landed) through their real GeckoLib renderers, animated;</li>
  *   <li>{@code arene-objets-sol*}: the blocks placed, the objects lying on the ground, the clerk and a landed crate, out in the world at 4000 4000
- *   (the request moves the player there: {@code commands=gamemode survival @a;spreadplayers 4000 4000 0 1 false @a}),
+ *   (the console twice, ready and recharging, and a planted reinforcement banner; the request moves the player there: {@code commands=gamemode survival @a;spreadplayers 4000 4000 0 1 false @a}),
  *   seen from four places.</li>
  * </ul>
  * The objects are only put in the hand on this client; the blocks and the ground objects are placed by the integrated
@@ -183,6 +185,8 @@ public final class ModelShots
         targets.add(new UiScenarios.Target("arene-objets-sol-objets", 20, () -> view(Minecraft.getInstance(), 0, -0.2, 1.2, 0, 52)));
         targets.add(new UiScenarios.Target("arene-objets-sol-blocs", 20, () -> view(Minecraft.getInstance(), -2, -0.3, 2.6, 0, 26)));
         targets.add(new UiScenarios.Target("arene-objets-sol-guichetier", 20, () -> view(Minecraft.getInstance(), -0.5, 0.2, 6.4, 0, 12)));
+        targets.add(new UiScenarios.Target("arene-objets-sol-console", 20, () -> view(Minecraft.getInstance(), -0.5, -0.4, 3.4, 0, 40)));
+        targets.add(new UiScenarios.Target("arene-objets-sol-banniere", 20, () -> view(Minecraft.getInstance(), 6.5, -0.2, 4.6, 0, 8)));
     }
 
     private static void view(final Minecraft mc, final double dx, final double dy, final double dz, final float yaw, final float pitch)
@@ -210,7 +214,7 @@ public final class ModelShots
             return;
         }
         level.getEntities((Entity) null, new net.minecraft.world.phys.AABB(at, at).inflate(16),
-          e -> e instanceof ArenaVendor || e instanceof ArenaCrateEntity).forEach(Entity::discard);
+          e -> e instanceof ArenaVendor || e instanceof ArenaCrateEntity || e instanceof ArenaBannerEntity).forEach(Entity::discard);
         final ArenaVendor vendor = ArenaKitParts.VENDOR.get().create(level);
         if (vendor != null)
         {
@@ -225,6 +229,12 @@ public final class ModelShots
             crate.setLanded(true);
             crate.moveTo(Math.floor(at.x) - 2.5, Math.floor(at.y), Math.floor(at.z) + 8.5, 160, 0);
             level.addFreshEntity(crate);
+        }
+        final ArenaBannerEntity banner = ArenaReinforcementParts.BANNER.get().create(level);
+        if (banner != null)
+        {
+            banner.moveTo(Math.floor(at.x) + 6.5, Math.floor(at.y), Math.floor(at.z) + 8.5, 180, 0);
+            level.addFreshEntity(banner);
         }
     }
 
@@ -244,7 +254,9 @@ public final class ModelShots
         c.add(at + "fill ~-5 ~ ~5 ~-5 ~2 ~5 interregne:arena_golden_door[ouverte=true]");
         c.add(at + "fill ~-7 ~3 ~5 ~-5 ~3 ~5 interregne:arena_golden_door[ouverte=true]");
         c.add(at + "setblock ~-3 ~ ~5 interregne:arena_launchpad[facing=north]");
-        c.add(at + "setblock ~-1 ~ ~5 interregne:arena_console[facing=north]");
+        c.add(at + "setblock ~-1 ~ ~5 interregne:arena_console[facing=north,pret=true]");
+        // The same console recharging: its lamps and the frame of its screen turn red (tint 0, TrapClientParts)
+        c.add(at + "setblock ~0 ~ ~5 interregne:arena_console[facing=north,pret=false]");
         c.add(at + "setblock ~1 ~ ~5 interregne:arena_brazier[lit=true]");
         c.add(at + "setblock ~3 ~ ~5 interregne:arena_pedestal");
         final String[] lying = {"arena_bat", "arena_crystal_small", "arena_crystal_large", "arena_relic", "arena_flame", "arena_life_shard",

@@ -23,12 +23,12 @@ import software.bernie.geckolib.util.GeckoLibUtil;
 /**
  * The reinforcement banner (mod/docs/mode-pvp.md, 5.6), a rare item of the golden pedestal and the airdrops: used on a
  * block it is planted there, used in the air at the player's feet. Planting is the server's call
- * ({@link ArenaReinforcements#plant}); the item goes only when it worked. Drawn as the planted banner, the war's
- * gonfanon (GeckoLib, {@code ArenaTroopRenderer.BannerItemRenderer}), in hand, on the ground and in the inventory.
+ * ({@link ArenaReinforcements#plant}); the item goes only when it worked. Drawn as the planted banner
+ * (art/arene/banniere.bbmodel, GeckoLib, {@code ArenaTroopRenderer.BannerItemRenderer}), in hand, on the ground and in the inventory.
  */
 public class ArenaBannerItem extends Item implements GeoItem
 {
-    private static final RawAnimation IDLE = RawAnimation.begin().thenLoop("animation.etendard_siege.idle");
+    private static final RawAnimation IDLE = RawAnimation.begin().thenLoop("animation.arena_banner.flotte");
 
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
 
