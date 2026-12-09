@@ -64,7 +64,8 @@ public final class RareteRegles {
 
     /**
      * @param regle    pourquoi l'objet a cette rareté (colonne de la table)
-     * @param douteux  un mot-clé a tranché pour un objet qui n'est ni un équipement ni le matériau lui-même
+     * @param douteux  un mot-clé a tranché pour un objet qui n'est ni un équipement ni le matériau lui-même, ou les
+     *                 règles le classent sous la rareté que lui donne le jeu (étoile du Nether « commun »…)
      * @param aClasser objet propre au projet sans correction : décision réservée à Duncan
      */
     public record Resultat(Rarete rarete, String regle, boolean douteux, boolean aClasser) {
@@ -78,6 +79,23 @@ public final class RareteRegles {
      */
     public static Resultat classer(String id, boolean equipement, @Nullable Double prixUnitaireMin,
                                    Map<String, Rarete> corrections) {
+        return classer(id, equipement, prixUnitaireMin, null, corrections);
+    }
+
+    /**
+     * @param natif rareté que le jeu (ou le mod) donne à l'objet, déjà traduite en {@link Rarete} ; null ou commun = rien à
+     *              signaler. Elle ne change jamais le classement : un objet classé en dessous est seulement marqué douteux,
+     *              pour que Duncan tranche (prendre la rareté du jeu comme plancher serait une règle nouvelle, à lui de la décider).
+     */
+    public static Resultat classer(String id, boolean equipement, @Nullable Double prixUnitaireMin, @Nullable Rarete natif,
+                                   Map<String, Rarete> corrections) {
+        final Resultat r = classerSansNatif(id, equipement, prixUnitaireMin, corrections);
+        if (r.regle.equals("correction") || natif == null || r.rarete.ordinal() >= natif.ordinal()) return r;
+        return new Resultat(r.rarete, r.regle + " (rareté du jeu : " + natif.id() + ")", true, r.aClasser);
+    }
+
+    private static Resultat classerSansNatif(String id, boolean equipement, @Nullable Double prixUnitaireMin,
+                                             Map<String, Rarete> corrections) {
         final Rarete corrige = corrections.get(id);
         if (corrige != null) return new Resultat(corrige, "correction", false, false);
 

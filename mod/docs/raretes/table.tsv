@@ -42,123 +42,123 @@ archers:ruby_heavy_crossbow	archers	rare	mot-clé ruby (équipement)	1700
 archers:ruby_rapid_crossbow	archers	rare	mot-clé ruby (équipement)	1600	
 archers:ruby_spear	archers	rare	mot-clé ruby (équipement)	1500	
 archers:small_quiver	archers	commun	prix 90 < 400	90	
-armory_rpgs:absolution_robe_chest	armory_rpgs	commun	non vendu		
-armory_rpgs:absolution_robe_feet	armory_rpgs	commun	non vendu		
-armory_rpgs:absolution_robe_head	armory_rpgs	commun	non vendu		
-armory_rpgs:absolution_robe_legs	armory_rpgs	commun	non vendu		
-armory_rpgs:astral_robe_chest	armory_rpgs	commun	non vendu		
-armory_rpgs:astral_robe_feet	armory_rpgs	commun	non vendu		
-armory_rpgs:astral_robe_head	armory_rpgs	commun	non vendu		
-armory_rpgs:astral_robe_legs	armory_rpgs	commun	non vendu		
-armory_rpgs:avatar_robe_chest	armory_rpgs	commun	non vendu		
-armory_rpgs:avatar_robe_feet	armory_rpgs	commun	non vendu		
-armory_rpgs:avatar_robe_head	armory_rpgs	commun	non vendu		
-armory_rpgs:avatar_robe_legs	armory_rpgs	commun	non vendu		
-armory_rpgs:champion_forgotten_upgrade_crystal	armory_rpgs	commun	non vendu		
-armory_rpgs:champion_upgrade_crystal	armory_rpgs	commun	non vendu		
-armory_rpgs:conqueror_forgotten_upgrade_crystal	armory_rpgs	commun	non vendu		
-armory_rpgs:conqueror_upgrade_crystal	armory_rpgs	commun	non vendu		
-armory_rpgs:deathmantle_armor_chest	armory_rpgs	commun	non vendu		
-armory_rpgs:deathmantle_armor_feet	armory_rpgs	commun	non vendu		
-armory_rpgs:deathmantle_armor_head	armory_rpgs	commun	non vendu		
-armory_rpgs:deathmantle_armor_legs	armory_rpgs	commun	non vendu		
-armory_rpgs:destroyer_armor_chest	armory_rpgs	commun	non vendu		
-armory_rpgs:destroyer_armor_feet	armory_rpgs	commun	non vendu		
-armory_rpgs:destroyer_armor_head	armory_rpgs	commun	non vendu		
-armory_rpgs:destroyer_armor_legs	armory_rpgs	commun	non vendu		
+armory_rpgs:absolution_robe_chest	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:absolution_robe_feet	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:absolution_robe_head	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:absolution_robe_legs	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:astral_robe_chest	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:astral_robe_feet	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:astral_robe_head	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:astral_robe_legs	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:avatar_robe_chest	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:avatar_robe_feet	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:avatar_robe_head	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:avatar_robe_legs	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:champion_forgotten_upgrade_crystal	armory_rpgs	commun	non vendu (rareté du jeu : epique)		douteux
+armory_rpgs:champion_upgrade_crystal	armory_rpgs	commun	non vendu (rareté du jeu : epique)		douteux
+armory_rpgs:conqueror_forgotten_upgrade_crystal	armory_rpgs	commun	non vendu (rareté du jeu : epique)		douteux
+armory_rpgs:conqueror_upgrade_crystal	armory_rpgs	commun	non vendu (rareté du jeu : epique)		douteux
+armory_rpgs:deathmantle_armor_chest	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:deathmantle_armor_feet	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:deathmantle_armor_head	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:deathmantle_armor_legs	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:destroyer_armor_chest	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:destroyer_armor_feet	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:destroyer_armor_head	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:destroyer_armor_legs	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
 armory_rpgs:epic_armor_upgrade	armory_rpgs	commun	non vendu		
-armory_rpgs:glacier_robe_chest	armory_rpgs	commun	non vendu		
-armory_rpgs:glacier_robe_feet	armory_rpgs	commun	non vendu		
-armory_rpgs:glacier_robe_head	armory_rpgs	commun	non vendu		
-armory_rpgs:glacier_robe_legs	armory_rpgs	commun	non vendu		
-armory_rpgs:justicar_armor_chest	armory_rpgs	commun	non vendu		
-armory_rpgs:justicar_armor_feet	armory_rpgs	commun	non vendu		
-armory_rpgs:justicar_armor_head	armory_rpgs	commun	non vendu		
-armory_rpgs:justicar_armor_legs	armory_rpgs	commun	non vendu		
-armory_rpgs:lightbringer_armor_chest	armory_rpgs	commun	non vendu		
-armory_rpgs:lightbringer_armor_feet	armory_rpgs	commun	non vendu		
-armory_rpgs:lightbringer_armor_head	armory_rpgs	commun	non vendu		
-armory_rpgs:lightbringer_armor_legs	armory_rpgs	commun	non vendu		
-armory_rpgs:onslaught_armor_chest	armory_rpgs	commun	non vendu		
-armory_rpgs:onslaught_armor_feet	armory_rpgs	commun	non vendu		
-armory_rpgs:onslaught_armor_head	armory_rpgs	commun	non vendu		
-armory_rpgs:onslaught_armor_legs	armory_rpgs	commun	non vendu		
-armory_rpgs:redeemer_forgotten_upgrade_crystal	armory_rpgs	commun	non vendu		
-armory_rpgs:redeemer_upgrade_crystal	armory_rpgs	commun	non vendu		
-armory_rpgs:riftstalker_armor_chest	armory_rpgs	commun	non vendu		
-armory_rpgs:riftstalker_armor_feet	armory_rpgs	commun	non vendu		
-armory_rpgs:riftstalker_armor_head	armory_rpgs	commun	non vendu		
-armory_rpgs:riftstalker_armor_legs	armory_rpgs	commun	non vendu		
-armory_rpgs:rimeweave_robe_chest	armory_rpgs	commun	non vendu		
-armory_rpgs:rimeweave_robe_feet	armory_rpgs	commun	non vendu		
-armory_rpgs:rimeweave_robe_head	armory_rpgs	commun	non vendu		
-armory_rpgs:rimeweave_robe_legs	armory_rpgs	commun	non vendu		
-armory_rpgs:scarlet_robe_chest	armory_rpgs	commun	non vendu		
-armory_rpgs:scarlet_robe_feet	armory_rpgs	commun	non vendu		
-armory_rpgs:scarlet_robe_head	armory_rpgs	commun	non vendu		
-armory_rpgs:scarlet_robe_legs	armory_rpgs	commun	non vendu		
-armory_rpgs:slayer_armor_chest	armory_rpgs	commun	non vendu		
-armory_rpgs:slayer_armor_feet	armory_rpgs	commun	non vendu		
-armory_rpgs:slayer_armor_head	armory_rpgs	commun	non vendu		
-armory_rpgs:slayer_armor_legs	armory_rpgs	commun	non vendu		
-armory_rpgs:smouldering_robe_chest	armory_rpgs	commun	non vendu		
-armory_rpgs:smouldering_robe_feet	armory_rpgs	commun	non vendu		
-armory_rpgs:smouldering_robe_head	armory_rpgs	commun	non vendu		
-armory_rpgs:smouldering_robe_legs	armory_rpgs	commun	non vendu		
-armory_rpgs:strider_armor_chest	armory_rpgs	commun	non vendu		
-armory_rpgs:strider_armor_feet	armory_rpgs	commun	non vendu		
-armory_rpgs:strider_armor_head	armory_rpgs	commun	non vendu		
-armory_rpgs:strider_armor_legs	armory_rpgs	commun	non vendu		
-armory_rpgs:tempest_robe_chest	armory_rpgs	commun	non vendu		
-armory_rpgs:tempest_robe_feet	armory_rpgs	commun	non vendu		
-armory_rpgs:tempest_robe_head	armory_rpgs	commun	non vendu		
-armory_rpgs:tempest_robe_legs	armory_rpgs	commun	non vendu		
-armory_rpgs:vanquisher_forgotten_upgrade_crystal	armory_rpgs	commun	non vendu		
-armory_rpgs:vanquisher_upgrade_crystal	armory_rpgs	commun	non vendu		
-arsenal:unique_claymore_1	arsenal	commun	non vendu		
-arsenal:unique_claymore_2	arsenal	commun	non vendu		
-arsenal:unique_claymore_sw	arsenal	commun	non vendu		
-arsenal:unique_dagger_1	arsenal	commun	non vendu		
-arsenal:unique_dagger_2	arsenal	commun	non vendu		
-arsenal:unique_dagger_sw	arsenal	commun	non vendu		
-arsenal:unique_double_axe_1	arsenal	commun	non vendu		
-arsenal:unique_double_axe_2	arsenal	commun	non vendu		
-arsenal:unique_double_axe_sw	arsenal	commun	non vendu		
-arsenal:unique_glaive_1	arsenal	commun	non vendu		
-arsenal:unique_glaive_2	arsenal	commun	non vendu		
-arsenal:unique_glaive_sw	arsenal	commun	non vendu		
-arsenal:unique_hammer_1	arsenal	commun	non vendu		
-arsenal:unique_hammer_2	arsenal	commun	non vendu		
-arsenal:unique_hammer_sw	arsenal	commun	non vendu		
-arsenal:unique_heavy_crossbow_1	arsenal	commun	non vendu		
-arsenal:unique_heavy_crossbow_2	arsenal	commun	non vendu		
-arsenal:unique_heavy_crossbow_sw	arsenal	commun	non vendu		
-arsenal:unique_longbow_1	arsenal	commun	non vendu		
-arsenal:unique_longbow_2	arsenal	commun	non vendu		
-arsenal:unique_longbow_sw	arsenal	commun	non vendu		
-arsenal:unique_longsword_sw	arsenal	commun	non vendu		
-arsenal:unique_mace_1	arsenal	commun	non vendu		
-arsenal:unique_mace_2	arsenal	commun	non vendu		
-arsenal:unique_mace_sw	arsenal	commun	non vendu		
-arsenal:unique_shield_1	arsenal	commun	non vendu		
-arsenal:unique_shield_2	arsenal	commun	non vendu		
-arsenal:unique_shield_sw	arsenal	commun	non vendu		
-arsenal:unique_sickle_1	arsenal	commun	non vendu		
-arsenal:unique_sickle_2	arsenal	commun	non vendu		
-arsenal:unique_sickle_sw	arsenal	commun	non vendu		
-arsenal:unique_spear_1	arsenal	commun	non vendu		
-arsenal:unique_spear_2	arsenal	commun	non vendu		
-arsenal:unique_spear_sw	arsenal	commun	non vendu		
-arsenal:unique_staff_damage_1	arsenal	commun	non vendu		
-arsenal:unique_staff_damage_2	arsenal	commun	non vendu		
-arsenal:unique_staff_damage_3	arsenal	commun	non vendu		
-arsenal:unique_staff_damage_4	arsenal	commun	non vendu		
-arsenal:unique_staff_damage_5	arsenal	commun	non vendu		
-arsenal:unique_staff_damage_6	arsenal	commun	non vendu		
-arsenal:unique_staff_damage_sw	arsenal	commun	non vendu		
-arsenal:unique_staff_heal_1	arsenal	commun	non vendu		
-arsenal:unique_staff_heal_2	arsenal	commun	non vendu		
-arsenal:unique_staff_heal_sw	arsenal	commun	non vendu		
+armory_rpgs:glacier_robe_chest	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:glacier_robe_feet	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:glacier_robe_head	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:glacier_robe_legs	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:justicar_armor_chest	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:justicar_armor_feet	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:justicar_armor_head	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:justicar_armor_legs	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:lightbringer_armor_chest	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:lightbringer_armor_feet	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:lightbringer_armor_head	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:lightbringer_armor_legs	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:onslaught_armor_chest	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:onslaught_armor_feet	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:onslaught_armor_head	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:onslaught_armor_legs	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:redeemer_forgotten_upgrade_crystal	armory_rpgs	commun	non vendu (rareté du jeu : epique)		douteux
+armory_rpgs:redeemer_upgrade_crystal	armory_rpgs	commun	non vendu (rareté du jeu : epique)		douteux
+armory_rpgs:riftstalker_armor_chest	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:riftstalker_armor_feet	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:riftstalker_armor_head	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:riftstalker_armor_legs	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:rimeweave_robe_chest	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:rimeweave_robe_feet	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:rimeweave_robe_head	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:rimeweave_robe_legs	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:scarlet_robe_chest	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:scarlet_robe_feet	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:scarlet_robe_head	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:scarlet_robe_legs	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:slayer_armor_chest	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:slayer_armor_feet	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:slayer_armor_head	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:slayer_armor_legs	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:smouldering_robe_chest	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:smouldering_robe_feet	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:smouldering_robe_head	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:smouldering_robe_legs	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:strider_armor_chest	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:strider_armor_feet	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:strider_armor_head	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:strider_armor_legs	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:tempest_robe_chest	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:tempest_robe_feet	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:tempest_robe_head	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:tempest_robe_legs	armory_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+armory_rpgs:vanquisher_forgotten_upgrade_crystal	armory_rpgs	commun	non vendu (rareté du jeu : epique)		douteux
+armory_rpgs:vanquisher_upgrade_crystal	armory_rpgs	commun	non vendu (rareté du jeu : epique)		douteux
+arsenal:unique_claymore_1	arsenal	commun	non vendu (rareté du jeu : rare)		douteux
+arsenal:unique_claymore_2	arsenal	commun	non vendu (rareté du jeu : rare)		douteux
+arsenal:unique_claymore_sw	arsenal	commun	non vendu (rareté du jeu : rare)		douteux
+arsenal:unique_dagger_1	arsenal	commun	non vendu (rareté du jeu : rare)		douteux
+arsenal:unique_dagger_2	arsenal	commun	non vendu (rareté du jeu : rare)		douteux
+arsenal:unique_dagger_sw	arsenal	commun	non vendu (rareté du jeu : rare)		douteux
+arsenal:unique_double_axe_1	arsenal	commun	non vendu (rareté du jeu : rare)		douteux
+arsenal:unique_double_axe_2	arsenal	commun	non vendu (rareté du jeu : rare)		douteux
+arsenal:unique_double_axe_sw	arsenal	commun	non vendu (rareté du jeu : rare)		douteux
+arsenal:unique_glaive_1	arsenal	commun	non vendu (rareté du jeu : rare)		douteux
+arsenal:unique_glaive_2	arsenal	commun	non vendu (rareté du jeu : rare)		douteux
+arsenal:unique_glaive_sw	arsenal	commun	non vendu (rareté du jeu : rare)		douteux
+arsenal:unique_hammer_1	arsenal	commun	non vendu (rareté du jeu : rare)		douteux
+arsenal:unique_hammer_2	arsenal	commun	non vendu (rareté du jeu : rare)		douteux
+arsenal:unique_hammer_sw	arsenal	commun	non vendu (rareté du jeu : rare)		douteux
+arsenal:unique_heavy_crossbow_1	arsenal	commun	non vendu (rareté du jeu : rare)		douteux
+arsenal:unique_heavy_crossbow_2	arsenal	commun	non vendu (rareté du jeu : rare)		douteux
+arsenal:unique_heavy_crossbow_sw	arsenal	commun	non vendu (rareté du jeu : rare)		douteux
+arsenal:unique_longbow_1	arsenal	commun	non vendu (rareté du jeu : rare)		douteux
+arsenal:unique_longbow_2	arsenal	commun	non vendu (rareté du jeu : rare)		douteux
+arsenal:unique_longbow_sw	arsenal	commun	non vendu (rareté du jeu : rare)		douteux
+arsenal:unique_longsword_sw	arsenal	commun	non vendu (rareté du jeu : rare)		douteux
+arsenal:unique_mace_1	arsenal	commun	non vendu (rareté du jeu : rare)		douteux
+arsenal:unique_mace_2	arsenal	commun	non vendu (rareté du jeu : rare)		douteux
+arsenal:unique_mace_sw	arsenal	commun	non vendu (rareté du jeu : rare)		douteux
+arsenal:unique_shield_1	arsenal	commun	non vendu (rareté du jeu : rare)		douteux
+arsenal:unique_shield_2	arsenal	commun	non vendu (rareté du jeu : rare)		douteux
+arsenal:unique_shield_sw	arsenal	commun	non vendu (rareté du jeu : rare)		douteux
+arsenal:unique_sickle_1	arsenal	commun	non vendu (rareté du jeu : rare)		douteux
+arsenal:unique_sickle_2	arsenal	commun	non vendu (rareté du jeu : rare)		douteux
+arsenal:unique_sickle_sw	arsenal	commun	non vendu (rareté du jeu : rare)		douteux
+arsenal:unique_spear_1	arsenal	commun	non vendu (rareté du jeu : rare)		douteux
+arsenal:unique_spear_2	arsenal	commun	non vendu (rareté du jeu : rare)		douteux
+arsenal:unique_spear_sw	arsenal	commun	non vendu (rareté du jeu : rare)		douteux
+arsenal:unique_staff_damage_1	arsenal	commun	non vendu (rareté du jeu : rare)		douteux
+arsenal:unique_staff_damage_2	arsenal	commun	non vendu (rareté du jeu : rare)		douteux
+arsenal:unique_staff_damage_3	arsenal	commun	non vendu (rareté du jeu : rare)		douteux
+arsenal:unique_staff_damage_4	arsenal	commun	non vendu (rareté du jeu : rare)		douteux
+arsenal:unique_staff_damage_5	arsenal	commun	non vendu (rareté du jeu : rare)		douteux
+arsenal:unique_staff_damage_6	arsenal	commun	non vendu (rareté du jeu : rare)		douteux
+arsenal:unique_staff_damage_sw	arsenal	commun	non vendu (rareté du jeu : rare)		douteux
+arsenal:unique_staff_heal_1	arsenal	commun	non vendu (rareté du jeu : rare)		douteux
+arsenal:unique_staff_heal_2	arsenal	commun	non vendu (rareté du jeu : rare)		douteux
+arsenal:unique_staff_heal_sw	arsenal	commun	non vendu (rareté du jeu : rare)		douteux
 create:acacia_window	create	commun	non vendu		
 create:acacia_window_pane	create	commun	non vendu		
 create:adjustable_chain_gearshift	create	commun	non vendu		
@@ -242,7 +242,7 @@ create:cherry_window_pane	create	commun	non vendu
 create:chest_minecart_contraption	create	commun	non vendu		
 create:chocolate_bucket	create	commun	non vendu		
 create:chocolate_glazed_berries	create	commun	non vendu		
-create:chromatic_compound	create	commun	non vendu		
+create:chromatic_compound	create	commun	non vendu (rareté du jeu : peu_commun)		douteux
 create:chute	create	commun	non vendu		
 create:cinder_flour	create	commun	non vendu		
 create:clipboard	create	commun	non vendu		
@@ -276,10 +276,10 @@ create:copycat_panel	create	commun	non vendu
 create:copycat_step	create	commun	non vendu		
 create:crafter_slot_cover	create	commun	non vendu		
 create:crafting_blueprint	create	commun	non vendu		
-create:creative_blaze_cake	create	commun	non vendu		
-create:creative_crate	create	commun	non vendu		
-create:creative_fluid_tank	create	commun	non vendu		
-create:creative_motor	create	commun	non vendu		
+create:creative_blaze_cake	create	commun	non vendu (rareté du jeu : epique)		douteux
+create:creative_crate	create	commun	non vendu (rareté du jeu : epique)		douteux
+create:creative_fluid_tank	create	commun	non vendu (rareté du jeu : epique)		douteux
+create:creative_motor	create	commun	non vendu (rareté du jeu : epique)		douteux
 create:crimsite	create	commun	non vendu		
 create:crimsite_pillar	create	commun	non vendu		
 create:crimson_window	create	commun	non vendu		
@@ -435,15 +435,15 @@ create:empty_blaze_burner	create	commun	non vendu
 create:empty_schematic	create	commun	non vendu		
 create:encased_chain_drive	create	commun	non vendu		
 create:encased_fan	create	commun	non vendu		
-create:experience_block	create	commun	non vendu		
-create:experience_nugget	create	commun	non vendu		
+create:experience_block	create	commun	non vendu (rareté du jeu : peu_commun)		douteux
+create:experience_nugget	create	commun	non vendu (rareté du jeu : peu_commun)		douteux
 create:exposed_copper_shingle_slab	create	commun	non vendu		
 create:exposed_copper_shingle_stairs	create	commun	non vendu		
 create:exposed_copper_shingles	create	commun	non vendu		
 create:exposed_copper_tile_slab	create	commun	non vendu		
 create:exposed_copper_tile_stairs	create	commun	non vendu		
 create:exposed_copper_tiles	create	commun	non vendu		
-create:extendo_grip	create	commun	non vendu		
+create:extendo_grip	create	commun	non vendu (rareté du jeu : peu_commun)		douteux
 create:factory_gauge	create	commun	non vendu		
 create:filter	create	commun	non vendu		
 create:fluid_pipe	create	commun	non vendu		
@@ -473,7 +473,7 @@ create:green_table_cloth	create	commun	non vendu
 create:green_toolbox	create	commun	non vendu		
 create:green_valve_handle	create	commun	non vendu		
 create:hand_crank	create	commun	non vendu		
-create:handheld_worldshaper	create	commun	non vendu		
+create:handheld_worldshaper	create	commun	non vendu (rareté du jeu : epique)		douteux
 create:haunted_bell	create	commun	non vendu		
 create:honey_bucket	create	commun	non vendu		
 create:honeyed_apple	create	commun	non vendu		
@@ -682,7 +682,7 @@ create:red_valve_handle	create	commun	non vendu
 create:redstone_contact	create	commun	non vendu		
 create:redstone_link	create	commun	non vendu		
 create:redstone_requester	create	commun	non vendu		
-create:refined_radiance	create	commun	non vendu		
+create:refined_radiance	create	commun	non vendu (rareté du jeu : peu_commun)		douteux
 create:refined_radiance_casing	create	commun	non vendu		
 create:repackager	create	commun	non vendu		
 create:rope_pulley	create	commun	non vendu		
@@ -704,7 +704,7 @@ create:scoria	create	commun	non vendu
 create:scoria_pillar	create	commun	non vendu		
 create:secondary_linear_chassis	create	commun	non vendu		
 create:sequenced_gearshift	create	commun	non vendu		
-create:shadow_steel	create	commun	non vendu		
+create:shadow_steel	create	commun	non vendu (rareté du jeu : peu_commun)		douteux
 create:shadow_steel_casing	create	commun	non vendu		
 create:shaft	create	commun	non vendu		
 create:shopping_list	create	commun	non vendu		
@@ -800,7 +800,7 @@ create:veridium_pillar	create	commun	non vendu
 create:vertical_framed_glass	create	commun	non vendu		
 create:vertical_framed_glass_pane	create	commun	non vendu		
 create:vertical_gearbox	create	commun	non vendu		
-create:wand_of_symmetry	create	commun	non vendu		
+create:wand_of_symmetry	create	commun	non vendu (rareté du jeu : peu_commun)		douteux
 create:warped_window	create	commun	non vendu		
 create:warped_window_pane	create	commun	non vendu		
 create:water_wheel	create	commun	non vendu		
@@ -966,9 +966,9 @@ donjon:cadran	donjon	commun	non vendu		à classer
 donjon:cape_lestee	donjon	legendaire	correction		
 donjon:casier	donjon	commun	non vendu		à classer
 donjon:chaudiere	donjon	commun	non vendu		à classer
-donjon:cle_bleue	donjon	commun	non vendu		à classer
-donjon:cle_jaune	donjon	commun	non vendu		à classer
-donjon:cle_rouge	donjon	commun	non vendu		à classer
+donjon:cle_bleue	donjon	commun	non vendu (rareté du jeu : peu_commun)		douteux, à classer
+donjon:cle_jaune	donjon	commun	non vendu (rareté du jeu : peu_commun)		douteux, à classer
+donjon:cle_rouge	donjon	commun	non vendu (rareté du jeu : peu_commun)		douteux, à classer
 donjon:douche	donjon	commun	non vendu		à classer
 donjon:echelle_station	donjon	commun	non vendu		à classer
 donjon:golem_spawn_egg	donjon	commun	non vendu		à classer
@@ -995,18 +995,18 @@ elemental_wizards_rpg:elemental_essence	elemental_wizards_rpg	commun	non vendu
 elemental_wizards_rpg:elemental_feet	elemental_wizards_rpg	commun	non vendu		
 elemental_wizards_rpg:elemental_head	elemental_wizards_rpg	commun	non vendu		
 elemental_wizards_rpg:elemental_legs	elemental_wizards_rpg	commun	non vendu		
-elemental_wizards_rpg:hurricane_robe_chest	elemental_wizards_rpg	peu_commun	prix 1180 ≥ 400	1180	
-elemental_wizards_rpg:hurricane_robe_feet	elemental_wizards_rpg	peu_commun	prix 580 ≥ 400	580	
-elemental_wizards_rpg:hurricane_robe_head	elemental_wizards_rpg	peu_commun	prix 720 ≥ 400	720	
-elemental_wizards_rpg:hurricane_robe_legs	elemental_wizards_rpg	peu_commun	prix 950 ≥ 400	950	
+elemental_wizards_rpg:hurricane_robe_chest	elemental_wizards_rpg	peu_commun	prix 1180 ≥ 400 (rareté du jeu : rare)	1180	douteux
+elemental_wizards_rpg:hurricane_robe_feet	elemental_wizards_rpg	peu_commun	prix 580 ≥ 400 (rareté du jeu : rare)	580	douteux
+elemental_wizards_rpg:hurricane_robe_head	elemental_wizards_rpg	peu_commun	prix 720 ≥ 400 (rareté du jeu : rare)	720	douteux
+elemental_wizards_rpg:hurricane_robe_legs	elemental_wizards_rpg	peu_commun	prix 950 ≥ 400 (rareté du jeu : rare)	950	douteux
 elemental_wizards_rpg:kelp_chest	elemental_wizards_rpg	commun	prix 220 < 400	220	
 elemental_wizards_rpg:kelp_feet	elemental_wizards_rpg	commun	prix 110 < 400	110	
 elemental_wizards_rpg:kelp_head	elemental_wizards_rpg	commun	prix 130 < 400	130	
 elemental_wizards_rpg:kelp_legs	elemental_wizards_rpg	commun	prix 180 < 400	180	
-elemental_wizards_rpg:mountain_robe_chest	elemental_wizards_rpg	peu_commun	prix 1180 ≥ 400	1180	
-elemental_wizards_rpg:mountain_robe_feet	elemental_wizards_rpg	peu_commun	prix 580 ≥ 400	580	
-elemental_wizards_rpg:mountain_robe_head	elemental_wizards_rpg	peu_commun	prix 720 ≥ 400	720	
-elemental_wizards_rpg:mountain_robe_legs	elemental_wizards_rpg	peu_commun	prix 950 ≥ 400	950	
+elemental_wizards_rpg:mountain_robe_chest	elemental_wizards_rpg	peu_commun	prix 1180 ≥ 400 (rareté du jeu : rare)	1180	douteux
+elemental_wizards_rpg:mountain_robe_feet	elemental_wizards_rpg	peu_commun	prix 580 ≥ 400 (rareté du jeu : rare)	580	douteux
+elemental_wizards_rpg:mountain_robe_head	elemental_wizards_rpg	peu_commun	prix 720 ≥ 400 (rareté du jeu : rare)	720	douteux
+elemental_wizards_rpg:mountain_robe_legs	elemental_wizards_rpg	peu_commun	prix 950 ≥ 400 (rareté du jeu : rare)	950	douteux
 elemental_wizards_rpg:netherite_dripstone_chest	elemental_wizards_rpg	epique	mot-clé netherite (équipement)	4600	
 elemental_wizards_rpg:netherite_dripstone_feet	elemental_wizards_rpg	epique	mot-clé netherite (équipement)	2300	
 elemental_wizards_rpg:netherite_dripstone_head	elemental_wizards_rpg	epique	mot-clé netherite (équipement)	2900	
@@ -1019,10 +1019,10 @@ elemental_wizards_rpg:netherite_wind_chest	elemental_wizards_rpg	epique	mot-clé
 elemental_wizards_rpg:netherite_wind_feet	elemental_wizards_rpg	epique	mot-clé netherite (équipement)	2300	
 elemental_wizards_rpg:netherite_wind_head	elemental_wizards_rpg	epique	mot-clé netherite (équipement)	2900	
 elemental_wizards_rpg:netherite_wind_legs	elemental_wizards_rpg	epique	mot-clé netherite (équipement)	3700	
-elemental_wizards_rpg:ocean_robe_chest	elemental_wizards_rpg	peu_commun	prix 1180 ≥ 400	1180	
-elemental_wizards_rpg:ocean_robe_feet	elemental_wizards_rpg	peu_commun	prix 580 ≥ 400	580	
-elemental_wizards_rpg:ocean_robe_head	elemental_wizards_rpg	peu_commun	prix 720 ≥ 400	720	
-elemental_wizards_rpg:ocean_robe_legs	elemental_wizards_rpg	peu_commun	prix 950 ≥ 400	950	
+elemental_wizards_rpg:ocean_robe_chest	elemental_wizards_rpg	peu_commun	prix 1180 ≥ 400 (rareté du jeu : rare)	1180	douteux
+elemental_wizards_rpg:ocean_robe_feet	elemental_wizards_rpg	peu_commun	prix 580 ≥ 400 (rareté du jeu : rare)	580	douteux
+elemental_wizards_rpg:ocean_robe_head	elemental_wizards_rpg	peu_commun	prix 720 ≥ 400 (rareté du jeu : rare)	720	douteux
+elemental_wizards_rpg:ocean_robe_legs	elemental_wizards_rpg	peu_commun	prix 950 ≥ 400 (rareté du jeu : rare)	950	douteux
 elemental_wizards_rpg:staff_aeternium_wind	elemental_wizards_rpg	legendaire	mot-clé aeternium (équipement)		
 elemental_wizards_rpg:staff_aether	elemental_wizards_rpg	legendaire	mot-clé aether (équipement)		
 elemental_wizards_rpg:staff_aqua	elemental_wizards_rpg	peu_commun	prix 680 ≥ 400	680	
@@ -1034,7 +1034,7 @@ elemental_wizards_rpg:staff_netherite_wind	elemental_wizards_rpg	epique	mot-clé
 elemental_wizards_rpg:staff_ruby_terra	elemental_wizards_rpg	rare	mot-clé ruby (équipement)	1750	
 elemental_wizards_rpg:staff_terra	elemental_wizards_rpg	peu_commun	prix 680 ≥ 400	680	
 elemental_wizards_rpg:staff_wind	elemental_wizards_rpg	peu_commun	prix 680 ≥ 400	680	
-elemental_wizards_rpg:unique_staff_1	elemental_wizards_rpg	commun	non vendu		
+elemental_wizards_rpg:unique_staff_1	elemental_wizards_rpg	commun	non vendu (rareté du jeu : rare)		douteux
 elemental_wizards_rpg:wand_aqua	elemental_wizards_rpg	peu_commun	prix 430 ≥ 400	430	
 elemental_wizards_rpg:wand_clay	elemental_wizards_rpg	commun	prix 80 < 400	80	
 elemental_wizards_rpg:wand_feather	elemental_wizards_rpg	commun	prix 120 < 400	120	
@@ -1100,7 +1100,7 @@ interregne:chaume_dalle	interregne	commun	non vendu		à classer
 interregne:chaume_escalier	interregne	commun	non vendu		à classer
 interregne:chope_geante	interregne	commun	non vendu		à classer
 interregne:cible_tir	interregne	commun	prix 80 < 400	80	à classer
-interregne:coffret_imperial	interregne	commun	non vendu		à classer
+interregne:coffret_imperial	interregne	commun	non vendu (rareté du jeu : epique)		douteux, à classer
 interregne:colombage_brun	interregne	commun	non vendu		à classer
 interregne:colombage_croix	interregne	commun	non vendu		à classer
 interregne:colombage_diagonale	interregne	commun	non vendu		à classer
@@ -1173,7 +1173,7 @@ interregne:lanterne	interregne	commun	non vendu		à classer
 interregne:lanterne_rue	interregne	commun	non vendu		à classer
 interregne:lanterne_suspendue	interregne	commun	non vendu		à classer
 interregne:legionnaire_spawn_egg	interregne	commun	non vendu		à classer
-interregne:lingot_imperial	interregne	commun	non vendu		à classer
+interregne:lingot_imperial	interregne	commun	non vendu (rareté du jeu : peu_commun)		douteux, à classer
 interregne:livre_flottant	interregne	commun	prix 220 < 400	220	à classer
 interregne:livre_geant	interregne	commun	non vendu		à classer
 interregne:lustre_dore	interregne	commun	non vendu		à classer
@@ -1209,7 +1209,7 @@ interregne:relais_commercial	interregne	commun	non vendu		à classer
 interregne:rosace	interregne	commun	non vendu		à classer
 interregne:roue_roulette	interregne	commun	non vendu		à classer
 interregne:rune_lumineuse	interregne	commun	non vendu		à classer
-interregne:sac_de_couronnes	interregne	commun	non vendu		à classer
+interregne:sac_de_couronnes	interregne	commun	non vendu (rareté du jeu : rare)		douteux, à classer
 interregne:sac_dos_geant	interregne	commun	non vendu		à classer
 interregne:soubassement_pierre_moussue	interregne	commun	non vendu		à classer
 interregne:table_jeu	interregne	commun	non vendu		à classer
@@ -1225,7 +1225,7 @@ interregne:toile_tente_turquoise	interregne	commun	non vendu		à classer
 interregne:toile_tente_turquoise_escalier	interregne	commun	non vendu		à classer
 interregne:tonneau_couche	interregne	commun	non vendu		à classer
 interregne:tonneau_geant	interregne	commun	non vendu		à classer
-interregne:tresor_du_dragon	interregne	commun	non vendu		à classer
+interregne:tresor_du_dragon	interregne	commun	non vendu (rareté du jeu : epique)		douteux, à classer
 interregne:trone_imperial	interregne	commun	non vendu		à classer
 interregne:trophee_armes	interregne	commun	non vendu		à classer
 interregne:tuile_ardoise	interregne	commun	non vendu		à classer
@@ -1266,7 +1266,7 @@ interregne:volet	interregne	commun	non vendu		à classer
 interregne:volet_bleu	interregne	commun	non vendu		à classer
 interregne:volet_rouge	interregne	commun	non vendu		à classer
 interregne:volet_vert	interregne	commun	non vendu		à classer
-jewelry:citrine	jewelry	commun	prix 220 < 400	220	
+jewelry:citrine	jewelry	commun	prix 220 < 400 (rareté du jeu : peu_commun)	220	douteux
 jewelry:citrine_necklace	jewelry	peu_commun	prix 1300 ≥ 400	1300	
 jewelry:citrine_ring	jewelry	peu_commun	prix 900 ≥ 400	900	
 jewelry:copper_ring	jewelry	commun	prix 70 < 400	70	
@@ -1277,7 +1277,7 @@ jewelry:emerald_necklace	jewelry	rare	prix 1700 ≥ 1500	1700
 jewelry:gem_vein	jewelry	commun	non vendu		
 jewelry:gold_ring	jewelry	peu_commun	mot-clé gold_ (douteux)	280	douteux
 jewelry:iron_ring	jewelry	peu_commun	mot-clé iron (équipement)	130	
-jewelry:jade	jewelry	commun	prix 220 < 400	220	
+jewelry:jade	jewelry	commun	prix 220 < 400 (rareté du jeu : peu_commun)	220	douteux
 jewelry:jade_necklace	jewelry	peu_commun	prix 1300 ≥ 400	1300	
 jewelry:jade_ring	jewelry	peu_commun	prix 900 ≥ 400	900	
 jewelry:jewelers_kit	jewelry	peu_commun	prix 600 ≥ 400	600	
@@ -1296,36 +1296,36 @@ jewelry:netherite_topaz_ring	jewelry	epique	mot-clé netherite (équipement)	440
 jewelry:ruby	jewelry	rare	mot-clé ruby (matériau)	320	
 jewelry:ruby_necklace	jewelry	rare	mot-clé ruby (équipement)	1600	
 jewelry:ruby_ring	jewelry	rare	mot-clé ruby (équipement)	1100	
-jewelry:sapphire	jewelry	commun	prix 320 < 400	320	
+jewelry:sapphire	jewelry	commun	prix 320 < 400 (rareté du jeu : peu_commun)	320	douteux
 jewelry:sapphire_necklace	jewelry	rare	prix 1600 ≥ 1500	1600	
 jewelry:sapphire_ring	jewelry	peu_commun	prix 1100 ≥ 400	1100	
-jewelry:socket_mount	jewelry	commun	prix 240 < 400	240	
-jewelry:tanzanite	jewelry	commun	prix 380 < 400	380	
+jewelry:socket_mount	jewelry	commun	prix 240 < 400 (rareté du jeu : peu_commun)	240	douteux
+jewelry:tanzanite	jewelry	commun	prix 380 < 400 (rareté du jeu : peu_commun)	380	douteux
 jewelry:tanzanite_necklace	jewelry	rare	prix 1800 ≥ 1500	1800	
 jewelry:tanzanite_ring	jewelry	peu_commun	prix 1250 ≥ 400	1250	
-jewelry:topaz	jewelry	commun	prix 260 < 400	260	
+jewelry:topaz	jewelry	commun	prix 260 < 400 (rareté du jeu : peu_commun)	260	douteux
 jewelry:topaz_necklace	jewelry	peu_commun	prix 1450 ≥ 400	1450	
 jewelry:topaz_ring	jewelry	peu_commun	prix 1000 ≥ 400	1000	
 jewelry:unique_arcane_necklace	jewelry	rare	mot-clé arcane (équipement)		
 jewelry:unique_arcane_ring	jewelry	rare	mot-clé arcane (équipement)		
-jewelry:unique_archer_necklace	jewelry	commun	non vendu		
-jewelry:unique_archer_ring	jewelry	commun	non vendu		
-jewelry:unique_attack_necklace	jewelry	commun	non vendu		
-jewelry:unique_attack_ring	jewelry	commun	non vendu		
-jewelry:unique_crit_necklace	jewelry	commun	non vendu		
-jewelry:unique_crit_ring	jewelry	commun	non vendu		
-jewelry:unique_dex_necklace	jewelry	commun	non vendu		
-jewelry:unique_dex_ring	jewelry	commun	non vendu		
-jewelry:unique_fire_necklace	jewelry	commun	non vendu		
-jewelry:unique_fire_ring	jewelry	commun	non vendu		
+jewelry:unique_archer_necklace	jewelry	commun	non vendu (rareté du jeu : rare)		douteux
+jewelry:unique_archer_ring	jewelry	commun	non vendu (rareté du jeu : rare)		douteux
+jewelry:unique_attack_necklace	jewelry	commun	non vendu (rareté du jeu : rare)		douteux
+jewelry:unique_attack_ring	jewelry	commun	non vendu (rareté du jeu : rare)		douteux
+jewelry:unique_crit_necklace	jewelry	commun	non vendu (rareté du jeu : rare)		douteux
+jewelry:unique_crit_ring	jewelry	commun	non vendu (rareté du jeu : rare)		douteux
+jewelry:unique_dex_necklace	jewelry	commun	non vendu (rareté du jeu : rare)		douteux
+jewelry:unique_dex_ring	jewelry	commun	non vendu (rareté du jeu : rare)		douteux
+jewelry:unique_fire_necklace	jewelry	commun	non vendu (rareté du jeu : rare)		douteux
+jewelry:unique_fire_ring	jewelry	commun	non vendu (rareté du jeu : rare)		douteux
 jewelry:unique_frost_necklace	jewelry	rare	mot-clé frost (équipement)		
 jewelry:unique_frost_ring	jewelry	rare	mot-clé frost (équipement)		
-jewelry:unique_healing_necklace	jewelry	commun	non vendu		
-jewelry:unique_healing_ring	jewelry	commun	non vendu		
-jewelry:unique_spell_necklace	jewelry	commun	non vendu		
-jewelry:unique_spell_ring	jewelry	commun	non vendu		
-jewelry:unique_tank_necklace	jewelry	commun	non vendu		
-jewelry:unique_tank_ring	jewelry	commun	non vendu		
+jewelry:unique_healing_necklace	jewelry	commun	non vendu (rareté du jeu : rare)		douteux
+jewelry:unique_healing_ring	jewelry	commun	non vendu (rareté du jeu : rare)		douteux
+jewelry:unique_spell_necklace	jewelry	commun	non vendu (rareté du jeu : rare)		douteux
+jewelry:unique_spell_ring	jewelry	commun	non vendu (rareté du jeu : rare)		douteux
+jewelry:unique_tank_necklace	jewelry	commun	non vendu (rareté du jeu : rare)		douteux
+jewelry:unique_tank_ring	jewelry	commun	non vendu (rareté du jeu : rare)		douteux
 kirriscasino:arcade_machine	kirriscasino	commun	non vendu		
 kirriscasino:ashtray	kirriscasino	commun	non vendu		
 kirriscasino:baccarat_table	kirriscasino	commun	non vendu		
@@ -1336,10 +1336,10 @@ kirriscasino:black_marble_slab	kirriscasino	commun	non vendu
 kirriscasino:black_marble_stairs	kirriscasino	commun	non vendu		
 kirriscasino:blackjack_table	kirriscasino	commun	non vendu		
 kirriscasino:card_table	kirriscasino	commun	non vendu		
-kirriscasino:casino_builder	kirriscasino	commun	non vendu		
+kirriscasino:casino_builder	kirriscasino	commun	non vendu (rareté du jeu : epique)		douteux
 kirriscasino:casino_carpet_blue	kirriscasino	commun	non vendu		
 kirriscasino:casino_carpet_red	kirriscasino	commun	non vendu		
-kirriscasino:casino_configurator	kirriscasino	commun	non vendu		
+kirriscasino:casino_configurator	kirriscasino	commun	non vendu (rareté du jeu : epique)		douteux
 kirriscasino:casino_floor	kirriscasino	commun	non vendu		
 kirriscasino:casino_guide	kirriscasino	commun	non vendu		
 kirriscasino:casino_lamp	kirriscasino	commun	non vendu		
@@ -1482,7 +1482,7 @@ minecolonies:blockstash	minecolonies	commun	non vendu
 minecolonies:blockwaypoint	minecolonies	commun	non vendu		
 minecolonies:borscht	minecolonies	commun	non vendu		
 minecolonies:bread_dough	minecolonies	commun	non vendu		
-minecolonies:build_goggles	minecolonies	commun	non vendu		
+minecolonies:build_goggles	minecolonies	commun	non vendu (rareté du jeu : peu_commun)		douteux
 minecolonies:butter	minecolonies	commun	prix 4 < 400	4	
 minecolonies:butternut_squash	minecolonies	commun	prix 1.50 < 400	1.50	
 minecolonies:cabbage	minecolonies	commun	prix 1.50 < 400	1.50	
@@ -1593,7 +1593,7 @@ minecolonies:resourcescroll	minecolonies	commun	non vendu
 minecolonies:rice	minecolonies	commun	prix 1.50 < 400	1.50	
 minecolonies:rice_ball	minecolonies	commun	prix 5 < 400	5	
 minecolonies:santa_hat	minecolonies	commun	non vendu		
-minecolonies:scan_analyzer	minecolonies	commun	non vendu		
+minecolonies:scan_analyzer	minecolonies	commun	non vendu (rareté du jeu : peu_commun)		douteux
 minecolonies:scepterbeekeeper	minecolonies	commun	non vendu		
 minecolonies:scepterguard	minecolonies	commun	non vendu		
 minecolonies:scepterlumberjack	minecolonies	commun	non vendu		
@@ -1695,10 +1695,10 @@ minecraft:bamboo_slab	minecraft	commun	non vendu
 minecraft:bamboo_stairs	minecraft	commun	non vendu		
 minecraft:bamboo_trapdoor	minecraft	commun	non vendu		
 minecraft:barrel	minecraft	commun	prix 30 < 400	30	
-minecraft:barrier	minecraft	commun	non vendu		
+minecraft:barrier	minecraft	commun	non vendu (rareté du jeu : epique)		douteux
 minecraft:basalt	minecraft	commun	non vendu		
 minecraft:bat_spawn_egg	minecraft	commun	non vendu		
-minecraft:beacon	minecraft	commun	non vendu		
+minecraft:beacon	minecraft	commun	non vendu (rareté du jeu : rare)		douteux
 minecraft:bedrock	minecraft	commun	non vendu		
 minecraft:bee_nest	minecraft	commun	non vendu		
 minecraft:bee_spawn_egg	minecraft	commun	non vendu		
@@ -1823,7 +1823,7 @@ minecraft:cat_spawn_egg	minecraft	commun	non vendu
 minecraft:cauldron	minecraft	commun	prix 60 < 400	60	
 minecraft:cave_spider_spawn_egg	minecraft	commun	non vendu		
 minecraft:chain	minecraft	commun	non vendu		
-minecraft:chain_command_block	minecraft	commun	non vendu		
+minecraft:chain_command_block	minecraft	commun	non vendu (rareté du jeu : epique)		douteux
 minecraft:chainmail_boots	minecraft	commun	non vendu		
 minecraft:chainmail_chestplate	minecraft	commun	non vendu		
 minecraft:chainmail_helmet	minecraft	commun	non vendu		
@@ -1886,12 +1886,12 @@ minecraft:cocoa_beans	minecraft	commun	prix 1.50 < 400	1.50
 minecraft:cod	minecraft	commun	prix 3 < 400	3	
 minecraft:cod_bucket	minecraft	commun	non vendu		
 minecraft:cod_spawn_egg	minecraft	commun	non vendu		
-minecraft:command_block	minecraft	commun	non vendu		
-minecraft:command_block_minecart	minecraft	commun	non vendu		
+minecraft:command_block	minecraft	commun	non vendu (rareté du jeu : epique)		douteux
+minecraft:command_block_minecart	minecraft	commun	non vendu (rareté du jeu : epique)		douteux
 minecraft:comparator	minecraft	commun	non vendu		
 minecraft:compass	minecraft	commun	prix 80 < 400	80	
 minecraft:composter	minecraft	commun	non vendu		
-minecraft:conduit	minecraft	commun	non vendu		
+minecraft:conduit	minecraft	commun	non vendu (rareté du jeu : rare)		douteux
 minecraft:cooked_beef	minecraft	commun	non vendu		
 minecraft:cooked_chicken	minecraft	commun	non vendu		
 minecraft:cooked_cod	minecraft	commun	non vendu		
@@ -1916,8 +1916,8 @@ minecraft:cracked_polished_blackstone_bricks	minecraft	commun	non vendu
 minecraft:cracked_stone_bricks	minecraft	commun	non vendu		
 minecraft:crafter	minecraft	commun	non vendu		
 minecraft:crafting_table	minecraft	commun	non vendu		
-minecraft:creeper_banner_pattern	minecraft	commun	non vendu		
-minecraft:creeper_head	minecraft	commun	non vendu		
+minecraft:creeper_banner_pattern	minecraft	commun	non vendu (rareté du jeu : peu_commun)		douteux
+minecraft:creeper_head	minecraft	commun	non vendu (rareté du jeu : peu_commun)		douteux
 minecraft:creeper_spawn_egg	minecraft	commun	non vendu		
 minecraft:crimson_button	minecraft	commun	non vendu		
 minecraft:crimson_door	minecraft	commun	non vendu		
@@ -1997,7 +1997,7 @@ minecraft:dead_horn_coral_fan	minecraft	commun	non vendu
 minecraft:dead_tube_coral	minecraft	commun	non vendu		
 minecraft:dead_tube_coral_block	minecraft	commun	non vendu		
 minecraft:dead_tube_coral_fan	minecraft	commun	non vendu		
-minecraft:debug_stick	minecraft	commun	non vendu		
+minecraft:debug_stick	minecraft	commun	non vendu (rareté du jeu : epique)		douteux
 minecraft:decorated_pot	minecraft	commun	non vendu		
 minecraft:deepslate	minecraft	commun	non vendu		
 minecraft:deepslate_brick_slab	minecraft	commun	non vendu		
@@ -2041,8 +2041,8 @@ minecraft:dispenser	minecraft	commun	non vendu
 minecraft:dolphin_spawn_egg	minecraft	commun	non vendu		
 minecraft:donkey_spawn_egg	minecraft	commun	non vendu		
 minecraft:dragon_breath	minecraft	peu_commun	prix 400 ≥ 400	400	
-minecraft:dragon_egg	minecraft	commun	non vendu		
-minecraft:dragon_head	minecraft	commun	non vendu		
+minecraft:dragon_egg	minecraft	commun	non vendu (rareté du jeu : epique)		douteux
+minecraft:dragon_head	minecraft	commun	non vendu (rareté du jeu : peu_commun)		douteux
 minecraft:dried_kelp	minecraft	commun	prix 1.25 < 400	1.25	
 minecraft:dried_kelp_block	minecraft	commun	non vendu		
 minecraft:dripstone_block	minecraft	commun	non vendu		
@@ -2052,14 +2052,14 @@ minecraft:dune_armor_trim_smithing_template	minecraft	commun	non vendu
 minecraft:echo_shard	minecraft	commun	non vendu		
 minecraft:egg	minecraft	commun	prix 1.25 < 400	1.25	
 minecraft:elder_guardian_spawn_egg	minecraft	commun	non vendu		
-minecraft:elytra	minecraft	commun	non vendu		
+minecraft:elytra	minecraft	commun	non vendu (rareté du jeu : peu_commun)		douteux
 minecraft:emerald	minecraft	commun	prix 45 < 400	45	
 minecraft:emerald_block	minecraft	commun	non vendu		
 minecraft:emerald_ore	minecraft	commun	non vendu		
-minecraft:enchanted_book	minecraft	commun	prix 90 < 400	90	
-minecraft:enchanted_golden_apple	minecraft	commun	non vendu		
+minecraft:enchanted_book	minecraft	commun	prix 90 < 400 (rareté du jeu : peu_commun)	90	douteux
+minecraft:enchanted_golden_apple	minecraft	commun	non vendu (rareté du jeu : epique)		douteux
 minecraft:enchanting_table	minecraft	peu_commun	prix 500 ≥ 400	500	
-minecraft:end_crystal	minecraft	commun	non vendu		
+minecraft:end_crystal	minecraft	commun	non vendu (rareté du jeu : rare)		douteux
 minecraft:end_portal_frame	minecraft	commun	non vendu		
 minecraft:end_rod	minecraft	commun	prix 15 < 400	15	
 minecraft:end_stone	minecraft	commun	non vendu		
@@ -2074,7 +2074,7 @@ minecraft:ender_pearl	minecraft	commun	prix 60 < 400	60
 minecraft:enderman_spawn_egg	minecraft	commun	non vendu		
 minecraft:endermite_spawn_egg	minecraft	commun	non vendu		
 minecraft:evoker_spawn_egg	minecraft	commun	non vendu		
-minecraft:experience_bottle	minecraft	commun	prix 17.50 < 400	17.50	
+minecraft:experience_bottle	minecraft	commun	prix 17.50 < 400 (rareté du jeu : peu_commun)	17.50	douteux
 minecraft:explorer_pottery_sherd	minecraft	commun	non vendu		
 minecraft:exposed_chiseled_copper	minecraft	commun	non vendu		
 minecraft:exposed_copper	minecraft	commun	non vendu		
@@ -2102,7 +2102,7 @@ minecraft:fletching_table	minecraft	commun	prix 40 < 400	40
 minecraft:flint	minecraft	commun	prix 1 < 400	1	
 minecraft:flint_and_steel	minecraft	commun	prix 30 < 400	30	
 minecraft:flow_armor_trim_smithing_template	minecraft	commun	non vendu		
-minecraft:flow_banner_pattern	minecraft	commun	non vendu		
+minecraft:flow_banner_pattern	minecraft	commun	non vendu (rareté du jeu : rare)		douteux
 minecraft:flow_pottery_sherd	minecraft	commun	non vendu		
 minecraft:flower_banner_pattern	minecraft	commun	non vendu		
 minecraft:flower_pot	minecraft	commun	prix 3 < 400	3	
@@ -2135,7 +2135,7 @@ minecraft:gold_block	minecraft	peu_commun	mot-clé gold_ (matériau)
 minecraft:gold_ingot	minecraft	peu_commun	mot-clé gold_ (matériau)	10	
 minecraft:gold_nugget	minecraft	peu_commun	mot-clé gold_ (matériau)		
 minecraft:gold_ore	minecraft	peu_commun	mot-clé gold_ (douteux)		douteux
-minecraft:golden_apple	minecraft	peu_commun	mot-clé golden (douteux)	90	douteux
+minecraft:golden_apple	minecraft	peu_commun	mot-clé golden (douteux) (rareté du jeu : rare)	90	douteux
 minecraft:golden_axe	minecraft	peu_commun	mot-clé golden (équipement)		
 minecraft:golden_boots	minecraft	peu_commun	mot-clé golden (équipement)		
 minecraft:golden_carrot	minecraft	peu_commun	mot-clé golden (douteux)	9	douteux
@@ -2182,14 +2182,14 @@ minecraft:green_wool	minecraft	commun	non vendu
 minecraft:grindstone	minecraft	commun	prix 40 < 400	40	
 minecraft:guardian_spawn_egg	minecraft	commun	non vendu		
 minecraft:gunpowder	minecraft	commun	prix 7 < 400	7	
-minecraft:guster_banner_pattern	minecraft	commun	non vendu		
+minecraft:guster_banner_pattern	minecraft	commun	non vendu (rareté du jeu : rare)		douteux
 minecraft:guster_pottery_sherd	minecraft	commun	non vendu		
 minecraft:hanging_roots	minecraft	commun	non vendu		
 minecraft:hay_block	minecraft	commun	prix 6 < 400	6	
-minecraft:heart_of_the_sea	minecraft	commun	non vendu		
+minecraft:heart_of_the_sea	minecraft	commun	non vendu (rareté du jeu : peu_commun)		douteux
 minecraft:heart_pottery_sherd	minecraft	commun	non vendu		
 minecraft:heartbreak_pottery_sherd	minecraft	commun	non vendu		
-minecraft:heavy_core	minecraft	commun	non vendu		
+minecraft:heavy_core	minecraft	commun	non vendu (rareté du jeu : epique)		douteux
 minecraft:heavy_weighted_pressure_plate	minecraft	commun	non vendu		
 minecraft:hoglin_spawn_egg	minecraft	commun	non vendu		
 minecraft:honey_block	minecraft	commun	non vendu		
@@ -2234,7 +2234,7 @@ minecraft:iron_sword	minecraft	peu_commun	mot-clé iron (équipement)	120
 minecraft:iron_trapdoor	minecraft	peu_commun	mot-clé iron (douteux)		douteux
 minecraft:item_frame	minecraft	commun	prix 5 < 400	5	
 minecraft:jack_o_lantern	minecraft	commun	non vendu		
-minecraft:jigsaw	minecraft	commun	non vendu		
+minecraft:jigsaw	minecraft	commun	non vendu (rareté du jeu : epique)		douteux
 minecraft:jukebox	minecraft	commun	non vendu		
 minecraft:jungle_boat	minecraft	commun	non vendu		
 minecraft:jungle_button	minecraft	commun	non vendu		
@@ -2254,7 +2254,7 @@ minecraft:jungle_stairs	minecraft	commun	non vendu
 minecraft:jungle_trapdoor	minecraft	commun	non vendu		
 minecraft:jungle_wood	minecraft	commun	non vendu		
 minecraft:kelp	minecraft	commun	non vendu		
-minecraft:knowledge_book	minecraft	commun	non vendu		
+minecraft:knowledge_book	minecraft	commun	non vendu (rareté du jeu : epique)		douteux
 minecraft:ladder	minecraft	commun	prix 1.50 < 400	1.50	
 minecraft:lantern	minecraft	commun	prix 20 < 400	20	
 minecraft:lapis_block	minecraft	commun	non vendu		
@@ -2272,7 +2272,7 @@ minecraft:leather_horse_armor	minecraft	commun	prix 100 < 400	100
 minecraft:leather_leggings	minecraft	commun	prix 60 < 400	60	
 minecraft:lectern	minecraft	commun	prix 70 < 400	70	
 minecraft:lever	minecraft	commun	non vendu		
-minecraft:light	minecraft	commun	non vendu		
+minecraft:light	minecraft	commun	non vendu (rareté du jeu : epique)		douteux
 minecraft:light_blue_banner	minecraft	commun	non vendu		
 minecraft:light_blue_bed	minecraft	commun	non vendu		
 minecraft:light_blue_candle	minecraft	commun	non vendu		
@@ -2321,7 +2321,7 @@ minecraft:lingering_potion	minecraft	commun	prix 200 < 400	200
 minecraft:llama_spawn_egg	minecraft	commun	non vendu		
 minecraft:lodestone	minecraft	commun	non vendu		
 minecraft:loom	minecraft	commun	prix 60 < 400	60	
-minecraft:mace	minecraft	commun	non vendu		
+minecraft:mace	minecraft	commun	non vendu (rareté du jeu : epique)		douteux
 minecraft:magenta_banner	minecraft	commun	non vendu		
 minecraft:magenta_bed	minecraft	commun	non vendu		
 minecraft:magenta_candle	minecraft	commun	non vendu		
@@ -2364,7 +2364,7 @@ minecraft:melon_slice	minecraft	commun	prix 1.50 < 400	1.50
 minecraft:milk_bucket	minecraft	commun	prix 12 < 400	12	
 minecraft:minecart	minecraft	commun	non vendu		
 minecraft:miner_pottery_sherd	minecraft	commun	non vendu		
-minecraft:mojang_banner_pattern	minecraft	commun	non vendu		
+minecraft:mojang_banner_pattern	minecraft	commun	non vendu (rareté du jeu : epique)		douteux
 minecraft:mooshroom_spawn_egg	minecraft	commun	non vendu		
 minecraft:moss_block	minecraft	commun	non vendu		
 minecraft:moss_carpet	minecraft	commun	non vendu		
@@ -2386,25 +2386,25 @@ minecraft:muddy_mangrove_roots	minecraft	commun	non vendu
 minecraft:mule_spawn_egg	minecraft	commun	non vendu		
 minecraft:mushroom_stem	minecraft	commun	non vendu		
 minecraft:mushroom_stew	minecraft	commun	non vendu		
-minecraft:music_disc_11	minecraft	commun	non vendu		
-minecraft:music_disc_13	minecraft	commun	non vendu		
-minecraft:music_disc_5	minecraft	commun	non vendu		
-minecraft:music_disc_blocks	minecraft	commun	non vendu		
-minecraft:music_disc_cat	minecraft	commun	non vendu		
-minecraft:music_disc_chirp	minecraft	commun	non vendu		
-minecraft:music_disc_creator	minecraft	commun	non vendu		
-minecraft:music_disc_creator_music_box	minecraft	commun	non vendu		
-minecraft:music_disc_far	minecraft	commun	non vendu		
-minecraft:music_disc_mall	minecraft	commun	non vendu		
-minecraft:music_disc_mellohi	minecraft	commun	non vendu		
-minecraft:music_disc_otherside	minecraft	commun	non vendu		
-minecraft:music_disc_pigstep	minecraft	commun	non vendu		
-minecraft:music_disc_precipice	minecraft	commun	non vendu		
-minecraft:music_disc_relic	minecraft	commun	non vendu		
-minecraft:music_disc_stal	minecraft	commun	non vendu		
-minecraft:music_disc_strad	minecraft	commun	non vendu		
-minecraft:music_disc_wait	minecraft	commun	non vendu		
-minecraft:music_disc_ward	minecraft	commun	non vendu		
+minecraft:music_disc_11	minecraft	commun	non vendu (rareté du jeu : rare)		douteux
+minecraft:music_disc_13	minecraft	commun	non vendu (rareté du jeu : rare)		douteux
+minecraft:music_disc_5	minecraft	commun	non vendu (rareté du jeu : rare)		douteux
+minecraft:music_disc_blocks	minecraft	commun	non vendu (rareté du jeu : rare)		douteux
+minecraft:music_disc_cat	minecraft	commun	non vendu (rareté du jeu : rare)		douteux
+minecraft:music_disc_chirp	minecraft	commun	non vendu (rareté du jeu : rare)		douteux
+minecraft:music_disc_creator	minecraft	commun	non vendu (rareté du jeu : rare)		douteux
+minecraft:music_disc_creator_music_box	minecraft	commun	non vendu (rareté du jeu : rare)		douteux
+minecraft:music_disc_far	minecraft	commun	non vendu (rareté du jeu : rare)		douteux
+minecraft:music_disc_mall	minecraft	commun	non vendu (rareté du jeu : rare)		douteux
+minecraft:music_disc_mellohi	minecraft	commun	non vendu (rareté du jeu : rare)		douteux
+minecraft:music_disc_otherside	minecraft	commun	non vendu (rareté du jeu : rare)		douteux
+minecraft:music_disc_pigstep	minecraft	commun	non vendu (rareté du jeu : rare)		douteux
+minecraft:music_disc_precipice	minecraft	commun	non vendu (rareté du jeu : rare)		douteux
+minecraft:music_disc_relic	minecraft	commun	non vendu (rareté du jeu : rare)		douteux
+minecraft:music_disc_stal	minecraft	commun	non vendu (rareté du jeu : rare)		douteux
+minecraft:music_disc_strad	minecraft	commun	non vendu (rareté du jeu : rare)		douteux
+minecraft:music_disc_wait	minecraft	commun	non vendu (rareté du jeu : rare)		douteux
+minecraft:music_disc_ward	minecraft	commun	non vendu (rareté du jeu : rare)		douteux
 minecraft:mutton	minecraft	commun	prix 3 < 400	3	
 minecraft:mycelium	minecraft	commun	non vendu		
 minecraft:name_tag	minecraft	commun	prix 90 < 400	90	
@@ -2418,7 +2418,7 @@ minecraft:nether_bricks	minecraft	commun	non vendu
 minecraft:nether_gold_ore	minecraft	commun	non vendu		
 minecraft:nether_quartz_ore	minecraft	commun	non vendu		
 minecraft:nether_sprouts	minecraft	commun	non vendu		
-minecraft:nether_star	minecraft	commun	non vendu		
+minecraft:nether_star	minecraft	commun	non vendu (rareté du jeu : peu_commun)		douteux
 minecraft:nether_wart	minecraft	commun	prix 5 < 400	5	
 minecraft:nether_wart_block	minecraft	commun	non vendu		
 minecraft:netherite_axe	minecraft	epique	mot-clé netherite (équipement)		
@@ -2495,9 +2495,9 @@ minecraft:petrified_oak_slab	minecraft	commun	non vendu
 minecraft:phantom_membrane	minecraft	commun	prix 45 < 400	45	
 minecraft:phantom_spawn_egg	minecraft	commun	non vendu		
 minecraft:pig_spawn_egg	minecraft	commun	non vendu		
-minecraft:piglin_banner_pattern	minecraft	commun	non vendu		
+minecraft:piglin_banner_pattern	minecraft	commun	non vendu (rareté du jeu : peu_commun)		douteux
 minecraft:piglin_brute_spawn_egg	minecraft	commun	non vendu		
-minecraft:piglin_head	minecraft	commun	non vendu		
+minecraft:piglin_head	minecraft	commun	non vendu (rareté du jeu : peu_commun)		douteux
 minecraft:piglin_spawn_egg	minecraft	commun	non vendu		
 minecraft:pillager_spawn_egg	minecraft	commun	non vendu		
 minecraft:pink_banner	minecraft	commun	non vendu		
@@ -2518,7 +2518,7 @@ minecraft:pink_wool	minecraft	commun	non vendu
 minecraft:piston	minecraft	commun	non vendu		
 minecraft:pitcher_plant	minecraft	commun	non vendu		
 minecraft:pitcher_pod	minecraft	commun	non vendu		
-minecraft:player_head	minecraft	commun	non vendu		
+minecraft:player_head	minecraft	commun	non vendu (rareté du jeu : peu_commun)		douteux
 minecraft:plenty_pottery_sherd	minecraft	commun	non vendu		
 minecraft:podzol	minecraft	commun	non vendu		
 minecraft:pointed_dripstone	minecraft	commun	non vendu		
@@ -2645,7 +2645,7 @@ minecraft:redstone_ore	minecraft	commun	non vendu
 minecraft:redstone_torch	minecraft	commun	non vendu		
 minecraft:reinforced_deepslate	minecraft	commun	non vendu		
 minecraft:repeater	minecraft	commun	non vendu		
-minecraft:repeating_command_block	minecraft	commun	non vendu		
+minecraft:repeating_command_block	minecraft	commun	non vendu (rareté du jeu : epique)		douteux
 minecraft:respawn_anchor	minecraft	commun	non vendu		
 minecraft:rib_armor_trim_smithing_template	minecraft	commun	non vendu		
 minecraft:rooted_dirt	minecraft	commun	non vendu		
@@ -2685,9 +2685,9 @@ minecraft:shulker_spawn_egg	minecraft	commun	non vendu
 minecraft:silence_armor_trim_smithing_template	minecraft	commun	non vendu		
 minecraft:silverfish_spawn_egg	minecraft	commun	non vendu		
 minecraft:skeleton_horse_spawn_egg	minecraft	commun	non vendu		
-minecraft:skeleton_skull	minecraft	commun	non vendu		
+minecraft:skeleton_skull	minecraft	commun	non vendu (rareté du jeu : peu_commun)		douteux
 minecraft:skeleton_spawn_egg	minecraft	commun	non vendu		
-minecraft:skull_banner_pattern	minecraft	commun	non vendu		
+minecraft:skull_banner_pattern	minecraft	commun	non vendu (rareté du jeu : peu_commun)		douteux
 minecraft:skull_pottery_sherd	minecraft	commun	non vendu		
 minecraft:slime_ball	minecraft	commun	non vendu		
 minecraft:slime_block	minecraft	commun	non vendu		
@@ -2789,8 +2789,8 @@ minecraft:stripped_spruce_log	minecraft	commun	non vendu
 minecraft:stripped_spruce_wood	minecraft	commun	non vendu		
 minecraft:stripped_warped_hyphae	minecraft	commun	non vendu		
 minecraft:stripped_warped_stem	minecraft	commun	non vendu		
-minecraft:structure_block	minecraft	commun	non vendu		
-minecraft:structure_void	minecraft	commun	non vendu		
+minecraft:structure_block	minecraft	commun	non vendu (rareté du jeu : epique)		douteux
+minecraft:structure_void	minecraft	commun	non vendu (rareté du jeu : epique)		douteux
 minecraft:sugar	minecraft	commun	prix 1.50 < 400	1.50	
 minecraft:sugar_cane	minecraft	commun	non vendu		
 minecraft:sunflower	minecraft	commun	non vendu		
@@ -2811,12 +2811,12 @@ minecraft:tnt_minecart	minecraft	commun	non vendu
 minecraft:torch	minecraft	commun	prix 0.38 < 400	0.38	
 minecraft:torchflower	minecraft	commun	non vendu		
 minecraft:torchflower_seeds	minecraft	commun	non vendu		
-minecraft:totem_of_undying	minecraft	commun	non vendu		
+minecraft:totem_of_undying	minecraft	commun	non vendu (rareté du jeu : peu_commun)		douteux
 minecraft:trader_llama_spawn_egg	minecraft	commun	non vendu		
 minecraft:trapped_chest	minecraft	commun	non vendu		
 minecraft:trial_key	minecraft	commun	non vendu		
 minecraft:trial_spawner	minecraft	commun	non vendu		
-minecraft:trident	minecraft	commun	non vendu		
+minecraft:trident	minecraft	commun	non vendu (rareté du jeu : epique)		douteux
 minecraft:tripwire_hook	minecraft	commun	non vendu		
 minecraft:tropical_fish	minecraft	commun	prix 4 < 400	4	
 minecraft:tropical_fish_bucket	minecraft	commun	non vendu		
@@ -2934,7 +2934,7 @@ minecraft:wild_armor_trim_smithing_template	minecraft	commun	non vendu
 minecraft:wind_charge	minecraft	commun	non vendu		
 minecraft:witch_spawn_egg	minecraft	commun	non vendu		
 minecraft:wither_rose	minecraft	commun	non vendu		
-minecraft:wither_skeleton_skull	minecraft	commun	non vendu		
+minecraft:wither_skeleton_skull	minecraft	commun	non vendu (rareté du jeu : peu_commun)		douteux
 minecraft:wither_skeleton_spawn_egg	minecraft	commun	non vendu		
 minecraft:wither_spawn_egg	minecraft	commun	non vendu		
 minecraft:wolf_armor	minecraft	commun	non vendu		
@@ -2960,22 +2960,22 @@ minecraft:yellow_stained_glass_pane	minecraft	commun	non vendu
 minecraft:yellow_terracotta	minecraft	commun	non vendu		
 minecraft:yellow_wool	minecraft	commun	non vendu		
 minecraft:zoglin_spawn_egg	minecraft	commun	non vendu		
-minecraft:zombie_head	minecraft	commun	non vendu		
+minecraft:zombie_head	minecraft	commun	non vendu (rareté du jeu : peu_commun)		douteux
 minecraft:zombie_horse_spawn_egg	minecraft	commun	non vendu		
 minecraft:zombie_spawn_egg	minecraft	commun	non vendu		
 minecraft:zombie_villager_spawn_egg	minecraft	commun	non vendu		
 minecraft:zombified_piglin_spawn_egg	minecraft	commun	non vendu		
 mrpg_lib:aqua_stone	mrpg_lib	commun	non vendu		
-mrpg_lib:ascetic_upgrade_crystal	mrpg_lib	commun	non vendu		
-mrpg_lib:general_upgrade_crystal	mrpg_lib	commun	non vendu		
+mrpg_lib:ascetic_upgrade_crystal	mrpg_lib	commun	non vendu (rareté du jeu : epique)		douteux
+mrpg_lib:general_upgrade_crystal	mrpg_lib	commun	non vendu (rareté du jeu : epique)		douteux
 mrpg_lib:hardened_leather	mrpg_lib	commun	non vendu		
 mrpg_lib:nature_stone	mrpg_lib	commun	non vendu		
 mrpg_lib:polar_bear_fur	mrpg_lib	commun	non vendu		
-mrpg_lib:ravager_upgrade_crystal	mrpg_lib	commun	non vendu		
+mrpg_lib:ravager_upgrade_crystal	mrpg_lib	commun	non vendu (rareté du jeu : epique)		douteux
 mrpg_lib:storm_stone	mrpg_lib	commun	non vendu		
 mrpg_lib:terra_stone	mrpg_lib	commun	non vendu		
-mrpg_lib:virtuoso_upgrade_crystal	mrpg_lib	commun	non vendu		
-mrpg_lib:warden_upgrade_crystal	mrpg_lib	commun	non vendu		
+mrpg_lib:virtuoso_upgrade_crystal	mrpg_lib	commun	non vendu (rareté du jeu : epique)		douteux
+mrpg_lib:warden_upgrade_crystal	mrpg_lib	commun	non vendu (rareté du jeu : epique)		douteux
 mrpg_lib:wolf_fur	mrpg_lib	commun	non vendu		
 paladins:acolyte_wand	paladins	commun	prix 90 < 400	90	
 paladins:aeternium_claymore	paladins	legendaire	mot-clé aeternium (équipement)		
@@ -3042,19 +3042,19 @@ paladins:ruby_mace	paladins	rare	mot-clé ruby (équipement)	1700
 paladins:stone_claymore	paladins	commun	prix 80 < 400	80	
 paladins:stone_great_hammer	paladins	commun	non vendu		
 paladins:wooden_great_hammer	paladins	commun	non vendu		
-relics_rpgs:greater_healing_taken	relics_rpgs	commun	non vendu		
-relics_rpgs:greater_perk_defense_block	relics_rpgs	commun	non vendu		
-relics_rpgs:greater_perk_evasion_attack	relics_rpgs	commun	non vendu		
-relics_rpgs:greater_perk_heal_cleanse	relics_rpgs	commun	non vendu		
-relics_rpgs:greater_perk_heal_danger	relics_rpgs	commun	non vendu		
-relics_rpgs:greater_perk_melee_stun	relics_rpgs	commun	non vendu		
-relics_rpgs:greater_perk_ranged_levitate	relics_rpgs	commun	non vendu		
-relics_rpgs:greater_perk_roll_damage	relics_rpgs	commun	non vendu		
-relics_rpgs:greater_perk_shield_reset	relics_rpgs	commun	non vendu		
-relics_rpgs:greater_perk_spell_stun	relics_rpgs	commun	non vendu		
-relics_rpgs:greater_proc_defense_danger	relics_rpgs	commun	non vendu		
-relics_rpgs:greater_proc_physical_trance	relics_rpgs	commun	non vendu		
-relics_rpgs:greater_proc_spell_trance	relics_rpgs	commun	non vendu		
+relics_rpgs:greater_healing_taken	relics_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+relics_rpgs:greater_perk_defense_block	relics_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+relics_rpgs:greater_perk_evasion_attack	relics_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+relics_rpgs:greater_perk_heal_cleanse	relics_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+relics_rpgs:greater_perk_heal_danger	relics_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+relics_rpgs:greater_perk_melee_stun	relics_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+relics_rpgs:greater_perk_ranged_levitate	relics_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+relics_rpgs:greater_perk_roll_damage	relics_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+relics_rpgs:greater_perk_shield_reset	relics_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+relics_rpgs:greater_perk_spell_stun	relics_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+relics_rpgs:greater_proc_defense_danger	relics_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+relics_rpgs:greater_proc_physical_trance	relics_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
+relics_rpgs:greater_proc_spell_trance	relics_rpgs	commun	non vendu (rareté du jeu : rare)		douteux
 relics_rpgs:jewel_figurine_citrine	relics_rpgs	commun	non vendu		
 relics_rpgs:jewel_figurine_jade	relics_rpgs	commun	non vendu		
 relics_rpgs:jewel_figurine_ruby	relics_rpgs	rare	mot-clé ruby (équipement)		
@@ -3076,20 +3076,20 @@ relics_rpgs:lesser_use_ranged	relics_rpgs	commun	non vendu
 relics_rpgs:lesser_use_spell_haste	relics_rpgs	commun	non vendu		
 relics_rpgs:lesser_use_spell_power	relics_rpgs	commun	non vendu		
 relics_rpgs:medium_proc_arcane_power	relics_rpgs	rare	mot-clé arcane (douteux)		douteux
-relics_rpgs:medium_proc_attack_damage	relics_rpgs	commun	non vendu		
-relics_rpgs:medium_proc_attack_speed	relics_rpgs	commun	non vendu		
-relics_rpgs:medium_proc_defense	relics_rpgs	commun	non vendu		
-relics_rpgs:medium_proc_evasion	relics_rpgs	commun	non vendu		
-relics_rpgs:medium_proc_fire_power	relics_rpgs	commun	non vendu		
+relics_rpgs:medium_proc_attack_damage	relics_rpgs	commun	non vendu (rareté du jeu : peu_commun)		douteux
+relics_rpgs:medium_proc_attack_speed	relics_rpgs	commun	non vendu (rareté du jeu : peu_commun)		douteux
+relics_rpgs:medium_proc_defense	relics_rpgs	commun	non vendu (rareté du jeu : peu_commun)		douteux
+relics_rpgs:medium_proc_evasion	relics_rpgs	commun	non vendu (rareté du jeu : peu_commun)		douteux
+relics_rpgs:medium_proc_fire_power	relics_rpgs	commun	non vendu (rareté du jeu : peu_commun)		douteux
 relics_rpgs:medium_proc_frost_power	relics_rpgs	rare	mot-clé frost (douteux)		douteux
-relics_rpgs:medium_proc_healing_power	relics_rpgs	commun	non vendu		
-relics_rpgs:medium_proc_ranged_damage	relics_rpgs	commun	non vendu		
-relics_rpgs:medium_proc_spell_haste	relics_rpgs	commun	non vendu		
-relics_rpgs:medium_proc_spell_power	relics_rpgs	commun	non vendu		
-relics_rpgs:superior_use_area_attack_damage	relics_rpgs	commun	non vendu		
-relics_rpgs:superior_use_area_defense_health	relics_rpgs	commun	non vendu		
-relics_rpgs:superior_use_zone_healing_taken	relics_rpgs	commun	non vendu		
-relics_rpgs:superior_use_zone_spell_power	relics_rpgs	commun	non vendu		
+relics_rpgs:medium_proc_healing_power	relics_rpgs	commun	non vendu (rareté du jeu : peu_commun)		douteux
+relics_rpgs:medium_proc_ranged_damage	relics_rpgs	commun	non vendu (rareté du jeu : peu_commun)		douteux
+relics_rpgs:medium_proc_spell_haste	relics_rpgs	commun	non vendu (rareté du jeu : peu_commun)		douteux
+relics_rpgs:medium_proc_spell_power	relics_rpgs	commun	non vendu (rareté du jeu : peu_commun)		douteux
+relics_rpgs:superior_use_area_attack_damage	relics_rpgs	commun	non vendu (rareté du jeu : epique)		douteux
+relics_rpgs:superior_use_area_defense_health	relics_rpgs	commun	non vendu (rareté du jeu : epique)		douteux
+relics_rpgs:superior_use_zone_healing_taken	relics_rpgs	commun	non vendu (rareté du jeu : epique)		douteux
+relics_rpgs:superior_use_zone_spell_power	relics_rpgs	commun	non vendu (rareté du jeu : epique)		douteux
 rogues:aeternium_dagger	rogues	legendaire	mot-clé aeternium (équipement)		
 rogues:aeternium_double_axe	rogues	legendaire	mot-clé aeternium (équipement)		
 rogues:aeternium_glaive	rogues	legendaire	mot-clé aeternium (équipement)		
@@ -3264,8 +3264,8 @@ structurize:blocksubstitution	structurize	commun	non vendu
 structurize:blocktagsubstitution	structurize	commun	non vendu		
 structurize:caliper	structurize	commun	non vendu		
 structurize:sceptergold	structurize	commun	non vendu		
-structurize:sceptersteel	structurize	commun	non vendu		
-structurize:sceptertag	structurize	commun	non vendu		
+structurize:sceptersteel	structurize	commun	non vendu (rareté du jeu : peu_commun)		douteux
+structurize:sceptertag	structurize	commun	non vendu (rareté du jeu : peu_commun)		douteux
 structurize:shapetool	structurize	commun	non vendu		
 wizards:aether_wizard_staff	wizards	legendaire	mot-clé aether (équipement)		
 wizards:arcane_robe_chest	wizards	rare	mot-clé arcane (équipement)	1180	

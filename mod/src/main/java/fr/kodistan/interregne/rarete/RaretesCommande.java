@@ -11,11 +11,13 @@ import fr.kodistan.interregne.cite.shop.ShopCatalogs;
 import fr.kodistan.interregne.cite.shop.Vendors;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.Rarity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -79,7 +81,7 @@ public final class RaretesCommande {
                 final ResourceLocation id = BuiltInRegistries.ITEM.getKey(item);
                 final Double p = prix.get(item);
                 lignes.add(new Ligne(id.toString(), id.getNamespace(),
-                        RareteRegles.classer(id.toString(), Raretes.estEquipement(item), p, corrections), p));
+                        RareteRegles.classer(id.toString(), Raretes.estEquipement(item), p, rareteDuJeu(item), corrections), p));
             }
             lignes.sort((a, b) -> a.id.compareTo(b.id));
 
@@ -98,6 +100,15 @@ public final class RaretesCommande {
             source.sendFailure(Component.literal("Génération des raretés échouée : " + e.getMessage()));
             return 0;
         }
+    }
+
+    /** Rareté que le jeu ou son mod donne à l'objet (composant RARITY par défaut), traduite ; null si commune. */
+    private static @Nullable Rarete rareteDuJeu(Item item) {
+        final Rarity r = item.components().getOrDefault(DataComponents.RARITY, Rarity.COMMON);
+        if (r == Rarity.COMMON) return null;
+        if (r == Rarity.UNCOMMON) return Rarete.PEU_COMMUN;
+        if (r == Rarity.RARE) return Rarete.RARE;
+        return Rarete.EPIQUE; // EPIC, et toute valeur ajoutée par un mod : au-dessus de rare
     }
 
     /** Dossier mod/ du dépôt : le premier parent du dossier de jeu (mod/run/client) qui contient les corrections. */
@@ -200,7 +211,8 @@ public final class RaretesCommande {
         sb.append("\nMods du pack non chargés dans le client de dev (correspondance par nom, à vérifier) : ")
                 .append(absents.isEmpty() ? "aucun" : String.join(", ", absents)).append('\n');
         final List<Ligne> douteux = lignes.stream().filter(l -> l.resultat.douteux()).toList();
-        sb.append("\nDouteux (mot-clé appliqué à un objet qui n'est ni un équipement ni le matériau) : ").append(douteux.size()).append('\n');
+        sb.append("\nDouteux, à trancher avec Duncan (mot-clé appliqué à un objet qui n'est ni un équipement ni le matériau, "
+                + "ou objet classé sous la rareté que lui donne le jeu) : ").append(douteux.size()).append('\n');
         for (final Ligne l : douteux) sb.append("  ").append(l.id).append('\t').append(l.resultat.rarete().id()).append('\t').append(l.resultat.regle()).append('\n');
         final List<Ligne> aClasser = lignes.stream().filter(l -> l.resultat.aClasser()).toList();
         sb.append("\nÀ classer avec Duncan (objets propres au projet, sans correction) : ").append(aClasser.size()).append('\n');
