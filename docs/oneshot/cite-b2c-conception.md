@@ -282,7 +282,7 @@ La fonction renvoie `(Rarete, String regle)`, pour que la table dise pourquoi ch
 
 Le cadre fait au plus 560×300 (`ParchmentScreen` : `w = min(width − 16, 560)`, `h = min(height − 16, 300)`). La configuration de Duncan, la plus serrée, est 1553×1011 à l'échelle 4, soit 388×252 px d'interface, donc un **cadre de 372×236** (révision, critique n° 15 : la version précédente disait 252 de haut, c'était l'écran et non le cadre).
 
-*(Révision, critique n° 15.)* **Les seuils se mesurent sur `w`, la largeur du cadre** (pas sur `innerWidth() = w − 24`). À l'échelle 4 de Duncan, `w = 372` : c'est le mode **moyen**, avec fiche (centre ≈ 372 − 24 − 26 − 104 = 218 px, soit 9 cases de 22). L'étroit ne sert qu'aux écrans plus petits (854×480@2 : `w = 411`, moyen aussi ; l'étroit se voit à 854×480@3, `w = 268`, ajouté aux tailles de preuve).
+*(Révision, critique n° 15.)* **Les seuils se mesurent sur `w`, la largeur du cadre** (pas sur `innerWidth() = w − 24`). À l'échelle 4 de Duncan, `w = 372` : c'est le mode **moyen**, avec fiche (centre ≈ 372 − 24 − 26 − 104 = 218 px, soit 9 cases de 22). L'étroit ne sert qu'aux écrans plus petits (854×480@2 : `w = 411`, moyen aussi). *(Correction après T6 : 854×480@3 est impossible, Minecraft plafonne l'échelle GUI à 2 sur cet écran car 854/3 < 320 ; UiShot retombait sur @2, donc sur le mode moyen.)* **L'étroit se voit à 1024×768@3** : 341×256 px d'interface, `w = 325`, ajouté aux tailles de preuve.
 
 | Région (selon `w`) | Large (≥ 470 px) | Moyen (360-469) | Étroit (< 360) |
 |---|---|---|---|
@@ -351,7 +351,7 @@ Le cadre fait au plus 560×300 (`ParchmentScreen` : `w = min(width − 16, 560)`
 
 ### 8.5 Preuves (critère 1)
 
-- Les cibles UiShot existantes sont mises à jour, et chacune passe aux tailles `1553x1011@4,1553x1011@3,1553x1011@2` (critère : 2, 3 et 4), plus `854x480@3` pour l'étroit (`w = 268`, §8.1). La liste complète :
+- Les cibles UiShot existantes sont mises à jour, et chacune passe aux tailles `1553x1011@4,1553x1011@3,1553x1011@2` (critère : 2, 3 et 4), plus `1024x768@3` pour l'étroit (`w = 325`, §8.1 ; `854x480@3` retombe sur @2, donc sur le mode moyen). Dans `done.txt`, aucune ligne de l'étroit ne doit porter « (asked …) » : ce serait une échelle refusée. La liste complète :
   - `boutique:armurier`, `boutique:mage`, `boutique:enchanteur` (liste de livres), `boutique:apothicaire` (potions), `boutique:marchand_bazar` (sacs à dos 3D), `boutique:forgeron` (services en cartes), `boutique:aubergiste` (nuitée), `boutique:palefrenier` (chevaux en liste), `boutique:croupier`, `boutique:maitre_archer` ;
   - chaque vendeur avec ses variantes `-riche` et `-revente`, plus une variante `-fiche` (article sélectionné, `DevOverrides`) et `-rachat` (bande de rachat remplie) ;
   - `services` (révision, critique n° 21 : c'est le nom réel de la cible ; elle produit déjà `services-hdv-achat`, `services-hdv-vente` et leurs variantes `-riche`, auxquelles on ajoute `-fiche` et `-rachat`) ;
@@ -475,7 +475,7 @@ Le cadre fait au plus 560×300 (`ParchmentScreen` : `w = min(width − 16, 560)`
 | **T5 Client raretés et générateur** | `client/rarete/{RareteTooltip,RareteDecorator}.java`, `rarete/RaretesCommande.java`, `data/interregne/data_maps/item/rarete.json` (version d'attente à 3 entrées), `RareteDataMapTest`, `RareteTableTest` | T1 |
 | **T6 Écrans à catalogue** | `client/ui/{CatalogScreen,CatalogEntry,ItemSheet,PriceButton}.java`, `client/cite/{ShopScreen,ServiceScreen}.java`, `client/dev/{UiScenarios,DevOverrides}.java` (toutes les cibles nouvelles, dont `inventaire`, `conteneur`, `casino`), `mod/docs/maquette-boutiques.html` | T1, T4, T5 (`RareteTooltip.ligne`) |
 | **T7 Banque, marché, tir** | `client/blocks/{BankScreen,MarketScreen,CounterScreen}.java`, `client/cite/{ArcheryScreen,GameScreen}.java` ; reprend `client/dev/UiScenarios.java` après T6 (cible `tir-occupe`) | T6 |
-| **T8 Génération et vérification lourde** | `rarete.json` (régénéré), `mod/docs/raretes/{table.tsv,resume.txt}`, planches dans `mod/docs/oneshot/cite-b2c/`, `mod/docs/outils-de-test.md` ; `syncEnv` si `mods.txt` a changé, build, commande de raretés dans le client, JUnit, GameTests, session UiShot complète (2, 3, 4 et 854×480@3), casino, jeton en main, au sol et dans l'inventaire, `checkEnv` | T0 à T7 |
+| **T8 Génération et vérification lourde** | `rarete.json` (régénéré), `mod/docs/raretes/{table.tsv,resume.txt}`, planches dans `mod/docs/oneshot/cite-b2c/`, `mod/docs/outils-de-test.md` ; `syncEnv` si `mods.txt` a changé, build, commande de raretés dans le client, JUnit, GameTests, session UiShot complète (2, 3, 4 et 1024×768@3 pour l'étroit), casino, jeton en main, au sol et dans l'inventaire, `checkEnv` | T0 à T7 |
 | **T9 Rapport** | rapport de B2c et récapitulatif B2a, B2b, B2c (critère 9), posté dans le chat (mémoire `feedback-no-md-to-read`) | T8 |
 
 Vagues qui en découlent : T0, T1 et T4 tout de suite ; T3 après T0 ; T2 après T0 et T1 ; T5 après T1 ; T6 après T1, T4 et T5 ; T7 après T6 ; puis T8, puis T9. T2, T3, T4 et T5 peuvent tourner ensemble : leurs fichiers sont disjoints. Les tâches lourdes passent une à une par le verrou.
@@ -484,7 +484,7 @@ Vagues qui en découlent : T0, T1 et T4 tout de suite ; T3 après T0 ; T2 après
 
 | # | Critère | Preuve | Où on la lit |
 |---|---|---|---|
-| 1 | Les 5 écrans d'après la maquette | Les cibles UiShot du §8.5 aux échelles 2, 3 et 4 (et 854×480@3 pour l'étroit), avec `Layout problems: 0`. Les planches regardées par l'agent. Les GameTests du §7 pour la quantité, le rachat et « Tout vendre ». | `run/client/uishot/done.txt`, planches dans `mod/docs/oneshot/cite-b2c/`, `gametest.log` |
+| 1 | Les 5 écrans d'après la maquette | Les cibles UiShot du §8.5 aux échelles 2, 3 et 4 (et 1024×768@3 pour l'étroit), avec `Layout problems: 0`. Les planches regardées par l'agent. Les GameTests du §7 pour la quantité, le rachat et « Tout vendre ». | `run/client/uishot/done.txt`, planches dans `mod/docs/oneshot/cite-b2c/`, `gametest.log` |
 | 2 | Traductions | `TraductionsBoutiquesTest` au vert, avec 0 objet sans clé `fr_fr` | sortie de `./gradlew test` |
 | 3 | Jetons | Le GameTest « 10 Couronnes → 10 jetons → 10 Couronnes », le JUnit de config Kirri, le refus de l'HdV, les captures `casino` et machine à sous, le jeton vu en main, au sol et dans l'inventaire (capture) | `gametest.log`, captures |
 | 4 | Aucun légendaire | `BoutiquesSansLegendaireTest`, et un comptage de 0 sur `grep -c "aether\|aeternium" cite_shops/*.json` | sortie du test |
