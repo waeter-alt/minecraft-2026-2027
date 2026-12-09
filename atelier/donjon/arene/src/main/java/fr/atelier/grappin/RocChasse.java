@@ -86,6 +86,11 @@ public class RocChasse extends Goal {
         return true;
     }
 
+    /** Perche pour reprendre son souffle, et non pour attendre qu'une cible revienne (apres une trombe, par exemple). */
+    boolean enSouffle() {
+        return phase == Phase.SOUFFLE;
+    }
+
     /** Entre deux attaques : son choix de cible peut alors passer a un joueur nettement plus proche. */
     boolean libre() {
         return phase == Phase.TOURNER;

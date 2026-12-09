@@ -393,7 +393,7 @@ public final class RocGameTests {
                 return;
             }
             epingler(joueur, pieds);
-            if (roc.etat() == Roc.PERCHE) {
+            if (roc.etat() == Roc.PERCHE && roc.chasse().enSouffle()) {      // pas l'attente au mat le plus proche pendant une trombe
                 fini[0] = true;
                 double[] p = RocLogique.perchoir(d.mats[loin], pieds.x, pieds.z);
                 double ecart = roc.position().distanceTo(new Vec3(p[0], p[1], p[2]));

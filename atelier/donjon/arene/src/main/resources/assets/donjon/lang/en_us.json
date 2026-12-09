@@ -51,7 +51,7 @@
   "item.donjon.roc_spawn_egg": "Roc of the Winds Spawn Egg",
   "death.attack.donjon.roc": "%1$s was carried off by the Roc of the Winds",
   "death.attack.donjon.roc.player": "%1$s was carried off by the Roc of the Winds",
-  "entity.donjon.roc.trombe": "Open your paraglider! (Space)",
+  "entity.donjon.roc.trombe": "Open your paraglider! (Space, in hand or on your back)",
   "death.attack.donjon.trombe": "%1$s fell from the Roc's whirlwind",
   "death.attack.donjon.trombe.player": "%1$s fell from the Roc's whirlwind",
   "entity.donjon.rodeur": "Root Prowler",
