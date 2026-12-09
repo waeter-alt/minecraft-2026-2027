@@ -1,0 +1,42 @@
+{
+  "item.elemental_wizards_rpg.hurricane_robe_head": "Chapeau de l'Ouragan",
+  "item.elemental_wizards_rpg.hurricane_robe_chest": "Haut de Robe de l'Ouragan",
+  "item.elemental_wizards_rpg.hurricane_robe_legs": "Bas de Robe de l'Ouragan",
+  "item.elemental_wizards_rpg.hurricane_robe_feet": "Bottes de l'Ouragan",
+
+  "item.elemental_wizards_rpg.mountain_robe_head": "Chapeau de la Montagne",
+  "item.elemental_wizards_rpg.mountain_robe_chest": "Haut de Robe de la Montagne",
+  "item.elemental_wizards_rpg.mountain_robe_legs": "Bas de Robe de la Montagne",
+  "item.elemental_wizards_rpg.mountain_robe_feet": "Bottes de la Montagne",
+
+  "item.elemental_wizards_rpg.ocean_robe_head": "Chapeau de l'Océan",
+  "item.elemental_wizards_rpg.ocean_robe_chest": "Haut de Robe de l'Océan",
+  "item.elemental_wizards_rpg.ocean_robe_legs": "Bas de Robe de l'Océan",
+  "item.elemental_wizards_rpg.ocean_robe_feet": "Bottes de l'Océan",
+
+  "item.elemental_wizards_rpg.netherite_dripstone_head": "Chapeau Terra en Netherite",
+  "item.elemental_wizards_rpg.netherite_dripstone_chest": "Haut de Robe Terra en Netherite",
+  "item.elemental_wizards_rpg.netherite_dripstone_legs": "Bas de Robe Terra en Netherite",
+  "item.elemental_wizards_rpg.netherite_dripstone_feet": "Bottes Terra en Netherite",
+
+  "item.elemental_wizards_rpg.netherite_kelp_head": "Chapeau Aqua en Netherite",
+  "item.elemental_wizards_rpg.netherite_kelp_chest": "Haut de Robe Aqua en Netherite",
+  "item.elemental_wizards_rpg.netherite_kelp_legs": "Bas de Robe Aqua en Netherite",
+  "item.elemental_wizards_rpg.netherite_kelp_feet": "Bottes Aqua en Netherite",
+
+  "item.elemental_wizards_rpg.netherite_wind_head": "Chapeau de Vent en Netherite",
+  "item.elemental_wizards_rpg.netherite_wind_chest": "Haut de Robe de Vent en Netherite",
+  "item.elemental_wizards_rpg.netherite_wind_legs": "Bas de Robe de Vent en Netherite",
+  "item.elemental_wizards_rpg.netherite_wind_feet": "Bottes de Vent en Netherite",
+
+  "item.elemental_wizards_rpg.wand_feather": "Baguette de Plume",
+  "item.elemental_wizards_rpg.wand_wind": "Baguette de Vent",
+  "item.elemental_wizards_rpg.wand_netherite_wind": "Baguette de Vent en Netherite",
+  "item.elemental_wizards_rpg.staff_wind": "Bâton de Vent",
+  "item.elemental_wizards_rpg.staff_netherite_wind": "Bâton de Vent en Netherite",
+  "item.elemental_wizards_rpg.staff_aeternium_wind": "Bâton de Vent en Aeternium",
+  "item.elemental_wizards_rpg.staff_elemental": "Bâton Élémentaire",
+  "item.elemental_wizards_rpg.staff_crystal_aqua": "Bâton Aqua en Cristal",
+  "item.elemental_wizards_rpg.staff_ruby_terra": "Bâton Terra en Rubis",
+  "item.elemental_wizards_rpg.staff_aether": "Bâton d'Élémentaliste Valkyrien"
+}
