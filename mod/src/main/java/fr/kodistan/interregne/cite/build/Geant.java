@@ -43,6 +43,9 @@ import java.util.Set;
  * cells from {@code geants_cellules.json}, which kb.js writes at export. A piece missing from that second file is not
  * modelled yet: {@link #put} fills its box (minus its declared hollows) with concrete of its stand-in colour.
  * <p>
+ * A tile whose anchor cell is empty (an arc, a ring, a star) still needs its tile block there to be drawn: that block
+ * then has no collision ({@link #boite}), so the hollow stays open and the piece's solid volume is {@link #volume}.
+ * <p>
  * Model frame: the piece looks north (front at z = 0, back at z = p - 1), x east, y up. Turned like a blockstate
  * {@code "y": 90 * q}, q quarter turns clockwise seen from above, north → east → south → west.
  */
@@ -143,6 +146,8 @@ public final class Geant
 
     private static Map<String, Piece> pieces;
     private static Map<String, Set<BlockPos>> exportees;
+    private static Map<String, Map<Integer, int[]>> formes;
+    private static final int[] CUBE = {0, 0, 0, 16, 16, 16};
 
     private Geant()
     {
@@ -173,8 +178,8 @@ public final class Geant
     }
 
     /**
-     * Model cells the piece fills: the cells given by kb.js (or its box minus its hollows), plus the anchor of every
-     * tile that has at least one of them, since the tile block sits there.
+     * Model cells holding a block of the piece: the cells given by kb.js (or its box minus its hollows), plus the anchor
+     * of every tile that has at least one of them, since the tile block sits there even when its anchor is empty.
      */
     public static Set<BlockPos> modelCells(final Piece piece)
     {
@@ -182,6 +187,38 @@ public final class Geant
         final Set<BlockPos> cells = new LinkedHashSet<>(occupied);
         cells.addAll(anchors(piece, occupied).keySet());
         return cells;
+    }
+
+    /**
+     * Model cells the piece really fills, its solid volume: an empty anchor holds a tile block without collision.
+     */
+    public static Set<BlockPos> volume(final Piece piece)
+    {
+        return occupied(piece);
+    }
+
+    /**
+     * Collision box of tile {@code part}, in pixels of its anchor cell, model frame (facing north): the box kb.js gave
+     * for it, else the full cell when the anchor is occupied; null when the anchor is empty.
+     */
+    public static int[] boite(final Piece piece, final int part)
+    {
+        final int[] given;
+        synchronized (Geant.class)
+        {
+            loadCells();
+            given = formes.getOrDefault(piece.id(), Map.of()).get(part);
+        }
+        return boite(piece, part, occupied(piece), given);
+    }
+
+    public static int[] boite(final Piece piece, final int part, final Set<BlockPos> occupied, final int[] given)
+    {
+        if (given != null)
+        {
+            return given;
+        }
+        return occupied.contains(piece.ancre(part)) ? CUBE.clone() : null;
     }
 
     /**
@@ -236,7 +273,7 @@ public final class Geant
             return;
         }
         final BlockState stand = repli(piece);
-        for (final BlockPos m : pose.cellules())
+        for (final BlockPos m : occupied(piece))
         {
             final BlockPos w = pose.monde(m);
             c.set(w.getX(), w.getY(), w.getZ(), stand);
@@ -489,6 +526,7 @@ public final class Geant
             return;
         }
         final Map<String, Set<BlockPos>> map = new HashMap<>();
+        final Map<String, Map<Integer, int[]>> boites = new HashMap<>();
         final JsonObject root = read(CELLULES);
         if (root != null && root.has("pieces"))
         {
@@ -501,8 +539,19 @@ public final class Geant
                     cells.add(new BlockPos(v[0], v[1], v[2]));
                 }
                 map.put(e.getKey(), Collections.unmodifiableSet(cells));
+                final JsonObject o = e.getValue().getAsJsonObject();
+                if (o.has("formes"))
+                {
+                    final Map<Integer, int[]> parts = new HashMap<>();
+                    for (final var f : o.getAsJsonObject("formes").entrySet())
+                    {
+                        parts.put(Integer.parseInt(f.getKey()), ints(f.getValue().getAsJsonArray()));
+                    }
+                    boites.put(e.getKey(), parts);
+                }
             }
         }
+        formes = boites;
         exportees = map;
     }
 

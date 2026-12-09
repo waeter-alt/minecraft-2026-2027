@@ -6,7 +6,9 @@
     "tuile : côté des tuiles (1, 2 ou 3). Tuile (tx, ty, tz), part = tx + nx * (ty + ny * tz), nx = ceil(l / tuile)... ; au plus 64 tuiles.",
     "Ancre d'une tuile : son coin min + (tuile - 1) / 2 sur chaque axe, ramené dans la pièce ; le modèle de la tuile est dessiné autour de cette cellule.",
     "creux : boîtes [x0, y0, z0, x1, y1, z1] (bornes comprises) jamais occupées, tant que geants_cellules.json ne donne pas les cellules de la pièce.",
-    "repli : couleur du béton posé tant que la pièce n'est pas exportée (absente de geants_cellules.json). son : wood, metal, wool, glass ou stone."
+    "repli : couleur du béton posé tant que la pièce n'est pas exportée (absente de geants_cellules.json). son : wood, metal, wool, glass ou stone.",
+    "Vantaux (grandes portes, conception §7.1) : le creux est le guichet posé par Brush.door, 2 × 2 (deux battants) au centre et en bas de la baie ; baie de 3, un seul battant. Baie impaire de 5 : les deux battants sont en x = 1..2, décalés d'un demi-bloc vers x − (pas de centrage possible).",
+    "Forme de collision d'une tuile : celle de sa cellule d'ancrage. geants_cellules.json peut la donner par part (\"formes\": {\"<part>\": [x0, y0, z0, x1, y1, z1]} en pixels 0..16, repère du modèle, boîte des cubes de la tuile ramenée à la cellule) ; à défaut, cube plein si l'ancre est occupée, aucune collision sinon."
   ],
   "pieces": [
     {
@@ -377,7 +379,7 @@
       "son": "metal",
       "creux": [
         [
-          2,
+          1,
           0,
           0,
           2,
@@ -404,7 +406,7 @@
       "son": "wood",
       "creux": [
         [
-          2,
+          1,
           0,
           0,
           2,

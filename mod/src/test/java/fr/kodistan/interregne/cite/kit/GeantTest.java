@@ -9,6 +9,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.phys.AABB;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -20,6 +21,7 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -150,6 +152,68 @@ class GeantTest
                 }
                 assertEquals(BlockPos.ZERO, Geant.offset(p, new BlockPos(p.accroche()[0], p.accroche()[1], p.accroche()[2]), out), "the anchor lands on the point");
             }
+        }
+    }
+
+    @Test
+    void anEmptyAnchorHoldsATileWithoutCollision()
+    {
+        // a 3 x 3 x 1 ring: one tile of 3 anchored at its middle, which kb.js leaves empty
+        final Geant.Piece ring = new Geant.Piece("anneau", "Anneau", new int[] {3, 3, 1}, new int[] {1, 0, 0}, 3, "white", "stone", List.of());
+        final Set<BlockPos> border = new HashSet<>();
+        for (int x = 0; x < 3; x++)
+        {
+            for (int y = 0; y < 3; y++)
+            {
+                if (x != 1 || y != 1)
+                {
+                    border.add(new BlockPos(x, y, 0));
+                }
+            }
+        }
+        assertEquals(new BlockPos(1, 1, 0), ring.ancre(0));
+        assertNull(Geant.boite(ring, 0, border, null), "empty anchor: no invisible solid cube in the hole");
+        border.add(new BlockPos(1, 1, 0));
+        assertTrue(java.util.Arrays.equals(new int[] {0, 0, 0, 16, 16, 16}, Geant.boite(ring, 0, border, null)), "occupied anchor: the full cell");
+        final int[] given = {2, 0, 0, 14, 8, 4};
+        assertTrue(Geant.boite(ring, 0, border, given) == given, "the box kb.js gives wins");
+        for (final Geant.Piece p : Geant.pieces())
+        {
+            for (final int part : Geant.anchors(p).values())
+            {
+                final boolean filled = Geant.volume(p).contains(p.ancre(part));
+                assertEquals(filled, Geant.boite(p, part) != null, p.id() + " part " + part + ": collision only where the anchor is filled");
+            }
+        }
+    }
+
+    @Test
+    void tileShapeTurnsWithTheBlockstate()
+    {
+        final int[] front = {0, 0, 0, 4, 16, 2};
+        assertTrue(GeantBlock.forme(null, Direction.EAST).isEmpty());
+        assertEquals(new AABB(0, 0, 0, 4 / 16.0, 1, 2 / 16.0), GeantBlock.forme(front, Direction.NORTH).bounds());
+        assertEquals(new AABB(14 / 16.0, 0, 0, 1, 1, 4 / 16.0), GeantBlock.forme(front, Direction.EAST).bounds(), "front toward the east");
+        assertEquals(new AABB(12 / 16.0, 0, 14 / 16.0, 1, 1, 1), GeantBlock.forme(front, Direction.SOUTH).bounds());
+        assertEquals(new AABB(0, 0, 12 / 16.0, 2 / 16.0, 1, 1), GeantBlock.forme(front, Direction.WEST).bounds());
+    }
+
+    @Test
+    void doorLeavesLeaveRoomForTheWicket()
+    {
+        // conception §7.1: a wicket of two leaves (2 x 2) at the bottom of the bay, a single leaf for a bay of 3
+        for (final Geant.Piece p : Geant.pieces())
+        {
+            if (!p.id().startsWith("vantail"))
+            {
+                continue;
+            }
+            final int wide = p.l() == 3 ? 1 : 2;
+            final int[] b = p.creux().get(0);
+            assertEquals(wide, b[3] - b[0] + 1, p.id() + " wicket width");
+            assertEquals(2, b[4] - b[1] + 1, p.id() + " wicket height");
+            assertEquals(0, b[1], p.id() + " wicket at the bottom");
+            assertTrue(Math.abs((b[0] + b[3]) - (p.l() - 1)) <= 1, p.id() + " wicket in the middle of the bay");
         }
     }
 
