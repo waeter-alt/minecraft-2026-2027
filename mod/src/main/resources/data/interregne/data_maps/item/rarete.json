@@ -1,5 +1,446 @@
 {
   "values": {
+    "archers:aeternium_spear": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "archers:aeternium_spear"
+        }
+      ],
+      "value": "legendaire"
+    },
+    "archers:aether_heavy_crossbow": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "archers:aether_heavy_crossbow"
+        }
+      ],
+      "value": "legendaire"
+    },
+    "archers:aether_longbow": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "archers:aether_longbow"
+        }
+      ],
+      "value": "legendaire"
+    },
+    "archers:aether_rapid_crossbow": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "archers:aether_rapid_crossbow"
+        }
+      ],
+      "value": "legendaire"
+    },
+    "archers:aether_spear": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "archers:aether_spear"
+        }
+      ],
+      "value": "legendaire"
+    },
+    "archers:archer_armor_chest": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "archers:archer_armor_chest"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "archers:archer_armor_feet": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "archers:archer_armor_feet"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "archers:archer_armor_head": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "archers:archer_armor_head"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "archers:archer_armor_legs": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "archers:archer_armor_legs"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "archers:archers_workbench": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "archers:archers_workbench"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "archers:auto_fire_hook": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "archers:auto_fire_hook"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "archers:crystal_longbow": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "archers:crystal_longbow"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "archers:crystal_shortbow": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "archers:crystal_shortbow"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "archers:diamond_spear": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "archers:diamond_spear"
+        }
+      ],
+      "value": "rare"
+    },
+    "archers:golden_spear": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "archers:golden_spear"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "archers:iron_spear": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "archers:iron_spear"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "archers:large_quiver": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "archers:large_quiver"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "archers:netherite_heavy_crossbow": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "archers:netherite_heavy_crossbow"
+        }
+      ],
+      "value": "epique"
+    },
+    "archers:netherite_longbow": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "archers:netherite_longbow"
+        }
+      ],
+      "value": "epique"
+    },
+    "archers:netherite_ranger_armor_chest": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "archers:netherite_ranger_armor_chest"
+        }
+      ],
+      "value": "epique"
+    },
+    "archers:netherite_ranger_armor_feet": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "archers:netherite_ranger_armor_feet"
+        }
+      ],
+      "value": "epique"
+    },
+    "archers:netherite_ranger_armor_head": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "archers:netherite_ranger_armor_head"
+        }
+      ],
+      "value": "epique"
+    },
+    "archers:netherite_ranger_armor_legs": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "archers:netherite_ranger_armor_legs"
+        }
+      ],
+      "value": "epique"
+    },
+    "archers:netherite_rapid_crossbow": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "archers:netherite_rapid_crossbow"
+        }
+      ],
+      "value": "epique"
+    },
+    "archers:netherite_shortbow": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "archers:netherite_shortbow"
+        }
+      ],
+      "value": "epique"
+    },
+    "archers:netherite_spear": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "archers:netherite_spear"
+        }
+      ],
+      "value": "epique"
+    },
+    "archers:ranger_armor_chest": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "archers:ranger_armor_chest"
+        }
+      ],
+      "value": "rare"
+    },
+    "archers:ranger_armor_feet": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "archers:ranger_armor_feet"
+        }
+      ],
+      "value": "rare"
+    },
+    "archers:ranger_armor_head": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "archers:ranger_armor_head"
+        }
+      ],
+      "value": "rare"
+    },
+    "archers:ranger_armor_legs": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "archers:ranger_armor_legs"
+        }
+      ],
+      "value": "rare"
+    },
+    "archers:royal_longbow": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "archers:royal_longbow"
+        }
+      ],
+      "value": "rare"
+    },
+    "archers:ruby_heavy_crossbow": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "archers:ruby_heavy_crossbow"
+        }
+      ],
+      "value": "rare"
+    },
+    "archers:ruby_rapid_crossbow": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "archers:ruby_rapid_crossbow"
+        }
+      ],
+      "value": "rare"
+    },
+    "archers:ruby_spear": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "archers:ruby_spear"
+        }
+      ],
+      "value": "rare"
+    },
+    "create:crushed_raw_iron": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "create:crushed_raw_iron"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "create:golden_sheet": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "create:golden_sheet"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "create:industrial_iron_block": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "create:industrial_iron_block"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "create:industrial_iron_window": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "create:industrial_iron_window"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "create:industrial_iron_window_pane": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "create:industrial_iron_window_pane"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "create:iron_sheet": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "create:iron_sheet"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "create:netherite_backtank": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "create:netherite_backtank"
+        }
+      ],
+      "value": "epique"
+    },
+    "create:netherite_backtank_placeable": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "create:netherite_backtank_placeable"
+        }
+      ],
+      "value": "epique"
+    },
+    "create:netherite_diving_boots": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "create:netherite_diving_boots"
+        }
+      ],
+      "value": "epique"
+    },
+    "create:netherite_diving_helmet": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "create:netherite_diving_helmet"
+        }
+      ],
+      "value": "epique"
+    },
+    "create:ornate_iron_window": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "create:ornate_iron_window"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "create:ornate_iron_window_pane": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "create:ornate_iron_window_pane"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "create:weathered_iron_block": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "create:weathered_iron_block"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "create:weathered_iron_window": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "create:weathered_iron_window"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "create:weathered_iron_window_pane": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "create:weathered_iron_window_pane"
+        }
+      ],
+      "value": "peu_commun"
+    },
     "donjon:cape_lestee": {
       "neoforge:conditions": [
         {
@@ -26,6 +467,2427 @@
         }
       ],
       "value": "legendaire"
+    },
+    "elemental_wizards_rpg:hurricane_robe_chest": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "elemental_wizards_rpg:hurricane_robe_chest"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "elemental_wizards_rpg:hurricane_robe_feet": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "elemental_wizards_rpg:hurricane_robe_feet"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "elemental_wizards_rpg:hurricane_robe_head": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "elemental_wizards_rpg:hurricane_robe_head"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "elemental_wizards_rpg:hurricane_robe_legs": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "elemental_wizards_rpg:hurricane_robe_legs"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "elemental_wizards_rpg:mountain_robe_chest": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "elemental_wizards_rpg:mountain_robe_chest"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "elemental_wizards_rpg:mountain_robe_feet": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "elemental_wizards_rpg:mountain_robe_feet"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "elemental_wizards_rpg:mountain_robe_head": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "elemental_wizards_rpg:mountain_robe_head"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "elemental_wizards_rpg:mountain_robe_legs": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "elemental_wizards_rpg:mountain_robe_legs"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "elemental_wizards_rpg:netherite_dripstone_chest": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "elemental_wizards_rpg:netherite_dripstone_chest"
+        }
+      ],
+      "value": "epique"
+    },
+    "elemental_wizards_rpg:netherite_dripstone_feet": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "elemental_wizards_rpg:netherite_dripstone_feet"
+        }
+      ],
+      "value": "epique"
+    },
+    "elemental_wizards_rpg:netherite_dripstone_head": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "elemental_wizards_rpg:netherite_dripstone_head"
+        }
+      ],
+      "value": "epique"
+    },
+    "elemental_wizards_rpg:netherite_dripstone_legs": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "elemental_wizards_rpg:netherite_dripstone_legs"
+        }
+      ],
+      "value": "epique"
+    },
+    "elemental_wizards_rpg:netherite_kelp_chest": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "elemental_wizards_rpg:netherite_kelp_chest"
+        }
+      ],
+      "value": "epique"
+    },
+    "elemental_wizards_rpg:netherite_kelp_feet": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "elemental_wizards_rpg:netherite_kelp_feet"
+        }
+      ],
+      "value": "epique"
+    },
+    "elemental_wizards_rpg:netherite_kelp_head": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "elemental_wizards_rpg:netherite_kelp_head"
+        }
+      ],
+      "value": "epique"
+    },
+    "elemental_wizards_rpg:netherite_kelp_legs": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "elemental_wizards_rpg:netherite_kelp_legs"
+        }
+      ],
+      "value": "epique"
+    },
+    "elemental_wizards_rpg:netherite_wind_chest": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "elemental_wizards_rpg:netherite_wind_chest"
+        }
+      ],
+      "value": "epique"
+    },
+    "elemental_wizards_rpg:netherite_wind_feet": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "elemental_wizards_rpg:netherite_wind_feet"
+        }
+      ],
+      "value": "epique"
+    },
+    "elemental_wizards_rpg:netherite_wind_head": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "elemental_wizards_rpg:netherite_wind_head"
+        }
+      ],
+      "value": "epique"
+    },
+    "elemental_wizards_rpg:netherite_wind_legs": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "elemental_wizards_rpg:netherite_wind_legs"
+        }
+      ],
+      "value": "epique"
+    },
+    "elemental_wizards_rpg:ocean_robe_chest": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "elemental_wizards_rpg:ocean_robe_chest"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "elemental_wizards_rpg:ocean_robe_feet": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "elemental_wizards_rpg:ocean_robe_feet"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "elemental_wizards_rpg:ocean_robe_head": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "elemental_wizards_rpg:ocean_robe_head"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "elemental_wizards_rpg:ocean_robe_legs": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "elemental_wizards_rpg:ocean_robe_legs"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "elemental_wizards_rpg:staff_aeternium_wind": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "elemental_wizards_rpg:staff_aeternium_wind"
+        }
+      ],
+      "value": "legendaire"
+    },
+    "elemental_wizards_rpg:staff_aether": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "elemental_wizards_rpg:staff_aether"
+        }
+      ],
+      "value": "legendaire"
+    },
+    "elemental_wizards_rpg:staff_aqua": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "elemental_wizards_rpg:staff_aqua"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "elemental_wizards_rpg:staff_crystal_aqua": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "elemental_wizards_rpg:staff_crystal_aqua"
+        }
+      ],
+      "value": "rare"
+    },
+    "elemental_wizards_rpg:staff_elemental": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "elemental_wizards_rpg:staff_elemental"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "elemental_wizards_rpg:staff_netherite_aqua": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "elemental_wizards_rpg:staff_netherite_aqua"
+        }
+      ],
+      "value": "epique"
+    },
+    "elemental_wizards_rpg:staff_netherite_terra": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "elemental_wizards_rpg:staff_netherite_terra"
+        }
+      ],
+      "value": "epique"
+    },
+    "elemental_wizards_rpg:staff_netherite_wind": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "elemental_wizards_rpg:staff_netherite_wind"
+        }
+      ],
+      "value": "epique"
+    },
+    "elemental_wizards_rpg:staff_ruby_terra": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "elemental_wizards_rpg:staff_ruby_terra"
+        }
+      ],
+      "value": "rare"
+    },
+    "elemental_wizards_rpg:staff_terra": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "elemental_wizards_rpg:staff_terra"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "elemental_wizards_rpg:staff_wind": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "elemental_wizards_rpg:staff_wind"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "elemental_wizards_rpg:wand_aqua": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "elemental_wizards_rpg:wand_aqua"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "elemental_wizards_rpg:wand_netherite_aqua": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "elemental_wizards_rpg:wand_netherite_aqua"
+        }
+      ],
+      "value": "epique"
+    },
+    "elemental_wizards_rpg:wand_netherite_terra": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "elemental_wizards_rpg:wand_netherite_terra"
+        }
+      ],
+      "value": "epique"
+    },
+    "elemental_wizards_rpg:wand_netherite_wind": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "elemental_wizards_rpg:wand_netherite_wind"
+        }
+      ],
+      "value": "epique"
+    },
+    "elemental_wizards_rpg:wand_terra": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "elemental_wizards_rpg:wand_terra"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "elemental_wizards_rpg:wand_wind": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "elemental_wizards_rpg:wand_wind"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "jewelry:citrine_necklace": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "jewelry:citrine_necklace"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "jewelry:citrine_ring": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "jewelry:citrine_ring"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "jewelry:diamond_necklace": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "jewelry:diamond_necklace"
+        }
+      ],
+      "value": "rare"
+    },
+    "jewelry:diamond_ring": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "jewelry:diamond_ring"
+        }
+      ],
+      "value": "rare"
+    },
+    "jewelry:emerald_necklace": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "jewelry:emerald_necklace"
+        }
+      ],
+      "value": "rare"
+    },
+    "jewelry:gold_ring": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "jewelry:gold_ring"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "jewelry:iron_ring": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "jewelry:iron_ring"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "jewelry:jade_necklace": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "jewelry:jade_necklace"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "jewelry:jade_ring": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "jewelry:jade_ring"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "jewelry:jewelers_kit": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "jewelry:jewelers_kit"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "jewelry:netherite_citrine_necklace": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "jewelry:netherite_citrine_necklace"
+        }
+      ],
+      "value": "epique"
+    },
+    "jewelry:netherite_citrine_ring": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "jewelry:netherite_citrine_ring"
+        }
+      ],
+      "value": "epique"
+    },
+    "jewelry:netherite_jade_necklace": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "jewelry:netherite_jade_necklace"
+        }
+      ],
+      "value": "epique"
+    },
+    "jewelry:netherite_jade_ring": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "jewelry:netherite_jade_ring"
+        }
+      ],
+      "value": "epique"
+    },
+    "jewelry:netherite_ruby_necklace": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "jewelry:netherite_ruby_necklace"
+        }
+      ],
+      "value": "epique"
+    },
+    "jewelry:netherite_ruby_ring": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "jewelry:netherite_ruby_ring"
+        }
+      ],
+      "value": "epique"
+    },
+    "jewelry:netherite_sapphire_necklace": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "jewelry:netherite_sapphire_necklace"
+        }
+      ],
+      "value": "epique"
+    },
+    "jewelry:netherite_sapphire_ring": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "jewelry:netherite_sapphire_ring"
+        }
+      ],
+      "value": "epique"
+    },
+    "jewelry:netherite_tanzanite_necklace": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "jewelry:netherite_tanzanite_necklace"
+        }
+      ],
+      "value": "epique"
+    },
+    "jewelry:netherite_tanzanite_ring": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "jewelry:netherite_tanzanite_ring"
+        }
+      ],
+      "value": "epique"
+    },
+    "jewelry:netherite_topaz_necklace": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "jewelry:netherite_topaz_necklace"
+        }
+      ],
+      "value": "epique"
+    },
+    "jewelry:netherite_topaz_ring": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "jewelry:netherite_topaz_ring"
+        }
+      ],
+      "value": "epique"
+    },
+    "jewelry:ruby": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "jewelry:ruby"
+        }
+      ],
+      "value": "rare"
+    },
+    "jewelry:ruby_necklace": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "jewelry:ruby_necklace"
+        }
+      ],
+      "value": "rare"
+    },
+    "jewelry:ruby_ring": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "jewelry:ruby_ring"
+        }
+      ],
+      "value": "rare"
+    },
+    "jewelry:sapphire_necklace": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "jewelry:sapphire_necklace"
+        }
+      ],
+      "value": "rare"
+    },
+    "jewelry:sapphire_ring": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "jewelry:sapphire_ring"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "jewelry:tanzanite_necklace": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "jewelry:tanzanite_necklace"
+        }
+      ],
+      "value": "rare"
+    },
+    "jewelry:tanzanite_ring": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "jewelry:tanzanite_ring"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "jewelry:topaz_necklace": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "jewelry:topaz_necklace"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "jewelry:topaz_ring": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "jewelry:topaz_ring"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "jewelry:unique_arcane_necklace": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "jewelry:unique_arcane_necklace"
+        }
+      ],
+      "value": "rare"
+    },
+    "jewelry:unique_arcane_ring": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "jewelry:unique_arcane_ring"
+        }
+      ],
+      "value": "rare"
+    },
+    "jewelry:unique_frost_necklace": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "jewelry:unique_frost_necklace"
+        }
+      ],
+      "value": "rare"
+    },
+    "jewelry:unique_frost_ring": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "jewelry:unique_frost_ring"
+        }
+      ],
+      "value": "rare"
+    },
+    "kirriscasino:gold_chandelier": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "kirriscasino:gold_chandelier"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "kirriscasino:gold_mirror": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "kirriscasino:gold_mirror"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "kirriscasino:golden_lion_statue": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "kirriscasino:golden_lion_statue"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "kirriscasino:slot_machine_ruby": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "kirriscasino:slot_machine_ruby"
+        }
+      ],
+      "value": "rare"
+    },
+    "minecolonies:assistanthammer_diamond": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "minecolonies:assistanthammer_diamond"
+        }
+      ],
+      "value": "rare"
+    },
+    "minecolonies:assistanthammer_iron": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "minecolonies:assistanthammer_iron"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "minecolonies:gate_iron": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "minecolonies:gate_iron"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "minecolonies:golden_bread": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "minecolonies:golden_bread"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "minecolonies:iron_scimitar": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "minecolonies:iron_scimitar"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "minecolonies:sifter_mesh_diamond": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "minecolonies:sifter_mesh_diamond"
+        }
+      ],
+      "value": "rare"
+    },
+    "minecolonies:sifter_mesh_iron": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "minecolonies:sifter_mesh_iron"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "minecraft:diamond": "rare",
+    "minecraft:diamond_axe": "rare",
+    "minecraft:diamond_block": "rare",
+    "minecraft:diamond_boots": "rare",
+    "minecraft:diamond_chestplate": "rare",
+    "minecraft:diamond_helmet": "rare",
+    "minecraft:diamond_hoe": "rare",
+    "minecraft:diamond_horse_armor": "rare",
+    "minecraft:diamond_leggings": "rare",
+    "minecraft:diamond_ore": "rare",
+    "minecraft:diamond_pickaxe": "rare",
+    "minecraft:diamond_shovel": "rare",
+    "minecraft:diamond_sword": "rare",
+    "minecraft:dragon_breath": "peu_commun",
+    "minecraft:enchanting_table": "peu_commun",
+    "minecraft:ender_chest": "peu_commun",
+    "minecraft:gold_block": "peu_commun",
+    "minecraft:gold_ingot": "peu_commun",
+    "minecraft:gold_nugget": "peu_commun",
+    "minecraft:gold_ore": "peu_commun",
+    "minecraft:golden_apple": "peu_commun",
+    "minecraft:golden_axe": "peu_commun",
+    "minecraft:golden_boots": "peu_commun",
+    "minecraft:golden_carrot": "peu_commun",
+    "minecraft:golden_chestplate": "peu_commun",
+    "minecraft:golden_helmet": "peu_commun",
+    "minecraft:golden_hoe": "peu_commun",
+    "minecraft:golden_horse_armor": "peu_commun",
+    "minecraft:golden_leggings": "peu_commun",
+    "minecraft:golden_pickaxe": "peu_commun",
+    "minecraft:golden_shovel": "peu_commun",
+    "minecraft:golden_sword": "peu_commun",
+    "minecraft:iron_axe": "peu_commun",
+    "minecraft:iron_bars": "peu_commun",
+    "minecraft:iron_block": "peu_commun",
+    "minecraft:iron_boots": "peu_commun",
+    "minecraft:iron_chestplate": "peu_commun",
+    "minecraft:iron_door": "peu_commun",
+    "minecraft:iron_golem_spawn_egg": "peu_commun",
+    "minecraft:iron_helmet": "peu_commun",
+    "minecraft:iron_hoe": "peu_commun",
+    "minecraft:iron_horse_armor": "peu_commun",
+    "minecraft:iron_ingot": "peu_commun",
+    "minecraft:iron_leggings": "peu_commun",
+    "minecraft:iron_nugget": "peu_commun",
+    "minecraft:iron_ore": "peu_commun",
+    "minecraft:iron_pickaxe": "peu_commun",
+    "minecraft:iron_shovel": "peu_commun",
+    "minecraft:iron_sword": "peu_commun",
+    "minecraft:iron_trapdoor": "peu_commun",
+    "minecraft:netherite_axe": "epique",
+    "minecraft:netherite_block": "epique",
+    "minecraft:netherite_boots": "epique",
+    "minecraft:netherite_chestplate": "epique",
+    "minecraft:netherite_helmet": "epique",
+    "minecraft:netherite_hoe": "epique",
+    "minecraft:netherite_ingot": "epique",
+    "minecraft:netherite_leggings": "epique",
+    "minecraft:netherite_pickaxe": "epique",
+    "minecraft:netherite_scrap": "epique",
+    "minecraft:netherite_shovel": "epique",
+    "minecraft:netherite_sword": "epique",
+    "minecraft:netherite_upgrade_smithing_template": "epique",
+    "paladins:aeternium_claymore": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "paladins:aeternium_claymore"
+        }
+      ],
+      "value": "legendaire"
+    },
+    "paladins:aeternium_great_hammer": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "paladins:aeternium_great_hammer"
+        }
+      ],
+      "value": "legendaire"
+    },
+    "paladins:aeternium_kite_shield": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "paladins:aeternium_kite_shield"
+        }
+      ],
+      "value": "legendaire"
+    },
+    "paladins:aeternium_mace": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "paladins:aeternium_mace"
+        }
+      ],
+      "value": "legendaire"
+    },
+    "paladins:aether_claymore": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "paladins:aether_claymore"
+        }
+      ],
+      "value": "legendaire"
+    },
+    "paladins:aether_great_hammer": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "paladins:aether_great_hammer"
+        }
+      ],
+      "value": "legendaire"
+    },
+    "paladins:aether_holy_staff": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "paladins:aether_holy_staff"
+        }
+      ],
+      "value": "legendaire"
+    },
+    "paladins:aether_kite_shield": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "paladins:aether_kite_shield"
+        }
+      ],
+      "value": "legendaire"
+    },
+    "paladins:aether_mace": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "paladins:aether_mace"
+        }
+      ],
+      "value": "legendaire"
+    },
+    "paladins:crusader_armor_chest": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "paladins:crusader_armor_chest"
+        }
+      ],
+      "value": "rare"
+    },
+    "paladins:crusader_armor_feet": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "paladins:crusader_armor_feet"
+        }
+      ],
+      "value": "rare"
+    },
+    "paladins:crusader_armor_head": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "paladins:crusader_armor_head"
+        }
+      ],
+      "value": "rare"
+    },
+    "paladins:crusader_armor_legs": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "paladins:crusader_armor_legs"
+        }
+      ],
+      "value": "rare"
+    },
+    "paladins:diamond_claymore": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "paladins:diamond_claymore"
+        }
+      ],
+      "value": "rare"
+    },
+    "paladins:diamond_great_hammer": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "paladins:diamond_great_hammer"
+        }
+      ],
+      "value": "rare"
+    },
+    "paladins:diamond_holy_staff": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "paladins:diamond_holy_staff"
+        }
+      ],
+      "value": "rare"
+    },
+    "paladins:diamond_holy_wand": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "paladins:diamond_holy_wand"
+        }
+      ],
+      "value": "rare"
+    },
+    "paladins:diamond_kite_shield": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "paladins:diamond_kite_shield"
+        }
+      ],
+      "value": "rare"
+    },
+    "paladins:diamond_mace": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "paladins:diamond_mace"
+        }
+      ],
+      "value": "rare"
+    },
+    "paladins:golden_claymore": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "paladins:golden_claymore"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "paladins:golden_great_hammer": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "paladins:golden_great_hammer"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "paladins:golden_kite_shield": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "paladins:golden_kite_shield"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "paladins:golden_mace": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "paladins:golden_mace"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "paladins:iron_claymore": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "paladins:iron_claymore"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "paladins:iron_great_hammer": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "paladins:iron_great_hammer"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "paladins:iron_kite_shield": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "paladins:iron_kite_shield"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "paladins:iron_mace": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "paladins:iron_mace"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "paladins:monk_workbench": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "paladins:monk_workbench"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "paladins:netherite_claymore": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "paladins:netherite_claymore"
+        }
+      ],
+      "value": "epique"
+    },
+    "paladins:netherite_crusader_armor_chest": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "paladins:netherite_crusader_armor_chest"
+        }
+      ],
+      "value": "epique"
+    },
+    "paladins:netherite_crusader_armor_feet": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "paladins:netherite_crusader_armor_feet"
+        }
+      ],
+      "value": "epique"
+    },
+    "paladins:netherite_crusader_armor_head": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "paladins:netherite_crusader_armor_head"
+        }
+      ],
+      "value": "epique"
+    },
+    "paladins:netherite_crusader_armor_legs": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "paladins:netherite_crusader_armor_legs"
+        }
+      ],
+      "value": "epique"
+    },
+    "paladins:netherite_great_hammer": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "paladins:netherite_great_hammer"
+        }
+      ],
+      "value": "epique"
+    },
+    "paladins:netherite_holy_staff": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "paladins:netherite_holy_staff"
+        }
+      ],
+      "value": "epique"
+    },
+    "paladins:netherite_holy_wand": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "paladins:netherite_holy_wand"
+        }
+      ],
+      "value": "epique"
+    },
+    "paladins:netherite_kite_shield": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "paladins:netherite_kite_shield"
+        }
+      ],
+      "value": "epique"
+    },
+    "paladins:netherite_mace": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "paladins:netherite_mace"
+        }
+      ],
+      "value": "epique"
+    },
+    "paladins:netherite_prior_robe_chest": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "paladins:netherite_prior_robe_chest"
+        }
+      ],
+      "value": "epique"
+    },
+    "paladins:netherite_prior_robe_feet": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "paladins:netherite_prior_robe_feet"
+        }
+      ],
+      "value": "epique"
+    },
+    "paladins:netherite_prior_robe_head": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "paladins:netherite_prior_robe_head"
+        }
+      ],
+      "value": "epique"
+    },
+    "paladins:netherite_prior_robe_legs": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "paladins:netherite_prior_robe_legs"
+        }
+      ],
+      "value": "epique"
+    },
+    "paladins:paladin_armor_chest": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "paladins:paladin_armor_chest"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "paladins:paladin_armor_feet": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "paladins:paladin_armor_feet"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "paladins:paladin_armor_head": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "paladins:paladin_armor_head"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "paladins:paladin_armor_legs": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "paladins:paladin_armor_legs"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "paladins:priest_robe_chest": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "paladins:priest_robe_chest"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "paladins:priest_robe_feet": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "paladins:priest_robe_feet"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "paladins:priest_robe_head": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "paladins:priest_robe_head"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "paladins:priest_robe_legs": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "paladins:priest_robe_legs"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "paladins:prior_robe_chest": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "paladins:prior_robe_chest"
+        }
+      ],
+      "value": "rare"
+    },
+    "paladins:prior_robe_feet": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "paladins:prior_robe_feet"
+        }
+      ],
+      "value": "rare"
+    },
+    "paladins:prior_robe_head": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "paladins:prior_robe_head"
+        }
+      ],
+      "value": "rare"
+    },
+    "paladins:prior_robe_legs": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "paladins:prior_robe_legs"
+        }
+      ],
+      "value": "rare"
+    },
+    "paladins:ruby_claymore": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "paladins:ruby_claymore"
+        }
+      ],
+      "value": "rare"
+    },
+    "paladins:ruby_great_hammer": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "paladins:ruby_great_hammer"
+        }
+      ],
+      "value": "rare"
+    },
+    "paladins:ruby_holy_staff": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "paladins:ruby_holy_staff"
+        }
+      ],
+      "value": "rare"
+    },
+    "paladins:ruby_kite_shield": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "paladins:ruby_kite_shield"
+        }
+      ],
+      "value": "rare"
+    },
+    "paladins:ruby_mace": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "paladins:ruby_mace"
+        }
+      ],
+      "value": "rare"
+    },
+    "relics_rpgs:jewel_figurine_ruby": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "relics_rpgs:jewel_figurine_ruby"
+        }
+      ],
+      "value": "rare"
+    },
+    "relics_rpgs:lesser_proc_arcane_fire": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "relics_rpgs:lesser_proc_arcane_fire"
+        }
+      ],
+      "value": "rare"
+    },
+    "relics_rpgs:lesser_proc_frost_healing": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "relics_rpgs:lesser_proc_frost_healing"
+        }
+      ],
+      "value": "rare"
+    },
+    "relics_rpgs:medium_proc_arcane_power": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "relics_rpgs:medium_proc_arcane_power"
+        }
+      ],
+      "value": "rare"
+    },
+    "relics_rpgs:medium_proc_frost_power": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "relics_rpgs:medium_proc_frost_power"
+        }
+      ],
+      "value": "rare"
+    },
+    "rogues:aeternium_dagger": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "rogues:aeternium_dagger"
+        }
+      ],
+      "value": "legendaire"
+    },
+    "rogues:aeternium_double_axe": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "rogues:aeternium_double_axe"
+        }
+      ],
+      "value": "legendaire"
+    },
+    "rogues:aeternium_glaive": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "rogues:aeternium_glaive"
+        }
+      ],
+      "value": "legendaire"
+    },
+    "rogues:aeternium_sickle": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "rogues:aeternium_sickle"
+        }
+      ],
+      "value": "legendaire"
+    },
+    "rogues:aether_dagger": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "rogues:aether_dagger"
+        }
+      ],
+      "value": "legendaire"
+    },
+    "rogues:aether_double_axe": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "rogues:aether_double_axe"
+        }
+      ],
+      "value": "legendaire"
+    },
+    "rogues:aether_glaive": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "rogues:aether_glaive"
+        }
+      ],
+      "value": "legendaire"
+    },
+    "rogues:aether_sickle": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "rogues:aether_sickle"
+        }
+      ],
+      "value": "legendaire"
+    },
+    "rogues:arms_workbench": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "rogues:arms_workbench"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "rogues:assassin_armor_chest": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "rogues:assassin_armor_chest"
+        }
+      ],
+      "value": "rare"
+    },
+    "rogues:assassin_armor_feet": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "rogues:assassin_armor_feet"
+        }
+      ],
+      "value": "rare"
+    },
+    "rogues:assassin_armor_head": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "rogues:assassin_armor_head"
+        }
+      ],
+      "value": "rare"
+    },
+    "rogues:assassin_armor_legs": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "rogues:assassin_armor_legs"
+        }
+      ],
+      "value": "rare"
+    },
+    "rogues:berserker_armor_chest": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "rogues:berserker_armor_chest"
+        }
+      ],
+      "value": "rare"
+    },
+    "rogues:berserker_armor_feet": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "rogues:berserker_armor_feet"
+        }
+      ],
+      "value": "rare"
+    },
+    "rogues:berserker_armor_head": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "rogues:berserker_armor_head"
+        }
+      ],
+      "value": "rare"
+    },
+    "rogues:berserker_armor_legs": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "rogues:berserker_armor_legs"
+        }
+      ],
+      "value": "rare"
+    },
+    "rogues:diamond_dagger": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "rogues:diamond_dagger"
+        }
+      ],
+      "value": "rare"
+    },
+    "rogues:diamond_double_axe": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "rogues:diamond_double_axe"
+        }
+      ],
+      "value": "rare"
+    },
+    "rogues:diamond_glaive": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "rogues:diamond_glaive"
+        }
+      ],
+      "value": "rare"
+    },
+    "rogues:diamond_sickle": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "rogues:diamond_sickle"
+        }
+      ],
+      "value": "rare"
+    },
+    "rogues:golden_dagger": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "rogues:golden_dagger"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "rogues:golden_double_axe": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "rogues:golden_double_axe"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "rogues:golden_glaive": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "rogues:golden_glaive"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "rogues:golden_sickle": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "rogues:golden_sickle"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "rogues:iron_dagger": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "rogues:iron_dagger"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "rogues:iron_double_axe": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "rogues:iron_double_axe"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "rogues:iron_glaive": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "rogues:iron_glaive"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "rogues:iron_sickle": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "rogues:iron_sickle"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "rogues:netherite_assassin_armor_chest": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "rogues:netherite_assassin_armor_chest"
+        }
+      ],
+      "value": "epique"
+    },
+    "rogues:netherite_assassin_armor_feet": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "rogues:netherite_assassin_armor_feet"
+        }
+      ],
+      "value": "epique"
+    },
+    "rogues:netherite_assassin_armor_head": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "rogues:netherite_assassin_armor_head"
+        }
+      ],
+      "value": "epique"
+    },
+    "rogues:netherite_assassin_armor_legs": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "rogues:netherite_assassin_armor_legs"
+        }
+      ],
+      "value": "epique"
+    },
+    "rogues:netherite_berserker_armor_chest": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "rogues:netherite_berserker_armor_chest"
+        }
+      ],
+      "value": "epique"
+    },
+    "rogues:netherite_berserker_armor_feet": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "rogues:netherite_berserker_armor_feet"
+        }
+      ],
+      "value": "epique"
+    },
+    "rogues:netherite_berserker_armor_head": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "rogues:netherite_berserker_armor_head"
+        }
+      ],
+      "value": "epique"
+    },
+    "rogues:netherite_berserker_armor_legs": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "rogues:netherite_berserker_armor_legs"
+        }
+      ],
+      "value": "epique"
+    },
+    "rogues:netherite_dagger": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "rogues:netherite_dagger"
+        }
+      ],
+      "value": "epique"
+    },
+    "rogues:netherite_double_axe": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "rogues:netherite_double_axe"
+        }
+      ],
+      "value": "epique"
+    },
+    "rogues:netherite_glaive": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "rogues:netherite_glaive"
+        }
+      ],
+      "value": "epique"
+    },
+    "rogues:netherite_sickle": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "rogues:netherite_sickle"
+        }
+      ],
+      "value": "epique"
+    },
+    "rogues:rogue_armor_chest": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "rogues:rogue_armor_chest"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "rogues:rogue_armor_feet": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "rogues:rogue_armor_feet"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "rogues:rogue_armor_head": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "rogues:rogue_armor_head"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "rogues:rogue_armor_legs": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "rogues:rogue_armor_legs"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "rogues:ruby_dagger": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "rogues:ruby_dagger"
+        }
+      ],
+      "value": "rare"
+    },
+    "rogues:ruby_double_axe": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "rogues:ruby_double_axe"
+        }
+      ],
+      "value": "rare"
+    },
+    "rogues:ruby_glaive": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "rogues:ruby_glaive"
+        }
+      ],
+      "value": "rare"
+    },
+    "rogues:ruby_sickle": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "rogues:ruby_sickle"
+        }
+      ],
+      "value": "rare"
+    },
+    "rogues:warrior_armor_chest": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "rogues:warrior_armor_chest"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "rogues:warrior_armor_feet": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "rogues:warrior_armor_feet"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "rogues:warrior_armor_head": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "rogues:warrior_armor_head"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "rogues:warrior_armor_legs": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "rogues:warrior_armor_legs"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "runes:arcane_stone": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "runes:arcane_stone"
+        }
+      ],
+      "value": "rare"
+    },
+    "runes:crafting_altar": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "runes:crafting_altar"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "runes:frost_stone": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "runes:frost_stone"
+        }
+      ],
+      "value": "rare"
+    },
+    "runes:large_rune_pouch": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "runes:large_rune_pouch"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "runes:medium_rune_pouch": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "runes:medium_rune_pouch"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "skill_tree_rpgs:orb_of_oblivion": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "skill_tree_rpgs:orb_of_oblivion"
+        }
+      ],
+      "value": "rare"
+    },
+    "sophisticatedbackpacks:copper_backpack": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "sophisticatedbackpacks:copper_backpack"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "sophisticatedbackpacks:diamond_backpack": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "sophisticatedbackpacks:diamond_backpack"
+        }
+      ],
+      "value": "rare"
+    },
+    "sophisticatedbackpacks:gold_backpack": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "sophisticatedbackpacks:gold_backpack"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "sophisticatedbackpacks:iron_backpack": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "sophisticatedbackpacks:iron_backpack"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "sophisticatedbackpacks:magnet_upgrade": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "sophisticatedbackpacks:magnet_upgrade"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "sophisticatedbackpacks:netherite_backpack": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "sophisticatedbackpacks:netherite_backpack"
+        }
+      ],
+      "value": "epique"
+    },
+    "sophisticatedbackpacks:stack_upgrade_tier_1": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "sophisticatedbackpacks:stack_upgrade_tier_1"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "spell_engine:spell_binding": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "spell_engine:spell_binding"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "wizards:aether_wizard_staff": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "wizards:aether_wizard_staff"
+        }
+      ],
+      "value": "legendaire"
+    },
+    "wizards:arcane_robe_chest": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "wizards:arcane_robe_chest"
+        }
+      ],
+      "value": "rare"
+    },
+    "wizards:arcane_robe_feet": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "wizards:arcane_robe_feet"
+        }
+      ],
+      "value": "rare"
+    },
+    "wizards:arcane_robe_head": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "wizards:arcane_robe_head"
+        }
+      ],
+      "value": "rare"
+    },
+    "wizards:arcane_robe_legs": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "wizards:arcane_robe_legs"
+        }
+      ],
+      "value": "rare"
+    },
+    "wizards:fire_robe_chest": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "wizards:fire_robe_chest"
+        }
+      ],
+      "value": "rare"
+    },
+    "wizards:fire_robe_feet": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "wizards:fire_robe_feet"
+        }
+      ],
+      "value": "rare"
+    },
+    "wizards:fire_robe_head": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "wizards:fire_robe_head"
+        }
+      ],
+      "value": "rare"
+    },
+    "wizards:fire_robe_legs": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "wizards:fire_robe_legs"
+        }
+      ],
+      "value": "rare"
+    },
+    "wizards:frost_robe_chest": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "wizards:frost_robe_chest"
+        }
+      ],
+      "value": "rare"
+    },
+    "wizards:frost_robe_feet": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "wizards:frost_robe_feet"
+        }
+      ],
+      "value": "rare"
+    },
+    "wizards:frost_robe_head": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "wizards:frost_robe_head"
+        }
+      ],
+      "value": "rare"
+    },
+    "wizards:frost_robe_legs": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "wizards:frost_robe_legs"
+        }
+      ],
+      "value": "rare"
+    },
+    "wizards:netherite_arcane_robe_chest": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "wizards:netherite_arcane_robe_chest"
+        }
+      ],
+      "value": "epique"
+    },
+    "wizards:netherite_arcane_robe_feet": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "wizards:netherite_arcane_robe_feet"
+        }
+      ],
+      "value": "epique"
+    },
+    "wizards:netherite_arcane_robe_head": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "wizards:netherite_arcane_robe_head"
+        }
+      ],
+      "value": "epique"
+    },
+    "wizards:netherite_arcane_robe_legs": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "wizards:netherite_arcane_robe_legs"
+        }
+      ],
+      "value": "epique"
+    },
+    "wizards:netherite_fire_robe_chest": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "wizards:netherite_fire_robe_chest"
+        }
+      ],
+      "value": "epique"
+    },
+    "wizards:netherite_fire_robe_feet": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "wizards:netherite_fire_robe_feet"
+        }
+      ],
+      "value": "epique"
+    },
+    "wizards:netherite_fire_robe_head": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "wizards:netherite_fire_robe_head"
+        }
+      ],
+      "value": "epique"
+    },
+    "wizards:netherite_fire_robe_legs": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "wizards:netherite_fire_robe_legs"
+        }
+      ],
+      "value": "epique"
+    },
+    "wizards:netherite_frost_robe_chest": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "wizards:netherite_frost_robe_chest"
+        }
+      ],
+      "value": "epique"
+    },
+    "wizards:netherite_frost_robe_feet": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "wizards:netherite_frost_robe_feet"
+        }
+      ],
+      "value": "epique"
+    },
+    "wizards:netherite_frost_robe_head": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "wizards:netherite_frost_robe_head"
+        }
+      ],
+      "value": "epique"
+    },
+    "wizards:netherite_frost_robe_legs": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "wizards:netherite_frost_robe_legs"
+        }
+      ],
+      "value": "epique"
+    },
+    "wizards:staff_arcane": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "wizards:staff_arcane"
+        }
+      ],
+      "value": "rare"
+    },
+    "wizards:staff_crystal_arcane": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "wizards:staff_crystal_arcane"
+        }
+      ],
+      "value": "rare"
+    },
+    "wizards:staff_fire": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "wizards:staff_fire"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "wizards:staff_frost": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "wizards:staff_frost"
+        }
+      ],
+      "value": "rare"
+    },
+    "wizards:staff_netherite_arcane": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "wizards:staff_netherite_arcane"
+        }
+      ],
+      "value": "epique"
+    },
+    "wizards:staff_netherite_fire": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "wizards:staff_netherite_fire"
+        }
+      ],
+      "value": "epique"
+    },
+    "wizards:staff_netherite_frost": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "wizards:staff_netherite_frost"
+        }
+      ],
+      "value": "epique"
+    },
+    "wizards:staff_ruby_fire": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "wizards:staff_ruby_fire"
+        }
+      ],
+      "value": "rare"
+    },
+    "wizards:staff_smaragdant_frost": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "wizards:staff_smaragdant_frost"
+        }
+      ],
+      "value": "rare"
+    },
+    "wizards:wand_arcane": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "wizards:wand_arcane"
+        }
+      ],
+      "value": "rare"
+    },
+    "wizards:wand_fire": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "wizards:wand_fire"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "wizards:wand_frost": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "wizards:wand_frost"
+        }
+      ],
+      "value": "rare"
+    },
+    "wizards:wand_netherite_arcane": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "wizards:wand_netherite_arcane"
+        }
+      ],
+      "value": "epique"
+    },
+    "wizards:wand_netherite_fire": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "wizards:wand_netherite_fire"
+        }
+      ],
+      "value": "epique"
+    },
+    "wizards:wand_netherite_frost": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "wizards:wand_netherite_frost"
+        }
+      ],
+      "value": "epique"
+    },
+    "wizards:wizard_robe_chest": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "wizards:wizard_robe_chest"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "wizards:wizard_robe_feet": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "wizards:wizard_robe_feet"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "wizards:wizard_robe_head": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "wizards:wizard_robe_head"
+        }
+      ],
+      "value": "peu_commun"
+    },
+    "wizards:wizard_robe_legs": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "wizards:wizard_robe_legs"
+        }
+      ],
+      "value": "peu_commun"
     }
   }
 }

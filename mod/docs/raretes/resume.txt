@@ -1,0 +1,322 @@
+Raretés : 3312 objets classés.
+
+mod                               commun  peu_commun        rare      epique  legendaire
+TOTAL                               2935         146         102         101          28
+archers                                7          11           9           9           5
+armory_rpgs                           73           0           0           0           0
+arsenal                               44           0           0           0           0
+create                               684          11           0           4           0
+domum_ornamentum                      98           0           0           0           0
+donjon                                27           0           0           0           3
+elemental_wizards_rpg                 21          19           2          18           2
+interregne                           218           0           0           0           0
+jewelry                               25          11          12          12           0
+kirriscasino                          77           3           1           0           0
+minecolonies                         219           5           2           0           0
+minecraft                           1269          37          13          13           0
+mrpg_lib                              12           0           0           0           0
+paladins                               6          17          19          14           9
+relics_rpgs                           43           0           5           0           0
+rogues                                 2          17          16          12           8
+runes                                  5           3           2           0           0
+skill_tree_rpgs                        0           0           1           0           0
+smallships                            39           0           0           0           0
+sophisticatedbackpacks                52           5           1           1           0
+sophisticatedcore                      1           0           0           0           0
+spell_engine                           2           1           0           0           0
+structurize                            9           0           0           0           0
+wizards                                2           6          19          18           1
+
+Mods du pack non chargés dans le client de dev (correspondance par nom, à vérifier) : appleskin, bookshelf-lib, collective, coroutil, distanthorizons, enchantment-descriptions, gazebos, jei, lithium, owo-lib, prickle, simple-voice-chat, towntalk, tree-harvester, what-are-they-up-to, worldedit, xaeros-world-map
+
+Douteux (mot-clé appliqué à un objet qui n'est ni un équipement ni le matériau) : 43
+  create:crushed_raw_iron	peu_commun	mot-clé iron (douteux)
+  create:golden_sheet	peu_commun	mot-clé golden (douteux)
+  create:industrial_iron_block	peu_commun	mot-clé iron (douteux)
+  create:industrial_iron_window	peu_commun	mot-clé iron (douteux)
+  create:industrial_iron_window_pane	peu_commun	mot-clé iron (douteux)
+  create:iron_sheet	peu_commun	mot-clé iron (douteux)
+  create:netherite_backtank	epique	mot-clé netherite (douteux)
+  create:netherite_backtank_placeable	epique	mot-clé netherite (douteux)
+  create:ornate_iron_window	peu_commun	mot-clé iron (douteux)
+  create:ornate_iron_window_pane	peu_commun	mot-clé iron (douteux)
+  create:weathered_iron_block	peu_commun	mot-clé iron (douteux)
+  create:weathered_iron_window	peu_commun	mot-clé iron (douteux)
+  create:weathered_iron_window_pane	peu_commun	mot-clé iron (douteux)
+  jewelry:gold_ring	peu_commun	mot-clé gold_ (douteux)
+  kirriscasino:gold_chandelier	peu_commun	mot-clé gold_ (douteux)
+  kirriscasino:gold_mirror	peu_commun	mot-clé gold_ (douteux)
+  kirriscasino:golden_lion_statue	peu_commun	mot-clé golden (douteux)
+  kirriscasino:slot_machine_ruby	rare	mot-clé ruby (douteux)
+  minecolonies:gate_iron	peu_commun	mot-clé iron (douteux)
+  minecolonies:golden_bread	peu_commun	mot-clé golden (douteux)
+  minecraft:diamond_horse_armor	rare	mot-clé diamond (douteux)
+  minecraft:diamond_ore	rare	mot-clé diamond (douteux)
+  minecraft:gold_ore	peu_commun	mot-clé gold_ (douteux)
+  minecraft:golden_apple	peu_commun	mot-clé golden (douteux)
+  minecraft:golden_carrot	peu_commun	mot-clé golden (douteux)
+  minecraft:golden_horse_armor	peu_commun	mot-clé golden (douteux)
+  minecraft:iron_bars	peu_commun	mot-clé iron (douteux)
+  minecraft:iron_door	peu_commun	mot-clé iron (douteux)
+  minecraft:iron_golem_spawn_egg	peu_commun	mot-clé iron (douteux)
+  minecraft:iron_horse_armor	peu_commun	mot-clé iron (douteux)
+  minecraft:iron_ore	peu_commun	mot-clé iron (douteux)
+  minecraft:iron_trapdoor	peu_commun	mot-clé iron (douteux)
+  minecraft:netherite_upgrade_smithing_template	epique	mot-clé netherite (douteux)
+  relics_rpgs:lesser_proc_arcane_fire	rare	mot-clé arcane (douteux)
+  relics_rpgs:lesser_proc_frost_healing	rare	mot-clé frost (douteux)
+  relics_rpgs:medium_proc_arcane_power	rare	mot-clé arcane (douteux)
+  relics_rpgs:medium_proc_frost_power	rare	mot-clé frost (douteux)
+  runes:arcane_stone	rare	mot-clé arcane (douteux)
+  runes:frost_stone	rare	mot-clé frost (douteux)
+  sophisticatedbackpacks:diamond_backpack	rare	mot-clé diamond (douteux)
+  sophisticatedbackpacks:gold_backpack	peu_commun	mot-clé gold_ (douteux)
+  sophisticatedbackpacks:iron_backpack	peu_commun	mot-clé iron (douteux)
+  sophisticatedbackpacks:netherite_backpack	epique	mot-clé netherite (douteux)
+
+À classer avec Duncan (objets propres au projet, sans correction) : 245
+  donjon:ancrage	commun	non vendu
+  donjon:banc	commun	non vendu
+  donjon:bouche_ascendante	commun	non vendu
+  donjon:bouche_descendante	commun	non vendu
+  donjon:bouche_droite	commun	non vendu
+  donjon:bouche_gauche	commun	non vendu
+  donjon:cadran	commun	non vendu
+  donjon:casier	commun	non vendu
+  donjon:chaudiere	commun	non vendu
+  donjon:cle_bleue	commun	non vendu
+  donjon:cle_jaune	commun	non vendu
+  donjon:cle_rouge	commun	non vendu
+  donjon:douche	commun	non vendu
+  donjon:echelle_station	commun	non vendu
+  donjon:golem_spawn_egg	commun	non vendu
+  donjon:lavabo	commun	non vendu
+  donjon:leviathan_spawn_egg	commun	non vendu
+  donjon:levier_racine	commun	non vendu
+  donjon:levier_station	commun	non vendu
+  donjon:planche_station	commun	non vendu
+  donjon:plaque_station	commun	non vendu
+  donjon:pompe_station	commun	non vendu
+  donjon:rodeur_spawn_egg	commun	non vendu
+  donjon:scaphandrier_spawn_egg	commun	non vendu
+  donjon:seraphin_spawn_egg	commun	non vendu
+  donjon:valve_station	commun	non vendu
+  donjon:vanne_station	commun	non vendu
+  interregne:ampoule_casino	commun	non vendu
+  interregne:arc_geant	commun	non vendu
+  interregne:archer_spawn_egg	commun	non vendu
+  interregne:auvent_raye_bleu	commun	non vendu
+  interregne:auvent_raye_bleu_droit	commun	non vendu
+  interregne:auvent_raye_jaune	commun	non vendu
+  interregne:auvent_raye_jaune_droit	commun	non vendu
+  interregne:auvent_raye_orange	commun	non vendu
+  interregne:auvent_raye_orange_droit	commun	non vendu
+  interregne:auvent_raye_rouge	commun	non vendu
+  interregne:auvent_raye_rouge_droit	commun	non vendu
+  interregne:auvent_raye_turquoise	commun	non vendu
+  interregne:auvent_raye_turquoise_droit	commun	non vendu
+  interregne:auvent_raye_vert	commun	non vendu
+  interregne:auvent_raye_vert_droit	commun	non vendu
+  interregne:baguette_de_niveau	commun	non vendu
+  interregne:ballot	commun	non vendu
+  interregne:banc	commun	non vendu
+  interregne:banniere_imperiale	commun	non vendu
+  interregne:banniere_imperiale_grande	commun	non vendu
+  interregne:banniere_imperiale_tissu	commun	non vendu
+  interregne:banque_regionale	commun	non vendu
+  interregne:bardage_clair	commun	non vendu
+  interregne:borne	commun	non vendu
+  interregne:bourse	commun	non vendu
+  interregne:bourse_geante	commun	non vendu
+  interregne:brique_cheminee	commun	non vendu
+  interregne:brique_sombre	commun	non vendu
+  interregne:cadran_clocher	commun	non vendu
+  interregne:cadran_horloge	commun	non vendu
+  interregne:cadre_dore	commun	non vendu
+  interregne:caisse_ble	commun	non vendu
+  interregne:caisse_bois	commun	non vendu
+  interregne:caisse_brique	commun	non vendu
+  interregne:caisse_marchandises_baies	commun	non vendu
+  interregne:caisse_marchandises_epices	commun	non vendu
+  interregne:caisse_marchandises_fromages	commun	non vendu
+  interregne:caisse_marchandises_grain	commun	non vendu
+  interregne:caisse_marchandises_legumes	commun	non vendu
+  interregne:caisse_marchandises_oeufs	commun	non vendu
+  interregne:caisse_marchandises_pains	commun	non vendu
+  interregne:caisse_marchandises_poissons	commun	non vendu
+  interregne:caisse_marchandises_pommes	commun	non vendu
+  interregne:caisse_marchandises_tissus	commun	non vendu
+  interregne:caisse_marchandises_viande	commun	non vendu
+  interregne:caisse_minerai	commun	non vendu
+  interregne:caisse_pierre	commun	non vendu
+  interregne:chaume	commun	non vendu
+  interregne:chaume_dalle	commun	non vendu
+  interregne:chaume_escalier	commun	non vendu
+  interregne:chope_geante	commun	non vendu
+  interregne:cible_tir	commun	prix 80 < 400
+  interregne:coffret_imperial	commun	non vendu
+  interregne:colombage_brun	commun	non vendu
+  interregne:colombage_croix	commun	non vendu
+  interregne:colombage_diagonale	commun	non vendu
+  interregne:colombage_droit	commun	non vendu
+  interregne:colombage_fenetre	commun	non vendu
+  interregne:colombage_losange	commun	non vendu
+  interregne:colonne_chapiteau	commun	non vendu
+  interregne:colonne_fut	commun	non vendu
+  interregne:couronne	commun	non vendu
+  interregne:crepi_blanc	commun	non vendu
+  interregne:crepi_bleu_nuit	commun	non vendu
+  interregne:crepi_creme	commun	non vendu
+  interregne:crepi_noir	commun	non vendu
+  interregne:crepi_ocre	commun	non vendu
+  interregne:crepi_sauge	commun	non vendu
+  interregne:crepi_violet	commun	non vendu
+  interregne:cristal_flottant	commun	non vendu
+  interregne:dalle_couverture	commun	non vendu
+  interregne:dalle_couverture_dalle	commun	non vendu
+  interregne:dalle_couverture_escalier	commun	non vendu
+  interregne:dalle_quai	commun	non vendu
+  interregne:de_geant	commun	non vendu
+  interregne:depot_regional	commun	non vendu
+  interregne:devanture_apothicaire	commun	non vendu
+  interregne:devanture_armurier	commun	non vendu
+  interregne:devanture_banque	commun	non vendu
+  interregne:devanture_bazar	commun	non vendu
+  interregne:devanture_casino	commun	non vendu
+  interregne:devanture_ecuries	commun	non vendu
+  interregne:devanture_enchanteur	commun	non vendu
+  interregne:devanture_forgeron	commun	non vendu
+  interregne:devanture_hotel_des_ventes	commun	non vendu
+  interregne:devanture_joaillier	commun	non vendu
+  interregne:devanture_mage	commun	non vendu
+  interregne:devanture_stand_de_tir	commun	non vendu
+  interregne:devanture_taverne	commun	non vendu
+  interregne:enclume_geante	commun	non vendu
+  interregne:enseigne_chope	commun	prix 60 < 400
+  interregne:enseigne_cible	commun	prix 60 < 400
+  interregne:enseigne_cloche	commun	non vendu
+  interregne:enseigne_de	commun	non vendu
+  interregne:enseigne_enclume	commun	prix 60 < 400
+  interregne:enseigne_epee	commun	non vendu
+  interregne:enseigne_etoile	commun	non vendu
+  interregne:enseigne_fer_a_cheval	commun	prix 60 < 400
+  interregne:enseigne_fiole	commun	non vendu
+  interregne:enseigne_gemme	commun	prix 60 < 400
+  interregne:enseigne_livre	commun	non vendu
+  interregne:enseigne_piece	commun	non vendu
+  interregne:enseigne_sac	commun	non vendu
+  interregne:etal_marche	commun	non vendu
+  interregne:etoile_geante	commun	non vendu
+  interregne:fanion	commun	non vendu
+  interregne:fer_cheval_geant	commun	non vendu
+  interregne:fiole_geante	commun	non vendu
+  interregne:fontaine_bec	commun	non vendu
+  interregne:fontaine_bec_seul	commun	non vendu
+  interregne:foyer_effets	commun	non vendu
+  interregne:gemme_geante	commun	prix 250 < 400
+  interregne:gemme_taillee_geante	commun	non vendu
+  interregne:girouette	commun	non vendu
+  interregne:guichet_imperial	commun	non vendu
+  interregne:haie	commun	non vendu
+  interregne:herbes_sechees	commun	non vendu
+  interregne:horloge_clocher	commun	non vendu
+  interregne:horloge_lanternon	commun	non vendu
+  interregne:jardiniere	commun	non vendu
+  interregne:jeton	commun	prix 1 < 400
+  interregne:lanterne	commun	non vendu
+  interregne:lanterne_rue	commun	non vendu
+  interregne:lanterne_suspendue	commun	non vendu
+  interregne:legionnaire_spawn_egg	commun	non vendu
+  interregne:lingot_imperial	commun	non vendu
+  interregne:livre_flottant	commun	prix 220 < 400
+  interregne:livre_geant	commun	non vendu
+  interregne:lustre_dore	commun	non vendu
+  interregne:machine_a_sous	commun	non vendu
+  interregne:mannequin_armure	commun	prix 180 < 400
+  interregne:marbre	commun	non vendu
+  interregne:marche_imperial	commun	non vendu
+  interregne:marteau_geant	commun	non vendu
+  interregne:merlon_cite	commun	non vendu
+  interregne:mine_couronnes	commun	non vendu
+  interregne:neon_cyan	commun	non vendu
+  interregne:nom_casino	commun	non vendu
+  interregne:panneau_arche	commun	non vendu
+  interregne:pas_de_tir	commun	non vendu
+  interregne:pave_cite_a	commun	non vendu
+  interregne:pave_cite_b	commun	non vendu
+  interregne:pave_place	commun	non vendu
+  interregne:peau_tendue	commun	non vendu
+  interregne:piece_or_geante	commun	non vendu
+  interregne:pierre_chainage	commun	non vendu
+  interregne:pierre_noire	commun	non vendu
+  interregne:pierre_runique	commun	non vendu
+  interregne:pierre_taillee	commun	non vendu
+  interregne:plancher	commun	non vendu
+  interregne:portail_surface	commun	non vendu
+  interregne:porte_cloutee	commun	non vendu
+  interregne:porte_sombre	commun	non vendu
+  interregne:poste_commercial	commun	non vendu
+  interregne:pot_geant	commun	non vendu
+  interregne:poutre_laiton	commun	non vendu
+  interregne:rambarde	commun	non vendu
+  interregne:relais_commercial	commun	non vendu
+  interregne:rosace	commun	non vendu
+  interregne:roue_roulette	commun	non vendu
+  interregne:rune_lumineuse	commun	non vendu
+  interregne:sac_de_couronnes	commun	non vendu
+  interregne:sac_dos_geant	commun	non vendu
+  interregne:soubassement_pierre_moussue	commun	non vendu
+  interregne:table_jeu	commun	non vendu
+  interregne:tableau_groupes	commun	non vendu
+  interregne:tableau_intendants	commun	non vendu
+  interregne:tableau_scores	commun	non vendu
+  interregne:tete_cheval_geante	commun	non vendu
+  interregne:toile_tente_jaune	commun	non vendu
+  interregne:toile_tente_jaune_escalier	commun	non vendu
+  interregne:toile_tente_orange	commun	non vendu
+  interregne:toile_tente_orange_escalier	commun	non vendu
+  interregne:toile_tente_turquoise	commun	non vendu
+  interregne:toile_tente_turquoise_escalier	commun	non vendu
+  interregne:tonneau_couche	commun	non vendu
+  interregne:tonneau_geant	commun	non vendu
+  interregne:tresor_du_dragon	commun	non vendu
+  interregne:trone_imperial	commun	non vendu
+  interregne:trophee_armes	commun	non vendu
+  interregne:tuile_ardoise	commun	non vendu
+  interregne:tuile_ardoise_dalle	commun	non vendu
+  interregne:tuile_ardoise_escalier	commun	non vendu
+  interregne:tuile_brune	commun	non vendu
+  interregne:tuile_brune_dalle	commun	non vendu
+  interregne:tuile_brune_escalier	commun	non vendu
+  interregne:tuile_rouge	commun	non vendu
+  interregne:tuile_rouge_dalle	commun	non vendu
+  interregne:tuile_rouge_escalier	commun	non vendu
+  interregne:tuile_rouge_sombre	commun	non vendu
+  interregne:tuile_rouge_sombre_dalle	commun	non vendu
+  interregne:tuile_rouge_sombre_escalier	commun	non vendu
+  interregne:tuile_turquoise	commun	non vendu
+  interregne:tuile_turquoise_dalle	commun	non vendu
+  interregne:tuile_turquoise_escalier	commun	non vendu
+  interregne:tuile_verte	commun	non vendu
+  interregne:tuile_verte_dalle	commun	non vendu
+  interregne:tuile_verte_escalier	commun	non vendu
+  interregne:tuile_violette	commun	non vendu
+  interregne:tuile_violette_dalle	commun	non vendu
+  interregne:tuile_violette_escalier	commun	non vendu
+  interregne:vantail_bois_3x5	commun	non vendu
+  interregne:vantail_bois_4x4	commun	non vendu
+  interregne:vantail_bois_4x5	commun	non vendu
+  interregne:vantail_bois_4x6	commun	non vendu
+  interregne:vantail_bois_5x4	commun	non vendu
+  interregne:vantail_bois_8x7	commun	non vendu
+  interregne:vantail_bronze	commun	non vendu
+  interregne:vitrail_bleu	commun	non vendu
+  interregne:vitrail_or	commun	non vendu
+  interregne:vitrail_rouge	commun	non vendu
+  interregne:vitrail_vert	commun	non vendu
+  interregne:vitrail_violet	commun	non vendu
+  interregne:vitre_plombee	commun	non vendu
+  interregne:volet	commun	non vendu
+  interregne:volet_bleu	commun	non vendu
+  interregne:volet_rouge	commun	non vendu
+  interregne:volet_vert	commun	non vendu
