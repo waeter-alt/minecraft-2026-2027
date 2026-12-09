@@ -245,14 +245,15 @@ public final class HotelDesVentes implements CiteStructure
                     c.roof(x, t, z);
                 }
             }
+            // The front rafters, bare under the slates; the back gable walled up to the roof, under the ridge block too
+            // (left open there, the gable showed a slit of sky all the way down its axis)
             if (x != dm)
             {
-                // The front rafters, bare under the slates; the back gable walled up to the roof
                 c.set(x, t - 1, zf, Palettes.COLOMBAGE.get());
-                for (int y = x < x0 || x > x1 ? t - 1 : yBase; y < t; y++)
-                {
-                    c.set(x, y, zb, Detail.CREPI_BLEU_NUIT.get());
-                }
+            }
+            for (int y = x < x0 || x > x1 ? t - 1 : yBase; y < (x == dm ? t - 1 : t); y++)
+            {
+                c.set(x, y, zb, Detail.CREPI_BLEU_NUIT.get());
             }
         }
         return yBase + half + 1;
