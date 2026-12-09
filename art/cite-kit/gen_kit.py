@@ -16,7 +16,7 @@ from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kit_textures
-from kit_models import BLOCKS, ALL_FACES
+from kit_models import BLOCKS, ALL_FACES, JAVA_BLOCKS
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
@@ -202,6 +202,23 @@ def bbmodel(b):
 
 # --- blockstates ---------------------------------------------------------------------
 YROT = {"north": 0, "east": 90, "south": 180, "west": 270}
+# Portes : même table que les portes vanilla (facing=east sans rotation ; ouverte : +90 charnière à gauche, +270 à droite)
+DOOR_Y = {"east": 0, "south": 90, "west": 180, "north": 270}
+SIDES = ("north", "east", "south", "west")
+
+
+def connexions_suffix(mask):
+    """Nom du modèle d'une vitre ou d'une rambarde selon ses raccords : lettres n, e, s, w présentes, « seul » sans raccord."""
+    s = "".join(d[0] for d, on in zip(SIDES, mask) if on)
+    return s or "seul"
+
+
+def connexions_masks():
+    return [tuple(bool(i >> k & 1) for k in range(4)) for i in range(16)]
+
+
+def door_models(bid):
+    return [f"{bid}_{half}_{hinge}{'_ouverte' if op else ''}" for half in ("bas", "haut") for hinge in ("gauche", "droite") for op in (False, True)]
 
 
 def blockstate(b):
@@ -219,6 +236,25 @@ def blockstate(b):
     if k == "slab":
         return {"variants": {"type=bottom": {"model": mid(b["id"])}, "type=top": {"model": mid(b["id"] + "_haut")},
                              "type=double": {"model": mid(b["base"])}}}
+    if k == "door":
+        v = {}
+        for facing, by in DOOR_Y.items():
+            for half, hm in (("lower", "bas"), ("upper", "haut")):
+                for hinge, hn in (("left", "gauche"), ("right", "droite")):
+                    for op in (False, True):
+                        y = (by + (0 if not op else (90 if hinge == "left" else 270))) % 360
+                        e = {"model": mid(f"{b['id']}_{hm}_{hn}{'_ouverte' if op else ''}")}
+                        if y: e["y"] = y
+                        v[f"facing={facing},half={half},hinge={hinge},open={str(op).lower()}"] = e
+        return {"variants": v}
+    if k in ("pane", "fence"):
+        # une variante par jeu de raccords (16), chacune vers un modèle entier fait dans Blockbench : waterlogged est omis
+        return {"variants": {",".join(f"{d}={str(on).lower()}" for d, on in sorted(zip(SIDES, m))): {"model": mid(b["id"] + "_" + connexions_suffix(m))}
+                             for m in connexions_masks()}}
+    if k == "lantern":
+        return {"variants": {"hanging=false": {"model": mid(b["id"])}, "hanging=true": {"model": mid(b["id"] + "_pendue")}}}
+    if k == "leaves":
+        return {"variants": {"": {"model": mid(b["id"])}}}
     if k == "stairs":
         # même table que les escaliers vanilla : le côté haut regarde la direction « facing »
         base_y = {"east": 0, "south": 90, "west": 180, "north": 270}
@@ -262,8 +298,21 @@ def extra_models(b):
     return out
 
 
+def item_model(b):
+    """Porte : icône plate (texture d'item faite dans Blockbench) ; vitre et rambarde : leur modèle raccordé est-ouest ; sinon le modèle du bloc."""
+    bid = b["id"]
+    if b["kind"] == "door":
+        return {"parent": "minecraft:item/generated", "textures": {"layer0": f"{MOD_ID}:item/{bid}"}}
+    if b["kind"] in ("pane", "fence"):
+        return {"parent": f"{MOD_ID}:block/{bid}_ew"}
+    return {"parent": f"{MOD_ID}:block/{bid}"}
+
+
 def loot(b):
     entry = {"type": "minecraft:item", "name": f"{MOD_ID}:{b['id']}"}
+    if b["kind"] == "door":
+        # comme les portes vanilla : seule la moitié basse donne la porte, sinon elle tomberait deux fois
+        entry["conditions"] = [{"condition": "minecraft:block_state_property", "block": f"{MOD_ID}:{b['id']}", "properties": {"half": "lower"}}]
     if b["kind"] == "slab":
         entry["functions"] = [{"function": "minecraft:set_count", "count": 2, "add": False,
                                "conditions": [{"condition": "minecraft:block_state_property", "block": f"{MOD_ID}:{b['id']}",
@@ -284,7 +333,7 @@ def write_all():
             wj(os.path.join(BB, bid + ".bbmodel"), bbmodel(b))
         for n, m in models.items():
             wj(os.path.join(ASSETS, "models", "block", n + ".json"), m)
-        wj(os.path.join(ASSETS, "models", "item", bid + ".json"), {"parent": f"{MOD_ID}:block/{bid}"})
+        wj(os.path.join(ASSETS, "models", "item", bid + ".json"), item_model(b))
         wj(os.path.join(DATA, "loot_table", "blocks", bid + ".json"), loot(b))
         e = {"id": bid, "kind": b["kind"], "name": b["name"], "role": b["role"], "orient": b["orient"], "light": b["light"],
              "hardness": b["hardness"], "sound": b["sound"]}
@@ -293,22 +342,132 @@ def write_all():
         if b["cubes"] or b["hitbox"]: e["boxes"] = hitboxes(b)
         kit.append(e)
     wj(os.path.join(DATA, "cite_kit", "kit.json"), {"tab": TAB_TITLE, "blocks": kit})
+    write_java_blocks()
+    write_geants()
     write_lang()
     write_doc()
+    check_resources()
+
+
+# --- blocs écrits en Java et pièces géantes --------------------------------------------------
+GEANT_PLEIN = "geant_plein"
+GEANT_VIDE = "geant_vide"
+GEANT_MAX_TUILES = 64
+GEANT_REFUS = "message.interregne.geant.pas_de_place"
+GEANT_REFUS_NOMS = {"fr_fr": "Pas assez de place pour poser toute la pièce", "en_us": "Not enough room to place the whole piece"}
+
+
+def geants():
+    return json.load(open(os.path.join(DATA, "cite_kit", "geants.json"), encoding="utf-8"))["pieces"]
+
+
+def geants_cellules():
+    """Pièces exportées par kb.js (KB.saveGeant) : cellules occupées, tuiles dessinées, formes."""
+    p = os.path.join(DATA, "cite_kit", "geants_cellules.json")
+    if not os.path.exists(p):
+        return {}
+    return json.load(open(p, encoding="utf-8")).get("pieces", {})
+
+
+def write_java_blocks():
+    mid = lambda n: f"{MOD_ID}:block/{n}"
+    for jb in JAVA_BLOCKS:
+        bid = jb["id"]
+        if jb["state"] == "facing":
+            state = {"variants": {f"facing={d}": ({"model": mid(bid)} if y == 0 else {"model": mid(bid), "y": y}) for d, y in YROT.items()}}
+        else:
+            state = {"variants": {"": {"model": mid(bid)}}}
+        wj(os.path.join(ASSETS, "blockstates", bid + ".json"), state)
+        wj(os.path.join(ASSETS, "models", "item", bid + ".json"), {"parent": mid(jb.get("item", bid))})
+        if jb["loot"]:
+            wj(os.path.join(DATA, "loot_table", "blocks", bid + ".json"), loot({"id": bid, "kind": "java"}))
+
+
+def write_geants():
+    """Blockstate complet de chaque pièce (64 parts × 4 orientations) : une part dessinée pointe vers son modèle de tuile
+    exporté par kb.js, toute autre part vers le modèle vide commun. Ni butin ni item de tuile : l'item de la pièce (GeantItem)
+    a son modèle réduit, ou le béton de repli tant que la pièce n'est pas exportée."""
+    cells = geants_cellules()
+    mid = lambda n: f"{MOD_ID}:block/{n}"
+    for g in geants():
+        gid = g["id"]
+        tuiles = set(cells.get(gid, {}).get("tuiles", []))
+        v = {}
+        for d, y in YROT.items():
+            for part in range(GEANT_MAX_TUILES):
+                e = {"model": mid(f"{gid}_t{part}" if part in tuiles else GEANT_VIDE)}
+                if y: e["y"] = y
+                v[f"facing={d},part={part}"] = e
+        wj(os.path.join(ASSETS, "blockstates", gid + ".json"), {"variants": v})
+        item = {"parent": mid(gid + "_objet")} if gid in cells else {"parent": f"minecraft:block/{g['repli']}_concrete"}
+        wj(os.path.join(ASSETS, "models", "item", gid + ".json"), item)
+    wj(os.path.join(ASSETS, "blockstates", GEANT_PLEIN + ".json"), {"variants": {"": {"model": mid(GEANT_VIDE)}}})
+
+
+def lang_keys():
+    keys = {f"block.{MOD_ID}.{b['id']}": b["name"] for b in BLOCKS}
+    keys.update({f"block.{MOD_ID}.{jb['id']}": jb["name"] for jb in JAVA_BLOCKS})
+    keys.update({f"block.{MOD_ID}.{g['id']}": g["nom"] for g in geants()})
+    keys[f"block.{MOD_ID}.{GEANT_PLEIN}"] = "Remplissage de pièce géante"
+    keys[GEANT_REFUS] = GEANT_REFUS_NOMS["fr_fr"]
+    keys["itemGroup.interregne.cite_kit"] = TAB_TITLE
+    return keys
+
+
+def check_resources():
+    """Les blocs hors kit.json (Java, pièces géantes) ne sont pas vus par KitResourcesTest : on vérifie ici que tout modèle
+    référencé existe, et toutes ses textures."""
+    missing = []
+
+    def model(ref):
+        ns, path = ref.split(":")
+        if ns != MOD_ID:
+            return
+        f = os.path.join(ASSETS, "models", path + ".json")
+        if not os.path.exists(f):
+            missing.append(ref); return
+        m = json.load(open(f, encoding="utf-8"))
+        if "parent" in m:
+            model(m["parent"] if ":" in m["parent"] else "minecraft:" + m["parent"])
+        for t in m.get("textures", {}).values():
+            if ":" in t and t.split(":")[0] == MOD_ID and not os.path.exists(os.path.join(ASSETS, "textures", t.split(":")[1] + ".png")):
+                missing.append(t)
+
+    ids = [jb["id"] for jb in JAVA_BLOCKS] + [g["id"] for g in geants()] + [GEANT_PLEIN] + [b["id"] for b in BLOCKS]
+    for bid in ids:
+        st = json.load(open(os.path.join(ASSETS, "blockstates", bid + ".json"), encoding="utf-8"))
+        for v in {json.dumps(x, sort_keys=True) for x in st["variants"].values()}:
+            model(json.loads(v)["model"])
+        if bid != GEANT_PLEIN:
+            model(f"{MOD_ID}:item/{bid}")
+    for g in geants():
+        for t in geants_cellules().get(g["id"], {}).get("tuiles", []):
+            if t >= GEANT_MAX_TUILES:
+                missing.append(f"{g['id']} part {t} > 63")
+    if missing:
+        print("RESSOURCES MANQUANTES :", sorted(set(missing)))
 
 
 # --- traductions (insertion textuelle : le fichier est en CRLF, sans retour final) ----------------------
 def write_lang():
     p = os.path.join(ASSETS, "lang", "fr_fr.json")
     raw = open(p, encoding="utf-8", newline="").read()
-    keys = {f"block.{MOD_ID}.{b['id']}": b["name"] for b in BLOCKS}
-    keys["itemGroup.interregne.cite_kit"] = TAB_TITLE
+    keys = lang_keys()
     lines = raw.split("\r\n")
     kept = [l for l in lines if not any(l.lstrip().startswith(f'"{k}"') for k in keys)]
     anchor = next(i for i, l in enumerate(kept) if l.lstrip().startswith('"block.interregne.caisse_minerai"'))
     new = [f'  {json.dumps(k)}: {json.dumps(v, ensure_ascii=False)},' for k, v in keys.items()]
     kept[anchor + 1:anchor + 1] = new
     out = "\r\n".join(kept)
+    json.loads(out)
+    open(p, "w", encoding="utf-8", newline="").write(out)
+    # en_us : le kit n'y est pas traduit, seul le message de refus des pièces géantes (GeantItem) y est
+    p = os.path.join(ASSETS, "lang", "en_us.json")
+    raw = open(p, encoding="utf-8", newline="").read()
+    lines = [l for l in raw.split("\r\n") if not l.lstrip().startswith(f'"{GEANT_REFUS}"')]
+    anchor = next(i for i, l in enumerate(lines) if l.lstrip().startswith('"block.interregne.caisse_minerai"'))
+    lines[anchor + 1:anchor + 1] = [f'  {json.dumps(GEANT_REFUS)}: {json.dumps(GEANT_REFUS_NOMS["en_us"])},']
+    out = "\r\n".join(lines)
     json.loads(out)
     open(p, "w", encoding="utf-8", newline="").write(out)
 
@@ -326,7 +485,8 @@ def write_doc():
              "- **miroir** (colombage diagonal) : propriété booléenne `miroir`.",
              "- Aucun bloc n'exige d'outil ; ils tombent toujours en se cassant (loot table à soi-même).", "",
              "| Identifiant | Nom | Rôle | Orientation |", "|---|---|---|---|"]
-    names = {"non": "non", "facing": "orientable (facing)", "stairs": "orientable (facing, half, shape)", "dalle": "type bottom/top/double", "miroir": "propriété miroir", "axe": "propriété axis"}
+    names = {"porte": "porte (facing, half, hinge, open)", "connexions": "raccords aux voisins (north, east, south, west)",
+             "lanterne": "posée ou suspendue (hanging)", "non": "non", "facing": "orientable (facing)", "stairs": "orientable (facing, half, shape)", "dalle": "type bottom/top/double", "miroir": "propriété miroir", "axe": "propriété axis"}
     for b in BLOCKS:
         lines.append(f"| `{b['id']}` | {b['name']} | {b['role']} | {names[b['orient']]} |")
     lines += ["", "## Devantures de boutique", "",
@@ -335,6 +495,13 @@ def write_doc():
               "- Deux familles : suspendu (fiole, bouclier et épées, bague, grimoire, sac, pièce, cible : potence en fer forgé, chaînes ou corde) et sur console (enclume, chapeau de mage, tête de cheval, chope, marteau de commissaire-priseur, dés : planche et équerres de fer au pied de l'objet).",
               "- Les poser par `Devanture.put(canvas, x, y, z, direction, \"<métier>\")` (package `cite.build`), jamais à la main : le test `ShopFrontSignsTest` vérifie que chaque boutique en a une, accrochée à un mur, avec la place autour.",
               "- Métiers : " + ", ".join(sorted(b["id"][len("devanture_"):] for b in BLOCKS if b["id"].startswith("devanture_"))) + "."]
+    lines += ["", "## Genres vanilla, blocs en Java et pièces géantes", "",
+              "- **Portes** (`door`) : 8 modèles par porte (`<id>_bas|haut_gauche|droite[_ouverte]`), même table de blockstate que les portes vanilla, icône d'item plate (`textures/item/<id>.png`), butin seulement sur la moitié basse. Fermée, la face cloutée (face ouest du modèle sans rotation) regarde le côté d'où l'on pose la porte, la rue quand `Brush.door` la pose.",
+              "- **Vitre** (`pane`) et **rambarde** (`fence`) : un modèle par jeu de raccords (`<id>_seul`, `<id>_n`, `<id>_ne`…, lettres n, e, s, w), exporté du même `.bbmodel` par `KB.saveSet`.",
+              "- **Lanterne** (`lantern`) : `<id>` posée, `<id>_pendue` suspendue. **Haie** (`leaves`) : un modèle, non occultant comme un feuillage.",
+              "- **Blocs en Java** (hors `kit.json`) : " + ", ".join(f"`{jb['id']}`" for jb in JAVA_BLOCKS) + ". Les aiguilles des horloges et la bannière en tissu sont des modèles GeckoLib (`geo/block`, `animations/block`, sources `bbmodel/<id>_geo.bbmodel`) ; leur modèle de bloc ne sert qu'à l'item et aux particules.",
+              "- **Pièces géantes** (`geants.json`) : modélisées entières dans Blockbench puis découpées en tuiles par `KB.saveGeant(\"<id>\")`, qui écrit les modèles `<id>_t<part>`, le modèle réduit d'item `<id>_objet` et les cellules occupées dans `geants_cellules.json` (cellule occupée si les cubes en couvrent au moins un quart). Toujours posées par `Geant.put`. Le blockstate couvre les 64 parts × 4 orientations ; les parts sans tuile pointent vers `geant_vide`.",
+              ""]
     lines += ["", "## Ajouter ou retoucher un bloc", "",
               "1. Modéliser et peindre le bloc dans Blockbench (format Java Block/Item, devant vers le nord, dos contre le mur) : un script par bloc dans `art/cite-kit/blockbench-scripts/build*.js`, exécuté dans Blockbench par `KB.make(\"<id>\")`, qui exporte le modèle JSON, les textures `mat_*` et le `.bbmodel` source.",
               "2. Déclarer le bloc (identifiant, nom, rôle, propriétés) dans `art/cite-kit/kit_models.py` ; ses hitbox sont écrites par le script Blockbench dans `bb_hitboxes.json`.",

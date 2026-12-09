@@ -159,6 +159,7 @@ final class SalleDesPortails
         {
             k.set(frame, h, mid, k.stone(frame, h, mid));
         }
+        // A small banner: between the gate's lintel and the ceiling there is no room for a great one
         final Mat banner = dungeon ? Mat.kit("banniere_imperiale", Blocks.PURPLE_WALL_BANNER) : Mat.kit("banniere_imperiale", Blocks.RED_WALL_BANNER);
         k.set(west ? frame + 1 : frame - 1, FLOOR + 8, mid, banner.facing(west ? Direction.EAST : Direction.WEST));
     }
@@ -217,7 +218,8 @@ final class SalleDesPortails
         k.set(frame, FLOOR + 1, jamb + 3, bench.facing(toHall));
         k.set(frame, FLOOR + 1, jamb + 2, (west ? Blocks.CAMPFIRE : Blocks.SOUL_CAMPFIRE).defaultBlockState()
           .setValue(net.minecraft.world.level.block.CampfireBlock.FACING, toHall));
-        final Mat banner = west ? Mat.kit("banniere_imperiale", Blocks.RED_WALL_BANNER) : Mat.kit("banniere_imperiale", Blocks.PURPLE_WALL_BANNER);
+        // A great banner, two wide and three high on its middle cell, fills the recess over the brazier
+        final Mat banner = west ? EgliseMats.BANNIERE_GRANDE : EgliseMats.BANNIERE_GRANDE_VIOLET;
         k.set(frame, FLOOR + 4, jamb + 2, banner.facing(toHall));
     }
 

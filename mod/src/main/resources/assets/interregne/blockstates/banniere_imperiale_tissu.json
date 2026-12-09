@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "interregne:block/banniere_imperiale_tissu"
+    },
+    "facing=east": {
+      "model": "interregne:block/banniere_imperiale_tissu",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "interregne:block/banniere_imperiale_tissu",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "interregne:block/banniere_imperiale_tissu",
+      "y": 270
+    }
+  }
+}

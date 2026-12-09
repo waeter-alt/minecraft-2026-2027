@@ -165,6 +165,26 @@ for key, nom in (("orange", "orange"), ("turquoise", "turquoise"), ("jaune", "ja
     add(t + "_escalier", "Escalier de toile de tente " + nom, "stairs", "Pente de toile de tente du bazar (le côté haut regarde le faîte)", orient="stairs", base=t, tex=t, sound="wool", hardness=0.8)
 
 
+# 10. Cité B2b : genres vanilla (portes, vitre, rambarde, lanterne, haie) -----------------------
+# Leurs formes sont celles des blocs vanilla : aucune hitbox à déclarer. Modèles faits dans Blockbench (une variante par état, kb.js KB.saveSet).
+add("vitre_plombee", "Vitre plombée", "pane", "Vitre à losanges sertis de plomb, se raccorde aux murs et aux vitres voisines comme une vitre", orient="connexions", sound="glass", hardness=0.5)
+add("porte_cloutee", "Porte cloutée", "door", "Porte de chêne clair à pentures de fer ; fermée, sa face cloutée regarde la rue (Brush.door)", orient="porte", sound="wood", hardness=3.0)
+add("porte_sombre", "Porte sombre", "door", "Porte de chêne sombre à pentures de fer ; fermée, sa face cloutée regarde la rue (Brush.door)", orient="porte", sound="wood", hardness=3.0)
+add("rambarde", "Rambarde", "fence", "Rambarde de bois à main courante, se raccorde comme une barrière (tags fences et wooden_fences)", orient="connexions", sound="wood", hardness=2.0)
+add("lanterne", "Lanterne", "lantern", "Lanterne de fer à verre jaune, posée ou suspendue comme la lanterne vanilla (lumière 15)", orient="lanterne", light=15, sound="lantern", hardness=1.0)
+add("haie", "Haie taillée", "leaves", "Haie de buis taillée, dessinée comme un feuillage (ne pourrit jamais)", sound="grass", hardness=0.2)
+
+# Blocs écrits en Java (block entities, bloc invisible) : ils ne vont pas dans kit.json (KitBlocks les enregistre lui-même),
+# gen_kit.py n'écrit que leurs blockstates, modèles d'item, butins et noms. state : "facing" (4 orientations) ou "seul" ;
+# item : modèle de bloc montré en main (par défaut le modèle du bloc ; l'ampoule montre son globe, que le renderer seul dessine en jeu).
+JAVA_BLOCKS = (
+    dict(id="ampoule_casino", name="Ampoule du casino", state="facing", loot=True, item="ampoule_casino_objet"),
+    dict(id="foyer_effets", name="Foyer d'effets", state="seul", loot=False),
+    dict(id="horloge_clocher", name="Aiguilles de l'horloge du clocher", state="facing", loot=True),
+    dict(id="horloge_lanternon", name="Horloge du lanternon", state="facing", loot=True),
+    dict(id="banniere_imperiale_tissu", name="Bannière impériale en tissu", state="facing", loot=True),
+)
+
 # Les modèles et textures viennent tous de Blockbench : seuls blockstates, loot, traductions et catalogue sont générés ici.
 # Les hitbox viennent de bb_hitboxes.json (écrit par les scripts Blockbench).
 import json as _json

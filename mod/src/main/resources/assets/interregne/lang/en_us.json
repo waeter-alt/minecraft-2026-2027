@@ -22,6 +22,7 @@
   "block.interregne.caisse_ble": "Wheat Crate",
   "block.interregne.caisse_pierre": "Stone Crate",
   "block.interregne.caisse_minerai": "Ore Crate",
+  "message.interregne.geant.pas_de_place": "Not enough room to place the whole piece",
   "block.interregne.poste_commercial": "Trading Post",
   "block.interregne.depot_regional": "Regional Depot",
   "item.interregne.depot_regional": "Regional Depot",

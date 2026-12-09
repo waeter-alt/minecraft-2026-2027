@@ -2524,6 +2524,66 @@
       "hardness": 0.8,
       "sound": "wool",
       "base": "toile_tente_jaune"
+    },
+    {
+      "id": "vitre_plombee",
+      "kind": "pane",
+      "name": "Vitre plombée",
+      "role": "Vitre à losanges sertis de plomb, se raccorde aux murs et aux vitres voisines comme une vitre",
+      "orient": "connexions",
+      "light": 0,
+      "hardness": 0.5,
+      "sound": "glass"
+    },
+    {
+      "id": "porte_cloutee",
+      "kind": "door",
+      "name": "Porte cloutée",
+      "role": "Porte de chêne clair à pentures de fer ; fermée, sa face cloutée regarde la rue (Brush.door)",
+      "orient": "porte",
+      "light": 0,
+      "hardness": 3.0,
+      "sound": "wood"
+    },
+    {
+      "id": "porte_sombre",
+      "kind": "door",
+      "name": "Porte sombre",
+      "role": "Porte de chêne sombre à pentures de fer ; fermée, sa face cloutée regarde la rue (Brush.door)",
+      "orient": "porte",
+      "light": 0,
+      "hardness": 3.0,
+      "sound": "wood"
+    },
+    {
+      "id": "rambarde",
+      "kind": "fence",
+      "name": "Rambarde",
+      "role": "Rambarde de bois à main courante, se raccorde comme une barrière (tags fences et wooden_fences)",
+      "orient": "connexions",
+      "light": 0,
+      "hardness": 2.0,
+      "sound": "wood"
+    },
+    {
+      "id": "lanterne",
+      "kind": "lantern",
+      "name": "Lanterne",
+      "role": "Lanterne de fer à verre jaune, posée ou suspendue comme la lanterne vanilla (lumière 15)",
+      "orient": "lanterne",
+      "light": 15,
+      "hardness": 1.0,
+      "sound": "lantern"
+    },
+    {
+      "id": "haie",
+      "kind": "leaves",
+      "name": "Haie taillée",
+      "role": "Haie de buis taillée, dessinée comme un feuillage (ne pourrit jamais)",
+      "orient": "non",
+      "light": 0,
+      "hardness": 0.2,
+      "sound": "grass"
     }
   ]
 }

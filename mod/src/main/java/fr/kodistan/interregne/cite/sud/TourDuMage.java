@@ -4,11 +4,13 @@ import fr.kodistan.interregne.cite.build.Brush;
 import fr.kodistan.interregne.cite.build.Canvas;
 import fr.kodistan.interregne.cite.build.CiteStructure;
 import fr.kodistan.interregne.cite.build.Devanture;
+import fr.kodistan.interregne.cite.build.Geant;
 import fr.kodistan.interregne.cite.build.Mat;
 import fr.kodistan.interregne.cite.build.Palette;
 import fr.kodistan.interregne.cite.build.Palettes;
 import fr.kodistan.interregne.cite.build.Site;
 import fr.kodistan.interregne.cite.build.Spots;
+import fr.kodistan.interregne.cite.kit.FoyerBlock;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -22,8 +24,10 @@ import static fr.kodistan.interregne.cite.sud.Bati.outward;
 import static fr.kodistan.interregne.cite.sud.Bati.st;
 
 /**
- * The mage's tower (n° 18, shop of the magic classes): a round tower about 45 high that narrows in three stages, each
- * stage with a gallery all around, under a violet cone with a gilded weathervane. Ground floor: the shop (the mage behind a
+ * The mage's tower (n° 18, shop of the magic classes, concept 8): a violet round tower about 45 high in three drums,
+ * the last one set off-centre so the tower seems to twist, each drum with a gallery all around, under a mage's hat: a wide
+ * brim and a pointed violet cone with a gilded weathervane. Three crystals float round the last drum in enchantment
+ * glyphs; a giant golden star and a glowing rune crown the pointed door, which faces the path. Ground floor: the shop (the mage behind a
  * counter, bolts of cloth, robe mannequins, floating books over a round rug); then the tailor's workshop, the library
  * with its enchanting tables, and the observatory under the stars. Tailor's-fantasy mood: cloth, wood, violet light.
  * <p>
@@ -35,6 +39,8 @@ public final class TourDuMage implements CiteStructure
 
     private static final int CX = 10;
     private static final int CZ = 10;
+    /** Centre of the last drum, one block off the others' axis (concept 8: drums slightly shifted). */
+    private static final int CXC = CX + 1;
 
     // Radii of the wall rings (the cells on the ring are the wall; the inside is the disk within r - 1)
     private static final double RA = 8.5;
@@ -42,6 +48,14 @@ public final class TourDuMage implements CiteStructure
     private static final double RC = 6.5;
     private static final double GALLERY_B = 9.3;
     private static final double GALLERY_C = 8.4;
+    private static final double BRIM = 9.2;
+
+    @Override
+    public Baie baie()
+    {
+        // The pointed bay of 4 × 6: fixed leaves round a wicket of two leaves
+        return new Baie(4, 6);
+    }
 
     @Override
     public int clearHeight()
@@ -66,8 +80,7 @@ public final class TourDuMage implements CiteStructure
         final int f3 = yg + 24;
         final int f4 = yg + 31;
         final Palette p = Palettes.PIERRE_NOBLE.withRoof(Palettes.TUILE_VIOLETTE);
-        final Mat plaster = Palettes.CREPI_CREME;
-        final Mat violet = Mat.of(Blocks.PURPLE_TERRACOTTA);
+        final Mat violet = Mat.kit("crepi_violet", Blocks.PURPLE_TERRACOTTA);
         final Mat beam = Mat.of(Blocks.STRIPPED_DARK_OAK_WOOD);
         final Mat floorPlank = Mat.of(Blocks.DARK_OAK_PLANKS);
 
@@ -86,36 +99,38 @@ public final class TourDuMage implements CiteStructure
         }
 
         // Walls of the three stages
-        wallRing(c, CX, CZ, RA, yg + 1, f2, plaster, p, beam, seed, true);
-        wallRing(c, CX, CZ, RB, f2 + 1, f3, plaster, p, beam, seed + 1, false);
-        wallRing(c, CX, CZ, RC, f3 + 1, f4, violet, p, beam, seed + 2, false);
+        wallRing(c, CX, CZ, RA, yg + 1, f2, violet, p, beam, seed, true);
+        wallRing(c, CX, CZ, RB, f2 + 1, f3, violet, p, beam, seed + 1, false);
+        wallRing(c, CXC, CZ, RC, f3 + 1, f4, violet, p, beam, seed + 2, false);
 
         // Floors: the shop's paving, then planks; the galleries are the floors of stage B and C, wider than the wall below
-        fillDisk(c, RA - 1, yg, Bati.PAVE_PLACE.get());
-        fillDisk(c, RA - 1, f1, floorPlank.get());
-        fillDisk(c, GALLERY_B, f2, floorPlank.get());
-        fillDisk(c, GALLERY_C, f3, floorPlank.get());
-        fillDisk(c, RC - 1, f4, floorPlank.get());
+        fillDisk(c, CX, RA - 1, yg, Bati.PAVE_PLACE.get());
+        fillDisk(c, CX, RA - 1, f1, floorPlank.get());
+        fillDisk(c, CX, GALLERY_B, f2, floorPlank.get());
+        fillDisk(c, CX, GALLERY_C, f3, floorPlank.get());
+        fillDisk(c, CXC, RC - 1, f4, floorPlank.get());
         // Beams ringing each floor, inside and out
-        ringOf(c, RA - 1.5, f1, beam.get());
-        ringOf(c, RA, f2, beam.get());
-        ringOf(c, RB, f3, beam.get());
-        ringOf(c, RC, f4, beam.get());
+        ringOf(c, CX, RA - 1.5, f1, beam.get());
+        ringOf(c, CX, RA, f2, beam.get());
+        ringOf(c, CX, RB, f3, beam.get());
+        ringOf(c, CXC, RC, f4, beam.get());
         corbels(c, RA, GALLERY_B, f2 - 1);
         corbels(c, RB, GALLERY_C, f3 - 1);
         railing(c, GALLERY_B, f2 + 1);
         railing(c, GALLERY_C, f3 + 1);
 
-        // The cone: violet tiles over the observatory, a weathervane on the spire
-        final int top = Brush.cone(c, CX, CZ, RC, f4 + 1, 1.6, Palettes.TUILE_VIOLETTE);
+        // The mage's hat: a wide brim of violet tiles round the top of the last drum, then the pointed cone, about 15 high with its spire (a steeper slope leaves the courses unjoined)
+        brim(c, f4);
+        final int top = Brush.cone(c, CXC, CZ, RC, f4 + 1, 1.8, Palettes.TUILE_VIOLETTE);
         // The spire: the cone leaves its last tile loose when the slope is steep, so it is tied down by a short king post
         for (int y = top - 4; y <= top - 1; y++)
         {
-            c.set(CX, y, CZ, Palettes.TUILE_VIOLETTE.full().get());
+            c.set(CXC, y, CZ, Palettes.TUILE_VIOLETTE.full().get());
         }
-        c.set(CX, top, CZ, st(Blocks.GOLD_BLOCK));
-        c.set(CX, top + 1, CZ, Bati.GIROUETTE.get());
+        c.set(CXC, top, CZ, st(Blocks.GOLD_BLOCK));
+        c.set(CXC, top + 1, CZ, Bati.GIROUETTE.get());
         dormers(c, f4 + 1);
+        crystals(c, site, f3);
 
         interiorShop(c, site, yg, f1);
         interiorTailor(c, f1, f2, seed);
@@ -126,11 +141,49 @@ public final class TourDuMage implements CiteStructure
         windows(c, yg, f1, f2, f3, f4, p);
         entrance(c, site, p, yg, seed);
         outside(c, yg, f2, f3, seed);
-        // The plot's gate on its edge, where the logical plan declares the door (the building stands back behind its yard)
-        if (Portail.declared(site))
+    }
+
+    /** The hat's brim: a ring of tile slabs on the top of the last drum, out over its gallery, within the plot. */
+    private static void brim(final Canvas c, final int y)
+    {
+        for (int x = 0; x < 20; x++)
         {
-            Portail.gate(site, c, CX - 1, 2, yg, p.door(), st(Blocks.STONE_BRICKS), Bati.PAVE_A.get(), st(Blocks.STONE_BRICK_WALL));
+            for (int z = 0; z < 20; z++)
+            {
+                if (inDisk(x, z, CXC, CZ, BRIM) && inDisk(x, z, CX, CZ, 9.4) && !inDisk(x, z, CXC, CZ, RC))
+                {
+                    c.set(x, y, z, Palettes.TUILE_VIOLETTE.slab().slab(false));
+                }
+            }
         }
+    }
+
+    /**
+     * Three crystals floating round the last drum, under the brim and clear of the gallery's railing, each wrapped in
+     * enchantment glyphs (concept 8). They float on purpose: the checks exempt {@code cristal_flottant} by name.
+     */
+    private static void crystals(final Canvas c, final Site site, final int f3)
+    {
+        final Mat crystal = Mat.kit("cristal_flottant", Blocks.AMETHYST_CLUSTER);
+        final double[][] at = {{200, 3}, {335, 5}, {55, 4}};
+        for (final double[] a : at)
+        {
+            final int[] cell = Bati.polar(CX, CZ, a[0], 9.0);
+            if (!site.inside(cell[0], cell[1]) || inDisk(cell[0], cell[1], CX, CZ, GALLERY_C))
+            {
+                continue;
+            }
+            final int y = f3 + (int) a[1];
+            c.set(cell[0], y, cell[1], crystal.get());
+            foyer(c, cell[0], y + 1, cell[1], FoyerBlock.Effet.ENCHANTEMENT);
+        }
+    }
+
+    /** An invisible source of particles ({@code foyer_effets}), nothing where the kit is absent. */
+    private static void foyer(final Canvas c, final int x, final int y, final int z, final FoyerBlock.Effet effet)
+    {
+        final BlockState s = Mat.kit(FoyerBlock.ID, Blocks.AIR).get();
+        c.set(x, y, z, s.getBlock() instanceof FoyerBlock ? s.setValue(FoyerBlock.EFFET, effet) : s);
     }
 
     /** A round wall of ring radius r from y0 to y1: stone foot (stage A), plaster, ribs and beam rings. */
@@ -175,13 +228,13 @@ public final class TourDuMage implements CiteStructure
         }
     }
 
-    private static void fillDisk(final Canvas c, final double r, final int y, final BlockState s)
+    private static void fillDisk(final Canvas c, final int cx, final double r, final int y, final BlockState s)
     {
         for (int x = 0; x < 20; x++)
         {
             for (int z = 0; z < 20; z++)
             {
-                if (inDisk(x, z, CX, CZ, r))
+                if (inDisk(x, z, cx, CZ, r))
                 {
                     c.set(x, y, z, s);
                 }
@@ -189,13 +242,13 @@ public final class TourDuMage implements CiteStructure
         }
     }
 
-    private static void ringOf(final Canvas c, final double r, final int y, final BlockState s)
+    private static void ringOf(final Canvas c, final int cx, final double r, final int y, final BlockState s)
     {
         for (int x = 0; x < 20; x++)
         {
             for (int z = 0; z < 20; z++)
             {
-                if (onRing(x, z, CX, CZ, r))
+                if (onRing(x, z, cx, CZ, r))
                 {
                     c.set(x, y, z, s);
                 }
@@ -245,7 +298,7 @@ public final class TourDuMage implements CiteStructure
         {
             for (int k = 3; k <= 8; k++)
             {
-                final int x = CX + d.getStepX() * k;
+                final int x = CXC + d.getStepX() * k;
                 final int z = CZ + d.getStepZ() * k;
                 for (int y = yBase; y < yBase + 8; y++)
                 {
@@ -492,7 +545,7 @@ public final class TourDuMage implements CiteStructure
         {
             for (int z = 0; z < 20; z++)
             {
-                if (inDisk(x, z, CX, CZ, RC - 1))
+                if (inDisk(x, z, CXC, CZ, RC - 1))
                 {
                     c.set(x, f3, z, st(Brush.noise(seed, x, f3, z) < 0.10 ? Blocks.GLOWSTONE : Brush.noise(seed + 3, x, f3, z) < 0.35 ? Blocks.BLUE_TERRACOTTA : Blocks.BLACK_TERRACOTTA));
                 }
@@ -547,10 +600,12 @@ public final class TourDuMage implements CiteStructure
         final BlockState glass = st(Blocks.PURPLE_STAINED_GLASS_PANE);
         final int[] floors = {yg, f1, f2, f3};
         final double[] radii = {RA, RA, RB, RC};
+        final int[] centres = {CX, CX, CX, CXC};
         final int[] tops = {f1, f2, f3, f4};
         for (int level = 0; level < 4; level++)
         {
             final double r = radii[level];
+            final int cx = centres[level];
             final int base = floors[level] + 3;
             final int count = level == 3 ? 12 : 10;
             for (int k = 0; k < count; k++)
@@ -571,11 +626,11 @@ public final class TourDuMage implements CiteStructure
                 {
                     for (int z = 0; z < 20; z++)
                     {
-                        if (!onRing(x, z, CX, CZ, r))
+                        if (!onRing(x, z, cx, CZ, r))
                         {
                             continue;
                         }
-                        final double cellAngle = Math.atan2(z - CZ, x - CX);
+                        final double cellAngle = Math.atan2(z - CZ, x - cx);
                         final double diff = Math.abs(Math.atan2(Math.sin(cellAngle - a), Math.cos(cellAngle - a)));
                         if (diff * r > 0.5)
                         {
@@ -587,7 +642,7 @@ public final class TourDuMage implements CiteStructure
                         {
                             c.set(x, y, z, glass);
                         }
-                        final Direction out = outward(x, z, CX, CZ);
+                        final Direction out = outward(x, z, cx, CZ);
                         // Arched head and a stone sill
                         c.set(x, top, z, st(Blocks.PURPLE_GLAZED_TERRACOTTA));
                         c.setIfAir(x + out.getStepX(), base - 1, z + out.getStepZ(), Bati.stairs(Blocks.STONE_BRICK_STAIRS, out.getOpposite(), true));
@@ -603,17 +658,18 @@ public final class TourDuMage implements CiteStructure
     private static void entrance(final Canvas c, final Site site, final Palette p, final int yg, final long seed)
     {
         final int z = CZ + 8;
-        // Two leaves, a stone arch above, banners and lamps either side
-        Brush.door(c, CX - 1, yg + 1, z, Direction.SOUTH, p.door(), true);
-        Brush.door(c, CX, yg + 1, z, Direction.SOUTH, p.door(), false);
-        for (int x = CX - 2; x <= CX + 2; x++)
+        // The pointed bay of 4 × 6 facing the path, the building's only door (no gate before it): fixed leaves of wood
+        // round a wicket of two leaves, a glowing rune over it, the shop's sign, then the giant golden star (concept 8)
+        c.clear(CX - 2, yg + 1, z, CX + 1, yg + 6, z);
+        Geant.put(c, "vantail_bois_4x6", CX - 1, yg + 1, z, Direction.SOUTH);
+        Brush.doubleDoor(c, CX - 1, yg + 1, z, Direction.SOUTH, p.door());
+        for (final int x : new int[] {CX - 1, CX})
         {
-            c.set(x, yg + 3, z, Bati.stairs(Blocks.STONE_BRICK_STAIRS, Direction.SOUTH, true));
-            c.set(x, yg + 4, z, st(Blocks.STONE_BRICKS));
+            c.set(x, yg, z + 1, Bati.PAVE_PLACE.get());
+            Bati.kit(c, x, yg + 7, z + 1, Direction.SOUTH, "rune_lumineuse", Blocks.SEA_LANTERN);
         }
-        c.set(CX - 1, yg + 3, z, st(Blocks.PURPLE_STAINED_GLASS));
-        c.set(CX, yg + 3, z, st(Blocks.PURPLE_STAINED_GLASS));
-        Devanture.put(c, CX, yg + 5, z + 1, Direction.SOUTH, "mage");
+        Devanture.put(c, CX, yg + 9, z + 1, Direction.SOUTH, "mage");
+        Geant.put(c, "etoile_geante", CX, yg + 11, z + 1, Direction.SOUTH);
         Bati.ramp(c, site, CX - 3, CX + 3, yg, seed);
         c.set(CX - 3, yg + 1, z + 1, st(Blocks.DARK_OAK_FENCE));
         c.set(CX - 3, yg + 2, z + 1, Bati.lantern(Blocks.SOUL_LANTERN, false));
