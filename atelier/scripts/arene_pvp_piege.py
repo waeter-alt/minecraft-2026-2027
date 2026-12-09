@@ -609,12 +609,15 @@ ecrire_json(EXPORTS / "piege_pvp_cibles.json", dict(cibles, _marque="[claude-bui
 VUES = [
     ("ensemble", (C + 0.5, 64, C + 60.5), 180, 35),
     ("ensemble-haut", (C + 0.5, 90, C + 0.5), 0, 90),
-    ("cabine-interieur", (ZONES[0]["apparition"][0] + 1.5, ZONES[0]["apparition"][1] + 1.6, ZONES[0]["apparition"][2] + 0.5), 90, 25),
-    ("cabine-vue-cour", (C + 30.5, SOL + 2.6, C + 6.5), -110, -35),
+    # depuis le fond de la cabine est, vers la trappe du puits et la cour derriere les vitres
+    ("cabine-interieur", (ZONES[0]["apparition"][0] + 0.5, ZONES[0]["apparition"][1] + 1.6, ZONES[0]["apparition"][2] - 2.5), 61, 20),
+    # depuis la cour, sous la cabine est (le puits ouvert au-dessus)
+    ("cabine-vue-cour", (C + 42.5, SOL + 2.6, C + 9.5), 155, -48),
     ("noyau", (C + 0.5, H_MUR + 2.6, C - 6.5), 0, 55),
     ("couloir-nord", (C + 0.5, SOL + 2.6, zn1 + 2.5), 180, 5),
     ("galerie-nord", (XA - 2.5, H_MUR + 2.6, (zn0 + zn1) / 2), -90, 50),
-    ("ressort-labo", (LABO[0] - 4.5, SOL + 2.6, LABO[1] + 0.5), -90, -20),
+    # depuis le toit, par la trappe de la verriere : le bloc de slime du ressort en bas
+    ("ressort-labo", (LABO[0] + 0.5, H_MUR + 3.6, LABO[1] + 4.5), 180, 65),
     ("hauteur-joueur", (C - 30.5, SOL + 2.6, C + 0.5), -90, 0),
 ]
 CAPTURES.mkdir(parents=True, exist_ok=True)
