@@ -19,10 +19,10 @@ import software.bernie.geckolib.renderer.GeoBlockRenderer;
 public final class HorlogeRenderer extends GeoBlockRenderer<HorlogeBlockEntity>
 {
     /**
-     * Sign of a clockwise turn seen from the front, for a bone rotation about z. To check in game on the first capture
-     * (two different hours): if the hands run backward, flip it.
+     * Sign of a clockwise turn seen from the front, for a bone rotation about z. Checked in game: at -1 the hands showed
+     * 5 o'clock at 7 and 9 at 15, the mirror of the time.
      */
-    static final float SENS = -1F;
+    static final float SENS = 1F;
 
     private final boolean clocher;
 

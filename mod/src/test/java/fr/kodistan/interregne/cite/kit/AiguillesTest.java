@@ -26,6 +26,15 @@ class AiguillesTest
     }
 
     @Test
+    void theTwoCaptureHours()
+    {
+        // The poses that check the clocks in game (/time set 1000 and 9000): the hour hand must read 7 and 3, not
+        // their mirror 5 and 9, which is what a wrong sign in the renderer shows
+        assertArrayEquals(new double[] {210, 0}, Aiguilles.angles(1000), EPS, "1000 -> 7:00");
+        assertArrayEquals(new double[] {90, 0}, Aiguilles.angles(9000), EPS, "9000 -> 15:00");
+    }
+
+    @Test
     void anglesStayInRange()
     {
         for (double t = -48000; t <= 48000; t += 7.25)
