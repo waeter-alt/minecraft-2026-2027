@@ -33,7 +33,7 @@ final class CiteKitChecks
     /**
      * Every sloped awning has a flat one of the same height in one of the three cells in front of it (toward its
      * {@code facing}, the street) or the three behind it (the other side of a stall's ridge): no awning is all slope any
-     * more (Duncan's point 17). Returns the faults, and counts the sloped awnings seen in {@code seen[0]}.
+     * more (Duncan's point 17), and no sloped awning stands right behind another one facing the same way. Returns the faults, and counts the sloped awnings seen in {@code seen[0]}.
      */
     static List<String> auventsCombines(final CiteScene scene, final Predicate<String> parts, final int[] seen)
     {
@@ -65,6 +65,14 @@ final class CiteKitChecks
                 {
                     problems.add(part.job().name() + ": sloped awning " + CiteChecks.blockId(s) + " at " + x + " " + y + " " + z + " facing " + f
                                    + " with no flat awning in front of it or behind it");
+                }
+                // A slope right behind another one facing the same way is a staircase of slopes, not one roof
+                final BlockState ahead = scene.drawnState(x + f.getStepX(), y, z + f.getStepZ());
+                if (ahead != null && awning(ahead) && !flatAwning(ahead) && ahead.hasProperty(BlockStateProperties.HORIZONTAL_FACING)
+                    && ahead.getValue(BlockStateProperties.HORIZONTAL_FACING) == f && problems.size() < 40)
+                {
+                    problems.add(part.job().name() + ": sloped awning " + CiteChecks.blockId(s) + " at " + x + " " + y + " " + z + " facing " + f
+                                   + " with another sloped awning right in front of it");
                 }
             });
         }

@@ -293,9 +293,7 @@ public final class Marche implements CiteStructure
         uz /= n;
         final Direction in = cardinal(ux, uz);
         final int reach = (int) Math.ceil(half * Math.sqrt(2)) + 1;
-        // The awning: sloped against the back roof, flat over the counter and the front (Duncan's point 17)
-        final BlockState sloped = Auvent.incline(metier.auvent()).facing(in);
-        final BlockState flat = Auvent.droit(metier.auvent()).facing(in);
+        final java.util.Map<Long, Integer> roof = new java.util.HashMap<>();
         for (int x = (int) Math.floor(cx) - reach; x <= (int) Math.floor(cx) + reach; x++)
         {
             for (int z = (int) Math.floor(cz) - reach; z <= (int) Math.floor(cz) + reach; z++)
@@ -311,13 +309,14 @@ public final class Marche implements CiteStructure
                 final int iv = Math.min(4, Math.max(0, (int) Math.floor(a + half)));
                 final int g = site.ground(x, z);
                 c.set(x, g, z, Palettes.PLANCHER.get());
-                c.set(x, g + 4, z, iv == 0 ? Palettes.PLANCHER.get() : iv == 1 ? sloped : flat);
+                roof.put(BlockPos.asLong(x, 0, z), g);
                 if (iv == 3)
                 {
                     c.set(x, g + 1, z, COUNTER);
                 }
             }
         }
+        awning(c, roof, in, metier.auvent());
         // Posts at the four corners, a hanging lantern on the two in front
         for (final int iu : new int[] {0, 4})
         {
@@ -352,6 +351,45 @@ public final class Marche implements CiteStructure
         final int g = site.ground(p[0], p[1]);
         c.clear(p[0], g + 1, p[1], p[0], g + 3, p[1]);
         site.vendor(p[0], g + 1, p[1], in, metier.vendeur());
+    }
+
+    /**
+     * A stall's awning, 4 above the floor of each cell of {@code roof} (packed x, z → ground), as {@link Auvent#etal}
+     * lays it: a sloped row at the back and one at the front, flat rows between, the ridge across {@code in} (Duncan's
+     * point 17). A stall square to the axes on level ground is {@link Auvent#etal} itself. A stall turned at an angle has
+     * staggered edges that no rectangle covers: each line of cells running along {@code in} gets the same profile, sloped
+     * at its two ends and flat between, so no sloped block stands behind another.
+     */
+    private static void awning(final Canvas c, final java.util.Map<Long, Integer> roof, final Direction in, final String couleur)
+    {
+        int x0 = Integer.MAX_VALUE;
+        int z0 = Integer.MAX_VALUE;
+        int x1 = Integer.MIN_VALUE;
+        int z1 = Integer.MIN_VALUE;
+        final Set<Integer> grounds = new java.util.HashSet<>(roof.values());
+        for (final long k : roof.keySet())
+        {
+            x0 = Math.min(x0, BlockPos.getX(k));
+            x1 = Math.max(x1, BlockPos.getX(k));
+            z0 = Math.min(z0, BlockPos.getZ(k));
+            z1 = Math.max(z1, BlockPos.getZ(k));
+        }
+        if (grounds.size() == 1 && (long) (x1 - x0 + 1) * (z1 - z0 + 1) == roof.size())
+        {
+            Auvent.etal(c, x0, z0, x1, z1, grounds.iterator().next() + 4, in.getAxis() == Direction.Axis.Z ? Direction.Axis.X : Direction.Axis.Z, couleur);
+            return;
+        }
+        final BlockState toFront = Auvent.incline(couleur).facing(in);
+        final BlockState toBack = Auvent.incline(couleur).facing(in.getOpposite());
+        final BlockState flat = Auvent.droit(couleur).facing(in);
+        for (final var e : roof.entrySet())
+        {
+            final int x = BlockPos.getX(e.getKey());
+            final int z = BlockPos.getZ(e.getKey());
+            final boolean front = roof.containsKey(BlockPos.asLong(x + in.getStepX(), 0, z + in.getStepZ()));
+            final boolean back = roof.containsKey(BlockPos.asLong(x - in.getStepX(), 0, z - in.getStepZ()));
+            c.set(x, e.getValue() + 4, z, front == back ? flat : front ? toBack : toFront);
+        }
     }
 
     /**

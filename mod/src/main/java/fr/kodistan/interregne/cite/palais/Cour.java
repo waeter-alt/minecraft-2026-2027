@@ -165,9 +165,6 @@ final class Cour
         b.p.chandelier(52, b.g + 9, 57, 1);
         b.c.set(47, b.g + 9, 57, Pen.TRIM.get());
         b.c.set(52, b.g + 9, 57, Pen.TRIM.get());
-        // The imperial banner over the arch, in cloth (Duncan's point 20): hung from the top of the gate wall, its middle on
-        // the arch's, and gilded studs on its keystone
-        b.c.set(49, b.g + 12, 59, Pen.BANNIERE_TISSU.facing(Direction.SOUTH));
         // The gate's guard, and visitors crossing the court, on cells the court's later passes and its neighbours leave
         // free (CiteSpawnsClearTest): the east guard one block out of the pillar, the others off the basin and the steps
         Vie.figurant(b.site, 46, b.g + 1, 60, Direction.SOUTH, "garde_imperial", "grille-o");
@@ -175,6 +172,7 @@ final class Cour
         Vie.figurant(b.site, 38, b.g + 1, 47, Direction.EAST, "passante", "cour-1");
         Vie.figurant(b.site, 60, b.g + 1, 51, Direction.WEST, "bourgeois", "cour-2");
         Vie.figurant(b.site, 49, b.g + 1, 48, Direction.NORTH, "courtisan", "cour-3");
+        // Gilded studs on the keystone
         b.c.set(49, b.g + 9, 58, Pen.GOLD.get());
         b.c.set(50, b.g + 9, 58, Pen.GOLD.get());
     }
@@ -219,6 +217,15 @@ final class Cour
             b.p.lamp(x, y + 1, 58);
             b.p.lamp(x, y + 1, 56);
         }
+        // The imperial banner in cloth over the arch (Duncan's point 20). Its cloth hangs 8¼ blocks under its block and the
+        // wall over the arch is 4 rows high, so the banner rises on an attic as wide as the arch, on the deck's outer edge:
+        // hung at g+19, the cloth stops at g+10¾, clear of the opening (up to g+8) and of the studs on the keystone (g+9)
+        final int top = b.g + 19;
+        b.p.box(46, y, 58, 53, top, 58, Pen.STONE);
+        b.p.box(46, y, 58, 46, top, 58, Pen.TRIM);
+        b.p.box(53, y, 58, 53, top, 58, Pen.TRIM);
+        b.p.box(46, top + 1, 58, 53, top + 1, 58, Pen.TRIM);
+        b.c.set(49, top, 59, Pen.BANNIERE_TISSU.facing(Direction.SOUTH));
     }
 
     // ───────────────────────────────────────────────── portico
