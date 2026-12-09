@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=y": {
+      "model": "interregne:block/cadre_dore"
+    },
+    "axis=z": {
+      "model": "interregne:block/cadre_dore",
+      "x": 90
+    },
+    "axis=x": {
+      "model": "interregne:block/cadre_dore",
+      "x": 90,
+      "y": 90
+    }
+  }
+}

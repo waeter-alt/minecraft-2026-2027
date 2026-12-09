@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "interregne:block/colonne_chapiteau"
+    },
+    "facing=east": {
+      "model": "interregne:block/colonne_chapiteau",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "interregne:block/colonne_chapiteau",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "interregne:block/colonne_chapiteau",
+      "y": 270
+    }
+  }
+}

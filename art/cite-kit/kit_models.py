@@ -58,6 +58,7 @@ add("lanterne_rue", "Lanterne de rue", "deco", "Lampadaire sur poteau, éclaire 
 add("banc", "Banc de rue", "facing", "Banc en bois, dossier côté mur (le devant regarde la direction du bloc)", orient="facing", hardness=1.5, sound="wood", seat=True)
 add("jardiniere", "Jardinière fleurie", "facing", "Bac de fleurs à poser aux fenêtres et au bord des rues", orient="facing", hardness=1.0, sound="wood")
 add("fontaine_bec", "Bec de fontaine", "facing", "Fontaine murale : un bec verse l'eau dans un petit bassin (dos contre le mur)", orient="facing", hardness=2.0)
+add("fontaine_bec_seul", "Bec de fontaine sans vasque", "facing", "Bec de laiton seul dont le filet d'eau tombe d'un bloc : pour verser dans un bassin ou un canal (dos contre le mur)", orient="facing", hardness=2.0)
 add("borne", "Borne de pierre", "deco", "Borne qui protège les coins de rue et les quais", light=9, hardness=2.0)
 
 add("lanterne_suspendue", "Lanterne suspendue", "deco", "Lanterne à chaîne, à suspendre sous une poutre ou un auvent (lumière 15)", light=15, sound="lantern", hardness=1.0)
@@ -65,9 +66,10 @@ for key, nom in (("", "bois"), ("_vert", "vert"), ("_rouge", "rouge"), ("_bleu",
     add("volet" + key, "Volet " + nom, "facing", "Volet à lames posé à plat contre le mur, à côté d'une fenêtre (dos contre le mur, le devant regarde la rue)", orient="facing", sound="wood", hardness=1.0)
 
 # 5. Commerce -------------------------------------------------------------
-for key, nom in (("rouge", "rouge"), ("bleu", "bleu"), ("vert", "vert")):
-    tex = "kit_auvent_" + key
-    add("auvent_raye_" + key, "Auvent rayé " + nom, "facing", "Auvent de boutique, pente vers l'extérieur (dos contre le mur)", orient="facing", sound="wool", hardness=0.8)
+# Auvents (B2b) : deux modèles par couleur, à combiner (Auvent.pose) : l'incliné contre le mur, puis les droits devant lui, le dernier montrant son lambrequin.
+for key, nom in (("rouge", "rouge"), ("bleu", "bleu"), ("vert", "vert"), ("orange", "orange"), ("turquoise", "turquoise"), ("jaune", "jaune")):
+    add("auvent_raye_" + key, "Auvent rayé " + nom, "facing", "Auvent incliné, premier rang contre le mur (dos contre le mur) ; se prolonge vers la rue par l'auvent droit de même couleur", orient="facing", sound="wool", hardness=0.8)
+    add("auvent_raye_" + key + "_droit", "Auvent rayé " + nom + " droit", "facing", "Auvent droit à lambrequin festonné, posé devant l'auvent incliné de même couleur (le lambrequin regarde la direction du bloc)", orient="facing", sound="wool", hardness=0.8)
 add("etal_marche", "Étal de marché", "facing", "Comptoir de vente garni de fruits", orient="facing", hardness=1.5, sound="wood")
 for key, nom, tex in (("pommes", "de pommes", "kit_pommes"), ("poissons", "de poissons", "kit_poissons"),
                       ("tissus", "de tissus", "kit_tissus"), ("legumes", "de légumes", "kit_legumes")):
@@ -107,6 +109,7 @@ for s in SIGNS:
 # 6. Remparts et palais ---------------------------------------------------
 add("merlon_cite", "Merlon de la cité", "facing", "Créneau de rempart avec meurtrière, à alterner avec du vide ; la meurtrière regarde la direction du bloc", orient="facing", hardness=2.5)
 add("banniere_imperiale", "Bannière impériale", "facing", "Bannière murale à la couronne impériale (dos contre le mur)", orient="facing", sound="wool", hardness=0.8, cutout=True)
+add("banniere_imperiale_grande", "Grande bannière impériale", "facing", "Grande bannière murale à la rosace d'or (2 blocs de large, 3 de haut), ancrée sur sa cellule du milieu : la cellule au-dessus, celle en dessous et les côtés restent vides (dos contre le mur)", orient="facing", sound="wool", hardness=0.8, cutout=True)
 add("girouette", "Girouette", "deco", "Girouette dorée pour couronner un toit ou une tour", sound="metal", hardness=1.0, cutout=True)
 
 # 7. Ambiance -------------------------------------------------------------
@@ -123,6 +126,43 @@ add("roue_roulette", "Roue de roulette", "facing", "Roue de roulette sur sa tabl
 add("lustre_dore", "Lustre doré", "deco", "Lustre de cristal et d'or, à suspendre au plafond (lumière 15)", light=15, sound="lantern", hardness=1.0)
 add("pas_de_tir", "Pas de tir", "facing", "Planche de tir du stand d'archerie : la ligne dorée regarde les cibles (le devant regarde la direction du bloc)", orient="facing", hardness=1.5, sound="wood")
 add("tableau_scores", "Tableau des scores", "facing", "Tableau de parchemin des meilleurs tireurs (dos contre le mur, le devant regarde la direction du bloc)", orient="facing", hardness=1.5, sound="wood")
+
+
+# 9. Cité B2b : palettes et matériaux des boutiques ------------------------------------
+add("plancher", "Plancher", "full", "Plancher et bardage de planches brunes", tex="plancher", sound="wood", hardness=1.5)
+add("pierre_taillee", "Pierre taillée", "full", "Pierre de taille claire des murs et soubassements", tex="pierre_taillee", hardness=2.0)
+add("pierre_chainage", "Pierre de chaînage", "full", "Grosse pierre d'angle claire des chaînages, piles et encadrements", tex="pierre_chainage", hardness=2.0)
+add("brique_cheminee", "Brique de cheminée", "full", "Brique rouge des cheminées", tex="brique_cheminee", hardness=2.0)
+add("marbre", "Marbre blanc", "full", "Marbre veiné de la banque", tex="marbre", hardness=2.0)
+add("colonne_fut", "Fût de colonne cannelé", "facing", "Tronçon de colonne de marbre cannelée, 2,5 blocs de diamètre, centré sur son bloc : les cellules voisines restent libres", orient="facing", hardness=2.0)
+add("colonne_chapiteau", "Chapiteau de colonne", "facing", "Chapiteau à volutes et filets d'or, à poser sur le fût (les volutes regardent la direction du bloc et son opposé)", orient="facing", hardness=2.0)
+add("crepi_bleu_nuit", "Crépi bleu nuit", "full", "Mur bleu nuit de l'Hôtel des Ventes et de l'enchanteur", tex="crepi_bleu_nuit", hardness=1.5)
+add("crepi_noir", "Crépi noir", "full", "Mur noir du casino", tex="crepi_noir", hardness=1.5)
+add("crepi_violet", "Crépi violet", "full", "Mur violet du casino et de la tour du mage", tex="crepi_violet", hardness=1.5)
+add("crepi_sauge", "Crépi vert sauge", "full", "Mur vert sauge de l'apothicaire", tex="crepi_sauge", hardness=1.5)
+add("poutre_laiton", "Poutre cerclée de laiton", "pillar", "Poutre sombre cerclée de laiton, tournée selon son axe", orient="axe", tex="poutre_laiton", sound="wood", hardness=1.5)
+add("neon_cyan", "Néon cyan", "full", "Bandeau lumineux à deux tubes cyan du casino (lumière 15)", tex="neon_cyan", light=15, sound="glass", hardness=1.0)
+add("pierre_noire", "Pierre noire", "full", "Moellons de pierre noire de la forge", tex="pierre_noire", hardness=2.5)
+add("brique_sombre", "Brique sombre", "full", "Brique sombre et noircie de la cheminée de la forge", tex="brique_sombre", hardness=2.0)
+add("bardage_clair", "Bardage clair", "full", "Planches claires à recouvrement des écuries", tex="bardage_clair", sound="wood", hardness=1.5)
+add("peau_tendue", "Peau tendue", "full", "Panneau de cuir tendu et lacé de l'atelier d'armes", tex="peau_tendue", sound="wool", hardness=1.0)
+add("cristal_flottant", "Cristal flottant", "deco", "Cristal arcanique qui flotte dans l'air, autour de la tour du mage (lumière 12)", light=12, sound="glass", hardness=1.0)
+add("rune_lumineuse", "Rune lumineuse", "facing", "Plaque de pierre gravée d'une rune lumineuse (dos contre le mur, lumière 9)", orient="facing", light=9, hardness=1.5)
+add("herbes_sechees", "Herbes séchées", "deco", "Bottes d'herbes qui sèchent sous une perche, à suspendre sous un auvent ou une poutre", sound="grass", hardness=0.5, cutout=True)
+add("ballot", "Ballot de marchandises", "deco", "Ballot de toile ficelé, surmonté d'un petit ballot rouge, pour le bazar et les quais", sound="wool", hardness=1.0)
+add("cadre_dore", "Cadre doré", "pillar", "Moulure dorée des vitrines, tournée selon son axe", orient="axe", tex="cadre_dore", sound="metal", hardness=1.5)
+add("fanion", "Fanions", "facing", "Guirlande de fanions sur une corde, tendue le long de la direction perpendiculaire au bloc", orient="facing", sound="wool", hardness=0.5, cutout=True)
+for key, nom, role, sound in (("dalle_couverture", "Dalles de couverture", "Couverture en dalles de pierre claire du temple de la banque", "stone"),
+                              ("chaume", "Chaume", "Toit de chaume des écuries", "grass"),
+                              ("tuile_turquoise", "Tuiles turquoise", "Toit turquoise du bazar", "stone"),
+                              ("tuile_verte", "Tuiles vertes", "Toit vert du stand de tir", "stone")):
+    add(key, nom, "full", role, tex=key, sound=sound, hardness=1.5)
+    add(key + "_escalier", "Escalier : " + nom.lower(), "stairs", role + " (marche : le côté haut regarde le faîtage)", orient="stairs", base=key, tex=key, sound=sound, hardness=1.5)
+    add(key + "_dalle", "Dalle : " + nom.lower(), "slab", role + " (bas de pente, égouts)", orient="dalle", base=key, tex=key, sound=sound, hardness=1.5)
+for key, nom in (("orange", "orange"), ("turquoise", "turquoise"), ("jaune", "jaune")):
+    t = "toile_tente_" + key
+    add(t, "Toile de tente " + nom, "full", "Toile de tente du bazar", tex=t, sound="wool", hardness=0.8)
+    add(t + "_escalier", "Escalier de toile de tente " + nom, "stairs", "Pente de toile de tente du bazar (le côté haut regarde le faîte)", orient="stairs", base=t, tex=t, sound="wool", hardness=0.8)
 
 
 # Les modèles et textures viennent tous de Blockbench : seuls blockstates, loot, traductions et catalogue sont générés ici.
