@@ -1,0 +1,31 @@
+{
+  "values": {
+    "donjon:cape_lestee": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "donjon:cape_lestee"
+        }
+      ],
+      "value": "legendaire"
+    },
+    "donjon:grappin": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "donjon:grappin"
+        }
+      ],
+      "value": "legendaire"
+    },
+    "donjon:paravoile": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:item_exists",
+          "item": "donjon:paravoile"
+        }
+      ],
+      "value": "legendaire"
+    }
+  }
+}
