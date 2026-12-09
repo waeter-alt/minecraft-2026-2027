@@ -17,7 +17,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
  * The imperial market: one row per crate, under small column heads (with, on their right, what pays here: the colony's
- * treasury and the purse together). Each row has the crate, the imperial stock with its gauge (amber when it runs low,
+ * treasury and the purse together; under the rows when the heads also hold VENDRE and ACHETER). Each row has the crate, the imperial stock with its gauge (amber when it runs low,
  * prices then climb), what the player carries, and the two prices inside their buttons. Shift trades several at once.
  */
 public final class MarketScreen extends CounterScreen
@@ -38,6 +38,9 @@ public final class MarketScreen extends CounterScreen
     private int sellW;
     private int buyW;
     private boolean shortNames;
+    /** Whether the buttons hold their verb; otherwise VENDRE and ACHETER head their columns, for every row alike. */
+    private boolean verbs;
+    private boolean paysOnTop;
 
     private MarketScreen(final OpenMarketPayload state)
     {
@@ -111,12 +114,22 @@ public final class MarketScreen extends CounterScreen
      */
     private int priceWidth(final String verb, final String figure)
     {
-        return bold(verb) + 5 + 12 + 3 + font.width(figure) + 10;
+        return bold(verb) + 5 + 12 + 3 + font.width(figure) + 8;
+    }
+
+    /**
+     * The stock line of a row, as the row draws it: « bas ↑ » only when the stock runs low.
+     */
+    private Component stockLine(final int stock)
+    {
+        final boolean low = stock < LOW_STOCK;
+        final String text = stock + (stock > 0 && low ? " · bas ↑" : "");
+        return low ? Component.literal(text).withStyle(ChatFormatting.BOLD) : Component.literal(text);
     }
 
     /**
      * Lays the columns out for this width: full crate names and verbs in the buttons when they fit, then short names, then
-     * the buttons share what is left (their verb goes first).
+     * the buttons share what is left and their verb moves to the VENDRE / ACHETER heads, for every row at once.
      */
     private void layout(final int width)
     {
@@ -125,14 +138,17 @@ public final class MarketScreen extends CounterScreen
         int shortW = 0;
         int sellNeed = 0;
         int buyNeed = 0;
+        stockW = 0;
         for (int i = 0; i < crates.length; i++)
         {
             fullNames = Math.max(fullNames, bold(crates[i].displayName()));
             shortW = Math.max(shortW, bold(shortName(crates[i])));
             sellNeed = Math.max(sellNeed, priceWidth("Vendre", "+" + Wallet.format(state.sell()[i])));
-            buyNeed = Math.max(buyNeed, priceWidth("Acheter", Wallet.format(state.buy()[i])));
+            final long buy = state.buy()[i];
+            buyNeed = Math.max(buyNeed, priceWidth("Acheter", state.purse() < buy ? Wallet.format(state.purse()) + " / " + Wallet.format(buy) : Wallet.format(buy)));
+            stockW = Math.max(stockW, font.width(stockLine(state.stock()[i])));
         }
-        stockW = Math.max(small("STOCK IMPÉRIAL"), font.width("888 · bas ↑"));
+        stockW = Math.max(stockW, Math.max(small("STOCK IMPÉRIAL"), 24));
         carriedW = Math.max(small("SUR VOUS"), font.width("88"));
         final int fixed = 24 + 6 + stockW + 6 + carriedW + 6 + 3 + 5;
         shortNames = fixed + fullNames + sellNeed + buyNeed > width;
@@ -140,7 +156,8 @@ public final class MarketScreen extends CounterScreen
         stockX = 24 + nameW + 6;
         carriedX = stockX + stockW + 6;
         final int room = width - (fixed + nameW);
-        if (sellNeed + buyNeed <= room)
+        verbs = sellNeed + buyNeed <= room;
+        if (verbs)
         {
             sellW = sellNeed;
             buyW = buyNeed;
@@ -160,19 +177,42 @@ public final class MarketScreen extends CounterScreen
         small(graphics, Component.literal("CAISSE"), x + 24, y + 1, Palette.MUTED);
         small(graphics, Component.literal("STOCK IMPÉRIAL"), x + stockX, y + 1, Palette.MUTED);
         small(graphics, Component.literal("SUR VOUS"), x + carriedX, y + 1, Palette.MUTED);
-        final Component pays = Component.literal("Trésor + bourse : ").append(Component.literal(Wallet.format(state.purse())).withStyle(ChatFormatting.BOLD));
-        final int paysW = Math.round(font.width(pays) * SMALL);
-        final int px = x + width - 4 - paysW;
-        if (px - 9 > x + carriedX + carriedW + 4)
+        final int buyX = x + width - 5 - buyW;
+        final int sellX = buyX - 3 - sellW;
+        if (!verbs)
         {
-            Ui.coinTight(graphics, px - 9, y, 7);
-            small(graphics, pays, px, y + 1, Palette.MUTED);
-            if (Ui.inside(mouseX, mouseY, px - 9, y - 1, paysW + 9, 9))
-            {
-                hint = "Un achat se paie avec le trésor de votre colonie et votre bourse réunis.";
-            }
+            small(graphics, Component.literal("VENDRE"), sellX + (sellW - small("VENDRE")) / 2, y + 1, Palette.MUTED);
+            small(graphics, Component.literal("ACHETER"), buyX + (buyW - small("ACHETER")) / 2, y + 1, Palette.MUTED);
+        }
+        paysOnTop = verbs && x + width - 4 - paysW() - 9 > x + carriedX + carriedW + 4;
+        if (paysOnTop)
+        {
+            pays(graphics, mouseX, mouseY, x + width - 4 - paysW(), y);
         }
         return y + 10;
+    }
+
+    private Component pays()
+    {
+        return Component.literal("Trésor + bourse : ").append(Component.literal(Wallet.format(state.purse())).withStyle(ChatFormatting.BOLD));
+    }
+
+    private int paysW()
+    {
+        return Math.round(font.width(pays()) * SMALL);
+    }
+
+    /**
+     * What pays for a purchase here, its coin left of px.
+     */
+    private void pays(final GuiGraphics graphics, final int mouseX, final int mouseY, final int px, final int y)
+    {
+        Ui.coinTight(graphics, px - 9, y, 7);
+        small(graphics, pays(), px, y + 1, Palette.MUTED);
+        if (Ui.inside(mouseX, mouseY, px - 9, y - 1, paysW() + 9, 9))
+        {
+            hint = "Un achat se paie avec le trésor de votre colonie et votre bourse réunis.";
+        }
     }
 
     @Override
@@ -193,9 +233,7 @@ public final class MarketScreen extends CounterScreen
             graphics.drawString(font, Component.literal(shortNames ? shortName(crate) : crate.displayName()).withStyle(ChatFormatting.BOLD), x + 24, y + 8, Palette.INK, false);
 
             // The imperial stock and its gauge
-            final String stockText = stock + (stock > 0 && low ? " · bas ↑" : "");
-            final Component stockLine = low ? Component.literal(stockText).withStyle(ChatFormatting.BOLD) : Component.literal(stockText);
-            graphics.drawString(font, stockLine, x + stockX, y + 5,
+            graphics.drawString(font, stockLine(stock), x + stockX, y + 5,
               stock <= 0 ? Palette.RED : low ? Palette.AMBER_TEXT : Palette.MUTED, false);
             final int barW = stockW;
             graphics.fill(x + stockX, y + 16, x + stockX + barW, y + 18, Palette.PAPER_DARK);
@@ -213,14 +251,20 @@ public final class MarketScreen extends CounterScreen
             final int by = y + (ROW_H - BTN_H) / 2;
             final int buyX = x + width - 5 - buyW;
             final int sellX = buyX - 3 - sellW;
-            priced(graphics, mouseX, mouseY, sellX, by, sellW, BTN_H, "Vendre", state.sell()[i], carried, carried > 0, true,
+            priced(graphics, mouseX, mouseY, sellX, by, sellW, BTN_H, verbs ? "Vendre" : "", state.sell()[i], carried, carried > 0, true,
               carried > 0 ? "Vous recevez " + couronnes(state.sell()[i]) + " par caisse. Maj : par " + SHIFT_BATCH + "." : "Vous n'en portez pas.",
               () -> trade(RegionActionPayload.MARKET_SELL, index));
             final boolean canBuy = stock > 0 && state.purse() >= state.buy()[i];
             final String why = stock <= 0 ? "Plus aucune en stock." : "Une caisse pour " + couronnes(state.buy()[i]) + ". Maj+clic : par " + SHIFT_BATCH + ".";
-            priced(graphics, mouseX, mouseY, buyX, by, buyW, BTN_H, "Acheter", state.buy()[i], state.purse(), canBuy, false, why,
+            priced(graphics, mouseX, mouseY, buyX, by, buyW, BTN_H, verbs ? "Acheter" : "", state.buy()[i], state.purse(), canBuy, false, why,
               () -> trade(RegionActionPayload.MARKET_BUY, index));
             y += ROW_H + 2;
+        }
+        if (!paysOnTop)
+        {
+            // The heads hold VENDRE and ACHETER: what pays goes under the rows, on the right
+            pays(graphics, mouseX, mouseY, x + width - 4 - paysW(), y + 1);
+            y += 11;
         }
         return y;
     }
