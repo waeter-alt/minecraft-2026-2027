@@ -1,0 +1,23 @@
+# [claude-build] arene_pvp_feu.py : poses RouteShot de l'arene du Feu : nom x y z yaw pitch [heure]
+# dimension=interregne:arene_feu
+vue_ensemble_sud 0 150 75 180 50 6000
+vue_ensemble_est 80 130 10 90 35
+vue_haut 0 175 1 180 89
+loge_est_dedans 46.5 102.6 0.5 90 12
+loge_est_depuis_arene 23.5 93 0.5 270 -20
+loge_ouest_dedans -46.5 102.6 -0.5 -90 12
+loge_ouest_depuis_arene -23.5 93 -0.5 90 -20
+loge_sud_dedans 0.5 102.6 46.5 180 12
+loge_sud_depuis_arene 0.5 93 23.5 360 -20
+loge_nord_dedans -0.5 102.6 -46.5 0 12
+loge_nord_depuis_arene -0.5 93 -23.5 180 -20
+forge_enclume 0.5 97 14.5 180 15
+forge_table_hauteur_joueur 3.5 94.62 0.5 90 0
+cheminee_18_bouche 13.3 66.6 3.8 288 10
+cheminee_18_sortie 15.5 91 3 90 30
+cheminee_103_bouche -4.4 66.6 13.4 13 10
+cheminee_103_sortie 2.5 91 10 90 30
+lac_ilot 11.5 72 -0.5 90 18
+pont_est_hauteur_joueur 24.5 88.62 0.5 270 5
+pont_sud_hauteur_joueur 0.5 88.62 24.5 360 5
+eruption_vue 30 125 45 145 35 6000

@@ -1,0 +1,168 @@
+package fr.kodistan.interregne.client.arena.gimmick;
+
+import fr.kodistan.interregne.arena.gimmick.FeuGimmick;
+import fr.kodistan.interregne.client.arena.GimmickHudLayer;
+import fr.kodistan.interregne.network.ArenaFxPayload;
+import fr.kodistan.interregne.network.ArenaGimmickPayload;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.ViewportEvent;
+import org.joml.Vector3f;
+
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
+
+/**
+ * The look of the Feu's Eruption: the camera shakes while it is announced (harder as the end of the warning nears) and
+ * a little while it lasts, the fog turns red, and each bomb's landing spot shows a dark ring with an orange one that
+ * closes on it as the bomb comes down: you look up, you read the ground, you step aside. A bomb's burst close by jolts
+ * the camera. Everything follows what the server sends: nothing to put back when the Eruption ends or the player leaves.
+ */
+final class FeuFx
+{
+    private static final DustParticleOptions RING = new DustParticleOptions(new Vector3f(0.12F, 0.04F, 0.02F), 1.6F);
+    private static final DustParticleOptions CLOSING = new DustParticleOptions(new Vector3f(1F, 0.45F, 0.05F), 1.3F);
+    private static final float WARNING_SHAKE = 0.9F;
+    private static final float ACTIVE_SHAKE = 0.3F;
+    private static final float RED = 0.35F;
+    private static final double IMPACT_FELT = 9;
+
+    private record Shadow(Vec3 at, int total, float radius, int[] left)
+    {
+    }
+
+    private static final List<Shadow> SHADOWS = new ArrayList<>();
+    private static float shake;
+    private static float jolt;
+    private static float red;
+    private static int time;
+
+    private FeuFx()
+    {
+    }
+
+    static void onFx(final ArenaFxPayload payload)
+    {
+        if (payload.points().isEmpty())
+        {
+            return;
+        }
+        final Vec3 at = payload.points().get(0);
+        if (FeuGimmick.FX_SHADOW.equals(payload.kind()))
+        {
+            SHADOWS.add(new Shadow(at, Math.max(1, payload.ticks()), Math.max(0.5F, payload.strength()), new int[] {Math.max(1, payload.ticks())}));
+        }
+        else if (FeuGimmick.FX_IMPACT.equals(payload.kind()))
+        {
+            final var player = Minecraft.getInstance().player;
+            if (player != null)
+            {
+                final double distance = player.position().distanceTo(at);
+                if (distance < IMPACT_FELT)
+                {
+                    jolt = Math.max(jolt, (float) (1.6 * (1 - distance / IMPACT_FELT)));
+                }
+            }
+        }
+    }
+
+    static void onTick(final ClientTickEvent.Post event)
+    {
+        final ClientLevel level = Minecraft.getInstance().level;
+        if (level == null || Minecraft.getInstance().isPaused())
+        {
+            if (level == null)
+            {
+                SHADOWS.clear();
+                shake = 0;
+                jolt = 0;
+                red = 0;
+            }
+            return;
+        }
+        time++;
+        final ArenaGimmickPayload state = GimmickHudLayer.state();
+        float shakeTarget = 0;
+        float redTarget = 0;
+        if (state != null && FeuGimmick.ERUPTION.equals(state.event()))
+        {
+            if (state.phase() == ArenaGimmickPayload.WARNING)
+            {
+                final float done = state.phaseTicks() <= 0 ? 1 : 1 - Mth.clamp(state.ticksLeft() / (float) state.phaseTicks(), 0, 1);
+                shakeTarget = WARNING_SHAKE * (0.3F + 0.7F * done);
+                redTarget = RED * 0.4F * done;
+            }
+            else if (state.phase() == ArenaGimmickPayload.ACTIVE)
+            {
+                shakeTarget = ACTIVE_SHAKE;
+                redTarget = RED;
+            }
+        }
+        shake += (shakeTarget - shake) * 0.08F;
+        red += (redTarget - red) * 0.05F;
+        jolt *= 0.8F;
+        if (jolt < 0.01F)
+        {
+            jolt = 0;
+        }
+
+        final Iterator<Shadow> it = SHADOWS.iterator();
+        while (it.hasNext())
+        {
+            final Shadow shadow = it.next();
+            final int left = --shadow.left()[0];
+            if (left < 0)
+            {
+                it.remove();
+                continue;
+            }
+            if (left % 2 != 0)
+            {
+                continue;
+            }
+            final double y = shadow.at().y + 0.08;
+            final int points = 18;
+            final double closing = 0.4 + (shadow.radius() - 0.4) * left / (double) shadow.total();
+            for (int i = 0; i < points; i++)
+            {
+                final double angle = Math.PI * 2 * i / points + time * 0.05;
+                level.addParticle(RING, shadow.at().x + Math.cos(angle) * shadow.radius(), y, shadow.at().z + Math.sin(angle) * shadow.radius(), 0, 0, 0);
+                if (i % 2 == 0)
+                {
+                    level.addParticle(CLOSING, shadow.at().x + Math.cos(-angle) * closing, y + 0.05, shadow.at().z + Math.sin(-angle) * closing, 0, 0, 0);
+                }
+            }
+            level.addParticle(ParticleTypes.SMOKE, shadow.at().x, y, shadow.at().z, 0, 0.01, 0);
+        }
+    }
+
+    static void onCamera(final ViewportEvent.ComputeCameraAngles event)
+    {
+        final float amount = shake + jolt;
+        if (amount <= 0.001F)
+        {
+            return;
+        }
+        final float t = time + (float) event.getPartialTick();
+        event.setYaw(event.getYaw() + Mth.sin(t * 1.7F) * amount * 0.6F);
+        event.setPitch(event.getPitch() + Mth.cos(t * 2.3F) * amount * 0.5F);
+        event.setRoll(event.getRoll() + Mth.sin(t * 3.1F) * amount * 0.4F);
+    }
+
+    static void onFogColor(final ViewportEvent.ComputeFogColor event)
+    {
+        if (red <= 0.001F)
+        {
+            return;
+        }
+        event.setRed(event.getRed() + (0.95F - event.getRed()) * red);
+        event.setGreen(event.getGreen() + (0.28F - event.getGreen()) * red);
+        event.setBlue(event.getBlue() + (0.06F - event.getBlue()) * red);
+    }
+}
