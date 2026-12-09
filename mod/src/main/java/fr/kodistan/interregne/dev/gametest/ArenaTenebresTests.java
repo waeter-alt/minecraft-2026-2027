@@ -314,6 +314,36 @@ public final class ArenaTenebresTests
     }
 
     /**
+     * A spell of a kit (Spell Engine: an indirect magic hurt from its caster) and a shot are heard as a shot, a bare
+     * hand as a blow; a hurt with no player behind it, or on oneself, is no one's noise. The caster close to a
+     * listening point gets a wave sent to the enemy.
+     */
+    @GameTest(template = "empty", batch = "arene_tenebres_sort", timeoutTicks = 400)
+    public static void aSpellGivesItsCasterAway(final GameTestHelper helper)
+    {
+        final ArenaLayout layout = new ArenaLayout(List.of(), List.of(), List.of(), gimmick(), List.of(), List.of());
+        run(helper, layout, 2, setup -> {
+            final ServerPlayer caster = setup.players().get(0);
+            final ServerPlayer target = setup.players().get(1);
+            setup.stand(caster, SENSOR.offset(3, 0, 0));
+            setup.stand(target, SENSOR.offset(3, 0, 10));
+            final var sources = target.damageSources();
+            helper.assertTrue(TenebresParts.noiseOf(sources.indirectMagic(caster, caster), target) == TenebresGimmick.Noise.SHOT,
+              "un sort n'est pas entendu comme un tir");
+            helper.assertTrue(TenebresParts.noiseOf(sources.playerAttack(caster), target) == TenebresGimmick.Noise.BLOW,
+              "un coup de poing n'est pas entendu comme un coup");
+            helper.assertTrue(TenebresParts.noiseOf(sources.magic(), target) == null, "un dégât sans lanceur fait du bruit");
+            helper.assertTrue(TenebresParts.noiseOf(sources.indirectMagic(target, target), target) == null, "se blesser soi-même fait du bruit");
+
+            final List<ServerPlayer> told = TenebresGimmick.INSTANCE.noise(setup.level(), setup.arena(), setup.layout(), caster,
+              TenebresParts.noiseOf(sources.indirectMagic(caster, caster), target));
+            helper.assertTrue(told.size() == 1 && told.get(0) == target, "le sort près d'un capteur n'envoie pas d'onde à l'ennemi");
+            setup.cleanup();
+            helper.succeed();
+        });
+    }
+
+    /**
      * During the blackout every living fighter has Darkness; one who dies loses it (the respawn clears every effect) and
      * has it back within a second of coming back; after the blackout, nobody keeps it.
      */

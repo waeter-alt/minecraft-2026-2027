@@ -9,9 +9,15 @@ import fr.kodistan.interregne.arena.ArenaSessions;
 import fr.kodistan.interregne.arena.Arenas;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.Item;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.ArrowLooseEvent;
 import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
 import net.neoforged.neoforge.registries.DeferredItem;
@@ -48,6 +54,15 @@ public final class TenebresParts
                 heard(player, TenebresGimmick.Noise.SHOT);
             }
         });
+        // The kits' spells (Spell Engine) fire neither event above: any hurt a player deals gives them away, so a
+        // caster in the dark is heard like an archer. A hurt the arena cancels (safe zone, ally) never gets here.
+        NeoForge.EVENT_BUS.addListener(LivingDamageEvent.Post.class, event -> {
+            final TenebresGimmick.Noise noise = noiseOf(event.getSource(), event.getEntity());
+            if (noise != null && event.getSource().getEntity() instanceof ServerPlayer player)
+            {
+                heard(player, noise);
+            }
+        });
         ArenaEvents.addStateProvider((player, builder) -> {
             if (ArenaEvents.gimmick() != TenebresGimmick.INSTANCE || !(player.level() instanceof ServerLevel level))
             {
@@ -59,6 +74,21 @@ public final class TenebresParts
                 builder.extra.putUUID(TenebresGimmick.EXTRA_CARRIER, carrier.getUUID());
             }
         });
+    }
+
+    /**
+     * The noise a hurt makes for the player who dealt it: a blow when they hit with their own hand, a shot otherwise
+     * (projectile, spell); null when no other player's hand is behind it.
+     */
+    @Nullable
+    public static TenebresGimmick.Noise noiseOf(final DamageSource source, final LivingEntity victim)
+    {
+        final Entity attacker = source.getEntity();
+        if (!(attacker instanceof ServerPlayer) || attacker == victim || source.is(DamageTypeTags.BYPASSES_INVULNERABILITY))
+        {
+            return null;
+        }
+        return source.getDirectEntity() == attacker && source.is(DamageTypes.PLAYER_ATTACK) ? TenebresGimmick.Noise.BLOW : TenebresGimmick.Noise.SHOT;
     }
 
     /** A blow or a shot in the open Ténèbres: heard like a move, and never muffled. */
