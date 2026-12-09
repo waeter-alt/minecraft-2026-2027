@@ -2,7 +2,7 @@ package fr.kodistan.interregne.cite.jeux;
 
 import fr.kodistan.interregne.cite.build.Brush;
 import fr.kodistan.interregne.cite.build.Devanture;
-import fr.kodistan.interregne.cite.build.Brush.RoofKind;
+import fr.kodistan.interregne.cite.build.Geant;
 import fr.kodistan.interregne.cite.build.Brush.Timber;
 import fr.kodistan.interregne.cite.build.Canvas;
 import fr.kodistan.interregne.cite.build.CiteStructure;
@@ -10,7 +10,6 @@ import fr.kodistan.interregne.cite.build.Mat;
 import fr.kodistan.interregne.cite.build.Palette;
 import fr.kodistan.interregne.cite.build.Palettes;
 import fr.kodistan.interregne.cite.build.Site;
-import fr.kodistan.interregne.cite.sud.Portail;
 import fr.kodistan.interregne.cite.build.Spots;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Blocks;
@@ -19,20 +18,36 @@ import net.minecraft.world.level.block.state.BlockState;
 import java.util.List;
 
 /**
- * The casino (n° 24), 35 × 30 on the plan: a round entrance rotunda under a slate cone and a gilded weathervane, a hall
- * with a hipped roof where the changer's dais, a roulette, blackjack, poker and baccarat tables, a wheel of fortune and
- * a row of arcade games stand under hanging chandeliers, and two wings (cream plaster and timber, gabled) filled with rows
- * of slot machines. A paved forecourt with cherry trees, golden lions, benches and lamp posts welcomes the player.
+ * The casino (n° 24, concept 3), 35 × 30 on the plan: a flat-roofed box of black plaster framed in gold, its parapet
+ * violet, and on its front a great panel that rises above the roof, ringed with bulbs that blink in two alternating
+ * phases round the giant name "CASINO". Under the panel, a foyer the width of the front, entered by a double door of five
+ * cut into great wooden leaves (conception B2b §7.1), a cyan neon band over it; giant dice on the forecourt. Behind the
+ * foyer, the hall where the changer's dais, a roulette, blackjack, poker and baccarat tables, a wheel of fortune and a
+ * row of arcade games stand under hanging chandeliers, and two wings filled with rows of slot machines. A paved
+ * forecourt with cherry trees, golden lions, benches and lamp posts welcomes the player.
  * <p>
  * The games are Kirri's Casino's ({@link Tables}), bet in Couronnes: the croupier on his dais is the changer who turns
  * any coin into the single Couronnes the tables take ({@link ChangeurBehaviour}).
  * <p>
  * Everything follows from the plot's width and depth: the hall is 17 wide on a 35-wide plot, the wings 6 each, the
- * hall's front wall stands 14 from the plot's front, the rotunda between. The front is the plot's south.
+ * hall's front wall stands 14 from the plot's front, the foyer between it and the façade. The front is the plot's south.
  */
 public final class CasinoImperial implements CiteStructure
 {
     public static final String ID = "casino_imperial";
+
+    private static final String VANTAIL = "vantail_bois_5x4";
+    private static final String NOM     = "nom_casino";
+    private static final String DE      = "de_geant";
+    /** Height of the walls (the roof deck is one higher), of the panel's top over the ground. */
+    private static final int MUR = 10;
+    private static final int PANNEAU = 18;
+
+    @Override
+    public Baie baie()
+    {
+        return new Baie(5, 4);
+    }
 
     @Override
     public List<Sample> samples()
@@ -57,23 +72,40 @@ public final class CasinoImperial implements CiteStructure
         final int zf = d - 14;
         final int wz0 = 4;
         final int wz1 = zf - 2;
-        final int cz = zf + 5;
+        final int[] declared = s.porteBatiment();
+        final int dx = declared != null ? declared[0] : cx;
+        final int zD = declared != null ? declared[1] : d - 5;
+        final int fx0 = 3;
+        final int fx1 = w - 4;
 
-        final Palette stone = Palettes.PIERRE_NOBLE.withRoof(Palettes.TUILE_ROUGE).withPlaster(Palettes.CREPI_CREME).withTimber(Palettes.COLOMBAGE)
-          .withShutter(Palettes.VOLET_ROUGE).withDoor(Palettes.PORTE_SOMBRE);
-        final Palette wing = Palettes.COLOMBAGES.withRoof(Palettes.TUILE_ROUGE).withShutter(Palettes.VOLET_ROUGE).withDoor(Palettes.PORTE_SOMBRE);
+        final Palette stone = Palettes.PIERRE_NOBLE.withPlaster(Deco.CREPI_NOIR).withTimber(Deco.CADRE_DORE).withShutter(Palettes.VOLET_ROUGE)
+          .withDoor(Palettes.PORTE_SOMBRE);
+        final Palette wing = Palettes.COLOMBAGES.withPlaster(Deco.CREPI_NOIR).withTimber(Deco.CADRE_DORE).withShutter(Palettes.VOLET_ROUGE)
+          .withDoor(Palettes.PORTE_SOMBRE);
 
         ground(s, c, g, w, d, seed);
         hall(s, g, hx0, hx1, hz0, zf, cx, stone, seed);
         wing(s, g, 2, 7, wz0, wz1, true, wing, seed);
         wing(s, g, w - 8, w - 3, wz0, wz1, false, wing, seed + 1);
+        for (final int gap : new int[] {hx0 - 1, hx1 + 1})
+        {
+            c.fill(gap, g, wz0, gap, g + MUR, wz1, Deco.CREPI_NOIR.get());
+        }
         passages(c, g, hx0, hx1, wz0, wz1, stone);
-        rotunda(c, g, cx, cz, zf, hx0, hx1, stone, seed);
-        forecourt(c, g, w, d, cx, cz, Math.max(0, Math.min(4, g - s.ground(cx, d))), seed);
+        foyer(s, c, g, fx0, fx1, zf, zD, cx, dx, stone, seed);
+        toit(c, g, w, d, new int[][] {{hx0, hz0, hx1, zf}, {2, wz0, w - 3, wz1}, {fx0, zf, fx1, zD}});
+        panneau(c, g, fx0, fx1, zD, dx);
+        forecourt(c, g, w, d, dx, zD + 1, Math.max(0, Math.min(4, g - s.ground(dx, d))), seed);
+        // Giant dice thrown on the forecourt, either side of the way in
+        if (d - zD > 4)
+        {
+            Geant.put(c, DE, dx - 9, g + 1, zD + 2, Direction.SOUTH);
+            Geant.put(c, DE, dx + 10, g + 1, zD + 2, Direction.SOUTH);
+        }
 
         // Who plays here: the croupier on his dais, facing the hall
         s.vendor(cx, g + 2, hz0 + 2, Direction.SOUTH, ChangeurBehaviour.VENDOR);
-        s.animal(cx - 3, g + 1, cz + 6, "minecraft:cat", "chat");
+        s.animal(fx0 + 3, g + 1, Math.min(d - 1, zD + 3), "minecraft:cat", "chat");
         // The house is never empty: players at the roulette and the tables, a guard on each side of the door
         Spots.figurant(s, cx - 1, g + 1, hz0 + 5, Direction.SOUTH, "bourgeois", "roulette-o");
         Spots.figurant(s, cx + 1, g + 1, hz0 + 5, Direction.SOUTH, "passante", "roulette-e");
@@ -82,14 +114,8 @@ public final class CasinoImperial implements CiteStructure
         Spots.figurant(s, hx1 - 5, g + 1, hz0 + 12, Direction.EAST, "passante", "baccarat");
         Spots.figurant(s, 4, g + 1, wz0 + 6, Direction.WEST, "ouvrier", "machines-o");
         Spots.figurant(s, w - 5, g + 1, wz0 + 8, Direction.EAST, "bourgeois", "machines-e");
-        Spots.figurant(s, cx - 4, g + 1, cz - 2, Direction.SOUTH, "garde_imperial", "porte-o");
-        Spots.figurant(s, cx + 4, g + 1, cz - 2, Direction.SOUTH, "garde_imperial", "porte-e");
-        // The plot's gate on its edge, where the logical plan declares the door (the building stands back behind its yard).
-        // No fence: the forecourt stays open; the gate off the door's axis waits for B2 to redraw the casino
-        if (Portail.declared(s))
-        {
-            Portail.gate(s, c, Portail.declaredX(s), 2, g, stone.door(), stone.trim().get(), Palettes.PAVE.get(), null);
-        }
+        Spots.figurant(s, dx - 4, g + 1, zD - 2, Direction.SOUTH, "garde_imperial", "porte-o");
+        Spots.figurant(s, dx + 5, g + 1, zD - 2, Direction.SOUTH, "garde_imperial", "porte-e");
     }
 
     // --- the ground and the forecourt -------------------------------------------------------------------------------
@@ -116,9 +142,8 @@ public final class CasinoImperial implements CiteStructure
      * steps down the last rows to the street's level ({@code drop} of them, none on level ground), flanked by retaining
      * walls, planters and lamps.
      */
-    private static void forecourt(final Canvas c, final int g, final int w, final int d, final int cx, final int cz, final int drop, final long seed)
+    private static void forecourt(final Canvas c, final int g, final int w, final int d, final int cx, final int z0, final int drop, final long seed)
     {
-        final int z0 = cz + 4;
         final int stepZ = d - drop;
         final int half = 6;
         for (int x = 0; x < w; x++)
@@ -178,8 +203,12 @@ public final class CasinoImperial implements CiteStructure
                 }
             }
             c.set(x, g, z0 + 2, Blocks.GRASS_BLOCK.defaultBlockState());
-            Deco.tree(c, x, g, z0 + 2, seed + x, true);
-            c.set(x, g + 1, z0 + 4, Deco.BANC.facing(Direction.NORTH));
+            // A flowering bush, not a tree: the forecourt is too shallow for a crown to stay inside the plot
+            c.set(x, g + 1, z0 + 2, Blocks.FLOWERING_AZALEA.defaultBlockState());
+            if (z0 + 4 < d)
+            {
+                c.set(x, g + 1, z0 + 4, Deco.BANC.facing(Direction.NORTH));
+            }
         }
         // Flower planters on the court's street edge, either side of the steps
         for (int x = 2; x < w - 2; x += 3)
@@ -197,7 +226,7 @@ public final class CasinoImperial implements CiteStructure
     {
         final Canvas c = s.canvas();
         final int mid = g + 6;
-        final int top = g + 10;
+        final int top = g + MUR;
         // Floor: a chessboard of black and white marble, the aisle red
         c.fill(x0, g, z0, x1, g, z1, p.base().get());
         for (int x = x0 + 1; x < x1; x++)
@@ -329,16 +358,6 @@ public final class CasinoImperial implements CiteStructure
                 c.set(x, top - 2, z, Deco.LUSTRE_CRISTAL.get());
             }
         }
-        Brush.roof(c, x0, z0, x1, z1, top, RoofKind.CROUPE, 1, 1, p.roof(), null);
-        // The ridge's weathervane
-        for (int y = top + 20; y > top; y--)
-        {
-            if (!c.isAir(cx, y, (z0 + z1) / 2))
-            {
-                c.set(cx, y + 1, (z0 + z1) / 2, Mat.kit("girouette", Blocks.LIGHTNING_ROD).get());
-                break;
-            }
-        }
     }
 
     // --- the wings --------------------------------------------------------------------------------------------------
@@ -347,7 +366,7 @@ public final class CasinoImperial implements CiteStructure
     {
         final Canvas c = s.canvas();
         final int mid = g + 5;
-        final int top = g + 9;
+        final int top = g + MUR;
         c.fill(x0, g, z0, x1, g, z1, p.base().get());
         c.fill(x0 + 1, g, z0 + 1, x1 - 1, g, z1 - 1, p.floor().get());
         Brush.stoneWall(c, x0, z1, x1, z1, g + 1, mid - 1, p, seed);
@@ -401,8 +420,7 @@ public final class CasinoImperial implements CiteStructure
         c.set(x0 + 1, g + 3, z1 + 1, Deco.BANNIERE.facing(Direction.SOUTH));
         c.set(x1 - 1, g + 3, z1 + 1, Deco.BANNIERE.facing(Direction.SOUTH));
         Brush.wallLantern(c, west ? x0 : x1, g + 2, z1, Direction.SOUTH, p);
-        Brush.roof(c, x0, z0, x1, z1, top, RoofKind.PIGNON_Z, 1, 1, p.roof(), p.plaster());
-        // A chimney on the back slope
+        // A chimney on the roof deck
         Brush.chimney(c, west ? x0 + 1 : x1 - 1, z0 + 2, top + 1, top + 3, p);
     }
 
@@ -439,111 +457,150 @@ public final class CasinoImperial implements CiteStructure
         }
     }
 
-    // --- the rotunda ------------------------------------------------------------------------------------------------
+    // --- the foyer, the roof deck, the panel -------------------------------------------------------------------------
 
-    private static void rotunda(final Canvas c, final int g, final int cx, final int cz, final int zf, final int hx0, final int hx1, final Palette p, final long seed)
+    /**
+     * The foyer the width of the front, between the hall's front wall and the façade: a chessboard floor, a fountain of
+     * coins, a chandelier, the big banners on its back wall; the way through the hall's front wall; on the façade, the
+     * great wooden leaves with the double door cut in them, a cyan neon band over them, the sign over the door.
+     */
+    private static void foyer(final Site s, final Canvas c, final int g, final int x0, final int x1, final int zf, final int zD, final int cx, final int dx,
+      final Palette p, final long seed)
     {
-        final double r = 3.5;
-        final int top = g + 13;
-        for (int x = cx - 4; x <= cx + 4; x++)
+        for (int x = x0; x <= x1; x++)
         {
-            for (int z = cz - 4; z <= cz + 4; z++)
+            for (int z = zf; z <= zD; z++)
             {
-                final double dist = Math.hypot(x - cx, z - cz);
-                if (dist > r)
+                final boolean wall = x == x0 || x == x1 || z == zf || z == zD;
+                if (z == zf && !c.isAir(x, g + 2, z))
                 {
+                    // The hall's own front wall
                     continue;
                 }
-                final boolean wall = dist > r - 1.1;
-                c.set(x, g, z, wall ? p.base().get() : (Math.round(dist) % 2 == 0 ? Blocks.SMOOTH_QUARTZ.defaultBlockState() : Blocks.POLISHED_BLACKSTONE.defaultBlockState()));
+                c.set(x, g, z, wall ? p.base().get() : (x + z) % 2 == 0 ? Blocks.POLISHED_BLACKSTONE.defaultBlockState() : Blocks.SMOOTH_QUARTZ.defaultBlockState());
                 if (wall)
                 {
-                    for (int y = g + 1; y <= top; y++)
+                    c.set(x, g + 1, z, p.base().get());
+                    for (int y = g + 2; y <= g + MUR; y++)
                     {
-                        final boolean band = y == g + 5 || y == g + 9 || y == top;
-                        c.set(x, y, z, band ? p.trim().get() : Brush.noise(seed, x, y, z) < 0.2 ? p.baseAlt().get() : p.base().get());
+                        c.set(x, y, z, y == g + MUR ? Deco.CADRE_DORE.axis(z == zf || z == zD ? Direction.Axis.X : Direction.Axis.Z) : Deco.CREPI_NOIR.get());
                     }
                 }
                 else
                 {
-                    c.clear(x, g + 1, z, x, top, z);
+                    c.clear(x, g + 1, z, x, g + MUR, z);
                 }
             }
         }
-        // The grand doorway to the south: a door in a frame of glass, a glazed fanlight over it
-        final int dz = cz + 3;
+        // The way north into the hall
         for (int x = cx - 1; x <= cx + 1; x++)
         {
-            c.clear(x, g + 1, dz, x, g + 4, dz);
-            if (x == cx)
-            {
-                Brush.door(c, x, g + 1, dz, Direction.SOUTH, p.door(), false);
-            }
-            else
-            {
-                c.set(x, g + 1, dz, p.window().get());
-                c.set(x, g + 2, dz, p.window().get());
-            }
-            c.set(x, g + 3, dz, p.window().get());
-            c.set(x, g + 4, dz, p.trim().get());
+            c.clear(x, g + 1, zf, x, g + 4, zf);
+            c.set(x, g, zf, Blocks.RED_CONCRETE.defaultBlockState());
+            c.set(x, g + 5, zf, Deco.CADRE_DORE.axis(Direction.Axis.X));
         }
-        // The way north into the hall: through the ring, the narrow gap under the eaves and the hall's front wall
-        for (int x = cx - 1; x <= cx + 1; x++)
+        // The cyan neon band across the façade, over the leaves
+        for (int x = x0 + 1; x < x1; x++)
         {
-            for (int z = zf; z <= cz - 3; z++)
+            c.set(x, g + 6, zD, Deco.NEON_CYAN.get());
+        }
+        // The great leaves and the double door cut in them; the sign over them
+        c.clear(dx - 2, g + 1, zD, dx + 2, g + 4, zD);
+        Geant.put(c, VANTAIL, dx, g + 1, zD, Direction.SOUTH);
+        Brush.doubleDoor(c, dx, g + 1, zD, Direction.SOUTH, p.door());
+        Devanture.put(c, dx, g + 7, zD + 1, Direction.SOUTH, "casino");
+        // Inside: a red carpet from the door to the hall, the fountain of coins, a chandelier, the big banners and the neon 777
+        for (int z = zf + 1; z < zD; z++)
+        {
+            c.set(dx, g, z, Blocks.RED_CONCRETE.defaultBlockState());
+            c.set(dx + 1, g, z, Blocks.RED_CONCRETE.defaultBlockState());
+        }
+        final int zm = (zf + zD) / 2;
+        for (final int fx : new int[] {dx - 6, dx + 7})
+        {
+            c.set(fx, g + 1, zm, Palettes.PIERRE.get());
+            c.set(fx, g + 2, zm, Deco.FONTAINE_OR.get());
+            c.set(fx, g + MUR, zm, Deco.LUSTRE_CRISTAL.get());
+        }
+        for (final int bx : new int[] {x0 + 3, x1 - 3})
+        {
+            if (c.isAir(bx, g + 4, zf + 1))
             {
-                c.clear(x, g + 1, z, x, g + 4, z);
-                c.set(x, g, z, Blocks.POLISHED_BLACKSTONE.defaultBlockState());
-                c.set(x, g + 5, z, p.trim().get());
+                c.set(bx, g + 4, zf + 1, Deco.BANNIERE_GRANDE.facing(Direction.SOUTH));
             }
         }
-        for (final int x : new int[] {cx - 2, cx + 2})
+        c.setIfAir(cx + 3, g + 4, zf + 1, Deco.NEON_777.facing(Direction.SOUTH));
+        for (final int lx : new int[] {x0 + 1, x1 - 1})
         {
-            for (int z = zf + 1; z <= cz - 3; z++)
+            c.set(lx, g + 1, zD - 1, Deco.JARDINIERE.get());
+        }
+    }
+
+    /**
+     * The flat roof: a deck of black plaster over every mass, one above the walls, and a violet parapet round its edge.
+     */
+    private static void toit(final Canvas c, final int g, final int w, final int d, final int[][] masses)
+    {
+        final boolean[][] on = new boolean[w][d];
+        for (final int[] m : masses)
+        {
+            for (int x = m[0]; x <= m[2]; x++)
             {
-                for (int y = g + 1; y <= g + 5; y++)
+                for (int z = m[1]; z <= m[3]; z++)
                 {
-                    c.set(x, y, z, p.base().get());
+                    on[x][z] = true;
                 }
             }
         }
-        // Windows round the ring, high up, on every eighth of the circle but the doorway's
-        for (int x = cx - 4; x <= cx + 4; x++)
+        final int y = g + MUR + 1;
+        for (int x = 0; x < w; x++)
         {
-            for (int z = cz - 4; z <= cz + 4; z++)
+            for (int z = 0; z < d; z++)
             {
-                final double dist = Math.hypot(x - cx, z - cz);
-                if (dist > r || dist <= r - 1.1 || z > cz + 1)
+                if (!on[x][z])
                 {
                     continue;
                 }
-                final double angle = (Math.toDegrees(Math.atan2(z - cz, x - cx)) + 360) % 45;
-                if (angle < 14 || angle > 31)
+                c.set(x, y, z, Deco.CREPI_NOIR.get());
+                final boolean edge = x == 0 || z == 0 || x == w - 1 || z == d - 1 || !on[x - 1][z] || !on[x + 1][z] || !on[x][z - 1] || !on[x][z + 1];
+                if (edge)
                 {
-                    c.set(x, g + 7, z, p.window().get());
-                    c.set(x, g + 8, z, p.window().get());
-                    c.set(x, g + 11, z, p.window().get());
+                    c.set(x, y + 1, z, Deco.CREPI_VIOLET.get());
                 }
             }
         }
-        // A fountain of coins in the foyer, on a pedestal
-        c.set(cx, g + 1, cz - 1, Palettes.PIERRE.get());
-        c.set(cx, g + 2, cz - 1, Deco.FONTAINE_OR.get());
-        for (int x = cx - 3; x <= cx + 3; x++)
+    }
+
+    /**
+     * The great panel: the façade rises above the roof up to {@link #PANNEAU}, ringed with bulbs whose two phases blink in
+     * turn, the giant name in the middle.
+     */
+    private static void panneau(final Canvas c, final int g, final int x0, final int x1, final int zD, final int dx)
+    {
+        for (int x = x0; x <= x1; x++)
         {
-            c.set(x, top - 1, cz, Palettes.COLOMBAGE.axis(Direction.Axis.X));
+            for (int y = g + MUR + 1; y <= g + PANNEAU; y++)
+            {
+                c.set(x, y, zD, x == x0 || x == x1 || y == g + PANNEAU ? Deco.CREPI_VIOLET.get() : Deco.CREPI_NOIR.get());
+            }
         }
-        c.set(cx, top - 2, cz, Deco.LUSTRE_CRISTAL.get());
-        // The slate cone, a weathervane on its tip
-        final int tip = Brush.cone(c, cx, cz, r, top, 1.5, Palettes.ARDOISE);
-        c.set(cx, tip - 2, cz, Palettes.ARDOISE.full().get());
-        c.set(cx, tip, cz, Mat.kit("girouette", Blocks.LIGHTNING_ROD).get());
-        // Signs, banners and lanterns on the hall's front wall beside the rotunda
-        Devanture.put(c, cx - 4, g + 4, zf + 1, Direction.SOUTH, "casino");
-        c.set(cx + 4, g + 4, zf + 1, Deco.NEON_777.facing(Direction.SOUTH));
-        for (final int dx : new int[] {-1, 1})
+        int i = 0;
+        for (int x = x0; x <= x1; x++)
         {
-            c.set(Math.max(hx0, Math.min(hx1, cx + dx * 6)), g + 4, zf + 1, Deco.BANNIERE.facing(Direction.SOUTH));
+            c.set(x, g + PANNEAU, zD + 1, Deco.ampoule(Direction.SOUTH, i++ % 2 == 0));
         }
+        for (int y = g + PANNEAU - 1; y >= g + 9; y--)
+        {
+            c.set(x1, y, zD + 1, Deco.ampoule(Direction.SOUTH, i++ % 2 == 0));
+        }
+        for (int x = x1 - 1; x >= x0; x--)
+        {
+            c.set(x, g + 9, zD + 1, Deco.ampoule(Direction.SOUTH, i++ % 2 == 0));
+        }
+        for (int y = g + 10; y < g + PANNEAU; y++)
+        {
+            c.set(x0, y, zD + 1, Deco.ampoule(Direction.SOUTH, i++ % 2 == 0));
+        }
+        Geant.put(c, NOM, dx, g + 11, zD + 1, Direction.SOUTH);
     }
 }

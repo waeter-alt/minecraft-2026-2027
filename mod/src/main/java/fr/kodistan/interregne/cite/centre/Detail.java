@@ -50,9 +50,30 @@ final class Detail
     static final Mat PAVE_B         = Mat.kit("pave_cite_b", Blocks.COBBLESTONE);
     static final Mat PAVE_PLACE     = Mat.kit("pave_place", Blocks.STONE_BRICKS);
     static final Mat FONTAINE_BEC   = Mat.kit("fontaine_bec", Blocks.STONE_BRICK_STAIRS);
+    // B2b (conception §3, §6, §7): the materials of the rebuilt centre, the big wall banner, the particle source and the clock
+    /** The imperial banner widened to 2 × 3 blocks, anchored on its middle cell: one block of room above, below and to each side. */
+    static final Mat BANNIERE_GRANDE   = Mat.kit("banniere_imperiale_grande", Blocks.RED_WALL_BANNER);
+    static final Mat MARBRE            = Mat.kit("marbre", Blocks.QUARTZ_BLOCK);
+    static final Mat COLONNE_FUT       = Mat.kit("colonne_fut", Blocks.QUARTZ_PILLAR);
+    static final Mat COLONNE_CHAPITEAU = Mat.kit("colonne_chapiteau", Blocks.CHISELED_QUARTZ_BLOCK);
+    static final Palette.Roof DALLE_COUVERTURE = new Palette.Roof(Mat.kit("dalle_couverture_escalier", Blocks.STONE_STAIRS),
+      Mat.kit("dalle_couverture_dalle", Blocks.SMOOTH_STONE_SLAB), Mat.kit("dalle_couverture", Blocks.SMOOTH_STONE));
+    static final Mat CREPI_BLEU_NUIT   = Mat.kit("crepi_bleu_nuit", Blocks.BLUE_TERRACOTTA);
+    static final Mat POUTRE_LAITON     = Mat.kit("poutre_laiton", Blocks.STRIPPED_ACACIA_LOG);
+    static final Mat CADRE_DORE        = Mat.kit("cadre_dore", Blocks.GOLD_BLOCK);
+    static final Mat HORLOGE_LANTERNON = Mat.kit("horloge_lanternon", Blocks.LIGHT_BLUE_GLAZED_TERRACOTTA);
+    /** Invisible particle source ({@code foyer_effets}); a lit campfire stands in while the kit is missing. */
+    static final Mat FOYER             = Mat.kit("foyer_effets", Blocks.CAMPFIRE);
 
     private Detail()
     {
+    }
+
+    /** The particle source set to one effect (the stand-in campfire as it is). */
+    static BlockState foyer(final fr.kodistan.interregne.cite.kit.FoyerBlock.Effet effet)
+    {
+        final BlockState s = FOYER.get();
+        return s.hasProperty(fr.kodistan.interregne.cite.kit.FoyerBlock.EFFET) ? s.setValue(fr.kodistan.interregne.cite.kit.FoyerBlock.EFFET, effet) : s;
     }
 
     static BlockState state(final Block b)

@@ -2,6 +2,7 @@ package fr.kodistan.interregne.cite.centre;
 
 import fr.kodistan.interregne.cite.build.Brush;
 import fr.kodistan.interregne.cite.build.Devanture;
+import fr.kodistan.interregne.cite.build.Geant;
 import fr.kodistan.interregne.cite.build.Brush.RoofKind;
 import fr.kodistan.interregne.cite.build.Brush.Timber;
 import fr.kodistan.interregne.cite.build.Canvas;
@@ -12,7 +13,7 @@ import fr.kodistan.interregne.cite.build.Palettes;
 import fr.kodistan.interregne.cite.build.Site;
 import fr.kodistan.interregne.cite.build.Spots;
 import fr.kodistan.interregne.cite.centre.Toiture.Aile;
-import fr.kodistan.interregne.cite.sud.Portail;
+import fr.kodistan.interregne.cite.kit.FoyerBlock;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -22,15 +23,26 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The tavern-inn (n° 15): four storeys of warm plaster and dark timbers under red tiles, a cross-gabled front wing with two
- * balconies and the sign of the mug, a kitchen wing behind, a big chimney on the end wall. Inside, a lively common room
- * (bar and barrels with the innkeeper behind, tables, a fireplace, chandeliers), the kitchen, and three floors of guest rooms
- * along a corridor, each with a real bed. Outside, a terrace with tables under strings of lanterns, barrels, a wood pile and
- * a small kitchen garden.
+ * The tavern-inn (n° 15, concept 4): four storeys of warm plaster and dark timbers under brown shingles, a cross-gabled front
+ * wing, a kitchen wing behind, a big chimney on the end wall whose smoke rises day and night. A giant barrel lying on its
+ * side is the porch: one walks in through its open end, four blocks by four, to the door at its back; the giant mug,
+ * foam and all, hangs from a full timber gallows at the corner of the front wing. Inside, a lively common room (bar and
+ * barrels with the innkeeper behind, tables, a fireplace, chandeliers), the kitchen, and three floors of guest rooms along
+ * a corridor, each with a real bed. Outside, a terrace with tables, a string of lanterns, and a small kitchen garden.
  */
 public final class Taverne implements CiteStructure
 {
     public static final String ID = "taverne";
+
+    private static final String TONNEAU = "tonneau_geant";
+    private static final String CHOPE   = "chope_geante";
+
+    /** The barrel's open end, four by four: the opening the sign stands over. */
+    @Override
+    public Baie baie()
+    {
+        return new Baie(4, 4);
+    }
 
     @Override
     public List<Sample> samples()
@@ -47,15 +59,18 @@ public final class Taverne implements CiteStructure
         final int yg = site.y();
         final long seed = site.seed();
         final int mid = w / 2;
-        final Palette p = Palettes.COLOMBAGES.withPlaster(Palettes.CREPI_OCRE).withShutter(Palettes.VOLET_ROUGE).withDoor(Palettes.PORTE);
+        final Palette p = Palettes.COLOMBAGES.withPlaster(Palettes.CREPI_OCRE).withShutter(Palettes.VOLET_ROUGE).withDoor(Palettes.PORTE)
+          .withRoof(Palettes.TUILE_BRUNE);
+        // The door's two leaves on either side of the plot's middle, the barrel and the front wing centred on them
+        final int ax = (w - 1) / 2;
 
         final int x0 = 3;
         final int x1 = w - 4;
         final int zf = d - 8;
         final int zb = zf - 14;
-        final int zq = zf + 3;
-        final int px0 = mid - 5;
-        final int px1 = mid + 4;
+        final int zq = zf + 2;
+        final int px0 = ax - 4;
+        final int px1 = ax + 5;
         final int bx0 = mid - 5;
         final int bx1 = mid + 5;
         final int bz0 = Math.max(1, zb - 4);
@@ -98,14 +113,15 @@ public final class Taverne implements CiteStructure
         final List<int[]> boxes = List.of(new int[] {x0, zb, x1, zf}, new int[] {px0, zf, px1, zq}, new int[] {bx0, bz0, bx1, zb});
         Detail.baiesAutour(boxes, boxes.get(0), c, new int[] {yg + 2, floorY[1] + 1, floorY[2] + 1, floorY[3] + 1}, new int[] {2, 2, 2, 2}, 2, p, true, 0.6, seed, Detail.NONE,
           Direction.SOUTH);
-        Detail.baiesAutour(boxes, boxes.get(1), c, new int[] {yg + 2, floorY[1] + 1, floorY[2] + 1, floorY[3] + 1}, new int[] {2, 2, 2, 2}, 1, p, true, 0.5, seed + 3,
+        // No first-floor windows on the front wing: the barrel rises across them
+        Detail.baiesAutour(boxes, boxes.get(1), c, new int[] {yg + 2, floorY[2] + 1, floorY[3] + 1}, new int[] {2, 2, 2}, 1, p, true, 0.5, seed + 3,
           u -> u > 1 && u < 8, Direction.SOUTH);
         Detail.baiesAutour(boxes, boxes.get(2), c, new int[] {yg + 2, floorY[1] + 1}, new int[] {2, 2}, 1, p, true, 0.3, seed + 4, Detail.NONE, Direction.WEST);
-        facade(c, px0, px1, zq, mid, yg, floorY, p, seed);
+        facade(c, px1, zf, zq, ax, yg, p);
 
         interieur(c, site, x0, x1, zb, zf, mid, floorY, p, seed);
         cuisine(c, site, bx0, bx1, bz0, zb, yg, mid, seed);
-        chambres(c, x0, x1, zb, zf, floorY, p, seed);
+        chambres(c, x0, x1, zb, zf, ax, floorY, p, seed);
 
         // Ivy on the stone
         Detail.lierre(c, x0, zb, x0, zf, Direction.WEST, yg + 1, yg + 5, seed, 0.6);
@@ -116,15 +132,8 @@ public final class Taverne implements CiteStructure
         cheminee(c, x1, (zb + zf) / 2, yg, floorY[4], roof, p);
         Brush.chimney(c, bx1 - 1, bz0 + 1, backFloor[2] + 1, roof.surface(bx1 - 1, bz0 + 1) + 2, p);
         c.setIfAir(mid, roof.surface(mid, (zb + zf) / 2) + 1, (zb + zf) / 2, Detail.GIROUETTE.get());
-        terrasse(c, w, d, ramp, zf, zq, yg, x0, x1, mid, px0, px1, seed);
-
-        // The plot's gate on its edge, where the logical plan declares the door (the inn stands back behind its terrace),
-        // on the front row's own level where the yard steps down to the street. No fence: the terrace stays open until B2
-        if (Portail.declared(site))
-        {
-            final int gx = Portail.declaredX(site);
-            Portail.gate(site, c, gx, 2, Math.min(yg, site.ground(gx, d) + 1), p.door(), p.trim().get(), Palettes.PAVE.get(), null);
-        }
+        terrasse(c, w, d, ramp, zf, zq, yg, x0, mid, px1, seed);
+        chope(c, px1, zq, ax, yg);
     }
 
     private static int cour(final Canvas c, final Site site, final int w, final int d, final int yg, final int x0, final int x1, final int zf, final int zq, final int mid,
@@ -148,53 +157,66 @@ public final class Taverne implements CiteStructure
     }
 
     /**
-     * The entrance of the front wing: double door, balconies on two floors, sign, lanterns, barrels and flowers.
+     * The entrance: the giant barrel lying on its side against the front wing, its open end on the street; through it, the
+     * double door at its back, in a frame; the board of the sign standing on the barrel over its open end; a street lantern
+     * either side; and the arch from the vestibule into the common room.
      */
-    private static void facade(final Canvas c, final int px0, final int px1, final int zq, final int mid, final int yg, final int[] floorY, final Palette p, final long seed)
+    private static void facade(final Canvas c, final int px1, final int zf, final int zq, final int ax, final int yg, final Palette p)
     {
         final Direction out = Direction.SOUTH;
-        c.clear(mid - 1, yg + 1, zq, mid, yg + 3, zq);
-        Brush.door(c, mid - 1, yg + 1, zq, out, p.door(), false);
-        Brush.door(c, mid, yg + 1, zq, out, p.door(), true);
-        for (int x = mid - 2; x <= mid + 1; x++)
+        Geant.put(c, TONNEAU, ax, yg - 1, zq, out);
+        // The passage through the barrel (its hollow), and the door at its back in a frame of the façade
+        c.clear(ax - 1, yg + 1, zq + 1, ax + 2, yg + 4, zq + 5);
+        for (int x = ax - 1; x <= ax + 2; x++)
         {
-            c.set(x, yg + 3, zq, p.trim().get());
+            for (int y = yg + 1; y <= yg + 4; y++)
+            {
+                c.set(x, y, zq, p.trim().get());
+            }
         }
-        for (final int x : new int[] {mid - 2, mid + 1})
+        c.clear(ax, yg + 1, zq, ax + 1, yg + 2, zq);
+        Brush.doubleDoor(c, ax, yg + 1, zq, out, p.door());
+        // The sign on a board standing on the barrel's top, over its open end
+        c.set(ax, yg + 7, zq + 4, Palettes.PLANCHER.get());
+        c.set(ax, yg + 8, zq + 4, Palettes.PLANCHER.get());
+        Devanture.put(c, ax, yg + 8, zq + 5, out, "taverne");
+        Detail.lampadaire(c, ax - 5, yg + 1, zq + 4);
+        Detail.lampadaire(c, ax + 6, yg + 1, zq + 4);
+        // Arch from the vestibule into the common room
+        for (int x = ax - 1; x <= ax + 2; x++)
         {
-            c.set(x, yg + 1, zq, p.trim().get());
-            c.set(x, yg + 2, zq, p.trim().get());
+            c.clear(x, yg + 1, zf, x, yg + 4, zf);
+            c.set(x, yg + 5, zf, p.timber().axis(Direction.Axis.X));
         }
-        Brush.wallLantern(c, mid - 3, yg + 2, zq, out, p);
-        Brush.wallLantern(c, mid + 2, yg + 2, zq, out, p);
-        Devanture.put(c, mid - 5, yg + 4, zq + out.getStepZ(), out, "taverne");
-        // Two balconies, each with the door of the room behind it
-        for (int i = 1; i <= 2; i++)
-        {
-            final int by = floorY[i];
-            Brush.door(c, mid - 1, by + 1, zq, out, p.door(), false);
-            Brush.door(c, mid, by + 1, zq, out, p.door(), true);
-            Brush.balcony(c, mid - 2, by, zq, 4, out, p, seed + i);
-        }
-        // Arch from the foyer into the common room
-        for (int x = mid - 2; x <= mid + 1; x++)
-        {
-            c.clear(x, yg + 1, zq - 3, x, yg + 4, zq - 3);
-            c.set(x, yg + 5, zq - 3, p.timber().axis(Direction.Axis.X));
-        }
-        // Barrels each side of the door, one on its side, one standing, one with a mug of flowers
-        c.set(mid - 4, yg + 1, zq + 1, Detail.TONNEAU_COUCHE.facing(Direction.SOUTH));
-        c.set(mid - 4, yg + 1, zq + 2, Blocks.BARREL.defaultBlockState());
-        c.set(mid - 4, yg + 2, zq + 2, Brush.pottedFlower(seed, mid, yg, zq));
-        c.set(mid + 3, yg + 1, zq + 1, Blocks.BARREL.defaultBlockState());
-        c.set(mid + 3, yg + 2, zq + 1, Blocks.BARREL.defaultBlockState());
-        c.set(mid + 3, yg + 1, zq + 2, Detail.TONNEAU_COUCHE.facing(Direction.SOUTH));
     }
 
-    private static void terrasse(final Canvas c, final int w, final int d, final int ramp, final int zf, final int zq, final int yg, final int x0, final int x1, final int mid, final int px0, final int px1,
-      final long seed)
+    /**
+     * The giant mug hung at the corner of the front wing from a full timber gallows: a beam out of the wing's corner, then
+     * one toward the street, the mug's top right under its end.
+     */
+    private static void chope(final Canvas c, final int px1, final int zq, final int ax, final int yg)
     {
-        // Tables with their chairs, one cluster each side of the front wing
+        final int cx = ax + 8;
+        final int cz = zq + 3;
+        final int y = yg + 12;
+        for (int x = px1; x <= cx; x++)
+        {
+            c.set(x, y, zq, Palettes.COLOMBAGE_BRUN.axis(Direction.Axis.X));
+        }
+        for (int z = zq + 1; z <= cz; z++)
+        {
+            c.set(cx, y, z, Palettes.COLOMBAGE_BRUN.axis(Direction.Axis.Z));
+        }
+        // A brace under the beam, against the wing's corner
+        c.set(px1 + 1, y - 1, zq, Blocks.DARK_OAK_STAIRS.defaultBlockState().setValue(net.minecraft.world.level.block.StairBlock.FACING, Direction.WEST)
+          .setValue(net.minecraft.world.level.block.StairBlock.HALF, net.minecraft.world.level.block.state.properties.Half.TOP));
+        Geant.put(c, CHOPE, cx, y - 1, cz, Direction.SOUTH);
+    }
+
+    private static void terrasse(final Canvas c, final int w, final int d, final int ramp, final int zf, final int zq, final int yg, final int x0, final int mid,
+      final int px1, final long seed)
+    {
+        // Tables with their chairs, one cluster each side of the front wing (those on the east under the mug)
         final int[][] spots = {{x0 + 1, zf + 3}, {x0 + 1, zf + 6}, {px1 + 3, zf + 3}, {px1 + 3, zf + 6}};
         for (final int[] s : spots)
         {
@@ -210,20 +232,17 @@ public final class Taverne implements CiteStructure
             Detail.chaise(c, tx, yg + 1, tz + 1, Direction.NORTH);
             Detail.chaise(c, tx + 1, yg + 1, tz + 1, Direction.NORTH);
         }
-        // Posts and a string of lanterns across the yard
-        for (final int px : new int[] {x0, mid - 6, mid + 5, x1})
+        // A string of lanterns across the west terrace, between two posts (the east one is the mug's)
+        final int pe = mid - 6;
+        for (final int px : new int[] {x0, pe})
         {
             for (int y = 1; y <= 5; y++)
             {
                 c.setIfAir(px, yg + y, zq + 2, Blocks.DARK_OAK_FENCE.defaultBlockState());
             }
         }
-        for (int x = x0 + 1; x < x1; x++)
+        for (int x = x0 + 1; x < pe; x++)
         {
-            if (x > mid - 6 && x < mid + 5)
-            {
-                continue;
-            }
             c.setIfAir(x, yg + 5, zq + 2, Blocks.CHAIN.defaultBlockState().setValue(net.minecraft.world.level.block.ChainBlock.AXIS, Direction.Axis.X));
             if ((x - x0) % 3 == 0)
             {
@@ -249,7 +268,7 @@ public final class Taverne implements CiteStructure
         {
             c.set(x1 + 1, y, zm, p.chimney().get());
         }
-        c.set(x1 + 1, top + 1, zm, Blocks.CAMPFIRE.defaultBlockState().setValue(CampfireBlock.LIT, true).setValue(CampfireBlock.SIGNAL_FIRE, false));
+        c.set(x1 + 1, top + 1, zm, Detail.foyer(FoyerBlock.Effet.FUMEE));
     }
 
     /**
@@ -405,7 +424,8 @@ public final class Taverne implements CiteStructure
      * The guest floors: a corridor along the inn, rooms either side with their door, a real bed, a chest and a lantern; the
      * stair of the common room goes on to the top floor.
      */
-    private static void chambres(final Canvas c, final int x0, final int x1, final int zb, final int zf, final int[] floorY, final Palette p, final long seed)
+    private static void chambres(final Canvas c, final int x0, final int x1, final int zb, final int zf, final int ax, final int[] floorY, final Palette p,
+      final long seed)
     {
         final int storeys = floorY.length - 1;
         final Mat stairs = Mat.of(Blocks.SPRUCE_STAIRS);
@@ -460,11 +480,10 @@ public final class Taverne implements CiteStructure
             if (i <= 3)
             {
                 c.clear(x0 + 7, y + 1, zf, x0 + 8, y + 3, zf);
-                final int sx = x0 + 9;
-                Detail.lit(c, sx + 4, y + 1, zf + 1, Direction.SOUTH, beds[(i + 2) % beds.length]);
-                Detail.table(c, sx, y + 1, zf + 2, 2, Direction.EAST, true);
-                Detail.chaise(c, sx, y + 1, zf + 1, Direction.SOUTH);
-                c.set(sx + 7, y + 1, zf + 1, Blocks.CHEST.defaultBlockState().setValue(net.minecraft.world.level.block.ChestBlock.FACING, Direction.WEST));
+                // The front wing is one room deep: a bed along it, a chair, a chest
+                Detail.lit(c, ax + 2, y + 1, zf + 1, Direction.EAST, beds[(i + 2) % beds.length]);
+                Detail.chaise(c, ax, y + 1, zf + 1, Direction.SOUTH);
+                c.set(ax + 4, y + 1, zf + 1, Blocks.CHEST.defaultBlockState().setValue(net.minecraft.world.level.block.ChestBlock.FACING, Direction.WEST));
             }
             // Corridor: a carpet and lanterns
             Detail.tapis(c, x0 + 5, cz0, x1 - 1, cz1, y + 1, Blocks.RED_CARPET);
