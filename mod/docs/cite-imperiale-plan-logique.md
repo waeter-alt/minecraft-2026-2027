@@ -1023,6 +1023,8 @@ Branche `feature/cite-b2b`, tirée de la fin de B2a. Fiche : `.claude/oneshot/ci
 
 Relevé grossier (cases sous le sommet de la colonne dans chaque parcelle, combles compris) : **1 160 cases à lumière de bloc 0**. Banque 25, Hôtel des Ventes 7, casino 47, taverne 143, église 309, enchanteur 67, tour du mage 132, atelier d'armes 117, forge 0, apothicaire 16, écuries 154, stand de tir 13, bijouterie 0, bazar 130. Une partie est dans des combles où l'on ne va pas ; aucun luminaire n'a été ajouté en T10 (générateurs hors périmètre).
 
+Depuis `c4f70633`, `Bati.eclairer` (dans `sud/Bati.java`) calcule la lumière de bloc sur le canevas et pose des lanternes jusqu'à ce qu'aucune case couverte où un monstre tient ne reste à 0 ; `Bati.releverObscurite` en donne le relevé. Elle compile (build du contrôle du tour 2, §13.6) mais n'était pas branchée à ce commit : le branchement d'une ligne dans `CiteRegistry.Job.build` relève d'une autre zone du tour 2. Tant qu'il n'est pas commité et prouvé, le relevé ci-dessus reste valable.
+
 ### 13.5 Correctifs des rouges (2026-12-09, après l'intégration)
 
 Tous ces correctifs sont dans un seul commit (`a106a147`). Chacun traite la cause, aucun ne pose de garde. Les contrôles portes, bannières et enseignes tournent toujours sur la ville entière.
@@ -1053,3 +1055,21 @@ Preuves (heures UTC) :
 | RouteShot lot D (copie jetable `_shot_b2b_t11` du monde ci-dessus, supprimée ensuite) | 04:19Z → 04:30Z | 16 images `img/cite-b2b/vues/*_t11.jpg` : forge (dont la vue levée depuis l'entrée, enclume et marteau visibles), casino, stand de tir (l'arc sur ses poteaux), écuries (la tête sur le faîtage), église et rosace depuis le parvis, portail du palais, deux portes de rempart. Chaque pose signale « TIMEOUT : chunks missing », comme aux lots A à C ; les images, regardées, montrent la ville. `latest.log` : 0 « Failed to load model ». Poses : `docs/oneshot/cite-b2b-poses.txt`, lot D. |
 | `./gradlew checkEnv` | 04:31Z | Aucun PROBLÈME. Les avertissements sont ceux du §13.2 (configs de `run/` modifiées par les clients de test, configs FancyMenu locales, monde jetable `Cite_b2b`). |
 
+### 13.6 Après le contrôle du tour 1 (2026-12-09)
+
+| Commit | Ce qui change |
+|---|---|
+| `cc77f06c` | Solas V3.9 déclaré dans `launcher/pack/shaderpacks/solas-shader.pw.toml` (hash SHA-512 du fichier essayé par Duncan, Modrinth `IsqhVpb8`). `syncEnv` l'installe ; `mod/env/config/iris.properties` garde `enableShaders=false`, le client de test démarre donc sans shader. |
+| `12a7b5ed` | `HorlogeRenderer.SENS` passe de -1 à 1 : les aiguilles montraient le reflet de l'heure (5 h à 7 h, 9 h à 15 h), au clocher comme au lanternon de l'Hôtel des Ventes. `AiguillesTest.theTwoCaptureHours` fixe 1000 → 7 h et 9000 → 15 h. |
+| `c4f70633` | `Bati.eclairer` et `Bati.releverObscurite` (§13.4), non branchés à ce commit. |
+| `f6830c00` | Lot E de `docs/oneshot/cite-b2b-poses.txt` : `face30` recalculées avec une ligne de vue dégagée, capture 13 tournée vers le nord, vues rapprochées des auvents, becs et grandes bannières, bannière en tissu à deux instants, coupes des étals et de l'Hôtel des Ventes. |
+| `b5784c7a` | Planches PlayDriver refaites sans le chat, pièces géantes posées en entier, 22 planches ajoutées. |
+
+Preuves (heures UTC) :
+
+| Preuve | Heure | Résultat |
+|---|---|---|
+| RouteShot sous Solas (copie jetable de `Cite_test_80`, Iris actif) | 05:16Z → 05:36Z | 36 images, jour et nuit des 15 concepts, 3 vues rapprochées de nuit, 3 de chauffe. PNG hors git : `run/client/routeshot/out_solas/`, poses `run/client/routeshot/shots_solas.txt`. |
+| `./gradlew test` (contrôle du tour 2) | 07:03Z → 07:15Z | **Vert** : 79 classes, **552 tests** (les 551 du §13.5 et `theTwoCaptureHours`), 0 échec, 0 ignoré (`build/test-results/test/*.xml`). |
+| `./gradlew runGameTestServer` (contrôle du tour 2) | 07:16Z | **Vert** : « All 129 required tests passed » (`run/gametest-ctl3.log`). |
+| RouteShot du contrôle du tour 2 | 07:45Z | 47 images `c3_*` dans `run/client/routeshot/out_ctl3/`, hors git. `c3_horloge_pres_1000` montre 7 h et `c3_horloge_pres_9000` 15 h. Les `img/cite-b2b/vues/horloge_*` (lot C, avant `12a7b5ed`) montrent encore l'ancien sens. `latest.log` : 0 « Failed to load model ». |
