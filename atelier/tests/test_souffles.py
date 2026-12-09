@@ -669,7 +669,8 @@ class TestAspect(unittest.TestCase):
         self.assertFalse(sombres, sombres[:8])
 
     def test_le_parvis_sous_la_couronne_est_eclaire_comme_en_plein_jour(self):
-        """Luca (8/12) : « la zone d'apparition est sacrément assombrie ». La Couronne, posée au-dessus, cache le ciel à tout le Parvis."""
+        """Luca (8/12) : « la zone d'apparition est sacrément assombrie », puis « éclairé comme s'il n'y avait pas d'ombre ». La Couronne,
+        posée au-dessus, cache le ciel à tout le Parvis : la lumière pleine (15) partout où l'on marche, 14 sur une fleur."""
         import souffles_pied
         sol = souffles_pied.SOL
         x0, x1, z0, z1 = souffles_pied.PARVIS
@@ -680,8 +681,11 @@ class TestAspect(unittest.TestCase):
         pieds = [(x, sol + 1, z) for x, z in parvis if (x, sol, z) in BLOCS
                  and not any(m in nom((x, sol + 1, z)) for m in ("colonne", "log", "quartz_pillar", "slab", "garde_corps"))]
         self.assertGreater(len(pieds), 300)
-        sombres = verif.sombres(BLOCS, pieds, minimum=12)
-        self.assertFalse(sombres, f"{len(sombres)} cases sous 12 : {sombres[:8]}")
+        sombres = verif.sombres(BLOCS, pieds, minimum=14)
+        self.assertFalse(sombres, f"{len(sombres)} cases sous 14 : {sombres[:8]}")
+        arrivee = tuple(math.floor(v) for v in INFOS["arrivee"][:3])                       # de l'air pur, éclairé par ses voisines (14)
+        libres = [c for c in pieds if nom(c) in ("minecraft:air", "minecraft:light") and c != arrivee]
+        self.assertFalse(verif.sombres(BLOCS, libres, minimum=15))
         visibles = {nom((x, y, z)) for x, z in parvis for y in (sol + 1, sol + 2) if "light" in nom((x, y, z))}
         self.assertLessEqual(visibles, {"minecraft:light"})                               # aucune lanterne : rien de visible ne change
 

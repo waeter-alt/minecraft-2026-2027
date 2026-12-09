@@ -135,11 +135,12 @@ def _parvis(b):
             if (abs(x) >= 2 and b.get((x, SOL, z), ("",))[0] == "minecraft:grass_block" and (x, SOL + 1, z) not in b
                     and h01(x, 0, z, 85) < 0.42):
                 b[(x, SOL + 1, z)] = S("donjon:parterre_rose_bleu") if x > 0 else puits.parterre(x, z, 3)
-    # la Couronne, 80 blocs plus haut, cache le ciel a tout le Parvis : des lumieres invisibles, chaque case a 1 pas au plus de l'une
-    # d'elles (x + 2z modulo 5), au ras du sol ou juste au-dessus d'une fleur
+    # la Couronne, 80 blocs plus haut, cache le ciel a tout le Parvis ; Luca le veut « comme s'il n'y avait pas d'ombre » : une lumiere
+    # invisible pleine dans chaque case ou l'on marche, au ras du sol ou juste au-dessus d'une fleur ; le point d'arrivee reste de l'air
+    arrivee = (math.floor(ARRIVEE[0]), math.floor(ARRIVEE[2]))
     for x in range(x0, x1 + 1):
         for z in range(z0, z1 + 1):
-            if _dans_le_parvis(x, z) and (x + 2 * z) % 5 == 0:
+            if _dans_le_parvis(x, z) and (x, z) != arrivee:
                 libre = next((y for y in (SOL + 1, SOL + 2) if (x, y, z) not in b), None)
                 if libre is not None:
                     _lumiere(b, (x, libre, z))
