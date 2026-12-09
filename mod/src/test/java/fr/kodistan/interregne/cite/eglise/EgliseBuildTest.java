@@ -91,13 +91,21 @@ class EgliseBuildTest
         final int[] b = canvas.bounds();
         final int height = b[4] - 84;
         assertTrue(height >= 60 && height <= 72, "the bell tower rises " + height + " blocks above the floor");
-        // Both the tower's clock faces and the groups board are the custom blocks
+        // The tower's clocks: the giant dial on each of the four faces, and the block of the hands turned by the game time
+        // (left out on the north face, where the nave's roof stands in its cell)
         final int[] counts = new int[3];
+        final java.util.Set<net.minecraft.core.Direction> dials = java.util.EnumSet.noneOf(net.minecraft.core.Direction.class);
+        final java.util.Set<net.minecraft.core.Direction> hands = java.util.EnumSet.noneOf(net.minecraft.core.Direction.class);
         canvas.forEach((x, y, z, s) -> {
             final String path = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(s.getBlock()).getPath();
-            if (path.equals("cadran_horloge"))
+            if (s.getBlock() instanceof fr.kodistan.interregne.cite.kit.GeantBlock g && g.piece().equals("cadran_clocher"))
+            {
+                dials.add(s.getValue(fr.kodistan.interregne.cite.kit.GeantBlock.FACING));
+            }
+            else if (path.equals(HorlogeBlock.CLOCHER))
             {
                 counts[0]++;
+                hands.add(s.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING));
             }
             else if (path.startsWith("vitrail_"))
             {
@@ -108,7 +116,11 @@ class EgliseBuildTest
                 counts[2]++;
             }
         });
-        assertEquals(4, counts[0], "one clock face per side");
+        if (fr.kodistan.interregne.cite.build.Geant.exportee("cadran_clocher"))
+        {
+            assertEquals(4, dials.size(), "one giant dial per side: " + dials);
+        }
+        assertTrue(counts[0] >= 3 && counts[0] == hands.size(), "one block of hands per dial, north aside: " + hands);
         assertTrue(counts[1] > 150, "the stained glass is there: " + counts[1]);
         assertTrue(counts[2] >= 3, "bells in the belfry: " + counts[2]);
     }

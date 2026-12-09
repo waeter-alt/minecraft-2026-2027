@@ -2268,10 +2268,10 @@
    "facade": "sud",
    "regarde": "parvis_eglise",
    "porte_batiment": [
-    -32.5,
+    -31.5,
     -60
    ],
-   "pourquoi_porte_batiment": "le portail de la façade, en haut du perron (4 blocs de retrait)",
+   "pourquoi_porte_batiment": "le portail de la façade, en haut du perron (4 blocs de retrait) : le battant intérieur est du portail à quatre battants (x -32), dans l'axe de l'entrée de la parcelle et de la descente du perron",
    "deplace": null
   },
   "parcelle_hotel_de_ville": {
