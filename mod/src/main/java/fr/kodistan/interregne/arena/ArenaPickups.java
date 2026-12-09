@@ -302,6 +302,27 @@ public final class ArenaPickups
         }
     }
 
+    /**
+     * Every empty crystal pedestal of the arena full again at once (the Frenzy). Bonus pedestals and the golden one do
+     * not move: the big bonuses keep their 3 minutes without announcement.
+     *
+     * @return how many pedestals were filled
+     */
+    public static int refillCrystals(final ServerLevel level, final ArenaDefinition arena)
+    {
+        int filled = 0;
+        for (final Slot slot : state(level, arena).slots)
+        {
+            if ((slot.type.equals(CRYSTAL_SMALL) || slot.type.equals(CRYSTAL_LARGE)) && slot.content.isEmpty() && slot.golden.isEmpty())
+            {
+                fill(slot, level.random);
+                show(level, slot);
+                filled++;
+            }
+        }
+        return filled;
+    }
+
     // ---------------------------------------------------------------------------------------------------------------
     // The golden pedestal
 

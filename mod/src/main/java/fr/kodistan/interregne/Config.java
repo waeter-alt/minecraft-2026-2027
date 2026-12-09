@@ -848,8 +848,228 @@ public final class Config
       .comment("Reinforcement soldiers vanish this long after landing")
       .defineInRange("reinforcementSeconds", 30, 1, 600);
 
+    // Lots 5 to 8: safe zones, launchpads, objectives, common items, events, gimmicks (mod/docs/arenes-gameplay.md, 10)
+
+    public static final ModConfigSpec.IntValue ARENA_SAFE_ZONE_SECONDS = BUILDER
+      .comment("A player is thrown out of their safe zone (spawn balcony) this long after appearing there")
+      .defineInRange("safeZoneSeconds", 20, 3, 600);
+
+    public static final ModConfigSpec.IntValue ARENA_SAFE_ZONE_MENU_EXTRA_SECONDS = BUILDER
+      .comment("The kit menu open in a safe zone delays the throw-out by this much at most, once")
+      .defineInRange("safeZoneMenuExtraSeconds", 10, 0, 600);
+
+    public static final ModConfigSpec.IntValue ARENA_LAUNCH_FALL_IMMUNITY_SECONDS = BUILDER
+      .comment("After a launchpad or a drop out of a safe zone, no fall damage until the first landing or this long")
+      .defineInRange("launchFallImmunitySeconds", 6, 1, 60);
+
+    public static final ModConfigSpec.IntValue ARENA_OBJECTIVE_CAPTURE_MIN = BUILDER
+      .comment("Shortest capture time of a hill (seconds), with few players")
+      .defineInRange("objectiveCaptureMin", 6, 1, 600);
+
+    public static final ModConfigSpec.IntValue ARENA_OBJECTIVE_CAPTURE_MAX = BUILDER
+      .comment("Longest capture time of a hill (seconds), with many players")
+      .defineInRange("objectiveCaptureMax", 14, 1, 600);
+
+    public static final ModConfigSpec.IntValue ARENA_OBJECTIVE_MOVE_SECONDS = BUILDER
+      .comment("A captured objective comes back elsewhere this long after")
+      .defineInRange("objectiveMoveSeconds", 20, 0, 600);
+
+    public static final ModConfigSpec.IntValue ARENA_OBJECTIVE_TIMEOUT_SECONDS = BUILDER
+      .comment("An objective nobody takes moves elsewhere after this long")
+      .defineInRange("objectiveTimeoutSeconds", 45, 5, 3600);
+
+    public static final ModConfigSpec.IntValue ARENA_CARRIER_HOLD_SECONDS = BUILDER
+      .comment("Holding a relic this long counts as one capture, then the relic goes back to its base")
+      .defineInRange("carrierHoldSeconds", 30, 1, 600);
+
+    public static final ModConfigSpec.BooleanValue ARENA_OBJECTIVE_NEEDS_OPPONENT = BUILDER
+      .comment("An objective pays only while an active player of another colony is in the arena")
+      .define("objectiveNeedsOpponent", true);
+
+    public static final ModConfigSpec.IntValue ARENA_BOUNTY_STREAK = BUILDER
+      .comment("Kills in a row that put a bounty (crown) on the leader; killing them pays no extra Influence")
+      .defineInRange("bountyStreak", 5, 2, 100);
+
+    public static final ModConfigSpec.ConfigValue<String> ARENA_STREAK_REWARDS = BUILDER
+      .comment("Rewards of a series, kills:reward separated by commas (hate, plein, soin); never a big bonus")
+      .define("streakRewards", "3:hate,5:plein,7:soin");
+
+    public static final ModConfigSpec.IntValue ARENA_LIFE_SHARD_HEALTH = BUILDER
+      .comment("Health given by a life shard dropped by a victim (2 = one heart)")
+      .defineInRange("lifeShardHealth", 4, 1, 40);
+
+    public static final ModConfigSpec.IntValue ARENA_LIFE_SHARD_SECONDS = BUILDER
+      .comment("A life shard stays on the ground this long")
+      .defineInRange("lifeShardSeconds", 20, 1, 600);
+
+    public static final ModConfigSpec.IntValue ARENA_TRAP_SIGNAL_TICKS = BUILDER
+      .comment("Ticks of red warning between pulling a trap lever and the trap going off")
+      .defineInRange("trapSignalTicks", 20, 0, 200);
+
+    public static final ModConfigSpec.IntValue ARENA_TRAP_COOLDOWN_SECONDS = BUILDER
+      .comment("A trap can be fired again this long after")
+      .defineInRange("trapCooldownSeconds", 12, 0, 600);
+
+    public static final ModConfigSpec.IntValue ARENA_FRENZY_MINUTES = BUILDER
+      .comment("Frenzy (full ammunition, no cooldowns, crystals back) comes about this often")
+      .defineInRange("frenzyMinutes", 6, 1, 120);
+
+    public static final ModConfigSpec.IntValue ARENA_FRENZY_SECONDS = BUILDER
+      .comment("Length of a Frenzy")
+      .defineInRange("frenzySeconds", 15, 1, 600);
+
+    public static final ModConfigSpec.IntValue ARENA_EVENT_WARNING_SECONDS = BUILDER
+      .comment("Warning before an arena event (announcement and countdown)")
+      .defineInRange("eventWarningSeconds", 5, 0, 60);
+
+    public static final ModConfigSpec.DoubleValue ARENA_EVENT_JITTER = BUILDER
+      .comment("Random spread of the time between two arena events, as a share of the period (0.2 = 20 % either way)")
+      .defineInRange("eventJitter", 0.2, 0.0, 0.9);
+
     static
     {
+        BUILDER.push("glace");
+    }
+
+    public static final ModConfigSpec.DoubleValue ARENA_GLACE_KNOCKBACK = BUILDER
+      .comment("Croissant de glace: knockback taken is multiplied by this")
+      .defineInRange("knockback", 1.8, 0.0, 10.0);
+
+    public static final ModConfigSpec.DoubleValue ARENA_GLACE_ICE_SPEED = BUILDER
+      .comment("Croissant de glace: extra sprint speed on blue ice, as a share")
+      .defineInRange("iceSpeed", 0.35, 0.0, 5.0);
+
+    public static final ModConfigSpec.IntValue ARENA_GLACE_BLIZZARD_PERIOD = BUILDER
+      .comment("Croissant de glace: seconds between two Blizzards")
+      .defineInRange("blizzardPeriod", 120, 10, 3600);
+
+    public static final ModConfigSpec.IntValue ARENA_GLACE_BLIZZARD_DURATION = BUILDER
+      .comment("Croissant de glace: length of a Blizzard")
+      .defineInRange("blizzardDuration", 20, 1, 600);
+
+    static
+    {
+        BUILDER.pop();
+        BUILDER.push("feu");
+    }
+
+    public static final ModConfigSpec.IntValue ARENA_FEU_LAVA_BOUNCE = BUILDER
+      .comment("Le Feu: damage of a lava touch, which throws the player up instead of burning them slowly")
+      .defineInRange("lavaBounce", 5, 0, 100);
+
+    public static final ModConfigSpec.IntValue ARENA_FEU_ERUPTION_PERIOD = BUILDER
+      .comment("Le Feu: seconds between two Eruptions")
+      .defineInRange("eruptionPeriod", 150, 10, 3600);
+
+    public static final ModConfigSpec.IntValue ARENA_FEU_ERUPTION_DURATION = BUILDER
+      .comment("Le Feu: length of an Eruption")
+      .defineInRange("eruptionDuration", 15, 1, 600);
+
+    public static final ModConfigSpec.DoubleValue ARENA_FEU_FORGE_DAMAGE = BUILDER
+      .comment("Le Feu: extra damage of the Molten blade given by the Forge, as a share")
+      .defineInRange("forgeDamage", 0.25, 0.0, 5.0);
+
+    static
+    {
+        BUILDER.pop();
+        BUILDER.push("jungle");
+    }
+
+    public static final ModConfigSpec.IntValue ARENA_JUNGLE_STORM_PERIOD = BUILDER
+      .comment("Jungle: seconds between two Storms")
+      .defineInRange("stormPeriod", 120, 10, 3600);
+
+    public static final ModConfigSpec.IntValue ARENA_JUNGLE_STORM_DURATION = BUILDER
+      .comment("Jungle: length of a Storm")
+      .defineInRange("stormDuration", 20, 1, 600);
+
+    public static final ModConfigSpec.IntValue ARENA_JUNGLE_BOLT_DAMAGE = BUILDER
+      .comment("Jungle: damage of a lightning bolt on the highest player")
+      .defineInRange("boltDamage", 6, 0, 100);
+
+    static
+    {
+        BUILDER.pop();
+        BUILDER.push("piege");
+    }
+
+    public static final ModConfigSpec.IntValue ARENA_PIEGE_SURGE_PERIOD = BUILDER
+      .comment("Piège: seconds between two Surges")
+      .defineInRange("surgePeriod", 120, 10, 3600);
+
+    public static final ModConfigSpec.IntValue ARENA_PIEGE_SURGE_DURATION = BUILDER
+      .comment("Piège: length of a Surge")
+      .defineInRange("surgeDuration", 15, 1, 600);
+
+    static
+    {
+        BUILDER.pop();
+        BUILDER.push("portes");
+    }
+
+    public static final ModConfigSpec.DoubleValue ARENA_PORTES_BOOST = BUILDER
+      .comment("Les Portes: speed added at each portal, as a share of the speed kept")
+      .defineInRange("boost", 0.2, 0.0, 5.0);
+
+    public static final ModConfigSpec.DoubleValue ARENA_PORTES_MAX_SPEED = BUILDER
+      .comment("Les Portes: highest horizontal speed out of a portal, in blocks per tick")
+      .defineInRange("maxSpeed", 1.6, 0.1, 10.0);
+
+    public static final ModConfigSpec.IntValue ARENA_PORTES_SCRAMBLE_PERIOD = BUILDER
+      .comment("Les Portes: seconds between two Scramblings")
+      .defineInRange("scramblePeriod", 120, 10, 3600);
+
+    public static final ModConfigSpec.IntValue ARENA_PORTES_SCRAMBLE_DURATION = BUILDER
+      .comment("Les Portes: length of a Scrambling")
+      .defineInRange("scrambleDuration", 25, 1, 600);
+
+    public static final ModConfigSpec.IntValue ARENA_PORTES_GOLDEN_DOOR_SECONDS = BUILDER
+      .comment("Les Portes: a golden door opens this often")
+      .defineInRange("goldenDoorSeconds", 60, 5, 3600);
+
+    static
+    {
+        BUILDER.pop();
+        BUILDER.push("tenebres");
+    }
+
+    public static final ModConfigSpec.IntValue ARENA_TENEBRES_BLACKOUT_MIN = BUILDER
+      .comment("Ténèbres: shortest time between two blackouts")
+      .defineInRange("blackoutMin", 100, 10, 3600);
+
+    public static final ModConfigSpec.IntValue ARENA_TENEBRES_BLACKOUT_MAX = BUILDER
+      .comment("Ténèbres: longest time between two blackouts")
+      .defineInRange("blackoutMax", 160, 10, 3600);
+
+    public static final ModConfigSpec.IntValue ARENA_TENEBRES_BLACKOUT_DURATION = BUILDER
+      .comment("Ténèbres: length of a blackout")
+      .defineInRange("blackoutDuration", 15, 1, 600);
+
+    public static final ModConfigSpec.IntValue ARENA_TENEBRES_NOISE_RADIUS = BUILDER
+      .comment("Ténèbres: how close to a listening point a noisy move is heard")
+      .defineInRange("noiseRadius", 8, 1, 64);
+
+    static
+    {
+        BUILDER.pop();
+        BUILDER.push("abysses");
+    }
+
+    public static final ModConfigSpec.IntValue ARENA_ABYSSES_VORTEX_PERIOD = BUILDER
+      .comment("Abysses: seconds between two Maelstroms")
+      .defineInRange("vortexPeriod", 120, 10, 3600);
+
+    public static final ModConfigSpec.IntValue ARENA_ABYSSES_VORTEX_DURATION = BUILDER
+      .comment("Abysses: length of a Maelstrom")
+      .defineInRange("vortexDuration", 20, 1, 600);
+
+    public static final ModConfigSpec.DoubleValue ARENA_ABYSSES_VORTEX_STRENGTH = BUILDER
+      .comment("Abysses: pull of the Maelstrom, in blocks per tick")
+      .defineInRange("vortexStrength", 0.08, 0.0, 2.0);
+
+    static
+    {
+        BUILDER.pop();
         BUILDER.pop();
     }
 

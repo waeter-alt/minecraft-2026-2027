@@ -27,10 +27,13 @@ import java.net.Inet6Address;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * The server side of the arena score (mod/docs/mode-pvp.md, 3.8): feeds {@link ArenaScore} with the kills, pays the
@@ -156,12 +159,80 @@ public final class ArenaScoring
      */
     public static int objective(final ServerPlayer player, final String id, final int points)
     {
+        final ArenaScore.ObjectiveUnpaid unpaid = objectiveUnpaid(player);
+        if (unpaid != null)
+        {
+            InterregneMod.LOGGER.info("Arène : objectif {} de {} sans gain ({})", id, player.getGameProfile().getName(), unpaid);
+            return 0;
+        }
         final int earned = SCORE.objective(player.getUUID(), id, points, settings());
         if (earned > 0)
         {
             Influence.add(player.server, player.getUUID(), earned, "arène : objectif " + id);
         }
         return earned;
+    }
+
+    /**
+     * Why an objective completed now by this player would pay nothing (the player is idle, or no active player of
+     * another colony is in their arena with {@code objectiveNeedsOpponent}), null when it pays. The HUD says it.
+     */
+    @Nullable
+    public static ArenaScore.ObjectiveUnpaid objectiveUnpaid(final ServerPlayer player)
+    {
+        final String arena = ArenaSessions.arenaOf(player);
+        final List<UUID> opponents = new ArrayList<>();
+        if (arena != null)
+        {
+            for (final ServerPlayer other : ArenaSessions.playersIn(player.server, arena))
+            {
+                if (other != player && !ArenaCamps.sameColony(player, other))
+                {
+                    opponents.add(other.getUUID());
+                }
+            }
+        }
+        return SCORE.objectiveUnpaid(player.getUUID(), player.server.getTickCount(), opponents, Config.ARENA_OBJECTIVE_NEEDS_OPPONENT.get(),
+          settings());
+    }
+
+    /** The kills in a row of a player right now. */
+    public static int streak(final ServerPlayer player)
+    {
+        return SCORE.streak(player.getUUID());
+    }
+
+    /** What a feature does at each arena death (bounty, series rewards, life shards). */
+    @FunctionalInterface
+    public interface KillListener
+    {
+        /**
+         * @param killer who got the credit, null for nobody (a fall without a hit, the void)
+         * @param result what the kill was worth, null when nobody got the credit
+         */
+        void onDeath(ServerPlayer victim, @Nullable ServerPlayer killer, @Nullable ArenaScore.Result result);
+    }
+
+    private static final List<KillListener> KILL_LISTENERS = new CopyOnWriteArrayList<>();
+
+    /** Called at each arena death, once the score is counted and told. */
+    public static void addKillListener(final KillListener listener)
+    {
+        KILL_LISTENERS.add(listener);
+    }
+
+    /** For the GameTests, which add listeners of their own for the time of a test. */
+    public static void removeKillListener(final KillListener listener)
+    {
+        KILL_LISTENERS.remove(listener);
+    }
+
+    private static void tellListeners(final ServerPlayer victim, @Nullable final ServerPlayer killer, @Nullable final ArenaScore.Result result)
+    {
+        for (final KillListener listener : KILL_LISTENERS)
+        {
+            ArenaStash.bestEffort(victim, "écouteur de kill", () -> listener.onDeath(victim, killer, result));
+        }
     }
 
     /**
@@ -180,6 +251,7 @@ public final class ArenaScoring
             send(victim, new ArenaEventPayload(ArenaEventPayload.Kind.KILL, ArenaEventPayload.NOBODY, "", -1, victim.getUUID(),
               victim.getGameProfile().getName(), victimColony, 0, 0, false, false));
             ArenaHud.push(victim);
+            tellListeners(victim, null, null);
             return;
         }
         final ArenaScore.Result result = SCORE.kill(killer.getUUID(), victim.getUUID(), now, reinforcement, sameAddress(killer, victim), settings());
@@ -209,6 +281,7 @@ public final class ArenaScoring
         // The killer's streak and Influence went up, the victim's streak back to 0
         ArenaHud.push(killer);
         ArenaHud.push(victim);
+        tellListeners(victim, killer, result);
     }
 
     private static void send(final ServerPlayer victim, final ArenaEventPayload payload)

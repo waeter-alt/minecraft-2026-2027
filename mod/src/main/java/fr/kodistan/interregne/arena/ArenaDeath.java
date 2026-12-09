@@ -86,6 +86,12 @@ public final class ArenaDeath
         PROTECTED.remove(player.getUUID());
     }
 
+    /** Spawn protection from now on, for {@code spawnProtectionTicks} (it still ends at the first hit given). */
+    public static void startProtection(final ServerPlayer player)
+    {
+        PROTECTED.put(player.getUUID(), player.server.getTickCount() + Config.ARENA_SPAWN_PROTECTION_TICKS.get());
+    }
+
     /** The spawn a dead player will come back at (preselected, then picked), -1 when not dead. */
     public static int chosenSpawn(final ServerPlayer player)
     {
@@ -260,8 +266,9 @@ public final class ArenaDeath
             final ArenaDefinition.Placement spawn = arena.spawns().get(dead == null ? 0 : Math.min(dead.spawn(), arena.spawns().size() - 1));
             player.teleportTo(level, spawn.pos().getX() + 0.5, spawn.pos().getY(), spawn.pos().getZ() + 0.5, spawn.angle(), 0);
         }
+        ArenaSessions.onAppear(player);
         ArenaScoring.rebase(player);
-        PROTECTED.put(player.getUUID(), player.server.getTickCount() + Config.ARENA_SPAWN_PROTECTION_TICKS.get());
+        startProtection(player);
         PacketDistributor.sendToPlayer(player, ArenaDeathPayload.ALIVE);
         ArenaStash.bestEffort(player, "HUD à la réapparition", () -> ArenaHud.push(player));
     }

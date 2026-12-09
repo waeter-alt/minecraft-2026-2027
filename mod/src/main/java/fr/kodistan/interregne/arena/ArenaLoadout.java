@@ -25,6 +25,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
 
 /**
  * Each arena player's kits for their session (mod/docs/mode-pvp.md, 4.2): the kit they have (or will have at the
@@ -316,7 +317,7 @@ public final class ArenaLoadout
         {
             return "interregne.arena.kit.refused.unknown";
         }
-        if (!justAppeared(player))
+        if (!counterRule.test(player))
         {
             return "interregne.arena.kit.refused.protection";
         }
@@ -327,8 +328,20 @@ public final class ArenaLoadout
         return null;
     }
 
+    /** Who may open the counter, besides standing close enough: {@link #justAppeared} until a feature sets another. */
+    private static volatile Predicate<ServerPlayer> counterRule = ArenaLoadout::justAppeared;
+
+    /**
+     * Replaces the rule of who may open the counter (the safe zones: a player who appeared in it and is still there).
+     * The distance to the clerk and the delay between two changes still hold.
+     */
+    public static void setCounterRule(final Predicate<ServerPlayer> rule)
+    {
+        counterRule = rule;
+    }
+
     /** Under spawn protection, or within the same time of the entry (appearing at a spawn point too). */
-    private static boolean justAppeared(final ServerPlayer player)
+    public static boolean justAppeared(final ServerPlayer player)
     {
         if (ArenaDeath.isProtected(player))
         {

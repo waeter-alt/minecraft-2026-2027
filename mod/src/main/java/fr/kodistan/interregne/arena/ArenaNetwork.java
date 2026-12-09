@@ -7,6 +7,9 @@ import fr.kodistan.interregne.network.ArenaCrateHoldPayload;
 import fr.kodistan.interregne.network.ArenaDeathPayload;
 import fr.kodistan.interregne.network.ArenaEnterPayload;
 import fr.kodistan.interregne.network.ArenaEventPayload;
+import fr.kodistan.interregne.network.ArenaFxPayload;
+import fr.kodistan.interregne.network.ArenaGimmickPayload;
+import fr.kodistan.interregne.network.ArenaHitPayload;
 import fr.kodistan.interregne.network.ArenaKitChoicePayload;
 import fr.kodistan.interregne.network.ArenaKitsPayload;
 import fr.kodistan.interregne.network.ArenaShakePayload;
@@ -31,6 +34,10 @@ public final class ArenaNetwork
         Net.toClient(r, ArenaKitsPayload.TYPE, ArenaKitsPayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.arena.parts.KitClientParts.onKits(p));
         Net.toClient(r, ArenaBatHitPayload.TYPE, ArenaBatHitPayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.arena.parts.BatClientParts.onBatHit(p));
         Net.toClient(r, ArenaShakePayload.TYPE, ArenaShakePayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.arena.parts.PickupClientParts.onShake(p));
+        // Lots 5 to 8 (mod/docs/arenes-gameplay.md, 2.5): the only payloads of the gimmicks, never one per arena
+        Net.toClient(r, ArenaGimmickPayload.TYPE, ArenaGimmickPayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.arena.GimmickHudLayer.onState(p));
+        Net.toClient(r, ArenaHitPayload.TYPE, ArenaHitPayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.arena.GimmickHudLayer.onHit(p));
+        Net.toClient(r, ArenaFxPayload.TYPE, ArenaFxPayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.arena.GimmickFx.handle(p));
         r.playToServer(ArenaSpawnChoicePayload.TYPE, ArenaSpawnChoicePayload.STREAM_CODEC, ArenaDeath::onChoice);
         r.playToServer(ArenaActivityPayload.TYPE, ArenaActivityPayload.STREAM_CODEC, ArenaScoring::onClientActivity);
         r.playToServer(ArenaKitChoicePayload.TYPE, ArenaKitChoicePayload.STREAM_CODEC, ArenaKitParts::onChoice);

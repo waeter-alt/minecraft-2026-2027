@@ -2,6 +2,7 @@ package fr.kodistan.interregne.arena;
 
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.arena.gimmick.ArenaEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -14,6 +15,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.jetbrains.annotations.Nullable;
 
@@ -228,6 +230,26 @@ public final class ArenaRuntime
         startupImports = 0;
         started = true;
         update(event.getServer(), true);
+    }
+
+    /**
+     * Before the levels are saved: the gimmick of the open arena puts back what it changed (rising lava, trapdoor
+     * floors), or the save would keep it. The closing at {@link #onServerStopped} comes too late for that.
+     */
+    @SubscribeEvent
+    public static void onServerStopping(final ServerStoppingEvent event)
+    {
+        if (open != null)
+        {
+            try
+            {
+                ArenaEvents.stopping(event.getServer(), open);
+            }
+            catch (final RuntimeException e)
+            {
+                InterregneMod.LOGGER.error("Arène {} : fermeture du gimmick à l'arrêt en échec", open, e);
+            }
+        }
     }
 
     @SubscribeEvent

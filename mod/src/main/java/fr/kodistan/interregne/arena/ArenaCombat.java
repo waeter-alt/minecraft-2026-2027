@@ -83,6 +83,18 @@ public final class ArenaCombat
         if (ArenaDeath.isProtected(victim) && !event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY))
         {
             event.setCanceled(true);
+            return;
+        }
+        // The lots 5 to 8 rules (safe zones, traps, gimmicks), which get the whole source
+        if (ArenaDamageRules.cancel(victim, event.getSource()))
+        {
+            event.setCanceled(true);
+            return;
+        }
+        final float scaled = ArenaDamageRules.scale(victim, event.getSource(), event.getAmount());
+        if (scaled != event.getAmount())
+        {
+            event.setAmount(scaled);
         }
     }
 

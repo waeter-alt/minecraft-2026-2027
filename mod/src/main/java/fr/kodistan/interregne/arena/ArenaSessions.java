@@ -110,6 +110,7 @@ public final class ArenaSessions
     private static final List<Consumer<ServerPlayer>> BEFORE_CLEAR_HOOKS = new CopyOnWriteArrayList<>();
     private static final List<Consumer<ServerPlayer>> DEATH_HOOKS = new CopyOnWriteArrayList<>();
     private static final List<Consumer<ServerPlayer>> EXIT_HOOKS = new CopyOnWriteArrayList<>();
+    private static final List<Consumer<ServerPlayer>> APPEAR_HOOKS = new CopyOnWriteArrayList<>();
 
     /**
      * At an arena death, before the kit is cleared: the arena inventory is still there (ammunition counted for the
@@ -139,12 +140,22 @@ public final class ArenaSessions
         EXIT_HOOKS.add(hook);
     }
 
+    /**
+     * Each time a player is put at a spawn point (lots 5 to 8: safe zones, arena equipment): at the entry, right after
+     * the teleport and before the kit, and at each respawn, once teleported. The player stands at the spawn.
+     */
+    public static void addAppearHook(final Consumer<ServerPlayer> hook)
+    {
+        APPEAR_HOOKS.add(hook);
+    }
+
     /** For the GameTests, which add hooks of their own for the time of a test. */
     public static void removeHook(final Consumer<ServerPlayer> hook)
     {
         BEFORE_CLEAR_HOOKS.remove(hook);
         DEATH_HOOKS.remove(hook);
         EXIT_HOOKS.remove(hook);
+        APPEAR_HOOKS.remove(hook);
     }
 
     /** Each hook on its own: one that throws must not keep the others, nor the death or the exit, from going on. */
@@ -159,6 +170,11 @@ public final class ArenaSessions
     static void beforeDeathClear(final ServerPlayer player)
     {
         runHooks(player, "crochet avant vidage à la mort", BEFORE_CLEAR_HOOKS);
+    }
+
+    static void onAppear(final ServerPlayer player)
+    {
+        runHooks(player, "crochet d'apparition", APPEAR_HOOKS);
     }
 
     static void onArenaDeath(final ServerPlayer player)
@@ -363,6 +379,7 @@ public final class ArenaSessions
             player.setGameMode(GameType.ADVENTURE);
             final ArenaDefinition.Placement spawn = arena.spawns().get(ArenaDeath.pickSpawn(player, arena, level));
             player.teleportTo(level, spawn.pos().getX() + 0.5, spawn.pos().getY(), spawn.pos().getZ() + 0.5, spawn.angle(), 0);
+            onAppear(player);
             giveBaseKit(player);
             breakdown(player, EntryStep.ARRIVAL);
             savePlayer(player);

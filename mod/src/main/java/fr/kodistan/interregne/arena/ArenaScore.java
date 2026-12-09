@@ -3,6 +3,7 @@ package fr.kodistan.interregne.arena;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -253,6 +254,60 @@ public final class ArenaScore
         final int earned = points > 0 ? points : settings.amounts().objective();
         player(player).influence += earned;
         return earned;
+    }
+
+    /** Why an objective pays nothing. */
+    public enum ObjectiveUnpaid
+    {
+        /** The player who completed it is idle. */
+        IDLE,
+        /** No active player of another colony in the arena: nobody to take it from. */
+        NO_OPPONENT
+    }
+
+    /**
+     * Whether an objective completed now would pay, with the guards the kills already have: the player is not idle,
+     * and (with {@code needsOpponent}) an active player of another colony is in the arena.
+     *
+     * @param opponents the players of other colonies in the arena, alive or dead, the caller's choice of who counts
+     * @return null when it pays, the reason otherwise
+     */
+    @Nullable
+    public ObjectiveUnpaid objectiveUnpaid(final UUID player, final int now, final Collection<UUID> opponents, final boolean needsOpponent,
+      final Settings settings)
+    {
+        if (idle(player, now, settings))
+        {
+            return ObjectiveUnpaid.IDLE;
+        }
+        if (needsOpponent && opponents.stream().allMatch(opponent -> idle(opponent, now, settings)))
+        {
+            return ObjectiveUnpaid.NO_OPPONENT;
+        }
+        return null;
+    }
+
+    /**
+     * An arena objective completed, with the guards of {@link #objectiveUnpaid}: pays nothing (0) when one holds.
+     *
+     * @param points the Influence it is worth, zero or less for the default amount
+     * @return the Influence earned
+     */
+    public int objective(final UUID player, final String id, final int points, final int now, final Collection<UUID> opponents,
+      final boolean needsOpponent, final Settings settings)
+    {
+        if (objectiveUnpaid(player, now, opponents, needsOpponent, settings) != null)
+        {
+            return 0;
+        }
+        return objective(player, id, points, settings);
+    }
+
+    /** Idle like a victim of a kill is: seen active once, and not since {@code afkTicks}. Never seen counts as active. */
+    private boolean idle(final UUID player, final int now, final Settings settings)
+    {
+        final Player p = players.get(player);
+        return p != null && p.lastActive != null && now - p.lastActive >= settings.afkTicks();
     }
 
     /** The kills in a row of a player right now, whatever the last kill paid. */

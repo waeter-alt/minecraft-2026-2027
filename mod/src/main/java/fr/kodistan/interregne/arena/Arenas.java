@@ -3,6 +3,7 @@ package fr.kodistan.interregne.arena;
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.arena.gimmick.Gimmicks;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
@@ -52,6 +53,7 @@ public final class Arenas extends SimpleJsonResourceReloadListener
     protected void apply(final Map<ResourceLocation, JsonElement> files, final ResourceManager manager, final ProfilerFiller profiler)
     {
         final Map<String, ArenaDefinition> arenas = new TreeMap<>();
+        final Map<String, ArenaLayout> layouts = new TreeMap<>();
         files.forEach((location, json) -> {
             final String id = location.getPath();
             try
@@ -60,7 +62,14 @@ public final class Arenas extends SimpleJsonResourceReloadListener
                 {
                     throw new IllegalArgumentException("le fichier doit contenir un objet { … }");
                 }
-                arenas.put(id, ArenaDefinition.parse(id, json.getAsJsonObject()));
+                final ArenaDefinition arena = ArenaDefinition.parse(id, json.getAsJsonObject());
+                final ArenaLayout layout = ArenaLayout.parse(id, json.getAsJsonObject());
+                if (layout.gimmick() != null)
+                {
+                    Gimmicks.validate(layout.gimmick());
+                }
+                arenas.put(id, arena);
+                layouts.put(id, layout);
             }
             catch (final IllegalArgumentException e)
             {
@@ -68,6 +77,7 @@ public final class Arenas extends SimpleJsonResourceReloadListener
             }
         });
         loaded = Collections.unmodifiableMap(arenas);
+        ArenaLayouts.set(layouts);
         InterregneMod.LOGGER.info("Arènes chargées : {}", arenas.keySet());
     }
 }

@@ -172,6 +172,8 @@ public final class Announcer
                 yield streak == null ? null : new Announcement(streak, null, event.killerName(), voice, mine);
             }
             case AIRDROP -> airdrop();
+            // Lots 5 to 8: their banners are drawn by their HUD parts until the announcer gets their clips
+            case OBJECTIVE, BOUNTY, EVENT, TRAP_KILL -> null;
         };
     }
 
@@ -209,7 +211,7 @@ public final class Announcer
         {
             case KILL -> event.multiKill() >= 2 ? Crowd.BIG : Crowd.KILL;
             case SHUTDOWN -> Crowd.BIG;
-            case FIRST_BLOOD, AIRDROP -> Crowd.NONE;
+            case FIRST_BLOOD, AIRDROP, OBJECTIVE, BOUNTY, EVENT, TRAP_KILL -> Crowd.NONE;
         };
     }
 

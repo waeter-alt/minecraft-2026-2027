@@ -25,9 +25,15 @@ import java.util.UUID;
 public record ArenaEventPayload(Kind kind, UUID killer, String killerName, int killerColony, UUID victim, String victimName,
   int victimColony, int streak, int multiKill, boolean reinforcement, boolean paid) implements CustomPacketPayload
 {
+    /**
+     * Sent by its rank: new kinds go at the end only. The lots 5 to 8 ones: {@code OBJECTIVE} (an objective taken: the
+     * killer fields are who took it, {@code victimName} the objective's id), {@code BOUNTY} (the leader with a bounty
+     * killed: killer and victim as for a kill), {@code EVENT} (a periodic event announced: nobody, {@code victimName} the
+     * event's id), {@code TRAP_KILL} (a kill by a trap: the killer pulled the lever).
+     */
     public enum Kind
     {
-        KILL, FIRST_BLOOD, SHUTDOWN, AIRDROP
+        KILL, FIRST_BLOOD, SHUTDOWN, AIRDROP, OBJECTIVE, BOUNTY, EVENT, TRAP_KILL
     }
 
     public static final UUID NOBODY = new UUID(0, 0);
@@ -57,6 +63,24 @@ public record ArenaEventPayload(Kind kind, UUID killer, String killerName, int k
     public static ArenaEventPayload airdrop()
     {
         return new ArenaEventPayload(Kind.AIRDROP, NOBODY, "", -1, NOBODY, "", -1, 0, 0, false, false);
+    }
+
+    /** An objective taken by {@code who} ({@code what}: the objective's id, in {@code victimName}). */
+    public static ArenaEventPayload objective(final UUID who, final String whoName, final int whoColony, final String what)
+    {
+        return new ArenaEventPayload(Kind.OBJECTIVE, who, whoName, whoColony, NOBODY, what, -1, 0, 0, false, true);
+    }
+
+    /** A periodic event announced to the arena ({@code id} in {@code victimName}). */
+    public static ArenaEventPayload event(final String id)
+    {
+        return new ArenaEventPayload(Kind.EVENT, NOBODY, "", -1, NOBODY, id, -1, 0, 0, false, false);
+    }
+
+    /** What an {@code OBJECTIVE} or {@code EVENT} is about: the objective's or the event's id. */
+    public String subject()
+    {
+        return victimName;
     }
 
     public boolean hasKiller()

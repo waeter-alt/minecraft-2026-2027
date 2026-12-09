@@ -1,5 +1,13 @@
 package fr.kodistan.interregne.arena;
 
+import fr.kodistan.interregne.arena.gimmick.AbyssesParts;
+import fr.kodistan.interregne.arena.gimmick.ArenaEvents;
+import fr.kodistan.interregne.arena.gimmick.CroissantParts;
+import fr.kodistan.interregne.arena.gimmick.FeuParts;
+import fr.kodistan.interregne.arena.gimmick.JungleParts;
+import fr.kodistan.interregne.arena.gimmick.PiegeParts;
+import fr.kodistan.interregne.arena.gimmick.PortesParts;
+import fr.kodistan.interregne.arena.gimmick.TenebresParts;
 import net.neoforged.bus.api.IEventBus;
 
 /**
@@ -22,5 +30,18 @@ public final class ArenaRegistries
         ArenaBatParts.register(modBus);
         ArenaReinforcementParts.register(modBus);
         ArenaAirdropParts.register(modBus);
+        // Lots 5 to 8 (mod/docs/arenes-gameplay.md, 15): the shared scheduler, the common features, one class per arena
+        ArenaEvents.register();
+        ArenaSafeZoneParts.register(modBus);
+        ArenaObjectiveParts.register(modBus);
+        ArenaCommonParts.register(modBus);
+        ArenaTrapParts.register(modBus);
+        CroissantParts.register(modBus);
+        FeuParts.register(modBus);
+        JungleParts.register(modBus);
+        PiegeParts.register(modBus);
+        PortesParts.register(modBus);
+        TenebresParts.register(modBus);
+        AbyssesParts.register(modBus);
     }
 }

@@ -50,6 +50,8 @@ client iris
 # Les tests d'arène sauvegardent et rendent les emplacements Accessories (ArenaSessionTests) : Accessories et sa bibliothèque owo
 gametest accessories
 gametest owo-lib
+# L'équipement d'arène (grappin, paravoile, cape lestée) et le crochet retiré des zones sûres : le mod donjon (exige Accessories)
+gametest local:atelier/exports/donjon-4.10.2.jar
 # Les sorts de zone entre camps (ArenaCombatTests) : Spell Engine et ce qu'il exige
 gametest spell-engine
 gametest spell-power

@@ -25,6 +25,11 @@ public final class ArenaShots
           || PickupShots.add(targets, spec)
           || BatShots.add(targets, spec)
           || ReinforcementShots.add(targets, spec)
-          || AirdropShots.add(targets, spec);
+          || AirdropShots.add(targets, spec)
+          || SafeZoneShots.add(targets, spec)
+          || ObjectiveShots.add(targets, spec)
+          || CommonShots.add(targets, spec)
+          || TrapShots.add(targets, spec)
+          || ModelShots.add(targets, spec);
     }
 }
