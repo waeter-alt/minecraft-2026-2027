@@ -1,4 +1,4 @@
-Layout problems: 16 (lines starting with !)
+Layout problems: 0 (lines starting with !)
 boutique-armurier_1553x1011_s4.png  [ShopScreen]
 boutique-armurier_1553x1011_s3.png  [ShopScreen]
 boutique-armurier_1553x1011_s2.png  [ShopScreen]
@@ -241,51 +241,35 @@ boutique-maitre_archer-rachat_1553x1011_s2.png  [ShopScreen]
 boutique-maitre_archer-rachat_1024x768_s3.png  [ShopScreen]
 services-hdv-achat_1553x1011_s4.png  [ServiceScreen]
 services-hdv-achat_1553x1011_s3.png  [ServiceScreen]
-    ! cut       "Vendre à l'Em…" @31,71
 services-hdv-achat_1553x1011_s2.png  [ServiceScreen]
-    ! cut       "Vendre à l'Em…" @131,156
 services-hdv-achat_1024x768_s3.png  [ServiceScreen]
 services-hdv-achat-riche_1553x1011_s4.png  [ServiceScreen]
 services-hdv-achat-riche_1553x1011_s3.png  [ServiceScreen]
-    ! cut       "Vendre à l'Em…" @31,71
 services-hdv-achat-riche_1553x1011_s2.png  [ServiceScreen]
-    ! cut       "Vendre à l'Em…" @131,156
 services-hdv-achat-riche_1024x768_s3.png  [ServiceScreen]
 services-hdv-achat-fiche_1553x1011_s4.png  [ServiceScreen]
 services-hdv-achat-fiche_1553x1011_s3.png  [ServiceScreen]
-    ! cut       "Vendre à l'Em…" @31,71
 services-hdv-achat-fiche_1553x1011_s2.png  [ServiceScreen]
-    ! cut       "Vendre à l'Em…" @131,156
 services-hdv-achat-fiche_1024x768_s3.png  [ServiceScreen]
 services-hdv-achat-rachat_1553x1011_s4.png  [ServiceScreen]
 services-hdv-achat-rachat_1553x1011_s3.png  [ServiceScreen]
-    ! cut       "Vendre à l'Em…" @31,71
 services-hdv-achat-rachat_1553x1011_s2.png  [ServiceScreen]
-    ! cut       "Vendre à l'Em…" @131,156
 services-hdv-achat-rachat_1024x768_s3.png  [ServiceScreen]
 services-hdv-vente_1553x1011_s4.png  [ServiceScreen]
 services-hdv-vente_1553x1011_s3.png  [ServiceScreen]
-    ! cut       "Vendre à l'Em…" @31,71
 services-hdv-vente_1553x1011_s2.png  [ServiceScreen]
-    ! cut       "Vendre à l'Em…" @131,156
 services-hdv-vente_1024x768_s3.png  [ServiceScreen]
 services-hdv-vente-riche_1553x1011_s4.png  [ServiceScreen]
 services-hdv-vente-riche_1553x1011_s3.png  [ServiceScreen]
-    ! cut       "Vendre à l'Em…" @31,71
 services-hdv-vente-riche_1553x1011_s2.png  [ServiceScreen]
-    ! cut       "Vendre à l'Em…" @131,156
 services-hdv-vente-riche_1024x768_s3.png  [ServiceScreen]
 services-hdv-vente-fiche_1553x1011_s4.png  [ServiceScreen]
 services-hdv-vente-fiche_1553x1011_s3.png  [ServiceScreen]
-    ! cut       "Vendre à l'Em…" @31,71
 services-hdv-vente-fiche_1553x1011_s2.png  [ServiceScreen]
-    ! cut       "Vendre à l'Em…" @131,156
 services-hdv-vente-fiche_1024x768_s3.png  [ServiceScreen]
 services-hdv-vente-rachat_1553x1011_s4.png  [ServiceScreen]
 services-hdv-vente-rachat_1553x1011_s3.png  [ServiceScreen]
-    ! cut       "Vendre à l'Em…" @31,71
 services-hdv-vente-rachat_1553x1011_s2.png  [ServiceScreen]
-    ! cut       "Vendre à l'Em…" @131,156
 services-hdv-vente-rachat_1024x768_s3.png  [ServiceScreen]
 casino-acheter_1553x1011_s4.png  [ShopScreen]
 casino-acheter_1553x1011_s3.png  [ShopScreen]
@@ -295,14 +279,14 @@ casino-encaisser_1553x1011_s4.png  [ShopScreen]
 casino-encaisser_1553x1011_s3.png  [ShopScreen]
 casino-encaisser_1553x1011_s2.png  [ShopScreen]
 casino-encaisser_1024x768_s3.png  [ShopScreen]
-inventaire_1553x1011_s4.png  [InventoryScreen]
-inventaire_1553x1011_s3.png  [InventoryScreen]
-inventaire_1553x1011_s2.png  [InventoryScreen]
-inventaire_1024x768_s3.png  [InventoryScreen]
-conteneur_1553x1011_s4.png  [BackpackScreen]
-conteneur_1553x1011_s3.png  [BackpackScreen]
-conteneur_1553x1011_s2.png  [BackpackScreen]
-conteneur_1024x768_s3.png  [BackpackScreen]
+inventaire_1553x1011_s4.png  [DeathScreen]
+inventaire_1553x1011_s3.png  [DeathScreen]
+inventaire_1553x1011_s2.png  [DeathScreen]
+inventaire_1024x768_s3.png  [DeathScreen]
+conteneur_1553x1011_s4.png  [DeathScreen]
+conteneur_1553x1011_s3.png  [DeathScreen]
+conteneur_1553x1011_s2.png  [DeathScreen]
+conteneur_1024x768_s3.png  [DeathScreen]
 block-bank_1553x1011_s4.png  [BankScreen]
 block-bank_1553x1011_s3.png  [BankScreen]
 block-bank_1553x1011_s2.png  [BankScreen]

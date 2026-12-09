@@ -445,7 +445,18 @@ public abstract class CatalogScreen extends ParchmentScreen
 
         // Tabs
         final int tabsX = x0 + 4;
-        final int tabsW = mode == 2 ? 88 : Ui.NAV_RAIL;
+        // Wide enough for the longest label and its count (« Vendre à l'Empire » at the HdV), up to a bound the centre can spare
+        int tabsW = Ui.NAV_RAIL;
+        if (mode == 2)
+        {
+            tabsW = 88;
+            for (final Tab t : tabs)
+            {
+                final int countW = t.count() > 0 ? font.width(String.valueOf(t.count())) : 0;
+                tabsW = Math.max(tabsW, 19 + font.width(t.label()) + 6 + countW);
+            }
+            tabsW = Math.min(tabsW, 128);
+        }
         tabsRight = tabsX + tabsW;
         renderTabs(graphics, mouseX, mouseY, tabs, tabsX, top, tabsW, bottom);
         graphics.fill(tabsX + tabsW + 2, top, tabsX + tabsW + 3, bottom, Palette.RULE);
