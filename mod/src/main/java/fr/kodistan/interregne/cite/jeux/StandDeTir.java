@@ -1,16 +1,17 @@
 package fr.kodistan.interregne.cite.jeux;
 
+import fr.kodistan.interregne.cite.build.Auvent;
 import fr.kodistan.interregne.cite.build.Brush;
 import fr.kodistan.interregne.cite.build.Devanture;
 import fr.kodistan.interregne.cite.build.Brush.RoofKind;
 import fr.kodistan.interregne.cite.build.Brush.Timber;
 import fr.kodistan.interregne.cite.build.Canvas;
 import fr.kodistan.interregne.cite.build.CiteStructure;
+import fr.kodistan.interregne.cite.build.Geant;
 import fr.kodistan.interregne.cite.build.Mat;
 import fr.kodistan.interregne.cite.build.Palette;
 import fr.kodistan.interregne.cite.build.Palettes;
 import fr.kodistan.interregne.cite.build.Site;
-import fr.kodistan.interregne.cite.sud.Portail;
 import fr.kodistan.interregne.cite.build.Spots;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Blocks;
@@ -26,8 +27,9 @@ import java.util.Random;
  * watches the lane, hedges and cherry trees line it, flags mark 10, 20 and 30 blocks.
  * <p>
  * It is drawn in a canonical frame, the lane running toward +x: on a plot whose long side is not along x it is drawn in a
- * rotated lot (the street is then the lodge's west end). The lodge has a door on its south side and one on its west
- * side, so whichever way the plan turns the plot, one of them faces the street.
+ * rotated lot (the street is then the lodge's west end). The only way in is the lodge's door on the street (x = 0, on
+ * the lane's axis), under the giant bow that spans the front on two tall posts; the range behind is closed by palisades,
+ * so that it is reached only through the lodge.
  * <p>
  * Contract with the game ({@link ArcheryRange}): the pas de tir block faces the targets, 13 blocks from the lodge's west
  * edge, on the lane's axis (z = 9); targets slide 29 and 30 blocks ahead of it, up to 7 blocks to each side; the
@@ -49,9 +51,16 @@ public final class StandDeTir implements CiteStructure
     private static final int Z1 = 17;
 
     @Override
+    public int clearHeight()
+    {
+        return 34;
+    }
+
+    @Override
     public List<Sample> samples()
     {
-        return List.of(new Sample("stand", WIDTH, DEPTH, 25), new Sample("stand-b", WIDTH, DEPTH, 99));
+        // Drawn as in the city: a plot 20 wide on the street and 45 deep, the lane turned away from the street
+        return List.of(new Sample("stand", DEPTH, WIDTH, 25), new Sample("stand-b", DEPTH, WIDTH, 99));
     }
 
     @Override
@@ -66,10 +75,6 @@ public final class StandDeTir implements CiteStructure
             // The lane runs along the plot's z: the same stand in a lot turned so that its +x is the plot's north
             final Site lot = site.lot(0, 0, site.width(), site.depth(), Direction.EAST, site.seed(), "stand");
             draw(lot);
-            if (Portail.declared(site))
-            {
-                porch(lot);
-            }
         }
     }
 
@@ -88,6 +93,8 @@ public final class StandDeTir implements CiteStructure
         lodge(c, s, g, p, seed, r);
         deck(c, g, p, seed);
         edges(c, g, seed);
+        palisades(c, g);
+        front(c, g, p);
 
         // The shooting position: the marker block the game reads, facing the targets
         c.set(ANCHOR_X, g + 1, ANCHOR_Z, Deco.PAS_DE_TIR.facing(Direction.EAST));
@@ -102,30 +109,6 @@ public final class StandDeTir implements CiteStructure
         Spots.figurant(s, 22, g + 2, 3, Direction.EAST, "passante", "gradins-2");
         Spots.figurant(s, 12, g + 1, 6, Direction.EAST, "ouvrier", "attente");
         s.animal(4, g + 2, Z0 + 1, "minecraft:text_display", ArcheryBoard.MARKER);
-    }
-
-    /**
-     * The door the logical plan declares on the plot's edge (the street end, x = 0, the lodge's west wall standing a block
-     * back): a porch in front of the west door, a door between two posts under the little roof.
-     */
-    private static void porch(final Site s)
-    {
-        final Canvas c = s.canvas();
-        final int g = s.y();
-        final Palette p = Palettes.COLOMBAGES.withDoor(Palettes.PORTE_SOMBRE);
-        // The lodge's west door becomes the porch's open doorway: the porch door is the way in
-        c.clear(X0, g + 1, ANCHOR_Z, X0, g + 2, ANCHOR_Z);
-        c.set(0, g, ANCHOR_Z, Palettes.PAVE.get());
-        c.clear(0, g + 1, ANCHOR_Z, 0, g + 2, ANCHOR_Z);
-        Brush.door(c, 0, g + 1, ANCHOR_Z, Direction.WEST, p.door(), false);
-        for (final int z : new int[] {ANCHOR_Z - 1, ANCHOR_Z + 1})
-        {
-            for (int y = g + 1; y <= g + 3; y++)
-            {
-                c.set(0, y, z, p.timber().axis(Direction.Axis.Y));
-            }
-        }
-        c.set(0, g + 3, ANCHOR_Z, p.timber().axis(Direction.Axis.Z));
     }
 
     /** Level ground under everything, with grass, a gravel lane and flowers; the earth is made up to the pad. */
@@ -237,7 +220,7 @@ public final class StandDeTir implements CiteStructure
                 c.set(x, g + 3, 2, Deco.BANC.facing(Direction.SOUTH));
             }
         }
-        // Posts and an awning of red stripes over the rows
+        // Posts and a green striped awning over the rows
         for (final int x : new int[] {17, 24, 31})
         {
             c.set(x, g + 1, 1, Palettes.PIERRE.get());
@@ -249,9 +232,8 @@ public final class StandDeTir implements CiteStructure
         for (int x = 17; x <= 31; x++)
         {
             c.set(x, g + 8, 1, Palettes.COLOMBAGE.axis(Direction.Axis.X));
-            c.set(x, g + 8, 2, Mat.kit("auvent_raye_rouge", Blocks.RED_WOOL).facing(Direction.SOUTH));
-            c.set(x, g + 8, 3, Mat.kit("auvent_raye_rouge", Blocks.WHITE_WOOL).facing(Direction.SOUTH));
         }
+        Auvent.pose(c, 17, 31, g + 8, 2, Direction.SOUTH, "vert", 2);
         for (final int x : new int[] {20, 28})
         {
             Brush.hangingLantern(c, x, g + 7, 2);
@@ -309,15 +291,14 @@ public final class StandDeTir implements CiteStructure
             }
         }
         // The upper east wall opens on the balcony
-        Brush.door(c, X1, mid + 1, ANCHOR_Z, Direction.EAST, p.door(), false);
+        c.clear(X1, mid + 1, ANCHOR_Z, X1, mid + 2, ANCHOR_Z);
         Brush.balcony(c, X1, mid, ANCHOR_Z - 2, 5, Direction.EAST, p, seed);
         // Banners on both sides of the balcony door
         c.set(X1 + 1, mid + 2, ANCHOR_Z - 3, Deco.BANNIERE.facing(Direction.EAST));
         c.set(X1 + 1, mid + 2, ANCHOR_Z + 3, Deco.BANNIERE.facing(Direction.EAST));
 
-        // Doors toward the street, south and west, with a small roof, a lantern and flowers each
-        entrance(c, X0 + 5, Z1, Direction.SOUTH, 2, g, p, seed);
-        entrance(c, ANCHOR_Z, X0, Direction.WEST, 1, g, p, seed);
+        // The west wall opens into the vestibule on the street (see front)
+        c.clear(X0, g + 1, ANCHOR_Z, X0, g + 2, ANCHOR_Z);
 
         // Windows: the north wall and the corners get glazing, the street walls keep theirs beside the doors
         for (final int x : new int[] {3, 9})
@@ -327,59 +308,24 @@ public final class StandDeTir implements CiteStructure
         Brush.window(c, 3, g + 2, Z1, 2, 2, Direction.SOUTH, p, true, true);
         Brush.window(c, 8, g + 2, Z1, 2, 2, Direction.SOUTH, p, true, false);
         Brush.window(c, X0, g + 2, 4, 2, 2, Direction.WEST, p, true, true);
-        Brush.window(c, X0, g + 2, 13, 2, 2, Direction.WEST, p, true, false);
+        Brush.window(c, X0, g + 2, 13, 2, 2, Direction.WEST, p, false, false);
         for (final int x : new int[] {3, 6, 9})
         {
             Brush.window(c, x, mid + 1, Z1, 1, 2, Direction.SOUTH, p, true, true);
             Brush.window(c, x, mid + 1, Z0, 1, 2, Direction.NORTH, p, true, false);
         }
-        for (final int z : new int[] {4, 7, 12, 15})
+        for (final int z : new int[] {4, 7, 14})
         {
             Brush.window(c, X0, mid + 1, z, 1, 2, Direction.WEST, p, true, z % 2 == 0);
         }
 
-        // The sign over the south door and the west one
-        Devanture.put(c, X0 + 2, g + 5, Z1 + 1, Direction.SOUTH, "stand_de_tir");
-        c.set(X0 - 1, g + 4, Z0 + 3, Deco.ENSEIGNE_CIBLE.facing(Direction.WEST));
-
         // Roof: ridge along the lane's cross axis, the east slope passing over the pergola's front beam
-        Brush.roof(c, X0, Z0, X1, Z1, top, RoofKind.PIGNON_Z, 1, 1, p.roof(), p.plaster());
+        Brush.roof(c, X0, Z0, X1, Z1, top, RoofKind.PIGNON_Z, 0, 1, p.roof(), p.plaster());
         gableWindows(c, top, p);
         Brush.chimney(c, X0 + 1, Z0 + 3, top + 1, top + 5, p);
 
         interior(c, g, mid, top, p, seed);
         pergola(c, g, mid);
-    }
-
-    private static void entrance(final Canvas c, final int a, final int b, final Direction out, final int reach, final int g, final Palette p, final long seed)
-    {
-        // (a, b): the door's cell in the wall; the wall's coordinate along z or x as the direction says
-        final boolean south = out == Direction.SOUTH;
-        final int x = south ? a : b;
-        final int z = south ? b : a;
-        Brush.door(c, x, g + 1, z, out, p.door(), south);
-        // A small roof over the door, and with room enough for it two posts, flowers and a lantern
-        final int[] along = Brush.alongOf(out);
-        for (int i = -1; i <= 1; i++)
-        {
-            for (int step = 1; step <= reach; step++)
-            {
-                c.setIfAir(x + out.getStepX() * step + along[0] * i, g + 3, z + out.getStepZ() * step + along[1] * i, p.roof().slab().slab(false));
-            }
-        }
-        if (reach >= 2)
-        {
-            for (final int i : new int[] {-2, 2})
-            {
-                final int ox = x + out.getStepX() * 2 + along[0] * i;
-                final int oz = z + out.getStepZ() * 2 + along[1] * i;
-                c.set(ox, g + 1, oz, Palettes.COLOMBAGE.axis(Direction.Axis.Y));
-                c.set(ox, g + 2, oz, Palettes.COLOMBAGE.axis(Direction.Axis.Y));
-                c.set(ox, g + 3, oz, p.roof().slab().slab(false));
-                c.set(x + out.getStepX() + along[0] * i, g + 1, z + out.getStepZ() + along[1] * i, Brush.pottedFlower(seed, x + i, g, z));
-            }
-        }
-        Brush.wallLantern(c, x + along[0] * 2, g + 2, z + along[1] * 2, out, p);
     }
 
     private static void gableWindows(final Canvas c, final int top, final Palette p)
@@ -539,16 +485,66 @@ public final class StandDeTir implements CiteStructure
         Deco.tree(c, 30, g, DEPTH - 3, seed + 3, false);
         Deco.tree(c, 37, g, DEPTH - 3, seed + 5, true);
         Deco.tree(c, 36, g, 3, seed + 9, true);
-        // A yard of flowers between the two doors
-        for (int x = 0; x <= 12; x++)
+    }
+
+    /**
+     * Palisades round the range: along both long sides and across the street end, so that the lane is reached only
+     * through the lodge. The backstop closes the far end.
+     */
+    private static void palisades(final Canvas c, final int g)
+    {
+        for (int x = 0; x < WIDTH; x++)
+        {
+            c.set(x, g + 1, 0, Palettes.RAMBARDE.get());
+            c.set(x, g + 1, DEPTH - 1, Palettes.RAMBARDE.get());
+        }
+        for (int z = 0; z < DEPTH; z++)
+        {
+            if (z < ANCHOR_Z - 1 || z > ANCHOR_Z + 1)
+            {
+                c.set(0, g + 1, z, Palettes.RAMBARDE.get());
+            }
+        }
+        for (final int x : new int[] {6, 20, 32, 40})
         {
             for (final int z : new int[] {0, DEPTH - 1})
             {
-                if (Brush.noise(seed, x, g, z) < 0.6)
-                {
-                    c.set(x, g + 1, z, Brush.flower(seed, x, g, z));
-                }
+                c.set(x, g + 2, z, Blocks.DARK_OAK_FENCE.defaultBlockState());
+                c.set(x, g + 3, z, (x % 4 == 0 ? Blocks.LIME_BANNER : Blocks.YELLOW_BANNER).defaultBlockState());
             }
         }
+    }
+
+    /**
+     * The front on the street (x = 0): a vestibule in front of the lodge's west wall, its door on the lane's axis, the
+     * master archer's sign beside it; two tall posts at the front's ends carry the giant bow over it.
+     */
+    private static void front(final Canvas c, final int g, final Palette p)
+    {
+        c.set(0, g, ANCHOR_Z, Palettes.PAVE.get());
+        c.clear(0, g + 1, ANCHOR_Z, 0, g + 2, ANCHOR_Z);
+        Brush.door(c, 0, g + 1, ANCHOR_Z, Direction.WEST, p.door(), false);
+        for (final int z : new int[] {ANCHOR_Z - 1, ANCHOR_Z + 1})
+        {
+            for (int y = g + 1; y <= g + 3; y++)
+            {
+                c.set(0, y, z, p.timber().axis(Direction.Axis.Y));
+            }
+        }
+        for (int z = ANCHOR_Z - 1; z <= ANCHOR_Z + 1; z++)
+        {
+            c.set(0, g + 3, z, z == ANCHOR_Z ? p.timber().axis(Direction.Axis.Z) : c.get(0, g + 3, z));
+            c.set(0, g + 4, z, p.roof().slab().slab(false));
+        }
+        Devanture.put(c, 0, g + 4, ANCHOR_Z + 3, Direction.WEST, "stand_de_tir");
+        // The bow: two posts at the front's ends, the giant bow from one to the other, over the door
+        for (final int z : new int[] {0, DEPTH - 2})
+        {
+            for (int y = g + 1; y <= g + 14; y++)
+            {
+                c.set(0, y, z, Palettes.COLOMBAGE.axis(Direction.Axis.Y));
+            }
+        }
+        Geant.put(c, "arc_geant", 0, g + 15, ANCHOR_Z, Direction.WEST);
     }
 }

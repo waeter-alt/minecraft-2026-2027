@@ -1,52 +1,55 @@
 package fr.kodistan.interregne.cite.sud;
 
 import fr.kodistan.interregne.cite.build.Brush;
-import fr.kodistan.interregne.cite.build.Devanture;
 import fr.kodistan.interregne.cite.build.Brush.RoofKind;
-import fr.kodistan.interregne.cite.build.Brush.Timber;
 import fr.kodistan.interregne.cite.build.Canvas;
 import fr.kodistan.interregne.cite.build.CiteStructure;
+import fr.kodistan.interregne.cite.build.Devanture;
+import fr.kodistan.interregne.cite.build.Geant;
 import fr.kodistan.interregne.cite.build.Mat;
-import fr.kodistan.interregne.cite.build.Palette;
-import fr.kodistan.interregne.cite.build.Palette.Roof;
 import fr.kodistan.interregne.cite.build.Palettes;
 import fr.kodistan.interregne.cite.build.Site;
 import fr.kodistan.interregne.cite.build.Spots;
 import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.BellBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.properties.BedPart;
+import net.minecraft.world.level.block.state.properties.BellAttachType;
 
 import java.util.List;
 
 import static fr.kodistan.interregne.cite.sud.Bati.st;
 
 /**
- * The bazaar (n° 22): a tall crowded house with an orange roof and a square corner tower, awnings striped red, blue and
- * green over its windows, and a front yard full of market stalls piled with crates, barrels and sacks. Inside, every
- * wall is shelved and every beam hung with goods; the merchant stands behind a heavy counter.
+ * The bazaar (n° 22, concept 11): an ochre house standing back from the street under a turquoise roof, and in front of it
+ * three striped tents that come out seven blocks over the street, orange, turquoise and yellow, the middle one higher, over
+ * the door. The giant backpack hangs over the middle tent, against the house. Bales and crates are piled at the sides and
+ * under the side tents. Inside, every wall is shelved; the merchant stands behind a heavy counter.
  * <p>
- * Plot frame: 20 × 25. The house on the left (x 1…11), the tower at the front right (x 12…16), the yard in front (z 15…24).
+ * Plot frame: 20 × 25, the house x 1…18, z 4…17 (its front wall at z = 17, seven blocks back from the street), the tents
+ * x 1…6, 7…12 and 13…18 over z 18…24, the door x 9 and 10.
  */
 public final class Bazar implements CiteStructure
 {
     public static final String ID = "sud_bazar";
 
-    private static final Roof ORANGE = new Roof(Mat.of(Blocks.ACACIA_STAIRS), Mat.of(Blocks.ACACIA_SLAB), Mat.of(Blocks.ACACIA_PLANKS));
-
     private static final int X0 = 1;
-    private static final int X1 = 10;
-    private static final int ZB = 3;
-    private static final int ZF = 14;
-    private static final int TX0 = 11;
-    private static final int TX1 = 15;
-    private static final int TZ0 = 10;
+    private static final int X1 = 18;
+    private static final int ZB = 4;
+    private static final int ZF = 17;
+    /** The front edge of the tents, on the street. */
+    private static final int ZT = 24;
+    private static final int DOOR_X = 9;
 
-    private static final Block[] AWNING = {Blocks.RED_WOOL, Blocks.WHITE_WOOL};
+    private static final String[] CRATES = {"caisse_marchandises_pommes", "caisse_marchandises_tissus", "caisse_marchandises_legumes", "caisse_marchandises_poissons"};
+    private static final Block[] CRATE_FALLBACKS = {Blocks.HAY_BLOCK, Blocks.WHITE_WOOL, Blocks.MOSS_BLOCK, Blocks.PRISMARINE};
 
     @Override
     public int clearHeight()
     {
-        return 34;
+        return 26;
     }
 
     @Override
@@ -60,11 +63,9 @@ public final class Bazar implements CiteStructure
     {
         final Canvas c = site.canvas();
         final long seed = site.seed();
-        final int yg = site.ground(6, ZF);
+        final int yg = site.ground(DOOR_X, ZF);
         final int f1 = yg + 5;
-        final int f2 = yg + 9;
-        final int f3 = yg + 13;
-        final Palette p = Palettes.COLOMBAGES.withRoof(ORANGE).withPlaster(Palettes.CREPI_OCRE).withTimber(Palettes.COLOMBAGE_BRUN).withShutter(Palettes.VOLET_VERT);
+        final int top = yg + 9;
 
         Bati.yard(c, 0, 0, 19, 24, yg, seed);
         for (int x = 0; x < 20; x++)
@@ -78,276 +79,195 @@ public final class Bazar implements CiteStructure
             }
         }
 
-        // House: a half-timbered ground floor with big shop windows, two storeys above
-        c.fill(X0, yg, ZB, X1, yg, ZF, p.base().get());
+        // The ochre house: a stone foot, timber posts at the corners and the floor, ochre plaster
+        c.fill(X0, yg, ZB, X1, yg, ZF, Bati.PAVE_PLACE.get());
         for (final int[] w : new int[][] {{X0, ZF, X1, ZF}, {X0, ZB, X1, ZB}, {X0, ZB, X0, ZF}, {X1, ZB, X1, ZF}})
         {
-            Brush.stoneWall(c, w[0], w[1], w[2], w[3], yg + 1, yg + 1, p, seed);
-            Brush.timberWall(c, w[0], w[1], w[2], w[3], yg + 2, f1, Timber.POTEAUX, p);
-            Brush.timberWall(c, w[0], w[1], w[2], w[3], f1, f2, Timber.CHEVRONS, p);
-            Brush.timberWall(c, w[0], w[1], w[2], w[3], f2, f3, Timber.CROIX, p);
+            Brush.wall(c, w[0], w[1], w[2], w[3], yg + 1, top, Palettes.CREPI_OCRE.get());
+            Brush.wall(c, w[0], w[1], w[2], w[3], yg + 1, yg + 1, Palettes.PIERRE.get());
+            Brush.wall(c, w[0], w[1], w[2], w[3], f1, f1, Palettes.COLOMBAGE_BRUN.axis(w[1] == w[3] ? Direction.Axis.X : Direction.Axis.Z));
         }
-        for (final int y : new int[] {yg, f1, f2, f3})
+        for (final int x : new int[] {X0, X1})
         {
-            c.fill(X0 + 1, y, ZB + 1, X1 - 1, y, ZF - 1, y == yg ? Bati.PAVE_PLACE.get() : p.floor().get());
-        }
-        c.clear(X0 + 1, yg + 1, ZB + 1, X1 - 1, f1 - 1, ZF - 1);
-        c.clear(X0 + 1, f1 + 1, ZB + 1, X1 - 1, f2 - 1, ZF - 1);
-        c.clear(X0 + 1, f2 + 1, ZB + 1, X1 - 1, f3 - 1, ZF - 1);
-
-        // Openings: double door, wide shop windows with flower boxes and awnings, many windows above
-        Brush.door(c, 5, yg + 1, ZF, Direction.SOUTH, p.door(), true);
-        Brush.door(c, 6, yg + 1, ZF, Direction.SOUTH, p.door(), false);
-        for (final int x : new int[] {2, 8})
-        {
-            Brush.window(c, x, yg + 2, ZF, 2, 2, Direction.SOUTH, p, true, false);
-        }
-        for (final int y : new int[] {f1 + 1, f2 + 1})
-        {
-            for (final int x : new int[] {2, 5, 8})
+            for (final int z : new int[] {ZB, ZF})
             {
-                Brush.window(c, x, y, ZF, 2, 2, Direction.SOUTH, p, true, y == f1 + 1);
-            }
-            for (final int z : new int[] {6, 10})
-            {
-                Brush.window(c, X0, y, z, 1, 2, Direction.WEST, p, true, false);
-            }
-            Brush.window(c, 4, y, ZB, 2, 2, Direction.NORTH, p, true, false);
-            Brush.window(c, 8, y, ZB, 2, 2, Direction.NORTH, p, true, false);
-        }
-        for (final int z : new int[] {6, 10})
-        {
-            Brush.window(c, X0, yg + 2, z, 1, 2, Direction.WEST, p, true, false);
-        }
-        // Awnings over the ground-floor windows and the door
-        for (int x = 2; x <= 10; x++)
-        {
-            final String id = x < 5 ? "auvent_raye_rouge" : x > 6 ? (x < 9 ? "auvent_raye_bleu" : "auvent_raye_vert") : "auvent_raye_rouge";
-            Bati.kit(c, x, yg + 4, ZF + 1, Direction.SOUTH, id, Blocks.RED_WOOL);
-        }
-        Devanture.put(c, 12, yg + 4, ZF + 1, Direction.SOUTH, "bazar");
-
-        // Orange roof, ridge along the house, a cross gable of hay hoist over the door
-        Brush.roof(c, X0, ZB, X1, ZF, f3, RoofKind.PIGNON_X, 1, 1, ORANGE, p.plaster());
-        for (int y = f3 + 1; y < f3 + 4; y++)
-        {
-            for (final int gx : new int[] {X0, X1})
-            {
-                if (c.get(gx, y, 8).is(p.plaster().get().getBlock()))
+                for (int y = yg + 2; y <= top; y++)
                 {
-                    c.set(gx, y, 8, y == f3 + 2 ? p.window().get() : p.timber().axis(Direction.Axis.Y));
+                    c.set(x, y, z, Palettes.COLOMBAGE_BRUN.axis(Direction.Axis.Y));
                 }
             }
         }
-        for (int y = f3; y <= f3 + 7; y++)
+        c.fill(X0 + 1, f1, ZB + 1, X1 - 1, f1, ZF - 1, Palettes.PLANCHER.get());
+        c.clear(X0 + 1, yg + 1, ZB + 1, X1 - 1, f1 - 1, ZF - 1);
+        c.clear(X0 + 1, f1 + 1, ZB + 1, X1 - 1, top, ZF - 1);
+
+        // Door, shop windows, windows upstairs
+        Brush.doubleDoor(c, DOOR_X, yg + 1, ZF, Direction.SOUTH, Palettes.PORTE);
+        for (final int x0 : new int[] {3, 13})
+        {
+            for (int x = x0; x <= x0 + 3; x++)
+            {
+                c.set(x, yg + 2, ZF, Palettes.VITRE.get());
+                c.set(x, yg + 3, ZF, Palettes.VITRE.get());
+            }
+        }
+        for (final int x : new int[] {3, 4, 15, 16})
+        {
+            c.set(x, f1 + 1, ZF, Palettes.VITRE.get());
+            c.set(x, f1 + 2, ZF, Palettes.VITRE.get());
+        }
+        for (final int z : new int[] {7, 12})
+        {
+            for (final int x : new int[] {X0, X1})
+            {
+                for (final int y : new int[] {yg + 2, yg + 3, f1 + 1, f1 + 2})
+                {
+                    c.set(x, y, z, Palettes.VITRE.get());
+                }
+            }
+        }
+
+        // Turquoise roof, ridge along the street, ochre gables
+        Brush.roof(c, X0, ZB, X1, ZF, top + 1, RoofKind.PIGNON_X, 0, 1, Bati.TUILE_TURQUOISE, Palettes.CREPI_OCRE);
+        for (int y = top + 1; y <= top + 7; y++)
         {
             c.set(X0 + 2, y, ZB + 1, Palettes.CHEMINEE.get());
         }
-        c.set(X0 + 2, f3 + 8, ZB + 1, st(Blocks.CAMPFIRE).setValue(net.minecraft.world.level.block.CampfireBlock.LIT, true)
-                                        .setValue(net.minecraft.world.level.block.CampfireBlock.SIGNAL_FIRE, false));
 
-        tower(c, yg, f1, f2, f3, p, seed);
-        interior(c, site, yg, f1, f2, f3, p, seed);
-        stalls(c, yg, seed);
-        Bati.retain(c, site, yg, seed);
-        Bati.ramp(c, site, 5, 7, yg, seed);
-        Bati.ramp(c, site, 12, 14, yg, seed);
-        // The plot's gate on its edge, where the logical plan declares the door (the building stands back behind its yard)
-        if (Portail.declared(site))
+        // The three tents over the street, the middle one higher, over the door
+        tent(c, X0, yg + 4, "orange");
+        tent(c, X0 + 6, yg + 6, "turquoise");
+        tent(c, X0 + 12, yg + 4, "jaune");
+        // The bazaar's sign over the door, under the middle tent; the giant backpack over that tent, against the house
+        Devanture.put(c, DOOR_X, yg + 4, ZF + 1, Direction.SOUTH, "bazar");
+        Geant.put(c, "sac_dos_geant", DOOR_X, yg + 9, ZF + 1, Direction.SOUTH);
+
+        stalls(c, yg);
+        interior(c, site, yg, f1, top);
+        Bati.ramp(c, site, DOOR_X - 2, DOOR_X + 3, yg, seed);
+    }
+
+    /**
+     * A tent six blocks wide from x0, from the house's front wall to the street, its ridge running toward the street: two
+     * slopes of striped cloth from the eave at yEave, on two posts at its front corners.
+     */
+    private static void tent(final Canvas c, final int x0, final int yEave, final String couleur)
+    {
+        final Mat pente = Bati.toilePente(couleur);
+        for (int z = ZF + 1; z <= ZT; z++)
         {
-            Portail.gate(site, c, Portail.declaredX(site), 1, yg, p.door(), p.timber().axis(Direction.Axis.Y), Bati.PAVE_A.get(), st(Blocks.SPRUCE_FENCE));
+            for (int i = 0; i < 3; i++)
+            {
+                c.set(x0 + i, yEave + i, z, pente.stairs(Direction.EAST, false));
+                c.set(x0 + 5 - i, yEave + i, z, pente.stairs(Direction.WEST, false));
+            }
+        }
+        for (final int x : new int[] {x0, x0 + 5})
+        {
+            int y = yEave - 1;
+            while (c.isAir(x, y, ZT) && y > yEave - 8)
+            {
+                c.set(x, y, ZT, Palettes.COLOMBAGE_BRUN.axis(Direction.Axis.Y));
+                y--;
+            }
         }
     }
 
-    // ---------------------------------------------------------------- Corner tower
-
-    private static void tower(final Canvas c, final int yg, final int f1, final int f2, final int f3, final Palette p, final long seed)
+    /** Goods under the side tents and piled at the sides: counters, crates, bales, barrels. */
+    private static void stalls(final Canvas c, final int yg)
     {
-        final int top = f3 + 4;
-        for (int x = TX0; x <= TX1; x++)
+        for (final int x0 : new int[] {X0 + 1, X0 + 13})
         {
-            for (int z = TZ0; z <= ZF; z++)
+            for (int x = x0; x <= x0 + 3; x++)
             {
-                if (x != TX0 && x != TX1 && z != TZ0 && z != ZF)
+                Bati.kit(c, x, yg + 1, ZT - 1, Direction.SOUTH, "etal_marche", Blocks.SPRUCE_SLAB);
+                final int k = (x + x0) % CRATES.length;
+                Bati.kit(c, x, yg + 1, ZF + 2, Direction.SOUTH, CRATES[k], CRATE_FALLBACKS[k]);
+                if (x % 2 == 0)
                 {
-                    continue;
+                    Bati.kit(c, x, yg + 2, ZF + 2, Direction.SOUTH, CRATES[(k + 1) % CRATES.length], CRATE_FALLBACKS[(k + 1) % CRATES.length]);
                 }
-                for (int y = yg + 1; y <= top; y++)
+            }
+            c.set(x0 + 1, yg + 1, ZF + 4, st(Blocks.BARREL));
+            c.set(x0 + 2, yg + 1, ZF + 4, Bati.TONNEAU.facing(Direction.EAST));
+        }
+        // Bales and crates piled at both sides of the yard
+        for (final int x : new int[] {0, 19})
+        {
+            for (int z = ZF + 1; z <= ZF + 5; z++)
+            {
+                c.set(x, yg + 1, z, z % 2 == 0 ? Bati.BALLOT.get() : Bati.TONNEAU.facing(Direction.SOUTH));
+                if (z <= ZF + 3)
                 {
-                    final boolean corner = (x == TX0 || x == TX1) && (z == TZ0 || z == ZF);
-                    c.set(x, y, z, y <= yg + 2 ? p.base().get() : corner ? p.timber().axis(Direction.Axis.Y) : y == f1 || y == f2 || y == f3 ? p.timber().axis(
-                      x == TX0 || x == TX1 ? Direction.Axis.Z : Direction.Axis.X) : p.plaster().get());
+                    c.set(x, yg + 2, z, Bati.BALLOT.get());
                 }
             }
         }
-        // The house wall is the tower's west wall, with an arch through it on the ground floor
-        c.clear(X1, yg + 1, 12, TX0, yg + 3, 12);
-        c.fill(TX0 + 1, yg, TZ0 + 1, TX1 - 1, yg, ZF - 1, Bati.PAVE_PLACE.get());
-        for (final int y : new int[] {f1, f2, f3})
-        {
-            c.fill(TX0 + 1, y, TZ0 + 1, TX1 - 1, y, ZF - 1, p.floor().get());
-        }
-        c.clear(TX0 + 1, yg + 1, TZ0 + 1, TX1 - 1, f1 - 1, ZF - 1);
-        // A ladder up the east wall, holes through the floors
-        for (int y = yg + 1; y <= f3 + 1; y++)
-        {
-            c.set(TX1 - 1, y, 12, Bati.face(Blocks.LADDER, Direction.WEST));
-        }
-        // Door on the front, windows, a lantern
-        Brush.door(c, 13, yg + 1, ZF, Direction.SOUTH, p.door(), false);
-        for (final int y : new int[] {f1 + 1, f2 + 1, f3 + 1})
-        {
-            Brush.window(c, 13, y, ZF, 1, 2, Direction.SOUTH, p, true, y == f1 + 1);
-            Brush.window(c, TX1, y, 12, 1, 2, Direction.EAST, p, true, false);
-        }
-        Brush.wallLantern(c, 14, yg + 3, ZF, Direction.SOUTH, p);
-        // The pointed orange roof, solid inside (a hip this steep touches only at its corners)
-        final int rtop = Brush.roof(c, TX0, TZ0, TX1, ZF, top, RoofKind.CROUPE, 0, 3, ORANGE, null);
-        Bati.solidify(c, TX0, TZ0, TX1, ZF, top, rtop, Blocks.ACACIA_PLANKS.defaultBlockState());
-        c.set(13, rtop + 1, 12, st(Blocks.ACACIA_FENCE));
-        c.set(13, rtop + 2, 12, Bati.GIROUETTE.get());
-        c.set(13, f3 + 1, 12, st(Blocks.CHEST));
-        for (final int y : new int[] {yg + 1, f1 + 1, f2 + 1})
-        {
-            c.set(TX0 + 1, y, TZ0 + 1, st(Blocks.BARREL));
-            c.set(TX0 + 1, y + 1, TZ0 + 1, st(Blocks.BARREL));
-        }
-        Bati.hangLamp(c, 13, yg + 3, 12, 1, Blocks.LANTERN);
+        Bati.streetLamp(c, 0, yg + 1, ZT);
+        Bati.streetLamp(c, 19, yg + 1, ZT);
     }
 
     // ---------------------------------------------------------------- Interior
 
-    private static void interior(final Canvas c, final Site site, final int yg, final int f1, final int f2, final int f3, final Palette p, final long seed)
+    private static void interior(final Canvas c, final Site site, final int yg, final int f1, final int top)
     {
         final int y = yg + 1;
         // Counter in the middle of the shop, the merchant behind it
-        for (int x = 4; x <= 8; x++)
+        for (int x = 6; x <= 13; x++)
         {
-            c.set(x, y, 9, st(Blocks.SPRUCE_PLANKS));
-            c.set(x, y + 1, 9, Bati.slab(Blocks.SPRUCE_SLAB, false));
+            c.set(x, y, 11, st(Blocks.SPRUCE_PLANKS));
+            c.set(x, y + 1, 11, Bati.slab(Blocks.SPRUCE_SLAB, false));
         }
-        c.set(4, y + 1, 9, st(Blocks.SCAFFOLDING));
-        c.set(8, y + 1, 9, Bati.candle(Blocks.CANDLE, 3));
-        c.set(6, y + 1, 9, st(Blocks.BELL).setValue(net.minecraft.world.level.block.BellBlock.FACING, Direction.NORTH)
-                             .setValue(net.minecraft.world.level.block.BellBlock.ATTACHMENT, net.minecraft.world.level.block.state.properties.BellAttachType.FLOOR));
-        site.vendor(6, y, 8, Direction.SOUTH, "marchand_bazar");
-        Spots.figurant(site, 6, y, 11, Direction.NORTH, "bourgeois", "client-1");
-        Spots.figurant(site, 6 + 2, y, 12, Direction.NORTH, "passante", "client-2");
-        site.animal(7, y + 2, 9, "minecraft:cat", "chat");
-        // Shelves along the back and the west wall, crates, barrels, sacks and rolled carpets in heaps
-        final String[] crates = {"caisse_marchandises_pommes", "caisse_marchandises_tissus", "caisse_marchandises_legumes", "caisse_marchandises_poissons"};
-        final Block[] fallbacks = {Blocks.HAY_BLOCK, Blocks.WHITE_WOOL, Blocks.MOSS_BLOCK, Blocks.PRISMARINE};
+        c.set(6, y + 1, 11, st(Blocks.SCAFFOLDING));
+        c.set(13, y + 1, 11, Bati.candle(Blocks.CANDLE, 3));
+        c.set(10, y + 1, 11, st(Blocks.BELL).setValue(BellBlock.FACING, Direction.NORTH).setValue(BellBlock.ATTACHMENT, BellAttachType.FLOOR));
+        site.vendor(DOOR_X, y, 10, Direction.SOUTH, "marchand_bazar");
+        Spots.figurant(site, DOOR_X, y, 13, Direction.NORTH, "bourgeois", "client-1");
+        Spots.figurant(site, DOOR_X + 3, y, 14, Direction.NORTH, "passante", "client-2");
+        site.animal(12, y + 2, 11, "minecraft:cat", "chat");
+        // Shelves along the back wall, crates along the west wall
         for (int x = X0 + 1; x <= X1 - 1; x++)
         {
             c.set(x, y, ZB + 1, st(Blocks.BOOKSHELF));
-            c.set(x, y + 1, ZB + 1, Brush.noise(seed, x, y, 0) < 0.5 ? st(Blocks.BARREL) : st(Blocks.CHISELED_BOOKSHELF));
-            c.set(x, y + 2, ZB + 1, st(Blocks.BOOKSHELF));
-            c.set(x, y + 3, ZB + 1, Bati.trapdoor(Blocks.SPRUCE_TRAPDOOR, Direction.SOUTH, true, false));
+            c.set(x, y + 1, ZB + 1, x % 3 == 0 ? st(Blocks.BARREL) : st(Blocks.CHISELED_BOOKSHELF));
+            c.set(x, y + 2, ZB + 1, Bati.trapdoor(Blocks.SPRUCE_TRAPDOOR, Direction.SOUTH, true, false));
         }
         for (int z = ZB + 2; z <= ZF - 2; z++)
         {
-            if (z >= 9 && z <= 11)
-            {
-                continue;
-            }
-            final int k = (z * 7 + 3) % crates.length;
-            Bati.kit(c, X0 + 1, y, z, Direction.EAST, crates[k], fallbacks[k]);
+            final int k = (z * 7 + 3) % CRATES.length;
+            Bati.kit(c, X0 + 1, y, z, Direction.EAST, CRATES[k], CRATE_FALLBACKS[k]);
             if (z % 2 == 0)
             {
-                Bati.kit(c, X0 + 1, y + 1, z, Direction.EAST, crates[(k + 1) % 4], fallbacks[(k + 1) % 4]);
-            }
-            else
-            {
-                c.set(X0 + 1, y + 1, z, st(Blocks.WHITE_CARPET));
+                Bati.kit(c, X0 + 1, y + 1, z, Direction.EAST, CRATES[(k + 1) % 4], CRATE_FALLBACKS[(k + 1) % 4]);
             }
         }
-        for (final int[] b : new int[][] {{9, 5}, {10, 5}, {10, 6}, {9, 12}, {10, 12}, {10, 7}})
+        for (final int[] b : new int[][] {{15, 7}, {15, 8}, {14, 7}})
         {
-            c.set(b[0], y, b[1], Brush.noise(seed, b[0], y, b[1]) < 0.5 ? st(Blocks.BARREL) : Bati.TONNEAU.facing(Direction.EAST));
+            c.set(b[0], y, b[1], Bati.BALLOT.get());
         }
-        for (final int[] s : new int[][] {{10, 9}, {10, 10}, {9, 10}})
+        // Goods hung from the beams, lamps
+        for (final int[] h : new int[][] {{4, 8}, {7, 14}, {13, 8}, {15, 14}})
         {
-            c.set(s[0], y, s[1], st(Blocks.BROWN_WOOL));
+            c.set(h[0], f1 - 1, h[1], Bati.HERBES_SECHEES.get());
         }
-        c.set(10, y + 1, 10, st(Blocks.BROWN_WOOL));
-        // Goods hung from the beams
-        for (final int[] h : new int[][] {{3, 6}, {5, 7}, {7, 6}, {9, 8}, {4, 11}, {7, 12}, {9, 11}})
+        Bati.hangLamp(c, 9, f1 - 2, 8, 1, Blocks.LANTERN);
+        Bati.hangLamp(c, 9, f1 - 2, 14, 1, Blocks.LANTERN);
+        // Stairs up along the east wall
+        Brush.flight(c, X1 - 1, ZF - 2, yg, f1, Direction.NORTH, Mat.of(Blocks.SPRUCE_STAIRS));
+        // Upstairs: storage and the merchant's room
+        final int u = f1 + 1;
+        for (int x = 3; x <= 12; x++)
         {
-            c.set(h[0], f1 - 1, h[1], Brush.noise(seed, h[0], 0, h[1]) < 0.5 ? st(Blocks.HANGING_ROOTS) : Bati.lantern(Blocks.LANTERN, true));
+            final int k = x % CRATES.length;
+            Bati.kit(c, x, u, ZB + 1, Direction.SOUTH, CRATES[k], CRATE_FALLBACKS[k]);
+            c.set(x, u + 1, ZB + 1, x % 2 == 0 ? st(Blocks.BARREL) : Bati.BALLOT.get());
         }
-        Mat stairs = Mat.of(Blocks.SPRUCE_STAIRS);
-        Brush.flight(c, X0 + 1, ZB + 3, yg, f1, Direction.SOUTH, stairs);
-        Brush.flight(c, X1 - 1, ZB + 3, f1, f2, Direction.SOUTH, stairs);
-        Brush.flight(c, X0 + 1, ZB + 3, f2, f3, Direction.SOUTH, stairs);
-        // Upstairs: storage and living, all piled up
-        for (final int fy : new int[] {f1 + 1, f2 + 1})
-        {
-            for (int x = 4; x <= 9; x++)
-            {
-                final int k = (x + fy) % crates.length;
-                Bati.kit(c, x, fy, ZB + 1, Direction.SOUTH, crates[k], fallbacks[k]);
-                c.set(x, fy + 1, ZB + 1, x % 2 == 0 ? st(Blocks.BARREL) : st(Blocks.HAY_BLOCK));
-            }
-            Bati.table(c, 6, fy, 9);
-            Bati.chair(c, 5, fy, 9, Direction.WEST);
-            Bati.chair(c, 7, fy, 9, Direction.EAST);
-            Bati.hangLamp(c, 6, fy + 3, 7, 1, Blocks.LANTERN);
-        }
-        c.set(6, f3 + 1, 8, Bati.face(Blocks.RED_BED, Direction.NORTH).setValue(net.minecraft.world.level.block.BedBlock.PART,
-          net.minecraft.world.level.block.state.properties.BedPart.FOOT));
-        c.set(6, f3 + 1, 7, Bati.face(Blocks.RED_BED, Direction.NORTH).setValue(net.minecraft.world.level.block.BedBlock.PART,
-          net.minecraft.world.level.block.state.properties.BedPart.HEAD));
-        Bati.hangLamp(c, 6, yg + 3, 6, 1, Blocks.LANTERN);
-        Bati.hangLamp(c, 6, yg + 3, 12, 1, Blocks.LANTERN);
-    }
-
-    // ---------------------------------------------------------------- Stalls in the yard
-
-    private static void stalls(final Canvas c, final int yg, final long seed)
-    {
-        final String[] crates = {"caisse_marchandises_pommes", "caisse_marchandises_tissus", "caisse_marchandises_legumes", "caisse_marchandises_poissons"};
-        final Block[] fallbacks = {Blocks.HAY_BLOCK, Blocks.WHITE_WOOL, Blocks.MOSS_BLOCK, Blocks.PRISMARINE};
-        final int[][] stalls = {{1, 17}, {8, 17}, {16, 18}, {1, 21}};
-        int n = 0;
-        for (final int[] s : stalls)
-        {
-            final int x0 = s[0];
-            final int z0 = s[1];
-            final int w = 3;
-            // Four posts, a striped canopy, a counter and a table behind it, crates and a barrel
-            for (final int[] post : new int[][] {{x0, z0}, {x0 + w, z0}, {x0, z0 + 2}, {x0 + w, z0 + 2}})
-            {
-                for (int y = yg + 1; y <= yg + 3; y++)
-                {
-                    c.set(post[0], y, post[1], st(Blocks.SPRUCE_FENCE));
-                }
-            }
-            for (int x = x0; x <= x0 + w; x++)
-            {
-                for (int z = z0; z <= z0 + 2; z++)
-                {
-                    c.set(x, yg + 4, z, st(AWNING[(x + n) % 2]));
-                }
-            }
-            for (int x = x0 + 1; x <= x0 + w - 1; x++)
-            {
-                Bati.kit(c, x, yg + 1, z0 + 2, Direction.SOUTH, "etal_marche", Blocks.SPRUCE_SLAB);
-                final int k = (x + n) % crates.length;
-                Bati.kit(c, x, yg + 1, z0, Direction.SOUTH, crates[k], fallbacks[k]);
-            }
-            c.set(x0 + 1, yg + 1, z0 + 1, st(Blocks.BARREL));
-            c.set(x0 + 2, yg + 1, z0 + 1, Bati.face(Blocks.BARREL, Direction.UP));
-            c.set(x0 + 1, yg + 3, z0 + 1, Bati.lantern(Blocks.LANTERN, true));
-            n++;
-        }
-        // Loose goods in the lane: crates, a handcart, sacks, a barrel with a plank
-        c.set(10, yg + 1, 21, st(Blocks.BARREL));
-        c.set(11, yg + 1, 21, Bati.TONNEAU.facing(Direction.EAST));
-        c.set(10, yg + 1, 22, st(Blocks.BROWN_WOOL));
-        c.set(11, yg + 1, 22, st(Blocks.BROWN_WOOL));
-        c.set(11, yg + 2, 22, st(Blocks.BROWN_WOOL));
-        c.set(9, yg + 1, 21, Bati.BANC.stairs(Direction.NORTH, false));
-        Bati.streetLamp(c, 12, yg + 1, 19);
-        Bati.streetLamp(c, 3, yg + 1, 20);
+        Bati.table(c, 7, u, 10);
+        Bati.chair(c, 6, u, 10, Direction.WEST);
+        Bati.chair(c, 8, u, 10, Direction.EAST);
+        c.set(3, u, 15, Bati.face(Blocks.RED_BED, Direction.NORTH).setValue(BedBlock.PART, BedPart.FOOT));
+        c.set(3, u, 14, Bati.face(Blocks.RED_BED, Direction.NORTH).setValue(BedBlock.PART, BedPart.HEAD));
+        c.fill(X0 + 1, top, ZB + 1, X1 - 1, top, ZF - 1, Palettes.PLANCHER.get());
+        Bati.hangLamp(c, 9, top - 2, 9, 1, Blocks.LANTERN);
     }
 }

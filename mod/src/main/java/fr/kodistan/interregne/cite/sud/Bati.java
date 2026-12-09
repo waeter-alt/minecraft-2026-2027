@@ -3,8 +3,10 @@ package fr.kodistan.interregne.cite.sud;
 import fr.kodistan.interregne.cite.build.Brush;
 import fr.kodistan.interregne.cite.build.Canvas;
 import fr.kodistan.interregne.cite.build.Mat;
+import fr.kodistan.interregne.cite.build.Palette.Roof;
 import fr.kodistan.interregne.cite.build.Palettes;
 import fr.kodistan.interregne.cite.build.Site;
+import fr.kodistan.interregne.cite.kit.FoyerBlock;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -38,6 +40,54 @@ final class Bati
     static final Mat TONNEAU    = Mat.kit("tonneau_couche", Blocks.BARREL);
     static final Mat ETAL       = Mat.kit("etal_marche", Blocks.SPRUCE_SLAB);
     static final Mat GIROUETTE  = Mat.kit("girouette", Blocks.LIGHTNING_ROD);
+
+    // Materials of the south axis concepts (cite-imperiale-concepts.md: forge, stables, apothecary, bazaar, jeweller's)
+    static final Mat  PIERRE_NOIRE    = Mat.kit("pierre_noire", Blocks.POLISHED_BLACKSTONE_BRICKS);
+    static final Mat  BRIQUE_SOMBRE   = Mat.kit("brique_sombre", Blocks.NETHER_BRICKS);
+    static final Mat  BARDAGE_CLAIR   = Mat.kit("bardage_clair", Blocks.BIRCH_PLANKS);
+    static final Mat  CREPI_SAUGE     = Mat.kit("crepi_sauge", Blocks.GREEN_TERRACOTTA);
+    static final Mat  HERBES_SECHEES  = Mat.kit("herbes_sechees", Blocks.HANGING_ROOTS);
+    static final Mat  BALLOT          = Mat.kit("ballot", Blocks.BROWN_WOOL);
+    static final Mat  CADRE_DORE      = Mat.kit("cadre_dore", Blocks.GOLD_BLOCK);
+    static final Roof CHAUME          = new Roof(Mat.kit("chaume_escalier", Blocks.BAMBOO_STAIRS), Mat.kit("chaume_dalle", Blocks.BAMBOO_SLAB),
+      Mat.kit("chaume", Blocks.BAMBOO_PLANKS));
+    static final Roof TUILE_TURQUOISE = new Roof(Mat.kit("tuile_turquoise_escalier", Blocks.WARPED_STAIRS), Mat.kit("tuile_turquoise_dalle", Blocks.WARPED_SLAB),
+      Mat.kit("tuile_turquoise", Blocks.WARPED_PLANKS));
+
+    /** The striped cloth of a bazaar tent (orange, turquoise or jaune): its full block. */
+    static Mat toile(final String couleur)
+    {
+        return Mat.kit("toile_tente_" + couleur, switch (couleur)
+        {
+            case "orange" -> Blocks.ORANGE_WOOL;
+            case "turquoise" -> Blocks.CYAN_WOOL;
+            default -> Blocks.YELLOW_WOOL;
+        });
+    }
+
+    /** The same cloth as a slope. */
+    static Mat toilePente(final String couleur)
+    {
+        return Mat.kit("toile_tente_" + couleur + "_escalier", switch (couleur)
+        {
+            case "orange" -> Blocks.ACACIA_STAIRS;
+            case "turquoise" -> Blocks.WARPED_STAIRS;
+            default -> Blocks.BAMBOO_STAIRS;
+        });
+    }
+
+    /**
+     * An invisible source of particles (smoke, sparks, bubbles, glints...). Nothing is drawn when the kit block is not
+     * registered: the checks count it as air anyway.
+     */
+    static void foyer(final Canvas c, final int x, final int y, final int z, final FoyerBlock.Effet effet)
+    {
+        final BlockState s = Mat.kit(FoyerBlock.ID, Blocks.AIR).get();
+        if (s.hasProperty(FoyerBlock.EFFET))
+        {
+            c.set(x, y, z, s.setValue(FoyerBlock.EFFET, effet));
+        }
+    }
 
     private Bati()
     {
