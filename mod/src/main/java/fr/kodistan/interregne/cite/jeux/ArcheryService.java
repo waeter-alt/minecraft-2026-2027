@@ -1,5 +1,7 @@
 package fr.kodistan.interregne.cite.jeux;
 
+import fr.kodistan.interregne.cite.shop.ShopCatalog;
+import fr.kodistan.interregne.cite.shop.ShopCatalogs;
 import fr.kodistan.interregne.cite.shop.ShopService;
 import fr.kodistan.interregne.cite.shop.ShopkeeperEntity;
 import net.minecraft.server.level.ServerLevel;
@@ -47,6 +49,13 @@ public final class ArcheryService
         }
     }
 
+    /** Lines of the master archer's shop (bows, arrows), 0 when he has no catalogue. */
+    private static int shopCount()
+    {
+        final ShopCatalog catalog = ShopCatalogs.get(VENDOR);
+        return catalog == null ? 0 : catalog.offers().size();
+    }
+
     /**
      * The window: board, own best, fee, whether the range is busy.
      */
@@ -62,6 +71,6 @@ public final class ArcheryService
         final ArcheryRange range = ArcheryRange.find(level, vendor.blockPosition());
         final boolean busy = range != null && ArcheryGame.busy(level, range);
         PacketDistributor.sendToPlayer(player, new ArcheryStatePayload(vendor.getId(), vendor.getName().getString(), rows, scores.bestOf(player.getUUID()), scores.record(),
-          ArcheryGame.FEE, ArcheryScores.PRIME_PER_POINT, busy, notice == null ? "" : notice, ok));
+          ArcheryGame.FEE, ArcheryScores.PRIME_PER_POINT, busy, notice == null ? "" : notice, ok, shopCount()));
     }
 }

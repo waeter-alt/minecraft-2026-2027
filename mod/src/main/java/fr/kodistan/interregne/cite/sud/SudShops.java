@@ -133,6 +133,21 @@ public final class SudShops
             };
         }
 
+        /** What the repair line would mend on this player, with how worn each piece is and its share of the price. */
+        @Override
+        public String detail(final ServerPlayer player, final ShopkeeperEntity vendor, final ShopCatalog.Offer offer)
+        {
+            return switch (offer.index())
+            {
+                case REPAIR_HAND -> repairPrice(player.getMainHandItem()) == 0 ? "Rien à réparer dans votre main." : wear(player.getMainHandItem());
+                case REPAIR_ALL -> {
+                    final List<ItemStack> worn = repairable(player);
+                    yield worn.isEmpty() ? "Rien à réparer sur vous." : String.join(" · ", worn.stream().map(SudShops::wear).toList());
+                }
+                default -> "";
+            };
+        }
+
         @Override
         public ItemStack deliver(final ServerPlayer player, final ShopkeeperEntity vendor, final ShopCatalog.Offer offer)
         {
@@ -148,11 +163,25 @@ public final class SudShops
         }
     }
 
+    /** « Pioche en fer, usée à 63 % (12) » : the item, its wear and what the smith asks to mend it. */
+    static String wear(final ItemStack stack)
+    {
+        final int percent = (int) Math.round(100.0 * stack.getDamageValue() / Math.max(1, stack.getMaxDamage()));
+        return stack.getHoverName().getString() + ", usée à " + percent + " % (" + fr.kodistan.interregne.economy.Wallet.format(repairPrice(stack)) + ")";
+    }
+
     // ---------------------------------------------------------------- Horses
 
     /** The only horse vendor of the city: the stable-master's shop window, with what the old palefrenier service did on top. */
     private static final class Stable implements ShopBehaviour
     {
+        /** One horse per click: the limit of {@link #MAX_HORSES} is checked per horse, and a batch would spawn them all at once. */
+        @Override
+        public int maxCount(final ServerPlayer player, final ShopkeeperEntity vendor, final ShopCatalog.Offer offer)
+        {
+            return offer.index() >= 0 && offer.index() < HORSES.size() ? 1 : ShopBehaviour.super.maxCount(player, vendor, offer);
+        }
+
         @Nullable
         @Override
         public String refuse(final ServerPlayer player, final ShopkeeperEntity vendor, final ShopCatalog.Offer offer)
