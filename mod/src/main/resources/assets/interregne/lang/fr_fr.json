@@ -551,5 +551,15 @@
   "subtitles.interregne.arene.tenebres.panne": "La lumière s'éteint",
   "subtitles.interregne.arene.tenebres.bruit": "Bruit repéré",
   "subtitles.interregne.arene.abysses.maelstrom": "Maelström",
-  "subtitles.interregne.arene.abysses.pulsation": "Pulsation du Cœur"
+  "subtitles.interregne.arene.abysses.pulsation": "Pulsation du Cœur",
+  "item.interregne.arena_life_shard": "Éclat de vie",
+  "item.interregne.arena_crown": "Couronne de prime",
+  "interregne.arena.objective.in": "dans %s s",
+  "interregne.arena.objective.ground": "à terre %s s",
+  "interregne.arena.objective.open": "ouverte",
+  "interregne.arena.glace.cold": "Froid ! Rejoins un brasero",
+  "interregne.arena.glace.frozen": "Tu gèles ! Vite, un brasero",
+  "interregne.arena.feu.molten_end": "La lame refroidit",
+  "interregne.arena.jungle.struck": "Foudroyé ! Paravoile repliée",
+  "interregne.arena.abysses.no_cape": "[Arène] Les Abysses s'ouvrent sans la cape lestée (mod donjon absent) : respiration seule"
 }

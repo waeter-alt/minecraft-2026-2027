@@ -10,6 +10,31 @@ Personne n'a joué à ce qui est décrit ici : tout reste à valider en jeu par 
 
 ---
 
+## Livré (état au 2026-12-10, fin du chantier)
+
+Tout ce document est codé sur `feature/arenes-gameplay` (commits `18fc0c6d` à `b9261924`, plus la vérification finale). **Personne n'a joué** : les preuves sont des GameTests, des vérifications Python sur les `.nbt`, `/arene verifier` et des captures automatiques. Résultats chiffrés de la vérification finale et ce qui se teste en jeu : [`passation-arenes-pvp.md`](passation-arenes-pvp.md), sections 5 et 11.
+
+| Brique | Livré | Écart avec le texte ci-dessous, ou non prouvé |
+|---|---|---|
+| Fondations (§2) | `ArenaLayout`, `Gimmicks`, `ArenaEvents` (calendrier préavis/actif/repos), `ArenaDamageRules`, `ArenaTargets.fighters`, crochet d'apparition, 3 charges utiles réseau, `GimmickHudLayer` et ses `HudPart`, sons et sous-titres, config `arena` | aucun |
+| Zones sûres et tremplins (§3) | 4 zones par arène, chacune avec guichet et guichetier ; dégâts bloqués dans les deux sens, tirs retirés, intrus renvoyé au point `sortie`, éjection au bout du délai ; `LaunchArc` (frottement du bloc sous la dalle pris en compte, `408bd255`) ; `/arene verifier` contrôle les zones et les pièges | sorties en `chute` pour le Piège et les Abysses ; la mesure réelle de l'arc en jeu (§3.3, preuve 2) n'est pas faite |
+| Objectifs (§2.4) | `zone`, `porteur`, `porte`, avec gardes anti-farm et « pas d'adversaire : aucun gain » ; le gagnant d'une relique ne la reprend pas tout de suite (`173b8214`) | aucun |
+| Objets communs (§5) | les 9 : tremplins, grappin et ancrages (28 à 122 par arène), prime, objectifs, récompenses de série (une seule fois par palier, `894b69e4`), éclats de vie, marqueur de touche, pièges à console, Frénésie | pièges hors du Piège : seules les Portes en ont (2) ; ni le Croissant ni le Feu |
+| Croissant de glace (§4.1) | pistes de glisse, banquise, tour praticable, crevasses, 6 braseros, bastions à glissière ; recul ×1,8, vitesse au sprint sur la glace bleue, Blizzard, Feu de la tour qui garde son camp au chaud | captures du Blizzard et du grand feu regardées |
+| Feu (§4.2) | lave qui fait rebondir, Éruption (bombes visées seulement à découvert, `4f855f50`, et lave qui monte), cheminées, Forge qui donne la Lame en fusion | sorties de zone par tremplin déclaré dans la zone même ; **aucune capture RouteShot** ; sons de cheminée répétés (relecture) |
+| Jungle suspendue (§4.3) | 4 nids sur piliers, 6 tremplins entre arbres, 90 ancrages, paravoile pour tous, Orage qui frappe le plus haut, Relique du Fromager | captures de l'Orage actif regardées ; relique qui peut être lâchée au-dessus du vide et lucioles absentes (relecture) |
+| Piège (§4.4) | 6 pièges à console (11 consoles), Noyau sur la trappe, qui tue vraiment (`f6777750`), Surtension, clé du scientifique, cabines à sortie en chute | protection d'apparition gardée en tirant un levier et fléchettes sans vrai projectile (relecture de T5, non reprises) |
+| Portes (§4.5) | portails en Java qui gardent la vitesse (plafonnée, atterrissage amorti), Brouillage, Porte dorée qui projette au-dessus du carrefour, 4 balcons, 2 pièges à console | **aucune capture RouteShot conservée** (écrasées par des clients concurrents) ; un réglage de la Porte dorée relevé comme sans effet (relecture de T6, non repris) |
+| Ténèbres (§4.6) | capteurs en Java, ondes de bruit (tout dégât fait par un joueur en émet une, `4b7268bb`), Panne, Flamme | **aucune capture RouteShot** du gimmick |
+| Abysses (§4.7) | cloches d'air au-dessus du dôme (sortie en chute), cape, trident d'Impulsion et grappin, courants, Maelström, Cœur qui pulse | à partir de 12 joueurs, le second emplacement actif du Cœur ne pulse pas (relecture) |
+| Builds (§7) | 7 générateurs `atelier/scripts/arene_pvp_<id>.py`, `.nbt` dans `structure/arene/`, 7 fichiers `arene/<id>.json` complets et `"active": true` ; **0 bloc de commande** dans les 7 `.nbt` | captures sans shader : Iris est actif mais aucun pack n'est posé dans le client du worktree (Solas et Complementary absents, §16 question 10) |
+| Modèles Blockbench (§11) | 15 `.bbmodel` dans `art/arene/`, exports dans `assets/interregne/` ; guichetier et coffre de largage en GeckoLib ; bannière branchée et voyants de console teintés (`b9261924`) | brasero éteint qui brille encore et levier hors de la zone de clic (relecture de T13, non repris) |
+| Défauts des lots 1 à 4 (§8) | les 6 corrigés (`8fb3af62`) | un kill de piège s'affiche et s'annonce deux fois : correctif écrit dans `Announcer`, `ArenaHudLayer` et `HudShots`, **non commité** |
+| Interfaces (§12) | cibles UiShot de chaque élément, aux 3 tailles | la cible combinée `arene-hud-complet` (tout le HUD à la fois) **n'existe pas** : chaque élément est capturé seul |
+| Textes | les clés de secours (`translatableWithFallback`) sont rangées dans `fr_fr.json` et `en_us.json` | aucun |
+
+---
+
 ## 0. État de départ (constaté dans le code, worktree `feature/arenes-gameplay`)
 
 - La branche part de `feature/mode-pvp` (dernier commit `a8e6d83a`). **`origin/main` n'y est pas encore mergé** (200 commits de retard) : c'est la tâche T0. Les conflits attendus sont ceux de la fiche (`CLAUDE.md`, `mod/env.gradle`, `mod/env/mods.txt`, `InterregneMod.java`) ; `git diff` signale aussi `cite/eglise/PortalConfig.java`, présent seulement sur `main` (pas de conflit, juste à compiler).

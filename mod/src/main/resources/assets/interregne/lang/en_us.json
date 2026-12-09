@@ -448,5 +448,15 @@
   "subtitles.interregne.arene.tenebres.panne": "Lights go out",
   "subtitles.interregne.arene.tenebres.bruit": "Noise heard",
   "subtitles.interregne.arene.abysses.maelstrom": "Maelstrom",
-  "subtitles.interregne.arene.abysses.pulsation": "Heart pulse"
+  "subtitles.interregne.arene.abysses.pulsation": "Heart pulse",
+  "item.interregne.arena_life_shard": "Life shard",
+  "item.interregne.arena_crown": "Bounty crown",
+  "interregne.arena.objective.in": "in %s s",
+  "interregne.arena.objective.ground": "dropped %s s",
+  "interregne.arena.objective.open": "open",
+  "interregne.arena.glace.cold": "Cold! Get to a brazier",
+  "interregne.arena.glace.frozen": "You're freezing! Quick, a brazier",
+  "interregne.arena.feu.molten_end": "The blade cools down",
+  "interregne.arena.jungle.struck": "Struck! Paraglider folded",
+  "interregne.arena.abysses.no_cape": "[Arena] The Abysses open without the weighted cape (dungeon mod missing): breathing only"
 }
