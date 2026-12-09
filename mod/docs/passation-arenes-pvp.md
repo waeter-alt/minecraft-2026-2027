@@ -1,4 +1,68 @@
-# Passation : mode PvP (arènes), lots 1 à 4
+# Passation : mode PvP (arènes), lots 1 à 8
+
+> **Mise à jour du 2026-12-10 : lots 5 à 8 codés** sur `feature/arenes-gameplay` (worktree `.claude/worktrees/arenes-gameplay`, tirée de `feature/mode-pvp`, `origin/main` mergé). Tout ce qui les concerne est dans la **section 0** ci-dessous. Les sections 1 à 13 décrivent les lots 1 à 4 au 2026-12-03 ; là où les lots 5 à 8 les ont rendues fausses, une note le dit. **Rien n'est poussé, aucune PR n'est ouverte, et personne n'a joué.**
+
+## 0. Lots 5 à 8 (chantier autonome `arenes-gameplay`, 2026-12-09 et 2026-12-10)
+
+Conception et tableau « Livré » : [`arenes-gameplay.md`](arenes-gameplay.md). Fiche de cadrage et journal du chantier : `.claude/oneshot/arenes-gameplay/` (hors git).
+
+### 0.1 Ce qui est fait
+
+- **Les 7 arènes sont actives** et reconstruites autour de leur gimmick par des générateurs Python versionnés (`atelier/scripts/arene_pvp_<id>.py`, bibliothèque `arene_pvp_commun.py`) ; `.nbt` dans `structure/arene/`, aucun bloc de commande dedans : pièges, portails, capteurs et Cœur sont en Java.
+- **4 zones sûres en hauteur par arène**, chacune avec son guichet et son guichetier : aucun dégât reçu ni infligé, aucun tir, éjection au bout de 20 s, intrus renvoyés dehors ; sortie par tremplin, ou par une chute amortie (Piège, Abysses).
+- **Un gimmick par arène** (règle permanente, événement annoncé, objectif) :
+
+| Arène | Règle | Événement | Objectif |
+|---|---|---|---|
+| Croissant de glace | recul ×1,8, sprint plus rapide sur la glace bleue | Blizzard (gel loin des 6 braseros) | Feu de la tour : le camp qui le tient n'a pas froid |
+| Feu | la lave fait rebondir au lieu de brûler lentement | Éruption (bombes à ombre au sol, lave qui monte) | Forge : Lame en fusion pour le camp |
+| Jungle suspendue | vide mortel, paravoile pour tous | Orage (foudre sur le joueur le plus haut) | Relique du Fromager à porter |
+| Piège | 6 pièges à console, kill au tireur du levier | Surtension (recharges à 2 s) | Noyau sur la trappe : clé du scientifique |
+| Portes | portails qui gardent la vitesse | Brouillage des paires | Porte dorée : projection au-dessus du carrefour |
+| Ténèbres | le bruit trahit (ondes visibles des ennemis) | Panne (noir complet) | Flamme : seule lumière, tout le monde la voit |
+| Abysses | cape lestée, trident d'Impulsion, courants | Maelström | Cœur : pulsation qui repousse les ennemis |
+
+- **Objets et interactions communs** (9) : tremplins, grappin pour tous et ancrages dans chaque arène, prime sur le leader (couronne), objectifs, récompenses de série (3, 5, 7), éclats de vie, marqueur de touche et son de kill, pièges à console, Frénésie (événement commun).
+- **Modèles Blockbench** des 15 objets et blocs (`art/arene/*.bbmodel`), guichetier et coffre de largage en GeckoLib : les modèles provisoires des lots 1 à 4 sont remplacés.
+- **Les 6 défauts connus des lots 1 à 4** sont corrigés (`8fb3af62`), sauf le doublon de kill de piège (voir 0.4).
+- **Textes** : les clés de secours sont rangées dans `fr_fr.json` et `en_us.json` (`fe69f65b`).
+
+Commits, du plus ancien au plus récent : `8beef944`, `fdf29427` (conception, puis révision après deux critiques) ; merge d'`origin/main` ; `18fc0c6d`, `58177e78` (fondations) ; `f4e93589`, `da851f02` (pièges à console) ; `c28105e3`, `173b8214` (objectifs) ; `8fb3af62` (défauts des lots 1 à 4) ; `dcb12729`, `408bd255` (zones sûres et tremplins) ; `f891b5d2`, `894b69e4` (prime, séries, éclats, Frénésie, marqueur) ; `31342138`, `d5e43c07`, `4ac12fb4`, `b23c8662`, `3188c5fd` (Croissant) ; `a02b7bbc`, `40b3d9c3`, `f6777750`, `d56d1c5e` (Piège) ; `3ebcb821`, `4b7268bb` (Ténèbres) ; `621fa79a` (Abysses) ; `5fba4c93`, `4f855f50` (Feu) ; `92d94ffc`, `dabc0fc5`, `e4864ecb` (Jungle) ; `0786a61f`, `e79dfe38` (Portes) ; `b517266e`, `b9261924` (modèles Blockbench) ; `fe69f65b` et ce commit (vérification finale, passation).
+
+### 0.2 Décisions prises pendant le chantier (à valider par Duncan)
+
+- **Zones sûres** : on n'y entre qu'en y apparaissant, même un allié ; éjection au bout de 20 s (`safeZoneSeconds`), 10 s de plus une fois si le menu des kits est ouvert. Le guichet s'ouvre tant qu'on est dans sa zone (la fenêtre de 15 s des lots 1 à 4 n'existe plus). La protection d'apparition de 3 s part à la sortie de la zone.
+- **Objectifs** : payés au montant existant `influenceObjectiveDefault` (5), seulement s'il y a un adversaire actif dans l'arène ; la prime et les récompenses de série ne paient aucune Influence en plus (le « shutdown » existant suffit).
+- **Rareté** : batte et renforts restent rares (socle doré, largages) ; les récompenses de série ne donnent jamais un gros bonus.
+- **Pièges hors du Piège** : seules les Portes en ont (2 consoles par piège) ; ni le Croissant ni le Feu.
+- Tous les réglages nouveaux sont dans la section `arena` de la config serveur (périodes et durées des événements, recul, vitesse, dégâts, rayon du bruit, force du Maelström, délais des zones, des objectifs et des pièges, Frénésie). Valeurs provisoires.
+
+### 0.3 État des tests (vérification finale du 2026-12-10)
+
+<!-- T15-RESULTATS -->
+
+### 0.4 Ce qui reste ou n'est pas prouvé
+
+<!-- T15-RESTE -->
+
+### 0.5 Questions pour Duncan
+
+<!-- T15-QUESTIONS -->
+
+### 0.6 Commandes de développement ajoutées
+
+En plus de la section 9 (permission 2, chaque usage journalisé) : `/arene dev evenement <id> [preavis|actif|fin]`, `/arene dev objectif <id> [capturer]`, `/arene dev gimmick <quoi>` (déclencheurs propres à chaque arène, par exemple `feu` au Croissant ou `porte` aux Portes), `/arene dev piege <id>`, `/arene dev tremplin <n>`, `/arene dev prime`, `/arene dev serie <n>`, `/arene dev eclat`, `/arene dev donner_cristal`. `/arene ouvrir <id>` marche maintenant pour les 7 arènes, et `/arene verifier <id>` contrôle aussi les zones sûres, les tremplins et les pièges.
+
+### 0.7 Ce qui se teste en jeu (en plus de la section 11)
+
+Dans chaque arène (`/arene ouvrir <id>`, `/arene rejoindre`) :
+1. **Zone sûre** : on apparaît au balcon, le guichet s'ouvre, on ne peut ni frapper ni tirer ; au bout de 20 s, éjection ; la sortie (tremplin ou chute) est grisante et sans dégât de chute ; impossible d'y remonter au grappin.
+2. **Gimmick** : `/arene dev evenement <id> actif` pour voir l'événement (Blizzard, Éruption, Orage, Surtension, Brouillage, Panne, Maelström) ; prendre l'objectif à deux comptes.
+3. **Ressenti** : boucle de 30 s décrite pour chaque arène dans `arenes-gameplay.md` §4, rythme à 3 joueurs et à 10.
+4. **Modèles** : chaque objet en main, au sol, dans l'inventaire.
+5. **Grappin et paravoile** (mod `donjon`, absent des GameTests) : ancrages à portée, grappin sous l'eau aux Abysses.
+
+---
 
 Écrit le 2026-12-02 à la demande de Duncan, **mis à jour le 2026-12-03** à la fin du chantier autonome `mode-pvp` (lots 1 à 4 terminés côté code). Branche `feature/mode-pvp`, worktree `.claude/worktrees/mode-pvp`, tirée de `origin/main` (6cd074a, PR #134). **Rien n'est poussé, aucune PR n'est ouverte** : le merge reste la décision de Duncan.
 
@@ -104,14 +168,14 @@ Le code est dans `mod/src/main/java/fr/kodistan/interregne/arena/` (serveur, log
 
 - **7 dimensions, une par arène** (l'heure se fixe par type de dimension ; `/time set` changerait l'heure des colonies).
 - **Gardes par dimension** plutôt que des gamerules globales : pas de monstres, pas de propagation du feu, pas de pluie. Les blocs de commande sont filtrés à la pose (liste blanche : pièges, portails ; choix technique laissé à l'agent) et n'écrivent plus aux ops.
-- **Seules les Portes sont actives** (positions provisoires). Les 6 autres arènes ont `active:false` jusqu'à la refonte des builds.
+- **Seules les Portes sont actives** (positions provisoires). Les 6 autres arènes ont `active:false` jusqu'à la refonte des builds. *(Dépassé le 2026-12-10 : les 7 arènes sont actives, section 0.)*
 - **Sauvegarde de l'inventaire à états** (`en_attente` → `validee` → `rendue`), écrite de façon atomique, réconciliée à la connexion et au démarrage ; une sauvegarde illisible n'est jamais traitée comme absente.
 - **Mort d'arène sans mode Spectateur** (Aventure, invisible, immobile, au point de vue des morts) ; réapparition automatique à 4 s au point choisi, protection 3 s.
 - **Camps** : une équipe vanilla par colonie, contour à la couleur de sa colonie à travers les murs.
 - **Kill crédité au dernier frappeur** pendant 10 s.
 - **Anti-farm sans plafond** : rien pour une même victime retuée avant 2 min, pour une victime inactive depuis 30 s (seules ses **vraies entrées** comptent : paquet client, saut, changement d'emplacement, objet utilisé, coup donné ; ni la rotation vue par le serveur, ni une poussée, ni le recul), ni entre deux comptes de même IP publique.
 - **Prix des kits** : 30 Influence pour les kits « moyens », 60 pour l'élémentaliste. De la donnée (`data/interregne/arene_kit/*.json`), à équilibrer.
-- **Fenêtre du guichet** : le clic sur le guichetier pendant la protection d'apparition ouvre une fenêtre de 15 s pour choisir (la protection ne dure que 3 s) ; la protection n'est pas prolongée.
+- **Fenêtre du guichet** : le clic sur le guichetier pendant la protection d'apparition ouvre une fenêtre de 15 s pour choisir (la protection ne dure que 3 s) ; la protection n'est pas prolongée. *(Remplacé le 2026-12-10 : le guichet s'ouvre tant qu'on est dans sa zone sûre, section 0.2.)*
 - **Kits RPG absents du serveur de GameTests** : les GameTests injectent des kits de test en objets vanilla ; les vrais kits ne se vérifient qu'en jeu.
 - **Guichetiers, socles et soldats non persistants**, reposés par `ensureFixtures` (à l'entrée d'un joueur puis toutes les 100 ticks) plutôt que de forcer le chargement des chunks.
 - Les modèles du guichetier, du socle, du cristal, de la bannière, du coffre et de la batte sont **provisoires** (JSON simples ou modèle vanilla, textures à nous). Blockbench MCP ne répondait pas pendant le chantier ; les modèles définitifs sont au lot 7. La batte est un objet plat tenu comme un outil, texture 16×16 peinte par `mod/tools/gen_batte_texture.py`.
@@ -165,7 +229,7 @@ Cibles UiShot : `arene-respawn`, `arene-respawn-chute`, `arene-respawn-nom-long`
 - **Le chemin réel du paquet d'activité n'est pas couvert par GameTest** (voir 5). Cas connu et corrigé côté serveur : à la réapparition, la caméra remise en place par le jeu fait envoyer un paquet par le client ; le serveur ignore le paquet 40 ticks après une réapparition. **À vérifier en jeu** (section 11, test 3).
 - **Loup ou invocation Spell Engine** : un kill fait par eux est un kill normal de leur propriétaire (plein tarif). Seuls nos soldats de renfort paient le tarif réduit (réglé en T11).
 - **La musique de l'arène reste muette** tant que la branche locale `claude/musiques-morceaux-223591` (pool `arene`) n'est pas poussée et mergée. Elle n'est **pas** mergée dans `feature/mode-pvp`, exprès.
-- La batte et les autres objets d'arène n'ont qu'un **rendu provisoire** (lot 7 pour les modèles Blockbench).
+- La batte et les autres objets d'arène n'ont qu'un **rendu provisoire** (lot 7 pour les modèles Blockbench). *(Dépassé le 2026-12-10 : modèles Blockbench livrés, section 0.)*
 
 ## 7. Questions ouvertes pour Duncan
 
