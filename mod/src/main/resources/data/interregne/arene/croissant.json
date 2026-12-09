@@ -1,12 +1,12 @@
 {
-  "active": false,
+  "active": true,
   "nom": "Le Croissant",
   "dimension": "interregne:arene_croissant",
   "version": 1,
   "type": "ouverte",
   "boite": {
     "de": [-56, 76, -56],
-    "a": [55, 142, 55]
+    "a": [55, 137, 55]
   },
   "couches": [
     {
@@ -17,10 +17,401 @@
   "apparitions": [
     {
       "cote": "est",
-      "pos": [40, 87, 0],
-      "angle": 90
+      "pos": [47, 102, 0],
+      "angle": 90.0
+    },
+    {
+      "cote": "sud",
+      "pos": [0, 102, 49],
+      "angle": 180.0
+    },
+    {
+      "cote": "ouest",
+      "pos": [-50, 102, 0],
+      "angle": -90.0
+    },
+    {
+      "cote": "nord",
+      "pos": [0, 102, -50],
+      "angle": 0.0
     }
   ],
-  "mortSous": 72,
-  "sol": 86
+  "guichets": [
+    {
+      "cote": "est",
+      "pos": [45, 102, 3],
+      "angle": 90.0
+    },
+    {
+      "cote": "sud",
+      "pos": [3, 102, 47],
+      "angle": 180.0
+    },
+    {
+      "cote": "ouest",
+      "pos": [-48, 102, 3],
+      "angle": -90.0
+    },
+    {
+      "cote": "nord",
+      "pos": [3, 102, -48],
+      "angle": 0.0
+    }
+  ],
+  "zonesSures": [
+    {
+      "cote": "est",
+      "de": [42, 102, -4],
+      "a": [48, 105, 4],
+      "tremplin": [43, 102, 0],
+      "atterrissage": [40, 101, 0],
+      "sortie": [41, 102, 0],
+      "apogee": 0.6
+    },
+    {
+      "cote": "sud",
+      "de": [-4, 102, 44],
+      "a": [4, 105, 50],
+      "tremplin": [0, 102, 45],
+      "atterrissage": [0, 101, 42],
+      "sortie": [0, 102, 43],
+      "apogee": 0.6
+    },
+    {
+      "cote": "ouest",
+      "de": [-51, 102, -4],
+      "a": [-45, 105, 4],
+      "tremplin": [-46, 102, 0],
+      "atterrissage": [-43, 101, 0],
+      "sortie": [-44, 102, 0],
+      "apogee": 0.6
+    },
+    {
+      "cote": "nord",
+      "de": [-4, 102, -51],
+      "a": [4, 105, -45],
+      "tremplin": [0, 102, -46],
+      "atterrissage": [0, 101, -43],
+      "sortie": [0, 102, -44],
+      "apogee": 0.6
+    }
+  ],
+  "tremplins": [
+    {
+      "pos": [31, 83, 5],
+      "atterrissage": [34, 87, 6],
+      "apogee": 6.0
+    },
+    {
+      "pos": [27, 83, 10],
+      "atterrissage": [27, 87, 14],
+      "apogee": 6.0
+    },
+    {
+      "pos": [21, 83, 12],
+      "atterrissage": [24, 87, 15],
+      "apogee": 8.0
+    },
+    {
+      "pos": [14, 83, 11],
+      "atterrissage": [14, 87, 15],
+      "apogee": 6.0
+    },
+    {
+      "pos": [9, 83, 7],
+      "atterrissage": [6, 87, 9],
+      "apogee": 6.0
+    },
+    {
+      "pos": [8, 83, -6],
+      "atterrissage": [5, 87, -7],
+      "apogee": 6.0
+    },
+    {
+      "pos": [12, 83, -11],
+      "atterrissage": [10, 87, -14],
+      "apogee": 6.0
+    },
+    {
+      "pos": [18, 83, -13],
+      "atterrissage": [18, 87, -18],
+      "apogee": 10.0
+    },
+    {
+      "pos": [25, 83, -12],
+      "atterrissage": [26, 87, -15],
+      "apogee": 6.0
+    },
+    {
+      "pos": [30, 83, -8],
+      "atterrissage": [33, 87, -10],
+      "apogee": 6.0
+    },
+    {
+      "pos": [-5, 83, 28],
+      "atterrissage": [-8, 87, 25],
+      "apogee": 6.0
+    },
+    {
+      "pos": [-17, 83, 6],
+      "atterrissage": [-18, 87, 4],
+      "apogee": 6.0
+    },
+    {
+      "pos": [-17, 83, -7],
+      "atterrissage": [-18, 87, -5],
+      "apogee": 6.0
+    },
+    {
+      "pos": [-5, 83, -29],
+      "atterrissage": [-8, 87, -26],
+      "apogee": 6.0
+    },
+    {
+      "pos": [-28, 83, 23],
+      "atterrissage": [-31, 87, 20],
+      "apogee": 6.0
+    },
+    {
+      "pos": [-28, 83, -24],
+      "atterrissage": [-31, 87, -21],
+      "apogee": 6.0
+    },
+    {
+      "pos": [-34, 93, -1],
+      "atterrissage": [-23, 91, -1],
+      "apogee": 2.0
+    },
+    {
+      "pos": [-34, 93, 0],
+      "atterrissage": [-23, 91, 0],
+      "apogee": 2.0
+    },
+    {
+      "pos": [-34, 93, 1],
+      "atterrissage": [-23, 91, 1],
+      "apogee": 2.0
+    },
+    {
+      "pos": [-1, 93, -34],
+      "atterrissage": [-3, 87, -21],
+      "apogee": 2.0
+    },
+    {
+      "pos": [0, 93, -34],
+      "atterrissage": [-2, 87, -21],
+      "apogee": 4.0
+    },
+    {
+      "pos": [1, 93, -34],
+      "atterrissage": [3, 87, -21],
+      "apogee": 2.0
+    },
+    {
+      "pos": [-1, 93, 33],
+      "atterrissage": [-1, 87, 21],
+      "apogee": 2.0
+    },
+    {
+      "pos": [0, 93, 33],
+      "atterrissage": [0, 87, 21],
+      "apogee": 2.0
+    },
+    {
+      "pos": [1, 93, 33],
+      "atterrissage": [1, 87, 21],
+      "apogee": 2.0
+    },
+    {
+      "pos": [31, 93, -1],
+      "atterrissage": [22, 92, 9],
+      "apogee": 2.0
+    },
+    {
+      "pos": [31, 93, 0],
+      "atterrissage": [22, 92, 9],
+      "apogee": 2.0
+    },
+    {
+      "pos": [31, 93, 1],
+      "atterrissage": [22, 92, 9],
+      "apogee": 2.0
+    },
+    {
+      "pos": [-17, 87, 11],
+      "atterrissage": [-22, 91, 8],
+      "apogee": 2.0
+    },
+    {
+      "pos": [-17, 87, -12],
+      "atterrissage": [-22, 91, -9],
+      "apogee": 2.0
+    },
+    {
+      "pos": [-18, 91, 19],
+      "atterrissage": [-28, 95, 35],
+      "apogee": 2.0
+    },
+    {
+      "pos": [-18, 91, -20],
+      "atterrissage": [-28, 95, -36],
+      "apogee": 2.0
+    },
+    {
+      "pos": [-36, 87, 7],
+      "atterrissage": [-45, 95, 6],
+      "apogee": 2.0
+    },
+    {
+      "pos": [-36, 87, -8],
+      "atterrissage": [-45, 95, -7],
+      "apogee": 2.0
+    },
+    {
+      "pos": [32, 87, 12],
+      "atterrissage": [26, 114, 6],
+      "apogee": 2.0
+    },
+    {
+      "pos": [7, 87, 12],
+      "atterrissage": [13, 120, 6],
+      "apogee": 3.0
+    },
+    {
+      "pos": [8, 87, -14],
+      "atterrissage": [14, 127, -8],
+      "apogee": 4.5
+    },
+    {
+      "pos": [32, 87, -13],
+      "atterrissage": [26, 108, -7],
+      "apogee": 2.0
+    }
+  ],
+  "socles": [
+    {
+      "pos": [20, 87, 21],
+      "type": "bonus_gros"
+    },
+    {
+      "pos": [-45, 95, 6],
+      "type": "cristal_gros"
+    },
+    {
+      "pos": [-23, 91, -3],
+      "type": "cristal_petit"
+    },
+    {
+      "pos": [-1, 87, -35],
+      "type": "cristal_petit"
+    },
+    {
+      "pos": [0, 87, 34],
+      "type": "cristal_petit"
+    },
+    {
+      "pos": [37, 87, 13],
+      "type": "cristal_gros"
+    },
+    {
+      "pos": [8, 87, -20],
+      "type": "bonus_petit"
+    },
+    {
+      "pos": [8, 87, 19],
+      "type": "cristal_petit"
+    }
+  ],
+  "zonesLargage": [
+    [-5, 87, -10],
+    [40, 87, 7]
+  ],
+  "equipement": [
+    {
+      "case": "barre:7",
+      "pile": {
+        "id": "donjon:grappin"
+      }
+    }
+  ],
+  "gimmick": {
+    "type": "glace",
+    "braseros": [
+      [-30, 87, 17],
+      [-30, 87, -17],
+      [-34, 95, 33],
+      [-34, 95, -34],
+      [2, 87, 10],
+      [25, 107, -9]
+    ],
+    "feu": [
+      [20, 127, 0]
+    ],
+    "objectif": "feu_tour",
+    "rayon": 5
+  },
+  "objectifs": [
+    {
+      "id": "feu_tour",
+      "type": "zone",
+      "positions": [
+        [20, 127, 0],
+        [36, 87, 0],
+        [-2, 87, 0]
+      ],
+      "rayon": 4,
+      "hauteur": 4,
+      "points": 0
+    }
+  ],
+  "ancrages": [
+    [25, 129, 3],
+    [16, 129, 5],
+    [14, 129, -4],
+    [23, 129, -6],
+    [-15, 101, 35],
+    [-35, 102, 19],
+    [-26, 102, 10],
+    [-26, 102, -11],
+    [-35, 102, -20],
+    [-15, 101, -36],
+    [-18, 100, 25],
+    [-18, 100, -26],
+    [-27, 100, 26],
+    [-27, 100, -27],
+    [4, 100, 25],
+    [4, 100, -26],
+    [-15, 98, 5],
+    [-15, 98, -6],
+    [32, 104, 21],
+    [32, 104, -22],
+    [-7, 102, 0],
+    [10, 100, 26],
+    [10, 100, -27],
+    [42, 98, -14],
+    [42, 98, 13],
+    [-18, 94, 39],
+    [-26, 94, 34],
+    [-38, 94, 21],
+    [-41, 94, 13],
+    [-41, 94, -14],
+    [-38, 94, -22],
+    [-26, 94, -35],
+    [-18, 94, -40],
+    [-19, 90, 12],
+    [-21, 90, 7],
+    [-21, 90, 1],
+    [-21, 90, -4],
+    [-20, 90, -10],
+    [30, 109, -16],
+    [30, 106, 16],
+    [24, 102, -24],
+    [22, 104, 24],
+    [25, 101, 5],
+    [20, 104, 7],
+    [12, 110, 0],
+    [20, 116, -8]
+  ],
+  "vueMort": [0, 150, 0],
+  "mortSous": 72
 }
