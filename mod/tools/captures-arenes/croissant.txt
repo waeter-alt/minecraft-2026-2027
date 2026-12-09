@@ -15,7 +15,7 @@ croissant_tour_rampe 40.5 100.0 16.5 120 15
 croissant_tour_sommet 23.5 128.6 3.5 135 25
 croissant_crevasse_tour 2.5 92.0 14.5 -170 45
 croissant_brasero -26.5 88.6 20.5 135 20
-# --- gimmick : Blizzard (20 s) puis Feu de la tour allume (30 s), dans cet ordre
+# --- gimmick : blizzard_* Blizzard tenu actif ; feu_* sans Blizzard ; feu de dev allume APRES l'ouverture
 croissant_g_blizzard_brasero -26.5 88.6 20.5 135 20 6000
 croissant_g_blizzard_banquise -5.5 88.6 0.5 -90 0
 croissant_g_blizzard_brasero_rampe 28.5 108.6 -5.5 135 25

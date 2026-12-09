@@ -84,8 +84,11 @@ public final class CroissantGimmick implements ArenaGimmick
     public static final float HEAT_HEAL = 1F;
     /** The side that took the Feu de la tour feels no cold this long, and the fire burns as long. */
     public static final int WARM_TICKS = 30 * 20;
-    /** The great fire lit by {@code /arene dev gimmick feu} burns longer, for the captures to find it lit. */
-    public static final int DEV_FIRE_TICKS = 3 * 60 * 20;
+    /**
+     * The great fire lit by {@code /arene dev gimmick feu} burns longer, for the captures (up to 35 s a pose) and the
+     * testers to find it lit. Opening the arena puts it out: the command goes after the opening, which waits for the build.
+     */
+    public static final int DEV_FIRE_TICKS = 10 * 60 * 20;
     /** A frozen player is kept just under the vanilla freezing mark: the frost shows, but the damage is ours alone. */
     private static final int FROST_MARGIN = 1;
 
@@ -479,10 +482,12 @@ public final class CroissantGimmick implements ArenaGimmick
             final Vec3 at = Vec3.atCenterOf(fire);
             for (final ServerPlayer player : ArenaSessions.playersIn(level.getServer(), arena.id()))
             {
-                level.sendParticles(player, ParticleTypes.FLAME, true, at.x, at.y + 1.2, at.z, 14, 0.7, 1.4, 0.7, 0.04);
-                if (clock % 12 == 0)
+                level.sendParticles(player, ParticleTypes.FLAME, true, at.x, at.y + 1.5, at.z, 24, 0.8, 1.8, 0.8, 0.05);
+                // the signal smoke rises some twenty blocks: the column that is seen from the whole arena
+                level.sendParticles(player, ParticleTypes.CAMPFIRE_SIGNAL_SMOKE, true, at.x, at.y + 2, at.z, 4, 0.5, 0.6, 0.5, 0.03);
+                if (clock % 8 == 0)
                 {
-                    level.sendParticles(player, ParticleTypes.CAMPFIRE_SIGNAL_SMOKE, true, at.x, at.y + 2, at.z, 3, 0.4, 0.5, 0.4, 0.02);
+                    level.sendParticles(player, ParticleTypes.LAVA, true, at.x, at.y + 1, at.z, 3, 0.5, 0.4, 0.5, 0);
                 }
             }
         }

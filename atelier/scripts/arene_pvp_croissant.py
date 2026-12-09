@@ -876,9 +876,12 @@ def ecrire_poses(bastions, braseros, feu, tremplins):
     pose("croissant_crevasse_tour", (2.5, 92, 14.5), -170, 45)
     p = w(braseros[0])
     pose("croissant_brasero", (p[0] + 3.5, p[1] + 1.6, p[2] + 3.5), 135, 20)
-    # Second passage, gimmick en action : commands=arene importer croissant;arene ouvrir croissant;gamemode survival @a;
-    # execute as @a run arene rejoindre;gamemode spectator @a;arene dev gimmick feu;arene dev evenement blizzard actif
-    lignes.append("# --- gimmick : Blizzard (20 s) puis Feu de la tour allume (30 s), dans cet ordre")
+    # Poses croissant_g_* : deux passes a part. blizzard_* : Blizzard tenu actif (blizzardDuration releve, il dure 20 s
+    # et chaque pose peut en attendre 35). feu_* : sans Blizzard, son brouillard a 14 blocs cache la tour. Le grand feu
+    # ("arene dev gimmick feu", 10 min), "arene dev evenement blizzard actif" et "arene rejoindre" passent par une
+    # fonction differee : l'arene n'ouvre qu'apres sa pose, et son ouverture eteint le feu. Le spectateur est ensuite
+    # sorti de sa zone sure (execute in ... run tp) : ejecte a travers les blocs, il mourait sous mortSous
+    lignes.append("# --- gimmick : blizzard_* Blizzard tenu actif ; feu_* sans Blizzard ; feu de dev allume APRES l'ouverture")
     pose("croissant_g_blizzard_brasero", (p[0] + 3.5, p[1] + 1.6, p[2] + 3.5), 135, 20, 6000)
     pose("croissant_g_blizzard_banquise", (-5.5, 88.6, 0.5), -90, 0)
     q = w(braseros[5])
