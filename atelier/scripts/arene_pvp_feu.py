@@ -758,6 +758,39 @@ for a in ancrages:
         t = z["atterrissage"]
         if abs(a[0] - t[0]) <= 1 and abs(a[2] - t[2]) <= 1 and a[1] > t[1]:
             err(f"ancrage {w(a)} au-dessus de l'atterrissage {w(t)}")
+# Les bombes de l'Eruption (FeuGimmick.clearFlight) : un arc qui touche un bloc n'est jamais tire. Il faut donc que
+# l'ilot sous la Forge soit hors d'atteinte (sinon la bombe traverserait l'enclume) et que la surface reste bombardee.
+def vol_libre(dep, arr):
+    hz = math.hypot(arr[0] - dep[0], arr[2] - dep[2])
+    montee = 6 + hz * 0.15
+    longueur = hz + abs(arr[1] - dep[1]) + 2 * montee
+    n = max(8, math.ceil(longueur * 2))
+    for i in range(1, n):
+        t = i / n
+        q = (dep[0] + (arr[0] - dep[0]) * t, dep[1] + (arr[1] - dep[1]) * t + 4 * montee * t * (1 - t), dep[2] + (arr[2] - dep[2]) * t)
+        if sum((q[k] - arr[k]) ** 2 for k in range(3)) < 0.36 or sum((q[k] - dep[k]) ** 2 for k in range(3)) < 1:
+            continue
+        if plein((math.floor(q[0]), math.floor(q[1]), math.floor(q[2]))):
+            return False
+    return True
+
+
+BOUCHE = (VOLCAN[0] + .5, VOLCAN[1] + 1.5, VOLCAN[2] + .5)
+if vol_libre(BOUCHE, (ILOT[0] + .5, ILOT[1], ILOT[2] + .5)):
+    err(f"une bombe atteint l'ilot {w(ILOT)} sous la Forge")
+_bombardes = _surface = 0
+for _x in range(0, 2 * C):
+    for _z in range(0, 2 * C):
+        if dist(_x, _z) > 46:
+            continue
+        _y = next((y for y in range(VOLCAN[1] + 10, SOL - 2, -1) if plein((_x, y, _z))), None)
+        if _y is None or est_lave((_x, _y, _z)):
+            continue
+        _surface += 1
+        _bombardes += vol_libre(BOUCHE, (_x + .5, _y + 1, _z + .5))
+print(f"   bombes : ilot hors d'atteinte, {_bombardes}/{_surface} cases de surface atteignables depuis le volcan")
+if _bombardes < 0.6 * _surface:
+    err(f"bombes : seulement {_bombardes}/{_surface} cases de surface atteignables")
 restants = sum(1 for b in s.blocs.values() if "command_block" in b.nom)
 if restants:
     err(f"{restants} bloc(s) de commande restant(s)")

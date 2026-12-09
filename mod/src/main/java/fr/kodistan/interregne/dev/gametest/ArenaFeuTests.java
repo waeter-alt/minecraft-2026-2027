@@ -455,6 +455,51 @@ public final class ArenaFeuTests
     }
 
     /**
+     * The volcano never aims under a roof: a fighter covered by rock (the cavern, the islet under the Forge) is not a
+     * target, no bomb's arc meets a block, and a fighter out in the open still is.
+     */
+    @GameTest(template = "empty", batch = "arene_feu_bombe_toit", timeoutTicks = 400)
+    public static void aLavaBombNeverGoesThroughRock(final GameTestHelper helper)
+    {
+        run(helper, layout(List.of(), List.of(), List.of()), 2, setup -> {
+            final ServerLevel level = setup.level();
+            final ServerPlayer covered = setup.players().get(0);
+            final ServerPlayer open = setup.players().get(1);
+            final BlockPos under = new BlockPos(-38, Y, -38);
+            for (final BlockPos pos : BlockPos.betweenClosed(under.offset(-4, 3, -4), under.offset(4, 3, 4)))
+            {
+                set(level, pos, Blocks.STONE);
+            }
+            setup.stand(covered, under);
+            setup.stand(open, new BlockPos(-22, Y, -22));
+            final Vec3 volcano = new Vec3(-29.5, Y + 11.5, -29.5);
+            helper.assertTrue(!FeuGimmick.clearFlight(level, volcano, new Vec3(-37.5, Y, -37.5)), "l'arc vers le joueur abrité passe à travers le toit");
+            helper.assertTrue(FeuGimmick.clearFlight(level, volcano, new Vec3(-21.5, Y, -21.5)), "l'arc vers le joueur à découvert est jugé bouché");
+            int aimedOpen = 0;
+            for (int i = 0; i < 40; i++)
+            {
+                final ArenaLavaBomb bomb = FeuGimmick.INSTANCE.launchBomb(level, setup.arena(), setup.layout(), List.of(covered, open));
+                if (bomb == null)
+                {
+                    continue;
+                }
+                final Vec3 at = bomb.landing();
+                helper.assertTrue(Math.abs(at.x - under.getX() - 0.5) > 4.5 || Math.abs(at.z - under.getZ() - 0.5) > 4.5 || at.y > Y + 3,
+                  "une bombe vise le joueur sous le toit : " + at);
+                helper.assertTrue(FeuGimmick.clearFlight(level, volcano, at), "une bombe tirée traverse un bloc : " + at);
+                if (at.distanceToSqr(open.position()) < 9)
+                {
+                    aimedOpen++;
+                }
+                bomb.discard();
+            }
+            helper.assertTrue(aimedOpen > 0, "le joueur à découvert n'est jamais visé");
+            setup.cleanup();
+            helper.succeed();
+        });
+    }
+
+    /**
      * The Forge taken: its capturer gets the Molten blade, whose blows hurt more than before and set on fire; a dead
      * player loses it. A chimney lifts whoever stands in it, then pops them out at its top.
      */

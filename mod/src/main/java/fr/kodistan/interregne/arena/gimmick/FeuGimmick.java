@@ -46,6 +46,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Deque;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -776,32 +777,48 @@ public final class FeuGimmick implements ArenaGimmick
     // The bombs
 
     /**
-     * One bomb from the volcano: at one of the fighters (a little aside) or at a random spot of the arena. Public for the
-     * GameTests and {@code /arene dev gimmick bombe}.
+     * One bomb from the volcano: at one of the fighters out in the open (a little aside) or at a random spot of the
+     * arena. Only a landing the whole arc reaches through the air is taken: a fighter under a roof, in the cavern or on
+     * the islet under the Forge is never aimed at, a bomb never goes through rock and is seen all the way down. Public
+     * for the GameTests and {@code /arene dev gimmick bombe}.
      */
     @Nullable
     public ArenaLavaBomb launchBomb(final ServerLevel level, final ArenaDefinition arena, final ArenaLayout layout, final List<ServerPlayer> fighters)
     {
         final Vec3 volcano = volcano(layout, arena);
-        Vec3 target;
+        final Vec3 from = volcano.add(0, 1, 0);
+        Vec3 target = null;
         if (!fighters.isEmpty() && random.nextDouble() < BOMB_AIMED)
         {
-            final ServerPlayer aimed = fighters.get(random.nextInt(fighters.size()));
-            final double angle = random.nextDouble() * Math.PI * 2;
-            final double off = random.nextDouble() * BOMB_SPREAD;
-            target = ground(level, aimed.position().add(Math.cos(angle) * off, 0.5, Math.sin(angle) * off), 30);
+            final List<ServerPlayer> order = new ArrayList<>(fighters);
+            Collections.shuffle(order, random);
+            for (final ServerPlayer aimed : order)
+            {
+                final double angle = random.nextDouble() * Math.PI * 2;
+                final double off = random.nextDouble() * BOMB_SPREAD;
+                final Vec3 landing = ground(level, aimed.position().add(Math.cos(angle) * off, 0.5, Math.sin(angle) * off), 30);
+                if (landing != null && clearFlight(level, from, landing))
+                {
+                    target = landing;
+                    break;
+                }
+            }
         }
-        else
+        for (int tries = 0; target == null && tries < 8; tries++)
         {
             final double angle = random.nextDouble() * Math.PI * 2;
             final double distance = 6 + random.nextDouble() * (BOMB_RANGE - 6);
-            target = ground(level, new Vec3(volcano.x + Math.cos(angle) * distance, volcano.y + 20, volcano.z + Math.sin(angle) * distance), 80);
+            final Vec3 landing = ground(level, new Vec3(volcano.x + Math.cos(angle) * distance, volcano.y + 20, volcano.z + Math.sin(angle) * distance), 80);
+            if (landing != null && clearFlight(level, from, landing))
+            {
+                target = landing;
+            }
         }
         if (target == null)
         {
             return null;
         }
-        return bomb(level, arena, volcano.add(0, 1, 0), target);
+        return bomb(level, arena, from, target);
     }
 
     /** A bomb from {@code from} to {@code to}, its flight and arc after the distance. */
@@ -812,11 +829,51 @@ public final class FeuGimmick implements ArenaGimmick
         {
             return null;
         }
-        final double distance = Math.sqrt(Math.pow(to.x - from.x, 2) + Math.pow(to.z - from.z, 2));
-        bomb.setup(arena.id(), from, to, 6 + distance * 0.15, 30 + (int) Math.round(distance / 2));
+        bomb.setup(arena.id(), from, to, rise(from, to), 30 + (int) Math.round(horizontal(from, to) / 2));
         level.addFreshEntity(bomb);
         level.playSound(null, from.x, from.y, from.z, SoundEvents.BLAZE_SHOOT, SoundSource.HOSTILE, 1.2F, 0.6F + random.nextFloat() * 0.2F);
         return bomb;
+    }
+
+    private static double horizontal(final Vec3 from, final Vec3 to)
+    {
+        return Math.sqrt(Math.pow(to.x - from.x, 2) + Math.pow(to.z - from.z, 2));
+    }
+
+    private static double rise(final Vec3 from, final Vec3 to)
+    {
+        return 6 + horizontal(from, to) * 0.15;
+    }
+
+    /**
+     * Whether a bomb's arc from {@code from} to {@code to} meets no block on its way: sampled every half block of its
+     * length, the last half block above the landing left out (a slab or a carpet the bomb lands on).
+     */
+    public static boolean clearFlight(final ServerLevel level, final Vec3 from, final Vec3 to)
+    {
+        final double rise = rise(from, to);
+        final double length = horizontal(from, to) + Math.abs(to.y - from.y) + 2 * rise;
+        final int steps = Math.max(8, (int) Math.ceil(length * 2));
+        final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int i = 1; i < steps; i++)
+        {
+            final Vec3 at = ArenaLavaBomb.along(from, to, rise, i / (double) steps);
+            if (at.distanceToSqr(to) < 0.36 || at.distanceToSqr(from) < 1)
+            {
+                continue;
+            }
+            pos.set(at.x, at.y, at.z);
+            if (!level.isLoaded(pos))
+            {
+                return false;
+            }
+            final BlockState state = level.getBlockState(pos);
+            if (!state.getCollisionShape(level, pos).isEmpty())
+            {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** The first place to stand at or under {@code from}, within {@code depth} blocks: its foot level. */
