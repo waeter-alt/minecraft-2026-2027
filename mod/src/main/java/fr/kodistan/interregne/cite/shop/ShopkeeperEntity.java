@@ -1,0 +1,202 @@
+package fr.kodistan.interregne.cite.shop;
+
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
+import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
+import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+
+/**
+ * A vendor of the imperial city: stands where the city's "pnj" layer put it, cannot be hurt, pushed or led away, stays
+ * when nobody is around, turns its head toward whoever comes near, and opens its shop on a right-click. Not a
+ * MineColonies citizen: nothing equips it, nothing feeds it.
+ */
+public class ShopkeeperEntity extends PathfinderMob
+{
+    private static final EntityDataAccessor<String> VENDOR = SynchedEntityData.defineId(ShopkeeperEntity.class, EntityDataSerializers.STRING);
+
+    public ShopkeeperEntity(final EntityType<? extends ShopkeeperEntity> type, final Level level)
+    {
+        super(type, level);
+        setPersistenceRequired();
+        setInvulnerable(true);
+    }
+
+    public static AttributeSupplier.Builder attributes()
+    {
+        return Mob.createMobAttributes().add(Attributes.MAX_HEALTH, 20).add(Attributes.MOVEMENT_SPEED, 0).add(Attributes.KNOCKBACK_RESISTANCE, 1);
+    }
+
+    @Override
+    protected void defineSynchedData(final SynchedEntityData.Builder builder)
+    {
+        super.defineSynchedData(builder);
+        builder.define(VENDOR, "");
+    }
+
+    @Override
+    protected void registerGoals()
+    {
+        goalSelector.addGoal(1, new LookAtPlayerGoal(this, Player.class, 8.0F, 1.0F));
+        goalSelector.addGoal(2, new Stroll(this));
+        goalSelector.addGoal(3, new RandomLookAroundGoal(this));
+    }
+
+    public String vendor()
+    {
+        return entityData.get(VENDOR);
+    }
+
+    public void setVendor(final String vendor)
+    {
+        entityData.set(VENDOR, vendor);
+        becomeWalker();
+        final ShopCatalog catalog = ShopCatalogs.get(vendor);
+        setCustomName(Component.literal(catalog != null ? catalog.displayName() : Vendors.name(vendor)));
+        setCustomNameVisible(true);
+    }
+
+    /**
+     * A passer-by strolls within a few blocks of the spot where the city put it; the shop vendors and posted guards keep a speed of 0.
+     */
+    private void becomeWalker()
+    {
+        if (Vendors.walks(vendor()))
+        {
+            final var speed = getAttribute(Attributes.MOVEMENT_SPEED);
+            if (speed != null && speed.getBaseValue() == 0)
+            {
+                speed.setBaseValue(0.2);
+            }
+        }
+    }
+
+    private static final int STROLL_RADIUS = 7;
+
+    @Override
+    public void tick()
+    {
+        super.tick();
+        // The vendor is named before the city puts it on its spot: the radius is taken from where it first stands
+        if (!level().isClientSide && tickCount == 1 && !hasRestriction() && Vendors.walks(vendor()))
+        {
+            restrictTo(blockPosition(), STROLL_RADIUS);
+        }
+    }
+
+    private static final class Stroll extends WaterAvoidingRandomStrollGoal
+    {
+        private final ShopkeeperEntity keeper;
+
+        private Stroll(final ShopkeeperEntity keeper)
+        {
+            super(keeper, 0.6);
+            this.keeper = keeper;
+        }
+
+        @Override
+        public boolean canUse()
+        {
+            return Vendors.walks(keeper.vendor()) && super.canUse();
+        }
+    }
+
+    @Override
+    protected InteractionResult mobInteract(final Player player, final InteractionHand hand)
+    {
+        if (hand != InteractionHand.MAIN_HAND)
+        {
+            return InteractionResult.PASS;
+        }
+        if (player instanceof ServerPlayer serverPlayer && !ShopBehaviour.of(vendor()).interact(serverPlayer, this))
+        {
+            ShopService.open(serverPlayer, this, null, true);
+        }
+        return InteractionResult.sidedSuccess(level().isClientSide);
+    }
+
+    @Override
+    public boolean hurt(final DamageSource source, final float amount)
+    {
+        // Only /kill and the void get rid of a vendor (and a creative player, through the invulnerable flag)
+        return (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY) || source.isCreativePlayer()) && super.hurt(source, amount);
+    }
+
+    @Override
+    public boolean isPushable()
+    {
+        return false;
+    }
+
+    @Override
+    protected void doPush(final Entity entity)
+    {
+    }
+
+    @Override
+    public void push(final double x, final double y, final double z)
+    {
+    }
+
+    @Override
+    public boolean isPushedByFluid()
+    {
+        return false;
+    }
+
+    @Override
+    public boolean removeWhenFarAway(final double distance)
+    {
+        return false;
+    }
+
+    @Override
+    public boolean canBeLeashed()
+    {
+        return false;
+    }
+
+    @Override
+    public void addAdditionalSaveData(final CompoundTag tag)
+    {
+        super.addAdditionalSaveData(tag);
+        tag.putString("Vendeur", vendor());
+        if (hasRestriction())
+        {
+            final net.minecraft.core.BlockPos home = getRestrictCenter();
+            tag.putIntArray("Home", new int[] {home.getX(), home.getY(), home.getZ()});
+        }
+    }
+
+    @Override
+    public void readAdditionalSaveData(final CompoundTag tag)
+    {
+        super.readAdditionalSaveData(tag);
+        entityData.set(VENDOR, tag.getString("Vendeur"));
+        if (tag.contains("Home"))
+        {
+            final int[] home = tag.getIntArray("Home");
+            if (home.length == 3)
+            {
+                restrictTo(new net.minecraft.core.BlockPos(home[0], home[1], home[2]), STROLL_RADIUS);
+            }
+        }
+        becomeWalker();
+    }
+}

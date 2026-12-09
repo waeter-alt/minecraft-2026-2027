@@ -36,17 +36,36 @@ import java.util.function.Supplier;
 @EventBusSubscriber(modid = InterregneMod.MODID)
 public final class ScenarioRunner
 {
-    private static final Map<String, Supplier<Scenario>> SCENARIOS = Map.of(
-      "restaurant", () -> new RestaurantScenario(false),
-      "restaurant-healthy", () -> new RestaurantScenario(true),
-      "intendance", IntendanceScenario::new,
-      "apiary", ApiaryScenario::new,
-      "production", ProductionScenario::new,
-      "war", WarScenario::new,
-      "war-archers", () -> new WarScenario(2, 4),
-      "wall-spawn", WallSpawnScenario::new,
-      "mur-route", WallRoadScenario::new,
-      "tourelles", TourelleScenario::new);
+    private static final Map<String, Supplier<Scenario>> SCENARIOS = Map.ofEntries(
+      Map.entry("restaurant", () -> new RestaurantScenario(false)),
+      Map.entry("restaurant-healthy", () -> new RestaurantScenario(true)),
+      Map.entry("intendance", IntendanceScenario::new),
+      Map.entry("apiary", ApiaryScenario::new),
+      Map.entry("production", ProductionScenario::new),
+      Map.entry("war", WarScenario::new),
+      Map.entry("war-archers", () -> new WarScenario(2, 4)),
+      Map.entry("wall-spawn", WallSpawnScenario::new),
+      Map.entry("mur-route", WallRoadScenario::new),
+      Map.entry("tourelles", TourelleScenario::new),
+      Map.entry("cite", CiteScenario::new),
+      Map.entry("citemap", CiteMapScenario::new));
+
+    /**
+     * A scenario that runs on any world, a fresh one included: no colony is looked for (the colony passed to it is
+     * null), and it may end before {@code ticks=}, which then only caps it.
+     */
+    public interface WithoutColony extends Scenario
+    {
+        default boolean needsColony()
+        {
+            return false;
+        }
+
+        /**
+         * @return true once the scenario reached its end, so the verdict can be written.
+         */
+        boolean finished(ServerLevel level, long tick);
+    }
 
     /** Colonies load their buildings a little after the world: wait this long before touching them. */
     private static final int WARMUP_TICKS = 200;
@@ -67,9 +86,18 @@ public final class ScenarioRunner
     /** {@code stop=true}: the server shuts down once the report is written, so a headless run ends on its own. */
     private static boolean stopAfter;
     private static final List<String> report = new ArrayList<>();
+    private static Properties requestKeys = new Properties();
 
     private ScenarioRunner()
     {
+    }
+
+    /**
+     * @return the keys of the request being started, for a scenario that takes its own arguments (read when it is built).
+     */
+    static Properties request()
+    {
+        return requestKeys;
     }
 
     private static Path dir(final MinecraftServer server)
@@ -124,6 +152,7 @@ public final class ScenarioRunner
         duration = Integer.parseInt(props.getProperty("ticks", "24000").trim());
         every = Integer.parseInt(props.getProperty("every", "2400").trim());
         stopAfter = Boolean.parseBoolean(props.getProperty("stop", "false").trim());
+        requestKeys = props;
         final Supplier<Scenario> factory = SCENARIOS.get(name);
         if (factory == null)
         {
@@ -143,18 +172,28 @@ public final class ScenarioRunner
             return;
         }
         colony = null;
-        for (final IColony candidate : Huts.colonies())
+        final ServerLevel level;
+        if (scenario instanceof WithoutColony free && !free.needsColony())
         {
-            colony = candidate;
-            break;
+            level = server.overworld();
+            report.add("Scenario " + name + " without colony, " + duration + " ticks at most");
         }
-        if (colony == null || !(colony.getWorld() instanceof ServerLevel level))
+        else
         {
-            report.add("ERROR no loaded colony in this world");
-            finish(server);
-            return;
+            for (final IColony candidate : Huts.colonies())
+            {
+                colony = candidate;
+                break;
+            }
+            if (colony == null || !(colony.getWorld() instanceof ServerLevel colonyLevel))
+            {
+                report.add("ERROR no loaded colony in this world");
+                finish(server);
+                return;
+            }
+            level = colonyLevel;
+            report.add("Scenario " + name + " on colony " + colony.getName() + ", " + duration + " ticks (" + duration / 24000.0 + " day)");
         }
-        report.add("Scenario " + name + " on colony " + colony.getName() + ", " + duration + " ticks (" + duration / 24000.0 + " day)");
         report.add("-- setup");
         report.addAll(scenario.setup(colony, level));
         report.add("-- measures (tick: ...)");
@@ -167,13 +206,14 @@ public final class ScenarioRunner
 
     private static void run(final MinecraftServer server)
     {
-        final ServerLevel level = (ServerLevel) colony.getWorld();
+        final ServerLevel level = colony != null ? (ServerLevel) colony.getWorld() : server.overworld();
         scenario.tick(colony, level, ticks);
-        if (ticks % every == 0 || ticks >= duration)
+        final boolean ended = ticks >= duration || scenario instanceof WithoutColony free && free.finished(level, ticks);
+        if (ticks % every == 0 || ended)
         {
             report.add(ticks + ": " + scenario.snapshot(colony, level));
         }
-        if (ticks < duration)
+        if (!ended)
         {
             return;
         }

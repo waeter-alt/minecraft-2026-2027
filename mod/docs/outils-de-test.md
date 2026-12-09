@@ -90,9 +90,9 @@ Le client ouvre le monde, affiche chaque écran demandé avec des données facti
    - `hubtool:<clipboard|permissions|alliances|appearance|mercenary|stats|all>`
    - `building:<type|all>` : vue d'ensemble + chaque page de la colonne de gauche, nommées `<type>-<page>` (ex. `farmer-fields`)
    - `citizen:<n>`, `hud`
-   - `catalogue` : le catalogue de construction tel que la colonie l'a ; `catalogue:<niveau>[:<catégorie>]` fait croire à un hôtel de ville de ce niveau (cadenas, bannières, page Murailles), catégories `fundamentals`, `food`, `wood_stone`, `mines`, `services`, `army`, `walls`, `knowledge`, `grounds`, `decoration` ; `catalogue:locks` = niveaux 1, 2 et 5
+   - `catalogue` : le catalogue de construction tel que la colonie l'a ; `catalogue:<niveau>[:<catégorie>]` fait croire à un hôtel de ville de ce niveau (cadenas, bannières, page Murailles), catégories `fundamentals`, `food`, `wood_stone`, `mines`, `services`, `army`, `walls`, `knowledge`, `grounds`, `decoration` ; `catalogue:locks` = niveaux 1, 2 et 5 ; `catalogue:plafond` = la carte de la Mine à couronnes sous son plafond (niveau 3, 1 mine), au plafond (niveau 2, 1 mine) et au maximum (niveau 5, 3 mines), sans poser de mine
    - `banner:<bois|pierre|ble|brique|minerai|all>` : le panneau de la colonie (celui qui descend en haut de l'écran à l'entrée d'une colonie), posé en position de repos avec le nom « Brumeval »
-   - `block:<bank|regionalbank|comptoir|market|throne|crops|all>`
+   - `block:<bank|regionalbank|comptoir|market|throne|crops|all>` ; Mine à couronnes : `block:mine`, `mine-pleine`, `mine-ralentie`, `mine-sans-banque`, `mine-sans-mineur`, le mini-jeu Les filons figé `mine-filons` (curseur), `mine-filons-viseur` (viseur Valorant), `mine-filons-record`, `mine-filons-resultat`, et l'onglet `mine-reglages` (sensibilité, DPI, record) (il faut une mine dans la colonie : `/playtest hutte <colonie> mine <niveau>`). La capture de souris et la visée réelle ne se testent qu'à la main, avec une vraie souris
    - `menu` : écran titre (`title`) et, si on est dans un monde, menu pause (`pause`) ; c'est ainsi qu'on vérifie un layout FancyMenu (voir `fancymenu.md`)
    - `list` : liste juste les types de bâtiments ; `none` : ouvre seulement le monde
 
@@ -220,3 +220,12 @@ Pour jouer ta colonie face à une colonie pilotée par le serveur, sans second c
 ## Musiques (`/musique`)
 
 Commande **client** : `/musique` dit quelle source décide de la musique (cité impériale, colonie, survie), la pool et la piste actives, la zone de la cité et la distance au bord, l'état de la musique de Minecraft. `/musique pistes` liste les pools (placeholders marqués), `/musique forcer cite|colonie|survie|auto` fait comme si on était dans une zone, pour entendre une pool sans y aller. La logique pure est couverte par JUnit (`music/`) ; la lecture réelle ne l'est pas : liste des quatre cas à vérifier en jeu dans `mod/docs/musiques.md`.
+
+## Église, portails et tableau des groupes
+
+Détail dans `cite-imperiale-eglise.md`. Pour tester :
+
+- `./gradlew test --tests "fr.kodistan.interregne.cite.eglise.*"` : logique (config des portails, files, tableau), blocs et fichiers, **marcheur** (tout l'intérieur se parcourt à pied) et images dans `build/cite-shots/cathedrale/` (`apercu-*` vues d'ensemble, `coupe-*` et `crypte-*` coupes pour voir dedans) ;
+- `./gradlew runGameTestServer` : `EgliseTests` (files d'attente, tableau, portée du portier) ;
+- UiShot : `screen=portails` (fenêtre du portier) et `screen=tableau` (tableau des groupes). Le changeur du casino est une boutique ordinaire : `screen=boutique:croupier`. Les GameTests des jeux du casino (`JeuxTests`) ont besoin du jar de Kirri's Casino dans `run/gametest/mods` : `./gradlew syncEnv` l'y met (ligne `gametest kirris-casino` de `env/mods.txt`).
+- Etat payable des interfaces à prix : chaque cible a une jumelle `-riche` (bourse factice de 500 000 Couronnes : boutons verts, prix en pièces) en plus de la cible à bourse vide : `boutique-achat-riche`, `boutique-<vendeur>-riche`, `services-<fenêtre>-riche`, `tir-libre-riche`. Une capture de boutique ou de service n'est « vérifiée » qu'avec les deux états.

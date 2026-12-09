@@ -1,0 +1,16 @@
+{
+  "nom": "Changeur du casino",
+  "offres": [
+    {"objet": "interregne:couronne", "quantite": 5, "prix": 5},
+    {"objet": "interregne:couronne", "quantite": 10, "prix": 10},
+    {"objet": "interregne:couronne", "quantite": 25, "prix": 25},
+    {"objet": "interregne:couronne", "quantite": 50, "prix": 50},
+    {"objet": "interregne:couronne", "quantite": 64, "prix": 64}
+  ],
+  "rachat": [
+    {"objet": "interregne:couronne", "quantite": 10, "prix": 10},
+    {"objet": "interregne:couronne", "quantite": 25, "prix": 25},
+    {"objet": "interregne:couronne", "quantite": 50, "prix": 50},
+    {"objet": "interregne:couronne", "quantite": 64, "prix": 64}
+  ]
+}

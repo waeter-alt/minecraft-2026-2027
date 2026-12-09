@@ -1,0 +1,495 @@
+package fr.kodistan.interregne.cite.build;
+
+import fr.kodistan.interregne.cite.CitePlan;
+import fr.kodistan.interregne.cite.CitePlan.Element;
+import fr.kodistan.interregne.cite.CitePlan.Geo;
+import fr.kodistan.interregne.cite.build.CiteScene.Part;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.state.BlockState;
+import org.junit.jupiter.api.Test;
+
+import javax.imageio.ImageIO;
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * Camera poses for the in-game captures (RouteShot format, world coordinates, fountain at 3000 -26 0), all searched in the
+ * whole city at once ({@link CiteScene}: every building, rampart, tower and the terrain), so that no pose can end up inside
+ * a wall or on the wrong side of one:
+ * <ul>
+ *   <li>indoor targets (bank, auction house, casino): the camera stands inside the building, on the vendor's floor, roofed
+ *   and walled in, with the vendor in sight and a furnished view, not a stone corridor; two poses each, one close and one
+ *   across the room;</li>
+ *   <li>the decorative corners (and the statue, bandstand, belvedere): two poses in the open air, far enough apart in
+ *   angle, with the whole plot in sight.</li>
+ * </ul>
+ * Every pose is checked again once written. Writes build/cite-poses.txt and build/cite-shots/coins/poses-coins.txt, plus poses-coins-nuit.txt (the corners at midnight, time 18000).
+ * Run: ./gradlew test --tests "*CitePoses*"
+ */
+class CitePoses
+{
+    private static final CiteScene SCENE = CiteScene.get();
+    private static final CitePlan PLAN = SCENE.plan;
+    private static final int OX = 3000;
+    private static final int OFF = -104;
+    private static final double EYE = 1.62;
+
+    private static final Set<String> CORNERS = Set.of("jardin_francais", "verger", "bassin_nenuphars", "grand_arbre_lanternes", "tonnelle_fleurie",
+      "belvedere", "statue_empereur", "cimetiere_du_clocher", "kiosque_musique", "puits_place", "cour_linge", "pigeonnier", "sud_arbre_violet", "sud_puits_voeux");
+    private static final String EXEMPT = "arbre_du_mage";
+
+    private record Pose(String name, double x, double y, double z, double yaw, double pitch, double tx, double ty, double tz, boolean indoor)
+    {
+        String night()
+        {
+            return line().replaceFirst("^90_coin", "91_nuit") + " 18000";
+        }
+
+        String line()
+        {
+            return String.format(Locale.ROOT, "%s %.1f %.1f %.1f %.1f %.1f", name, OX + x, y + OFF, z, yaw, pitch);
+        }
+
+        Pose named(final String other)
+        {
+            return new Pose(other, x, y, z, yaw, pitch, tx, ty, tz, indoor);
+        }
+    }
+
+    private static double yawTo(final double ex, final double ez, final double tx, final double tz)
+    {
+        return Math.toDegrees(Math.atan2(-(tx - ex), tz - ez));
+    }
+
+    private static double pitchTo(final double ex, final double ey, final double ez, final double tx, final double ty, final double tz)
+    {
+        return Math.toDegrees(Math.atan2(ey - ty, Math.hypot(tx - ex, tz - ez)));
+    }
+
+    /** Closed in: roofed above the head and a wall within reach in at least 7 of 8 horizontal directions. */
+    private static boolean enclosed(final double ex, final double ey, final double ez)
+    {
+        boolean roofed = false;
+        for (double h = 2; h <= 14 && !roofed; h += 1)
+        {
+            roofed = SCENE.solid((int) Math.floor(ex), (int) Math.floor(ey + h), (int) Math.floor(ez));
+        }
+        if (!roofed)
+        {
+            return false;
+        }
+        int walls = 0;
+        for (int a = 0; a < 8; a++)
+        {
+            walls += SCENE.rayLength(ex, ey, ez, a * 45 + 10, 0, 26) < 26 ? 1 : 0;
+        }
+        return walls >= 7;
+    }
+
+    /** How furnished the view is: distinct blocks met in a 5x3 fan of rays, and the mean free length. {distinct, meanLength}. */
+    private static double[] view(final double ex, final double ey, final double ez, final double yaw, final double pitch)
+    {
+        final Set<BlockState> seen = new HashSet<>();
+        double total = 0;
+        int n = 0;
+        for (int dy = -1; dy <= 1; dy++)
+        {
+            for (int dx = -2; dx <= 2; dx++)
+            {
+                final double ya = yaw + dx * 14;
+                final double pa = pitch + dy * 14;
+                final BlockState hit = SCENE.rayHit(ex, ey, ez, ya, pa, 16);
+                total += hit == null ? 16 : SCENE.rayLength(ex, ey, ez, ya, pa, 16);
+                if (hit != null)
+                {
+                    seen.add(hit);
+                }
+                n++;
+            }
+        }
+        return new double[] {seen.size(), total / n};
+    }
+
+    private static List<Pose> indoor(final Part part, final Marker m, final String label)
+    {
+        final List<Pose> out = new ArrayList<>();
+        final double tx = m.x() + .5;
+        final double ty = m.y() + 1.7;
+        final double tz = m.z() + .5;
+        final Element el = part.job().element();
+        for (final double wanted : new double[] {4.0, 8.5})
+        {
+            double bestScore = -1e9;
+            Pose best = null;
+            for (int x = (int) tx - 14; x <= tx + 14; x++)
+            {
+                for (int z = (int) tz - 14; z <= tz + 14; z++)
+                {
+                    final double d = Math.hypot(x + .5 - tx, z + .5 - tz);
+                    if (d < wanted - 2 || d > wanted + 2.5 || (el != null && !el.shape().contains(x + .5, z + .5)))
+                    {
+                        continue;
+                    }
+                    for (int y = m.y() - 1; y <= m.y() + 1; y++)
+                    {
+                        if (!SCENE.solid(x, y - 1, z) || SCENE.solid(x, y, z) || SCENE.solid(x, y + 1, z) || SCENE.solid(x, y + 2, z))
+                        {
+                            continue;
+                        }
+                        final double ey = y + EYE;
+                        final double ex = x + .5;
+                        final double ez = z + .5;
+                        if (!SCENE.roomyEye(ex, ey, ez) || !enclosed(ex, ey, ez) || !SCENE.sees(ex, ey, ez, tx, ty, tz))
+                        {
+                            continue;
+                        }
+                        final double yaw = yawTo(ex, ez, tx, tz);
+                        final double pitch = pitchTo(ex, ey, ez, tx, ty, tz);
+                        final double[] v = view(ex, ey, ez, yaw, pitch);
+                        if (v[1] < 4.5 || v[0] < 4)
+                        {
+                            continue;
+                        }
+                        // The side the vendor faces is where customers stand
+                        final Direction f = m.facing();
+                        final double front = (x + .5 - tx) * f.getStepX() + (z + .5 - tz) * f.getStepZ();
+                        final double score = -Math.abs(d - wanted) + Math.min(v[0], 12) * 0.35 + Math.min(v[1], 10) * 0.2 + (front > 0 ? 1.5 : 0) - (y == m.y() ? 0 : 1.2);
+                        if (score > bestScore && (out.isEmpty() || Math.hypot(ex - out.get(0).x(), ez - out.get(0).z()) > 4.5))
+                        {
+                            bestScore = score;
+                            best = new Pose(label, ex, ey, ez, yaw, pitch, tx, ty, tz, true);
+                        }
+                    }
+                }
+            }
+            if (best != null)
+            {
+                out.add(out.isEmpty() ? best : best.named(label + "b"));
+            }
+        }
+        return out;
+    }
+
+    private static double angleGap(final double cx, final double cz, final double ex, final double ez, final Pose other)
+    {
+        final double a = Math.atan2(ez - cz, ex - cx);
+        final double o = Math.atan2(other.z() - cz, other.x() - cx);
+        final double d = Math.abs(Math.toDegrees(a - o)) % 360;
+        return d > 180 ? 360 - d : d;
+    }
+
+    private static List<Pose> outdoor(final Part part)
+    {
+        final int[] b = part.bounds();
+        final double cx = (b[0] + b[3]) / 2.0 + .5;
+        final double cz = (b[2] + b[5]) / 2.0 + .5;
+        final double span = Math.max(b[3] - b[0], b[5] - b[2]);
+        final int g = SCENE.terrain.ground((int) cx, (int) cz);
+        // Aim at what the eye meets first from above: the top of the structure at its centre (a roof hides what is under it)
+        double top = b[1] + (b[4] - b[1]) * 0.55;
+        for (int y = b[4]; y >= b[1]; y--)
+        {
+            if (part.canvas().drawn((int) cx, y, (int) cz) && SCENE.solid((int) cx, y, (int) cz))
+            {
+                top = y + 0.5;
+                break;
+            }
+        }
+        final double ty = Math.max(g + 2, Math.min(g + 9, top));
+        final double[][] aims = {{cx, ty, cz}, {cx - span / 4, g + 2.5, cz - span / 4}, {cx + span / 4, g + 2.5, cz - span / 4}, {cx - span / 4, g + 2.5, cz + span / 4},
+          {cx + span / 4, g + 2.5, cz + span / 4}};
+        final List<Pose> out = new ArrayList<>();
+        // Strict first; a plot squeezed against a rampart gets a wider search and fewer corners in sight, never a pose in a wall
+        for (int tier = 0; tier < 4; tier++)
+        {
+            final boolean insideCity = tier % 2 == 0;
+            final boolean relaxed = tier >= 2;
+            out.clear();
+            for (int pass = 0; pass < 2; pass++)
+            {
+                double bestScore = -1e9;
+                Pose best = null;
+                for (double r = span / 2 + 5; r <= span / 2 + (relaxed ? 38 : 24); r += 2)
+                {
+                    for (int a = 0; a < 360; a += 10)
+                    {
+                        final double ex = cx + Math.cos(Math.toRadians(a)) * r;
+                        final double ez = cz + Math.sin(Math.toRadians(a)) * r;
+                        if (insideCity && !Geo.inside(PLAN.hexagon, ex, ez))
+                        {
+                            continue;
+                        }
+                        if (!out.isEmpty() && angleGap(cx, cz, ex, ez, out.get(0)) < (relaxed ? 40 : 55))
+                        {
+                            continue;
+                        }
+                        final int eg = SCENE.terrain.ground((int) Math.floor(ex), (int) Math.floor(ez));
+                        for (final double h : relaxed ? new double[] {5, 7, 10, 14, 19, 25} : new double[] {7, 10, 14, 19})
+                        {
+                            final double ey = eg + h;
+                            if (!SCENE.roomyEye(ex, ey, ez))
+                            {
+                                continue;
+                            }
+                            int seen = 0;
+                            for (final double[] t : aims)
+                            {
+                                seen += SCENE.sees(ex, ey, ez, t[0], t[1], t[2], 2.5) ? 1 : 0;
+                            }
+                            if (!SCENE.sees(ex, ey, ez, cx, ty, cz, 2.5) || seen < (relaxed ? 2 : 4))
+                            {
+                                continue;
+                            }
+                            final double pitch = pitchTo(ex, ey, ez, cx, ty, cz);
+                            if (pitch < (relaxed ? 4 : 8) || pitch > (relaxed ? 65 : 55))
+                            {
+                                continue;
+                            }
+                            final double score = -Math.abs(r - (span / 2 + 11)) * 0.4 - Math.abs(pitch - 24) * 0.15 + seen * 0.2;
+                            if (score > bestScore)
+                            {
+                                bestScore = score;
+                                best = new Pose("", ex, ey, ez, yawTo(ex, ez, cx, cz), pitch, cx, ty, cz, false);
+                            }
+                        }
+                    }
+                }
+                if (best == null)
+                {
+                    break;
+                }
+                out.add(best);
+            }
+            if (out.size() >= 2)
+            {
+                break;
+            }
+        }
+        return out;
+    }
+
+    /** A horizontal slice at the eye height of a building, solid in dark grey, with the poses (red, with their look) and the vendor (blue). */
+    private static void slice(final Part part, final List<Pose> poses, final Marker vendor, final String name) throws IOException
+    {
+        final int[] b = part.bounds();
+        final int sc = 14;
+        final int x0 = b[0] - 3;
+        final int z0 = b[2] - 3;
+        final int w = b[3] - b[0] + 7;
+        final int h = b[5] - b[2] + 7;
+        final int y = (int) Math.floor(poses.get(0).y());
+        final BufferedImage img = new BufferedImage(w * sc, h * sc, BufferedImage.TYPE_INT_RGB);
+        final Graphics2D g = img.createGraphics();
+        for (int i = 0; i < w; i++)
+        {
+            for (int j = 0; j < h; j++)
+            {
+                final BlockState s = SCENE.solidState(x0 + i, y, z0 + j);
+                final boolean low = SCENE.solid(x0 + i, y - 1, z0 + j);
+                g.setColor(s != null ? new Color(60, 60, 70) : low ? new Color(225, 215, 190) : new Color(150, 190, 230));
+                g.fillRect(i * sc, j * sc, sc, sc);
+            }
+        }
+        g.setColor(Color.BLUE);
+        g.fillOval((vendor.x() - x0) * sc, (vendor.z() - z0) * sc, sc, sc);
+        for (final Pose p : poses)
+        {
+            g.setColor(Color.RED);
+            final int cx = (int) ((p.x() - x0) * sc);
+            final int cz = (int) ((p.z() - z0) * sc);
+            g.fillOval(cx - 5, cz - 5, 10, 10);
+            g.drawLine(cx, cz, (int) (cx - Math.sin(Math.toRadians(p.yaw())) * 40), (int) (cz + Math.cos(Math.toRadians(p.yaw())) * 40));
+        }
+        g.dispose();
+        ImageIO.write(img, "png", new File(CiteShots.folder("poses"), name + ".png"));
+    }
+
+    @Test
+    void find() throws IOException
+    {
+        final List<String> problems = new ArrayList<>();
+        final List<String> indoorLines = new ArrayList<>();
+        final List<String> coinLines = new ArrayList<>();
+        final List<String> nightLines = new ArrayList<>();
+        final List<Pose> all = new ArrayList<>();
+        int coin = 0;
+        for (final Part part : SCENE.parts)
+        {
+            if (part.job().name().contains("kiosque") || part.job().name().contains("voeux"))
+            {
+                System.out.println("DBG " + part.job().name() + " el=" + part.job().element() + " struct=" + part.job().structure().id());
+            }
+            final String n = part.job().name();
+            final Element el = part.job().element();
+            final String structure = part.job().structure().id();
+            if (el != null && CORNERS.contains(structure) && !el.id().equals(EXEMPT))
+            {
+                final List<Pose> poses = outdoor(part);
+                if (poses.size() < 2)
+                {
+                    problems.add(n + " : " + poses.size() + " point(s) de vue sur 2");
+                    continue;
+                }
+                final Pose a = poses.get(0).named(String.format(Locale.ROOT, "90_coin_%02d_%s", coin, el.id()));
+                final Pose b = poses.get(1).named(String.format(Locale.ROOT, "90_coin_%02db_%s", coin, el.id()));
+                coinLines.add(a.line());
+                coinLines.add(b.line());
+                nightLines.add(a.night());
+                all.add(a);
+                all.add(b);
+                coin++;
+                continue;
+            }
+            final String low = n.toLowerCase(Locale.ROOT);
+            if (el == null || !(low.contains("banque") || low.contains("hotel_des_ventes") || low.contains("casino")))
+            {
+                continue;
+            }
+            int found = 0;
+            for (final Marker m : part.canvas().markers())
+            {
+                if (m.kind() != Marker.Kind.PNJ || !(m.id().contains("banqu") || m.id().contains("croup") || m.id().contains("commissaire")))
+                {
+                    continue;
+                }
+                final List<Pose> poses = indoor(part, m, n.replace('/', '_') + "_" + m.id());
+                for (final Pose p : poses)
+                {
+                    indoorLines.add(p.line());
+                    all.add(p);
+                }
+                if (!poses.isEmpty())
+                {
+                    slice(part, poses, m, n.replace('/', '_') + "_" + m.id());
+                }
+                if (poses.size() < 2)
+                {
+                    problems.add(n + " / " + m.id() + " : " + poses.size() + " pose(s) interieure(s) sur 2");
+                }
+                found++;
+            }
+            if (found == 0)
+            {
+                problems.add(n + " : aucun PNJ a regarder");
+            }
+        }
+        File build = new File(java.net.URLDecoder.decode(CitePoses.class.getProtectionDomain().getCodeSource().getLocation().getPath(), java.nio.charset.StandardCharsets.UTF_8));
+        while (build != null && !build.getName().equals("build"))
+        {
+            build = build.getParentFile();
+        }
+        Files.writeString(new File(build, "cite-poses.txt").toPath(), String.join("\n", indoorLines) + "\n", StandardCharsets.UTF_8);
+        Files.writeString(new File(CiteShots.folder("coins"), "poses-coins.txt").toPath(), String.join("\n", coinLines) + "\n", StandardCharsets.UTF_8);
+        Files.writeString(new File(CiteShots.folder("coins"), "poses-coins-nuit.txt").toPath(), String.join("\n", nightLines) + "\n", StandardCharsets.UTF_8);
+        indoorLines.forEach(System.out::println);
+
+        for (final Pose p : all)
+        {
+            if (!SCENE.roomyEye(p.x(), p.y(), p.z()))
+            {
+                problems.add(p.name() + " : camera dans un bloc");
+            }
+            if (!SCENE.sees(p.x(), p.y(), p.z(), p.tx(), p.ty(), p.tz(), p.indoor() ? 0.75 : 2.5))
+            {
+                problems.add(p.name() + " : la cible est masquee");
+            }
+            if (p.indoor() && !enclosed(p.x(), p.y(), p.z()))
+            {
+                problems.add(p.name() + " : camera pas a l'interieur");
+            }
+        }
+        assertTrue(problems.isEmpty(), String.join("\n", problems));
+        assertTrue(coin >= 14, "Il manque des coins : " + coin);
+    }
+
+    /**
+     * One street-view pose per shop-front sign: the camera stands out in front of the sign, at eye height on the ground, seeing
+     * the sign whole, with no wall or roof in between. Written to build/cite-shots/devantures/poses-devantures.txt.
+     */
+    @Test
+    void devantures() throws IOException
+    {
+        final List<String> lines = new ArrayList<>();
+        final List<String> problems = new ArrayList<>();
+        final Set<String> done = new HashSet<>();
+        for (final Part part : SCENE.parts)
+        {
+            final List<int[]> signs = new ArrayList<>();
+            final List<String> trades = new ArrayList<>();
+            part.canvas().forEach((x, y, z, state) -> {
+                if (Devanture.isSign(state))
+                {
+                    signs.add(new int[] {x, y, z, Devanture.facingOf(state).get3DDataValue()});
+                    trades.add(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath());
+                }
+            });
+            for (int i = 0; i < signs.size(); i++)
+            {
+                final int[] sg = signs.get(i);
+                final Direction out = Direction.from3DDataValue(sg[3]);
+                final double tx = sg[0] + .5;
+                final double ty = sg[1] + .8;
+                final double tz = sg[2] + .5;
+                Pose best = null;
+                double bestScore = -1e9;
+                for (double d = 5; d <= 16; d += 1)
+                {
+                    for (double side = -6; side <= 6; side += 2)
+                    {
+                        final double ex = tx + out.getStepX() * d + out.getClockWise().getStepX() * side;
+                        final double ez = tz + out.getStepZ() * d + out.getClockWise().getStepZ() * side;
+                        int floor = Integer.MIN_VALUE;
+                        for (int y = sg[1] + 1; y >= sg[1] - 14; y--)
+                        {
+                            if (SCENE.solid((int) Math.floor(ex), y - 1, (int) Math.floor(ez)) && !SCENE.solid((int) Math.floor(ex), y, (int) Math.floor(ez))
+                              && !SCENE.solid((int) Math.floor(ex), y + 1, (int) Math.floor(ez)))
+                            {
+                                floor = y;
+                                break;
+                            }
+                        }
+                        if (floor == Integer.MIN_VALUE)
+                        {
+                            continue;
+                        }
+                        final double ey = floor + EYE;
+                        if (!SCENE.roomyEye(ex, ey, ez) || !SCENE.sees(ex, ey, ez, tx, ty, tz, 1.5))
+                        {
+                            continue;
+                        }
+                        final double pitch = pitchTo(ex, ey, ez, tx, ty, tz);
+                        final double score = -Math.abs(d - 9) * 0.5 - Math.abs(side) * 0.3;
+                        if (pitch > -45 && pitch < 15 && score > bestScore)
+                        {
+                            bestScore = score;
+                            best = new Pose("92_devanture_" + trades.get(i).substring("devanture_".length()), ex, ey, ez, yawTo(ex, ez, tx, tz), pitch, tx, ty, tz, false);
+                        }
+                    }
+                }
+                if (best == null)
+                {
+                    problems.add(part.job().name() + " " + trades.get(i) + " : aucune vue de la rue");
+                }
+                else if (done.add(best.name()))
+                {
+                    lines.add(best.line());
+                }
+            }
+        }
+        Files.writeString(new File(CiteShots.folder("devantures"), "poses-devantures.txt").toPath(), String.join("\n", lines) + "\n", StandardCharsets.UTF_8);
+        assertTrue(problems.isEmpty(), String.join("\n", problems));
+        assertTrue(lines.size() >= 13, "Il manque des devantures : " + lines.size());
+    }
+}

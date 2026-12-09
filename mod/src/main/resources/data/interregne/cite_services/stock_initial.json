@@ -1,0 +1,27 @@
+{
+  "lots": [
+    {"objet": "minecraft:coal", "quantite": 64},
+    {"objet": "minecraft:charcoal", "quantite": 32},
+    {"objet": "minecraft:raw_copper", "quantite": 32},
+    {"objet": "minecraft:copper_ingot", "quantite": 48},
+    {"objet": "minecraft:raw_iron", "quantite": 32},
+    {"objet": "minecraft:iron_ingot", "quantite": 48},
+    {"objet": "minecraft:raw_gold", "quantite": 16},
+    {"objet": "minecraft:gold_ingot", "quantite": 24},
+    {"objet": "minecraft:gold_nugget", "quantite": 64},
+    {"objet": "minecraft:redstone", "quantite": 64},
+    {"objet": "minecraft:lapis_lazuli", "quantite": 48},
+    {"objet": "minecraft:quartz", "quantite": 32},
+    {"objet": "minecraft:amethyst_shard", "quantite": 24},
+    {"objet": "minecraft:emerald", "quantite": 12},
+    {"objet": "minecraft:diamond", "quantite": 4},
+    {"objet": "minecraft:ender_pearl", "quantite": 8},
+    {"objet": "minecraft:blaze_rod", "quantite": 8},
+    {"objet": "minecraft:ghast_tear", "quantite": 2},
+    {"objet": "minecraft:golden_carrot", "quantite": 16},
+    {"objet": "minecraft:golden_apple", "quantite": 2},
+    {"objet": "minecraft:experience_bottle", "quantite": 16},
+    {"objet": "minecraft:saddle", "quantite": 2},
+    {"objet": "minecraft:name_tag", "quantite": 2}
+  ]
+}

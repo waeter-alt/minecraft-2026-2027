@@ -2,9 +2,13 @@ package fr.kodistan.interregne.client.hut;
 
 import com.minecolonies.api.colony.buildings.views.IBuildingView;
 import fr.kodistan.interregne.client.ui.Icon;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.EditBox;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * The middle column of a building's hut window when the building has a body of its own (the warehouse's stock, the bank's
@@ -46,5 +50,71 @@ public interface HutBody
     default boolean wantsField()
     {
         return false;
+    }
+
+    /**
+     * Whether the overview keeps the hut window's own state, workers and requests under the body (a hut with a worker,
+     * hired there): otherwise the body is the whole middle column.
+     */
+    default boolean keepsWorkers()
+    {
+        return false;
+    }
+
+    /**
+     * What the next level brings, one line each, in the right column in place of the work speed; null for the default.
+     */
+    @Nullable
+    default List<String> upgradeGains(final IBuildingView building, final int target)
+    {
+        return null;
+    }
+
+    /**
+     * Fields of the body's own (typed settings…), made again each time the window lays itself out; the body places,
+     * shows and draws them in {@link #render}.
+     */
+    default void widgets(final Font font, final Consumer<EditBox> add)
+    {
+    }
+
+    /**
+     * Whether the body is busy with something on screen (a mini-game): the window keeps its column at the top, unscrolled.
+     */
+    default boolean busy()
+    {
+        return false;
+    }
+
+    /**
+     * Whether the body holds the mouse (captured, no cursor): every click and key goes to it, and nothing else of the
+     * window reacts to the hidden cursor.
+     */
+    default boolean capturing()
+    {
+        return false;
+    }
+
+    /**
+     * A click anywhere in the window, before its own buttons; true when the body took it.
+     */
+    default boolean mouseClicked(final double mouseX, final double mouseY, final int button)
+    {
+        return false;
+    }
+
+    /**
+     * Escape was pressed; true when the body used it (to stop a game) rather than let the window close.
+     */
+    default boolean escape()
+    {
+        return false;
+    }
+
+    /**
+     * The window is closing or giving way to another: let go of whatever the body holds (the mouse).
+     */
+    default void removed()
+    {
     }
 }

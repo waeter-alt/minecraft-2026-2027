@@ -90,7 +90,7 @@ public class BankCounterBlock extends Block
         sendAccount(player, payload.counter());
     }
 
-    private static void sendAccount(final ServerPlayer player, final BlockPos counter)
+    public static void sendAccount(final ServerPlayer player, final BlockPos counter)
     {
         PacketDistributor.sendToPlayer(player, new OpenBankPayload(counter, ImperialBank.get(player.server).balance(player.getUUID()), Config.WITHDRAWAL_FEE.get()));
     }

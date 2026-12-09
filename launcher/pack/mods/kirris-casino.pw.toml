@@ -1,0 +1,14 @@
+name = "Kirri's Casino"
+filename = "kirriscasino-neoforge-1.21.1-0.9.0.jar"
+side = "both"
+pin = true
+
+[download]
+url = "https://cdn.modrinth.com/data/CLB8Feil/versions/j4ww1ODT/kirriscasino-neoforge-1.21.1-0.9.0.jar"
+hash-format = "sha512"
+hash = "a427b522aa3580e35db30cb57e286989a919a6eb1f2b7b728fa84af50349c5a7327fe9bebb34a364776c00047d55df9f93269371b67a2ee4c978759f79421731"
+
+[update]
+[update.modrinth]
+mod-id = "CLB8Feil"
+version = "j4ww1ODT"

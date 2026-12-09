@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "interregne:block/enseigne_fer_a_cheval"
+    },
+    "facing=east": {
+      "model": "interregne:block/enseigne_fer_a_cheval",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "interregne:block/enseigne_fer_a_cheval",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "interregne:block/enseigne_fer_a_cheval",
+      "y": 270
+    }
+  }
+}

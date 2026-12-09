@@ -12,6 +12,7 @@ public final class EconomyNetwork
         r.playToServer(BankActionPayload.TYPE, BankActionPayload.STREAM_CODEC, BankCounterBlock::onAction);
         Net.toClient(r, OpenBankPayload.TYPE, OpenBankPayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.blocks.BankScreen.open(p));
         r.playToServer(RegionalBankActionPayload.TYPE, RegionalBankActionPayload.STREAM_CODEC, RegionalBank::onAction);
+        r.playToServer(MineActionPayload.TYPE, MineActionPayload.STREAM_CODEC, fr.kodistan.interregne.economy.mine.MineCollect::onAction);
         Net.toClient(r, OpenRegionalBankPayload.TYPE, OpenRegionalBankPayload.STREAM_CODEC,
           p -> fr.kodistan.interregne.client.hut.HutBodies.receive(p));
         Net.toClient(r, TreasurySyncPayload.TYPE, TreasurySyncPayload.STREAM_CODEC,

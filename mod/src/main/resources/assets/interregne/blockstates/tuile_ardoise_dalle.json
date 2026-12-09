@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "interregne:block/tuile_ardoise_dalle"
+    },
+    "type=top": {
+      "model": "interregne:block/tuile_ardoise_dalle_haut"
+    },
+    "type=double": {
+      "model": "interregne:block/tuile_ardoise"
+    }
+  }
+}

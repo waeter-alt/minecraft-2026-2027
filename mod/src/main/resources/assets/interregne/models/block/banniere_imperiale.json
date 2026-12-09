@@ -1,0 +1,693 @@
+{
+  "format_version": "1.9.0",
+  "credit": "Made with Blockbench",
+  "parent": "minecraft:block/block",
+  "textures": {
+    "3": "interregne:block/mat_fer",
+    "5": "interregne:block/kit_or",
+    "7": "interregne:block/mat_bois_sombre",
+    "9": "interregne:block/kit_banniere",
+    "particle": "interregne:block/kit_banniere"
+  },
+  "elements": [
+    {
+      "name": "hampe",
+      "from": [
+        0,
+        14,
+        14.2
+      ],
+      "to": [
+        16,
+        15.4,
+        15.8
+      ],
+      "rotation": {
+        "angle": 0,
+        "axis": "y",
+        "origin": [
+          8,
+          8,
+          8
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0.6,
+            16,
+            2
+          ],
+          "texture": "#7"
+        },
+        "east": {
+          "uv": [
+            0.2,
+            0.6,
+            1.8,
+            2
+          ],
+          "texture": "#7"
+        },
+        "south": {
+          "uv": [
+            0,
+            0.6,
+            16,
+            2
+          ],
+          "texture": "#7"
+        },
+        "west": {
+          "uv": [
+            14.2,
+            0.6,
+            15.8,
+            2
+          ],
+          "texture": "#7"
+        },
+        "up": {
+          "uv": [
+            0,
+            14.2,
+            16,
+            15.8
+          ],
+          "texture": "#7"
+        },
+        "down": {
+          "uv": [
+            0,
+            0.2,
+            16,
+            1.8
+          ],
+          "texture": "#7"
+        }
+      }
+    },
+    {
+      "name": "bouton_g",
+      "from": [
+        0,
+        14.1,
+        14.4
+      ],
+      "to": [
+        1.2,
+        15.3,
+        15.6
+      ],
+      "rotation": {
+        "angle": 0,
+        "axis": "y",
+        "origin": [
+          8,
+          8,
+          8
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            14.8,
+            0.7,
+            16,
+            1.9
+          ],
+          "texture": "#5"
+        },
+        "east": {
+          "uv": [
+            0.4,
+            0.7,
+            1.6,
+            1.9
+          ],
+          "texture": "#5"
+        },
+        "south": {
+          "uv": [
+            0,
+            0.7,
+            1.2,
+            1.9
+          ],
+          "texture": "#5"
+        },
+        "west": {
+          "uv": [
+            14.4,
+            0.7,
+            15.6,
+            1.9
+          ],
+          "texture": "#5"
+        },
+        "up": {
+          "uv": [
+            0,
+            14.4,
+            1.2,
+            15.6
+          ],
+          "texture": "#5"
+        },
+        "down": {
+          "uv": [
+            0,
+            0.4,
+            1.2,
+            1.6
+          ],
+          "texture": "#5"
+        }
+      }
+    },
+    {
+      "name": "bouton_d",
+      "from": [
+        14.8,
+        14.1,
+        14.4
+      ],
+      "to": [
+        16,
+        15.3,
+        15.6
+      ],
+      "rotation": {
+        "angle": 0,
+        "axis": "y",
+        "origin": [
+          8,
+          8,
+          8
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0.7,
+            1.2,
+            1.9
+          ],
+          "texture": "#5"
+        },
+        "east": {
+          "uv": [
+            0.4,
+            0.7,
+            1.6,
+            1.9
+          ],
+          "texture": "#5"
+        },
+        "south": {
+          "uv": [
+            14.8,
+            0.7,
+            16,
+            1.9
+          ],
+          "texture": "#5"
+        },
+        "west": {
+          "uv": [
+            14.4,
+            0.7,
+            15.6,
+            1.9
+          ],
+          "texture": "#5"
+        },
+        "up": {
+          "uv": [
+            14.8,
+            14.4,
+            16,
+            15.6
+          ],
+          "texture": "#5"
+        },
+        "down": {
+          "uv": [
+            14.8,
+            0.4,
+            16,
+            1.6
+          ],
+          "texture": "#5"
+        }
+      }
+    },
+    {
+      "name": "anneau_g",
+      "from": [
+        3,
+        15.4,
+        14.6
+      ],
+      "to": [
+        4,
+        16,
+        15.4
+      ],
+      "rotation": {
+        "angle": 0,
+        "axis": "y",
+        "origin": [
+          8,
+          8,
+          8
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            12,
+            0,
+            13,
+            0.6
+          ],
+          "texture": "#3"
+        },
+        "east": {
+          "uv": [
+            0.6,
+            0,
+            1.4,
+            0.6
+          ],
+          "texture": "#3"
+        },
+        "south": {
+          "uv": [
+            3,
+            0,
+            4,
+            0.6
+          ],
+          "texture": "#3"
+        },
+        "west": {
+          "uv": [
+            14.6,
+            0,
+            15.4,
+            0.6
+          ],
+          "texture": "#3"
+        },
+        "up": {
+          "uv": [
+            3,
+            14.6,
+            4,
+            15.4
+          ],
+          "texture": "#3"
+        },
+        "down": {
+          "uv": [
+            3,
+            0.6,
+            4,
+            1.4
+          ],
+          "texture": "#3"
+        }
+      }
+    },
+    {
+      "name": "anneau_d",
+      "from": [
+        12,
+        15.4,
+        14.6
+      ],
+      "to": [
+        13,
+        16,
+        15.4
+      ],
+      "rotation": {
+        "angle": 0,
+        "axis": "y",
+        "origin": [
+          8,
+          8,
+          8
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            3,
+            0,
+            4,
+            0.6
+          ],
+          "texture": "#3"
+        },
+        "east": {
+          "uv": [
+            0.6,
+            0,
+            1.4,
+            0.6
+          ],
+          "texture": "#3"
+        },
+        "south": {
+          "uv": [
+            12,
+            0,
+            13,
+            0.6
+          ],
+          "texture": "#3"
+        },
+        "west": {
+          "uv": [
+            14.6,
+            0,
+            15.4,
+            0.6
+          ],
+          "texture": "#3"
+        },
+        "up": {
+          "uv": [
+            12,
+            14.6,
+            13,
+            15.4
+          ],
+          "texture": "#3"
+        },
+        "down": {
+          "uv": [
+            12,
+            0.6,
+            13,
+            1.4
+          ],
+          "texture": "#3"
+        }
+      }
+    },
+    {
+      "name": "etoffe_haut",
+      "from": [
+        3,
+        6,
+        14.2
+      ],
+      "to": [
+        13,
+        14,
+        14.9
+      ],
+      "rotation": {
+        "angle": 0,
+        "axis": "y",
+        "origin": [
+          8,
+          8,
+          8
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            3,
+            2,
+            13,
+            10
+          ],
+          "texture": "#9"
+        },
+        "south": {
+          "uv": [
+            3,
+            2,
+            13,
+            10
+          ],
+          "texture": "#9"
+        }
+      }
+    },
+    {
+      "name": "etoffe_bas",
+      "from": [
+        3,
+        2,
+        14.2
+      ],
+      "to": [
+        13,
+        6,
+        14.9
+      ],
+      "rotation": {
+        "angle": 0,
+        "axis": "y",
+        "origin": [
+          8,
+          6,
+          14.5
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            3,
+            10,
+            13,
+            14
+          ],
+          "texture": "#9"
+        },
+        "south": {
+          "uv": [
+            3,
+            10,
+            13,
+            14
+          ],
+          "texture": "#9"
+        }
+      }
+    },
+    {
+      "name": "queue_g",
+      "from": [
+        3,
+        0,
+        14.3
+      ],
+      "to": [
+        6.5,
+        2.6,
+        14.9
+      ],
+      "rotation": {
+        "angle": 0,
+        "axis": "y",
+        "origin": [
+          5,
+          2,
+          14.5
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            3,
+            13.4,
+            6.5,
+            16
+          ],
+          "texture": "#9"
+        },
+        "south": {
+          "uv": [
+            3,
+            13.4,
+            6.5,
+            16
+          ],
+          "texture": "#9"
+        }
+      }
+    },
+    {
+      "name": "queue_d",
+      "from": [
+        9.5,
+        0,
+        14.3
+      ],
+      "to": [
+        13,
+        2.6,
+        14.9
+      ],
+      "rotation": {
+        "angle": 0,
+        "axis": "y",
+        "origin": [
+          11,
+          2,
+          14.5
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            9.5,
+            13.4,
+            13,
+            16
+          ],
+          "texture": "#9"
+        },
+        "south": {
+          "uv": [
+            9.5,
+            13.4,
+            13,
+            16
+          ],
+          "texture": "#9"
+        }
+      }
+    },
+    {
+      "name": "queue_m",
+      "from": [
+        6.5,
+        1.2,
+        14.3
+      ],
+      "to": [
+        9.5,
+        2.6,
+        14.9
+      ],
+      "rotation": {
+        "angle": 0,
+        "axis": "y",
+        "origin": [
+          8,
+          2,
+          14.5
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            6.5,
+            14,
+            9.5,
+            15.4
+          ],
+          "texture": "#9"
+        },
+        "south": {
+          "uv": [
+            6.5,
+            14,
+            9.5,
+            15.4
+          ],
+          "texture": "#9"
+        }
+      }
+    },
+    {
+      "name": "frange",
+      "from": [
+        3,
+        1.8,
+        14
+      ],
+      "to": [
+        13,
+        2.3,
+        15
+      ],
+      "rotation": {
+        "angle": 0,
+        "axis": "y",
+        "origin": [
+          8,
+          8,
+          8
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            3,
+            13.7,
+            13,
+            14.2
+          ],
+          "texture": "#5"
+        },
+        "east": {
+          "uv": [
+            1,
+            13.7,
+            2,
+            14.2
+          ],
+          "texture": "#5"
+        },
+        "south": {
+          "uv": [
+            3,
+            13.7,
+            13,
+            14.2
+          ],
+          "texture": "#5"
+        },
+        "west": {
+          "uv": [
+            14,
+            13.7,
+            15,
+            14.2
+          ],
+          "texture": "#5"
+        },
+        "up": {
+          "uv": [
+            3,
+            14,
+            13,
+            15
+          ],
+          "texture": "#5"
+        },
+        "down": {
+          "uv": [
+            3,
+            1,
+            13,
+            2
+          ],
+          "texture": "#5"
+        }
+      }
+    }
+  ],
+  "render_type": "minecraft:cutout"
+}

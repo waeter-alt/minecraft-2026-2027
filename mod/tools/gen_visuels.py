@@ -640,29 +640,6 @@ def poste_model():
     write_model("relais_commercial", tex, E)
 
 
-def guichet_model():
-    tex = {"pourpre": "guichet_pourpre", "sombre": "guichet_sombre", "marbre": "guichet_marbre", "or": "guichet_or"}
-    E = [box((0, 0, 0, 16, 8, 16), {"all": "pourpre"}),
-         box((0, 0, 0, 16, 1.5, 16), {"all": "or"}),
-         box((0, 8, 0, 16, 10, 16), {"all": "marbre", "down": "sombre"}),
-         ]
-    for x in (0, 14):
-        for z in (0, 14):
-            E.append(box((x, 10, z, x + 2, 16, z + 2), {"all": "or"}))               # 4 colonnes d'angle
-    E.append(box((0, 14, 0, 16, 16, 16), {"all": "pourpre", "down": "sombre"}))      # linteau/toit
-    E.append(box((0, 13.4, 0, 16, 14, 16), {"all": "or"}))
-    E.append(box((2, 10, 0.4, 14, 13.4, 0.8), {"all": "sombre"}))                    # fond de fenêtre
-    for k in range(5):                                                               # barreaux dorés des 4 côtés
-        x = 3.2 + k * 2.4
-        E.append(box((x, 10, 0.2, x + 0.6, 13.4, 0.8), {"all": "or"}))
-        E.append(box((x, 10, 15.2, x + 0.6, 13.4, 15.8), {"all": "or"}))
-        E.append(box((0.2, 10, x, 0.8, 13.4, x + 0.6), {"all": "or"}))
-        E.append(box((15.2, 10, x, 15.8, 13.4, x + 0.6), {"all": "or"}))
-    E.append(box((6, 10, 6, 10, 11, 10), {"all": "or"}))                             # piles de couronnes
-    E.append(box((6.5, 11, 6.5, 9.5, 12, 9.5), {"all": "or"}))
-    write_model("guichet_imperial", tex, E)
-
-
 def banque_model():
     tex = {"pierre": "banque_pierre", "colonne": "banque_colonne", "porte": "banque_porte", "or": "banque_or", "toit": "banque_toit"}
     E = [box((0, 0, 0, 16, 1.5, 16), {"all": "pierre"}), box((0.8, 1.5, 0.8, 15.2, 2.5, 15.2), {"all": "pierre"}),
@@ -769,7 +746,7 @@ def main():
     bt(dark_purple(), "guichet_sombre")
     bt(marble(), "guichet_marbre")
     bt(gold_tex(), "guichet_or")
-    guichet_model()
+    # le modèle du guichet impérial vient de Blockbench (art/cite-kit/blockbench-scripts/build4.js) : ne pas le réécrire ici
     # banque
     bt(stone(rgb("c9c1b0"), 70, speck=0.04), "banque_pierre")
     bt(column(), "banque_colonne")

@@ -79,6 +79,14 @@ public final class BodyKit
         return Ui.wrapped(graphics, font(), Component.literal(text), x, y, width, color, 9);
     }
 
+    /**
+     * The hover hint of this frame.
+     */
+    public void hint(final String text)
+    {
+        host.hint(text);
+    }
+
     public String fit(final String text, final int width)
     {
         return Ui.fit(font(), text, width);
@@ -213,6 +221,45 @@ public final class BodyKit
         if (over && why != null)
         {
             host.hint(why);
+        }
+        return y + 25;
+    }
+
+    /**
+     * The page's main action (wide, green) with a second one beside it (cream, as wide as its label). The main label is
+     * the first of {@code labels} that fits, from the fullest to the shortest, so nothing is cut. Returns the y below them.
+     */
+    public int buttonPair(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int width, final List<String> labels,
+      final boolean enabled, @Nullable final String why, final Runnable action, final String second, @Nullable final String secondWhy, final Runnable secondAction)
+    {
+        final int sw = font().width(second) + 16;
+        final int mw = width - sw - 4;
+        String label = labels.get(labels.size() - 1);
+        for (final String candidate : labels)
+        {
+            if (font().width(candidate) <= mw - 8)
+            {
+                label = candidate;
+                break;
+            }
+        }
+        final boolean over = Ui.inside(mouseX, mouseY, x, y, mw, 20);
+        Ui.button(graphics, font(), x, y, mw, 20, fit(label, mw - 8), Ui.ButtonStyle.PRIMARY, enabled, over);
+        if (enabled)
+        {
+            host.hit(x, y, mw, 20, action);
+        }
+        if (over && why != null)
+        {
+            host.hint(why);
+        }
+        final int sx = x + mw + 4;
+        final boolean overSecond = Ui.inside(mouseX, mouseY, sx, y, sw, 20);
+        Ui.button(graphics, font(), sx, y, sw, 20, second, Ui.ButtonStyle.SECONDARY, true, overSecond);
+        host.hit(sx, y, sw, 20, secondAction);
+        if (overSecond && secondWhy != null)
+        {
+            host.hint(secondWhy);
         }
         return y + 25;
     }

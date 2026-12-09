@@ -44,3 +44,12 @@ file="META-INF/accesstransformer.cfg"
     versionRange="[1.1.1041,)"
     ordering="AFTER"
     side="BOTH"
+
+# The Mine à couronnes' blueprints are built with Create's water wheels, cogs and presses. Optional, not required: the
+# JUnit run has no Create and would not start; the server and players get it from the launcher pack (side both)
+[[dependencies.${mod_id}]]
+    modId="create"
+    type="optional"
+    versionRange="[6.0.8,)"
+    ordering="NONE"
+    side="BOTH"

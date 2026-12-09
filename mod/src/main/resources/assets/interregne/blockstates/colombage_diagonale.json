@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "miroir=false": {
+      "model": "interregne:block/colombage_diagonale"
+    },
+    "miroir=true": {
+      "model": "interregne:block/colombage_diagonale_miroir"
+    }
+  }
+}

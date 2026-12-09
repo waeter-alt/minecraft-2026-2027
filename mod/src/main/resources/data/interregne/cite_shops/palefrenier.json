@@ -1,0 +1,141 @@
+{
+  "nom": "Palefrenier",
+  "offres": [
+    {
+      "objet": "minecraft:saddle",
+      "composants": {
+        "minecraft:custom_name": "\"Bai (vif et docile)\""
+      },
+      "prix": 480,
+      "categorie": "Chevaux"
+    },
+    {
+      "objet": "minecraft:saddle",
+      "composants": {
+        "minecraft:custom_name": "\"Alezan (de bonne course)\""
+      },
+      "prix": 900,
+      "categorie": "Chevaux"
+    },
+    {
+      "objet": "minecraft:saddle",
+      "composants": {
+        "minecraft:custom_name": "\"Pie (bondissant)\""
+      },
+      "prix": 1500,
+      "categorie": "Chevaux"
+    },
+    {
+      "objet": "minecraft:saddle",
+      "composants": {
+        "minecraft:custom_name": "\"Noir de jais (rapide et fier)\""
+      },
+      "prix": 2400,
+      "categorie": "Chevaux"
+    },
+    {
+      "objet": "minecraft:saddle",
+      "composants": {
+        "minecraft:custom_name": "\"Étalon de parade (le plus fort de l'écurie)\""
+      },
+      "prix": 4000,
+      "categorie": "Chevaux"
+    },
+    {
+      "objet": "minecraft:saddle",
+      "prix": 150,
+      "categorie": "Chevaux"
+    },
+    {
+      "objet": "minecraft:lead",
+      "quantite": 2,
+      "prix": 30,
+      "categorie": "Divers"
+    },
+    {
+      "objet": "minecraft:hay_block",
+      "quantite": 4,
+      "prix": 24,
+      "categorie": "Divers"
+    },
+    {
+      "objet": "minecraft:carrot",
+      "quantite": 8,
+      "prix": 16,
+      "categorie": "Divers"
+    },
+    {
+      "objet": "minecraft:apple",
+      "quantite": 8,
+      "prix": 24,
+      "categorie": "Divers"
+    },
+    {
+      "objet": "minecraft:golden_carrot",
+      "quantite": 4,
+      "prix": 36,
+      "categorie": "Divers"
+    },
+    {
+      "objet": "minecraft:sugar",
+      "quantite": 8,
+      "prix": 16,
+      "categorie": "Divers"
+    },
+    {
+      "objet": "minecraft:wheat",
+      "quantite": 16,
+      "prix": 20,
+      "categorie": "Divers"
+    },
+    {
+      "objet": "minecraft:leather_horse_armor",
+      "prix": 100,
+      "categorie": "Chevaux"
+    },
+    {
+      "objet": "minecraft:iron_horse_armor",
+      "prix": 200,
+      "categorie": "Chevaux"
+    },
+    {
+      "objet": "minecraft:golden_horse_armor",
+      "prix": 300,
+      "categorie": "Chevaux"
+    },
+    {
+      "objet": "minecraft:diamond_horse_armor",
+      "prix": 600,
+      "stock": 2,
+      "reappro_minutes": 90,
+      "categorie": "Chevaux"
+    },
+    {
+      "objet": "interregne:enseigne_fer_a_cheval",
+      "prix": 60,
+      "categorie": "Divers"
+    }
+  ],
+  "rachat": [
+    {
+      "objet": "minecraft:wheat",
+      "quantite": 16,
+      "prix": 10
+    },
+    {
+      "objet": "minecraft:hay_block",
+      "quantite": 4,
+      "prix": 16
+    },
+    {
+      "objet": "minecraft:carrot",
+      "quantite": 8,
+      "prix": 8
+    },
+    {
+      "objet": "minecraft:leather",
+      "quantite": 4,
+      "prix": 8
+    }
+  ]
+}

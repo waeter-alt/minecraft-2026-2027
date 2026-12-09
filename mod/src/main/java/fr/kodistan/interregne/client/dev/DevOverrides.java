@@ -42,6 +42,11 @@ public final class DevOverrides
     @Nullable
     public static Integer townHallLevel;
     /**
+     * How many copies of a hut the town hall caps (the mines) the build catalogue believes the colony has.
+     */
+    @Nullable
+    public static Integer hutCount;
+    /**
      * Forced mouse position in GUI pixels for our screens, so captures never show a stray hover.
      */
     @Nullable
@@ -61,6 +66,7 @@ public final class DevOverrides
         bannerCrate = null;
         hover = null;
         townHallLevel = null;
+        hutCount = null;
         war = false;
         crates = null;
     }

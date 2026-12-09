@@ -1,0 +1,40 @@
+{
+  "maxItemsPerSpot": 64,
+  "maxSpotsPerPlayer": 15,
+  "spinDurationTicks": 140,
+  "blackjackBettingSeconds": 10,
+  "blackjackTurnSeconds": 20,
+  "allowAnyMaterial": false,
+  "acceptAllIngots": false,
+  "acceptedMaterials": [
+    "interregne:couronne"
+  ],
+  "currency": "interregne:couronne",
+  "slotMaterial": "interregne:couronne",
+  "slotBets": [
+    5,
+    10,
+    25,
+    50
+  ],
+  "slotJackpot": 500,
+  "slotProgressivePercent": 5,
+  "luckBonusPercent": 15,
+  "pokerAnteSeconds": 12,
+  "pokerTurnSeconds": 30,
+  "pokerMaxBet": 64,
+  "pokerHousePlays": true,
+  "pokerTournamentChips": 200,
+  "pokerTournamentBlindHands": 4,
+  "craftingEnabled": true,
+  "ownedTables": true,
+  "dailyWagerLimit": 0,
+  "scratchCardPrice": 10,
+  "winEffects": true,
+  "safeCutPercent": 10,
+  "safeRadius": 16,
+  "arcadeMaxBet": 50,
+  "casinoBuilderSurvival": false,
+  "hudCorner": 0,
+  "turnAlert": true
+}

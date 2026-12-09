@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "interregne:block/tableau_intendants"
+    },
+    "facing=east": {
+      "model": "interregne:block/tableau_intendants",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "interregne:block/tableau_intendants",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "interregne:block/tableau_intendants",
+      "y": 270
+    }
+  }
+}

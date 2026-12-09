@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "interregne:block/mannequin_armure"
+    },
+    "facing=east": {
+      "model": "interregne:block/mannequin_armure",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "interregne:block/mannequin_armure",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "interregne:block/mannequin_armure",
+      "y": 270
+    }
+  }
+}

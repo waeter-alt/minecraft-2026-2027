@@ -1,0 +1,1573 @@
+{
+  "tab": "Cité impériale",
+  "blocks": [
+    {
+      "id": "tuile_rouge",
+      "kind": "full",
+      "name": "Tuiles rouge",
+      "role": "Toit dominant de la cité",
+      "orient": "non",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "stone"
+    },
+    {
+      "id": "tuile_rouge_escalier",
+      "kind": "stairs",
+      "name": "Escalier de tuiles rouge",
+      "role": "Toit dominant de la cité (marche : le côté haut regarde le faîtage)",
+      "orient": "stairs",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "stone",
+      "base": "tuile_rouge"
+    },
+    {
+      "id": "tuile_rouge_dalle",
+      "kind": "slab",
+      "name": "Dalle de tuiles rouge",
+      "role": "Toit dominant de la cité (bas de pente, égouts)",
+      "orient": "dalle",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "stone",
+      "base": "tuile_rouge"
+    },
+    {
+      "id": "tuile_ardoise",
+      "kind": "full",
+      "name": "Tuiles d'ardoise",
+      "role": "Toit des bâtiments sérieux (banque, caserne, remparts)",
+      "orient": "non",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "stone"
+    },
+    {
+      "id": "tuile_ardoise_escalier",
+      "kind": "stairs",
+      "name": "Escalier de tuiles d'ardoise",
+      "role": "Toit des bâtiments sérieux (banque, caserne, remparts) (marche : le côté haut regarde le faîtage)",
+      "orient": "stairs",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "stone",
+      "base": "tuile_ardoise"
+    },
+    {
+      "id": "tuile_ardoise_dalle",
+      "kind": "slab",
+      "name": "Dalle de tuiles d'ardoise",
+      "role": "Toit des bâtiments sérieux (banque, caserne, remparts) (bas de pente, égouts)",
+      "orient": "dalle",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "stone",
+      "base": "tuile_ardoise"
+    },
+    {
+      "id": "tuile_violette",
+      "kind": "full",
+      "name": "Tuiles violette",
+      "role": "Toit des lieux magiques et des quartiers de l'arcane",
+      "orient": "non",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "stone"
+    },
+    {
+      "id": "tuile_violette_escalier",
+      "kind": "stairs",
+      "name": "Escalier de tuiles violette",
+      "role": "Toit des lieux magiques et des quartiers de l'arcane (marche : le côté haut regarde le faîtage)",
+      "orient": "stairs",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "stone",
+      "base": "tuile_violette"
+    },
+    {
+      "id": "tuile_violette_dalle",
+      "kind": "slab",
+      "name": "Dalle de tuiles violette",
+      "role": "Toit des lieux magiques et des quartiers de l'arcane (bas de pente, égouts)",
+      "orient": "dalle",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "stone",
+      "base": "tuile_violette"
+    },
+    {
+      "id": "tuile_rouge_sombre",
+      "kind": "full",
+      "name": "Tuiles rouge sombre",
+      "role": "Toit rouge sombre, pour varier les maisons",
+      "orient": "non",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "stone"
+    },
+    {
+      "id": "tuile_rouge_sombre_escalier",
+      "kind": "stairs",
+      "name": "Escalier de tuiles rouge sombre",
+      "role": "Toit rouge sombre, pour varier les maisons (marche : le côté haut regarde le faîtage)",
+      "orient": "stairs",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "stone",
+      "base": "tuile_rouge_sombre"
+    },
+    {
+      "id": "tuile_rouge_sombre_dalle",
+      "kind": "slab",
+      "name": "Dalle de tuiles rouge sombre",
+      "role": "Toit rouge sombre, pour varier les maisons (bas de pente, égouts)",
+      "orient": "dalle",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "stone",
+      "base": "tuile_rouge_sombre"
+    },
+    {
+      "id": "tuile_brune",
+      "kind": "full",
+      "name": "Tuiles brune",
+      "role": "Toit brun des granges et des maisons modestes",
+      "orient": "non",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "stone"
+    },
+    {
+      "id": "tuile_brune_escalier",
+      "kind": "stairs",
+      "name": "Escalier de tuiles brune",
+      "role": "Toit brun des granges et des maisons modestes (marche : le côté haut regarde le faîtage)",
+      "orient": "stairs",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "stone",
+      "base": "tuile_brune"
+    },
+    {
+      "id": "tuile_brune_dalle",
+      "kind": "slab",
+      "name": "Dalle de tuiles brune",
+      "role": "Toit brun des granges et des maisons modestes (bas de pente, égouts)",
+      "orient": "dalle",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "stone",
+      "base": "tuile_brune"
+    },
+    {
+      "id": "crepi_blanc",
+      "kind": "full",
+      "name": "Crépi blanc",
+      "role": "Mur plein blanc des bâtiments sérieux",
+      "orient": "non",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "stone"
+    },
+    {
+      "id": "crepi_ocre",
+      "kind": "full",
+      "name": "Crépi ocre",
+      "role": "Mur plein ocre des tavernes et des maisons chaudes",
+      "orient": "non",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "stone"
+    },
+    {
+      "id": "colombage_brun",
+      "kind": "pillar",
+      "name": "Poutre brune",
+      "role": "Poutre de colombage brune, tournée selon son axe (clic sur la face pour la poser dans le sens voulu)",
+      "orient": "axe",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "wood"
+    },
+    {
+      "id": "crepi_creme",
+      "kind": "full",
+      "name": "Crépi crème",
+      "role": "Mur plein des maisons à colombages",
+      "orient": "non",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "stone"
+    },
+    {
+      "id": "colombage_droit",
+      "kind": "full",
+      "name": "Colombage droit",
+      "role": "Mur crème, poutre verticale centrale",
+      "orient": "non",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "stone"
+    },
+    {
+      "id": "colombage_croix",
+      "kind": "full",
+      "name": "Colombage en croix",
+      "role": "Mur crème, poutres en croix",
+      "orient": "non",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "stone"
+    },
+    {
+      "id": "colombage_diagonale",
+      "kind": "mirror",
+      "name": "Colombage diagonal",
+      "role": "Mur crème, poutre en diagonale (propriété miroir=true pour l'autre sens ; clic main vide pour basculer)",
+      "orient": "miroir",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "stone"
+    },
+    {
+      "id": "colombage_losange",
+      "kind": "full",
+      "name": "Colombage en losange",
+      "role": "Mur crème, poutres en losange",
+      "orient": "non",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "stone"
+    },
+    {
+      "id": "colombage_fenetre",
+      "kind": "full",
+      "name": "Colombage à fenêtre",
+      "role": "Mur crème avec fenêtre à petits carreaux",
+      "orient": "non",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "stone"
+    },
+    {
+      "id": "soubassement_pierre_moussue",
+      "kind": "full",
+      "name": "Soubassement de pierre moussue",
+      "role": "Pied de mur en pierre moussue sous les colombages",
+      "orient": "non",
+      "light": 0,
+      "hardness": 2.0,
+      "sound": "stone"
+    },
+    {
+      "id": "pave_cite_a",
+      "kind": "full",
+      "name": "Pavé de la cité (A)",
+      "role": "Rues, première variante",
+      "orient": "non",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "stone"
+    },
+    {
+      "id": "pave_cite_b",
+      "kind": "full",
+      "name": "Pavé de la cité (B)",
+      "role": "Rues, seconde variante à mélanger avec A",
+      "orient": "non",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "stone"
+    },
+    {
+      "id": "pave_place",
+      "kind": "full",
+      "name": "Pavé de place",
+      "role": "Places et parvis, motif en losanges",
+      "orient": "non",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "stone"
+    },
+    {
+      "id": "dalle_quai",
+      "kind": "full",
+      "name": "Dalle de quai",
+      "role": "Quais du fleuve et des canaux",
+      "orient": "non",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "stone"
+    },
+    {
+      "id": "lanterne_rue",
+      "kind": "deco",
+      "name": "Lanterne de rue",
+      "role": "Lampadaire sur poteau, éclaire la rue (lumière 15)",
+      "orient": "non",
+      "light": 15,
+      "hardness": 1.0,
+      "sound": "lantern",
+      "boxes": [
+        [
+          5,
+          0,
+          5,
+          11,
+          16,
+          11
+        ]
+      ]
+    },
+    {
+      "id": "banc",
+      "kind": "facing",
+      "name": "Banc de rue",
+      "role": "Banc en bois, dossier côté mur (le devant regarde la direction du bloc)",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "wood",
+      "boxes": [
+        [
+          0,
+          0,
+          4,
+          16,
+          8,
+          12
+        ],
+        [
+          0,
+          8,
+          10.6,
+          16,
+          15,
+          12.2
+        ]
+      ]
+    },
+    {
+      "id": "jardiniere",
+      "kind": "facing",
+      "name": "Jardinière fleurie",
+      "role": "Bac de fleurs à poser aux fenêtres et au bord des rues",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.0,
+      "sound": "wood",
+      "boxes": [
+        [
+          0,
+          0,
+          3,
+          16,
+          12,
+          13
+        ]
+      ]
+    },
+    {
+      "id": "fontaine_bec",
+      "kind": "facing",
+      "name": "Bec de fontaine",
+      "role": "Fontaine murale : un bec verse l'eau dans un petit bassin (dos contre le mur)",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 2.0,
+      "sound": "stone",
+      "boxes": [
+        [
+          3,
+          6,
+          13,
+          13,
+          16,
+          16
+        ],
+        [
+          2,
+          0,
+          4,
+          14,
+          4,
+          15
+        ]
+      ]
+    },
+    {
+      "id": "borne",
+      "kind": "deco",
+      "name": "Borne de pierre",
+      "role": "Borne qui protège les coins de rue et les quais",
+      "orient": "non",
+      "light": 0,
+      "hardness": 2.0,
+      "sound": "stone",
+      "boxes": [
+        [
+          4,
+          0,
+          4,
+          12,
+          12,
+          12
+        ]
+      ]
+    },
+    {
+      "id": "lanterne_suspendue",
+      "kind": "deco",
+      "name": "Lanterne suspendue",
+      "role": "Lanterne à chaîne, à suspendre sous une poutre ou un auvent (lumière 15)",
+      "orient": "non",
+      "light": 15,
+      "hardness": 1.0,
+      "sound": "lantern",
+      "boxes": [
+        [
+          5,
+          3,
+          5,
+          11,
+          16,
+          11
+        ]
+      ]
+    },
+    {
+      "id": "volet",
+      "kind": "facing",
+      "name": "Volet bois",
+      "role": "Volet à lames posé à plat contre le mur, à côté d'une fenêtre (dos contre le mur, le devant regarde la rue)",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.0,
+      "sound": "wood",
+      "boxes": [
+        [
+          0,
+          0,
+          13.4,
+          16,
+          16,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "volet_vert",
+      "kind": "facing",
+      "name": "Volet vert",
+      "role": "Volet à lames posé à plat contre le mur, à côté d'une fenêtre (dos contre le mur, le devant regarde la rue)",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.0,
+      "sound": "wood",
+      "boxes": [
+        [
+          0,
+          0,
+          13.4,
+          16,
+          16,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "volet_rouge",
+      "kind": "facing",
+      "name": "Volet rouge",
+      "role": "Volet à lames posé à plat contre le mur, à côté d'une fenêtre (dos contre le mur, le devant regarde la rue)",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.0,
+      "sound": "wood",
+      "boxes": [
+        [
+          0,
+          0,
+          13.4,
+          16,
+          16,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "volet_bleu",
+      "kind": "facing",
+      "name": "Volet bleu",
+      "role": "Volet à lames posé à plat contre le mur, à côté d'une fenêtre (dos contre le mur, le devant regarde la rue)",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.0,
+      "sound": "wood",
+      "boxes": [
+        [
+          0,
+          0,
+          13.4,
+          16,
+          16,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "auvent_raye_rouge",
+      "kind": "facing",
+      "name": "Auvent rayé rouge",
+      "role": "Auvent de boutique, pente vers l'extérieur (dos contre le mur)",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 0.8,
+      "sound": "wool",
+      "boxes": [
+        [
+          0,
+          8,
+          0,
+          16,
+          10,
+          3
+        ],
+        [
+          0,
+          10,
+          3,
+          16,
+          13,
+          9
+        ],
+        [
+          0,
+          12,
+          9,
+          16,
+          16,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "auvent_raye_bleu",
+      "kind": "facing",
+      "name": "Auvent rayé bleu",
+      "role": "Auvent de boutique, pente vers l'extérieur (dos contre le mur)",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 0.8,
+      "sound": "wool",
+      "boxes": [
+        [
+          0,
+          8,
+          0,
+          16,
+          10,
+          3
+        ],
+        [
+          0,
+          10,
+          3,
+          16,
+          13,
+          9
+        ],
+        [
+          0,
+          12,
+          9,
+          16,
+          16,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "auvent_raye_vert",
+      "kind": "facing",
+      "name": "Auvent rayé vert",
+      "role": "Auvent de boutique, pente vers l'extérieur (dos contre le mur)",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 0.8,
+      "sound": "wool",
+      "boxes": [
+        [
+          0,
+          8,
+          0,
+          16,
+          10,
+          3
+        ],
+        [
+          0,
+          10,
+          3,
+          16,
+          13,
+          9
+        ],
+        [
+          0,
+          12,
+          9,
+          16,
+          16,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "etal_marche",
+      "kind": "facing",
+      "name": "Étal de marché",
+      "role": "Comptoir de vente garni de fruits",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "wood",
+      "boxes": [
+        [
+          0,
+          0,
+          2,
+          16,
+          9,
+          14
+        ],
+        [
+          1,
+          9,
+          3,
+          15,
+          13,
+          13
+        ]
+      ]
+    },
+    {
+      "id": "caisse_marchandises_pommes",
+      "kind": "deco",
+      "name": "Caisse de pommes",
+      "role": "Caisse de marchandises pour garnir les étals et les quais",
+      "orient": "non",
+      "light": 0,
+      "hardness": 1.0,
+      "sound": "wood",
+      "boxes": [
+        [
+          1,
+          0,
+          1,
+          15,
+          11.5,
+          15
+        ]
+      ]
+    },
+    {
+      "id": "caisse_marchandises_poissons",
+      "kind": "deco",
+      "name": "Caisse de poissons",
+      "role": "Caisse de marchandises pour garnir les étals et les quais",
+      "orient": "non",
+      "light": 0,
+      "hardness": 1.0,
+      "sound": "wood",
+      "boxes": [
+        [
+          1,
+          0,
+          1,
+          15,
+          11.5,
+          15
+        ]
+      ]
+    },
+    {
+      "id": "caisse_marchandises_tissus",
+      "kind": "deco",
+      "name": "Caisse de tissus",
+      "role": "Caisse de marchandises pour garnir les étals et les quais",
+      "orient": "non",
+      "light": 0,
+      "hardness": 1.0,
+      "sound": "wood",
+      "boxes": [
+        [
+          1,
+          0,
+          1,
+          15,
+          11.5,
+          15
+        ]
+      ]
+    },
+    {
+      "id": "caisse_marchandises_legumes",
+      "kind": "deco",
+      "name": "Caisse de légumes",
+      "role": "Caisse de marchandises pour garnir les étals et les quais",
+      "orient": "non",
+      "light": 0,
+      "hardness": 1.0,
+      "sound": "wood",
+      "boxes": [
+        [
+          1,
+          0,
+          1,
+          15,
+          11.5,
+          15
+        ]
+      ]
+    },
+    {
+      "id": "tonneau_couche",
+      "kind": "facing",
+      "name": "Tonneau couché",
+      "role": "Tonneau posé sur le flanc (axe est-ouest quand il regarde le nord)",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "wood",
+      "boxes": [
+        [
+          1,
+          0,
+          2,
+          15,
+          12,
+          14
+        ]
+      ]
+    },
+    {
+      "id": "devanture_apothicaire",
+      "kind": "facing",
+      "name": "Devanture : apothicaire",
+      "role": "Panneau de devanture de la boutique « apothicaire » : une fiole verte géante suspendue par une corde, étiquette à croix rouge. Dos contre le mur, tourne vers la rue ; se pose au-dessus de la porte",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "wood",
+      "boxes": [
+        [
+          2,
+          0,
+          2,
+          14,
+          16,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "devanture_forgeron",
+      "kind": "facing",
+      "name": "Devanture : forgeron",
+      "role": "Panneau de devanture de la boutique « forgeron » : une enclume géante sur une console, avec son marteau et une barre incandescente. Dos contre le mur, tourne vers la rue ; se pose au-dessus de la porte",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "wood",
+      "boxes": [
+        [
+          0,
+          0,
+          1,
+          16,
+          16,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "devanture_armurier",
+      "kind": "facing",
+      "name": "Devanture : armurier",
+      "role": "Panneau de devanture de la boutique « armurier » : un grand bouclier rouge et or devant deux épées croisées, suspendu à une traverse. Dos contre le mur, tourne vers la rue ; se pose au-dessus de la porte",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "wood",
+      "boxes": [
+        [
+          2,
+          0,
+          2,
+          14,
+          16,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "devanture_joaillier",
+      "kind": "facing",
+      "name": "Devanture : joaillier",
+      "role": "Panneau de devanture de la boutique « joaillier » : une bague d'or géante sertie d'un saphir taillé. Dos contre le mur, tourne vers la rue ; se pose au-dessus de la porte",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "wood",
+      "boxes": [
+        [
+          2,
+          0,
+          2,
+          14,
+          16,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "devanture_enchanteur",
+      "kind": "facing",
+      "name": "Devanture : enchanteur",
+      "role": "Panneau de devanture de la boutique « enchanteur » : un grimoire ouvert géant surmonté d'une étoile d'or, suspendu à une traverse. Dos contre le mur, tourne vers la rue ; se pose au-dessus de la porte",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "wood",
+      "boxes": [
+        [
+          2,
+          0,
+          2,
+          14,
+          16,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "devanture_mage",
+      "kind": "facing",
+      "name": "Devanture : mage",
+      "role": "Panneau de devanture de la boutique « mage » : un chapeau de mage géant, pointu et étoilé, posé sur une console. Dos contre le mur, tourne vers la rue ; se pose au-dessus de la porte",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "wood",
+      "boxes": [
+        [
+          0,
+          0,
+          1,
+          16,
+          16,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "devanture_ecuries",
+      "kind": "facing",
+      "name": "Devanture : écuries",
+      "role": "Panneau de devanture de la boutique « écuries » : une tête de cheval sculptée, bridée, sur une console. Dos contre le mur, tourne vers la rue ; se pose au-dessus de la porte",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "wood",
+      "boxes": [
+        [
+          0,
+          0,
+          1,
+          16,
+          16,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "devanture_taverne",
+      "kind": "facing",
+      "name": "Devanture : taverne",
+      "role": "Panneau de devanture de la boutique « taverne » : une chope de bière géante à la mousse débordante, sur une console. Dos contre le mur, tourne vers la rue ; se pose au-dessus de la porte",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "wood",
+      "boxes": [
+        [
+          0,
+          0,
+          1,
+          16,
+          16,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "devanture_bazar",
+      "kind": "facing",
+      "name": "Devanture : bazar",
+      "role": "Panneau de devanture de la boutique « bazar » : un sac de toile bourré de pièces d'or, suspendu par sa corde. Dos contre le mur, tourne vers la rue ; se pose au-dessus de la porte",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "wood",
+      "boxes": [
+        [
+          2,
+          0,
+          2,
+          14,
+          16,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "devanture_banque",
+      "kind": "facing",
+      "name": "Devanture : banque",
+      "role": "Panneau de devanture de la boutique « banque » : une pièce de Couronne géante, couronne d'or au sommet, suspendue à sa chaîne. Dos contre le mur, tourne vers la rue ; se pose au-dessus de la porte",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "wood",
+      "boxes": [
+        [
+          2,
+          0,
+          2,
+          14,
+          16,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "devanture_hotel_des_ventes",
+      "kind": "facing",
+      "name": "Devanture : Hôtel des Ventes",
+      "role": "Panneau de devanture de la boutique « Hôtel des Ventes » : un marteau de commissaire-priseur géant sur son billot, sur une console. Dos contre le mur, tourne vers la rue ; se pose au-dessus de la porte",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "wood",
+      "boxes": [
+        [
+          0,
+          0,
+          1,
+          16,
+          16,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "devanture_casino",
+      "kind": "facing",
+      "name": "Devanture : casino",
+      "role": "Panneau de devanture de la boutique « casino » : deux dés géants, des cartes et des jetons, sur une console. Dos contre le mur, tourne vers la rue ; se pose au-dessus de la porte",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "wood",
+      "boxes": [
+        [
+          0,
+          0,
+          1,
+          16,
+          16,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "devanture_stand_de_tir",
+      "kind": "facing",
+      "name": "Devanture : stand de tir",
+      "role": "Panneau de devanture de la boutique « stand de tir » : une cible géante criblée de flèches, suspendue à une traverse. Dos contre le mur, tourne vers la rue ; se pose au-dessus de la porte",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "wood",
+      "boxes": [
+        [
+          2,
+          0,
+          2,
+          14,
+          16,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "enseigne_enclume",
+      "kind": "facing",
+      "name": "Enseigne : forgeron",
+      "role": "Enseigne suspendue du métier « forgeron » (dos contre le mur, tourne vers l'extérieur)",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.0,
+      "sound": "wood",
+      "boxes": [
+        [
+          7,
+          0,
+          3,
+          9,
+          15.8,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "enseigne_fiole",
+      "kind": "facing",
+      "name": "Enseigne : apothicaire",
+      "role": "Enseigne suspendue du métier « apothicaire » (dos contre le mur, tourne vers l'extérieur)",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.0,
+      "sound": "wood",
+      "boxes": [
+        [
+          7,
+          0,
+          3,
+          9,
+          15.8,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "enseigne_gemme",
+      "kind": "facing",
+      "name": "Enseigne : joaillier",
+      "role": "Enseigne suspendue du métier « joaillier » (dos contre le mur, tourne vers l'extérieur)",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.0,
+      "sound": "wood",
+      "boxes": [
+        [
+          7,
+          0,
+          3,
+          9,
+          15.8,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "enseigne_livre",
+      "kind": "facing",
+      "name": "Enseigne : libraire",
+      "role": "Enseigne suspendue du métier « libraire » (dos contre le mur, tourne vers l'extérieur)",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.0,
+      "sound": "wood",
+      "boxes": [
+        [
+          7,
+          0,
+          3,
+          9,
+          15.8,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "enseigne_chope",
+      "kind": "facing",
+      "name": "Enseigne : taverne",
+      "role": "Enseigne suspendue du métier « taverne » (dos contre le mur, tourne vers l'extérieur)",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.0,
+      "sound": "wood",
+      "boxes": [
+        [
+          7,
+          0,
+          3,
+          9,
+          15.8,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "enseigne_epee",
+      "kind": "facing",
+      "name": "Enseigne : armurier",
+      "role": "Enseigne suspendue du métier « armurier » (dos contre le mur, tourne vers l'extérieur)",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.0,
+      "sound": "wood",
+      "boxes": [
+        [
+          7,
+          0,
+          3,
+          9,
+          15.8,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "enseigne_etoile",
+      "kind": "facing",
+      "name": "Enseigne : magie",
+      "role": "Enseigne suspendue du métier « magie » (dos contre le mur, tourne vers l'extérieur)",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.0,
+      "sound": "wood",
+      "boxes": [
+        [
+          7,
+          0,
+          3,
+          9,
+          15.8,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "enseigne_sac",
+      "kind": "facing",
+      "name": "Enseigne : marchand",
+      "role": "Enseigne suspendue du métier « marchand » (dos contre le mur, tourne vers l'extérieur)",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.0,
+      "sound": "wood",
+      "boxes": [
+        [
+          7,
+          0,
+          3,
+          9,
+          15.8,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "enseigne_fer_a_cheval",
+      "kind": "facing",
+      "name": "Enseigne : maréchal-ferrant",
+      "role": "Enseigne suspendue du métier « maréchal-ferrant » (dos contre le mur, tourne vers l'extérieur)",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.0,
+      "sound": "wood",
+      "boxes": [
+        [
+          7,
+          0,
+          3,
+          9,
+          15.8,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "enseigne_de",
+      "kind": "facing",
+      "name": "Enseigne : jeux",
+      "role": "Enseigne suspendue du métier « jeux » (dos contre le mur, tourne vers l'extérieur)",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.0,
+      "sound": "wood",
+      "boxes": [
+        [
+          7,
+          0,
+          3,
+          9,
+          15.8,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "enseigne_cloche",
+      "kind": "facing",
+      "name": "Enseigne : veilleur",
+      "role": "Enseigne suspendue du métier « veilleur » (dos contre le mur, tourne vers l'extérieur)",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.0,
+      "sound": "wood",
+      "boxes": [
+        [
+          7,
+          0,
+          3,
+          9,
+          15.8,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "enseigne_cible",
+      "kind": "facing",
+      "name": "Enseigne : archerie",
+      "role": "Enseigne suspendue du métier « archerie » (dos contre le mur, tourne vers l'extérieur)",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.0,
+      "sound": "wood",
+      "boxes": [
+        [
+          7,
+          0,
+          3,
+          9,
+          15.8,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "enseigne_piece",
+      "kind": "facing",
+      "name": "Enseigne : banque",
+      "role": "Enseigne suspendue du métier « banque » (dos contre le mur, tourne vers l'extérieur)",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.0,
+      "sound": "wood",
+      "boxes": [
+        [
+          7,
+          0,
+          3,
+          9,
+          15.8,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "merlon_cite",
+      "kind": "facing",
+      "name": "Merlon de la cité",
+      "role": "Créneau de rempart avec meurtrière, à alterner avec du vide ; la meurtrière regarde la direction du bloc",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 2.5,
+      "sound": "stone",
+      "boxes": [
+        [
+          0,
+          0,
+          0,
+          16,
+          8,
+          16
+        ],
+        [
+          0,
+          8,
+          2,
+          16,
+          16,
+          14
+        ]
+      ]
+    },
+    {
+      "id": "banniere_imperiale",
+      "kind": "facing",
+      "name": "Bannière impériale",
+      "role": "Bannière murale à la couronne impériale (dos contre le mur)",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 0.8,
+      "sound": "wool",
+      "boxes": [
+        [
+          0,
+          0,
+          14,
+          16,
+          16,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "girouette",
+      "kind": "deco",
+      "name": "Girouette",
+      "role": "Girouette dorée pour couronner un toit ou une tour",
+      "orient": "non",
+      "light": 0,
+      "hardness": 1.0,
+      "sound": "metal",
+      "boxes": [
+        [
+          6,
+          0,
+          6,
+          10,
+          16,
+          10
+        ]
+      ]
+    },
+    {
+      "id": "cible_tir",
+      "kind": "facing",
+      "name": "Cible de tir",
+      "role": "Cible d'archerie sur chevalet (la cible regarde la direction du bloc)",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.0,
+      "sound": "wood",
+      "boxes": [
+        [
+          1.5,
+          0,
+          4,
+          14.5,
+          16,
+          13
+        ]
+      ]
+    },
+    {
+      "id": "mannequin_armure",
+      "kind": "facing",
+      "name": "Mannequin d'armure",
+      "role": "Armure de parade sur socle, pour les armureries et le palais",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "metal",
+      "boxes": [
+        [
+          1.5,
+          0,
+          3,
+          14.5,
+          16,
+          13
+        ]
+      ]
+    },
+    {
+      "id": "pot_geant",
+      "kind": "facing",
+      "name": "Pot géant d'apothicaire",
+      "role": "Enseigne décorative : énorme pot d'apothicaire à étiquette (l'étiquette regarde la direction du bloc)",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "glass",
+      "boxes": [
+        [
+          2.5,
+          0,
+          2.5,
+          13.5,
+          16,
+          13.5
+        ]
+      ]
+    },
+    {
+      "id": "gemme_geante",
+      "kind": "deco",
+      "name": "Gemme géante",
+      "role": "Gemme géante sur piédestal, scintillante (lumière 10)",
+      "orient": "non",
+      "light": 10,
+      "hardness": 1.5,
+      "sound": "glass",
+      "boxes": [
+        [
+          3,
+          0,
+          3,
+          13,
+          15.5,
+          13
+        ]
+      ]
+    },
+    {
+      "id": "livre_flottant",
+      "kind": "deco",
+      "name": "Livre flottant",
+      "role": "Grimoire ouvert qui lévite, aux pages lumineuses (lumière 8)",
+      "orient": "non",
+      "light": 8,
+      "hardness": 1.0,
+      "sound": "wood",
+      "boxes": [
+        [
+          2,
+          2.5,
+          3.5,
+          14,
+          9.5,
+          12.5
+        ]
+      ]
+    },
+    {
+      "id": "machine_a_sous",
+      "kind": "facing",
+      "name": "Machine à sous",
+      "role": "Machine à sous du casino, rouleaux et levier (le devant regarde la direction du bloc)",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 2.0,
+      "sound": "metal",
+      "boxes": [
+        [
+          1.5,
+          0,
+          1,
+          16,
+          16,
+          13.5
+        ]
+      ]
+    },
+    {
+      "id": "table_jeu",
+      "kind": "deco",
+      "name": "Table de jeu",
+      "role": "Table de jeu du casino : tapis vert, bords de bois sombre",
+      "orient": "non",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "wood",
+      "boxes": [
+        [
+          0,
+          0,
+          0,
+          16,
+          15,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "roue_roulette",
+      "kind": "facing",
+      "name": "Roue de roulette",
+      "role": "Roue de roulette sur sa table, rouge et noire",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "wood",
+      "boxes": [
+        [
+          0,
+          0,
+          0,
+          16,
+          16,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "lustre_dore",
+      "kind": "deco",
+      "name": "Lustre doré",
+      "role": "Lustre de cristal et d'or, à suspendre au plafond (lumière 15)",
+      "orient": "non",
+      "light": 15,
+      "hardness": 1.0,
+      "sound": "lantern",
+      "boxes": [
+        [
+          2,
+          4.5,
+          2,
+          14,
+          16,
+          14
+        ]
+      ]
+    },
+    {
+      "id": "pas_de_tir",
+      "kind": "facing",
+      "name": "Pas de tir",
+      "role": "Planche de tir du stand d'archerie : la ligne dorée regarde les cibles (le devant regarde la direction du bloc)",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "wood",
+      "boxes": [
+        [
+          0,
+          0,
+          0,
+          16,
+          2,
+          16
+        ],
+        [
+          1,
+          2,
+          12,
+          15,
+          11,
+          13.6
+        ]
+      ]
+    },
+    {
+      "id": "tableau_scores",
+      "kind": "facing",
+      "name": "Tableau des scores",
+      "role": "Tableau de parchemin des meilleurs tireurs (dos contre le mur, le devant regarde la direction du bloc)",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "wood",
+      "boxes": [
+        [
+          0,
+          0,
+          13,
+          16,
+          16,
+          16
+        ]
+      ]
+    }
+  ]
+}

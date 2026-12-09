@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "interregne:block/enseigne_gemme"
+    },
+    "facing=east": {
+      "model": "interregne:block/enseigne_gemme",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "interregne:block/enseigne_gemme",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "interregne:block/enseigne_gemme",
+      "y": 270
+    }
+  }
+}

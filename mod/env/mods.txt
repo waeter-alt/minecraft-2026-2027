@@ -19,6 +19,8 @@ both forgified-fabric-api
 both gachaaddiction
 server gazebos
 both jewelry
+both kirris-casino
+gametest kirris-casino
 both more-rpg-library
 both owo-lib
 both paladins-and-priests
@@ -40,6 +42,10 @@ client fancymenu
 client konkrete
 client melody
 client particular-reforged
+both sophisticated-core
+both sophisticated-backpacks
+client sodium
+client iris
 
 # Les tests d'arène sauvegardent et rendent les emplacements Accessories (ArenaSessionTests) : Accessories et sa bibliothèque owo
 gametest accessories

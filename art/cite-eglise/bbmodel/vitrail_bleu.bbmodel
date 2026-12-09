@@ -1,0 +1,134 @@
+{
+  "meta": {
+    "format_version": "4.10",
+    "model_format": "java_block",
+    "box_uv": false
+  },
+  "name": "vitrail_bleu",
+  "parent": "block/block",
+  "ambientocclusion": true,
+  "front_gui_light": false,
+  "visible_box": [
+    1,
+    1,
+    0
+  ],
+  "variable_placeholders": "",
+  "variable_placeholder_buttons": [],
+  "timeline_setups": [],
+  "unhandled_marker_colors": [],
+  "resolution": {
+    "width": 16,
+    "height": 16
+  },
+  "elements": [
+    {
+      "name": "cube_0",
+      "box_uv": false,
+      "rescale": false,
+      "locked": false,
+      "light_emission": 0,
+      "render_order": "default",
+      "allow_mirror_modeling": true,
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "to": [
+        16,
+        16,
+        16
+      ],
+      "autouv": 0,
+      "color": 0,
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 0
+        }
+      },
+      "type": "cube",
+      "uuid": "75aba258-dd40-5e09-bf89-961677e4a639"
+    }
+  ],
+  "outliner": [
+    "75aba258-dd40-5e09-bf89-961677e4a639"
+  ],
+  "textures": [
+    {
+      "path": "",
+      "name": "eglise_vitrail_bleu.png",
+      "folder": "block",
+      "namespace": "interregne",
+      "id": "0",
+      "particle": false,
+      "render_mode": "default",
+      "render_sides": "auto",
+      "frame_time": 1,
+      "frame_order_type": "loop",
+      "frame_order": "",
+      "frame_interpolate": false,
+      "visible": true,
+      "internal": true,
+      "saved": false,
+      "uuid": "d3c45029-e9ac-58f9-a54e-731b86488db6",
+      "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAA3klEQVR4nGPU0TP5z0ABYIEx/ij1PMKQvFcipxCx4dGDFQFyuOSZQIyaRacfgTjYNIPYIBqbPIhmAhFLtj1FUYSsOcZLGqwBlzwTzESQQpgimCTMcBjAJs+ErBDmVxCN7FyYK7DJM8EYIEFQWMACFFkRsuHo8oywaCQUCyDDGxoOYo+FP0iaGxrs4QpgNoFodM0oXmBBiiJkhTAXwOSRDUcxQAEtnkEKsaUDdMNRAlEByZCWOFOUqEI1BNVwJmyKQDQs6tDl0Q1HMQA5npETEDZ5DAOwxTOyKwimA3IBAMH50GSEtOSKAAAAAElFTkSuQmCC"
+    }
+  ]
+}

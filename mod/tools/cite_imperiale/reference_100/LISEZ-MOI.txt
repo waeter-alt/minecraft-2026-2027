@@ -1,0 +1,1 @@
+Plan 100 % de la cité impériale, copie à l'octet des fichiers de mod/src/main/resources/interregne/cite_imperiale/ au commit 4b118d3e (branche feature/cite-imperiale, 2026-12-03) : seule entrée de reduire_plan.py, ne jamais modifier.

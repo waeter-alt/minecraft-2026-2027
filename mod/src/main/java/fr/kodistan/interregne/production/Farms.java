@@ -1,9 +1,12 @@
 package fr.kodistan.interregne.production;
 
+import com.minecolonies.api.blocks.ModBlocks;
 import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.IColonyManager;
 import com.minecolonies.api.colony.buildingextensions.IBuildingExtension;
 import com.minecolonies.api.colony.buildings.IBuilding;
+import com.minecolonies.core.blocks.MinecoloniesCropBlock;
+import com.minecolonies.core.blocks.MinecoloniesFarmland;
 import com.minecolonies.core.colony.buildingextensions.FarmField;
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
@@ -27,6 +30,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.FarmBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -38,6 +42,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Supplier;
 
 /**
  * A farm is one crop, picked in a window right before it is built: the farmer hut alone yields it from the start, so a
@@ -50,24 +55,46 @@ public final class Farms
 {
     public enum Crop
     {
-        BLE("ble", "Blé", Items.WHEAT_SEEDS, Blocks.WHEAT, Items.WHEAT),
-        CAROTTE("carotte", "Carotte", Items.CARROT, Blocks.CARROTS, Items.CARROT),
-        PATATE("patate", "Pomme de terre", Items.POTATO, Blocks.POTATOES, Items.POTATO),
-        BETTERAVE("betterave", "Betterave", Items.BEETROOT_SEEDS, Blocks.BEETROOTS, Items.BEETROOT);
+        BLE("ble", "Blé", () -> Items.WHEAT_SEEDS, () -> Blocks.WHEAT, () -> Items.WHEAT),
+        CAROTTE("carotte", "Carotte", () -> Items.CARROT, () -> Blocks.CARROTS, () -> Items.CARROT),
+        PATATE("patate", "Pomme de terre", () -> Items.POTATO, () -> Blocks.POTATOES, () -> Items.POTATO),
+        BETTERAVE("betterave", "Betterave", () -> Items.BEETROOT_SEEDS, () -> Blocks.BEETROOTS, () -> Items.BEETROOT),
+        // MineColonies' own crops: the item is both what is sown and what is harvested
+        TOMATE("tomate", "Tomate", () -> ModBlocks.blockTomato),
+        OIGNON("oignon", "Oignon", () -> ModBlocks.blockOnion),
+        AIL("ail", "Ail", () -> ModBlocks.blockGarlic),
+        POIVRON("poivron", "Poivron", () -> ModBlocks.blockBellPepper),
+        CHOU("chou", "Chou", () -> ModBlocks.blockCabbage),
+        AUBERGINE("aubergine", "Aubergine", () -> ModBlocks.blockEggplant),
+        MAIS("mais", "Maïs", () -> ModBlocks.blockCorn),
+        RIZ("riz", "Riz", () -> ModBlocks.blockRice),
+        BLE_DUR("ble_dur", "Blé dur", () -> ModBlocks.blockDurum),
+        POIS_CHICHE("pois_chiche", "Pois chiche", () -> ModBlocks.blockChickpea),
+        PETITS_POIS("petits_pois", "Petits pois", () -> ModBlocks.blockPeas),
+        SOJA("soja", "Soja", () -> ModBlocks.blockSoyBean),
+        COURGE("courge", "Courge butternut", () -> ModBlocks.blockButternutSquash),
+        MENTHE("menthe", "Menthe", () -> ModBlocks.blockMint),
+        PIMENT_NETHER("piment_nether", "Piment du Nether", () -> ModBlocks.blockNetherPepper);
 
-        private final String id;
-        private final String label;
-        private final Item   seed;
-        private final Block  plant;
-        private final Item   produce;
+        private final String          id;
+        private final String          label;
+        // Suppliers: MineColonies fills its block fields at registration, after this enum may be loaded
+        private final Supplier<Item>  seed;
+        private final Supplier<Block> plant;
+        private final Supplier<Item>  produce;
 
-        Crop(final String id, final String label, final Item seed, final Block plant, final Item produce)
+        Crop(final String id, final String label, final Supplier<Item> seed, final Supplier<Block> plant, final Supplier<Item> produce)
         {
             this.id = id;
             this.label = label;
             this.seed = seed;
             this.plant = plant;
             this.produce = produce;
+        }
+
+        Crop(final String id, final String label, final Supplier<? extends Block> plant)
+        {
+            this(id, label, () -> plant.get().asItem(), plant::get, () -> plant.get().asItem());
         }
 
         public String id()
@@ -82,12 +109,44 @@ public final class Farms
 
         public ItemStack seedStack()
         {
-            return new ItemStack(seed);
+            return new ItemStack(seed.get());
         }
 
         public ItemStack produceStack()
         {
-            return new ItemStack(produce);
+            return new ItemStack(produce.get());
+        }
+
+        /**
+         * The plant fully grown, or null if this crop has no growing block we know.
+         */
+        @Nullable
+        private BlockState ripe()
+        {
+            final Block block = plant.get();
+            if (block instanceof CropBlock crop)
+            {
+                return crop.getStateForAge(crop.getMaxAge());
+            }
+            if (block instanceof MinecoloniesCropBlock)
+            {
+                final int max = MinecoloniesCropBlock.AGE.getPossibleValues().stream().mapToInt(Integer::intValue).max().orElse(0);
+                return block.defaultBlockState().setValue(MinecoloniesCropBlock.AGE, max);
+            }
+            return null;
+        }
+
+        /**
+         * The wet farmland this crop stands on: MineColonies' crops only survive on MineColonies' own farmland.
+         */
+        private BlockState farmland()
+        {
+            if (plant.get() instanceof MinecoloniesCropBlock crop)
+            {
+                final BlockState land = crop.getPreferredFarmland().defaultBlockState();
+                return land.hasProperty(MinecoloniesFarmland.MOISTURE) ? land.setValue(MinecoloniesFarmland.MOISTURE, FarmBlock.MAX_MOISTURE) : land;
+            }
+            return Blocks.FARMLAND.defaultBlockState().setValue(FarmBlock.MOISTURE, FarmBlock.MAX_MOISTURE);
         }
 
         @Nullable
@@ -108,7 +167,7 @@ public final class Farms
         {
             for (final Crop crop : values())
             {
-                if (seed.is(crop.seed))
+                if (seed.is(crop.seed.get()))
                 {
                     return crop;
                 }
@@ -136,7 +195,7 @@ public final class Farms
             final long farms = farmsOf(colony).stream().filter(other -> Huts.staffed(other) && cropOf(server, other) == crop).count();
             amount += (int) Math.ceil(fields * Config.FIELD_BONUS.get() / (double) Math.max(1, farms));
         }
-        Huts.give(farm, new ItemStack(crop.produce, amount));
+        Huts.give(farm, new ItemStack(crop.produce.get(), amount));
         if (crop == Crop.BLE)
         {
             Huts.give(farm, new ItemStack(Items.WHEAT_SEEDS, Math.max(1, amount / 2)));
@@ -170,7 +229,8 @@ public final class Farms
     public static void plantField(final ServerLevel level, final FarmField field)
     {
         final Crop crop = Crop.bySeed(field.getSeed());
-        if (crop == null || !(crop.plant instanceof CropBlock plant))
+        final BlockState ripe = crop == null ? null : crop.ripe();
+        if (ripe == null)
         {
             return;
         }
@@ -180,17 +240,19 @@ public final class Farms
             for (int z = center.getZ() - field.getRadius(Direction.NORTH); z <= center.getZ() + field.getRadius(Direction.SOUTH); z++)
             {
                 final BlockPos ground = new BlockPos(x, center.getY() - 1, z);
-                if ((x == center.getX() && z == center.getZ()) || !level.getBlockState(ground).is(BlockTags.DIRT) && !level.getBlockState(ground).is(Blocks.FARMLAND))
+                if ((x == center.getX() && z == center.getZ()) || !isSoil(level.getBlockState(ground)))
                 {
                     continue;
                 }
                 final BlockPos above = ground.above();
-                if (!level.getBlockState(above).isAir() && !(level.getBlockState(above).getBlock() instanceof CropBlock))
+                if (!level.getBlockState(above).isAir() && !isCrop(level.getBlockState(above)))
                 {
                     continue;
                 }
-                level.setBlockAndUpdate(ground, Blocks.FARMLAND.defaultBlockState().setValue(FarmBlock.MOISTURE, FarmBlock.MAX_MOISTURE));
-                level.setBlockAndUpdate(above, plant.getStateForAge(plant.getMaxAge()));
+                // Clear the old plant first: the new farmland may not hold it
+                level.setBlock(above, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                level.setBlockAndUpdate(ground, crop.farmland());
+                level.setBlockAndUpdate(above, ripe);
             }
         }
         level.sendParticles(ParticleTypes.HAPPY_VILLAGER, center.getX() + 0.5, center.getY() + 0.5, center.getZ() + 0.5, 30, 2.0, 0.5, 2.0, 0.0);
@@ -206,7 +268,7 @@ public final class Farms
         {
             return;
         }
-        if ((event.getState().getBlock() instanceof CropBlock || event.getState().is(Blocks.FARMLAND)) && inSownField(event.getLevel(), event.getPos()))
+        if ((isCrop(event.getState()) || isFarmland(event.getState())) && inSownField(event.getLevel(), event.getPos()))
         {
             event.setCanceled(true);
         }
@@ -250,6 +312,21 @@ public final class Farms
         return crops;
     }
 
+    private static boolean isCrop(final BlockState state)
+    {
+        return state.getBlock() instanceof CropBlock || state.getBlock() instanceof MinecoloniesCropBlock;
+    }
+
+    private static boolean isFarmland(final BlockState state)
+    {
+        return state.is(Blocks.FARMLAND) || state.getBlock() instanceof MinecoloniesFarmland;
+    }
+
+    private static boolean isSoil(final BlockState state)
+    {
+        return state.is(BlockTags.DIRT) || isFarmland(state);
+    }
+
     private static List<IBuilding> farmsOf(final IColony colony)
     {
         return colony.getBuildingManager().getBuildings().values().stream().filter(building -> Huts.FARMER.equals(Huts.id(building))).toList();
@@ -257,7 +334,7 @@ public final class Farms
 
     private static List<IBuildingExtension> fieldsOf(final IColony colony, final Crop crop)
     {
-        return colony.getBuildingManager().getBuildingExtensions(extension -> extension instanceof FarmField field && field.getSeed().is(crop.seed));
+        return colony.getBuildingManager().getBuildingExtensions(extension -> extension instanceof FarmField field && field.getSeed().is(crop.seed.get()));
     }
 
     private static boolean inSownField(final LevelAccessor accessor, final BlockPos pos)
