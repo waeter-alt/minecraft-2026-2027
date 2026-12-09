@@ -610,6 +610,21 @@ Le boss final, choisi par Luca le 5/12 (allure A « trois pennes ») : dossier `
   durée et la difficulté du combat.
 - **Plus tard** : l'étape 2 (il enlève un joueur au-dessus du vide) et l'étape 3 (la tempête), planifiées après l'essai de Luca.
 
+## Parvis éclairé, Séraphin école du plongeon, trombe du Roc (donjon 4.25.0, 9/12)
+
+Luca a fini la Tour le 8/12 avec le Roc 4.24.0 (« combat impeccable »). Fiche `souffles_v425_conception.md`, plan `souffles_v425_plan.md`.
+
+- **Le Parvis** : la Couronne lui cachait le ciel. Une lumière invisible (`minecraft:light` 15) dans chaque case où l'on marche, le point
+  d'arrivée excepté (de l'air pur, éclairé à 14 par ses voisines).
+- **Le Séraphin de la Tour** : pas de rayon en phase 1, un seul en phase 2, tous les coups comptent en entier, 120 PV, 5 s au sol quand
+  son plongeon rate (clé `seraphinSonneDuree`, qui remplace `seraphinSonne`). Hors de la Tour, rien ne change.
+- **La trombe du Roc** : voir `souffles_roc_conception.md`, section « La trombe ». *Écart* : la Tour coupe les chutes
+  (`gamerule fallDamage false`), donc la trombe inflige elle-même les dégâts de sa chute (type `donjon:trombe`, classe `RocTrombe`).
+- **Jar** : `atelier/exports/donjon-4.25.0.jar`, et la ligne de `mod/env/mods.txt` de la branche passe à 4.25.0.
+- **Vérifié** : JUnit ; les 39 GameTests (dont la trombe : 27 blocs, 23 de dégâts en retombant, 0 pour un témoin sans trombe) ; la
+  suite Python.
+- **Pas vu en jeu** : la lecture du cercle, le geste d'ouvrir la paravoile dans la montée, la nouvelle difficulté du Séraphin.
+
 ## Pour l'agent qui construit
 
 `atelier/scripts/donjon_souffles.py` et `souffles_*.py`, `verif_souffles.py`, tests `atelier/tests/test_souffles.py`, sources

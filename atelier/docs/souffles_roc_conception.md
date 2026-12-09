@@ -118,7 +118,7 @@ Ses règles de boss, tirées de ses retours sur le Séraphin (4–5/12), valent 
 - **Il ne disparaît jamais** (persistant). **Sans gravité dès le constructeur**, et relu au chargement : piège déjà vu, un `/summon`
   sans `NoGravity` faisait tomber le Séraphin.
 - **Reçu à l'invocation :**
-  - `Arene:[cx, cz, rayon, plafond]`, sa laisse : le centre de la Couronne, un rayon de 22,4 + 12 pour l'enlèvement, un plafond au sol
+  - `Arene:[cx, cz, rayon, plafond]`, sa laisse : le centre de la Couronne, un rayon de 22,4 (+ 12 prévus pour l'enlèvement, abandonné le 8/12), un plafond au sol
     + 34 pour l'œil de la tempête ;
   - les quatre mâts : la position des ancrages ;
   - le bassin : son centre et la hauteur de l'eau.
@@ -141,7 +141,6 @@ toutes les 3 à 4 s.*
   - **Annonce :** son ombre au sol grandit sous la cible pendant environ 1,5 s. Elle suit la cible, puis se fige 0,5 s avant l'impact,
     pour qu'on puisse l'esquiver.
   - **Touché, à l'étape 1 :** dégâts et recul.
-  - **Touché, à l'étape 2 :** il t'enlève (voir plus bas).
   - **Raté :** il remonte, sans se poser au sol. C'est la différence avec le Séraphin.
 - **La rafale.**
   - **Annonce :** ailes levées pendant 1 s.
@@ -167,8 +166,8 @@ toutes les 3 à 4 s.*
   - d'où que vienne le joueur, le grappin le dépose dessus ;
   - le Roc se perche sur la moitié de la hune opposée à celle où le joueur arrive ;
   - son corps doit être à portée d'épée (3 blocs au plus) du joueur sur la hune ; une GameTest le vérifie pour chacun des quatre mâts.
-- **S'il reçoit 3 coups**, il s'envole plus tôt et projette celui qui l'a frappé. On retombe de 13 blocs : la paravoile amortit la
-  chute, sinon on prend les dégâts de chute. *(Choix de Claude.)*
+- **S'il reçoit 3 coups**, il s'envole plus tôt et projette celui qui l'a frappé. On retombe de 13 blocs, sans dégâts : la Tour coupe les
+  chutes (seule la trombe compte la sienne, depuis la 4.25.0). *(Choix de Claude.)*
 - **Si personne ne vient**, il repart au bout des 8 s avec une rafale.
 
 **Arc et magie :** il les prend à plein tout le temps en phase 1. Il est souvent à portée de toute façon.
@@ -176,30 +175,22 @@ toutes les 3 à 4 s.*
 **Dégâts de départ** *(choix de Claude, avant armure, sur 20 PV de joueur ; réglables)* : piqué 12, rafale 4 plus la poussée, plume 6,
 éclair (phase 2) 10.
 
-## L'enlèvement (étape 2)
+## La trombe (étape 2, remplace l'enlèvement)
 
-Quand un piqué touche sa cible en phase 1 :
+Décidé par Luca le 8/12, détaillé dans `souffles_v425_conception.md` (donjon 4.25.0). L'enlèvement prévu ici est abandonné.
 
-1. **Il l'emporte dans ses serres.** Le joueur devient son passager, placé sous les serres : `positionRider`.
-2. **On ne descend pas avec Maj** (`EntityMountEvent` annulé tant que le Roc ne lâche pas). Un joueur passager n'est pas jugé « en vol » par
-   le serveur, ce qui évite l'éjection d'`allow-flight=false` après 4 s en l'air (piège déjà rencontré avec les courants).
-3. Il monte et sort au-dessus du vide, au plus 10 blocs au-delà du garde-corps, pendant environ 3 s.
-4. **Il lâche le joueur** à un point choisi pour que :
-   - un ancrage de mât soit à 25 blocs au plus (le grappin porte à 30) ;
-   - le joueur soit au moins 8 blocs au-dessus du sol de la Couronne.
-5. **Pour revenir :** le grappin sur un mât, ou la paravoile jusqu'à la Couronne.
-6. **Raté :** le rattrapage de la Tour existe déjà (pieds plus de 10 blocs sous le sol de la Couronne, renvoi à l'entrée de la Couronne
-   avec Résistance). Pendant le combat, il retire en plus **4 cœurs** *(choix de Claude)*. Pas de chute dans le vide sans retour.
-7. **Frapper le Roc pendant l'emport** le fait lâcher plus tôt. Les dégâts comptent. *(Choix de Claude.)*
-8. **À plusieurs :** il n'enlève que sa cible. Pendant l'emport il n'attaque personne d'autre ; les autres peuvent tirer.
-
-**Repli nommé**, si l'essai technique montre que le passager ne tient pas :
-
-- causes possibles : la caméra de Shoulder Surfing, la vue qui tremble, Maj qui fait descendre malgré tout ;
-- dans ce cas, le piqué réussi devient **« il t'agrippe et te jette »** : une forte poussée par-dessus le garde-corps, vers le vide ;
-- tout le reste ne change pas : le point de chute, le grappin, la paravoile, le rattrapage.
-
-On le décide dès le premier essai de l'étape 2, sans rouvrir ce dossier.
+- **Une quatrième attaque** de la chasse. Les poids du tirage : piqué 35 %, rafale 25 %, plumes 20 %, trombe 20 %. Jamais deux rafales ni
+  deux trombes de suite.
+- **L'annonce, 1,5 s :**
+  - un cercle de vent de 3,5 blocs de rayon se dessine sous sa cible ;
+  - il la suit 0,5 s, puis se fige ;
+  - le Roc se tient en l'air, ailes levées, avec un son de charge de Brise.
+- **La projection :** qui est resté dans le cercle part tout droit vers le haut, à environ 27 blocs. La trombe elle-même ne blesse pas.
+- **La chute :**
+  - la Tour coupe les chutes ; la trombe compte donc la sienne : environ 24 dégâts sans paravoile, qui ignorent l'armure comme une chute ;
+  - paravoile ouverte, rien.
+- **En l'air**, le Roc ne vise plus le joueur projeté.
+- **La première fois**, un sous-titre « Ouvre ta paravoile ! (Espace) » s'affiche.
 
 ## La phase 2 : la tempête (de 200 à 0 PV)
 
@@ -251,7 +242,7 @@ lancer les roues. Le piqué reste le chemin à mériter, avec sa part fixe et le
   - aucune règle de présence ne remet le Roc à zéro ;
   - un joueur mort réapparaît à l'entrée de la Couronne et le combat continue ;
   - l'entrée reste ouverte, comme dans l'Aire : on peut redescendre l'escalier ;
-  - **la zone de l'enlèvement compte comme dans la Couronne** pour tout ce qui teste la présence (rayon + 12, hauteur + 34).
+  - **la zone de l'enlèvement comptait comme dans la Couronne** (rayon + 12, hauteur + 34) : sans objet depuis la trombe (8/12).
 - **La victoire.** Le tag `donjon:roc_mort` lance `souffles_roc_mort`. Pendant le combat seulement, il fait :
   - `#couronne 2` ;
   - le cri et la chute ;
@@ -274,7 +265,7 @@ lancer les roues. Le piqué reste le chemin à mériter, avec sa part fixe et le
 | Étape | Ce qu'elle apporte | Mod |
 | --- | --- | --- |
 | 1 | Le Roc dessiné et animé, la phase 1 complète sans l'enlèvement (le piqué fait des dégâts), il meurt à 0 PV ; invoqué avec 200 PV, la part de la phase 1, et une laisse de 22,4 blocs sous un plafond au sol + 16. Couronne fermée jusqu'à sa mort, victoire, coffres, Grand Saut, hunes. | `donjon` 4.24.0 |
-| 2 | L'enlèvement (ou son repli). L'essai technique du passager se fait en tout début d'étape, avant le reste. Laisse élargie de 12 blocs. | 4.25.0 |
+| 2 | La trombe, à la place de l'enlèvement (Luca, 8/12) ; avec elle, le Séraphin de la Tour devient l'école du plongeon. | 4.25.0 |
 | 3 | La tempête : phase 2 à 200 PV, bassin, roues, courant montant, piqué sur le dos. Invoqué avec 400 PV, plafond au sol + 34. | 4.26.0 |
 
 **À dire à Luca à chaque installation :**
@@ -310,7 +301,7 @@ Les jars restent sur son PC. Ils n'entrent dans le pack qu'avec l'accord de Dunc
   - le corps à portée depuis chaque ancrage ;
   - aucun soin quand les joueurs partent ;
   - dégâts par l'épée, l'arc et le feu, sur chaque pièce ;
-  - l'enlèvement : Maj ne fait pas descendre, lâcher au bon endroit ;
+  - la trombe : seuls ceux du cercle figé partent, et leur chute blesse malgré la Tour, une seule fois ;
   - le piqué sur le dos qui l'écrase, et celui qui le rate.
 
   Chaque test doit échouer si l'on retire ce qu'il garde.
@@ -324,7 +315,7 @@ Les jars restent sur son PC. Ils n'entrent dans le pack qu'avec l'accord de Dunc
 - **En jeu, par Luca (survie ou aventure)** :
   - la lecture des attaques ;
   - le grappin vers un Roc perché ;
-  - la caméra pendant l'enlèvement ;
+  - la trombe : le temps d'ouvrir la paravoile ;
   - le piqué en paravoile ;
   - la durée.
 
