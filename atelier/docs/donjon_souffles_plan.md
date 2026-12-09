@@ -629,6 +629,10 @@ Luca a fini la Tour le 8/12 avec le Roc 4.24.0 (« combat impeccable »). Fiche 
   - les lumières du Parvis en place, l'arrivée vide, encore après une remise à zéro ;
   - le Séraphin invoqué avec 120 PV.
 - **La paravoile** ne s'ouvre que tenue en main ou portée au dos : le sous-titre de la trombe le dit.
+- **Après l'installation (9/12, demande de Luca)** : deux fois plus de monstres à chaque place qui en invoquait déjà (squelettes,
+  brises, noyés, fantômes ; pas les boss), dans `souffles_monstres.py`. Les squelettes portent un arc incassable : invoqués avec des
+  données, le jeu ne leur en donnait pas et ils tapaient à la main. Essai jetable en jeu : armé, il recule à 7 blocs et tire ; l'ancien
+  venait au contact sans tirer. Le datapack seul change (pas le jar), mais sa version change : l'installer repose la Tour.
 - **Pas vu en jeu** : la lecture du cercle, le geste d'ouvrir la paravoile dans la montée, la nouvelle difficulté du Séraphin.
 
 ## Pour l'agent qui construit
