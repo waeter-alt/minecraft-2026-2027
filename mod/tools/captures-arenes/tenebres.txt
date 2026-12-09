@@ -1,0 +1,16 @@
+# [claude-build] poses RouteShot des Tenebres (arene_pvp_tenebres.py) : nom x y z yaw pitch [heure]
+# a prendre avec dimension=interregne:arene_tenebres et commands=arene importer tenebres
+ensemble -30 108 -30 -45 35 18000
+ensemble-sud 0 104 38 180 30
+zone-est-dedans 42.5 99.6 0.5 90.0 15
+zone-est-vue-arene 24.5 88.6 0.5 -90.0 -25
+zone-sud-dedans 0.5 99.6 42.5 180.0 15
+zone-sud-vue-arene 0.5 88.6 24.5 0.0 -25
+zone-ouest-dedans -42.5 99.6 0.5 -90.0 15
+zone-ouest-vue-arene -24.5 88.6 0.5 90.0 -25
+zone-nord-dedans 0.5 99.6 -42.5 0.0 15
+zone-nord-vue-arene -0.5 88.6 -24.5 -180.0 -25
+sanctuaire-flamme 0 93.6 -9 0 15
+joueur-cour 18 87.6 18 135 0
+joueur-ruines -20 87.6 10 -60 0
+joueur-tour 23 87.6 -30 -150 -10
