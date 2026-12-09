@@ -213,7 +213,7 @@ public final class ArenaVerifier
             problems.add(what + " : pas de bloc de tremplin en " + format(pad.pos()) + " (" + level.getBlockState(pad.pos()).getBlock().getName().getString() + ")");
         }
         final Vec3 from = ArenaLaunch.standOn(level, pad.pos());
-        final LaunchArc.Solution arc = ArenaLaunch.arc(from, landing, pad.apex());
+        final LaunchArc.Solution arc = ArenaLaunch.arc(level, from, landing, pad.apex());
         if (arc.capped())
         {
             problems.add(what + " : atterrissage " + format(landing) + " trop loin, le saut tomberait court");

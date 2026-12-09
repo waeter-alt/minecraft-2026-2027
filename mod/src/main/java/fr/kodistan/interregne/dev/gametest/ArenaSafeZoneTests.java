@@ -77,6 +77,9 @@ public final class ArenaSafeZoneTests
     static final double PAD_APEX = 3;
     static final BlockPos DROP = new BlockPos(0, 95, 30);
     static final BlockPos DROP_LANDING = new BlockPos(0, 87, 30);
+    /** A pad laid on packed ice: the first tick of its jump keeps 0.98 * 0.91 of the speed, not 0.6 * 0.91. */
+    static final BlockPos ICE_PAD = new BlockPos(20, 87, -25);
+    static final BlockPos ICE_PAD_LANDING = new BlockPos(30, 90, -25);
 
     private static int users;
 
@@ -111,7 +114,8 @@ public final class ArenaSafeZoneTests
               at.offset(in.multiply(HALF + 1))));
         }
         return new ArenaLayout(zones, List.of(new ArenaLayout.Launchpad(PAD, ArenaLayout.Exit.ARC, PAD_LANDING, PAD_APEX),
-          new ArenaLayout.Launchpad(DROP, ArenaLayout.Exit.DROP, DROP_LANDING, 0)), List.of(), null, List.of(), List.of());
+          new ArenaLayout.Launchpad(DROP, ArenaLayout.Exit.DROP, DROP_LANDING, 0),
+          new ArenaLayout.Launchpad(ICE_PAD, ArenaLayout.Exit.ARC, ICE_PAD_LANDING, PAD_APEX)), List.of(), null, List.of(), List.of());
     }
 
     /**
@@ -135,6 +139,7 @@ public final class ArenaSafeZoneTests
                         level.setBlock(pad.pos(), ArenaSafeZoneParts.LAUNCHPAD.get().defaultBlockState(), Block.UPDATE_CLIENTS);
                     }
                 }
+                level.setBlock(ICE_PAD.below(), Blocks.PACKED_ICE.defaultBlockState(), Block.UPDATE_CLIENTS);
             }
         }
         helper.testInfo.addListener(new GameTestListener()
@@ -177,6 +182,7 @@ public final class ArenaSafeZoneTests
                         level.setBlock(pad.pos(), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
                     }
                 }
+                level.setBlock(ICE_PAD.below(), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
                 ArenaLayouts.clearOverride(arena.id());
             }
         }
@@ -493,7 +499,7 @@ public final class ArenaSafeZoneTests
             final ServerLevel level = player.serverLevel();
             final Vec3 from = ArenaLaunch.standOn(level, zone.pad());
             helper.assertTrue(player.position().distanceTo(from) < 1e-6, "pas posé sur le tremplin de la zone : " + player.position() + " au lieu de " + from);
-            final LaunchArc.Solution arc = ArenaLaunch.arc(from, zone.landing(), zone.apex());
+            final LaunchArc.Solution arc = ArenaLaunch.arc(level, from, zone.landing(), zone.apex());
             final Vec3 speed = player.getDeltaMovement();
             helper.assertTrue(Math.abs(speed.x - arc.vx()) < 1e-6 && Math.abs(speed.y - arc.vy()) < 1e-6 && Math.abs(speed.z - arc.vz()) < 1e-6,
               "vitesse d'éjection " + speed + " au lieu de " + arc);

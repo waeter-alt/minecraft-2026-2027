@@ -5,9 +5,12 @@ package fr.kodistan.interregne.arena;
  * stand to a landing point, peaking a given height above the higher of the two, with a player's physics in the air as
  * {@code LivingEntity.travel} has it in 1.21.1. Each tick: the move by the current speed first, then
  * {@code vy = (vy - 0.08) * 0.98} and {@code vx, vz *= f}, where {@code f} is 0.91 in the air and
- * {@code friction of the block below * 0.91} on the tick the player still stood on the ground (the first one: the
- * {@code onGround} test comes before the move). The push of the keys in the air (0.02 a tick) is left out: it only
- * lengthens the jump a little, and the landing is a zone of about 1.5 blocks.
+ * {@code friction * 0.91} on the tick the player still stood on the ground (the first one: the {@code onGround} test
+ * comes before the move). That friction is not the pad's: {@code LivingEntity.travel} takes the block of
+ * {@code getBlockPosBelowThatAffectsMyMovement()}, half a block under the feet, so under a low pad the block beneath
+ * it (ice keeps 0.98 of the speed, and the jump lands half as far again). The caller reads it from the level. The push
+ * of the keys in the air (0.02 a tick) is left out: it only lengthens the jump a little, and the landing is a zone of
+ * about 1.5 blocks.
  * <p>
  * Pure arithmetic on doubles, no game class: tested in JUnit against a simulation of its own.
  */
@@ -19,10 +22,8 @@ public final class LaunchArc
     public static final double DRAG_VERTICAL = 0.98;
     /** The horizontal drag of {@code LivingEntity.travel} in the air (not 0.98: with that, a player would land at ~40 %). */
     public static final double DRAG_AIR = 0.91;
-    /** The friction of an ordinary block ({@code BlockBehaviour.Properties} default), the launchpad's own. */
+    /** The friction of an ordinary block ({@code BlockBehaviour.Properties} default). */
     public static final double BLOCK_FRICTION = 0.6;
-    /** The horizontal drag of the first tick, taken while the player still stands on the pad. */
-    public static final double DRAG_FIRST = BLOCK_FRICTION * DRAG_AIR;
     /** A speed component sent to a client is clamped there ({@code ClientboundSetEntityMotionPacket}). */
     public static final double MAX_SPEED = 3.9;
     /** No arc is followed further than this. */
@@ -41,18 +42,21 @@ public final class LaunchArc
      * @param ticks   how long until the feet come down to the landing's height (fractional)
      * @param peakY    the highest point of the feet
      * @param capped   whether a component had to be cut to {@link #MAX_SPEED}: the arc then falls short
+     * @param friction the friction of the block that slows the first tick, as given to {@link #solve}
      */
-    public record Solution(double vx, double vy, double vz, double ticks, double peakY, boolean capped)
+    public record Solution(double vx, double vy, double vz, double ticks, double peakY, boolean capped, double friction)
     {
     }
 
     /**
      * The speed to give a player standing at (sx, sy, sz) for their feet to come down at (tx, ty, tz).
      *
-     * @param apex height of the peak above the higher of the two ends, at least {@link #MIN_APEX}
+     * @param apex     height of the peak above the higher of the two ends, at least {@link #MIN_APEX}
+     * @param friction friction of the block under the start that affects the movement ({@link #BLOCK_FRICTION} for an
+     *                 ordinary one)
      */
     public static Solution solve(final double sx, final double sy, final double sz, final double tx, final double ty, final double tz,
-      final double apex)
+      final double apex, final double friction)
     {
         final double peak = Math.max(sy, ty) + Math.max(MIN_APEX, apex);
         // The rise only depends on vy: the peak grows with it, so a bisection finds it
@@ -76,7 +80,7 @@ public final class LaunchArc
         final double dx = tx - sx;
         final double dz = tz - sz;
         final double distance = Math.sqrt(dx * dx + dz * dz);
-        double speed = distance < 1e-9 ? 0 : distance / horizontalFactor(ticks, true);
+        double speed = distance < 1e-9 ? 0 : distance / horizontalFactor(ticks, firstDrag(friction));
         double vx = distance < 1e-9 ? 0 : dx / distance * speed;
         double vz = distance < 1e-9 ? 0 : dz / distance * speed;
         if (Math.abs(vx) > MAX_SPEED || Math.abs(vz) > MAX_SPEED)
@@ -86,7 +90,13 @@ public final class LaunchArc
             vz *= cut;
             capped = true;
         }
-        return new Solution(vx, vy, vz, ticks, sy + rise(vy), capped);
+        return new Solution(vx, vy, vz, ticks, sy + rise(vy), capped, friction);
+    }
+
+    /** The horizontal drag of the first tick, taken while the player still stands on a block of this friction. */
+    public static double firstDrag(final double friction)
+    {
+        return friction * DRAG_AIR;
     }
 
     /** How high the feet go above the start with this vertical speed. */
@@ -147,9 +157,9 @@ public final class LaunchArc
     /**
      * The distance a horizontal speed of 1 covers in {@code ticks} (fractional: straight between two ticks).
      *
-     * @param fromGround whether the first tick is taken on the ground ({@link #DRAG_FIRST}) or already in the air
+     * @param firstDrag the drag of the first tick: {@link #firstDrag} on the ground, {@link #DRAG_AIR} already in the air
      */
-    public static double horizontalFactor(final double ticks, final boolean fromGround)
+    public static double horizontalFactor(final double ticks, final double firstDrag)
     {
         final int whole = (int) Math.floor(Math.min(ticks, MAX_TICKS));
         double distance = 0;
@@ -157,15 +167,15 @@ public final class LaunchArc
         for (int tick = 0; tick < whole; tick++)
         {
             distance += speed;
-            speed *= tick == 0 && fromGround ? DRAG_FIRST : DRAG_AIR;
+            speed *= tick == 0 ? firstDrag : DRAG_AIR;
         }
         return distance + speed * (Math.min(ticks, MAX_TICKS) - whole);
     }
 
-    /** The farthest a horizontal speed {@code v} goes, never landing: v / (1 - 0.91) in the air. */
-    public static double distanceLimit(final double v, final boolean fromGround)
+    /** The farthest a horizontal speed {@code v} goes, never landing: v (1 + firstDrag / (1 - 0.91)), v / (1 - 0.91) in the air. */
+    public static double distanceLimit(final double v, final double firstDrag)
     {
-        return fromGround ? v * (1 + DRAG_FIRST / (1 - DRAG_AIR)) : v / (1 - DRAG_AIR);
+        return v * (1 + firstDrag / (1 - DRAG_AIR));
     }
 
     /**
@@ -190,7 +200,7 @@ public final class LaunchArc
             z += vz;
             points[tick + 1] = new double[] {x, y, z};
             vy = (vy - GRAVITY) * DRAG_VERTICAL;
-            final double drag = tick == 0 ? DRAG_FIRST : DRAG_AIR;
+            final double drag = tick == 0 ? firstDrag(solution.friction()) : DRAG_AIR;
             vx *= drag;
             vz *= drag;
         }

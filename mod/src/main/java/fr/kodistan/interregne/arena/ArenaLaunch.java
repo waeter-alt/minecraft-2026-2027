@@ -137,11 +137,28 @@ public final class ArenaLaunch
         return Vec3.atBottomCenterOf(landing);
     }
 
-    /** The arc from {@code from} to the landing. */
-    public static LaunchArc.Solution arc(final Vec3 from, final BlockPos landing, final double apex)
+    /**
+     * The block whose friction slows the first tick of a jump from {@code from}: as
+     * {@code Entity.getBlockPosBelowThatAffectsMyMovement()} has it ({@code getOnPos(0.500001F)}), half a block under
+     * the feet. On a pad of 3/16 that is the block beneath the pad, not the pad.
+     */
+    public static BlockPos movementBlock(final Vec3 from)
+    {
+        return BlockPos.containing(from.x, from.y - 0.500001, from.z);
+    }
+
+    /** The friction of {@link #movementBlock}, read from the level (ice, slime... change the jump's length). */
+    public static double friction(final ServerLevel level, final Vec3 from)
+    {
+        final BlockPos below = movementBlock(from);
+        return level.getBlockState(below).getFriction(level, below, null);
+    }
+
+    /** The arc from {@code from} to the landing, with the friction of the block under the start. */
+    public static LaunchArc.Solution arc(final ServerLevel level, final Vec3 from, final BlockPos landing, final double apex)
     {
         final Vec3 to = aim(landing);
-        return LaunchArc.solve(from.x, from.y, from.z, to.x, to.y, to.z, apex);
+        return LaunchArc.solve(from.x, from.y, from.z, to.x, to.y, to.z, apex, friction(level, from));
     }
 
     /** Whether the player is in flight from a pad or a drop (no fall damage). */
@@ -164,7 +181,7 @@ public final class ArenaLaunch
         player.fallDistance = 0;
         if (type == ArenaLayout.Exit.ARC)
         {
-            final LaunchArc.Solution arc = arc(from, landing, apex);
+            final LaunchArc.Solution arc = arc(level, from, landing, apex);
             player.setDeltaMovement(arc.vx(), arc.vy(), arc.vz());
             player.hurtMarked = true;
             if (arc.capped())
