@@ -1,0 +1,96 @@
+# Passation : cité impériale, B2a et B2b (2026-12-09)
+
+Deux chantiers autonomes lancés pendant ton absence, l'un après l'autre :
+- **B2a « urbanisme et vie de la cité »**, branche `feature/cite-b2a` (sa passation détaillée : [`passation-cite-b2a.md`](passation-cite-b2a.md)) ;
+- **B2b « des boutiques qui disent ce qu'elles sont »**, branche `feature/cite-b2b` du worktree `.claude/worktrees/cite-b2b`, tirée de la fin de B2a (`f8a98f94`). Elle contient donc tout B2a.
+
+**Rien n'est poussé, aucune PR n'est ouverte. Rien n'a été testé en jeu par un humain.** Les preuves sont le contrôleur du plan, les tests (JUnit, GameTests) et des captures prises par des robots (RouteShot et PlayDriver) sur des copies jetables du monde `Cite_b2b`. Le détail technique et les preuves datées sont au §13 de [`cite-imperiale-plan-logique.md`](cite-imperiale-plan-logique.md).
+
+**Attention : tout n'est pas vert.** Voir le §5 avant de juger : des tests restent rouges, et je n'avais pas le droit de corriger les fichiers en cause pendant l'intégration.
+
+## 1. Ce qui a changé en B2b
+
+- **Les 15 concepts sont construits** : banque en temple (pièce d'or géante au fronton), Hôtel des Ventes en halle ouverte (bourse géante tenue par des chaînes), casino à panneau « Kirri's Casino » cadré d'or et ampoules qui clignotent (en code, deux phases), taverne à l'entrée en tonneau et chope géante en potence, église (rosace, cadrans géants et aiguilles qui tournent, ardoise), tour du mage (chapeau, cristaux flottants), enchanteur (livre géant sur la façade, devanture au-dessus de la porte), atelier d'armes (trophée d'armes), forge (enclume et marteau géants, entrée ouverte), apothicaire (fiole géante sur le toit), écuries (tête de cheval et fer géants, porte charretière seule), stand de tir (arc géant, toit vert, fanions), bijouterie (gemme taillée géante), bazar (tentes rayées, sac à dos géant), étals de la fontaine.
+- **Plus aucun portail ni double entrée** devant la vraie porte : `sud/Portail.java` est supprimé. Chaque bâtiment déclare dans le plan son entrée de parcelle (`porte`) et sa vraie porte (`porte_batiment`), ou une entrée ouverte (`entree_ouverte` : Hôtel des Ventes, forge). Le seul portail gardé est celui de la cour d'honneur du palais (question 3).
+- **Portes** : la reproduction a montré que les portes simples étaient déjà dans le bon sens ; ce qui paraissait « à l'envers », ce sont les **charnières des doubles portes** (au milieu au lieu des bords, captures 03 et 04). Les doubles portes passent par `Brush.doubleDoor`. Un contrôle sur toute la cité (`doorsOpenInward`) et un GameTest de calibration (`PortesTests`) le vérifient.
+- **Enseignes** : chaque devanture est au-dessus ou à côté de sa porte, sur la façade de l'allée (`CiteSignsTest` sur la ville entière).
+- **Auvents** : un modèle incliné et un modèle droit par couleur, combinés (incliné contre le mur, droit devant).
+- **Robinets** : un bec sans vasque (`fontaine_bec_seul`) au-dessus de l'eau (fontaine, canal de l'escalier, palais) ; la version à vasque reste ailleurs.
+- **Horloge** : le décor de la cathédrale est retiré ; un cadran géant par face et un bloc d'aiguilles (`horloge_clocher`) qui suit l'heure du jeu.
+- **Bannières** : bannière impériale en tissu qui ondule au-dessus de l'arche du palais ; grandes bannières murales (2 de large) sur les murs qui ont la place.
+- **Nouveaux blocs** : 90 objets dans l'onglet « Cité impériale » (palettes des boutiques, auvents, portes, vitre plombée, rambarde, lanterne, haie, 19 pièces géantes, vantaux, blocs animés), faits dans Blockbench (`art/cite-kit/`).
+
+## 2. Où entrer
+
+- **`Cite_test_80` est régénéré avec tout B2a et B2b, mais seulement dans `mod/run/client/saves/` du worktree : il n'est pas publié** (`publishSave` envoie le monde sur une release du dépôt, qui est public ; je ne l'ai pas fait sans ton accord, question 15). Pour le refaire ailleurs : depuis `mod/` du worktree, client fermé, `./gradlew syncEnv`, puis `bash tools/cite_test_world.sh Cite_test_80` (environ 3 minutes).
+- **Les commandes** : le monde sort d'un serveur dédié, son `level.dat` a `allowCommands` à 0. En solo, les `/tp` de la visite sont refusés tant qu'on n'a pas ouvert le monde au LAN avec « Commandes : oui » (question 16).
+- `./gradlew runClient -PquickPlay="Cite_test_80"` l'ouvre directement. On apparaît en créatif devant la porte sud, à midi fixe.
+- Coordonnées : la fontaine est en `3000 0` ; un point (x, z) du plan est en jeu en `3000 + x`, z.
+
+## 3. Le trajet de la visite
+
+### B2a (détail dans `passation-cite-b2a.md` §3)
+1. **Sortie sud** depuis le pont (`/tp @s 3000 -34 240 180 0`), puis le revers côté ville (`3000 -33 128`, regard sud).
+2. **Une tour de flanc** du mur ouest et la **tour d'angle nord-ouest** : monter au deck.
+3. **Porte de ville du V ouest** depuis la place (`2930 -26 -30`) et ses seuils.
+4. **Place** : les 8 étals et leurs marchands, le crieur, l'auberge (plats MineColonies, nuitée).
+5. **Rue des terrasses** (`2905 -22 -60`) : les parcelles libres pour les huttes.
+6. **Salle des portails** sous l'église (`2966 -28 -89`) : l'arène du jour et les 3 donjons.
+7. **Un banc** : s'asseoir, se relever.
+
+### B2b
+8. **Les quatre services de la place**, depuis l'anneau de la fontaine : banque (`/tp @s 3078 -21 -10 0 0`), Hôtel des Ventes (`3044 -23 3 0 0`), casino (`2954 -23 -5 0 0`), taverne (`2921 -21 -10 0 0`). Pour chacun : l'emblème se lit-il de loin, l'enseigne est-elle au-dessus de la porte, la porte s'ouvre-t-elle vers l'intérieur (ouvrir et fermer la double porte de la banque).
+9. **Les doubles entrées de tes captures 02 à 04** : stand de tir (`/tp @s 3000 -26 66.5 -90 0`), écuries (`3002 -29 111.5 90 0`), casino (point 8). Plus aucun bloc avec une porte devant l'entrée.
+10. **L'axe sud** (forge, apothicaire, écuries à l'ouest ; stand de tir, bijouterie, bazar à l'est), en marchant de `3000 -26 50` vers le sud. La forge et l'Hôtel des Ventes n'ont pas de porte : c'est une entrée ouverte (question 11).
+11. **Le sud-est** : enchanteur (`3085 -22 40.5 -90 0`, ta capture 05 : la devanture est maintenant au-dessus de la porte), tour du mage (`3095 -26 88 -90 0`), atelier d'armes (`3105 -26 103.5 90 0`).
+12. **L'église et l'horloge** : depuis le parvis (`2968 -18 -30 180 -20`), `/time set 1000` puis `/time set 9000` : les aiguilles changent de place. La taille du cadran est à juger (question 4).
+13. **Les auvents du parvis** (fleuriste et primeurs, ta capture 07) : `2977.6 -18 -43 170 0`.
+14. **Les becs du canal** du grand escalier (capture 13) : `3002 -22 -47.6 20 15`.
+15. **Le palais** : la bannière en tissu au-dessus de l'arche (`2999.5 13 -179 180 0`), et les grandes bannières de la salle (`2997.5 9 -229.5 90 -7`).
+16. **La nuit** (`/time set midnight`) : le clignotement du casino, la rosace de l'église, le livre de l'enchanteur, avec ton shader.
+17. **L'onglet créatif « Cité impériale »** : poser une pièce géante (elle refuse de se poser sans la place), casser une de ses tuiles (toute la pièce part), poser une porte du kit.
+
+## 4. Les images
+
+Dans `mod/docs/img/cite-b2b/` (JPG, 960 px de large, planches 720) ; les poses et ce que chacune prouve sont dans `mod/docs/oneshot/cite-b2b-poses.txt`.
+- `vues/` : pour chacun des 15 concepts, `<concept>_face30` (à 30 blocs de l'entrée, depuis la rue regardée), `_pres` (porte et enseigne), `_dos`, et `_nuit` (minuit). Plus les vues particulières : `capture07_*`, `capture13_*`, `palais_porte_*`, `bannieres_*`, `horloge_*_1000` et `_9000`, `porte_banque_fermee_rue`.
+- `coupes/` : `<concept>_coupe`, sur une copie jetable dont on a retiré la moitié de chaque bâtiment, vue prise dans la moitié vidée face à l'intérieur ; `porte_banque_ouverte_*`.
+- `playdriver/` : `casino_nuit_t0`, `_t10`, `_t20` (horloge du serveur gelée, `/tick step 10` entre deux images), la porte de la banque fermée puis ouverte à la main, les planches `planche_<bloc>` (le bloc en main, posé, et son objet au sol devant), `planche_geants_ensemble`, et l'onglet créatif.
+
+## 5. Ce qui n'est pas vert (à lire d'abord)
+
+La liste exacte, avec les coordonnées, est au §13.3 du plan logique. En résumé :
+
+- **Le JUnit complet est rouge** : 20 tests en échec sur 293, et l'exécuteur de tests de Gradle est mort en cours de route (37 classes n'ont pas tourné du premier coup). Relancées à part : 245 tests, 5 en échec (`SudBuildTest`, même cause que le point suivant). Total : 538 tests, 25 en échec.
+- **Pièces géantes comptées « flottantes »** (16 cas de `CiteStructuresTest`) : chope de la taverne, fiole de l'apothicaire, enclume de la forge, trophée de l'atelier, gemme de la bijouterie, tête et fer des écuries, arc du stand. Elles tiennent en jeu ; c'est le contrôle qui ne relie pas les tuiles d'une même pièce. Correction simple dans `CiteChecks`, que je n'avais pas le droit de toucher.
+- **Portes** : une porte devant rien dans la courtine nord-ouest (`2950 -3 -270`), une porte de courtine à l'envers (`2944 -19 -88`), et les charnières des doubles portes du palais (salle du trône et portail de la cour d'honneur). Le portail de la cour était déjà ainsi avant ; il n'était pas contrôlé.
+- **Grande bannière de la cathédrale** sans mur derrière (`2967 -12 -98`).
+- **Enseignes géantes peu visibles** : la rosace (vue d'un seul des 4 points), le nom du casino, l'enclume et le marteau de la forge, cachés depuis l'entrée de leur parcelle.
+- **Un GameTest rouge** sur 129 : le néon cyan du casino n'éclaire pas (déclaré lumière 15, le bloc n'émet rien).
+- **Coins sombres** : 1 160 cases à lumière 0 dans les 14 bâtiments, surtout église, écuries, taverne, tour du mage, bazar (combles compris). Aucune lanterne ajoutée.
+- **Captures** : quelques vues « face à 30 blocs » et « dos » sont mal cadrées (collées à un mur ou plongeantes : atelier d'armes, bazar, écuries, église, tour du mage). Les images `_pres`, `_nuit` et les coupes sont les plus parlantes. Les captures PlayDriver gardent le chat de commandes à l'écran.
+
+## 6. Questions pour Duncan
+
+1. **Q13 et Q14** : l'église est couverte en **ardoise** et les portes de l'atelier d'armes et de l'apothicaire sont **centrées** (vitrine des deux côtés). C'est ce qu'écrivaient le plan et les concepts, mais tu ne l'as jamais dit toi-même. Chacun se change en une ligne.
+2. **L'apparence de chaque boutique**, sur les captures `vues/` : à toi de trancher, boutique par boutique.
+3. **Portail du palais** : le portail à 4 battants de la cour d'honneur est gardé (palais hors périmètre) et exempté du contrôle des doubles entrées. Doit-il devenir une arche ouverte ? Ses charnières sont d'ailleurs fausses (§5).
+4. **Taille du cadran** de la cathédrale (environ 11 blocs) : à juger sur `horloge_*`. La face nord n'a pas d'aiguilles (3 blocs `horloge_clocher` relevés dans la save, ouest, sud et est).
+5. **Shader** : Solas n'est pas dans le dépôt ; les captures de nuit sont sans shader. Faut-il le déclarer dans `launcher/pack/shaderpacks/` ?
+6. **Bannières du palais** : agrandies là où la place le permet ; les autres restent petites (liste dans `build/cite-shots/bannieres-petites.txt` après un build).
+7. **Blocs vanilla hors des 15 concepts** (remparts, palais, maisons) : listés, pas remplacés. Un chantier pour eux ?
+8. **Arches du Marché impérial** : construites selon le concept 14, alors que B2a demandait s'il fallait les garder.
+9. **Particules de la banque** (Q9) : couleur toujours non choisie, donc aucune particule.
+10. **Grandes portes** : la baie a la taille du concept, mais seul un guichet de deux battants s'ouvre ; le reste est un vantail fixe. Ça te va, ou des baies entièrement ouvrantes ?
+11. **Entrées ouvertes** : l'Hôtel des Ventes (arche) et la forge (baie) n'ont pas de porte du tout.
+12. **Porte latérale des écuries** : supprimée, le concept ne prévoit qu'une porte charretière.
+13. **Distant Horizons** : s'il est retenu, les aiguilles et la bannière en tissu (rendues par block entity) n'apparaîtront pas au loin.
+14. **Écarts aux concepts** imposés par la construction : voir les captures ; aucun n'a été tranché à ta place.
+15. **Publier `Cite_test_80`** : `./gradlew publishSave -Psave="Cite_test_80"` depuis `mod/` du worktree, puis commit de `mod/env/saves.json`. `gh` est connecté ; il ne manque que ton accord.
+16. **Commandes dans les mondes de test de la cité** : faut-il que `tools/cite_test_world.sh` mette `allowCommands` à 1 dans le `level.dat` (le monde servirait directement en solo, avec `/tp`) ?
+17. **Correctifs hors périmètre** : les rouges du §5 touchent `CiteChecks`, `KitBlocks`, les remparts, le palais et la cathédrale, que l'intégration n'avait pas le droit de modifier. Un petit chantier « verts » avant la PR ?
+
+## 7. Et après
+
+- B2c (interfaces des boutiques, raretés, jetons) part de `feature/cite-b2b`.
+- Les tests rouges du §5 sont à corriger avant toute PR.

@@ -4,7 +4,6 @@ import fr.kodistan.interregne.cite.decor.Abords;
 import fr.kodistan.interregne.cite.maisons.QuartierMaisons;
 import fr.kodistan.interregne.cite.place.Fontaine;
 import fr.kodistan.interregne.cite.place.Marche;
-import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
 import java.io.File;
@@ -21,8 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * The square, its decor and the palace with the kit pieces Duncan criticised (conception B2b §5.2 to §5.4, task T9):
  * combined awnings, big banners with room around them, spouts with or without their basin. The square's, the decor's and
- * the palace's structures are held to the rules now; the whole city only with CITE_B2B_STRICT=1, while the shops of the
- * other tasks are being rebuilt.
+ * the palace's structures are held to the rules, and the whole city as well since every shop was rebuilt.
  */
 class CiteKitDecorTest
 {
@@ -46,7 +44,6 @@ class CiteKitDecorTest
     @Test
     void awningsCombineSlopedAndFlatInTheWholeCity()
     {
-        Assumptions.assumeTrue(CiteDoorsTest.STRICT, "CITE_B2B_STRICT=1 : règle B2b, sautée tant que les structures sont refaites");
         final List<String> problems = CiteKitChecks.auventsCombines(scene, name -> true, new int[1]);
         assertTrue(problems.isEmpty(), problems.size() + " sloped awnings alone:\n  " + String.join("\n  ", problems));
     }
@@ -64,7 +61,6 @@ class CiteKitDecorTest
     @Test
     void bigBannersHaveRoomInTheWholeCity()
     {
-        Assumptions.assumeTrue(CiteDoorsTest.STRICT, "CITE_B2B_STRICT=1 : règle B2b, sautée tant que les structures sont refaites");
         final List<String> problems = CiteKitChecks.bannieresDegagees(scene, name -> true, new int[1]);
         assertTrue(problems.isEmpty(), problems.size() + " big banners without room:\n  " + String.join("\n  ", problems));
     }

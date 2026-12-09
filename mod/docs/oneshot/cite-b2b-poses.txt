@@ -1,0 +1,229 @@
+# Chantier cite-b2b : poses des preuves (T10, 2026-12-09). Format RouteShot « name x y z yaw pitch [time] », coordonnées du
+# MONDE : x monde = x plan + 3000, z identique, y = position de la caméra. « time » (6000 midi, 18000 minuit, 1000 et 9000 pour
+# l'horloge) reste valable pour les poses suivantes. Champ de vision du client de test (fov 0,65 dans options.txt, soit 82°).
+# Captures sur des copies jetables seulement de Cite_b2b (tools/cite_test_world.sh Cite_b2b, jamais publié) :
+#   _shot_b2b        : lot A (vues de jour, de nuit, vues particulières) ;
+#   _shot_b2b_coupe  : lot B (coupes) ; la copie reçoit le datapack coupe_b2b et la requête RouteShot lance
+#                      « forceload add 2900 -102 3126 126 ; schedule function coupe:couper 200t » : chaque bâtiment perd la
+#                      moitié de son emprise qui ne porte pas la porte du plan (fill air par tranches de 12 de haut, du sol - 6
+#                      à + 70), et les deux battants de la porte de la banque sont ouverts (setblock open=true).
+#   _shot_b2b_pd     : PlayDriver (voir la fin du fichier) : casino à 10 ticks d'écart, porte de la banque fermée puis ouverte à
+#                      la main, planches des blocs, onglet créatif.
+# Images en JPG, 960 px de large (planches : 720), dans mod/docs/img/cite-b2b/vues|coupes|playdriver/<name>.jpg.
+#
+# Ce qui a réellement servi (T10) :
+#   - lot A : vues de jour, de nuit et particulières. Les vues particulières sont tombées à minuit (le « time » de la pose
+#     précédente reste actif) : refaites de jour au lot C, et ce sont celles du lot C qui sont dans vues/ ;
+#   - lot B : les coupes prises par RouteShot depuis l'extérieur, en hauteur, lisaient mal l'intérieur : seules
+#     porte_banque_ouverte_rue / _dedans sont gardées. Les coupes de coupes/ sont celles de PlayDriver (fin du script), prises
+#     dans la moitié vidée, perpendiculairement au plan de coupe, de jour ;
+#   - lot C : monde _shot_b2b, vues particulières refaites à midi (bannieres_casino_salle écartée : collée au mur) ;
+#   - PlayDriver : premier passage raté (Cite_b2b est créé par un serveur dédié, donc allowCommands=0 : toutes les commandes
+#     « say /… » refusées) ; second passage sur une copie dont level.dat a reçu allowCommands=1.
+#
+# Calcul des poses (script jetable, hors dépôt) : pour chaque concept, porte du plan effectif (porte_batiment, sinon porte),
+# façade déclarée, emprise de plan.json ; « face30 » à 30 blocs de l'entrée de parcelle dans l'axe de la façade (jusqu'à ±60°,
+# puis 22 et 16 blocs, puis plus haut si la vue est bouchée), « pres » à ~9 blocs de la porte, « dos » à 18 blocs du mur arrière,
+# « nuit » = « face30 » à minuit. La ligne de vue est vérifiée bloc par bloc dans la save. Quand aucune vue à hauteur d'yeux n'est
+# dégagée, la caméra monte (ex. eglise_dos, forge_dos, tour_mage_dos) : la vue plonge alors sur le bâtiment.
+#
+# Ce que prouvent les vues particulières :
+#   capture07_auvents(_loin) : étals du fleuriste et des primeurs du parvis (decor/Abords), auvent incliné contre le mur + deux rangs
+#                              d'auvent droit (capture 07 de Duncan) ;
+#   capture13_becs_canal(_haut) : becs sans vasque du canal du grand escalier (capture 13) ;
+#   palais_porte_pres / palais_porte_30 : bannière impériale en tissu au-dessus de l'arche du palais (capture 18) ;
+#   bannieres_banque, bannieres_eglise_bas_cote, bannieres_palais_salle : trois murs à grandes bannières (capture 19) ;
+#   horloge_pres_1000 / horloge_parvis_1000 puis _9000 : la face sud du clocher à 7 h et à 15 h (aiguilles) ;
+#   porte_banque_fermee_rue (lot A) puis porte_banque_ouverte_rue / _dedans (lot B) : la double porte de la banque ;
+#   les « pres » du stand de tir, des écuries et du casino refont les captures 02, 03 et 04 (doubles entrées) ;
+#   enchanteur_pres refait la capture 05 (devanture au-dessus de la porte).
+#
+# === lot A : monde _shot_b2b ===
+chauffe_1 3000.0 -20 40.0 180 0 6000
+chauffe_2 3000.0 -20 41.0 180 0
+banque_face30 3078.5 -19.38 -30.0 -0.0 1.2
+banque_pres 3078.5 -19.50 -9.0 -0.0 0.0
+banque_dos 3078.5 -22.00 43.0 -180.0 0.0
+hdv_face30 3044.5 -21.00 -18.0 0.0 0.0
+hdv_pres 3044.5 -23.38 3.0 -0.0 0.8
+hdv_dos 3041.4 -23.00 59.7 -170.0 0.0
+casino_face30 2954.5 -21.00 -18.0 0.0 0.0
+casino_pres 2954.5 -23.38 3.0 -0.0 0.5
+casino_dos 2954.5 -23.00 60.0 -180.0 0.0
+taverne_face30 2921.5 -19.38 -30.0 -0.0 1.2
+taverne_pres 2923.9 -22.38 -8.8 10.0 0.5
+taverne_dos 2921.5 -22.00 43.0 -180.0 0.0
+eglise_face30 2973.2 -15.00 -26.5 170.0 0.0
+eglise_pres 2968.5 -17.50 -47.0 -180.0 0.0
+eglise_dos 2964.9 19.62 -117.7 -10.0 62.5
+enchanteur_face30 3064.0 -22.00 41.0 -90.0 0.0
+enchanteur_pres 3085.0 -23.50 40.5 -90.0 0.0
+enchanteur_dos 3121.8 -10.38 52.6 130.0 32.8
+tour_mage_face30 3074.0 -25.00 88.0 -90.0 0.0
+tour_mage_pres 3095.0 -27.38 89.3 -100.0 0.7
+tour_mage_dos 3142.0 -10.38 88.0 90.0 39.1
+atelier_armes_face30 3118.5 -26.00 103.5 90.0 0.0
+atelier_armes_pres 3105.0 -28.38 103.5 90.0 0.5
+atelier_armes_dos 3048.0 -25.38 103.5 -90.0 2.0
+forge_face30 3016.0 -24.00 47.2 50.0 0.0
+forge_pres 3002.0 -26.38 66.5 90.0 0.8
+forge_dos 2950.0 -7.38 66.5 -90.0 42.7
+apothicaire_face30 3022.5 -25.00 81.8 80.0 0.0
+apothicaire_pres 3002.0 -27.38 86.5 90.0 0.5
+apothicaire_dos 2957.0 -25.00 87.0 -90.0 0.0
+ecuries_face30 3023.0 -11.38 112.0 90.0 27.5
+ecuries_pres 3002.0 -29.38 111.5 90.0 0.4
+ecuries_dos 2939.0 -18.38 112.0 -90.0 25.6
+stand_tir_face30 2983.0 -24.00 51.5 -60.0 0.0
+stand_tir_pres 3000.0 -26.38 66.5 -90.0 0.8
+stand_tir_dos 3072.0 -24.00 67.0 90.0 0.0
+bijouterie_face30 2980.8 -25.00 100.8 -110.0 0.0
+bijouterie_pres 3000.0 -27.38 90.5 -90.0 0.6
+bijouterie_dos 3042.0 -25.38 90.5 90.0 2.0
+bazar_face30 2979.0 -16.38 109.0 -90.0 17.8
+bazar_pres 3000.0 -27.50 108.5 -90.0 0.0
+bazar_dos 3052.0 -27.00 109.0 90.0 0.0
+etals_face30 3000.0 -21.38 40.0 -180.0 3.1
+etals_pres 3023.0 -23.38 12.2 131.0 4.4
+etals_dos 3000.0 -21.38 -30.0 0.0 10.6
+banque_nuit 3078.5 -19.38 -30.0 -0.0 1.2 18000
+hdv_nuit 3044.5 -21.00 -18.0 0.0 0.0
+casino_nuit 2954.5 -21.00 -18.0 0.0 0.0
+taverne_nuit 2921.5 -19.38 -30.0 -0.0 1.2
+eglise_nuit 2973.2 -15.00 -26.5 170.0 0.0
+enchanteur_nuit 3064.0 -22.00 41.0 -90.0 0.0
+tour_mage_nuit 3074.0 -25.00 88.0 -90.0 0.0
+atelier_armes_nuit 3118.5 -26.00 103.5 90.0 0.0
+forge_nuit 3016.0 -24.00 47.2 50.0 0.0
+apothicaire_nuit 3022.5 -25.00 81.8 80.0 0.0
+ecuries_nuit 3023.0 -11.38 112.0 90.0 27.5
+stand_tir_nuit 2983.0 -24.00 51.5 -60.0 0.0
+bijouterie_nuit 2980.8 -25.00 100.8 -110.0 0.0
+bazar_nuit 2979.0 -16.38 109.0 -90.0 17.8
+etals_nuit 3000.0 -21.38 40.0 -180.0 3.1
+capture07_auvents 2977.6 -16.50 -43.1 170.0 0.0
+capture07_auvents_loin 2985.0 -16.50 -36.4 150.0 0.0
+capture13_becs_canal 3001.9 -20.38 -47.6 20.0 16.8
+capture13_becs_canal_haut 3002.6 -12.38 -75.6 15.0 18.9
+palais_porte_pres 2999.5 14.50 -179.0 -180.0 0.0
+palais_porte_30 2999.5 12.50 -161.0 -180.0 0.0
+bannieres_palais_salle 2997.5 10.62 -229.5 90.0 -7.2
+bannieres_eglise_bas_cote 2957.0 -18.38 -58.5 -171.5 -25.8
+bannieres_banque 3078.0 -15.50 -10.0 -0.0 0.0
+porte_banque_fermee_rue 3078.0 -20.50 -0.5 -0.0 0.0
+horloge_pres_1000 2967.5 10.50 -37.0 -180.0 0.0 1000
+horloge_parvis_1000 2967.5 10.50 -19.0 -180.0 0.0
+horloge_pres_9000 2967.5 10.50 -37.0 -180.0 0.0 9000
+horloge_parvis_9000 2967.5 10.50 -19.0 -180.0 0.0
+# === lot B : monde _shot_b2b_coupe (après la fonction coupe:couper) ===
+chauffe_1 3000.0 -20 40.0 180 0 6000
+chauffe_2 3000.0 -20 41.0 180 0
+chauffe_3 3000.0 -20 42.0 180 0
+chauffe_4 3000.0 -20 43.0 180 0
+chauffe_5 3000.0 -20 44.0 180 0
+banque_coupe 3105.2 -17.38 25.0 115.0 3.1
+hdv_coupe 3074.0 -17.38 40.7 115.0 4.6
+casino_coupe 2984.9 -19.38 41.2 115.0 1.1
+taverne_coupe 2948.2 -6.38 25.0 115.0 23.2
+eglise_coupe 2931.8 -2.38 -68.2 -105.0 17.0
+enchanteur_coupe 3107.5 -6.38 16.4 15.0 28.6
+tour_mage_coupe 3125.0 -19.38 63.9 25.0 10.1
+atelier_armes_coupe 3067.9 19.62 131.6 -155.0 55.2
+forge_coupe 2968.5 -22.38 92.3 -155.0 1.2
+apothicaire_coupe 2973.4 -4.38 109.2 -155.0 38.1
+ecuries_coupe 2960.6 -8.38 142.3 -155.0 27.4
+stand_tir_coupe 3041.5 2.62 29.3 15.0 32.6
+bijouterie_coupe 3026.4 -19.38 69.2 25.0 11.1
+bazar_coupe 3033.5 -21.38 82.7 25.0 5.3
+porte_banque_ouverte_rue 3078.0 -20.50 -0.5 -0.0 0.0
+porte_banque_ouverte_dedans 3077.0 -19.38 9.5 -174.3 7.0
+# === PlayDriver : monde _shot_b2b_pd (lancement JAVA_TOOL_OPTIONS=-Dinterregne.playdriver=true ./gradlew runClient -PquickPlay=_shot_b2b_pd), lignes écrites dans run/client/playdriver/inbox.txt ===
+# log debut T10 B2b
+# wait 200
+# state
+# say /gamemode creative
+# wait 5
+# say /gamerule doDaylightCycle false
+# wait 5
+# say /gamerule doWeatherCycle false
+# wait 5
+# say /weather clear
+# wait 5
+# say /gamerule doMobSpawning false
+# wait 5
+# say /time set 18000
+# say /gamemode spectator
+# say /tp @s 2954.5 -22.62 -18.0 0 0
+# wait 200
+# say /tick freeze
+# wait 40
+# state
+# shot casino_nuit_t0
+# say /tick step 10
+# wait 40
+# shot casino_nuit_t10
+# say /tick step 10
+# wait 40
+# shot casino_nuit_t20
+# say /tick unfreeze
+# wait 5
+# say /time set 6000
+# say /gamemode creative
+# say /item replace entity @s weapon.mainhand with minecraft:air
+# say /tp @s 3077.5 -21 9.5 180 5
+# wait 120
+# shot porte_banque_fermee_dedans
+# use 3077 -21 4 north
+# wait 5
+# use 3078 -21 4 north
+# wait 20
+# shot porte_banque_ouverte_dedans
+# say /tp @s 3078.0 -22 -1.5 0 0
+# wait 40
+# shot porte_banque_ouverte_rue
+# use 3077 -21 4 south
+# wait 5
+# use 3078 -21 4 south
+# wait 20
+# shot porte_banque_refermee_rue
+# say /tp @s 2430 -20 -570 180 40
+# wait 200
+# say /fill 2395 -30 -605 2475 -30 -520 minecraft:smooth_stone
+# wait 10
+# wait 10
+# say /item replace entity @s weapon.mainhand with interregne:fontaine_bec_seul
+# say /tp @s 2400.5 -29 -596.5 180 35
+# wait 8
+# use 2400 -30 -600 up
+# wait 4
+# say /summon item 2400.5 -28.8 -598.4 {Item:{id:"interregne:fontaine_bec_seul",count:1},PickupDelay:32767,NoGravity:1b}
+# wait 12
+# ... puis, pour chacun des 90 objets nouveaux du kit : /item replace, /tp, use (pose), /summon item (au sol), shot planche_<id> ; pièces géantes et vantaux espacés de 14 blocs ; onglet créatif : press key.inventory, click >, clickat 191 46.
+# === lot C : monde _shot_b2b (vues particulières de jour) ===
+chauffe_1 3000.0 -20 40.0 180 0 6000
+chauffe_2 3000.0 -20 41.0 180 0
+capture07_auvents 2976.0 -17.38 -45.0 -180.0 -11.2
+capture07_auvents_loin 2985.0 -16.50 -36.4 150.0 0.0
+capture13_becs_canal 3001.9 -20.38 -47.6 20.0 16.8
+capture13_becs_canal_haut 3002.6 -12.38 -75.6 15.0 18.9
+palais_porte_pres 2999.5 14.50 -179.0 -180.0 0.0
+palais_porte_30 2999.5 12.50 -161.0 -180.0 0.0
+bannieres_banque 3078.0 -15.50 -10.0 -0.0 0.0
+bannieres_casino_salle 2944.0 -21.38 17.0 3.8 0.9
+bannieres_palais_salle 2997.5 10.62 -229.5 90.0 -7.2
+porte_banque_fermee_rue 3078.0 -20.50 -0.5 -0.0 0.0
+# === coupes PlayDriver (ajoutées à la fin du script, après « say /function coupe:couper ») : tp à hauteur d'yeux - 1,62 ===
+banque_coupe 3091.0 -19.50 12.5 90.0 12.0
+hdv_coupe 3060.0 -20.50 27.0 90.0 12.0
+casino_coupe 2971.0 -20.50 27.0 90.0 12.0
+taverne_coupe 2934.0 -19.50 12.5 90.0 12.0
+eglise_coupe 2955.0 -14.50 -78.0 -90.0 12.0
+enchanteur_coupe 3101.0 -20.50 33.0 0.0 12.0
+tour_mage_coupe 3114.0 -24.50 79.0 0.0 12.0
+atelier_armes_coupe 3081.0 -25.50 114.0 180.0 12.0
+forge_coupe 2980.5 -23.50 75.0 180.0 12.0
+apothicaire_coupe 2984.0 -24.50 95.0 180.0 12.0
+ecuries_coupe 2975.0 -26.50 123.0 180.0 12.0
+stand_tir_coupe 3031.5 -22.50 58.0 0.0 12.0
+bijouterie_coupe 3016.5 -24.50 84.0 0.0 12.0
+bazar_coupe 3021.5 -24.50 100.0 0.0 12.0

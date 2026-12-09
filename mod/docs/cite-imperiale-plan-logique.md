@@ -974,3 +974,50 @@ Le moteur calcule donc bien la lumière : aucune correction de calcul n'a été 
 **Pas capturé** : l'onglet créatif (UiShot n'ouvre pas l'inventaire créatif vanilla) et un joueur assis sur un banc (RouteShot ne fait que la vue du joueur). Les preuves sont les GameTests `KitTests.citeTabHoldsEveryCiteItem` et `KitTests.sitOnBenchThenStandUp`.
 
 **Rien n'a été testé en jeu par un humain.**
+
+## 13. B2b : des boutiques qui disent ce qu'elles sont (chantier `cite-b2b`)
+
+Branche `feature/cite-b2b`, tirée de la fin de B2a. Fiche : `.claude/oneshot/cite-b2b/fiche.md`. Passation pour Duncan : [`passation-cite-b2b.md`](passation-cite-b2b.md). Ce qui est construit, concept par concept : §9 de [`cite-imperiale-concepts.md`](cite-imperiale-concepts.md) (puces « Depuis B2b »). Les blocs : [`cite-imperiale-kit.md`](cite-imperiale-kit.md), régénéré par `art/cite-kit/gen_kit.py` (153 blocs, sections « Blocs en Java » et « Pièces géantes »).
+
+### 13.1 Ce qui est fait
+
+- **Entrées** : chaque bâtiment du plan déclare son entrée de parcelle (`porte`), sa vraie porte (`porte_batiment`) ou une entrée ouverte (`entree_ouverte` : Hôtel des Ventes, forge). Plus aucun portail de parcelle : `sud/Portail.java` est supprimé (T10). Le seul portail restant, celui de la cour d'honneur du palais, est écrit directement dans `palais/Cour.java` (mêmes 4 vantaux, mêmes charnières qu'avant).
+- **Portes** : les doubles portes passent par `Brush.doubleDoor` (charnières aux bords). La reproduction (`build/cite-portes-reproduction.txt`) a montré que les portes simples étaient déjà dans le bon sens et que les fautes des captures 02 à 04 venaient des charnières des doubles portes (14 paires fautives mesurées avant correction).
+- **Enseignes, pièces géantes, auvents, becs, horloge, bannières** : voir la passation §1 et les puces concept par concept.
+- **Garde `CITE_B2B_STRICT` retirée** (T10) : `CiteDoorsTest`, `CiteKitDecorTest` et `CiteSignsTest` s'exécutent sans condition sur la ville entière.
+
+### 13.2 Preuves, datées (2026-12-09, heures UTC)
+
+| Preuve | Heure | Résultat |
+|---|---|---|
+| `./gradlew syncEnv` | 01:51Z | OK. |
+| `./gradlew build` (JUnit complet, sans la garde) | 02:04Z | **Rouge** : 293 tests exécutés, 20 en échec, 1 ignoré, et l'exécuteur de tests « Gradle Test Executor » est mort en cours de route (sortie 2, sans `hs_err`) : 37 classes n'ont pas tourné. Détail au §13.3. |
+| `./gradlew test --tests …` sur les 37 classes non exécutées | 03:30Z | **Rouge** : 245 tests, 5 en échec, tous dans `SudBuildTest.sudBuildings` (apothicaire, atelier d'armes, bijouterie, forge, écuries), même cause que `nothingFloats` (§13.3). Toutes les autres classes (palais, place, rues, services, colonie, économie, routes, murailles, musique…) sont vertes. Au total : 538 tests JUnit, 25 en échec. |
+| `check_plan_logique.py --res build/cite-plan-effectif` | 02:05Z | Variantes rigole et suppression : **0 erreur**, 42 à valider ; le témoin « actuel » échoue comme prévu. Sortie 0. (`build/t10/controleur.txt`) |
+| `test_check_plan_logique.py` | 02:05Z | 64 tests, OK. |
+| `check_concepts.py` | 02:06Z | 15 concepts, **0 erreur**. |
+| `check_blueprints.py` | 02:06Z | OK. |
+| `./gradlew runGameTestServer` | 02:06Z | **Rouge** : 129 GameTests, « 1 required tests failed » : `everykitblockisregisteredandplaceable`, « neon_cyan should give light 15 ». |
+| `bash tools/cite_test_world.sh Cite_b2b` (jetable, non publié) | 02:08Z | Tous les PASS ; 83 structures, 333 PNJ ; apparition en 3000 -5 138. |
+| Relevé de lumière de bloc dans les 14 bâtiments (lecture des `.mca`) | 02:12Z | 1 160 cases à lumière 0, détail au §13.4. |
+| RouteShot lot A (copie jetable `_shot_b2b`) | 02:13Z → 02:57Z | 76 poses : 45 de jour (face à 30 blocs, près, dos), 15 de nuit, et les vues particulières. `img/cite-b2b/vues/`. Chaque pose signale « TIMEOUT : 54 chunks missing » ; les images, regardées, montrent la ville. `latest.log` : 0 « Failed to load model ». |
+| RouteShot lot B (copie jetable `_shot_b2b_coupe`, datapack qui retire la moitié de chaque bâtiment et ouvre la porte de la banque) | 02:58Z → 03:10Z | 14 coupes et la porte ouverte (rue, dedans) : `img/cite-b2b/coupes/`. 0 « Failed to load model ». |
+| RouteShot lot C (vues particulières refaites de jour) | 03:11Z → 03:18Z | 10 images (captures 07 et 13, porte du palais, bannières, horloge à deux heures, porte de la banque fermée). 0 « Failed to load model ». |
+| PlayDriver (copie jetable `_shot_b2b_pd`) | 03:19Z → 03:23Z, puis 03:25Z → 03:29Z | Premier passage raté : `Cite_b2b` sort d'un serveur dédié, `allowCommands` = 0, toutes les commandes refusées. Second passage sur une copie dont le `level.dat` a reçu `allowCommands` = 1 : 115 images, aucune commande refusée, 0 « Failed to load model ». Casino gelé (`/tick freeze`) à t0, t10, t20 ; porte de la banque fermée, ouverte à la main, refermée ; planches de chaque objet nouveau du kit (en main, posé, au sol) ; pièces géantes ensemble ; onglet « Cité impériale » ; les 14 coupes, prises dans la moitié vidée (`img/cite-b2b/coupes/`). |
+| `bash tools/cite_test_world.sh Cite_test_80` | 03:31Z → 03:32Z | Tous les PASS (83 structures, 333 PNJ, apparition en 3000 -5 138). Monde prêt dans `run/client/saves/` du worktree. **Non publié** : `publishSave` envoie le monde sur une release du dépôt public, ce qui attend l'accord de Duncan ; `mod/env/saves.json` n'est donc pas modifié (`gh` est connecté). Son `level.dat` a `allowCommands` = 0, comme tout monde sorti du serveur dédié. |
+| `./gradlew checkEnv` | 03:32Z | Aucun PROBLÈME. Avertissements : 7 configs de `run/` modifiées par les clients de test, 26 configs locales FancyMenu non versionnées, monde local `Cite_b2b` non partagé (jetable). |
+
+### 13.3 Ce qui reste rouge
+
+Aucun de ces fichiers n'était dans le périmètre de l'intégration (T10) : rien n'a été corrigé, tout est rapporté.
+
+- **`CiteDoorsTest.noDoubleEntry`** : une porte devant rien en `-50 101 -270` (plan), dans `courtine_5`.
+- **`CiteDoorsTest.doorsOpenInward`** (`build/cite-portes-sens.txt`) : 118 portes, 1 à l'envers (`courtine_6`, porte en `-56 85 -88`), 3 doubles portes aux charnières fautives, toutes au palais : la paire en `-28 103 -221` (charnières inversées) et les deux paires du portail de la cour d'honneur (`-2/-1` et `0/1`, y 101, z -191 ; charnières ouest/ouest). Ce portail est celui que j'ai recopié de `Portail.java` dans `Cour.java` **à l'identique** : la faute existait déjà, elle n'était pas vue tant que la garde coupait le test.
+- **`CiteKitDecorTest.bigBannersHaveRoomInTheWholeCity`** : la grande bannière de la cathédrale en `-33 92 -98` n'a pas de mur derrière.
+- **`CiteSignsTest.giantPiecesFreeAndSeenFromTheStreet`** : la rosace n'est vue que d'un des 4 points ; `nom_casino`, `enclume_geante` et `marteau_geant` ne se voient pas depuis l'entrée de la parcelle.
+- **`CiteStructuresTest` (`nothingFloats`)**, 16 cas : les pièces géantes posées en hauteur (chope de la taverne, fiole de l'apothicaire, enclume de la forge, trophée de l'atelier, gemme de la bijouterie, tête et fer des écuries : 85 blocs, arc du stand : 80 blocs) sont comptées « flottantes ». Le contrôle ne relie pas entre elles les tuiles d'une même pièce (`GeantBlock` + `GeantPleinBlock`) ; la correction est dans `CiteChecks.nothingFloats`, hors périmètre.
+- **GameTest `everyKitBlockIsRegisteredAndPlaceable`** : `neon_cyan` déclare `light: 15` dans `kit.json` mais le bloc enregistré n'émet pas 15 (lot T3, `KitBlocks`).
+
+### 13.4 Lumière
+
+Relevé grossier (cases sous le sommet de la colonne dans chaque parcelle, combles compris) : **1 160 cases à lumière de bloc 0**. Banque 25, Hôtel des Ventes 7, casino 47, taverne 143, église 309, enchanteur 67, tour du mage 132, atelier d'armes 117, forge 0, apothicaire 16, écuries 154, stand de tir 13, bijouterie 0, bazar 130. Une partie est dans des combles où l'on ne va pas ; aucun luminaire n'a été ajouté en T10 (générateurs hors périmètre).

@@ -13,7 +13,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
-import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -46,8 +45,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * The giant piece of each concept (its emblem, conception B2b §6 and §10 last paragraph) is checked the same way for room
  * and sight, not for its distance to the door (it may stand on the roof): every cell {@link Geant} gives it holds the
  * piece and nothing another job drew, and it is seen from the street by rule 3 (a ray reaches one of its cells).
- * <p>
- * Runs with CITE_B2B_STRICT=1 only while the structures are being rebuilt (conception B2b §8.2).
  */
 class CiteSignsTest
 {
@@ -69,7 +66,6 @@ class CiteSignsTest
     @Test
     void signsByTheirDoorAndSeenFromTheStreet()
     {
-        Assumptions.assumeTrue(CiteDoorsTest.STRICT, "CITE_B2B_STRICT=1 : règle B2b, sautée tant que les structures sont refaites");
         final CiteCirculation c = plan.circulation;
         assertNotNull(c, "no logical plan");
         final List<String> failures = new ArrayList<>();
@@ -125,7 +121,6 @@ class CiteSignsTest
     @Test
     void giantPiecesFreeAndSeenFromTheStreet()
     {
-        Assumptions.assumeTrue(CiteDoorsTest.STRICT, "CITE_B2B_STRICT=1 : règle B2b, sautée tant que les structures sont refaites");
         assertNotNull(plan.circulation, "no logical plan");
         final Map<String, Geant.Pose> poses = new LinkedHashMap<>();
         final Map<String, CiteScene.Part> owners = new LinkedHashMap<>();

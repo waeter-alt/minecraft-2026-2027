@@ -2,9 +2,10 @@ package fr.kodistan.interregne.cite.palais;
 
 import fr.kodistan.interregne.cite.build.Brush;
 import fr.kodistan.interregne.cite.build.Palettes;
-import fr.kodistan.interregne.cite.sud.Portail;
+import fr.kodistan.interregne.cite.build.Mat;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -109,9 +110,33 @@ final class Cour
      */
     private static void gate(final PalaisBuild b)
     {
-        if (Portail.declared(b.site))
+        if (!b.site.porteDeclaree())
         {
-            Portail.gate(b.site, b.c, Portail.declaredX(b.site) - 1, 4, b.g, Palettes.PORTE_SOMBRE, Pen.TRIM.get(), Pen.PAVE_PLACE.get(), null);
+            return;
+        }
+        // Drawn here since sud/Portail went with the plot gates of the shops (B2b): this one is the court's own gate
+        final int x = b.site.porteDeclareeX() - 1;
+        final int z = b.site.depth() - 1;
+        final int leaves = 4;
+        final Mat door = Palettes.PORTE_SOMBRE;
+        final BlockState post = Pen.TRIM.get();
+        for (int i = 0; i < leaves; i++)
+        {
+            if (b.c.get(x + i, b.g + 1, z - 1).getBlock() instanceof DoorBlock)
+            {
+                b.c.clear(x + i, b.g + 1, z - 1, x + i, b.g + 2, z - 1);
+            }
+            b.c.set(x + i, b.g, z, Pen.PAVE_PLACE.get());
+            b.c.clear(x + i, b.g + 1, z, x + i, b.g + 2, z);
+            Brush.door(b.c, x + i, b.g + 1, z, Direction.SOUTH, door, false);
+            b.c.set(x + i, b.g + 3, z, post);
+        }
+        for (final int px : new int[] {x - 1, x + leaves})
+        {
+            for (int y = b.g + 1; y <= b.g + 3; y++)
+            {
+                b.c.set(px, y, z, post);
+            }
         }
     }
 

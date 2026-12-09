@@ -14,7 +14,6 @@ import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
-import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
 import java.io.File;
@@ -54,15 +53,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *   Duncan's captures 02 to 04 and of the shops of the square.</li>
  * </ul>
  * The B2b rules ({@code noDoubleEntry}, {@code doorsOpenInward}, the building door at "porte_batiment" with no fallback
- * to the edge) only run with CITE_B2B_STRICT=1 while the structures are being rebuilt (conception B2b §8.2); without it
- * {@code doorsReachPath} still accepts a door left on the plot's edge when none stands at "porte_batiment" yet.
+ * to the edge) always run since the structures were rebuilt (conception B2b §8.2, guard removed at integration).
  */
 class CiteDoorsTest
 {
     private static final int MAX_STEPS = 40;
     private static final int MAX_CELLS = 400_000;
-    /** The B2b rules are enforced (conception B2b §8.2): set by the integration task, or by a structure task for its own faults. */
-    static final boolean STRICT = "1".equals(System.getenv("CITE_B2B_STRICT"));
     /**
      * Plots left out of {@code noDoubleEntry}, each with its reason. The palace's gate is the entrance of the court of
      * honour, not a block in front of a building's door, and the palace is a reserved element (conception B2b §8.1;
@@ -148,7 +144,6 @@ class CiteDoorsTest
     @Test
     void noDoubleEntry()
     {
-        Assumptions.assumeTrue(STRICT, "CITE_B2B_STRICT=1 : règle B2b, sautée tant que les structures sont refaites");
         final List<String> failures = new ArrayList<>();
         int checked = 0;
         for (final Declared d : declared())
@@ -285,7 +280,6 @@ class CiteDoorsTest
     @Test
     void doorsOpenInward() throws IOException
     {
-        Assumptions.assumeTrue(STRICT, "CITE_B2B_STRICT=1 : règle B2b, sautée tant que les structures sont refaites");
         final SceneWalker closed = new SceneWalker(scene, true);
         final Map<Long, String> doors = allDoors();
         final Map<String, int[]> byOwner = new TreeMap<>();
@@ -671,7 +665,7 @@ class CiteDoorsTest
         {
             return bareEdge(d);
         }
-        if (d.open() && STRICT)
+        if (d.open())
         {
             final int[] threshold = threshold(d);
             final int[] cell = d.building() != null ? buildingCell(d) : edgeCell(d);
@@ -706,7 +700,7 @@ class CiteDoorsTest
             return d.id() + " : " + what + " en " + found[0] + " " + found[1] + " " + found[2] + ", « " + d.door().looksAt() + " » hors d'atteinte en "
               + MAX_STEPS + " pas";
         }
-        if (STRICT && d.building() != null && !throughEntrance(d, walk))
+        if (d.building() != null && !throughEntrance(d, walk))
         {
             return d.id() + " : " + what + " en " + found[0] + " " + found[1] + " " + found[2] + ", le chemin vers « " + d.door().looksAt()
               + " » ne passe pas par l'entrée de la parcelle " + d.door().x() + " " + d.door().z();
@@ -740,7 +734,7 @@ class CiteDoorsTest
             return findDoor(d);
         }
         final int[] own = findDoorNear(d, buildingCell(d));
-        return own != null || STRICT ? own : findDoor(d);
+        return own;
     }
 
     /** The plot cell just behind the declared building door's outer face. */
