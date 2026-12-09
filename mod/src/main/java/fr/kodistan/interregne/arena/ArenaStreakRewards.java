@@ -50,9 +50,23 @@ public final class ArenaStreakRewards
         ArenaScoring.addKillListener((victim, killer, result) -> {
             if (killer != null && result != null && killer != victim)
             {
-                reward(killer, ArenaScoring.streak(killer));
+                reward(killer, result);
             }
         });
+    }
+
+    /**
+     * The reward of a credited kill. Only a kill that moved the series up earns one: an unpaid kill or a reinforcement
+     * kill leaves the series where it was, and paying its step again would be a free heal on every repeat kill.
+     */
+    @Nullable
+    public static String reward(final ServerPlayer killer, final ArenaScore.Result result)
+    {
+        if (!result.paid() || result.reinforcement() || result.streak() <= 0)
+        {
+            return null;
+        }
+        return reward(killer, result.streak());
     }
 
     /** The rewards of the config, by series. A broken entry is skipped with one line in the log. */

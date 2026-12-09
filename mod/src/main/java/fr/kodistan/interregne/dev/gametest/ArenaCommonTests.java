@@ -264,6 +264,12 @@ public final class ArenaCommonTests
         ArenaSessionTests.enter(helper, player);
         helper.runAfterDelay(JOINED, () -> ArenaPickupTests.step(cleanup, () -> {
             helper.assertTrue(ArenaStreakRewards.reward(player, 4) == null, "une récompense pour une série de 4");
+            // A kill that leaves the series at 3 (unpaid, or by a reinforcement) never pays the step of 3 again
+            helper.assertTrue(ArenaStreakRewards.reward(player, new ArenaScore.Result(ArenaScore.Unpaid.SAME_VICTIM, false, false, 0, 0, false, 0)) == null,
+              "une récompense pour un kill sans gain");
+            helper.assertTrue(ArenaStreakRewards.reward(player, new ArenaScore.Result(null, true, false, 0, 0, false, 5)) == null,
+              "une récompense pour un kill de renfort");
+            helper.assertTrue(!player.hasEffect(MobEffects.MOVEMENT_SPEED), "vitesse donnée par un kill qui n'avance pas la série");
             helper.assertTrue(ArenaStreakRewards.HASTE.equals(ArenaStreakRewards.reward(player, 3)), "série de 3 sans Hâte");
             helper.assertTrue(player.hasEffect(MobEffects.MOVEMENT_SPEED), "pas de vitesse après la série de 3");
 
