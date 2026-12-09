@@ -623,6 +623,12 @@ Luca a fini la Tour le 8/12 avec le Roc 4.24.0 (« combat impeccable »). Fiche 
 - **Jar** : `atelier/exports/donjon-4.25.0.jar`, et la ligne de `mod/env/mods.txt` de la branche passe à 4.25.0.
 - **Vérifié** : JUnit ; les 39 GameTests (dont la trombe : 27 blocs, 23 de dégâts en retombant, 0 pour un témoin sans trombe) ; la
   suite Python.
+- **Essayé sur une copie de son monde** (serveur local, sans joueur, 9/12) :
+  - deux retouches nouvelles capturées (un parterre, un bloc ôté) ;
+  - pose identique au plan, 0 écart ;
+  - les lumières du Parvis en place, l'arrivée vide, encore après une remise à zéro ;
+  - le Séraphin invoqué avec 120 PV.
+- **La paravoile** ne s'ouvre que tenue en main ou portée au dos : le sous-titre de la trombe le dit.
 - **Pas vu en jeu** : la lecture du cercle, le geste d'ouvrir la paravoile dans la montée, la nouvelle difficulté du Séraphin.
 
 ## Pour l'agent qui construit

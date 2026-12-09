@@ -23,8 +23,8 @@ Luca a fini la Tour le 8/12 et a fait trois retours :
 ## 1. Le Parvis éclairé, « comme s'il n'y avait pas d'ombre » (fait)
 
 - **Cause :** la Couronne, 80 blocs plus haut, cache le ciel à tout le Parvis. Aucune colonne ne voit le ciel.
-- **Solution :** un bloc de lumière invisible (`minecraft:light`, niveau 15) dans chacune des 465 cases où l'on marche, au ras du sol ou
-  juste au-dessus d'une fleur.
+- **Solution :** un bloc de lumière invisible (`minecraft:light`, niveau 15) dans chacune des 464 cases où l'on marche, sauf la case
+  d'arrivée, au ras du sol ou juste au-dessus d'une fleur.
 - **Résultat :** 15 de lumière partout où l'on marche, 14 là où pousse une fleur. Rien de visible ne change, et aucune collision n'est
   ajoutée.
 - **Le Parvis est aussi le point de départ :** on y apparaît à l'entrée dans la Tour et après la délivrance.
