@@ -161,7 +161,8 @@ public final class Announcer
         {
             case FIRST_BLOOD -> new Announcement("interregne.arena.announce.first_blood", null, event.killerName(), AnnouncerKeys.firstBlood(), mine);
             case SHUTDOWN -> new Announcement("interregne.arena.announce.shutdown", null, event.killerName(), AnnouncerKeys.shutdown(), mine);
-            case KILL -> {
+            // A trap's kill counts for the lever's puller like any other: same streaks and multi-kills
+            case KILL, TRAP_KILL -> {
                 final String multi = multiKey(event.multiKill());
                 final String streak = event.streak() >= 3 ? "interregne.arena.announce.streak." + Math.min(event.streak(), 8) : null;
                 final String voice = AnnouncerKeys.kill(event.multiKill(), event.streak(), mine);
@@ -173,7 +174,7 @@ public final class Announcer
             }
             case AIRDROP -> airdrop();
             // Lots 5 to 8: their banners are drawn by their HUD parts until the announcer gets their clips
-            case OBJECTIVE, BOUNTY, EVENT, TRAP_KILL -> null;
+            case OBJECTIVE, BOUNTY, EVENT -> null;
         };
     }
 
@@ -209,9 +210,9 @@ public final class Announcer
         }
         return switch (event.kind())
         {
-            case KILL -> event.multiKill() >= 2 ? Crowd.BIG : Crowd.KILL;
+            case KILL, TRAP_KILL -> event.multiKill() >= 2 ? Crowd.BIG : Crowd.KILL;
             case SHUTDOWN -> Crowd.BIG;
-            case FIRST_BLOOD, AIRDROP, OBJECTIVE, BOUNTY, EVENT, TRAP_KILL -> Crowd.NONE;
+            case FIRST_BLOOD, AIRDROP, OBJECTIVE, BOUNTY, EVENT -> Crowd.NONE;
         };
     }
 

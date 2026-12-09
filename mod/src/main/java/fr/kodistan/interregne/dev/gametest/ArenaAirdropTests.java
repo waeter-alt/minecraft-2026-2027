@@ -244,4 +244,69 @@ public final class ArenaAirdropTests
             helper.succeed();
         }, all));
     }
+
+    /**
+     * An unopened crate stays while the next airdrop's light rises and while its crate falls, and can still be opened
+     * then; it goes only when the new crate lands (defect of lots 1 to 4).
+     */
+    @GameTest(template = "empty", batch = "arene_largage_ancien", timeoutTicks = ArenaAirdrops.BEAM_TICKS + 500)
+    public static void oldCrateStaysUntilTheNewOneLands(final GameTestHelper helper)
+    {
+        final ArenaDefinition arena = open(helper);
+        final ServerLevel level = level(helper, arena);
+        final ServerPlayer player = player(helper);
+        enter(helper, player);
+        final BlockPos zone = new BlockPos(3300, 150, 3300);
+        final BlockPos oldAt = zone.east(3);
+        final Runnable unforce = () -> {
+            ArenaPickupTests.clear(level, zone.offset(-2, -1, -2), zone.offset(5, -1, 2));
+            level.setChunkForced(zone.getX() >> 4, zone.getZ() >> 4, false);
+        };
+        ArenaPickupTests.whenLoaded(helper, level, zone, 200, () -> checked(unforce, player, () -> {
+            ArenaPickupTests.floor(level, zone.offset(-2, -1, -2), zone.offset(5, -1, 2));
+            ArenaAirdrops.overrideRewardsForTest(random -> new ItemStack(Items.NETHER_STAR));
+            final ArenaCrateEntity old = ArenaAirdrops.place(level, arena, oldAt, true);
+            helper.assertTrue(old != null, "ancien coffre non posé");
+            helper.assertTrue(ArenaAirdrops.launch(level, arena, zone), "largage refusé dans l'arène ouverte");
+            helper.assertFalse(old.isRemoved(), "l'ancien coffre part à l'annonce du nouveau");
+            helper.assertTrue(ArenaAirdrops.previousCrate() == old, "l'ancien coffre n'est plus suivi");
+            // Still openable under the new light
+            player.teleportTo(level, oldAt.getX() + 2.5, oldAt.getY(), oldAt.getZ() + 0.5, 0, 0);
+            ArenaAirdrops.startOpening(player, old);
+            helper.assertTrue(ArenaAirdrops.opening(player) != null, "l'ancien coffre ne s'ouvre plus pendant l'annonce");
+
+            helper.runAfterDelay(ArenaAirdrops.BEAM_TICKS + 20, () -> checked(unforce, player, () -> {
+                final ArenaCrateEntity crate = ArenaAirdrops.crate();
+                helper.assertTrue(crate != null && !crate.isRemoved(), "pas de nouveau coffre après la colonne de lumière");
+                helper.assertFalse(crate.landed(), "le nouveau coffre est déjà au sol : la chute ne se voit pas");
+                helper.assertFalse(old.isRemoved(), "l'ancien coffre part avant l'atterrissage du nouveau");
+            }));
+            // 28 blocks at 0.15 a tick: about 190 ticks of fall
+            helper.runAfterDelay(ArenaAirdrops.BEAM_TICKS + 20 + 250, () -> checked(unforce, player, () -> {
+                final ArenaCrateEntity crate = ArenaAirdrops.crate();
+                helper.assertTrue(crate != null && crate.landed(), "le nouveau coffre n'a pas atterri");
+                helper.assertTrue(old.isRemoved(), "l'ancien coffre reste après l'atterrissage du nouveau");
+                helper.assertTrue(ArenaAirdrops.previousCrate() == null, "l'ancien coffre est encore suivi");
+                helper.assertTrue(level.getEntitiesOfClass(ArenaCrateEntity.class, new AABB(zone).inflate(6)).size() == 1, "pas exactement un coffre");
+                unforce.run();
+                done(player);
+                helper.succeed();
+            }));
+        }));
+    }
+
+    /** A step whose failure also gives the test's chunk back, then clears the airdrop and takes the player out. */
+    private static void checked(final Runnable unforce, final ServerPlayer player, final Runnable body)
+    {
+        try
+        {
+            body.run();
+        }
+        catch (final RuntimeException e)
+        {
+            unforce.run();
+            done(player);
+            throw e;
+        }
+    }
 }

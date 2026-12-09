@@ -57,6 +57,51 @@ public final class ArenaCooldowns
         return reduceItems(player, fraction) + reduceSpells(player, fraction);
     }
 
+    /**
+     * Whether any cooldown of the player is running: without one, a crystal would be spent for nothing and stays where
+     * it is. Unreadable cooldowns count as running (a crystal taken for nothing beats one never taken).
+     */
+    public static boolean anyRunning(final ServerPlayer player)
+    {
+        final Map<Item, Integer> items = itemCooldownsLeft(player);
+        if (items == null ? anyVisibleItem(player) : items.values().stream().anyMatch(left -> left > 0))
+        {
+            return true;
+        }
+        return spellsRunning(player);
+    }
+
+    private static boolean anyVisibleItem(final ServerPlayer player)
+    {
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++)
+        {
+            if (player.getCooldowns().isOnCooldown(player.getInventory().getItem(slot).getItem()))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean spellsRunning(final ServerPlayer player)
+    {
+        final SpellAccess access = spellAccess();
+        if (access == null)
+        {
+            return false;
+        }
+        try
+        {
+            final Object manager = access.manager().invoke(player);
+            return manager != null && !((List<?>) access.onCooldown().invoke(manager)).isEmpty();
+        }
+        catch (final ReflectiveOperationException | RuntimeException e)
+        {
+            warnSpells(e);
+            return true;
+        }
+    }
+
     // ---------------------------------------------------------------------------------------------------------------
     // Vanilla item cooldowns (ender pearl, shield, a mod's item)
 

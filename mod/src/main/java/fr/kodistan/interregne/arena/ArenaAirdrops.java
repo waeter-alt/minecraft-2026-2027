@@ -30,8 +30,9 @@ import java.util.function.Function;
  * ({@code LivingDamageEvent.Post}: a blow cancelled by the arena, an ally's or one on a protected player, stops nothing).
  * The crate holds a rare item ({@link ArenaRewards}).
  * <p>
- * Everything is in memory: one airdrop at a time, the next one takes the last crate away, the closing takes all away,
- * and a crate whose chunk unloaded is forgotten (never loaded back).
+ * Everything is in memory: one airdrop at a time; an unopened crate stays until the next one lands (it can still be
+ * opened under the next one's light), the closing takes all away, and a crate whose chunk unloaded is forgotten (never
+ * loaded back).
  */
 public final class ArenaAirdrops
 {
@@ -71,6 +72,9 @@ public final class ArenaAirdrops
 
     @Nullable
     private static Drop drop;
+    /** The last airdrop's crate, unopened, waiting for the next one to land. */
+    @Nullable
+    private static ArenaCrateEntity previous;
     /** Ticks of play left before the next airdrop; negative until the open arena sets it. */
     private static int untilNext = -1;
     @Nullable
@@ -151,7 +155,8 @@ public final class ArenaAirdrops
     }
 
     /**
-     * Starts an airdrop at this zone: the last crate goes, the arena is told, the light rises.
+     * Starts an airdrop at this zone: the arena is told, the light rises; the last crate, unopened, stays until this
+     * one lands.
      *
      * @return false in a closed arena
      */
@@ -161,7 +166,7 @@ public final class ArenaAirdrops
         {
             return false;
         }
-        removeCrate();
+        keepAsPrevious();
         drop = new Drop(arena.id(), zone.immutable(), BEAM_TICKS);
         PacketDistributor.sendToPlayersInDimension(level, ArenaEventPayload.airdrop());
         InterregneMod.LOGGER.info("Arène {} : largage annoncé en {}", arena.id(), zone.toShortString());
@@ -170,6 +175,10 @@ public final class ArenaAirdrops
 
     private static void tickDrop(final ServerLevel level, final List<ServerPlayer> players)
     {
+        if (previous != null && previous.isRemoved())
+        {
+            forgetCrate(previous);
+        }
         final Drop current = drop;
         if (current == null)
         {
@@ -254,10 +263,15 @@ public final class ArenaAirdrops
         return crate;
     }
 
-    /** The crate reached the ground. */
+    /** The crate reached the ground: the last one, still unopened, goes now. */
     public static void onLanded(final ArenaCrateEntity crate)
     {
         crate.level().playSound(null, crate.getX(), crate.getY(), crate.getZ(), ArenaSounds.AIRDROP_FALL, SoundSource.NEUTRAL, 2.0F, 0.6F);
+        final Drop current = drop;
+        if (current != null && current.crate == crate)
+        {
+            removePrevious();
+        }
     }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -389,6 +403,13 @@ public final class ArenaAirdrops
         return current == null ? null : current.crate;
     }
 
+    /** The last airdrop's crate still waiting for the next one to land, null without one. */
+    @Nullable
+    public static ArenaCrateEntity previousCrate()
+    {
+        return previous;
+    }
+
     /** The zone of the airdrop under way, null without one. */
     @Nullable
     public static BlockPos zone()
@@ -408,6 +429,34 @@ public final class ArenaAirdrops
         {
             drop = null;
         }
+        if (crate != null && previous == crate)
+        {
+            previous = null;
+        }
+    }
+
+    /** A new airdrop starts: the crate under way, if any, becomes the one waiting; an older one waiting goes. */
+    private static void keepAsPrevious()
+    {
+        final Drop current = drop;
+        drop = null;
+        if (current == null || current.crate == null || current.crate.isRemoved())
+        {
+            return;
+        }
+        removePrevious();
+        previous = current.crate;
+    }
+
+    private static void removePrevious()
+    {
+        final ArenaCrateEntity old = previous;
+        previous = null;
+        if (old != null)
+        {
+            OPENINGS.values().removeIf(opening -> opening.crate() == old);
+            old.discard();
+        }
     }
 
     private static void removeCrate()
@@ -419,6 +468,7 @@ public final class ArenaAirdrops
         {
             current.crate.discard();
         }
+        removePrevious();
     }
 
     /** No airdrop, no opening, no clock (closing, server stop, the GameTests). */

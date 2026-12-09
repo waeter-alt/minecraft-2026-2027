@@ -62,7 +62,7 @@ public final class ArenaHudLayer
     private static final int VELVET = 0xE02E1A52;
     private static final int VELVET_EDGE = 0xFF140A28;
     private static final int VELVET_LIGHT = 0xFF4E3282;
-    private static final int FEED_BACK = 0x90000000;
+    private static final int FEED_BACK = 0xB0000000;
     private static final int BAT_ORANGE = 0xFFFF9A1F;
     private static final int BAT_EMPTY = 0x60000000;
     private static final int BAT_RED_TICKS = 100;
@@ -154,6 +154,38 @@ public final class ArenaHudLayer
             }
             return lines;
         }
+
+        /** Below this luminance (0 to 1), a camp colour is lost on the feed's dark background. */
+        static final float MIN_LUMINANCE = 0.62F;
+
+        /**
+         * A camp colour that reads on the feed's dark background: a dark one is mixed with white until it is light
+         * enough, a light one stays as it is (the text shadow outlines it).
+         */
+        static int readable(final int rgb)
+        {
+            int r = (rgb >> 16) & 0xFF;
+            int g = (rgb >> 8) & 0xFF;
+            int b = rgb & 0xFF;
+            final float luminance = luminance(r, g, b);
+            if (luminance < MIN_LUMINANCE)
+            {
+                // The share of white that brings the luminance up to the floor
+                final float t = (MIN_LUMINANCE - luminance) / (1F - luminance);
+                r = Math.round(r + (255 - r) * t);
+                g = Math.round(g + (255 - g) * t);
+                b = Math.round(b + (255 - b) * t);
+            }
+            return 0xFF000000 | r << 16 | g << 8 | b;
+        }
+
+        static float luminance(final int r, final int g, final int b)
+        {
+            return (0.2126F * r + 0.7152F * g + 0.0722F * b) / 255F;
+        }
+
+        /** The kill feed shows streaks from this many kills in a row, as the announcements do. */
+        static final int FEED_STREAK = 3;
 
         /** Under 20 % of the cap: the count turns red. */
         static boolean lowAmmo(final int ammo, final int cap)
@@ -278,18 +310,99 @@ public final class ArenaHudLayer
         };
     }
 
+    // Pixel icons of the kill feed and the streak, drawn here: at 10 pixels, a vanilla item (a banner) does not read
+
+    /** A banner on its pole: a reinforcement's kill. {@code c} takes the killer's camp colour. */
+    private static final String[] BANNER_ICON = {
+      "wwwwwwwww.",
+      "w.cccccc..",
+      "w.cccccc..",
+      "w.ccyycc..",
+      "w.ccyycc..",
+      "w.cccccc..",
+      "w.cccccc..",
+      "w.cc..cc..",
+      "w.c....c..",
+      "w........."};
+    /** A cog: a trap's kill (the lever's puller is credited). */
+    private static final String[] GEAR_ICON = {
+      "....gg....",
+      ".g.gggg.g.",
+      "..gggggg..",
+      ".ggg..ggg.",
+      "ggg....ggg",
+      "ggg....ggg",
+      ".ggg..ggg.",
+      "..gggggg..",
+      ".g.gggg.g.",
+      "....gg...."};
+    /** A flame: a streak. */
+    private static final String[] FLAME_ICON = {
+      ".....o....",
+      "....oo....",
+      "....ooo...",
+      "..o.ooo...",
+      "..oooyoo..",
+      ".oooyyooo.",
+      ".ooyyyyoo.",
+      ".ooyyyyoo.",
+      "..ooyyoo..",
+      "...oooo..."};
+    private static final int ICON_WOOD = 0xFF8A5A2B;
+    private static final int ICON_GOLD = 0xFFFFD34A;
+    private static final int ICON_STEEL = 0xFFC8CCD4;
+    private static final int ICON_FLAME = 0xFFFF7A1A;
+    private static final int ICON_FLAME_CORE = 0xFFFFE066;
+    private static final int ICON_SHADOW = 0xFF1A1208;
+    private static final int BANNER_RED = 0xFFD8362E;
+
+    /** A 10 by 10 pixel icon, with its shadow one pixel down right so it reads on any background. */
+    private static void pixelIcon(final GuiGraphics graphics, final String[] rows, final int x, final int y, final int camp)
+    {
+        for (int pass = 0; pass < 2; pass++)
+        {
+            final int shift = pass == 0 ? 1 : 0;
+            for (int row = 0; row < rows.length; row++)
+            {
+                for (int col = 0; col < rows[row].length(); col++)
+                {
+                    final char c = rows[row].charAt(col);
+                    if (c == '.')
+                    {
+                        continue;
+                    }
+                    final int color = pass == 0 ? ICON_SHADOW : switch (c)
+                    {
+                        case 'w' -> ICON_WOOD;
+                        case 'y' -> rows == FLAME_ICON ? ICON_FLAME_CORE : ICON_GOLD;
+                        case 'g' -> ICON_STEEL;
+                        case 'o' -> ICON_FLAME;
+                        default -> camp;
+                    };
+                    graphics.fill(x + col + shift, y + row + shift, x + col + shift + 1, y + row + shift + 1, color);
+                }
+            }
+        }
+    }
+
     // Top right: the kill feed, under the effect icons
 
     private static void killFeed(final GuiGraphics graphics, final Font font, final int screenWidth, final int top, final long now)
     {
         final List<ClientArena.Received> lines = Layout.feed(ClientArena.events(), ClientArena.Received::atMillis,
-          received -> received.event().kind() == ArenaEventPayload.Kind.KILL, now);
+          received -> isFeedLine(received.event().kind()), now);
         int y = top;
         for (final ClientArena.Received line : lines)
         {
             feedLine(graphics, font, line.event(), screenWidth - MARGIN, y);
             y += FEED_LINE + 1;
         }
+    }
+
+    /** A death by a player's hand or a trap's: {@code TRAP_KILL} stands for the kill line of a trap's victim. */
+    static boolean isFeedLine(final ArenaEventPayload.Kind kind)
+    {
+        return kind == ArenaEventPayload.Kind.KILL || kind == ArenaEventPayload.Kind.TRAP_KILL;
     }
 
     private static void feedLine(final GuiGraphics graphics, final Font font, final ArenaEventPayload event, final int right, final int y)
@@ -305,18 +418,46 @@ public final class ArenaHudLayer
         }
         final String killer = name(font, event.killerName());
         final boolean paid = event.paid();
+        final boolean trap = event.kind() == ArenaEventPayload.Kind.TRAP_KILL;
+        final String streak = event.streak() >= Layout.FEED_STREAK ? Integer.toString(event.streak()) : "";
+        final int streakWidth = streak.isEmpty() ? 0 : FEED_ICON + 1 + font.width(streak) + 3;
         final int unpaidWidth = paid ? 0 : 2 + 8 + 1 + font.width("0");
-        final int lineWidth = 3 + font.width(killer) + 3 + FEED_ICON + 3 + font.width(victim) + unpaidWidth + 3;
+        final int lineWidth = 3 + font.width(killer) + 3 + streakWidth + FEED_ICON + 3 + font.width(victim) + unpaidWidth + 3;
         final int left = right - lineWidth;
         graphics.fill(left, y, right, y + FEED_LINE, FEED_BACK);
+        // The listener's camp at a glance: its colour on the left edge for its kills, red for its losses
+        final int edge = sideEdge(event);
+        if (edge != 0)
+        {
+            graphics.fill(left, y, left + 2, y + FEED_LINE, edge);
+        }
         int x = left + 3;
-        graphics.drawString(font, killer, x, y + 2, paid ? nameColor(event.killer(), event.killerColony()) : GREY, true);
+        final int killerColor = paid ? nameColor(event.killer(), event.killerColony()) : GREY;
+        graphics.drawString(font, killer, x, y + 2, killerColor, true);
         x += font.width(killer) + 3;
-        graphics.pose().pushPose();
-        graphics.pose().translate(x, y + 1, 0);
-        graphics.pose().scale(FEED_ICON / 16F, FEED_ICON / 16F, 1);
-        graphics.renderItem(new ItemStack(event.reinforcement() ? Items.WHITE_BANNER : Items.IRON_SWORD), 0, 0);
-        graphics.pose().popPose();
+        if (!streak.isEmpty())
+        {
+            pixelIcon(graphics, FLAME_ICON, x, y + 1, 0);
+            x += FEED_ICON + 1;
+            graphics.drawString(font, streak, x, y + 2, GOLD, true);
+            x += font.width(streak) + 3;
+        }
+        if (trap)
+        {
+            pixelIcon(graphics, GEAR_ICON, x, y + 1, 0);
+        }
+        else if (event.reinforcement())
+        {
+            pixelIcon(graphics, BANNER_ICON, x, y + 1, killerColor == WHITE || killerColor == GREY ? BANNER_RED : killerColor);
+        }
+        else
+        {
+            graphics.pose().pushPose();
+            graphics.pose().translate(x, y + 1, 0);
+            graphics.pose().scale(FEED_ICON / 16F, FEED_ICON / 16F, 1);
+            graphics.renderItem(new ItemStack(Items.IRON_SWORD), 0, 0);
+            graphics.pose().popPose();
+        }
         x += FEED_ICON + 3;
         graphics.drawString(font, victim, x, y + 2, paid ? nameColor(event.victim(), event.victimColony()) : GREY, true);
         if (!paid)
@@ -330,7 +471,7 @@ public final class ArenaHudLayer
         }
     }
 
-    /** Oneself in gold, one's colony in its color, the others in white. */
+    /** Oneself in gold, one's colony in its color (made light enough to read), the others in white. */
     private static int nameColor(final UUID player, final int colony)
     {
         final Minecraft mc = Minecraft.getInstance();
@@ -341,9 +482,21 @@ public final class ArenaHudLayer
         if (Announcer.ownSide(player, colony))
         {
             final Integer color = ColonyColors.ofColony(colony, true);
-            return color == null ? WHITE : 0xFF000000 | color;
+            return color == null ? WHITE : Layout.readable(color);
         }
         return WHITE;
+    }
+
+    /** The left edge of a feed line: the listener's camp colour for a kill of its side, red for a loss, 0 for none. */
+    private static int sideEdge(final ArenaEventPayload event)
+    {
+        if (Announcer.ownSide(event.killer(), event.killerColony()))
+        {
+            final Minecraft mc = Minecraft.getInstance();
+            final Integer own = mc.player == null ? null : ColonyColors.of(mc.player);
+            return own == null ? GOLD : Layout.readable(own);
+        }
+        return Announcer.ownSide(event.victim(), event.victimColony()) ? ENEMY : 0;
     }
 
     private static String name(final Font font, final String name)
@@ -352,33 +505,34 @@ public final class ArenaHudLayer
         return font.width(name) <= widest ? name : font.plainSubstrByWidth(name, widest - font.width("…")) + "…";
     }
 
-    // Bottom right: the streak over the ammunition
+    // Bottom right: the ammunition, the streak on its left. One row: the vanilla subtitles stack from 30 GUI pixels
+    // above the bottom, a second row would sit under them
 
     private static void bottomRight(final GuiGraphics graphics, final Font font, final ArenaStatePayload state, final int screenWidth, final int screenHeight)
     {
-        final int right = screenWidth - MARGIN;
-        int bottom = screenHeight - MARGIN;
+        int right = screenWidth - MARGIN;
+        final int bottom = screenHeight - MARGIN;
+        final int top = bottom - PLATE_HEIGHT;
         final ItemStack ammo = ammoIcon(state);
         if (!ammo.isEmpty())
         {
             final String count = state.recharge() ? "" : state.ammo() + "/" + state.ammoCap();
             final int left = right - (3 + ICON + (count.isEmpty() ? 0 : 3 + font.width(count)) + 4);
-            InterregneHud.roundedPlate(graphics, left, bottom - PLATE_HEIGHT, right, bottom, PLATE, PLATE_EDGE, PLATE_LIGHT);
-            item(graphics, ammo, left + 3, bottom - PLATE_HEIGHT + 2);
+            InterregneHud.roundedPlate(graphics, left, top, right, bottom, PLATE, PLATE_EDGE, PLATE_LIGHT);
+            item(graphics, ammo, left + 3, top + 2);
             if (!count.isEmpty())
             {
-                graphics.drawString(font, count, left + 3 + ICON + 3, bottom - PLATE_HEIGHT + 4,
-                  Layout.lowAmmo(state.ammo(), state.ammoCap()) ? LOW : WHITE, true);
+                graphics.drawString(font, count, left + 3 + ICON + 3, top + 4, Layout.lowAmmo(state.ammo(), state.ammoCap()) ? LOW : WHITE, true);
             }
-            bottom -= PLATE_HEIGHT + 2;
+            right = left - 2;
         }
         if (state.streak() > 0)
         {
             final String streak = Integer.toString(state.streak());
             final int left = right - (3 + ICON + 3 + Math.max(font.width(streak), font.width("00")) + 4);
-            InterregneHud.roundedPlate(graphics, left, bottom - PLATE_HEIGHT, right, bottom, PLATE, PLATE_EDGE, PLATE_LIGHT);
-            item(graphics, new ItemStack(Items.SKELETON_SKULL), left + 3, bottom - PLATE_HEIGHT + 2);
-            graphics.drawString(font, streak, left + 3 + ICON + 3, bottom - PLATE_HEIGHT + 4, state.streak() >= 3 ? GOLD : WHITE, true);
+            InterregneHud.roundedPlate(graphics, left, top, right, bottom, PLATE, PLATE_EDGE, PLATE_LIGHT);
+            pixelIcon(graphics, FLAME_ICON, left + 4, top + 3, 0);
+            graphics.drawString(font, streak, left + 3 + ICON + 3, top + 4, state.streak() >= Layout.FEED_STREAK ? GOLD : WHITE, true);
         }
     }
 

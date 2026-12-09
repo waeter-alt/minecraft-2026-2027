@@ -210,13 +210,18 @@ public final class ArenaLoadout
      * arrows of the kit, under its cap, into the stacks already there; for a melee kit, its cooldowns shortened in
      * proportion (small: {@code crystalCooldownSmall}, large: {@code crystalCooldownLarge}).
      *
-     * @return whether it was taken: false at the cap, where it stays
+     * @return whether it was taken: false at the cap, or for a melee kit with no cooldown running, where it stays
      */
     public static boolean applyCrystal(final ServerPlayer player, final boolean large)
     {
         final ArenaKit kit = current(player);
         if (kit.recharge())
         {
+            // Nothing to shorten: the crystal stays for when it is worth something
+            if (!ArenaCooldowns.anyRunning(player))
+            {
+                return false;
+            }
             ArenaCooldowns.reduce(player, large ? Config.ARENA_CRYSTAL_COOLDOWN_LARGE.get() : Config.ARENA_CRYSTAL_COOLDOWN_SMALL.get());
             return true;
         }

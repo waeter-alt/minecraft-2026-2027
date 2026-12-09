@@ -239,6 +239,110 @@ public final class ArenaPickupTests
     }
 
     /**
+     * A golden pedestal keeps what it held: the rare item taken, its crystal is still there; one turned golden while
+     * empty goes on coming back under the gold, and shows its crystal once the rare item is gone (defect of lots 1 to 4).
+     */
+    @GameTest(template = "empty", batch = "arene_socles_dore", timeoutTicks = 400)
+    public static void goldenPedestalKeepsItsContent(final GameTestHelper helper)
+    {
+        kit(ARCHER_KIT);
+        final ArenaDefinition portes = ArenaSessionTests.open(helper);
+        final ServerLevel level = ArenaImporter.level(helper.getLevel().getServer(), portes);
+        final BlockPos pedestal = new BlockPos(3200, 150, 3100);
+        final ArenaDefinition arena = arena("test_socle_dore", portes, ArenaDefinition.Kind.FERMEE,
+          List.of(new ArenaDefinition.Pedestal(pedestal, ArenaPickups.CRYSTAL_SMALL)));
+        final ServerPlayer player = ArenaSessionTests.player(helper);
+        final Runnable cleanup = () -> {
+            ArenaPickups.resetRewardsForTest();
+            ArenaPickups.forgetForTest(arena);
+            clear(level, pedestal.offset(-1, -1, -1), pedestal.offset(1, 0, 1));
+            level.setChunkForced(pedestal.getX() >> 4, pedestal.getZ() >> 4, false);
+            done(player);
+        };
+        whenLoaded(helper, level, pedestal, 200, () -> step(cleanup, () -> {
+            floor(level, pedestal.offset(-1, -1, -1), pedestal.offset(1, -1, 1));
+            ArenaPickups.rewardsForTest(random -> new ItemStack(Items.NETHER_STAR));
+            ArenaPickups.forgetForTest(arena);
+            ArenaPickups.place(level, arena);
+            ArenaSessionTests.enter(helper, player);
+
+            // Full, then golden: the rare item first, the crystal still under it
+            helper.assertTrue(ArenaPickups.forceGold(level, arena), "le socle ne devient pas doré");
+            helper.assertTrue(ArenaPickups.content(arena, pedestal).startsWith("dore:"), "pas doré : " + ArenaPickups.content(arena, pedestal));
+            standOn(player, level, pedestal);
+            ArenaPickups.pickupsForTest(level, arena, List.of(player));
+            helper.assertTrue(player.getInventory().countItem(Items.NETHER_STAR) == 1, "objet rare pas donné");
+            helper.assertTrue(ArenaPickups.CRYSTAL_SMALL.equals(ArenaPickups.content(arena, pedestal)),
+              "le cristal du socle doré est perdu : " + ArenaPickups.content(arena, pedestal));
+            final ArenaPedestalBlockEntity shown = ArenaPickups.entity(level, pedestal);
+            helper.assertTrue(shown != null && shown.full() && shown.display().equals("interregne:arena_crystal_small"),
+              "le socle ne montre pas son cristal après l'objet rare : " + (shown == null ? "aucun" : shown.display()));
+            ArenaPickups.pickupsForTest(level, arena, List.of(player));
+            helper.assertTrue(ArenaSessionTests.count(player, Items.ARROW) == 16 + Config.ARENA_AMMO_SMALL.get(),
+              "le cristal resté n'a pas donné ses flèches : " + ArenaSessionTests.count(player, Items.ARROW));
+            helper.assertTrue("".equals(ArenaPickups.content(arena, pedestal)), "socle pas vidé par le cristal");
+
+            // Empty, then golden: the crystal comes back under the gold at its usual time
+            final int respawn = ArenaPickups.respawnTicks(ArenaPickups.CRYSTAL_SMALL);
+            ArenaPickups.advanceForTest(level, arena, respawn / 2);
+            helper.assertTrue(ArenaPickups.forceGold(level, arena), "le socle vide ne devient pas doré");
+            ArenaPickups.advanceForTest(level, arena, respawn - respawn / 2);
+            helper.assertTrue(ArenaPickups.content(arena, pedestal).startsWith("dore:"), "l'objet rare n'est plus montré");
+            ArenaPickups.pickupsForTest(level, arena, List.of(player));
+            helper.assertTrue(player.getInventory().countItem(Items.NETHER_STAR) == 2, "second objet rare pas donné");
+            helper.assertTrue(ArenaPickups.CRYSTAL_SMALL.equals(ArenaPickups.content(arena, pedestal)),
+              "le cristal revenu sous l'or manque : " + ArenaPickups.content(arena, pedestal));
+            cleanup.run();
+            helper.succeed();
+        }));
+    }
+
+    /**
+     * A melee kit with no cooldown running leaves the crystal on its pedestal (it would shorten nothing), and takes it
+     * once a cooldown runs (defect of lots 1 to 4).
+     */
+    @GameTest(template = "empty", batch = "arene_socles_sans_recharge", timeoutTicks = 400)
+    public static void crystalStaysWithoutCooldown(final GameTestHelper helper)
+    {
+        kit(MELEE_KIT);
+        final ArenaDefinition portes = ArenaSessionTests.open(helper);
+        final ServerLevel level = ArenaImporter.level(helper.getLevel().getServer(), portes);
+        final BlockPos pedestal = new BlockPos(3250, 150, 3100);
+        final ArenaDefinition arena = arena("test_socle_recharge", portes, ArenaDefinition.Kind.OUVERTE,
+          List.of(new ArenaDefinition.Pedestal(pedestal, ArenaPickups.CRYSTAL_SMALL)));
+        final ServerPlayer player = ArenaSessionTests.player(helper);
+        final Runnable cleanup = () -> {
+            ArenaPickups.forgetForTest(arena);
+            clear(level, pedestal.offset(-1, -1, -1), pedestal.offset(1, 0, 1));
+            level.setChunkForced(pedestal.getX() >> 4, pedestal.getZ() >> 4, false);
+            done(player);
+        };
+        whenLoaded(helper, level, pedestal, 200, () -> step(cleanup, () -> {
+            floor(level, pedestal.offset(-1, -1, -1), pedestal.offset(1, -1, 1));
+            ArenaPickups.forgetForTest(arena);
+            ArenaPickups.place(level, arena);
+            ArenaSessionTests.enter(helper, player);
+            helper.assertTrue(ArenaLoadout.current(player).recharge(), "le kit de test n'est pas de mêlée");
+            helper.assertFalse(ArenaCooldowns.anyRunning(player), "une recharge court déjà à l'entrée");
+            helper.assertFalse(ArenaLoadout.applyCrystal(player, false), "cristal pris sans recharge en cours");
+
+            standOn(player, level, pedestal);
+            ArenaPickups.pickupsForTest(level, arena, List.of(player));
+            helper.assertTrue(ArenaPickups.CRYSTAL_SMALL.equals(ArenaPickups.content(arena, pedestal)),
+              "cristal consommé sans recharge en cours : " + ArenaPickups.content(arena, pedestal));
+
+            player.getCooldowns().addCooldown(Items.ENDER_PEARL, 200);
+            helper.assertTrue(ArenaCooldowns.anyRunning(player), "la recharge de la perle n'est pas vue");
+            ArenaPickups.pickupsForTest(level, arena, List.of(player));
+            helper.assertTrue("".equals(ArenaPickups.content(arena, pedestal)), "cristal pas pris avec une recharge en cours");
+            helper.assertTrue(ArenaCooldowns.itemLeft(player, Items.ENDER_PEARL) == 150,
+              "recharge après le cristal : " + ArenaCooldowns.itemLeft(player, Items.ENDER_PEARL));
+            cleanup.run();
+            helper.succeed();
+        }));
+    }
+
+    /**
      * A victim drops half their arrows in small crystals, counted before the kit is cleared, for 30 s on the ground;
      * another player touching one gets arrows, never the crystal itself.
      */

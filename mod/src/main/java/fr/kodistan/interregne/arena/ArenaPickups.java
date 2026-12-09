@@ -65,7 +65,7 @@ public final class ArenaPickups
         String content = "";
         int left;
         int total;
-        /** The rare item of a golden pedestal, empty otherwise. */
+        /** The rare item of a golden pedestal, empty otherwise; the usual content stays under it, and its timer runs. */
         ItemStack golden = ItemStack.EMPTY;
 
         Slot(final BlockPos pos, final String type)
@@ -278,7 +278,7 @@ public final class ArenaPickups
     {
         for (final Slot slot : state.slots)
         {
-            if (slot.content.isEmpty() && slot.golden.isEmpty())
+            if (slot.content.isEmpty())
             {
                 slot.left -= ticks;
                 if (slot.left <= 0)
@@ -341,7 +341,6 @@ public final class ArenaPickups
         }
         final Slot slot = candidates.get(level.random.nextInt(candidates.size()));
         slot.golden = reward.copy();
-        slot.left = 0;
         show(level, slot);
         level.playSound(null, slot.pos, ArenaSounds.GOLD_PEDESTAL, SoundSource.BLOCKS, 4, 1);
         for (final ServerPlayer player : level.players())
@@ -447,7 +446,6 @@ public final class ArenaPickups
 
     private static boolean take(final ServerLevel level, final ArenaDefinition arena, final State state, final Slot slot, final ServerPlayer player)
     {
-        final String rarity;
         if (!slot.golden.isEmpty())
         {
             final ItemStack reward = slot.golden.copy();
@@ -458,28 +456,27 @@ public final class ArenaPickups
             }
             player.inventoryMenu.broadcastChanges();
             slot.golden = ItemStack.EMPTY;
-            rarity = "legendaire";
             arm(state, arena, level.random);
+            // What the pedestal held before it turned golden is still there, or goes on coming back
+            show(level, slot);
+            level.playSound(null, slot.pos, ArenaSounds.pedestal("legendaire"), SoundSource.PLAYERS, 1, 1);
+            return true;
         }
-        else
+        final boolean taken = switch (slot.content)
         {
-            final boolean taken = switch (slot.content)
-            {
-                case CRYSTAL_SMALL -> ArenaLoadout.applyCrystal(player, false);
-                case CRYSTAL_LARGE -> ArenaLoadout.applyCrystal(player, true);
-                default -> ArenaBonuses.apply(player, slot.content);
-            };
-            if (!taken)
-            {
-                return false;
-            }
-            rarity = rarity(slot.type);
+            case CRYSTAL_SMALL -> ArenaLoadout.applyCrystal(player, false);
+            case CRYSTAL_LARGE -> ArenaLoadout.applyCrystal(player, true);
+            default -> ArenaBonuses.apply(player, slot.content);
+        };
+        if (!taken)
+        {
+            return false;
         }
         slot.content = "";
         slot.total = respawnTicks(slot.type);
         slot.left = slot.total;
         show(level, slot);
-        level.playSound(null, slot.pos, ArenaSounds.pedestal(rarity), SoundSource.PLAYERS, 1, 1);
+        level.playSound(null, slot.pos, ArenaSounds.pedestal(rarity(slot.type)), SoundSource.PLAYERS, 1, 1);
         return true;
     }
 
