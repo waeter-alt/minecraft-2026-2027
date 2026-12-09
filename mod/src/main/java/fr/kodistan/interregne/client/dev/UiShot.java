@@ -7,6 +7,7 @@ import com.mojang.blaze3d.platform.Window;
 import fr.kodistan.interregne.InterregneMod;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.DeathScreen;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.neoforged.api.distmarker.Dist;
@@ -73,6 +74,7 @@ public final class UiShot
     private static List<String> commands = List.of();
     private static final List<Size> sizes = new ArrayList<>();
     private static boolean worldAsked;
+    private static boolean protectedPlayer;
     private static final List<Job> jobs = new ArrayList<>();
     private static int jobIndex;
     private static final List<String> report = new ArrayList<>();
@@ -181,6 +183,7 @@ public final class UiShot
         screen = props.getProperty("screen", "hub:intendance").trim();
         only = props.containsKey("only") ? List.of(props.getProperty("only").replace(" ", "").split(",")) : null;
         worldAsked = false;
+        protectedPlayer = false;
         commands = props.containsKey("commands") ? List.of(props.getProperty("commands").split(";")) : List.of();
         final String[] hover = props.getProperty("hover", "-1000,-1000").split(",");
         DevOverrides.hover = new int[] {Integer.parseInt(hover[0].trim()), Integer.parseInt(hover[1].trim())};
@@ -222,6 +225,13 @@ public final class UiShot
                 mc.createWorldOpenFlows().openWorld(world, () -> mc.setScreen(new TitleScreen()));
             }
             return;
+        }
+        if (!protectedPlayer || mc.player.isDeadOrDying())
+        {
+            // Before anything else: a mob could kill the player while the colony loads (SandboxV2 has slimes). A dead
+            // player is respawned first, and the new one protected on a later tick.
+            protectedPlayer = !mc.player.isDeadOrDying();
+            UiScenarios.protectPlayer();
         }
         if (colony == null || colony.getTownHall() == null)
         {
@@ -348,7 +358,16 @@ public final class UiShot
         final boolean exact = window.getWidth() == job.size().width() && window.getHeight() == job.size().height() && (int) window.getGuiScale() == job.size().scale();
         final String screenName = mc.screen == null ? "none" : mc.screen.getClass().getSimpleName();
         report.add(name + "  [" + screenName + "]" + (exact ? "" : "  (asked " + job.size().width() + "x" + job.size().height() + "@" + job.size().scale() + ")"));
-        for (final String problem : LayoutProbe.stop())
+        final List<String> found = new ArrayList<>(LayoutProbe.stop());
+        if (mc.screen instanceof DeathScreen || mc.player != null && mc.player.isDeadOrDying())
+        {
+            found.add("the player is dead: this is not the screen asked for");
+        }
+        else if (job.target().expected() != null && !job.target().expected().test(mc.screen))
+        {
+            found.add("unexpected screen " + screenName);
+        }
+        for (final String problem : found)
         {
             report.add("    ! " + problem);
             problems++;
@@ -362,6 +381,7 @@ public final class UiShot
     {
         DevOverrides.clear();
         mc.setScreen(null);
+        UiScenarios.restorePlayer();
         GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), savedWidth, savedHeight);
         mc.options.guiScale().set(savedScale);
         mc.resizeDisplay();

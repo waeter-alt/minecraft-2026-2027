@@ -76,8 +76,18 @@ public final class UiScenarios
      */
     private static final BlockPos NOWHERE = new BlockPos(0, -10_000, 0);
 
-    public record Target(String name, int settleTicks, Runnable open)
+    /**
+     * {@code expected}, when set, says which screen the capture must show: UiShot counts any other one (a death screen
+     * above all) as a problem, so a capture that went wrong cannot pass as a good one.
+     */
+    public record Target(String name, int settleTicks, Runnable open,
+                         @org.jetbrains.annotations.Nullable java.util.function.Predicate<net.minecraft.client.gui.screens.Screen> expected)
     {
+        public Target(final String name, final int settleTicks, final Runnable open)
+        {
+            this(name, settleTicks, open, null);
+        }
+
         Target(final String name, final Runnable open)
         {
             this(name, 0, open);
@@ -152,7 +162,7 @@ public final class UiScenarios
                 case "hubtool" -> hubTools(targets, arg, colony);
                 case "building" -> buildings(targets, arg, colony);
                 case "citizen" -> citizen(targets, arg, colony);
-                case "hud" -> targets.add(new Target("hud", () -> Minecraft.getInstance().setScreen(null)));
+                case "hud" -> targets.add(new Target("hud", 0, () -> Minecraft.getInstance().setScreen(null), java.util.Objects::isNull));
                 case "banner" -> {
                     // The colony's sign, one capture per kind of crate
                     for (final fr.kodistan.interregne.region.Crate crate : fr.kodistan.interregne.region.Crate.values())
@@ -218,8 +228,10 @@ public final class UiScenarios
                     }));
                     targets.add(new Target("casino-encaisser", () -> fr.kodistan.interregne.client.cite.ShopScreen.openForUiShot("croupier", -1, true, false, false)));
                 }
-                case "inventaire" -> targets.add(new Target("inventaire", 10, UiScenarios::inventory));
-                case "conteneur" -> targets.add(new Target("conteneur", 40, UiScenarios::container));
+                case "inventaire" -> targets.add(new Target("inventaire", 10, UiScenarios::inventory,
+                  screen -> screen instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen));
+                case "conteneur" -> targets.add(new Target("conteneur", 40, UiScenarios::container,
+                  screen -> screen != null && screen.getClass().getName().startsWith("net.p3pp3rf1y.sophisticatedbackpacks.")));
                 case "creatif" -> creative(targets, arg.isEmpty() ? "interregne:cite_kit" : arg);
                 case "portails" -> targets.add(new Target("portails", () -> fr.kodistan.interregne.client.cite.PortalScreen.openForUiShot()));
                 case "tableau" -> targets.add(new Target("tableau", () -> fr.kodistan.interregne.client.cite.GroupBoardScreen.openForUiShot()));
@@ -773,7 +785,14 @@ public final class UiScenarios
             final String player = mc.player.getGameProfile().getName();
             if (server != null)
             {
-                server.execute(() -> server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "gamemode creative " + player));
+                server.execute(() -> {
+                    final net.minecraft.server.level.ServerPlayer target = server.getPlayerList().getPlayerByName(player);
+                    if (target != null)
+                    {
+                        remember(target);
+                    }
+                    server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "gamemode creative " + player);
+                });
             }
             mc.gameMode.setLocalMode(net.minecraft.world.level.GameType.CREATIVE);
         }
@@ -877,15 +896,7 @@ public final class UiScenarios
         final Minecraft mc = Minecraft.getInstance();
         survival(mc);
         final var inventory = mc.player.getInventory();
-        final List<ItemStack> shown = new ArrayList<>();
-        shown.add(item("donjon:grappin", Items.GOLDEN_SWORD));
-        shown.add(new ItemStack(Items.NETHERITE_SWORD));
-        shown.add(new ItemStack(Items.DIAMOND_HELMET));
-        shown.add(new ItemStack(Items.IRON_PICKAXE));
-        shown.add(mendingBook(mc));
-        shown.add(new ItemStack(Items.GOLDEN_APPLE, 5));
-        shown.add(new ItemStack(Items.DIAMOND, 64));
-        shown.add(item("donjon:paravoile", Items.ELYTRA));
+        final List<ItemStack> shown = showcase(mc.level.registryAccess());
         for (int i = 0; i < shown.size(); i++)
         {
             inventory.setItem(9 + i, shown.get(i));
@@ -895,8 +906,9 @@ public final class UiScenarios
     }
 
     /**
-     * {@code conteneur}: a screen of another mod, a Sophisticated Backpacks backpack. The server puts a backpack (and the
-     * grapple, for a rarity frame) in free slots of the player's bag, then opens it; the mouse goes over the grapple.
+     * {@code conteneur}: a screen of another mod, a Sophisticated Backpacks backpack. The server puts a backpack in the
+     * hotbar and opens it, then puts the items of each rarity in the backpack's own slots (and the grapple in the
+     * player's bag), so the frames show in the other mod's slots. The mouse stays off the slots: no tooltip hides them.
      */
     private static void container()
     {
@@ -909,8 +921,9 @@ public final class UiScenarios
             return;
         }
         survival(mc);
+        // An earlier inventaire capture leaves the mouse armed over a slot
+        SlotHover.arm(-1);
         final java.util.UUID id = mc.player.getUUID();
-        final ItemStack grapple = item("donjon:grappin", Items.GOLDEN_SWORD);
         server.execute(() -> {
             final net.minecraft.server.level.ServerPlayer player = server.getPlayerList().getPlayer(id);
             if (player == null)
@@ -918,23 +931,18 @@ public final class UiScenarios
                 return;
             }
             final var inventory = player.getInventory();
-            int grappleSlot = -1;
+            final ItemStack grapple = item("donjon:grappin", Items.GOLDEN_SWORD);
+            boolean hasGrapple = false;
             for (int slot = 9; slot < 36; slot++)
             {
-                if (ItemStack.isSameItem(inventory.getItem(slot), grapple))
-                {
-                    grappleSlot = slot;
-                }
+                hasGrapple |= ItemStack.isSameItem(inventory.getItem(slot), grapple);
             }
-            if (grappleSlot < 0)
+            for (int slot = 9; slot < 36 && !hasGrapple; slot++)
             {
-                for (int slot = 9; slot < 36 && grappleSlot < 0; slot++)
+                if (inventory.getItem(slot).isEmpty())
                 {
-                    if (inventory.getItem(slot).isEmpty())
-                    {
-                        inventory.setItem(slot, grapple.copy());
-                        grappleSlot = slot;
-                    }
+                    inventory.setItem(slot, grapple.copy());
+                    hasGrapple = true;
                 }
             }
             int hand = -1;
@@ -950,28 +958,161 @@ public final class UiScenarios
                 fr.kodistan.interregne.InterregneMod.LOGGER.warn("UiShot conteneur : barre d'action pleine, rien n'est remplacé");
                 return;
             }
-            inventory.setItem(hand, new ItemStack(backpack.get()));
+            if (!inventory.getItem(hand).is(backpack.get()))
+            {
+                inventory.setItem(hand, new ItemStack(backpack.get()));
+            }
             inventory.selected = hand;
             player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetCarriedItemPacket(hand));
             player.inventoryMenu.broadcastChanges();
-            SlotHover.arm(Math.max(9, grappleSlot));
             inventory.getItem(hand).use(player.level(), player, net.minecraft.world.InteractionHand.MAIN_HAND);
+            if (player.containerMenu == player.inventoryMenu)
+            {
+                fr.kodistan.interregne.InterregneMod.LOGGER.warn("UiShot conteneur : le sac ne s'est pas ouvert");
+                return;
+            }
+            // The backpack's own slots come before the player's; upgrade slots refuse these items
+            final java.util.Iterator<ItemStack> items = showcase(player.level().registryAccess()).iterator();
+            ItemStack next = items.next();
+            for (final net.minecraft.world.inventory.Slot slot : player.containerMenu.slots)
+            {
+                if (slot.container instanceof net.minecraft.world.entity.player.Inventory || !slot.mayPlace(next))
+                {
+                    continue;
+                }
+                if (slot.getItem().isEmpty())
+                {
+                    slot.set(next);
+                }
+                else if (!ItemStack.isSameItemSameComponents(slot.getItem(), next))
+                {
+                    continue;
+                }
+                if (!items.hasNext())
+                {
+                    break;
+                }
+                next = items.next();
+            }
+            player.containerMenu.broadcastChanges();
         });
     }
 
+    /** One or more items of each rarity, from the dungeon grapple (legendary) down to diamonds. */
+    private static List<ItemStack> showcase(final net.minecraft.core.RegistryAccess registries)
+    {
+        final List<ItemStack> shown = new ArrayList<>();
+        shown.add(item("donjon:grappin", Items.GOLDEN_SWORD));
+        shown.add(new ItemStack(Items.NETHERITE_SWORD));
+        shown.add(new ItemStack(Items.DIAMOND_HELMET));
+        shown.add(new ItemStack(Items.IRON_PICKAXE));
+        shown.add(mendingBook(registries));
+        shown.add(new ItemStack(Items.GOLDEN_APPLE, 5));
+        shown.add(new ItemStack(Items.DIAMOND, 64));
+        shown.add(item("donjon:paravoile", Items.ELYTRA));
+        return shown;
+    }
+
+    /**
+     * Survival, so InventoryScreen does not turn itself into the creative one, but the player can't be hurt: a capture
+     * that ends on a death screen proves nothing (slimes of the superflat SandboxV2 killed him once). The game mode and
+     * the invulnerability are put back by {@link #restorePlayer()} at the end of the session.
+     */
     private static void survival(final Minecraft mc)
     {
-        // The survival inventory: InventoryScreen turns itself into the creative one otherwise
-        if (mc.gameMode.hasInfiniteItems())
+        final var server = mc.getSingleplayerServer();
+        if (server != null)
         {
-            final var server = mc.getSingleplayerServer();
-            final String player = mc.player.getGameProfile().getName();
-            if (server != null)
-            {
-                server.execute(() -> server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "gamemode survival " + player));
-            }
-            mc.gameMode.setLocalMode(net.minecraft.world.level.GameType.SURVIVAL);
+            final java.util.UUID id = mc.player.getUUID();
+            server.execute(() -> {
+                final net.minecraft.server.level.ServerPlayer player = server.getPlayerList().getPlayer(id);
+                if (player == null)
+                {
+                    return;
+                }
+                remember(player);
+                player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+                player.getAbilities().invulnerable = true;
+                player.onUpdateAbilities();
+                player.setHealth(player.getMaxHealth());
+                player.getFoodData().setFoodLevel(20);
+            });
         }
+        mc.gameMode.setLocalMode(net.minecraft.world.level.GameType.SURVIVAL);
+    }
+
+    /**
+     * From the moment the world is loaded until {@link #restorePlayer()}: the player can't be hurt, whatever game mode
+     * the save left him in, and a player the save left dead is respawned, so no capture shows a death screen.
+     */
+    static void protectPlayer()
+    {
+        final Minecraft mc = Minecraft.getInstance();
+        final var server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null)
+        {
+            return;
+        }
+        if (mc.player.isDeadOrDying())
+        {
+            mc.player.respawn();
+        }
+        final java.util.UUID id = mc.player.getUUID();
+        server.execute(() -> {
+            final net.minecraft.server.level.ServerPlayer player = server.getPlayerList().getPlayer(id);
+            if (player == null || player.isDeadOrDying())
+            {
+                return;
+            }
+            remember(player);
+            player.getAbilities().invulnerable = true;
+            player.onUpdateAbilities();
+            player.setHealth(player.getMaxHealth());
+        });
+    }
+
+    @org.jetbrains.annotations.Nullable
+    private static net.minecraft.world.level.GameType savedMode;
+    private static boolean savedInvulnerable;
+
+    /** On the server thread: the player's own game mode and invulnerability, kept the first time a target changes them. */
+    private static void remember(final net.minecraft.server.level.ServerPlayer player)
+    {
+        if (savedMode == null)
+        {
+            savedMode = player.gameMode.getGameModeForPlayer();
+            savedInvulnerable = player.getAbilities().invulnerable;
+        }
+    }
+
+    /**
+     * Puts back the game mode and invulnerability the player had before the capture session ({@code inventaire},
+     * {@code conteneur} and {@code creatif} change them, and the integrated server writes them in the save).
+     */
+    static void restorePlayer()
+    {
+        final Minecraft mc = Minecraft.getInstance();
+        final var server = mc.getSingleplayerServer();
+        if (savedMode == null || server == null || mc.player == null)
+        {
+            return;
+        }
+        final net.minecraft.world.level.GameType mode = savedMode;
+        final boolean invulnerable = savedInvulnerable;
+        savedMode = null;
+        final java.util.UUID id = mc.player.getUUID();
+        server.execute(() -> {
+            final net.minecraft.server.level.ServerPlayer player = server.getPlayerList().getPlayer(id);
+            if (player == null)
+            {
+                return;
+            }
+            player.setGameMode(mode);
+            mode.updatePlayerAbilities(player.getAbilities());
+            player.getAbilities().invulnerable = invulnerable || player.getAbilities().invulnerable;
+            player.onUpdateAbilities();
+        });
+        mc.gameMode.setLocalMode(mode);
     }
 
     private static ItemStack item(final String id, final net.minecraft.world.item.Item fallback)
@@ -979,9 +1120,9 @@ public final class UiScenarios
         return new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(net.minecraft.resources.ResourceLocation.parse(id)).orElse(fallback));
     }
 
-    private static ItemStack mendingBook(final Minecraft mc)
+    private static ItemStack mendingBook(final net.minecraft.core.RegistryAccess registries)
     {
-        final var enchantments = mc.level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT);
+        final var enchantments = registries.registryOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT);
         return net.minecraft.world.item.EnchantedBookItem.createForEnchantment(
           new net.minecraft.world.item.enchantment.EnchantmentInstance(enchantments.getHolderOrThrow(net.minecraft.world.item.enchantment.Enchantments.MENDING), 1));
     }
