@@ -2,7 +2,6 @@ package fr.kodistan.interregne.cite.kit;
 
 import fr.kodistan.interregne.cite.build.Mat;
 import fr.kodistan.interregne.cite.build.Palette;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Field;
@@ -18,10 +17,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * No vanilla palette left: every kit material the city asks for by name exists in the kit, with its resources. Disabled
- * until the Blockbench task that models the last palettes (T5) turns it on.
+ * No vanilla palette left: every kit material the city asks for by name exists in the kit, with its resources.
  */
-@Disabled("rallumé par T5, une fois les 10 palettes faites dans Blockbench")
 class PalettesKitTest
 {
     private static final List<String> HOLDERS = List.of("fr.kodistan.interregne.cite.build.Palettes", "fr.kodistan.interregne.cite.centre.Detail",

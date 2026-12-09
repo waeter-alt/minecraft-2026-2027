@@ -1,13 +1,13 @@
 {
   "variants": {
     "facing=north,part=0": {
-      "model": "interregne:block/geant_vide"
+      "model": "interregne:block/marteau_geant_t0"
     },
     "facing=north,part=1": {
-      "model": "interregne:block/geant_vide"
+      "model": "interregne:block/marteau_geant_t1"
     },
     "facing=north,part=2": {
-      "model": "interregne:block/geant_vide"
+      "model": "interregne:block/marteau_geant_t2"
     },
     "facing=north,part=3": {
       "model": "interregne:block/geant_vide"
@@ -193,15 +193,15 @@
       "model": "interregne:block/geant_vide"
     },
     "facing=east,part=0": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/marteau_geant_t0",
       "y": 90
     },
     "facing=east,part=1": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/marteau_geant_t1",
       "y": 90
     },
     "facing=east,part=2": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/marteau_geant_t2",
       "y": 90
     },
     "facing=east,part=3": {
@@ -449,15 +449,15 @@
       "y": 90
     },
     "facing=south,part=0": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/marteau_geant_t0",
       "y": 180
     },
     "facing=south,part=1": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/marteau_geant_t1",
       "y": 180
     },
     "facing=south,part=2": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/marteau_geant_t2",
       "y": 180
     },
     "facing=south,part=3": {
@@ -705,15 +705,15 @@
       "y": 180
     },
     "facing=west,part=0": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/marteau_geant_t0",
       "y": 270
     },
     "facing=west,part=1": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/marteau_geant_t1",
       "y": 270
     },
     "facing=west,part=2": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/marteau_geant_t2",
       "y": 270
     },
     "facing=west,part=3": {

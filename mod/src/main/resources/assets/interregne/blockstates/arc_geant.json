@@ -4,13 +4,13 @@
       "model": "interregne:block/geant_vide"
     },
     "facing=north,part=1": {
-      "model": "interregne:block/geant_vide"
+      "model": "interregne:block/arc_geant_t1"
     },
     "facing=north,part=2": {
-      "model": "interregne:block/geant_vide"
+      "model": "interregne:block/arc_geant_t2"
     },
     "facing=north,part=3": {
-      "model": "interregne:block/geant_vide"
+      "model": "interregne:block/arc_geant_t3"
     },
     "facing=north,part=4": {
       "model": "interregne:block/geant_vide"
@@ -25,13 +25,13 @@
       "model": "interregne:block/geant_vide"
     },
     "facing=north,part=8": {
-      "model": "interregne:block/geant_vide"
+      "model": "interregne:block/arc_geant_t8"
     },
     "facing=north,part=9": {
-      "model": "interregne:block/geant_vide"
+      "model": "interregne:block/arc_geant_t9"
     },
     "facing=north,part=10": {
-      "model": "interregne:block/geant_vide"
+      "model": "interregne:block/arc_geant_t10"
     },
     "facing=north,part=11": {
       "model": "interregne:block/geant_vide"
@@ -43,37 +43,37 @@
       "model": "interregne:block/geant_vide"
     },
     "facing=north,part=14": {
-      "model": "interregne:block/geant_vide"
+      "model": "interregne:block/arc_geant_t14"
     },
     "facing=north,part=15": {
-      "model": "interregne:block/geant_vide"
+      "model": "interregne:block/arc_geant_t15"
     },
     "facing=north,part=16": {
-      "model": "interregne:block/geant_vide"
+      "model": "interregne:block/arc_geant_t16"
     },
     "facing=north,part=17": {
-      "model": "interregne:block/geant_vide"
+      "model": "interregne:block/arc_geant_t17"
     },
     "facing=north,part=18": {
-      "model": "interregne:block/geant_vide"
+      "model": "interregne:block/arc_geant_t18"
     },
     "facing=north,part=19": {
-      "model": "interregne:block/geant_vide"
+      "model": "interregne:block/arc_geant_t19"
     },
     "facing=north,part=20": {
-      "model": "interregne:block/geant_vide"
+      "model": "interregne:block/arc_geant_t20"
     },
     "facing=north,part=21": {
-      "model": "interregne:block/geant_vide"
+      "model": "interregne:block/arc_geant_t21"
     },
     "facing=north,part=22": {
-      "model": "interregne:block/geant_vide"
+      "model": "interregne:block/arc_geant_t22"
     },
     "facing=north,part=23": {
       "model": "interregne:block/geant_vide"
     },
     "facing=north,part=24": {
-      "model": "interregne:block/geant_vide"
+      "model": "interregne:block/arc_geant_t24"
     },
     "facing=north,part=25": {
       "model": "interregne:block/geant_vide"
@@ -88,13 +88,13 @@
       "model": "interregne:block/geant_vide"
     },
     "facing=north,part=29": {
-      "model": "interregne:block/geant_vide"
+      "model": "interregne:block/arc_geant_t29"
     },
     "facing=north,part=30": {
-      "model": "interregne:block/geant_vide"
+      "model": "interregne:block/arc_geant_t30"
     },
     "facing=north,part=31": {
-      "model": "interregne:block/geant_vide"
+      "model": "interregne:block/arc_geant_t31"
     },
     "facing=north,part=32": {
       "model": "interregne:block/geant_vide"
@@ -109,10 +109,10 @@
       "model": "interregne:block/geant_vide"
     },
     "facing=north,part=36": {
-      "model": "interregne:block/geant_vide"
+      "model": "interregne:block/arc_geant_t36"
     },
     "facing=north,part=37": {
-      "model": "interregne:block/geant_vide"
+      "model": "interregne:block/arc_geant_t37"
     },
     "facing=north,part=38": {
       "model": "interregne:block/geant_vide"
@@ -197,15 +197,15 @@
       "y": 90
     },
     "facing=east,part=1": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t1",
       "y": 90
     },
     "facing=east,part=2": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t2",
       "y": 90
     },
     "facing=east,part=3": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t3",
       "y": 90
     },
     "facing=east,part=4": {
@@ -225,15 +225,15 @@
       "y": 90
     },
     "facing=east,part=8": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t8",
       "y": 90
     },
     "facing=east,part=9": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t9",
       "y": 90
     },
     "facing=east,part=10": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t10",
       "y": 90
     },
     "facing=east,part=11": {
@@ -249,39 +249,39 @@
       "y": 90
     },
     "facing=east,part=14": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t14",
       "y": 90
     },
     "facing=east,part=15": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t15",
       "y": 90
     },
     "facing=east,part=16": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t16",
       "y": 90
     },
     "facing=east,part=17": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t17",
       "y": 90
     },
     "facing=east,part=18": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t18",
       "y": 90
     },
     "facing=east,part=19": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t19",
       "y": 90
     },
     "facing=east,part=20": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t20",
       "y": 90
     },
     "facing=east,part=21": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t21",
       "y": 90
     },
     "facing=east,part=22": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t22",
       "y": 90
     },
     "facing=east,part=23": {
@@ -289,7 +289,7 @@
       "y": 90
     },
     "facing=east,part=24": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t24",
       "y": 90
     },
     "facing=east,part=25": {
@@ -309,15 +309,15 @@
       "y": 90
     },
     "facing=east,part=29": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t29",
       "y": 90
     },
     "facing=east,part=30": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t30",
       "y": 90
     },
     "facing=east,part=31": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t31",
       "y": 90
     },
     "facing=east,part=32": {
@@ -337,11 +337,11 @@
       "y": 90
     },
     "facing=east,part=36": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t36",
       "y": 90
     },
     "facing=east,part=37": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t37",
       "y": 90
     },
     "facing=east,part=38": {
@@ -453,15 +453,15 @@
       "y": 180
     },
     "facing=south,part=1": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t1",
       "y": 180
     },
     "facing=south,part=2": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t2",
       "y": 180
     },
     "facing=south,part=3": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t3",
       "y": 180
     },
     "facing=south,part=4": {
@@ -481,15 +481,15 @@
       "y": 180
     },
     "facing=south,part=8": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t8",
       "y": 180
     },
     "facing=south,part=9": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t9",
       "y": 180
     },
     "facing=south,part=10": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t10",
       "y": 180
     },
     "facing=south,part=11": {
@@ -505,39 +505,39 @@
       "y": 180
     },
     "facing=south,part=14": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t14",
       "y": 180
     },
     "facing=south,part=15": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t15",
       "y": 180
     },
     "facing=south,part=16": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t16",
       "y": 180
     },
     "facing=south,part=17": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t17",
       "y": 180
     },
     "facing=south,part=18": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t18",
       "y": 180
     },
     "facing=south,part=19": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t19",
       "y": 180
     },
     "facing=south,part=20": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t20",
       "y": 180
     },
     "facing=south,part=21": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t21",
       "y": 180
     },
     "facing=south,part=22": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t22",
       "y": 180
     },
     "facing=south,part=23": {
@@ -545,7 +545,7 @@
       "y": 180
     },
     "facing=south,part=24": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t24",
       "y": 180
     },
     "facing=south,part=25": {
@@ -565,15 +565,15 @@
       "y": 180
     },
     "facing=south,part=29": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t29",
       "y": 180
     },
     "facing=south,part=30": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t30",
       "y": 180
     },
     "facing=south,part=31": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t31",
       "y": 180
     },
     "facing=south,part=32": {
@@ -593,11 +593,11 @@
       "y": 180
     },
     "facing=south,part=36": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t36",
       "y": 180
     },
     "facing=south,part=37": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t37",
       "y": 180
     },
     "facing=south,part=38": {
@@ -709,15 +709,15 @@
       "y": 270
     },
     "facing=west,part=1": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t1",
       "y": 270
     },
     "facing=west,part=2": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t2",
       "y": 270
     },
     "facing=west,part=3": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t3",
       "y": 270
     },
     "facing=west,part=4": {
@@ -737,15 +737,15 @@
       "y": 270
     },
     "facing=west,part=8": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t8",
       "y": 270
     },
     "facing=west,part=9": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t9",
       "y": 270
     },
     "facing=west,part=10": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t10",
       "y": 270
     },
     "facing=west,part=11": {
@@ -761,39 +761,39 @@
       "y": 270
     },
     "facing=west,part=14": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t14",
       "y": 270
     },
     "facing=west,part=15": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t15",
       "y": 270
     },
     "facing=west,part=16": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t16",
       "y": 270
     },
     "facing=west,part=17": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t17",
       "y": 270
     },
     "facing=west,part=18": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t18",
       "y": 270
     },
     "facing=west,part=19": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t19",
       "y": 270
     },
     "facing=west,part=20": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t20",
       "y": 270
     },
     "facing=west,part=21": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t21",
       "y": 270
     },
     "facing=west,part=22": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t22",
       "y": 270
     },
     "facing=west,part=23": {
@@ -801,7 +801,7 @@
       "y": 270
     },
     "facing=west,part=24": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t24",
       "y": 270
     },
     "facing=west,part=25": {
@@ -821,15 +821,15 @@
       "y": 270
     },
     "facing=west,part=29": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t29",
       "y": 270
     },
     "facing=west,part=30": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t30",
       "y": 270
     },
     "facing=west,part=31": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t31",
       "y": 270
     },
     "facing=west,part=32": {
@@ -849,11 +849,11 @@
       "y": 270
     },
     "facing=west,part=36": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t36",
       "y": 270
     },
     "facing=west,part=37": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/arc_geant_t37",
       "y": 270
     },
     "facing=west,part=38": {

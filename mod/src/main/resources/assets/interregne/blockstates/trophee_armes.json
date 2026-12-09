@@ -1,7 +1,7 @@
 {
   "variants": {
     "facing=north,part=0": {
-      "model": "interregne:block/geant_vide"
+      "model": "interregne:block/trophee_armes_t0"
     },
     "facing=north,part=1": {
       "model": "interregne:block/geant_vide"
@@ -10,22 +10,22 @@
       "model": "interregne:block/geant_vide"
     },
     "facing=north,part=3": {
-      "model": "interregne:block/geant_vide"
+      "model": "interregne:block/trophee_armes_t3"
     },
     "facing=north,part=4": {
-      "model": "interregne:block/geant_vide"
+      "model": "interregne:block/trophee_armes_t4"
     },
     "facing=north,part=5": {
-      "model": "interregne:block/geant_vide"
+      "model": "interregne:block/trophee_armes_t5"
     },
     "facing=north,part=6": {
-      "model": "interregne:block/geant_vide"
+      "model": "interregne:block/trophee_armes_t6"
     },
     "facing=north,part=7": {
-      "model": "interregne:block/geant_vide"
+      "model": "interregne:block/trophee_armes_t7"
     },
     "facing=north,part=8": {
-      "model": "interregne:block/geant_vide"
+      "model": "interregne:block/trophee_armes_t8"
     },
     "facing=north,part=9": {
       "model": "interregne:block/geant_vide"
@@ -34,46 +34,46 @@
       "model": "interregne:block/geant_vide"
     },
     "facing=north,part=11": {
-      "model": "interregne:block/geant_vide"
+      "model": "interregne:block/trophee_armes_t11"
     },
     "facing=north,part=12": {
-      "model": "interregne:block/geant_vide"
+      "model": "interregne:block/trophee_armes_t12"
     },
     "facing=north,part=13": {
-      "model": "interregne:block/geant_vide"
+      "model": "interregne:block/trophee_armes_t13"
     },
     "facing=north,part=14": {
       "model": "interregne:block/geant_vide"
     },
     "facing=north,part=15": {
-      "model": "interregne:block/geant_vide"
+      "model": "interregne:block/trophee_armes_t15"
     },
     "facing=north,part=16": {
-      "model": "interregne:block/geant_vide"
+      "model": "interregne:block/trophee_armes_t16"
     },
     "facing=north,part=17": {
-      "model": "interregne:block/geant_vide"
+      "model": "interregne:block/trophee_armes_t17"
     },
     "facing=north,part=18": {
-      "model": "interregne:block/geant_vide"
+      "model": "interregne:block/trophee_armes_t18"
     },
     "facing=north,part=19": {
       "model": "interregne:block/geant_vide"
     },
     "facing=north,part=20": {
-      "model": "interregne:block/geant_vide"
+      "model": "interregne:block/trophee_armes_t20"
     },
     "facing=north,part=21": {
-      "model": "interregne:block/geant_vide"
+      "model": "interregne:block/trophee_armes_t21"
     },
     "facing=north,part=22": {
-      "model": "interregne:block/geant_vide"
+      "model": "interregne:block/trophee_armes_t22"
     },
     "facing=north,part=23": {
-      "model": "interregne:block/geant_vide"
+      "model": "interregne:block/trophee_armes_t23"
     },
     "facing=north,part=24": {
-      "model": "interregne:block/geant_vide"
+      "model": "interregne:block/trophee_armes_t24"
     },
     "facing=north,part=25": {
       "model": "interregne:block/geant_vide"
@@ -193,7 +193,7 @@
       "model": "interregne:block/geant_vide"
     },
     "facing=east,part=0": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/trophee_armes_t0",
       "y": 90
     },
     "facing=east,part=1": {
@@ -205,27 +205,27 @@
       "y": 90
     },
     "facing=east,part=3": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/trophee_armes_t3",
       "y": 90
     },
     "facing=east,part=4": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/trophee_armes_t4",
       "y": 90
     },
     "facing=east,part=5": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/trophee_armes_t5",
       "y": 90
     },
     "facing=east,part=6": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/trophee_armes_t6",
       "y": 90
     },
     "facing=east,part=7": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/trophee_armes_t7",
       "y": 90
     },
     "facing=east,part=8": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/trophee_armes_t8",
       "y": 90
     },
     "facing=east,part=9": {
@@ -237,15 +237,15 @@
       "y": 90
     },
     "facing=east,part=11": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/trophee_armes_t11",
       "y": 90
     },
     "facing=east,part=12": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/trophee_armes_t12",
       "y": 90
     },
     "facing=east,part=13": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/trophee_armes_t13",
       "y": 90
     },
     "facing=east,part=14": {
@@ -253,19 +253,19 @@
       "y": 90
     },
     "facing=east,part=15": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/trophee_armes_t15",
       "y": 90
     },
     "facing=east,part=16": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/trophee_armes_t16",
       "y": 90
     },
     "facing=east,part=17": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/trophee_armes_t17",
       "y": 90
     },
     "facing=east,part=18": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/trophee_armes_t18",
       "y": 90
     },
     "facing=east,part=19": {
@@ -273,23 +273,23 @@
       "y": 90
     },
     "facing=east,part=20": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/trophee_armes_t20",
       "y": 90
     },
     "facing=east,part=21": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/trophee_armes_t21",
       "y": 90
     },
     "facing=east,part=22": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/trophee_armes_t22",
       "y": 90
     },
     "facing=east,part=23": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/trophee_armes_t23",
       "y": 90
     },
     "facing=east,part=24": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/trophee_armes_t24",
       "y": 90
     },
     "facing=east,part=25": {
@@ -449,7 +449,7 @@
       "y": 90
     },
     "facing=south,part=0": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/trophee_armes_t0",
       "y": 180
     },
     "facing=south,part=1": {
@@ -461,27 +461,27 @@
       "y": 180
     },
     "facing=south,part=3": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/trophee_armes_t3",
       "y": 180
     },
     "facing=south,part=4": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/trophee_armes_t4",
       "y": 180
     },
     "facing=south,part=5": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/trophee_armes_t5",
       "y": 180
     },
     "facing=south,part=6": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/trophee_armes_t6",
       "y": 180
     },
     "facing=south,part=7": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/trophee_armes_t7",
       "y": 180
     },
     "facing=south,part=8": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/trophee_armes_t8",
       "y": 180
     },
     "facing=south,part=9": {
@@ -493,15 +493,15 @@
       "y": 180
     },
     "facing=south,part=11": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/trophee_armes_t11",
       "y": 180
     },
     "facing=south,part=12": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/trophee_armes_t12",
       "y": 180
     },
     "facing=south,part=13": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/trophee_armes_t13",
       "y": 180
     },
     "facing=south,part=14": {
@@ -509,19 +509,19 @@
       "y": 180
     },
     "facing=south,part=15": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/trophee_armes_t15",
       "y": 180
     },
     "facing=south,part=16": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/trophee_armes_t16",
       "y": 180
     },
     "facing=south,part=17": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/trophee_armes_t17",
       "y": 180
     },
     "facing=south,part=18": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/trophee_armes_t18",
       "y": 180
     },
     "facing=south,part=19": {
@@ -529,23 +529,23 @@
       "y": 180
     },
     "facing=south,part=20": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/trophee_armes_t20",
       "y": 180
     },
     "facing=south,part=21": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/trophee_armes_t21",
       "y": 180
     },
     "facing=south,part=22": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/trophee_armes_t22",
       "y": 180
     },
     "facing=south,part=23": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/trophee_armes_t23",
       "y": 180
     },
     "facing=south,part=24": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/trophee_armes_t24",
       "y": 180
     },
     "facing=south,part=25": {
@@ -705,7 +705,7 @@
       "y": 180
     },
     "facing=west,part=0": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/trophee_armes_t0",
       "y": 270
     },
     "facing=west,part=1": {
@@ -717,27 +717,27 @@
       "y": 270
     },
     "facing=west,part=3": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/trophee_armes_t3",
       "y": 270
     },
     "facing=west,part=4": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/trophee_armes_t4",
       "y": 270
     },
     "facing=west,part=5": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/trophee_armes_t5",
       "y": 270
     },
     "facing=west,part=6": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/trophee_armes_t6",
       "y": 270
     },
     "facing=west,part=7": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/trophee_armes_t7",
       "y": 270
     },
     "facing=west,part=8": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/trophee_armes_t8",
       "y": 270
     },
     "facing=west,part=9": {
@@ -749,15 +749,15 @@
       "y": 270
     },
     "facing=west,part=11": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/trophee_armes_t11",
       "y": 270
     },
     "facing=west,part=12": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/trophee_armes_t12",
       "y": 270
     },
     "facing=west,part=13": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/trophee_armes_t13",
       "y": 270
     },
     "facing=west,part=14": {
@@ -765,19 +765,19 @@
       "y": 270
     },
     "facing=west,part=15": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/trophee_armes_t15",
       "y": 270
     },
     "facing=west,part=16": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/trophee_armes_t16",
       "y": 270
     },
     "facing=west,part=17": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/trophee_armes_t17",
       "y": 270
     },
     "facing=west,part=18": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/trophee_armes_t18",
       "y": 270
     },
     "facing=west,part=19": {
@@ -785,23 +785,23 @@
       "y": 270
     },
     "facing=west,part=20": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/trophee_armes_t20",
       "y": 270
     },
     "facing=west,part=21": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/trophee_armes_t21",
       "y": 270
     },
     "facing=west,part=22": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/trophee_armes_t22",
       "y": 270
     },
     "facing=west,part=23": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/trophee_armes_t23",
       "y": 270
     },
     "facing=west,part=24": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/trophee_armes_t24",
       "y": 270
     },
     "facing=west,part=25": {

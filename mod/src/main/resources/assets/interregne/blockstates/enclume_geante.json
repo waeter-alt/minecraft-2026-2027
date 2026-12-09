@@ -1,52 +1,52 @@
 {
   "variants": {
     "facing=north,part=0": {
-      "model": "interregne:block/geant_vide"
+      "model": "interregne:block/enclume_geante_t0"
     },
     "facing=north,part=1": {
-      "model": "interregne:block/geant_vide"
+      "model": "interregne:block/enclume_geante_t1"
     },
     "facing=north,part=2": {
-      "model": "interregne:block/geant_vide"
+      "model": "interregne:block/enclume_geante_t2"
     },
     "facing=north,part=3": {
-      "model": "interregne:block/geant_vide"
+      "model": "interregne:block/enclume_geante_t3"
     },
     "facing=north,part=4": {
-      "model": "interregne:block/geant_vide"
+      "model": "interregne:block/enclume_geante_t4"
     },
     "facing=north,part=5": {
-      "model": "interregne:block/geant_vide"
+      "model": "interregne:block/enclume_geante_t5"
     },
     "facing=north,part=6": {
-      "model": "interregne:block/geant_vide"
+      "model": "interregne:block/enclume_geante_t6"
     },
     "facing=north,part=7": {
-      "model": "interregne:block/geant_vide"
+      "model": "interregne:block/enclume_geante_t7"
     },
     "facing=north,part=8": {
-      "model": "interregne:block/geant_vide"
+      "model": "interregne:block/enclume_geante_t8"
     },
     "facing=north,part=9": {
-      "model": "interregne:block/geant_vide"
+      "model": "interregne:block/enclume_geante_t9"
     },
     "facing=north,part=10": {
-      "model": "interregne:block/geant_vide"
+      "model": "interregne:block/enclume_geante_t10"
     },
     "facing=north,part=11": {
-      "model": "interregne:block/geant_vide"
+      "model": "interregne:block/enclume_geante_t11"
     },
     "facing=north,part=12": {
-      "model": "interregne:block/geant_vide"
+      "model": "interregne:block/enclume_geante_t12"
     },
     "facing=north,part=13": {
-      "model": "interregne:block/geant_vide"
+      "model": "interregne:block/enclume_geante_t13"
     },
     "facing=north,part=14": {
-      "model": "interregne:block/geant_vide"
+      "model": "interregne:block/enclume_geante_t14"
     },
     "facing=north,part=15": {
-      "model": "interregne:block/geant_vide"
+      "model": "interregne:block/enclume_geante_t15"
     },
     "facing=north,part=16": {
       "model": "interregne:block/geant_vide"
@@ -193,67 +193,67 @@
       "model": "interregne:block/geant_vide"
     },
     "facing=east,part=0": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/enclume_geante_t0",
       "y": 90
     },
     "facing=east,part=1": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/enclume_geante_t1",
       "y": 90
     },
     "facing=east,part=2": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/enclume_geante_t2",
       "y": 90
     },
     "facing=east,part=3": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/enclume_geante_t3",
       "y": 90
     },
     "facing=east,part=4": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/enclume_geante_t4",
       "y": 90
     },
     "facing=east,part=5": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/enclume_geante_t5",
       "y": 90
     },
     "facing=east,part=6": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/enclume_geante_t6",
       "y": 90
     },
     "facing=east,part=7": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/enclume_geante_t7",
       "y": 90
     },
     "facing=east,part=8": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/enclume_geante_t8",
       "y": 90
     },
     "facing=east,part=9": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/enclume_geante_t9",
       "y": 90
     },
     "facing=east,part=10": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/enclume_geante_t10",
       "y": 90
     },
     "facing=east,part=11": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/enclume_geante_t11",
       "y": 90
     },
     "facing=east,part=12": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/enclume_geante_t12",
       "y": 90
     },
     "facing=east,part=13": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/enclume_geante_t13",
       "y": 90
     },
     "facing=east,part=14": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/enclume_geante_t14",
       "y": 90
     },
     "facing=east,part=15": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/enclume_geante_t15",
       "y": 90
     },
     "facing=east,part=16": {
@@ -449,67 +449,67 @@
       "y": 90
     },
     "facing=south,part=0": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/enclume_geante_t0",
       "y": 180
     },
     "facing=south,part=1": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/enclume_geante_t1",
       "y": 180
     },
     "facing=south,part=2": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/enclume_geante_t2",
       "y": 180
     },
     "facing=south,part=3": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/enclume_geante_t3",
       "y": 180
     },
     "facing=south,part=4": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/enclume_geante_t4",
       "y": 180
     },
     "facing=south,part=5": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/enclume_geante_t5",
       "y": 180
     },
     "facing=south,part=6": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/enclume_geante_t6",
       "y": 180
     },
     "facing=south,part=7": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/enclume_geante_t7",
       "y": 180
     },
     "facing=south,part=8": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/enclume_geante_t8",
       "y": 180
     },
     "facing=south,part=9": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/enclume_geante_t9",
       "y": 180
     },
     "facing=south,part=10": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/enclume_geante_t10",
       "y": 180
     },
     "facing=south,part=11": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/enclume_geante_t11",
       "y": 180
     },
     "facing=south,part=12": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/enclume_geante_t12",
       "y": 180
     },
     "facing=south,part=13": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/enclume_geante_t13",
       "y": 180
     },
     "facing=south,part=14": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/enclume_geante_t14",
       "y": 180
     },
     "facing=south,part=15": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/enclume_geante_t15",
       "y": 180
     },
     "facing=south,part=16": {
@@ -705,67 +705,67 @@
       "y": 180
     },
     "facing=west,part=0": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/enclume_geante_t0",
       "y": 270
     },
     "facing=west,part=1": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/enclume_geante_t1",
       "y": 270
     },
     "facing=west,part=2": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/enclume_geante_t2",
       "y": 270
     },
     "facing=west,part=3": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/enclume_geante_t3",
       "y": 270
     },
     "facing=west,part=4": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/enclume_geante_t4",
       "y": 270
     },
     "facing=west,part=5": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/enclume_geante_t5",
       "y": 270
     },
     "facing=west,part=6": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/enclume_geante_t6",
       "y": 270
     },
     "facing=west,part=7": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/enclume_geante_t7",
       "y": 270
     },
     "facing=west,part=8": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/enclume_geante_t8",
       "y": 270
     },
     "facing=west,part=9": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/enclume_geante_t9",
       "y": 270
     },
     "facing=west,part=10": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/enclume_geante_t10",
       "y": 270
     },
     "facing=west,part=11": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/enclume_geante_t11",
       "y": 270
     },
     "facing=west,part=12": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/enclume_geante_t12",
       "y": 270
     },
     "facing=west,part=13": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/enclume_geante_t13",
       "y": 270
     },
     "facing=west,part=14": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/enclume_geante_t14",
       "y": 270
     },
     "facing=west,part=15": {
-      "model": "interregne:block/geant_vide",
+      "model": "interregne:block/enclume_geante_t15",
       "y": 270
     },
     "facing=west,part=16": {
