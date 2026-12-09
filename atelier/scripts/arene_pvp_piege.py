@@ -640,8 +640,9 @@ ecrire_json(EXPORTS / "piege_pvp_cibles.json", dict(cibles, _marque="[claude-bui
 VUES = [
     ("ensemble", (C + 0.5, 64, C + 60.5), 180, 35),
     ("ensemble-haut", (C + 0.5, 90, C + 0.5), 0, 90),
-    # depuis le fond de la cabine est, vers la trappe du puits et la cour derriere les vitres
-    ("cabine-interieur", (ZONES[0]["apparition"][0] + 0.5, ZONES[0]["apparition"][1] + 1.6, ZONES[0]["apparition"][2] - 2.5), 61, 20),
+    # la cabine est vue de devant son ouverture, dehors : une camera dans la zone sure en est chassee (zone.ejection), la
+    # seconde passe filmait le mur depuis le cote ; on voit la trappe du puits, le guichet et le fond par l'ouverture
+    ("cabine-interieur", (ZONES[0]["sortie"][0] - 1.5, ZONES[0]["sortie"][1] + 2.5, ZONES[0]["sortie"][2] - 3.5), -51, 16),
     # depuis la cour, sous la cabine est (le puits ouvert au-dessus)
     ("cabine-vue-cour", (C + 42.5, SOL + 2.6, C + 9.5), 155, -48),
     ("noyau", (C + 0.5, H_MUR + 2.6, C - 6.5), 0, 55),
@@ -683,8 +684,8 @@ lampes_oeil, lampes_yaw, lampes_pitch = vue_lampes()
 VUES_GIMMICK = [
     # depuis la passerelle, sur la trappe ouverte : la fosse de lave sous le Noyau, la Surtension et la cle dans le HUD
     ("gimmick-trappe", (C + 0.5, H_MUR + 2.6, C - 6.5), 0, 55, 6000),
-    # depuis le bord ouest de la grande salle, a hauteur de joueur : le trou devant soi
-    ("gimmick-trappe-bord", (C - 13.5, SOL + 2.6, C + 4.5), -105, 35, None),     # a cote du cristal du bord ouest
+    # depuis le haut de la grande salle, en biais (sud-est) : le trou et la lave au fond, sans la passerelle devant
+    ("gimmick-trappe-bord", (C + 7.5, H_MUR - 1.4, C + 7.5), 135, 38, None),
     ("gimmick-surtension-lampes", lampes_oeil, lampes_yaw, lampes_pitch, None),
 ]
 CAPTURES.mkdir(parents=True, exist_ok=True)
@@ -694,8 +695,10 @@ with open(CAPTURES / "piege.txt", "w", encoding="utf-8", newline="\n") as f:
     for i, (nom_, (x, y, z), yaw, pitch) in enumerate(VUES):
         wx, wy, wz = x + o.o[0], y + o.o[1], z + o.o[2]
         f.write(f"{nom_} {wx:.1f} {wy:.1f} {wz:.1f} {yaw} {pitch}" + (" 6000" if i == 0 else "") + "\n")
-    f.write("# seconde passe, gimmick en action (gui=true), poses gimmick-* : commands=arene importer piege;arene ouvrir piege;"
-            "gamemode survival @a;execute as @a run arene rejoindre;gamemode spectator @a;" + GIMMICK_COMMANDES + "\n")
+    # La pose de l'arene est asynchrone : des commandes /arene dev lancees avec /arene ouvrir trouvent l'arene fermee. Les
+    # commandes du gimmick partent dans une seconde requete, deposee quand la premiere est finie, dans le meme client.
+    f.write("# seconde requete, gimmick en action (gui=true, distance=8), poses gimmick-* : commands=gamemode survival @a;"
+            "execute as @a run arene rejoindre;gamemode spectator @a;" + GIMMICK_COMMANDES + "\n")
     for nom_, (x, y, z), yaw, pitch, heure in VUES_GIMMICK:
         wx, wy, wz = x + o.o[0], y + o.o[1], z + o.o[2]
         f.write(f"{nom_} {wx:.1f} {wy:.1f} {wz:.1f} {yaw} {pitch}" + (f" {heure}" if heure else "") + "\n")
