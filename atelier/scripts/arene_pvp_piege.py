@@ -114,11 +114,29 @@ print(f"[1] blocs de commande retires : {n_cmd}, plaques : {len(plaques)}, horlo
 # Plancher qui s'ouvre : le carre inscrit dans la salle (aucun pilier dedans) ; le bord de la salle reste, sur 1 a 4 blocs.
 TRAPPE_DE, TRAPPE_A = (C - 10, SOL, C - 10), (C + 9, SOL, C + 9)
 SOCLE = [(x, z) for x in range(C - 3, C + 3) for z in range(C - 3, C + 3) if dist(x, z) < 2.8]
-# Le socle du tresor est rase de la roue (Y8, qui tourne) au sol : celui qui tombe au centre atterrit sur la roue, et
-# personne ne reste debout sous le plancher quand il se referme.
 for x, z in SOCLE:
     for y in range(9, SOL + 4):
         vider((x, y, z))
+# La trappe est mortelle : sous le plancher, rien jusqu'a la lave. La roue Create (y8, caissons sur ±12), son pilier, son
+# moteur et son roulement retenaient la chute 10 blocs plus bas (7 PV) et menaient au tunnel de y8 : on les retire, et le
+# pilier, dans la lave, redevient de la lave. mortSous est releve au-dessus de la lave (MORT_SOUS) : la chute tue net.
+LAVE_HAUT = 3                # la lave de la fosse : y2-3 (Y70-71)
+MORT_SOUS = 72               # Y : entrer dans la lave de la fosse, c'est mourir (et la mort est creditee au tireur)
+n_roue = 0
+for x in range(C - 13, C + 13):
+    for z in range(C - 13, C + 13):
+        if "casing" in nom((x, 8, z)):
+            vider((x, 8, z))
+            n_roue += 1
+for x in range(TRAPPE_DE[0], TRAPPE_A[0] + 1):
+    for z in range(TRAPPE_DE[2], TRAPPE_A[2] + 1):
+        for y in range(LAVE_HAUT - 1, SOL):
+            if y <= LAVE_HAUT:
+                if nom((x, y, z)) != "lava":
+                    s.poser((x, y, z), "minecraft:lava")
+            elif not libre((x, y, z)) or s.nom((x, y, z)) is not None:
+                vider((x, y, z))
+print(f"[2] roue retiree : {n_roue} caissons ; sous la trappe, air jusqu'a la lave (y{LAVE_HAUT})", flush=True)
 for x in range(TRAPPE_DE[0], TRAPPE_A[0] + 1):
     for z in range(TRAPPE_DE[2], TRAPPE_A[2] + 1):
         d = dist(x, z)
@@ -555,6 +573,19 @@ def devant(p):
     raise AssertionError(f"console {p} : nulle part ou se tenir")
 
 
+# la trappe tue : de chaque case du Noyau principal, colonne libre du plancher jusque sous mortSous ; aucun sol de jeu sous mortSous
+for x in range(C - 4, C + 5):
+    for z in range(C - 4, C + 5):
+        if dist(x, z) >= 4.6:
+            continue
+        for y in range(SOL - 1, MORT_SOUS - o.o[1] - 2, -1):
+            if not (libre((x, y, z)) or nom((x, y, z)) == "lava"):
+                problemes.append(f"sous le Noyau, la chute s'arrete en {m((x, y, z))} ({nom((x, y, z))})")
+                break
+bas = [p for p in sols_jeu if p[1] + o.o[1] < MORT_SOUS]
+if bas:
+    problemes.append(f"{len(bas)} cases de sol de jeu sous mortSous ({MORT_SOUS}), ex. {m(bas[0])}")
+
 hors = [p for p in sols_jeu if dist(p[0], p[2]) > 50]
 if hors:
     print("  PROBLEME : porte ouverte ?")
@@ -578,7 +609,7 @@ positions = {
     "objectifs": [{"id": "noyau", "type": "zone", "positions": [m(p) for p in NOYAU], "rayon": 4, "hauteur": 4, "points": 0}],
     "ancrages": [m(p) for p in ANCRAGES],
     "vueMort": [0, 112, 0],
-    "mortSous": 60,
+    "mortSous": MORT_SOUS,
     "sol": 86,
 }
 chemin = ecrire_positions(ARENE, positions)
@@ -620,6 +651,42 @@ VUES = [
     ("ressort-labo", (LABO[0] + 0.5, H_MUR + 3.6, LABO[1] + 4.5), 180, 65),
     ("hauteur-joueur", (C - 30.5, SOL + 2.6, C + 0.5), -90, 0),
 ]
+# Gimmick en action (seconde passe, HUD visible) : Surtension, cle du scientifique, trappe du Noyau tenue ouverte
+GIMMICK_COMMANDES = "arene dev evenement surtension actif;arene dev gimmick cle;arene dev gimmick trappe"
+
+
+def vue_lampes():
+    """Une camera libre a 4-7 blocs d'une lampe du labo, qui voit le plus de lampes (Surtension : elles clignotent)."""
+    lampes = s.chercher("redstone_lamp", "waxed_copper_bulb")
+    best = None
+    for lx, ly, lz in lampes:
+        for dx in range(-7, 8):
+            for dz in range(-7, 8):
+                if not 4 <= math.hypot(dx, dz) <= 7:
+                    continue
+                cam = (lx + dx, SOL + 2, lz + dz)
+                if not (libre(cam) and libre((cam[0], cam[1] - 1, cam[2])) and appui((cam[0], SOL, cam[2]))):
+                    continue
+                oeil = (cam[0] + .5, cam[1] + .6, cam[2] + .5)
+                vues = [q for q in lampes if math.dist(oeil, q) < 12 and voit(oeil, q)]
+                if best is None or len(vues) > best[0]:
+                    best = (len(vues), oeil, (lx, ly, lz))
+    n, oeil, cible = best
+    ddx, ddz = cible[0] + .5 - oeil[0], cible[2] + .5 - oeil[2]
+    yaw = round(math.degrees(math.atan2(-ddx, ddz)))
+    pitch = round(-math.degrees(math.atan2(cible[1] + .5 - oeil[1], math.hypot(ddx, ddz))))
+    print(f"    vue des lampes : {n} lampes en vue depuis {m(tuple(math.floor(v) for v in oeil))}", flush=True)
+    return oeil, yaw, pitch
+
+
+lampes_oeil, lampes_yaw, lampes_pitch = vue_lampes()
+VUES_GIMMICK = [
+    # depuis la passerelle, sur la trappe ouverte : la fosse de lave sous le Noyau, la Surtension et la cle dans le HUD
+    ("gimmick-trappe", (C + 0.5, H_MUR + 2.6, C - 6.5), 0, 55, 6000),
+    # depuis le bord ouest de la grande salle, a hauteur de joueur : le trou devant soi
+    ("gimmick-trappe-bord", (C - 13.5, SOL + 2.6, C + 4.5), -105, 35, None),     # a cote du cristal du bord ouest
+    ("gimmick-surtension-lampes", lampes_oeil, lampes_yaw, lampes_pitch, None),
+]
 CAPTURES.mkdir(parents=True, exist_ok=True)
 with open(CAPTURES / "piege.txt", "w", encoding="utf-8", newline="\n") as f:
     f.write("# [claude-build] poses RouteShot du Piege (arene_pvp_piege.py) : nom x y z yaw pitch [heure]\n")
@@ -627,5 +694,10 @@ with open(CAPTURES / "piege.txt", "w", encoding="utf-8", newline="\n") as f:
     for i, (nom_, (x, y, z), yaw, pitch) in enumerate(VUES):
         wx, wy, wz = x + o.o[0], y + o.o[1], z + o.o[2]
         f.write(f"{nom_} {wx:.1f} {wy:.1f} {wz:.1f} {yaw} {pitch}" + (" 6000" if i == 0 else "") + "\n")
+    f.write("# seconde passe, gimmick en action (gui=true), poses gimmick-* : commands=arene importer piege;arene ouvrir piege;"
+            "gamemode survival @a;execute as @a run arene rejoindre;gamemode spectator @a;" + GIMMICK_COMMANDES + "\n")
+    for nom_, (x, y, z), yaw, pitch, heure in VUES_GIMMICK:
+        wx, wy, wz = x + o.o[0], y + o.o[1], z + o.o[2]
+        f.write(f"{nom_} {wx:.1f} {wy:.1f} {wz:.1f} {yaw} {pitch}" + (f" {heure}" if heure else "") + "\n")
 print("ecrit", CAPTURES / "piege.txt", flush=True)
 sys.exit(1 if problemes else 0)

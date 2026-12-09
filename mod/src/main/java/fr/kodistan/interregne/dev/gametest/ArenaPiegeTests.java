@@ -102,12 +102,31 @@ public final class ArenaPiegeTests
             {
                 throw new GameTestAssertException("pas de plancher sous le Noyau : " + under);
             }
-            // Under the trapdoor, a real fall: at least 4 blocks of air
-            for (int dy = 1; dy <= 4; dy++)
+            // The trapdoor kills: from every cell of the Noyau, nothing but air from the floor down to mortSous (the wheel
+            // of the first build caught the fall 10 blocks down, and the holder walked away)
+            final int r = (int) Math.ceil(core.radius());
+            for (int dx = -r; dx <= r; dx++)
             {
-                if (!level.getBlockState(under.below(dy)).isAir())
+                for (int dz = -r; dz <= r; dz++)
                 {
-                    throw new GameTestAssertException("sous la trappe du Noyau, plein en " + under.below(dy) + " : " + level.getBlockState(under.below(dy)));
+                    if (dx * dx + dz * dz > core.radius() * core.radius())
+                    {
+                        continue;
+                    }
+                    final BlockPos cell = under.offset(dx, 0, dz);
+                    if (!trapdoor.floor().isInside(cell))
+                    {
+                        throw new GameTestAssertException("le Noyau déborde de la trappe en " + cell);
+                    }
+                    for (int y = cell.getY() - 1; y >= arena.deathBelow(); y--)
+                    {
+                        final BlockPos at = new BlockPos(cell.getX(), y, cell.getZ());
+                        if (!level.getBlockState(at).isAir())
+                        {
+                            throw new GameTestAssertException("sous le Noyau, la chute s'arrête en " + at + " : " + level.getBlockState(at)
+                              + " (mortSous " + arena.deathBelow() + ")");
+                        }
+                    }
                 }
             }
             for (final BlockPos console : trapdoor.consoles())
@@ -416,7 +435,8 @@ public final class ArenaPiegeTests
                 helper.assertTrue(level.getBlockState(BASE.below()).isAir(), "le plancher sous le Noyau ne s'ouvre pas");
                 helper.assertFalse(level.getBlockState(standing.below()).isAir(), "le tireur perd son appui avec la trappe : " + standing.below());
                 helper.assertTrue(level.getBlockState(console).getBlock() instanceof ArenaConsoleBlock, "la console de la trappe a disparu");
-                // A fake player does not fall by itself (its moves come from a client): the fall is played by hand
+                // A fake player does not fall by itself (its moves come from a client): the fall is played by hand. That
+                // nothing stops it before mortSous in the real arena is checked by layoutIsValid.
                 enemy.teleportTo(enemy.getX(), arena.deathBelow() - 5, enemy.getZ());
                 helper.runAfterDelay(2, () -> {
                     final ArenaKillCredit.Kill kill = ArenaKillCredit.lastKill(enemy.getUUID());

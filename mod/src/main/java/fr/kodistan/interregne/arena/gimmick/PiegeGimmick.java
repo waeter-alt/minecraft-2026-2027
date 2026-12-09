@@ -399,6 +399,18 @@ public final class PiegeGimmick implements ArenaGimmick
                 flicker(level);
                 return true;
             }
+            case "trappe" ->
+            {
+                // the trapdoor of the Noyau held open 2 min instead of 3 s, long enough for a capture to see the pit
+                final ArenaTraps.Trap trap = ArenaTraps.trap(layout, "trappe_noyau");
+                if (trap == null)
+                {
+                    return false;
+                }
+                final ArenaTraps.Trap held = new ArenaTraps.Trap(trap.id(), trap.type(), trap.consoles(), trap.volume(), trap.floor(),
+                  120 * 20, trap.damage(), trap.force());
+                return ArenaTraps.fire(level, arena, held, null, true) == ArenaTraps.Pull.FIRED;
+            }
             default ->
             {
                 return false;
