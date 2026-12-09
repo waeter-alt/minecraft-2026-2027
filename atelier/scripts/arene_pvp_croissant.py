@@ -250,12 +250,23 @@ def haut_bloc(s, p):
     return 0.0 if est_passable(n) else 1.0
 
 
+def appui_ferme(s, p):
+    """Un dessus plein, comme isFaceSturdy(UP) de ArenaVerifier : ni dalle basse, ni marche basse, ni tremplin."""
+    n = s.nom(p)
+    if not est_support(n) or n == TREMPLIN or n.endswith("_carpet"):
+        return False
+    props = s.get(p).props
+    if n.endswith("_slab") and props.get("type") == "bottom":
+        return False
+    return not (n.endswith("_stairs") and props.get("half") == "bottom")
+
+
 def controler_tremplin(s, pad, atterrissage, apogee, quoi, problemes):
     """Le meme controle que ArenaVerifier.checkPad : bloc de tremplin, appui et 2 cases libres a l'arrivee, ciel degage."""
     if s.nom(pad) != TREMPLIN:
         problemes.append(f"{quoi} : pas de tremplin en {pad}")
         return
-    if not est_support(s.nom((atterrissage[0], atterrissage[1] - 1, atterrissage[2]))):
+    if not appui_ferme(s, (atterrissage[0], atterrissage[1] - 1, atterrissage[2])):
         problemes.append(f"{quoi} : rien de plein sous l'atterrissage {atterrissage}")
     if plein(s, atterrissage) or plein(s, (atterrissage[0], atterrissage[1] + 1, atterrissage[2])):
         problemes.append(f"{quoi} : atterrissage {atterrissage} sans 2 cases libres")
@@ -729,7 +740,7 @@ def main():
     pris = []
 
     def libre_sol(p, ciel=False):
-        if not est_support(s.nom((p[0], p[1] - 1, p[2]))) or plein(s, p) or plein(s, (p[0], p[1] + 1, p[2])):
+        if not appui_ferme(s, (p[0], p[1] - 1, p[2])) or plein(s, p) or plein(s, (p[0], p[1] + 1, p[2])):
             return False
         if s.nom((p[0], p[1] - 1, p[2])) in (TREMPLIN, BRASERO) or any(math.dist(p, q) < 3 for q in pads + pris):
             return False
@@ -747,6 +758,9 @@ def main():
                         q = (x + dx, y + dy, z + dz)
                         if libre_sol(q, ciel):
                             pris.append(q)
+                            # le socle se pose dans une case d'air (une couche de neige l'en empeche)
+                            if s.nom(q) != "minecraft:air":
+                                s.poser(q, "air")
                             return q
         raise SystemExit(f"aucune case libre pres de {(x, y, z)}")
 
