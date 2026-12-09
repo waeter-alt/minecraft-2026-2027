@@ -109,6 +109,36 @@ final class Pen
         return Mats.grandeBanniere(c, x, y, z, out);
     }
 
+    /**
+     * The cloth imperial banner, the one at the scale of the hall's walls (Duncan's point 21): its block on the free cell
+     * {@code (x, top, z)} in front of a wall, back to it, its cloth 5 wide falling 8¼ blocks under it. The block goes as low
+     * as it can between {@code yLow} and {@code yHigh}, wherever the 5 × 10 cells it covers are air, each with a full block of
+     * wall behind it (the same rule as centre/Detail#placePourTissu); false, nothing drawn, when no height fits.
+     */
+    boolean banniereTissu(final int x, final int yLow, final int yHigh, final int z, final Direction out)
+    {
+        final Direction side = out.getClockWise();
+        for (int top = yLow; top <= yHigh; top++)
+        {
+            boolean free = true;
+            for (int dy = -9; dy <= 0 && free; dy++)
+            {
+                for (int dl = -2; dl <= 2 && free; dl++)
+                {
+                    final int cx = x + dl * side.getStepX();
+                    final int cz = z + dl * side.getStepZ();
+                    free = c.isAir(cx, top + dy, cz) && c.get(cx - out.getStepX(), top + dy, cz - out.getStepZ()).canOcclude();
+                }
+            }
+            if (free)
+            {
+                c.set(x, top, z, BANNIERE_TISSU.facing(out));
+                return true;
+            }
+        }
+        return false;
+    }
+
     boolean solid(final int x, final int y, final int z)
     {
         return !c.get(x, y, z).isAir();

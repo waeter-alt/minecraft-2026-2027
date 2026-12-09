@@ -14,6 +14,7 @@ import fr.kodistan.interregne.cite.build.Site;
 import fr.kodistan.interregne.cite.build.Spots;
 import fr.kodistan.interregne.cite.centre.Toiture.Aile;
 import fr.kodistan.interregne.cite.kit.FoyerBlock;
+import fr.kodistan.interregne.cite.decor.Mats;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -363,8 +364,14 @@ public final class Taverne implements CiteStructure
         final Mat stairs = Mat.of(Blocks.SPRUCE_STAIRS);
         Brush.flight(c, x0 + 1, zb + 2, floorY[0], floorY[1], Direction.SOUTH, stairs);
         // Banners and a dartboard-like target on the walls
-        Detail.accroche(c, x0 + 6, yg + 3, zf, Direction.NORTH, Detail.BANNIERE);
-        Detail.accroche(c, x1 - 6, yg + 3, zf, Direction.NORTH, Detail.BANNIERE);
+        // (under a ceiling four rows up the cloth banner has no room: the big 2 × 3 one, else the small)
+        for (final int bx : new int[] {x0 + 6, x1 - 6})
+        {
+            if (!Mats.grandeBanniere(c, bx, yg + 3, zf - 1, Direction.NORTH))
+            {
+                Detail.accroche(c, bx, yg + 3, zf, Direction.NORTH, Detail.BANNIERE);
+            }
+        }
     }
 
     /**

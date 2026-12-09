@@ -312,10 +312,12 @@ public final class HotelDesVentes implements CiteStructure
         Spots.figurant(site, mid - 3, yg + 1, zb + 14, Direction.NORTH, "courtisan", "enchere-3");
         Spots.figurant(site, mid + 2, yg + 1, zb + 8, Direction.NORTH, "passant", "enchere-4");
         Spots.figurant(site, mid + 6, yg + 1, zf - 2, Direction.SOUTH, "garde_imperial", "porte");
-        // The big banners and the purse sign on the back wall, over the podium
-        for (final int bx : new int[] {mid - 6, mid + 6})
+        // The purse sign on the back wall over the podium, between two cloth imperial banners (5 wide, 9 high, hung by
+        // their rod) at the scale of the wall (Duncan's point 21: the 2 × 3 ones read as small on a wall 27 wide); placed
+        // only where its 5 × 10 cells are free, else the 2 × 3 one
+        for (final int bx : new int[] {mid - 7, mid + 7})
         {
-            Detail.accroche(c, bx, yg + 5, zb, Direction.SOUTH, Detail.BANNIERE_GRANDE);
+            Detail.banniereMurale(c, bx, zb, Direction.SOUTH, yg + 11, yg + 13, yg + 5);
         }
         Detail.accroche(c, mid, yg + 5, zb, Direction.SOUTH, Detail.ENSEIGNE_SAC);
         Detail.tapis(c, mid - 1, zb + 5, mid + 1, zf - 1, yg + 1, Blocks.RED_CARPET);

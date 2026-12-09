@@ -55,6 +55,14 @@ final class Hall
                 Meubles.banner(b, x + 1, a + 8, 4, Direction.SOUTH);
             }
         }
+        // Facing the throne, either side of the doors, the imperial banner at the scale of a wall seventeen high (Duncan's
+        // point 21): the cloth one, 5 wide, hung just under the end wall's stained glass (from f1 + 2) so its cloth stops
+        // under two blocks over the floor; 44 and 55 sit as far from the hall's middle (49.5). Everywhere else the hall's
+        // walls have a two-wide window every four blocks over the rows a cloth one would take: there the 2 × 3 one stays
+        for (final int x : new int[] {44, 55})
+        {
+            b.p.banniereTissu(x, a + 10, a + 10, 37, Direction.NORTH);
+        }
         // The throne and its companions
         b.c.set(49, a + 3, 4, Pen.TRONE.facing(Direction.SOUTH));
         Meubles.pedestal(b, 44, a + 2, 5, Pen.GEMME.get());

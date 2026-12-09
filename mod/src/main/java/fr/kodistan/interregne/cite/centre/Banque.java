@@ -371,10 +371,11 @@ public final class Banque implements CiteStructure
             Brush.hangingLantern(c, xs + 4 * i + 2, yg + 4, zc + 1);
             c.set(xs + 4 * i + 2, yg + 5, zc + 1, Detail.MARBRE.get());
         }
-        // The big imperial banners on the inner face of the front wall, either side of the door
-        for (final int bx : new int[] {x0 + 3, x1 - 3})
+        // The imperial banners in cloth on the inner face of the front wall, either side of the door, from under the ceiling
+        // (Duncan's point 21: the 2 × 3 ones read as small on a wall eleven high)
+        for (final int bx : new int[] {x0 + 5, x1 - 5})
         {
-            Detail.accroche(c, bx, yg + 6, zD, Direction.NORTH, Detail.BANNIERE_GRANDE);
+            Detail.banniereMurale(c, bx, zD, Direction.NORTH, yg + 10, ceil - 1, yg + 6);
         }
     }
 
