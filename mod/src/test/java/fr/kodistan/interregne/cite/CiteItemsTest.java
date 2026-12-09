@@ -4,6 +4,7 @@ import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.cite.build.CiteScene;
 import fr.kodistan.interregne.cite.build.Marker;
 import fr.kodistan.interregne.cite.eglise.EgliseBlocks;
+import fr.kodistan.interregne.cite.kit.GeantPleinBlock;
 import fr.kodistan.interregne.cite.kit.KitBlocks;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -28,9 +29,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class CiteItemsTest
 {
     /**
-     * Blocks the city places that are registered without an item, so no tab can show them.
+     * Blocks the city places that are registered without an item, so no tab can show them. {@code geant_plein} is the
+     * invisible filler of giant pieces: the player places the piece through its tile's {@code GeantItem}, never the filler.
      */
-    private static final Set<String> WITHOUT_ITEM = Set.of("tresor_de_la_banque");
+    private static final Set<String> WITHOUT_ITEM = Set.of("tresor_de_la_banque", GeantPleinBlock.ID);
 
     @Test
     void everyInterregneBlockTheCityPlacesIsACiteItem()
