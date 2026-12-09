@@ -1,6 +1,6 @@
 # Chantier cite-b2b : poses des preuves (T10, 2026-12-09). Format RouteShot « name x y z yaw pitch [time] », coordonnées du
 # MONDE : x monde = x plan + 3000, z identique, y = position de la caméra. « time » (6000 midi, 18000 minuit, 1000 et 9000 pour
-# l'horloge) reste valable pour les poses suivantes. Champ de vision du client de test (fov 0,65 dans options.txt, soit 82°).
+# l'horloge) reste valable pour les poses suivantes. Champ de vision du client de test : fov 0,65 dans options.txt, soit 96° en vertical (70 + 0,65 × 40), un peu plus en vol spectateur ; environ 130° en largeur à 16:9, d'où les murs proches qui entrent par les bords.
 # Captures sur des copies jetables seulement de Cite_b2b (tools/cite_test_world.sh Cite_b2b, jamais publié) :
 #   _shot_b2b        : lot A (vues de jour, de nuit, vues particulières) ;
 #   _shot_b2b_coupe  : lot B (coupes) ; la copie reçoit le datapack coupe_b2b et la requête RouteShot lance
@@ -33,7 +33,8 @@
 #   capture13_becs_canal(_haut) : becs sans vasque du canal du grand escalier (capture 13) ;
 #   palais_porte_pres / palais_porte_30 : bannière impériale en tissu au-dessus de l'arche du palais (capture 18) ;
 #   bannieres_banque, bannieres_eglise_bas_cote, bannieres_palais_salle : trois murs à grandes bannières (capture 19) ;
-#   horloge_pres_1000 / horloge_parvis_1000 puis _9000 : la face sud du clocher à 7 h et à 15 h (aiguilles) ;
+#   horloge_pres_1000 / horloge_parvis_1000 puis _9000 : la face sud du clocher à 7 h et à 15 h (aiguilles). Les images de vues/ sont
+#   celles du lot F (après le correctif SENS=1, 12a7b5ed) : celles du lot A montraient 5 h et 9 h ;
 #   porte_banque_fermee_rue (lot A) puis porte_banque_ouverte_rue / _dedans (lot B) : la double porte de la banque ;
 #   les « pres » du stand de tir, des écuries et du casino refont les captures 02, 03 et 04 (doubles entrées) ;
 #   enchanteur_pres refait la capture 05 (devanture au-dessus de la porte).
@@ -333,3 +334,39 @@ etals_coupe 2983.5 -22.40 9.5 -0.0 25.0
 atelier_armes_face30 3112.5 -21.40 103.5 90.0 13.3
 bannieres_banque 3074.5 -19.40 7.5 122.0 -35.8
 atelier_armes_nuit 3112.5 -21.40 103.5 90.0 13.3 18000
+# === lot F (tour 2, zone preuves/captures) : copie jetable _shot_t3p de Cite_test_80 (régénéré à 05:18Z), distance=10, 1600x900 ===
+# Pourquoi : les face30 de l'apothicaire, de l'atelier d'armes, du stand de tir, de la taverne, des écuries et de la tour du mage
+# (lot E) avaient un mur, un toit ou un pilier au premier plan, ou montraient la boutique trop loin et de biais ; les quatre horloges
+# dataient d'avant SENS=1 ; aucune capture sous Solas n'était dans le dépôt.
+# Méthode : poses choisies sur un rendu voxel de la save (lancer de rayons sur les blocs de Cite_test_80, script jetable hors dépôt,
+# même champ de vision), puis vérifiées en jeu ; taverne, tour du mage, apothicaire et écuries ont demandé une 2e passe de candidats.
+# Les rues du quartier sud ne font que 18 blocs entre façades : le recul « 30 blocs » dans l'axe n'existe pas, la caméra est au
+# bord opposé de la rue (12 à 18 blocs de la porte), à 2 à 4 blocs au-dessus du pavé, enseigne et porte dans l'axe.
+# La taverne est vue au sud du portique de la rue (piliers x 2912 et 2923, z -14), qui bouchait la pose du lot E.
+# Images : vues/<name>.jpg (remplacent celles du même nom).
+chauffe_1 3000.0 -20 40.0 180 0 6000
+chauffe_2 3000.0 -20 41.0 180 0
+apothicaire_face30 3003.5 -24.5 87.0 90.0 -5.0
+atelier_armes_face30 3108.5 -25.00 103.5 90.0 0.0
+stand_tir_face30 2992.5 -23.50 69.0 -90.0 5.0
+taverne_face30 2921.5 -19.5 -10.0 0.0 -10.0
+ecuries_face30 3002.5 -26.0 111.5 90.0 -4.0
+tour_mage_face30 3093.5 -25.0 86.5 -85.0 -18.0
+apothicaire_nuit 3003.5 -24.5 87.0 90.0 -5.0 18000
+atelier_armes_nuit 3108.5 -25.00 103.5 90.0 0.0
+stand_tir_nuit 2992.5 -23.50 69.0 -90.0 5.0
+taverne_nuit 2921.5 -19.5 -10.0 0.0 -10.0
+ecuries_nuit 3002.5 -26.0 111.5 90.0 -4.0
+tour_mage_nuit 3093.5 -25.0 86.5 -85.0 -18.0
+horloge_pres_1000 2967.5 10.50 -37.0 -180.0 0.0 1000
+horloge_parvis_1000 2967.5 10.50 -19.0 -180.0 0.0
+horloge_pres_9000 2967.5 10.50 -37.0 -180.0 0.0 9000
+horloge_parvis_9000 2967.5 10.50 -19.0 -180.0 0.0
+# Ce que montrent les horloges du lot F : à 1000 (7 h) la petite aiguille sur le 7 et la grande sur le 12 ; à 9000 (15 h) la petite
+# sur le 3 et la grande sur le 12. La face nord du clocher n'est pas filmée ici (aiguilles absentes, autre zone du tour 2).
+# === lot G (tour 2) : les 15 boutiques sous Solas V3.9 (Iris), copie jetable _shot_t3p, poses face30 définitives ===
+# iris.properties passé à enableShaders=true / shaderPack=Solas Shader V3.9.zip le temps de la capture, puis rétabli.
+# Images : vues/solas_<boutique>_jour.jpg et vues/solas_<boutique>_nuit.jpg. Pose de chaque boutique = sa face30 ci-dessus
+# (lot F pour les six refaites, lot E ou A pour les autres, les mêmes que mod/run/client/routeshot/shots_ctl.txt).
+# solas_<b>_jour à 6000, solas_<b>_nuit à 18000, pour b dans : banque hdv casino taverne eglise enchanteur tour_mage atelier_armes
+# forge apothicaire ecuries stand_tir bijouterie bazar etals.
