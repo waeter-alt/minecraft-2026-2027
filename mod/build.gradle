@@ -206,6 +206,9 @@ dependencies {
 
 test {
     useJUnitPlatform()
+    // The city tests keep the whole generated city in memory (CiteScene) next to the other suites: the default 512 MB heap
+    // ran out halfway through and killed the test executor (B2b integration, 2026-12-09)
+    maxHeapSize = "4g"
     testLogging {
         events "failed"
         exceptionFormat "short"

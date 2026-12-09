@@ -547,14 +547,15 @@ public final class StandDeTir implements CiteStructure
     {
         // The sign on the storey's wall, above the stone ground floor, beside the door
         Devanture.put(c, 0, g + 6, ANCHOR_Z + 3, Direction.WEST, "stand_de_tir");
-        // The bow: two posts at the front's ends, the giant bow from one to the other, over the door
-        for (final int z : new int[] {0, DEPTH - 2})
+        // The bow: two posts at the front's ends, the giant bow over the door, its arrow resting on the posts' heads (the
+        // arrow's tip and its fletching are the bow's only cells over the posts: the column at DEPTH - 2 holds none)
+        Geant.put(c, "arc_geant", 0, g + 15, ANCHOR_Z, Direction.WEST);
+        for (final int z : new int[] {0, DEPTH - 3})
         {
-            for (int y = g + 1; y <= g + 14; y++)
+            for (int y = g + 1; y <= g + 21; y++)
             {
                 c.set(0, y, z, Palettes.COLOMBAGE.axis(Direction.Axis.Y));
             }
         }
-        Geant.put(c, "arc_geant", 0, g + 15, ANCHOR_Z, Direction.WEST);
     }
 }

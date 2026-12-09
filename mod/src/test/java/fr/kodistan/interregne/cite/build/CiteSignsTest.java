@@ -468,6 +468,12 @@ class CiteSignsTest
                 {
                     return true;
                 }
+                // A square named after an existing element (the church's parvis) is that element's ground
+                final Element ref = (target == null || zone.id().equals(target)) && !zone.drawn() && zone.ref() != null ? plan.element(zone.ref()) : null;
+                if (ref != null && ref.shape().containsBlock(x, z))
+                {
+                    return true;
+                }
             }
         }
         if (target != null)

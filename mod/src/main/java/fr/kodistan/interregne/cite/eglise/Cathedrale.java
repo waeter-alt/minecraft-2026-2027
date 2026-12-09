@@ -202,7 +202,8 @@ public final class Cathedrale implements CiteStructure
         // Great banners, each two wide and three high on its middle cell, a block apart
         for (final int x : new int[] {10, 13, 16})
         {
-            if (!k.c.isAir(x, k.y(8), 1))
+            // Only on plain wall: not in front of the apse's stained glass, which holds nothing up
+            if (k.c.get(x, k.y(7), 1).canOcclude() && k.c.get(x, k.y(8), 1).canOcclude() && k.c.get(x, k.y(9), 1).canOcclude())
             {
                 k.set(x, 8, 2, EgliseMats.BANNIERE_GRANDE.facing(Direction.SOUTH));
             }

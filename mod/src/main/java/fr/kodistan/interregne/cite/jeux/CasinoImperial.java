@@ -581,7 +581,8 @@ public final class CasinoImperial implements CiteStructure
      */
     private static void dais(final Canvas c, final int g, final int d, final int dx, final int zD, final int drop)
     {
-        final int depth = Math.min(4, d - 1 - zD);
+        // Three deep, not four: from the plot's entrance one must see the giant name over the dais (CiteSignsTest)
+        final int depth = Math.min(3, d - 1 - zD);
         if (depth < 1)
         {
             return;

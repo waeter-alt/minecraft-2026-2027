@@ -128,8 +128,12 @@ final class Cour
             }
             b.c.set(x + i, b.g, z, Pen.PAVE_PLACE.get());
             b.c.clear(x + i, b.g + 1, z, x + i, b.g + 2, z);
-            Brush.door(b.c, x + i, b.g + 1, z, Direction.SOUTH, door, false);
             b.c.set(x + i, b.g + 3, z, post);
+        }
+        // Two pairs, each hinged on its outer edges, as everywhere else in the city
+        for (int i = 0; i < leaves; i += 2)
+        {
+            Brush.doubleDoor(b.c, x + i, b.g + 1, z, Direction.SOUTH, door);
         }
         for (final int px : new int[] {x - 1, x + leaves})
         {

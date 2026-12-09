@@ -135,6 +135,20 @@ final class Escaliers
         return (int) Math.floor(w.d(dx, dz) + w.thickness / 2.0) == 0 && run.step(w.s(dx, dz)) == -1;
     }
 
+    /**
+     * The hall behind the door: flat, with headroom, but never cut into the walk's floor: where the walk is only three
+     * above the street the hall is two high, so the door does not stand under the open sky on both sides
+     * (CiteDoorsTest.noDoubleEntry).
+     */
+    private static void hall(final Canvas c, final Run run, final int x, final int z, final int walk)
+    {
+        c.set(x, run.ground(), z, Palettes.PAVE.get());
+        for (int y = run.ground() + 1; y <= Math.min(run.ground() + 3, walk - 1); y++)
+        {
+            c.set(x, y, z, AIR);
+        }
+    }
+
     private static Direction cardinal(final double dx, final double dz)
     {
         return Math.abs(dx) >= Math.abs(dz) ? (dx > 0 ? Direction.EAST : Direction.WEST) : (dz > 0 ? Direction.SOUTH : Direction.NORTH);
@@ -149,6 +163,14 @@ final class Escaliers
     {
         final int i = run.step(s);
         final Direction up = cardinal(run.dir() * w.tx, run.dir() * w.tz);
+        final Direction toCity = w.out(x, z).getOpposite();
+        if (k == 0 && i == -1 && (int) Math.floor(w.d(x + 0.5 + toCity.getStepX(), z + 0.5 + toCity.getStepZ()) + w.thickness / 2.0) == 0)
+        {
+            // On a slanting wall the face layer can be two blocks deep here: only the one on the street gets the door, this
+            // one is the hall behind it (two doors in a row, the inner one backwards: CiteDoorsTest)
+            hall(c, run, x, z, walk);
+            return true;
+        }
         if (k == 0 && i == -1)
         {
             // The doorway in the city face: a door, a dressed lintel
@@ -173,12 +195,7 @@ final class Escaliers
         }
         if (i == -1)
         {
-            // The hall behind the door: flat, with headroom
-            c.set(x, run.ground(), z, Palettes.PAVE.get());
-            for (int y = run.ground() + 1; y <= run.ground() + 3; y++)
-            {
-                c.set(x, y, z, AIR);
-            }
+            hall(c, run, x, z, walk);
             return true;
         }
         final int y = run.ground() + 1 + i;

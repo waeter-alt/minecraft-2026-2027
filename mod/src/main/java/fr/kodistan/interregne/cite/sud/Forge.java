@@ -151,26 +151,29 @@ public final class Forge implements CiteStructure
     }
 
     /**
-     * The console over the bay: a ledge of dark brick out from the top of the front wall, on three corbels, with the giant
-     * anvil on it and the hammer lying across the anvil.
+     * The console over the bay: a ledge of dark brick out from the eaves of the front wall, on three corbels, with the
+     * giant anvil on it, its back on the eaves, and the hammer lying across the anvil, its head out over the street.
+     * <p>
+     * From the street right in front of the bay one looks up at the console's underside: the anvil and the hammer each
+     * reach one row past what bears them, so that row is seen from below (CiteSignsTest, rule 3).
      */
     private static void console(final Canvas c, final int yg, final int top)
     {
         for (int x = BX0; x <= BX1 - 1; x++)
         {
-            for (int z = ZF + 1; z <= ZF + 4; z++)
+            for (int z = ZF + 1; z <= ZF + 2; z++)
             {
-                c.set(x, top, z, Bati.BRIQUE_SOMBRE.get());
+                c.set(x, top + 1, z, Bati.BRIQUE_SOMBRE.get());
             }
         }
         for (final int x : new int[] {BX0, (BX0 + BX1 - 1) / 2, BX1 - 1})
         {
-            c.set(x, top - 1, ZF + 1, Palettes.ARDOISE.stairs().stairs(Direction.NORTH, true));
+            c.set(x, top, ZF + 1, Palettes.ARDOISE.stairs().stairs(Direction.NORTH, true));
         }
-        // The anvil: 11 × 4 × 4, its back against the wall, centred on the bay
-        Geant.put(c, "enclume_geante", 9, top + 1, ZF + 2, Direction.SOUTH);
-        // The hammer: 7 × 2 × 2, on the anvil's top, toward the street
-        Geant.put(c, "marteau_geant", 9, top + 5, ZF + 3, Direction.SOUTH);
+        // The anvil: 11 × 4 × 4, centred on the bay, from the eaves (z = ZF) to one row past the console
+        Geant.put(c, "enclume_geante", 9, top + 2, ZF + 1, Direction.SOUTH);
+        // The hammer: 7 × 2 × 2, on the anvil's top, one row past its face
+        Geant.put(c, "marteau_geant", 9, top + 6, ZF + 3, Direction.SOUTH);
         // The smith's own sign beside the bay
         Devanture.put(c, BX1 + 1, yg + BAY_H, ZF + 1, Direction.SOUTH, "forgeron");
     }

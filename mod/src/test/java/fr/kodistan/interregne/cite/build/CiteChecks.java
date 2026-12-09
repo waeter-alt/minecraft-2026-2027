@@ -384,13 +384,15 @@ public final class CiteChecks
 
     /**
      * No block floats: each touches, through other blocks, one standing on the ground. The blocks of {@link #MAY_FLOAT}
-     * are left out: they neither float nor hold anything up.
+     * are left out: they neither float nor hold anything up. The cells of one giant piece ({@link Geant}) hold together
+     * as a single block: a tile anchored in an empty corner of its piece touches none of the others, yet is part of it.
      */
     public static List<String> nothingFloats(final MemoryCanvas c, final IntBinaryOperator ground)
     {
         final LongOpenHashSet solid = new LongOpenHashSet();
         final LongArrayFIFOQueue queue = new LongArrayFIFOQueue();
         final LongOpenHashSet reached = new LongOpenHashSet();
+        final Long2ObjectOpenHashMap<long[]> pieces = new Long2ObjectOpenHashMap<>();
         c.forEach((x, y, z, s) -> {
             if (!s.isAir() && !MAY_FLOAT.contains(blockId(s)))
             {
@@ -401,11 +403,32 @@ public final class CiteChecks
                     reached.add(p);
                     queue.enqueue(p);
                 }
+                if (s.getBlock() instanceof fr.kodistan.interregne.cite.kit.GeantBlock g)
+                {
+                    final Geant.Pose pose = Geant.poseOf(Geant.piece(g.piece()), new BlockPos(x, y, z), s.getValue(fr.kodistan.interregne.cite.kit.GeantBlock.PART),
+                      s.getValue(fr.kodistan.interregne.cite.kit.GeantBlock.FACING));
+                    final long[] cells = pose.cellules().stream().mapToLong(m -> pose.monde(m).asLong()).toArray();
+                    for (final long w : cells)
+                    {
+                        pieces.put(w, cells);
+                    }
+                }
             }
         });
         while (!queue.isEmpty())
         {
             final long p = queue.dequeueLong();
+            final long[] piece = pieces.get(p);
+            if (piece != null)
+            {
+                for (final long w : piece)
+                {
+                    if (solid.contains(w) && reached.add(w))
+                    {
+                        queue.enqueue(w);
+                    }
+                }
+            }
             for (final Direction d : Direction.values())
             {
                 final long n = BlockPos.offset(p, d);

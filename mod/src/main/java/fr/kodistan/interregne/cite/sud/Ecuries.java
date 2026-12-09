@@ -107,7 +107,8 @@ public final class Ecuries implements CiteStructure
         }
         // The golden horseshoe over the door, the horse's head on the gable's peak, the stable-master's sign beside the door
         Geant.put(c, "fer_cheval_geant", 12, f1, ZF + 1, Direction.SOUTH);
-        Geant.put(c, "tete_cheval_geante", 12, roofTop + 1, ZF, Direction.SOUTH);
+        // The head's neck (its four left columns) is centred on the ridge, so it stands on the roof instead of hanging beside it
+        Geant.put(c, "tete_cheval_geante", 10, roofTop + 1, ZF, Direction.SOUTH);
         Devanture.put(c, GX0 + 8, yg + GATE_H, ZF + 1, Direction.SOUTH, "ecuries");
         Brush.wallLantern(c, GX0 - 1, yg + 3, ZF, Direction.SOUTH, p);
         Brush.wallLantern(c, GX0 + 9, yg + 3, ZF, Direction.SOUTH, p);

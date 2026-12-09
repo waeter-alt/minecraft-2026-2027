@@ -153,7 +153,13 @@ public final class KitBlocks
 
     private static Block create(final KitCatalog.Entry e)
     {
-        final BlockBehaviour.Properties base = BlockBehaviour.Properties.of().strength(e.hardness(), 4.0f).sound(sound(e.sound()));
+        BlockBehaviour.Properties base = BlockBehaviour.Properties.of().strength(e.hardness(), 4.0f).sound(sound(e.sound()));
+        if (e.light() > 0)
+        {
+            // a full block lights too (the casino's neon), not only the decorated ones
+            final int light = e.light();
+            base = base.lightLevel(state -> light);
+        }
         switch (e.kind())
         {
             case "full":
