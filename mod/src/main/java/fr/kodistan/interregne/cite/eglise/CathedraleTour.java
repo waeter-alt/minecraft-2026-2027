@@ -14,8 +14,9 @@ import net.minecraft.world.level.block.state.properties.BellAttachType;
 /**
  * The great bell tower: a stone shaft 17 blocks square on the front of the nave, the church's landmark. From the ground
  * up: the porch and its portal, the loft with the rose window over the portal (the church's sign, concept 15), the clock
- * room with a great dial on each face whose hands follow the game time, the belfry with its bells, then a crown with four pinnacles around a round lantern and the slate spire (about 68
- * blocks above the floor).
+ * room with a great dial on three faces whose hands follow the game time, the belfry with its bells (its north face is
+ * the fourth dial, lifted over the nave's ridge), then a crown with four pinnacles around a round lantern and the slate
+ * spire (about 68 blocks above the floor).
  */
 final class CathedraleTour
 {
@@ -262,29 +263,32 @@ final class CathedraleTour
         }
     }
 
+    /**
+     * Centre of the north dial: the nave's roof climbs against that face up to its ridge (h 33, a slab on top), which
+     * hid the dial and stood in the cell of its hands at h 30. Lifted into the belfry storey, the dial (h 33 to 43) takes
+     * the place of the north bay, and the minute hand, 5 blocks from its pivot, stops on the ridge's slab at six.
+     */
+    static final int NORTH_DIAL = 38;
+
     private void clocks()
     {
         final int hc = 30;
         dial(new Gothique.Wall(k.c, true, Z1, Direction.SOUTH), 13, hc, Direction.SOUTH);
-        dial(new Gothique.Wall(k.c, true, Z0, Direction.NORTH), 13, hc, Direction.NORTH);
+        dial(new Gothique.Wall(k.c, true, Z0, Direction.NORTH), 13, NORTH_DIAL, Direction.NORTH);
         dial(new Gothique.Wall(k.c, false, X0, Direction.WEST), 32, hc, Direction.WEST);
         dial(new Gothique.Wall(k.c, false, X1, Direction.EAST), 32, hc, Direction.EAST);
     }
 
     /**
      * A clock: the giant dial of 11 blocks in the outer face of the wall, centred on (uc, hc), and at its heart the block
-     * of the hands, turned by the game time, one cell out. The hands are left out where something already stands in that
-     * cell (the nave's roof against the north face). A stone hood over the dial.
+     * of the hands, turned by the game time, one cell out. A stone hood over the dial.
      */
     private void dial(final Gothique.Wall w, final int uc, final int hc, final Direction out)
     {
         Geant.put(k.c, "cadran_clocher", w.x(uc, 0), k.y(hc), w.z(uc, 0), out);
         final int hx = w.x(uc, -1);
         final int hz = w.z(uc, -1);
-        if (k.c.isAir(hx, k.y(hc), hz))
-        {
-            k.c.set(hx, k.y(hc), hz, EgliseMats.HORLOGE.facing(out));
-        }
+        k.c.set(hx, k.y(hc), hz, EgliseMats.HORLOGE.facing(out));
         for (int du = -2; du <= 2; du++)
         {
             w.setIfAir(uc + du, k.y(hc + 6), -1, Ctx.STONE_STAIRS.stairs(out.getOpposite(), true));
@@ -373,6 +377,11 @@ final class CathedraleTour
           new Gothique.Wall(k.c, false, X0, Direction.WEST), new Gothique.Wall(k.c, false, X1, Direction.EAST)};
         for (final Gothique.Wall w : faces)
         {
+            if (w.out() == Direction.NORTH)
+            {
+                // The north dial fills that bay
+                continue;
+            }
             final int u0 = w.alongX() ? 10 : 29;
             Gothique.cutOpening(w, u0, 7, k.y(yb), k.y(yb), 0, 1);
             Gothique.archRing(w, u0, 7, k.y(yb), k.y(yb), 0, 1, Palettes.PIERRE_CHAINE);
