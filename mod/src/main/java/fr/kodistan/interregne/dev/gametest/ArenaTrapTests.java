@@ -17,6 +17,8 @@ import fr.kodistan.interregne.arena.ArenaLayouts;
 import fr.kodistan.interregne.arena.ArenaSessions;
 import fr.kodistan.interregne.arena.ArenaTrapParts;
 import fr.kodistan.interregne.arena.ArenaTraps;
+import fr.kodistan.interregne.arena.ArenaVerifier;
+import fr.kodistan.interregne.arena.Arenas;
 import fr.kodistan.interregne.arena.block.ArenaConsoleBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -33,6 +35,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -304,5 +307,44 @@ public final class ArenaTrapTests
                 helper.succeed();
             });
         });
+    }
+
+    private static List<String> verify(final ServerLevel level, final ArenaDefinition arena, final String traps)
+    {
+        final JsonObject gimmick = JsonParser.parseString("{ \"type\": \"essai\", \"pieges\": " + traps + " }").getAsJsonObject();
+        final ArenaLayout layout = new ArenaLayout(List.of(), List.of(), List.of(), new ArenaLayout.Gimmick("essai", gimmick), List.of(), List.of());
+        final List<String> problems = new ArrayList<>();
+        ArenaVerifier.checkTraps(level, arena, layout, problems);
+        return problems;
+    }
+
+    /** /arene verifier sees a faulty trap list, a console position without its block, and a console out of the box. */
+    @GameTest(template = "empty", batch = "arene_piege_verifier", timeoutTicks = 100)
+    public static void theVerifierSeesTheTrapFaults(final GameTestHelper helper)
+    {
+        final ArenaDefinition arena = Arenas.get(ARENA);
+        helper.assertTrue(arena != null, "arène " + ARENA + " non chargée");
+        final ServerLevel level = ArenaImporter.level(helper.getLevel().getServer(), arena);
+        final String volume = "\"volume\": { \"de\": [%d, %d, %d], \"a\": [%d, %d, %d] }".formatted(BASE.getX() - 3, BASE.getY() - 1,
+          BASE.getZ() - 1, BASE.getX() + 3, BASE.getY() + 2, BASE.getZ() + 1);
+        final String at = "[%d, %d, %d]".formatted(CONSOLE.getX(), CONSOLE.getY(), CONSOLE.getZ());
+        final String trap = "[ { \"id\": \"essai\", \"type\": \"%s\", \"consoles\": [%s], " + volume + " } ]";
+
+        final List<String> faulty = verify(level, arena, trap.formatted("catapulte", at));
+        helper.assertTrue(faulty.size() == 1 && faulty.get(0).startsWith("pièges :"), "type inconnu non signalé : " + faulty);
+
+        level.setBlock(CONSOLE, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+        final List<String> missing = verify(level, arena, trap.formatted("marteaux", at));
+        helper.assertTrue(missing.size() == 1 && missing.get(0).contains("pas de console"), "console absente non signalée : " + missing);
+
+        final BlockPos outside = new BlockPos(arena.box().maxX() + 5, CONSOLE.getY(), CONSOLE.getZ());
+        final List<String> out = verify(level, arena, trap.formatted("marteaux", "[%d, %d, %d]".formatted(outside.getX(), outside.getY(), outside.getZ())));
+        helper.assertTrue(out.stream().anyMatch(p -> p.contains("hors de la boîte")), "console hors de la boîte non signalée : " + out);
+
+        level.setBlock(CONSOLE, ArenaTrapParts.CONSOLE.get().defaultBlockState(), Block.UPDATE_CLIENTS);
+        final List<String> good = verify(level, arena, trap.formatted("marteaux", at));
+        level.setBlock(CONSOLE, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+        helper.assertTrue(good.isEmpty(), "piège correct refusé : " + good);
+        helper.succeed();
     }
 }

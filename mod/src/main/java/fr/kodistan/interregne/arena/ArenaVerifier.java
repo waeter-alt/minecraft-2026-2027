@@ -99,7 +99,50 @@ public final class ArenaVerifier
         {
             problems.add("point de vue des morts " + format(arena.deathViewOrDefault()) + " dans la boîte : les tirs y toucheraient les morts");
         }
+        checkTraps(level, arena, ArenaLayouts.get(arena), problems);
         return problems;
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // Traps (mod/docs/arenes-gameplay.md, 4.4)
+
+    /**
+     * The traps of a layout: a faulty {@code gimmick.pieges} (which leaves the arena with no trap at all, said only in the
+     * log), then for each trap a console block at each of its consoles and its consoles and volume in the arena's box.
+     */
+    public static void checkTraps(final ServerLevel level, final ArenaDefinition arena, final ArenaLayout layout, final List<String> problems)
+    {
+        final List<ArenaTraps.Trap> traps;
+        try
+        {
+            traps = ArenaTraps.parse(layout);
+        }
+        catch (final IllegalArgumentException e)
+        {
+            problems.add("pièges : " + e.getMessage() + " (aucun piège ne serait actif)");
+            return;
+        }
+        for (final ArenaTraps.Trap trap : traps)
+        {
+            final String what = "piège « " + trap.id() + " »";
+            for (final BlockPos console : trap.consoles())
+            {
+                if (!arena.box().isInside(console))
+                {
+                    problems.add(what + " : la console " + format(console) + " est hors de la boîte de l'arène");
+                }
+                final BlockState state = level.getBlockState(console);
+                if (!state.is(ArenaTrapParts.CONSOLE.get()))
+                {
+                    problems.add(what + " : pas de console en " + format(console) + " (" + state.getBlock().getName().getString() + ")");
+                }
+            }
+            if (!arena.box().isInside(trap.volume().minX(), trap.volume().minY(), trap.volume().minZ())
+              || !arena.box().isInside(trap.volume().maxX(), trap.volume().maxY(), trap.volume().maxZ()))
+            {
+                problems.add(what + " : le volume " + trap.volume() + " déborde de la boîte de l'arène");
+            }
+        }
     }
 
     private static void standing(final ServerLevel level, final BlockPos pos, final String what, final List<String> problems)
