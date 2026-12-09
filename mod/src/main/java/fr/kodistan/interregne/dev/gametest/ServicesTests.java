@@ -402,6 +402,31 @@ public final class ServicesTests
         helper.succeed();
     }
 
+    /** A forged shop packet aimed at the auctioneer: the vendor route must not hand back a sale still on the shelves. */
+    @GameTest(template = "empty")
+    public static void hdvBuyBackRefusedThroughTheShopRoute(final GameTestHelper helper)
+    {
+        final ShopkeeperEntity vendor = vendor(helper, "commissaire_priseur");
+        final ServerPlayer player = customer(helper, 1_000);
+        final ItemStack gems = unique(Items.DIAMOND, 3);
+        player.getInventory().add(gems.copy());
+        act(player, vendor, ServiceActionPayload.SELL_SLOT, player.getInventory().findSlotMatchingItem(gems), Appraisal.total(gems));
+        final long purse = Wallet.value(purse(player));
+        final RecentSales.Sale sale = RecentSales.list(player, vendor.vendor()).getFirst();
+        ShopService.onAction(new ShopActionPayload(vendor.getId(), ShopActionPayload.BUY_BACK, sale.id(), 1, sale.price()), from(player));
+        expect(helper, 0, carried(player, gems), "diamonds handed back through the shop route");
+        expect(helper, 3, shelf(player, gems), "diamonds still on the shelf");
+        expect(helper, purse, Wallet.value(purse(player)), "purse after the forged buy-back");
+        if (RecentSales.find(player, vendor.vendor(), sale.id()) == null)
+        {
+            helper.fail("the forged buy-back used up the real one");
+        }
+        act(player, vendor, ServiceActionPayload.BUY_BACK, sale.id(), sale.price());
+        expect(helper, 3, carried(player, gems), "diamonds after the real buy-back");
+        expect(helper, 0, shelf(player, gems), "diamonds on the shelf after the real buy-back");
+        helper.succeed();
+    }
+
     @GameTest(template = "empty")
     public static void hdvSellAllSkipsTheHotbar(final GameTestHelper helper)
     {

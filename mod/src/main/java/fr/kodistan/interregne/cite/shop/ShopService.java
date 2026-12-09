@@ -247,7 +247,9 @@ public final class ShopService
     public static Result buyBack(final ServerPlayer player, final ShopkeeperEntity vendor, final int id, final long quote)
     {
         final RecentSales.Sale sale = RecentSales.find(player, vendor.vendor(), id);
-        if (sale == null)
+        // A sale with a lot went onto the auction house shelves: only AuctionHouse may buy it back, since it takes the units
+        // off the lot first. Handing them over here would leave them on sale too.
+        if (sale == null || sale.lot() != -1)
         {
             return new Result("Cette vente n'est plus rachetable.", false);
         }
