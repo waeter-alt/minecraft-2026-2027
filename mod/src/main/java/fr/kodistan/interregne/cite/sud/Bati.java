@@ -17,6 +17,8 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CandleBlock;
 import net.minecraft.world.level.block.ChainBlock;
 import net.minecraft.world.level.block.LanternBlock;
+import net.minecraft.world.level.block.SlabBlock;
+import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.Half;
@@ -430,13 +432,18 @@ public final class Bati
             final double cy = sy / zone.size();
             final double cz = sz / zone.size();
             zone.sort((i, j) -> Double.compare(dist2(l, i, cx, cy, cz), dist2(l, j, cx, cy, cz)));
+            // Away from any decoration first, then only out of what a wall decoration covers, then anywhere: a hanging lantern
+            // next to a decoration is still better than one standing in the way on the floor
             int lamp = -1;
-            for (final int i : zone)
+            for (int pass = 0; pass < 3 && lamp < 0; pass++)
             {
-                lamp = l.hang(i);
-                if (lamp >= 0)
+                for (final int i : zone)
                 {
-                    break;
+                    lamp = l.hang(i, pass);
+                    if (lamp >= 0)
+                    {
+                        break;
+                    }
                 }
             }
             if (lamp < 0)
@@ -444,7 +451,7 @@ public final class Bati
                 int pick = first;
                 for (final int i : zone)
                 {
-                    if (!standing.contains(BlockPos.asLong(l.x(i), l.y(i), l.z(i))) && l.corner(i))
+                    if (!standing.contains(BlockPos.asLong(l.x(i), l.y(i), l.z(i))) && l.corner(i) && l.clearOfDecor(i))
                     {
                         pick = i;
                         break;
@@ -663,7 +670,7 @@ public final class Bati
          * Hangs a lantern over the cell when its ceiling is a full block at least three blocks up (the lantern then sits above
          * a player's head), at most two chain links below it. Returns the lantern's cell, or -1.
          */
-        int hang(final int i)
+        int hang(final int i, final int care)
         {
             final int x = x(i);
             final int y = y(i);
@@ -678,12 +685,75 @@ public final class Bati
                 return -1;
             }
             final int yl = Math.max(y + 2, yc - 3);
+            for (int k = yl; k < yc; k++)
+            {
+                if (care == 0 && !clearOfDecor(x, k, z) || care == 1 && !clearOfWallDecor(x, k, z))
+                {
+                    return -1;
+                }
+            }
             for (int k = yl + 1; k < yc; k++)
             {
                 c.set(x, k, z, chain());
             }
             Brush.hangingLantern(c, x, yl, z);
             return index(x, yl, z);
+        }
+
+        /**
+         * Whether no decoration touches the cell, diagonals included: a big banner or a giant tile is drawn over the cells
+         * around its own, and a lantern there would cut through it. Stairs and slabs are only the building's own shape.
+         */
+        boolean clearOfDecor(final int x, final int y, final int z)
+        {
+            for (int dx = -1; dx <= 1; dx++)
+            {
+                for (int dy = -1; dy <= 1; dy++)
+                {
+                    for (int dz = -1; dz <= 1; dz++)
+                    {
+                        final BlockState s = state(x + dx, y + dy, z + dz);
+                        if (!s.isAir() && !sturdy(s) && !(s.getBlock() instanceof StairBlock) && !(s.getBlock() instanceof SlabBlock))
+                        {
+                            return false;
+                        }
+                    }
+                }
+            }
+            return true;
+        }
+
+        /**
+         * Whether the cell is out of what a decoration hung on a wall covers beside it (a big banner spreads a block to each
+         * side, above and below its anchor, flat against the wall).
+         */
+        boolean clearOfWallDecor(final int x, final int y, final int z)
+        {
+            for (int dx = -1; dx <= 1; dx++)
+            {
+                for (int dy = -1; dy <= 1; dy++)
+                {
+                    for (int dz = -1; dz <= 1; dz++)
+                    {
+                        final BlockState s = state(x + dx, y + dy, z + dz);
+                        if (s.isAir() || sturdy(s) || s.getBlock() instanceof StairBlock || !s.hasProperty(BlockStateProperties.HORIZONTAL_FACING))
+                        {
+                            continue;
+                        }
+                        final Direction f = s.getValue(BlockStateProperties.HORIZONTAL_FACING);
+                        if ((f.getAxis() == Direction.Axis.X ? dx : dz) == 0)
+                        {
+                            return false;
+                        }
+                    }
+                }
+            }
+            return true;
+        }
+
+        boolean clearOfDecor(final int i)
+        {
+            return clearOfDecor(x(i), y(i), z(i));
         }
 
         /** Whether two walls meet at the cell (a corner, where a lantern on the floor is out of the way). */
