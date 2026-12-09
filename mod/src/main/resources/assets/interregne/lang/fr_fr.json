@@ -1,5 +1,7 @@
 {
   "item.interregne.couronne": "Couronne",
+  "item.interregne.jeton": "Jeton de casino",
+  "item.interregne.jeton.desc": "Seule mise acceptée aux tables du casino. Le changeur le rachète une Couronne.",
   "item.interregne.bourse": "Pile de couronnes",
   "item.interregne.sac_de_couronnes": "Sac de couronnes",
   "item.interregne.lingot_imperial": "Talent impérial",

@@ -27,8 +27,8 @@ import java.util.List;
  * row of arcade games stand under hanging chandeliers, and two wings filled with rows of slot machines. A paved
  * forecourt with cherry trees, golden lions, benches and lamp posts welcomes the player.
  * <p>
- * The games are Kirri's Casino's ({@link Tables}), bet in Couronnes: the croupier on his dais is the changer who turns
- * any coin into the single Couronnes the tables take ({@link ChangeurBehaviour}).
+ * The games are Kirri's Casino's ({@link Tables}), bet in tokens ({@link Jetons}): the croupier on his dais is the changer
+ * who sells them for Couronnes at par and buys them back ({@link ChangeurBehaviour}).
  * <p>
  * Everything follows from the plot's width and depth: the hall is 17 wide on a 35-wide plot, the wings 6 each, the
  * hall's front wall stands 14 from the plot's front, the foyer between it and the façade. The front is the plot's south.

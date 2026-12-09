@@ -8,6 +8,7 @@ Dossier prêt à envoyer en FTP à la racine du serveur. Cadre : alpha 0.1.0, 2 
 |---|---|
 | `config/interregne-server.toml` | Profil playtest du mod : timers courts, trésor de départ 500 Couronnes, tribut de guerre 25 % du trésor. Fichier partiel, le mod complète le reste. |
 | `config/minecolonies-server.toml` | Copie de la config MineColonies de Duncan (`mod/env/config/`). Point important : **raids de barbares coupés** (`dobarbariansspawn = false`). Sans ce fichier, MineColonies les laisse actifs. |
+| `config/kirriscasino.json` | Copie de la config Kirri's Casino du pack (`mod/env/config/`) : les tables se jouent en jetons `interregne:jeton`, vendus et rachetés au pair par le changeur du casino. Sans ce fichier, Kirri garde sa config par défaut et refuse les jetons. |
 | `server.properties` | `online-mode=true` (comptes Microsoft), `spawn-protection=0`, `allow-flight=true`, `max-tick-time=-1`, 10 joueurs max. |
 | `user_jvm_args.txt` | 6 Go de mémoire (flags Aikar). À monter à 8 Go si la machine de Luca a 16 Go ou plus. |
 

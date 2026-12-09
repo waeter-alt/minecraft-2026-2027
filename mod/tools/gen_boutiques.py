@@ -72,6 +72,55 @@ T3 = (2900, 4600, 3700, 2300)
 
 
 # --------------------------------------------------------------------------------------------------------------------
+# Les lignes vanilla reprises à la main dans les catalogues du sud (cebd0c04, catégories en d17d4f2d), en fin de liste pour
+# ne pas décaler les stocks en cours : le générateur les réécrit telles quelles.
+REPRISES = {
+    "armurier": [
+        {'objet': 'minecraft:iron_axe', 'prix': 100, 'categorie': 'Guerrier'},
+        {'objet': 'minecraft:shield', 'composants': {'minecraft:custom_name': '"Écu de la garde"'}, 'prix': 300, 'categorie': 'Guerrier'},
+        {'objet': 'minecraft:leather_helmet', 'prix': 40, 'categorie': 'Guerrier'},
+        {'objet': 'minecraft:leather_chestplate', 'prix': 70, 'categorie': 'Guerrier'},
+        {'objet': 'minecraft:leather_leggings', 'prix': 60, 'categorie': 'Guerrier'},
+        {'objet': 'minecraft:leather_boots', 'prix': 35, 'categorie': 'Guerrier'},
+        {'objet': 'minecraft:iron_helmet', 'prix': 100, 'categorie': 'Guerrier'},
+        {'objet': 'minecraft:iron_chestplate', 'prix': 160, 'categorie': 'Guerrier'},
+        {'objet': 'minecraft:iron_leggings', 'prix': 140, 'categorie': 'Guerrier'},
+        {'objet': 'minecraft:iron_boots', 'prix': 80, 'categorie': 'Guerrier'},
+        {'objet': 'minecraft:diamond_helmet', 'prix': 400, 'stock': 3, 'reappro_minutes': 60, 'categorie': 'Guerrier'},
+        {'objet': 'minecraft:diamond_chestplate', 'prix': 640, 'stock': 3, 'reappro_minutes': 60, 'categorie': 'Guerrier'},
+        {'objet': 'minecraft:diamond_leggings', 'prix': 560, 'stock': 3, 'reappro_minutes': 60, 'categorie': 'Guerrier'},
+        {'objet': 'minecraft:diamond_boots', 'prix': 320, 'stock': 3, 'reappro_minutes': 60, 'categorie': 'Guerrier'},
+        {'objet': 'interregne:mannequin_armure', 'prix': 180, 'categorie': 'Guerrier'},
+        {'objet': 'interregne:cible_tir', 'prix': 80, 'categorie': 'Archer'},
+    ],
+    "mage": [
+        {'objet': 'minecraft:amethyst_shard', 'quantite': 8, 'prix': 40, 'categorie': 'Matériaux'},
+        {'objet': 'minecraft:lapis_lazuli', 'quantite': 16, 'prix': 48, 'categorie': 'Matériaux'},
+        {'objet': 'minecraft:ender_pearl', 'quantite': 2, 'prix': 140, 'stock': 6, 'reappro_minutes': 30, 'categorie': 'Matériaux'},
+        {'objet': 'minecraft:glowstone_dust', 'quantite': 8, 'prix': 50, 'categorie': 'Matériaux'},
+        {'objet': 'minecraft:end_rod', 'quantite': 4, 'prix': 60, 'categorie': 'Matériaux'},
+        {'objet': 'minecraft:book', 'quantite': 3, 'prix': 36, 'categorie': 'Matériaux'},
+        {'objet': 'minecraft:spyglass', 'prix': 90, 'categorie': 'Divers'},
+        {'objet': 'minecraft:purple_wool', 'quantite': 16, 'prix': 64, 'categorie': 'Matériaux'},
+        {'objet': 'minecraft:magenta_wool', 'quantite': 16, 'prix': 64, 'categorie': 'Matériaux'},
+        {'objet': 'minecraft:white_wool', 'quantite': 16, 'prix': 48, 'categorie': 'Matériaux'},
+        {'objet': 'minecraft:string', 'quantite': 16, 'prix': 24, 'categorie': 'Matériaux'},
+        {'objet': 'minecraft:purple_candle', 'quantite': 4, 'prix': 24, 'categorie': 'Matériaux'},
+        {'objet': 'minecraft:shears', 'prix': 40, 'categorie': 'Divers'},
+        {'objet': 'interregne:livre_flottant', 'prix': 220, 'categorie': 'Divers'},
+    ],
+    "joaillier": [
+        {'objet': 'minecraft:gold_ingot', 'quantite': 4, 'prix': 40, 'categorie': 'Gemmes'},
+        {'objet': 'minecraft:lapis_lazuli', 'quantite': 16, 'prix': 48, 'categorie': 'Gemmes'},
+        {'objet': 'minecraft:quartz', 'quantite': 8, 'prix': 32, 'categorie': 'Gemmes'},
+        {'objet': 'minecraft:amethyst_block', 'prix': 120, 'categorie': 'Gemmes'},
+        {'objet': 'minecraft:spyglass', 'prix': 90, 'categorie': 'Atelier'},
+        {'objet': 'interregne:gemme_geante', 'prix': 250, 'categorie': 'Divers'},
+        {'objet': 'interregne:enseigne_gemme', 'prix': 60, 'categorie': 'Divers'},
+    ],
+}
+
+
 def armurier():
     offres = []
     c = "Guerrier"
@@ -112,15 +161,7 @@ def armurier():
     offres += [o("minecraft:arrow", 30, c, quantite=32), o("minecraft:arrow", 90, c, quantite=64),
                o("minecraft:spectral_arrow", 60, c, quantite=16, stock=12, reappro=30),
                o("minecraft:firework_rocket", 40, c, quantite=16)]
-    c = "Légendaire"
-    offres += [rare(x, p, c) for x, p in (
-        ("archers:aeternium_spear", 8500), ("archers:aether_spear", 9000), ("archers:aether_longbow", 9500),
-        ("archers:aether_heavy_crossbow", 10500), ("archers:aether_rapid_crossbow", 10000),
-        ("rogues:aeternium_dagger", 8200), ("rogues:aether_dagger", 9000), ("rogues:aeternium_sickle", 8800), ("rogues:aether_sickle", 9500),
-        ("rogues:aeternium_double_axe", 9200), ("rogues:aether_double_axe", 10000), ("rogues:aeternium_glaive", 9400),
-        ("rogues:aether_glaive", 10200), ("paladins:aeternium_claymore", 9600), ("paladins:aether_claymore", 10500),
-        ("paladins:aeternium_mace", 9400), ("paladins:aether_mace", 9800), ("paladins:aeternium_great_hammer", 10000),
-        ("paladins:aether_great_hammer", 11000), ("paladins:aeternium_kite_shield", 7200), ("paladins:aether_kite_shield", 8000))]
+    offres += REPRISES["armurier"]
     return {"nom": "Armurier", "offres": offres, "rachat": [
         rachat("minecraft:iron_ingot", 16, 48), rachat("minecraft:gold_ingot", 8, 80), rachat("minecraft:diamond", 2, 120),
         rachat("minecraft:leather", 8, 16), rachat("minecraft:coal", 16, 24), rachat("minecraft:flint", 16, 12),
@@ -141,7 +182,6 @@ def mage():
         offres += armure(f"wizards:{ecole}", c, T2, "robe")
     for ecole in ("arcane", "fire", "frost"):
         offres += armure(f"wizards:netherite_{ecole}", c, T3, "robe")
-    offres += [rare("wizards:aether_wizard_staff", 9800, c)]
     c = "Élémentaliste"
     offres += [o("elemental_wizards_rpg:wand_clay", 80, c), o("elemental_wizards_rpg:wand_feather", 120, c), o("elemental_wizards_rpg:wand_kelp", 140, c)]
     for el in ("wind", "aqua", "terra"):
@@ -155,13 +195,11 @@ def mage():
         offres += armure(f"elemental_wizards_rpg:{jeu}", c, T2, "robe")
     for jeu in ("wind", "kelp", "dripstone"):
         offres += [o(f"elemental_wizards_rpg:netherite_{jeu}_{p}", x, c) for p, x in zip(("head", "chest", "legs", "feet"), T3)]
-    offres += [rare("elemental_wizards_rpg:staff_aether", 9800, c), rare("elemental_wizards_rpg:staff_aeternium_wind", 9000, c)]
     c = "Prêtre"
     offres += [o("paladins:acolyte_wand", 90, c), o("paladins:holy_wand", 150, c), o("paladins:holy_staff", 260, c),
                o("paladins:diamond_holy_wand", 950, c), o("paladins:diamond_holy_staff", 1050, c), o("paladins:ruby_holy_staff", 1800, c),
                o("paladins:netherite_holy_wand", 3500, c), o("paladins:netherite_holy_staff", 3900, c)]
     offres += armure("paladins:priest", c, T1, "robe") + armure("paladins:prior", c, T2, "robe") + armure("paladins:netherite_prior", c, T3, "robe")
-    offres += [rare("paladins:aether_holy_staff", 9800, c)]
     c = "Runes"
     offres += [o("runes:arcane_stone", 60, c, quantite=16), o("runes:fire_stone", 90, c, quantite=16), o("runes:frost_stone", 90, c, quantite=16),
                o("runes:lightning_stone", 90, c, quantite=16), o("runes:healing_stone", 80, c, quantite=16), o("runes:soul_stone", 140, c, quantite=16),
@@ -169,6 +207,7 @@ def mage():
                o("runes:crafting_altar", 800, c)]
     c = "Oblivion"
     offres += [o("skill_tree_rpgs:orb_of_oblivion", 2500, c), o("minecraft:experience_bottle", 140, c, quantite=8)]
+    offres += REPRISES["mage"]
     return {"nom": "Mage", "offres": offres, "rachat": [
         rachat("minecraft:amethyst_shard", 8, 24), rachat("minecraft:lapis_lazuli", 16, 40), rachat("minecraft:glowstone_dust", 16, 24),
         rachat("minecraft:redstone", 16, 18), rachat("minecraft:ender_pearl", 2, 60), rachat("minecraft:blaze_rod", 2, 40),
@@ -289,6 +328,7 @@ def joaillier():
     offres += [o(f"jewelry:netherite_{g}_necklace", p, c) for g, p in (("citrine", 6000), ("jade", 6000), ("topaz", 6200), ("ruby", 6600), ("sapphire", 6600), ("tanzanite", 6900))]
     c = "Atelier"
     offres += [o("jewelry:jewelers_kit", 600, c), o("jewelry:socket_mount", 240, c)]
+    offres += REPRISES["joaillier"]
     return {"nom": "Joaillier", "offres": offres, "rachat": [
         rachat("minecraft:diamond", 2, 120), rachat("minecraft:emerald", 4, 100), rachat("minecraft:gold_ingot", 8, 80), rachat("minecraft:lapis_lazuli", 16, 25),
         rachat("minecraft:amethyst_shard", 8, 24), rachat("minecraft:quartz", 16, 32), rachat("minecraft:copper_ingot", 16, 24)]}
@@ -424,15 +464,12 @@ MARCHE = {"fruitier": fruitier, "poissonnier": poissonnier, "boucher": boucher, 
 
 
 def croupier():
-    """Le changeur du casino : les tables de Kirri's Casino ne prennent que des Couronnes à l'unité, il les vend et les rachète au pair
-    (chaque ligne vaut sa quantité : aucune Couronne n'est créée ni perdue). Une pile au plus par ligne."""
-    piles = (5, 10, 25, 50, 64)
-    couronne = "interregne:couronne"
-    offres = [o(couronne, n, "", quantite=n) for n in piles]
-    for offre in offres:
-        del offre["categorie"]
-    return {"nom": "Changeur du casino", "offres": offres,
-            "rachat": [rachat(couronne, n, n) for n in piles[1:]]}
+    """Le changeur du casino : les tables de Kirri's Casino ne prennent que des jetons (interregne:jeton, kirriscasino.json).
+    Il les vend au pair et les rachète un par un au pair : aucune Couronne n'est créée ni perdue, et l'onglet de rachat
+    en encaisse autant qu'on veut par la quantité ou « Tout vendre »."""
+    jeton = "interregne:jeton"
+    offres = [o(jeton, n, "Jetons", quantite=n) for n in (5, 10, 25, 50, 64)]
+    return {"nom": "Changeur du casino", "offres": offres, "rachat": [rachat(jeton, 1, 1)]}
 
 
 def ecrire(vendeur, catalogue):

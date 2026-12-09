@@ -10,11 +10,12 @@ import fr.kodistan.interregne.cite.build.ShapeFix;
 import fr.kodistan.interregne.cite.build.Site;
 import fr.kodistan.interregne.cite.jeux.CasinoImperial;
 import fr.kodistan.interregne.cite.jeux.ChangeurBehaviour;
+import fr.kodistan.interregne.cite.jeux.Jetons;
+import fr.kodistan.interregne.cite.services.Appraisal;
 import fr.kodistan.interregne.cite.jeux.Tables;
 import fr.kodistan.interregne.cite.shop.ShopCatalog;
 import fr.kodistan.interregne.cite.shop.ShopCatalogs;
 import fr.kodistan.interregne.cite.shop.ShopService;
-import fr.kodistan.interregne.economy.Couronnes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
@@ -53,7 +54,8 @@ import java.util.UUID;
 
 /**
  * The casino and the archery range on a real server ({@code ./gradlew runGameTestServer}): Kirri's Casino's games stand whole
- * where the building asked for them, the changer exchanges coins at par (no Couronne made or lost) and refuses a short purse;
+ * where the building asked for them, the changer exchanges tokens for Couronnes at par (no Couronne made or lost) and refuses a
+ * short purse, the Empire refuses tokens and backpacks;
  * a game of archery costs its fee, scores each arrow by where it
  * crosses a target, forgets arrows of others, enters the board and pays a record only once.
  */
@@ -189,11 +191,12 @@ public final class JeuxTests
     }
 
     /**
-     * The changer sells single Couronnes against any coin, at par: nothing is made or lost, and the single Couronnes the player
-     * already holds for the tables are not melted into bigger coins by the change.
+     * The changer sells tokens for Couronnes at par and buys them back one by one: 10 Couronnes become 10 tokens, which become
+     * 10 Couronnes again. Couronnes are counted by worth (Wallet.value), never as coins: the change may come back in one bigger
+     * coin. Tokens are not money: the Wallet never counts them.
      */
     @GameTest(template = "empty")
-    public static void theChangerExchangesAtParAndKeepsTheSingleCoins(final GameTestHelper helper)
+    public static void dixCouronnesDixJetonsDixCouronnes(final GameTestHelper helper)
     {
         final ShopkeeperEntity croupier = vendor(helper, ChangeurBehaviour.VENDOR, VENDOR);
         final ShopCatalog catalog = ShopCatalogs.get(ChangeurBehaviour.VENDOR);
@@ -202,34 +205,37 @@ public final class JeuxTests
             helper.fail("the changer has no catalogue");
             return;
         }
-        final ServerPlayer player = player(helper, 0, new BlockPos(2, 1, 3));
-        player.getInventory().add(new ItemStack(Couronnes.COURONNE.get(), 30));
-        player.getInventory().add(new ItemStack(Couronnes.LINGOT.get(), 1));
-        final long before = everything(helper, player);
+        final ServerPlayer player = player(helper, 10, new BlockPos(2, 1, 3));
+        expect(helper, 10, Wallet.value(purse(player)), "Couronnes before");
 
-        final ShopService.Result bought = ShopService.buy(player, croupier, pile(catalog, 25).index());
+        final ShopService.Result bought = ShopService.buy(player, croupier, pile(catalog, 10).index());
         if (!bought.ok())
         {
-            helper.fail("buying 25: " + bought.notice());
+            helper.fail("buying 10 tokens: " + bought.notice());
             return;
         }
-        expect(helper, before, everything(helper, player), "worth of the purse after buying 25 single Couronnes at par");
-        final int singles = count(player, Couronnes.COURONNE.get());
-        if (singles < 55)
-        {
-            helper.fail("the 30 single Couronnes were melted by the change: " + singles + " left, 55 expected or more");
-            return;
-        }
+        expect(helper, 0, Wallet.value(purse(player)), "Couronnes once the 10 tokens are bought");
+        expect(helper, 10, count(player, Jetons.JETON.get()), "tokens bought");
+        expect(helper, 0, Wallet.value(new ItemStack(Jetons.JETON.get(), 10)), "worth of 10 tokens to the Wallet");
 
-        // Selling ten back gives their worth in the fewest coins
-        final ShopCatalog.Offer back = catalog.buyback().stream().filter(o -> o.item().getCount() == 10).findFirst().orElseThrow();
-        final ShopService.Result sold = ShopService.sell(player, croupier, back.index());
-        if (!sold.ok())
+        final ShopCatalog.Offer back = catalog.buyback().stream()
+          .filter(o -> o.item().is(Jetons.JETON.get()) && o.item().getCount() == 1).findFirst().orElse(null);
+        if (back == null || back.price() != 1)
         {
-            helper.fail("selling 10: " + sold.notice());
+            helper.fail("the changer has no buyback line « jeton x1 -> 1 »");
             return;
         }
-        expect(helper, before, everything(helper, player), "worth of the purse after selling ten back");
+        for (int i = 0; i < 10; i++)
+        {
+            final ShopService.Result sold = ShopService.sell(player, croupier, back.index());
+            if (!sold.ok())
+            {
+                helper.fail("selling token " + (i + 1) + ": " + sold.notice());
+                return;
+            }
+        }
+        expect(helper, 10, Wallet.value(purse(player)), "Couronnes once the 10 tokens are sold back");
+        expect(helper, 0, count(player, Jetons.JETON.get()), "tokens left");
         helper.succeed();
     }
 
@@ -241,10 +247,48 @@ public final class JeuxTests
         final ServerPlayer poor = player(helper, 3, new BlockPos(2, 1, 3));
         if (ShopService.buy(poor, croupier, pile(catalog, 5).index()).ok())
         {
-            helper.fail("a purse of 3 bought 5 Couronnes");
+            helper.fail("a purse of 3 bought 5 tokens");
             return;
         }
         expect(helper, 3, everything(helper, poor), "short purse after a refusal");
+        expect(helper, 0, count(poor, Jetons.JETON.get()), "tokens given to a short purse");
+        helper.succeed();
+    }
+
+    /**
+     * Tokens only go back to the changer: the Empire's buyback (Hôtel des Ventes) refuses them.
+     */
+    @GameTest(template = "empty")
+    public static void theEmpireRefusesTokens(final GameTestHelper helper)
+    {
+        final ItemStack tokens = new ItemStack(Jetons.JETON.get(), 16);
+        if (Appraisal.refusal(tokens) == null)
+        {
+            helper.fail("the Empire buys casino tokens");
+            return;
+        }
+        expect(helper, 0, Appraisal.unit(tokens), "what the Empire pays for a token");
+        helper.succeed();
+    }
+
+    /**
+     * A Sophisticated Backpacks bag hides its contents from the appraisal: every item of the mod is refused. Without the mod on
+     * the test server, the test has nothing to check and passes.
+     */
+    @GameTest(template = "empty")
+    public static void theEmpireRefusesBackpacks(final GameTestHelper helper)
+    {
+        final List<Item> bags = BuiltInRegistries.ITEM.stream()
+          .filter(item -> "sophisticatedbackpacks".equals(BuiltInRegistries.ITEM.getKey(item).getNamespace())).toList();
+        for (final Item bag : bags)
+        {
+            final ItemStack stack = new ItemStack(bag);
+            if (Appraisal.refusal(stack) == null || Appraisal.unit(stack) != 0)
+            {
+                helper.fail("the Empire buys " + BuiltInRegistries.ITEM.getKey(bag));
+                return;
+            }
+        }
         helper.succeed();
     }
 
