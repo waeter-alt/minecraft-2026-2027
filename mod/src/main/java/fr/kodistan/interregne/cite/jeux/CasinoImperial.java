@@ -21,7 +21,8 @@ import java.util.List;
  * The casino (n° 24, concept 3), 35 × 30 on the plan: a flat-roofed box of black plaster framed in gold, its parapet
  * violet, and on its front a great panel that rises above the roof, ringed with bulbs that blink in two alternating
  * phases round the giant name "CASINO". Under the panel, a foyer the width of the front, entered by a double door of five
- * cut into great wooden leaves (conception B2b §7.1), a cyan neon band over it; giant dice on the forecourt. Behind the
+ * cut into great wooden leaves (conception B2b §7.1), a cyan neon band over it, a lit gold dais on two posts before it;
+ * giant dice on the forecourt. Behind the
  * foyer, the hall where the changer's dais, a roulette, blackjack, poker and baccarat tables, a wheel of fortune and a
  * row of arcade games stand under hanging chandeliers, and two wings filled with rows of slot machines. A paved
  * forecourt with cherry trees, golden lions, benches and lamp posts welcomes the player.
@@ -95,7 +96,9 @@ public final class CasinoImperial implements CiteStructure
         foyer(s, c, g, fx0, fx1, zf, zD, cx, dx, stone, seed);
         toit(c, g, w, d, new int[][] {{hx0, hz0, hx1, zf}, {2, wz0, w - 3, wz1}, {fx0, zf, fx1, zD}});
         panneau(c, g, fx0, fx1, zD, dx);
-        forecourt(c, g, w, d, dx, zD + 1, Math.max(0, Math.min(4, g - s.ground(dx, d))), seed);
+        final int drop = Math.max(0, Math.min(4, g - s.ground(dx, d)));
+        forecourt(c, g, w, d, dx, zD + 1, drop, seed);
+        dais(c, g, d, dx, zD, drop);
         // Giant dice thrown on the forecourt, either side of the way in
         if (d - zD > 4)
         {
@@ -504,11 +507,10 @@ public final class CasinoImperial implements CiteStructure
         {
             c.set(x, g + 6, zD, Deco.NEON_CYAN.get());
         }
-        // The great leaves and the double door cut in them; the sign over them
+        // The great leaves and the double door cut in them (the sign stands on the dais, see dais())
         c.clear(dx - 2, g + 1, zD, dx + 2, g + 4, zD);
         Geant.put(c, VANTAIL, dx, g + 1, zD, Direction.SOUTH);
         Brush.doubleDoor(c, dx, g + 1, zD, Direction.SOUTH, p.door());
-        Devanture.put(c, dx, g + 7, zD + 1, Direction.SOUTH, "casino");
         // Inside: a red carpet from the door to the hall, the fountain of coins, a chandelier, the big banners and the neon 777
         for (int z = zf + 1; z < zD; z++)
         {
@@ -572,16 +574,65 @@ public final class CasinoImperial implements CiteStructure
     }
 
     /**
-     * The great panel: the façade rises above the roof up to {@link #PANNEAU}, ringed with bulbs whose two phases blink in
-     * turn, the giant name in the middle.
+     * The lit dais (concept §3, §6): a gold canopy 13 wide over the door, from the façade to two gold posts on the
+     * forecourt, a row of bulbs along its front edge and two lanterns hung under it. The front sign stands on its front
+     * edge, on a small gold stand, over the door: on the façade, the dais would hide it from the plot's entrance. Drawn
+     * after the forecourt, which clears the air over its paving.
+     */
+    private static void dais(final Canvas c, final int g, final int d, final int dx, final int zD, final int drop)
+    {
+        final int depth = Math.min(4, d - 1 - zD);
+        if (depth < 1)
+        {
+            return;
+        }
+        final int zP = zD + depth;
+        final int stepZ = d - drop;
+        for (int x = dx - 6; x <= dx + 6; x++)
+        {
+            for (int z = zD + 1; z <= zP; z++)
+            {
+                c.set(x, g + 5, z, Deco.CADRE_DORE.axis(Direction.Axis.Z));
+            }
+            if (Math.abs(x - dx) > 1)
+            {
+                c.set(x, g + 6, zP, Deco.ampoule(Direction.SOUTH, (x - dx) % 2 == 0));
+            }
+        }
+        if (zP - 1 > zD)
+        {
+            c.set(dx, g + 6, zP - 1, Deco.CADRE_DORE.axis(Direction.Axis.Y));
+            c.set(dx, g + 7, zP - 1, Deco.CADRE_DORE.axis(Direction.Axis.Y));
+        }
+        Devanture.put(c, dx, g + 7, zP, Direction.SOUTH, "casino");
+        for (final int px : new int[] {dx - 6, dx + 6})
+        {
+            // On the flight of steps, when the post's row is already going down to the street
+            final int foot = zP >= stepZ ? g - 1 - (zP - stepZ) : g;
+            for (int y = foot + 1; y <= g + 4; y++)
+            {
+                c.set(px, y, zP, Deco.CADRE_DORE.axis(Direction.Axis.Y));
+            }
+        }
+        for (final int lx : new int[] {dx - 3, dx + 3})
+        {
+            Brush.hangingLantern(c, lx, g + 4, zD + Math.min(2, depth));
+        }
+    }
+
+    /**
+     * The great panel (concept §5): the façade from over the neon band up to {@link #PANNEAU}, rising above the roof, a
+     * violet field in a gold frame, ringed with bulbs whose two phases blink in turn, the giant name in the middle.
      */
     private static void panneau(final Canvas c, final int g, final int x0, final int x1, final int zD, final int dx)
     {
         for (int x = x0; x <= x1; x++)
         {
-            for (int y = g + MUR + 1; y <= g + PANNEAU; y++)
+            for (int y = g + 9; y <= g + PANNEAU; y++)
             {
-                c.set(x, y, zD, x == x0 || x == x1 || y == g + PANNEAU ? Deco.CREPI_VIOLET.get() : Deco.CREPI_NOIR.get());
+                final boolean side = x == x0 || x == x1;
+                final boolean frame = side || y == g + 9 || y == g + PANNEAU;
+                c.set(x, y, zD, frame ? Deco.CADRE_DORE.axis(side ? Direction.Axis.Y : Direction.Axis.X) : Deco.CREPI_VIOLET.get());
             }
         }
         int i = 0;

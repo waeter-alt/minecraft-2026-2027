@@ -71,10 +71,12 @@ public final class Banque implements CiteStructure
             InterregneMod.LOGGER.warn("Cité : porte de la banque déclarée en x {} loin du milieu de la façade ({})", declared[0], ax);
         }
 
-        // The podium stands three blocks over the street in front, the steps climb to it from the plot's edge
+        // The podium stands three blocks over the street in front, the steps climb to it from the plot's edge. One step per
+        // block of rise, the last one flush with the podium's top, so nobody has to jump onto it; and no higher than the
+        // rows between the plot's edge and the columns, which stand at least one row before the door, can climb.
         final int gOut = site.ground(ax, d);
-        final int yf = Math.min(gOut + 4, Math.max(yg + 1, gOut + 3));
-        final int steps = Math.max(0, yf - gOut - 1);
+        final int yf = Math.min(Math.min(gOut + 4, Math.max(yg + 1, gOut + 3)), gOut + Math.max(1, d - 2 - zD));
+        final int steps = Math.max(0, yf - gOut);
         final int zCol = d - 1 - steps;
         final int sill = yf + 1;
         final int xa = 1;
@@ -139,7 +141,11 @@ public final class Banque implements CiteStructure
         // Two lanterns hung from the entablature light the door at night
         for (final int lx : new int[] {ax - 4, ax + 5})
         {
-            Brush.hangingLantern(c, lx, yE - 1, zD + 1);
+            // Not over a capital, when the columns stand right against the door's wall
+            if (c.isAir(lx, yE - 1, zD + 1))
+            {
+                Brush.hangingLantern(c, lx, yE - 1, zD + 1);
+            }
         }
 
         hall(c, site, x0, x1, zb, zD, ax, yf, seed);
