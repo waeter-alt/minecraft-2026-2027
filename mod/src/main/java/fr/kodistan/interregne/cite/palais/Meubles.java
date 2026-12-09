@@ -97,6 +97,24 @@ final class Meubles
         b.c.set(x, y, z, turned(Blocks.RED_WALL_BANNER, out));
     }
 
+    /** The big imperial banner against a wall, else (no room for it) the {@link #banner} it replaces. */
+    static void grandeBanniere(final PalaisBuild b, final int x, final int y, final int z, final Direction out)
+    {
+        if (!b.p.grandeBanniere(x, y, z, out))
+        {
+            banner(b, x, y, z, out);
+        }
+    }
+
+    /** The big imperial banner against a wall, else (no room for it) the small kit banner, {@link #emblem}. */
+    static void grandEmblem(final PalaisBuild b, final int x, final int y, final int z, final Direction out)
+    {
+        if (!b.p.grandeBanniere(x, y, z, out))
+        {
+            emblem(b, x, y, z, out);
+        }
+    }
+
     /** The kit's imperial banner, one block, against a wall. */
     static void emblem(final PalaisBuild b, final int x, final int y, final int z, final Direction out)
     {

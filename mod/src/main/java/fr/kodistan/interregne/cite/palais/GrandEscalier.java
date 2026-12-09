@@ -292,7 +292,7 @@ final class GrandEscalier implements CiteStructure
             }
             if (x == 14 || x == 15)
             {
-                p.set(x, upper, fz, Pen.BEC.facing(Direction.SOUTH));
+                p.bec(x, upper, fz, Direction.SOUTH);
             }
             else
             {

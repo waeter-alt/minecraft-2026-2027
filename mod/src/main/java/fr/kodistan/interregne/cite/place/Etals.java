@@ -13,7 +13,8 @@ import java.util.Map;
  */
 public final class Etals
 {
-    public record Metier(String vendeur, Mat auvent, Mat caisseA, Mat caisseB)
+    /** {@code auvent}: the colour of the stall's striped awnings (build/Auvent), sloped against the back, flat in front. */
+    public record Metier(String vendeur, String auvent, Mat caisseA, Mat caisseB)
     {
     }
 
@@ -22,14 +23,14 @@ public final class Etals
     static
     {
         final Map<String, Metier> m = new LinkedHashMap<>();
-        m.put("etal_fruits", new Metier("fruitier", Mats.AUVENT_ROUGE, Mats.CAISSE_POMMES, Mats.CAISSE_BAIES));
-        m.put("etal_legumes", new Metier("maraicher", Mats.AUVENT_VERT, Mats.CAISSE_LEGUMES, Mats.CAISSE_LEGUMES));
-        m.put("etal_fromages", new Metier("fromager", Mats.AUVENT_BLEU, Mats.CAISSE_FROMAGES, Mats.CAISSE_FROMAGES));
-        m.put("etal_viande", new Metier("boucher", Mats.AUVENT_ROUGE, Mats.CAISSE_VIANDE, Mats.CAISSE_VIANDE));
-        m.put("etal_volaille", new Metier("volailler", Mats.AUVENT_VERT, Mats.CAISSE_OEUFS, Mats.CAISSE_OEUFS));
-        m.put("etal_poissons", new Metier("poissonnier", Mats.AUVENT_BLEU, Mats.CAISSE_POISSONS, Mats.CAISSE_POISSONS));
-        m.put("etal_epices", new Metier("epicier", Mats.AUVENT_ROUGE, Mats.CAISSE_EPICES, Mats.CAISSE_EPICES));
-        m.put("etal_pain", new Metier("boulanger", Mats.AUVENT_VERT, Mats.CAISSE_PAINS, Mats.CAISSE_GRAIN));
+        m.put("etal_fruits", new Metier("fruitier", "rouge", Mats.CAISSE_POMMES, Mats.CAISSE_BAIES));
+        m.put("etal_legumes", new Metier("maraicher", "vert", Mats.CAISSE_LEGUMES, Mats.CAISSE_LEGUMES));
+        m.put("etal_fromages", new Metier("fromager", "bleu", Mats.CAISSE_FROMAGES, Mats.CAISSE_FROMAGES));
+        m.put("etal_viande", new Metier("boucher", "rouge", Mats.CAISSE_VIANDE, Mats.CAISSE_VIANDE));
+        m.put("etal_volaille", new Metier("volailler", "vert", Mats.CAISSE_OEUFS, Mats.CAISSE_OEUFS));
+        m.put("etal_poissons", new Metier("poissonnier", "bleu", Mats.CAISSE_POISSONS, Mats.CAISSE_POISSONS));
+        m.put("etal_epices", new Metier("epicier", "rouge", Mats.CAISSE_EPICES, Mats.CAISSE_EPICES));
+        m.put("etal_pain", new Metier("boulanger", "vert", Mats.CAISSE_PAINS, Mats.CAISSE_GRAIN));
         METIERS = java.util.Collections.unmodifiableMap(m);
     }
 

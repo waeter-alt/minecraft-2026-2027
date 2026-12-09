@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.cite.decor;
 
 import fr.kodistan.interregne.cite.CitePlan.Element;
+import fr.kodistan.interregne.cite.build.Auvent;
 import fr.kodistan.interregne.cite.build.Brush;
 import fr.kodistan.interregne.cite.build.Canvas;
 import fr.kodistan.interregne.cite.build.CiteStructure;
@@ -190,8 +191,8 @@ public final class Abords
                     Lampadaires.lamp(c, p[0], g, p[1]);
                 }
             }
-            stall(c, site, free, 22, 3, g, Mats.AUVENT_ROUGE.get(), "fleuriste", "passante");
-            stall(c, site, free, 26, 3, g, Mats.AUVENT_VERT.get(), "primeurs", "bourgeois");
+            stall(c, site, free, 22, 3, g, "rouge", "fleuriste", "passante");
+            stall(c, site, free, 26, 3, g, "vert", "primeurs", "bourgeois");
             site.animal(10, g + 1, 2, "minecraft:cat", "chat-parvis");
         }
 
@@ -201,8 +202,11 @@ public final class Abords
             return ((lx / 2 + lz / 2) & 1) == 0 ? Mats.PAVE_PLACE.get() : Mats.PAVE_B.get();
         }
 
-        /** A stall of four posts, a striped awning, a counter of barrels with potted flowers, and its seller behind. */
-        private static void stall(final Canvas c, final Site site, final boolean[][] free, final int x0, final int z0, final int g, final BlockState awning, final String who,
+        /**
+         * A stall of four posts, a striped awning of colour {@code couleur} (sloped over the seller, flat over the counter
+         * and the front, Duncan's point 17), a counter of barrels with potted flowers, and its seller behind.
+         */
+        private static void stall(final Canvas c, final Site site, final boolean[][] free, final int x0, final int z0, final int g, final String couleur, final String who,
           final String vendor)
         {
             for (int x = x0; x < x0 + 3; x++)
@@ -228,13 +232,15 @@ public final class Abords
                     }
                 }
             }
+            final BlockState sloped = Auvent.incline(couleur).facing(Direction.SOUTH);
+            final BlockState flat = Auvent.droit(couleur).facing(Direction.SOUTH);
             for (int x = x0 - 1; x <= x0 + 3; x++)
             {
                 for (int z = z0; z <= z0 + 2; z++)
                 {
                     if (free[x][Math.min(z, free[x].length - 1)])
                     {
-                        c.set(x, g + 4, z, ((x + z) & 1) == 0 ? awning : s(Blocks.WHITE_WOOL));
+                        c.set(x, g + 4, z, z == z0 ? sloped : flat);
                     }
                 }
             }

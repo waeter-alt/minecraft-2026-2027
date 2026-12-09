@@ -577,9 +577,16 @@ final class Facades
         }
     }
 
-    /** A kit banner hung from a height, with a run of plain banner cloth above for its pole. */
+    /**
+     * An imperial banner against the wall over {@code len} rows from {@code y}: the big banner in the middle of those rows
+     * (Duncan's point 21), or, where it has no room, the old column of small kit banners.
+     */
     static void banner(final PalaisBuild b, final int x, final int y, final int z, final Direction out, final int len)
     {
+        if (b.p.grandeBanniere(x, y + len / 2, z, out))
+        {
+            return;
+        }
         for (int i = 0; i < len; i++)
         {
             b.c.setIfAir(x, y + i, z, Pen.BANNIERE.facing(out));

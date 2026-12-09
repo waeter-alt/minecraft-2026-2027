@@ -42,12 +42,18 @@ final class Hall
         // Banners along the side walls above the galleries, and the emblem behind the throne
         for (final int z : new int[] {14, 18, 22, 27})
         {
-            Meubles.banner(b, 36, b.f1 + 4, z, Direction.EAST);
-            Meubles.banner(b, 63, b.f1 + 4, z, Direction.WEST);
+            Meubles.grandeBanniere(b, 36, b.f1 + 4, z, Direction.EAST);
+            Meubles.grandeBanniere(b, 63, b.f1 + 4, z, Direction.WEST);
         }
-        for (final int x : new int[] {44, 45, 54, 55})
+        // One big banner where a pair of red ones hung, either side of the throne (a big one is centred on its block:
+        // 44 and 54 sit as far from the hall's middle)
+        for (final int x : new int[] {44, 54})
         {
-            Meubles.banner(b, x, a + 8, 4, Direction.SOUTH);
+            if (!b.p.grandeBanniere(x, a + 8, 4, Direction.SOUTH))
+            {
+                Meubles.banner(b, x, a + 8, 4, Direction.SOUTH);
+                Meubles.banner(b, x + 1, a + 8, 4, Direction.SOUTH);
+            }
         }
         // The throne and its companions
         b.c.set(49, a + 3, 4, Pen.TRONE.facing(Direction.SOUTH));

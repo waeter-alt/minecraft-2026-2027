@@ -165,9 +165,9 @@ final class Cour
         b.p.chandelier(52, b.g + 9, 57, 1);
         b.c.set(47, b.g + 9, 57, Pen.TRIM.get());
         b.c.set(52, b.g + 9, 57, Pen.TRIM.get());
-        // The imperial banner over the arch, and gilded studs on its keystone
-        b.c.set(49, b.g + 11, 59, Pen.BANNIERE.facing(Direction.SOUTH));
-        b.c.set(50, b.g + 11, 59, Pen.BANNIERE.facing(Direction.SOUTH));
+        // The imperial banner over the arch, in cloth (Duncan's point 20): hung from the top of the gate wall, its middle on
+        // the arch's, and gilded studs on its keystone
+        b.c.set(49, b.g + 12, 59, Pen.BANNIERE_TISSU.facing(Direction.SOUTH));
         // The gate's guard, and visitors crossing the court, on cells the court's later passes and its neighbours leave
         // free (CiteSpawnsClearTest): the east guard one block out of the pillar, the others off the basin and the steps
         Vie.figurant(b.site, 46, b.g + 1, 60, Direction.SOUTH, "garde_imperial", "grille-o");
@@ -348,7 +348,7 @@ final class Cour
             b.c.set(cx, b.g + 3, cz, Pen.GEMME.get());
             for (final Direction d : Direction.Plane.HORIZONTAL)
             {
-                b.c.set(cx + d.getStepX(), b.g + 1, cz + d.getStepZ(), Pen.BEC.facing(d));
+                b.p.bec(cx + d.getStepX(), b.g + 1, cz + d.getStepZ(), d);
                 b.c.set(cx + d.getStepX() * 5, b.g + 1, cz + d.getStepZ() * 5, Pen.LAMPE.get());
             }
         }

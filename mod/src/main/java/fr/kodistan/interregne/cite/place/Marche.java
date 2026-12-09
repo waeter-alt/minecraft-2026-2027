@@ -3,21 +3,25 @@ package fr.kodistan.interregne.cite.place;
 import fr.kodistan.interregne.cite.CiteCirculation;
 import fr.kodistan.interregne.cite.CitePlan;
 import fr.kodistan.interregne.cite.CitePlan.Element;
+import fr.kodistan.interregne.cite.build.Auvent;
 import fr.kodistan.interregne.cite.build.Brush;
 import fr.kodistan.interregne.cite.build.Canvas;
 import fr.kodistan.interregne.cite.build.CiteStructure;
+import fr.kodistan.interregne.cite.build.Geant;
 import fr.kodistan.interregne.cite.build.Palettes;
 import fr.kodistan.interregne.cite.build.Site;
 import fr.kodistan.interregne.cite.build.Spots;
 import fr.kodistan.interregne.cite.decor.Lampadaires;
 import fr.kodistan.interregne.cite.decor.Mats;
 import fr.kodistan.interregne.cite.decor.Trees;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.BarrelBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LanternBlock;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.SlabType;
 
 import java.util.Set;
@@ -30,7 +34,10 @@ import java.util.Set;
  * "etals_de_la_fontaine": five blocks by five on a wooden floor, turned toward the fountain, with a striped awning, a
  * counter whose middle shows the two crates of the vendor's goods on either side of his barrel, and the vendor behind it
  * (table {@link Etals#METIERS}).
- * The crowd (the town crier, two guards, shoppers) stands at the edge of the four ways. Drawn in plan coordinates.
+ * The crowd (the town crier, two guards, shoppers) stands at the edge of the four ways. At each tip of the crescent, an
+ * arch over the fountain's ring way where it enters the square (concept 14): two piers of chained stone, a wooden lintel
+ * and the market's board on top, {@link #ARCH_PASSAGE} blocks free between the piers so the way stays clear. Drawn in plan
+ * coordinates.
  */
 public final class Marche implements CiteStructure
 {
@@ -46,6 +53,15 @@ public final class Marche implements CiteStructure
     private static final double FIRST = 1.5;
     /** The bare board of a stall's counter, at the height of a table. */
     private static final BlockState COUNTER = Blocks.SPRUCE_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.TOP);
+    /** The way the arches stand over: it ends at both tips of the crescent. */
+    static final String ARCH_WAY = "anneau_fontaine";
+    /** Blocks between the two piers of an arch, centred on the way. */
+    static final int ARCH_PASSAGE = 10;
+    /** Height of an arch's piers above the highest ground under it. */
+    static final int ARCH_PIER = 10;
+    /** How far from the way's end, along it, the arch stands: just out of the crescent, where the way is still a band. */
+    private static final int ARCH_SETBACK = 2;
+    public static final String ARCH_BOARD = "panneau_arche";
 
     @Override
     public boolean needsDoor()
@@ -84,6 +100,76 @@ public final class Marche implements CiteStructure
             }
         }
         crowd(site);
+        if (plan.circulation != null && plan.circulation.path(ARCH_WAY) != null)
+        {
+            final double[][] l = plan.circulation.path(ARCH_WAY).line();
+            arch(site, plan.circulation.path(ARCH_WAY), l[0], l[1]);
+            arch(site, plan.circulation.path(ARCH_WAY), l[l.length - 1], l[l.length - 2]);
+        }
+    }
+
+    /**
+     * The arch over the way where it leaves the crescent's tip at {@code end}, toward {@code next}: the piers on either side
+     * of the way's band, out of it, the lintel across, the board on the lintel facing the street.
+     */
+    private static void arch(final Site site, final CiteCirculation.Path way, final double[] end, final double[] next)
+    {
+        final Canvas c = site.canvas();
+        final Direction street = cardinal(next[0] - end[0], next[1] - end[1]);
+        final Direction across = street.getClockWise();
+        final boolean alongX = across.getAxis() == Direction.Axis.X;
+        // The row of the arch, ARCH_SETBACK blocks down the way from its end
+        final int row = (int) Math.floor(alongX ? end[1] : end[0]) + ARCH_SETBACK * (alongX ? street.getStepZ() : street.getStepX());
+        final int from = (int) Math.floor(alongX ? end[0] : end[1]);
+        int min = Integer.MAX_VALUE;
+        int max = Integer.MIN_VALUE;
+        for (int a = from - 15; a <= from + 15; a++)
+        {
+            if (alongX ? way.containsBlock(a, row) : way.containsBlock(row, a))
+            {
+                min = Math.min(min, a);
+                max = Math.max(max, a);
+            }
+        }
+        if (min > max)
+        {
+            return;
+        }
+        final int first = (int) Math.round((min + max + 1) / 2.0 - ARCH_PASSAGE / 2.0);
+        final int pierA = first - 1;
+        final int pierB = first + ARCH_PASSAGE;
+        int top = Integer.MIN_VALUE;
+        for (int a = pierA; a <= pierB; a++)
+        {
+            top = Math.max(top, alongX ? site.ground(a, row) : site.ground(row, a));
+        }
+        top += ARCH_PIER;
+        for (final int a : new int[] {pierA, pierB})
+        {
+            final int x = alongX ? a : row;
+            final int z = alongX ? row : a;
+            for (int y = site.ground(x, z) + 1; y <= top; y++)
+            {
+                c.set(x, y, z, Palettes.PIERRE_CHAINE.get());
+            }
+        }
+        BlockState lintel = Palettes.COLOMBAGE_BRUN.get();
+        if (lintel.hasProperty(BlockStateProperties.AXIS))
+        {
+            lintel = lintel.setValue(BlockStateProperties.AXIS, across.getAxis());
+        }
+        for (int a = pierA; a <= pierB; a++)
+        {
+            c.set(alongX ? a : row, top + 1, alongX ? row : a, lintel);
+        }
+        // The board over the whole lintel: its cells, turned toward the street, start at the first pier
+        int low = Integer.MAX_VALUE;
+        for (final BlockPos p : Geant.cells(ARCH_BOARD, street))
+        {
+            low = Math.min(low, alongX ? p.getX() : p.getZ());
+        }
+        final int at = pierA - low;
+        Geant.put(c, ARCH_BOARD, alongX ? at : row, top + 2, alongX ? row : at, street);
     }
 
     private static boolean clearOfFountain(final double x, final double z, final double reach)
@@ -207,6 +293,9 @@ public final class Marche implements CiteStructure
         uz /= n;
         final Direction in = cardinal(ux, uz);
         final int reach = (int) Math.ceil(half * Math.sqrt(2)) + 1;
+        // The awning: sloped against the back roof, flat over the counter and the front (Duncan's point 17)
+        final BlockState sloped = Auvent.incline(metier.auvent()).facing(in);
+        final BlockState flat = Auvent.droit(metier.auvent()).facing(in);
         for (int x = (int) Math.floor(cx) - reach; x <= (int) Math.floor(cx) + reach; x++)
         {
             for (int z = (int) Math.floor(cz) - reach; z <= (int) Math.floor(cz) + reach; z++)
@@ -222,7 +311,7 @@ public final class Marche implements CiteStructure
                 final int iv = Math.min(4, Math.max(0, (int) Math.floor(a + half)));
                 final int g = site.ground(x, z);
                 c.set(x, g, z, Palettes.PLANCHER.get());
-                c.set(x, g + 4, z, iv >= 1 ? metier.auvent().facing(in) : Palettes.PLANCHER.get());
+                c.set(x, g + 4, z, iv == 0 ? Palettes.PLANCHER.get() : iv == 1 ? sloped : flat);
                 if (iv == 3)
                 {
                     c.set(x, g + 1, z, COUNTER);
