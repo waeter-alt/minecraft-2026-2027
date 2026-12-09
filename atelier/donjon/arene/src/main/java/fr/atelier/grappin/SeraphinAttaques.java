@@ -385,7 +385,7 @@ public final class SeraphinAttaques {
                     }
                     if (delai > 0) {
                         delai--;
-                    } else if (boss.getRandom().nextFloat() < 0.6F) {
+                    } else if (SeraphinLogique.rayonPermis(boss.phase(), boss.perche() != null) && boss.getRandom().nextFloat() < 0.6F) {
                         etat = Etat.CHARGE;
                         minuteur = Reglages.RAYON_CHARGE.get();
                         point = cible.getBoundingBox().getCenter();
@@ -514,7 +514,7 @@ public final class SeraphinAttaques {
         private void tirer() {
             LOG.info("[Seraphin] rayon : tir");
             boss.playSound(SoundEvents.ENDER_DRAGON_SHOOT, 4.0F, 0.8F);
-            int n = SeraphinLogique.nombreRayons(boss.phase());
+            int n = SeraphinLogique.nombreRayons(boss.phase(), boss.perche() != null);
             Vec3 o = boss.getEyePosition();
             Vec3 visee = point.subtract(o).normalize();
             for (int i = 0; i < n; i++) {

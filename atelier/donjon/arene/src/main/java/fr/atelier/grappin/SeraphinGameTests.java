@@ -81,7 +81,7 @@ public final class SeraphinGameTests {
         boss.hurt(source, montant);
     }
 
-    /** Tour des Souffles : tout ce qui fait des degats le blesse (Luca, 5/12), en entier sur l'oeil ouvert, en partie ailes fermees. */
+    /** Tour des Souffles : tout ce qui fait des degats le blesse (Luca, 5/12), en entier, ailes fermees comprises (Luca, 8/12). Ailleurs, ailes fermees, en partie. */
     @GameTest(template = "vide")
     public static void auSiegeToutCeQuiFaitDesDegatsLeBlesse(GameTestHelper aide) {
         Seraphin boss = invoque(aide, true);
@@ -97,13 +97,17 @@ public final class SeraphinGameTests {
         sources.put("cause inconnue", s.generic());
         for (boolean ouvert : new boolean[] {false, true}) {
             boss.setOeilOuvert(ouvert);
-            float part = ouvert ? 1 : Reglages.AILES_FERMEES.get().floatValue();
             sources.forEach((nom, source) -> {
                 boss.setHealth(boss.getMaxHealth());
                 touche(boss, source, 10);
-                aPerdu(aide, boss, boss.getMaxHealth(), 10 * part, nom + (ouvert ? " sur l'oeil ouvert" : " ailes fermees"));
+                aPerdu(aide, boss, boss.getMaxHealth(), 10, nom + (ouvert ? " sur l'oeil ouvert" : " ailes fermees"));
             });
         }
+        Seraphin ailleurs = invoque(aide, false);
+        ailleurs.setOeilOuvert(false);
+        touche(ailleurs, s.playerAttack(joueur), 10);
+        aPerdu(aide, ailleurs, ailleurs.getMaxHealth(), 10 * Reglages.AILES_FERMEES.get().floatValue(), "hors de la Tour, ailes fermees");
+        ailleurs.discard();
         boss.setHealth(boss.getMaxHealth());
         for (DamageSource decor : List.of(s.inWall(), s.drown(), s.cramming())) {
             touche(boss, decor, 10);
@@ -138,12 +142,12 @@ public final class SeraphinGameTests {
         var serveur = aide.getLevel().getServer();
         serveur.getCommands().performPrefixedCommand(serveur.createCommandSourceStack().withLevel(aide.getLevel()).withSuppressedOutput(),
                 String.format(Locale.ROOT, "summon donjon:seraphin %.2f %.2f %.2f", p.x, p.y, p.z)
-                        + " {NoGravity:1b,attributes:[{id:\"minecraft:generic.max_health\",base:150d}],Health:150f}");
+                        + " {NoGravity:1b,attributes:[{id:\"minecraft:generic.max_health\",base:120d}],Health:120f}");
         aide.succeedWhen(() -> {
             var venus = aide.getLevel().getEntitiesOfClass(Seraphin.class, new AABB(p, p).inflate(3));
             aide.assertTrue(venus.size() == 1, venus.size() + " Seraphin invoque");
             Seraphin boss = venus.get(0);
-            aide.assertTrue(boss.getMaxHealth() == 150 && boss.getHealth() == 150, boss.getHealth() + " / " + boss.getMaxHealth());
+            aide.assertTrue(boss.getMaxHealth() == 120 && boss.getHealth() == 120, boss.getHealth() + " / " + boss.getMaxHealth());
             boss.discard();
         });
     }
@@ -319,7 +323,7 @@ public final class SeraphinGameTests {
                 aide.assertTrue(pose[0] >= 0 && t - ouvert[0] >= Reglages.SONNE.get() - 2, "l'oeil se referme trop tot : " + (t - ouvert[0]));
                 LOG.info("[essai] sonne {} ticks, pose au tick {} apres l'ouverture", t - ouvert[0], pose[0] - ouvert[0]);
                 coup(boss, joueur);
-                aPerdu(aide, boss, vie, 12 + 6 * Reglages.AILES_FERMEES.get().floatValue(), "ailes fermees, le coup ne compte qu'en partie");
+                aPerdu(aide, boss, vie, 18, "ailes fermees, dans la Tour, le coup compte en entier (Luca, 8/12)");
                 fini[0] = true;
                 finir(aide, boss, joueur);
                 return;
@@ -416,6 +420,7 @@ public final class SeraphinGameTests {
     @GameTest(template = "vide")
     public static void dansLaTourSonRayonNeLeFaitPlusDescendre(GameTestHelper aide) {
         Seraphin boss = sansDeplacements(aide, true, 12);
+        boss.setHealth(boss.getMaxHealth() / 2);                   // son rayon n'arrive qu'en phase 2
         SeraphinAttaques.Combat combat = new SeraphinAttaques.Combat(boss);
         for (int t = 0; t < 3000 && !boss.oeilOuvert(); t++) {
             combat.tick();
@@ -427,6 +432,33 @@ public final class SeraphinGameTests {
         }
         aide.assertTrue(!boss.oeilOuvert() && boss.atterrissage() == null, "apres son rayon il offre encore une fenetre");
         oterLesPlumes(aide, boss);
+        boss.getTarget().discard();
+        boss.discard();
+        aide.succeed();
+    }
+
+    /** « Plongeon d'abord » (Luca, 8/12) : dans la Tour, en phase 1, plumes et plongeons seulement ; le rayon arrive en phase 2. */
+    @GameTest(template = "vide", timeoutTicks = 100)
+    public static void dansLaTourEnPhase1IlNeTireJamaisSonRayon(GameTestHelper aide) {
+        Seraphin boss = sansDeplacements(aide, true, 12);
+        SeraphinAttaques.Combat combat = new SeraphinAttaques.Combat(boss);
+        int volees = 0;
+        for (int t = 1; t <= 1500; t++) {
+            combat.tick();
+            boss.annulerPlongeon();
+            volees += oterLesPlumes(aide, boss) > 0 ? 1 : 0;
+            aide.assertTrue(!boss.oeilOuvert(), "un rayon en phase 1, au tick " + t);
+        }
+        aide.assertTrue(volees >= 10, "seulement " + volees + " volees en 75 s");
+        boss.setHealth(boss.getMaxHealth() / 2);
+        boolean rayon = false;
+        for (int t = 1; t <= 1500 && !rayon; t++) {
+            combat.tick();
+            boss.annulerPlongeon();
+            oterLesPlumes(aide, boss);
+            rayon = boss.oeilOuvert();
+        }
+        aide.assertTrue(rayon, "aucun rayon en phase 2");
         boss.getTarget().discard();
         boss.discard();
         aide.succeed();

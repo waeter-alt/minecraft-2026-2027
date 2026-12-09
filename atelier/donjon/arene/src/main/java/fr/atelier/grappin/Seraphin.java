@@ -269,7 +269,7 @@ public class Seraphin extends Monster {
         if (perche != null && (source.is(DamageTypes.IN_WALL) || source.is(DamageTypes.DROWN) || source.is(DamageTypes.CRAMMING))) {
             return false;                           // le Siege : un mat ou le bassin de l'Aire ne l'usent pas tout seuls
         }
-        return super.hurt(source, (float) (amount * SeraphinLogique.facteurDegats(oeilOuvert(), Reglages.AILES_FERMEES.get())));
+        return super.hurt(source, (float) (amount * SeraphinLogique.facteurDegats(oeilOuvert(), Reglages.AILES_FERMEES.get(), perche != null)));
     }
 
     /** Le Siege : le feu et la lave le blessent comme le reste ; ailleurs il y reste insensible, comme son type. */

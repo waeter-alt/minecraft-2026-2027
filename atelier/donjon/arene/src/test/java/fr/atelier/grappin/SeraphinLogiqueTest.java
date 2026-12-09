@@ -3,6 +3,8 @@ package fr.atelier.grappin;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
@@ -17,16 +19,32 @@ class SeraphinLogiqueTest {
 
     @Test
     void ailesFermeesReduisentLesDegats() {
-        assertEquals(1.0, SeraphinLogique.facteurDegats(true, 0.3), 1e-9);
-        assertEquals(0.3, SeraphinLogique.facteurDegats(false, 0.3), 1e-9);
+        assertEquals(1.0, SeraphinLogique.facteurDegats(true, 0.3, false), 1e-9);
+        assertEquals(0.3, SeraphinLogique.facteurDegats(false, 0.3, false), 1e-9);
+    }
+
+    /** Luca (8/12) : le mini-boss paraissait plus dur que le Roc. Dans la Tour, tout le touche pleinement, comme le Roc. */
+    @Test
+    void dansLaTourLesAilesFermeesNeProtegentPlus() {
+        assertEquals(1.0, SeraphinLogique.facteurDegats(false, 0.3, true), 1e-9);
+        assertEquals(1.0, SeraphinLogique.facteurDegats(true, 0.3, true), 1e-9);
     }
 
     @Test
     void phaseDeuxDoubleLesRayonsEtAccelere() {
-        assertEquals(1, SeraphinLogique.nombreRayons(1));
-        assertEquals(2, SeraphinLogique.nombreRayons(2));
+        assertEquals(1, SeraphinLogique.nombreRayons(1, false));
+        assertEquals(2, SeraphinLogique.nombreRayons(2, false));
         assertEquals(90, SeraphinLogique.recharge(1, 90));
         assertEquals(60, SeraphinLogique.recharge(2, 90));
+    }
+
+    /** « Plongeon d'abord » : dans la Tour, pas de rayon en phase 1, un seul en phase 2. Ailleurs, rien ne change. */
+    @Test
+    void dansLaTourLeRayonAttendLaPhaseDeuxEtResteSeul() {
+        assertFalse(SeraphinLogique.rayonPermis(1, true));
+        assertTrue(SeraphinLogique.rayonPermis(2, true));
+        assertTrue(SeraphinLogique.rayonPermis(1, false));
+        assertEquals(1, SeraphinLogique.nombreRayons(2, true));
     }
 
     @Test

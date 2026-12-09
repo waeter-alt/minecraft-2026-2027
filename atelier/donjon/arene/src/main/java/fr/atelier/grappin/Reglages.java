@@ -51,7 +51,7 @@ public final class Reglages {
     public static final ModConfigSpec.IntValue RAYON_CHARGE = B.comment("Seraphin : duree d'avertissement avant le rayon, en ticks (20 = 1 s).").defineInRange("seraphinRayonCharge", 30, 5, 200);
     public static final ModConfigSpec.IntValue RAYON_FIGE = B.comment("Seraphin : le rayon suit sa cible, puis le point vise se fige ce temps avant le tir, en ticks (20 = 1 s ; 0 : il suit jusqu'au bout).").defineInRange("seraphinRayonFige", 10, 0, 200);
     public static final ModConfigSpec.IntValue BALAYAGE_PREVIENT = B.comment("Seraphin : il leve les ailes ce temps avant son coup d'aile, en ticks (20 = 1 s ; 0 : sans prevenir).").defineInRange("seraphinBalayagePrevient", 20, 0, 200);
-    public static final ModConfigSpec.IntValue SONNE = B.comment("Seraphin (Tour des Souffles) : si son plongeon manque, il reste ecrase, oeil ouvert, ce temps en ticks (20 = 1 s ; 0 : jamais).").defineInRange("seraphinSonne", 70, 0, 600);
+    public static final ModConfigSpec.IntValue SONNE = B.comment("Seraphin (Tour des Souffles) : si son plongeon manque, il reste ecrase, oeil ouvert, ce temps en ticks (20 = 1 s ; 0 : jamais).").defineInRange("seraphinSonneDuree", 100, 0, 600);
     public static final ModConfigSpec.IntValue PLONGEON_DELAI = B.comment("Seraphin (Tour des Souffles) : attente entre deux plongeons, en ticks (20 = 1 s) ; un tiers plus courte en phase 2.").defineInRange("seraphinPlongeonDelai", 140, 20, 1200);
     public static final ModConfigSpec.IntValue PLONGEON_FIGE = B.comment("Seraphin (Tour des Souffles) : le cercle de son plongeon suit sa cible, puis se fige ce temps avant qu'il fonde dessus, en ticks (20 = 1 s).").defineInRange("seraphinPlongeonFige", 10, 0, 100);
 

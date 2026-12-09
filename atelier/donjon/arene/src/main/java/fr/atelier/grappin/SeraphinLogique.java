@@ -10,9 +10,9 @@ public final class SeraphinLogique {
         return vie <= vieMax / 2 ? 2 : 1;
     }
 
-    /** Facteur applique aux degats recus : plein quand l'oeil est ouvert, reduit quand les ailes sont fermees. */
-    public static double facteurDegats(boolean oeilOuvert, double facteurAilesFermees) {
-        return oeilOuvert ? 1.0 : facteurAilesFermees;
+    /** Facteur applique aux degats recus : plein quand l'oeil est ouvert, reduit quand les ailes sont fermees ; plein partout dans la Tour. */
+    public static double facteurDegats(boolean oeilOuvert, double facteurAilesFermees, boolean tour) {
+        return oeilOuvert || tour ? 1.0 : facteurAilesFermees;
     }
 
     /** Le point {x, y, z} le plus proche dans son arene : un cylindre de centre (cx, cz) et de rayon `rayon`, ferme en haut par `plafond`. */
@@ -22,8 +22,14 @@ public final class SeraphinLogique {
         return new double[] {f == 1 ? x : cx + dx * f, Math.min(y, plafond), f == 1 ? z : cz + dz * f};
     }
 
-    public static int nombreRayons(int phase) {
-        return phase >= 2 ? 2 : 1;
+    /** Dans la Tour, un seul rayon ; ailleurs deux en phase 2. */
+    public static int nombreRayons(int phase, boolean tour) {
+        return phase >= 2 && !tour ? 2 : 1;
+    }
+
+    /** Dans la Tour, l'ecole du plongeon : pas de rayon tant qu'il a plus de la moitie de sa vie. */
+    public static boolean rayonPermis(int phase, boolean tour) {
+        return !tour || phase >= 2;
     }
 
     /** Delai entre deux attaques, en ticks : un tiers plus court en phase 2. */
