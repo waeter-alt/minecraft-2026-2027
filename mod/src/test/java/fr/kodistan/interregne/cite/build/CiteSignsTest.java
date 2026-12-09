@@ -6,6 +6,9 @@ import fr.kodistan.interregne.cite.CiteCirculation.Path;
 import fr.kodistan.interregne.cite.CiteCirculation.Zone;
 import fr.kodistan.interregne.cite.CitePlan;
 import fr.kodistan.interregne.cite.CitePlan.Element;
+import fr.kodistan.interregne.cite.kit.GeantBlock;
+import fr.kodistan.interregne.cite.kit.GeantPleinBlock;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -14,7 +17,12 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -34,11 +42,25 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *   must pass, and two of the four from the street.</li>
  * </ol>
  * The rules around the sign (a wall behind it, room beside it) stay in {@code ShopFrontSignsTest}, on each structure alone.
+ * <p>
+ * The giant piece of each concept (its emblem, conception B2b §6 and §10 last paragraph) is checked the same way for room
+ * and sight, not for its distance to the door (it may stand on the roof): every cell {@link Geant} gives it holds the
+ * piece and nothing another job drew, and it is seen from the street by rule 3 (a ray reaches one of its cells).
+ * <p>
  * Runs with CITE_B2B_STRICT=1 only while the structures are being rebuilt (conception B2b §8.2).
  */
 class CiteSignsTest
 {
     private static final int[] STREET_OFFSETS = {-12, -6, 6, 12};
+
+    /** The giant pieces that are a concept's emblem (conception B2b §6), and their concept. */
+    static final Map<String, String> EMBLEMS = Map.ofEntries(Map.entry("piece_or_geante", "banque"), Map.entry("bourse_geante", "hôtel des ventes"),
+      Map.entry("nom_casino", "casino"), Map.entry("de_geant", "casino"), Map.entry("tonneau_geant", "taverne"), Map.entry("chope_geante", "taverne"),
+      Map.entry("enclume_geante", "forge"), Map.entry("marteau_geant", "forge"), Map.entry("tete_cheval_geante", "écuries"),
+      Map.entry("fer_cheval_geant", "écuries"), Map.entry("trophee_armes", "atelier d'armes"), Map.entry("etoile_geante", "tour du mage"),
+      Map.entry("livre_geant", "enchanteur"), Map.entry("fiole_geante", "apothicaire"), Map.entry("sac_dos_geant", "bazar"),
+      Map.entry("gemme_taillee_geante", "bijouterie"), Map.entry("arc_geant", "stand de tir"), Map.entry("panneau_arche", "marché"),
+      Map.entry("rosace", "église"));
 
     private final CiteScene   scene  = CiteScene.get();
     private final CitePlan    plan   = scene.plan;
@@ -93,6 +115,192 @@ class CiteSignsTest
         System.out.println("CiteSignsTest : " + shops + " boutiques à enseigne contrôlées");
         assertTrue(shops >= 13, "only " + shops + " shops with a sign");
         assertTrue(failures.isEmpty(), failures.size() + " enseigne(s) mal placée(s) :\n  " + String.join("\n  ", failures));
+    }
+
+    /**
+     * Every emblem placed in the city has room (its cells hold it, no other job drew there) and is seen from the street it
+     * looks at (rule 3). An emblem exported from Blockbench but placed nowhere fails; one still on its concrete stand-in
+     * cannot be told from other concrete and is listed, not checked.
+     */
+    @Test
+    void giantPiecesFreeAndSeenFromTheStreet()
+    {
+        Assumptions.assumeTrue(CiteDoorsTest.STRICT, "CITE_B2B_STRICT=1 : règle B2b, sautée tant que les structures sont refaites");
+        assertNotNull(plan.circulation, "no logical plan");
+        final Map<String, Geant.Pose> poses = new LinkedHashMap<>();
+        final Map<String, CiteScene.Part> owners = new LinkedHashMap<>();
+        for (final CiteScene.Part part : scene.parts)
+        {
+            part.canvas().forEach((x, y, z, s) -> {
+                if (s.getBlock() instanceof GeantBlock g && EMBLEMS.containsKey(g.piece()))
+                {
+                    final Geant.Pose pose = Geant.poseOf(Geant.piece(g.piece()), new BlockPos(x, y, z), s.getValue(GeantBlock.PART), s.getValue(GeantBlock.FACING));
+                    final String k = g.piece() + " " + pose.origine().toShortString() + " " + pose.out();
+                    if (poses.putIfAbsent(k, pose) == null)
+                    {
+                        owners.put(k, part);
+                    }
+                }
+            });
+        }
+        final List<String> failures = new ArrayList<>();
+        final Set<String> placed = new HashSet<>();
+        for (final Map.Entry<String, Geant.Pose> e : poses.entrySet())
+        {
+            final Geant.Pose pose = e.getValue();
+            final CiteScene.Part part = owners.get(e.getKey());
+            final String what = pose.piece().id() + " (" + EMBLEMS.get(pose.piece().id()) + ", " + part.job().name() + ") en " + pose.origine().toShortString();
+            placed.add(pose.piece().id());
+            final String room = room(part, pose);
+            if (room != null)
+            {
+                failures.add(what + " : " + room);
+                continue;
+            }
+            final String sight = sight(part, pose);
+            if (sight != null)
+            {
+                failures.add(what + " : " + sight);
+            }
+        }
+        final Set<String> standIns = new TreeSet<>();
+        for (final String id : EMBLEMS.keySet())
+        {
+            if (!Geant.exportee(id))
+            {
+                standIns.add(id);
+            }
+            else if (!placed.contains(id))
+            {
+                failures.add(id + " (" + EMBLEMS.get(id) + ") : exportée mais posée nulle part dans la ville");
+            }
+        }
+        System.out.println("CiteSignsTest : " + poses.size() + " pièces géantes contrôlées ; encore en repli béton, non contrôlées : " + standIns);
+        assertTrue(failures.isEmpty(), failures.size() + " pièce(s) géante(s) sans place ou invisible(s) :\n  " + String.join("\n  ", failures));
+    }
+
+    /** Null when every cell of the piece holds it and no other job drew a block there, else the first cell that does not. */
+    private String room(final CiteScene.Part own, final Geant.Pose pose)
+    {
+        for (final BlockPos m : pose.cellules())
+        {
+            final BlockPos w = pose.monde(m);
+            final Integer tile = pose.tuiles().get(m);
+            final BlockState s = own.canvas().drawn(w.getX(), w.getY(), w.getZ()) ? own.canvas().get(w.getX(), w.getY(), w.getZ()) : null;
+            final boolean holds = s != null && (tile == null ? s.getBlock() instanceof GeantPleinBlock
+              : s.getBlock() instanceof GeantBlock g && g.piece().equals(pose.piece().id()) && s.getValue(GeantBlock.PART) == tile.intValue()
+                && s.getValue(GeantBlock.FACING) == pose.out());
+            if (!holds)
+            {
+                return "cellule " + w.toShortString() + " recouverte par " + (s == null ? "rien" : CiteChecks.blockId(s)) + " (place prise dans sa propre structure)";
+            }
+            for (final CiteScene.Part p : scene.parts)
+            {
+                final int[] b = p.bounds();
+                if (p == own || w.getX() < b[0] || w.getX() > b[3] || w.getY() < b[1] || w.getY() > b[4] || w.getZ() < b[2] || w.getZ() > b[5]
+                      || !p.canvas().drawn(w.getX(), w.getY(), w.getZ()))
+                {
+                    continue;
+                }
+                final BlockState other = p.canvas().get(w.getX(), w.getY(), w.getZ());
+                if (!other.isAir())
+                {
+                    return "cellule " + w.toShortString() + " occupée aussi par " + CiteChecks.blockId(other) + " de " + p.job().name();
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Null when the piece is seen from the street by rule 3, else why not. With a declared façade: from the path cell in
+     * front of the plot's entrance, and from two of the four street cells 6 and 12 blocks to either side. Without one (the
+     * market's arches): from two of the street cells found in front of the piece, on five lines 6 blocks apart.
+     */
+    private String sight(final CiteScene.Part part, final Geant.Pose pose)
+    {
+        final Set<Long> cells = new HashSet<>();
+        for (final BlockPos m : pose.cellules())
+        {
+            cells.add(pose.monde(m).asLong());
+        }
+        final Element e = part.job().element();
+        final Door declared = e == null ? null : plan.circulation.doors.get(e.id());
+        final Direction facade = declared == null || declared.facade() == null ? null : CiteCirculation.cardinal(declared.facade());
+        if (facade != null)
+        {
+            final int[] front = front(declared, facade);
+            final SceneWalker.Cell entrance = walker.stand(front[0], front[1], e.y() + 1, 6);
+            if (entrance == null || !sees(entrance, pose, cells))
+            {
+                return "invisible depuis l'entrée de la parcelle" + (entrance == null ? " (rien où se tenir en " + front[0] + " " + front[1] + ")" : "");
+            }
+            final Direction lateral = facade.getClockWise();
+            int seen = 0;
+            for (final int k : STREET_OFFSETS)
+            {
+                final SceneWalker.Cell eye = streetCell(declared, front[0] + lateral.getStepX() * k, front[1] + lateral.getStepZ() * k, facade, entrance.y());
+                if (eye != null && sees(eye, pose, cells))
+                {
+                    seen++;
+                }
+            }
+            return seen >= 2 ? null : "vue depuis " + seen + " des 4 points de la rue seulement";
+        }
+        final Direction out = pose.out();
+        final Direction lateral = out.getClockWise();
+        int seen = 0;
+        int eyes = 0;
+        for (final int k : new int[] {-12, -6, 0, 6, 12})
+        {
+            for (int m = 2; m <= 16; m++)
+            {
+                final int x = pose.origine().getX() + lateral.getStepX() * k + out.getStepX() * m;
+                final int z = pose.origine().getZ() + lateral.getStepZ() * k + out.getStepZ() * m;
+                final SceneWalker.Cell eye = onStreet(null, x, z) ? walker.stand(x, z, scene.terrain.ground(x, z) + 1, 6) : null;
+                if (eye != null)
+                {
+                    eyes++;
+                    if (sees(eye, pose, cells))
+                    {
+                        seen++;
+                    }
+                    break;
+                }
+            }
+        }
+        return seen >= 2 ? null : "vue depuis " + seen + " des " + eyes + " points de rue devant elle seulement";
+    }
+
+    /** Whether a ray from a standing body's eye reaches one of the piece's cells before anything solid. */
+    private boolean sees(final SceneWalker.Cell eye, final Geant.Pose pose, final Set<Long> cells)
+    {
+        final double ex = eye.x() + 0.5;
+        final double ey = eye.y() + 1.6;
+        final double ez = eye.z() + 0.5;
+        for (final long k : cells)
+        {
+            final double tx = BlockPos.getX(k) + 0.5;
+            final double ty = BlockPos.getY(k) + 0.5;
+            final double tz = BlockPos.getZ(k) + 0.5;
+            final double len = Math.sqrt((tx - ex) * (tx - ex) + (ty - ey) * (ty - ey) + (tz - ez) * (tz - ez));
+            final int n = Math.max(1, (int) (len * 4));
+            boolean blocked = false;
+            for (int i = 1; i <= n && !blocked; i++)
+            {
+                final double t = (double) i / n;
+                final int x = (int) Math.floor(ex + (tx - ex) * t);
+                final int y = (int) Math.floor(ey + (ty - ey) * t);
+                final int z = (int) Math.floor(ez + (tz - ez) * t);
+                if (cells.contains(BlockPos.asLong(x, y, z)))
+                {
+                    return true;
+                }
+                final BlockState s = scene.drawnState(x, y, z);
+                blocked = scene.solid(x, y, z) || (s != null && "geant_plein".equals(CiteChecks.blockId(s)));
+            }
+        }
+        return false;
     }
 
     /** Null when this sign keeps the three rules, else the first one it breaks. */

@@ -124,6 +124,36 @@ public final class PortesTests
         helper.succeed();
     }
 
+    /**
+     * Reproduction of Duncan's captures 03 and 04 (B2b §9.3 step 1): the pair the plot gates lay ({@code Portail.gate},
+     * {@code Brush.door(..., Direction.SOUTH, door, leaves == 2 && i == 0)}: right hinge on the west leaf only) swings
+     * both leaves against the middle of the pair, the hinges in the middle and the handles on the edges, the mirror of a
+     * vanilla double door. Their closed leaves are on the street side all the same: the pair is mounted backwards, it
+     * does not open outward.
+     */
+    @GameTest(template = "empty")
+    public static void gatePairHasItsHingesInTheMiddle(final GameTestHelper helper)
+    {
+        final Canvas c = canvas(helper);
+        wall(c, 0, 4, 2);
+        Brush.door(c, 1, 1, 2, Direction.SOUTH, Mat.of(Blocks.SPRUCE_DOOR), true);
+        Brush.door(c, 2, 1, 2, Direction.SOUTH, Mat.of(Blocks.SPRUCE_DOOR), false);
+        for (final BlockPos leaf : new BlockPos[] {new BlockPos(1, 1, 2), new BlockPos(2, 1, 2)})
+        {
+            if (shape(helper, leaf).minZ < 1 - LEAF - 1e-6)
+            {
+                throw new GameTestAssertException("a gate leaf should be closed on the street side (south), it fills " + shape(helper, leaf) + " at " + leaf);
+            }
+        }
+        final AABB west = openShape(helper, new BlockPos(1, 1, 2));
+        final AABB east = openShape(helper, new BlockPos(2, 1, 2));
+        if (west.minX < 1 - LEAF - 1e-6 || east.maxX > LEAF + 1e-6)
+        {
+            throw new GameTestAssertException("the gate pair should swing against the middle (hinges in the middle): west leaf " + west + ", east leaf " + east);
+        }
+        helper.succeed();
+    }
+
     private static Canvas canvas(final GameTestHelper helper)
     {
         final BlockPos o = helper.absolutePos(BlockPos.ZERO);

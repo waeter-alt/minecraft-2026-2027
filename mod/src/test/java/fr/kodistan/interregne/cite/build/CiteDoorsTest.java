@@ -48,7 +48,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *   to the building's door, and no door anywhere with the open sky on both sides.</li>
  *   <li>{@code doorsOpenInward} (B2b §9.2): every door's closed leaf is on its outer side (the side reached from the
  *   street without going through a door), so it opens inward; the two leaves of a double door have their hinges on the
- *   pair's outer edges.</li>
+ *   pair's outer edges. The report sorts the faults by place: a plot's entrance (portals and old edge doors, which the
+ *   structure tasks remove or move), a declared building door, or elsewhere.</li>
+ *   <li>{@code reproductionDesPortesVuesParDuncan} (B2b §9.3 step 1): a measure, never a failure, of the doors of
+ *   Duncan's captures 02 to 04 and of the shops of the square.</li>
  * </ul>
  * The B2b rules ({@code noDoubleEntry}, {@code doorsOpenInward}, the building door at "porte_batiment" with no fallback
  * to the edge) only run with CITE_B2B_STRICT=1 while the structures are being rebuilt (conception B2b §8.2); without it
@@ -312,7 +315,7 @@ class CiteDoorsTest
             }
             else if (otherSideOut)
             {
-                sense.add(e.getValue() + " : porte en " + d[0] + " " + d[1] + " " + d[2] + ", battant fermé côté " + n + ", qui est l'intérieur");
+                sense.add(e.getValue() + " : porte en " + d[0] + " " + d[1] + " " + d[2] + ", battant fermé côté " + n + ", qui est l'intérieur [" + placeOf(d[0], d[2]) + "]");
                 count[1]++;
             }
         }
@@ -343,7 +346,7 @@ class CiteDoorsTest
                 if (ha != plus.getOpposite() || hb != plus)
                 {
                     hinges.add(e.getValue() + " : double porte en " + a[0] + " " + a[1] + " " + a[2] + " et " + b[0] + " " + b[1] + " " + b[2] + ", charnières " + ha
-                                 + " / " + hb + " au lieu de " + plus.getOpposite() + " / " + plus);
+                                 + " / " + hb + " au lieu de " + plus.getOpposite() + " / " + plus + " [" + placeOf(a[0], a[2]) + "]");
                     byOwner.get(e.getValue())[2]++;
                 }
             }
@@ -364,7 +367,16 @@ class CiteDoorsTest
         }
         final StringBuilder report = new StringBuilder("Sens des portes (CiteDoorsTest.doorsOpenInward) : ").append(doors.size()).append(" portes, ")
           .append(sense.size()).append(" à l'envers, ").append(hinges.size()).append(" doubles portes aux charnières fautives, ").append(both.size())
-          .append(" ouvertes des deux côtés, ").append(inner).append(" intérieures\n").append("Par structure (portes / à l'envers / paires fautives / deux côtés dehors) :\n");
+          .append(" ouvertes des deux côtés, ").append(inner).append(" intérieures\n");
+        // Where the faults stand: a fault on a plot's edge is a portal (or an old door) the structure tasks remove or move,
+        // which is not a door of a building looking the wrong way (B2b §9.3 step 3)
+        for (final String place : PLACES)
+        {
+            final long s = sense.stream().filter(l -> l.endsWith("[" + place + "]")).count();
+            final long h = hinges.stream().filter(l -> l.endsWith("[" + place + "]")).count();
+            report.append("  ").append(place).append(" : ").append(s).append(" à l'envers, ").append(h).append(" paires aux charnières fautives\n");
+        }
+        report.append("Par structure (portes / à l'envers / paires fautives / deux côtés dehors) :\n");
         byOwner.forEach((owner, n) -> report.append("  ").append(owner).append(" : ").append(n[0]).append(" / ").append(n[1]).append(" / ").append(n[2]).append(" / ")
           .append(n[3]).append('\n'));
         report.append("À l'envers :\n");
@@ -388,6 +400,130 @@ class CiteDoorsTest
     {
         final BlockState s = scene.drawnState(x, y, z);
         return s != null && s.getBlock() instanceof DoorBlock && s.getValue(DoorBlock.HALF) == DoubleBlockHalf.LOWER && CiteChecks.closedSide(s) == n;
+    }
+
+    private static final String PLACE_ENTREE_A_PART = "entrée de parcelle, porte du bâtiment déclarée ailleurs (portail ou ancienne porte au bord)";
+    private static final String PLACE_ENTREE = "entrée de parcelle, seule porte déclarée";
+    private static final String PLACE_BATIMENT = "porte du bâtiment (porte_batiment)";
+    private static final String PLACE_AILLEURS = "ailleurs (remparts, palais, portes de côté, intérieur)";
+    private static final List<String> PLACES = List.of(PLACE_ENTREE_A_PART, PLACE_ENTREE, PLACE_BATIMENT, PLACE_AILLEURS);
+
+    /**
+     * Where a door stands in the plan: within two blocks of a declared building door, else of a plot's entrance (where the
+     * portals stand: when the plan puts the building's door apart, a door there is a portal or an old door to be moved),
+     * else elsewhere.
+     */
+    private String placeOf(final int x, final int z)
+    {
+        for (final Declared d : declared())
+        {
+            if (d.side() != null && d.building() != null && near(x, z, buildingCell(d), 2))
+            {
+                return PLACE_BATIMENT;
+            }
+        }
+        for (final Declared d : declared())
+        {
+            if (d.side() != null && near(x, z, edgeCell(d), 2))
+            {
+                return d.building() != null || d.open() ? PLACE_ENTREE_A_PART : PLACE_ENTREE;
+            }
+        }
+        return PLACE_AILLEURS;
+    }
+
+    private static boolean near(final int x, final int z, final int[] cell, final int r)
+    {
+        return Math.max(Math.abs(x - cell[0]), Math.abs(z - cell[1])) <= r;
+    }
+
+    /**
+     * Reproduction of the doors Duncan saw (B2b §9.3 step 1, his captures 02 to 04 of 2026-12-08, and the shops of the
+     * square): for each of those plots, every door at its entrance and at its building door, read in the generated city
+     * as the game would draw it. Which side of the cell the closed leaf is on (street or inside: a door opens away from
+     * it), and for a pair, where the hinges are as seen from the street. A measure, not a rule: it never fails, it writes
+     * build/cite-portes-reproduction.txt for the task's report.
+     */
+    @Test
+    void reproductionDesPortesVuesParDuncan() throws IOException
+    {
+        final Map<String, String> spots = new LinkedHashMap<>();
+        spots.put("stand_de_tir_a_l_arc", "capture 02 (stand de tir, portail d'un battant)");
+        spots.put("ecuries", "capture 03 (écuries, portail à deux battants)");
+        spots.put("casino", "capture 04 (portail à deux battants, dés du casino)");
+        spots.put("hotel_des_ventes", "boutique de la place (HdV)");
+        spots.put("banque_imperiale", "boutique de la place (banque)");
+        spots.put("taverne_auberge", "boutique de la place (taverne)");
+        final StringBuilder report = new StringBuilder("Reproduction des portes vues par Duncan (CiteDoorsTest.reproductionDesPortesVuesParDuncan)\n")
+          .append("Une porte s'ouvre à l'opposé du côté où est son battant fermé : battant côté rue = s'ouvre vers l'intérieur (juste).\n");
+        int found = 0;
+        for (final Declared d : declared())
+        {
+            final String what = spots.get(d.id());
+            if (what == null || d.side() == null)
+            {
+                continue;
+            }
+            report.append(what).append(" : ").append(d.id()).append(", rue côté ").append(d.side()).append(", entrée ").append(d.door().x()).append(' ')
+              .append(d.door().z()).append(d.building() != null ? ", porte du bâtiment " + d.building()[0] + " " + d.building()[1] : "")
+              .append(d.open() ? ", entrée ouverte" : "").append('\n');
+            final List<int[]> doors = new ArrayList<>(doorsAround(d, edgeCell(d)));
+            if (d.building() != null)
+            {
+                doorsAround(d, buildingCell(d)).stream().filter(p -> doors.stream().noneMatch(q -> java.util.Arrays.equals(p, q))).forEach(doors::add);
+            }
+            if (doors.isEmpty())
+            {
+                report.append("  aucune porte à l'entrée ni à la porte du bâtiment\n");
+            }
+            for (final int[] p : doors)
+            {
+                found++;
+                final BlockState s = scene.drawnState(p[0], p[1], p[2]);
+                final Direction leaf = CiteChecks.closedSide(s);
+                final String sense = leaf == d.side() ? "battant fermé côté rue, s'ouvre vers l'intérieur"
+                  : leaf == d.side().getOpposite() ? "battant fermé côté intérieur, s'ouvre vers la rue (À L'ENVERS)" : "porte de côté (mur perpendiculaire à la rue)";
+                report.append("  ").append(CiteChecks.blockId(s)).append(" en ").append(p[0]).append(' ').append(p[1]).append(' ').append(p[2]).append(" [")
+                  .append(placeOf(p[0], p[2])).append("] : facing ").append(s.getValue(DoorBlock.FACING)).append(", hinge ").append(s.getValue(DoorBlock.HINGE))
+                  .append(", ").append(sense);
+                final Direction along = leaf.getAxis() == Direction.Axis.Z ? Direction.EAST : Direction.SOUTH;
+                final BlockState next = scene.drawnState(p[0] + along.getStepX(), p[1], p[2] + along.getStepZ());
+                if (next != null && next.getBlock() instanceof DoorBlock && next.getValue(DoorBlock.HALF) == DoubleBlockHalf.LOWER && CiteChecks.closedSide(next) == leaf)
+                {
+                    final Direction ha = CiteChecks.hingeSide(s);
+                    final Direction hb = CiteChecks.hingeSide(next);
+                    report.append(" ; paire avec ").append(p[0] + along.getStepX()).append(' ').append(p[1]).append(' ').append(p[2] + along.getStepZ()).append(" : ")
+                      .append(ha == along && hb == along.getOpposite() ? "charnières au milieu, poignées aux bords (À L'ENVERS d'une double porte vanilla)"
+                        : ha == along.getOpposite() && hb == along ? "charnières aux bords, poignées au milieu (juste)" : "charnières du même côté " + ha + " / " + hb);
+                }
+                report.append('\n');
+            }
+        }
+        report.append(found).append(" portes lues\n");
+        System.out.println(report);
+        Files.writeString(new File(buildFolder(), "cite-portes-reproduction.txt").toPath(), report.toString(), StandardCharsets.UTF_8);
+    }
+
+    /** Lower door halves within two blocks (both ways) of a cell, around the plot's height, in a stable order. */
+    private List<int[]> doorsAround(final Declared d, final int[] cell)
+    {
+        final List<int[]> doors = new ArrayList<>();
+        for (int x = cell[0] - 2; x <= cell[0] + 2; x++)
+        {
+            for (int z = cell[1] - 2; z <= cell[1] + 2; z++)
+            {
+                final int g = scene.terrain.ground(x, z);
+                for (int y = Math.min(g, d.plot().y()) - 6; y <= Math.max(g, d.plot().y()) + 12; y++)
+                {
+                    final BlockState s = scene.drawnState(x, y, z);
+                    if (s != null && s.getBlock() instanceof DoorBlock && s.getValue(DoorBlock.HALF) == DoubleBlockHalf.LOWER)
+                    {
+                        doors.add(new int[] {x, y, z});
+                    }
+                }
+            }
+        }
+        return doors;
     }
 
     private Set<Long> streetEntrances;
