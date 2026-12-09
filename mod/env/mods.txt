@@ -17,7 +17,7 @@ both critical-strike
 both elemental-wizards-rpg
 both forgified-fabric-api
 both gachaaddiction
-server gazebos
+both gazebos
 both jewelry
 both kirris-casino
 gametest kirris-casino
@@ -46,3 +46,8 @@ both sophisticated-core
 both sophisticated-backpacks
 client sodium
 client iris
+both simple-planes
+both azurelib-armor
+both architectury-api
+both local:mod/libs/multipiston-1.2.58-1.21.1.jar
+both local:launcher/pack/files/kodistan-packs-1.0.0.jar
