@@ -19,7 +19,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Every shop must carry its big front sign (see {@link Devanture}), on a wall, with the cells around it empty: the sign is
- * drawn well beyond its own cell, so a lantern, an awning or a pillar next to it would cut through the model.
+ * drawn well beyond its own cell, so a lantern, an awning or a pillar next to it would cut through the model. Each
+ * structure is built alone on flat ground: where the sign stands next to the door and whether the street sees it is
+ * {@link fr.kodistan.interregne.cite.build.CiteSignsTest}'s job, on the whole city. {@code sud.StandDeTir} is not built in
+ * the city (the stand there is {@code jeux.StandDeTir}): it is no longer checked here.
  */
 class ShopFrontSignsTest
 {
@@ -36,7 +39,6 @@ class ShopFrontSignsTest
         m.put("sud_tour_mage", new fr.kodistan.interregne.cite.sud.TourDuMage());
         m.put("sud_ecuries", new fr.kodistan.interregne.cite.sud.Ecuries());
         m.put("sud_bazar", new fr.kodistan.interregne.cite.sud.Bazar());
-        m.put("sud_stand_de_tir", new fr.kodistan.interregne.cite.sud.StandDeTir());
         m.put("banque", new fr.kodistan.interregne.cite.centre.Banque());
         m.put("hotel_des_ventes", new fr.kodistan.interregne.cite.centre.HotelDesVentes());
         m.put("taverne", new fr.kodistan.interregne.cite.centre.Taverne());

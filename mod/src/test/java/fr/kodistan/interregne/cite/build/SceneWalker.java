@@ -17,7 +17,7 @@ import java.util.Map;
  * stair the player walks up: collision top at most 0.5) and the head cell nothing at all; no water, no lava. A fence,
  * wall or lantern post below (collision 1.5) lifts the body half a block, and no step may rise more than a jump
  * ({@link #MAX_RISE}): a fence is never climbed from the ground beside it. Doors and
- * fence gates count as open. Shared by the path tests (doors to their path, south gate to the palace).
+ * fence gates count as open, unless the walker is told to keep doors closed. Shared by the path tests (doors to their path, south gate to the palace).
  */
 public final class SceneWalker
 {
@@ -55,20 +55,31 @@ public final class SceneWalker
     private static final int[][] SIDES = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
 
     private final CiteScene scene;
+    private final boolean   doorsClosed;
 
     public SceneWalker(final CiteScene scene)
     {
-        this.scene = scene;
+        this(scene, false);
     }
 
-    /** Collision height of a cell, doors and gates open. */
+    /**
+     * With {@code doorsClosed}, a door is a wall (fence gates still open): the walk tells which side of a door can be
+     * reached from the street without going through a door ({@link CiteDoorsTest#doorsOpenInward}).
+     */
+    public SceneWalker(final CiteScene scene, final boolean doorsClosed)
+    {
+        this.scene = scene;
+        this.doorsClosed = doorsClosed;
+    }
+
+    /** Collision height of a cell, gates open, doors open unless this walker keeps them closed. */
     public double collision(final int x, final int y, final int z)
     {
         final double c = scene.collision(x, y, z);
         if (c > 0)
         {
             final BlockState s = scene.drawnState(x, y, z);
-            if (s != null && (s.getBlock() instanceof DoorBlock || s.getBlock() instanceof FenceGateBlock))
+            if (s != null && ((!doorsClosed && s.getBlock() instanceof DoorBlock) || s.getBlock() instanceof FenceGateBlock))
             {
                 return 0;
             }

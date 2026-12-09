@@ -108,7 +108,7 @@
       "particules": []
     },
     {
-      "id": "atelier_d_armes", "nom": "Atelier d'armes", "emprise": [30, 23], "porte": [23, 18],
+      "id": "atelier_d_armes", "nom": "Atelier d'armes", "emprise": [30, 23], "porte": [15, 18],
       "primitives": [
         {"t": "box", "p": [0, 0, 0], "s": [30, 6, 18], "c": "#8a8680", "role": "mur"},
         {"t": "box", "p": [0, 6, 0], "s": [30, 6, 18], "c": "#7a5236", "role": "mur"},
@@ -161,7 +161,7 @@
       ]
     },
     {
-      "id": "apothicaire", "nom": "Apothicaire", "emprise": [18, 18], "porte": [5, 14],
+      "id": "apothicaire", "nom": "Apothicaire", "emprise": [18, 18], "porte": [9, 14],
       "primitives": [
         {"t": "box", "p": [0, 0, 0], "s": [18, 6, 14], "c": "#8c8478", "role": "mur"},
         {"t": "box", "p": [0, 6, 0], "s": [18, 5, 14], "c": "#6f8a5a", "role": "mur"},

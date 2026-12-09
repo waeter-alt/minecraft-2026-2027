@@ -2069,6 +2069,11 @@
    ],
    "facade": "sud",
    "regarde": "avenue",
+   "porte_batiment": [
+    0,
+    -211
+   ],
+   "pourquoi_porte_batiment": "porte du palais au fond de la cour d'honneur ; le portail de la cour reste, zone réservée (relevée sur la ville générée)",
    "deplace": null,
    "pourquoi_porte": "porte d'honneur sur l'avenue, inchangée",
    "pourquoi_categorie": "sans catégorie : élément réservé (zone palais), hors du hub et sans fiche concept"
@@ -2081,6 +2086,11 @@
    ],
    "facade": "nord",
    "regarde": "anneau_fontaine",
+   "porte_batiment": [
+    78.5,
+    4
+   ],
+   "pourquoi_porte_batiment": "au fond du portique, en haut des marches du podium (concept 1 : 4 blocs de retrait)",
    "deplace": null
   },
   "hotel_des_ventes": {
@@ -2091,6 +2101,8 @@
    ],
    "facade": "nord",
    "regarde": "parvis_hdv",
+   "entree_ouverte": true,
+   "pourquoi_entree_ouverte": "l'arche de la halle ouverte, sans porte (concept 2)",
    "deplace": null
   },
   "etals_du_marche": {
@@ -2225,6 +2237,11 @@
    ],
    "facade": "nord",
    "regarde": "parvis_casino",
+   "porte_batiment": [
+    -45.5,
+    16
+   ],
+   "pourquoi_porte_batiment": "sous le dais, entre les deux dés (concept 3 : 4 blocs de retrait)",
    "deplace": null
   },
   "taverne_auberge": {
@@ -2235,6 +2252,11 @@
    ],
    "facade": "nord",
    "regarde": "anneau_fontaine",
+   "porte_batiment": [
+    -78.5,
+    4
+   ],
+   "pourquoi_porte_batiment": "au fond du tonneau-porche, la porte de la salle (relevée sur la ville générée : 4 blocs de retrait)",
    "deplace": null
   },
   "eglise_et_clocher_portails": {
@@ -2245,6 +2267,11 @@
    ],
    "facade": "sud",
    "regarde": "parvis_eglise",
+   "porte_batiment": [
+    -32.5,
+    -60
+   ],
+   "pourquoi_porte_batiment": "le portail de la façade, en haut du perron (4 blocs de retrait)",
    "deplace": null
   },
   "parcelle_hotel_de_ville": {
@@ -2266,6 +2293,11 @@
    ],
    "facade": "ouest",
    "regarde": "rue_des_jardins",
+   "porte_batiment": [
+    98,
+    41
+   ],
+   "pourquoi_porte_batiment": "porte centrée sous le livre (concept 9 : 4 blocs de retrait)",
    "deplace": null
   },
   "tour_du_mage": {
@@ -2276,6 +2308,11 @@
    ],
    "facade": "ouest",
    "regarde": "diagonale_se",
+   "porte_batiment": [
+    106,
+    88
+   ],
+   "pourquoi_porte_batiment": "porte en ogive au pied de la tour, face à l'allée (concept 8 : 2 blocs de retrait)",
    "deplace": {
     "circle": [
      114,
@@ -2293,6 +2330,11 @@
    ],
    "facade": "est",
    "regarde": "diagonale_se",
+   "porte_batiment": [
+    91,
+    103.5
+   ],
+   "pourquoi_porte_batiment": "porte centrée, vitrine des deux côtés (Q14, concept 7 : 5 blocs de retrait)",
    "deplace": {
     "rect": [
      66,
@@ -2463,7 +2505,12 @@
       -92,
       73
      ],
-     "regarde": "allee_puits_des_voeux"
+     "regarde": "allee_puits_des_voeux",
+     "porte_batiment": [
+      -92.5,
+      72
+     ],
+     "pourquoi_porte_batiment": "porte de la maison au fond de sa cour, derrière l'ouverture de la clôture (relevée sur la ville générée)"
     },
     {
      "id": "m2",
@@ -2478,7 +2525,12 @@
       -80,
       73
      ],
-     "regarde": "allee_puits_des_voeux"
+     "regarde": "allee_puits_des_voeux",
+     "porte_batiment": [
+      -80.5,
+      71
+     ],
+     "pourquoi_porte_batiment": "porte de la maison au fond de sa cour, derrière l'ouverture de la clôture (relevée sur la ville générée)"
     }
    ]
   },
@@ -2520,7 +2572,12 @@
       -99,
       50
      ],
-     "regarde": "ruelle_bazar"
+     "regarde": "ruelle_bazar",
+     "porte_batiment": [
+      -99.5,
+      49
+     ],
+     "pourquoi_porte_batiment": "porte de la maison au fond de sa cour, derrière l'ouverture de la clôture (relevée sur la ville générée)"
     },
     {
      "id": "m2",
@@ -2535,7 +2592,12 @@
       -87,
       50
      ],
-     "regarde": "ruelle_bazar"
+     "regarde": "ruelle_bazar",
+     "porte_batiment": [
+      -87.5,
+      48
+     ],
+     "pourquoi_porte_batiment": "porte de la maison au fond de sa cour, derrière l'ouverture de la clôture (relevée sur la ville générée)"
     }
    ]
   },
@@ -2557,7 +2619,12 @@
       -98,
       83
      ],
-     "regarde": "venelle_des_colombages"
+     "regarde": "venelle_des_colombages",
+     "porte_batiment": [
+      -100,
+      83.5
+     ],
+     "pourquoi_porte_batiment": "porte de la maison au fond de sa cour, derrière l'ouverture de la clôture (relevée sur la ville générée)"
     },
     {
      "id": "m2",
@@ -2572,7 +2639,12 @@
       -117.5,
       89
      ],
-     "regarde": "boucle_des_colombages"
+     "regarde": "boucle_des_colombages",
+     "porte_batiment": [
+      -117.5,
+      87
+     ],
+     "pourquoi_porte_batiment": "porte de la maison au fond de sa cour, derrière l'ouverture de la clôture (relevée sur la ville générée)"
     }
    ]
   },
@@ -2594,7 +2666,12 @@
       -59,
       67
      ],
-     "regarde": "diagonale_so"
+     "regarde": "diagonale_so",
+     "porte_batiment": [
+      -57,
+      66.5
+     ],
+     "pourquoi_porte_batiment": "porte de la maison au fond de sa cour, derrière l'ouverture de la clôture (relevée sur la ville générée)"
     }
    ]
   },
@@ -2606,6 +2683,8 @@
    ],
    "facade": "est",
    "regarde": "axe_sud",
+   "entree_ouverte": true,
+   "pourquoi_entree_ouverte": "la baie ouverte sur la forge, sans porte (concept 5)",
    "deplace": {
     "rect": [
      -32,
@@ -2624,6 +2703,11 @@
    ],
    "facade": "est",
    "regarde": "axe_sud",
+   "porte_batiment": [
+    -11,
+    87
+   ],
+   "pourquoi_porte_batiment": "porte centrée, vitrine des deux côtés (Q14, concept 10 : 4 blocs de retrait)",
    "deplace": {
     "rect": [
      -25,
@@ -2642,6 +2726,11 @@
    ],
    "facade": "est",
    "regarde": "axe_sud",
+   "porte_batiment": [
+    -17,
+    112
+   ],
+   "pourquoi_porte_batiment": "la porte charretière, derrière l'enclos côté rue (concept 6 : 10 blocs de retrait)",
    "deplace": {
     "rect": [
      -43,
@@ -2678,6 +2767,11 @@
    ],
    "facade": "ouest",
    "regarde": "axe_sud",
+   "porte_batiment": [
+    11,
+    90.5
+   ],
+   "pourquoi_porte_batiment": "porte centrée de la façade vitrée (concept 12 : 2 blocs de retrait)",
    "deplace": {
     "rect": [
      9,
@@ -2696,6 +2790,11 @@
    ],
    "facade": "ouest",
    "regarde": "axe_sud",
+   "porte_batiment": [
+    16,
+    109
+   ],
+   "pourquoi_porte_batiment": "sous la tente centrale, contre le bâtiment en retrait (concept 11 : tentes de 7 en saillie)",
    "deplace": {
     "rect": [
      9,

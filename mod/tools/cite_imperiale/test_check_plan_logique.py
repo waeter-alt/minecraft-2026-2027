@@ -158,6 +158,29 @@ class Controles(unittest.TestCase):
         c["batiments"]["boutique"]["porte"] = [5, -15]
         self.assertIn("boutique", ids(self.run_plan(p, c), 4))
 
+    def test_porte_du_batiment_en_retrait(self):
+        # Boutique [0, -20, 10, -2], façade sud, entrée de parcelle en (5, -2) : profondeur 18, retrait admis jusqu'à 9.
+        p, c = self.mini_rue()
+        p["elements"][0]["rect"] = [0, -20, 10, -2]
+        c["batiments"]["boutique"]["porte"] = [5, -2]
+        c["batiments"]["boutique"]["porte_batiment"] = [5, -6]
+        self.assertNotIn("boutique", ids(self.run_plan(p, c), 4))
+        c["batiments"]["boutique"]["porte_batiment"] = [5, -15]
+        self.assertIn("boutique", ids(self.run_plan(p, c), 4))  # côté arrière
+        c["batiments"]["boutique"]["porte_batiment"] = [5, -25]
+        self.assertIn("boutique", ids(self.run_plan(p, c), 4))  # hors de l'emprise
+        c["batiments"]["boutique"]["porte_batiment"] = "au fond"
+        self.assertIn("boutique", ids(self.run_plan(p, c), 4))  # pas un point
+
+    def test_entree_ouverte_booleenne(self):
+        p, c = self.mini_rue()
+        p["elements"][0]["rect"] = [0, -20, 10, -2]
+        c["batiments"]["boutique"]["porte"] = [5, -2]
+        c["batiments"]["boutique"]["entree_ouverte"] = True
+        self.assertNotIn("boutique", ids(self.run_plan(p, c), 4))
+        c["batiments"]["boutique"]["entree_ouverte"] = "oui"
+        self.assertIn("boutique", ids(self.run_plan(p, c), 4))
+
     # 5
     def test_facade_vers_un_mur(self):
         p, c = self.mini_rue()

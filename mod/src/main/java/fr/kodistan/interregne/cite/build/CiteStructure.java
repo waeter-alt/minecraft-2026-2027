@@ -21,6 +21,31 @@ public interface CiteStructure
     }
 
     /**
+     * Whether the building's way in is an open threshold with no door block (an arcade, a smithy's bay): the checks then
+     * want a covered threshold, at least two blocks high, with a free way out toward the street, instead of a door. The
+     * plan says the same with "entree_ouverte".
+     */
+    default boolean entreeOuverte()
+    {
+        return false;
+    }
+
+    /**
+     * The real opening around the building's door when it is bigger than the door blocks (a great door whose fixed
+     * leaves fill the rest of the bay), centred on the door, its sill on the door's: the sign checks measure from its top
+     * and sides. Null: the opening is the door itself.
+     */
+    default Baie baie()
+    {
+        return null;
+    }
+
+    /** An opening of {@code largeur} blocks along the façade by {@code hauteur} blocks from the sill. */
+    record Baie(int largeur, int hauteur)
+    {
+    }
+
+    /**
      * How many blocks above the ground the "batiments" layer clears on the plot before building (a rebuilt house leaves
      * nothing of the old one behind). 0 leaves the plot alone.
      */

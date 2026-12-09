@@ -205,7 +205,9 @@ class CitePlanExport
 
     /**
      * Replaces the declared door of a building or lot by the lower half of the nearest door block of the generated city
-     * (within {@link #SEARCH} blocks), written on the outer face of that block on the declared side.
+     * (within {@link #SEARCH} blocks), written on the outer face of that block on the declared side. When the plan puts
+     * the building's own door apart ("porte_batiment"), that one is replaced and the plot's entrance ("porte") is left as
+     * declared; an open entrance ("entree_ouverte") is left as declared.
      */
     private static void generatedDoor(final CiteScene scene, final String id, final JsonObject b, final List<String> notFound, final List<String> shifted)
     {
@@ -214,7 +216,15 @@ class CitePlanExport
             return;
         }
         final Direction side = CiteCirculation.cardinal(b.get("facade").getAsString());
-        final JsonArray p = b.getAsJsonArray("porte");
+        if (b.has("entree_ouverte") && b.get("entree_ouverte").getAsBoolean())
+        {
+            // An open threshold has no door block to find: the plot's entrance and the threshold stay as declared
+            b.addProperty("porte_generee", "entree_ouverte");
+            return;
+        }
+        // The building's own door apart from the plot's entrance: it is the one looked for, and the entrance stays as declared
+        final String field = b.has("porte_batiment") && b.get("porte_batiment").isJsonArray() ? "porte_batiment" : "porte";
+        final JsonArray p = b.getAsJsonArray(field);
         final double px = p.get(0).getAsDouble();
         final double pz = p.get(1).getAsDouble();
         int[] best = null;
@@ -254,6 +264,13 @@ class CitePlanExport
             best = doorway(scene, side, px, pz);
             kind = "ouverture";
         }
+        if (best == null && field.equals("porte_batiment"))
+        {
+            // Kept as declared, so that the controller still checks it; the door tests report the missing door
+            b.addProperty("porte_batiment_generee", false);
+            notFound.add(id + " (porte du bâtiment, gardée telle que déclarée) " + px + " " + pz);
+            return;
+        }
         if (best == null)
         {
             b.add("porte", JsonNull.INSTANCE);
@@ -277,11 +294,11 @@ class CitePlanExport
         final JsonArray door = new JsonArray();
         door.add(x);
         door.add(z);
-        b.add("porte", door);
-        b.addProperty("porte_generee", kind);
+        b.add(field, door);
+        b.addProperty(field + "_generee", kind);
         if (Math.abs(x - px) > 1e-9 || Math.abs(z - pz) > 1e-9 || !kind.equals("porte"))
         {
-            shifted.add(id + " " + px + " " + pz + " -> " + x + " " + z + (kind.equals("porte") ? "" : " (" + kind + ")"));
+            shifted.add(id + (field.equals("porte") ? "" : " (porte du bâtiment)") + " " + px + " " + pz + " -> " + x + " " + z + (kind.equals("porte") ? "" : " (" + kind + ")"));
         }
     }
 

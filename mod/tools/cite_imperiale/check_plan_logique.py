@@ -727,7 +727,8 @@ class Model:
                 b = e.data if e.parent is not None else self.batiments.get(i)
                 if b and b.get("porte") is not None:
                     self.portes[i] = {"porte": (float(b["porte"][0]), float(b["porte"][1])), "facade": b.get("facade"),
-                                      "deduite": False, "regarde": b.get("regarde"), "decentree": b.get("porte_decentree")}
+                                      "deduite": False, "regarde": b.get("regarde"), "decentree": b.get("porte_decentree"),
+                                      "batiment": b.get("porte_batiment"), "ouverte": b.get("entree_ouverte")}
 
     def normal(self, e, door):
         px, pz = door["porte"]
@@ -935,6 +936,7 @@ def ctrl4_doors(m, rep):
         if not near_cells(px, pz, m.path_cells, 1.0):
             what = f"{tag} côté {d.get('facade')}" if d["deduite"] else tag
             rep.err(4, i, f"{what} : aucun chemin ni place à ≤ 1 bloc", (px, pz), key=(4, i, "sans chemin"))
+        porte_batiment(m, rep, i, e, d)
     # Ce qui ne peut pas porter une porte unique (groupe de maisons, arc) doit être découpé en lots qui ont la leur.
     if not m.avant:
         for i, e in m.elements.items():
@@ -962,6 +964,38 @@ def ctrl4_doors(m, rep):
                 cells |= n.shape.cells()
         if cells_distance(e.shape.cells(), cells) > 2 + 1e-9:
             rep.err(4, i, "groupe sans chemin de rang 2 ou 3 à ≤ 1 bloc de son bord", key=(4, i, "groupe"))
+
+
+def porte_batiment(m, rep, i, e, d):
+    """La porte du bâtiment déclarée à part de l'entrée de la parcelle (conception B2b §8.1) : dans l'emprise, et du côté
+    de la façade, à moins de la moitié de la profondeur de son bord. « entree_ouverte » : un booléen."""
+    ouverte = d.get("ouverte")
+    if ouverte is not None and not isinstance(ouverte, bool):
+        rep.err(4, i, f"« entree_ouverte » doit valoir true ou false, pas « {ouverte} »")
+    pb = d.get("batiment")
+    if pb is None:
+        return
+    if not (isinstance(pb, (list, tuple)) and len(pb) == 2 and all(isinstance(v, (int, float)) for v in pb)):
+        rep.err(4, i, f"« porte_batiment » invalide : {pb}")
+        return
+    bx, bz = float(pb[0]), float(pb[1])
+    if not e.shape.contains(bx, bz) and e.shape.edge(bx, bz) > 0.5 + 1e-9:
+        rep.err(4, i, "porte du bâtiment hors de l'emprise", (bx, bz))
+        return
+    nrm = m.normal(e, d)
+    if nrm is None:
+        rep.err(4, i, f"porte du bâtiment : façade « {d.get('facade')} » invalide", (bx, bz))
+        return
+    px, pz = d["porte"]
+    inward = (px - bx) * nrm[0] + (pz - bz) * nrm[1]
+    if e.shape.kind == "circle":
+        depth = 2 * e.shape.v[2]
+    else:
+        b = e.shape.bounds()
+        depth = (b[2] - b[0]) * abs(nrm[0]) + (b[3] - b[1]) * abs(nrm[1])
+    if inward < -0.5 - 1e-9 or inward > depth / 2 + 1e-9:
+        rep.err(4, i, f"porte du bâtiment à {inward:g} blocs du bord de la façade {d.get('facade')} (profondeur {depth:g}) : "
+                      "pas du côté de la façade", (bx, bz))
 
 
 def _targets_5(m):
