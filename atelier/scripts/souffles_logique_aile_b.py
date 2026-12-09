@@ -16,6 +16,7 @@ n'ont pas ete vus brises (elle est remise a l'arret), puis un SECOND tourbillon 
 """
 import souffles_explications as ex
 import souffles_logique_aile_a as ail
+import souffles_monstres as mon
 
 COMPTEURS = ("aile", "progb", "rabat", "perchb", "cornib", "salleb", "freins", "roueb", "penneb")
 CYCLE_SOUFFLE, CYCLE_TOTAL = 60, 140                       # ticks : les courants soufflent de 0 a 59, se taisent de 60 a 139
@@ -95,7 +96,7 @@ def construire(infos, txt, pos):
     f["souffles_salle15_atteinte"] = _fichier(
         "La premiere fois qu'on entre dans la salle noyee de la Roue Maitresse : deux noyes y nagent (jamais plus).", "scoreboard players set #salleb souffles 1",
         sur_prog(0, 3, 4), "function atelier:souffles_expl_roue_maitresse",
-        *[f"summon minecraft:drowned {xyz(p)} {{PersistenceRequired:1b,Tags:[\"souffles_noye\"]}}" for p in b["salle"]["noyes"]])
+        *[f"summon minecraft:drowned {xyz(p)} {{PersistenceRequired:1b,Tags:[\"souffles_noye\"]}}" for p in b["salle"]["noyes"] for _ in range(mon.RENFORT)])
     tick.append(f"execute if score #salleb souffles matches 0 if {entre(b['salle']['zone'])} run function atelier:souffles_salle15_atteinte")
     f["souffles_roue_retenue"] = _fichier(
         "Un tourbillon a lance la roue alors que les freins la tiennent encore : elle est remise a l'arret.",

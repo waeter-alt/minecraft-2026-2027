@@ -499,15 +499,17 @@ class TestGalerieEtSalles(unittest.TestCase):
 
     def test_deux_squelettes_au_casque_incassable_une_seule_fois_en_entrant_dans_la_galerie(self):
         invoques = [ligne for ligne in lignes("souffles_squelettes") if ligne.startswith("summon minecraft:skeleton ")]
-        self.assertEqual(len(invoques), 2)
+        self.assertEqual(len(invoques), 4)                                     # doubles (Luca, 9/12)
         for ligne in invoques:
             self.assertIn("minecraft:unbreakable", ligne)
+            self.assertIn('HandItems:[{id:"minecraft:bow",count:1,components:{"minecraft:unbreakable":{}}},{}]', ligne)        # /summon ne leur donne pas d'arc : ils tapaient a la main
+            self.assertIn("HandDropChances:[0.0f,0.0f]", ligne)
             self.assertIn("PersistenceRequired:1b", ligne)
         self.assertIn("scoreboard players set #galerie souffles 1", lignes("souffles_galerie_atteinte"))
         self.assertTrue(any(ligne.startswith("execute if score #galerie souffles matches 0 if entity @a[") for ligne in lignes("souffles_tick")))
 
     def test_la_brise_vient_une_fois_et_ne_laisse_rien_a_ramasser(self):
-        self.assertTrue(any(ligne.startswith("summon minecraft:breeze ") for ligne in lignes("souffles_salle5_atteinte")))
+        self.assertEqual(sum(ligne.startswith("summon minecraft:breeze ") for ligne in lignes("souffles_salle5_atteinte")), 2)
         self.assertIn("scoreboard players set #salle5 souffles 1", lignes("souffles_salle5_atteinte"))
         with tempfile.TemporaryDirectory() as dossier:
             save, exports = Path(dossier) / "monde", Path(dossier) / "exports"

@@ -17,6 +17,7 @@ import souffles_logique_e2 as e2l
 import souffles_logique_e3 as e3l
 import station_cine
 import suspendu_cine
+import souffles_monstres as mon
 
 OBJECTIFS = ("souffles", "souffles_perche", "cine", "cine_mode")
 REGLES = ("gamerule doMobSpawning false", "gamerule doDaylightCycle false", "gamerule doWeatherCycle false", "gamerule keepInventory true",
@@ -257,7 +258,7 @@ def fonctions(infos, places, bornes, version, txt, pos):
     f["souffles_noyes"] = _fichier(
         "La premiere fois qu'on entre dans la salle des soufflets : deux noyes dans les fosses.", "scoreboard players set #noyes souffles 1",
         *[f"summon minecraft:drowned {' '.join(str(v) for v in pos((x + 0.5, y, z + 0.5)))} "
-          "{PersistenceRequired:1b,Tags:[\"souffles_noye\"]}" for x, y, z in infos["noyes"]])
+          "{PersistenceRequired:1b,Tags:[\"souffles_noye\"]}" for x, y, z in infos["noyes"] for _ in range(mon.RENFORT)])
     f["souffles_rappel"] = _fichier(
         "La cloche de rappel ramene au fond du Puits : elle sonne a sa place, puis le message dit ou l'on arrive (sans lui on ne saurait pas).",
         "playsound minecraft:block.bell.use block @a ~ ~ ~ 2 1.0", "effect give @s minecraft:resistance 3 4 true", f"tp @s {point(puits_perche)}",

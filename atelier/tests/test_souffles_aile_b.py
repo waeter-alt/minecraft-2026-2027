@@ -540,7 +540,7 @@ class TestLogiqueDeLAileB(unittest.TestCase):
     def test_deux_noyes_la_premiere_fois_dans_la_salle_noyee(self):
         corps = lignes("souffles_salle15_atteinte")
         noyes = [l for l in corps if l.startswith("summon minecraft:drowned")]
-        self.assertEqual(len(noyes), 2)
+        self.assertEqual(len(noyes), 4)                                        # doubles (Luca, 9/12)
         for l in noyes:
             self.assertIn('Tags:["souffles_noye"]', l)
             self.assertIn("PersistenceRequired:1b", l)

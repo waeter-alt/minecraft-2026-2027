@@ -10,6 +10,7 @@ L'aile se fait dans n'importe quel ordre avec A et B : elle n'ecrit dans #etape 
 (souffles_lampes_etape, que les trois pennes appellent).
 """
 import souffles_logique_aile_a as aile_a
+import souffles_monstres as mon
 
 COMPTEURS = ("voliere", "perch16", "anneauc", "tour17", "pennec", "lampes", "orage")
 PENNE_C = aile_a.PENNE.replace('Tags:["souffles_penne"]', 'Tags:["souffles_penne_c"]')
@@ -51,7 +52,7 @@ def construire(infos, txt, pos):
         "La premiere fois qu'on entre dans la Voliere : trois fantomes y tournent (trois seulement), le repere de l'ancrage se pend.",
         "scoreboard players set #voliere souffles 1",
         "scoreboard players set #aile souffles 3", f"spawnpoint @a {apparition(perche('voliere'))}", "function atelier:souffles_expl_voliere",
-        *[f"summon minecraft:phantom {' '.join(str(x) for x in pos(p))} {aile_a.FANTOME}" for p in v["fantomes"]],
+        *[f"summon minecraft:phantom {' '.join(str(x) for x in pos(p))} {aile_a.FANTOME}" for p in v["fantomes"] for _ in range(mon.RENFORT)],
         retrait_repere, *[affiche(p, "chain", 'axis:"y"') for p in v["repere"]["chaine"]],
         affiche(v["repere"]["lanterne"], "lantern", 'hanging:"true"'))
     reset.append(retrait_repere)

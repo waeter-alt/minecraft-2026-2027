@@ -279,7 +279,7 @@ class TestLogiqueDeLAileA(unittest.TestCase):
         self.assertIn(zone(INFOS["aile_a"]["salle12"]["zone"]), regle)
         corps = lignes("souffles_salle12_atteinte")
         fantomes = [l for l in corps if "summon minecraft:phantom" in l]
-        self.assertEqual(len(fantomes), 1)
+        self.assertEqual(len(fantomes), 2)                                     # doubles (Luca, 9/12)
         self.assertTrue(fantomes[0].startswith("summon minecraft:phantom " + " ".join(str(v) for v in ds.monde(aa.FANTOME))), fantomes[0])
         self.assertIn('Tags:["souffles_mob","souffles_fantome"]', fantomes[0])
         self.assertIn("PersistenceRequired:1b", fantomes[0])

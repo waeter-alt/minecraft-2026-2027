@@ -498,7 +498,7 @@ class TestLogiqueDeLAileC(unittest.TestCase):
         self.assertIn(zone(INFOS["aile_c"]["voliere"]["zone"]), regle)
         corps = lignes("souffles_voliere_atteinte")
         fantomes = [l for l in corps if "summon minecraft:phantom" in l]
-        self.assertEqual(len(fantomes), 3)
+        self.assertEqual(len(fantomes), 6)                                     # doubles (Luca, 9/12)
         for l in fantomes:
             self.assertIn('Tags:["souffles_mob","souffles_fantome"]', l)             # la remise a zero retire les souffles_mob
         self.assertIn("scoreboard players set #voliere souffles 1", corps)

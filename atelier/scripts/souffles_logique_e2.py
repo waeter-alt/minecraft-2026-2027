@@ -9,11 +9,10 @@ construire(infos, txt, pos) rend {"f": fonctions, "tick": lignes du tick, "reset
 "charger": lignes du chargement}.
 """
 import souffles_carillon as car
+import souffles_monstres as mon
 
 COMPTEURS = ("etain", "citerne", "carillon", "nid", "bA", "bB", "bC", "bD", "f0", "f1", "f2", "f3", "f4")
 LORE_NID = r'''components:{"minecraft:lore":["{\"text\":\"Ouvre la porte du Nid, au Carillon\",\"color\":\"gray\",\"italic\":false}"]}'''
-SQUELETTE = ('{PersistenceRequired:1b,Tags:["souffles_mob"],ArmorItems:[{},{},{},{id:"minecraft:leather_helmet",count:1,'
-             'components:{"minecraft:unbreakable":{}}}],ArmorDropChances:[0.0f,0.0f,0.0f,0.0f]}')
 LETTRES = "ABCD"
 
 
@@ -62,7 +61,7 @@ def construire(infos, txt, pos):
         "La premiere fois qu'on arrive a l'embarcadere : l'objectif, le point de reapparition, trois noyes dans le bassin, la cinematique.",
         "scoreboard players set #citerne souffles 1", sur_etape(0, 7) + "scoreboard players set #etape souffles 8",
         "function atelier:souffles_expl_citerne", f"spawnpoint @a {apparition(infos['plateformes']['embarcadere']['perche'])}",
-        *[f"summon minecraft:drowned {xyz(p)} {{PersistenceRequired:1b,Tags:[\"souffles_mob\"]}}" for p in c["noyes"]],
+        *[f"summon minecraft:drowned {xyz(p)} {{PersistenceRequired:1b,Tags:[\"souffles_mob\"]}}" for p in c["noyes"] for _ in range(mon.RENFORT)],
         "scoreboard players operation #libre cine = #t cine",
         "execute if score #libre cine matches 0 run function atelier:souffles_cine_debut_citerne")
     tick.append(f"execute if score #citerne souffles matches 0 if entity @a[{zone(c['zone'])},gamemode=!spectator] "
@@ -77,8 +76,8 @@ def construire(infos, txt, pos):
         "La premiere fois qu'on entre au Carillon : l'objectif, le point de reapparition, deux squelettes et une Brise.",
         "scoreboard players set #carillon souffles 1", sur_etape(0, 8) + "scoreboard players set #etape souffles 9",
         "function atelier:souffles_expl_carillon", f"spawnpoint @a {apparition(infos['plateformes']['carillon']['perche'])}",
-        *[f"summon minecraft:skeleton {xyz(p)} {SQUELETTE}" for p in k["squelettes"]],
-        f'summon minecraft:breeze {xyz(k["brise"])} {{PersistenceRequired:1b,Tags:["souffles_mob","souffles_brise"]}}')
+        *[f"summon minecraft:skeleton {xyz(p)} {mon.SQUELETTE}" for p in k["squelettes"] for _ in range(mon.RENFORT)],
+        *[f'summon minecraft:breeze {xyz(k["brise"])} {{PersistenceRequired:1b,Tags:["souffles_mob","souffles_brise"]}}' for _ in range(mon.RENFORT)])
     tick.append(f"execute if score #carillon souffles matches 0 if entity @a[{zone(k['zone'])},gamemode=!spectator] "
                 "run function atelier:souffles_carillon_atteint")
     boutons, fanions = k["boutons"], k["fanions"]

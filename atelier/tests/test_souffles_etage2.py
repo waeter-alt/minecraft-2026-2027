@@ -424,18 +424,19 @@ class TestLogiqueEtage2(unittest.TestCase):
 
     def test_la_citerne_une_fois_trois_noyes_et_la_cinematique(self):
         corps = lignes("souffles_citerne_atteinte")
-        self.assertEqual(len([l for l in corps if l.startswith("summon minecraft:drowned ")]), 3)
+        self.assertEqual(len([l for l in corps if l.startswith("summon minecraft:drowned ")]), 6)
         self.assertIn("scoreboard players set #citerne souffles 1", corps)
         self.assertIn("execute if score #libre cine matches 0 run function atelier:souffles_cine_debut_citerne", corps)
         self.assertTrue(any(l.startswith("execute if score #citerne souffles matches 0 if entity @a[") for l in lignes("souffles_tick")))
 
     def test_le_carillon_une_fois_deux_squelettes_et_une_brise(self):
         corps = lignes("souffles_carillon_atteint")
-        self.assertEqual(len([l for l in corps if l.startswith("summon minecraft:skeleton ")]), 2)
-        self.assertEqual(len([l for l in corps if l.startswith("summon minecraft:breeze ")]), 1)
+        self.assertEqual(len([l for l in corps if l.startswith("summon minecraft:skeleton ")]), 4)
+        self.assertEqual(len([l for l in corps if l.startswith("summon minecraft:breeze ")]), 2)
         for l in corps:
             if "skeleton" in l:
                 self.assertIn("minecraft:unbreakable", l)
+                self.assertIn('HandItems:[{id:"minecraft:bow",count:1,components:{"minecraft:unbreakable":{}}},{}]', l)
         self.assertIn("scoreboard players set #carillon souffles 1", corps)
 
     def test_les_fanions_commencent_mous_et_chaque_appui_bascule_ses_fanions_dans_n_importe_quel_ordre(self):

@@ -240,7 +240,7 @@ class TestSoufflets(unittest.TestCase):
         n = lignes("souffles_noyes")
         self.assertIn("scoreboard players set #noyes souffles 1", n)
         invocations = [l for l in n if l.startswith("summon minecraft:drowned ")]
-        self.assertEqual(len(invocations), 2)
+        self.assertEqual(len(invocations), 4)                                   # doubles (Luca, 9/12)
         self.assertTrue(all("PersistenceRequired:1b" in l for l in invocations))
         self.assertIn("difficulty normal", lignes("souffles_pose_fin"))
         self.assertEqual(ds.options(INFOS)["difficulte"], 2)

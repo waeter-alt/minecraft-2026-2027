@@ -10,6 +10,8 @@ construire(infos, txt, pos) rend {"f", "tick", "reset", "scenes", "charger"} com
 Ecart avec le dossier de conception : les lampes sont de simples blocs de Minecraft (un verre teinte devant un fond), pas le bloc `lampe_penne`
 du mod : l'aile A ne change pas le jar du mod. Le bloc du mod pourra les remplacer plus tard (dans un jar suivant, avec l'accord de Duncan).
 """
+import souffles_monstres as mon
+
 COMPTEURS = ("droite", "cuivre", "salle12", "perch12", "travb", "perch13", "pennea")
 FANTOME = '{PersistenceRequired:1b,Tags:["souffles_mob","souffles_fantome"]}'
 # la penne : un objet flottant (il n'est jamais dans l'inventaire), qui regarde toujours le joueur de face ; le datapack le pose quand on arrive
@@ -83,7 +85,7 @@ def construire(infos, txt, pos):
     s12 = a["salle12"]
     f["souffles_salle12_atteinte"] = _fichier(
         "La premiere fois qu'on met le pied dans la Salle des Travers : un fantome y vole (un seul, jamais deux).", "scoreboard players set #salle12 souffles 1",
-        "scoreboard players set #aile souffles 1", "function atelier:souffles_expl_travers", f"summon minecraft:phantom {' '.join(str(v) for v in pos(s12['fantome']))} {FANTOME}")
+        "scoreboard players set #aile souffles 1", "function atelier:souffles_expl_travers", *[f"summon minecraft:phantom {' '.join(str(v) for v in pos(s12['fantome']))} {FANTOME}" for _ in range(mon.RENFORT)])
     tick.append(f"execute if score #salle12 souffles matches 0 if {entre(s12['zone'])} run function atelier:souffles_salle12_atteinte")
     c1, c2 = a["courants"]
     f["souffles_trava_on"] = _fichier(

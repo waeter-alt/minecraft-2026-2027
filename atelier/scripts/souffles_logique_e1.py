@@ -13,11 +13,10 @@ construire(infos, txt, pos) rend {"f": fonctions, "tick": lignes du tick, "reset
 import itertools
 
 import souffles_rotors as rot
+import souffles_monstres as mon
 
 COMPTEURS = ("galerie", "trav1", "trav2", "anneau", "salle5", "rotors", "rt")
 LORE_ETAIN = r'''components:{"minecraft:lore":["{\"text\":\"Ouvre la porte d'étain de la salle des soufflets\",\"color\":\"gray\",\"italic\":false}"]}'''
-SQUELETTE = ('{PersistenceRequired:1b,Tags:["souffles_mob"],ArmorItems:[{},{},{},{id:"minecraft:leather_helmet",count:1,'
-             'components:{"minecraft:unbreakable":{}}}],ArmorDropChances:[0.0f,0.0f,0.0f,0.0f]}')
 ETATS = "hdbg"                                                  # l'ordre des sens d'un deflecteur dans le reglage (base 4)
 BARREAUX = "minecraft:iron_bars[north=true,south=true]"
 
@@ -67,7 +66,7 @@ def construire(infos, txt, pos):
         "scoreboard players operation #libre cine = #t cine", "execute if score #libre cine matches 0 run function atelier:souffles_cine_debut_galerie")
     f["souffles_squelettes"] = _fichier(
         "Deux squelettes sur la Galerie (casque incassable : le jour ne les brule pas).",
-        *[f"summon minecraft:skeleton {xyz(p)} {SQUELETTE}" for p in g["squelettes"]])
+        *[f"summon minecraft:skeleton {xyz(p)} {mon.SQUELETTE}" for p in g["squelettes"] for _ in range(mon.RENFORT)])
     for k, c in enumerate(g["courants"], start=1):
         x0, y0, z0, x1, y1, z1 = c["boite"]
         zone_fill = f"{txt((x0, y0, z0))} {txt((x1, y1, z1))}"
@@ -89,7 +88,7 @@ def construire(infos, txt, pos):
     f["souffles_salle5_atteinte"] = _fichier(
         "La premiere fois qu'on entre dans la salle des Deux Souffles : la Brise.", "scoreboard players set #salle5 souffles 1",
         sur_etape(0, 3) + "scoreboard players set #etape souffles 4", "function atelier:souffles_expl_salle5",
-        f'summon minecraft:breeze {xyz(s5["brise"])} {{PersistenceRequired:1b,Tags:["souffles_mob","souffles_brise"]}}')
+        *[f'summon minecraft:breeze {xyz(s5["brise"])} {{PersistenceRequired:1b,Tags:["souffles_mob","souffles_brise"]}}' for _ in range(mon.RENFORT)])
     tick.append(f"execute if score #salle5 souffles matches 0 if entity @a[{zone(s5['zone'])},gamemode=!spectator] "
                 "run function atelier:souffles_salle5_atteinte")
     an = e["anneau"]
