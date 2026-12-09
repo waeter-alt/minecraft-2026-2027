@@ -469,8 +469,9 @@ class TestLogiqueEtage3(unittest.TestCase):
         wx, wy, wz = mondial((ax, plafond, az))
         for attendu in ('Tags:["souffles_seraphin","souffles_mob"]', "PersistenceRequired:1b", "NoGravity:1b", f"Perche:[{perche}]",
                         f"Arene:[{wx}d,{wz}d,{rayon}.0d,{wy}.0d]",
-                        # un mini-boss (Luca, 5/12 : « interminable ») : 150 PV et non les 300 de la config, qui reste a l'ancien donjon celeste
-                        'attributes:[{id:"minecraft:generic.max_health",base:150d}],Health:150f'):
+                        # un mini-boss (Luca, 5/12 : « interminable » ; 8/12 : plus dur que le Roc) : 120 PV et non les 300 de la config,
+                        # qui reste a l'ancien donjon celeste
+                        'attributes:[{id:"minecraft:generic.max_health",base:120d}],Health:120f'):
             self.assertIn(attendu, invocations[0])
         # un reste d'ancien combat part AVANT que le combat soit declare : sa mort ne compte pas comme une victoire
         self.assertLess(corps.index("kill @e[type=donjon:seraphin,tag=souffles_seraphin]"), corps.index("scoreboard players set #boss souffles 1"))

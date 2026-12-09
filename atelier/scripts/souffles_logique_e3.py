@@ -12,7 +12,7 @@ victoire remet d'abord #boss a 0. Une fois venu, il reste tel qu'il est jusqu'a 
 construire(infos, txt, pos) rend {"f", "tick", "reset", "scenes", "charger"} comme souffles_logique_e1 et _e2.
 """
 COMPTEURS = ("nidporte", "aire", "boss", "sanct", "parav", "rempli", "vide", "envol", "parmsg")
-VIE = 150                                                        # les points de vie du Seraphin de la Tour (la config reste a l'ancien donjon)
+VIE = 120                                                        # les points de vie du Seraphin de la Tour (la config reste a l'ancien donjon) ; 150 jusqu'au 8/12
 LORE_PARAVOILE = (r'''[minecraft:lore=["{\"text\":\"Plane au-dessus du vide : saute, puis ouvre-la en l'air avec Espace\",'''
                   r'''\"color\":\"gray\",\"italic\":false}","{\"text\":\"Au dos (case Back), elle s'ouvre même le grappin en main\",'''
                   r'''\"color\":\"gray\",\"italic\":false}"]]''')
