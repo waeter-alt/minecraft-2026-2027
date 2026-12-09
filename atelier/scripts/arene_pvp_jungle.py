@@ -603,7 +603,13 @@ def ecrire_captures(zones, tremplins):
         yaw = math.degrees(math.atan2(-(q[0] - p[0]), q[2] - p[2]))
         lignes.append(f"tremplin_{i}_{t['de'].lower()} {p[0] + 0.5 - 3 * math.sin(math.radians(-yaw))} {p[1] + 2.2} "
                       f"{p[2] + 0.5 - 3 * math.cos(math.radians(-yaw))} {yaw:.0f} 5")
-    lignes.append("orage_vue 30 300 40 160 20 6000")
+    # Poses orage_* : a prendre a part, l'Orage tenu actif pendant toute la passe (stormDuration releve, puis
+    # "arene dev evenement orage actif", gui=true pour la banniere) : sinon il finit avant la premiere pose et le
+    # ciel est bleu. Cadrees vers le haut pour que le ciel noir se voie ; l'eclair tombe toutes les 3 s au hasard
+    lignes.append("orage_vue 30 300 40 160 8 6000")
+    lignes.append(f"orage_cimes {r[0] + 6.5} {r[1] + 3} {r[2] + 6.5} 135 -5 6000")
+    lignes.append(f"orage_fromager {r[0] + 14.5} 262 {r[2] + 0.5} 90 -35 6000")
+    lignes.append("orage_ensemble 0 318 92 180 6 6000")
     chemin = CAPTURES / f"{ARENE}.txt"
     chemin.parent.mkdir(parents=True, exist_ok=True)
     chemin.write_text("\n".join(lignes) + "\n", encoding="utf-8", newline="\n")
