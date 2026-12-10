@@ -89,3 +89,6 @@ Fiche : `souffles_cinematiques_conception.md`, approuvée par Luca le 10/12 (« 
   une roue dans sa fosse). Les départs de caméra ont été cherchés bloc par bloc, avec une marge de 0,2 bloc : un départ qui frôlait un coin
   de pierre blonde dans la Chambre a été déplacé. Les scènes enchaînées partent 5 ticks après la fin de celle de la cause : rotors et
   Carillon à 125 ticks (120 de scène), envol à 165 (160).
+- 10/12 : installé dans le monde de Luca (« Oui, installe », jeu fermé vérifié), avec le retrait du kit de départ. Datapack version 931061466,
+  la même que la pose à froid sur copie (0 écart). Sauvegarde : `mod/run/client/sauvegardes/Tour des Souffles - avant cinematiques sans
+  texte - 2026-12-10`. Le jar ne change pas (4.25.0). Pas encore joué.
