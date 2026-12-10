@@ -13,6 +13,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ChunkTrackingView;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.GameRules;
@@ -529,12 +530,16 @@ public final class RouteShot
         final int viewRadius = Math.max(2, mc.options.getEffectiveRenderDistance() - 1);
         final int cx = mc.player.chunkPosition().x;
         final int cz = mc.player.chunkPosition().z;
+        // The server sends a rounded view, not a square: the corners of the square ring never arrive, and counting them made every
+        // pose wait out its whole timeout (60 chunks "missing" at distance 16), so a complete view could not be told from a broken one
+        final int serverDistance = mc.getSingleplayerServer().getPlayerList().getViewDistance();
         int missing = 0;
         for (int dx = -viewRadius; dx <= viewRadius; dx++)
         {
             for (int dz = -viewRadius; dz <= viewRadius; dz++)
             {
-                if (mc.level.getChunkSource().getChunk(cx + dx, cz + dz, net.minecraft.world.level.chunk.status.ChunkStatus.FULL, false) == null)
+                if (ChunkTrackingView.isWithinDistance(cx, cz, serverDistance, cx + dx, cz + dz, true)
+                    && mc.level.getChunkSource().getChunk(cx + dx, cz + dz, net.minecraft.world.level.chunk.status.ChunkStatus.FULL, false) == null)
                 {
                     missing++;
                 }
