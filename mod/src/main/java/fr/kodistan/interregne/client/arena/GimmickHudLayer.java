@@ -13,7 +13,10 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.loading.FMLLoader;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
+import net.neoforged.neoforge.client.event.RenderGuiEvent;
+import net.neoforged.neoforge.common.NeoForge;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -62,6 +65,8 @@ public final class GimmickHudLayer
     private static float spanRight;
     private static boolean measuring;
     private static final List<Consumer<ArenaHitPayload>> HIT_LISTENERS = new CopyOnWriteArrayList<>();
+    /** True between the first and the last {@link RenderGuiEvent.Post} listener of a frame where the GUI was hidden for them. */
+    private static boolean postGuiHidden;
 
     @Nullable
     private static ArenaGimmickPayload state;
@@ -77,6 +82,38 @@ public final class GimmickHudLayer
     {
         modBus.addListener(EventPriority.LOWEST, RegisterGuiLayersEvent.class,
           event -> event.registerAbove(ARENA_HUD, ID, GimmickHudLayer::render));
+        if (!FMLLoader.isProduction())
+        {
+            NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, RenderGuiEvent.Post.class, event -> hidePostGui());
+            NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, RenderGuiEvent.Post.class, event -> restorePostGui());
+            NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, RenderGuiEvent.Pre.class, event -> restorePostGui());
+        }
+    }
+
+    /**
+     * Dev client only: the Particular mod writes « Cascades: n » at the top left in {@link RenderGuiEvent.Post} out of
+     * production, over the kill count and the Influence, and every capture of the arena showed it. Its handler can be
+     * neither cancelled nor configured but gives up when the GUI is hidden, so the GUI is hidden for the Post listeners
+     * only, in the arena. Players (production) never see that text and never go through here.
+     */
+    private static void hidePostGui()
+    {
+        final Minecraft mc = Minecraft.getInstance();
+        if (!postGuiHidden && !mc.options.hideGui && ClientArena.inArena())
+        {
+            mc.options.hideGui = true;
+            postGuiHidden = true;
+        }
+    }
+
+    /** At the end of the Post listeners, and at the next frame's start should one of them have thrown in between. */
+    private static void restorePostGui()
+    {
+        if (postGuiHidden)
+        {
+            Minecraft.getInstance().options.hideGui = false;
+            postGuiHidden = false;
+        }
     }
 
     public static void add(final HudPart part)
