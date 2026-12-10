@@ -63,15 +63,39 @@ Distant Horizons s'y ajoutent.
 Sur une puce Intel sous Windows et sur Mac, Solas coupe tout seul la lumière colorée par voxels (pilotes
 incompatibles) : le rendu de nuit y est plus simple, et un peu moins coûteux.
 
-**Pour un joueur qui rame** : Options → Vidéo → Packs de shaders → Paramètres du shader → Profil **MEDIUM**, puis
-**LOW** si ça ne suffit pas. Ces deux profils sont exactement ceux du tableau.
+**Pour un joueur qui rame quand même** : Options → Vidéo → Packs de shaders → Paramètres du shader → Profil
+**MEDIUM**, puis **LOW**. Ces deux profils sont exactement ceux du tableau.
+
+## Profil automatique selon la carte graphique
+
+Au premier écran titre, le mod (`client/shader/ShaderAuto.java`, règles dans `ShaderTier.java`) lit le nom de la
+carte et choisit un profil, en visant ~60 i/s en 1080p d'après le tableau ci-dessus :
+
+| Profil | Fichier | Cartes |
+|---|---|---|
+| Haut | réglages Kodistan (ceux du pack) | RTX (sauf 2050), GTX 1660 et 1070/1080, RX 5600 et plus, RX 9000, Arc A5xx/A7xx/B5xx, Apple Pro/Max/Ultra |
+| Moyen | profil MEDIUM de Solas | GTX 1650 / 1060 / 970, RTX 2050, RX 470-590 / 5500 / 6400-6500, Radeon 780M et plus, Arc A380, Apple M de base, carte inconnue |
+| Bas | profil LOW de Solas | GTX 1050 / 960, MX, GT, RX 550, Radeon 680M et intégrées, Intel Iris Xe, Arc intégrée |
+| Aucun | shader coupé une fois | Intel HD / UHD Graphics, rendu logiciel (llvmpipe, pilote de base Microsoft) |
+
+Un message sur l'écran titre dit le profil choisi et où le changer. Garde-fous :
+- le fichier de réglages n'est remplacé que s'il est encore celui du pack ou celui que le mod a écrit la fois
+  d'avant ; dès qu'un joueur change une option dans le menu de Solas, on n'y touche plus ;
+- le shader n'est coupé qu'une fois : un joueur qui le rallume le garde ;
+- le choix est noté dans `config/interregne-shader.properties` (le supprimer refait le choix) ;
+- rien ne se passe si le shader actif n'est pas Solas, ni dans le client de test, sauf carte simulée :
+  `INTERREGNE_SHADER_GPU="Intel(R) Iris(R) Xe Graphics" ./gradlew runClient`.
+
+Vérifié en jeu le 2026-12-10 avec des cartes simulées : Iris Xe → Bas et message ; relancement → rien ne change, pas
+de message ; option changée par le joueur → laissée telle quelle ; Intel UHD 620 → shader coupé. Les cartes
+réelles ne sont reconnues que par leur nom : une carte mal classée se corrige dans `ShaderTier` et son test.
 
 ## Pas encore couvert
 
 - **Distant Horizons** n'est pas dans le client de test : son coût sous Solas n'est pas mesuré. Le pack ne livre
   aucune config DH, donc les joueurs ont sa distance par défaut.
 - Aucune mesure sur une vraie petite machine : l'estimation ci-dessus est extrapolée d'une seule carte.
-- Pas de choix automatique du profil selon la carte graphique : tout le monde démarre en Kodistan.
+- Le classement des cartes n'a été essayé qu'avec des noms simulés, jamais sur une vraie petite machine.
 
 ## Refaire les mesures : `ShaderBench`
 

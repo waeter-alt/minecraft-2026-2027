@@ -54,6 +54,9 @@ java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 // nor take the mouse while Duncan uses the PC. The machine lock (heavy.sh) sets INTERREGNE_ARRIERE_PLAN=1 for every run
 // that Duncan did not ask to see.
 def arrierePlan = providers.environmentVariable('INTERREGNE_ARRIERE_PLAN').map { it in ['1', 'true'] }.getOrElse(false)
+// Simulated graphics card for the automatic shader profile (client/shader/ShaderAuto.java), which stays off in the
+// dev client otherwise: INTERREGNE_SHADER_GPU="Intel(R) UHD Graphics 620" ./gradlew runClient
+def shaderGpu = providers.environmentVariable('INTERREGNE_SHADER_GPU').getOrElse('')
 
 neoForge {
     // Specify the version of NeoForge to use.
@@ -76,6 +79,7 @@ neoForge {
             // Isolated test client: its own saves, configs and options, separate from any real install
             gameDirectory = project.file('run/client')
             systemProperty 'interregne.arrierePlan', arrierePlan.toString()
+            systemProperty 'interregne.shaderGpu', shaderGpu
             // Comma-separated list of namespaces to load gametests from. Empty = all namespaces.
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
             // Duncan's preferred test window size

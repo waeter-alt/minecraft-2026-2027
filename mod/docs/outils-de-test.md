@@ -117,7 +117,7 @@ Le client ouvre le monde, affiche chaque écran demandé avec des données facti
 
 ## 3 bis. ShaderBench : coût et rendu des réglages du shader
 
-Mesure le temps GPU de chaque jeu de réglages de Solas sur quelques vues de la cité, avec une capture par vue. Mode d'emploi et derniers résultats : `mod/docs/shader-solas.md`.
+Mesure le temps GPU de chaque jeu de réglages de Solas sur quelques vues de la cité, avec une capture par vue. Mode d'emploi et derniers résultats : `mod/docs/shader-solas.md`. Pour essayer le profil automatique avec une autre carte graphique : `INTERREGNE_SHADER_GPU="<nom de la carte>" ./gradlew runClient`.
 
 ## 4. Scénarios : une colonie qui tourne en accéléré
 
