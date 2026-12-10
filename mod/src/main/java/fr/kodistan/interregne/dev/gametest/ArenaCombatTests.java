@@ -131,6 +131,21 @@ public final class ArenaCombatTests
         return victim.getHealth() < before;
     }
 
+    /** ServerPlayer.spawnInvulnerableTime, private, counted down only when the player ticks. */
+    private static void endSpawnInvulnerability(final ServerPlayer player)
+    {
+        try
+        {
+            final java.lang.reflect.Field field = ServerPlayer.class.getDeclaredField("spawnInvulnerableTime");
+            field.setAccessible(true);
+            field.setInt(player, 0);
+        }
+        catch (final ReflectiveOperationException e)
+        {
+            throw new IllegalStateException("ServerPlayer.spawnInvulnerableTime introuvable", e);
+        }
+    }
+
     private static boolean shoots(final ServerPlayer victim, final ServerPlayer archer)
     {
         victim.invulnerableTime = 0;
@@ -287,7 +302,8 @@ public final class ArenaCombatTests
         final ServerPlayer mate = fighter(helper, 9_411);
         final ServerPlayer enemy = fighter(helper, 9_412);
         final ServerPlayer loner = fighter(helper, null);
-        final BlockPos at = arena.spawns().getFirst().pos().offset(-6, 0, 0);
+        // In the open air above the east balcony (Y98 since the rebuild), clear of its walls and roof
+        final BlockPos at = arena.spawns().getFirst().pos().offset(-6, 8, 0);
         // Spell Engine only reaches targets in line of sight: no piece of the arena between the caster and them
         BlockPos.betweenClosed(at.offset(-3, 0, -3), at.offset(3, 2, 3)).forEach(pos -> level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS));
         standAt(caster, level, at);
@@ -296,11 +312,24 @@ public final class ArenaCombatTests
         standAt(loner, level, at.offset(-2, 0, 0));
 
         helper.runAfterDelay(JOINED, () -> {
+            // Up there, out of the chunk they joined in, mock players may not tick: their spawn invulnerability would stay
+            for (final ServerPlayer player : List.of(caster, mate, enemy, loner))
+            {
+                endSpawnInvulnerability(player);
+            }
             final float mateBefore = mate.getHealth();
             final float enemyBefore = enemy.getHealth();
             final float lonerBefore = loner.getHealth();
             areaImpact(helper, caster, "fire", "{\"type\": \"DAMAGE\", \"damage\": {\"spell_power_coefficient\": 1.0}}");
-            helper.assertTrue(enemy.getHealth() < enemyBefore, "le sort de zone ne blesse pas l'autre colonie");
+            if (enemy.getHealth() >= enemyBefore)
+            {
+                // What Spell Engine looks at before an area hit: where, line of sight, teams; then a plain blow as control
+                final String seen = "lanceur " + caster.blockPosition().toShortString() + " équipe " + (caster.getTeam() == null ? "-" : caster.getTeam().getName())
+                  + ", ennemi " + enemy.blockPosition().toShortString() + " équipe " + (enemy.getTeam() == null ? "-" : enemy.getTeam().getName())
+                  + ", voit " + caster.hasLineOfSight(enemy) + ", allié " + caster.isAlliedTo(enemy) + ", protégé " + ArenaDeath.isProtected(enemy)
+                  + ", sans colonie touché " + (loner.getHealth() < lonerBefore) + ", coup direct " + hurts(enemy, caster);
+                throw new GameTestAssertException("le sort de zone ne blesse pas l'autre colonie : " + seen);
+            }
             helper.assertTrue(loner.getHealth() < lonerBefore, "le sort de zone ne blesse pas le joueur sans colonie");
             helper.assertTrue(mate.getHealth() == mateBefore, "le sort de zone blesse la colonie du lanceur");
 

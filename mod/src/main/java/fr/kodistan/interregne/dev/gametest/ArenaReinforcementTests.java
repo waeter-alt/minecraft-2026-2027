@@ -94,7 +94,8 @@ public final class ArenaReinforcementTests
             for (int dz = -8; dz <= 8; dz++)
             {
                 level.setBlock(under.offset(dx, 0, dz), Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
-                for (int dy = 1; dy <= 4; dy++)
+                // Up to above the roof of the spawn balcony (Y98 since the rebuild): soldiers dropped there would stay on it
+                for (int dy = 1; dy <= 10; dy++)
                 {
                     level.setBlock(under.offset(dx, dy, dz), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
                 }

@@ -110,6 +110,11 @@ public final class ArenaObjectiveTests
         ArenaCamps.setResolver(player -> null);
         final ArenaDefinition arena = ArenaSessionTests.openPlain(helper);
         final ServerLevel level = ArenaImporter.level(server, arena);
+        // A player an earlier batch left in the arena (a failed test) would be an opponent here: « no gain » is part of the checks
+        for (final ServerPlayer left : List.copyOf(ArenaSessions.playersIn(server, ARENA)))
+        {
+            ArenaSessions.exit(left, true);
+        }
         ArenaObjectives.manualForTest(true);
         ArenaLayouts.override(ARENA, layout(objective));
         ArenaObjectives.resetForTest(level);
