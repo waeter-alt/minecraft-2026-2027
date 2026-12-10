@@ -27,7 +27,7 @@ Conception et tableau « Livré » : [`arenes-gameplay.md`](arenes-gameplay.md).
 - **Les 6 défauts connus des lots 1 à 4** sont corrigés (`8fb3af62`), sauf le doublon de kill de piège (voir 0.4).
 - **Textes** : les clés de secours sont rangées dans `fr_fr.json` et `en_us.json` (`fe69f65b`).
 
-Commits, du plus ancien au plus récent : `8beef944`, `fdf29427` (conception, puis révision après deux critiques) ; merge d'`origin/main` ; `18fc0c6d`, `58177e78` (fondations) ; `f4e93589`, `da851f02` (pièges à console) ; `c28105e3`, `173b8214` (objectifs) ; `8fb3af62` (défauts des lots 1 à 4) ; `dcb12729`, `408bd255` (zones sûres et tremplins) ; `f891b5d2`, `894b69e4` (prime, séries, éclats, Frénésie, marqueur) ; `31342138`, `d5e43c07`, `4ac12fb4`, `b23c8662`, `3188c5fd` (Croissant) ; `a02b7bbc`, `40b3d9c3`, `f6777750`, `d56d1c5e` (Piège) ; `3ebcb821`, `4b7268bb` (Ténèbres) ; `621fa79a` (Abysses) ; `5fba4c93`, `4f855f50` (Feu) ; `92d94ffc`, `dabc0fc5`, `e4864ecb` (Jungle) ; `0786a61f`, `e79dfe38` (Portes) ; `b517266e`, `b9261924` (modèles Blockbench) ; `fe69f65b` et ce commit (vérification finale, passation).
+Commits, du plus ancien au plus récent : `8beef944`, `fdf29427` (conception, puis révision après deux critiques) ; merge d'`origin/main` ; `18fc0c6d`, `58177e78` (fondations) ; `f4e93589`, `da851f02` (pièges à console) ; `c28105e3`, `173b8214` (objectifs) ; `8fb3af62` (défauts des lots 1 à 4) ; `dcb12729`, `408bd255` (zones sûres et tremplins) ; `f891b5d2`, `894b69e4` (prime, séries, éclats, Frénésie, marqueur) ; `31342138`, `d5e43c07`, `4ac12fb4`, `b23c8662`, `3188c5fd` (Croissant) ; `a02b7bbc`, `40b3d9c3`, `f6777750`, `d56d1c5e` (Piège) ; `3ebcb821`, `4b7268bb` (Ténèbres) ; `621fa79a` (Abysses) ; `5fba4c93`, `4f855f50` (Feu) ; `92d94ffc`, `dabc0fc5`, `e4864ecb` (Jungle) ; `0786a61f`, `e79dfe38` (Portes) ; `b517266e`, `b9261924` (modèles Blockbench) ; `fe69f65b`, `27260ff4` et ce commit (vérification finale, passation).
 
 ### 0.2 Décisions prises pendant le chantier (à valider par Duncan)
 
@@ -39,15 +39,45 @@ Commits, du plus ancien au plus récent : `8beef944`, `fdf29427` (conception, pu
 
 ### 0.3 État des tests (vérification finale du 2026-12-10)
 
-<!-- T15-RESULTATS -->
+Lancée le 2026-12-10 entre 00 h 30 et 01 h 15 (UTC), depuis `mod/` du worktree, par le verrou machine, au commit `27260ff4`, arbre propre (le correctif non commité de 0.4 était mis de côté pendant les contrôles). Journaux et captures : `.claude/oneshot/arenes-gameplay/verif-t15/` et `verif-t15-objets/`.
+
+| Contrôle | Résultat |
+|---|---|
+| Compilation | réussie |
+| `./gradlew build` | **en échec, à cause des 2 JUnit ci-dessous** (la compilation passe) |
+| JUnit | 630 tests, **2 échecs** : `ArenaDataTest.onlyLesPortesOpensForNow` (attend que seules les Portes soient actives : test périmé, les 7 le sont) et `ArenaDataTest.theSevenShippedArenasRead` (attend `"sol": 86` partout sauf la Jungle : le Croissant reconstruit n'a plus de champ `sol` ; test périmé ou oubli du générateur, à trancher) |
+| `./tools/gametest_repete.sh 3` | **rouge** : 276 GameTests, 23 échecs à chacun des 3 passages (`run/gametest-repete/bilan.txt`, commit `27260ff4`, 0 fichier suivi modifié) |
+| `./gradlew checkEnv` | **0 `PROBLÈME`**, 3 lignes `AVERTISSEMENT` : configs du client de test réécrites au lancement (mods RPG, FancyMenu, MineColonies, `interregne-server.toml` touché par les scripts de capture qui remettent ensuite leurs réglages) ; aucun réglage d'arène à capturer |
+| UiShot `arene-objets` seul (modèles Blockbench) | 75 captures aux 3 tailles, 1 ligne `!` qui n'est pas à nous (message du chat de `/spreadplayers` sous le nom de la batte) ; bannière plantée avec son modèle et voyants rouge/vert de la console regardés : c'est la preuve qui manquait à `b9261924` |
+| UiShot de toutes les cibles HUD d'arène | **non valable** : la première passe (192 captures) a tourné avec le joueur mort derrière l'écran « Vous êtes mort(e) » et avec l'état d'objectif d'une cible resté affiché sur les suivantes (195 lignes `!`, presque toutes des étiquettes de distance empilées dans les scènes `arene-objets-sol-*`, propres quand la cible tourne seule) ; la seconde passe a été coupée parce que Duncan reprenait l'écran, puis refusée par le verrou (client interdit). Une vraie anomalie vue quand même : à `854x480@2`, les sous-titres du jeu de base recouvrent le bas du fil des kills (`arene-sous-titres`) |
+
+**Les 23 GameTests en échec, classés** :
+- **20 tests des lots 1 à 4** qui ouvrent les vraies Portes et font entrer les joueurs par leurs points d'apparition (`ArenaSessionTests.open`/`enter`) : depuis la reconstruction des Portes (`0786a61f`), ces points sont **dans les zones sûres** (`apparitions` en Y98, dans les balcons), donc aucun coup ne porte, le guichet suit la règle de la zone, et aucun kill ne paie. Exemples : `theVoidFiveSecondsAfterAHitIsCredited` (« le coup ne porte pas »), `aKillPaysTheKillerTheConfiguredInfluence` (« 0 Influence au lieu de 10 »), `theCounterSwapsTheKitAndKeepsTheAmmunition`, `threeSoldiersSpareTheOwnersColonyAndStrikeAnEnemy`, `theShieldGoesOnceEmpty`, les tests d'inactivité, de batte, de largage, `aHillIsCapturedContestedPaidAndMoves`. C'est la règle des zones sûres qui fait son travail ; ce sont les tests qui doivent poser leurs joueurs hors des zones (ou remplacer la disposition des Portes par `ArenaLayouts.override`). Les GameTests de chaque arène, eux, passent.
+- **2 tests périmés par la reconstruction** : `lesPortesIsPlacedAndChecked` (cherche un bloc de commande en -34 82 0 : il n'y en a plus) et `lesTenebresLoseTheirGlowing` (attend 79 blocs de Surbrillance : les capteurs sont en Java).
+- **1 test instable connu, sans lien** : `ColonyGoneTests.theContractsOfADeletedColonyAreRefunded` (« getPermissions »).
+
+Aucun de ces fichiers n'appartenait à la tâche de vérification : rien n'a été corrigé, tout est noté en 0.4.
 
 ### 0.4 Ce qui reste ou n'est pas prouvé
 
-<!-- T15-RESTE -->
+1. **Remettre les tests au vert** (bloquant avant une PR) : poser les joueurs des 20 GameTests des lots 1 à 4 hors des zones sûres des Portes ; mettre à jour `lesPortesIsPlacedAndChecked`, `lesTenebresLoseTheirGlowing` et les 2 JUnit d'`ArenaDataTest` ; décider si le Croissant garde `"sol": 86` (le champ sert au sol posé sous la structure et à la caméra de mort). Puis relancer `./tools/gametest_repete.sh 3`.
+2. **Correctif du doublon de kill de piège** (un kill de piège s'affiche et s'annonce deux fois) : écrit dans `Announcer`, `ArenaHudLayer` et `HudShots`, **jamais compilé ni commité** ; il est toujours dans le worktree, non commité.
+3. **UiShot de toutes les cibles HUD** à refaire quand l'écran est libre (le joueur doit être vivant ; ne pas mêler les cibles `arene-objets` aux autres). Cible `arene-hud-complet` (tout le HUD à la fois) prévue par la conception et **jamais écrite**. Sous-titres qui recouvrent le fil des kills à `854x480@2`.
+4. **Captures RouteShot manquantes** : Feu, Portes et Ténèbres n'ont aucune capture conservée (les scripts existent : `.claude/oneshot/arenes-gameplay/t7-captures.sh`, `t6-preuves.sh`, `captures-t10/t10fix.sh`). Toutes les captures du chantier sont **sans shader**.
+5. **Défauts relevés à la relecture et non repris** : Portes, un réglage de la Porte dorée sans effet ; Jungle, relique qui peut tomber au-dessus du vide et lucioles absentes ; Feu, sons de cheminée répétés ; Abysses, second emplacement du Cœur sans pulsation à partir de 12 joueurs ; Piège, protection d'apparition gardée en tirant un levier et fléchettes sans vrai projectile ; modèles, brasero éteint qui brille et levier hors de la zone de clic.
+6. **Mesure réelle de l'arc d'un tremplin** en jeu, jamais faite.
+7. **Test en jeu par un humain** : rien n'a été joué (0.7).
 
 ### 0.5 Questions pour Duncan
 
-<!-- T15-QUESTIONS -->
+1. **Cadence de l'Influence des objectifs** : 5 par capture, par tenue de relique de 30 s et par Porte dorée, seulement face à un adversaire actif ; prime et séries sans Influence en plus. D'accord ?
+2. **Rythme du jour** (changement d'arène avec des joueurs dedans) : toujours réservé.
+3. **Zones sûres** : kit libre tant qu'on est dans sa zone, protection qui part à la sortie, personne ne rentre (même un allié). D'accord ?
+4. **Équipement du mod `donjon`** (grappin partout, paravoile en Jungle, cape et trident aux Abysses) et **sorts de feu sous l'eau** inopérants aux Abysses : on garde ainsi ?
+5. **Croissant sans labyrinthe** (pistes de glisse) et **Ténèbres éclaircies** : à valider à l'œil.
+6. **Porte dorée sans objet rare**, et **pièges seulement aux Portes** hors du Piège : d'accord ?
+7. **Shader** : ajouter Solas à l'environnement dans un chantier à part ?
+8. **Prix des kits** (30 et 60 Influence) : toujours à valider.
 
 ### 0.6 Commandes de développement ajoutées
 

@@ -30,7 +30,8 @@ Tout ce document est codé sur `feature/arenes-gameplay` (commits `18fc0c6d` à 
 | Builds (§7) | 7 générateurs `atelier/scripts/arene_pvp_<id>.py`, `.nbt` dans `structure/arene/`, 7 fichiers `arene/<id>.json` complets et `"active": true` ; **0 bloc de commande** dans les 7 `.nbt` | captures sans shader : Iris est actif mais aucun pack n'est posé dans le client du worktree (Solas et Complementary absents, §16 question 10) |
 | Modèles Blockbench (§11) | 15 `.bbmodel` dans `art/arene/`, exports dans `assets/interregne/` ; guichetier et coffre de largage en GeckoLib ; bannière branchée et voyants de console teintés (`b9261924`) | brasero éteint qui brille encore et levier hors de la zone de clic (relecture de T13, non repris) |
 | Défauts des lots 1 à 4 (§8) | les 6 corrigés (`8fb3af62`) | un kill de piège s'affiche et s'annonce deux fois : correctif écrit dans `Announcer`, `ArenaHudLayer` et `HudShots`, **non commité** |
-| Interfaces (§12) | cibles UiShot de chaque élément, aux 3 tailles | la cible combinée `arene-hud-complet` (tout le HUD à la fois) **n'existe pas** : chaque élément est capturé seul |
+| Interfaces (§12) | cibles UiShot de chaque élément, aux 3 tailles (passées sans défaut dans les tâches) | la cible combinée `arene-hud-complet` (tout le HUD à la fois) **n'existe pas** ; la passe UiShot complète de la vérification finale n'est pas valable (passation 0.3) ; à `854x480@2`, les sous-titres recouvrent le bas du fil des kills |
+| Tests (critère 10) | compilation, `checkEnv` sans `PROBLÈME`, GameTests propres à chaque arène verts | **pas vert** : 2 JUnit et 23 GameTests en échec à chaque passage, surtout des tests des lots 1 à 4 dont les joueurs apparaissent désormais dans une zone sûre des Portes (passation 0.3 et 0.4) |
 | Textes | les clés de secours (`translatableWithFallback`) sont rangées dans `fr_fr.json` et `en_us.json` | aucun |
 
 ---
