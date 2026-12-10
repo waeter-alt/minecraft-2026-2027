@@ -1,0 +1,146 @@
+{
+ "meta": {
+  "format_version": "4.10",
+  "model_format": "java_block",
+  "box_uv": false
+ },
+ "name": "racines_pendantes",
+ "parent": "",
+ "ambientocclusion": true,
+ "front_gui_light": false,
+ "visible_box": [
+  1,
+  1,
+  0
+ ],
+ "resolution": {
+  "width": 16,
+  "height": 16
+ },
+ "elements": [
+  {
+   "name": "croix_a",
+   "box_uv": false,
+   "rescale": true,
+   "locked": false,
+   "from": [
+    0.8,
+    0,
+    8
+   ],
+   "to": [
+    15.2,
+    16,
+    8
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    8,
+    8,
+    8
+   ],
+   "rotation": [
+    0,
+    45,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": 0
+    },
+    "south": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": 0
+    }
+   },
+   "type": "cube",
+   "uuid": "a744fbe6-5725-5928-9bb8-34861da8e2b9"
+  },
+  {
+   "name": "croix_b",
+   "box_uv": false,
+   "rescale": true,
+   "locked": false,
+   "from": [
+    0.8,
+    0,
+    8
+   ],
+   "to": [
+    15.2,
+    16,
+    8
+   ],
+   "autouv": 0,
+   "color": 1,
+   "origin": [
+    8,
+    8,
+    8
+   ],
+   "rotation": [
+    0,
+    -45,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": 0
+    },
+    "south": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": 0
+    }
+   },
+   "type": "cube",
+   "uuid": "7530e55b-1cdd-5fbe-a6dd-db6cbc1b4f26"
+  }
+ ],
+ "outliner": [
+  "a744fbe6-5725-5928-9bb8-34861da8e2b9",
+  "7530e55b-1cdd-5fbe-a6dd-db6cbc1b4f26"
+ ],
+ "textures": [
+  {
+   "path": "",
+   "name": "racines.png",
+   "folder": "block/souffles",
+   "namespace": "donjon",
+   "id": "0",
+   "width": 16,
+   "height": 16,
+   "uv_width": 16,
+   "uv_height": 16,
+   "particle": true,
+   "render_mode": "default",
+   "visible": true,
+   "internal": true,
+   "saved": true,
+   "uuid": "57bcf4d0-4caa-5e89-9b01-817947449e55",
+   "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAABL0lEQVR4nJVSPU/DMBQ8Z0JRRCvSqUsZWGApYmzoypC5Ez+hP4ifwMTMwArtiOgCCwMsGRBFSdWGbkZn5VWWayvipCh+9nt370uhwXRyqRfvS8xe3lQ+OtNVrYG4B9Tf6MQK9/NXlY3GuoOlOV9fXejPr19EDKYhwbAwSDbmTzIGk4zBtk9kG1S2bR8ZQTKqUzDixe3DsxqepEaJ6CYHoM17U0bjw1Ky81NTxl4GN3dPhoQO3cMYi0LtKRP0YRlSbmQ/SlC5qneBtnKFdOfj7YGAQeV6CxfDvjaflyBruiypMU2OlmcqS2YfxQ+8yAMTkHsKCKE3g6pRcXHcPzL/2fxRMYMgwcDptj0dOXM6QYLS0zQXwfrRsoWE1M+19zoEH1rEvHvQBq76v7MQVdfnD600lu2SMh1aAAAAAElFTkSuQmCC"
+  }
+ ]
+}

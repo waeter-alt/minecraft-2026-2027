@@ -50,6 +50,18 @@ base {
 // Mojang ships Java 21 to end users in 1.21.1, so mods should target Java 21.
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
+// Background mode of the test clients (client/dev/ArrierePlan.java): automated captures must never come to the front
+// nor take the mouse while Duncan uses the PC. The machine lock (heavy.sh) sets INTERREGNE_ARRIERE_PLAN=1 for every run
+// that Duncan did not ask to see. Without the variable, a run started from Claude Code (CLAUDECODE=1, inherited by every
+// agent's shell) is hidden too: an agent that calls runClient outside the lock must not take the screen either.
+// A visible client from Claude Code needs INTERREGNE_ARRIERE_PLAN=0.
+def arrierePlan = providers.environmentVariable('INTERREGNE_ARRIERE_PLAN').map { it in ['1', 'true'] }
+        .orElse(providers.environmentVariable('CLAUDECODE').map { it == '1' })
+        .getOrElse(false)
+// Simulated graphics card for the automatic shader profile (client/shader/ShaderAuto.java), which stays off in the
+// dev client otherwise: INTERREGNE_SHADER_GPU="Intel(R) UHD Graphics 620" ./gradlew runClient
+def shaderGpu = providers.environmentVariable('INTERREGNE_SHADER_GPU').getOrElse('')
+
 neoForge {
     // Specify the version of NeoForge to use.
     version = project.neo_version
@@ -65,10 +77,13 @@ neoForge {
     // Default run configurations.
     // These can be tweaked, removed, or duplicated as needed.
     runs {
+        // INTERREGNE_ARRIERE_PLAN=1 (set by the machine lock for automated runs): hidden test client, see the fml.toml step below
         client {
             client()
             // Isolated test client: its own saves, configs and options, separate from any real install
             gameDirectory = project.file('run/client')
+            systemProperty 'interregne.arrierePlan', arrierePlan.toString()
+            systemProperty 'interregne.shaderGpu', shaderGpu
             // Comma-separated list of namespaces to load gametests from. Empty = all namespaces.
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
             // Duncan's preferred test window size
@@ -85,6 +100,7 @@ neoForge {
         pilote1 {
             client()
             gameDirectory = project.file('run/client1')
+            systemProperty 'interregne.arrierePlan', arrierePlan.toString()
             systemProperty 'interregne.playdriver', 'true'
             programArguments.addAll '--username', 'Duncan', '--width', '960', '--height', '600'
         }
@@ -92,6 +108,7 @@ neoForge {
         pilote2 {
             client()
             gameDirectory = project.file('run/client2')
+            systemProperty 'interregne.arrierePlan', arrierePlan.toString()
             systemProperty 'interregne.playdriver', 'true'
             programArguments.addAll '--username', 'Luca', '--width', '960', '--height', '600'
         }
@@ -161,6 +178,26 @@ def gameTestWorld = file('run/gametest/world')
 tasks.matching { it.name == 'runGameTestServer' }.configureEach {
     doFirst {
         gameTestWorld.deleteDir()
+    }
+}
+
+// NeoForge's loading window is created by the loader itself, before any mixin, and comes to the front: in background
+// mode it is turned off, so the window is created by Minecraft with WindowArrierePlanMixin's hints (hidden, unfocused).
+// Written before every run (true again for a normal run), so a background run never leaves Duncan without it.
+['runClient': 'run/client', 'runPilote1': 'run/client1', 'runPilote2': 'run/client2'].each { runTask, dir ->
+    def fmlToml = file("${dir}/config/fml.toml")
+    tasks.matching { it.name == runTask }.configureEach {
+        doFirst {
+            def wanted = "earlyWindowControl = ${!arrierePlan}"
+            if (fmlToml.exists()) {
+                def text = fmlToml.getText('UTF-8')
+                def updated = text =~ /(?m)^earlyWindowControl\s*=.*$/ ? text.replaceAll(/(?m)^earlyWindowControl\s*=.*$/, wanted) : wanted + '\n' + text
+                if (updated != text) fmlToml.write(updated, 'UTF-8')
+            } else if (arrierePlan) {
+                fmlToml.parentFile.mkdirs()
+                fmlToml.write(wanted + '\n', 'UTF-8')
+            }
+        }
     }
 }
 

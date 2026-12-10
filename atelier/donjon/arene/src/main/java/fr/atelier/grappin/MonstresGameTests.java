@@ -1,0 +1,83 @@
+// [claude-build] Essais dans le jeu (./gradlew runGameTestServer) des monstres du Donjon Suspendu : la sentinelle de racines et l'archer
+// d'ecorce se battent comme le zombie et le squelette, mais restent eux-memes (jamais bebe, ni brulure au soleil, l'archer garde son arc).
+package fr.atelier.grappin;
+
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.item.Items;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+@GameTestHolder(Grappin.MODID)
+@PrefixGameTestTemplate(false)
+public final class MonstresGameTests {
+    private MonstresGameTests() {
+    }
+
+    /** Comme /summon : le monstre passe par finalizeSpawn (c'est la que le zombie tire au sort bebe, jockey et renforts). */
+    private static <T extends Mob> T invoque(GameTestHelper aide, net.minecraft.world.entity.EntityType<T> type) {
+        T m = aide.spawnWithNoFreeWill(type, 1, 2, 1);
+        ServerLevel niveau = aide.getLevel();
+        m.finalizeSpawn(niveau, niveau.getCurrentDifficultyAt(m.blockPosition()), MobSpawnType.COMMAND, null);
+        return m;
+    }
+
+    @GameTest(template = "vide")
+    public static void sentinellePasBebe(GameTestHelper aide) {
+        for (int i = 0; i < 40; i++) {
+            SentinelleRacines s = invoque(aide, Grappin.SENTINELLE.get());
+            aide.assertTrue(!s.isBaby(), "une sentinelle est nee bebe");
+            aide.assertTrue(s.getVehicle() == null, "une sentinelle monte un poulet");
+            s.setBaby(true);
+            aide.assertTrue(!s.isBaby(), "une sentinelle est devenue bebe");
+            s.discard();
+        }
+        aide.succeed();
+    }
+
+    @GameTest(template = "vide")
+    public static void pasDeBrulure(GameTestHelper aide) {
+        aide.getLevel().setDayTime(6000);
+        SentinelleRacines s = invoque(aide, Grappin.SENTINELLE.get());
+        ArcherEcorce a = invoque(aide, Grappin.ARCHER.get());
+        s.setItemSlot(EquipmentSlot.HEAD, net.minecraft.world.item.ItemStack.EMPTY);
+        a.setItemSlot(EquipmentSlot.HEAD, net.minecraft.world.item.ItemStack.EMPTY);
+        aide.runAfterDelay(80, () -> {
+            aide.assertTrue(s.getRemainingFireTicks() <= 0 && !s.isOnFire(), "la sentinelle brule au soleil");
+            aide.assertTrue(a.getRemainingFireTicks() <= 0 && !a.isOnFire(), "l'archer brule au soleil");
+            aide.assertTrue(s.isAlive() && a.isAlive(), "un monstre est mort au soleil");
+            aide.succeed();
+        });
+    }
+
+    /** Le donjon invoque avec des donnees ({Tags:[...]}) : /summon saute alors finalizeSpawn, et l'archer doit quand meme avoir son arc. */
+    @GameTest(template = "vide")
+    public static void archerArcSansFinalize(GameTestHelper aide) {
+        ArcherEcorce a = aide.spawnWithNoFreeWill(Grappin.ARCHER.get(), 1, 2, 1);
+        aide.assertTrue(a.getMainHandItem().is(Items.BOW), "l'archer invoque avec des donnees n'a pas d'arc");
+        aide.assertTrue(a.chanceArcTombe() == 0.0F, "l'arc de l'archer invoque avec des donnees peut tomber");
+        aide.succeed();
+    }
+
+    /** Morts-vivants comme le zombie et le squelette : pas de noyade, Chatiment, soin et degats instantanes inverses, poison sans effet. */
+    @GameTest(template = "vide")
+    public static void mortsVivants(GameTestHelper aide) {
+        aide.assertTrue(Grappin.SENTINELLE.get().is(net.minecraft.tags.EntityTypeTags.ZOMBIES), "la sentinelle n'est pas un zombie");
+        aide.assertTrue(Grappin.ARCHER.get().is(net.minecraft.tags.EntityTypeTags.SKELETONS), "l'archer n'est pas un squelette");
+        aide.assertTrue(Grappin.SENTINELLE.get().is(net.minecraft.tags.EntityTypeTags.UNDEAD), "la sentinelle n'est pas morte-vivante");
+        aide.assertTrue(Grappin.ARCHER.get().is(net.minecraft.tags.EntityTypeTags.UNDEAD), "l'archer n'est pas mort-vivant");
+        aide.succeed();
+    }
+
+    @GameTest(template = "vide")
+    public static void archerTientArc(GameTestHelper aide) {
+        ArcherEcorce a = invoque(aide, Grappin.ARCHER.get());
+        aide.assertTrue(a.getMainHandItem().is(Items.BOW), "l'archer n'a pas d'arc en main : il ne tirerait pas");
+        aide.assertTrue(a.chanceArcTombe() == 0.0F, "l'arc de l'archer peut tomber");
+        aide.succeed();
+    }
+}

@@ -14,10 +14,11 @@ both better-combat
 both bundle-api
 both cloth-config
 both critical-strike
+both curios
 both elemental-wizards-rpg
 both forgified-fabric-api
 both gachaaddiction
-server gazebos
+both gazebos
 both jewelry
 both kirris-casino
 gametest kirris-casino
@@ -37,7 +38,7 @@ both spell-engine
 both spell-power
 both structure-pool-api
 both wizards
-both local:atelier/exports/donjon-4.10.2.jar
+both local:atelier/exports/donjon-4.28.0.jar
 client fancymenu
 client konkrete
 client melody
@@ -46,3 +47,8 @@ both sophisticated-core
 both sophisticated-backpacks
 client sodium
 client iris
+both simple-planes
+both azurelib-armor
+both architectury-api
+both local:mod/libs/multipiston-1.2.58-1.21.1.jar
+both local:launcher/pack/files/kodistan-packs-1.0.0.jar

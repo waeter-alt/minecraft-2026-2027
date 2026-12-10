@@ -57,6 +57,11 @@ file = "config/fml.toml"
 hash = "514ca389c59f890c74e1a83f82f74a250f106f1a7bab77045a158366badd473a"
 
 [[files]]
+file = "config/iris.properties"
+hash = "0e00f2be4d0a79bf6c1df7776f594bb04ec959eed591d05fc6bc36c56ede469a"
+preserve = true
+
+[[files]]
 file = "interregne/musiques/assets/interregne/sounds.json"
 hash = "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"
 
@@ -80,6 +85,11 @@ hash = "5b0183c213cc03202ebe40a5c0e846869ab43e3216d8e1dc4fea1f165aa444a8"
 metafile = true
 
 [[files]]
+file = "mods/architectury-api.pw.toml"
+hash = "c0acad0efdf7b32e862d5be1695b8889565947b23cb13808f099fa814349fa40"
+metafile = true
+
+[[files]]
 file = "mods/armor-model-api.pw.toml"
 hash = "f97976e0451e4d41dfe51f8cb60a5293c36d36073b9afe5327cd2015f8236e6b"
 metafile = true
@@ -92,6 +102,11 @@ metafile = true
 [[files]]
 file = "mods/arsenal-rpg-series.pw.toml"
 hash = "475ab7a03580aa951ccad440bf2ff8091bb62be9581f4ac3342d6cdedc1935b4"
+metafile = true
+
+[[files]]
+file = "mods/azurelib-armor.pw.toml"
+hash = "2dc1891023b199e311725140e88f590bc09ffe87cfa4f9aec651bbd720959346"
 metafile = true
 
 [[files]]
@@ -140,6 +155,11 @@ hash = "c578deebb40394f5ad040c80833216e9392094998ab1a543916cfd6c18697c58"
 metafile = true
 
 [[files]]
+file = "mods/curios.pw.toml"
+hash = "5b5063624d376f7deb8bbb5ecb8dcf3aa01a2edae137f76a208d1654ee130342"
+metafile = true
+
+[[files]]
 file = "mods/distanthorizons.pw.toml"
 hash = "0bb9c96ee3d8e7262b9422bf65948f9ad56b864ea0ea90d10c4fbbacd7c7ac33"
 metafile = true
@@ -151,7 +171,7 @@ metafile = true
 
 [[files]]
 file = "mods/donjon.pw.toml"
-hash = "780924c36a547815c35f9d538741513f4bdf4bae06d45fdd43cabdd21f6873a3"
+hash = "21735aa15053bbbf3c7840274b7f0bcdabccc1d46a66a68fb766faa895be5d88"
 metafile = true
 
 [[files]]
@@ -181,7 +201,7 @@ metafile = true
 
 [[files]]
 file = "mods/gazebos.pw.toml"
-hash = "897c27154e06bf4b589e0598ab4aa1d30b2c36a2ddafdb9921a4cab0f5f897eb"
+hash = "e1eead53949ea4a9ceedf3843a6f23443544d13f3adb3cbd33e484090898f2bd"
 metafile = true
 
 [[files]]
@@ -215,6 +235,11 @@ hash = "bb2b1066998d6556c712c81182b78281373feb93fbaf614f83026965d4da4a91"
 metafile = true
 
 [[files]]
+file = "mods/kodistan-packs.pw.toml"
+hash = "5b5584ab3b134ec9846ebf296f5941a9e7a2655ffdeadc82634db7f563c0464c"
+metafile = true
+
+[[files]]
 file = "mods/konkrete.pw.toml"
 hash = "6bd86b5e57c9595f3d02c939598da789f6ee95c9636d3e5381fd56f82d63b769"
 metafile = true
@@ -237,6 +262,11 @@ metafile = true
 [[files]]
 file = "mods/more-rpg-library.pw.toml"
 hash = "a51691ea08cd32b9455b960d379e8abab917b04b2ef54a54954167c91da19b70"
+metafile = true
+
+[[files]]
+file = "mods/multi-piston.pw.toml"
+hash = "70ff80566117b3c6c61064b543e88468181677c895b9fef67da7a8582f2e4d2b"
 metafile = true
 
 [[files]]
@@ -300,6 +330,11 @@ hash = "be8b1df21fb43b8f209720f691c4f003028d9208396c53df96221f1df77083ff"
 metafile = true
 
 [[files]]
+file = "mods/simple-planes.pw.toml"
+hash = "b3033b5080f3c0c733165697a342b6168d44f5335482dd391b61331b133651ad"
+metafile = true
+
+[[files]]
 file = "mods/simple-voice-chat.pw.toml"
 hash = "f713afb04cc9268a13533d55407eefbc1c5cf4268c23fdf0dcd1ae16139b5533"
 metafile = true
@@ -356,7 +391,7 @@ metafile = true
 
 [[files]]
 file = "mods/tree-harvester.pw.toml"
-hash = "e67130286ed05bb2904287d5eab7647525327cccedee27741bcf7ad67965c0c6"
+hash = "99be0fe38335ac07b86bec2966faedb1bf4098eb4dc70b96db964fc8e6e5350a"
 metafile = true
 
 [[files]]
@@ -380,6 +415,10 @@ hash = "6fde9af59bc025e0a27136f087a3f3a0983db8603c112ffb6abc099d9f7d0e40"
 metafile = true
 
 [[files]]
-file = "shaderpacks/complementary-unbound.pw.toml"
-hash = "aaa57f01b9fa98d48bf0770d6c659bb40e02295636fa88fd593ae3630e79fa00"
+file = "shaderpacks/Solas Shader V3.9.zip.txt"
+hash = "e2e8b761441e340800c189ae7007cf5fbb03ea880394d6de319ce2ee5f1b47d2"
+
+[[files]]
+file = "shaderpacks/solas-shader.pw.toml"
+hash = "022b3095357dcb19a4a22858e501f21a6231da82cf6828427d24fe42b628593a"
 metafile = true

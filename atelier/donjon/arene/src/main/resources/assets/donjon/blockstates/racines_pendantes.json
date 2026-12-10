@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "donjon:block/souffles/racines_pendantes"
+      },
+      {
+        "model": "donjon:block/souffles/racines_pendantes",
+        "y": 90
+      }
+    ]
+  }
+}

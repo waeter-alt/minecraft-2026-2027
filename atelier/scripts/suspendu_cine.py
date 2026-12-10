@@ -11,9 +11,21 @@ LEVER = 20                               # tick ou la dalle d'une porte commence
 SEUIL_SKIP = 1.5                         # un joueur a plus de 1,5 bloc de la camera ne la regarde plus (Maj) : on le ramene
 TICKS_CHAMBRE = 6                        # on ne cherche pas ceux qui ont quitte la camera avant ce tick (le temps que le serveur les y amene)
 
-CAMERA = "@e[type=minecraft:armor_stand,tag=cine_cam]"
-CAMERA_UNE = "@e[type=minecraft:armor_stand,tag=cine_cam,limit=1]"
-CAMERA_PROCHE = f"@e[type=minecraft:armor_stand,tag=cine_cam,distance=..{SEUIL_SKIP}]"
+# Une camera : (type d'entite, NBT propre a ce type). Le porte-armure invisible est la camera d'origine ; mais un spectateur voit les entites
+# invisibles (en fantome), et un mod de vue a l'epaule (Shoulder Surfing) detache la vue de l'entite regardee, qui se dessine alors : on
+# voit le porte-armure. L'affichage sans objet (item_display) ne dessine rien ; `teleport_duration` le fait glisser d'une image a l'autre
+# comme le porte-armure (sans cela la camera avance par saccades d'un tick).
+PORTE_ARMURE = ("minecraft:armor_stand", "Invisible:1b,Marker:1b,NoGravity:1b,Silent:1b,Invulnerable:1b")
+AFFICHAGE = ("minecraft:item_display", "Silent:1b,Invulnerable:1b,teleport_duration:3")
+
+
+def selecteurs(camera):
+    """(toutes les cameras, une seule, celles a moins de SEUIL_SKIP du joueur) : les selecteurs de commande d'une camera."""
+    base = f"@e[type={camera[0]},tag=cine_cam"
+    return f"{base}]", f"{base},limit=1]", f"{base},distance=..{SEUIL_SKIP}]"
+
+
+CAMERA, CAMERA_UNE, CAMERA_PROCHE = selecteurs(PORTE_ARMURE)
 
 
 # ---------------------------------------------------------------- calcul du chemin
@@ -97,12 +109,18 @@ def _f(x):
     return f"{x:.3f}"
 
 
-def _cadres(nom, cles, evenements, orig, duree=DUREE):
+def invocation(camera, x, y, z, yaw, pitch):
+    """La commande qui pose la camera a sa premiere image."""
+    return f"summon {camera[0]} {_f(x)} {_f(y)} {_f(z)} {{{camera[1]},Tags:[\"cine_cam\"],Rotation:[{_f(yaw)}f,{_f(pitch)}f]}}"
+
+
+def _cadres(nom, cles, evenements, orig, duree=DUREE, camera=PORTE_ARMURE):
     """Fonction `suspendu_cine_<nom>` : a chaque tick, place la camera ; evenements {tick: [commandes]}."""
     cam, vise = cles
+    toutes = selecteurs(camera)[0]
     lignes = [f"# [claude-build] Cinematique « {nom} » : une image par tick (la camera), et ses evenements (sons, effets)."]
     for t, (x, y, z, yaw, pitch) in enumerate(images(cam, vise, duree), start=1):
-        lignes.append(f"execute if score #t cine matches {t} run tp {CAMERA} {_f(x + orig[0])} {_f(y + orig[1])} {_f(z + orig[2])} {_f(yaw)} {_f(pitch)}")
+        lignes.append(f"execute if score #t cine matches {t} run tp {toutes} {_f(x + orig[0])} {_f(y + orig[1])} {_f(z + orig[2])} {_f(yaw)} {_f(pitch)}")
     for t in sorted(evenements):
         for c in evenements[t]:
             lignes.append(f"execute if score #t cine matches {t} run {c}")
@@ -158,7 +176,7 @@ def fonctions(infos, salle1, orig, centre, couleurs, extras=None, coffres=None, 
         f[f"suspendu_cine_debut_{nom}"] = "\n".join([
             f"# [claude-build] Lance la cinematique « {nom} » : la camera, puis les joueurs de la salle (en spectateur, tournes vers la camera).",
             f"scoreboard players set #id cine {ids[nom]}", "scoreboard players set #t cine 1", "scoreboard players set #nb cine 0",
-            f"summon minecraft:armor_stand {_f(x + orig[0])} {_f(y + orig[1])} {_f(z + orig[2])} {{Invisible:1b,Marker:1b,NoGravity:1b,Silent:1b,Invulnerable:1b,Tags:[\"cine_cam\"],Rotation:[{_f(yaw)}f,{_f(pitch)}f]}}",
+            invocation(PORTE_ARMURE, x + orig[0], y + orig[1], z + orig[2], yaw, pitch),
             f"execute positioned {centres[nom]} as @a[distance=..{rayons[nom]},gamemode=!spectator] at @s run function atelier:suspendu_cine_joueur"]) + "\n"
     f["suspendu_cine_joueur"] = "\n".join([
         "# [claude-build] Un joueur entre dans la cinematique : sa place et son mode de jeu sont gardes, puis il regarde par la camera. Execute en tant que ce joueur.",

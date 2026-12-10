@@ -8,7 +8,11 @@
 #   --variantes <tex>:<suffixe>=<texture>,...   un modele <nom>_<suffixe>.json par variante, <texture> mise a la place de <tex> ;
 #   --objet                                     <nom>_objet.json : tout le modele, reduit pour tenir dans une case (objet en main,
 #                                               inventaire) quand il deborde du bloc ; avec --dessous, vu par en dessous dans
-#                                               l'inventaire (bloc de plafond).
+#                                               l'inventaire (bloc de plafond) ;
+#   --cube                                      un bloc plein : modele « cube_all » du jeu (faces cachees non dessinees), avec la
+#                                               texture du .bbmodel ; --dalle : dalle basse, dalle haute et double, avec cette texture ;
+#   --plante                                    sans ombrage (feuillage, plans croises) ;
+#   --translucide                               rendu translucide (nuage, verre) au lieu de cutout.
 # Lumineux (block_light/sky_light 15, sans ombrage) : les cubes nommes lueur_* et ceux dont une face porte une texture *_allume ou lum_*.
 # Texture avec transparence : rendu cutout. Particules : la texture la plus employee. Textures : donjon:block/<dossier>/<nom>.
 # Les commandes sont dans atelier/scripts/station_decor_modeles.sh (la Station) et souffles_modeles.sh (la Tour des Souffles).
@@ -49,6 +53,8 @@ def element(e, noms):
     if axes:
         i = axes[0]
         sortie["rotation"] = {"angle": r[i], "axis": "xyz"[i], "origin": e.get("origin", [8, 8, 8])}
+        if e.get("rescale"):
+            sortie["rotation"]["rescale"] = True
     faces = {}
     for nom, f in e["faces"].items():
         if f.get("texture") is None:
@@ -119,6 +125,20 @@ def ecrire(nom, m):
     print("ecrit", f"models/block/{DOSSIER}/{nom}.json")
 
 
+def pleins(source, nom, texture, dalle=False, translucide=False):
+    """Les modeles du jeu pour un bloc d'une seule matiere : cube plein, ou dalle basse / haute / double."""
+    chemin = f"donjon:block/{DOSSIER}/{texture}"
+    credit = f"Genere par atelier/scripts/bbmodel_vers_bloc.py depuis {source}"
+    cube = {"credit": credit, "parent": "minecraft:block/cube_all", "textures": {"all": chemin}}
+    if translucide:
+        cube["render_type"] = "minecraft:translucent"
+    if not dalle:
+        return {nom: cube}
+    faces = {"bottom": chemin, "top": chemin, "side": chemin}
+    return {nom: {"credit": credit, "parent": "minecraft:block/slab", "textures": faces},
+            f"{nom}_haut": {"credit": credit, "parent": "minecraft:block/slab_top", "textures": faces}, f"{nom}_double": cube}
+
+
 def main():
     global DOSSIER
     args = sys.argv[1:]
@@ -132,6 +152,10 @@ def main():
         textures_du_modele(bb)
     noms = {i: t["name"].rsplit(".", 1)[0] for i, t in enumerate(bb["textures"])}
     textures = {n: n for n in noms.values()}
+    if "--cube" in args or "--dalle" in args:
+        for n, m in pleins(source, nom, noms[0], "--dalle" in args, "--translucide" in args).items():
+            ecrire(n, m)
+        return
     tous = [element(e, noms) for e in bb["elements"]]
     corps = tous
     for k, a in enumerate(args):                                               # --a-part peut se repeter (les deux pieds du banc)
@@ -145,7 +169,13 @@ def main():
             suffixe, remplacante = v.split("=")
             ecrire(f"{nom}_{suffixe}", modele(source, corps, dict(textures, **{tex: remplacante})))
     else:
-        ecrire(nom, modele(source, corps, textures))
+        m = modele(source, corps, textures)
+        if "--plante" in args:
+            for e in m["elements"]:
+                e["shade"] = False
+        if "--translucide" in args:
+            m["render_type"] = "minecraft:translucent"
+        ecrire(nom, m)
     if "--objet" in args:
         ecrire(f"{nom}_objet", modele(source, tous, textures, affichage(tous, "--dessous" in args)))
 

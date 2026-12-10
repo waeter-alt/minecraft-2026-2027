@@ -1,0 +1,34 @@
+{
+  "variants": {
+    "cote=gauche,facing=north": {
+      "model": "donjon:block/souffles/arc_blond_gauche"
+    },
+    "cote=gauche,facing=east": {
+      "model": "donjon:block/souffles/arc_blond_gauche",
+      "y": 90
+    },
+    "cote=gauche,facing=south": {
+      "model": "donjon:block/souffles/arc_blond_gauche",
+      "y": 180
+    },
+    "cote=gauche,facing=west": {
+      "model": "donjon:block/souffles/arc_blond_gauche",
+      "y": 270
+    },
+    "cote=droite,facing=north": {
+      "model": "donjon:block/souffles/arc_blond_droite"
+    },
+    "cote=droite,facing=east": {
+      "model": "donjon:block/souffles/arc_blond_droite",
+      "y": 90
+    },
+    "cote=droite,facing=south": {
+      "model": "donjon:block/souffles/arc_blond_droite",
+      "y": 180
+    },
+    "cote=droite,facing=west": {
+      "model": "donjon:block/souffles/arc_blond_droite",
+      "y": 270
+    }
+  }
+}

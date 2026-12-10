@@ -1,7 +1,7 @@
 // [claude-build] La poussee des courants de la Station, chez le joueur (bus du jeu, client) : s'il flotte (de l'eau sous les pieds : qui marche au fond, leste, n'est pas pousse) dans un bloc
 // CourantStation, il est deplace de `vitesse` dixiemes de bloc par tick dans le sens du courant, par un vrai deplacement (collisions comprises), en plus de sa nage. C'est doux, contrairement a
 // l'ancienne poussee du datapack (une teleportation a chaque tick) qui saccadait des qu'on nageait a contre-courant. La nage rapide de la cape (vitesse 0,45 a 0,7 bloc par tick) vainc un
-// courant de 0,5 seulement en sprint : c'est le « boost » qu'il faut.
+// courant de 0,5 seulement en sprint : c'est le « boost » qu'il faut. Le pertuis de la Tour (CourantPertuis) fait l'inverse : voir CourantEauCalcul.
 package fr.atelier.grappin;
 
 import net.minecraft.client.Minecraft;
@@ -39,14 +39,19 @@ public final class CourantClient {
                 return;
             }
         }
-        if (!niveau.getFluidState(BlockPos.containing(j.getX(), j.getY() - 0.6, j.getZ())).is(FluidTags.WATER)) {
-            return;                                                    // il marche au fond (leste) ou tient une echelle : le courant ne le pousse pas
+        boolean pertuis = etat.getBlock() instanceof CourantPertuis;
+        boolean eauDessous = niveau.getFluidState(BlockPos.containing(j.getX(), j.getY() - 0.6, j.getZ())).is(FluidTags.WATER);
+        if (!CourantEauCalcul.pousse(pertuis, CapeClient.Nage.leste, eauDessous)) {
+            return;                                                    // a la Station : il marche au fond ou tient une echelle ; au pertuis : il est leste
         }
         Direction sens = etat.getValue(CourantStation.SENS);
-        Vec3 pousse = new Vec3(sens.getStepX(), sens.getStepY(), sens.getStepZ()).scale(etat.getValue(CourantStation.VITESSE) / 10.0);
-        if (!niveau.getFluidState(BlockPos.containing(j.position().add(pousse))).is(FluidTags.WATER)) {
+        Vec3 axe = new Vec3(sens.getStepX(), sens.getStepY(), sens.getStepZ());
+        double force = etat.getValue(CourantStation.VITESSE) / 10.0;
+        if (pertuis) {
+            force = CourantEauCalcul.recul(j.position().subtract(j.xo, j.yo, j.zo).dot(axe), force);
+        } else if (!niveau.getFluidState(BlockPos.containing(j.position().add(axe.scale(force)))).is(FluidTags.WATER)) {
             return;
         }
-        j.move(MoverType.SELF, pousse);
+        j.move(MoverType.SELF, axe.scale(force));
     }
 }

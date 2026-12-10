@@ -1,4 +1,4 @@
-// [claude-build] Le rendu du Seraphin (client) : le modele agrandi a 1,5 fois, sans ombre, et lumineux quand l'oeil est ouvert.
+// [claude-build] Le rendu du Seraphin (client) : le modele centre sur son oeil, sans ombre, et lumineux quand l'oeil est ouvert.
 package fr.atelier.grappin;
 
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -22,6 +22,12 @@ public class SeraphinRendu extends MobRenderer<Seraphin, SeraphinModele> {
 
     @Override
     protected void scale(Seraphin boss, PoseStack pose, float partialTick) {
+        placer(pose);
+    }
+
+    /** Le modele a son oeil 0,11 bloc au-dessus de la position du boss : on le remonte a 1,5 (sa hauteur d'oeil). */
+    static void placer(PoseStack pose) {
+        pose.translate(0, -1.39F, 0);       // repere retourne du rendu : y negatif = vers le haut
         pose.scale(0.9F, 0.9F, 0.9F);       // le modele est dessine a l'echelle x2
     }
 
