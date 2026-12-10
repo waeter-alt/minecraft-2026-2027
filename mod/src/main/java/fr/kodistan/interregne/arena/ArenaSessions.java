@@ -806,6 +806,22 @@ public final class ArenaSessions
         handOverLeftover(player);
     }
 
+    /**
+     * A player standing in an arena dimension without a game (creative or spectator, left there by a capture tool or an
+     * admin visit): the login reconciliation leaves such players where they are, so this is their way out.
+     *
+     * @return true if the player was sent back
+     */
+    public static boolean rescue(final ServerPlayer player)
+    {
+        if (inGame(player) || !ArenaDimensions.isArena(player.level()))
+        {
+            return false;
+        }
+        sendBack(player);
+        return true;
+    }
+
     /** Everyone in this arena goes home: the arena closes. */
     public static void closeArena(final MinecraftServer server, final String arena)
     {

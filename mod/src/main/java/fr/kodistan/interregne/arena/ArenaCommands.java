@@ -127,6 +127,11 @@ public final class ArenaCommands
         final ServerPlayer player = context.getSource().getPlayerOrException();
         if (!ArenaSessions.inGame(player))
         {
+            if (ArenaSessions.rescue(player))
+            {
+                context.getSource().sendSuccess(() -> Component.literal("Tu n'étais pas dans une partie : te voilà ramené hors de l'arène."), false);
+                return 1;
+            }
             context.getSource().sendFailure(Component.literal("Tu n'es pas dans l'arène."));
             return 0;
         }
