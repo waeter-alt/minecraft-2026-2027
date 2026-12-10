@@ -27,7 +27,7 @@ Conception et tableau « Livré » : [`arenes-gameplay.md`](arenes-gameplay.md).
 - **Les 6 défauts connus des lots 1 à 4** sont corrigés (`8fb3af62`), et le doublon de kill de piège aussi (`a912eed4`).
 - **Textes** : les clés de secours sont rangées dans `fr_fr.json` et `en_us.json` (`fe69f65b`).
 
-Commits, du plus ancien au plus récent : `8beef944`, `fdf29427` (conception, puis révision après deux critiques) ; merge d'`origin/main` ; `18fc0c6d`, `58177e78` (fondations) ; `f4e93589`, `da851f02` (pièges à console) ; `c28105e3`, `173b8214` (objectifs) ; `8fb3af62` (défauts des lots 1 à 4) ; `dcb12729`, `408bd255` (zones sûres et tremplins) ; `f891b5d2`, `894b69e4` (prime, séries, éclats, Frénésie, marqueur) ; `31342138`, `d5e43c07`, `4ac12fb4`, `b23c8662`, `3188c5fd` (Croissant) ; `a02b7bbc`, `40b3d9c3`, `f6777750`, `d56d1c5e` (Piège) ; `3ebcb821`, `4b7268bb` (Ténèbres) ; `621fa79a` (Abysses) ; `5fba4c93`, `4f855f50` (Feu) ; `92d94ffc`, `dabc0fc5`, `e4864ecb` (Jungle) ; `0786a61f`, `e79dfe38` (Portes) ; `b517266e`, `b9261924` (modèles Blockbench) ; `fe69f65b`, `27260ff4`, `9b10a549` (vérification finale, passation) ; `af7b64cc`, `d2802159` (tests remis à jour), `a912eed4` (doublon de kill de piège, fil des kills et sous-titres, cible `arene-hud-complet`), `d152ec64` (cibles de vérification du Piège), `29c867eb` (« +PV » d'un éclat à côté du viseur), `7cc958a1` et `c79cf269` (passation), puis la mise à jour de cette section après le contrôle complet.
+Commits, du plus ancien au plus récent : `8beef944`, `fdf29427` (conception, puis révision après deux critiques) ; merge d'`origin/main` ; `18fc0c6d`, `58177e78` (fondations) ; `f4e93589`, `da851f02` (pièges à console) ; `c28105e3`, `173b8214` (objectifs) ; `8fb3af62` (défauts des lots 1 à 4) ; `dcb12729`, `408bd255` (zones sûres et tremplins) ; `f891b5d2`, `894b69e4` (prime, séries, éclats, Frénésie, marqueur) ; `31342138`, `d5e43c07`, `4ac12fb4`, `b23c8662`, `3188c5fd` (Croissant) ; `a02b7bbc`, `40b3d9c3`, `f6777750`, `d56d1c5e` (Piège) ; `3ebcb821`, `4b7268bb` (Ténèbres) ; `621fa79a` (Abysses) ; `5fba4c93`, `4f855f50` (Feu) ; `92d94ffc`, `dabc0fc5`, `e4864ecb` (Jungle) ; `0786a61f`, `e79dfe38` (Portes) ; `b517266e`, `b9261924` (modèles Blockbench) ; `fe69f65b`, `27260ff4`, `9b10a549` (vérification finale, passation) ; `af7b64cc`, `d2802159` (tests remis à jour), `a912eed4` (doublon de kill de piège, fil des kills et sous-titres, cible `arene-hud-complet`), `d152ec64` (cibles de vérification du Piège), `29c867eb` (« +PV » d'un éclat à côté du viseur), `7cc958a1`, `c79cf269`, `ad5de083`, `237e9dea` (passation après le contrôle 1) ; `f6fcf20f` (RouteShot ne compte plus que les chunks que le serveur envoie : fin des `TIMEOUT`), `804fe1e5` (poses de capture en première personne, dans les zones sûres face au guichetier, et passes de gimmick déclenché), `260dad68` (HUD d'arène sans chevauchement sur petit écran) ; contrôle 2 sur `260dad68` ; puis `bb0f693a` (merge d'`origin/main`, PR #140 à #142, pour que la branche redevienne mergeable), `1de6755b` (Porte dorée : `goldenDoorSeconds` enfin lu), `2f871ec2` (compteur « Cascades » masqué) et la mise à jour de cette section.
 
 ### 0.2 Décisions prises pendant le chantier (à valider par Duncan)
 
@@ -39,19 +39,22 @@ Commits, du plus ancien au plus récent : `8beef944`, `fdf29427` (conception, pu
 - **Anciens tests des lots 1 à 4** : ils ouvrent les Portes sans les champs des lots 5 à 8 (`ArenaSessionTests.openPlain` : ni zone sûre, ni tremplin, ni gimmick), ce qui garde intact ce qu'ils prouvent ; les zones sûres ont leurs propres tests (`ArenaSafeZoneTests`).
 - Tous les réglages nouveaux sont dans la section `arena` de la config serveur (périodes et durées des événements, recul, vitesse, dégâts, rayon du bruit, force du Maelström, délais des zones, des objectifs et des pièges, Frénésie). Valeurs provisoires.
 
-### 0.3 État des tests (contrôle final du 2026-12-10)
+### 0.3 État des tests (contrôle 2 du 2026-12-10)
 
-Contrôle complet du 2026-12-10, de 02 h 32 à 04 h 15 (UTC), depuis `mod/` du worktree, par le verrou machine, au commit `c79cf269` (tête de la branche à ce moment ; un commit ultérieur n'est pas couvert par ce contrôle), arbre propre (0 fichier suivi modifié hors `run/`). Client de test caché, sans focus ni souris. Sorties : `.claude/oneshot/arenes-gameplay/verif-controle/` (scripts `controle-verif.sh`, `controle-routeshot.sh`). Le contrôle précédent, au commit `d2802159` (`verif-t15fix/`), avait les mêmes résultats de tests.
+Contrôle 2 du 2026-12-10, d'environ 05 h 05 à 05 h 58 (UTC), depuis `mod/` du worktree, par le verrou machine, au commit `260dad68`. Client de test caché, sans focus ni souris. Sorties : `.claude/oneshot/arenes-gameplay/verif-controle2/` (scripts `controle-verif2.sh`, `controle-routeshot.sh`). Il remplace le contrôle 1 au commit `c79cf269` (`verif-controle/`), qui avait les mêmes résultats de tests mais 11 chevauchements dans `arene-hud-complet`, des poses RouteShot toutes en `TIMEOUT` et aucun gimmick déclenché au Feu, aux Portes, aux Ténèbres ni aux Abysses.
+
+**Ce que le contrôle 2 ne couvre pas** : pendant les GameTests, un fichier suivi était modifié sans être commité (`PortesGimmick.java`, correctif de la Porte dorée en cours) ; le merge `bb0f693a` (env et mods du pack serveur, rien dans `mod/src` ni `atelier`) est venu après, comme `1de6755b` (Porte dorée) et `2f871ec2` (compteur « Cascades » de Particular masqué sur le client de dev), et tout commit plus récent.
 
 | Contrôle | Résultat |
 |---|---|
 | `./gradlew build` | **vert** |
 | JUnit | **630 tests, 0 échec, 0 erreur** |
-| `./tools/gametest_repete.sh 3` | **vert 3/3** : 276 GameTests à chaque passage, 0 échec (bilan lié au commit `c79cf269`) |
+| `./tools/gametest_repete.sh 3` | **vert 3/3** : 276 GameTests à chaque passage, 0 échec (bilan lié au commit `260dad68`, 1 fichier suivi modifié) |
 | `./gradlew checkEnv` | **0 `PROBLÈME`**, 3 lignes `AVERTISSEMENT` : configs du client de test réécrites à son lancement (7 modifiées, 27 absentes de `env/config` : mods RPG, FancyMenu, MineColonies) ; aucun réglage d'arène à capturer |
 | UiShot `arene-objets` (modèles Blockbench) | 75 captures aux 3 tailles, **0 ligne `!`** |
-| UiShot de toutes les cibles HUD d'arène, avec `arene-hud-complet` | 120 captures aux 3 tailles, joueur vivant ; **11 lignes `!`, toutes dans `arene-hud-complet`** (1 à `1553x1011@4`, 2 à `1553x1011@2`, 8 à `854x480@2`), 0 ailleurs (0.4, point 1) |
-| RouteShot des 7 arènes, au repos (`tools/captures-arenes/<id>.txt`) | **126 captures** : Croissant 20, Feu 21, Jungle 24, Piège 12, Portes 24, Ténèbres 14, Abysses 11. Chaque pose finit en `TIMEOUT` de chunks, mais les images regardées sont rendues en entier. Intérieur des zones sûres et gimmicks actifs : manquants (0.4, point 2) |
+| UiShot de toutes les cibles HUD d'arène, avec `arene-hud-complet` | 120 captures aux 3 tailles, joueur vivant ; **0 ligne `!`**, cible combinée comprise. `arene-hud-complet` à `854x480@2`, regardé : dense mais rien ne se superpose |
+| RouteShot des 7 arènes (`tools/captures-arenes/<id>.txt`) | **159 captures, 0 `TIMEOUT`**. Au repos : Croissant 18, Feu 20, Jungle 24, Piège 13, Portes 24, Ténèbres 15, Abysses 13. Gimmick déclenché par `/arene dev` : Blizzard 3 et grand feu 2 (Croissant), Éruption et Forge 5, Surtension et trappe 3, Brouillage et Porte dorée 8, Panne et Flamme 4, courants 2, Maelström et Cœur 5 |
+| Vérifications Python des 7 `.nbt` | pas relancées : aucun `.nbt` ni générateur n'a changé depuis le contrôle 1, où elles étaient vertes |
 
 **Ce qui a remis les tests au vert** (`af7b64cc`, `d2802159`) :
 - Les tests des lots 1 à 4 ouvrent les Portes sans les champs des lots 5 à 8 (`ArenaSessionTests.openPlain`) : leurs joueurs apparaissaient dans les balcons, où aucun coup ne porte. Les contrôles de pose (`ArenaLayoutCheck`, `lesPortesIsPlacedAndChecked`) relisent la disposition du fichier avant de vérifier.
@@ -62,12 +65,15 @@ Contrôle complet du 2026-12-10, de 02 h 32 à 04 h 15 (UTC), depuis `mod/` du w
 
 ### 0.4 Ce qui reste ou n'est pas prouvé
 
-1. **`arene-hud-complet`** (tout le HUD à la fois) : à `854x480@2`, la pile du haut (événement, 2 objectifs, prime, série) descend jusqu'au viseur : la bannière de série touche le « +4 PV » et le repère « 23 m », le PENTAKILL passe sur l'objet tenu, les flèches de bord des objectifs mordent la 4e ligne du fil. Aux 2 autres tailles : deux comptes à rebours au même endroit et, à `1553x1011@2`, le PENTAKILL sur « 23 m ». Les cibles séparées n'ont aucun défaut. À reprendre : réduire ou replier la pile du haut sur petit écran.
-2. **Captures RouteShot incomplètes** (les 7 arènes sont capturées, au repos) :
-   - **intérieur des zones sûres** : aucune capture valable ; les poses « dedans » sont collées à un mur ou au plafond (Feu, Ténèbres, Abysses, Croissant) ou prises de l'extérieur à travers la vitre (Jungle, Portes, Piège). Les vues de la zone depuis l'arène sont bonnes. À corriger dans `tools/captures-arenes/<id>.txt` ;
-   - **gimmick en action** : capturé au Croissant (Blizzard, grand feu), à la Jungle (Orage) et au Piège (Surtension, trappe), **jamais** au Feu, aux Portes, aux Ténèbres ni aux Abysses ;
+1. **Captures RouteShot presque complètes** :
+   - **intérieur des zones sûres** : vu du dedans, face au guichetier, au Croissant, au Feu, aux Portes, aux Ténèbres et aux Abysses ; **encore de l'extérieur, à travers la vitre, à la Jungle (`nid_*_interieur`) et au Piège (`cabine-interieur`)** ;
+   - les 4 zones sûres sont **la même pièce** dans chaque arène (guichetier entre deux blocs, lanterne, tremplin, vitre) : seuls les matériaux changent ;
+   - **Orage** de la Jungle : capturé actif en T9, mais pas redéclenché au contrôle 2 ;
+   - **Maelström** : capturé (Cœur, anneaux de bulles) mais sans le HUD d'arène à l'écran, donc sans bannière d'événement ;
+   - un compteur « Cascades: 0 » (mod Particular) apparaît sur toutes les captures RouteShot ; masqué depuis sur le client de dev (`2f871ec2`), sans recapture ;
    - toutes les captures sont **sans shader** (aucun pack posé dans le client du worktree).
-3. **Défauts relevés à la relecture et non repris** : Portes, un réglage de la Porte dorée sans effet ; Jungle, relique qui peut tomber au-dessus du vide et lucioles absentes ; Feu, sons de cheminée répétés ; Abysses, second emplacement du Cœur sans pulsation à partir de 12 joueurs ; Piège, protection d'apparition gardée en tirant un levier et fléchettes sans vrai projectile ; modèles, brasero éteint qui brille et levier hors de la zone de clic.
+2. **Correctif de la Porte dorée** : non commité au contrôle 2, commité ensuite (`1de6755b` : `goldenDoorSeconds` fixe enfin l'attente entre deux ouvertures, avec un GameTest), sans contrôle complet depuis.
+3. **Défauts relevés à la relecture et non repris** : Jungle, relique qui peut tomber au-dessus du vide et lucioles absentes ; Feu, sons de cheminée répétés ; Abysses, second emplacement du Cœur sans pulsation à partir de 12 joueurs ; Piège, protection d'apparition gardée en tirant un levier et fléchettes sans vrai projectile ; modèles, brasero éteint qui brille et levier hors de la zone de clic.
 4. **Mesure réelle de l'arc d'un tremplin** en jeu, jamais faite.
 5. **Test en jeu par un humain** : rien n'a été joué (0.7).
 
@@ -82,6 +88,7 @@ Contrôle complet du 2026-12-10, de 02 h 32 à 04 h 15 (UTC), depuis `mod/` du w
 7. **Shader** : ajouter Solas à l'environnement dans un chantier à part ?
 8. **Prix des kits** (30 et 60 Influence) : toujours à valider.
 9. **Croissant sans sol posé dessous** (ses crevasses restent ouvertes jusqu'à la hauteur de mort) : d'accord, ou faut-il un fond aux crevasses ?
+10. **Zones sûres habillées par arène** : aujourd'hui ce sont 4 pièces identiques d'une arène à l'autre (seuls les matériaux changent). Faut-il les décorer selon le thème de chaque arène, ici ou dans un autre chantier ?
 
 ### 0.6 Commandes de développement ajoutées
 
