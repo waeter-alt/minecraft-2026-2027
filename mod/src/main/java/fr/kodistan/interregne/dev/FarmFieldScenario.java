@@ -612,7 +612,7 @@ public class FarmFieldScenario implements Scenario
           : "FAIL " + what + " : " + good + "/" + cells.size() + " cases en " + name + " mûr sur " + soil.getName().getString() + bad;
     }
 
-    private static boolean ripe(final BlockState state)
+    static boolean ripe(final BlockState state)
     {
         if (state.getBlock() instanceof CropBlock crop)
         {
@@ -703,7 +703,7 @@ public class FarmFieldScenario implements Scenario
                  && colony.isCoordInColony(level, new BlockPos(b.getX(), a.getY(), a.getZ()));
     }
 
-    private static IBuilding register(final ServerLevel level, final IColony colony, final BlockPos hut, final BlockState state, final ServerPlayer player,
+    static IBuilding register(final ServerLevel level, final IColony colony, final BlockPos hut, final BlockState state, final ServerPlayer player,
       final String pack, final String path)
     {
         if (!level.getBlockState(hut).equals(state))
