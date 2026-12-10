@@ -52,8 +52,12 @@ java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
 // Background mode of the test clients (client/dev/ArrierePlan.java): automated captures must never come to the front
 // nor take the mouse while Duncan uses the PC. The machine lock (heavy.sh) sets INTERREGNE_ARRIERE_PLAN=1 for every run
-// that Duncan did not ask to see.
-def arrierePlan = providers.environmentVariable('INTERREGNE_ARRIERE_PLAN').map { it in ['1', 'true'] }.getOrElse(false)
+// that Duncan did not ask to see. Without the variable, a run started from Claude Code (CLAUDECODE=1, inherited by every
+// agent's shell) is hidden too: an agent that calls runClient outside the lock must not take the screen either.
+// A visible client from Claude Code needs INTERREGNE_ARRIERE_PLAN=0.
+def arrierePlan = providers.environmentVariable('INTERREGNE_ARRIERE_PLAN').map { it in ['1', 'true'] }
+        .orElse(providers.environmentVariable('CLAUDECODE').map { it == '1' })
+        .getOrElse(false)
 // Simulated graphics card for the automatic shader profile (client/shader/ShaderAuto.java), which stays off in the
 // dev client otherwise: INTERREGNE_SHADER_GPU="Intel(R) UHD Graphics 620" ./gradlew runClient
 def shaderGpu = providers.environmentVariable('INTERREGNE_SHADER_GPU').getOrElse('')
