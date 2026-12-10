@@ -222,5 +222,10 @@
   "subtitles.interregne.legionnaire.death": "Legionnaire dies",
   "subtitles.interregne.archer.hurt": "Archer hurt",
   "subtitles.interregne.archer.shoot": "Archer strains",
-  "subtitles.interregne.archer.death": "Archer dies"
+  "subtitles.interregne.archer.death": "Archer dies",
+  "interregne.shader.auto.title": "Graphics set for your card",
+  "interregne.shader.auto.haut": "Shader on High quality",
+  "interregne.shader.auto.moyen": "Shader on Medium quality (Options > Video > Shader Packs)",
+  "interregne.shader.auto.bas": "Shader on Low quality (Options > Video > Shader Packs)",
+  "interregne.shader.auto.aucun": "Shader turned off: your card could not run it"
 }

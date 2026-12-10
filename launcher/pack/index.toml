@@ -57,6 +57,11 @@ file = "config/fml.toml"
 hash = "514ca389c59f890c74e1a83f82f74a250f106f1a7bab77045a158366badd473a"
 
 [[files]]
+file = "config/iris.properties"
+hash = "0e00f2be4d0a79bf6c1df7776f594bb04ec959eed591d05fc6bc36c56ede469a"
+preserve = true
+
+[[files]]
 file = "interregne/musiques/assets/interregne/sounds.json"
 hash = "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"
 
@@ -410,6 +415,10 @@ hash = "6fde9af59bc025e0a27136f087a3f3a0983db8603c112ffb6abc099d9f7d0e40"
 metafile = true
 
 [[files]]
-file = "shaderpacks/complementary-unbound.pw.toml"
-hash = "aaa57f01b9fa98d48bf0770d6c659bb40e02295636fa88fd593ae3630e79fa00"
+file = "shaderpacks/Solas Shader V3.9.zip.txt"
+hash = "e2e8b761441e340800c189ae7007cf5fbb03ea880394d6de319ce2ee5f1b47d2"
+
+[[files]]
+file = "shaderpacks/solas-shader.pw.toml"
+hash = "022b3095357dcb19a4a22858e501f21a6231da82cf6828427d24fe42b628593a"
 metafile = true

@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.mixin.client;
 
 import fr.kodistan.interregne.client.dev.ArrierePlan;
+import fr.kodistan.interregne.client.dev.ShaderBench;
 import net.minecraft.client.Minecraft;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -27,7 +28,11 @@ public abstract class MinecraftArrierePlanMixin
     @Inject(method = "getFramerateLimit", at = @At("RETURN"), cancellable = true)
     private void interregne$fpsMax(final CallbackInfoReturnable<Integer> cir)
     {
-        if (ArrierePlan.ACTIF)
+        if (ShaderBench.isMeasuring())
+        {
+            cir.setReturnValue(ArrierePlan.FPS_MESURE);
+        }
+        else if (ArrierePlan.ACTIF)
         {
             cir.setReturnValue(Math.min(cir.getReturnValue(), ArrierePlan.FPS_MAX));
         }

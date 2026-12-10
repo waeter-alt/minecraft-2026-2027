@@ -325,5 +325,10 @@
   "subtitles.interregne.legionnaire.death": "Légionnaire meurt",
   "subtitles.interregne.archer.hurt": "Archère blessée",
   "subtitles.interregne.archer.shoot": "Effort d'archère",
-  "subtitles.interregne.archer.death": "Archère meurt"
+  "subtitles.interregne.archer.death": "Archère meurt",
+  "interregne.shader.auto.title": "Graphismes réglés pour ta carte",
+  "interregne.shader.auto.haut": "Shader en qualité Haute",
+  "interregne.shader.auto.moyen": "Shader en qualité Moyenne (Options > Vidéo > Packs de shaders)",
+  "interregne.shader.auto.bas": "Shader en qualité Basse (Options > Vidéo > Packs de shaders)",
+  "interregne.shader.auto.aucun": "Shader coupé : ta carte ne le tiendrait pas"
 }
