@@ -171,8 +171,8 @@ def fonctions(infos, places, bornes, version, txt, pos):
         *[soufflet(s, "false") for s in infos["soufflets"]], *[tuyau(s, "false") for s in infos["tuyaux"]],
         "function atelier:souffles_corniche_off", "function atelier:souffles_grand_off", "function atelier:souffles_petit_off",
         "kill @e[type=minecraft:drowned,tag=souffles_noye]", "tag @a remove souffles_ici",
-        # les cles repartent (une cle gardee ouvre sa porte toute seule) et l'equipement de depart sera redonne a l'arrivee
-        "clear @a donjon:cle_etain", "clear @a donjon:cle_nid", "tag @a remove souffles_kit_v1",
+        # les cles repartent (une cle gardee ouvre sa porte toute seule)
+        "clear @a donjon:cle_etain", "clear @a donjon:cle_nid",
         *etage1["reset"], *etage2["reset"], *etage3["reset"], *aile_a["reset"], *aile_b["reset"], *aile_c["reset"], *couronne["reset"])
     # -------------------------------------------------------------------------------------------- les courants (endormis dans cette version)
     for groupe in ("grand", "petit"):
@@ -277,15 +277,10 @@ def fonctions(infos, places, bornes, version, txt, pos):
         f"execute if score #etape souffles matches 17.. run spawnpoint @s {apparition(infos['plateformes']['travers_levre']['perche'])}",
         f"execute if score #etape souffles matches 18.. run spawnpoint @s {apparition(infos['plateformes']['perchoir_13']['perche'])}",
         *aile_b["arrivee"], *aile_c["arrivee"], *couronne["arrivee"], "scoreboard players set @s souffles_perche 0",
-        "execute unless entity @s[tag=souffles_kit_v1] run function atelier:souffles_kit", "function atelier:souffles_prevoir_parvis")
+        "function atelier:souffles_prevoir_parvis")
     f["souffles_prevoir_parvis"] = _fichier(
         "La premiere arrivee : la cinematique du Parvis dans deux secondes (le temps que le monde s'affiche).",
         "execute if score #vu souffles matches 0 run scoreboard players set #parvis souffles 40", "scoreboard players set #vu souffles 1")
-    f["souffles_kit"] = _fichier(
-        "L'equipement, une fois : le grappin, la Cape lestee (a porter dans son emplacement), une epee et des vivres.",
-        "tag @s add souffles_kit_v1", "clear @s donjon:paravoile", "clear @s donjon:grappin", "clear @s donjon:cape_lestee",
-        "give @s donjon:grappin", "give @s donjon:cape_lestee", "give @s minecraft:iron_sword", "give @s minecraft:cooked_beef 16",
-        'tellraw @s {"text":"Porte la Cape lestée dans son emplacement « cape » (inventaire).","color":"aqua"}')
     encore = {15: "if score #parmsg souffles matches ..139 "}      # « Tu as la paravoile : lance-toi... » : 7 s (voir souffles_logique_e3)
     f["souffles_objectif"] = _fichier(
         "L'objectif du moment, en barre d'action (jamais pendant une cinematique).", "scoreboard players set #obj souffles 0",

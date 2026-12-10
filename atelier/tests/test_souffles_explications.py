@@ -56,8 +56,8 @@ class TestLieux(unittest.TestCase):
 
     def test_le_chat_reste_vide_pendant_le_parcours(self):
         # Luca (2/12) : les lignes de « journal » s'empilaient dans le chat a chaque lieu. Seuls restent les messages de pose (le monde se
-        # construit, la Tour est prete) et le conseil de la cape, une seule fois a l'arrivee.
-        AUTORISES = {"souffles_preparer", "souffles_pose_fin", "souffles_kit"}
+        # construit, la Tour est prete).
+        AUTORISES = {"souffles_preparer", "souffles_pose_fin"}
         self.assertEqual([n for n, t in F.items() if "Journal de la Tour" in t], [])
         dans_le_chat = [n for n, t in F.items() if n not in AUTORISES and re.search(r"(^|run )(tellraw|say|msg|tell) ", t, re.M)]
         self.assertEqual(dans_le_chat, [])

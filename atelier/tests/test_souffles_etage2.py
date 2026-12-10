@@ -419,7 +419,7 @@ class TestLogiqueEtage2(unittest.TestCase):
 
     def test_la_remise_a_zero_reprend_les_cles_et_redonne_l_equipement_de_depart(self):
         reset = lignes("souffles_reset")                   # sinon les portes s'ouvrent toutes seules a la partie suivante
-        for ligne in ("clear @a donjon:cle_etain", "clear @a donjon:cle_nid", "tag @a remove souffles_kit_v1"):
+        for ligne in ("clear @a donjon:cle_etain", "clear @a donjon:cle_nid"):
             self.assertIn(ligne, reset)
 
     def test_la_citerne_une_fois_trois_noyes_et_la_cinematique(self):

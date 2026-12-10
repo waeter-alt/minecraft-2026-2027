@@ -281,10 +281,15 @@ class TestObjectifEtKit(unittest.TestCase):
         self.assertIn("function atelier:souffles_objectif", F["souffles_tick"])
         self.assertIn("scoreboard players set #etape souffles 1", F["souffles_puits_atteint"])
 
-    def test_on_arrive_avec_le_grappin_et_la_cape_sans_paravoile(self):
-        kit = lignes("souffles_kit")
-        for objet in ("donjon:grappin", "donjon:cape_lestee", "minecraft:iron_sword", "minecraft:cooked_beef 16"):
-            self.assertTrue(any(l.startswith("give @s ") and l.endswith(objet) for l in kit), objet)
+    def test_la_tour_ne_donne_ni_ne_retire_l_equipement_des_joueurs(self):
+        # Luca (10/12) : c'est le troisieme donjon, chacun vient avec son grappin, sa cape et son equipement ; le kit du Parvis ne ferait
+        # qu'un doublon, et ses « clear » videraient ce qu'ils apportent.
+        self.assertNotIn("souffles_kit", F)
+        for n, texte in F.items():
+            self.assertNotIn("souffles_kit", texte, n)
+            for objet in ("donjon:grappin", "donjon:cape_lestee", "minecraft:iron_sword", "minecraft:cooked_beef"):
+                self.assertFalse(re.search(r"\bgive \S+ " + objet, texte), (n, objet))
+            self.assertFalse(re.search(r"\bclear \S+ donjon:(grappin|cape_lestee|paravoile)", texte), n)
         for n, texte in F.items():
             for ligne in texte.splitlines():
                 self.assertFalse(re.search(r"\bgive \S+ donjon:paravoile", ligne), n)      # jamais donnee : on la prend dans le coffre du Nid
