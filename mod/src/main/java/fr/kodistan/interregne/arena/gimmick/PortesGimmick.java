@@ -59,8 +59,9 @@ import java.util.concurrent.ConcurrentHashMap;
  *   elsewhere (a permutation where none leads to itself nor to its usual way out), their frames flicker through random
  *   colours. Everything is put back at the end.</li>
  *   <li><b>Objective, the Porte dorée</b> (objective {@code porte_doree} of type {@code porte}, run by
- *   {@link ArenaObjectives}): its frame lights up where it is open; the first one through is thrown high above the
- *   crossroads (cushioned), with full ammunition and Speed 8 s. No rare item.</li>
+ *   {@link ArenaObjectives}, reopening {@code portes.goldenDoorSeconds} s after it closed): its frame lights up where it
+ *   is open; the first one through is thrown high above the crossroads (cushioned), with full ammunition and Speed 8 s.
+ *   No rare item.</li>
  * </ul>
  * The frames it changes are put back at the opening and at the closing (also at the server stop).
  */
@@ -277,7 +278,27 @@ public final class PortesGimmick implements ArenaGimmick
     @Override
     public void onOpen(final ServerLevel level, final ArenaDefinition arena, final ArenaLayout layout)
     {
+        applyDoorInterval(layout);
         rest(level, layout);
+    }
+
+    /**
+     * {@code portes.goldenDoorSeconds} wins over the file's {@code intervalle}: ArenaObjectives reads that field each time
+     * the door closes, so writing it here (at the opening and every tick, for a config changed live) is enough.
+     */
+    public static void applyDoorInterval(final ArenaLayout layout)
+    {
+        final ArenaLayout.Objective door = layout.objective(DOOR);
+        if (door == null || !ArenaObjectives.DOOR.equals(door.type()))
+        {
+            return;
+        }
+        final int seconds = Config.ARENA_PORTES_GOLDEN_DOOR_SECONDS.get();
+        final JsonElement current = door.options().get("intervalle");
+        if (current == null || !current.isJsonPrimitive() || !current.getAsJsonPrimitive().isNumber() || current.getAsDouble() != seconds)
+        {
+            door.options().addProperty("intervalle", seconds);
+        }
     }
 
     @Override
@@ -416,6 +437,7 @@ public final class PortesGimmick implements ArenaGimmick
     @Override
     public void tick(final ServerLevel level, final ArenaDefinition arena, final ArenaLayout layout, final List<ServerPlayer> fighters)
     {
+        applyDoorInterval(layout);
         final Data data = data(layout);
         if (data == null)
         {

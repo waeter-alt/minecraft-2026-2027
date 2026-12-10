@@ -500,6 +500,51 @@ public final class ArenaPortesTests
         });
     }
 
+    /**
+     * {@code portes.goldenDoorSeconds} really sets how long the Porte dorée stays shut: set to 7 s (the file's default is
+     * 60), the door taken reopens after 7 s exactly, not one tick sooner; changed live to 9 s, the next wait is 9 s.
+     */
+    @GameTest(template = "empty", batch = "arene_portes_porte_doree_reglage", timeoutTicks = 400)
+    public static void theGoldenDoorSettingSetsItsInterval(final GameTestHelper helper)
+    {
+        final int before = Config.ARENA_PORTES_GOLDEN_DOOR_SECONDS.get();
+        run(helper, 1, setup -> {
+            final ServerPlayer player = setup.players().get(0);
+            try
+            {
+                final ServerLevel level = setup.level();
+                for (final int seconds : new int[] {7, 9})
+                {
+                    Config.ARENA_PORTES_GOLDEN_DOOR_SECONDS.set(seconds);
+                    PortesGimmick.INSTANCE.tick(level, setup.arena(), setup.layout(), List.of(player));
+                    setup.stand(player, -18.5, -18.5);
+                    int waited = 0;
+                    while (ArenaObjectives.doorPlace(PortesGimmick.DOOR) < 0 && waited < 1300)
+                    {
+                        ArenaObjectives.tickForTest(level, setup.arena(), 1);
+                        waited++;
+                    }
+                    helper.assertTrue(ArenaObjectives.doorPlace(PortesGimmick.DOOR) == 0, "la porte dorée ne s'ouvre pas");
+                    setup.stand(player, DOOR.getX() + 0.5, DOOR.getZ() + 0.5);
+                    ArenaObjectives.tickForTest(level, setup.arena(), 1);
+                    helper.assertTrue(ArenaObjectives.doorPlace(PortesGimmick.DOOR) == -1, "la porte dorée ne se ferme pas au passage");
+                    setup.stand(player, -18.5, -18.5);
+                    ArenaObjectives.tickForTest(level, setup.arena(), seconds * 20 - 1);
+                    helper.assertTrue(ArenaObjectives.doorPlace(PortesGimmick.DOOR) == -1, "la porte dorée rouvre avant " + seconds + " s");
+                    ArenaObjectives.tickForTest(level, setup.arena(), 1);
+                    helper.assertTrue(ArenaObjectives.doorPlace(PortesGimmick.DOOR) == 0,
+                      "la porte dorée ne rouvre pas après " + seconds + " s (réglage goldenDoorSeconds sans effet)");
+                }
+            }
+            finally
+            {
+                Config.ARENA_PORTES_GOLDEN_DOOR_SECONDS.set(before);
+                setup.cleanup();
+            }
+            helper.succeed();
+        });
+    }
+
     private static Set<Item> items(final ServerPlayer player)
     {
         final Set<Item> items = new HashSet<>();
