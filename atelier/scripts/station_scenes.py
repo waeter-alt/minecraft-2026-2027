@@ -1,0 +1,86 @@
+# [claude-build]
+"""station_scenes.py - les scenes sans texte du Hall et du Vestiaire (refonte de la Station, zone 1 ; Luca, 10/12 : « une simple cinematique
+doit faire comprendre au joueur quoi faire et ou aller »). Sur le modele de la Tour des Souffles (souffles_scenes.py) : chacune est un
+travelling droit qui ne tourne jamais (le regard ne passe jamais par le nord, ou l'angle saute) ; une lueur s'allume sur ce qu'il faut voir.
+Aucune ne change le monde : le declencheur le fait, la scene le montre ; on peut donc la rejouer.
+
+SCENES : {nom: (cible, depart, centre, rayon, lueurs)} en coordonnees du gabarit ; centre et rayon : qui regarde ; lueurs : [(tick, case)].
+Une scene qui ne peut pas partir (une autre joue) attend la fin de celle en cours (#attente). Celui qui n'avance plus revoit, au bout de
+3 minutes, la scene de l'etape ou il en est (#etape) : les trois volants, la cape, le levier du Sas."""
+import station_acte1 as a1
+import suspendu_cine as sc
+
+DUREE = sc.DUREE
+REDIFFUSION = 3600                                  # 3 minutes sans avancer
+SOL = a1.SOL
+VOYANTS = tuple((x + 0.5, y + 0.5, z + 0.5) for (x, y, z) in a1.TEMOINS_SAS)
+MILIEU_VOYANTS = VOYANTS[1]
+
+
+def _scenes():
+    lev = {k: (x + 0.5, y + 0.5, z + 0.5) for k, (x, y, z) in a1.LEVIERS.items()}
+    hall = ((a1.HALL[0] + a1.HALL[1]) // 2, SOL + 1, (a1.HALL[2] + a1.HALL[3]) // 2)
+    cx, cy, cz = a1.CASIER
+    lx, ly, lz = a1.LEVIER_SAS
+    s = {
+        # au bas de l'escalier : de la tour du toboggan (volant bleu), au-dessus du bassin de 50 m (volant jaune) et du plongeon
+        # (volant rouge), jusqu'a la porte du Vestiaire et ses trois voyants eteints : trois volants, une porte
+        "depart": (MILIEU_VOYANTS, (156.5, 95.5, 186.5), hall, 70, [(8, lev[3]), (30, lev[2]), (60, lev[1]), (95, VOYANTS[0]), (95, VOYANTS[1]), (95, VOYANTS[2])]),
+        # tout le Vestiaire ouvert : du couloir, jusqu'au casier orange de la cape
+        "cape": ((cx + 0.5, cy + 0.5, cz + 0.5), (62.5, SOL + 3.5, 184.5), (40, SOL + 1, 185), 70, [(70, (cx + 0.5, cy + 1.0, cz + 0.5))]),
+        # la cape prise : le levier qui vient d'apparaitre au mur du Vestiaire
+        "levier_sas": ((lx + 0.5, ly + 0.5, lz + 0.5), (38.5, SOL + 3.5, 189.5), (40, SOL + 1, 185), 40, [(60, (lx + 0.5, ly + 0.5, lz + 0.5))]),
+    }
+    for k in (1, 2, 3):                              # un volant tourne : son voyant s'est allume au-dessus de la porte du Vestiaire
+        s[f"volant_{k}"] = (VOYANTS[k - 1], (78.5, SOL + 6.5, 186.5), hall, 70, [(50, VOYANTS[k - 1])])
+    return s
+
+
+SCENES = _scenes()
+# l'ordre fixe l'identifiant d'attente (#attente station) ; les scenes qu'on rejoue a qui bloque, avec leur numero d'etape (#etape station)
+ORDRE = ("depart", "volant_1", "volant_2", "volant_3", "cape", "levier_sas")
+ETAPES = {"depart": 1, "cape": 2, "levier_sas": 3}
+
+
+def scenes(txt, note):
+    """{nom: scene} pour station_cine.fonctions : quelques notes, et une lueur sur ce qu'il faut voir."""
+    def lueur(c):
+        return f"particle minecraft:end_rod {txt(c)} 0.3 0.4 0.3 0.02 30 force @a[tag=cine]"
+
+    sortie = {}
+    for nom, (cible, depart, centre, rayon, lueurs) in SCENES.items():
+        ev = {6: [note("chime", 0.8)], 50: [note("chime", 1.0)], 90: [note("chime", 1.2)]}
+        for t, c in lueurs:
+            ev.setdefault(t, []).append(lueur(c))
+        sortie[nom] = {"cles": sc.travelling(cible, depart), "duree": DUREE, "centre": txt(centre), "rayon": rayon, "evenements": ev}
+    return sortie
+
+
+def fonctions():
+    """Les fonctions qui lancent les scenes (ou les mettent en attente), l'attente elle-meme et la rediffusion."""
+    f = {}
+    for i, nom in enumerate(ORDRE, start=1):
+        lignes = [f"# [claude-build] Lance la scene « {nom} », ou la met en attente si une autre joue.",
+                  "scoreboard players operation #libre cine = #t cine",
+                  f"execute if score #libre cine matches 0 run function atelier:station_cine_debut_{nom}",
+                  f"execute unless score #libre cine matches 0 run scoreboard players set #attente station {i}"]
+        if nom == "depart":
+            lignes.insert(1, "scoreboard players set #dep station 1")
+        if nom in ETAPES:
+            lignes += [f"scoreboard players set #etape station {ETAPES[nom]}", "scoreboard players set #calme station 0"]
+        f[f"station_scene_{nom}"] = "\n".join(lignes) + "\n"
+    f["station_attente"] = "\n".join(["# [claude-build] La scene en cours est finie : celle qui attendait part.",
+                                      *[f"execute if score #attente station matches {i} run function atelier:station_cine_debut_{nom}" for i, nom in enumerate(ORDRE, start=1)],
+                                      "scoreboard players set #attente station 0"]) + "\n"
+    f["station_rejoue"] = "\n".join(["# [claude-build] Trois minutes sans avancer : la scene de l'etape ou l'on en est se rejoue (sans rien changer au monde).",
+                                     "scoreboard players set #calme station 0",
+                                     *[f"execute if score #etape station matches {e} run function atelier:station_cine_debut_{nom}" for nom, e in ETAPES.items()]]) + "\n"
+    return f
+
+
+def tick(coin_hall, boite_hall):
+    """Les lignes du tick : la scene de depart (une fois), l'attente, la rediffusion."""
+    return [f"execute if score #dep station matches 0 positioned {coin_hall} if entity @a[gamemode=!spectator,{boite_hall}] run function atelier:station_scene_depart",
+            "execute if score #attente station matches 1.. unless score #t cine matches 1.. run function atelier:station_attente",
+            "execute if score #etape station matches 1.. run scoreboard players add #calme station 1",
+            f"execute if score #calme station matches {REDIFFUSION}.. unless score #t cine matches 1.. run function atelier:station_rejoue"]

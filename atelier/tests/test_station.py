@@ -105,7 +105,7 @@ class TestFonctions(unittest.TestCase):
         t = F["station_levier_sas"]
         self.assertIn("matches 0 run function atelier:station_cine_debut_sas", t)
         self.assertIn("unless score #libre cine matches 0 run function atelier:station_sas_ouvrir", t)
-        self.assertIn("la Cape lestée se trouve dans l'une des cabines orange".lower(), F["station_vestiaire_entree"].lower())
+        self.assertNotIn("cabines orange", F["station_vestiaire_entree"])                    # plus de message : la scene « cape » montre le casier (refonte, 10/12)
 
     def test_les_portes_du_vestiaire_et_du_sas_sont_des_cloisons_a_barriere(self):
         for nom, cases in (("sas", INFOS["vanne_sas"]), ("vestiaire", INFOS["porte_vestiaire"])):
@@ -469,10 +469,8 @@ class TestVannesEtBarrages(unittest.TestCase):
             self.assertIn(f"if block {ds.txt((x, y, z))} donjon:plaque_station[active=true]", ligne[0])    # plus de detection d'un joueur debout : le mod decide (leste)
             self.assertIn(f"setblock {ds.txt((x, y, z))} donjon:plaque_station[active=false,waterlogged=true]", F["station_reset"])
 
-    def test_le_message_du_levier_disparait_une_fois_le_levier_tire(self):
-        ligne = [l for l in lignes("station_objectif") if "le levier qui est apparu" in l]
-        self.assertEqual(len(ligne), 1)
-        self.assertIn("if score #sasp station matches 0 ", ligne[0])
+    def test_plus_de_message_pour_le_levier(self):
+        self.assertFalse([l for l in lignes("station_objectif") if "le levier qui est apparu" in l])      # la scene levier_sas le montre (refonte, 10/12)
 
     def test_la_mort_du_scaphandrier_se_voit_en_deux_plans(self):
         mort = F["station_c_boss_mort"]
@@ -499,10 +497,11 @@ class TestVannesEtBarrages(unittest.TestCase):
 
     def test_les_cameras_des_nouvelles_scenes_voient_leur_sujet(self):
         """A chaque image : la camera est dans le vide ou dans l'eau, et rien de plein ne la separe du sujet (qui est la derniere partie du trajet)."""
-        libre = ("minecraft:air", "minecraft:water", "minecraft:light", "donjon:courant_station")
+        libre = ("minecraft:air", "minecraft:water", "minecraft:light", "donjon:courant_station",
+                 "minecraft:barrier")                     # invisible : celle de la porte du Vestiaire, qui se leve pendant la scene « cape »
         o = ds.ORIGINE
-        for nom in ("plaque1", "plaque2", "plaque3", "scaph", "scaph_grille"):
-            images = [l.split() for l in lignes(f"station_cine_{nom}") if " run tp @e[type=minecraft:armor_stand,tag=cine_cam] " in l]
+        for nom in ("plaque1", "plaque2", "plaque3", "scaph", "scaph_grille", "depart", "volant_1", "volant_2", "volant_3", "cape", "levier_sas"):
+            images = [l.split() for l in lignes(f"station_cine_{nom}") if " run tp @e[type=minecraft:item_display,tag=cine_cam] " in l]
             self.assertGreater(len(images), 60, nom)
             for mots in images:
                 i = mots.index("tp") + 2
@@ -685,3 +684,77 @@ class TestRefontePiscine(unittest.TestCase):
         apres = {(0, 0, 0): ("donjon:transat_pied", ()), (1, 0, 0): ("minecraft:stone", ())}
         retouches = {(0, 0, 0): ("minecraft:air", ()), (1, 0, 0): ("minecraft:air", ()), (2, 0, 0): ("minecraft:glass", ())}
         self.assertEqual(rc.conflits(avant, apres, retouches), [((0, 0, 0), avant[(0, 0, 0)], apres[(0, 0, 0)], retouches[(0, 0, 0)])])
+
+
+class TestScenesZone1(unittest.TestCase):
+    """Les scenes sans texte du Hall et du Vestiaire (refonte, Luca 10/12 : une scene doit faire comprendre quoi faire et ou aller)."""
+    ZONE1 = ("station_volant_", "station_trait_", "station_vestiaire_", "station_cape", "station_levier_sas", "station_scene_",
+             "station_cine_depart", "station_cine_debut_depart", "station_cine_volant", "station_cine_debut_volant", "station_cine_cape",
+             "station_cine_debut_cape", "station_cine_levier", "station_cine_debut_levier", "station_cine_sas", "station_attente", "station_rejoue")
+
+    def test_zone1_sans_texte(self):
+        for nom, texte in F.items():
+            if nom.startswith(self.ZONE1):
+                for mot in (" title ", "actionbar", "tellraw", "subtitle"):
+                    self.assertNotIn(mot, " " + texte, f"{nom} : {mot}")
+        objectif = F["station_objectif"]
+        for phrase in ("tourne les 3 valves", "Prends la Cape", "Tire le levier"):
+            self.assertNotIn(phrase, objectif)
+
+    def test_camera_invisible(self):
+        texte = "\n".join(t for n, t in F.items() if n.startswith("station_cine"))
+        self.assertNotIn("armor_stand", texte)
+        self.assertIn("item_display", texte)
+
+    def test_les_scenes_existent(self):
+        for nom in ("depart", "volant_1", "volant_2", "volant_3", "cape", "levier_sas"):
+            self.assertIn(f"station_cine_debut_{nom}", F)
+
+    def test_declencheurs(self):
+        self.assertTrue(any("station_scene_depart" in l for l in lignes("station_tick")))
+        for k in (1, 2, 3):
+            self.assertIn("function atelier:station_scene_volant_" + str(k), F[f"station_trait_fin_{k}"])
+        self.assertIn("function atelier:station_scene_cape", F["station_vestiaire_ouvrir"])
+        self.assertIn("function atelier:station_scene_levier_sas", F["station_cape_prise"])
+
+    def test_scenes_volants_en_file(self):
+        """Une scene qui ne peut pas partir (une autre joue) attend la fin de celle en cours."""
+        lancer = lignes("station_scene_volant_2")
+        self.assertTrue(any("if score #libre cine matches 0 run function atelier:station_cine_debut_volant_2" in l for l in lancer))
+        self.assertTrue(any("unless score #libre cine matches 0 run scoreboard players set #attente station" in l for l in lancer))
+        self.assertTrue(any("#attente station matches 1.." in l and "station_attente" in l and "unless score #t cine matches 1.." in l
+                            for l in lignes("station_tick")))
+        attente = F["station_attente"]
+        for nom in ("volant_1", "volant_2", "volant_3", "cape", "levier_sas"):
+            self.assertIn(f"function atelier:station_cine_debut_{nom}", attente)
+
+    def test_depart_une_seule_fois(self):
+        tick = [l for l in lignes("station_tick") if "station_scene_depart" in l]
+        self.assertEqual(len(tick), 1)
+        self.assertIn("#dep station matches 0", tick[0])
+        self.assertIn("scoreboard players set #dep station 1", F["station_scene_depart"])
+        self.assertIn("scoreboard players set #dep station 0", F["station_reset"])
+
+    def test_rediffusion_3_min(self):
+        tick = lignes("station_tick")
+        self.assertTrue(any(l.endswith("scoreboard players add #calme station 1") for l in tick))
+        self.assertTrue(any("#calme station matches 3600.." in l and "station_rejoue" in l and "unless score #t cine matches 1.." in l for l in tick))
+        for nom in ("depart", "cape", "levier_sas"):
+            self.assertIn("scoreboard players set #calme station 0", F[f"station_scene_{nom}"])
+        rejoue = F["station_rejoue"]
+        self.assertIn("scoreboard players set #calme station 0", rejoue)
+        for nom in ("depart", "cape", "levier_sas"):
+            self.assertIn(f"function atelier:station_cine_debut_{nom}", rejoue)
+
+    def test_rediffusion_s_arrete_au_sas(self):
+        self.assertIn("scoreboard players set #etape station 0", F["station_levier_sas"])
+
+    def test_scenes_ne_changent_pas_le_monde(self):
+        """Rejouees, elles ne doivent rien reposer : que des sons et des particules."""
+        for nom in ("depart", "volant_1", "cape", "levier_sas"):
+            for l in lignes(f"station_cine_{nom}"):
+                if " run " in l and not l.split(" run ", 1)[1].startswith("tp "):
+                    commande = l.split(" run ", 1)[1]
+                    self.assertTrue(commande.startswith(("execute", "particle", "playsound")), f"{nom} : {commande}")
+                    self.assertNotIn("setblock", commande)
+                    self.assertNotIn("function", commande)
