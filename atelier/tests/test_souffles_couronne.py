@@ -128,12 +128,11 @@ class TestCouronne(unittest.TestCase):
                                                 (p[0], p[1] - 1, p[2])) if v not in eaux and not dur(v)]
         self.assertFalse(fuites[:8])
 
-    def test_deux_roues_au_fond_du_bassin_a_l_arret(self):
+    def test_plus_de_roue_au_fond_du_bassin(self):
+        # elles ne servaient a rien (Luca, 10/12) : le bassin garde son eau
         for x in (-4, 4):
-            bloc = BLOCS[(x, 95, 58)]
-            self.assertEqual(bloc[0], "donjon:roue_aubes")
-            etat = dict(bloc[1])
-            self.assertEqual((etat["lancee"], etat["fixee"], etat["waterlogged"]), ("false", "false", "true"))
+            self.assertEqual(BLOCS[(x, 95, 58)][0], "minecraft:water")
+        self.assertFalse([p for p, (n, _) in couronne().items() if n == "donjon:roue_aubes"])
 
     def test_quatre_mats_avec_leur_ancrage(self):
         for dx in (-11, 11):

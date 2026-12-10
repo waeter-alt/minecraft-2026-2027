@@ -1,7 +1,7 @@
 # [claude-build]
 """
 souffles_couronne.py - la fin de la Tour des Souffles (version 6a) : derriere la Porte des Trois Pennes, un couloir, l'escalier du ciel (32
-demi-marches), la passerelle, puis la Couronne (une ile ronde de 44 de large : un bassin et ses deux roues, quatre mats a ancrage et a hune) ou vit le
+demi-marches), la passerelle, puis la Couronne (une ile ronde de 44 de large : un bassin, quatre mats a ancrage et a hune) ou vit le
 Seraphin, et en contrebas le lac ou finit le Grand Saut. D'apres le dossier de conception (§ 7) ; les ecarts sont dans
 atelier/docs/donjon_souffles_plan.md : la Couronne est une ile a part, au sud (la cime de l'arbre geant occupe le dessus du Puits).
 Memes coordonnees que souffles_puits.py. Pur calcul : construire(puits_blocs, infos) rend les blocs, perce la paroi du Puits derriere la porte
@@ -28,7 +28,6 @@ Y_ANCRE = Y1 + 13
 Y_HUNE = Y_ANCRE - 3                                        # on s'y tient deux blocs sous l'ancrage, pour frapper le Roc perche
 # ronde, de 5 de large : carree, ses coins cacheraient l'ancrage depuis le sol jusqu'a 13,5 blocs du mat en diagonale
 HUNE = tuple((i, j) for i in range(-2, 3) for j in range(-2, 3) if 0 < i * i + j * j <= 4)
-ROUES = ((-4, Y1 - 5, CENTRE[1]), (4, Y1 - 5, CENTRE[1]))
 OUVERTURE_NORD = tuple((x, 36) for x in (-1, 0, 1))
 BORD_EST = tuple((22, Y1 + 1, z) for z in range(56, 61))    # le garde-corps qui s'ouvre a la victoire : le Grand Saut
 COFFRES = tuple((-18, Y1 + 1, z) for z in (52, 54, 56, 60, 62, 64))
@@ -145,8 +144,6 @@ def _couronne(b):
         else:
             b[(x, Y1, z)] = S("donjon:dalle_lumineuse") if x % 6 == 0 and (z - cz) % 6 == 0 else aa._dalle(x, z)
     _dessous(b, CENTRE, RAYON, Y1 - 1, 14, 1.45, 611, sauf=lambda x, y, z: (x, z) in creux and y >= Y1 - 6)
-    for p in ROUES:
-        b[p] = S("donjon:roue_aubes", facing="east", lancee=False, fixee=False, phase=0, elan=0, waterlogged=True)
     for x, z in MATS:
         for y in range(Y1 + 1, Y_ANCRE):
             b[(x, y, z)] = S("quartz_pillar", axis="y")
