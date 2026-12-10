@@ -115,6 +115,10 @@ Le client ouvre le monde, affiche chaque écran demandé avec des données facti
 
 **Code** : `client/dev/UiShot` (déroulé), `UiScenarios` (cibles et données factices : **ajoute une cible pour chaque nouvel écran**), `DevOverrides` (valeurs factices), `LayoutProbe` + mixin `GuiGraphicsProbeMixin` (détection des débordements), `mixin/client/MouseHandlerMixin` (souris figée).
 
+## 3 bis. ShaderBench : coût et rendu des réglages du shader
+
+Mesure le temps GPU de chaque jeu de réglages de Solas sur quelques vues de la cité, avec une capture par vue. Mode d'emploi et derniers résultats : `mod/docs/shader-solas.md`.
+
 ## 4. Scénarios : une colonie qui tourne en accéléré
 
 Pour tout ce qui a besoin d'une vraie colonie. Le jeu tourne aussi vite que la machine le permet (~36 s par journée de jeu), prend des mesures à intervalles réguliers, et finit par des lignes PASS / FAIL.

@@ -11,6 +11,8 @@ public final class ArrierePlan
 {
     public static final boolean ACTIF = Boolean.getBoolean("interregne.arrierePlan");
     public static final int FPS_MAX = 30;
+    /** Cap while {@link ShaderBench} times frames: high enough to keep the GPU at its working clocks, bounded all the same. */
+    public static final int FPS_MESURE = 240;
 
     private ArrierePlan()
     {
