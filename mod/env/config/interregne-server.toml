@@ -87,7 +87,7 @@
 	# Default: 1
 	# Range: 0 ~ 64
 	productionPerLevel = 1
-	#Extra goods per cycle for each decorative field planted with the farm's crop
+	#Plantation only: extra goods per cycle for each plantation field, shared between the staffed plantations
 	# Default: 1
 	# Range: 0 ~ 64
 	fieldBonus = 1

@@ -3,7 +3,6 @@ package fr.kodistan.interregne.client.hut;
 import com.minecolonies.api.colony.buildingextensions.IBuildingExtension;
 import com.minecolonies.api.colony.buildings.views.IBuildingView;
 import com.minecolonies.api.util.BlockPosUtil;
-import com.minecolonies.core.colony.buildingextensions.FarmField;
 import com.minecolonies.core.colony.buildingextensions.PlantationField;
 import com.minecolonies.core.colony.buildings.moduleviews.FieldsModuleView;
 import com.minecolonies.core.colony.buildings.workerbuildings.BuildingPlantation;
@@ -22,9 +21,9 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * The fields a farmer or a plantation works: each field with what grows there, where it is, and a button to take it
- * or let it go, in manual mode; in automatic mode the building picks its fields itself. Replaces MineColonies' field
- * pages.
+ * The fields a plantation works: each field with what grows there, where it is, and a button to take it or let it go,
+ * in manual mode; in automatic mode the building picks its fields itself. Replaces MineColonies' field pages (the
+ * farm has none: its field is part of its own plan).
  */
 public final class FieldsScreen extends ModuleScreen
 {
@@ -115,17 +114,7 @@ public final class FieldsScreen extends ModuleScreen
 
             ItemStack crop = new ItemStack(Items.WHEAT_SEEDS);
             String name = "Champ sans graine";
-            String extra = null;
-            if (field instanceof FarmField farm)
-            {
-                if (!farm.getSeed().isEmpty())
-                {
-                    crop = farm.getSeed();
-                    name = crop.getHoverName().getString();
-                }
-                extra = "ensuite : " + farm.getFieldStage().getNextStage().getStageText().getString().toLowerCase(java.util.Locale.FRENCH);
-            }
-            else if (field instanceof PlantationField plantation)
+            if (field instanceof PlantationField plantation)
             {
                 crop = new ItemStack(plantation.getModule().getItem());
                 name = crop.getHoverName().getString();
@@ -177,8 +166,7 @@ public final class FieldsScreen extends ModuleScreen
             graphics.drawString(font, Component.literal(fit(name, textW)).withStyle(ChatFormatting.BOLD), x + 23, y + 3, Palette.INK, false);
             // Despite its name, MineColonies returns the distance itself
             final int distance = field.getSqDistance(building);
-            final String where = "à " + distance + " blocs " + direction(BlockPosUtil.calcDirection(building.getPosition(), field.getPosition()))
-                                   + (extra == null ? "" : " · " + extra);
+            final String where = "à " + distance + " blocs " + direction(BlockPosUtil.calcDirection(building.getPosition(), field.getPosition()));
             graphics.drawString(font, fit(where, textW), x + 23, y + 12, Palette.MUTED, false);
             y += ROW_H;
         }

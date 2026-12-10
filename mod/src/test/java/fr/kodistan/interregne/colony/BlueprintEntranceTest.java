@@ -1,5 +1,6 @@
 package fr.kodistan.interregne.colony;
 
+import com.google.gson.JsonObject;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtAccounter;
@@ -11,6 +12,8 @@ import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -73,20 +76,63 @@ class BlueprintEntranceTest
         try (InputStream in = BlueprintEntranceTest.class.getResourceAsStream("/blueprints/interregne/interregne/" + path + ".blueprint"))
         {
             assertNotNull(in, path + ".blueprint is missing from the resources");
-            final CompoundTag root = NbtIo.readCompressed(in, NbtAccounter.unlimitedHeap());
-            final int sx = root.getShort("size_x");
-            final int sy = root.getShort("size_y");
-            final int sz = root.getShort("size_z");
-            final int[] packed = root.getIntArray("blocks");
-            final int[] cells = new int[sx * sy * sz];
-            // two palette indexes per int, high half first, index = (y * sizeZ + z) * sizeX + x
-            for (int i = 0; i < cells.length; i++)
-            {
-                cells[i] = (i % 2 == 0 ? packed[i / 2] >>> 16 : packed[i / 2]) & 0xFFFF;
-            }
-            final CompoundTag hut = root.getCompound("optional_data").getCompound("structurize").getCompound("primary_offset");
-            return new Level(sx, sy, sz, cells, root.getList("palette", Tag.TAG_COMPOUND), hut.getInt("x"), hut.getInt("y"), hut.getInt("z"));
+            return level(NbtIo.readCompressed(in, NbtAccounter.unlimitedHeap()));
         }
+    }
+
+    private static Level level(final CompoundTag root)
+    {
+        final int sx = root.getShort("size_x");
+        final int sy = root.getShort("size_y");
+        final int sz = root.getShort("size_z");
+        final int[] packed = root.getIntArray("blocks");
+        final int[] cells = new int[sx * sy * sz];
+        // two palette indexes per int, high half first, index = (y * sizeZ + z) * sizeX + x
+        for (int i = 0; i < cells.length; i++)
+        {
+            cells[i] = (i % 2 == 0 ? packed[i / 2] >>> 16 : packed[i / 2]) & 0xFFFF;
+        }
+        final CompoundTag hut = root.getCompound("optional_data").getCompound("structurize").getCompound("primary_offset");
+        return new Level(sx, sy, sz, cells, root.getList("palette", Tag.TAG_COMPOUND), hut.getInt("x"), hut.getInt("y"), hut.getInt("z"));
+    }
+
+    /** The part of a level inside the box lo..hi, relative to the hut (bounds included). */
+    private static Level crop(final Level l, final int[] lo, final int[] hi)
+    {
+        final int sx = hi[0] - lo[0] + 1;
+        final int sy = hi[1] - lo[1] + 1;
+        final int sz = hi[2] - lo[2] + 1;
+        final int[] cells = new int[sx * sy * sz];
+        for (int y = 0; y < sy; y++)
+        {
+            for (int z = 0; z < sz; z++)
+            {
+                for (int x = 0; x < sx; x++)
+                {
+                    cells[(y * sz + z) * sx + x] = l.cells[((y + lo[1] + l.hy) * l.sz + z + lo[2] + l.hz) * l.sx + x + lo[0] + l.hx];
+                }
+            }
+        }
+        return new Level(sx, sy, sz, cells, l.palette, -lo[0], -lo[1], -lo[2]);
+    }
+
+    private static final Pattern POSITION = Pattern.compile("(-?\\d+),(-?\\d+),(-?\\d+)");
+
+    /** What {@link #entrance} found, with every position given from the hut, so two boxes can be compared. */
+    private static String fromTheHut(final Object found, final Level l)
+    {
+        if (found instanceof int[] bay)
+        {
+            return "door bay at " + (bay[0] - l.hx) + "," + (bay[1] - l.hz) + " from the hut, " + bay[2] + " block(s) from the front edge";
+        }
+        final Matcher m = POSITION.matcher((String) found);
+        final StringBuilder out = new StringBuilder();
+        while (m.find())
+        {
+            m.appendReplacement(out, (Integer.parseInt(m.group(1)) - l.hx) + "," + (Integer.parseInt(m.group(2)) - l.hy) + ","
+                    + (Integer.parseInt(m.group(3)) - l.hz));
+        }
+        return m.appendTail(out) + " (from the hut)";
     }
 
     /**
@@ -181,6 +227,36 @@ class BlueprintEntranceTest
                 else if (!first.equals(where))
                 {
                     problems.add(pack + level + ": the door is at " + where + ", level 1 has it at " + first);
+                }
+            }
+        }
+        assertEquals(List.of(), problems);
+    }
+
+    /**
+     * The farms of interregne_fermes keep MineColonies' building, whose door often fails the rule above (question Q2 of
+     * the fermes-champ chantier): no regression only. The entrance found in each farm is the one found in the same plan
+     * cut down to the original building's box (fields.json), so the field added behind never moves nor blocks the door.
+     */
+    @Test
+    void theFarmFieldLeavesTheDoorAsItWas() throws Exception
+    {
+        final JsonObject fields = FarmBlueprintTest.fields();
+        final List<String> problems = new ArrayList<>();
+        for (final String variant : FarmBlueprintTest.variants())
+        {
+            final JsonObject box = fields.getAsJsonObject(variant).getAsJsonObject("box");
+            final int[] lo = FarmBlueprintTest.xyz(box.get("lo"));
+            final int[] hi = FarmBlueprintTest.xyz(box.get("hi"));
+            for (int level = 1; level <= 5; level++)
+            {
+                final Level farm = level(FarmBlueprintTest.root(variant, level));
+                final Level original = crop(farm, lo, hi);
+                final String now = fromTheHut(entrance(farm), farm);
+                final String before = fromTheHut(entrance(original), original);
+                if (!now.equals(before))
+                {
+                    problems.add(variant + level + ": " + now + ", the original building gives " + before);
                 }
             }
         }

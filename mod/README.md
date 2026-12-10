@@ -45,7 +45,7 @@ Code dans `src/main/java/fr/kodistan/interregne/production/`.
 |---|---|---|
 | Éleveurs (poules, vaches, moutons, cochons, lapins) | viande et sous-produits par niveau | enclos repeuplé à chaque amélioration |
 | Pêcheur | morue et saumon | eau du plan colmatée |
-| Ferme | sa culture (choisie avant construction) | champs d'épouvantail incassables, mûrs, qui renforcent les fermes de la même culture |
+| Ferme | sa culture (choisie avant construction) | un champ dans le plan de la ferme, planté mûr avec la culture choisie, qui grandit avec elle et la suit quand elle change ; incassable, jamais récolté |
 | Bûcheron | vrai travail ; forêt plantée à la construction, pousse accélérée | — |
 | Restaurant | cuisine sans combustible, menu automatique, cuit le surplus de l'entrepôt | — |
 | Plantation | canne à sucre, cactus, bambou ; chaque bloc de champ ajoute sa plante | champs poussés d'un coup, incassables, jamais récoltés |

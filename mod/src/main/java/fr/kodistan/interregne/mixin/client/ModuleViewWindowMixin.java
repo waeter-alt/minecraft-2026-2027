@@ -19,7 +19,6 @@ import com.minecolonies.core.colony.buildings.moduleviews.MinerGuardAssignModule
 import com.minecolonies.core.colony.buildings.moduleviews.MinerLevelManagementModuleView;
 import com.minecolonies.core.colony.buildings.moduleviews.RestaurantMenuModuleView;
 import com.minecolonies.core.colony.buildings.moduleviews.ToolModuleView;
-import com.minecolonies.core.colony.buildings.workerbuildings.BuildingFarmer;
 import com.minecolonies.core.colony.buildings.workerbuildings.BuildingPlantation;
 import fr.kodistan.interregne.client.hut.ModuleScreens;
 import org.spongepowered.asm.mixin.Mixin;
@@ -32,7 +31,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  */
 @Mixin(value = {ItemListModuleView.class, FoodItemListModuleView.class, EntityListModuleView.class, MinimumStockModuleView.class,
   BuildingStatisticsModuleView.class, RequestTaskModuleView.class, CraftingModuleView.class, RestaurantMenuModuleView.class, ToolModuleView.class,
-  BuildingFarmer.FarmerFieldsModuleView.class, BuildingPlantation.PlantationFieldsModuleView.class, MinerLevelManagementModuleView.class,
+  BuildingPlantation.PlantationFieldsModuleView.class, MinerLevelManagementModuleView.class,
   MinerGuardAssignModuleView.class, GraveyardManagementModuleView.class, EnchanterStationsModuleView.class, WarehouseOptionsModuleView.class,
   ExpeditionLogModuleView.class, CourierAssignmentModuleView.class, MinerAssignmentModuleView.class}, remap = false)
 public abstract class ModuleViewWindowMixin
