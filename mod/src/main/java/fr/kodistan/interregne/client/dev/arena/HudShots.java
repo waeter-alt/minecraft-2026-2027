@@ -2,24 +2,35 @@ package fr.kodistan.interregne.client.dev.arena;
 
 import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.IColonyManager;
+import fr.kodistan.interregne.arena.objective.ArenaObjectives;
 import fr.kodistan.interregne.client.arena.Announcer;
+import fr.kodistan.interregne.client.arena.BountyHud;
 import fr.kodistan.interregne.client.arena.ClientArena;
+import fr.kodistan.interregne.client.arena.EventBannerHud;
+import fr.kodistan.interregne.client.arena.GimmickHudLayer;
+import fr.kodistan.interregne.client.arena.HitMarkerHud;
+import fr.kodistan.interregne.client.arena.parts.CommonClientParts;
 import fr.kodistan.interregne.client.dev.UiScenarios;
 import fr.kodistan.interregne.colony.ColonyColors;
 import fr.kodistan.interregne.network.ColonyColorsPayload;
 import fr.kodistan.interregne.network.ArenaEnterPayload;
 import fr.kodistan.interregne.network.ArenaEventPayload;
+import fr.kodistan.interregne.network.ArenaGimmickPayload;
+import fr.kodistan.interregne.network.ArenaHitPayload;
 import fr.kodistan.interregne.network.ArenaStatePayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.core.Holder;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.common.NeoForge;
 
@@ -40,7 +51,8 @@ import java.util.UUID;
  *   <li>{@code arene-hud-fil-renforts}: the feed with reinforcement kills (banner in the killer's colour) and trap kills
  *   (cog).</li>
  *   <li>{@code arene-sous-titres}: the vanilla subtitles on, eight arena sounds just played around the player, over the
- *   HUD's bottom right corner (ammunition and streak on one row under them).</li>
+ *   HUD's bottom right corner (ammunition and streak on one row under them): the kill feed gives way to them.</li>
+ *   <li>{@code arene-hud-complet}: the whole HUD at once (mod/docs/arenes-gameplay.md, 12).</li>
  * </ul>
  * The client stays "in the arena" after the captures, until the next logout.
  */
@@ -89,11 +101,51 @@ public final class HudShots
                 // The subtitle overlay starts listening at its first frame with the option on: the sounds come after it
                 soundsIn = 3;
             }));
+            case "arene-hud-complet" -> targets.add(new UiScenarios.Target("arene-hud-complet", 10, HudShots::everything));
             default -> {
                 return false;
             }
         }
         return true;
+    }
+
+    /**
+     * Everything at once, the worst case of a busy minute: the six effect icons, a full kill feed, two bonuses, low
+     * ammunition and a streak, an announcement with one waiting, an active event's banner, two objectives (one contested,
+     * one waiting), a bounty on a long name behind the player, the kill marker and a streak reward. Nothing may cover
+     * anything else at any of the three sizes.
+     */
+    private static void everything()
+    {
+        hud(new ArenaEnterPayload("portes", "Les Portes", "fermee"), 60_000);
+        final Minecraft mc = Minecraft.getInstance();
+        final LocalPlayer player = mc.player;
+        final String self = player.getGameProfile().getName();
+        Announcer.demo(new Announcer.Announcement("interregne.arena.announce.penta", "interregne.arena.announce.streak.5", self, "penta", true),
+          900, List.of(new Announcer.Announcement("interregne.arena.announce.shutdown", null, "Ragnhild", "interruption", false)));
+        final Vec3 look = Vec3.directionFromRotation(0, player.getYRot());
+        final Vec3 right = new Vec3(-look.z, 0, look.x);
+        final Vec3 eye = player.getEyePosition().add(0, -1.5, 0);
+        final CompoundTag extra = new CompoundTag();
+        final ListTag details = new ListTag();
+        final CompoundTag first = new CompoundTag();
+        first.putInt("i", 0);
+        details.add(first);
+        final CompoundTag waiting = new CompoundTag();
+        waiting.putInt("i", 1);
+        waiting.putInt("attente", 12 * 20);
+        details.add(waiting);
+        extra.put(ArenaObjectives.EXTRA_LIST, details);
+        final List<ArenaGimmickPayload.Objective> objectives = List.of(
+          new ArenaGimmickPayload.Objective("feu_tour", ArenaObjectives.ZONE, eye.add(look.scale(22)).add(right.scale(-7)), 0.6F, -1, "Ariuk_le_Grand", true, false),
+          new ArenaGimmickPayload.Objective("forge", ArenaObjectives.ZONE, eye.add(look.scale(-25)).add(right.scale(4)), 0F, -1, "", false, false));
+        final ArenaGimmickPayload.Bounty bounty = new ArenaGimmickPayload.Bounty(UUID.nameUUIDFromBytes("prime".getBytes()), "WWWWWWWWWWWWWWWW", 6, 3,
+          player.position().add(new Vec3(-28, 2, -28).yRot((float) Math.toRadians(-player.getYRot()))));
+        EventBannerHud.freeze(true);
+        GimmickHudLayer.demo(new ArenaGimmickPayload("portes", "maelstrom", ArenaGimmickPayload.ACTIVE, 260, 400, objectives, bounty, -1, 0, extra));
+        BountyHud.demoSince(400);
+        HitMarkerHud.demo(ArenaHitPayload.Kind.KILL, 4);
+        CommonClientParts.StreakRewardHud.demo("plein", 5);
     }
 
     /** Ticks given to the subtitles' capture: the sounds play 3 ticks in, the subtitles last 3 s. */
@@ -179,8 +231,11 @@ public final class HudShots
         final UUID enemy = UUID.nameUUIDFromBytes("Ragnhild".getBytes());
         ColonyColors.receive(new ColonyColorsPayload(Map.of(DEMO_COLONY, NAVY, DEMO_ENEMY_COLONY, 0xC03A2B), Map.of(self, NAVY)));
         ClientArena.onEvent(kill(enemy, "Ragnhild", DEMO_ENEMY_COLONY, ally, "Sigebert", DEMO_COLONY, 2, true, true));
+        // As the server does: every credited kill as KILL, then the trap's TRAP_KILL for the same death
+        ClientArena.onEvent(kill(ally, "Sigebert", DEMO_COLONY, enemy, "Ragnhild", DEMO_ENEMY_COLONY, 1, false, true));
         ClientArena.onEvent(trapKill(ally, "Sigebert", DEMO_COLONY, enemy, "Ragnhild", DEMO_ENEMY_COLONY, 1));
         ClientArena.onEvent(kill(self, selfName, DEMO_COLONY, UUID.nameUUIDFromBytes("Chevalier_Brumel".getBytes()), "Chevalier_Brumel", 7, 5, true, true));
+        ClientArena.onEvent(kill(enemy, "Ragnhild", DEMO_ENEMY_COLONY, self, selfName, DEMO_COLONY, 3, false, true));
         ClientArena.onEvent(trapKill(enemy, "Ragnhild", DEMO_ENEMY_COLONY, self, selfName, DEMO_COLONY, 3));
         ClientArena.onEvent(kill(ally, "Sigebert", DEMO_COLONY, UUID.nameUUIDFromBytes("WWWWWWWWWWWWWWWW".getBytes()), "WWWWWWWWWWWWWWWW", 8, 7, true, false));
     }

@@ -3,6 +3,8 @@ package fr.kodistan.interregne.client.arena;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.client.hud.InterregneHud;
 import fr.kodistan.interregne.colony.ColonyColors;
+import fr.kodistan.interregne.mixin.client.GuiSubtitlesAccessor;
+import fr.kodistan.interregne.mixin.client.SubtitleOverlayAccessor;
 import fr.kodistan.interregne.network.ArenaEnterPayload;
 import fr.kodistan.interregne.network.ArenaEventPayload;
 import fr.kodistan.interregne.network.ArenaStatePayload;
@@ -10,6 +12,7 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.SubtitleOverlay;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -261,7 +264,7 @@ public final class ArenaHudLayer
         final int height = (int) (graphics.guiHeight() / scale);
         topLeft(graphics, font, state, FMLEnvironment.production ? MARGIN : Math.max(MARGIN, (int) Math.ceil(DEV_OVERLAY_BOTTOM / scale)));
         final int feedTop = (int) Math.ceil(Layout.feedTop(beneficial, harmful, mc.isDemo(), (int) (MARGIN * scale)) / scale);
-        killFeed(graphics, font, width, feedTop, now);
+        killFeed(graphics, font, width, feedTop, (int) (subtitlesTop(graphics) / scale), now);
         bottomRight(graphics, font, state, width, height);
         graphics.pose().popPose();
 
@@ -387,22 +390,78 @@ public final class ArenaHudLayer
 
     // Top right: the kill feed, under the effect icons
 
-    private static void killFeed(final GuiGraphics graphics, final Font font, final int screenWidth, final int top, final long now)
+    /**
+     * @param bottom the GUI y the feed must not pass: the top of the vanilla subtitles, which stack up the same right
+     *               edge; on a short screen the oldest lines give way to them
+     */
+    private static void killFeed(final GuiGraphics graphics, final Font font, final int screenWidth, final int top, final int bottom,
+      final long now)
     {
-        final List<ClientArena.Received> lines = Layout.feed(ClientArena.events(), ClientArena.Received::atMillis,
+        final List<ClientArena.Received> lines = Layout.feed(withoutTrapDoubles(ClientArena.events()), ClientArena.Received::atMillis,
           received -> isFeedLine(received.event().kind()), now);
         int y = top;
         for (final ClientArena.Received line : lines)
         {
+            if (y + FEED_LINE > bottom - Layout.GAP)
+            {
+                break;
+            }
             feedLine(graphics, font, line.event(), screenWidth - MARGIN, y);
             y += FEED_LINE + 1;
         }
+    }
+
+    /**
+     * The GUI y of the top of the vanilla subtitles, as drawn at the last frame (one line of 10 each, the lowest 35 above
+     * the bottom, a 5 pixel half line above its centre); the screen's height when none is shown.
+     */
+    private static int subtitlesTop(final GuiGraphics graphics)
+    {
+        final Minecraft mc = Minecraft.getInstance();
+        if (!mc.options.showSubtitles().get())
+        {
+            return graphics.guiHeight();
+        }
+        final SubtitleOverlay overlay = ((GuiSubtitlesAccessor) mc.gui).interregne$subtitleOverlay();
+        final int shown = ((SubtitleOverlayAccessor) overlay).interregne$audibleSubtitles().size();
+        return shown == 0 ? graphics.guiHeight() : graphics.guiHeight() - 35 - (shown - 1) * 10 - 5;
     }
 
     /** A death by a player's hand or a trap's: {@code TRAP_KILL} stands for the kill line of a trap's victim. */
     static boolean isFeedLine(final ArenaEventPayload.Kind kind)
     {
         return kind == ArenaEventPayload.Kind.KILL || kind == ArenaEventPayload.Kind.TRAP_KILL;
+    }
+
+    /**
+     * The server sends a trap's kill twice: the {@code KILL} every credited kill gets, then a {@code TRAP_KILL} for the
+     * same killer and victim. The {@code TRAP_KILL} takes the {@code KILL}'s place, so the death shows once, with the gear.
+     */
+    static List<ClientArena.Received> withoutTrapDoubles(final List<ClientArena.Received> events)
+    {
+        final List<ClientArena.Received> kept = new ArrayList<>(events);
+        for (int i = 0; i < kept.size(); i++)
+        {
+            final ArenaEventPayload trap = kept.get(i).event();
+            if (trap.kind() != ArenaEventPayload.Kind.TRAP_KILL)
+            {
+                continue;
+            }
+            for (int j = i - 1; j >= 0; j--)
+            {
+                final ArenaEventPayload kill = kept.get(j).event();
+                if (kill.kind() == ArenaEventPayload.Kind.KILL && kill.victim().equals(trap.victim()))
+                {
+                    if (kill.killer().equals(trap.killer()))
+                    {
+                        kept.remove(j);
+                        i--;
+                    }
+                    break;
+                }
+            }
+        }
+        return kept;
     }
 
     private static void feedLine(final GuiGraphics graphics, final Font font, final ArenaEventPayload event, final int right, final int y)
