@@ -1,5 +1,6 @@
 // [claude-build] Ce que le Donjon Suspendu ajoute au mod, au code couleur de ses portes (bleu = porte 1, jaune = porte 2, rouge = porte 3) :
-// la porte (entite PorteDonjon, une dalle de pierre en arche qui monte), le levier de racine (bloc dessine par le code, LevierRendu)
+// la porte (entite PorteDonjon, une dalle de pierre en arche qui monte), le levier de racine (bloc dessine par le code, LevierRendu),
+// la cloche de racine (ClocheRendu, elle ramene devant les trois portes)
 // et les cles. Modeles et animations : atelier/modeles/donjon/*.bbmodel (atelier/scripts/donjon_3d.py, donjon_blocs.py).
 // Le Donjon de la Station y ajoute le casier de vestiaire (CasierBloc, atelier/modeles/station/casier.bbmodel, atelier/scripts/casier_3d.py).
 package fr.atelier.grappin;
@@ -12,6 +13,7 @@ import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Rarity;
+import net.minecraft.world.level.block.ButtonBlock;
 import net.minecraft.world.level.block.LeverBlock;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -39,6 +41,15 @@ public final class DonjonBlocs {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<LevierEntite>> LEVIER_ENTITE = BLOCS_ENTITES.register("levier_racine",
             () -> BlockEntityType.Builder.of(LevierEntite::new, LEVIER_RACINE.get()).build(null));
 
+    /** Cloche de racine : un bouton de Minecraft (memes etats, meme signal) dessine par le code ; on la sonne pour revenir devant les trois portes. */
+    public static final DeferredBlock<ClocheRacine> CLOCHE_RACINE = Grappin.BLOCS.register("cloche_racine",
+            () -> new ClocheRacine(BlockBehaviour.Properties.of().noCollission().noOcclusion().strength(0.5F).sound(SoundType.WOOD)
+                    .pushReaction(PushReaction.DESTROY).lightLevel(etat -> etat.getValue(ButtonBlock.POWERED) ? 6 : 2)));
+
+    @SuppressWarnings("DataFlowIssue")
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ClocheEntite>> CLOCHE_ENTITE = BLOCS_ENTITES.register("cloche_racine",
+            () -> BlockEntityType.Builder.of(ClocheEntite::new, CLOCHE_RACINE.get()).build(null));
+
     /** Casier de vestiaire (Donjon de la Station) : metal peint, deux blocs de haut, 27 cases ; la porte s'ouvre avec l'inventaire. */
     public static final DeferredBlock<CasierBloc> CASIER = Grappin.BLOCS.register("casier",
             () -> new CasierBloc(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_LIGHT_BLUE).noOcclusion().strength(2.5F)
@@ -59,7 +70,8 @@ public final class DonjonBlocs {
 
     public static final List<DeferredItem<BlockItem>> BLOCS_OBJETS = List.of(
             Grappin.ITEMS.registerSimpleBlockItem("levier_racine", LEVIER_RACINE),
-            Grappin.ITEMS.registerSimpleBlockItem("casier", CASIER));
+            Grappin.ITEMS.registerSimpleBlockItem("casier", CASIER),
+            Grappin.ITEMS.registerSimpleBlockItem("cloche_racine", CLOCHE_RACINE));
 
     public static final DeferredItem<Item> CLE_BLEUE = Grappin.ITEMS.registerSimpleItem("cle_bleue", new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON));
     public static final DeferredItem<Item> CLE_JAUNE = Grappin.ITEMS.registerSimpleItem("cle_jaune", new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON));
