@@ -1,6 +1,6 @@
 name = "Gazebos (RPG Series)"
 filename = "gazebo-neoforge-2.2.0+1.21.1.jar"
-side = "server"
+side = "both"
 pin = true
 
 [download]
