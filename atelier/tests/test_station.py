@@ -61,9 +61,7 @@ class TestFonctions(unittest.TestCase):
         self.assertIn(f"setblock {ds.txt((x, y, z))} minecraft:air", F["station_reset"])
         self.assertEqual(BLOCS[(x, y, z)][0], "minecraft:air")                           # la piscine est vide
         emb = F["station_embuscade"]
-        self.assertEqual(emb.count("summon minecraft:zombie"), 6)
-        self.assertEqual(emb.count("summon minecraft:skeleton"), 2)
-        self.assertEqual(emb.count('id:"minecraft:bow"'), 2)                                       # chaque squelette a son arc
+        self.assertEqual(emb.count("summon donjon:baigneur_noye"), 8)                                # les baigneurs noyes de la refonte (10/12)
         for p in INFOS["embuscade"]:
             self.assertEqual(BLOCS[p], a1.AIR, p)
 
@@ -640,3 +638,50 @@ class TestVannesEtBarrages(unittest.TestCase):
         for p in INFOS2["r"]["exutoire"]:
             self.assertIn(f"setblock {ds.txt(p)} minecraft:water", F["station_sortie_ouvrir"])
         self.assertIn("schedule clear atelier:station_sortie_scene", F["station_reset"])
+
+
+class TestRefontePiscine(unittest.TestCase):
+    """La refonte du decor du Hall et du Vestiaire (atelier/docs/donjon_station/refonte_plan_zone1.md) : memes volumes, nouveaux blocs."""
+    AVANT = a1.construire(refonte=False)[0]
+    SANS_COLLISION = {"donjon:grille_bonde", "donjon:ligne_eau", "donjon:bouee", "donjon:chrono_mural", "donjon:lampe_cage"}
+
+    def test_decor_hall_hors_passages(self):
+        """Un nouveau bloc qui arrete le joueur ne prend que la place d'un bloc qui y etait deja : aucun passage ne se bouche."""
+        for p, b in BLOCS.items():
+            if b[0].startswith("donjon:") and b[0] not in self.SANS_COLLISION and self.AVANT.get(p) != b:
+                self.assertNotIn(self.AVANT.get(p, a1.AIR), (a1.AIR, None), f"{b[0]} pose dans le vide en {p}")
+                self.assertFalse(self.AVANT[p][0] == "minecraft:water", p)
+
+    def test_les_nouveaux_blocs_sont_poses(self):
+        noms = {b[0] for b in BLOCS.values()}
+        for n in ("plongeoir_planche", "ligne_eau", "echelle_bassin", "bouee", "transat_tete", "transat_pied", "chrono_mural",
+                  "grille_bonde", "cabine", "lampe_cage"):
+            self.assertIn("donjon:" + n, noms)
+
+    def test_plus_d_echelle_ni_de_porte_de_bouleau_au_hall(self):
+        for (x, y, z), b in BLOCS.items():
+            if a1.HALL[0] <= x <= a1.HALL[1] and a1.HALL[2] <= z <= a1.HALL[3] and y <= a1.SOL + 1:
+                self.assertNotEqual(b[0], "minecraft:ladder", (x, y, z))
+        self.assertFalse(any(b[0] == "minecraft:birch_door" for b in BLOCS.values()))
+
+    def test_plus_de_zombie_ni_squelette(self):
+        texte = "\n".join(F.values())
+        self.assertNotIn("summon minecraft:zombie", texte)
+        self.assertNotIn("summon minecraft:skeleton", texte)
+
+    def test_huit_baigneurs(self):
+        self.assertEqual(8, sum(1 for l in lignes("station_embuscade") if l.startswith("summon donjon:baigneur_noye")))
+
+    def test_casier_de_la_cape_reste_un_casier(self):
+        self.assertEqual(BLOCS[a1.CASIER][0], "donjon:casier")
+
+    def test_lampes_dans_les_sources(self):
+        lampes = {p for p, b in BLOCS.items() if b[0] == "donjon:lampe_cage"}
+        self.assertTrue(lampes and lampes <= {tuple(s[:3]) for s in INFOS["sources"]})
+
+    def test_retouches_en_conflit_listees(self):
+        import station_retouches_conflits as rc
+        avant = {(0, 0, 0): ("minecraft:stone", ()), (1, 0, 0): ("minecraft:stone", ())}
+        apres = {(0, 0, 0): ("donjon:transat_pied", ()), (1, 0, 0): ("minecraft:stone", ())}
+        retouches = {(0, 0, 0): ("minecraft:air", ()), (1, 0, 0): ("minecraft:air", ()), (2, 0, 0): ("minecraft:glass", ())}
+        self.assertEqual(rc.conflits(avant, apres, retouches), [((0, 0, 0), avant[(0, 0, 0)], apres[(0, 0, 0)], retouches[(0, 0, 0)])])

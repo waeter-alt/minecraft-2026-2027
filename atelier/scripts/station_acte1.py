@@ -53,8 +53,8 @@ LEVIER_SAS_ETAT = "face=wall,facing=west,powered=false"
 TEMOINS_POMPES = ((118, 91, 130), (120, 91, 130), (122, 91, 130))
 CASIER = (28, SOL + 1, 194)                    # le casier de la cape : l'une des cabines orange du Vestiaire (rangee sud, tournee vers le nord)
 COFFRE_PISCINE = (115, FOND50 + 1, 178)         # le coffre qui apparait au fond de la piscine quand l'embuscade est vaincue
-EMBUSCADE = ((100, FOND50 + 1, 173), (115, FOND50 + 1, 182), (130, FOND50 + 1, 175), (122, FOND50 + 1, 178),   # un squelette toutes les quatre places :
-             (95, FOND50 + 1, 181), (108, FOND50 + 1, 177), (127, FOND50 + 1, 172), (135, FOND50 + 1, 181))   # 6 zombies et 2 squelettes (deux fois plus qu'avant, Luca 26/11)
+EMBUSCADE = ((100, FOND50 + 1, 173), (115, FOND50 + 1, 182), (130, FOND50 + 1, 175), (122, FOND50 + 1, 178),   # huit baigneurs noyes (avant :
+             (95, FOND50 + 1, 181), (108, FOND50 + 1, 177), (127, FOND50 + 1, 172), (135, FOND50 + 1, 181))   # 6 zombies et 2 squelettes, Luca 26/11 ; refonte du 10/12)
 
 
 def az(x, z, c):
@@ -169,7 +169,85 @@ def commandes_echelles(echelles, y, eau, txt):
     return [f"setblock {txt(p)} donjon:echelle_station[facing={ECHELLES[n][2]},waterlogged={'true' if eau else 'false'}]" for n, cases in echelles.items() for p in cases if p[1] == y]
 
 
-def construire():
+def refonte_piscine(blocs, sources):
+    """La refonte du decor du Hall et du Vestiaire (atelier/docs/donjon_station/refonte/, validee par Luca le 10/12) : les blocs de la
+    piscine (donjon 4.29.0) prennent la place des anciens, aux memes cases. Un bloc qui arrete le joueur ne se pose que la ou il y avait
+    deja un bloc ; ceux qu'on traverse (grilles, lignes, bouees, horloges, lampes) se posent dans l'air, contre un mur ou sur un sol."""
+    x0, x1, z0, z1 = HALL
+    dans_hall = lambda x, z: x0 <= x <= x1 and z0 <= z <= z1                                     # noqa: E731
+
+    def libre(p):
+        return blocs.get(p) == AIR
+
+    def sol(p):
+        return blocs.get((p[0], p[1] - 1, p[2])) not in (None, AIR) and blocs[(p[0], p[1] - 1, p[2])][0] != "minecraft:water"
+
+    # les echelles des bassins et de la chaise du maitre-nageur : l'echelle de bassin en inox, meme case, meme sens
+    for p, b in list(blocs.items()):
+        if b[0] == "minecraft:ladder" and dans_hall(p[0], p[2]):
+            blocs[p] = S("donjon:echelle_bassin", facing=dict(b[1])["facing"], waterlogged=False)
+    # les plongeoirs du bord du grand bain : la planche a la place de la dalle, la planche pointe vers le bassin (nord)
+    for x in (70, 76, 82):
+        for z in range(PLONGEON[3] - 2, PLONGEON[3] + 2):
+            if blocs.get((x, SOL, z), ("",))[0] == "minecraft:quartz_slab":
+                blocs[(x, SOL, z)] = S("donjon:plongeoir_planche", facing="north", waterlogged=False)
+    # les transats des parasols : le dossier au nord (la ou etait la marche), le pied sur les deux dalles
+    for x in (92, 102, 132, 152, 162):
+        for dx in (-2, 2):
+            if blocs.get((x + dx, SOL + 1, 198), ("",))[0] == "minecraft:birch_stairs":
+                blocs[(x + dx, SOL + 1, 198)] = S("donjon:transat_tete", facing="south", waterlogged=False)
+                for z in (199, 200):
+                    blocs[(x + dx, SOL + 1, z)] = S("donjon:transat_pied", facing="south", waterlogged=False)
+    # les bouees : plus de laine aux angles du bassin, de vraies bouees accrochees au mur sud
+    for (x, z) in ((92, 190), (138, 190), (92, 166), (138, 166)):
+        if blocs.get((x, SOL + 1, z)) == S("red_wool"):
+            blocs[(x, SOL + 1, z)] = AIR
+            if blocs.get((x, SOL + 2, z)) == S("white_carpet"):
+                blocs[(x, SOL + 2, z)] = AIR
+    for x in (97, 110, 130, 143):
+        if libre((x, SOL + 2, z1)) and blocs.get((x, SOL + 2, z1 + 1)) not in (None, AIR):
+            blocs[(x, SOL + 2, z1)] = S("donjon:bouee", facing="north", waterlogged=False)
+    # deux horloges de bassin au-dessus des gradins, arretees
+    for x in (102, 146):
+        if libre((x, SOL + 6, z0)) and blocs.get((x, SOL + 6, z0 - 1)) not in (None, AIR):
+            blocs[(x, SOL + 6, z0)] = S("donjon:chrono_mural", facing="south", waterlogged=False)
+    # des grilles d'evacuation sur la plage, tous les 10 blocs
+    for x in range(64, x1, 10):
+        p = (x, SOL + 1, 192)
+        if libre(p) and sol(p):
+            blocs[p] = S("donjon:grille_bonde", facing="north", waterlogged=False)
+    # les lignes de nage tombees en vrac au fond du bassin de 50 m (on les traverse)
+    for (xa, xb, za, zb, face) in ((94, 100, 172, 172, "north"), (118, 124, 174, 174, "north"), (102, 106, 179, 179, "north"),
+                                   (128, 133, 183, 183, "north"), (112, 112, 171, 175, "east"), (136, 136, 177, 182, "east")):
+        for x in range(xa, xb + 1):
+            for z in range(za, zb + 1):
+                p = (x, FOND50 + 1, z)
+                if libre(p) and sol(p):
+                    blocs[p] = S("donjon:ligne_eau", facing=face, waterlogged=False)
+    # l'usure : des carreaux changes par endroits sur les plages (jamais un bloc qui tombe ni de l'eau)
+    for (x, y, z), b in list(blocs.items()):
+        if y == SOL and dans_hall(x, z) and b[0] in ("minecraft:smooth_quartz", "minecraft:white_concrete") and libre((x, SOL + 1, z)):
+            if h01(x, y, z, 31) < 0.05:
+                blocs[(x, y, z)] = S("calcite") if h01(x, y, z, 32) < 0.5 else S("polished_diorite")
+    # le Vestiaire : une porte de cabine (voyant libre ou occupe) a la place de chaque porte de bouleau
+    for p, b in list(blocs.items()):
+        if b[0] == "minecraft:birch_door":
+            bas = p if dict(b[1])["half"] == "lower" else (p[0], p[1] - 1, p[2])
+            occupee = h01(bas[0], bas[1], bas[2], 33) < 0.4
+            blocs[p] = S("donjon:cabine", facing=dict(b[1])["facing"], occupee=occupee, waterlogged=False)
+    # les lampes de service : a la place des lanternes du Vestiaire, et au plafond du couloir qui y mene
+    for p, b in list(blocs.items()):
+        if b[0] == "minecraft:lantern" and VESTIAIRE[0] <= p[0] <= VESTIAIRE[1] and VESTIAIRE[2] <= p[2] <= VESTIAIRE[3]:
+            blocs[p] = S("donjon:lampe_cage", facing="north", allumee=True, waterlogged=False)
+            sources.append(p)
+    for z in (COULOIR_V[2] + 1, COULOIR_V[3] - 1):
+        p = (57, SOL + 5, z)
+        if libre(p) and blocs.get((57, SOL + 6, z)) not in (None, AIR):
+            blocs[p] = S("donjon:lampe_cage", facing="north", allumee=True, waterlogged=False)
+            sources.append(p)
+
+
+def construire(refonte=True):
     air, eau, blocs, sources = set(), set(), {}, []
 
     def creuser(x0, x1, y0, y1, z0, z1):
@@ -538,6 +616,8 @@ def construire():
     for (x, z) in ((16, 165), (53, 165), (16, 204), (53, 204), (35, 184), (35, 185)):
         blocs[(x, SOL + 1, z)] = S("potted_fern")
     amenager_vestiaire(blocs, sources)
+    if refonte:
+        refonte_piscine(blocs, sources)
 
     # ---------------------------------------------------------- la Cuve : garde-corps et plongeoirs, colonnes de tuyaux, bouches scellees, ancrages au dessus de A et C
     for x in range(int(CUVE[0] - R_COURSIVE) - 1, int(CUVE[0] + R_COURSIVE) + 2):

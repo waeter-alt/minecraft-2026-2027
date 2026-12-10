@@ -34,7 +34,6 @@ Z_COUPURE = 131                                              # deux structures :
 DUREE_EAU = 300                                              # la mise en eau : 15 s, la camera monte avec la surface
 DUREE_SAS = 110
 CAPE = "donjon:cape_lestee"
-ARC = ',HandItems:[{id:"minecraft:bow",count:1},{}]'                  # un squelette invoque par commande n'a pas d'arc : on le lui donne
 
 
 def monde(p):
@@ -160,11 +159,12 @@ def fonctions(infos, decalages):
             f"execute positioned {ctr(voy)} run particle minecraft:end_rod ~ ~ ~ 0.3 0.3 0.3 0.1 25 force",
             "execute if score #temoins station matches 3 run function atelier:station_vestiaire_ouvrir", "kill @s"]) + "\n"
     f["station_embuscade"] = "\n".join([
-        "# [claude-build] Un joueur descend dans le bassin de 50 m : embuscade (une seule fois) : six zombies et deux squelettes surgissent du fond.",
+        "# [claude-build] Un joueur descend dans le bassin de 50 m : embuscade (une seule fois) : huit baigneurs noyes surgissent du fond (Luca, 10/12 :",
+        "# des zombies et des squelettes sans arc n'ont pas de sens dans une piscine).",
         "scoreboard players set #emb station 1",
-        *[f"summon minecraft:{'skeleton' if i % 4 == 3 else 'zombie'} {txt(p)} {{Tags:[\"station_emb\"],PersistenceRequired:1b{ARC if i % 4 == 3 else ''}}}" for i, p in enumerate(infos["embuscade"])],
+        *[f"summon donjon:baigneur_noye {txt(p)} {{Tags:[\"station_emb\"],PersistenceRequired:1b}}" for p in infos["embuscade"]],
         *[f"execute positioned {txt(p)} run particle minecraft:poof ~ ~0.5 ~ 0.4 0.4 0.4 0.05 20" for p in infos["embuscade"]],
-        f"execute positioned {coin50} run playsound minecraft:entity.zombie.ambient hostile @a[distance=..60] ~ ~ ~ 2 0.6"]) + "\n"
+        f"execute positioned {coin50} run playsound minecraft:entity.drowned.ambient hostile @a[distance=..60] ~ ~ ~ 2 0.6"]) + "\n"
     cp = infos["coffre_piscine"]
     f["station_embuscade_fin"] = "\n".join([
         "# [claude-build] Les monstres du bassin sont tous vaincus : un coffre apparait au fond de la piscine, qui est vide (a remplir par Luca).", "scoreboard players set #emb station 2",
@@ -304,9 +304,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--monde", default=NOM_MONDE)
     ap.add_argument("--zip", action="store_true")
+    ap.add_argument("--saves", type=Path, default=SAVES, help="dossier des mondes (par defaut celui du client de test)")
     args = ap.parse_args()
     options = {"couches": COUCHES, "difficulte": 2, "apparition": (-1, HERBE + 1, 3), "mode_jeu": 0}
-    save = monde_atelier.trouver_ou_creer_monde(args.monde, SAVES, **options)
+    save = monde_atelier.trouver_ou_creer_monde(args.monde, args.saves, **options)
     print(f"[0] monde « {args.monde} » -> dossier {save.name}", flush=True)
     exports = RACINE / "exports"
     dp = monde_atelier.datapack(save)
