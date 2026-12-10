@@ -1,0 +1,599 @@
+{
+  "credit": "Genere par atelier/scripts/bbmodel_vers_bloc.py depuis atelier/modeles/piscine/lampe_cage_eteinte.bbmodel",
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "fonte": "donjon:block/piscine/fonte",
+    "verre_eteint": "donjon:block/piscine/verre_eteint",
+    "particle": "#fonte"
+  },
+  "elements": [
+    {
+      "name": "platine",
+      "from": [
+        5,
+        15,
+        5
+      ],
+      "to": [
+        11,
+        16,
+        11
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5,
+            0,
+            11,
+            1
+          ],
+          "texture": "#fonte"
+        },
+        "south": {
+          "uv": [
+            5,
+            0,
+            11,
+            1
+          ],
+          "texture": "#fonte"
+        },
+        "east": {
+          "uv": [
+            5,
+            0,
+            11,
+            1
+          ],
+          "texture": "#fonte"
+        },
+        "west": {
+          "uv": [
+            5,
+            0,
+            11,
+            1
+          ],
+          "texture": "#fonte"
+        },
+        "up": {
+          "uv": [
+            5,
+            5,
+            11,
+            11
+          ],
+          "texture": "#fonte"
+        },
+        "down": {
+          "uv": [
+            5,
+            5,
+            11,
+            11
+          ],
+          "texture": "#fonte"
+        }
+      }
+    },
+    {
+      "name": "ampoule",
+      "from": [
+        6.5,
+        8,
+        6.5
+      ],
+      "to": [
+        9.5,
+        14,
+        9.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            6.5,
+            2,
+            9.5,
+            8
+          ],
+          "texture": "#verre_eteint"
+        },
+        "south": {
+          "uv": [
+            6.5,
+            2,
+            9.5,
+            8
+          ],
+          "texture": "#verre_eteint"
+        },
+        "east": {
+          "uv": [
+            6.5,
+            2,
+            9.5,
+            8
+          ],
+          "texture": "#verre_eteint"
+        },
+        "west": {
+          "uv": [
+            6.5,
+            2,
+            9.5,
+            8
+          ],
+          "texture": "#verre_eteint"
+        },
+        "up": {
+          "uv": [
+            6.5,
+            6.5,
+            9.5,
+            9.5
+          ],
+          "texture": "#verre_eteint"
+        },
+        "down": {
+          "uv": [
+            6.5,
+            6.5,
+            9.5,
+            9.5
+          ],
+          "texture": "#verre_eteint"
+        }
+      }
+    },
+    {
+      "name": "barreau_0",
+      "from": [
+        5,
+        7,
+        5
+      ],
+      "to": [
+        6,
+        15,
+        6
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            10,
+            1,
+            11,
+            9
+          ],
+          "texture": "#fonte"
+        },
+        "south": {
+          "uv": [
+            5,
+            1,
+            6,
+            9
+          ],
+          "texture": "#fonte"
+        },
+        "east": {
+          "uv": [
+            10,
+            1,
+            11,
+            9
+          ],
+          "texture": "#fonte"
+        },
+        "west": {
+          "uv": [
+            5,
+            1,
+            6,
+            9
+          ],
+          "texture": "#fonte"
+        },
+        "up": {
+          "uv": [
+            5,
+            5,
+            6,
+            6
+          ],
+          "texture": "#fonte"
+        },
+        "down": {
+          "uv": [
+            5,
+            5,
+            6,
+            6
+          ],
+          "texture": "#fonte"
+        }
+      }
+    },
+    {
+      "name": "barreau_1",
+      "from": [
+        10,
+        7,
+        5
+      ],
+      "to": [
+        11,
+        15,
+        6
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5,
+            1,
+            6,
+            9
+          ],
+          "texture": "#fonte"
+        },
+        "south": {
+          "uv": [
+            10,
+            1,
+            11,
+            9
+          ],
+          "texture": "#fonte"
+        },
+        "east": {
+          "uv": [
+            10,
+            1,
+            11,
+            9
+          ],
+          "texture": "#fonte"
+        },
+        "west": {
+          "uv": [
+            5,
+            1,
+            6,
+            9
+          ],
+          "texture": "#fonte"
+        },
+        "up": {
+          "uv": [
+            10,
+            5,
+            11,
+            6
+          ],
+          "texture": "#fonte"
+        },
+        "down": {
+          "uv": [
+            10,
+            5,
+            11,
+            6
+          ],
+          "texture": "#fonte"
+        }
+      }
+    },
+    {
+      "name": "barreau_2",
+      "from": [
+        5,
+        7,
+        10
+      ],
+      "to": [
+        6,
+        15,
+        11
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            10,
+            1,
+            11,
+            9
+          ],
+          "texture": "#fonte"
+        },
+        "south": {
+          "uv": [
+            5,
+            1,
+            6,
+            9
+          ],
+          "texture": "#fonte"
+        },
+        "east": {
+          "uv": [
+            5,
+            1,
+            6,
+            9
+          ],
+          "texture": "#fonte"
+        },
+        "west": {
+          "uv": [
+            10,
+            1,
+            11,
+            9
+          ],
+          "texture": "#fonte"
+        },
+        "up": {
+          "uv": [
+            5,
+            10,
+            6,
+            11
+          ],
+          "texture": "#fonte"
+        },
+        "down": {
+          "uv": [
+            5,
+            10,
+            6,
+            11
+          ],
+          "texture": "#fonte"
+        }
+      }
+    },
+    {
+      "name": "barreau_3",
+      "from": [
+        10,
+        7,
+        10
+      ],
+      "to": [
+        11,
+        15,
+        11
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5,
+            1,
+            6,
+            9
+          ],
+          "texture": "#fonte"
+        },
+        "south": {
+          "uv": [
+            10,
+            1,
+            11,
+            9
+          ],
+          "texture": "#fonte"
+        },
+        "east": {
+          "uv": [
+            5,
+            1,
+            6,
+            9
+          ],
+          "texture": "#fonte"
+        },
+        "west": {
+          "uv": [
+            10,
+            1,
+            11,
+            9
+          ],
+          "texture": "#fonte"
+        },
+        "up": {
+          "uv": [
+            10,
+            10,
+            11,
+            11
+          ],
+          "texture": "#fonte"
+        },
+        "down": {
+          "uv": [
+            10,
+            10,
+            11,
+            11
+          ],
+          "texture": "#fonte"
+        }
+      }
+    },
+    {
+      "name": "fond",
+      "from": [
+        5,
+        6.5,
+        5
+      ],
+      "to": [
+        11,
+        7.5,
+        11
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5,
+            8.5,
+            11,
+            9.5
+          ],
+          "texture": "#fonte"
+        },
+        "south": {
+          "uv": [
+            5,
+            8.5,
+            11,
+            9.5
+          ],
+          "texture": "#fonte"
+        },
+        "east": {
+          "uv": [
+            5,
+            8.5,
+            11,
+            9.5
+          ],
+          "texture": "#fonte"
+        },
+        "west": {
+          "uv": [
+            5,
+            8.5,
+            11,
+            9.5
+          ],
+          "texture": "#fonte"
+        },
+        "up": {
+          "uv": [
+            5,
+            5,
+            11,
+            11
+          ],
+          "texture": "#fonte"
+        },
+        "down": {
+          "uv": [
+            5,
+            5,
+            11,
+            11
+          ],
+          "texture": "#fonte"
+        }
+      }
+    }
+  ],
+  "display": {
+    "gui": {
+      "rotation": [
+        30,
+        225,
+        0
+      ],
+      "translation": [
+        -0.0,
+        -2.963,
+        -1.711
+      ],
+      "scale": [
+        1.0526,
+        1.0526,
+        1.0526
+      ]
+    },
+    "ground": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        -0.0,
+        -1.368,
+        -0.0
+      ],
+      "scale": [
+        0.4211,
+        0.4211,
+        0.4211
+      ]
+    },
+    "fixed": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        -0.0,
+        -2.737,
+        -0.0
+      ],
+      "scale": [
+        0.8421,
+        0.8421,
+        0.8421
+      ]
+    },
+    "thirdperson_righthand": {
+      "rotation": [
+        75,
+        45,
+        0
+      ],
+      "translation": [
+        -0.0,
+        -0.531,
+        -1.983
+      ],
+      "scale": [
+        0.6316,
+        0.6316,
+        0.6316
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        0,
+        45,
+        0
+      ],
+      "translation": [
+        -0.0,
+        -2.189,
+        -0.0
+      ],
+      "scale": [
+        0.6737,
+        0.6737,
+        0.6737
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        0,
+        225,
+        0
+      ],
+      "translation": [
+        -0.0,
+        -2.189,
+        -0.0
+      ],
+      "scale": [
+        0.6737,
+        0.6737,
+        0.6737
+      ]
+    }
+  }
+}

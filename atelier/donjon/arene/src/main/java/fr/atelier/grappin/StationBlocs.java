@@ -100,6 +100,37 @@ public final class StationBlocs {
             () -> new EchelleStation(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_ORANGE).noOcclusion().forceSolidOff().strength(-1.0F, 3600000.0F)
                     .sound(SoundType.COPPER).pushReaction(PushReaction.BLOCK)));
 
+    // La refonte de la piscine (zone 1 : Hall et Vestiaire). Modeles : atelier/modeles/piscine (atelier/scripts/piscine_blocs.py).
+    private static BlockBehaviour.Properties piscine(MapColor couleur, SoundType son, boolean collision) {
+        BlockBehaviour.Properties p = BlockBehaviour.Properties.of().mapColor(couleur).noOcclusion().strength(1.0F).sound(son);
+        return collision ? p : p.noCollission();
+    }
+
+    public static final DeferredBlock<DecorStation> PLONGEOIR_PLANCHE = Grappin.BLOCS.register("plongeoir_planche",
+            () -> new DecorStation(piscine(MapColor.QUARTZ, SoundType.STONE, true), new double[][] {{2, 12, 0, 14, 14.2, 16}}, false));
+    public static final DeferredBlock<DecorStation> PLONGEOIR_PIED = Grappin.BLOCS.register("plongeoir_pied",
+            () -> new DecorStation(piscine(MapColor.STONE, SoundType.STONE, true), new double[][] {{1, 0, 0, 15, 14, 16}}, false));
+    public static final DeferredBlock<DecorStation> LIGNE_EAU = Grappin.BLOCS.register("ligne_eau",
+            () -> new DecorStation(piscine(MapColor.COLOR_BLUE, SoundType.WOOL, false), new double[][] {{0, 6.5, 6, 16, 10.5, 10}}, false));
+    public static final DeferredBlock<EchelleStation> ECHELLE_BASSIN = Grappin.BLOCS.register("echelle_bassin",
+            () -> new EchelleStation(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).noOcclusion().forceSolidOff().strength(1.0F)
+                    .sound(SoundType.METAL)));
+    public static final DeferredBlock<DecorStation> BOUEE = Grappin.BLOCS.register("bouee",
+            () -> new DecorStation(piscine(MapColor.COLOR_RED, SoundType.WOOL, false), new double[][] {{1.2, 0, 13, 14.8, 16, 16}}, true));
+    public static final DeferredBlock<DecorStation> TRANSAT_TETE = Grappin.BLOCS.register("transat_tete",
+            () -> new DecorStation(piscine(MapColor.COLOR_BLUE, SoundType.WOOD, true), new double[][] {{1, 0, 0, 15, 7, 16}}, false));
+    public static final DeferredBlock<DecorStation> TRANSAT_PIED = Grappin.BLOCS.register("transat_pied",
+            () -> new DecorStation(piscine(MapColor.COLOR_BLUE, SoundType.WOOD, true), new double[][] {{1, 0, 0, 15, 6.5, 16}}, false));
+    public static final DeferredBlock<DecorStation> CHRONO_MURAL = Grappin.BLOCS.register("chrono_mural",
+            () -> new DecorStation(piscine(MapColor.QUARTZ, SoundType.METAL, false), new double[][] {{1, 1, 13.2, 15, 15, 16}}, true));
+    public static final DeferredBlock<DecorStation> GRILLE_BONDE = Grappin.BLOCS.register("grille_bonde",
+            () -> new DecorStation(piscine(MapColor.METAL, SoundType.METAL, false), new double[][] {{0, 0, 0, 16, 1, 16}}, false));
+    public static final DeferredBlock<CabineStation> CABINE = Grappin.BLOCS.register("cabine",
+            () -> new CabineStation(piscine(MapColor.QUARTZ, SoundType.WOOD, true), new double[][] {{0, 0, 0, 16, 16, 1.5}}, false));
+    public static final DeferredBlock<LampeStation> LAMPE_CAGE = Grappin.BLOCS.register("lampe_cage",
+            () -> new LampeStation(piscine(MapColor.METAL, SoundType.LANTERN, false).lightLevel(e -> e.getValue(LampeStation.ALLUMEE) ? 12 : 0),
+                    new double[][] {{5, 6.5, 5, 11, 16, 11}}, false));
+
     public static final List<DeferredItem<BlockItem>> BLOCS_OBJETS = List.of(
             Grappin.ITEMS.registerSimpleBlockItem("pompe_station", POMPE),
             Grappin.ITEMS.registerSimpleBlockItem("chaudiere", CHAUDIERE),
@@ -112,7 +143,18 @@ public final class StationBlocs {
             Grappin.ITEMS.registerSimpleBlockItem("vanne_station", VANNE),
             Grappin.ITEMS.registerSimpleBlockItem("echelle_station", ECHELLE),
             Grappin.ITEMS.registerSimpleBlockItem("planche_station", PLANCHE),
-            Grappin.ITEMS.registerSimpleBlockItem("plaque_station", PLAQUE_PRESSION));
+            Grappin.ITEMS.registerSimpleBlockItem("plaque_station", PLAQUE_PRESSION),
+            Grappin.ITEMS.registerSimpleBlockItem("plongeoir_planche", PLONGEOIR_PLANCHE),
+            Grappin.ITEMS.registerSimpleBlockItem("plongeoir_pied", PLONGEOIR_PIED),
+            Grappin.ITEMS.registerSimpleBlockItem("ligne_eau", LIGNE_EAU),
+            Grappin.ITEMS.registerSimpleBlockItem("echelle_bassin", ECHELLE_BASSIN),
+            Grappin.ITEMS.registerSimpleBlockItem("bouee", BOUEE),
+            Grappin.ITEMS.registerSimpleBlockItem("transat_tete", TRANSAT_TETE),
+            Grappin.ITEMS.registerSimpleBlockItem("transat_pied", TRANSAT_PIED),
+            Grappin.ITEMS.registerSimpleBlockItem("chrono_mural", CHRONO_MURAL),
+            Grappin.ITEMS.registerSimpleBlockItem("grille_bonde", GRILLE_BONDE),
+            Grappin.ITEMS.registerSimpleBlockItem("cabine", CABINE),
+            Grappin.ITEMS.registerSimpleBlockItem("lampe_cage", LAMPE_CAGE));
 
     /** Charge la classe (donc les inscriptions ci-dessus) avant que les registres du mod soient branches. */
     static void charger() {

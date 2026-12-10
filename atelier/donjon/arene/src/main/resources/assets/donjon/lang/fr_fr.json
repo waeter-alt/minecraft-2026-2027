@@ -124,5 +124,16 @@
   "entity.donjon.sentinelle_racines": "Sentinelle de racines",
   "item.donjon.sentinelle_racines_spawn_egg": "Œuf d'apparition de Sentinelle de racines",
   "entity.donjon.archer_ecorce": "Archer d'écorce",
-  "item.donjon.archer_ecorce_spawn_egg": "Œuf d'apparition d'Archer d'écorce"
+  "item.donjon.archer_ecorce_spawn_egg": "Œuf d'apparition d'Archer d'écorce",
+  "block.donjon.plongeoir_planche": "Planche de plongeoir",
+  "block.donjon.plongeoir_pied": "Pied de plongeoir",
+  "block.donjon.ligne_eau": "Ligne de nage",
+  "block.donjon.echelle_bassin": "Échelle de bassin",
+  "block.donjon.bouee": "Bouée",
+  "block.donjon.transat_tete": "Transat (dossier)",
+  "block.donjon.transat_pied": "Transat (pied)",
+  "block.donjon.chrono_mural": "Horloge de bassin",
+  "block.donjon.grille_bonde": "Grille d'évacuation",
+  "block.donjon.cabine": "Porte de cabine",
+  "block.donjon.lampe_cage": "Lampe de service"
 }

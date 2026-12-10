@@ -1,0 +1,495 @@
+{
+  "credit": "Genere par atelier/scripts/bbmodel_vers_bloc.py depuis atelier/modeles/piscine/transat_pied.bbmodel",
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "inox": "donjon:block/piscine/inox",
+    "toile_rayee": "donjon:block/piscine/toile_rayee",
+    "particle": "#inox"
+  },
+  "elements": [
+    {
+      "name": "pied_1",
+      "from": [
+        1,
+        0,
+        2
+      ],
+      "to": [
+        2,
+        5,
+        3
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            14,
+            11,
+            15,
+            16
+          ],
+          "texture": "#inox"
+        },
+        "south": {
+          "uv": [
+            1,
+            11,
+            2,
+            16
+          ],
+          "texture": "#inox"
+        },
+        "east": {
+          "uv": [
+            13,
+            11,
+            14,
+            16
+          ],
+          "texture": "#inox"
+        },
+        "west": {
+          "uv": [
+            2,
+            11,
+            3,
+            16
+          ],
+          "texture": "#inox"
+        },
+        "up": {
+          "uv": [
+            1,
+            2,
+            2,
+            3
+          ],
+          "texture": "#inox"
+        },
+        "down": {
+          "uv": [
+            1,
+            2,
+            2,
+            3
+          ],
+          "texture": "#inox"
+        }
+      }
+    },
+    {
+      "name": "pied2_1",
+      "from": [
+        1,
+        0,
+        13
+      ],
+      "to": [
+        2,
+        5,
+        14
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            14,
+            11,
+            15,
+            16
+          ],
+          "texture": "#inox"
+        },
+        "south": {
+          "uv": [
+            1,
+            11,
+            2,
+            16
+          ],
+          "texture": "#inox"
+        },
+        "east": {
+          "uv": [
+            2,
+            11,
+            3,
+            16
+          ],
+          "texture": "#inox"
+        },
+        "west": {
+          "uv": [
+            13,
+            11,
+            14,
+            16
+          ],
+          "texture": "#inox"
+        },
+        "up": {
+          "uv": [
+            1,
+            13,
+            2,
+            14
+          ],
+          "texture": "#inox"
+        },
+        "down": {
+          "uv": [
+            1,
+            13,
+            2,
+            14
+          ],
+          "texture": "#inox"
+        }
+      }
+    },
+    {
+      "name": "longeron_1",
+      "from": [
+        1,
+        5,
+        0
+      ],
+      "to": [
+        2,
+        6,
+        16
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            14,
+            10,
+            15,
+            11
+          ],
+          "texture": "#inox"
+        },
+        "south": {
+          "uv": [
+            1,
+            10,
+            2,
+            11
+          ],
+          "texture": "#inox"
+        },
+        "east": {
+          "uv": [
+            0,
+            10,
+            16,
+            11
+          ],
+          "texture": "#inox"
+        },
+        "west": {
+          "uv": [
+            0,
+            10,
+            16,
+            11
+          ],
+          "texture": "#inox"
+        },
+        "up": {
+          "uv": [
+            1,
+            0,
+            2,
+            16
+          ],
+          "texture": "#inox"
+        },
+        "down": {
+          "uv": [
+            1,
+            0,
+            2,
+            16
+          ],
+          "texture": "#inox"
+        }
+      }
+    },
+    {
+      "name": "pied_14",
+      "from": [
+        14,
+        0,
+        2
+      ],
+      "to": [
+        15,
+        5,
+        3
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            1,
+            11,
+            2,
+            16
+          ],
+          "texture": "#inox"
+        },
+        "south": {
+          "uv": [
+            14,
+            11,
+            15,
+            16
+          ],
+          "texture": "#inox"
+        },
+        "east": {
+          "uv": [
+            13,
+            11,
+            14,
+            16
+          ],
+          "texture": "#inox"
+        },
+        "west": {
+          "uv": [
+            2,
+            11,
+            3,
+            16
+          ],
+          "texture": "#inox"
+        },
+        "up": {
+          "uv": [
+            14,
+            2,
+            15,
+            3
+          ],
+          "texture": "#inox"
+        },
+        "down": {
+          "uv": [
+            14,
+            2,
+            15,
+            3
+          ],
+          "texture": "#inox"
+        }
+      }
+    },
+    {
+      "name": "pied2_14",
+      "from": [
+        14,
+        0,
+        13
+      ],
+      "to": [
+        15,
+        5,
+        14
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            1,
+            11,
+            2,
+            16
+          ],
+          "texture": "#inox"
+        },
+        "south": {
+          "uv": [
+            14,
+            11,
+            15,
+            16
+          ],
+          "texture": "#inox"
+        },
+        "east": {
+          "uv": [
+            2,
+            11,
+            3,
+            16
+          ],
+          "texture": "#inox"
+        },
+        "west": {
+          "uv": [
+            13,
+            11,
+            14,
+            16
+          ],
+          "texture": "#inox"
+        },
+        "up": {
+          "uv": [
+            14,
+            13,
+            15,
+            14
+          ],
+          "texture": "#inox"
+        },
+        "down": {
+          "uv": [
+            14,
+            13,
+            15,
+            14
+          ],
+          "texture": "#inox"
+        }
+      }
+    },
+    {
+      "name": "longeron_14",
+      "from": [
+        14,
+        5,
+        0
+      ],
+      "to": [
+        15,
+        6,
+        16
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            1,
+            10,
+            2,
+            11
+          ],
+          "texture": "#inox"
+        },
+        "south": {
+          "uv": [
+            14,
+            10,
+            15,
+            11
+          ],
+          "texture": "#inox"
+        },
+        "east": {
+          "uv": [
+            0,
+            10,
+            16,
+            11
+          ],
+          "texture": "#inox"
+        },
+        "west": {
+          "uv": [
+            0,
+            10,
+            16,
+            11
+          ],
+          "texture": "#inox"
+        },
+        "up": {
+          "uv": [
+            14,
+            0,
+            15,
+            16
+          ],
+          "texture": "#inox"
+        },
+        "down": {
+          "uv": [
+            14,
+            0,
+            15,
+            16
+          ],
+          "texture": "#inox"
+        }
+      }
+    },
+    {
+      "name": "toile",
+      "from": [
+        2,
+        5.5,
+        0
+      ],
+      "to": [
+        14,
+        6.5,
+        16
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            2,
+            9.5,
+            14,
+            10.5
+          ],
+          "texture": "#toile_rayee"
+        },
+        "south": {
+          "uv": [
+            2,
+            9.5,
+            14,
+            10.5
+          ],
+          "texture": "#toile_rayee"
+        },
+        "east": {
+          "uv": [
+            0,
+            9.5,
+            16,
+            10.5
+          ],
+          "texture": "#toile_rayee"
+        },
+        "west": {
+          "uv": [
+            0,
+            9.5,
+            16,
+            10.5
+          ],
+          "texture": "#toile_rayee"
+        },
+        "up": {
+          "uv": [
+            2,
+            0,
+            14,
+            16
+          ],
+          "texture": "#toile_rayee"
+        },
+        "down": {
+          "uv": [
+            2,
+            0,
+            14,
+            16
+          ],
+          "texture": "#toile_rayee"
+        }
+      }
+    }
+  ]
+}
