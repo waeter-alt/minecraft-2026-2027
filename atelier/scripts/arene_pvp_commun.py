@@ -330,7 +330,7 @@ NOM_COTE = {"nord": "Nord", "est": "Est", "sud": "Sud", "ouest": "Ouest"}
 FACE = {(1, 0): "east", (-1, 0): "west", (0, 1): "south", (0, -1): "north"}
 ROTATION = {(0, 1): 0, (-1, 0): 4, (0, -1): 8, (1, 0): 12}
 # Ce qui laisse passer le faisceau d'une balise (BeaconBlockEntity : s'arrete sur un bloc qui bloque toute la lumiere)
-LAISSE_PASSER = ("air", "glass", "_glass", "_glass_pane", "water", "leaves", "barrier", "light", "chain", "iron_bars", "lantern",
+LAISSE_PASSER = ("air", "glass", "_glass", "_glass_pane", "water", "_leaves", "barrier", "light", "chain", "iron_bars", "lantern",
                  "vine", "_carpet", "_banner", "_sign", "end_rod", "lightning_rod", "_fence", "_wall")
 
 
@@ -469,8 +469,13 @@ def habiller_zone(s, z, theme):
         if s.nom(p) == "minecraft:air":
             s.poser(p, f"minecraft:{couleur}_wall_banner", {"facing": vers_dehors}, nbt_banniere())
 
-    # Toit : balise de la couleur du cote si son faisceau voit le ciel
-    centre = case(pd, 0, haut_z + 1)
+    # Toit : balise de la couleur du cote si son faisceau voit le ciel. Si le build pose jusqu'a 3 blocs pleins sur le
+    # toit (rempart plus epais), la balise se pose dessus : les 4 zones d'une arene ont toutes leur faisceau
+    pile = 0
+    while pile < 3 and s.dedans(case(pd, 0, haut_z + 1 + pile)) and not passe_faisceau(s.nom(case(pd, 0, haut_z + 1 + pile))):
+        pile += 1
+    socle_y = haut_z + pile
+    centre = case(pd, 0, socle_y + 1)
     if centre[1] + 1 >= s.taille[1]:
         # Toit au ras du haut de la structure : elle grandit vers le haut (aucune position ne bouge, la boite du JSON
         # d'arene suit l'emprise a la fusion par arene_pvp_json.py)
@@ -479,9 +484,9 @@ def habiller_zone(s, z, theme):
     if all(passe_faisceau(s.nom(p)) for p in colonne):
         for avant in (pd - 1, pd, pd + 1):
             for lat in (-1, 0, 1):
-                s.poser(case(avant, lat, haut_z), theme["socle_balise"])
+                s.poser(case(avant, lat, socle_y), theme["socle_balise"])
         s.poser(centre, "minecraft:beacon", None, Compound({"id": String("minecraft:beacon")}))
-        s.poser(case(pd, 0, haut_z + 2), f"minecraft:{couleur}_stained_glass")
+        s.poser(case(pd, 0, socle_y + 2), f"minecraft:{couleur}_stained_glass")
         rapport["balise"] = True
     elif not theme["vitre_cote"]:
         # Pas de ciel : les vitres prennent la couleur du cote
