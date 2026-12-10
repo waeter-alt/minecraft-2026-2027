@@ -100,6 +100,12 @@ public class Grappin {
                     .sized(0.6F, 1.99F)
                     .clientTrackingRange(8)
                     .build("archer_ecorce"));
+    /** Le baigneur noye du Hall de la Station : un zombie a l'apparence d'un ancien nageur (remplace l'embuscade de zombies et de squelettes). */
+    public static final DeferredHolder<EntityType<?>, EntityType<BaigneurNoye>> BAIGNEUR = ENTITES.register("baigneur_noye",
+            () -> EntityType.Builder.<BaigneurNoye>of(BaigneurNoye::new, MobCategory.MONSTER)
+                    .sized(0.6F, 1.95F)
+                    .clientTrackingRange(8)
+                    .build("baigneur_noye"));
     /** Le Scaphandrier rouille, mini-boss du Donjon de la Station (armure de plongee de 2,6 blocs), et son harpon a chaine. */
     public static final DeferredHolder<EntityType<?>, EntityType<Scaphandrier>> SCAPHANDRIER = ENTITES.register("scaphandrier",
             () -> EntityType.Builder.<Scaphandrier>of(Scaphandrier::new, MobCategory.MONSTER)
@@ -145,6 +151,8 @@ public class Grappin {
                     .build("graine"));
     public static final DeferredItem<DeferredSpawnEggItem> RODEUR_OEUF = ITEMS.register("rodeur_spawn_egg",
             () -> new DeferredSpawnEggItem(RODEUR, 0x5A3A1E, 0x7A9A3A, new Item.Properties()));
+    public static final DeferredItem<DeferredSpawnEggItem> BAIGNEUR_OEUF = ITEMS.register("baigneur_noye_spawn_egg",
+            () -> new DeferredSpawnEggItem(BAIGNEUR, 0x7E9A8C, 0x2F6FB5, new Item.Properties()));
     public static final DeferredItem<DeferredSpawnEggItem> SENTINELLE_OEUF = ITEMS.register("sentinelle_racines_spawn_egg",
             () -> new DeferredSpawnEggItem(SENTINELLE, 0x3B2614, 0xD08A1E, new Item.Properties()));
     public static final DeferredItem<DeferredSpawnEggItem> ARCHER_OEUF = ITEMS.register("archer_ecorce_spawn_egg",
@@ -205,6 +213,7 @@ public class Grappin {
                 sortie.accept(ARCHER_OEUF.get());
                 sortie.accept(LEVIATHAN_OEUF.get());
                 sortie.accept(SCAPHANDRIER_OEUF.get());
+                sortie.accept(BAIGNEUR_OEUF.get());
             })
             .build());
 
@@ -226,6 +235,7 @@ public class Grappin {
         event.put(GOLEM.get(), Golem.attributs().build());
         event.put(RODEUR.get(), Rodeur.attributs().build());
         event.put(SENTINELLE.get(), SentinelleRacines.attributs().build());
+        event.put(BAIGNEUR.get(), BaigneurNoye.attributs().build());
         event.put(ARCHER.get(), ArcherEcorce.attributs().build());
         event.put(LEVIATHAN.get(), Leviathan.attributs().build());
         event.put(SCAPHANDRIER.get(), Scaphandrier.attributs().build());

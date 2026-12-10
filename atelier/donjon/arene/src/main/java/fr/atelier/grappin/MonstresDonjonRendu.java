@@ -23,6 +23,20 @@ public final class MonstresDonjonRendu {
         }
     }
 
+    /** Le baigneur noye du Hall de la Station. */
+    public static class Baigneur extends MobRenderer<BaigneurNoye, BaigneurNoyeModele> {
+        private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath(Grappin.MODID, "textures/entity/baigneur_noye.png");
+
+        public Baigneur(EntityRendererProvider.Context contexte) {
+            super(contexte, new BaigneurNoyeModele(contexte.bakeLayer(BaigneurNoyeModele.COUCHE)), 0.5F);
+        }
+
+        @Override
+        public ResourceLocation getTextureLocation(BaigneurNoye b) {
+            return TEXTURE;
+        }
+    }
+
     public static class Archer extends MobRenderer<ArcherEcorce, ArcherModele> {
         private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath(Grappin.MODID, "textures/entity/archer_ecorce.png");
 

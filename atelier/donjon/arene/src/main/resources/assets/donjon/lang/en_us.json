@@ -135,5 +135,7 @@
   "block.donjon.chrono_mural": "Pool clock",
   "block.donjon.grille_bonde": "Floor drain",
   "block.donjon.cabine": "Changing cubicle door",
-  "block.donjon.lampe_cage": "Cage lamp"
+  "block.donjon.lampe_cage": "Cage lamp",
+  "entity.donjon.baigneur_noye": "Drowned Bather",
+  "item.donjon.baigneur_noye_spawn_egg": "Drowned Bather Spawn Egg"
 }

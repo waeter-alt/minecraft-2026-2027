@@ -80,4 +80,35 @@ public final class MonstresGameTests {
         aide.assertTrue(a.chanceArcTombe() == 0.0F, "l'arc de l'archer peut tomber");
         aide.succeed();
     }
+
+    /** Le baigneur noye du Hall de la Station : un zombie qui reste lui-meme (jamais bebe, ni brulure, ni noye), et son agrippement ralentit. */
+    @GameTest(template = "vide")
+    public static void baigneurResteLuiMeme(GameTestHelper aide) {
+        aide.getLevel().setDayTime(6000);
+        aide.assertTrue(Grappin.BAIGNEUR.get().is(net.minecraft.tags.EntityTypeTags.ZOMBIES), "le baigneur n'est pas un zombie");
+        for (int i = 0; i < 40; i++) {
+            BaigneurNoye b = invoque(aide, Grappin.BAIGNEUR.get());
+            aide.assertTrue(!b.isBaby() && b.getVehicle() == null, "un baigneur est ne bebe ou monte un poulet");
+            aide.assertTrue(b.getMainHandItem().isEmpty(), "un baigneur tient un objet");
+            if (i > 0) {
+                b.discard();
+            }
+        }
+        aide.runAfterDelay(80, () -> {
+            for (BaigneurNoye b : aide.getLevel().getEntitiesOfClass(BaigneurNoye.class, new net.minecraft.world.phys.AABB(aide.absolutePos(net.minecraft.core.BlockPos.ZERO)).inflate(8))) {
+                aide.assertTrue(!b.isOnFire() && b.isAlive(), "le baigneur brule au soleil");
+                aide.assertTrue(b.getMaxHealth() == (float) BaigneurNoyeLogique.VIE, "le baigneur n'a pas sa vie");
+            }
+            aide.succeed();
+        });
+    }
+
+    @GameTest(template = "vide")
+    public static void baigneurRalentit(GameTestHelper aide) {
+        BaigneurNoye b = invoque(aide, Grappin.BAIGNEUR.get());
+        net.minecraft.world.entity.animal.Pig cible = aide.spawnWithNoFreeWill(net.minecraft.world.entity.EntityType.PIG, 1, 2, 2);
+        b.doHurtTarget(cible);
+        aide.assertTrue(cible.hasEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN), "le coup du baigneur ne ralentit pas");
+        aide.succeed();
+    }
 }

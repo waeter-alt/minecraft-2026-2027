@@ -135,5 +135,7 @@
   "block.donjon.chrono_mural": "Horloge de bassin",
   "block.donjon.grille_bonde": "Grille d'évacuation",
   "block.donjon.cabine": "Porte de cabine",
-  "block.donjon.lampe_cage": "Lampe de service"
+  "block.donjon.lampe_cage": "Lampe de service",
+  "entity.donjon.baigneur_noye": "Baigneur noyé",
+  "item.donjon.baigneur_noye_spawn_egg": "Œuf d'apparition de Baigneur noyé"
 }
