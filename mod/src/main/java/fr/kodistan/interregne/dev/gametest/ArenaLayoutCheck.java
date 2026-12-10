@@ -2,6 +2,7 @@ package fr.kodistan.interregne.dev.gametest;
 
 import fr.kodistan.interregne.arena.ArenaDefinition;
 import fr.kodistan.interregne.arena.ArenaImporter;
+import fr.kodistan.interregne.arena.ArenaLayouts;
 import fr.kodistan.interregne.arena.ArenaVerifier;
 import fr.kodistan.interregne.arena.Arenas;
 import net.minecraft.gametest.framework.GameTestAssertException;
@@ -50,6 +51,8 @@ public final class ArenaLayoutCheck
         {
             throw new GameTestAssertException("dimension " + arena.dimension() + " absente");
         }
+        // The file's layout, not one a test left behind (ArenaSessionTests.openPlain leaves a plain Portes)
+        ArenaLayouts.clearOverride(id);
         final ArenaImporter.Job job = ArenaImporter.start(level.getServer(), arena, null);
         helper.startSequence().thenWaitUntil(() -> {
             if (!job.done())

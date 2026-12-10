@@ -19,7 +19,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static fr.kodistan.interregne.dev.gametest.ArenaSessionTests.enter;
 import static fr.kodistan.interregne.dev.gametest.ArenaSessionTests.leave;
-import static fr.kodistan.interregne.dev.gametest.ArenaSessionTests.open;
+import static fr.kodistan.interregne.dev.gametest.ArenaSessionTests.openPlain;
 import static fr.kodistan.interregne.dev.gametest.ArenaSessionTests.player;
 
 /**
@@ -50,7 +50,7 @@ public final class ArenaIdleTests
         server.setPvpAllowed(true);
         ArenaScoring.reset();
         ArenaCamps.setResolver(p -> null);
-        open(helper);
+        openPlain(helper);
         final ServerPlayer killer = player(helper);
         final ServerPlayer victim = player(helper);
         enter(helper, killer);
@@ -189,7 +189,7 @@ public final class ArenaIdleTests
         helper.getLevel().getServer().setPvpAllowed(true);
         ArenaScoring.reset();
         ArenaCamps.setResolver(p -> null);
-        open(helper);
+        openPlain(helper);
         return player(helper);
     }
 

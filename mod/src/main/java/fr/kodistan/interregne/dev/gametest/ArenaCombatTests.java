@@ -57,7 +57,7 @@ import static fr.kodistan.interregne.dev.gametest.ArenaSessionTests.colony;
 import static fr.kodistan.interregne.dev.gametest.ArenaSessionTests.enter;
 import static fr.kodistan.interregne.dev.gametest.ArenaSessionTests.leave;
 import static fr.kodistan.interregne.dev.gametest.ArenaSessionTests.near;
-import static fr.kodistan.interregne.dev.gametest.ArenaSessionTests.open;
+import static fr.kodistan.interregne.dev.gametest.ArenaSessionTests.openPlain;
 import static fr.kodistan.interregne.dev.gametest.ArenaSessionTests.player;
 
 /**
@@ -148,7 +148,7 @@ public final class ArenaCombatTests
     {
         final MinecraftServer server = helper.getLevel().getServer();
         server.setPvpAllowed(true);
-        final ArenaDefinition arena = open(helper);
+        final ArenaDefinition arena = openPlain(helper);
         final ServerPlayer player = fighter(helper, null);
         final ServerPlayer enemy = fighter(helper, null);
         final ServerLevel level = ArenaImporter.level(server, arena);
@@ -220,7 +220,7 @@ public final class ArenaCombatTests
     @GameTest(template = "empty", batch = BATCH)
     public static void aDeadPlayerSentAwayLeavesAndGoesHome(final GameTestHelper helper)
     {
-        open(helper);
+        openPlain(helper);
         final ServerPlayer player = player(helper);
         player.getInventory().setItem(4, new ItemStack(Items.EMERALD, 7));
         final ArenaSessionTests.ResourceKeyPos departure = ArenaSessionTests.ResourceKeyPos.of(player);
@@ -252,7 +252,7 @@ public final class ArenaCombatTests
     {
         final MinecraftServer server = helper.getLevel().getServer();
         server.setPvpAllowed(true);
-        open(helper);
+        openPlain(helper);
         final ServerPlayer one = fighter(helper, 9_401);
         final ServerPlayer two = fighter(helper, 9_401);
         final ServerPlayer ally = fighter(helper, 9_402);
@@ -281,7 +281,7 @@ public final class ArenaCombatTests
     {
         final MinecraftServer server = helper.getLevel().getServer();
         server.setPvpAllowed(true);
-        final ArenaDefinition arena = open(helper);
+        final ArenaDefinition arena = openPlain(helper);
         final ServerLevel level = ArenaImporter.level(server, arena);
         final ServerPlayer caster = fighter(helper, 9_411);
         final ServerPlayer mate = fighter(helper, 9_411);
@@ -383,7 +383,7 @@ public final class ArenaCombatTests
     public static void theColonyColorStaysInTheArena(final GameTestHelper helper)
     {
         final MinecraftServer server = helper.getLevel().getServer();
-        open(helper);
+        openPlain(helper);
         final ColonyColors colors = ColonyColors.get(server);
         colors.assign(officerOf(9_421));
         final ServerPlayer player = fighter(helper, 9_421);
@@ -407,7 +407,7 @@ public final class ArenaCombatTests
     {
         final MinecraftServer server = helper.getLevel().getServer();
         server.setPvpAllowed(true);
-        final ArenaDefinition arena = open(helper);
+        final ArenaDefinition arena = openPlain(helper);
         final ServerPlayer victim = fighter(helper, null);
         final ServerPlayer attacker = fighter(helper, null);
         helper.runAfterDelay(JOINED, () -> {
@@ -431,7 +431,7 @@ public final class ArenaCombatTests
     public static void aFallIsWatchedFromWhereThePlayerLastStood(final GameTestHelper helper)
     {
         final MinecraftServer server = helper.getLevel().getServer();
-        final ArenaDefinition arena = open(helper);
+        final ArenaDefinition arena = openPlain(helper);
         final ServerLevel level = ArenaImporter.level(server, arena);
         final ServerPlayer player = fighter(helper, null);
         final BlockPos edge = arena.spawns().get(0).pos().offset(3, 0, 3);
@@ -473,7 +473,7 @@ public final class ArenaCombatTests
     {
         final MinecraftServer server = helper.getLevel().getServer();
         server.setPvpAllowed(true);
-        final ArenaDefinition arena = open(helper);
+        final ArenaDefinition arena = openPlain(helper);
         final ServerPlayer victim = fighter(helper, null);
         final ServerPlayer attacker = fighter(helper, null);
         final ServerPlayer quitter = fighter(helper, null);
@@ -503,7 +503,7 @@ public final class ArenaCombatTests
     {
         final MinecraftServer server = helper.getLevel().getServer();
         server.setPvpAllowed(true);
-        open(helper);
+        openPlain(helper);
         final ServerPlayer victim = fighter(helper, null);
         final ServerPlayer attacker = fighter(helper, null);
         helper.runAfterDelay(JOINED, () -> {

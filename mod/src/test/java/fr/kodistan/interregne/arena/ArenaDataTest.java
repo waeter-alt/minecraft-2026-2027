@@ -43,7 +43,9 @@ class ArenaDataTest
             assertEquals(1, arena.layers().size(), id + ": one structure, the current export");
             assertTrue(arena.box().isInside(arena.layers().getFirst().origin()), id + ": the box holds the structure");
             assertTrue(arena.box().minY() >= 0 && arena.box().maxY() < 384, id + ": the box fits the dimension height");
-            assertEquals(id.equals("jungle") ? null : 86, arena.ground(), id + ": the ground of Arene Semaine, except under the floating jungle");
+            // No ground under the floating jungle, nor under the Croissant: its own snow floor has crevasses that must stay open
+            final boolean noGround = id.equals("jungle") || id.equals("croissant");
+            assertEquals(noGround ? null : 86, arena.ground(), id + ": the ground of Arene Semaine, except under the jungle and the Croissant");
         }
     }
 
@@ -61,19 +63,20 @@ class ArenaDataTest
     }
 
     @Test
-    void onlyLesPortesOpensForNow() throws IOException
+    void theSevenArenasOpen() throws IOException
     {
         for (final String id : ARENAS)
         {
             final ArenaDefinition arena = ArenaDefinition.parse(id, file(id));
-            assertEquals(id.equals("portes"), arena.openable(), id);
+            assertTrue(arena.openable(), id);
+            assertEquals(4, arena.counters().size(), id + ": a counter on each balcony");
+            assertEquals(90, arena.spawns().getFirst().angle(), id + ": the east spawn looks west, into the arena");
         }
         final ArenaDefinition portes = ArenaDefinition.parse("portes", file("portes"));
-        assertEquals(4, portes.counters().size());
-        assertEquals(6, portes.pedestals().size());
+        assertEquals(10, portes.pedestals().size());
         assertEquals(ArenaDefinition.Kind.OUVERTE, portes.kind());
-        assertEquals(new BlockPos(45, 87, 0), portes.spawns().getFirst().pos());
-        assertEquals(90, portes.spawns().getFirst().angle(), "the east spawn looks west, into the arena");
+        // The east balcony, high above the arena floor (Y86)
+        assertEquals(new BlockPos(48, 98, 0), portes.spawns().getFirst().pos());
     }
 
     @Test

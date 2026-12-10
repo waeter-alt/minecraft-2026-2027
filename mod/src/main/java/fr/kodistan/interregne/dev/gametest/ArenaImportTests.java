@@ -3,6 +3,7 @@ package fr.kodistan.interregne.dev.gametest;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.arena.ArenaDefinition;
 import fr.kodistan.interregne.arena.ArenaImporter;
+import fr.kodistan.interregne.arena.ArenaLayouts;
 import fr.kodistan.interregne.arena.ArenaRuntime;
 import fr.kodistan.interregne.arena.ArenaVerifier;
 import fr.kodistan.interregne.arena.Arenas;
@@ -19,7 +20,6 @@ import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.entity.CommandBlockEntity;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
@@ -114,16 +114,21 @@ public final class ArenaImportTests
     {
         final ArenaDefinition arena = arena(helper, "portes");
         final ServerLevel level = level(helper, arena);
+        // The lots 1 to 4 tests leave their plain Portes behind them (ArenaSessionTests.openPlain): the check is the file's
+        ArenaLayouts.clearOverride("portes");
         final ArenaImporter.Job job = ArenaImporter.start(level.getServer(), arena, null);
         helper.startSequence().thenWaitUntil(() -> placed(job)).thenExecute(() -> {
-            // Witness blocks read in atelier/exports/portes.nbt: a spawn floor, the central dais, the head of the portal chain
+            // Witness blocks of the rebuilt Portes (atelier/scripts/arene_pvp_portes.py): the old east floor, the central dais
             check(helper, level, new BlockPos(45, 86, 0), Blocks.PURPUR_BLOCK);
             check(helper, level, new BlockPos(0, 86, 0), Blocks.SMOOTH_QUARTZ);
-            check(helper, level, new BlockPos(-34, 82, 0), Blocks.REPEATING_COMMAND_BLOCK);
-            final String head = ((CommandBlockEntity) level.getBlockEntity(new BlockPos(-34, 82, 0))).getCommandBlock().getCommand();
-            helper.assertTrue(head.isEmpty(), "« gamerule commandBlockOutput false » aurait dû être vidé, reste : " + head);
-            final String portal = ((CommandBlockEntity) level.getBlockEntity(new BlockPos(19, 82, 0))).getCommandBlock().getCommand();
-            helper.assertTrue(portal.contains("run tp @s"), "le portail en 19 82 0 a perdu sa commande : " + portal);
+            // Portals, traps and the golden door are in Java now: not one command block left in the build
+            helper.assertTrue(job.result().commands().isEmpty(), "blocs de commande dans les Portes : " + job.result().commands().size());
+            // Each spawn on its balcony, high above the floor (Y86), standing on something
+            for (final ArenaDefinition.Placement spawn : arena.spawns())
+            {
+                helper.assertTrue(spawn.pos().getY() > 90, "apparition " + spawn.side() + " pas en hauteur : " + spawn.pos().toShortString());
+                helper.assertFalse(level.getBlockState(spawn.pos().below()).isAir(), "apparition " + spawn.side() + " dans le vide");
+            }
 
             final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
             final BoundingBox box = arena.box();
@@ -175,8 +180,9 @@ public final class ArenaImportTests
                     kept++;
                 }
             }
-            helper.assertTrue(glowing == 79, "79 blocs de surbrillance attendus dans les Ténèbres, " + glowing + " vus");
-            helper.assertTrue(kept > 0, "les pièges sonores (lenteur, obscurité, battement) auraient dû rester");
+            // Rebuilt around its gimmick, the arena has its sensors and the Flame in Java: no command block at all, so none glows
+            helper.assertTrue(result.commands().isEmpty(), "blocs de commande dans les Ténèbres : " + result.commands().size()
+              + " dont " + glowing + " de surbrillance et " + kept + " gardés");
 
             final Path report = helper.getLevel().getServer().getServerDirectory().resolve("logs").resolve("interregne-arenes-import.txt");
             try

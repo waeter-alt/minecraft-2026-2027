@@ -13,6 +13,8 @@ import fr.kodistan.interregne.arena.ArenaDeath;
 import fr.kodistan.interregne.arena.ArenaDefinition;
 import fr.kodistan.interregne.arena.ArenaDimensions;
 import fr.kodistan.interregne.arena.ArenaImporter;
+import fr.kodistan.interregne.arena.ArenaLayout;
+import fr.kodistan.interregne.arena.ArenaLayouts;
 import fr.kodistan.interregne.arena.ArenaRotation;
 import fr.kodistan.interregne.arena.ArenaRuntime;
 import fr.kodistan.interregne.arena.ArenaSessions;
@@ -158,6 +160,18 @@ public final class ArenaSessionTests
             }
         }
         return arena;
+    }
+
+    /**
+     * Les Portes open as the lots 1 to 4 tests knew them: without the fields of the lots 5 to 8 (no safe zone around the
+     * spawns, no launchpad, no gimmick), so that their players hit and get hit right after appearing. Never cleared here:
+     * the tests of a batch run side by side and all want it; a test that needs the file's layout clears it first
+     * ({@link ArenaLayoutCheck}, {@link ArenaImportTests}), the others put their own.
+     */
+    static ArenaDefinition openPlain(final GameTestHelper helper)
+    {
+        ArenaLayouts.override("portes", ArenaLayout.EMPTY);
+        return open(helper);
     }
 
     static void enter(final GameTestHelper helper, final ServerPlayer player)

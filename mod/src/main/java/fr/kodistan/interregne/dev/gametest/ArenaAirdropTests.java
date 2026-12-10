@@ -28,7 +28,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import static fr.kodistan.interregne.dev.gametest.ArenaSessionTests.colony;
 import static fr.kodistan.interregne.dev.gametest.ArenaSessionTests.enter;
 import static fr.kodistan.interregne.dev.gametest.ArenaSessionTests.leave;
-import static fr.kodistan.interregne.dev.gametest.ArenaSessionTests.open;
+import static fr.kodistan.interregne.dev.gametest.ArenaSessionTests.openPlain;
 import static fr.kodistan.interregne.dev.gametest.ArenaSessionTests.player;
 
 /**
@@ -117,7 +117,7 @@ public final class ArenaAirdropTests
     @GameTest(template = "empty", batch = "arene_largage_ouverte", timeoutTicks = ArenaAirdrops.BEAM_TICKS + 100)
     public static void onlyAnOpenArenaGetsAnAirdropAtOneOfItsZones(final GameTestHelper helper)
     {
-        final ArenaDefinition arena = open(helper);
+        final ArenaDefinition arena = openPlain(helper);
         final ServerLevel level = level(helper, arena);
         final ServerPlayer player = player(helper);
         enter(helper, player);
@@ -148,7 +148,7 @@ public final class ArenaAirdropTests
     @GameTest(template = "empty", batch = "arene_largage_maintien", timeoutTicks = 200)
     public static void holdingOpensTheCrateAndGivesTheItem(final GameTestHelper helper)
     {
-        final ArenaDefinition arena = open(helper);
+        final ArenaDefinition arena = openPlain(helper);
         final ServerPlayer player = player(helper);
         enter(helper, player);
         final ArenaCrateEntity crate = crateBeside(helper, arena, player);
@@ -173,7 +173,7 @@ public final class ArenaAirdropTests
     @GameTest(template = "empty", batch = "arene_largage_lache", timeoutTicks = 200)
     public static void withoutHoldingTheOpeningStops(final GameTestHelper helper)
     {
-        final ArenaDefinition arena = open(helper);
+        final ArenaDefinition arena = openPlain(helper);
         final ServerPlayer player = player(helper);
         enter(helper, player);
         final ArenaCrateEntity crate = crateBeside(helper, arena, player);
@@ -199,7 +199,7 @@ public final class ArenaAirdropTests
     public static void anEnemyBlowStopsTheOpeningButACancelledAllyBlowDoesNot(final GameTestHelper helper)
     {
         helper.getLevel().getServer().setPvpAllowed(true);
-        final ArenaDefinition arena = open(helper);
+        final ArenaDefinition arena = openPlain(helper);
         final ServerPlayer opener = fighter(helper, 9_601);
         final ServerPlayer mate = fighter(helper, 9_601);
         final ServerPlayer enemy = fighter(helper, 9_602);
@@ -252,7 +252,7 @@ public final class ArenaAirdropTests
     @GameTest(template = "empty", batch = "arene_largage_ancien", timeoutTicks = ArenaAirdrops.BEAM_TICKS + 500)
     public static void oldCrateStaysUntilTheNewOneLands(final GameTestHelper helper)
     {
-        final ArenaDefinition arena = open(helper);
+        final ArenaDefinition arena = openPlain(helper);
         final ServerLevel level = level(helper, arena);
         final ServerPlayer player = player(helper);
         enter(helper, player);

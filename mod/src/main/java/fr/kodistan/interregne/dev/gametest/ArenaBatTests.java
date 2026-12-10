@@ -38,7 +38,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import static fr.kodistan.interregne.dev.gametest.ArenaSessionTests.colony;
 import static fr.kodistan.interregne.dev.gametest.ArenaSessionTests.enter;
 import static fr.kodistan.interregne.dev.gametest.ArenaSessionTests.leave;
-import static fr.kodistan.interregne.dev.gametest.ArenaSessionTests.open;
+import static fr.kodistan.interregne.dev.gametest.ArenaSessionTests.openPlain;
 import static fr.kodistan.interregne.dev.gametest.ArenaSessionTests.player;
 
 /**
@@ -188,7 +188,7 @@ public final class ArenaBatTests
     @GameTest(template = "empty", batch = BATCH, timeoutTicks = 200)
     public static void theBatSetsTheHandAsideStaysInItsSlotAndGivesItBack(final GameTestHelper helper)
     {
-        open(helper);
+        openPlain(helper);
         final ServerPlayer player = fighter(helper, null);
         final int slot = player.getInventory().selected;
         final ItemStack held = player.getInventory().getItem(slot).copy();
@@ -246,7 +246,7 @@ public final class ArenaBatTests
     @GameTest(template = "empty", batch = BATCH, timeoutTicks = 100)
     public static void aBatReceivedAnyOtherWayIsTakenInHand(final GameTestHelper helper)
     {
-        open(helper);
+        openPlain(helper);
         final ServerPlayer player = fighter(helper, null);
         final int slot = player.getInventory().selected;
         final ItemStack held = player.getInventory().getItem(slot).copy();
@@ -268,7 +268,7 @@ public final class ArenaBatTests
     {
         final MinecraftServer server = helper.getLevel().getServer();
         server.setPvpAllowed(true);
-        final ArenaDefinition arena = open(helper);
+        final ArenaDefinition arena = openPlain(helper);
         final ServerLevel level = ArenaImporter.level(server, arena);
         final ServerPlayer batter = fighter(helper, 41);
         final ServerPlayer ally = fighter(helper, 41);
@@ -292,7 +292,7 @@ public final class ArenaBatTests
     {
         final MinecraftServer server = helper.getLevel().getServer();
         server.setPvpAllowed(true);
-        final ArenaDefinition arena = open(helper);
+        final ArenaDefinition arena = openPlain(helper);
         final ServerLevel level = ArenaImporter.level(server, arena);
         final ServerPlayer batter = fighter(helper, null);
         final ServerPlayer victim = fighter(helper, null);
@@ -325,7 +325,7 @@ public final class ArenaBatTests
     {
         final MinecraftServer server = helper.getLevel().getServer();
         server.setPvpAllowed(true);
-        final ArenaDefinition arena = open(helper);
+        final ArenaDefinition arena = openPlain(helper);
         final ServerLevel level = ArenaImporter.level(server, arena);
         final ServerPlayer batter = fighter(helper, null);
         final ServerPlayer victim = fighter(helper, null);
@@ -359,7 +359,7 @@ public final class ArenaBatTests
     {
         final MinecraftServer server = helper.getLevel().getServer();
         server.setPvpAllowed(true);
-        final ArenaDefinition arena = open(helper);
+        final ArenaDefinition arena = openPlain(helper);
         final ServerLevel level = ArenaImporter.level(server, arena);
         final ServerPlayer batter = fighter(helper, null);
         final ServerPlayer victim = fighter(helper, null);
@@ -386,7 +386,7 @@ public final class ArenaBatTests
     @GameTest(template = "empty", batch = BATCH, timeoutTicks = 100)
     public static void anExitWithTheBatLosesNothing(final GameTestHelper helper)
     {
-        open(helper);
+        openPlain(helper);
         final ServerPlayer player = player(helper);
         player.getInventory().setItem(0, new ItemStack(Items.DIAMOND_PICKAXE));
         player.getInventory().setItem(4, new ItemStack(Items.GOLD_INGOT, 37));

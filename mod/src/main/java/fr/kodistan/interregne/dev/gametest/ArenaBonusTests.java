@@ -66,7 +66,7 @@ public final class ArenaBonusTests
     public static void everyModifierGoesAtTheEndAtDeathAndAtTheExit(final GameTestHelper helper)
     {
         ArenaPickupTests.kit(KIT);
-        ArenaSessionTests.open(helper);
+        ArenaSessionTests.openPlain(helper);
         final ServerPlayer player = ArenaSessionTests.player(helper);
         final Runnable cleanup = () -> ArenaPickupTests.done(player);
         ArenaPickupTests.step(cleanup, () -> {
@@ -105,7 +105,7 @@ public final class ArenaBonusTests
     public static void theRageInACorridorOfTwoBlocksNeverChokes(final GameTestHelper helper)
     {
         ArenaPickupTests.kit(KIT);
-        final ArenaDefinition portes = ArenaSessionTests.open(helper);
+        final ArenaDefinition portes = ArenaSessionTests.openPlain(helper);
         final ServerLevel level = ArenaImporter.level(helper.getLevel().getServer(), portes);
         final BlockPos inside = new BlockPos(3200, 150, 3200);
         final ServerPlayer player = ArenaSessionTests.player(helper);
@@ -153,7 +153,7 @@ public final class ArenaBonusTests
     public static void theShieldGoesOnceEmpty(final GameTestHelper helper)
     {
         ArenaPickupTests.kit(KIT);
-        ArenaSessionTests.open(helper);
+        ArenaSessionTests.openPlain(helper);
         final ServerPlayer player = ArenaSessionTests.player(helper);
         final Runnable cleanup = () -> ArenaPickupTests.done(player);
         ArenaPickupTests.step(cleanup, () -> ArenaSessionTests.enter(helper, player));
@@ -187,7 +187,7 @@ public final class ArenaBonusTests
     public static void aGoldenPedestalOnlyInAClosedArena(final GameTestHelper helper)
     {
         ArenaPickupTests.kit(KIT);
-        final ArenaDefinition portes = ArenaSessionTests.open(helper);
+        final ArenaDefinition portes = ArenaSessionTests.openPlain(helper);
         final ServerLevel level = ArenaImporter.level(helper.getLevel().getServer(), portes);
         final BlockPos a = new BlockPos(3300, 150, 3300);
         final BlockPos b = new BlockPos(3303, 150, 3300);

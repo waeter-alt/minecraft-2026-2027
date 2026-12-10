@@ -16,7 +16,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import static fr.kodistan.interregne.dev.gametest.ArenaSessionTests.enter;
 import static fr.kodistan.interregne.dev.gametest.ArenaSessionTests.leave;
-import static fr.kodistan.interregne.dev.gametest.ArenaSessionTests.open;
+import static fr.kodistan.interregne.dev.gametest.ArenaSessionTests.openPlain;
 import static fr.kodistan.interregne.dev.gametest.ArenaSessionTests.player;
 
 /**
@@ -50,7 +50,7 @@ public final class ArenaScoreTests
         server.setPvpAllowed(true);
         ArenaScoring.reset();
         ArenaCamps.setResolver(p -> null);
-        open(helper);
+        openPlain(helper);
         final ServerPlayer killer = player(helper);
         final ServerPlayer first = player(helper);
         final ServerPlayer second = player(helper);

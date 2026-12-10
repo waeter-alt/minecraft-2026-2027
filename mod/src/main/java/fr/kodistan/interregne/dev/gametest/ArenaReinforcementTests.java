@@ -40,7 +40,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import static fr.kodistan.interregne.dev.gametest.ArenaSessionTests.colony;
 import static fr.kodistan.interregne.dev.gametest.ArenaSessionTests.enter;
 import static fr.kodistan.interregne.dev.gametest.ArenaSessionTests.leave;
-import static fr.kodistan.interregne.dev.gametest.ArenaSessionTests.open;
+import static fr.kodistan.interregne.dev.gametest.ArenaSessionTests.openPlain;
 import static fr.kodistan.interregne.dev.gametest.ArenaSessionTests.player;
 
 /**
@@ -183,7 +183,7 @@ public final class ArenaReinforcementTests
     public static void threeSoldiersSpareTheOwnersColonyAndStrikeAnEnemy(final GameTestHelper helper)
     {
         helper.getLevel().getServer().setPvpAllowed(true);
-        open(helper);
+        openPlain(helper);
         final ServerPlayer owner = fighter(helper, 501);
         final ServerPlayer ally = fighter(helper, 501);
         final ServerPlayer enemy = fighter(helper, 502);
@@ -260,7 +260,7 @@ public final class ArenaReinforcementTests
     public static void aSoldiersKillPaysTheReducedRate(final GameTestHelper helper)
     {
         helper.getLevel().getServer().setPvpAllowed(true);
-        open(helper);
+        openPlain(helper);
         final ServerPlayer owner = fighter(helper, 511);
         final ServerPlayer enemy = fighter(helper, 512);
         // Far from the soldiers: their own blows must not be the kill measured here
@@ -295,7 +295,7 @@ public final class ArenaReinforcementTests
     @GameTest(template = "empty", batch = "arene_renforts_duree", timeoutTicks = 900)
     public static void soldiersOutliveTheOwnersDeathAndGoAfterTheirTime(final GameTestHelper helper)
     {
-        open(helper);
+        openPlain(helper);
         final ServerPlayer owner = fighter(helper, 521);
         step(() -> {
             floor(owner);
@@ -327,7 +327,7 @@ public final class ArenaReinforcementTests
     public static void soldiersStillStrikeWhileTheirOwnerIsDead(final GameTestHelper helper)
     {
         helper.getLevel().getServer().setPvpAllowed(true);
-        open(helper);
+        openPlain(helper);
         final ServerPlayer owner = fighter(helper, 541);
         final ServerPlayer enemy = fighter(helper, 542);
         step(() -> {
@@ -360,7 +360,7 @@ public final class ArenaReinforcementTests
     @GameTest(template = "empty", batch = "arene_renforts_sortie", timeoutTicks = 200)
     public static void soldiersGoAtTheOwnersExit(final GameTestHelper helper)
     {
-        open(helper);
+        openPlain(helper);
         final ServerPlayer owner = fighter(helper, 531);
         step(() -> {
             floor(owner);

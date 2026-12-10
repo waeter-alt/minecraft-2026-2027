@@ -108,7 +108,7 @@ public final class ArenaObjectiveTests
         server.setPvpAllowed(true);
         ArenaScoring.reset();
         ArenaCamps.setResolver(player -> null);
-        final ArenaDefinition arena = ArenaSessionTests.open(helper);
+        final ArenaDefinition arena = ArenaSessionTests.openPlain(helper);
         final ServerLevel level = ArenaImporter.level(server, arena);
         ArenaObjectives.manualForTest(true);
         ArenaLayouts.override(ARENA, layout(objective));

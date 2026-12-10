@@ -166,7 +166,7 @@ public final class ArenaKitTests
     public static void aBoughtKitComesBackAfterADeathWithoutPayingAgain(final GameTestHelper helper)
     {
         useTestKits();
-        ArenaSessionTests.open(helper);
+        ArenaSessionTests.openPlain(helper);
         final ServerPlayer player = ArenaSessionTests.player(helper);
         step(helper, player, () -> {
             Influence.add(player.server, player.getUUID(), 40, "test");
@@ -198,7 +198,7 @@ public final class ArenaKitTests
     public static void notEnoughInfluenceIsRefused(final GameTestHelper helper)
     {
         useTestKits();
-        ArenaSessionTests.open(helper);
+        ArenaSessionTests.openPlain(helper);
         final ServerPlayer player = ArenaSessionTests.player(helper);
         step(helper, player, () -> {
             Influence.add(player.server, player.getUUID(), 5, "test");
@@ -218,7 +218,7 @@ public final class ArenaKitTests
     public static void aRespawnChoiceWhileAliveIsRefused(final GameTestHelper helper)
     {
         useTestKits();
-        ArenaSessionTests.open(helper);
+        ArenaSessionTests.openPlain(helper);
         final ServerPlayer player = ArenaSessionTests.player(helper);
         step(helper, player, () -> {
             Influence.add(player.server, player.getUUID(), 40, "test");
@@ -240,7 +240,7 @@ public final class ArenaKitTests
     public static void theCounterSwapsTheKitAndKeepsTheAmmunition(final GameTestHelper helper)
     {
         useTestKits();
-        ArenaSessionTests.open(helper);
+        ArenaSessionTests.openPlain(helper);
         final ServerPlayer player = ArenaSessionTests.player(helper);
         step(helper, player, () -> {
             Influence.add(player.server, player.getUUID(), 40, "test");
@@ -278,7 +278,7 @@ public final class ArenaKitTests
     public static void theCounterWindowOutlivesTheProtectionAndTheCooldownHolds(final GameTestHelper helper)
     {
         useTestKits();
-        ArenaSessionTests.open(helper);
+        ArenaSessionTests.openPlain(helper);
         final ServerPlayer player = ArenaSessionTests.player(helper);
         step(helper, player, () -> {
             Influence.add(player.server, player.getUUID(), 40, "test");
@@ -318,7 +318,7 @@ public final class ArenaKitTests
     public static void theExitForgetsTheKitsAndLosesNothing(final GameTestHelper helper)
     {
         useTestKits();
-        ArenaSessionTests.open(helper);
+        ArenaSessionTests.openPlain(helper);
         final ServerPlayer player = ArenaSessionTests.player(helper);
         player.getInventory().setItem(4, new ItemStack(Items.GOLD_INGOT, 37));
         player.getInventory().setItem(20, new ItemStack(Items.OAK_LOG, 64));
