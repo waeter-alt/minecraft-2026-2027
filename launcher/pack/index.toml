@@ -155,6 +155,11 @@ hash = "c578deebb40394f5ad040c80833216e9392094998ab1a543916cfd6c18697c58"
 metafile = true
 
 [[files]]
+file = "mods/curios.pw.toml"
+hash = "5b5063624d376f7deb8bbb5ecb8dcf3aa01a2edae137f76a208d1654ee130342"
+metafile = true
+
+[[files]]
 file = "mods/distanthorizons.pw.toml"
 hash = "0bb9c96ee3d8e7262b9422bf65948f9ad56b864ea0ea90d10c4fbbacd7c7ac33"
 metafile = true
