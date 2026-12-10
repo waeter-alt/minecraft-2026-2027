@@ -275,10 +275,7 @@ class TestCoffres(unittest.TestCase):
 
 
 class TestObjectifEtKit(unittest.TestCase):
-    def test_objectifs_hors_cinematique(self):
-        textes = re.findall(r'title @a\[tag=!cine\] actionbar \{"text":"([^"]+)"', F["souffles_objectif"])
-        self.assertEqual(textes[:3], list(souffles_explications.ETAPES[:3]))
-        self.assertIn("function atelier:souffles_objectif", F["souffles_tick"])
+    def test_l_etape_avance_au_fond_du_puits(self):
         self.assertIn("scoreboard players set #etape souffles 1", F["souffles_puits_atteint"])
 
     def test_la_tour_ne_donne_ni_ne_retire_l_equipement_des_joueurs(self):
@@ -310,10 +307,13 @@ class TestObjectifEtKit(unittest.TestCase):
 
 
 class TestCinematiques(unittest.TestCase):
-    SCENES = ("parvis", "puits", "soufflets", "escalier", "galerie", "rotors", "citerne", "carillon", "seraphin", "envol")
+    # toutes les scenes de la Tour (10/12 : une par etape, pour comprendre sans texte) ; les dix premieres ne doivent jamais disparaitre
+    SCENES = tuple(sorted(n[len("souffles_cine_debut_"):] for n in F if n.startswith("souffles_cine_debut_")))
+    PREMIERES = ("parvis", "puits", "soufflets", "escalier", "galerie", "rotors", "citerne", "carillon", "seraphin", "envol")
 
     def test_les_dix_scenes_existent(self):
-        for s in self.SCENES:
+        self.assertGreaterEqual(len(self.SCENES), 30)
+        for s in self.PREMIERES:
             self.assertIn(f"souffles_cine_debut_{s}", F)
             self.assertIn(f"souffles_cine_{s}", F)
         self.assertIn("execute if score #t cine matches 1.. run function atelier:souffles_cine_cadre", lignes("souffles_tick"))

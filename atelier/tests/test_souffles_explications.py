@@ -1,8 +1,7 @@
 # [claude-build]
-"""Les explications de la Tour des Souffles : Luca (2/12) veut que le joueur sache toujours pourquoi il fait ce qu'il fait. Chaque etape a un
-objectif qui dit le but ET la raison ; chaque lieu a un titre et un sous-titre (jamais de ligne dans le chat, demande de Luca le 2/12) ; les cles
-disent ce qu'elles ouvrent.
-Aucun texte ne donne la solution d'une enigme ni ne parle de points cardinaux.
+"""Ce que la Tour des Souffles dit et montre au joueur. Luca (10/12) : « les joueurs comprennent quoi faire uniquement grace aux
+cinematiques ». Plus aucune phrase d'objectif ni de sous-titre : a chaque etape, une cinematique va de la cause a la consequence, et
+elle se rejoue toute seule a qui bloque depuis 3 minutes. Restent le nom des lieux (un titre seul), les messages de pose et les infobulles.
     cd atelier/tests && ../../../../minecraft-2026-2027/test-local/venv/Scripts/python.exe -m unittest test_souffles_explications
 """
 import re
@@ -17,48 +16,42 @@ from test_souffles import F, lignes  # noqa: E402
 
 CARDINAUX = r"\b(nord|sud|ouest|gauche|droite)\b|l'est\b"
 SOLUTIONS = r"\b(tourbillon|lest[ée]?|d[ée]flecteur|bouton [abcd]|[abcd], [abcd])\b"
+PUR = re.compile(r"^(execute .* run )?(playsound|particle|stopsound) ")      # ce qui ne change rien au monde
+EVENEMENT = re.compile(r"^execute if score #t cine matches (\d+) run (.*)$")
 
 
-class TestObjectifs(unittest.TestCase):
-    def test_chaque_objectif_dit_le_but_et_la_raison(self):
-        self.assertGreaterEqual(len(ex.ETAPES), 17)
-        for i, texte in enumerate(ex.ETAPES):
-            self.assertIn(" : ", texte, (i, texte))                                   # « but : raison »
-            self.assertGreaterEqual(len(texte), 30, (i, texte))
-            self.assertLessEqual(len(texte), 95, (i, texte))                          # tient dans la barre d'action
-            self.assertFalse(re.search(CARDINAUX, texte.lower()), texte)
-            self.assertFalse(re.search(SOLUTIONS, texte.lower()), texte)
-
-    def test_ils_sont_ceux_que_le_jeu_affiche_dans_l_ordre(self):
-        affiches = re.findall(r'title @a\[tag=!cine\] actionbar \{"text":"([^"]+)"', F["souffles_objectif"])
-        self.assertEqual(affiches, list(ex.ETAPES))
+def scenes():
+    """Les noms des scenes de la Tour (souffles_cine_<nom> avec son souffles_cine_debut_<nom>)."""
+    return sorted(n[len("souffles_cine_debut_"):] for n in F if n.startswith("souffles_cine_debut_"))
 
 
-class TestLieux(unittest.TestCase):
-    def test_chaque_lieu_a_un_titre_et_un_sous_titre(self):
-        for cle, (titre, sous_titre) in ex.LIEUX.items():
+class TestPlusDeTexteQuiDitQuoiFaire(unittest.TestCase):
+    def test_aucune_phrase_d_objectif(self):
+        self.assertFalse(hasattr(ex, "ETAPES"))
+        self.assertFalse(hasattr(ex, "ETAPES_B"))
+        self.assertNotIn("souffles_objectif", F)
+        for n, t in F.items():
+            self.assertNotIn("souffles_objectif", t, n)
+            self.assertNotIn("#parmsg", t, n)
+            self.assertNotIn("subtitle", t, n)
+        # la barre d'action ne garde que « Tu reviens au... » des cloches de rappel : ou l'on arrive, pas quoi faire
+        barre = [(n, l) for n, t in F.items() for l in t.splitlines() if "actionbar" in l]
+        self.assertTrue(barre)
+        for n, l in barre:
+            self.assertRegex(l, r'actionbar \{"text":"Tu reviens ', n)
+
+    def test_chaque_lieu_n_a_plus_qu_un_titre(self):
+        for cle, titre in ex.LIEUX.items():
+            self.assertIsInstance(titre, str, cle)
             self.assertLessEqual(len(titre), 40, cle)
-            self.assertLessEqual(len(sous_titre), 70, cle)
-            for texte in (titre, sous_titre):
-                self.assertNotIn('"', texte, cle)                                     # il va dans du JSON
-                self.assertFalse(re.search(CARDINAUX, texte.lower()), (cle, texte))
-                self.assertFalse(re.search(SOLUTIONS, texte.lower()), (cle, texte))
-
-    def test_chaque_lieu_a_sa_fonction_qui_titre_et_sous_titre_sans_rien_ecrire_dans_le_chat(self):
-        for cle in ex.LIEUX:
-            corps = lignes(f"souffles_expl_{cle}")
-            self.assertEqual(len(corps), 3, (cle, corps))
-            self.assertEqual(corps[0], "title @a times 10 70 20", cle)
-            self.assertTrue(corps[1].startswith("title @a subtitle {"), cle)           # le sous-titre d'abord : il s'affiche avec le titre
-            self.assertTrue(corps[2].startswith("title @a title {"), cle)
-            self.assertIn(ex.LIEUX[cle][0], corps[2])
-            self.assertIn(ex.LIEUX[cle][1], corps[1])
+            self.assertNotIn('"', titre, cle)
+            self.assertFalse(re.search(CARDINAUX, titre.lower()), (cle, titre))
+            self.assertFalse(re.search(SOLUTIONS, titre.lower()), (cle, titre))
+            self.assertEqual(lignes(f"souffles_expl_{cle}"),
+                             ["title @a times 10 70 20", f'title @a title {{"text":"{titre}","color":"gold"}}'], cle)
 
     def test_le_chat_reste_vide_pendant_le_parcours(self):
-        # Luca (2/12) : les lignes de « journal » s'empilaient dans le chat a chaque lieu. Seuls restent les messages de pose (le monde se
-        # construit, la Tour est prete).
         AUTORISES = {"souffles_preparer", "souffles_pose_fin"}
-        self.assertEqual([n for n, t in F.items() if "Journal de la Tour" in t], [])
         dans_le_chat = [n for n, t in F.items() if n not in AUTORISES and re.search(r"(^|run )(tellraw|say|msg|tell) ", t, re.M)]
         self.assertEqual(dans_le_chat, [])
 
@@ -69,28 +62,124 @@ class TestLieux(unittest.TestCase):
             "souffles_rotors_reussi": "cle_etain", "souffles_porte_etain": "porte_etain", "souffles_citerne_atteinte": "citerne",
             "souffles_carillon_atteint": "carillon", "souffles_carillon_reussi": "cle_nid", "souffles_porte_nid": "porte_nid",
             "souffles_aire_atteinte": "aire", "souffles_seraphin_mort": "seraphin_vaincu", "souffles_sanctuaire_atteint": "sanctuaire",
-            "souffles_couronne_atteinte": "couronne",
-            "souffles_paravoile_prise": "paravoile", "souffles_envol_atteint": "envol",
+            "souffles_couronne_atteinte": "couronne", "souffles_paravoile_prise": "paravoile", "souffles_envol_atteint": "envol",
         }
         for fonction, cle in appels.items():
             self.assertIn(f"function atelier:souffles_expl_{cle}", lignes(fonction), fonction)
 
-    def test_a_la_prise_de_la_paravoile_on_apprend_a_la_porter_au_dos(self):
-        # Luca (4/12) la gardait dans la barre d'objets : elle se ferme des qu'on prend le grappin. La case s'affiche « Back » en jeu
-        # (Accessories n'a pas de francais) ; le conseil n'est vrai que si la case du dos l'accepte.
-        sous_titre = ex.LIEUX["paravoile"][1]
-        for mot in ("au dos", "Back", "Espace"):
-            self.assertIn(mot, sous_titre)
-        self.assertLessEqual(len(sous_titre), 60)                       # plus long, le sous-titre deborde de l'ecran
-        case = Path(__file__).resolve().parent.parent / "donjon/arene/src/main/resources/data/accessories/tags/item/back.json"
-        self.assertIn("donjon:paravoile", case.read_text(encoding="utf-8"))
-
-    def test_le_parvis_est_explique_pendant_sa_cinematique(self):
-        self.assertIn("function atelier:souffles_expl_parvis", F["souffles_cine_parvis"])
+    def test_la_paravoile_s_explique_dans_son_infobulle(self):
+        # le sous-titre « Porte-la au dos (case Back), saute, puis Espace » est parti : son infobulle le dit encore
+        coffre = "".join(lignes("souffles_paravoile_coffre"))
+        for mot in ("Espace", "Au dos", "Back"):
+            self.assertIn(mot, coffre)
 
     def test_aucun_lieu_oublie_dans_le_texte_en_jeu(self):
         for cle in ex.LIEUX:
             self.assertIn(f"souffles_expl_{cle}", F)
+
+
+class TestUneScenePourChaqueEtape(unittest.TestCase):
+    def test_chaque_etape_et_chaque_pas_de_la_fosse_a_sa_scene(self):
+        self.assertEqual(sorted(ex.SCENE_ETAPE), list(range(25)))                     # 25 : la Tour est delivree, plus rien a montrer
+        self.assertEqual(sorted(ex.SCENE_FOSSE), list(range(1, 8)))
+        for nom in list(ex.SCENE_ETAPE.values()) + list(ex.SCENE_FOSSE.values()):
+            self.assertIn(f"souffles_cine_debut_{nom}", F, nom)
+            self.assertIn(f"souffles_cine_rejoue_{nom}", F, nom)
+
+    def test_chaque_scene_nouvelle_est_lancee_par_son_etape(self):
+        lancees = {
+            "souffles_salle5_atteinte": "anneau", "souffles_chambre_atteinte": "chambre", "souffles_porte_etain": "porte_etain",
+            "souffles_carillon_atteint": "fanions", "souffles_porte_nid": "galerie_nid", "souffles_paravoile_prise": "fenetre",
+            "souffles_porte_cuivre": "vide_cuivre", "souffles_perchoir13_atteint": "perchoir", "souffles_roc_mort": "grand_saut",
+            "souffles_fosse_atteinte": "fosse_perchoir", "souffles_perchoir_fosse_atteint": "fosse_corniche",
+            "souffles_corniche_roue_atteinte": "fosse_roue", "souffles_roue_lancee": "fosse_penne",
+        }
+        for fonction, nom in lancees.items():
+            self.assertIn(f"execute if score #libre cine matches 0 run function atelier:souffles_cine_debut_{nom}", lignes(fonction), fonction)
+        # deux plans : la consequence suit la scene de la cause
+        for fonction, nom in (("souffles_rotors_reussi", "cle_etain"), ("souffles_carillon_reussi", "porte_nid"), ("souffles_envol_atteint", "ruban")):
+            self.assertTrue(any(re.fullmatch(rf"schedule function atelier:souffles_lance_{nom} \d+t", l) for l in lignes(fonction)), fonction)
+            self.assertIn(f"execute if score #libre cine matches 0 run function atelier:souffles_cine_debut_{nom}", lignes(f"souffles_lance_{nom}"))
+
+    def test_les_scenes_nouvelles_ne_changent_rien_au_monde(self):
+        anciennes = {"parvis", "puits", "soufflets", "escalier", "galerie", "rotors", "citerne", "carillon", "seraphin", "envol",
+                     "penne_a", "penne_b", "penne_c", "pennes", "roc"}
+        for nom in set(scenes()) - anciennes:
+            for l in lignes(f"souffles_cine_{nom}"):
+                m = EVENEMENT.match(l)
+                if m and not m.group(2).startswith("tp "):
+                    self.assertRegex(m.group(2), PUR, (nom, l))
+
+    def test_chaque_evenement_tombe_avant_la_fin_de_sa_scene(self):
+        # une scene raccourcie ne doit pas perdre sa grille ou sa herse en route : le parcours resterait bloque
+        for nom in scenes():
+            fin = max(int(m.group(1)) for l in lignes(f"souffles_cine_{nom}") if (m := EVENEMENT.match(l)) and m.group(2).startswith("tp "))
+            for l in lignes(f"souffles_cine_{nom}"):
+                m = EVENEMENT.match(l)
+                if m and not m.group(2).startswith("tp "):
+                    self.assertLessEqual(int(m.group(1)), fin, (nom, l))
+
+
+class TestRediffusion(unittest.TestCase):
+    def test_en_rediffusion_seuls_les_sons_et_les_particules_jouent(self):
+        for nom in scenes():
+            for l in lignes(f"souffles_cine_{nom}"):
+                m = EVENEMENT.match(l)
+                if m and not m.group(2).startswith("tp ") and not PUR.match(m.group(2)):
+                    self.assertTrue(m.group(2).startswith("execute if score #rejoue cine matches 0 run "), (nom, l))
+
+    def test_la_rediffusion_emmene_les_invites_et_le_dit_au_moteur(self):
+        for nom in scenes():
+            debut, rejoue = lignes(f"souffles_cine_debut_{nom}"), lignes(f"souffles_cine_rejoue_{nom}")
+            self.assertIn("scoreboard players set #rejoue cine 0", debut, nom)
+            self.assertIn("scoreboard players set #rejoue cine 1", rejoue, nom)
+            self.assertEqual(rejoue[-1], "execute as @a[tag=cine_invite] at @s run function atelier:souffles_cine_joueur", nom)
+            self.assertEqual([l for l in debut if l.startswith("summon ")], [l for l in rejoue if l.startswith("summon ")], nom)
+        self.assertIn("scoreboard players set #rejoue cine 0", lignes("souffles_cine_fin"))
+
+    def test_une_vraie_scene_coupe_une_rediffusion(self):
+        for n, t in F.items():
+            corps = lignes(n) if not n.startswith("souffles_cine") else []
+            for i, l in enumerate(corps):
+                if l == "scoreboard players operation #libre cine = #t cine":
+                    self.assertEqual(corps[i - 1], "execute if score #rejoue cine matches 1 run function atelier:souffles_cine_fin", n)
+
+    def test_le_compteur_de_blocage(self):
+        tick = lignes("souffles_tick")
+        self.assertIn("execute unless score #etape souffles = #etape_vu souffles run function atelier:souffles_etape_change", tick)
+        self.assertIn("execute unless score #progb souffles = #progb_vu souffles run function atelier:souffles_fosse_change", tick)
+        self.assertIn("execute if score #t cine matches 0 if score #etape souffles matches ..24 if entity @a[tag=souffles_ici,gamemode=!spectator] "
+                      "run scoreboard players add #bloque souffles 1", tick)
+        self.assertIn("execute if score #bloque souffles matches 3600.. run function atelier:souffles_rejoue", tick)
+        change = lignes("souffles_etape_change")
+        for l in ("scoreboard players operation #etape_vu souffles = #etape souffles", "scoreboard players operation #derniere souffles = #etape souffles",
+                  "scoreboard players set #bloque souffles 0"):
+            self.assertIn(l, change)
+        fosse = lignes("souffles_fosse_change")
+        self.assertIn("scoreboard players operation #progb_vu souffles = #progb souffles", fosse)
+        self.assertIn("execute if score #progb souffles matches 1.. run scoreboard players operation #derniere souffles = #progb souffles", fosse)
+        self.assertIn("execute if score #progb souffles matches 1.. run scoreboard players add #derniere souffles 100", fosse)
+        self.assertIn("scoreboard players set #bloque souffles 0", fosse)
+
+    def test_qui_est_invite_a_revoir(self):
+        r = lignes("souffles_rejoue")
+        self.assertEqual(r[0], "scoreboard players set #bloque souffles 0")
+        attendu = ["tag @a remove cine_invite", "tag @a[tag=souffles_ici,gamemode=!spectator] add cine_invite",
+                   "execute as @a[tag=cine_invite,nbt={OnGround:0b}] at @s unless block ~ ~ ~ minecraft:water run tag @s remove cine_invite",
+                   "execute as @a[tag=cine_invite] at @s if entity @e[tag=souffles_mob,distance=..16] run tag @s remove cine_invite",
+                   "execute as @a[tag=cine_invite] at @s if entity @e[tag=souffles_seraphin,distance=..48] run tag @s remove cine_invite",
+                   "execute as @a[tag=cine_invite] at @s if entity @e[tag=souffles_roc,distance=..48] run tag @s remove cine_invite"]
+        self.assertEqual(r[1:1 + len(attendu)], attendu)
+        for k, nom in ex.SCENE_ETAPE.items():
+            self.assertIn(f"execute if score #derniere souffles matches {k} if entity @a[tag=cine_invite] run function atelier:souffles_cine_rejoue_{nom}", r)
+        for k, nom in ex.SCENE_FOSSE.items():
+            self.assertIn(f"execute if score #derniere souffles matches {100 + k} if entity @a[tag=cine_invite] "
+                          f"run function atelier:souffles_cine_rejoue_{nom}", r)
+
+    def test_la_remise_a_zero_efface_le_compteur(self):
+        reset = lignes("souffles_reset")
+        for l in ("scoreboard players set #bloque souffles 0", "scoreboard players set #derniere souffles 0"):
+            self.assertIn(l, reset)
 
 
 class TestLesCles(unittest.TestCase):

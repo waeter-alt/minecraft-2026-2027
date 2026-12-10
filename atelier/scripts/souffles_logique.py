@@ -1,13 +1,16 @@
 # [claude-build]
 """
 souffles_logique.py - les fonctions de datapack de la Tour des Souffles (version 1, du Parvis a la salle des soufflets) : la pose (refaite
-d'elle-meme quand la version change), l'arrivee et l'equipement, le pont-levis, la grille de la galerie, les deux roues et ce que la Tour
-fait quand elle reprend son souffle, les noyes, la cloche de rappel, l'objectif en barre d'action, le rattrapage des chutes, les quatre
+d'elle-meme quand la version change), l'arrivee, le pont-levis, la grille de la galerie, les deux roues et ce que la Tour
+fait quand elle reprend son souffle, les noyes, la cloche de rappel, la rediffusion des scenes a qui bloque, le rattrapage des chutes, les quatre
 cinematiques. Aucun bloc de commande, aucun texte qui donne une solution.
 fonctions(infos, places, bornes, version, txt, pos) rend {nom: texte}. `places` : [(structure, coin monde)] ; `bornes` : la boite du
 gabarit ; `txt(p)` : une case du gabarit en coordonnees monde ; `pos(p)` : le meme point (x, y, z reels) en coordonnees monde.
 """
+import re
+
 import souffles_explications as ex
+import souffles_scenes as scn
 import souffles_logique_aile_a as ail
 import souffles_logique_aile_b as ailb
 import souffles_logique_aile_c as ailc
@@ -24,8 +27,7 @@ REGLES = ("gamerule doMobSpawning false", "gamerule doDaylightCycle false", "gam
           "gamerule fallDamage false", "gamerule commandBlockOutput false", "gamerule announceAdvancements false", "gamerule spawnRadius 0",
           "difficulty normal", "time set noon", "weather clear")
 SONS = ("minecraft:block.amethyst_block.chime", "minecraft:block.note_block.flute")
-ETAPES = ex.ETAPES
-COMPTEURS = ("etape", "souffle", "noyes", "pont", "porte", "parvis", "vu", "tic", "obj", "anim", "grand", *e1l.COMPTEURS, *e2l.COMPTEURS, *e3l.COMPTEURS,
+COMPTEURS = ("etape", "souffle", "noyes", "pont", "porte", "parvis", "vu", "tic", "anim", "grand", *e1l.COMPTEURS, *e2l.COMPTEURS, *e3l.COMPTEURS,
               *ail.COMPTEURS, *ailb.COMPTEURS, *ailc.COMPTEURS,
              *sommet.COMPTEURS)
 
@@ -77,18 +79,29 @@ def _avant(cible, depart, reste, duree):
     return [(1, depart), (duree, fin)], [(1, cible), (duree, cible)]
 
 
+PUR = re.compile(r"^(execute .* run )?(playsound|particle|stopsound) ")      # un evenement de scene qui ne change rien au monde
+LIBRE = "scoreboard players operation #libre cine = #t cine"
+COUPE = "execute if score #rejoue cine matches 1 run function atelier:souffles_cine_fin"
+
+
+def _garde(commande):
+    """En rediffusion (#rejoue cine 1), seuls les sons et les particules d'une scene rejouent : la grille, la herse ou les coffres sont deja la."""
+    return commande if PUR.match(commande) else f"execute if score #rejoue cine matches 0 run {commande}"
+
+
 def _cinematiques(txt, origine, plus=None):
     def scene(cible, depart, reste, duree, centre, rayon, evenements):
+        evenements = {t: [_garde(c) for c in cs] for t, cs in evenements.items()}
         return {"cles": _avant(cible, depart, reste, duree), "duree": duree, "centre": txt(centre), "rayon": rayon, "evenements": evenements}
 
     note = station_cine.son
     scenes = {
-        # la Tour, vue du ciel, quand on arrive
-        "parvis": scene((0.5, 36.0, 0.5), (34.5, 36.5, 86.5), 0.55, 120, (0, 21, 58), 30,
+        # en arrivant : du ciel derriere le Parvis, la camera file vers l'ancre du grappin, au-dessus de la gorge : c'est par la qu'on entre
+        "parvis": scene((0.5, 24.5, 37.5), (10.6, 39.7, 68.5), 0.55, 120, (0, 21, 58), 30,
                         {10: [note("flute", 0.6)], 25: ["function atelier:souffles_expl_parvis"], 40: [note("flute", 0.8)],
                          70: [note("flute", 0.9)]}),
-        # le regard monte le long du grand arbre
-        "puits": scene((0.5, 78.5, -1.5), (7.5, 22.5, 13.5), 0.55, 100, (0, 21, 17), 30,
+        # au fond du Puits : la camera plonge sur une roue dans sa fosse, sous les soufflets a l'arret ; c'est elle qu'il faut lancer
+        "puits": scene((-45.5, 15.5, -9.5), (-32.6, 29.6, 1.3), 0.55, 100, (0, 21, 17), 30,
                        {8: [note("chime", 0.8)], 30: [note("chime", 1.0)], 52: [note("chime", 1.2)]}),
         # la Tour reprend son souffle
         "soufflets": scene((-52.0, 22.5, 0.5), (-31.5, 29.5, 0.5), 0.55, 120, (-40, 22, 0), 26,
@@ -99,8 +112,18 @@ def _cinematiques(txt, origine, plus=None):
     }
     if plus:
         scenes.update(plus(scene, note))
-    return {nom.replace("station_", "souffles_"): texte.replace("atelier:station_", "atelier:souffles_")
-            for nom, texte in station_cine.fonctions(scenes, origine, suspendu_cine.AFFICHAGE).items()}      # une camera qu'aucun spectateur ne voit
+    f = {nom.replace("station_", "souffles_"): texte.replace("atelier:station_", "atelier:souffles_")
+         for nom, texte in station_cine.fonctions(scenes, origine, suspendu_cine.AFFICHAGE).items()}      # une camera qu'aucun spectateur ne voit
+    # la rediffusion (souffles_rejoue) : la meme scene, pour les seuls invites, en le disant au moteur (#rejoue) ; le moteur commun n'en sait rien
+    for nom in scenes:
+        entete, *corps = f[f"souffles_cine_debut_{nom}"].rstrip("\n").split("\n")
+        f[f"souffles_cine_debut_{nom}"] = "\n".join([entete, "scoreboard players set #rejoue cine 0", *corps]) + "\n"
+        f[f"souffles_cine_rejoue_{nom}"] = "\n".join([
+            f"# [claude-build] Rejoue la scene « {nom} » a qui bloque depuis 3 minutes (cine_invite) : sans rien changer au monde.",
+            "scoreboard players set #rejoue cine 1", *corps[:-1],
+            "execute as @a[tag=cine_invite] at @s run function atelier:souffles_cine_joueur"]) + "\n"
+    f["souffles_cine_fin"] += "scoreboard players set #rejoue cine 0\n"
+    return f
 
 
 def fonctions(infos, places, bornes, version, txt, pos):
@@ -172,7 +195,7 @@ def fonctions(infos, places, bornes, version, txt, pos):
         "function atelier:souffles_corniche_off", "function atelier:souffles_grand_off", "function atelier:souffles_petit_off",
         "kill @e[type=minecraft:drowned,tag=souffles_noye]", "tag @a remove souffles_ici",
         # les cles repartent (une cle gardee ouvre sa porte toute seule)
-        "clear @a donjon:cle_etain", "clear @a donjon:cle_nid",
+        "clear @a donjon:cle_etain", "clear @a donjon:cle_nid", "scoreboard players set #bloque souffles 0", "scoreboard players set #derniere souffles 0",
         *etage1["reset"], *etage2["reset"], *etage3["reset"], *aile_a["reset"], *aile_b["reset"], *aile_c["reset"], *couronne["reset"])
     # -------------------------------------------------------------------------------------------- les courants (endormis dans cette version)
     for groupe in ("grand", "petit"):
@@ -281,11 +304,6 @@ def fonctions(infos, places, bornes, version, txt, pos):
     f["souffles_prevoir_parvis"] = _fichier(
         "La premiere arrivee : la cinematique du Parvis dans deux secondes (le temps que le monde s'affiche).",
         "execute if score #vu souffles matches 0 run scoreboard players set #parvis souffles 40", "scoreboard players set #vu souffles 1")
-    encore = {15: "if score #parmsg souffles matches ..139 "}      # « Tu as la paravoile : lance-toi... » : 7 s (voir souffles_logique_e3)
-    f["souffles_objectif"] = _fichier(
-        "L'objectif du moment, en barre d'action (jamais pendant une cinematique).", "scoreboard players set #obj souffles 0",
-        *[f'execute if score #etape souffles matches {k} {encore.get(k, "")}run title @a[tag=!cine] actionbar {{"text":"{t}","color":"aqua"}}'
-          for k, t in enumerate(ETAPES)], *aile_b["objectif"])       # dans la Fosse, sa ligne vient apres et remplace celle du moment
     rattrape = ["effect give @s minecraft:resistance 3 4 true", f"execute unless score @s souffles_perche matches 1.. run tp @s {point(arrivee)}"]
     for k, (cle, p) in enumerate(plateformes, start=1):
         rattrape.append(f"execute if score @s souffles_perche matches {k} run tp @s {point(p['perche'])}")
@@ -335,13 +353,40 @@ def fonctions(infos, places, bornes, version, txt, pos):
              f"if entity @s[y=-64,dy={pos((0, infos['chute'], 0))[1] + 64}] run function atelier:souffles_rattrape",
              "tag @a remove souffles_bassin",
              "scoreboard players add #tic souffles 1", "execute if score #tic souffles matches 40.. run function atelier:souffles_son",
-             "scoreboard players add #obj souffles 1", "execute if score #obj souffles matches 40.. run function atelier:souffles_objectif"]
+             # qui bloque revoit la scene de sa derniere etape (Luca, 10/12 : on comprend par les cinematiques seules)
+             "execute unless score #etape souffles = #etape_vu souffles run function atelier:souffles_etape_change",
+             "execute unless score #progb souffles = #progb_vu souffles run function atelier:souffles_fosse_change",
+             "execute if score #t cine matches 0 if score #etape souffles matches ..24 if entity @a[tag=souffles_ici,gamemode=!spectator] "
+             "run scoreboard players add #bloque souffles 1",
+             "execute if score #bloque souffles matches 3600.. run function atelier:souffles_rejoue"]
+    f["souffles_etape_change"] = _fichier(
+        "L'etape a change : c'est sa scene qu'on rejouera a qui bloque, et le compte des 3 minutes repart.",
+        "scoreboard players operation #etape_vu souffles = #etape souffles", "scoreboard players operation #derniere souffles = #etape souffles",
+        "scoreboard players set #bloque souffles 0")
+    f["souffles_fosse_change"] = _fichier(
+        "La Fosse a avance : sa scene (100 + l'avancement) est celle qu'on rejouera.",
+        "scoreboard players operation #progb_vu souffles = #progb souffles",
+        "execute if score #progb souffles matches 1.. run scoreboard players operation #derniere souffles = #progb souffles",
+        "execute if score #progb souffles matches 1.. run scoreboard players add #derniere souffles 100", "scoreboard players set #bloque souffles 0")
+    f["souffles_rejoue"] = _fichier(
+        "3 minutes sans avancer : la scene de la derniere etape se rejoue pour qui peut la voir sans danger (au sol ou dans l'eau, loin des "
+        "monstres et des boss). Maj la coupe.",
+        "scoreboard players set #bloque souffles 0", "tag @a remove cine_invite", "tag @a[tag=souffles_ici,gamemode=!spectator] add cine_invite",
+        "execute as @a[tag=cine_invite,nbt={OnGround:0b}] at @s unless block ~ ~ ~ minecraft:water run tag @s remove cine_invite",
+        "execute as @a[tag=cine_invite] at @s if entity @e[tag=souffles_mob,distance=..16] run tag @s remove cine_invite",
+        "execute as @a[tag=cine_invite] at @s if entity @e[tag=souffles_seraphin,distance=..48] run tag @s remove cine_invite",
+        "execute as @a[tag=cine_invite] at @s if entity @e[tag=souffles_roc,distance=..48] run tag @s remove cine_invite",
+        *[f"execute if score #derniere souffles matches {k} if entity @a[tag=cine_invite] run function atelier:souffles_cine_rejoue_{nom}"
+          for k, nom in sorted(ex.SCENE_ETAPE.items())],
+        *[f"execute if score #derniere souffles matches {100 + k} if entity @a[tag=cine_invite] run function atelier:souffles_cine_rejoue_{nom}"
+          for k, nom in sorted(ex.SCENE_FOSSE.items())])
     f["souffles_tick"] = _fichier("Chaque tick : rien avant la fin de la pose ; puis les arrivees, les mecanismes, les chutes, les sons.", *tick)
     f.update(_cinematiques(txt, origine, lambda scene, note: {**etage1["scenes"](scene, note), **etage2["scenes"](scene, note),
                                                                **etage3["scenes"](scene, note), **aile_a["scenes"](scene, note),
                                                                **aile_b["scenes"](scene, note),
                                                                **aile_c["scenes"](scene, note),
-                                                               **couronne["scenes"](scene, note)}))
+                                                               **couronne["scenes"](scene, note),
+                                                               **scn.scenes(scene, note, origine)}))
     f.update(etage1["f"])
     f.update(etage2["f"])
     f.update(etage3["f"])
@@ -350,4 +395,12 @@ def fonctions(infos, places, bornes, version, txt, pos):
     f.update(aile_c["f"])
     f.update(couronne["f"])
     f.update(ex.fonctions())
+    for fonction, nom in scn.LANCEES.items():                 # chaque etape lance la scene qui montre quoi faire ensuite
+        f[fonction] += "\n".join(scn.lancer(nom)) + "\n"
+    for fonction, (nom, delai) in scn.ENCHAINEES.items():     # la consequence, une fois la scene de la cause finie
+        f[fonction] += f"schedule function atelier:souffles_lance_{nom} {delai}t\n"
+        f[f"souffles_lance_{nom}"] = _fichier(f"Apres la scene de la cause : celle de la consequence ({nom}).", *scn.lancer(nom))
+    for nom, texte in f.items():            # une vraie etape coupe une rediffusion en cours : sa propre scene ne doit pas se perdre
+        if not nom.startswith("souffles_cine"):
+            f[nom] = texte.replace(f"\n{LIBRE}\n", f"\n{COUPE}\n{LIBRE}\n")
     return f

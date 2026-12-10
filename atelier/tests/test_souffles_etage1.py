@@ -549,12 +549,6 @@ class TestGalerieEtSalles(unittest.TestCase):
             self.assertIn(f"scoreboard players set #{c} souffles 0", reset)
         self.assertLess(reset.index("scoreboard players set #rotors souffles 0"), reset.index("scoreboard players set #hv souffles -1"))
 
-    def test_objectifs_de_l_etage_1_sans_orientation_ni_solution(self):
-        textes = re.findall(r'title @a\[tag=!cine\] actionbar \{"text":"([^"]+)"', F["souffles_objectif"])
-        self.assertGreaterEqual(len(textes), 7)
-        self.assertEqual(textes[3:7], list(souffles_explications.ETAPES[3:7]))
-        for t in textes:
-            self.assertFalse(re.search(r"\b(nord|sud|ouest|gauche|droite)\b|l'est\b", t.lower()), t)       # « est » seul est le verbe
 
     def test_en_revenant_apres_une_pose_on_reapparait_a_la_galerie_une_fois_qu_on_y_est_alle(self):
         self.assertIn(f"execute if score #etape souffles matches 3.. run spawnpoint @s {' '.join(str(int(v // 1)) for v in monde_de(INFOS['plateformes']['galerie1']['perche'][:3]))} 180",

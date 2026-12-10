@@ -503,40 +503,6 @@ class TestLogiqueEtage3(unittest.TestCase):
             self.assertFalse(dans_la_zone(regle, (x, e3.PIEDS3, z)), z)
         self.assertTrue(dans_la_zone(regle, (x, e3.PIEDS3, porte - 3.5)))
 
-    def test_le_message_de_la_paravoile_s_efface_7_secondes_apres_la_prise(self):
-        # demande de Luca (4/12). Une cinematique cache l'ecran : ses ticks ne comptent pas dans les 7 s.
-        regles = [l for l in lignes("souffles_tick") if "#obj " in l or "#parmsg " in l]
-        message = f'actionbar {{"text":"{souffles_explications.ETAPES[15]}"'
-        c = Combat()
-        c.score[("#etape", "souffles")] = 15                                             # on vient de prendre la paravoile
-        affiche, efface = [], []
-        for t in range(1, 600):
-            c.score[("#t", "cine")] = 1 if t <= 100 else 0
-            debut = len(c.appels)
-            for regle in regles:
-                c.cmd(regle)
-            faits = [l for l in c.appels[debut:] if l.startswith("title ")]            # ce qui a vraiment ete execute
-            if t > 100 and any(message in l for l in faits):
-                affiche.append(t)
-            if t > 100 and 'title @a[tag=!cine] actionbar {"text":""}' in faits:
-                efface.append(t)
-        self.assertEqual(affiche[0], 101)                                               # des que la cinematique rend la vue
-        self.assertEqual(efface, [240])                                                 # 140 ticks plus tard, une seule fois
-        self.assertLess(affiche[-1], 240)
-        self.assertIn("scoreboard players set #parmsg souffles 0", lignes("souffles_reset"))
-        self.assertIn("scoreboard players set #parmsg souffles 0", lignes("souffles_paravoile_prise"))
-
-    def test_les_autres_objectifs_restent_affiches(self):
-        regles = [l for l in lignes("souffles_tick") if "#obj " in l or "#parmsg " in l]
-        c = Combat()
-        c.score.update({("#etape", "souffles"): 16, ("#parmsg", "souffles"): 140})
-        for _ in range(600):
-            for regle in regles:
-                c.cmd(regle)
-        faits = [l for l in c.appels if l.startswith("title ")]
-        self.assertGreaterEqual(len([l for l in faits if souffles_explications.ETAPES[16] in l]), 14)
-        self.assertNotIn('title @a[tag=!cine] actionbar {"text":""}', faits)
-
     def test_sa_mort_ouvre_la_victoire_une_seule_fois_et_seulement_pendant_le_combat(self):
         self.assertEqual(lignes("souffles_seraphin_mort")[0], "execute unless score #boss souffles matches 1 run return 0")
         avant = Combat()
@@ -608,7 +574,10 @@ class TestLogiqueEtage3(unittest.TestCase):
         # un second joueur qui la prend plus tard ne ramene pas l'objectif de tous en arriere
         self.assertEqual([l for l in prise if "#etape" in l],
                          ["execute if score #etape souffles matches 0..14 run scoreboard players set #etape souffles 15"])
-        self.assertEqual([l for l in prise if "cine" in l], [])
+        # la scene qui montre la plateforme de l'autre cote du vide, vue de la grande fenetre (une seule fois : #libre)
+        self.assertEqual([l for l in prise if "cine" in l], [
+            "execute if score #rejoue cine matches 1 run function atelier:souffles_cine_fin", "scoreboard players operation #libre cine = #t cine",
+            "execute if score #libre cine matches 0 run function atelier:souffles_cine_debut_fenetre"])
         self.assertNotIn("souffles_cine_paravoile", F)
         self.assertIn('execute if score #boss souffles matches 2 as @a[tag=!souffles_paravoile,gamemode=!spectator,'
                       'nbt={Inventory:[{id:"donjon:paravoile"}]}] at @s run function atelier:souffles_paravoile_prise', lignes("souffles_tick"))
@@ -651,16 +620,10 @@ class TestLogiqueEtage3(unittest.TestCase):
             self.assertIn("if score #boss souffles matches 2", ligne)
 
     def test_les_objectifs_de_l_etage_3(self):
-        textes = re.findall(r'title @a\[tag=!cine\] actionbar \{"text":"([^"]+)"', F["souffles_objectif"])
-        self.assertEqual(textes[11:], list(souffles_explications.ETAPES[11:]))
         for corps, etape in ((lignes("souffles_porte_nid"), 11), (lignes("souffles_aire_atteinte"), 12), (lignes("souffles_seraphin_mort"), 13),
                              (lignes("souffles_sanctuaire_atteint"), 14), (lignes("souffles_paravoile_prise"), 15),
                              (lignes("souffles_envol_atteint"), 16)):
             self.assertTrue(any(f"scoreboard players set #etape souffles {etape}" in l for l in corps), etape)
-        self.assertIn("Séraphin", souffles_explications.ETAPES[12])
-        self.assertNotIn("coffre", souffles_explications.ETAPES[12])                       # rien a ouvrir avant le combat
-        for k in (13, 14):                                                                 # apres : la paravoile est au coffre du Nid
-            self.assertIn("coffre", souffles_explications.ETAPES[k], k)
 
 
 MOD = Path(__file__).resolve().parent.parent / "donjon/arene/src/main/resources"

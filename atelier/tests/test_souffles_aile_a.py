@@ -403,7 +403,6 @@ class TestLogiqueDeLAileA(unittest.TestCase):
                 self.assertNotRegex(l, r"(^|run )(give|tellraw|say|msg|tell) ", (fonction, l))
 
     def test_les_objectifs_et_les_lieux_de_l_aile_a_existent(self):
-        self.assertGreaterEqual(len(ex.ETAPES), 20)
         for cle in ("droite", "porte_cuivre", "travers", "perchoir", "penne_azur"):
             self.assertIn(cle, ex.LIEUX)
             self.assertIn(f"souffles_expl_{cle}", F)

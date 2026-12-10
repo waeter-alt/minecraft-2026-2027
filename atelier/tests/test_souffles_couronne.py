@@ -382,7 +382,10 @@ class TestLeSommet(unittest.TestCase):
         self.assertEqual(lignes("souffles_roc_mort"), [
             "execute unless score #couronne souffles matches 1 run return 0", "scoreboard players set #couronne souffles 2",
             "kill @e[type=donjon:plume_roc]", "execute if score #etape souffles matches ..23 run scoreboard players set #etape souffles 24",
-            "function atelier:souffles_expl_roc_vaincu", "function atelier:souffles_saut_ouvre", "function atelier:souffles_coffres_couronne"])
+            "function atelier:souffles_expl_roc_vaincu", "function atelier:souffles_saut_ouvre", "function atelier:souffles_coffres_couronne",
+            # puis la scene du grand saut : la cloche, sur la rive, tout en bas
+            "execute if score #rejoue cine matches 1 run function atelier:souffles_cine_fin", "scoreboard players operation #libre cine = #t cine",
+            "execute if score #libre cine matches 0 run function atelier:souffles_cine_debut_grand_saut"])
 
     def test_six_coffres_a_la_victoire_seulement(self):
         for p in sc.COFFRES:
@@ -498,13 +501,6 @@ class TestRattrapage(unittest.TestCase):
 
 
 class TestObjectifsEtReprise(unittest.TestCase):
-    def test_les_nouveaux_objectifs(self):
-        self.assertEqual(len(ex.ETAPES), 26)
-        self.assertIn("s'ouvre", ex.ETAPES[21])
-        self.assertIn("Roc", ex.ETAPES[23])
-        self.assertIn("Grand Saut", ex.ETAPES[24])
-        self.assertNotIn("Séraphin", ex.ETAPES[23] + ex.ETAPES[24])                       # il est tombe a l'Aire
-
     def test_on_reprend_au_bon_endroit(self):
         a = lignes("souffles_arrivee")
         point = lambda cle: " ".join(str(int(v // 1)) for v in ds.monde(INFOS["plateformes"][cle]["perche"][:3]))        # noqa: E731

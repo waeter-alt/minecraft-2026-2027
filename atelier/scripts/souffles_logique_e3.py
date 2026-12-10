@@ -11,7 +11,7 @@ donjon_souffles.py ecrit : souffles_seraphin_mort. Le combat est declare par #bo
 victoire remet d'abord #boss a 0. Une fois venu, il reste tel qu'il est jusqu'a sa mort ou la remise a zero : partir ne le soigne pas.
 construire(infos, txt, pos) rend {"f", "tick", "reset", "scenes", "charger"} comme souffles_logique_e1 et _e2.
 """
-COMPTEURS = ("nidporte", "aire", "boss", "sanct", "parav", "rempli", "vide", "envol", "parmsg")
+COMPTEURS = ("nidporte", "aire", "boss", "sanct", "parav", "rempli", "vide", "envol")
 VIE = 120                                                        # les points de vie du Seraphin de la Tour (la config reste a l'ancien donjon) ; 150 jusqu'au 8/12
 LORE_PARAVOILE = (r'''[minecraft:lore=["{\"text\":\"Plane au-dessus du vide : saute, puis ouvre-la en l'air avec Espace\",'''
                   r'''\"color\":\"gray\",\"italic\":false}","{\"text\":\"Au dos (case Back), elle s'ouvre même le grappin en main\",'''
@@ -48,7 +48,6 @@ def construire(infos, txt, pos):
         return " ".join(str(v) for v in pos((x, y, z)))
 
     sur_etape = lambda minimum, maximum: f"execute if score #etape souffles matches {minimum}..{maximum} run "      # noqa: E731
-    sans_scene = "if score #t cine matches 0"
     # -------------------------------------------------------------------------------------------- la porte du Nid
     porte = e["porte_nid"]
     bas, haut = porte["cases"]
@@ -134,7 +133,7 @@ def construire(infos, txt, pos):
         "Un joueur a pris sa paravoile (une fois par joueur) : comment la porter, et ou aller.",
         "tag @s add souffles_paravoile", "scoreboard players set #parav souffles 1", "function atelier:souffles_expl_paravoile",
         # un second joueur qui la prend plus tard ne ramene pas l'objectif de tous en arriere
-        sur_etape(0, 14) + "scoreboard players set #etape souffles 15", "scoreboard players set #parmsg souffles 0",
+        sur_etape(0, 14) + "scoreboard players set #etape souffles 15",
         "playsound minecraft:ui.toast.challenge_complete player @s ~ ~ ~ 1 1")
     # la prise d'abord : une paravoile sortie d'un maj-clic compte avant qu'on regarnisse le coffre. Une paravoile tenue au curseur n'est pas
     # encore dans l'inventaire : on ne regarnit donc qu'apres une premiere prise reelle (#parav), et 3 s plus tard.
@@ -147,12 +146,6 @@ def construire(infos, txt, pos):
              "run scoreboard players add #vide souffles 1",
              "execute if score #vide souffles matches 60.. run function atelier:souffles_paravoile_coffre"]
     reset.append(f"data remove block {coffre} Items")
-    # « Tu as la paravoile : lance-toi... » s'efface 7 s apres la prise (Luca, 4/12) ; les ticks d'une cinematique ne comptent pas.
-    # L'objectif cesse de l'afficher a 140 (voir souffles_objectif) ; au premier tick on l'envoie sans attendre son tour.
-    efface = f"execute if score #etape souffles matches 15 {sans_scene} if score #parmsg souffles matches "
-    tick += [f"{efface}..140 run scoreboard players add #parmsg souffles 1",
-             f"{efface}1 run scoreboard players set #obj souffles 40",
-             f'{efface}140 run title @a[tag=!cine] actionbar {{"text":""}}']
     # -------------------------------------------------------------------------------------------- le premier envol et le Grand Souffle
     grand = [c for c in infos["courants"] if c["groupe"] == "grand"]
     for k, c in enumerate(grand, start=1):

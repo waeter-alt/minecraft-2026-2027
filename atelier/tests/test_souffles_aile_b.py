@@ -312,15 +312,15 @@ class Modele:
         """Vrai si toutes les conditions de `texte` (de `execute` jusqu'a `run`) tiennent ; rend le reste de la commande."""
         reste = texte
         while True:
-            m = re.match(r"(if|unless) score #(\w+) souffles matches (-?\d+)(\.\.(-?\d*))?\s*(.*)", reste)
+            m = re.match(r"(if|unless) score #(\w+) (souffles|cine) matches (-?\d+)(\.\.(-?\d*))?\s*(.*)", reste)
             if m:
-                valeur = self.s(m.group(2))
-                bas = int(m.group(3))
-                haut = (int(m.group(5)) if m.group(5) else 10 ** 9) if m.group(4) else bas
+                valeur = self.s(m.group(2)) if m.group(3) == "souffles" else 0         # aucune scene ne joue ni ne se rejoue ici
+                bas = int(m.group(4))
+                haut = (int(m.group(6)) if m.group(6) else 10 ** 9) if m.group(5) else bas
                 ok = bas <= valeur <= haut
                 if (m.group(1) == "if") != ok:
                     return None
-                reste = m.group(6)
+                reste = m.group(7)
                 continue
             m = re.match(r"(if|unless) block (-?\d+ -?\d+ -?\d+) (\S+?)(\[[^\]]*\])?\s+(.*)", reste)
             if m:
@@ -362,6 +362,9 @@ class Modele:
             self.evenements.append(("fill", m.group(3), m.group(4)))
             return
         m = re.match(r"function atelier:(\w+)$", ligne)
+        if m and m.group(1).startswith("souffles_cine_"):                          # une scene : la camera, hors du modele
+            self.evenements.append(("scene", m.group(1)))
+            return
         if m:
             for l in F[m.group(1)].splitlines():
                 self.lance(l)
@@ -616,27 +619,7 @@ class TestLogiqueDeLAileB(unittest.TestCase):
             for l in lignes(nom_f):
                 self.assertNotRegex(l, r"(^|run )(give|tellraw|say|msg|tell) ", (nom_f, l))
 
-    def test_l_objectif_de_la_fosse_n_est_montre_qu_a_qui_y_est_et_remplace_celui_du_moment(self):
-        objectif = lignes("souffles_objectif")
-        debut_b = [i for i, l in enumerate(objectif) if "#progb" in l]
-        self.assertEqual(len(debut_b), len(ex.ETAPES_B))
-        dernier_commun = max(i for i, l in enumerate(objectif) if "title @a[tag=!cine] actionbar" in l)
-        self.assertGreater(min(debut_b), dernier_commun, "la ligne de la Fosse vient apres : c'est elle qui reste affichee")
-        for k, i in enumerate(debut_b, start=1):
-            self.assertIn(f"matches {k} run", objectif[i])
-            self.assertIn(zone(B["hall"]), objectif[i])
-            self.assertIn("tag=!cine", objectif[i])
-            self.assertIn(ex.ETAPES_B[k - 1], objectif[i])
-
-    def test_les_textes_de_la_fosse_disent_le_but_et_la_raison_sans_solution(self):
-        cardinaux = r"\b(nord|sud|ouest|gauche|droite)\b|l'est\b"
-        solutions = r"\b(tourbillon|lest[ée]?|d[ée]flecteur|bouton [abcd]|[abcd], [abcd])\b"
-        self.assertEqual(len(ex.ETAPES_B), 7)
-        for texte in ex.ETAPES_B:
-            self.assertIn(" : ", texte)
-            self.assertTrue(30 <= len(texte) <= 95, texte)
-            self.assertFalse(re.search(cardinaux, texte.lower()), texte)
-            self.assertFalse(re.search(solutions, texte.lower()), texte)
+    def test_les_lieux_de_la_fosse_ont_leur_titre(self):
         for cle in ("fosse", "perchoir_fosse", "corniche_roue", "roue_maitresse", "freins", "roue_lancee", "penne_cuivre"):
             self.assertIn(cle, ex.LIEUX)
             self.assertIn(f"souffles_expl_{cle}", F)

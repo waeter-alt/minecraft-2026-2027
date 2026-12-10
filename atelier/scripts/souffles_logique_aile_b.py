@@ -4,7 +4,7 @@ souffles_logique_aile_b.py - les fonctions de datapack de l'aile B de la Tour de
 Fosse (3 s de souffle, 4 s de silence, leurs manches a air), les perchoirs et leurs points de reapparition, la salle noyee de la Roue Maitresse
 (deux noyes, le courant que seul le leste remonte), les trois freins de bois et la roue, la penne de cuivre et la lampe de cuivre du perron
 de l'etage 4, que la penne allume pendant une cinematique. Aucun texte qui donne une solution, rien dans le chat.
-construire(infos, txt, pos) rend {"f", "tick", "reset", "scenes", "charger", "arrivee", "objectif"} comme souffles_logique_aile_a.
+construire(infos, txt, pos) rend {"f", "tick", "reset", "scenes", "charger", "arrivee"} comme souffles_logique_aile_a.
 
 L'aile B se fait avant ou apres les autres : elle n'ecrit jamais dans #etape ; sa penne appelle le compte commun des lampes (aile C).
 Son propre avancement est #progb (0 : rien ; 1 : la Fosse ; 2 : le perchoir ; 3 : la corniche ; 4 : la salle noyee ; 5 : les freins ont cede ;
@@ -14,7 +14,6 @@ Son propre avancement est #progb (0 : rien ; 1 : la Fosse ; 2 : le perchoir ; 3 
 La roue : un tourbillon brise les freins ET lance la roue du meme coup. Le datapack ne laisse donc jamais tourner une roue tant que les freins
 n'ont pas ete vus brises (elle est remise a l'arret), puis un SECOND tourbillon la lance pour de bon.
 """
-import souffles_explications as ex
 import souffles_logique_aile_a as ail
 import souffles_monstres as mon
 
@@ -100,8 +99,7 @@ def construire(infos, txt, pos):
     tick.append(f"execute if score #salleb souffles matches 0 if {entre(b['salle']['zone'])} run function atelier:souffles_salle15_atteinte")
     f["souffles_roue_retenue"] = _fichier(
         "Un tourbillon a lance la roue alors que les freins la tiennent encore : elle est remise a l'arret.",
-        f"setblock {txt(roue)} {ROUE('false')}", f"playsound minecraft:block.wood.hit block @a {xyz(roue)} 3 0.7",
-        f"title @a[{zone(b['salle']['zone'])},tag=!cine] actionbar {{\"text\":\"La roue ne bouge pas : quelque chose la retient\",\"color\":\"aqua\"}}")
+        f"setblock {txt(roue)} {ROUE('false')}", f"playsound minecraft:block.wood.hit block @a {xyz(roue)} 3 0.7")
     f["souffles_freins_brises"] = _fichier(
         "Les trois freins sont partis : la roue reste a l'arret (le tourbillon qui les a brises ne la lance pas), il lui faut un autre elan.",
         "scoreboard players set #freins souffles 1", sur_prog(0, 4, 5), f"setblock {txt(roue)} {ROUE('false')}", "function atelier:souffles_expl_freins",
@@ -149,8 +147,6 @@ def construire(infos, txt, pos):
     # -------------------------------------------------------------------------------------------- l'arrivee d'un joueur, l'objectif
     arrivee = [f"execute if score #aile souffles matches 2 if score #perchb souffles matches 1 run spawnpoint @s {apparition(perchoir)}",
                f"execute if score #aile souffles matches 2 if score #cornib souffles matches 1 run spawnpoint @s {apparition(corniche)}"]
-    objectif = [f'execute if score #progb souffles matches {k} run title @a[{zone(hall)},tag=!cine] actionbar {{"text":"{t}","color":"aqua"}}'
-                for k, t in enumerate(ex.ETAPES_B, start=1)]
 
     def scenes(scene, note):
         return {
@@ -160,4 +156,4 @@ def construire(infos, txt, pos):
                               75: [note("flute", 1.2)], 95: [note("bell", 0.8, 2)]}),
         }
 
-    return {"f": f, "tick": tick, "reset": reset, "scenes": scenes, "charger": [], "arrivee": arrivee, "objectif": objectif}
+    return {"f": f, "tick": tick, "reset": reset, "scenes": scenes, "charger": [], "arrivee": arrivee}
