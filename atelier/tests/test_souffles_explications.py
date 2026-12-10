@@ -81,7 +81,8 @@ class TestPlusDeTexteQuiDitQuoiFaire(unittest.TestCase):
 class TestUneScenePourChaqueEtape(unittest.TestCase):
     def test_chaque_etape_et_chaque_pas_de_la_fosse_a_sa_scene(self):
         self.assertEqual(sorted(ex.SCENE_ETAPE), list(range(25)))                     # 25 : la Tour est delivree, plus rien a montrer
-        self.assertEqual(sorted(ex.SCENE_FOSSE), list(range(1, 8)))
+        # la Fosse elle-meme n'est qu'un couloir : on y comprend seul ou aller (Luca, 10/12) ; ses scenes commencent a la roue cachee
+        self.assertEqual(sorted(ex.SCENE_FOSSE), list(range(3, 8)))
         for nom in list(ex.SCENE_ETAPE.values()) + list(ex.SCENE_FOSSE.values()):
             self.assertIn(f"souffles_cine_debut_{nom}", F, nom)
             self.assertIn(f"souffles_cine_rejoue_{nom}", F, nom)
@@ -91,9 +92,12 @@ class TestUneScenePourChaqueEtape(unittest.TestCase):
             "souffles_salle5_atteinte": "anneau", "souffles_chambre_atteinte": "chambre", "souffles_porte_etain": "porte_etain",
             "souffles_carillon_atteint": "fanions", "souffles_porte_nid": "galerie_nid", "souffles_paravoile_prise": "fenetre",
             "souffles_porte_cuivre": "vide_cuivre", "souffles_perchoir13_atteint": "perchoir", "souffles_roc_mort": "grand_saut",
-            "souffles_fosse_atteinte": "fosse_perchoir", "souffles_perchoir_fosse_atteint": "fosse_corniche",
             "souffles_corniche_roue_atteinte": "fosse_roue", "souffles_roue_lancee": "fosse_penne",
         }
+        for fonction in ("souffles_fosse_atteinte", "souffles_perchoir_fosse_atteint"):        # le couloir de la Fosse : aucune scene
+            self.assertFalse([l for l in lignes(fonction) if "cine" in l], fonction)
+        for nom in ("fosse_perchoir", "fosse_corniche"):
+            self.assertNotIn(f"souffles_cine_debut_{nom}", F)
         for fonction, nom in lancees.items():
             self.assertIn(f"execute if score #libre cine matches 0 run function atelier:souffles_cine_debut_{nom}", lignes(fonction), fonction)
         # deux plans : la consequence suit la scene de la cause

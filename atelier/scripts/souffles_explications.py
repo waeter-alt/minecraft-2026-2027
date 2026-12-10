@@ -11,8 +11,8 @@ SCENE_ETAPE = {
     9: "fanions", 10: "porte_nid", 11: "galerie_nid", 12: "galerie_nid", 13: "seraphin", 14: "seraphin", 15: "fenetre", 16: "ruban",
     17: "vide_cuivre", 18: "perchoir", 19: "lampes", 20: "lampes", 21: "pennes", 22: "pennes", 23: "roc", 24: "grand_saut",
 }
-# dans la Fosse aux Rabattants (aile B), par avancement (#progb de 1 a 7)
-SCENE_FOSSE = {1: "fosse_perchoir", 2: "fosse_corniche", 3: "fosse_roue", 4: "fosse_roue", 5: "fosse_roue", 6: "fosse_penne", 7: "lampes"}
+# dans la Fosse aux Rabattants (aile B), par avancement (#progb de 1 a 7) ; 1 et 2 (le couloir lui-meme) n'en ont pas : on y voit seul ou aller
+SCENE_FOSSE = {3: "fosse_roue", 4: "fosse_roue", 5: "fosse_roue", 6: "fosse_penne", 7: "lampes"}
 
 # par lieu : son nom, en titre seul (plus de sous-titre : il disait quoi faire)
 LIEUX = {

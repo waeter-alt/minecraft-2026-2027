@@ -38,10 +38,7 @@ SCENES = {
     "lampes": ((-14.5, 90.5, -10.5), (-2.4, 86.7, 7.5), (0, 21, 0), 40),
     # le Roc tombe : du bord de la Couronne, la cloche sur la rive, tout en bas
     "grand_saut": ((36.5, 29.5, 43.5), (24.4, 102.9, 59.0), (0, 101, 58), 40),
-    # la Fosse : le perchoir au-dela des courants qui s'abattent
-    "fosse_perchoir": ((-86.5, 24.0, 6.5), (-58.3, 34.3, 6.5), (-60, 34, 6), 30),
-    # du perchoir : la corniche au-dela du bassin
-    "fosse_corniche": ((-132.0, 24.0, 6.5), (-96.1, 27.1, 6.5), (-86, 24, 6), 20),
+    # (la Fosse elle-meme n'a pas de scene : c'est un couloir, on y voit seul ou aller ; Luca, 10/12)
     # sous la corniche : la roue retenue dans la salle noyee
     "fosse_roue": ((-139.5, 14.5, 6.5), (-129.1, 20.5, 6.5), (-132, 24, 6), 20),
     # la roue tourne : la penne de cuivre luit sur la corniche
@@ -51,7 +48,6 @@ LANCEES = {
     "souffles_salle5_atteinte": "anneau", "souffles_chambre_atteinte": "chambre", "souffles_porte_etain": "porte_etain",
     "souffles_carillon_atteint": "fanions", "souffles_porte_nid": "galerie_nid", "souffles_paravoile_prise": "fenetre",
     "souffles_porte_cuivre": "vide_cuivre", "souffles_perchoir13_atteint": "perchoir", "souffles_roc_mort": "grand_saut",
-    "souffles_fosse_atteinte": "fosse_perchoir", "souffles_perchoir_fosse_atteint": "fosse_corniche",
     "souffles_corniche_roue_atteinte": "fosse_roue", "souffles_roue_lancee": "fosse_penne",
 }
 ENCHAINEES = {"souffles_rotors_reussi": ("cle_etain", 125), "souffles_carillon_reussi": ("porte_nid", 125), "souffles_envol_atteint": ("ruban", 165)}
