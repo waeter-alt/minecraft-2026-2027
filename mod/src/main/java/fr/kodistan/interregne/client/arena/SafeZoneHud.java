@@ -66,6 +66,7 @@ public final class SafeZoneHud implements HudPart
         graphics.fill(barLeft, barTop, barRight, barTop + 3, TRACK);
         final int filled = Math.round((barRight - barLeft) * Mth.clamp(left / (float) total, 0, 1));
         graphics.fill(barLeft, barTop, barLeft + filled, barTop + 3, low ? LOW : GREEN);
+        GimmickHudLayer.span(x, x + width);
         return HEIGHT + 2;
     }
 }

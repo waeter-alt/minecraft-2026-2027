@@ -55,10 +55,6 @@ public final class ObjectiveHud
     static final int DOOR_SOON_TICKS = 200;
     /** Room left free on each side of the top centre (bonuses and Influence on the left, kill feed on the right). */
     static final int SIDE = 90;
-    /** What the panel covered at its last frame, in GUI pixels: the markers and arrows keep out of it. */
-    static int coverLeft;
-    static int coverRight;
-    static int coverBottom;
 
     private static int lastSeq = -1;
     private static long flashAt;
@@ -194,7 +190,6 @@ public final class ObjectiveHud
             final boolean flashing = !flash.isEmpty() && (holdFlash || now - flashAt < FLASH_MILLIS);
             if (rows.isEmpty() && !flashing)
             {
-                coverBottom = 0;
                 return 0;
             }
             graphics.pose().pushPose();
@@ -228,9 +223,8 @@ public final class ObjectiveHud
             }
             graphics.pose().popPose();
             final int covered = Math.max(rowWidth, flashing ? width - 2 * SIDE : 0);
-            coverLeft = (int) ((width - covered) / 2F * scale);
-            coverRight = (int) ((width + covered) / 2F * scale);
-            coverBottom = (int) Math.ceil(y * scale);
+            // The markers and arrows keep out of it
+            GimmickHudLayer.span((width - covered) / 2F * scale, (width + covered) / 2F * scale);
             return (int) Math.ceil((y - start + 2) * scale);
         }
 
@@ -451,15 +445,18 @@ public final class ObjectiveHud
         /** Markers and arrows stay above the hotbar, the health and the food. */
         static final int BOTTOM = 64;
 
-        /** A marker or arrow under the panel rather than on it, and above the hotbar. */
-        private static int keepOut(final int x, final int y, final int height)
+        /** Half the size of an arrow with its icon, at scale 1. */
+        private static final int ARROW_REACH = 16;
+
+        /**
+         * Where a marker or an arrow centred on (x, y), reaching {@code left}, {@code up}, {@code right} and {@code down}
+         * from it, is drawn: there, or beside what the HUD shows there (panel, kill feed, announcement), above the hotbar.
+         */
+        private static int[] keepOut(final int x, final int y, final float left, final float up, final float right, final float down, final int height)
         {
-            int out = Math.min(y, height - BOTTOM);
-            if (coverBottom > 0 && x >= coverLeft - 10 && x <= coverRight + 10 && out < coverBottom + 12)
-            {
-                out = coverBottom + 12;
-            }
-            return out;
+            final int wanted = Math.min(y, height - BOTTOM);
+            final int[] at = GimmickHudLayer.place(x - left, wanted - up, left + right, up + down, 0, height - BOTTOM + down);
+            return at == null ? new int[] {x, wanted} : new int[] {Math.round(at[0] + left), Math.round(at[1] + up)};
         }
 
         @Override
@@ -510,7 +507,10 @@ public final class ObjectiveHud
                     final double sy = height / 2.0 - y / z * focal;
                     if (sx >= EDGE && sx <= width - EDGE && sy >= EDGE && sy <= height - BOTTOM)
                     {
-                        marker(graphics, mc.font, objective.type(), (int) sx, keepOut((int) sx, (int) sy, height), colour, distance);
+                        final float scale = scale();
+                        final float half = Math.max(6, mc.font.width(distance + " m") / 2F + 1) * scale;
+                        final int[] at = keepOut((int) sx, (int) sy, half, 11 * scale, half, 10 * scale, height);
+                        marker(graphics, mc.font, objective.type(), at[0], at[1], colour, distance);
                         continue;
                     }
                 }
@@ -525,7 +525,9 @@ public final class ObjectiveHud
                 final double hy = sin < 0 ? height / 2.0 - EDGE : height / 2.0 - BOTTOM;
                 final double t = Math.min(Math.abs(cos) < 1.0E-6 ? Double.MAX_VALUE : hx / Math.abs(cos), Math.abs(sin) < 1.0E-6 ? Double.MAX_VALUE : hy / Math.abs(sin));
                 final int ex = (int) Math.round(width / 2.0 + cos * t);
-                arrow(graphics, objective.type(), ex, keepOut(ex, (int) Math.round(height / 2.0 + sin * t), height), (float) angle, colour);
+                final float reach = ARROW_REACH * scale();
+                final int[] at = keepOut(ex, (int) Math.round(height / 2.0 + sin * t), reach, reach, reach, reach, height);
+                arrow(graphics, objective.type(), at[0], at[1], (float) angle, colour);
             }
             return 0;
         }

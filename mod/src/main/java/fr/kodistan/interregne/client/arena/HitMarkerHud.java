@@ -86,6 +86,13 @@ public final class HitMarkerHud implements HudPart
         return Anchor.FREE;
     }
 
+    /** First of the free parts: it stays on the crosshair, the others keep out of its « +PV ». */
+    @Override
+    public int order()
+    {
+        return -10;
+    }
+
     @Override
     public int render(final GuiGraphics graphics, final DeltaTracker delta, final int y)
     {
@@ -164,5 +171,7 @@ public final class HitMarkerHud implements HudPart
         graphics.drawString(font, text, 1, 1, (alpha << 24) | 0x0A2A10, false);
         graphics.drawString(font, text, 0, 0, (alpha << 24) | GREEN, false);
         graphics.pose().popPose();
+        final float left = x + (12 + 6 * age) * scale;
+        GimmickHudLayer.cover(left, y - 4 * scale, left + (font.width(text) + 1) * scale, y + 6 * scale);
     }
 }

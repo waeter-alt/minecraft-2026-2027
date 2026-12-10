@@ -195,7 +195,10 @@ public final class CommonClientParts
     // ---------------------------------------------------------------------------------------------------------------
     // The series reward banner
 
-    /** « Série de 5 : munitions pleines », a small gold plate under the event banner, for the player alone. */
+    /**
+     * « Série de 5 : munitions pleines », a small gold plate for the player alone, under the big announcement of the kill
+     * that earned it (the top centre is full of the event and the objectives when the fight is on).
+     */
     public static final class StreakRewardHud implements HudPart
     {
         private static String reward = "";
@@ -223,7 +226,7 @@ public final class CommonClientParts
         @Override
         public Anchor anchor()
         {
-            return Anchor.TOP_CENTER;
+            return Anchor.UNDER_CENTRE;
         }
 
         @Override
@@ -255,6 +258,10 @@ public final class CommonClientParts
             {
                 return 0;
             }
+            if (GimmickHudLayer.measuring())
+            {
+                return Math.round(15 * fit);
+            }
             graphics.pose().pushPose();
             graphics.pose().translate(graphics.guiWidth() / 2F, y, 0);
             final float pop = fit * (1F + 0.25F * (1F - in));
@@ -265,7 +272,8 @@ public final class CommonClientParts
             graphics.fill(x0, 11, x0 + width, 12, (alpha << 24) | 0xFFC940);
             graphics.drawString(font, text, -tw / 2, 2, (alpha << 24) | 0xFFE9A6, true);
             graphics.pose().popPose();
-            return Math.round(17 * fit);
+            GimmickHudLayer.span(graphics.guiWidth() / 2F - (width / 2F + 1) * pop, graphics.guiWidth() / 2F + (width / 2F + 1) * pop);
+            return Math.round(15 * fit);
         }
 
         private static float scaleOf(final Minecraft mc)

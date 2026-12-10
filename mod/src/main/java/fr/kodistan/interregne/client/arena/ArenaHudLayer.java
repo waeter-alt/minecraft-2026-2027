@@ -235,6 +235,7 @@ public final class ArenaHudLayer
         {
             return;
         }
+        GimmickHudLayer.newFrame();
         final Font font = mc.font;
         final long now = System.currentTimeMillis();
         final double guiScale = mc.getWindow().getGuiScale();
@@ -262,10 +263,10 @@ public final class ArenaHudLayer
         graphics.pose().scale(scale, scale, 1);
         final int width = (int) (graphics.guiWidth() / scale);
         final int height = (int) (graphics.guiHeight() / scale);
-        topLeft(graphics, font, state, FMLEnvironment.production ? MARGIN : Math.max(MARGIN, (int) Math.ceil(DEV_OVERLAY_BOTTOM / scale)));
+        topLeft(graphics, font, state, FMLEnvironment.production ? MARGIN : Math.max(MARGIN, (int) Math.ceil(DEV_OVERLAY_BOTTOM / scale)), scale);
         final int feedTop = (int) Math.ceil(Layout.feedTop(beneficial, harmful, mc.isDemo(), (int) (MARGIN * scale)) / scale);
-        killFeed(graphics, font, width, feedTop, (int) (subtitlesTop(graphics) / scale), now);
-        bottomRight(graphics, font, state, width, height);
+        killFeed(graphics, font, width, feedTop, (int) (subtitlesTop(graphics) / scale), now, scale);
+        bottomRight(graphics, font, state, width, height, scale);
         graphics.pose().popPose();
 
         batCircle(graphics, state);
@@ -274,10 +275,11 @@ public final class ArenaHudLayer
 
     // Top left: bonuses, then the session's Influence
 
-    private static void topLeft(final GuiGraphics graphics, final Font font, final ArenaStatePayload state, final int top)
+    private static void topLeft(final GuiGraphics graphics, final Font font, final ArenaStatePayload state, final int top, final float scale)
     {
         final Minecraft mc = Minecraft.getInstance();
         int y = top;
+        int widest = 0;
         for (final ArenaStatePayload.Bonus bonus : state.bonuses())
         {
             final int ticks = ClientArena.ticksLeft(bonus.ticks());
@@ -292,10 +294,12 @@ public final class ArenaHudLayer
             graphics.blit(MARGIN + 3, y + 2, 0, ICON, ICON, sprite);
             // The last 3 seconds in red: the bonus is about to go
             graphics.drawString(font, seconds, MARGIN + 3 + ICON + 3, y + 4, ticks <= 60 ? LOW : WHITE, true);
+            widest = Math.max(widest, right);
             y += PLATE_HEIGHT + 2;
         }
         final String earned = "+" + state.influence();
         final int right = MARGIN + 3 + ICON + 3 + font.width(earned) + 4;
+        GimmickHudLayer.cover(MARGIN * scale, top * scale, Math.max(widest, right) * scale, (y + PLATE_HEIGHT) * scale);
         InterregneHud.roundedPlate(graphics, MARGIN, y, right, y + PLATE_HEIGHT, VELVET, VELVET_EDGE, VELVET_LIGHT);
         graphics.blit(INFLUENCE_ICON, MARGIN + 3, y + 2, ICON, ICON, 0, 0, 16, 16, 16, 16);
         graphics.drawString(font, earned, MARGIN + 3 + ICON + 3, y + 4, PURPLE, true);
@@ -395,10 +399,11 @@ public final class ArenaHudLayer
      *               edge; on a short screen the oldest lines give way to them
      */
     private static void killFeed(final GuiGraphics graphics, final Font font, final int screenWidth, final int top, final int bottom,
-      final long now)
+      final long now, final float scale)
     {
         final List<ClientArena.Received> lines = Layout.feed(withoutTrapDoubles(ClientArena.events()), ClientArena.Received::atMillis,
           received -> isFeedLine(received.event().kind()), now);
+        final int right = screenWidth - MARGIN;
         int y = top;
         for (final ClientArena.Received line : lines)
         {
@@ -406,8 +411,18 @@ public final class ArenaHudLayer
             {
                 break;
             }
-            feedLine(graphics, font, line.event(), screenWidth - MARGIN, y);
-            y += FEED_LINE + 1;
+            // A long line beside the top centre stack (event, objectives) is drawn smaller rather than over it
+            final int lineWidth = feedLineWidth(font, line.event());
+            final int centre = GimmickHudLayer.centreRight(y * scale, (y + FEED_LINE) * scale);
+            final int room = centre <= 0 ? lineWidth : right - (int) Math.ceil(centre / scale) - Layout.GAP;
+            final float shrink = room >= lineWidth ? 1F : Math.max(0.5F, room / (float) lineWidth);
+            graphics.pose().pushPose();
+            graphics.pose().translate(right, y, 0);
+            graphics.pose().scale(shrink, shrink, 1);
+            feedLine(graphics, font, line.event(), 0, 0);
+            graphics.pose().popPose();
+            GimmickHudLayer.cover((right - lineWidth * shrink) * scale, y * scale, right * scale, (y + FEED_LINE * shrink) * scale);
+            y += (int) Math.ceil(FEED_LINE * shrink) + 1;
         }
     }
 
@@ -464,13 +479,27 @@ public final class ArenaHudLayer
         return kept;
     }
 
+    /** The width {@link #feedLine} takes for this event. */
+    private static int feedLineWidth(final Font font, final ArenaEventPayload event)
+    {
+        final String victim = name(font, event.victimName());
+        if (!event.hasKiller())
+        {
+            return font.width(Component.translatable("interregne.arena.hud.fell", victim).getString()) + 6;
+        }
+        final String streak = event.streak() >= Layout.FEED_STREAK ? Integer.toString(event.streak()) : "";
+        final int streakWidth = streak.isEmpty() ? 0 : FEED_ICON + 1 + font.width(streak) + 3;
+        final int unpaidWidth = event.paid() ? 0 : 2 + 8 + 1 + font.width("0");
+        return 3 + font.width(name(font, event.killerName())) + 3 + streakWidth + FEED_ICON + 3 + font.width(victim) + unpaidWidth + 3;
+    }
+
     private static void feedLine(final GuiGraphics graphics, final Font font, final ArenaEventPayload event, final int right, final int y)
     {
         final String victim = name(font, event.victimName());
         if (!event.hasKiller())
         {
             final String fell = Component.translatable("interregne.arena.hud.fell", victim).getString();
-            final int left = right - font.width(fell) - 6;
+            final int left = right - feedLineWidth(font, event);
             graphics.fill(left, y, right, y + FEED_LINE, FEED_BACK);
             graphics.drawString(font, fell, left + 3, y + 2, GREY, true);
             return;
@@ -479,10 +508,7 @@ public final class ArenaHudLayer
         final boolean paid = event.paid();
         final boolean trap = event.kind() == ArenaEventPayload.Kind.TRAP_KILL;
         final String streak = event.streak() >= Layout.FEED_STREAK ? Integer.toString(event.streak()) : "";
-        final int streakWidth = streak.isEmpty() ? 0 : FEED_ICON + 1 + font.width(streak) + 3;
-        final int unpaidWidth = paid ? 0 : 2 + 8 + 1 + font.width("0");
-        final int lineWidth = 3 + font.width(killer) + 3 + streakWidth + FEED_ICON + 3 + font.width(victim) + unpaidWidth + 3;
-        final int left = right - lineWidth;
+        final int left = right - feedLineWidth(font, event);
         graphics.fill(left, y, right, y + FEED_LINE, FEED_BACK);
         // The listener's camp at a glance: its colour on the left edge for its kills, red for its losses
         final int edge = sideEdge(event);
@@ -567,7 +593,8 @@ public final class ArenaHudLayer
     // Bottom right: the ammunition, the streak on its left. One row: the vanilla subtitles stack from 30 GUI pixels
     // above the bottom, a second row would sit under them
 
-    private static void bottomRight(final GuiGraphics graphics, final Font font, final ArenaStatePayload state, final int screenWidth, final int screenHeight)
+    private static void bottomRight(final GuiGraphics graphics, final Font font, final ArenaStatePayload state, final int screenWidth, final int screenHeight,
+      final float scale)
     {
         int right = screenWidth - MARGIN;
         final int bottom = screenHeight - MARGIN;
@@ -592,7 +619,9 @@ public final class ArenaHudLayer
             InterregneHud.roundedPlate(graphics, left, top, right, bottom, PLATE, PLATE_EDGE, PLATE_LIGHT);
             pixelIcon(graphics, FLAME_ICON, left + 4, top + 3, 0);
             graphics.drawString(font, streak, left + 3 + ICON + 3, top + 4, state.streak() >= Layout.FEED_STREAK ? GOLD : WHITE, true);
+            right = left - 2;
         }
+        GimmickHudLayer.cover((right - 2) * scale, (top - 1) * scale, (screenWidth - MARGIN) * scale, bottom * scale);
     }
 
     /** The kit's ammunition item; a melee kit shows a clock: its crystals shorten the cooldowns, there is nothing to count. */
@@ -770,12 +799,18 @@ public final class ArenaHudLayer
         final float titleSize = Math.max(TITLE_SCALE, TITLE_MIN_PIXELS / 8F / (float) guiScale);
         final float titleScale = Layout.fit(titleSize * Layout.zoom(elapsed, Announcer.ZOOM_MS), font.width(title), screenWidth);
         drawCentered(graphics, font, title, screenWidth / 2F, top, titleScale, (a << 24) | (color & 0xFFFFFF));
+        float half = (font.width(title) / 2F + 1) * titleScale;
+        float bottom = top + 9 * titleScale;
         if (under != null && !under.isEmpty())
         {
             final float underScale = Layout.fit(Math.max(SUBTITLE_SCALE, SUBTITLE_MIN_PIXELS / 8F / (float) guiScale), font.width(under), screenWidth);
-            drawCentered(graphics, font, under, screenWidth / 2F, top + 8 * Layout.fit(titleSize, font.width(title), screenWidth) + 3, underScale,
-              (a << 24) | 0xFFFFFF);
+            final float underTop = top + 8 * Layout.fit(titleSize, font.width(title), screenWidth) + 3;
+            drawCentered(graphics, font, under, screenWidth / 2F, underTop, underScale, (a << 24) | 0xFFFFFF);
+            half = Math.max(half, (font.width(under) / 2F + 1) * underScale);
+            bottom = Math.max(bottom, underTop + 9 * underScale);
         }
+        // The markers and plates keep out of it, the series reward goes under it
+        GimmickHudLayer.coverAnnouncement(screenWidth / 2F - half, top - titleScale, screenWidth / 2F + half, bottom);
     }
 
     /** A text with a dark outline, centered on {@code x}, its top at {@code y}. */

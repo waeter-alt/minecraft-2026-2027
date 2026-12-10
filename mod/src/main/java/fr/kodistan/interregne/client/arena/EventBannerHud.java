@@ -26,6 +26,12 @@ public final class EventBannerHud implements HudPart
         frozen = value;
     }
 
+    /** Every countdown of the arena HUD stands still while a capture runs ({@link GimmickHudLayer#ticksLeft}). */
+    static boolean frozen()
+    {
+        return frozen && fr.kodistan.interregne.client.dev.DevOverrides.hover != null;
+    }
+
     private static final int PLATE = 0xD0120C08;
     private static final int EDGE = 0xFF000000;
     private static final int WARN = 0xFFFF9A1F;
@@ -63,7 +69,7 @@ public final class EventBannerHud implements HudPart
         final String id = state.event();
         final String key = "interregne.arena.event." + id;
         final String name = Component.translatableWithFallback(key, capitalized(id)).getString();
-        final int left = frozen && fr.kodistan.interregne.client.dev.DevOverrides.hover != null ? state.ticksLeft() : GimmickHudLayer.ticksLeft(state.ticksLeft());
+        final int left = GimmickHudLayer.ticksLeft(state.ticksLeft());
         final int seconds = Math.max(1, Mth.ceil(left / 20F));
         final float share = state.phaseTicks() <= 0 ? 0F : Mth.clamp((float) left / state.phaseTicks(), 0F, 1F);
         final boolean warning = state.phase() == ArenaGimmickPayload.WARNING;
@@ -131,6 +137,7 @@ public final class EventBannerHud implements HudPart
         graphics.fill(x0 + PAD, line, x0 + width - PAD, line + BAR, 0x80000000);
         graphics.fill(x0 + PAD, line, x0 + PAD + Math.round((width - PAD * 2) * bar), line + BAR, accent);
         graphics.pose().popPose();
+        GimmickHudLayer.span(graphics.guiWidth() / 2F - (width / 2F + 1) * fit, graphics.guiWidth() / 2F + (width / 2F + 1) * fit);
 
         if (frenzy && !warning)
         {

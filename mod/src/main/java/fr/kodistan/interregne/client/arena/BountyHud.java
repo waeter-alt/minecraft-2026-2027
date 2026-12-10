@@ -142,8 +142,16 @@ public final class BountyHud
             final int plate = font.width(text) + 16;
             final float leftLimit = (4 - x) / scale;
             final float rightLimit = (w - 4 - x) / scale;
-            final int px = (int) Math.max(leftLimit, Math.min(rightLimit - plate, -plate / 2F));
-            final int ty = yy < h / 2F ? 6 : -22;
+            int px = (int) Math.max(leftLimit, Math.min(rightLimit - plate, -plate / 2F));
+            int ty = yy < h / 2F ? 6 : -22;
+            // Beside what the HUD shows there (announcement, kill feed...) rather than over it
+            final int[] at = GimmickHudLayer.place(x + (px - 1) * scale, yy + (ty - 1) * scale, (plate + 2) * scale, 13 * scale, 0,
+              h - GimmickHudLayer.ABOVE_HOTBAR + 13 * scale);
+            if (at != null)
+            {
+                px = Math.round((at[0] - x) / scale) + 1;
+                ty = Math.round((at[1] - yy) / scale) + 1;
+            }
             graphics.fill(px - 1, ty - 1, px + plate + 1, ty + 12, 0xFF000000);
             graphics.fill(px, ty, px + plate, ty + 11, DARK);
             graphics.pose().pushPose();
@@ -173,9 +181,11 @@ public final class BountyHud
         }
     }
 
-    /** The lines at the top centre. */
+    /** The lines at the top centre; on a short screen, under the announcement when the top is full. */
     public static final class Banner implements HudPart
     {
+        private static float shownHalf;
+
         @Override
         public Anchor anchor()
         {
@@ -189,6 +199,12 @@ public final class BountyHud
         }
 
         @Override
+        public boolean movable()
+        {
+            return true;
+        }
+
+        @Override
         public int render(final GuiGraphics graphics, final DeltaTracker delta, final int y)
         {
             final Minecraft mc = Minecraft.getInstance();
@@ -196,6 +212,7 @@ public final class BountyHud
             final long now = System.currentTimeMillis();
             final float scale = HitMarkerHud.scale(mc);
             int used = 0;
+            shownHalf = 0;
 
             final ArenaEventPayload claim = lastClaim(now);
             if (claim != null)
@@ -248,6 +265,10 @@ public final class BountyHud
         {
             final int tw = font.width(text);
             final float fit = Math.min(scale, graphics.guiWidth() * 0.44F / (tw + 10));
+            if (GimmickHudLayer.measuring())
+            {
+                return Math.round(19 * fit);
+            }
             graphics.pose().pushPose();
             graphics.pose().translate(graphics.guiWidth() / 2F, y, 0);
             graphics.pose().scale(fit, fit, 1);
@@ -263,6 +284,7 @@ public final class BountyHud
             graphics.pose().popPose();
             graphics.drawString(font, text, x0 + 17, 3, color, true);
             graphics.pose().popPose();
+            widen(graphics, (width / 2F + 1) * fit);
             return Math.round(19 * fit);
         }
 
@@ -273,6 +295,11 @@ public final class BountyHud
             final int uw = font.width(under);
             final int width = Math.max(bw, uw) + 12;
             final float fit = Math.min(scale, graphics.guiWidth() * 0.44F / width);
+            final int under0 = (int) Math.ceil(8 * bigScale) + 2;
+            if (GimmickHudLayer.measuring())
+            {
+                return Math.round((under0 + 14) * fit);
+            }
             graphics.pose().pushPose();
             graphics.pose().translate(graphics.guiWidth() / 2F, y, 0);
             graphics.pose().scale(fit, fit, 1);
@@ -280,11 +307,18 @@ public final class BountyHud
             graphics.pose().scale(bigScale, bigScale, 1);
             graphics.drawString(font, big, -font.width(big) / 2, 0, GOLD, true);
             graphics.pose().popPose();
-            final int under0 = (int) Math.ceil(8 * bigScale) + 2;
             graphics.fill(-uw / 2 - 3, under0 - 2, uw / 2 + 3, under0 + 10, DARK);
             graphics.drawString(font, under, -uw / 2, under0, 0xFFFFFFFF, true);
             graphics.pose().popPose();
+            widen(graphics, Math.max(bw / 2F, uw / 2F + 3) * fit);
             return Math.round((under0 + 14) * fit);
+        }
+
+        /** The claim and the line can both show: the part's box is the wider of the two. */
+        private static void widen(final GuiGraphics graphics, final float half)
+        {
+            shownHalf = Math.max(shownHalf, half);
+            GimmickHudLayer.span(graphics.guiWidth() / 2F - shownHalf, graphics.guiWidth() / 2F + shownHalf);
         }
     }
 }
