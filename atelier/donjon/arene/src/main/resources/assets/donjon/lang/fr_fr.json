@@ -57,6 +57,7 @@
   "entity.donjon.rodeur": "Rôdeur des Racines",
   "item.donjon.rodeur_spawn_egg": "Œuf d'apparition de Rôdeur des Racines",
   "block.donjon.levier_racine": "Levier de racine",
+  "block.donjon.cloche_racine": "Cloche de racine",
   "block.donjon.pompe_station": "Pompe de la station",
   "block.donjon.chaudiere": "Chaudière",
   "block.donjon.cadran": "Manomètre",
@@ -119,5 +120,9 @@
   "block.donjon.rotor_vent": "Rotor à vent",
   "item.donjon.cle_etain": "Clé d'étain",
   "item.donjon.cle_nid": "Clé du Nid",
-  "block.donjon.nid_brindilles": "Nid de brindilles"
+  "block.donjon.nid_brindilles": "Nid de brindilles",
+  "entity.donjon.sentinelle_racines": "Sentinelle de racines",
+  "item.donjon.sentinelle_racines_spawn_egg": "Œuf d'apparition de Sentinelle de racines",
+  "entity.donjon.archer_ecorce": "Archer d'écorce",
+  "item.donjon.archer_ecorce_spawn_egg": "Œuf d'apparition d'Archer d'écorce"
 }
