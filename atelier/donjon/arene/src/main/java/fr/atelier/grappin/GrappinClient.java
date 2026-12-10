@@ -35,6 +35,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.ModelEvent;
+import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 public final class GrappinClient {
@@ -54,6 +55,12 @@ public final class GrappinClient {
                     ResourceLocation.fromNamespaceAndPath(Grappin.MODID, "tire"),
                     (objet, niveau, porteur, graine) -> porteur instanceof net.minecraft.world.entity.player.Player joueur
                             && !Crochet.crochetsDe(joueur).isEmpty() ? 1.0F : 0.0F));
+        }
+
+        @SubscribeEvent
+        static void particules(RegisterParticleProvidersEvent event) {
+            event.registerSpriteSet(Grappin.FILET_VENT.get(), FiletVent.Fournisseur::new);
+            event.registerSpriteSet(Grappin.POUSSIERE_VENT.get(), PoussiereVent.Fournisseur::new);
         }
 
         @SubscribeEvent

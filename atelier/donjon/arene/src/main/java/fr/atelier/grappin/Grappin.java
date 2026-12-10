@@ -1,6 +1,8 @@
 // [claude-build] Mod Grappin 2.0 : grappin a balancier qui ne s'accroche qu'aux points d'ancrage (bloc donjon:ancrage, tag donjon:ancrages).
 package fr.atelier.grappin;
 
+import net.minecraft.core.particles.ParticleType;
+import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
@@ -34,6 +36,12 @@ public class Grappin {
     public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(MODID);
     public static final DeferredRegister<EntityType<?>> ENTITES = DeferredRegister.create(Registries.ENTITY_TYPE, MODID);
     public static final DeferredRegister<CreativeModeTab> ONGLETS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, MODID);
+    public static final DeferredRegister<ParticleType<?>> PARTICULES = DeferredRegister.create(Registries.PARTICLE_TYPE, MODID);
+
+    /** Les filets de vent et la poussiere qu'aspirent les courants d'air (dessines par FiletVent et PoussiereVent, cote client). Toujours
+     *  montres, meme loin ou nombreux : c'est le seul repere d'un courant. */
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> FILET_VENT = PARTICULES.register("filet_vent", () -> new SimpleParticleType(true));
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> POUSSIERE_VENT = PARTICULES.register("poussiere_vent", () -> new SimpleParticleType(true));
 
     /** Les blocs ou le crochet tient : le point d'ancrage, et tout ce qu'on ajoute au tag donjon:ancrages. */
     public static final TagKey<Block> ANCRAGES = TagKey.create(Registries.BLOCK, ResourceLocation.fromNamespaceAndPath(MODID, "ancrages"));
@@ -189,6 +197,7 @@ public class Grappin {
         ITEMS.register(modBus);
         ENTITES.register(modBus);
         ONGLETS.register(modBus);
+        PARTICULES.register(modBus);
         container.registerConfig(ModConfig.Type.COMMON, Reglages.SPEC);
         modBus.addListener(this::reseau);
         modBus.addListener(this::attributs);
