@@ -6,6 +6,7 @@ import fr.kodistan.interregne.cite.build.Canvas;
 import fr.kodistan.interregne.cite.build.CiteStructure;
 import fr.kodistan.interregne.cite.build.Devanture;
 import fr.kodistan.interregne.cite.build.Geant;
+import fr.kodistan.interregne.cite.build.Mat;
 import fr.kodistan.interregne.cite.build.Palette;
 import fr.kodistan.interregne.cite.build.Palettes;
 import fr.kodistan.interregne.cite.build.Site;
@@ -81,6 +82,7 @@ public final class HotelDesVentes implements CiteStructure
         final int ramp = cour(c, site, w, d, yg, dm, zb, zf, seed);
         halle(c, x0, x1, zb, zf, dm, yg, yBeam, p, seed);
         final int ridge = toit(c, x0, x1, zb, zf, dm, yBase, half, p);
+        pignonArriere(c, x0, x1, zb, dm, yg, yBase, half, p);
 
         // The sign: the giant purse hung under the ridge in the open gable, over the arch, three chains to the ridge
         final int top = ridge - 5;
@@ -257,6 +259,82 @@ public final class HotelDesVentes implements CiteStructure
             }
         }
         return yBase + half + 1;
+    }
+
+    /**
+     * The back wall and its gable, seen from the loading yard and the gardens: a timber frame over the midnight blue
+     * plaster (posts and a rail on the storey, posts and a collar beam in the gable), windows with shutters on the storey, a
+     * round window under the ridge and the hoist beam of the loading yard, its crate hanging on a chain. Without it the
+     * back was one flat blue face 27 wide and 23 high.
+     */
+    private static void pignonArriere(final Canvas c, final int x0, final int x1, final int zb, final int dm, final int yg, final int yBase,
+      final int half, final Palette hall)
+    {
+        // Dark timber: the kit's colombage is pale, and over the blue it turned the whole back cream
+        final Palette p = hall.withTimber(Mat.of(Blocks.STRIPPED_DARK_OAK_LOG));
+        Brush.timberWall(c, x0, zb, x1, zb, yg + 2, yBase, Brush.Timber.POTEAUX, p);
+        final int[] posts = Brush.posts(x1 - x0 + 1);
+        for (int b = 1; b + 1 < posts.length; b += 2)
+        {
+            final int from = x0 + posts[b] + 1;
+            final int inner = posts[b + 1] - posts[b] - 1;
+            if (inner >= 2)
+            {
+                Brush.window(c, from + (inner - 2) / 2, yg + 4, zb, 2, 3, Direction.NORTH, p, true, false);
+            }
+        }
+        final int collar = yBase + 5;
+        final int yc = yBase + 8;
+        final boolean oculus = half >= 11;
+        for (int x = x0; x <= x1; x++)
+        {
+            final int t = yBase + half + 1 - Math.abs(x - dm);
+            final int top = x == dm ? t - 2 : t - 1;
+            final int off = Math.abs(x - dm);
+            for (int y = yBase + 1; y <= top; y++)
+            {
+                final boolean post = off % 6 == 0 && (x != dm || !oculus || y < yc - 2 || y > yc + 2);
+                if (post)
+                {
+                    c.set(x, y, zb, p.timber().axis(Direction.Axis.Y));
+                }
+                else if (y == collar)
+                {
+                    c.set(x, y, zb, p.timber().axis(Direction.Axis.X));
+                }
+            }
+        }
+        if (oculus)
+        {
+            // A round window: a cross of glass in a ring of timber
+            for (int i = -2; i <= 2; i++)
+            {
+                for (int j = -2; j <= 2; j++)
+                {
+                    final int r = Math.abs(i) + Math.abs(j);
+                    if (r <= 1 || (Math.abs(i) == 1 && Math.abs(j) == 1))
+                    {
+                        c.set(dm + i, yc + j, zb, r <= 1 ? p.window().get() : p.timber().get());
+                    }
+                    else if (r == 2)
+                    {
+                        c.set(dm + i, yc + j, zb, p.timber().get());
+                    }
+                }
+            }
+        }
+        // The hoist of the loading yard: a beam out of the gable, a bracket under it, a crate on a chain
+        final int yh = yBase + half - 2;
+        c.set(dm, yh, zb - 1, p.timber().axis(Direction.Axis.Z));
+        c.set(dm, yh, zb - 2, p.timber().axis(Direction.Axis.Z));
+        c.set(dm, yh - 1, zb - 1, Blocks.DARK_OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.SOUTH)
+          .setValue(StairBlock.HALF, net.minecraft.world.level.block.state.properties.Half.TOP));
+        final int crate = yg + 6;
+        for (int y = yh - 1; y > crate; y--)
+        {
+            c.setIfAir(dm, y, zb - 2, Blocks.CHAIN.defaultBlockState());
+        }
+        c.setIfAir(dm, crate, zb - 2, Detail.CAISSE_POMMES.get());
     }
 
     /**
