@@ -26,8 +26,8 @@ import sys
 from collections import defaultdict
 
 from arene_pvp_commun import (ANCRAGE, ANGLE_VERS_CENTRE, BLOCS_COMMANDE, CAPTURES, DEHORS, EXPORTS, GRIMPABLES, TREMPLIN, Origine,
-                              Structure, balcon, court, est_passable, est_support, palette_balcon, parcours, ecrire_positions,
-                              zone_json)
+                              Structure, balcon, court, est_passable, est_support, habiller_zone, palette_balcon, parcours,
+                              ecrire_positions, pose_dedans, theme_zone, zone_json)
 
 ARENE = "jungle"
 BASE = EXPORTS / "jungle.nbt"
@@ -78,6 +78,11 @@ COUVERTURE_VISEE = 0.97
 COUVERTURE_EXIGEE = 0.92                       # ce que verif_ancrages.py exige ; les cimes au-dessus de tout restent sans ancrage
 
 PALETTE = palette_balcon(sol="jungle_planks", mur="jungle_wood", toit="moss_block", vitre="glass", comptoir="stripped_jungle_wood")
+# Habillage (arene_pvp_commun.habiller_zone) : nid de bois, plafond de froglight ocre, montants de rondins ecorces, comptoir
+# de bois de jungle, azalee en pot, balise sur socle d'emeraude
+THEME = theme_zone(lumiere=("minecraft:ochre_froglight", {"axis": "y"}), montant=("minecraft:stripped_jungle_log", {"axis": "y"}),
+                   comptoir=("minecraft:stripped_jungle_wood", {"axis": "y"}), comptoir_dalle="minecraft:jungle_slab", bois="jungle",
+                   socle_balise="minecraft:emerald_block", deco=("minecraft:potted_flowering_azalea_bush", {}))
 
 
 def w(p):
@@ -288,6 +293,7 @@ def construire():
                             "flowering_azalea_leaves", {"distance": "1", "persistent": "true", "waterlogged": "false"})
         # Le guichetier regarde l'interieur du nid (axe lateral, vers le cote oppose a son renfoncement)
         z["angle_guichet"] = 180.0 if dx != 0 else 90.0
+        habiller_zone(s, z, THEME)
         zones.append(z)
         print(f"  nid {cote} : seuil {w(seuil)}, apparition {w(z['apparition'])}, guichet {w(z['guichet'])}, atterrissage {w(atterrissage)}")
     return s, zones
@@ -577,20 +583,23 @@ def main():
 
 
 def ecrire_captures(zones, tremplins):
-    """Les poses RouteShot (camera, monde) : vue d'ensemble, interieur d'un nid, nid vu de l'arene, relique, tremplins."""
+    """Les poses RouteShot (camera, monde) : vue d'ensemble, interieur d'un nid, nid vu de l'arene, relique, tremplins, et
+    les passes Orage et Porteur (controle-routeshot.sh)."""
     lignes = ["# [claude-build] poses RouteShot de la Jungle suspendue (arene_pvp_jungle.py) : nom x y z yaw pitch [heure]",
-              "# dimension=interregne:arene_jungle",
+              "# dimension=interregne:arene_jungle. Prises en premiere personne par .claude/oneshot/arenes-gameplay/controle-routeshot.sh",
+              "# Poses nid_*_interieur : dans le nid, oeil a sol + 1,5 (pieds sous le sol de la zone, sinon la zone repousse le",
+              "# spectateur qui a rejoint l'arene), face au guichet et a son guichetier.",
               "ensemble_sud 0 318 92 180 28 6000",
               "ensemble_est 96 304 10 90 20",
               "ensemble_haut 0 360 1 180 89"]
     for z in zones:
         cote = z["cote"]
         dx, dz = DEHORS[cote]
-        # Une camera dans le nid en serait chassee (personne n'y entre sans y apparaitre) : on regarde dedans depuis
-        # deux blocs devant l'ouverture, puis l'arene depuis le seuil, comme le joueur avant de sauter
+        # Dedans : oeil bas (les pieds sous le sol de la zone, la zone ne chasse pas le spectateur) ; l'arene depuis le
+        # seuil, comme le joueur avant de sauter
         seuil = w(z["tremplin"])
         yaw_vers_nid = {"est": -90, "ouest": 90, "sud": 0, "nord": 180}[cote]
-        lignes.append(f"nid_{cote}_interieur {seuil[0] - dx * 3 + 0.5} {seuil[1] + 2.2} {seuil[2] - dz * 3 + 0.5} {yaw_vers_nid} 12")
+        lignes.append(pose_dedans(z, ORIGINE, f"nid_{cote}_interieur"))
         lignes.append(f"nid_{cote}_vue_arene {seuil[0] - dx * 2 + 0.5} {seuil[1] + 1.6} {seuil[2] - dz * 2 + 0.5} {ANGLE_VERS_CENTRE[cote]} 22")
         att = w(z["atterrissage"])
         lignes.append(f"nid_{cote}_depuis_arene {att[0] - dx * 4 + 0.5} {att[1] + 1.6} {att[2] - dz * 4 + 0.5} {yaw_vers_nid} -28")
@@ -603,13 +612,23 @@ def ecrire_captures(zones, tremplins):
         yaw = math.degrees(math.atan2(-(q[0] - p[0]), q[2] - p[2]))
         lignes.append(f"tremplin_{i}_{t['de'].lower()} {p[0] + 0.5 - 3 * math.sin(math.radians(-yaw))} {p[1] + 2.2} "
                       f"{p[2] + 0.5 - 3 * math.cos(math.radians(-yaw))} {yaw:.0f} 5")
-    # Poses orage_* : a prendre a part, l'Orage tenu actif pendant toute la passe (stormDuration releve, puis
-    # "arene dev evenement orage actif", gui=true pour la banniere) : sinon il finit avant la premiere pose et le
-    # ciel est bleu. Cadrees vers le haut pour que le ciel noir se voie ; l'eclair tombe toutes les 3 s au hasard
-    lignes.append("orage_vue 30 300 40 160 8 6000")
-    lignes.append(f"orage_cimes {r[0] + 6.5} {r[1] + 3} {r[2] + 6.5} 135 -5 6000")
-    lignes.append(f"orage_fromager {r[0] + 14.5} 262 {r[2] + 0.5} 90 -35 6000")
-    lignes.append("orage_ensemble 0 318 92 180 6 6000")
+    # Passes des gimmicks (controle-routeshot.sh) : poses qui commencent par le prefixe, cadrees vers le haut pour l'Orage
+    # (ciel noir) ; commandes passees apres l'ouverture de l'arene
+    lignes += ["# Orage tenu actif (10 min), un eclair de plus toutes les 2 s en plus de ceux de l'Orage (sur le plus haut, sinon sur",
+               "# un ancrage des cimes), relique apparue a son socle au sommet du fromager",
+               "#! passe|orage|orage_|oui|stormDuration=600|arene dev evenement orage actif;arene dev objectif relique|"
+               "arene dev gimmick eclair|40",
+               "orage_vue 30 300 40 160 8 6000",
+               f"orage_cimes {r[0] + 6.5} {r[1] + 3} {r[2] + 6.5} 135 -5 6000",
+               f"orage_fromager {r[0] + 14.5} 262 {r[2] + 0.5} 90 -35 6000",
+               "orage_ensemble 0 318 92 180 6 6000",
+               f"orage_relique_socle {r[0] + 6.5} {r[1] + 3} {r[2] + 6.5} 135 25",
+               "# Relique portee par le spectateur, sans Orage (un eclair la lui ferait lacher) : la premiere pose est sur son socle,",
+               "# au sommet du fromager, ou il la ramasse (hors zone sure, sinon elle tombe aussitot), tenue 10 min sans compter de prise",
+               "#! passe|porteur|porteur_|oui|carrierHoldSeconds=600|arene dev objectif relique||",
+               f"porteur_socle {r[0] + 0.5} {r[1] + 1.5} {r[2] + 0.5} 180 30 6000",
+               f"porteur_sommet {r[0] + 0.5} {r[1] + 3} {r[2] + 4.5} 180 30",
+               f"porteur_vue_fromager {r[0] + 14.5} 300 {r[2] + 0.5} 90 10"]
     chemin = CAPTURES / f"{ARENE}.txt"
     chemin.parent.mkdir(parents=True, exist_ok=True)
     chemin.write_text("\n".join(lignes) + "\n", encoding="utf-8", newline="\n")

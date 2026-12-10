@@ -311,7 +311,210 @@ def balcon(s, cote, seuil, palette, largeur=7, profondeur=6, hauteur=4, sortie="
         "atterrissage": tuple(atterrissage),
         "apogee": apogee,
         "type": sortie,
+        # pour habiller_zone() et poses_zone() ; jamais ecrit dans un JSON
+        "_geo": {"seuil": tuple(seuil), "dx": dx, "dz": dz, "lx": lx, "lz": lz, "demi": demi, "profondeur": profondeur,
+                 "hauteur": hauteur},
     }
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Habillage des zones sures : chaque zone se reconnait (couleur de son cote), dit ce qu'elle est (zone neutre, sortie,
+# guichet) et garde la couleur de son arene (theme). Rien ne change de place : apparition, guichet, boite et tremplin
+# restent ceux de balcon(), donc le JSON d'arene ne bouge pas. Tout ce qui est pose dehors est sans collision
+# (banniere) ou sur le toit (balise), hors de portee depuis l'arene.
+
+# Couleur de chaque cote : bannieres, liseré du sol, faisceau de la balise. La meme dans les 7 arenes, pour qu'un
+# joueur retrouve « sa » zone d'un coup d'oeil.
+COULEUR_COTE = {"nord": "blue", "est": "yellow", "sud": "red", "ouest": "lime"}
+NOM_COTE = {"nord": "Nord", "est": "Est", "sud": "Sud", "ouest": "Ouest"}
+FACE = {(1, 0): "east", (-1, 0): "west", (0, 1): "south", (0, -1): "north"}
+ROTATION = {(0, 1): 0, (-1, 0): 4, (0, -1): 8, (1, 0): 12}
+# Ce qui laisse passer le faisceau d'une balise (BeaconBlockEntity : s'arrete sur un bloc qui bloque toute la lumiere)
+LAISSE_PASSER = ("air", "glass", "_glass", "_glass_pane", "water", "leaves", "barrier", "light", "chain", "iron_bars", "lantern",
+                 "vine", "_carpet", "_banner", "_sign", "end_rod", "lightning_rod", "_fence", "_wall")
+
+
+def theme_zone(lumiere, montant, comptoir, comptoir_dalle, bois, socle_balise="minecraft:iron_block", vitre=None, deco=None,
+               vitre_cote=False):
+    """Chaque bloc : un nom, ou (nom, proprietes). lumiere : bloc plein lumineux encastre au plafond ; montant : les piliers qui encadrent l'ouverture ;
+    comptoir / comptoir_dalle : le guichet (bloc plein et sa dalle) ; bois : essence des panneaux (oak, dark_oak, crimson...) ;
+    socle_balise : le socle 3 x 3 de la balise du toit ; vitre : remplace les vitres de balcon() (None : on garde) ;
+    deco : le bloc pose sur un comptoir lateral (pot, bougie...) ; vitre_cote : vitres teintees de la couleur du cote
+    (arene fermee, sans faisceau visible : la zone eclairee se lit par ses vitres)."""
+    return {"lumiere": lumiere, "montant": montant, "comptoir": comptoir, "comptoir_dalle": comptoir_dalle, "bois": bois,
+            "socle_balise": socle_balise, "vitre": vitre, "deco": deco, "vitre_cote": vitre_cote}
+
+
+def texte_panneau(lignes, couleur="white", lumineux=True):
+    msgs = [String(json.dumps({"text": t}, ensure_ascii=False)) for t in (list(lignes) + ["", "", "", ""])[:4]]
+    vide = [String('""')] * 4
+    return Compound({"messages": List[String](msgs), "color": String(couleur), "has_glowing_text": nbtlib.Byte(1 if lumineux else 0)}), \
+        Compound({"messages": List[String](vide), "color": String("black"), "has_glowing_text": nbtlib.Byte(0)})
+
+
+def nbt_panneau(lignes, suspendu=False, couleur="white"):
+    avant, arriere = texte_panneau(lignes, couleur)
+    return Compound({"id": String("minecraft:hanging_sign" if suspendu else "minecraft:sign"), "front_text": avant,
+                     "back_text": arriere, "is_waxed": nbtlib.Byte(1)})
+
+
+def nbt_banniere(couleur_motif="white"):
+    motifs = [Compound({"pattern": String("minecraft:stripe_bottom"), "color": String(couleur_motif)}),
+              Compound({"pattern": String("minecraft:border"), "color": String("black")})]
+    return Compound({"id": String("minecraft:banner"), "patterns": List[Compound](motifs)})
+
+
+def passe_faisceau(nom):
+    c = court(nom)
+    return any(c == m or (m.startswith("_") and c.endswith(m)) for m in LAISSE_PASSER)
+
+
+def habiller_zone(s, z, theme):
+    """Habille une zone sure deja construite par balcon() (et retouchee par son generateur : ouverture elargie...).
+
+    - facade : montants du theme de part et d'autre de l'ouverture, banniere du cote dehors sur chacun ;
+    - sol : liseré de la couleur du cote de l'apparition au seuil, seuil raye jaune et noir (« ici on sort ») ;
+    - plafond : blocs lumineux du theme encastres ;
+    - guichet : comptoir de 3 devant le guichetier (dalle au milieu, cloche et deco sur les cotes), auvent et banniere
+      dans son dos, enseigne suspendue « GUICHET » ;
+    - panneaux lumineux au seuil : « ZONE NEUTRE » et la sortie ;
+    - fond : deux bannieres du cote derriere l'apparition ;
+    - toit : balise (socle 3 x 3, verre de la couleur du cote) si son faisceau voit le ciel, sinon vitres de la couleur
+      du cote. Renvoie un petit compte rendu (dict)."""
+    g = z["_geo"]
+    dx, dz, lx, lz = g["dx"], g["dz"], g["lx"], g["lz"]
+    demi, prof, haut_z = g["demi"], g["profondeur"], g["hauteur"]
+    sx, sy, sz = g["seuil"]
+    couleur = COULEUR_COTE[z["cote"]]
+    pd = prof // 2
+
+    def case(avant, lateral, haut):
+        return (sx + dx * avant + lx * lateral, sy + haut, sz + dz * avant + lz * lateral)
+
+    def poser_t(p, v):
+        nom, props = v if isinstance(v, tuple) else (v, None)
+        s.poser(p, nom, props)
+
+    vers_dedans = FACE[(dx, dz)]          # un panneau colle a la facade regarde le fond de la zone
+    vers_dehors = FACE[(-dx, -dz)]
+    rapport = {"cote": z["cote"], "balise": False}
+
+    # Facade (avant = -1) : l'ouverture est ce que le generateur a laisse vide au droit du seuil
+    ouvert = [lat for lat in range(-demi, demi + 1) if s.nom(case(-1, lat, 0)) == "minecraft:air"]
+    if 0 not in ouvert:
+        ouvert = [0]
+    gauche, droite = min(ouvert) - 1, max(ouvert) + 1
+    if theme["vitre_cote"]:
+        vitre = f"minecraft:{couleur}_stained_glass"
+    else:
+        vitre = theme["vitre"]
+    for lat in range(-demi, demi + 1):
+        for haut in range(haut_z):
+            p = case(-1, lat, haut)
+            if s.nom(p) == "minecraft:air":
+                continue
+            if lat in (gauche, droite):
+                poser_t(p, theme["montant"])
+            elif vitre and s.nom(p).endswith("glass"):
+                s.poser(p, vitre)
+    for lat in (gauche, droite):
+        if abs(lat) > demi:
+            continue
+        # Banniere du cote, dehors, en haut du montant : la zone se reconnait depuis l'arene
+        p = case(-2, lat, haut_z - 1)
+        if s.nom(p) == "minecraft:air":
+            s.poser(p, f"minecraft:{couleur}_wall_banner", {"facing": vers_dehors}, nbt_banniere())
+    # Panneaux lumineux au seuil, sur la face interieure des montants
+    sortie = "Tremplin" if z["type"] != "chute" else "Trappe"
+    panneaux = ((gauche, ["ZONE NEUTRE", NOM_COTE[z["cote"]], "aucun dégât", "ni reçu ni donné"]),
+                (droite, ["SORTIE", sortie, "vers l'arène", ""]))
+    for lat, lignes in panneaux:
+        if abs(lat) > demi:
+            continue
+        p = case(0, lat, 1)
+        if s.nom(p) == "minecraft:air":
+            s.poser(p, f"minecraft:{theme['bois']}_wall_sign", {"facing": vers_dedans}, nbt_panneau(lignes))
+
+    # Sol : liseré du cote, seuil raye
+    for avant in range(1, prof):
+        s.poser(case(avant, 0, -1), f"minecraft:{couleur}_concrete")
+    for lat in range(-demi, demi + 1):
+        p = case(0, lat, -1)
+        # au droit du seuil : le tremplin, ou le trou de la trappe
+        if lat != 0 and s.nom(p) not in ("minecraft:air", TREMPLIN):
+            s.poser(p, "minecraft:yellow_concrete" if lat % 2 == 0 else "minecraft:black_concrete")
+
+    # Plafond : blocs lumineux encastres (hors du socle de la balise, au centre)
+    for avant in (1, pd):
+        for lat in (-(demi - 1), demi - 1):
+            poser_t(case(avant, lat, haut_z), theme["lumiere"])
+
+    # Guichet : le guichetier est en (pd, demi) contre la paroi laterale ; comptoir devant lui
+    for k in (-1, 1):
+        poser_t(case(pd + k, demi - 1, 0), theme["comptoir"])
+    s.poser(case(pd, demi - 1, 0), theme["comptoir_dalle"], {"type": "top", "waterlogged": "false"})
+    s.poser(case(pd + 1, demi - 1, 1), "minecraft:bell", {"attachment": "floor", "facing": FACE[(lx, lz)], "powered": "false"})
+    if theme["deco"]:
+        poser_t(case(pd - 1, demi - 1, 1), theme["deco"])
+    for k in (-1, 0, 1):
+        s.poser(case(pd + k, demi, haut_z - 1), f"minecraft:{couleur}_wool")
+    s.poser(case(pd, demi, 2), f"minecraft:{couleur}_wall_banner", {"facing": FACE[(-lx, -lz)]}, nbt_banniere())
+    s.poser(case(pd, demi - 1, haut_z - 1), f"minecraft:{theme['bois']}_hanging_sign",
+            {"rotation": str(ROTATION[(-lx, -lz)]), "attached": "false", "waterlogged": "false"},
+            nbt_panneau(["GUICHET", "changer de kit", "juste après", "l'apparition"], suspendu=True))
+
+    # Fond : bannieres du cote de part et d'autre de l'apparition
+    for lat in (-1, 1):
+        p = case(prof - 1, lat, 2)
+        if s.nom(p) == "minecraft:air":
+            s.poser(p, f"minecraft:{couleur}_wall_banner", {"facing": vers_dehors}, nbt_banniere())
+
+    # Toit : balise de la couleur du cote si son faisceau voit le ciel
+    centre = case(pd, 0, haut_z + 1)
+    if centre[1] + 1 >= s.taille[1]:
+        # Toit au ras du haut de la structure : elle grandit vers le haut (aucune position ne bouge, la boite du JSON
+        # d'arene suit l'emprise a la fusion par arene_pvp_json.py)
+        s.taille = (s.taille[0], centre[1] + 2, s.taille[2])
+    colonne = [(centre[0], y, centre[2]) for y in range(centre[1], s.taille[1])]
+    if all(passe_faisceau(s.nom(p)) for p in colonne):
+        for avant in (pd - 1, pd, pd + 1):
+            for lat in (-1, 0, 1):
+                s.poser(case(avant, lat, haut_z), theme["socle_balise"])
+        s.poser(centre, "minecraft:beacon", None, Compound({"id": String("minecraft:beacon")}))
+        s.poser(case(pd, 0, haut_z + 2), f"minecraft:{couleur}_stained_glass")
+        rapport["balise"] = True
+    elif not theme["vitre_cote"]:
+        # Pas de ciel : les vitres prennent la couleur du cote
+        for lat in range(-demi, demi + 1):
+            for haut in range(haut_z):
+                p = case(-1, lat, haut)
+                if s.nom(p).endswith("glass"):
+                    s.poser(p, f"minecraft:{couleur}_stained_glass")
+    return rapport
+
+
+def pose_dedans(z, origine, nom):
+    """Pose RouteShot dans la zone, en premiere personne : oeil a sol + 1,5 (les pieds restent sous le sol de la zone,
+    sinon la zone repousse le spectateur qui a rejoint l'arene), pres de l'ouverture, du cote oppose au guichet,
+    face au guichetier (vise son buste)."""
+    g = z["_geo"]
+    sx, sy, sz = g["seuil"]
+    lat = -(g["demi"] - 1)
+    cx, cy, cz = origine.monde((sx + g["dx"] + g["lx"] * lat, sy, sz + g["dz"] + g["lz"] * lat))
+    gx, gy, gz = origine.monde(z["guichet"])
+    ex, ey, ez = cx + .5, cy + 1.5, cz + .5
+    tx, ty, tz = gx + .5, gy + .8, gz + .5
+    yaw = math.degrees(math.atan2(-(tx - ex), tz - ez))
+    pitch = math.degrees(math.atan2(ey - ty, math.hypot(tx - ex, tz - ez)))
+    return f"{nom} {ex:g} {ey:g} {ez:g} {yaw:.1f} {pitch:.1f}"
+
+
+def pose_vue_arene(z, origine, nom):
+    """Pose RouteShot depuis l'apparition, face a l'ouverture : panneaux du seuil, liseré, montants et l'arene derriere."""
+    g = z["_geo"]
+    ax, ay, az = origine.monde(z["apparition"])
+    yaw = {(1, 0): 90, (-1, 0): -90, (0, 1): 180, (0, -1): 0}[(g["dx"], g["dz"])]
+    return f"{nom} {ax + .5:g} {ay + 1.5:g} {az + .5:g} {yaw} 8"
 
 
 def zone_json(z, origine):

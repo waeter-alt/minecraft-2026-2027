@@ -32,8 +32,8 @@ import sys
 import nbtlib
 
 from arene_pvp_commun import (ANCRAGE, parcours, CAPTURES, CONSOLE, EXPORTS, GRIMPABLES, TREMPLIN, Origine, Structure, balcon, court,
-                              dans_boite, ecrire_json, ecrire_positions, est_passable, est_support, palette_balcon,
-                              retirer_blocs_commande, vol_tremplin, zone_json)
+                              dans_boite, ecrire_json, ecrire_positions, est_passable, est_support, habiller_zone, palette_balcon,
+                              pose_dedans, retirer_blocs_commande, theme_zone, vol_tremplin, zone_json)
 
 ARENE = "piege"
 BASE = EXPORTS / "piege.nbt"
@@ -275,6 +275,11 @@ PIEGES = [
 # 6. Cabines d'observation (zones sures), une par point cardinal, au-dessus de la cour, sortie par un puits ouvert
 PAL = palette_balcon(sol="minecraft:waxed_copper_block", mur="minecraft:waxed_cut_copper", toit="create:brass_casing",
                      vitre="minecraft:glass", comptoir="minecraft:polished_andesite")
+# Habillage (arene_pvp_commun.habiller_zone) : cabine d'atelier, plafond de froglight verte (pas d'ampoule de cuivre : la
+# Surtension et la vue des lampes les comptent), montants de cuivre oxyde, paratonnerre, balise sur socle de fer
+THEME = theme_zone(lumiere=("minecraft:verdant_froglight", {"axis": "y"}), montant="minecraft:waxed_oxidized_copper",
+                   comptoir="minecraft:polished_andesite", comptoir_dalle="minecraft:polished_andesite_slab", bois="oak",
+                   deco=("minecraft:lightning_rod", {"facing": "up", "powered": "false", "waterlogged": "false"}))
 SEUILS = {"est": (C + 36, CABINE, C), "ouest": (C - 37, CABINE, C), "sud": (C, CABINE, C + 36), "nord": (C, CABINE, C - 37)}
 ZONES = []
 for cote, seuil in SEUILS.items():
@@ -290,6 +295,7 @@ for cote, seuil in SEUILS.items():
     lx, lz = (1, 0) if dx == 0 else (0, 1)
     for k in (-1, 1):
         s.poser((sx + lx * k, CABINE, sz + lz * k), "minecraft:iron_bars")
+    habiller_zone(s, z, THEME)
     ZONES.append(z)
 print("[6] cabines :", [(z["cote"], z["apparition"], z["guichet"], z["tremplin"]) for z in ZONES], flush=True)
 
@@ -691,14 +697,18 @@ VUES_GIMMICK = [
 CAPTURES.mkdir(parents=True, exist_ok=True)
 with open(CAPTURES / "piege.txt", "w", encoding="utf-8", newline="\n") as f:
     f.write("# [claude-build] poses RouteShot du Piege (arene_pvp_piege.py) : nom x y z yaw pitch [heure]\n")
-    f.write("# dimension=interregne:arene_piege, commands=arene importer piege\n")
+    f.write("# dimension=interregne:arene_piege, en premiere personne : .claude/oneshot/arenes-gameplay/controle-routeshot.sh\n")
+    f.write("# Poses zone-*-dedans : dans la zone, oeil a sol + 1,5 (pieds sous le sol de la zone, sinon la zone repousse le\n")
+    f.write("# spectateur qui a rejoint l'arene), face au guichetier.\n")
     for i, (nom_, (x, y, z), yaw, pitch) in enumerate(VUES):
         wx, wy, wz = x + o.o[0], y + o.o[1], z + o.o[2]
         f.write(f"{nom_} {wx:.1f} {wy:.1f} {wz:.1f} {yaw} {pitch}" + (" 6000" if i == 0 else "") + "\n")
-    # La pose de l'arene est asynchrone : des commandes /arene dev lancees avec /arene ouvrir trouvent l'arene fermee. Les
-    # commandes du gimmick partent dans une seconde requete, deposee quand la premiere est finie, dans le meme client.
-    f.write("# seconde requete, gimmick en action (gui=true, distance=8), poses gimmick-* : commands=gamemode survival @a;"
-            "execute as @a run arene rejoindre;gamemode spectator @a;" + GIMMICK_COMMANDES + "\n")
+        if nom_ == "ensemble-haut":
+            for cote in ("est", "sud", "ouest", "nord"):
+                f.write(pose_dedans(next(q for q in ZONES if q["cote"] == cote), o, f"zone-{cote}-dedans") + "\n")
+    # Passe du gimmick declenche (controle-routeshot.sh) : poses gimmick-*, commandes passees apres l'ouverture de l'arene
+    f.write("# Surtension tenue active (10 min), cle et trappe du Noyau declenchees\n")
+    f.write("#! passe|surtension|gimmick-|oui|surgeDuration=600|" + GIMMICK_COMMANDES + "||\n")
     for nom_, (x, y, z), yaw, pitch, heure in VUES_GIMMICK:
         wx, wy, wz = x + o.o[0], y + o.o[1], z + o.o[2]
         f.write(f"{nom_} {wx:.1f} {wy:.1f} {wz:.1f} {yaw} {pitch}" + (f" {heure}" if heure else "") + "\n")

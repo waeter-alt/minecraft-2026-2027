@@ -31,7 +31,8 @@ from collections import deque
 from pathlib import Path
 
 from arene_pvp_commun import (ANCRAGE, BLOCS_COMMANDE, CAPTURES, DEHORS, EXPORTS, Origine, Structure, balcon, dans_boite,
-                              ecrire_positions, est_passable, est_support, palette_balcon, parcours, retirer_blocs_commande,
+                              ecrire_positions, est_passable, est_support, habiller_zone, palette_balcon, parcours, pose_dedans,
+                              retirer_blocs_commande, theme_zone,
                               zone_json)
 
 ICI = Path(__file__).resolve().parent
@@ -51,6 +52,13 @@ PLANCHER_Y = 116
 CLOCHES = {"est": (36, 0), "sud": (0, 36), "ouest": (-36, 0), "nord": (5, -36)}   # nord decale : ligne de lumiere du dome en x=0
 PALETTE = palette_balcon(sol="minecraft:dark_prismarine", mur="minecraft:prismarine_bricks", toit="minecraft:dark_prismarine",
                          vitre=VITRE, comptoir="minecraft:polished_deepslate", lumiere="minecraft:soul_lantern")
+
+# Habillage (arene_pvp_commun.habiller_zone) : cloche de plongee, montants et plafond de lanternes aquatiques (la cloche
+# se voit de loin sur le dome), comptoir de prismarine, conduit (pas de cornichon de mer : la verification des fuites
+# le compte comme de l'eau), balise sur socle de diamant
+THEME = theme_zone(lumiere="minecraft:sea_lantern", montant="minecraft:sea_lantern", comptoir="minecraft:prismarine",
+                   comptoir_dalle="minecraft:prismarine_slab", bois="mangrove", socle_balise="minecraft:diamond_block",
+                   deco=("minecraft:conduit", {"waterlogged": "false"}))
 
 # Courants (monde) : de, a (axe du tube), vitesse en blocs par tick ; tube de rayon 1,5 (3 x 3 cases degagees)
 COURANTS = [
@@ -127,6 +135,7 @@ def cloche(s, cote, seuil_xz):
     lx, lz = (1, 0) if dx == 0 else (0, 1)
     for k in (-2, 2):
         s.poser((sx + dx * 2 + lx * k, sy - 1, sz + dz * 2 + lz * k), PALETTE["vitre"])
+    habiller_zone(s, z, THEME)
     # Puits : de la trappe vers le bas, a travers l'air puis la coque du dome, jusqu'a la premiere eau
     x, y, zz = sx, sy - 2, sz
     puits = []
@@ -541,6 +550,7 @@ def construire():
         e["apparition"] = O.monde(z["apparition"])
         e["guichet"] = O.monde(z["guichet"])
         e["angle"] = z["angle"]
+        e["_zone"] = z                    # pour les poses (coordonnees de la structure) ; jamais ecrit
         zones_m.append(e)
         print(f"cloche {z['cote']} : apparition {e['apparition']}, trappe {e['tremplin']}, atterrissage {e['atterrissage']}, "
               f"puits de {len(z['puits'])} cases")
@@ -618,27 +628,45 @@ def positions(zones, ancrages, socles, places):
 
 
 def poses(zones, places):
-    """Les poses RouteShot (nom x y z yaw pitch [heure]) : vue d'ensemble, cloche, cloche vue de l'eau, Coeur, courant, palais."""
+    """Les poses RouteShot (nom x y z yaw pitch [heure]) : vue d'ensemble, cloches dedans, cloche vue de l'eau, Coeur,
+    palais, et les passes Courants et Maelstrom (controle-routeshot.sh)."""
     lignes = ["# [claude-build] poses RouteShot des Abysses (arene_pvp_abysses.py) : nom x y z yaw pitch [heure]",
-              "# dimension=interregne:arene_abysses, commands=arene importer abysses"]
+              "# dimension=interregne:arene_abysses, en premiere personne : .claude/oneshot/arenes-gameplay/controle-routeshot.sh",
+              "# Poses abysses-zone-*-dedans : dans la cloche, oeil a sol + 1,5 (pieds sous le sol de la zone, sinon la zone repousse",
+              "# le spectateur qui a rejoint l'arene), face au guichetier."]
     lignes.append("abysses-ensemble 0.5 140 -70 0 35 6000")
     lignes.append("abysses-ensemble-est 75 132 0.5 90 30")
+    for z in zones:
+        lignes.append(pose_dedans(z["_zone"], O, f"abysses-zone-{z['cote']}-dedans"))
     est = next(z for z in zones if z["cote"] == "est")
     a = est["apparition"]
-    lignes.append(f"abysses-cloche-interieur {a[0] + 0.8} {a[1] + 1.8} {a[2] + 0.5} 90 10")
+    lignes.append(f"abysses-cloche-interieur {a[0] + 0.8} {a[1] + 1.5} {a[2] + 0.5} 90 10")
     t = est["atterrissage"]
     # depuis l'eau du dome, en biais : la ligne de vue jusqu'a la sortie du puits est degagee (verifie sur le .nbt)
     lignes.append(f"abysses-cloche-depuis-eau {t[0] - 6.5} {t[1] - 2.5} {t[2] + 6.5} -131 -33")
-    lignes.append(f"abysses-trappe {est['tremplin'][0] + 2.5} {est['tremplin'][1] + 1.6} {est['tremplin'][2] + 0.5} 90 70")
+    lignes.append(f"abysses-trappe {est['tremplin'][0] + 2.5} {est['tremplin'][1] + 1.5} {est['tremplin'][2] + 0.5} 90 70")
     lignes.append(f"abysses-coeur {COEUR[0] + 8.5} {COEUR[1] + 5} {COEUR[2] + 8.5} 135 25")
     lignes.append("abysses-fosse 0.5 100 -22 0 40")
-    c = COURANTS[0]
-    lignes.append(f"abysses-courant-est {c['de'][0] + 4.5} {c['de'][1] + 1} {c['de'][2] + 0.5} -90 5")
-    c = COURANTS[1]
-    lignes.append(f"abysses-courant-nord {c['de'][0] + 0.5} {c['de'][1] + 1} {c['de'][2] - 3.5} 180 5")
     p = places[1]
     lignes.append(f"abysses-palais {p[0] + 0.5} {p[1] + 1.6} {p[2] + 3.5} 180 10")
     lignes.append("abysses-dome-dessous 0.5 112 20.5 180 -40")
+    # Passes de capture des gimmicks declenches : les poses qui commencent par le prefixe
+    lignes += ["# Dans les courants : sans rejoindre l'arene, sinon le courant emporte le spectateur pendant la pose",
+               "#! passe|courants|abysses-courant-|non||arene dev gimmick courants|arene dev gimmick courants|40"]
+    c = COURANTS[0]
+    lignes.append(f"abysses-courant-est {c['de'][0] + 4.5} {c['de'][1] + 1} {c['de'][2] + 0.5} -90 5 6000")
+    c = COURANTS[1]
+    lignes.append(f"abysses-courant-nord {c['de'][0] + 0.5} {c['de'][1] + 1} {c['de'][2] - 3.5} 180 5")
+    lignes += ["# Maelstrom tenu actif (10 min), pulsation du Coeur et courants relances toutes les 2 s, Coeur apparu. Sans rejoindre",
+               "# l'arene : le Maelstrom aspirerait le spectateur pendant la pose (l'evenement force reste actif, son effet est envoye a",
+               "# toute la dimension)",
+               "#! passe|maelstrom|maelstrom-|non|vortexDuration=600|arene dev evenement maelstrom actif;arene dev objectif coeur|"
+               "arene dev gimmick pulsation;arene dev gimmick courants|40",
+               "maelstrom-ensemble 0.5 140 -70 0 35 6000",
+               "maelstrom-vortex 22.5 102 -22.5 45 20.7",
+               "maelstrom-vortex-ouest -20.5 100 20.5 -135 27.4",
+               f"maelstrom-coeur {COEUR[0] + 8.5} {COEUR[1] + 5} {COEUR[2] + 8.5} 135 25",
+               "maelstrom-fosse 0.5 100 -22 0 40"]
     return lignes
 
 

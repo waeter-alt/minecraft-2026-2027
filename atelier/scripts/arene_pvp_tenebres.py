@@ -33,7 +33,8 @@ from collections import deque
 from pathlib import Path
 
 from arene_pvp_commun import (ANCRAGE, BLOCS_COMMANDE, CAPTURES, DEHORS, EXPORTS, GRIMPABLES, TREMPLIN, Origine, Structure, balcon,
-                              court, dans_boite, ecrire_json, ecrire_positions, est_support, palette_balcon, parcours, zone_json)
+                              court, dans_boite, ecrire_json, ecrire_positions, est_support, habiller_zone, palette_balcon, parcours,
+                              pose_dedans, theme_zone, zone_json)
 
 ARENE = "tenebres"
 BASE = EXPORTS / "tenebres.nbt"
@@ -57,6 +58,11 @@ TOURS_NOUVELLES = (30, 210)
 TOURS_TREMPLIN = (60, 120, 240, 300)
 PALETTE = palette_balcon(sol="polished_deepslate", mur="deepslate_bricks", toit="deepslate_tiles", vitre="orange_stained_glass",
                          comptoir="stripped_dark_oak_wood", lumiere="minecraft:lantern")
+# Habillage (arene_pvp_commun.habiller_zone) : tribunes eclairees, repere des 4 coins dans le noir. Le dome cache le ciel
+# (pas de faisceau de balise) : vitres de la couleur du cote, montants de champilumiere qui brillent de loin
+THEME = theme_zone(lumiere="minecraft:shroomlight", montant="minecraft:shroomlight", comptoir="minecraft:stripped_dark_oak_wood",
+                   comptoir_dalle="minecraft:dark_oak_slab", bois="dark_oak", vitre_cote=True,
+                   deco=("minecraft:lantern", {"hanging": "false", "waterlogged": "false"}))
 FLAMME = (C, SOL + 5, C)                   # pieds sur l'autel du sanctuaire (monde 0 91 0)
 
 S_CAPTEUR = "minecraft:sculk_sensor"
@@ -388,6 +394,7 @@ def tribunes(s):
         pts, err = arc(s, z["tremplin"], choix, TRIBUNE_APOGEE)
         assert pts is not None and err is None, f"tribune {cote} : arc {err}"
         z["angle_guichet"] = 180.0 if dx != 0 else 90.0
+        habiller_zone(s, z, THEME)
         z["vol"] = len(pts)
         zones.append(z)
         print(f"  tribune {cote} : seuil {w(seuil)}, apparition {w(z['apparition'])}, guichet {w(z['guichet'])},"
@@ -684,7 +691,15 @@ def lancer(*args):
 
 def verifier(nbt, positions, zones, pads, les_socles):
     codes = {}
-    codes["bruit"] = lancer(SCRIPTS / "verif_bruit.py", nbt, SOL)
+    # verif_bruit.py lit toute donnee de bloc comme celle d'un bloc de commande : les panneaux et bannieres des tribunes
+    # (habiller_zone) la font tomber. Elle relit donc une copie ou seules les donnees de blocs de commande restent.
+    with tempfile.TemporaryDirectory() as tmp:
+        copie = Structure.charger(nbt)
+        for b in copie.blocs.values():
+            if b.nbt is not None and b.nom not in BLOCS_COMMANDE:
+                b.nbt = None
+        copie.sauver(Path(tmp) / "bruit.nbt")
+        codes["bruit"] = lancer(SCRIPTS / "verif_bruit.py", Path(tmp) / "bruit.nbt", SOL)
     # verif_acces depuis chaque atterrissage : sanctuaire, Flamme, socles, autres atterrissages, sommets des tours a tremplin
     cibles = {"Flamme": list(FLAMME), "sanctuaire": [C + 3, SOL + 3, C + 3]}
     for i, z in enumerate(zones):
@@ -712,18 +727,31 @@ def verifier(nbt, positions, zones, pads, les_socles):
 # Sorties
 
 def ecrire_captures(zones):
-    """Les poses RouteShot (monde) : vue d'ensemble, tribune vue de dedans et de l'arene, sanctuaire, hauteur de joueur."""
+    """Les poses RouteShot (monde) : vue d'ensemble sous le dome, tribune vue de dedans et de l'arene, sanctuaire, hauteur
+    de joueur, et la passe Panne (controle-routeshot.sh)."""
     lignes = ["# [claude-build] poses RouteShot des Tenebres (arene_pvp_tenebres.py) : nom x y z yaw pitch [heure]",
-              "# a prendre avec dimension=interregne:arene_tenebres et commands=arene importer tenebres",
-              "ensemble -30 108 -30 -45 35 18000",
+              "# a prendre avec dimension=interregne:arene_tenebres, en premiere personne : .claude/oneshot/arenes-gameplay/controle-routeshot.sh",
+              "# Le dome est ferme : les vues d'ensemble sont prises dedans, sous la voute (plafond vers y 106-109).",
+              "# Poses zone-*-dedans : dans la zone, oeil a sol + 1,5 (pieds sous le sol de la zone, sinon la zone repousse le",
+              "# spectateur), face au guichetier.",
+              "ensemble-interieur -35.5 104.5 0.5 -90.8 24.9 18000",
+              "ensemble-interieur-sud-ouest -25.5 105.5 15.5 -121.3 30.4",
               "ensemble-sud 0 104 38 180 30"]
     for z in zones:
-        ap = w(z["apparition"])
-        lignes.append(f"zone-{z['cote']}-dedans {ap[0] + 0.5} {ap[1] + 1.6} {ap[2] + 0.5} {z['angle']} 15")
+        lignes.append(pose_dedans(z, ORIGINE, f"zone-{z['cote']}-dedans"))
         lnd = w(z["atterrissage"])
         lignes.append(f"zone-{z['cote']}-vue-arene {lnd[0] + 0.5} {lnd[1] + 1.6} {lnd[2] + 0.5} {(z['angle'] + 180 + 180) % 360 - 180} -25")
-    lignes += ["sanctuaire-flamme 0 93.6 -9 0 15", "joueur-cour 18 87.6 18 135 0", "joueur-ruines -20 87.6 10 -60 0",
-               "joueur-tour 23 87.6 -30 -150 -10"]
+    lignes += ["sanctuaire-flamme 0 93.6 -9 0 15", "joueur-cour 18 88.7 18 135 0", "joueur-ruines -20 88.6 10 -60 0",
+               "joueur-tour 23 88.6 -30 -150 -10"]
+    # Passe de capture du gimmick declenche : les poses qui commencent par le prefixe
+    lignes += ["# Panne tenue active (10 min) : lumieres coupees, Obscurite sur le spectateur qui a rejoint, flamme apparue au sanctuaire,",
+               "# ondes de bruit relancees toutes les 20 s devant le spectateur",
+               "#! passe|panne|panne-|oui|blackoutDuration=600|arene dev evenement panne actif;arene dev gimmick flamme;"
+               "arene dev gimmick onde|arene dev gimmick onde|400",
+               "panne-joueur-cour 18 88.7 18 135 0 18000",
+               "panne-joueur-ruines -20 88.6 10 -60 0",
+               "panne-sanctuaire-flamme 0 93.6 -9 0 15",
+               "panne-ensemble-interieur -35.5 104.5 0.5 -90.8 24.9"]
     CAPTURES.mkdir(parents=True, exist_ok=True)
     (CAPTURES / f"{ARENE}.txt").write_text("\n".join(lignes) + "\n", encoding="utf-8", newline="\n")
 

@@ -30,7 +30,8 @@ from collections import deque
 from pathlib import Path
 
 from arene_pvp_commun import (ANCRAGE, CAPTURES, EXPORTS, TREMPLIN, Origine, Structure, balcon, dans_boite, ecrire_positions, est_passable,
-                              est_support, palette_balcon, retirer_blocs_commande, zone_json)
+                              est_support, habiller_zone, palette_balcon, pose_dedans, pose_vue_arene, retirer_blocs_commande, theme_zone,
+                              zone_json)
 
 ICI = Path(__file__).resolve().parent
 BASE = EXPORTS / "feu2.nbt"
@@ -300,6 +301,11 @@ for cote in AXES:
 
 # ====================================================================== 6. zones sures : 4 loges d'obsidienne sur le rempart, Y100
 PAL = palette_balcon("minecraft:obsidian", "minecraft:obsidian", PBB, "minecraft:orange_stained_glass", PBB, "minecraft:soul_lantern")
+# Habillage (arene_pvp_commun.habiller_zone) : loge de forge, plafond de champilumiere, verre clair (le verre orange
+# assombrissait la loge et cachait l'arene), montants de blackstone doree, comptoir de blackstone, bougies, balise sur socle d'or
+THEME = theme_zone(lumiere="minecraft:shroomlight", montant="minecraft:gilded_blackstone", comptoir="minecraft:polished_blackstone",
+                   comptoir_dalle="minecraft:polished_blackstone_slab", bois="crimson", socle_balise="minecraft:gold_block",
+                   vitre="minecraft:glass", deco=("minecraft:orange_candle", {"candles": "3", "lit": "true", "waterlogged": "false"}))
 HB = SOL + 15                  # 45 : les pieds dans la loge, Y101 dans le monde (plancher Y100)
 SEUILS = {"est": (C + 41, HB, C), "ouest": (C - 1 - 41, HB, C - 1), "sud": (C, HB, C + 41), "nord": (C - 1, HB, C - 1 - 41)}
 zones = []
@@ -330,6 +336,7 @@ for cote, seuil in SEUILS.items():
         for avant in range(de, a + 1):
             for lat in range(-4, 5):
                 s.poser((seuil[0] + dx * avant + lx * lat, HB - 2 - marche, seuil[2] + dz * avant + lz * lat), PBB)
+    habiller_zone(s, z, THEME)
     zones.append(z)
 print(f"[6] {len(zones)} loges")
 
@@ -866,14 +873,17 @@ ecrire_positions("feu", positions)
 
 # Poses RouteShot (camera : nom x y z yaw pitch [heure])
 poses = ["# [claude-build] arene_pvp_feu.py : poses RouteShot de l'arene du Feu : nom x y z yaw pitch [heure]",
-         "# dimension=interregne:arene_feu",
+         "# dimension=interregne:arene_feu. Prises en premiere personne par .claude/oneshot/arenes-gameplay/controle-routeshot.sh",
+         "# Poses *_dedans : dans la loge, oeil a sol + 1,5 (pieds sous le sol de la zone, sinon la zone repousse le spectateur",
+         "# qui a rejoint l'arene), face au guichet et a son guichetier. *_vue_arene : depuis l'apparition, vers la sortie.",
          "vue_ensemble_sud 0 150 75 180 50 6000", "vue_ensemble_est 80 130 10 90 35", "vue_haut 0 175 1 180 89"]
 YAW = {"est": 90, "ouest": -90, "sud": 180, "nord": 0}
 for z in zones:
     a = w(z["apparition"])
     t = w(z["tremplin"])
     dx, dz = AXES[z["cote"]]
-    poses.append(f"loge_{z['cote']}_dedans {a[0] + .5} {a[1] + 1.6} {a[2] + .5} {YAW[z['cote']]} 12")
+    poses.append(pose_dedans(z, O, f"loge_{z['cote']}_dedans"))
+    poses.append(pose_vue_arene(z, O, f"loge_{z['cote']}_vue_arene"))
     poses.append(f"loge_{z['cote']}_depuis_arene {t[0] - dx * 18 + .5} {t[1] - 8} {t[2] - dz * 18 + .5} {YAW[z['cote']] + 180} -20")
 f = w(FORGE)
 poses.append(f"forge_enclume {f[0] + .5} {f[1] + 4} {f[2] + 14.5} 180 15")
@@ -890,11 +900,20 @@ poses.append(f"lac_ilot {i[0] + 12.5} {i[1] + 5} {i[2] + .5} 90 18")
 for cote in ("est", "sud"):
     a = w(next(z for z in zones if z["cote"] == cote)["atterrissage"])
     dx, dz = AXES[cote]
-    poses.append(f"pont_{cote}_hauteur_joueur {a[0] + .5 + dx * 6} {a[1] + 1.62} {a[2] + .5 + dz * 6} {YAW[cote] + 180} 5")
-poses.append("eruption_vue 30 125 45 145 35 6000")
+    # 3,6 blocs avant l'atterrissage, oeil a 1,77 : le pont entier dans le cadre, a hauteur de joueur
+    poses.append(f"pont_{cote}_hauteur_joueur {a[0] + .5 + dx * 3.6:g} {a[1] + 1.77:g} {a[2] + .5 + dz * 3.6:g} {YAW[cote] + 180} 5")
+# Passe de capture du gimmick declenche (controle-routeshot.sh) : les poses qui commencent par le prefixe
+poses += ["# Eruption tenue active (10 min), lave montee d'un coup, bombes relancees toutes les 3 s, Forge capturee par le spectateur",
+          "#! passe|eruption|eruption_|oui|eruptionDuration=600|arene dev evenement eruption actif;arene dev gimmick montee;"
+          "execute as @a run arene dev objectif forge capturer|arene dev gimmick bombe|60",
+          "eruption_ensemble_sud 0 150 75 180 50 6000",
+          "eruption_vue 30 125 45 145 35",
+          "eruption_forge 20.5 95 20.5 135 4",
+          "eruption_pont_est 22.1 90.5 0.5 270 10",
+          "eruption_lac 11.5 72 -0.5 90 18"]
 CAPTURES.mkdir(parents=True, exist_ok=True)
-(CAPTURES / "feu.txt").write_text("\n".join(poses) + "\n", encoding="utf-8")
-print(f"poses : {len(poses) - 2} dans {CAPTURES / 'feu.txt'}")
+(CAPTURES / "feu.txt").write_text("\n".join(poses) + "\n", encoding="utf-8", newline="\n")
+print(f"poses : {len([q for q in poses if not q.startswith('#')])} dans {CAPTURES / 'feu.txt'}")
 
 # ====================================================================== 13. verifications (--verifier)
 if "--verifier" in sys.argv:

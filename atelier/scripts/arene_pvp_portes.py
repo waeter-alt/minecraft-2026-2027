@@ -26,7 +26,8 @@ import tempfile
 from pathlib import Path
 
 from arene_pvp_commun import (ANCRAGE, CAPTURES, CONSOLE, EXPORTS, TREMPLIN, Origine, Structure, balcon, ecrire_json, ecrire_positions,
-                              est_passable, est_support, palette_balcon, retirer_blocs_commande, zone_json)
+                              est_passable, est_support, habiller_zone, palette_balcon, pose_dedans, retirer_blocs_commande, theme_zone,
+                              zone_json)
 
 ICI = Path(__file__).resolve().parent
 BASE = EXPORTS / "portes.nbt"
@@ -263,6 +264,11 @@ def arc_ok(nom, depart, arrivee, apex, verifier_arrivee=True, ignorer=()):
 # ====================================================================== 3. zones sures : 4 balcons dans le rempart, Y98
 PAL = palette_balcon("minecraft:purpur_block", "minecraft:end_stone_bricks", "minecraft:purpur_block", "minecraft:glass",
                      "minecraft:smooth_quartz", "minecraft:lantern")
+# Habillage (arene_pvp_commun.habiller_zone) : balcon de l'End, plafond de froglight nacree, montants de purpur, comptoir
+# de quartz, amethyste, balise sur socle d'emeraude
+THEME = theme_zone(lumiere=("minecraft:pearlescent_froglight", {"axis": "y"}), montant=("minecraft:purpur_pillar", {"axis": "y"}),
+                   comptoir="minecraft:smooth_quartz", comptoir_dalle="minecraft:smooth_quartz_slab", bois="warped",
+                   socle_balise="minecraft:emerald_block", deco=("minecraft:amethyst_cluster", {"facing": "up", "waterlogged": "false"}))
 HB = SOL + 12                  # 30 : les pieds dans le balcon, Y98 dans le monde
 # cote : (seuil, atterrissage visé dans le salon devant, apogee)
 BALCONS = {
@@ -279,6 +285,7 @@ for cote, (seuil, att, apex) in BALCONS.items():
     dx, dz = {"est": (1, 0), "ouest": (-1, 0), "sud": (0, 1), "nord": (0, -1)}[cote]
     for haut in range(4):
         s.poser((seuil[0] - dx, HB + haut, seuil[2] - dz), "air")
+    habiller_zone(s, z, THEME)
     zones.append(z)
 print(f"[3] {len(zones)} balcons")
 
@@ -705,16 +712,22 @@ ecrire_json(ACCES, acces)
 
 # Poses RouteShot (camera : nom x y z yaw pitch [heure])
 poses = ["# [claude-build] arene_pvp_portes.py : poses RouteShot de l'arene Les Portes (dimension interregne:arene_portes)",
+         "# Prises en premiere personne par .claude/oneshot/arenes-gameplay/controle-routeshot.sh. Poses zone_*_dedans : dans la",
+         "# zone, oeil a sol + 1,5 (pieds sous le sol de la zone, sinon la zone repousse le spectateur), face au guichetier.",
          "vue_ensemble 0 150 70 180 50 6000", "vue_ensemble_nord 0 140 -75 0 40"]
 for z in zones:
     t = w(z["tremplin"])
     dx, dz = {"est": (1, 0), "ouest": (-1, 0), "sud": (0, 1), "nord": (0, -1)}[z["cote"]]
     yaw = {"est": 90, "ouest": -90, "sud": 180, "nord": 0}[z["cote"]]
-    # Une camera dans le balcon en serait chassee (personne n'y entre sans y apparaitre) : on regarde dedans depuis
-    # quatre blocs devant le tremplin, puis l'arene depuis deux blocs devant, comme le joueur juste apres le saut
-    poses.append(f"zone_{z['cote']}_dedans {t[0] - dx * 4 + .5} {t[1] + 2.2} {t[2] - dz * 4 + .5} {yaw + 180} 12")
-    poses.append(f"zone_{z['cote']}_vue_arene {t[0] - dx * 2 + .5} {t[1] + 1.6} {t[2] - dz * 2 + .5} {yaw} 22")
-    poses.append(f"zone_{z['cote']}_depuis_arene {t[0] - dx * 16 + .5} {t[1] - 6} {t[2] - dz * 16 + .5} {yaw + 180} -15")
+    # Dedans : oeil bas (les pieds sous le sol de la zone, la zone ne chasse pas le spectateur) ; l'arene depuis deux
+    # blocs devant le tremplin, comme le joueur juste apres le saut
+    poses.append(pose_dedans(z, O, f"zone_{z['cote']}_dedans"))
+    poses.append(f"zone_{z['cote']}_vue_arene {t[0] - dx * 2 + .5} {t[1] + 1.5} {t[2] - dz * 2 + .5} {yaw} 22")
+    if z["cote"] == "est":
+        # pose retouchee au controle 2 (804fe1e5) et gardee telle quelle : 18,4 blocs devant, oeil 0,15 plus haut
+        poses.append(f"zone_est_depuis_arene {t[0] - 18.4 + .5:.1f} {t[1] - 5.85:.2f} {t[2] + .5} {yaw + 180} -15")
+    else:
+        poses.append(f"zone_{z['cote']}_depuis_arene {t[0] - dx * 16 + .5} {t[1] - 6} {t[2] - dz * 16 + .5} {yaw + 180} -15")
 for i, d in enumerate(portes[:3]):
     p = w(d["pos"])
     a = math.radians(d["angle"])
@@ -725,21 +738,35 @@ for t in tremplins[:2]:
     p = w(t["pos"])
     q = w(t["atterrissage"])
     yaw = math.degrees(math.atan2(-(q[0] - p[0]), q[2] - p[2]))
-    poses.append(f"tremplin_{t['nom'].replace(' ', '_')} {p[0] + .5 - 3 * math.sin(math.radians(-yaw)):.1f} {p[1] + 1.62:.1f} "
-                 f"{p[2] + .5 - 3 * math.cos(math.radians(-yaw)):.1f} {yaw:.0f} 5")
+    # 6,5 blocs derriere le tremplin, oeil a 1,75 : le tremplin et son arrivee dans le cadre (retouche du controle 2)
+    poses.append(f"tremplin_{t['nom'].replace(' ', '_')} {p[0] + .5 - 6.5 * math.sin(math.radians(-yaw)):.1f} {p[1] + 1.75:.2f} "
+                 f"{p[2] + .5 - 6.5 * math.cos(math.radians(-yaw)):.1f} {yaw:.0f} 5")
 for k, q in enumerate(portails[:2] + [next(q for q in portails if q["lieu"] == "carrefour")]):
     cx, cy, cz = centre_ouverture(q)
     fx, fz = face(q)
-    px, pz = cx + fx * 6, cz + fz * 6
+    recul, oeil = (8.4, 2.22) if k == 0 else (6, 1.62)     # le premier : retouche du controle 2, plus loin et plus haut
+    px, pz = cx + fx * recul, cz + fz * recul
     yaw = math.degrees(math.atan2(fx, -fz)) if fz else (90 if fx > 0 else -90)
     yaw = {(0, 1): 180, (0, -1): 0, (1, 0): 90, (-1, 0): -90}[(fx, fz)]
     m = w((0, 0, 0))
-    poses.append(f"portail_{k}_{q['couleur']}_{q['lieu']} {px + m[0]:.1f} {cy + m[1] + 1.62:.1f} {pz + m[2]:.1f} {yaw} 5")
+    poses.append(f"portail_{k}_{q['couleur']}_{q['lieu']} {px + m[0]:.1f} {cy + m[1] + oeil:.1f} {pz + m[2]:.1f} {yaw} 5")
 poses.append("carrefour_hauteur_joueur 0.5 88.6 14.5 180 5")
-poses.append("salon_forge_hauteur_joueur 32.5 88.6 -4.5 60 5")
+poses.append("salon_forge_hauteur_joueur 34.6 89.2 -5.7 60 5")
+# Passe de capture du gimmick declenche (controle-routeshot.sh) : les poses qui commencent par le prefixe
+poses += ["# Brouillage tenu actif (10 min), cadres qui clignotent toutes les 4 s, Porte doree ouverte (un des 6 emplacements)",
+          "#! passe|brouillage|brouillage_|oui|scrambleDuration=600|arene dev evenement brouillage actif;arene dev gimmick porte|"
+          "arene dev gimmick cadres|80",
+          "brouillage_vue_ensemble 0 150 70 180 50 6000",
+          "brouillage_porte_doree_0 24.4 89.6 24.4 135 10",
+          "brouillage_porte_doree_1 -24.4 89.6 24.4 -135 10",
+          "brouillage_porte_doree_2 -24.4 89.6 -24.4 -45 10",
+          "brouillage_porte_doree_3 24.4 89.6 -24.4 45 10",
+          "brouillage_portail_0_red_salon -20.1 89.2 -6.0 90 5",
+          "brouillage_portail_2_cyan_carrefour 8.0 88.6 1.5 0 5",
+          "brouillage_carrefour_hauteur_joueur 0.5 88.6 14.5 180 5"]
 CAPTURES.mkdir(parents=True, exist_ok=True)
-(CAPTURES / "portes.txt").write_text("\n".join(poses) + "\n", encoding="utf-8")
-print(f"poses : {len(poses) - 1} dans {CAPTURES / 'portes.txt'}")
+(CAPTURES / "portes.txt").write_text("\n".join(poses) + "\n", encoding="utf-8", newline="\n")
+print(f"poses : {len([q for q in poses if not q.startswith('#')])} dans {CAPTURES / 'portes.txt'}")
 
 if erreurs:
     print(f"RESULTAT : {len(erreurs)} ERREUR(S)")

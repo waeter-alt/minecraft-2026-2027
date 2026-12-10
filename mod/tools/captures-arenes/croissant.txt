@@ -7,8 +7,8 @@ croissant_ensemble_ouest -95.0 140.0 0.5 -90 40
 croissant_ensemble_haut 0.5 200.0 0.5 0 90
 croissant_zone_est_dedans 44.5 103.5 -1.5 -11.3 7.8
 croissant_zone_sud_dedans -1.5 103.5 46.5 -78.7 7.8
-croissant_zone_ouest_dedans -48.5 103.5 -1.5 -11.3 7.8
-croissant_zone_nord_dedans -1.5 103.5 -48.5 -78.7 7.8
+croissant_zone_ouest_dedans -46.5 103.5 -1.5 11.3 7.8
+croissant_zone_nord_dedans -1.5 103.5 -46.5 -101.3 7.8
 croissant_zone_ouest_vue_arene -10.2 96.15 7.3 110 -15
 croissant_glissiere_ouest -22.5 104.0 8.5 -150 30
 croissant_glissiere_nord_profil 8.5 96.0 -32.5 90 10

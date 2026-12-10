@@ -6,8 +6,8 @@ ensemble 0.5 132.0 60.5 180 35 6000
 ensemble-haut 0.5 158.0 0.5 0 90
 zone-est-dedans 37.5 100.5 -1.5 -11.3 7.8
 zone-sud-dedans -1.5 100.5 37.5 -78.7 7.8
-zone-ouest-dedans -39.5 100.5 -1.5 -11.3 7.8
-zone-nord-dedans -1.5 100.5 -39.5 -78.7 7.8
+zone-ouest-dedans -37.5 100.5 -1.5 11.3 7.8
+zone-nord-dedans -1.5 100.5 -37.5 -101.3 7.8
 cabine-interieur 32.5 101.5 -3.5 -51 16
 cabine-vue-cour 42.5 88.6 9.5 155 -48
 noyau 0.5 95.6 -6.5 0 55

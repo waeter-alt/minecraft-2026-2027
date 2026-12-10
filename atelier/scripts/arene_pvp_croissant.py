@@ -32,7 +32,7 @@ import sys
 from pathlib import Path
 
 from arene_pvp_commun import (ANCRAGE, ARENES_JSON, CAPTURES, EXPORTS, TREMPLIN, Origine, Structure, balcon, ecrire_json, est_passable,
-                              est_support, palette_balcon, zone_json)
+                              est_support, habiller_zone, palette_balcon, pose_dedans, theme_zone, zone_json)
 
 NOM = "croissant"
 SOL = 6                                  # dessus du sol (Y86 monde), les pieds a SOL + 1
@@ -508,6 +508,11 @@ def main():
 
     # 8. Bastions (zones sures) et glissieres
     pal = palette_balcon("polished_diorite", GLACE, NEIGE, "light_blue_stained_glass", "smooth_quartz", "soul_lantern")
+    # Habillage (arene_pvp_commun.habiller_zone) : bastion de glace, plafond de lanternes aquatiques, montants de glace bleue,
+    # comptoir de quartz, balise sur socle de diamant
+    THEME_BASTION = theme_zone(lumiere="minecraft:sea_lantern", montant="minecraft:blue_ice", comptoir="minecraft:smooth_quartz",
+                               comptoir_dalle="minecraft:smooth_quartz_slab", bois="spruce", socle_balise="minecraft:diamond_block",
+                               deco=("minecraft:soul_lantern", {"hanging": "false", "waterlogged": "false"}))
     bastions = {}
     glissieres = {}
     seuils = {"ouest": (6, Y_BASTION, 52), "nord": (52, Y_BASTION, 6), "sud": (52, Y_BASTION, 97), "est": (95, Y_BASTION, 52)}
@@ -555,6 +560,7 @@ def main():
         s.poser(z_["tremplin"], TREMPLIN, {"facing": facing_vers(z_["tremplin"], haut)})
         # Ouverture de 3 de haut : le saut vers la glissiere passe la tete
         s.poser((seuil[0] + vx, seuil[1] + 2, seuil[2] + vz), "air")
+        habiller_zone(s, z_, THEME_BASTION)
         bastions[cote] = z_
         bout_y = y_glissiere(BOUT) + 1
         if cote == "est":
@@ -848,11 +854,13 @@ def main():
 
 
 def ecrire_poses(bastions, braseros, feu, tremplins):
-    """Poses RouteShot « nom x y z yaw pitch [heure] », coordonnees monde de la camera."""
+    """Poses RouteShot « nom x y z yaw pitch [heure] », coordonnees monde de la camera, et passes des gimmicks."""
     o = ORIGINE
     w = lambda p: o.monde(p)   # noqa: E731
     lignes = ["# [claude-build] Croissant de glace (arene_pvp_croissant.py) : vue d'ensemble, zones sures, glissieres, pistes,",
-              "# tour, crevasses, braseros. RouteShot : dimension=interregne:arene_croissant, commands=arene importer croissant"]
+              "# tour, crevasses, braseros. RouteShot : dimension=interregne:arene_croissant, en premiere personne :",
+              "# .claude/oneshot/arenes-gameplay/controle-routeshot.sh. Poses croissant_zone_*_dedans : dans la zone, oeil a sol + 1,5",
+              "# (pieds sous le sol de la zone, sinon la zone repousse le spectateur qui a rejoint l'arene), face au guichetier."]
 
     def pose(nom, p, yaw, pitch, heure=None):
         lignes.append(f"{nom} {p[0]:.1f} {p[1]:.1f} {p[2]:.1f} {yaw:.0f} {pitch:.0f}" + (f" {heure}" if heure is not None else ""))
@@ -860,34 +868,32 @@ def ecrire_poses(bastions, braseros, feu, tremplins):
     pose("croissant_ensemble_sud", (0.5, 150, 95), 180, 50, 6000)
     pose("croissant_ensemble_ouest", (-95, 140, 0.5), -90, 40)
     pose("croissant_ensemble_haut", (0.5, 200, 0.5), 0, 90)
-    b = bastions["ouest"]
-    inside = w(b["apparition"])
-    pose("croissant_zone_ouest_dedans", (inside[0] + 0.5, inside[1] + 1.6, inside[2] + 0.5), -90, 15)
-    pose("croissant_zone_ouest_vue_arene", (-12.5, 96, 6.5), 110, -15)
+    for cote in ("est", "sud", "ouest", "nord"):
+        lignes.append(pose_dedans(bastions[cote], o, f"croissant_zone_{cote}_dedans"))
+    # Poses retouchees au controle 2 (804fe1e5) et gardees telles quelles
+    lignes.append("croissant_zone_ouest_vue_arene -10.2 96.15 7.3 110 -15")
     pose("croissant_glissiere_ouest", (-22.5, 104, 8.5), -150, 30)
     pose("croissant_glissiere_nord_profil", (8.5, 96, -32.5), 90, 10)
     pose("croissant_zone_est_porte", (16.5, 92, -12.5), -50, -10)
     pose("croissant_piste_haute", (-30.5, 96.6, 34.5), -140, 5)
-    pose("croissant_piste_moyenne", (-24.5, 92.6, -10.5), -10, 5)
-    pose("croissant_piste_basse", (-12.5, 88.6, 28.5), -160, 0)
+    pose("croissant_piste_moyenne", (-25.0, 93.2, -13.5), -10, 5)
+    pose("croissant_piste_basse", (-13.3, 89.2, 30.8), -160, 0)
     pose("croissant_tour_rampe", (40.5, 100, 16.5), 120, 15)
     t = w((feu[0] + 3, feu[1] + 1, feu[2] + 3))
     pose("croissant_tour_sommet", (t[0] + 0.5, t[1] + 0.6, t[2] + 0.5), 135, 25)
     pose("croissant_crevasse_tour", (2.5, 92, 14.5), -170, 45)
     p = w(braseros[0])
     pose("croissant_brasero", (p[0] + 3.5, p[1] + 1.6, p[2] + 3.5), 135, 20)
-    # Poses croissant_g_* : deux passes a part. blizzard_* : Blizzard tenu actif (blizzardDuration releve, il dure 20 s
-    # et chaque pose peut en attendre 35). feu_* : sans Blizzard, son brouillard a 14 blocs cache la tour. Le grand feu
-    # ("arene dev gimmick feu", 10 min), "arene dev evenement blizzard actif" et "arene rejoindre" passent par une
-    # fonction differee : l'arene n'ouvre qu'apres sa pose, et son ouverture eteint le feu. Le spectateur est ensuite
-    # sorti de sa zone sure (execute in ... run tp) : ejecte a travers les blocs, il mourait sous mortSous
-    lignes.append("# --- gimmick : blizzard_* Blizzard tenu actif ; feu_* sans Blizzard ; feu de dev allume APRES l'ouverture")
+    # Passes des gimmicks (controle-routeshot.sh) : poses qui commencent par le prefixe, commandes passees apres l'ouverture
+    lignes += ["# Blizzard tenu actif (10 min) et grand feu de la tour allume par la commande de dev",
+               "#! passe|blizzard|croissant_g_blizzard_|oui|blizzardDuration=600|arene dev evenement blizzard actif;arene dev gimmick feu||"]
     pose("croissant_g_blizzard_brasero", (p[0] + 3.5, p[1] + 1.6, p[2] + 3.5), 135, 20, 6000)
-    pose("croissant_g_blizzard_banquise", (-5.5, 88.6, 0.5), -90, 0)
+    lignes.append("croissant_g_blizzard_banquise -2.5 88.62 0.5 -90 0")
     q = w(braseros[5])
-    pose("croissant_g_blizzard_brasero_rampe", (q[0] + 3.5, q[1] + 1.6, q[2] + 3.5), 135, 25)
+    lignes.append(f"croissant_g_blizzard_brasero_rampe {q[0] + 5.6:.1f} {q[1] + 1.75:.2f} {q[2] + 5.6:.1f} 135 25")
+    lignes += ["# Grand feu de la tour sans Blizzard", "#! passe|feu|croissant_g_feu_|oui||arene dev gimmick feu||"]
     t = w(feu)
-    pose("croissant_g_feu_tour_proche", (t[0] + 6.5, t[1] + 3.0, t[2] + 6.5), 135, 20)
+    pose("croissant_g_feu_tour_proche", (t[0] + 6.5, t[1] + 3.0, t[2] + 6.5), 135, 20, 6000)
     pose("croissant_g_feu_tour_loin", (t[0] - 30.0, t[1] - 12.0, t[2] + 30.0), -135, -16)
     lignes.append("")
     CAPTURES.mkdir(parents=True, exist_ok=True)
