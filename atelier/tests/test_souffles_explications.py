@@ -101,6 +101,17 @@ class TestUneScenePourChaqueEtape(unittest.TestCase):
             self.assertTrue(any(re.fullmatch(rf"schedule function atelier:souffles_lance_{nom} \d+t", l) for l in lignes(fonction)), fonction)
             self.assertIn(f"execute if score #libre cine matches 0 run function atelier:souffles_cine_debut_{nom}", lignes(f"souffles_lance_{nom}"))
 
+    def test_la_consequence_part_apres_la_fin_de_la_scene_de_la_cause(self):
+        # sinon #libre n'est pas encore a 0 quand elle veut partir, et elle ne joue jamais, sans rien dire
+        fins = {int(i): int(t) for i, t in re.findall(r"#id cine matches (\d+) if score #t cine matches (\d+)\.\. run function atelier:souffles_cine_fin",
+                                                      F["souffles_cine_cadre"])}
+        for fonction, cause, nom in (("souffles_rotors_reussi", "rotors", "cle_etain"), ("souffles_carillon_reussi", "carillon", "porte_nid"),
+                                     ("souffles_envol_atteint", "envol", "ruban")):
+            ident = int(re.search(r"scoreboard players set #id cine (\d+)", F[f"souffles_cine_debut_{cause}"]).group(1))
+            delai = int(next(re.fullmatch(rf"schedule function atelier:souffles_lance_{nom} (\d+)t", l).group(1) for l in lignes(fonction)
+                             if l.startswith("schedule ")))
+            self.assertGreater(delai, fins[ident] + 1, (fonction, delai, fins[ident]))
+
     def test_les_scenes_nouvelles_ne_changent_rien_au_monde(self):
         anciennes = {"parvis", "puits", "soufflets", "escalier", "galerie", "rotors", "citerne", "carillon", "seraphin", "envol",
                      "penne_a", "penne_b", "penne_c", "pennes", "roc"}

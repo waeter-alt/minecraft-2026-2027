@@ -574,7 +574,8 @@ class TestLogiqueEtage3(unittest.TestCase):
         # un second joueur qui la prend plus tard ne ramene pas l'objectif de tous en arriere
         self.assertEqual([l for l in prise if "#etape" in l],
                          ["execute if score #etape souffles matches 0..14 run scoreboard players set #etape souffles 15"])
-        # la scene qui montre la plateforme de l'autre cote du vide, vue de la grande fenetre (une seule fois : #libre)
+        # la scene qui montre la plateforme de l'autre cote du vide, vue de la grande fenetre (#libre : jamais par-dessus une autre ;
+        # un second joueur qui la prend plus tard la revoit, avec qui est a moins de 25 blocs)
         self.assertEqual([l for l in prise if "cine" in l], [
             "execute if score #rejoue cine matches 1 run function atelier:souffles_cine_fin", "scoreboard players operation #libre cine = #t cine",
             "execute if score #libre cine matches 0 run function atelier:souffles_cine_debut_fenetre"])
