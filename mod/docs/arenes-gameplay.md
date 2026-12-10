@@ -12,7 +12,7 @@ Personne n'a joué à ce qui est décrit ici : tout reste à valider en jeu par 
 
 ## Livré (état au 2026-12-10, fin du chantier)
 
-Tout ce document est codé sur `feature/arenes-gameplay` (commits `18fc0c6d` à `b9261924`, plus la vérification finale). **Personne n'a joué** : les preuves sont des GameTests, des vérifications Python sur les `.nbt`, `/arene verifier` et des captures automatiques. Résultats chiffrés de la vérification finale et ce qui se teste en jeu : [`passation-arenes-pvp.md`](passation-arenes-pvp.md), sections 5 et 11.
+Tout ce document est codé sur `feature/arenes-gameplay` (commits `18fc0c6d` à `b9261924`, puis la vérification finale et ses corrections, `fe69f65b` à `d2802159`). **Personne n'a joué** : les preuves sont des GameTests, des vérifications Python sur les `.nbt`, `/arene verifier` et des captures automatiques. Résultats chiffrés de la vérification finale et ce qui se teste en jeu : [`passation-arenes-pvp.md`](passation-arenes-pvp.md), section 0 (0.3 pour les tests, 0.7 pour le jeu).
 
 | Brique | Livré | Écart avec le texte ci-dessous, ou non prouvé |
 |---|---|---|
@@ -29,9 +29,9 @@ Tout ce document est codé sur `feature/arenes-gameplay` (commits `18fc0c6d` à 
 | Abysses (§4.7) | cloches d'air au-dessus du dôme (sortie en chute), cape, trident d'Impulsion et grappin, courants, Maelström, Cœur qui pulse | à partir de 12 joueurs, le second emplacement actif du Cœur ne pulse pas (relecture) |
 | Builds (§7) | 7 générateurs `atelier/scripts/arene_pvp_<id>.py`, `.nbt` dans `structure/arene/`, 7 fichiers `arene/<id>.json` complets et `"active": true` ; **0 bloc de commande** dans les 7 `.nbt` | captures sans shader : Iris est actif mais aucun pack n'est posé dans le client du worktree (Solas et Complementary absents, §16 question 10) |
 | Modèles Blockbench (§11) | 15 `.bbmodel` dans `art/arene/`, exports dans `assets/interregne/` ; guichetier et coffre de largage en GeckoLib ; bannière branchée et voyants de console teintés (`b9261924`) | brasero éteint qui brille encore et levier hors de la zone de clic (relecture de T13, non repris) |
-| Défauts des lots 1 à 4 (§8) | les 6 corrigés (`8fb3af62`) | un kill de piège s'affiche et s'annonce deux fois : correctif écrit dans `Announcer`, `ArenaHudLayer` et `HudShots`, **non commité** |
-| Interfaces (§12) | cibles UiShot de chaque élément, aux 3 tailles (passées sans défaut dans les tâches) | la cible combinée `arene-hud-complet` (tout le HUD à la fois) **n'existe pas** ; la passe UiShot complète de la vérification finale n'est pas valable (passation 0.3) ; à `854x480@2`, les sous-titres recouvrent le bas du fil des kills |
-| Tests (critère 10) | compilation, `checkEnv` sans `PROBLÈME`, GameTests propres à chaque arène verts | **pas vert** : 2 JUnit et 23 GameTests en échec à chaque passage, surtout des tests des lots 1 à 4 dont les joueurs apparaissent désormais dans une zone sûre des Portes (passation 0.3 et 0.4) |
+| Défauts des lots 1 à 4 (§8) | les 6 corrigés (`8fb3af62`) ; le kill de piège affiché et annoncé deux fois, corrigé ensuite (`a912eed4` : le fil garde la ligne à l'engrenage, l'annonceuse ne parle qu'une fois) | la capture `arene-hud-fil-renforts` avec ce correctif n'est pas reprise (client interdit, ligne Interfaces) |
+| Interfaces (§12) | cibles UiShot de chaque élément, aux 3 tailles (passées sans défaut dans les tâches) ; cible combinée `arene-hud-complet` (tout le HUD à la fois) ; chaque cible d'arène repart d'un HUD au repos ; le fil des kills s'arrête au-dessus des sous-titres du jeu (`a912eed4`) | **aucune capture reprise depuis** : le 2026-12-10 à 01 h 10 (UTC), Duncan a interdit tout client de test pendant qu'il joue (garde `no-client`, levée au correctif « client en arrière-plan », pas encore sur cette branche). La passe complète est prête (`t15fix-verif.sh uishot`) mais la nouvelle cible, la correction des sous-titres et la remise au repos n'ont jamais été vues à l'écran |
+| Tests (critère 10) | build, 630 JUnit et 276 GameTests verts, 3 passages sur 3 au commit `d2802159` ; `checkEnv` sans `PROBLÈME` | aucun ; les anciens tests des lots 1 à 4 jouent dans des Portes sans zones sûres (`openPlain`, passation 0.2) |
 | Textes | les clés de secours (`translatableWithFallback`) sont rangées dans `fr_fr.json` et `en_us.json` | aucun |
 
 ---
