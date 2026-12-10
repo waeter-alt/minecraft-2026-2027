@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "interregne:block/devanture_hotel_des_ventes"
+    },
+    "facing=east": {
+      "model": "interregne:block/devanture_hotel_des_ventes",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "interregne:block/devanture_hotel_des_ventes",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "interregne:block/devanture_hotel_des_ventes",
+      "y": 270
+    }
+  }
+}

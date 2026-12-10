@@ -205,10 +205,12 @@
   "block.interregne.banner.tour.red": "Red Castle Tower",
   "block.interregne.banner.tour.black": "Black Castle Tower",
   "block.interregne.trone_imperial": "Imperial Throne",
+  "block.interregne.tableau_intendants": "Intendants' Dashboard",
   "key.categories.interregne": "Interregne",
   "key.interregne.carte": "Kingdom map",
   "key.interregne.diplomatie": "Colony diplomacy",
   "entity.interregne.conducteur": "Caravan driver",
+  "entity.interregne.vendeur": "City vendor",
   "entity.interregne.escorte": "Escort soldier",
   "item.interregne.legionnaire_spawn_egg": "Legionnaire Spawn Egg",
   "item.interregne.archer_spawn_egg": "Archer Spawn Egg",
@@ -220,5 +222,10 @@
   "subtitles.interregne.legionnaire.death": "Legionnaire dies",
   "subtitles.interregne.archer.hurt": "Archer hurt",
   "subtitles.interregne.archer.shoot": "Archer strains",
-  "subtitles.interregne.archer.death": "Archer dies"
+  "subtitles.interregne.archer.death": "Archer dies",
+  "interregne.shader.auto.title": "Graphics set for your card",
+  "interregne.shader.auto.haut": "Shader on High quality",
+  "interregne.shader.auto.moyen": "Shader on Medium quality (Options > Video > Shader Packs)",
+  "interregne.shader.auto.bas": "Shader on Low quality (Options > Video > Shader Packs)",
+  "interregne.shader.auto.aucun": "Shader turned off: your card could not run it"
 }

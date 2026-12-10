@@ -1,13 +1,22 @@
 // [claude-build] Le Seraphin : boss volant du donjon n°3. Un oeil entoure d'ailes qui flotte au-dessus de ses cibles (sans gravite), avec une barre de vie de boss.
 // Les attaques sont dans SeraphinAttaques, les chiffres de combat dans SeraphinLogique ; ici : attributs, etat de l'oeil, barre de vie, degats.
+// Invoque avec une « Perche » (Tour des Souffles, le Siege) : il y charge son rayon, et ne tombe au sol que si son plongeon manque ;
+// tout ce qui fait des degats le blesse, feu compris, en partie seulement ailes fermees.
 package fr.atelier.grappin;
 
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -17,13 +26,28 @@ import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageType;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 
 public class Seraphin extends Monster {
+    /** Ses coups : data/donjon/damage_type/seraphin.json. */
+    static final ResourceKey<DamageType> DEGATS = ResourceKey.create(Registries.DAMAGE_TYPE,
+            ResourceLocation.fromNamespaceAndPath(Grappin.MODID, "seraphin"));
     private static final EntityDataAccessor<Boolean> OEIL_OUVERT = SynchedEntityData.defineId(Seraphin.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> DEUXIEME_PHASE = SynchedEntityData.defineId(Seraphin.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> POSE = SynchedEntityData.defineId(Seraphin.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> AILES_LEVEES = SynchedEntityData.defineId(Seraphin.class, EntityDataSerializers.BOOLEAN);
 
+    private float repli, repliAvant, leve, leveAvant; // client : ou en sont les deux postures (SeraphinModele.poserLesAiles), de 0 a 1
+    private boolean enPlongeon;                       // il fond sur sa cible : pas de coup d'aile a preparer
+    private boolean plongeonDemande;                  // le Siege : Combat l'a decide, Orbite ne l'a pas encore commence
+    private Vec3 chute;                               // le Siege : ou son plongeon manque vient de l'ecraser, Combat ouvre son oeil
     private boolean aPortee = false;                  // vrai apres le tir : il descend a hauteur des joueurs pour qu'on le frappe a l'epee (pas sauvegarde)
+    private Vec3 perche;                              // le Siege : ou il monte quand son oeil s'ouvre ; null = il se bat comme d'origine
+    private double[] arene;                           // {x du centre, z du centre, rayon, plafond} : il n'en sort pas ; null = pas de limite
+    private Vec3 atterrissage;                        // le Siege : ou il reste ecrase, sans plus bouger ; null = en vol (pas sauvegarde)
 
     private final ServerBossEvent barre = new ServerBossEvent(Component.translatable("entity.donjon.seraphin"),
             BossEvent.BossBarColor.WHITE, BossEvent.BossBarOverlay.NOTCHED_10);
@@ -57,6 +81,89 @@ public class Seraphin extends Monster {
         super.defineSynchedData(builder);
         builder.define(OEIL_OUVERT, false);
         builder.define(DEUXIEME_PHASE, false);
+        builder.define(POSE, false);
+        builder.define(AILES_LEVEES, false);
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (this.level().isClientSide) {
+            repliAvant = repli;
+            leveAvant = leve;
+            if (this.entityData.get(POSE)) {
+                repli = Mth.approach(repli, 1, 0.1F);
+            } else if (!ailesLevees()) {              // pendant qu'il prepare son coup, encore pres du sol : elles restent relevees
+                repli = Mth.approach(repli, 0, 0.03F);
+            }
+            leve = Mth.approach(leve, ailesLevees() ? 1 : 0, 0.12F);
+        }
+    }
+
+    float repli(float partiel) {
+        return Mth.lerp(partiel, repliAvant, repli);
+    }
+
+    float leve(float partiel) {
+        return Mth.lerp(partiel, leveAvant, leve);
+    }
+
+    boolean ailesLevees() {
+        return this.entityData.get(AILES_LEVEES);
+    }
+
+    void setAilesLevees(boolean levees) {
+        this.entityData.set(AILES_LEVEES, levees);
+    }
+
+    boolean enPlongeon() {
+        return enPlongeon || plongeonDemande;
+    }
+
+    void setEnPlongeon(boolean plonge) {
+        this.enPlongeon = plonge;
+    }
+
+    void demanderPlongeon() {
+        this.plongeonDemande = true;
+    }
+
+    /** Vrai une fois par demande : le plongeon commence. */
+    boolean commencerPlongeonDemande() {
+        boolean demande = plongeonDemande;
+        plongeonDemande = false;
+        enPlongeon |= demande;
+        return demande;
+    }
+
+    void annulerPlongeon() {
+        this.plongeonDemande = false;
+        this.enPlongeon = false;
+    }
+
+    void finirLePlongeon(Vec3 point) {
+        this.chute = point;
+    }
+
+    /** Le point de chute, une seule fois par plongeon manque ; sinon null. */
+    Vec3 consommerChute() {
+        Vec3 c = chute;
+        chute = null;
+        return c;
+    }
+
+    /** Le point de son arene le plus proche de p. */
+    Vec3 dansLArene(Vec3 p) {
+        if (arene == null) {
+            return p;
+        }
+        double[] b = SeraphinLogique.dansLArene(p.x, p.y, p.z, arene[0], arene[1], arene[2], Double.MAX_VALUE);
+        return new Vec3(b[0], b[1], b[2]);
+    }
+
+    /** Vrai si un cercle de `rayon` pose dans son arene peut encore couvrir p. */
+    boolean peutCouvrir(Vec3 p, double rayon) {
+        return arene == null || Math.hypot(p.x - arene[0], p.z - arene[1]) <= arene[2] + rayon;
     }
 
     public boolean oeilOuvert() {
@@ -75,6 +182,51 @@ public class Seraphin extends Monster {
         this.aPortee = valeur;
     }
 
+    public Vec3 perche() {
+        return perche;
+    }
+
+    public Vec3 atterrissage() {
+        return atterrissage;
+    }
+
+    public void setAtterrissage(Vec3 point) {
+        this.atterrissage = point;
+        this.entityData.set(POSE, point != null);
+    }
+
+    @Override
+    public void addAdditionalSaveData(CompoundTag donnees) {
+        super.addAdditionalSaveData(donnees);
+        if (perche != null) {
+            donnees.put("Perche", this.newDoubleList(perche.x, perche.y, perche.z));
+        }
+        if (arene != null) {
+            donnees.put("Arene", this.newDoubleList(arene));
+        }
+    }
+
+    @Override
+    public void readAdditionalSaveData(CompoundTag donnees) {
+        super.readAdditionalSaveData(donnees);
+        this.setNoGravity(true);       // /summon relit NoGravity dans les donnees (faux s'il manque) : sans cela il tombe
+        ListTag liste = donnees.getList("Perche", Tag.TAG_DOUBLE);
+        this.perche = liste.size() == 3 ? new Vec3(liste.getDouble(0), liste.getDouble(1), liste.getDouble(2)) : null;
+        ListTag a = donnees.getList("Arene", Tag.TAG_DOUBLE);
+        this.arene = a.size() == 4 ? new double[] {a.getDouble(0), a.getDouble(1), a.getDouble(2), a.getDouble(3)} : null;
+    }
+
+    /** Ramene son prochain pas dans l'arene, quel que soit le deplacement choisi ; deja dehors, il revient a sa vitesse de vol. */
+    private void resterDansLArene() {
+        Vec3 ici = position(), suivant = ici.add(getDeltaMovement());
+        double[] b = SeraphinLogique.dansLArene(suivant.x, suivant.y, suivant.z, arene[0], arene[1], arene[2], arene[3]);
+        if (b[0] != suivant.x || b[1] != suivant.y || b[2] != suivant.z) {
+            Vec3 v = new Vec3(b[0] - ici.x, b[1] - ici.y, b[2] - ici.z);
+            double max = getAttributeValue(Attributes.FLYING_SPEED) * 1.3;
+            setDeltaMovement(v.length() > max ? v.normalize().scale(max) : v);
+        }
+    }
+
     /** Vrai des que la phase 2 a commence (donnee synchronisee : le rendu s'en sert pour changer d'aspect). */
     public boolean deuxiemePhase() {
         return this.entityData.get(DEUXIEME_PHASE);
@@ -91,9 +243,9 @@ public class Seraphin extends Monster {
         return cible.canBeSeenAsEnemy();
     }
 
-    /** Degats sans cause : Minecraft ne les reduit pas a zero en difficulte Paisible (ceux d'un monstre le sont). */
+    /** Un type a lui, sans cause : l'armure compte, et aucune difficulte ne les change (ceux d'un monstre tombent a zero en Paisible). */
     public DamageSource sourceDegats() {
-        return this.damageSources().magic();
+        return this.damageSources().source(DEGATS);
     }
 
     /** Un monstre invoque par /summon perd son drapeau « persistant » (Mob le relit depuis ses donnees) : sans cela il disparait tout seul, inactif ou loin des joueurs. */
@@ -114,7 +266,16 @@ public class Seraphin extends Monster {
 
     @Override
     public boolean hurt(DamageSource source, float amount) {
-        return super.hurt(source, (float) (amount * SeraphinLogique.facteurDegats(oeilOuvert(), Reglages.AILES_FERMEES.get())));
+        if (perche != null && (source.is(DamageTypes.IN_WALL) || source.is(DamageTypes.DROWN) || source.is(DamageTypes.CRAMMING))) {
+            return false;                           // le Siege : un mat ou le bassin de l'Aire ne l'usent pas tout seuls
+        }
+        return super.hurt(source, (float) (amount * SeraphinLogique.facteurDegats(oeilOuvert(), Reglages.AILES_FERMEES.get(), perche != null)));
+    }
+
+    /** Le Siege : le feu et la lave le blessent comme le reste ; ailleurs il y reste insensible, comme son type. */
+    @Override
+    public boolean fireImmune() {
+        return perche == null && super.fireImmune();
     }
 
     /** Fonctions executees a la mort du boss : un monde (datapack) les declare dans le tag donjon:seraphin_mort, comme le donjon n°3 pour ouvrir sa sortie. */
@@ -135,6 +296,9 @@ public class Seraphin extends Monster {
     @Override
     protected void customServerAiStep() {
         super.customServerAiStep();
+        if (arene != null) {                                 // apres les deplacements choisis par ses goals, avant qu'il bouge
+            resterDansLArene();
+        }
         if (this.tickCount % 40 == 0 && this.getTarget() != null) {           // avec plusieurs joueurs : il passe sur un joueur nettement plus proche que sa cible
             Player proche = this.level().getNearestPlayer(this.getX(), this.getY(), this.getZ(), 64.0, e -> e instanceof Player p && p.isAlive() && !p.isCreative() && !p.isSpectator());
             if (proche != null && proche != this.getTarget() && proche.distanceToSqr(this) < this.getTarget().distanceToSqr(this) * 0.64) {

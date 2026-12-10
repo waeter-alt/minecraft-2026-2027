@@ -1,5 +1,6 @@
 # Mods installés dans run/client/mods et/ou run/server/mods par ./gradlew syncEnv
-# Format : <cible> <source>   (cible = client | server | both)
+# Format : <cible> <source>   (cible = client | server | both | gametest)
+#   gametest = run/gametest/mods, pour les GameTests qui ont besoin du mod (à ajouter en plus de both/server)
 #   source = slug d'une entrée de launcher/pack/mods/<slug>.pw.toml (URL + hash vérifié)
 #          ou local:<chemin depuis la racine du repo> pour un jar versionné dans le repo
 # Un mod utilisé pour tester DOIT être déclaré ici (voir CLAUDE.md, « Environnement partagé »).
@@ -13,11 +14,14 @@ both better-combat
 both bundle-api
 both cloth-config
 both critical-strike
+both curios
 both elemental-wizards-rpg
 both forgified-fabric-api
 both gachaaddiction
-server gazebos
+both gazebos
 both jewelry
+both kirris-casino
+gametest kirris-casino
 both more-rpg-library
 both owo-lib
 both paladins-and-priests
@@ -34,8 +38,17 @@ both spell-engine
 both spell-power
 both structure-pool-api
 both wizards
-both local:atelier/exports/donjon-4.10.2.jar
+both local:atelier/exports/donjon-4.28.0.jar
 client fancymenu
 client konkrete
 client melody
 client particular-reforged
+both sophisticated-core
+both sophisticated-backpacks
+client sodium
+client iris
+both simple-planes
+both azurelib-armor
+both architectury-api
+both local:mod/libs/multipiston-1.2.58-1.21.1.jar
+both local:launcher/pack/files/kodistan-packs-1.0.0.jar

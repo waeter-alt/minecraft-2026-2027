@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "donjon:block/souffles/margelle_blanche"
+    },
+    "type=top": {
+      "model": "donjon:block/souffles/margelle_blanche_haut"
+    },
+    "type=double": {
+      "model": "donjon:block/souffles/margelle_blanche_double"
+    }
+  }
+}

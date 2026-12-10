@@ -1,0 +1,702 @@
+{
+  "credit": "Genere par atelier/scripts/bbmodel_vers_bloc.py depuis atelier/modeles/souffles/arc_blond_droite.bbmodel",
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "pierre_blonde": "donjon:block/souffles/pierre_blonde",
+    "colonne_cote": "donjon:block/souffles/colonne_cote",
+    "particle": "#pierre_blonde"
+  },
+  "elements": [
+    {
+      "name": "claveau0",
+      "from": [
+        13,
+        0,
+        4
+      ],
+      "to": [
+        16,
+        16,
+        12
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            3,
+            16
+          ],
+          "texture": "#pierre_blonde"
+        },
+        "south": {
+          "uv": [
+            13,
+            0,
+            16,
+            16
+          ],
+          "texture": "#pierre_blonde"
+        },
+        "east": {
+          "uv": [
+            4,
+            0,
+            12,
+            16
+          ],
+          "texture": "#pierre_blonde"
+        },
+        "west": {
+          "uv": [
+            4,
+            0,
+            12,
+            16
+          ],
+          "texture": "#pierre_blonde"
+        },
+        "up": {
+          "uv": [
+            13,
+            4,
+            16,
+            12
+          ],
+          "texture": "#pierre_blonde"
+        },
+        "down": {
+          "uv": [
+            13,
+            4,
+            16,
+            12
+          ],
+          "texture": "#pierre_blonde"
+        }
+      }
+    },
+    {
+      "name": "nervure0",
+      "from": [
+        13,
+        0,
+        3
+      ],
+      "to": [
+        16,
+        1.5,
+        13
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            14.5,
+            3,
+            16.0
+          ],
+          "texture": "#colonne_cote"
+        },
+        "south": {
+          "uv": [
+            13,
+            14.5,
+            16,
+            16.0
+          ],
+          "texture": "#colonne_cote"
+        },
+        "east": {
+          "uv": [
+            3,
+            14.5,
+            13,
+            16.0
+          ],
+          "texture": "#colonne_cote"
+        },
+        "west": {
+          "uv": [
+            3,
+            14.5,
+            13,
+            16.0
+          ],
+          "texture": "#colonne_cote"
+        },
+        "up": {
+          "uv": [
+            13,
+            3,
+            16,
+            13
+          ],
+          "texture": "#colonne_cote"
+        },
+        "down": {
+          "uv": [
+            13,
+            3,
+            16,
+            13
+          ],
+          "texture": "#colonne_cote"
+        }
+      }
+    },
+    {
+      "name": "claveau1",
+      "from": [
+        11,
+        5,
+        4
+      ],
+      "to": [
+        13,
+        16,
+        12
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            3,
+            0,
+            5,
+            11
+          ],
+          "texture": "#pierre_blonde"
+        },
+        "south": {
+          "uv": [
+            11,
+            0,
+            13,
+            11
+          ],
+          "texture": "#pierre_blonde"
+        },
+        "east": {
+          "uv": [
+            4,
+            0,
+            12,
+            11
+          ],
+          "texture": "#pierre_blonde"
+        },
+        "west": {
+          "uv": [
+            4,
+            0,
+            12,
+            11
+          ],
+          "texture": "#pierre_blonde"
+        },
+        "up": {
+          "uv": [
+            11,
+            4,
+            13,
+            12
+          ],
+          "texture": "#pierre_blonde"
+        },
+        "down": {
+          "uv": [
+            11,
+            4,
+            13,
+            12
+          ],
+          "texture": "#pierre_blonde"
+        }
+      }
+    },
+    {
+      "name": "nervure1",
+      "from": [
+        11,
+        5,
+        3
+      ],
+      "to": [
+        13,
+        6.5,
+        13
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            3,
+            9.5,
+            5,
+            11.0
+          ],
+          "texture": "#colonne_cote"
+        },
+        "south": {
+          "uv": [
+            11,
+            9.5,
+            13,
+            11.0
+          ],
+          "texture": "#colonne_cote"
+        },
+        "east": {
+          "uv": [
+            3,
+            9.5,
+            13,
+            11.0
+          ],
+          "texture": "#colonne_cote"
+        },
+        "west": {
+          "uv": [
+            3,
+            9.5,
+            13,
+            11.0
+          ],
+          "texture": "#colonne_cote"
+        },
+        "up": {
+          "uv": [
+            11,
+            3,
+            13,
+            13
+          ],
+          "texture": "#colonne_cote"
+        },
+        "down": {
+          "uv": [
+            11,
+            3,
+            13,
+            13
+          ],
+          "texture": "#colonne_cote"
+        }
+      }
+    },
+    {
+      "name": "claveau2",
+      "from": [
+        8,
+        8.5,
+        4
+      ],
+      "to": [
+        11,
+        16,
+        12
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5,
+            0,
+            8,
+            7.5
+          ],
+          "texture": "#pierre_blonde"
+        },
+        "south": {
+          "uv": [
+            8,
+            0,
+            11,
+            7.5
+          ],
+          "texture": "#pierre_blonde"
+        },
+        "east": {
+          "uv": [
+            4,
+            0,
+            12,
+            7.5
+          ],
+          "texture": "#pierre_blonde"
+        },
+        "west": {
+          "uv": [
+            4,
+            0,
+            12,
+            7.5
+          ],
+          "texture": "#pierre_blonde"
+        },
+        "up": {
+          "uv": [
+            8,
+            4,
+            11,
+            12
+          ],
+          "texture": "#pierre_blonde"
+        },
+        "down": {
+          "uv": [
+            8,
+            4,
+            11,
+            12
+          ],
+          "texture": "#pierre_blonde"
+        }
+      }
+    },
+    {
+      "name": "nervure2",
+      "from": [
+        8,
+        8.5,
+        3
+      ],
+      "to": [
+        11,
+        10.0,
+        13
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5,
+            6.0,
+            8,
+            7.5
+          ],
+          "texture": "#colonne_cote"
+        },
+        "south": {
+          "uv": [
+            8,
+            6.0,
+            11,
+            7.5
+          ],
+          "texture": "#colonne_cote"
+        },
+        "east": {
+          "uv": [
+            3,
+            6.0,
+            13,
+            7.5
+          ],
+          "texture": "#colonne_cote"
+        },
+        "west": {
+          "uv": [
+            3,
+            6.0,
+            13,
+            7.5
+          ],
+          "texture": "#colonne_cote"
+        },
+        "up": {
+          "uv": [
+            8,
+            3,
+            11,
+            13
+          ],
+          "texture": "#colonne_cote"
+        },
+        "down": {
+          "uv": [
+            8,
+            3,
+            11,
+            13
+          ],
+          "texture": "#colonne_cote"
+        }
+      }
+    },
+    {
+      "name": "claveau3",
+      "from": [
+        5,
+        11,
+        4
+      ],
+      "to": [
+        8,
+        16,
+        12
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            8,
+            0,
+            11,
+            5
+          ],
+          "texture": "#pierre_blonde"
+        },
+        "south": {
+          "uv": [
+            5,
+            0,
+            8,
+            5
+          ],
+          "texture": "#pierre_blonde"
+        },
+        "east": {
+          "uv": [
+            4,
+            0,
+            12,
+            5
+          ],
+          "texture": "#pierre_blonde"
+        },
+        "west": {
+          "uv": [
+            4,
+            0,
+            12,
+            5
+          ],
+          "texture": "#pierre_blonde"
+        },
+        "up": {
+          "uv": [
+            5,
+            4,
+            8,
+            12
+          ],
+          "texture": "#pierre_blonde"
+        },
+        "down": {
+          "uv": [
+            5,
+            4,
+            8,
+            12
+          ],
+          "texture": "#pierre_blonde"
+        }
+      }
+    },
+    {
+      "name": "nervure3",
+      "from": [
+        5,
+        11,
+        3
+      ],
+      "to": [
+        8,
+        12.5,
+        13
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            8,
+            3.5,
+            11,
+            5.0
+          ],
+          "texture": "#colonne_cote"
+        },
+        "south": {
+          "uv": [
+            5,
+            3.5,
+            8,
+            5.0
+          ],
+          "texture": "#colonne_cote"
+        },
+        "east": {
+          "uv": [
+            3,
+            3.5,
+            13,
+            5.0
+          ],
+          "texture": "#colonne_cote"
+        },
+        "west": {
+          "uv": [
+            3,
+            3.5,
+            13,
+            5.0
+          ],
+          "texture": "#colonne_cote"
+        },
+        "up": {
+          "uv": [
+            5,
+            3,
+            8,
+            13
+          ],
+          "texture": "#colonne_cote"
+        },
+        "down": {
+          "uv": [
+            5,
+            3,
+            8,
+            13
+          ],
+          "texture": "#colonne_cote"
+        }
+      }
+    },
+    {
+      "name": "claveau4",
+      "from": [
+        0,
+        13,
+        4
+      ],
+      "to": [
+        5,
+        16,
+        12
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            11,
+            0,
+            16,
+            3
+          ],
+          "texture": "#pierre_blonde"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            5,
+            3
+          ],
+          "texture": "#pierre_blonde"
+        },
+        "east": {
+          "uv": [
+            4,
+            0,
+            12,
+            3
+          ],
+          "texture": "#pierre_blonde"
+        },
+        "west": {
+          "uv": [
+            4,
+            0,
+            12,
+            3
+          ],
+          "texture": "#pierre_blonde"
+        },
+        "up": {
+          "uv": [
+            0,
+            4,
+            5,
+            12
+          ],
+          "texture": "#pierre_blonde"
+        },
+        "down": {
+          "uv": [
+            0,
+            4,
+            5,
+            12
+          ],
+          "texture": "#pierre_blonde"
+        }
+      }
+    },
+    {
+      "name": "nervure4",
+      "from": [
+        0,
+        13,
+        3
+      ],
+      "to": [
+        5,
+        14.5,
+        13
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            11,
+            1.5,
+            16,
+            3.0
+          ],
+          "texture": "#colonne_cote"
+        },
+        "south": {
+          "uv": [
+            0,
+            1.5,
+            5,
+            3.0
+          ],
+          "texture": "#colonne_cote"
+        },
+        "east": {
+          "uv": [
+            3,
+            1.5,
+            13,
+            3.0
+          ],
+          "texture": "#colonne_cote"
+        },
+        "west": {
+          "uv": [
+            3,
+            1.5,
+            13,
+            3.0
+          ],
+          "texture": "#colonne_cote"
+        },
+        "up": {
+          "uv": [
+            0,
+            3,
+            5,
+            13
+          ],
+          "texture": "#colonne_cote"
+        },
+        "down": {
+          "uv": [
+            0,
+            3,
+            5,
+            13
+          ],
+          "texture": "#colonne_cote"
+        }
+      }
+    }
+  ]
+}

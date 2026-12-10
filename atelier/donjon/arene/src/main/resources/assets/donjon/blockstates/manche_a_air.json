@@ -1,0 +1,49 @@
+{
+  "variants": {
+    "facing=north,force=0": {
+      "model": "donjon:block/souffles/manche_a_air_molle",
+      "y": 270
+    },
+    "facing=north,force=1": {
+      "model": "donjon:block/souffles/manche_a_air_demi",
+      "y": 270
+    },
+    "facing=north,force=2": {
+      "model": "donjon:block/souffles/manche_a_air_tendue",
+      "y": 270
+    },
+    "facing=east,force=0": {
+      "model": "donjon:block/souffles/manche_a_air_molle"
+    },
+    "facing=east,force=1": {
+      "model": "donjon:block/souffles/manche_a_air_demi"
+    },
+    "facing=east,force=2": {
+      "model": "donjon:block/souffles/manche_a_air_tendue"
+    },
+    "facing=south,force=0": {
+      "model": "donjon:block/souffles/manche_a_air_molle",
+      "y": 90
+    },
+    "facing=south,force=1": {
+      "model": "donjon:block/souffles/manche_a_air_demi",
+      "y": 90
+    },
+    "facing=south,force=2": {
+      "model": "donjon:block/souffles/manche_a_air_tendue",
+      "y": 90
+    },
+    "facing=west,force=0": {
+      "model": "donjon:block/souffles/manche_a_air_molle",
+      "y": 180
+    },
+    "facing=west,force=1": {
+      "model": "donjon:block/souffles/manche_a_air_demi",
+      "y": 180
+    },
+    "facing=west,force=2": {
+      "model": "donjon:block/souffles/manche_a_air_tendue",
+      "y": 180
+    }
+  }
+}

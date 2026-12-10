@@ -1,0 +1,49 @@
+{
+  "variants": {
+    "facing=north,tourne=false": {
+      "model": "donjon:block/souffles/rotor_vent_arret"
+    },
+    "facing=north,tourne=true,phase=0": {
+      "model": "donjon:block/souffles/rotor_vent_a"
+    },
+    "facing=north,tourne=true,phase=1": {
+      "model": "donjon:block/souffles/rotor_vent_b"
+    },
+    "facing=east,tourne=false": {
+      "model": "donjon:block/souffles/rotor_vent_arret",
+      "y": 90
+    },
+    "facing=east,tourne=true,phase=0": {
+      "model": "donjon:block/souffles/rotor_vent_a",
+      "y": 90
+    },
+    "facing=east,tourne=true,phase=1": {
+      "model": "donjon:block/souffles/rotor_vent_b",
+      "y": 90
+    },
+    "facing=south,tourne=false": {
+      "model": "donjon:block/souffles/rotor_vent_arret",
+      "y": 180
+    },
+    "facing=south,tourne=true,phase=0": {
+      "model": "donjon:block/souffles/rotor_vent_a",
+      "y": 180
+    },
+    "facing=south,tourne=true,phase=1": {
+      "model": "donjon:block/souffles/rotor_vent_b",
+      "y": 180
+    },
+    "facing=west,tourne=false": {
+      "model": "donjon:block/souffles/rotor_vent_arret",
+      "y": 270
+    },
+    "facing=west,tourne=true,phase=0": {
+      "model": "donjon:block/souffles/rotor_vent_a",
+      "y": 270
+    },
+    "facing=west,tourne=true,phase=1": {
+      "model": "donjon:block/souffles/rotor_vent_b",
+      "y": 270
+    }
+  }
+}

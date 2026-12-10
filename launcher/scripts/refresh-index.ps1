@@ -37,6 +37,8 @@ function Test-Ignored([string]$rel) {
     return $false
 }
 
+$preserve = @('config/iris.properties')
+
 $entries = @()
 Get-ChildItem -Path $PackDir -Recurse -File -Force | ForEach-Object {
     $rel = $_.FullName.Substring($PackDir.Length + 1).Replace('\', '/')
@@ -51,6 +53,8 @@ foreach ($rel in $entries) {
     $h = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $PackDir $rel)).Hash.ToLowerInvariant()
     [void]$sb.Append("`n[[files]]`nfile = `"$rel`"`nhash = `"$h`"`n")
     if ($rel.EndsWith('.pw.toml')) { [void]$sb.Append("metafile = true`n") }
+    # Installe une fois, puis laisse au joueur : couper ou changer le shader dans le menu d'Iris survit aux mises a jour
+    if ($preserve -contains $rel) { [void]$sb.Append("preserve = true`n") }
 }
 $indexPath = Join-Path $PackDir 'index.toml'
 [IO.File]::WriteAllText($indexPath, $sb.ToString(), $utf8)

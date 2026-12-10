@@ -1,0 +1,7 @@
+{
+  "credit": "Genere par atelier/scripts/bbmodel_vers_bloc.py depuis atelier/modeles/souffles/carreaux_bassin.bbmodel",
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "donjon:block/souffles/carreaux_bassin"
+  }
+}

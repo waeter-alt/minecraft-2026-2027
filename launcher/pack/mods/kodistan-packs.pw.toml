@@ -1,0 +1,9 @@
+name = "Kodistan — Partage des packs"
+filename = "kodistan-packs-1.0.0.jar"
+side = "both"
+pin = true
+
+[download]
+url = "https://raw.githubusercontent.com/waeter-alt/minecraft-2026-2027/main/launcher/pack/files/kodistan-packs-1.0.0.jar"
+hash-format = "sha512"
+hash = "4603dea71c88ca75df382d1aff3e3f2af503da1a93bbba635be92f68ffc4f717681199db70a4d346427749fcb9257f9ee8c3c6059a4c95cd26edba404e789b0e"

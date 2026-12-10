@@ -1,0 +1,131 @@
+{
+ "meta": {
+  "format_version": "4.10",
+  "model_format": "java_block",
+  "box_uv": false
+ },
+ "name": "pierre_blonde",
+ "parent": "",
+ "ambientocclusion": true,
+ "front_gui_light": false,
+ "visible_box": [
+  1,
+  1,
+  0
+ ],
+ "resolution": {
+  "width": 16,
+  "height": 16
+ },
+ "elements": [
+  {
+   "name": "bloc",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "from": [
+    0,
+    0,
+    0
+   ],
+   "to": [
+    16,
+    16,
+    16
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    8.0,
+    8.0,
+    8.0
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": 0
+    },
+    "south": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": 0
+    },
+    "east": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": 0
+    },
+    "west": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": 0
+    },
+    "up": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": 0
+    },
+    "down": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": 0
+    }
+   },
+   "type": "cube",
+   "uuid": "7e45ab4e-250e-5c0e-83d2-26d876d091db"
+  }
+ ],
+ "outliner": [
+  "7e45ab4e-250e-5c0e-83d2-26d876d091db"
+ ],
+ "textures": [
+  {
+   "path": "",
+   "name": "pierre_blonde.png",
+   "folder": "block/souffles",
+   "namespace": "donjon",
+   "id": "0",
+   "width": 16,
+   "height": 16,
+   "uv_width": 16,
+   "uv_height": 16,
+   "particle": true,
+   "render_mode": "default",
+   "visible": true,
+   "internal": true,
+   "saved": true,
+   "uuid": "07ae107c-87d2-5fdd-9703-ff6991258984",
+   "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAABPklEQVR4nI2SzUrDUBCFby8piaAQqN1YVz6IT+DWN/QBFFwWceHPRtfu1IWKmBaKBprQhfKNnjK9seiBZCYn8z/Ta96uPoPD+fFR2D84DDHLw3+Q1dVj6OdFWLSNSaF9fzUONPU0bA1Gpn9Mn0OxOTAd++idPHxAnPnmkbMQU2MPsq1LMKte7H/k5R08yAbHQxsEQ65UULiS1KeAMf+beWtSLZC92MhNzzQMPxxx/XxkfDncWXJguLtnwQiUjU9OQ7lddnq8Phuv9jyZdezgeukd/IX0TjLtm/Kqp3vrjVlIpy2VrrsAk4fb7yEufpyR9Pabsxz9SjWv6CNLKpBfmc+uYASJKEwT4OBvQatLswOqtFPGQGuyrPN2ebZyUhvpocHZHSg7e1cwzzd1dxvYETi5gzt7r9u5524uL4z7Au7jzE6+GJPDAAAAAElFTkSuQmCC"
+  }
+ ]
+}

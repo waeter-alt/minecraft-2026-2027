@@ -1,0 +1,21 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "donjon:block/souffles/nid_brindilles_a"
+      },
+      {
+        "model": "donjon:block/souffles/nid_brindilles_b",
+        "y": 90
+      },
+      {
+        "model": "donjon:block/souffles/nid_brindilles_a",
+        "y": 180
+      },
+      {
+        "model": "donjon:block/souffles/nid_brindilles_b",
+        "y": 270
+      }
+    ]
+  }
+}

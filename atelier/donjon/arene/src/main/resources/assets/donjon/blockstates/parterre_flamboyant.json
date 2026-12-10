@@ -1,0 +1,21 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "donjon:block/souffles/parterre_flamboyant_a"
+      },
+      {
+        "model": "donjon:block/souffles/parterre_flamboyant_b",
+        "y": 90
+      },
+      {
+        "model": "donjon:block/souffles/parterre_flamboyant_a",
+        "y": 180
+      },
+      {
+        "model": "donjon:block/souffles/parterre_flamboyant_b",
+        "y": 270
+      }
+    ]
+  }
+}

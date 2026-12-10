@@ -20,11 +20,17 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -36,12 +42,14 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Stream;
 
 /**
  * Every blueprint of a style, sorted by what the player needs instead of by the pack's folders:
  * huts by the building they hold (the same in every style), the rest by what they are.
  * Entries only keep where each blueprint lives; the blueprint itself is read again when placed.
  */
+@EventBusSubscriber(modid = InterregneMod.MODID, value = Dist.CLIENT)
 public final class CatalogueIndex
 {
     /**
@@ -203,8 +211,9 @@ public final class CatalogueIndex
         return CACHE.computeIfAbsent(pack, name -> CompletableFuture.supplyAsync(() -> {
             // Structurize may still be reading the packs when the catalogue first opens: a style read then would miss blueprints
             StructurePacks.waitUntilFinishedLoading();
+            final long start = System.nanoTime();
             final List<Entry> entries = build(name, provider);
-            InterregneMod.LOGGER.info("L'Interregne: catalogue of {} read, {} entries", name, entries.size());
+            InterregneMod.LOGGER.info("L'Interregne: catalogue of {} read, {} entries in {} ms", name, entries.size(), (System.nanoTime() - start) / 1_000_000);
             return entries;
         }, READER));
     }
@@ -234,7 +243,10 @@ public final class CatalogueIndex
             StructurePacks.waitUntilFinishedLoading();
             // Queued behind the selected style on the single reader, never alongside it
             final List<StructurePackMeta> packs = new ArrayList<>(StructurePacks.getPackMetas());
-            final StructurePackMeta selected = StructurePacks.getSelectedPack();
+            // The style the catalogue will open on first: the selected one, or the one StylePacks.ensureOfferedSelection picks
+            final StructurePackMeta current = StructurePacks.getSelectedPack();
+            final StructurePackMeta selected = current != null && isStyle(current) ? current
+              : packs.stream().filter(CatalogueIndex::isStyle).min(Comparator.comparing(StructurePackMeta::getName)).orElse(null);
             packs.sort(Comparator.comparing((StructurePackMeta p) -> p != selected).thenComparing(StructurePackMeta::getName));
             for (final StructurePackMeta pack : packs)
             {
@@ -247,6 +259,16 @@ public final class CatalogueIndex
         thread.setDaemon(true);
         thread.setPriority(Thread.MIN_PRIORITY);
         thread.start();
+    }
+
+    /**
+     * Start reading as soon as the player is in the world: the catalogue is never opened in the first seconds, so its
+     * first opening finds the style already read instead of showing "Chargement des plans…".
+     */
+    @SubscribeEvent
+    public static void onLogin(final ClientPlayerNetworkEvent.LoggingIn event)
+    {
+        preloadAll();
     }
 
     public static void clear()
@@ -381,9 +403,9 @@ public final class CatalogueIndex
         }
         try
         {
-            out.addAll(StructurePacks.getBlueprints(pack, path, provider));
+            out.addAll(lowestLevels(pack, path, provider));
         }
-        catch (final RuntimeException e)
+        catch (final IOException | RuntimeException e)
         {
             // An unreadable folder only hides its own blueprints
             InterregneMod.LOGGER.warn("L'Interregne: catalogue could not read {}/{}", pack, path, e);
@@ -392,6 +414,44 @@ public final class CatalogueIndex
         {
             walk(pack, category.subPath, provider, out, depth + 1);
         }
+    }
+
+    /**
+     * The folder's blueprints, only the lowest level of each variant: a card shows nothing else. Decoding a blueprint is
+     * what costs (gzip, palette, data fixer for old ones), and StructurePacks.getBlueprints decodes all five levels.
+     */
+    private static List<Blueprint> lowestLevels(final String pack, final String path, final HolderLookup.Provider provider) throws IOException
+    {
+        final StructurePackMeta meta = StructurePacks.getStructurePack(pack);
+        if (meta == null)
+        {
+            return List.of();
+        }
+        final Map<String, Path> lowest = new LinkedHashMap<>();
+        final Map<String, Integer> lowestLevel = new HashMap<>();
+        try (Stream<Path> files = Files.list(meta.getPath().resolve(meta.getNormalizedSubPath(path))))
+        {
+            files.filter(file -> !Files.isDirectory(file) && file.toString().endsWith(".blueprint")).sorted().forEach(file -> {
+                final String name = file.getFileName().toString().replace(".blueprint", "");
+                final String base = name.replaceAll("\\d+$", "");
+                final int level = base.length() == name.length() ? 1 : parse(name.substring(base.length()));
+                if (!lowest.containsKey(base) || level < lowestLevel.get(base))
+                {
+                    lowest.put(base, file);
+                    lowestLevel.put(base, level);
+                }
+            });
+        }
+        final List<Blueprint> out = new ArrayList<>();
+        for (final Path file : lowest.values())
+        {
+            final Blueprint blueprint = StructurePacks.getBlueprint(pack, file, provider);
+            if (blueprint != null)
+            {
+                out.add(blueprint);
+            }
+        }
+        return out;
     }
 
     @Nullable

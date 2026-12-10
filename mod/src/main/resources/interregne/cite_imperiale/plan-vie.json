@@ -1,0 +1,35 @@
+{
+  "_doc": "Coins sans fonction (kind parcelle : le terrain les met à niveau). Chaque rect est de côté impair, centré sur un bloc.",
+  "elements": [
+    {
+      "id": "cour_au_linge",
+      "name": "Cour au linge et aux poules",
+      "kind": "parcelle",
+      "y": 71,
+      "rect": [
+        7,
+        119,
+        20,
+        132
+      ],
+      "structure": "cour_linge",
+      "entree": "sud",
+      "coin": true
+    },
+    {
+      "id": "pigeonnier_de_l_est",
+      "name": "Pigeonnier",
+      "kind": "parcelle",
+      "y": 74,
+      "rect": [
+        73,
+        75,
+        88,
+        90
+      ],
+      "structure": "pigeonnier",
+      "entree": "sud",
+      "coin": true
+    }
+  ]
+}
