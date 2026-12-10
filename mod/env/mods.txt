@@ -37,7 +37,7 @@ both spell-engine
 both spell-power
 both structure-pool-api
 both wizards
-both local:atelier/exports/donjon-4.26.0.jar
+both local:atelier/exports/donjon-4.28.0.jar
 client fancymenu
 client konkrete
 client melody

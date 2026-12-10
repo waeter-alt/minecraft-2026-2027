@@ -57,6 +57,7 @@
   "entity.donjon.rodeur": "Root Prowler",
   "item.donjon.rodeur_spawn_egg": "Root Prowler Spawn Egg",
   "block.donjon.levier_racine": "Root Lever",
+  "block.donjon.cloche_racine": "Root Bell",
   "block.donjon.pompe_station": "Station Pump",
   "block.donjon.chaudiere": "Boiler",
   "block.donjon.cadran": "Pressure Gauge",
@@ -119,5 +120,9 @@
   "block.donjon.rotor_vent": "Wind Rotor",
   "item.donjon.cle_etain": "Tin Key",
   "item.donjon.cle_nid": "Nest Key",
-  "block.donjon.nid_brindilles": "Twig Nest"
+  "block.donjon.nid_brindilles": "Twig Nest",
+  "entity.donjon.sentinelle_racines": "Root Sentinel",
+  "item.donjon.sentinelle_racines_spawn_egg": "Root Sentinel Spawn Egg",
+  "entity.donjon.archer_ecorce": "Bark Archer",
+  "item.donjon.archer_ecorce_spawn_egg": "Bark Archer Spawn Egg"
 }
