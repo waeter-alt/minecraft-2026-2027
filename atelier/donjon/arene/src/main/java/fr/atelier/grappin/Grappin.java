@@ -1,6 +1,8 @@
 // [claude-build] Mod Grappin 2.0 : grappin a balancier qui ne s'accroche qu'aux points d'ancrage (bloc donjon:ancrage, tag donjon:ancrages).
 package fr.atelier.grappin;
 
+import net.minecraft.core.particles.ParticleType;
+import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
@@ -34,6 +36,12 @@ public class Grappin {
     public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(MODID);
     public static final DeferredRegister<EntityType<?>> ENTITES = DeferredRegister.create(Registries.ENTITY_TYPE, MODID);
     public static final DeferredRegister<CreativeModeTab> ONGLETS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, MODID);
+    public static final DeferredRegister<ParticleType<?>> PARTICULES = DeferredRegister.create(Registries.PARTICLE_TYPE, MODID);
+
+    /** Les filets de vent et la poussiere qu'aspirent les courants d'air (dessines par FiletVent et PoussiereVent, cote client). Toujours
+     *  montres, meme loin ou nombreux : c'est le seul repere d'un courant. */
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> FILET_VENT = PARTICULES.register("filet_vent", () -> new SimpleParticleType(true));
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> POUSSIERE_VENT = PARTICULES.register("poussiere_vent", () -> new SimpleParticleType(true));
 
     /** Les blocs ou le crochet tient : le point d'ancrage, et tout ce qu'on ajoute au tag donjon:ancrages. */
     public static final TagKey<Block> ANCRAGES = TagKey.create(Registries.BLOCK, ResourceLocation.fromNamespaceAndPath(MODID, "ancrages"));
@@ -64,6 +72,7 @@ public class Grappin {
     public static final DeferredHolder<EntityType<?>, EntityType<Seraphin>> SERAPHIN = ENTITES.register("seraphin",
             () -> EntityType.Builder.<Seraphin>of(Seraphin::new, MobCategory.MONSTER)
                     .sized(3.0F, 3.0F)
+                    .eyeHeight(1.5F)          // au milieu de sa boite, la ou son oeil est dessine : rayon et plumes en partent
                     .fireImmune()
                     .clientTrackingRange(10)
                     .build("seraphin"));
@@ -139,6 +148,22 @@ public class Grappin {
     public static final DeferredItem<DeferredSpawnEggItem> SERAPHIN_OEUF = ITEMS.register("seraphin_spawn_egg",
             () -> new DeferredSpawnEggItem(SERAPHIN, 0xE8E8E8, 0x202020, new Item.Properties()));
 
+    /** Le Roc des Souffles, boss final de la Tour des Souffles (boite du corps de 4 x 3 blocs ; tete, ailes et queue : RocPiece), son oeuf et sa plume. */
+    public static final DeferredHolder<EntityType<?>, EntityType<Roc>> ROC = ENTITES.register("roc",
+            () -> EntityType.Builder.<Roc>of(Roc::new, MobCategory.MONSTER)
+                    .sized(4.0F, 3.0F)
+                    .clientTrackingRange(16)
+                    .build("roc"));
+    public static final DeferredItem<DeferredSpawnEggItem> ROC_OEUF = ITEMS.register("roc_spawn_egg",
+            () -> new DeferredSpawnEggItem(ROC, 0x5B6B80, 0x5AB4EA, new Item.Properties()));
+    public static final DeferredHolder<EntityType<?>, EntityType<PlumeRoc>> PLUME_ROC = ENTITES.register("plume_roc",
+            () -> EntityType.Builder.<PlumeRoc>of(PlumeRoc::new, MobCategory.MISC)
+                    .sized(0.3F, 0.3F)
+                    .clientTrackingRange(8)
+                    .updateInterval(1)
+                    .noSave()
+                    .build("plume_roc"));
+
     /** Onglet creatif dedie aux objets de donjon . */
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> ONGLET = ONGLETS.register("donjon", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.donjon.donjon"))
@@ -149,12 +174,16 @@ public class Grappin {
                 DonjonBlocs.BLOCS_OBJETS.forEach(o -> sortie.accept(o.get()));
                 StationBlocs.BLOCS_OBJETS.forEach(o -> sortie.accept(o.get()));
                 SouffleBlocs.BLOCS_OBJETS.forEach(o -> sortie.accept(o.get()));
+                IlesBlocs.BLOCS_OBJETS.forEach(o -> sortie.accept(o.get()));
                 sortie.accept(DonjonBlocs.CLE_BLEUE.get());
+                sortie.accept(IlesBlocs.CLE_ETAIN.get());
+                sortie.accept(IlesBlocs.CLE_NID.get());
                 sortie.accept(DonjonBlocs.CLE_JAUNE.get());
                 sortie.accept(DonjonBlocs.CLE_ROUGE.get());
                 sortie.accept(CAPE_LESTEE.get());
                 sortie.accept(PARAVOILE.get());
                 sortie.accept(SERAPHIN_OEUF.get());
+                sortie.accept(ROC_OEUF.get());
                 sortie.accept(GOLEM_OEUF.get());
                 sortie.accept(RODEUR_OEUF.get());
                 sortie.accept(LEVIATHAN_OEUF.get());
@@ -168,6 +197,7 @@ public class Grappin {
         ITEMS.register(modBus);
         ENTITES.register(modBus);
         ONGLETS.register(modBus);
+        PARTICULES.register(modBus);
         container.registerConfig(ModConfig.Type.COMMON, Reglages.SPEC);
         modBus.addListener(this::reseau);
         modBus.addListener(this::attributs);
@@ -175,6 +205,7 @@ public class Grappin {
 
     private void attributs(EntityAttributeCreationEvent event) {
         event.put(SERAPHIN.get(), Seraphin.attributs().build());
+        event.put(ROC.get(), Roc.attributs().build());
         event.put(GOLEM.get(), Golem.attributs().build());
         event.put(RODEUR.get(), Rodeur.attributs().build());
         event.put(LEVIATHAN.get(), Leviathan.attributs().build());
@@ -184,6 +215,7 @@ public class Grappin {
     private void reseau(RegisterPayloadHandlersEvent event) {
         var registrar = event.registrar("1");
         registrar.playToServer(LacherPayload.TYPE, LacherPayload.CODEC, LacherPayload::traiter);
+        registrar.playToServer(RoueClicPayload.TYPE, RoueClicPayload.CODEC, RoueClicPayload::traiter);
         registrar.playBidirectional(PlaneurPayload.TYPE, PlaneurPayload.CODEC, PlaneurPayload::traiter);
         registrar.playBidirectional(LestePayload.TYPE, LestePayload.CODEC, LestePayload::traiter);
         registrar.playBidirectional(TourbillonPayload.TYPE, TourbillonPayload.CODEC, TourbillonPayload::traiter);

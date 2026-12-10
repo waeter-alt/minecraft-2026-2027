@@ -1,0 +1,34 @@
+{
+  "variants": {
+    "facing=north,sonne=false": {
+      "model": "donjon:block/souffles/tuyau_orgue_muet"
+    },
+    "facing=north,sonne=true": {
+      "model": "donjon:block/souffles/tuyau_orgue_sonne"
+    },
+    "facing=east,sonne=false": {
+      "model": "donjon:block/souffles/tuyau_orgue_muet",
+      "y": 90
+    },
+    "facing=east,sonne=true": {
+      "model": "donjon:block/souffles/tuyau_orgue_sonne",
+      "y": 90
+    },
+    "facing=south,sonne=false": {
+      "model": "donjon:block/souffles/tuyau_orgue_muet",
+      "y": 180
+    },
+    "facing=south,sonne=true": {
+      "model": "donjon:block/souffles/tuyau_orgue_sonne",
+      "y": 180
+    },
+    "facing=west,sonne=false": {
+      "model": "donjon:block/souffles/tuyau_orgue_muet",
+      "y": 270
+    },
+    "facing=west,sonne=true": {
+      "model": "donjon:block/souffles/tuyau_orgue_sonne",
+      "y": 270
+    }
+  }
+}

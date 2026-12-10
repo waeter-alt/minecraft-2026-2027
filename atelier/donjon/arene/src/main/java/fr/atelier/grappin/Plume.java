@@ -46,8 +46,7 @@ public class Plume extends AbstractHurtingProjectile {
     protected void onHitEntity(EntityHitResult resultat) {
         super.onHitEntity(resultat);
         if (!this.level().isClientSide && resultat.getEntity() instanceof Player joueur) {
-            joueur.hurt(this.getOwner() instanceof Seraphin s ? s.sourceDegats() : this.damageSources().magic(),
-                    Reglages.PLUME_DEGATS.get().floatValue());
+            joueur.hurt(this.damageSources().source(Seraphin.DEGATS), Reglages.PLUME_DEGATS.get().floatValue());   // meme si son tireur est mort
             this.discard();
         }
     }

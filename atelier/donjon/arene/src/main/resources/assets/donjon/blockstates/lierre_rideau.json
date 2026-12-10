@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "donjon:block/souffles/lierre_rideau"
+      },
+      {
+        "model": "donjon:block/souffles/lierre_rideau",
+        "y": 90
+      }
+    ]
+  }
+}

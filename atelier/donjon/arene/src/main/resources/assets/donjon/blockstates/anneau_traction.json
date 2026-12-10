@@ -1,0 +1,34 @@
+{
+  "variants": {
+    "facing=north,tire=false": {
+      "model": "donjon:block/souffles/anneau_traction_repos"
+    },
+    "facing=north,tire=true": {
+      "model": "donjon:block/souffles/anneau_traction_tire"
+    },
+    "facing=east,tire=false": {
+      "model": "donjon:block/souffles/anneau_traction_repos",
+      "y": 90
+    },
+    "facing=east,tire=true": {
+      "model": "donjon:block/souffles/anneau_traction_tire",
+      "y": 90
+    },
+    "facing=south,tire=false": {
+      "model": "donjon:block/souffles/anneau_traction_repos",
+      "y": 180
+    },
+    "facing=south,tire=true": {
+      "model": "donjon:block/souffles/anneau_traction_tire",
+      "y": 180
+    },
+    "facing=west,tire=false": {
+      "model": "donjon:block/souffles/anneau_traction_repos",
+      "y": 270
+    },
+    "facing=west,tire=true": {
+      "model": "donjon:block/souffles/anneau_traction_tire",
+      "y": 270
+    }
+  }
+}

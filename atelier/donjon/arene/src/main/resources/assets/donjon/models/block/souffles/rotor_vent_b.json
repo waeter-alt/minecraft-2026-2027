@@ -1,0 +1,817 @@
+{
+  "credit": "Genere par atelier/scripts/bbmodel_vers_bloc.py depuis atelier/modeles/souffles/rotor_vent_b.bbmodel",
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "pierre_blanche": "donjon:block/souffles/pierre_blanche",
+    "bois": "donjon:block/souffles/bois",
+    "fer": "donjon:block/souffles/fer",
+    "bronze": "donjon:block/souffles/bronze",
+    "toile_blanche": "donjon:block/souffles/toile_blanche",
+    "toile_corail": "donjon:block/souffles/toile_corail",
+    "lum_vent": "donjon:block/souffles/lum_vent",
+    "particle": "#bois"
+  },
+  "elements": [
+    {
+      "name": "pied",
+      "from": [
+        1,
+        0,
+        5
+      ],
+      "to": [
+        15,
+        1.5,
+        11
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            1,
+            14.5,
+            15,
+            16.0
+          ],
+          "texture": "#pierre_blanche"
+        },
+        "south": {
+          "uv": [
+            1,
+            14.5,
+            15,
+            16.0
+          ],
+          "texture": "#pierre_blanche"
+        },
+        "east": {
+          "uv": [
+            5,
+            14.5,
+            11,
+            16.0
+          ],
+          "texture": "#pierre_blanche"
+        },
+        "west": {
+          "uv": [
+            5,
+            14.5,
+            11,
+            16.0
+          ],
+          "texture": "#pierre_blanche"
+        },
+        "up": {
+          "uv": [
+            1,
+            5,
+            15,
+            11
+          ],
+          "texture": "#pierre_blanche"
+        },
+        "down": {
+          "uv": [
+            1,
+            5,
+            15,
+            11
+          ],
+          "texture": "#pierre_blanche"
+        }
+      }
+    },
+    {
+      "name": "montant_g",
+      "from": [
+        0.5,
+        1.5,
+        7
+      ],
+      "to": [
+        2,
+        18,
+        9
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            14,
+            0,
+            15.5,
+            16
+          ],
+          "texture": "#bois"
+        },
+        "south": {
+          "uv": [
+            0.5,
+            0,
+            2.0,
+            16
+          ],
+          "texture": "#bois"
+        },
+        "east": {
+          "uv": [
+            7,
+            0,
+            9,
+            16
+          ],
+          "texture": "#bois"
+        },
+        "west": {
+          "uv": [
+            7,
+            0,
+            9,
+            16
+          ],
+          "texture": "#bois"
+        },
+        "up": {
+          "uv": [
+            0.5,
+            7,
+            2.0,
+            9
+          ],
+          "texture": "#bois"
+        },
+        "down": {
+          "uv": [
+            0.5,
+            7,
+            2.0,
+            9
+          ],
+          "texture": "#bois"
+        }
+      }
+    },
+    {
+      "name": "montant_d",
+      "from": [
+        14,
+        1.5,
+        7
+      ],
+      "to": [
+        15.5,
+        18,
+        9
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0.5,
+            0,
+            2.0,
+            16
+          ],
+          "texture": "#bois"
+        },
+        "south": {
+          "uv": [
+            14,
+            0,
+            15.5,
+            16
+          ],
+          "texture": "#bois"
+        },
+        "east": {
+          "uv": [
+            7,
+            0,
+            9,
+            16
+          ],
+          "texture": "#bois"
+        },
+        "west": {
+          "uv": [
+            7,
+            0,
+            9,
+            16
+          ],
+          "texture": "#bois"
+        },
+        "up": {
+          "uv": [
+            14,
+            7,
+            15.5,
+            9
+          ],
+          "texture": "#bois"
+        },
+        "down": {
+          "uv": [
+            14,
+            7,
+            15.5,
+            9
+          ],
+          "texture": "#bois"
+        }
+      }
+    },
+    {
+      "name": "linteau",
+      "from": [
+        0.5,
+        18,
+        7
+      ],
+      "to": [
+        15.5,
+        19.5,
+        9
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0.5,
+            0,
+            15.5,
+            1.5
+          ],
+          "texture": "#bois"
+        },
+        "south": {
+          "uv": [
+            0.5,
+            0,
+            15.5,
+            1.5
+          ],
+          "texture": "#bois"
+        },
+        "east": {
+          "uv": [
+            7,
+            0,
+            9,
+            1.5
+          ],
+          "texture": "#bois"
+        },
+        "west": {
+          "uv": [
+            7,
+            0,
+            9,
+            1.5
+          ],
+          "texture": "#bois"
+        },
+        "up": {
+          "uv": [
+            0.5,
+            7,
+            15.5,
+            9
+          ],
+          "texture": "#bois"
+        },
+        "down": {
+          "uv": [
+            0.5,
+            7,
+            15.5,
+            9
+          ],
+          "texture": "#bois"
+        }
+      }
+    },
+    {
+      "name": "barre",
+      "from": [
+        2,
+        9,
+        8.4
+      ],
+      "to": [
+        14,
+        10.5,
+        9
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            2,
+            5.5,
+            14,
+            7.0
+          ],
+          "texture": "#fer"
+        },
+        "south": {
+          "uv": [
+            2,
+            5.5,
+            14,
+            7.0
+          ],
+          "texture": "#fer"
+        },
+        "east": {
+          "uv": [
+            7,
+            5.5,
+            7.6,
+            7.0
+          ],
+          "texture": "#fer"
+        },
+        "west": {
+          "uv": [
+            8.4,
+            5.5,
+            9.0,
+            7.0
+          ],
+          "texture": "#fer"
+        },
+        "up": {
+          "uv": [
+            2,
+            8.4,
+            14,
+            9.0
+          ],
+          "texture": "#fer"
+        },
+        "down": {
+          "uv": [
+            2,
+            8.4,
+            14,
+            9.0
+          ],
+          "texture": "#fer"
+        }
+      }
+    },
+    {
+      "name": "moyeu",
+      "from": [
+        6.5,
+        8.25,
+        5.4
+      ],
+      "to": [
+        9.5,
+        11.25,
+        8.4
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            6.5,
+            4.75,
+            9.5,
+            7.75
+          ],
+          "texture": "#bronze"
+        },
+        "south": {
+          "uv": [
+            6.5,
+            4.75,
+            9.5,
+            7.75
+          ],
+          "texture": "#bronze"
+        },
+        "east": {
+          "uv": [
+            7.6,
+            4.75,
+            10.6,
+            7.75
+          ],
+          "texture": "#bronze"
+        },
+        "west": {
+          "uv": [
+            5.4,
+            4.75,
+            8.4,
+            7.75
+          ],
+          "texture": "#bronze"
+        },
+        "up": {
+          "uv": [
+            6.5,
+            5.4,
+            9.5,
+            8.4
+          ],
+          "texture": "#bronze"
+        },
+        "down": {
+          "uv": [
+            6.5,
+            5.4,
+            9.5,
+            8.4
+          ],
+          "texture": "#bronze"
+        }
+      }
+    },
+    {
+      "name": "pale_h",
+      "from": [
+        7.4,
+        11,
+        6
+      ],
+      "to": [
+        11,
+        17,
+        6.5
+      ],
+      "rotation": {
+        "angle": -22.5,
+        "axis": "z",
+        "origin": [
+          8,
+          9.75,
+          6.2
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            5,
+            0,
+            8.6,
+            6
+          ],
+          "texture": "#toile_blanche"
+        },
+        "south": {
+          "uv": [
+            7.4,
+            0,
+            11.0,
+            6
+          ],
+          "texture": "#toile_blanche"
+        },
+        "east": {
+          "uv": [
+            9.5,
+            0,
+            10.0,
+            6
+          ],
+          "texture": "#toile_blanche"
+        },
+        "west": {
+          "uv": [
+            6,
+            0,
+            6.5,
+            6
+          ],
+          "texture": "#toile_blanche"
+        },
+        "up": {
+          "uv": [
+            7.4,
+            6,
+            11.0,
+            6.5
+          ],
+          "texture": "#toile_blanche"
+        },
+        "down": {
+          "uv": [
+            7.4,
+            6,
+            11.0,
+            6.5
+          ],
+          "texture": "#toile_blanche"
+        }
+      }
+    },
+    {
+      "name": "pale_b",
+      "from": [
+        5,
+        2.5,
+        6
+      ],
+      "to": [
+        8.6,
+        8.5,
+        6.5
+      ],
+      "rotation": {
+        "angle": -22.5,
+        "axis": "z",
+        "origin": [
+          8,
+          9.75,
+          6.2
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            7.4,
+            7.5,
+            11.0,
+            13.5
+          ],
+          "texture": "#toile_blanche"
+        },
+        "south": {
+          "uv": [
+            5,
+            7.5,
+            8.6,
+            13.5
+          ],
+          "texture": "#toile_blanche"
+        },
+        "east": {
+          "uv": [
+            9.5,
+            7.5,
+            10.0,
+            13.5
+          ],
+          "texture": "#toile_blanche"
+        },
+        "west": {
+          "uv": [
+            6,
+            7.5,
+            6.5,
+            13.5
+          ],
+          "texture": "#toile_blanche"
+        },
+        "up": {
+          "uv": [
+            5,
+            6,
+            8.6,
+            6.5
+          ],
+          "texture": "#toile_blanche"
+        },
+        "down": {
+          "uv": [
+            5,
+            6,
+            8.6,
+            6.5
+          ],
+          "texture": "#toile_blanche"
+        }
+      }
+    },
+    {
+      "name": "pale_g",
+      "from": [
+        1.5,
+        9,
+        5.8
+      ],
+      "to": [
+        6.8,
+        13,
+        6.3
+      ],
+      "rotation": {
+        "angle": -22.5,
+        "axis": "z",
+        "origin": [
+          8,
+          9.75,
+          6.2
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            9.2,
+            3,
+            14.5,
+            7
+          ],
+          "texture": "#toile_corail"
+        },
+        "south": {
+          "uv": [
+            1.5,
+            3,
+            6.8,
+            7
+          ],
+          "texture": "#toile_corail"
+        },
+        "east": {
+          "uv": [
+            9.7,
+            3,
+            10.2,
+            7
+          ],
+          "texture": "#toile_corail"
+        },
+        "west": {
+          "uv": [
+            5.8,
+            3,
+            6.3,
+            7
+          ],
+          "texture": "#toile_corail"
+        },
+        "up": {
+          "uv": [
+            1.5,
+            5.8,
+            6.8,
+            6.3
+          ],
+          "texture": "#toile_corail"
+        },
+        "down": {
+          "uv": [
+            1.5,
+            5.8,
+            6.8,
+            6.3
+          ],
+          "texture": "#toile_corail"
+        }
+      }
+    },
+    {
+      "name": "pale_d",
+      "from": [
+        9.2,
+        6.5,
+        5.8
+      ],
+      "to": [
+        14.5,
+        10.5,
+        6.3
+      ],
+      "rotation": {
+        "angle": -22.5,
+        "axis": "z",
+        "origin": [
+          8,
+          9.75,
+          6.2
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            1.5,
+            5.5,
+            6.800000000000001,
+            9.5
+          ],
+          "texture": "#toile_corail"
+        },
+        "south": {
+          "uv": [
+            9.2,
+            5.5,
+            14.5,
+            9.5
+          ],
+          "texture": "#toile_corail"
+        },
+        "east": {
+          "uv": [
+            9.7,
+            5.5,
+            10.2,
+            9.5
+          ],
+          "texture": "#toile_corail"
+        },
+        "west": {
+          "uv": [
+            5.8,
+            5.5,
+            6.3,
+            9.5
+          ],
+          "texture": "#toile_corail"
+        },
+        "up": {
+          "uv": [
+            9.2,
+            5.8,
+            14.5,
+            6.3
+          ],
+          "texture": "#toile_corail"
+        },
+        "down": {
+          "uv": [
+            9.2,
+            5.8,
+            14.5,
+            6.3
+          ],
+          "texture": "#toile_corail"
+        }
+      }
+    },
+    {
+      "name": "voyant",
+      "from": [
+        6.5,
+        19.5,
+        6.5
+      ],
+      "to": [
+        9.5,
+        22.5,
+        9.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            6.5,
+            0,
+            9.5,
+            3.0
+          ],
+          "texture": "#lum_vent"
+        },
+        "south": {
+          "uv": [
+            6.5,
+            0,
+            9.5,
+            3.0
+          ],
+          "texture": "#lum_vent"
+        },
+        "east": {
+          "uv": [
+            6.5,
+            0,
+            9.5,
+            3.0
+          ],
+          "texture": "#lum_vent"
+        },
+        "west": {
+          "uv": [
+            6.5,
+            0,
+            9.5,
+            3.0
+          ],
+          "texture": "#lum_vent"
+        },
+        "up": {
+          "uv": [
+            6.5,
+            6.5,
+            9.5,
+            9.5
+          ],
+          "texture": "#lum_vent"
+        },
+        "down": {
+          "uv": [
+            6.5,
+            6.5,
+            9.5,
+            9.5
+          ],
+          "texture": "#lum_vent"
+        }
+      },
+      "shade": false,
+      "neoforge_data": {
+        "block_light": 15,
+        "sky_light": 15
+      }
+    }
+  ]
+}

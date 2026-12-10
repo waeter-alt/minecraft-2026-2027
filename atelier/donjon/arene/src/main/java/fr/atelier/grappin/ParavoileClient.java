@@ -198,9 +198,10 @@ public final class ParavoileClient {
             double poussee = avant > 0 ? 1.0 : (avant < 0 ? 0.35 : 0.75);          // sans touche on file quand meme, plus doucement ; arriere = frein
             double lacet = Math.toRadians(joueur.getYRot());
             double vit = Reglages.PARAVOILE_VITESSE.get();
+            CourantAirCalcul vent = CourantAirClient.lire(joueur);
+            poussee = vent.poussee(poussee, avant, Reglages.COURANT_AIR_RETENUE.get());
             double cx = -Math.sin(lacet) * vit * allure * poussee + Math.cos(lacet) * cote * vit * 0.4;
             double cz = Math.cos(lacet) * vit * allure * poussee + Math.sin(lacet) * cote * vit * 0.4;
-            CourantAirCalcul vent = CourantAirClient.lire(joueur);
             double pas = Reglages.COURANT_AIR_PAS_FORCE.get(), prise = Reglages.COURANT_AIR_PRISE.get();
             double[] travers = vent.travers(Reglages.COURANT_AIR_VOL.get(), pas);
             double cibleY = vent.vitesseVerticale(-chute, Reglages.COURANT_AIR_MONTEE.get(), Reglages.COURANT_AIR_RABATTANT.get(), pas);
