@@ -158,11 +158,11 @@ public final class HitMarkerHud implements HudPart
             return;
         }
         graphics.pose().pushPose();
-        graphics.pose().translate(x, y + (14 - 8 * age) * scale, 0);
+        // Beside the crosshair, drifting away from it: under it sits the big announcement of the kill that dropped the shard
+        graphics.pose().translate(x + (12 + 6 * age) * scale, y - 4 * scale, 0);
         graphics.pose().scale(scale, scale, 1);
-        final int width = font.width(text);
-        graphics.drawString(font, text, -width / 2 + 1, 1, (alpha << 24) | 0x0A2A10, false);
-        graphics.drawString(font, text, -width / 2, 0, (alpha << 24) | GREEN, false);
+        graphics.drawString(font, text, 1, 1, (alpha << 24) | 0x0A2A10, false);
+        graphics.drawString(font, text, 0, 0, (alpha << 24) | GREEN, false);
         graphics.pose().popPose();
     }
 }
