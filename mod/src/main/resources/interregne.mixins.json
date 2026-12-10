@@ -88,6 +88,8 @@
     "client.RenderBipedCitizenMixin",
     "client.ItemBuildToolMixin",
     "client.MouseHandlerMixin",
+    "client.WindowArrierePlanMixin",
+    "client.MinecraftArrierePlanMixin",
     "client.OpenBuildWindowMessageMixin",
     "client.SettingsModuleWindowAccessor",
     "client.WindowAssignCitizenAccessor",
