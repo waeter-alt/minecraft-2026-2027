@@ -41,7 +41,7 @@ Commits, du plus ancien au plus récent : `8beef944`, `fdf29427` (conception, pu
 
 ### 0.3 État des tests (contrôle final du 2026-12-10)
 
-Contrôle complet du 2026-12-10, de 02 h 32 à 04 h 15 (UTC), depuis `mod/` du worktree, par le verrou machine, au commit `c79cf269` (tête de la branche à ce moment ; les commits suivants ne touchent que `mod/docs/`), arbre propre (0 fichier suivi modifié hors `run/`). Client de test caché, sans focus ni souris. Sorties : `.claude/oneshot/arenes-gameplay/verif-controle/` (scripts `controle-verif.sh`, `controle-routeshot.sh`). Le contrôle précédent, au commit `d2802159` (`verif-t15fix/`), avait les mêmes résultats de tests.
+Contrôle complet du 2026-12-10, de 02 h 32 à 04 h 15 (UTC), depuis `mod/` du worktree, par le verrou machine, au commit `c79cf269` (tête de la branche à ce moment ; un commit ultérieur n'est pas couvert par ce contrôle), arbre propre (0 fichier suivi modifié hors `run/`). Client de test caché, sans focus ni souris. Sorties : `.claude/oneshot/arenes-gameplay/verif-controle/` (scripts `controle-verif.sh`, `controle-routeshot.sh`). Le contrôle précédent, au commit `d2802159` (`verif-t15fix/`), avait les mêmes résultats de tests.
 
 | Contrôle | Résultat |
 |---|---|
