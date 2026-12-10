@@ -92,3 +92,13 @@ Fiche : `souffles_cinematiques_conception.md`, approuvée par Luca le 10/12 (« 
 - 10/12 : installé dans le monde de Luca (« Oui, installe », jeu fermé vérifié), avec le retrait du kit de départ. Datapack version 931061466,
   la même que la pose à froid sur copie (0 écart). Sauvegarde : `mod/run/client/sauvegardes/Tour des Souffles - avant cinematiques sans
   texte - 2026-12-10`. Le jar ne change pas (4.25.0). Pas encore joué.
+- 10/12 après-midi : Luca, dans la Fosse aux Rabattants : « les cinématiques de cette salle tu peux les enlever c'est juste un couloir ».
+  Retirées : `fosse_perchoir` (en entrant) et `fosse_corniche` (au perchoir). Gardées : `fosse_roue` (la roue cachée sous la corniche,
+  dans une autre salle) et `fosse_penne`. Les étapes 1 et 2 de la Fosse ne rejouent plus rien.
+- 10/12 après-midi, deux retours de Luca hors cinématiques, faits dans la même passe :
+  - « le roc des souffles il y a un bassin d'eau avec 2 roues elles ne servent à rien » : les deux roues à aubes du bassin de la
+    Couronne sont retirées (`ROUES` supprimé de `souffles_couronne.py`), le bassin garde son eau.
+  - « quand on l'ouvre ça casse la porte et on récupère l'item porte en fer » : les portes d'étain, du Nid et de cuivre (ouverture et
+    remise à zéro) retiraient le haut d'abord ; le bas, privé de son haut, se cassait et lâchait l'objet. On retire maintenant le bas
+    d'abord : seul le haut tombe, et le haut ne lâche rien. Vu sur le serveur d'essai : 1 porte au sol avec l'ancien ordre, 0 avec le
+    nouveau, la porte s'ouvre et se referme.

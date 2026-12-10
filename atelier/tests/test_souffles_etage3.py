@@ -451,7 +451,7 @@ class TestLogiqueEtage3(unittest.TestCase):
         self.assertIn("execute if score #nidporte souffles matches 0 positioned", ligne)
         self.assertIn('nbt={Inventory:[{id:"donjon:cle_nid"}]}', ligne)
         for corps, ouverte in ((lignes("souffles_porte_nid"), "true"), (lignes("souffles_reset"), "false")):
-            sequence = [f"setblock {texte(haut)} minecraft:air", f"setblock {texte(bas)} minecraft:air",
+            sequence = [f"setblock {texte(bas)} minecraft:air", f"setblock {texte(haut)} minecraft:air",
                         f"setblock {texte(bas)} minecraft:iron_door[facing=west,half=lower,hinge=left,open={ouverte},powered=false]",
                         f"setblock {texte(haut)} minecraft:iron_door[facing=west,half=upper,hinge=left,open={ouverte},powered=false]"]
             debut = corps.index(sequence[0])

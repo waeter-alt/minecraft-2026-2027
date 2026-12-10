@@ -264,7 +264,7 @@ class TestLogiqueDeLAileA(unittest.TestCase):
         ouvre = lignes("souffles_porte_cuivre")
         self.assertIn("scoreboard players set #cuivre souffles 1", ouvre)
         poses = [l for l in ouvre if l.startswith("setblock")]
-        self.assertEqual(poses[:2], [f"setblock {txt(haut)} minecraft:air", f"setblock {txt(bas)} minecraft:air"])   # on retire les deux moities, le haut d'abord
+        self.assertEqual(poses[:2], [f"setblock {txt(bas)} minecraft:air", f"setblock {txt(haut)} minecraft:air"])   # on retire les deux moities, le bas d'abord (sinon il lache une porte)
         self.assertEqual(poses[2], f"setblock {txt(bas)} minecraft:iron_door[facing=west,half=lower,hinge=left,open=true,powered=false]")
         self.assertEqual(poses[3], f"setblock {txt(haut)} minecraft:iron_door[facing=west,half=upper,hinge=left,open=true,powered=false]")
         self.assertIn("function atelier:souffles_expl_porte_cuivre", ouvre)

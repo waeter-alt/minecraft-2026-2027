@@ -558,6 +558,26 @@ class TestMonde(unittest.TestCase):
 
 
 class TestFonctions(unittest.TestCase):
+    def test_une_porte_en_fer_qu_on_ouvre_ne_lache_pas_son_objet(self):
+        """Luca (10/12) : « quand on l'ouvre ça casse la porte et on récupère l'item porte en fer ». Retirer le haut d'une porte casse le
+        bas (plus rien au-dessus), et c'est le bas qui lâche l'objet ; retirer le bas d'abord ne fait tomber que le haut, qui ne lâche rien."""
+        import re
+        vues = 0
+        for fonction, texte in F.items():
+            lignes_f = texte.splitlines()
+            for i, l in enumerate(lignes_f):
+                m = re.match(r"setblock (-?\d+) (-?\d+) (-?\d+) minecraft:iron_door\[.*half=upper", l)
+                if not m:
+                    continue
+                x, y, z = map(int, m.groups())
+                haut, bas = f"setblock {x} {y} {z} minecraft:air", f"setblock {x} {y - 1} {z} minecraft:air"
+                avant = lignes_f[:i]
+                if haut in avant:
+                    vues += 1
+                    self.assertIn(bas, avant, fonction)
+                    self.assertLess(avant.index(bas), avant.index(haut), f"{fonction} : le haut de la porte {x} {y} {z} est retiré avant le bas")
+        self.assertGreaterEqual(vues, 6)                                    # trois portes, ouvertes et remises a zero
+
     def test_toutes_les_fonctions_appelees_existent(self):
         for n, texte in F.items():
             for m in re.finditer(r"function atelier:([a-z_0-9]+)", texte):
@@ -770,10 +790,10 @@ class TestRetouches(unittest.TestCase):
     def test_une_roue_de_la_couronne_qui_tourne_n_est_pas_une_retouche(self):
         """Vu le 4/12 sur le monde de Luca : les roues de la Couronne, lancees par la Cape, etaient gardees comme retouches (et reposees
         en train de tourner). Aucune fonction du datapack ne les vise : elles ne sont pas ecartees avec les cases dynamiques."""
-        roue = souffles_couronne.ROUES[0]
+        roue = (-4, 95, 58)                     # ou elle etait (retiree le 10/12) : la regle vaut pour toute roue qu'on lance a la main
         self.assertNotIn(roue, capture.cases_dynamiques(F))
-        pose = {roue: BLOCS[roue]}
         etat = {"facing": "east", "fixee": "false", "lancee": "false", "elan": "0", "phase": "0", "waterlogged": "true"}
+        pose = {roue: ("donjon:roue_aubes", tuple(sorted(etat.items())))}
         vue = lambda **change: {roue: ("donjon:roue_aubes", tuple(sorted({**etat, **change}.items())))}      # noqa: E731
         tourne = vue(lancee="true", elan="10", phase="1")
         self.assertEqual(capture.differences(tourne.get, pose, set(), [roue]), {})

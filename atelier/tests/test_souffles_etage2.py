@@ -410,7 +410,7 @@ class TestLogiqueEtage2(unittest.TestCase):
         ouvre = lignes("souffles_porte_etain")
         reset = lignes("souffles_reset")
         for corps, ouverte in ((ouvre, "true"), (reset, "false")):
-            sequence = [f"setblock {texte(haut)} minecraft:air", f"setblock {texte(bas)} minecraft:air",
+            sequence = [f"setblock {texte(bas)} minecraft:air", f"setblock {texte(haut)} minecraft:air",
                         f"setblock {texte(bas)} minecraft:iron_door[facing=north,half=lower,hinge=left,open={ouverte},powered=false]",
                         f"setblock {texte(haut)} minecraft:iron_door[facing=north,half=upper,hinge=left,open={ouverte},powered=false]"]
             debut = corps.index(sequence[0])

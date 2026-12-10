@@ -43,8 +43,9 @@ def construire(infos, txt, pos):
 
     def poser_la_porte(ouverte):
         """Une porte se pose par ses deux moities : chacune reprend l'etat de l'autre (le jeu refuse « Could not set the block » si l'autre
-        est encore la, vue sur le serveur d'essai), donc on retire les deux d'abord, le haut en premier."""
-        return [f"setblock {txt(haut)} minecraft:air", f"setblock {txt(bas)} minecraft:air",
+        est encore la, vue sur le serveur d'essai), donc on retire les deux d'abord, le bas en premier : retirer le haut
+        casse le bas, qui lache l'objet porte en fer (Luca, 10/12) ; le haut, lui, tombe sans rien lacher."""
+        return [f"setblock {txt(bas)} minecraft:air", f"setblock {txt(haut)} minecraft:air",
                 f"setblock {txt(bas)} {etat('lower', ouverte)}", f"setblock {txt(haut)} {etat('upper', ouverte)}"]
 
     f["souffles_porte_etain"] = _fichier(

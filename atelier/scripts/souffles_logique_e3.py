@@ -54,8 +54,8 @@ def construire(infos, txt, pos):
     etat = lambda moitie, ouverte: f"minecraft:iron_door[facing=west,half={moitie},hinge=left,open={ouverte},powered=false]"   # noqa: E731
 
     def poser_la_porte(ouverte):
-        """Voir souffles_logique_e2 : une porte se pose par ses deux moities, retirees d'abord (le haut en premier)."""
-        return [f"setblock {txt(haut)} minecraft:air", f"setblock {txt(bas)} minecraft:air", f"setblock {txt(bas)} {etat('lower', ouverte)}",
+        """Voir souffles_logique_e2 : une porte se pose par ses deux moities, retirees d'abord (le bas en premier)."""
+        return [f"setblock {txt(bas)} minecraft:air", f"setblock {txt(haut)} minecraft:air", f"setblock {txt(bas)} {etat('lower', ouverte)}",
                 f"setblock {txt(haut)} {etat('upper', ouverte)}"]
 
     f["souffles_porte_nid"] = _fichier(
