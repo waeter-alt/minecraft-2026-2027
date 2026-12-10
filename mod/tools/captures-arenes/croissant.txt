@@ -1,23 +1,31 @@
 # [claude-build] Croissant de glace (arene_pvp_croissant.py) : vue d'ensemble, zones sures, glissieres, pistes,
-# tour, crevasses, braseros. RouteShot : dimension=interregne:arene_croissant, commands=arene importer croissant
+# tour, crevasses, braseros. RouteShot : dimension=interregne:arene_croissant, en premiere personne :
+# .claude/oneshot/arenes-gameplay/controle-routeshot.sh. Poses croissant_zone_*_dedans : dans la zone, oeil a sol + 1,5
+# (pieds sous le sol de la zone, sinon la zone repousse le spectateur qui a rejoint l'arene), face au guichetier.
 croissant_ensemble_sud 0.5 150.0 95.0 180 50 6000
 croissant_ensemble_ouest -95.0 140.0 0.5 -90 40
 croissant_ensemble_haut 0.5 200.0 0.5 0 90
-croissant_zone_ouest_dedans -49.5 103.6 0.5 -90 15
-croissant_zone_ouest_vue_arene -12.5 96.0 6.5 110 -15
+croissant_zone_est_dedans 44.5 103.5 -1.5 -11.3 7.8
+croissant_zone_sud_dedans -1.5 103.5 46.5 -78.7 7.8
+croissant_zone_ouest_dedans -48.5 103.5 -1.5 -11.3 7.8
+croissant_zone_nord_dedans -1.5 103.5 -48.5 -78.7 7.8
+croissant_zone_ouest_vue_arene -10.2 96.15 7.3 110 -15
 croissant_glissiere_ouest -22.5 104.0 8.5 -150 30
 croissant_glissiere_nord_profil 8.5 96.0 -32.5 90 10
 croissant_zone_est_porte 16.5 92.0 -12.5 -50 -10
 croissant_piste_haute -30.5 96.6 34.5 -140 5
-croissant_piste_moyenne -24.5 92.6 -10.5 -10 5
-croissant_piste_basse -12.5 88.6 28.5 -160 0
+croissant_piste_moyenne -25.0 93.2 -13.5 -10 5
+croissant_piste_basse -13.3 89.2 30.8 -160 0
 croissant_tour_rampe 40.5 100.0 16.5 120 15
 croissant_tour_sommet 23.5 128.6 3.5 135 25
 croissant_crevasse_tour 2.5 92.0 14.5 -170 45
 croissant_brasero -26.5 88.6 20.5 135 20
-# --- gimmick : blizzard_* Blizzard tenu actif ; feu_* sans Blizzard ; feu de dev allume APRES l'ouverture
+# Blizzard tenu actif (10 min) et grand feu de la tour allume par la commande de dev
+#! passe|blizzard|croissant_g_blizzard_|oui|blizzardDuration=600|arene dev evenement blizzard actif;arene dev gimmick feu||
 croissant_g_blizzard_brasero -26.5 88.6 20.5 135 20 6000
-croissant_g_blizzard_banquise -5.5 88.6 0.5 -90 0
-croissant_g_blizzard_brasero_rampe 28.5 108.6 -5.5 135 25
-croissant_g_feu_tour_proche 26.5 130.0 6.5 135 20
+croissant_g_blizzard_banquise -2.5 88.62 0.5 -90 0
+croissant_g_blizzard_brasero_rampe 30.6 108.75 -3.4 135 25
+# Grand feu de la tour sans Blizzard
+#! passe|feu|croissant_g_feu_|oui||arene dev gimmick feu||
+croissant_g_feu_tour_proche 26.5 130.0 6.5 135 20 6000
 croissant_g_feu_tour_loin -10.0 115.0 30.0 -135 -16

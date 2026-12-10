@@ -1,25 +1,37 @@
 # [claude-build] arene_pvp_portes.py : poses RouteShot de l'arene Les Portes (dimension interregne:arene_portes)
+# Prises en premiere personne par .claude/oneshot/arenes-gameplay/controle-routeshot.sh. Poses zone_*_dedans : dans la
+# zone, oeil a sol + 1,5 (pieds sous le sol de la zone, sinon la zone repousse le spectateur), face au guichetier.
 vue_ensemble 0 150 70 180 50 6000
 vue_ensemble_nord 0 140 -75 0 40
-zone_est_dedans 39.5 100.2 0.5 270 12
-zone_est_vue_arene 41.5 99.6 0.5 90 22
-zone_est_depuis_arene 27.5 92 0.5 270 -15
-zone_ouest_dedans -39.5 100.2 0.5 90 12
-zone_ouest_vue_arene -41.5 99.6 0.5 -90 22
+zone_est_dedans 44.5 99.5 -1.5 -21.8 7.4
+zone_est_vue_arene 41.5 99.5 0.5 90 22
+zone_est_depuis_arene 25.1 92.15 0.5 270 -15
+zone_ouest_dedans -44.5 99.5 -1.5 21.8 7.4
+zone_ouest_vue_arene -41.5 99.5 0.5 -90 22
 zone_ouest_depuis_arene -27.5 92 0.5 90 -15
-zone_sud_dedans 0.5 100.2 39.5 360 12
-zone_sud_vue_arene 0.5 99.6 41.5 180 22
+zone_sud_dedans -1.5 99.5 44.5 -68.2 7.4
+zone_sud_vue_arene 0.5 99.5 41.5 180 22
 zone_sud_depuis_arene 0.5 92 27.5 360 -15
-zone_nord_dedans -0.5 100.2 -39.5 180 12
-zone_nord_vue_arene -0.5 99.6 -41.5 0 22
+zone_nord_dedans -2.5 99.5 -44.5 -111.8 7.4
+zone_nord_vue_arene -0.5 99.5 -41.5 0 22
 zone_nord_depuis_arene -0.5 92 -27.5 180 -15
 porte_doree_0 24.4 89.6 24.4 135 10
 porte_doree_1 -24.4 89.6 24.4 -135 10
 porte_doree_2 -24.4 89.6 -24.4 -45 10
-tremplin_combo_red 37.5 88.6 6.5 90 5
-tremplin_combo_yellow -6.5 88.6 37.5 180 5
-portail_0_red_salon -22.5 88.6 -6.0 90 5
+tremplin_combo_red 41.0 88.75 6.5 90 5
+tremplin_combo_yellow -6.5 88.75 41.0 180 5
+portail_0_red_salon -20.1 89.2 -6.0 90 5
 portail_1_red_salon 22.5 88.6 7.0 -90 5
 portail_2_cyan_carrefour 8.0 88.6 1.5 0 5
 carrefour_hauteur_joueur 0.5 88.6 14.5 180 5
-salon_forge_hauteur_joueur 32.5 88.6 -4.5 60 5
+salon_forge_hauteur_joueur 34.6 89.2 -5.7 60 5
+# Brouillage tenu actif (10 min), cadres qui clignotent toutes les 4 s, Porte doree ouverte (un des 6 emplacements)
+#! passe|brouillage|brouillage_|oui|scrambleDuration=600|arene dev evenement brouillage actif;arene dev gimmick porte|arene dev gimmick cadres|80
+brouillage_vue_ensemble 0 150 70 180 50 6000
+brouillage_porte_doree_0 24.4 89.6 24.4 135 10
+brouillage_porte_doree_1 -24.4 89.6 24.4 -135 10
+brouillage_porte_doree_2 -24.4 89.6 -24.4 -45 10
+brouillage_porte_doree_3 24.4 89.6 -24.4 45 10
+brouillage_portail_0_red_salon -20.1 89.2 -6.0 90 5
+brouillage_portail_2_cyan_carrefour 8.0 88.6 1.5 0 5
+brouillage_carrefour_hauteur_joueur 0.5 88.6 14.5 180 5

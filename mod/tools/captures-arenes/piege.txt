@@ -1,7 +1,13 @@
 # [claude-build] poses RouteShot du Piege (arene_pvp_piege.py) : nom x y z yaw pitch [heure]
-# dimension=interregne:arene_piege, commands=arene importer piege
+# dimension=interregne:arene_piege, en premiere personne : .claude/oneshot/arenes-gameplay/controle-routeshot.sh
+# Poses zone-*-dedans : dans la zone, oeil a sol + 1,5 (pieds sous le sol de la zone, sinon la zone repousse le
+# spectateur qui a rejoint l'arene), face au guichetier.
 ensemble 0.5 132.0 60.5 180 35 6000
 ensemble-haut 0.5 158.0 0.5 0 90
+zone-est-dedans 37.5 100.5 -1.5 -11.3 7.8
+zone-sud-dedans -1.5 100.5 37.5 -78.7 7.8
+zone-ouest-dedans -39.5 100.5 -1.5 -11.3 7.8
+zone-nord-dedans -1.5 100.5 -39.5 -78.7 7.8
 cabine-interieur 32.5 101.5 -3.5 -51 16
 cabine-vue-cour 42.5 88.6 9.5 155 -48
 noyau 0.5 95.6 -6.5 0 55
@@ -9,7 +15,8 @@ couloir-nord 0.5 88.6 -14.5 180 5
 galerie-nord -4.5 95.6 -25.5 -90 50
 ressort-labo 25.5 96.6 4.5 180 65
 hauteur-joueur -30.5 88.6 0.5 -90 0
-# seconde requete, gimmick en action (gui=true, distance=8), poses gimmick-* : commands=gamemode survival @a;execute as @a run arene rejoindre;gamemode spectator @a;arene dev evenement surtension actif;arene dev gimmick cle;arene dev gimmick trappe
+# Surtension tenue active (10 min), cle et trappe du Noyau declenchees
+#! passe|surtension|gimmick-|oui|surgeDuration=600|arene dev evenement surtension actif;arene dev gimmick cle;arene dev gimmick trappe||
 gimmick-trappe 0.5 95.6 -6.5 0 55 6000
 gimmick-trappe-bord 7.5 91.6 7.5 135 38
 gimmick-surtension-lampes 7.5 88.6 -28.5 135 15
