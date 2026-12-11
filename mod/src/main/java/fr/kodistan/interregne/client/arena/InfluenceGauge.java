@@ -60,6 +60,9 @@ public final class InfluenceGauge
     static final long ROLL_MS = 600;
     static final long FLASH_MS = 300;
     static final int MAX_FLYING = 4;
+    /** The « +N » start this far left of the crosshair (its right edge) and this far above it. */
+    private static final int START_CLEAR = 24;
+    private static final int START_RISE = 18;
     /** A capture is run on from the last two packets at most this long after the last one (one comes a second). */
     private static final long EXTRAPOLATE_MS = 1200;
     /** Height of a hill, which the client is not told: the server checks from 1 under its centre to its height. */
@@ -338,10 +341,10 @@ public final class InfluenceGauge
         }
         final int width = (int) (graphics.guiWidth() / scale);
         final int height = (int) (graphics.guiHeight() / scale);
-        // From the right of the crosshair (clear of it and of the hit marker), up and left to the gauge's right: always
-        // under the bonuses' column
-        final float startX = width / 2F + 20;
-        final float startY = height / 2F - 16;
+        // From the left of the crosshair, up and left to the gauge's right: the path never crosses the crosshair, its hit
+        // marker, the « +N PV » on its right or the big announcement under it (retours 1, point 9: they piled up there)
+        final float startRight = width / 2F - START_CLEAR;
+        final float startY = height / 2F - START_RISE;
         for (final Flyer flyer : FLYING)
         {
             final long elapsed = now - flyer.start;
@@ -349,17 +352,21 @@ public final class InfluenceGauge
             {
                 continue;
             }
+            final String text = "+" + flyer.amount;
             final float t = Math.min(1F, elapsed / (float) FLY_MS);
             final float eased = t * t;
+            final float size = 1.6F - 0.8F * eased;
+            final float startX = Math.max(endX, startRight - font.width(text) * 1.6F);
             final float px = startX + (endX - startX) * eased;
             final float py = startY + (Math.max(endY, 0) - startY) * eased;
-            final float size = 1.6F - 0.8F * eased;
             final int alpha = Math.max(4, (int) (255 * Math.min(1F, elapsed / 80F)));
             graphics.pose().pushPose();
             graphics.pose().translate(px, py, 0);
             graphics.pose().scale(size, size, 1);
-            graphics.drawString(font, "+" + flyer.amount, 0, 0, alpha << 24 | (flyer.colour & 0xFFFFFF), true);
+            graphics.drawString(font, text, 0, 0, alpha << 24 | (flyer.colour & 0xFFFFFF), true);
             graphics.pose().popPose();
+            // The objective markers, placed after, step aside rather than sit on it
+            GimmickHudLayer.cover(px * scale, py * scale, (px + (font.width(text) + 1) * size) * scale, (py + font.lineHeight * size) * scale);
         }
     }
 
