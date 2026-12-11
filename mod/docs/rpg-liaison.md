@@ -13,18 +13,39 @@ Une baguette ou un bâton se pose dans la Table de Liaison de Spell Engine et re
 | Bâton | bâton de rang 1 ou 2 | 3 |
 | Netherite ou Cristal | toute arme de rang 3 ou plus (netherite, cristal, rubis, smaragdant, aeternium, aether, uniques) | 4 |
 
-Le rang est celui des tags `rpg_series:loot_tier/tier_N_weapons` des mods d'armes. Les armes de mêlée ne sont pas concernées.
+Le rang est celui des tags `rpg_series:loot_tier/tier_N_weapons` des mods d'armes.
+
+### Armes de mêlée (décision de Duncan, 2026-12-11)
+
+Les armes de voleur, de guerrier et de paladin se lient aussi, aux mêmes règles que les baguettes et bâtons : la table leur propose directement la liste des sorts de leur classe, sans parchemin, au prix du rang du sort, et délier est gratuit. Leur **compétence fixe** (`fan_of_knives` de la dague, `whirlwind` de la double hache…) reste et ne compte pas dans les emplacements.
+
+| Arme | Classe (vivier) |
+|---|---|
+| dagues, faucilles (Rogues & Warriors, uniques d'Arsenal) | voleur (`rogue`) |
+| doubles haches, glaives (Rogues & Warriors, uniques d'Arsenal) | guerrier (`warrior`) |
+| claymores, grands marteaux, masses (Paladins, uniques d'Arsenal) | paladin (`paladin`) |
+
+Même échelle 1/2/3/4 que les baguettes et bâtons, par matériau :
+
+| Matériau | Rang | Emplacements |
+|---|---|---|
+| silex, pierre, bois | 0 | 1 |
+| fer, or (l'or n'a pas de rang de butin : compté comme le fer) | 1 | 2 |
+| diamant | 2 | 3 |
+| netherite, rubis, aeternium, aether, uniques d'Arsenal | 3 et plus | 4 |
+
+Les lances, l'épée longue d'Arsenal, les arcs, arbalètes et boucliers ne prennent aucun sort de classe.
 
 **Code : `rpg/liaison/ArmesLiees`.**
 
-- Une **table statique** liste chaque arme (identifiant, vivier, baguette ou bâton, rang, qualité, sort natif). Elle est statique parce que les tags d'objets ne sont pas encore chargés quand on modifie les composants par défaut. Une arme absente du jeu (mod non installé, armes « aether » sans le mod Aether) est simplement ignorée.
+- Une **table statique** liste chaque arme (identifiant, vivier, baguette ou bâton, rang, qualité, sort natif, mêlée). Les armes de mêlée y sont produites par matériau et par type (`meleeMateriaux`, `meleeUniques`), avec `rangMateriau` et `emplacementsMelee(rang)`. Elle est statique parce que les tags d'objets ne sont pas encore chargés quand on modifie les composants par défaut. Une arme absente du jeu (mod non installé, armes « aether » sans le mod Aether) est simplement ignorée.
 - `emplacements(baton, rang)` donne la règle ci-dessus ; un test vérifie que chaque ligne de la table la respecte.
 - `natifs(nbSorts, choix)` compte les sorts qui occupent déjà une place : ceux du conteneur, plus 1 si l'arme porte un **choix de sort** (`SPELL_CHOICE`) pas encore fait. Le sort choisi en main entre plus tard dans le conteneur et prend une place.
 - Abonnement à `ModifyDefaultComponentsEvent` en priorité `LOWEST` (après les patches de `rpg_series` et de Spell Engine). Pour chaque arme, le conteneur de sorts par défaut est gardé (accès MAGIC, sort natif) et reçoit :
   - le vivier `interregne:liaison/<vivier>` ;
   - `max_spell_count` = natifs + emplacements ;
   - `extra_tier_binding` = 1 pour les armes à 4 emplacements : les viviers n'ont que trois rangs de sorts (2, 3 et 4), il faut donc pouvoir lier deux sorts d'un même rang pour remplir la quatrième place.
-- Repli : si une arme n'a pas de conteneur, il est reconstruit depuis `SpellContainers.forMagicWeapon()` et le sort natif noté dans la table (compté dans le log `armes liables (… conteneurs reconstruits)`).
+- Repli : si une arme n'a pas de conteneur, il est reconstruit depuis `SpellContainers.forMagicWeapon()` (`forMeleeWeapon()` pour la mêlée, sans compétence fixe) et le sort natif noté dans la table (compté dans le log `armes liables (… conteneurs reconstruits)`).
 
 Comme ce sont des composants **par défaut**, toutes les piles (butin, boutique, créatif) sont liables sans conversion, et client et serveur voient la même chose.
 
@@ -42,6 +63,11 @@ Tags du registre des sorts, dans `src/main/resources/data/interregne/tags/spell/
 | `arcane_fire_frost` | les trois écoles de Wizards | `staff_wizard`, `aether_wizard_staff`, `unique_staff_damage_sw` |
 | `aqua_terra_wind` | les trois éléments | `staff_elemental`, `staff_aether`, `unique_staff_1` |
 | `arcane_fire`, `arcane_frost`, `fire_frost`, `arcane_priest` | deux écoles | bâtons uniques d'Arsenal, d'après leur choix `arsenal:weapon/staff_*` |
+| `rogue` | `#rogues:spell_book/rogue` : `slice_and_dice`, `shock_powder`, `shadow_step`, `vanish`, `bear_trap`, `mutilate` | dagues et faucilles |
+| `warrior` | `#rogues:spell_book/warrior` : `throw`, `throw_net`, `charge`, `shout`, `last_stand`, `mortal_strike` | doubles haches et glaives |
+| `paladin` | `#paladins:spell_book/paladin` : `flash_heal`, `blessed_strikes`, `divine_protection`, `judgement`, `battle_banner`, `immolation` | claymores, grands marteaux, masses |
+
+Comme les viviers d'école, ceux de classe ont deux sorts de chaque rang 2, 3 et 4 : ce sont les sorts du livre de la classe.
 
 La baguette novice de Wizards (sort natif de feu) prend le vivier `fire`.
 
@@ -60,29 +86,36 @@ Au-delà du rang 4, on paie le dernier prix. Le facteur est d'environ ×2,5 par 
 
 - Réglage : `spellBindingCosts = "80,200,500,1200"` dans la section `[rpg]` de la config serveur (`serverconfig/interregne-server.toml` du monde), synchronisée vers le client. Une liste illisible (vide, mot, prix négatif) retombe sur ces valeurs, pour qu'une faute de frappe ne rende jamais la liaison gratuite.
 - **Délier** reste gratuit et ne rembourse rien. Relier coûte de nouveau.
-- **Parchemin de sort** : la liaison par parchemin consomme le parchemin **et** coûte le même prix. Aucune liaison n'est gratuite.
+- **Parchemins** : il n'y en a plus dans le jeu (décision de Duncan, 2026-12-11). L'emplacement « parchemin » de la table est fermé : `mixin/spellengine/SpellBindingSansParcheminMixin` remplace, à la construction du menu, le 2e emplacement par un emplacement qui n'accepte rien et n'est ni dessiné ni cliquable. Il reste dans le menu pour que les numéros d'emplacements ne bougent pas entre le client et le serveur.
 - **Créatif** : rien n'est payé (Spell Engine tient déjà toutes les exigences pour remplies en créatif).
 
 **Code.**
 
 - `rpg/liaison/CoutLiaison` : prix par rang, lus dans la config (logique pure, testée en JUnit).
 - `mixin/spellengine/SpellBindingOffersMixin` (fin de `SpellBinding.offersFor`) : livre vanilla → aucune offre (plus de création de livres, quelle que soit la config de Spell Engine) ; pour tout autre objet, chaque offre passe à 0 niveau, 0 exigence de niveau, 0 lapis, alimentée sans bibliothèque.
-- `mixin/spellengine/SpellBindingClickMixin` (début de `clickMenuButton`) appelle `LiaisonServeur.avantClic` : si Spell Engine va réellement lier (état `APPLICABLE`), on compare la bourse au prix. Bourse trop courte → refus et message « Il manque X couronnes » dans la barre d'action. Sinon, la décision est mémorisée par joueur : menu, sort, prix, et une copie du parchemin s'il y en a un. Elle est prise ici parce que Spell Engine consomme le parchemin pendant la liaison, et que son événement ne dit pas si un parchemin a servi.
+- `mixin/spellengine/SpellBindingClickMixin` (début de `clickMenuButton`) appelle `LiaisonServeur.avantClic` : si Spell Engine va réellement lier (état `APPLICABLE`), on compare la bourse au prix. Bourse trop courte → refus et message « Il manque X couronnes » dans la barre d'action. Sinon, la décision est mémorisée par joueur : menu, sort, prix, et une copie du parchemin s'il y en a un (garde restée de la version avec parchemins : l'emplacement est fermé).
 - `LiaisonServeur` écoute `SpellBindingEvents.SPELL_BOUND` (après une liaison réussie) et débite le prix mémorisé, sur la même bourse que le contrôle. Si le paiement échoue quand même : le sort est délié, le parchemin rendu, et c'est journalisé. La décision est oubliée après usage, à la fermeture du menu et à la déconnexion.
 
-## Livres hors gameplay
+## Pas de sort porté (Curios)
+
+Dans le jeu de base, Spell Engine ajoute aux sorts de l'arme en main ceux de **tout objet porté en Curios** : un parchemin ou un livre posé dans l'emplacement « livre de sorts » donnait donc son sort gratuitement, sans table ni Couronnes, pour n'importe quelle classe. Cette voie est fermée pour tous, mages compris : un sort se lie à une arme, à la table, contre des Couronnes. Le parchemin reste un objet de butin à lier.
+
+- `mixin/spellengine/CuriosSortsPortesMixin` (fin de `CuriosCompat.getEquippedStacks`, la source « curios » de Spell Engine) retire de la liste les parchemins et les livres de sorts (`rpg/liaison/SortsPortes`).
+- Un parchemin ou un livre pris en créatif peut encore se poser dans l'emplacement Curios, mais il n'y donne rien. Les bijoux et reliques (anneaux, colliers, `spell_trinket`) gardent leurs sorts.
+
+## Livres et parchemins hors gameplay
 
 - **Création à la table** : coupée par `SpellBindingOffersMixin` (voir ci-dessus).
-- **Butin** : modificateur global de butin `interregne:sans_livres_de_sort` (`rpg/liaison/SansLivresDeSort`, JSON dans `data/interregne/loot_modifiers/` et `data/neoforge/loot_modifiers/global_loot_modifiers.json`). Il retire tout `spell_engine:spell_book` de n'importe quel butin. Aucun butin du pack n'en donne aujourd'hui : c'est une garde contre un mod ou une config ajoutés plus tard. Il est enregistré même sans Spell Engine (comparaison par identifiant).
+- **Butin** : modificateur global de butin `interregne:sans_livres_de_sort` (`rpg/liaison/SansLivresDeSort`, JSON dans `data/interregne/loot_modifiers/` et `data/neoforge/loot_modifiers/global_loot_modifiers.json`). Il retire tout `spell_engine:spell_book` et tout `spell_engine:spell_scroll` de n'importe quel butin. Les parchemins arrivent dans les coffres par l'injection de butin de RPG Series ; aucun butin du pack ne donne de livre aujourd'hui (garde contre un mod ou une config ajoutés plus tard). Il est enregistré même sans Spell Engine (comparaison par identifiant).
 - **Recettes** : aucune n'en produit ; un GameTest le vérifie.
-- **Créatif** : les livres restent dans l'onglet de Spell Engine (le créatif n'est pas du butin).
+- **Créatif** : livres et parchemins restent dans l'onglet de Spell Engine (le créatif n'est pas du butin).
 
 ## Écran de la table
 
 L'écran d'origine de Spell Engine est une grille d'icônes sans bouton : on ne pouvait pas y mettre un prix. La table garde son bloc, son menu serveur et son protocole ; seul l'écran change (`client/rpg/liaison/TableLiaisonScreen`).
 
 - **Ouverture** : `TableLiaisonClient` écoute `ScreenEvent.Opening` et remplace le `SpellBindingScreen` de Spell Engine par le nôtre, sur le même menu. Réenregistrer l'écran du type de menu est interdit par le vanilla (doublon). Comme l'écran d'origine, il envoie à l'ouverture le bouton 14999, qui dit au serveur si le joueur est en créatif. Un clic envoie le même numéro de bouton que l'écran d'origine ; le serveur contrôle la bourse et débite (voir « Prix »).
-- **Gauche** : le cadre de 176 px, avec l'emplacement de l'arme (une baguette estompée tant qu'il est vide), celui du parchemin (silhouette de parchemin de Spell Engine, jamais de lapis) et l'inventaire, aux places imposées par le menu. Dans l'espace libre : la bourse (couronnes portées sur soi) et une ligne d'aide.
+- **Gauche** : le cadre de 176 px, avec l'emplacement de l'arme (une baguette estompée tant qu'il est vide) et l'inventaire (l'emplacement du parchemin est fermé et caché), aux places imposées par le menu. Dans l'espace libre : la bourse (couronnes portées sur soi) et une ligne d'aide.
 - **Droite** : le panneau des sorts, 150 à 200 px de large.
   - En-tête : l'arme, son nom (sur deux lignes au besoin), puis une pastille par emplacement (dorée si prise, claire si libre) et « 1/2 emplacements ». Le sort propre à l'arme ne compte pas (infobulle).
   - Liste des sorts proposés, **groupée par rang** (« RANG II »…), une carte par sort : icône, nom (sur deux lignes au besoin, jamais tronqué en pratique), puis à droite :
@@ -91,7 +124,7 @@ L'écran d'origine de Spell Engine est une grille d'icônes sans bouton : on ne 
     - « Plus de place » (emplacements pleins) ou « Rang déjà pris » (conflit de rang), avec l'explication au survol.
   - Infobulle d'un sort : son état (« Rang II : 200 couronnes »…), puis la fiche de Spell Engine (`SpellTooltip.spellEntry`).
   - La liste défile à la molette quand elle ne tient pas (petite barre à droite) ; on ne dessine que des lignes entières.
-  - Messages à la place de la liste : sans arme « Posez une baguette ou un bâton… » ; livre vanilla « La table ne crée plus de livres de sorts » ; arme à choix (composant `SPELL_CHOICE` non vide, ex. `wizards:staff_wizard`) « Choisissez d'abord le sort propre à ce bâton… » ; parchemin posé : bandeau « seuls ses sorts sont proposés, et lier le consomme ».
+  - Messages à la place de la liste : sans arme « Posez une baguette, un bâton ou une arme de mêlée… » ; livre vanilla « La table ne crée plus de livres de sorts » ; arme à choix (composant `SPELL_CHOICE` non vide, ex. `wizards:staff_wizard`) « Choisissez d'abord le sort propre à ce bâton… ».
 - **Créatif** : rien n'est payé, les boutons sont verts et la ligne d'aide le dit.
 - **Responsive** : panneau à droite tant que la largeur GUI laisse 150 px à côté du cadre (dès 338 px de large : c'est le cas à l'échelle 4 en 1553×1011, 388×252), sinon sous l'inventaire. Le panneau prend jusqu'à 220 px de haut, ce qui affiche les 6 sorts d'un vivier d'école sans défiler. Sous l'inventaire, il est large et court : les pastilles d'emplacements passent sur la ligne du nom de l'arme, et si la hauteur manque les marges tombent à 2 px ; la plus petite fenêtre que donne l'échelle GUI automatique (320×240) garde ainsi l'en-tête, un rang et un sort, le reste défile.
 - **Prix affichés** : `CoutLiaison.prix(rang)`, lu dans la config serveur synchronisée : le serveur et l'écran ont le même chiffre.
@@ -101,7 +134,7 @@ L'écran d'origine de Spell Engine est une grille d'icônes sans bouton : on ne 
 **UiShot** (`client/rpg/liaison/LiaisonUiShots`, menu construit côté client avec des offres factices, rien n'est envoyé au serveur) :
 
 ```properties
-screen=liaison,liaison-riche,liaison-pleine,liaison-conflit,liaison-choix,liaison-vide,liaison-livre,liaison-hotbar
+screen=liaison,liaison-riche,liaison-pleine,liaison-conflit,liaison-choix,liaison-melee,liaison-vide,liaison-livre,liaison-hotbar
 sizes=1553x1011@4,1553x1011@3,1553x1011@2,854x480@1,1280x960@4
 ```
 
@@ -114,6 +147,7 @@ sizes=1553x1011@4,1553x1011@3,1553x1011@2,854x480@1,1280x960@4
 | `liaison-pleine` | ses deux emplacements pris : « Lié », « Délier », « Plus de place » |
 | `liaison-conflit` | bâton arcanique avec un sort de rang II, 600 couronnes : « Rang déjà pris », rang III payable, rang IV « 600/1 200 » |
 | `liaison-choix` | `wizards:staff_wizard` dont le sort n'est pas encore choisi |
+| `liaison-melee` | `rogues:iron_dagger` (vivier voleur), un sort de rang 2 déjà lié, 500 couronnes : rang 3 payable, rang 4 gris |
 | `liaison-vide`, `liaison-livre` | sans arme ; livre vanilla |
 | `liaison-hotbar` | pas d'écran : le HUD avec une baguette arcanique en netherite à 5 sorts en main |
 
@@ -121,7 +155,7 @@ sizes=1553x1011@4,1553x1011@3,1553x1011@2,854x480@1,1280x960@4
 
 ## Tests
 
-- JUnit `ArmesLieesTest` : règle par qualité, `natifs(0, true) = 1`, `extra_tier_binding`, chaque ligne de la table conforme à sa qualité, armes de mêlée absentes, chaque vivier présent en JSON avec ses écoles et sans `required: true`.
+- JUnit `ArmesLieesTest` : règle par qualité, `natifs(0, true) = 1`, `extra_tier_binding`, chaque ligne de la table conforme à sa qualité, armes de mêlée rangées dans leur classe avec 1/2/3/4 emplacements par matériau (lances, épée longue, arcs et boucliers absents), chaque vivier présent en JSON avec ses écoles et sans `required: true`.
 - JUnit `CoutLiaisonTest` : prix des rangs 0 à 5 (et rang négatif), liste courte ou avec espaces, config illisible → valeurs par défaut.
 - GameTests `LiaisonTests` (`./gradlew runGameTestServer`, avec Spell Engine et Wizards dans `run/gametest/mods`) :
   - `offres_baguette` : `wizards:wand_arcane` reçoit des offres du vivier arcane, toutes sans niveau, lapis ni bibliothèque ; une épée n'en reçoit aucune ; un livre vanilla non plus ;
@@ -129,6 +163,11 @@ sizes=1553x1011@4,1553x1011@3,1553x1011@2,854x480@1,1280x960@4
   - `paiement_survie` : joueur en **survie** (les joueurs fictifs de GameTest sont en créatif, on ne retire jamais l'exemption créative) avec 1 000 couronnes → sort lié, prix exact débité, niveaux d'XP intacts ;
   - `refus_dix_couronnes` : rien de lié, rien de pris ;
   - `emplacements_pleins` : baguette novice pleine → seconde liaison refusée, rien de débité ;
-  - `liaison_par_parchemin` : parchemin consommé, prix débité une seule fois ;
   - `creatif_sans_debit` : la même liaison en créatif ne prend rien ;
+  - `parchemins` : comme `livres` pour `spell_engine:spell_scroll` (coffres vanilla où RPG Series injecte des parchemins compris : désert, cité antique) ;
   - `livres` : le modificateur global retire le livre, 200 tirages de `wizards:chests/village_wizard` et de deux coffres vanilla sans livre, aucune recette n'en produit, un onglet créatif en propose.
+- GameTests `LiaisonMeleeTests` (avec Rogues & Warriors, Paladins et Curios dans `run/gametest/mods`) :
+  - `melee_voleur`, `melee_guerrier`, `melee_paladin` : dague de fer, double hache de fer, claymore de fer → offres du seul vivier de la classe ; l'emplacement parchemin refuse un parchemin ; un sort du vivier se lie sans parchemin, le prix est débité, la compétence fixe reste, et le sort figure parmi les sorts lançables de Spell Engine avec l'arme en main ;
+  - `melee_emplacements` : silex 1, fer 2, diamant 3, netherite 4, compétence fixe en plus ;
+  - `melee_limite` : dague de silex pleine → seconde liaison refusée, seule la première est payée ;
+  - `curios_sans_sort_gratuit` : un parchemin de voleur puis un parchemin de mage posés pour de vrai dans l'emplacement Curios « livre de sorts » ne donnent aucun sort lançable, dague ou baguette en main.

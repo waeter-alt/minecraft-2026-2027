@@ -29,7 +29,7 @@ Les trois lots sont codés et prouvés par build, JUnit, GameTests (Spell Engine
 
 | Lot | Ce qui marche | Preuve |
 |---|---|---|
-| 1. Sorts sur les armes | Baguettes et bâtons des mods d'armes liables à la Table de Liaison sans livre, emplacements selon la qualité, prix en Couronnes débité de l'inventaire selon le rang du sort ; niveaux et lapis retirés du coût ; plus aucun livre créé à la table ni trouvé dans un butin, toujours dans l'onglet créatif ; écran de la table refait avec le prix dans le bouton « Lier » | JUnit `ArmesLieesTest`, `CoutLiaisonTest` ; GameTests `LiaisonTests` (offres, emplacements, paiement d'un joueur en survie, refus à 10 couronnes, emplacements pleins, parchemin, créatif gratuit, livres) ; UiShot `liaison*` |
+| 1. Sorts sur les armes | Baguettes, bâtons et armes de mêlée (voleur, guerrier, paladin) liables à la Table de Liaison sans livre ni parchemin, emplacements selon la qualité, prix en Couronnes débité de l'inventaire selon le rang du sort ; niveaux et lapis retirés du coût ; plus aucun livre ni parchemin créé à la table ou trouvé dans un butin, toujours dans l'onglet créatif ; plus de sort gratuit porté en Curios ; écran de la table refait avec le prix dans le bouton « Lier » | JUnit `ArmesLieesTest`, `CoutLiaisonTest` ; GameTests `LiaisonTests` (offres, emplacements, paiement d'un joueur en survie, refus à 10 couronnes, emplacements pleins, créatif gratuit, livres, parchemins), `LiaisonMeleeTests` (voleur, guerrier, paladin, emplacements, limite, Curios) ; UiShot `liaison*` |
 | 2. XP de colonie | L'arbre K gagne de l'XP quand l'hôtel de ville monte, quand un bâtiment est construit ou amélioré, quand un relais ou une route commerciale neuve est terminé, et pour chaque présent du camp qui gagne un siège ; rien pour le créatif, les réparations, les démolitions | JUnit `XpColonieTest` ; GameTests `XpColonieTests` (vrai événement MineColonies et vrai Puffish, montant et destinataires de chaque source) |
 | 3. Montée de niveau | Annonce de la maquette en couche HUD : barre qui se remplit, impact doré, bannière « NIVEAU SUPÉRIEUR », plaque « +N points │ [K] », badge à pastille à droite de la barre d'action, une seule ligne de chat ; jamais bloquante, en attente tant qu'un écran est ouvert ; plusieurs niveaux ou deux arbres d'un coup = une seule annonce « +N » ; sons `.ogg` faits maison | JUnit `MonteesEnAttenteTest`, `MonteeNiveauLayoutTest` ; GameTests `MonteeNiveauTests` ; UiShot `niveau*` |
 
@@ -50,7 +50,7 @@ Tous réglables dans la config serveur (`serverconfig/interregne-server.toml` du
 | 3 | 500 | un peu moins qu'un bâton d'école (650) |
 | 4 | 1 200 | entre un bâton de cristal (1 500) et une banque régionale niveau 2 (1 000) |
 
-Environ ×2,5 par rang. Un bâton d'école rempli (rangs 2, 3 et 4) revient à 1 900 couronnes, trois fois le prix du bâton : les sorts sont le vrai investissement du mage. Délier est gratuit et ne rembourse rien ; une liaison par parchemin coûte le même prix ; le créatif ne paie rien.
+Environ ×2,5 par rang. Un bâton d'école rempli (rangs 2, 3 et 4) revient à 1 900 couronnes, trois fois le prix du bâton : les sorts sont le vrai investissement du mage. Délier est gratuit et ne rembourse rien ; il n'y a plus de parchemins ; le créatif ne paie rien.
 
 **XP de colonie** (`[rpg.xpColonie]`), donnée aux deux arbres (classe et arme), comme l'XP de combat :
 

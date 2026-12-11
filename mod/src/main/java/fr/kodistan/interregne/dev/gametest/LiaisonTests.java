@@ -42,9 +42,6 @@ import net.spell_engine.api.spell.container.SpellChoice;
 import net.spell_engine.api.spell.container.SpellContainer;
 import net.spell_engine.api.spell.container.SpellContainerHelper;
 import net.spell_engine.api.spell.registry.SpellRegistry;
-import net.spell_engine.api.tags.SpellEngineItemTags;
-import net.spell_engine.item.ScrollItem;
-import net.spell_engine.item.SpellEngineItems;
 import net.spell_engine.spellbinding.SpellBinding;
 import net.spell_engine.spellbinding.SpellBindingBlock;
 import net.spell_engine.spellbinding.SpellBindingScreenHandler;
@@ -54,7 +51,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.stream.StreamSupport;
 
 /**
  * Lot 1 on a real server with the real Spell Engine and Wizards (docs/rpg-liaison.md): run with
@@ -340,40 +336,6 @@ public final class LiaisonTests
         });
     }
 
-    /** With a scroll: the scroll is consumed and the price taken once. */
-    @GameTest(template = "empty")
-    public static void liaison_par_parchemin(final GameTestHelper helper)
-    {
-        if (!spellEngine(helper))
-        {
-            return;
-        }
-        objet(helper, "wizards:wand_arcane").ifPresent(baguette -> {
-            final TagKey<Spell> arcane = TagKey.create(SpellRegistry.KEY, ResourceLocation.parse("wizards:spell_book/arcane"));
-            final Holder<Spell> sort = StreamSupport.stream(SpellRegistry.from(helper.getLevel()).getTagOrEmpty(arcane).spliterator(), false)
-              .filter(s -> s.value().tier > 0 && s.value().learn != null)
-              .findFirst()
-              .orElseThrow(() -> new IllegalStateException("vivier arcane vide"));
-            final ItemStack parchemin = new ItemStack(SpellEngineItems.SCROLL.get());
-            ScrollItem.applySpell(parchemin, sort, null);
-            vrai(parchemin.is(SpellEngineItemTags.SPELL_BOOK_MERGEABLE), "le parchemin n'est pas dans #spell_engine:spell_book_mergeable");
-
-            final ServerPlayer player = joueur(helper, GameType.SURVIVAL, 2000);
-            final SpellBindingScreenHandler menu = table(helper, player, baguette);
-            menu.getSlot(1).set(parchemin);
-            vrai(menu.spellId[0] >= 0 && menu.spellId[1] < 0, "le mode parchemin devrait offrir un seul sort");
-            vrai(id(sort(helper, menu.spellId[0]).orElseThrow()).equals(id(sort)), "l'offre n'est pas le sort du parchemin");
-            final long prix = CoutLiaison.prix(sort.value().tier);
-            vrai(menu.clickMenuButton(player, 0), "liaison par parchemin refusée");
-            // The offers are recomputed once the scroll is gone (back to the weapon's pool): check the spell itself
-            vrai(conteneur(menu.getSlot(0).getItem()).spell_ids().contains(id(sort).toString()), "le sort du parchemin n'est pas lié");
-            vrai(menu.getSlot(1).getItem().isEmpty(), "le parchemin n'est pas consommé");
-            attendu(helper, 2000 - prix, Wallet.value(bourse(player)), "bourse : prix pris une seule fois");
-            attendu(helper, 0, player.getInventory().countItem(SpellEngineItems.SCROLL.get()), "parchemin rendu alors que le paiement a réussi");
-            helper.succeed();
-        });
-    }
-
     /** Counter-check: the same click by a creative player binds and takes nothing. */
     @GameTest(template = "empty")
     public static void creatif_sans_debit(final GameTestHelper helper)
@@ -399,11 +361,25 @@ public final class LiaisonTests
     @GameTest(template = "empty", timeoutTicks = 200)
     public static void livres(final GameTestHelper helper)
     {
-        if (!spellEngine(helper))
+        if (spellEngine(helper))
         {
-            return;
+            horsGameplay(helper, SansLivresDeSort.LIVRE, "livre de sort");
         }
-        final Item livre = BuiltInRegistries.ITEM.getOptional(SansLivresDeSort.LIVRE).orElseThrow(() -> new IllegalStateException("spell_engine:spell_book introuvable"));
+    }
+
+    /** Spell scrolls, the same way: no scroll in loot (where RPG Series injects them) nor recipes, only in creative. */
+    @GameTest(template = "empty", timeoutTicks = 200)
+    public static void parchemins(final GameTestHelper helper)
+    {
+        if (spellEngine(helper))
+        {
+            horsGameplay(helper, SansLivresDeSort.PARCHEMIN, "parchemin de sort");
+        }
+    }
+
+    private static void horsGameplay(final GameTestHelper helper, final ResourceLocation id, final String nom)
+    {
+        final Item livre = BuiltInRegistries.ITEM.getOptional(id).orElseThrow(() -> new IllegalStateException(id + " introuvable"));
         final Vec3 origine = Vec3.atCenterOf(helper.absolutePos(BlockPos.ZERO));
         final LootParams params = new LootParams.Builder(helper.getLevel()).withParameter(LootContextParams.ORIGIN, origine).create(LootContextParamSets.CHEST);
 
@@ -411,10 +387,11 @@ public final class LiaisonTests
         final ObjectArrayList<ItemStack> butin = new ObjectArrayList<>(List.of(new ItemStack(livre), new ItemStack(Items.APPLE)));
         final ObjectArrayList<ItemStack> modifie = CommonHooks.modifyLoot(ResourceLocation.withDefaultNamespace("chests/simple_dungeon"), butin,
           new LootContext.Builder(params).create(Optional.empty()));
-        vrai(modifie.stream().noneMatch(s -> s.is(livre)), "le modificateur global n'a pas retiré le livre : " + modifie);
-        vrai(modifie.stream().anyMatch(s -> s.is(Items.APPLE)), "le modificateur a retiré autre chose que le livre : " + modifie);
+        vrai(modifie.stream().noneMatch(s -> s.is(livre)), "le modificateur global n'a pas retiré le " + nom + " : " + modifie);
+        vrai(modifie.stream().anyMatch(s -> s.is(Items.APPLE)), "le modificateur a retiré autre chose que le " + nom + " : " + modifie);
 
-        for (final String table : List.of("wizards:chests/village_wizard", "minecraft:chests/simple_dungeon", "minecraft:chests/stronghold_library"))
+        for (final String table : List.of("wizards:chests/village_wizard", "minecraft:chests/simple_dungeon", "minecraft:chests/stronghold_library",
+          "minecraft:chests/desert_pyramid", "minecraft:chests/ancient_city"))
         {
             final ResourceKey<LootTable> cle = ResourceKey.create(Registries.LOOT_TABLE, ResourceLocation.parse(table));
             final LootTable loot = helper.getLevel().getServer().reloadableRegistries().getLootTable(cle);
@@ -423,14 +400,14 @@ public final class LiaisonTests
             {
                 for (final ItemStack stack : loot.getRandomItems(params))
                 {
-                    vrai(!stack.is(livre), "livre de sort dans " + table + " au tirage " + tirage);
+                    vrai(!stack.is(livre), nom + " dans " + table + " au tirage " + tirage);
                 }
             }
         }
 
         for (final RecipeHolder<?> recette : helper.getLevel().getRecipeManager().getRecipes())
         {
-            vrai(!recette.value().getResultItem(helper.getLevel().registryAccess()).is(livre), "la recette " + recette.id() + " produit un livre de sort");
+            vrai(!recette.value().getResultItem(helper.getLevel().registryAccess()).is(livre), "la recette " + recette.id() + " produit un " + nom);
         }
 
         CreativeModeTabs.tryRebuildTabContents(helper.getLevel().enabledFeatures(), true, helper.getLevel().registryAccess());
@@ -443,7 +420,7 @@ public final class LiaisonTests
                 break;
             }
         }
-        vrai(enCreatif, "aucun onglet créatif ne propose de livre de sort");
+        vrai(enCreatif, "aucun onglet créatif ne propose de " + nom);
         helper.succeed();
     }
 }

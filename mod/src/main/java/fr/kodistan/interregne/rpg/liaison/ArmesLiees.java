@@ -19,8 +19,8 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Wands and staves that take bound spells at the Spell Binding table, and how many slots each quality gets
- * (docs/rpg-liaison.md, « Emplacements »). Only wired when Spell Engine is loaded (RpgCompat).
+ * Wands, staves and the rogue, warrior and paladin melee weapons that take bound spells at the Spell Binding table,
+ * and how many slots each quality gets (docs/rpg-liaison.md, « Emplacements »). Only wired when Spell Engine is loaded (RpgCompat).
  * <p>
  * The table is static because item tags are not loaded yet when default components are modified. The pure part
  * (table, {@link #emplacements}, {@link #natifs}) names no Spell Engine type, so JUnit reads it without the mod; the
@@ -29,13 +29,17 @@ import java.util.Optional;
 public final class ArmesLiees
 {
     /**
-     * The four qualities of the brief, with their slot count (bound spells on top of the weapon's own spell).
+     * The four qualities of the brief, with their slot count (bound spells on top of the weapon's own spell). Melee
+     * weapons follow the same 1/2/3/4 ladder by material: stone, flint or wood 1, iron or gold 2, diamond 3.
      */
     public enum Qualite
     {
         BAGUETTE_NOVICE(1),
         BAGUETTE_ECOLE(2),
         BATON(3),
+        MELEE_COMMUNE(1),
+        MELEE_FER(2),
+        MELEE_DIAMANT(3),
         SUPERIEURE(4);
 
         public final int emplacements;
@@ -56,17 +60,18 @@ public final class ArmesLiees
      * @param qualite quality of the brief, checked against {@link #emplacements(boolean, int)} by the tests
      * @param natif   the weapon's own spell, null for a weapon whose spell is chosen in hand (SPELL_CHOICE); only used
      *                to rebuild the container if the item has none
+     * @param melee   rogue, warrior or paladin melee weapon: its fixed weapon skill stays on top of the slots
      */
-    public record Arme(String id, String vivier, boolean baton, int rang, Qualite qualite, String natif)
+    public record Arme(String id, String vivier, boolean baton, int rang, Qualite qualite, String natif, boolean melee)
     {
         public boolean choix()
         {
-            return natif == null;
+            return !melee && natif == null;
         }
 
         public int emplacements()
         {
-            return ArmesLiees.emplacements(baton, rang);
+            return melee ? ArmesLiees.emplacementsMelee(rang) : ArmesLiees.emplacements(baton, rang);
         }
 
         public ResourceLocation tag()
@@ -88,6 +93,9 @@ public final class ArmesLiees
     public static final String ARCANE_FROST = "arcane_frost";
     public static final String FIRE_FROST = "fire_frost";
     public static final String ARCANE_PRIEST = "arcane_priest";
+    public static final String ROGUE = "rogue";
+    public static final String WARRIOR = "warrior";
+    public static final String PALADIN = "paladin";
 
     private static final Map<String, Arme> ARMES = new LinkedHashMap<>();
 
@@ -162,6 +170,24 @@ public final class ArmesLiees
         staff("arsenal:unique_staff_heal_1", ARCANE_PRIEST, 5, Qualite.SUPERIEURE, null);
         staff("arsenal:unique_staff_heal_2", PRIEST, 5, Qualite.SUPERIEURE, "paladins:holy_shock");
         staff("arsenal:unique_staff_heal_sw", PRIEST, 5, Qualite.SUPERIEURE, "paladins:holy_shock");
+
+        // Melee weapons: the class of each weapon type, as Rogues & Warriors and Paladins share them out. Golden is
+        // outside the loot tiers: it counts as iron. Aether only exists with the Aether mod. Spears and the longsword
+        // (archer / generic weapons) take no class spells.
+        meleeMateriaux("rogues", "dagger", ROGUE, "flint", "iron", "golden", "diamond", "netherite", "aeternium", "ruby", "aether");
+        meleeMateriaux("rogues", "sickle", ROGUE, "iron", "golden", "diamond", "netherite", "aeternium", "ruby", "aether");
+        meleeMateriaux("rogues", "double_axe", WARRIOR, "stone", "iron", "golden", "diamond", "netherite", "aeternium", "ruby", "aether");
+        meleeMateriaux("rogues", "glaive", WARRIOR, "iron", "golden", "diamond", "netherite", "aeternium", "ruby", "aether");
+        meleeMateriaux("paladins", "claymore", PALADIN, "stone", "iron", "golden", "diamond", "netherite", "aeternium", "ruby", "aether");
+        meleeMateriaux("paladins", "great_hammer", PALADIN, "wooden", "stone", "iron", "golden", "diamond", "netherite", "aeternium", "ruby", "aether");
+        meleeMateriaux("paladins", "mace", PALADIN, "iron", "golden", "diamond", "netherite", "aeternium", "ruby", "aether");
+        meleeUniques("dagger", ROGUE);
+        meleeUniques("sickle", ROGUE);
+        meleeUniques("double_axe", WARRIOR);
+        meleeUniques("glaive", WARRIOR);
+        meleeUniques("claymore", PALADIN);
+        meleeUniques("hammer", PALADIN);
+        meleeUniques("mace", PALADIN);
     }
 
     private ArmesLiees()
@@ -170,12 +196,68 @@ public final class ArmesLiees
 
     private static void wand(final String id, final String vivier, final int rang, final Qualite qualite, final String natif)
     {
-        ARMES.put(id, new Arme(id, vivier, false, rang, qualite, natif));
+        ARMES.put(id, new Arme(id, vivier, false, rang, qualite, natif, false));
     }
 
     private static void staff(final String id, final String vivier, final int rang, final Qualite qualite, final String natif)
     {
-        ARMES.put(id, new Arme(id, vivier, true, rang, qualite, natif));
+        ARMES.put(id, new Arme(id, vivier, true, rang, qualite, natif, false));
+    }
+
+    private static void meleeMateriaux(final String mod, final String type, final String vivier, final String... materiaux)
+    {
+        for (final String materiau : materiaux)
+        {
+            melee(mod + ":" + materiau + "_" + type, vivier, rangMateriau(materiau));
+        }
+    }
+
+    private static void meleeUniques(final String type, final String vivier)
+    {
+        for (final String suffixe : List.of("1", "2", "sw"))
+        {
+            melee("arsenal:unique_" + type + "_" + suffixe, vivier, 5);
+        }
+    }
+
+    private static void melee(final String id, final String vivier, final int rang)
+    {
+        ARMES.put(id, new Arme(id, vivier, false, rang, qualiteMelee(rang), null, true));
+    }
+
+    /**
+     * rpg_series loot tier of a melee material (tags rpg_series:loot_tier/tier_N_weapons); golden has none: as iron.
+     */
+    public static int rangMateriau(final String materiau)
+    {
+        return switch (materiau)
+        {
+            case "flint", "stone", "wooden" -> 0;
+            case "iron", "golden" -> 1;
+            case "diamond" -> 2;
+            case "netherite" -> 3;
+            case "aeternium", "ruby", "aether" -> 4;
+            default -> throw new IllegalArgumentException("matériau inconnu : " + materiau);
+        };
+    }
+
+    /**
+     * Slots of a melee weapon, the wand and staff ladder by material: tier 0 1, tier 1 2, tier 2 3, tier 3 and up 4.
+     */
+    public static int emplacementsMelee(final int rang)
+    {
+        return Math.min(4, Math.max(0, rang) + 1);
+    }
+
+    private static Qualite qualiteMelee(final int rang)
+    {
+        return switch (emplacementsMelee(rang))
+        {
+            case 1 -> Qualite.MELEE_COMMUNE;
+            case 2 -> Qualite.MELEE_FER;
+            case 3 -> Qualite.MELEE_DIAMANT;
+            default -> Qualite.SUPERIEURE;
+        };
     }
 
     /**
@@ -270,7 +352,7 @@ public final class ArmesLiees
                 {
                     // Fallback: the item has no container (another version, or a patch removed it): rebuild the one its
                     // mod declares, from the table
-                    actuel = SpellContainers.forMagicWeapon();
+                    actuel = arme.melee() ? SpellContainers.forMeleeWeapon() : SpellContainers.forMagicWeapon();
                     if (arme.natif() != null)
                     {
                         actuel = actuel.withSpellId(ResourceLocation.parse(arme.natif()));

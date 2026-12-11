@@ -93,9 +93,27 @@ class ArmesLieesTest
     }
 
     @Test
-    void meleeWeaponsAreNotBindable()
+    void meleeWeaponsTakeTheirClassSpells()
     {
-        for (final String id : Set.of("paladins:iron_claymore", "paladins:diamond_mace", "arsenal:unique_claymore_1", "arsenal:unique_spear_sw"))
+        assertEquals(ArmesLiees.ROGUE, ArmesLiees.armes().get("rogues:iron_dagger").vivier());
+        assertEquals(ArmesLiees.ROGUE, ArmesLiees.armes().get("arsenal:unique_sickle_sw").vivier());
+        assertEquals(ArmesLiees.WARRIOR, ArmesLiees.armes().get("rogues:diamond_glaive").vivier());
+        assertEquals(ArmesLiees.WARRIOR, ArmesLiees.armes().get("arsenal:unique_double_axe_1").vivier());
+        assertEquals(ArmesLiees.PALADIN, ArmesLiees.armes().get("paladins:iron_claymore").vivier());
+        assertEquals(ArmesLiees.PALADIN, ArmesLiees.armes().get("arsenal:unique_hammer_2").vivier());
+        // Same 1/2/3/4 ladder as the wands and staves, by material
+        assertEquals(1, slots("rogues:flint_dagger"));
+        assertEquals(1, slots("paladins:wooden_great_hammer"));
+        assertEquals(2, slots("rogues:iron_dagger"));
+        assertEquals(2, slots("rogues:golden_double_axe"));
+        assertEquals(3, slots("paladins:diamond_mace"));
+        assertEquals(4, slots("rogues:netherite_glaive"));
+        assertEquals(4, slots("paladins:ruby_claymore"));
+        assertEquals(4, slots("arsenal:unique_dagger_1"));
+        // The fixed weapon skill is not a spell to choose
+        assertFalse(ArmesLiees.armes().get("rogues:iron_dagger").choix());
+        // No class pool for spears, the longsword, bows or shields
+        for (final String id : Set.of("arsenal:unique_spear_sw", "arsenal:unique_longsword_sw", "paladins:iron_kite_shield", "arsenal:unique_longbow_1"))
         {
             assertFalse(ArmesLiees.armes().containsKey(id), id);
         }
@@ -132,6 +150,15 @@ class ArmesLieesTest
         if (arme.rang() >= 3)
         {
             return Qualite.SUPERIEURE;
+        }
+        if (arme.melee())
+        {
+            return switch (arme.rang())
+            {
+                case 0 -> Qualite.MELEE_COMMUNE;
+                case 1 -> Qualite.MELEE_FER;
+                default -> Qualite.MELEE_DIAMANT;
+            };
         }
         if (arme.baton())
         {

@@ -39,6 +39,7 @@ import java.util.function.Consumer;
  * <li>{@code liaison-conflit}: a staff with a rank II spell (« Rang déjà pris ») and 600 Couronnes (one button green,
  * one grey);</li>
  * <li>{@code liaison-choix}: a staff whose own spell is still to be chosen;</li>
+ * <li>{@code liaison-melee}: an iron dagger, its rogue pool, one rogue spell already bound, 500 Couronnes;</li>
  * <li>{@code liaison-vide}: no weapon; {@code liaison-livre}: a vanilla book;</li>
  * <li>{@code liaison-hotbar}: no screen, the HUD with a netherite wand of 5 spells in hand (Spell Engine's spell
  * bar beside the hotbar).</li>
@@ -47,7 +48,7 @@ import java.util.function.Consumer;
  */
 public final class LiaisonUiShots
 {
-    public static final List<String> CIBLES = List.of("liaison", "liaison-riche", "liaison-pleine", "liaison-conflit", "liaison-choix", "liaison-vide",
+    public static final List<String> CIBLES = List.of("liaison", "liaison-riche", "liaison-pleine", "liaison-conflit", "liaison-choix", "liaison-melee", "liaison-vide",
       "liaison-livre", "liaison-hotbar");
 
     private LiaisonUiShots()
@@ -93,6 +94,7 @@ public final class LiaisonUiShots
                 case "liaison-pleine" -> () -> table("wizards:wand_arcane", 500_000L, stack -> bind(stack, 2, 3));
                 case "liaison-conflit" -> () -> table("wizards:staff_arcane", 600L, stack -> bind(stack, 2));
                 case "liaison-choix" -> () -> table("wizards:staff_wizard", 500_000L, stack -> {});
+                case "liaison-melee" -> () -> table("rogues:iron_dagger", 500L, stack -> bind(stack, 2));
                 case "liaison-vide" -> () -> table(null, 0L, stack -> {});
                 case "liaison-livre" -> () -> table("minecraft:book", 500_000L, stack -> {});
                 case "liaison-hotbar" -> Cibles::hotbar;

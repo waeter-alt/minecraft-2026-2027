@@ -15,7 +15,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.items.wrapper.PlayerMainInvWrapper;
@@ -25,7 +24,6 @@ import net.spell_engine.api.spell.container.SpellChoice;
 import net.spell_engine.api.spell.container.SpellContainer;
 import net.spell_engine.api.spell.container.SpellContainerHelper;
 import net.spell_engine.api.spell.registry.SpellRegistry;
-import net.spell_engine.api.tags.SpellEngineItemTags;
 import net.spell_engine.client.gui.SpellTooltip;
 import net.spell_engine.client.util.SpellRender;
 import net.spell_engine.spellbinding.SpellBinding;
@@ -42,7 +40,8 @@ import java.util.TreeMap;
  * Our face of Spell Engine's Spell Binding Table (docs/rpg-liaison.md, « Écran »): the block, its menu and its
  * protocol stay Spell Engine's; only the screen changes, to put the price in Couronnes inside a « Lier » button.
  * <p>
- * Left, the 176-pixel frame with the weapon slot, the scroll slot and the inventory, at the places the menu imposes.
+ * Left, the 176-pixel frame with the weapon slot and the inventory, at the places the menu imposes (the scroll slot is
+ * closed: no scroll in the game any more).
  * Right (or below when the window is too narrow), the weapon's spells grouped by rank, each with its price button,
  * or a chip when it cannot be bound (« Lié », « Plus de place », « Rang déjà pris »). A click sends the same button
  * id as Spell Engine's own screen; the server checks the purse and takes the price.
@@ -71,7 +70,6 @@ public final class TableLiaisonScreen extends AbstractContainerScreen<SpellBindi
     /** Spell Engine's own screen sends it on opening, so the server knows whether the player is in creative. */
     private static final int INIT_SYNC_ID = SpellBindingScreenHandler.INIT_SYNC_ID;
 
-    private static final ResourceLocation PLACEHOLDER_SCROLL = ResourceLocation.fromNamespaceAndPath("spell_engine", "item/placeholder/scroll");
     private static final ItemStack GHOST_WAND = new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse("wizards:wand_novice")));
 
     private record Hit(int x, int y, int width, int height, Runnable action)
@@ -204,7 +202,10 @@ public final class TableLiaisonScreen extends AbstractContainerScreen<SpellBindi
         Ui.plate(graphics, leftPos, topPos, leftPos + FRAME_W, topPos + FRAME_H, Palette.PAPER, Palette.EDGE, Palette.PAPER_LIGHT);
         for (final Slot slot : menu.slots)
         {
-            well(graphics, leftPos + slot.x - 1, topPos + slot.y - 1);
+            if (slot.isActive())
+            {
+                well(graphics, leftPos + slot.x - 1, topPos + slot.y - 1);
+            }
         }
         renderEmptySlots(graphics, mouseX, mouseY);
         renderPurse(graphics);
@@ -231,13 +232,11 @@ public final class TableLiaisonScreen extends AbstractContainerScreen<SpellBindi
     }
 
     /**
-     * What goes in the two table slots when they are empty: a faded wand and Spell Engine's scroll outline, with a
-     * hint on hover.
+     * What goes in the weapon slot when it is empty: a faded wand, with a hint on hover.
      */
     private void renderEmptySlots(final GuiGraphics graphics, final int mouseX, final int mouseY)
     {
         final Slot weapon = menu.getSlot(0);
-        final Slot scroll = menu.getSlot(1);
         if (!weapon.hasItem())
         {
             final int x = leftPos + weapon.x;
@@ -252,17 +251,7 @@ public final class TableLiaisonScreen extends AbstractContainerScreen<SpellBindi
             }
             if (Ui.inside(mouseX, mouseY, x, y, 16, 16))
             {
-                hint = "Posez ici une baguette ou un bâton.";
-            }
-        }
-        if (!scroll.hasItem())
-        {
-            final int x = leftPos + scroll.x;
-            final int y = topPos + scroll.y;
-            graphics.blit(x, y, 0, 16, 16, minecraft.getTextureAtlas(InventoryMenu.BLOCK_ATLAS).apply(PLACEHOLDER_SCROLL));
-            if (Ui.inside(mouseX, mouseY, x, y, 16, 16))
-            {
-                hint = "Parchemin de sort, facultatif : il permet de lier le sort qu'il porte, et il est consommé.";
+                hint = "Posez ici une baguette, un bâton ou une arme de mêlée.";
             }
         }
     }
@@ -311,13 +300,13 @@ public final class TableLiaisonScreen extends AbstractContainerScreen<SpellBindi
         if (weapon.isEmpty())
         {
             Ui.label(graphics, font, "SORTS", x, y);
-            message(graphics, x, y + 14, width, "Posez une baguette ou un bâton dans l'emplacement de gauche. Chaque sort lié se paie en couronnes, selon son rang.");
+            message(graphics, x, y + 14, width, "Posez une baguette, un bâton ou une arme de mêlée dans l'emplacement de gauche. Chaque sort lié se paie en couronnes, selon son rang.");
             return;
         }
         if (menu.getMode() == SpellBinding.Mode.BOOK)
         {
             header(graphics, mouseX, mouseY, x, y, width, weapon, null);
-            message(graphics, x, y + 24, width, "La table ne crée plus de livres de sorts. Posez une baguette ou un bâton pour y lier des sorts.");
+            message(graphics, x, y + 24, width, "La table ne crée plus de livres de sorts. Posez une arme pour y lier des sorts.");
             return;
         }
         final SpellContainer container = SpellContainerHelper.containerFromItemStack(weapon);
@@ -328,15 +317,10 @@ public final class TableLiaisonScreen extends AbstractContainerScreen<SpellBindi
             message(graphics, x, y, width, "Choisissez d'abord le sort propre à ce bâton : prenez-le en main et faites un clic droit. Vous pourrez ensuite lier d'autres sorts ici.");
             return;
         }
-        final boolean byScroll = menu.getSlot(1).getItem().is(SpellEngineItemTags.SPELL_BOOK_MERGEABLE);
-        if (byScroll)
-        {
-            y += Ui.notice(graphics, font, x, y, width, "Parchemin posé : seuls ses sorts sont proposés, et lier le consomme.", Ui.State.WAIT) + 4;
-        }
         final List<Entree> entries = entries(weapon);
         if (entries.isEmpty())
         {
-            message(graphics, x, y, width, byScroll ? "Ce parchemin ne porte aucun sort que cette arme peut recevoir." : "Aucun sort à lier sur cette arme.");
+            message(graphics, x, y, width, "Aucun sort à lier sur cette arme.");
             return;
         }
         renderList(graphics, mouseX, mouseY, x, y, width, panelY + panelH - 5, entries, weapon);

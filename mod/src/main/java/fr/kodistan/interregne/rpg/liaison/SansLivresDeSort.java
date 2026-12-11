@@ -19,15 +19,17 @@ import java.util.List;
 import java.util.function.Supplier;
 
 /**
- * Keeps spell books out of every loot table (docs/rpg-liaison.md, « Livres hors gameplay »). No pack content drops
- * them today; this guards against a mod or config added later. The creative tab is not loot, so the books stay there.
+ * Keeps spell books and spell scrolls out of every loot table (docs/rpg-liaison.md, « Livres et parchemins hors
+ * gameplay »): every spell is bound at the table. The RPG Series loot injection puts scrolls in chests; no pack content
+ * drops books today, this guards against a mod or config added later. The creative tab is not loot, so both stay there.
  * <p>
- * Registered even without Spell Engine: books are matched by id, no Spell Engine type here, and the codec must exist
+ * Registered even without Spell Engine: books and scrolls are matched by id, no Spell Engine type here, and the codec must exist
  * whenever data/neoforge/loot_modifiers/global_loot_modifiers.json names it.
  */
 public final class SansLivresDeSort extends LootModifier
 {
     public static final ResourceLocation LIVRE = ResourceLocation.fromNamespaceAndPath("spell_engine", "spell_book");
+    public static final ResourceLocation PARCHEMIN = ResourceLocation.fromNamespaceAndPath("spell_engine", "spell_scroll");
 
     public static final MapCodec<SansLivresDeSort> CODEC = RecordCodecBuilder.mapCodec(instance -> codecStart(instance).apply(instance, SansLivresDeSort::new));
 
@@ -47,11 +49,14 @@ public final class SansLivresDeSort extends LootModifier
     }
 
     /**
-     * Removes every spell book from this loot, in place.
+     * Removes every spell book and spell scroll from this loot, in place.
      */
     public static void retirer(final List<ItemStack> butin)
     {
-        butin.removeIf(stack -> LIVRE.equals(BuiltInRegistries.ITEM.getKey(stack.getItem())));
+        butin.removeIf(stack -> {
+            final ResourceLocation id = BuiltInRegistries.ITEM.getKey(stack.getItem());
+            return LIVRE.equals(id) || PARCHEMIN.equals(id);
+        });
     }
 
     @Override
