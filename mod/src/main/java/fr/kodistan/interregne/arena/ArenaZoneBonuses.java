@@ -42,11 +42,21 @@ public final class ArenaZoneBonuses
     /** The bonus {@code type} for {@code ticks} from now (a running one starts again), and the HUD told. */
     public static void grant(final ServerPlayer player, final String type, final int ticks)
     {
+        grant(player, type, ticks, ticks);
+    }
+
+    /**
+     * The bonus {@code type} for {@code ticks} from now, its HUD bar drawn as part of {@code total}: a camp's bonus
+     * given back after a death runs on with the time it has left.
+     */
+    public static void grant(final ServerPlayer player, final String type, final int ticks, final int total)
+    {
         if (ticks <= 0)
         {
             return;
         }
-        ACTIVE.computeIfAbsent(player.getUUID(), id -> new ConcurrentHashMap<>()).put(type, new Entry(player.server.getTickCount() + ticks, ticks));
+        ACTIVE.computeIfAbsent(player.getUUID(), id -> new ConcurrentHashMap<>())
+          .put(type, new Entry(player.server.getTickCount() + ticks, Math.max(ticks, total)));
         ArenaHud.push(player);
     }
 

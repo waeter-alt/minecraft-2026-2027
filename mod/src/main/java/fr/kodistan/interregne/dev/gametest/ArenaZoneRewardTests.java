@@ -126,6 +126,13 @@ public final class ArenaZoneRewardTests
         run(helper, layout(CroissantGimmick.TYPE, data, zone(CroissantGimmick.DEFAULT_OBJECTIVE)), CroissantGimmick.DEFAULT_OBJECTIVE, setup -> {
             setup.expectHud(ArenaZoneBonuses.WARMTH);
             helper.assertTrue(CroissantGimmick.INSTANCE.isWarm(setup.taker), "le preneur du Feu de la tour n'a pas chaud");
+            // a death wipes the HUD lines, the camp's warmth runs on: the line must come back with its time left
+            ArenaZoneBonuses.clear(setup.taker);
+            for (int i = 0; i < 20 && !setup.inHud(ArenaZoneBonuses.WARMTH); i++)
+            {
+                CroissantGimmick.INSTANCE.tick(setup.level, setup.arena, setup.layout, List.of(setup.taker, setup.rival));
+            }
+            setup.expectHud(ArenaZoneBonuses.WARMTH);
             setup.done("Chaleur 30 s pour le camp (plus de gel)");
         });
     }

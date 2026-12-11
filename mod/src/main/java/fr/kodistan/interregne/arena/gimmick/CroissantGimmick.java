@@ -249,6 +249,12 @@ public final class CroissantGimmick implements ArenaGimmick
             if (fighting.contains(player.getUUID()))
             {
                 updateSpeed(level, player);
+                // the warmth belongs to the colony and outlives a death, the HUD line does not: given back with its time left
+                final int warmLeft = warmTicksLeft(player);
+                if (clock % 20 == 0 && warmLeft > 0 && !ArenaZoneBonuses.has(player, ArenaZoneBonuses.WARMTH))
+                {
+                    ArenaZoneBonuses.grant(player, ArenaZoneBonuses.WARMTH, warmLeft, WARM_TICKS);
+                }
             }
             else
             {
@@ -350,6 +356,18 @@ public final class CroissantGimmick implements ArenaGimmick
         }
         final Integer colony = ArenaCamps.colonyOf(player);
         return colony != null && warmColonies.getOrDefault(colony, -1) > clock;
+    }
+
+    /** The ticks of warmth this player has left (their own capture or their colony's), 0 when cold. */
+    public int warmTicksLeft(final ServerPlayer player)
+    {
+        int until = warmPlayers.getOrDefault(player.getUUID(), -1);
+        final Integer colony = ArenaCamps.colonyOf(player);
+        if (colony != null)
+        {
+            until = Math.max(until, warmColonies.getOrDefault(colony, -1));
+        }
+        return Math.max(0, until - clock);
     }
 
     /** Ticks this fighter has spent out of the heat in the current Blizzard. */
