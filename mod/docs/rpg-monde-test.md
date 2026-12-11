@@ -34,7 +34,7 @@ Tout est posé sur un terrain libre, le plus près possible de l'hôtel de ville
 table, face au nord.
 
 - **Table de Liaison** de Spell Engine.
-- **Six coffres nommés**, avec un panneau devant chacun :
+- **Six coffres nommés** devant la table, avec un panneau devant chacun :
   - Baguettes novices (1 emplacement) : `wizards:wand_novice`, baguette d'acolyte, baguettes d'algue, d'argile et de plume ;
   - Baguettes d'école (2) : arcanes, feu, givre, baguette sacrée, eau, terre, vent ;
   - Bâtons (3) : `staff_wizard` (sort pas encore choisi), bâtons d'arcanes, de feu, de givre, sacré, élémentaire, d'eau ;
@@ -42,6 +42,12 @@ table, face au nord.
     bâtons de cristal d'arcanes, de rubis, de cristal d'eau ;
   - 5 000 couronnes, en pièces mélangées (sacs, lingots, bourses, couronnes) ;
   - 200 couronnes, pour voir les boutons gris.
+- **Quatre coffres d'armes de mêlée**, en deuxième rangée derrière les premiers (leurs panneaux se lisent entre les
+  coffres de devant). Une arme par matériau, pour voir 1, 2, 3 puis 4 emplacements :
+  - Dagues (liste du voleur) : silex, fer, diamant, netherite ;
+  - Haches doubles (liste du guerrier) : pierre, fer, diamant, netherite ;
+  - Masses, marteaux (liste du paladin) : grand marteau en bois, masses de fer et de diamant, grand marteau netherite ;
+  - Lance (sans liste) : lance de fer d'Archers, qui n'a aucune liste de sorts à la table.
 - **Hôtel de ville** laissé un niveau sous son maximum (ramené au niveau 4 s'il était au 5), et **une hutte** que l'on
   peut améliorer d'un niveau. Deux panneaux, de part et d'autre de la table, disent lesquels : à gauche l'hôtel de
   ville (niveau actuel → suivant, coordonnées), à droite la hutte (type, niveaux, coordonnées ; « Hutte, après HdV »
@@ -66,10 +72,13 @@ lier un sort ou d'améliorer un bâtiment.
 2. **Bouton gris.** Ranger les 5 000 couronnes, prendre seulement les 200. Les sorts trop chers ont un bouton gris avec
    « 200/500 » en rouge.
 3. **Arme à choix.** Poser le `staff_wizard` : la table demande de choisir d'abord son sort (clic droit en main).
-4. **XP de colonie.** Améliorer l'hôtel de ville depuis sa fiche : l'XP de colonie arrive, puis l'annonce de montée de
+4. **Armes de mêlée.** Poser les dagues de la deuxième rangée l'une après l'autre : 1, 2, 3 puis 4 emplacements, avec
+   les sorts du voleur ; une hache double propose ceux du guerrier, une masse ceux du paladin. La lance ne propose
+   aucun sort.
+5. **XP de colonie.** Améliorer l'hôtel de ville depuis sa fiche : l'XP de colonie arrive, puis l'annonce de montée de
    niveau (son, rayons, bannière « NIVEAU SUPÉRIEUR »), puis le badge à droite de la barre d'action. Ouvrir l'arbre
    avec K.
-5. **Hutte.** Améliorer la hutte du panneau de droite (coordonnées dessus) : un gain plus petit, selon le niveau
+6. **Hutte.** Améliorer la hutte du panneau de droite (coordonnées dessus) : un gain plus petit, selon le niveau
    atteint.
 
 Pour recommencer de zéro, relancer le script : il refait le monde depuis SandboxV2.

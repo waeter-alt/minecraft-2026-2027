@@ -45,7 +45,8 @@ import java.util.Map;
  * and the level-up screen in ten minutes (docs/oneshot/rpg-sorts-xp-1-conception.md §5.1, walkthrough in
  * mod/docs/rpg-monde-test.md).
  * <p>
- * Next to the town hall, on free ground: the Spell Binding table, one labelled chest per weapon quality, a chest of
+ * Next to the town hall, on free ground: the Spell Binding table, one labelled chest per weapon quality (melee weapons
+ * and a spear in a second row behind), a chest of
  * 5 000 Couronnes, a chest of 200 Couronnes (the grey button), and the world spawn facing them. The town hall is left
  * one level below the top, the regional treasury holds what its upgrade and one hut's upgrade cost, and their crates
  * are filed in the warehouse (or in a chest when it is full). The upgrades must be paid in survival: a free
@@ -57,6 +58,8 @@ public final class RpgScenario implements Scenario
 {
     /** Weapons per chest, as in the qualities table of the conception (§2.2). */
     private static final Map<String, List<String>> WEAPONS = new LinkedHashMap<>();
+    /** Melee weapons per chest, in a second row behind the first, in the gaps between its chests. */
+    private static final Map<String, List<String>> MELEE = new LinkedHashMap<>();
 
     static
     {
@@ -73,6 +76,14 @@ public final class RpgScenario implements Scenario
           "wizards:wand_netherite_arcane", "wizards:wand_netherite_fire", "wizards:staff_netherite_frost",
           "paladins:netherite_holy_staff", "wizards:staff_crystal_arcane", "wizards:staff_ruby_fire",
           "elemental_wizards_rpg:staff_crystal_aqua"));
+        // Melee weapons, slots = material rank + 1 (flint/stone/wooden 1, iron 2, diamond 3, netherite 4); the spear has no class list
+        MELEE.put("Dagues (1 à 4)", List.of(
+          "rogues:flint_dagger", "rogues:iron_dagger", "rogues:diamond_dagger", "rogues:netherite_dagger"));
+        MELEE.put("Haches doubles (1 à 4)", List.of(
+          "rogues:stone_double_axe", "rogues:iron_double_axe", "rogues:diamond_double_axe", "rogues:netherite_double_axe"));
+        MELEE.put("Masses, marteaux (1 à 4)", List.of(
+          "paladins:wooden_great_hammer", "paladins:iron_mace", "paladins:diamond_mace", "paladins:netherite_great_hammer"));
+        MELEE.put("Lance (sans liste)", List.of("archers:iron_spear"));
     }
 
     private static final String TABLE_ID = "spell_engine:spell_binding";
@@ -191,19 +202,15 @@ public final class RpgScenario implements Scenario
         int x = -HALF_WIDTH;
         for (final Map.Entry<String, List<String>> entry : WEAPONS.entrySet())
         {
-            final List<ItemStack> stacks = new ArrayList<>();
-            for (final String id : entry.getValue())
-            {
-                final Item item = BuiltInRegistries.ITEM.getOptional(ResourceLocation.parse(id)).orElse(null);
-                if (item == null)
-                {
-                    fails.add("arme " + id + " absente du registre");
-                    continue;
-                }
-                stacks.add(new ItemStack(item));
-            }
-            chest(level, origin.offset(x, 0, -2), entry.getKey(), stacks);
+            chest(level, origin.offset(x, 0, -2), entry.getKey(), weapons(entry.getValue()));
             x += 2;
+        }
+        // Second row two blocks further back, on the even columns: each sign shows through a gap of the first row
+        int mx = -HALF_WIDTH + 1;
+        for (final Map.Entry<String, List<String>> entry : MELEE.entrySet())
+        {
+            chest(level, origin.offset(mx, 0, -4), entry.getKey(), weapons(entry.getValue()));
+            mx += 2;
         }
         chest(level, origin.offset(x, 0, -2), "5 000 couronnes", coins(new long[] {4, 8, 15, 50}));
         x += 2;
@@ -259,14 +266,14 @@ public final class RpgScenario implements Scenario
                 {
                     final ItemStack stack = chest.getItem(i);
                     coins += Wallet.value(stack);
-                    if (!stack.isEmpty() && BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath().matches(".*(wand|staff).*"))
+                    if (!stack.isEmpty() && BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath().matches(".*(wand|staff|dagger|double_axe|mace|hammer|spear).*"))
                     {
                         weapons++;
                     }
                 }
             }
         }
-        final int expected = WEAPONS.values().stream().mapToInt(List::size).sum();
+        final int expected = WEAPONS.values().stream().mapToInt(List::size).sum() + MELEE.values().stream().mapToInt(List::size).sum();
         out.add(check("armes dans les coffres : " + weapons + "/" + expected, weapons == expected));
         out.add(check("couronnes dans les coffres : " + coins + " (" + RICH + " + " + POOR + ")", coins == RICH + POOR));
 
@@ -422,6 +429,22 @@ public final class RpgScenario implements Scenario
             }
         }
         return true;
+    }
+
+    private List<ItemStack> weapons(final List<String> ids)
+    {
+        final List<ItemStack> stacks = new ArrayList<>();
+        for (final String id : ids)
+        {
+            final Item item = BuiltInRegistries.ITEM.getOptional(ResourceLocation.parse(id)).orElse(null);
+            if (item == null)
+            {
+                fails.add("arme " + id + " absente du registre");
+                continue;
+            }
+            stacks.add(new ItemStack(item));
+        }
+        return stacks;
     }
 
     /**
