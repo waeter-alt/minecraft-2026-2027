@@ -52,3 +52,13 @@ both azurelib-armor
 both architectury-api
 both local:mod/libs/multipiston-1.2.58-1.21.1.jar
 both local:launcher/pack/files/kodistan-packs-1.0.0.jar
+
+# Sorts : SpellCostTests (GameTest) lance un vrai sort des Wizards, sans rune
+gametest spell-engine
+gametest spell-power
+gametest cloth-config
+gametest playeranimator
+gametest runes
+gametest wizards
+gametest armor-model-api
+gametest structure-pool-api
