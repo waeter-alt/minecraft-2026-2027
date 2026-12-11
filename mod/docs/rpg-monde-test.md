@@ -1,0 +1,68 @@
+# Monde de test RPG_sorts_xp
+
+Monde prêt à ouvrir pour tester en 10 minutes les trois lots du chantier RPG : sorts liés aux armes, XP de colonie
+pour l'arbre K, écran de montée de niveau. Index du chantier : `rpg.md`.
+
+## Fabriquer le monde
+
+Depuis `mod/`, en Git Bash, client Minecraft fermé :
+
+```
+bash tools/rpg_test_world.sh RPG_sorts_xp
+```
+
+Le script ne suppose rien de déjà en place :
+
+1. s'il manque `run/client/saves/SandboxV2` (monde plat, une colonie, 5 bâtiments), il lance `./gradlew syncEnv` ;
+2. il copie SandboxV2 vers `run/server/RPG_sorts_xp` et lance `./gradlew runServer` avec le scénario `rpg`
+   (`dev/RpgScenario`) ;
+3. il refuse le résultat si `run/server/scenario/done.txt` manque, contient `FAIL` ou `ERROR`, ou n'a pas
+   `PASS monde RPG prêt` ;
+4. il met `allowCommands=1` dans `level.dat`, en retire le joueur solo hérité de SandboxV2 (`Data.Player`), retire
+   `playerdata` et copie le monde dans `run/client/saves/RPG_sorts_xp`. Le joueur apparaît donc devant la table, en
+   survie, inventaire vide.
+   L'ancien monde du même nom va dans `run/client/saves-old/RPG_sorts_xp_precedent`.
+
+`server.properties` est rétabli à la fin, même en cas d'échec.
+
+Le monde n'est pas publié automatiquement. Pour le partager : `./gradlew publishSave -Psave="RPG_sorts_xp"`, puis
+commit de `env/saves.json`.
+
+## Ce que le scénario prépare
+
+Tout est posé sur un terrain libre, le plus près possible de l'hôtel de ville. Le point d'apparition est devant la
+table, face au nord.
+
+- **Table de Liaison** de Spell Engine.
+- **Six coffres nommés**, avec un panneau devant chacun :
+  - Baguettes novices (1 emplacement) : `wizards:wand_novice`, baguette d'acolyte, baguettes d'algue, d'argile et de plume ;
+  - Baguettes d'école (2) : arcanes, feu, givre, baguette sacrée, eau, terre, vent ;
+  - Bâtons (3) : `staff_wizard` (sort pas encore choisi), bâtons d'arcanes, de feu, de givre, sacré, élémentaire, d'eau ;
+  - Netherite, Cristal (4) : baguettes netherite d'arcanes et de feu, bâton netherite de givre, bâton sacré netherite,
+    bâtons de cristal d'arcanes, de rubis, de cristal d'eau ;
+  - 5 000 couronnes, en pièces mélangées (sacs, lingots, bourses, couronnes) ;
+  - 200 couronnes, pour voir les boutons gris.
+- **Hôtel de ville** laissé un niveau sous son maximum (ramené au niveau 4 s'il était au 5), et **une hutte** que l'on
+  peut améliorer d'un niveau : `done.txt` dit laquelle et où.
+- **Trésor régional** de la colonie rempli de ce que coûtent ces deux améliorations (prix lus dans la config), et les
+  **caisses** nécessaires rangées dans l'entrepôt. Si l'entrepôt est plein, elles sont dans un coffre « Caisses » à
+  gauche du point d'apparition : les prendre sur soi.
+- **Règles** : midi fixe, ni météo ni monstres, commandes autorisées.
+
+Le joueur arrive **en survie**, inventaire vide. C'est voulu : en créatif, la liaison et les constructions sont gratuites
+et ne donnent aucune XP. `/gamemode creative` reste possible pour se déplacer, mais il faut repasser en survie avant de
+lier un sort ou d'améliorer un bâtiment.
+
+## Parcours de 10 minutes
+
+1. **Lier un sort.** Prendre une baguette d'école et les 5 000 couronnes. La poser sur la table : le prix de chaque sort
+   est dans son bouton. Lier un sort, puis un second, et constater « Plus de place ».
+2. **Bouton gris.** Ranger les 5 000 couronnes, prendre seulement les 200. Les sorts trop chers ont un bouton gris avec
+   « 200/500 » en rouge.
+3. **Arme à choix.** Poser le `staff_wizard` : la table demande de choisir d'abord son sort (clic droit en main).
+4. **XP de colonie.** Améliorer l'hôtel de ville depuis sa fiche : l'XP de colonie arrive, puis l'annonce de montée de
+   niveau (son, rayons, bannière « NIVEAU SUPÉRIEUR »), puis le badge à droite de la barre d'action. Ouvrir l'arbre
+   avec K.
+5. **Hutte.** Améliorer la hutte indiquée dans `done.txt` : un gain plus petit, selon le niveau atteint.
+
+Pour recommencer de zéro, relancer le script : il refait le monde depuis SandboxV2.
