@@ -17,6 +17,9 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
@@ -42,6 +45,10 @@ import java.util.concurrent.ConcurrentHashMap;
  * whose ids are {@code interregne:arene_…}, never by potion effects: they are sure to go (the end, an arena death, the
  * exit; {@link ArenaSessions#removeArenaModifiers} sweeps them too), and the spells' effects never touch them. Timers
  * count server ticks, one per tick, here only: a bonus picked up again starts over.
+ * <p>
+ * The three effects of the retours 1 (point 10) are potion effects, timed here like the others and taken off with them:
+ * Invisibilité (vanilla, the armour still shows), Vampirisme (ours, {@link ArenaItemParts#VAMPIRISM}: the hits heal)
+ * and Peau de fer (vanilla Resistance II). An arena death clears every effect anyway.
  */
 public final class ArenaBonuses
 {
@@ -49,7 +56,12 @@ public final class ArenaBonuses
     public static final String LEAP = "bond";
     public static final String RAGE = "rage";
     public static final String SHIELD = "bouclier";
-    public static final List<String> TYPES = List.of(HASTE, LEAP, RAGE, SHIELD);
+    public static final String INVISIBILITY = "invisibilite";
+    public static final String VAMPIRISM = "vampirisme";
+    public static final String IRON_SKIN = "peau_de_fer";
+    public static final List<String> TYPES = List.of(HASTE, LEAP, RAGE, SHIELD, INVISIBILITY, VAMPIRISM, IRON_SKIN);
+    /** The bonuses that are potion effects. */
+    public static final Set<String> EFFECTS = Set.of(INVISIBILITY, VAMPIRISM, IRON_SKIN);
     public static final Set<String> SMALL = Set.of(HASTE, LEAP);
 
     static final ResourceLocation HASTE_SPEED = id("arene_hate");
@@ -139,10 +151,40 @@ public final class ArenaBonuses
     // ---------------------------------------------------------------------------------------------------------------
     // Giving and taking away
 
-    /** The bonus's full duration: 18 s for the small ones, 20 s for the big ones. */
+    /** The bonus's full duration: 18 s for the small ones, 20 s for the big ones, the effects' own. */
     public static int duration(final String type)
     {
-        return (SMALL.contains(type) ? Config.ARENA_SMALL_BONUS_SECONDS.get() : Config.ARENA_BIG_BONUS_SECONDS.get()) * 20;
+        return 20 * switch (type)
+        {
+            case INVISIBILITY -> Config.ARENA_BONUSES_INVISIBILITY_SECONDS.get();
+            case VAMPIRISM -> Config.ARENA_BONUSES_VAMPIRISM_SECONDS.get();
+            case IRON_SKIN -> Config.ARENA_BONUSES_IRON_SKIN_SECONDS.get();
+            default -> SMALL.contains(type) ? Config.ARENA_SMALL_BONUS_SECONDS.get() : Config.ARENA_BIG_BONUS_SECONDS.get();
+        };
+    }
+
+    /** The potion effect of an effect bonus, and its amplifier. */
+    @Nullable
+    private static MobEffectInstance effect(final String type, final int ticks)
+    {
+        final Holder<MobEffect> effect = switch (type)
+        {
+            case INVISIBILITY -> MobEffects.INVISIBILITY;
+            case VAMPIRISM -> ArenaItemParts.VAMPIRISM;
+            case IRON_SKIN -> MobEffects.DAMAGE_RESISTANCE;
+            default -> null;
+        };
+        // Resistance II: -40 % damage
+        return effect == null ? null : new MobEffectInstance(effect, ticks, IRON_SKIN.equals(type) ? 1 : 0, false, false, true);
+    }
+
+    private static void removeEffect(final ServerPlayer player, final String type)
+    {
+        final MobEffectInstance effect = effect(type, 1);
+        if (effect != null)
+        {
+            player.removeEffect(effect.getEffect());
+        }
     }
 
     /**
@@ -185,6 +227,12 @@ public final class ArenaBonuses
                 modify(player, Attributes.MAX_ABSORPTION, SHIELD_ABSORPTION, amount, AttributeModifier.Operation.ADD_VALUE);
                 player.setAbsorptionAmount(Math.min(player.getMaxAbsorption(), player.getAbsorptionAmount() + amount));
             }
+            case INVISIBILITY, VAMPIRISM, IRON_SKIN ->
+            {
+                // A few ticks more than the timer: the timer takes it off, never a gap where the icon blinks out first
+                player.addEffect(effect(type, duration(type) + 10));
+                sound(player, ArenaSounds.HASTE);
+            }
             default ->
             {
             }
@@ -200,6 +248,10 @@ public final class ArenaBonuses
         if (state != null && state.bonuses.containsKey(SHIELD))
         {
             player.setAbsorptionAmount(0);
+        }
+        if (state != null)
+        {
+            state.bonuses.keySet().stream().filter(EFFECTS::contains).forEach(type -> removeEffect(player, type));
         }
         for (final ResourceLocation modifier : MODIFIERS)
         {
@@ -246,6 +298,7 @@ public final class ArenaBonuses
                     sound(player, ArenaSounds.SHIELD_BREAK);
                 }
             }
+            case INVISIBILITY, VAMPIRISM, IRON_SKIN -> removeEffect(player, type);
             default ->
             {
             }
@@ -351,12 +404,20 @@ public final class ArenaBonuses
             case LEAP -> 0x7CFF5C;
             case RAGE -> 0xFF4A2E;
             case SHIELD -> 0xFFD23F;
+            case INVISIBILITY -> 0xC8D2E6;
+            case VAMPIRISM -> 0xB0102A;
+            case IRON_SKIN -> 0x9AA4AE;
             default -> 0xFFFFFF;
         };
     }
 
     private static void aura(final ServerPlayer player, final Player state)
     {
+        if (state.bonuses.containsKey(INVISIBILITY))
+        {
+            // An aura would give the invisible away
+            return;
+        }
         final ServerLevel level = player.serverLevel();
         final double height = player.getBbHeight();
         for (final String type : state.bonuses.keySet())

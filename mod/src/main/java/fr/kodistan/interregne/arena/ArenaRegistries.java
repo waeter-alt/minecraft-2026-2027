@@ -43,5 +43,7 @@ public final class ArenaRegistries
         PortesParts.register(modBus);
         TenebresParts.register(modBus);
         AbyssesParts.register(modBus);
+        // Retours 1, point 10: the pedestals' arena items and effects
+        ArenaItemParts.register(modBus);
     }
 }

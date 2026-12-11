@@ -1,15 +1,22 @@
 package fr.kodistan.interregne.arena;
 
+import com.google.gson.Gson;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.arena.block.ArenaPedestalBlockEntity;
 import fr.kodistan.interregne.arena.item.ArenaCrystalItem;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.profiling.ProfilerFiller;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.EntityType;
@@ -25,6 +32,8 @@ import net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -47,6 +56,23 @@ public final class ArenaPickups
     public static final String BONUS_SMALL = "bonus_petit";
     public static final String BONUS_LARGE = "bonus_gros";
 
+    /** What a pedestal may hold besides crystals and bonuses: an arena item ({@link ArenaItemParts}). */
+    public static final String ITEM_PREFIX = "objet:";
+    public static final String GRENADE = ITEM_PREFIX + "grenade";
+    public static final String SMOKE = ITEM_PREFIX + "fumigene";
+    public static final String LIGHTNING_FLASK = ITEM_PREFIX + "fiole_foudre";
+    public static final String JUMP_PEARL = ITEM_PREFIX + "perle_saut";
+    public static final String TOTEM = ITEM_PREFIX + "totem";
+    public static final List<String> ITEMS = List.of(GRENADE, SMOKE, LIGHTNING_FLASK, JUMP_PEARL, TOTEM);
+
+    /**
+     * The ten things the « item or effect » half of a draw picks from, at equal weights (retours 1, point 10). The
+     * bonuses are written out: the constants of {@link ArenaBonuses} are the same words, and this list must stay
+     * readable by the JUnit draw test without loading the game.
+     */
+    public static final List<String> DRAWS = List.of(GRENADE, SMOKE, LIGHTNING_FLASK, JUMP_PEARL, TOTEM,
+      "invisibilite", "vampirisme", "peau_de_fer", "hate", "bond");
+
     /** Pickups are looked for this often. */
     static final int CHECK_TICKS = 4;
     /** A dropped crystal stays this long on the ground. */
@@ -67,11 +93,14 @@ public final class ArenaPickups
         int total;
         /** The rare item of a golden pedestal, empty otherwise; the usual content stays under it, and its timer runs. */
         ItemStack golden = ItemStack.EMPTY;
+        /** {@code "fixe": true} in the file: never drawn, it holds what its type held before the draws. */
+        final boolean fixed;
 
-        Slot(final BlockPos pos, final String type)
+        Slot(final BlockPos pos, final String type, final boolean fixed)
         {
             this.pos = pos;
             this.type = type;
+            this.fixed = fixed;
         }
     }
 
@@ -88,6 +117,12 @@ public final class ArenaPickups
     private static final Map<UUID, Integer> LAST_AMMO = new ConcurrentHashMap<>();
     /** Players whose last hit was the void's: their death drops no crystal (it would fall after them). */
     private static final Set<UUID> VOID_HIT = ConcurrentHashMap.newKeySet();
+    /**
+     * The fixed pedestals of the arena files, by arena id, read by {@link FixedReader} beside {@link Arenas} (the
+     * {@code "fixe"} field of a pedestal), and those the GameTests fix for arenas of their own.
+     */
+    private static volatile Map<String, Set<BlockPos>> fileFixed = Map.of();
+    private static final Map<String, Set<BlockPos>> TEST_FIXED = new ConcurrentHashMap<>();
 
     /** Where the golden pedestals' items come from; the GameTests put their own. */
     private static Function<RandomSource, ItemStack> rewards = ArenaRewards::draw;
@@ -105,7 +140,7 @@ public final class ArenaPickups
             final State state = new State();
             for (final ArenaDefinition.Pedestal pedestal : arena.pedestals())
             {
-                final Slot slot = new Slot(pedestal.pos(), pedestal.type());
+                final Slot slot = new Slot(pedestal.pos(), pedestal.type(), fixed(arena.id(), pedestal.pos()));
                 fill(slot, level.random);
                 state.slots.add(slot);
             }
@@ -116,13 +151,54 @@ public final class ArenaPickups
 
     private static void fill(final Slot slot, final RandomSource random)
     {
-        slot.content = switch (slot.type)
+        slot.content = slot.fixed ? undrawn(slot.type, random) : draw(slot.type, random, Config.ARENA_PICKUPS_ITEM_SHARE.get());
+        slot.left = 0;
+    }
+
+    /** What a pedestal of this type held before the draws: its crystal, or one of its two bonuses. */
+    static String undrawn(final String type, final RandomSource random)
+    {
+        return switch (type)
         {
             case BONUS_SMALL -> random.nextBoolean() ? ArenaBonuses.HASTE : ArenaBonuses.LEAP;
             case BONUS_LARGE -> random.nextBoolean() ? ArenaBonuses.RAGE : ArenaBonuses.SHIELD;
-            default -> slot.type;
+            default -> type;
         };
-        slot.left = 0;
+    }
+
+    /**
+     * What a pedestal of this type gets at its (re)appearance (retours 1, point 10). Crystals and small bonuses: an item
+     * or an effect {@code itemShare} of the time, one of {@link #DRAWS} at equal weights, ammunition otherwise (the
+     * crystal of their size; a small crystal for a small bonus). Big bonuses keep their Rage or Shield, and a type this
+     * class does not know stays itself. Pure: the random source is the only state.
+     */
+    public static String draw(final String type, final RandomSource random, final double itemShare)
+    {
+        return switch (type)
+        {
+            case CRYSTAL_SMALL, CRYSTAL_LARGE, BONUS_SMALL -> random.nextDouble() < itemShare ? DRAWS.get(random.nextInt(DRAWS.size())) : ammo(type);
+            case BONUS_LARGE -> random.nextBoolean() ? ArenaBonuses.RAGE : ArenaBonuses.SHIELD;
+            default -> type;
+        };
+    }
+
+    /** The ammunition a pedestal of this type gives: its own crystal, a small one for a small bonus. */
+    static String ammo(final String type)
+    {
+        return CRYSTAL_LARGE.equals(type) ? CRYSTAL_LARGE : CRYSTAL_SMALL;
+    }
+
+    /** Whether a pedestal's content is one of the drawn items or effects: it shines « rare », blue. */
+    static boolean drawn(final String content)
+    {
+        return DRAWS.contains(content);
+    }
+
+    private static boolean fixed(final String arenaId, final BlockPos pos)
+    {
+        final Set<BlockPos> file = fileFixed.get(arenaId);
+        final Set<BlockPos> test = TEST_FIXED.get(arenaId);
+        return file != null && file.contains(pos) || test != null && test.contains(pos);
     }
 
     /** The next golden pedestal, in a closed arena only: {@code goldPedestalMinutes} ± {@code goldPedestalJitter}. */
@@ -148,6 +224,12 @@ public final class ArenaPickups
             case BONUS_SMALL -> Config.ARENA_SMALL_BONUS_RESPAWN_SECONDS.get();
             default -> Config.ARENA_BIG_BONUS_RESPAWN_SECONDS.get();
         };
+    }
+
+    /** The rarity of what a pedestal holds: « rare » for a drawn item or effect, its type's otherwise. */
+    private static String rarity(final Slot slot)
+    {
+        return !slot.content.isEmpty() && drawn(slot.content) ? "rare" : rarity(slot.type);
     }
 
     /** The rarity of a pedestal's type: the colour of its beam and the sound of its pickup. */
@@ -220,7 +302,7 @@ public final class ArenaPickups
             return;
         }
         final String display = slot.content.isEmpty() ? lastDisplay(slot) : display(slot.content);
-        entity.show(display, color(rarity(slot.type)), slot.left, slot.total, false);
+        entity.show(display, color(rarity(slot)), slot.left, slot.total, false);
     }
 
     /** What an empty pedestal still shows, greyed by its ring: the kind of thing coming back. */
@@ -233,14 +315,49 @@ public final class ArenaPickups
         };
     }
 
-    private static String display(final String content)
+    /** What the pedestal's block entity draws for a content: an item id, or {@code bonus:<type>}. */
+    static String display(final String content)
     {
+        if (content.startsWith(ITEM_PREFIX))
+        {
+            final net.minecraft.world.item.Item item = ArenaItemParts.item(content);
+            return item == null ? "" : BuiltInRegistries.ITEM.getKey(item).toString();
+        }
         return switch (content)
         {
             case CRYSTAL_SMALL -> BuiltInRegistries.ITEM.getKey(ArenaPickupParts.CRYSTAL_SMALL.get()).toString();
             case CRYSTAL_LARGE -> BuiltInRegistries.ITEM.getKey(ArenaPickupParts.CRYSTAL_LARGE.get()).toString();
             default -> "bonus:" + content;
         };
+    }
+
+    /**
+     * /arene dev socle: a pedestal block at {@code pos} showing {@code content}, full, for a look at it (a RouteShot);
+     * it is no pedestal of the arena, nothing can be taken from it.
+     *
+     * @return false for an unknown content
+     */
+    static boolean showForDev(final ServerLevel level, final BlockPos pos, final String content)
+    {
+        final boolean known = content.equals(CRYSTAL_SMALL) || content.equals(CRYSTAL_LARGE) || ArenaBonuses.TYPES.contains(content)
+          || ITEMS.contains(content);
+        if (!known)
+        {
+            return false;
+        }
+        level.setBlock(pos, ArenaPickupParts.PEDESTAL.get().defaultBlockState(), net.minecraft.world.level.block.Block.UPDATE_ALL);
+        if (!(level.getBlockEntity(pos) instanceof ArenaPedestalBlockEntity entity))
+        {
+            return false;
+        }
+        final String rarity = drawn(content) ? "rare" : switch (content)
+        {
+            case CRYSTAL_LARGE -> "rare";
+            case ArenaBonuses.RAGE, ArenaBonuses.SHIELD -> "epique";
+            default -> "courant";
+        };
+        entity.show(display(content), color(rarity), 0, 0, false);
+        return true;
     }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -303,8 +420,9 @@ public final class ArenaPickups
     }
 
     /**
-     * Every empty crystal pedestal of the arena full again at once (the Frenzy). Bonus pedestals and the golden one do
-     * not move: the big bonuses keep their 3 minutes without announcement.
+     * Every empty crystal pedestal of the arena full again at once (the Frenzy), always with ammunition: the « crystal
+     * pedestals full » it promises, never a rain of grenades and totems. Bonus pedestals and the golden one do not move:
+     * the big bonuses keep their 3 minutes without announcement.
      *
      * @return how many pedestals were filled
      */
@@ -315,7 +433,8 @@ public final class ArenaPickups
         {
             if ((slot.type.equals(CRYSTAL_SMALL) || slot.type.equals(CRYSTAL_LARGE)) && slot.content.isEmpty() && slot.golden.isEmpty())
             {
-                fill(slot, level.random);
+                slot.content = ammo(slot.type);
+                slot.left = 0;
                 show(level, slot);
                 filled++;
             }
@@ -402,6 +521,41 @@ public final class ArenaPickups
         STATES.remove(arena.id());
     }
 
+    /**
+     * The GameTests' {@code "fixe": true} for pedestals of an arena of their own (built by hand, without a file): their
+     * content is never drawn. Before the arena's state is made (place, or forget first).
+     */
+    public static void fixForTest(final ArenaDefinition arena, final BlockPos... positions)
+    {
+        TEST_FIXED.computeIfAbsent(arena.id(), id -> ConcurrentHashMap.newKeySet()).addAll(List.of(positions));
+    }
+
+    /** The GameTests: every pedestal of the arena empty, coming back after its usual delay. */
+    public static void drainForTest(final ServerLevel level, final ArenaDefinition arena)
+    {
+        for (final Slot slot : state(level, arena).slots)
+        {
+            slot.content = "";
+            slot.total = respawnTicks(slot.type);
+            slot.left = slot.total;
+            show(level, slot);
+        }
+    }
+
+    /** The GameTests: a pedestal of the arena holds this content now. */
+    public static void setForTest(final ServerLevel level, final ArenaDefinition arena, final BlockPos pos, final String content)
+    {
+        for (final Slot slot : state(level, arena).slots)
+        {
+            if (slot.pos.equals(pos))
+            {
+                slot.content = content;
+                slot.left = 0;
+                show(level, slot);
+            }
+        }
+    }
+
     // ---------------------------------------------------------------------------------------------------------------
     // Pickups
 
@@ -462,11 +616,12 @@ public final class ArenaPickups
             level.playSound(null, slot.pos, ArenaSounds.pedestal("legendaire"), SoundSource.PLAYERS, 1, 1);
             return true;
         }
+        final String rarity = rarity(slot);
         final boolean taken = switch (slot.content)
         {
             case CRYSTAL_SMALL -> ArenaLoadout.applyCrystal(player, false);
             case CRYSTAL_LARGE -> ArenaLoadout.applyCrystal(player, true);
-            default -> ArenaBonuses.apply(player, slot.content);
+            default -> slot.content.startsWith(ITEM_PREFIX) ? ArenaItemParts.give(player, slot.content) : ArenaBonuses.apply(player, slot.content);
         };
         if (!taken)
         {
@@ -476,7 +631,7 @@ public final class ArenaPickups
         slot.total = respawnTicks(slot.type);
         slot.left = slot.total;
         show(level, slot);
-        level.playSound(null, slot.pos, ArenaSounds.pedestal(rarity(slot.type)), SoundSource.PLAYERS, 1, 1);
+        level.playSound(null, slot.pos, ArenaSounds.pedestal(rarity), SoundSource.PLAYERS, 1, 1);
         return true;
     }
 
@@ -604,5 +759,62 @@ public final class ArenaPickups
     {
         final BlockEntity entity = level.isLoaded(pos) ? level.getBlockEntity(pos) : null;
         return entity instanceof ArenaPedestalBlockEntity pedestal ? pedestal : null;
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // Fixed pedestals of the files
+
+    /**
+     * Reads the {@code "fixe"} field of each pedestal of the arena files, beside {@link Arenas} which reads the rest
+     * (its {@code ArenaDefinition.Pedestal} has no room for it). A file Arenas refuses is read here all the same: its
+     * arena never opens, the set is never asked for.
+     */
+    static final class FixedReader extends SimpleJsonResourceReloadListener
+    {
+        FixedReader()
+        {
+            super(new Gson(), "arene");
+        }
+
+        @Override
+        protected void apply(final Map<ResourceLocation, JsonElement> files, final ResourceManager manager, final ProfilerFiller profiler)
+        {
+            final Map<String, Set<BlockPos>> read = new HashMap<>();
+            files.forEach((location, json) -> {
+                final Set<BlockPos> fixed = fixedOf(json);
+                if (!fixed.isEmpty())
+                {
+                    read.put(location.getPath(), Set.copyOf(fixed));
+                }
+            });
+            fileFixed = Map.copyOf(read);
+        }
+    }
+
+    /** The positions of the pedestals marked {@code "fixe": true} in an arena file; a malformed entry is skipped. */
+    static Set<BlockPos> fixedOf(final JsonElement json)
+    {
+        final Set<BlockPos> fixed = new HashSet<>();
+        if (!json.isJsonObject() || !json.getAsJsonObject().has("socles") || !json.getAsJsonObject().get("socles").isJsonArray())
+        {
+            return fixed;
+        }
+        for (final JsonElement element : json.getAsJsonObject().getAsJsonArray("socles"))
+        {
+            try
+            {
+                final JsonObject pedestal = element.getAsJsonObject();
+                if (pedestal.has("fixe") && pedestal.get("fixe").getAsBoolean())
+                {
+                    final var pos = pedestal.getAsJsonArray("pos");
+                    fixed.add(new BlockPos(pos.get(0).getAsInt(), pos.get(1).getAsInt(), pos.get(2).getAsInt()));
+                }
+            }
+            catch (final RuntimeException e)
+            {
+                // ArenaDefinition says what is wrong with the entry
+            }
+        }
+        return fixed;
     }
 }

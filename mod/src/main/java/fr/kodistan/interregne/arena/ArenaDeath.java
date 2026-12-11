@@ -175,6 +175,10 @@ public final class ArenaDeath
     /** Called instead of the death: credit, then the arena death state for respawnSeconds. */
     static void die(final ServerPlayer player, final DamageSource source)
     {
+        if (ArenaItemParts.lastChance(player, source))
+        {
+            return;
+        }
         final String arenaId = ArenaSessions.arenaOf(player);
         final ArenaDefinition arena = arenaId == null ? null : Arenas.get(arenaId);
         final ServerLevel level = arena == null ? null : ArenaImporter.level(player.server, arena);

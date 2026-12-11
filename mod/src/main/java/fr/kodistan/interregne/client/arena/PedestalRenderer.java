@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import fr.kodistan.interregne.arena.block.ArenaPedestalBlockEntity;
+import fr.kodistan.interregne.client.arena.parts.ItemClientParts;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -18,7 +19,6 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.effect.MobEffect;
-import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -119,14 +119,7 @@ public class PedestalRenderer implements BlockEntityRenderer<ArenaPedestalBlockE
 
     private static Holder<MobEffect> effect(final String type)
     {
-        return switch (type)
-        {
-            case "hate" -> MobEffects.MOVEMENT_SPEED;
-            case "bond" -> MobEffects.JUMP;
-            case "rage" -> MobEffects.DAMAGE_BOOST;
-            case "bouclier" -> MobEffects.ABSORPTION;
-            default -> MobEffects.LUCK;
-        };
+        return ItemClientParts.bonusEffect(type);
     }
 
     /** The ring on the top: filled in the rarity's colour up to {@code progress}, dark beyond. */

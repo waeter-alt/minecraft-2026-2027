@@ -19,6 +19,7 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.projectile.AbstractArrow;
@@ -32,7 +33,11 @@ import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * Pedestals and crystals (mod/docs/mode-pvp.md, 5.1 and 5.2), with kits of vanilla items (the RPG mods are not on the
@@ -152,6 +157,8 @@ public final class ArenaPickupTests
         final BlockPos bonus = new BlockPos(3104, 150, 3100);
         final ArenaDefinition arena = arena("test_socles", portes, ArenaDefinition.Kind.OUVERTE,
           List.of(new ArenaDefinition.Pedestal(crystal, ArenaPickups.CRYSTAL_SMALL), new ArenaDefinition.Pedestal(bonus, ArenaPickups.BONUS_SMALL)));
+        // Fixed: a crystal every time, never an item or an effect (retours 1, point 10)
+        ArenaPickups.fixForTest(arena, crystal);
         final ServerPlayer player = ArenaSessionTests.player(helper);
         final Runnable cleanup = () -> {
             ArenaPickups.forgetForTest(arena);
@@ -251,6 +258,7 @@ public final class ArenaPickupTests
         final BlockPos pedestal = new BlockPos(3200, 150, 3100);
         final ArenaDefinition arena = arena("test_socle_dore", portes, ArenaDefinition.Kind.FERMEE,
           List.of(new ArenaDefinition.Pedestal(pedestal, ArenaPickups.CRYSTAL_SMALL)));
+        ArenaPickups.fixForTest(arena, pedestal);
         final ServerPlayer player = ArenaSessionTests.player(helper);
         final Runnable cleanup = () -> {
             ArenaPickups.resetRewardsForTest();
@@ -310,6 +318,7 @@ public final class ArenaPickupTests
         final BlockPos pedestal = new BlockPos(3250, 150, 3100);
         final ArenaDefinition arena = arena("test_socle_recharge", portes, ArenaDefinition.Kind.OUVERTE,
           List.of(new ArenaDefinition.Pedestal(pedestal, ArenaPickups.CRYSTAL_SMALL)));
+        ArenaPickups.fixForTest(arena, pedestal);
         final ServerPlayer player = ArenaSessionTests.player(helper);
         final Runnable cleanup = () -> {
             ArenaPickups.forgetForTest(arena);
@@ -427,6 +436,127 @@ public final class ArenaPickupTests
             inside.discard();
         });
         done(player);
+        helper.succeed();
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // Retours 1, point 10: one draw in two is an item or an effect
+
+    /**
+     * A thousand draws per type, with a fixed seed: crystals and small bonuses give an item or an effect 440 to 560
+     * times, each of the ten at least 25 times, ammunition of their size otherwise; a big bonus stays a Rage or a Shield.
+     */
+    @GameTest(template = "empty", batch = "arene_socles_tirage")
+    public static void pedestalsDrawHalfItemsOnAThousandDraws(final GameTestHelper helper)
+    {
+        final RandomSource random = RandomSource.create(20261211);
+        for (final String type : List.of(ArenaPickups.CRYSTAL_SMALL, ArenaPickups.CRYSTAL_LARGE, ArenaPickups.BONUS_SMALL))
+        {
+            final Map<String, Integer> counts = new HashMap<>();
+            int items = 0;
+            for (int i = 0; i < 1000; i++)
+            {
+                final String content = ArenaPickups.draw(type, random, 0.5);
+                if (ArenaPickups.DRAWS.contains(content))
+                {
+                    items++;
+                    counts.merge(content, 1, Integer::sum);
+                }
+                else
+                {
+                    final String ammo = ArenaPickups.CRYSTAL_LARGE.equals(type) ? ArenaPickups.CRYSTAL_LARGE : ArenaPickups.CRYSTAL_SMALL;
+                    helper.assertTrue(ammo.equals(content), type + " : munitions inattendues " + content);
+                }
+            }
+            helper.assertTrue(items >= 440 && items <= 560, type + " : " + items + " objets ou effets sur 1 000");
+            for (final String content : ArenaPickups.DRAWS)
+            {
+                helper.assertTrue(counts.getOrDefault(content, 0) >= 25, type + " : " + content + " tiré " + counts.getOrDefault(content, 0) + " fois");
+            }
+        }
+        for (int i = 0; i < 1000; i++)
+        {
+            final String big = ArenaPickups.draw(ArenaPickups.BONUS_LARGE, random, 0.5);
+            helper.assertTrue(Set.of("rage", "bouclier").contains(big), "gros bonus : " + big);
+        }
+        helper.succeed();
+    }
+
+    /** The Frenzy fills every empty crystal pedestal with ammunition, never with an item or an effect. */
+    @GameTest(template = "empty", batch = "arene_socles_frenesie")
+    public static void frenzyRefillsWithAmmoOnly(final GameTestHelper helper)
+    {
+        final ArenaDefinition portes = ArenaSessionTests.open(helper);
+        final ServerLevel level = ArenaImporter.level(helper.getLevel().getServer(), portes);
+        final List<ArenaDefinition.Pedestal> pedestals = new ArrayList<>();
+        for (int i = 0; i < 40; i++)
+        {
+            pedestals.add(new ArenaDefinition.Pedestal(new BlockPos(3400 + i, 150, 3400), i % 2 == 0 ? ArenaPickups.CRYSTAL_SMALL : ArenaPickups.CRYSTAL_LARGE));
+        }
+        final BlockPos bonus = new BlockPos(3400, 150, 3402);
+        pedestals.add(new ArenaDefinition.Pedestal(bonus, ArenaPickups.BONUS_SMALL));
+        final ArenaDefinition arena = arena("test_socles_frenesie", portes, ArenaDefinition.Kind.OUVERTE, pedestals);
+        ArenaPickups.forgetForTest(arena);
+        try
+        {
+            for (int round = 0; round < 5; round++)
+            {
+                ArenaPickups.drainForTest(level, arena);
+                helper.assertTrue(ArenaPickups.refillCrystals(level, arena) == 40, "socles à cristaux remplis : pas les 40");
+                for (final ArenaDefinition.Pedestal pedestal : pedestals)
+                {
+                    final String content = ArenaPickups.content(arena, pedestal.pos());
+                    if (pedestal.pos().equals(bonus))
+                    {
+                        helper.assertTrue("".equals(content), "la Frénésie a rempli un socle de bonus : " + content);
+                    }
+                    else
+                    {
+                        helper.assertTrue(pedestal.type().equals(content), "Frénésie : " + content + " sur un socle " + pedestal.type());
+                    }
+                }
+            }
+        }
+        finally
+        {
+            ArenaPickups.forgetForTest(arena);
+        }
+        helper.succeed();
+    }
+
+    /** A pedestal marked fixed always comes back with its crystal; its neighbour, drawn, gives items now and then. */
+    @GameTest(template = "empty", batch = "arene_socles_fixe")
+    public static void aFixedPedestalNeverDraws(final GameTestHelper helper)
+    {
+        final ArenaDefinition portes = ArenaSessionTests.open(helper);
+        final ServerLevel level = ArenaImporter.level(helper.getLevel().getServer(), portes);
+        final BlockPos fixed = new BlockPos(3450, 150, 3400);
+        final BlockPos drawn = new BlockPos(3452, 150, 3400);
+        final ArenaDefinition arena = arena("test_socle_fixe", portes, ArenaDefinition.Kind.OUVERTE,
+          List.of(new ArenaDefinition.Pedestal(fixed, ArenaPickups.CRYSTAL_SMALL), new ArenaDefinition.Pedestal(drawn, ArenaPickups.CRYSTAL_SMALL)));
+        ArenaPickups.fixForTest(arena, fixed);
+        ArenaPickups.forgetForTest(arena);
+        int items = 0;
+        try
+        {
+            final int respawn = ArenaPickups.respawnTicks(ArenaPickups.CRYSTAL_SMALL);
+            for (int round = 0; round < 200; round++)
+            {
+                ArenaPickups.drainForTest(level, arena);
+                ArenaPickups.advanceForTest(level, arena, respawn);
+                helper.assertTrue(ArenaPickups.CRYSTAL_SMALL.equals(ArenaPickups.content(arena, fixed)),
+                  "le socle fixe a tiré " + ArenaPickups.content(arena, fixed));
+                if (ArenaPickups.DRAWS.contains(ArenaPickups.content(arena, drawn)))
+                {
+                    items++;
+                }
+            }
+        }
+        finally
+        {
+            ArenaPickups.forgetForTest(arena);
+        }
+        helper.assertTrue(items > 0, "le socle tiré n'a jamais donné d'objet ni d'effet en 200 tirages");
         helper.succeed();
     }
 }
