@@ -19,6 +19,9 @@ import fr.kodistan.interregne.economy.mine.MinePillage;
 import fr.kodistan.interregne.network.WarRebuildPayload;
 import fr.kodistan.interregne.network.WarRuinsSyncPayload;
 import fr.kodistan.interregne.pvp.SafeZones;
+import fr.kodistan.interregne.region.BuildingDepotRegional;
+import fr.kodistan.interregne.region.DepotPillage;
+import fr.kodistan.interregne.region.RegionData;
 import fr.kodistan.interregne.walls.Terrain;
 import fr.kodistan.interregne.walls.WallLevels;
 import fr.kodistan.interregne.walls.WallRegistry;
@@ -1127,12 +1130,21 @@ public final class WarAssaults
             final long pillaged = building instanceof BuildingMineCouronnes mine ? MinePillage.pillage(level, assault.attacker, mine) : 0;
             assault.loot += pillaged;
             assault.pillaged += pillaged;
+            // The Dépôt's reserve falls with it too, in crates: loot and pillaged (Couronnes) stay as they are. Only the
+            // active Dépôt (the one whose position is saved), so that a spare one falling takes nothing twice.
+            final RegionData regions = RegionData.get(level.getServer());
+            final RegionData.Comptoir depot = building instanceof BuildingDepotRegional ? regions.existingComptoir(assault.defender) : null;
+            final String depotLine = depot != null && hut.equals(depot.pos)
+              ? DepotPillage.describe(DepotPillage.pillage(level.getServer(), assault.defender, assault.attacker), assault.attacker.getName())
+              : "";
             // One deep crash reads "building coming down" from anywhere in the colony.
             level.playSound(null, hut, net.minecraft.world.level.block.SoundType.STONE.getBreakSound(),
               net.minecraft.sounds.SoundSource.HOSTILE, 3.0F, 0.6F);
             announce(assault, Component.literal("§c").append(Component.translatableEscape(building.getBuildingDisplayName()))
-              .append(Component.literal("§r en ruines (" + swept + " blocs)" + (loot > 0 ? " — butin " + loot + " couronnes" : pillaged > 0 ? "" : " — rien à piller")
-                + (pillaged > 0 ? " — or de la mine pillé : " + pillaged + " couronnes" : "") + ".")));
+              .append(Component.literal("§r en ruines (" + swept + " blocs)" + (loot > 0 ? " — butin " + loot + " couronnes"
+                : pillaged > 0 || !depotLine.isEmpty() ? "" : " — rien à piller")
+                + (pillaged > 0 ? " — or de la mine pillé : " + pillaged + " couronnes" : "")
+                + (depotLine.isEmpty() ? "" : " — " + depotLine) + ".")));
         }
         removeBar(assault, hut);
         WarRuinsData.get(level).markRuined(hut);

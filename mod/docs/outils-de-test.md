@@ -27,7 +27,7 @@ Toutes les commandes se lancent depuis `mod/`, en **Git Bash** (pas PowerShell).
 
 **Signale qu'un test tourne.** Pendant qu'un build, un serveur ou un client de test tourne, crée le fichier `.claude/testing.flag` à la racine du repo, et supprime-le dès que c'est fini (règle du `CLAUDE.md`). Si ton agent affiche une barre de statut, il peut s'en servir pour indiquer « tests en cours ».
 
-**Client de test en arrière-plan.** Un client lancé avec `INTERREGNE_ARRIERE_PLAN=1` (`INTERREGNE_ARRIERE_PLAN=1 ./gradlew runClient`) s'ouvre caché et ne prend jamais le premier plan ni la souris : il ne capture jamais le curseur, ne se met pas en pause, et il est limité à 30 images/s. Les captures (UiShot, RouteShot, PlayDriver) lisent l'image en mémoire, elles marchent pareil. La tâche Gradle coupe pour l'occasion l'écran de chargement de NeoForge (`earlyWindowControl` dans `run/client/config/fml.toml`), car il s'ouvre au premier plan avant que le mod ne soit chargé, et le remet au lancement normal suivant. Tout client lancé automatiquement par un agent pendant qu'on utilise le PC doit passer par ce mode : un client de test a déjà pris la souris de Duncan en pleine partie d'un autre jeu en plein écran.
+**Client de test en arrière-plan.** Un client lancé avec `INTERREGNE_ARRIERE_PLAN=1` (`INTERREGNE_ARRIERE_PLAN=1 ./gradlew runClient`) s'ouvre caché et ne prend jamais le premier plan ni la souris : il ne capture jamais le curseur, ne se met pas en pause, et il est limité à 30 images/s. Les captures (UiShot, RouteShot, PlayDriver) lisent l'image en mémoire, elles marchent pareil. Elles changent la taille de la fenêtre sans jamais la montrer (`ArrierePlan.redimensionner` : jamais de `glfwRestoreWindow` sur une fenêtre cachée, qui sous Windows la rendait visible et pouvait voler le focus) ; tout nouvel outil de capture qui redimensionne passe par là. La tâche Gradle coupe pour l'occasion l'écran de chargement de NeoForge (`earlyWindowControl` dans `run/client/config/fml.toml`), car il s'ouvre au premier plan avant que le mod ne soit chargé, et le remet au lancement normal suivant. Tout client lancé automatiquement par un agent pendant qu'on utilise le PC doit passer par ce mode : un client de test a déjà pris la souris de Duncan en pleine partie d'un autre jeu en plein écran.
 
 **Lire les logs de Minecraft** : grep les prend pour du binaire, utilise toujours `grep -a`. Lis le log une seule fois à la fin, ne le suis pas en continu.
 
@@ -59,6 +59,7 @@ grep -a -E "required tests passed|tests failed|failed at" run/gametest.log
 - Tests dans `dev/gametest/EconomyTests`, structure vide `data/interregne/structure/empty.nbt`.
 - Il n'y a **aucune colonie** sur ce serveur : pour tout ce qui en demande une, utilise un scénario (section 4), ou une colonie de remplacement (un `Proxy` d'`IColony` qui ne connaît que son numéro, sa dimension, son nom et son centre, voir `ImperialTradeTests`).
 - Une vraie route se trace et se construit en GameTest : `RouteButtonTests` (« Tracer la route » entre deux alliés, et route impériale vers le Marché posé sur un monde neuf). Le monde de test est un vide où chaque test est enfermé dans des barrières : le test pose son propre sol de pierre et retire ses barrières, sinon l'étude ne trouve aucun tracé. Chacun a son `batch` pour tourner seul.
+- Champ des fermes : `FarmFieldTests`, `batch = "farmField"` (les 25 fermes servies portent leur champ et restent alignées sur la hutte, culture plantée mûre qui suit blé, riz puis maïs sur une pose tournée, résistance au piétinement et à la casse hors créatif, refus des plans à épouvantail même hors colonie).
 - Joueur de test : `FakePlayerFactory`, **pas** `makeMockServerPlayerInLevel` (nos paquets de synchronisation à la connexion le font planter).
 
 ## 3. UiShot : les écrans photographiés automatiquement
@@ -75,30 +76,33 @@ Le client ouvre le monde, affiche chaque écran demandé avec des données facti
    world=SandboxV2
    screen=hub:all,building:farmer
    # optionnel :
-   only=farmer-fields
+   only=farmer-overview
    sizes=1553x1011@4,1553x1011@2
    hover=120,80
    # commandes serveur jouées une fois la colonie chargée, avant les captures ({colony} = id de la colonie) :
    commands=garnison poser {colony} academie 3;garnison poser {colony} tir 2
    ```
 
+   `quit=` ferme le client une fois `done.txt` écrit. Par défaut : oui pour un client caché (lancé par `heavy.sh`), sauf avec `screen=none` qui ouvre un monde pour la suite (PlayDriver) ; non pour un client visible, qu'on garde ouvert pour enchaîner les demandes. `quit=true` ou `quit=false` force le choix.
+
    `commands=` sert à préparer l'état voulu sans toucher à la save (ex. `/garnison poser` pose une académie, un champ de tir, une caserne ou une tour de garde finie au niveau demandé, pour les cibles `block:garnison*`).
 
    Valeurs possibles pour `screen=` (liste séparée par des virgules) :
    - `hub:<page|all>`
    - `hubtool:<clipboard|permissions|alliances|appearance|mercenary|stats|all>`
-   - `building:<type|all>` : vue d'ensemble + chaque page de la colonne de gauche, nommées `<type>-<page>` (ex. `farmer-fields`)
+   - `building:<type|all>` : vue d'ensemble + chaque page de la colonne de gauche, nommées `<type>-<page>` (ex. `farmer-overview` pour la vue d'ensemble)
    - `citizen:<n>`, `hud`
    - `catalogue` : le catalogue de construction tel que la colonie l'a ; `catalogue:<niveau>[:<catégorie>]` fait croire à un hôtel de ville de ce niveau (cadenas, bannières, page Murailles), catégories `fundamentals`, `food`, `wood_stone`, `mines`, `services`, `army`, `walls`, `knowledge`, `grounds`, `decoration` ; `catalogue:locks` = niveaux 1, 2 et 5 ; `catalogue:plafond` = la carte de la Mine à couronnes sous son plafond (niveau 3, 1 mine), au plafond (niveau 2, 1 mine) et au maximum (niveau 5, 3 mines), sans poser de mine
    - `banner:<bois|pierre|ble|brique|minerai|all>` : le panneau de la colonie (celui qui descend en haut de l'écran à l'entrée d'une colonie), posé en position de repos avec le nom « Brumeval »
-   - `block:<bank|regionalbank|comptoir|market|throne|crops|all>` ; Mine à couronnes : `block:mine`, `mine-pleine`, `mine-ralentie`, `mine-sans-banque`, `mine-sans-mineur`, le mini-jeu Les filons figé `mine-filons` (curseur), `mine-filons-viseur` (viseur Valorant), `mine-filons-record`, `mine-filons-resultat`, et l'onglet `mine-reglages` (sensibilité, DPI, record) (il faut une mine dans la colonie : `/playtest hutte <colonie> mine <niveau>`). La capture de souris et la visée réelle ne se testent qu'à la main, avec une vraie souris
+   - `block:<bank|regionalbank|comptoir|market|throne|all>` ; fenêtre du choix de culture d'une ferme : `block:crops-ferme` ; Mine à couronnes : `block:mine`, `mine-pleine`, `mine-ralentie`, `mine-sans-banque`, `mine-sans-mineur`, le mini-jeu Les filons figé `mine-filons` (curseur), `mine-filons-viseur` (viseur Valorant), `mine-filons-record`, `mine-filons-resultat`, et l'onglet `mine-reglages` (sensibilité, DPI, record) (il faut une mine dans la colonie : `/playtest hutte <colonie> mine <niveau>`). Une ferme avec son champ se pose par le même chemin qu'un joueur (choix de culture puis chantier, niveau après niveau) avec `/playtest hutte <colonie> ferme ["pack"] ["variante"] [niveau] [culture]` (par défaut Medieval Oak, `farmer`, niveau 1) : c'est ce qui a servi aux captures en jeu de `screenshots/fermes/jeu/`. La capture de souris et la visée réelle ne se testent qu'à la main, avec une vraie souris
+   - Dépôt régional (il faut un Dépôt dans la colonie : `/playtest hutte <colonie> depot <niveau>`), données fausses jamais remplacées par le serveur, niveau 2 (réserve 60) : `block:comptoir` (réserve à moitié), `comptoir-pleine` (« production arrêtée »), `comptoir-nowarehouse` (boutons grisés « Pas d'entrepôt »), `comptoir-horsportee` (« Entrepôt hors de portée »), `comptoir-entrepot-plein`, `comptoir-assaut`, `comptoir-butin` (34 caisses pillées hors plafond), `comptoir-caisses` (onglet Caisses). Le mini-jeu La récolte figé : `depot-recolte-debut` (compte à rebours), `depot-recolte-milieu` (22 prises, bannière « Beau tas ! »), `depot-recolte-max` (45 prises : rayons dorés, jauge arc-en-ciel), `depot-recolte-recul` (tas forcé à 120 pour voir le recul de caméra), `depot-recolte-fin` (résultat : entrepôt trop petit, report) ; skins de caisse sur l'état « milieu » : `depot-recolte-ble`, `depot-recolte-brique`, `depot-recolte-pierre`, `depot-recolte-minerai` (une seule échelle suffit). La caisse qui suit la souris, le rythme et les sons ne se testent qu'à la main
    - `menu` : écran titre (`title`) et, si on est dans un monde, menu pause (`pause`) ; c'est ainsi qu'on vérifie un layout FancyMenu (voir `fancymenu.md`)
    - `list` : liste juste les types de bâtiments ; `none` : ouvre seulement le monde
 
    Tailles par défaut : `1553x1011@4,1553x1011@2,854x480@2`. **Vérifie toujours `1553x1011@4`** : c'est la configuration de jeu de Duncan, la plus serrée.
 
 4. Lance le client : `./gradlew runClient --console=plain > run/client-session.log 2>&1`
-5. Attends `run/client/uishot/done.txt`.
+5. Attends `run/client/uishot/done.txt`. Un client caché se ferme seul juste après : pas besoin de le tuer.
 
 **Lire le résultat**
 
@@ -141,7 +145,7 @@ Pour tout ce qui a besoin d'une vraie colonie. Le jeu tourne aussi vite que la m
 
    (`24000` ticks = un jour Minecraft ; `every` = intervalle entre deux lignes de mesures.)
 
-   Scénarios disponibles : `restaurant`, `restaurant-healthy`, `intendance`, `apiary`, `production`, `war`, `war-archers`, `wall-spawn`, `mur-route` (route posée, muraille tracée dessus puis construite, route tracée ensuite vers la colonie murée ; `ticks=24000`, `every=2000`, tourne aussi sur `runServer` sans joueur), `tourelles` (voir plus bas).
+   Scénarios disponibles : `restaurant`, `restaurant-healthy`, `intendance`, `apiary`, `production`, `war`, `war-archers`, `wall-spawn`, `mur-route` (route posée, muraille tracée dessus puis construite, route tracée ensuite vers la colonie murée ; `ticks=24000`, `every=2000`, tourne aussi sur `runServer` sans joueur), `tourelles` (voir plus bas), `ferme-champ` (`FarmFieldScenario`, ~30000 ticks, tourne aussi sur `runServer` sans joueur : ferme Medieval Oak construite au blé par le vrai chemin `FarmChoice` puis `InstantBuilder`, améliorée au riz, amélioration refusée faute de couronnes sans effet sur la culture, réparation qui replante, ferme du jar à épouvantail d'un vieux monde améliorée sans erreur, démolition qui lève la protection). `fermes-galerie` (`FarmGalleryScenario`, lancé par `bash tools/fermes_galerie_world.sh`, client fermé) : refait de rien le monde `Fermes_galerie` (plat, créatif, commandes, midi fixe, sans monstres) avec toutes les fermes servies, une rangée par variante et les niveaux 1 à 5 d'ouest en est, chacune construite comme par un joueur niveau après niveau, une culture par rangée, un panneau devant chaque ferme ; refuse de copier le monde si une ferme manque, n'est pas au bon niveau, ou si son champ n'est pas entier, mûr et au ras du sol.
 
    `stop=true` (optionnel) : sur `runServer`, le serveur s'arrête tout seul une fois `done.txt` écrit.
 

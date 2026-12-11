@@ -10,6 +10,7 @@ import com.minecolonies.api.colony.buildings.workerbuildings.ITownHall;
 import com.minecolonies.api.colony.workorders.IServerWorkOrder;
 import com.minecolonies.api.colony.workorders.WorkOrderType;
 import com.minecolonies.api.eventbus.events.colony.buildings.BuildingConstructionModEvent;
+import com.minecolonies.api.util.ColonyUtils;
 import com.minecolonies.api.util.Utils;
 import com.minecolonies.api.util.constant.NbtTagConstants;
 import com.minecolonies.core.colony.workorders.AbstractWorkOrder;
@@ -20,13 +21,17 @@ import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.economy.RegionalTreasury;
 import fr.kodistan.interregne.economy.TreasuryPayment;
 import fr.kodistan.interregne.economy.Wallet;
+import fr.kodistan.interregne.production.FarmFields;
+import fr.kodistan.interregne.production.Farms;
 import fr.kodistan.interregne.production.HutProduction;
 import fr.kodistan.interregne.production.Huts;
 import fr.kodistan.interregne.production.WaterSeal;
 import fr.kodistan.interregne.region.Crate;
 import fr.kodistan.interregne.region.CrateRequirements;
+import fr.kodistan.interregne.routes.RouteRegistry;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -34,11 +39,18 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.util.Tuple;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.wrapper.PlayerMainInvWrapper;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.List;
 
 import static com.ldtteam.structurize.blockentities.interfaces.IBlueprintDataProviderBE.TAG_BLUEPRINTDATA;
 import static com.minecolonies.api.util.constant.NbtTagConstants.TAG_NAME;
@@ -150,6 +162,19 @@ public final class InstantBuilder
                 return;
             }
 
+            final Component encroached = order.getWorkOrderType() == WorkOrderType.REMOVE ? null : farmEncroachment(level, colony, order, building, blueprint);
+            if (encroached != null)
+            {
+                if (player != null)
+                {
+                    payment.refund(player, colony);
+                    crates.refund();
+                    player.sendSystemMessage(encroached);
+                }
+                InterregneMod.LOGGER.info("Instant build refused at {}: {}", order.getLocation(), encroached.getString());
+                return;
+            }
+
             if (order.getWorkOrderType() == WorkOrderType.REMOVE)
             {
                 ConstructionManager.start(new DemolitionSite(level, colony, order, building, blueprint));
@@ -202,15 +227,23 @@ public final class InstantBuilder
         {
             fr.kodistan.interregne.war.WarAssaults.onRepairCompleted(level, colony, building.getID());
         }
-        if (building != null && order instanceof WorkOrderBuilding && order.getWorkOrderType() != WorkOrderType.REPAIR)
+        if (building != null && order instanceof WorkOrderBuilding)
         {
             try
             {
-                if (Huts.FISHERMAN.equals(Huts.id(building)))
+                if (order.getWorkOrderType() != WorkOrderType.REPAIR)
                 {
-                    WaterSeal.seal(level, building);
+                    if (Huts.FISHERMAN.equals(Huts.id(building)))
+                    {
+                        WaterSeal.seal(level, building);
+                    }
+                    HutProduction.afterConstruction(level, colony, building);
                 }
-                HutProduction.afterConstruction(level, colony, building);
+                else if (Huts.FARMER.equals(Huts.id(building)))
+                {
+                    // A repair lays the plan again, air included on the field: plant it anew
+                    FarmFields.plant(level, building.getPosition(), Farms.cropOf(level.getServer(), building));
+                }
             }
             catch (final RuntimeException e)
             {
@@ -232,6 +265,10 @@ public final class InstantBuilder
     {
         if (building != null)
         {
+            if (Huts.FARMER.equals(Huts.id(building)))
+            {
+                FarmFields.forget((ServerLevel) colony.getWorld(), building.getPosition());
+            }
             building.setDeconstructed();
             if (order instanceof WorkOrderBuilding workOrderBuilding)
             {
@@ -294,6 +331,134 @@ public final class InstantBuilder
         }));
     }
 
+    /**
+     * A farm of an old world was built from MineColonies' plan; upgrading or repairing it now lays our plan, wider by its
+     * field, and Structurize would flatten whatever stands there (neighbouring hut, road, a player's building) without a
+     * word. Only the cells our plan actually changes outside the farm's current footprint are looked at: natural ground,
+     * plants and trees may go, anything else stops the order.
+     *
+     * @return why the order cannot go on, or null.
+     */
+    @Nullable
+    private static Component farmEncroachment(final ServerLevel level, final IColony colony, final IServerWorkOrder order,
+      @Nullable final IBuilding building, final Blueprint blueprint)
+    {
+        if (building == null || building.getBuildingLevel() < 1 || !Huts.FARMER.equals(Huts.id(building)))
+        {
+            return null;
+        }
+        // The plan as it was really built is what the hut block remembers; the building's own corners may have been
+        // worked out again from the plan served today, which is already ours
+        final Tuple<BlockPos, BlockPos> built = level.getBlockEntity(building.getPosition()) instanceof IBlueprintDataProviderBE provider
+                                                  && !provider.getSchematicName().isEmpty() ? provider.getInWorldCorners() : building.getCorners();
+        final BoundingBox current = BoundingBox.fromCorners(built.getA(), built.getB());
+        if (current.getXSpan() <= 1 && current.getZSpan() <= 1)
+        {
+            // Corners unknown (MineColonies falls back on the hut's own position): nothing to compare with
+            return null;
+        }
+        // Rotates the plan the way the placer will (a no-op once rotated), so the cells read here are the cells it writes
+        final Tuple<BlockPos, BlockPos> corners = ColonyUtils.calculateCorners(order.getLocation(), level, blueprint, order.getRotationMirror());
+        final BlockPos origin = corners.getA();
+        final BoundingBox planned = BoundingBox.fromCorners(corners.getA(), corners.getB());
+        if (current.minX() <= planned.minX() && current.minY() <= planned.minY() && current.minZ() <= planned.minZ()
+              && current.maxX() >= planned.maxX() && current.maxY() >= planned.maxY() && current.maxZ() >= planned.maxZ())
+        {
+            return null;
+        }
+
+        final List<IBuilding> neighbours = new ArrayList<>();
+        for (final IBuilding other : colony.getBuildingManager().getBuildings().values())
+        {
+            if (other != building && BoundingBox.fromCorners(other.getCorners().getA(), other.getCorners().getB()).intersects(planned))
+            {
+                neighbours.add(other);
+            }
+        }
+        final RouteRegistry roads = RouteRegistry.get(level.getServer());
+        final BlockState[] palette = blueprint.getPalette();
+        final short[][][] structure = blueprint.getStructure();
+        int count = 0;
+        Component first = null;
+        BlockPos firstAt = null;
+        for (int y = 0; y < blueprint.getSizeY(); y++)
+        {
+            for (int z = 0; z < blueprint.getSizeZ(); z++)
+            {
+                for (int x = 0; x < blueprint.getSizeX(); x++)
+                {
+                    final BlockPos pos = origin.offset(x, y, z);
+                    if (current.isInside(pos))
+                    {
+                        continue;
+                    }
+                    final BlockState wanted = palette[structure[y][z][x] & 0xFFFF];
+                    // Structurize's substitution blocks keep whatever is there
+                    if ("structurize".equals(BuiltInRegistries.BLOCK.getKey(wanted.getBlock()).getNamespace()))
+                    {
+                        continue;
+                    }
+                    final BlockState there = level.getBlockState(pos);
+                    if (there.equals(wanted))
+                    {
+                        continue;
+                    }
+                    Component what = null;
+                    for (final IBuilding other : neighbours)
+                    {
+                        if (BoundingBox.fromCorners(other.getCorners().getA(), other.getCorners().getB()).isInside(pos))
+                        {
+                            what = Component.translatable(other.getBuildingDisplayName());
+                            break;
+                        }
+                    }
+                    if (what == null && roads.inBand(pos.getX(), pos.getZ()) && !there.isAir())
+                    {
+                        what = Component.literal("une route");
+                    }
+                    if (what == null && !natural(level, pos, there))
+                    {
+                        what = there.getBlock().getName();
+                    }
+                    if (what != null)
+                    {
+                        count++;
+                        if (first == null)
+                        {
+                            first = what;
+                            firstAt = pos;
+                        }
+                    }
+                }
+            }
+        }
+        InterregneMod.LOGGER.info("Farm {} grows past the footprint it was built with ({} to {}): {} cell(s) in the way", building.getPosition(), current, planned, count);
+        if (first == null)
+        {
+            return null;
+        }
+        return Component.literal(order.getWorkOrderType() == WorkOrderType.REPAIR ? "Réparation impossible" : "Amélioration impossible")
+          .append(" : le plan de la ferme, agrandi pour son champ, empiète sur ")
+          .append(first)
+          .append(" (" + firstAt.toShortString() + ")" + (count > 1 ? " et " + (count - 1) + " autre(s) bloc(s)" : "")
+                    + ". Libère la place autour de la ferme : chantier annulé et remboursé.")
+          .withStyle(ChatFormatting.RED);
+    }
+
+    /**
+     * Ground, water, plants and trees that a plan may overwrite without destroying anything a player built.
+     */
+    private static boolean natural(final ServerLevel level, final BlockPos pos, final BlockState state)
+    {
+        return state.isAir() || state.canBeReplaced()
+                 || level.getBlockEntity(pos) == null && (state.is(BlockTags.DIRT) || state.is(BlockTags.SAND) || state.is(BlockTags.BASE_STONE_OVERWORLD)
+                                                            || state.is(BlockTags.BASE_STONE_NETHER) || state.is(BlockTags.TERRACOTTA) || state.is(BlockTags.SNOW)
+                                                            || state.is(BlockTags.ICE) || state.is(BlockTags.LEAVES) || state.is(BlockTags.LOGS)
+                                                            || state.is(BlockTags.FLOWERS) || state.is(BlockTags.SAPLINGS) || state.is(Blocks.GRAVEL)
+                                                            || state.is(Blocks.CLAY) || state.is(BlockTags.COAL_ORES) || state.is(BlockTags.IRON_ORES)
+                                                            || state.is(BlockTags.COPPER_ORES));
+    }
+
     private static int costOf(final IColony colony, final IServerWorkOrder order)
     {
         if (order.getWorkOrderType() == WorkOrderType.REMOVE)
@@ -315,9 +480,9 @@ public final class InstantBuilder
 
     /**
      * Push the blueprint data (schematic name and pack) into every placed hut and decoration controller,
-     * which is how MineColonies learns the new building level.
+     * which is how MineColonies learns the new building level. Public for the GameTests, which place plans by hand.
      */
-    private static void syncBlueprintData(final ServerLevel level, final BlockPos anchor, final Blueprint blueprint)
+    public static void syncBlueprintData(final ServerLevel level, final BlockPos anchor, final Blueprint blueprint)
     {
         final CompoundTag[][][] tileEntityData = blueprint.getTileEntities();
         for (short x = 0; x < blueprint.getSizeX(); x++)
