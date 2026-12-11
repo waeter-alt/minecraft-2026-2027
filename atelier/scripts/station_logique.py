@@ -130,15 +130,14 @@ def fonctions(infos, infos1, blocs, txt):
     reset += [f"setblock {txt(p)} donjon:pompe_station[facing={face},en_marche=false,waterlogged=true]" for p, face in infos["blockbench"]["pompes_reservoir"]]
     # ================================================================= secteur A
     A = infos["a"]
-    monstres("a3", [("guardian", p, "") for p in A["gardiens_a3"]] + [("drowned", p, "") for p in A["noyes_a3"]], (A["a3"][0], A["a3"][1], A["a3"][4], A["a3"][5], A["a3"][2], A["a3"][3]), "#a3")
+    monstres("a3", [("guardian", p, "") for p in A["gardiens_a3"]] + [("drowned", p, "") for p in A["noyes_a3"]] + [("donjon:anguille", p, "") for p in A["anguilles_a3"]], (A["a3"][0], A["a3"][1], A["a3"][4], A["a3"][5], A["a3"][2], A["a3"][3]), "#a3")
     monstres("a4", [("guardian", p, "") for p in A["gardiens_a4"]], (A["a4"][0], A["a4"][1], A["a4"][4], A["a4"][5], A["a4"][2], A["a4"][3]), "#a4")
     tick += station_create.lignes_valve(txt(A["volant_pos"]), "station_pompe_a", "#pA")
     f["station_pompe_a"] = "\n".join([
         "# [claude-build] Le volant A est tourne : la pompe A repart.",
         "scoreboard players set #pA station 1",
         f"execute positioned {txt(A['pompe'][0])} run particle minecraft:bubble_column_up ~ ~2 ~ 1 3 1 0.2 200",
-        f"execute positioned {txt(A['pompe'][0])} run playsound minecraft:block.beacon.power_select master @a[distance=..80] ~ ~ ~ 2 0.6",
-        'tellraw @a {"text":"La pompe A (Filtration) tourne.","color":"aqua"}', f"setblock {txt(P['A']['moteur'])} create:creative_motor[facing={P['A']['facing']}]", *pompe_bb(P['A'], True), *[f"setblock {txt(p)} donjon:pompe_station[facing={face},en_marche=true,waterlogged=true]" for p, face in infos["salle_lits"]["pompes"]], "function atelier:station_pompe_faite"]) + "\n"
+        f"execute positioned {txt(A['pompe'][0])} run playsound minecraft:block.beacon.power_select master @a[distance=..80] ~ ~ ~ 2 0.6", f"setblock {txt(P['A']['moteur'])} create:creative_motor[facing={P['A']['facing']}]", *pompe_bb(P['A'], True), *[f"setblock {txt(p)} donjon:pompe_station[facing={face},en_marche=true,waterlogged=true]" for p, face in infos["salle_lits"]["pompes"]], "function atelier:station_pompe_faite"]) + "\n"
     reset += [f"setblock {txt(p)} donjon:pompe_station[facing={face},en_marche=false,waterlogged=true]" for p, face in infos["salle_lits"]["pompes"]]
     reset += ["scoreboard players set #pA station 0"]
     for k, vp in (("A", A["volant_pos"]), ("B", infos["b"]["volant_pos"]), ("C", infos["c"]["volant_pos"])):                 # les valves des pompes se remettent a zero
@@ -189,8 +188,7 @@ def fonctions(infos, infos1, blocs, txt):
         "# [claude-build] Le volant B est tourne : la pompe B repart ; l'echelle de sortie vers les chaudieres s'ouvre.",
         "scoreboard players set #pB station 1", *poser_cases(B["vanne_sortie"], "minecraft:air"),
         f"execute positioned {txt(B['pompe'][0])} run particle minecraft:large_smoke ~ ~2 ~ 0.5 2 0.5 0.05 60",
-        f"execute positioned {txt(B['pompe'][0])} run playsound minecraft:block.beacon.power_select master @a[distance=..80] ~ ~ ~ 2 0.6",
-        'tellraw @a {"text":"La pompe B (Chaufferie) tourne. Une echelle redescend vers les chaudieres.","color":"aqua"}', f"setblock {txt(P['B']['moteur'])} create:creative_motor[facing={P['B']['facing']}]", *pompe_bb(P['B'], True), "function atelier:station_pompe_faite"]) + "\n"
+        f"execute positioned {txt(B['pompe'][0])} run playsound minecraft:block.beacon.power_select master @a[distance=..80] ~ ~ ~ 2 0.6", f"setblock {txt(P['B']['moteur'])} create:creative_motor[facing={P['B']['facing']}]", *pompe_bb(P['B'], True), "function atelier:station_pompe_faite"]) + "\n"
     reset += [*poser_cases(B["vanne_sortie"], "minecraft:iron_bars[waterlogged=false]"),
               "scoreboard players set #pB station 0", "scoreboard players set #vap station 0"]
 
@@ -301,8 +299,7 @@ def fonctions(infos, infos1, blocs, txt):
     f["station_pompe_c"] = "\n".join([
         "# [claude-build] Le volant C est tourne : la pompe C repart.", "scoreboard players set #pC station 1",
         f"execute positioned {txt(C['pompe'][0])} run particle minecraft:bubble_column_up ~ ~2 ~ 1 2 1 0.2 100",
-        f"execute positioned {txt(C['pompe'][0])} run playsound minecraft:block.beacon.power_select master @a[distance=..80] ~ ~ ~ 2 0.6",
-        'tellraw @a {"text":"La pompe C (Turbines) tourne.","color":"aqua"}', f"setblock {txt(P['C']['moteur'])} create:creative_motor[facing={P['C']['facing']}]", *pompe_bb(P['C'], True), "function atelier:station_pompe_faite"]) + "\n"
+        f"execute positioned {txt(C['pompe'][0])} run playsound minecraft:block.beacon.power_select master @a[distance=..80] ~ ~ ~ 2 0.6", f"setblock {txt(P['C']['moteur'])} create:creative_motor[facing={P['C']['facing']}]", *pompe_bb(P['C'], True), "function atelier:station_pompe_faite"]) + "\n"
     reset += ["scoreboard players set #pC station 0"]
 
     # ================================================================= les raccourcis : la manivelle d'une pompe tournee (et la Cuve descendue), un passage ramene de sa salle a la Grande Cuve
@@ -316,7 +313,6 @@ def fonctions(infos, infos1, blocs, txt):
             m = txt(porte[len(porte) // 2])
             lignes += [f"execute positioned {m} run particle minecraft:end_rod ~0.5 ~0.5 ~0.5 0.8 0.8 0.8 0.03 40 force",
                        f"execute positioned {m} run playsound minecraft:block.piston.extend master @a[distance=..70] ~ ~ ~ 2 0.6"]
-        lignes.append('tellraw @a {"text":"Un raccourci vers la Grande Cuve s\'est ouvert.","color":"gold"}')
         f[f"station_raccourci_{k}"] = "\n".join(lignes) + "\n"
         reset.extend([*poser_cases(rc["salle"], f"minecraft:iron_bars[waterlogged={'true' if s_ == 'A' else 'false'}]"), *poser_cases(rc["cuve"], "minecraft:iron_bars[waterlogged=false]"),
                       f"scoreboard players set #rc{k} station 0"])

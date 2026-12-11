@@ -821,3 +821,44 @@ class TestRefonteCuve(unittest.TestCase):
         self.assertIn("function atelier:station_scene_bouche_c", F["station_cine_bouche_a"])
         self.assertIn("function atelier:station_scene_bouche_b", F["station_cine_bouche_c"])
         self.assertIn("function atelier:station_cine_debut_bouche_a", F["station_rejoue"])       # rejouee a qui bloque
+
+
+class TestRefonteA(unittest.TestCase):
+    """Le secteur A, la Filtration (tache 6) : les lits deviennent des filtres a sable a la meme emprise, des conduites au plafond, des
+    lampes mortes sauf autour de la pompe, des anguilles parmi les gardiens."""
+    A = PARTS["station_a"]
+
+    def test_les_cuves_ont_des_filtres_a_sable_a_la_meme_place(self):
+        n = 0
+        for (x0, x1, z0, z1) in s2.LITS:
+            for x in range(x0, x1 + 1):
+                for z in range(z0, z1 + 1):
+                    for y in range(61, s2.A3[5] + 1):
+                        self.assertNotIn(self.A[(x, y, z)][0] if (x in (x0, x1) or z in (z0, z1)) else "plein", ("minecraft:air", "minecraft:water"), (x, y, z))
+                    n += sum(1 for y in range(62, 66) if self.A[(x, y, z)][0] == "donjon:filtre_sable")
+        self.assertGreater(n, 300)
+
+    def test_des_conduites_le_long_des_murs(self):
+        y = s2.A3[5] - 3
+        for z in (s2.A3[2] + 1, s2.A3[3] - 1):
+            self.assertGreater(sum(1 for x in range(s2.A3[0], s2.A3[1] + 1) if self.A.get((x, y, z), ("",))[0].startswith("donjon:conduite_")), 20, z)
+        self.assertFalse([p for p, b in self.A.items() if b[0] == "create:fluid_pipe" and p[1] == y and s2.A3[0] <= p[0] <= s2.A3[1]])
+
+    def test_lampes_mortes_sauf_a_la_pompe(self):
+        lampes = {p: b for p, b in self.A.items() if b[0] == "donjon:lampe_cage"}
+        allumees = [p for p, b in lampes.items() if dict(b[1])["allumee"] in (True, "true")]
+        self.assertTrue(lampes and allumees)
+        for (x, y, z) in allumees:
+            self.assertTrue(s2.A4[0] <= x <= s2.A4[1] and s2.A4[2] <= z <= s2.A4[3], (x, y, z))
+            self.assertIn((x, y, z), {tuple(s[:3]) for s in INFOS2["sources"]})
+
+    def test_trois_anguilles_dans_la_salle_des_lits(self):
+        m = lignes("station_a3_monstres")
+        self.assertEqual(sum(1 for l in m if l.startswith("summon donjon:anguille")), 3)
+        self.assertEqual(sum(1 for l in m if l.startswith("summon minecraft:guardian")), 2)
+        self.assertEqual(sum(1 for l in m if l.startswith("summon minecraft:drowned")), 2)
+
+    def test_secteur_a_sans_texte(self):
+        for nom in ("station_pompe_a", "station_raccourci_a"):
+            self.assertNotIn("tellraw", F[nom])
+            self.assertNotIn("title ", F[nom])

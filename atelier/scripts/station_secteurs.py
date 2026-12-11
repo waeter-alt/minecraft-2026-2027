@@ -119,6 +119,33 @@ LAMPES = {"station_a": S("verdant_froglight", axis="y"), "station_b": S("ochre_f
           "station_cheminee": S("sea_lantern"), "station_reservoir": S("sea_lantern")}
 
 
+def refonte_a(a, sources):
+    """Le secteur A refait (refonte, zones 2 a 6) : les vitres des cuves de filtration (station_salle_lits) deviennent des filtres a sable du mod,
+    a la meme place (le slalom ne change pas) ; les tuyaux Create des longs murs, des conduites en fonte ; des lampes de service mortes dans la salle
+    des lits, allumees autour de la Pompe A : la lumiere montre ou aller."""
+    def eau(p):
+        return a.get(p, ("",))[0] == "minecraft:water"
+
+    for (x0, x1, z0, z1) in LITS:
+        for x in range(x0, x1 + 1):
+            for z in range(z0, z1 + 1):
+                if (x in (x0, x1)) != (z in (z0, z1)):
+                    for y in range(62, 66):
+                        if a.get((x, y, z), ("",))[0] == "create:framed_glass":
+                            a[(x, y, z)] = S("donjon:filtre_sable", facing="north")
+    for p, b in list(a.items()):
+        if b[0] == "create:fluid_pipe" and p[1] == A3[5] - 3 and A3[0] <= p[0] <= A3[1]:
+            a[p] = S("donjon:conduite_bride" if p[0] % 6 == 0 else "donjon:conduite_droit", facing="east")
+    for x in (26, 38, 52, 66, 72):
+        for z in range(A3[2] + 4, A3[3], 10):
+            if eau((x, A3[5], z)):
+                a[(x, A3[5], z)] = S("donjon:lampe_cage", facing="north", allumee=False)
+    for (x, z) in ((5, 19), (12, 19), (5, 28), (12, 28)):
+        if eau((x, A4[5], z)):
+            a[(x, A4[5], z)] = S("donjon:lampe_cage", facing="north", allumee=True)
+            sources.append((x, A4[5], z))
+
+
 @lru_cache(maxsize=None)
 def construire():
     base, infos1 = a1.construire()
@@ -288,7 +315,8 @@ def construire():
     coffre_a = (52, 62, 50)
     poser("station_a", coffre_a, S("chest", facing="north", type="single", waterlogged=True))
     infos["a"] = {"vannes": vannes_a, "depart": (GAL_A[0], GAL_A[1], 64, 66, 88, 91), "relances": [(GAL_A[0], GAL_A[1], 64, 66, z0, z1) for (z0, z1) in ((75, 78), (63, 66), (51, 54))],
-                  "a3": A3, "a4": A4, "gardiens_a3": [(40, 66, 10), (52, 66, 36), (66, 66, 12), (36, 70, 38)], "noyes_a3": [(26, 63, 20), (70, 63, 30)],
+                  "a3": A3, "a4": A4, "gardiens_a3": [(40, 66, 10), (52, 66, 36)], "noyes_a3": [(26, 63, 20), (70, 63, 30)],
+                  "anguilles_a3": [(31, 71, 16), (45, 71, 28), (59, 71, 12)],         # refonte : sous les conduites ; elles remplacent deux gardiens
                   "gardiens_a4": [(6, 66, 15), (6, 66, 31)], "volant": (px + 2, 61, pz, px + 4, 64, pz + 1), "pompe": pompe_a, "fente": (FENTE[0] - 1, FENTE[0] + 1, 62, 63, 40, 42),
                   "vannes_cache": vannes_cache, "coffre": coffre_a}
 
@@ -595,6 +623,7 @@ def construire():
     infos["creux"] = creux
     import station_create
     station_create.decor_secteurs(parts, infos)
+    refonte_a(parts["station_a"], sources)
     # les raccourcis : une vanne a la sortie de la salle de la pompe, une autre dans la paroi de la Cuve (qui est courbe : la derniere case de paroi avant le vide)
     def vide_cuve(x, y, z):
         return base.get((x, y, z), ("",))[0] == "minecraft:air"
