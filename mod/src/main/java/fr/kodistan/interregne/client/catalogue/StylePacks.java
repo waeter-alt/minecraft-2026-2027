@@ -6,6 +6,7 @@ import fr.kodistan.interregne.client.ClientConfig;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Which Structurize packs are offered to the player as styles.
@@ -21,6 +22,12 @@ public final class StylePacks
      * Description Structurize writes in the pack it creates for every player, kept as a second clue in case the owner differs.
      */
     static final String LOCAL_DESC = "This is your local Structurepack. This is where all your scans go.";
+
+    /**
+     * Styles left out of the catalogue by choice: underground, perched in trees, made for the Nether or set in space, they
+     * don't fit the game's open-air medieval kingdoms. Keep merge_farms.py's EXCLUDED in step: their farms are not rewritten.
+     */
+    static final Set<String> EXCLUDED = Set.of("Cavern", "Stalactite Caves", "Jungle Treehouse", "Dark Oak Treehouse", "Warped Netherlands", "Space Wars");
 
     private StylePacks()
     {
@@ -40,7 +47,8 @@ public final class StylePacks
      */
     public static boolean isOffered(final StructurePackMeta pack, final boolean showLocal)
     {
-        return !pack.isDisabled() && !CatalogueIndex.SHARED_PACK.equals(pack.getName()) && (showLocal || !isLocal(pack));
+        return !pack.isDisabled() && !CatalogueIndex.SHARED_PACK.equals(pack.getName()) && !EXCLUDED.contains(pack.getName())
+          && (showLocal || !isLocal(pack));
     }
 
     public static boolean isOffered(final StructurePackMeta pack)

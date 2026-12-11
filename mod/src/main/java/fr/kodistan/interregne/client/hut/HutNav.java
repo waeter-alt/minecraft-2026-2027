@@ -9,6 +9,7 @@ import com.minecolonies.api.colony.buildings.views.IBuildingView;
 import com.minecolonies.api.colony.buildings.workerbuildings.ITownHallView;
 import com.minecolonies.core.colony.buildings.moduleviews.CourierAssignmentModuleView;
 import com.minecolonies.core.colony.buildings.moduleviews.WarehouseRequestTaskModuleView;
+import com.minecolonies.core.colony.buildings.workerbuildings.BuildingFarmer;
 import com.minecolonies.core.client.gui.WindowHutNameEntry;
 import com.minecolonies.core.network.messages.server.colony.OpenInventoryMessage;
 import fr.kodistan.interregne.client.ui.Icon;
@@ -140,7 +141,9 @@ public final class HutNav
         {
             if (view.isPageVisible() && !(view instanceof CourierAssignmentModuleView) && !(view instanceof WarehouseRequestTaskModuleView)
               && !((barracks || tower) && view instanceof IMinimumStockModuleView) && !((tower || school) && view instanceof WorkerBuildingModuleView)
-              && !(guards && view instanceof ToolModuleView))
+              && !(guards && view instanceof ToolModuleView)
+              // The farm's field is part of its own plan: no scarecrow fields to manage
+              && !(view instanceof BuildingFarmer.FarmerFieldsModuleView))
             {
                 pages.add(view);
             }
