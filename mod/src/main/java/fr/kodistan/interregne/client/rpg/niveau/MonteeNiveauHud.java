@@ -29,6 +29,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -371,15 +372,19 @@ public final class MonteeNiveauHud
     }
 
     /**
-     * Top of the highest status row the vanilla HUD shows over the hotbar (hearts, armour, food, air), as Gui lays them.
+     * Top of the highest status row the vanilla HUD shows over the hotbar (hearts, armour, food or mount hearts, air),
+     * as Gui lays them. Worked out here because this layer draws before them, so Gui's leftHeight/rightHeight aren't set.
      */
     private static int hautStatut(final Minecraft minecraft, final int h)
     {
         final LocalPlayer player = minecraft.player;
+        // A mount's hearts take the food row's place and pile up in rows of 10, even in creative
+        final int rangsMonture = player.getVehicle() instanceof LivingEntity monture && monture.showVehicleHealth()
+          ? Mth.ceil(Math.min(30, (int) (monture.getMaxHealth() + 0.5F) / 2) / 10.0) : 0;
         if (minecraft.gameMode == null || !minecraft.gameMode.canHurtPlayer())
         {
-            // Creative: only the XP bar
-            return h - 29;
+            // Creative: only the XP bar, and the mount's hearts
+            return rangsMonture > 0 ? h - 39 - (rangsMonture - 1) * 10 : h - 29;
         }
         final float vie = Math.max((float) player.getAttributeValue(Attributes.MAX_HEALTH), player.getHealth());
         final int absorption = Mth.ceil(player.getAbsorptionAmount());
@@ -390,7 +395,7 @@ public final class MonteeNiveauHud
         {
             gauche -= 10;
         }
-        int droite = h - 39;
+        int droite = h - 39 - Math.max(0, rangsMonture - 1) * 10;
         if (player.getAirSupply() < player.getMaxAirSupply() || player.isEyeInFluid(FluidTags.WATER))
         {
             droite -= 10;
@@ -489,7 +494,8 @@ public final class MonteeNiveauHud
         }
         else
         {
-            remplie = t < T_BADGE ? 1 : 0.04;
+            // The mock-up empties the bar when the new level shows (its CSS fill animation hid it, the intent is plain)
+            remplie = t < T_NOUVEAU_NIVEAU ? 1 : 0.04;
         }
         final String label = "Niv. " + (t < T_NOUVEAU_NIVEAU ? m.avant() : m.apres());
         final int y = (int) b.y();

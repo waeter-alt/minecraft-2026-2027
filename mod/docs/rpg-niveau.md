@@ -60,7 +60,7 @@ Un admin peut la remettre à `true` par `/gamerule` ; elle repasse à `false` au
 | 0,72 – 6 | 90 étincelles en gerbe et 70 braises qui montent, carrées, en mélange additif, tirées du même `rng(7)` que la maquette : une image figée est toujours la même |
 | 0,78 – 5,4 | bannière : « Niv. 7 » frappé (×2,4 et éclatant, puis or), « NIVEAU SUPÉRIEUR » espacé au-dessus dès que le chiffre est posé (vers 1 s), filet orné tracé depuis le centre, nom de l'arbre en italique |
 | 1,7 – 5,6 | plaque cuir et or « ★ +N point(s) de compétence │ [K] Arbre de compétences » ; à 4,7 s elle file vers le badge en rapetissant |
-| 2,2 | la barre de l'arbre affiche le nouveau niveau |
+| 2,2 | la barre de l'arbre affiche le nouveau niveau et repart presque vide (4 %) |
 | 5,3 | badge à droite de la barre d'action (pastille rouge = points non dépensés), ligne de chat unique ; la barre de l'arbre s'efface |
 | ensuite | le badge pulse (anneau doré, période 2,4 s) tant qu'il reste des points ; quand ils tombent à 0, il gonfle, s'efface, et le son `rpg.badge` joue |
 
@@ -84,7 +84,7 @@ Tout est en unités GUI. Les formes (dégradés, anneaux radiaux, rayons, étinc
 
 ### Mise en page
 
-`MonteeNiveauHud.Mise.calculer` (logique pure) place la barre de l'arbre (3 px au-dessus de la plus haute rangée vanilla : cœurs, absorption, armure, air), la bannière centrée à 40 % de la hauteur, la plaque 40 px plus bas (ou sous la bannière si elle est plus haute), le badge et sa pastille. Bannière et plaque rétrécissent au lieu d'être coupées sur un écran trop étroit.
+`MonteeNiveauHud.Mise.calculer` (logique pure) place la barre de l'arbre (3 px au-dessus de la plus haute rangée vanilla : cœurs, absorption, armure, air, cœurs de la monture, qui prennent la place de la faim et s'empilent par 10, même en créatif), la bannière centrée à 40 % de la hauteur, la plaque 40 px plus bas (ou sous la bannière si elle est plus haute), le badge et sa pastille. Bannière et plaque rétrécissent au lieu d'être coupées sur un écran trop étroit.
 
 JUnit `MonteeNiveauLayoutTest` (`./gradlew test --tests 'fr.kodistan.interregne.rpg.MonteeNiveauLayoutTest'`) : sur 388×252 et 427×240, avec une police simulée en largeur fixe pire cas (6 par caractère), une ou deux catégories, niveaux à trois chiffres, +12 points, touche longue, 100 points, gaucher ou non, cœurs sur une ou deux rangées avec armure : tout tient à l'écran sans rétrécir, et rien ne se chevauche (bannière, plaque, barre, rangées vanilla, barre d'action, main secondaire, badge). Il vérifie aussi les lignes de la bannière et du chat.
 
