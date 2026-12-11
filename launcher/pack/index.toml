@@ -67,7 +67,7 @@ hash = "b7de211ece2532797292aa52e091b95b9b14049d87d7ff5f9ff5565b64df2330"
 
 [[files]]
 file = "config/spell_engine/hud_config.json"
-hash = "5e81804398055e246111903677928fee1bd0a72343d417a988843dfa004c34c1"
+hash = "333d86f13bbd6e5714c0ab721fbfa038580759a47d2bc8441e50a408130cc84a"
 
 [[files]]
 file = "interregne/musiques/assets/interregne/sounds.json"
