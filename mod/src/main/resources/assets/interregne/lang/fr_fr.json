@@ -566,5 +566,19 @@
   "interregne.shader.auto.haut": "Shader en qualité Haute",
   "interregne.shader.auto.moyen": "Shader en qualité Moyenne (Options > Vidéo > Packs de shaders)",
   "interregne.shader.auto.bas": "Shader en qualité Basse (Options > Vidéo > Packs de shaders)",
-  "interregne.shader.auto.aucun": "Shader coupé : ta carte ne le tiendrait pas"
+  "interregne.shader.auto.aucun": "Shader coupé : ta carte ne le tiendrait pas",
+  "subtitles.interregne.arene.presse.monte": "Presse qui remonte",
+  "subtitles.interregne.arene.presse.frappe": "Coup de presse",
+  "subtitles.interregne.arene.piege.alarme": "Alarme du laboratoire",
+  "subtitles.interregne.arene.piege.arc": "Arc électrique",
+  "subtitles.interregne.arene.noyau.surcharge": "Surcharge du Noyau",
+  "subtitles.interregne.arene.feu.forge_ardente": "Forge ardente",
+  "subtitles.interregne.arene.jungle.benediction": "Bénédiction du Fromager",
+  "subtitles.interregne.arene.abysses.maelstrom_grondement": "Grondement du Maelström",
+  "subtitles.interregne.arene.influence.gain": "Influence gagnée",
+  "subtitles.interregne.arene.objet.grenade": "Grenade",
+  "subtitles.interregne.arene.objet.fumigene": "Fumigène",
+  "subtitles.interregne.arene.objet.foudre": "Fiole de foudre",
+  "subtitles.interregne.arene.objet.perle": "Perle de saut",
+  "subtitles.interregne.arene.objet.totem": "Totem de dernière chance"
 }

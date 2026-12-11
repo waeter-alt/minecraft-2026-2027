@@ -81,7 +81,7 @@ public final class AbyssesGimmick implements ArenaGimmick
     static final double CURRENT_RADIUS = 1.6;
     /** How much of the wanted speed a current or the Maelstrom imposes each tick (the rest is the player's own). */
     static final double GRIP = 0.25;
-    /** Speed of the Maelstrom's pull at the edge and at the axis, as a multiple of {@code abysses.vortexStrength}. */
+    /** Speed of the Maelstrom's pull at the edge and at the axis, as a multiple of {@code abysses.vortexPull}. */
     static final double PULL_EDGE = 3;
     static final double PULL_AXIS = 7;
 
@@ -294,7 +294,7 @@ public final class AbyssesGimmick implements ArenaGimmick
         final Vec3 eye = eye(layout);
         final Vec3 heart = heart(layout);
         final double radius = vortexRadius(layout);
-        final double strength = Config.ARENA_ABYSSES_VORTEX_STRENGTH.get();
+        final double strength = Config.ARENA_ABYSSES_VORTEX_PULL.get();
         int pulled = 0;
         for (final ServerPlayer player : players)
         {

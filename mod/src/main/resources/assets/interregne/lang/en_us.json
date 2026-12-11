@@ -463,5 +463,19 @@
   "interregne.shader.auto.haut": "Shader on High quality",
   "interregne.shader.auto.moyen": "Shader on Medium quality (Options > Video > Shader Packs)",
   "interregne.shader.auto.bas": "Shader on Low quality (Options > Video > Shader Packs)",
-  "interregne.shader.auto.aucun": "Shader turned off: your card could not run it"
+  "interregne.shader.auto.aucun": "Shader turned off: your card could not run it",
+  "subtitles.interregne.arene.presse.monte": "Press retracting",
+  "subtitles.interregne.arene.presse.frappe": "Press slamming",
+  "subtitles.interregne.arene.piege.alarme": "Laboratory alarm",
+  "subtitles.interregne.arene.piege.arc": "Electric arc",
+  "subtitles.interregne.arene.noyau.surcharge": "Core overload",
+  "subtitles.interregne.arene.feu.forge_ardente": "Blazing forge",
+  "subtitles.interregne.arene.jungle.benediction": "Fromager's Blessing",
+  "subtitles.interregne.arene.abysses.maelstrom_grondement": "Maelstrom rumbling",
+  "subtitles.interregne.arene.influence.gain": "Influence gained",
+  "subtitles.interregne.arene.objet.grenade": "Grenade",
+  "subtitles.interregne.arene.objet.fumigene": "Smoke bomb",
+  "subtitles.interregne.arene.objet.foudre": "Lightning vial",
+  "subtitles.interregne.arene.objet.perle": "Jump pearl",
+  "subtitles.interregne.arene.objet.totem": "Last chance totem"
 }

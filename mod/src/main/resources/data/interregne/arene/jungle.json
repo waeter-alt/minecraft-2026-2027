@@ -184,7 +184,8 @@
   "gimmick": {
     "type": "jungle",
     "relique": "relique",
-    "paravoile": "donjon:paravoile"
+    "paravoile": "donjon:paravoile",
+    "grappin": "donjon:grappin"
   },
   "objectifs": [
     {

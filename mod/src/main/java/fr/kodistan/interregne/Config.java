@@ -987,6 +987,10 @@ public final class Config
       .comment("Jungle: damage of a lightning bolt on the highest player")
       .defineInRange("boltDamage", 6, 0, 100);
 
+    public static final ModConfigSpec.DoubleValue ARENA_JUNGLE_BLESSING_KNOCKBACK = BUILDER
+      .comment("Jungle: knockback multiplier of the relic carrier's blows (Fromager's Blessing)")
+      .defineInRange("blessingKnockback", 1.5, 1.0, 5.0);
+
     static
     {
         BUILDER.pop();
@@ -1000,6 +1004,50 @@ public final class Config
     public static final ModConfigSpec.IntValue ARENA_PIEGE_SURGE_DURATION = BUILDER
       .comment("Piège: length of a Surge")
       .defineInRange("surgeDuration", 15, 1, 600);
+
+    public static final ModConfigSpec.IntValue ARENA_PIEGE_DART_DAMAGE = BUILDER
+      .comment("Piège: damage of one dart volley")
+      .defineInRange("dartDamage", 8, 0, 100);
+
+    public static final ModConfigSpec.IntValue ARENA_PIEGE_GAS_DAMAGE = BUILDER
+      .comment("Piège: damage of the gas cloud every 10 ticks")
+      .defineInRange("gasDamage", 2, 0, 100);
+
+    public static final ModConfigSpec.IntValue ARENA_PIEGE_GAS_POISON_LEVEL = BUILDER
+      .comment("Piège: poison level (0 = I) applied by the gas, 4 s renewed")
+      .defineInRange("gasPoisonLevel", 1, 0, 5);
+
+    public static final ModConfigSpec.IntValue ARENA_PIEGE_SPRING_CEILING_DAMAGE = BUILDER
+      .comment("Piège: damage of the spring crushing against the ceiling")
+      .defineInRange("springCeilingDamage", 10, 0, 100);
+
+    public static final ModConfigSpec.IntValue ARENA_PIEGE_PRESS_PERIOD_TICKS = BUILDER
+      .comment("Piège: ticks between two blows of a press")
+      .defineInRange("pressPeriodTicks", 120, 20, 1200);
+
+    public static final ModConfigSpec.IntValue ARENA_PIEGE_PRESS_OFFSET_TICKS = BUILDER
+      .comment("Piège: tick offset between two presses")
+      .defineInRange("pressOffsetTicks", 20, 0, 600);
+
+    public static final ModConfigSpec.IntValue ARENA_PIEGE_OVERLOAD_IMMUNITY_SECONDS = BUILDER
+      .comment("Piège: seconds the capturing side is immune to the Core overload")
+      .defineInRange("overloadImmunitySeconds", 15, 0, 120);
+
+    public static final ModConfigSpec.IntValue ARENA_PIEGE_SURGE_AUTO_FIRE_TICKS = BUILDER
+      .comment("Piège: ticks between two traps firing on their own during the Surge")
+      .defineInRange("surgeAutoFireTicks", 40, 5, 600);
+
+    public static final ModConfigSpec.IntValue ARENA_PIEGE_ARC_DAMAGE = BUILDER
+      .comment("Piège: damage of an electric arc")
+      .defineInRange("arcDamage", 6, 0, 100);
+
+    public static final ModConfigSpec.IntValue ARENA_PIEGE_SURGE_MOTOR_RPM = BUILDER
+      .comment("Piège: motor speed during the Surge (Create caps at 256)")
+      .defineInRange("surgeMotorRpm", 256, 1, 256);
+
+    public static final ModConfigSpec.IntValue ARENA_PIEGE_STROBE_TICKS = BUILDER
+      .comment("Piège: ticks between two flips of the strobing lamps")
+      .defineInRange("strobeTicks", 5, 1, 100);
 
     static
     {
@@ -1063,9 +1111,57 @@ public final class Config
       .comment("Abysses: length of a Maelstrom")
       .defineInRange("vortexDuration", 20, 1, 600);
 
-    public static final ModConfigSpec.DoubleValue ARENA_ABYSSES_VORTEX_STRENGTH = BUILDER
+    public static final ModConfigSpec.DoubleValue ARENA_ABYSSES_VORTEX_PULL = BUILDER
       .comment("Abysses: pull of the Maelstrom, in blocks per tick")
-      .defineInRange("vortexStrength", 0.08, 0.0, 2.0);
+      .defineInRange("vortexPull", 0.22, 0.0, 2.0);
+
+    public static final ModConfigSpec.DoubleValue ARENA_ABYSSES_CURRENT_SPEED = BUILDER
+      .comment("Abysses: target speed of a current, in blocks per tick")
+      .defineInRange("currentSpeed", 1.5, 0.0, 5.0);
+
+    public static final ModConfigSpec.DoubleValue ARENA_ABYSSES_CURRENT_RADIUS = BUILDER
+      .comment("Abysses: radius of a current around its ring, in blocks")
+      .defineInRange("currentRadius", 2.5, 0.5, 10.0);
+
+    public static final ModConfigSpec.DoubleValue ARENA_ABYSSES_VORTEX_WEIGHTED_FACTOR = BUILDER
+      .comment("Abysses: share of the Maelstrom pull suffered when weighted (lead cape)")
+      .defineInRange("vortexWeightedFactor", 0.45, 0.0, 1.0);
+
+    public static final ModConfigSpec.DoubleValue ARENA_ABYSSES_VORTEX_DASH_FACTOR = BUILDER
+      .comment("Abysses: share of the Maelstrom pull suffered while dashing")
+      .defineInRange("vortexDashFactor", 0.6, 0.0, 1.0);
+
+    static
+    {
+        BUILDER.pop();
+        BUILDER.push("pickups");
+    }
+
+    public static final ModConfigSpec.DoubleValue ARENA_PICKUPS_ITEM_SHARE = BUILDER
+      .comment("Pedestals: share of draws that give an item or an effect rather than ammunition")
+      .defineInRange("itemShare", 0.5, 0.0, 1.0);
+
+    static
+    {
+        BUILDER.pop();
+        BUILDER.push("bonuses");
+    }
+
+    public static final ModConfigSpec.IntValue ARENA_BONUSES_INVISIBILITY_SECONDS = BUILDER
+      .comment("Invisibility effect: seconds")
+      .defineInRange("invisibilitySeconds", 8, 1, 600);
+
+    public static final ModConfigSpec.IntValue ARENA_BONUSES_VAMPIRISM_SECONDS = BUILDER
+      .comment("Vampirism effect: seconds")
+      .defineInRange("vampirismSeconds", 15, 1, 600);
+
+    public static final ModConfigSpec.DoubleValue ARENA_BONUSES_VAMPIRISM_SHARE = BUILDER
+      .comment("Vampirism: share of the damage dealt returned as healing")
+      .defineInRange("vampirismShare", 0.3, 0.0, 1.0);
+
+    public static final ModConfigSpec.IntValue ARENA_BONUSES_IRON_SKIN_SECONDS = BUILDER
+      .comment("Iron skin effect: seconds")
+      .defineInRange("ironSkinSeconds", 12, 1, 600);
 
     static
     {

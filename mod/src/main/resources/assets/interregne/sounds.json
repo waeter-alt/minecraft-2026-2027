@@ -736,5 +736,131 @@
         "stream": true
       }
     ]
+  },
+  "arene.presse.monte": {
+    "subtitle": "subtitles.interregne.arene.presse.monte",
+    "sounds": [
+      {
+        "name": "minecraft:block.piston.contract",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.presse.frappe": {
+    "subtitle": "subtitles.interregne.arene.presse.frappe",
+    "sounds": [
+      {
+        "name": "minecraft:block.anvil.land",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.piege.alarme": {
+    "subtitle": "subtitles.interregne.arene.piege.alarme",
+    "sounds": [
+      {
+        "name": "minecraft:block.note_block.bit",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.piege.arc": {
+    "subtitle": "subtitles.interregne.arene.piege.arc",
+    "sounds": [
+      {
+        "name": "minecraft:entity.lightning_bolt.impact",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.noyau.surcharge": {
+    "subtitle": "subtitles.interregne.arene.noyau.surcharge",
+    "sounds": [
+      {
+        "name": "minecraft:block.beacon.activate",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.feu.forge_ardente": {
+    "subtitle": "subtitles.interregne.arene.feu.forge_ardente",
+    "sounds": [
+      {
+        "name": "minecraft:block.fire.ambient",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.jungle.benediction": {
+    "subtitle": "subtitles.interregne.arene.jungle.benediction",
+    "sounds": [
+      {
+        "name": "minecraft:block.amethyst_block.chime",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.abysses.maelstrom_grondement": {
+    "subtitle": "subtitles.interregne.arene.abysses.maelstrom_grondement",
+    "sounds": [
+      {
+        "name": "minecraft:entity.warden.sonic_charge",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.influence.gain": {
+    "subtitle": "subtitles.interregne.arene.influence.gain",
+    "sounds": [
+      {
+        "name": "minecraft:entity.experience_orb.pickup",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.objet.grenade": {
+    "subtitle": "subtitles.interregne.arene.objet.grenade",
+    "sounds": [
+      {
+        "name": "minecraft:entity.generic.explode",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.objet.fumigene": {
+    "subtitle": "subtitles.interregne.arene.objet.fumigene",
+    "sounds": [
+      {
+        "name": "minecraft:block.fire.extinguish",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.objet.foudre": {
+    "subtitle": "subtitles.interregne.arene.objet.foudre",
+    "sounds": [
+      {
+        "name": "minecraft:entity.lightning_bolt.thunder",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.objet.perle": {
+    "subtitle": "subtitles.interregne.arene.objet.perle",
+    "sounds": [
+      {
+        "name": "minecraft:entity.enderman.teleport",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.objet.totem": {
+    "subtitle": "subtitles.interregne.arene.objet.totem",
+    "sounds": [
+      {
+        "name": "minecraft:item.totem.use",
+        "type": "event"
+      }
+    ]
   }
 }
