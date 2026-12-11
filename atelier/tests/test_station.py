@@ -1090,12 +1090,13 @@ class TestMonstresPlusDurs(unittest.TestCase):
             self.assertIn(f"scoreboard players set #att_{v} station 0", F["station_reset"])
             self.assertIn(f"#att_{v} station", F["station_charger"])
 
-    def test_une_deuxieme_vague(self):
-        for s in ("a3", "a4", "b2", "b3", "c1", "c3"):
-            v1 = sum(1 for l in lignes(f"station_{s}_monstres") if l.startswith("summon"))
-            v2 = sum(1 for l in lignes(f"station_{s}_vague2") if l.startswith("summon"))
-            self.assertGreaterEqual(v2, v1, s)
-            self.assertTrue([l for l in lignes("station_tick") if l.endswith(f"function atelier:station_{s}_vague2") and f"unless entity @e[tag=station_m_{s}]" in l], s)
+    def test_les_monstres_ne_reapparaissent_pas(self):
+        """Luca (11/12) : « les mobs reapparaissent trop vite, ils ne devraient pas ». Une seule vague ; le verrou n'attend que la mort des monstres,
+        jamais un retour dans la salle (la pompe A restait bloquee : la 2e vague de la salle des lits ne venait que si on y retournait)."""
+        self.assertFalse([n for n in F if n.endswith("_vague2")])
+        for v, (fn, salles) in self.VERROUS.items():
+            self.assertNotIn(" station matches 1 run return", F[fn], fn)
+            self.assertNotIn("unless score", [l for l in lignes("station_tick") if f"#att_{v} station matches 1" in l][0])
 
     def test_des_groupes_la_ou_il_n_y_avait_rien(self):
         for s in ("galerie_a", "collecteur_b", "rampe_d"):

@@ -105,10 +105,10 @@ def fonctions(infos, infos1, blocs, txt):
 
     boites, drapeaux = {}, {}
 
-    def monstres(nom, liste, condition_boite, drapeau, vague2=False):
+    def monstres(nom, liste, condition_boite, drapeau):
         """Une seule fois, quand un joueur entre dans la boite : [(type, position, nbt en plus)]. Refonte (Luca, 11/12 : « on peut juste les ignorer ») :
         chaque monstre porte le tag de sa salle (station_m_<nom>) et, si la sortie de la salle l'attend, celui du verrou (station_v_<verrou>) ;
-        les noyes sont plus rapides et plus forts ; vague2 : la salle videe, une deuxieme vague (le drapeau passe a 2)."""
+        les noyes sont plus rapides et plus forts. Pas de deuxieme vague : Luca (11/12) « ils ne devraient pas reapparaitre »."""
         coin, sel = boite(condition_boite)
         boites[nom], drapeaux[nom] = condition_boite, drapeau
         tags = ["station_emb", f"station_m_{nom}"] + ([f"station_v_{VERROU_DE[nom]}"] if nom in VERROU_DE else [])
@@ -127,12 +127,6 @@ def fonctions(infos, infos1, blocs, txt):
         f[f"station_{nom}_monstres"] = "\n".join([f"# [claude-build] Un joueur entre : les monstres de « {nom} » apparaissent (une seule fois).",
                                                   f"scoreboard players set {drapeau} station 1", *invoquer(1)]) + "\n"
         tick.append(f"execute if score {drapeau} station matches 0 positioned {coin} if entity @a[{sel},gamemode=!spectator] run function atelier:station_{nom}_monstres")
-        if vague2:
-            f[f"station_{nom}_vague2"] = "\n".join([f"# [claude-build] La premiere vague de « {nom} » est morte : la deuxieme arrive.", f"scoreboard players set {drapeau} station 2",
-                                                    f"execute positioned {coin} run playsound minecraft:entity.elder_guardian.curse master @a[distance=..60] ~ ~ ~ 1 0.7",
-                                                    *invoquer(2)]) + "\n"
-            tick.append(f"execute if score {drapeau} station matches 1 positioned {coin} if entity @a[{sel},gamemode=!spectator] unless entity @e[tag=station_m_{nom}] "
-                        f"run function atelier:station_{nom}_vague2")
         reset.append(f"scoreboard players set {drapeau} station 0")
 
     # ================================================================= le Drain
@@ -159,9 +153,9 @@ def fonctions(infos, infos1, blocs, txt):
     reset += [f"setblock {txt(p)} donjon:pompe_station[facing={face},en_marche=false,waterlogged=true]" for p, face in infos["blockbench"]["pompes_reservoir"]]
     # ================================================================= secteur A
     A = infos["a"]
-    monstres("a3", [("guardian", p, "") for p in A["gardiens_a3"]] + [("drowned", p, TRIDENT) for p in A["noyes_a3"]] + [("donjon:anguille", p, "") for p in A["anguilles_a3"]], (A["a3"][0], A["a3"][1], A["a3"][4], A["a3"][5], A["a3"][2], A["a3"][3]), "#a3", True)
+    monstres("a3", [("guardian", p, "") for p in A["gardiens_a3"]] + [("drowned", p, TRIDENT) for p in A["noyes_a3"]] + [("donjon:anguille", p, "") for p in A["anguilles_a3"]], (A["a3"][0], A["a3"][1], A["a3"][4], A["a3"][5], A["a3"][2], A["a3"][3]), "#a3")
     monstres("a4", [("guardian", p, "") for p in A["gardiens_a4"]] + [("donjon:anguille", (p[0] + 4, p[1], p[2]), "") for p in A["gardiens_a4"]],
-             (A["a4"][0], A["a4"][1], A["a4"][4], A["a4"][5], A["a4"][2], A["a4"][3]), "#a4", True)
+             (A["a4"][0], A["a4"][1], A["a4"][4], A["a4"][5], A["a4"][2], A["a4"][3]), "#a4")
     monstres("galerie_a", [("donjon:anguille", (76, 65, z), "") for z in (52, 68, 84)] + [("drowned", (76, 65, z), "") for z in (60, 76)], (75, 77, 64, 66, 43, 91), "#gA")
     tick += station_create.lignes_valve(txt(A["volant_pos"]), "station_pompe_a", "#pA")
     f["station_pompe_a"] = "\n".join([
@@ -177,9 +171,9 @@ def fonctions(infos, infos1, blocs, txt):
     # ================================================================= secteur B
     B = infos["b"]
     # le courant du collecteur : le bloc courant du mod (voir station_secteurs), plus de teleportation par le datapack
-    monstres("b2", [("drowned", p, TRIDENT if i % 2 else "") for i, p in enumerate(B["noyes"])], (B["b2"][0], B["b2"][1], B["b2"][4], B["b2"][5], B["b2"][2], B["b2"][3]), "#b2", True)
+    monstres("b2", [("drowned", p, TRIDENT if i % 2 else "") for i, p in enumerate(B["noyes"])], (B["b2"][0], B["b2"][1], B["b2"][4], B["b2"][5], B["b2"][2], B["b2"][3]), "#b2")
     monstres("b3", [("donjon:crabe_rouille", p, "") for p in B["crabes"]] + [("donjon:crabe_rouille", (p[0], p[1], p[2] - 10 if p[2] > 96 else p[2] + 10), "") for p in B["crabes"][:2]],
-             (B["b3"][0], B["b3"][1], B["b3"][4], B["b3"][5], B["b3"][2], B["b3"][3]), "#b3", True)
+             (B["b3"][0], B["b3"][1], B["b3"][4], B["b3"][5], B["b3"][2], B["b3"][3]), "#b3")
     monstres("collecteur_b", [("drowned", (x, y + 1, 95), "") for (x, y) in ((166, 32), (174, 35), (182, 37))] + [("donjon:anguille", (x, y + 1, 95), "") for (x, y) in ((170, 33), (178, 36))],
              (161, 188, 31, 44, 93, 97), "#cB")
     effets = {1: ["# ouvre le jet qui garde la plaque 2", *poser_cases(B["jets"][2], "minecraft:water")],
@@ -239,8 +233,8 @@ def fonctions(infos, infos1, blocs, txt):
     DELAI = 100
     cx0, cz0, r0 = int(C["puits"][0]), int(C["puits"][1]), int(C["rayon"])
     cacher_chrono = "bossbar set atelier:station_chrono visible false"
-    monstres("c1", [("drowned", p, "") for p in C["vagues"][1][:3]] + [("guardian", C["vagues"][1][3], "")], (cx0 - r0, cx0 + r0, C["grilles"][0] - 13, C["grilles"][0] - 1, cz0 - r0, cz0 + r0), "#w1", True)
-    monstres("c3", [("drowned", p, "") for p in C["vagues"][3][:3]] + [("guardian", C["vagues"][3][3], "")], (cx0 - r0, cx0 + r0, C["grilles"][1] + 1, C["grilles"][1] + 9, cz0 - r0, cz0 + r0), "#w3", True)
+    monstres("c1", [("drowned", p, "") for p in C["vagues"][1][:3]] + [("guardian", C["vagues"][1][3], "")], (cx0 - r0, cx0 + r0, C["grilles"][0] - 13, C["grilles"][0] - 1, cz0 - r0, cz0 + r0), "#w1")
+    monstres("c3", [("drowned", p, "") for p in C["vagues"][3][:3]] + [("guardian", C["vagues"][3][3], "")], (cx0 - r0, cx0 + r0, C["grilles"][1] + 1, C["grilles"][1] + 9, cz0 - r0, cz0 + r0), "#w3")
     for s_, v, autre in (("a", va, "b"), ("b", vb, "a")):
         tick += [f"execute if score #g1 station matches 0 if score #c1{s_} station matches 0 if block {txt(v)} donjon:valve_station[tournee=true] run function atelier:station_c_v1{s_}",
                  f"execute if score #g1 station matches 0 if score #c1{s_} station matches 1 positioned {txt(v)} run particle minecraft:end_rod ~0.5 ~1.3 ~0.5 0.1 0.3 0.1 0.01 1"]
@@ -539,9 +533,8 @@ def fonctions(infos, infos1, blocs, txt):
     for v, fn in VERROUS.items():
         salles = [s_ for s_, vv in VERROU_DE.items() if vv == v]
         f[fn] = "\n".join([
-            f"# [claude-build] Verrou : tant que les monstres de {', '.join(salles)} vivent (ou que leur deuxieme vague n'est pas venue), rien ne s'ouvre ; ils s'illuminent.",
+            f"# [claude-build] Verrou : tant que les monstres de {', '.join(salles)} vivent rien ne s'ouvre ; ils s'illuminent.",
             f"execute if entity @e[tag=station_v_{v}] run return run function atelier:{fn}_attend",
-            *[f"execute if score {drapeaux[s_]} station matches 1 run return run function atelier:{fn}_attend" for s_ in salles],
             f"scoreboard players set #att_{v} station 0"]) + "\n" + f[fn]
         f[f"{fn}_attend"] = "\n".join([
             "# [claude-build] Des monstres vivent encore : rien ne s'ouvre ; ils s'illuminent (on les voit a travers les murs).",
@@ -550,7 +543,7 @@ def fonctions(infos, infos1, blocs, txt):
         x0_, x1_, y0_, y1_, z0_, z1_ = boites[salles[-1]]
         centre_ = txt(((x0_ + x1_) // 2, (y0_ + y1_) // 2, (z0_ + z1_) // 2))
         tick.append(f"execute if score #att_{v} station matches 1 positioned {centre_} if entity @a[distance=..64] unless entity @e[tag=station_v_{v}] "
-                    + "".join(f"unless score {drapeaux[s_]} station matches 1 " for s_ in salles) + f"run function atelier:{fn}_reveil")
+                    + f"run function atelier:{fn}_reveil")
         f[f"{fn}_reveil"] = (f"# [claude-build] Le dernier monstre est mort : ce qu'on avait actionne s'ouvre.\nscoreboard players set #att_{v} station 0\n"
                              f"function atelier:{fn}\n")
         reset.append(f"scoreboard players set #att_{v} station 0")
