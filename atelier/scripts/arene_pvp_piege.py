@@ -830,11 +830,55 @@ VUES_PRESSES = [
     # depuis la galerie au-dessus du couloir sud, a travers la grille : les tetes et leurs ombres
     ("piege-presses-galerie-sud", (XB + 3.5, H_MUR + 2.6, (zs0 + zs1) / 2 + 0.5), 90, 55),
 ]
+def vue_arcs():
+    """La camera (debout au sol ou sur un toit) qui voit le plus de dalles a arcs dans un meme cadre (entre 6 et 22 blocs,
+    a +-38 degres de l'axe), puis le plus de volumes de pieges (leur signal rouge) : une rafale de captures depuis la
+    finit toujours par tomber sur un arc ou un preavis (2 dalles sur 10 toutes les 1,5 s)."""
+    cibles_d = [(x, SOL + 1, z) for x, z, _ in DALLES]
+    cibles_p = [((t["volume"][0][0] + t["volume"][1][0]) // 2, t["volume"][0][1], (t["volume"][0][2] + t["volume"][1][2]) // 2) for t in PIEGES]
+    best = None
+    for x in range(s.taille[0]):
+        for z in range(s.taille[2]):
+            if not any(math.dist((x, z), (q[0], q[2])) < 22 for q in cibles_d):
+                continue
+            for pied in (SOL + 1, H_MUR + 1):
+                cam = (x, pied, z)
+                if not (libre(cam) and libre((x, pied + 1, z)) and appui((x, pied - 1, z))):
+                    continue
+                if any(dans_boite(cam, z_["de"], z_["a"], 2) for z_ in ZONES):
+                    continue
+                oeil = (x + .5, pied + 1.6, z + .5)
+                vues_d = [q for q in cibles_d if 6 <= math.dist(oeil, q) < 22 and voit(oeil, q)]
+                if len(vues_d) < 2:
+                    continue
+                vues_p = [q for q in cibles_p if math.dist(oeil, q) < 26 and voit(oeil, q)]
+
+                def cap(q):
+                    return math.degrees(math.atan2(-(q[0] + .5 - oeil[0]), q[2] + .5 - oeil[2]))
+                for yaw in range(-180, 180, 5):
+                    nd = [q for q in vues_d if adiff(cap(q), yaw) <= 38]
+                    np_ = [q for q in vues_p if adiff(cap(q), yaw) <= 38]
+                    cle = (len(nd), len(np_), -sum(math.dist(oeil, q) for q in nd))
+                    if best is None or cle > best[0]:
+                        best = (cle, oeil, yaw, nd)
+    cle, oeil, yaw, nd = best
+    # le regard plonge vers les dalles en vue
+    moy = sum(math.hypot(q[0] + .5 - oeil[0], q[2] + .5 - oeil[2]) for q in nd) / len(nd)
+    pitch = round(math.degrees(math.atan2(oeil[1] - (SOL + 1), moy)))
+    print(f"    vue des arcs : {cle[0]} dalles et {cle[1]} pieges en vue depuis {m(tuple(math.floor(v) for v in oeil))}, yaw {yaw}", flush=True)
+    return oeil, yaw, pitch
+
+
 dalle_oeil, dalle_yaw, dalle_pitch = vue_dalle(DALLES[2])
-VUES_SURTENSION = [
-    ("piege-surtension-couloir-sud", (C + 0.0, SOL + 2.6, zs0 - 1.5), 0, 10),
-    ("piege-surtension-dalle", dalle_oeil, dalle_yaw, dalle_pitch),
-]
+arcs_oeil, arcs_yaw, arcs_pitch = vue_arcs()
+# Un arc ne dure qu'une seconde sur une dalle tiree au hasard : une pose figee le rate presque toujours (retours 1,
+# controle du tour 1). Rafales : chaque pose attend "settle" ticks (3 s), donc 6 captures de la vue aux arcs couvrent
+# 18 s, soit 12 vagues de 2 dalles ; la dalle de pres est prise 3 fois.
+RAFALE_ARCS = 6
+RAFALE_DALLE = 3
+VUES_SURTENSION = [("piege-surtension-couloir-sud", (C + 0.0, SOL + 2.6, zs0 - 1.5), 0, 10)] \
+    + [(f"piege-surtension-arcs-{k + 1}", arcs_oeil, arcs_yaw, arcs_pitch) for k in range(RAFALE_ARCS)] \
+    + [("piege-surtension-dalle" + (f"-{k + 1}" if k else ""), dalle_oeil, dalle_yaw, dalle_pitch) for k in range(RAFALE_DALLE)]
 CAPTURES.mkdir(parents=True, exist_ok=True)
 with open(CAPTURES / "piege.txt", "w", encoding="utf-8", newline="\n") as f:
     f.write("# [claude-build] poses RouteShot du Piege (arene_pvp_piege.py) : nom x y z yaw pitch [heure]\n")
@@ -854,7 +898,8 @@ with open(CAPTURES / "piege.txt", "w", encoding="utf-8", newline="\n") as f:
     for nom_, (x, y, z), yaw, pitch in VUES_PRESSES:
         wx, wy, wz = x + o.o[0], y + o.o[1], z + o.o[2]
         f.write(f"{nom_} {wx:.1f} {wy:.1f} {wz:.1f} {yaw} {pitch}\n")
-    f.write("# Surtension refaite tenue active (10 min) : presses a double cadence, dalles a arcs, lampes (retours 1, point 6)\n")
+    f.write("# Surtension refaite tenue active (10 min) : presses a double cadence, dalles a arcs, lampes (retours 1, point 6) ;\n")
+    f.write("# rafales piege-surtension-arcs-* et -dalle* : un arc dure 1 s sur 2 dalles tirees parmi 10, une pose seule le rate\n")
     f.write("#! passe|surtension-refaite|piege-surtension|oui|surgeDuration=600|arene dev evenement surtension actif||\n")
     for nom_, (x, y, z), yaw, pitch in VUES_SURTENSION:
         wx, wy, wz = x + o.o[0], y + o.o[1], z + o.o[2]
