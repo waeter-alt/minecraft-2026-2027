@@ -8,10 +8,13 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import fr.kodistan.interregne.arena.ArenaZoneBonuses;
 import fr.kodistan.interregne.arena.gimmick.TenebresGimmick;
+import fr.kodistan.interregne.client.arena.ClientArena;
 import fr.kodistan.interregne.client.arena.GimmickHudLayer;
 import fr.kodistan.interregne.network.ArenaFxPayload;
 import fr.kodistan.interregne.network.ArenaGimmickPayload;
+import fr.kodistan.interregne.network.ArenaStatePayload;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -41,8 +44,8 @@ import java.util.UUID;
  *   they show through the walls, and a spark on the listening point that heard it;</li>
  *   <li>the blackout's warning: the light flickers (a black veil under the HUD, on and off, faster and longer to the
  *   end), with the crackle of a dying torch;</li>
- *   <li>the blackout: a black fog at 6 blocks and a light veil; near the Flame's carrier the fog opens to 16 and turns
- *   warm, and the carrier sheds flames.</li>
+ *   <li>the blackout: a black fog at 6 blocks and a light veil; near the Flame's carrier, or for one who took the Flame
+ *   (its bonus line in the HUD), the fog opens to 16 and turns warm, and the carrier sheds flames.</li>
  * </ul>
  */
 final class TenebresFx
@@ -121,13 +124,38 @@ final class TenebresFx
         return level.getPlayerByUUID(id);
     }
 
-    /** Whether the Flame lights the local player now. */
+    /**
+     * Whether the local player sees in the blackout now: in the Flame's light, or under the sight its capture gives
+     * (the server's Night Vision alone would be drowned by this black fog).
+     */
     private static boolean lit(@Nullable final ArenaGimmickPayload state)
     {
+        if (flameSight())
+        {
+            return true;
+        }
         final Player carrier = carrier(state);
         final Player self = Minecraft.getInstance().player;
         return carrier != null && self != null
           && carrier.position().distanceToSqr(self.position()) <= TenebresGimmick.FLAME_RADIUS * TenebresGimmick.FLAME_RADIUS;
+    }
+
+    /** The Flame's bonus line in the local player's HUD, still running. */
+    private static boolean flameSight()
+    {
+        final ArenaStatePayload arena = ClientArena.inArena() ? ClientArena.state() : null;
+        if (arena == null)
+        {
+            return false;
+        }
+        for (final ArenaStatePayload.Bonus bonus : arena.bonuses())
+        {
+            if (ArenaZoneBonuses.FLAME.equals(bonus.type()) && ClientArena.ticksLeft(bonus.ticks()) > 0)
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     // ---------------------------------------------------------------------------------------------------------------
