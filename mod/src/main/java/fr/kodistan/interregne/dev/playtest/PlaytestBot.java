@@ -3,6 +3,8 @@ package fr.kodistan.interregne.dev.playtest;
 import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.IColonyManager;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.commerce.Contract;
@@ -68,11 +70,21 @@ public final class PlaytestBot
             ctx.getSource().sendSuccess(() -> Component.literal("Bot arrêté."), false);
             return 1;
         }));
-        root.then(literal("hutte").then(argument("colonie", IntegerArgumentType.integer(1)).then(argument("type", com.mojang.brigadier.arguments.StringArgumentType.word())
+        root.then(literal("hutte").then(argument("colonie", IntegerArgumentType.integer(1))
+          // A farm is built for real, level after level, with its crop: /playtest hutte <colonie> ferme ["pack"] ["variante"] [niveau] [culture]
+          .then(literal("ferme").executes(ctx -> farm(ctx, null, null, 1, null))
+            .then(argument("pack", StringArgumentType.string()).executes(ctx -> farm(ctx, StringArgumentType.getString(ctx, "pack"), null, 1, null))
+              .then(argument("variante", StringArgumentType.string()).executes(ctx -> farm(ctx, StringArgumentType.getString(ctx, "pack"),
+                  StringArgumentType.getString(ctx, "variante"), 1, null))
+                .then(argument("niveau", IntegerArgumentType.integer(1, 5)).executes(ctx -> farm(ctx, StringArgumentType.getString(ctx, "pack"),
+                    StringArgumentType.getString(ctx, "variante"), IntegerArgumentType.getInteger(ctx, "niveau"), null))
+                  .then(argument("culture", StringArgumentType.word()).executes(ctx -> farm(ctx, StringArgumentType.getString(ctx, "pack"),
+                    StringArgumentType.getString(ctx, "variante"), IntegerArgumentType.getInteger(ctx, "niveau"), StringArgumentType.getString(ctx, "culture"))))))))
+          .then(argument("type", StringArgumentType.word())
           .then(argument("niveau", IntegerArgumentType.integer(1, 5)).executes(ctx -> hut(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "colonie"),
-            com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "type"), IntegerArgumentType.getInteger(ctx, "niveau")))))));
-        root.then(literal("fonder").then(argument("nom", com.mojang.brigadier.arguments.StringArgumentType.word()).executes(ctx ->
-          found(ctx.getSource(), com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "nom")))));
+            StringArgumentType.getString(ctx, "type"), IntegerArgumentType.getInteger(ctx, "niveau")))))));
+        root.then(literal("fonder").then(argument("nom", StringArgumentType.word()).executes(ctx ->
+          found(ctx.getSource(), StringArgumentType.getString(ctx, "nom")))));
         root.then(literal("inspecter").then(argument("colonie", IntegerArgumentType.integer(1)).executes(ctx -> inspect(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "colonie")))));
         root.then(literal("etat").executes(ctx ->
         {
@@ -158,7 +170,7 @@ public final class PlaytestBot
         };
         if (colony == null || block == null)
         {
-            source.sendFailure(Component.literal("Colonie inconnue ou type inconnu (banque, depot, relais, mine)."));
+            source.sendFailure(Component.literal("Colonie inconnue ou type inconnu (banque, depot, relais, mine, ferme)."));
             return 0;
         }
         final int dx = switch (type) { case "banque" -> 8; case "depot" -> -8; case "mine" -> -24; default -> 8; };
@@ -181,6 +193,109 @@ public final class PlaytestBot
         source.sendSuccess(() -> Component.literal(type + " posé en " + pos.toShortString() + ", niveau " + level), false);
         return 1;
     }
+
+    /** A farm being built level after level by /playtest hutte ferme, one at a time. */
+    private record FarmJob(IColony colony, com.minecolonies.api.colony.buildings.IBuilding farm, int target, fr.kodistan.interregne.production.Farms.Crop crop,
+                           ServerPlayer player, net.minecraft.commands.CommandSourceStack source)
+    {
+    }
+
+    private static FarmJob farmJob;
+    private static int farmAsked;
+    private static int farmWait;
+
+    /**
+     * Puts a farm hut in a free spot of the colony and builds it up to this level the way a player does (crop window then
+     * instant building site, free in creative), each level with this crop: the field shows it once planted.
+     */
+    private static int farm(final CommandContext<net.minecraft.commands.CommandSourceStack> ctx, final String pack, final String variant, final int level,
+      final String cropId)
+    {
+        final var source = ctx.getSource();
+        final var world = source.getServer().overworld();
+        final IColony colony = IColonyManager.getInstance().getColonyByWorld(IntegerArgumentType.getInteger(ctx, "colonie"), world);
+        final var crop = cropId == null ? fr.kodistan.interregne.production.Farms.Crop.BLE : fr.kodistan.interregne.production.Farms.Crop.byId(cropId);
+        if (colony == null || crop == null)
+        {
+            source.sendFailure(Component.literal(colony == null ? "Colonie inconnue." : "Culture inconnue : " + cropId + " (ble, riz, mais, carotte…)."));
+            return 0;
+        }
+        if (farmJob != null)
+        {
+            source.sendFailure(Component.literal("Une ferme est déjà en construction en " + farmJob.farm().getPosition().toShortString() + "."));
+            return 0;
+        }
+        final String packName = pack == null ? fr.kodistan.interregne.dev.FarmFieldScenario.PACK : pack;
+        final String variantName = variant == null ? "farmer" : variant;
+        final var player = net.neoforged.neoforge.common.util.FakePlayerFactory.get(world, FARM_BUILDER);
+        player.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+        final var taken = new java.util.ArrayList<net.minecraft.world.phys.AABB>();
+        for (final var building : colony.getBuildingManager().getBuildings().values())
+        {
+            final var corners = building.getCorners();
+            if (corners != null)
+            {
+                taken.add(net.minecraft.world.phys.AABB.encapsulatingFullBlocks(corners.getA(), corners.getB()).inflate(3));
+            }
+        }
+        final com.minecolonies.api.colony.buildings.IBuilding farm;
+        try
+        {
+            farm = fr.kodistan.interregne.dev.FarmFieldScenario.placeFarm(world, colony, packName, variantName, player, taken);
+        }
+        catch (final RuntimeException e)
+        {
+            source.sendFailure(Component.literal("Ferme impossible à poser : " + e.getMessage()));
+            return 0;
+        }
+        final var townHall = colony.getBuildingManager().getTownHall();
+        if (townHall != null && townHall.getBuildingLevel() < level)
+        {
+            townHall.setBuildingLevel(level);
+            source.sendSuccess(() -> Component.literal("Hôtel de ville relevé au niveau " + level + " pour autoriser la ferme."), false);
+        }
+        farmJob = new FarmJob(colony, farm, level, crop, player, source);
+        farmAsked = 0;
+        farmWait = 0;
+        source.sendSuccess(() -> Component.literal("Ferme " + packName + " " + variantName + " posée en " + farm.getPosition().toShortString() + ", construction jusqu'au niveau "
+                                                     + level + " en " + crop.label()), false);
+        return 1;
+    }
+
+    /**
+     * Asks for the farm's next level once the previous site is finished, until the target level.
+     */
+    private static void tickFarm()
+    {
+        final FarmJob job = farmJob;
+        final int current = job.farm().getBuildingLevel();
+        final boolean idle = fr.kodistan.interregne.colony.ConstructionManager.siteLevel(job.farm()) == null;
+        if (idle && current >= job.target())
+        {
+            farmJob = null;
+            job.source().sendSuccess(() -> Component.literal("Ferme niveau " + current + " finie en " + job.farm().getPosition().toShortString() + "."), false);
+            return;
+        }
+        if (idle && current >= farmAsked)
+        {
+            farmAsked = current + 1;
+            farmWait = 0;
+            fr.kodistan.interregne.dev.FarmFieldScenario.request(job.player(), job.farm());
+            return;
+        }
+        if (farmWait == fr.kodistan.interregne.dev.FarmFieldScenario.ANSWER_TICKS)
+        {
+            fr.kodistan.interregne.dev.FarmFieldScenario.answer(job.player(), job.farm(), job.crop());
+        }
+        if (++farmWait > 6000)
+        {
+            farmJob = null;
+            job.source().sendFailure(Component.literal("Ferme bloquée au niveau " + current + " (niveau " + farmAsked + " demandé) : abandon."));
+        }
+    }
+
+    private static final com.mojang.authlib.GameProfile FARM_BUILDER = new com.mojang.authlib.GameProfile(java.util.UUID.fromString("6a1b0c52-6f2e-4f1e-9a51-0f3c5e7d2b11"),
+      "ferme-playtest");
 
     /**
      * Lists the buildings of a colony with their class, level and position, and what the bank and depot lookups find.
@@ -209,6 +324,7 @@ public final class PlaytestBot
     @SubscribeEvent
     public static void onStopping(final ServerStoppingEvent event)
     {
+        farmJob = null;
         human = -1;
         bot = -1;
         EVENTS.clear();
@@ -262,6 +378,10 @@ public final class PlaytestBot
         if (foundAt != null)
         {
             tickFounding(event.getServer());
+        }
+        if (farmJob != null)
+        {
+            tickFarm();
         }
         if (bot < 0 || ++tick % PERIOD_TICKS != 0)
         {

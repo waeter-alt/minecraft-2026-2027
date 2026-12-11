@@ -127,6 +127,95 @@ class ModelesSoufflesTest {
         return m;
     }
 
+    /** Les blocs de decor et les mecanismes de l'etape 1 (le Puits), et le nombre d'etats que leur blockstate doit couvrir. */
+    private static final Map<String, Integer> ILES = Map.ofEntries(
+            Map.entry("pierre_blonde", 1), Map.entry("enduit_ciel", 1), Map.entry("carreaux_bassin", 1), Map.entry("dalle_lumineuse", 1),
+            Map.entry("nuage", 1), Map.entry("coeur_bleu", 1), Map.entry("plafond_lames", 3), Map.entry("colonne_blonde", 3),
+            Map.entry("arc_blond", 8), Map.entry("margelle_blanche", 3), Map.entry("garde_corps", 5), Map.entry("parterre_mauve", 1),
+            Map.entry("parterre_rose_bleu", 1), Map.entry("parterre_pastel", 1), Map.entry("parterre_flamboyant", 1),
+            Map.entry("cerisier_grappe", 1), Map.entry("lierre_rideau", 1), Map.entry("racines_pendantes", 1),
+            Map.entry("manche_a_air", 12), Map.entry("levier_girouette", 24), Map.entry("roue_aubes", 12), Map.entry("soufflet", 8),
+            Map.entry("tuyau_orgue", 8), Map.entry("bouton_carillon", 48), Map.entry("anneau_traction", 8), Map.entry("deflecteur", 4),
+            Map.entry("rotor_vent", 12));
+
+    /** Tous les modeles qu'un blockstate designe (variantes simples, tirees au sort, ou en plusieurs parties). */
+    private static List<String> modelesDe(JsonObject etat) {
+        List<JsonElement> applications = new java.util.ArrayList<>();
+        if (etat.has("variants")) {
+            etat.getAsJsonObject("variants").entrySet().forEach(v -> applications.add(v.getValue()));
+        } else {
+            etat.getAsJsonArray("multipart").forEach(p -> applications.add(p.getAsJsonObject().get("apply")));
+        }
+        List<String> ids = new java.util.ArrayList<>();
+        for (JsonElement a : applications) {
+            for (JsonElement un : a.isJsonArray() ? a.getAsJsonArray().asList() : List.of(a)) {
+                ids.add(un.getAsJsonObject().get("model").getAsString());
+            }
+        }
+        return ids;
+    }
+
+    @Test
+    void chaqueBlocDesIlesAQuelqueChoseADessinerPourChaqueEtat() throws IOException {
+        for (Map.Entry<String, Integer> b : ILES.entrySet()) {
+            JsonObject etat = json(ASSETS.resolve("blockstates/" + b.getKey() + ".json"));
+            int etats = etat.has("variants") ? etat.getAsJsonObject("variants").size() : etat.getAsJsonArray("multipart").size();
+            assertEquals(b.getValue(), etats, b.getKey());
+            for (String id : modelesDe(etat)) {
+                assertTrue(id.startsWith("donjon:block/souffles/"), b.getKey() + " : " + id);
+                texturesValides(modele(id));
+            }
+        }
+    }
+
+    @Test
+    void chaqueBlocDesIlesAUnObjetUnButinEtDesNoms() throws IOException {
+        JsonObject fr = json(ASSETS.resolve("lang/fr_fr.json"));
+        JsonObject en = json(ASSETS.resolve("lang/en_us.json"));
+        for (String b : ILES.keySet()) {
+            JsonObject objet = json(ASSETS.resolve("models/item/" + b + ".json"));
+            String parent = objet.get("parent").getAsString();
+            texturesValides(parent.startsWith("donjon:") ? modele(parent) : objet);
+            JsonObject t = json(DATA.resolve("loot_table/blocks/" + b + ".json"));
+            String nom = t.getAsJsonArray("pools").get(0).getAsJsonObject().getAsJsonArray("entries").get(0).getAsJsonObject().get("name").getAsString();
+            assertEquals("donjon:" + b, nom);
+            assertTrue(fr.has("block.donjon." + b), "fr : " + b);
+            assertTrue(en.has("block.donjon." + b), "en : " + b);
+        }
+    }
+
+    /** Les parterres et les grappes sont a trous (feuillage), le nuage est translucide : sans le bon rendu, le jeu les peint en noir. */
+    @Test
+    void lesPlantesSontAJourEtLeNuageTranslucide() throws IOException {
+        for (String b : List.of("parterre_mauve", "parterre_rose_bleu", "parterre_pastel", "parterre_flamboyant", "cerisier_grappe",
+                "lierre_rideau", "racines_pendantes")) {
+            for (String id : modelesDe(json(ASSETS.resolve("blockstates/" + b + ".json")))) {
+                assertEquals("minecraft:cutout", modele(id).get("render_type").getAsString(), id);
+            }
+        }
+        assertEquals("minecraft:translucent", modele("donjon:block/souffles/nuage").get("render_type").getAsString());
+    }
+
+    /** L'anneau de traction est un ancrage (sinon le crochet ne s'y prend pas) ; la cle d'etain a son objet, sa texture et ses noms. */
+    @Test
+    void lAnneauEstUnAncrageEtLaCleDEtainAUnObjet() throws IOException {
+        List<String> ancrages = json(DATA.resolve("tags/block/ancrages.json")).getAsJsonArray("values").asList().stream()
+                .map(JsonElement::getAsString).toList();
+        assertTrue(ancrages.contains("donjon:ancrage"));
+        assertTrue(ancrages.contains("donjon:anneau_traction"), ancrages.toString());
+        for (String cle : List.of("cle_etain", "cle_nid")) {
+            JsonObject objet = json(ASSETS.resolve("models/item/" + cle + ".json"));
+            String texture = objet.getAsJsonObject("textures").get("layer0").getAsString();
+            Path p = ASSETS.resolve("textures/" + texture.substring(texture.indexOf(':') + 1) + ".png");
+            assertTrue(Files.exists(p), "texture absente : " + p);
+            BufferedImage img = ImageIO.read(p.toFile());
+            assertEquals(16, img.getWidth());
+            assertEquals(16, img.getHeight());
+            assertTrue(json(ASSETS.resolve("lang/fr_fr.json")).has("item.donjon." + cle));
+            assertTrue(json(ASSETS.resolve("lang/en_us.json")).has("item.donjon." + cle));
+        }
+    }
+
     @Test
     void butinEtTraductions() throws IOException {
         JsonObject fr = json(ASSETS.resolve("lang/fr_fr.json"));
@@ -138,8 +227,10 @@ class ModelesSoufflesTest {
             assertTrue(fr.has("block.donjon." + b), "fr : " + b);
             assertTrue(en.has("block.donjon." + b), "en : " + b);
         }
-        assertTrue(fr.has("block.donjon.courant_air"));
-        assertTrue(en.has("block.donjon.courant_air"));
-        json(ASSETS.resolve("blockstates/courant_air.json"));
+        for (String invisible : List.of("courant_air", "courant_pertuis")) {
+            assertTrue(fr.has("block.donjon." + invisible), invisible);
+            assertTrue(en.has("block.donjon." + invisible), invisible);
+            json(ASSETS.resolve("blockstates/" + invisible + ".json"));
+        }
     }
 }

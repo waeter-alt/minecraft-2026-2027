@@ -15,6 +15,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -22,7 +23,9 @@ import java.util.UUID;
 
 /**
  * Right before a farm is built or upgraded, the player picks its crop in a window; the order waits here meanwhile,
- * with nothing paid yet, and starts once the choice comes back (closing the window cancels it).
+ * with nothing paid yet, and starts once the choice comes back (closing the window cancels it). The crop itself only
+ * takes effect when the new level is laid ({@link #takeChosenCrop}): a site refused, abandoned or lost at a restart
+ * leaves both the farm's production and its field on the old crop.
  */
 public final class FarmChoice
 {
@@ -31,6 +34,11 @@ public final class FarmChoice
     }
 
     private static final Map<UUID, Pending> PENDING = new HashMap<>();
+
+    /**
+     * Crop chosen for a farm whose site is under way, by farm; a new choice on the same farm replaces it.
+     */
+    private static final Map<String, Farms.Crop> PENDING_CROP = new HashMap<>();
 
     private FarmChoice()
     {
@@ -82,7 +90,7 @@ public final class FarmChoice
             {
                 return;
             }
-            Farms.setCrop(player.server, farm, crop);
+            PENDING_CROP.put(key(farm), crop);
             try
             {
                 InstantBuilder.proceed(pending.colony(), pending.order(), player);
@@ -92,5 +100,19 @@ public final class FarmChoice
                 InterregneMod.LOGGER.error("Farm construction failed after the crop choice", e);
             }
         });
+    }
+
+    /**
+     * The crop chosen for this farm's site, now that its level is laid, or null if none is waiting.
+     */
+    @Nullable
+    public static Farms.Crop takeChosenCrop(final IBuilding farm)
+    {
+        return PENDING_CROP.remove(key(farm));
+    }
+
+    private static String key(final IBuilding farm)
+    {
+        return farm.getColony().getID() + ":" + farm.getPosition().asLong();
     }
 }

@@ -586,7 +586,7 @@ public final class Config
       .defineInRange("productionPerLevel", 1, 0, 64);
 
     public static final ModConfigSpec.IntValue FIELD_BONUS = BUILDER
-      .comment("Extra goods per cycle for each decorative field planted with the farm's crop")
+      .comment("Plantation only: extra goods per cycle for each plantation field, shared between the staffed plantations")
       .defineInRange("fieldBonus", 1, 0, 64);
 
     public static final ModConfigSpec.IntValue HERD_PER_LEVEL = BUILDER

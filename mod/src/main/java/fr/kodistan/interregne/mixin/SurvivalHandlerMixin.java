@@ -114,7 +114,8 @@ public abstract class SurvivalHandlerMixin
       final CallbackInfo ci)
     {
         final Block anchor = blueprint.getBlockState(blueprint.getPrimaryBlockOffset()).getBlock();
-        final String refusal = BuildingUnlocks.refusal(IColonyManager.getInstance().getColonyByPosFromWorld(world, blockPos), anchor, blueprintPath);
+        final String refusal = BuildingUnlocks.refusal(IColonyManager.getInstance().getColonyByPosFromWorld(world, blockPos), anchor, blueprintPath,
+          BuildingUnlocks.hasScarecrow(blueprint));
         if (refusal != null)
         {
             player.sendSystemMessage(Component.literal(refusal).withStyle(ChatFormatting.RED));

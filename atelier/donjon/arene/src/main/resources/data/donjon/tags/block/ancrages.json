@@ -1,1 +1,6 @@
-{ "values": ["donjon:ancrage"] }
+{
+  "values": [
+    "donjon:ancrage",
+    "donjon:anneau_traction"
+  ]
+}

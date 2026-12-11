@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "donjon:block/souffles/cerisier_grappe"
+      },
+      {
+        "model": "donjon:block/souffles/cerisier_grappe",
+        "y": 90
+      }
+    ]
+  }
+}

@@ -1,6 +1,5 @@
 package fr.kodistan.interregne.client.blocks;
 
-import fr.kodistan.interregne.client.ClientFarmCrops;
 import fr.kodistan.interregne.client.ui.Icon;
 import fr.kodistan.interregne.client.ui.PageScreen;
 import fr.kodistan.interregne.client.ui.Palette;
@@ -12,43 +11,28 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
-import java.util.function.Consumer;
 
 /**
- * Picking a crop, in two places: for a farm, right before its construction or upgrade starts (every crop allowed),
- * and for a scarecrow field (only the crops the colony's farms grow, shown first; the others greyed out, with why on
- * hover). A grid of tiles: nineteen crops would not fit as a list.
+ * Picking a farm's crop, right before its construction or upgrade starts (every crop allowed). A grid of tiles:
+ * nineteen crops would not fit as a list.
  */
 public final class CropChoiceScreen extends PageScreen
 {
-    @Nullable
     private final OpenFarmCropPayload farm;
-    @Nullable
-    private final Consumer<ItemStack> sow;
-    /**
-     * Back to the field's window after a choice or a cancel.
-     */
-    @Nullable
-    private final Runnable back;
     private boolean answered;
 
     private static final int TILE_H   = 22;
     private static final int TILE_MIN = 114;
     private static final int GAP      = 4;
 
-    private CropChoiceScreen(final String title, @Nullable final OpenFarmCropPayload farm, @Nullable final Consumer<ItemStack> sow, @Nullable final Runnable back)
+    private CropChoiceScreen(final String title, final OpenFarmCropPayload farm)
     {
         super(Component.literal(title), null, 380);
         this.farm = farm;
-        this.sow = sow;
-        this.back = back;
         this.preferredHeight = 250;
     }
 
@@ -57,20 +41,11 @@ public final class CropChoiceScreen extends PageScreen
      */
     public static void openForFarm(final OpenFarmCropPayload payload)
     {
-        Minecraft.getInstance().setScreen(new CropChoiceScreen(payload.upgrade() ? "Amélioration de la ferme" : "Nouvelle ferme", payload, null, null));
+        Minecraft.getInstance().setScreen(new CropChoiceScreen(payload.upgrade() ? "Amélioration de la ferme" : "Nouvelle ferme", payload));
     }
 
     /**
-     * A scarecrow field's crop; the choice goes back to the field window.
-     */
-    public static void openForField(final Runnable back, final Consumer<ItemStack> sow)
-    {
-        Minecraft.getInstance().setScreen(new CropChoiceScreen("Semer ce champ", null, sow, back));
-    }
-
-    /**
-     * The sections of the grid: for a farm, the plain crops then MineColonies' vegetables; for a field, the crops the
-     * colony's farms grow, then the others (greyed out).
+     * The sections of the grid: the plain crops, then MineColonies' vegetables.
      */
     private List<Section> sections()
     {
@@ -78,24 +53,9 @@ public final class CropChoiceScreen extends PageScreen
         final List<Crop> rest = new ArrayList<>();
         for (final Crop crop : Crop.values())
         {
-            final boolean inFirst = farm != null ? crop.ordinal() <= Crop.BETTERAVE.ordinal() : ClientFarmCrops.get().contains(crop.id());
-            (inFirst ? first : rest).add(crop);
+            (crop.ordinal() <= Crop.BETTERAVE.ordinal() ? first : rest).add(crop);
         }
-        final List<Section> sections = new ArrayList<>();
-        if (farm != null)
-        {
-            sections.add(new Section("Cultures de base", first));
-            sections.add(new Section("Légumes de la colonie", rest));
-        }
-        else
-        {
-            if (!first.isEmpty())
-            {
-                sections.add(new Section("Cultures de tes fermes", first));
-            }
-            sections.add(new Section(first.isEmpty() ? "Il faut d'abord une ferme" : "Autres cultures", rest));
-        }
-        return sections;
+        return List.of(new Section("Cultures de base", first), new Section("Légumes de la colonie", rest));
     }
 
     private record Section(String title, List<Crop> crops)
@@ -105,7 +65,7 @@ public final class CropChoiceScreen extends PageScreen
     @Override
     protected int renderTop(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int width)
     {
-        final String line = farm != null ? "Que produira cette ferme ? Une ferme, une culture." : "Le champ renforce les fermes de sa culture.";
+        final String line = "Que produira cette ferme ? Une ferme, une culture.";
         graphics.drawString(font, Ui.fit(font, line, width - 4), x + 2, y + 3, Palette.MUTED, false);
         return y + 16;
     }
@@ -113,7 +73,7 @@ public final class CropChoiceScreen extends PageScreen
     @Override
     protected int renderBody(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, int y, final int width)
     {
-        final Crop current = farm == null ? null : Crop.byId(farm.current());
+        final Crop current = Crop.byId(farm.current());
         final int columns = Math.max(1, Math.min(4, (width + GAP) / (TILE_MIN + GAP)));
         final int tileW = (width - (columns - 1) * GAP) / columns;
         for (final Section section : sections())
@@ -124,20 +84,15 @@ public final class CropChoiceScreen extends PageScreen
             for (final Crop crop : section.crops())
             {
                 final int tx = x + column * (tileW + GAP);
-                final boolean available = farm != null || ClientFarmCrops.get().contains(crop.id());
                 final boolean over = Ui.inside(mouseX, mouseY, tx, y, tileW, TILE_H);
-                Ui.card(graphics, tx, y, tileW, TILE_H, crop == current, available && over, !available);
+                Ui.card(graphics, tx, y, tileW, TILE_H, crop == current, over, false);
                 Icon.of(crop.produceStack()).draw(graphics, tx + 3, y + 3, 16);
-                graphics.drawString(font, Ui.fit(font, crop.label(), tileW - 26), tx + 22, y + 7, available ? Palette.INK : Palette.MUTED, false);
+                graphics.drawString(font, Ui.fit(font, crop.label(), tileW - 26), tx + 22, y + 7, Palette.INK, false);
                 if (over)
                 {
-                    hint = crop == current ? crop.label() + " : culture actuelle"
-                      : available ? crop.label() : "Il faut d'abord une ferme de " + crop.label().toLowerCase(Locale.FRENCH) + ".";
+                    hint = crop == current ? crop.label() + " : culture actuelle" : crop.label();
                 }
-                if (available)
-                {
-                    addHit(tx, y, tileW, TILE_H, () -> choose(crop));
-                }
+                addHit(tx, y, tileW, TILE_H, () -> choose(crop));
                 if (++column == columns)
                 {
                     column = 0;
@@ -156,34 +111,15 @@ public final class CropChoiceScreen extends PageScreen
     private void choose(final Crop crop)
     {
         answered = true;
-        if (farm != null)
-        {
-            PacketDistributor.sendToServer(new FarmCropPayload(farm.hut(), crop.id()));
-            minecraft.setScreen(null);
-        }
-        else if (sow != null && back != null)
-        {
-            sow.accept(crop.seedStack());
-            back.run();
-        }
-    }
-
-    @Override
-    public void onClose()
-    {
-        if (back != null)
-        {
-            back.run();
-            return;
-        }
-        super.onClose();
+        PacketDistributor.sendToServer(new FarmCropPayload(farm.hut(), crop.id()));
+        minecraft.setScreen(null);
     }
 
     @Override
     public void removed()
     {
         super.removed();
-        if (farm != null && !answered)
+        if (!answered)
         {
             // Closing without choosing cancels the construction (nothing has been paid yet)
             answered = true;

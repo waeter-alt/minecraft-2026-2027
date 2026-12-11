@@ -349,6 +349,11 @@ public final class CatalogueIndex
                 hutFolders.putIfAbsent(id, folder);
                 continue;
             }
+            // Farm fields are gone: each farm carries its own
+            if (BuildingUnlocks.hasScarecrow(blueprint))
+            {
+                continue;
+            }
             final String base = blueprint.getFileName().replaceAll("\\d+$", "").toLowerCase(Locale.ROOT);
             final JsonObject named = names().get(base);
             final JsonObject piece = decoPiece(pack, folder + "/" + base);
@@ -387,10 +392,6 @@ public final class CatalogueIndex
         if (anchorId.contains("plantationfield"))
         {
             return "Champ de la Plantation : ses ouvriers y cultivent et récoltent. Il faut une Plantation pour qu'il serve.";
-        }
-        if (anchorId.contains("field"))
-        {
-            return "Champ décoratif : jamais récolté, il renforce la ferme qui cultive la même plante.";
         }
         return need == Need.GROUNDS ? "Aménagement, payé à la taille." : "Décoration, payée à la taille.";
     }
@@ -486,9 +487,9 @@ public final class CatalogueIndex
 
     private static Need needOfPlan(final String folder, final String anchorId)
     {
-        return switch (BuildingUnlocks.kindOfPlan(folder, anchorId))
+        return switch (BuildingUnlocks.kindOfPlan(folder, anchorId, false))
         {
-            case FIELD -> Need.FOOD;
+            case FIELD, FARM_FIELD -> Need.FOOD;
             case GROUNDS -> Need.GROUNDS;
             case DECORATION -> Need.DECORATION;
         };

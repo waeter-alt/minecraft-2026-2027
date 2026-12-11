@@ -44,6 +44,15 @@ public final class CourantAirCalcul {
         return monte > 0 ? montee * facteur(monte, pas) : sansCourant;
     }
 
+    /**
+     * Part de la vitesse de vol que garde la paravoile en avant : `sansCourant` d'ordinaire ; dans un courant qui monte (aucun rabattant)
+     * et sans toucher Avancer (`avant` <= 0), seule la part `retenue` en reste : on monte au-dessus de sa place au lieu de traverser le courant.
+     * Les pas de cote ne passent pas par ici.
+     */
+    public double poussee(double sansCourant, double avant, double retenue) {
+        return monte > 0 && rabat == 0 && avant <= 0 ? sansCourant * retenue : sansCourant;
+    }
+
     /** Poussee horizontale {x, z} des courants de travers, a la vitesse reglee `vitesse` : deux courants opposes s'annulent. */
     public double[] travers(double vitesse, double pas) {
         return new double[] {vitesse * (facteur(plusX, pas) - facteur(moinsX, pas)), vitesse * (facteur(plusZ, pas) - facteur(moinsZ, pas))};

@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=y": {
+      "model": "donjon:block/souffles/colonne_blonde"
+    },
+    "axis=z": {
+      "model": "donjon:block/souffles/colonne_blonde",
+      "x": 90
+    },
+    "axis=x": {
+      "model": "donjon:block/souffles/colonne_blonde",
+      "x": 90,
+      "y": 90
+    }
+  }
+}

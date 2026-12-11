@@ -156,6 +156,7 @@ public class Crochet extends ThrowableItemProjectile {
         setPos(point.x, point.y, point.z);
         setDeltaMovement(Vec3.ZERO);
         this.entityData.set(ACCROCHE, true);
+        AnneauTraction.accroche(level(), meilleur);                         // un anneau de traction se tire quand on s'y accroche
         level().playSound(null, getX(), getY(), getZ(), SoundEvents.CHAIN_PLACE, SoundSource.PLAYERS, 1.0F, 0.8F);
         return true;
     }
@@ -175,6 +176,7 @@ public class Crochet extends ThrowableItemProjectile {
         setPos(point.x, point.y, point.z);
         setDeltaMovement(Vec3.ZERO);
         this.entityData.set(ACCROCHE, true);
+        AnneauTraction.accroche(level(), touche.getBlockPos());             // un anneau de traction se tire quand on s'y accroche
         level().playSound(null, getX(), getY(), getZ(), SoundEvents.CHAIN_PLACE, SoundSource.PLAYERS, 1.0F, 0.8F);
     }
 

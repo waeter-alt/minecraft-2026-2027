@@ -65,6 +65,30 @@ class CourantAirCalculTest {
         assertEquals(-0.45 * 0.7, v.vitesseVerticale(CHUTE, MONTEE, RABATTANT, PAS), 1e-9);
     }
 
+    /** La retenue : dans un courant qui monte, sans toucher Avancer, la paravoile reste au-dessus de sa place (on monte au lieu de traverser). */
+    @Test
+    void sansAvancerUnCourantMontantRetientLaPoussee() {
+        CourantAirCalcul v = vent(0, 1, 0, 2);
+        assertEquals(0.0, v.poussee(0.75, 0, 0.0), 1e-9);          // aucune touche
+        assertEquals(0.0, v.poussee(0.35, -1, 0.0), 1e-9);         // Reculer : pareil (en vue de dos il fait demi-tour au lieu de freiner)
+        assertEquals(0.75 * 0.4, v.poussee(0.75, 0, 0.4), 1e-9);   // le reglage garde une part de la poussee
+    }
+
+    @Test
+    void avecAvancerOnSortDuCourant() {
+        assertEquals(1.0, vent(0, 1, 0, 2).poussee(1.0, 1, 0.0), 1e-9);
+    }
+
+    @Test
+    void horsDUnCourantMontantLaPousseeNeChangePas() {
+        assertEquals(0.75, new CourantAirCalcul().poussee(0.75, 0, 0.0), 1e-9);
+        assertEquals(0.75, vent(0, -1, 0, 2).poussee(0.75, 0, 0.0), 1e-9);
+        assertEquals(0.75, vent(1, 0, 0, 2).poussee(0.75, 0, 0.0), 1e-9);
+        CourantAirCalcul rabattu = vent(0, 1, 0, 3);               // un rabattant l'emporte sur la montee : plus rien ne retient
+        rabattu.ajouter(0, -1, 0, 1);
+        assertEquals(0.75, rabattu.poussee(0.75, 0, 0.0), 1e-9);
+    }
+
     /** Un courant de travers ne touche pas a la descente, un courant vertical ne deporte pas. */
     @Test
     void chacunSonAxe() {

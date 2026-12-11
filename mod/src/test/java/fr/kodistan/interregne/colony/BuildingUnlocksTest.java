@@ -153,19 +153,50 @@ class BuildingUnlocksTest
         assertNotNull(BuildingUnlocks.planRefusal(BuildingUnlocks.PlanKind.GROUNDS, 1));
         assertNotNull(BuildingUnlocks.planRefusal(BuildingUnlocks.PlanKind.DECORATION, 1));
         assertNull(BuildingUnlocks.planRefusal(BuildingUnlocks.PlanKind.DECORATION, 2));
-        // A field follows the farm it serves: never locked by itself
+        // A Plantation field follows the Plantation it serves: never locked by itself
         assertNull(BuildingUnlocks.planRefusal(BuildingUnlocks.PlanKind.FIELD, 1));
     }
 
     @Test
     void plansWithoutAHutAreToldApart()
     {
-        assertEquals(BuildingUnlocks.PlanKind.FIELD, BuildingUnlocks.kindOfPlan("fields/wheat", "blockscarecrow"));
-        assertEquals(BuildingUnlocks.PlanKind.FIELD, BuildingUnlocks.kindOfPlan("decorations", "blockplantationfield"));
+        assertEquals(BuildingUnlocks.PlanKind.FARM_FIELD, BuildingUnlocks.kindOfPlan("fields/wheat", "blockscarecrow", false));
+        assertEquals(BuildingUnlocks.PlanKind.FARM_FIELD, BuildingUnlocks.kindOfPlan("decorations/gardens", "oak_planks", true));
+        assertEquals(BuildingUnlocks.PlanKind.FIELD, BuildingUnlocks.kindOfPlan("decorations", "blockplantationfield", false));
+        assertEquals(BuildingUnlocks.PlanKind.FIELD, BuildingUnlocks.kindOfPlan("fields/plantation", "air", false));
         for (final String folder : List.of("infrastructure/roads", "x/bridge", "rails", "wall", "canal"))
         {
-            assertEquals(BuildingUnlocks.PlanKind.GROUNDS, BuildingUnlocks.kindOfPlan(folder, "air"), folder);
+            assertEquals(BuildingUnlocks.PlanKind.GROUNDS, BuildingUnlocks.kindOfPlan(folder, "air", false), folder);
         }
-        assertEquals(BuildingUnlocks.PlanKind.DECORATION, BuildingUnlocks.kindOfPlan("decorations/gardens", "oak_planks"));
+        assertEquals(BuildingUnlocks.PlanKind.DECORATION, BuildingUnlocks.kindOfPlan("decorations/gardens", "oak_planks", false));
+    }
+
+    /**
+     * Farm fields are gone (each farm now carries its own): a plan with a scarecrow is refused at every town hall level, and
+     * outside any colony too, where the build wand and creative building still reach.
+     */
+    @Test
+    void farmFieldsAreAlwaysRefused()
+    {
+        for (int level = 0; level <= BuildingUnlocks.MAX_LEVEL; level++)
+        {
+            assertEquals(BuildingUnlocks.FARM_FIELD_REFUSAL, BuildingUnlocks.planRefusal(BuildingUnlocks.PlanKind.FARM_FIELD, level), "level " + level);
+        }
+        // No colony: refused before anything reads the colony or the anchor
+        assertEquals(BuildingUnlocks.FARM_FIELD_REFUSAL, BuildingUnlocks.refusal(null, null, "fields/wheat/wheatfield1", true));
+        // No colony and no scarecrow: nothing is refused
+        assertNull(BuildingUnlocks.refusal(null, null, "fields/plantation/sugarcane1", false));
+    }
+
+    @Test
+    void plantationFieldsAreNeverRefused()
+    {
+        final BuildingUnlocks.PlanKind kind = BuildingUnlocks.kindOfPlan("agriculture/plantation", "blockplantationfield", false);
+        assertEquals(BuildingUnlocks.PlanKind.FIELD, kind);
+        // From the first town hall level on, as before: a colony always has its town hall
+        for (int level = 1; level <= BuildingUnlocks.MAX_LEVEL; level++)
+        {
+            assertNull(BuildingUnlocks.planRefusal(kind, level), "level " + level);
+        }
     }
 }

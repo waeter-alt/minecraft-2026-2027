@@ -1,5 +1,6 @@
 package fr.kodistan.interregne.colony;
 
+import com.google.gson.JsonObject;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtAccounter;
@@ -76,5 +77,41 @@ class BlueprintGroundTest
             }
         }
         assertEquals(List.of(), dug.size() > 10 ? dug.subList(0, 10) : dug, dug.size() + " cell(s) under a hut level are air");
+    }
+
+    /**
+     * The farms of interregne_fermes keep MineColonies' building as it is, and its original shape may already hold air
+     * under the hut (question Q2 of the fermes-champ chantier): no regression only, so no air under the hut's level
+     * outside the original box, in the ground merge_farms.py added around it.
+     */
+    @Test
+    void theFarmsAddNoAirUnderTheHutLevel() throws Exception
+    {
+        final JsonObject fields = FarmBlueprintTest.fields();
+        final List<String> dug = new ArrayList<>();
+        for (final String variant : FarmBlueprintTest.variants())
+        {
+            final JsonObject box = fields.getAsJsonObject(variant).getAsJsonObject("box");
+            final int[] lo = FarmBlueprintTest.xyz(box.get("lo"));
+            final int[] hi = FarmBlueprintTest.xyz(box.get("hi"));
+            for (int level = 1; level <= 5; level++)
+            {
+                final FarmBlueprintTest.Plan p = FarmBlueprintTest.load(variant, level);
+                for (int y = 0; y < p.hy(); y++)
+                {
+                    for (int z = 0; z < p.sz(); z++)
+                    {
+                        for (int x = 0; x < p.sx(); x++)
+                        {
+                            if (AIR.contains(p.block(x, y, z)) && !FarmBlueprintTest.inside(lo, hi, x - p.hx(), y - p.hy(), z - p.hz()))
+                            {
+                                dug.add(p.name() + " " + (x - p.hx()) + "," + (y - p.hy()) + "," + (z - p.hz()) + " from the hut");
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        assertEquals(List.of(), dug.size() > 10 ? dug.subList(0, 10) : dug, dug.size() + " added cell(s) under a farm's hut level are air");
     }
 }

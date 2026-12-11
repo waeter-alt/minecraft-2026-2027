@@ -1,0 +1,15 @@
+{
+  "variants": {
+    "axis=x": {
+      "model": "donjon:block/souffles/plafond_lames"
+    },
+    "axis=y": {
+      "model": "donjon:block/souffles/plafond_lames",
+      "x": 90
+    },
+    "axis=z": {
+      "model": "donjon:block/souffles/plafond_lames",
+      "y": 90
+    }
+  }
+}

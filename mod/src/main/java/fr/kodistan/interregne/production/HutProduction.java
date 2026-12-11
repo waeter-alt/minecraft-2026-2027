@@ -1,5 +1,6 @@
 package fr.kodistan.interregne.production;
 
+import fr.kodistan.interregne.colony.FarmChoice;
 import fr.kodistan.interregne.colony.Malus;
 import fr.kodistan.interregne.colony.Hunger;
 import com.minecolonies.api.colony.ICitizenData;
@@ -209,6 +210,15 @@ public final class HutProduction
         else if (id.equals(Huts.PLANTATION))
         {
             Plantations.growFields(level, colony);
+        }
+        else if (id.equals(Huts.FARMER))
+        {
+            final Farms.Crop chosen = FarmChoice.takeChosenCrop(building);
+            if (chosen != null)
+            {
+                Farms.setCrop(level.getServer(), building, chosen);
+            }
+            FarmFields.plant(level, building.getPosition(), Farms.cropOf(level.getServer(), building));
         }
     }
 }

@@ -1,8 +1,11 @@
 package fr.kodistan.interregne.colony;
 
+import com.ldtteam.structurize.blueprints.v1.Blueprint;
 import com.minecolonies.api.blocks.AbstractBlockHut;
+import com.minecolonies.api.blocks.ModBlocks;
 import com.minecolonies.api.colony.IColony;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -50,12 +53,16 @@ public final class BuildingUnlocks
     }
 
     /**
-     * What a blueprint without a hut is: a field (follows the farm it serves, never locked), or something the town hall unlocks.
+     * What a blueprint without a hut is: a Plantation field (follows the Plantation it serves, never locked), a farm field with its
+     * scarecrow (gone: each farm now has its own field, so always refused), or something the town hall unlocks.
      */
     public enum PlanKind
     {
-        FIELD, GROUNDS, DECORATION
+        FIELD, FARM_FIELD, GROUNDS, DECORATION
     }
+
+    public static final String FARM_FIELD_REFUSAL =
+      "Les champs de ferme n'existent plus : chaque ferme a désormais son propre champ, qui grandit avec elle.";
 
     /**
      * One hut: where it sits in the catalogue and the town hall level that unlocks it (0: always, the town hall itself).
@@ -194,10 +201,15 @@ public final class BuildingUnlocks
     // --- What a blueprint is ---
 
     /**
-     * What a blueprint without a hut is, from the folder it lives in and the block it is anchored on. Both lowercase.
+     * What a blueprint without a hut is, from the folder it lives in, the block it is anchored on (both lowercase) and whether it
+     * holds a scarecrow ({@link #hasScarecrow}).
      */
-    public static PlanKind kindOfPlan(final String folder, final String anchorId)
+    public static PlanKind kindOfPlan(final String folder, final String anchorId, final boolean scarecrow)
     {
+        if (scarecrow || anchorId.contains("scarecrow"))
+        {
+            return PlanKind.FARM_FIELD;
+        }
         if (anchorId.contains("plantationfield") || folder.contains("field"))
         {
             return PlanKind.FIELD;
@@ -216,7 +228,7 @@ public final class BuildingUnlocks
     {
         return switch (kind)
         {
-            case FIELD -> 1;
+            case FIELD, FARM_FIELD -> 1;
             case GROUNDS -> GROUNDS_LEVEL;
             case DECORATION -> DECORATION_LEVEL;
         };
@@ -237,6 +249,10 @@ public final class BuildingUnlocks
     @Nullable
     public static String planRefusal(final PlanKind kind, final int townHallLevel)
     {
+        if (kind == PlanKind.FARM_FIELD)
+        {
+            return FARM_FIELD_REFUSAL;
+        }
         final int needed = levelOf(kind);
         return townHallLevel >= needed ? null
           : "Les aménagements et les décorations se débloquent au niveau " + needed + " de l'hôtel de ville (il est au niveau " + townHallLevel + ").";
@@ -262,15 +278,21 @@ public final class BuildingUnlocks
     }
 
     /**
-     * Why this blueprint cannot be placed in the colony, or null when it can. Outside any colony nothing is refused here: what
-     * may be founded there is not the table's business.
+     * Why this blueprint cannot be placed in the colony, or null when it can. A plan holding a scarecrow is refused everywhere,
+     * hut or not; outside any colony nothing else is refused here: what may be founded there is not the table's business.
      *
-     * @param anchor the block the blueprint is anchored on (its hut, for a building)
-     * @param path   the blueprint's path inside its pack, folder and file name
+     * @param anchor    the block the blueprint is anchored on (its hut, for a building)
+     * @param path      the blueprint's path inside its pack, folder and file name
+     * @param scarecrow whether the blueprint holds a scarecrow ({@link #hasScarecrow})
      */
     @Nullable
-    public static String refusal(@Nullable final IColony colony, final Block anchor, final String path)
+    public static String refusal(@Nullable final IColony colony, final Block anchor, final String path, final boolean scarecrow)
     {
+        // Before the colony test: the build wand and creative building work outside any colony too
+        if (scarecrow)
+        {
+            return FARM_FIELD_REFUSAL;
+        }
         if (colony == null)
         {
             return null;
@@ -283,6 +305,26 @@ public final class BuildingUnlocks
         final String lower = path.replace('\\', '/').toLowerCase(Locale.ROOT);
         final String folder = lower.contains("/") ? lower.substring(0, lower.lastIndexOf('/')) : "";
         final String anchorId = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(anchor).getPath();
-        return planRefusal(kindOfPlan(folder, anchorId), level);
+        return planRefusal(kindOfPlan(folder, anchorId, false), level);
+    }
+
+    /**
+     * Whether a scarecrow is in the blueprint's palette: a farm field of MineColonies, or a farm of its jar we did not rewrite.
+     */
+    public static boolean hasScarecrow(final Blueprint blueprint)
+    {
+        final BlockState[] palette = blueprint.getPalette();
+        if (palette == null)
+        {
+            return false;
+        }
+        for (final BlockState state : palette)
+        {
+            if (state != null && state.getBlock() == ModBlocks.blockScarecrow)
+            {
+                return true;
+            }
+        }
+        return false;
     }
 }

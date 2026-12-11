@@ -1,0 +1,8 @@
+# Réglages Kodistan de Solas V3.9 (mesurés le 2026-12-10, voir mod/docs/shader-solas.md).
+# Par rapport aux réglages d'usine : ~-25 % de temps GPU, rendu quasi identique.
+# Nuages volumétriques, rayons, brume colorée, aurores, bloom et reflets restent tous actifs.
+GENERATED_NORMALS=false
+GENERATED_SPECULAR=false
+shadowMapResolution=1024
+shadowDistance=128.0
+VOXEL_VOLUME_SIZE=128

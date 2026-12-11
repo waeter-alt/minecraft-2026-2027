@@ -1,6 +1,6 @@
 name = "Tree Harvester"
 filename = "treeharvester-1.21.1-9.1.jar"
-side = "server"
+side = "both"
 pin = true
 
 [download]

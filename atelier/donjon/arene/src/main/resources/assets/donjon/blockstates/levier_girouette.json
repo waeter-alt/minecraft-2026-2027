@@ -1,0 +1,110 @@
+{
+  "variants": {
+    "face=floor,facing=north,powered=false": {
+      "model": "donjon:block/souffles/levier_girouette_gauche"
+    },
+    "face=floor,facing=north,powered=true": {
+      "model": "donjon:block/souffles/levier_girouette_droite"
+    },
+    "face=floor,facing=east,powered=false": {
+      "model": "donjon:block/souffles/levier_girouette_gauche",
+      "y": 90
+    },
+    "face=floor,facing=east,powered=true": {
+      "model": "donjon:block/souffles/levier_girouette_droite",
+      "y": 90
+    },
+    "face=floor,facing=south,powered=false": {
+      "model": "donjon:block/souffles/levier_girouette_gauche",
+      "y": 180
+    },
+    "face=floor,facing=south,powered=true": {
+      "model": "donjon:block/souffles/levier_girouette_droite",
+      "y": 180
+    },
+    "face=floor,facing=west,powered=false": {
+      "model": "donjon:block/souffles/levier_girouette_gauche",
+      "y": 270
+    },
+    "face=floor,facing=west,powered=true": {
+      "model": "donjon:block/souffles/levier_girouette_droite",
+      "y": 270
+    },
+    "face=wall,facing=north,powered=false": {
+      "model": "donjon:block/souffles/levier_girouette_gauche",
+      "x": 90
+    },
+    "face=wall,facing=north,powered=true": {
+      "model": "donjon:block/souffles/levier_girouette_droite",
+      "x": 90
+    },
+    "face=wall,facing=east,powered=false": {
+      "model": "donjon:block/souffles/levier_girouette_gauche",
+      "x": 90,
+      "y": 90
+    },
+    "face=wall,facing=east,powered=true": {
+      "model": "donjon:block/souffles/levier_girouette_droite",
+      "x": 90,
+      "y": 90
+    },
+    "face=wall,facing=south,powered=false": {
+      "model": "donjon:block/souffles/levier_girouette_gauche",
+      "x": 90,
+      "y": 180
+    },
+    "face=wall,facing=south,powered=true": {
+      "model": "donjon:block/souffles/levier_girouette_droite",
+      "x": 90,
+      "y": 180
+    },
+    "face=wall,facing=west,powered=false": {
+      "model": "donjon:block/souffles/levier_girouette_gauche",
+      "x": 90,
+      "y": 270
+    },
+    "face=wall,facing=west,powered=true": {
+      "model": "donjon:block/souffles/levier_girouette_droite",
+      "x": 90,
+      "y": 270
+    },
+    "face=ceiling,facing=north,powered=false": {
+      "model": "donjon:block/souffles/levier_girouette_gauche",
+      "x": 180,
+      "y": 180
+    },
+    "face=ceiling,facing=north,powered=true": {
+      "model": "donjon:block/souffles/levier_girouette_droite",
+      "x": 180,
+      "y": 180
+    },
+    "face=ceiling,facing=east,powered=false": {
+      "model": "donjon:block/souffles/levier_girouette_gauche",
+      "x": 180,
+      "y": 270
+    },
+    "face=ceiling,facing=east,powered=true": {
+      "model": "donjon:block/souffles/levier_girouette_droite",
+      "x": 180,
+      "y": 270
+    },
+    "face=ceiling,facing=south,powered=false": {
+      "model": "donjon:block/souffles/levier_girouette_gauche",
+      "x": 180
+    },
+    "face=ceiling,facing=south,powered=true": {
+      "model": "donjon:block/souffles/levier_girouette_droite",
+      "x": 180
+    },
+    "face=ceiling,facing=west,powered=false": {
+      "model": "donjon:block/souffles/levier_girouette_gauche",
+      "x": 180,
+      "y": 90
+    },
+    "face=ceiling,facing=west,powered=true": {
+      "model": "donjon:block/souffles/levier_girouette_droite",
+      "x": 180,
+      "y": 90
+    }
+  }
+}

@@ -56,7 +56,6 @@ public class InterregneMod
       "com.minecolonies.core.event.EventHandler",
       "com.minecolonies.core.network.messages.server.DecorationBuildRequestMessage",
       "com.minecolonies.core.network.messages.server.colony.building.BuildRequestMessage",
-      "com.minecolonies.core.network.messages.server.colony.building.fields.FarmFieldUpdateSeedMessage",
       "com.minecolonies.core.placementhandlers.main.SurvivalHandler");
 
     public InterregneMod(final IEventBus modEventBus, final ModContainer modContainer)
@@ -112,8 +111,7 @@ public class InterregneMod
       "com.minecolonies.core.blocks.huts.BlockHutTownHall",
       "com.minecolonies.core.client.gui.AbstractWindowModuleBuilding",
       "com.minecolonies.core.client.gui.WindowBuildBuilding",
-      "com.minecolonies.core.client.gui.WindowBuildDecoration",
-      "com.minecolonies.core.client.gui.containers.WindowField");
+      "com.minecolonies.core.client.gui.WindowBuildDecoration");
 
     private void commonSetup(final FMLCommonSetupEvent event)
     {
