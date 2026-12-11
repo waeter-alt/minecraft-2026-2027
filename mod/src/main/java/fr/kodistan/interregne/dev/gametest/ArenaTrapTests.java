@@ -207,41 +207,10 @@ public final class ArenaTrapTests
         return Config.ARENA_TRAP_SIGNAL_TICKS.get();
     }
 
-    /** The Piège's values, as its gimmick registers them, read from the same settings. */
+    /** The Piège's values, the very ones its gimmick registers (a copy here once kept the landing damage it dropped). */
     private static void tunePiege()
     {
-        ArenaTraps.setTuning(PIEGE, new ArenaTraps.Tuning()
-        {
-            @Override
-            public float damage(final ArenaTraps.Type type, final float fallback)
-            {
-                return type == ArenaTraps.Type.FLECHETTES ? Config.ARENA_PIEGE_DART_DAMAGE.get() : fallback;
-            }
-
-            @Override
-            public float gasDamage()
-            {
-                return Config.ARENA_PIEGE_GAS_DAMAGE.get();
-            }
-
-            @Override
-            public int gasPoison()
-            {
-                return Config.ARENA_PIEGE_GAS_POISON_LEVEL.get();
-            }
-
-            @Override
-            public float ceilingDamage()
-            {
-                return Config.ARENA_PIEGE_SPRING_CEILING_DAMAGE.get();
-            }
-
-            @Override
-            public float landingDamage()
-            {
-                return Config.ARENA_PIEGE_SPRING_CEILING_DAMAGE.get();
-            }
-        });
+        ArenaTraps.setTuning(PIEGE, fr.kodistan.interregne.arena.gimmick.PiegeParts.TUNING);
     }
 
     /**
@@ -558,38 +527,29 @@ public final class ArenaTrapTests
         });
     }
 
-    /** No ceiling (the Piège's real spring): the landing takes 10, once, credited to the puller. */
+    /** The Piège's spring hurts against the ceiling only (shaft closed, Duncan 2026-12-11): with none, the landing is free. */
     @GameTest(template = "empty", batch = "arene_piege_ressort_atterrissage", timeoutTicks = 400)
-    public static void theSpringHurtsOnLanding(final GameTestHelper helper)
+    public static void theSpringLandingDoesNotHurt(final GameTestHelper helper)
     {
         final ArenaDefinition arena = open(helper);
         final ServerPlayer puller = fighter(helper, 1);
         final ServerPlayer enemy = fighter(helper, 2);
         tunePiege();
-        // A smaller throw than the real one, to stay well inside the arena's box
+        // A smaller throw than the real one, to stay well inside the arena's box (and under the game's own fall damage)
         final ServerLevel level = setUp(helper, arena, "ressort", PIEGE, ", \"force\": 0.8");
         helper.runAfterDelay(JOINED, () -> {
             build(level, 0);
             standAt(puller, level, CONSOLE.offset(0, 0, 1));
             standAt(enemy, level, BASE.offset(2, 0, 0));
             helper.assertTrue(ArenaTraps.pull(puller, CONSOLE) == ArenaTraps.Pull.FIRED, "levier refusé");
-            helper.runAfterDelay(signal() - 1, () -> helper.assertTrue(level.getBlockState(BASE.offset(2, -1, 0)).is(Blocks.STONE)
-              && level.getBlockState(BASE.offset(2, 0, 0)).isAir(), "le sol de test a disparu avant le ressort : "
-              + level.getBlockState(BASE.offset(2, -1, 0)) + " / " + level.getBlockState(BASE.offset(2, 0, 0))));
             final double[] top = {enemy.getY()};
             helper.runAfterDelay(signal() + 4, () -> top[0] = enemy.getY());
             simulate(helper, signal() + 50, () -> {
-                final float expected = FULL - Config.ARENA_PIEGE_SPRING_CEILING_DAMAGE.get();
                 helper.assertTrue(top[0] > BASE.getY() + 1, "l'ennemi n'a pas décollé : y = " + top[0] + trace());
                 helper.assertTrue(enemy.onGround() && Math.abs(enemy.getY() - BASE.getY()) < 0.01, "l'ennemi n'est pas retombé : y = " + enemy.getY());
-                helper.assertTrue(near(enemy.getHealth(), expected), "atterrissage : " + enemy.getHealth() + " PV au lieu de " + expected);
-                enemy.teleportTo(enemy.getX(), arena.deathBelow() - 5, enemy.getZ());
-                helper.runAfterDelay(2, () -> {
-                    final ArenaKillCredit.Kill kill = ArenaKillCredit.lastKill(enemy.getUUID());
-                    helper.assertTrue(kill != null && puller.getUUID().equals(kill.killer()), "l'atterrissage n'est pas crédité au tireur");
-                    done(helper, level, puller, enemy);
-                    helper.succeed();
-                });
+                helper.assertTrue(near(enemy.getHealth(), FULL), "l'atterrissage blesse encore : " + enemy.getHealth() + " PV au lieu de " + FULL);
+                done(helper, level, puller, enemy);
+                helper.succeed();
             }, enemy);
         });
     }

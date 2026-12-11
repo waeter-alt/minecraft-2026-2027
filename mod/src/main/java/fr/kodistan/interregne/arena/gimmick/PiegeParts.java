@@ -51,13 +51,6 @@ public final class PiegeParts
         {
             return Config.ARENA_PIEGE_SPRING_CEILING_DAMAGE.get();
         }
-
-        @Override
-        public float landingDamage()
-        {
-            // the shaft over the lab's spring is open to the sky: the landing hurts as the ceiling would (question 8)
-            return Config.ARENA_PIEGE_SPRING_CEILING_DAMAGE.get();
-        }
     };
 
     private PiegeParts()

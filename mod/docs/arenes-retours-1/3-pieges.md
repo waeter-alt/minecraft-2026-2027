@@ -10,12 +10,12 @@ Dans **le Piège seulement** (une fois que son gimmick inscrit ses valeurs, voir
 |---|---|---|---|
 | Fléchettes | 4 par volée | **8 par volée** (3 volées) | `arena.piege.dartDamage` |
 | Gaz | lenteur + nausée | lenteur + nausée + **Poison II** (4 s, renouvelé) + **2 dégâts toutes les 10 ticks** | `arena.piege.gasPoisonLevel`, `arena.piege.gasDamage` |
-| Ressort | projette | projette, puis **10 dégâts** : au choc contre un plafond en montant, sinon à l'atterrissage (fenêtre de 60 ticks), une seule fois, crédités au tireur | `arena.piege.springCeilingDamage` |
+| Ressort | projette | projette, puis **10 dégâts** : au choc contre le plafond en montant, une seule fois, crédités au tireur (l'atterrissage ne blesse plus dans le Piège) | `arena.piege.springCeilingDamage` |
 | Trappe | mortelle | inchangée | — |
 
 Les dégâts du ressort épargnent le camp du tireur (comme les pièges qui blessent) ; la projection, elle, prend toujours tout le monde. L'atterrissage compte aussi dans l'eau. Ce sont nos dégâts, calculés au choc : les dégâts de chute du jeu s'y ajoutent si la chute est haute.
 
-Dans le vrai build, un puits 3×3 s'ouvre au-dessus du ressort : personne ne bute contre un plafond, c'est donc l'atterrissage qui blesse (question 8 de la conception pour Duncan).
+Le puits 3×3 qui s'ouvrait au-dessus du ressort est fermé dans `piege.nbt` (cuivre taillé ciré à y=93, comme son bord ; décision de Duncan du 2026-12-11) : le joueur projeté bute contre le plafond 5 blocs plus haut et prend le choc. Le ressort ne mène donc plus au toit, qui reste accessible par son échelle. `PiegeSpringCeilingTest` (JUnit) vérifie dans le vrai `.nbt` qu'un bloc plein couvre chaque colonne du ressort.
 
 **Les Portes ne changent pas** : elles n'inscrivent aucun réglage, leurs pièges gardent les valeurs de leur type (fléchettes 4, gaz sans poison ni dégâts, ressort sans dégâts). Un `degats` écrit dans le fichier d'arène l'emporte toujours sur le réglage.
 
@@ -37,7 +37,7 @@ Dans le vrai build, un puits 3×3 s'ouvre au-dessus du ressort : personne ne but
 
 ## Tests (`ArenaTrapTests`)
 
-Nouveaux : `piegeDartsHitForEight`, `portesKeepTheirTrapValues` (8 dans le Piège, 4 ailleurs même avec le réglage du Piège inscrit), `piegeGasPoisonsAndHurts`, `theSpringCrushesAgainstTheCeiling` (plafond 3 blocs au-dessus, −10 une fois, kill au tireur), `theSpringHurtsOnLanding` (sans plafond, −10 une fois à l'atterrissage, kill au tireur), `aForcedFireRestartsABusyTrap` (refus sans `force`, plancher rendu puis rouvert avec la plateforme gardée), `anImmunePlayerIsSpared`.
+Nouveaux : `piegeDartsHitForEight`, `portesKeepTheirTrapValues` (8 dans le Piège, 4 ailleurs même avec le réglage du Piège inscrit), `piegeGasPoisonsAndHurts`, `theSpringCrushesAgainstTheCeiling` (plafond 3 blocs au-dessus, −10 une fois, kill au tireur), `theSpringLandingDoesNotHurt` (sans plafond, l'atterrissage ne retire rien), `aForcedFireRestartsABusyTrap` (refus sans `force`, plancher rendu puis rouvert avec la plateforme gardée), `anImmunePlayerIsSpared`.
 
 Le joueur simulé des GameTests ne bouge pas seul : les tests du ressort le déplacent eux-mêmes à chaque tick (vitesse, gravité et frottement du jeu, dégâts de chute du jeu mis à part). Le test d'atterrissage projette à 0,8 au lieu de 1,6 pour rester dans la boîte de l'arène.
 
