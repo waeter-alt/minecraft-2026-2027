@@ -5,4 +5,9 @@ gradlew text eol=lf
 # JSON générés par art/cite-kit/gen_kit.py (écrits en LF) : sans ça, core.autocrlf=true les fait voir « modifiés » par les seules fins de ligne
 mod/src/main/resources/assets/interregne/blockstates/**/*.json text eol=lf
 mod/src/main/resources/assets/interregne/models/**/*.json text eol=lf
-mod/src/main/resources/assets/interregne/lang/*.json text eol=lf
+# lang : gen_kit.py les relit et les réécrit en CRLF (write_lang découpe sur \r\n), donc CRLF dans la copie de travail
+mod/src/main/resources/assets/interregne/lang/*.json text eol=crlf
+mod/src/main/resources/data/interregne/loot_table/**/*.json text eol=lf
+mod/src/main/resources/data/interregne/cite_kit/*.json text eol=lf
+mod/src/main/resources/assets/interregne/textures/**/*.mcmeta text eol=lf
+mod/docs/cite-imperiale-kit.md text eol=lf
