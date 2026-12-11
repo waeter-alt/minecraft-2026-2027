@@ -6,8 +6,11 @@ import fr.kodistan.interregne.network.ArenaFxPayload;
 import fr.kodistan.interregne.network.ArenaGimmickPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.particle.Particle;
+import net.minecraft.client.particle.ParticleEngine;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.resources.ResourceKey;
@@ -18,6 +21,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
+import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -28,12 +32,15 @@ import java.util.List;
  * Heart, a cyan flash for everyone, stronger the closer one is to the pulse.
  * <p>
  * Drawn here, from what the server sends now and then, never particle by particle over the network
- * (mod/docs/arenes-retours-1/7-8-abysses.md): the Maelstrom's funnel (3 arms of bubbles and whirling debris, from under
- * the dome down to the Heart, {@link #FUNNEL_POINTS} a tick) and the currents' tubes (bubbles streaming the way the
- * water runs, {@link #TUBE_POINTS} a tick for all of them, thicker near the player). Both go through
- * {@code addAlwaysVisibleParticle} with the range ignored: a plain particle is dropped past 32 blocks of the camera, and
- * the whirlpool must be seen from the bells. Everything follows the gimmick state and the payloads the server sends,
- * and lapses on its own: nothing to put back when the arena closes.
+ * (mod/docs/arenes-retours-1/7-8-abysses.md): the Maelstrom's funnel ({@link #ARMS} arms of big dust, deep blue and
+ * foam white in turn, from over the dome's water down to the Heart, a column of foam on its axis, debris and bubbles
+ * in the arms) and the currents' tubes (bubbles streaming the way the water runs, {@link #TUBE_POINTS} a tick for all of
+ * them, thicker near the player). The funnel turns the way the server pulls ({@code AbyssesGimmick.pull}: clockwise
+ * seen from above, the angle going down). Its dust is made straight by the particle engine: no range limit (the
+ * whirlpool must be seen from the bells and from over the dome), its own speed, life and size, and an opaque sheet,
+ * which NeoForge draws before the translucent layer, so it shows through the dome's glass and the water. The tubes go
+ * through {@code addAlwaysVisibleParticle} with the range ignored. Everything follows the gimmick state and the payloads
+ * the server sends, and lapses on its own: nothing to put back when the arena closes.
  */
 final class AbyssesFx
 {
@@ -43,12 +50,24 @@ final class AbyssesFx
     /** Share of the fog distance taken away at full depth, right on the Maelstrom's axis. */
     private static final float FOG_CLOSE = 0.55F;
 
-    /** Funnel: arms, points per arm and tick (36 in all), radius at the top and at the bottom, height over the eye. */
-    private static final int ARMS = 3;
-    private static final int FUNNEL_POINTS = 12;
+    /**
+     * Funnel: arms, points per arm and tick (104 in all, about 3 000 alive), radius at the top and at the bottom, height
+     * over the eye; turn of the arms per tick (radians) and twist of an arm from top to bottom.
+     */
+    private static final int ARMS = 4;
+    private static final int FUNNEL_POINTS = 26;
     private static final double FUNNEL_TOP_RADIUS = 40;
     private static final double FUNNEL_BOTTOM_RADIUS = 2;
     private static final double FUNNEL_ABOVE_EYE = 12;
+    private static final double SPIN = 0.12;
+    private static final double TWIST = 5;
+    /** Life of a funnel particle in ticks (short: the arms stay arms and do not blur into a cone), and its size. */
+    private static final int FUNNEL_LIFE = 24;
+    private static final float FUNNEL_SIZE = 2.4F;
+    /** Foam on the axis, from the Heart up to the eye: points per tick. */
+    private static final int AXIS_POINTS = 10;
+    private static final DustParticleOptions DEEP = new DustParticleOptions(new Vector3f(0.04F, 0.2F, 0.52F), DustParticleOptions.MAX_SCALE);
+    private static final DustParticleOptions FOAM = new DustParticleOptions(new Vector3f(0.72F, 0.96F, 1F), DustParticleOptions.MAX_SCALE);
     /** Tubes: bubbles per tick for all of them, half of them within this many blocks of the player along the tube. */
     private static final int TUBE_POINTS = 48;
     private static final double TUBE_NEAR = 12;
@@ -176,17 +195,19 @@ final class AbyssesFx
     }
 
     /**
-     * One tick of the funnel: {@link #ARMS} arms turning round the axis, each a line of {@link #FUNNEL_POINTS} points from
-     * {@link #FUNNEL_ABOVE_EYE} blocks over the eye (wide) down to the Heart (narrow); every fourth point is a piece of
-     * debris (prismarine, kelp, sand), the rest bubbles, all thrown round and in.
+     * One tick of the funnel: {@link #ARMS} arms turning round the axis the way the server pulls, each a sheet of
+     * {@link #FUNNEL_POINTS} points from {@link #FUNNEL_ABOVE_EYE} blocks over the eye (wide) down to the Heart (narrow),
+     * deep blue and foam white arm by arm so that the turn reads; every fifth point a bubble, every seventh a piece of
+     * debris (prismarine, kelp, sand), all thrown round and in; and foam rising on the axis.
      */
     private static void funnel(final ClientLevel level)
     {
+        final ParticleEngine engine = Minecraft.getInstance().particleEngine;
         final RandomSource random = level.random;
         final double top = eye.y + FUNNEL_ABOVE_EYE;
         final double bottom = funnelHeart.y + 1;
         final double topRadius = Math.min(FUNNEL_TOP_RADIUS, Math.max(8, eyeRadius * 0.8));
-        final double turn = level.getGameTime() * 0.12;
+        final double turn = level.getGameTime() * SPIN;
         for (int arm = 0; arm < ARMS; arm++)
         {
             for (int k = 0; k < FUNNEL_POINTS; k++)
@@ -194,18 +215,43 @@ final class AbyssesFx
                 // Spread along the arm at random, so that the arms read as sheets and not as dotted lines
                 final double t = (k + random.nextDouble()) / FUNNEL_POINTS;
                 final double r = FUNNEL_BOTTOM_RADIUS + (topRadius - FUNNEL_BOTTOM_RADIUS) * (1 - t) * (1 - t);
-                final double angle = turn + arm * (Math.PI * 2 / ARMS) + t * 5;
-                final double x = eye.x + Math.cos(angle) * r;
-                final double z = eye.z + Math.sin(angle) * r;
-                final double y = Mth.lerp(t, top, bottom);
-                // Round (counter-clockwise like the server's pull) and a little in
-                final double vx = -Math.sin(angle) * 0.6 - Math.cos(angle) * 0.15;
-                final double vz = Math.cos(angle) * 0.6 - Math.sin(angle) * 0.15;
-                final ParticleOptions what = k % 4 == 3 ? DEBRIS[(arm + k) % DEBRIS.length] : ParticleTypes.BUBBLE;
-                // The bubble scales its start speed by 0.2: thrown five times faster to move as much as the debris
-                final double s = what == ParticleTypes.BUBBLE ? 5 : 1;
-                level.addAlwaysVisibleParticle(what, true, x, y, z, vx * s, -0.05 * s, vz * s);
+                // The server pulls along (-inwards.z, inwards.x): the angle goes down, so do the arms and their twist
+                final double angle = arm * (Math.PI * 2 / ARMS) - turn - t * TWIST + (random.nextDouble() - 0.5) * 0.12;
+                final double cos = Math.cos(angle);
+                final double sin = Math.sin(angle);
+                final double x = eye.x + cos * r;
+                final double z = eye.z + sin * r;
+                final double y = Mth.lerp(t, top, bottom) + (random.nextDouble() * 2 - 1) * 1.2;
+                // Round (half the arms' own speed, no more than 1.2 blocks a tick) and a little in, a little down
+                final double round = Math.min(1.2, SPIN * r * 0.5);
+                final double vx = sin * round - cos * 0.12;
+                final double vz = -cos * round - sin * 0.12;
+                final ParticleOptions what = k % 7 == 6 ? DEBRIS[(arm + k) % DEBRIS.length]
+                  : k % 5 == 4 ? ParticleTypes.BUBBLE : arm % 2 == 0 ? DEEP : FOAM;
+                spawn(engine, what, x, y, z, vx, -0.04, vz, FUNNEL_LIFE + random.nextInt(10), what instanceof DustParticleOptions ? FUNNEL_SIZE : 2F);
             }
+        }
+        for (int k = 0; k < AXIS_POINTS; k++)
+        {
+            final double t = random.nextDouble();
+            final double angle = random.nextDouble() * Math.PI * 2;
+            final double r = 1 + random.nextDouble() * 2;
+            spawn(engine, FOAM, eye.x + Math.cos(angle) * r, Mth.lerp(t, bottom, top), eye.z + Math.sin(angle) * r,
+              Math.sin(angle) * 0.3, 0.15, -Math.cos(angle) * 0.3, FUNNEL_LIFE, FUNNEL_SIZE);
+        }
+    }
+
+    /** A particle made straight by the engine (no range limit), with its speed, life and size imposed. */
+    private static void spawn(final ParticleEngine engine, final ParticleOptions what, final double x, final double y, final double z,
+      final double vx, final double vy, final double vz, final int life, final float size)
+    {
+        final Particle particle = engine.createParticle(what, x, y, z, vx, vy, vz);
+        if (particle != null)
+        {
+            // The particle's constructor scrambles the speed it is given: put it back
+            particle.setParticleSpeed(vx, vy, vz);
+            particle.setLifetime(life);
+            particle.scale(size);
         }
     }
 

@@ -663,10 +663,11 @@ def poses(zones, places):
     lignes.append(f"abysses-courant-anneau-est {c['de'][0] + 1.5} {c['de'][1] + 0.6} {c['de'][2] + 0.5} -90 0")
     c = COURANTS[1]
     lignes.append(f"abysses-courant-anneau-nord {c['de'][0] + 0.5} {c['de'][1] + 0.6} {c['de'][2] - 0.5} 180 0")
-    lignes += ["# Maelstrom tenu actif (10 min), pulsation du Coeur et courants relances toutes les 2 s, Coeur apparu. Sans rejoindre",
-               "# l'arene : le Maelstrom aspirerait le spectateur pendant la pose (l'evenement force reste actif, son effet est envoye a",
-               "# toute la dimension)",
-               "#! passe|maelstrom|maelstrom-|non|vortexDuration=600|arene dev evenement maelstrom actif;arene dev objectif coeur|"
+    lignes += ["# Maelstrom tenu actif (10 min), pulsation du Coeur et courants relances toutes les 2 s, Coeur apparu. En rejoignant",
+               "# l'arene : bandeau MAELSTROM, jauge d'Influence et secousse ne sont rendus qu'aux joueurs en partie. Aspiration a 0",
+               "# le temps de la passe (vortexPull=0) : le Maelstrom tient le spectateur immobile au lieu de l'emporter pendant la pose ;",
+               "# entonnoir, secousse et HUD ne dependent pas de cette force. Aucune pose n'est dans un courant.",
+               "#! passe|maelstrom|maelstrom-|oui|vortexDuration=600,vortexPull=0|arene dev evenement maelstrom actif;arene dev objectif coeur|"
                "arene dev gimmick pulsation;arene dev gimmick courants|40",
                "maelstrom-ensemble 0.5 140 -70 0 35 6000",
                "maelstrom-vortex 22.5 102 -22.5 45 20.7",
