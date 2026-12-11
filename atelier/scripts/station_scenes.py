@@ -30,7 +30,7 @@ def _scenes():
         # (volant rouge), jusqu'a la porte du Vestiaire et ses trois voyants eteints : trois volants, une porte
         "depart": (MILIEU_VOYANTS, (156.5, 95.5, 186.5), hall, 70, [(8, lev[3]), (30, lev[2]), (60, lev[1]), (95, VOYANTS[0]), (95, VOYANTS[1]), (95, VOYANTS[2])]),
         # tout le Vestiaire ouvert : du couloir, jusqu'au casier orange de la cape
-        "cape": ((cx + 0.5, cy + 0.5, cz + 0.5), (62.5, SOL + 3.5, 184.5), (40, SOL + 1, 185), 70, [(70, (cx + 0.5, cy + 1.0, cz + 0.5))]),
+        "cape": ((cx + 0.5, cy + 0.5, cz + 0.5), (62.5, SOL + 3.5, 184.5), (40, SOL + 1, 185), 160, [(t, (cx + 0.5, cy + 1.0, cz + 0.5)) for t in (70, 85, 100)]),      # tout le Hall la voit : on vient de tourner le 3e volant, loin
         # la cape prise : le levier qui vient d'apparaitre au mur du Vestiaire
         "levier_sas": ((lx + 0.5, ly + 0.5, lz + 0.5), (38.5, SOL + 3.5, 189.5), (40, SOL + 1, 185), 40, [(60, (lx + 0.5, ly + 0.5, lz + 0.5))]),
     }

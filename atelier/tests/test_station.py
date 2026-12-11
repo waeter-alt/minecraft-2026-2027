@@ -1056,3 +1056,15 @@ class TestRetouchesRefusees(unittest.TestCase):
         for p in self.MUR + [(164, 86, 200)]:
             self.assertIn(p, refusees)
         self.assertIn("refusees", capture.main.__code__.co_names + capture.main.__code__.co_varnames)
+
+
+class TestSceneDuCasier(unittest.TestCase):
+    """Luca (11/12) : « rien n'indique que la cape se trouve dans un casier ». La scene du casier part quand la porte du Vestiaire s'ouvre,
+    juste apres le 3e volant : celui qui l'a tourne est dans le Hall, il doit la voir ou qu'il soit."""
+
+    def test_tout_le_hall_voit_la_scene_du_casier(self):
+        import station_scenes as ss
+        _, _, centre, rayon, _ = ss.SCENES["cape"]
+        x0, x1, z0, z1 = a1.HALL
+        for p in list(a1.LEVIERS.values()) + [(x, a1.SOL + 1, z) for x in (x0, x1) for z in (z0, z1)]:
+            self.assertLessEqual(math.dist(centre, p), rayon - 3, p)
