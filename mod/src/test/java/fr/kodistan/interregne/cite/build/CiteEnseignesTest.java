@@ -36,7 +36,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *   emblem's plane, belongs to the sign. An emblem may hang in front of a sign cell: depth is not part of that rule.</li>
  * </ul>
  * Only the cells {@link Geant#volume} gives count (the hollows under a signboard are free). A sign that no job has placed yet
- * is reported as skipped, not failed, since the building tasks land after the data; {@code -Dinterregne.enseignes.strict=true}
+ * is reported as skipped, not failed, since the building tasks land after the data; {@code ./gradlew test -Dinterregne.enseignes.strict=true} (build.gradle forwards it to the test JVM)
  * turns that into a failure, and the integration pass sets it.
  */
 class CiteEnseignesTest

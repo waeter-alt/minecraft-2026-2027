@@ -260,6 +260,9 @@ test {
     // The city tests keep the whole generated city in memory (CiteScene) next to the other suites: the default 512 MB heap
     // ran out halfway through and killed the test executor (B2b integration, 2026-12-09)
     maxHeapSize = "4g"
+    // The test JVM is a separate worker: a -D given to gradlew never reaches it, so the strict mode of CiteEnseignesTest
+    // (a sign never placed fails instead of being skipped) is forwarded here, off unless the integration pass asks for it
+    systemProperty "interregne.enseignes.strict", System.getProperty("interregne.enseignes.strict", "false")
     testLogging {
         events "failed"
         exceptionFormat "short"
