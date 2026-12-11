@@ -1090,6 +1090,25 @@ class TestAnguillesHorsDesLits(unittest.TestCase):
         self.assertEqual(sum(1 for l in lignes("station_a3_sortir_lits") if "tag=station_m_a3" in l and " run tp @s " in l), 3)
 
 
+class TestVaguesPosteToutLeSol(unittest.TestCase):
+    """Luca, 11/12 : aller devant la porte du Poste pendant les vagues comptait comme une sortie, tout mourait et le levier se relevait."""
+
+    def test_chaque_case_du_poste_compte_comme_dedans(self):
+        blocs = s2.tout()
+        libre = lambda p: blocs.get(p) is None or blocs[p][0] in ("minecraft:air", "minecraft:water")
+        gx = sl.GRILLE_POSTE[0]
+        a_voir, vus = [(147, 85, 50)], set()
+        while a_voir:
+            x, y, z = a_voir.pop()
+            if (x, y, z) in vus or x >= gx or not (libre((x, y, z)) and libre((x, y + 1, z))) or libre((x, y - 1, z)):
+                continue
+            vus.add((x, y, z))
+            a_voir += [(x + 1, y, z), (x - 1, y, z), (x, y, z + 1), (x, y, z - 1)]
+        self.assertGreater(len(vus), 100)
+        for (x, y, z) in vus:
+            self.assertTrue(any(x0 <= x <= x1 and y0 <= y <= y1 and z0 <= z <= z1 for (x0, x1, y0, y1, z0, z1) in sl.ARENE_POSTE), (x, y, z))
+
+
 class TestMonstresPlusDurs(unittest.TestCase):
     """Luca (11/12) : « c'est trop facile, on peut juste les ignorer ». Les sorties des salles restent fermees tant que leurs monstres vivent,
     une deuxieme vague, des groupes la ou il n'y en avait pas, des noyes plus rapides et plus forts."""

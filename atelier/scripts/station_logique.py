@@ -45,7 +45,7 @@ FORT = (',active_effects:[{id:"minecraft:speed",amplifier:1,duration:-1,show_par
         '{id:"minecraft:strength",amplifier:0,duration:-1,show_particles:0b}]')
 # Les vagues du Poste (Luca, 11/12, « comme dans Call of Duty ») : le Poste en haut de la Cheminee (plateforme + couloir vers sa porte),
 # la grille qui ferme les fosses derriere le joueur, et les points d'apparition (sur le sol, loin du levier).
-ARENE_POSTE = ((145, 150, 85, 88, 36, 56), (146, 148, 85, 88, 57, 66))
+ARENE_POSTE = ((145, 150, 85, 90, 36, 56), (146, 148, 85, 90, 57, 66), (144, 145, 85, 90, 64, 66))   # la niche devant la porte en est (Luca, 11/12)
 GRILLE_POSTE = (151, 85, 36, 151, 92, 56)
 POINTS_VAGUE = ((145, 85, 37), (150, 85, 38), (145, 85, 55), (150, 85, 54), (147, 85, 60), (147, 85, 65))
 TYPES_VAGUE = ("minecraft:drowned", "donjon:baigneur_noye", "donjon:crabe_rouille")
