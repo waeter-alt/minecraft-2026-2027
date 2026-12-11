@@ -32,7 +32,7 @@ import java.util.List;
  * Heart, a cyan flash for everyone, stronger the closer one is to the pulse.
  * <p>
  * Drawn here, from what the server sends now and then, never particle by particle over the network
- * (mod/docs/arenes-retours-1/7-8-abysses.md): the Maelstrom's funnel ({@link #ARMS} arms of big dust, deep blue and
+ * (mod/docs/arenes-retours-1/7-8-abysses.md): the Maelstrom's funnel ({@link #ARMS} arms of big dust, cyan and
  * foam white in turn, from over the dome's water down to the Heart, a column of foam on its axis, debris and bubbles
  * in the arms) and the currents' tubes (bubbles streaming the way the water runs, {@link #TUBE_POINTS} a tick for all of
  * them, thicker near the player). The funnel turns the way the server pulls ({@code AbyssesGimmick.pull}: clockwise
@@ -61,12 +61,19 @@ final class AbyssesFx
     private static final double FUNNEL_ABOVE_EYE = 12;
     private static final double SPIN = 0.12;
     private static final double TWIST = 5;
-    /** Life of a funnel particle in ticks (short: the arms stay arms and do not blur into a cone), and its size. */
+    /**
+     * Life of a funnel particle in ticks (short: the arms stay arms and do not blur into a cone); its size grows with the
+     * camera's distance, one more per {@link #SIZE_PER_BLOCKS} blocks between the two bounds: small up close (a cloud,
+     * not a wall of squares), still a few pixels wide from over the dome.
+     */
     private static final int FUNNEL_LIFE = 24;
-    private static final float FUNNEL_SIZE = 2.4F;
+    private static final double SIZE_PER_BLOCKS = 18;
+    private static final float SIZE_MIN = 0.7F;
+    private static final float SIZE_MAX = 3.5F;
     /** Foam on the axis, from the Heart up to the eye: points per tick. */
     private static final int AXIS_POINTS = 10;
-    private static final DustParticleOptions DEEP = new DustParticleOptions(new Vector3f(0.04F, 0.2F, 0.52F), DustParticleOptions.MAX_SCALE);
+    /** Bright under water and through the dome's glass: a deep navy read as black squares in the first capture. */
+    private static final DustParticleOptions CYAN = new DustParticleOptions(new Vector3f(0.22F, 0.68F, 1F), DustParticleOptions.MAX_SCALE);
     private static final DustParticleOptions FOAM = new DustParticleOptions(new Vector3f(0.72F, 0.96F, 1F), DustParticleOptions.MAX_SCALE);
     /** Tubes: bubbles per tick for all of them, half of them within this many blocks of the player along the tube. */
     private static final int TUBE_POINTS = 48;
@@ -197,7 +204,7 @@ final class AbyssesFx
     /**
      * One tick of the funnel: {@link #ARMS} arms turning round the axis the way the server pulls, each a sheet of
      * {@link #FUNNEL_POINTS} points from {@link #FUNNEL_ABOVE_EYE} blocks over the eye (wide) down to the Heart (narrow),
-     * deep blue and foam white arm by arm so that the turn reads; every fifth point a bubble, every seventh a piece of
+     * cyan and foam white arm by arm so that the turn reads; every fifth point a bubble, every seventh a piece of
      * debris (prismarine, kelp, sand), all thrown round and in; and foam rising on the axis.
      */
     private static void funnel(final ClientLevel level)
@@ -227,8 +234,8 @@ final class AbyssesFx
                 final double vx = sin * round - cos * 0.12;
                 final double vz = -cos * round - sin * 0.12;
                 final ParticleOptions what = k % 7 == 6 ? DEBRIS[(arm + k) % DEBRIS.length]
-                  : k % 5 == 4 ? ParticleTypes.BUBBLE : arm % 2 == 0 ? DEEP : FOAM;
-                spawn(engine, what, x, y, z, vx, -0.04, vz, FUNNEL_LIFE + random.nextInt(10), what instanceof DustParticleOptions ? FUNNEL_SIZE : 2F);
+                  : k % 5 == 4 ? ParticleTypes.BUBBLE : arm % 2 == 0 ? CYAN : FOAM;
+                spawn(engine, what, x, y, z, vx, -0.04, vz, FUNNEL_LIFE + random.nextInt(10), what instanceof DustParticleOptions ? 1F : 0.6F);
             }
         }
         for (int k = 0; k < AXIS_POINTS; k++)
@@ -237,11 +244,14 @@ final class AbyssesFx
             final double angle = random.nextDouble() * Math.PI * 2;
             final double r = 1 + random.nextDouble() * 2;
             spawn(engine, FOAM, eye.x + Math.cos(angle) * r, Mth.lerp(t, bottom, top), eye.z + Math.sin(angle) * r,
-              Math.sin(angle) * 0.3, 0.15, -Math.cos(angle) * 0.3, FUNNEL_LIFE, FUNNEL_SIZE);
+              Math.sin(angle) * 0.3, 0.15, -Math.cos(angle) * 0.3, FUNNEL_LIFE, 1F);
         }
     }
 
-    /** A particle made straight by the engine (no range limit), with its speed, life and size imposed. */
+    /**
+     * A particle made straight by the engine (no range limit), with its speed and life imposed, and its size: {@code size}
+     * times the camera's distance factor.
+     */
     private static void spawn(final ParticleEngine engine, final ParticleOptions what, final double x, final double y, final double z,
       final double vx, final double vy, final double vz, final int life, final float size)
     {
@@ -251,7 +261,9 @@ final class AbyssesFx
             // The particle's constructor scrambles the speed it is given: put it back
             particle.setParticleSpeed(vx, vy, vz);
             particle.setLifetime(life);
-            particle.scale(size);
+            final Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+            final double distance = Math.sqrt(camera.distanceToSqr(x, y, z));
+            particle.scale(size * Mth.clamp((float) (distance / SIZE_PER_BLOCKS), SIZE_MIN, SIZE_MAX));
         }
     }
 

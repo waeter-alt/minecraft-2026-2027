@@ -79,6 +79,20 @@ run() {
     { echo "$rep" | tr ';' '\n' | sed '/^\s*$/d'; echo "schedule function oneshotcaptures:boucle ${periode:-40}t"; } \
       > "$DP/data/oneshotcaptures/function/boucle.mcfunction"
   fi
+  # Un joueur sauve mort (passe precedente, autre outil) rouvre la save sur l'ecran de mort : aucune pose, aucune entree
+  # en partie (2026-12-11). Sante remise a 20 dans level.dat et playerdata avant le lancement.
+  python - "run/client/saves/Arene Hub" <<'PY'
+import glob, gzip, struct, sys
+cle = b'\x05\x00\x06Health'
+for f in [sys.argv[1] + "/level.dat"] + glob.glob(sys.argv[1] + "/playerdata/*.dat"):
+    d = gzip.open(f).read()
+    i = d.find(cle)
+    if i >= 0 and struct.unpack('>f', d[i + len(cle):i + len(cle) + 4])[0] <= 0:
+        d = d[:i + len(cle)] + struct.pack('>f', 20.0) + d[i + len(cle) + 4:]
+        with gzip.open(f, 'wb') as out:
+            out.write(d)
+        print("  joueur ranime :", f)
+PY
   rm -rf "$RS/out" "$RS/done.txt"
   # trois poses d'attente a la place de la premiere : la fonction differee tourne pendant ce temps
   { local first; first=$(head -1 "$poses")
