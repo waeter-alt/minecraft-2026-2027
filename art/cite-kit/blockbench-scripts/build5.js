@@ -43,7 +43,7 @@ function peintureCible(anneaux, bord, seed){
   };
 }
 
-// --- cibles du mini-jeu : centre du disque à 1,25 bloc du sol (ArcheryRange.CENTRE_HEIGHT), rayon de la table de la conception ----
+// --- cibles du mini-jeu (texture de 16 px, comme tout bloc du kit : KitResourcesTest) : centre du disque à 1,25 bloc du sol (ArcheryRange.CENTRE_HEIGHT), rayon de la table de la conception ----
 var CIBLES = {
   rouge: {R: 9.6, n: 8, c: '#c8302c', b: '#f2ead6', nom: 'mat_cible_rouge'},
   bleue: {R: 8, n: 7, c: '#2c58b8', b: '#f2ead6', nom: 'mat_cible_bleue'},
@@ -53,7 +53,7 @@ R5.cible = function(key){
   var q = CIBLES[key], id = 'cible_tir_' + key;
   KB.fresh(id);
   var C = H(q.c), B = H(q.b);
-  var tex = KB.addTex(q.nom, peintureCible([[0.2, key === 'or' ? H('#fff0a0') : C], [0.4, B], [0.6, C], [0.78, B], [0.92, C], [1.0, H('#3a2414')]], H('#4a2e1c'), key.length), 32, 32);
+  var tex = KB.addTex(q.nom, peintureCible([[0.2, key === 'or' ? H('#fff0a0') : C], [0.4, B], [0.6, C], [0.78, B], [0.92, C], [1.0, H('#3a2414')]], H('#4a2e1c'), key.length), 16, 16);
   tex.particle = true;
   var bois = KB.useTex('mat_bois_sombre'), fer = KB.useTex('mat_fer'), cy = 20;
   disque('disque', 8, cy, q.R, 6, 7.6, tex, q.n, bois);
