@@ -233,6 +233,30 @@ public final class ShopTests
         helper.succeed();
     }
 
+    /**
+     * Two buy-back lines for the same wheat (16 for 4, 8 for 3): the stack goes to the line paying most per unit only, so the
+     * total shown before selling is the total paid, and not the stack counted once per line.
+     */
+    @GameTest(template = "empty")
+    public static void toutVendreDeuxLignesMemeTotal(final GameTestHelper helper)
+    {
+        final String id = "essai_" + UUID.randomUUID().toString().substring(0, 8);
+        final ShopCatalog catalog = new ShopCatalog(id, "Essai", List.of(new ShopCatalog.Offer(0, new ItemStack(Items.LANTERN), LANTERN_PRICE, -1, 0)),
+          List.of(new ShopCatalog.Offer(0, new ItemStack(Items.WHEAT, 16), 4, -1, 0), new ShopCatalog.Offer(1, new ItemStack(Items.WHEAT, 8), 3, -1, 0)));
+        ShopCatalogs.put(catalog);
+        final ShopkeeperEntity vendor = vendor(helper, VENDOR);
+        vendor.setVendor(id);
+        final ServerPlayer player = customer(helper, 0);
+        player.getInventory().add(new ItemStack(Items.WHEAT, 44));
+        final long shown = ShopService.sellAllTotal(player, catalog);
+        // 44 wheat at the better line (3 for 8): 5 lots, 4 wheat left; counted on both lines it would show 2 × 4 + 5 × 3 = 23
+        expect(helper, 15, shown, "« Tout vendre » total shown");
+        act(player, vendor, ShopActionPayload.SELL_ALL, 0);
+        expect(helper, shown, Wallet.value(purse(player)), "purse after « Tout vendre », against the total shown");
+        expect(helper, 4, count(player, Items.WHEAT), "wheat left after selling every whole lot at the better line");
+        helper.succeed();
+    }
+
     @GameTest(template = "empty")
     public static void buyBackCostsWhatWasReceived(final GameTestHelper helper)
     {

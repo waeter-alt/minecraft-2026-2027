@@ -4,6 +4,7 @@ import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.cite.shop.ShopActionPayload;
 import fr.kodistan.interregne.cite.shop.ShopCatalog;
 import fr.kodistan.interregne.cite.shop.ShopCatalogs;
+import fr.kodistan.interregne.cite.shop.ShopService;
 import fr.kodistan.interregne.cite.shop.ShopStatePayload;
 import fr.kodistan.interregne.client.dev.DevOverrides;
 import fr.kodistan.interregne.client.ui.CatalogEntry;
@@ -135,10 +136,12 @@ public final class ShopScreen extends CatalogScreen
             return state.sellAllTotal();
         }
         // UiShot: no server, the total is worked out here as the server would
+        final long[] prices = buyback.stream().mapToLong(CatalogEntry::price).toArray();
+        final int[] lots = ShopService.sellAllLots(buyback.stream().map(CatalogEntry::stack).toList(), prices, this::held);
         long total = 0;
-        for (final CatalogEntry line : buyback)
+        for (int i = 0; i < lots.length; i++)
         {
-            total += line.price() * (held(line.stack()) / Math.max(1, line.stack().getCount()));
+            total += prices[i] * lots[i];
         }
         return total;
     }

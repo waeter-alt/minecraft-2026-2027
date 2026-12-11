@@ -13,6 +13,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.ToIntFunction;
 
 /**
  * The server side of a vendor's shop: what the window shows, buying or selling a line some lots at a time, selling
@@ -82,8 +83,8 @@ public final class ShopService
             for (final ShopCatalog.Offer offer : catalog.buyback())
             {
                 buyback.add(new ShopStatePayload.Row(offer.index(), offer.item(), offer.price(), -1, offer.category(), false, "", 0, 64));
-                sellAll += offer.price() * (have(player, offer.item()) / offer.item().getCount());
             }
+            sellAll = sellAllTotal(player, catalog);
         }
         final String shown = notice != null ? notice : catalog == null ? "Ce marchand n'a encore rien à vendre." : "";
         PacketDistributor.sendToPlayer(player, new ShopStatePayload(vendor.getId(), name, offers, buyback, shown, ok && catalog != null, vendor.vendor(),
@@ -224,13 +225,15 @@ public final class ShopService
         {
             return new Result("Ce marchand ne rachète rien.", false);
         }
+        final List<ShopCatalog.Offer> lines = catalog.buyback();
+        final int[] lots = sellAllLots(lines.stream().map(ShopCatalog.Offer::item).toList(), lines.stream().mapToLong(ShopCatalog.Offer::price).toArray(),
+          item -> have(player, item));
         long total = 0;
-        for (final ShopCatalog.Offer line : catalog.buyback())
+        for (int i = 0; i < lines.size(); i++)
         {
-            final int lots = have(player, line.item()) / line.item().getCount();
-            if (lots > 0)
+            if (lots[i] > 0)
             {
-                total += sellUnits(player, vendor, line, lots * line.item().getCount(), lots);
+                total += sellUnits(player, vendor, lines.get(i), lots[i] * lines.get(i).item().getCount(), lots[i]);
             }
         }
         if (total == 0)
@@ -238,6 +241,48 @@ public final class ShopService
             return new Result("Vous n'avez rien que ce marchand rachète.", false);
         }
         return new Result("Tout vendu : +" + Wallet.format(total) + " Couronnes.", true);
+    }
+
+    /** What « Tout vendre » would pay this player now, exactly what {@link #sellAll} pays. */
+    public static long sellAllTotal(final ServerPlayer player, final ShopCatalog catalog)
+    {
+        final List<ShopCatalog.Offer> lines = catalog.buyback();
+        final long[] prices = lines.stream().mapToLong(ShopCatalog.Offer::price).toArray();
+        final int[] lots = sellAllLots(lines.stream().map(ShopCatalog.Offer::item).toList(), prices, item -> have(player, item));
+        long total = 0;
+        for (int i = 0; i < lots.length; i++)
+        {
+            total += prices[i] * lots[i];
+        }
+        return total;
+    }
+
+    /**
+     * Lots « Tout vendre » sells on each buy-back line ({@code items} and {@code prices} in catalogue order). When two lines
+     * buy the same item, its stack goes to the line paying most per unit (the first on a tie) and the other lines get none:
+     * otherwise the stack would be counted once per line in the total while only selling once.
+     */
+    public static int[] sellAllLots(final List<ItemStack> items, final long[] prices, final ToIntFunction<ItemStack> have)
+    {
+        final int[] lots = new int[items.size()];
+        for (int i = 0; i < items.size(); i++)
+        {
+            final ItemStack item = items.get(i);
+            boolean best = true;
+            for (int j = 0; j < items.size() && best; j++)
+            {
+                final ItemStack other = items.get(j);
+                if (j != i && ItemStack.isSameItemSameComponents(other, item))
+                {
+                    // price per unit compared without division: prices[j] / other.count against prices[i] / item.count
+                    final long theirs = prices[j] * item.getCount();
+                    final long mine = prices[i] * other.getCount();
+                    best = !(theirs > mine || theirs == mine && j < i);
+                }
+            }
+            lots[i] = best ? have.applyAsInt(item) / Math.max(1, item.getCount()) : 0;
+        }
+        return lots;
     }
 
     /**
