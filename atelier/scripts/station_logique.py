@@ -533,7 +533,7 @@ def fonctions(infos, infos1, blocs, txt):
     for v, fn in VERROUS.items():
         salles = [s_ for s_, vv in VERROU_DE.items() if vv == v]
         f[fn] = "\n".join([
-            f"# [claude-build] Verrou : tant que les monstres de {', '.join(salles)} vivent rien ne s'ouvre ; ils s'illuminent.",
+            f"# [claude-build] Verrou : tant que les monstres de {', '.join(salles)} vivent, rien ne s'ouvre ; ils s'illuminent.",
             f"execute if entity @e[tag=station_v_{v}] run return run function atelier:{fn}_attend",
             f"scoreboard players set #att_{v} station 0"]) + "\n" + f[fn]
         f[f"{fn}_attend"] = "\n".join([
