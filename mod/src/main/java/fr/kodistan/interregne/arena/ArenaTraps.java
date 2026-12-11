@@ -41,6 +41,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 /**
  * Traps fired from a console (mod/docs/arenes-gameplay.md, 4.4 and 5, item 8). A trap is declared in the arena's file,
@@ -56,6 +58,11 @@ import java.util.concurrent.ConcurrentHashMap;
  * 10 s rule, and a kill by a trap shows as {@code TRAP_KILL} in the feed. The traps that hurt (hammers, darts, gas)
  * spare the puller and their allies; the ones that move the ground (trapdoor, spring) take everyone, puller and allies
  * included, and credit nothing on an ally.
+ * <p>
+ * Per arena (retours 1, mod/docs/arenes-retours-1/3-pieges.md): its gimmick may register a {@link Tuning} (darts, gas,
+ * spring's crash and landing) and a {@link HammerHandler} (real presses instead of the abstract hammers); without them a
+ * trap keeps its type's values. {@link FireOptions} let the Noyau's Surcharge spare a side, keep a platform in the
+ * trapdoor and restart a trap already running; {@link #grantTrapImmunity} shelters a player from every trap.
  */
 public final class ArenaTraps
 {
@@ -117,11 +124,19 @@ public final class ArenaTraps
     /**
      * One trap of an arena's file.
      *
-     * @param floor the blocks a trapdoor takes away (default: the bottom layer of the volume), null for the other types
+     * @param floor     the blocks a trapdoor takes away (default: the bottom layer of the volume), null for the other types
+     * @param damageSet the file writes its {@code degats}: they win over the arena's {@link Tuning}
      */
     public record Trap(String id, Type type, List<BlockPos> consoles, BoundingBox volume, @Nullable BoundingBox floor, int effectTicks,
-      float damage, double force)
+      float damage, double force, boolean damageSet)
     {
+        /** A copy made by code: its damage counts as written when it differs from the type's. */
+        public Trap(final String id, final Type type, final List<BlockPos> consoles, final BoundingBox volume, @Nullable final BoundingBox floor,
+          final int effectTicks, final float damage, final double force)
+        {
+            this(id, type, consoles, volume, floor, effectTicks, damage, force, damage != type.damage);
+        }
+
         public AABB aabb()
         {
             return AABB.of(volume);
@@ -147,6 +162,76 @@ public final class ArenaTraps
         NOT_PLAYING
     }
 
+    /**
+     * The values of an arena's traps, registered by its gimmick ({@link #setTuning}). Without one, a trap keeps its type's
+     * values: Les Portes never change. The file's {@code degats}, when written, win over both.
+     */
+    public interface Tuning
+    {
+        Tuning DEFAULT = new Tuning()
+        {
+        };
+
+        /** The damage of a hurting trap of this type (hammer blow, dart volley). */
+        default float damage(final Type type, final float fallback)
+        {
+            return fallback;
+        }
+
+        /** What the gas deals every 10 ticks, on top of Slowness and Nausea; 0 for none. */
+        default float gasDamage()
+        {
+            return 0;
+        }
+
+        /** The Poison the gas gives (0 = Poison I), renewed every 10 ticks; below 0 for none. */
+        default int gasPoison()
+        {
+            return -1;
+        }
+
+        /** What a spring's throw deals when the head hits a ceiling on the way up; 0 for none. */
+        default float ceilingDamage()
+        {
+            return 0;
+        }
+
+        /** What a spring's throw deals when it lands within {@link ArenaTraps#LANDING_WINDOW} ticks (no ceiling met); 0 for none. */
+        default float landingDamage()
+        {
+            return 0;
+        }
+    }
+
+    /** What strikes when a console fires a hammers trap of an arena that registered one ({@link #setHammerHandler}). */
+    @FunctionalInterface
+    public interface HammerHandler
+    {
+        /**
+         * The signal is over: the hammers strike now. Credit and the spared side are the handler's to respect
+         * ({@link #trapImmune}, {@link FireOptions#spared()}).
+         */
+        void slam(ServerLevel level, ArenaDefinition arena, Trap trap, @Nullable ServerPlayer puller, FireOptions options);
+    }
+
+    /**
+     * How a trap is fired beyond the usual pull.
+     *
+     * @param spared    players the trap never touches (no harm, no throw; a trapdoor gives them to {@code rescue})
+     * @param keepFloor the trapdoor's blocks that stay in place (a platform), null for none
+     * @param rescue    what happens to a spared or immune player who falls through the open trapdoor anyway, null for nothing
+     * @param force     a run of this trap in progress is stopped (floor put back) and the trap fired at once, recharge or not
+     */
+    public record FireOptions(Set<UUID> spared, @Nullable Predicate<BlockPos> keepFloor, @Nullable Consumer<ServerPlayer> rescue, boolean force)
+    {
+        public static final FireOptions NONE = new FireOptions(Set.of(), null, null, false);
+
+        public FireOptions
+        {
+            spared = Set.copyOf(spared);
+        }
+    }
+
     private enum Phase
     {
         SIGNAL,
@@ -163,6 +248,8 @@ public final class ArenaTraps
         @Nullable
         final Integer pullerColony;
         final int signalTicks;
+        final Tuning tuning;
+        final FireOptions options;
         Phase phase = Phase.SIGNAL;
         int start;
         /** The trapdoor's blocks taken away, to put back. */
@@ -170,7 +257,8 @@ public final class ArenaTraps
         /** Who a hammer already struck this time. */
         final Set<UUID> struck = new HashSet<>();
 
-        Running(final String arena, final Trap trap, @Nullable final ServerPlayer puller, final int signalTicks, final int now)
+        Running(final String arena, final Trap trap, @Nullable final ServerPlayer puller, final int signalTicks, final int now, final Tuning tuning,
+          final FireOptions options)
         {
             this.arena = arena;
             this.trap = trap;
@@ -178,6 +266,32 @@ public final class ArenaTraps
             this.pullerColony = puller == null ? null : ArenaCamps.colonyOf(puller);
             this.signalTicks = signalTicks;
             this.start = now;
+            this.tuning = tuning;
+            this.options = options;
+        }
+    }
+
+    /** A player thrown by a spring whose crash or landing hurts (a {@link Tuning} with ceiling or landing damage). */
+    private static final class Launch
+    {
+        final String arena;
+        @Nullable
+        final UUID puller;
+        final float ceiling;
+        final float landing;
+        final int start;
+        double lastY;
+        double lastDy;
+        boolean airborne;
+
+        Launch(final String arena, @Nullable final UUID puller, final float ceiling, final float landing, final int start, final double y)
+        {
+            this.arena = arena;
+            this.puller = puller;
+            this.ceiling = ceiling;
+            this.landing = landing;
+            this.start = start;
+            this.lastY = y;
         }
     }
 
@@ -192,9 +306,21 @@ public final class ArenaTraps
 
     private static final Map<String, Running> RUNNING = new ConcurrentHashMap<>();
     private static final Map<String, Pending> RECHARGING = new ConcurrentHashMap<>();
-    /** The scientist's key (objective of Piège): no recharge for this player's pulls until that tick. */
+    /**
+     * The scientist's key, kept only until PiegeGimmick and ArenaPiegeTests (the Surcharge task) stop calling it: the
+     * Noyau no longer gives it (retours 1, point 5).
+     */
+    @Deprecated(forRemoval = true)
     private static final Map<UUID, Integer> KEYS = new ConcurrentHashMap<>();
     private static final Map<UUID, TrapHit> TRAP_HITS = new ConcurrentHashMap<>();
+    /** By gimmick type ({@code gimmick.type} of the arena's file). */
+    private static final Map<String, Tuning> TUNINGS = new ConcurrentHashMap<>();
+    private static final Map<String, HammerHandler> HAMMERS = new ConcurrentHashMap<>();
+    /** Players no trap touches until that tick (the side that took the Noyau). */
+    private static final Map<UUID, Integer> IMMUNE = new ConcurrentHashMap<>();
+    private static final Map<UUID, Launch> LAUNCHED = new ConcurrentHashMap<>();
+    /** How long after a spring's throw its landing still hurts. */
+    public static final int LANDING_WINDOW = 60;
 
     private static final SoundEvent SIGNAL = ArenaSounds.of("arene.piege.signal");
     private static final DustParticleOptions RED = new DustParticleOptions(new Vector3f(1.0F, 0.15F, 0.15F), 1.6F);
@@ -206,6 +332,67 @@ public final class ArenaTraps
 
     private ArenaTraps()
     {
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // Per arena
+
+    /** The values of the traps of every arena whose gimmick is of this type; null puts the types' values back. */
+    public static void setTuning(final String gimmickType, @Nullable final Tuning tuning)
+    {
+        if (tuning == null)
+        {
+            TUNINGS.remove(gimmickType);
+        }
+        else
+        {
+            TUNINGS.put(gimmickType, tuning);
+        }
+    }
+
+    /** What the hammers traps of the arenas of this gimmick type do; null puts the abstract hammers back. */
+    public static void setHammerHandler(final String gimmickType, @Nullable final HammerHandler handler)
+    {
+        if (handler == null)
+        {
+            HAMMERS.remove(gimmickType);
+        }
+        else
+        {
+            HAMMERS.put(gimmickType, handler);
+        }
+    }
+
+    @Nullable
+    private static String gimmickType(final ArenaDefinition arena)
+    {
+        final ArenaLayout.Gimmick gimmick = ArenaLayouts.get(arena).gimmick();
+        return gimmick == null ? null : gimmick.type();
+    }
+
+    public static Tuning tuning(final ArenaDefinition arena)
+    {
+        final String type = gimmickType(arena);
+        final Tuning tuning = type == null ? null : TUNINGS.get(type);
+        return tuning == null ? Tuning.DEFAULT : tuning;
+    }
+
+    /** The damage this run's trap deals: the file's, else the arena's tuning, else the type's. */
+    private static float damageOf(final Running run)
+    {
+        return run.trap.damageSet() ? run.trap.damage() : run.tuning.damage(run.trap.type(), run.trap.damage());
+    }
+
+    /** No trap touches this player for {@code ticks}: no harm, no throw, no credit (the Noyau's Surcharge). */
+    public static void grantTrapImmunity(final ServerPlayer player, final int ticks)
+    {
+        IMMUNE.merge(player.getUUID(), player.server.getTickCount() + ticks, Math::max);
+    }
+
+    public static boolean trapImmune(final ServerPlayer player)
+    {
+        final Integer until = IMMUNE.get(player.getUUID());
+        return until != null && player.server.getTickCount() < until;
     }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -335,7 +522,7 @@ public final class ArenaTraps
             }
             final float damage = json.has("degats") ? (float) number(json, "degats", where) : type.damage;
             final double force = json.has("force") ? number(json, "force", where) : type.force;
-            traps.add(new Trap(id, type, List.copyOf(positions), volume, floor, ticks, damage, force));
+            traps.add(new Trap(id, type, List.copyOf(positions), volume, floor, ticks, damage, force, json.has("degats")));
         }
         return List.copyOf(traps);
     }
@@ -411,20 +598,33 @@ public final class ArenaTraps
     public static Pull fire(final ServerLevel level, final ArenaDefinition arena, final Trap trap, @Nullable final ServerPlayer puller,
       final boolean ignoreCooldown)
     {
+        return fire(level, arena, trap, puller, ignoreCooldown, FireOptions.NONE);
+    }
+
+    /** {@link #fire(ServerLevel, ArenaDefinition, Trap, ServerPlayer, boolean)} with its options (the Noyau's Surcharge). */
+    public static Pull fire(final ServerLevel level, final ArenaDefinition arena, final Trap trap, @Nullable final ServerPlayer puller,
+      final boolean ignoreCooldown, final FireOptions options)
+    {
         final String key = key(arena.id(), trap);
-        if (RUNNING.containsKey(key))
+        final Running current = RUNNING.get(key);
+        if (current != null)
         {
-            return Pull.BUSY;
+            if (!options.force())
+            {
+                return Pull.BUSY;
+            }
+            finish(level, current);
+            RUNNING.remove(key);
         }
         final int now = level.getServer().getTickCount();
         final Pending pending = RECHARGING.get(key);
-        if (!ignoreCooldown && pending != null && now < pending.readyAt() && (puller == null || !hasKey(puller)))
+        if (!ignoreCooldown && !options.force() && pending != null && now < pending.readyAt() && (puller == null || !hasKey(puller)))
         {
             return Pull.COOLDOWN;
         }
         final int signal = Config.ARENA_TRAP_SIGNAL_TICKS.get();
         final int cooldown = Config.ARENA_TRAP_COOLDOWN_SECONDS.get() * 20;
-        final Running run = new Running(arena.id(), trap, puller, signal, now);
+        final Running run = new Running(arena.id(), trap, puller, signal, now, tuning(arena), options);
         RUNNING.put(key, run);
         RECHARGING.put(key, new Pending(arena.id(), trap, now + Math.max(cooldown, signal + trap.effectTicks())));
         setConsoles(level, trap, false);
@@ -448,13 +648,15 @@ public final class ArenaTraps
         return Pull.FIRED;
     }
 
-    /** The scientist's key: this player's pulls skip the recharge for {@code ticks}. */
+    /** The scientist's key: this player's pulls skip the recharge for {@code ticks}. To go with its last callers. */
+    @Deprecated(forRemoval = true)
     public static void grantKey(final ServerPlayer player, final int ticks)
     {
         KEYS.put(player.getUUID(), player.server.getTickCount() + ticks);
         player.displayClientMessage(Component.translatable("interregne.arena.trap.key").withStyle(ChatFormatting.GOLD), true);
     }
 
+    @Deprecated(forRemoval = true)
     public static boolean hasKey(final ServerPlayer player)
     {
         final Integer until = KEYS.get(player.getUUID());
@@ -480,11 +682,16 @@ public final class ArenaTraps
     /** Every server tick. */
     static void tick(final MinecraftServer server)
     {
+        final int now = server.getTickCount();
+        IMMUNE.values().removeIf(until -> until <= now);
+        if (!LAUNCHED.isEmpty())
+        {
+            landings(server, now);
+        }
         if (RUNNING.isEmpty() && RECHARGING.isEmpty())
         {
             return;
         }
-        final int now = server.getTickCount();
         final String open = ArenaRuntime.open();
         for (final Iterator<Running> it = RUNNING.values().iterator(); it.hasNext(); )
         {
@@ -535,6 +742,68 @@ public final class ArenaTraps
         KEYS.values().removeIf(until -> until <= now);
     }
 
+    /** The springs' throws: a head against a ceiling on the way up, or the landing, hurts once. */
+    private static void landings(final MinecraftServer server, final int now)
+    {
+        final String open = ArenaRuntime.open();
+        for (final Iterator<Map.Entry<UUID, Launch>> it = LAUNCHED.entrySet().iterator(); it.hasNext(); )
+        {
+            final Map.Entry<UUID, Launch> entry = it.next();
+            final Launch launch = entry.getValue();
+            final ServerPlayer player = server.getPlayerList().getPlayer(entry.getKey());
+            if (player == null || !launch.arena.equals(open) || now - launch.start > LANDING_WINDOW || ArenaDeath.isDead(player) || trapImmune(player))
+            {
+                it.remove();
+                continue;
+            }
+            if (now <= launch.start)
+            {
+                continue;
+            }
+            final double y = player.getY();
+            final double dy = y - launch.lastY;
+            final ServerLevel level = player.serverLevel();
+            if (launch.ceiling > 0 && launch.lastDy > 0.15 && dy <= 0.02
+              && !level.noCollision(player, player.getBoundingBox().move(0, 0.2, 0)))
+            {
+                impact(level, launch, player, launch.ceiling, player.getY() + player.getBbHeight());
+                it.remove();
+                continue;
+            }
+            if (launch.airborne && dy <= 0 && (player.onGround() || player.isInWater()))
+            {
+                if (launch.landing > 0)
+                {
+                    impact(level, launch, player, launch.landing, player.getY());
+                }
+                it.remove();
+                continue;
+            }
+            if (dy > 0.05 || !player.onGround())
+            {
+                launch.airborne = true;
+            }
+            launch.lastDy = dy;
+            launch.lastY = y;
+        }
+    }
+
+    private static void impact(final ServerLevel level, final Launch launch, final ServerPlayer victim, final float amount, final double atY)
+    {
+        if (launch.puller != null)
+        {
+            final ServerPlayer puller = level.getServer().getPlayerList().getPlayer(launch.puller);
+            if (puller != null && ArenaCamps.hasSession(puller))
+            {
+                ArenaKillCredit.hit(victim, puller);
+                TRAP_HITS.put(victim.getUUID(), new TrapHit(launch.puller, level.getServer().getTickCount()));
+            }
+        }
+        level.sendParticles(ParticleTypes.CRIT, victim.getX(), atY, victim.getZ(), 20, 0.4, 0.1, 0.4, 0.3);
+        level.playSound(null, victim.getX(), atY, victim.getZ(), SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 1.0F, 0.7F);
+        hurt(level, launch.puller, victim, amount);
+    }
+
     /** @return whether the trap is done */
     private static boolean step(final ServerLevel level, final ArenaDefinition arena, final Running run, final int now)
     {
@@ -580,12 +849,27 @@ public final class ArenaTraps
         switch (trap.type())
         {
             case TRAPPE -> openFloor(level, run);
-            case RESSORT -> launch(level, arena, run);
+            case RESSORT -> launch(level, arena, run, now);
+            case MARTEAUX ->
+            {
+                final HammerHandler handler = hammers(arena);
+                if (handler != null)
+                {
+                    handler.slam(level, arena, trap, run.puller == null ? null : level.getServer().getPlayerList().getPlayer(run.puller), run.options);
+                }
+            }
             default ->
             {
             }
         }
         effect(level, arena, run, 0);
+    }
+
+    @Nullable
+    private static HammerHandler hammers(final ArenaDefinition arena)
+    {
+        final String type = gimmickType(arena);
+        return type == null ? null : HAMMERS.get(type);
     }
 
     /** The effect at its tick {@code t} (0 when it starts). */
@@ -596,11 +880,12 @@ public final class ArenaTraps
         {
             case MARTEAUX ->
             {
-                if (t % 6 == 0 && t / 6 < 3)
+                if (t % 6 == 0 && t / 6 < 3 && hammers(arena) == null)
                 {
                     strike(level, arena, run, t / 6);
                 }
             }
+            case TRAPPE -> rescue(level, arena, run);
             case FLECHETTES ->
             {
                 if (t % 10 == 0 && t / 10 < 3)
@@ -618,12 +903,19 @@ public final class ArenaTraps
                 }
                 if (t % 10 == 0)
                 {
+                    final int poison = run.tuning.gasPoison();
+                    final float damage = run.tuning.gasDamage();
                     for (final ServerPlayer victim : inVolume(level, arena, trap))
                     {
                         if (enemy(run, victim))
                         {
                             victim.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 80, 1));
                             victim.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 80, 0));
+                            if (poison >= 0)
+                            {
+                                victim.addEffect(new MobEffectInstance(MobEffects.POISON, 80, poison));
+                            }
+                            hurt(level, run.puller, victim, damage);
                         }
                     }
                 }
@@ -653,7 +945,7 @@ public final class ArenaTraps
             {
                 continue;
             }
-            if (hurt(level, run, victim, trap.damage()))
+            if (hurt(level, run.puller, victim, damageOf(run)))
             {
                 // Sideways, away from the hammers' line
                 final double side = alongX ? Math.signum(victim.getZ() - box.getCenter().z) : Math.signum(victim.getX() - box.getCenter().x);
@@ -685,16 +977,26 @@ public final class ArenaTraps
         {
             if (enemy(run, victim))
             {
-                hurt(level, run, victim, trap.damage());
+                hurt(level, run.puller, victim, damageOf(run));
             }
         }
     }
 
-    private static void launch(final ServerLevel level, final ArenaDefinition arena, final Running run)
+    private static void launch(final ServerLevel level, final ArenaDefinition arena, final Running run, final int now)
     {
         final Trap trap = run.trap;
+        final float ceiling = run.tuning.ceilingDamage();
+        final float landing = run.tuning.landingDamage();
         for (final ServerPlayer player : inVolume(level, arena, trap))
         {
+            if (sheltered(run, player))
+            {
+                continue;
+            }
+            if ((ceiling > 0 || landing > 0) && enemy(run, player))
+            {
+                LAUNCHED.put(player.getUUID(), new Launch(run.arena, run.puller, ceiling, landing, now, player.getY()));
+            }
             final Vec3 motion = player.getDeltaMovement();
             player.setDeltaMovement(motion.x, trap.force(), motion.z);
             player.hurtMarked = true;
@@ -709,10 +1011,11 @@ public final class ArenaTraps
         {
             return;
         }
+        final Predicate<BlockPos> keep = run.options.keepFloor();
         int particles = 0;
         for (final BlockPos pos : BlockPos.betweenClosed(floor.minX(), floor.minY(), floor.minZ(), floor.maxX(), floor.maxY(), floor.maxZ()))
         {
-            if (!level.isLoaded(pos))
+            if (!level.isLoaded(pos) || keep != null && keep.test(pos))
             {
                 continue;
             }
@@ -728,6 +1031,25 @@ public final class ArenaTraps
                 level.levelEvent(2001, at, Block.getId(state));
             }
             level.setBlock(at, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+        }
+    }
+
+    /** A spared or immune player who fell through the open floor anyway goes to the run's rescue. */
+    private static void rescue(final ServerLevel level, final ArenaDefinition arena, final Running run)
+    {
+        final Consumer<ServerPlayer> rescue = run.options.rescue();
+        final BoundingBox floor = run.trap.floor();
+        if (rescue == null || floor == null || run.opened.isEmpty())
+        {
+            return;
+        }
+        final AABB below = new AABB(floor.minX(), floor.minY() - 64, floor.minZ(), floor.maxX() + 1, floor.minY() - 1, floor.maxZ() + 1);
+        for (final ServerPlayer player : ArenaTargets.fighters(level, arena))
+        {
+            if (player.level() == level && sheltered(run, player) && below.contains(player.position()))
+            {
+                rescue.accept(player);
+            }
         }
     }
 
@@ -751,7 +1073,7 @@ public final class ArenaTraps
     }
 
     /** Trap damage has no author: the credit given just before is what makes the kill the puller's. */
-    private static boolean hurt(final ServerLevel level, final Running run, final ServerPlayer victim, final float amount)
+    private static boolean hurt(final ServerLevel level, @Nullable final UUID pullerId, final ServerPlayer victim, final float amount)
     {
         if (amount <= 0)
         {
@@ -760,9 +1082,9 @@ public final class ArenaTraps
         victim.invulnerableTime = 0;
         final float before = victim.getHealth();
         final boolean hurt = victim.hurt(level.damageSources().generic(), amount);
-        if (hurt && run.puller != null)
+        if (hurt && pullerId != null)
         {
-            final ServerPlayer puller = level.getServer().getPlayerList().getPlayer(run.puller);
+            final ServerPlayer puller = level.getServer().getPlayerList().getPlayer(pullerId);
             if (puller != null && ArenaCamps.hasSession(puller))
             {
                 final boolean killed = ArenaDeath.isDead(victim) || victim.isDeadOrDying();
@@ -795,9 +1117,19 @@ public final class ArenaTraps
         }
     }
 
-    /** Not the puller, nor of the puller's colony; everyone is, for a trap nobody pulled. */
+    /** Out of this run's reach whatever the trap: spared by its options, or immune (the Noyau's side). */
+    private static boolean sheltered(final Running run, final ServerPlayer player)
+    {
+        return run.options.spared().contains(player.getUUID()) || trapImmune(player);
+    }
+
+    /** Not the puller, nor of the puller's colony, nor sheltered; everyone else is, for a trap nobody pulled. */
     private static boolean enemy(final Running run, final ServerPlayer victim)
     {
+        if (sheltered(run, victim))
+        {
+            return false;
+        }
         if (run.puller == null)
         {
             return true;
@@ -889,6 +1221,8 @@ public final class ArenaTraps
     {
         final UUID id = player.getUUID();
         KEYS.remove(id);
+        IMMUNE.remove(id);
+        LAUNCHED.remove(id);
         TRAP_HITS.remove(id);
         TRAP_HITS.values().removeIf(hit -> hit.puller().equals(id));
     }
@@ -927,6 +1261,8 @@ public final class ArenaTraps
             return true;
         });
         KEYS.clear();
+        IMMUNE.clear();
+        LAUNCHED.clear();
         TRAP_HITS.clear();
     }
 
@@ -945,6 +1281,8 @@ public final class ArenaTraps
         RUNNING.clear();
         RECHARGING.clear();
         KEYS.clear();
+        IMMUNE.clear();
+        LAUNCHED.clear();
         TRAP_HITS.clear();
     }
 
