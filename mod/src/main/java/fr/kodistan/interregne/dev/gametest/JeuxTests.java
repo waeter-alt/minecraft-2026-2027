@@ -56,6 +56,7 @@ import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.projectile.Arrow;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
 import org.jetbrains.annotations.Nullable;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
@@ -526,6 +527,49 @@ public final class JeuxTests
         {
             tidy(helper, full);
             tidy(helper, poor);
+        }
+    }
+
+    /**
+     * A shooter who owns arrows (in the offhand, and in a slot before the lent ones): the lent bow draws and shoots a lent
+     * arrow, the player's own are never touched, during the game or after it.
+     */
+    @GameTest(template = "empty", batch = "tir")
+    public static void tirFlechesDuJoueurEpargnees(final GameTestHelper helper)
+    {
+        final ServerPlayer p = shooter(helper, 100, new ItemStack(Items.STICK));
+        try
+        {
+            p.setGameMode(GameType.SURVIVAL);
+            // In the first free slot after the purse, so before the lent arrows
+            final int own = p.getInventory().getFreeSlot();
+            p.getInventory().items.set(own, new ItemStack(Items.ARROW, 16));
+            p.getInventory().offhand.set(0, new ItemStack(Items.SPECTRAL_ARROW, 4));
+            final ArcheryGame game = started(helper, p, range(helper));
+            final ItemStack bow = p.getInventory().items.get(game.slots().bow());
+            check(TirKit.marked(bow), "no lent bow in hand: " + bow);
+            final ItemStack drawn = p.getProjectile(bow);
+            check(drawn.is(Items.ARROW) && TirKit.marked(drawn), "the lent bow draws the player's own arrow: " + drawn);
+            bow.getItem().releaseUsing(bow, helper.getLevel(), p, 0);
+            int lentLeft = 0;
+            for (final ItemStack stack : p.getInventory().items)
+            {
+                lentLeft += stack.is(Items.ARROW) && TirKit.marked(stack) ? stack.getCount() : 0;
+            }
+            expect(helper, TirKit.ARROWS - 1, lentLeft, "lent arrows after one shot");
+            final List<AbstractArrow> shot = helper.getLevel().getEntitiesOfClass(AbstractArrow.class, new AABB(p.blockPosition()).inflate(8), a -> a.getOwner() == p);
+            check(shot.size() == 1 && TirKit.fromLentBow(shot.get(0)) && TirKit.marked(shot.get(0).getPickupItemStackOrigin()), "the shot is not one lent arrow: " + shot);
+
+            game.end(helper.getLevel(), p, false);
+            final ItemStack mine = p.getInventory().items.get(own);
+            check(mine.is(Items.ARROW) && mine.getCount() == 16 && !TirKit.marked(mine), "the player's arrows changed: " + mine);
+            check(p.getInventory().offhand.get(0).is(Items.SPECTRAL_ARROW) && p.getInventory().offhand.get(0).getCount() == 4, "the player's spectral arrows changed: " + p.getInventory().offhand.get(0));
+            expect(helper, 0, lent(p), "lent items left after the end");
+            helper.succeed();
+        }
+        finally
+        {
+            tidy(helper, p);
         }
     }
 

@@ -72,6 +72,7 @@ Repère local (façade au sud, porte à z = 15), 27 × 17. Sur la parcelle, la f
 - **Reprise à toute fin de partie** (temps écoulé, abandon, mort, déconnexion, changement de dimension, arrêt) : tous les objets marqués de l'inventaire, de la main secondaire, de l'armure et du curseur.
 - Trois filets en plus : un objet marqué jeté revient dans l'inventaire (et disparaît hors partie) ; aucun objet marqué dans le butin d'une mort ; un joueur qui se connecte avec des objets marqués (serveur arrêté en pleine partie) les perd.
 - Les flèches de l'arc prêté ne se ramassent pas.
+- L'arc prêté ne tire **que** les flèches prêtées (`TirKit.onProjectile`, sur `LivingGetProjectileEvent`) : sans ça, vanilla prendrait d'abord les flèches de la main secondaire puis de la première case qui en contient, souvent celles du joueur, qui seraient jugées puis retirées et perdues. Les 64 flèches tirées, l'arc ne tire plus rien.
 
 ### Verrouillage
 
@@ -111,7 +112,7 @@ Prix (25), prime (20 par point d'avance) et barème (5 / 7 / 10, série +5) : le
 ### Preuves
 
 - JUnit `ArcheryRangeTest` : état déterministe, aucun chevauchement, cibles dans la piste et sans saut, rythme de chaque genre, bascule de 1,5 s après un touché puis retour au rythme.
-- GameTests `JeuxTests`, lot `tir` : `tirPayeEtArcDonne`, `tirRefuseSansPlace`, `tirDeplacementBloque`, `tirScoreSelonLaCouleur`, `tirJugementMultiPlans`, `tirArmeEtrangereIgnoree`, `tirRecordEnregistre`, `tirArcReprisEnFin`, `tirSortiePropreMort`, `tirSortiePropreDeconnexion`, `tirMusique`. Le tireur y est un vrai `ServerPlayer` sur une connexion muette (comme `PnjEditeurTests`) : `makeMockServerPlayerInLevel` l'inscrit à la liste des joueurs, et d'autres mods lui envoient alors des paquets non négociés qui arrêtent le serveur de test ; un `FakePlayer` ne se téléporte pas et ne meurt pas. Les tests pilotent l'horloge par `ArcheryGame.tick` et `judge`, publics.
+- GameTests `JeuxTests`, lot `tir` : `tirPayeEtArcDonne`, `tirRefuseSansPlace`, `tirDeplacementBloque`, `tirScoreSelonLaCouleur`, `tirJugementMultiPlans`, `tirArmeEtrangereIgnoree`, `tirRecordEnregistre`, `tirArcReprisEnFin`, `tirFlechesDuJoueurEpargnees`, `tirSortiePropreMort`, `tirSortiePropreDeconnexion`, `tirMusique`. Le tireur y est un vrai `ServerPlayer` sur une connexion muette (comme `PnjEditeurTests`) : `makeMockServerPlayerInLevel` l'inscrit à la liste des joueurs, et d'autres mods lui envoient alors des paquets non négociés qui arrêtent le serveur de test ; un `FakePlayer` ne se téléporte pas et ne meurt pas. Les tests pilotent l'horloge par `ArcheryGame.tick` et `judge`, publics.
 - UiShot : `tir-*` et `tir-libre-riche` (fenêtre du stand).
 - Non testé par un humain en jeu : le ressenti du verrouillage, la lisibilité des cibles depuis le pas de tir et la barre d'abandon restent à voir en partie réelle.
 

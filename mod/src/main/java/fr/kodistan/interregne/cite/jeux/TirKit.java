@@ -16,6 +16,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.item.ItemTossEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
+import net.neoforged.neoforge.event.entity.living.LivingGetProjectileEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import org.jetbrains.annotations.Nullable;
 
@@ -188,6 +189,38 @@ public final class TirKit
             player.containerMenu.broadcastChanges();
         }
         return taken;
+    }
+
+    /**
+     * The lent bow only ever shoots lent arrows. Vanilla takes the ammunition from the hands first, then from the first slot
+     * holding some, which is often the player's own arrows (the maître archer sells them): those would be judged and
+     * discarded with the game's, and lost. Fired on both sides, the inventories agree, so no desync.
+     */
+    @SubscribeEvent
+    public static void onProjectile(final LivingGetProjectileEvent event)
+    {
+        if (!marked(event.getProjectileWeaponItemStack()) || marked(event.getProjectileItemStack()) || !(event.getEntity() instanceof Player player))
+        {
+            return;
+        }
+        event.setProjectileItemStack(lentArrows(player));
+    }
+
+    /** The lent arrows the bow draws from, hands first as vanilla does; empty once they are all shot. */
+    private static ItemStack lentArrows(final Player player)
+    {
+        final Inventory inv = player.getInventory();
+        for (final List<ItemStack> list : List.of(inv.offhand, inv.items))
+        {
+            for (final ItemStack stack : list)
+            {
+                if (stack.is(Items.ARROW) && marked(stack))
+                {
+                    return stack;
+                }
+            }
+        }
+        return ItemStack.EMPTY;
     }
 
     /** Net 1: a lent item thrown away comes back to the inventory during the game, and vanishes after it. */
