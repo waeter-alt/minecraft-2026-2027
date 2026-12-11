@@ -8,7 +8,7 @@ La clé du scientifique n'existe plus côté Piège : prendre le Noyau déclench
 
 | Quoi | Comment |
 |---|---|
-| Annonce | titre « SURCHARGE DU NOYAU » à tous les joueurs de l'arène, sous-titre vert pour le camp du capteur (« Les pièges frappent l'ennemi, pas vous »), rouge pour les autres (« Tous les pièges contre vous ! »), son `arene.noyau.surcharge`, éclair (visuel seul) au-dessus du Noyau, gerbe d'étincelles, secousse de caméra (1 s) |
+| Annonce | titre « SURCHARGE DU NOYAU » à tous les joueurs de l'arène, sous-titre vert pour le camp du capteur (« Les pièges frappent l'ennemi »), rouge pour les autres (« Tous les pièges contre vous ! »), son `arene.noyau.surcharge`, éclair (visuel seul) au-dessus du Noyau, gerbe d'étincelles, secousse de caméra (1 s) |
 | Les pièges | les 6 pièges du labo sont tirés d'un coup, signal rouge d'1 s compris, avec `FireOptions.force` : un piège déjà en cours (tiré par un ennemi ou par la Surtension) est arrêté proprement puis relancé avec les options de la Surcharge |
 | Tireur | pour chaque piège, le capteur le plus proche du centre du volume de ce piège (crédit des kills par la règle des 10 s) |
 | Immunité | **tout le camp** (les capteurs, et tout joueur de l'arène de la même colonie) est insensible aux pièges pendant `arena.piege.overloadImmunitySeconds` (15 s) : pièges à console, presses, arcs de la Surtension, ressort |

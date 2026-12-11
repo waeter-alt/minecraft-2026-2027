@@ -997,6 +997,10 @@ public final class Config
         BUILDER.push("piege");
     }
 
+    public static final ModConfigSpec.DoubleValue ARENA_PIEGE_SURGE_SPEED = BUILDER
+      .comment("Piège: speed bonus for every fighter during a Surge, as a share of base speed")
+      .defineInRange("surgeSpeed", 0.30, 0.0, 2.0);
+
     public static final ModConfigSpec.IntValue ARENA_PIEGE_SURGE_PERIOD = BUILDER
       .comment("Piège: seconds between two Surges")
       .defineInRange("surgePeriod", 120, 10, 3600);
@@ -1130,6 +1134,10 @@ public final class Config
     public static final ModConfigSpec.DoubleValue ARENA_ABYSSES_VORTEX_DASH_FACTOR = BUILDER
       .comment("Abysses: share of the Maelstrom pull suffered while dashing")
       .defineInRange("vortexDashFactor", 0.6, 0.0, 1.0);
+
+    public static final ModConfigSpec.IntValue ARENA_ABYSSES_HEART_BONUS_SECONDS = BUILDER
+      .comment("Abysses: length of the Heart's Favour granted by capturing the heart, in seconds")
+      .defineInRange("heartBonusSeconds", 30, 1, 600);
 
     static
     {
