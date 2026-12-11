@@ -46,9 +46,15 @@ class CiteEnseignesTest
     /**
      * One expected sign. {@code dyMin}..{@code dyMax}: the rows of the piece, in blocks above the building's ground
      * ({@code Element.y()}), conception §3; a block of tolerance is added either side. {@code post}: a signboard on posts.
+     * {@code reserved}: placing it is a decision left to Duncan, so its absence is skipped even in strict mode; once placed,
+     * it is checked like the others.
      */
-    record Sign(String piece, String element, String building, int dyMin, int dyMax, boolean post)
+    record Sign(String piece, String element, String building, int dyMin, int dyMax, boolean post, boolean reserved)
     {
+        Sign(final String piece, final String element, final String building, final int dyMin, final int dyMax, final boolean post)
+        {
+            this(piece, element, building, dyMin, dyMax, post, false);
+        }
     }
 
     /** Sign → building → expected zone, one row per building of the retouches (conception §2.3 and §3). */
@@ -57,7 +63,9 @@ class CiteEnseignesTest
       new Sign("enseigne_apothicaire", "apothicaire", "Apothicaire", 8, 9, false),
       new Sign("ecriteau_forge", "forge", "Forge", 0, 2, true),
       new Sign("enseigne_stand_tir", "stand_de_tir_a_l_arc", "Stand de tir", 7, 9, false),
-      new Sign("enseigne_mage", "tour_du_mage", "Tour du mage", 8, 10, false),
+      // The drum of the tower is flat only from x 8 to 12 at z 18 (ribs at x 7 and 13 sit at z 17): a sign of 7 would have
+      // air behind its ends, so whether and how to hang it is Duncan's call (TourDuMage)
+      new Sign("enseigne_mage", "tour_du_mage", "Tour du mage", 8, 10, false, true),
       new Sign("enseigne_armurerie", "atelier_d_armes", "Armurerie", 6, 7, false),
       new Sign("enseigne_hotel_ventes", "hotel_des_ventes", "Hôtel des ventes", 8, 9, false),
       new Sign("ecriteau_ecuries", "ecuries", "Écuries", 0, 2, true),
@@ -98,6 +106,7 @@ class CiteEnseignesTest
         final List<Set<BlockPos>> found = find(part.canvas(), piece, out);
         if (found.isEmpty())
         {
+            Assumptions.assumeFalse(sign.reserved(), sign.piece() + " : pose réservée à Duncan, pas encore tranchée");
             Assumptions.assumeTrue(STRICT, sign.piece() + " pas encore posée dans " + sign.element());
             throw new AssertionError(sign.piece() + " n'est posée nulle part dans " + sign.element() + ", tournée vers " + out);
         }
