@@ -99,6 +99,12 @@ public final class FouleSim
             return pause > 0;
         }
 
+        /** Stops for at least this many ticks (a player talks to them); the walk goes on as before afterwards. */
+        public void arreter(final int ticks)
+        {
+            pause = Math.max(pause, ticks);
+        }
+
         public boolean ralenti()
         {
             return ralenti;

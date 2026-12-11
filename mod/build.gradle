@@ -61,6 +61,10 @@ def arrierePlan = providers.environmentVariable('INTERREGNE_ARRIERE_PLAN').map {
 // Simulated graphics card for the automatic shader profile (client/shader/ShaderAuto.java), which stays off in the
 // dev client otherwise: INTERREGNE_SHADER_GPU="Intel(R) UHD Graphics 620" ./gradlew runClient
 def shaderGpu = providers.environmentVariable('INTERREGNE_SHADER_GPU').getOrElse('')
+// Measuring switch of the city's crowd (mod/docs/cite-imperiale-foule.md), dev only: -Pinterregne.fouleEntites=true puts
+// the old crowd of entities back (tools/cite_test_world.sh --foule-entites for the server that generates the world "before",
+// runClient for the bench that measures it). Absent, nothing is passed and the crowd walks on the clients.
+def fouleEntites = project.findProperty('interregne.fouleEntites')
 
 neoForge {
     // Specify the version of NeoForge to use.
@@ -84,6 +88,9 @@ neoForge {
             gameDirectory = project.file('run/client')
             systemProperty 'interregne.arrierePlan', arrierePlan.toString()
             systemProperty 'interregne.shaderGpu', shaderGpu
+            if (fouleEntites != null) {
+                systemProperty 'interregne.fouleEntites', fouleEntites.toString()
+            }
             // NPC editor (mod/docs/editeur-pnj.md): in dev, an edit is also written into the repository's shipped pnj-positions.json
             systemProperty 'interregne.depot', project.rootDir.absolutePath
             // Comma-separated list of namespaces to load gametests from. Empty = all namespaces.
@@ -120,6 +127,9 @@ neoForge {
             // Isolated test server world, wiped by deleting run/server
             gameDirectory = project.file('run/server')
             systemProperty 'interregne.depot', project.rootDir.absolutePath
+            if (fouleEntites != null) {
+                systemProperty 'interregne.fouleEntites', fouleEntites.toString()
+            }
             programArgument '--nogui'
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
         }

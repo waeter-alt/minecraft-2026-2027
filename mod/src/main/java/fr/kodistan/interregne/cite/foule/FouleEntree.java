@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.cite.foule;
 
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.cite.editeur.PnjPositions;
 import fr.kodistan.interregne.music.CityZone;
 import fr.kodistan.interregne.network.Net;
 import fr.kodistan.interregne.politics.Empire;
@@ -99,6 +100,33 @@ public final class FouleEntree
         }
     }
 
+    /**
+     * The NPC editor moved, turned back or reset a vendor: its safety zone goes with it, so everybody inside the city gets
+     * the zones of the moment (the ways they already have stay).
+     */
+    @SubscribeEvent
+    public static void onPnjChanged(final PnjPositions.Changed event)
+    {
+        final net.minecraft.server.MinecraftServer server = event.level().getServer();
+        if (FouleMode.entites())
+        {
+            return;
+        }
+        final CiteFoule foule = CiteFoule.get(server);
+        if (foule.vide())
+        {
+            return;
+        }
+        final FouleZonesPayload payload = FouleZonesPayload.de(foule.zones(server));
+        for (final ServerPlayer player : server.getPlayerList().getPlayers())
+        {
+            if (DEDANS.getOrDefault(player.getUUID(), false))
+            {
+                PacketDistributor.sendToPlayer(player, payload);
+            }
+        }
+    }
+
     @SubscribeEvent
     public static void onLogout(final PlayerEvent.PlayerLoggedOutEvent event)
     {
@@ -123,6 +151,7 @@ public final class FouleEntree
         public static void onRegister(final RegisterPayloadHandlersEvent event)
         {
             Net.toClient(event.registrar("1"), FoulePayload.TYPE, FoulePayload.STREAM_CODEC, p -> FouleReception.recevoir(p));
+            Net.toClient(event.registrar("1"), FouleZonesPayload.TYPE, FouleZonesPayload.STREAM_CODEC, p -> FouleReception.recevoirZones(p.zones()));
         }
     }
 }

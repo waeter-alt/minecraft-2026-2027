@@ -5,6 +5,8 @@ import fr.kodistan.interregne.cite.CitePlan;
 import fr.kodistan.interregne.cite.CiteTerrain;
 import fr.kodistan.interregne.cite.build.Marker;
 import fr.kodistan.interregne.cite.build.WorldCanvas;
+import fr.kodistan.interregne.cite.editeur.PnjEcarts;
+import fr.kodistan.interregne.cite.editeur.PnjPositions;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -28,9 +30,13 @@ public final class CiteFoule extends SavedData
     private static final String NAME = "interregne_cite_foule";
 
     /**
-     * Where the editor's offsets come from (the NPC editor plugs its saved positions in); none until then.
+     * Where the editor's offsets come from: the NPC editor's saved positions, all sources merged, as the city's spawns read
+     * them (a test may point it elsewhere).
      */
-    public static Function<MinecraftServer, FouleZones.Ecarts> ecarts = server -> FouleZones.Ecarts.AUCUN;
+    public static Function<MinecraftServer, FouleZones.Ecarts> ecarts = server -> cle -> {
+        final PnjEcarts.Ecart e = PnjPositions.lookup(server, cle);
+        return e == null ? null : new double[] {e.dx(), e.dy(), e.dz()};
+    };
 
     private String dimension = "";
     private FouleGraphe graphe = FouleGraphe.VIDE;

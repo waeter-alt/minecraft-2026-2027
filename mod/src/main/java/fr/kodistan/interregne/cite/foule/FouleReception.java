@@ -16,6 +16,10 @@ public final class FouleReception
     public static Consumer<FoulePayload.Donnees> ecouteur = donnees -> {
     };
 
+    /** Called when only the zones changed (a vendor moved by the NPC editor); the ways stay. */
+    public static Consumer<FouleZones> ecouteurZones = zones -> {
+    };
+
     private static int envoi = -1;
     @Nullable
     private static byte[][] morceaux;
@@ -64,6 +68,17 @@ public final class FouleReception
         {
             InterregneMod.LOGGER.warn("Foule de la cité illisible, ignorée", e);
         }
+    }
+
+    /** New zones for the ways already received; nothing to do when there are none. */
+    public static synchronized void recevoirZones(final FouleZones zones)
+    {
+        if (derniere.graphe().voies().isEmpty())
+        {
+            return;
+        }
+        derniere = new FoulePayload.Donnees(derniere.graphe(), zones);
+        ecouteurZones.accept(zones);
     }
 
     private static void livrer(final FoulePayload.Donnees donnees)

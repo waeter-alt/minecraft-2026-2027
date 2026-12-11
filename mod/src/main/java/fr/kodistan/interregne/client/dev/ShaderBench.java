@@ -50,7 +50,18 @@ import java.util.stream.Stream;
  * baseline=00_defaut             (optional: this configuration is measured again before each of the others, named
  *                                 00_defaut@0, 00_defaut@1..., so drift can be taken out of the comparison)
  * quit=true                      (optional: close the game once done)
+ * repeat=3                       (optional: the whole list of configurations measured this many times over, named
+ *                                 off#1, off#2..., so the noise between two identical measures can be read)
+ * final=shaderbench/solas.txt     (optional: one more configuration, measured once at the end; with a shaderpack, the
+ *                                 crowd's look under it is judged on its pictures)
+ * foule_budget=160               (optional: the crowd's settings for this run, see client/cite/foule/FouleNiveaux)
+ * foule_proche=24
  * </pre>
+ * Each line of the results also gives {@code cpu_ms}, the CPU time of a frame from {@link RenderFrameEvent.Pre} to
+ * {@link RenderFrameEvent.Post} of that same frame (the wait for the GPU and the frame-rate cap are outside it),
+ * {@code mspt}, the integrated server's mean tick time while frames are measured, and the passers-by within 128 blocks of
+ * the camera: the old crowd's strollers as entities, the crowd walked by the client, and how many of the latter were drawn
+ * as a model and as impostors on the last frame (mod/docs/cite-imperiale-foule.md, measure before and after).
  * For each configuration, the options file is written and Iris reloads the pack; at each pose the chunks are left to
  * settle, then the GPU time of every frame is read with OpenGL timer queries, which do not depend on the frame-rate cap
  * of the background mode. Results go to {@code shaderbench/out/results.csv} with one picture per pose and
@@ -109,9 +120,11 @@ public final class ShaderBench
     private static int[] endQueries;
     private static final boolean[] pending = new boolean[RING];
     private static int frameIndex;
-    private static long lastFrameNanos;
     private static final List<Double> gpuMs = new ArrayList<>();
     private static final List<Double> cpuMs = new ArrayList<>();
+    private static long frameStartNanos;
+    private static final List<Double> msptSamples = new ArrayList<>();
+    private static final double CROWD_RANGE = 128;
 
     private ShaderBench()
     {
@@ -157,12 +170,7 @@ public final class ShaderBench
                 gpuMs.add((end - begin) / 1_000_000.0);
             }
         }
-        final long now = System.nanoTime();
-        if (lastFrameNanos != 0 && frameIndex >= WARMUP_FRAMES)
-        {
-            cpuMs.add((now - lastFrameNanos) / 1_000_000.0);
-        }
-        lastFrameNanos = now;
+        frameStartNanos = System.nanoTime();
         GL33C.glQueryCounter(startQueries[slot], GL33C.GL_TIMESTAMP);
     }
 
@@ -175,6 +183,11 @@ public final class ShaderBench
         }
         final int slot = frameIndex % RING;
         GL33C.glQueryCounter(endQueries[slot], GL33C.GL_TIMESTAMP);
+        if (frameStartNanos != 0 && frameIndex >= WARMUP_FRAMES)
+        {
+            cpuMs.add((System.nanoTime() - frameStartNanos) / 1_000_000.0);
+        }
+        frameStartNanos = 0;
         pending[slot] = true;
         frameIndex++;
     }
@@ -260,6 +273,10 @@ public final class ShaderBench
         height = Integer.parseInt(size[1]);
         distance = Integer.parseInt(props.getProperty("distance", "12").trim());
         frames = Integer.parseInt(props.getProperty("frames", "150").trim());
+        fr.kodistan.interregne.client.cite.foule.FouleRenderer.niveaux = new fr.kodistan.interregne.client.cite.foule.FouleNiveaux(
+          Integer.parseInt(props.getProperty("foule_budget", String.valueOf(fr.kodistan.interregne.client.cite.foule.FouleNiveaux.DEFAUT.budget)).trim()),
+          Double.parseDouble(props.getProperty("foule_proche", String.valueOf(fr.kodistan.interregne.client.cite.foule.FouleNiveaux.DEFAUT.proche)).trim()),
+          fr.kodistan.interregne.client.cite.foule.FouleNiveaux.DEFAUT.moyen, fr.kodistan.interregne.client.cite.foule.FouleNiveaux.DEFAUT.loin);
 
         final Path poseFile = mc.gameDirectory.toPath().resolve(props.getProperty("poses", "shaderbench/poses.txt").trim());
         for (final String line : Files.readAllLines(poseFile, StandardCharsets.UTF_8))
@@ -302,6 +319,26 @@ public final class ShaderBench
             configs.clear();
             configs.addAll(interleaved);
         }
+        final int repeat = Integer.parseInt(props.getProperty("repeat", "1").trim());
+        if (repeat > 1)
+        {
+            final List<Config> rounds = new ArrayList<>();
+            for (int r = 1; r <= repeat; r++)
+            {
+                for (final Config config : configs)
+                {
+                    rounds.add(new Config(config.name() + "#" + r, config.options()));
+                }
+            }
+            configs.clear();
+            configs.addAll(rounds);
+        }
+        final String last = props.getProperty("final", "").trim();
+        if (!last.isEmpty())
+        {
+            final Path file = mc.gameDirectory.toPath().resolve(last);
+            configs.add(new Config(file.getFileName().toString().replace(".txt", ""), Files.readString(file, StandardCharsets.UTF_8)));
+        }
         if (pack.isEmpty() || poses.isEmpty() || configs.isEmpty())
         {
             report.add("ERROR pack, poses and configs are all required");
@@ -315,7 +352,7 @@ public final class ShaderBench
             Files.copy(savedOptions, dir().resolve("options-saved.txt"), StandardCopyOption.REPLACE_EXISTING);
         }
         savedShadersOn = IrisBridge.shadersEnabled();
-        csv.add("config,pose,gpu_ms_avg,gpu_ms_median,gpu_ms_p95,cpu_ms_avg,frames");
+        csv.add("config,pose,gpu_ms_avg,gpu_ms_median,gpu_ms_p95,cpu_ms_avg,frames,mspt,passants_entites,passants_foule,foule_modele,foule_imposteurs");
         InterregneMod.LOGGER.info("ShaderBench: {} configurations x {} poses, world '{}'", configs.size(), poses.size(), world);
         worldAsked = false;
         configIndex = 0;
@@ -376,7 +413,7 @@ public final class ShaderBench
             return;
         }
         final Config config = configs.get(configIndex);
-        final boolean off = config.name().equals("off");
+        final boolean off = config.name().equals("off") || config.name().startsWith("off#");
         if (!off)
         {
             Files.writeString(savedOptions, config.options(), StandardCharsets.UTF_8);
@@ -438,8 +475,9 @@ public final class ShaderBench
         }
         gpuMs.clear();
         cpuMs.clear();
+        msptSamples.clear();
+        frameStartNanos = 0;
         frameIndex = 0;
-        lastFrameNanos = 0;
         Arrays.fill(pending, false);
         measuring = true;
         ticks = 0;
@@ -448,6 +486,11 @@ public final class ShaderBench
 
     private static void measure(final Minecraft mc) throws IOException
     {
+        final IntegratedServer server = mc.getSingleplayerServer();
+        if (server != null)
+        {
+            msptSamples.add(server.getAverageTickTimeNanos() / 1_000_000.0);
+        }
         if (gpuMs.size() < frames && ticks < 20 * 60)
         {
             return;
@@ -464,8 +507,21 @@ public final class ShaderBench
         else
         {
             final double avg = Arrays.stream(gpu).average().orElse(0);
-            csv.add(String.format(Locale.ROOT, "%s,%s,%.3f,%.3f,%.3f,%.3f,%d", config.name(), pose.name(), avg, gpu[gpu.length / 2],
-              gpu[Math.min(gpu.length - 1, (int) (gpu.length * 0.95))], cpu, gpu.length));
+            final double mspt = msptSamples.stream().mapToDouble(Double::doubleValue).average().orElse(0);
+            final net.minecraft.world.phys.Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
+            int strollers = 0;
+            for (final net.minecraft.world.entity.Entity e : mc.level.entitiesForRendering())
+            {
+                if (e instanceof fr.kodistan.interregne.cite.shop.ShopkeeperEntity keeper && fr.kodistan.interregne.cite.shop.Vendors.STROLLERS.contains(keeper.vendor())
+                      && e.distanceToSqr(cam) <= CROWD_RANGE * CROWD_RANGE)
+                {
+                    strollers++;
+                }
+            }
+            final int crowd = fr.kodistan.interregne.client.cite.foule.FouleClient.autour(cam.x, cam.z, CROWD_RANGE);
+            csv.add(String.format(Locale.ROOT, "%s,%s,%.3f,%.3f,%.3f,%.3f,%d,%.3f,%d,%d,%d,%d", config.name(), pose.name(), avg, gpu[gpu.length / 2],
+              gpu[Math.min(gpu.length - 1, (int) (gpu.length * 0.95))], cpu, gpu.length, mspt, strollers, crowd,
+              fr.kodistan.interregne.client.cite.foule.FouleRenderer.dessinesModele(), fr.kodistan.interregne.client.cite.foule.FouleRenderer.dessinesImposteurs()));
         }
         try (NativeImage image = Screenshot.takeScreenshot(mc.getMainRenderTarget()))
         {
