@@ -11,6 +11,8 @@ public final class MusicNetwork
           p -> fr.kodistan.interregne.client.music.ClientMusic.setCityZone(p.zone()));
         Net.toClient(r, ColonyPresencePayload.TYPE, ColonyPresencePayload.STREAM_CODEC,
           p -> fr.kodistan.interregne.client.music.ClientMusic.setColony(p.inColony(), p.name()));
+        Net.toClient(r, MiniJeuMusicPayload.TYPE, MiniJeuMusicPayload.STREAM_CODEC,
+          p -> fr.kodistan.interregne.client.music.ClientMusic.setMiniGame(p.on(), p.track()));
     }
 
     private MusicNetwork()
