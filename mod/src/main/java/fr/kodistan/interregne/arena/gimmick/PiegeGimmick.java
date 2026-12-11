@@ -1171,7 +1171,11 @@ public final class PiegeGimmick implements ArenaGimmick
         level.playSound(null, at.x, at.y, at.z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.8F, 1.3F);
     }
 
-    /** « SURCHARGE DU NOYAU » to the whole arena: title, sound, a bolt over the Noyau, the camera shaking. */
+    /**
+     * « SURCHARGE » to the whole arena: title, sound, a bolt over the Noyau, the camera shaking. The vanilla title is
+     * drawn bold at 4x the GUI scale: one short word (about 63 px, 252 once scaled) is what fits the narrowest GUI
+     * (320 px wide) without reaching the bonus plates in the top left; « SURCHARGE DU NOYAU » ran off the screen.
+     */
     private static void announce(final ServerLevel level, final List<ServerPlayer> inArena, final Set<UUID> side, final Vec3 where)
     {
         final LightningBolt bolt = EntityType.LIGHTNING_BOLT.create(level);
@@ -1184,7 +1188,7 @@ public final class PiegeGimmick implements ArenaGimmick
         level.sendParticles(ParticleTypes.ELECTRIC_SPARK, where.x, where.y + 1, where.z, 80, 1.5, 1.2, 1.5, 0.4);
         level.sendParticles(ParticleTypes.FLASH, where.x, where.y + 1.5, where.z, 1, 0, 0, 0, 0);
         PacketDistributor.sendToPlayersInDimension(level, ArenaFxPayload.at(FX_CHANNEL, FX_ARC, where, OVERLOAD_COLOR, 10, 1F));
-        final Component title = Component.translatableWithFallback("interregne.arena.piege.overload", "SURCHARGE DU NOYAU")
+        final Component title = Component.translatableWithFallback("interregne.arena.piege.overload", "SURCHARGE")
           .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD);
         final Component ours = Component.translatableWithFallback("interregne.arena.piege.overload_ours", "Les pièges frappent l'ennemi")
           .withStyle(ChatFormatting.GREEN);
