@@ -53,7 +53,9 @@ import java.util.UUID;
  *   console gets the kill when the blow is his and the victim his enemy, else the last hitter (the 10 s rule).</li>
  *   <li>A spared player (immune after the Noyau, or spared by the blow's {@link ArenaTraps.FireOptions}) stops the head
  *   above him for this blow: never a player walled in brass. Enemies in the same column die all the same.</li>
- *   <li>During the Surge the cadence doubles ({@link Cycle#period}); a blow under way always ends.</li>
+ *   <li>During the Surge the cadence doubles ({@link Cycle#period}); a blow under way always ends. The presses follow one
+ *   common clock and their offsets shrink with the period ({@link Cycle#scaled}), so they stay offset during the Surge
+ *   and after it.</li>
  *   <li>The console of a corridor's hammers ({@link #slam}) brings its heads down at once, outside the cadence.</li>
  * </ul>
  * Every block laid is remembered and taken back at {@code onClose} (the server stop goes through it, before the save),
@@ -110,12 +112,22 @@ public final class PiegePresses
         }
 
         /**
-         * One tick on: back to 0 (a new warning) once the period is over. A period shortened while the press rests wraps
-         * at once; it cannot be shortened under a blow ({@link #MIN_PERIOD} is past {@link #END}).
+         * The offset at this period: the offsets are written for the period out of the Surge ({@code basePeriod}) and
+         * shrink with it, so six presses spread over 120 ticks stay spread over 60, never two on the same tick.
          */
-        public static int next(final int phase, final int period)
+        public static int scaled(final int offset, final int period, final int basePeriod)
         {
-            return phase + 1 >= period ? 0 : phase + 1;
+            return basePeriod <= 0 ? offset : Math.round(offset * (float) period / basePeriod);
+        }
+
+        /**
+         * The phase on tick {@code clock} of a press that stood at {@code phase}: a blow under way ({@code inBlow}) runs on
+         * to its end whatever the period; otherwise the phase is the common clock's, offset. A change of period is so
+         * never felt under a blow and never leaves two presses in step: resting, each one is set back on the clock.
+         */
+        public static int next(final int phase, final boolean inBlow, final int clock, final int period, final int offset)
+        {
+            return inBlow && phase + 1 < END ? phase + 1 : phase(clock, period, offset);
         }
 
         /** How many layers of the head are down at this phase (0 at rest, {@link #LAYERS} at the strike). */
@@ -217,6 +229,8 @@ public final class PiegePresses
     private ArenaLayout cachedLayout;
     private List<Press> cachedPresses = List.of();
     private boolean cycleRunning = true;
+    /** The common clock of the cadence: ticks since the presses were set up, -1 before the first. */
+    private int clock = -1;
     private boolean warnedHead;
 
     private PiegePresses()
@@ -362,6 +376,7 @@ public final class PiegePresses
         }
         giveBack(level);
         states.clear();
+        clock = -1;
         final int period = Cycle.period(Config.ARENA_PIEGE_PRESS_PERIOD_TICKS.get(), false);
         for (final Press press : presses)
         {
@@ -383,21 +398,31 @@ public final class PiegePresses
         {
             return;
         }
-        final int period = Cycle.period(Config.ARENA_PIEGE_PRESS_PERIOD_TICKS.get(), surge);
+        final int base = Config.ARENA_PIEGE_PRESS_PERIOD_TICKS.get();
+        final int basePeriod = Cycle.period(base, false);
+        final int period = Cycle.period(base, surge);
+        final int offsetTicks = Config.ARENA_PIEGE_PRESS_OFFSET_TICKS.get();
+        if (cycleRunning)
+        {
+            clock++;
+        }
         for (final State state : states.values())
         {
             if (cycleRunning)
             {
-                state.phase = Cycle.next(state.phase, period);
-                if (state.phase == 0 && state.forced < 0)
+                final boolean inBlow = state.armed && state.phase + 1 < Cycle.END;
+                final int offset = Cycle.scaled(Cycle.offset(state.press.offset(), offsetTicks), period, basePeriod);
+                state.phase = Cycle.next(state.phase, state.armed, clock, period, offset);
+                if (!inBlow)
                 {
-                    state.armed = true;
-                    state.startBlow(Set.of(), null);
-                    warn(level, state.press, Cycle.STRIKE);
-                }
-                else if (state.armed && state.phase >= Cycle.END)
-                {
+                    // resting: a blow starts only from its warning, never halfway (a press set back mid-blow waits)
                     state.armed = false;
+                    if (state.phase == 0 && state.forced < 0)
+                    {
+                        state.armed = true;
+                        state.startBlow(Set.of(), null);
+                        warn(level, state.press, Cycle.STRIKE);
+                    }
                 }
             }
             final int stage = state.stage();
@@ -601,6 +626,7 @@ public final class PiegePresses
         }
         laid.clear();
         states.clear();
+        clock = -1;
         cachedLayout = null;
         cachedPresses = List.of();
         cycleRunning = true;

@@ -89,34 +89,82 @@ class PiegePressesTest
     void aSurgeStartingMidBlowLetsTheBlowEnd()
     {
         // a press 30 ticks into its blow (head down) when the Surge halves the period: the blow goes on to its end
-        int phase = 30;
         final int surge = Cycle.period(120, true);
-        int laidMax = 0;
-        boolean restartedEarly = false;
-        for (int t = 0; t < Cycle.END; t++)
+        int phase = 30;
+        for (int t = 0; phase + 1 < Cycle.END; t++)
         {
-            phase = Cycle.next(phase, surge);
-            if (phase == 0 && t < Cycle.END - 31)
-            {
-                restartedEarly = true;
-            }
-            laidMax = Math.max(laidMax, Cycle.depth(phase));
+            final int was = phase;
+            phase = Cycle.next(phase, true, 1000 + t, surge, 0);
+            assertEquals(was + 1, phase, "la surtension coupe le coup en cours");
         }
-        assertTrue(!restartedEarly, "la surtension coupe le coup en cours");
-        // a press resting at phase 100 wraps at once under the shorter period
-        assertEquals(0, Cycle.next(100, surge));
-        assertTrue(laidMax > 0);
+        assertEquals(Cycle.END - 1, phase);
+        // a press at rest is set back on the common clock at once under the shorter period
+        assertEquals(Cycle.phase(1000, surge, 10), Cycle.next(100, false, 1000, surge, 10));
+    }
+
+    @Test
+    void thePressesStayOffsetDuringAndAfterTheSurge()
+    {
+        // the six presses of the Piège, a Surge from tick 500 to 800, then 1 200 ticks: never two strikes on the same
+        // tick, and at the end every press is back on its offset of the file (the bug: three presses in step for good)
+        final int base = Cycle.period(120, false);
+        final int[] offsets = new int[6];
+        final int[] phases = new int[6];
+        final boolean[] armed = new boolean[6];
+        for (int k = 0; k < 6; k++)
+        {
+            offsets[k] = Cycle.offset(k * Cycle.FILE_OFFSET_STEP, 20);
+            phases[k] = Cycle.phase(-1, base, offsets[k]);
+        }
+        final int[] surgeStrikes = new int[6];
+        for (int clock = 0; clock < 2000; clock++)
+        {
+            final boolean surge = clock >= 500 && clock < 800;
+            final int period = Cycle.period(120, surge);
+            int strikesNow = 0;
+            for (int k = 0; k < 6; k++)
+            {
+                final boolean inBlow = armed[k] && phases[k] + 1 < Cycle.END;
+                phases[k] = Cycle.next(phases[k], armed[k], clock, period, Cycle.scaled(offsets[k], period, base));
+                if (!inBlow)
+                {
+                    armed[k] = phases[k] == 0;
+                }
+                if (armed[k] && phases[k] == Cycle.STRIKE)
+                {
+                    strikesNow++;
+                    if (surge)
+                    {
+                        surgeStrikes[k]++;
+                    }
+                }
+            }
+            assertTrue(strikesNow <= 1, "deux presses frappent ensemble au tick " + clock + (surge ? " (surtension)" : ""));
+        }
+        final Set<Integer> finalPhases = new HashSet<>();
+        for (int k = 0; k < 6; k++)
+        {
+            assertEquals(Cycle.phase(1999, base, offsets[k]), phases[k], "la presse " + k + " a perdu son décalage après la surtension");
+            assertTrue(finalPhases.add(phases[k]), "deux presses en phase après la surtension");
+            assertTrue(surgeStrikes[k] >= 4, "la presse " + k + " ne frappe pas en double cadence : " + surgeStrikes[k]);
+        }
     }
 
     private static int blows(final int base, final boolean surge, final int ticks)
     {
         final int period = Cycle.period(base, surge);
         int phase = period - 1;
+        boolean armed = false;
         int count = 0;
         for (int t = 0; t < ticks; t++)
         {
-            phase = Cycle.next(phase, period);
-            if (phase == Cycle.STRIKE)
+            final boolean inBlow = armed && phase + 1 < Cycle.END;
+            phase = Cycle.next(phase, armed, t, period, 0);
+            if (!inBlow)
+            {
+                armed = phase == 0;
+            }
+            if (armed && phase == Cycle.STRIKE)
             {
                 count++;
             }

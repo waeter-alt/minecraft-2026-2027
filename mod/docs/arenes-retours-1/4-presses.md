@@ -13,7 +13,7 @@ Les 6 marteaux des couloirs nord et sud (têtes de laiton au-dessus des tapis Cr
 | coup (Y87) | son de frappe grave, explosion et fumée au sol ; la tête reste 10 ticks en bas |
 | remontée | couche par couche, une toutes les 10 ticks (30 ticks du coup au repos) |
 
-- Cadence : un coup toutes les 6 s par presse (`arena.piege.pressPeriodTicks` = 120), les 6 presses décalées de 20 ticks (`pressOffsetTicks`), de la grande salle vers le rempart : la vague suit le sens des tapis. Pendant la Surtension, **double cadence** (période divisée par 2, jamais sous 60 ticks) ; un coup en cours va toujours à son terme.
+- Cadence : un coup toutes les 6 s par presse (`arena.piege.pressPeriodTicks` = 120), les 6 presses décalées de 20 ticks (`pressOffsetTicks`), de la grande salle vers le rempart : la vague suit le sens des tapis. Pendant la Surtension, **double cadence** (période divisée par 2, jamais sous 60 ticks) ; un coup en cours va toujours à son terme. Les presses suivent une **horloge commune** : une presse au repos est recalée chaque tick sur cette horloge et son décalage, et les décalages se resserrent avec la période (0, 10… 50 ticks sur 60). Elles restent donc décalées pendant la Surtension et le redeviennent exactement après (avant ce correctif, 3 presses sur 6 se calaient ensemble pour le reste de la partie).
 - **Écrasé = mort**, même sous la protection d'apparition (type de dégâts `interregne:arene_presse`, qui passe l'armure, le bouclier et l'invulnérabilité). Coup de la cadence : mort sans auteur, le dernier frappeur des 10 s prend le kill. Coup de console : le tireur prend le kill si la victime est son ennemie ; un coéquipier du tireur meurt quand même, sans crédit.
 - **Joueur épargné** (immunité aux pièges du camp qui a pris le Noyau, ou joueur épargné par les options du coup) : la couche qui croiserait son corps **n'est pas posée**, la tête s'arrête au-dessus de lui pour ce coup (piston bloqué, étincelles). Les ennemis dans la même colonne meurent quand même. Jamais de joueur muré.
 - Les morts et les joueurs en zone sûre ne comptent pas (`ArenaTargets.fighters`) : une tête descend à travers un mort sans le retuer.
@@ -45,7 +45,7 @@ python arene_pvp_piege.py && python arene_pvp_json.py piege   # régénère le .
 python verif_presses_piege.py                                 # 6 lignes OK + dalles OK, code 0
 ```
 
-GameTests (`ArenaPiegeTests`) : `aPlayerCrushedUnderAPressDies`, `aPressSparesTheShelteredAndTheDead`, `aPressStopsAboveASparedPlayer`, `pressBlocksAreGivenBackOnClose`, `theHammerConsoleSlamsTheCorridor`. JUnit `PiegePressesTest` : phases d'un coup, décalages, double cadence qui ne coupe jamais un coup.
+GameTests (`ArenaPiegeTests`) : `aPlayerCrushedUnderAPressDies`, `aPressSparesTheShelteredAndTheDead`, `aPressStopsAboveASparedPlayer`, `pressBlocksAreGivenBackOnClose`, `theHammerConsoleSlamsTheCorridor`. JUnit `PiegePressesTest` : phases d'un coup, décalages, double cadence qui ne coupe jamais un coup, décalages tenus pendant et après une Surtension (`thePressesStayOffsetDuringAndAfterTheSurge`).
 
 ## Écarts à la conception
 
