@@ -3,6 +3,8 @@
 # sous heavy.sh depuis <worktree>/mod.
 #   ARENES="feu portes"        n'en faire que certaines (defaut : les 7)
 #   PASSES="repos eruption"    n'en faire que certaines passes (defaut : repos + toutes celles declarees dans le fichier)
+#   POSES_FICHIER=<fichier>    lire les poses et passes dans ce fichier au lieu de tools/captures-arenes/<arene>.txt
+#                              (une seule arene dans ARENES, ex. ARENES=piege POSES_FICHIER=tools/captures-arenes/piege-objets.txt)
 #   OUT=<dossier>              ou ranger les images (defaut : verif-controle/routeshot) : <OUT>/<arene>/ pour le repos,
 #                              <OUT>/<arene>-<passe>/ pour une passe
 # Passe "repos" : toutes les poses qui n'appartiennent a aucune passe declaree, sans HUD.
@@ -120,7 +122,8 @@ REQ
 }
 
 for a in ${ARENES:-croissant feu jungle piege portes tenebres abysses}; do
-  F="tools/captures-arenes/$a.txt"
+  # POSES_FICHIER : un autre fichier de poses que celui de l'arene (ex. tools/captures-arenes/piege-objets.txt)
+  F="${POSES_FICHIER:-tools/captures-arenes/$a.txt}"
   POSES=$(tr -d '\r' < "$F" | grep -v '^#' | grep -v '^\s*$')
   # passes declarees
   mapfile -t DECL < <(tr -d '\r' < "$F" | grep '^#! passe|')
