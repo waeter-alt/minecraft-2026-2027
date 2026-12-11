@@ -1,0 +1,58 @@
+{
+  "textures": {
+    "0": "interregne:block/mat_ecriteau_ecuries",
+    "particle": "interregne:block/mat_ecriteau_ecuries"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        0,
+        2
+      ],
+      "to": [
+        16,
+        16,
+        8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            2,
+            0,
+            4,
+            2
+          ],
+          "texture": "#0"
+        },
+        "south": {
+          "uv": [
+            6,
+            2,
+            8,
+            4
+          ],
+          "texture": "#0"
+        },
+        "up": {
+          "uv": [
+            0.3,
+            0,
+            0.4,
+            0.5
+          ],
+          "texture": "#0"
+        },
+        "down": {
+          "uv": [
+            0.3,
+            0,
+            0.4,
+            0.5
+          ],
+          "texture": "#0"
+        }
+      }
+    }
+  ]
+}
