@@ -195,10 +195,14 @@ public final class Empire extends SavedData
             deliveries.put(colony, entry);
         });
         tag.put("delivered", deliveries);
+        if (cityZone != null)
+        {
+            tag.put("cityZone", cityZone.save());
+        }
         return tag;
     }
 
-    private static Empire load(final CompoundTag tag, final HolderLookup.Provider provider)
+    static Empire load(final CompoundTag tag, final HolderLookup.Provider provider)
     {
         final Empire empire = new Empire();
         tag.getList("intendants", Tag.TAG_STRING).forEach(entry -> empire.intendants.add(UUID.fromString(entry.getAsString())));
@@ -221,6 +225,7 @@ public final class Empire extends SavedData
             entry.getAllKeys().forEach(crate -> crates.put(crate, entry.getInt(crate)));
             empire.delivered.put(colony, crates);
         }
+        empire.cityZone = CityZone.load(tag.contains("cityZone", Tag.TAG_COMPOUND) ? tag.getCompound("cityZone") : null);
         return empire;
     }
 }

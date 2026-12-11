@@ -117,7 +117,7 @@ Le thème de cité placeholder a été choisi absent de la musique de survie nor
 - **Forme** : un carré centré sur un point, de demi-côté `rayon`, sur toute la hauteur, dans une dimension. Un carré parce que la citadelle est un carré (`/interregne citadelle generer`).
 - **Marge** : le thème démarre 6 blocs avant les murs. Une fois dedans, il faut dépasser le bord de 8 blocs pour être « dehors » : franchir la ligne ne fait pas jouer et couper le thème en boucle.
 - **Données** : dans l'état de l'Empire (`Empire.cityZone`), sauvegardé avec le monde. Envoyée au client à la connexion et à chaque changement (`CityZonePayload`) : la musique est locale à chaque joueur, c'est le client qui regarde s'il est dedans.
-- **Définition** : `/interregne citadelle generer` pose la zone toute seule (demi-taille + 6). Pour une cité construite à la main : debout au centre, `/interregne musique cite definir <rayon>` ; `retirer` ; `info`. Opérateurs (permission 2).
+- **Définition** : la génération de la cité impériale (`/interregne cite generer <couche> <x> <y> <z>`, quelle que soit la couche, `tout` compris) pose la zone toute seule : le plus petit carré qui contient l'enceinte et ses tours, + 6, centré sur les murs et pas sur la fontaine, car le bastion nord va bien plus loin que la porte sud. Pour une cité construite à la main : debout au centre, `/interregne musique cite definir <rayon>` ; `retirer` ; `info`. Opérateurs (permission 2).
 
 ## Les mini-jeux
 

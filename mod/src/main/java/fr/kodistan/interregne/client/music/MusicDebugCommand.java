@@ -53,7 +53,7 @@ public final class MusicDebugCommand
         final CityZone city = ClientMusic.cityZone();
         if (city == null)
         {
-            say("Zone de la cité : aucune (le serveur n'en a pas défini : /interregne musique cite definir <rayon>)");
+            say("Zone de la cité : aucune (la génération de la cité la pose ; pour une cité faite à la main : /interregne musique cite definir <rayon>)");
         }
         else if (mc.player != null)
         {

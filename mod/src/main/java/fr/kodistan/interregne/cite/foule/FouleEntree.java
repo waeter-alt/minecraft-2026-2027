@@ -12,6 +12,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -19,8 +20,8 @@ import java.util.UUID;
 
 /**
  * Sends the crowd to a player who enters the city or logs in inside it. Its own subscriber: it reads the city zone the
- * music uses ({@link CityZone}) without touching the music's tracker. A world whose zone was never set falls back on the
- * ways' own bounds. Under the measuring switch nothing is sent: the old crowd of entities is back instead.
+ * music uses ({@link CityZone}) without touching the music's tracker, together with the ways' own bounds. Under the
+ * measuring switch nothing is sent: the old crowd of entities is back instead.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID)
 public final class FouleEntree
@@ -63,14 +64,21 @@ public final class FouleEntree
         {
             return false;
         }
-        final CityZone zone = Empire.get(player.server).cityZone();
-        if (zone != null)
+        return dedans(dim, player.getX(), player.getZ(), Empire.get(player.server).cityZone(), foule.bornes(), avant);
+    }
+
+    /**
+     * Inside the music's zone or inside the ways' bounds plus {@link #MARGE}: the zone only adds, so the crowd still
+     * arrives as early at the south gate and still reaches a player on a way that runs past the zone.
+     */
+    static boolean dedans(final String dim, final double x, final double z, @Nullable final CityZone zone, final int[] b, final boolean avant)
+    {
+        if (zone != null && zone.contains(dim, x, z, avant))
         {
-            return zone.contains(dim, player.getX(), player.getZ(), avant);
+            return true;
         }
-        final int[] b = foule.bornes();
         final int marge = MARGE + (avant ? CityZone.HYSTERESIS : 0);
-        return player.getX() >= b[0] - marge && player.getX() <= b[2] + 1 + marge && player.getZ() >= b[1] - marge && player.getZ() <= b[3] + 1 + marge;
+        return x >= b[0] - marge && x <= b[2] + 1 + marge && z >= b[1] - marge && z <= b[3] + 1 + marge;
     }
 
     /** Sends the crowd as it is now (ways and zones of the moment) to this player. */
