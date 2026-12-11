@@ -11,11 +11,13 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -29,8 +31,13 @@ import java.util.Map;
  *   <li>While the player captures a hill, the bar fills with the capture, the plate shakes faster and faster and the
  *   figure blinks gold. The capture is worked out here from the objectives the client already has (position, radius,
  *   progress, contested, holder), run on between two packets: no network change.</li>
- *   <li>Each gain the server sends (channel {@code influence}: kill, bounty, streak, objective) flies as a « +N » from
- *   the left of the crosshair to the right of the gauge, then flashes, chimes, and the figure rolls up.</li>
+ *   <li>Each gain the server sends (channel {@code influence}: kill, bounty, streak, objective) puts the gauge in the
+ *   spotlight (docs/oneshot/arenes-retours-2-conception.md, 3.2): it slides above the crosshair and grows about five
+ *   times longer ({@link Phase#GO}), shows the « +N » in its source's colour and the source in words
+ *   ({@link Phase#HOLD}, longer with each new gain, 3 s at most), then goes back ({@link Phase#RETURN}). Its place is
+ *   chosen once, as it sets off ({@link InfluenceSpotlight#place}); when that place gets cut (the top centre stack, a
+ *   vanilla title), it goes back at once, never to another place. Where nothing fits, it grows where it is.</li>
+ *   <li>Each « +N » pops in the plate, then flashes, chimes, and the figure rolls up.</li>
  * </ul>
  */
 public final class InfluenceGauge
@@ -38,7 +45,7 @@ public final class InfluenceGauge
     /** The channel of the gains, {@code ArenaScoring.INFLUENCE_CHANNEL} on the server. */
     public static final String CHANNEL = "influence";
 
-    public static final int HEIGHT = 18;
+    public static final int HEIGHT = InfluenceSpotlight.ROW;
     private static final int ICON = 12;
     private static final ResourceLocation ICON_TEXTURE = ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "textures/gui/hud_influence.png");
     private static final ResourceLocation GAIN_SOUND = ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "arene.influence.gain");
@@ -49,48 +56,65 @@ public final class InfluenceGauge
     private static final int PURPLE = 0xFFB27CFF;
     private static final int GOLD = 0xFFFFC940;
     private static final int TRACK = 0x80000000;
+    private static final int SOURCE_TEXT = 0xFFE8DDFF;
 
     private static final int KILL_COLOUR = 0xFFFFFFFF;
     private static final int BOUNTY_COLOUR = 0xFFFFD34A;
     private static final int STREAK_COLOUR = 0xFFFF9A1F;
     private static final int OBJECTIVE_COLOUR = 0xFF5BE36B;
 
-    static final long FLY_MS = 800;
-    static final long STAGGER_MS = 120;
+    static final long GO_MS = 180;
+    static final long HOLD_MS = 1600;
+    /** A new gain makes the hold longer, never past this from the hold's start. */
+    static final long HOLD_MAX_MS = 3000;
+    static final long RETURN_MS = 250;
+    /** A « +N » jumps and fades in over this, then counts: flash, chime, roll. */
+    static final long POP_MS = 300;
     static final long ROLL_MS = 600;
     static final long FLASH_MS = 300;
-    static final int MAX_FLYING = 4;
-    /** The « +N » start this far left of the crosshair (its right edge) and this far above it. */
-    private static final int START_CLEAR = 24;
-    private static final int START_RISE = 18;
+    /** The « +N » in the spotlight, this many times the font. */
+    private static final float GAIN_SIZE = 1.25F;
     /** A capture is run on from the last two packets at most this long after the last one (one comes a second). */
     private static final long EXTRAPOLATE_MS = 1200;
     /** Height of a hill, which the client is not told: the server checks from 1 under its centre to its height. */
     private static final double HILL_HEIGHT = 4;
 
-    /** A « +N » on its way. */
-    static final class Flyer
+    /** Where the gauge is in its trip to the spotlight. */
+    enum Phase
     {
-        int amount;
-        final int colour;
-        final long start;
-
-        Flyer(final int amount, final int colour, final long start)
-        {
-            this.amount = amount;
-            this.colour = colour;
-            this.start = start;
-        }
+        REST, GO, HOLD, RETURN
     }
 
-    private static final List<Flyer> FLYING = new ArrayList<>();
-    private static long lastStart;
+    /** A gain not counted yet: it pops, then lands. */
+    private record Gain(int amount, long start)
+    {
+    }
+
+    private static final List<Gain> PENDING = new ArrayList<>();
     private static long flashAt = Long.MIN_VALUE / 2;
     private static boolean rolling;
     private static long rollFrom;
     private static long rollTo;
     private static long rollStart;
     private static long seenEntry = -1;
+
+    private static Phase phase = Phase.REST;
+    private static long goStart;
+    private static long holdEnd;
+    private static long returnStart;
+    /** The place taken, chosen at the first frame of the trip; null before. */
+    @Nullable
+    private static InfluenceSpotlight.Rect place;
+    private static boolean grownInPlace;
+    /** Where the trip starts from, and where the return does: the plate as last drawn. */
+    @Nullable
+    private static InfluenceSpotlight.Rect from;
+    @Nullable
+    private static InfluenceSpotlight.Rect lastDrawn;
+    /** The « +N » shown in the spotlight (the gains of this trip added up), its source, when the last one came. */
+    private static int shownGain;
+    private static String shownSource = "";
+    private static long popAt = Long.MIN_VALUE / 2;
 
     /** The capture: the payload last seen, the two last values received and when, the value drawn. */
     private static ArenaGimmickPayload seenState;
@@ -102,6 +126,9 @@ public final class InfluenceGauge
 
     /** UiShot: the clock stands still at this moment, 0 for the real one. */
     private static long frozenAt;
+    /** UiShot: frames drawn since the capture was set up, and how many of them work the place out again. */
+    private static int demoFrames;
+    private static final int DEMO_SETTLE_FRAMES = 4;
 
     private InfluenceGauge()
     {
@@ -114,8 +141,10 @@ public final class InfluenceGauge
         REST,
         /** The player in a hill at 60 % (the objectives must have it around the player). */
         CAPTURE,
-        /** Two « +N » flying, a flash just gone off, the figure rolling up. */
-        GAINS
+        /** In the spotlight, a second « +N » popping, a flash just gone off, the figure rolling up. */
+        GAINS,
+        /** In the middle of the spotlight's hold, « +12 » for a bounty. */
+        SPOTLIGHT
     }
 
     static long now()
@@ -126,15 +155,23 @@ public final class InfluenceGauge
     /** The gauge back to rest, the clock running (each HUD capture starts with it). */
     public static void reset()
     {
-        FLYING.clear();
-        lastStart = 0;
+        PENDING.clear();
         flashAt = Long.MIN_VALUE / 2;
         rolling = false;
+        phase = Phase.REST;
+        place = null;
+        from = null;
+        lastDrawn = null;
+        grownInPlace = false;
+        shownGain = 0;
+        shownSource = "";
+        popAt = Long.MIN_VALUE / 2;
         seenState = null;
         lastValue = -1;
         prevValue = -1;
         shownCapture = 0;
         frozenAt = 0;
+        demoFrames = 0;
         seenEntry = ClientArena.enteredAtMillis();
     }
 
@@ -147,20 +184,34 @@ public final class InfluenceGauge
         reset();
         final long now = System.currentTimeMillis();
         frozenAt = now;
-        if (demo == Demo.CAPTURE)
+        switch (demo)
         {
-            shownCapture = 0.6F;
-        }
-        else if (demo == Demo.GAINS)
-        {
-            FLYING.add(new Flyer(12, BOUNTY_COLOUR, now - FLY_MS * 3 / 4));
-            FLYING.add(new Flyer(5, KILL_COLOUR, now - FLY_MS * 9 / 20));
-            lastStart = now - FLY_MS * 9 / 20;
-            flashAt = now - FLASH_MS / 3;
-            rolling = true;
-            rollStart = now - ROLL_MS / 2;
-            rollFrom = 12;
-            rollTo = 20;
+            case CAPTURE -> shownCapture = 0.6F;
+            case GAINS ->
+            {
+                startTrip(now - GO_MS - HOLD_MS / 4);
+                shownGain = 12;
+                shownSource = "prime";
+                popAt = now - POP_MS / 2;
+                shownGain += 5;
+                shownSource = "kill";
+                PENDING.add(new Gain(5, now - POP_MS / 2));
+                flashAt = now - FLASH_MS / 3;
+                rolling = true;
+                rollStart = now - ROLL_MS / 2;
+                rollFrom = 20;
+                rollTo = 32;
+            }
+            case SPOTLIGHT ->
+            {
+                startTrip(now - GO_MS - HOLD_MS / 2);
+                shownGain = 12;
+                shownSource = "prime";
+                popAt = goStart;
+            }
+            default ->
+            {
+            }
         }
     }
 
@@ -170,7 +221,7 @@ public final class InfluenceGauge
         onGain(payload.kind(), Math.round(payload.strength()));
     }
 
-    /** A gain of Influence just paid to this player: a « +N » takes off. */
+    /** A gain of Influence just paid to this player: the gauge comes to the spotlight, or stays there longer. */
     public static void onGain(final String source, final int amount)
     {
         if (amount <= 0)
@@ -178,15 +229,57 @@ public final class InfluenceGauge
             return;
         }
         final long now = now();
-        if (FLYING.size() >= MAX_FLYING)
+        advance(now);
+        PENDING.add(new Gain(amount, now));
+        if (phase == Phase.GO || phase == Phase.HOLD)
         {
-            // Never more than four on screen: the next ones add to the last one leaving
-            FLYING.get(FLYING.size() - 1).amount += amount;
-            return;
+            shownGain += amount;
+            holdEnd = Math.min(Math.max(holdEnd, now + HOLD_MS), goStart + GO_MS + HOLD_MAX_MS);
         }
-        final long start = Math.max(now, lastStart + STAGGER_MS);
-        lastStart = start;
-        FLYING.add(new Flyer(amount, colour(source), start));
+        else
+        {
+            // From rest, or on the way back: off again from where the plate is
+            from = lastDrawn;
+            startTrip(now);
+            shownGain = amount;
+        }
+        shownSource = source;
+        popAt = now;
+    }
+
+    private static void startTrip(final long start)
+    {
+        phase = Phase.GO;
+        goStart = start;
+        holdEnd = start + GO_MS + HOLD_MS;
+        place = null;
+        grownInPlace = false;
+    }
+
+    /** The phase at this moment. */
+    private static void advance(final long now)
+    {
+        if (phase == Phase.GO && now - goStart >= GO_MS)
+        {
+            phase = Phase.HOLD;
+        }
+        if (phase == Phase.HOLD && now >= holdEnd)
+        {
+            goBack(holdEnd);
+        }
+        if (phase == Phase.RETURN && now - returnStart >= RETURN_MS)
+        {
+            phase = Phase.REST;
+            place = null;
+            from = null;
+        }
+    }
+
+    private static void goBack(final long at)
+    {
+        phase = Phase.RETURN;
+        returnStart = at;
+        from = lastDrawn != null ? lastDrawn : place;
     }
 
     static int colour(final String source)
@@ -200,15 +293,29 @@ public final class InfluenceGauge
         };
     }
 
+    /** The key of the source in words. */
+    static String sourceKey(final String source)
+    {
+        return "interregne.arena.influence.source." + switch (source)
+        {
+            case "prime" -> "bounty";
+            case "serie" -> "streak";
+            case "objectif" -> "objective";
+            default -> "kill";
+        };
+    }
+
     /**
-     * Draws the gauge and the « +N » on their way, in the HUD's scaled space.
+     * Draws the gauge, at rest or in the spotlight, in the HUD's scaled space.
      *
      * @param influence   the session's Influence the server last told
-     * @param columnRight the right edge of the bonuses above: the « +N » never cross that column
-     * @return the right edge of the gauge
+     * @param columnTop   the top of the left column (the bonuses above the gauge)
+     * @param columnRight the right edge of the bonuses above
+     * @param scene       what the last frame drew, its column left out (worked out here)
+     * @return the right edge of the gauge's place at rest
      */
-    static int draw(final GuiGraphics graphics, final Font font, final int x, final int y, final long influence, final int columnRight,
-      final float scale)
+    static int draw(final GuiGraphics graphics, final Font font, final int x, final int y, final long influence, final int columnTop,
+      final int columnRight, final InfluenceSpotlight.Scene scene, final float scale)
     {
         final long now = now();
         // Another arena entered (or another UiShot capture set up): the old gains and a frozen demo go
@@ -217,13 +324,72 @@ public final class InfluenceGauge
             reset();
         }
         land(now);
+        advance(now);
         final long figure = figure(now, influence);
         final float capture = capture(now);
         final boolean capturing = capture >= 0;
 
         final String text = Long.toString(figure);
-        final int textX = x + 3 + ICON + 3;
-        final int right = textX + Math.max(font.width(text), font.width("000")) + 4;
+        final int restWidth = 3 + ICON + 3 + Math.max(font.width(text), font.width("000")) + 4;
+        final InfluenceSpotlight.Rect rest = new InfluenceSpotlight.Rect(x, y, x + restWidth, y + HEIGHT);
+        final InfluenceSpotlight.Scene full = new InfluenceSpotlight.Scene(scene.width(), scene.height(), scene.aimY(), scene.stackBottom(),
+          new InfluenceSpotlight.Rect(x, columnTop, Math.max(columnRight, rest.right()), rest.bottom()), scene.feed(), scene.title());
+
+        if (frozenAt != 0 && (phase == Phase.GO || phase == Phase.HOLD) && demoFrames < DEMO_SETTLE_FRAMES)
+        {
+            // A capture's first frames still see the last capture's HUD: its place is worked out again for a few frames,
+            // then kept as in a real trip
+            demoFrames++;
+            place = null;
+        }
+        if ((phase == Phase.GO || phase == Phase.HOLD) && place == null)
+        {
+            place = InfluenceSpotlight.place(full, restWidth);
+            grownInPlace = place == null;
+            if (grownInPlace)
+            {
+                place = InfluenceSpotlight.inPlace(full, x, y, restWidth);
+            }
+            if (from == null)
+            {
+                from = rest;
+            }
+        }
+        if ((phase == Phase.GO || phase == Phase.HOLD) && place != null
+          && (grownInPlace ? InfluenceSpotlight.collidesInPlace(place, full) : InfluenceSpotlight.collides(place, full)))
+        {
+            goBack(now);
+        }
+
+        final InfluenceSpotlight.Rect shown;
+        final boolean wide;
+        switch (phase)
+        {
+            case GO ->
+            {
+                final float t = ease((now - goStart) / (float) GO_MS);
+                shown = lerp(from, place, t);
+                wide = t >= 0.8F;
+            }
+            case HOLD ->
+            {
+                shown = place;
+                wide = true;
+            }
+            case RETURN ->
+            {
+                final float t = ease((now - returnStart) / (float) RETURN_MS);
+                shown = lerp(from, rest, t);
+                wide = t < 0.3F;
+            }
+            default ->
+            {
+                shown = rest;
+                wide = false;
+            }
+        }
+        lastDrawn = shown;
+
         int dx = 0;
         int dy = 0;
         if (capturing)
@@ -233,50 +399,121 @@ public final class InfluenceGauge
             dx = (int) Math.round(Math.sin(now * speed));
             dy = (int) Math.round(Math.cos(now * speed * 1.3));
         }
-        final int left = x + dx;
-        final int top = y + dy;
-        final int plateRight = right + dx;
+        final int left = shown.left() + dx;
+        final int top = shown.top() + dy;
+        final int right = shown.right() + dx;
+        final int bottom = shown.bottom() + dy;
 
         final long sinceFlash = now - flashAt;
         final boolean flash = sinceFlash >= 0 && sinceFlash < FLASH_MS;
         final float fade = flash ? 1F - sinceFlash / (float) FLASH_MS : 0F;
         if (flash)
         {
-            graphics.fill(left - 2, top - 2, plateRight + 2, top + HEIGHT + 2, (int) (fade * 0x90) << 24 | 0xFFFFFF);
+            graphics.fill(left - 2, top - 2, right + 2, bottom + 2, (int) (fade * 0x90) << 24 | 0xFFFFFF);
         }
-        InterregneHud.roundedPlate(graphics, left, top, plateRight, top + HEIGHT, VELVET, VELVET_EDGE, VELVET_LIGHT);
+        InterregneHud.roundedPlate(graphics, left, top, right, bottom, VELVET, VELVET_EDGE, VELVET_LIGHT);
         graphics.blit(ICON_TEXTURE, left + 3, top + 3, ICON, ICON, 0, 0, 16, 16, 16, 16);
         final boolean blink = capturing && (now / 250) % 2 == 0;
-        graphics.drawString(font, text, textX + dx, top + 3, blink ? GOLD : PURPLE, true);
-        final int barLeft = textX + dx;
-        final int barRight = plateRight - 4;
-        graphics.fill(barLeft, top + HEIGHT - 4, barRight, top + HEIGHT - 2, TRACK);
+        final int textX = left + 3 + ICON + 3;
+        graphics.drawString(font, text, textX, top + 3, blink ? GOLD : PURPLE, true);
+        final int figureRight = textX + Math.max(font.width(text), font.width("000"));
+        final int barRight = wide ? right - 4 : figureRight;
+        graphics.fill(textX, top + HEIGHT - 4, barRight, top + HEIGHT - 2, TRACK);
         if (capturing && capture > 0)
         {
-            graphics.fill(barLeft, top + HEIGHT - 4, barLeft + Math.round((barRight - barLeft) * Math.min(1F, capture)), top + HEIGHT - 2, GOLD);
+            graphics.fill(textX, top + HEIGHT - 4, textX + Math.round((barRight - textX) * Math.min(1F, capture)), top + HEIGHT - 2, GOLD);
+        }
+        if (wide)
+        {
+            wideContent(graphics, font, now, figureRight + 6, textX, top, right, bottom);
         }
         if (flash)
         {
-            graphics.fill(left + 1, top + 1, plateRight - 1, top + HEIGHT - 1, (int) (fade * 0x50) << 24 | 0xFFFFFF);
+            graphics.fill(left + 1, top + 1, right - 1, bottom - 1, (int) (fade * 0x50) << 24 | 0xFFFFFF);
         }
 
-        flyers(graphics, font, now, Math.max(right, columnRight) + 4, y + HEIGHT / 2 - 4, scale);
-        return right;
+        // The place is kept for the trip: the kill feed and the markers drawn after keep out of all of it
+        final InfluenceSpotlight.Rect taken = phase == Phase.GO || phase == Phase.HOLD ? place : shown;
+        GimmickHudLayer.cover((Math.min(taken.left(), left) - 1) * scale, (Math.min(taken.top(), top) - 1) * scale,
+          (Math.max(taken.right(), right) + 1) * scale, (Math.max(taken.bottom(), bottom) + 1) * scale);
+        return rest.right();
     }
 
-    /** The « +N » that arrived: removed, flash and chime. */
+    /**
+     * The spotlight's content after the figure: the « +N » in its source's colour, jumping in, then the source in words,
+     * under the figure on a second row, else beside the « +N » when there is room.
+     */
+    private static void wideContent(final GuiGraphics graphics, final Font font, final long now, final int gainX, final int textX, final int top,
+      final int right, final int bottom)
+    {
+        if (shownGain <= 0)
+        {
+            return;
+        }
+        final String gain = "+" + shownGain;
+        final float gainWidth = font.width(gain) * GAIN_SIZE;
+        if (gainX + gainWidth > right - 4)
+        {
+            return;
+        }
+        final float popped = Math.min(1F, Math.max(0F, (now - popAt) / (float) POP_MS));
+        final int alpha = Math.max(8, Math.round(255 * popped));
+        // A small jump: up 3 pixels, back down as it shows
+        final float jump = -3F * (float) Math.sin(Math.PI * popped);
+        graphics.pose().pushPose();
+        graphics.pose().translate(gainX, top + 2 + jump, 0);
+        graphics.pose().scale(GAIN_SIZE, GAIN_SIZE, 1);
+        graphics.drawString(font, gain, 0, 0, alpha << 24 | (colour(shownSource) & 0xFFFFFF), true);
+        graphics.pose().popPose();
+
+        final String source = Component.translatable(sourceKey(shownSource)).getString();
+        if (bottom - top >= InfluenceSpotlight.ROW + InfluenceSpotlight.SOURCE_ROW)
+        {
+            if (textX + font.width(source) <= right - 4)
+            {
+                graphics.drawString(font, source, textX, top + InfluenceSpotlight.ROW - 1, SOURCE_TEXT, true);
+            }
+        }
+        else
+        {
+            final int sourceX = Math.round(gainX + gainWidth) + 6;
+            if (sourceX + font.width(source) <= right - 4)
+            {
+                graphics.drawString(font, source, sourceX, top + 4, SOURCE_TEXT, true);
+            }
+        }
+    }
+
+    private static float ease(final float t)
+    {
+        final float c = Math.min(1F, Math.max(0F, t));
+        // Smooth start and end
+        return c * c * (3F - 2F * c);
+    }
+
+    private static InfluenceSpotlight.Rect lerp(@Nullable final InfluenceSpotlight.Rect a, final InfluenceSpotlight.Rect b, final float t)
+    {
+        if (a == null)
+        {
+            return b;
+        }
+        return new InfluenceSpotlight.Rect(Math.round(a.left() + (b.left() - a.left()) * t), Math.round(a.top() + (b.top() - a.top()) * t),
+          Math.round(a.right() + (b.right() - a.right()) * t), Math.round(a.bottom() + (b.bottom() - a.bottom()) * t));
+    }
+
+    /** The gains whose pop is over: counted, flash and chime. */
     private static void land(final long now)
     {
-        for (int i = FLYING.size() - 1; i >= 0; i--)
+        for (int i = PENDING.size() - 1; i >= 0; i--)
         {
-            final Flyer flyer = FLYING.get(i);
-            if (now - flyer.start >= FLY_MS)
+            final Gain gain = PENDING.get(i);
+            if (now - gain.start() >= POP_MS)
             {
-                FLYING.remove(i);
+                PENDING.remove(i);
                 flashAt = now;
                 if (frozenAt == 0)
                 {
-                    chime(flyer.amount);
+                    chime(gain.amount());
                 }
             }
         }
@@ -291,16 +528,16 @@ public final class InfluenceGauge
     }
 
     /**
-     * The figure drawn: the Influence the server told, less what is still on its way (it counts once arrived), rolled
-     * from the old value to the new over {@link #ROLL_MS}. A lower total with a « +N » in the air is the server's state
+     * The figure drawn: the Influence the server told, less what is still popping (it counts once landed), rolled from
+     * the old value to the new over {@link #ROLL_MS}. A lower total with a gain still popping is the server's state
      * arriving after the gain: the figure never rolls down for it.
      */
     private static long figure(final long now, final long influence)
     {
         long pending = 0;
-        for (final Flyer flyer : FLYING)
+        for (final Gain gain : PENDING)
         {
-            pending += flyer.amount;
+            pending += gain.amount();
         }
         final long target = Math.max(0, influence - pending);
         if (!rolling)
@@ -316,9 +553,9 @@ public final class InfluenceGauge
             rollTo = target;
             rollStart = now;
         }
-        else if (target < rollTo && FLYING.isEmpty())
+        else if (target < rollTo && PENDING.isEmpty())
         {
-            // Lower without a gain flying (a new session): straight to it
+            // Lower without a gain popping (a new session): straight to it
             rollFrom = target;
             rollTo = target;
             rollStart = now;
@@ -331,43 +568,6 @@ public final class InfluenceGauge
         final float t = Math.min(1F, Math.max(0F, (now - rollStart) / (float) ROLL_MS));
         final float eased = 1F - (1F - t) * (1F - t);
         return rollFrom + Math.round((rollTo - rollFrom) * eased);
-    }
-
-    private static void flyers(final GuiGraphics graphics, final Font font, final long now, final int endX, final int endY, final float scale)
-    {
-        if (FLYING.isEmpty())
-        {
-            return;
-        }
-        final int width = (int) (graphics.guiWidth() / scale);
-        final int height = (int) (graphics.guiHeight() / scale);
-        // From the left of the crosshair, up and left to the gauge's right: the path never crosses the crosshair, its hit
-        // marker, the « +N PV » on its right or the big announcement under it (retours 1, point 9: they piled up there)
-        final float startRight = width / 2F - START_CLEAR;
-        final float startY = height / 2F - START_RISE;
-        for (final Flyer flyer : FLYING)
-        {
-            final long elapsed = now - flyer.start;
-            if (elapsed < 0)
-            {
-                continue;
-            }
-            final String text = "+" + flyer.amount;
-            final float t = Math.min(1F, elapsed / (float) FLY_MS);
-            final float eased = t * t;
-            final float size = 1.6F - 0.8F * eased;
-            final float startX = Math.max(endX, startRight - font.width(text) * 1.6F);
-            final float px = startX + (endX - startX) * eased;
-            final float py = startY + (Math.max(endY, 0) - startY) * eased;
-            final int alpha = Math.max(4, (int) (255 * Math.min(1F, elapsed / 80F)));
-            graphics.pose().pushPose();
-            graphics.pose().translate(px, py, 0);
-            graphics.pose().scale(size, size, 1);
-            graphics.drawString(font, text, 0, 0, alpha << 24 | (flyer.colour & 0xFFFFFF), true);
-            graphics.pose().popPose();
-            // The objective markers, placed after, step aside rather than sit on it
-            GimmickHudLayer.cover(px * scale, py * scale, (px + (font.width(text) + 1) * size) * scale, (py + font.lineHeight * size) * scale);
-        }
     }
 
     /**

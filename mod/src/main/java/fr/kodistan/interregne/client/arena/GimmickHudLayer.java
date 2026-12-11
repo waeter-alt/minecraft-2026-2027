@@ -20,6 +20,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -397,6 +398,26 @@ public final class GimmickHudLayer
             }
         }
         return right;
+    }
+
+    /**
+     * The bottom of the top centre stack at the last frame, in GUI pixels, 0 when it was empty: the Influence gauge in
+     * the spotlight keeps under it (it is drawn before the stack).
+     */
+    static int lastCentreBottom()
+    {
+        int bottom = 0;
+        for (final Box box : LAST_CENTRE)
+        {
+            bottom = Math.max(bottom, box.bottom());
+        }
+        return bottom;
+    }
+
+    /** The boxes taken so far this frame, in GUI pixels: the kill feed steps down under them. */
+    static List<Box> covers()
+    {
+        return Collections.unmodifiableList(COVERS);
     }
 
     /**

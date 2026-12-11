@@ -26,6 +26,7 @@ import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.core.Holder;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffect;
@@ -53,11 +54,13 @@ import java.util.UUID;
  *   (cog).</li>
  *   <li>{@code arene-sous-titres}: the vanilla subtitles on, eight arena sounds just played around the player, over the
  *   HUD's bottom right corner (the streak's plate under them): the kill feed gives way to them.</li>
- *   <li>{@code arene-hud-complet}: the whole HUD at once (mod/docs/arenes-gameplay.md, 12), five bonuses over the
- *   Influence gauge with two « +N » flying to it.</li>
- *   <li>{@code arene-hud-influence}: the Influence gauge in three captures (mod/docs/arenes-retours-1/9-jauge.md):
- *   {@code -repos}, {@code -capture} (the player in a hill at 60 %, the gauge shaking) and {@code -gains} (two « +N »
- *   flying, a flash, the figure rolling up).</li>
+ *   <li>{@code arene-hud-complet}: the whole HUD at once (mod/docs/arenes-gameplay.md, 12), five bonuses, the
+ *   Influence gauge in the spotlight with a gain popping.</li>
+ *   <li>{@code arene-hud-influence}: the Influence gauge in five captures (mod/docs/arenes-retours-1/9-jauge.md):
+ *   {@code -repos}, {@code -capture} (the player in a hill at 60 %, the gauge shaking), {@code -gains} (in the spotlight
+ *   above the crosshair, a second « +N » popping, a flash, the figure rolling up; docs/oneshot/arenes-retours-2-
+ *   conception.md, 3.4), {@code -vedette} (the middle of its hold, « +12 » for a bounty) and {@code -vedette-pire} (with
+ *   « PENTAKILL », a bounty's banner, the full feed and the Noyau's overload title).</li>
  * </ul>
  * The client stays "in the arena" after the captures, until the next logout.
  */
@@ -119,11 +122,17 @@ public final class HudShots
                     captureAroundPlayer();
                     InfluenceGauge.demo(InfluenceGauge.Demo.CAPTURE);
                 }));
-                targets.add(new UiScenarios.Target("arene-hud-influence-gains", 0, () -> {
+                targets.add(new UiScenarios.Target("arene-hud-influence-gains", 10, () -> {
                     hud(new ArenaEnterPayload("portes", "Les Portes", "fermee"), 60_000);
                     Announcer.demo(null, 0, List.of());
                     InfluenceGauge.demo(InfluenceGauge.Demo.GAINS);
                 }));
+                targets.add(new UiScenarios.Target("arene-hud-influence-vedette", 10, () -> {
+                    hud(new ArenaEnterPayload("portes", "Les Portes", "fermee"), 60_000);
+                    Announcer.demo(null, 0, List.of());
+                    InfluenceGauge.demo(InfluenceGauge.Demo.SPOTLIGHT);
+                }));
+                targets.add(new UiScenarios.Target("arene-hud-influence-vedette-pire", 10, HudShots::spotlightWorst));
             }
             default -> {
                 return false;
@@ -169,12 +178,36 @@ public final class HudShots
         BountyHud.demoSince(400);
         HitMarkerHud.demo(ArenaHitPayload.Kind.KILL, 4);
         CommonClientParts.StreakRewardHud.demo("plein", 5);
-        // Five bonuses, the most the pedestals can stack, over the gauge with gains flying. Their ticks are 15 past a
+        // Five bonuses, the most the pedestals can stack, the gauge in the spotlight. Their ticks are 15 past a
         // second, like hud()'s: the seconds shown must not change during the capture
         ClientArena.onState(new ArenaStatePayload(4, 37, List.of(new ArenaStatePayload.Bonus("hate", 315, 400),
           new ArenaStatePayload.Bonus("bond", 255, 400), new ArenaStatePayload.Bonus("rage", 3015, 3600), new ArenaStatePayload.Bonus("bouclier", 55, 600),
           new ArenaStatePayload.Bonus("peau_de_fer", 215, 240)), 0, 0, "archere"));
         InfluenceGauge.demo(InfluenceGauge.Demo.GAINS);
+    }
+
+    /**
+     * The gauge in the spotlight in the busiest case around the crosshair: « PENTAKILL » with one more waiting, a bounty's
+     * banner at the top, the full kill feed under both rows of effect icons, the Noyau's overload title (vanilla) with
+     * its subtitle. The gauge must keep clear of all of it, and the feed step down under it.
+     */
+    private static void spotlightWorst()
+    {
+        hud(new ArenaEnterPayload("piege", "Le Piège", "fermee"), 60_000);
+        final Minecraft mc = Minecraft.getInstance();
+        final LocalPlayer player = mc.player;
+        final String self = player.getGameProfile().getName();
+        Announcer.demo(new Announcer.Announcement("interregne.arena.announce.penta", "interregne.arena.announce.streak.5", self, "penta", true),
+          900, List.of(new Announcer.Announcement("interregne.arena.announce.shutdown", null, "Ragnhild", "interruption", false)));
+        final ArenaGimmickPayload.Bounty bounty = new ArenaGimmickPayload.Bounty(UUID.nameUUIDFromBytes("prime".getBytes()), "WWWWWWWWWWWWWWWW", 6, 3,
+          player.position().add(new Vec3(-28, 2, -28).yRot((float) Math.toRadians(-player.getYRot()))));
+        GimmickHudLayer.demo(new ArenaGimmickPayload("piege", "", ArenaGimmickPayload.REST, 0, 0, List.of(), bounty, -1, 0, new CompoundTag()));
+        BountyHud.demoSince(400);
+        // As PiegeGimmick sends it at the Noyau's capture, kept up for the whole capture
+        mc.gui.setTimes(0, 20 * 60, 0);
+        mc.gui.setSubtitle(Component.translatable("interregne.arena.piege.overload_ours"));
+        mc.gui.setTitle(Component.translatable("interregne.arena.piege.overload"));
+        InfluenceGauge.demo(InfluenceGauge.Demo.SPOTLIGHT);
     }
 
     /** A hill around the player, their own, at 60 %: the gauge works the capture out as in a real one. */
@@ -300,6 +333,8 @@ public final class HudShots
         InfluenceGauge.reset();
         final Minecraft mc = Minecraft.getInstance();
         mc.setScreen(null);
+        // A title left by another capture (the worst spotlight's) would cover this one
+        mc.gui.clear();
         // The capture window is rarely the focused one: without this, the pause menu comes back over the HUD
         mc.options.pauseOnLostFocus = false;
         final LocalPlayer player = mc.player;

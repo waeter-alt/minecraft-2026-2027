@@ -28,6 +28,7 @@ import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.extensions.common.IClientMobEffectExtensions;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -37,8 +38,8 @@ import java.util.function.ToLongFunction;
 
 /**
  * The PvP HUD (mod/docs/mode-pvp.md, 6.1), drawn only in an arena, where the mod's own HUD hides: the arena's name in big
- * at the entry, the announcements, the kill feed under the vanilla effect icons, the ammunition and the streak bottom
- * right, the active bonuses and the session's Influence top left. The vanilla HUD stays.
+ * at the entry, the announcements, the kill feed under the vanilla effect icons, the streak bottom right, the active
+ * bonuses and the session's Influence top left (above the crosshair while a gain is shown). The vanilla HUD stays.
  * <p>
  * The small elements keep the size they have at GUI scale 2 above it, like the mod's HUD; the big texts are sized in
  * GUI scale too, never smaller than a floor in screen pixels, and never wider than 90 % of the screen.
@@ -223,6 +224,7 @@ public final class ArenaHudLayer
         }
         GimmickHudLayer.newFrame();
         final Font font = mc.font;
+        coverTitle(graphics, font);
         final long now = System.currentTimeMillis();
         final double guiScale = mc.getWindow().getGuiScale();
         final float scale = guiScale > 2 ? (float) (SCREEN_SIZE / guiScale) : 1F;
@@ -249,9 +251,13 @@ public final class ArenaHudLayer
         graphics.pose().scale(scale, scale, 1);
         final int width = (int) (graphics.guiWidth() / scale);
         final int height = (int) (graphics.guiHeight() / scale);
-        topLeft(graphics, font, state, FMLEnvironment.production ? MARGIN : Math.max(MARGIN, (int) Math.ceil(DEV_OVERLAY_BOTTOM / scale)), scale);
+        // What the last frame drew, for the Influence gauge's spotlight: the top centre stack and the feed come after it
+        final InfluenceSpotlight.Scene scene = new InfluenceSpotlight.Scene(width, height, (int) (crosshairPos(graphics)[1] / scale),
+          (int) Math.ceil(GimmickHudLayer.lastCentreBottom() / scale), null, LAST_FEED, titleBand(graphics, scale));
+        topLeft(graphics, font, state, FMLEnvironment.production ? MARGIN : Math.max(MARGIN, (int) Math.ceil(DEV_OVERLAY_BOTTOM / scale)), scene, scale);
         final int feedTop = (int) Math.ceil(Layout.feedTop(beneficial, harmful, mc.isDemo(), (int) (MARGIN * scale)) / scale);
-        killFeed(graphics, font, width, feedTop, (int) (subtitlesTop(graphics) / scale), now, scale);
+        killFeed(graphics, font, width, feedTop, (int) (subtitlesTop(graphics) / scale),
+          (int) ((graphics.guiHeight() / 2 + ANNOUNCE_CLEAR) / scale), now, scale);
         bottomRight(graphics, font, state, width, height, scale);
         graphics.pose().popPose();
 
@@ -261,7 +267,8 @@ public final class ArenaHudLayer
 
     // Top left: bonuses, then the Influence gauge (InfluenceGauge)
 
-    private static void topLeft(final GuiGraphics graphics, final Font font, final ArenaStatePayload state, final int top, final float scale)
+    private static void topLeft(final GuiGraphics graphics, final Font font, final ArenaStatePayload state, final int top,
+      final InfluenceSpotlight.Scene scene, final float scale)
     {
         final Minecraft mc = Minecraft.getInstance();
         int y = top;
@@ -283,7 +290,7 @@ public final class ArenaHudLayer
             widest = Math.max(widest, right);
             y += PLATE_HEIGHT + 2;
         }
-        final int right = InfluenceGauge.draw(graphics, font, MARGIN, y, state.influence(), widest, scale);
+        final int right = InfluenceGauge.draw(graphics, font, MARGIN, y, state.influence(), top, widest, scene, scale);
         // The gauge shakes by a pixel during a capture: covered with that pixel
         GimmickHudLayer.cover(MARGIN * scale, top * scale, (Math.max(widest, right) + 1) * scale, (y + InfluenceGauge.HEIGHT + 1) * scale);
     }
@@ -365,36 +372,111 @@ public final class ArenaHudLayer
 
     // Top right: the kill feed, under the effect icons
 
+    /** The kill feed's lines as the last frame drew them, in the scaled space: the Influence gauge's spotlight reads them. */
+    private static List<InfluenceSpotlight.Rect> LAST_FEED = List.of();
+    /** The big announcements start this far under the middle (GUI pixels): a line stepped down never goes past it. */
+    private static final int ANNOUNCE_CLEAR = 14;
+    /** The bottom of a vanilla title's subtitle under the middle, GUI pixels. */
+    private static final int TITLE_SUBTITLE_BOTTOM = 28;
+
     /**
      * @param bottom the GUI y the feed must not pass: the top of the vanilla subtitles, which stack up the same right
      *               edge; on a short screen the oldest lines give way to them
+     * @param stepFloor how far down a line stepped under a box drawn before it may go: the top of the announcements
      */
     private static void killFeed(final GuiGraphics graphics, final Font font, final int screenWidth, final int top, final int bottom,
-      final long now, final float scale)
+      final int stepFloor, final long now, final float scale)
     {
         final List<ClientArena.Received> lines = Layout.feed(withoutTrapDoubles(ClientArena.events()), ClientArena.Received::atMillis,
           received -> isFeedLine(received.event().kind()), now);
         final int right = screenWidth - MARGIN;
+        // What is drawn before the feed (the column, the Influence gauge in the spotlight): its lines step down under it
+        final List<InfluenceSpotlight.Rect> taken = new ArrayList<>();
+        for (final GimmickHudLayer.Box box : GimmickHudLayer.covers())
+        {
+            taken.add(new InfluenceSpotlight.Rect((int) Math.floor(box.left() / scale), (int) Math.floor(box.top() / scale),
+              (int) Math.ceil(box.right() / scale), (int) Math.ceil(box.bottom() / scale)));
+        }
+        final List<InfluenceSpotlight.Rect> drawn = new ArrayList<>();
         int y = top;
         for (final ClientArena.Received line : lines)
         {
-            if (y + FEED_LINE > bottom - Layout.GAP)
+            final int lineWidth = feedLineWidth(font, line.event());
+            float shrink = 1F;
+            final int wanted = y;
+            // Smaller beside the top centre stack, lower under what is drawn before: twice, the one may change the other
+            for (int pass = 0; pass < 2; pass++)
+            {
+                shrink = shrink(y, lineWidth, right, scale);
+                y = InfluenceSpotlight.dodge(new InfluenceSpotlight.Rect((int) Math.floor(right - lineWidth * shrink), y, right,
+                  y + (int) Math.ceil(FEED_LINE * shrink)), taken);
+            }
+            final int lineBottom = y + (int) Math.ceil(FEED_LINE * shrink);
+            if (lineBottom > bottom - Layout.GAP || y != wanted && lineBottom > stepFloor)
             {
                 break;
             }
-            // A long line beside the top centre stack (event, objectives) is drawn smaller rather than over it
-            final int lineWidth = feedLineWidth(font, line.event());
-            final int centre = GimmickHudLayer.centreRight(y * scale, (y + FEED_LINE) * scale);
-            final int room = centre <= 0 ? lineWidth : right - (int) Math.ceil(centre / scale) - Layout.GAP;
-            final float shrink = room >= lineWidth ? 1F : Math.max(0.5F, room / (float) lineWidth);
             graphics.pose().pushPose();
             graphics.pose().translate(right, y, 0);
             graphics.pose().scale(shrink, shrink, 1);
             feedLine(graphics, font, line.event(), 0, 0);
             graphics.pose().popPose();
             GimmickHudLayer.cover((right - lineWidth * shrink) * scale, y * scale, right * scale, (y + FEED_LINE * shrink) * scale);
-            y += (int) Math.ceil(FEED_LINE * shrink) + 1;
+            drawn.add(new InfluenceSpotlight.Rect((int) Math.floor(right - lineWidth * shrink), y, right, lineBottom));
+            y = lineBottom + 1;
         }
+        LAST_FEED = List.copyOf(drawn);
+    }
+
+    /** A long line beside the top centre stack (event, objectives) is drawn smaller rather than over it. */
+    private static float shrink(final int y, final int lineWidth, final int right, final float scale)
+    {
+        final int centre = GimmickHudLayer.centreRight(y * scale, (y + FEED_LINE) * scale);
+        final int room = centre <= 0 ? lineWidth : right - (int) Math.ceil(centre / scale) - Layout.GAP;
+        return room >= lineWidth ? 1F : Math.max(0.5F, room / (float) lineWidth);
+    }
+
+    /**
+     * The vanilla title and its subtitle, drawn after the arena's HUD, as taken: the kill feed steps out of them, the
+     * free parts (markers, the bounty's arrow) keep out of them. Minecraft draws the title 4 times the font from 40 GUI
+     * pixels above the middle, the subtitle twice the font from 10 under it.
+     */
+    private static void coverTitle(final GuiGraphics graphics, final Font font)
+    {
+        final GuiSubtitlesAccessor gui = (GuiSubtitlesAccessor) Minecraft.getInstance().gui;
+        final Component title = gui.interregne$title();
+        if (title == null || gui.interregne$titleTime() <= 0)
+        {
+            return;
+        }
+        final float middleX = graphics.guiWidth() / 2F;
+        final int middleY = graphics.guiHeight() / 2;
+        final float half = font.width(title) * 2F + 2;
+        GimmickHudLayer.cover(Math.max(0, middleX - half), middleY - 41, Math.min(graphics.guiWidth(), middleX + half), middleY - 3);
+        final Component subtitle = gui.interregne$subtitle();
+        if (subtitle != null)
+        {
+            final float subHalf = font.width(subtitle) + 2;
+            GimmickHudLayer.cover(Math.max(0, middleX - subHalf), middleY + 9, Math.min(graphics.guiWidth(), middleX + subHalf),
+              middleY + TITLE_SUBTITLE_BOTTOM + 1);
+        }
+    }
+
+    /**
+     * The band of the vanilla title when one is shown (Minecraft draws it 4 times the font, around 10 GUI pixels above
+     * the middle; its subtitle goes under the middle), in the scaled space; null when none is.
+     */
+    @Nullable
+    private static InfluenceSpotlight.Rect titleBand(final GuiGraphics graphics, final float scale)
+    {
+        final GuiSubtitlesAccessor gui = (GuiSubtitlesAccessor) Minecraft.getInstance().gui;
+        if (gui.interregne$title() == null || gui.interregne$titleTime() <= 0)
+        {
+            return null;
+        }
+        final int middle = graphics.guiHeight() / 2;
+        return new InfluenceSpotlight.Rect(0, (int) Math.floor((middle - 42) / scale), (int) (graphics.guiWidth() / scale),
+          (int) Math.ceil((middle - 2) / scale));
     }
 
     /**
@@ -698,7 +780,8 @@ public final class ArenaHudLayer
 
     private static void center(final GuiGraphics graphics, final Font font, final double guiScale, final long now)
     {
-        final int top = graphics.guiHeight() / 2 + 14;
+        // Under a vanilla title's subtitle (twice the font, 10 to 28 GUI pixels under the middle) when one is shown
+        final int top = graphics.guiHeight() / 2 + (titleBand(graphics, 1F) != null ? TITLE_SUBTITLE_BOTTOM + 2 : ANNOUNCE_CLEAR);
         final ArenaEnterPayload arena = ClientArena.arena();
         final long sinceEntry = now - ClientArena.enteredAtMillis();
         if (arena != null && sinceEntry < Announcer.ENTRY_MS)
