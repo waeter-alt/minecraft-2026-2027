@@ -91,9 +91,10 @@ class EgliseBuildTest
         final int[] b = canvas.bounds();
         final int height = b[4] - 84;
         assertTrue(height >= 60 && height <= 72, "the bell tower rises " + height + " blocks above the floor");
-        // The tower's clocks: the giant dial on each of the four faces, and the block of the hands turned by the game time
-        // (left out on the north face, where the nave's roof stands in its cell)
+        // The tower's clocks: the giant dial on each of the four faces, and the block of the hands turned by the game time,
+        // the north one included (reliquat B2 R10: its dial is lifted into the belfry, over the nave's ridge)
         final int[] counts = new int[3];
+        final List<String> hidden = new ArrayList<>();
         final java.util.Set<net.minecraft.core.Direction> dials = java.util.EnumSet.noneOf(net.minecraft.core.Direction.class);
         final java.util.Set<net.minecraft.core.Direction> hands = java.util.EnumSet.noneOf(net.minecraft.core.Direction.class);
         canvas.forEach((x, y, z, s) -> {
@@ -105,7 +106,30 @@ class EgliseBuildTest
             else if (path.equals(HorlogeBlock.CLOCHER))
             {
                 counts[0]++;
-                hands.add(s.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING));
+                final net.minecraft.core.Direction f = s.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING);
+                hands.add(f);
+                // Seen from the street: nothing that hides the view in the plane the hands sweep nor in front of it, up to 4
+                // blocks from the pivot (the minute hand reaches 5: on the north face its tip meets the slab of the nave's ridge
+                // at six, by design since 72fff093)
+                final net.minecraft.core.Direction side = f.getClockWise();
+                for (int depth = 0; depth <= 1; depth++)
+                {
+                    final int reach = 4;
+                    for (int du = -reach; du <= reach; du++)
+                    {
+                        for (int dh = -reach; dh <= reach; dh++)
+                        {
+                            final int fx = x + depth * f.getStepX() + du * side.getStepX();
+                            final int fz = z + depth * f.getStepZ() + du * side.getStepZ();
+                            final BlockState front = canvas.get(fx, y + dh, fz);
+                            if ((depth == 1 || du != 0 || dh != 0) && Math.abs(du) + Math.abs(dh) <= reach && !front.isAir() && front.canOcclude())
+                            {
+                                hidden.add(f + " hands at " + x + " " + y + " " + z + ": " + net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(front.getBlock()).getPath()
+                                  + " at " + fx + " " + (y + dh) + " " + fz);
+                            }
+                        }
+                    }
+                }
             }
             else if (path.startsWith("vitrail_"))
             {
@@ -120,7 +144,9 @@ class EgliseBuildTest
         {
             assertEquals(4, dials.size(), "one giant dial per side: " + dials);
         }
-        assertTrue(counts[0] >= 3 && counts[0] == hands.size(), "one block of hands per dial, north aside: " + hands);
+        assertEquals(4, counts[0], "one block of hands per dial, the north one included: " + hands);
+        assertEquals(4, hands.size(), "the four faces have their hands: " + hands);
+        assertTrue(hidden.isEmpty(), hidden.size() + " cells hide a clock's hands:\n" + String.join("\n", hidden));
         assertTrue(counts[1] > 150, "the stained glass is there: " + counts[1]);
         assertTrue(counts[2] >= 3, "bells in the belfry: " + counts[2]);
     }
