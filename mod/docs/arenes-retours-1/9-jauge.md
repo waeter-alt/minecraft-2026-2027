@@ -21,3 +21,8 @@ Conception : `conception.md`, §C.2 et §D.9.
 - Toute l'Influence de l'arène passe par `ArenaScoring` (la prime sur le meneur, `ArenaBounty`, et les récompenses de série ne versent rien à part) : chaque gain est donc montré.
 - Le rythme, la lisibilité du vol et le son ne se jugent qu'en jeu, par un humain.
 - L'étiquette d'un 5e bonus dans `arene-hud-complet` (`peau_de_fer`) prend l'icône par défaut tant que le point 10 n'a pas ajouté son effet.
+
+## Résultat des preuves (2026-12-11)
+
+- GameTests : un passage, 325 tests requis verts, `aKillSendsTheInfluenceGain` compris (l'objectif y a payé 7 : la branche « objectif » est bien exercée).
+- UiShot (`SandboxV2`, client caché) : `arene-hud-influence-repos`, `-capture`, `-gains` aux 3 tailles, 0 ligne `!`. `arene-hud-complet` : 0 ligne `!` à `1553x1011@4` et `@2` ; à `854x480@2`, 5 lignes `on item` : l'annonce « PENTAKILL » passe sur le coffre de la pastille de prime (`BountyHud`), placée à droite sous la pile du centre. Ni la jauge ni les +N n'y sont mêlés ; l'annonce et la prime ne sont pas dans les fichiers de cette tâche, c'est à reprendre au contrôle d'intégration.
