@@ -2,7 +2,6 @@ package fr.kodistan.interregne.cite.build;
 
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.state.BlockState;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -16,15 +15,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * sides and over it, whichever structure drew them.
  * <p>
  * Found on 2026-12-11: 2 such bollards, both put by the quays of the palace canal ({@code rues}) inside the ramparts'
- * masonry, which the streets overwrite: in the north-west corner tower ({@code tours}, plan -206 -165, the one of the B2a
- * report) and in the core of the east palace wall ({@code courtine_9}, plan 169 -160). The fix belongs to
- * {@code Rues.canal} (no bollard where the rampart stands), outside the files of the task that wrote this test: it waits
- * for that fix, asked to Duncan in the report of the chantier cite-retouches-1.
+ * masonry: in the north-west corner tower ({@code tours}, plan -206 -165, the one of the B2a report) and in the core of
+ * the east palace wall ({@code courtine_9}, plan 169 -160). {@code Rues.canal} now puts no bollard where a rampart stands.
  */
 class CiteBornesTest
 {
     @Test
-    @Disabled("2 bornes murées posées par Rues dans la maçonnerie des remparts : correction dans Rues.canal, en attente (rapport cite-retouches-1)")
     void noBollardIsWalledIn()
     {
         final CiteScene scene = CiteScene.get();

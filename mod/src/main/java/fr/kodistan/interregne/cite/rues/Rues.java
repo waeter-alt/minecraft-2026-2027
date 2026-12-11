@@ -129,6 +129,7 @@ public final class Rues implements CiteStructure
         final short[] terrainGround = grid.terrainGround;
         final Map<Line, int[]> levels = new IdentityHashMap<>();
         final Map<Line, Gutter> gutters = new IdentityHashMap<>();
+        final Rempart rempart = Rempart.of(site);
         for (final Line canal : plan.canals)
         {
             if (isGutter(plan, canal))
@@ -165,7 +166,7 @@ public final class Rues implements CiteStructure
                         }
                         else
                         {
-                            canal(canalAt[i], levels.get(canalAt[i]), bridgeAt(plan, x, z), plan.clearance(), c, x, z, g, seed);
+                            canal(canalAt[i], levels.get(canalAt[i]), bridgeAt(plan, x, z), plan.clearance(), rempart, c, x, z, g, seed);
                         }
                     }
                     case PLACE -> c.set(x, g, z, square(places, seed, x, g, z));
@@ -1025,8 +1026,8 @@ public final class Rues implements CiteStructure
      * A stone channel with its quay on both sides; a bridge band (deck, parapets at both ends) every {@link #BRIDGE_EVERY}
      * blocks, a weir hidden under its middle.
      */
-    private static void canal(final Line canal, final int[] levels, @Nullable final Zone declared, final CiteClearance mask, final Canvas c, final int x,
-      final int z, final int g, final long seed)
+    private static void canal(final Line canal, final int[] levels, @Nullable final Zone declared, final CiteClearance mask, final Rempart rempart,
+      final Canvas c, final int x, final int z, final int g, final long seed)
     {
         final double[] hit = closest(canal.points(), x + 0.5, z + 0.5);
         final double along = hit[1];
@@ -1077,13 +1078,35 @@ public final class Rues implements CiteStructure
                 c.set(x, street + 1, z, Palettes.RAMBARDE.get());
             }
             // A bollard now and then along the quay, never near a bridge nor on or beside a path of the plan: the round end of a
-            // path band (the foot of the great stair, between the Crescent bridge and landing D) is quay too
+            // path band (the foot of the great stair, between the Crescent bridge and landing D) is quay too. Nor where a rampart
+            // stands: the quay runs under the towers and curtains, whose masonry would wall the bollard in (reliquat B2 R11)
             final boolean nearBridge = phase < BRIDGE_LEN + 2 || phase > BRIDGE_EVERY - 2 || declared != null;
-            if (!nearBridge && (int) Math.floor(along) % 6 == 3 && hit[0] > canal.width() / 2 + 0.5 && !mask.reservedNear(x, z, 1))
+            if (!nearBridge && (int) Math.floor(along) % 6 == 3 && hit[0] > canal.width() / 2 + 0.5 && !mask.reservedNear(x, z, 1)
+              && !underRampart(rempart, x, z))
             {
                 c.set(x, street + 1, z, Mats.BORNE.get());
             }
         }
+    }
+
+    /** Whether a tower or a stretch of wall stands on this block or right beside it. */
+    private static boolean underRampart(final Rempart rempart, final int x, final int z)
+    {
+        final double cx = x + 0.5;
+        final double cz = z + 0.5;
+        if (rempart.roundAt(cx, cz, 1.5) != null)
+        {
+            return true;
+        }
+        for (final Rempart.Cote w : rempart.cotes)
+        {
+            final double s = w.s(cx, cz);
+            if (s >= -1.5 && s <= w.seg.length + 1.5 && Math.abs(w.d(cx, cz)) <= w.thickness / 2.0 + 1.5)
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
