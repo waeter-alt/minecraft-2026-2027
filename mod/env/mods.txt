@@ -57,7 +57,7 @@ both local:launcher/pack/files/kodistan-packs-1.0.0.jar
 gametest accessories
 gametest owo-lib
 # L'équipement d'arène (grappin, paravoile, cape lestée) et le crochet retiré des zones sûres : le mod donjon (exige Accessories)
-gametest local:atelier/exports/donjon-4.10.2.jar
+gametest local:atelier/exports/donjon-4.28.0.jar
 # Les sorts de zone entre camps (ArenaCombatTests) : Spell Engine et ce qu'il exige
 gametest spell-engine
 gametest spell-power
