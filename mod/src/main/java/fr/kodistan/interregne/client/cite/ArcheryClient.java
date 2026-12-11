@@ -38,6 +38,9 @@ public final class ArcheryClient
     private static CameraType before;
     private static int shiftHeld;
     private static boolean quitSent;
+    /** Dev only (UiShot): freezes the game as locked with Shift held this long, never sending QUIT. */
+    @Nullable
+    private static Integer devHold;
 
     private ArcheryClient()
     {
@@ -46,6 +49,22 @@ public final class ArcheryClient
     public static boolean locked()
     {
         return locked;
+    }
+
+    /** Dev hook for UiShot: a locked shooter holding Shift for {@code ticks} (kept under QUIT_TICKS); null stops it. */
+    public static void devHold(@Nullable final Integer ticks)
+    {
+        devHold = ticks == null ? null : Math.min(ticks, QUIT_TICKS - 1);
+        if (devHold == null)
+        {
+            reset();
+        }
+        else
+        {
+            locked = true;
+            shiftHeld = devHold;
+            quitSent = true;
+        }
     }
 
     public static void receive(final ArcheryLockPayload payload)
@@ -82,6 +101,7 @@ public final class ArcheryClient
             Minecraft.getInstance().options.setCameraType(before);
         }
         locked = false;
+        devHold = null;
         before = null;
         shiftHeld = 0;
         quitSent = false;
@@ -122,6 +142,11 @@ public final class ArcheryClient
         {
             mc.options.setCameraType(CameraType.FIRST_PERSON);
         }
+        if (devHold != null)
+        {
+            shiftHeld = devHold;
+            return;
+        }
         if (mc.screen == null && mc.options.keyShift.isDown())
         {
             shiftHeld++;
@@ -150,7 +175,8 @@ public final class ArcheryClient
         final Component label = Component.literal("Abandonner la partie…");
         final int width = Math.max(90, mc.font.width(label) + 8);
         final int x = (graphics.guiWidth() - width) / 2;
-        final int y = graphics.guiHeight() - 72;
+        // The plate's bottom (y + 22) stays above the vanilla action bar (guiHeight - 68), where the game writes Time / Score.
+        final int y = graphics.guiHeight() - 100;
         Ui.plate(graphics, x - 4, y - 4, x + width + 4, y + 22, Palette.PAPER_LIGHT, Palette.EDGE, Palette.PAPER_LIGHT);
         graphics.drawString(mc.font, label, x + (width - mc.font.width(label)) / 2, y, Palette.INK, false);
         Ui.progressBar(graphics, x, y + 11, width, 5, Math.min(1f, shiftHeld / (float) QUIT_TICKS), Palette.RED, Palette.EDGE);
