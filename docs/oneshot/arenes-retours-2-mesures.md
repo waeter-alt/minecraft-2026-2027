@@ -52,6 +52,21 @@ Les chiffres retombent à quelques pour cent de ceux du passage « avant » : le
 
 À noter : l'en-tête de `mesures.txt` de ce passage indique une fenêtre de 1553×1011 et une distance de rendu de 20 au moment de la mesure, alors que la requête RouteShot demande 1280×720 et 8. Le passage « avant » a été fait dans les mêmes conditions (même client, même requête), donc la comparaison avant/après reste valable, mais la ligne « Pose » ci-dessus décrit la requête, pas ce que le client applique pendant le banc.
 
-## Après
+## Après (nouveau nuage : 280 particules `interregne:arena_smoke`, ellipsoïde de 6,5 × 2 blocs)
 
-À remplir par la tâche du fumigène (T3) : même passe, même pose, mêmes colonnes.
+Même banc, même passe `fumigene-mesure`, même pose, lancé avec le `controle-routeshot.sh` commité, nuage de la tâche T3 (commit `1d325d96`, travail des tâches T4, T5 et T6 compris). Passage du 2026-12-11 à 22:11:22 UTC. Captures : `.claude/oneshot/arenes-retours-2/verif-t3/piege-fumigene-mesure/` (14 poses). Cette fois, l'en-tête de `mesures.txt` indique bien 1280×720 et une distance de rendu de 8.
+
+| cas | images | moyenne ms | p95 ms | max ms | particules moy. | particules max | note |
+|---|---|---|---|---|---|---|---|
+| sans-nuage | 88 | 2,60 | 3,54 | 7,34 | 180 | 188 | |
+| 3-nuages-dehors | 87 | 2,15 | 2,75 | 4,46 | 1 016 | 1 033 | nuages à 15,1 blocs de la caméra, en (28.5, 87.0, 30.5) |
+| camera-dans-nuage | 89 | 2,17 | 2,85 | 3,59 | 464 | 473 | nuage aux pieds de la caméra, en (24.5, 99.4, 26.5) |
+| sans-nuage-fin | 88 | 1,94 | 2,24 | 2,49 | 104 | 131 | |
+
+Lecture :
+- **Particules** : un nouveau nuage compte exactement 280 particules, pendant toute sa vie. Avec 3 nuages, on passe de 1 934 à 1 962 particules en moyenne avant à **1 016** après (− 48 %), décor compris (environ 180). Caméra dans un nuage : de 761 à **464**.
+- **Temps d'image, GPU compris** : avec 3 nuages, la moyenne passe de 2,31-2,40 ms avant à **2,15 ms**, et le p95 de 2,94-3,40 ms à **2,75 ms**. Rapporté au cas `sans-nuage` du même passage, le coût des 3 nuages reste dans le bruit (2,15 ms contre 2,60 ms sans nuage, la dérive du passage dominant toujours). Les grands carrés translucides ne coûtent rien de mesurable à cette taille d'écran.
+- **Critère** (au plus + 20 % sur le temps avec 3 nuages, moins de particules qu'avant) : **tenu**, sans baisser le nombre de particules. Il reste à 280 par nuage.
+- Limite : la mesure est faite à 1280×720 sur la machine de Duncan, client caché. Sous le shader Solas, ou en plein écran 4K, le remplissage pèsera davantage ; à regarder pendant la visite.
+
+Rafale visuelle (passes `grenade` et `fumigene` de `piege-objets.txt`) : `.claude/oneshot/arenes-retours-2/verif-t3/piege-grenade/` et `.claude/oneshot/arenes-retours-2/verif-t3/piege-fumigene/`.
