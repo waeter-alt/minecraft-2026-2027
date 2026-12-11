@@ -84,6 +84,9 @@ public final class Reglages {
     public static final ModConfigSpec.IntValue RODEUR_SONNE = B.comment("Rodeur : duree pendant laquelle il reste sonne apres avoir percute un mur, en ticks.").defineInRange("rodeurSonne", 60, 10, 400);
     public static final ModConfigSpec.IntValue RODEUR_DELAI_CHARGE = B.comment("Rodeur : temps minimal entre deux charges, en ticks.").defineInRange("rodeurDelaiCharge", 120, 20, 1200);
     public static final ModConfigSpec.DoubleValue RODEUR_FACTEUR_SONNE = B.comment("Rodeur : multiplicateur des degats recus quand il est sonne.").defineInRange("rodeurFacteurSonne", 2.0, 1.0, 10.0);
+    public static final ModConfigSpec.DoubleValue JEUNE_RODEUR_VIE = B.comment("Jeune rodeur (meute du Rodeur, vagues du sous-sol 1) : points de vie.").defineInRange("jeuneRodeurVie", 20.0, 2.0, 512.0);
+    public static final ModConfigSpec.DoubleValue JEUNE_RODEUR_MORSURE = B.comment("Jeune rodeur : degats d une morsure ou d une charge qui touche.").defineInRange("jeuneRodeurMorsure", 4.0, 0.0, 100.0);
+    public static final ModConfigSpec.DoubleValue JEUNE_RODEUR_VITESSE = B.comment("Jeune rodeur : vitesse de marche.").defineInRange("jeuneRodeurVitesse", 0.34, 0.05, 1.0);
     public static final ModConfigSpec.DoubleValue SCAPH_VIE = B.comment("Scaphandrier rouille (mini-boss de la Station) : points de vie.").defineInRange("scaphandrierVie", 200.0, 10.0, 1024.0);
     public static final ModConfigSpec.DoubleValue SCAPH_CLE = B.comment("Scaphandrier : degats d un coup de cle a molette.").defineInRange("scaphandrierCle", 9.0, 0.0, 100.0);
     public static final ModConfigSpec.DoubleValue SCAPH_VITESSE = B.comment("Scaphandrier : vitesse de marche (au fond de l eau, il avance a un peu plus de la moitie).").defineInRange("scaphandrierVitesse", 0.18, 0.05, 1.0);

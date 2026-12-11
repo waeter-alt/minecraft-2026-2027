@@ -1,7 +1,7 @@
 // [claude-build] La porte du Donjon Suspendu : une dalle de pierre en arche, avec le sceau de sa couleur, qui MONTE dans le linteau
 // quand on l'ouvre (modele et animation : atelier/modeles/donjon/porte_donjon.bbmodel). C'est une entite immobile, sans collision :
 // ce sont des blocs invisibles (barrieres) que les fonctions du donjon posent et retirent dans l'arche qui empechent de passer.
-// Les fonctions la reglent par ses donnees : Couleur (0 bleue, 1 jaune, 2 rouge), Largeur et Hauteur de l'arche (en blocs), Ouverte.
+// Les fonctions la reglent par ses donnees : Couleur (0 bleue, 1 jaune, 2 rouge, 3 verte), Largeur et Hauteur de l'arche (en blocs), Ouverte.
 package fr.atelier.grappin;
 
 import net.minecraft.nbt.CompoundTag;

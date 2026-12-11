@@ -89,6 +89,12 @@ public class Grappin {
                     .sized(1.6F, 2.4F)
                     .clientTrackingRange(10)
                     .build("rodeur"));
+    /** Le jeune rodeur, la meute du Rodeur des Racines (vagues du sous-sol 1) : le meme, en deux fois plus petit. */
+    public static final DeferredHolder<EntityType<?>, EntityType<JeuneRodeur>> JEUNE_RODEUR = ENTITES.register("jeune_rodeur",
+            () -> EntityType.Builder.<JeuneRodeur>of(JeuneRodeur::new, MobCategory.MONSTER)
+                    .sized(1.6F * JeuneRodeur.ECHELLE, 2.4F * JeuneRodeur.ECHELLE)
+                    .clientTrackingRange(8)
+                    .build("jeune_rodeur"));
     /** Les monstres du Donjon Suspendu : un zombie et un squelette a l'apparence du donjon (racines, ecorce, yeux d'ambre). */
     public static final DeferredHolder<EntityType<?>, EntityType<SentinelleRacines>> SENTINELLE = ENTITES.register("sentinelle_racines",
             () -> EntityType.Builder.<SentinelleRacines>of(SentinelleRacines::new, MobCategory.MONSTER)
@@ -163,6 +169,8 @@ public class Grappin {
                     .build("graine"));
     public static final DeferredItem<DeferredSpawnEggItem> RODEUR_OEUF = ITEMS.register("rodeur_spawn_egg",
             () -> new DeferredSpawnEggItem(RODEUR, 0x5A3A1E, 0x7A9A3A, new Item.Properties()));
+    public static final DeferredItem<DeferredSpawnEggItem> JEUNE_RODEUR_OEUF = ITEMS.register("jeune_rodeur_spawn_egg",
+            () -> new DeferredSpawnEggItem(JEUNE_RODEUR, 0x8A6A4A, 0x5ACA4A, new Item.Properties()));
     public static final DeferredItem<DeferredSpawnEggItem> BAIGNEUR_OEUF = ITEMS.register("baigneur_noye_spawn_egg",
             () -> new DeferredSpawnEggItem(BAIGNEUR, 0x7E9A8C, 0x2F6FB5, new Item.Properties()));
     public static final DeferredItem<DeferredSpawnEggItem> ANGUILLE_OEUF = ITEMS.register("anguille_spawn_egg",
@@ -218,6 +226,7 @@ public class Grappin {
                 sortie.accept(IlesBlocs.CLE_ETAIN.get());
                 sortie.accept(IlesBlocs.CLE_NID.get());
                 sortie.accept(DonjonBlocs.CLE_JAUNE.get());
+                sortie.accept(DonjonBlocs.CLE_VERTE.get());
                 sortie.accept(DonjonBlocs.CLE_ROUGE.get());
                 sortie.accept(CAPE_LESTEE.get());
                 sortie.accept(PARAVOILE.get());
@@ -225,6 +234,7 @@ public class Grappin {
                 sortie.accept(ROC_OEUF.get());
                 sortie.accept(GOLEM_OEUF.get());
                 sortie.accept(RODEUR_OEUF.get());
+                sortie.accept(JEUNE_RODEUR_OEUF.get());
                 sortie.accept(SENTINELLE_OEUF.get());
                 sortie.accept(ARCHER_OEUF.get());
                 sortie.accept(LEVIATHAN_OEUF.get());
@@ -252,6 +262,7 @@ public class Grappin {
         event.put(ROC.get(), Roc.attributs().build());
         event.put(GOLEM.get(), Golem.attributs().build());
         event.put(RODEUR.get(), Rodeur.attributs().build());
+        event.put(JEUNE_RODEUR.get(), JeuneRodeur.attributs().build());
         event.put(SENTINELLE.get(), SentinelleRacines.attributs().build());
         event.put(BAIGNEUR.get(), BaigneurNoye.attributs().build());
         event.put(ANGUILLE.get(), Anguille.attributs().build());

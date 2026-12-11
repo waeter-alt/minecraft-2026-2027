@@ -19,6 +19,7 @@ class DonjonLogiqueTest {
         assertEquals("porte_donjon_bleue", DonjonLogique.texture(0));
         assertEquals("porte_donjon_jaune", DonjonLogique.texture(1));
         assertEquals("porte_donjon_rouge", DonjonLogique.texture(2));
+        assertEquals("porte_donjon_verte", DonjonLogique.texture(3));         // porte 4, salle des vagues
         assertEquals("porte_donjon_bleue", DonjonLogique.texture(7));        // valeur inconnue : bleue plutot que rien
     }
 

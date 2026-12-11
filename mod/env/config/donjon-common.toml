@@ -74,3 +74,11 @@ paravoileVitesse = 0.36
 # Default: 0.09
 # Range: 0.0 ~ 0.5
 paravoileDescente = 0.09
+#Gardien des Racines : points de vie du boss (240 par defaut ; monte a 360 a la demande de Luca, 2026-12-11).
+golemVie = 360.0
+#Gardien : degats de l explosion d une graine (10 par defaut ; 12 a la demande de Luca, 2026-12-11).
+graineDegats = 12.0
+#Rodeur des Racines : points de vie (150 par defaut ; 190 a la demande de Luca, 2026-12-11, avec les vagues de sa meute).
+rodeurVie = 190.0
+#Rodeur : degats d une morsure ou d une charge (8 par defaut ; 10 a la demande de Luca, 2026-12-11).
+rodeurMorsure = 10.0
