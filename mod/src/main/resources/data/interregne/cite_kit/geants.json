@@ -787,6 +787,23 @@
       "repli": "black",
       "son": "wood",
       "lumiere": 15
+    },
+    {
+      "id": "enseigne_bijouterie",
+      "nom": "Enseigne de la bijouterie",
+      "taille": [
+        5,
+        1,
+        1
+      ],
+      "accroche": [
+        2,
+        0,
+        0
+      ],
+      "tuile": 3,
+      "repli": "blue",
+      "son": "wood"
     }
   ]
 }

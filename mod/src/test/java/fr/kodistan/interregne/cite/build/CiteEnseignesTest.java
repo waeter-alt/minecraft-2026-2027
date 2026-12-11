@@ -80,6 +80,7 @@ class CiteEnseignesTest
       new Sign("enseigne_armurerie", "atelier_d_armes", "Armurerie", 6, 7, false),
       new Sign("enseigne_hotel_ventes", "hotel_des_ventes", "Hôtel des ventes", 8, 9, false),
       new Sign("ecriteau_ecuries", "ecuries", "Écuries", 0, 2, true),
+      new Sign("enseigne_bijouterie", "bijouterie", "Bijouterie", 9, 9, false),
       new Sign("enseigne_pub", "taverne_auberge", "Auberge", 10, 12, false));
 
     private final CiteScene scene = CiteScene.get();
@@ -410,6 +411,6 @@ class CiteEnseignesTest
     @Test
     void everyTableRowIsOneDynamicCase()
     {
-        assertEquals(9, SIGNS.size(), "nine buildings get a sign (conception §2.3)");
+        assertEquals(10, SIGNS.size(), "nine buildings get a sign (conception §2.3), plus the jeweller's (cite-retouches-3, §5)");
     }
 }

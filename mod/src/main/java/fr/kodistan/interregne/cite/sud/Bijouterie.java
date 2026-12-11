@@ -158,6 +158,8 @@ public final class Bijouterie implements CiteStructure
 
         // The jeweller's sign over the door; the giant cut gem on the roof, sparkling
         Devanture.put(c, DOOR_X, yg + DOOR_H + 2, ZF + 1, Direction.SOUTH, "joaillier");
+        // The name board just above the ring: x 5…9 of row yg + 9 is the only free run between the shutters and the upper windows
+        Geant.put(c, "enseigne_bijouterie", DOOR_X, yg + DOOR_H + 4, ZF + 1, Direction.SOUTH);
         Geant.put(c, "gemme_taillee_geante", DOOR_X, roof + 1, 7, Direction.SOUTH);
         Bati.foyer(c, X0 - 1, roof + 6, 7, Effet.SCINTILLEMENT);
         Bati.foyer(c, X1 + 1, roof + 6, 7, Effet.SCINTILLEMENT);

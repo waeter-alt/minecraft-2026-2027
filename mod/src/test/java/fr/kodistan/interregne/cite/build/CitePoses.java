@@ -513,6 +513,8 @@ class CitePoses
       new Cadrage("tour_du_mage", "enseigne_mage", "mage", 15, 0, 2, false),
       new Cadrage("armurerie", "enseigne_armurerie", "armurier", 14, 0, 2.5, false),
       new Cadrage("hotel_des_ventes", "enseigne_hotel_ventes", "hotel_des_ventes", 10, 0, EYE, false),
+      // cite-retouches-3, capture 5: from the front, about 12 blocks, the eye at a player's height
+      new Cadrage("bijouterie", "enseigne_bijouterie", "joaillier", 12, 0, EYE, false),
       new Cadrage("ecuries", "ecriteau_ecuries", "ecuries", 14, -25, 5, false),
       new Cadrage("auberge", "enseigne_pub", "taverne", 16, -20, 8, true));
 
