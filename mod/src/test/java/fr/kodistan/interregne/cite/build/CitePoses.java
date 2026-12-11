@@ -492,4 +492,208 @@ class CitePoses
         assertTrue(problems.isEmpty(), String.join("\n", problems));
         assertTrue(lines.size() >= 13, "Il manque des devantures : " + lines.size());
     }
+
+    /**
+     * Framing of one of Duncan's captures of 2026-12-11 (cite-retouches-2, captures/screen1..10), read by eye: distance from
+     * the sign to the camera, horizontally; angle off the façade's normal (positive: the camera stands to the right of the
+     * sign for someone facing the façade); eye height above the ground under the camera (he flies in creative on several).
+     * {@code emblem}: the emblem the frame falls back on while the sign is not placed (the mage's, a decision left to Duncan).
+     */
+    private record Cadrage(String batiment, String piece, String emblem, double distance, double angle, double oeil, boolean nuit)
+    {
+    }
+
+    private static final List<Cadrage> CADRAGES = List.of(
+      new Cadrage("bazar", "enseigne_bazar", "bazar", 19, -20, 3.5, false),
+      new Cadrage("apothicaire", "enseigne_apothicaire", "apothicaire", 13, 0, 2, false),
+      new Cadrage("forge", "ecriteau_forge", "forgeron", 10, -25, 4, false),
+      new Cadrage("stand_de_tir", "enseigne_stand_tir", "stand_de_tir", 13, 10, 2.5, false),
+      new Cadrage("enchanteur", "livre_geant", "enchanteur", 18, 0, 5, false),
+      new Cadrage("tour_du_mage", "enseigne_mage", "mage", 15, 0, 2, false),
+      new Cadrage("armurerie", "enseigne_armurerie", "armurier", 14, 0, 2.5, false),
+      new Cadrage("hotel_des_ventes", "enseigne_hotel_ventes", "hotel_des_ventes", 10, 0, EYE, false),
+      new Cadrage("ecuries", "ecriteau_ecuries", "ecuries", 14, -25, 5, false),
+      new Cadrage("auberge", "enseigne_pub", "taverne", 16, -20, 8, true));
+
+    /** Where a sign shows: the middle of its front face, and the way it looks. */
+    private record Cible(double x, double y, double z, Direction out)
+    {
+    }
+
+    private static Cible signTarget(final String pieceId)
+    {
+        final Geant.Piece piece = Geant.piece(pieceId);
+        for (final Part part : SCENE.parts)
+        {
+            final List<net.minecraft.core.BlockPos> cells = new ArrayList<>();
+            final Direction[] out = new Direction[1];
+            part.canvas().forEach((x, y, z, s) -> {
+                if (out[0] == null && s.getBlock() instanceof fr.kodistan.interregne.cite.kit.GeantBlock g && g.piece().equals(pieceId))
+                {
+                    final Direction f = s.getValue(fr.kodistan.interregne.cite.kit.GeantBlock.FACING);
+                    final Geant.Pose pose = Geant.poseOf(piece, new net.minecraft.core.BlockPos(x, y, z), s.getValue(fr.kodistan.interregne.cite.kit.GeantBlock.PART), f);
+                    for (final net.minecraft.core.BlockPos m : Geant.volume(piece))
+                    {
+                        cells.add(pose.monde(m));
+                    }
+                    out[0] = f;
+                }
+            });
+            if (out[0] != null)
+            {
+                return faceOf(cells, out[0]);
+            }
+        }
+        return null;
+    }
+
+    private static Cible emblemTarget(final String trade)
+    {
+        for (final Part part : SCENE.parts)
+        {
+            final List<Cible> found = new ArrayList<>();
+            part.canvas().forEach((x, y, z, s) -> {
+                if (found.isEmpty() && Devanture.isSign(s)
+                  && net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(s.getBlock()).getPath().equals("devanture_" + trade))
+                {
+                    found.add(faceOf(List.of(new net.minecraft.core.BlockPos(x, y, z)), Devanture.facingOf(s)));
+                }
+            });
+            if (!found.isEmpty())
+            {
+                return found.get(0);
+            }
+        }
+        return null;
+    }
+
+    /** The middle of the cells across and up, on the front face of the frontmost ones. */
+    private static Cible faceOf(final List<net.minecraft.core.BlockPos> cells, final Direction out)
+    {
+        double sx = 0;
+        double sy = 0;
+        double sz = 0;
+        int front = Integer.MIN_VALUE;
+        for (final net.minecraft.core.BlockPos c : cells)
+        {
+            sx += c.getX() + .5;
+            sy += c.getY() + .5;
+            sz += c.getZ() + .5;
+            front = Math.max(front, c.getX() * out.getStepX() + c.getZ() * out.getStepZ());
+        }
+        final int n = cells.size();
+        double x = sx / n;
+        double z = sz / n;
+        // Slide the point along the normal onto the front face, just outside it (front is the coordinate times the step)
+        final boolean positive = out.getStepX() + out.getStepZ() > 0;
+        final double face = positive ? front + 1.02 : -front - 0.02;
+        if (out.getAxis() == Direction.Axis.X)
+        {
+            x = face;
+        }
+        else
+        {
+            z = face;
+        }
+        return new Cible(x, sy / n, z, out);
+    }
+
+    /**
+     * One pose per shop sign of cite-retouches-2, framed as in Duncan's capture of that building ({@link #CADRAGES}): the
+     * nearest free spot to his distance, angle and eye height that sees the sign's face with nothing in between. The mage's
+     * sign is not placed (left to Duncan): its frame aims at the emblem, where the sign would hang. Written to
+     * build/cite-shots/enseignes/poses-enseignes.txt (day, time 6000 given by the capture tool), plus the PUB at night in
+     * poses-enseignes-nuit.txt (time 18000).
+     */
+    @Test
+    void enseignes() throws IOException
+    {
+        final List<String> lines = new ArrayList<>();
+        final List<String> night = new ArrayList<>();
+        final List<String> problems = new ArrayList<>();
+        for (final Cadrage cd : CADRAGES)
+        {
+            Cible t = signTarget(cd.piece());
+            final boolean repli = t == null;
+            if (repli)
+            {
+                t = emblemTarget(cd.emblem());
+            }
+            if (t == null)
+            {
+                problems.add(cd.batiment() + " : ni enseigne " + cd.piece() + " ni emblème " + cd.emblem() + " dans la cité");
+                continue;
+            }
+            final Pose p = frame(cd, t);
+            if (p == null)
+            {
+                problems.add(cd.batiment() + " : aucun point de vue libre près du cadrage de Duncan " + "(cible " + t + ")");
+                continue;
+            }
+            lines.add(p.line());
+            if (cd.nuit())
+            {
+                night.add(p.named(p.name() + "_nuit").line() + " 18000");
+            }
+            System.out.println(p.line() + (repli ? "   (enseigne non posée : cadrée sur l'emblème)" : ""));
+        }
+        final File dir = CiteShots.folder("enseignes");
+        Files.writeString(new File(dir, "poses-enseignes.txt").toPath(), String.join("\n", lines) + "\n", StandardCharsets.UTF_8);
+        Files.writeString(new File(dir, "poses-enseignes-nuit.txt").toPath(), String.join("\n", night) + "\n", StandardCharsets.UTF_8);
+        assertTrue(problems.isEmpty(), String.join("\n", problems));
+        assertTrue(lines.size() == CADRAGES.size(), "une pose par enseigne : " + lines.size() + " sur " + CADRAGES.size());
+    }
+
+    private static Pose frame(final Cadrage cd, final Cible t)
+    {
+        final Direction out = t.out();
+        final Direction cw = out.getClockWise();
+        Pose best = null;
+        double bestScore = -1e9;
+        for (double d = Math.max(4, cd.distance() - 6); d <= cd.distance() + 6; d += 1)
+        {
+            for (double a = cd.angle() - 30; a <= cd.angle() + 30; a += 5)
+            {
+                // cw is the viewer's left when facing the façade, so a positive angle (right) goes against it
+                final double r = Math.toRadians(a);
+                final double ex = t.x() + (out.getStepX() * Math.cos(r) - cw.getStepX() * Math.sin(r)) * d;
+                final double ez = t.z() + (out.getStepZ() * Math.cos(r) - cw.getStepZ() * Math.sin(r)) * d;
+                final int bx = (int) Math.floor(ex);
+                final int bz = (int) Math.floor(ez);
+                int floor = Integer.MIN_VALUE;
+                for (int y = (int) t.y() + 2; y >= (int) t.y() - 20; y--)
+                {
+                    if (SCENE.solid(bx, y - 1, bz) && !SCENE.solid(bx, y, bz) && !SCENE.solid(bx, y + 1, bz))
+                    {
+                        floor = y;
+                        break;
+                    }
+                }
+                if (floor == Integer.MIN_VALUE)
+                {
+                    continue;
+                }
+                for (double h = EYE; h <= Math.max(EYE, cd.oeil()) + 4; h += 0.5)
+                {
+                    final double ey = floor + h;
+                    if (!SCENE.roomyEye(ex, ey, ez) || !SCENE.sees(ex, ey, ez, t.x(), t.y(), t.z(), 0.5))
+                    {
+                        continue;
+                    }
+                    final double pitch = pitchTo(ex, ey, ez, t.x(), t.y(), t.z());
+                    if (pitch < -50 || pitch > 50)
+                    {
+                        continue;
+                    }
+                    final double score = -Math.abs(d - cd.distance()) * 0.5 - Math.abs(a - cd.angle()) * 0.12 - Math.abs(h - cd.oeil()) * 0.6;
+                    if (score > bestScore)
+                    {
+                        bestScore = score;
+                        best = new Pose("93_enseigne_" + cd.batiment(), ex, ey, ez, yawTo(ex, ez, t.x(), t.z()), pitch, t.x(), t.y(), t.z(), false);
+                    }
+                }
+            }
+        }
+        return best;
+    }
 }
