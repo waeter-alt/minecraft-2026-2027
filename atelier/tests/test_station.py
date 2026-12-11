@@ -1096,15 +1096,14 @@ class TestVaguesPosteToutLeSol(unittest.TestCase):
     def test_chaque_case_du_poste_compte_comme_dedans(self):
         blocs = s2.tout()
         libre = lambda p: blocs.get(p) is None or blocs[p][0] in ("minecraft:air", "minecraft:water")
-        gx = sl.GRILLE_POSTE[0]
         a_voir, vus = [(147, 85, 50)], set()
         while a_voir:
             x, y, z = a_voir.pop()
-            if (x, y, z) in vus or x >= gx or not (libre((x, y, z)) and libre((x, y + 1, z))) or libre((x, y - 1, z)):
+            if (x, y, z) in vus or not (libre((x, y, z)) and libre((x, y + 1, z))) or libre((x, y - 1, z)):
                 continue
             vus.add((x, y, z))
             a_voir += [(x + 1, y, z), (x - 1, y, z), (x, y, z + 1), (x, y, z - 1)]
-        self.assertGreater(len(vus), 100)
+        self.assertGreater(len(vus), 400)
         for (x, y, z) in vus:
             self.assertTrue(any(x0 <= x <= x1 and y0 <= y <= y1 and z0 <= z <= z1 for (x0, x1, y0, y1, z0, z1) in sl.ARENE_POSTE), (x, y, z))
 
@@ -1190,15 +1189,10 @@ class TestVaguesDuPoste(unittest.TestCase):
         self.assertIn("scoreboard players set #vg station 4", fin)
         self.assertIn("function atelier:station_levier_general", fin)
 
-    def test_la_grille_ferme_la_sortie_et_se_rouvre(self):
-        import station_logique as sl
-        x0, y0, z0, x1, y1, z1 = sl.GRILLE_POSTE
-        T = __import__("station_secteurs").tout()
-        for x in range(x0, x1 + 1):
-            for y in range(y0, y1 + 1):
-                for z in range(z0, z1 + 1):
-                    self.assertIn(T.get((x, y, z), ("minecraft:air",))[0], ("minecraft:air", "minecraft:cave_air"), (x, y, z))
-        self.assertEqual(sum(1 for x in lignes("station_vagues_debut") if x.startswith("setblock") and "donjon:vanne_station" in x), (x1 - x0 + 1) * (y1 - y0 + 1) * (z1 - z0 + 1))
+    def test_toute_la_salle_aux_trous_est_l_arene(self):
+        # Luca (11/12) : « 16 monstres dans un si petit endroit c'est pas bien » ; plus de grille sur les fosses, l'ancienne est retiree d'un monde deja joue
+        self.assertFalse([x for x in lignes("station_vagues_debut") if "donjon:vanne_station" in x])
+        self.assertGreaterEqual(len({p[0] for p in sl.POINTS_VAGUE}), 4)
         for fn in ("station_vagues_fin", "station_vagues_echec", "station_reset"):
             self.assertTrue([x for x in lignes(fn) if x.startswith("fill") and x.endswith("minecraft:air replace donjon:vanne_station")], fn)
 
@@ -1209,7 +1203,7 @@ class TestVaguesDuPoste(unittest.TestCase):
             self.assertTrue(any(b[0] <= p[0] <= b[1] and b[2] <= p[1] <= b[3] and b[4] <= p[2] <= b[5] for b in sl.ARENE_POSTE), p)
             self.assertEqual(T.get(p, ("minecraft:air",))[0], "minecraft:air", p)
             self.assertNotEqual(T.get((p[0], p[1] - 1, p[2]), ("minecraft:air",))[0], "minecraft:air", p)
-        self.assertGreaterEqual(sum(1 for x in lignes("station_vague_un") if x.startswith("execute") and "summon" in x), 6)
+        self.assertEqual(sum(1 for x in lignes("station_vague_un") if x.startswith("execute") and "summon" in x), 3 * len(sl.POINTS_VAGUE))
 
     def test_si_plus_personne_dans_le_poste_tout_repart_a_zero(self):
         self.assertTrue([x for x in lignes("station_tick") if "#vg station matches 1..3" in x and x.endswith("function atelier:station_vagues_echec")])

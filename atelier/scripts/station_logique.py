@@ -43,11 +43,12 @@ VERROU_DE = {"a3": "pA", "a4": "pA", "b2": "col", "b3": "pB", "c1": "t1", "c3": 
 VERROUS = {"pA": "station_pompe_a", "col": "station_b_ouvrir_3", "pB": "station_pompe_b", "t1": "station_c_trappe_1", "pC": "station_pompe_c"}
 FORT = (',active_effects:[{id:"minecraft:speed",amplifier:1,duration:-1,show_particles:0b},'
         '{id:"minecraft:strength",amplifier:0,duration:-1,show_particles:0b}]')
-# Les vagues du Poste (Luca, 11/12, « comme dans Call of Duty ») : le Poste en haut de la Cheminee (plateforme + couloir vers sa porte),
-# la grille qui ferme les fosses derriere le joueur, et les points d'apparition (sur le sol, loin du levier).
-ARENE_POSTE = ((145, 150, 85, 90, 36, 56), (146, 148, 85, 90, 57, 66), (144, 145, 85, 90, 64, 66))   # la niche devant la porte en est (Luca, 11/12)
-GRILLE_POSTE = (151, 85, 36, 151, 92, 56)
-POINTS_VAGUE = ((145, 85, 37), (150, 85, 38), (145, 85, 55), (150, 85, 54), (147, 85, 60), (147, 85, 65))
+# Les vagues du Poste (Luca, 11/12, « comme dans Call of Duty ») : toute la salle aux trous du haut de la Cheminee (Luca : « 16 monstres dans un si petit
+# endroit c'est pas bien ») - les trois fosses, leurs passerelles et les ponts des deux bouts - plus le couloir et la niche devant la porte du Poste.
+# La porte reste fermee ; tomber dans une fosse, c'est quitter le combat (tout repart a zero). Les monstres naissent sur toutes les passerelles.
+ARENE_POSTE = ((145, 179, 78, 92, 36, 56), (146, 148, 85, 90, 57, 66), (144, 145, 85, 90, 64, 66))
+GRILLE_POSTE = (151, 85, 36, 151, 92, 56)                                    # l'ancienne grille (avant l'arene agrandie) : on la retire encore d'un monde ou elle serait restee
+POINTS_VAGUE = ((147, 85, 38), (158, 85, 40), (167, 85, 40), (177, 85, 38), (177, 85, 54), (167, 85, 52), (158, 85, 52), (147, 85, 54))
 TYPES_VAGUE = ("minecraft:drowned", "donjon:baigneur_noye", "donjon:crabe_rouille")
 RENFORTS = ((-10, 0), (10, -10), (-8, 8), (12, -4), (-8, -12), (4, 6))      # autour du Leviathan (cases d'eau), appeles en 2e phase : anguilles et noyes en alternance
 TRIDENT = ',HandItems:[{id:"minecraft:trident",count:1},{}],HandDropChances:[0.0f,0.0f]'
@@ -484,18 +485,16 @@ def fonctions(infos, infos1, blocs, txt):
 
     # ================================================================= les vagues du Poste : 8, 12, puis 16 monstres ; on ne sort qu'apres
     gx0, gy0, gz0, gx1, gy1, gz1 = GRILLE_POSTE
-    cases_grille = [(gx0, y, z) for y in range(gy0, gy1 + 1) for z in range(gz0, gz1 + 1)]
     ouvrir_grille = f"fill {txt((gx0, gy0, gz0))} {txt((gx1, gy1, gz1))} minecraft:air replace donjon:vanne_station"
     centre_poste = txt((147, 86, 50))
     presence = [boite(b) for b in ARENE_POSTE]
     f["station_vagues_debut"] = "\n".join([
-        "# [claude-build] Le levier est tire : la grille tombe sur les fosses (plus de sortie), la premiere vague arrive.",
+        "# [claude-build] Le levier est tire : la porte du Poste reste fermee, la premiere vague arrive dans la salle aux trous.",
         "scoreboard players set #vg station 1", "scoreboard players set #vgn station 0", "scoreboard players set #vgt station -40",
-        *poser_cases(cases_grille, "minecraft:iron_bars[waterlogged=false]"),
         f"playsound minecraft:block.iron_door.close master @a {centre_poste} 3 0.5", f"playsound minecraft:entity.elder_guardian.curse master @a {centre_poste} 2 0.6",
         "bossbar set atelier:station_vagues visible true", "bossbar set atelier:station_vagues players @a[distance=0..]"]) + "\n"
     un = ["# [claude-build] Un monstre de la vague sort d'une bouche du Poste (point et espece tournent)."]
-    un += ["scoreboard players operation #vgp station = #vgn station", "scoreboard players operation #vgp station %= #six station",
+    un += ["scoreboard players operation #vgp station = #vgn station", "scoreboard players operation #vgp station %= #pts station",
            "scoreboard players operation #vgk station = #vgn station", "scoreboard players operation #vgk station %= #trois station"]
     for i, p in enumerate(POINTS_VAGUE):
         for k, typ in enumerate(TYPES_VAGUE):
@@ -508,7 +507,7 @@ def fonctions(infos, infos1, blocs, txt):
     chute = boite((140, 182, 40, 81, 30, 70))
     f["station_vagues_tick"] = "\n".join([
         "# [claude-build] Pendant les vagues : un monstre toutes les 8 ticks jusqu'au compte de la vague ; la vague videe, la suivante apres 5 s.",
-        "scoreboard players set #six station 6", "scoreboard players set #trois station 3",
+        f"scoreboard players set #pts station {len(POINTS_VAGUE)}", "scoreboard players set #trois station 3",
         *[f"execute if score #vg station matches {v} run scoreboard players set #vgmax station {n}" for v, n in ((1, 8), (2, 12), (3, 16))],
         f"execute positioned {chute[0]} run kill @e[tag=station_vg,{chute[1]}]",           # tombe dans une fosse (sous la grille) : compte comme tue
         "scoreboard players add #vgt station 1",
