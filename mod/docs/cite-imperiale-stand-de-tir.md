@@ -32,15 +32,36 @@ Repère local (façade au sud, porte à z = 15), 27 × 17. Sur la parcelle, la f
 | Hall | x 2…7, z 4…14, plancher | comptoir du `maitre_du_tir` face à la porte (le PNJ en x 3, z 5), coin du `maitre_archer` contre la façade (comptoir x 6, table d'empennage, mannequin ; le PNJ en x 7, z 13), tableau des records sur le mur du bout (x 2, z 8…10, marqueur `tableau`) |
 | Arche | x 8 : poutre au sol + 6, linteau jusqu'au plafond, deux corbeaux | cadre la vue depuis le pas de tir |
 | Pas de tir | x 7, z 9, tourné vers +x local | seul bloc `pas_de_tir` (constantes `ANCHOR_X`, `ANCHOR_Z`) |
-| Piste | x 8…24, z 4…14, sol de grès, plafond au sol + 9 | lanternes suspendues au plafond le long des murs (sol + 8), fenêtres hautes (sol + 6…+ 7) |
+| Piste | x 8…24, z 4…14, sol de grès, plafond au sol + 9 | lanternes suspendues au plafond le long des murs (sol + 8), fenêtres hautes (sol + 6…+ 7 ; côté nord en x 11, 15, 19, 23) |
+| Poutres éclairées | x 10, 14, 18, 22 : poutre de colombage au sol + 6, de z 4 à z 14 | sous chacune, au sol + 5 : `lustre_dore` en z 9, `lanterne_suspendue` en z 5 et z 13 (voir « Éclairage ») |
 | Rails des rangées | dalles de pierre noire au sol, à 7, 11, 12 et 15 blocs du pas de tir | décor seulement : ce sont les rangées de la conception |
 | Toile de fond | géant `toile_desert` (11 × 8, Blockbench), x 24, z 4…14, sol + 1…+ 8, tournée vers le tireur | ferme toute la piste |
 | Arrière | z 0…2 | herbe, fleurs, foin, tonneaux de flèches, une cible de rechange |
 
+### Éclairage (cite-retouches-3)
+
+Duncan trouvait la salle trop sombre sous Solas. La lumière de bloc perd 1 par bloc de distance (Manhattan) : avec les seules lanternes du plafond (sol + 8), les cibles n'avaient que 8 et les coins du couloir 1. Une source doit être à 4 blocs au plus d'une cible, donc **juste au-dessus du volume de tir, au sol + 5** :
+
+- quatre poutres transversales de colombage au sol + 6 (x 10, 14, 18, 22, de z 4 à z 14, comme la poutre de l'arche), chacune avec un `lustre_dore` sur l'axe (z 9) et une `lanterne_suspendue` près de chaque mur (z 5 et z 13), au sol + 5 ; constantes `LAMP_X` et `LAMP_Y` ;
+- dans le hall, deux lanternes de plus, au sol + 5 sur une chaîne depuis le plafond : au-dessus du comptoir du maître du tir (x 3, z 6) et au-dessus du pas de tir (x 7, z 9), au-dessus des têtes ;
+- la fenêtre nord de x 22 passe en x 23, pour que la poutre de x 22 ne bute pas contre la vitre (fenêtres nord en x 11, 15, 19, 23).
+
+Valeurs calculées source par source (poutres, arche, comptoir et toile comme obstacles) :
+
+| Où | Lumière |
+|---|---|
+| Centre des plans de cibles x 14 / 18 / 19 / 22, au sol + 1 | 11 / 11 / 10 / 11 |
+| Même chose au sol + 2 | 12 / 12 / 11 / 12 |
+| Sable de la piste au sol + 1 | 7 au moins (entre deux rangées de lampes), 11 au plus |
+| Haut du volume de tir (sol + 4), juste sous une lampe | 14 |
+| Devant le comptoir (x 3 et 4, z 7) / pas de tir, au sol + 1 | 10 et 9 / 11 |
+
+Les cibles ressortent sans que le sol éblouisse. GameTest `tirSalleEclairee` (lot `tir`) : le stand est construit sur terrain plat 40 blocs au-dessus des tests du lot, pour ne jamais croiser leurs pistes. Après 40 ticks, il vérifie une lumière de bloc d'au moins 10 au sol + 1 et 11 au sol + 2 au centre de chaque plan, d'au moins 7 sur la piste (grille de 2 blocs) et d'au moins 9 devant le comptoir et sur le pas de tir, puis retire le stand. Ces seuils viennent du calcul, ce ne sont pas des valeurs espérées. Le rendu sous Solas reste à voir en capture (pose `93_interieur_stand_tir`).
+
 ### Contrat avec le jeu
 
 - Un seul bloc `pas_de_tir`, posé par le marqueur `interregne:pas_de_tir` (couche « pnj »), tourné vers la piste.
-- **Volume de tir vide** : de 1 à `LANE_FREE_END − ANCHOR_X` (16) blocs devant le pas de tir, à ± `LANE_HALF` (5) blocs de l'axe, du sol + 1 au sol + `SHOT_HEIGHT` (4). Rien n'y est construit, lanternes et arche comprises.
+- **Volume de tir vide** : de 1 à `LANE_FREE_END − ANCHOR_X` (16) blocs devant le pas de tir, à ± `LANE_HALF` (5) blocs de l'axe, du sol + 1 au sol + `SHOT_HEIGHT` (4). Rien n'y est construit, lanternes, lustres, poutres et arche comprises : tout l'éclairage est au sol + 5 et au-dessus.
 - `MAX_DEPTH` = 15 : la rangée de cibles la plus lointaine que la piste admet (une colonne libre derrière). Les cibles d'`ArcheryRange` restent dans ce volume : profondeur ≤ 15, course latérale ≤ 4,5 (vérifié par `ArcheryRangeTest`).
 - Le stand est fermé : depuis le pas de tir, on ne sort que par la porte.
 
@@ -112,7 +133,7 @@ Prix (25), prime (20 par point d'avance) et barème (5 / 7 / 10, série +5) : le
 ### Preuves
 
 - JUnit `ArcheryRangeTest` : état déterministe, aucun chevauchement, cibles dans la piste et sans saut, rythme de chaque genre, bascule de 1,5 s après un touché puis retour au rythme.
-- GameTests `JeuxTests`, lot `tir` : `tirPayeEtArcDonne`, `tirRefuseSansPlace`, `tirDeplacementBloque`, `tirScoreSelonLaCouleur`, `tirJugementMultiPlans`, `tirArmeEtrangereIgnoree`, `tirRecordEnregistre`, `tirArcReprisEnFin`, `tirFlechesDuJoueurEpargnees`, `tirSortiePropreMort`, `tirSortiePropreDeconnexion`, `tirMusique`. Le tireur y est un vrai `ServerPlayer` sur une connexion muette (comme `PnjEditeurTests`) : `makeMockServerPlayerInLevel` l'inscrit à la liste des joueurs, et d'autres mods lui envoient alors des paquets non négociés qui arrêtent le serveur de test ; un `FakePlayer` ne se téléporte pas et ne meurt pas. Les tests pilotent l'horloge par `ArcheryGame.tick` et `judge`, publics.
+- GameTests `JeuxTests`, lot `tir` : `tirPayeEtArcDonne`, `tirRefuseSansPlace`, `tirDeplacementBloque`, `tirScoreSelonLaCouleur`, `tirJugementMultiPlans`, `tirArmeEtrangereIgnoree`, `tirRecordEnregistre`, `tirArcReprisEnFin`, `tirFlechesDuJoueurEpargnees`, `tirSortiePropreMort`, `tirSortiePropreDeconnexion`, `tirMusique`, `tirSalleEclairee` (éclairage, voir plus haut). Le tireur y est un vrai `ServerPlayer` sur une connexion muette (comme `PnjEditeurTests`) : `makeMockServerPlayerInLevel` l'inscrit à la liste des joueurs, et d'autres mods lui envoient alors des paquets non négociés qui arrêtent le serveur de test ; un `FakePlayer` ne se téléporte pas et ne meurt pas. Les tests pilotent l'horloge par `ArcheryGame.tick` et `judge`, publics.
 - UiShot : `tir-*` et `tir-libre-riche` (fenêtre du stand).
 - Non testé par un humain en jeu : le ressenti du verrouillage, la lisibilité des cibles depuis le pas de tir et la barre d'abandon restent à voir en partie réelle.
 

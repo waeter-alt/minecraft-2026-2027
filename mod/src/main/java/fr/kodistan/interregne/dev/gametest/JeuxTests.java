@@ -19,6 +19,7 @@ import fr.kodistan.interregne.cite.shop.ShopService;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import fr.kodistan.interregne.cite.jeux.ArcheryBoard;
 import fr.kodistan.interregne.cite.jeux.ArcheryGame;
@@ -44,7 +45,9 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import io.netty.channel.embedded.EmbeddedChannel;
+import fr.kodistan.interregne.cite.jeux.StandDeTir;
 import fr.kodistan.interregne.cite.jeux.TirKit;
+import net.minecraft.world.level.LightLayer;
 import fr.kodistan.interregne.music.MiniJeuMusique;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestAssertException;
@@ -906,6 +909,66 @@ public final class JeuxTests
         finally
         {
             tidy(helper, p);
+        }
+    }
+
+    /**
+     * The range is lit (cite-retouches-3): the stand drawn in memory on flat ground, copied into the real world 40 blocks over
+     * the batch's tests so its walls never cross their lanes, then 40 ticks for the light engine. The thresholds are those of
+     * the calculation in StandDeTir.lane: block light 10 or more at the floor + 1 and 11 or more at the floor + 2 at the centre
+     * of each target plane, 7 or more on the lane's sand at the floor + 1 (a 2-block grid), 9 or more in front of the counter
+     * and on the pas de tir.
+     */
+    @GameTest(template = "empty", batch = "tir", timeoutTicks = 200)
+    public static void tirSalleEclairee(final GameTestHelper helper)
+    {
+        final BlockPos origin = helper.absolutePos(BlockPos.ZERO);
+        final StandDeTir stand = new StandDeTir();
+        final CiteStructure.Sample sample = stand.samples().get(0);
+        final MemoryCanvas canvas = new MemoryCanvas();
+        final int g = origin.getY() + 40;
+        stand.build(Site.flat(canvas, sample.width(), sample.depth(), g, sample.seed(), "essai/" + sample.name()));
+        ShapeFix.apply(canvas);
+        final int ox = origin.getX();
+        final int oz = origin.getZ();
+        canvas.forEach((x, y, z, state) -> helper.getLevel().setBlock(new BlockPos(ox + x, y, oz + z), state, 2));
+        helper.runAfterDelay(40, () -> {
+            try
+            {
+                final List<String> dark = new java.util.ArrayList<>();
+                for (final int row : StandDeTir.TARGET_ROWS)
+                {
+                    final int x = StandDeTir.ANCHOR_X + row;
+                    lit(helper, ox + x, g + 1, oz + StandDeTir.ANCHOR_Z, 10, "target plane x " + x + " at the floor + 1", dark);
+                    lit(helper, ox + x, g + 2, oz + StandDeTir.ANCHOR_Z, 11, "target plane x " + x + " at the floor + 2", dark);
+                }
+                for (int x = StandDeTir.ANCHOR_X + 1; x <= StandDeTir.LANE_FREE_END; x += 2)
+                {
+                    for (int z = StandDeTir.ANCHOR_Z - StandDeTir.LANE_HALF; z <= StandDeTir.ANCHOR_Z + StandDeTir.LANE_HALF; z += 2)
+                    {
+                        lit(helper, ox + x, g + 1, oz + z, 7, "lane " + x + "/" + z, dark);
+                    }
+                }
+                // The customer's place in front of the shooting master's counter (x 2…5, z 6), and the pas de tir
+                lit(helper, ox + 3, g + 1, oz + 7, 9, "in front of the counter", dark);
+                lit(helper, ox + 4, g + 1, oz + 7, 9, "in front of the counter", dark);
+                lit(helper, ox + StandDeTir.ANCHOR_X, g + 1, oz + StandDeTir.ANCHOR_Z, 9, "the pas de tir", dark);
+                check(dark.isEmpty(), "too dark: " + String.join("; ", dark));
+                helper.succeed();
+            }
+            finally
+            {
+                canvas.forEach((x, y, z, state) -> helper.getLevel().setBlock(new BlockPos(ox + x, y, oz + z), Blocks.AIR.defaultBlockState(), 2));
+            }
+        });
+    }
+
+    private static void lit(final GameTestHelper helper, final int x, final int y, final int z, final int least, final String where, final List<String> dark)
+    {
+        final int light = helper.getLevel().getBrightness(LightLayer.BLOCK, new BlockPos(x, y, z));
+        if (light < least)
+        {
+            dark.add(where + " " + light + " < " + least);
         }
     }
 

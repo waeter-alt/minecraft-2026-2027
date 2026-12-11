@@ -59,7 +59,13 @@ public final class StandDeTir implements CiteStructure
     static final int ZF = 15;
     private static final int BACKDROP_X = LANE_FREE_END + 1;
     /** The target rows of the design (7, 11-12 and 15 blocks out): dark rails in the floor, under the targets. */
-    private static final int[] RAILS = {7, 11, 12, 15};
+    public static final List<Integer> TARGET_ROWS = List.of(7, 11, 12, 15);
+    /**
+     * The lane's lamps hang at the floor + LAMP_Y, just over the shooting volume, under cross beams at these x (one over each
+     * target plane but 19, which takes the light of 18): a lustre on the axis, a lantern by each wall (z ZB + 2 and ZF - 2).
+     */
+    public static final int LAMP_Y = SHOT_HEIGHT + 1;
+    public static final List<Integer> LAMP_X = List.of(10, 14, 18, 22);
 
     @Override
     public int clearHeight()
@@ -129,7 +135,7 @@ public final class StandDeTir implements CiteStructure
         c.fill(X0 + 1, ceiling, ZB + 1, X1 - 1, ceiling, ZF - 1, p.floor().get());
 
         // High windows over the lane (above the shooting volume), low ones in the hall's end wall
-        for (final int x : new int[] {11, 15, 19, 22})
+        for (final int x : new int[] {11, 15, 19, 23})
         {
             Brush.window(c, x, g + 6, ZB, 1, 2, Direction.NORTH, p, true, false);
         }
@@ -145,7 +151,16 @@ public final class StandDeTir implements CiteStructure
 
     /**
      * The lane: sand underfoot with the dark rails of the target rows, the low arch that frames the view from the pas de
-     * tir, lamps hung high along the walls, the desert backdrop over the whole far wall. Nothing in the shooting volume.
+     * tir, the lit cross beams, lamps hung high along the walls, the desert backdrop over the whole far wall. Nothing in the
+     * shooting volume.
+     * <p>
+     * Lighting (cite-retouches-3: the room was too dark under Solas). Block light loses 1 per block of Manhattan distance,
+     * so a lamp must be within 4 blocks of a target: the lamps hang at the floor + {@link #LAMP_Y}, right over the shooting
+     * volume, from a timber cross beam at the floor + 6 at each x of {@link #LAMP_X}, like the arch's beam. Computed source by
+     * source (beams, arch, counter and backdrop as obstacles), checked by the GameTest tirSalleEclairee: at the centre of the
+     * target planes x 14 / 18 / 19 / 22, 11 / 11 / 10 / 11 at the floor + 1 and 12 / 12 / 11 / 12 at the floor + 2; on the
+     * lane's sand at the floor + 1, 7 at the least (between two rows of lamps) and 11 at most, so the targets stand out
+     * without the floor glaring; 14 only just under a lamp, at the top of the shooting volume.
      */
     private static void lane(final Canvas c, final int g, final int ceiling)
     {
@@ -156,7 +171,7 @@ public final class StandDeTir implements CiteStructure
                 c.set(x, g, z, (x + z) % 5 == 0 ? Blocks.SANDSTONE.defaultBlockState() : Blocks.SMOOTH_SANDSTONE.defaultBlockState());
             }
         }
-        for (final int depth : RAILS)
+        for (final int depth : TARGET_ROWS)
         {
             for (int z = ANCHOR_Z - LANE_HALF + 1; z <= ANCHOR_Z + LANE_HALF - 1; z++)
             {
@@ -175,6 +190,17 @@ public final class StandDeTir implements CiteStructure
         }
         c.set(ax, g + 5, ZB + 1, Blocks.SPRUCE_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.SOUTH).setValue(StairBlock.HALF, Half.TOP));
         c.set(ax, g + 5, ZF - 1, Blocks.SPRUCE_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.NORTH).setValue(StairBlock.HALF, Half.TOP));
+        // Cross beams over the lane, each with a lustre on the axis and a lantern by each wall, all over the shooting volume
+        for (final int x : LAMP_X)
+        {
+            for (int z = ZB + 1; z <= ZF - 1; z++)
+            {
+                c.set(x, g + LAMP_Y + 1, z, Palettes.COLOMBAGE.axis(Direction.Axis.Z));
+            }
+            c.set(x, g + LAMP_Y, ANCHOR_Z, Deco.LUSTRE.get());
+            Brush.hangingLantern(c, x, g + LAMP_Y, ZB + 2);
+            Brush.hangingLantern(c, x, g + LAMP_Y, ZF - 2);
+        }
         // Lamps hung from the ceiling along both walls, well above the shooting volume
         for (int x = 11; x <= 23; x += 4)
         {
@@ -231,6 +257,16 @@ public final class StandDeTir implements CiteStructure
         for (final int[] l : new int[][] {{4, 6}, {4, 12}, {6, 9}})
         {
             Brush.hangingLantern(c, l[0], ceiling - 1, l[1]);
+        }
+        // Two lanterns lower down on chains, over the counter and over the pas de tir, above head height: 10 in front of the
+        // counter and 11 on the pas de tir at the floor + 1 (cite-retouches-3)
+        for (final int[] l : new int[][] {{X0 + 2, ZB + 3}, {ANCHOR_X, ANCHOR_Z}})
+        {
+            for (int h = g + LAMP_Y + 1; h < ceiling; h++)
+            {
+                c.set(l[0], h, l[1], Blocks.CHAIN.defaultBlockState());
+            }
+            Brush.hangingLantern(c, l[0], g + LAMP_Y, l[1]);
         }
     }
 
