@@ -161,18 +161,20 @@
   "gimmick": {
     "type": "abysses",
     "maelstrom": [0, 96, 0],
-    "rayonMaelstrom": 25,
+    "rayonMaelstrom": 50,
     "coeur": [0, 78, 0],
     "courants": [
       {
         "de": [-42, 92, 9],
         "a": [38, 92, 9],
-        "vitesse": 0.7
+        "vitesse": 1.5,
+        "rayon": 2.5
       },
       {
         "de": [1, 89, 34],
         "a": [1, 89, -42],
-        "vitesse": 0.7
+        "vitesse": 1.5,
+        "rayon": 2.5
       }
     ]
   },

@@ -19,6 +19,8 @@ abysses-dome-dessous 0.5 112 20.5 180 -40
 #! passe|courants|abysses-courant-|non||arene dev gimmick courants|arene dev gimmick courants|40
 abysses-courant-est -37.5 93 9.5 -90 5 6000
 abysses-courant-nord 1.5 90 30.5 180 5
+abysses-courant-anneau-est -40.5 92.6 9.5 -90 0
+abysses-courant-anneau-nord 1.5 89.6 33.5 180 0
 # Maelstrom tenu actif (10 min), pulsation du Coeur et courants relances toutes les 2 s, Coeur apparu. Sans rejoindre
 # l'arene : le Maelstrom aspirerait le spectateur pendant la pose (l'evenement force reste actif, son effet est envoye a
 # toute la dimension)
@@ -28,3 +30,5 @@ maelstrom-vortex 22.5 102 -22.5 45 20.7
 maelstrom-vortex-ouest -20.5 100 20.5 -135 27.4
 maelstrom-coeur 8.5 83 8.5 135 25
 maelstrom-fosse 0.5 100 -22 0 40
+maelstrom-depuis-cloche 29.5 107.5 6.5 102.4 20.8
+maelstrom-depuis-fond 6.5 80 6.5 135 -60

@@ -8,9 +8,9 @@ import net.neoforged.neoforge.client.event.ViewportEvent;
 import net.neoforged.neoforge.common.NeoForge;
 
 /**
- * Client side of the gimmick of Abysses: the Heart's flash and the Maelstrom's darker, closer water
- * ({@code GimmickFx} channel {@code abysses}, {@link AbyssesFx}). Called once from {@code ArenaClientParts}, on a client
- * only.
+ * Client side of the gimmick of Abysses: the Heart's flash, the Maelstrom's darker, closer water and its funnel, the
+ * currents' tubes of bubbles ({@code GimmickFx} channel {@code abysses}, {@link AbyssesFx}). Called once from
+ * {@code ArenaClientParts}, on a client only.
  */
 public final class AbyssesClientParts
 {

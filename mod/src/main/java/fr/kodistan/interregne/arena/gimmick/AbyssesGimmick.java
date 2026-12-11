@@ -13,6 +13,7 @@ import fr.kodistan.interregne.arena.ArenaSounds;
 import fr.kodistan.interregne.arena.ArenaTargets;
 import fr.kodistan.interregne.arena.objective.ArenaObjectives;
 import fr.kodistan.interregne.network.ArenaFxPayload;
+import fr.kodistan.interregne.network.ArenaShakePayload;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -25,11 +26,16 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
 
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 /**
  * The gimmick of les Abysses (type {@code abysses}, mod/docs/arenes-gameplay.md, 4.7): fighting in three dimensions
@@ -39,11 +45,13 @@ import java.util.List;
  *   {@code equipement}; as a net, every living player of the arena gets Water Breathing again each second (hidden, no
  *   particles), so the arena stays playable when the cape is missing, and an opening without
  *   {@code donjon:cape_lestee} known says so in the log and to the admins in game. The {@code courants} of the file are
- *   water highways: a fighter inside one is carried along it.</li>
+ *   water highways through the rings of the build: a fighter inside one is swept along it (the arena crossed in about
+ *   4 s) and shot out at its end (mod/docs/arenes-retours-1/7-8-abysses.md).</li>
  *   <li><b>Event: the Maelstrom</b> ({@code maelstrom}, every {@code abysses.vortexPeriod} s): for
- *   {@code abysses.vortexDuration} s a whirlpool above the pit pulls every fighter within {@code rayonMaelstrom} blocks
- *   of its axis in a spiral down towards the Heart, harder near the axis. Never the dead nor the players in a safe zone:
- *   only {@link ArenaTargets#fighters}.</li>
+ *   {@code abysses.vortexDuration} s a whirlpool above the pit pulls every fighter of the arena, wherever he is, in a
+ *   spiral down towards the Heart, harder near the axis ({@code rayonMaelstrom} only grades the pull). The weighted, and
+ *   those in the cape's whirl, resist in part. Never the dead nor the players in a safe zone: only
+ *   {@link ArenaTargets#fighters}.</li>
  *   <li><b>Objective: the Heart</b> ({@code coeur}, a hill). While it is held at the bottom of the pit, the Heart beats
  *   faster as the bar fills; at each capture it lets out a pulse: every enemy of the winners within
  *   {@link #PULSE_RADIUS} blocks is thrown far away, and a flash seen from the whole arena.</li>
@@ -62,9 +70,12 @@ public final class AbyssesGimmick implements ArenaGimmick
 
     public static final SoundEvent MAELSTROM_SOUND = ArenaSounds.of("arene.abysses.maelstrom");
     public static final SoundEvent PULSE_SOUND = ArenaSounds.of("arene.abysses.pulsation");
+    public static final SoundEvent RUMBLE_SOUND = ArenaSounds.of("arene.abysses.maelstrom_grondement");
 
     /** The cape of the {@code donjon} mod: without it the arena still plays (the net), the admins are told. */
     public static final ResourceLocation CAPE = ResourceLocation.fromNamespaceAndPath("donjon", "cape_lestee");
+    /** The gravity modifier the {@code donjon} mod puts on a weighted player (only while weighted and in water). */
+    public static final ResourceLocation WEIGHTED = ResourceLocation.fromNamespaceAndPath("donjon", "cape_lestee_lest_gravite");
 
     /** Enemies this close to the place taken are thrown by the pulse. */
     public static final double PULSE_RADIUS = 10;
@@ -76,25 +87,48 @@ public final class AbyssesGimmick implements ArenaGimmick
     static final int BREATH_TICKS = 60;
     /** Defaults when the file does not say. */
     static final double DEFAULT_VORTEX_RADIUS = 25;
-    static final double DEFAULT_CURRENT_SPEED = 0.7;
-    /** A fighter this close to a current's axis is in it. */
-    static final double CURRENT_RADIUS = 1.6;
-    /** How much of the wanted speed a current or the Maelstrom imposes each tick (the rest is the player's own). */
-    static final double GRIP = 0.25;
+    /**
+     * How much of the wanted speed a current imposes each tick (the rest is the player's own). With the water's drag
+     * (x0.8 a tick) and a wanted 1.5, a swimmer settles near 1.06 blocks a tick: 80 blocks in under 4 s.
+     */
+    static final double CURRENT_GRIP = 0.6;
+    /** The grip on entering a tube, rising to {@link #CURRENT_GRIP} over the first {@link #CURRENT_ENTRY} blocks. */
+    static final double CURRENT_ENTRY_GRIP = 0.2;
+    static final double CURRENT_ENTRY = 3;
+    /** Bubbles of the trail behind a swimmer carried by a current, each tick. */
+    static final int TRAIL = 6;
+    /** How much of the wanted speed the Maelstrom imposes each tick. */
+    static final double VORTEX_GRIP = 0.35;
     /** Speed of the Maelstrom's pull at the edge and at the axis, as a multiple of {@code abysses.vortexPull}. */
-    static final double PULL_EDGE = 3;
-    static final double PULL_AXIS = 7;
+    static final double PULL_EDGE = 4;
+    static final double PULL_AXIS = 9;
+    /** The Maelstrom's camera shake, in degrees, at the axis (about a third of it at the edge): far below an explosion's. */
+    static final float SHAKE_MAX = 0.3F;
+    /** The tubes are sent to the clients that often (they draw their bubbles), and stay drawn a little longer. */
+    static final int TUBES_EVERY = 100;
+    static final int TUBES_TICKS = 140;
+    /** A whirl of the cape this recent counts as a dash against the Maelstrom. */
+    static final int DASH_TICKS = 20;
 
-    /** A water highway: from {@code from} to {@code to}, at {@code speed} blocks a tick. */
-    public record Current(Vec3 from, Vec3 to, double speed)
+    /**
+     * A water highway: from {@code from} to {@code to}, at {@code speed} blocks a tick, catching whoever is within
+     * {@code radius} of its axis ({@code abysses.currentRadius} when the file does not say: {@code radius <= 0}).
+     */
+    public record Current(Vec3 from, Vec3 to, double speed, double radius)
     {
         Vec3 direction()
         {
             return to.subtract(from).normalize();
         }
 
-        /** Whether the point is in the tube, between its two ends. */
-        public boolean contains(final Vec3 point)
+        /** The capture radius round the axis. */
+        public double reach()
+        {
+            return radius > 0 ? radius : Config.ARENA_ABYSSES_CURRENT_RADIUS.get();
+        }
+
+        /** How far along the tube the point is, or -1 when it is not in the tube (beside it or past an end). */
+        public double along(final Vec3 point)
         {
             final Vec3 axis = to.subtract(from);
             final double length = axis.length();
@@ -102,10 +136,17 @@ public final class AbyssesGimmick implements ArenaGimmick
             final double along = point.subtract(from).dot(unit);
             if (along < 0 || along > length)
             {
-                return false;
+                return -1;
             }
             final Vec3 foot = from.add(unit.scale(along));
-            return point.distanceToSqr(foot) <= CURRENT_RADIUS * CURRENT_RADIUS;
+            final double reach = reach();
+            return point.distanceToSqr(foot) <= reach * reach ? along : -1;
+        }
+
+        /** Whether the point is in the tube, between its two ends. */
+        public boolean contains(final Vec3 point)
+        {
+            return along(point) >= 0;
         }
     }
 
@@ -161,8 +202,13 @@ public final class AbyssesGimmick implements ArenaGimmick
             {
                 throw new IllegalArgumentException("gimmick.courants : « de » et « a » confondus");
             }
-            final double speed = entry.has("vitesse") ? entry.get("vitesse").getAsDouble() : DEFAULT_CURRENT_SPEED;
-            list.add(new Current(from, to, speed));
+            final double speed = entry.has("vitesse") ? entry.get("vitesse").getAsDouble() : Config.ARENA_ABYSSES_CURRENT_SPEED.get();
+            final double radius = entry.has("rayon") ? entry.get("rayon").getAsDouble() : 0;
+            if (speed <= 0 || entry.has("rayon") && radius <= 0)
+            {
+                throw new IllegalArgumentException("gimmick.courants : vitesse et rayon positifs attendus");
+            }
+            list.add(new Current(from, to, speed, radius));
         }
         return List.copyOf(list);
     }
@@ -216,6 +262,10 @@ public final class AbyssesGimmick implements ArenaGimmick
             breathe(level, arena);
         }
         carry(arena, layout, fighters);
+        if (ticks % TUBES_EVERY == 1)
+        {
+            sendTubes(level, layout);
+        }
         if (ArenaEvents.active(MAELSTROM))
         {
             pull(level, arena, layout, fighters, ticks);
@@ -244,7 +294,10 @@ public final class AbyssesGimmick implements ArenaGimmick
         }
     }
 
-    /** The currents: each fighter in a tube is carried along it, a little more each tick. Public for the GameTests. */
+    /**
+     * The currents: each fighter in a tube is swept along it, gently over its first blocks, then hard; past its end he
+     * keeps his speed (the water's drag slows him within a second): he is shot out. Public for the GameTests.
+     */
     public void carry(final ArenaDefinition arena, final ArenaLayout layout, final List<ServerPlayer> fighters)
     {
         final List<Current> currents = currents(layout.gimmick());
@@ -261,12 +314,19 @@ public final class AbyssesGimmick implements ArenaGimmick
             final Vec3 centre = player.position().add(0, player.getBbHeight() / 2, 0);
             for (final Current current : currents)
             {
-                if (current.contains(centre))
+                final double along = current.along(centre);
+                if (along >= 0)
                 {
-                    steer(player, current.direction().scale(current.speed()));
-                    if (player.tickCount % 3 == 0)
+                    final double grip = along >= CURRENT_ENTRY ? CURRENT_GRIP
+                      : Mth.lerp(along / CURRENT_ENTRY, CURRENT_ENTRY_GRIP, CURRENT_GRIP);
+                    final Vec3 direction = current.direction();
+                    steer(player, direction.scale(current.speed()), grip);
+                    // The trail: a dense wake of bubbles just behind the swimmer
+                    final Vec3 wake = centre.subtract(direction.scale(0.8));
+                    player.serverLevel().sendParticles(ParticleTypes.BUBBLE, wake.x, wake.y, wake.z, TRAIL, 0.35, 0.35, 0.35, 0.08);
+                    if (player.tickCount % 2 == 0)
                     {
-                        player.serverLevel().sendParticles(ParticleTypes.BUBBLE, centre.x, centre.y, centre.z, 4, 0.3, 0.3, 0.3, 0.05);
+                        player.serverLevel().sendParticles(ParticleTypes.BUBBLE_COLUMN_UP, wake.x, wake.y, wake.z, 2, 0.3, 0.3, 0.3, 0.05);
                     }
                     break;
                 }
@@ -274,18 +334,38 @@ public final class AbyssesGimmick implements ArenaGimmick
         }
     }
 
-    /** The speed blends towards {@code wanted}: a pull that one can still fight with a dash. */
-    private static void steer(final ServerPlayer player, final Vec3 wanted)
+    /** The speed blends towards {@code wanted}, {@code grip} of the way each tick: a pull that one can still fight. */
+    private static void steer(final ServerPlayer player, final Vec3 wanted, final double grip)
     {
         final Vec3 now = player.getDeltaMovement();
-        player.setDeltaMovement(now.scale(1 - GRIP).add(wanted.scale(GRIP)));
+        player.setDeltaMovement(now.scale(1 - grip).add(wanted.scale(grip)));
         player.hurtMarked = true;
     }
 
+    /** The tubes, for the clients to draw their bubbles from afar ({@code AbyssesFx}): pairs of ends, the widest reach. */
+    private static void sendTubes(final ServerLevel level, final ArenaLayout layout)
+    {
+        final List<Current> currents = currents(layout.gimmick());
+        if (currents.isEmpty())
+        {
+            return;
+        }
+        final List<Vec3> ends = new ArrayList<>();
+        double reach = 0;
+        for (final Current current : currents)
+        {
+            ends.add(current.from());
+            ends.add(current.to());
+            reach = Math.max(reach, current.reach());
+        }
+        PacketDistributor.sendToPlayersInDimension(level, new ArenaFxPayload(FX, "courants", List.copyOf(ends), 0x7FE0FF, TUBES_TICKS, (float) reach));
+    }
+
     /**
-     * The Maelstrom: the fighters near its axis pulled in a spiral (round it, inwards, down towards the Heart), harder
-     * near the axis. Rechecks each player against {@link ArenaTargets#isFighter}: the dead and the sheltered stay as
-     * they are whatever list it is given. Public for the GameTests.
+     * The Maelstrom: every fighter of the arena pulled in a spiral (round the axis, inwards, down towards the Heart),
+     * harder near the axis; the weighted and the dashing resist in part ({@link #resistance}). Rechecks each player
+     * against {@link ArenaTargets#isFighter}: the dead and the sheltered stay as they are whatever list it is given.
+     * Public for the GameTests.
      *
      * @return how many players were pulled
      */
@@ -306,47 +386,97 @@ public final class AbyssesGimmick implements ArenaGimmick
             final double dx = eye.x - at.x;
             final double dz = eye.z - at.z;
             final double distance = Math.sqrt(dx * dx + dz * dz);
-            if (distance > radius || at.y < heart.y - 2 || at.y > eye.y + 8)
-            {
-                continue;
-            }
-            final double closeness = 1 - distance / radius;
-            final double speed = strength * Mth.lerp(closeness, PULL_EDGE, PULL_AXIS);
+            // No cut-off: the radius only grades the pull, from the edge (0) to the axis (1)
+            final double closeness = 1 - Math.min(1, distance / radius);
+            final double factor = resistance(player);
+            final double speed = strength * Mth.lerp(closeness, PULL_EDGE, PULL_AXIS) * factor;
             final Vec3 inwards = distance < 0.5 ? Vec3.ZERO : new Vec3(dx / distance, 0, dz / distance);
             // Round the axis (the spiral), inwards, then down towards the Heart once near the axis
             final Vec3 round = new Vec3(-inwards.z, 0, inwards.x);
             final double down = at.y > heart.y + 1 ? -(0.3 + 0.7 * closeness) : 0;
             final Vec3 wanted = round.scale(0.9).add(inwards.scale(0.6 + 0.4 * closeness)).add(0, down, 0).normalize().scale(speed);
-            steer(player, wanted);
+            steer(player, wanted, VORTEX_GRIP * factor);
+            if (tick % 20 == 0)
+            {
+                PacketDistributor.sendToPlayer(player, new ArenaShakePayload(SHAKE_MAX * (float) (0.35 + 0.65 * closeness), 25));
+            }
             pulled++;
         }
         if (tick % 5 == 0)
         {
-            spiral(level, eye, heart, radius, tick);
+            level.sendParticles(ParticleTypes.BUBBLE_COLUMN_UP, heart.x, heart.y + 2, heart.z, 12, 0.6, 1, 0.6, 0.05);
         }
         if (tick % 40 == 0)
         {
-            level.playSound(null, eye.x, (eye.y + heart.y) / 2, eye.z, MAELSTROM_SOUND, SoundSource.AMBIENT, 4, 0.7F);
+            level.playSound(null, eye.x, (eye.y + heart.y) / 2, eye.z, RUMBLE_SOUND, SoundSource.AMBIENT, 8, 0.6F);
+            // Again every 2 s: a client arriving during the Maelstrom draws it too (the funnel lasts 3 s without news)
+            PacketDistributor.sendToPlayersInDimension(level, new ArenaFxPayload(FX, "maelstrom", List.of(eye, heart), 0x3FA9F5, 60, (float) radius));
         }
         return pulled;
     }
 
-    /** The visible whirlpool: bubbles turning round the axis, narrower towards the bottom. */
-    private static void spiral(final ServerLevel level, final Vec3 eye, final Vec3 heart, final double radius, final int tick)
+    /**
+     * The share of the Maelstrom's pull a player suffers: 1 when free, {@code abysses.vortexWeightedFactor} when
+     * weighted (the gravity modifier of the {@code donjon} cape), {@code abysses.vortexDashFactor} within
+     * {@link #DASH_TICKS} of a whirl of the cape; the smallest of them when both. Never read from the speed: on the
+     * server it is the one this gimmick has just imposed. Public for the GameTests.
+     */
+    public static double resistance(final ServerPlayer player)
     {
-        final double height = eye.y - heart.y;
-        for (int arm = 0; arm < 3; arm++)
+        double factor = 1;
+        final AttributeInstance gravity = player.getAttribute(Attributes.GRAVITY);
+        if (gravity != null && gravity.hasModifier(WEIGHTED))
         {
-            for (int k = 0; k < 10; k++)
+            factor = Math.min(factor, Config.ARENA_ABYSSES_VORTEX_WEIGHTED_FACTOR.get());
+        }
+        final Map<UUID, Long> whirls = whirls();
+        final Long last = whirls == null ? null : whirls.get(player.getUUID());
+        if (last != null && player.level().getGameTime() - last <= DASH_TICKS)
+        {
+            factor = Math.min(factor, Config.ARENA_ABYSSES_VORTEX_DASH_FACTOR.get());
+        }
+        return factor;
+    }
+
+    private static boolean whirlsLooked;
+    private static Map<UUID, Long> whirls;
+
+    /**
+     * The only server-side trace of the cape's whirl (the dash) in {@code donjon} 4.28.0: its private map of the last
+     * whirl's game time per player ({@code CapeEvenements.DERNIER_TOURBILLON}, filled when the client's
+     * {@code donjon:tourbillon} packet is handled). Read by reflection; {@code null} (no dash factor, said once in the
+     * log) when the mod is absent or has changed.
+     */
+    @SuppressWarnings("unchecked")
+    private static Map<UUID, Long> whirls()
+    {
+        if (!whirlsLooked)
+        {
+            whirlsLooked = true;
+            try
             {
-                final double t = k / 10.0;
-                final double angle = tick * 0.15 + arm * (Math.PI * 2 / 3) + t * 6;
-                final double r = radius * 0.7 * (1 - t) + 1.5;
-                level.sendParticles(ParticleTypes.BUBBLE, eye.x + Math.cos(angle) * r, eye.y - t * height, eye.z + Math.sin(angle) * r, 2, 0.2, 0.2,
-                  0.2, 0.02);
+                final Field field = Class.forName("fr.atelier.grappin.CapeEvenements").getDeclaredField("DERNIER_TOURBILLON");
+                field.setAccessible(true);
+                whirls = (Map<UUID, Long>) field.get(null);
+            }
+            catch (final ReflectiveOperationException | RuntimeException e)
+            {
+                InterregneMod.LOGGER.info("Abysses : tourbillon de la cape introuvable ({}), le dash ne résiste pas au Maelström", e.toString());
             }
         }
-        level.sendParticles(ParticleTypes.BUBBLE_COLUMN_UP, heart.x, heart.y + 2, heart.z, 12, 0.6, 1, 0.6, 0.05);
+        return whirls;
+    }
+
+    /** GameTests: a whirl of the cape now, noted as the {@code donjon} mod notes it; false when that note is out of reach. */
+    public static boolean whirlForTest(final ServerPlayer player)
+    {
+        final Map<UUID, Long> map = whirls();
+        if (map == null)
+        {
+            return false;
+        }
+        map.put(player.getUUID(), player.level().getGameTime());
+        return true;
     }
 
     @Override
@@ -364,8 +494,9 @@ public final class AbyssesGimmick implements ArenaGimmick
             case ACTIVE ->
             {
                 level.playSound(null, eye.x, eye.y, eye.z, MAELSTROM_SOUND, SoundSource.AMBIENT, 8, 0.8F);
-                PacketDistributor.sendToPlayersInDimension(level, ArenaFxPayload.at(FX, "maelstrom", eye, 0x3FA9F5,
+                PacketDistributor.sendToPlayersInDimension(level, new ArenaFxPayload(FX, "maelstrom", List.of(eye, heart(layout)), 0x3FA9F5,
                   Config.ARENA_ABYSSES_VORTEX_DURATION.get() * 20, (float) vortexRadius(layout)));
+                level.playSound(null, eye.x, eye.y, eye.z, RUMBLE_SOUND, SoundSource.AMBIENT, 8, 0.5F);
             }
             case END -> PacketDistributor.sendToPlayersInDimension(level, ArenaFxPayload.at(FX, "maelstrom_fin", eye, 0x3FA9F5, 0, 0));
             default ->
@@ -475,6 +606,7 @@ public final class AbyssesGimmick implements ArenaGimmick
             }
             case "courants" ->
             {
+                sendTubes(level, layout);
                 for (final Current current : currents(layout.gimmick()))
                 {
                     final Vec3 step = current.to().subtract(current.from());

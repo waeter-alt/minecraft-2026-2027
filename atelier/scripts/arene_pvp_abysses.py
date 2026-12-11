@@ -60,16 +60,17 @@ THEME = theme_zone(lumiere="minecraft:sea_lantern", montant="minecraft:sea_lante
                    comptoir_dalle="minecraft:prismarine_slab", bois="mangrove", socle_balise="minecraft:diamond_block",
                    deco=("minecraft:conduit", {"waterlogged": "false"}))
 
-# Courants (monde) : de, a (axe du tube), vitesse en blocs par tick ; tube de rayon 1,5 (3 x 3 cases degagees)
+# Courants (monde) : de, a (axe du tube), vitesse visee en blocs par tick, rayon de capture (couvre l'interieur des
+# anneaux 5 x 5 : coins a 2,12 de l'axe) ; tube degage de 3 x 3 cases
 COURANTS = [
-    {"id": "courant_est", "de": [-42, 92, 9], "a": [38, 92, 9], "vitesse": 0.7},
-    {"id": "courant_nord", "de": [1, 89, 34], "a": [1, 89, -42], "vitesse": 0.7},
+    {"id": "courant_est", "de": [-42, 92, 9], "a": [38, 92, 9], "vitesse": 1.5, "rayon": 2.5},
+    {"id": "courant_nord", "de": [1, 89, 34], "a": [1, 89, -42], "vitesse": 1.5, "rayon": 2.5},
 ]
 PAS_ANNEAU = 8
 
 COEUR = [0, 78, 0]
 MAELSTROM = [0, 96, 0]
-RAYON_MAELSTROM = 25
+RAYON_MAELSTROM = 50   # toute l'arene : sert a doser l'aspiration (closeness), plus a la couper
 
 # Socles : (poche d'air reperee par une case monde dedans, type)
 SOCLES = [
@@ -616,7 +617,7 @@ def positions(zones, ancrages, socles, places):
             "maelstrom": MAELSTROM,
             "rayonMaelstrom": RAYON_MAELSTROM,
             "coeur": COEUR,
-            "courants": [{"de": c["de"], "a": c["a"], "vitesse": c["vitesse"]} for c in COURANTS],
+            "courants": [{"de": c["de"], "a": c["a"], "vitesse": c["vitesse"], "rayon": c["rayon"]} for c in COURANTS],
         },
         "objectifs": [{"id": "coeur", "type": "zone", "positions": places, "rayon": 5, "hauteur": 6, "points": 0}],
         "ancrages": ancrages,
@@ -657,6 +658,11 @@ def poses(zones, places):
     lignes.append(f"abysses-courant-est {c['de'][0] + 4.5} {c['de'][1] + 1} {c['de'][2] + 0.5} -90 5 6000")
     c = COURANTS[1]
     lignes.append(f"abysses-courant-nord {c['de'][0] + 0.5} {c['de'][1] + 1} {c['de'][2] - 3.5} 180 5")
+    # Dans l'axe, juste avant le premier anneau : les anneaux en enfilade et le tube de bulles qui file dans le sens du courant
+    c = COURANTS[0]
+    lignes.append(f"abysses-courant-anneau-est {c['de'][0] + 1.5} {c['de'][1] + 0.6} {c['de'][2] + 0.5} -90 0")
+    c = COURANTS[1]
+    lignes.append(f"abysses-courant-anneau-nord {c['de'][0] + 0.5} {c['de'][1] + 0.6} {c['de'][2] - 0.5} 180 0")
     lignes += ["# Maelstrom tenu actif (10 min), pulsation du Coeur et courants relances toutes les 2 s, Coeur apparu. Sans rejoindre",
                "# l'arene : le Maelstrom aspirerait le spectateur pendant la pose (l'evenement force reste actif, son effet est envoye a",
                "# toute la dimension)",
@@ -666,7 +672,10 @@ def poses(zones, places):
                "maelstrom-vortex 22.5 102 -22.5 45 20.7",
                "maelstrom-vortex-ouest -20.5 100 20.5 -135 27.4",
                f"maelstrom-coeur {COEUR[0] + 8.5} {COEUR[1] + 5} {COEUR[2] + 8.5} 135 25",
-               "maelstrom-fosse 0.5 100 -22 0 40"]
+               "maelstrom-fosse 0.5 100 -22 0 40",
+               # vu en sortant de la cloche est (dans l'eau sous son puits), face a l'oeil du Maelstrom ; puis vu du fond, vers le haut
+               "maelstrom-depuis-cloche 29.5 107.5 6.5 102.4 20.8",
+               f"maelstrom-depuis-fond {COEUR[0] + 6.5} {COEUR[1] + 2} {COEUR[2] + 6.5} 135 -60"]
     return lignes
 
 
