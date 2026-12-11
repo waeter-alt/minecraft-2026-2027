@@ -139,7 +139,7 @@ class TestScenes(unittest.TestCase):
                 self.assertIn(t["remplace_par"], self.scenes.SCENES, t)
 
     def test_panneaux_comptes(self):
-        self.assertEqual(sum(1 for t in self.scenes.inventaire_textes() if t["fichier"] == "panneau"), 3)
+        self.assertEqual(sum(1 for t in self.scenes.inventaire_textes() if t["fichier"] == "panneau"), 0)      # les 3 reperes HAUT, MEDIAN, BAS : retires (tache 5 des zones 2 a 6)
 
     def test_aucune_scene_ne_parle_de_points_cardinaux(self):
         for s in self.scenes.SCENES.values():

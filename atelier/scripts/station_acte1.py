@@ -247,6 +247,45 @@ def refonte_piscine(blocs, sources):
             sources.append(p)
 
 
+def refonte_cuve(blocs, infos):
+    """La Grande Cuve refaite (refonte, zones 2 a 6) : le calcaire marque les trois niveaux d'eau (on les lit sans panneau), des conduites
+    sortent de la paroi au-dessus des bouches A, B, C (jamais devant), une bouee a chaque niveau la ou etaient les panneaux, des grilles
+    d'evacuation au fond autour de la vanne D. Les volumes ne changent pas."""
+    for (x, y, z), b in list(blocs.items()):
+        if not (R_CUVE <= r_de(x, z, CUVE) < R_CUVE + 1.5 and z < SAS[2] + 3 and FOND_CUVE < y < SOL):
+            continue
+        if y in NIVEAUX.values() and b[0] in ("minecraft:cyan_terracotta", "minecraft:smooth_quartz", "minecraft:white_concrete"):
+            blocs[(x, y, z)] = S("brown_terracotta")                                     # la ligne de calcaire, a la surface de chaque niveau
+        elif y + 1 in NIVEAUX.values() and b[0] in ("minecraft:smooth_quartz", "minecraft:white_concrete"):
+            blocs[(x, y, z)] = S("light_gray_terracotta")                                # le depot, juste dessous
+    for y in NIVEAUX.values():
+        blocs[(120, y + 1, 124)] = S("donjon:bouee", facing="north")
+    pres = {c for cases in list(infos["bouches"].values()) + list(infos["echelles"].values()) for c in cases}
+    for nom in "ABC":
+        a_deg, _, y1 = BOUCHES[nom]
+        y = y1 + 3
+        for decal in (-14, 14):                                                  # entre les colonnes de tuyaux et les echelles de service
+            a = math.radians(a_deg + decal)
+            ux, uz = math.sin(a), -math.cos(a)
+            axe_x = abs(ux) > abs(uz)
+            pas = (-1 if ux > 0 else 1, 0) if axe_x else (0, -1 if uz > 0 else 1)          # vers le centre, le long de l'axe le plus proche
+            x, z = int(math.floor(CUVE[0] + 30.6 * ux)), int(math.floor(CUVE[1] + 30.6 * uz))
+            while blocs.get((x, y, z), AIR) != AIR and r_de(x, z, CUVE) > R_CUVE - 3:
+                x, z = x + pas[0], z + pas[1]
+            face = "east" if axe_x else "north"
+            for i, forme in enumerate(("conduite_bride", "conduite_droit", "conduite_bride")):
+                p = (x + pas[0] * i, y, z + pas[1] * i)
+                if blocs.get(p, AIR) != AIR or any(max(abs(p[0] - q[0]), abs(p[1] - q[1]), abs(p[2] - q[2])) <= 1 for q in pres):
+                    break
+                blocs[p] = S("donjon:" + forme, facing=face)
+    for x in range(int(CUVE[0] - R_CUVE), int(CUVE[0] + R_CUVE) + 1):
+        for z in range(int(CUVE[1] - R_CUVE), int(CUVE[1] + R_CUVE) + 1):
+            r = r_de(x, z, CUVE)
+            if 22 <= r < R_CUVE - 1 and abs((az(x, z, CUVE) - BOUCHES["D"][0] + 180) % 360 - 180) < 12 and (x + z) % 3 == 0 \
+                    and blocs.get((x, FOND_CUVE + 1, z), AIR) == AIR and (x, FOND_CUVE + 1, z) not in pres:
+                blocs[(x, FOND_CUVE + 1, z)] = S("donjon:grille_bonde", facing="north")
+
+
 def construire(refonte=True):
     air, eau, blocs, sources = set(), set(), {}, []
 
@@ -693,4 +732,6 @@ def construire(refonte=True):
     import sys
     import station_create
     station_create.decor_acte1(blocs, infos, sys.modules[__name__])
+    if refonte:
+        refonte_cuve(blocs, infos)
     return blocs, infos

@@ -116,7 +116,6 @@ def fonctions(infos, infos1, blocs, txt):
         ouvrir += poser_cases(e["externe"] + e["interne"], "minecraft:water")
         fermer += [*poser_cases(e["externe"], "minecraft:iron_bars[waterlogged=false]"), *poser_cases(e["interne"], "minecraft:iron_bars[waterlogged=true]"),
                    f"fill {txt(min(sas))} {txt(max(sas))} minecraft:water"]
-    ouvrir.append('tellraw @a {"text":"Les bouches des secteurs A, B et C sont ouvertes.","color":"aqua"}')
     f["station_bouches_ouvrir"] = "\n".join(ouvrir) + "\n"
     f["station_ecluses_fermer"] = "\n".join(fermer) + "\n"
     reset.append("function atelier:station_ecluses_fermer")

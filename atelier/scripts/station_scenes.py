@@ -7,6 +7,8 @@ Aucune ne change le monde : le declencheur le fait, la scene le montre ; on peut
 SCENES : {nom: (cible, depart, centre, rayon, lueurs)} en coordonnees du gabarit ; centre et rayon : qui regarde ; lueurs : [(tick, case)].
 Une scene qui ne peut pas partir (une autre joue) attend la fin de celle en cours (#attente). Celui qui n'avance plus revoit, au bout de
 3 minutes, la scene de l'etape ou il en est (#etape) : les trois volants, la cape, le levier du Sas."""
+import math
+
 import station_acte1 as a1
 import suspendu_cine as sc
 
@@ -33,13 +35,21 @@ def _scenes():
     }
     for k in (1, 2, 3):                              # un volant tourne : son voyant s'est allume au-dessus de la porte du Vestiaire
         s[f"volant_{k}"] = (VOYANTS[k - 1], (78.5, SOL + 6.5, 186.5), hall, 70, [(50, VOYANTS[k - 1])])
+    cuve = (a1.CUVE[0], 60, a1.CUVE[1])
+    for nom in "ACB":                                # la Cuve pleine : de son centre, sous l'eau, vers chaque bouche qui vient de s'ouvrir (A, puis C, puis B)
+        a_deg, y0, y1 = a1.BOUCHES[nom]
+        a = math.radians(a_deg)
+        bouche = (a1.CUVE[0] + 29.0 * math.sin(a), (y0 + y1) / 2 + 0.5, a1.CUVE[1] - 29.0 * math.cos(a))
+        depart = (a1.CUVE[0] + 9.0 * math.sin(a), (y0 + y1) / 2 + 2.5, a1.CUVE[1] - 9.0 * math.cos(a))
+        s[f"bouche_{nom.lower()}"] = (bouche, depart, cuve, 50, [(55, bouche)])
     return s
 
 
 SCENES = _scenes()
 # l'ordre fixe l'identifiant d'attente (#attente station) ; les scenes qu'on rejoue a qui bloque, avec leur numero d'etape (#etape station)
-ORDRE = ("depart", "volant_1", "volant_2", "volant_3", "cape", "levier_sas")
-ETAPES = {"depart": 1, "cape": 2, "levier_sas": 3}
+ORDRE = ("depart", "volant_1", "volant_2", "volant_3", "cape", "levier_sas", "bouche_a", "bouche_c", "bouche_b")
+ETAPES = {"depart": 1, "cape": 2, "levier_sas": 3, "bouche_a": 4}
+SUITES = {"bouche_a": "bouche_c", "bouche_c": "bouche_b"}       # une scene qui en appelle une autre a sa fin (elle attend la fin de celle-ci)
 
 
 def scenes(txt, note):
@@ -52,6 +62,8 @@ def scenes(txt, note):
         ev = {6: [note("chime", 0.8)], 50: [note("chime", 1.0)], 90: [note("chime", 1.2)]}
         for t, c in lueurs:
             ev.setdefault(t, []).append(lueur(c))
+        if nom in SUITES:
+            ev.setdefault(DUREE - 2, []).append(f"function atelier:station_scene_{SUITES[nom]}")
         sortie[nom] = {"cles": sc.travelling(cible, depart), "duree": DUREE, "centre": txt(centre), "rayon": rayon, "evenements": ev}
     return sortie
 

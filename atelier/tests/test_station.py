@@ -500,7 +500,8 @@ class TestVannesEtBarrages(unittest.TestCase):
         libre = ("minecraft:air", "minecraft:water", "minecraft:light", "donjon:courant_station",
                  "minecraft:barrier")                     # invisible : celle de la porte du Vestiaire, qui se leve pendant la scene « cape »
         o = ds.ORIGINE
-        for nom in ("plaque1", "plaque2", "plaque3", "scaph", "scaph_grille", "depart", "volant_1", "volant_2", "volant_3", "cape", "levier_sas"):
+        for nom in ("plaque1", "plaque2", "plaque3", "scaph", "scaph_grille", "depart", "volant_1", "volant_2", "volant_3", "cape", "levier_sas",
+                    "bouche_a", "bouche_b", "bouche_c"):
             images = [l.split() for l in lignes(f"station_cine_{nom}") if " run tp @e[type=minecraft:item_display,tag=cine_cam] " in l]
             self.assertGreater(len(images), 60, nom)
             for mots in images:
@@ -647,6 +648,8 @@ class TestRefontePiscine(unittest.TestCase):
     def test_decor_hall_hors_passages(self):
         """Un nouveau bloc qui arrete le joueur ne prend que la place d'un bloc qui y etait deja : aucun passage ne se bouche."""
         for p, b in BLOCS.items():
+            if b[0].startswith("donjon:conduite_") and a1.r_de(p[0], p[2], a1.CUVE) < a1.R_CUVE:
+                continue                                    # les conduites de la Cuve, contre sa paroi : TestRefonteCuve les garde loin des bouches et des echelles
             if b[0].startswith("donjon:") and b[0] not in self.SANS_COLLISION and self.AVANT.get(p) != b:
                 self.assertNotIn(self.AVANT.get(p, a1.AIR), (a1.AIR, None), f"{b[0]} pose dans le vide en {p}")
                 self.assertFalse(self.AVANT[p][0] == "minecraft:water", p)
@@ -758,3 +761,63 @@ class TestScenesZone1(unittest.TestCase):
                     self.assertTrue(commande.startswith(("execute", "particle", "playsound")), f"{nom} : {commande}")
                     self.assertNotIn("setblock", commande)
                     self.assertNotIn("function", commande)
+
+
+def _cuve_paroi(p):
+    x, y, z = p
+    return a1.R_CUVE <= a1.r_de(x, z, a1.CUVE) < a1.R_CUVE + 1.5 and z < a1.SAS[2] + 3 and a1.FOND_CUVE < y < a1.SOL
+
+
+class TestRefonteCuve(unittest.TestCase):
+    """La Grande Cuve refaite (refonte_plan_zones2a6.md, tache 5) : le calcaire marque les niveaux, des conduites sortent au-dessus des bouches,
+    des bouees remplacent les panneaux, des grilles entourent la vanne D, trois noyes a trident dans la Cuve pleine, des scenes sans texte."""
+
+    def test_le_calcaire_marque_les_trois_niveaux(self):
+        for y in a1.NIVEAUX.values():
+            bande = [p for p, b in BLOCS.items() if p[1] == y and _cuve_paroi(p) and b[0] == "minecraft:brown_terracotta"]
+            self.assertGreater(len(bande), 100, y)
+        self.assertFalse([p for p, b in BLOCS.items() if _cuve_paroi(p) and b[0] == "minecraft:cyan_terracotta"])
+
+    def test_plus_aucun_panneau(self):
+        for nom, texte in F.items():
+            self.assertNotIn("_sign", texte, nom)
+
+    def test_une_bouee_a_chaque_niveau(self):
+        for y in a1.NIVEAUX.values():
+            self.assertEqual(BLOCS[(120, y + 1, 124)][0], "donjon:bouee", y)
+
+    def test_des_conduites_au_dessus_des_bouches_jamais_devant(self):
+        bouches = INFOS["bouches"]
+        conduites = [p for p, b in BLOCS.items() if b[0].startswith("donjon:conduite_")]
+        for nom in "ABC":
+            haut = max(p[1] for p in bouches[nom])
+            pres = [p for p in conduites if p[1] == haut + 3 and min(abs(p[0] - q[0]) + abs(p[2] - q[2]) for q in bouches[nom]) <= 10]
+            self.assertGreaterEqual(len(pres), 4, nom)
+        for p in conduites:
+            for q in [c for cases in bouches.values() for c in cases] + [c for cases in INFOS["echelles"].values() for c in cases]:
+                self.assertGreater(max(abs(p[0] - q[0]), abs(p[1] - q[1]), abs(p[2] - q[2])), 1, (p, q))
+
+    def test_des_grilles_autour_de_la_vanne_d(self):
+        grilles = [p for p, b in BLOCS.items() if b[0] == "donjon:grille_bonde" and p[1] == a1.FOND_CUVE + 1]
+        self.assertGreaterEqual(len(grilles), 6)
+        for (x, y, z) in grilles:
+            self.assertLess(abs((a1.az(x, z, a1.CUVE) - 40 + 180) % 360 - 180), 15)
+
+    def test_trois_noyes_a_trident_dans_la_cuve_pleine(self):
+        noyes = [l for l in lignes("station_cuve_noyes") if l.startswith("summon minecraft:drowned")]
+        self.assertEqual(len(noyes), 3)
+        self.assertTrue(all("minecraft:trident" in l and "station_emb" in l for l in noyes))
+        self.assertIn("function atelier:station_cuve_noyes", F["station_eau_tout"])
+        self.assertIn("function atelier:station_cuve_noyes", F["station_cine_eau"])
+
+    def test_zone2_sans_texte(self):
+        for nom in ("station_cine_eau", "station_eau_tout", "station_bouches_ouvrir", "station_cine_bouche_a", "station_cine_bouche_b", "station_cine_bouche_c"):
+            for mot in ("title ", "tellraw", "actionbar"):
+                self.assertNotIn(mot, F[nom], nom)
+        self.assertNotIn("se remplit", F["station_objectif"])
+
+    def test_les_trois_bouches_montrees_a_la_suite(self):
+        self.assertIn("function atelier:station_scene_bouche_a", F["station_cine_eau"])
+        self.assertIn("function atelier:station_scene_bouche_c", F["station_cine_bouche_a"])
+        self.assertIn("function atelier:station_scene_bouche_b", F["station_cine_bouche_c"])
+        self.assertIn("function atelier:station_cine_debut_bouche_a", F["station_rejoue"])       # rejouee a qui bloque

@@ -86,10 +86,7 @@ def panneau_debout(p, rotation, lignes, eau):
 
 def panneaux(infos):
     """(case du panneau, sens ou il regarde, lignes). Seulement les reperes de niveau de la Cuve : Luca ne veut aucun panneau qui dise quoi faire (18/11)."""
-    x0, x1, z0, z1 = a1.HALL
-    return [((120, a1.NIVEAUX["haut"] + 1, 124), "north", ("HAUT", "76", "", "")),
-            ((120, a1.NIVEAUX["median"] + 1, 124), "north", ("MEDIAN", "58", "", "")),
-            ((120, a1.NIVEAUX["bas"] + 1, 124), "north", ("BAS", "42", "", ""))]
+    return []                                                       # refonte (Luca, 10/12 : « tout retirer ») : le calcaire de la paroi et une bouee marquent les niveaux
 
 
 def tick_couche(y):
@@ -219,8 +216,11 @@ def fonctions(infos, decalages):
         f[f"station_eau_{y}"] = "\n".join([f"# [claude-build] La mise en eau : la couche {y} de la Grande Cuve.",
                                           *[f"fill {txt((xa, y, z))} {txt((xb, y, z))} minecraft:water replace minecraft:air" for (xa, xb, z) in rangees],
                                           *a1.commandes_echelles(infos["echelles"], y, True, txt)]) + "\n"
-    f["station_eau_tout"] = "\n".join(["# [claude-build] La Cuve se remplit d'un coup (une autre cinematique est en cours).", *[f"function atelier:station_eau_{y}" for y in range(bas, haut + 1)], f"scoreboard players set #niv station {haut}", "function atelier:station_bouches_ouvrir",
-                                       'tellraw @a {"text":"La Grande Cuve est pleine.","color":"aqua"}']) + "\n"
+    f["station_cuve_noyes"] = "\n".join(["# [claude-build] La Cuve est pleine : trois noyes a trident y rodent (refonte : des monstres d'eau, la ou ils ont du sens).",
+        *[f"summon minecraft:drowned {txt(p)} {{Tags:[\"station_emb\"],PersistenceRequired:1b,HandItems:[{{id:\"minecraft:trident\",count:1}},{{}}],HandDropChances:[0.0f,0.0f]}}"
+          for p in ((108.5, 60, 92.5), (131.5, 52, 101.5), (118.5, 44, 84.5))]]) + "\n"
+    f["station_eau_tout"] = "\n".join(["# [claude-build] La Cuve se remplit d'un coup (une autre cinematique est en cours).", "function atelier:station_cuve_noyes", "function atelier:station_scene_bouche_a", *[f"function atelier:station_eau_{y}" for y in range(bas, haut + 1)], f"scoreboard players set #niv station {haut}", "function atelier:station_bouches_ouvrir",
+                                       ]) + "\n"
     f["station_vider"] = "\n".join(["# [claude-build] Vide la Grande Cuve (remise a zero) : l'eau redevient de l'air, couche par couche.",
                                     *[f"fill {txt((xa, y, z))} {txt((xb, y, z))} minecraft:air replace minecraft:water" for y in range(bas, a1.SOL) for (xa, xb, z) in rangees],
                                     *[c for y in range(bas, a1.SOL) for c in a1.commandes_echelles(infos["echelles"], y, False, txt)]]) + "\n"
@@ -233,17 +233,18 @@ def fonctions(infos, decalages):
     ev_sas = {12: ["execute as @a[tag=cine] at @s run playsound minecraft:block.copper_grate.step master @s ~ ~ ~ 1 0.5", "execute as @a[tag=cine] at @s run playsound minecraft:block.chain.place master @s ~ ~ ~ 1 0.5"],
               25: ["function atelier:station_sas_ouvrir", "execute as @a[tag=cine] at @s run playsound minecraft:block.beacon.activate master @s ~ ~ ~ 1 1.2"],
               34: [station_cine.son("chime", 0.75)], 38: [station_cine.son("chime", 0.94)], 42: [station_cine.son("chime", 1.12)], 47: [station_cine.son("chime", 1.5)]}
-    ev_eau = {2: ['title @a[tag=cine] actionbar {"text":"La station se met en route…","color":"gray"}', "execute as @a[tag=cine] at @s run playsound minecraft:block.beacon.activate master @s ~ ~ ~ 1 0.5",
+    ev_eau = {2: ["execute as @a[tag=cine] at @s run playsound minecraft:block.beacon.activate master @s ~ ~ ~ 1 0.5",
                   "execute as @a[tag=cine] at @s run playsound minecraft:block.piston.extend master @s ~ ~ ~ 1 0.4"]}
     for y in range(bas, haut + 1):
         ev_eau.setdefault(tick_couche(y), []).append(f"function atelier:station_eau_{y}")
     for t in range(10, DUREE_EAU - 10, 30):
         ev_eau.setdefault(t, []).append("execute as @a[tag=cine] at @s run playsound minecraft:block.water.ambient master @s ~ ~ ~ 1 0.7")
         ev_eau.setdefault(t + 5, []).append(f"execute positioned {txt(cuve_c)} run particle minecraft:bubble_column_up ~ ~-40 ~ 12 2 12 0.1 200 force")
-    ev_eau.setdefault(DUREE_EAU - 14, []).extend([station_cine.son("chime", 1.0), 'title @a[tag=cine] actionbar {"text":"La Grande Cuve est pleine. Plonge !","color":"aqua"}'])
+    ev_eau.setdefault(DUREE_EAU - 14, []).append(station_cine.son("chime", 1.0))
     ev_eau.setdefault(DUREE_EAU - 10, []).append(station_cine.son("chime", 1.26))
     ev_eau.setdefault(DUREE_EAU - 6, []).append(station_cine.son("chime", 1.5))
-    ev_eau.setdefault(DUREE_EAU - 4, []).extend([f"scoreboard players set #niv station {haut}", "function atelier:station_bouches_ouvrir"])
+    ev_eau.setdefault(DUREE_EAU - 4, []).extend([f"scoreboard players set #niv station {haut}", "function atelier:station_bouches_ouvrir",
+                                                 "function atelier:station_cuve_noyes", "function atelier:station_scene_bouche_a"])      # puis les trois bouches, a la suite
     scenes = {"sas": {"cles": scene_sas(infos), "duree": DUREE_SAS, "centre": txt((120, a1.SOL + 1, 190)), "rayon": 140, "evenements": ev_sas},
               "eau": {"cles": scene_eau(infos), "duree": DUREE_EAU, "centre": txt(cuve_c), "rayon": 50, "evenements": ev_eau}}
     scenes.update(scenes_suite)
@@ -255,7 +256,6 @@ def fonctions(infos, decalages):
     obj = ["# [claude-build] L'objectif du moment, en barre d'action, et la barre des pompes, pour qui est dans la station (toutes les 2 s).",
            "scoreboard players set #obj station 0",
            f"bossbar set atelier:station players @a[{zone}]",
-           f'execute if score #eau station matches 1 unless score #niv station matches 1.. run title @a[{zone}] actionbar {{"text":"La Grande Cuve se remplit…","color":"aqua"}}',
            f'execute if score #pompes station matches 3 if score #lg station matches 0 run title @a[{zone}] actionbar {{"text":"La vanne D est ouverte : la Cheminée, au fond de la Cuve","color":"gold"}}',
            f'execute if score #lg station matches 1 if score #boss station matches 0 run title @a[{zone}] actionbar {{"text":"Saute du plongeoir dans le tourbillon","color":"gold"}}',
            f'execute if score #boss station matches 1 if entity @e[tag=station_cristal] run title @a[{zone}] actionbar {{"text":"Brise les cristaux : ils soignent le Léviathan","color":"aqua"}}',
