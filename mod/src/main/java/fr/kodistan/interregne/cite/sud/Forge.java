@@ -27,10 +27,11 @@ import static fr.kodistan.interregne.cite.sud.Bati.st;
  * where the lit hearth shows, and a square chimney of dark brick that rises 22 blocks, smoking and spitting sparks. The
  * giant anvil and its hammer stand on a console over the bay. One goes in through the bay, level with the street: the
  * smith behind his counter (paid repairs) and, all around the hearth, anvils, a grindstone, a smithing table and a quenching
- * trough free to use.
+ * trough free to use. Before the right pillar of the bay, a wooden signboard on two posts reads « FORGE » to the street
+ * (cite-retouches-2).
  * <p>
- * Plot frame: 19 × 25, the building x 1…17, z 7…20, the bay x 4…15 in its front wall, the chimney x 12…16, z 4…8 through
- * the back wall, the street at z = 24.
+ * Plot frame: 19 × 25, the building x 1…17, z 7…20, the bay x 4…15 in its front wall, the signboard x 15…18, z 21, the
+ * chimney x 12…16, z 4…8 through the back wall, the street at z = 24.
  */
 public final class Forge implements CiteStructure
 {
@@ -176,6 +177,9 @@ public final class Forge implements CiteStructure
         Geant.put(c, "marteau_geant", 9, top + 6, ZF + 3, Direction.SOUTH);
         // The smith's own sign beside the bay
         Devanture.put(c, BX1 + 1, yg + BAY_H, ZF + 1, Direction.SOUTH, "forgeron");
+        // The signboard on the ground before the right pillar, its posts at x 15 and 18 (the street lamp is at z 22), low
+        // enough that the rays from the street to the emblem above pass over it
+        Geant.put(c, "ecriteau_forge", X1 + 1, yg + 1, ZF + 1, Direction.SOUTH);
     }
 
     // ---------------------------------------------------------------- Inside

@@ -28,11 +28,13 @@ import static fr.kodistan.interregne.cite.sud.Bati.st;
 /**
  * The apothecary (n° 21, concept 10): a low house with a roof terrace that carries the giant green flask, bubbling at its
  * neck. A stone ground floor, an upper storey of sage plaster, a green awning along the front with bundles of dried herbs
- * hanging from it; the door of 4 × 5 in the middle (Q14: centred), a shop window on each side. Inside, the shop (the
- * apothecary behind his counter, brewing stands anyone may use, cauldrons, shelves of jars) and, upstairs, the laboratory.
+ * hanging from it; the door of 4 × 5 in the middle (Q14: centred), a shop window on each side, and above the awning, on
+ * the sage wall, the « Apothicaire » name sign (cite-retouches-2). Inside, the shop (the apothecary behind his counter,
+ * brewing stands anyone may use, cauldrons, shelves of jars) and, upstairs, the laboratory.
  * <p>
  * Plot frame: 18 × 18, the house x 1…16, z 2…13 (its front wall four blocks back from the street, at z = 13), the door
- * x 7…10, the flask on the terrace over x 4…12, z 3…11.
+ * x 7…10, the name sign x 5…12, z 14, two rows from f1 + 2 (between the upstairs windows), the flask on the terrace over
+ * x 4…12, z 3…11.
  */
 public final class Apothicaire implements CiteStructure
 {
@@ -110,7 +112,10 @@ public final class Apothicaire implements CiteStructure
         Bati.ramp(c, site, DX0 - 1, DX0 + 4, yg, seed);
     }
 
-    /** The front: the door of 4 × 5 between two shop windows, the green awning with its herbs, the sign at its edge. */
+    /**
+     * The front: the door of 4 × 5 between two shop windows, the green awning with its herbs, the emblem at its edge, and
+     * the name sign on the wall above the awning, one row clear of it so the awning's slope does not hide it.
+     */
     private static void front(final Canvas c, final int yg, final int f1)
     {
         // The door: the great leaves in the wall's plane, the wicket at their foot
@@ -138,6 +143,7 @@ public final class Apothicaire implements CiteStructure
         }
         // The apothecary's sign hangs at the awning's edge, over the door
         Devanture.put(c, DX0 + 1, f1, ZF + 3, Direction.SOUTH, "apothicaire");
+        Geant.put(c, "enseigne_apothicaire", DX0 + 1, f1 + 2, ZF + 1, Direction.SOUTH);
     }
 
     private static void windows(final Canvas c, final int yg, final int f1)

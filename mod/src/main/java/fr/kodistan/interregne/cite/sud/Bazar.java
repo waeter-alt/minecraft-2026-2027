@@ -24,12 +24,15 @@ import static fr.kodistan.interregne.cite.sud.Bati.st;
 
 /**
  * The bazaar (n° 22, concept 11): an ochre house standing back from the street under a turquoise roof, and in front of it
- * three striped tents that come out seven blocks over the street, orange, turquoise and yellow, the middle one higher, over
- * the door. The giant backpack hangs over the middle tent, against the house. Bales and crates are piled at the sides and
- * under the side tents. Inside, every wall is shelved; the merchant stands behind a heavy counter.
+ * two striped tents that come out seven blocks over the street, orange and yellow, either side of the door. Between them,
+ * over the door, the « BAZAR » name sign stands against the front wall (cite-retouches-2: it replaces the turquoise tent
+ * that stood there); its top row is a ledge three blocks deep on two corbels, and the giant backpack sits on that ledge,
+ * against the house. Bales and crates are piled at the sides and under the side tents. Inside, every wall is shelved; the
+ * merchant stands behind a heavy counter.
  * <p>
  * Plot frame: 20 × 25, the house x 1…18, z 4…17 (its front wall at z = 17, seven blocks back from the street), the tents
- * x 1…6, 7…12 and 13…18 over z 18…24, the door x 9 and 10.
+ * x 1…6 and 13…18 over z 18…24, the door x 9 and 10, the name sign x 6…13, z 18 (ledge to z 20), yg + 6…8. The ramp in front
+ * of the door (x 7…12) is unchanged: it alone joins the door to a street lower or higher than the plot.
  */
 public final class Bazar implements CiteStructure
 {
@@ -39,7 +42,7 @@ public final class Bazar implements CiteStructure
     private static final int X1 = 18;
     private static final int ZB = 4;
     private static final int ZF = 17;
-    /** The front edge of the tents, on the street. */
+    /** The front edge of the side tents, on the street. */
     private static final int ZT = 24;
     private static final int DOOR_X = 9;
 
@@ -134,12 +137,12 @@ public final class Bazar implements CiteStructure
             c.set(X0 + 2, y, ZB + 1, Palettes.CHEMINEE.get());
         }
 
-        // The three tents over the street, the middle one higher, over the door
+        // The two side tents over the street; the middle one is gone, the name sign takes its place over the door
         tent(c, X0, yg + 4, "orange");
-        tent(c, X0 + 6, yg + 6, "turquoise");
         tent(c, X0 + 12, yg + 4, "jaune");
-        // The bazaar's sign over the door, under the middle tent; the giant backpack over that tent, against the house
+        // The bazaar's emblem over the door; above it the name sign, x 6…13, its ledge (z 18…20) under the giant backpack
         Devanture.put(c, DOOR_X, yg + 4, ZF + 1, Direction.SOUTH, "bazar");
+        Geant.put(c, "enseigne_bazar", DOOR_X, yg + 6, ZF + 1, Direction.SOUTH);
         Geant.put(c, "sac_dos_geant", DOOR_X, yg + 9, ZF + 1, Direction.SOUTH);
 
         stalls(c, yg);

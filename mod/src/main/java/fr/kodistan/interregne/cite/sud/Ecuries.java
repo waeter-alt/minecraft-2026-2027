@@ -27,9 +27,11 @@ import static fr.kodistan.interregne.cite.sud.Bati.st;
  * over it, the giant horse's head on the gable's peak. In front, between the barn and the street, the paddocks with their
  * hay, either side of the paved lane to the door: the horses are seen from the street. Inside, the stable-master's lobby,
  * then a straw-floored aisle between ten boxes: five with a horse each (the ones on sale), the others a tack room, a hay
- * store, the farrier's corner, a foal's box and the feed store. Beside the barn, two more fenced meadows.
+ * store, the farrier's corner, a foal's box and the feed store. Beside the barn, two more fenced meadows. In the east
+ * paddock, behind its street fence, a wooden signboard on two posts reads « Écuries » (cite-retouches-2).
  * <p>
- * Plot frame: 24 × 36, the barn in the middle (x 6…18, z 1…25), the paddocks z 26…34, the street at z = 35.
+ * Plot frame: 24 × 36, the barn in the middle (x 6…18, z 1…25), the paddocks z 26…34, the signboard x 15…19, z 33, the
+ * street at z = 35.
  */
 public final class Ecuries implements CiteStructure
 {
@@ -417,7 +419,9 @@ public final class Ecuries implements CiteStructure
     /**
      * Between the barn and the street: the paved lane to the cart door (x LANE0…LANE0 + 3), and either side of it a
      * paddock with hay, a trough and two horses, fenced on its street side, so that the horses are seen from the street.
-     * The lane has no gate: the cart door is the only door.
+     * The lane has no gate: the cart door is the only door. The east paddock carries the stables' signboard against its
+     * street fence, from the lane fence on; its second horse appears one row further back, so that its body (1.4 blocks
+     * wide) does not start inside the signboard's post.
      */
     private static void paddocksInFront(final Canvas c, final Site site, final int yg, final long seed)
     {
@@ -442,8 +446,10 @@ public final class Ecuries implements CiteStructure
             c.set(mid - 2, yg + 2, 30, st(Blocks.HAY_BLOCK));
             c.set(mid + 2, yg + 1, 28, st(Blocks.WATER_CAULDRON).setValue(net.minecraft.world.level.block.LayeredCauldronBlock.LEVEL, 3));
             site.animal(mid, yg + 1, 29, "minecraft:horse", west ? "enclos-ouest-1" : "enclos-est-1");
-            site.animal(mid + 1, yg + 1, 32, "minecraft:horse", west ? "enclos-ouest-2" : "enclos-est-2");
+            site.animal(mid + 1, yg + 1, west ? 32 : 31, "minecraft:horse", west ? "enclos-ouest-2" : "enclos-est-2");
         }
+        // The signboard in the east paddock, facing the street just behind its fence: posts at x LANE0 + 5 and LANE0 + 9
+        Geant.put(c, "ecriteau_ecuries", LANE0 + 9, yg + 1, zFront - 1, Direction.SOUTH);
         // The lane: paved to the door, two lamps where it meets the street
         Bati.yard(c, LANE0, ZF + 1, LANE0 + 3, site.depth() - 1, yg, seed);
         Bati.streetLamp(c, LANE0 - 1, yg + 1, site.depth() - 1);
