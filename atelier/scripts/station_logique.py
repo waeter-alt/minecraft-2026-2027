@@ -43,6 +43,7 @@ VERROU_DE = {"a3": "pA", "a4": "pA", "b2": "col", "b3": "pB", "c1": "t1", "c3": 
 VERROUS = {"pA": "station_pompe_a", "col": "station_b_ouvrir_3", "pB": "station_pompe_b", "t1": "station_c_trappe_1", "pC": "station_pompe_c"}
 FORT = (',active_effects:[{id:"minecraft:speed",amplifier:1,duration:-1,show_particles:0b},'
         '{id:"minecraft:strength",amplifier:0,duration:-1,show_particles:0b}]')
+RENFORTS = ((-10, 0), (10, -10), (-8, 8), (12, -4), (-8, -12), (4, 6))      # autour du Leviathan (cases d'eau), appeles en 2e phase : anguilles et noyes en alternance
 TRIDENT = ',HandItems:[{id:"minecraft:trident",count:1},{}],HandDropChances:[0.0f,0.0f]'
 
 
@@ -487,6 +488,14 @@ def fonctions(infos, infos1, blocs, txt):
                                        *[f"summon donjon:cristal_marin {txt((x + 0.5, y, z + 0.5))} {{ShowBottom:0b,Tags:[\"station_cristal\",\"station_emb\"]}}" for (x, y, z) in R["cristaux"]],
                                        *[f"execute positioned {txt((x + 0.5, y, z + 0.5))} run particle minecraft:glow ~ ~ ~ 0.6 0.6 0.6 0.1 30 force" for (x, y, z) in R["cristaux"]],
                                        f"playsound minecraft:block.amethyst_cluster.place master @a {txt(R['boss'])} 4 0.6"]) + "\n"
+    bx_, by_, bz_ = R["boss"]
+    f["station_boss_renforts"] = "\n".join([
+        "execute unless score #boss station matches 1 run return 0",
+        "# [claude-build] Le Leviathan passe en 2e phase (tag donjon:leviathan_phase2 appele par le mod) : il appelle des renforts.",
+        *[(f"summon donjon:anguille {txt((bx_ + dx, by_, bz_ + dz))} {{Tags:[\"station_emb\",\"station_renfort\"],PersistenceRequired:1b}}" if i % 2 == 0 else
+           f"summon minecraft:drowned {txt((bx_ + dx, by_, bz_ + dz))} {{Tags:[\"station_emb\",\"station_renfort\"],PersistenceRequired:1b{FORT}{TRIDENT}}}")
+          for i, (dx, dz) in enumerate(RENFORTS)],
+        *[f"execute positioned {txt((bx_ + dx, by_, bz_ + dz))} run particle minecraft:bubble_column_up ~ ~ ~ 0.5 1 0.5 0.1 40 force" for dx, dz in RENFORTS]]) + "\n"
     f["station_boss_apparition"] = ("# [claude-build] Le Leviathan (mod grappin). A part : si l'entite manque, seule cette fonction est refusee au chargement.\n"
                                     f"summon donjon:leviathan {txt(R['boss'])} {{Tags:[\"station_boss\",\"station_emb\"],PersistenceRequired:1b}}\n")
     # un joueur doit etre dans le Reservoir : quand il se decharge (tout le monde mort ou parti), le Leviathan est introuvable sans etre mort

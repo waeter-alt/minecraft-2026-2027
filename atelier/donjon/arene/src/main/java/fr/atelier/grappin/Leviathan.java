@@ -75,7 +75,7 @@ public class Leviathan extends Monster {
 
     public static AttributeSupplier.Builder attributs() {
         return Monster.createMonsterAttributes()
-                .add(Attributes.MAX_HEALTH, 150.0)
+                .add(Attributes.MAX_HEALTH, 250.0)
                 .add(Attributes.KNOCKBACK_RESISTANCE, 1.0)
                 .add(Attributes.MOVEMENT_SPEED, 0.75)
                 .add(Attributes.FOLLOW_RANGE, 128.0);

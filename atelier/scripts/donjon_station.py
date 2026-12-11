@@ -37,6 +37,11 @@ DUREE_SAS = 110
 CAPE = "donjon:cape_lestee"
 
 
+
+# Les tags de fonctions ecrits dans le datapack : tick et chargement ; le mod appelle donjon:leviathan_phase2 quand le Leviathan passe en 2e phase.
+ETIQUETTES = (("minecraft", "tick", ["atelier:station_tick"]), ("minecraft", "load", ["atelier:station_charger"]),
+              ("donjon", "leviathan_phase2", ["atelier:station_boss_renforts"]))
+
 def monde(p):
     return tuple(ORIGINE[i] + p[i] for i in range(3))
 
@@ -330,8 +335,8 @@ def main():
         ancien.unlink()
     for nom, texte in textes.items():
         (fn / f"{nom}.mcfunction").write_text(texte, encoding="utf-8")
-    for etiquette, valeurs in (("tick", ["atelier:station_tick"]), ("load", ["atelier:station_charger"])):
-        chemin = dp / f"data/minecraft/tags/function/{etiquette}.json"
+    for espace, etiquette, valeurs in ETIQUETTES:
+        chemin = dp / f"data/{espace}/tags/function/{etiquette}.json"
         chemin.parent.mkdir(parents=True, exist_ok=True)
         existantes = json.loads(chemin.read_text(encoding="utf-8"))["values"] if chemin.exists() else []
         chemin.write_text(json.dumps({"values": existantes + [v for v in valeurs if v not in existantes]}, indent=2), encoding="utf-8")

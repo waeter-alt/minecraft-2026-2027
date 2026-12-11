@@ -33,7 +33,7 @@ public final class LeviathanComportement {
 
     private static final double VUE = 8.0;                  // distance a laquelle on regarde devant pour eviter un obstacle
     private static final double ACCELERATION = 0.06;
-    private static final double DISTANCE_ORBITE = 12.0;      // hors attaque le serpent tourne autour du joueur a cette distance
+    private static final double DISTANCE_ORBITE = 6.0;       // hors attaque le serpent tourne autour du joueur a cette distance (12 avant le 11/12 : on l'ignorait)
 
     /** Distance libre dans la direction `dir` depuis `de` : VUE si rien ne barre la route, sinon la distance au bloc solide (les fluides ne comptent pas). */
     static double distanceLibre(Leviathan boss, Vec3 de, Vec3 dir) {
@@ -120,7 +120,7 @@ public final class LeviathanComportement {
                 Vec3 horizontal = new Vec3(radial.x, 0, radial.z);
                 horizontal = horizontal.lengthSqr() < 1.0E-4 ? new Vec3(1, 0, 0) : horizontal.normalize();
                 Vec3 tangente = new Vec3(-horizontal.z, 0, horizontal.x);
-                point = centreCible.add(horizontal.scale(DISTANCE_ORBITE)).add(tangente.scale(6.0)).add(0, Math.max(-3.0, Math.min(3.0, radial.y)), 0);
+                point = centreCible.add(horizontal.scale(DISTANCE_ORBITE)).add(tangente.scale(3.0)).add(0, Math.max(-3.0, Math.min(3.0, radial.y)), 0);
             }
             if (!boss.level().getFluidState(boss.blockPosition()).is(FluidTags.WATER)) {
                 point = tete.add(0, -4, 0);                                         // la tete est sortie de l'eau : on redescend
@@ -172,7 +172,7 @@ public final class LeviathanComportement {
 
     /** Les attaques : morsure, rayon de l'oeil (puis perle exposee), coup de queue et, en phase 2, plongee. Une a la fois, toutes les `cadence` ticks. */
     public static class Combat extends Goal {
-        private enum Etat { ATTENTE, MORSURE, CHARGE, ETOURDI, DESCENTE, REMONTEE }
+        private enum Etat { ATTENTE, MORSURE, CHARGE, TIR, ETOURDI, DESCENTE, REMONTEE, TOURBILLON }
 
         private final Leviathan boss;
         private Etat etat = Etat.ATTENTE;
@@ -180,6 +180,8 @@ public final class LeviathanComportement {
         private int minuteur = 0;
         private boolean aMordu = false;
         private Vec3 visee = Vec3.ZERO;
+        private int morsuresRestantes = 0;
+        private final java.util.Set<java.util.UUID> touches = new java.util.HashSet<>();
 
         public Combat(Leviathan boss) {
             this.boss = boss;
@@ -238,14 +240,17 @@ public final class LeviathanComportement {
                     switch (a) {
                         case QUEUE -> {
                             coupDeQueue(queue);
-                            delai = LeviathanLogique.cadence(boss.phase(), 90);
+                            delai = LeviathanLogique.cadence(boss.phase(), LeviathanLogique.PAUSE);
                         }
                         case MORSURE -> {
-                            etat = Etat.MORSURE;
-                            boss.fonce = true;
+                            morsuresRestantes = LeviathanLogique.morsuresEnchainees(boss.phase());
+                            foncer();
+                        }
+                        case TOURBILLON -> {                                                // il s'arrete et aspire tout le monde vers sa gueule, puis mord
+                            etat = Etat.TOURBILLON;
                             minuteur = 50;
-                            aMordu = false;
-                            boss.facteurVitesse = 1.8;
+                            boss.facteurVitesse = 0;
+                            boss.playSound(SoundEvents.ELDER_GUARDIAN_CURSE, 5.0F, 0.6F);
                         }
                         case RAYON -> {
                             etat = Etat.CHARGE;
@@ -264,8 +269,30 @@ public final class LeviathanComportement {
                 case MORSURE -> {
                     mordre();
                     if (--minuteur <= 0) {
-                        reinitialiser();
-                        delai = LeviathanLogique.cadence(boss.phase(), 90);
+                        if (--morsuresRestantes > 0) {                                      // phase 2 : il revient a la charge aussitot
+                            foncer();
+                        } else {
+                            reinitialiser();
+                            delai = LeviathanLogique.cadence(boss.phase(), LeviathanLogique.PAUSE);
+                        }
+                    }
+                }
+                case TOURBILLON -> {
+                    Vec3 tete = boss.position().add(0, boss.getBbHeight() / 2, 0);
+                    for (Player p : joueursA(tete, LeviathanLogique.RAYON_TOURBILLON)) {
+                        Vec3 vers = tete.subtract(p.position().add(0, 0.9, 0));
+                        double f = LeviathanLogique.aspiration(vers.length());
+                        p.setDeltaMovement(p.getDeltaMovement().add(vers.normalize().scale(f)));
+                        p.hurtMarked = true;
+                    }
+                    double a0 = minuteur * 0.5;
+                    for (int i = 0; i < 6; i++) {
+                        double a = a0 + i * Math.PI / 3, r = 3 + (minuteur % 10) * 1.5;
+                        niveau().sendParticles(ParticleTypes.BUBBLE, tete.x + Math.cos(a) * r, tete.y, tete.z + Math.sin(a) * r, 2, 0.2, 0.2, 0.2, 0.05);
+                    }
+                    if (--minuteur <= 0) {
+                        morsuresRestantes = 1;
+                        foncer();
                     }
                 }
                 case CHARGE -> {
@@ -275,7 +302,20 @@ public final class LeviathanComportement {
                         particule(o.add(visee.scale(i * 3.0)), 1);
                     }
                     if (--minuteur <= 0) {
+                        etat = Etat.TIR;
+                        minuteur = 30;
+                        touches.clear();
+                        boss.playSound(SoundEvents.ENDER_DRAGON_SHOOT, 5.0F, 0.6F);
+                    }
+                }
+                case TIR -> {                                                               // le rayon dure 1,5 s et pivote lentement vers la cible : on doit bouger, pas seulement s'ecarter
+                    Vec3 o = boss.position().add(0, boss.getBbHeight() / 2, 0);
+                    Vec3 vers = cible.getBoundingBox().getCenter().subtract(o).normalize();
+                    visee = visee.add(vers.subtract(visee).scale(0.07)).normalize();
+                    if (minuteur % 2 == 0) {
                         tirer();
+                    }
+                    if (--minuteur <= 0) {
                         boss.ouvrirPerle();
                         etat = Etat.ETOURDI;
                         minuteur = Reglages.LEVIATHAN_PERLE.get();
@@ -285,7 +325,7 @@ public final class LeviathanComportement {
                     boss.facteurVitesse = 0;
                     if (--minuteur <= 0) {
                         reinitialiser();
-                        delai = LeviathanLogique.cadence(boss.phase(), 90);
+                        delai = LeviathanLogique.cadence(boss.phase(), LeviathanLogique.PAUSE);
                     }
                 }
                 case DESCENTE -> {
@@ -302,10 +342,19 @@ public final class LeviathanComportement {
                     mordre();
                     if (--minuteur <= 0) {
                         reinitialiser();
-                        delai = LeviathanLogique.cadence(boss.phase(), 90);
+                        delai = LeviathanLogique.cadence(boss.phase(), LeviathanLogique.PAUSE);
                     }
                 }
             }
+        }
+
+        private void foncer() {
+            etat = Etat.MORSURE;
+            boss.fonce = true;
+            boss.visee = null;
+            minuteur = 40;
+            aMordu = false;
+            boss.facteurVitesse = 1.9;
         }
 
         private void particule(Vec3 p, int n) {
@@ -346,15 +395,14 @@ public final class LeviathanComportement {
 
         /** Le rayon : une ligne droite de 60 blocs, arretee par les blocs solides (pas par l'eau), qui blesse tout joueur a moins de 1,2 bloc de la ligne. */
         private void tirer() {
-            boss.playSound(SoundEvents.ENDER_DRAGON_SHOOT, 5.0F, 0.6F);
             Vec3 o = boss.position().add(0, boss.getBbHeight() / 2, 0);
             Vec3 fin = boss.level().clip(new ClipContext(o, o.add(visee.scale(60.0)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, boss)).getLocation();
             double longueur = o.distanceTo(fin);
-            for (double d = 1; d <= longueur; d += 0.7) {
+            for (double d = 1; d <= longueur; d += 1.4) {
                 particule(o.add(visee.scale(d)), 2);
             }
             for (Player p : boss.level().getEntitiesOfClass(Player.class, new AABB(o, fin).inflate(2.0), j -> j.isAlive() && !j.isCreative() && !j.isSpectator())) {
-                if (SeraphinAttaques.distanceAuSegment(p.getBoundingBox().getCenter(), o, fin) <= 1.2) {
+                if (SeraphinAttaques.distanceAuSegment(p.getBoundingBox().getCenter(), o, fin) <= 1.2 && touches.add(p.getUUID())) {      // une fois par rayon
                     p.hurt(boss.sourceDegats(), Reglages.RAYON_LEVIATHAN_DEGATS.get().floatValue());
                 }
             }

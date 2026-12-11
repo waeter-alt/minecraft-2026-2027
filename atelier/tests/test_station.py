@@ -1109,3 +1109,23 @@ class TestMonstresPlusDurs(unittest.TestCase):
             for l in noyes:
                 self.assertIn('{id:"minecraft:speed",amplifier:1', l)
                 self.assertIn('{id:"minecraft:strength"', l)
+
+
+class TestLeviathanRenforts(unittest.TestCase):
+    """Luca (11/12) : « le boss final trop simple ». En 2e phase il appelle des anguilles et des noyes (le mod appelle le tag donjon:leviathan_phase2)."""
+
+    def test_le_tag_de_phase_2_appelle_les_renforts(self):
+        import donjon_station
+        self.assertIn(("donjon", "leviathan_phase2", ["atelier:station_boss_renforts"]), donjon_station.ETIQUETTES)
+
+    def test_des_renforts_dans_l_eau_pendant_le_combat_seulement(self):
+        l = lignes("station_boss_renforts")
+        self.assertTrue(l[0].startswith("execute unless score #boss station matches 1 run return"))
+        invocations = [x for x in l if x.startswith("summon")]
+        self.assertGreaterEqual(len(invocations), 6)
+        self.assertTrue(any("donjon:anguille" in x for x in invocations) and any("minecraft:drowned" in x for x in invocations))
+        import station_secteurs, station_logique
+        T, R = station_secteurs.tout(), station_secteurs.construire()[1]["r"]
+        bx, by, bz = R["boss"]
+        for dx, dz in station_logique.RENFORTS:
+            self.assertIn(T.get((bx + dx, by, bz + dz), ("",))[0], ("minecraft:water", "donjon:courant_station"), (dx, dz))
