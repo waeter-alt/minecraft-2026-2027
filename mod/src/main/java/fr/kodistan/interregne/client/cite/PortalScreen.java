@@ -17,8 +17,9 @@ import java.util.List;
 
 /**
  * The portal keeper's window: what the four portals of the hall are, which ones are open, and a line to wait in for the
- * closed ones. An open portal has an "Entrer" button; a closed one "S'inscrire", then "Quitter" once you are in its
- * line. Every click goes to the server, which answers with the new list and a notice.
+ * closed dungeons. An open portal has an "Entrer" button; a closed dungeon "S'inscrire", then "Quitter" once you are in
+ * its line. The arena without a destination says "Bientôt", with no line; a portal whose dimension is missing says
+ * "Indisponible". Every click goes to the server, which answers with the new list and a notice.
  */
 public final class PortalScreen extends PageScreen
 {
@@ -44,18 +45,19 @@ public final class PortalScreen extends PageScreen
     }
 
     /**
-     * UiShot (screen=portails): the arena of the day with the longest name, closed, with a line you are in; one dungeon
-     * open, one with a line, one closed.
+     * UiShot (screen=portails): the arena of the day with the longest name, not open yet; one dungeon open, one closed
+     * with a line you are in, one whose dimension is missing.
      */
     public static void openForUiShot()
     {
         final List<PortalStatePayload.Row> rows = List.of(
-          new PortalStatePayload.Row(0, "Arène du jour : Les Ténèbres", false, false, 3, 2),
-          new PortalStatePayload.Row(7, "Donjon 1", true, true, 0, 0),
-          new PortalStatePayload.Row(8, "Donjon 2", true, false, 5, 0),
-          new PortalStatePayload.Row(9, "Donjon 3", true, false, 0, 0));
+          new PortalStatePayload.Row(0, "Arène du jour : Les Ténèbres", false, PortalStatePayload.SOON, 0, 0, "L'arène n'est pas encore ouverte. Revenez bientôt."),
+          new PortalStatePayload.Row(7, "Donjon 1", true, PortalStatePayload.ACTIVE, 0, 0, ""),
+          new PortalStatePayload.Row(8, "Donjon 2", true, PortalStatePayload.SOON, 5, 2, ""),
+          new PortalStatePayload.Row(9, "Donjon 3", true, PortalStatePayload.UNAVAILABLE, 0, 0,
+            "Donjon 3 mène à une dimension qui n'existe pas (interregne:donjon_3). Prévenez un intendant."));
         Minecraft.getInstance().setScreen(new PortalScreen(new PortalStatePayload(-1, rows,
-          "Arène du jour : Les Ténèbres n'est pas encore ouvert. Vous êtes inscrit : place 2. Vous y serez envoyé dès son ouverture.", true)));
+          "Donjon 2 n'est pas encore ouvert. Vous êtes inscrit : place 2. Vous y serez envoyé dès son ouverture.", true)));
     }
 
     @Override
@@ -69,7 +71,7 @@ public final class PortalScreen extends PageScreen
     {
         int ty = y;
         final int extra = Ui.banner(graphics, font, x, ty, width, Ui.State.WAIT, "Les portails",
-          "Un portail ouvert vous y envoie tout de suite. Un portail fermé n'a pas encore sa destination : inscrivez-vous, vous y serez envoyé dès qu'il s'ouvre, dans l'ordre.");
+          "Un portail ouvert vous y envoie tout de suite. Un donjon fermé n'a pas encore sa destination : inscrivez-vous, vous y serez envoyé dès qu'il s'ouvre, dans l'ordre. L'arène n'est pas encore ouverte.");
         ty += 14 + extra + 4;
         if (!state.notice().isEmpty())
         {
@@ -108,7 +110,9 @@ public final class PortalScreen extends PageScreen
         Ui.card(graphics, x, ry, width, ROW_H - 2, row.mine() > 0, Ui.inside(mouseX, mouseY, x, ry, width, ROW_H - 2), false);
         final ItemStack icon = new ItemStack(row.dungeon() ? Items.ENDER_EYE : Items.IRON_SWORD);
         graphics.renderItem(icon, x + 4, ry + 4);
-        final String label = row.active() ? "Entrer" : row.mine() > 0 ? "Quitter" : "S'inscrire";
+        // The arena without a destination and a missing dimension cannot be used: no line, a disabled button
+        final boolean blocked = !row.active() && row.mine() == 0 && (row.status() == PortalStatePayload.UNAVAILABLE || !row.dungeon());
+        final String label = row.active() || blocked ? "Entrer" : row.mine() > 0 ? "Quitter" : "S'inscrire";
         final int bw = buttonWidth(label);
         final int textX = x + 26;
         final int textW = width - 26 - bw - 14;
@@ -125,9 +129,19 @@ public final class PortalScreen extends PageScreen
             sub = "Votre place : " + row.mine() + (row.queue() > 1 ? " sur " + row.queue() : "");
             color = Palette.AMBER_TEXT;
         }
+        else if (row.status() == PortalStatePayload.UNAVAILABLE)
+        {
+            sub = "Indisponible";
+            color = Palette.RED;
+        }
+        else if (!row.dungeon())
+        {
+            sub = "Bientôt";
+            color = Palette.AMBER_TEXT;
+        }
         else
         {
-            sub = row.queue() == 0 ? "Fermé" : "Fermé · " + row.queue() + (row.queue() > 1 ? " en file" : " en file");
+            sub = row.queue() == 0 ? "Fermé" : "Fermé · " + row.queue() + " en file";
             color = Palette.MUTED;
         }
         graphics.drawString(font, Ui.fit(font, sub, textW), textX, ry + 14, color, false);
@@ -136,6 +150,10 @@ public final class PortalScreen extends PageScreen
         if (row.active())
         {
             button(graphics, mouseX, mouseY, bx, by, label, Ui.ButtonStyle.PRIMARY, true, "Traverser le portail maintenant.", () -> send(PortalActionPayload.ENTER, row.index()));
+        }
+        else if (blocked)
+        {
+            button(graphics, mouseX, mouseY, bx, by, label, Ui.ButtonStyle.SECONDARY, false, row.why().isEmpty() ? null : row.why(), () -> { });
         }
         else if (row.mine() > 0)
         {

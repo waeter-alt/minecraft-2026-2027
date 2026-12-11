@@ -27,13 +27,13 @@ import java.util.UUID;
 import java.util.function.Function;
 
 /**
- * The portals of the hall on the server. A portal with a destination takes you there; one without (nothing configured
- * yet) puts you in its line, and the line empties, in order, the moment its destination exists. Everything is decided
- * here: the client only asks, and a request from a screen is checked against the portal keeper's reach.
+ * The portals of the hall on the server. A portal with a destination takes you there; a dungeon without one (nothing
+ * configured yet) puts you in its line, and the line empties, in order, the moment its destination exists. Everything
+ * is decided here: the client only asks, and a request from a screen is checked against the portal keeper's reach.
  *
  * <p>The arena portal leads to the arena of the day ({@link ArenaDuJour}): its destination is read when the player
- * goes through, and its line belongs to that day. When the day changes, the previous day's line is emptied without
- * sending anybody, and those in it are told.
+ * goes through. Without one it only says the arena opens soon and signs nobody up, whatever the way in (block, window):
+ * the arenas are not on the server yet. A line left from a day gone by is still emptied without sending anybody.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID)
 public final class PortalService
@@ -43,7 +43,7 @@ public final class PortalService
     /** The lines. */
     public static final PortalQueues QUEUES = new PortalQueues();
 
-    /** A player walking into an inactive portal is signed up at most once in this many ticks, so standing in it does not spam. */
+    /** A player walking into an inactive portal is answered at most once in this many ticks, so standing in it does not spam. */
     private static final int WALK_IN_COOLDOWN = 60;
     private static final int TICK_PERIOD = 20;
 
@@ -66,6 +66,7 @@ public final class PortalService
     private static final java.util.Map<UUID, Long> WALKED_IN = new java.util.HashMap<>();
 
     static final String DAY_CHANGED = "La file de l'arène a été vidée : l'arène du jour a changé.";
+    public static final String ARENA_SOON = "L'arène n'est pas encore ouverte. Revenez bientôt.";
 
     public record Result(String message, boolean ok)
     {
@@ -103,11 +104,31 @@ public final class PortalService
         return d != null && levelOf(server, d) != null;
     }
 
+    /**
+     * {@link PortalStatePayload#ACTIVE}, {@link PortalStatePayload#SOON} (no destination yet) or
+     * {@link PortalStatePayload#UNAVAILABLE} (a destination whose dimension does not exist).
+     */
+    public static int status(final MinecraftServer server, final PortalDefs.Def def, final Instant now)
+    {
+        final PortalConfig.Destination d = PortalConfig.destination(def, now);
+        if (d == null)
+        {
+            return PortalStatePayload.SOON;
+        }
+        return levelOf(server, d) == null ? PortalStatePayload.UNAVAILABLE : PortalStatePayload.ACTIVE;
+    }
+
+    private static String missingDimension(final String name, final PortalConfig.Destination d)
+    {
+        return name + " mène à une dimension qui n'existe pas (" + d.dimension() + "). Prévenez un intendant.";
+    }
+
     // --- one player, one portal ------------------------------------------------------------------------------
 
     /**
-     * A player uses a portal: through it if it has a destination, else into its line ({@code toggle}: a second use
-     * leaves the line; a player merely standing in the portal never does).
+     * A player uses a portal: through it if it has a destination, else into its line for a dungeon ({@code toggle}: a
+     * second use leaves the line; a player merely standing in the portal never does). The arena without a destination
+     * has no line: it answers {@link #ARENA_SOON}.
      */
     public static Result use(final ServerPlayer player, final PortalDefs.Def def, final boolean toggle, final Mover mover)
     {
@@ -121,11 +142,15 @@ public final class PortalService
             final ServerLevel level = levelOf(server, d);
             if (level == null)
             {
-                return new Result(name + " mène à une dimension qui n'existe pas (" + d.dimension() + "). Prévenez un intendant.", false);
+                return new Result(missingDimension(name, d), false);
             }
             QUEUES.leave(player.getUUID());
             return mover.move(player, level, d) ? new Result("Vous franchissez le portail : " + name + ".", true)
                      : new Result("Le portail " + name + " n'a pas pu vous emmener.", false);
+        }
+        if (!def.dungeon())
+        {
+            return new Result(ARENA_SOON, true);
         }
         final UUID id = player.getUUID();
         if (QUEUES.position(line, id) > 0)
@@ -190,7 +215,7 @@ public final class PortalService
                 {
                     result = new Result("Ce portail n'existe pas.", false);
                 }
-                else if (payload.action() == PortalActionPayload.ENTER && !active(player.server, def))
+                else if (payload.action() == PortalActionPayload.ENTER && def.dungeon() && PortalConfig.destination(def, ArenaDuJour.now()) == null)
                 {
                     result = new Result(PortalConfig.name(def) + " n'est pas ouvert : inscrivez-vous plutôt.", false);
                 }
@@ -221,8 +246,15 @@ public final class PortalService
         for (final PortalDefs.Def def : PortalDefs.all())
         {
             final String line = PortalQueues.key(def, ArenaDuJour.jour(now));
-            rows.add(new PortalStatePayload.Row(def.index(), PortalConfig.name(def, now), def.dungeon(), active(player.server, def, now), QUEUES.size(line),
-              QUEUES.position(line, player.getUUID())));
+            final String name = PortalConfig.name(def, now);
+            final int status = status(player.server, def, now);
+            final String why = switch (status)
+            {
+                case PortalStatePayload.UNAVAILABLE -> missingDimension(name, PortalConfig.destination(def, now));
+                case PortalStatePayload.SOON -> def.dungeon() ? "" : ARENA_SOON;
+                default -> "";
+            };
+            rows.add(new PortalStatePayload.Row(def.index(), name, def.dungeon(), status, QUEUES.size(line), QUEUES.position(line, player.getUUID()), why));
         }
         return new PortalStatePayload(entity, rows, notice, ok);
     }
