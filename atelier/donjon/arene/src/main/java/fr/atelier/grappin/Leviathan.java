@@ -342,11 +342,8 @@ public class Leviathan extends Monster {
         if (phase() == 2 && !deuxiemePhase()) {
             this.entityData.set(DEUXIEME_PHASE, true);
             this.barre.setColor(BossEvent.BossBarColor.RED);
-            if (this.tickCount > 20 && this.level() instanceof net.minecraft.server.level.ServerLevel niveau) {     // annonce, sauf au chargement d'un boss deja blesse
+            if (this.tickCount > 20 && this.level() instanceof net.minecraft.server.level.ServerLevel) {     // le rugissement (sans texte : refonte, 10/12), sauf au chargement d'un boss deja blesse
                 this.playSound(net.minecraft.sounds.SoundEvents.ENDER_DRAGON_GROWL, 6.0F, 0.5F);
-                for (ServerPlayer j : niveau.getPlayers(p -> p.distanceToSqr(this) < 90 * 90)) {
-                    j.displayClientMessage(Component.translatable("entity.donjon.leviathan.phase2"), true);
-                }
                 appelerTag(TAG_PHASE2);
             }
         }

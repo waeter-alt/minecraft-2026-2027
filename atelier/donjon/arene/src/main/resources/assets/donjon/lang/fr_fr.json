@@ -27,8 +27,6 @@
   "entity.donjon.seraphin": "Séraphin",
   "entity.donjon.golem": "Gardien des Racines",
   "entity.donjon.leviathan": "Léviathan",
-  "entity.donjon.leviathan.phase2": "Le Léviathan se déchaîne !",
-  "entity.donjon.leviathan.perle": "La perle est exposée !",
   "item.donjon.leviathan_spawn_egg": "Œuf d'apparition de Léviathan",
   "entity.donjon.graine": "Graine du Gardien",
   "entity.donjon.golem.point_faible": "Point faible ouvert : %s",

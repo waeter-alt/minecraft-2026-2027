@@ -27,8 +27,6 @@
   "entity.donjon.seraphin": "Seraph",
   "entity.donjon.golem": "Root Guardian",
   "entity.donjon.leviathan": "Leviathan",
-  "entity.donjon.leviathan.phase2": "The Leviathan unleashes its fury!",
-  "entity.donjon.leviathan.perle": "The pearl is exposed!",
   "item.donjon.leviathan_spawn_egg": "Leviathan Spawn Egg",
   "entity.donjon.graine": "Guardian Seed",
   "entity.donjon.golem.point_faible": "Weak point open: %s",

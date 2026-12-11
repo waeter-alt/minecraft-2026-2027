@@ -11,7 +11,6 @@ import com.mojang.logging.LogUtils;
 
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -278,9 +277,6 @@ public final class LeviathanComportement {
                     if (--minuteur <= 0) {
                         tirer();
                         boss.ouvrirPerle();
-                        for (ServerPlayer j : niveau().getPlayers(p -> p.distanceToSqr(boss) < 90 * 90)) {
-                            j.displayClientMessage(Component.translatable("entity.donjon.leviathan.perle"), true);
-                        }
                         etat = Etat.ETOURDI;
                         minuteur = Reglages.LEVIATHAN_PERLE.get();
                     }
