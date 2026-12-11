@@ -45,8 +45,9 @@ public final class FouleClient
      * Passers-by per {@link FouleSim#nombre} on this client. The server's count (one per 9 blocks of way, spread over the
      * whole city) left the squares sparse to the eye: most of the crowd within 128 blocks stands behind houses and stalls.
      * Walking costs next to nothing and drawing is capped by {@link FouleNiveaux}, so the client walks more of them.
+     * 2.5 until Duncan's visit of 2026-12-11, which found the streets too full: divided by 1.5 (FouleDensiteTest).
      */
-    public static final double FACTEUR = 2.5;
+    public static final double FACTEUR = 2.5 / 1.5;
     /** Widest step to one side of the way (blocks), so the crowd fills a street or a square instead of walking in file. */
     private static final double COTE = 1.25;
 

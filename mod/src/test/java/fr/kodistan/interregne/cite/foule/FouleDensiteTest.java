@@ -3,6 +3,7 @@ package fr.kodistan.interregne.cite.foule;
 import fr.kodistan.interregne.cite.build.CiteRegistry;
 import fr.kodistan.interregne.cite.build.CiteScene;
 import fr.kodistan.interregne.cite.build.Marker;
+import fr.kodistan.interregne.client.cite.foule.FouleClient;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -10,6 +11,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -19,9 +21,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class FouleDensiteTest
 {
-    /** Passers-by per {@link FouleSim#nombre} on a client, before and after the visit (FouleClient.FACTEUR). */
+    /** Passers-by per {@link FouleSim#nombre} on a client before the visit (FouleClient.FACTEUR at 35ea83f6). */
     static final double FACTEUR_AVANT = 2.5;
-    static final double FACTEUR = 2.5 / 1.5;
+    /**
+     * The client's real factor: a compile-time constant, inlined here, so FouleClient (a client class) is never loaded.
+     * Read from the client rather than copied, so forgetting to change it there fails the test.
+     */
+    static final double FACTEUR = FouleClient.FACTEUR;
     /** The clients' seed (FouleClient). */
     static final long GRAINE_CLIENT = 0x43495445L;
 
@@ -75,6 +81,7 @@ class FouleDensiteTest
     {
         final int base = FouleSim.nombre(voies());
         final long avant = Math.round(base * FACTEUR_AVANT);
+        assertEquals(FACTEUR_AVANT / 1.5, FACTEUR, 1e-12, "FouleClient.FACTEUR is not the old factor over 1.5");
         final int apres = client(voies());
         System.out.println("Foule : " + avant + " passants par client avant, " + apres + " après");
         assertTrue(apres > 100, "too few passers-by left: " + apres);
