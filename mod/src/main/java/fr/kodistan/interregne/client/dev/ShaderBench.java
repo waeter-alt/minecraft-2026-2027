@@ -61,7 +61,9 @@ import java.util.stream.Stream;
  * {@link RenderFrameEvent.Post} of that same frame (the wait for the GPU and the frame-rate cap are outside it),
  * {@code mspt}, the integrated server's mean tick time while frames are measured, and the passers-by within 128 blocks of
  * the camera: the old crowd's strollers as entities, the crowd walked by the client, and how many of the latter were drawn
- * as a model and as impostors on the last frame (mod/docs/cite-imperiale-foule.md, measure before and after).
+ * as a model and as impostors on the last frame (mod/docs/cite-imperiale-foule.md, measure before and after); then
+ * {@code foule_pas_max}, the longest step in plan a passer-by within 48 blocks took in a tick while frames were timed,
+ * and {@code foule_sauts}, how many steps were longer than 0.25 block in 3D (a jump: none is expected).
  * For each configuration, the options file is written and Iris reloads the pack; at each pose the chunks are left to
  * settle, then the GPU time of every frame is read with OpenGL timer queries, which do not depend on the frame-rate cap
  * of the background mode. Results go to {@code shaderbench/out/results.csv} with one picture per pose and
@@ -125,6 +127,12 @@ public final class ShaderBench
     private static long frameStartNanos;
     private static final List<Double> msptSamples = new ArrayList<>();
     private static final double CROWD_RANGE = 128;
+    /** The crowd's steps are watched within this range of the camera (where the model is drawn), while frames are timed. */
+    private static final double STEP_RANGE = 48;
+    /** A step longer than this in a tick (3D) counts as a jump: the walk and both offsets never go past 0.15. */
+    private static final double JUMP = 0.25;
+    private static double crowdStepMax;
+    private static int crowdJumps;
 
     private ShaderBench()
     {
@@ -352,7 +360,7 @@ public final class ShaderBench
             Files.copy(savedOptions, dir().resolve("options-saved.txt"), StandardCopyOption.REPLACE_EXISTING);
         }
         savedShadersOn = IrisBridge.shadersEnabled();
-        csv.add("config,pose,gpu_ms_avg,gpu_ms_median,gpu_ms_p95,cpu_ms_avg,frames,mspt,passants_entites,passants_foule,foule_modele,foule_imposteurs");
+        csv.add("config,pose,gpu_ms_avg,gpu_ms_median,gpu_ms_p95,cpu_ms_avg,frames,mspt,passants_entites,passants_foule,foule_modele,foule_imposteurs,foule_pas_max,foule_sauts");
         InterregneMod.LOGGER.info("ShaderBench: {} configurations x {} poses, world '{}'", configs.size(), poses.size(), world);
         worldAsked = false;
         configIndex = 0;
@@ -476,6 +484,8 @@ public final class ShaderBench
         gpuMs.clear();
         cpuMs.clear();
         msptSamples.clear();
+        crowdStepMax = 0;
+        crowdJumps = 0;
         frameStartNanos = 0;
         frameIndex = 0;
         Arrays.fill(pending, false);
@@ -490,6 +500,12 @@ public final class ShaderBench
         if (server != null)
         {
             msptSamples.add(server.getAverageTickTimeNanos() / 1_000_000.0);
+        }
+        {
+            final net.minecraft.world.phys.Vec3 eye = mc.gameRenderer.getMainCamera().getPosition();
+            final double[] steps = fr.kodistan.interregne.client.cite.foule.FouleClient.pasDuTick(eye.x, eye.z, STEP_RANGE, JUMP);
+            crowdStepMax = Math.max(crowdStepMax, steps[0]);
+            crowdJumps += (int) steps[1];
         }
         if (gpuMs.size() < frames && ticks < 20 * 60)
         {
@@ -519,9 +535,10 @@ public final class ShaderBench
                 }
             }
             final int crowd = fr.kodistan.interregne.client.cite.foule.FouleClient.autour(cam.x, cam.z, CROWD_RANGE);
-            csv.add(String.format(Locale.ROOT, "%s,%s,%.3f,%.3f,%.3f,%.3f,%d,%.3f,%d,%d,%d,%d", config.name(), pose.name(), avg, gpu[gpu.length / 2],
+            csv.add(String.format(Locale.ROOT, "%s,%s,%.3f,%.3f,%.3f,%.3f,%d,%.3f,%d,%d,%d,%d,%.4f,%d", config.name(), pose.name(), avg, gpu[gpu.length / 2],
               gpu[Math.min(gpu.length - 1, (int) (gpu.length * 0.95))], cpu, gpu.length, mspt, strollers, crowd,
-              fr.kodistan.interregne.client.cite.foule.FouleRenderer.dessinesModele(), fr.kodistan.interregne.client.cite.foule.FouleRenderer.dessinesImposteurs()));
+              fr.kodistan.interregne.client.cite.foule.FouleRenderer.dessinesModele(), fr.kodistan.interregne.client.cite.foule.FouleRenderer.dessinesImposteurs(),
+              crowdStepMax, crowdJumps));
         }
         try (NativeImage image = Screenshot.takeScreenshot(mc.getMainRenderTarget()))
         {

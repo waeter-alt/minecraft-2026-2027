@@ -63,7 +63,9 @@ public final class FouleInteraction
             {
                 continue;
             }
-            final Optional<Vec3> touche = new AABB(x - 0.3, y, z - 0.3, x + 0.3, y + 1.8, z + 0.3).clip(oeil, fin);
+            // As tall as drawn: a child's model is 18/32 of an adult's
+            final double haut = 1.8 * FouleClient.taille(i) * (FouleClient.enfant(i) ? FouleSkins.HAUTEUR_ENFANT / (double) FouleSkins.HAUTEUR : 1);
+            final Optional<Vec3> touche = new AABB(x - 0.3, y, z - 0.3, x + 0.3, y + haut, z + 0.3).clip(oeil, fin);
             if (touche.isPresent() && touche.get().distanceToSqr(oeil) < meilleur)
             {
                 meilleur = touche.get().distanceToSqr(oeil);

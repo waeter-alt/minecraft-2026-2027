@@ -29,8 +29,10 @@ import org.joml.Matrix4f;
 /**
  * Draws the crowd right after the entities, without any entity and without the entity renderers: the passers-by are
  * grouped by skin (one texture bind per skin per frame) and each gets the level of detail {@link FouleNiveaux} picks.
- * Close by, a player model posed by hand with its walk; farther, the same model with still limbs and no hat layer; far
- * away, one quad facing the camera with a picture of the skin ({@link FouleSkins#atlas()}), all of them in one batch. No
+ * Close by, a player model posed by hand with its walk, a child's (the model's young scales) for a child; farther, the
+ * same model with still limbs and no hat layer; far away, one quad facing the camera with a picture of the skin
+ * ({@link FouleSkins#atlas()}), all of them in one batch. A child's picture fills 18/32 of the quad from its feet, as the
+ * young model does a player's height, so nobody changes size where the model gives way to the quad. No
  * shadow, no name, no layer (armour, held item), no hit box. Lit by the block and sky light where each one stands, through
  * the entities' own render type, so it takes the same light and fog as an entity (and a shaderpack's entity program).
  */
@@ -38,8 +40,9 @@ import org.joml.Matrix4f;
 public final class FouleRenderer
 {
     private static final float ECHELLE = 0.9375f;
-    private static final float HAUT = FouleSkins.HAUTEUR / 16f * ECHELLE;
-    private static final float LARGE = FouleSkins.LARGEUR / 16f * ECHELLE;
+    /** Size of an impostor's quad in the world (blocks): a player's height and its width with the arms, at the models' scale, whatever the atlas' resolution. */
+    private static final float HAUT = 2f * ECHELLE;
+    private static final float LARGE = 1f * ECHELLE;
 
     /** Settings of the moment (the bench lowers them step by step when a measure fails). */
     public static FouleNiveaux niveaux = FouleNiveaux.DEFAUT;
@@ -146,7 +149,7 @@ public final class FouleRenderer
             for (int i = 0; i < n; i++)
             {
                 final byte lod = niveau[i];
-                if ((lod != FouleNiveaux.PROCHE && lod != FouleNiveaux.MOYEN) || FouleSkins.index(FouleClient.role(i)) != s)
+                if ((lod != FouleNiveaux.PROCHE && lod != FouleNiveaux.MOYEN) || FouleSkins.index(FouleClient.peau(i)) != s)
                 {
                     continue;
                 }
@@ -155,6 +158,8 @@ public final class FouleRenderer
                     type = RenderType.entityCutoutNoCull(skin.texture());
                     out = buffers.getBuffer(type);
                 }
+                // EntityModel.young is true until set: left alone, every adult was drawn as a child
+                model.young = FouleClient.enfant(i);
                 poser(model, lod == FouleNiveaux.PROCHE, FouleClient.pas(i, t), FouleClient.ampleur(i, t));
                 pose.pushPose();
                 pose.translate(px[i] - cam.x, py[i] - cam.y, pz[i] - cam.z);
@@ -247,7 +252,7 @@ public final class FouleRenderer
             final boolean face = -Math.sin(yaw) * nx + Math.cos(yaw) * nz > 0;
             final float u0 = face ? 0f : du;
             final float u1 = u0 + du;
-            final float v0 = FouleSkins.index(FouleClient.role(i)) * dv;
+            final float v0 = FouleSkins.index(FouleClient.peau(i)) * dv;
             final float v1 = v0 + dv;
             final int light = lumiere(mc, i);
             final int teinte = FouleClient.teinte(i);
