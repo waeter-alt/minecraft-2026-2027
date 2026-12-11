@@ -25,8 +25,8 @@ Le script ne suppose rien de déjà en place :
 
 `server.properties` est rétabli à la fin, même en cas d'échec.
 
-Le monde n'est pas publié automatiquement. Pour le partager : `./gradlew publishSave -Psave="RPG_sorts_xp"`, puis
-commit de `env/saves.json`.
+Le monde n'est pas publié (pas de `publishSave`, pas d'entrée dans `env/saves.json`), et c'est voulu : Duncan l'a
+jugé inutile le 2026-12-11. Chacun le refait avec le script ci-dessus, qui part de SandboxV2 (récupéré par `syncEnv`).
 
 ## Ce que le scénario prépare
 
