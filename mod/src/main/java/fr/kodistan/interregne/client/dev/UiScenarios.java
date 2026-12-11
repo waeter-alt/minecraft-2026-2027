@@ -268,6 +268,23 @@ public final class UiScenarios
                         }
                     }
                 }
+                case "pnj-editeur", "pnj-editeur-hud", "pnj-editeur-liste" -> {
+                    // The NPC editor (F7): its overlay with a long-named NPC selected, a pending move, one aimed at and the
+                    // server's answer; and its list of twelve made-up NPCs
+                    if (!kind.equals("pnj-editeur-liste"))
+                    {
+                        targets.add(new Target("pnj-editeur-hud", 0, () -> {
+                            Minecraft.getInstance().setScreen(null);
+                            fr.kodistan.interregne.client.cite.editeur.PnjEditorMode.fakeForUiShot(new fr.kodistan.interregne.client.cite.editeur.PnjEditorMode.Vue(
+                              true, "Commissaire-priseur de l'Hôtel des Ventes de la cité", "commissaire_priseur", true, 2, 0, -1.0625, 90, true,
+                              "Maître armurier de la Garde impériale", "armurier", false, "Commissaire-priseur de l'Hôtel des Ventes enregistré.", true, 3));
+                        }, java.util.Objects::isNull));
+                    }
+                    if (!kind.equals("pnj-editeur-hud"))
+                    {
+                        targets.add(new Target("pnj-editeur-liste", fr.kodistan.interregne.client.cite.editeur.PnjListScreen::openForUiShot));
+                    }
+                }
                 case "catalogue" -> catalogue(targets, arg);
                 case "style" -> targets.add(new Target("style", 60, () -> {
                     final BlockPos pos = Minecraft.getInstance().player.blockPosition();

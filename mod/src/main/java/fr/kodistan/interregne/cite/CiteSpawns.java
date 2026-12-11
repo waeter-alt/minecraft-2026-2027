@@ -2,6 +2,8 @@ package fr.kodistan.interregne.cite;
 
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.cite.build.Marker;
+import fr.kodistan.interregne.cite.editeur.PnjEcarts;
+import fr.kodistan.interregne.cite.editeur.PnjPositions;
 import fr.kodistan.interregne.cite.palais.ImperialHoard;
 import fr.kodistan.interregne.cite.shop.ShopEntities;
 import fr.kodistan.interregne.cite.shop.ShopkeeperEntity;
@@ -108,11 +110,25 @@ public final class CiteSpawns extends SavedData
             }
         }
         remove(level, marker.key(), pos);
-        final BlockPos at = marker.kind() == Marker.Kind.PNJ ? standing(level, marker, pos) : pos;
         final float yaw = marker.facing().toYRot();
-        entity.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, yaw, 0);
-        entity.setYHeadRot(yaw);
-        entity.setYBodyRot(yaw);
+        // Where the NPC editor moved it (fr.kodistan.interregne.cite.editeur): its offset from the marker's cell, taken as
+        // it is, without looking for a free cell (the editor put it there on purpose)
+        final PnjEcarts.Ecart edit = entity instanceof ShopkeeperEntity ? PnjPositions.lookup(level.getServer(), marker.key()) : null;
+        if (entity instanceof ShopkeeperEntity keeper)
+        {
+            keeper.setCite(marker.key(), pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, yaw);
+        }
+        if (edit != null && entity instanceof ShopkeeperEntity keeper)
+        {
+            keeper.place(pos.getX() + 0.5 + edit.dx(), pos.getY() + edit.dy(), pos.getZ() + 0.5 + edit.dz(), edit.lacet(), true);
+        }
+        else
+        {
+            final BlockPos at = marker.kind() == Marker.Kind.PNJ ? standing(level, marker, pos) : pos;
+            entity.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, yaw, 0);
+            entity.setYHeadRot(yaw);
+            entity.setYBodyRot(yaw);
+        }
         entity.getPersistentData().putString(TAG, marker.key());
         current.put(marker.key(), entity.getUUID());
         setDirty();
