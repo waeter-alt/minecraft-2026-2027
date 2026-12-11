@@ -70,6 +70,10 @@ file = "config/particular-common.toml"
 hash = "b7de211ece2532797292aa52e091b95b9b14049d87d7ff5f9ff5565b64df2330"
 
 [[files]]
+file = "config/spell_engine/server.json5"
+hash = "1fc9009b102848824861b1ce4f5d68e9155edfb6d73f44533bfef65b140332bb"
+
+[[files]]
 file = "interregne/musiques/assets/interregne/sounds.json"
 hash = "8220ce8f5d91754ba5d23f1eda08b4ee356daf5bda28ab642fb799a5d4a6e725"
 

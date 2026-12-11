@@ -61,9 +61,7 @@ class TestFonctions(unittest.TestCase):
         self.assertIn(f"setblock {ds.txt((x, y, z))} minecraft:air", F["station_reset"])
         self.assertEqual(BLOCS[(x, y, z)][0], "minecraft:air")                           # la piscine est vide
         emb = F["station_embuscade"]
-        self.assertEqual(emb.count("summon minecraft:zombie"), 6)
-        self.assertEqual(emb.count("summon minecraft:skeleton"), 2)
-        self.assertEqual(emb.count('id:"minecraft:bow"'), 2)                                       # chaque squelette a son arc
+        self.assertEqual(emb.count("summon donjon:baigneur_noye"), 8)                                # les baigneurs noyes de la refonte (10/12)
         for p in INFOS["embuscade"]:
             self.assertEqual(BLOCS[p], a1.AIR, p)
 
@@ -107,7 +105,7 @@ class TestFonctions(unittest.TestCase):
         t = F["station_levier_sas"]
         self.assertIn("matches 0 run function atelier:station_cine_debut_sas", t)
         self.assertIn("unless score #libre cine matches 0 run function atelier:station_sas_ouvrir", t)
-        self.assertIn("la Cape lestée se trouve dans l'une des cabines orange".lower(), F["station_vestiaire_entree"].lower())
+        self.assertNotIn("cabines orange", F["station_vestiaire_entree"])                    # plus de message : la scene « cape » montre le casier (refonte, 10/12)
 
     def test_les_portes_du_vestiaire_et_du_sas_sont_des_cloisons_a_barriere(self):
         for nom, cases in (("sas", INFOS["vanne_sas"]), ("vestiaire", INFOS["porte_vestiaire"])):
@@ -405,8 +403,7 @@ class TestVannesEtBarrages(unittest.TestCase):
         self.assertIn("store result bossbar atelier:station_chrono value run scoreboard players get #c1t station", chrono)
         self.assertIn("bossbar set atelier:station_chrono visible true", chrono)
         self.assertIn("run bossbar set atelier:station_chrono players @a[dx=", chrono)
-        for bas, haut, secondes in ((81, 100, 5), (61, 80, 4), (41, 60, 3), (21, 40, 2), (1, 20, 1)):
-            self.assertIn(f'if score #c1t station matches {bas}..{haut} run bossbar set atelier:station_chrono name "La valve retombe dans {secondes} s"', chrono)
+        self.assertNotIn("station_chrono name", chrono)                                                # la barre seule, sans mots (refonte, tache 8)
         for t in (80, 60, 40, 20):                                                                    # un tic a chaque seconde
             self.assertTrue([l for l in lignes("station_c_chrono") if f"matches {t} " in l and "playsound" in l], t)
 
@@ -471,10 +468,8 @@ class TestVannesEtBarrages(unittest.TestCase):
             self.assertIn(f"if block {ds.txt((x, y, z))} donjon:plaque_station[active=true]", ligne[0])    # plus de detection d'un joueur debout : le mod decide (leste)
             self.assertIn(f"setblock {ds.txt((x, y, z))} donjon:plaque_station[active=false,waterlogged=true]", F["station_reset"])
 
-    def test_le_message_du_levier_disparait_une_fois_le_levier_tire(self):
-        ligne = [l for l in lignes("station_objectif") if "le levier qui est apparu" in l]
-        self.assertEqual(len(ligne), 1)
-        self.assertIn("if score #sasp station matches 0 ", ligne[0])
+    def test_plus_de_message_pour_le_levier(self):
+        self.assertFalse([l for l in lignes("station_objectif") if "le levier qui est apparu" in l])      # la scene levier_sas le montre (refonte, 10/12)
 
     def test_la_mort_du_scaphandrier_se_voit_en_deux_plans(self):
         mort = F["station_c_boss_mort"]
@@ -501,10 +496,12 @@ class TestVannesEtBarrages(unittest.TestCase):
 
     def test_les_cameras_des_nouvelles_scenes_voient_leur_sujet(self):
         """A chaque image : la camera est dans le vide ou dans l'eau, et rien de plein ne la separe du sujet (qui est la derniere partie du trajet)."""
-        libre = ("minecraft:air", "minecraft:water", "minecraft:light", "donjon:courant_station")
+        libre = ("minecraft:air", "minecraft:water", "minecraft:light", "donjon:courant_station",
+                 "minecraft:barrier")                     # invisible : celle de la porte du Vestiaire, qui se leve pendant la scene « cape »
         o = ds.ORIGINE
-        for nom in ("plaque1", "plaque2", "plaque3", "scaph", "scaph_grille"):
-            images = [l.split() for l in lignes(f"station_cine_{nom}") if " run tp @e[type=minecraft:armor_stand,tag=cine_cam] " in l]
+        for nom in ("plaque1", "plaque2", "plaque3", "scaph", "scaph_grille", "depart", "volant_1", "volant_2", "volant_3", "cape", "levier_sas",
+                    "bouche_a", "bouche_b", "bouche_c", "valves_c", "pompe_1", "pompe_2", "pompe_3", "poste", "leviathan"):
+            images = [l.split() for l in lignes(f"station_cine_{nom}") if " run tp @e[type=minecraft:item_display,tag=cine_cam] " in l]
             self.assertGreater(len(images), 60, nom)
             for mots in images:
                 i = mots.index("tp") + 2
@@ -614,6 +611,8 @@ class TestVannesEtBarrages(unittest.TestCase):
         for nom, texte in F.items():
             for m in re.finditer(r"setblock (-?\d+) (-?\d+) (-?\d+) donjon:vanne_station\[([^\]]*)\]", texte):
                 p = tuple(int(m.group(i + 1)) - o[i] for i in range(3))
+                if nom == "station_vagues_debut":                                          # la grille du Poste n'existe que pendant les vagues
+                    continue
                 self.assertEqual(TOUT[p][0], "donjon:vanne_station", (nom, p))
                 attendu, vu = dict(TOUT[p][1]), dict(e.split("=") for e in m.group(4).split(","))
                 attendu.pop("waterlogged"), vu.pop("waterlogged")
@@ -640,3 +639,582 @@ class TestVannesEtBarrages(unittest.TestCase):
         for p in INFOS2["r"]["exutoire"]:
             self.assertIn(f"setblock {ds.txt(p)} minecraft:water", F["station_sortie_ouvrir"])
         self.assertIn("schedule clear atelier:station_sortie_scene", F["station_reset"])
+
+
+class TestRefontePiscine(unittest.TestCase):
+    """La refonte du decor du Hall et du Vestiaire (atelier/docs/donjon_station/refonte_plan_zone1.md) : memes volumes, nouveaux blocs."""
+    AVANT = a1.construire(refonte=False)[0]
+    SANS_COLLISION = {"donjon:grille_bonde", "donjon:ligne_eau", "donjon:bouee", "donjon:chrono_mural", "donjon:lampe_cage"}
+
+    def test_decor_hall_hors_passages(self):
+        """Un nouveau bloc qui arrete le joueur ne prend que la place d'un bloc qui y etait deja : aucun passage ne se bouche."""
+        for p, b in BLOCS.items():
+            if b[0].startswith("donjon:conduite_") and a1.r_de(p[0], p[2], a1.CUVE) < a1.R_CUVE:
+                continue                                    # les conduites de la Cuve, contre sa paroi : TestRefonteCuve les garde loin des bouches et des echelles
+            if b[0].startswith("donjon:") and b[0] not in self.SANS_COLLISION and self.AVANT.get(p) != b:
+                self.assertNotIn(self.AVANT.get(p, a1.AIR), (a1.AIR, None), f"{b[0]} pose dans le vide en {p}")
+                self.assertFalse(self.AVANT[p][0] == "minecraft:water", p)
+
+    def test_les_nouveaux_blocs_sont_poses(self):
+        noms = {b[0] for b in BLOCS.values()}
+        for n in ("plongeoir_planche", "ligne_eau", "echelle_bassin", "bouee", "transat_tete", "transat_pied", "chrono_mural",
+                  "grille_bonde", "cabine", "lampe_cage"):
+            self.assertIn("donjon:" + n, noms)
+
+    def test_plus_d_echelle_ni_de_porte_de_bouleau_au_hall(self):
+        for (x, y, z), b in BLOCS.items():
+            if a1.HALL[0] <= x <= a1.HALL[1] and a1.HALL[2] <= z <= a1.HALL[3] and y <= a1.SOL + 1:
+                self.assertNotEqual(b[0], "minecraft:ladder", (x, y, z))
+        self.assertFalse(any(b[0] == "minecraft:birch_door" for b in BLOCS.values()))
+
+    def test_plus_de_zombie_ni_squelette(self):
+        texte = "\n".join(F.values())
+        self.assertNotIn("summon minecraft:zombie", texte)
+        self.assertNotIn("summon minecraft:skeleton", texte)
+
+    def test_huit_baigneurs(self):
+        self.assertEqual(8, sum(1 for l in lignes("station_embuscade") if l.startswith("summon donjon:baigneur_noye")))
+
+    def test_casier_de_la_cape_reste_un_casier(self):
+        self.assertEqual(BLOCS[a1.CASIER][0], "donjon:casier")
+
+    def test_lampes_dans_les_sources(self):
+        lampes = {p for p, b in BLOCS.items() if b[0] == "donjon:lampe_cage"}
+        self.assertTrue(lampes and lampes <= {tuple(s[:3]) for s in INFOS["sources"]})
+
+    def test_retouches_en_conflit_listees(self):
+        import station_retouches_conflits as rc
+        avant = {(0, 0, 0): ("minecraft:stone", ()), (1, 0, 0): ("minecraft:stone", ())}
+        apres = {(0, 0, 0): ("donjon:transat_pied", ()), (1, 0, 0): ("minecraft:stone", ())}
+        retouches = {(0, 0, 0): ("minecraft:air", ()), (1, 0, 0): ("minecraft:air", ()), (2, 0, 0): ("minecraft:glass", ())}
+        self.assertEqual(rc.conflits(avant, apres, retouches), [((0, 0, 0), avant[(0, 0, 0)], apres[(0, 0, 0)], retouches[(0, 0, 0)])])
+
+
+class TestScenesZone1(unittest.TestCase):
+    """Les scenes sans texte du Hall et du Vestiaire (refonte, Luca 10/12 : une scene doit faire comprendre quoi faire et ou aller)."""
+    ZONE1 = ("station_volant_", "station_trait_", "station_vestiaire_", "station_cape", "station_levier_sas", "station_scene_",
+             "station_cine_depart", "station_cine_debut_depart", "station_cine_volant", "station_cine_debut_volant", "station_cine_cape",
+             "station_cine_debut_cape", "station_cine_levier", "station_cine_debut_levier", "station_cine_sas", "station_attente", "station_rejoue")
+
+    def test_zone1_sans_texte(self):
+        for nom, texte in F.items():
+            if nom.startswith(self.ZONE1):
+                for mot in (" title ", "actionbar", "tellraw", "subtitle"):
+                    self.assertNotIn(mot, " " + texte, f"{nom} : {mot}")
+        objectif = F["station_objectif"]
+        for phrase in ("tourne les 3 valves", "Prends la Cape", "Tire le levier"):
+            self.assertNotIn(phrase, objectif)
+
+    def test_camera_invisible(self):
+        texte = "\n".join(t for n, t in F.items() if n.startswith("station_cine"))
+        self.assertNotIn("armor_stand", texte)
+        self.assertIn("item_display", texte)
+
+    def test_les_scenes_existent(self):
+        for nom in ("depart", "volant_1", "volant_2", "volant_3", "cape", "levier_sas"):
+            self.assertIn(f"station_cine_debut_{nom}", F)
+
+    def test_declencheurs(self):
+        self.assertTrue(any("station_scene_depart" in l for l in lignes("station_tick")))
+        for k in (1, 2, 3):
+            self.assertIn("function atelier:station_scene_volant_" + str(k), F[f"station_trait_fin_{k}"])
+        self.assertIn("function atelier:station_scene_cape", F["station_vestiaire_ouvrir"])
+        self.assertIn("function atelier:station_scene_levier_sas", F["station_cape_prise"])
+
+    def test_scenes_volants_en_file(self):
+        """Une scene qui ne peut pas partir (une autre joue) attend la fin de celle en cours."""
+        lancer = lignes("station_scene_volant_2")
+        self.assertTrue(any("if score #libre cine matches 0 run function atelier:station_cine_debut_volant_2" in l for l in lancer))
+        self.assertTrue(any("unless score #libre cine matches 0 run scoreboard players set #attente station" in l for l in lancer))
+        self.assertTrue(any("#attente station matches 1.." in l and "station_attente" in l and "unless score #t cine matches 1.." in l
+                            for l in lignes("station_tick")))
+        attente = "".join(t for n, t in F.items() if n.startswith("station_attente"))
+        for nom in ("volant_1", "volant_2", "volant_3", "cape", "levier_sas"):
+            self.assertIn(f"function atelier:station_cine_debut_{nom}", attente)
+
+    def test_depart_une_seule_fois(self):
+        tick = [l for l in lignes("station_tick") if "station_scene_depart" in l]
+        self.assertEqual(len(tick), 1)
+        self.assertIn("#dep station matches 0", tick[0])
+        self.assertIn("scoreboard players set #dep station 1", F["station_scene_depart"])
+        self.assertIn("scoreboard players set #dep station 0", F["station_reset"])
+
+    def test_rediffusion_3_min(self):
+        tick = lignes("station_tick")
+        self.assertTrue(any(l.endswith("scoreboard players add #calme station 1") for l in tick))
+        self.assertTrue(any("#calme station matches 3600.." in l and "station_rejoue" in l and "unless score #t cine matches 1.." in l for l in tick))
+        for nom in ("depart", "cape", "levier_sas"):
+            self.assertIn("scoreboard players set #calme station 0", F[f"station_scene_{nom}"])
+        rejoue = F["station_rejoue"]
+        self.assertIn("scoreboard players set #calme station 0", rejoue)
+        for nom in ("depart", "cape", "levier_sas"):
+            self.assertIn(f"function atelier:station_cine_debut_{nom}", rejoue)
+
+    def test_rediffusion_s_arrete_au_sas(self):
+        self.assertIn("scoreboard players set #etape station 0", F["station_levier_sas"])
+
+    def test_scenes_ne_changent_pas_le_monde(self):
+        """Rejouees, elles ne doivent rien reposer : que des sons et des particules."""
+        for nom in ("depart", "volant_1", "cape", "levier_sas"):
+            for l in lignes(f"station_cine_{nom}"):
+                if " run " in l and not l.split(" run ", 1)[1].startswith("tp "):
+                    commande = l.split(" run ", 1)[1]
+                    self.assertTrue(commande.startswith(("execute", "particle", "playsound")), f"{nom} : {commande}")
+                    self.assertNotIn("setblock", commande)
+                    self.assertNotIn("function", commande)
+
+
+def _cuve_paroi(p):
+    x, y, z = p
+    return a1.R_CUVE <= a1.r_de(x, z, a1.CUVE) < a1.R_CUVE + 1.5 and z < a1.SAS[2] + 3 and a1.FOND_CUVE < y < a1.SOL
+
+
+class TestRefonteCuve(unittest.TestCase):
+    """La Grande Cuve refaite (refonte_plan_zones2a6.md, tache 5) : le calcaire marque les niveaux, des conduites sortent au-dessus des bouches,
+    des bouees remplacent les panneaux, des grilles entourent la vanne D, trois noyes a trident dans la Cuve pleine, des scenes sans texte."""
+
+    def test_le_calcaire_marque_les_trois_niveaux(self):
+        for y in a1.NIVEAUX.values():
+            bande = [p for p, b in BLOCS.items() if p[1] == y and _cuve_paroi(p) and b[0] == "minecraft:brown_terracotta"]
+            self.assertGreater(len(bande), 100, y)
+        self.assertFalse([p for p, b in BLOCS.items() if _cuve_paroi(p) and b[0] == "minecraft:cyan_terracotta"])
+
+    def test_plus_aucun_panneau(self):
+        for nom, texte in F.items():
+            self.assertNotIn("_sign", texte, nom)
+
+    def test_une_bouee_a_chaque_niveau(self):
+        for y in a1.NIVEAUX.values():
+            self.assertEqual(BLOCS[(120, y + 1, 124)][0], "donjon:bouee", y)
+
+    def test_des_conduites_au_dessus_des_bouches_jamais_devant(self):
+        bouches = INFOS["bouches"]
+        conduites = [p for p, b in BLOCS.items() if b[0].startswith("donjon:conduite_")]
+        for nom in "ABC":
+            haut = max(p[1] for p in bouches[nom])
+            pres = [p for p in conduites if p[1] == haut + 3 and min(abs(p[0] - q[0]) + abs(p[2] - q[2]) for q in bouches[nom]) <= 10]
+            self.assertGreaterEqual(len(pres), 4, nom)
+        for p in conduites:
+            for q in [c for cases in bouches.values() for c in cases] + [c for cases in INFOS["echelles"].values() for c in cases]:
+                self.assertGreater(max(abs(p[0] - q[0]), abs(p[1] - q[1]), abs(p[2] - q[2])), 1, (p, q))
+
+    def test_des_grilles_autour_de_la_vanne_d(self):
+        grilles = [p for p, b in BLOCS.items() if b[0] == "donjon:grille_bonde" and p[1] == a1.FOND_CUVE + 1]
+        self.assertGreaterEqual(len(grilles), 6)
+        for (x, y, z) in grilles:
+            self.assertLess(abs((a1.az(x, z, a1.CUVE) - 40 + 180) % 360 - 180), 15)
+
+    def test_trois_noyes_a_trident_dans_la_cuve_pleine(self):
+        noyes = [l for l in lignes("station_cuve_noyes") if l.startswith("summon minecraft:drowned")]
+        self.assertGreaterEqual(len(noyes), 3)
+        self.assertTrue(all("minecraft:trident" in l and "station_emb" in l for l in noyes))
+        self.assertIn("function atelier:station_cuve_noyes", F["station_eau_tout"])
+        self.assertIn("function atelier:station_cuve_noyes", F["station_cine_eau"])
+
+    def test_zone2_sans_texte(self):
+        for nom in ("station_cine_eau", "station_eau_tout", "station_bouches_ouvrir", "station_cine_bouche_a", "station_cine_bouche_b", "station_cine_bouche_c"):
+            for mot in ("title ", "tellraw", "actionbar"):
+                self.assertNotIn(mot, F[nom], nom)
+        self.assertNotIn("se remplit", F["station_objectif"])
+
+    def test_les_trois_bouches_montrees_a_la_suite(self):
+        self.assertIn("function atelier:station_scene_bouche_a", F["station_cine_eau"])
+        self.assertIn("function atelier:station_scene_bouche_c", F["station_cine_bouche_a"])
+        self.assertIn("function atelier:station_scene_bouche_b", F["station_cine_bouche_c"])
+        self.assertIn("function atelier:station_cine_debut_bouche_a", F["station_rejoue"])       # rejouee a qui bloque
+
+
+class TestRefonteA(unittest.TestCase):
+    """Le secteur A, la Filtration (tache 6) : les lits deviennent des filtres a sable a la meme emprise, des conduites au plafond, des
+    lampes mortes sauf autour de la pompe, des anguilles parmi les gardiens."""
+    A = PARTS["station_a"]
+
+    def test_les_cuves_ont_des_filtres_a_sable_a_la_meme_place(self):
+        n = 0
+        for (x0, x1, z0, z1) in s2.LITS:
+            for x in range(x0, x1 + 1):
+                for z in range(z0, z1 + 1):
+                    for y in range(61, s2.A3[5] + 1):
+                        self.assertNotIn(self.A[(x, y, z)][0] if (x in (x0, x1) or z in (z0, z1)) else "plein", ("minecraft:air", "minecraft:water"), (x, y, z))
+                    n += sum(1 for y in range(62, 66) if self.A[(x, y, z)][0] == "donjon:filtre_sable")
+        self.assertGreater(n, 300)
+
+    def test_des_conduites_le_long_des_murs(self):
+        y = s2.A3[5] - 3
+        for z in (s2.A3[2] + 1, s2.A3[3] - 1):
+            self.assertGreater(sum(1 for x in range(s2.A3[0], s2.A3[1] + 1) if self.A.get((x, y, z), ("",))[0].startswith("donjon:conduite_")), 20, z)
+        self.assertFalse([p for p, b in self.A.items() if b[0] == "create:fluid_pipe" and p[1] == y and s2.A3[0] <= p[0] <= s2.A3[1]])
+
+    def test_lampes_mortes_sauf_a_la_pompe(self):
+        lampes = {p: b for p, b in self.A.items() if b[0] == "donjon:lampe_cage"}
+        allumees = [p for p, b in lampes.items() if dict(b[1])["allumee"] in (True, "true")]
+        self.assertTrue(lampes and allumees)
+        for (x, y, z) in allumees:
+            self.assertTrue(s2.A4[0] <= x <= s2.A4[1] and s2.A4[2] <= z <= s2.A4[3], (x, y, z))
+            self.assertIn((x, y, z), {tuple(s[:3]) for s in INFOS2["sources"]})
+
+    def test_trois_anguilles_dans_la_salle_des_lits(self):
+        m = lignes("station_a3_monstres")
+        self.assertEqual(sum(1 for l in m if l.startswith("summon donjon:anguille")), 3)
+        self.assertEqual(sum(1 for l in m if l.startswith("summon minecraft:guardian")), 2)
+        self.assertEqual(sum(1 for l in m if l.startswith("summon minecraft:drowned")), 2)
+
+    def test_secteur_a_sans_texte(self):
+        for nom in ("station_pompe_a", "station_raccourci_a"):
+            self.assertNotIn("tellraw", F[nom])
+            self.assertNotIn("title ", F[nom])
+
+
+class TestRefonteB(unittest.TestCase):
+    """Le secteur B, la Chaufferie (tache 7) : passerelles en caillebotis aux memes places, des crabes de rouille a la place des blazes,
+    des armoires electriques qui s'allument quand la Pompe B repart, des hublots dans les chaudieres."""
+    B = PARTS["station_b"]
+
+    def test_passerelles_en_caillebotis_aux_memes_places(self):
+        for (x0, x1) in s2.PASSERELLES[1:]:
+            for x in range(x0, x1 + 1):
+                for z in range(s2.Z_PASS[0], s2.Z_PASS[1] + 1):
+                    self.assertEqual(self.B[(x, s2.Y_PASS, z)][0], "donjon:caillebotis", (x, z))
+        for x in (199, 211, 220):                                                       # les trous entre les passerelles restent des trous
+            self.assertEqual(self.B[(x, s2.Y_PASS, 96)][0], "minecraft:air")
+
+    def test_des_crabes_a_la_place_des_blazes(self):
+        m = "\n".join(lignes("station_b3_monstres"))
+        self.assertNotIn("blaze", m)
+        self.assertEqual(sum(1 for l in lignes("station_b3_monstres") if l.startswith("summon donjon:crabe_rouille")) >= 3, True)
+        for (x, y, z) in INFOS2["b"]["crabes"]:                                         # au sol de la halle haute : un crabe ne vole pas
+            self.assertNotIn(self.B[(x, y - 1, z)][0], ("minecraft:air", "minecraft:water"), (x, y, z))
+            self.assertEqual(self.B.get((x, y, z), ("minecraft:air",))[0], "minecraft:air", (x, y, z))
+
+    def test_armoires_qui_s_allument_avec_la_pompe_b(self):
+        armoires = [p for p, b in self.B.items() if b[0] == "donjon:armoire_elec"]
+        self.assertGreaterEqual(len(armoires), 2)
+        for p in armoires:
+            self.assertIn(dict(self.B[p][1])["allumee"], (False, "false"))
+            self.assertLess(abs(p[0] - 227) + abs(p[2] - 97), 14, p)
+        self.assertEqual(F["station_pompe_b"].count("donjon:armoire_elec[facing=west,allumee=true]"), len(armoires))
+
+    def test_des_hublots_dans_les_chaudieres(self):
+        self.assertGreaterEqual(sum(1 for b in self.B.values() if b[0] == "donjon:hublot"), 8)
+
+    def test_plaques_sans_texte(self):
+        for k in (1, 2, 3):
+            for nom in (f"station_b_ouvrir_{k}", f"station_cine_plaque{k}", f"station_b_plaque_{k}"):
+                self.assertNotIn("tellraw", F.get(nom, ""), nom)
+                self.assertNotIn("actionbar", F.get(nom, ""), nom)
+
+
+class TestRefonteC(unittest.TestCase):
+    """Le secteur C, les Turbines (tache 8) : rotors de rechange arretes, conduites et hublots le long du puits, caillebotis et armoires dans
+    la salle de la Pompe C, grilles et trappes intactes, chrono sans mots, scenes sans texte, et une scene a chaque pompe apres la baisse."""
+    C = PARTS["station_c"]
+
+    def _r(self, p):
+        return math.hypot(p[0] + 0.5 - s2.PUITS_C[0], p[2] + 0.5 - s2.PUITS_C[1])
+
+    def test_rotors_de_rechange_arretes(self):
+        rotors = [b for b in self.C.values() if b[0] == "donjon:rotor_turbine"]
+        self.assertGreaterEqual(len(rotors), 3)
+        self.assertTrue(all(dict(b[1])["marche"] in (False, "false") for b in rotors))
+
+    def test_conduites_et_hublots_le_long_du_puits(self):
+        hublots = [p for p, b in self.C.items() if b[0] == "donjon:hublot" and 17 <= self._r(p) <= 20.5]
+        conduites = [p for p, b in self.C.items() if b[0].startswith("donjon:conduite_") and self._r(p) <= 18.5]
+        self.assertGreaterEqual(len(hublots), 8)
+        self.assertGreaterEqual(len(conduites), 8)
+
+    def test_salle_c_caillebotis_et_armoires(self):
+        x0, x1, z0, z1, y0, _ = s2.SALLE_C
+        self.assertGreaterEqual(sum(1 for (x, y, z), b in self.C.items() if b[0] == "donjon:caillebotis" and y == y0 - 1 and x0 <= x <= x1 and z0 <= z <= z1), 10)
+        armoires = [p for p, b in self.C.items() if b[0] == "donjon:armoire_elec"]
+        self.assertGreaterEqual(len(armoires), 2)
+        self.assertTrue(all(dict(self.C[p][1])["allumee"] in (False, "false") for p in armoires))
+        self.assertEqual(F["station_pompe_c"].count("donjon:armoire_elec[facing=west,allumee=true]"), len(armoires))
+
+    def test_grilles_et_trappes_intactes(self):
+        for k, y in enumerate(s2.GRILLES_C, start=1):
+            trappe = set(INFOS2["c"]["tartres"][k])
+            for (x, z) in s2.cyl(s2.PUITS_C, s2.R_PUITS_C):
+                if (x, z) == (int(s2.PUITS_C[0]), int(s2.PUITS_C[1])):
+                    continue                                                            # l'axe des turbines traverse les grilles
+                attendu = "donjon:vanne_station" if (x, y, z) in trappe else "minecraft:waxed_copper_grate"
+                self.assertEqual(self.C[(x, y, z)][0], attendu, (x, y, z))
+
+    def test_chrono_sans_mots(self):
+        self.assertNotIn("station_chrono name", F["station_c_chrono"])
+        self.assertTrue(any('bossbar add atelier:station_chrono ""' in t for t in F.values()))
+
+    def test_scenes_c_sans_texte(self):
+        self.assertIn("function atelier:station_c_arrivee", F["station_tick"] if "station_tick" in F else "\n".join(F.values()))
+        self.assertIn("function atelier:station_scene_valves_c", F["station_c_arrivee"])
+        for nom in ("station_cine_valves_c", "station_cine_scaph", "station_cine_scaph_grille"):
+            for mot in ("tellraw", "actionbar", "title "):
+                self.assertNotIn(mot, F[nom], nom)
+
+    def test_scene_pompe_apres_baisse(self):
+        self.assertIn("function atelier:station_vanne_d_ouverte", F["station_cine_vanne_d"])           # la fin de la cinematique de la vanne D
+        for k, (cine, baisse) in enumerate((("station_cine_median", "station_baisse_median"), ("station_cine_bas", "station_baisse_bas"),
+                                            ("station_vanne_d_ouverte", "station_vanne_d")), start=1):
+            self.assertIn(f"function atelier:station_scene_pompe_{k}", F[cine])
+            self.assertIn(f"function atelier:station_scene_pompe_{k}", F[baisse])
+        for nom in ("station_cine_median", "station_cine_bas", "station_baisse_median", "station_baisse_bas", "station_cine_pompe_1"):
+            self.assertNotIn("tellraw", F[nom], nom)
+            self.assertNotIn("actionbar", F[nom], nom)
+
+
+class TestRefonteFin(unittest.TestCase):
+    """La Cheminee, le Poste, le Reservoir et l'Exutoire (tache 9) ; plus aucun texte qui guide, nulle part."""
+    CH = PARTS["station_cheminee"]
+    RE = PARTS["station_reservoir"]
+
+    def test_une_lampe_par_lacet_de_la_rampe(self):
+        lampes = sorted(p[1] for p, b in self.CH.items() if b[0] == "donjon:lampe_cage" and dict(b[1])["allumee"] in (True, "true")
+                        and s2.r_de(p[0], p[2], s2.CHEM) <= s2.R_CHEM)
+        self.assertEqual(len(lampes), 3)
+        self.assertTrue(all(b - a >= 8 for a, b in zip(lampes, lampes[1:])), lampes)
+
+    def test_un_rotor_en_marche_pres_de_la_turbine(self):
+        cx, y, cz = INFOS2["d"]["turbine"]["centre"]
+        self.assertTrue([p for p, b in self.CH.items() if b[0] == "donjon:rotor_turbine" and dict(b[1])["marche"] in (True, "true")
+                         and abs(p[0] - cx) + abs(p[1] - y) + abs(p[2] - cz) <= 5])
+
+    def test_le_poste_armoires_et_caillebotis(self):
+        armoires = [p for p, b in self.CH.items() if b[0] == "donjon:armoire_elec" and s2.POSTE[0] <= p[0] <= s2.POSTE[1]]
+        self.assertGreaterEqual(len(armoires), 3)
+        self.assertGreaterEqual(sum(1 for (x, y, z), b in self.CH.items() if b[0] == "donjon:caillebotis" and y == 84 and s2.POSTE[0] <= x <= s2.POSTE[1]), 20)
+        lx, ly, lz = INFOS2["d"]["levier"]
+        self.assertNotEqual(self.CH[(lx, ly - 1, lz)][0], "donjon:caillebotis")             # le levier reste pose sur un bloc plein
+
+    def test_le_reservoir_hublots_conduites_brisees_lampes_mortes(self):
+        self.assertGreaterEqual(sum(1 for b in self.RE.values() if b[0] == "donjon:hublot"), 12)
+        self.assertGreaterEqual(sum(1 for b in self.RE.values() if b[0].startswith("donjon:conduite_")), 10)
+        mortes = [b for b in self.RE.values() if b[0] == "donjon:lampe_cage"]
+        self.assertGreaterEqual(len(mortes), 6)
+        self.assertTrue(all(dict(b[1])["allumee"] in (False, "false") for b in mortes))
+
+    def test_scenes_de_la_fin(self):
+        self.assertIn("function atelier:station_scene_poste", "\n".join(F.values()))
+        self.assertIn("function atelier:station_scene_leviathan", F["station_boss_debut"])
+        for nom in ("poste", "leviathan", "bonde", "sortie"):
+            self.assertIn(f"station_cine_{nom}", F)
+
+    def test_station_sans_texte_qui_guide(self):
+        permis = ("station_reset", "station_pose")                                          # la remise a zero, la pose et son lien
+        for nom, texte in F.items():
+            if not nom.startswith("station_") or nom.startswith(permis):
+                continue
+            for mot in ("tellraw", "title @", "actionbar", "bossbar set atelier:station name", "bossbar set atelier:station players"):
+                self.assertNotIn(mot, texte, nom)
+            self.assertFalse(re.search(r'bossbar set atelier:station_chrono name "[^"]', texte), nom)       # un nom vide (on efface le vieux) est permis
+        self.assertIn("bossbar remove atelier:station\n", F["station_charger"])           # la vieille barre « pompes n/3 » d'un monde deja joue
+        self.assertNotIn("bossbar add atelier:station \"", F["station_charger"])
+
+
+class TestRelectureFinale(unittest.TestCase):
+    """Les points de la relecture de toute la branche (refonte des zones 2 a 6)."""
+
+    def test_le_chrono_perd_son_vieux_nom_dans_un_monde_deja_joue(self):
+        self.assertIn('bossbar set atelier:station_chrono name ""\n', F["station_charger"])
+
+    def test_deux_scenes_en_attente_partent_toutes_les_deux(self):
+        import station_scenes as ss
+        i_v, i_p = ss.ORDRE.index("valves_c") + 1, ss.ORDRE.index("pompe_2") + 1
+        self.assertIn(f"scoreboard players set #q{i_v} station 1", F["station_scene_valves_c"])
+        self.assertIn(f"scoreboard players set #q{i_p} station 1", F["station_scene_pompe_2"])
+        attente = lignes("station_attente")
+        self.assertTrue(any(f"#q{i_v} station matches 1" in l for l in attente))
+        self.assertTrue(any(f"#q{i_p} station matches 1" in l for l in attente))
+        self.assertIn(f"scoreboard players set #q{i_v} station 0", F[f"station_attente_{i_v}"])
+        for i in range(1, len(ss.ORDRE) + 1):
+            self.assertIn(f"scoreboard players set #q{i} station 0", F["station_reset"])
+            self.assertIn(f"#q{i} station", F["station_charger"])
+
+    def test_plus_de_rediffusion_apres_le_levier_general(self):
+        for nom in ("station_levier_general", "station_boss_debut"):
+            self.assertIn("scoreboard players set #etape station 0", F[nom], nom)
+
+    def test_armoires_de_la_salle_c_pas_collees(self):
+        a = sorted(p for p, b in PARTS["station_c"].items() if b[0] == "donjon:armoire_elec")
+        self.assertTrue(all(abs(p[2] - q[2]) > 1 for p, q in zip(a, a[1:])), a)
+
+
+class TestRetouchesRefusees(unittest.TestCase):
+    """Luca (11/12) : le mur blanc du Vestiaire et la plaque en moins sur un transat ne sont pas voulus."""
+    MUR = [(50, y, z) for y in (85, 86, 87) for z in (203, 204, 205, 206)]
+
+    def test_chaque_plaque_de_pression_tient_sur_sa_barriere(self):
+        b, _ = a1.construire()
+        for p, v in b.items():
+            if "pressure_plate" in v[0]:
+                self.assertEqual(b.get((p[0], p[1] - 1, p[2]), ("",))[0], "minecraft:birch_fence", p)
+
+    def test_le_mur_et_la_plaque_ne_sont_plus_des_retouches(self):
+        gardees = station_retouches.charger()
+        for p in self.MUR + [(164, 86, 200)]:
+            self.assertNotIn(p, gardees)
+
+    def test_une_case_refusee_n_est_jamais_recapturee(self):
+        refusees = station_retouches.refusees()
+        for p in self.MUR + [(164, 86, 200)]:
+            self.assertIn(p, refusees)
+        self.assertIn("refusees", capture.main.__code__.co_names + capture.main.__code__.co_varnames)
+
+
+class TestSceneDuCasier(unittest.TestCase):
+    """Luca (11/12) : « rien n'indique que la cape se trouve dans un casier ». La scene du casier part quand la porte du Vestiaire s'ouvre,
+    juste apres le 3e volant : celui qui l'a tourne est dans le Hall, il doit la voir ou qu'il soit."""
+
+    def test_tout_le_hall_voit_la_scene_du_casier(self):
+        import station_scenes as ss
+        _, _, centre, rayon, _ = ss.SCENES["cape"]
+        x0, x1, z0, z1 = a1.HALL
+        for p in list(a1.LEVIERS.values()) + [(x, a1.SOL + 1, z) for x in (x0, x1) for z in (z0, z1)]:
+            self.assertLessEqual(math.dist(centre, p), rayon - 3, p)
+
+
+class TestAnguillesHorsDesLits(unittest.TestCase):
+    """Luca, 11/12 : une anguille coincee dans un lit (les cuves montent au plafond) bloquait le verrou de la pompe A."""
+
+    def test_aucun_monstre_de_la_salle_des_lits_ne_nait_dans_une_cuve(self):
+        import station_salle_lits
+        origine = [int(v) for v in ds.txt((0, 0, 0)).split()]
+        for l in lignes("station_a3_monstres"):
+            if not l.startswith("summon"):
+                continue
+            x, y, z = (float(v) - o for v, o in zip(l.split()[2:5], origine))
+            for (x0, x1, z0, z1) in station_salle_lits.LITS:
+                self.assertFalse(x0 <= x <= x1 + 1 and z0 <= z <= z1 + 1, l)
+
+    def test_au_chargement_les_monstres_coinces_sortent_des_lits(self):
+        self.assertIn("function atelier:station_a3_sortir_lits", F["station_charger"])
+        self.assertEqual(sum(1 for l in lignes("station_a3_sortir_lits") if "tag=station_m_a3" in l and " run tp @s " in l), 3)
+
+
+class TestVaguesPosteToutLeSol(unittest.TestCase):
+    """Luca, 11/12 : aller devant la porte du Poste pendant les vagues comptait comme une sortie, tout mourait et le levier se relevait."""
+
+    def test_chaque_case_du_poste_compte_comme_dedans(self):
+        blocs = s2.tout()
+        libre = lambda p: blocs.get(p) is None or blocs[p][0] in ("minecraft:air", "minecraft:water")
+        a_voir, vus = [(147, 85, 50)], set()
+        while a_voir:
+            x, y, z = a_voir.pop()
+            if (x, y, z) in vus or not (libre((x, y, z)) and libre((x, y + 1, z))) or libre((x, y - 1, z)):
+                continue
+            vus.add((x, y, z))
+            a_voir += [(x + 1, y, z), (x - 1, y, z), (x, y, z + 1), (x, y, z - 1)]
+        self.assertGreater(len(vus), 400)
+        for (x, y, z) in vus:
+            self.assertTrue(any(x0 <= x <= x1 and y0 <= y <= y1 and z0 <= z <= z1 for (x0, x1, y0, y1, z0, z1) in sl.ARENE_POSTE), (x, y, z))
+
+
+class TestMonstresPlusDurs(unittest.TestCase):
+    """Luca (11/12) : « c'est trop facile, on peut juste les ignorer ». Les sorties des salles restent fermees tant que leurs monstres vivent,
+    une deuxieme vague, des groupes la ou il n'y en avait pas, des noyes plus rapides et plus forts."""
+    VERROUS = {"pA": ("station_pompe_a", ("a3", "a4")), "col": ("station_b_ouvrir_3", ("b2",)), "pB": ("station_pompe_b", ("b3",)),
+               "t1": ("station_c_trappe_1", ("c1",)), "pC": ("station_pompe_c", ("c3",))}
+
+    def test_chaque_sortie_attend_la_mort_de_ses_monstres(self):
+        for v, (fn, salles) in self.VERROUS.items():
+            garde = F[fn]
+            self.assertTrue(garde.split("\n")[1].startswith(f"execute if entity @e[tag=station_v_{v}] run return run function atelier:{fn}_attend"), fn)
+            self.assertIn(f"scoreboard players set #att_{v} station 1", F[f"{fn}_attend"])
+            self.assertIn(f"effect give @e[tag=station_v_{v}] minecraft:glowing", F[f"{fn}_attend"])
+            reveil = [l for l in lignes("station_tick") if f"#att_{v} station matches 1" in l]
+            self.assertEqual(len(reveil), 1, v)
+            self.assertIn(f"unless entity @e[tag=station_v_{v}]", reveil[0])
+            for s in salles:
+                self.assertIn(f"Tags:[\"station_emb\",\"station_m_{s}\",\"station_v_{v}\"]", F[f"station_{s}_monstres"])
+            self.assertIn(f"scoreboard players set #att_{v} station 0", F["station_reset"])
+            self.assertIn(f"#att_{v} station", F["station_charger"])
+
+    def test_les_monstres_ne_reapparaissent_pas(self):
+        """Luca (11/12) : « les mobs reapparaissent trop vite, ils ne devraient pas ». Une seule vague ; le verrou n'attend que la mort des monstres,
+        jamais un retour dans la salle (la pompe A restait bloquee : la 2e vague de la salle des lits ne venait que si on y retournait)."""
+        self.assertFalse([n for n in F if n.endswith("_vague2")])
+        for v, (fn, salles) in self.VERROUS.items():
+            self.assertNotIn(" station matches 1 run return", F[fn], fn)
+            self.assertNotIn("unless score", [l for l in lignes("station_tick") if f"#att_{v} station matches 1" in l][0])
+
+    def test_des_groupes_la_ou_il_n_y_avait_rien(self):
+        for s in ("galerie_a", "collecteur_b", "rampe_d"):
+            self.assertGreaterEqual(sum(1 for l in lignes(f"station_{s}_monstres") if l.startswith("summon")), 4, s)
+        self.assertGreaterEqual(sum(1 for l in lignes("station_cuve_noyes") if l.startswith("summon")), 5)
+
+    def test_les_noyes_sont_plus_rapides_et_plus_forts(self):
+        for s in ("a3", "b2", "c1", "c3", "collecteur_b", "rampe_d"):
+            noyes = [l for l in lignes(f"station_{s}_monstres") if l.startswith("summon minecraft:drowned")]
+            self.assertTrue(noyes, s)
+            for l in noyes:
+                self.assertIn('{id:"minecraft:speed",amplifier:1', l)
+                self.assertIn('{id:"minecraft:strength"', l)
+
+
+class TestLeviathanRenforts(unittest.TestCase):
+    """Luca (11/12) : « le boss final trop simple ». En 2e phase il appelle des anguilles et des noyes (le mod appelle le tag donjon:leviathan_phase2)."""
+
+    def test_le_tag_de_phase_2_appelle_les_renforts(self):
+        import donjon_station
+        self.assertIn(("donjon", "leviathan_phase2", ["atelier:station_boss_renforts"]), donjon_station.ETIQUETTES)
+
+    def test_des_renforts_dans_l_eau_pendant_le_combat_seulement(self):
+        l = lignes("station_boss_renforts")
+        self.assertTrue(l[0].startswith("execute unless score #boss station matches 1 run return"))
+        invocations = [x for x in l if x.startswith("summon")]
+        self.assertGreaterEqual(len(invocations), 6)
+        self.assertTrue(any("donjon:anguille" in x for x in invocations) and any("minecraft:drowned" in x for x in invocations))
+        import station_secteurs, station_logique
+        T, R = station_secteurs.tout(), station_secteurs.construire()[1]["r"]
+        bx, by, bz = R["boss"]
+        for dx, dz in station_logique.RENFORTS:
+            self.assertIn(T.get((bx + dx, by, bz + dz), ("",))[0], ("minecraft:water", "donjon:courant_station"), (dx, dz))
+
+
+class TestVaguesDuPoste(unittest.TestCase):
+    """Luca (11/12) : entre le scaphandrier et le Leviathan, des vagues facon « Call of Duty ». On tire le levier du Poste : la grille se ferme
+    derriere (plus de sortie), 3 vagues de 8, 12 puis 16 monstres ; la derniere finie, la porte du Poste et la bonde (le raccourci) s'ouvrent."""
+
+    def test_le_levier_lance_les_vagues_avant_d_ouvrir(self):
+        l = lignes("station_levier_general")
+        self.assertTrue(l[0].startswith("execute if score #vg station matches 1..3 run return"))
+        self.assertTrue(l[1].startswith("execute if score #vg station matches 0 run return run function atelier:station_vagues_debut"))
+        self.assertTrue([x for x in l if "station_cine_debut_bonde" in x])
+
+    def test_trois_vagues_de_8_12_16(self):
+        t = F["station_vagues_tick"]
+        for v, n in ((1, 8), (2, 12), (3, 16)):
+            self.assertIn(f"execute if score #vg station matches {v} run scoreboard players set #vgmax station {n}", t)
+        self.assertIn("function atelier:station_vagues_fin", F["station_vague_finie"])
+        fin = F["station_vagues_fin"]
+        self.assertIn("scoreboard players set #vg station 4", fin)
+        self.assertIn("function atelier:station_levier_general", fin)
+
+    def test_toute_la_salle_aux_trous_est_l_arene(self):
+        # Luca (11/12) : « 16 monstres dans un si petit endroit c'est pas bien » ; plus de grille sur les fosses, l'ancienne est retiree d'un monde deja joue
+        self.assertFalse([x for x in lignes("station_vagues_debut") if "donjon:vanne_station" in x])
+        self.assertGreaterEqual(len({p[0] for p in sl.POINTS_VAGUE}), 4)
+        for fn in ("station_vagues_fin", "station_vagues_echec", "station_reset"):
+            self.assertTrue([x for x in lignes(fn) if x.startswith("fill") and x.endswith("minecraft:air replace donjon:vanne_station")], fn)
+
+    def test_les_monstres_apparaissent_sur_le_sol_du_poste(self):
+        import station_logique as sl
+        T = __import__("station_secteurs").tout()
+        for p in sl.POINTS_VAGUE:
+            self.assertTrue(any(b[0] <= p[0] <= b[1] and b[2] <= p[1] <= b[3] and b[4] <= p[2] <= b[5] for b in sl.ARENE_POSTE), p)
+            self.assertEqual(T.get(p, ("minecraft:air",))[0], "minecraft:air", p)
+            self.assertNotEqual(T.get((p[0], p[1] - 1, p[2]), ("minecraft:air",))[0], "minecraft:air", p)
+        self.assertEqual(sum(1 for x in lignes("station_vague_un") if x.startswith("execute") and "summon" in x), 3 * len(sl.POINTS_VAGUE))
+
+    def test_si_plus_personne_dans_le_poste_tout_repart_a_zero(self):
+        self.assertTrue([x for x in lignes("station_tick") if "#vg station matches 1..3" in x and x.endswith("function atelier:station_vagues_echec")])
+        e = F["station_vagues_echec"]
+        self.assertIn("kill @e[tag=station_vg]", e)
+        self.assertIn("scoreboard players set #vg station 0", e)
+        self.assertIn("powered=false", e)
+
+    def test_sans_texte_et_remis_a_zero(self):
+        self.assertIn('bossbar add atelier:station_vagues ""', F["station_charger"])
+        self.assertIn("scoreboard players set #vg station 0", F["station_reset"])
+        self.assertIn("bossbar set atelier:station_vagues visible false", F["station_reset"])
+        import station_logique as sl
+        self.assertIn("#vg", sl.VARIABLES)

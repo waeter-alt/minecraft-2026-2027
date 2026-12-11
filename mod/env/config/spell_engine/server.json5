@@ -8,7 +8,7 @@
 	// Spell costs exhausts (hunger) will be multiplied with this value. Set `0` for no exhaust.
 	"spell_cost_exhaust_multiplier": 1.0,
 	// Spells should levelCost items. Set `false` to remove rune (or other item) levelCost from all spells.
-	"spell_cost_item_allowed": true,
+	"spell_cost_item_allowed": false,
 	// Spells should damage items on use. Set `false` to disable.
 	"spell_cost_durability_allowed": true,
 	// The time in ticks of global cooldown to apply to all instant cast spells when casted.

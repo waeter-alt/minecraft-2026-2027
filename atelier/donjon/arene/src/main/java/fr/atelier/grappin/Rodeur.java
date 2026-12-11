@@ -98,6 +98,19 @@ public class Rodeur extends Monster {
 
     // ------------------------------------------------------------------ combat (serveur)
 
+    /** Volume et hauteur de son rugissement, et degats de sa charge : le jeune rodeur de la meute les change. */
+    float volumeCri() {
+        return 2.0F;
+    }
+
+    float hauteurCri() {
+        return 1.4F;
+    }
+
+    float degatsCharge() {
+        return Reglages.RODEUR_MORSURE.get().floatValue();
+    }
+
     private RodeurLogique.Parametres parametres() {
         return new RodeurLogique.Parametres(Reglages.RODEUR_GRATTAGE.get(), Reglages.RODEUR_SONNE.get(), Reglages.RODEUR_DELAI_CHARGE.get(),
                 Reglages.RODEUR_PORTEE_CHARGE.get());
@@ -109,7 +122,7 @@ public class Rodeur extends Monster {
         if (!eveille) {
             eveille = true;
             this.level().broadcastEntityEvent(this, EV_REVEIL);
-            this.playSound(SoundEvents.RAVAGER_ROAR, 2.0F, 1.4F);
+            this.playSound(SoundEvents.RAVAGER_ROAR, volumeCri(), hauteurCri());
         }
         ticksDansEtat++;
         ticksDepuisCharge++;
@@ -140,7 +153,7 @@ public class Rodeur extends Monster {
                         j -> j.isAlive() && !j.isSpectator() && !j.isCreative());
                 for (Player j : touches) {
                     touche = true;
-                    j.hurt(this.damageSources().mobAttack(this), Reglages.RODEUR_MORSURE.get().floatValue());
+                    j.hurt(this.damageSources().mobAttack(this), degatsCharge());
                     j.knockback(1.5, -directionCharge.x, -directionCharge.z);
                 }
             }
@@ -160,7 +173,7 @@ public class Rodeur extends Monster {
         switch (nouvel) {
             case GRATTE -> {
                 this.getNavigation().stop();
-                this.playSound(SoundEvents.RAVAGER_ROAR, 1.5F, 1.6F);
+                this.playSound(SoundEvents.RAVAGER_ROAR, volumeCri() * 0.75F, hauteurCri() + 0.2F);
             }
             case CHARGE -> {
                 Vec3 vers = cible == null ? Vec3.directionFromRotation(0, this.getYRot()) : cible.position().subtract(this.position());

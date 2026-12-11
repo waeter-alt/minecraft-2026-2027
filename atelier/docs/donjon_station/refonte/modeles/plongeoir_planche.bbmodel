@@ -1,0 +1,323 @@
+{
+ "meta": {
+  "format_version": "4.10",
+  "model_format": "java_block",
+  "box_uv": false
+ },
+ "name": "plongeoir_planche",
+ "parent": "",
+ "ambientocclusion": true,
+ "front_gui_light": false,
+ "visible_box": [
+  1,
+  1,
+  0
+ ],
+ "resolution": {
+  "width": 16,
+  "height": 16
+ },
+ "elements": [
+  {
+   "name": "planche",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "from": [
+    2,
+    12,
+    0
+   ],
+   "to": [
+    14,
+    14,
+    16
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    8.0,
+    13.0,
+    8.0
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      2,
+      2,
+      14,
+      4
+     ],
+     "texture": 0
+    },
+    "south": {
+     "uv": [
+      2,
+      2,
+      14,
+      4
+     ],
+     "texture": 0
+    },
+    "east": {
+     "uv": [
+      0,
+      2,
+      16,
+      4
+     ],
+     "texture": 0
+    },
+    "west": {
+     "uv": [
+      0,
+      2,
+      16,
+      4
+     ],
+     "texture": 0
+    },
+    "up": {
+     "uv": [
+      2,
+      0,
+      14,
+      16
+     ],
+     "texture": 0
+    },
+    "down": {
+     "uv": [
+      2,
+      0,
+      14,
+      16
+     ],
+     "texture": 0
+    }
+   },
+   "type": "cube",
+   "uuid": "21ca00ab-4e41-5cb8-9a39-eecf4b93f8dd"
+  },
+  {
+   "name": "nez",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "from": [
+    3,
+    12,
+    -2
+   ],
+   "to": [
+    13,
+    13.5,
+    0
+   ],
+   "autouv": 0,
+   "color": 1,
+   "origin": [
+    8.0,
+    12.75,
+    -1.0
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      3,
+      2.5,
+      13,
+      4.0
+     ],
+     "texture": 0
+    },
+    "south": {
+     "uv": [
+      3,
+      2.5,
+      13,
+      4.0
+     ],
+     "texture": 0
+    },
+    "east": {
+     "uv": [
+      14,
+      2.5,
+      16,
+      4.0
+     ],
+     "texture": 0
+    },
+    "west": {
+     "uv": [
+      0,
+      2.5,
+      2,
+      4.0
+     ],
+     "texture": 0
+    },
+    "up": {
+     "uv": [
+      3,
+      0,
+      13,
+      2
+     ],
+     "texture": 0
+    },
+    "down": {
+     "uv": [
+      3,
+      0,
+      13,
+      2
+     ],
+     "texture": 0
+    }
+   },
+   "type": "cube",
+   "uuid": "5e4506b8-b670-5f2a-bd6c-fd7e935adbf8"
+  },
+  {
+   "name": "antiderapant",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "from": [
+    3,
+    14,
+    1
+   ],
+   "to": [
+    13,
+    14.2,
+    15
+   ],
+   "autouv": 0,
+   "color": 2,
+   "origin": [
+    8.0,
+    14.1,
+    8.0
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      3,
+      1.8000000000000007,
+      13,
+      2.0
+     ],
+     "texture": 1
+    },
+    "south": {
+     "uv": [
+      3,
+      1.8000000000000007,
+      13,
+      2.0
+     ],
+     "texture": 1
+    },
+    "east": {
+     "uv": [
+      1,
+      1.8000000000000007,
+      15,
+      2.0
+     ],
+     "texture": 1
+    },
+    "west": {
+     "uv": [
+      1,
+      1.8000000000000007,
+      15,
+      2.0
+     ],
+     "texture": 1
+    },
+    "up": {
+     "uv": [
+      3,
+      1,
+      13,
+      15
+     ],
+     "texture": 1
+    },
+    "down": {
+     "uv": [
+      3,
+      1,
+      13,
+      15
+     ],
+     "texture": 1
+    }
+   },
+   "type": "cube",
+   "uuid": "1f6c0764-43e6-51cf-b780-53f3aebd5c81"
+  }
+ ],
+ "outliner": [
+  "21ca00ab-4e41-5cb8-9a39-eecf4b93f8dd",
+  "5e4506b8-b670-5f2a-bd6c-fd7e935adbf8",
+  "1f6c0764-43e6-51cf-b780-53f3aebd5c81"
+ ],
+ "textures": [
+  {
+   "path": "",
+   "name": "planche.png",
+   "folder": "block/station",
+   "namespace": "donjon",
+   "id": "0",
+   "width": 16,
+   "height": 16,
+   "uv_width": 16,
+   "uv_height": 16,
+   "particle": true,
+   "render_mode": "default",
+   "visible": true,
+   "internal": true,
+   "saved": true,
+   "uuid": "3bceb792-5afa-5ea4-826f-14c222f446c3",
+   "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAA5UlEQVR4nKWSPQrCQBCFsyFVCGIlFh7AI3pET+ABJEWwEAkhbWQWv+XlEW0cWMLszsz7yaTz5bpUf0Qa+lse0Lbd6mGep3z3GPqcH46nfEdM46vqdvuqIWEIRTRHEQMViG/NJJqVCc1xB0jUcPKA7lOkoYxoAsRl1lwGXViEXrQ7ZSLyOGl83hfoIEeL1DhqAqAwqKTYv7BQRJph3Khm90AHudnITOzBNyNBVOPU3Mbd/rU8HkUCAb0tI/0vFAatIUa4J96kURiA6mZtGay+rCTgru+F7oMuWbzVkbjTSlX3Iga6hDeerrwNkOMZ7wAAAABJRU5ErkJggg=="
+  },
+  {
+   "path": "",
+   "name": "beton.png",
+   "folder": "block/station",
+   "namespace": "donjon",
+   "id": "1",
+   "width": 16,
+   "height": 16,
+   "uv_width": 16,
+   "uv_height": 16,
+   "particle": false,
+   "render_mode": "default",
+   "visible": true,
+   "internal": true,
+   "saved": true,
+   "uuid": "3f50dcdb-83d0-574e-8088-d827904e3177",
+   "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAABKUlEQVR4nG2TPUvEQBCG1yWFRUghxxWpQmrxR1qKv+6wPqxSiFiEFHbKs/iE94IDd7uzM/POOx+5e315/il/sm1bSVnXtYzjePOGT9/37cReuSzLshsQTozDMBTtBr9/XMvb9dJ0wDsuOCaqbzJI4KnMOzvAKn8Gi2qADBBZZGmP81Op03m+oZ19kA1vgCkE88avEmhNX9+f7VS3jAQ6JulQoGLQsc7MiM3ybGgVkVIe7k+7Qccc77Ef+FfnTAAlcMIIJ0syM8l4N4YSKw9OAUT0zICze0KAk5FlzU3zzomjtR+3ESaAI5XmZVezYVk7GRWZNIDpPDdEAo4r7RTQyZi6984GwYTm5bxzxXORcktbE//7CnOEZszMstybaHYAs0ZrR3c6JgXsF01+HSD4r3CzAAAAAElFTkSuQmCC"
+  }
+ ]
+}

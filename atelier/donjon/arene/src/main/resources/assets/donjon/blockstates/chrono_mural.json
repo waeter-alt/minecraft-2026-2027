@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "donjon:block/piscine/chrono_mural"
+    },
+    "facing=east": {
+      "model": "donjon:block/piscine/chrono_mural",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "donjon:block/piscine/chrono_mural",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "donjon:block/piscine/chrono_mural",
+      "y": 270
+    }
+  }
+}

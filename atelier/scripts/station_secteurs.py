@@ -119,6 +119,172 @@ LAMPES = {"station_a": S("verdant_froglight", axis="y"), "station_b": S("ochre_f
           "station_cheminee": S("sea_lantern"), "station_reservoir": S("sea_lantern")}
 
 
+def refonte_a(a, sources):
+    """Le secteur A refait (refonte, zones 2 a 6) : les vitres des cuves de filtration (station_salle_lits) deviennent des filtres a sable du mod,
+    a la meme place (le slalom ne change pas) ; les tuyaux Create des longs murs, des conduites en fonte ; des lampes de service mortes dans la salle
+    des lits, allumees autour de la Pompe A : la lumiere montre ou aller."""
+    def eau(p):
+        return a.get(p, ("",))[0] == "minecraft:water"
+
+    for (x0, x1, z0, z1) in LITS:
+        for x in range(x0, x1 + 1):
+            for z in range(z0, z1 + 1):
+                if (x in (x0, x1)) != (z in (z0, z1)):
+                    for y in range(62, 66):
+                        if a.get((x, y, z), ("",))[0] == "create:framed_glass":
+                            a[(x, y, z)] = S("donjon:filtre_sable", facing="north")
+    for p, b in list(a.items()):
+        if b[0] == "create:fluid_pipe" and p[1] == A3[5] - 3 and A3[0] <= p[0] <= A3[1]:
+            a[p] = S("donjon:conduite_bride" if p[0] % 6 == 0 else "donjon:conduite_droit", facing="east")
+    for x in (26, 38, 52, 66, 72):
+        for z in range(A3[2] + 4, A3[3], 10):
+            if eau((x, A3[5], z)):
+                a[(x, A3[5], z)] = S("donjon:lampe_cage", facing="north", allumee=False)
+    for (x, z) in ((5, 19), (12, 19), (5, 28), (12, 28)):
+        if eau((x, A4[5], z)):
+            a[(x, A4[5], z)] = S("donjon:lampe_cage", facing="north", allumee=True)
+            sources.append((x, A4[5], z))
+
+
+def refonte_b(b, B):
+    """Le secteur B refait : les passerelles de cuivre de la halle haute deviennent des caillebotis (la vapeur des ventilateurs passe au travers ;
+    memes cases, memes trous) ; des hublots dans la ceinture de fer des chaudieres ; des armoires electriques eteintes contre la paroi, pres de la
+    Pompe B : station_pompe_b les allume. Renvoie les cases des armoires."""
+    for (x0, x1) in PASSERELLES[1:]:
+        for x in range(x0, x1 + 1):
+            for z in range(Z_PASS[0], Z_PASS[1] + 1):
+                b[(x, Y_PASS, z)] = S("donjon:caillebotis")
+    for (cx, cz) in CHAUDIERES:
+        for p, v in list(b.items()):
+            if v[0] == "minecraft:iron_block" and p[1] == 43 and abs(p[0] - cx) <= 4 and abs(p[2] - cz) <= 4 and (p[0] + p[2]) % 2 == 0:
+                b[p] = S("donjon:hublot")
+    px, _, pz = B["pompe"][0]
+    armoires = []
+    for z in (pz - 4, pz + 4, pz - 6, pz + 6):
+        p = (px + 1, B3[4], z)                                                   # au sol de la halle, sous la passerelle de la pompe : on les voit d en haut
+        if b.get(p, ("",))[0] == "minecraft:air" and b.get((px + 2, B3[4], z), ("",))[0] not in ("minecraft:air", "minecraft:water") \
+                and b.get((px + 1, B3[4] - 1, z), ("minecraft:air",))[0] not in ("minecraft:air", "minecraft:water"):
+            b[p] = S("donjon:armoire_elec", facing="west", allumee=False)
+            armoires.append(p)
+    return armoires
+
+
+def refonte_c(c):
+    """Le secteur C refait : des hublots dans la paroi du puits et des conduites contre elle, sous chaque grille ; des rotors de rechange arretes
+    poses sur la grille du haut ; dans la salle de la Pompe C, une allee de caillebotis et des armoires electriques eteintes (station_pompe_c
+    les allume). Les grilles, leurs trappes et l'arbre ne bougent pas. Renvoie les cases des armoires."""
+    cx, cz = PUITS_C
+
+    def r(x, z):
+        return math.hypot(x + 0.5 - cx, z + 0.5 - cz)
+
+    def libre(p):
+        return c.get(p, ("",))[0] in ("minecraft:water", "minecraft:air")
+
+    hublots = {}                                                                       # les hublots : la paroi, tous les 15 degres (la case la plus proche), a trois hauteurs
+    for p, b in list(c.items()):
+        x, y, z = p
+        if y in (68, 82) and 18.0 <= r(x, z) <= 20.5 and not libre(p) and b[0] != "minecraft:sea_lantern" \
+                and any(libre(q) and r(q[0], q[2]) < r(x, z) for q in ((x + 1, y, z), (x - 1, y, z), (x, y, z + 1), (x, y, z - 1))):
+            deg = math.degrees(math.atan2(x + 0.5 - cx, cz - z - 0.5))
+            k = (y, round(deg / 15) % 24)
+            if k not in hublots or abs(deg - 15 * round(deg / 15)) < hublots[k][0]:
+                hublots[k] = (abs(deg - 15 * round(deg / 15)), p)
+    for _, p in hublots.values():
+        c[p] = S("donjon:hublot")
+    for y in (GRILLES_C[0] - 3, GRILLES_C[1] - 3):                                      # les conduites : un troncon contre la paroi aux quatre points cardinaux du puits
+        for (dx, dz, facing) in ((0, -1, "east"), (0, 1, "east"), (1, 0, "north"), (-1, 0, "north")):
+            k = next(k for k in range(int(R_PUITS_C), 0, -1) if libre((int(cx) + dx * k, y, int(cz) + dz * k)))
+            mx, mz = int(cx) + dx * k, int(cz) + dz * k
+            troncon = [(mx + (d if facing == "east" else 0), y, mz + (d if facing == "north" else 0)) for d in (-1, 0, 1)]
+            if all(libre(q) for q in troncon):
+                for d, q in zip((-1, 0, 1), troncon):
+                    c[q] = S("donjon:conduite_droit" if d == 0 else "donjon:conduite_bride", facing=facing)
+    for ang in (20, 160, 250):                                                         # les rotors de rechange, debout sur la grille du haut, contre la paroi
+        a = math.radians(ang)
+        p = (int(round(cx + 15 * math.sin(a))), GRILLES_C[1] + 1, int(round(cz - 15 * math.cos(a))))
+        if libre(p):
+            c[p] = S("donjon:rotor_turbine", facing="north", marche=False)
+    x0, x1, z0, z1, y0, _ = SALLE_C
+    zm = (z0 + z1) // 2
+    for x in range(x0 + 4, x1 - 1):                                                    # l'allee de caillebotis, au milieu de la salle : le sol reste a la meme hauteur
+        for z in (zm, zm + 1):
+            if c.get((x, y0 - 1, z), ("",))[0] in ("minecraft:prismarine_bricks", "minecraft:dark_prismarine") and libre((x, y0, z)):
+                c[(x, y0 - 1, z)] = S("donjon:caillebotis")
+    armoires = []
+    for z in (z0 + 1, zm, z1 - 1):
+        p = (x1, y0, z)
+        if libre(p) and not libre((x1 + 1, y0, z)):
+            c[p] = S("donjon:armoire_elec", facing="west", allumee=False)
+            armoires.append(p)
+    return armoires
+
+
+def _libre(parts, p):
+    return parts.get(p, ("",))[0] in ("minecraft:water", "minecraft:air")
+
+
+def refonte_cheminee(ch, D, sources):
+    """La Cheminee et le Poste refaits : une lampe de service allumee a chaque lacet de la rampe, contre la paroi ; un rotor en marche a cote de
+    la turbine ; au Poste, des armoires electriques allumees sous les cadrans et un sol de caillebotis (sauf sous le levier general)."""
+    hx, hz = CHEM
+    lacets = {}
+    for (x, n, z) in D["rampe"]:
+        theta = math.degrees(math.atan2(x + 0.5 - hx, -(z + 0.5 - hz))) % 360
+        if 6.0 <= r_de(x, z, CHEM) <= R_CHEM and 165 <= theta <= 195 and _libre(ch, (x, n + 2, z)):
+            k = (n - 31) // 10
+            if k not in lacets or abs(theta - 180) < lacets[k][0]:
+                lacets[k] = (abs(theta - 180), (x, n + 2, z))
+    for _, p in lacets.values():
+        ch[p] = S("donjon:lampe_cage", facing="north", allumee=True)
+        sources.append(p)
+    cx, y, cz = D["turbine"]["centre"]
+    for p in ((cx + 3, y, cz), (cx - 3, y, cz), (cx, y, cz + 3)):
+        if _libre(ch, p):
+            ch[p] = S("donjon:rotor_turbine", facing="east", marche=True)
+            break
+    for z in (40, 44, 48):
+        p = (POSTE[0], 85, z)
+        if _libre(ch, p):
+            ch[p] = S("donjon:armoire_elec", facing="east", allumee=True)
+            sources.append(p)
+    sous_levier = (D["levier"][0], D["levier"][1] - 1, D["levier"][2])
+    for x in range(POSTE[0], POSTE[1] + 1):
+        for z in range(CHAMBRE[2], CHAMBRE[3] + 1):
+            p = (x, 84, z)
+            if p != sous_levier and ch.get(p, ("",))[0] in ("minecraft:polished_tuff", "minecraft:waxed_cut_copper") and _libre(ch, (x, 85, z)):
+                ch[p] = S("donjon:caillebotis")
+
+
+def refonte_reservoir(r):
+    """Le Reservoir refait : des hublots dans sa paroi, tous les 20 degres, a deux hauteurs ; des troncons de conduite brises au fond ; des lampes
+    de service mortes sous la voute."""
+    cx, cz = CUVE
+    hublots = {}
+    for p, b in list(r.items()):
+        x, y, z = p
+        if y in (8, 16) and R_RES - 0.5 <= r_de(x, z, CUVE) <= R_RES + 2.5 and not _libre(r, p) \
+                and any(_libre(r, q) for q in ((x + 1, y, z), (x - 1, y, z), (x, y, z + 1), (x, y, z - 1))):
+            deg = math.degrees(math.atan2(x + 0.5 - cx, cz - z - 0.5))
+            k = (y, round(deg / 20) % 18)
+            if k not in hublots or abs(deg - 20 * round(deg / 20)) < hublots[k][0]:
+                hublots[k] = (abs(deg - 20 * round(deg / 20)), p)
+    for _, p in hublots.values():
+        r[p] = S("donjon:hublot")
+    morceaux = ("donjon:conduite_coude", "donjon:conduite_droit", "donjon:conduite_bride", "donjon:conduite_jonction")
+    faces = ("north", "east", "south", "west")
+    for i, ang in enumerate(range(10, 370, 24)):
+        a = math.radians(ang)
+        p = (int(round(cx + (18 + i % 3 * 5) * math.sin(a))), 1, int(round(cz - (18 + i % 3 * 5) * math.cos(a))))
+        if _libre(r, p) and not _libre(r, (p[0], 0, p[2])):
+            r[p] = S(morceaux[i % 4], facing=faces[i % 4])
+    for ang in range(0, 360, 45):
+        a = math.radians(ang)
+        p = (int(round(cx + 16 * math.sin(a))), RES_Y[1], int(round(cz - 16 * math.cos(a))))
+        if _libre(r, p) and not _libre(r, (p[0], p[1] + 1, p[2])):
+            r[p] = S("donjon:lampe_cage", facing="north", allumee=False)
+
+
 @lru_cache(maxsize=None)
 def construire():
     base, infos1 = a1.construire()
@@ -288,7 +454,8 @@ def construire():
     coffre_a = (52, 62, 50)
     poser("station_a", coffre_a, S("chest", facing="north", type="single", waterlogged=True))
     infos["a"] = {"vannes": vannes_a, "depart": (GAL_A[0], GAL_A[1], 64, 66, 88, 91), "relances": [(GAL_A[0], GAL_A[1], 64, 66, z0, z1) for (z0, z1) in ((75, 78), (63, 66), (51, 54))],
-                  "a3": A3, "a4": A4, "gardiens_a3": [(40, 66, 10), (52, 66, 36), (66, 66, 12), (36, 70, 38)], "noyes_a3": [(26, 63, 20), (70, 63, 30)],
+                  "a3": A3, "a4": A4, "gardiens_a3": [(40, 66, 10), (52, 66, 36)], "noyes_a3": [(26, 63, 20), (70, 63, 30)],
+                  "anguilles_a3": [(38, 66, 16), (52, 66, 28), (66, 66, 12)],         # dans les allees : les lits montent au plafond, une anguille dedans y restait coincee (Luca, 11/12)
                   "gardiens_a4": [(6, 66, 15), (6, 66, 31)], "volant": (px + 2, 61, pz, px + 4, 64, pz + 1), "pompe": pompe_a, "fente": (FENTE[0] - 1, FENTE[0] + 1, 62, 63, 40, 42),
                   "vannes_cache": vannes_cache, "coffre": coffre_a}
 
@@ -368,7 +535,7 @@ def construire():
     vanne_sortie = barreaux("station_b", [(sx, B2[5] + 1, sz)])
     vapeur = [(PASSERELLES[1][0], PASSERELLES[1][1], Y_PASS + 1, Y_PASS + 2, Z_PASS[0], Z_PASS[1]), (PASSERELLES[2][0], PASSERELLES[2][1], Y_PASS + 1, Y_PASS + 2, Z_PASS[0], Z_PASS[1])]
     infos["b"] = {"collecteur": ((COLL[0], COLL[1], 31, 44, COLL[2], COLL[3]), (-0.5, 0, 0)), "b2": B2, "noyes": [(195, 44, 85), (215, 44, 104), (205, 44, 115), (224, 44, 90)],
-                  "plaques": plaques, "jets": jets, "vanne_colonne": vanne_colonne, "sable": sable_b, "b3": B3, "blazes": [(200, 61, 76), (222, 61, 116), (210, 61, 116)],
+                  "plaques": plaques, "jets": jets, "vanne_colonne": vanne_colonne, "sable": sable_b, "b3": B3, "crabes": [(200, 58, 76), (222, 58, 116), (210, 58, 116)],      # refonte : des crabes de rouille au sol de la halle, plus de blazes
                   "vapeur": vapeur, "levier": levier_b, "pompe": pompe_b, "vanne_sortie": vanne_sortie, "coffre": coffre_b, "ancrages": ancrages_b,
                   "depart_b3": (192, 58, 100), "chaudieres": chaud}
 
@@ -595,6 +762,11 @@ def construire():
     infos["creux"] = creux
     import station_create
     station_create.decor_secteurs(parts, infos)
+    refonte_a(parts["station_a"], sources)
+    infos["b"]["armoires"] = refonte_b(parts["station_b"], infos["b"])
+    infos["c"]["armoires"] = refonte_c(parts["station_c"])
+    refonte_cheminee(parts["station_cheminee"], infos["d"], sources)
+    refonte_reservoir(parts["station_reservoir"])
     # les raccourcis : une vanne a la sortie de la salle de la pompe, une autre dans la paroi de la Cuve (qui est courbe : la derniere case de paroi avant le vide)
     def vide_cuve(x, y, z):
         return base.get((x, y, z), ("",))[0] == "minecraft:air"

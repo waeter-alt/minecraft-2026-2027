@@ -1,0 +1,34 @@
+{
+  "variants": {
+    "facing=north,marche=false": {
+      "model": "donjon:block/piscine/rotor_turbine_repos"
+    },
+    "facing=north,marche=true": {
+      "model": "donjon:block/piscine/rotor_turbine_marche"
+    },
+    "facing=east,marche=false": {
+      "model": "donjon:block/piscine/rotor_turbine_repos",
+      "y": 90
+    },
+    "facing=east,marche=true": {
+      "model": "donjon:block/piscine/rotor_turbine_marche",
+      "y": 90
+    },
+    "facing=south,marche=false": {
+      "model": "donjon:block/piscine/rotor_turbine_repos",
+      "y": 180
+    },
+    "facing=south,marche=true": {
+      "model": "donjon:block/piscine/rotor_turbine_marche",
+      "y": 180
+    },
+    "facing=west,marche=false": {
+      "model": "donjon:block/piscine/rotor_turbine_repos",
+      "y": 270
+    },
+    "facing=west,marche=true": {
+      "model": "donjon:block/piscine/rotor_turbine_marche",
+      "y": 270
+    }
+  }
+}

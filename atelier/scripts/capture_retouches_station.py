@@ -22,7 +22,7 @@ import station_acte1 as a1  # noqa: E402
 import station_secteurs as s2  # noqa: E402
 from lire_monde import Monde  # noqa: E402
 
-from station_retouches import FICHIER, charger, etat  # noqa: E402
+from station_retouches import FICHIER, charger, etat, refusees as lire_refusees  # noqa: E402
 from suspendu_outils import lire_structure  # noqa: E402
 
 
@@ -138,6 +138,10 @@ def main():
                 casse = voulu[0] == "donjon:planche_station" and vu[0] in ("minecraft:water", "minecraft:air")       # un barrage brise par la cape en jouant
                 if not meme(vu, voulu) and not casse:
                     nouvelles[p] = vu
+    refusees = lire_refusees()                                               # ce que Luca a dit ne pas vouloir : jamais garde
+    for p in [p for p in nouvelles if p in refusees]:
+        print(f"REFUSEE : {p} ({refusees[p]}) differe dans le monde : non gardee.")
+        del nouvelles[p]
     vitales = cases_vitales()                                                # un volant, un levier, un ancrage, le casier : on ne les retouche pas (le donjon en a besoin)
     for p in [p for p in nouvelles if p in vitales]:
         print(f"PROTEGE : {p} ({vitales[p]}) est {etat(nouvelles[p])} dans le monde : non garde (il est necessaire au donjon).")
@@ -146,7 +150,8 @@ def main():
     resultat.update(nouvelles)
     FICHIER.parent.mkdir(parents=True, exist_ok=True)
     FICHIER.write_text(json.dumps({"description": "Retouches faites a la main en jeu par Luca sur le Donjon de la Station (coordonnees du gabarit) ; reposees par le generateur par-dessus tout.",
-                                   "blocs": {f"{x},{y},{z}": etat(b) for (x, y, z), b in sorted(resultat.items())}}, indent=1, ensure_ascii=False), encoding="utf-8")
+                                   "blocs": {f"{x},{y},{z}": etat(b) for (x, y, z), b in sorted(resultat.items()) if (x, y, z) not in refusees},
+                                   "refusees": {f"{x},{y},{z}": r for (x, y, z), r in sorted(refusees.items())}}, indent=1, ensure_ascii=False), encoding="utf-8")
     par_nom = {}
     for b in nouvelles.values():
         par_nom[b[0]] = par_nom.get(b[0], 0) + 1

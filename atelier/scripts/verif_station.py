@@ -31,7 +31,15 @@ def relire(exports):
         partie = [p for p in blocs if garde(p)]
         dec = tuple(min(p[i] for p in partie) for i in range(3))
         blocs_lus.update(lire_structure(exports / f"{nom}.nbt", dec))
+    for p, b in blocs_lus.items():                    # l'echelle de bassin (refonte de la piscine) est une echelle de Minecraft (LadderBlock)
+        if b[0] == "donjon:echelle_bassin":
+            blocs_lus[p] = ("minecraft:ladder", b[1])
     return blocs_lus
+
+
+# les blocs de decor de la piscine (refonte, donjon 4.29.0) ne sont pas des blocs pleins : la lumiere les traverse en jeu (noOcclusion)
+LAISSENT_PASSER_LA_LUMIERE = {"donjon:" + n for n in ("plongeoir_planche", "plongeoir_pied", "ligne_eau", "bouee", "transat_tete", "transat_pied",
+                                                       "chrono_mural", "grille_bonde", "cabine", "lampe_cage")}
 
 
 def verifier(exports=RACINE / "exports"):
@@ -71,7 +79,8 @@ def verifier(exports=RACINE / "exports"):
     tout, _ = fermeture(t2, depart, ancrages)
     if not a_cote(tout, infos["coursive"]):
         erreurs.append("vanne levee : la coursive de la Cuve pas atteinte")
-    niveaux = lumiere(t2, infos["sources"], [c for c in tout if c[1] <= a1.PLAINE])
+    t_lum = Terrain({p: (AIR if b[0] in LAISSENT_PASSER_LA_LUMIERE else b) for p, b in ouvert.items()}, a1.PLAINE)
+    niveaux = lumiere(t_lum, infos["sources"], [c for c in tout if c[1] <= a1.PLAINE])
     noirs = sorted(c for c, n in niveaux.items() if n < SEUIL_LUMIERE)
     if noirs:
         erreurs.append(f"{len(noirs)} cases atteignables dans le noir, par ex. {noirs[:8]}")

@@ -28,8 +28,15 @@ class ModelesStationTest {
     private static final Path ASSETS = Path.of("src/main/resources/assets/donjon");
     private static final Path DATA = Path.of("src/main/resources/data/donjon");
     /** bloc -> sa propriete booleenne en plus de facing (ou null). */
-    private static final Map<String, String> BLOCS = Map.of("pompe_station", "en_marche", "chaudiere", "allumee", "cadran", "",
-            "douche", "coule", "lavabo", "");
+    private static final Map<String, String> BLOCS = Map.ofEntries(Map.entry("pompe_station", "en_marche"), Map.entry("chaudiere", "allumee"),
+            Map.entry("cadran", ""), Map.entry("douche", "coule"), Map.entry("lavabo", ""),
+            // la refonte de la piscine (zone 1) : atelier/scripts/piscine_blocs.py
+            Map.entry("plongeoir_planche", ""), Map.entry("plongeoir_pied", ""), Map.entry("ligne_eau", ""), Map.entry("echelle_bassin", ""),
+            Map.entry("bouee", ""), Map.entry("transat_tete", ""), Map.entry("transat_pied", ""), Map.entry("chrono_mural", ""),
+            Map.entry("grille_bonde", ""), Map.entry("cabine", "occupee"), Map.entry("lampe_cage", "allumee"),
+            Map.entry("conduite_droit", ""), Map.entry("conduite_coude", ""), Map.entry("conduite_jonction", ""), Map.entry("conduite_bride", ""),
+            Map.entry("filtre_sable", ""), Map.entry("armoire_elec", "allumee"), Map.entry("caillebotis", ""), Map.entry("hublot", ""),
+            Map.entry("rotor_turbine", "marche"));
 
     private static JsonObject json(Path p) throws IOException {
         assertTrue(Files.exists(p), "absent : " + p);
@@ -82,6 +89,30 @@ class ModelesStationTest {
             JsonObject objet = json(ASSETS.resolve("models/item/" + b + ".json"));
             texturesValides(modele(objet.get("parent").getAsString()));
         }
+    }
+
+    @Test
+    void echelleBassinEstGrimpable() throws IOException {
+        JsonObject tag = json(Path.of("src/main/resources/data/minecraft/tags/block/climbable.json"));
+        assertTrue(tag.getAsJsonArray("values").toString().contains("donjon:echelle_bassin"));
+    }
+
+    @Test
+    void lampeLumineuseSeulementAllumee() throws IOException {
+        assertEquals(0, lumineux("../piscine/lampe_cage_eteinte"));
+        assertTrue(lumineux("../piscine/lampe_cage_allumee") > 0);
+    }
+
+    @Test
+    void armoireLumineuseSeulementAllumee() throws IOException {
+        assertEquals(0, lumineux("../piscine/armoire_elec_eteinte"));
+        assertTrue(lumineux("../piscine/armoire_elec_allumee") > 0);
+    }
+
+    @Test
+    void caillebotisPorteLeJoueur() {
+        assertEquals(16.0, FormesStation.CAILLEBOTIS[0][4]);                 // le dessus a hauteur de bloc : on marche dessus comme sur une dalle haute
+        assertTrue(FormesStation.CAILLEBOTIS[0][1] <= 13.0);
     }
 
     @Test
