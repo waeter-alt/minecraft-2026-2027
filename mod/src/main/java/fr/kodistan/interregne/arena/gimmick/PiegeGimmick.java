@@ -1,10 +1,12 @@
 package fr.kodistan.interregne.arena.gimmick;
 
+import com.google.gson.JsonObject;
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.arena.ArenaCamps;
 import fr.kodistan.interregne.arena.ArenaDeath;
 import fr.kodistan.interregne.arena.ArenaDefinition;
+import fr.kodistan.interregne.arena.ArenaHud;
 import fr.kodistan.interregne.arena.ArenaImporter;
 import fr.kodistan.interregne.arena.ArenaLayout;
 import fr.kodistan.interregne.arena.ArenaLayouts;
@@ -17,6 +19,7 @@ import fr.kodistan.interregne.arena.Arenas;
 import fr.kodistan.interregne.arena.block.ArenaConsoleBlock;
 import fr.kodistan.interregne.network.ArenaFxPayload;
 import fr.kodistan.interregne.network.ArenaShakePayload;
+import fr.kodistan.interregne.network.ArenaStatePayload;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -29,6 +32,7 @@ import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
@@ -36,6 +40,9 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LightningBolt;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -66,9 +73,11 @@ import java.util.function.Predicate;
  *   <li><b>The consoles.</b> The traps of {@code gimmick.pieges} are fired from their consoles ({@link ArenaTraps}: signal,
  *   effect, a kill credited to who pulled).</li>
  *   <li><b>The Surge</b> ({@code surtension}): the presses strike twice as often, the belts' motors run at full speed and
- *   push whoever stands on them, the traps fire by themselves one after the other, arcs strike the marked slabs
- *   ({@code gimmick.dallesArc}), the lamps strobe together, an alarm rings. The consoles recharge in
- *   {@link #SURGE_RECHARGE_TICKS}.</li>
+ *   push whoever stands on them, the traps fire by themselves one after the other, the lab's and the roof's in turn
+ *   ({@link SurgeOrder}), arcs strike the marked slabs ({@code gimmick.dallesArc}), the lamps strobe together, an alarm
+ *   rings, every fighter runs faster ({@link #SURGE_SPEED_ID}). The consoles recharge in {@link #SURGE_RECHARGE_TICKS}.</li>
+ *   <li><b>The roof's traps</b> are those whose id starts with {@link #ROOF_PREFIX}: the Surge's automatic fire takes
+ *   them in turn with the lab's.</li>
  *   <li><b>The Noyau's Overload.</b> Whoever takes the Noyau fires every trap of the lab at once against the other
  *   sides, his side immune to the traps for a while; the trapdoor opens under the Noyau too, but for a platform
  *   under the capture circle ({@link #overload}).</li>
@@ -92,6 +101,12 @@ public final class PiegeGimmick implements ArenaGimmick
     public static final String FX_ARC = "arc";
     public static final int SURGE_COLOR = 0x7FE8FF;
     public static final int OVERLOAD_COLOR = 0x5FB8FF;
+    /** The traps on the lab's roof (retours 2, point 5): their id starts with this. */
+    public static final String ROOF_PREFIX = "toit_";
+    /** The Surge's speed on every fighter: a transient modifier, taken back at the Surge's end, a death, the exit, the closing. */
+    public static final ResourceLocation SURGE_SPEED_ID = ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "arene_surtension_vitesse");
+    /** The HUD's bonus line of the Surge's speed. */
+    public static final String HUD_BONUS = "surtension";
 
     /** An arc's warning: the slab sparks and lights up 1 s before. */
     public static final int ARC_WARN = 20;
@@ -118,9 +133,15 @@ public final class PiegeGimmick implements ArenaGimmick
     private final Map<BlockPos, Integer> motorsAtRest = new LinkedHashMap<>();
     /** The slabs marked for an arc, and the server tick it strikes. */
     private final Map<BlockPos, Integer> arcs = new LinkedHashMap<>();
-    /** The traps in the order the Surge fires them by itself (shuffled at each Surge). */
-    private final List<String> autoOrder = new ArrayList<>();
-    private int autoIndex;
+    /** The lab's and the roof's traps in the order the Surge fires them by itself (shuffled at each Surge, a fired one to the end). */
+    private final List<String> labOrder = new ArrayList<>();
+    private final List<String> roofOrder = new ArrayList<>();
+    /** The traps fired during this Surge, by itself or from a console. */
+    private final Set<String> firedThisSurge = ConcurrentHashMap.newKeySet();
+    /** The group of the last automatic shot taken in its turn: null before the first, true for the roof. */
+    @Nullable
+    private Boolean lastRoof;
+    private int surgeEnd;
     private int nextAutoFire;
     private int surgeStart;
     private boolean strobeLit = true;
@@ -157,6 +178,14 @@ public final class PiegeGimmick implements ArenaGimmick
         {
             data.positions("dallesArc");
         }
+        // the roof's traps go by their id's prefix: a bare prefix names no trap
+        for (final JsonObject trap : data.objects("pieges"))
+        {
+            if (trap.has("id") && ROOF_PREFIX.equals(trap.get("id").getAsString()))
+            {
+                throw new IllegalArgumentException("« gimmick.pieges » : l'id « " + ROOF_PREFIX + " » n'a rien après le préfixe du toit");
+            }
+        }
     }
 
     static List<BlockPos> lamps(final ArenaLayout layout)
@@ -192,6 +221,7 @@ public final class PiegeGimmick implements ArenaGimmick
         }
         // never a motor left at full speed in the save (the server's stop closes the arena too, before saving)
         motorsBack(level);
+        slowEveryone(level.getServer());
         lampsBack(level);
         surge = false;
         lastPull.clear();
@@ -250,13 +280,17 @@ public final class PiegeGimmick implements ArenaGimmick
             }
         }
         strobeLit = true;
-        autoOrder.clear();
+        labOrder.clear();
+        roofOrder.clear();
         for (final ArenaTraps.Trap trap : ArenaTraps.traps(layout))
         {
-            autoOrder.add(trap.id());
+            (trap.id().startsWith(ROOF_PREFIX) ? roofOrder : labOrder).add(trap.id());
         }
-        Collections.shuffle(autoOrder, random);
-        autoIndex = 0;
+        Collections.shuffle(labOrder, random);
+        Collections.shuffle(roofOrder, random);
+        firedThisSurge.clear();
+        lastRoof = null;
+        surgeEnd = now + Config.ARENA_PIEGE_SURGE_DURATION.get() * 20;
         nextAutoFire = now + Math.max(1, Config.ARENA_PIEGE_SURGE_AUTO_FIRE_TICKS.get() / 2);
         speedMotors(level, layout);
         for (final ServerPlayer player : ArenaSessions.playersIn(level.getServer(), arena.id()))
@@ -265,6 +299,13 @@ public final class PiegeGimmick implements ArenaGimmick
             player.playNotifySound(SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.MASTER, 0.35F, 1.8F);
         }
         refreshConsoles(level, arena, layout);
+        for (final ServerPlayer fighter : ArenaTargets.fighters(level, arena))
+        {
+            if (!ArenaDeath.isDead(fighter))
+            {
+                speedUp(fighter);
+            }
+        }
     }
 
     void endSurge(final ServerLevel level, final ArenaDefinition arena, final ArenaLayout layout)
@@ -285,7 +326,9 @@ public final class PiegeGimmick implements ArenaGimmick
         {
             player.playNotifySound(SoundEvents.BEACON_DEACTIVATE, SoundSource.MASTER, 0.9F, 1.2F);
         }
+        slowEveryone(level.getServer());
         lastPull.clear();
+        firedThisSurge.clear();
     }
 
     @Override
@@ -302,11 +345,16 @@ public final class PiegeGimmick implements ArenaGimmick
         }
         lastTick = now;
         PiegePresses.INSTANCE.tick(level, layout, fighters, surge);
+        speedSweep(level.getServer(), fighters);
         if (!surge)
         {
             return;
         }
         final int t = now - surgeStart;
+        if (t % 10 == 0)
+        {
+            runningSparks(level, fighters);
+        }
         if (t > 0 && t % Math.max(1, Config.ARENA_PIEGE_STROBE_TICKS.get()) == 0)
         {
             strobe(level);
@@ -376,6 +424,7 @@ public final class PiegeGimmick implements ArenaGimmick
             case FIRED ->
             {
                 lastPull.put(trap.id(), now);
+                firedThisSurge.add(trap.id());
                 player.displayClientMessage(Component.translatable("interregne.arena.trap.fired").append(" : ")
                   .append(Component.translatable("interregne.arena.trap." + trap.type().id)).withStyle(ChatFormatting.RED), true);
             }
@@ -429,23 +478,208 @@ public final class PiegeGimmick implements ArenaGimmick
     // ---------------------------------------------------------------------------------------------------------------
     // The Surge: traps that fire by themselves
 
-    /** The next trap of the shuffled order that is not running fires, its usual 1 s signal first, nobody behind it. */
+    /**
+     * The next trap as {@link SurgeOrder#next} picks it (the lab and the roof in turn, the traps not yet fired first) fires,
+     * its usual 1 s signal first, nobody behind it; it goes to the end of its group's order.
+     */
     private void autoFire(final ServerLevel level, final ArenaDefinition arena, final ArenaLayout layout, final int now)
     {
-        for (int tries = 0; tries < autoOrder.size(); tries++)
+        final Set<String> skip = new HashSet<>();
+        for (final ArenaTraps.Trap trap : ArenaTraps.traps(layout))
         {
-            final String id = autoOrder.get(autoIndex++ % autoOrder.size());
-            final ArenaTraps.Trap trap = ArenaTraps.trap(layout, id);
-            if (trap == null || ArenaTraps.running(arena, trap))
+            if (ArenaTraps.running(arena, trap))
             {
-                continue;
-            }
-            if (ArenaTraps.fire(level, arena, trap, null, true) == ArenaTraps.Pull.FIRED)
-            {
-                lastPull.put(id, now);
-                return;
+                skip.add(trap.id());
             }
         }
+        for (int tries = 0; tries < labOrder.size() + roofOrder.size(); tries++)
+        {
+            final SurgeOrder.Pick pick = SurgeOrder.next(labOrder, roofOrder, firedThisSurge, skip, lastRoof);
+            if (pick == null)
+            {
+                return;
+            }
+            final ArenaTraps.Trap trap = ArenaTraps.trap(layout, pick.id());
+            if (trap != null && ArenaTraps.fire(level, arena, trap, null, true) == ArenaTraps.Pull.FIRED)
+            {
+                lastPull.put(pick.id(), now);
+                firedThisSurge.add(pick.id());
+                if (pick.inTurn())
+                {
+                    lastRoof = pick.roof();
+                }
+                final List<String> order = pick.roof() ? roofOrder : labOrder;
+                order.remove(pick.id());
+                order.add(pick.id());
+                return;
+            }
+            skip.add(pick.id());
+        }
+    }
+
+    /**
+     * Which trap the Surge fires by itself next. Pure, for the JUnit tests (a nested class: the tests never load the
+     * gimmick and its sounds).
+     */
+    public static final class SurgeOrder
+    {
+        /**
+         * @param id     the trap
+         * @param roof   whether it is one of the roof's
+         * @param inTurn whether it comes from the expected group (the alternation moves on only then)
+         */
+        public record Pick(String id, boolean roof, boolean inTurn)
+        {
+        }
+
+        private SurgeOrder()
+        {
+        }
+
+        /**
+         * <ol>
+         *   <li>the expected group alternates: the lab first, then the roof, the lab…;</li>
+         *   <li>in that group, a trap not yet fired during this Surge (by itself or from a console) comes first, then the
+         *   others, in the group's order;</li>
+         *   <li>the running traps (and those in {@code skip}) are passed over; when the whole expected group is, the other
+         *   group gives the shot, and the alternation does not move.</li>
+         * </ol>
+         *
+         * @param lastRoof the group of the last shot taken in its turn, null before the first
+         * @return null when every trap is passed over
+         */
+        @Nullable
+        public static Pick next(final List<String> lab, final List<String> roof, final Set<String> fired, final Set<String> skip,
+          @Nullable final Boolean lastRoof)
+        {
+            final boolean wantRoof = lastRoof != null && !lastRoof;
+            final String expected = pick(wantRoof ? roof : lab, fired, skip);
+            if (expected != null)
+            {
+                return new Pick(expected, wantRoof, true);
+            }
+            final String other = pick(wantRoof ? lab : roof, fired, skip);
+            return other == null ? null : new Pick(other, !wantRoof, false);
+        }
+
+        @Nullable
+        private static String pick(final List<String> group, final Set<String> fired, final Set<String> skip)
+        {
+            String fallback = null;
+            for (final String id : group)
+            {
+                if (skip.contains(id))
+                {
+                    continue;
+                }
+                if (!fired.contains(id))
+                {
+                    return id;
+                }
+                if (fallback == null)
+                {
+                    fallback = id;
+                }
+            }
+            return fallback;
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // The Surge: everyone runs faster
+
+    /** Every fighter of the Surge has the speed, nobody else keeps it (a death, the exit, a safe zone, a logout). */
+    private void speedSweep(final MinecraftServer server, final List<ServerPlayer> fighters)
+    {
+        final Set<UUID> fast = new HashSet<>();
+        if (surge)
+        {
+            for (final ServerPlayer fighter : fighters)
+            {
+                if (!ArenaDeath.isDead(fighter))
+                {
+                    fast.add(fighter.getUUID());
+                    speedUp(fighter);
+                }
+            }
+        }
+        for (final ServerPlayer player : server.getPlayerList().getPlayers())
+        {
+            if (!fast.contains(player.getUUID()))
+            {
+                slowDown(player);
+            }
+        }
+    }
+
+    private void slowEveryone(final MinecraftServer server)
+    {
+        for (final ServerPlayer player : server.getPlayerList().getPlayers())
+        {
+            slowDown(player);
+        }
+    }
+
+    private static void speedUp(final ServerPlayer player)
+    {
+        final AttributeInstance speed = player.getAttribute(Attributes.MOVEMENT_SPEED);
+        if (speed == null)
+        {
+            return;
+        }
+        final double amount = Config.ARENA_PIEGE_SURGE_SPEED.get();
+        final AttributeModifier current = speed.getModifier(SURGE_SPEED_ID);
+        if (current == null || current.amount() != amount)
+        {
+            speed.addOrUpdateTransientModifier(new AttributeModifier(SURGE_SPEED_ID, amount, AttributeModifier.Operation.ADD_MULTIPLIED_BASE));
+            if (current == null)
+            {
+                ArenaHud.push(player);
+            }
+        }
+    }
+
+    /** The Surge's speed taken back from this player (nothing when he has none): also the parts' death and exit hook. */
+    static void slowDown(final ServerPlayer player)
+    {
+        final AttributeInstance speed = player.getAttribute(Attributes.MOVEMENT_SPEED);
+        if (speed != null && speed.getModifier(SURGE_SPEED_ID) != null)
+        {
+            speed.removeModifier(SURGE_SPEED_ID);
+            ArenaHud.push(player);
+        }
+    }
+
+    /** Whether this player runs with the Surge's speed now. */
+    public static boolean hasSurgeSpeed(final ServerPlayer player)
+    {
+        final AttributeInstance speed = player.getAttribute(Attributes.MOVEMENT_SPEED);
+        return speed != null && speed.getModifier(SURGE_SPEED_ID) != null;
+    }
+
+    /** Sparks at the feet of the fighters who run during the Surge. */
+    private static void runningSparks(final ServerLevel level, final List<ServerPlayer> fighters)
+    {
+        for (final ServerPlayer player : fighters)
+        {
+            final Vec3 motion = player.getDeltaMovement();
+            if (player.level() == level && hasSurgeSpeed(player) && motion.x * motion.x + motion.z * motion.z > 0.004)
+            {
+                level.sendParticles(ParticleTypes.ELECTRIC_SPARK, player.getX(), player.getY() + 0.1, player.getZ(), 3, 0.2, 0.05, 0.2, 0.02);
+            }
+        }
+    }
+
+    /** The HUD's « Surtension » line for whoever runs with its speed, with the Surge's time left. */
+    static void fillHud(final ServerPlayer player, final ArenaHud.State hud)
+    {
+        if (!INSTANCE.surge || !hasSurgeSpeed(player))
+        {
+            return;
+        }
+        final int total = Math.max(1, INSTANCE.surgeEnd - INSTANCE.surgeStart);
+        final int left = Math.max(1, Math.min(total, INSTANCE.surgeEnd - player.server.getTickCount()));
+        hud.bonuses.add(new ArenaStatePayload.Bonus(HUD_BONUS, left, total));
     }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -935,7 +1169,7 @@ public final class PiegeGimmick implements ArenaGimmick
         PacketDistributor.sendToPlayersInDimension(level, ArenaFxPayload.at(FX_CHANNEL, FX_ARC, where, OVERLOAD_COLOR, 10, 1F));
         final Component title = Component.translatableWithFallback("interregne.arena.piege.overload", "SURCHARGE DU NOYAU")
           .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD);
-        final Component ours = Component.translatableWithFallback("interregne.arena.piege.overload_ours", "Les pièges frappent l'ennemi, pas vous")
+        final Component ours = Component.translatableWithFallback("interregne.arena.piege.overload_ours", "Les pièges frappent l'ennemi")
           .withStyle(ChatFormatting.GREEN);
         final Component theirs = Component.translatableWithFallback("interregne.arena.piege.overload_theirs", "Tous les pièges contre vous !")
           .withStyle(ChatFormatting.RED);
@@ -1017,6 +1251,12 @@ public final class PiegeGimmick implements ArenaGimmick
         autoFire = on;
     }
 
+    /** For the GameTests: the traps fired during this Surge, by themselves or from a console. */
+    public Set<String> firedThisSurgeForTest()
+    {
+        return Set.copyOf(firedThisSurge);
+    }
+
     /** For the GameTests: this slab marked now, its arc {@link #ARC_WARN} ticks later. */
     public void markArcForTest(final ServerLevel level, final BlockPos slab)
     {
@@ -1030,12 +1270,16 @@ public final class PiegeGimmick implements ArenaGimmick
         {
             lampsBack(level);
             motorsBack(level);
+            slowEveryone(level.getServer());
         }
         PiegePresses.INSTANCE.resetForTest(level);
         lampsAtRest.clear();
         motorsAtRest.clear();
         arcs.clear();
-        autoOrder.clear();
+        labOrder.clear();
+        roofOrder.clear();
+        firedThisSurge.clear();
+        lastRoof = null;
         autoFire = true;
         surge = false;
         lastTick = Integer.MIN_VALUE;

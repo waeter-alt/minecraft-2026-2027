@@ -12,6 +12,7 @@ import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.arena.ArenaCamps;
 import fr.kodistan.interregne.arena.ArenaDeath;
 import fr.kodistan.interregne.arena.ArenaDefinition;
+import fr.kodistan.interregne.arena.ArenaHud;
 import fr.kodistan.interregne.arena.ArenaImporter;
 import fr.kodistan.interregne.arena.ArenaLayout;
 import fr.kodistan.interregne.arena.ArenaKillCredit;
@@ -36,6 +37,7 @@ import net.minecraft.server.level.TicketType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -1164,6 +1166,177 @@ public final class ArenaPiegeTests
             level.setBlock(motorAt, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
             done(helper, level, watcher);
             helper.succeed();
+        });
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // The Surge: everyone faster, the roof's traps (retours 2, point 5)
+
+    private static double speed(final ServerPlayer player)
+    {
+        return player.getAttribute(Attributes.MOVEMENT_SPEED).getValue();
+    }
+
+    /**
+     * During the Surge every fighter runs at least 25 % faster, with its « Surtension » line in the HUD; whoever dies or
+     * leaves the arena loses it at once; at the Surge's end the others are back to their speed.
+     */
+    @GameTest(template = "empty", batch = "arene_piege_surtension_vitesse", timeoutTicks = 300)
+    public static void surtensionVitesse(final GameTestHelper helper)
+    {
+        final ArenaDefinition arena = open(helper);
+        final ServerPlayer runner = fighter(helper, 1);
+        final ServerPlayer dying = fighter(helper, 2);
+        final ServerPlayer leaving = fighter(helper, 3);
+        final ServerLevel level = setUp(helper, arena, "ressort", List.of());
+        final ArenaLayout layout = ArenaLayouts.get(arena);
+        final AtomicBoolean on = driveGimmick(helper, level, arena);
+        helper.runAfterDelay(JOINED, () -> {
+            standAt(runner, level, BASE.offset(-3, 0, 5));
+            standAt(dying, level, BASE.offset(0, 0, 5));
+            standAt(leaving, level, BASE.offset(3, 0, 5));
+            final double before = speed(runner);
+            final double base = runner.getAttribute(Attributes.MOVEMENT_SPEED).getBaseValue();
+            PiegeGimmick.INSTANCE.setAutoFireForTest(false);
+            PiegeGimmick.INSTANCE.setSurgeForTest(level, arena, layout, true);
+            on.set(true);
+            helper.runAfterDelay(2, () -> {
+                for (final ServerPlayer player : List.of(runner, dying, leaving))
+                {
+                    helper.assertTrue(speed(player) >= before + base * 0.25 - 1e-6,
+                      "pas plus vite pendant la surtension : " + speed(player) + " (avant " + before + ", base " + base + ")");
+                }
+                helper.assertTrue(ArenaHud.state(runner).bonuses().stream().anyMatch(b -> PiegeGimmick.HUD_BONUS.equals(b.type())),
+                  "pas de ligne « Surtension » dans le HUD");
+                dying.invulnerableTime = 0;
+                dying.hurt(PiegePresses.damage(level, null), PiegePresses.CRUSH);
+                helper.assertTrue(ArenaDeath.isDead(dying), "le joueur à tuer n'est pas mort");
+                ArenaSessions.exit(leaving, true);
+                COLONIES.remove(leaving.getUUID());
+                helper.runAfterDelay(2, () -> {
+                    helper.assertFalse(PiegeGimmick.hasSurgeSpeed(dying), "le mort garde la vitesse de la surtension");
+                    helper.assertFalse(PiegeGimmick.hasSurgeSpeed(leaving), "le joueur sorti garde la vitesse de la surtension");
+                    helper.assertTrue(PiegeGimmick.hasSurgeSpeed(runner), "le combattant a perdu la vitesse pendant la surtension");
+                    PiegeGimmick.INSTANCE.setSurgeForTest(level, arena, layout, false);
+                    on.set(false);
+                    helper.assertFalse(PiegeGimmick.hasSurgeSpeed(runner), "la vitesse reste après la surtension");
+                    helper.assertTrue(Math.abs(speed(runner) - before) < 1e-6, "vitesse après la surtension " + speed(runner) + " au lieu de " + before);
+                    helper.assertFalse(ArenaHud.state(runner).bonuses().stream().anyMatch(b -> PiegeGimmick.HUD_BONUS.equals(b.type())),
+                      "la ligne « Surtension » reste dans le HUD");
+                    leave(leaving);
+                    done(helper, level, runner, dying);
+                    helper.succeed();
+                });
+            });
+        });
+    }
+
+    /** The three roof traps, side by side along x at z - 8 from BASE, their consoles 4 further north. */
+    private static final String[] ROOF = {"toit_flechettes", "toit_gaz", "toit_trappe"};
+
+    private static JsonArray labAndRoofTraps()
+    {
+        final JsonArray traps = sixTraps();
+        final String[] types = {"flechettes", "gaz", "trappe"};
+        for (int i = 0; i < ROOF.length; i++)
+        {
+            final BlockPos c = BASE.offset(-6 + 6 * i, 0, -8);
+            final boolean floor = types[i].equals("trappe");
+            traps.add(trapJson(ROOF[i], types[i], c.offset(0, 0, -4), c.offset(-1, -1, -1), c.offset(1, 2, 1), floor ? c.offset(-1, -1, -1) : null,
+              floor ? c.offset(1, -1, 1) : null));
+        }
+        return traps;
+    }
+
+    /**
+     * A whole Surge with the lab's six traps and three on the roof; a player pulls the roof's gas 1 tick before the first
+     * automatic shot: by the end, each roof trap has fired at least once.
+     */
+    @GameTest(template = "empty", batch = "arene_piege_surtension_toit", timeoutTicks = 900)
+    public static void surtensionToit(final GameTestHelper helper)
+    {
+        final ArenaDefinition arena = open(helper);
+        final ServerPlayer puller = fighter(helper, 1);
+        final ServerLevel level = setUp(helper, arena, labAndRoofTraps(), List.of(), BASE.offset(-12, -1, -10), BASE.offset(12, -1, 5));
+        final ArenaLayout layout = ArenaLayouts.get(arena);
+        final AtomicBoolean on = driveGimmick(helper, level, arena);
+        final ArenaTraps.Trap gas = ArenaTraps.trap(layout, "toit_gaz");
+        helper.assertTrue(gas != null && ArenaTraps.traps(layout).size() == 9, "les 9 pièges ne sont pas lus");
+        final int firstShot = Math.max(1, Config.ARENA_PIEGE_SURGE_AUTO_FIRE_TICKS.get() / 2);
+        final int length = Config.ARENA_PIEGE_SURGE_DURATION.get() * 20;
+        helper.runAfterDelay(JOINED, () -> {
+            standAt(puller, level, BASE.offset(0, 0, -14));
+            PiegeGimmick.INSTANCE.setSurgeForTest(level, arena, layout, true);
+            on.set(true);
+            helper.runAfterDelay(firstShot - 1, () -> {
+                final ArenaTraps.Pull pull = PiegeGimmick.INSTANCE.pull(puller, gas.consoles().get(0));
+                helper.assertTrue(pull == ArenaTraps.Pull.FIRED, "levier du gaz du toit refusé : " + pull);
+            });
+            helper.runAfterDelay(length, () -> {
+                final Set<String> fired = PiegeGimmick.INSTANCE.firedThisSurgeForTest();
+                on.set(false);
+                PiegeGimmick.INSTANCE.setSurgeForTest(level, arena, layout, false);
+                for (final String id : ROOF)
+                {
+                    helper.assertTrue(fired.contains(id), id + " n'est jamais parti pendant la surtension : " + fired);
+                }
+                done(helper, level, BASE.offset(-12, -2, -15), BASE.offset(12, 3, 7), puller);
+                helper.succeed();
+            });
+        });
+    }
+
+    /** A JSON trap of the real piege.json, shifted by {@code by}. */
+    private static JsonObject realTrap(final String id, final BlockPos by)
+    {
+        final ArenaDefinition piege = Arenas.get("piege");
+        if (piege == null)
+        {
+            throw new GameTestAssertException("arène piege non chargée");
+        }
+        final JsonObject entry = ArenaLayouts.get(piege).gimmick().objects("pieges").stream().filter(o -> o.get("id").getAsString().equals(id))
+          .findFirst().orElseThrow(() -> new GameTestAssertException(id + " absent de piege.json"));
+        return shifted(entry, by).getAsJsonObject();
+    }
+
+    /**
+     * The roof's darts and trapdoor as piege.json has them, moved over Les Portes: an enemy in the darts' volume is hurt
+     * once their console is pulled; the trapdoor's floor opens, then closes again.
+     */
+    @GameTest(template = "empty", batch = "arene_piege_toit", timeoutTicks = 500)
+    public static void toitPiege(final GameTestHelper helper)
+    {
+        // the roof's walking level (y=94) on BASE, the darts' volume around BASE
+        final BlockPos by = BASE.subtract(new BlockPos(-27, 94, 8));
+        final JsonArray traps = new JsonArray();
+        traps.add(realTrap("toit_flechettes_ouest", by));
+        traps.add(realTrap("toit_trappe_ouest", by));
+        final ArenaDefinition arena = open(helper);
+        final ServerPlayer puller = fighter(helper, 1);
+        final ServerPlayer enemy = fighter(helper, 2);
+        final ServerLevel level = setUp(helper, arena, traps, List.of(), BASE.offset(-5, -1, -14), BASE.offset(4, -1, 4));
+        final ArenaLayout layout = ArenaLayouts.get(arena);
+        final ArenaTraps.Trap darts = ArenaTraps.trap(layout, "toit_flechettes_ouest");
+        final ArenaTraps.Trap trapdoor = ArenaTraps.trap(layout, "toit_trappe_ouest");
+        helper.assertTrue(darts != null && trapdoor != null && trapdoor.floor() != null, "les pièges du toit ne sont pas lus");
+        final BlockPos floorCell = new BlockPos(trapdoor.floor().minX(), trapdoor.floor().minY(), trapdoor.floor().minZ());
+        helper.assertTrue(darts.volume().isInside(BASE), "le volume des fléchettes n'est pas sur BASE");
+        helper.runAfterDelay(JOINED, () -> {
+            final BlockPos console = darts.consoles().get(0);
+            standAt(puller, level, console.offset(0, 0, 1));
+            standAt(enemy, level, BASE);
+            helper.assertFalse(level.getBlockState(floorCell).isAir(), "pas de plancher sous la trappe du toit");
+            helper.assertTrue(PiegeGimmick.INSTANCE.pull(puller, console) == ArenaTraps.Pull.FIRED, "levier des fléchettes du toit refusé");
+            helper.assertTrue(PiegeGimmick.INSTANCE.pull(puller, trapdoor.consoles().get(0)) == ArenaTraps.Pull.FIRED, "levier de la trappe du toit refusé");
+            helper.runAfterDelay(Config.ARENA_TRAP_SIGNAL_TICKS.get() + 2, () -> {
+                helper.assertTrue(level.getBlockState(floorCell).isAir(), "le plancher de la trappe du toit ne s'ouvre pas : " + level.getBlockState(floorCell));
+                helper.runAfterDelay(over(Math.max(darts.effectTicks(), trapdoor.effectTicks())), () -> {
+                    helper.assertTrue(enemy.getHealth() < FULL || ArenaDeath.isDead(enemy), "l'ennemi dans les fléchettes du toit n'est pas touché");
+                    helper.assertFalse(level.getBlockState(floorCell).isAir(), "le plancher de la trappe du toit ne se referme pas");
+                    done(helper, level, BASE.offset(-6, -1, -24), BASE.offset(14, 4, 14), puller, enemy);
+                    helper.succeed();
+                });
+            });
         });
     }
 }

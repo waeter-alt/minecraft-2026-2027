@@ -1,6 +1,8 @@
 package fr.kodistan.interregne.arena.gimmick;
 
 import fr.kodistan.interregne.Config;
+import fr.kodistan.interregne.arena.ArenaHud;
+import fr.kodistan.interregne.arena.ArenaSessions;
 import fr.kodistan.interregne.arena.ArenaTraps;
 import fr.kodistan.interregne.arena.block.ArenaConsoleBlock;
 import fr.kodistan.interregne.arena.objective.ArenaObjectives;
@@ -20,7 +22,9 @@ import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
  *   <li>during a Surge, the pulls on the consoles go through {@link PiegeGimmick#pull} (the short recharge) before
  *   the console's own use;</li>
  *   <li>the values of the Piège's traps ({@link #TUNING}: darts, gas, spring, read from the settings at each use) and its
- *   hammers consoles, which bring the real presses down ({@link PiegePresses#slam}).</li>
+ *   hammers consoles, which bring the real presses down ({@link PiegePresses#slam});</li>
+ *   <li>the Surge's speed: taken back at a death and at the exit, its « Surtension » line in the HUD
+ *   ({@link PiegeGimmick#fillHud}).</li>
  * </ul>
  */
 public final class PiegeParts
@@ -63,6 +67,9 @@ public final class PiegeParts
         ArenaTraps.setHammerHandler("piege", PiegePresses.INSTANCE::slam);
         ArenaObjectives.addCaptureListener(PiegeGimmick::onCapture);
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGH, PlayerInteractEvent.RightClickBlock.class, PiegeParts::onRightClick);
+        ArenaSessions.addDeathHook(PiegeGimmick::slowDown);
+        ArenaSessions.addExitHook(PiegeGimmick::slowDown);
+        ArenaHud.addProvider(PiegeGimmick::fillHud);
     }
 
     private static void onRightClick(final PlayerInteractEvent.RightClickBlock event)
