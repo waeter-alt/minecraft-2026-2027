@@ -1,11 +1,13 @@
 package fr.kodistan.interregne.client.arena.gimmick;
 
 import fr.kodistan.interregne.arena.gimmick.FeuGimmick;
+import fr.kodistan.interregne.arena.gimmick.FeuParts;
 import fr.kodistan.interregne.client.arena.GimmickHudLayer;
 import fr.kodistan.interregne.network.ArenaFxPayload;
 import fr.kodistan.interregne.network.ArenaGimmickPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.util.Mth;
@@ -23,6 +25,9 @@ import java.util.List;
  * a little while it lasts, the fog turns red, and each bomb's landing spot shows a dark ring with an orange one that
  * closes on it as the bomb comes down: you look up, you read the ground, you step aside. A bomb's burst close by jolts
  * the camera. Everything follows what the server sends: nothing to put back when the Eruption ends or the player leaves.
+ * <p>
+ * The Forge ardente (effect {@code forge_ardente}, synced to its player only): embers rise around one's own legs, low
+ * enough to be seen in first person, and the lava hisses under one's feet. The others see the server's forced embers.
  */
 final class FeuFx
 {
@@ -32,6 +37,7 @@ final class FeuFx
     private static final float ACTIVE_SHAKE = 0.3F;
     private static final float RED = 0.35F;
     private static final double IMPACT_FELT = 9;
+    private static final DustParticleOptions EMBER = new DustParticleOptions(new Vector3f(1F, 0.55F, 0.12F), 0.7F);
 
     private record Shadow(Vec3 at, int total, float radius, int[] left)
     {
@@ -112,6 +118,8 @@ final class FeuFx
             jolt = 0;
         }
 
+        embers(level);
+
         final Iterator<Shadow> it = SHADOWS.iterator();
         while (it.hasNext())
         {
@@ -139,6 +147,33 @@ final class FeuFx
                 }
             }
             level.addParticle(ParticleTypes.SMOKE, shadow.at().x, y, shadow.at().z, 0, 0.01, 0);
+        }
+    }
+
+    /** The Forge ardente on one's own player: embers around the legs, smoke and a spark at each step on the lava. */
+    private static void embers(final ClientLevel level)
+    {
+        final LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null || !player.hasEffect(FeuParts.forgeArdente()))
+        {
+            return;
+        }
+        final var random = level.getRandom();
+        for (int i = 0; i < 2; i++)
+        {
+            final double angle = random.nextDouble() * Math.PI * 2;
+            final double radius = 0.5 + random.nextDouble() * 0.3;
+            level.addParticle(EMBER, player.getX() + Math.cos(angle) * radius, player.getY() + random.nextDouble() * 0.9,
+              player.getZ() + Math.sin(angle) * radius, 0, 0.04, 0);
+        }
+        if (player.isInLava() && time % 3 == 0)
+        {
+            level.addParticle(ParticleTypes.SMOKE, player.getX() + (random.nextDouble() - 0.5) * 0.6, player.getY() + 0.05,
+              player.getZ() + (random.nextDouble() - 0.5) * 0.6, 0, 0.05, 0);
+            if (time % 9 == 0)
+            {
+                level.addParticle(ParticleTypes.LAVA, player.getX(), player.getY() + 0.1, player.getZ(), 0, 0, 0);
+            }
         }
     }
 

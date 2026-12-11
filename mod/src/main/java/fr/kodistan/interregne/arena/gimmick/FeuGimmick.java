@@ -8,6 +8,7 @@ import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.arena.ArenaCombat;
 import fr.kodistan.interregne.arena.ArenaDeath;
 import fr.kodistan.interregne.arena.ArenaDefinition;
+import fr.kodistan.interregne.arena.ArenaHud;
 import fr.kodistan.interregne.arena.ArenaLaunch;
 import fr.kodistan.interregne.arena.ArenaLayout;
 import fr.kodistan.interregne.arena.ArenaLayouts;
@@ -17,6 +18,7 @@ import fr.kodistan.interregne.arena.ArenaTargets;
 import fr.kodistan.interregne.arena.Arenas;
 import fr.kodistan.interregne.arena.entity.ArenaLavaBomb;
 import fr.kodistan.interregne.network.ArenaFxPayload;
+import fr.kodistan.interregne.network.ArenaStatePayload;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -28,9 +30,11 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoorBlock;
@@ -70,7 +74,8 @@ import java.util.concurrent.ConcurrentHashMap;
  *   ({@code gimmick.cheminees}), which lift whoever steps in up to the surface, by the Forge.</li>
  *   <li><b>The Forge</b> (objective {@code zone}, id {@code gimmick.forge}): its capture gives every winner the Molten
  *   blade for {@link #MOLTEN_SECONDS}: their blows set on fire and hit harder ({@code feu.forgeDamage}), and flames
- *   wreathe them, seen from afar.</li>
+ *   wreathe them, seen from afar. For the same time, the Forge ardente: no damage from lava or fire, no bounce, they walk
+ *   on the lava sources (effect {@code forge_ardente}, ArenaLavaWalkMixin), and a bomb only pushes them.</li>
  * </ul>
  * The lava it places is only ever put in the cells a bed can hold without anything flowing out ({@link #plan}, the same
  * computation as atelier/scripts/arene_pvp_feu.py, which checks the build), noted, and taken away at the end of the
@@ -113,9 +118,14 @@ public final class FeuGimmick implements ArenaGimmick
     static final double CHIMNEY_POP_UP = 0.7;
     static final double CHIMNEY_POP_ASIDE = 0.3;
     public static final int MOLTEN_SECONDS = 25;
+    /** The Forge's end is announced this long before: whoever stands on the lava has time to reach a bank. */
+    public static final int COOLING_WARNING_TICKS = 60;
+    /** The type of the Forge's line among the HUD's bonuses. */
+    public static final String HUD_BONUS = "forge_ardente";
 
     public static final SoundEvent ERUPTION_SOUND = ArenaSounds.of("arene.feu.eruption");
     public static final SoundEvent LAVA_SOUND = ArenaSounds.of("arene.feu.lave");
+    public static final SoundEvent FORGE_ARDENTE_SOUND = ArenaSounds.of("arene.feu.forge_ardente");
 
     /** A bed of lava of the file: where the Eruption may add lava, and whether it may spread over the banks. */
     public record Bed(BoundingBox box, boolean flood)
@@ -242,7 +252,7 @@ public final class FeuGimmick implements ArenaGimmick
     {
         rest(level, layout);
         lastBounce.clear();
-        molten.clear();
+        coolAll(level);
         climbing.clear();
     }
 
@@ -253,7 +263,7 @@ public final class FeuGimmick implements ArenaGimmick
         removeBombs(level, arena);
         eruptionStart = -1;
         nextBomb = -1;
-        molten.clear();
+        coolAll(level);
         lastBounce.clear();
         climbing.clear();
     }
@@ -361,7 +371,11 @@ public final class FeuGimmick implements ArenaGimmick
             {
                 continue;
             }
-            if (touchesLava(level, player))
+            if (isMolten(player))
+            {
+                ardent(level, player, now);
+            }
+            else if (touchesLava(level, player))
             {
                 bounce(level, player);
             }
@@ -397,6 +411,32 @@ public final class FeuGimmick implements ArenaGimmick
     static boolean cancelsLava(final ServerPlayer victim, final DamageSource source)
     {
         return !INSTANCE.bouncing && source.is(DamageTypes.LAVA) && playsFeu(victim);
+    }
+
+    /** The damage rule of the Forge ardente: nothing that burns (lava, fire, on fire, magma) hurts the Forge's camp. */
+    static boolean cancelsForgeFire(final ServerPlayer victim, final DamageSource source)
+    {
+        return source.is(DamageTypeTags.IS_FIRE) && INSTANCE.isMolten(victim);
+    }
+
+    /** A player of the Forge's camp, each tick: never on fire, and the lava smokes under their feet. */
+    private void ardent(final ServerLevel level, final ServerPlayer player, final int now)
+    {
+        if (player.getRemainingFireTicks() > 0)
+        {
+            player.clearFire();
+        }
+        player.fallDistance = 0;
+        if (now % 4 == 0 && touchesLava(level, player))
+        {
+            final Vec3 at = player.position();
+            level.sendParticles(ParticleTypes.LARGE_SMOKE, at.x, at.y + 0.1, at.z, 2, 0.3, 0.05, 0.3, 0.02);
+            level.sendParticles(ParticleTypes.CAMPFIRE_SIGNAL_SMOKE, at.x, at.y + 0.1, at.z, 1, 0.25, 0.05, 0.25, 0.01);
+            if (now % 16 == 0)
+            {
+                level.playSound(null, at.x, at.y, at.z, SoundEvents.LAVA_EXTINGUISH, SoundSource.PLAYERS, 0.25F, 1.6F + random.nextFloat() * 0.3F);
+            }
+        }
     }
 
     /**
@@ -915,7 +955,10 @@ public final class FeuGimmick implements ArenaGimmick
         return shadows;
     }
 
-    /** The bomb lands: damage and a push to the fighters around, on fire; a burst for everyone. Never a block. */
+    /**
+     * The bomb lands: damage and a push to the fighters around, on fire; a burst for everyone. Never a block. The Forge's
+     * camp is only pushed: neither hurt nor set on fire.
+     */
     public static void impact(final ArenaLavaBomb bomb)
     {
         if (!(bomb.level() instanceof ServerLevel level))
@@ -941,17 +984,24 @@ public final class FeuGimmick implements ArenaGimmick
             {
                 continue;
             }
-            player.invulnerableTime = 0;
-            player.hurt(level.damageSources().explosion(bomb, null), BOMB_DAMAGE);
-            if (ArenaDeath.isDead(player))
+            final boolean ardent = INSTANCE.isMolten(player);
+            if (!ardent)
             {
-                continue;
+                player.invulnerableTime = 0;
+                player.hurt(level.damageSources().explosion(bomb, null), BOMB_DAMAGE);
+                if (ArenaDeath.isDead(player))
+                {
+                    continue;
+                }
             }
             final Vec3 away = new Vec3(player.getX() - at.x, 0, player.getZ() - at.z);
             final Vec3 push = away.lengthSqr() < 1e-4 ? Vec3.ZERO : away.normalize().scale(0.9 * (1 - 0.5 * distance / BOMB_RADIUS));
             player.setDeltaMovement(push.x, 0.55, push.z);
             player.hurtMarked = true;
-            player.igniteForSeconds(2);
+            if (!ardent)
+            {
+                player.igniteForSeconds(2);
+            }
         }
     }
 
@@ -984,15 +1034,75 @@ public final class FeuGimmick implements ArenaGimmick
         }
     }
 
-    /** The Molten blade for {@link #MOLTEN_SECONDS} from now. Public for the GameTests and the dev command. */
+    /** The Molten blade and the Forge ardente for {@link #MOLTEN_SECONDS} from now. Public for the GameTests and the dev command. */
     public void giveMolten(final ServerPlayer player)
     {
-        molten.put(player.getUUID(), player.server.getTickCount() + MOLTEN_SECONDS * 20);
+        giveMolten(player, MOLTEN_SECONDS * 20);
+    }
+
+    /** The Molten blade and the Forge ardente for {@code ticks} from now (the GameTests give a short one). */
+    public void giveMolten(final ServerPlayer player, final int ticks)
+    {
+        molten.put(player.getUUID(), player.server.getTickCount() + ticks);
+        ardentEffect(player, ticks);
+        player.clearFire();
         player.playNotifySound(SoundEvents.BLAZE_SHOOT, SoundSource.PLAYERS, 1F, 0.8F);
         player.playNotifySound(SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.6F, 1.4F);
+        player.playNotifySound(FORGE_ARDENTE_SOUND, SoundSource.PLAYERS, 1F, 1F);
         player.displayClientMessage(Component.translatableWithFallback("interregne.arena.feu.molten", "Lame en fusion")
-          .append(Component.literal(" : " + MOLTEN_SECONDS + " s"))
+          .append(Component.literal(" : " + (ticks + 19) / 20 + " s"))
           .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), true);
+        ArenaHud.push(player);
+    }
+
+    /**
+     * The effect of the Forge ardente for exactly the time left of the Molten blade: never longer, or the mixin would
+     * keep a player on the lava the cancel rule no longer protects. A shorter one already there is lengthened, a longer
+     * one cannot be (the Forge only gives, it never shortens).
+     */
+    private static void ardentEffect(final ServerPlayer player, final int ticks)
+    {
+        if (ticks > 0)
+        {
+            player.addEffect(new MobEffectInstance(FeuParts.forgeArdente(), ticks, 0, true, false, true));
+        }
+    }
+
+    /** The Forge ardente and the Molten blade end now for this player: the effect goes with them. Public for the GameTests. */
+    public void cool(final ServerPlayer player)
+    {
+        molten.remove(player.getUUID());
+        player.removeEffect(FeuParts.forgeArdente());
+        ArenaHud.push(player);
+    }
+
+    /** Every Forge's camp cools at once (the opening, the closing): no effect is left on anyone. */
+    private void coolAll(final ServerLevel level)
+    {
+        for (final UUID id : List.copyOf(molten.keySet()))
+        {
+            final ServerPlayer player = level.getServer().getPlayerList().getPlayer(id);
+            if (player != null)
+            {
+                player.removeEffect(FeuParts.forgeArdente());
+            }
+        }
+        molten.clear();
+    }
+
+    /** The HUD provider: the Forge ardente among the bonuses, with its time left. */
+    static void fillHud(final ServerPlayer player, final ArenaHud.State hud)
+    {
+        final Integer until = INSTANCE.molten.get(player.getUUID());
+        if (until == null)
+        {
+            return;
+        }
+        final int left = until - player.server.getTickCount();
+        if (left > 0)
+        {
+            hud.bonuses.add(new ArenaStatePayload.Bonus(HUD_BONUS, left, MOLTEN_SECONDS * 20));
+        }
     }
 
     public boolean isMolten(final ServerPlayer player)
@@ -1031,7 +1141,7 @@ public final class FeuGimmick implements ArenaGimmick
             }
             if (entry.getValue() <= now)
             {
-                molten.remove(entry.getKey());
+                cool(player);
                 player.displayClientMessage(Component.translatableWithFallback("interregne.arena.feu.molten_end", "La lame refroidit")
                   .withStyle(ChatFormatting.GRAY), true);
                 player.playNotifySound(SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 0.8F, 1F);
@@ -1041,23 +1151,47 @@ public final class FeuGimmick implements ArenaGimmick
             {
                 continue;
             }
+            final int ticksLeft = entry.getValue() - now;
+            if (ticksLeft % 20 == 0)
+            {
+                // a respawn or a milk bucket takes the effect away: back for the time left
+                ardentEffect(player, ticksLeft);
+            }
             if (now % 2 == 0)
             {
                 forced(level, viewers, ParticleTypes.FLAME, player.position().add(0, 1, 0), 3, 0.35, 0.6, 0.35, 0.02);
+                // the embers of the Forge ardente, around the body and falling to the feet
+                forced(level, viewers, ParticleTypes.SMALL_FLAME, player.position().add(0, 0.4, 0), 2, 0.45, 0.4, 0.45, 0.01);
             }
-            final int left = (entry.getValue() - now + 19) / 20;
-            if ((entry.getValue() - now) % 20 == 0 && left > 0)
+            if (now % 10 == 0)
             {
-                player.displayClientMessage(Component.translatableWithFallback("interregne.arena.feu.molten", "Lame en fusion")
-                  .append(Component.literal(" : " + left + " s")).withStyle(ChatFormatting.GOLD), true);
+                forced(level, viewers, ParticleTypes.LAVA, player.position().add(0, 0.6, 0), 1, 0.3, 0.3, 0.3, 0);
+            }
+            final int left = (ticksLeft + 19) / 20;
+            if (ticksLeft == COOLING_WARNING_TICKS)
+            {
+                player.playNotifySound(SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 0.6F, 0.6F);
+                player.playNotifySound(SoundEvents.NOTE_BLOCK_BELL.value(), SoundSource.PLAYERS, 0.8F, 0.7F);
+            }
+            if (ticksLeft % 20 == 0 && left > 0)
+            {
+                final Component line = ticksLeft <= COOLING_WARNING_TICKS
+                  ? Component.translatableWithFallback("interregne.arena.feu.forge_cools", "La forge refroidit")
+                      .append(Component.literal(" : " + left + " s")).withStyle(ChatFormatting.RED, ChatFormatting.BOLD)
+                  : Component.translatableWithFallback("interregne.arena.feu.molten", "Lame en fusion")
+                      .append(Component.literal(" : " + left + " s")).withStyle(ChatFormatting.GOLD);
+                player.displayClientMessage(line, true);
             }
         }
     }
 
-    /** A death or an exit: the Molten blade and the bounce's memory go. */
+    /** A death or an exit: the Molten blade, the Forge ardente and the bounce's memory go. */
     void forget(final ServerPlayer player)
     {
-        molten.remove(player.getUUID());
+        if (molten.remove(player.getUUID()) != null)
+        {
+            player.removeEffect(FeuParts.forgeArdente());
+        }
         lastBounce.remove(player.getUUID());
         climbing.remove(player.getUUID());
     }
@@ -1082,7 +1216,7 @@ public final class FeuGimmick implements ArenaGimmick
     {
         lower(level);
         lastBounce.clear();
-        molten.clear();
+        coolAll(level);
         climbing.clear();
         nextBomb = -1;
         shadows = 0;

@@ -15,6 +15,7 @@ import fr.kodistan.interregne.arena.ArenaSessions;
 import fr.kodistan.interregne.arena.entity.ArenaLavaBomb;
 import fr.kodistan.interregne.arena.gimmick.ArenaEventClock;
 import fr.kodistan.interregne.arena.gimmick.FeuGimmick;
+import fr.kodistan.interregne.arena.gimmick.FeuParts;
 import fr.kodistan.interregne.arena.objective.ArenaObjectives;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -28,7 +29,9 @@ import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -44,7 +47,8 @@ import java.util.function.Consumer;
  * the rampart, the Forge, the chimneys, closed beds, no command block); the lava that throws back and whose kill goes
  * to the last hitter; the Eruption that raises a bed layer by layer, never lets lava out of an open bed, and puts it
  * all back; a lava bomb that lands where its shadow was, hurts and pushes, and breaks nothing; the Forge whose capture
- * gives the Molten blade; the chimney that lifts.
+ * gives the Molten blade; the chimney that lifts; the Forge ardente (no lava, no fire, standing on the lava, a bomb that
+ * only pushes), gone with the Forge.
  * <p>
  * The gimmick tests run on Les Portes, open without being placed (ArenaSessionTests), with a layout of the test's own
  * carrying the {@code feu} gimmick; they call {@link FeuGimmick} directly.
@@ -528,6 +532,7 @@ public final class ArenaFeuTests
 
             helper.assertTrue(ArenaObjectives.trigger(level, setup.arena(), "forge", smith), "la Forge ne se prend pas");
             helper.assertTrue(FeuGimmick.INSTANCE.isMolten(smith), "pas de Lame en fusion après la prise de la Forge");
+            helper.assertTrue(smith.hasEffect(FeuParts.forgeArdente()), "pas d'effet Forge ardente après la prise de la Forge");
             helper.assertTrue(!FeuGimmick.INSTANCE.isMolten(victim), "Lame en fusion donnée à qui n'a pas pris la Forge");
             victim.invulnerableTime = 0;
             victim.clearFire();
@@ -549,8 +554,140 @@ public final class ArenaFeuTests
 
             ArenaSessions.exit(smith, true);
             helper.assertTrue(!FeuGimmick.INSTANCE.isMolten(smith), "la Lame en fusion survit à la sortie");
+            helper.assertTrue(!smith.hasEffect(FeuParts.forgeArdente()), "l'effet Forge ardente survit à la sortie");
             setup.cleanup();
             helper.succeed();
+        });
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // The Forge ardente
+
+    /**
+     * The Forge's capturer in a pool of lava for 60 ticks, burnt by the lava and by fire each tick: no health lost, not
+     * on fire, never thrown, and they stand on the lava source. The Forge cooled: no effect, no standing on the lava, and
+     * the same player is thrown back as anyone else.
+     */
+    @GameTest(template = "empty", batch = "arene_feu_forge_ardente", timeoutTicks = 400)
+    public static void theForgeMakesItsCampImmuneToLava(final GameTestHelper helper)
+    {
+        run(helper, layout(List.of(), List.of(), List.of()), 1, setup -> {
+            final ServerPlayer smith = setup.players().get(0);
+            final ServerLevel level = setup.level();
+            final BlockPos pool = new BlockPos(-30, Y, -30);
+            basin(level, pool.offset(-1, 0, -1), pool.offset(1, 0, 1), Y + 1);
+            setup.stand(smith, pool);
+            helper.assertTrue(FeuGimmick.touchesLava(level, smith), "le joueur dans le bassin ne touche pas la lave");
+            helper.assertTrue(!smith.canStandOnFluid(Fluids.LAVA.getSource(false)), "on tient sur la lave sans la Forge");
+
+            FeuGimmick.INSTANCE.giveMolten(smith);
+            helper.assertTrue(smith.hasEffect(FeuParts.forgeArdente()), "pas d'effet Forge ardente");
+            final MobEffectInstance effect = smith.getEffect(FeuParts.forgeArdente());
+            helper.assertTrue(effect != null && effect.getDuration() <= FeuGimmick.MOLTEN_SECONDS * 20, "l'effet dure plus que la Forge");
+            helper.assertTrue(smith.canStandOnFluid(Fluids.LAVA.getSource(false)), "la Forge ardente ne fait pas tenir sur la lave");
+            helper.assertTrue(!smith.canStandOnFluid(Fluids.WATER.getSource(false)), "la Forge ardente fait tenir sur l'eau");
+            smith.setDeltaMovement(Vec3.ZERO);
+            final float full = smith.getHealth();
+            burn(helper, setup, smith, pool, 60, () -> ArenaPickupTests.step(setup::cleanup, () -> {
+                helper.assertTrue(smith.getHealth() == full, "la Forge ardente laisse brûler : " + full + " -> " + smith.getHealth());
+                helper.assertTrue(smith.getRemainingFireTicks() <= 0, "le joueur de la Forge est en feu : " + smith.getRemainingFireTicks());
+                helper.assertTrue(smith.getDeltaMovement().y < 0.5, "le joueur de la Forge rebondit sur la lave : " + smith.getDeltaMovement());
+
+                FeuGimmick.INSTANCE.cool(smith);
+                helper.assertTrue(!smith.hasEffect(FeuParts.forgeArdente()), "l'effet survit à la fin de la Forge");
+                helper.assertTrue(!smith.canStandOnFluid(Fluids.LAVA.getSource(false)), "on tient encore sur la lave après la Forge");
+                helper.assertTrue(FeuGimmick.INSTANCE.bounce(level, smith), "pas de rebond après la Forge");
+                helper.assertTrue(smith.getDeltaMovement().y > 0.9, "sans la Forge, la lave ne projette pas : " + smith.getDeltaMovement());
+                helper.assertTrue(smith.getHealth() < full, "sans la Forge, le rebond ne blesse pas");
+                setup.cleanup();
+                helper.succeed();
+            }));
+        });
+    }
+
+    /**
+     * One tick in the pool, burnt by the lava, by fire and by being on fire, then the gimmick's tick; again the next
+     * tick, {@code ticks} times, then {@code then}. One runnable scheduled at a time: a GameTest's runnable that
+     * schedules many while the test's tick map is walked may be run a second time.
+     */
+    private static void burn(final GameTestHelper helper, final Setup setup, final ServerPlayer smith, final BlockPos pool, final int ticks,
+      final Runnable then)
+    {
+        if (ticks <= 0)
+        {
+            then.run();
+            return;
+        }
+        ArenaPickupTests.step(setup::cleanup, () -> {
+            final ServerLevel level = setup.level();
+            setup.stand(smith, pool);
+            smith.invulnerableTime = 0;
+            smith.lavaHurt();
+            smith.invulnerableTime = 0;
+            smith.hurt(level.damageSources().inFire(), 2);
+            smith.invulnerableTime = 0;
+            smith.hurt(level.damageSources().onFire(), 2);
+            FeuGimmick.INSTANCE.tick(level, setup.arena(), setup.layout(), List.of(smith));
+        });
+        helper.runAfterDelay(1, () -> burn(helper, setup, smith, pool, ticks - 1, then));
+    }
+
+    /**
+     * A bomb lands between two fighters, one of the Forge's camp: both are pushed away, the Forge's one neither hurt nor
+     * set on fire, the other hurt.
+     */
+    @GameTest(template = "empty", batch = "arene_feu_forge_bombe", timeoutTicks = 400)
+    public static void aBombPushesButSparesTheForgeCamp(final GameTestHelper helper)
+    {
+        run(helper, layout(List.of(), List.of(), List.of()), 2, setup -> {
+            final ServerLevel level = setup.level();
+            final ServerPlayer smith = setup.players().get(0);
+            final ServerPlayer other = setup.players().get(1);
+            setup.stand(smith, new BlockPos(-31, Y, -30));
+            setup.stand(other, new BlockPos(-29, Y, -30));
+            FeuGimmick.INSTANCE.giveMolten(smith);
+            smith.setDeltaMovement(Vec3.ZERO);
+            other.setDeltaMovement(Vec3.ZERO);
+            final float smithBefore = smith.getHealth();
+            final float otherBefore = other.getHealth();
+            final Vec3 landing = new Vec3(-29.5, Y, -29.5);
+            final ArenaLavaBomb bomb = FeuGimmick.INSTANCE.bomb(level, setup.arena(), new Vec3(-30, Y + 10, -38), landing);
+            helper.assertTrue(bomb != null && bomb.isAlive(), "pas de bombe");
+            helper.runAfterDelay(bomb.ticksLeft() + 5, () -> ArenaPickupTests.step(setup::cleanup, () -> {
+                helper.assertTrue(!bomb.isAlive(), "la bombe n'a pas atterri");
+                final Vec3 push = smith.getDeltaMovement();
+                helper.assertTrue(Math.sqrt(push.x * push.x + push.z * push.z) > 0.3 && push.x < 0,
+                  "la bombe ne pousse plus le joueur de la Forge : " + push);
+                helper.assertTrue(smith.getHealth() == smithBefore, "la bombe blesse le joueur de la Forge : " + smithBefore + " -> " + smith.getHealth());
+                helper.assertTrue(smith.getRemainingFireTicks() <= 0, "la bombe enflamme le joueur de la Forge");
+                helper.assertTrue(other.getHealth() < otherBefore, "la bombe ne blesse plus l'autre joueur : " + otherBefore + " -> " + other.getHealth());
+                setup.cleanup();
+                helper.succeed();
+            }));
+        });
+    }
+
+    /**
+     * A short Forge (30 ticks): the effect never lasts longer, and when the Forge ends the gimmick takes the effect away
+     * itself (a test player is not ticked: the effect would not run out on its own).
+     */
+    @GameTest(template = "empty", batch = "arene_feu_forge_fin", timeoutTicks = 300)
+    public static void theForgeArdenteGoesWithTheForge(final GameTestHelper helper)
+    {
+        run(helper, layout(List.of(), List.of(), List.of()), 1, setup -> {
+            final ServerLevel level = setup.level();
+            final ServerPlayer smith = setup.players().get(0);
+            FeuGimmick.INSTANCE.giveMolten(smith, 30);
+            final MobEffectInstance effect = smith.getEffect(FeuParts.forgeArdente());
+            helper.assertTrue(effect != null && effect.getDuration() <= 30, "effet absent ou plus long que la Forge : " + effect);
+            helper.runAfterDelay(40, () -> ArenaPickupTests.step(setup::cleanup, () -> {
+                FeuGimmick.INSTANCE.tick(level, setup.arena(), setup.layout(), List.of(smith));
+                helper.assertTrue(!FeuGimmick.INSTANCE.isMolten(smith), "la Forge ne finit pas");
+                helper.assertTrue(!smith.hasEffect(FeuParts.forgeArdente()), "l'effet Forge ardente survit à la Forge");
+                helper.assertTrue(!smith.canStandOnFluid(Fluids.LAVA.getSource(false)), "on tient encore sur la lave après la Forge");
+                setup.cleanup();
+                helper.succeed();
+            }));
         });
     }
 }

@@ -28,6 +28,7 @@
     "ArenaDeadPlayerMixin",
     "ArenaFireBlockMixin",
     "ArenaLavaFluidMixin",
+    "ArenaLavaWalkMixin",
     "BuildRequestMessageMixin",
     "BuildingEntryMixin",
     "BuildingTownHallMixin",
