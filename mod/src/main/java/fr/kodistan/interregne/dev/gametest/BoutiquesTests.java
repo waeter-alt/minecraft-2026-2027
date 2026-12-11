@@ -363,8 +363,11 @@ public final class BoutiquesTests
     }
 
     @GameTest(template = "empty")
-    public static void aPasserByTalksAndStrollsWhileAGuardStaysPosted(final GameTestHelper helper)
+    public static void aPasserByTalksAndStandsWhileTheCrowdWalksOnTheClients(final GameTestHelper helper)
     {
+        // The crowd of the streets walks on the clients (cite/foule): a passer-by entity strolls only under the measuring switch,
+        // as the old crowd did; otherwise it answers but stands where it was put, like those of the squares
+        final boolean strolls = Vendors.walks("passant");
         final ShopkeeperEntity walker = vendor(helper, "passant", VENDOR);
         final ShopkeeperEntity guard = vendor(helper, "garde_imperial", VENDOR.east(4));
         final ServerPlayer player = customer(helper, 0);
@@ -374,9 +377,14 @@ public final class BoutiquesTests
             return;
         }
         helper.runAfterDelay(3, () -> {
-            if (walker.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED) <= 0 || !walker.hasRestriction())
+            final boolean moves = walker.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED) > 0 && walker.hasRestriction();
+            if (strolls && !moves)
             {
-                helper.fail("the passer-by cannot stroll around its spot");
+                helper.fail("under the measuring switch, the passer-by cannot stroll around its spot");
+            }
+            else if (!strolls && (moves || walker.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED) != 0))
+            {
+                helper.fail("a passer-by entity strolls although the crowd walks on the clients");
             }
             else if (guard.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED) != 0)
             {

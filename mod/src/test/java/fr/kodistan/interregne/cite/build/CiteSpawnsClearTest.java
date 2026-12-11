@@ -147,7 +147,10 @@ class CiteSpawnsClearTest
         }
         System.out.println("PNJ vérifiés : " + checked + ", dont la foule des rues : " + crowd);
         assertTrue(checked > 50, "too few markers checked: " + checked);
-        assertTrue(crowd > 20, "the crowd of the streets is not checked: " + crowd + " markers");
+        // Outside the measuring switch the crowd of the streets is its guards only (the passers-by walk on the clients,
+        // FouleVoiesTest checks their ways): every one of them must have been checked
+        final long expected = fr.kodistan.interregne.cite.decor.Foule.poses(SCENE.plan, SCENE.plan.roads, fr.kodistan.interregne.cite.foule.FouleMode.entites()).size();
+        assertTrue(crowd > 0 && crowd == expected, "the crowd of the streets is not checked: " + crowd + " markers for " + expected + " figurants");
         assertTrue(problems.isEmpty(), problems.size() + " PNJ mal placés :\n" + String.join("\n", problems));
     }
 
