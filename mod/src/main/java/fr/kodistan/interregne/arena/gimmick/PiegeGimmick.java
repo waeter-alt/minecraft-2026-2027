@@ -15,6 +15,7 @@ import fr.kodistan.interregne.arena.ArenaSessions;
 import fr.kodistan.interregne.arena.ArenaSounds;
 import fr.kodistan.interregne.arena.ArenaTargets;
 import fr.kodistan.interregne.arena.ArenaTraps;
+import fr.kodistan.interregne.arena.ArenaZoneBonuses;
 import fr.kodistan.interregne.arena.Arenas;
 import fr.kodistan.interregne.arena.block.ArenaConsoleBlock;
 import fr.kodistan.interregne.network.ArenaFxPayload;
@@ -1035,6 +1036,7 @@ public final class PiegeGimmick implements ArenaGimmick
             if (side.contains(player.getUUID()))
             {
                 ArenaTraps.grantTrapImmunity(player, immunity);
+                ArenaZoneBonuses.grant(player, ArenaZoneBonuses.OVERLOAD, immunity);
             }
         }
 

@@ -1,9 +1,12 @@
 package fr.kodistan.interregne.client.arena.gimmick;
 
+import fr.kodistan.interregne.arena.ArenaZoneBonuses;
 import fr.kodistan.interregne.arena.gimmick.AbyssesGimmick;
+import fr.kodistan.interregne.client.arena.ClientArena;
 import fr.kodistan.interregne.client.arena.GimmickHudLayer;
 import fr.kodistan.interregne.network.ArenaFxPayload;
 import fr.kodistan.interregne.network.ArenaGimmickPayload;
+import fr.kodistan.interregne.network.ArenaStatePayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
@@ -49,6 +52,9 @@ final class AbyssesFx
     private static final float STEP = 0.03F;
     /** Share of the fog distance taken away at full depth, right on the Maelstrom's axis. */
     private static final float FOG_CLOSE = 0.55F;
+    /** The Heart's Favour: the fog distance multiplied by this, never under the minimum (blocks). */
+    private static final float FAVOUR_FOG = 2F;
+    private static final float FAVOUR_FOG_MIN = 64F;
 
     /**
      * Funnel: arms, points per arm and tick (104 in all, about 3 000 alive), radius at the top and at the bottom, height
@@ -342,8 +348,34 @@ final class AbyssesFx
         event.setBlue(Math.min(1, blue));
     }
 
+    /** Whether the local player has the Heart's Favour now: its HUD line runs (ArenaZoneBonuses). */
+    private static boolean favoured()
+    {
+        final ArenaStatePayload state = ClientArena.inArena() ? ClientArena.state() : null;
+        if (state == null)
+        {
+            return false;
+        }
+        for (final ArenaStatePayload.Bonus bonus : state.bonuses())
+        {
+            if (ArenaZoneBonuses.HEART.equals(bonus.type()) && ClientArena.ticksLeft(bonus.ticks()) > 0)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
     static void onRenderFog(final ViewportEvent.RenderFog event)
     {
+        if (favoured())
+        {
+            // The Heart's Favour: the Maelstrom's darkening is gone and the water's fog pushed far back
+            event.setFarPlaneDistance(Math.max(event.getFarPlaneDistance() * FAVOUR_FOG, FAVOUR_FOG_MIN));
+            event.setNearPlaneDistance(Math.min(event.getNearPlaneDistance(), event.getFarPlaneDistance() * 0.5F));
+            event.setCanceled(true);
+            return;
+        }
         if (depth <= 0)
         {
             return;

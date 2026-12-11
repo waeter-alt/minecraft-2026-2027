@@ -5,9 +5,11 @@ import fr.kodistan.interregne.arena.ArenaCamps;
 import fr.kodistan.interregne.arena.ArenaDeath;
 import fr.kodistan.interregne.arena.ArenaDefinition;
 import fr.kodistan.interregne.arena.ArenaLayout;
+import fr.kodistan.interregne.arena.ArenaLayouts;
 import fr.kodistan.interregne.arena.ArenaSessions;
 import fr.kodistan.interregne.arena.ArenaSounds;
 import fr.kodistan.interregne.arena.ArenaTargets;
+import fr.kodistan.interregne.arena.ArenaZoneBonuses;
 import fr.kodistan.interregne.arena.objective.ArenaObjectives;
 import fr.kodistan.interregne.network.ArenaFxPayload;
 import net.minecraft.core.BlockPos;
@@ -52,6 +54,13 @@ import java.util.function.BiConsumer;
 public final class TenebresGimmick implements ArenaGimmick
 {
     public static final TenebresGimmick INSTANCE = new TenebresGimmick();
+    /** After the Flame is taken, its carrier sees in the dark this long (Night Vision, no Darkness): the capture is felt. */
+    public static final int CAPTURE_SIGHT_TICKS = 20 * 20;
+
+    static
+    {
+        ArenaObjectives.addCaptureListener(INSTANCE::onCapture);
+    }
 
     public static final String BLACKOUT = "panne";
     public static final String FLAME = "flamme";
@@ -455,7 +464,7 @@ public final class TenebresGimmick implements ArenaGimmick
             {
                 continue;
             }
-            if (lit(carrier, player))
+            if (lit(carrier, player) || ArenaZoneBonuses.has(player, ArenaZoneBonuses.FLAME))
             {
                 player.removeEffect(MobEffects.DARKNESS);
                 continue;
@@ -465,6 +474,23 @@ public final class TenebresGimmick implements ArenaGimmick
             {
                 player.addEffect(new MobEffectInstance(MobEffects.DARKNESS, DARKNESS_TICKS, 0, false, false, true));
             }
+        }
+    }
+
+    /** From {@link ArenaObjectives}: the Flame taken, its carrier sees in the dark {@link #CAPTURE_SIGHT_TICKS}. */
+    void onCapture(final ServerLevel level, final ArenaDefinition arena, final ArenaLayout.Objective objective, final Vec3 where,
+      final List<ServerPlayer> winners)
+    {
+        if (Gimmicks.of(ArenaLayouts.get(arena)) != INSTANCE || !FLAME.equals(objective.id()))
+        {
+            return;
+        }
+        for (final ServerPlayer winner : winners)
+        {
+            winner.removeEffect(MobEffects.DARKNESS);
+            winner.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, CAPTURE_SIGHT_TICKS, 0, false, false, true));
+            ArenaZoneBonuses.grant(winner, ArenaZoneBonuses.FLAME, CAPTURE_SIGHT_TICKS);
+            winner.playNotifySound(SoundEvents.BEACON_POWER_SELECT, SoundSource.PLAYERS, 0.8F, 1.3F);
         }
     }
 

@@ -5,9 +5,11 @@ import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.arena.ArenaAccessories;
 import fr.kodistan.interregne.arena.ArenaDefinition;
 import fr.kodistan.interregne.arena.ArenaLayout;
+import fr.kodistan.interregne.arena.ArenaLayouts;
 import fr.kodistan.interregne.arena.ArenaSessions;
 import fr.kodistan.interregne.arena.ArenaSounds;
 import fr.kodistan.interregne.arena.ArenaTargets;
+import fr.kodistan.interregne.arena.ArenaZoneBonuses;
 import fr.kodistan.interregne.arena.objective.ArenaObjectives;
 import fr.kodistan.interregne.network.ArenaFxPayload;
 import net.minecraft.ChatFormatting;
@@ -72,6 +74,13 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class JungleGimmick implements ArenaGimmick
 {
     public static final JungleGimmick INSTANCE = new JungleGimmick();
+    /** The Blessing kept this long after the relic is taken: the carrier feels the capture, not only its Influence. */
+    public static final int CAPTURE_BLESSING_TICKS = 10 * 20;
+
+    static
+    {
+        ArenaObjectives.addCaptureListener(INSTANCE::onCapture);
+    }
 
     public static final String STORM = "orage";
     /** The channel of the {@link ArenaFxPayload}s (the arena's id) and their kind for a bolt's flash. */
@@ -265,8 +274,14 @@ public final class JungleGimmick implements ArenaGimmick
         {
             if (!id.equals(carrier))
             {
-                blessed.remove(id);
                 final ServerPlayer former = level.getServer().getPlayerList().getPlayer(id);
+                // The relic just taken: the Blessing lasts a little after it (ArenaZoneBonuses ends it at a death)
+                if (former != null && former.isAlive() && ArenaZoneBonuses.has(former, ArenaZoneBonuses.BLESSING))
+                {
+                    bless(former, layout, glider);
+                    continue;
+                }
+                blessed.remove(id);
                 if (former != null)
                 {
                     unbless(former);
@@ -309,6 +324,22 @@ public final class JungleGimmick implements ArenaGimmick
         {
             nextBolt = now + BOLT_TICKS;
             strike(level, arena, layout, fighters);
+        }
+    }
+
+    /** From {@link ArenaObjectives}: the relic taken, its carrier keeps the Blessing {@link #CAPTURE_BLESSING_TICKS} more. */
+    void onCapture(final ServerLevel level, final ArenaDefinition arena, final ArenaLayout.Objective objective, final Vec3 where,
+      final List<ServerPlayer> winners)
+    {
+        final ArenaLayout layout = ArenaLayouts.get(arena);
+        if (Gimmicks.of(layout) != INSTANCE || !objective.id().equals(relic(layout)))
+        {
+            return;
+        }
+        for (final ServerPlayer winner : winners)
+        {
+            ArenaZoneBonuses.grant(winner, ArenaZoneBonuses.BLESSING, CAPTURE_BLESSING_TICKS);
+            bless(winner, layout, glider(layout.gimmick()));
         }
     }
 

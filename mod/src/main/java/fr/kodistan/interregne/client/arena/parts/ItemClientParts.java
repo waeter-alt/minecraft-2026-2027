@@ -235,6 +235,14 @@ public final class ItemClientParts
             case ArenaBonuses.INVISIBILITY -> MobEffects.INVISIBILITY;
             case ArenaBonuses.VAMPIRISM -> ArenaItemParts.VAMPIRISM;
             case ArenaBonuses.IRON_SKIN -> MobEffects.DAMAGE_RESISTANCE;
+            // The zone bonuses (ArenaZoneBonuses, the Forge, the Surge): the vanilla effect closest to what they do
+            case "forge_ardente" -> MobEffects.FIRE_RESISTANCE;
+            case "chaleur" -> MobEffects.REGENERATION;
+            case "coeur_abysses" -> MobEffects.CONDUIT_POWER;
+            case "surcharge" -> MobEffects.DAMAGE_RESISTANCE;
+            case "surtension" -> MobEffects.MOVEMENT_SPEED;
+            case "flamme" -> MobEffects.NIGHT_VISION;
+            case "benediction" -> MobEffects.JUMP;
             default -> MobEffects.LUCK;
         };
     }

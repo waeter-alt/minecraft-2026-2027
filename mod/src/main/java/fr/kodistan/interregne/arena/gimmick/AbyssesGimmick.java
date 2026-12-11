@@ -11,6 +11,7 @@ import fr.kodistan.interregne.arena.ArenaLayout;
 import fr.kodistan.interregne.arena.ArenaSessions;
 import fr.kodistan.interregne.arena.ArenaSounds;
 import fr.kodistan.interregne.arena.ArenaTargets;
+import fr.kodistan.interregne.arena.ArenaZoneBonuses;
 import fr.kodistan.interregne.arena.objective.ArenaObjectives;
 import fr.kodistan.interregne.network.ArenaFxPayload;
 import fr.kodistan.interregne.network.ArenaShakePayload;
@@ -22,6 +23,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -279,6 +281,7 @@ public final class AbyssesGimmick implements ArenaGimmick
         if (ticks % 10 == 0)
         {
             heartbeat(level, layout);
+            favourHalo(level, fighters);
         }
     }
 
@@ -588,6 +591,37 @@ public final class AbyssesGimmick implements ArenaGimmick
         if (Gimmicks.of(layout) == INSTANCE && HEART.equals(objective.id()))
         {
             INSTANCE.pulse(level, arena, where, winners);
+            favour(winners, Config.ARENA_ABYSSES_HEART_BONUS_SECONDS.get() * 20);
+        }
+    }
+
+    /**
+     * The Heart's Favour for the winners (the side in the zone): Conduit Power and Dolphin's Grace, the dark fog opened
+     * ({@code AbyssesFx}, which reads the HUD line), a halo, a word and the HUD line. The pulse against the enemies stays.
+     */
+    public static void favour(final List<ServerPlayer> winners, final int ticks)
+    {
+        for (final ServerPlayer winner : winners)
+        {
+            winner.addEffect(new MobEffectInstance(MobEffects.CONDUIT_POWER, ticks, 0, false, true, true));
+            winner.addEffect(new MobEffectInstance(MobEffects.DOLPHINS_GRACE, ticks, 0, false, true, true));
+            ArenaZoneBonuses.grant(winner, ArenaZoneBonuses.HEART, ticks);
+            winner.playNotifySound(SoundEvents.CONDUIT_ACTIVATE, SoundSource.PLAYERS, 1F, 1F);
+            winner.displayClientMessage(Component.translatableWithFallback("interregne.arena.abysses.heart_bonus",
+              "Faveur du Cœur : nage rapide et vision claire (%s s)", (ticks + 19) / 20).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD), true);
+        }
+    }
+
+    /** Glow and bubbles round whoever has the Heart's Favour, seen by all: who to fear under water. */
+    private static void favourHalo(final ServerLevel level, final List<ServerPlayer> fighters)
+    {
+        for (final ServerPlayer player : fighters)
+        {
+            if (player.level() == level && ArenaZoneBonuses.has(player, ArenaZoneBonuses.HEART))
+            {
+                level.sendParticles(ParticleTypes.GLOW, player.getX(), player.getY() + 1, player.getZ(), 6, 0.5, 0.7, 0.5, 0.02);
+                level.sendParticles(ParticleTypes.BUBBLE, player.getX(), player.getY() + 1, player.getZ(), 8, 0.6, 0.8, 0.6, 0.05);
+            }
         }
     }
 

@@ -9,6 +9,7 @@ import fr.kodistan.interregne.arena.ArenaLayouts;
 import fr.kodistan.interregne.arena.ArenaSessions;
 import fr.kodistan.interregne.arena.ArenaSounds;
 import fr.kodistan.interregne.arena.ArenaTargets;
+import fr.kodistan.interregne.arena.ArenaZoneBonuses;
 import fr.kodistan.interregne.network.ArenaFxPayload;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -447,6 +448,7 @@ public final class CroissantGimmick implements ArenaGimmick
         {
             if (isWarm(player))
             {
+                ArenaZoneBonuses.grant(player, ArenaZoneBonuses.WARMTH, WARM_TICKS);
                 player.displayClientMessage(Component.translatable("interregne.arena.glace.warm").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
                   true);
             }
