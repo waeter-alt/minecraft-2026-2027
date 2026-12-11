@@ -17,11 +17,13 @@ import fr.kodistan.interregne.arena.ArenaLayout;
 import fr.kodistan.interregne.arena.ArenaKillCredit;
 import fr.kodistan.interregne.arena.ArenaLayouts;
 import fr.kodistan.interregne.arena.ArenaSessions;
+import fr.kodistan.interregne.arena.ArenaTargets;
 import fr.kodistan.interregne.arena.ArenaTrapParts;
 import fr.kodistan.interregne.arena.ArenaTraps;
 import fr.kodistan.interregne.arena.Arenas;
 import fr.kodistan.interregne.arena.block.ArenaConsoleBlock;
 import fr.kodistan.interregne.arena.gimmick.PiegeGimmick;
+import fr.kodistan.interregne.arena.gimmick.PiegePresses;
 import fr.kodistan.interregne.arena.objective.ArenaObjectives;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -34,14 +36,17 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static fr.kodistan.interregne.dev.gametest.ArenaSessionTests.colony;
 import static fr.kodistan.interregne.dev.gametest.ArenaSessionTests.enter;
@@ -179,10 +184,21 @@ public final class ArenaPiegeTests
     private static ServerLevel setUp(final GameTestHelper helper, final ArenaDefinition arena, final JsonArray traps,
       final List<ArenaLayout.Objective> objectives, final BlockPos floorFrom, final BlockPos floorTo)
     {
+        return setUp(helper, arena, traps, objectives, floorFrom, floorTo, null);
+    }
+
+    /** As above, with these presses ({@code gimmick.presses}) when not null. */
+    private static ServerLevel setUp(final GameTestHelper helper, final ArenaDefinition arena, final JsonArray traps,
+      final List<ArenaLayout.Objective> objectives, final BlockPos floorFrom, final BlockPos floorTo, final JsonArray presses)
+    {
         final ServerLevel level = ArenaImporter.level(helper.getLevel().getServer(), arena);
         final JsonObject gimmick = new JsonObject();
         gimmick.addProperty("type", "piege");
         gimmick.add("pieges", traps);
+        if (presses != null)
+        {
+            gimmick.add("presses", presses);
+        }
         ArenaLayouts.override(ARENA, new ArenaLayout(List.of(), List.of(), List.of(), new ArenaLayout.Gimmick("piege", gimmick), objectives, List.of()));
         for (final BlockPos pos : BlockPos.betweenClosed(floorFrom, floorTo))
         {
@@ -447,6 +463,235 @@ public final class ArenaPiegeTests
                     {
                         level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
                     }
+                    helper.succeed();
+                });
+            });
+        });
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // The presses (retours 1, point 4)
+
+    private static final int FULL = 20;
+
+    /** A 2×2 press whose head's footprint starts at {@code feet} (where the feet stand), its underside 3 blocks above them. */
+    private static JsonObject pressJson(final String id, final BlockPos feet, final int offset)
+    {
+        return JsonParser.parseString("""
+          { "id": "%s", "couloir": "essai", "de": [%d, %d, %d], "a": [%d, %d, %d], "repos": %d, "bas": %d, "decalage": %d }
+          """.formatted(id, feet.getX(), feet.getY() + 3, feet.getZ(), feet.getX() + 1, feet.getY() + 3, feet.getZ() + 1, feet.getY() + 3, feet.getY(),
+          offset)).getAsJsonObject();
+    }
+
+    /** Les Portes with a Piège layout: a trap of this type (its volume around BASE) and these presses. */
+    private static ServerLevel setUpPresses(final GameTestHelper helper, final ArenaDefinition arena, final String trapType, final JsonObject... presses)
+    {
+        // nothing left of a test that failed before its clean-up (same presses: their states would be kept)
+        PiegePresses.INSTANCE.resetForTest(ArenaImporter.level(helper.getLevel().getServer(), arena));
+        final JsonArray traps = new JsonArray();
+        traps.add(trapJson(trapType));
+        final JsonArray list = new JsonArray();
+        for (final JsonObject press : presses)
+        {
+            list.add(press);
+        }
+        return setUp(helper, arena, traps, List.of(), BASE.offset(-4, -1, -2), BASE.offset(4, -1, 6), list);
+    }
+
+    /** The presses ticked as Le Piège's gimmick does, every server tick while {@code on} holds. */
+    private static AtomicBoolean drivePresses(final GameTestHelper helper, final ServerLevel level, final ArenaDefinition arena)
+    {
+        final AtomicBoolean on = new AtomicBoolean();
+        helper.onEachTick(() -> {
+            if (on.get())
+            {
+                PiegePresses.INSTANCE.tick(level, ArenaLayouts.get(arena), ArenaTargets.fighters(level, arena), false);
+            }
+        });
+        return on;
+    }
+
+    private static boolean head(final ServerLevel level, final BlockPos pos)
+    {
+        return level.getBlockState(pos).is(PiegePresses.INSTANCE.headBlock());
+    }
+
+    /**
+     * A fighter under a press when its head comes down dies, and the enemy who hit him 2 s before gets the kill; a
+     * teammate beside the head's footprint is untouched.
+     */
+    @GameTest(template = "empty", batch = "arene_piege_presse_mort", timeoutTicks = 400)
+    public static void aPlayerCrushedUnderAPressDies(final GameTestHelper helper)
+    {
+        helper.getLevel().getServer().setPvpAllowed(true);
+        final ArenaDefinition arena = open(helper);
+        final ServerPlayer victim = fighter(helper, 1);
+        final ServerPlayer beside = fighter(helper, 1);
+        final ServerPlayer hitter = fighter(helper, 2);
+        final ServerLevel level = setUpPresses(helper, arena, "ressort", pressJson("p1", BASE, 0));
+        final AtomicBoolean on = drivePresses(helper, level, arena);
+        helper.runAfterDelay(JOINED, () -> {
+            standAt(victim, level, BASE);
+            standAt(beside, level, BASE.offset(3, 0, 0));
+            standAt(hitter, level, BASE.offset(-3, 0, 5));
+            victim.invulnerableTime = 0;
+            victim.hurt(level.damageSources().playerAttack(hitter), 1);
+            helper.assertTrue(victim.getHealth() < FULL, "le coup du frappeur n'a pas porté : " + victim.getHealth());
+            helper.runAfterDelay(40, () -> {
+                standAt(victim, level, BASE);
+                on.set(true);
+                helper.runAfterDelay(PiegePresses.Cycle.STRIKE + 4, () -> {
+                    on.set(false);
+                    helper.assertTrue(ArenaDeath.isDead(victim), "le joueur sous la presse n'est pas mort");
+                    final ArenaKillCredit.Kill kill = ArenaKillCredit.lastKill(victim.getUUID());
+                    helper.assertTrue(kill != null && hitter.getUUID().equals(kill.killer()),
+                      "mort sous la presse créditée à " + (kill == null ? null : kill.killer()) + " au lieu du dernier frappeur");
+                    helper.assertFalse(ArenaDeath.isDead(beside), "le coéquipier à côté de la presse est mort");
+                    helper.assertTrue(beside.getHealth() == FULL, "le coéquipier à côté de la presse blessé : " + beside.getHealth());
+                    helper.assertTrue(PiegePresses.INSTANCE.laidForTest("p1") == PiegePresses.Cycle.LAYERS,
+                      "la tête n'est pas descendue jusqu'au sol : " + PiegePresses.INSTANCE.laidForTest("p1"));
+                    helper.assertTrue(head(level, BASE), "pas de tête de presse au niveau des pieds en " + BASE);
+                    done(helper, level, victim, beside, hitter);
+                    helper.succeed();
+                });
+            });
+        });
+    }
+
+    /**
+     * Neither the sheltered nor the dead are crushed: the head stops above a player immune to traps (the Noyau's side),
+     * and comes down to the floor through a dead one without killing him again.
+     */
+    @GameTest(template = "empty", batch = "arene_piege_presse_epargnes", timeoutTicks = 400)
+    public static void aPressSparesTheShelteredAndTheDead(final GameTestHelper helper)
+    {
+        final ArenaDefinition arena = open(helper);
+        final ServerPlayer sheltered = fighter(helper, 1);
+        final ServerPlayer dead = fighter(helper, 2);
+        final BlockPos second = BASE.offset(-3, 0, 0);
+        final ServerLevel level = setUpPresses(helper, arena, "ressort", pressJson("p1", BASE, 0), pressJson("p2", second, 0));
+        final AtomicBoolean on = drivePresses(helper, level, arena);
+        helper.runAfterDelay(JOINED, () -> {
+            standAt(sheltered, level, BASE);
+            ArenaTraps.grantTrapImmunity(sheltered, 200);
+            standAt(dead, level, second);
+            dead.invulnerableTime = 0;
+            dead.hurt(PiegePresses.damage(level, null), PiegePresses.CRUSH);
+            helper.assertTrue(ArenaDeath.isDead(dead), "le joueur à tuer d'avance n'est pas mort");
+            final ArenaKillCredit.Kill first = ArenaKillCredit.lastKill(dead.getUUID());
+            dead.teleportTo(level, second.getX() + 0.5, second.getY(), second.getZ() + 0.5, 0, 0);
+            on.set(true);
+            helper.runAfterDelay(PiegePresses.Cycle.STRIKE + 4, () -> {
+                on.set(false);
+                helper.assertFalse(ArenaDeath.isDead(sheltered), "le joueur immunisé est mort sous la presse");
+                helper.assertTrue(sheltered.getHealth() == FULL, "le joueur immunisé blessé : " + sheltered.getHealth());
+                helper.assertTrue(PiegePresses.INSTANCE.laidForTest("p1") == 1,
+                  "la tête ne s'est pas arrêtée au-dessus du joueur immunisé : " + PiegePresses.INSTANCE.laidForTest("p1") + " couche(s)");
+                helper.assertTrue(PiegePresses.INSTANCE.laidForTest("p2") == PiegePresses.Cycle.LAYERS,
+                  "un mort arrête la presse : " + PiegePresses.INSTANCE.laidForTest("p2") + " couche(s)");
+                helper.assertTrue(java.util.Objects.equals(first, ArenaKillCredit.lastKill(dead.getUUID())), "le mort a été tué une seconde fois");
+                done(helper, level, sheltered, dead);
+                helper.succeed();
+            });
+        });
+    }
+
+    /**
+     * A blow fired with a spared player (the Noyau's Surcharge) stops above him: no block meets his body, he is
+     * not hurt nor smothered 40 ticks on; the enemy in the same column dies all the same.
+     */
+    @GameTest(template = "empty", batch = "arene_piege_presse_arret", timeoutTicks = 400)
+    public static void aPressStopsAboveASparedPlayer(final GameTestHelper helper)
+    {
+        final ArenaDefinition arena = open(helper);
+        final ServerPlayer spared = fighter(helper, 1);
+        final ServerPlayer enemy = fighter(helper, 2);
+        final ServerLevel level = setUpPresses(helper, arena, "marteaux", pressJson("p1", BASE, 0));
+        PiegePresses.INSTANCE.setCycleForTest(false);
+        final AtomicBoolean on = drivePresses(helper, level, arena);
+        helper.runAfterDelay(JOINED, () -> {
+            standAt(spared, level, BASE);
+            standAt(enemy, level, BASE.offset(1, 0, 1));
+            on.set(true);
+            final ArenaTraps.Trap trap = ArenaTraps.traps(ArenaLayouts.get(arena)).get(0);
+            PiegePresses.INSTANCE.slam(level, arena, trap, null, new ArenaTraps.FireOptions(Set.of(spared.getUUID()), null, null, false));
+            helper.runAfterDelay(PiegePresses.Cycle.STRIKE - PiegePresses.Cycle.WARN + 4, () -> {
+                helper.assertTrue(ArenaDeath.isDead(enemy), "l'ennemi dans la colonne du joueur épargné n'est pas mort");
+                helper.assertTrue(PiegePresses.INSTANCE.laidForTest("p1") == 1,
+                  "la tête ne s'est pas arrêtée au-dessus du joueur épargné : " + PiegePresses.INSTANCE.laidForTest("p1") + " couche(s)");
+                for (final BlockPos pos : BlockPos.betweenClosed(BASE, BASE.offset(1, 2, 1)))
+                {
+                    if (head(level, pos) && AABB.unitCubeFromLowerCorner(Vec3.atLowerCornerOf(pos)).intersects(spared.getBoundingBox()))
+                    {
+                        throw new GameTestAssertException("un bloc de la presse dans le corps du joueur épargné : " + pos);
+                    }
+                }
+                helper.runAfterDelay(40, () -> {
+                    on.set(false);
+                    helper.assertFalse(ArenaDeath.isDead(spared), "le joueur épargné est mort");
+                    helper.assertTrue(spared.getHealth() == FULL, "le joueur épargné blessé (étouffé ?) : " + spared.getHealth());
+                    done(helper, level, spared, enemy);
+                    helper.succeed();
+                });
+            });
+        });
+    }
+
+    /** The arena closes in the middle of a blow: every block a head laid is air again. */
+    @GameTest(template = "empty", batch = "arene_piege_presse_rendu", timeoutTicks = 300)
+    public static void pressBlocksAreGivenBackOnClose(final GameTestHelper helper)
+    {
+        final ArenaDefinition arena = open(helper);
+        final ServerLevel level = setUpPresses(helper, arena, "ressort", pressJson("p1", BASE, 0));
+        // no player here to keep the chunk loaded: a head is only laid in a loaded chunk
+        final int chunkX = BASE.getX() >> 4;
+        final int chunkZ = BASE.getZ() >> 4;
+        level.setChunkForced(chunkX, chunkZ, true);
+        final AtomicBoolean on = drivePresses(helper, level, arena);
+        helper.runAfterDelay(2, () -> on.set(true));
+        helper.runAfterDelay(PiegePresses.Cycle.STRIKE + 1, () -> {
+            on.set(false);
+            final int laid = PiegePresses.INSTANCE.laidForTest("p1");
+            helper.assertTrue(laid >= 1 && laid < PiegePresses.Cycle.LAYERS, "pas en pleine descente : " + laid + " couche(s)");
+            helper.assertTrue(head(level, BASE.offset(0, 2, 0)), "pas de tête posée sous le repos");
+            PiegeGimmick.INSTANCE.onClose(level, arena, ArenaLayouts.get(arena));
+            for (final BlockPos pos : BlockPos.betweenClosed(BASE, BASE.offset(1, 2, 1)))
+            {
+                helper.assertTrue(level.getBlockState(pos).isAir(), "un bloc de presse reste après la fermeture en " + pos + " : " + level.getBlockState(pos));
+            }
+            done(helper, level);
+            level.setChunkForced(chunkX, chunkZ, false);
+            helper.succeed();
+        });
+    }
+
+    /** The hammers' console brings the corridor's press down at once (its signal first): the enemy under it dies, credited to the puller. */
+    @GameTest(template = "empty", batch = "arene_piege_presse_console", timeoutTicks = 400)
+    public static void theHammerConsoleSlamsTheCorridor(final GameTestHelper helper)
+    {
+        final ArenaDefinition arena = open(helper);
+        final ServerPlayer puller = fighter(helper, 1);
+        final ServerPlayer enemy = fighter(helper, 2);
+        final ServerLevel level = setUpPresses(helper, arena, "marteaux", pressJson("p1", BASE, 0));
+        PiegePresses.INSTANCE.setCycleForTest(false);
+        final AtomicBoolean on = drivePresses(helper, level, arena);
+        on.set(true);
+        helper.runAfterDelay(JOINED, () -> {
+            standAt(puller, level, CONSOLE.offset(0, 0, 1));
+            standAt(enemy, level, BASE);
+            final ArenaTraps.Pull pull = PiegeGimmick.INSTANCE.pull(puller, CONSOLE);
+            helper.assertTrue(pull == ArenaTraps.Pull.FIRED, "levier des marteaux refusé : " + pull);
+            helper.runAfterDelay(Math.max(1, Config.ARENA_TRAP_SIGNAL_TICKS.get() / 2), () -> {
+                helper.assertFalse(ArenaDeath.isDead(enemy), "l'ennemi meurt pendant le signal");
+                helper.assertTrue(PiegePresses.INSTANCE.laidForTest("p1") == 0, "la presse tombe pendant le signal");
+                helper.runAfterDelay(Config.ARENA_TRAP_SIGNAL_TICKS.get() / 2 + PiegePresses.Cycle.STRIKE - PiegePresses.Cycle.WARN + 6, () -> {
+                    on.set(false);
+                    helper.assertTrue(ArenaDeath.isDead(enemy), "l'ennemi sous la presse n'est pas mort après le levier");
+                    final ArenaKillCredit.Kill kill = ArenaKillCredit.lastKill(enemy.getUUID());
+                    helper.assertTrue(kill != null && puller.getUUID().equals(kill.killer()),
+                      "coup de console crédité à " + (kill == null ? null : kill.killer()) + " au lieu du tireur");
+                    helper.assertFalse(ArenaDeath.isDead(puller), "le tireur est mort");
+                    done(helper, level, puller, enemy);
                     helper.succeed();
                 });
             });

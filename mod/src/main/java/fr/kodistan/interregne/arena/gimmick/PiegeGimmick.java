@@ -44,6 +44,8 @@ import java.util.concurrent.ConcurrentHashMap;
  *   ({@code gimmick.lampes}) flicker and spark. Chaos on purpose.</li>
  *   <li><b>The scientist's key.</b> Whoever takes an objective of this arena (the Noyau) gets {@link #KEY_TICKS} of
  *   levers with no recharge at all ({@link ArenaTraps#grantKey}).</li>
+ *   <li><b>The presses</b> of the north and south corridors fall all game long, twice as often during the Surge
+ *   ({@link PiegePresses}).</li>
  * </ul>
  * One instance for the server: one arena is open at a time. The pulls go through {@link #pull}: outside a Surge it is
  * {@link ArenaTraps#pull} itself.
@@ -89,6 +91,15 @@ public final class PiegeGimmick implements ArenaGimmick
         {
             data.positions("lampes");
         }
+        PiegePresses.parse(data);
+        if (data.has("moteurs"))
+        {
+            data.positions("moteurs");
+        }
+        if (data.has("dallesArc"))
+        {
+            data.positions("dallesArc");
+        }
     }
 
     static List<BlockPos> lamps(final ArenaLayout layout)
@@ -106,6 +117,7 @@ public final class PiegeGimmick implements ArenaGimmick
         surge = false;
         lastPull.clear();
         ticks = 0;
+        PiegePresses.INSTANCE.onOpen(level, layout);
     }
 
     @Override
@@ -118,6 +130,7 @@ public final class PiegeGimmick implements ArenaGimmick
         lampsBack(level);
         surge = false;
         lastPull.clear();
+        PiegePresses.INSTANCE.onClose(level);
     }
 
     @Override
@@ -198,6 +211,7 @@ public final class PiegeGimmick implements ArenaGimmick
     public void tick(final ServerLevel level, final ArenaDefinition arena, final ArenaLayout layout, final List<ServerPlayer> fighters)
     {
         ticks++;
+        PiegePresses.INSTANCE.tick(level, layout, fighters, surge);
         if (!surge)
         {
             return;
@@ -438,6 +452,7 @@ public final class PiegeGimmick implements ArenaGimmick
         {
             lampsBack(level);
         }
+        PiegePresses.INSTANCE.resetForTest(level);
         lampsAtRest.clear();
         surge = false;
         lastPull.clear();

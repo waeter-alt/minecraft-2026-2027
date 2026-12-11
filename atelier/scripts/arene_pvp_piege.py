@@ -14,7 +14,11 @@ lieu de vie, des entites, de la voie de retour), et :
   - galeries d'observation : le toit des couloirs devient une grille de cuivre (on voit et on tire le levier d'en haut) ;
   - 4 cabines d'observation vitrees a Y99 au-dessus de la cour, une par point cardinal : apparition, guichet, sortie
     par un puits ouvert (trappe dans le plancher, colonne libre de 10 blocs, atterrissage amorti dans la cour) ;
-  - tremplins de la cour vers les toits, ancrages du grappin partout, socles, objectif, positions du JSON.
+  - tremplins de la cour vers les toits, ancrages du grappin partout, socles, objectif, positions du JSON ;
+  - retours 1 (mod/docs/arenes-retours-1/4-presses.md) : gimmick.presses (les 6 tetes de laiton relevees dans le build,
+    repos Y90, bas Y87, decalees de 20 ticks), gimmick.moteurs (les 2 moteurs des tapis), gimmick.dallesArc (10 dalles
+    de cuivre oxyde cire, paratonnerre au plafond au-dessus : les arcs de la Surtension), poses RouteShot piege-presses-*
+    et piege-surtension-*. Verification : python verif_presses_piege.py (apres arene_pvp_json.py piege).
 
 Ecrit :
   atelier/exports/piege_pvp.nbt, atelier/exports/piege_pvp_positions.json, mod/tools/captures-arenes/piege.txt
@@ -173,6 +177,39 @@ for sens, cote in ((-1, "nord"), (1, "sud")):
             if nom((x, H_MUR, z)) in ("stone_bricks", "andesite", "smooth_stone", "cracked_stone_bricks"):
                 s.poser((x, H_MUR, z), "minecraft:waxed_copper_grate")
 print("[3] couloirs :", COULOIRS, flush=True)
+
+# =====================================================================================================================
+# 3b. Les presses (retours 1, point 4) : les tetes de laiton au-dessus des tapis, relevees dans le build tel qu'il est.
+# Dessous de la tete au repos a SOL+4 (Y90), couches SOL+1..SOL+3 libres (Y87-89), tapis Create a SOL (Y86). Le Java les
+# fait tomber en continu (PiegePresses) ; aucun bloc n'est ajoute pour elles.
+REPOS = SOL + 4
+PRESSES = []
+for cote in ("nord", "sud"):
+    z0, z1 = COULOIRS[cote]
+    tetes = [z for z in range(z0, z1 + 1) if all(s.nom((x, REPOS, z)) == "create:brass_casing" for x in range(XA, XB + 1))]
+    groupes = []
+    for z in tetes:
+        if groupes and z == groupes[-1][-1] + 1:
+            groupes[-1].append(z)
+        else:
+            groupes.append([z])
+    assert len(groupes) == 3 and all(len(g) == 2 for g in groupes), (cote, "tetes de presse attendues : 3 de 2 blocs", groupes)
+    # de la grande salle vers le rempart : la vague des coups suit le sens des tapis
+    groupes.sort(key=lambda g: abs(g[0] + .5 - C))
+    for k, g in enumerate(groupes):
+        for x in range(XA, XB + 1):
+            for z in g:
+                for y in range(SOL + 1, REPOS):
+                    assert libre((x, y, z)), (cote, "colonne de presse bouchee", (x, y, z), nom((x, y, z)))
+                assert s.nom((x, SOL, z)) == "create:belt", (cote, "pas de tapis sous la presse", (x, SOL, z), nom((x, SOL, z)))
+        PRESSES.append({"id": f"presse_{cote}_{k + 1}", "couloir": cote, "de": (XA, REPOS, g[0]), "a": (XB, REPOS, g[-1])})
+for i, p_ in enumerate(PRESSES):
+    p_["decalage"] = i * 20
+# les moteurs creatifs des tapis des couloirs (la Surtension les accelere)
+MOTEURS = [p_ for p_ in s.chercher("create:creative_motor")
+           if p_[1] == SOL and p_[0] == XB + 1 and any(z0 <= p_[2] <= z1 for z0, z1 in COULOIRS.values())]
+assert len(MOTEURS) == 2, ("moteurs des tapis", MOTEURS)
+print("[3b] presses :", [(p_["id"], p_["de"], p_["a"], p_["decalage"]) for p_ in PRESSES], "moteurs :", MOTEURS, flush=True)
 
 # =====================================================================================================================
 # 4. Portes des salles : 4 blocs de haut (la Rage y passe), 5 de large ; pas celles des couloirs (leurs murs sont la)
@@ -531,6 +568,69 @@ print(f"    {len(ANCRAGES)} ancrages, {len(reste)} cases sans ancrage visible ({
 print("[10] ancrages :", len(ANCRAGES), flush=True)
 
 # =====================================================================================================================
+# 10b. Dalles a arcs de la Surtension (retours 1, point 6) : 10 dalles de cuivre oxyde cire au sol, chacune sous un
+# paratonnerre pendu au plafond. Jamais sur les tapis (remplacer un bloc casserait la chaine), ni sur la trappe, ni pres
+# d'une zone sure, d'une console, d'un tremplin, d'un socle ou du Noyau : 2 au bord de la grande salle, 8 dans les ailes.
+DALLE = "minecraft:waxed_oxidized_cut_copper"
+SOLS_DALLE = {"stone_bricks", "smooth_stone", "polished_andesite", "chiseled_stone_bricks", "cracked_stone_bricks", "blackstone"}
+PLAFONDS_EXCLUS = ("create:", "iron_bars", "cobweb", "lantern", "ancrage", "chain", "lightning_rod")
+LOIN_DE = [q for liste in CONSOLES.values() for q in liste] + [t["pos"] for t in TREMPLINS] + [t["atterrissage"] for t in TREMPLINS] \
+          + [z_["atterrissage"] for z_ in ZONES] + [q for _, q in POSES] + list(NOYAU)
+
+
+def dalle_possible(x, z):
+    """(y du plafond) si une dalle a arc tient en (x, SOL, z), None sinon."""
+    if TRAPPE_DE[0] <= x <= TRAPPE_A[0] and TRAPPE_DE[2] <= z <= TRAPPE_A[2]:
+        return None
+    if XA <= x <= XB and any(z0 <= z <= z1 for z0, z1 in COULOIRS.values()):
+        return None
+    if nom((x, SOL, z)) not in SOLS_DALLE or not all(libre((x, y, z)) for y in range(SOL + 1, SOL + 4)):
+        return None
+    if any(dans_boite((x, SOL + 1, z), t["volume"][0], t["volume"][1], 1) for t in PIEGES if t["type"] in ("trappe", "ressort")):
+        return None
+    if any(dans_boite((x, SOL + 1, z), z_["de"], z_["a"], 6) for z_ in ZONES) or any(math.dist((x, SOL + 1, z), q) < 3 for q in LOIN_DE):
+        return None
+    for y in range(SOL + 4, SOL + 14):
+        if not libre((x, y, z)):
+            haut = s.nom((x, y, z))
+            if y < SOL + 5 or not appui((x, y, z)) or any(e in haut for e in PLAFONDS_EXCLUS):
+                return None
+            return y
+    return None
+
+
+cands_salle, cands_ailes = [], []
+for x in range(s.taille[0]):
+    for z in range(s.taille[2]):
+        d = dist(x, z)
+        if not (10 <= d < 15 or 16 <= d < 34):
+            continue
+        plafond = dalle_possible(x, z)
+        if plafond is not None:
+            (cands_salle if d < 15 else cands_ailes).append((x, z, plafond))
+
+
+def eparpiller(cands, n, deja):
+    """n cases tirees loin les unes des autres (et des dalles deja retenues), de facon deterministe."""
+    pris = []
+    cands = sorted(cands)
+    while len(pris) < n and cands:
+        tous = deja + pris
+        best = max(cands, key=lambda c: (min((math.dist(c[:2], q[:2]) for q in tous), default=1e9), -c[0], -c[1]))
+        pris.append(best)
+        cands = [c for c in cands if math.dist(c[:2], best[:2]) >= 4]
+    assert len(pris) == n, ("pas assez de cases pour les dalles a arcs", len(pris), n)
+    return pris
+
+
+DALLES = eparpiller(cands_salle, 2, [])
+DALLES += eparpiller(cands_ailes, 8, DALLES)
+for x, z, plafond in DALLES:
+    s.poser((x, SOL, z), DALLE)
+    s.poser((x, plafond - 1, z), "minecraft:lightning_rod", {"facing": "down", "powered": "false", "waterlogged": "false"})
+print("[10b] dalles a arcs :", [(o.monde((x, SOL, z)), plafond - SOL) for x, z, plafond in DALLES], flush=True)
+
+# =====================================================================================================================
 # 11. Controles locaux (le juge reste /arene verifier en jeu)
 problemes = []
 cmd = [p for p, b in s.blocs.items() if b.nom in ("minecraft:command_block", "minecraft:chain_command_block", "minecraft:repeating_command_block")]
@@ -611,6 +711,13 @@ positions = {
                         **({"plancher": boite(*t["plancher"])} if "plancher" in t else {})) for t in PIEGES],
         # les lampes du labo, qui clignotent pendant la Surtension (lampes de redstone et ampoules de cuivre de la build)
         "lampes": [m(p) for p in s.chercher("redstone_lamp", "waxed_copper_bulb")],
+        # les presses des couloirs (PiegePresses) : emprise de la tete, dessous au repos, plus bas atteint, decalage en ticks
+        "presses": [{"id": p_["id"], "couloir": p_["couloir"], "de": m(p_["de"]), "a": m(p_["a"]), "repos": REPOS + o.o[1], "bas": SOL + 1 + o.o[1],
+                     "decalage": p_["decalage"]} for p_ in PRESSES],
+        # les moteurs creatifs des tapis des couloirs (Surtension)
+        "moteurs": [m(p_) for p_ in MOTEURS],
+        # les dalles a arcs (bloc de sol ; le paratonnerre est le premier bloc au-dessus)
+        "dallesArc": [m((x, SOL, z)) for x, z, _ in DALLES],
     },
     "objectifs": [{"id": "noyau", "type": "zone", "positions": [m(p) for p in NOYAU], "rayon": 4, "hauteur": 4, "points": 0}],
     "ancrages": [m(p) for p in ANCRAGES],
@@ -694,6 +801,40 @@ VUES_GIMMICK = [
     ("gimmick-trappe-bord", (C + 7.5, H_MUR - 1.4, C + 7.5), 135, 38, None),
     ("gimmick-surtension-lampes", lampes_oeil, lampes_yaw, lampes_pitch, None),
 ]
+
+
+def vue_dalle(dalle):
+    """Une camera a 4-6 blocs d'une dalle a arc, a hauteur d'yeux, qui voit la dalle et son paratonnerre."""
+    x, z, plafond = dalle
+    best = None
+    for dx in range(-6, 7):
+        for dz in range(-6, 7):
+            if not 4 <= math.hypot(dx, dz) <= 6:
+                continue
+            cam = (x + dx, SOL + 1, z + dz)
+            if not (libre(cam) and libre((cam[0], SOL + 2, cam[2])) and appui((cam[0], SOL, cam[2]))):
+                continue
+            oeil = (cam[0] + .5, SOL + 2.6, cam[2] + .5)
+            if voit(oeil, (x, SOL + 1, z)) and voit(oeil, (x, plafond - 2, z)):
+                best = best or (oeil, dx, dz)
+    assert best, ("aucune vue sur la dalle", dalle)
+    oeil, dx, dz = best
+    yaw = round(math.degrees(math.atan2(dx, -dz)))
+    pitch = round(math.degrees(math.atan2(oeil[1] - (SOL + 1.5), math.hypot(dx, dz))))
+    return oeil, yaw, pitch
+
+
+VUES_PRESSES = [
+    # dans l'entree du couloir nord, face au rempart : les tetes tombent sur les tapis, l'une apres l'autre
+    ("piege-presses-couloir-nord", (C + 0.0, SOL + 2.6, zn1 + 1.5), 180, 10),
+    # depuis la galerie au-dessus du couloir sud, a travers la grille : les tetes et leurs ombres
+    ("piege-presses-galerie-sud", (XB + 3.5, H_MUR + 2.6, (zs0 + zs1) / 2 + 0.5), 90, 55),
+]
+dalle_oeil, dalle_yaw, dalle_pitch = vue_dalle(DALLES[2])
+VUES_SURTENSION = [
+    ("piege-surtension-couloir-sud", (C + 0.0, SOL + 2.6, zs0 - 1.5), 0, 10),
+    ("piege-surtension-dalle", dalle_oeil, dalle_yaw, dalle_pitch),
+]
 CAPTURES.mkdir(parents=True, exist_ok=True)
 with open(CAPTURES / "piege.txt", "w", encoding="utf-8", newline="\n") as f:
     f.write("# [claude-build] poses RouteShot du Piege (arene_pvp_piege.py) : nom x y z yaw pitch [heure]\n")
@@ -706,6 +847,18 @@ with open(CAPTURES / "piege.txt", "w", encoding="utf-8", newline="\n") as f:
         if nom_ == "ensemble-haut":
             for cote in ("est", "sud", "ouest", "nord"):
                 f.write(pose_dedans(next(q for q in ZONES if q["cote"] == cote), o, f"zone-{cote}-dedans") + "\n")
+    # Retours 1 : les presses en cadence (il faut un joueur dans l'arene pour que l'horloge tourne), puis la Surtension
+    # refaite (presses a double cadence, dalles a arcs, lampes)
+    f.write("# Presses des couloirs en cadence (retours 1, point 4)\n")
+    f.write("#! passe|presses|piege-presses|oui||||\n")
+    for nom_, (x, y, z), yaw, pitch in VUES_PRESSES:
+        wx, wy, wz = x + o.o[0], y + o.o[1], z + o.o[2]
+        f.write(f"{nom_} {wx:.1f} {wy:.1f} {wz:.1f} {yaw} {pitch}\n")
+    f.write("# Surtension refaite tenue active (10 min) : presses a double cadence, dalles a arcs, lampes (retours 1, point 6)\n")
+    f.write("#! passe|surtension-refaite|piege-surtension|oui|surgeDuration=600|arene dev evenement surtension actif||\n")
+    for nom_, (x, y, z), yaw, pitch in VUES_SURTENSION:
+        wx, wy, wz = x + o.o[0], y + o.o[1], z + o.o[2]
+        f.write(f"{nom_} {wx:.1f} {wy:.1f} {wz:.1f} {yaw} {pitch}\n")
     # Passe du gimmick declenche (controle-routeshot.sh) : poses gimmick-*, commandes passees apres l'ouverture de l'arene
     f.write("# Surtension tenue active (10 min), cle et trappe du Noyau declenchees\n")
     f.write("#! passe|surtension|gimmick-|oui|surgeDuration=600|" + GIMMICK_COMMANDES + "||\n")

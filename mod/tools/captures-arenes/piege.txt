@@ -15,6 +15,14 @@ couloir-nord 0.5 88.6 -14.5 180 5
 galerie-nord -4.5 95.6 -25.5 -90 50
 ressort-labo 25.5 96.6 4.5 180 65
 hauteur-joueur -30.5 88.6 0.5 -90 0
+# Presses des couloirs en cadence (retours 1, point 4)
+#! passe|presses|piege-presses|oui||||
+piege-presses-couloir-nord 0.0 88.6 -15.5 180 10
+piege-presses-galerie-sud 4.5 95.6 25.0 90 55
+# Surtension refaite tenue active (10 min) : presses a double cadence, dalles a arcs, lampes (retours 1, point 6)
+#! passe|surtension-refaite|piege-surtension|oui|surgeDuration=600|arene dev evenement surtension actif||
+piege-surtension-couloir-sud 0.0 88.6 14.5 0 10
+piege-surtension-dalle -9.5 88.6 27.5 -11 12
 # Surtension tenue active (10 min), cle et trappe du Noyau declenchees
 #! passe|surtension|gimmick-|oui|surgeDuration=600|arene dev evenement surtension actif;arene dev gimmick cle;arene dev gimmick trappe||
 gimmick-trappe 0.5 95.6 -6.5 0 55 6000

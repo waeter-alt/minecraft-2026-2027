@@ -1,5 +1,7 @@
 package fr.kodistan.interregne.arena.gimmick;
 
+import fr.kodistan.interregne.Config;
+import fr.kodistan.interregne.arena.ArenaTraps;
 import fr.kodistan.interregne.arena.block.ArenaConsoleBlock;
 import fr.kodistan.interregne.arena.objective.ArenaObjectives;
 import net.minecraft.server.level.ServerPlayer;
@@ -16,17 +18,56 @@ import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
  * <ul>
  *   <li>the capture listener that hands the scientist's key to whoever takes the Noyau;</li>
  *   <li>during a Surge, the pulls on the consoles go through {@link PiegeGimmick#pull} (the short recharge) before
- *   the console's own use.</li>
+ *   the console's own use;</li>
+ *   <li>the values of the Piège's traps ({@link #TUNING}: darts, gas, spring, read from the settings at each use) and its
+ *   hammers consoles, which bring the real presses down ({@link PiegePresses#slam}).</li>
  * </ul>
  */
 public final class PiegeParts
 {
+    /** The Piège's traps are deadlier than their types' (retours 1, point 3); Les Portes keep the types' values. */
+    public static final ArenaTraps.Tuning TUNING = new ArenaTraps.Tuning()
+    {
+        @Override
+        public float damage(final ArenaTraps.Type type, final float fallback)
+        {
+            return type == ArenaTraps.Type.FLECHETTES ? Config.ARENA_PIEGE_DART_DAMAGE.get() : fallback;
+        }
+
+        @Override
+        public float gasDamage()
+        {
+            return Config.ARENA_PIEGE_GAS_DAMAGE.get();
+        }
+
+        @Override
+        public int gasPoison()
+        {
+            return Config.ARENA_PIEGE_GAS_POISON_LEVEL.get();
+        }
+
+        @Override
+        public float ceilingDamage()
+        {
+            return Config.ARENA_PIEGE_SPRING_CEILING_DAMAGE.get();
+        }
+
+        @Override
+        public float landingDamage()
+        {
+            // the shaft over the lab's spring is open to the sky: the landing hurts as the ceiling would (question 8)
+            return Config.ARENA_PIEGE_SPRING_CEILING_DAMAGE.get();
+        }
+    };
+
     private PiegeParts()
     {
     }
 
     public static void register(final IEventBus modBus)
     {
+        ArenaTraps.setTuning("piege", TUNING);
+        ArenaTraps.setHammerHandler("piege", PiegePresses.INSTANCE::slam);
         ArenaObjectives.addCaptureListener(PiegeGimmick::onCapture);
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGH, PlayerInteractEvent.RightClickBlock.class, PiegeParts::onRightClick);
     }
