@@ -147,11 +147,11 @@ def fonctions(infos, infos1, blocs, txt):
     B = infos["b"]
     # le courant du collecteur : le bloc courant du mod (voir station_secteurs), plus de teleportation par le datapack
     monstres("b2", [("drowned", p, "") for p in B["noyes"]], (B["b2"][0], B["b2"][1], B["b2"][4], B["b2"][5], B["b2"][2], B["b2"][3]), "#b2")
-    monstres("b3", [("blaze", p, "") for p in B["blazes"]], (B["b3"][0], B["b3"][1], B["b3"][4], B["b3"][5], B["b3"][2], B["b3"][3]), "#b3")
+    monstres("b3", [("donjon:crabe_rouille", p, "") for p in B["crabes"]], (B["b3"][0], B["b3"][1], B["b3"][4], B["b3"][5], B["b3"][2], B["b3"][3]), "#b3")
     effets = {1: ["# ouvre le jet qui garde la plaque 2", *poser_cases(B["jets"][2], "minecraft:water")],
               2: ["# ouvre le jet qui garde la plaque 3", *poser_cases(B["jets"][3], "minecraft:water")],
               3: ["# ouvre la colonne de bulles vers la halle haute", *poser_cases(B["vanne_colonne"], "minecraft:water"), *poser_cases(B["sable"], "minecraft:soul_sand"),
-                  'tellraw @a {"text":"Une colonne de bulles monte vers la halle haute.","color":"gold"}']}
+                  ]}
     for k, cases in enumerate(B["plaques"], start=1):                                 # le mod enfonce la plaque sous un joueur leste (« bottes lourdes ») ; le datapack lit son etat
         p = cases[0]
         tick.append(f"execute if score #pl{k} station matches 0 if block {txt(p)} donjon:plaque_station[active=true] run function atelier:station_b_plaque_{k}")
@@ -167,7 +167,7 @@ def fonctions(infos, infos1, blocs, txt):
         cible = milieu_de(B["vanne_colonne"] if k == 3 else B["jets"][k + 1])
         ecart = {1: (-4.0, 4.5, 12.0), 2: (3.5, 4.5, -11.5), 3: (-10.5, -8.5, -5.5)}[k]                 # d'ou la camera regarde : de l'eau libre, entre les chaudieres
         scene_vers(f"plaque{k}", cible, tuple(cible[i] + ecart[i] for i in range(3)), 80, 0.4,
-                   {6: ['title @a[tag=cine] actionbar {"text":"…","color":"gray"}'], 28: [f"function atelier:station_b_ouvrir_{k}"], **carillon}, p, 70)
+                   {28: [f"function atelier:station_b_ouvrir_{k}"], **carillon}, p, 70)
         reset += [f"scoreboard players set #pl{k} station 0", f"setblock {txt(p)} donjon:plaque_station[active=false,waterlogged=true]"]
     for k, porte in B["jets"].items():
         reset += poser_cases(porte, "minecraft:iron_bars[waterlogged=true]")
@@ -187,9 +187,11 @@ def fonctions(infos, infos1, blocs, txt):
     f["station_pompe_b"] = "\n".join([
         "# [claude-build] Le volant B est tourne : la pompe B repart ; l'echelle de sortie vers les chaudieres s'ouvre.",
         "scoreboard players set #pB station 1", *poser_cases(B["vanne_sortie"], "minecraft:air"),
+        *[f"setblock {txt(p)} donjon:armoire_elec[facing=west,allumee=true]" for p in B["armoires"]],
         f"execute positioned {txt(B['pompe'][0])} run particle minecraft:large_smoke ~ ~2 ~ 0.5 2 0.5 0.05 60",
         f"execute positioned {txt(B['pompe'][0])} run playsound minecraft:block.beacon.power_select master @a[distance=..80] ~ ~ ~ 2 0.6", f"setblock {txt(P['B']['moteur'])} create:creative_motor[facing={P['B']['facing']}]", *pompe_bb(P['B'], True), "function atelier:station_pompe_faite"]) + "\n"
     reset += [*poser_cases(B["vanne_sortie"], "minecraft:iron_bars[waterlogged=false]"),
+              *[f"setblock {txt(p)} donjon:armoire_elec[facing=west,allumee=false]" for p in B["armoires"]],
               "scoreboard players set #pB station 0", "scoreboard players set #vap station 0"]
 
     # ================================================================= secteur C : les Turbines, REFAIT DE ZERO (25/11, Luca) : plus de turbine a lancer en fonçant dessus, plus de bouchon qui se brise.

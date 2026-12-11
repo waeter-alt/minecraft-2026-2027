@@ -146,6 +146,29 @@ def refonte_a(a, sources):
             sources.append((x, A4[5], z))
 
 
+def refonte_b(b, B):
+    """Le secteur B refait : les passerelles de cuivre de la halle haute deviennent des caillebotis (la vapeur des ventilateurs passe au travers ;
+    memes cases, memes trous) ; des hublots dans la ceinture de fer des chaudieres ; des armoires electriques eteintes contre la paroi, pres de la
+    Pompe B : station_pompe_b les allume. Renvoie les cases des armoires."""
+    for (x0, x1) in PASSERELLES[1:]:
+        for x in range(x0, x1 + 1):
+            for z in range(Z_PASS[0], Z_PASS[1] + 1):
+                b[(x, Y_PASS, z)] = S("donjon:caillebotis")
+    for (cx, cz) in CHAUDIERES:
+        for p, v in list(b.items()):
+            if v[0] == "minecraft:iron_block" and p[1] == 43 and abs(p[0] - cx) <= 4 and abs(p[2] - cz) <= 4 and (p[0] + p[2]) % 2 == 0:
+                b[p] = S("donjon:hublot")
+    px, _, pz = B["pompe"][0]
+    armoires = []
+    for z in (pz - 4, pz + 4, pz - 6, pz + 6):
+        p = (px + 1, B3[4], z)                                                   # au sol de la halle, sous la passerelle de la pompe : on les voit d en haut
+        if b.get(p, ("",))[0] == "minecraft:air" and b.get((px + 2, B3[4], z), ("",))[0] not in ("minecraft:air", "minecraft:water") \
+                and b.get((px + 1, B3[4] - 1, z), ("minecraft:air",))[0] not in ("minecraft:air", "minecraft:water"):
+            b[p] = S("donjon:armoire_elec", facing="west", allumee=False)
+            armoires.append(p)
+    return armoires
+
+
 @lru_cache(maxsize=None)
 def construire():
     base, infos1 = a1.construire()
@@ -396,7 +419,7 @@ def construire():
     vanne_sortie = barreaux("station_b", [(sx, B2[5] + 1, sz)])
     vapeur = [(PASSERELLES[1][0], PASSERELLES[1][1], Y_PASS + 1, Y_PASS + 2, Z_PASS[0], Z_PASS[1]), (PASSERELLES[2][0], PASSERELLES[2][1], Y_PASS + 1, Y_PASS + 2, Z_PASS[0], Z_PASS[1])]
     infos["b"] = {"collecteur": ((COLL[0], COLL[1], 31, 44, COLL[2], COLL[3]), (-0.5, 0, 0)), "b2": B2, "noyes": [(195, 44, 85), (215, 44, 104), (205, 44, 115), (224, 44, 90)],
-                  "plaques": plaques, "jets": jets, "vanne_colonne": vanne_colonne, "sable": sable_b, "b3": B3, "blazes": [(200, 61, 76), (222, 61, 116), (210, 61, 116)],
+                  "plaques": plaques, "jets": jets, "vanne_colonne": vanne_colonne, "sable": sable_b, "b3": B3, "crabes": [(200, 58, 76), (222, 58, 116), (210, 58, 116)],      # refonte : des crabes de rouille au sol de la halle, plus de blazes
                   "vapeur": vapeur, "levier": levier_b, "pompe": pompe_b, "vanne_sortie": vanne_sortie, "coffre": coffre_b, "ancrages": ancrages_b,
                   "depart_b3": (192, 58, 100), "chaudieres": chaud}
 
@@ -624,6 +647,7 @@ def construire():
     import station_create
     station_create.decor_secteurs(parts, infos)
     refonte_a(parts["station_a"], sources)
+    infos["b"]["armoires"] = refonte_b(parts["station_b"], infos["b"])
     # les raccourcis : une vanne a la sortie de la salle de la pompe, une autre dans la paroi de la Cuve (qui est courbe : la derniere case de paroi avant le vide)
     def vide_cuve(x, y, z):
         return base.get((x, y, z), ("",))[0] == "minecraft:air"

@@ -862,3 +862,42 @@ class TestRefonteA(unittest.TestCase):
         for nom in ("station_pompe_a", "station_raccourci_a"):
             self.assertNotIn("tellraw", F[nom])
             self.assertNotIn("title ", F[nom])
+
+
+class TestRefonteB(unittest.TestCase):
+    """Le secteur B, la Chaufferie (tache 7) : passerelles en caillebotis aux memes places, des crabes de rouille a la place des blazes,
+    des armoires electriques qui s'allument quand la Pompe B repart, des hublots dans les chaudieres."""
+    B = PARTS["station_b"]
+
+    def test_passerelles_en_caillebotis_aux_memes_places(self):
+        for (x0, x1) in s2.PASSERELLES[1:]:
+            for x in range(x0, x1 + 1):
+                for z in range(s2.Z_PASS[0], s2.Z_PASS[1] + 1):
+                    self.assertEqual(self.B[(x, s2.Y_PASS, z)][0], "donjon:caillebotis", (x, z))
+        for x in (199, 211, 220):                                                       # les trous entre les passerelles restent des trous
+            self.assertEqual(self.B[(x, s2.Y_PASS, 96)][0], "minecraft:air")
+
+    def test_des_crabes_a_la_place_des_blazes(self):
+        m = "\n".join(lignes("station_b3_monstres"))
+        self.assertNotIn("blaze", m)
+        self.assertEqual(sum(1 for l in lignes("station_b3_monstres") if l.startswith("summon donjon:crabe_rouille")), 3)
+        for (x, y, z) in INFOS2["b"]["crabes"]:                                         # au sol de la halle haute : un crabe ne vole pas
+            self.assertNotIn(self.B[(x, y - 1, z)][0], ("minecraft:air", "minecraft:water"), (x, y, z))
+            self.assertEqual(self.B.get((x, y, z), ("minecraft:air",))[0], "minecraft:air", (x, y, z))
+
+    def test_armoires_qui_s_allument_avec_la_pompe_b(self):
+        armoires = [p for p, b in self.B.items() if b[0] == "donjon:armoire_elec"]
+        self.assertGreaterEqual(len(armoires), 2)
+        for p in armoires:
+            self.assertIn(dict(self.B[p][1])["allumee"], (False, "false"))
+            self.assertLess(abs(p[0] - 227) + abs(p[2] - 97), 14, p)
+        self.assertEqual(F["station_pompe_b"].count("donjon:armoire_elec[facing=west,allumee=true]"), len(armoires))
+
+    def test_des_hublots_dans_les_chaudieres(self):
+        self.assertGreaterEqual(sum(1 for b in self.B.values() if b[0] == "donjon:hublot"), 8)
+
+    def test_plaques_sans_texte(self):
+        for k in (1, 2, 3):
+            for nom in (f"station_b_ouvrir_{k}", f"station_cine_plaque{k}", f"station_b_plaque_{k}"):
+                self.assertNotIn("tellraw", F.get(nom, ""), nom)
+                self.assertNotIn("actionbar", F.get(nom, ""), nom)
