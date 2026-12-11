@@ -110,6 +110,9 @@ Source de vérité : `art/cite-kit/kit_models.py` pour le catalogue ; les modèl
 | `banniere_imperiale_grande` | Grande bannière impériale | Grande bannière murale à la rosace d'or (2 blocs de large, 3 de haut), ancrée sur sa cellule du milieu : la cellule au-dessus, celle en dessous et les côtés restent vides (dos contre le mur) | orientable (facing) |
 | `girouette` | Girouette | Girouette dorée pour couronner un toit ou une tour | non |
 | `cible_tir` | Cible de tir | Cible d'archerie sur chevalet (la cible regarde la direction du bloc) | orientable (facing) |
+| `cible_tir_rouge` | Cible de tir rouge | Cible basculante du jeu de tir, la plus proche, grand disque rouge et blanc (la cible regarde la direction du bloc) | orientable (facing) |
+| `cible_tir_bleue` | Cible de tir bleue | Cible basculante du jeu de tir, glissante, disque bleu et blanc (la cible regarde la direction du bloc) | orientable (facing) |
+| `cible_tir_or` | Cible de tir d'or | Cible basculante du jeu de tir, la plus lointaine, petit disque d'or (la cible regarde la direction du bloc) | orientable (facing) |
 | `mannequin_armure` | Mannequin d'armure | Armure de parade sur socle, pour les armureries et le palais | orientable (facing) |
 | `pot_geant` | Pot géant d'apothicaire | Enseigne décorative : énorme pot d'apothicaire à étiquette (l'étiquette regarde la direction du bloc) | orientable (facing) |
 | `gemme_geante` | Gemme géante | Gemme géante sur piédestal, scintillante (lumière 10) | non |

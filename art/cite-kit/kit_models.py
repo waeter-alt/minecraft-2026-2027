@@ -114,6 +114,11 @@ add("girouette", "Girouette", "deco", "Girouette dorée pour couronner un toit o
 
 # 7. Ambiance -------------------------------------------------------------
 add("cible_tir", "Cible de tir", "facing", "Cible d'archerie sur chevalet (la cible regarde la direction du bloc)", orient="facing", hardness=1.0, sound="wood")
+# Cibles du mini-jeu du stand fermé (cite-retouches-1) : la couleur dit la valeur ; disque centré à 1,25 bloc du sol (ArcheryRange.CENTRE_HEIGHT),
+# basculé par le jeu autour de son arête basse (BlockDisplay). Rayon du disque : 0,60 (rouge), 0,50 (bleue), 0,35 (or).
+for key, nom, what in (("rouge", "rouge", "la plus proche, grand disque rouge et blanc"), ("bleue", "bleue", "glissante, disque bleu et blanc"),
+                       ("or", "d'or", "la plus lointaine, petit disque d'or")):
+    add("cible_tir_" + key, "Cible de tir " + nom, "facing", "Cible basculante du jeu de tir, " + what + " (la cible regarde la direction du bloc)", orient="facing", hardness=1.0, sound="wood")
 add("mannequin_armure", "Mannequin d'armure", "facing", "Armure de parade sur socle, pour les armureries et le palais", orient="facing", hardness=1.5, sound="metal")
 add("pot_geant", "Pot géant d'apothicaire", "facing", "Enseigne décorative : énorme pot d'apothicaire à étiquette (l'étiquette regarde la direction du bloc)", orient="facing", hardness=1.5, sound="glass")
 add("gemme_geante", "Gemme géante", "deco", "Gemme géante sur piédestal, scintillante (lumière 10)", light=10, sound="glass", hardness=1.5)

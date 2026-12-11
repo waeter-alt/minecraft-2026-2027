@@ -31,6 +31,9 @@ public final class Vendors
         NAMES.put("banquier", "Banquier");
         NAMES.put("crieur_marche", "Crieur du marché");
         NAMES.put("colporteur", "Colporteur");
+        // Closed archery range: the game master who starts a round (maitre_archer keeps selling the gear); the Crown Warehouses' clerk
+        NAMES.put("maitre_du_tir", "Maître du tir");
+        NAMES.put("commis_entrepots", "Commis des Entrepôts");
         // The market's stalls around the fountain (place/Etals): trade names only
         NAMES.put("fruitier", "Fruitier");
         NAMES.put("poissonnier", "Poissonnier");

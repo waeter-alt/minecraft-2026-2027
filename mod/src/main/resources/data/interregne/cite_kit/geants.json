@@ -552,6 +552,57 @@
           0
         ]
       ]
+    },
+    {
+      "id": "enseigne_cible_geante",
+      "nom": "Enseigne en cible du stand de tir",
+      "taille": [
+        7,
+        7,
+        2
+      ],
+      "accroche": [
+        3,
+        0,
+        1
+      ],
+      "tuile": 3,
+      "repli": "red",
+      "son": "wood"
+    },
+    {
+      "id": "toile_desert",
+      "nom": "Toile de fond : désert",
+      "taille": [
+        11,
+        8,
+        1
+      ],
+      "accroche": [
+        5,
+        0,
+        0
+      ],
+      "tuile": 3,
+      "repli": "yellow",
+      "son": "wool"
+    },
+    {
+      "id": "enseigne_entrepots",
+      "nom": "Enseigne des Entrepôts de la Couronne",
+      "taille": [
+        16,
+        6,
+        1
+      ],
+      "accroche": [
+        8,
+        0,
+        0
+      ],
+      "tuile": 3,
+      "repli": "blue",
+      "son": "wood"
     }
   ]
 }
