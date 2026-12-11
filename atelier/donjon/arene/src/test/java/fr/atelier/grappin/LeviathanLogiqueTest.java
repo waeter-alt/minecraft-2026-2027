@@ -18,19 +18,33 @@ class LeviathanLogiqueTest {
     }
 
     @Test
-    void phaseUnChoisitEntreMorsureEtRayon() {
-        assertEquals(Attaque.MORSURE, LeviathanLogique.choisirAttaque(1, false, n -> 10));
-        assertEquals(Attaque.MORSURE, LeviathanLogique.choisirAttaque(1, false, n -> 54));
-        assertEquals(Attaque.RAYON, LeviathanLogique.choisirAttaque(1, false, n -> 55));
-        assertEquals(Attaque.RAYON, LeviathanLogique.choisirAttaque(1, false, n -> 99));
+    void phaseUnAjouteLeTourbillon() {                                       // refonte 11/12 (Luca : « trop simple ») : morsure 40 %, rayon 30 %, tourbillon 30 %
+        assertEquals(Attaque.MORSURE, LeviathanLogique.choisirAttaque(1, false, n -> 39));
+        assertEquals(Attaque.RAYON, LeviathanLogique.choisirAttaque(1, false, n -> 40));
+        assertEquals(Attaque.RAYON, LeviathanLogique.choisirAttaque(1, false, n -> 69));
+        assertEquals(Attaque.TOURBILLON, LeviathanLogique.choisirAttaque(1, false, n -> 70));
     }
 
     @Test
     void phaseDeuxAjouteLaPlongee() {
-        assertEquals(Attaque.MORSURE, LeviathanLogique.choisirAttaque(2, false, n -> 34));
-        assertEquals(Attaque.RAYON, LeviathanLogique.choisirAttaque(2, false, n -> 35));
-        assertEquals(Attaque.RAYON, LeviathanLogique.choisirAttaque(2, false, n -> 64));
-        assertEquals(Attaque.PLONGEE, LeviathanLogique.choisirAttaque(2, false, n -> 65));
+        assertEquals(Attaque.MORSURE, LeviathanLogique.choisirAttaque(2, false, n -> 29));
+        assertEquals(Attaque.RAYON, LeviathanLogique.choisirAttaque(2, false, n -> 30));
+        assertEquals(Attaque.TOURBILLON, LeviathanLogique.choisirAttaque(2, false, n -> 55));
+        assertEquals(Attaque.PLONGEE, LeviathanLogique.choisirAttaque(2, false, n -> 75));
+    }
+
+    @Test
+    void enPhaseDeuxLesMorsuresSEnchainent() {
+        assertEquals(1, LeviathanLogique.morsuresEnchainees(1));
+        assertEquals(3, LeviathanLogique.morsuresEnchainees(2));
+    }
+
+    @Test
+    void leTourbillonAspireDansSonRayonSeulement() {
+        assertEquals(0.0, LeviathanLogique.aspiration(LeviathanLogique.RAYON_TOURBILLON + 0.1));
+        assertTrue(LeviathanLogique.aspiration(LeviathanLogique.RAYON_TOURBILLON - 1) > 0.1);
+        assertTrue(LeviathanLogique.aspiration(3) > LeviathanLogique.aspiration(15));
+        assertTrue(LeviathanLogique.aspiration(3) < 0.4);                    // on peut lui resister en nageant
     }
 
     @Test
@@ -71,5 +85,6 @@ class LeviathanLogiqueTest {
     void phaseDeuxAccelereLaCadence() {
         assertEquals(90, LeviathanLogique.cadence(1, 90));
         assertEquals(60, LeviathanLogique.cadence(2, 90));
+        assertTrue(LeviathanLogique.PAUSE <= 50, "il attaque au moins toutes les 2,5 s");
     }
 }

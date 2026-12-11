@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "donjon:block/piscine/echelle_bassin"
+    },
+    "facing=east": {
+      "model": "donjon:block/piscine/echelle_bassin",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "donjon:block/piscine/echelle_bassin",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "donjon:block/piscine/echelle_bassin",
+      "y": 270
+    }
+  }
+}

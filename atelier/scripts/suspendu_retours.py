@@ -2,7 +2,9 @@
 #  - Reapparition : chaque joueur qui arrive recoit son point de reapparition devant les trois portes (avant, mourir renvoyait au
 #    point d'apparition du monde, dehors devant l'entree, a 10 blocs pres). Comme la Tour des Souffles : `spawnpoint` par joueur.
 #  - Cloches de racine (donjon:cloche_racine, mod donjon 4.27.0) aux fonds de branche : on la sonne, on revient devant les portes.
-#    Chaque cloche est posee une seule fois, des que son endroit est charge et vide (le monde de Luca n'est jamais regenere).
+#    Chaque cloche n'apparait qu'une fois sa salle resolue (demande de Luca, 2026-12-11), des que son endroit est charge et vide,
+#    et disparait quand la salle redevient non resolue (remise a zero). A cote d'un coffre de cle, la salle est resolue quand la cle
+#    a ete prise dans le coffre (demande de Luca apres essai, 2026-12-11) ; si on l'y remet, la cloche repart.
 #  - Monstres (mod donjon 4.28.0) : les zombies et squelettes du donjon deviennent sentinelles de racines et archers d'ecorce.
 # Ajoute ses fonctions et ses lignes au datapack d'un monde deja pose ; le relancer ne double rien.
 #   python atelier/scripts/suspendu_retours.py "<monde>/datapacks/atelier"
@@ -12,12 +14,15 @@ from pathlib import Path
 MARQUE = "# [claude-build] retours"
 DEVANT_PORTES = (0, 30, -36)            # face aux trois portes, au milieu de la salle 1
 REGARD = 180                            # vers les portes
-# nom : (x, y, z, orientation du bouton, endroit)
+# nom : (x, y, z, orientation du bouton, endroit, condition de salle resolue)
 CLOCHES = {
-    "jaune": (12, 13, -38, "north", "salle de l'enigme musicale, a cote du coffre de la cle jaune"),
-    "rouge": (153, -17, 98, "north", "ile de la cle rouge, a cote de son coffre"),
-    "boss": (239, 4, -28, "west", "petite salle derriere la sortie du boss"),
+    "jaune": (12, 13, -38, "north", "salle de l'enigme musicale, a cote du coffre de la cle jaune", "#prise_jaune suspendu matches 1"),
+    "rouge": (153, -17, 98, "north", "ile de la cle rouge, a cote de son coffre", "#prise_rouge suspendu matches 1"),
+    "boss": (239, 4, -28, "west", "petite salle derriere la sortie du boss", "#boss suspendu matches 3"),
 }
+# nom : (coffre de la cle, cle) ; #prise_<nom> vaut 1 quand le coffre est la et que la cle n'y est plus
+COFFRES = {"jaune": ((12, 13, -36), "donjon:cle_verte"),          # l enigme musicale donne la cle verte (salle des vagues)
+           "rouge": ((153, -17, 100), "donjon:cle_rouge")}
 
 
 def fonctions():
@@ -37,19 +42,30 @@ def fonctions():
         f"spawnpoint @s {x} {y} {z} {REGARD}",
         'title @s actionbar {"text":"Tu reviens devant les trois portes","color":"gold"}',
         "execute at @s run playsound minecraft:block.bell.resonate player @s ~ ~ ~ 1 1.2"]) + "\n"
-    for nom, (cx, cy, cz, sens, endroit) in CLOCHES.items():
+    for nom, (cx, cy, cz, sens, endroit, _) in CLOCHES.items():
         f[f"suspendu_cloche_{nom}"] = "\n".join([
-            f"# [claude-build] Pose la cloche de racine ({endroit}), une seule fois.",
+            f"# [claude-build] Sa salle est resolue : la cloche de racine apparait ({endroit}).",
             f"scoreboard players set #cloche_{nom} suspendu 1",
-            f"setblock {cx} {cy} {cz} donjon:cloche_racine[face=floor,facing={sens},powered=false]"]) + "\n"
+            f"setblock {cx} {cy} {cz} donjon:cloche_racine[face=floor,facing={sens},powered=false]",
+            f"execute positioned {cx} {cy} {cz} run particle minecraft:happy_villager ~0.5 ~0.5 ~0.5 0.3 0.3 0.3 0.1 15"]) + "\n"
+        f[f"suspendu_cloche_{nom}_retire"] = "\n".join([
+            f"# [claude-build] Sa salle n'est plus resolue (remise a zero) : la cloche de racine disparait ({endroit}).",
+            f"scoreboard players set #cloche_{nom} suspendu 0",
+            f"execute if block {cx} {cy} {cz} donjon:cloche_racine run setblock {cx} {cy} {cz} minecraft:air"]) + "\n"
     return f
 
 
 def lignes_tick():
     out = [MARQUE, "execute as @a[tag=!suspendu_ici] run function atelier:suspendu_arrivee"]
-    for nom, (cx, cy, cz, _, _) in CLOCHES.items():
-        out.append(f"execute unless score #cloche_{nom} suspendu matches 1 if loaded {cx} {cy} {cz} if block {cx} {cy} {cz} minecraft:air "
-                   f"run function atelier:suspendu_cloche_{nom}")
+    for nom, ((kx, ky, kz), cle) in COFFRES.items():
+        out.append(f"scoreboard players set #prise_{nom} suspendu 0")
+        out.append(f"execute if block {kx} {ky} {kz} minecraft:chest unless data block {kx} {ky} {kz} Items[{{id:\"{cle}\"}}] "
+                   f"run scoreboard players set #prise_{nom} suspendu 1")
+    for nom, (cx, cy, cz, _, _, resolue) in CLOCHES.items():
+        out.append(f"execute if score {resolue} unless score #cloche_{nom} suspendu matches 1 if loaded {cx} {cy} {cz} "
+                   f"if block {cx} {cy} {cz} minecraft:air run function atelier:suspendu_cloche_{nom}")
+        out.append(f"execute unless score {resolue} if score #cloche_{nom} suspendu matches 1 if loaded {cx} {cy} {cz} "
+                   f"run function atelier:suspendu_cloche_{nom}_retire")
         out.append(f"execute if block {cx} {cy} {cz} donjon:cloche_racine[powered=true] positioned {cx} {cy} {cz} "
                    f"as @a[distance=..4,gamemode=!spectator] run function atelier:suspendu_retour")
     return out

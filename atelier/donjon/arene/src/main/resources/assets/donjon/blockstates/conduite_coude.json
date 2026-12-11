@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "donjon:block/piscine/conduite_coude"
+    },
+    "facing=east": {
+      "model": "donjon:block/piscine/conduite_coude",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "donjon:block/piscine/conduite_coude",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "donjon:block/piscine/conduite_coude",
+      "y": 270
+    }
+  }
+}

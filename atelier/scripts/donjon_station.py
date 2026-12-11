@@ -19,6 +19,7 @@ import station_acte1 as a1  # noqa: E402
 import station_cine  # noqa: E402
 import station_create  # noqa: E402
 import station_logique  # noqa: E402
+import station_scenes  # noqa: E402
 import station_secteurs  # noqa: E402
 import suspendu_cine as sc  # noqa: E402
 from suspendu_outils import ecrire_structure  # noqa: E402
@@ -34,8 +35,12 @@ Z_COUPURE = 131                                              # deux structures :
 DUREE_EAU = 300                                              # la mise en eau : 15 s, la camera monte avec la surface
 DUREE_SAS = 110
 CAPE = "donjon:cape_lestee"
-ARC = ',HandItems:[{id:"minecraft:bow",count:1},{}]'                  # un squelette invoque par commande n'a pas d'arc : on le lui donne
 
+
+
+# Les tags de fonctions ecrits dans le datapack : tick et chargement ; le mod appelle donjon:leviathan_phase2 quand le Leviathan passe en 2e phase.
+ETIQUETTES = (("minecraft", "tick", ["atelier:station_tick"]), ("minecraft", "load", ["atelier:station_charger"]),
+              ("donjon", "leviathan_phase2", ["atelier:station_boss_renforts"]))
 
 def monde(p):
     return tuple(ORIGINE[i] + p[i] for i in range(3))
@@ -86,10 +91,7 @@ def panneau_debout(p, rotation, lignes, eau):
 
 def panneaux(infos):
     """(case du panneau, sens ou il regarde, lignes). Seulement les reperes de niveau de la Cuve : Luca ne veut aucun panneau qui dise quoi faire (18/11)."""
-    x0, x1, z0, z1 = a1.HALL
-    return [((120, a1.NIVEAUX["haut"] + 1, 124), "north", ("HAUT", "76", "", "")),
-            ((120, a1.NIVEAUX["median"] + 1, 124), "north", ("MEDIAN", "58", "", "")),
-            ((120, a1.NIVEAUX["bas"] + 1, 124), "north", ("BAS", "42", "", ""))]
+    return []                                                       # refonte (Luca, 10/12 : « tout retirer ») : le calcaire de la paroi et une bouee marquent les niveaux
 
 
 def tick_couche(y):
@@ -108,12 +110,16 @@ def fonctions(infos, decalages):
     f["station_charger"] = ("# [claude-build] A chaque chargement : les objectifs du donjon et des cinematiques, pas d'apparition de monstres.\n"
                             "scoreboard objectives add station dummy\nscoreboard objectives add cine dummy\nscoreboard objectives add cine_mode dummy\n"
                             "execute unless score #t cine matches 0.. run scoreboard players set #t cine 0\ngamerule doMobSpawning false\n"
-                            "bossbar add atelier:station \"Station : pompes 0/3\"\nbossbar set atelier:station max 3\nbossbar set atelier:station color blue\nbossbar set atelier:station style notched_6\n"
+                            "bossbar remove atelier:station\n"                                        # la vieille barre « pompes n/3 » d'un monde deja joue
                             # le chrono des deux valves des Turbines : cache tant qu'aucune n'attend l'autre
-                            "bossbar add atelier:station_chrono \"Chrono\"\nbossbar set atelier:station_chrono max 100\nbossbar set atelier:station_chrono color red\n"
+                            "bossbar add atelier:station_chrono \"\"\nbossbar set atelier:station_chrono max 100\nbossbar set atelier:station_chrono color red\n"
                             "bossbar set atelier:station_chrono style notched_10\nbossbar set atelier:station_chrono visible false\n"
+                            "bossbar add atelier:station_vagues \"\"\nbossbar set atelier:station_vagues color red\nbossbar set atelier:station_vagues visible false\n"
                             + "".join(f"execute unless score {v} station matches -2147483648.. run scoreboard players set {v} station 0\n"
-                                      for v in station_logique.VARIABLES + ("#v1", "#v2", "#v3", "#temoins", "#emb", "#eau", "#tic", "#obj", "#vest", "#cape", "#sasp")))
+                                      for v in station_logique.VARIABLES + ("#v1", "#v2", "#v3", "#temoins", "#emb", "#eau", "#tic", "#obj", "#vest", "#cape", "#sasp",
+                                                                                  "#dep", "#attente", "#etape", "#calme") + station_scenes.FILE)
+                            + 'bossbar set atelier:station_chrono name ""\n'
+                            + "function atelier:station_a3_sortir_lits\n")                # un monde deja joue garde le vieux nom de la barre
     x0, x1, z0, z1 = infos["bassin50"]
     coin50, boite50 = boite(x0, infos["fond50"] + 1, z0, x1, a1.SOL, z1)
     rc = int(a1.R_COURSIVE)
@@ -135,6 +141,7 @@ def fonctions(infos, decalages):
             f"execute if score #vest station matches 1 if score #cape station matches 0 unless data block {txt(infos['casier'])} Items[{{id:\"{CAPE}\"}}] run function atelier:station_cape_prise",
             f"execute if score #cape station matches 1 if score #sasp station matches 0 if block {txt(infos['levier_sas'])} donjon:levier_station[powered=true] run function atelier:station_levier_sas",
             f"execute if score #eau station matches 0 positioned {coin_cuve} if entity @a[gamemode=!spectator,{boite_cuve}] run function atelier:station_mise_en_eau",
+            *station_scenes.tick(*boite(115, a1.SOL + 1, 204, 124, a1.SOL + 3, a1.HALL[3])),
             *tick_suite]
     f["station_tick"] = "\n".join(tick) + "\n"
     # les trois valves de la piscine (un clic droit chacune, dans n'importe quel ordre) : un trait de lumiere part de la valve vers son voyant, au-dessus de la porte du Vestiaire, et l'allume en arrivant
@@ -158,13 +165,15 @@ def fonctions(infos, decalages):
             f"execute positioned {ctr(voy)} run playsound minecraft:block.copper_bulb.turn_on master @a[distance=..80] ~ ~ ~ 2 0.8",
             f"execute positioned {ctr(voy)} run playsound minecraft:block.note_block.chime master @a[distance=..60] ~ ~ ~ 2 {0.7 + 0.25 * k:.2f}",
             f"execute positioned {ctr(voy)} run particle minecraft:end_rod ~ ~ ~ 0.3 0.3 0.3 0.1 25 force",
+            f"function atelier:station_scene_volant_{k}",
             "execute if score #temoins station matches 3 run function atelier:station_vestiaire_ouvrir", "kill @s"]) + "\n"
     f["station_embuscade"] = "\n".join([
-        "# [claude-build] Un joueur descend dans le bassin de 50 m : embuscade (une seule fois) : six zombies et deux squelettes surgissent du fond.",
+        "# [claude-build] Un joueur descend dans le bassin de 50 m : embuscade (une seule fois) : huit baigneurs noyes surgissent du fond (Luca, 10/12 :",
+        "# des zombies et des squelettes sans arc n'ont pas de sens dans une piscine).",
         "scoreboard players set #emb station 1",
-        *[f"summon minecraft:{'skeleton' if i % 4 == 3 else 'zombie'} {txt(p)} {{Tags:[\"station_emb\"],PersistenceRequired:1b{ARC if i % 4 == 3 else ''}}}" for i, p in enumerate(infos["embuscade"])],
+        *[f"summon donjon:baigneur_noye {txt(p)} {{Tags:[\"station_emb\"],PersistenceRequired:1b}}" for p in infos["embuscade"]],
         *[f"execute positioned {txt(p)} run particle minecraft:poof ~ ~0.5 ~ 0.4 0.4 0.4 0.05 20" for p in infos["embuscade"]],
-        f"execute positioned {coin50} run playsound minecraft:entity.zombie.ambient hostile @a[distance=..60] ~ ~ ~ 2 0.6"]) + "\n"
+        f"execute positioned {coin50} run playsound minecraft:entity.drowned.ambient hostile @a[distance=..60] ~ ~ ~ 2 0.6"]) + "\n"
     cp = infos["coffre_piscine"]
     f["station_embuscade_fin"] = "\n".join([
         "# [claude-build] Les monstres du bassin sont tous vaincus : un coffre apparait au fond de la piscine, qui est vide (a remplir par Luca).", "scoreboard players set #emb station 2",
@@ -178,24 +187,24 @@ def fonctions(infos, decalages):
         "data modify entity @e[type=donjon:porte_station,tag=station_porte_vestiaire,limit=1] Ouverte set value 1b",
         f"execute positioned {txt((pv['x'], pv['y'] + 1, pv['z']))} run playsound minecraft:block.piston.extend master @a[distance=..60] ~ ~ ~ 3 0.5",
         f"execute positioned {txt((pv['x'], pv['y'] + 1, pv['z']))} run playsound minecraft:block.iron_door.open master @a[distance=..60] ~ ~ ~ 2 0.5",
-        "schedule function atelier:station_vestiaire_barriere 40t"]) + "\n"
+        "schedule function atelier:station_vestiaire_barriere 40t", "function atelier:station_scene_cape"]) + "\n"
     cases_v = infos["porte_vestiaire"]
     f["station_vestiaire_barriere"] = ("# [claude-build] La porte du Vestiaire a fini de monter : le passage est libre.\n"
                                        f"fill {txt(min(cases_v))} {txt(max(cases_v))} minecraft:air replace minecraft:barrier\n")
     f["station_vestiaire_entree"] = "\n".join([
-        "# [claude-build] Un joueur entre au Vestiaire (une seule fois) : le message dit ou est la cape. Execute positionne au coin du Vestiaire.",
-        "scoreboard players set #vest station 1",
-        f'title @a[{bv}] actionbar {{"text":"La Cape lestée se trouve dans l\'une des cabines orange","color":"gold"}}',
-        f'tellraw @a[{bv}] {{"text":"La Cape lestée se trouve dans l\'une des cabines orange.","color":"gold"}}']) + "\n"
+        "# [claude-build] Un joueur entre au Vestiaire (une seule fois). Plus de message : la scene « cape » a montre le casier (refonte, 10/12).",
+        "scoreboard players set #vest station 1"]) + "\n"
     lv = infos["levier_sas"]
     f["station_cape_prise"] = "\n".join([
         "# [claude-build] La cape a quitte le casier : un levier apparait dans le Vestiaire (au mur, pres de l'entree) : il ouvre la grande porte du Sas.", "scoreboard players set #cape station 1",
         f"setblock {txt(lv)} donjon:levier_station[{a1.LEVIER_SAS_ETAT}]",
         f"execute positioned {txt(lv)} run particle minecraft:end_rod ~0.5 ~1 ~0.5 0.3 0.6 0.3 0.05 40 force",
-        f"execute positioned {txt(lv)} run playsound minecraft:block.beacon.activate master @a[distance=..80] ~ ~ ~ 2 1.4"]) + "\n"
+        f"execute positioned {txt(lv)} run playsound minecraft:block.beacon.activate master @a[distance=..80] ~ ~ ~ 2 1.4",
+        "function atelier:station_scene_levier_sas"]) + "\n"
     f["station_levier_sas"] = "\n".join([
         "# [claude-build] Le levier du Sas est tire : la porte du Sas monte, en cinematique (ou tout de suite si une autre est en cours).",
-        "scoreboard players set #sasp station 1", "scoreboard players operation #libre cine = #t cine",
+        "scoreboard players set #sasp station 1", "scoreboard players set #etape station 0", "scoreboard players set #calme station 0",
+        "scoreboard players operation #libre cine = #t cine",
         "execute if score #libre cine matches 0 run function atelier:station_cine_debut_sas",
         "execute unless score #libre cine matches 0 run function atelier:station_sas_ouvrir"]) + "\n"
     vanne = infos["vanne_sas"]
@@ -215,8 +224,11 @@ def fonctions(infos, decalages):
         f[f"station_eau_{y}"] = "\n".join([f"# [claude-build] La mise en eau : la couche {y} de la Grande Cuve.",
                                           *[f"fill {txt((xa, y, z))} {txt((xb, y, z))} minecraft:water replace minecraft:air" for (xa, xb, z) in rangees],
                                           *a1.commandes_echelles(infos["echelles"], y, True, txt)]) + "\n"
-    f["station_eau_tout"] = "\n".join(["# [claude-build] La Cuve se remplit d'un coup (une autre cinematique est en cours).", *[f"function atelier:station_eau_{y}" for y in range(bas, haut + 1)], f"scoreboard players set #niv station {haut}", "function atelier:station_bouches_ouvrir",
-                                       'tellraw @a {"text":"La Grande Cuve est pleine.","color":"aqua"}']) + "\n"
+    f["station_cuve_noyes"] = "\n".join(["# [claude-build] La Cuve est pleine : trois noyes a trident y rodent (refonte : des monstres d'eau, la ou ils ont du sens).",
+        *[f"summon minecraft:drowned {txt(p)} {{Tags:[\"station_emb\"],PersistenceRequired:1b,HandItems:[{{id:\"minecraft:trident\",count:1}},{{}}],HandDropChances:[0.0f,0.0f]{station_logique.FORT}}}"
+          for p in ((108.5, 60, 92.5), (131.5, 52, 101.5), (118.5, 44, 84.5), (125.5, 56, 80.5), (112.5, 48, 104.5))]]) + "\n"
+    f["station_eau_tout"] = "\n".join(["# [claude-build] La Cuve se remplit d'un coup (une autre cinematique est en cours).", "function atelier:station_cuve_noyes", "function atelier:station_scene_bouche_a", *[f"function atelier:station_eau_{y}" for y in range(bas, haut + 1)], f"scoreboard players set #niv station {haut}", "function atelier:station_bouches_ouvrir",
+                                       ]) + "\n"
     f["station_vider"] = "\n".join(["# [claude-build] Vide la Grande Cuve (remise a zero) : l'eau redevient de l'air, couche par couche.",
                                     *[f"fill {txt((xa, y, z))} {txt((xb, y, z))} minecraft:air replace minecraft:water" for y in range(bas, a1.SOL) for (xa, xb, z) in rangees],
                                     *[c for y in range(bas, a1.SOL) for c in a1.commandes_echelles(infos["echelles"], y, False, txt)]]) + "\n"
@@ -226,39 +238,29 @@ def fonctions(infos, decalages):
         "execute if score #libre cine matches 0 run function atelier:station_cine_debut_eau",
         "execute unless score #libre cine matches 0 run function atelier:station_eau_tout"]) + "\n"
     # les deux cinematiques
-    ev_sas = {2: ['title @a[tag=cine] actionbar {"text":"…","color":"gray"}'],
-              12: ["execute as @a[tag=cine] at @s run playsound minecraft:block.copper_grate.step master @s ~ ~ ~ 1 0.5", "execute as @a[tag=cine] at @s run playsound minecraft:block.chain.place master @s ~ ~ ~ 1 0.5"],
+    ev_sas = {12: ["execute as @a[tag=cine] at @s run playsound minecraft:block.copper_grate.step master @s ~ ~ ~ 1 0.5", "execute as @a[tag=cine] at @s run playsound minecraft:block.chain.place master @s ~ ~ ~ 1 0.5"],
               25: ["function atelier:station_sas_ouvrir", "execute as @a[tag=cine] at @s run playsound minecraft:block.beacon.activate master @s ~ ~ ~ 1 1.2"],
               34: [station_cine.son("chime", 0.75)], 38: [station_cine.son("chime", 0.94)], 42: [station_cine.son("chime", 1.12)], 47: [station_cine.son("chime", 1.5)]}
-    ev_eau = {2: ['title @a[tag=cine] actionbar {"text":"La station se met en route…","color":"gray"}', "execute as @a[tag=cine] at @s run playsound minecraft:block.beacon.activate master @s ~ ~ ~ 1 0.5",
+    ev_eau = {2: ["execute as @a[tag=cine] at @s run playsound minecraft:block.beacon.activate master @s ~ ~ ~ 1 0.5",
                   "execute as @a[tag=cine] at @s run playsound minecraft:block.piston.extend master @s ~ ~ ~ 1 0.4"]}
     for y in range(bas, haut + 1):
         ev_eau.setdefault(tick_couche(y), []).append(f"function atelier:station_eau_{y}")
     for t in range(10, DUREE_EAU - 10, 30):
         ev_eau.setdefault(t, []).append("execute as @a[tag=cine] at @s run playsound minecraft:block.water.ambient master @s ~ ~ ~ 1 0.7")
         ev_eau.setdefault(t + 5, []).append(f"execute positioned {txt(cuve_c)} run particle minecraft:bubble_column_up ~ ~-40 ~ 12 2 12 0.1 200 force")
-    ev_eau.setdefault(DUREE_EAU - 14, []).extend([station_cine.son("chime", 1.0), 'title @a[tag=cine] actionbar {"text":"La Grande Cuve est pleine. Plonge !","color":"aqua"}'])
+    ev_eau.setdefault(DUREE_EAU - 14, []).append(station_cine.son("chime", 1.0))
     ev_eau.setdefault(DUREE_EAU - 10, []).append(station_cine.son("chime", 1.26))
     ev_eau.setdefault(DUREE_EAU - 6, []).append(station_cine.son("chime", 1.5))
-    ev_eau.setdefault(DUREE_EAU - 4, []).extend([f"scoreboard players set #niv station {haut}", "function atelier:station_bouches_ouvrir"])
+    ev_eau.setdefault(DUREE_EAU - 4, []).extend([f"scoreboard players set #niv station {haut}", "function atelier:station_bouches_ouvrir",
+                                                 "function atelier:station_cuve_noyes", "function atelier:station_scene_bouche_a"])      # puis les trois bouches, a la suite
     scenes = {"sas": {"cles": scene_sas(infos), "duree": DUREE_SAS, "centre": txt((120, a1.SOL + 1, 190)), "rayon": 140, "evenements": ev_sas},
               "eau": {"cles": scene_eau(infos), "duree": DUREE_EAU, "centre": txt(cuve_c), "rayon": 50, "evenements": ev_eau}}
     scenes.update(scenes_suite)
-    f.update(station_cine.fonctions(scenes, ORIGINE))
-    # l'objectif du moment (toutes les 2 s, en barre d'action) et la barre de progression des pompes, pour qui est dans la station
-    zone = f"x={ORIGINE[0]},y={ORIGINE[1]},z={ORIGINE[2]},dx={SX - 1},dy={SY + 4},dz={SZ - 1}"
-    obj = ["# [claude-build] L'objectif du moment, en barre d'action, et la barre des pompes, pour qui est dans la station (toutes les 2 s).",
-           "scoreboard players set #obj station 0",
-           f"bossbar set atelier:station players @a[{zone}]",
-           f'execute if score #temoins station matches ..2 run title @a[{zone}] actionbar [{{"text":"Hall : tourne les 3 valves (","color":"aqua"}},{{"score":{{"name":"#temoins","objective":"station"}},"color":"white"}},{{"text":"/3)","color":"aqua"}}]',
-           f'execute if score #temoins station matches 3 if score #cape station matches 0 run title @a[{zone}] actionbar {{"text":"Prends la Cape lestée au Vestiaire","color":"aqua"}}',
-           f'execute if score #cape station matches 1 if score #sasp station matches 0 if score #eau station matches 0 run title @a[{zone}] actionbar {{"text":"Tire le levier qui est apparu au Vestiaire","color":"aqua"}}',
-           f'execute if score #eau station matches 1 unless score #niv station matches 1.. run title @a[{zone}] actionbar {{"text":"La Grande Cuve se remplit…","color":"aqua"}}',
-           f'execute if score #pompes station matches 3 if score #lg station matches 0 run title @a[{zone}] actionbar {{"text":"La vanne D est ouverte : la Cheminée, au fond de la Cuve","color":"gold"}}',
-           f'execute if score #lg station matches 1 if score #boss station matches 0 run title @a[{zone}] actionbar {{"text":"Saute du plongeoir dans le tourbillon","color":"gold"}}',
-           f'execute if score #boss station matches 1 if entity @e[tag=station_cristal] run title @a[{zone}] actionbar {{"text":"Brise les cristaux : ils soignent le Léviathan","color":"aqua"}}',
-           f'execute if score #boss station matches 1 unless entity @e[tag=station_cristal] run title @a[{zone}] actionbar {{"text":"Abats le Léviathan","color":"red"}}',
-           f'execute if score #boss station matches 2 run title @a[{zone}] actionbar {{"text":"L\'Exutoire est ouvert, près du Réservoir","color":"gold"}}']
+    scenes.update(station_scenes.scenes(txt, station_cine.son, infos2))
+    f.update(station_cine.fonctions(scenes, ORIGINE, camera=sc.AFFICHAGE))       # l'item_display : aucun spectateur ne voit la camera
+    f.update(station_scenes.fonctions())
+    obj = ["# [claude-build] Plus d'objectif affiche (refonte, Luca : « tout retirer ») : les scenes montrent ou aller. Reste le compteur.",
+           "scoreboard players set #obj station 0"]
     f["station_objectif"] = "\n".join(obj) + "\n"
     # les panneaux : ou l'on est, ou l'on va (poses a la pose et a chaque remise a zero)
     f["station_panneaux"] = "\n".join(["# [claude-build] Les panneaux de la station (une seule rangee de texte par ligne).",
@@ -267,7 +269,6 @@ def fonctions(infos, decalages):
     f["station_reset"] = "\n".join([
         "# [claude-build] Remise a zero : cinematique arretee, monstres retires, volants baisses, temoins eteints, Sas referme, casier referme, Cuve videe, scores a zero.",
         "function atelier:station_cine_fin", "kill @e[tag=station_emb]",
-        "function atelier:station_panneaux", "bossbar set atelier:station value 0", "bossbar set atelier:station name \"Station : pompes 0/3\"",
         *[f"setblock {txt(p)} minecraft:waxed_copper_bulb[lit=false,powered=false]" for p in infos["temoins_sas"] + infos["temoins_pompes"]],
         "kill @e[type=minecraft:marker,tag=station_trait_1]", "kill @e[type=minecraft:marker,tag=station_trait_2]", "kill @e[type=minecraft:marker,tag=station_trait_3]",
         "schedule clear atelier:station_vestiaire_barriere", "schedule clear atelier:station_sas_barriere",
@@ -279,7 +280,8 @@ def fonctions(infos, decalages):
         f"setblock {txt((infos['casier'][0], infos['casier'][1] + 1, infos['casier'][2]))} minecraft:air", f"setblock {txt(infos['casier'])} minecraft:air",
         f"setblock {txt(infos['casier'])} donjon:casier[facing=north,couleur=orange]{{Items:[{{Slot:13b,id:\"{CAPE}\",count:1}}]}}",
         "function atelier:station_vider", *reset_suite,
-        *[f"scoreboard players set {v} station 0" for v in ("#v1", "#v2", "#v3", "#cv1", "#cv2", "#cv3", "#temoins", "#emb", "#eau", "#tic", "#obj", "#vest", "#cape", "#sasp")],
+        *[f"scoreboard players set {v} station 0" for v in ("#v1", "#v2", "#v3", "#cv1", "#cv2", "#cv3", "#temoins", "#emb", "#eau", "#tic", "#obj", "#vest", "#cape", "#sasp",
+                                                                "#dep", "#attente", "#etape", "#calme") + station_scenes.FILE],
         'tellraw @a {"text":"Station remise à zéro.","color":"gray"}']) + "\n"
     # la pose : le gabarit tient en 225 chunks (moins des 256 d'un forceload)
     a, b = monde((0, 0, 0)), monde((SX - 1, 0, SZ - 1))
@@ -304,9 +306,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--monde", default=NOM_MONDE)
     ap.add_argument("--zip", action="store_true")
+    ap.add_argument("--saves", type=Path, default=SAVES, help="dossier des mondes (par defaut celui du client de test)")
     args = ap.parse_args()
     options = {"couches": COUCHES, "difficulte": 2, "apparition": (-1, HERBE + 1, 3), "mode_jeu": 0}
-    save = monde_atelier.trouver_ou_creer_monde(args.monde, SAVES, **options)
+    save = monde_atelier.trouver_ou_creer_monde(args.monde, args.saves, **options)
     print(f"[0] monde « {args.monde} » -> dossier {save.name}", flush=True)
     exports = RACINE / "exports"
     dp = monde_atelier.datapack(save)
@@ -334,8 +337,8 @@ def main():
         ancien.unlink()
     for nom, texte in textes.items():
         (fn / f"{nom}.mcfunction").write_text(texte, encoding="utf-8")
-    for etiquette, valeurs in (("tick", ["atelier:station_tick"]), ("load", ["atelier:station_charger"])):
-        chemin = dp / f"data/minecraft/tags/function/{etiquette}.json"
+    for espace, etiquette, valeurs in ETIQUETTES:
+        chemin = dp / f"data/{espace}/tags/function/{etiquette}.json"
         chemin.parent.mkdir(parents=True, exist_ok=True)
         existantes = json.loads(chemin.read_text(encoding="utf-8"))["values"] if chemin.exists() else []
         chemin.write_text(json.dumps({"values": existantes + [v for v in valeurs if v not in existantes]}, indent=2), encoding="utf-8")

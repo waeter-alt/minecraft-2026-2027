@@ -8,7 +8,12 @@ public final class LeviathanLogique {
     private LeviathanLogique() {
     }
 
-    public enum Attaque { MORSURE, RAYON, QUEUE, PLONGEE }
+    public enum Attaque { MORSURE, RAYON, QUEUE, PLONGEE, TOURBILLON }
+
+    /** Pause entre deux attaques en phase 1, en ticks (refonte 11/12, Luca : « trop simple » ; avant 90). */
+    public static final int PAUSE = 50;
+    /** Le tourbillon aspire les joueurs a moins de tant de blocs de la tete. */
+    public static final double RAYON_TOURBILLON = 22.0;
 
     /**
      * Choisit la prochaine attaque : le coup de queue des qu'un joueur est pres de la queue, sinon un tirage entre morsure et rayon (phase 1)
@@ -20,9 +25,22 @@ public final class LeviathanLogique {
         }
         int t = tirage.applyAsInt(100);
         if (phase >= 2) {
-            return t < 35 ? Attaque.MORSURE : t < 65 ? Attaque.RAYON : Attaque.PLONGEE;
+            return t < 30 ? Attaque.MORSURE : t < 55 ? Attaque.RAYON : t < 75 ? Attaque.TOURBILLON : Attaque.PLONGEE;
         }
-        return t < 55 ? Attaque.MORSURE : Attaque.RAYON;
+        return t < 40 ? Attaque.MORSURE : t < 70 ? Attaque.RAYON : Attaque.TOURBILLON;
+    }
+
+    /** Morsures d'affilee : une en phase 1, trois en phase 2. */
+    public static int morsuresEnchainees(int phase) {
+        return phase >= 2 ? 3 : 1;
+    }
+
+    /** Vitesse ajoutee par tick vers la tete pendant le tourbillon, a `distance` blocs : plus fort pres de la gueule, nul hors du rayon, toujours moins que la nage. */
+    public static double aspiration(double distance) {
+        if (distance > RAYON_TOURBILLON) {
+            return 0.0;
+        }
+        return 0.12 + 0.14 * (1.0 - distance / RAYON_TOURBILLON);
     }
 
     /** La perle n'est atteignable que pendant `dureeExposition` ticks apres le rayon. */

@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "donjon:block/piscine/conduite_bride"
+    },
+    "facing=east": {
+      "model": "donjon:block/piscine/conduite_bride",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "donjon:block/piscine/conduite_bride",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "donjon:block/piscine/conduite_bride",
+      "y": 270
+    }
+  }
+}

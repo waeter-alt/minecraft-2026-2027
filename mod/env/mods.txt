@@ -38,7 +38,7 @@ both spell-engine
 both spell-power
 both structure-pool-api
 both wizards
-both local:atelier/exports/donjon-4.28.0.jar
+both local:atelier/exports/donjon-4.32.0.jar
 client fancymenu
 client konkrete
 client melody
@@ -56,10 +56,16 @@ both local:launcher/pack/files/kodistan-packs-1.0.0.jar
 # Les tests d'arène sauvegardent et rendent les emplacements Accessories (ArenaSessionTests) : Accessories et sa bibliothèque owo
 gametest accessories
 gametest owo-lib
-# L'équipement d'arène (grappin, paravoile, cape lestée) et le crochet retiré des zones sûres : le mod donjon (exige Accessories)
-gametest local:atelier/exports/donjon-4.28.0.jar
-# Les sorts de zone entre camps (ArenaCombatTests) : Spell Engine et ce qu'il exige
+# L'équipement d'arène (grappin, paravoile, cape lestée) et le crochet retiré des zones sûres : le mod donjon (exige Accessories),
+# même version que le jeu
+gametest local:atelier/exports/donjon-4.32.0.jar
+# Les sorts de zone entre camps (ArenaCombatTests) et SpellCostTests (un vrai sort des Wizards, sans rune) : Spell Engine,
+# les Wizards et ce qu'ils exigent
 gametest spell-engine
 gametest spell-power
 gametest cloth-config
 gametest playeranimator
+gametest runes
+gametest wizards
+gametest armor-model-api
+gametest structure-pool-api

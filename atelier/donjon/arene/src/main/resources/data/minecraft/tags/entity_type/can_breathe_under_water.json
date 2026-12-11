@@ -1,4 +1,7 @@
 {
   "replace": false,
-  "values": ["donjon:scaphandrier"]
+  "values": [
+    "donjon:scaphandrier",
+    "donjon:anguille"
+  ]
 }

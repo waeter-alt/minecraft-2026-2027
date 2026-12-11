@@ -43,6 +43,27 @@ class TestMonstres(unittest.TestCase):
         self.assertIn("Vainquez les 3 sentinelles", self.lire("suspendu_s1_debut"))
         self.assertEqual(AUTRE, self.lire("autre"))
 
+    def test_cloches_seulement_salle_resolue(self):
+        sys.argv = ["x", str(self.pack)]
+        suspendu_retours.main()
+        tick = self.lire("suspendu_tick")
+        for nom, coffre, cle in (("jaune", "12 13 -36", "cle_verte"), ("rouge", "153 -17 100", "cle_rouge")):    # cle prise dans son coffre
+            self.assertIn(f"scoreboard players set #prise_{nom} suspendu 0", tick)
+            self.assertIn(f"execute if block {coffre} minecraft:chest unless data block {coffre} Items[{{id:\"donjon:{cle}\"}}] "
+                          f"run scoreboard players set #prise_{nom} suspendu 1", tick)
+            self.assertLess(tick.index(f"#prise_{nom} suspendu 0"), tick.index(f"run function atelier:suspendu_cloche_{nom}"))
+        for nom, condition in (("jaune", "#prise_jaune suspendu matches 1"), ("rouge", "#prise_rouge suspendu matches 1"), ("boss", "#boss suspendu matches 3")):
+            pose = [l for l in tick.splitlines() if l.endswith(f"run function atelier:suspendu_cloche_{nom}")]
+            retire = [l for l in tick.splitlines() if l.endswith(f"run function atelier:suspendu_cloche_{nom}_retire")]
+            self.assertEqual(1, len(pose), nom)
+            self.assertIn(f"if score {condition}", pose[0])
+            self.assertEqual(1, len(retire), nom)
+            self.assertIn(f"unless score {condition}", retire[0])
+            self.assertIn(f"if score #cloche_{nom} suspendu matches 1", retire[0])
+            r = self.lire(f"suspendu_cloche_{nom}_retire")
+            self.assertIn(f"scoreboard players set #cloche_{nom} suspendu 0", r)
+            self.assertIn("minecraft:air", r)
+
     def test_idempotent(self):
         sys.argv = ["x", str(self.pack)]
         suspendu_retours.main()

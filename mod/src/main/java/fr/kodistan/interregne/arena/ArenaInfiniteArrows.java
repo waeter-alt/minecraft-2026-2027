@@ -19,7 +19,8 @@ import net.neoforged.neoforge.event.entity.living.LivingGetProjectileEvent;
  * believe there is an arrow, or the bow never starts drawing.
  * <p>
  * Spell Engine's item costs (the Archère's {@code barrage} and {@code magic_arrow}) do not go through this event: they
- * depend on the server's {@code spell_cost_item_allowed}, set by the fix/sorts-sans-runes PR.
+ * are off for the whole game through {@code spell_cost_item_allowed: false} in env/config/spell_engine/server.json5
+ * (checked by SpellCostTests), so nothing here depends on runes.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID)
 public final class ArenaInfiniteArrows
