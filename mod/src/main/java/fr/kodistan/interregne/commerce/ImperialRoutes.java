@@ -199,7 +199,7 @@ public final class ImperialRoutes extends SavedData
         if (!started)
         {
             fail(level, id, market);
-            return "Le Marché impérial est trop loin (plus de " + RoutePlanning.MAX_DISTANCE + " blocs) : aucune route possible.";
+            return "Les Entrepôts de la Couronne sont trop loin (plus de " + RoutePlanning.MAX_DISTANCE + " blocs) : aucune route possible.";
         }
         return null;
     }
@@ -213,7 +213,7 @@ public final class ImperialRoutes extends SavedData
             return;
         }
         get(level.getServer()).abandon(level.getServer(), colony, market);
-        tell(level, colonyId, "Aucune route possible jusqu'au Marché impérial : " + Config.IMPERIAL_ROAD_COST.get() + " couronnes rendues au trésor.");
+        tell(level, colonyId, "Aucune route possible jusqu'aux Entrepôts de la Couronne : " + Config.IMPERIAL_ROAD_COST.get() + " couronnes rendues au trésor.");
     }
 
     private static void tell(final ServerLevel level, final int colonyId, final String text)

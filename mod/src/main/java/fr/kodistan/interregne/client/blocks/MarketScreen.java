@@ -16,7 +16,7 @@ import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
- * The imperial market: one row per crate, under small column heads (with, on their right, what pays here: the colony's
+ * The Entrepôts de la Couronne: one row per crate, under small column heads (with, on their right, what pays here: the colony's
  * treasury and the purse together; under the rows when the heads also hold VENDRE and ACHETER). Each row has the crate, the imperial stock with its gauge (amber when it runs low,
  * prices then climb), what the player carries, and the two prices inside their buttons. Shift trades several at once.
  */
@@ -44,7 +44,7 @@ public final class MarketScreen extends CounterScreen
 
     private MarketScreen(final OpenMarketPayload state)
     {
-        super("Marché impérial", 460, 220);
+        super("Entrepôts de la Couronne", 460, 220);
         this.state = state;
     }
 

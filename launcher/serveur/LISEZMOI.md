@@ -39,7 +39,7 @@ Rien à mettre dans `world/` : le monde se crée au premier démarrage. **Pas de
 
 Luca se donne les droits : `op <son pseudo>` dans la console. Puis, une fois le monde créé (`mod/docs/plan-de-test-playtest.md`, section 0 bis) :
 
-1. `/commerce empire poser` pose le Marché impérial à 6 blocs à l'est du spawn.
+1. `/commerce empire poser` pose les Entrepôts de la Couronne (bloc `marche_imperial`) à 6 blocs à l'est du spawn.
 2. `/commerce empire marches` vérifie qu'il est connu.
 3. `/couronnes frapper` donne des Couronnes de test à qui en veut.
 

@@ -18,7 +18,7 @@ public final class Contract
     public static final int WAITING = 2;
 
     /**
-     * The "buyer" of a sale to the Empire: it accepts at once and pays on arrival, at the Marché's price of that moment.
+     * The "buyer" of a sale to the Empire: it accepts at once and pays on arrival, at the Entrepôts' price of that moment.
      * Such a contract goes straight to {@link #TRANSIT}; {@link #unitPrice} is only the estimate made at departure.
      */
     public static final int IMPERIAL = -1;

@@ -19,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * The road to an ally as the Diplomatie tab sees it: which state shows, when the ends are too far for a road, what it
  * costs against the other roads, that the state survives the trip to the client, and when a world gets its first
- * Marché impérial.
+ * Entrepôts de la Couronne.
  */
 class AllianceRoadTest
 {
