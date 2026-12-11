@@ -2,3 +2,7 @@
 *.sh text eol=lf
 gradlew text eol=lf
 *.afma binary
+# JSON générés par art/cite-kit/gen_kit.py (écrits en LF) : sans ça, core.autocrlf=true les fait voir « modifiés » par les seules fins de ligne
+mod/src/main/resources/assets/interregne/blockstates/**/*.json text eol=lf
+mod/src/main/resources/assets/interregne/models/**/*.json text eol=lf
+mod/src/main/resources/assets/interregne/lang/*.json text eol=lf
