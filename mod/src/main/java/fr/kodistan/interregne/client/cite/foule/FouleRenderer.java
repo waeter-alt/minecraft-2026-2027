@@ -161,7 +161,7 @@ public final class FouleRenderer
                 pose.mulPose(Axis.YP.rotationDegrees(180f - FouleClient.lacet(i, t)));
                 pose.scale(-ECHELLE, -ECHELLE, ECHELLE);
                 pose.translate(0f, -1.501f, 0f);
-                model.renderToBuffer(pose, out, lumiere(mc, i), OverlayTexture.NO_OVERLAY, -1);
+                model.renderToBuffer(pose, out, lumiere(mc, i), OverlayTexture.NO_OVERLAY, FouleClient.teinte(i));
                 pose.popPose();
                 dessinesModele++;
             }
@@ -247,10 +247,11 @@ public final class FouleRenderer
             final float v0 = FouleSkins.index(FouleClient.role(i)) * dv;
             final float v1 = v0 + dv;
             final int light = lumiere(mc, i);
-            out.addVertex(m, x - rx, y, z - rz).setColor(-1).setUv(u0, v1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(nx, 0f, nz);
-            out.addVertex(m, x + rx, y, z + rz).setColor(-1).setUv(u1, v1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(nx, 0f, nz);
-            out.addVertex(m, x + rx, y + HAUT, z + rz).setColor(-1).setUv(u1, v0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(nx, 0f, nz);
-            out.addVertex(m, x - rx, y + HAUT, z - rz).setColor(-1).setUv(u0, v0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(nx, 0f, nz);
+            final int teinte = FouleClient.teinte(i);
+            out.addVertex(m, x - rx, y, z - rz).setColor(teinte).setUv(u0, v1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(nx, 0f, nz);
+            out.addVertex(m, x + rx, y, z + rz).setColor(teinte).setUv(u1, v1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(nx, 0f, nz);
+            out.addVertex(m, x + rx, y + HAUT, z + rz).setColor(teinte).setUv(u1, v0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(nx, 0f, nz);
+            out.addVertex(m, x - rx, y + HAUT, z - rz).setColor(teinte).setUv(u0, v0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(nx, 0f, nz);
             dessinesImposteurs++;
         }
         if (type != null)

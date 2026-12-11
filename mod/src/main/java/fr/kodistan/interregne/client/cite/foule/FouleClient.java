@@ -9,6 +9,7 @@ import fr.kodistan.interregne.cite.foule.FouleVoies;
 import fr.kodistan.interregne.cite.foule.FouleZones;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.api.distmarker.Dist;
@@ -40,6 +41,14 @@ public final class FouleClient
     /** A jump farther than this between two ticks (a far one's burst, a turn at a crossing) is not smoothed. */
     private static final double SAUT = 1.5;
     private static final double ECART = 0.5;
+    /**
+     * Passers-by per {@link FouleSim#nombre} on this client. The server's count (one per 9 blocks of way, spread over the
+     * whole city) left the squares sparse to the eye: most of the crowd within 128 blocks stands behind houses and stalls.
+     * Walking costs next to nothing and drawing is capped by {@link FouleNiveaux}, so the client walks more of them.
+     */
+    public static final double FACTEUR = 2.5;
+    /** Widest step to one side of the way (blocks), so the crowd fills a street or a square instead of walking in file. */
+    private static final double COTE = 1.25;
 
     @Nullable
     private static FouleGraphe brut;
@@ -65,6 +74,17 @@ public final class FouleClient
     private static double[] decalZ = new double[0];
     /** Game time until which this one faces {@link #interlocuteur}. */
     private static long[] parle = new long[0];
+    /** Each one's own side of the way, from -1 to 1 (times {@link #COTE}), and the side step it takes now. */
+    private static double[] cote = new double[0];
+    private static double[] coteX = new double[0];
+    private static double[] coteZ = new double[0];
+    /** The side step aimed at (x, z), looked for again every {@link #REVOIR} ticks only: it reads blocks. */
+    private static double[] visX = new double[0];
+    private static double[] visZ = new double[0];
+    private static final int REVOIR = 4;
+    /** A light tint of each one's clothes and face (ARGB), so two passers-by of the same role are never twins. */
+    private static int[] teinte = new int[0];
+    private static final BlockPos.MutableBlockPos CASE = new BlockPos.MutableBlockPos();
 
     static
     {
@@ -99,7 +119,8 @@ public final class FouleClient
 
     private static void construire(final FouleZones zones)
     {
-        final FouleSim s = new FouleSim(FouleVoies.clip(brut, zones), zones, GRAINE);
+        final FouleGraphe clipped = FouleVoies.clip(brut, zones);
+        final FouleSim s = new FouleSim(clipped, zones, GRAINE, (int) Math.round(FouleSim.nombre(clipped) * FACTEUR));
         final int n = s.passants().size();
         x0 = new double[n];
         y0 = new double[n];
@@ -116,6 +137,12 @@ public final class FouleClient
         decalX = new double[n];
         decalZ = new double[n];
         parle = new long[n];
+        cote = new double[n];
+        coteX = new double[n];
+        coteZ = new double[n];
+        visX = new double[n];
+        visZ = new double[n];
+        teinte = new int[n];
         final List<FouleSim.Passant> list = s.passants();
         for (int i = 0; i < n; i++)
         {
@@ -124,6 +151,15 @@ public final class FouleClient
             y0[i] = y1[i] = p.y();
             z0[i] = z1[i] = p.z();
             lacet0[i] = lacet1[i] = p.lacet();
+            // Own hash of the passer-by's seed: FouleSim's draws are not to be reused here
+            long h = p.graine ^ 0x5DEECE66DL;
+            h = (h ^ (h >>> 33)) * 0xFF51AFD7ED558CCDL;
+            h = (h ^ (h >>> 33)) * 0xC4CEB9FE1A85EC53L;
+            h ^= h >>> 33;
+            cote[i] = ((h & 0xFFFF) / 65535.0) * 2 - 1;
+            final float clair = 0.84f + 0.16f * ((h >>> 16) & 0xFF) / 255f;
+            final float chaud = 0.94f + 0.06f * ((h >>> 24) & 0xFF) / 255f;
+            teinte[i] = 0xFF000000 | canal(clair) << 16 | canal(clair * (0.5f + chaud / 2)) << 8 | canal(clair * chaud * chaud);
         }
         sim = s;
         InterregneMod.LOGGER.info("Cité : foule reçue, {} passants sur {} blocs de voie", n, Math.round(s.graphe().longueur()));
@@ -136,7 +172,8 @@ public final class FouleClient
         sim = null;
         niveau = null;
         lie = false;
-        x0 = y0 = z0 = x1 = y1 = z1 = decalX = decalZ = new double[0];
+        x0 = y0 = z0 = x1 = y1 = z1 = decalX = decalZ = cote = coteX = coteZ = visX = visZ = new double[0];
+        teinte = new int[0];
         lacet0 = lacet1 = pas0 = pas1 = ampleur0 = ampleur1 = new float[0];
         parle = new long[0];
     }
@@ -184,7 +221,8 @@ public final class FouleClient
             final FouleSim.Passant p = list.get(i);
             final double nx = p.x();
             final double nz = p.z();
-            final double marche = Math.hypot(nx - x1[i], nz - z1[i]);
+            // Measured on the way itself, without the steps aside of the last tick
+            final double marche = Math.hypot(nx - (x1[i] - decalX[i] - coteX[i]), nz - (z1[i] - decalZ[i] - coteZ[i]));
             final boolean saut = marche > SAUT;
             x0[i] = saut ? nx + decalX[i] : x1[i];
             y0[i] = saut ? p.y() : y1[i];
@@ -201,12 +239,16 @@ public final class FouleClient
             final double cibleZ = d < 1 && d > 1e-3 ? dz / d * ECART : 0;
             decalX[i] += (cibleX - decalX[i]) * 0.3;
             decalZ[i] += (cibleZ - decalZ[i]) * 0.3;
+            cote(s, mc.level, i, p, d < PORTEE, (now + i) % REVOIR == 0);
 
-            x1[i] = nx + decalX[i];
+            x1[i] = nx + decalX[i] + coteX[i];
             y1[i] = p.y();
-            z1[i] = nz + decalZ[i];
+            z1[i] = nz + decalZ[i] + coteZ[i];
             if (saut)
             {
+                coteX[i] = coteZ[i] = 0;
+                x1[i] = nx + decalX[i];
+                z1[i] = nz + decalZ[i];
                 x0[i] = x1[i];
                 z0[i] = z1[i];
             }
@@ -226,6 +268,81 @@ public final class FouleClient
             ampleur1[i] += (vise - ampleur1[i]) * 0.4f;
             pas1[i] += ampleur1[i];
         }
+    }
+
+    /**
+     * Moves the side step of this one toward its own side of the way: the side is taken across the way, the same
+     * whichever way it walks (it does not cross the street at each turn back), fully taken while it is slowed behind
+     * somebody (it walks beside them instead of glued behind), and shortened, down to the middle of the way, where the
+     * step would put it in a wall, over a hole or in a vendor's zone. Far from the player it walks the middle.
+     */
+    private static void cote(final FouleSim s, final ClientLevel level, final int i, final FouleSim.Passant p, final boolean proche, final boolean revoir)
+    {
+        if (!proche)
+        {
+            visX[i] = visZ[i] = 0;
+        }
+        else if (revoir)
+        {
+            double voulu;
+            double ax;
+            double az;
+            final double yaw = Math.toRadians(p.lacet());
+            ax = Math.cos(yaw);
+            az = Math.sin(yaw);
+            if (ax < -1e-6 || (Math.abs(ax) <= 1e-6 && az < 0))
+            {
+                ax = -ax;
+                az = -az;
+            }
+            final double c = p.ralenti() ? Math.copySign(1, cote[i]) : cote[i];
+            voulu = c * COTE;
+            while (Math.abs(voulu) > 0.2 && !libre(s, level, p.x() + ax * voulu, p.y(), p.z() + az * voulu)
+                     || Math.abs(voulu) > 0.2 && !libre(s, level, p.x() + ax * voulu / 2, p.y(), p.z() + az * voulu / 2))
+            {
+                voulu /= 2;
+            }
+            if (Math.abs(voulu) <= 0.2)
+            {
+                voulu = 0;
+            }
+            visX[i] = ax * voulu;
+            visZ[i] = az * voulu;
+        }
+        coteX[i] += (visX[i] - coteX[i]) * 0.12;
+        coteZ[i] += (visZ[i] - coteZ[i]) * 0.12;
+    }
+
+    /** Room for a body standing at this place: no wall at the feet nor at the head, a floor under them, out of any zone. */
+    private static boolean libre(final FouleSim s, final ClientLevel level, final double x, final double y, final double z)
+    {
+        if (s.zones().dedans(x, z))
+        {
+            return false;
+        }
+        final int bx = Mth.floor(x);
+        final int by = Mth.floor(y + 0.1);
+        final int bz = Mth.floor(z);
+        if (!level.hasChunkAt(CASE.set(bx, by, bz)))
+        {
+            return false;
+        }
+        if (!level.getBlockState(CASE).getCollisionShape(level, CASE).isEmpty())
+        {
+            return false;
+        }
+        CASE.set(bx, by + 1, bz);
+        if (!level.getBlockState(CASE).getCollisionShape(level, CASE).isEmpty())
+        {
+            return false;
+        }
+        CASE.set(bx, by - 1, bz);
+        return !level.getBlockState(CASE).getCollisionShape(level, CASE).isEmpty();
+    }
+
+    private static int canal(final float f)
+    {
+        return Mth.clamp(Math.round(f * 255), 0, 255);
     }
 
     // ---- read by the renderer, the interaction and the bench
@@ -268,6 +385,12 @@ public final class FouleClient
     public static float pas(final int i, final float t)
     {
         return Mth.lerp(t, pas0[i], pas1[i]);
+    }
+
+    /** This one's tint, as the color argument of a model or a vertex (ARGB). */
+    public static int teinte(final int i)
+    {
+        return teinte[i];
     }
 
     public static float ampleur(final int i, final float t)
