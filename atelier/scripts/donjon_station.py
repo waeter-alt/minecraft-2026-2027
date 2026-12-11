@@ -107,7 +107,7 @@ def fonctions(infos, decalages):
                             "execute unless score #t cine matches 0.. run scoreboard players set #t cine 0\ngamerule doMobSpawning false\n"
                             "bossbar add atelier:station \"Station : pompes 0/3\"\nbossbar set atelier:station max 3\nbossbar set atelier:station color blue\nbossbar set atelier:station style notched_6\n"
                             # le chrono des deux valves des Turbines : cache tant qu'aucune n'attend l'autre
-                            "bossbar add atelier:station_chrono \"Chrono\"\nbossbar set atelier:station_chrono max 100\nbossbar set atelier:station_chrono color red\n"
+                            "bossbar add atelier:station_chrono \"\"\nbossbar set atelier:station_chrono max 100\nbossbar set atelier:station_chrono color red\n"
                             "bossbar set atelier:station_chrono style notched_10\nbossbar set atelier:station_chrono visible false\n"
                             + "".join(f"execute unless score {v} station matches -2147483648.. run scoreboard players set {v} station 0\n"
                                       for v in station_logique.VARIABLES + ("#v1", "#v2", "#v3", "#temoins", "#emb", "#eau", "#tic", "#obj", "#vest", "#cape", "#sasp",
@@ -248,7 +248,7 @@ def fonctions(infos, decalages):
     scenes = {"sas": {"cles": scene_sas(infos), "duree": DUREE_SAS, "centre": txt((120, a1.SOL + 1, 190)), "rayon": 140, "evenements": ev_sas},
               "eau": {"cles": scene_eau(infos), "duree": DUREE_EAU, "centre": txt(cuve_c), "rayon": 50, "evenements": ev_eau}}
     scenes.update(scenes_suite)
-    scenes.update(station_scenes.scenes(txt, station_cine.son))
+    scenes.update(station_scenes.scenes(txt, station_cine.son, infos2["c"]))
     f.update(station_cine.fonctions(scenes, ORIGINE, camera=sc.AFFICHAGE))       # l'item_display : aucun spectateur ne voit la camera
     f.update(station_scenes.fonctions())
     # l'objectif du moment (toutes les 2 s, en barre d'action) et la barre de progression des pompes, pour qui est dans la station

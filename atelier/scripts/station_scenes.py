@@ -42,23 +42,35 @@ def _scenes():
         bouche = (a1.CUVE[0] + 29.0 * math.sin(a), (y0 + y1) / 2 + 0.5, a1.CUVE[1] - 29.0 * math.cos(a))
         depart = (a1.CUVE[0] + 9.0 * math.sin(a), (y0 + y1) / 2 + 2.5, a1.CUVE[1] - 9.0 * math.cos(a))
         s[f"bouche_{nom.lower()}"] = (bouche, depart, cuve, 50, [(55, bouche)])
+    for k, (x, y, z) in enumerate(a1.TEMOINS_POMPES, start=1):     # une pompe repart : apres la baisse de la Cuve, son temoin allume sur la Coursive
+        t = (x + 0.5, y + 0.5, z + 0.5)
+        s[f"pompe_{k}"] = (t, (120.5, y + 2.5, z - 16.5), (int(a1.CUVE[0]), SOL, int(a1.CUVE[1])), 400, [(60, t)])
     return s
+
+
+def scenes_c(c):
+    """La scene d'arrivee aux Turbines (il faut l'infos du secteur C) : des deux valves de l'etage 1 a la trappe qu'elles ouvrent."""
+    va, vb = ((x + 0.5, y + 0.5, z + 0.5) for (x, y, z) in c["valves1"])
+    tx, _, tz = c["centre_tartre"]
+    trappe = (tx + 0.5, c["grilles"][0] + 0.5, tz + 0.5)
+    cx, cz = c["puits"]
+    return {"valves_c": (trappe, (cx + 0.5, va[1] + 3.0, cz + 15.5), (int(cx), int(va[1]) + 3, int(cz)), 30, [(20, va), (45, vb), (85, trappe)])}
 
 
 SCENES = _scenes()
 # l'ordre fixe l'identifiant d'attente (#attente station) ; les scenes qu'on rejoue a qui bloque, avec leur numero d'etape (#etape station)
-ORDRE = ("depart", "volant_1", "volant_2", "volant_3", "cape", "levier_sas", "bouche_a", "bouche_c", "bouche_b")
-ETAPES = {"depart": 1, "cape": 2, "levier_sas": 3, "bouche_a": 4}
+ORDRE = ("depart", "volant_1", "volant_2", "volant_3", "cape", "levier_sas", "bouche_a", "bouche_c", "bouche_b", "valves_c", "pompe_1", "pompe_2", "pompe_3")
+ETAPES = {"depart": 1, "cape": 2, "levier_sas": 3, "bouche_a": 4, "pompe_1": 5, "pompe_2": 6, "pompe_3": 7}
 SUITES = {"bouche_a": "bouche_c", "bouche_c": "bouche_b"}       # une scene qui en appelle une autre a sa fin (elle attend la fin de celle-ci)
 
 
-def scenes(txt, note):
-    """{nom: scene} pour station_cine.fonctions : quelques notes, et une lueur sur ce qu'il faut voir."""
+def scenes(txt, note, infos_c):
+    """{nom: scene} pour station_cine.fonctions : quelques notes, et une lueur sur ce qu'il faut voir. infos_c : l'infos du secteur C."""
     def lueur(c):
         return f"particle minecraft:end_rod {txt(c)} 0.3 0.4 0.3 0.02 30 force @a[tag=cine]"
 
     sortie = {}
-    for nom, (cible, depart, centre, rayon, lueurs) in SCENES.items():
+    for nom, (cible, depart, centre, rayon, lueurs) in {**SCENES, **scenes_c(infos_c)}.items():
         ev = {6: [note("chime", 0.8)], 50: [note("chime", 1.0)], 90: [note("chime", 1.2)]}
         for t, c in lueurs:
             ev.setdefault(t, []).append(lueur(c))

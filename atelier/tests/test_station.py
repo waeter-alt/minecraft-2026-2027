@@ -403,8 +403,7 @@ class TestVannesEtBarrages(unittest.TestCase):
         self.assertIn("store result bossbar atelier:station_chrono value run scoreboard players get #c1t station", chrono)
         self.assertIn("bossbar set atelier:station_chrono visible true", chrono)
         self.assertIn("run bossbar set atelier:station_chrono players @a[dx=", chrono)
-        for bas, haut, secondes in ((81, 100, 5), (61, 80, 4), (41, 60, 3), (21, 40, 2), (1, 20, 1)):
-            self.assertIn(f'if score #c1t station matches {bas}..{haut} run bossbar set atelier:station_chrono name "La valve retombe dans {secondes} s"', chrono)
+        self.assertNotIn("station_chrono name", chrono)                                                # la barre seule, sans mots (refonte, tache 8)
         for t in (80, 60, 40, 20):                                                                    # un tic a chaque seconde
             self.assertTrue([l for l in lignes("station_c_chrono") if f"matches {t} " in l and "playsound" in l], t)
 
@@ -501,7 +500,7 @@ class TestVannesEtBarrages(unittest.TestCase):
                  "minecraft:barrier")                     # invisible : celle de la porte du Vestiaire, qui se leve pendant la scene « cape »
         o = ds.ORIGINE
         for nom in ("plaque1", "plaque2", "plaque3", "scaph", "scaph_grille", "depart", "volant_1", "volant_2", "volant_3", "cape", "levier_sas",
-                    "bouche_a", "bouche_b", "bouche_c"):
+                    "bouche_a", "bouche_b", "bouche_c", "valves_c", "pompe_1", "pompe_2", "pompe_3"):
             images = [l.split() for l in lignes(f"station_cine_{nom}") if " run tp @e[type=minecraft:item_display,tag=cine_cam] " in l]
             self.assertGreater(len(images), 60, nom)
             for mots in images:
@@ -901,3 +900,61 @@ class TestRefonteB(unittest.TestCase):
             for nom in (f"station_b_ouvrir_{k}", f"station_cine_plaque{k}", f"station_b_plaque_{k}"):
                 self.assertNotIn("tellraw", F.get(nom, ""), nom)
                 self.assertNotIn("actionbar", F.get(nom, ""), nom)
+
+
+class TestRefonteC(unittest.TestCase):
+    """Le secteur C, les Turbines (tache 8) : rotors de rechange arretes, conduites et hublots le long du puits, caillebotis et armoires dans
+    la salle de la Pompe C, grilles et trappes intactes, chrono sans mots, scenes sans texte, et une scene a chaque pompe apres la baisse."""
+    C = PARTS["station_c"]
+
+    def _r(self, p):
+        return math.hypot(p[0] + 0.5 - s2.PUITS_C[0], p[2] + 0.5 - s2.PUITS_C[1])
+
+    def test_rotors_de_rechange_arretes(self):
+        rotors = [b for b in self.C.values() if b[0] == "donjon:rotor_turbine"]
+        self.assertGreaterEqual(len(rotors), 3)
+        self.assertTrue(all(dict(b[1])["marche"] in (False, "false") for b in rotors))
+
+    def test_conduites_et_hublots_le_long_du_puits(self):
+        hublots = [p for p, b in self.C.items() if b[0] == "donjon:hublot" and 17 <= self._r(p) <= 20.5]
+        conduites = [p for p, b in self.C.items() if b[0].startswith("donjon:conduite_") and self._r(p) <= 18.5]
+        self.assertGreaterEqual(len(hublots), 8)
+        self.assertGreaterEqual(len(conduites), 8)
+
+    def test_salle_c_caillebotis_et_armoires(self):
+        x0, x1, z0, z1, y0, _ = s2.SALLE_C
+        self.assertGreaterEqual(sum(1 for (x, y, z), b in self.C.items() if b[0] == "donjon:caillebotis" and y == y0 - 1 and x0 <= x <= x1 and z0 <= z <= z1), 10)
+        armoires = [p for p, b in self.C.items() if b[0] == "donjon:armoire_elec"]
+        self.assertGreaterEqual(len(armoires), 2)
+        self.assertTrue(all(dict(self.C[p][1])["allumee"] in (False, "false") for p in armoires))
+        self.assertEqual(F["station_pompe_c"].count("donjon:armoire_elec[facing=west,allumee=true]"), len(armoires))
+
+    def test_grilles_et_trappes_intactes(self):
+        for k, y in enumerate(s2.GRILLES_C, start=1):
+            trappe = set(INFOS2["c"]["tartres"][k])
+            for (x, z) in s2.cyl(s2.PUITS_C, s2.R_PUITS_C):
+                if (x, z) == (int(s2.PUITS_C[0]), int(s2.PUITS_C[1])):
+                    continue                                                            # l'axe des turbines traverse les grilles
+                attendu = "donjon:vanne_station" if (x, y, z) in trappe else "minecraft:waxed_copper_grate"
+                self.assertEqual(self.C[(x, y, z)][0], attendu, (x, y, z))
+
+    def test_chrono_sans_mots(self):
+        self.assertNotIn("station_chrono name", F["station_c_chrono"])
+        self.assertTrue(any('bossbar add atelier:station_chrono ""' in t for t in F.values()))
+
+    def test_scenes_c_sans_texte(self):
+        self.assertIn("function atelier:station_c_arrivee", F["station_tick"] if "station_tick" in F else "\n".join(F.values()))
+        self.assertIn("function atelier:station_scene_valves_c", F["station_c_arrivee"])
+        for nom in ("station_cine_valves_c", "station_cine_scaph", "station_cine_scaph_grille"):
+            for mot in ("tellraw", "actionbar", "title "):
+                self.assertNotIn(mot, F[nom], nom)
+
+    def test_scene_pompe_apres_baisse(self):
+        self.assertIn("function atelier:station_vanne_d_ouverte", F["station_cine_vanne_d"])           # la fin de la cinematique de la vanne D
+        for k, (cine, baisse) in enumerate((("station_cine_median", "station_baisse_median"), ("station_cine_bas", "station_baisse_bas"),
+                                            ("station_vanne_d_ouverte", "station_vanne_d")), start=1):
+            self.assertIn(f"function atelier:station_scene_pompe_{k}", F[cine])
+            self.assertIn(f"function atelier:station_scene_pompe_{k}", F[baisse])
+        for nom in ("station_cine_median", "station_cine_bas", "station_baisse_median", "station_baisse_bas", "station_cine_pompe_1"):
+            self.assertNotIn("tellraw", F[nom], nom)
+            self.assertNotIn("actionbar", F[nom], nom)

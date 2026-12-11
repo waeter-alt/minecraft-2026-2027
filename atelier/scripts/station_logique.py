@@ -226,12 +226,15 @@ def fonctions(infos, infos1, blocs, txt):
         f"execute positioned {txt(vb)} run playsound minecraft:block.piston.contract master @a[distance=..60] ~ ~ ~ 2 0.6"]) + "\n"
     coin, sel = boite((cx0 - r0, cx0 + r0, min(va[1], vb[1]), C["grilles"][0] - 1, cz0 - r0, cz0 + r0))             # l'etage 1, depuis le sol ou sont les valves
     f["station_c_chrono"] = "\n".join([
-        "# [claude-build] Chaque tick tant qu'une valve de l'etage 1 attend l'autre : le chrono en haut de l'ecran (la barre se vide, un tic par seconde), pour qui est a cet etage.",
+        "# [claude-build] Chaque tick tant qu'une valve de l'etage 1 attend l'autre : le chrono en haut de l'ecran, sans mots (la barre se vide, un tic par seconde), pour qui est a cet etage.",
         "execute store result bossbar atelier:station_chrono value run scoreboard players get #c1t station",
-        *[f'execute if score #c1t station matches {(s - 1) * 20 + 1}..{s * 20} run bossbar set atelier:station_chrono name "La valve retombe dans {s} s"' for s in range(DELAI // 20, 0, -1)],
         f"execute positioned {coin} run bossbar set atelier:station_chrono players @a[{sel}]",
         "bossbar set atelier:station_chrono visible true",
         *[f"execute if score #c1t station matches {t} positioned {coin} as @a[{sel}] at @s run playsound minecraft:block.note_block.hat master @s ~ ~ ~ 1 {2.0 - t / 100:.1f}" for t in range(DELAI - 20, 0, -20)]]) + "\n"
+    tick.append(f"execute if score #vc station matches 0 positioned {coin} if entity @a[{sel},gamemode=!spectator] run function atelier:station_c_arrivee")
+    f["station_c_arrivee"] = ("# [claude-build] On entre a l'etage 1 des Turbines : la scene montre les deux valves, puis la trappe qu'elles ouvrent (une fois).\n"
+                              "scoreboard players set #vc station 1\nfunction atelier:station_scene_valves_c\n")
+    reset.append("scoreboard players set #vc station 0")
     for k, y in enumerate(C["grilles"], start=1):
         f[f"station_c_trappe_{k}"] = "\n".join([
             f"# [claude-build] La trappe {k} (la vanne dans le trou de la grille) s'ouvre : on peut monter a l'etage suivant.", f"scoreboard players set #g{k} station 1",
@@ -262,7 +265,7 @@ def fonctions(infos, infos1, blocs, txt):
     trappe = (C["centre_tartre"][0] + 0.5, C["grilles"][1] + 0.5, C["centre_tartre"][2] + 0.5)
     centre_c = (cx0, 69, cz0)
     scene_vers("scaph", trappe, (trappe[0] - 6.0, trappe[1] - 10.5, trappe[2] + 6.0), 70, 0.4,
-               {6: ['title @a[tag=cine] actionbar {"text":"…","color":"gray"}'], 28: ["function atelier:station_c_trappe_2"], 40: [station_cine.son("chime", 1.0)], 70: ["function atelier:station_c_boss_suite"]}, centre_c, 60)
+               {28: ["function atelier:station_c_trappe_2"], 40: [station_cine.son("chime", 1.0)], 70: ["function atelier:station_c_boss_suite"]}, centre_c, 60)
     grille = milieu_de(C["grille_salle"])
     scene_vers("scaph_grille", grille, (grille[0] + 2.0, grille[1] + 2.5, grille[2] + 13.0), 80, 0.45,
                {28: ["function atelier:station_c_grille_salle"], **carillon}, centre_c, 60)
@@ -299,10 +302,11 @@ def fonctions(infos, infos1, blocs, txt):
     lev = txt(C["levier"])
     tick += station_create.lignes_valve(txt(C["volant_pos"]), "station_pompe_c", "#pC")
     f["station_pompe_c"] = "\n".join([
-        "# [claude-build] Le volant C est tourne : la pompe C repart.", "scoreboard players set #pC station 1",
+        "# [claude-build] Le volant C est tourne : la pompe C repart ; ses armoires electriques s'allument.", "scoreboard players set #pC station 1",
+        *[f"setblock {txt(p)} donjon:armoire_elec[facing=west,allumee=true]" for p in C["armoires"]],
         f"execute positioned {txt(C['pompe'][0])} run particle minecraft:bubble_column_up ~ ~2 ~ 1 2 1 0.2 100",
         f"execute positioned {txt(C['pompe'][0])} run playsound minecraft:block.beacon.power_select master @a[distance=..80] ~ ~ ~ 2 0.6", f"setblock {txt(P['C']['moteur'])} create:creative_motor[facing={P['C']['facing']}]", *pompe_bb(P['C'], True), "function atelier:station_pompe_faite"]) + "\n"
-    reset += ["scoreboard players set #pC station 0"]
+    reset += ["scoreboard players set #pC station 0", *[f"setblock {txt(p)} donjon:armoire_elec[facing=west,allumee=false]" for p in C["armoires"]]]
 
     # ================================================================= les raccourcis : la manivelle d'une pompe tournee (et la Cuve descendue), un passage ramene de sa salle a la Grande Cuve
     for s_, rc in infos["raccourcis"].items():
@@ -343,7 +347,7 @@ def fonctions(infos, infos1, blocs, txt):
                                             *a1.commandes_echelles(infos1["echelles"], y, False, txt)]) + "\n"
     for nom, (haut, bas) in (("median", (NIVEAUX[0], NIVEAUX[1])), ("bas", (NIVEAUX[1], NIVEAUX[2]))):
         f[f"station_baisse_{nom}"] = "\n".join([f"# [claude-build] La Cuve passe d'un coup au niveau {nom} ({bas}).", *[f"function atelier:station_vide_{y}" for y in range(haut, bas, -1)],
-                                                 f"scoreboard players set #niv station {bas}", f'tellraw @a {{"text":"La Grande Cuve baisse : niveau {nom.upper()}.","color":"aqua"}}']) + "\n"
+                                                 f"scoreboard players set #niv station {bas}", f"function atelier:station_scene_pompe_{1 if nom == 'median' else 2}"]) + "\n"
     reset += [f"setblock {txt(p)} minecraft:waxed_copper_bulb[lit=false,powered=false]" for p in temoins] + ["scoreboard players set #pompes station 0", "scoreboard players set #niv station 0"]
     D = infos["d"]
     rangs_d = sorted({p[1] for p in D["vanne_d"]})
@@ -353,8 +357,9 @@ def fonctions(infos, infos1, blocs, txt):
                                                     f"execute positioned {txt(cases[len(cases) // 2])} run particle minecraft:bubble_column_up ~0.5 ~ ~0.5 1.2 0.3 1.2 0.2 40 force",
                                                     f"execute positioned {txt(cases[len(cases) // 2])} run playsound minecraft:block.piston.contract master @a[distance=..120] ~ ~ ~ 2 {0.5 + 0.08 * (y - rangs_d[0]):.2f}"]) + "\n"
     f["station_vanne_d_ouverte"] = "\n".join(["# [claude-build] La vanne D est levee : la Cheminee est ouverte (fin de la cinematique).", "scoreboard players set #d station 1",
+                                               "function atelier:station_scene_pompe_3",
                                                'tellraw @a {"text":"Au fond de la Cuve, la vanne D est ouverte.","color":"gold"}']) + "\n"
-    f["station_vanne_d"] = "\n".join(["# [claude-build] La vanne D se leve : la Cheminee est ouverte.", "scoreboard players set #d station 1", *poser_cases(D["vanne_d"], "minecraft:water"),
+    f["station_vanne_d"] = "\n".join(["# [claude-build] La vanne D se leve : la Cheminee est ouverte.", "scoreboard players set #d station 1", "function atelier:station_scene_pompe_3", *poser_cases(D["vanne_d"], "minecraft:water"),
                                       f"execute positioned {txt(D['vanne_d'][0])} run playsound minecraft:block.piston.contract master @a[distance=..80] ~ ~ ~ 3 0.5",
                                       'tellraw @a {"text":"Au fond de la Cuve, la vanne D se leve.","color":"gold"}',
                                       'title @a title {"text":"Va au fond de la Cuve","color":"gold"}',
@@ -367,14 +372,14 @@ def fonctions(infos, infos1, blocs, txt):
         cam = [(1, (cxu - 4.0, haut + 3.0, czu - 22.0)), (DUREE_BAISSE, (cxu - 4.0, bas + 3.0, czu - 22.0))]
         vise = [(1, (cxu, haut, czu + 14.0)), (DUREE_BAISSE, (cxu, bas, czu + 14.0))]
         images = sc.images(cam, vise, DUREE_BAISSE)
-        ev = {2: ['title @a[tag=cine] actionbar {"text":"La pompe tourne : la Cuve baisse…","color":"gray"}', "execute as @a[tag=cine] at @s run playsound minecraft:block.beacon.power_select master @s ~ ~ ~ 1 0.5"]}
+        ev = {2: ["execute as @a[tag=cine] at @s run playsound minecraft:block.beacon.power_select master @s ~ ~ ~ 1 0.5"]}
         for y in range(haut, bas, -1):
             t = next((t for t, im in enumerate(images, start=1) if im[1] <= y + 2.0), DUREE_BAISSE)
             ev.setdefault(t, []).append(f"function atelier:station_vide_{y}")
         for t in range(10, DUREE_BAISSE - 10, 25):
             ev.setdefault(t, []).append("execute as @a[tag=cine] at @s run playsound minecraft:block.water.ambient master @s ~ ~ ~ 1 0.5")
         ev.setdefault(DUREE_BAISSE - 4, []).extend([f"scoreboard players set #niv station {bas}", station_cine.son("chime", 0.8),
-                                                    f'title @a[tag=cine] actionbar {{"text":"Niveau {nom.upper()}","color":"aqua"}}'])
+                                                    f"function atelier:station_scene_pompe_{1 if nom == 'median' else 2}"])      # puis le temoin de la pompe, sur la Coursive
         scenes[nom] = {"cles": (cam, vise), "duree": DUREE_BAISSE, "centre": txt((int(cxu), a1.SOL, int(czu))), "rayon": 400, "evenements": ev}
     d0 = D["vanne_d"][len(D["vanne_d"]) // 2]
     cible = (d0[0] + 0.5, d0[1] + 0.5, d0[2] + 0.5)
