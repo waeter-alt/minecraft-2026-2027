@@ -218,8 +218,8 @@ def fonctions(infos, decalages):
                                           *[f"fill {txt((xa, y, z))} {txt((xb, y, z))} minecraft:water replace minecraft:air" for (xa, xb, z) in rangees],
                                           *a1.commandes_echelles(infos["echelles"], y, True, txt)]) + "\n"
     f["station_cuve_noyes"] = "\n".join(["# [claude-build] La Cuve est pleine : trois noyes a trident y rodent (refonte : des monstres d'eau, la ou ils ont du sens).",
-        *[f"summon minecraft:drowned {txt(p)} {{Tags:[\"station_emb\"],PersistenceRequired:1b,HandItems:[{{id:\"minecraft:trident\",count:1}},{{}}],HandDropChances:[0.0f,0.0f]}}"
-          for p in ((108.5, 60, 92.5), (131.5, 52, 101.5), (118.5, 44, 84.5))]]) + "\n"
+        *[f"summon minecraft:drowned {txt(p)} {{Tags:[\"station_emb\"],PersistenceRequired:1b,HandItems:[{{id:\"minecraft:trident\",count:1}},{{}}],HandDropChances:[0.0f,0.0f]{station_logique.FORT}}}"
+          for p in ((108.5, 60, 92.5), (131.5, 52, 101.5), (118.5, 44, 84.5), (125.5, 56, 80.5), (112.5, 48, 104.5))]]) + "\n"
     f["station_eau_tout"] = "\n".join(["# [claude-build] La Cuve se remplit d'un coup (une autre cinematique est en cours).", "function atelier:station_cuve_noyes", "function atelier:station_scene_bouche_a", *[f"function atelier:station_eau_{y}" for y in range(bas, haut + 1)], f"scoreboard players set #niv station {haut}", "function atelier:station_bouches_ouvrir",
                                        ]) + "\n"
     f["station_vider"] = "\n".join(["# [claude-build] Vide la Grande Cuve (remise a zero) : l'eau redevient de l'air, couche par couche.",

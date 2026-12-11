@@ -804,7 +804,7 @@ class TestRefonteCuve(unittest.TestCase):
 
     def test_trois_noyes_a_trident_dans_la_cuve_pleine(self):
         noyes = [l for l in lignes("station_cuve_noyes") if l.startswith("summon minecraft:drowned")]
-        self.assertEqual(len(noyes), 3)
+        self.assertGreaterEqual(len(noyes), 3)
         self.assertTrue(all("minecraft:trident" in l and "station_emb" in l for l in noyes))
         self.assertIn("function atelier:station_cuve_noyes", F["station_eau_tout"])
         self.assertIn("function atelier:station_cuve_noyes", F["station_cine_eau"])
@@ -879,7 +879,7 @@ class TestRefonteB(unittest.TestCase):
     def test_des_crabes_a_la_place_des_blazes(self):
         m = "\n".join(lignes("station_b3_monstres"))
         self.assertNotIn("blaze", m)
-        self.assertEqual(sum(1 for l in lignes("station_b3_monstres") if l.startswith("summon donjon:crabe_rouille")), 3)
+        self.assertEqual(sum(1 for l in lignes("station_b3_monstres") if l.startswith("summon donjon:crabe_rouille")) >= 3, True)
         for (x, y, z) in INFOS2["b"]["crabes"]:                                         # au sol de la halle haute : un crabe ne vole pas
             self.assertNotIn(self.B[(x, y - 1, z)][0], ("minecraft:air", "minecraft:water"), (x, y, z))
             self.assertEqual(self.B.get((x, y, z), ("minecraft:air",))[0], "minecraft:air", (x, y, z))
@@ -1068,3 +1068,44 @@ class TestSceneDuCasier(unittest.TestCase):
         x0, x1, z0, z1 = a1.HALL
         for p in list(a1.LEVIERS.values()) + [(x, a1.SOL + 1, z) for x in (x0, x1) for z in (z0, z1)]:
             self.assertLessEqual(math.dist(centre, p), rayon - 3, p)
+
+
+class TestMonstresPlusDurs(unittest.TestCase):
+    """Luca (11/12) : « c'est trop facile, on peut juste les ignorer ». Les sorties des salles restent fermees tant que leurs monstres vivent,
+    une deuxieme vague, des groupes la ou il n'y en avait pas, des noyes plus rapides et plus forts."""
+    VERROUS = {"pA": ("station_pompe_a", ("a3", "a4")), "col": ("station_b_ouvrir_3", ("b2",)), "pB": ("station_pompe_b", ("b3",)),
+               "t1": ("station_c_trappe_1", ("c1",)), "pC": ("station_pompe_c", ("c3",))}
+
+    def test_chaque_sortie_attend_la_mort_de_ses_monstres(self):
+        for v, (fn, salles) in self.VERROUS.items():
+            garde = F[fn]
+            self.assertTrue(garde.split("\n")[1].startswith(f"execute if entity @e[tag=station_v_{v}] run return run function atelier:{fn}_attend"), fn)
+            self.assertIn(f"scoreboard players set #att_{v} station 1", F[f"{fn}_attend"])
+            self.assertIn(f"effect give @e[tag=station_v_{v}] minecraft:glowing", F[f"{fn}_attend"])
+            reveil = [l for l in lignes("station_tick") if f"#att_{v} station matches 1" in l]
+            self.assertEqual(len(reveil), 1, v)
+            self.assertIn(f"unless entity @e[tag=station_v_{v}]", reveil[0])
+            for s in salles:
+                self.assertIn(f"Tags:[\"station_emb\",\"station_m_{s}\",\"station_v_{v}\"]", F[f"station_{s}_monstres"])
+            self.assertIn(f"scoreboard players set #att_{v} station 0", F["station_reset"])
+            self.assertIn(f"#att_{v} station", F["station_charger"])
+
+    def test_une_deuxieme_vague(self):
+        for s in ("a3", "a4", "b2", "b3", "c1", "c3"):
+            v1 = sum(1 for l in lignes(f"station_{s}_monstres") if l.startswith("summon"))
+            v2 = sum(1 for l in lignes(f"station_{s}_vague2") if l.startswith("summon"))
+            self.assertGreaterEqual(v2, v1, s)
+            self.assertTrue([l for l in lignes("station_tick") if l.endswith(f"function atelier:station_{s}_vague2") and f"unless entity @e[tag=station_m_{s}]" in l], s)
+
+    def test_des_groupes_la_ou_il_n_y_avait_rien(self):
+        for s in ("galerie_a", "collecteur_b", "rampe_d"):
+            self.assertGreaterEqual(sum(1 for l in lignes(f"station_{s}_monstres") if l.startswith("summon")), 4, s)
+        self.assertGreaterEqual(sum(1 for l in lignes("station_cuve_noyes") if l.startswith("summon")), 5)
+
+    def test_les_noyes_sont_plus_rapides_et_plus_forts(self):
+        for s in ("a3", "b2", "c1", "c3", "collecteur_b", "rampe_d"):
+            noyes = [l for l in lignes(f"station_{s}_monstres") if l.startswith("summon minecraft:drowned")]
+            self.assertTrue(noyes, s)
+            for l in noyes:
+                self.assertIn('{id:"minecraft:speed",amplifier:1', l)
+                self.assertIn('{id:"minecraft:strength"', l)
