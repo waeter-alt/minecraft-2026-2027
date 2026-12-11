@@ -70,48 +70,7 @@ class JeuxTest
 
     // --- archery ---------------------------------------------------------------------------------------------------
 
-    @Test
-    void closerToTheCentreScoresMore()
-    {
-        assertEquals(10, ArcheryRange.points(0.0));
-        assertEquals(10, ArcheryRange.points(0.12));
-        assertEquals(7, ArcheryRange.points(0.2));
-        assertEquals(5, ArcheryRange.points(0.4));
-        assertEquals(3, ArcheryRange.points(ArcheryRange.RADIUS));
-        assertEquals(0, ArcheryRange.points(ArcheryRange.RADIUS + 0.01));
-    }
-
-    @Test
-    void targetsStayOnTheLaneAndTurnWhereTheyAreToldTo()
-    {
-        for (int i = 0; i < ArcheryRange.TARGETS; i++)
-        {
-            double previous = ArcheryRange.across(i, 0);
-            for (long tick = 1; tick <= 3000; tick++)
-            {
-                final double a = ArcheryRange.across(i, tick);
-                assertTrue(Math.abs(a) <= ArcheryRange.HALF_WIDTH + 1e-9, "target " + i + " left the lane at tick " + tick + ": " + a);
-                // No target jumps: at most its own speed per tick (the fastest is 0.18)
-                assertTrue(Math.abs(a - previous) <= 0.1801, "target " + i + " jumped at tick " + tick);
-                previous = a;
-            }
-            // The leg the game announces ends at an end of the run
-            for (final long start : new long[] {0, 17, 250, 999})
-            {
-                final int until = ArcheryRange.untilTurn(i, start);
-                assertTrue(until >= 1);
-                assertEquals(ArcheryRange.HALF_WIDTH, Math.abs(ArcheryRange.across(i, start + until)), 0.2, "target " + i + " from " + start);
-            }
-        }
-        // No two targets share a distance, so none ever clips another
-        final Set<Integer> depths = new HashSet<>();
-        for (int i = 0; i < ArcheryRange.TARGETS; i++)
-        {
-            assertTrue(depths.add(ArcheryRange.depth(i)));
-            assertTrue(ArcheryRange.depth(i) <= ArcheryRange.DISTANCE);
-        }
-        assertEquals(ArcheryRange.DISTANCE, ArcheryRange.depth(0));
-    }
+    // The targets themselves (state, overlaps, falls) are checked by ArcheryRangeTest.
 
     @Test
     void theBoardKeepsEachShootersBestAndPaysOnlyRecords()

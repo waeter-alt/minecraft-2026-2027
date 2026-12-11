@@ -2,6 +2,7 @@ package fr.kodistan.interregne.client.cite;
 
 import fr.kodistan.interregne.cite.jeux.ArcheryActionPayload;
 import fr.kodistan.interregne.cite.jeux.ArcheryGame;
+import fr.kodistan.interregne.cite.jeux.ArcheryRange;
 import fr.kodistan.interregne.cite.jeux.ArcheryStatePayload;
 import fr.kodistan.interregne.client.ui.Icon;
 import fr.kodistan.interregne.client.ui.Palette;
@@ -18,7 +19,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import java.util.List;
 
 /**
- * The master archer's window, in two columns when there is room (one below): on the left what the game is, the record and
+ * The window of the shooting master (and of the master archer, who also sells the equipment), in two columns when there is room (one below): on the left what the game is, the record and
  * the player's best, the record's bonus, the paid game (the fee inside its button) and the equipment shop; on the right the
  * board of the best shooters, the player's own line on blue.
  */
@@ -62,7 +63,7 @@ public final class ArcheryScreen extends GameScreen
           new ArcheryStatePayload.Row("Ariuk", 301), new ArcheryStatePayload.Row(me, 276), new ArcheryStatePayload.Row("Maëlys-la-Preste", 240),
           new ArcheryStatePayload.Row("Thorn", 199), new ArcheryStatePayload.Row("Wren", 151));
         final boolean busy = variant.equals("occupe");
-        final String notice = variant.equals("refus") ? "Placez-vous sur le pas de tir." : variant.equals("lance") ? "Partie lancée : 25 couronnes payées." : "";
+        final String notice = variant.equals("refus") ? "Libérez deux cases de votre inventaire : le stand y prête un arc et des flèches." : variant.equals("lance") ? "Partie lancée : 25 couronnes payées." : "";
         mc.setScreen(new ArcheryScreen(new ArcheryStatePayload(-1, "Maître archer", top, 276, 412, ArcheryGame.FEE, 20, busy, notice, !variant.equals("refus"), 18)));
     }
 
@@ -110,10 +111,12 @@ public final class ArcheryScreen extends GameScreen
     private int game(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int width)
     {
         // What the game is, its figures read from the game itself
-        final String text = (ArcheryGame.WARMUP / 20) + " s pour vous placer, puis " + (ArcheryGame.DURATION / 20)
-                              + " s de tir. Chaque touche rapporte des points, les séries jusqu'à ×" + ArcheryGame.STREAK_CAP + ".";
+        final String text = "Arc et flèches prêtés pour la partie. " + (ArcheryGame.WARMUP / 20) + " s pour vous préparer, puis " + (ArcheryGame.DURATION / 20)
+                              + " s de tir. Rouge " + ArcheryRange.TargetKind.BASCULE.value() + ", bleue " + ArcheryRange.TargetKind.GLISSE.value() + ", or "
+                              + ArcheryRange.TargetKind.GLISSE_BASCULE.value() + " ; chaque touche de la série ajoute un point, jusqu'à +" + ArcheryGame.STREAK_CAP
+                              + ". Maj maintenue : abandonner.";
         final int textW = width - 40;
-        final Component title = Component.literal("Une minute, des cibles").withStyle(ChatFormatting.BOLD);
+        final Component title = Component.literal("Une minute, cinq cibles").withStyle(ChatFormatting.BOLD);
         final int titleLines = font.split(title, textW).size();
         final int lines = font.split(Component.literal(text), textW).size();
         final int introH = Math.max(36, 6 + titleLines * 10 + 2 + lines * 10 + 4);

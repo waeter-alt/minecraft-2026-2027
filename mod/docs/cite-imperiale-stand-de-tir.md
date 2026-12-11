@@ -41,7 +41,7 @@ Repère local (façade au sud, porte à z = 15), 27 × 17. Sur la parcelle, la f
 
 - Un seul bloc `pas_de_tir`, posé par le marqueur `interregne:pas_de_tir` (couche « pnj »), tourné vers la piste.
 - **Volume de tir vide** : de 1 à `LANE_FREE_END − ANCHOR_X` (16) blocs devant le pas de tir, à ± `LANE_HALF` (5) blocs de l'axe, du sol + 1 au sol + `SHOT_HEIGHT` (4). Rien n'y est construit, lanternes et arche comprises.
-- `MAX_DEPTH` = 15 : la rangée de cibles la plus lointaine que la piste admet (une colonne libre derrière). Les cibles d'`ArcheryRange` doivent rester dans ce volume : profondeur ≤ 15, course latérale ≤ 4,5. **Au 2026-12-11, `ArcheryRange` vise encore l'ancien champ (cibles à 27…30 blocs, ± 7)** : c'est la tâche du jeu (T7) qui le ramène aux rangées 7, 11-12 et 15.
+- `MAX_DEPTH` = 15 : la rangée de cibles la plus lointaine que la piste admet (une colonne libre derrière). Les cibles d'`ArcheryRange` restent dans ce volume : profondeur ≤ 15, course latérale ≤ 4,5 (vérifié par `ArcheryRangeTest`).
 - Le stand est fermé : depuis le pas de tir, on ne sort que par la porte.
 
 ### Preuves (JUnit `JeuxBuildTest`)
@@ -55,6 +55,65 @@ Repère local (façade au sud, porte à z = 15), 27 × 17. Sur la parcelle, la f
 - `roofsClimb` et `roofsClosed` vides, `nothingFloats`, `insidePlot`, porte qui donne sur le passage.
 
 `check_blueprints.py` ne s'applique pas ici (il ne lit que des `.blueprint` MineColonies) : le toit est vérifié par `roofsClimb` et `roofsClosed` sur la structure en mémoire.
+
+## Le mini-jeu (T7 : `ArcheryGame`, `ArcheryRange`, `ArcheryService`, `TirKit`, `ArcheryClient`)
+
+### Lancer une partie
+
+- Le **maître du tir** (`maitre_du_tir`, au comptoir face à la porte) ouvre la fenêtre du stand : tableau des meilleurs tireurs, record, meilleur score du joueur, prime du record, bouton **Jouer** avec le prix dedans (`PriceButton`, 25 Couronnes).
+- Le **maître archer** (`maitre_archer`) ouvre la même fenêtre, avec en plus le bouton de sa boutique (arcs, flèches). Il garde son bouton « Jouer » tant que Duncan n'a pas tranché (le retirer changerait le comportement d'un marchand existant) : les deux PNJ passent par le même `ArcheryGame.start`.
+- Contrôles **avant** de prendre une Couronne, dans cet ordre : pas de partie déjà en cours pour ce joueur ; piste libre (un tireur à la fois) ; **deux cases libres** dans l'inventaire principal (« Libérez deux cases… ») ; bourse suffisante. Le pas de tir est cherché autour du PNJ (14 blocs).
+- Après paiement : le stand **prête** l'arc et les flèches, place le joueur au milieu du pas de tir, regard vers la piste (`teleportTo`), le bloque et lance la musique. Titre « Prêt ? », 3 s de préparation, puis 60 s de tir.
+
+### Arc et flèches prêtés (`TirKit`)
+
+- Un arc **incassable**, sans enchantement, et 64 flèches, marqués `CustomData {interregne_tir: true}`.
+- L'arc va dans la case sélectionnée de la barre d'action. Si elle était occupée, son objet part dans une case libre ; il **revient** à sa case à la fin, si elle est libre (sinon il reste où il est : rien n'est jamais détruit).
+- **Reprise à toute fin de partie** (temps écoulé, abandon, mort, déconnexion, changement de dimension, arrêt) : tous les objets marqués de l'inventaire, de la main secondaire, de l'armure et du curseur.
+- Trois filets en plus : un objet marqué jeté revient dans l'inventaire (et disparaît hors partie) ; aucun objet marqué dans le butin d'une mort ; un joueur qui se connecte avec des objets marqués (serveur arrêté en pleine partie) les perd.
+- Les flèches de l'arc prêté ne se ramassent pas.
+
+### Verrouillage
+
+- **Serveur** (`ArcheryGame.tick`, à chaque tick de la partie, y compris la préparation) : si le joueur s'écarte de plus de 0,3 bloc du pas de tir (ou de 0,6 en hauteur), il y est replacé, regard conservé.
+- **Client** (`ArcheryClient`, paquet `ArcheryLockPayload`) : marche, saut et accroupi annulés, vue forcée en **première personne** (la vue d'avant est rendue à la fin). Restent possibles : viser, tirer, ouvrir Échap.
+- **Abandon** : maintenir **Maj** 1,5 s (une barre s'affiche au-dessus de la barre d'action) ; le serveur termine la partie sans score.
+- Le client se remet à zéro quand le serveur le libère, à la déconnexion (serveur tombé, expulsion) et au changement de niveau (réapparition, dimension) : personne ne reste bloqué dans le monde suivant.
+
+### Les cibles (`ArcheryRange.TARGETS`)
+
+| Cible | Profondeur | Genre | Mouvement | Rayon | Valeur |
+|---|---|---|---|---|---|
+| rouge (`cible_tir_rouge`) | 7, en x = −2 | `BASCULE` | fixe ; debout 2 à 3 s, couchée 1 à 2 s (tirés par la graine de la partie) | 0,60 | 5 |
+| rouge | 7, en x = +2 | `BASCULE` | même rythme, une demi-période plus tard | 0,60 | 5 |
+| bleue (`cible_tir_bleue`) | 11 | `GLISSE` | ± 4 blocs, 0,10 bloc/tick | 0,50 | 7 |
+| bleue | 12 | `GLISSE` | ± 4 blocs, 0,14 bloc/tick | 0,50 | 7 |
+| or (`cible_tir_or`) | 15 | `GLISSE_BASCULE` | ± 4 blocs, 0,18 bloc/tick, couchée 1 s sur 3 | 0,35 | 10 |
+
+- Deux cibles qui peuvent se croiser n'ont jamais la même profondeur ; les deux rouges, à la même profondeur, ne bougent pas et restent à 4 blocs l'une de l'autre.
+- Toute cible **touchée se couche 1,5 s**, puis reprend son rythme.
+- L'état d'une cible (position, debout ou couchée) est une fonction pure de l'horloge de la partie, de sa graine et du tick de son dernier touché (`ArcheryRange.state`) : serveur, affichage et tests lisent la même réponse.
+- Affichage : un `BlockDisplay` par cible (modèles Blockbench du kit, échelle 1, disque à 1,25 bloc du sol), mis à jour tous les deux ticks, interpolé ; la cible bascule en arrière autour de la charnière du pied (85°).
+
+### Jugement et points
+
+- Seules les flèches **tirées avec l'arc prêté** sont jugées (`getWeaponItem` porte la marque) : une flèche d'un autre arc (enchanté, arbalète…) ne compte ni ne casse la série.
+- Par flèche, le jeu retient les plans (7, 11, 12, 15) déjà franchis et teste chaque plan franchi depuis le tick précédent, une seule fois, du plus proche au plus lointain. Une cible couchée laisse passer la flèche.
+- Une flèche est **close** par son premier touché (elle disparaît), ou une fois un bloc au-delà du dernier plan, plantée ou disparue. Une flèche close sans touché casse la série, une seule fois. Aucune flèche n'est retirée en vol avant d'être close.
+- Un touché rapporte la valeur de la couleur (**rouge 5, bleue 7, or 10**) plus le bonus de série (+1 par touche déjà dans la série, +5 au plus).
+- Fin du temps : « Score : N » en titre (« Nouveau record ! » le cas échéant), score au tableau (`ArcheryScores`), prime du record (20 Couronnes par point d'avance sur l'ancien record), tableau rafraîchi.
+- Musique : `MiniJeuMusique.start(joueur, "stand_de_tir")` au départ (pool `minijeu`), `stop` à toute fin.
+
+### Valeurs à faire valider par Duncan
+
+Prix (25), prime (20 par point d'avance) et barème (5 / 7 / 10, série +5) : le barème garde l'échelle des anciens anneaux (une touche vaut 10 au plus), donc la prime reste du même ordre qu'avant.
+
+### Preuves
+
+- JUnit `ArcheryRangeTest` : état déterministe, aucun chevauchement, cibles dans la piste et sans saut, rythme de chaque genre, bascule de 1,5 s après un touché puis retour au rythme.
+- GameTests `JeuxTests`, lot `tir` : `tirPayeEtArcDonne`, `tirRefuseSansPlace`, `tirDeplacementBloque`, `tirScoreSelonLaCouleur`, `tirJugementMultiPlans`, `tirArmeEtrangereIgnoree`, `tirRecordEnregistre`, `tirArcReprisEnFin`, `tirSortiePropreMort`, `tirSortiePropreDeconnexion`, `tirMusique`. Le tireur y est un vrai `ServerPlayer` sur une connexion muette (comme `PnjEditeurTests`) : `makeMockServerPlayerInLevel` l'inscrit à la liste des joueurs, et d'autres mods lui envoient alors des paquets non négociés qui arrêtent le serveur de test ; un `FakePlayer` ne se téléporte pas et ne meurt pas. Les tests pilotent l'horloge par `ArcheryGame.tick` et `judge`, publics.
+- UiShot : `tir-*` et `tir-libre-riche` (fenêtre du stand).
+- Non testé par un humain en jeu : le ressenti du verrouillage, la lisibilité des cibles depuis le pas de tir et la barre d'abandon restent à voir en partie réelle.
 
 ## Les Entrepôts de la Couronne (`cite/entrepots/Entrepots.java`, id `entrepots_couronne`)
 
