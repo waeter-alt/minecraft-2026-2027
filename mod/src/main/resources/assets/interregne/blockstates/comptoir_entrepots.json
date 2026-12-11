@@ -1,7 +1,7 @@
 {
   "variants": {
     "": {
-      "model": "interregne:block/marche_imperial"
+      "model": "interregne:block/comptoir_entrepots"
     }
   }
 }
