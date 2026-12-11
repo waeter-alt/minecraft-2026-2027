@@ -32,9 +32,11 @@ import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.TicketType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -223,6 +225,7 @@ public final class ArenaPiegeTests
             extra.entrySet().forEach(e -> gimmick.add(e.getKey(), e.getValue()));
         }
         ArenaLayouts.override(ARENA, new ArenaLayout(List.of(), List.of(), List.of(), new ArenaLayout.Gimmick("piege", gimmick), objectives, List.of()));
+        holdChunks(level, true);
         for (final BlockPos pos : BlockPos.betweenClosed(floorFrom, floorTo))
         {
             level.setBlock(pos, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
@@ -248,6 +251,31 @@ public final class ArenaPiegeTests
         return setUp(helper, arena, traps, objectives, BASE.offset(-4, -1, -2), BASE.offset(4, -1, 6));
     }
 
+    /**
+     * The chunks around BASE kept loaded, or let go. The test players never acknowledge a teleport, so their chunk ticket
+     * stays at the arena spawn and the chunks here came and went: collisions (which never load a chunk) then let the
+     * simulated fall go through a floor that getBlockState still saw. noyauOverloadKeepsTheCapturerUp failed 1 time in 3
+     * that way, its capturer falling through the platform and put back on it by the rescue, again and again.
+     */
+    private static void holdChunks(final ServerLevel level, final boolean hold)
+    {
+        for (int cx = (BASE.getX() - 16) >> 4; cx <= (BASE.getX() + 16) >> 4; cx++)
+        {
+            for (int cz = (BASE.getZ() - 16) >> 4; cz <= (BASE.getZ() + 16) >> 4; cz++)
+            {
+                final ChunkPos chunk = new ChunkPos(cx, cz);
+                if (hold)
+                {
+                    level.getChunkSource().addRegionTicket(TicketType.FORCED, chunk, 2, chunk);
+                }
+                else
+                {
+                    level.getChunkSource().removeRegionTicket(TicketType.FORCED, chunk, 2, chunk);
+                }
+            }
+        }
+    }
+
     private static void standAt(final ServerPlayer player, final ServerLevel level, final BlockPos pos)
     {
         if (level.getBlockState(pos.below()).isAir())
@@ -256,6 +284,8 @@ public final class ArenaPiegeTests
         }
         player.teleportTo(level, pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 0, 0);
         player.setDeltaMovement(Vec3.ZERO);
+        // what a real client's teleport acknowledgement does: its chunk ticket follows it (see holdChunks)
+        level.getChunkSource().move(player);
     }
 
     private static boolean ready(final ServerLevel level, final BlockPos console)
@@ -283,6 +313,7 @@ public final class ArenaPiegeTests
         {
             level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
         }
+        holdChunks(level, false);
     }
 
     private static void done(final GameTestHelper helper, final ServerLevel level, final ServerPlayer... players)
@@ -738,7 +769,7 @@ public final class ArenaPiegeTests
     }
 
     /** The fake players do not fall by themselves: each tick while {@code on}, these move down unless something holds them. */
-    private static AtomicBoolean gravity(final GameTestHelper helper, final int lowest, final ServerPlayer... players)
+    private static AtomicBoolean gravity(final GameTestHelper helper, final int lowest, final StringBuilder trace, final ServerPlayer... players)
     {
         final AtomicBoolean on = new AtomicBoolean();
         helper.onEachTick(() -> {
@@ -746,6 +777,8 @@ public final class ArenaPiegeTests
             {
                 return;
             }
+            final ServerPlayer first = players[0];
+            final double before = first.getY();
             for (final ServerPlayer player : players)
             {
                 if (player.getY() > lowest && !ArenaDeath.isDead(player))
@@ -753,19 +786,16 @@ public final class ArenaPiegeTests
                     player.move(MoverType.SELF, new Vec3(0, -0.6, 0));
                 }
             }
-            if (TRACE.length() < 600)
+            if (trace.length() < 6000)
             {
-                final ServerPlayer first = players[0];
-                TRACE.append(String.format(java.util.Locale.ROOT, " [%.2f %.2f %.2f%s%s]", first.getX(), first.getY(), first.getZ(),
+                trace.append(String.format(java.util.Locale.ROOT, " [%d %.2f>%.2f %.2f,%.2f%s%s%s%s]", first.server.getTickCount(), before, first.getY(),
+                  first.getX(), first.getZ(),
                   first.level().getBlockState(BlockPos.containing(first.getX(), first.getY() - 0.5, first.getZ())).isAir() ? " vide" : "",
-                  ArenaDeath.isDead(first) ? " mort" : ""));
+                  ArenaDeath.isDead(first) ? " mort" : "", PiegeGimmick.INSTANCE.surging() ? " S" : "", first.isSpectator() ? " spec" : ""));
             }
         });
         return on;
     }
-
-    /** Where the first player of {@link #gravity} was, tick after tick, for the failure messages. */
-    private static final StringBuilder TRACE = new StringBuilder();
 
     /**
      * The proof the brief asks for: the Noyau taken on its trapdoor, the floor opens but for the capture circle. The
@@ -786,7 +816,8 @@ public final class ArenaPiegeTests
         traps.add(trapJson("trappe_noyau", "trappe", BASE.offset(6, 0, 0), floorFrom, BASE.offset(4, 2, 4), floorFrom, floorTo));
         final ServerLevel level = setUp(helper, arena, traps, List.of(core(BASE, 2)), floorFrom, floorTo);
         ArenaObjectives.resetForTest(level);
-        final AtomicBoolean falling = gravity(helper, BASE.getY() - 4, capturer, ally, enemy);
+        final StringBuilder trace = new StringBuilder();
+        final AtomicBoolean falling = gravity(helper, BASE.getY() - 4, trace, capturer, ally, enemy);
         helper.runAfterDelay(JOINED, () -> {
             standAt(capturer, level, BASE);
             standAt(ally, level, BASE.offset(-3, 0, 0));
@@ -797,15 +828,14 @@ public final class ArenaPiegeTests
             helper.assertTrue(ArenaTraps.trapImmune(ally), "le coéquipier hors du cercle n'est pas insensible aux pièges");
             helper.assertFalse(ArenaTraps.trapImmune(enemy), "l'ennemi est insensible aux pièges");
             helper.runAfterDelay(Config.ARENA_TRAP_SIGNAL_TICKS.get() + 2, () -> {
-                TRACE.setLength(0);
-                TRACE.append(String.format(java.util.Locale.ROOT, "départ [%.2f %.2f %.2f]", capturer.getX(), capturer.getY(), capturer.getZ()));
+                trace.append(String.format(java.util.Locale.ROOT, "départ [%.2f %.2f %.2f]", capturer.getX(), capturer.getY(), capturer.getZ()));
                 helper.assertFalse(level.getBlockState(BASE.below()).isAir(), "la plateforme sous le cercle s'est ouverte");
                 helper.assertTrue(level.getBlockState(BASE.offset(3, -1, 0)).isAir(), "la trappe ne s'ouvre pas sous l'ennemi");
                 helper.assertTrue(level.getBlockState(BASE.offset(-3, -1, 0)).isAir(), "la trappe ne s'ouvre pas hors du cercle côté allié");
                 falling.set(true);
                 helper.runAfterDelay(40, () -> {
                     falling.set(false);
-                    helper.assertTrue(Math.abs(capturer.getY() - capturerY) < 0.1, "le capteur est tombé : Y " + capturer.getY() + " au lieu de " + capturerY + " ; " + TRACE);
+                    helper.assertTrue(Math.abs(capturer.getY() - capturerY) < 0.1, "le capteur est tombé : Y " + capturer.getY() + " au lieu de " + capturerY + " ; " + trace);
                     helper.assertTrue(enemy.getY() < BASE.getY() - 1, "l'ennemi ne tombe pas : Y " + enemy.getY());
                     final double dx = ally.getX() - (BASE.getX() + 0.5);
                     final double dz = ally.getZ() - (BASE.getZ() + 0.5);
