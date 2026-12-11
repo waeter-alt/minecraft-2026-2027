@@ -8,6 +8,7 @@ import fr.kodistan.interregne.cite.editeur.PnjEcarts;
 import fr.kodistan.interregne.cite.editeur.PnjEditPayload;
 import fr.kodistan.interregne.cite.editeur.PnjEditeur;
 import fr.kodistan.interregne.cite.editeur.PnjPositions;
+import fr.kodistan.interregne.cite.shop.ShopEntities;
 import fr.kodistan.interregne.cite.shop.ShopkeeperEntity;
 import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.core.BlockPos;
@@ -15,6 +16,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.Connection;
 import net.minecraft.network.PacketSendListener;
 import net.minecraft.network.protocol.Packet;
@@ -298,6 +300,44 @@ public final class PnjEditeurTests
         {
             fail(helper, cleanup, "unexpected: " + e);
         }
+    }
+
+    /**
+     * The marker spot an NPC keeps, far from spawn, where the test structures sometimes land: once synced as a float it came
+     * back -9292592.0 for -9292592.5, so an undo put the NPC half a block off its marker. Checked here on fixed coordinates,
+     * not on wherever this run's structure happens to stand, through the synced data and a save and reload.
+     */
+    @GameTest(template = "empty")
+    public static void baseExacteLoinDuSpawn(final GameTestHelper helper)
+    {
+        final Vec3[] spots = {
+          new Vec3(-9292592.5, 64, 29999998.5),
+          new Vec3(29999999.5, -60, -29999999.5),
+          new Vec3(-16384.73, 120.25, 16384.31),
+          new Vec3(0.5, 0, -0.5)
+        };
+        for (final Vec3 spot : spots)
+        {
+            final ShopkeeperEntity keeper = ShopEntities.VENDEUR.get().create(helper.getLevel());
+            final ShopkeeperEntity reloaded = ShopEntities.VENDEUR.get().create(helper.getLevel());
+            if (keeper == null || reloaded == null)
+            {
+                helper.fail("no NPC made");
+                return;
+            }
+            keeper.setCite(CLE, spot.x, spot.y, spot.z, 90);
+            final Vec3 synced = keeper.citeBase();
+            final CompoundTag tag = new CompoundTag();
+            keeper.addAdditionalSaveData(tag);
+            reloaded.readAdditionalSaveData(tag);
+            final Vec3 read = reloaded.citeBase();
+            if (synced == null || synced.distanceTo(spot) > 1e-6 || read == null || read.distanceTo(spot) > 1e-6)
+            {
+                helper.fail("the base " + spot + " should come back exact: synced " + synced + ", after a save " + read);
+                return;
+            }
+        }
+        helper.succeed();
     }
 
     private static void fail(final GameTestHelper helper, final Runnable cleanup, final String message)

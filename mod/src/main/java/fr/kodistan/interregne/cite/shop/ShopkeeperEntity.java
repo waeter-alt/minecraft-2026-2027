@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.cite.shop;
 
 import fr.kodistan.interregne.cite.editeur.PnjEditeur;
+import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
@@ -38,8 +39,11 @@ public class ShopkeeperEntity extends PathfinderMob
     /**
      * For the NPC editor, known to the client too: the city's marker key, the spot and yaw the marker gives (NaN yaw = not
      * known, an NPC made before the editor), and the yaw the editor locked the body to (NaN = never edited).
+     * The spot is its block plus the fraction inside that block: a float alone loses the half block past |x| = 4 million
+     * (it already rounds by more than a millimetre past 16 000), and the undo would put the NPC back off its marker.
      */
     private static final EntityDataAccessor<String> CLE = SynchedEntityData.defineId(ShopkeeperEntity.class, EntityDataSerializers.STRING);
+    private static final EntityDataAccessor<BlockPos> BASE_BLOC = SynchedEntityData.defineId(ShopkeeperEntity.class, EntityDataSerializers.BLOCK_POS);
     private static final EntityDataAccessor<Vector3f> BASE = SynchedEntityData.defineId(ShopkeeperEntity.class, EntityDataSerializers.VECTOR3);
     private static final EntityDataAccessor<Float> BASE_LACET = SynchedEntityData.defineId(ShopkeeperEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Float> LACET = SynchedEntityData.defineId(ShopkeeperEntity.class, EntityDataSerializers.FLOAT);
@@ -64,6 +68,7 @@ public class ShopkeeperEntity extends PathfinderMob
         super.defineSynchedData(builder);
         builder.define(VENDOR, "");
         builder.define(CLE, "");
+        builder.define(BASE_BLOC, BlockPos.ZERO);
         builder.define(BASE, new Vector3f());
         builder.define(BASE_LACET, Float.NaN);
         builder.define(LACET, Float.NaN);
@@ -84,8 +89,9 @@ public class ShopkeeperEntity extends PathfinderMob
         {
             return null;
         }
-        final Vector3f b = entityData.get(BASE);
-        return new Vec3(b.x(), b.y(), b.z());
+        final BlockPos bloc = entityData.get(BASE_BLOC);
+        final Vector3f f = entityData.get(BASE);
+        return new Vec3(bloc.getX() + (double) f.x(), bloc.getY() + (double) f.y(), bloc.getZ() + (double) f.z());
     }
 
     public float citeBaseYaw()
@@ -96,7 +102,9 @@ public class ShopkeeperEntity extends PathfinderMob
     public void setCite(final String key, final double x, final double y, final double z, final float yaw)
     {
         entityData.set(CLE, key);
-        entityData.set(BASE, new Vector3f((float) x, (float) y, (float) z));
+        final BlockPos bloc = BlockPos.containing(x, y, z);
+        entityData.set(BASE_BLOC, bloc);
+        entityData.set(BASE, new Vector3f((float) (x - bloc.getX()), (float) (y - bloc.getY()), (float) (z - bloc.getZ())));
         entityData.set(BASE_LACET, yaw);
     }
 
