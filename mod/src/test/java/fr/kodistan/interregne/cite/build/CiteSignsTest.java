@@ -50,13 +50,16 @@ class CiteSignsTest
 {
     private static final int[] STREET_OFFSETS = {-12, -6, 6, 12};
 
-    /** The giant pieces that are a concept's emblem (conception B2b §6), and their concept. */
+    /**
+     * The giant pieces that are a concept's emblem (conception B2b §6), and their concept. The closed archery range
+     * (cite-retouches-1) wears the target sign Duncan asked for in place of the giant bow.
+     */
     static final Map<String, String> EMBLEMS = Map.ofEntries(Map.entry("piece_or_geante", "banque"), Map.entry("bourse_geante", "hôtel des ventes"),
       Map.entry("nom_casino", "casino"), Map.entry("de_geant", "casino"), Map.entry("tonneau_geant", "taverne"), Map.entry("chope_geante", "taverne"),
       Map.entry("enclume_geante", "forge"), Map.entry("marteau_geant", "forge"), Map.entry("tete_cheval_geante", "écuries"),
       Map.entry("fer_cheval_geant", "écuries"), Map.entry("trophee_armes", "atelier d'armes"), Map.entry("etoile_geante", "tour du mage"),
       Map.entry("livre_geant", "enchanteur"), Map.entry("fiole_geante", "apothicaire"), Map.entry("sac_dos_geant", "bazar"),
-      Map.entry("gemme_taillee_geante", "bijouterie"), Map.entry("arc_geant", "stand de tir"), Map.entry("panneau_arche", "marché"),
+      Map.entry("gemme_taillee_geante", "bijouterie"), Map.entry("enseigne_cible_geante", "stand de tir"), Map.entry("panneau_arche", "marché"),
       Map.entry("rosace", "église"));
 
     private final CiteScene   scene  = CiteScene.get();

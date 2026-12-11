@@ -78,10 +78,10 @@ class CiteCirculationTest
                 paved.add(o.get("id").getAsString());
             }
         }
-        assertEquals(36, plan.circulation.paths.size());
+        assertEquals(37, plan.circulation.paths.size());
         assertEquals(2, stairs);
         assertEquals(3, lanes);
-        assertEquals(31, paved.size());
+        assertEquals(32, paved.size());
         for (final String id : paved)
         {
             assertTrue(roads.contains(id), "path " + id + " is not a road");
@@ -91,7 +91,7 @@ class CiteCirculationTest
             assertFalse(roads.contains(kept), kept + " must not be paved as a road");
             assertNotNull(plan.circulation.path(kept), kept + " is kept for the mask");
         }
-        assertEquals(before.roads.size() - 8 + 31, plan.roads.size(), "roads: 8 replaced, 31 paths added");
+        assertEquals(before.roads.size() - 8 + 32, plan.roads.size(), "roads: 8 replaced, 32 paths added");
         assertEquals(names(before.roads), names(plan.circulation.originalRoads), "original roads kept for the export");
     }
 
@@ -138,8 +138,8 @@ class CiteCirculationTest
         assertEquals(14, plan.circulation.moved.size());
         // 24 in the conception, 23 since the group board left the plan (T1). Cité 80 %: the row left the plan, its null move
         // taken over by the m3 house on its footprint (maisons_a_colombages_ancienne_rangee). B2a: one more, the fountain's
-        // stalls (etals_de_la_fontaine)
-        assertEquals(24, nulls, "the plan loads in spite of the null moves");
+        // stalls (etals_de_la_fontaine). cite-retouches-1: one more, the Entrepôts de la Couronne on the front of the archery lot
+        assertEquals(25, nulls, "the plan loads in spite of the null moves");
     }
 
     @Test
@@ -154,8 +154,8 @@ class CiteCirculationTest
             assertEquals(side, Site.entrance(plan, e), f.getKey() + " faces " + f.getValue());
             facades++;
         }
-        // 19 in the conception, 18 since the group board left the plan (T1)
-        assertEquals(18, facades);
+        // 19 in the conception, 18 since the group board left the plan (T1), 19 with the Entrepôts de la Couronne (cite-retouches-1)
+        assertEquals(19, facades);
         // Off-centre doors keep their place: the auction house and the casino open 6 blocks from the middle of their side
         assertTrue(plan.element("hotel_des_ventes").entree().isJsonArray());
         assertTrue(plan.element("casino").entree().isJsonArray());

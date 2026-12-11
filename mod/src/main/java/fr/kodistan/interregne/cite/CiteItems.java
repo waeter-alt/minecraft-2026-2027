@@ -4,6 +4,7 @@ import fr.kodistan.interregne.cite.eglise.EgliseBlocks;
 import fr.kodistan.interregne.cite.jeux.Jetons;
 import fr.kodistan.interregne.cite.kit.KitBlocks;
 import fr.kodistan.interregne.economy.Couronnes;
+import fr.kodistan.interregne.region.Crates;
 import net.minecraft.world.item.Item;
 
 import java.util.ArrayList;
@@ -27,6 +28,7 @@ public final class CiteItems
         items.add(Couronnes.GUICHET_ITEM.get());
         items.add(Couronnes.TRONE_ITEM.get());
         items.add(Couronnes.TABLEAU_ITEM.get());
+        items.add(Crates.COMPTOIR_ITEM.get());
         items.add(Jetons.JETON.get());
         return items;
     }
