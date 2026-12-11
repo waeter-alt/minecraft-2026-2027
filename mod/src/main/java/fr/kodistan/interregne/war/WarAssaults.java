@@ -2152,11 +2152,6 @@ public final class WarAssaults
     }
 
     /**
-     * Closes an assault however it ends: clears the cracks and health bars it left, cancels its colony event, sends
-     * the troops that marched out of the attacker's garrison and are still alive back to their towers (the dead stay
-     * lost) and removes what is left of the troops on the field.
-     */
-    /**
      * Adds the players standing in the assault right now to their side's presents: same dimension as the defender's
      * town hall and within {@link AssaultRespawn#ZONE} of it, real members of the attacker, or of the defender or one of
      * its engaged allies. The commander always counts.
@@ -2220,6 +2215,11 @@ public final class WarAssaults
         XpColonie.siegeGagne(server, vainqueurs);
     }
 
+    /**
+     * Closes an assault however it ends: clears the cracks and health bars it left, cancels its colony event, sends
+     * the troops that marched out of the attacker's garrison and are still alive back to their towers (the dead stay
+     * lost) and removes what is left of the troops on the field.
+     */
     private static void end(final Assault assault, final String line)
     {
         end(assault, line, false);
