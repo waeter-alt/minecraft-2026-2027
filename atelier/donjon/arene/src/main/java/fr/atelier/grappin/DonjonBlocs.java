@@ -76,6 +76,7 @@ public final class DonjonBlocs {
     public static final DeferredItem<Item> CLE_BLEUE = Grappin.ITEMS.registerSimpleItem("cle_bleue", new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON));
     public static final DeferredItem<Item> CLE_JAUNE = Grappin.ITEMS.registerSimpleItem("cle_jaune", new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON));
     public static final DeferredItem<Item> CLE_ROUGE = Grappin.ITEMS.registerSimpleItem("cle_rouge", new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON));
+    public static final DeferredItem<Item> CLE_VERTE = Grappin.ITEMS.registerSimpleItem("cle_verte", new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON));
 
     /** Charge la classe (donc les inscriptions ci-dessus) avant que les registres du mod soient branches, et branche le sien. */
     static void charger(IEventBus modBus) {

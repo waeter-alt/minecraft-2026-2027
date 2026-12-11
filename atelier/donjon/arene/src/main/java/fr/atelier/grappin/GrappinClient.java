@@ -97,6 +97,7 @@ public final class GrappinClient {
             event.registerEntityRenderer(Grappin.GRAINE.get(), net.minecraft.client.renderer.entity.NoopRenderer::new);   // la graine n'est que sa traînee de particules
             event.registerEntityRenderer(Grappin.GOLEM.get(), GolemRendu::new);
             event.registerEntityRenderer(Grappin.RODEUR.get(), RodeurRendu::new);
+            event.registerEntityRenderer(Grappin.JEUNE_RODEUR.get(), JeuneRodeurRendu::new);
             event.registerEntityRenderer(Grappin.SENTINELLE.get(), MonstresDonjonRendu.Sentinelle::new);
             event.registerEntityRenderer(Grappin.ARCHER.get(), MonstresDonjonRendu.Archer::new);
             event.registerEntityRenderer(Grappin.SCAPHANDRIER.get(), ScaphandrierRendu::new);
