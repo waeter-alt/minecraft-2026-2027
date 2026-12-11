@@ -39,6 +39,8 @@ public final class PalaisTests
      * its anchor stands at x 15.
      */
     private static final String ROOM = "empty_large";
+    // Own batch: in the shared one, a neighbour that builds a city building (CentreTests) can drop stones on the
+    // crown column when the grid shifts (seen with 159 tests: polished andesite 3 blocks up)
     private static final BlockPos TURNED_ANCHOR = new BlockPos(15, 1, 1);
 
     private PalaisTests()
@@ -58,7 +60,7 @@ public final class PalaisTests
         return top;
     }
 
-    @GameTest(template = ROOM)
+    @GameTest(template = ROOM, batch = "palais")
     public static void theMoundGrowsWithTheTreasury(final GameTestHelper helper)
     {
         final BlockPos anchor = helper.absolutePos(ANCHOR);
@@ -73,7 +75,8 @@ public final class PalaisTests
             ImperialHoard.layOut(helper.getLevel(), anchor, Direction.SOUTH, balances[i]);
             if (height(helper, crown) != heights[i])
             {
-                helper.fail("with " + balances[i] + " Couronnes the crown column should stand " + heights[i] + " high, it stands " + height(helper, crown));
+                helper.fail("with " + balances[i] + " Couronnes the crown column should stand " + heights[i] + " high, it stands " + height(helper, crown)
+                  + " (" + helper.getBlockState(crown.above(Math.max(0, height(helper, crown)))) + ")");
                 return;
             }
         }
@@ -99,7 +102,7 @@ public final class PalaisTests
         helper.succeed();
     }
 
-    @GameTest(template = ROOM)
+    @GameTest(template = ROOM, batch = "palais")
     public static void theMoundTurnsWithThePalace(final GameTestHelper helper)
     {
         final BlockPos anchor = helper.absolutePos(TURNED_ANCHOR);
