@@ -331,7 +331,8 @@ public final class InterregneHud
             return;
         }
         final Font font = minecraft.font;
-        final KeyMapping skillTree = skillTreeKey(minecraft);
+        // While the level-up badge (points to spend) sits beside the hotbar, it carries the K key: no second tab
+        final KeyMapping skillTree = fr.kodistan.interregne.client.rpg.niveau.MonteeNiveauHud.badgeVisible() ? null : skillTreeKey(minecraft);
         final String[] keys = new String[skillTree == null ? 1 : 2];
         final ResourceLocation[] icons = new ResourceLocation[keys.length];
         keys[0] = keyLabel(font, DiplomacyKey.MAPPING);
