@@ -48,7 +48,9 @@ FORT = (',active_effects:[{id:"minecraft:speed",amplifier:1,duration:-1,show_par
 # La porte reste fermee ; tomber dans une fosse, c'est quitter le combat (tout repart a zero). Les monstres naissent sur toutes les passerelles.
 ARENE_POSTE = ((145, 179, 78, 92, 36, 56), (146, 148, 85, 90, 57, 66), (144, 145, 85, 90, 64, 66))
 GRILLE_POSTE = (151, 85, 36, 151, 92, 56)                                    # l'ancienne grille (avant l'arene agrandie) : on la retire encore d'un monde ou elle serait restee
-POINTS_VAGUE = ((147, 85, 38), (158, 85, 40), (167, 85, 40), (177, 85, 38), (177, 85, 54), (167, 85, 52), (158, 85, 52), (147, 85, 54))
+# Luca (11/12) a couvert la 1re et la 3e fosse (caillebotis, tuf et cuivre ; reste le trou du milieu) : les monstres naissent tout autour, sur ce nouveau sol
+POINTS_VAGUE = ((147, 85, 38), (153, 85, 42), (158, 85, 38), (167, 85, 38), (172, 85, 42), (177, 85, 38),
+                (177, 85, 54), (172, 85, 50), (167, 85, 54), (158, 85, 54), (153, 85, 50), (147, 85, 54))
 TYPES_VAGUE = ("minecraft:drowned", "donjon:baigneur_noye", "donjon:crabe_rouille")
 RENFORTS = ((-10, 0), (10, -10), (-8, 8), (12, -4), (-8, -12), (4, 6))      # autour du Leviathan (cases d'eau), appeles en 2e phase : anguilles et noyes en alternance
 TRIDENT = ',HandItems:[{id:"minecraft:trident",count:1},{}],HandDropChances:[0.0f,0.0f]'
