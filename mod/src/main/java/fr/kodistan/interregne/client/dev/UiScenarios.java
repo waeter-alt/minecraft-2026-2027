@@ -61,6 +61,7 @@ import java.util.Map;
  * <li>{@code citizen:<n>}: the n-th citizen's sheet (0 by default).</li>
  * <li>{@code hud}: no screen, the in-game HUD alone.</li>
  * <li>{@code hud-war}: the HUD with the war indicator forced on.</li>
+ * <li>{@code tir-abandon}: the HUD of a shooter at the archery range holding Shift, above a fake action bar.</li>
  * <li>{@code block:<name>|all}: our blocks' screens with fake data (bank, regionalbank, comptoir-*, depot-recolte-*, mine-*, market,
  * throne, relais-*, garnison-*, crops...). They
  * send nothing to the server unless a button is clicked, and captures never click.</li>
@@ -69,6 +70,9 @@ import java.util.Map;
  * <li>{@code war}: the end-of-war recap, as the winner, the loser, and after a capitulation.</li>
  * </ul>
  * Names of the real colony's data are captured as they are; fake states exist where the real colony can't show them.
+ * <p>
+ * A target without {@code expected} must end on some screen: UiShot counts a bare HUD as a problem ("no screen"), so one
+ * that failed to open never passes. Targets that capture the HUD declare it with {@code Objects::isNull}.
  */
 public final class UiScenarios
 {
@@ -95,8 +99,22 @@ public final class UiScenarios
         }
     }
 
+    /** Undoes what the current target set outside DevOverrides (the archery hold); run by UiShot after each capture. */
+    @org.jetbrains.annotations.Nullable
+    private static Runnable cleanup;
+
     private UiScenarios()
     {
+    }
+
+    static void endTarget()
+    {
+        final Runnable undo = cleanup;
+        cleanup = null;
+        if (undo != null)
+        {
+            undo.run();
+        }
     }
 
     /**
@@ -170,21 +188,22 @@ public final class UiScenarios
                     {
                         if (arg.isEmpty() || arg.equals("all") || arg.equals(crate.id()))
                         {
-                            targets.add(new Target("banner-" + crate.id(), () -> {
+                            targets.add(new Target("banner-" + crate.id(), 0, () -> {
                                 DevOverrides.bannerCrate = crate.id();
                                 Minecraft.getInstance().setScreen(null);
-                            }));
+                            }, java.util.Objects::isNull));
                         }
                     }
                 }
-                case "hud-caisses" -> targets.add(new Target("hud-caisses", () -> {
+                case "hud-caisses" -> targets.add(new Target("hud-caisses", 0, () -> {
                     Minecraft.getInstance().setScreen(null);
                     DevOverrides.crates = 23;
-                }));
-                case "hud-war" -> targets.add(new Target("hud-war", () -> {
+                }, java.util.Objects::isNull));
+                case "hud-war" -> targets.add(new Target("hud-war", 0, () -> {
                     Minecraft.getInstance().setScreen(null);
                     DevOverrides.war = true;
-                }));
+                }, java.util.Objects::isNull));
+                case "tir-abandon" -> targets.add(new Target("tir-abandon", 0, UiScenarios::archeryQuitBar, java.util.Objects::isNull));
                 case "block" -> blocks(targets, arg, colony);
                 case "boutique" -> {
                     if (arg.isEmpty())
@@ -200,25 +219,44 @@ public final class UiScenarios
                             fr.kodistan.interregne.client.cite.ShopScreen.openForUiShot(false);
                         }));
                     }
+                    else if (arg.equals(fr.kodistan.interregne.cite.jeux.ArcheryService.MASTER))
+                    {
+                        // No catalogue: the shooting master's own window, as a click on him opens it
+                        targets.add(new Target("boutique-" + arg, 0, () -> fr.kodistan.interregne.client.cite.ArcheryScreen.openForUiShot("libre"),
+                          screen -> screen instanceof fr.kodistan.interregne.client.cite.ArcheryScreen));
+                    }
+                    else if (arg.equals(fr.kodistan.interregne.cite.entrepots.CommisEntrepots.VENDOR))
+                    {
+                        // No catalogue: the clerk opens the counter beside him, the crate market
+                        targets.add(new Target("boutique-" + arg, 0, () -> openMarket(5_600), screen -> screen instanceof MarketScreen));
+                    }
                     else
                     {
+                        if (fr.kodistan.interregne.client.cite.ShopScreen.class.getResource(
+                          "/data/interregne/" + fr.kodistan.interregne.cite.shop.ShopCatalogs.FOLDER + "/" + arg + ".json") == null)
+                        {
+                            // Refused here rather than captured as an empty HUD
+                            throw new IllegalArgumentException("boutique:" + arg + " : ce vendeur n'a ni catalogue ni fenêtre connue de UiShot");
+                        }
+                        final java.util.function.Predicate<net.minecraft.client.gui.screens.Screen> shop =
+                          screen -> screen instanceof fr.kodistan.interregne.client.cite.ShopScreen;
                         // boutique:armurier -> the real catalogue: « Tout », its second shelf, its selling tab (faked bag), an article's
                         // sheet, recent sales to buy back
-                        targets.add(new Target("boutique-" + arg, () -> fr.kodistan.interregne.client.cite.ShopScreen.openForUiShot(arg, -1, false, false, false)));
-                        targets.add(new Target("boutique-" + arg + "-riche", () -> {
+                        targets.add(new Target("boutique-" + arg, 0, () -> fr.kodistan.interregne.client.cite.ShopScreen.openForUiShot(arg, -1, false, false, false), shop));
+                        targets.add(new Target("boutique-" + arg + "-riche", 0, () -> {
                             DevOverrides.purse = 500_000L;
                             fr.kodistan.interregne.client.cite.ShopScreen.openForUiShot(arg, -1, false, false, false);
-                        }));
-                        targets.add(new Target("boutique-" + arg + "-categorie", () -> fr.kodistan.interregne.client.cite.ShopScreen.openForUiShot(arg, 1, false, false, false)));
-                        targets.add(new Target("boutique-" + arg + "-revente", () -> fr.kodistan.interregne.client.cite.ShopScreen.openForUiShot(arg, -1, true, false, false)));
-                        targets.add(new Target("boutique-" + arg + "-fiche", () -> {
+                        }, shop));
+                        targets.add(new Target("boutique-" + arg + "-categorie", 0, () -> fr.kodistan.interregne.client.cite.ShopScreen.openForUiShot(arg, 1, false, false, false), shop));
+                        targets.add(new Target("boutique-" + arg + "-revente", 0, () -> fr.kodistan.interregne.client.cite.ShopScreen.openForUiShot(arg, -1, true, false, false), shop));
+                        targets.add(new Target("boutique-" + arg + "-fiche", 0, () -> {
                             DevOverrides.purse = 12_450L;
                             fr.kodistan.interregne.client.cite.ShopScreen.openForUiShot(arg, -1, false, true, false);
-                        }));
-                        targets.add(new Target("boutique-" + arg + "-rachat", () -> {
+                        }, shop));
+                        targets.add(new Target("boutique-" + arg + "-rachat", 0, () -> {
                             DevOverrides.purse = 12_450L;
                             fr.kodistan.interregne.client.cite.ShopScreen.openForUiShot(arg, -1, false, false, true);
-                        }));
+                        }, shop));
                     }
                 }
                 case "casino" -> {
@@ -234,7 +272,9 @@ public final class UiScenarios
                 case "conteneur" -> targets.add(new Target("conteneur", 40, UiScenarios::container,
                   screen -> screen != null && screen.getClass().getName().startsWith("net.p3pp3rf1y.sophisticatedbackpacks.")));
                 case "creatif" -> creative(targets, arg.isEmpty() ? "interregne:cite_kit" : arg);
-                case "portails" -> targets.add(new Target("portails", () -> fr.kodistan.interregne.client.cite.PortalScreen.openForUiShot()));
+                // The arena not open yet (« Bientôt »), a dungeon open, one closed with a line, one whose dimension is missing
+                case "portails" -> targets.add(new Target("portails", 0, fr.kodistan.interregne.client.cite.PortalScreen::openForUiShot,
+                  screen -> screen instanceof fr.kodistan.interregne.client.cite.PortalScreen));
                 case "tableau" -> targets.add(new Target("tableau", () -> fr.kodistan.interregne.client.cite.GroupBoardScreen.openForUiShot()));
                 case "services" -> {
                     // The auction house (buy and sell tabs) with fake lines: plain, rich purse, a lot's sheet, recent sales
@@ -352,6 +392,29 @@ public final class UiScenarios
             }
         }
         return targets;
+    }
+
+    /** The crate market with fake prices and stock, as the imperial market and the Entrepôts' counter show it. */
+    private static void openMarket(final long purse)
+    {
+        final int crates = Crate.values().length;
+        MarketScreen.open(new OpenMarketPayload(NOWHERE, series(crates, 120, 35), series(crates, 80, 25), series(crates, 64, -9), series(crates, 3, -1), purse));
+    }
+
+    /**
+     * A shooter at the archery range holding Shift halfway to giving up, under the longest action bar a game writes: the
+     * « Abandonner » plate must stay clear of it. The hold is dropped once captured ({@link #endTarget}).
+     */
+    private static void archeryQuitBar()
+    {
+        final Minecraft mc = Minecraft.getInstance();
+        mc.setScreen(null);
+        fr.kodistan.interregne.client.cite.ArcheryClient.devHold(fr.kodistan.interregne.client.cite.ArcheryClient.QUIT_TICKS / 2);
+        mc.gui.setOverlayMessage(Component.literal("Temps 42 s   Score 35   Série x3   (Maj maintenue : abandonner)"), false);
+        cleanup = () -> {
+            fr.kodistan.interregne.client.cite.ArcheryClient.devHold(null);
+            mc.gui.setOverlayMessage(Component.empty(), false);
+        };
     }
 
     /**
@@ -764,8 +827,7 @@ public final class UiScenarios
         }));
         blocks.put("mine-reglages", () -> ownBody(colony, "mine_couronnes", "reglages", b -> mine(b, 640, 2_000, 200, 1.0, true, true)));
         final int crates = Crate.values().length;
-        blocks.put("market",() -> MarketScreen.open(new OpenMarketPayload(NOWHERE, series(crates, 120, 35), series(crates, 80, 25),
-          series(crates, 64, -9), series(crates, 3, -1), 5_600)));
+        blocks.put("market",() -> openMarket(5_600));
         blocks.put("market-poor", () -> MarketScreen.open(new OpenMarketPayload(NOWHERE, series(crates, 120, 35), series(crates, 80, 25),
           series(crates, 2, 0), new int[crates], 30)));
         blocks.put("throne", () -> ThroneScreen.open(new OpenThronePayload(NOWHERE, true, 1, true, 3_600 * 20 + 754, false, "Val-de-Loire",

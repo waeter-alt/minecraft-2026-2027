@@ -138,10 +138,13 @@ public final class UiShot
         {
             final String where = phase == Phase.APPLY || phase == Phase.WAIT ? " at " + jobs.get(jobIndex).target().name() : "";
             report.add("ERROR" + where + " " + e);
+            // An error is a problem too: a request whose targets could not even be listed must not end on "0 problems"
+            problems++;
             InterregneMod.LOGGER.error("UiShot failed", e);
             // One broken screen does not stop the others
             if (phase == Phase.APPLY || phase == Phase.WAIT)
             {
+                UiScenarios.endTarget();
                 jobIndex++;
                 ticks = 0;
                 phase = Phase.APPLY;
@@ -366,10 +369,20 @@ public final class UiShot
         {
             found.add("the player is dead: this is not the screen asked for");
         }
-        else if (job.target().expected() != null && !job.target().expected().test(mc.screen))
+        else if (job.target().expected() != null)
         {
-            found.add("unexpected screen " + screenName);
+            if (!job.target().expected().test(mc.screen))
+            {
+                found.add("unexpected screen " + screenName);
+            }
         }
+        else if (mc.screen == null)
+        {
+            // A screen that failed to open leaves the bare HUD: without this, it passed as a clean capture. Targets
+            // meant to show no screen say so with expected = Objects::isNull.
+            found.add("no screen");
+        }
+        UiScenarios.endTarget();
         for (final String problem : found)
         {
             report.add("    ! " + problem);
@@ -382,6 +395,7 @@ public final class UiShot
 
     private static void finish(final Minecraft mc)
     {
+        UiScenarios.endTarget();
         DevOverrides.clear();
         mc.setScreen(null);
         UiScenarios.restorePlayer();
