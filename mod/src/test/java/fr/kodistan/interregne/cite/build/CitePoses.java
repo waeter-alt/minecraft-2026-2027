@@ -506,7 +506,8 @@ class CitePoses
     private static final List<Cadrage> CADRAGES = List.of(
       new Cadrage("bazar", "enseigne_bazar", "bazar", 19, -20, 3.5, false),
       new Cadrage("apothicaire", "enseigne_apothicaire", "apothicaire", 13, 0, 2, false),
-      new Cadrage("forge", "ecriteau_forge", "forgeron", 10, -25, 4, false),
+      // cite-retouches-3: in the axis of the signboard's new face (Forge), not Duncan's capture 4, which looked at the old one
+      new Cadrage("forge", "ecriteau_forge", "forgeron", 10, 0, 4, false),
       new Cadrage("stand_de_tir", "enseigne_stand_tir", "stand_de_tir", 13, 10, 2.5, false),
       new Cadrage("enchanteur", "livre_geant", "enchanteur", 18, 0, 5, false),
       new Cadrage("tour_du_mage", "enseigne_mage", "mage", 15, 0, 2, false),
@@ -642,6 +643,199 @@ class CitePoses
         Files.writeString(new File(dir, "poses-enseignes-nuit.txt").toPath(), String.join("\n", night) + "\n", StandardCharsets.UTF_8);
         assertTrue(problems.isEmpty(), String.join("\n", problems));
         assertTrue(lines.size() == CADRAGES.size(), "une pose par enseigne : " + lines.size() + " sur " + CADRAGES.size());
+    }
+
+    /**
+     * The poses of cite-retouches-3 (conception §8), written to build/cite-shots/retouches3/poses-retouches3.txt:
+     * <ul>
+     *   <li>{@code 93_enseigne_forge_capture4}: Duncan's capture 4 framing (10 blocks, 25° to the left, eye at 4), taken from
+     *   where the forge's signboard stood before it was turned, so the new state shows from his point of view;</li>
+     *   <li>{@code 93_enseigne_enchanteur_place}: from the middle of the street the Enchanteur's door looks at (the plan's
+     *   {@code regarde}), level with the door, toward the giant book;</li>
+     *   <li>{@code 94_foule_rue} and {@code 94_foule_rafale}: capture 2, on the diagonale SE at the foot of the mage's tower, the
+     *   tower on the left, looking down the street at eye height (RouteShot has no burst mode: the burst pose is the same
+     *   framing, captured once more);</li>
+     *   <li>{@code 93_interieur_stand_tir}: capture 3, from the counter of the archery range toward the painted backdrop.</li>
+     * </ul>
+     * The forge's own pose in the axis of the new face is {@code 93_enseigne_forge}, in {@link #enseignes()}.
+     */
+    @Test
+    void retouches3() throws IOException
+    {
+        final List<String> lines = new ArrayList<>();
+        final List<String> problems = new ArrayList<>();
+
+        final Geant.Pose old = CiteEnseignesTest.forgeSignOnTheSpot(SCENE, Direction.SOUTH);
+        final List<net.minecraft.core.BlockPos> oldCells = new ArrayList<>();
+        for (final net.minecraft.core.BlockPos m : Geant.volume(old.piece()))
+        {
+            oldCells.add(old.monde(m));
+        }
+        final Pose forge = frame(new Cadrage("forge_capture4", "ecriteau_forge", "forgeron", 10, -25, 4, false), faceOf(oldCells, old.out()));
+        add(lines, problems, forge, "forge (cadrage de la capture 4)");
+
+        add(lines, problems, enchanteurPlace(), "enchanteur (centre de la rue devant la porte)");
+
+        final Pose rue = fouleRue();
+        add(lines, problems, rue, "foule (cadrage de la capture 2)");
+        add(lines, problems, rue == null ? null : rue.named("94_foule_rafale"), "foule en rafale");
+
+        final Cible toile = signTarget("toile_desert");
+        Pose stand = toile == null ? null : frame(new Cadrage("stand_de_tir", "toile_desert", "", 18, 0, EYE, false), toile);
+        if (stand != null && !enclosed(stand.x(), stand.y(), stand.z()))
+        {
+            problems.add("93_interieur_stand_tir : caméra hors du stand");
+            stand = null;
+        }
+        add(lines, problems, stand == null ? null : stand.named("93_interieur_stand_tir"), "stand de tir (toile_desert)");
+
+        Files.writeString(new File(CiteShots.folder("retouches3"), "poses-retouches3.txt").toPath(), String.join("\n", lines) + "\n", StandardCharsets.UTF_8);
+        lines.forEach(System.out::println);
+        assertTrue(problems.isEmpty(), String.join("\n", problems));
+    }
+
+    private static void add(final List<String> lines, final List<String> problems, final Pose p, final String what)
+    {
+        if (p == null)
+        {
+            problems.add(what + " : aucun point de vue libre");
+            return;
+        }
+        if (!SCENE.roomyEye(p.x(), p.y(), p.z()))
+        {
+            problems.add(p.name() + " : caméra dans un bloc");
+        }
+        lines.add(p.line());
+    }
+
+    /** The point of a polyline nearest to (x, z), as its distance along the line. */
+    private static double along(final double[][] line, final double x, final double z)
+    {
+        double best = Double.MAX_VALUE;
+        double at = 0;
+        double run = 0;
+        for (int i = 0; i + 1 < line.length; i++)
+        {
+            final double ax = line[i][0];
+            final double az = line[i][1];
+            final double dx = line[i + 1][0] - ax;
+            final double dz = line[i + 1][1] - az;
+            final double len = Math.hypot(dx, dz);
+            final double t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (len * len)));
+            final double d = Math.hypot(ax + dx * t - x, az + dz * t - z);
+            if (d < best)
+            {
+                best = d;
+                at = run + t * len;
+            }
+            run += len;
+        }
+        return at;
+    }
+
+    /** The point at distance s along a polyline, and its heading: {x, z, dx, dz}, the heading of length 1. */
+    private static double[] pointAt(final double[][] line, final double s)
+    {
+        double run = 0;
+        for (int i = 0; i + 1 < line.length; i++)
+        {
+            final double dx = line[i + 1][0] - line[i][0];
+            final double dz = line[i + 1][1] - line[i][1];
+            final double len = Math.hypot(dx, dz);
+            if (s <= run + len || i + 2 == line.length)
+            {
+                final double t = (s - run) / len;
+                return new double[] {line[i][0] + dx * t, line[i][1] + dz * t, dx / len, dz / len};
+            }
+            run += len;
+        }
+        return null;
+    }
+
+    /** The free floor under (x, z) between y0 - 20 and y0 + 2, or MIN_VALUE. */
+    private static int floor(final int x, final int z, final int y0)
+    {
+        for (int y = y0 + 2; y >= y0 - 20; y--)
+        {
+            if (SCENE.solid(x, y - 1, z) && !SCENE.solid(x, y, z) && !SCENE.solid(x, y + 1, z))
+            {
+                return y;
+            }
+        }
+        return Integer.MIN_VALUE;
+    }
+
+    /**
+     * From the street the Enchanteur's door looks at: its centre line level with the door, then the nearest point along
+     * the line that sees the book's face whole without looking up more than 40°; the book is high and the street narrow, so
+     * failing that the camera backs away from the façade, up to the street's far edge.
+     */
+    private static Pose enchanteurPlace()
+    {
+        final Cible t = signTarget("livre_geant");
+        final fr.kodistan.interregne.cite.CiteCirculation.Door door = PLAN.circulation.doors.get("enchanteur");
+        if (t == null || door == null || door.looksAt() == null || PLAN.circulation.path(door.looksAt()) == null)
+        {
+            return null;
+        }
+        final fr.kodistan.interregne.cite.CiteCirculation.Path street = PLAN.circulation.path(door.looksAt());
+        final double[][] line = street.line();
+        final double s0 = along(line, door.x(), door.z());
+        for (int k = 0; k < 17 * ((int) (street.width() / 2) + 1); k++)
+        {
+            final int step = k % 17;
+            final int back = k / 17;
+            final double s = s0 + (step % 2 == 0 ? step / 2 : -(step + 1) / 2);
+            final double[] p = pointAt(line, s);
+            final double ex = Math.floor(p[0] + t.out().getStepX() * back) + .5;
+            final double ez = Math.floor(p[1] + t.out().getStepZ() * back) + .5;
+            final int y = floor((int) Math.floor(ex), (int) Math.floor(ez), (int) t.y());
+            if (y == Integer.MIN_VALUE)
+            {
+                continue;
+            }
+            final double ey = y + EYE;
+            final double pitch = pitchTo(ex, ey, ez, t.x(), t.y(), t.z());
+            if (SCENE.roomyEye(ex, ey, ez) && SCENE.sees(ex, ey, ez, t.x(), t.y(), t.z(), 0.5) && pitch > -40 && pitch < 40)
+            {
+                return new Pose("93_enseigne_enchanteur_place", ex, ey, ez, yawTo(ex, ez, t.x(), t.z()), pitch, t.x(), t.y(), t.z(), false);
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Capture 2: on the diagonale SE, ten blocks before the point level with the mage's tower door (walking away from the
+     * hub, the tower on the left), a block and a half right of the centre line, looking 25 blocks down the street.
+     */
+    private static Pose fouleRue()
+    {
+        final fr.kodistan.interregne.cite.CiteCirculation.Door door = PLAN.circulation.doors.get("tour_du_mage");
+        final fr.kodistan.interregne.cite.CiteCirculation.Path path = PLAN.circulation.path("diagonale_se");
+        if (door == null || path == null)
+        {
+            return null;
+        }
+        final double s0 = along(path.line(), door.x(), door.z());
+        for (int back = 10; back <= 16; back++)
+        {
+            final double[] p = pointAt(path.line(), s0 - back);
+            final double ex = p[0] - p[3] * 1.5;
+            final double ez = p[1] + p[2] * 1.5;
+            final int y = floor((int) Math.floor(ex), (int) Math.floor(ez), SCENE.terrain.ground((int) Math.floor(ex), (int) Math.floor(ez)) + 1);
+            if (y == Integer.MIN_VALUE)
+            {
+                continue;
+            }
+            final double ey = y + EYE;
+            final double[] q = pointAt(path.line(), s0 + 25);
+            final double ty = SCENE.terrain.ground((int) Math.floor(q[0]), (int) Math.floor(q[1])) + 1 + EYE;
+            if (SCENE.roomyEye(ex, ey, ez))
+            {
+                return new Pose("94_foule_rue", ex, ey, ez, yawTo(ex, ez, q[0], q[1]), pitchTo(ex, ey, ez, q[0], ty, q[1]), q[0], ty, q[1], false);
+            }
+        }
+        return null;
     }
 
     private static Pose frame(final Cadrage cd, final Cible t)
