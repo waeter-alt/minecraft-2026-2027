@@ -544,13 +544,7 @@ public final class Courtines
                 if (q == ARCADE / 2 && Math.floorMod((int) Math.round(s), 44) < 22)
                 {
                     // A banner in every other arcade, hung on the back of the bay
-                    for (final int y : new int[] {top - 1, top - 2})
-                    {
-                        if (c.isAir(x, y, z) && !c.isAir(x - out.getStepX(), y, z - out.getStepZ()))
-                        {
-                            c.set(x, y, z, Pierre.BANNIERE.facing(out));
-                        }
-                    }
+                    Pierre.banniere(c, x, top - 1, z, out);
                 }
                 else if ((q == 2 || q == ARCADE - 2) && c.isAir(x, top, z) && !c.isAir(x, top + 1, z))
                 {
@@ -917,10 +911,7 @@ public final class Courtines
         // Banner under the walk, now and then, hung on the face
         if (f == Feature.NONE && depth == 0 && Math.floorMod((int) Math.floor(s), 30) == 15)
         {
-            if (!c.isAir(x - out.getStepX(), walk - 4, z - out.getStepZ()))
-            {
-                c.set(x, walk - 4, z, Pierre.BANNIERE.facing(out));
-            }
+            Pierre.banniere(c, x, walk - 4, z, out);
         }
     }
 

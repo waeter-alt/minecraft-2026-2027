@@ -213,6 +213,13 @@ public final class Tour
         return false;
     }
 
+    /** Whether the tower ends in an open terrace (a garden with its turret, or a lookout) rather than under a cone. */
+    public static boolean terrace(final Round t)
+    {
+        final boolean big = t.kind() == Kind.COIN || t.kind() == Kind.BASTION;
+        return big || (t.kind() == Kind.FLANC && Math.floorMod(Math.abs(t.x() * 7 + t.z() * 3), 3) == 2);
+    }
+
     private static void drawAll(final Canvas c, final Rempart r, final Round t, final boolean prow)
     {
         final int rad = t.r();
@@ -222,7 +229,7 @@ public final class Tour
         final int deck = deck(t, r);
         final int[] floors = floors(t, f, deck);
         final int foot = foot(r, t);
-        final boolean terrace = big || (t.kind() == Kind.FLANC && Math.floorMod(Math.abs(t.x() * 7 + t.z() * 3), 3) == 2);
+        final boolean terrace = terrace(t);
         final Roof roof = roofOf(t);
         final long seed = t.x() * 131L + t.z();
 
@@ -252,8 +259,8 @@ public final class Tour
         }
         if (terrace && big)
         {
+            // Its cat and the lamp posts that leave no dark cell come once every tower is drawn: Terrasses
             garden(c, t, deck, seed);
-            c.marker(fr.kodistan.interregne.cite.build.Marker.animal(t.x() + 3, deck + 1, t.z() + 3, "minecraft:cat", "mur_chat_tour_" + t.id()));
             keep(c, r, t, deck, seed);
         }
         else if (terrace)
@@ -261,7 +268,6 @@ public final class Tour
             // An open lookout: a brazier on the deck and a flag
             c.set(t.x(), deck + 1, t.z(), Blocks.CAMPFIRE.defaultBlockState());
             c.set(t.x(), deck + 2, t.z(), AIR);
-            c.marker(fr.kodistan.interregne.cite.build.Marker.animal(t.x() + 1, deck + 1, t.z() + 1, "minecraft:cat", "mur_chat_tour_" + t.id()));
         }
         else
         {
@@ -819,25 +825,23 @@ public final class Tour
         }
     }
 
-    /** Banners on the four sides, in the upper third of the drum. */
+    /** A medium cloth banner on each of the four sides, in the upper third of the drum. */
     private static void banners(final Canvas c, final Round t, final int deck, final int rad)
     {
         for (final Direction d : Direction.Plane.HORIZONTAL)
         {
             final int x = t.x() + d.getStepX() * (rad + 1);
             final int z = t.z() + d.getStepZ() * (rad + 1);
-            for (int y = deck - 7; y <= deck - 6; y++)
+            final int y = deck - 6;
+            for (int dy = 0; dy < Pierre.BANNIERE_RANGS; dy++)
             {
-                if (y == deck - 6 || t.kind() == Kind.COIN || t.kind() == Kind.BASTION)
+                // Never in front of an arrow slit: the banner hangs on the stone
+                if (c.isAir(x - d.getStepX(), y - dy, z - d.getStepZ()))
                 {
-                    // Never in front of an arrow slit: the banner hangs on the stone
-                    if (c.isAir(x - d.getStepX(), y, z - d.getStepZ()))
-                    {
-                        c.set(x - d.getStepX(), y, z - d.getStepZ(), Pierre.course());
-                    }
-                    c.set(x, y, z, Pierre.BANNIERE.facing(d));
+                    c.set(x - d.getStepX(), y - dy, z - d.getStepZ(), Pierre.course());
                 }
             }
+            Pierre.banniere(c, x, y, z, d);
         }
     }
 

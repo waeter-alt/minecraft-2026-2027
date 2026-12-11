@@ -408,14 +408,16 @@ public final class PortesDeVille extends Murailles.Pass
                     continue;
                 }
                 final int base = street(r, grid, fx, fz);
-                c.set(fx, floor - 2, fz, Pierre.BANNIERE.facing(out));
-                if (base + 5 < floor - 3)
+                final boolean banner = Pierre.banniere(c, fx, floor - 2, fz, out);
+                // Under the cloth, never through it
+                final int corbel = banner ? Math.min(base + 5, floor - 2 - Pierre.BANNIERE_RANGS) : base + 5;
+                if (corbel < floor - 3 && corbel - 1 > base + 2)
                 {
                     // A lantern hanging from a corbel on the face, well above the heads
-                    c.set(fx, base + 5, fz, Blocks.STONE_BRICK_STAIRS.defaultBlockState()
+                    c.set(fx, corbel, fz, Blocks.STONE_BRICK_STAIRS.defaultBlockState()
                       .setValue(net.minecraft.world.level.block.StairBlock.FACING, out.getOpposite())
                       .setValue(net.minecraft.world.level.block.StairBlock.HALF, net.minecraft.world.level.block.state.properties.Half.TOP));
-                    c.set(fx, base + 4, fz, hanging());
+                    c.set(fx, corbel - 1, fz, hanging());
                 }
             }
         }

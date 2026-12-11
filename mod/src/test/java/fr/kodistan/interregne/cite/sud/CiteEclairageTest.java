@@ -49,6 +49,36 @@ class CiteEclairageTest
         assertTrue(dark.isEmpty(), String.join("\n", dark));
     }
 
+    /**
+     * Reliquat B2 (R12): the open terraces of the towers (about 390 dark cells on the corner ones) get no cell where a monster
+     * could stand without block light, as the tower pass hands them to the generator.
+     */
+    @Test
+    void noDarkCellOnTheTowersTerraces()
+    {
+        final fr.kodistan.interregne.cite.build.CiteScene scene = fr.kodistan.interregne.cite.build.CiteScene.get();
+        final fr.kodistan.interregne.cite.murailles.Rempart rempart = new fr.kodistan.interregne.cite.murailles.Rempart(scene.plan, scene.terrain::ground);
+        final MemoryCanvas towers = scene.part("tours").canvas();
+        final List<String> dark = new ArrayList<>();
+        int terraces = 0;
+        for (final fr.kodistan.interregne.cite.murailles.Rempart.Round t : rempart.rounds)
+        {
+            if (t.kind() == fr.kodistan.interregne.cite.murailles.Rempart.Kind.PORTE || !fr.kodistan.interregne.cite.murailles.Tour.terrace(t))
+            {
+                continue;
+            }
+            terraces++;
+            final List<int[]> cells = fr.kodistan.interregne.cite.murailles.Terrasses.relever(towers, t, fr.kodistan.interregne.cite.murailles.Tour.deck(t, rempart));
+            if (!cells.isEmpty())
+            {
+                dark.add(t.id() + " (" + t.kind() + ") : " + cells.size() + " cases à lumière 0, dont " + cells.get(0)[0] + " " + cells.get(0)[1] + " " + cells.get(0)[2]);
+            }
+        }
+        System.out.println("Terrasses des tours : " + terraces + " relevées");
+        assertTrue(terraces >= 5, "the corner towers and the bastion have terraces: " + terraces);
+        assertTrue(dark.isEmpty(), String.join("\n", dark));
+    }
+
     private static int count(final MemoryCanvas c)
     {
         final int[] b = c.bounds();

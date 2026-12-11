@@ -151,6 +151,37 @@ class CiteSpawnsClearTest
         assertTrue(problems.isEmpty(), problems.size() + " PNJ mal placés :\n" + String.join("\n", problems));
     }
 
+    /**
+     * Reliquat B2 (R13): the cat of a corner tower's terrace was set inside the turret, in its floor. The animals of the
+     * ramparts stand on something full, out of any block.
+     */
+    @Test
+    void theRampartsAnimalsStandOnSolidGround()
+    {
+        final List<String> problems = new ArrayList<>();
+        int cats = 0;
+        for (final Placed p : markers())
+        {
+            final Marker m = p.marker();
+            if (m.kind() != Marker.Kind.ANIMAL || !(p.job().equals("tours") || p.job().startsWith("courtine_") || p.job().startsWith("peage")
+              || p.job().startsWith("porte_sud") || p.job().startsWith("pont_levis") || p.job().startsWith(fr.kodistan.interregne.cite.murailles.PortesDeVille.ID)))
+            {
+                continue;
+            }
+            if (m.key().startsWith("mur_chat_tour_"))
+            {
+                cats++;
+            }
+            final String why = problem(m.x(), m.y(), m.z());
+            if (why != null)
+            {
+                problems.add(String.format(Locale.ROOT, "%s %s (%s) en %d %d %d : %s", p.job(), m.id(), m.key(), m.x(), m.y(), m.z(), why));
+            }
+        }
+        assertTrue(cats >= 5, "the cats of the towers' terraces: " + cats);
+        assertTrue(problems.isEmpty(), problems.size() + " animaux des remparts mal placés :\n" + String.join("\n", problems));
+    }
+
     @Test
     void theTownCrierStandsOutOfTheFountain()
     {

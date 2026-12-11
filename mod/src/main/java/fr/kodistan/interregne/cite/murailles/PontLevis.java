@@ -155,7 +155,7 @@ public final class PontLevis implements CiteStructure
         c.set(x, deck + 3, z, cell == 0 ? Blocks.LANTERN.defaultBlockState() : AIR);
         if (Math.floorMod(z, 24) == 12)
         {
-            c.set(x, deck + 2, z, Pierre.BANNIERE.facing(out.getOpposite()));
+            Pierre.banniere(c, x, deck + 2, z, out.getOpposite());
         }
     }
 

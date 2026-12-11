@@ -615,8 +615,7 @@ public final class PorteSud implements CiteStructure
         // Banners on both sides, hanging from the face of the central body
         for (final int x : new int[] {-8, 8})
         {
-            c.set(x, f - 3, FACE + 1, Pierre.BANNIERE.facing(Direction.SOUTH));
-            c.set(x, f - 4, FACE + 1, Pierre.BANNIERE.facing(Direction.SOUTH));
+            Pierre.banniere(c, x, f - 3, FACE + 1, Direction.SOUTH);
         }
     }
 
@@ -773,8 +772,7 @@ public final class PorteSud implements CiteStructure
             c.set(x, DECK + 7, z, cell == 0 ? Blocks.LANTERN.defaultBlockState() : AIR);
             if (cell == 2)
             {
-                c.set(x, DECK + 3, z, Pierre.BANNIERE.facing(out.getOpposite()));
-                c.set(x - out.getStepX() * 0, DECK + 3, z, Pierre.BANNIERE.facing(out.getOpposite()));
+                Pierre.banniere(c, x, DECK + 3, z, out.getOpposite());
             }
         }
         else
@@ -884,10 +882,17 @@ public final class PorteSud implements CiteStructure
         // Banners and a corner turret each side
         for (final int side : new int[] {-1, 1})
         {
-            c.set(side * 7, DECK + 6, z0 - 1, Pierre.BANNIERE.facing(Direction.NORTH));
-            c.set(side * 7, DECK + 7, z0 - 1, Pierre.BANNIERE.facing(Direction.NORTH));
             final Round t = new Round("avant_porte" + side, Kind.JONCTION, side * 10, z1 - 6, 3, top + 1, Direction.SOUTH);
             Tour.draw(c, r, t);
+            // One block in from the old place of the small banner (x 7): masonry drawn outside this canvas stands at x 8 on that
+            // face (RempartsBannieresTest, on the whole city), and the cloth spreads half a block to each side of its block
+            for (final int x : new int[] {6, 5})
+            {
+                if (Pierre.banniere(c, side * x, DECK + 7, z0 - 1, Direction.NORTH))
+                {
+                    break;
+                }
+            }
         }
     }
 
@@ -1034,8 +1039,7 @@ public final class PorteSud implements CiteStructure
                 {
                     c.set(x, r.ground.applyAsInt(x, OUT_Z0) + 1, OUT_Z0, stairs(Direction.SOUTH, false));
                 }
-                c.set(s * 8, gp + 12, OUT_Z0, Pierre.BANNIERE.facing(Direction.NORTH));
-                c.set(s * 8, gp + 11, OUT_Z0, Pierre.BANNIERE.facing(Direction.NORTH));
+                Pierre.banniere(c, s * 8, gp + 12, OUT_Z0, Direction.NORTH);
             }
             // A lantern under the crown of the archivolt
             int crown = gp;

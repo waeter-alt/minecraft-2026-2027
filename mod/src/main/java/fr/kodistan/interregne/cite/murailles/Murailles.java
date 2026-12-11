@@ -56,6 +56,14 @@ public final class Murailles
                         Tour.draw(site.planCanvas(), rempart, t);
                     }
                 }
+                // Once every tower stands (a junction tower rises on the rim of a corner tower's terrace)
+                for (final Round t : rempart.rounds)
+                {
+                    if (t.kind() != Kind.PORTE && Tour.terrace(t))
+                    {
+                        Terrasses.amenager(site.planCanvas(), t, Tour.deck(t, rempart));
+                    }
+                }
             }
         });
         r.pass("tours");
