@@ -21,7 +21,7 @@ Coût de rendu du nuage de fumée, mesuré sur la même pose avant puis après l
 
 ## Avant (ancien nuage : 6 `CAMPFIRE_COSY_SMOKE` par tick, rayon 4)
 
-Commit `41a4f0f5` (le banc lui-même), avec le travail en cours des autres tâches dans le worktree ; `ArenaSmokeCloud` est inchangé. Passage du 2026-12-11 à 20:17:53 UTC.
+Banc tel que commité en `95aa36ad` (base `41a4f0f5`), avec le travail en cours des autres tâches dans le worktree ; `ArenaSmokeCloud` est inchangé. Passage du 2026-12-11 à 20:17:53 UTC.
 
 | cas | images | moyenne ms | p95 ms | max ms | particules moy. | particules max | note |
 |---|---|---|---|---|---|---|---|
