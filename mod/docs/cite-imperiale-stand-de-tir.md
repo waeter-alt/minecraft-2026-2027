@@ -84,7 +84,16 @@ Les cibles ressortent sans que le sol éblouisse. GameTest `tirSalleEclairee` (l
 - Le **maître du tir** (`maitre_du_tir`, au comptoir face à la porte) ouvre la fenêtre du stand : tableau des meilleurs tireurs, record, meilleur score du joueur, prime du record, bouton **Jouer** avec le prix dedans (`PriceButton`, 25 Couronnes).
 - Le **maître archer** (`maitre_archer`) ouvre la même fenêtre, avec en plus le bouton de sa boutique (arcs, flèches). Il garde son bouton « Jouer » tant que Duncan n'a pas tranché (le retirer changerait le comportement d'un marchand existant) : les deux PNJ passent par le même `ArcheryGame.start`.
 - Contrôles **avant** de prendre une Couronne, dans cet ordre : pas de partie déjà en cours pour ce joueur ; piste libre (un tireur à la fois) ; **deux cases libres** dans l'inventaire principal (« Libérez deux cases… ») ; bourse suffisante. Le pas de tir est cherché autour du PNJ (14 blocs).
-- Après paiement : le stand **prête** l'arc et les flèches, place le joueur au milieu du pas de tir, regard vers la piste (`teleportTo`), le bloque et lance la musique. Titre « Prêt ? », 3 s de préparation, puis 60 s de tir.
+- Après paiement : le stand **prête** l'arc et les flèches, place le joueur au milieu du pas de tir, regard vers la piste (`teleportTo`), le bloque et lance la musique. Titre « Prêt ? », 3 s de préparation, puis le tir.
+
+### Durée de la partie = durée du morceau (cite-retouches-3)
+
+- La musique part au paiement, avec le « Prêt ? », et se termine avec la partie, **sans boucle** : préparation + tir = la longueur exacte du morceau `minijeu/stand_de_tir`.
+- La longueur est lue dans le `.ogg` à sa publication et livrée dans `data/interregne/musiques/durees.json` (voir `mod/docs/musiques.md`, « Durées des morceaux ») : 2 761 248 échantillons à 44,1 kHz, 62,6 s, soit **1 252 ticks**. `ArcheryGame.duree()` = 1 252 − 60 de préparation = **1 192 ticks de tir (59,6 s)**. La fenêtre du stand et le décompte de la barre d'action lisent `duree()`.
+- Entrée absente de `durees.json` : tir de 1 200 ticks (`DURATION`) et un avertissement au journal ; `checkEnv` signale ce cas comme PROBLÈME.
+- Remplacer le morceau : `publishMusique` récrit la durée, la partie suit d'elle-même.
+- **Limite connue** : la partie se compte en ticks serveur, le morceau en temps réel. Sous 20 TPS, la partie dure plus que le morceau et finit en silence (à 18 TPS, environ 7 s). Non corrigé (hors du chantier) : question posée à Duncan.
+- Question ouverte à Duncan : le morceau couvre aujourd'hui préparation + tir. L'autre lecture (musique au début du tir, tir de 62,6 s) tient en une ligne déplacée dans `ArcheryGame.start` et un `duree()` changé.
 
 ### Arc et flèches prêtés (`TirKit`)
 
@@ -132,8 +141,9 @@ Prix (25), prime (20 par point d'avance) et barème (5 / 7 / 10, série +5) : le
 
 ### Preuves
 
+- JUnit `ArcheryDureeTest` : préparation + tir = durée du morceau lue dans `durees.json` ; si le `.ogg` synchronisé est présent (`run/client/interregne/musiques/…` ou `run/.env-cache/musiques/`), son en-tête est relu et doit donner la même durée à un tick près (sinon cette partie est sautée et `checkEnv` garantit la cohérence).
 - JUnit `ArcheryRangeTest` : état déterministe, aucun chevauchement, cibles dans la piste et sans saut, rythme de chaque genre, bascule de 1,5 s après un touché puis retour au rythme.
-- GameTests `JeuxTests`, lot `tir` : `tirPayeEtArcDonne`, `tirRefuseSansPlace`, `tirDeplacementBloque`, `tirScoreSelonLaCouleur`, `tirJugementMultiPlans`, `tirArmeEtrangereIgnoree`, `tirRecordEnregistre`, `tirArcReprisEnFin`, `tirFlechesDuJoueurEpargnees`, `tirSortiePropreMort`, `tirSortiePropreDeconnexion`, `tirMusique`, `tirSalleEclairee` (éclairage, voir plus haut). Le tireur y est un vrai `ServerPlayer` sur une connexion muette (comme `PnjEditeurTests`) : `makeMockServerPlayerInLevel` l'inscrit à la liste des joueurs, et d'autres mods lui envoient alors des paquets non négociés qui arrêtent le serveur de test ; un `FakePlayer` ne se téléporte pas et ne meurt pas. Les tests pilotent l'horloge par `ArcheryGame.tick` et `judge`, publics.
+- GameTests `JeuxTests`, lot `tir` : `tirPayeEtArcDonne`, `tirRefuseSansPlace`, `tirDeplacementBloque`, `tirScoreSelonLaCouleur`, `tirJugementMultiPlans`, `tirArmeEtrangereIgnoree`, `tirRecordEnregistre`, `tirArcReprisEnFin`, `tirFlechesDuJoueurEpargnees`, `tirSortiePropreMort`, `tirSortiePropreDeconnexion`, `tirMusique` (musique pendant la partie, partie finie à `startTick` + la durée du morceau avec la musique arrêtée à ce tick), `tirSalleEclairee` (éclairage, voir plus haut). Le tireur y est un vrai `ServerPlayer` sur une connexion muette (comme `PnjEditeurTests`) : `makeMockServerPlayerInLevel` l'inscrit à la liste des joueurs, et d'autres mods lui envoient alors des paquets non négociés qui arrêtent le serveur de test ; un `FakePlayer` ne se téléporte pas et ne meurt pas. Les tests pilotent l'horloge par `ArcheryGame.tick` et `judge`, publics.
 - UiShot : `tir-*` et `tir-libre-riche` (fenêtre du stand).
 - Non testé par un humain en jeu : le ressenti du verrouillage, la lisibilité des cibles depuis le pas de tir et la barre d'abandon restent à voir en partie réelle.
 

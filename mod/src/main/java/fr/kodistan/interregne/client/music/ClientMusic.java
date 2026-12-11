@@ -29,7 +29,8 @@ import java.util.Map;
 /**
  * The music of the imperial city, of the colonies and of survival, played on this client. See {@code mod/docs/musiques.md}.
  * <ul>
- *   <li>Mini-game (strongest, while the server says one is under way): its track of the {@code minijeu} pool, looped.</li>
+ *   <li>Mini-game (strongest, while the server says one is under way): its track of the {@code minijeu} pool, played once,
+ *   never looped nor restarted: the game lasts as long as the track (see {@code ArcheryGame.duree}).</li>
  *   <li>City (strongest): its theme, looped, fades in over everything else; Minecraft's own music is held silent.</li>
  *   <li>Colony: its pool, tracks drawn at random (never the same twice in a row), a pause between two tracks.</li>
  *   <li>Survival (weakest): Minecraft's own choice, with the creative tracks drawn in now and then.</li>
@@ -77,6 +78,11 @@ public final class ClientMusic
     @Nullable
     private static String miniGame;
     /**
+     * The game under way has started its track: once it ends it is not played again (the game ends with it), until the
+     * server announces the next game.
+     */
+    private static boolean miniJeuJoue;
+    /**
      * Debug: pretend to be in this source's zone ({@code /musique forcer}), null for the real position.
      */
     @Nullable
@@ -123,6 +129,10 @@ public final class ClientMusic
     public static void setMiniGame(final boolean on, final String track)
     {
         miniGame = on ? track : null;
+        if (on)
+        {
+            miniJeuJoue = false;
+        }
         if (on && miniGameTrack() == null)
         {
             // Once per game, not per tick: the game goes on in silence
@@ -211,10 +221,14 @@ public final class ClientMusic
         if (current != null && current.age() > SETTLE_TICKS && !sounds.isActive(current))
         {
             // The track ended (or could not play: no file, slider at zero): the next one comes after a pause
+            if (owner == MusicSource.MINIGAME)
+            {
+                InterregneMod.LOGGER.info("Musique de mini-jeu « {} » finie après {} ticks, pas de relance", miniGame, current.age());
+            }
             current = null;
             gap = owner == MusicSource.CITY || owner == MusicSource.MINIGAME ? CITY_RESTART : between(COLONY_GAP_MIN, COLONY_GAP_MAX);
         }
-        if (current == null && owner != MusicSource.SURVIVAL && gap-- <= 0)
+        if (current == null && owner != MusicSource.SURVIVAL && !(owner == MusicSource.MINIGAME && miniJeuJoue) && gap-- <= 0)
         {
             startTrack(sounds);
         }
@@ -237,9 +251,14 @@ public final class ClientMusic
         {
             lastColonyTrack = track;
         }
-        // The city's theme and a game's track loop; a colony draws a new track after each one
-        current = new ZoneMusicInstance(eventId(track), !colony);
+        // Only the city's theme loops: a game lasts its track, a colony draws a new track after each one
+        current = new ZoneMusicInstance(eventId(track), owner == MusicSource.CITY);
         sounds.play(current);
+        if (owner == MusicSource.MINIGAME)
+        {
+            miniJeuJoue = true;
+            InterregneMod.LOGGER.info("Musique de mini-jeu « {} » : démarrage", track);
+        }
     }
 
     private static void fadeCurrentOut()

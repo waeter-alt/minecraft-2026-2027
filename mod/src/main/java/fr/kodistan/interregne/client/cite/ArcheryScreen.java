@@ -160,7 +160,7 @@ public final class ArcheryScreen extends GameScreen
     private int game(final GuiGraphics graphics, final int x, final int y, final int width)
     {
         // What the game is, its figures read from the game itself; the target's icon only where the text keeps room
-        final String text = "Arc et flèches prêtés pour la partie. " + (ArcheryGame.WARMUP / 20) + " s pour vous préparer, puis " + (ArcheryGame.DURATION / 20)
+        final String text = "Arc et flèches prêtés pour la partie. " + (ArcheryGame.WARMUP / 20) + " s pour vous préparer, puis " + Math.round(ArcheryGame.duree() / 20F)
                               + " s de tir. Rouge " + ArcheryRange.TargetKind.BASCULE.value() + ", bleue " + ArcheryRange.TargetKind.GLISSE.value() + ", or "
                               + ArcheryRange.TargetKind.GLISSE_BASCULE.value() + " ; chaque touche de la série ajoute un point, jusqu'à +" + ArcheryGame.STREAK_CAP
                               + ". Maj maintenue : abandonner.";

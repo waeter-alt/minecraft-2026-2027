@@ -4,6 +4,7 @@ import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.cite.kit.KitBlocks;
 import fr.kodistan.interregne.economy.Wallet;
 import fr.kodistan.interregne.music.MiniJeuMusique;
+import fr.kodistan.interregne.music.MusiqueDurees;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.FloatTag;
@@ -71,7 +72,10 @@ public final class ArcheryGame
 
     /** Ticks the player has to get ready before the clock starts (3 s). */
     public static final int WARMUP = 60;
-    /** Length of the game, in ticks (60 seconds). */
+    /**
+     * Length of the game when the track's length is unknown, in ticks (60 seconds); also the span the targets' moves are
+     * drawn over in the tests.
+     */
     public static final int DURATION = 1200;
 
     public static final String TAG = "interregne_tir_cible";
@@ -88,6 +92,10 @@ public final class ArcheryGame
 
     /** The track of the {@code minijeu} music pool played during a game. */
     public static final String MUSIC = "stand_de_tir";
+    /** Its key in {@link MusiqueDurees}. */
+    public static final String MUSIC_KEY = "minijeu/" + MUSIC;
+
+    private static int duree = Integer.MIN_VALUE;
 
     private static final float FALL_ANGLE = (float) Math.toRadians(85);
 
@@ -195,6 +203,31 @@ public final class ArcheryGame
             player.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal(SUBTITLE)));
         }
         return new Start(true, "Partie lancée : " + Wallet.couronnes(FEE, "payée") + ".");
+    }
+
+    /**
+     * Length of the shooting, in ticks: the track starts when the game is paid for, with the warm-up, and must end with the
+     * game, so the shooting lasts the track minus the warm-up (1 192 ticks, 59.6 s, for a 62.6 s track). The game counts
+     * server ticks while the track plays in real time: on a server under 20 TPS the game outlasts its track and ends in
+     * silence (known limit, mod/docs/cite-imperiale-stand-de-tir.md).
+     */
+    public static int duree()
+    {
+        if (duree == Integer.MIN_VALUE)
+        {
+            final int track = MusiqueDurees.ticks(MUSIC_KEY);
+            if (track > WARMUP)
+            {
+                duree = track - WARMUP;
+            }
+            else
+            {
+                duree = DURATION;
+                InterregneMod.LOGGER.warn("Stand de tir : pas de durée pour « {} » dans {}, partie de {} ticks (./gradlew musiqueDurees)", MUSIC_KEY,
+                  MusiqueDurees.RESOURCE, DURATION);
+            }
+        }
+        return duree;
     }
 
     private static void send(final ServerPlayer player, final ArcheryLockPayload payload)
@@ -436,7 +469,7 @@ public final class ArcheryGame
             }
             return;
         }
-        if (clock >= DURATION)
+        if (clock >= duree())
         {
             end(level, shooter, true);
             return;
@@ -445,7 +478,7 @@ public final class ArcheryGame
         judge(level, shooter, clock);
         if (clock % 10 == 0)
         {
-            say(shooter, Component.literal("Temps " + (DURATION - clock + 19) / 20 + " s   Score " + score + (streak > 1 ? "   Série x" + streak : "")
+            say(shooter, Component.literal("Temps " + (duree() - clock + 19) / 20 + " s   Score " + score + (streak > 1 ? "   Série x" + streak : "")
                                              + "   (Maj maintenue : abandonner)"), true);
         }
     }

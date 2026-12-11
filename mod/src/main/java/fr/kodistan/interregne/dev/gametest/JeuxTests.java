@@ -49,6 +49,7 @@ import fr.kodistan.interregne.cite.jeux.StandDeTir;
 import fr.kodistan.interregne.cite.jeux.TirKit;
 import net.minecraft.world.level.LightLayer;
 import fr.kodistan.interregne.music.MiniJeuMusique;
+import fr.kodistan.interregne.music.MusiqueDurees;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.network.Connection;
@@ -426,7 +427,7 @@ public final class JeuxTests
     /** The first clock at which all these targets stand for {@code ticks} ticks in a row. */
     private static long standing(final ArcheryGame game, final int ticks, final int... targets)
     {
-        for (long clock = 0; clock < ArcheryGame.DURATION - ticks; clock++)
+        for (long clock = 0; clock < ArcheryGame.duree() - ticks; clock++)
         {
             boolean all = true;
             for (int k = 0; k < ticks && all; k++)
@@ -660,7 +661,7 @@ public final class JeuxTests
             final Vec3 start = range.point(0.5, 0, 1.6);
             // A moment where the gold target stands through the flight, near the axis, and both blue ones are well off the line
             long c = -1;
-            for (long t = 0; t < ArcheryGame.DURATION - 10 && c < 0; t++)
+            for (long t = 0; t < ArcheryGame.duree() - 10 && c < 0; t++)
             {
                 final double a = game.state(4, t + 6).across();
                 boolean ok = Math.abs(a) <= 2.0;
@@ -892,18 +893,33 @@ public final class JeuxTests
         }
     }
 
-    /** The range's track plays from the start of the game to its end. */
+    /**
+     * The range's track plays from the start of the game to its end, and the game lasts the track: it starts with the
+     * payment (warm-up included) and the game ends at startTick + the track's ticks, the music with it. Then a game cut
+     * short stops it too.
+     */
     @GameTest(template = "empty", batch = "tir")
     public static void tirMusique(final GameTestHelper helper)
     {
         final ServerPlayer p = shooter(helper, 100, ItemStack.EMPTY);
         try
         {
+            final int track = MusiqueDurees.ticks(ArcheryGame.MUSIC_KEY);
+            check(track > ArcheryGame.WARMUP, "no length for " + ArcheryGame.MUSIC_KEY + " in " + MusiqueDurees.RESOURCE + ": " + track);
+            check(ArcheryGame.WARMUP + ArcheryGame.duree() == track, "game " + ArcheryGame.WARMUP + " + " + ArcheryGame.duree() + " ticks, track " + track);
             check(!MiniJeuMusique.playing(p), "music before the game");
-            final ArcheryGame game = started(helper, p, range(helper));
+            ArcheryGame game = started(helper, p, range(helper));
             check(MiniJeuMusique.playing(p), "no music during the game");
+            // Clock = ticks since startTick - WARMUP: clock duree() - 1 is startTick + track - 1, the last tick of the game
+            game.tick(helper.getLevel(), p, ArcheryGame.duree() - 1);
+            check(MiniJeuMusique.playing(p) && ArcheryGame.of(p.getUUID()) == game, "the game ended before startTick + " + track);
+            game.tick(helper.getLevel(), p, ArcheryGame.duree());
+            check(ArcheryGame.of(p.getUUID()) == null, "the game outlived startTick + " + track);
+            check(!MiniJeuMusique.playing(p), "the music outlived the game at startTick + " + track);
+            game = started(helper, p, range(helper));
+            check(MiniJeuMusique.playing(p), "no music during the second game");
             game.end(helper.getLevel(), p, false);
-            check(!MiniJeuMusique.playing(p), "the music outlived the game");
+            check(!MiniJeuMusique.playing(p), "the music outlived the game cut short");
             helper.succeed();
         }
         finally
