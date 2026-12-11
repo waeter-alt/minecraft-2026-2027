@@ -169,10 +169,11 @@ public final class HudShots
         BountyHud.demoSince(400);
         HitMarkerHud.demo(ArenaHitPayload.Kind.KILL, 4);
         CommonClientParts.StreakRewardHud.demo("plein", 5);
-        // Five bonuses, the most the pedestals can stack, over the gauge with gains flying
+        // Five bonuses, the most the pedestals can stack, over the gauge with gains flying. Their ticks are 15 past a
+        // second, like hud()'s: the seconds shown must not change during the capture
         ClientArena.onState(new ArenaStatePayload("minecraft:arrow", 3, 20, false, 4, 37, List.of(new ArenaStatePayload.Bonus("hate", 315, 400),
-          new ArenaStatePayload.Bonus("bond", 240, 400), new ArenaStatePayload.Bonus("rage", 3000, 3600), new ArenaStatePayload.Bonus("bouclier", 55, 600),
-          new ArenaStatePayload.Bonus("peau_de_fer", 200, 240)), 0, 0, "archere"));
+          new ArenaStatePayload.Bonus("bond", 255, 400), new ArenaStatePayload.Bonus("rage", 3015, 3600), new ArenaStatePayload.Bonus("bouclier", 55, 600),
+          new ArenaStatePayload.Bonus("peau_de_fer", 215, 240)), 0, 0, "archere"));
         InfluenceGauge.demo(InfluenceGauge.Demo.GAINS);
     }
 

@@ -150,9 +150,9 @@ public final class InfluenceGauge
         }
         else if (demo == Demo.GAINS)
         {
-            FLYING.add(new Flyer(12, BOUNTY_COLOUR, now - FLY_MS * 7 / 10));
-            FLYING.add(new Flyer(5, KILL_COLOUR, now - FLY_MS * 3 / 10));
-            lastStart = now - FLY_MS * 3 / 10;
+            FLYING.add(new Flyer(12, BOUNTY_COLOUR, now - FLY_MS * 3 / 4));
+            FLYING.add(new Flyer(5, KILL_COLOUR, now - FLY_MS * 9 / 20));
+            lastStart = now - FLY_MS * 9 / 20;
             flashAt = now - FLASH_MS / 3;
             rolling = true;
             rollStart = now - ROLL_MS / 2;
@@ -338,9 +338,10 @@ public final class InfluenceGauge
         }
         final int width = (int) (graphics.guiWidth() / scale);
         final int height = (int) (graphics.guiHeight() / scale);
-        // From the right of the crosshair, up and left to the gauge's right: always under the bonuses' column
-        final float startX = width / 2F + 12;
-        final float startY = height / 2F - 14;
+        // From the right of the crosshair (clear of it and of the hit marker), up and left to the gauge's right: always
+        // under the bonuses' column
+        final float startX = width / 2F + 20;
+        final float startY = height / 2F - 16;
         for (final Flyer flyer : FLYING)
         {
             final long elapsed = now - flyer.start;
