@@ -146,5 +146,9 @@
   "block.donjon.armoire_elec": "Armoire électrique",
   "block.donjon.caillebotis": "Caillebotis",
   "block.donjon.hublot": "Hublot",
-  "block.donjon.rotor_turbine": "Rotor de turbine"
+  "block.donjon.rotor_turbine": "Rotor de turbine",
+  "entity.donjon.anguille": "Anguille des conduites",
+  "item.donjon.anguille_spawn_egg": "Œuf d'apparition d'Anguille des conduites",
+  "entity.donjon.crabe_rouille": "Crabe de rouille",
+  "item.donjon.crabe_rouille_spawn_egg": "Œuf d'apparition de Crabe de rouille"
 }

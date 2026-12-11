@@ -146,5 +146,9 @@
   "block.donjon.armoire_elec": "Electrical cabinet",
   "block.donjon.caillebotis": "Grating",
   "block.donjon.hublot": "Porthole",
-  "block.donjon.rotor_turbine": "Turbine rotor"
+  "block.donjon.rotor_turbine": "Turbine rotor",
+  "entity.donjon.anguille": "Pipe Eel",
+  "item.donjon.anguille_spawn_egg": "Pipe Eel Spawn Egg",
+  "entity.donjon.crabe_rouille": "Rust Crab",
+  "item.donjon.crabe_rouille_spawn_egg": "Rust Crab Spawn Egg"
 }

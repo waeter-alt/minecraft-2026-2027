@@ -37,6 +37,34 @@ public final class MonstresDonjonRendu {
         }
     }
 
+    /** L'anguille des conduites du secteur A de la Station. */
+    public static class AnguilleRendu extends MobRenderer<Anguille, AnguilleModele> {
+        private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath(Grappin.MODID, "textures/entity/anguille.png");
+
+        public AnguilleRendu(EntityRendererProvider.Context contexte) {
+            super(contexte, new AnguilleModele(contexte.bakeLayer(AnguilleModele.COUCHE)), 0.3F);
+        }
+
+        @Override
+        public ResourceLocation getTextureLocation(Anguille a) {
+            return TEXTURE;
+        }
+    }
+
+    /** Le crabe de rouille de la halle haute de la Station. */
+    public static class Crabe extends MobRenderer<CrabeRouille, CrabeRouilleModele> {
+        private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath(Grappin.MODID, "textures/entity/crabe_rouille.png");
+
+        public Crabe(EntityRendererProvider.Context contexte) {
+            super(contexte, new CrabeRouilleModele(contexte.bakeLayer(CrabeRouilleModele.COUCHE)), 0.6F);
+        }
+
+        @Override
+        public ResourceLocation getTextureLocation(CrabeRouille c) {
+            return TEXTURE;
+        }
+    }
+
     public static class Archer extends MobRenderer<ArcherEcorce, ArcherModele> {
         private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath(Grappin.MODID, "textures/entity/archer_ecorce.png");
 
