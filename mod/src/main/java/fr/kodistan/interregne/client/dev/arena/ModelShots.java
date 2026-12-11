@@ -54,7 +54,9 @@ public final class ModelShots
       {"batte", "arena_bat"}, {"cristal-petit", "arena_crystal_small"}, {"cristal-gros", "arena_crystal_large"},
       {"banniere", "arena_banner"}, {"relique", "arena_relic"}, {"flamme", "arena_flame"}, {"eclat", "arena_life_shard"},
       {"couronne", "arena_crown"}, {"bombe", "arena_lava_bomb"}, {"tremplin", "arena_launchpad"}, {"console", "arena_console"},
-      {"brasero", "arena_brazier"}, {"porte-doree", "arena_golden_door"}
+      {"brasero", "arena_brazier"}, {"porte-doree", "arena_golden_door"},
+      {"grenade", "arena_grenade"}, {"fumigene", "arena_smoke_bomb"}, {"fiole-foudre", "arena_lightning_flask"},
+      {"perle-saut", "arena_jump_pearl"}, {"totem", "arena_last_chance_totem"}
     };
     private static final List<String> CARRIED = List.of("batte", "banniere", "relique", "flamme");
 

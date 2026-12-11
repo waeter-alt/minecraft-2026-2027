@@ -33,3 +33,9 @@ eruption_vue 30 125 45 145 35
 eruption_forge 20.5 95 20.5 135 4
 eruption_pont_est 22.1 90.5 0.5 270 10
 eruption_lac 11.5 72 -0.5 90 18
+# Forge ardente : camp de la Forge insensible a la lave, braises et fumee (retours 1, point 1)
+#! passe|forge-ardente|forge-ardente-|oui|eruptionDuration=600|arene dev evenement eruption actif;arene dev gimmick montee;execute as @a run arene dev objectif forge capturer|execute as @a run arene dev objectif forge capturer|100
+forge-ardente-forge 20.5 95 20.5 135 4
+forge-ardente-lac 11.5 72 -0.5 90 18
+forge-ardente-lave_dessus 11.5 78 -0.5 90 60
+forge-ardente-pont_est 22.1 90.5 0.5 270 10

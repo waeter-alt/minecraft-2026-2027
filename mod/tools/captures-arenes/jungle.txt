@@ -36,3 +36,9 @@ orage_relique_socle 10.5 316 3.5 135 25
 porteur_socle 4.5 314.5 -2.5 180 30 6000
 porteur_sommet 4.5 316 1.5 180 30
 porteur_vue_fromager 18.5 300 -2.5 90 10
+# Benediction du Fromager : le porteur beni, aura doree visible de partout, plane sans jauge
+#! passe|benediction|benediction_|oui|carrierHoldSeconds=600|arene dev objectif relique||
+benediction_socle 4.5 314.5 -2.5 180 30 6000
+benediction_aura 4.5 316 1.5 180 5
+benediction_vue_fromager 18.5 285 -2.5 90 -10
+benediction_ensemble 0 318 92 180 6

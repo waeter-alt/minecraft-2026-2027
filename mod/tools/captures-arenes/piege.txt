@@ -23,8 +23,8 @@ piege-presses-galerie-sud 4.5 95.6 25.0 90 55
 #! passe|surtension-refaite|piege-surtension|oui|surgeDuration=600|arene dev evenement surtension actif||
 piege-surtension-couloir-sud 0.0 88.6 14.5 0 10
 piege-surtension-dalle -9.5 88.6 27.5 -11 12
-# Surtension tenue active (10 min), cle et trappe du Noyau declenchees
-#! passe|surtension|gimmick-|oui|surgeDuration=600|arene dev evenement surtension actif;arene dev gimmick cle;arene dev gimmick trappe||
+# Surtension tenue active (10 min), Surcharge du Noyau declenchee (trappe comprise)
+#! passe|surtension|gimmick-|oui|surgeDuration=600|arene dev evenement surtension actif;arene dev gimmick surcharge||
 gimmick-trappe 0.5 95.6 -6.5 0 55 6000
 gimmick-trappe-bord 7.5 91.6 7.5 135 38
 gimmick-surtension-lampes 7.5 88.6 -28.5 135 15
