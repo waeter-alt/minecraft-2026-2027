@@ -518,6 +518,11 @@ public abstract class CatalogScreen extends ParchmentScreen
             if (rail)
             {
                 graphics.renderItem(t.icon(), x + (width - 16) / 2, y + 1);
+                // The rail has no room for the count beside the icon: it goes over it, where the game puts a stack's size
+                if (t.count() > 0)
+                {
+                    graphics.renderItemDecorations(font, t.icon(), x + (width - 16) / 2, y + 1, String.valueOf(t.count()));
+                }
                 if (over)
                 {
                     hint = t.label() + " (" + t.count() + ")";
