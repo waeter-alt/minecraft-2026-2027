@@ -120,6 +120,20 @@ Le client ouvre le monde, affiche chaque écran demandé avec des données facti
 
 Mesure le temps GPU de chaque jeu de réglages de Solas sur quelques vues de la cité, avec une capture par vue. Mode d'emploi et derniers résultats : `mod/docs/shader-solas.md`. Pour essayer le profil automatique avec une autre carte graphique : `INTERREGNE_SHADER_GPU="<nom de la carte>" ./gradlew runClient`.
 
+Chaque ligne de `results.csv` donne aussi `cpu_ms` (temps CPU d'une image, de `RenderFrameEvent.Pre` à `Post` de la même image : ni l'attente du GPU ni le plafond d'images n'y entrent), `mspt` (temps moyen d'un tick du serveur intégré pendant la mesure) et les passants à moins de 128 blocs de la caméra : `passants_entites` (marcheurs de l'ancienne foule, en entités), `passants_foule` (foule hors entités), `foule_modele` et `foule_imposteurs` (dessinés sur la dernière image). Clés de requête en plus : `repeat=3` (toute la liste des réglages refaite 3 fois, `off#1`, `off#2`…, pour lire le bruit), `final=<fichier>` (un réglage de plus, mesuré une fois à la fin, par exemple Solas pour juger la foule sur ses captures), `foule_budget` et `foule_proche` (réglages de la foule pour ce lancement).
+
+**Mesure avant/après de la foule de la cité** (mode d'emploi et chiffres : `mod/docs/cite-imperiale-foule.md`, section « Mesure ») :
+
+```bash
+bash tools/cite_test_world.sh Cite_perf_avant --foule-entites   # ancienne foule en entités, monde de mesure seulement
+bash tools/cite_test_world.sh Cite_perf_apres                   # foule hors entités
+# request.properties de ShaderBench (world=Cite_perf_avant, repeat=3, final=…solas.txt), puis :
+./gradlew runClient -Pinterregne.fouleEntites=true              # le client du monde « avant » doit avoir l'interrupteur
+# même requête avec world=Cite_perf_apres, puis ./gradlew runClient sans l'interrupteur
+```
+
+`--foule-entites` (script) et `-Pinterregne.fouleEntites=true` (Gradle, runs `server` et `client`) remettent l'ancienne foule en entités, marcheurs qui se promènent compris, et coupent l'envoi de la foule aux clients. Jamais pour un monde publié. Les deux mondes `Cite_perf_*` sont jetables : on les supprime de `run/server/` et `run/client/saves/` après la mesure.
+
 ## 4. Scénarios : une colonie qui tourne en accéléré
 
 Pour tout ce qui a besoin d'une vraie colonie. Le jeu tourne aussi vite que la machine le permet (~36 s par journée de jeu), prend des mesures à intervalles réguliers, et finit par des lignes PASS / FAIL.
@@ -192,7 +206,7 @@ Pour tester contrats et caravanes sans client, sur un serveur de test (`./gradle
 /commerce empire 1 vendre bois 20   # une caravane de 20 caisses part vendre à l'Empire (route ouverte et Relais exigés)
 ```
 
-Vente à l'Empire : les `ImperialTradeTests` (GameTests) couvrent la route payée par le trésor (et refusée sans fonds, remboursée si elle échoue), la caravane payée au prix du stock à l'arrivée et non au départ, son arrivée par le tick, son pillage, et la Lenteur selon le nombre de caisses (plafonnée). Le tracé et la construction d'une vraie route sont couverts par `RouteButtonTests` (section 2) ; en jeu : `/commerce relais 1 1`, `/commerce tresor 1 1000` (le Marché impérial est posé tout seul au premier démarrage du monde), puis `/commerce empire 1 route` ; la route se construit seule et une caravane peut ensuite partir. UiShot : `screen=block:relais-empire-ferme` (et `-pauvre`, `-ouvert`, `-chantier`, `-echec`, `-loin`, `-aucun`) et `screen=hud-caisses`.
+Vente à l'Empire : les `ImperialTradeTests` (GameTests) couvrent la route payée par le trésor (et refusée sans fonds, remboursée si elle échoue), la caravane payée au prix du stock à l'arrivée et non au départ, son arrivée par le tick, son pillage, et la Lenteur selon le nombre de caisses (plafonnée). Le tracé et la construction d'une vraie route sont couverts par `RouteButtonTests` (section 2) ; en jeu : `/commerce relais 1 1`, `/commerce tresor 1 1000` (le comptoir des Entrepôts de la Couronne, ex-Marché impérial, est posé tout seul au premier démarrage du monde), puis `/commerce empire 1 route` ; la route se construit seule et une caravane peut ensuite partir. UiShot : `screen=block:relais-empire-ferme` (et `-pauvre`, `-ouvert`, `-chantier`, `-echec`, `-loin`, `-aucun`) et `screen=hud-caisses`.
 
 Route entre alliés (onglet Diplomatie) : UiShot `screen=hub:diplomacy` avec `only=hub-diplomacy-road-todo,hub-diplomacy-road-todo-short,hub-diplomacy-road-done` (« Tracer la route » payable puis trop cher, étude, chantier ; route de niveau 3, « Réessayer » après un échec, allié trop loin). Prix : `allianceRoadCost` (200), la route posée à la signature de l'alliance reste gratuite.
 

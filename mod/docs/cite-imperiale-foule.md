@@ -1,6 +1,6 @@
 # Cité impériale : la foule hors entités
 
-*Chantier cite-retouches-1, tâche T11a (2026-12-11) : logique, données, dialogues. Le rendu côté client, le renvoi des zones après une édition de PNJ et la mesure avant/après viennent avec T11b.*
+*Chantier cite-retouches-1 : T11a (logique, données, dialogues) et T11b (rendu côté client, renvoi des zones après une édition de PNJ, mesure avant/après), 2026-12-11.*
 
 ## En bref
 
@@ -16,11 +16,24 @@ Ce qui reste en entités : les marchands (on interagit avec eux), les gardes de 
 | `FouleZones` | Disques interdits de **R = 4** autour de chaque vendeur et de chaque comptoir. Centre = case du marqueur **plus l'écart enregistré par l'éditeur de PNJ** (interface `Ecarts`, branchée par l'éditeur ; aucun écart tant qu'il ne l'est pas). Une case de voie à moins de R + 0,5 est coupée, ce qui garde aussi les pas en diagonale hors de R. |
 | `FouleSim` | Fait marcher N passants, de façon déterministe (une graine par passant : rôle, vitesse de 0,035 à 0,06 bloc par tick, arrêts de 2 à 6 s, choix aux carrefours). Deux règles à chaque pas : jamais dans une zone (un pas qui y entrerait est refusé, le passant fait demi-tour, compté dans `refus()`) ; à moins de 0,8 bloc derrière quelqu'un qui va dans le même sens sur la même voie, on ralentit. `step(actif, lointains)` : les passants loin des joueurs avancent par paquets de ticks. |
 | `FouleGraphe` | Les voies : cases successives voisines, codées en un octet par case. |
-| `CiteFoule` | SavedData du monde : graphe brut en coordonnées du monde, vendeurs et comptoirs (clé, case). Écrit par `CiteGenerator` à la couche « pnj » (`CiteFoule.poser`). Les zones sont calculées **à l'envoi**, avec les écarts du moment. |
+| `CiteFoule` | SavedData du monde : graphe brut en coordonnées du monde, vendeurs et comptoirs (clé, case). Écrit par `CiteGenerator` à la couche « pnj » (`CiteFoule.poser`). Les zones sont calculées **à l'envoi**, avec les écarts du moment, lus dans `PnjPositions.lookup` (les trois sources de l'éditeur fusionnées, comme pour la pose des PNJ). |
 | `FoulePayload` | Graphe brut + zones, en morceaux de 256 ko au plus. Zéro morceau = « pas de foule ici ». |
-| `FouleEntree` | Abonné propre : toutes les 20 ticks, regarde si le joueur est dans la zone de la cité (`CityZone` de la musique, en lecture seule ; à défaut, les bornes des voies), et envoie la foule à l'entrée ou à la connexion dans la cité. `renvoyer(server)` la renvoie à tous ceux qui sont dedans (après une régénération). |
-| `FouleReception` | Côté client, sans classe client : recolle les morceaux et passe le résultat à `FouleReception.ecouteur` (branché par le rendu, T11b). |
+| `FouleEntree` | Abonné propre : toutes les 20 ticks, regarde si le joueur est dans la zone de la cité (`CityZone` de la musique, en lecture seule ; à défaut, les bornes des voies), et envoie la foule à l'entrée ou à la connexion dans la cité. `renvoyer(server)` la renvoie à tous ceux qui sont dedans (après une régénération). Abonné aussi à `PnjPositions.Changed` (éditeur de PNJ : enregistrement, retrait, annulation) : renvoie aux joueurs de la cité les zones du moment (`FouleZonesPayload`). |
+| `FouleZonesPayload` | Les zones seules (quelques centaines d'octets) : le client garde ses voies brutes, les recoupe et refait marcher la foule. |
+| `FouleReception` | Côté client, sans classe client : recolle les morceaux et passe le résultat à `FouleReception.ecouteur`, et des zones seules à `ecouteurZones` (branchés par `client/cite/foule/FouleClient`). |
 | `Dialogues` | Lit `interregne/cite_imperiale/dialogues.json` (des deux côtés). `Figurants` y prend ses répliques. |
+
+## Côté client (`client/cite/foule/`)
+
+| Classe | Rôle |
+|---|---|
+| `FouleClient` | Reçoit voies et zones, coupe les voies (`FouleVoies.clip`), fait marcher la foule (`FouleSim`, même graine sur tous les clients) : à chaque tick à moins de **128 blocs** du joueur, par paquets de 20 ticks au-delà. Garde pour chaque passant la place et le cap du tick d'avant et du tick courant (le rendu interpole), la foulée, un pas de côté d'un demi-bloc quand un joueur passe à moins d'un bloc. **Vide tout** à la déconnexion (`ClientPlayerNetworkEvent.LoggingOut`) et dès que le niveau du client change (autre dimension, autre monde) : la foule de la cité ne se montre jamais aux mêmes coordonnées ailleurs. |
+| `FouleNiveaux` | Choix du niveau de détail, pur (JUnit `FouleNiveauxTest`) : seuls les passants dans le champ de la caméra sont dessinés ; les plus proches, **160 au plus**, ont le modèle, animé à moins de **24 blocs**, membres figés de 24 à **48 blocs** ; tous les autres vus, jusqu'à 128 blocs (ou la distance de rendu si elle est plus courte), sont des imposteurs, qui ne comptent pas dans le budget. |
+| `FouleRenderer` | Étape `AFTER_ENTITIES`, **sans entité ni `EntityRenderDispatcher`**. Les modèles sont groupés par peau (un seul lot par peau et par image) : `PlayerModel` posé à la main (bras et jambes au rythme de la foulée, comme un mob qui marche), sans ombre, nom, couche (armure, objet) ni boîte de collision ; au niveau moyen, membres au repos et couche du chapeau omise. Les imposteurs : un quad face à la caméra par passant, tous dans un seul lot. Lumière du bloc et du ciel là où se tient chaque passant, type de rendu des entités (`entityCutoutNoCull`) : même lumière et même brouillard qu'une entité. |
+| `FouleSkins` | Une peau par rôle, celle des vendeurs (`textures/entity/vendeur/<rôle>.png`, comme `ShopRenderers`). Atlas des imposteurs `interregne:foule_imposteurs`, fait une fois au premier usage à partir de ces peaux : pour chaque rôle, une vignette de face et une de dos de 16 × 32 pixels (tête, corps, bras, jambes, couche extérieure par-dessus). Refait après un rechargement des ressources. |
+| `FouleInteraction` | Clic droit sur un passant à moins de **4 blocs** (un bloc ou une vraie entité plus proche sous le viseur garde le clic) : il s'arrête, se tourne vers le joueur 3 secondes et dit une réplique de son rôle (`dialogues.json`), en gris dans le chat de ce joueur seulement, sans réseau. |
+
+Ce qui manque à côté d'une entité, et pourquoi c'est voulu : pas d'ombre au sol en vanilla ; sous Solas (Iris), la foule n'est pas dessinée dans la passe d'ombre du shader, elle ne projette donc pas d'ombre non plus. On ne pousse pas un passant et il ne bloque personne. Un passant ne ralentit pas devant un joueur, il s'écarte seulement d'un demi-bloc.
 
 ## Clés stables des gardes de rue
 
@@ -33,13 +46,38 @@ Les gardes de rue (`decor/Foule`) avaient pour clé `rue<n>`, `n` étant leur ra
 - rétablit `Vendors.WALKERS` (les marcheurs se promènent à nouveau autour de leur point) ;
 - coupe l'envoi de la foule aux clients.
 
-Il sert à reproduire le coût serveur de l'ancienne foule pour la mesure avant/après (T11b : option `--foule-entites` de `tools/cite_test_world.sh`). Un monde de joueurs ne le met jamais.
+Il sert à reproduire le coût serveur de l'ancienne foule pour la mesure avant/après. Il passe par l'option `--foule-entites` de `tools/cite_test_world.sh` (génération du monde « avant »), qui lance `./gradlew runServer -Pinterregne.fouleEntites=true` ; `build.gradle` recopie la propriété Gradle en propriété système des runs `server` et `client`, **seulement si elle est donnée**. Le run `client` en a besoin aussi : la mesure du monde « avant » se fait sur le serveur intégré du client, qui doit faire se promener les marcheurs comme avant (`Vendors.WALKERS` est lu au démarrage de la JVM). Un monde de joueurs ne le met jamais.
 
 ## Preuves
 
 - JUnit `FouleVoiesTest` (plan entier, marqueurs réels) : aucune case de voie dans une zone ni entre deux cases ; aucune case dans un élément exclu ni sans place pour un corps ; 20 000 ticks de `FouleSim` sans entrée en zone et sans pas refusé ; un vendeur décalé de 10 blocs emporte sa zone et libère l'ancienne ; clés des gardes indépendantes de l'ordre des rues ; au moins 4 fois plus de passants que de marcheurs de l'ancienne foule (comptés avec l'interrupteur) ; envoi en morceaux recollé à l'identique ; même graine, même marche ; ralentissement derrière un autre.
 - JUnit `DialoguesTest` : chaque astuce nomme un fichier du dépôt qui existe, aucune réplique vide ou en double, au moins 15 astuces, au moins 8 répliques par rôle de passant, aucune astuce sur l'arène.
+- JUnit `FouleNiveauxTest` : par distance (modèle animé, figé, imposteur, rien au-delà), rien hors du champ de vue, budget tenu par les plus proches, imposteurs hors budget.
 - GameTest `FouleTests.aucunPassantDansLaZoneDUnVendeur` : une rue en L d'une trentaine de blocs, un vendeur posé par `CiteSpawns.apply`, un comptoir, un poteau sur la voie ; voies tirées des blocs du test, 2 400 ticks : aucun passant à moins de R du vendeur (à sa vraie place) ni du comptoir, aucun passant en entité.
+
+## Mesure avant/après (T11b, 2026-12-11)
+
+**Mondes** : deux mondes jetables générés sur le même code par `tools/cite_test_world.sh`, `Cite_perf_avant` (avec `--foule-entites` : ancienne foule en entités, marcheurs qui se promènent) et `Cite_perf_apres` (foule hors entités). Supprimés après la mesure, jamais publiés.
+
+**Outil** : `ShaderBench` (`client/dev/ShaderBench.java`), un lancement client par monde (l'interrupteur est lu au démarrage de la JVM : `./gradlew runClient -Pinterregne.fouleEntites=true` pour le monde « avant »), client caché du verrou. Requête : `size=1920x1080`, `distance=12`, `frames=150`, `repeat=3` sur `off.txt` (sans shader), puis `final=solas.txt` (Solas, réglages par défaut) pour les captures. Trois vues à midi : `fontaine` (3000 -23.38 27, vers le nord), `axe_sud` (2999 -30.38 128, vers le nord), `croissant_haut` (3000 -5 55, plongée sur la place du Croissant).
+
+**Pourquoi pas de « FPS »** : le client caché est plafonné à 30 images par seconde ; `ShaderBench` lève le plafond pendant chaque mesure et chronomètre le GPU par requêtes OpenGL, le CPU d'une image de `RenderFrameEvent.Pre` à `Post` (`cpu_ms`), et relève le temps de tick du serveur intégré (`mspt`).
+
+**Passants** : à moins de 128 blocs de la caméra, entités marcheuses (avant ; après, il reste les passants posés directement par des structures, immobiles) + foule client.
+
+| Vue | Passants avant | Passants après | × | cpu_ms avant → après (marge) | GPU ms avant → après (marge) | mspt avant → après (marge) |
+|---|---|---|---|---|---|---|
+| fontaine | 63 | 240 (35 + 205) | 3,8 | 2,14 → 2,51 (1,21) | 0,89 → 0,73 (0,55) | 8,62 → 7,98 (12,91) |
+| axe_sud | 51 | 188 (26 + 162 à 167) | 3,7 | 2,11 → 2,24 (0,42) | 0,72 → 0,74 (0,08) | 5,09 → 3,91 (2,23) |
+| croissant_haut | 67 | 250 (38 + 212) | 3,7 | 3,96 → 4,13 (0,39) | 1,23 → 1,08 (0,36) | 4,43 → 3,62 (0,96) |
+
+Moyennes des 3 répétitions sans shader. **Marge de bruit** = écart maximal entre les 3 répétitions du monde « avant » à la même vue, comme fixé par la conception. La première répétition de chaque lancement porte le démarrage du monde (mspt de 17 à la fontaine), ce qui élargit la marge ; sans elle (répétitions 2 et 3) : CPU égal à la fontaine (1,74 → 1,75) et sur l'axe (1,98 → 1,98), **+0,12 ms (+3 %) en plongée sur le Croissant** (3,83 → 3,94, marge 0,01), GPU égal ou plus bas partout (0,75 → 0,53, 0,70 → 0,70, 1,28 → 1,02), mspt plus bas partout d'environ 1 ms (4,34 → 3,10, 4,36 → 3,15, 4,12 → 3,17).
+
+**Verdict** : au moins 3 fois plus de passants à chaque vue (×3,7 à ×3,8), et CPU, GPU et mspt pas plus hauts qu'avant à la marge de bruit près : critère tenu au premier cran (budget 160, détail proche 24 blocs), aucun cran de repli nécessaire. Réserve dite telle quelle : en ne gardant que les répétitions stables, la vue plongeante coûte 0,12 ms de CPU de plus par image ; le budget de modèles n'y joue pas (30 modèles dessinés au plus sur cette vue, sous le budget), seul le cran « détail proche à 16 blocs » pourrait le réduire.
+
+**Sous Solas** (une pose par vue, captures `solas__<vue>.png`) : la foule est dessinée, éclairée comme les marchands voisins, sans artefact ; mêmes temps GPU qu'avant (4,28 → 4,44 à la fontaine, 4,62 → 4,36 sur l'axe, 5,13 → 5,19 en plongée, une seule mesure chacun). Elle ne projette pas d'ombre (pas dessinée dans la passe d'ombre d'Iris) : le repli par mixin n'a pas été fait, la capture ne le demandait pas.
+
+**Limites** : une seule machine, client caché, mesures courtes (150 images) ; chiffres sans shader, Solas jugé sur capture et une mesure par vue. Le ressenti en jeu (mouvement, densité) reste à juger par un humain.
 
 ## Dialogues et astuces
 
@@ -73,4 +111,5 @@ Les répliques déjà présentes (gardes, passants, courtisans, ménestrel, prê
 ## Limites connues
 
 - La couche « pnj » seule (sans « tout ») ne reconstruit pas les remparts en mémoire : un vendeur posé par les remparts n'aurait pas de zone après un `generer pnj`. Aucun vendeur n'y est posé aujourd'hui.
-- Le passage d'une voie à l'autre à un carrefour est un saut d'au plus 1,4 bloc ; le rendu (T11b) peut le lisser.
+- Le passage d'une voie à l'autre à un carrefour est un saut d'au plus 1,4 bloc ; le rendu l'interpole comme un pas ordinaire (seul un saut de plus de 1,5 bloc, un paquet de ticks d'un passant lointain, n'est pas lissé).
+- Une édition de PNJ refait la marche de toute la foule sur les voies recoupées : les passants repartent d'autres places, une fois, chez les joueurs présents.
