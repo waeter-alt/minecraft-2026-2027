@@ -55,9 +55,16 @@ public final class Vendors
     }
 
     /**
-     * The figurants that stroll about their post (the others stand where they were put).
+     * The passers-by of the old crowd of entities, now walked by the clients without any entity (cite/foule).
      */
-    public static final java.util.Set<String> WALKERS = java.util.Set.of("passant", "passante", "bourgeois", "ouvrier");
+    public static final java.util.Set<String> STROLLERS = java.util.Set.of("passant", "passante", "bourgeois", "ouvrier");
+
+    /**
+     * The figurants that stroll about their post (the others stand where they were put): nobody, since the crowd walks on
+     * the clients; the strollers again only under the measuring switch ({@link fr.kodistan.interregne.cite.foule.FouleMode}),
+     * so a world "before" costs the server what the old crowd cost.
+     */
+    public static final java.util.Set<String> WALKERS = fr.kodistan.interregne.cite.foule.FouleMode.entites() ? STROLLERS : java.util.Set.of();
 
     public static final List<String> IDS = List.copyOf(NAMES.keySet());
 

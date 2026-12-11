@@ -7,6 +7,7 @@ import fr.kodistan.interregne.cite.CiteTerrain;
 import fr.kodistan.interregne.cite.build.CiteRegistry;
 import fr.kodistan.interregne.cite.build.CiteStructure;
 import fr.kodistan.interregne.cite.build.Site;
+import fr.kodistan.interregne.cite.foule.FouleMode;
 import fr.kodistan.interregne.cite.rues.Rues;
 import fr.kodistan.interregne.cite.rues.Rues.Grid;
 import fr.kodistan.interregne.cite.rues.Rues.Seuil;
@@ -14,13 +15,18 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
 /**
- * "decor" layer, across the plan: the people of the streets. Along every street inside the walls, about every forty blocks,
- * a passer-by (or two, talking, face to face) at the kerb, and a guard on the main roads. They are markers for the "pnj" layer;
- * the passers-by then stroll a few blocks around where they were put.
+ * "decor" layer, across the plan: the guards of the streets. Along every street inside the walls, about every forty blocks,
+ * a slot at the kerb; one slot in nine holds a guard, a marker for the "pnj" layer. The passers-by of the other slots are
+ * no entities any more: the crowd walks on the clients ({@code cite/foule}). With the measuring switch
+ * ({@link FouleMode#entites()}) the other slots get their old strollers back, one or two talking face to face.
+ * <p>
+ * A slot's key is where it stands on the plan ({@code rue:<x>:<z>}, {@code b} for the second of a pair), not its rank in
+ * the list of streets: the NPC editor files its offsets by key, and redrawing one street must not move the others'.
  */
 public final class Foule implements CiteStructure
 {
@@ -56,12 +62,30 @@ public final class Foule implements CiteStructure
         {
             return;
         }
+        for (final Pose pose : poses(plan, plan.roads, FouleMode.entites()))
+        {
+            site.planFigurant(pose.x(), pose.y(), pose.z(), pose.facing(), pose.who(), pose.tag());
+        }
+    }
+
+    /** One figurant of the streets: where, facing where, who, and the tag that makes its key. */
+    public record Pose(int x, int y, int z, Direction facing, String who, String tag)
+    {
+    }
+
+    /**
+     * The figurants of these streets. Each street counts its own slots and alternates its own sides, so a street drawn
+     * anew changes nothing on the others; {@code strollers} adds the passers-by of the old crowd.
+     */
+    public static List<Pose> poses(final CitePlan plan, final List<Line> roads, final boolean strollers)
+    {
         final Street street = new Street(plan, new CiteTerrain(plan));
         final List<Element> blocked = plan.elements.stream().filter(e -> NO_ONE_ON.contains(e.kind())).toList();
-        int side = 1;
-        int n = 0;
-        for (final Line road : plan.roads)
+        final List<Pose> poses = new ArrayList<>();
+        for (final Line road : roads)
         {
+            int side = 1;
+            int n = 0;
             final double[][] p = road.points();
             double run = 0;
             double next = EVERY / 3.0;
@@ -79,11 +103,12 @@ public final class Foule implements CiteStructure
                     side = -side;
                     next += EVERY;
                     final Direction along = Math.abs(dx) >= Math.abs(dz) ? (dx > 0 ? Direction.EAST : Direction.WEST) : (dz > 0 ? Direction.SOUTH : Direction.NORTH);
-                    place(site, street, plan, blocked, px, pz, along, n++);
+                    place(poses, street, plan, blocked, px, pz, along, n++, strollers);
                 }
                 run += len;
             }
         }
+        return poses;
     }
 
     /**
@@ -121,8 +146,8 @@ public final class Foule implements CiteStructure
         }
     }
 
-    private static void place(final Site site, final Street street, final CitePlan plan, final List<Element> blocked, final double px, final double pz,
-      final Direction along, final int n)
+    private static void place(final List<Pose> poses, final Street street, final CitePlan plan, final List<Element> blocked, final double px, final double pz,
+      final Direction along, final int n, final boolean strollers)
     {
         final String who = WHO[n % WHO.length];
         final boolean pair = n % 3 == 1;
@@ -132,12 +157,17 @@ public final class Foule implements CiteStructure
         {
             return;
         }
+        final String tag = "rue:" + x + ":" + z;
         if (n % 9 == 4)
         {
-            site.planFigurant(x, street.feet(x, z), z, along.getClockWise(), "garde_imperial", "rue" + n);
+            poses.add(new Pose(x, street.feet(x, z), z, along.getClockWise(), "garde_imperial", tag));
             return;
         }
-        site.planFigurant(x, street.feet(x, z), z, pair ? along : along.getOpposite(), who, "rue" + n);
+        if (!strollers)
+        {
+            return;
+        }
+        poses.add(new Pose(x, street.feet(x, z), z, pair ? along : along.getOpposite(), who, tag));
         if (pair)
         {
             // A second one two blocks on, turned toward the first: a conversation
@@ -145,7 +175,7 @@ public final class Foule implements CiteStructure
             final int z2 = z + along.getStepZ() * 2;
             if (ok(street, plan, blocked, x2, z2))
             {
-                site.planFigurant(x2, street.feet(x2, z2), z2, along.getOpposite(), WHO[(n + 2) % WHO.length], "rue" + n + "b");
+                poses.add(new Pose(x2, street.feet(x2, z2), z2, along.getOpposite(), WHO[(n + 2) % WHO.length], tag + "b"));
             }
         }
     }

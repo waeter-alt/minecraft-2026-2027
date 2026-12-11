@@ -169,6 +169,9 @@ public final class CiteGenerator
                         living++;
                     }
                 }
+                // The crowd walks on the clients: its ways are drawn on the world now built, then sent to whoever is inside
+                fr.kodistan.interregne.cite.foule.CiteFoule.poser(level, plan, terrain, world, markers);
+                fr.kodistan.interregne.cite.foule.FouleEntree.renvoyer(level.getServer());
             }
             purgeLoose();
             final long seconds = (System.currentTimeMillis() - started) / 1000;
