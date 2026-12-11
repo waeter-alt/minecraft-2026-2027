@@ -1,24 +1,26 @@
-Raretés : 3312 objets classés.
+Raretés : 3371 objets classés.
 
 mod                               commun  peu_commun        rare      epique  legendaire
-TOTAL                               2935         146         102         101          28
+TOTAL                               2994         146         102         101          28
 archers                                7          11           9           9           5
 armory_rpgs                           73           0           0           0           0
 arsenal                               44           0           0           0           0
 create                               684          11           0           4           0
 domum_ornamentum                      98           0           0           0           0
-donjon                                27           0           0           0           3
+donjon                                61           0           0           0           3
 elemental_wizards_rpg                 21          19           2          18           2
-interregne                           218           0           0           0           0
+interregne                           221           0           0           0           0
 jewelry                               25          11          12          12           0
 kirriscasino                          77           3           1           0           0
 minecolonies                         219           5           2           0           0
 minecraft                           1269          37          13          13           0
 mrpg_lib                              12           0           0           0           0
+multipiston                            1           0           0           0           0
 paladins                               6          17          19          14           9
 relics_rpgs                           43           0           5           0           0
 rogues                                 2          17          16          12           8
 runes                                  5           3           2           0           0
+simpleplanes                          21           0           0           0           0
 skill_tree_rpgs                        0           0           1           0           0
 smallships                            39           0           0           0           0
 sophisticatedbackpacks                52           5           1           1           0
@@ -27,9 +29,9 @@ spell_engine                           2           1           0           0    
 structurize                            9           0           0           0           0
 wizards                                2           6          19          18           1
 
-Mods du pack non chargés dans le client de dev (correspondance par nom, à vérifier) : appleskin, bookshelf-lib, collective, coroutil, distanthorizons, enchantment-descriptions, gazebos, jei, lithium, owo-lib, prickle, simple-voice-chat, towntalk, tree-harvester, what-are-they-up-to, worldedit, xaeros-world-map
+Mods du pack non chargés dans le client de dev (correspondance par nom, à vérifier) : appleskin, bookshelf-lib, collective, coroutil, distanthorizons, enchantment-descriptions, jei, lithium, owo-lib, prickle, simple-voice-chat, towntalk, tree-harvester, what-are-they-up-to, worldedit, xaeros-world-map
 
-Douteux, à trancher avec Duncan (mot-clé appliqué à un objet qui n'est ni un équipement ni le matériau, ou objet classé sous la rareté que lui donne le jeu) : 307
+Douteux, à trancher avec Duncan (mot-clé appliqué à un objet qui n'est ni un équipement ni le matériau, ou objet classé sous la rareté que lui donne le jeu) : 327
   armory_rpgs:absolution_robe_chest	commun	non vendu (rareté du jeu : rare)
   armory_rpgs:absolution_robe_feet	commun	non vendu (rareté du jeu : rare)
   armory_rpgs:absolution_robe_head	commun	non vendu (rareté du jeu : rare)
@@ -161,7 +163,6 @@ Douteux, à trancher avec Duncan (mot-clé appliqué à un objet qui n'est ni un
   create:industrial_iron_window	peu_commun	mot-clé iron (douteux)
   create:industrial_iron_window_pane	peu_commun	mot-clé iron (douteux)
   create:iron_sheet	peu_commun	mot-clé iron (douteux)
-  create:netherite_backtank	epique	mot-clé netherite (douteux)
   create:netherite_backtank_placeable	epique	mot-clé netherite (douteux)
   create:ornate_iron_window	peu_commun	mot-clé iron (douteux)
   create:ornate_iron_window_pane	peu_commun	mot-clé iron (douteux)
@@ -172,7 +173,9 @@ Douteux, à trancher avec Duncan (mot-clé appliqué à un objet qui n'est ni un
   create:weathered_iron_window	peu_commun	mot-clé iron (douteux)
   create:weathered_iron_window_pane	peu_commun	mot-clé iron (douteux)
   donjon:cle_bleue	commun	non vendu (rareté du jeu : peu_commun)
+  donjon:cle_etain	commun	non vendu (rareté du jeu : peu_commun)
   donjon:cle_jaune	commun	non vendu (rareté du jeu : peu_commun)
+  donjon:cle_nid	commun	non vendu (rareté du jeu : peu_commun)
   donjon:cle_rouge	commun	non vendu (rareté du jeu : peu_commun)
   elemental_wizards_rpg:hurricane_robe_chest	peu_commun	prix 1180 ≥ 400 (rareté du jeu : rare)
   elemental_wizards_rpg:hurricane_robe_feet	peu_commun	prix 580 ≥ 400 (rareté du jeu : rare)
@@ -192,12 +195,31 @@ Douteux, à trancher avec Duncan (mot-clé appliqué à un objet qui n'est ni un
   interregne:sac_de_couronnes	commun	non vendu (rareté du jeu : rare)
   interregne:tresor_du_dragon	commun	non vendu (rareté du jeu : epique)
   jewelry:citrine	commun	prix 220 < 400 (rareté du jeu : peu_commun)
+  jewelry:diamond_necklace	rare	mot-clé diamond (douteux)
+  jewelry:diamond_ring	rare	mot-clé diamond (douteux)
   jewelry:gold_ring	peu_commun	mot-clé gold_ (douteux)
+  jewelry:iron_ring	peu_commun	mot-clé iron (douteux)
   jewelry:jade	commun	prix 220 < 400 (rareté du jeu : peu_commun)
+  jewelry:netherite_citrine_necklace	epique	mot-clé netherite (douteux)
+  jewelry:netherite_citrine_ring	epique	mot-clé netherite (douteux)
+  jewelry:netherite_jade_necklace	epique	mot-clé netherite (douteux)
+  jewelry:netherite_jade_ring	epique	mot-clé netherite (douteux)
+  jewelry:netherite_ruby_necklace	epique	mot-clé netherite (douteux)
+  jewelry:netherite_ruby_ring	epique	mot-clé netherite (douteux)
+  jewelry:netherite_sapphire_necklace	epique	mot-clé netherite (douteux)
+  jewelry:netherite_sapphire_ring	epique	mot-clé netherite (douteux)
+  jewelry:netherite_tanzanite_necklace	epique	mot-clé netherite (douteux)
+  jewelry:netherite_tanzanite_ring	epique	mot-clé netherite (douteux)
+  jewelry:netherite_topaz_necklace	epique	mot-clé netherite (douteux)
+  jewelry:netherite_topaz_ring	epique	mot-clé netherite (douteux)
+  jewelry:ruby_necklace	rare	mot-clé ruby (douteux)
+  jewelry:ruby_ring	rare	mot-clé ruby (douteux)
   jewelry:sapphire	commun	prix 320 < 400 (rareté du jeu : peu_commun)
   jewelry:socket_mount	commun	prix 240 < 400 (rareté du jeu : peu_commun)
   jewelry:tanzanite	commun	prix 380 < 400 (rareté du jeu : peu_commun)
   jewelry:topaz	commun	prix 260 < 400 (rareté du jeu : peu_commun)
+  jewelry:unique_arcane_necklace	rare	mot-clé arcane (douteux)
+  jewelry:unique_arcane_ring	rare	mot-clé arcane (douteux)
   jewelry:unique_archer_necklace	commun	non vendu (rareté du jeu : rare)
   jewelry:unique_archer_ring	commun	non vendu (rareté du jeu : rare)
   jewelry:unique_attack_necklace	commun	non vendu (rareté du jeu : rare)
@@ -208,6 +230,8 @@ Douteux, à trancher avec Duncan (mot-clé appliqué à un objet qui n'est ni un
   jewelry:unique_dex_ring	commun	non vendu (rareté du jeu : rare)
   jewelry:unique_fire_necklace	commun	non vendu (rareté du jeu : rare)
   jewelry:unique_fire_ring	commun	non vendu (rareté du jeu : rare)
+  jewelry:unique_frost_necklace	rare	mot-clé frost (douteux)
+  jewelry:unique_frost_ring	rare	mot-clé frost (douteux)
   jewelry:unique_healing_necklace	commun	non vendu (rareté du jeu : rare)
   jewelry:unique_healing_ring	commun	non vendu (rareté du jeu : rare)
   jewelry:unique_spell_necklace	commun	non vendu (rareté du jeu : rare)
@@ -233,7 +257,6 @@ Douteux, à trancher avec Duncan (mot-clé appliqué à un objet qui n'est ni un
   minecraft:creeper_banner_pattern	commun	non vendu (rareté du jeu : peu_commun)
   minecraft:creeper_head	commun	non vendu (rareté du jeu : peu_commun)
   minecraft:debug_stick	commun	non vendu (rareté du jeu : epique)
-  minecraft:diamond_horse_armor	rare	mot-clé diamond (douteux)
   minecraft:diamond_ore	rare	mot-clé diamond (douteux)
   minecraft:dragon_egg	commun	non vendu (rareté du jeu : epique)
   minecraft:dragon_head	commun	non vendu (rareté du jeu : peu_commun)
@@ -246,14 +269,12 @@ Douteux, à trancher avec Duncan (mot-clé appliqué à un objet qui n'est ni un
   minecraft:gold_ore	peu_commun	mot-clé gold_ (douteux)
   minecraft:golden_apple	peu_commun	mot-clé golden (douteux) (rareté du jeu : rare)
   minecraft:golden_carrot	peu_commun	mot-clé golden (douteux)
-  minecraft:golden_horse_armor	peu_commun	mot-clé golden (douteux)
   minecraft:guster_banner_pattern	commun	non vendu (rareté du jeu : rare)
   minecraft:heart_of_the_sea	commun	non vendu (rareté du jeu : peu_commun)
   minecraft:heavy_core	commun	non vendu (rareté du jeu : epique)
   minecraft:iron_bars	peu_commun	mot-clé iron (douteux)
   minecraft:iron_door	peu_commun	mot-clé iron (douteux)
   minecraft:iron_golem_spawn_egg	peu_commun	mot-clé iron (douteux)
-  minecraft:iron_horse_armor	peu_commun	mot-clé iron (douteux)
   minecraft:iron_ore	peu_commun	mot-clé iron (douteux)
   minecraft:iron_trapdoor	peu_commun	mot-clé iron (douteux)
   minecraft:jigsaw	commun	non vendu (rareté du jeu : epique)
@@ -312,6 +333,7 @@ Douteux, à trancher avec Duncan (mot-clé appliqué à un objet qui n'est ni un
   relics_rpgs:greater_proc_defense_danger	commun	non vendu (rareté du jeu : rare)
   relics_rpgs:greater_proc_physical_trance	commun	non vendu (rareté du jeu : rare)
   relics_rpgs:greater_proc_spell_trance	commun	non vendu (rareté du jeu : rare)
+  relics_rpgs:jewel_figurine_ruby	rare	mot-clé ruby (douteux)
   relics_rpgs:lesser_proc_arcane_fire	rare	mot-clé arcane (douteux)
   relics_rpgs:lesser_proc_frost_healing	rare	mot-clé frost (douteux)
   relics_rpgs:medium_proc_arcane_power	rare	mot-clé arcane (douteux)
@@ -338,32 +360,66 @@ Douteux, à trancher avec Duncan (mot-clé appliqué à un objet qui n'est ni un
   structurize:sceptersteel	commun	non vendu (rareté du jeu : peu_commun)
   structurize:sceptertag	commun	non vendu (rareté du jeu : peu_commun)
 
-À classer avec Duncan (objets propres au projet, sans correction) : 245
+À classer avec Duncan (objets propres au projet, sans correction) : 282
   donjon:ancrage	commun	non vendu
+  donjon:anneau_traction	commun	non vendu
+  donjon:arc_blond	commun	non vendu
+  donjon:archer_ecorce_spawn_egg	commun	non vendu
   donjon:banc	commun	non vendu
   donjon:bouche_ascendante	commun	non vendu
   donjon:bouche_descendante	commun	non vendu
   donjon:bouche_droite	commun	non vendu
   donjon:bouche_gauche	commun	non vendu
+  donjon:bouton_carillon	commun	non vendu
   donjon:cadran	commun	non vendu
+  donjon:carreaux_bassin	commun	non vendu
   donjon:casier	commun	non vendu
+  donjon:cerisier_grappe	commun	non vendu
   donjon:chaudiere	commun	non vendu
   donjon:cle_bleue	commun	non vendu (rareté du jeu : peu_commun)
+  donjon:cle_etain	commun	non vendu (rareté du jeu : peu_commun)
   donjon:cle_jaune	commun	non vendu (rareté du jeu : peu_commun)
+  donjon:cle_nid	commun	non vendu (rareté du jeu : peu_commun)
   donjon:cle_rouge	commun	non vendu (rareté du jeu : peu_commun)
+  donjon:cloche_racine	commun	non vendu
+  donjon:coeur_bleu	commun	non vendu
+  donjon:colonne_blonde	commun	non vendu
+  donjon:dalle_lumineuse	commun	non vendu
+  donjon:deflecteur	commun	non vendu
   donjon:douche	commun	non vendu
   donjon:echelle_station	commun	non vendu
+  donjon:enduit_ciel	commun	non vendu
+  donjon:garde_corps	commun	non vendu
   donjon:golem_spawn_egg	commun	non vendu
   donjon:lavabo	commun	non vendu
   donjon:leviathan_spawn_egg	commun	non vendu
+  donjon:levier_girouette	commun	non vendu
   donjon:levier_racine	commun	non vendu
   donjon:levier_station	commun	non vendu
+  donjon:lierre_rideau	commun	non vendu
+  donjon:manche_a_air	commun	non vendu
+  donjon:margelle_blanche	commun	non vendu
+  donjon:nid_brindilles	commun	non vendu
+  donjon:nuage	commun	non vendu
+  donjon:parterre_flamboyant	commun	non vendu
+  donjon:parterre_mauve	commun	non vendu
+  donjon:parterre_pastel	commun	non vendu
+  donjon:parterre_rose_bleu	commun	non vendu
+  donjon:pierre_blonde	commun	non vendu
+  donjon:plafond_lames	commun	non vendu
   donjon:planche_station	commun	non vendu
   donjon:plaque_station	commun	non vendu
   donjon:pompe_station	commun	non vendu
+  donjon:racines_pendantes	commun	non vendu
+  donjon:roc_spawn_egg	commun	non vendu
   donjon:rodeur_spawn_egg	commun	non vendu
+  donjon:rotor_vent	commun	non vendu
+  donjon:roue_aubes	commun	non vendu
   donjon:scaphandrier_spawn_egg	commun	non vendu
+  donjon:sentinelle_racines_spawn_egg	commun	non vendu
   donjon:seraphin_spawn_egg	commun	non vendu
+  donjon:soufflet	commun	non vendu
+  donjon:tuyau_orgue	commun	non vendu
   donjon:valve_station	commun	non vendu
   donjon:vanne_station	commun	non vendu
   interregne:ampoule_casino	commun	non vendu
@@ -458,9 +514,11 @@ Douteux, à trancher avec Duncan (mot-clé appliqué à un objet qui n'est ni un
   interregne:enclume_geante	commun	non vendu
   interregne:enseigne_chope	commun	prix 60 < 400
   interregne:enseigne_cible	commun	prix 60 < 400
+  interregne:enseigne_cible_geante	commun	non vendu
   interregne:enseigne_cloche	commun	non vendu
   interregne:enseigne_de	commun	non vendu
   interregne:enseigne_enclume	commun	prix 60 < 400
+  interregne:enseigne_entrepots	commun	non vendu
   interregne:enseigne_epee	commun	non vendu
   interregne:enseigne_etoile	commun	non vendu
   interregne:enseigne_fer_a_cheval	commun	prix 60 < 400
@@ -535,6 +593,7 @@ Douteux, à trancher avec Duncan (mot-clé appliqué à un objet qui n'est ni un
   interregne:tableau_intendants	commun	non vendu
   interregne:tableau_scores	commun	non vendu
   interregne:tete_cheval_geante	commun	non vendu
+  interregne:toile_desert	commun	non vendu
   interregne:toile_tente_jaune	commun	non vendu
   interregne:toile_tente_jaune_escalier	commun	non vendu
   interregne:toile_tente_orange	commun	non vendu
