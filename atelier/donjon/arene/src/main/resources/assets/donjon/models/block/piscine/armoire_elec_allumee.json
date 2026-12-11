@@ -1,0 +1,444 @@
+{
+  "credit": "Genere par atelier/scripts/bbmodel_vers_bloc.py depuis atelier/modeles/piscine/armoire_elec_allumee.bbmodel",
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "beton": "donjon:block/piscine/beton",
+    "inox": "donjon:block/piscine/inox",
+    "noir": "donjon:block/piscine/noir",
+    "lum_vert": "donjon:block/piscine/lum_vert",
+    "lum_rouge": "donjon:block/piscine/lum_rouge",
+    "particle": "#lum_vert"
+  },
+  "elements": [
+    {
+      "name": "caisson",
+      "from": [
+        1,
+        0,
+        8
+      ],
+      "to": [
+        15,
+        16,
+        16
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            1,
+            0,
+            15,
+            16
+          ],
+          "texture": "#beton"
+        },
+        "south": {
+          "uv": [
+            1,
+            0,
+            15,
+            16
+          ],
+          "texture": "#beton"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            8,
+            16
+          ],
+          "texture": "#beton"
+        },
+        "west": {
+          "uv": [
+            8,
+            0,
+            16,
+            16
+          ],
+          "texture": "#beton"
+        },
+        "up": {
+          "uv": [
+            1,
+            8,
+            15,
+            16
+          ],
+          "texture": "#beton"
+        },
+        "down": {
+          "uv": [
+            1,
+            8,
+            15,
+            16
+          ],
+          "texture": "#beton"
+        }
+      }
+    },
+    {
+      "name": "porte",
+      "from": [
+        1.5,
+        0.5,
+        7.5
+      ],
+      "to": [
+        14.5,
+        15.5,
+        8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            1.5,
+            0.5,
+            14.5,
+            15.5
+          ],
+          "texture": "#inox"
+        },
+        "south": {
+          "uv": [
+            1.5,
+            0.5,
+            14.5,
+            15.5
+          ],
+          "texture": "#inox"
+        },
+        "east": {
+          "uv": [
+            8,
+            0.5,
+            8.5,
+            15.5
+          ],
+          "texture": "#inox"
+        },
+        "west": {
+          "uv": [
+            7.5,
+            0.5,
+            8.0,
+            15.5
+          ],
+          "texture": "#inox"
+        },
+        "up": {
+          "uv": [
+            1.5,
+            7.5,
+            14.5,
+            8.0
+          ],
+          "texture": "#inox"
+        },
+        "down": {
+          "uv": [
+            1.5,
+            7.5,
+            14.5,
+            8.0
+          ],
+          "texture": "#inox"
+        }
+      }
+    },
+    {
+      "name": "poignee",
+      "from": [
+        12,
+        7,
+        7
+      ],
+      "to": [
+        13,
+        10,
+        7.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            3,
+            6,
+            4,
+            9
+          ],
+          "texture": "#noir"
+        },
+        "south": {
+          "uv": [
+            12,
+            6,
+            13,
+            9
+          ],
+          "texture": "#noir"
+        },
+        "east": {
+          "uv": [
+            8.5,
+            6,
+            9.0,
+            9
+          ],
+          "texture": "#noir"
+        },
+        "west": {
+          "uv": [
+            7,
+            6,
+            7.5,
+            9
+          ],
+          "texture": "#noir"
+        },
+        "up": {
+          "uv": [
+            12,
+            7,
+            13,
+            7.5
+          ],
+          "texture": "#noir"
+        },
+        "down": {
+          "uv": [
+            12,
+            7,
+            13,
+            7.5
+          ],
+          "texture": "#noir"
+        }
+      }
+    },
+    {
+      "name": "voyant_0",
+      "from": [
+        3,
+        12,
+        7.2
+      ],
+      "to": [
+        5,
+        14,
+        7.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            11,
+            2,
+            13,
+            4
+          ],
+          "texture": "#lum_vert"
+        },
+        "south": {
+          "uv": [
+            3,
+            2,
+            5,
+            4
+          ],
+          "texture": "#lum_vert"
+        },
+        "east": {
+          "uv": [
+            8.5,
+            2,
+            8.8,
+            4
+          ],
+          "texture": "#lum_vert"
+        },
+        "west": {
+          "uv": [
+            7.2,
+            2,
+            7.5,
+            4
+          ],
+          "texture": "#lum_vert"
+        },
+        "up": {
+          "uv": [
+            3,
+            7.2,
+            5,
+            7.5
+          ],
+          "texture": "#lum_vert"
+        },
+        "down": {
+          "uv": [
+            3,
+            7.2,
+            5,
+            7.5
+          ],
+          "texture": "#lum_vert"
+        }
+      },
+      "shade": false,
+      "neoforge_data": {
+        "block_light": 15,
+        "sky_light": 15
+      }
+    },
+    {
+      "name": "voyant_1",
+      "from": [
+        6,
+        12,
+        7.2
+      ],
+      "to": [
+        8,
+        14,
+        7.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            8,
+            2,
+            10,
+            4
+          ],
+          "texture": "#lum_vert"
+        },
+        "south": {
+          "uv": [
+            6,
+            2,
+            8,
+            4
+          ],
+          "texture": "#lum_vert"
+        },
+        "east": {
+          "uv": [
+            8.5,
+            2,
+            8.8,
+            4
+          ],
+          "texture": "#lum_vert"
+        },
+        "west": {
+          "uv": [
+            7.2,
+            2,
+            7.5,
+            4
+          ],
+          "texture": "#lum_vert"
+        },
+        "up": {
+          "uv": [
+            6,
+            7.2,
+            8,
+            7.5
+          ],
+          "texture": "#lum_vert"
+        },
+        "down": {
+          "uv": [
+            6,
+            7.2,
+            8,
+            7.5
+          ],
+          "texture": "#lum_vert"
+        }
+      },
+      "shade": false,
+      "neoforge_data": {
+        "block_light": 15,
+        "sky_light": 15
+      }
+    },
+    {
+      "name": "voyant_2",
+      "from": [
+        9,
+        12,
+        7.2
+      ],
+      "to": [
+        11,
+        14,
+        7.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5,
+            2,
+            7,
+            4
+          ],
+          "texture": "#lum_rouge"
+        },
+        "south": {
+          "uv": [
+            9,
+            2,
+            11,
+            4
+          ],
+          "texture": "#lum_rouge"
+        },
+        "east": {
+          "uv": [
+            8.5,
+            2,
+            8.8,
+            4
+          ],
+          "texture": "#lum_rouge"
+        },
+        "west": {
+          "uv": [
+            7.2,
+            2,
+            7.5,
+            4
+          ],
+          "texture": "#lum_rouge"
+        },
+        "up": {
+          "uv": [
+            9,
+            7.2,
+            11,
+            7.5
+          ],
+          "texture": "#lum_rouge"
+        },
+        "down": {
+          "uv": [
+            9,
+            7.2,
+            11,
+            7.5
+          ],
+          "texture": "#lum_rouge"
+        }
+      },
+      "shade": false,
+      "neoforge_data": {
+        "block_light": 15,
+        "sky_light": 15
+      }
+    }
+  ]
+}

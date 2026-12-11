@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "donjon:block/piscine/transat_pied"
+    },
+    "facing=east": {
+      "model": "donjon:block/piscine/transat_pied",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "donjon:block/piscine/transat_pied",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "donjon:block/piscine/transat_pied",
+      "y": 270
+    }
+  }
+}

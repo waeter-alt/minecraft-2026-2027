@@ -106,6 +106,24 @@ public class Grappin {
                     .sized(0.6F, 1.99F)
                     .clientTrackingRange(8)
                     .build("archer_ecorce"));
+    /** Le baigneur noye du Hall de la Station : un zombie a l'apparence d'un ancien nageur (remplace l'embuscade de zombies et de squelettes). */
+    public static final DeferredHolder<EntityType<?>, EntityType<BaigneurNoye>> BAIGNEUR = ENTITES.register("baigneur_noye",
+            () -> EntityType.Builder.<BaigneurNoye>of(BaigneurNoye::new, MobCategory.MONSTER)
+                    .sized(0.6F, 1.95F)
+                    .clientTrackingRange(8)
+                    .build("baigneur_noye"));
+    /** L'anguille des conduites du secteur A de la Station : un monstre d'eau qui mord et se replie. */
+    public static final DeferredHolder<EntityType<?>, EntityType<Anguille>> ANGUILLE = ENTITES.register("anguille",
+            () -> EntityType.Builder.<Anguille>of(Anguille::new, MobCategory.MONSTER)
+                    .sized(0.8F, 0.5F)
+                    .clientTrackingRange(8)
+                    .build("anguille"));
+    /** Le crabe de rouille de la halle haute de la Station (remplace les blazes). */
+    public static final DeferredHolder<EntityType<?>, EntityType<CrabeRouille>> CRABE = ENTITES.register("crabe_rouille",
+            () -> EntityType.Builder.<CrabeRouille>of(CrabeRouille::new, MobCategory.MONSTER)
+                    .sized(1.1F, 0.8F)
+                    .clientTrackingRange(8)
+                    .build("crabe_rouille"));
     /** Le Scaphandrier rouille, mini-boss du Donjon de la Station (armure de plongee de 2,6 blocs), et son harpon a chaine. */
     public static final DeferredHolder<EntityType<?>, EntityType<Scaphandrier>> SCAPHANDRIER = ENTITES.register("scaphandrier",
             () -> EntityType.Builder.<Scaphandrier>of(Scaphandrier::new, MobCategory.MONSTER)
@@ -153,6 +171,12 @@ public class Grappin {
             () -> new DeferredSpawnEggItem(RODEUR, 0x5A3A1E, 0x7A9A3A, new Item.Properties()));
     public static final DeferredItem<DeferredSpawnEggItem> JEUNE_RODEUR_OEUF = ITEMS.register("jeune_rodeur_spawn_egg",
             () -> new DeferredSpawnEggItem(JEUNE_RODEUR, 0x8A6A4A, 0x5ACA4A, new Item.Properties()));
+    public static final DeferredItem<DeferredSpawnEggItem> BAIGNEUR_OEUF = ITEMS.register("baigneur_noye_spawn_egg",
+            () -> new DeferredSpawnEggItem(BAIGNEUR, 0x7E9A8C, 0x2F6FB5, new Item.Properties()));
+    public static final DeferredItem<DeferredSpawnEggItem> ANGUILLE_OEUF = ITEMS.register("anguille_spawn_egg",
+            () -> new DeferredSpawnEggItem(ANGUILLE, 0x2E3528, 0xE8C832, new Item.Properties()));
+    public static final DeferredItem<DeferredSpawnEggItem> CRABE_OEUF = ITEMS.register("crabe_rouille_spawn_egg",
+            () -> new DeferredSpawnEggItem(CRABE, 0x8A4B26, 0x4E8C6A, new Item.Properties()));
     public static final DeferredItem<DeferredSpawnEggItem> SENTINELLE_OEUF = ITEMS.register("sentinelle_racines_spawn_egg",
             () -> new DeferredSpawnEggItem(SENTINELLE, 0x3B2614, 0xD08A1E, new Item.Properties()));
     public static final DeferredItem<DeferredSpawnEggItem> ARCHER_OEUF = ITEMS.register("archer_ecorce_spawn_egg",
@@ -215,6 +239,9 @@ public class Grappin {
                 sortie.accept(ARCHER_OEUF.get());
                 sortie.accept(LEVIATHAN_OEUF.get());
                 sortie.accept(SCAPHANDRIER_OEUF.get());
+                sortie.accept(BAIGNEUR_OEUF.get());
+                sortie.accept(ANGUILLE_OEUF.get());
+                sortie.accept(CRABE_OEUF.get());
             })
             .build());
 
@@ -237,6 +264,9 @@ public class Grappin {
         event.put(RODEUR.get(), Rodeur.attributs().build());
         event.put(JEUNE_RODEUR.get(), JeuneRodeur.attributs().build());
         event.put(SENTINELLE.get(), SentinelleRacines.attributs().build());
+        event.put(BAIGNEUR.get(), BaigneurNoye.attributs().build());
+        event.put(ANGUILLE.get(), Anguille.attributs().build());
+        event.put(CRABE.get(), CrabeRouille.attributs().build());
         event.put(ARCHER.get(), ArcherEcorce.attributs().build());
         event.put(LEVIATHAN.get(), Leviathan.attributs().build());
         event.put(SCAPHANDRIER.get(), Scaphandrier.attributs().build());

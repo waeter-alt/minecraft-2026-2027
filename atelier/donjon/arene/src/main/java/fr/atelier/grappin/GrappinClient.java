@@ -76,6 +76,9 @@ public final class GrappinClient {
             event.registerLayerDefinition(GolemModele.COUCHE, GolemModele::creerCouche);
             event.registerLayerDefinition(RodeurModele.COUCHE, RodeurModele::creerCouche);
             event.registerLayerDefinition(SentinelleModele.COUCHE, SentinelleModele::creerCouche);
+            event.registerLayerDefinition(BaigneurNoyeModele.COUCHE, BaigneurNoyeModele::creerCouche);
+            event.registerLayerDefinition(AnguilleModele.COUCHE, AnguilleModele::creerCouche);
+            event.registerLayerDefinition(CrabeRouilleModele.COUCHE, CrabeRouilleModele::creerCouche);
             event.registerLayerDefinition(ArcherModele.COUCHE, ArcherModele::creerCouche);
             event.registerLayerDefinition(ScaphandrierModele.COUCHE, ScaphandrierModele::creerCouche);
             event.registerLayerDefinition(PorteRendu.COUCHE, PorteGeometrie::creerCouche);
@@ -99,6 +102,9 @@ public final class GrappinClient {
             event.registerEntityRenderer(Grappin.RODEUR.get(), RodeurRendu::new);
             event.registerEntityRenderer(Grappin.JEUNE_RODEUR.get(), JeuneRodeurRendu::new);
             event.registerEntityRenderer(Grappin.SENTINELLE.get(), MonstresDonjonRendu.Sentinelle::new);
+            event.registerEntityRenderer(Grappin.BAIGNEUR.get(), MonstresDonjonRendu.Baigneur::new);
+            event.registerEntityRenderer(Grappin.ANGUILLE.get(), MonstresDonjonRendu.AnguilleRendu::new);
+            event.registerEntityRenderer(Grappin.CRABE.get(), MonstresDonjonRendu.Crabe::new);
             event.registerEntityRenderer(Grappin.ARCHER.get(), MonstresDonjonRendu.Archer::new);
             event.registerEntityRenderer(Grappin.SCAPHANDRIER.get(), ScaphandrierRendu::new);
             event.registerEntityRenderer(Grappin.HARPON.get(), ScaphandrierRendu.Harpon::new);

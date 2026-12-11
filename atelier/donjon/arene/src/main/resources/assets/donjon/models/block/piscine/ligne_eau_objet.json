@@ -1,0 +1,462 @@
+{
+  "credit": "Genere par atelier/scripts/bbmodel_vers_bloc.py depuis atelier/modeles/piscine/ligne_eau.bbmodel",
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "noir": "donjon:block/piscine/noir",
+    "rouge": "donjon:block/piscine/rouge",
+    "blanc": "donjon:block/piscine/blanc",
+    "particle": "#rouge"
+  },
+  "elements": [
+    {
+      "name": "filin",
+      "from": [
+        0,
+        8,
+        7.5
+      ],
+      "to": [
+        16,
+        9,
+        8.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            7,
+            16,
+            8
+          ],
+          "texture": "#noir"
+        },
+        "south": {
+          "uv": [
+            0,
+            7,
+            16,
+            8
+          ],
+          "texture": "#noir"
+        },
+        "east": {
+          "uv": [
+            7.5,
+            7,
+            8.5,
+            8
+          ],
+          "texture": "#noir"
+        },
+        "west": {
+          "uv": [
+            7.5,
+            7,
+            8.5,
+            8
+          ],
+          "texture": "#noir"
+        },
+        "up": {
+          "uv": [
+            0,
+            7.5,
+            16,
+            8.5
+          ],
+          "texture": "#noir"
+        },
+        "down": {
+          "uv": [
+            0,
+            7.5,
+            16,
+            8.5
+          ],
+          "texture": "#noir"
+        }
+      }
+    },
+    {
+      "name": "flotteur_0",
+      "from": [
+        0.5,
+        6.5,
+        6
+      ],
+      "to": [
+        3.5,
+        10.5,
+        10
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            12.5,
+            5.5,
+            15.5,
+            9.5
+          ],
+          "texture": "#rouge"
+        },
+        "south": {
+          "uv": [
+            0.5,
+            5.5,
+            3.5,
+            9.5
+          ],
+          "texture": "#rouge"
+        },
+        "east": {
+          "uv": [
+            6,
+            5.5,
+            10,
+            9.5
+          ],
+          "texture": "#rouge"
+        },
+        "west": {
+          "uv": [
+            6,
+            5.5,
+            10,
+            9.5
+          ],
+          "texture": "#rouge"
+        },
+        "up": {
+          "uv": [
+            0.5,
+            6,
+            3.5,
+            10
+          ],
+          "texture": "#rouge"
+        },
+        "down": {
+          "uv": [
+            0.5,
+            6,
+            3.5,
+            10
+          ],
+          "texture": "#rouge"
+        }
+      }
+    },
+    {
+      "name": "flotteur_1",
+      "from": [
+        4.5,
+        6.5,
+        6
+      ],
+      "to": [
+        7.5,
+        10.5,
+        10
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            8.5,
+            5.5,
+            11.5,
+            9.5
+          ],
+          "texture": "#blanc"
+        },
+        "south": {
+          "uv": [
+            4.5,
+            5.5,
+            7.5,
+            9.5
+          ],
+          "texture": "#blanc"
+        },
+        "east": {
+          "uv": [
+            6,
+            5.5,
+            10,
+            9.5
+          ],
+          "texture": "#blanc"
+        },
+        "west": {
+          "uv": [
+            6,
+            5.5,
+            10,
+            9.5
+          ],
+          "texture": "#blanc"
+        },
+        "up": {
+          "uv": [
+            4.5,
+            6,
+            7.5,
+            10
+          ],
+          "texture": "#blanc"
+        },
+        "down": {
+          "uv": [
+            4.5,
+            6,
+            7.5,
+            10
+          ],
+          "texture": "#blanc"
+        }
+      }
+    },
+    {
+      "name": "flotteur_2",
+      "from": [
+        8.5,
+        6.5,
+        6
+      ],
+      "to": [
+        11.5,
+        10.5,
+        10
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            4.5,
+            5.5,
+            7.5,
+            9.5
+          ],
+          "texture": "#rouge"
+        },
+        "south": {
+          "uv": [
+            8.5,
+            5.5,
+            11.5,
+            9.5
+          ],
+          "texture": "#rouge"
+        },
+        "east": {
+          "uv": [
+            6,
+            5.5,
+            10,
+            9.5
+          ],
+          "texture": "#rouge"
+        },
+        "west": {
+          "uv": [
+            6,
+            5.5,
+            10,
+            9.5
+          ],
+          "texture": "#rouge"
+        },
+        "up": {
+          "uv": [
+            8.5,
+            6,
+            11.5,
+            10
+          ],
+          "texture": "#rouge"
+        },
+        "down": {
+          "uv": [
+            8.5,
+            6,
+            11.5,
+            10
+          ],
+          "texture": "#rouge"
+        }
+      }
+    },
+    {
+      "name": "flotteur_3",
+      "from": [
+        12.5,
+        6.5,
+        6
+      ],
+      "to": [
+        15.5,
+        10.5,
+        10
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0.5,
+            5.5,
+            3.5,
+            9.5
+          ],
+          "texture": "#blanc"
+        },
+        "south": {
+          "uv": [
+            12.5,
+            5.5,
+            15.5,
+            9.5
+          ],
+          "texture": "#blanc"
+        },
+        "east": {
+          "uv": [
+            6,
+            5.5,
+            10,
+            9.5
+          ],
+          "texture": "#blanc"
+        },
+        "west": {
+          "uv": [
+            6,
+            5.5,
+            10,
+            9.5
+          ],
+          "texture": "#blanc"
+        },
+        "up": {
+          "uv": [
+            12.5,
+            6,
+            15.5,
+            10
+          ],
+          "texture": "#blanc"
+        },
+        "down": {
+          "uv": [
+            12.5,
+            6,
+            15.5,
+            10
+          ],
+          "texture": "#blanc"
+        }
+      }
+    }
+  ],
+  "display": {
+    "gui": {
+      "rotation": [
+        30,
+        225,
+        0
+      ],
+      "translation": [
+        -0.0,
+        -0.271,
+        -0.156
+      ],
+      "scale": [
+        0.625,
+        0.625,
+        0.625
+      ]
+    },
+    "ground": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        -0.0,
+        -0.125,
+        -0.0
+      ],
+      "scale": [
+        0.25,
+        0.25,
+        0.25
+      ]
+    },
+    "fixed": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        -0.0,
+        -0.25,
+        -0.0
+      ],
+      "scale": [
+        0.5,
+        0.5,
+        0.5
+      ]
+    },
+    "thirdperson_righthand": {
+      "rotation": [
+        75,
+        45,
+        0
+      ],
+      "translation": [
+        -0.0,
+        -0.049,
+        -0.181
+      ],
+      "scale": [
+        0.375,
+        0.375,
+        0.375
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        0,
+        45,
+        0
+      ],
+      "translation": [
+        -0.0,
+        -0.2,
+        -0.0
+      ],
+      "scale": [
+        0.4,
+        0.4,
+        0.4
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        0,
+        225,
+        0
+      ],
+      "translation": [
+        -0.0,
+        -0.2,
+        -0.0
+      ],
+      "scale": [
+        0.4,
+        0.4,
+        0.4
+      ]
+    }
+  }
+}

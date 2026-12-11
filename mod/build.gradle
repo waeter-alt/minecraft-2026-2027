@@ -175,9 +175,15 @@ neoForge {
 // GameTests start on a world of their own every time: some reuse colony numbers and treasuries, which a world kept from the
 // last run already holds (the imperial road tests then failed on the second run). Only run/gametest/world is wiped.
 def gameTestWorld = file('run/gametest/world')
+def spellEngineConfig = file('env/config/spell_engine')
+def spellEngineDest = file('run/gametest/config/spell_engine')
 tasks.matching { it.name == 'runGameTestServer' }.configureEach {
     doFirst {
         gameTestWorld.deleteDir()
+        // Spell Engine reads its server rules (no rune cost) from the game folder: the GameTests must run on the repo's,
+        // not on defaults a fresh run/gametest would write. Only this folder: other mods' configs stay as the tests expect.
+        spellEngineDest.mkdirs()
+        spellEngineConfig.listFiles().each { java.nio.file.Files.copy(it.toPath(), new File(spellEngineDest, it.name).toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING) }
     }
 }
 
@@ -236,6 +242,11 @@ dependencies {
     // Shoulder Surfing Reloaded 5.3.1 (client-only camera mod, shipped by the pack / env/mods.txt): compile-only,
     // for the plugin that pulls the camera back while attacking. Never required at runtime: only SSR loads the plugin.
     compileOnly "maven.modrinth:shoulder-surfing-reloaded:ESA9aXtk"
+
+    // Spell Engine 1.10.9 + Spell Power 1.6.0 (same versions as the pack): compile-only, for SpellCostTests, the GameTest
+    // that casts a real spell with no rune. Present at runtime through env/mods.txt (client, server and gametest).
+    compileOnly "maven.modrinth:spell-engine:IYoY9AHA"
+    compileOnly "maven.modrinth:spell-power:RFCD8Aio"
 
     testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'

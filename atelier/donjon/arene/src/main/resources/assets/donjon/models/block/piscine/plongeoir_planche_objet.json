@@ -1,0 +1,323 @@
+{
+  "credit": "Genere par atelier/scripts/bbmodel_vers_bloc.py depuis atelier/modeles/piscine/plongeoir_planche.bbmodel",
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "planche": "donjon:block/piscine/planche",
+    "beton": "donjon:block/piscine/beton",
+    "particle": "#planche"
+  },
+  "elements": [
+    {
+      "name": "planche",
+      "from": [
+        2,
+        12,
+        0
+      ],
+      "to": [
+        14,
+        14,
+        16
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            2,
+            2,
+            14,
+            4
+          ],
+          "texture": "#planche"
+        },
+        "south": {
+          "uv": [
+            2,
+            2,
+            14,
+            4
+          ],
+          "texture": "#planche"
+        },
+        "east": {
+          "uv": [
+            0,
+            2,
+            16,
+            4
+          ],
+          "texture": "#planche"
+        },
+        "west": {
+          "uv": [
+            0,
+            2,
+            16,
+            4
+          ],
+          "texture": "#planche"
+        },
+        "up": {
+          "uv": [
+            2,
+            0,
+            14,
+            16
+          ],
+          "texture": "#planche"
+        },
+        "down": {
+          "uv": [
+            2,
+            0,
+            14,
+            16
+          ],
+          "texture": "#planche"
+        }
+      }
+    },
+    {
+      "name": "nez",
+      "from": [
+        3,
+        12,
+        -2
+      ],
+      "to": [
+        13,
+        13.5,
+        0
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            3,
+            2.5,
+            13,
+            4.0
+          ],
+          "texture": "#planche"
+        },
+        "south": {
+          "uv": [
+            3,
+            2.5,
+            13,
+            4.0
+          ],
+          "texture": "#planche"
+        },
+        "east": {
+          "uv": [
+            14,
+            2.5,
+            16,
+            4.0
+          ],
+          "texture": "#planche"
+        },
+        "west": {
+          "uv": [
+            0,
+            2.5,
+            2,
+            4.0
+          ],
+          "texture": "#planche"
+        },
+        "up": {
+          "uv": [
+            3,
+            0,
+            13,
+            2
+          ],
+          "texture": "#planche"
+        },
+        "down": {
+          "uv": [
+            3,
+            0,
+            13,
+            2
+          ],
+          "texture": "#planche"
+        }
+      }
+    },
+    {
+      "name": "antiderapant",
+      "from": [
+        3,
+        14,
+        1
+      ],
+      "to": [
+        13,
+        14.2,
+        15
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            3,
+            1.8000000000000007,
+            13,
+            2.0
+          ],
+          "texture": "#beton"
+        },
+        "south": {
+          "uv": [
+            3,
+            1.8000000000000007,
+            13,
+            2.0
+          ],
+          "texture": "#beton"
+        },
+        "east": {
+          "uv": [
+            1,
+            1.8000000000000007,
+            15,
+            2.0
+          ],
+          "texture": "#beton"
+        },
+        "west": {
+          "uv": [
+            1,
+            1.8000000000000007,
+            15,
+            2.0
+          ],
+          "texture": "#beton"
+        },
+        "up": {
+          "uv": [
+            3,
+            1,
+            13,
+            15
+          ],
+          "texture": "#beton"
+        },
+        "down": {
+          "uv": [
+            3,
+            1,
+            13,
+            15
+          ],
+          "texture": "#beton"
+        }
+      }
+    }
+  ],
+  "display": {
+    "gui": {
+      "rotation": [
+        30,
+        225,
+        0
+      ],
+      "translation": [
+        -0.393,
+        -2.257,
+        -1.757
+      ],
+      "scale": [
+        0.5556,
+        0.5556,
+        0.5556
+      ]
+    },
+    "ground": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        -0.0,
+        -1.133,
+        0.222
+      ],
+      "scale": [
+        0.2222,
+        0.2222,
+        0.2222
+      ]
+    },
+    "fixed": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        -0.0,
+        -2.267,
+        0.444
+      ],
+      "scale": [
+        0.4444,
+        0.4444,
+        0.4444
+      ]
+    },
+    "thirdperson_righthand": {
+      "rotation": [
+        75,
+        45,
+        0
+      ],
+      "translation": [
+        0.236,
+        -0.668,
+        -1.581
+      ],
+      "scale": [
+        0.3333,
+        0.3333,
+        0.3333
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        0,
+        45,
+        0
+      ],
+      "translation": [
+        0.251,
+        -1.813,
+        0.251
+      ],
+      "scale": [
+        0.3556,
+        0.3556,
+        0.3556
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        0,
+        225,
+        0
+      ],
+      "translation": [
+        -0.251,
+        -1.813,
+        -0.251
+      ],
+      "scale": [
+        0.3556,
+        0.3556,
+        0.3556
+      ]
+    }
+  }
+}

@@ -20,6 +20,14 @@ def lire_etat(texte):
     return nom, props
 
 
+def refusees():
+    """{(x, y, z): raison} : les cases que Luca a dit ne pas vouloir garder ; la capture ne les reprend jamais."""
+    if not FICHIER.exists():
+        return {}
+    d = json.loads(FICHIER.read_text(encoding="utf-8"))
+    return {tuple(int(v) for v in k.split(",")): r for k, r in d.get("refusees", {}).items()}
+
+
 def charger():
     """{(x, y, z): (nom, props)} ; vide s'il n'y a pas encore de retouches."""
     if not FICHIER.exists():

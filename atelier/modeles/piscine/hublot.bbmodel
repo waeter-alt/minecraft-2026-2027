@@ -1,0 +1,131 @@
+{
+ "meta": {
+  "format_version": "4.10",
+  "model_format": "java_block",
+  "box_uv": false
+ },
+ "name": "hublot",
+ "parent": "",
+ "ambientocclusion": true,
+ "front_gui_light": false,
+ "visible_box": [
+  1,
+  1,
+  0
+ ],
+ "resolution": {
+  "width": 16,
+  "height": 16
+ },
+ "elements": [
+  {
+   "name": "paroi",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "from": [
+    0,
+    0,
+    0
+   ],
+   "to": [
+    16,
+    16,
+    16
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    8.0,
+    8.0,
+    8.0
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": 0
+    },
+    "south": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": 0
+    },
+    "east": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": 0
+    },
+    "west": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": 0
+    },
+    "up": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": 0
+    },
+    "down": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": 0
+    }
+   },
+   "type": "cube",
+   "uuid": "bc4d4490-8392-5fda-b9a0-68957c272c7d"
+  }
+ ],
+ "outliner": [
+  "bc4d4490-8392-5fda-b9a0-68957c272c7d"
+ ],
+ "textures": [
+  {
+   "path": "",
+   "name": "hublot.png",
+   "folder": "block/station",
+   "namespace": "donjon",
+   "id": "0",
+   "width": 16,
+   "height": 16,
+   "uv_width": 16,
+   "uv_height": 16,
+   "particle": true,
+   "render_mode": "default",
+   "visible": true,
+   "internal": true,
+   "saved": true,
+   "uuid": "c57c76d8-c371-5d47-98c6-cdeb7811b077",
+   "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAA9klEQVR4nGOUk1P6z0ABYAERElIycIFv376BaS4uLoaEECuGaYv2wOVAYsjyL549YWAEuYBPQAgsgG4IOoCpAcnDDGBCVgCyEQQEBISwYpBGmBqYJYwgFyB7gY2NA0zndU1AsX1SWQGY/vXrB1wM7oJv376BMS7NyGIgNTD1IMCE7DdcmvHJMaEHEKmACUSAAgZXyGMDIMuy4lwQBkxbtIdkF8DSBxPMRPTQxgaQ5WB6mEAEzPmwKMJmCHI0IscCIywlggDIXyCngRINNgDSjJy8P314h2oAsvNgyRXmQvR8AGKDDMAIA3QNsKSLy3CwC3CGGhEAAI8Hg8kl5tS9AAAAAElFTkSuQmCC"
+  }
+ ]
+}

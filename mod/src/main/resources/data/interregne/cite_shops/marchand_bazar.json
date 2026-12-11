@@ -17,7 +17,6 @@
     {"objet": "rogues:arms_workbench", "prix": 400, "categorie": "Établis"},
     {"objet": "archers:archers_workbench", "prix": 400, "categorie": "Établis"},
     {"objet": "paladins:monk_workbench", "prix": 400, "categorie": "Établis"},
-    {"objet": "runes:crafting_altar", "prix": 800, "categorie": "Établis"},
     {"objet": "spell_engine:spell_binding", "prix": 900, "categorie": "Établis"},
     {"objet": "jewelry:jewelers_kit", "prix": 600, "categorie": "Établis"},
     {"objet": "minecraft:compass", "prix": 80, "categorie": "Voyage"},

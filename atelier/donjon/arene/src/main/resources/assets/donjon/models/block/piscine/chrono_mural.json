@@ -1,0 +1,299 @@
+{
+  "credit": "Genere par atelier/scripts/bbmodel_vers_bloc.py depuis atelier/modeles/piscine/chrono_mural.bbmodel",
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "noir": "donjon:block/piscine/noir",
+    "cadran": "donjon:block/piscine/cadran",
+    "rouge": "donjon:block/piscine/rouge",
+    "particle": "#noir"
+  },
+  "elements": [
+    {
+      "name": "boitier",
+      "from": [
+        1,
+        1,
+        14
+      ],
+      "to": [
+        15,
+        15,
+        16
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            1,
+            1,
+            15,
+            15
+          ],
+          "texture": "#noir"
+        },
+        "south": {
+          "uv": [
+            1,
+            1,
+            15,
+            15
+          ],
+          "texture": "#noir"
+        },
+        "east": {
+          "uv": [
+            0,
+            1,
+            2,
+            15
+          ],
+          "texture": "#noir"
+        },
+        "west": {
+          "uv": [
+            14,
+            1,
+            16,
+            15
+          ],
+          "texture": "#noir"
+        },
+        "up": {
+          "uv": [
+            1,
+            14,
+            15,
+            16
+          ],
+          "texture": "#noir"
+        },
+        "down": {
+          "uv": [
+            1,
+            14,
+            15,
+            16
+          ],
+          "texture": "#noir"
+        }
+      }
+    },
+    {
+      "name": "cadran",
+      "from": [
+        1.5,
+        1.5,
+        13.8
+      ],
+      "to": [
+        14.5,
+        14.5,
+        14
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            1.5,
+            1.5,
+            14.5,
+            14.5
+          ],
+          "texture": "#cadran"
+        },
+        "south": {
+          "uv": [
+            1.5,
+            1.5,
+            14.5,
+            14.5
+          ],
+          "texture": "#cadran"
+        },
+        "east": {
+          "uv": [
+            2,
+            1.5,
+            2.1999999999999993,
+            14.5
+          ],
+          "texture": "#cadran"
+        },
+        "west": {
+          "uv": [
+            13.8,
+            1.5,
+            14.0,
+            14.5
+          ],
+          "texture": "#cadran"
+        },
+        "up": {
+          "uv": [
+            1.5,
+            13.8,
+            14.5,
+            14.0
+          ],
+          "texture": "#cadran"
+        },
+        "down": {
+          "uv": [
+            1.5,
+            13.8,
+            14.5,
+            14.0
+          ],
+          "texture": "#cadran"
+        }
+      }
+    },
+    {
+      "name": "aiguille",
+      "from": [
+        7.5,
+        8,
+        13.4
+      ],
+      "to": [
+        8.5,
+        13,
+        13.8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            7.5,
+            3,
+            8.5,
+            8
+          ],
+          "texture": "#noir"
+        },
+        "south": {
+          "uv": [
+            7.5,
+            3,
+            8.5,
+            8
+          ],
+          "texture": "#noir"
+        },
+        "east": {
+          "uv": [
+            2.1999999999999993,
+            3,
+            2.5999999999999996,
+            8
+          ],
+          "texture": "#noir"
+        },
+        "west": {
+          "uv": [
+            13.4,
+            3,
+            13.8,
+            8
+          ],
+          "texture": "#noir"
+        },
+        "up": {
+          "uv": [
+            7.5,
+            13.4,
+            8.5,
+            13.8
+          ],
+          "texture": "#noir"
+        },
+        "down": {
+          "uv": [
+            7.5,
+            13.4,
+            8.5,
+            13.8
+          ],
+          "texture": "#noir"
+        }
+      }
+    },
+    {
+      "name": "trotteuse",
+      "from": [
+        7.7,
+        3,
+        13.2
+      ],
+      "to": [
+        8.3,
+        8.5,
+        13.4
+      ],
+      "rotation": {
+        "angle": 45,
+        "axis": "z",
+        "origin": [
+          8,
+          8,
+          13.3
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            7.699999999999999,
+            7.5,
+            8.3,
+            13.0
+          ],
+          "texture": "#rouge"
+        },
+        "south": {
+          "uv": [
+            7.7,
+            7.5,
+            8.3,
+            13.0
+          ],
+          "texture": "#rouge"
+        },
+        "east": {
+          "uv": [
+            2.5999999999999996,
+            7.5,
+            2.8000000000000007,
+            13.0
+          ],
+          "texture": "#rouge"
+        },
+        "west": {
+          "uv": [
+            13.2,
+            7.5,
+            13.4,
+            13.0
+          ],
+          "texture": "#rouge"
+        },
+        "up": {
+          "uv": [
+            7.7,
+            13.2,
+            8.3,
+            13.4
+          ],
+          "texture": "#rouge"
+        },
+        "down": {
+          "uv": [
+            7.7,
+            13.2,
+            8.3,
+            13.4
+          ],
+          "texture": "#rouge"
+        }
+      }
+    }
+  ],
+  "render_type": "minecraft:cutout"
+}
