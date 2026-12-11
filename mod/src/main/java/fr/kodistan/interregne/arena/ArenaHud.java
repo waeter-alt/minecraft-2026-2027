@@ -13,17 +13,13 @@ import java.util.function.BiConsumer;
 /**
  * Sends an arena player's PvP HUD state (mod/docs/mode-pvp.md, 6.1): at the entry, at the respawn, after a kill, and
  * whenever a feature changes something it shows. One change, one packet: never every tick. Each feature fills its own
- * part of the state through a provider registered from its parts (ammunition, bonuses, bat, kit).
+ * part of the state through a provider registered from its parts (kit, bonuses, bat).
  */
 public final class ArenaHud
 {
     /** What the providers fill; turned into an {@link ArenaStatePayload}. */
     public static final class State
     {
-        public String ammoItem = "";
-        public int ammo;
-        public int ammoCap;
-        public boolean recharge;
         public int streak;
         public long influence;
         public final List<ArenaStatePayload.Bonus> bonuses = new ArrayList<>();
@@ -33,7 +29,7 @@ public final class ArenaHud
 
         ArenaStatePayload build()
         {
-            return new ArenaStatePayload(ammoItem, ammo, ammoCap, recharge, streak, influence, bonuses, batTicks, batTotalTicks, kit);
+            return new ArenaStatePayload(streak, influence, bonuses, batTicks, batTotalTicks, kit);
         }
     }
 

@@ -764,25 +764,13 @@ public final class Config
       .comment("Shortest time between two kit changes at the counter")
       .defineInRange("kitSwapCooldownSeconds", 30, 0, 600);
 
-    public static final ModConfigSpec.IntValue ARENA_AMMO_SMALL = BUILDER
-      .comment("Ammunition given by a small crystal (runes or arrows of the kit), never above the kit's cap")
-      .defineInRange("ammoSmall", 5, 1, 1000);
+    public static final ModConfigSpec.DoubleValue ARENA_BOOST_COOLDOWN_SMALL = BUILDER
+      .comment("Small Boost pedestal (or crystal): share of the running cooldowns it takes off")
+      .defineInRange("boostCooldownSmall", 0.5, 0.0, 1.0);
 
-    public static final ModConfigSpec.IntValue ARENA_AMMO_LARGE = BUILDER
-      .comment("Ammunition given by a large crystal, never above the kit's cap")
-      .defineInRange("ammoLarge", 20, 1, 1000);
-
-    public static final ModConfigSpec.DoubleValue ARENA_AMMO_DROP_SHARE = BUILDER
-      .comment("Share of a killed player's ammunition dropped as small crystals (rounded down to whole crystals)")
-      .defineInRange("ammoDropShare", 0.5, 0.0, 1.0);
-
-    public static final ModConfigSpec.DoubleValue ARENA_CRYSTAL_COOLDOWN_SMALL = BUILDER
-      .comment("Melee kits (no ammunition): share of the skills' remaining cooldowns a small crystal takes off")
-      .defineInRange("crystalCooldownSmall", 0.25, 0.0, 1.0);
-
-    public static final ModConfigSpec.DoubleValue ARENA_CRYSTAL_COOLDOWN_LARGE = BUILDER
-      .comment("Melee kits (no ammunition): share of the skills' remaining cooldowns a large crystal takes off")
-      .defineInRange("crystalCooldownLarge", 1.0, 0.0, 1.0);
+    public static final ModConfigSpec.DoubleValue ARENA_BOOST_COOLDOWN_LARGE = BUILDER
+      .comment("Large Boost pedestal (or crystal): share of the running cooldowns it takes off")
+      .defineInRange("boostCooldownLarge", 1.0, 0.0, 1.0);
 
     public static final ModConfigSpec.IntValue ARENA_CRYSTAL_RESPAWN_SMALL_SECONDS = BUILDER
       .comment("A small crystal comes back on its pedestal this long after being picked up")
@@ -911,7 +899,7 @@ public final class Config
       .defineInRange("trapCooldownSeconds", 12, 0, 600);
 
     public static final ModConfigSpec.IntValue ARENA_FRENZY_MINUTES = BUILDER
-      .comment("Frenzy (full ammunition, no cooldowns, crystals back) comes about this often")
+      .comment("Frenzy (no cooldowns, Boost pedestals back) comes about this often")
       .defineInRange("frenzyMinutes", 6, 1, 120);
 
     public static final ModConfigSpec.IntValue ARENA_FRENZY_SECONDS = BUILDER
@@ -1138,16 +1126,6 @@ public final class Config
     public static final ModConfigSpec.IntValue ARENA_ABYSSES_HEART_BONUS_SECONDS = BUILDER
       .comment("Abysses: length of the Heart's Favour granted by capturing the heart, in seconds")
       .defineInRange("heartBonusSeconds", 30, 1, 600);
-
-    static
-    {
-        BUILDER.pop();
-        BUILDER.push("pickups");
-    }
-
-    public static final ModConfigSpec.DoubleValue ARENA_PICKUPS_ITEM_SHARE = BUILDER
-      .comment("Pedestals: share of draws that give an item or an effect rather than ammunition")
-      .defineInRange("itemShare", 0.5, 0.0, 1.0);
 
     static
     {

@@ -16,14 +16,13 @@ import java.util.function.Predicate;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The kit files (mod/docs/mode-pvp.md, 4.3 and 7.2): the eight shipped ones read, a broken one is refused with the
- * faulty field named, an unknown item takes the kit out of the game, what wears out becomes unbreakable, and the
- * ammunition kept at a change of kit.
+ * faulty field named, an unknown item takes the kit out of the game, what wears out becomes unbreakable, and no kit has
+ * ammunition any more (Duncan, 2026-12-11): the old key is refused, no file gives an arrow or a rune.
  */
 class ArenaKitTest
 {
@@ -63,9 +62,6 @@ class ArenaKitTest
         }
         ArenaKit.checkSet(kits);
         assertEquals(0, kits.getFirst().price(), "the base kit is free");
-        assertTrue(kits.stream().filter(kit -> kit.id().equals("voleur") || kit.id().equals("guerrier")).allMatch(ArenaKit::recharge),
-          "the melee kits have no ammunition: the crystals recharge their skills");
-        assertTrue(kits.stream().filter(kit -> !kit.id().equals("voleur") && !kit.id().equals("guerrier")).noneMatch(ArenaKit::recharge));
     }
 
     /**
@@ -108,7 +104,6 @@ class ArenaKitTest
         final ArenaKit base = ArenaKit.parse("base", file("base"), ALL, WEARS::contains);
         assertEquals("minecraft:iron_sword", base.items().getFirst().item());
         assertEquals(0, base.items().getFirst().slot().inventoryIndex());
-        assertEquals(new ArenaKit.Ammo("minecraft:arrow", 16, 32), base.ammo());
         assertTrue(base.items().getFirst().unbreakable());
         assertFalse(base.items().stream().filter(entry -> entry.item().equals("minecraft:bread")).findFirst().orElseThrow().unbreakable());
     }
@@ -118,7 +113,6 @@ class ArenaKitTest
     {
         final ArenaKit kit = parse("mage_feu", """
           {"nom": "Mage de feu", "icone": "wizards:staff_fire", "prix": 30, "ordre": 2,
-           "munition": {"objet": "runes:fire_stone", "depart": 20, "plafond": 60},
            "objets": [
              {"case": "barre:0", "pile": {"id": "wizards:staff_fire"}},
              {"case": "sac:26", "pile": {"id": "minecraft:bread", "count": 4}},
@@ -130,7 +124,6 @@ class ArenaKitTest
         assertEquals("Mage de feu", kit.name());
         assertEquals(30, kit.price());
         assertEquals(2, kit.order());
-        assertEquals(new ArenaKit.Ammo("runes:fire_stone", 20, 60), kit.ammo());
         assertEquals(35, kit.items().get(1).slot().inventoryIndex());
         assertEquals(ArenaKit.Where.HEAD, kit.items().get(2).slot().where());
         assertEquals(ArenaKit.Where.OFFHAND, kit.items().get(3).slot().where());
@@ -160,8 +153,6 @@ class ArenaKitTest
         assertThrows(IllegalArgumentException.class, () -> parse("x", one("\"prix\": 0", "sac:27")), "bag slot out of range");
         assertThrows(IllegalArgumentException.class, () -> parse("x", one("\"prix\": 0", "chapeau")), "unknown slot");
         assertThrows(IllegalArgumentException.class, () -> parse("x", one("\"prix\": 0", "accessoire:")), "accessory without a slot name");
-        assertThrows(IllegalArgumentException.class, () -> parse("x", one("\"prix\": 0, \"munition\": {\"objet\": \"minecraft:arrow\", \"depart\": 40, \"plafond\": 32}", "barre:0")),
-          "start above the cap");
         assertThrows(IllegalArgumentException.class, () -> parse("x", """
           {"nom": "X", "icone": "minecraft:bow", "prix": 0, "objets": [
             {"case": "barre:0", "pile": {"id": "minecraft:bow"}}, {"case": "barre:0", "pile": {"id": "minecraft:arrow"}}]}"""), "same slot twice");
@@ -190,7 +181,6 @@ class ArenaKitTest
         final Predicate<String> noWizards = id -> !id.startsWith("wizards:");
         final ArenaKit kit = ArenaKit.parse("mage_feu", json("""
           {"nom": "Mage de feu", "icone": "wizards:staff_fire", "prix": 30,
-           "munition": {"objet": "runes:fire_stone", "depart": 20, "plafond": 60},
            "objets": [{"case": "barre:0", "pile": {"id": "wizards:staff_fire"}}, {"case": "barre:1", "pile": {"id": "minecraft:bread"}}]}"""),
           noWizards, id -> false);
         assertFalse(kit.active());
@@ -209,26 +199,30 @@ class ArenaKitTest
         assertFalse(kit.items().get(1).unbreakable());
     }
 
+    /** The ammunition key of the old kits is refused by name, with or without content: an old file never half reads. */
     @Test
-    void aMeleeKitRecharges()
+    void theAmmunitionKeyIsRefused()
     {
-        final ArenaKit explicit = parse("voleur", one("\"prix\": 30, \"munition\": {\"recharge\": true}", "barre:0"));
-        assertTrue(explicit.recharge());
-        assertNull(explicit.ammo());
-        assertTrue(parse("guerrier", one("\"prix\": 30", "barre:0")).recharge(), "no ammunition field: a melee kit");
+        for (final String ammo : List.of("{\"objet\": \"minecraft:arrow\", \"depart\": 16, \"plafond\": 32}", "{\"recharge\": true}"))
+        {
+            final IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
+              () -> parse("x", one("\"prix\": 0, \"" + ArenaKit.NO_AMMO + "\": " + ammo, "barre:0")));
+            assertTrue(refused.getMessage().contains(ArenaKit.NO_AMMO), refused.getMessage());
+        }
     }
 
-    /** A change at the counter keeps the count, converted and capped, and never fills up for free. */
+    /** No shipped kit gives an arrow, a rune or another stone of Spell Engine's costs. */
     @Test
-    void theAmmunitionIsKeptAtAChange()
+    void noShippedKitGivesAmmunition() throws IOException
     {
-        final ArenaKit.Ammo arrows = new ArenaKit.Ammo("minecraft:arrow", 16, 32);
-        final ArenaKit.Ammo runes = new ArenaKit.Ammo("runes:fire_stone", 20, 60);
-        final ArenaKit.Ammo snowballs = new ArenaKit.Ammo("minecraft:snowball", 8, 8);
-        assertEquals(10, ArenaKit.ammoAfterSwap(arrows, 10, runes), "same count in the new ammunition, not its 20 to start");
-        assertEquals(8, ArenaKit.ammoAfterSwap(arrows, 10, snowballs), "capped");
-        assertEquals(0, ArenaKit.ammoAfterSwap(arrows, 0, runes), "empty stays empty");
-        assertEquals(0, ArenaKit.ammoAfterSwap(runes, 40, null), "a melee kit has none");
-        assertEquals(20, ArenaKit.ammoAfterSwap(null, 0, runes), "from a melee kit: nothing to keep, the kit's start");
+        for (final String id : KITS)
+        {
+            assertFalse(file(id).has(ArenaKit.NO_AMMO), id);
+            for (final ArenaKit.Entry entry : ArenaKit.parse(id, file(id), ALL, WEARS::contains).items())
+            {
+                assertFalse(entry.item().endsWith("arrow") || entry.item().startsWith("runes:") || entry.item().endsWith("_stone"),
+                  id + " : " + entry.item());
+            }
+        }
     }
 }

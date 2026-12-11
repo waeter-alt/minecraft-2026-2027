@@ -26,9 +26,11 @@ import net.minecraft.world.phys.AABB;
 import org.joml.Matrix4f;
 
 /**
- * A pedestal (mod/docs/mode-pvp.md, 5.1): its item floating and turning, a beam of the rarity's colour (the vanilla
- * beacon's beam), and while it comes back a ring on its top that fills up. A bonus floats as its HUD icon. Kept apart
- * from the block so that a Blockbench model replaces this class alone.
+ * A pedestal (mod/docs/mode-pvp.md, 5.1): its item floating and turning, a beam of its family's colour (the vanilla
+ * beacon's beam; ArenaPedestalDraw: red Life with the life shard, orange Hunger with the arena ration, cyan Boost with
+ * the crystals, pink Bonus, green Item, violet big bonus, gold for the golden pedestal), and while it comes back a ring
+ * on its top that fills up. A bonus floats as its HUD icon. Kept apart from the block so that a Blockbench model
+ * replaces this class alone.
  */
 public class PedestalRenderer implements BlockEntityRenderer<ArenaPedestalBlockEntity>
 {
@@ -122,7 +124,7 @@ public class PedestalRenderer implements BlockEntityRenderer<ArenaPedestalBlockE
         return ItemClientParts.bonusEffect(type);
     }
 
-    /** The ring on the top: filled in the rarity's colour up to {@code progress}, dark beyond. */
+    /** The ring on the top: filled in the pedestal's colour up to {@code progress}, dark beyond. */
     private static void ring(final PoseStack pose, final MultiBufferSource buffers, final float progress, final int color)
     {
         final VertexConsumer consumer = buffers.getBuffer(RenderType.debugQuads());

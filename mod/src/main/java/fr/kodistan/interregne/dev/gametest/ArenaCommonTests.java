@@ -12,6 +12,7 @@ import fr.kodistan.interregne.arena.ArenaImporter;
 import fr.kodistan.interregne.arena.ArenaLayout;
 import fr.kodistan.interregne.arena.ArenaLayouts;
 import fr.kodistan.interregne.arena.ArenaLifeShards;
+import fr.kodistan.interregne.arena.ArenaPedestalDraw;
 import fr.kodistan.interregne.arena.ArenaPickups;
 import fr.kodistan.interregne.arena.ArenaScore;
 import fr.kodistan.interregne.arena.ArenaScoring;
@@ -61,7 +62,6 @@ public final class ArenaCommonTests
     private static final int JOINED = 65;
     private static final String ARCHER_KIT = """
       {"nom": "Base", "icone": "minecraft:bow", "prix": 0, "ordre": 0,
-       "munition": {"objet": "minecraft:arrow", "depart": 16, "plafond": 32},
        "objets": [{"case": "barre:0", "pile": {"id": "minecraft:bow"}}]}""";
     private static final ResourceLocation GRAPPLE = ResourceLocation.fromNamespaceAndPath("donjon", "grappin");
 
@@ -249,7 +249,7 @@ public final class ArenaCommonTests
         }));
     }
 
-    /** 3: Haste; 5: full ammunition; 7: full heal; nothing for a series without a reward. */
+    /** 3: Haste; 5: every cooldown cleared; 7: full heal and cooldowns cleared; nothing for a series without a reward. */
     @GameTest(template = "empty", batch = "arene_communs_serie", timeoutTicks = 200)
     public static void theSeriesRewardsAreGiven(final GameTestHelper helper)
     {
@@ -273,15 +273,16 @@ public final class ArenaCommonTests
             helper.assertTrue(ArenaStreakRewards.HASTE.equals(ArenaStreakRewards.reward(player, 3)), "série de 3 sans Hâte");
             helper.assertTrue(player.hasEffect(MobEffects.MOVEMENT_SPEED), "pas de vitesse après la série de 3");
 
-            helper.assertTrue(ArenaSessionTests.count(player, Items.ARROW) == 16, "munitions de départ : " + ArenaSessionTests.count(player, Items.ARROW));
-            helper.assertTrue(ArenaStreakRewards.FULL.equals(ArenaStreakRewards.reward(player, 5)), "série de 5 sans munitions");
-            helper.assertTrue(ArenaSessionTests.count(player, Items.ARROW) == 32, "munitions pas pleines : " + ArenaSessionTests.count(player, Items.ARROW));
+            helper.assertTrue(ArenaSessionTests.count(player, Items.ARROW) == 0, "le kit donne encore des flèches");
+            player.getCooldowns().addCooldown(Items.ENDER_PEARL, 200);
+            helper.assertTrue(ArenaStreakRewards.FULL.equals(ArenaStreakRewards.reward(player, 5)), "série de 5 sans récompense");
+            helper.assertTrue(!player.getCooldowns().isOnCooldown(Items.ENDER_PEARL), "série de 5 : recharge pas remise à zéro");
 
             player.setHealth(5);
-            player.getInventory().clearOrCountMatchingItems(stack -> stack.is(Items.ARROW), 10, player.inventoryMenu.getCraftSlots());
+            player.getCooldowns().addCooldown(Items.ENDER_PEARL, 200);
             helper.assertTrue(ArenaStreakRewards.HEAL.equals(ArenaStreakRewards.reward(player, 7)), "série de 7 sans soin");
             helper.assertTrue(player.getHealth() == player.getMaxHealth(), "pas soigné en entier : " + player.getHealth());
-            helper.assertTrue(ArenaSessionTests.count(player, Items.ARROW) == 32, "série de 7 sans munitions : " + ArenaSessionTests.count(player, Items.ARROW));
+            helper.assertTrue(!player.getCooldowns().isOnCooldown(Items.ENDER_PEARL), "série de 7 : recharge pas remise à zéro");
             cleanup.run();
             helper.succeed();
         }));
@@ -336,7 +337,7 @@ public final class ArenaCommonTests
         }));
     }
 
-    /** The Frenzy fills every empty crystal pedestal and full ammunition; the bonus pedestals stay as they are. */
+    /** The Frenzy fills every empty crystal pedestal with its Boost and clears the cooldowns; the bonus pedestals stay as they are. */
     @GameTest(template = "empty", batch = "arene_communs_frenesie", timeoutTicks = 400)
     public static void theFrenzyFillsTheCrystalsNotTheBonuses(final GameTestHelper helper)
     {
@@ -358,6 +359,8 @@ public final class ArenaCommonTests
         };
         ArenaPickupTests.whenLoaded(helper, level, crystal, 200, () -> ArenaPickupTests.step(cleanup, () -> {
             ArenaPickupTests.floor(level, crystal.offset(-1, -1, -1), bonus.offset(1, -1, 1));
+            // Fixed: a Boost and a Haste or Leap, always taken (a Life pedestal waits for a wounded player)
+            ArenaPickups.fixForTest(arena, crystal, bonus);
             ArenaPickups.forgetForTest(arena);
             ArenaPickups.place(level, arena);
             ArenaSessionTests.enter(helper, player);
@@ -369,15 +372,16 @@ public final class ArenaCommonTests
             helper.assertTrue("".equals(ArenaPickups.content(arena, bonus)), "bonus pas ramassé avant la Frénésie");
 
             ArenaFrenzy.onPhase(level, arena, ArenaEventClock.Phase.ACTIVE);
-            helper.assertTrue(ArenaPickups.CRYSTAL_SMALL.equals(ArenaPickups.content(arena, crystal)), "la Frénésie ne recharge pas le cristal");
+            helper.assertTrue(ArenaPedestalDraw.BOOST_SMALL.equals(ArenaPickups.content(arena, crystal)), "la Frénésie ne remet pas le Boost : "
+              + ArenaPickups.content(arena, crystal));
             helper.assertTrue("".equals(ArenaPickups.content(arena, bonus)), "la Frénésie a rechargé un socle de bonus");
 
-            // Its fighters are those of the open arena: full ammunition at each top-up
+            // Its fighters are those of the open arena: no cooldown left at each top-up
             final Vec3 mid = middle(portes);
             player.teleportTo(level, mid.x, mid.y, mid.z, 0, 0);
+            player.getCooldowns().addCooldown(Items.ENDER_PEARL, 200);
             ArenaFrenzy.refillAll(level, portes);
-            helper.assertTrue(ArenaSessionTests.count(player, Items.ARROW) == 32, "munitions pas pleines pendant la Frénésie : "
-              + ArenaSessionTests.count(player, Items.ARROW));
+            helper.assertTrue(!player.getCooldowns().isOnCooldown(Items.ENDER_PEARL), "recharge pas remise à zéro pendant la Frénésie");
             cleanup.run();
             helper.succeed();
         }));

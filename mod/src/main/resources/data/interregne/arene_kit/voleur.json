@@ -3,7 +3,6 @@
   "icone": "rogues:iron_dagger",
   "prix": 30,
   "ordre": 50,
-  "munition": { "recharge": true },
   "objets": [
     { "case": "barre:0", "pile": { "id": "rogues:iron_dagger" } },
     { "case": "main_gauche", "pile": { "id": "rogues:iron_dagger" } },

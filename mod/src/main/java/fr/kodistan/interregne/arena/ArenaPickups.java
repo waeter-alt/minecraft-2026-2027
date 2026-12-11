@@ -10,7 +10,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.packs.resources.ResourceManager;
@@ -18,7 +17,6 @@ import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.profiling.ProfilerFiller;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.projectile.AbstractArrow;
@@ -27,7 +25,6 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.common.util.TriState;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
-import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent;
 import org.jetbrains.annotations.Nullable;
 
@@ -37,13 +34,13 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 
 /**
- * The pedestals of the open arena (mod/docs/mode-pvp.md, 5.1, 5.2 and 5.7): what each holds, when it comes back, the
- * golden pedestal of the closed arenas, the pickup by passing over, and the crystals a victim drops.
+ * The pedestals of the open arena (mod/docs/mode-pvp.md, 5.1 and 5.7): what each holds, drawn by family
+ * ({@link ArenaPedestalDraw}, arenes-retours-2), when it comes back, the golden pedestal of the closed arenas, and the
+ * pickup by passing over ({@link ArenaPedestalEffects}).
  * <p>
  * The state lives here, in memory, per arena; the pedestals' block entities only show it. Its timers count the ticks
  * of {@link ArenaRuntime}'s timer, which runs only while someone plays in the open arena: an empty arena waits. A
@@ -51,32 +48,22 @@ import java.util.function.Function;
  */
 public final class ArenaPickups
 {
-    public static final String CRYSTAL_SMALL = "cristal_petit";
-    public static final String CRYSTAL_LARGE = "cristal_gros";
-    public static final String BONUS_SMALL = "bonus_petit";
-    public static final String BONUS_LARGE = "bonus_gros";
+    public static final String CRYSTAL_SMALL = ArenaPedestalDraw.CRYSTAL_SMALL;
+    public static final String CRYSTAL_LARGE = ArenaPedestalDraw.CRYSTAL_LARGE;
+    public static final String BONUS_SMALL = ArenaPedestalDraw.BONUS_SMALL;
+    public static final String BONUS_LARGE = ArenaPedestalDraw.BONUS_LARGE;
 
-    /** What a pedestal may hold besides crystals and bonuses: an arena item ({@link ArenaItemParts}). */
-    public static final String ITEM_PREFIX = "objet:";
-    public static final String GRENADE = ITEM_PREFIX + "grenade";
-    public static final String SMOKE = ITEM_PREFIX + "fumigene";
-    public static final String LIGHTNING_FLASK = ITEM_PREFIX + "fiole_foudre";
-    public static final String JUMP_PEARL = ITEM_PREFIX + "perle_saut";
-    public static final String TOTEM = ITEM_PREFIX + "totem";
-    public static final List<String> ITEMS = List.of(GRENADE, SMOKE, LIGHTNING_FLASK, JUMP_PEARL, TOTEM);
-
-    /**
-     * The ten things the « item or effect » half of a draw picks from, at equal weights (retours 1, point 10). The
-     * bonuses are written out: the constants of {@link ArenaBonuses} are the same words, and this list must stay
-     * readable by the JUnit draw test without loading the game.
-     */
-    public static final List<String> DRAWS = List.of(GRENADE, SMOKE, LIGHTNING_FLASK, JUMP_PEARL, TOTEM,
-      "invisibilite", "vampirisme", "peau_de_fer", "hate", "bond");
+    /** What a pedestal may hold besides the other families: an arena item ({@link ArenaItemParts}). */
+    public static final String ITEM_PREFIX = ArenaPedestalDraw.ITEM_PREFIX;
+    public static final String GRENADE = ArenaPedestalDraw.GRENADE;
+    public static final String SMOKE = ArenaPedestalDraw.SMOKE;
+    public static final String LIGHTNING_FLASK = ArenaPedestalDraw.LIGHTNING_FLASK;
+    public static final String JUMP_PEARL = ArenaPedestalDraw.JUMP_PEARL;
+    public static final String TOTEM = ArenaPedestalDraw.TOTEM;
+    public static final List<String> ITEMS = ArenaPedestalDraw.ITEMS;
 
     /** Pickups are looked for this often. */
     static final int CHECK_TICKS = 4;
-    /** A dropped crystal stays this long on the ground. */
-    public static final int DROPPED_LIFESPAN = 30 * 20;
 
     public static final int COMMON = 0xFFFFFF;
     public static final int RARE = 0x4AA8FF;
@@ -87,13 +74,13 @@ public final class ArenaPickups
     {
         final BlockPos pos;
         final String type;
-        /** cristal_petit, cristal_gros, or a bonus; empty while it comes back. */
+        /** A content of {@link ArenaPedestalDraw}; empty while it comes back. */
         String content = "";
         int left;
         int total;
         /** The rare item of a golden pedestal, empty otherwise; the usual content stays under it, and its timer runs. */
         ItemStack golden = ItemStack.EMPTY;
-        /** {@code "fixe": true} in the file: never drawn, it holds what its type held before the draws. */
+        /** {@code "fixe": true} in the file: never drawn ({@link ArenaPedestalDraw#undrawn}). */
         final boolean fixed;
 
         Slot(final BlockPos pos, final String type, final boolean fixed)
@@ -113,10 +100,6 @@ public final class ArenaPickups
     }
 
     private static final Map<String, State> STATES = new ConcurrentHashMap<>();
-    /** What the last HUD push said of each player's ammunition, to send it again when it changes. */
-    private static final Map<UUID, Integer> LAST_AMMO = new ConcurrentHashMap<>();
-    /** Players whose last hit was the void's: their death drops no crystal (it would fall after them). */
-    private static final Set<UUID> VOID_HIT = ConcurrentHashMap.newKeySet();
     /**
      * The fixed pedestals of the arena files, by arena id, read by {@link FixedReader} beside {@link Arenas} (the
      * {@code "fixe"} field of a pedestal), and those the GameTests fix for arenas of their own.
@@ -151,47 +134,8 @@ public final class ArenaPickups
 
     private static void fill(final Slot slot, final RandomSource random)
     {
-        slot.content = slot.fixed ? undrawn(slot.type, random) : draw(slot.type, random, Config.ARENA_PICKUPS_ITEM_SHARE.get());
+        slot.content = slot.fixed ? ArenaPedestalDraw.undrawn(slot.type, random) : ArenaPedestalDraw.draw(slot.type, random);
         slot.left = 0;
-    }
-
-    /** What a pedestal of this type held before the draws: its crystal, or one of its two bonuses. */
-    static String undrawn(final String type, final RandomSource random)
-    {
-        return switch (type)
-        {
-            case BONUS_SMALL -> random.nextBoolean() ? ArenaBonuses.HASTE : ArenaBonuses.LEAP;
-            case BONUS_LARGE -> random.nextBoolean() ? ArenaBonuses.RAGE : ArenaBonuses.SHIELD;
-            default -> type;
-        };
-    }
-
-    /**
-     * What a pedestal of this type gets at its (re)appearance (retours 1, point 10). Crystals and small bonuses: an item
-     * or an effect {@code itemShare} of the time, one of {@link #DRAWS} at equal weights, ammunition otherwise (the
-     * crystal of their size; a small crystal for a small bonus). Big bonuses keep their Rage or Shield, and a type this
-     * class does not know stays itself. Pure: the random source is the only state.
-     */
-    public static String draw(final String type, final RandomSource random, final double itemShare)
-    {
-        return switch (type)
-        {
-            case CRYSTAL_SMALL, CRYSTAL_LARGE, BONUS_SMALL -> random.nextDouble() < itemShare ? DRAWS.get(random.nextInt(DRAWS.size())) : ammo(type);
-            case BONUS_LARGE -> random.nextBoolean() ? ArenaBonuses.RAGE : ArenaBonuses.SHIELD;
-            default -> type;
-        };
-    }
-
-    /** The ammunition a pedestal of this type gives: its own crystal, a small one for a small bonus. */
-    static String ammo(final String type)
-    {
-        return CRYSTAL_LARGE.equals(type) ? CRYSTAL_LARGE : CRYSTAL_SMALL;
-    }
-
-    /** Whether a pedestal's content is one of the drawn items or effects: it shines « rare », blue. */
-    static boolean drawn(final String content)
-    {
-        return DRAWS.contains(content);
     }
 
     private static boolean fixed(final String arenaId, final BlockPos pos)
@@ -226,32 +170,10 @@ public final class ArenaPickups
         };
     }
 
-    /** The rarity of what a pedestal holds: « rare » for a drawn item or effect, its type's otherwise. */
-    private static String rarity(final Slot slot)
+    /** The colour of a pedestal's beam and ring: its content's family, white while it comes back (nobody knows what). */
+    private static int color(final Slot slot)
     {
-        return !slot.content.isEmpty() && drawn(slot.content) ? "rare" : rarity(slot.type);
-    }
-
-    /** The rarity of a pedestal's type: the colour of its beam and the sound of its pickup. */
-    static String rarity(final String type)
-    {
-        return switch (type)
-        {
-            case CRYSTAL_LARGE, BONUS_SMALL -> "rare";
-            case BONUS_LARGE -> "epique";
-            default -> "courant";
-        };
-    }
-
-    static int color(final String rarity)
-    {
-        return switch (rarity)
-        {
-            case "rare" -> RARE;
-            case "epique" -> EPIC;
-            case "legendaire" -> LEGENDARY;
-            default -> COMMON;
-        };
+        return slot.content.isEmpty() ? COMMON : ArenaPedestalDraw.color(slot.content);
     }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -301,18 +223,7 @@ public final class ArenaPickups
             entity.show(BuiltInRegistries.ITEM.getKey(slot.golden.getItem()).toString(), LEGENDARY, 0, 0, true);
             return;
         }
-        final String display = slot.content.isEmpty() ? lastDisplay(slot) : display(slot.content);
-        entity.show(display, color(rarity(slot)), slot.left, slot.total, false);
-    }
-
-    /** What an empty pedestal still shows, greyed by its ring: the kind of thing coming back. */
-    private static String lastDisplay(final Slot slot)
-    {
-        return switch (slot.type)
-        {
-            case BONUS_SMALL, BONUS_LARGE -> "";
-            default -> display(slot.type);
-        };
+        entity.show(slot.content.isEmpty() ? "" : display(slot.content), color(slot), slot.left, slot.total, false);
     }
 
     /** What the pedestal's block entity draws for a content: an item id, or {@code bonus:<type>}. */
@@ -325,23 +236,24 @@ public final class ArenaPickups
         }
         return switch (content)
         {
-            case CRYSTAL_SMALL -> BuiltInRegistries.ITEM.getKey(ArenaPickupParts.CRYSTAL_SMALL.get()).toString();
-            case CRYSTAL_LARGE -> BuiltInRegistries.ITEM.getKey(ArenaPickupParts.CRYSTAL_LARGE.get()).toString();
+            case ArenaPedestalDraw.LIFE_SMALL, ArenaPedestalDraw.LIFE_LARGE -> BuiltInRegistries.ITEM.getKey(ArenaCommonParts.LIFE_SHARD_ITEM.get()).toString();
+            case ArenaPedestalDraw.RATION -> ArenaPedestalEffects.RATION_ID.toString();
+            case ArenaPedestalDraw.BOOST_SMALL -> BuiltInRegistries.ITEM.getKey(ArenaPickupParts.CRYSTAL_SMALL.get()).toString();
+            case ArenaPedestalDraw.BOOST_LARGE -> BuiltInRegistries.ITEM.getKey(ArenaPickupParts.CRYSTAL_LARGE.get()).toString();
             default -> "bonus:" + content;
         };
     }
 
     /**
      * /arene dev socle: a pedestal block at {@code pos} showing {@code content}, full, for a look at it (a RouteShot);
-     * it is no pedestal of the arena, nothing can be taken from it.
+     * it is no pedestal of the arena, nothing can be taken from it. A crystal pedestal's type shows its Boost.
      *
      * @return false for an unknown content
      */
-    static boolean showForDev(final ServerLevel level, final BlockPos pos, final String content)
+    static boolean showForDev(final ServerLevel level, final BlockPos pos, final String asked)
     {
-        final boolean known = content.equals(CRYSTAL_SMALL) || content.equals(CRYSTAL_LARGE) || ArenaBonuses.TYPES.contains(content)
-          || ITEMS.contains(content);
-        if (!known)
+        final String content = ArenaPedestalDraw.refill(asked);
+        if (ArenaPedestalDraw.family(content) == null)
         {
             return false;
         }
@@ -350,13 +262,7 @@ public final class ArenaPickups
         {
             return false;
         }
-        final String rarity = drawn(content) ? "rare" : switch (content)
-        {
-            case CRYSTAL_LARGE -> "rare";
-            case ArenaBonuses.RAGE, ArenaBonuses.SHIELD -> "epique";
-            default -> "courant";
-        };
-        entity.show(display(content), color(rarity), 0, 0, false);
+        entity.show(display(content), ArenaPedestalDraw.color(content), 0, 0, false);
         return true;
     }
 
@@ -420,8 +326,8 @@ public final class ArenaPickups
     }
 
     /**
-     * Every empty crystal pedestal of the arena full again at once (the Frenzy), always with ammunition: the « crystal
-     * pedestals full » it promises, never a rain of grenades and totems. Bonus pedestals and the golden one do not move:
+     * Every empty crystal pedestal of the arena full again at once (the Frenzy), always with the Boost of its size: the
+     * « pedestals full » it promises, never a rain of grenades and totems. Bonus pedestals and the golden one do not move:
      * the big bonuses keep their 3 minutes without announcement.
      *
      * @return how many pedestals were filled
@@ -433,7 +339,7 @@ public final class ArenaPickups
         {
             if ((slot.type.equals(CRYSTAL_SMALL) || slot.type.equals(CRYSTAL_LARGE)) && slot.content.isEmpty() && slot.golden.isEmpty())
             {
-                slot.content = ammo(slot.type);
+                slot.content = ArenaPedestalDraw.refill(slot.type);
                 slot.left = 0;
                 show(level, slot);
                 filled++;
@@ -616,14 +522,8 @@ public final class ArenaPickups
             level.playSound(null, slot.pos, ArenaSounds.pedestal("legendaire"), SoundSource.PLAYERS, 1, 1);
             return true;
         }
-        final String rarity = rarity(slot);
-        final boolean taken = switch (slot.content)
-        {
-            case CRYSTAL_SMALL -> ArenaLoadout.applyCrystal(player, false);
-            case CRYSTAL_LARGE -> ArenaLoadout.applyCrystal(player, true);
-            default -> slot.content.startsWith(ITEM_PREFIX) ? ArenaItemParts.give(player, slot.content) : ArenaBonuses.apply(player, slot.content);
-        };
-        if (!taken)
+        final String rarity = ArenaPedestalDraw.rarity(slot.content);
+        if (!ArenaPedestalEffects.apply(player, slot.content))
         {
             return false;
         }
@@ -636,52 +536,9 @@ public final class ArenaPickups
     }
 
     // ---------------------------------------------------------------------------------------------------------------
-    // Crystals dropped at a death, and picked up from the ground
+    // Crystals on the ground (none falls at a death any more; one dropped by hand)
 
-    /**
-     * Before the kit is cleared at an arena death: a share of the ammunition falls as small crystals, for 30 s. Not for
-     * a fall into the void: they would fall after the victim, where nobody can pick them up.
-     */
-    static void dropCrystals(final ServerPlayer player)
-    {
-        final ArenaKit kit = ArenaLoadout.current(player);
-        if (VOID_HIT.remove(player.getUUID()) || kit.recharge())
-        {
-            return;
-        }
-        final int crystals = ArenaAmmo.droppedCrystals(ArenaLoadout.ammo(player, kit), Config.ARENA_AMMO_DROP_SHARE.get(), Config.ARENA_AMMO_SMALL.get());
-        final ServerLevel level = player.serverLevel();
-        for (int i = 0; i < crystals; i++)
-        {
-            final ItemEntity crystal = new ItemEntity(level, player.getX(), player.getY() + 0.5, player.getZ(),
-              new ItemStack(ArenaPickupParts.CRYSTAL_SMALL.get()), (level.random.nextDouble() - 0.5) * 0.25, 0.25,
-              (level.random.nextDouble() - 0.5) * 0.25);
-            crystal.lifespan = DROPPED_LIFESPAN;
-            crystal.setPickUpDelay(10);
-            level.addFreshEntity(crystal);
-        }
-    }
-
-    /** The last hit a player took, before their death is decided: the void's, or another one. */
-    static void onDamage(final LivingDamageEvent.Pre event)
-    {
-        if (event.getEntity() instanceof ServerPlayer player && ArenaSessions.inGame(player))
-        {
-            if (event.getSource().is(DamageTypes.FELL_OUT_OF_WORLD))
-            {
-                VOID_HIT.add(player.getUUID());
-            }
-            else
-            {
-                VOID_HIT.remove(player.getUUID());
-            }
-        }
-    }
-
-    /**
-     * A crystal on the ground is never picked up as an item: it turns into the toucher's own ammunition (or shortens a
-     * melee kit's cooldowns), and stays there for a player at their cap.
-     */
+    /** A crystal on the ground is never picked up as an item: it gives its Boost to the toucher. */
     static void onItemPickup(final ItemEntityPickupEvent.Pre event)
     {
         final ItemEntity entity = event.getItemEntity();
@@ -694,29 +551,12 @@ public final class ArenaPickups
         {
             return;
         }
-        final ItemStack stack = entity.getItem().copy();
-        boolean taken = false;
-        while (!stack.isEmpty() && ArenaLoadout.applyCrystal(player, crystal.large()))
-        {
-            stack.shrink(1);
-            taken = true;
-        }
-        if (!taken)
-        {
-            return;
-        }
+        ArenaPedestalEffects.boost(player, crystal.large());
         player.serverLevel().playSound(null, entity.getX(), entity.getY(), entity.getZ(), ArenaSounds.CRYSTAL, SoundSource.PLAYERS, 1, 1);
-        if (stack.isEmpty())
-        {
-            entity.discard();
-        }
-        else
-        {
-            entity.setItem(stack);
-        }
+        entity.discard();
     }
 
-    /** Arrows shot in an arena are never picked up again: the cap would mean nothing. */
+    /** Arrows shot in an arena are never picked up again: the bows shoot without arrows there ({@link ArenaInfiniteArrows}). */
     static void onEntityJoin(final EntityJoinLevelEvent event)
     {
         if (!event.getLevel().isClientSide() && event.getEntity() instanceof AbstractArrow arrow && ArenaDimensions.isArena(event.getLevel()))
@@ -725,32 +565,24 @@ public final class ArenaPickups
         }
     }
 
-    /** Once a second: a player whose ammunition count changed (a spell spent runes, an arrow left) gets their HUD again. */
-    static void watchAmmo(final MinecraftServer server)
+    // ---------------------------------------------------------------------------------------------------------------
+    // Leftovers of the ammunition: empty, still called by ArenaPickupParts (outside arenes-retours-2 T4), to delete with
+    // those calls
+
+    static void watchAmmo(final net.minecraft.server.MinecraftServer server)
     {
-        if (server.getTickCount() % 20 != 0)
-        {
-            return;
-        }
-        for (final ServerPlayer player : server.getPlayerList().getPlayers())
-        {
-            if (!ArenaSessions.inGame(player))
-            {
-                continue;
-            }
-            final int ammo = ArenaLoadout.ammo(player, ArenaLoadout.current(player));
-            final Integer last = LAST_AMMO.put(player.getUUID(), ammo);
-            if (last == null || last != ammo)
-            {
-                ArenaHud.push(player);
-            }
-        }
+    }
+
+    static void onDamage(final net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Pre event)
+    {
+    }
+
+    static void dropCrystals(final ServerPlayer player)
+    {
     }
 
     static void forgetAmmo(final ServerPlayer player)
     {
-        LAST_AMMO.remove(player.getUUID());
-        VOID_HIT.remove(player.getUUID());
     }
 
     /** The block entity at a pedestal, for the GameTests. */

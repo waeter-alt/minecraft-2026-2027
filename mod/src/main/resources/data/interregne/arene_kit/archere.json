@@ -3,7 +3,6 @@
   "icone": "archers:composite_longbow",
   "prix": 30,
   "ordre": 40,
-  "munition": { "objet": "minecraft:arrow", "depart": 32, "plafond": 64 },
   "objets": [
     { "case": "barre:0", "pile": { "id": "archers:composite_longbow" } },
     { "case": "barre:1", "pile": { "id": "minecraft:iron_sword" } },

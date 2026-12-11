@@ -418,47 +418,42 @@ public final class ArenaKitScreen extends ParchmentScreen
     public static void openDemo(final ArenaKitsPayload.Context context, final boolean poor, @Nullable final Screen parent)
     {
         final List<ArenaKitsPayload.Kit> kits = new ArrayList<>();
-        kits.add(demoKit("base", "Base", 0, false, "minecraft:iron_sword", "minecraft:iron_sword", "minecraft:bow", "minecraft:leather_chestplate",
-          "minecraft:bread", "minecraft:arrow"));
-        kits.add(demoKit("mage_feu", "Mage de feu", 30, false, "wizards:staff_fire", "wizards:staff_fire", "spell_engine:spell_book", "wizards:fire_robe_chest",
-          "minecraft:bread", "runes:fire_stone"));
-        kits.add(demoKit("mage_givre", "Mage de givre", 30, false, "wizards:staff_frost", "wizards:staff_frost", "spell_engine:spell_book", "wizards:frost_robe_chest",
-          "minecraft:bread", "runes:frost_stone"));
-        kits.add(demoKit("paladin", "Paladin", 30, false, "paladins:iron_mace", "paladins:iron_mace", "paladins:iron_kite_shield",
-          "paladins:paladin_armor_chest", "runes:healing_stone"));
-        kits.add(demoKit("archere", "Archère", 30, false, "archers:composite_longbow", "archers:composite_longbow", "minecraft:iron_sword",
-          "archers:archer_armor_chest", "minecraft:arrow"));
-        kits.add(demoKit("voleur", "Voleur", 30, true, "rogues:iron_dagger", "rogues:iron_dagger", "rogues:iron_dagger", "rogues:rogue_armor_chest",
+        kits.add(demoKit("base", "Base", 0, "minecraft:iron_sword", "minecraft:iron_sword", "minecraft:bow", "minecraft:leather_chestplate",
           "minecraft:bread"));
-        kits.add(demoKit("guerrier", "Guerrier", 30, true, "rogues:iron_double_axe", "rogues:iron_double_axe", "spell_engine:spell_book", "rogues:warrior_armor_chest",
+        kits.add(demoKit("mage_feu", "Mage de feu", 30, "wizards:staff_fire", "wizards:staff_fire", "spell_engine:spell_book", "wizards:fire_robe_chest",
           "minecraft:bread"));
-        kits.add(demoKit("elementaliste", poor ? "Élémentaliste des Abysses insondables" : "Élémentaliste", 60, false,
+        kits.add(demoKit("mage_givre", "Mage de givre", 30, "wizards:staff_frost", "wizards:staff_frost", "spell_engine:spell_book", "wizards:frost_robe_chest",
+          "minecraft:bread"));
+        kits.add(demoKit("paladin", "Paladin", 30, "paladins:iron_mace", "paladins:iron_mace", "paladins:iron_kite_shield",
+          "paladins:paladin_armor_chest", "minecraft:bread"));
+        kits.add(demoKit("archere", "Archère", 30, "archers:composite_longbow", "archers:composite_longbow", "minecraft:iron_sword",
+          "archers:archer_armor_chest", "minecraft:bread"));
+        kits.add(demoKit("voleur", "Voleur", 30, "rogues:iron_dagger", "rogues:iron_dagger", "rogues:iron_dagger", "rogues:rogue_armor_chest",
+          "minecraft:bread"));
+        kits.add(demoKit("guerrier", "Guerrier", 30, "rogues:iron_double_axe", "rogues:iron_double_axe", "spell_engine:spell_book", "rogues:warrior_armor_chest",
+          "minecraft:bread"));
+        kits.add(demoKit("elementaliste", poor ? "Élémentaliste des Abysses insondables" : "Élémentaliste", 60,
           "elemental_wizards_rpg:staff_aqua", "elemental_wizards_rpg:staff_aqua", "elemental_wizards_rpg:ocean_robe_chest",
-          "jewelry:sapphire_ring", "jewelry:sapphire_necklace", "mrpg_lib:aqua_stone"));
+          "jewelry:sapphire_ring", "jewelry:sapphire_necklace"));
         final boolean respawn = context == ArenaKitsPayload.Context.RESPAWN;
         final ArenaKitsPayload state = new ArenaKitsPayload(kits, poor ? List.of("base") : List.of("base", "mage_feu"), poor ? "base" : "mage_feu",
           poor ? 12 : 45, context, respawn ? 52 : 11 * 20, 0);
         Minecraft.getInstance().setScreen(new ArenaKitScreen(state, Util.getMillis(), parent, true));
     }
 
-    private static ArenaKitsPayload.Kit demoKit(final String id, final String name, final int price, final boolean recharge, final String icon,
-      final String... items)
+    private static ArenaKitsPayload.Kit demoKit(final String id, final String name, final int price, final String icon, final String... items)
     {
         final List<ItemStack> stacks = new ArrayList<>();
         for (final String item : items)
         {
             final ItemStack stack = new ItemStack(item(item));
-            if (item.endsWith("_stone") || item.endsWith("arrow"))
-            {
-                stack.setCount(20);
-            }
-            else if (item.endsWith("bread"))
+            if (item.endsWith("bread"))
             {
                 stack.setCount(4);
             }
             stacks.add(stack);
         }
-        return new ArenaKitsPayload.Kit(id, name, new ItemStack(item(icon)), price, stacks, recharge);
+        return new ArenaKitsPayload.Kit(id, name, new ItemStack(item(icon)), price, stacks);
     }
 
     /** The RPG items when their mods are there, a vanilla stand-in otherwise. */

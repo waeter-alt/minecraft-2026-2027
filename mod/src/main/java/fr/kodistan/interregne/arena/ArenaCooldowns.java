@@ -15,8 +15,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * A crystal picked by a melee kit shortens its cooldowns (Duncan's decision, mod/docs/mode-pvp.md 5.2): the skills'
- * cooldowns of Spell Engine and the items' vanilla ones. Neither has an API to read what is left: both are read by
+ * A Boost pedestal shortens or clears the player's cooldowns (arenes-retours-2, 7.3; the arena has no ammunition since
+ * 2026-12-11), as do the series rewards and the Frenzy: the skills' cooldowns of Spell Engine and the items' vanilla ones. Neither has an API to read what is left: both are read by
  * reflection, kept here alone, as {@link ArenaAccessories} does for Accessories. When Spell Engine's inside does not
  * match (another version), only the vanilla cooldowns are shortened, with one warning in the log.
  */
@@ -45,6 +45,17 @@ public final class ArenaCooldowns
 
     private ArenaCooldowns()
     {
+    }
+
+    /** A cooldown of {@code remaining} ticks once {@code fraction} of it was taken off (0: nothing, 1: all of it). Pure. */
+    public static int reducedCooldown(final int remaining, final double fraction)
+    {
+        if (remaining <= 0)
+        {
+            return 0;
+        }
+        final double kept = 1 - Math.max(0, Math.min(1, fraction));
+        return Math.max(0, (int) Math.round(remaining * kept));
     }
 
     /**
@@ -152,7 +163,7 @@ public final class ArenaCooldowns
         int shortened = 0;
         for (final Map.Entry<Item, Integer> entry : left.entrySet())
         {
-            final int after = ArenaAmmo.reducedCooldown(entry.getValue(), fraction);
+            final int after = reducedCooldown(entry.getValue(), fraction);
             if (after == entry.getValue())
             {
                 continue;
@@ -243,7 +254,7 @@ public final class ArenaCooldowns
                     continue;
                 }
                 final int left = Math.max(0, (int) access.endTick().invoke(entry) - now);
-                final int after = ArenaAmmo.reducedCooldown(left, fraction);
+                final int after = reducedCooldown(left, fraction);
                 if (after == left)
                 {
                     continue;

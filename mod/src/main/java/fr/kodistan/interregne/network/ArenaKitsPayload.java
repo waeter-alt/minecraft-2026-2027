@@ -35,9 +35,8 @@ public record ArenaKitsPayload(List<Kit> kits, List<String> owned, String curren
      * @param icon     the class icon
      * @param price    Influence, 0 for a free kit
      * @param items    3 to 5 main items, shown on the card
-     * @param recharge a melee kit (no ammunition)
-     */
-    public record Kit(String id, String name, ItemStack icon, int price, List<ItemStack> items, boolean recharge)
+         */
+    public record Kit(String id, String name, ItemStack icon, int price, List<ItemStack> items)
     {
         public static final StreamCodec<RegistryFriendlyByteBuf, Kit> STREAM_CODEC = StreamCodec.composite(
           ByteBufCodecs.STRING_UTF8, Kit::id,
@@ -45,7 +44,6 @@ public record ArenaKitsPayload(List<Kit> kits, List<String> owned, String curren
           ItemStack.OPTIONAL_STREAM_CODEC, Kit::icon,
           ByteBufCodecs.VAR_INT, Kit::price,
           ItemStack.OPTIONAL_STREAM_CODEC.apply(ByteBufCodecs.list(8)), Kit::items,
-          ByteBufCodecs.BOOL, Kit::recharge,
           Kit::new);
     }
 

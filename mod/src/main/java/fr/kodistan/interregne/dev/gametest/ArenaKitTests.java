@@ -79,21 +79,18 @@ public final class ArenaKitTests
             ArenaKits.overrideForTest(List.of(
               ArenaKits.parseForTest(ArenaKit.BASE, """
                 {"nom": "Base", "icone": "minecraft:iron_sword", "prix": 0, "ordre": 0,
-                 "munition": {"objet": "minecraft:arrow", "depart": 16, "plafond": 32},
                  "objets": [{"case": "barre:0", "pile": {"id": "minecraft:iron_sword"}}, {"case": "barre:1", "pile": {"id": "minecraft:bow"}},
                    {"case": "barre:2", "pile": {"id": "minecraft:bread", "count": 4}}, {"case": "tete", "pile": {"id": "minecraft:leather_helmet"}},
                    {"case": "torse", "pile": {"id": "minecraft:leather_chestplate"}}, {"case": "jambes", "pile": {"id": "minecraft:leather_leggings"}},
                    {"case": "pieds", "pile": {"id": "minecraft:leather_boots"}}]}"""),
               ArenaKits.parseForTest(ARCHER, """
                 {"nom": "Archer de test", "icone": "minecraft:crossbow", "prix": 30, "ordre": 1,
-                 "munition": {"objet": "minecraft:arrow", "depart": 16, "plafond": 32},
                  "objets": [{"case": "barre:0", "pile": {"id": "minecraft:crossbow"}}, {"case": "torse", "pile": {"id": "minecraft:chainmail_chestplate"}}]}"""),
               ArenaKits.parseForTest(MELEE, """
-                {"nom": "Mêlée de test", "icone": "minecraft:diamond_sword", "prix": 60, "ordre": 2, "munition": {"recharge": true},
+                {"nom": "Mêlée de test", "icone": "minecraft:diamond_sword", "prix": 60, "ordre": 2,
                  "objets": [{"case": "barre:0", "pile": {"id": "minecraft:diamond_sword"}}]}"""),
               ArenaKits.parseForTest(THROWER, """
                 {"nom": "Lanceur de test", "icone": "minecraft:snowball", "prix": 0, "ordre": 3,
-                 "munition": {"objet": "minecraft:snowball", "depart": 8, "plafond": 8},
                  "objets": [{"case": "barre:0", "pile": {"id": "minecraft:stick"}}]}""")));
         }
     }
@@ -180,7 +177,7 @@ public final class ArenaKitTests
         helper.runAfterDelay(respawnTicks(), () -> step(helper, player, () -> {
             helper.assertFalse(ArenaDeath.isDead(player), "pas réapparu");
             helper.assertTrue(player.getInventory().getItem(0).is(Items.CROSSBOW), "kit acheté pas donné à la réapparition");
-            helper.assertTrue(ArenaSessionTests.count(player, Items.ARROW) == 16, "munitions de départ : " + ArenaSessionTests.count(player, Items.ARROW));
+            helper.assertTrue(ArenaSessionTests.count(player, Items.ARROW) == 0, "le kit donne des flèches : " + ArenaSessionTests.count(player, Items.ARROW));
             helper.assertTrue(ArenaSessionTests.count(player, Items.IRON_SWORD) == 0, "le kit de base est resté");
             kill(helper, player);
             helper.runAfterDelay(respawnTicks(), () -> step(helper, player, () -> {
@@ -232,12 +229,11 @@ public final class ArenaKitTests
     }
 
     /**
-     * At the counter, just after appearing (the entry counts): the kit's items are swapped and the ammunition count kept,
-     * converted and capped (16 arrows → 8 snowballs, the cap), never a free refill. Once the protection is over, a click
-     * on the clerk opens nothing and a choice is refused.
+     * At the counter, just after appearing (the entry counts): the kit's items are swapped, what is not of the kit stays.
+     * Once the protection is over, a click on the clerk opens nothing and a choice is refused.
      */
     @GameTest(template = "empty", batch = BATCH, timeoutTicks = 300)
-    public static void theCounterSwapsTheKitAndKeepsTheAmmunition(final GameTestHelper helper)
+    public static void theCounterSwapsTheKit(final GameTestHelper helper)
     {
         useTestKits();
         ArenaSessionTests.openPlain(helper);
@@ -253,8 +249,8 @@ public final class ArenaKitTests
             helper.assertTrue(player.getInventory().getItem(0).is(Items.STICK), "objets du nouveau kit absents");
             helper.assertTrue(ArenaSessionTests.count(player, Items.IRON_SWORD) == 0 && ArenaSessionTests.count(player, Items.BOW) == 0
               && player.getInventory().armor.stream().allMatch(ItemStack::isEmpty), "objets de l'ancien kit restés");
-            helper.assertTrue(ArenaSessionTests.count(player, Items.ARROW) == 0, "flèches de l'ancien kit restées");
-            helper.assertTrue(ArenaSessionTests.count(player, Items.SNOWBALL) == 8, "munitions converties : " + ArenaSessionTests.count(player, Items.SNOWBALL));
+            helper.assertTrue(ArenaSessionTests.count(player, Items.ARROW) == 0 && ArenaSessionTests.count(player, Items.SNOWBALL) == 0,
+              "le changement de kit donne des munitions");
             helper.assertTrue(player.getInventory().getItem(5).is(Items.TOTEM_OF_UNDYING), "un objet hors kit a disparu au changement");
             helper.assertTrue(influence(player) == 40, "un kit gratuit a coûté : " + influence(player));
             final String again = ArenaLoadout.choose(player, ARCHER, ArenaKitsPayload.Context.VENDOR);
@@ -271,8 +267,8 @@ public final class ArenaKitTests
     }
 
     /**
-     * The click on the clerk during the protection opens a window that outlives it: a choice 5 s later is taken; the
-     * ammunition left (10 arrows of 16) is kept, not refilled. A second change less than 30 s later is refused.
+     * The click on the clerk during the protection opens a window that outlives it: a choice 5 s later is taken. A second
+     * change less than 30 s later is refused.
      */
     @GameTest(template = "empty", batch = BATCH, timeoutTicks = 600)
     public static void theCounterWindowOutlivesTheProtectionAndTheCooldownHolds(final GameTestHelper helper)
@@ -288,15 +284,12 @@ public final class ArenaKitTests
         helper.runAfterDelay(respawnTicks(), () -> step(helper, player, () -> {
             helper.assertTrue(ArenaDeath.isProtected(player), "pas protégé à la réapparition");
             helper.assertTrue(ArenaLoadout.openCounter(player, vendorAt(player)) == null, "guichet fermé pendant la protection");
-            player.getInventory().clearOrCountMatchingItems(stack -> stack.is(Items.ARROW), 6, player.inventoryMenu.getCraftSlots());
-            helper.assertTrue(ArenaSessionTests.count(player, Items.ARROW) == 10, "flèches avant le changement");
         }));
         helper.runAfterDelay(respawnTicks() + 100, () -> step(helper, player, () -> {
             helper.assertFalse(ArenaDeath.isProtected(player), "encore protégé : le test ne prouve rien");
             final String refusal = ArenaLoadout.choose(player, ARCHER, ArenaKitsPayload.Context.VENDOR);
             helper.assertTrue(refusal == null, "choix refusé alors que le jeton vit : " + refusal);
             helper.assertTrue(player.getInventory().getItem(0).is(Items.CROSSBOW), "kit pas changé");
-            helper.assertTrue(ArenaSessionTests.count(player, Items.ARROW) == 10, "munitions pas conservées : " + ArenaSessionTests.count(player, Items.ARROW));
             helper.assertTrue(influence(player) == 10, "débit : " + influence(player));
             kill(helper, player);
         }));
@@ -459,6 +452,37 @@ public final class ArenaKitTests
             ArenaSessionTests.leave(player);
         }
         helper.succeed();
+    }
+
+    /**
+     * No ammunition any more (Duncan, 2026-12-11): every kit file reads without it and gives no arrow (the files' items
+     * are checked one by one by the JUnit ArenaKitTest), and in a game a bow or a crossbow finds an intangible arrow all
+     * the same (ArenaInfiniteArrows), which it does not outside a game.
+     */
+    @GameTest(template = "empty", batch = BATCH)
+    public static void noKitGivesAmmunitionAndTheBowShootsWithout(final GameTestHelper helper)
+    {
+        for (final String id : List.of(ArenaKit.BASE, "archere", "mage_feu", "mage_givre", "paladin", "voleur", "guerrier", "elementaliste"))
+        {
+            final ArenaKit kit = ArenaKit.parse(id, kitFile(id), item -> true, item -> false);
+            helper.assertTrue(kit.items().stream().noneMatch(entry -> entry.item().equals("minecraft:arrow")), id + " donne encore des flèches");
+        }
+        useTestKits();
+        ArenaSessionTests.openPlain(helper);
+        final ServerPlayer player = ArenaSessionTests.player(helper);
+        step(helper, player, () -> {
+            helper.assertTrue(player.getProjectile(new ItemStack(Items.BOW)).isEmpty(), "une flèche hors partie : le test ne prouve rien");
+            ArenaSessionTests.enter(helper, player);
+            helper.assertTrue(ArenaSessionTests.count(player, Items.ARROW) == 0, "le kit de base donne des flèches");
+            for (final ItemStack weapon : List.of(new ItemStack(Items.BOW), new ItemStack(Items.CROSSBOW)))
+            {
+                final ItemStack arrow = player.getProjectile(weapon);
+                helper.assertFalse(arrow.isEmpty(), weapon.getItem() + " : pas de flèche en partie");
+                helper.assertTrue(arrow.has(net.minecraft.core.component.DataComponents.INTANGIBLE_PROJECTILE),
+                  weapon.getItem() + " : la flèche donnée n'est pas intangible");
+            }
+        });
+        finish(helper, player);
     }
 
     /**

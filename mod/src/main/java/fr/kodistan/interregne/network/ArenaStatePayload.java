@@ -14,10 +14,6 @@ import java.util.List;
  * never every tick (ArenaHud.push). Durations are ticks left when sent: the client turns them into an end in its own
  * game time on reception, and counts down from there.
  *
- * @param ammoItem     item id of the kit's ammunition (runes, arrows), empty without one
- * @param ammo         how many the player carries
- * @param ammoCap      the kit's cap
- * @param recharge     a melee kit: no ammunition, crystals shorten the skills' cooldowns
  * @param streak       kills in a row
  * @param influence    Influence earned since the entry
  * @param bonuses      active bonuses
@@ -25,8 +21,7 @@ import java.util.List;
  * @param batTotalTicks the bat's full duration, for the circle around the crosshair
  * @param kit          id of the current kit
  */
-public record ArenaStatePayload(String ammoItem, int ammo, int ammoCap, boolean recharge, int streak, long influence,
-  List<Bonus> bonuses, int batTicks, int batTotalTicks, String kit) implements CustomPacketPayload
+public record ArenaStatePayload(int streak, long influence, List<Bonus> bonuses, int batTicks, int batTotalTicks, String kit) implements CustomPacketPayload
 {
     /**
      * @param type       hate, bond, rage, bouclier
@@ -42,29 +37,36 @@ public record ArenaStatePayload(String ammoItem, int ammo, int ammoCap, boolean 
           Bonus::new);
     }
 
-    public static final ArenaStatePayload EMPTY = new ArenaStatePayload("", 0, 0, false, 0, 0, List.of(), 0, 0, "");
+    public static final ArenaStatePayload EMPTY = new ArenaStatePayload(0, 0, List.of(), 0, 0, "");
 
     public static final Type<ArenaStatePayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "arena_state"));
 
     public static final StreamCodec<ByteBuf, ArenaStatePayload> STREAM_CODEC = StreamCodec.of((buf, p) -> {
-        ByteBufCodecs.STRING_UTF8.encode(buf, p.ammoItem());
-        ByteBufCodecs.VAR_INT.encode(buf, p.ammo());
-        ByteBufCodecs.VAR_INT.encode(buf, p.ammoCap());
-        ByteBufCodecs.BOOL.encode(buf, p.recharge());
         ByteBufCodecs.VAR_INT.encode(buf, p.streak());
         ByteBufCodecs.VAR_LONG.encode(buf, p.influence());
         Bonus.STREAM_CODEC.apply(ByteBufCodecs.list(16)).encode(buf, p.bonuses());
         ByteBufCodecs.VAR_INT.encode(buf, p.batTicks());
         ByteBufCodecs.VAR_INT.encode(buf, p.batTotalTicks());
         ByteBufCodecs.STRING_UTF8.encode(buf, p.kit());
-    }, buf -> new ArenaStatePayload(ByteBufCodecs.STRING_UTF8.decode(buf), ByteBufCodecs.VAR_INT.decode(buf),
-      ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.BOOL.decode(buf), ByteBufCodecs.VAR_INT.decode(buf),
+    }, buf -> new ArenaStatePayload(ByteBufCodecs.VAR_INT.decode(buf),
       ByteBufCodecs.VAR_LONG.decode(buf), Bonus.STREAM_CODEC.apply(ByteBufCodecs.list(16)).decode(buf),
       ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.STRING_UTF8.decode(buf)));
 
     public ArenaStatePayload
     {
         bonuses = List.copyOf(bonuses);
+    }
+
+    /**
+     * The shape the capture demos outside arenes-retours-2 T4 still write (AirdropShots, BatShots, CommonShots,
+     * ObjectiveShots, PickupShots, SafeZoneShots): the first four values were the ammunition, gone, and are ignored.
+     * To delete once those demos use the constructor above.
+     */
+    @Deprecated
+    public ArenaStatePayload(final String unusedItem, final int unusedCount, final int unusedCap, final boolean unusedRecharge, final int streak,
+      final long influence, final List<Bonus> bonuses, final int batTicks, final int batTotalTicks, final String kit)
+    {
+        this(streak, influence, bonuses, batTicks, batTotalTicks, kit);
     }
 
     @Override

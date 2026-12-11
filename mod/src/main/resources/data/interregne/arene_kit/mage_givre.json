@@ -3,7 +3,6 @@
   "icone": "wizards:staff_frost",
   "prix": 30,
   "ordre": 20,
-  "munition": { "objet": "runes:frost_stone", "depart": 20, "plafond": 60 },
   "objets": [
     { "case": "barre:0", "pile": { "id": "wizards:staff_frost" } },
     { "case": "main_gauche", "pile": { "id": "spell_engine:spell_book", "components": { "spell_engine:spell_container": { "pool": "wizards:spell_book/frost", "slot": "offhand", "spell_ids": ["wizards:frost_nova", "wizards:frost_spikes", "wizards:frost_shield", "wizards:frost_lance", "wizards:frost_blizzard", "wizards:frost_elemental"] }, "spell_engine:item_model": "wizards:item/spell_book/frost", "minecraft:item_name": "{\"translate\": \"item.wizards.spell_book/frost\"}" } } },

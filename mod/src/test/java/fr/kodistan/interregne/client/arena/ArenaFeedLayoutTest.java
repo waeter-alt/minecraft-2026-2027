@@ -68,14 +68,6 @@ class ArenaFeedLayoutTest
     }
 
     @Test
-    void lowAmmunitionIsUnderTwentyPercent()
-    {
-        assertTrue(ArenaHudLayer.Layout.lowAmmo(3, 20));
-        assertFalse(ArenaHudLayer.Layout.lowAmmo(4, 20), "exactly 20 %: not yet");
-        assertFalse(ArenaHudLayer.Layout.lowAmmo(0, 0), "no cap: nothing to count");
-    }
-
-    @Test
     void bigTextsZoomInFadeOutAndFitTheScreen()
     {
         assertEquals(1.6F, ArenaHudLayer.Layout.zoom(0, 250), 1e-4);

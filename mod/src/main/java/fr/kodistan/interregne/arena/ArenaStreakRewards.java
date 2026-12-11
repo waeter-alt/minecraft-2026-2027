@@ -8,9 +8,6 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
@@ -21,7 +18,7 @@ import java.util.Map;
 /**
  * Rewards of a series (mod/docs/arenes-gameplay.md, 5, item 5): at 3, 5 and 7 kills in a row (config
  * {@code streakRewards}) an instant boost for the killer alone, never a big bonus and never Influence: Haste for 8 s,
- * full ammunition (or every cooldown cleared for a melee kit), a full heal with full ammunition. A small banner and a
+ * every cooldown cleared, a full heal with every cooldown cleared. A small banner and a
  * rising sound tell the player.
  */
 public final class ArenaStreakRewards
@@ -149,47 +146,13 @@ public final class ArenaStreakRewards
     }
 
     /**
-     * Full ammunition for the player's kit, up to its cap, or every cooldown cleared for a melee kit (the Frenzy and the
-     * series rewards).
+     * Every cooldown of the player cleared, whatever the kit (the Frenzy and the series rewards; the arena has no
+     * ammunition since 2026-12-11).
      *
      * @return whether something changed
      */
     public static boolean refill(final ServerPlayer player)
     {
-        final ArenaKit kit = ArenaLoadout.current(player);
-        if (kit.recharge())
-        {
-            return ArenaCooldowns.reduce(player, 1.0) > 0;
-        }
-        if (kit.ammo() == null)
-        {
-            return false;
-        }
-        int missing = kit.ammo().cap() - ArenaLoadout.ammo(player, kit);
-        if (missing <= 0)
-        {
-            return false;
-        }
-        final Item item = ArenaKits.ammoItem(kit);
-        final Inventory inventory = player.getInventory();
-        while (missing > 0)
-        {
-            final ItemStack stack = ArenaKits.ammo(kit, Math.min(missing, item.getDefaultMaxStackSize()));
-            if (stack.isEmpty())
-            {
-                break;
-            }
-            final int size = stack.getCount();
-            inventory.add(stack);
-            missing -= size - stack.getCount();
-            if (!stack.isEmpty())
-            {
-                // A full bag: what did not fit is not given, never dropped
-                break;
-            }
-        }
-        player.inventoryMenu.broadcastChanges();
-        ArenaHud.push(player);
-        return true;
+        return ArenaCooldowns.reduce(player, 1.0) > 0;
     }
 }

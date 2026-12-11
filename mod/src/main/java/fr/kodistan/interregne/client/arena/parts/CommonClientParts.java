@@ -196,7 +196,7 @@ public final class CommonClientParts
     // The series reward banner
 
     /**
-     * « Série de 5 : munitions pleines », a small gold plate for the player alone, under the big announcement of the kill
+     * « Série de 5 : compétences rechargées », a small gold plate for the player alone, under the big announcement of the kill
      * that earned it (the top centre is full of the event and the objectives when the fight is on).
      */
     public static final class StreakRewardHud implements HudPart

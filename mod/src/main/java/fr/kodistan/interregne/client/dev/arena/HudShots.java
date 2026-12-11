@@ -43,7 +43,7 @@ import java.util.UUID;
  * UiShot captures of the PvP HUD (T5, T6). Every one has six effects on the player (four good, two bad: both rows of
  * the vanilla icons) and a full kill feed, so the feed is seen under the icons and nothing overlaps.
  * <ul>
- *   <li>{@code arene-hud}: the HUD at rest; ammunition at 15 % (red), streak 4, a bonus about to end, a kill that paid
+ *   <li>{@code arene-hud}: the HUD at rest; no ammunition plate, streak 4, a bonus about to end, a kill that paid
  *   nothing, a 16-letter name, a kill by a reinforcement, a fall.</li>
  *   <li>{@code arene-hud-annonce}: « PENTAKILL » shown, the streak under it, one more announcement waiting.</li>
  *   <li>{@code arene-hud-entree}: the arena's name in big at the entry, a long one.</li>
@@ -52,7 +52,7 @@ import java.util.UUID;
  *   <li>{@code arene-hud-fil-renforts}: the feed with reinforcement kills (banner in the killer's colour) and trap kills
  *   (cog).</li>
  *   <li>{@code arene-sous-titres}: the vanilla subtitles on, eight arena sounds just played around the player, over the
- *   HUD's bottom right corner (ammunition and streak on one row under them): the kill feed gives way to them.</li>
+ *   HUD's bottom right corner (the streak's plate under them): the kill feed gives way to them.</li>
  *   <li>{@code arene-hud-complet}: the whole HUD at once (mod/docs/arenes-gameplay.md, 12), five bonuses over the
  *   Influence gauge with two « +N » flying to it.</li>
  *   <li>{@code arene-hud-influence}: the Influence gauge in three captures (mod/docs/arenes-retours-1/9-jauge.md):
@@ -133,8 +133,8 @@ public final class HudShots
     }
 
     /**
-     * Everything at once, the worst case of a busy minute: the six effect icons, a full kill feed, two bonuses, low
-     * ammunition and a streak, an announcement with one waiting, an active event's banner, two objectives (one contested,
+     * Everything at once, the worst case of a busy minute: the six effect icons, a full kill feed, two bonuses, a
+     * streak, an announcement with one waiting, an active event's banner, two objectives (one contested,
      * one waiting), a bounty on a long name behind the player, the kill marker and a streak reward. Nothing may cover
      * anything else at any of the three sizes.
      */
@@ -171,7 +171,7 @@ public final class HudShots
         CommonClientParts.StreakRewardHud.demo("plein", 5);
         // Five bonuses, the most the pedestals can stack, over the gauge with gains flying. Their ticks are 15 past a
         // second, like hud()'s: the seconds shown must not change during the capture
-        ClientArena.onState(new ArenaStatePayload("minecraft:arrow", 3, 20, false, 4, 37, List.of(new ArenaStatePayload.Bonus("hate", 315, 400),
+        ClientArena.onState(new ArenaStatePayload(4, 37, List.of(new ArenaStatePayload.Bonus("hate", 315, 400),
           new ArenaStatePayload.Bonus("bond", 255, 400), new ArenaStatePayload.Bonus("rage", 3015, 3600), new ArenaStatePayload.Bonus("bouclier", 55, 600),
           new ArenaStatePayload.Bonus("peau_de_fer", 215, 240)), 0, 0, "archere"));
         InfluenceGauge.demo(InfluenceGauge.Demo.GAINS);
@@ -308,7 +308,7 @@ public final class HudShots
         {
             player.forceAddEffect(new MobEffectInstance(effect, 20 * 600, 0), null);
         }
-        ClientArena.demo(arena, new ArenaStatePayload("minecraft:arrow", 3, 20, false, 4, 37,
+        ClientArena.demo(arena, new ArenaStatePayload(4, 37,
           List.of(new ArenaStatePayload.Bonus("hate", 315, 400), new ArenaStatePayload.Bonus("bouclier", 55, 600)), 0, 0, "archere"), enteredAgo);
 
         final UUID self = player.getUUID();

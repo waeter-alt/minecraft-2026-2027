@@ -38,7 +38,6 @@ public final class ArenaKits extends SimpleJsonResourceReloadListener
     /** The base kit as shipped, should its file be broken. Same as before the kits came as data (T7). */
     private static final String FALLBACK_JSON = """
       {"nom": "Base", "icone": "minecraft:iron_sword", "prix": 0, "ordre": 0,
-       "munition": {"objet": "minecraft:arrow", "depart": 16, "plafond": 32},
        "objets": [
          {"case": "barre:0", "pile": {"id": "minecraft:iron_sword"}},
          {"case": "barre:1", "pile": {"id": "minecraft:bow"}},
@@ -129,7 +128,7 @@ public final class ArenaKits extends SimpleJsonResourceReloadListener
             }
             catch (final RuntimeException e)
             {
-                return new ArenaKit(kit.id(), kit.name(), kit.icon(), kit.price(), kit.order(), kit.ammo(), kit.items(), false,
+                return new ArenaKit(kit.id(), kit.name(), kit.icon(), kit.price(), kit.order(), kit.items(), false,
                   "pile " + entry.item() + " illisible : " + e.getMessage());
             }
         }
@@ -191,17 +190,6 @@ public final class ArenaKits extends SimpleJsonResourceReloadListener
             stack.set(DataComponents.UNBREAKABLE, new Unbreakable(true));
         }
         return stack;
-    }
-
-    /** One of the kit's ammunition, empty for a melee kit. */
-    public static ItemStack ammo(final ArenaKit kit, final int count)
-    {
-        return kit.ammo() == null || count <= 0 ? ItemStack.EMPTY : new ItemStack(item(kit.ammo().item()), count);
-    }
-
-    public static Item ammoItem(final ArenaKit kit)
-    {
-        return kit.ammo() == null ? Items.AIR : item(kit.ammo().item());
     }
 
     public static ItemStack icon(final ArenaKit kit)

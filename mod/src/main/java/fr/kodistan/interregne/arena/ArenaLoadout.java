@@ -34,8 +34,8 @@ import java.util.function.Predicate;
  * A kit changes in two places. On the respawn screen, while dead: applied at the respawn. At the counter, only just
  * after appearing: the click on the clerk is checked (spawn protection, 4 blocks) and opens a window of
  * {@link #COUNTER_WINDOW_TICKS} for one change; the protection is too short to check it at the choice, and staying in
- * the menu does not protect longer. Changing at the counter swaps the kit's items and keeps the ammunition count
- * (converted, capped); {@code kitSwapCooldownSeconds} between two such changes. The client is never trusted: every
+ * the menu does not protect longer. Changing at the counter swaps the kit's items (no kit has ammunition since
+ * 2026-12-11: nothing to carry over); {@code kitSwapCooldownSeconds} between two such changes. The client is never trusted: every
  * check is made here, the payment in the same call as the balance check ({@link Influence#tryRemove}).
  */
 public final class ArenaLoadout
@@ -100,14 +100,13 @@ public final class ArenaLoadout
     // ---------------------------------------------------------------------------------------------------------------
     // Giving
 
-    /** At the entry and at each respawn, on an empty inventory: the player's kit, new, with its starting ammunition. */
+    /** At the entry and at each respawn, on an empty inventory: the player's kit, new. */
     public static void give(final ServerPlayer player)
     {
         final Session session = session(player);
         final ArenaKit kit = current(player);
         session.current = kit.id();
         place(player, kit);
-        giveAmmo(player, kit, kit.ammo() == null ? 0 : kit.ammo().start());
     }
 
     private static void place(final ServerPlayer player, final ArenaKit kit)
@@ -172,99 +171,16 @@ public final class ArenaLoadout
         }
     }
 
-    /** The ammunition in the bag first (slot 9 on), where the base kit always had its arrows. */
-    private static void giveAmmo(final ServerPlayer player, final ArenaKit kit, final int count)
-    {
-        final Item item = ArenaKits.ammoItem(kit);
-        int left = count;
-        final Inventory inventory = player.getInventory();
-        for (int index = 9; index < Inventory.INVENTORY_SIZE && left > 0; index++)
-        {
-            if (inventory.getItem(index).isEmpty())
-            {
-                final ItemStack stack = ArenaKits.ammo(kit, Math.min(left, item.getDefaultMaxStackSize()));
-                inventory.setItem(index, stack);
-                left -= stack.getCount();
-            }
-        }
-        while (left > 0)
-        {
-            final ItemStack stack = ArenaKits.ammo(kit, Math.min(left, item.getDefaultMaxStackSize()));
-            if (stack.isEmpty())
-            {
-                break;
-            }
-            left -= stack.getCount();
-            inventory.placeItemBackInInventory(stack);
-        }
-    }
-
-    /** How many of the kit's ammunition the player carries; 0 for a melee kit. */
-    public static int ammo(final ServerPlayer player, final ArenaKit kit)
-    {
-        return kit.ammo() == null ? 0 : player.getInventory().countItem(ArenaKits.ammoItem(kit));
-    }
-
-    /**
-     * A crystal touched (pedestal or ground, mod/docs/mode-pvp.md 5.2), converted for the player's kit: real runes or
-     * arrows of the kit, under its cap, into the stacks already there; for a melee kit, its cooldowns shortened in
-     * proportion (small: {@code crystalCooldownSmall}, large: {@code crystalCooldownLarge}).
-     *
-     * @return whether it was taken: false at the cap, or for a melee kit with no cooldown running, where it stays
-     */
+    /** A crystal given by /arene dev donner (ArenaPickupParts): its Boost. Always taken. */
     public static boolean applyCrystal(final ServerPlayer player, final boolean large)
     {
-        final ArenaKit kit = current(player);
-        if (kit.recharge())
-        {
-            // Nothing to shorten: the crystal stays for when it is worth something
-            if (!ArenaCooldowns.anyRunning(player))
-            {
-                return false;
-            }
-            ArenaCooldowns.reduce(player, large ? Config.ARENA_CRYSTAL_COOLDOWN_LARGE.get() : Config.ARENA_CRYSTAL_COOLDOWN_SMALL.get());
-            return true;
-        }
-        final int had = ammo(player, kit);
-        final int gained = ArenaAmmo.gained(had, kit.ammo().cap(), large ? Config.ARENA_AMMO_LARGE.get() : Config.ARENA_AMMO_SMALL.get());
-        if (gained <= 0)
-        {
-            return false;
-        }
-        final Item item = ArenaKits.ammoItem(kit);
-        int left = gained;
-        while (left > 0)
-        {
-            final ItemStack stack = ArenaKits.ammo(kit, Math.min(left, item.getDefaultMaxStackSize()));
-            if (stack.isEmpty())
-            {
-                break;
-            }
-            final int size = stack.getCount();
-            player.getInventory().add(stack);
-            left -= size - stack.getCount();
-            if (!stack.isEmpty())
-            {
-                // A full bag: what did not fit is not given, never dropped
-                break;
-            }
-        }
-        if (left == gained)
-        {
-            return false;
-        }
-        player.inventoryMenu.broadcastChanges();
-        ArenaHud.push(player);
+        ArenaPedestalEffects.boost(player, large);
         return true;
     }
 
-    /**
-     * A change at the counter: the old kit's items go, the new kit's come, and the ammunition count stays (converted,
-     * capped). What is not of the old kit (a rare item picked up) stays where it is.
-     */
+    /** A change at the counter: the old kit's items go, the new kit's come. What is not of the old kit (a rare item picked up) stays. */
     private static void swap(final ServerPlayer player, final ArenaKit from, final ArenaKit to)
     {
-        final int had = ammo(player, from);
         final Set<Item> old = new HashSet<>();
         for (final ArenaKit.Entry entry : from.items())
         {
@@ -281,13 +197,8 @@ public final class ArenaLoadout
                 old.add(item);
             }
         }
-        if (from.ammo() != null)
-        {
-            old.add(ArenaKits.ammoItem(from));
-        }
         player.getInventory().clearOrCountMatchingItems(stack -> old.contains(stack.getItem()), -1, player.inventoryMenu.getCraftSlots());
         place(player, to);
-        giveAmmo(player, to, ArenaAmmo.convert(from.ammo(), had, to.ammo()));
         player.inventoryMenu.broadcastChanges();
     }
 
@@ -516,11 +427,7 @@ public final class ArenaLoadout
                     // Logged when given
                 }
             }
-            if (items.size() < 5 && kit.ammo() != null)
-            {
-                items.add(ArenaKits.ammo(kit, kit.ammo().start()));
-            }
-            kits.add(new ArenaKitsPayload.Kit(kit.id(), kit.name(), ArenaKits.icon(kit), kit.price(), items, kit.recharge()));
+            kits.add(new ArenaKitsPayload.Kit(kit.id(), kit.name(), ArenaKits.icon(kit), kit.price(), items));
         }
         final int window;
         if (context == ArenaKitsPayload.Context.RESPAWN)
@@ -584,17 +491,9 @@ public final class ArenaLoadout
         SESSIONS.remove(player.getUUID());
     }
 
-    /** What the HUD shows of the kit: its id and ammunition. */
+    /** What the HUD shows of the kit: its id. */
     static void fillHud(final ServerPlayer player, final ArenaHud.State state)
     {
-        final ArenaKit kit = current(player);
-        state.kit = kit.id();
-        state.recharge = kit.recharge();
-        if (kit.ammo() != null)
-        {
-            state.ammoItem = kit.ammo().item();
-            state.ammoCap = kit.ammo().cap();
-            state.ammo = ammo(player, kit);
-        }
+        state.kit = current(player).id();
     }
 }

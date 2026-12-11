@@ -7,11 +7,9 @@ import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.arena.ArenaCamps;
 import fr.kodistan.interregne.arena.ArenaDefinition;
 import fr.kodistan.interregne.arena.ArenaImporter;
-import fr.kodistan.interregne.arena.ArenaKits;
 import fr.kodistan.interregne.arena.ArenaLaunch;
 import fr.kodistan.interregne.arena.ArenaLayout;
 import fr.kodistan.interregne.arena.ArenaLayouts;
-import fr.kodistan.interregne.arena.ArenaLoadout;
 import fr.kodistan.interregne.arena.ArenaScoring;
 import fr.kodistan.interregne.arena.ArenaSessions;
 import fr.kodistan.interregne.arena.gimmick.ArenaEventClock;
@@ -50,7 +48,7 @@ import java.util.function.Consumer;
  * launchpads, anchors, no command block left, the 16 portals and the 6 golden frames of the file there); a pass through
  * a portal that keeps the speed, boosted and capped, never less than the minimum; the Scrambling, where no portal leads
  * to itself nor to its usual way out, put back at its end; the Porte dorée, whose frame lights up, that throws the first
- * one through above the crossroads with Speed, full ammunition and no new item.
+ * one through above the crossroads with Speed, every cooldown cleared and no new item.
  * <p>
  * The gimmick tests run on Les Portes open without being placed (ArenaSessionTests), with a layout of the test's own: two
  * portals and a golden door built on a floor at y 100, far from the build.
@@ -457,7 +455,7 @@ public final class ArenaPortesTests
 
     /**
      * The Porte dorée: closed, its frame dark; open, its frame lit; the first one through is thrown (in flight, cushioned)
-     * towards the jump's landing, with Speed and full ammunition, and no item they did not have; the frame goes dark.
+     * towards the jump's landing, with Speed and every cooldown cleared, and no item they did not have; the frame goes dark.
      */
     @GameTest(template = "empty", batch = "arene_portes_porte_doree", timeoutTicks = 400)
     public static void theGoldenDoorThrowsAboveTheCrossroads(final GameTestHelper helper)
@@ -477,7 +475,7 @@ public final class ArenaPortesTests
                 helper.assertTrue(level.getBlockState(frame).getValue(PortesParts.GoldenDoorBlock.OPEN), "le cadre doré ne s'allume pas porte ouverte");
 
                 final Set<Item> before = items(player);
-                final Item ammo = ArenaKits.ammoItem(ArenaLoadout.current(player));
+                player.getCooldowns().addCooldown(net.minecraft.world.item.Items.ENDER_PEARL, 200);
                 player.removeEffect(MobEffects.MOVEMENT_SPEED);
                 setup.stand(player, DOOR.getX() + 0.5, DOOR.getZ() + 0.5);
                 ArenaObjectives.tickForTest(level, setup.arena(), 1);
@@ -487,8 +485,8 @@ public final class ArenaPortesTests
                 helper.assertTrue(player.hasEffect(MobEffects.MOVEMENT_SPEED), "pas de Vitesse après la porte dorée");
                 final Set<Item> after = items(player);
                 after.removeAll(before);
-                after.remove(ammo);
                 helper.assertTrue(after.isEmpty(), "la porte dorée donne un objet : " + after);
+                helper.assertTrue(!player.getCooldowns().isOnCooldown(net.minecraft.world.item.Items.ENDER_PEARL), "recharges pas remises à zéro par la porte dorée");
                 helper.assertTrue(ArenaObjectives.doorPlace(PortesGimmick.DOOR) == -1, "la porte dorée reste ouverte");
                 helper.assertTrue(!level.getBlockState(frame).getValue(PortesParts.GoldenDoorBlock.OPEN), "le cadre doré reste allumé après le passage");
             }

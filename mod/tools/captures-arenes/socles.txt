@@ -1,0 +1,14 @@
+# Poses RouteShot des socles par familles (arenes-retours-2, T4, conception 7.3) : nom x y z yaw pitch [heure]
+# dimension=interregne:arene_portes, arene portes. Se lance comme piege-objets.txt : controle-routeshot.sh avec ARENES=portes
+# et ce fichier a la place de portes.txt. Les socles de /arene dev socle sont poses une fois en tete de passe, en rang au
+# nord du centre (z = -6, sol des socles y = 87) ; aucun ne peut etre pris, ils ne servent qu'a la vue.
+# Couleurs attendues : Vie rouge (eclat de vie), Faim orange (ration Blockbench), Boost cyan (cristaux), Bonus rose
+# (icone d'effet), Objet vert (l'objet), grand bonus violet.
+#! passe|socles|socle-|non||arene dev socle -9 87 -6 vie_petite;arene dev socle -6 87 -6 vie_grande;arene dev socle -3 87 -6 ration;arene dev socle 0 87 -6 boost_petit;arene dev socle 3 87 -6 boost_gros;arene dev socle 6 87 -6 hate;arene dev socle 9 87 -6 objet:grenade;arene dev socle 12 87 -6 rage||
+socle-ensemble 1.5 91 2.5 180 25 6000
+socle-vie -7.5 88.8 -2.5 180 20 6000
+socle-faim -2.5 88.8 -3 180 20 6000
+socle-boost 1.5 88.8 -2.5 180 20 6000
+socle-bonus 6.5 88.8 -3 180 20 6000
+socle-objet 9.5 88.8 -3 180 20 6000
+socle-grand-bonus 12.5 88.8 -3 180 20 6000

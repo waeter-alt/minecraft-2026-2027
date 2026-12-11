@@ -35,7 +35,6 @@ public final class ArenaBonusTests
     private static final int JOINED = 65;
     private static final String KIT = """
       {"nom": "Base", "icone": "minecraft:iron_sword", "prix": 0, "ordre": 0,
-       "munition": {"objet": "minecraft:arrow", "depart": 16, "plafond": 32},
        "objets": [{"case": "barre:0", "pile": {"id": "minecraft:iron_sword"}}]}""";
 
     private ArenaBonusTests()

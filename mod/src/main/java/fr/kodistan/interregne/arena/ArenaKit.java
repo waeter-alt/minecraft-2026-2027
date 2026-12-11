@@ -2,7 +2,6 @@ package fr.kodistan.interregne.arena;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -21,25 +20,16 @@ import java.util.function.Predicate;
  * @param icon   item id of the class icon
  * @param price  Influence, 0 for a free kit
  * @param order  place in the menu, smallest first
- * @param ammo   the kit's ammunition, null for a melee kit (the crystals recharge its skills instead)
  * @param items  what the kit holds, slot by slot
  * @param active false for a kit left out of the game (marked off in its file, or an item no mod provides)
  * @param why    why it is left out, empty when active
  */
-public record ArenaKit(String id, String name, String icon, int price, int order, @Nullable Ammo ammo, List<Entry> items, boolean active,
-  String why)
+public record ArenaKit(String id, String name, String icon, int price, int order, List<Entry> items, boolean active, String why)
 {
     /** The free kit every player has; its file is required. */
     public static final String BASE = "base";
-
-    /**
-     * @param item  item id of the ammunition (runes, arrows)
-     * @param start how many come with the kit
-     * @param cap   never more than this
-     */
-    public record Ammo(String item, int start, int cap)
-    {
-    }
+    /** The key the kits had for their ammunition, refused since there is none. */
+    static final String NO_AMMO = "munition";
 
     /**
      * @param slot        where it goes
@@ -126,10 +116,13 @@ public record ArenaKit(String id, String name, String icon, int price, int order
         }
     }
 
-    /** A melee kit: no ammunition, the crystals take its skills' cooldowns down (decision of Duncan). */
+    /**
+     * Every kit recharges its skills since the arena lost its ammunition (2026-12-11). Kept only for ArenaFrenzy, outside
+     * arenes-retours-2 T4: to delete with that call.
+     */
     public boolean recharge()
     {
-        return ammo == null;
+        return true;
     }
 
     /**
@@ -156,20 +149,10 @@ public record ArenaKit(String id, String name, String icon, int price, int order
         boolean active = !json.has("actif") || bool(json, "actif");
         String why = active ? "" : "marqué « actif » : false";
 
-        Ammo ammo = null;
-        if (json.has("munition"))
+        if (json.has(NO_AMMO))
         {
-            final JsonObject ammoJson = object(json, "munition");
-            if (!(ammoJson.has("recharge") && bool(ammoJson, "recharge")))
-            {
-                final int start = integer(ammoJson, "depart");
-                final int cap = integer(ammoJson, "plafond");
-                if (cap < 1 || start < 0 || start > cap)
-                {
-                    throw new IllegalArgumentException("« munition » : il faut 0 ≤ depart ≤ plafond et plafond ≥ 1 (" + start + ", " + cap + ")");
-                }
-                ammo = new Ammo(string(ammoJson, "objet"), start, cap);
-            }
+            // Duncan, 2026-12-11: no more ammunition in the arena; an old file would silently mean nothing
+            throw new IllegalArgumentException("« " + NO_AMMO + " » n'existe plus : les kits d'arène n'ont plus de munitions, retirez la clé");
         }
 
         if (!json.has("objets") || !json.get("objets").isJsonArray() || json.getAsJsonArray("objets").isEmpty())
@@ -208,17 +191,13 @@ public record ArenaKit(String id, String name, String icon, int price, int order
         {
             unknown.add(icon);
         }
-        if (ammo != null && !known.test(ammo.item()))
-        {
-            unknown.add(ammo.item());
-        }
         items.stream().map(Entry::item).filter(item -> !known.test(item)).forEach(unknown::add);
         if (!unknown.isEmpty())
         {
             active = false;
             why = "objet inconnu : " + String.join(", ", unknown.stream().distinct().toList());
         }
-        return new ArenaKit(id, name, icon, price, order, ammo, List.copyOf(items), active, why);
+        return new ArenaKit(id, name, icon, price, order, List.copyOf(items), active, why);
     }
 
     /** The kits as a whole: the base kit must be there and in play, or nobody gets a kit. */
@@ -233,27 +212,6 @@ public record ArenaKit(String id, String name, String icon, int price, int order
         {
             throw new IllegalArgumentException("le kit « base » est hors jeu : " + base.why());
         }
-    }
-
-    /**
-     * The ammunition a player keeps when changing kits at the counter: the same number, in the new kit's ammunition,
-     * never above its cap. A change never fills up for free (4.2). Coming from a melee kit, which counts none, the new
-     * kit starts with what it comes with: there was nothing to keep.
-     *
-     * @param had how many the player had of the old kit's ammunition, ignored when the old kit is a melee kit
-     * @return how many of the new kit's ammunition to give, 0 for a melee kit
-     */
-    public static int ammoAfterSwap(@Nullable final Ammo from, final int had, @Nullable final Ammo to)
-    {
-        if (to == null)
-        {
-            return 0;
-        }
-        if (from == null)
-        {
-            return to.start();
-        }
-        return Math.max(0, Math.min(had, to.cap()));
     }
 
     // ---------------------------------------------------------------------------------------------------------------

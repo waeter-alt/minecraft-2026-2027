@@ -15,11 +15,9 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.SubtitleOverlay;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.neoforged.api.distmarker.Dist;
@@ -183,12 +181,6 @@ public final class ArenaHudLayer
 
         /** The kill feed shows streaks from this many kills in a row, as the announcements do. */
         static final int FEED_STREAK = 3;
-
-        /** Under 20 % of the cap: the count turns red. */
-        static boolean lowAmmo(final int ammo, final int cap)
-        {
-            return cap > 0 && ammo * 5 < cap;
-        }
 
         /** Opacity of a big text shown for {@code total} ms, fading out over its last {@code fade} ms. */
         static float alpha(final long elapsed, final long total, final long fade)
@@ -569,8 +561,8 @@ public final class ArenaHudLayer
         return font.width(name) <= widest ? name : font.plainSubstrByWidth(name, widest - font.width("…")) + "…";
     }
 
-    // Bottom right: the ammunition, the streak on its left. One row: the vanilla subtitles stack from 30 GUI pixels
-    // above the bottom, a second row would sit under them
+    // Bottom right: the streak (no ammunition plate since 2026-12-11). One row: the vanilla subtitles stack from 30 GUI
+    // pixels above the bottom, a second row would sit under them
 
     private static void bottomRight(final GuiGraphics graphics, final Font font, final ArenaStatePayload state, final int screenWidth, final int screenHeight,
       final float scale)
@@ -578,19 +570,6 @@ public final class ArenaHudLayer
         int right = screenWidth - MARGIN;
         final int bottom = screenHeight - MARGIN;
         final int top = bottom - PLATE_HEIGHT;
-        final ItemStack ammo = ammoIcon(state);
-        if (!ammo.isEmpty())
-        {
-            final String count = state.recharge() ? "" : state.ammo() + "/" + state.ammoCap();
-            final int left = right - (3 + ICON + (count.isEmpty() ? 0 : 3 + font.width(count)) + 4);
-            InterregneHud.roundedPlate(graphics, left, top, right, bottom, PLATE, PLATE_EDGE, PLATE_LIGHT);
-            item(graphics, ammo, left + 3, top + 2);
-            if (!count.isEmpty())
-            {
-                graphics.drawString(font, count, left + 3 + ICON + 3, top + 4, Layout.lowAmmo(state.ammo(), state.ammoCap()) ? LOW : WHITE, true);
-            }
-            right = left - 2;
-        }
         if (state.streak() > 0)
         {
             final String streak = Integer.toString(state.streak());
@@ -599,33 +578,8 @@ public final class ArenaHudLayer
             pixelIcon(graphics, FLAME_ICON, left + 4, top + 3, 0);
             graphics.drawString(font, streak, left + 3 + ICON + 3, top + 4, state.streak() >= Layout.FEED_STREAK ? GOLD : WHITE, true);
             right = left - 2;
+            GimmickHudLayer.cover((right - 2) * scale, (top - 1) * scale, (screenWidth - MARGIN) * scale, bottom * scale);
         }
-        GimmickHudLayer.cover((right - 2) * scale, (top - 1) * scale, (screenWidth - MARGIN) * scale, bottom * scale);
-    }
-
-    /** The kit's ammunition item; a melee kit shows a clock: its crystals shorten the cooldowns, there is nothing to count. */
-    private static ItemStack ammoIcon(final ArenaStatePayload state)
-    {
-        if (state.recharge())
-        {
-            return new ItemStack(Items.CLOCK);
-        }
-        final ResourceLocation id = ResourceLocation.tryParse(state.ammoItem());
-        if (state.ammoItem().isEmpty() || id == null || !BuiltInRegistries.ITEM.containsKey(id))
-        {
-            return ItemStack.EMPTY;
-        }
-        final Item item = BuiltInRegistries.ITEM.get(id);
-        return new ItemStack(item);
-    }
-
-    private static void item(final GuiGraphics graphics, final ItemStack stack, final int x, final int y)
-    {
-        graphics.pose().pushPose();
-        graphics.pose().translate(x, y, 0);
-        graphics.pose().scale(ICON / 16F, ICON / 16F, 1);
-        graphics.renderItem(stack, 0, 0);
-        graphics.pose().popPose();
     }
 
     /**

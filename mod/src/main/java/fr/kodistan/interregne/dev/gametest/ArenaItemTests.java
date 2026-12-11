@@ -71,7 +71,7 @@ public final class ArenaItemTests
 {
     private static final Map<UUID, IColony> COLONIES = new ConcurrentHashMap<>();
     private static final String KIT = """
-      {"nom": "Base", "icone": "minecraft:iron_sword", "prix": 0, "ordre": 0, "munition": {"recharge": true},
+      {"nom": "Base", "icone": "minecraft:iron_sword", "prix": 0, "ordre": 0,
        "objets": [{"case": "barre:0", "pile": {"id": "minecraft:iron_sword"}}]}""";
     private static final int RED = 9_701;
     private static final int BLUE = 9_702;

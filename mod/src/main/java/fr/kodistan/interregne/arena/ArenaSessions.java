@@ -113,8 +113,7 @@ public final class ArenaSessions
     private static final List<Consumer<ServerPlayer>> APPEAR_HOOKS = new CopyOnWriteArrayList<>();
 
     /**
-     * At an arena death, before the kit is cleared: the arena inventory is still there (ammunition counted for the
-     * crystals the victim drops). Never at the exit.
+     * At an arena death, before the kit is cleared: the arena inventory is still there. Never at the exit.
      */
     public static void addBeforeClearHook(final Consumer<ServerPlayer> hook)
     {
