@@ -668,6 +668,8 @@ public final class TourDuMage implements CiteStructure
             c.set(x, yg, z + 1, Bati.PAVE_PLACE.get());
             Bati.kit(c, x, yg + 7, z + 1, Direction.SOUTH, "rune_lumineuse", Blocks.SEA_LANTERN);
         }
+        // No name sign yet (cite-retouches-2, decision left to Duncan): the flat of the drum between the dark ribs at x 7 and
+        // 13 is only x 8…12 at z 18, so a sign of 7 hung at z 19 would have air behind its two end cells
         Devanture.put(c, CX, yg + 9, z + 1, Direction.SOUTH, "mage");
         Geant.put(c, "etoile_geante", CX, yg + 11, z + 1, Direction.SOUTH);
         Bati.ramp(c, site, CX - 3, CX + 3, yg, seed);

@@ -95,8 +95,10 @@ public final class HotelDesVentes implements CiteStructure
             }
         }
         lanternon(c, dm, zf, ridge);
-        // The shop-front sign on the tie beam over the arch
-        Devanture.put(c, dm, yBase, zf + 1, Direction.SOUTH, "hotel_des_ventes");
+        // The name sign on the brass beam over the arch (x dm-5…dm+4: the piece's anchor is right of its middle), the
+        // emblem beside it at dm+6, one empty column between them, the beam behind it; above the beam the gable is open
+        Geant.put(c, "enseigne_hotel_ventes", dm - 1, yBeam, zf + 1, Direction.SOUTH);
+        Devanture.put(c, dm + 6, yBase, zf + 1, Direction.SOUTH, "hotel_des_ventes");
 
         interieur(c, site, x0, x1, zb, zf, dm, yg, yBase, seed);
         arriere(c, site, w, zb, yg, dm, seed);

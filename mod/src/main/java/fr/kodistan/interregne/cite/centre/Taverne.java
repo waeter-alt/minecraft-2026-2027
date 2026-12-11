@@ -181,6 +181,8 @@ public final class Taverne implements CiteStructure
         c.set(ax, yg + 7, zq + 4, Palettes.PLANCHER.get());
         c.set(ax, yg + 8, zq + 4, Palettes.PLANCHER.get());
         Devanture.put(c, ax, yg + 8, zq + 5, out, "taverne");
+        // The lit PUB sign on the front wing's wall, above the barrel and the board so that neither hides it from the street
+        Geant.put(c, "enseigne_pub", ax, yg + 10, zq + 1, out);
         Detail.lampadaire(c, ax - 5, yg + 1, zq + 4);
         Detail.lampadaire(c, ax + 6, yg + 1, zq + 4);
         // Arch from the vestibule into the common room

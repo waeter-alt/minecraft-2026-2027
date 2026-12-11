@@ -135,15 +135,21 @@ public final class AtelierArmes implements CiteStructure
 
     /**
      * The front (concept 7): the building's only door in the middle, a bay of 4 × 5 (fixed leaves round a wicket of two
-     * leaves), the armourer's sign just over it, then the trophy of crossed blades on its shield over the gable; two armed
-     * mannequins outside at the ends of the window.
+     * leaves), the name sign just over it and the armourer's emblem beside it, then the trophy of crossed blades on its
+     * shield over the gable; two armed mannequins outside at the ends of the window.
      */
     private static void front(final Canvas c, final Palette p, final int yg)
     {
         c.clear(DOOR_X - 1, yg + 1, ZF, DOOR_X + 2, yg + 5, ZF);
         Geant.put(c, "vantail_bois_4x5", DOOR_X, yg + 1, ZF, Direction.SOUTH);
         Brush.doubleDoor(c, DOOR_X, yg + 1, ZF, Direction.SOUTH, p.door());
-        Devanture.put(c, DOOR_X, yg + 7, ZF + 1, Direction.SOUTH, "armurier");
+        // The name sign centred on the bay (x 9…14); the emblem beside it at x 16, one empty column between them so that
+        // none of its eight neighbours belongs to the sign, and still within 3 of the bay
+        Geant.put(c, "enseigne_armurerie", DOOR_X, yg + 6, ZF + 1, Direction.SOUTH);
+        Devanture.put(c, DOOR_X + 5, yg + 7, ZF + 1, Direction.SOUTH, "armurier");
+        // The east shop window may hang a lamp from a beam at x 17 (Brush.window, by noise, so not on every terrain): its
+        // beam would sit right beside the emblem and cut through the model
+        c.clear(DOOR_X + 6, yg + 5, ZF + 1, DOOR_X + 6, yg + 6, ZF + 1);
         Geant.put(c, "trophee_armes", DOOR_X, yg + 9, ZF + 1, Direction.SOUTH);
         for (final int x : new int[] {X0 + 1, X1 - 1})
         {
