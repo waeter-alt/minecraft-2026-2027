@@ -21,7 +21,7 @@ import java.util.Set;
 
 /**
  * "decor" layer, across the plan: the guards of the streets. Along every street inside the walls, about every forty blocks,
- * a slot at the kerb; one slot in nine holds a guard, a marker for the "pnj" layer. The passers-by of the other slots are
+ * a slot at the kerb; about one slot in nine (picked by its place) holds a guard, a marker for the "pnj" layer. The passers-by of the other slots are
  * no entities any more: the crowd walks on the clients ({@code cite/foule}). With the measuring switch
  * ({@link FouleMode#entites()}) the other slots get their old strollers back, one or two talking face to face.
  * <p>
@@ -158,7 +158,9 @@ public final class Foule implements CiteStructure
             return;
         }
         final String tag = "rue:" + x + ":" + z;
-        if (n % 9 == 4)
+        // One slot in nine, picked by its place rather than its rank: counted street by street, the short streets never
+        // reached their fourth slot and the city kept a single guard
+        if (guard(x, z))
         {
             poses.add(new Pose(x, street.feet(x, z), z, along.getClockWise(), "garde_imperial", tag));
             return;
@@ -178,6 +180,15 @@ public final class Foule implements CiteStructure
                 poses.add(new Pose(x2, street.feet(x2, z2), z2, along.getOpposite(), WHO[(n + 2) % WHO.length], tag + "b"));
             }
         }
+    }
+
+    static boolean guard(final int x, final int z)
+    {
+        long h = x * 0x9E3779B97F4A7C15L ^ z * 0xC2B2AE3D27D4EB4FL;
+        h ^= h >>> 29;
+        h *= 0xBF58476D1CE4E5B9L;
+        h ^= h >>> 32;
+        return Math.floorMod(h, 9L) == 0;
     }
 
     private static boolean ok(final Street street, final CitePlan plan, final List<Element> blocked, final int x, final int z)

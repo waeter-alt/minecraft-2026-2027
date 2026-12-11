@@ -250,6 +250,9 @@ class FouleVoiesTest
         final CitePlan plan = SCENE.plan;
         final List<Foule.Pose> all = Foule.poses(plan, plan.roads, false);
         final Set<String> keys = keys(all);
+        final long slots = Foule.poses(plan, plan.roads, true).stream().filter(p -> !p.tag().endsWith("b")).count();
+        System.out.println("Foule : " + all.size() + " gardes de rue sur " + slots + " emplacements");
+        assertTrue(all.size() * 18 >= slots, "fewer than one slot in eighteen holds a guard: " + all.size() + " of " + slots);
         assertEquals(all.size(), keys.size(), "two guards of the streets share a key");
         assertTrue(all.stream().allMatch(p -> p.who().equals("garde_imperial")), "without the switch, the streets have guards only");
         assertTrue(all.stream().allMatch(p -> p.tag().equals("rue:" + p.x() + ":" + p.z())), "a guard's key is not its place");
