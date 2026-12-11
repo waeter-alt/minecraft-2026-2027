@@ -137,5 +137,14 @@
   "block.donjon.cabine": "Changing cubicle door",
   "block.donjon.lampe_cage": "Cage lamp",
   "entity.donjon.baigneur_noye": "Drowned Bather",
-  "item.donjon.baigneur_noye_spawn_egg": "Drowned Bather Spawn Egg"
+  "item.donjon.baigneur_noye_spawn_egg": "Drowned Bather Spawn Egg",
+  "block.donjon.conduite_droit": "Cast iron pipe",
+  "block.donjon.conduite_coude": "Pipe elbow",
+  "block.donjon.conduite_jonction": "Pipe tee",
+  "block.donjon.conduite_bride": "Pipe flange",
+  "block.donjon.filtre_sable": "Sand filter",
+  "block.donjon.armoire_elec": "Electrical cabinet",
+  "block.donjon.caillebotis": "Grating",
+  "block.donjon.hublot": "Porthole",
+  "block.donjon.rotor_turbine": "Turbine rotor"
 }

@@ -1,0 +1,392 @@
+{
+  "credit": "Genere par atelier/scripts/bbmodel_vers_bloc.py depuis atelier/modeles/piscine/conduite_coude.bbmodel",
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "fonte": "donjon:block/piscine/fonte",
+    "rouille": "donjon:block/piscine/rouille",
+    "particle": "#fonte"
+  },
+  "elements": [
+    {
+      "name": "tube_nord_sud",
+      "from": [
+        4,
+        4,
+        0
+      ],
+      "to": [
+        12,
+        12,
+        12
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            4,
+            4,
+            12,
+            12
+          ],
+          "texture": "#fonte"
+        },
+        "south": {
+          "uv": [
+            4,
+            4,
+            12,
+            12
+          ],
+          "texture": "#fonte"
+        },
+        "east": {
+          "uv": [
+            4,
+            4,
+            16,
+            12
+          ],
+          "texture": "#fonte"
+        },
+        "west": {
+          "uv": [
+            0,
+            4,
+            12,
+            12
+          ],
+          "texture": "#fonte"
+        },
+        "up": {
+          "uv": [
+            4,
+            0,
+            12,
+            12
+          ],
+          "texture": "#fonte"
+        },
+        "down": {
+          "uv": [
+            4,
+            0,
+            12,
+            12
+          ],
+          "texture": "#fonte"
+        }
+      }
+    },
+    {
+      "name": "tube_est",
+      "from": [
+        12,
+        4,
+        4
+      ],
+      "to": [
+        16,
+        12,
+        12
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            4,
+            4,
+            12
+          ],
+          "texture": "#fonte"
+        },
+        "south": {
+          "uv": [
+            12,
+            4,
+            16,
+            12
+          ],
+          "texture": "#fonte"
+        },
+        "east": {
+          "uv": [
+            4,
+            4,
+            12,
+            12
+          ],
+          "texture": "#fonte"
+        },
+        "west": {
+          "uv": [
+            4,
+            4,
+            12,
+            12
+          ],
+          "texture": "#fonte"
+        },
+        "up": {
+          "uv": [
+            12,
+            4,
+            16,
+            12
+          ],
+          "texture": "#fonte"
+        },
+        "down": {
+          "uv": [
+            12,
+            4,
+            16,
+            12
+          ],
+          "texture": "#fonte"
+        }
+      }
+    },
+    {
+      "name": "bord_est",
+      "from": [
+        14.5,
+        3,
+        3
+      ],
+      "to": [
+        16,
+        13,
+        13
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            3,
+            1.5,
+            13
+          ],
+          "texture": "#rouille"
+        },
+        "south": {
+          "uv": [
+            14.5,
+            3,
+            16.0,
+            13
+          ],
+          "texture": "#rouille"
+        },
+        "east": {
+          "uv": [
+            3,
+            3,
+            13,
+            13
+          ],
+          "texture": "#rouille"
+        },
+        "west": {
+          "uv": [
+            3,
+            3,
+            13,
+            13
+          ],
+          "texture": "#rouille"
+        },
+        "up": {
+          "uv": [
+            14.5,
+            3,
+            16.0,
+            13
+          ],
+          "texture": "#rouille"
+        },
+        "down": {
+          "uv": [
+            14.5,
+            3,
+            16.0,
+            13
+          ],
+          "texture": "#rouille"
+        }
+      }
+    },
+    {
+      "name": "bord_nord",
+      "from": [
+        3,
+        3,
+        0
+      ],
+      "to": [
+        13,
+        13,
+        1.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            3,
+            3,
+            13,
+            13
+          ],
+          "texture": "#rouille"
+        },
+        "south": {
+          "uv": [
+            3,
+            3,
+            13,
+            13
+          ],
+          "texture": "#rouille"
+        },
+        "east": {
+          "uv": [
+            14.5,
+            3,
+            16.0,
+            13
+          ],
+          "texture": "#rouille"
+        },
+        "west": {
+          "uv": [
+            0,
+            3,
+            1.5,
+            13
+          ],
+          "texture": "#rouille"
+        },
+        "up": {
+          "uv": [
+            3,
+            0,
+            13,
+            1.5
+          ],
+          "texture": "#rouille"
+        },
+        "down": {
+          "uv": [
+            3,
+            0,
+            13,
+            1.5
+          ],
+          "texture": "#rouille"
+        }
+      }
+    }
+  ],
+  "display": {
+    "gui": {
+      "rotation": [
+        30,
+        225,
+        0
+      ],
+      "translation": [
+        0.0,
+        0.816,
+        -1.413
+      ],
+      "scale": [
+        0.7692,
+        0.7692,
+        0.7692
+      ]
+    },
+    "ground": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        -0.462,
+        -0.0,
+        0.462
+      ],
+      "scale": [
+        0.3077,
+        0.3077,
+        0.3077
+      ]
+    },
+    "fixed": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        -0.923,
+        -0.0,
+        0.923
+      ],
+      "scale": [
+        0.6154,
+        0.6154,
+        0.6154
+      ]
+    },
+    "thirdperson_righthand": {
+      "rotation": [
+        75,
+        45,
+        0
+      ],
+      "translation": [
+        -0.0,
+        -0.946,
+        0.253
+      ],
+      "scale": [
+        0.4615,
+        0.4615,
+        0.4615
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        0,
+        45,
+        0
+      ],
+      "translation": [
+        -0.0,
+        -0.0,
+        1.044
+      ],
+      "scale": [
+        0.4923,
+        0.4923,
+        0.4923
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        0,
+        225,
+        0
+      ],
+      "translation": [
+        0.0,
+        -0.0,
+        -1.044
+      ],
+      "scale": [
+        0.4923,
+        0.4923,
+        0.4923
+      ]
+    }
+  }
+}

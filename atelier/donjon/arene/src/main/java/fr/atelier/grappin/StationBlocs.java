@@ -131,6 +131,27 @@ public final class StationBlocs {
             () -> new LampeStation(piscine(MapColor.METAL, SoundType.LANTERN, false).lightLevel(e -> e.getValue(LampeStation.ALLUMEE) ? 12 : 0),
                     new double[][] {{5, 6.5, 5, 11, 16, 11}}, false));
 
+    // zones 2 a 6 : la station de pompage (atelier/modeles/piscine/, piscine_blocs.py)
+    public static final DeferredBlock<DecorStation> CONDUITE_DROIT = Grappin.BLOCS.register("conduite_droit",
+            () -> new DecorStation(piscine(MapColor.COLOR_GRAY, SoundType.METAL, true), new double[][] {{3, 3, 0, 13, 13, 16}}, false));
+    public static final DeferredBlock<DecorStation> CONDUITE_COUDE = Grappin.BLOCS.register("conduite_coude",
+            () -> new DecorStation(piscine(MapColor.COLOR_GRAY, SoundType.METAL, true), new double[][] {{3, 3, 0, 16, 13, 13}}, false));
+    public static final DeferredBlock<DecorStation> CONDUITE_JONCTION = Grappin.BLOCS.register("conduite_jonction",
+            () -> new DecorStation(piscine(MapColor.COLOR_GRAY, SoundType.METAL, true), new double[][] {{3, 3, 0, 16, 13, 16}}, false));
+    public static final DeferredBlock<DecorStation> CONDUITE_BRIDE = Grappin.BLOCS.register("conduite_bride",
+            () -> new DecorStation(piscine(MapColor.COLOR_GRAY, SoundType.METAL, true), new double[][] {{2, 2, 0, 14, 14, 16}}, false));
+    public static final DeferredBlock<DecorStation> FILTRE_SABLE = Grappin.BLOCS.register("filtre_sable",
+            () -> new DecorStation(piscine(MapColor.SAND, SoundType.GLASS, true), new double[][] {{0, 0, 0, 16, 16, 16}}, false));
+    public static final DeferredBlock<LampeStation> ARMOIRE_ELEC = Grappin.BLOCS.register("armoire_elec",
+            () -> new LampeStation(piscine(MapColor.COLOR_GRAY, SoundType.METAL, true).lightLevel(e -> e.getValue(LampeStation.ALLUMEE) ? 7 : 0),
+                    new double[][] {{1, 0, 7, 15, 16, 16}}, false));
+    public static final DeferredBlock<DecorStation> CAILLEBOTIS = Grappin.BLOCS.register("caillebotis",
+            () -> new DecorStation(piscine(MapColor.METAL, SoundType.METAL, true), FormesStation.CAILLEBOTIS, false));
+    public static final DeferredBlock<DecorStation> HUBLOT = Grappin.BLOCS.register("hublot",
+            () -> new DecorStation(piscine(MapColor.COLOR_GRAY, SoundType.METAL, true), new double[][] {{0, 0, 0, 16, 16, 16}}, false));
+    public static final DeferredBlock<RotorStation> ROTOR_TURBINE = Grappin.BLOCS.register("rotor_turbine",
+            () -> new RotorStation(piscine(MapColor.COLOR_ORANGE, SoundType.METAL, true), new double[][] {{0, 0, 6, 16, 16, 10}}, false));
+
     public static final List<DeferredItem<BlockItem>> BLOCS_OBJETS = List.of(
             Grappin.ITEMS.registerSimpleBlockItem("pompe_station", POMPE),
             Grappin.ITEMS.registerSimpleBlockItem("chaudiere", CHAUDIERE),
@@ -154,7 +175,16 @@ public final class StationBlocs {
             Grappin.ITEMS.registerSimpleBlockItem("chrono_mural", CHRONO_MURAL),
             Grappin.ITEMS.registerSimpleBlockItem("grille_bonde", GRILLE_BONDE),
             Grappin.ITEMS.registerSimpleBlockItem("cabine", CABINE),
-            Grappin.ITEMS.registerSimpleBlockItem("lampe_cage", LAMPE_CAGE));
+            Grappin.ITEMS.registerSimpleBlockItem("lampe_cage", LAMPE_CAGE),
+            Grappin.ITEMS.registerSimpleBlockItem("conduite_droit", CONDUITE_DROIT),
+            Grappin.ITEMS.registerSimpleBlockItem("conduite_coude", CONDUITE_COUDE),
+            Grappin.ITEMS.registerSimpleBlockItem("conduite_jonction", CONDUITE_JONCTION),
+            Grappin.ITEMS.registerSimpleBlockItem("conduite_bride", CONDUITE_BRIDE),
+            Grappin.ITEMS.registerSimpleBlockItem("filtre_sable", FILTRE_SABLE),
+            Grappin.ITEMS.registerSimpleBlockItem("armoire_elec", ARMOIRE_ELEC),
+            Grappin.ITEMS.registerSimpleBlockItem("caillebotis", CAILLEBOTIS),
+            Grappin.ITEMS.registerSimpleBlockItem("hublot", HUBLOT),
+            Grappin.ITEMS.registerSimpleBlockItem("rotor_turbine", ROTOR_TURBINE));
 
     /** Charge la classe (donc les inscriptions ci-dessus) avant que les registres du mod soient branches. */
     static void charger() {

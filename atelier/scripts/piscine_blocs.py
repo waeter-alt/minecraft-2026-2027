@@ -28,6 +28,16 @@ BLOCS = {
     "grille_bonde": (None, "grille_bonde"),
     "cabine": ("occupee", {"false": "cabine_libre", "true": "cabine_occupe"}),
     "lampe_cage": ("allumee", {"false": "lampe_cage_eteinte", "true": "lampe_cage_allumee"}),
+    # zones 2 a 6 : la station de pompage
+    "conduite_droit": (None, "conduite_droit"),
+    "conduite_coude": (None, "conduite_coude"),
+    "conduite_jonction": (None, "conduite_jonction"),
+    "conduite_bride": (None, "conduite_bride"),
+    "filtre_sable": (None, "filtre_sable"),
+    "armoire_elec": ("allumee", {"false": "armoire_elec_eteinte", "true": "armoire_elec_allumee"}),
+    "caillebotis": (None, "caillebotis"),
+    "hublot": (None, "hublot"),
+    "rotor_turbine": ("marche", {"false": "rotor_turbine_repos", "true": "rotor_turbine_marche"}),
 }
 NOMS = {
     "plongeoir_planche": ("Planche de plongeoir", "Diving board"),
@@ -41,6 +51,15 @@ NOMS = {
     "grille_bonde": ("Grille d'évacuation", "Floor drain"),
     "cabine": ("Porte de cabine", "Changing cubicle door"),
     "lampe_cage": ("Lampe de service", "Cage lamp"),
+    "conduite_droit": ("Conduite en fonte", "Cast iron pipe"),
+    "conduite_coude": ("Coude de conduite", "Pipe elbow"),
+    "conduite_jonction": ("Jonction de conduite", "Pipe tee"),
+    "conduite_bride": ("Bride de conduite", "Pipe flange"),
+    "filtre_sable": ("Filtre à sable", "Sand filter"),
+    "armoire_elec": ("Armoire électrique", "Electrical cabinet"),
+    "caillebotis": ("Caillebotis", "Grating"),
+    "hublot": ("Hublot", "Porthole"),
+    "rotor_turbine": ("Rotor de turbine", "Turbine rotor"),
 }
 ROTATION = {"north": 0, "east": 90, "south": 180, "west": 270}
 
