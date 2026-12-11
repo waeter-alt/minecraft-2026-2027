@@ -611,6 +611,8 @@ class TestVannesEtBarrages(unittest.TestCase):
         for nom, texte in F.items():
             for m in re.finditer(r"setblock (-?\d+) (-?\d+) (-?\d+) donjon:vanne_station\[([^\]]*)\]", texte):
                 p = tuple(int(m.group(i + 1)) - o[i] for i in range(3))
+                if nom == "station_vagues_debut":                                          # la grille du Poste n'existe que pendant les vagues
+                    continue
                 self.assertEqual(TOUT[p][0], "donjon:vanne_station", (nom, p))
                 attendu, vu = dict(TOUT[p][1]), dict(e.split("=") for e in m.group(4).split(","))
                 attendu.pop("waterlogged"), vu.pop("waterlogged")
@@ -1130,3 +1132,58 @@ class TestLeviathanRenforts(unittest.TestCase):
         bx, by, bz = R["boss"]
         for dx, dz in station_logique.RENFORTS:
             self.assertIn(T.get((bx + dx, by, bz + dz), ("",))[0], ("minecraft:water", "donjon:courant_station"), (dx, dz))
+
+
+class TestVaguesDuPoste(unittest.TestCase):
+    """Luca (11/12) : entre le scaphandrier et le Leviathan, des vagues facon « Call of Duty ». On tire le levier du Poste : la grille se ferme
+    derriere (plus de sortie), 3 vagues de 8, 12 puis 16 monstres ; la derniere finie, la porte du Poste et la bonde (le raccourci) s'ouvrent."""
+
+    def test_le_levier_lance_les_vagues_avant_d_ouvrir(self):
+        l = lignes("station_levier_general")
+        self.assertTrue(l[0].startswith("execute if score #vg station matches 1..3 run return"))
+        self.assertTrue(l[1].startswith("execute if score #vg station matches 0 run return run function atelier:station_vagues_debut"))
+        self.assertTrue([x for x in l if "station_cine_debut_bonde" in x])
+
+    def test_trois_vagues_de_8_12_16(self):
+        t = F["station_vagues_tick"]
+        for v, n in ((1, 8), (2, 12), (3, 16)):
+            self.assertIn(f"execute if score #vg station matches {v} run scoreboard players set #vgmax station {n}", t)
+        self.assertIn("function atelier:station_vagues_fin", F["station_vague_finie"])
+        fin = F["station_vagues_fin"]
+        self.assertIn("scoreboard players set #vg station 4", fin)
+        self.assertIn("function atelier:station_levier_general", fin)
+
+    def test_la_grille_ferme_la_sortie_et_se_rouvre(self):
+        import station_logique as sl
+        x0, y0, z0, x1, y1, z1 = sl.GRILLE_POSTE
+        T = __import__("station_secteurs").tout()
+        for x in range(x0, x1 + 1):
+            for y in range(y0, y1 + 1):
+                for z in range(z0, z1 + 1):
+                    self.assertIn(T.get((x, y, z), ("minecraft:air",))[0], ("minecraft:air", "minecraft:cave_air"), (x, y, z))
+        self.assertEqual(sum(1 for x in lignes("station_vagues_debut") if x.startswith("setblock") and "donjon:vanne_station" in x), (x1 - x0 + 1) * (y1 - y0 + 1) * (z1 - z0 + 1))
+        for fn in ("station_vagues_fin", "station_vagues_echec", "station_reset"):
+            self.assertTrue([x for x in lignes(fn) if x.startswith("fill") and x.endswith("minecraft:air replace donjon:vanne_station")], fn)
+
+    def test_les_monstres_apparaissent_sur_le_sol_du_poste(self):
+        import station_logique as sl
+        T = __import__("station_secteurs").tout()
+        for p in sl.POINTS_VAGUE:
+            self.assertTrue(any(b[0] <= p[0] <= b[1] and b[2] <= p[1] <= b[3] and b[4] <= p[2] <= b[5] for b in sl.ARENE_POSTE), p)
+            self.assertEqual(T.get(p, ("minecraft:air",))[0], "minecraft:air", p)
+            self.assertNotEqual(T.get((p[0], p[1] - 1, p[2]), ("minecraft:air",))[0], "minecraft:air", p)
+        self.assertGreaterEqual(sum(1 for x in lignes("station_vague_un") if x.startswith("execute") and "summon" in x), 6)
+
+    def test_si_plus_personne_dans_le_poste_tout_repart_a_zero(self):
+        self.assertTrue([x for x in lignes("station_tick") if "#vg station matches 1..3" in x and x.endswith("function atelier:station_vagues_echec")])
+        e = F["station_vagues_echec"]
+        self.assertIn("kill @e[tag=station_vg]", e)
+        self.assertIn("scoreboard players set #vg station 0", e)
+        self.assertIn("powered=false", e)
+
+    def test_sans_texte_et_remis_a_zero(self):
+        self.assertIn('bossbar add atelier:station_vagues ""', F["station_charger"])
+        self.assertIn("scoreboard players set #vg station 0", F["station_reset"])
+        self.assertIn("bossbar set atelier:station_vagues visible false", F["station_reset"])
+        import station_logique as sl
+        self.assertIn("#vg", sl.VARIABLES)

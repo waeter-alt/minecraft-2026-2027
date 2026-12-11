@@ -43,6 +43,12 @@ VERROU_DE = {"a3": "pA", "a4": "pA", "b2": "col", "b3": "pB", "c1": "t1", "c3": 
 VERROUS = {"pA": "station_pompe_a", "col": "station_b_ouvrir_3", "pB": "station_pompe_b", "t1": "station_c_trappe_1", "pC": "station_pompe_c"}
 FORT = (',active_effects:[{id:"minecraft:speed",amplifier:1,duration:-1,show_particles:0b},'
         '{id:"minecraft:strength",amplifier:0,duration:-1,show_particles:0b}]')
+# Les vagues du Poste (Luca, 11/12, « comme dans Call of Duty ») : le Poste en haut de la Cheminee (plateforme + couloir vers sa porte),
+# la grille qui ferme les fosses derriere le joueur, et les points d'apparition (sur le sol, loin du levier).
+ARENE_POSTE = ((145, 150, 85, 88, 36, 56), (146, 148, 85, 88, 57, 66))
+GRILLE_POSTE = (151, 85, 36, 151, 92, 56)
+POINTS_VAGUE = ((145, 85, 37), (150, 85, 38), (145, 85, 55), (150, 85, 54), (147, 85, 60), (147, 85, 65))
+TYPES_VAGUE = ("minecraft:drowned", "donjon:baigneur_noye", "donjon:crabe_rouille")
 RENFORTS = ((-10, 0), (10, -10), (-8, 8), (12, -4), (-8, -12), (4, 6))      # autour du Leviathan (cases d'eau), appeles en 2e phase : anguilles et noyes en alternance
 TRIDENT = ',HandItems:[{id:"minecraft:trident",count:1},{}],HandDropChances:[0.0f,0.0f]'
 
@@ -457,7 +463,9 @@ def fonctions(infos, infos1, blocs, txt):
     reset.append("scoreboard players set #vp station 0")
     tick.append(f"execute if score #lg station matches 0 if block {lev} donjon:levier_station[powered=true] run function atelier:station_levier_general")
     f["station_levier_general"] = "\n".join([
-        "# [claude-build] Le levier general : la porte du Poste s'ouvre sur la Coursive ; la bonde de la Cuve s'ouvre en cinematique (ou tout de suite si une autre est en cours).",
+        "# [claude-build] Le levier general : d'abord les trois vagues ; elles finies, la porte du Poste s'ouvre sur la Coursive et la bonde de la Cuve s'ouvre en cinematique.",
+        "execute if score #vg station matches 1..3 run return 0",
+        "execute if score #vg station matches 0 run return run function atelier:station_vagues_debut",
         "scoreboard players set #lg station 1", "scoreboard players set #etape station 0", *poser_cases(D["porte_poste"], "minecraft:air"), "scoreboard players operation #libre cine = #t cine",
         "execute if score #libre cine matches 0 run function atelier:station_cine_debut_bonde",
         "execute unless score #libre cine matches 0 run function atelier:station_bonde_ouvrir"]) + "\n"
@@ -469,6 +477,63 @@ def fonctions(infos, infos1, blocs, txt):
     tick.append(f"execute if score #lg station matches 1 positioned {txt((int(cxu), a1.NIVEAUX['bas'], int(czu)))} run particle minecraft:bubble_column_up ~ ~-4 ~ 4 4 4 0.3 20")
     reset += [f"setblock {lev} donjon:levier_station[face=floor,facing=east,powered=false]", *poser_cases(D["porte_poste"], "minecraft:iron_bars[waterlogged=false]"),
               *remettre(D["bonde"] + D["puits_bonde"] + D["magma"]), "scoreboard players set #lg station 0"]
+
+    # ================================================================= les vagues du Poste : 8, 12, puis 16 monstres ; on ne sort qu'apres
+    gx0, gy0, gz0, gx1, gy1, gz1 = GRILLE_POSTE
+    cases_grille = [(gx0, y, z) for y in range(gy0, gy1 + 1) for z in range(gz0, gz1 + 1)]
+    ouvrir_grille = f"fill {txt((gx0, gy0, gz0))} {txt((gx1, gy1, gz1))} minecraft:air replace donjon:vanne_station"
+    centre_poste = txt((147, 86, 50))
+    presence = [boite(b) for b in ARENE_POSTE]
+    f["station_vagues_debut"] = "\n".join([
+        "# [claude-build] Le levier est tire : la grille tombe sur les fosses (plus de sortie), la premiere vague arrive.",
+        "scoreboard players set #vg station 1", "scoreboard players set #vgn station 0", "scoreboard players set #vgt station -40",
+        *poser_cases(cases_grille, "minecraft:iron_bars[waterlogged=false]"),
+        f"playsound minecraft:block.iron_door.close master @a {centre_poste} 3 0.5", f"playsound minecraft:entity.elder_guardian.curse master @a {centre_poste} 2 0.6",
+        "bossbar set atelier:station_vagues visible true", "bossbar set atelier:station_vagues players @a[distance=0..]"]) + "\n"
+    un = ["# [claude-build] Un monstre de la vague sort d'une bouche du Poste (point et espece tournent)."]
+    un += ["scoreboard players operation #vgp station = #vgn station", "scoreboard players operation #vgp station %= #six station",
+           "scoreboard players operation #vgk station = #vgn station", "scoreboard players operation #vgk station %= #trois station"]
+    for i, p in enumerate(POINTS_VAGUE):
+        for k, typ in enumerate(TYPES_VAGUE):
+            plus = FORT if typ == "minecraft:drowned" else ""
+            un.append(f"execute if score #vgp station matches {i} if score #vgk station matches {k} run summon {typ} {txt(p)} "
+                      f"{{Tags:[\"station_emb\",\"station_vg\"],PersistenceRequired:1b{plus}}}")
+        un.append(f"execute if score #vgp station matches {i} positioned {txt(p)} run particle minecraft:cloud ~0.5 ~0.5 ~0.5 0.3 0.6 0.3 0.05 15 force")
+    un.append("scoreboard players add #vgn station 1")
+    f["station_vague_un"] = "\n".join(un) + "\n"
+    chute = boite((140, 182, 40, 81, 30, 70))
+    f["station_vagues_tick"] = "\n".join([
+        "# [claude-build] Pendant les vagues : un monstre toutes les 8 ticks jusqu'au compte de la vague ; la vague videe, la suivante apres 5 s.",
+        "scoreboard players set #six station 6", "scoreboard players set #trois station 3",
+        *[f"execute if score #vg station matches {v} run scoreboard players set #vgmax station {n}" for v, n in ((1, 8), (2, 12), (3, 16))],
+        f"execute positioned {chute[0]} run kill @e[tag=station_vg,{chute[1]}]",           # tombe dans une fosse (sous la grille) : compte comme tue
+        "scoreboard players add #vgt station 1",
+        "execute if score #vgt station matches 8.. if score #vgn station < #vgmax station run function atelier:station_vague_un",
+        "execute if score #vgt station matches 8.. run scoreboard players set #vgt station 0",
+        "execute store result score #vgr station if entity @e[tag=station_vg]",
+        "scoreboard players operation #vgr station += #vgmax station", "scoreboard players operation #vgr station -= #vgn station",
+        "execute store result bossbar atelier:station_vagues max run scoreboard players get #vgmax station",
+        "execute store result bossbar atelier:station_vagues value run scoreboard players get #vgr station",
+        "execute if score #vgn station >= #vgmax station if score #vgr station matches 0 run function atelier:station_vague_finie"]) + "\n"
+    f["station_vague_finie"] = "\n".join([
+        "# [claude-build] Une vague videe : la suivante dans 5 s ; apres la troisieme, c'est fini.",
+        "scoreboard players add #vg station 1", "scoreboard players set #vgn station 0", "scoreboard players set #vgt station -100",
+        f"playsound minecraft:block.bell.use master @a {centre_poste} 3 0.6",
+        "execute if score #vg station matches 4.. run function atelier:station_vagues_fin"]) + "\n"
+    f["station_vagues_fin"] = "\n".join([
+        "# [claude-build] Les trois vagues sont finies : la grille remonte, le levier agit enfin (porte du Poste, bonde : le raccourci).",
+        "scoreboard players set #vg station 4", ouvrir_grille, "bossbar set atelier:station_vagues visible false",
+        f"playsound minecraft:ui.toast.challenge_complete master @a {centre_poste} 1 1", "function atelier:station_levier_general"]) + "\n"
+    f["station_vagues_echec"] = "\n".join([
+        "# [claude-build] Plus personne dans le Poste pendant les vagues (mort, chute) : tout repart a zero, le levier se releve.",
+        "kill @e[tag=station_vg]", "scoreboard players set #vg station 0", "scoreboard players set #vgn station 0", ouvrir_grille,
+        "bossbar set atelier:station_vagues visible false", f"setblock {lev} donjon:levier_station[face=floor,facing=east,powered=false]"]) + "\n"
+    tick.append("execute if score #vg station matches 1..3 run function atelier:station_vagues_tick")
+    tick.append("execute if score #vg station matches 1..3 " + "".join(f"unless entity @a[{sel},gamemode=!spectator] ".replace("@a[", f"@a[x={coin.split()[0]},y={coin.split()[1]},z={coin.split()[2]},")
+                                                                  for coin, sel in presence) + "run function atelier:station_vagues_echec")
+    reset += ["kill @e[tag=station_vg]", "scoreboard players set #vg station 0", "scoreboard players set #vgn station 0", "scoreboard players set #vgt station 0",
+              "scoreboard players set #vgmax station 0", ouvrir_grille,
+              "bossbar set atelier:station_vagues visible false"]
 
     # ================================================================= le Reservoir, le boss, l'Exutoire
     R = infos["r"]
@@ -551,6 +616,6 @@ def fonctions(infos, infos1, blocs, txt):
     return f, tick, reset, scenes
 
 
-VARIABLES = ("#gA", "#cB", "#chD", *[f"#att_{v}" for v in ("pA", "col", "pB", "t1", "pC")], "#vc", "#vp", "#niv", "#pompes", "#pA", "#pB", "#pC", "#a3", "#a4", "#b2", "#b3", "#rotor", "#pl1", "#pl2", "#pl3", "#vap",
+VARIABLES = ("#vg", "#vgn", "#vgt", "#vgmax", "#gA", "#cB", "#chD", *[f"#att_{v}" for v in ("pA", "col", "pB", "t1", "pC")], "#vc", "#vp", "#niv", "#pompes", "#pA", "#pB", "#pC", "#a3", "#a4", "#b2", "#b3", "#rotor", "#pl1", "#pl2", "#pl3", "#vap",
              "#g1", "#g2", "#c1a", "#c1b", "#c1t", "#w1", "#w3", "#d", "#dvu", "#lg", "#boss", "#rvn", "#sm", "#rca", "#rcb", "#rcc")
 
