@@ -201,12 +201,12 @@ Pour tester contrats et caravanes sans client, sur un serveur de test (`./gradle
 /commerce retirer 1 2           # la colonie 1 retire son offre n° 2 (l'escorte payée est rendue)
 /commerce etat                  # stocks, trésors et contrats (progression sur la route)
 /commerce chantier 1 [niveau]   # pose un Relais non construit et construit le niveau voulu (1 par défaut, hôtel de ville relevé si besoin)
-/commerce empire marches        # les Marchés impériaux connus, du plus proche de toi au plus loin
-/commerce empire 1 route        # la colonie 1 ouvre sa route impériale vers le Marché le plus proche (payée par son trésor)
+/commerce empire marches        # les comptoirs des Entrepôts de la Couronne connus, du plus proche de toi au plus loin
+/commerce empire 1 route        # la colonie 1 ouvre sa route impériale vers les Entrepôts les plus proches (payée par son trésor)
 /commerce empire 1 vendre bois 20   # une caravane de 20 caisses part vendre à l'Empire (route ouverte et Relais exigés)
 ```
 
-Vente à l'Empire : les `ImperialTradeTests` (GameTests) couvrent la route payée par le trésor (et refusée sans fonds, remboursée si elle échoue), la caravane payée au prix du stock à l'arrivée et non au départ, son arrivée par le tick, son pillage, et la Lenteur selon le nombre de caisses (plafonnée). Le tracé et la construction d'une vraie route sont couverts par `RouteButtonTests` (section 2) ; en jeu : `/commerce relais 1 1`, `/commerce tresor 1 1000` (le comptoir des Entrepôts de la Couronne, ex-Marché impérial, est posé tout seul au premier démarrage du monde), puis `/commerce empire 1 route` ; la route se construit seule et une caravane peut ensuite partir. UiShot : `screen=block:relais-empire-ferme` (et `-pauvre`, `-ouvert`, `-chantier`, `-echec`, `-loin`, `-aucun`) et `screen=hud-caisses`.
+Vente à l'Empire : les `ImperialTradeTests` (GameTests) couvrent la route payée par le trésor (et refusée sans fonds, remboursée si elle échoue), la caravane payée au prix du stock à l'arrivée et non au départ, son arrivée par le tick, son pillage, et la Lenteur selon le nombre de caisses (plafonnée). Le tracé et la construction d'une vraie route sont couverts par `RouteButtonTests` (section 2) ; en jeu : `/commerce relais 1 1`, `/commerce tresor 1 1000` (le comptoir des Entrepôts de la Couronne est posé tout seul au premier démarrage du monde), puis `/commerce empire 1 route` ; la route se construit seule et une caravane peut ensuite partir. UiShot : `screen=block:relais-empire-ferme` (et `-pauvre`, `-ouvert`, `-chantier`, `-echec`, `-loin`, `-aucun`) et `screen=hud-caisses`.
 
 Route entre alliés (onglet Diplomatie) : UiShot `screen=hub:diplomacy` avec `only=hub-diplomacy-road-todo,hub-diplomacy-road-todo-short,hub-diplomacy-road-done` (« Tracer la route » payable puis trop cher, étude, chantier ; route de niveau 3, « Réessayer » après un échec, allié trop loin). Prix : `allianceRoadCost` (200), la route posée à la signature de l'alliance reste gratuite.
 

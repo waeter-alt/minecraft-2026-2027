@@ -134,11 +134,11 @@ final class RelaisBody implements HutBody
         if (docks.isEmpty())
         {
             return kit.note(graphics, x + 2, y, width - 4, "Pas d'Entrepôts de la Couronne dans ce monde, donc aucune route possible : ils sont posés au démarrage du serveur, "
-                                                             + "près du point d'apparition. S'il a disparu, prévenez un Intendant pour qu'il les repose.", Palette.RED) + 4;
+                                                             + "près du point d'apparition. S'ils ont disparu, prévenez un Intendant pour qu'il les repose.", Palette.RED) + 4;
         }
         dock = Math.clamp(dock, 0, docks.size() - 1);
         final RelaisStatePayload.Dock target = docks.get(dock);
-        Ui.label(graphics, font, "MARCHÉ IMPÉRIAL", x, y);
+        Ui.label(graphics, font, kit.fit("ENTREPÔTS DE LA COURONNE", width), x, y);
         y += 12;
         final int count = docks.size();
         final String where = (count > 1 ? (dock + 1) + "/" + count + " · " : "") + "à " + target.distance() + " blocs";
@@ -163,7 +163,7 @@ final class RelaisBody implements HutBody
             if (target.state() == RelaisStatePayload.Dock.TOO_FAR)
             {
                 return kit.note(graphics, x + 2, y, width - 4, "Ces Entrepôts sont trop loin : une route ne dépasse pas " + fr.kodistan.interregne.routes.RoutePlanning.MAX_DISTANCE
-                                                                 + " blocs à vol d'oiseau. Aucune route possible jusqu'à lui.", Palette.RED) + 4;
+                                                                 + " blocs à vol d'oiseau. Aucune route possible jusqu'à eux.", Palette.RED) + 4;
             }
             final boolean failed = target.state() == RelaisStatePayload.Dock.FAILED;
             y = kit.note(graphics, x + 2, y, width - 4, failed

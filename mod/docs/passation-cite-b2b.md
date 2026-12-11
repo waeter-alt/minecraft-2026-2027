@@ -6,7 +6,7 @@ Deux chantiers autonomes lancés pendant ton absence, l'un après l'autre :
 
 **Rien n'est poussé, aucune PR n'est ouverte. Rien n'a été testé en jeu par un humain.** Les preuves sont le contrôleur du plan, les tests (JUnit, GameTests) et des captures prises par des robots (RouteShot et PlayDriver) sur des copies jetables du monde `Cite_b2b`. Le détail technique et les preuves datées sont au §13 de [`cite-imperiale-plan-logique.md`](cite-imperiale-plan-logique.md).
 
-> **Mise à jour du 2026-12-11 (chantier « cité, retouches n° 1 »)** : le cadran nord a ses aiguilles, les bâtiments et les terrasses des tours sont éclairés, et le monde `Cite_test_80` publié est encore celui de la cité 80 % (2026-12-07). Détail au §6 bis. Le « Marché impérial » s'appelle désormais **« Entrepôts de la Couronne »** (choix de Duncan, 2026-12-10).
+> **Mise à jour du 2026-12-11 (chantier « cité, retouches n° 1 »)** : le cadran nord a ses aiguilles, les bâtiments et les terrasses des tours sont éclairés, et le monde `Cite_test_80` publié est encore celui de la cité 80 % (2026-12-07). Détail au §6 bis. Le bâtiment des caisses s'appelle désormais **« Entrepôts de la Couronne »** (choix de Duncan, 2026-12-10), nom repris dans les textes du jeu, la config et les docs.
 
 **Les tests sont au vert** (contrôle du tour 2, 07:03Z → 07:16Z) : 552 JUnit dans 79 classes, 0 échec, 0 ignoré ; 129 GameTests, tous passés ; le contrôleur à 0 erreur. Les rouges laissés à l'intégration ont été corrigés à la source juste après (§5), et le contrôle du tour 1 a amené cinq retouches de plus (§5 bis) : les aiguilles tournaient à l'envers, Solas est déclaré, une passe d'éclairage est écrite, des preuves sont refaites.
 
@@ -93,7 +93,7 @@ L'intégration avait laissé 25 JUnit et 1 GameTest en rouge. Ils sont tous corr
 5. **Shader** : Solas est déclaré dans `launcher/pack/shaderpacks/` (`cc77f06c`) et 36 captures ont été prises sous lui (§4). Le client de test démarre pourtant shaders coupés. Faut-il activer Solas par défaut dans `mod/env/config/iris.properties` ? Les captures sous Solas doivent-elles aussi entrer dans `img/cite-b2b/` ?
 6. **Bannières du palais** : agrandies là où la place le permet ; les autres restent petites (liste dans `build/cite-shots/bannieres-petites.txt` après un build). Celles des remparts sont devenues des bannières moyennes en tissu (§6 bis).
 7. **Blocs vanilla hors des 15 concepts** (remparts, palais, maisons) : listés, pas remplacés. Un chantier pour eux ?
-8. **Arches des Entrepôts de la Couronne** (ex-« Marché impérial ») : construites selon le concept 14, alors que B2a demandait s'il fallait les garder.
+8. **Arches des Entrepôts de la Couronne** : construites selon le concept 14, alors que B2a demandait s'il fallait les garder.
 9. **Particules de la banque** (Q9) : couleur toujours non choisie, donc aucune particule.
 10. **Grandes portes** : la baie a la taille du concept, mais seul un guichet de deux battants s'ouvre ; le reste est un vantail fixe. Ça te va, ou des baies entièrement ouvrantes ?
 11. **Entrées ouvertes** : l'Hôtel des Ventes (arche) et la forge (baie) n'ont pas de porte du tout.

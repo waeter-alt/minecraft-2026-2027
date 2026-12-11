@@ -458,15 +458,15 @@ public final class Config
       .defineInRange("foundingTreasury", 500L, 0L, Long.MAX_VALUE);
 
     public static final ModConfigSpec.LongValue IMPERIAL_ROAD_COST = BUILDER
-      .comment("Couronnes taken from a colony's treasury to open its road to the Marché impérial (refused without them, given back if no road can be traced)")
+      .comment("Couronnes taken from a colony's treasury to open its road to the Entrepôts de la Couronne (refused without them, given back if no road can be traced)")
       .defineInRange("imperialRoadCost", 400L, 0L, Long.MAX_VALUE);
 
     public static final ModConfigSpec.IntValue IMPERIAL_ROAD_SECONDS = BUILDER
-      .comment("Seconds the road to the Marché impérial takes to build")
+      .comment("Seconds the road to the Entrepôts de la Couronne takes to build")
       .defineInRange("imperialRoadSeconds", 60, 5, 3600);
 
     public static final ModConfigSpec.IntValue IMPERIAL_MAX_CRATES = BUILDER
-      .comment("Most crates one caravan to the Marché impérial may carry")
+      .comment("Most crates one caravan to the Entrepôts de la Couronne may carry")
       .defineInRange("imperialMaxCrates", 64, 1, 256);
 
     public static final ModConfigSpec.ConfigValue<String> COMPTOIR_SECONDS = BUILDER
@@ -502,11 +502,11 @@ public final class Config
       .define("cratesLevel5", "bois:3,brique:3,ble:3,pierre:3,minerai:3");
 
     public static final ModConfigSpec.IntValue MARKET_BUY_PRICE = BUILDER
-      .comment("Base price, in Couronnes, at which the Marché impérial sells a crate to players")
+      .comment("Base price, in Couronnes, at which the Entrepôts de la Couronne sell a crate to players")
       .defineInRange("marketBuyPrice", 60, 1, 1_000_000);
 
     public static final ModConfigSpec.IntValue MARKET_SELL_PRICE = BUILDER
-      .comment("Base price, in Couronnes, at which the Marché impérial buys a crate from players")
+      .comment("Base price, in Couronnes, at which the Entrepôts de la Couronne buy a crate from players")
       .defineInRange("marketSellPrice", 25, 1, 1_000_000);
 
     public static final ModConfigSpec.IntValue MARKET_BASE_STOCK = BUILDER

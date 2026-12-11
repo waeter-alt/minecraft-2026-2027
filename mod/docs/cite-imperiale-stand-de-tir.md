@@ -1,6 +1,6 @@
 # Stand de tir à l'arc (n° 25) et Entrepôts de la Couronne (n° 10) : le lot partagé de l'axe sud
 
-> **cite-retouches-1 (2026-12-11).** Le stand devient un bâtiment **fermé**, sur le modèle du stand de tir de Zelda OoT (retours de Duncan du 2026-12-10). Il n'a plus besoin de son champ de 30 blocs en plein air : il cède l'avant de son lot aux **Entrepôts de la Couronne**, le bâtiment des caisses (ex-« Marché impérial »). Ce fichier décrit le **bâtiment** (tâche T6). Le mini-jeu (paiement, arc prêté, cibles, score) a sa propre section, écrite par la tâche du jeu (T7).
+> **cite-retouches-1 (2026-12-11).** Le stand devient un bâtiment **fermé**, sur le modèle du stand de tir de Zelda OoT (retours de Duncan du 2026-12-10). Il n'a plus besoin de son champ de 30 blocs en plein air : il cède l'avant de son lot aux **Entrepôts de la Couronne**, le bâtiment des caisses. Ce fichier décrit le **bâtiment** (tâche T6). Le mini-jeu (paiement, arc prêté, cibles, score) a sa propre section, écrite par la tâche du jeu (T7).
 
 ## Le lot partagé
 
