@@ -6,14 +6,22 @@
 # Mesure du fumigene (conception 2.4) : client/dev/arena/SmokeBench demarre seul quand RouteShot amene la camera sur une
 # pose fumigene-mesure-*, puis mesure 3 cas (sans nuage, 3 nuages vus du dehors, camera dans un nuage) et ecrit
 # run/client/routeshot/mesures.txt. Toutes les poses sont au meme point : la camera ne doit pas bouger pendant les ~25 s
-# de mesure, les 8 poses (80 ticks chacune au moins) l'y tiennent assez longtemps et font une rafale d'images.
-# Camera sur le toit sud-est des salles (atterrissage du tremplin 21,94,23), vers la cour : les nuages tombent ~15 blocs devant.
+# de mesure, les 14 poses (60 ticks chacune au moins) l'y tiennent assez longtemps et font une rafale d'images.
+# Camera au-dessus du bord sud-est du toit des salles (24,93,26), regard plongeant (68 degres) vers la cour : le rayon de
+# visee touche le sol de la cour vers (28,86,30) a ~15 blocs, ou tombent les 3 nuages ; celui du cas camera-dans-nuage
+# tombe aux pieds de la camera.
 #! passe|fumigene-mesure|fumigene-mesure-|non||||
-fumigene-mesure-01 21.5 95.7 23.5 -45 35 6000
-fumigene-mesure-02 21.5 95.7 23.5 -45 35 6000
-fumigene-mesure-03 21.5 95.7 23.5 -45 35 6000
-fumigene-mesure-04 21.5 95.7 23.5 -45 35 6000
-fumigene-mesure-05 21.5 95.7 23.5 -45 35 6000
-fumigene-mesure-06 21.5 95.7 23.5 -45 35 6000
-fumigene-mesure-07 21.5 95.7 23.5 -45 35 6000
-fumigene-mesure-08 21.5 95.7 23.5 -45 35 6000
+fumigene-mesure-01 24.5 101.0 26.5 -45 68 6000
+fumigene-mesure-02 24.5 101.0 26.5 -45 68 6000
+fumigene-mesure-03 24.5 101.0 26.5 -45 68 6000
+fumigene-mesure-04 24.5 101.0 26.5 -45 68 6000
+fumigene-mesure-05 24.5 101.0 26.5 -45 68 6000
+fumigene-mesure-06 24.5 101.0 26.5 -45 68 6000
+fumigene-mesure-07 24.5 101.0 26.5 -45 68 6000
+fumigene-mesure-08 24.5 101.0 26.5 -45 68 6000
+fumigene-mesure-09 24.5 101.0 26.5 -45 68 6000
+fumigene-mesure-10 24.5 101.0 26.5 -45 68 6000
+fumigene-mesure-11 24.5 101.0 26.5 -45 68 6000
+fumigene-mesure-12 24.5 101.0 26.5 -45 68 6000
+fumigene-mesure-13 24.5 101.0 26.5 -45 68 6000
+fumigene-mesure-14 24.5 101.0 26.5 -45 68 6000

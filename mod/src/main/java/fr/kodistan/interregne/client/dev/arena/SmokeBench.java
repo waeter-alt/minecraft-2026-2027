@@ -37,7 +37,8 @@ import java.util.Locale;
  * <li>{@code sans-nuage}: nothing thrown;</li>
  * <li>{@code 3-nuages-dehors}: three overlapping clouds where the camera looks, {@link #MIN_OUTSIDE} blocks away at least,
  * measured {@link #GROW_TICKS} after they land;</li>
- * <li>{@code camera-dans-nuage}: one cloud landed at the camera's feet.</li>
+ * <li>{@code camera-dans-nuage}: one cloud landed at the camera's feet;</li>
+ * <li>{@code sans-nuage-fin}: nothing again, to see the drift of the timings over the run.</li>
  * </ul>
  * The clouds land through {@code /arene dev objet fumigene}, the way a thrown one does. Each frame's time is taken from
  * {@link RenderFrameEvent.Pre} to {@link RenderFrameEvent.Post}, with a {@code glFinish} at Post so that the GPU work of
@@ -49,7 +50,7 @@ import java.util.Locale;
 public final class SmokeBench
 {
     public static final String POSE_PREFIX = "fumigene-mesure";
-    private static final int SETTLE_TICKS = 100;
+    private static final int SETTLE_TICKS = 200;
     private static final int MEASURE_TICKS = 60;
     private static final int GROW_TICKS = 80;
     private static final int CLEAR_TICKS = 20;
@@ -63,7 +64,8 @@ public final class SmokeBench
         IDLE, SETTLE, MEASURE, GROW, CLEAR, DONE
     }
 
-    private static final String[] CASES = {"sans-nuage", "3-nuages-dehors", "camera-dans-nuage"};
+    /** The empty sky is measured again last: how far the timings drift on their own over the run. */
+    private static final String[] CASES = {"sans-nuage", "3-nuages-dehors", "camera-dans-nuage", "sans-nuage-fin"};
 
     private static Phase phase = Phase.IDLE;
     private static int ticks;
@@ -248,7 +250,7 @@ public final class SmokeBench
             }
         }
         ticks = 0;
-        if (caseIndex == 0)
+        if (CASES[caseIndex].startsWith("sans-nuage"))
         {
             startMeasure();
         }
