@@ -19,9 +19,10 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import java.util.List;
 
 /**
- * The window of the shooting master (and of the master archer, who also sells the equipment), in two columns when there is room (one below): on the left what the game is, the record and
- * the player's best, the record's bonus, the paid game (the fee inside its button) and the equipment shop; on the right the
- * board of the best shooters, the player's own line on blue.
+ * The window of the shooting master (and of the master archer, who also sells the equipment). The paid game (the fee inside
+ * its button) and the equipment shop stay fixed at the top, so the main action is never below the fold; under them, in two
+ * columns when there is room (one below): on the left what the game is, the record and the player's best; on the right the
+ * board of the best shooters, the player's own line on blue, and the record's bonus.
  */
 public final class ArcheryScreen extends GameScreen
 {
@@ -64,7 +65,9 @@ public final class ArcheryScreen extends GameScreen
           new ArcheryStatePayload.Row("Thorn", 199), new ArcheryStatePayload.Row("Wren", 151));
         final boolean busy = variant.equals("occupe");
         final String notice = variant.equals("refus") ? "Libérez deux cases de votre inventaire : le stand y prête un arc et des flèches." : variant.equals("lance") ? "Partie lancée : 25 couronnes payées." : "";
-        mc.setScreen(new ArcheryScreen(new ArcheryStatePayload(-1, "Maître archer", top, 276, 412, ArcheryGame.FEE, 20, busy, notice, !variant.equals("refus"), 18)));
+        // The shooting master starts the games and sells nothing; the master archer (range busy) also has his shop
+        mc.setScreen(new ArcheryScreen(new ArcheryStatePayload(-1, busy ? "Maître archer" : "Maître du tir", top, 276, 412, ArcheryGame.FEE, 20, busy, notice,
+          !variant.equals("refus"), busy ? 18 : 0)));
     }
 
     @Override
@@ -76,11 +79,55 @@ public final class ArcheryScreen extends GameScreen
     @Override
     protected int renderTop(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int width)
     {
-        if (state.notice().isEmpty())
+        int ty = y;
+        if (!state.notice().isEmpty())
         {
-            return y;
+            ty += Ui.notice(graphics, font, x, ty, width, state.notice(), state.ok() ? Ui.State.OK : Ui.State.BAD) + 4;
         }
-        return y + Ui.notice(graphics, font, x, y, width, state.notice(), state.ok() ? Ui.State.OK : Ui.State.BAD) + 4;
+
+        // The game, its fee inside the button, then the equipment beside it when the vendor sells some
+        final int shopW = state.shopCount() > 0 ? Math.min((width - 4) * 45 / 100, font.width(shopLabel(true)) + 26) : 0;
+        final int playW = shopW > 0 ? width - 4 - shopW : width;
+        final long purse = purse();
+        final String why = state.busy() ? "Un tireur est déjà en piste : patientez." : null;
+        priced(graphics, mouseX, mouseY, x, ty, playW, 22, state.busy() ? "En piste" : "Jouer", state.fee(), purse, !state.busy(), why,
+          () -> PacketDistributor.sendToServer(new ArcheryActionPayload(state.entity(), ArcheryActionPayload.START)));
+        if (shopW > 0)
+        {
+            shop(graphics, mouseX, mouseY, x + playW + 4, ty, shopW);
+        }
+        ty += 24;
+        final String reason = state.busy() ? why : purse < state.fee() ? "Il manque " + Wallet.format(state.fee() - purse) + " couronnes" : null;
+        if (reason != null)
+        {
+            ty = Ui.wrapped(graphics, font, Component.literal(reason), x + 1, ty, width - 2, state.busy() ? Palette.MUTED : Palette.RED, 10) + 2;
+        }
+        return ty + 2;
+    }
+
+    private String shopLabel(final boolean full)
+    {
+        return full ? "Équipement de tir (" + state.shopCount() + ")" : "Équipement (" + state.shopCount() + ")";
+    }
+
+    /**
+     * The master archer's shop, as tall as the game's button.
+     */
+    private void shop(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int width)
+    {
+        final String label = shopLabel(true);
+        final String shown = font.width(label) + 22 <= width ? label : font.width(shopLabel(false)) + 22 <= width ? shopLabel(false) : Integer.toString(state.shopCount());
+        final boolean over = Ui.inside(mouseX, mouseY, x, y, width, 22);
+        Ui.button(graphics, font, x, y, width, 22, "", Ui.ButtonStyle.SECONDARY, true, over);
+        final int contentW = 14 + font.width(shown);
+        final int cx = x + (width - contentW) / 2;
+        Icon.of(Items.BOW).draw(graphics, cx, y + 5, 12);
+        graphics.drawString(font, shown, cx + 14, y + 7, Palette.INK, false);
+        addHit(x, y, width, 22, () -> PacketDistributor.sendToServer(new ArcheryActionPayload(state.entity(), ArcheryActionPayload.SHOP)));
+        if (over)
+        {
+            hint = "Arcs, flèches et matériel de tir à acheter.";
+        }
     }
 
     @Override
@@ -88,7 +135,8 @@ public final class ArcheryScreen extends GameScreen
     {
         if (width < TWO_COLUMNS)
         {
-            final int below = game(graphics, mouseX, mouseY, x, y, width);
+            int below = game(graphics, x, y, width);
+            below = prime(graphics, x, below, width);
             return board(graphics, x, below + 4, width);
         }
         // The board takes what its longest name needs, up to half the width
@@ -100,31 +148,36 @@ public final class ArcheryScreen extends GameScreen
         final int rightW = Math.max((width - 6) * 46 / 100, Math.min(need, (width - 6) / 2));
         final int leftW = width - 6 - rightW;
         final int rightX = x + leftW + 6;
-        final int left = game(graphics, mouseX, mouseY, x, y, leftW);
-        final int right = board(graphics, rightX, y, x + width - rightX);
+        final int left = game(graphics, x, y, leftW);
+        final int right = prime(graphics, rightX, board(graphics, rightX, y, x + width - rightX) + 4, x + width - rightX);
         return Math.max(left, right);
     }
 
     /**
-     * The left column: what the game is, the chips, the bonus, the game's button and the equipment. Returns the y below it.
+     * The left column: what the game is and the chips. Returns the y below it.
      */
-    private int game(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int width)
+    private int game(final GuiGraphics graphics, final int x, final int y, final int width)
     {
-        // What the game is, its figures read from the game itself
+        // What the game is, its figures read from the game itself; the target's icon only where the text keeps room
         final String text = "Arc et flèches prêtés pour la partie. " + (ArcheryGame.WARMUP / 20) + " s pour vous préparer, puis " + (ArcheryGame.DURATION / 20)
                               + " s de tir. Rouge " + ArcheryRange.TargetKind.BASCULE.value() + ", bleue " + ArcheryRange.TargetKind.GLISSE.value() + ", or "
                               + ArcheryRange.TargetKind.GLISSE_BASCULE.value() + " ; chaque touche de la série ajoute un point, jusqu'à +" + ArcheryGame.STREAK_CAP
                               + ". Maj maintenue : abandonner.";
-        final int textW = width - 40;
+        final boolean icon = width >= 200;
+        final int textX = x + (icon ? 36 : 5);
+        final int textW = width - (icon ? 40 : 10);
         final Component title = Component.literal("Une minute, cinq cibles").withStyle(ChatFormatting.BOLD);
         final int titleLines = font.split(title, textW).size();
         final int lines = font.split(Component.literal(text), textW).size();
-        final int introH = Math.max(36, 6 + titleLines * 10 + 2 + lines * 10 + 4);
+        final int introH = Math.max(icon ? 36 : 0, 6 + titleLines * 10 + 2 + lines * 10 + 4);
         Ui.plate(graphics, x, y, x + width, y + introH, Palette.AMBER_SOFT, Palette.RULE, Palette.PAPER_LIGHT);
-        Ui.plate(graphics, x + 5, y + (introH - 26) / 2, x + 31, y + (introH - 26) / 2 + 26, Palette.PAPER_DARK, Palette.RULE, Palette.PAPER_DARK);
-        Icon.of(Items.TARGET).draw(graphics, x + 8, y + (introH - 20) / 2, 20);
-        final int textY = Ui.wrapped(graphics, font, title, x + 36, y + 6, textW, Palette.INK, 10) + 2;
-        Ui.wrapped(graphics, font, Component.literal(text), x + 36, textY, textW, Palette.MUTED, 10);
+        if (icon)
+        {
+            Ui.plate(graphics, x + 5, y + (introH - 26) / 2, x + 31, y + (introH - 26) / 2 + 26, Palette.PAPER_DARK, Palette.RULE, Palette.PAPER_DARK);
+            Icon.of(Items.TARGET).draw(graphics, x + 8, y + (introH - 20) / 2, 20);
+        }
+        final int textY = Ui.wrapped(graphics, font, title, textX, y + 6, textW, Palette.INK, 10) + 2;
+        Ui.wrapped(graphics, font, Component.literal(text), textX, textY, textW, Palette.MUTED, 10);
         int ty = y + introH + 4;
 
         // The record and the player's best, on two chips (the second below the first when the column is narrow)
@@ -140,50 +193,22 @@ public final class ArcheryScreen extends GameScreen
             ty += 14;
             Ui.chip(graphics, font, x, ty, mine, Ui.State.OK);
         }
-        ty += 15;
+        return ty + 15;
+    }
 
-        // The bonus for beating the record
+    /**
+     * The bonus for beating the record. Returns the y below it.
+     */
+    private int prime(final GuiGraphics graphics, final int x, final int y, final int width)
+    {
         final Component prime = Component.literal("Battre le record rapporte ")
           .append(Component.literal(Wallet.format(state.primePerPoint())).withStyle(ChatFormatting.BOLD))
           .append(" couronnes par point d'avance.");
-        final int primeLines = font.split(prime, width - 22).size();
-        final int primeH = primeLines * 10 + 6;
-        Ui.plate(graphics, x, ty, x + width, ty + primeH, Palette.PAPER_LIGHT, Palette.RULE, Palette.PAPER_LIGHT);
-        Ui.coinTight(graphics, x + 4, ty + (primeH - 10) / 2, 10);
-        Ui.wrapped(graphics, font, prime, x + 18, ty + 4, width - 22, Palette.INK, 10);
-        ty += primeH + 6;
-
-        // The game, its fee inside the button
-        final long purse = purse();
-        final String why = state.busy() ? "Un tireur est déjà en piste : patientez." : null;
-        priced(graphics, mouseX, mouseY, x, ty, width, 22, state.busy() ? "En piste" : "Jouer", state.fee(), purse, !state.busy(), why,
-          () -> PacketDistributor.sendToServer(new ArcheryActionPayload(state.entity(), ArcheryActionPayload.START)));
-        ty += 24;
-        final String reason = state.busy() ? why : purse < state.fee() ? "Il manque " + Wallet.format(state.fee() - purse) + " couronnes" : null;
-        if (reason != null)
-        {
-            ty = Ui.wrapped(graphics, font, Component.literal(reason), x + 1, ty, width - 2, state.busy() ? Palette.MUTED : Palette.RED, 10) + 2;
-        }
-
-        // The master archer's shop
-        if (state.shopCount() > 0)
-        {
-            final String label = "Équipement du maître archer (" + state.shopCount() + ")";
-            final String shown = font.width(label) + 26 <= width ? label : "Équipement (" + state.shopCount() + ")";
-            final boolean over = Ui.inside(mouseX, mouseY, x, ty, width, 16);
-            Ui.button(graphics, font, x, ty, width, 16, "", Ui.ButtonStyle.SECONDARY, true, over);
-            final int contentW = 14 + font.width(shown);
-            final int cx = x + (width - contentW) / 2;
-            Icon.of(Items.BOW).draw(graphics, cx, ty + 2, 12);
-            graphics.drawString(font, shown, cx + 14, ty + 4, Palette.INK, false);
-            addHit(x, ty, width, 16, () -> PacketDistributor.sendToServer(new ArcheryActionPayload(state.entity(), ArcheryActionPayload.SHOP)));
-            if (over)
-            {
-                hint = "Arcs, flèches et matériel de tir du maître archer.";
-            }
-            ty += 18;
-        }
-        return ty;
+        final int primeH = font.split(prime, width - 22).size() * 10 + 6;
+        Ui.plate(graphics, x, y, x + width, y + primeH, Palette.PAPER_LIGHT, Palette.RULE, Palette.PAPER_LIGHT);
+        Ui.coinTight(graphics, x + 4, y + (primeH - 10) / 2, 10);
+        Ui.wrapped(graphics, font, prime, x + 18, y + 4, width - 22, Palette.INK, 10);
+        return y + primeH + 4;
     }
 
     /**
