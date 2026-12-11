@@ -41,8 +41,10 @@ Tâche T9 du chantier `arenes-retours-1` (conception : `conception.md`, §D.10).
 - GameTests `ArenaItemTests` (12) : grenade (verre intact et kill, lanceur épargné mais poussé, décor-entités intacts), fumigène, fiole de foudre, perle (et zone sûre), perle d'un lanceur mort, totem (une fois, puis mort), totem sous une presse, vampirisme, peau de fer, sac plein et case du grappin.
 - UiShot `arene-objets` (+ `arene-objet-<id>` pour chaque infobulle).
 
+## Corrigé après relecture
+- **Icônes des 3 effets dans la pile du HUD** : `ArenaHudLayer` délègue maintenant à `ItemClientParts.bonusEffect(type)`, comme le socle : invisibilité, vampirisme et peau de fer ont leur propre icône au lieu du trèfle (le changement est entré dans le commit 637ed052 de la jauge, qui a repris le fichier entier).
+
 ## Ce qui n'est pas fait ou pas prouvé
 - **Modèles** : les 5 objets n'ont pas encore de modèle ni de texture (tâche T10, Blockbench) ; en attendant ils s'affichent en cube manquant. Ids à modéliser : `arena_grenade`, `arena_smoke_bomb`, `arena_lightning_flask`, `arena_jump_pearl`, `arena_last_chance_totem`.
-- **Icônes des 3 effets dans la pile du HUD** : `ArenaHudLayer.bonusEffect` (hors de cette tâche) ne connaît que les 4 anciens bonus et dessine un trèfle pour les autres. Une ligne à changer : déléguer à `ItemClientParts.bonusEffect(type)`, que le socle utilise déjà.
 - **Textes** : noms et infobulles en `translatableWithFallback` (français) ; clés à écrire par T11 : `item.interregne.arena_*`, `item.interregne.arena_*.infobulle.1|2`, `effect.interregne.vampirisme`, `itemGroup.interregne.arene`, `interregne.arena.bonus.invisibilite|vampirisme|peau_de_fer`.
 - La sensation de la grenade (puissance 2,5 : un coup à bout portant tue presque), la lisibilité du fumigène et l'équilibre du totem : à régler en jeu.
