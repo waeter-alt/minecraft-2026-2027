@@ -111,7 +111,8 @@ def fonctions(infos, decalages):
                             "bossbar set atelier:station_chrono style notched_10\nbossbar set atelier:station_chrono visible false\n"
                             + "".join(f"execute unless score {v} station matches -2147483648.. run scoreboard players set {v} station 0\n"
                                       for v in station_logique.VARIABLES + ("#v1", "#v2", "#v3", "#temoins", "#emb", "#eau", "#tic", "#obj", "#vest", "#cape", "#sasp",
-                                                                                  "#dep", "#attente", "#etape", "#calme")))
+                                                                                  "#dep", "#attente", "#etape", "#calme") + station_scenes.FILE)
+                            + 'bossbar set atelier:station_chrono name ""\n')                # un monde deja joue garde le vieux nom de la barre
     x0, x1, z0, z1 = infos["bassin50"]
     coin50, boite50 = boite(x0, infos["fond50"] + 1, z0, x1, a1.SOL, z1)
     rc = int(a1.R_COURSIVE)
@@ -251,7 +252,6 @@ def fonctions(infos, decalages):
     scenes.update(station_scenes.scenes(txt, station_cine.son, infos2))
     f.update(station_cine.fonctions(scenes, ORIGINE, camera=sc.AFFICHAGE))       # l'item_display : aucun spectateur ne voit la camera
     f.update(station_scenes.fonctions())
-    zone = f"x={ORIGINE[0]},y={ORIGINE[1]},z={ORIGINE[2]},dx={SX - 1},dy={SY + 4},dz={SZ - 1}"                       # noqa: F841
     obj = ["# [claude-build] Plus d'objectif affiche (refonte, Luca : « tout retirer ») : les scenes montrent ou aller. Reste le compteur.",
            "scoreboard players set #obj station 0"]
     f["station_objectif"] = "\n".join(obj) + "\n"
@@ -274,7 +274,7 @@ def fonctions(infos, decalages):
         f"setblock {txt(infos['casier'])} donjon:casier[facing=north,couleur=orange]{{Items:[{{Slot:13b,id:\"{CAPE}\",count:1}}]}}",
         "function atelier:station_vider", *reset_suite,
         *[f"scoreboard players set {v} station 0" for v in ("#v1", "#v2", "#v3", "#cv1", "#cv2", "#cv3", "#temoins", "#emb", "#eau", "#tic", "#obj", "#vest", "#cape", "#sasp",
-                                                                "#dep", "#attente", "#etape", "#calme")],
+                                                                "#dep", "#attente", "#etape", "#calme") + station_scenes.FILE],
         'tellraw @a {"text":"Station remise à zéro.","color":"gray"}']) + "\n"
     # la pose : le gabarit tient en 225 chunks (moins des 256 d'un forceload)
     a, b = monde((0, 0, 0)), monde((SX - 1, 0, SZ - 1))

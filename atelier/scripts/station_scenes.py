@@ -5,7 +5,8 @@ travelling droit qui ne tourne jamais (le regard ne passe jamais par le nord, ou
 Aucune ne change le monde : le declencheur le fait, la scene le montre ; on peut donc la rejouer.
 
 SCENES : {nom: (cible, depart, centre, rayon, lueurs)} en coordonnees du gabarit ; centre et rayon : qui regarde ; lueurs : [(tick, case)].
-Une scene qui ne peut pas partir (une autre joue) attend la fin de celle en cours (#attente). Celui qui n'avance plus revoit, au bout de
+Une scene qui ne peut pas partir (une autre joue) attend la fin de celle en cours : chacune a sa place dans la file (#q<numero>), elles partent
+dans l'ordre d'ORDRE ; #attente dit s'il en reste une. Celui qui n'avance plus revoit, au bout de
 3 minutes, la scene de l'etape ou il en est (#etape) : les trois volants, la cape, le levier du Sas."""
 import math
 
@@ -101,15 +102,21 @@ def fonctions():
         lignes = [f"# [claude-build] Lance la scene « {nom} », ou la met en attente si une autre joue.",
                   "scoreboard players operation #libre cine = #t cine",
                   f"execute if score #libre cine matches 0 run function atelier:station_cine_debut_{nom}",
-                  f"execute unless score #libre cine matches 0 run scoreboard players set #attente station {i}"]
+                  f"execute unless score #libre cine matches 0 run scoreboard players set #q{i} station 1",
+                  "execute unless score #libre cine matches 0 run scoreboard players set #attente station 1"]
         if nom == "depart":
             lignes.insert(1, "scoreboard players set #dep station 1")
         if nom in ETAPES:
             lignes += [f"scoreboard players set #etape station {ETAPES[nom]}", "scoreboard players set #calme station 0"]
         f[f"station_scene_{nom}"] = "\n".join(lignes) + "\n"
-    f["station_attente"] = "\n".join(["# [claude-build] La scene en cours est finie : celle qui attendait part.",
-                                      *[f"execute if score #attente station matches {i} run function atelier:station_cine_debut_{nom}" for i, nom in enumerate(ORDRE, start=1)],
-                                      "scoreboard players set #attente station 0"]) + "\n"
+    f["station_attente"] = "\n".join(["# [claude-build] La scene en cours est finie : la premiere de la file part ; les autres attendent la fin de celle-ci.",
+                                      "scoreboard players set #lance station 0",
+                                      *[f"execute if score #lance station matches 0 if score #q{i} station matches 1 run function atelier:station_attente_{i}" for i in range(1, len(ORDRE) + 1)],
+                                      "scoreboard players set #attente station 0",
+                                      *[f"execute if score #q{i} station matches 1 run scoreboard players set #attente station 1" for i in range(1, len(ORDRE) + 1)]]) + "\n"
+    for i, nom in enumerate(ORDRE, start=1):
+        f[f"station_attente_{i}"] = (f"# [claude-build] La scene « {nom} » sort de la file et part.\nscoreboard players set #q{i} station 0\n"
+                                     f"scoreboard players set #lance station 1\nfunction atelier:station_cine_debut_{nom}\n")
     f["station_rejoue"] = "\n".join(["# [claude-build] Trois minutes sans avancer : la scene de l'etape ou l'on en est se rejoue (sans rien changer au monde).",
                                      "scoreboard players set #calme station 0",
                                      *[f"execute if score #etape station matches {e} run function atelier:station_cine_debut_{nom}" for nom, e in ETAPES.items()]]) + "\n"
@@ -122,3 +129,6 @@ def tick(coin_hall, boite_hall):
             "execute if score #attente station matches 1.. unless score #t cine matches 1.. run function atelier:station_attente",
             "execute if score #etape station matches 1.. run scoreboard players add #calme station 1",
             f"execute if score #calme station matches {REDIFFUSION}.. unless score #t cine matches 1.. run function atelier:station_rejoue"]
+
+
+FILE = tuple(f"#q{i}" for i in range(1, len(ORDRE) + 1)) + ("#lance",)          # les scores de la file, a initialiser et a remettre a zero

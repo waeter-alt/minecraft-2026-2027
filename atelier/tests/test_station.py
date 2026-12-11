@@ -726,7 +726,7 @@ class TestScenesZone1(unittest.TestCase):
         self.assertTrue(any("unless score #libre cine matches 0 run scoreboard players set #attente station" in l for l in lancer))
         self.assertTrue(any("#attente station matches 1.." in l and "station_attente" in l and "unless score #t cine matches 1.." in l
                             for l in lignes("station_tick")))
-        attente = F["station_attente"]
+        attente = "".join(t for n, t in F.items() if n.startswith("station_attente"))
         for nom in ("volant_1", "volant_2", "volant_3", "cape", "levier_sas"):
             self.assertIn(f"function atelier:station_cine_debut_{nom}", attente)
 
@@ -1001,7 +1001,36 @@ class TestRefonteFin(unittest.TestCase):
         for nom, texte in F.items():
             if not nom.startswith("station_") or nom.startswith(permis):
                 continue
-            for mot in ("tellraw", "title @", "actionbar", "bossbar set atelier:station name", "bossbar set atelier:station players", "bossbar set atelier:station_chrono name"):
+            for mot in ("tellraw", "title @", "actionbar", "bossbar set atelier:station name", "bossbar set atelier:station players"):
                 self.assertNotIn(mot, texte, nom)
+            self.assertFalse(re.search(r'bossbar set atelier:station_chrono name "[^"]', texte), nom)       # un nom vide (on efface le vieux) est permis
         self.assertIn("bossbar remove atelier:station\n", F["station_charger"])           # la vieille barre « pompes n/3 » d'un monde deja joue
         self.assertNotIn("bossbar add atelier:station \"", F["station_charger"])
+
+
+class TestRelectureFinale(unittest.TestCase):
+    """Les points de la relecture de toute la branche (refonte des zones 2 a 6)."""
+
+    def test_le_chrono_perd_son_vieux_nom_dans_un_monde_deja_joue(self):
+        self.assertIn('bossbar set atelier:station_chrono name ""\n', F["station_charger"])
+
+    def test_deux_scenes_en_attente_partent_toutes_les_deux(self):
+        import station_scenes as ss
+        i_v, i_p = ss.ORDRE.index("valves_c") + 1, ss.ORDRE.index("pompe_2") + 1
+        self.assertIn(f"scoreboard players set #q{i_v} station 1", F["station_scene_valves_c"])
+        self.assertIn(f"scoreboard players set #q{i_p} station 1", F["station_scene_pompe_2"])
+        attente = lignes("station_attente")
+        self.assertTrue(any(f"#q{i_v} station matches 1" in l for l in attente))
+        self.assertTrue(any(f"#q{i_p} station matches 1" in l for l in attente))
+        self.assertIn(f"scoreboard players set #q{i_v} station 0", F[f"station_attente_{i_v}"])
+        for i in range(1, len(ss.ORDRE) + 1):
+            self.assertIn(f"scoreboard players set #q{i} station 0", F["station_reset"])
+            self.assertIn(f"#q{i} station", F["station_charger"])
+
+    def test_plus_de_rediffusion_apres_le_levier_general(self):
+        for nom in ("station_levier_general", "station_boss_debut"):
+            self.assertIn("scoreboard players set #etape station 0", F[nom], nom)
+
+    def test_armoires_de_la_salle_c_pas_collees(self):
+        a = sorted(p for p, b in PARTS["station_c"].items() if b[0] == "donjon:armoire_elec")
+        self.assertTrue(all(abs(p[2] - q[2]) > 1 for p, q in zip(a, a[1:])), a)

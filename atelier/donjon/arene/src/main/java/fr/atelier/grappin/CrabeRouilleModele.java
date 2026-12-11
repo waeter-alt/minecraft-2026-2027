@@ -1,5 +1,5 @@
 // [claude-build] Modele anime du crabe de rouille (CrabeRouilleGeometrie / CrabeRouilleAnimations, depuis atelier/modeles/station/crabe_rouille.bbmodel) :
-// il marche de cote (le corps tourne d'un quart de tour quand il avance), ses pinces battent au repos, la pince s'ajoute quand il frappe.
+// il marche droit (de face : sa carapace dure est ce que le joueur voit), ses pinces battent au repos, la pince s'ajoute quand il frappe.
 package fr.atelier.grappin;
 
 import org.joml.Vector3f;
@@ -33,6 +33,5 @@ public class CrabeRouilleModele extends ModeleMonstreDonjon<CrabeRouille> {
         if (this.attackTime > 0) {
             poserA(CrabeRouilleAnimations.PINCER, this.attackTime * 0.5F);
         }
-        racine.yRot += marche * ((float) Math.PI / 2F) * (this.attackTime > 0 ? 0F : 1F);
     }
 }

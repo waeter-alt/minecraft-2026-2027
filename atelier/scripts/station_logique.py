@@ -428,7 +428,7 @@ def fonctions(infos, infos1, blocs, txt):
     tick.append(f"execute if score #lg station matches 0 if block {lev} donjon:levier_station[powered=true] run function atelier:station_levier_general")
     f["station_levier_general"] = "\n".join([
         "# [claude-build] Le levier general : la porte du Poste s'ouvre sur la Coursive ; la bonde de la Cuve s'ouvre en cinematique (ou tout de suite si une autre est en cours).",
-        "scoreboard players set #lg station 1", *poser_cases(D["porte_poste"], "minecraft:air"), "scoreboard players operation #libre cine = #t cine",
+        "scoreboard players set #lg station 1", "scoreboard players set #etape station 0", *poser_cases(D["porte_poste"], "minecraft:air"), "scoreboard players operation #libre cine = #t cine",
         "execute if score #libre cine matches 0 run function atelier:station_cine_debut_bonde",
         "execute unless score #libre cine matches 0 run function atelier:station_bonde_ouvrir"]) + "\n"
     f["station_bonde_ouvrir"] = "\n".join([
@@ -446,7 +446,7 @@ def fonctions(infos, infos1, blocs, txt):
     coin, sel = boite((int(cxu) - rr, int(cxu) + rr, R["y"][0], R["y"][1], int(czu) - rr, int(czu) + rr))
     tick.append(f"execute if score #boss station matches 0 positioned {coin} if entity @a[{sel},gamemode=!spectator] run function atelier:station_boss_debut")
     f["station_boss_debut"] = "\n".join([
-        "# [claude-build] Un joueur arrive dans le Reservoir : le Leviathan surgit ; la scene le montre, et ses cristaux.", "scoreboard players set #boss station 1", "function atelier:station_boss_apparition",
+        "# [claude-build] Un joueur arrive dans le Reservoir : le Leviathan surgit ; la scene le montre, et ses cristaux.", "scoreboard players set #boss station 1", "scoreboard players set #etape station 0", "function atelier:station_boss_apparition",
         "function atelier:station_cristaux", "function atelier:station_scene_leviathan"]) + "\n"
     f["station_cristaux"] = "\n".join(["# [claude-build] Les cristaux des mers (mod donjon) apparaissent sur les piliers de l'anneau : tant qu'il en reste, ils soignent le Leviathan ; un coup en brise un.",
                                        *[f"summon donjon:cristal_marin {txt((x + 0.5, y, z + 0.5))} {{ShowBottom:0b,Tags:[\"station_cristal\",\"station_emb\"]}}" for (x, y, z) in R["cristaux"]],

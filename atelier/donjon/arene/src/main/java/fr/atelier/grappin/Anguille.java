@@ -40,7 +40,7 @@ public class Anguille extends Monster {
 
     public static AttributeSupplier.Builder attributs() {
         return Monster.createMonsterAttributes().add(Attributes.MAX_HEALTH, AnguilleLogique.VIE).add(Attributes.ATTACK_DAMAGE, AnguilleLogique.DEGATS)
-                .add(Attributes.MOVEMENT_SPEED, 1.1).add(Attributes.FOLLOW_RANGE, 16.0);
+                .add(Attributes.MOVEMENT_SPEED, AnguilleLogique.VITESSE).add(Attributes.FOLLOW_RANGE, 16.0);
     }
 
     @Override

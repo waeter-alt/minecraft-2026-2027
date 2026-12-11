@@ -212,7 +212,7 @@ def refonte_c(c):
             if c.get((x, y0 - 1, z), ("",))[0] in ("minecraft:prismarine_bricks", "minecraft:dark_prismarine") and libre((x, y0, z)):
                 c[(x, y0 - 1, z)] = S("donjon:caillebotis")
     armoires = []
-    for z in (z0 + 1, z1 - 1, zm - 3):
+    for z in (z0 + 1, zm, z1 - 1):
         p = (x1, y0, z)
         if libre(p) and not libre((x1 + 1, y0, z)):
             c[p] = S("donjon:armoire_elec", facing="west", allumee=False)
