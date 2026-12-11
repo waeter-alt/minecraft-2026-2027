@@ -131,7 +131,8 @@ class TestScenes(unittest.TestCase):
 
     def test_retraits_couvrent_tous_les_textes_du_generateur(self):
         inv = self.scenes.inventaire_textes()
-        self.assertGreater(len(inv), 20)
+        self.assertGreaterEqual(len(inv), 3)                 # la refonte faite (taches 5 a 9), il ne reste que les textes gardes : chrono, remise a zero, pose
+        self.assertFalse([t for t in inv if t["remplace_par"] is not None], inv)
         for t in inv:
             if t["remplace_par"] is None:
                 self.assertTrue(t["garde"], t)          # un texte gardé dit pourquoi

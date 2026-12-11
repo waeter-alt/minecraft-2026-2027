@@ -105,7 +105,7 @@ def fonctions(infos, decalages):
     f["station_charger"] = ("# [claude-build] A chaque chargement : les objectifs du donjon et des cinematiques, pas d'apparition de monstres.\n"
                             "scoreboard objectives add station dummy\nscoreboard objectives add cine dummy\nscoreboard objectives add cine_mode dummy\n"
                             "execute unless score #t cine matches 0.. run scoreboard players set #t cine 0\ngamerule doMobSpawning false\n"
-                            "bossbar add atelier:station \"Station : pompes 0/3\"\nbossbar set atelier:station max 3\nbossbar set atelier:station color blue\nbossbar set atelier:station style notched_6\n"
+                            "bossbar remove atelier:station\n"                                        # la vieille barre « pompes n/3 » d'un monde deja joue
                             # le chrono des deux valves des Turbines : cache tant qu'aucune n'attend l'autre
                             "bossbar add atelier:station_chrono \"\"\nbossbar set atelier:station_chrono max 100\nbossbar set atelier:station_chrono color red\n"
                             "bossbar set atelier:station_chrono style notched_10\nbossbar set atelier:station_chrono visible false\n"
@@ -248,19 +248,12 @@ def fonctions(infos, decalages):
     scenes = {"sas": {"cles": scene_sas(infos), "duree": DUREE_SAS, "centre": txt((120, a1.SOL + 1, 190)), "rayon": 140, "evenements": ev_sas},
               "eau": {"cles": scene_eau(infos), "duree": DUREE_EAU, "centre": txt(cuve_c), "rayon": 50, "evenements": ev_eau}}
     scenes.update(scenes_suite)
-    scenes.update(station_scenes.scenes(txt, station_cine.son, infos2["c"]))
+    scenes.update(station_scenes.scenes(txt, station_cine.son, infos2))
     f.update(station_cine.fonctions(scenes, ORIGINE, camera=sc.AFFICHAGE))       # l'item_display : aucun spectateur ne voit la camera
     f.update(station_scenes.fonctions())
-    # l'objectif du moment (toutes les 2 s, en barre d'action) et la barre de progression des pompes, pour qui est dans la station
-    zone = f"x={ORIGINE[0]},y={ORIGINE[1]},z={ORIGINE[2]},dx={SX - 1},dy={SY + 4},dz={SZ - 1}"
-    obj = ["# [claude-build] L'objectif du moment, en barre d'action, et la barre des pompes, pour qui est dans la station (toutes les 2 s).",
-           "scoreboard players set #obj station 0",
-           f"bossbar set atelier:station players @a[{zone}]",
-           f'execute if score #pompes station matches 3 if score #lg station matches 0 run title @a[{zone}] actionbar {{"text":"La vanne D est ouverte : la Cheminée, au fond de la Cuve","color":"gold"}}',
-           f'execute if score #lg station matches 1 if score #boss station matches 0 run title @a[{zone}] actionbar {{"text":"Saute du plongeoir dans le tourbillon","color":"gold"}}',
-           f'execute if score #boss station matches 1 if entity @e[tag=station_cristal] run title @a[{zone}] actionbar {{"text":"Brise les cristaux : ils soignent le Léviathan","color":"aqua"}}',
-           f'execute if score #boss station matches 1 unless entity @e[tag=station_cristal] run title @a[{zone}] actionbar {{"text":"Abats le Léviathan","color":"red"}}',
-           f'execute if score #boss station matches 2 run title @a[{zone}] actionbar {{"text":"L\'Exutoire est ouvert, près du Réservoir","color":"gold"}}']
+    zone = f"x={ORIGINE[0]},y={ORIGINE[1]},z={ORIGINE[2]},dx={SX - 1},dy={SY + 4},dz={SZ - 1}"                       # noqa: F841
+    obj = ["# [claude-build] Plus d'objectif affiche (refonte, Luca : « tout retirer ») : les scenes montrent ou aller. Reste le compteur.",
+           "scoreboard players set #obj station 0"]
     f["station_objectif"] = "\n".join(obj) + "\n"
     # les panneaux : ou l'on est, ou l'on va (poses a la pose et a chaque remise a zero)
     f["station_panneaux"] = "\n".join(["# [claude-build] Les panneaux de la station (une seule rangee de texte par ligne).",
@@ -269,7 +262,6 @@ def fonctions(infos, decalages):
     f["station_reset"] = "\n".join([
         "# [claude-build] Remise a zero : cinematique arretee, monstres retires, volants baisses, temoins eteints, Sas referme, casier referme, Cuve videe, scores a zero.",
         "function atelier:station_cine_fin", "kill @e[tag=station_emb]",
-        "function atelier:station_panneaux", "bossbar set atelier:station value 0", "bossbar set atelier:station name \"Station : pompes 0/3\"",
         *[f"setblock {txt(p)} minecraft:waxed_copper_bulb[lit=false,powered=false]" for p in infos["temoins_sas"] + infos["temoins_pompes"]],
         "kill @e[type=minecraft:marker,tag=station_trait_1]", "kill @e[type=minecraft:marker,tag=station_trait_2]", "kill @e[type=minecraft:marker,tag=station_trait_3]",
         "schedule clear atelier:station_vestiaire_barriere", "schedule clear atelier:station_sas_barriere",

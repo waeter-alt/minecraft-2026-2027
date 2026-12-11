@@ -220,6 +220,71 @@ def refonte_c(c):
     return armoires
 
 
+def _libre(parts, p):
+    return parts.get(p, ("",))[0] in ("minecraft:water", "minecraft:air")
+
+
+def refonte_cheminee(ch, D, sources):
+    """La Cheminee et le Poste refaits : une lampe de service allumee a chaque lacet de la rampe, contre la paroi ; un rotor en marche a cote de
+    la turbine ; au Poste, des armoires electriques allumees sous les cadrans et un sol de caillebotis (sauf sous le levier general)."""
+    hx, hz = CHEM
+    lacets = {}
+    for (x, n, z) in D["rampe"]:
+        theta = math.degrees(math.atan2(x + 0.5 - hx, -(z + 0.5 - hz))) % 360
+        if 6.0 <= r_de(x, z, CHEM) <= R_CHEM and 165 <= theta <= 195 and _libre(ch, (x, n + 2, z)):
+            k = (n - 31) // 10
+            if k not in lacets or abs(theta - 180) < lacets[k][0]:
+                lacets[k] = (abs(theta - 180), (x, n + 2, z))
+    for _, p in lacets.values():
+        ch[p] = S("donjon:lampe_cage", facing="north", allumee=True)
+        sources.append(p)
+    cx, y, cz = D["turbine"]["centre"]
+    for p in ((cx + 3, y, cz), (cx - 3, y, cz), (cx, y, cz + 3)):
+        if _libre(ch, p):
+            ch[p] = S("donjon:rotor_turbine", facing="east", marche=True)
+            break
+    for z in (40, 44, 48):
+        p = (POSTE[0], 85, z)
+        if _libre(ch, p):
+            ch[p] = S("donjon:armoire_elec", facing="east", allumee=True)
+            sources.append(p)
+    sous_levier = (D["levier"][0], D["levier"][1] - 1, D["levier"][2])
+    for x in range(POSTE[0], POSTE[1] + 1):
+        for z in range(CHAMBRE[2], CHAMBRE[3] + 1):
+            p = (x, 84, z)
+            if p != sous_levier and ch.get(p, ("",))[0] in ("minecraft:polished_tuff", "minecraft:waxed_cut_copper") and _libre(ch, (x, 85, z)):
+                ch[p] = S("donjon:caillebotis")
+
+
+def refonte_reservoir(r):
+    """Le Reservoir refait : des hublots dans sa paroi, tous les 20 degres, a deux hauteurs ; des troncons de conduite brises au fond ; des lampes
+    de service mortes sous la voute."""
+    cx, cz = CUVE
+    hublots = {}
+    for p, b in list(r.items()):
+        x, y, z = p
+        if y in (8, 16) and R_RES - 0.5 <= r_de(x, z, CUVE) <= R_RES + 2.5 and not _libre(r, p) \
+                and any(_libre(r, q) for q in ((x + 1, y, z), (x - 1, y, z), (x, y, z + 1), (x, y, z - 1))):
+            deg = math.degrees(math.atan2(x + 0.5 - cx, cz - z - 0.5))
+            k = (y, round(deg / 20) % 18)
+            if k not in hublots or abs(deg - 20 * round(deg / 20)) < hublots[k][0]:
+                hublots[k] = (abs(deg - 20 * round(deg / 20)), p)
+    for _, p in hublots.values():
+        r[p] = S("donjon:hublot")
+    morceaux = ("donjon:conduite_coude", "donjon:conduite_droit", "donjon:conduite_bride", "donjon:conduite_jonction")
+    faces = ("north", "east", "south", "west")
+    for i, ang in enumerate(range(10, 370, 24)):
+        a = math.radians(ang)
+        p = (int(round(cx + (18 + i % 3 * 5) * math.sin(a))), 1, int(round(cz - (18 + i % 3 * 5) * math.cos(a))))
+        if _libre(r, p) and not _libre(r, (p[0], 0, p[2])):
+            r[p] = S(morceaux[i % 4], facing=faces[i % 4])
+    for ang in range(0, 360, 45):
+        a = math.radians(ang)
+        p = (int(round(cx + 16 * math.sin(a))), RES_Y[1], int(round(cz - 16 * math.cos(a))))
+        if _libre(r, p) and not _libre(r, (p[0], p[1] + 1, p[2])):
+            r[p] = S("donjon:lampe_cage", facing="north", allumee=False)
+
+
 @lru_cache(maxsize=None)
 def construire():
     base, infos1 = a1.construire()
@@ -700,6 +765,8 @@ def construire():
     refonte_a(parts["station_a"], sources)
     infos["b"]["armoires"] = refonte_b(parts["station_b"], infos["b"])
     infos["c"]["armoires"] = refonte_c(parts["station_c"])
+    refonte_cheminee(parts["station_cheminee"], infos["d"], sources)
+    refonte_reservoir(parts["station_reservoir"])
     # les raccourcis : une vanne a la sortie de la salle de la pompe, une autre dans la paroi de la Cuve (qui est courbe : la derniere case de paroi avant le vide)
     def vide_cuve(x, y, z):
         return base.get((x, y, z), ("",))[0] == "minecraft:air"

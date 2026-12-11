@@ -329,8 +329,6 @@ def fonctions(infos, infos1, blocs, txt):
     f["station_pompe_faite"] = "\n".join([
         "# [claude-build] Une pompe de plus : son temoin s'allume sur la Coursive ; la Cuve baisse d'un cran (cinematique, ou tout de suite si une autre est en cours) ; a la troisieme, la vanne D se leve.",
         "scoreboard players add #pompes station 1",
-        "execute store result bossbar atelier:station value run scoreboard players get #pompes station",
-        *[f'execute if score #pompes station matches {k} run bossbar set atelier:station name "Station : pompes {k}/3"' for k in (1, 2, 3)],
         *[f"execute if score #pompes station matches {k + 1} run setblock {txt(p)} minecraft:waxed_copper_bulb[lit=true,powered=false]" for k, p in enumerate(temoins)],
         "scoreboard players operation #libre cine = #t cine",
         "execute if score #pompes station matches 1 if score #libre cine matches 0 run function atelier:station_cine_debut_median",
@@ -357,13 +355,10 @@ def fonctions(infos, infos1, blocs, txt):
                                                     f"execute positioned {txt(cases[len(cases) // 2])} run particle minecraft:bubble_column_up ~0.5 ~ ~0.5 1.2 0.3 1.2 0.2 40 force",
                                                     f"execute positioned {txt(cases[len(cases) // 2])} run playsound minecraft:block.piston.contract master @a[distance=..120] ~ ~ ~ 2 {0.5 + 0.08 * (y - rangs_d[0]):.2f}"]) + "\n"
     f["station_vanne_d_ouverte"] = "\n".join(["# [claude-build] La vanne D est levee : la Cheminee est ouverte (fin de la cinematique).", "scoreboard players set #d station 1",
-                                               "function atelier:station_scene_pompe_3",
-                                               'tellraw @a {"text":"Au fond de la Cuve, la vanne D est ouverte.","color":"gold"}']) + "\n"
+                                               "function atelier:station_scene_pompe_3"]) + "\n"
     f["station_vanne_d"] = "\n".join(["# [claude-build] La vanne D se leve : la Cheminee est ouverte.", "scoreboard players set #d station 1", "function atelier:station_scene_pompe_3", *poser_cases(D["vanne_d"], "minecraft:water"),
                                       f"execute positioned {txt(D['vanne_d'][0])} run playsound minecraft:block.piston.contract master @a[distance=..80] ~ ~ ~ 3 0.5",
-                                      'tellraw @a {"text":"Au fond de la Cuve, la vanne D se leve.","color":"gold"}',
-                                      'title @a title {"text":"Va au fond de la Cuve","color":"gold"}',
-                                      'title @a subtitle {"text":"la vanne D est ouverte : la Cheminée","color":"aqua"}']) + "\n"
+                                      ]) + "\n"
     reset += poser_cases(D["vanne_d"], "minecraft:iron_bars[waterlogged=false]") + ["scoreboard players set #d station 0"]
 
     # les cinematiques : la camera suit la surface qui descend (elle reste 3 blocs au dessus) ; la vanne D vue de la Cuve
@@ -390,13 +385,10 @@ def fonctions(infos, infos1, blocs, txt):
     point = lambda k: tuple(depart[i] + (cible[i] - depart[i]) * k for i in range(3))                     # noqa: E731
     cam_d = [(1, depart), (55, point(0.6)), (85, point(0.86)), (DUREE_VANNE_D, point(0.9))]          # elle ralentit et s'arrete devant la vanne pour la regarder s'ouvrir
     vise_d = [(1, cible), (DUREE_VANNE_D, cible)]
-    ev_d = {2: ['title @a[tag=cine] actionbar {"text":"Troisième pompe : la station est prête…","color":"gray"}',
-                "execute as @a[tag=cine] at @s run playsound minecraft:block.beacon.power_select master @s ~ ~ ~ 1 0.6"],
-            30: ['title @a[tag=cine] title {"text":"Va au fond de la Cuve","color":"gold"}', 'title @a[tag=cine] subtitle {"text":"la vanne D","color":"aqua"}'],
+    ev_d = {2: ["execute as @a[tag=cine] at @s run playsound minecraft:block.beacon.power_select master @s ~ ~ ~ 1 0.6"],
             80: ["execute as @a[tag=cine] at @s run playsound minecraft:block.iron_door.open master @s ~ ~ ~ 1 0.5"],
             130: ["function atelier:station_vanne_d_ouverte", f"execute positioned {txt(d0)} run particle minecraft:bubble_column_up ~0.5 ~ ~0.5 1.5 2 1.5 0.2 120 force"],
-            134: [station_cine.son("chime", 0.75)], 140: [station_cine.son("chime", 1.0)], 146: [station_cine.son("chime", 1.5)],
-            150: ['title @a[tag=cine] actionbar {"text":"Plonge jusqu\'au fond de la Cuve : la Cheminée t\'attend","color":"gold"}']}
+            134: [station_cine.son("chime", 0.75)], 140: [station_cine.son("chime", 1.0)], 146: [station_cine.son("chime", 1.5)]}
     for k, y in enumerate(rangs_d):                                                             # la grille monte, une rangee toutes les 8 ticks
         ev_d.setdefault(88 + 8 * k, []).append(f"function atelier:station_vanne_d_rang_{y}")
     scenes["vanne_d"] = {"cles": (cam_d, vise_d), "duree": DUREE_VANNE_D, "centre": txt((int(cxu), a1.SOL, int(czu))), "rayon": 400, "evenements": ev_d}
@@ -430,6 +422,9 @@ def fonctions(infos, infos1, blocs, txt):
     # le courant de la rampe de la Cheminee : idem
     # Le plafond de la rampe est un barrage de planches que la Cape lestee brise (mod : tourbillon) ; la turbine tourne des le depart et le sable des ames du centre porte le courant qui monte.
     lev = txt(D["levier"])
+    tick.append(f"execute if score #vp station matches 0 positioned {txt(D['levier'])} if entity @a[distance=..5,gamemode=!spectator] run function atelier:station_poste_arrivee")
+    f["station_poste_arrivee"] = "# [claude-build] On entre au Poste : la scene montre le levier general (une fois).\nscoreboard players set #vp station 1\nfunction atelier:station_scene_poste\n"
+    reset.append("scoreboard players set #vp station 0")
     tick.append(f"execute if score #lg station matches 0 if block {lev} donjon:levier_station[powered=true] run function atelier:station_levier_general")
     f["station_levier_general"] = "\n".join([
         "# [claude-build] Le levier general : la porte du Poste s'ouvre sur la Coursive ; la bonde de la Cuve s'ouvre en cinematique (ou tout de suite si une autre est en cours).",
@@ -451,8 +446,8 @@ def fonctions(infos, infos1, blocs, txt):
     coin, sel = boite((int(cxu) - rr, int(cxu) + rr, R["y"][0], R["y"][1], int(czu) - rr, int(czu) + rr))
     tick.append(f"execute if score #boss station matches 0 positioned {coin} if entity @a[{sel},gamemode=!spectator] run function atelier:station_boss_debut")
     f["station_boss_debut"] = "\n".join([
-        "# [claude-build] Un joueur arrive dans le Reservoir : le Leviathan surgit.", "scoreboard players set #boss station 1", "function atelier:station_boss_apparition",
-        "function atelier:station_cristaux", 'title @a title {"text":"Le Léviathan","color":"dark_aqua"}', "execute unless entity @e[tag=station_boss] run tellraw @a {\"text\":\"(Le Léviathan n'existe pas dans ce jar du grappin : l'Exutoire s'ouvre.)\",\"color\":\"gray\"}"]) + "\n"
+        "# [claude-build] Un joueur arrive dans le Reservoir : le Leviathan surgit ; la scene le montre, et ses cristaux.", "scoreboard players set #boss station 1", "function atelier:station_boss_apparition",
+        "function atelier:station_cristaux", "function atelier:station_scene_leviathan"]) + "\n"
     f["station_cristaux"] = "\n".join(["# [claude-build] Les cristaux des mers (mod donjon) apparaissent sur les piliers de l'anneau : tant qu'il en reste, ils soignent le Leviathan ; un coup en brise un.",
                                        *[f"summon donjon:cristal_marin {txt((x + 0.5, y, z + 0.5))} {{ShowBottom:0b,Tags:[\"station_cristal\",\"station_emb\"]}}" for (x, y, z) in R["cristaux"]],
                                        *[f"execute positioned {txt((x + 0.5, y, z + 0.5))} run particle minecraft:glow ~ ~ ~ 0.6 0.6 0.6 0.1 30 force" for (x, y, z) in R["cristaux"]],
@@ -464,7 +459,7 @@ def fonctions(infos, infos1, blocs, txt):
     f["station_boss_vaincu"] = "\n".join([
         "# [claude-build] Le Leviathan est vaincu : six coffres apparaissent au fond, l'Exutoire s'ouvre, un courant ascendant ramene a la surface.", "scoreboard players set #boss station 2", "kill @e[tag=station_cristal]",
         *coffres_de_boss(R["coffres_boss"], R["centre"]),
-        'title @a title {"text":"Le Léviathan est vaincu","color":"gold"}', "schedule function atelier:station_sortie_scene 60t"]) + "\n"
+        "schedule function atelier:station_sortie_scene 60t"]) + "\n"
     ex = R["exutoire"]
     cible = ((min(p[0] for p in ex) + max(p[0] for p in ex)) / 2 + 0.5, (min(p[1] for p in ex) + max(p[1] for p in ex)) / 2 + 0.5, ex[0][2] + 0.5)
     f["station_sortie_ouvrir"] = "\n".join([
@@ -479,7 +474,7 @@ def fonctions(infos, infos1, blocs, txt):
         "execute if score #libre cine matches 0 run function atelier:station_cine_debut_sortie",
         "execute unless score #libre cine matches 0 run function atelier:station_sortie_ouvrir"]) + "\n"
     scenes["sortie"] = {"cles": sc.travelling(cible, (cible[0] + 3.0, cible[1] + 4.0, cible[2] - 20.0)), "duree": 120, "centre": txt(R["boss"]), "rayon": 120,
-                        "evenements": {10: ['title @a[tag=cine] actionbar {"text":"La porte de sortie…","color":"aqua"}'], 45: ["function atelier:station_sortie_ouvrir"],
+                        "evenements": {45: ["function atelier:station_sortie_ouvrir"],
                                        60: [station_cine.son("chime", 1.0)], 66: [station_cine.son("chime", 1.26)], 72: [station_cine.son("chime", 1.5)]}}
     lac = R["lac"]                                                                              # le centre de la salle de sortie (sous terre)
     tick.append(f"execute if score #boss station matches 2 positioned {txt(lac)} if entity @a[distance=..10] run function atelier:station_victoire")
@@ -491,7 +486,7 @@ def fonctions(infos, infos1, blocs, txt):
     tick.append(f"execute if score #boss station matches 2.. positioned {coin_d} as @a[dx={dx1 - dx0},dy=1,dz={dz1 - dz0},gamemode=!spectator] run function atelier:station_sortie")
     f["station_sortie"] = "\n".join(["# [claude-build] La dalle de sortie : elle ramene a l'entree du donjon (le pavillon, en surface).",
                                      f"tp @s {txt(infos1['entree'])} 180 0", "playsound minecraft:entity.enderman.teleport master @s ~ ~ ~ 1 1.2"]) + "\n"
-    f["station_victoire"] = "\n".join(["# [claude-build] Retour a la lumiere.", "scoreboard players set #boss station 3", 'title @a title {"text":"La Station est vaincue","color":"gold"}',
+    f["station_victoire"] = "\n".join(["# [claude-build] Retour a la lumiere.", "scoreboard players set #boss station 3",
                                        f"execute positioned {txt(lac)} run particle minecraft:firework ~ ~2 ~ 3 2 3 0.1 120", f"playsound minecraft:ui.toast.challenge_complete master @a {txt(lac)} 2 1"]) + "\n"
     reset += ["schedule clear atelier:station_sortie_scene", "kill @e[tag=station_boss]", "kill @e[tag=station_cristal]", *poser_cases(R["exutoire"] + R["grille_puits"], "minecraft:iron_bars[waterlogged=true]"), *remettre(R["sable"]), "scoreboard players set #boss station 0"]
     for drapeau in ("#a3", "#a4", "#b2", "#b3", "#rotor"):
@@ -499,6 +494,6 @@ def fonctions(infos, infos1, blocs, txt):
     return f, tick, reset, scenes
 
 
-VARIABLES = ("#niv", "#pompes", "#pA", "#pB", "#pC", "#a3", "#a4", "#b2", "#b3", "#rotor", "#pl1", "#pl2", "#pl3", "#vap",
+VARIABLES = ("#vc", "#vp", "#niv", "#pompes", "#pA", "#pB", "#pC", "#a3", "#a4", "#b2", "#b3", "#rotor", "#pl1", "#pl2", "#pl3", "#vap",
              "#g1", "#g2", "#c1a", "#c1b", "#c1t", "#w1", "#w3", "#d", "#dvu", "#lg", "#boss", "#rvn", "#sm", "#rca", "#rcb", "#rcc")
 

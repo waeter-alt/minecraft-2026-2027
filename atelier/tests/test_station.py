@@ -500,7 +500,7 @@ class TestVannesEtBarrages(unittest.TestCase):
                  "minecraft:barrier")                     # invisible : celle de la porte du Vestiaire, qui se leve pendant la scene « cape »
         o = ds.ORIGINE
         for nom in ("plaque1", "plaque2", "plaque3", "scaph", "scaph_grille", "depart", "volant_1", "volant_2", "volant_3", "cape", "levier_sas",
-                    "bouche_a", "bouche_b", "bouche_c", "valves_c", "pompe_1", "pompe_2", "pompe_3"):
+                    "bouche_a", "bouche_b", "bouche_c", "valves_c", "pompe_1", "pompe_2", "pompe_3", "poste", "leviathan"):
             images = [l.split() for l in lignes(f"station_cine_{nom}") if " run tp @e[type=minecraft:item_display,tag=cine_cam] " in l]
             self.assertGreater(len(images), 60, nom)
             for mots in images:
@@ -958,3 +958,50 @@ class TestRefonteC(unittest.TestCase):
         for nom in ("station_cine_median", "station_cine_bas", "station_baisse_median", "station_baisse_bas", "station_cine_pompe_1"):
             self.assertNotIn("tellraw", F[nom], nom)
             self.assertNotIn("actionbar", F[nom], nom)
+
+
+class TestRefonteFin(unittest.TestCase):
+    """La Cheminee, le Poste, le Reservoir et l'Exutoire (tache 9) ; plus aucun texte qui guide, nulle part."""
+    CH = PARTS["station_cheminee"]
+    RE = PARTS["station_reservoir"]
+
+    def test_une_lampe_par_lacet_de_la_rampe(self):
+        lampes = sorted(p[1] for p, b in self.CH.items() if b[0] == "donjon:lampe_cage" and dict(b[1])["allumee"] in (True, "true")
+                        and s2.r_de(p[0], p[2], s2.CHEM) <= s2.R_CHEM)
+        self.assertEqual(len(lampes), 3)
+        self.assertTrue(all(b - a >= 8 for a, b in zip(lampes, lampes[1:])), lampes)
+
+    def test_un_rotor_en_marche_pres_de_la_turbine(self):
+        cx, y, cz = INFOS2["d"]["turbine"]["centre"]
+        self.assertTrue([p for p, b in self.CH.items() if b[0] == "donjon:rotor_turbine" and dict(b[1])["marche"] in (True, "true")
+                         and abs(p[0] - cx) + abs(p[1] - y) + abs(p[2] - cz) <= 5])
+
+    def test_le_poste_armoires_et_caillebotis(self):
+        armoires = [p for p, b in self.CH.items() if b[0] == "donjon:armoire_elec" and s2.POSTE[0] <= p[0] <= s2.POSTE[1]]
+        self.assertGreaterEqual(len(armoires), 3)
+        self.assertGreaterEqual(sum(1 for (x, y, z), b in self.CH.items() if b[0] == "donjon:caillebotis" and y == 84 and s2.POSTE[0] <= x <= s2.POSTE[1]), 20)
+        lx, ly, lz = INFOS2["d"]["levier"]
+        self.assertNotEqual(self.CH[(lx, ly - 1, lz)][0], "donjon:caillebotis")             # le levier reste pose sur un bloc plein
+
+    def test_le_reservoir_hublots_conduites_brisees_lampes_mortes(self):
+        self.assertGreaterEqual(sum(1 for b in self.RE.values() if b[0] == "donjon:hublot"), 12)
+        self.assertGreaterEqual(sum(1 for b in self.RE.values() if b[0].startswith("donjon:conduite_")), 10)
+        mortes = [b for b in self.RE.values() if b[0] == "donjon:lampe_cage"]
+        self.assertGreaterEqual(len(mortes), 6)
+        self.assertTrue(all(dict(b[1])["allumee"] in (False, "false") for b in mortes))
+
+    def test_scenes_de_la_fin(self):
+        self.assertIn("function atelier:station_scene_poste", "\n".join(F.values()))
+        self.assertIn("function atelier:station_scene_leviathan", F["station_boss_debut"])
+        for nom in ("poste", "leviathan", "bonde", "sortie"):
+            self.assertIn(f"station_cine_{nom}", F)
+
+    def test_station_sans_texte_qui_guide(self):
+        permis = ("station_reset", "station_pose")                                          # la remise a zero, la pose et son lien
+        for nom, texte in F.items():
+            if not nom.startswith("station_") or nom.startswith(permis):
+                continue
+            for mot in ("tellraw", "title @", "actionbar", "bossbar set atelier:station name", "bossbar set atelier:station players", "bossbar set atelier:station_chrono name"):
+                self.assertNotIn(mot, texte, nom)
+        self.assertIn("bossbar remove atelier:station\n", F["station_charger"])           # la vieille barre « pompes n/3 » d'un monde deja joue
+        self.assertNotIn("bossbar add atelier:station \"", F["station_charger"])
