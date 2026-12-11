@@ -84,6 +84,10 @@ public final class FouleClient
     private static final int REVOIR = 4;
     /** A light tint of each one's clothes and face (ARGB), so two passers-by of the same role are never twins. */
     private static int[] teinte = new int[0];
+    /** Each one's height, times a player's (from 0.9 to 1.03). */
+    private static float[] taille = new float[0];
+    /** Tones the tint picks from (red, green, blue factors): plain, warm, cool, faded green. */
+    private static final float[][] TONS = {{1f, 1f, 1f}, {1f, 0.9f, 0.78f}, {0.85f, 0.92f, 1f}, {0.92f, 0.97f, 0.82f}};
     private static final BlockPos.MutableBlockPos CASE = new BlockPos.MutableBlockPos();
 
     static
@@ -143,6 +147,7 @@ public final class FouleClient
         visX = new double[n];
         visZ = new double[n];
         teinte = new int[n];
+        taille = new float[n];
         final List<FouleSim.Passant> list = s.passants();
         for (int i = 0; i < n; i++)
         {
@@ -157,9 +162,10 @@ public final class FouleClient
             h = (h ^ (h >>> 33)) * 0xC4CEB9FE1A85EC53L;
             h ^= h >>> 33;
             cote[i] = ((h & 0xFFFF) / 65535.0) * 2 - 1;
-            final float clair = 0.84f + 0.16f * ((h >>> 16) & 0xFF) / 255f;
-            final float chaud = 0.94f + 0.06f * ((h >>> 24) & 0xFF) / 255f;
-            teinte[i] = 0xFF000000 | canal(clair) << 16 | canal(clair * (0.5f + chaud / 2)) << 8 | canal(clair * chaud * chaud);
+            final float clair = 0.78f + 0.22f * ((h >>> 16) & 0xFF) / 255f;
+            final float[] ton = TONS[(int) ((h >>> 24) & 0xFF) % TONS.length];
+            teinte[i] = 0xFF000000 | canal(clair * ton[0]) << 16 | canal(clair * ton[1]) << 8 | canal(clair * ton[2]);
+            taille[i] = 0.9f + 0.13f * ((h >>> 32) & 0xFF) / 255f;
         }
         sim = s;
         InterregneMod.LOGGER.info("Cité : foule reçue, {} passants sur {} blocs de voie", n, Math.round(s.graphe().longueur()));
@@ -174,6 +180,7 @@ public final class FouleClient
         lie = false;
         x0 = y0 = z0 = x1 = y1 = z1 = decalX = decalZ = cote = coteX = coteZ = visX = visZ = new double[0];
         teinte = new int[0];
+        taille = new float[0];
         lacet0 = lacet1 = pas0 = pas1 = ampleur0 = ampleur1 = new float[0];
         parle = new long[0];
     }
@@ -391,6 +398,11 @@ public final class FouleClient
     public static int teinte(final int i)
     {
         return teinte[i];
+    }
+
+    public static float taille(final int i)
+    {
+        return taille[i];
     }
 
     public static float ampleur(final int i, final float t)

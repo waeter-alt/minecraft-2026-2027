@@ -159,7 +159,8 @@ public final class FouleRenderer
                 pose.pushPose();
                 pose.translate(px[i] - cam.x, py[i] - cam.y, pz[i] - cam.z);
                 pose.mulPose(Axis.YP.rotationDegrees(180f - FouleClient.lacet(i, t)));
-                pose.scale(-ECHELLE, -ECHELLE, ECHELLE);
+                final float e = ECHELLE * FouleClient.taille(i);
+                pose.scale(-e, -e, e);
                 pose.translate(0f, -1.501f, 0f);
                 model.renderToBuffer(pose, out, lumiere(mc, i), OverlayTexture.NO_OVERLAY, FouleClient.teinte(i));
                 pose.popPose();
@@ -235,8 +236,10 @@ public final class FouleRenderer
             final float z = (float) (pz[i] - cam.z);
             final float len = Math.max(1e-3f, Mth.sqrt(x * x + z * z));
             // Looking along (x, z), the viewer's right hand is (-z, x)
-            final float rx = -z / len * LARGE / 2f;
-            final float rz = x / len * LARGE / 2f;
+            final float taille = FouleClient.taille(i);
+            final float haut = HAUT * taille;
+            final float rx = -z / len * LARGE * taille / 2f;
+            final float rz = x / len * LARGE * taille / 2f;
             final float nx = -x / len;
             final float nz = -z / len;
             // Front picture when the passer-by faces the camera (Minecraft's yaw: 0 looks south, +z)
@@ -250,8 +253,8 @@ public final class FouleRenderer
             final int teinte = FouleClient.teinte(i);
             out.addVertex(m, x - rx, y, z - rz).setColor(teinte).setUv(u0, v1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(nx, 0f, nz);
             out.addVertex(m, x + rx, y, z + rz).setColor(teinte).setUv(u1, v1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(nx, 0f, nz);
-            out.addVertex(m, x + rx, y + HAUT, z + rz).setColor(teinte).setUv(u1, v0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(nx, 0f, nz);
-            out.addVertex(m, x - rx, y + HAUT, z - rz).setColor(teinte).setUv(u0, v0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(nx, 0f, nz);
+            out.addVertex(m, x + rx, y + haut, z + rz).setColor(teinte).setUv(u1, v0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(nx, 0f, nz);
+            out.addVertex(m, x - rx, y + haut, z - rz).setColor(teinte).setUv(u0, v0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(nx, 0f, nz);
             dessinesImposteurs++;
         }
         if (type != null)
