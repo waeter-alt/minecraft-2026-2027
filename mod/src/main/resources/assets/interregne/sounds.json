@@ -827,6 +827,24 @@
       }
     ]
   },
+  "arene.objet.grenade_grave": {
+    "subtitle": "subtitles.interregne.arene.objet.grenade_grave",
+    "sounds": [
+      {
+        "name": "minecraft:entity.generic.explode",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.objet.grenade_queue": {
+    "subtitle": "subtitles.interregne.arene.objet.grenade_queue",
+    "sounds": [
+      {
+        "name": "minecraft:entity.lightning_bolt.thunder",
+        "type": "event"
+      }
+    ]
+  },
   "arene.objet.fumigene": {
     "subtitle": "subtitles.interregne.arene.objet.fumigene",
     "sounds": [

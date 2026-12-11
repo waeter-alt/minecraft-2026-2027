@@ -3,6 +3,7 @@ package fr.kodistan.interregne.arena;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.serialization.MapCodec;
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.arena.entity.ArenaSmokeCloud;
@@ -10,14 +11,18 @@ import fr.kodistan.interregne.arena.entity.ArenaThrownItem;
 import fr.kodistan.interregne.arena.item.ArenaGadgetItem;
 import fr.kodistan.interregne.arena.item.ArenaVampirismEffect;
 import fr.kodistan.interregne.network.ArenaFxPayload;
+import fr.kodistan.interregne.network.ArenaShakePayload;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleType;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -68,10 +73,13 @@ public final class ArenaItemParts
     private static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(Registries.ENTITY_TYPE, InterregneMod.MODID);
     private static final DeferredRegister<MobEffect> EFFECTS = DeferredRegister.create(Registries.MOB_EFFECT, InterregneMod.MODID);
     private static final DeferredRegister<CreativeModeTab> TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, InterregneMod.MODID);
+    private static final DeferredRegister<ParticleType<?>> PARTICLES = DeferredRegister.create(Registries.PARTICLE_TYPE, InterregneMod.MODID);
 
     /** The client draws what this channel sends ({@code totem}: the animation of the saved player). */
     public static final String FX_CHANNEL = "objet";
     public static final String TOTEM_KIND = "totem";
+    /** The grenade's burst (flash, sparks, debris, ring, lingering smoke), drawn by the client at the impact. */
+    public static final String GRENADE_KIND = "grenade";
 
     public static final DeferredItem<ArenaGadgetItem> GRENADE = ITEMS.registerItem("arena_grenade", properties -> new ArenaGadgetItem(
       ArenaThrownItem.GRENADE, "Grenade", List.of("Se lance. Explose à l'impact,", "ou après 2 s. Ne casse rien."), properties));
@@ -103,6 +111,23 @@ public final class ArenaItemParts
              .fireImmune()
              .build("arena_smoke_cloud"));
 
+    /** A puff of the smoke bomb's cloud, with its own life and size (retours 2, conception 2.2). */
+    public static final DeferredHolder<ParticleType<?>, ParticleType<ArenaSmokeOptions>> SMOKE_PARTICLE = PARTICLES.register("arena_smoke",
+      () -> new ParticleType<ArenaSmokeOptions>(true)
+      {
+          @Override
+          public MapCodec<ArenaSmokeOptions> codec()
+          {
+              return ArenaSmokeOptions.CODEC;
+          }
+
+          @Override
+          public StreamCodec<? super RegistryFriendlyByteBuf, ArenaSmokeOptions> streamCodec()
+          {
+              return ArenaSmokeOptions.STREAM_CODEC;
+          }
+      });
+
     public static final DeferredHolder<MobEffect, ArenaVampirismEffect> VAMPIRISM = EFFECTS.register("vampirisme", ArenaVampirismEffect::new);
 
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> TAB = TABS.register("arene", () -> CreativeModeTab.builder()
@@ -118,6 +143,8 @@ public final class ArenaItemParts
       .build());
 
     public static final SoundEvent GRENADE_SOUND = ArenaSounds.of("arene.objet.grenade");
+    public static final SoundEvent GRENADE_LOW_SOUND = ArenaSounds.of("arene.objet.grenade_grave");
+    public static final SoundEvent GRENADE_TAIL_SOUND = ArenaSounds.of("arene.objet.grenade_queue");
     public static final SoundEvent SMOKE_SOUND = ArenaSounds.of("arene.objet.fumigene");
     public static final SoundEvent LIGHTNING_SOUND = ArenaSounds.of("arene.objet.foudre");
     public static final SoundEvent PEARL_SOUND = ArenaSounds.of("arene.objet.perle");
@@ -128,6 +155,12 @@ public final class ArenaItemParts
       ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "arene_presse"));
 
     public static final float GRENADE_POWER = 2.5F;
+    /** Players this close to a grenade feel it shake their camera (retours 2, conception 1.2). */
+    public static final double GRENADE_SHAKE_RANGE = 14;
+    public static final float GRENADE_SHAKE_MAX = 2.2F;
+    public static final int GRENADE_SHAKE_TICKS = 10;
+    /** Players this close see the grenade's burst. */
+    public static final double GRENADE_FX_RANGE = 64;
     public static final float LIGHTNING_DAMAGE = 7;
     public static final double LIGHTNING_RADIUS = 2.5;
     /** Health left by the totem: one heart. */
@@ -144,6 +177,7 @@ public final class ArenaItemParts
         ENTITIES.register(modBus);
         EFFECTS.register(modBus);
         TABS.register(modBus);
+        PARTICLES.register(modBus);
 
         NeoForge.EVENT_BUS.addListener(LivingDamageEvent.Post.class, ArenaItemParts::onDamage);
         NeoForge.EVENT_BUS.addListener(AddReloadListenerEvent.class, event -> event.addListener(new ArenaPickups.FixedReader()));
@@ -219,7 +253,7 @@ public final class ArenaItemParts
                 // No block broken (ArenaWorldGuard keeps only the living among the entities); the thrower is spared by sparesThrower
                 level.explode(thrown, thrown.damageSources().explosion(thrown, thrown.getOwner()), null, at.x, at.y, at.z, GRENADE_POWER, false,
                   Level.ExplosionInteraction.NONE);
-                level.playSound(null, at.x, at.y, at.z, GRENADE_SOUND, SoundSource.PLAYERS, 2, 1);
+                grenadeBurst(level, at);
             }
             case ArenaThrownItem.SMOKE ->
             {
@@ -238,6 +272,43 @@ public final class ArenaItemParts
             {
             }
         }
+    }
+
+    /**
+     * What makes a grenade felt (retours 2, conception 1.2), its damage left to {@code explode}: three sounds played
+     * together (a capped volume is only louder by stacking, lower by pitch), the burst drawn by the players near, the
+     * camera shaken for the closest, thrower included.
+     */
+    private static void grenadeBurst(final ServerLevel level, final Vec3 at)
+    {
+        level.playSound(null, at.x, at.y, at.z, GRENADE_SOUND, SoundSource.PLAYERS, 4, 0.6F);
+        level.playSound(null, at.x, at.y, at.z, GRENADE_LOW_SOUND, SoundSource.PLAYERS, 3, 0.45F);
+        level.playSound(null, at.x, at.y, at.z, GRENADE_TAIL_SOUND, SoundSource.PLAYERS, 1.2F, 1.6F);
+        final ArenaFxPayload burst = ArenaFxPayload.at(FX_CHANNEL, GRENADE_KIND, at, 0xFFB040, 60, GRENADE_POWER);
+        for (final ServerPlayer player : level.players())
+        {
+            final double distance = player.position().distanceTo(at);
+            if (distance > GRENADE_FX_RANGE)
+            {
+                continue;
+            }
+            PacketDistributor.sendToPlayer(player, burst);
+            final float shake = grenadeShake(distance);
+            if (shake > 0)
+            {
+                PacketDistributor.sendToPlayer(player, new ArenaShakePayload(shake, GRENADE_SHAKE_TICKS));
+            }
+        }
+    }
+
+    /** The camera shake of a grenade at this distance: {@link #GRENADE_SHAKE_MAX} on it, none from {@link #GRENADE_SHAKE_RANGE}. */
+    static float grenadeShake(final double distance)
+    {
+        if (distance >= GRENADE_SHAKE_RANGE)
+        {
+            return 0;
+        }
+        return (float) (GRENADE_SHAKE_MAX * (1 - Math.max(0, distance) / GRENADE_SHAKE_RANGE));
     }
 
     private static void lightning(final ServerLevel level, final ArenaThrownItem thrown, final Vec3 at)
