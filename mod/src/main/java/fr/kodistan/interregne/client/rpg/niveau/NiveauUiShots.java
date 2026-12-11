@@ -88,7 +88,34 @@ public final class NiveauUiShots
     {
         return new UiScenarios.Target(nom, 0, () -> {
             Minecraft.getInstance().setScreen(null);
+            exigerHudLibre(nom);
             MonteeNiveauHud.figer(t, montees, gain, nonDepenses, gaucher);
         });
+    }
+
+    /**
+     * Fails a HUD target whose scene can't show: UiShot logs the exception as an {@code ERROR at <target>} line and
+     * takes no picture. Without it a dead player's death screen (vanilla reopens it on {@code setScreen(null)}) or a menu
+     * was captured instead, with no layout problem to report.
+     */
+    public static void exigerHudLibre(final String cible)
+    {
+        final Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null)
+        {
+            throw new IllegalStateException("UiShot " + cible + " : aucun joueur en jeu");
+        }
+        if (mc.player.isDeadOrDying())
+        {
+            throw new IllegalStateException("UiShot " + cible + " : joueur mort, le monde de test le fait mourir");
+        }
+        if (mc.screen != null)
+        {
+            throw new IllegalStateException("UiShot " + cible + " : écran inattendu " + mc.screen.getClass().getSimpleName() + " au lieu du HUD");
+        }
+        if (mc.options.hideGui)
+        {
+            throw new IllegalStateException("UiShot " + cible + " : HUD masqué (F1)");
+        }
     }
 }

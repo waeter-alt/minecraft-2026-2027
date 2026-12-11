@@ -4,6 +4,7 @@ import com.minecolonies.api.colony.IColonyView;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.client.dev.DevOverrides;
 import fr.kodistan.interregne.client.dev.UiScenarios;
+import fr.kodistan.interregne.client.rpg.niveau.NiveauUiShots;
 import fr.kodistan.interregne.rpg.RpgCompat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -157,7 +158,11 @@ public final class LiaisonUiShots
             final LocalPlayer player = mc.player;
             if (player == null || mc.level == null)
             {
-                return;
+                throw new IllegalStateException("UiShot liaison : aucun joueur en jeu");
+            }
+            if (player.isDeadOrDying())
+            {
+                throw new IllegalStateException("UiShot liaison : joueur mort, le monde de test le fait mourir");
             }
             DevOverrides.purse = purse;
             final SpellBindingScreenHandler menu = new SpellBindingScreenHandler(Integer.MAX_VALUE - 7, player.getInventory());
@@ -178,6 +183,11 @@ public final class LiaisonUiShots
                 }
             }
             mc.setScreen(TableLiaisonScreen.pourUiShot(menu, player.getInventory()));
+            if (!(mc.screen instanceof TableLiaisonScreen))
+            {
+                throw new IllegalStateException("UiShot liaison : écran inattendu " + (mc.screen == null ? "aucun" : mc.screen.getClass().getSimpleName())
+                  + " au lieu de la Table de Liaison");
+            }
         }
 
         private static void offers(final SpellBindingScreenHandler menu, final ItemStack stack)
@@ -207,10 +217,8 @@ public final class LiaisonUiShots
         private static void hotbar()
         {
             final Minecraft mc = Minecraft.getInstance();
-            if (mc.player == null || mc.level == null)
-            {
-                return;
-            }
+            mc.setScreen(null);
+            NiveauUiShots.exigerHudLibre("liaison-hotbar");
             final ItemStack wand = stack("wizards:wand_netherite_arcane");
             final List<Holder<Spell>> pool = pool(wand);
             for (int i = 0; i < pool.size() && i < 4; i++)
@@ -219,7 +227,6 @@ public final class LiaisonUiShots
             }
             final int selected = mc.player.getInventory().selected;
             mc.player.getInventory().setItem(selected, wand);
-            mc.setScreen(null);
         }
     }
 }

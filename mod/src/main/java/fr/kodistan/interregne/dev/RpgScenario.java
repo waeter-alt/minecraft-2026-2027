@@ -19,6 +19,9 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Tuple;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameRules;
@@ -100,6 +103,7 @@ public final class RpgScenario implements Scenario
           "time set 6000",
           "gamerule doWeatherCycle false",
           "weather clear",
+          "difficulty peaceful",
           "gamerule doMobSpawning false",
           "gamerule doPatrolSpawning false",
           "gamerule doTraderSpawning false",
@@ -109,8 +113,6 @@ public final class RpgScenario implements Scenario
             server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withPermission(4).withSuppressedOutput(), command);
             out.add(command);
         }
-        level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class,
-          AABB.ofSize(colony.getCenter().getCenter(), 400, 400, 400)).forEach(m -> m.discard());
 
         final var owner = colony.getPermissions().getOwnerName();
         out.add("colonie " + colony.getName() + ", propriétaire " + owner);
@@ -215,6 +217,7 @@ public final class RpgScenario implements Scenario
 
         spawn = origin.offset(0, 0, 3);
         level.setDefaultSpawnPos(spawn, 180.0F);
+        out.add("difficulté paisible, monstres retirés : " + sweepEnemies(level));
         out.add("table de liaison en " + table.toShortString() + ", " + chests.size() + " coffres derrière, apparition en "
           + spawn.toShortString() + " face au nord");
         return out;
@@ -268,6 +271,12 @@ public final class RpgScenario implements Scenario
         final GameRules rules = level.getGameRules();
         out.add(check("jour fixe, ni météo ni monstres", !rules.getBoolean(GameRules.RULE_DAYLIGHT)
           && !rules.getBoolean(GameRules.RULE_WEATHER_CYCLE) && !rules.getBoolean(GameRules.RULE_DOMOBSPAWNING)));
+        out.add(check("difficulté paisible (" + level.getDifficulty().getKey() + ")", level.getDifficulty() == Difficulty.PEACEFUL));
+        // Chunks read while searching free ground bring their saved monsters in after the setup sweep: swept again here,
+        // before the world is saved. Those in chunks never loaded go on their own in peaceful, as soon as they load.
+        out.add("monstres chargés depuis, retirés : " + sweepEnemies(level));
+        final Map<String, Integer> left = enemies(level);
+        out.add(check("aucun monstre chargé restant" + (left.isEmpty() ? "" : " : " + left), left.isEmpty()));
         out.add(check("point d'apparition devant la table " + spawn.toShortString(), level.getSharedSpawnPos().equals(spawn)));
         out.add(check("commandes autorisées dans level.dat", level.getServer().getWorldData().isAllowCommands()));
         level.getServer().saveEverything(false, true, true);
@@ -277,6 +286,43 @@ public final class RpgScenario implements Scenario
             out.removeLast();
         }
         return out;
+    }
+
+    /**
+     * Discards every loaded hostile mob. Slimes are {@link Enemy} but not {@code Monster}: the first version only swept
+     * {@code Monster}, and a slime of SandboxV2 killed the player in the copied world.
+     *
+     * @return the count of each type removed, {@code {}} when none
+     */
+    private static Map<String, Integer> sweepEnemies(final ServerLevel level)
+    {
+        final Map<String, Integer> removed = new LinkedHashMap<>();
+        final List<Entity> found = new ArrayList<>();
+        level.getAllEntities().forEach(e -> {
+            if (e instanceof Enemy && e.isAlive())
+            {
+                found.add(e);
+            }
+        });
+        for (final Entity e : found)
+        {
+            removed.merge(BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).toString(), 1, Integer::sum);
+            e.discard();
+        }
+        return removed;
+    }
+
+    private static Map<String, Integer> enemies(final ServerLevel level)
+    {
+        final Map<String, Integer> alive = new LinkedHashMap<>();
+        for (final Entity e : level.getAllEntities())
+        {
+            if (e instanceof Enemy && e.isAlive())
+            {
+                alive.merge(BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).toString(), 1, Integer::sum);
+            }
+        }
+        return alive;
     }
 
     /**

@@ -18,7 +18,7 @@ Le script ne suppose rien de déjà en place :
    (`dev/RpgScenario`) ;
 3. il refuse le résultat si `run/server/scenario/done.txt` manque, contient `FAIL` ou `ERROR`, ou n'a pas
    `PASS monde RPG prêt` ;
-4. il met `allowCommands=1` dans `level.dat`, en retire le joueur solo hérité de SandboxV2 (`Data.Player`), retire
+4. il vérifie que `level.dat` est en paisible (`Difficulty=0`), met `allowCommands=1`, en retire le joueur solo hérité de SandboxV2 (`Data.Player`), retire
    `playerdata` et copie le monde dans `run/client/saves/RPG_sorts_xp`. Le joueur apparaît donc devant la table, en
    survie, inventaire vide.
    L'ancien monde du même nom va dans `run/client/saves-old/RPG_sorts_xp_precedent`.
@@ -47,7 +47,11 @@ table, face au nord.
 - **Trésor régional** de la colonie rempli de ce que coûtent ces deux améliorations (prix lus dans la config), et les
   **caisses** nécessaires rangées dans l'entrepôt. Si l'entrepôt est plein, elles sont dans un coffre « Caisses » à
   gauche du point d'apparition : les prendre sur soi.
-- **Règles** : midi fixe, ni météo ni monstres, commandes autorisées.
+- **Règles** : midi fixe, pas de météo, commandes autorisées, **difficulté paisible**. Les gamerules seules ne
+  suffisaient pas : un slime déjà présent dans SandboxV2 (sauvé dans un chunk non chargé) a tué le joueur au premier
+  lancement. En paisible, le jeu retire tout monstre dès que son chunk se charge, la faim ne baisse pas et la vie
+  remonte seule. `done.txt` vérifie la difficulté et qu'aucun monstre chargé ne reste ; le script refuse aussi un
+  `level.dat` qui ne serait pas en paisible.
 
 Le joueur arrive **en survie**, inventaire vide. C'est voulu : en créatif, la liaison et les constructions sont gratuites
 et ne donnent aucune XP. `/gamemode creative` reste possible pour se déplacer, mais il faut repasser en survie avant de

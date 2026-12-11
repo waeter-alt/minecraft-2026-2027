@@ -11,10 +11,11 @@
 # 2. copie SandboxV2 vers run/server/<nom>, sauvegarde run/server/server.properties et écrit le sien (level-name=<nom>),
 #    run/server/eula.txt et run/server/scenario/request.properties (scenario=rpg, stop=true) ;
 # 3. lance ./gradlew runServer : le scénario `rpg` (dev/RpgScenario) pose la table de liaison, les coffres d'armes et
-#    de couronnes, remplit le trésor pour l'amélioration de l'hôtel de ville et d'une hutte, fixe le jour, écrit
+#    de couronnes, remplit le trésor pour l'amélioration de l'hôtel de ville et d'une hutte, fixe le jour, passe en
+#    difficulté paisible et retire les monstres (slimes compris), écrit
 #    run/server/scenario/done.txt et arrête le serveur ;
 # 4. refuse le résultat si done.txt manque, contient FAIL / ERROR ou n'a pas « PASS monde RPG prêt » ;
-# 5. force allowCommands=1 dans level.dat (commandes et /gamemode creative permis), retire playerdata (le joueur
+# 5. vérifie Difficulty=0 (paisible) dans level.dat, force allowCommands=1 (commandes et /gamemode creative permis), retire playerdata (le joueur
 #    apparaît devant la table, inventaire vide) et copie le monde vers run/client/saves/<nom> (l'ancien va dans
 #    run/client/saves-old/<nom>_precedent) ;
 # 6. rétablit server.properties, même en cas d'échec (trap).
@@ -75,6 +76,7 @@ motd=$NOM
 spawn-protection=0
 max-tick-time=-1
 online-mode=false
+difficulty=peaceful
 EOF
 echo "eula=true" > "$SERVER/eula.txt"
 printf 'scenario=rpg\nticks=40\nevery=20\nstop=true\n' > "$SERVER/scenario/request.properties"
@@ -150,10 +152,15 @@ flags = [e for e in level if e[1] == 'allowCommands']
 if not flags:
     sys.exit("ÉCHEC : allowCommands introuvable dans " + path)
 flags[0][2] = 1
+# Paisible : un slime de SandboxV2, sauvé dans un chunk non chargé pendant le scénario, a tué le joueur au premier
+# lancement client (Health 0, inventaire perdu). Le scénario passe déjà en paisible ; on le refuse si ce n'est pas écrit.
+diff = [e for e in level if e[1] == 'Difficulty']
+if not diff or diff[0][2] != 0:
+    sys.exit("ÉCHEC : Difficulty=%s dans %s, paisible (0) attendu" % (diff[0][2] if diff else 'absent', path))
 level[:] = [e for e in level if e[1] != 'Player']
 with gzip.open(path, 'wb') as f:
     f.write(struct.pack('>b', root_type) + write_name(root_name) + dump(root_type, root))
-print("rpg_test_world : allowCommands=1, joueur solo retiré dans", path)
+print("rpg_test_world : allowCommands=1, difficulté paisible, joueur solo retiré dans", path)
 PY
 
 SAVES=run/client/saves
