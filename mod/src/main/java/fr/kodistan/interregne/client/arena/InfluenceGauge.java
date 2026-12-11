@@ -30,7 +30,7 @@ import java.util.Map;
  *   figure blinks gold. The capture is worked out here from the objectives the client already has (position, radius,
  *   progress, contested, holder), run on between two packets: no network change.</li>
  *   <li>Each gain the server sends (channel {@code influence}: kill, bounty, streak, objective) flies as a « +N » from
- *   the right of the crosshair to the right of the gauge, then flashes, chimes, and the figure rolls up.</li>
+ *   the left of the crosshair to the right of the gauge, then flashes, chimes, and the figure rolls up.</li>
  * </ul>
  */
 public final class InfluenceGauge
