@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "donjon:block/piscine/ligne_eau"
+    },
+    "facing=east": {
+      "model": "donjon:block/piscine/ligne_eau",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "donjon:block/piscine/ligne_eau",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "donjon:block/piscine/ligne_eau",
+      "y": 270
+    }
+  }
+}

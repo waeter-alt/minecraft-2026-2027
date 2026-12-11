@@ -17,7 +17,9 @@ from suspendu_outils import AIR  # noqa: E402
 PASSE = {"donjon:courant_station", "donjon:plaque_station", "minecraft:air", "minecraft:water", "minecraft:ladder", "donjon:echelle_station", "minecraft:chain", "minecraft:lever", "minecraft:light"}
 EAU = ("minecraft:water", (("level", "0"),))
 LIMITE = 900000
-TRANSPARENT = PASSE | {"minecraft:iron_bars", "minecraft:waxed_copper_grate", "minecraft:iron_trapdoor", "donjon:vanne_station", "donjon:planche_station"}      # la lumiere passe les barreaux et les grilles ; pas le nageur
+TRANSPARENT = PASSE | {"minecraft:iron_bars", "minecraft:waxed_copper_grate", "minecraft:iron_trapdoor", "donjon:vanne_station", "donjon:planche_station",
+                       "donjon:lampe_cage", "donjon:grille_bonde", "donjon:caillebotis", "donjon:conduite_droit", "donjon:conduite_bride",
+                       "donjon:conduite_coude", "donjon:conduite_jonction", "donjon:rotor_turbine", "donjon:armoire_elec"}      # la lumiere passe les barreaux et les grilles ; pas le nageur
 
 
 def nager(blocs, depart, borne=None):

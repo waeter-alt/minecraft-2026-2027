@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
-    "donjon:echelle_station"
+    "donjon:echelle_station",
+    "donjon:echelle_bassin"
   ]
 }

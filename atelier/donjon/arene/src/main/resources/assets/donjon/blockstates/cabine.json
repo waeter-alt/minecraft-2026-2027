@@ -1,0 +1,34 @@
+{
+  "variants": {
+    "facing=north,occupee=false": {
+      "model": "donjon:block/piscine/cabine_libre"
+    },
+    "facing=north,occupee=true": {
+      "model": "donjon:block/piscine/cabine_occupe"
+    },
+    "facing=east,occupee=false": {
+      "model": "donjon:block/piscine/cabine_libre",
+      "y": 90
+    },
+    "facing=east,occupee=true": {
+      "model": "donjon:block/piscine/cabine_occupe",
+      "y": 90
+    },
+    "facing=south,occupee=false": {
+      "model": "donjon:block/piscine/cabine_libre",
+      "y": 180
+    },
+    "facing=south,occupee=true": {
+      "model": "donjon:block/piscine/cabine_occupe",
+      "y": 180
+    },
+    "facing=west,occupee=false": {
+      "model": "donjon:block/piscine/cabine_libre",
+      "y": 270
+    },
+    "facing=west,occupee=true": {
+      "model": "donjon:block/piscine/cabine_occupe",
+      "y": 270
+    }
+  }
+}

@@ -80,4 +80,74 @@ public final class MonstresGameTests {
         aide.assertTrue(a.chanceArcTombe() == 0.0F, "l'arc de l'archer peut tomber");
         aide.succeed();
     }
+
+    /** Le baigneur noye du Hall de la Station : un zombie qui reste lui-meme (jamais bebe, ni brulure, ni noye), et son agrippement ralentit. */
+    @GameTest(template = "vide")
+    public static void baigneurResteLuiMeme(GameTestHelper aide) {
+        aide.getLevel().setDayTime(6000);
+        aide.assertTrue(Grappin.BAIGNEUR.get().is(net.minecraft.tags.EntityTypeTags.ZOMBIES), "le baigneur n'est pas un zombie");
+        for (int i = 0; i < 40; i++) {
+            BaigneurNoye b = invoque(aide, Grappin.BAIGNEUR.get());
+            aide.assertTrue(!b.isBaby() && b.getVehicle() == null, "un baigneur est ne bebe ou monte un poulet");
+            aide.assertTrue(b.getMainHandItem().isEmpty(), "un baigneur tient un objet");
+            if (i > 0) {
+                b.discard();
+            }
+        }
+        aide.runAfterDelay(80, () -> {
+            for (BaigneurNoye b : aide.getLevel().getEntitiesOfClass(BaigneurNoye.class, new net.minecraft.world.phys.AABB(aide.absolutePos(net.minecraft.core.BlockPos.ZERO)).inflate(8))) {
+                aide.assertTrue(!b.isOnFire() && b.isAlive(), "le baigneur brule au soleil");
+                aide.assertTrue(b.getMaxHealth() == (float) BaigneurNoyeLogique.VIE, "le baigneur n'a pas sa vie");
+            }
+            aide.succeed();
+        });
+    }
+
+    @GameTest(template = "vide")
+    public static void baigneurRalentit(GameTestHelper aide) {
+        BaigneurNoye b = invoque(aide, Grappin.BAIGNEUR.get());
+        net.minecraft.world.entity.animal.Pig cible = aide.spawnWithNoFreeWill(net.minecraft.world.entity.EntityType.PIG, 1, 2, 2);
+        b.doHurtTarget(cible);
+        aide.assertTrue(cible.hasEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN), "le coup du baigneur ne ralentit pas");
+        aide.succeed();
+    }
+
+    /** L'anguille des conduites (secteur A) : un monstre d'eau qui ne quitte pas l'eau, et qui mord. */
+    @GameTest(template = "vide", timeoutTicks = 200)
+    public static void anguilleResteDansLEau(GameTestHelper aide) {
+        for (net.minecraft.core.BlockPos p : net.minecraft.core.BlockPos.betweenClosed(0, 1, 0, 4, 3, 4)) {
+            aide.setBlock(p, net.minecraft.world.level.block.Blocks.WATER);
+        }
+        Anguille a = aide.spawn(Grappin.ANGUILLE.get(), 2, 2, 2);
+        aide.runAfterDelay(100, () -> {
+            aide.assertTrue(a.isAlive() && a.isInWater(), "l'anguille est sortie de l'eau");
+            aide.assertTrue(a.getMaxHealth() == (float) AnguilleLogique.VIE, "l'anguille n'a pas sa vie");
+            aide.succeed();
+        });
+    }
+
+    @GameTest(template = "vide")
+    public static void anguilleMord(GameTestHelper aide) {
+        Anguille a = invoque(aide, Grappin.ANGUILLE.get());
+        net.minecraft.world.entity.animal.Pig cible = aide.spawnWithNoFreeWill(net.minecraft.world.entity.EntityType.PIG, 1, 2, 2);
+        float avant = cible.getHealth();
+        a.doHurtTarget(cible);
+        aide.assertTrue(cible.getHealth() < avant, "la morsure de l'anguille ne fait rien");
+        aide.assertTrue(a.enRepli(), "l'anguille ne se replie pas apres avoir mordu");
+        aide.succeed();
+    }
+
+    /** Le crabe de rouille (halle haute du secteur B) : dur de face, fragile de dos. */
+    @GameTest(template = "vide")
+    public static void crabeDurDeFace(GameTestHelper aide) {
+        CrabeRouille c = invoque(aide, Grappin.CRABE.get());
+        c.setYRot(0);
+        c.yBodyRot = 0;
+        net.minecraft.world.phys.Vec3 devant = c.position().add(0, 0, 3);       // yRot 0 : le crabe regarde vers +z
+        net.minecraft.world.phys.Vec3 derriere = c.position().add(0, 0, -3);
+        aide.assertTrue(c.facteurDegats(devant) < 1.0 && c.facteurDegats(derriere) > 1.0, "le crabe n'est pas dur de face et fragile de dos");
+        aide.assertTrue(c.getMaxHealth() == (float) CrabeRouilleLogique.VIE, "le crabe n'a pas sa vie");
+        aide.assertTrue(c.getMainHandItem().isEmpty(), "le crabe tient un objet");
+        aide.succeed();
+    }
 }
