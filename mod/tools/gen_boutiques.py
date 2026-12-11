@@ -200,11 +200,6 @@ def mage():
                o("paladins:diamond_holy_wand", 950, c), o("paladins:diamond_holy_staff", 1050, c), o("paladins:ruby_holy_staff", 1800, c),
                o("paladins:netherite_holy_wand", 3500, c), o("paladins:netherite_holy_staff", 3900, c)]
     offres += armure("paladins:priest", c, T1, "robe") + armure("paladins:prior", c, T2, "robe") + armure("paladins:netherite_prior", c, T3, "robe")
-    c = "Runes"
-    offres += [o("runes:arcane_stone", 60, c, quantite=16), o("runes:fire_stone", 90, c, quantite=16), o("runes:frost_stone", 90, c, quantite=16),
-               o("runes:lightning_stone", 90, c, quantite=16), o("runes:healing_stone", 80, c, quantite=16), o("runes:soul_stone", 140, c, quantite=16),
-               o("runes:small_rune_pouch", 160, c), o("runes:medium_rune_pouch", 520, c), o("runes:large_rune_pouch", 1400, c),
-               o("runes:crafting_altar", 800, c)]
     c = "Oblivion"
     offres += [o("skill_tree_rpgs:orb_of_oblivion", 2500, c), o("minecraft:experience_bottle", 140, c, quantite=8)]
     offres += REPRISES["mage"]
@@ -294,7 +289,7 @@ def bazar():
                o("sophisticatedbackpacks:jukebox_upgrade", 250, c)]
     c = "Établis"
     offres += [o("rogues:arms_workbench", 400, c), o("archers:archers_workbench", 400, c), o("paladins:monk_workbench", 400, c),
-               o("runes:crafting_altar", 800, c), o("spell_engine:spell_binding", 900, c), o("jewelry:jewelers_kit", 600, c)]
+               o("spell_engine:spell_binding", 900, c), o("jewelry:jewelers_kit", 600, c)]
     c = "Voyage"
     offres += [o("minecraft:compass", 80, c), o("minecraft:clock", 80, c), o("minecraft:spyglass", 120, c), o("minecraft:lead", 30, c, quantite=2),
                o("minecraft:saddle", 150, c), o("minecraft:fishing_rod", 50, c), o("minecraft:shears", 60, c), o("minecraft:flint_and_steel", 40, c),
