@@ -62,6 +62,10 @@ hash = "0e00f2be4d0a79bf6c1df7776f594bb04ec959eed591d05fc6bc36c56ede469a"
 preserve = true
 
 [[files]]
+file = "config/particular-common.toml"
+hash = "b7de211ece2532797292aa52e091b95b9b14049d87d7ff5f9ff5565b64df2330"
+
+[[files]]
 file = "interregne/musiques/assets/interregne/sounds.json"
 hash = "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"
 
