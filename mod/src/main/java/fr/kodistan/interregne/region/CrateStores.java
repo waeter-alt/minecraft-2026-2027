@@ -5,6 +5,7 @@ import com.minecolonies.api.colony.buildings.IBuilding;
 import com.minecolonies.api.colony.buildings.workerbuildings.IWareHouse;
 import com.minecolonies.api.tileentities.AbstractTileEntityRack;
 import com.minecolonies.core.tileentities.TileEntityWareHouse;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.items.IItemHandler;
@@ -38,6 +39,102 @@ public final class CrateStores
             }
         }
         return null;
+    }
+
+    /**
+     * Whether the colony has built a warehouse, loaded or not.
+     */
+    public static boolean hasWarehouse(final IColony colony)
+    {
+        for (final IBuilding building : colony.getBuildingManager().getBuildings().values())
+        {
+            if (building instanceof IWareHouse)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Crates of this type the warehouse racks can still take, by the rule {@link TileEntityWareHouse#getRackForStack}
+     * files by: only loaded racks with a free slot count (an empty slot for a full stack, a partial stack of the same type
+     * for what it lacks); racks without a free slot are never chosen, whatever partial stacks they hold. 0 without a
+     * loaded warehouse.
+     */
+    public static int rackRoom(final IColony colony, final Crate crate)
+    {
+        final IBuilding warehouse = warehouse(colony);
+        if (warehouse == null || !(colony.getWorld() instanceof ServerLevel level))
+        {
+            return 0;
+        }
+        long room = 0;
+        for (final BlockPos pos : warehouse.getContainers())
+        {
+            if (level.isLoaded(pos) && level.getBlockEntity(pos) instanceof AbstractTileEntityRack rack && rack.getFreeSlots() > 0)
+            {
+                room += room(rack.getItemHandlerCap(), crate);
+            }
+        }
+        return (int) Math.min(Integer.MAX_VALUE, room);
+    }
+
+    /**
+     * Room for this crate in one inventory: {@link Crates#STACK_SIZE} per empty slot, what a partial stack of the same
+     * type lacks.
+     */
+    public static int room(@Nullable final IItemHandler handler, final Crate crate)
+    {
+        if (handler == null)
+        {
+            return 0;
+        }
+        int room = 0;
+        for (int slot = 0; slot < handler.getSlots(); slot++)
+        {
+            final ItemStack stack = handler.getStackInSlot(slot);
+            if (stack.isEmpty())
+            {
+                room += Crates.STACK_SIZE;
+            }
+            else if (Crate.of(stack) == crate)
+            {
+                room += Math.max(0, Crates.STACK_SIZE - stack.getCount());
+            }
+        }
+        return room;
+    }
+
+    /**
+     * The colony's warehouse as the destination of cashed crates.
+     */
+    public static CrateSink sink(final IColony colony)
+    {
+        return new CrateSink()
+        {
+            @Override
+            public Reach reach()
+            {
+                if (warehouse(colony) != null)
+                {
+                    return Reach.READY;
+                }
+                return hasWarehouse(colony) ? Reach.UNLOADED : Reach.NONE;
+            }
+
+            @Override
+            public int room(final Crate crate)
+            {
+                return rackRoom(colony, crate);
+            }
+
+            @Override
+            public int store(final Crate crate, final int count)
+            {
+                return storeInWarehouse(colony, crate, count);
+            }
+        };
     }
 
     /**

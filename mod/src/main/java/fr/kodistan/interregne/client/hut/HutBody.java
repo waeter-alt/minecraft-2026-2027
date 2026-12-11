@@ -25,6 +25,14 @@ public interface HutBody
     }
 
     /**
+     * The window opens on this building, whatever opened it (the hut block, the colony hub, a citizen's sheet): once per
+     * window, not again when it lays itself out anew. A body that shows the server's answer asks for it here.
+     */
+    default void opened(final IBuildingView building)
+    {
+    }
+
+    /**
      * The pages after the overview.
      */
     default List<Tab> tabs(final IBuildingView building)
@@ -82,6 +90,15 @@ public interface HutBody
      * Whether the body is busy with something on screen (a mini-game): the window keeps its column at the top, unscrolled.
      */
     default boolean busy()
+    {
+        return false;
+    }
+
+    /**
+     * Whether the body takes the whole screen for now (a mini-game too cramped beside the window's columns): the frame,
+     * header and side column are not drawn, the body is laid out centred over the screen.
+     */
+    default boolean fullscreen()
     {
         return false;
     }

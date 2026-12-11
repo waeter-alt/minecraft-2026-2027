@@ -84,6 +84,25 @@ public final class HutBodies
     }
 
     /**
+     * Fake Dépôt régional data that is never refreshed (UiShot): the next window opened keeps it and asks the server nothing.
+     */
+    public static void previewComptoir(final OpenComptoirPayload payload)
+    {
+        DepotBody.preview(payload);
+    }
+
+    /**
+     * A frozen game of La récolte in the Dépôt's hut window (UiShot): countdown, mid-play or its result, {@code caught}
+     * resources in the crate, the heap shown at {@code heap} (see {@link fr.kodistan.interregne.client.hut.recolte.RecolteGame#freeze}).
+     * Give the Dépôt's data with {@link #previewComptoir} first.
+     */
+    public static void previewRecolte(final IBuildingView depot, final fr.kodistan.interregne.client.hut.recolte.RecolteGame.State state, final int caught,
+      final int missed, final int best, final int streak, final double time, final double heap)
+    {
+        ((DepotBody) DEPOT).preview(depot.getPosition(), state, caught, missed, best, streak, time, heap);
+    }
+
+    /**
      * Fake Relais data that is never refreshed (UiShot).
      */
     public static void preview(final RelaisStatePayload payload, final int escort)
