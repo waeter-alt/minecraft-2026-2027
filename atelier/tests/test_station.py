@@ -1034,3 +1034,25 @@ class TestRelectureFinale(unittest.TestCase):
     def test_armoires_de_la_salle_c_pas_collees(self):
         a = sorted(p for p, b in PARTS["station_c"].items() if b[0] == "donjon:armoire_elec")
         self.assertTrue(all(abs(p[2] - q[2]) > 1 for p, q in zip(a, a[1:])), a)
+
+
+class TestRetouchesRefusees(unittest.TestCase):
+    """Luca (11/12) : le mur blanc du Vestiaire et la plaque en moins sur un transat ne sont pas voulus."""
+    MUR = [(50, y, z) for y in (85, 86, 87) for z in (203, 204, 205, 206)]
+
+    def test_chaque_plaque_de_pression_tient_sur_sa_barriere(self):
+        b, _ = a1.construire()
+        for p, v in b.items():
+            if "pressure_plate" in v[0]:
+                self.assertEqual(b.get((p[0], p[1] - 1, p[2]), ("",))[0], "minecraft:birch_fence", p)
+
+    def test_le_mur_et_la_plaque_ne_sont_plus_des_retouches(self):
+        gardees = station_retouches.charger()
+        for p in self.MUR + [(164, 86, 200)]:
+            self.assertNotIn(p, gardees)
+
+    def test_une_case_refusee_n_est_jamais_recapturee(self):
+        refusees = station_retouches.refusees()
+        for p in self.MUR + [(164, 86, 200)]:
+            self.assertIn(p, refusees)
+        self.assertIn("refusees", capture.main.__code__.co_names + capture.main.__code__.co_varnames)

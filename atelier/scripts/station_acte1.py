@@ -194,7 +194,8 @@ def refonte_piscine(blocs, sources):
     # les transats des parasols : le dossier au nord (la ou etait la marche), le pied sur les deux dalles
     for x in (92, 102, 132, 152, 162):
         for dx in (-2, 2):
-            if blocs.get((x + dx, SOL + 1, 198), ("",))[0] == "minecraft:birch_stairs":
+            if blocs.get((x + dx, SOL + 1, 198), ("",))[0] == "minecraft:birch_stairs" \
+                    and all(blocs.get((x + dx, SOL + 1, z), ("",))[0] != "minecraft:birch_fence" for z in (199, 200)):     # jamais sur un tabouret de la buvette
                 blocs[(x + dx, SOL + 1, 198)] = S("donjon:transat_tete", facing="south", waterlogged=False)
                 for z in (199, 200):
                     blocs[(x + dx, SOL + 1, z)] = S("donjon:transat_pied", facing="south", waterlogged=False)
