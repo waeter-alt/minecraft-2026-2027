@@ -1300,6 +1300,18 @@
    ]
   },
   {
+   "ref": 10,
+   "name": "Entrepôts de la Couronne",
+   "kind": "batiment",
+   "y": 76,
+   "rect": [
+    9,
+    61,
+    27,
+    77
+   ]
+  },
+  {
    "ref": 30,
    "name": "Parcelle maisons colonie A",
    "kind": "parcelle",

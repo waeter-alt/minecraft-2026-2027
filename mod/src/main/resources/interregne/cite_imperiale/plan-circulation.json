@@ -931,21 +931,41 @@
    "pourquoi": "accès depuis la rue du Croissant vers la porte ; la zone reste à Duncan"
   },
   {
-   "id": "allee_stand_de_tir_a_l_arc",
+   "id": "allee_entrepots_de_la_couronne",
    "rang": 3,
    "line": [
     [
      5,
-     67.0
+     69
     ],
     [
      9,
-     67.0
+     69
     ]
    ],
    "largeur": 3,
-   "fin": "entree:stand_de_tir_a_l_arc",
-   "pourquoi": "de la chaussée à la porte, par-dessus la rigole"
+   "fin": "entree:entrepots_de_la_couronne",
+   "pourquoi": "de la chaussée à la porte charretière des Entrepôts, par-dessus la rigole"
+  },
+  {
+   "id": "passage_du_stand_de_tir",
+   "rang": 3,
+   "line": [
+    [
+     5,
+     58.5
+    ],
+    [
+     52.5,
+     58.5
+    ],
+    [
+     55.5,
+     55.5
+    ]
+   ],
+   "largeur": 3,
+   "pourquoi": "cite-retouches-1 : passage de 3 blocs le long du bord nord du lot partagé (z 57…59), de l'axe sud à la diagonale SE, devant la porte du stand de tir fermé ; une rangée (z 60) le sépare des Entrepôts, pour que ceux-ci regardent l'axe sud"
   },
   {
    "id": "allee_bijouterie",
@@ -1722,14 +1742,24 @@
  ],
  "ponts": [
   {
-   "id": "dalle_stand_de_tir_a_l_arc",
+   "id": "dalle_entrepots_de_la_couronne",
    "rect": [
     6,
-    65.0,
+    67,
     9,
-    69.0
+    71
    ],
    "pourquoi": "pont-dalle sur la rigole (variante rigole)"
+  },
+  {
+   "id": "dalle_passage_du_stand_de_tir",
+   "rect": [
+    6,
+    57,
+    9,
+    60
+   ],
+   "pourquoi": "pont-dalle sur la rigole (variante rigole), à l'entrée du passage du stand de tir"
   },
   {
    "id": "dalle_bijouterie",
@@ -1905,12 +1935,12 @@
  ],
  "degages": [
   {
-   "id": "parvis_stand_de_tir_a_l_arc",
+   "id": "parvis_entrepots_de_la_couronne",
    "rect": [
     5,
-    65.0,
+    67,
     9,
-    69.0
+    71
    ]
   },
   {
@@ -2744,20 +2774,44 @@
   "stand_de_tir_a_l_arc": {
    "categorie": "service",
    "porte": [
-    9,
-    67.0
+    50.5,
+    60
    ],
-   "facade": "ouest",
-   "regarde": "axe_sud",
+   "facade": "nord",
+   "regarde": "passage_du_stand_de_tir",
+   "porte_decentree": true,
+   "pourquoi_porte": "le hall du stand fermé est au bout est, la piste de tir occupe le reste ; la porte donne sur le passage le long du bord nord",
+   "porte_batiment": [
+    50.5,
+    61
+   ],
+   "pourquoi_porte_batiment": "porte du hall, un bloc en retrait du bord du lot (cite-retouches-1, T6)",
    "deplace": {
     "rect": [
-     9,
-     57,
+     27,
+     60,
      54,
      77
     ],
     "y": 76
-   }
+   },
+   "pourquoi": "cite-retouches-1 : le stand devient un bâtiment fermé (plus de champ de 30 blocs en plein air) ; il garde l'arrière du lot [9,57,54,77], les Entrepôts de la Couronne prennent l'avant sur l'axe sud, un passage de 3 blocs longe le bord nord"
+  },
+  "entrepots_de_la_couronne": {
+   "categorie": "service",
+   "porte": [
+    9,
+    69
+   ],
+   "facade": "ouest",
+   "regarde": "axe_sud",
+   "porte_batiment": [
+    11,
+    69
+   ],
+   "pourquoi_porte_batiment": "porte charretière dans le mur de façade, deux blocs en retrait du bord : les caisses empilées et l'enseigne sont devant (cite-retouches-1, T6)",
+   "deplace": null,
+   "pourquoi": "cite-retouches-1 : bâtiment des caisses (ex-Marché impérial), à l'avant du lot du stand de tir, porte charretière sur l'axe sud"
   },
   "bijouterie": {
    "categorie": "boutique",
