@@ -330,6 +330,7 @@ public final class PiegeGimmick implements ArenaGimmick
         slowEveryone(level.getServer());
         lastPull.clear();
         firedThisSurge.clear();
+        SPARK_LAST_POS.clear();
     }
 
     @Override
@@ -658,15 +659,29 @@ public final class PiegeGimmick implements ArenaGimmick
         return speed != null && speed.getModifier(SURGE_SPEED_ID) != null;
     }
 
-    /** Sparks at the feet of the fighters who run during the Surge. */
+    /** Where each fighter stood at the previous spark pass, every 10 ticks. */
+    private static final Map<UUID, Vec3> SPARK_LAST_POS = new ConcurrentHashMap<>();
+
+    /**
+     * Sparks at the feet of the fighters who run during the Surge. A player's
+     * getDeltaMovement stays near zero on the server (the client moves him), so
+     * the run is read from the distance covered since the previous pass.
+     */
     private static void runningSparks(final ServerLevel level, final List<ServerPlayer> fighters)
     {
         for (final ServerPlayer player : fighters)
         {
-            final Vec3 motion = player.getDeltaMovement();
-            if (player.level() == level && hasSurgeSpeed(player) && motion.x * motion.x + motion.z * motion.z > 0.004)
+            final Vec3 now = player.position();
+            final Vec3 before = SPARK_LAST_POS.put(player.getUUID(), now);
+            if (before == null || player.level() != level || !hasSurgeSpeed(player))
             {
-                level.sendParticles(ParticleTypes.ELECTRIC_SPARK, player.getX(), player.getY() + 0.1, player.getZ(), 3, 0.2, 0.05, 0.2, 0.02);
+                continue;
+            }
+            final double dx = now.x - before.x;
+            final double dz = now.z - before.z;
+            if (dx * dx + dz * dz > 0.25)
+            {
+                level.sendParticles(ParticleTypes.ELECTRIC_SPARK, now.x, now.y + 0.1, now.z, 3, 0.2, 0.05, 0.2, 0.02);
             }
         }
     }
