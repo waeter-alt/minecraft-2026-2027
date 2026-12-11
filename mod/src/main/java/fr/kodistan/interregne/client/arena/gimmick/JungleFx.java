@@ -4,8 +4,12 @@ import fr.kodistan.interregne.arena.gimmick.JungleGimmick;
 import fr.kodistan.interregne.client.arena.GimmickHudLayer;
 import fr.kodistan.interregne.network.ArenaFxPayload;
 import fr.kodistan.interregne.network.ArenaGimmickPayload;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundSource;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
 
@@ -13,7 +17,8 @@ import net.neoforged.neoforge.client.event.ViewportEvent;
  * The look of the Jungle's storm: the sky darkens while it is announced and goes black while it strikes (the client
  * level's rain and thunder levels, which darken the sky without rain under a biome that has none), the fog dims with
  * it, and each bolt flashes white for a few ticks. Everything follows the event the server sends in the gimmick state:
- * nothing to put back when the storm ends or the player leaves.
+ * nothing to put back when the storm ends or the player leaves. Picking the relic up rings a chime and names the
+ * Blessing of the Fromager over the hotbar.
  */
 final class JungleFx
 {
@@ -40,6 +45,24 @@ final class JungleFx
             flashTicks = Math.max(1, payload.ticks());
             flash = flashTicks;
         }
+        else if (JungleGimmick.FX_BLESSING.equals(payload.kind()))
+        {
+            blessing();
+        }
+    }
+
+    /** The relic picked up: a chime and the blessing's name over the hotbar, for the carrier alone. */
+    private static void blessing()
+    {
+        final Minecraft minecraft = Minecraft.getInstance();
+        final LocalPlayer player = minecraft.player;
+        if (player == null || minecraft.level == null)
+        {
+            return;
+        }
+        minecraft.level.playLocalSound(player.getX(), player.getY(), player.getZ(), JungleGimmick.BLESSING_SOUND, SoundSource.PLAYERS, 1F, 1F, false);
+        minecraft.gui.setOverlayMessage(Component.translatableWithFallback("interregne.arena.jungle.blessing", "Bénédiction du Fromager")
+          .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), false);
     }
 
     static void onTick(final ClientTickEvent.Post event)
