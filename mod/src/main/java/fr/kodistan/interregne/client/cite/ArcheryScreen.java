@@ -97,10 +97,10 @@ public final class ArcheryScreen extends GameScreen
             shop(graphics, mouseX, mouseY, x + playW + 4, ty, shopW);
         }
         ty += 24;
-        final String reason = state.busy() ? why : purse < state.fee() ? "Il manque " + Wallet.format(state.fee() - purse) + " couronnes" : null;
-        if (reason != null)
+        // What is missing in coins is already the red figure inside the button (and its hover); only a busy range needs a line
+        if (state.busy())
         {
-            ty = Ui.wrapped(graphics, font, Component.literal(reason), x + 1, ty, width - 2, state.busy() ? Palette.MUTED : Palette.RED, 10) + 2;
+            ty = Ui.wrapped(graphics, font, Component.literal(why), x + 1, ty, width - 2, Palette.MUTED, 10) + 2;
         }
         return ty + 2;
     }
@@ -149,8 +149,9 @@ public final class ArcheryScreen extends GameScreen
         final int leftW = width - 6 - rightW;
         final int rightX = x + leftW + 6;
         final int left = game(graphics, x, y, leftW);
-        final int right = prime(graphics, rightX, board(graphics, rightX, y, x + width - rightX) + 4, x + width - rightX);
-        return Math.max(left, right);
+        final int right = board(graphics, rightX, y, x + width - rightX) + 4;
+        // The bonus goes under the shorter column, so the whole window fits without scrolling as often as it can
+        return left <= right ? Math.max(prime(graphics, x, left, leftW), right) : Math.max(left, prime(graphics, rightX, right, x + width - rightX));
     }
 
     /**
@@ -182,8 +183,9 @@ public final class ArcheryScreen extends GameScreen
 
         // The record and the player's best, on two chips (the second below the first when the column is narrow)
         final String record = "Record " + state.record();
-        final String mine = "Votre meilleur " + state.mine();
+        final String full = "Votre meilleur " + state.mine();
         final int recordW = Ui.chip(graphics, font, x, ty, record, Ui.State.WAIT);
+        final String mine = recordW + 4 + font.width(full) + 8 <= width ? full : "Vous " + state.mine();
         if (recordW + 4 + font.width(mine) + 8 <= width)
         {
             Ui.chip(graphics, font, x + recordW + 4, ty, mine, Ui.State.OK);
