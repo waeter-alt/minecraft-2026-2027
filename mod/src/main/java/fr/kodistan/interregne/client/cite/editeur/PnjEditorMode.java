@@ -367,9 +367,16 @@ public final class PnjEditorMode
 
     private static void save(final ShopkeeperEntity sel)
     {
+        // The plan's place and yaw is no retouch: RESET drops the line instead of saving a zero offset that would lock the body
+        final boolean origine = Math.abs(px) < 1e-3 && Math.abs(py) < 1e-3 && Math.abs(pz) < 1e-3 && Math.abs(PnjEcarts.normalise(baseYaw(sel) - pyaw)) <= 0.05f;
+        if (origine && !sel.edited())
+        {
+            say("Déjà à sa place d'origine : rien à enregistrer.", false);
+            return;
+        }
         final Vec3 now = sel.position().subtract(base(sel));
         PILE.push(new Undo(sel.getId(), nom(sel), PnjEcarts.snap(now.x), PnjEcarts.snap(now.y), PnjEcarts.snap(now.z), sel.edited() ? sel.lacet() : Float.NaN));
-        send(new PnjEditPayload(sel.getId(), PnjEditPayload.SAVE, px, py, pz, pyaw));
+        send(new PnjEditPayload(sel.getId(), origine ? PnjEditPayload.RESET : PnjEditPayload.SAVE, px, py, pz, pyaw));
     }
 
     private static void undo()

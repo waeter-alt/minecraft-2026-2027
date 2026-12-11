@@ -16,7 +16,7 @@ Pour retoucher la place et l'orientation des PNJ de la cité impériale (vendeur
 | molette | tourner de 15° (la barre d'action ne défile pas) |
 | Maj + touche ou molette | pas fin : 1/16 de bloc, 1° |
 | Fin | placer au réticule |
-| Origine | revenir à la place du plan |
+| Origine | revenir à la place du plan (puis Entrée pour retirer la retouche) |
 | Entrée | enregistrer |
 | Ctrl+Z | annuler le dernier enregistrement de la session (chacun est annulable) |
 | Inser | liste des PNJ |
@@ -38,7 +38,7 @@ Chaque PNJ de la cité porte la clé de son marqueur (`interregne_cite`). Une re
 
 Chaque enregistrement écrit dans le monde et dans le fichier du serveur. **En dev** (client, serveur et GameTests lancés par Gradle), `build.gradle` passe la propriété `interregne.depot` = le dossier `mod/`, et l'enregistrement écrit **aussi directement dans le fichier livré du dépôt**. Le prochain `runServer` (donc une régénération par `tools/cite_test_world.sh`) reprend les retouches sans copie à la main. Pour partager avec Luca : commiter `pnj-positions.json` comme n'importe quel changement. Dans un jar de prod (pas de propriété), rien n'est écrit dans un dépôt.
 
-« Origine » enregistrée (ou Ctrl+Z jusqu'à l'état d'avant toute retouche) retire la ligne du fichier livré et laisse dans le monde et le fichier du serveur une marque « origine », pour qu'une ancienne retouche du jar ne revienne pas à la prochaine régénération de ce monde.
+« Origine » enregistrée (Origine puis Entrée : quand la place et l'orientation en attente sont celles du plan, Entrée envoie une remise à l'origine et non un écart nul ; sur un PNJ jamais édité, elle ne fait rien), ou Ctrl+Z jusqu'à l'état d'avant toute retouche, retire la ligne du fichier livré et laisse dans le monde et le fichier du serveur une marque « origine », pour qu'une ancienne retouche du jar ne revienne pas à la prochaine régénération de ce monde.
 
 Les écarts sont rangés par clé : une clé qui ne correspond plus à aucun marqueur du plan (bâtiment retiré, rue renumérotée) est simplement ignorée. `PnjEcarts.orphelins` les calcule (testé en JUnit) ; le décompte dans le journal à la génération reste à brancher dans `CiteGenerator`.
 

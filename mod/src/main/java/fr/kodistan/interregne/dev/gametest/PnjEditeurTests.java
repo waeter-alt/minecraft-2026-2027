@@ -267,6 +267,15 @@ public final class PnjEditeurTests
                         fail(helper, cleanup, "the undo should bring the NPC back to " + base + ": " + undone + ", at " + third.position());
                         return;
                     }
+                    // 7. What the editor sends for "Origine" then Enter on an edited NPC: RESET drops the retouch, not a zero offset
+                    final PnjEditeur.Resultat resaved = PnjEditeur.handle(op, new PnjEditPayload(third.getId(), PnjEditPayload.SAVE, 1, 0, 0, 45));
+                    final PnjEditeur.Resultat reset = PnjEditeur.handle(op, new PnjEditPayload(third.getId(), PnjEditPayload.RESET, 0, 0, 0, 0));
+                    if (!resaved.ok() || !reset.ok() || !near(third.position(), base) || third.edited() || !sameYaw(third.getYRot(), baseYaw)
+                      || PnjEcarts.lire(Files.readString(depot, StandardCharsets.UTF_8)).containsKey(CLE) || PnjPositions.lookup(level.getServer(), CLE) != null)
+                    {
+                        fail(helper, cleanup, "RESET should bring the NPC back to " + base + " unedited and drop its line: " + reset + ", at " + third.position());
+                        return;
+                    }
                     third.discard();
                     cleanup.run();
                     helper.succeed();
