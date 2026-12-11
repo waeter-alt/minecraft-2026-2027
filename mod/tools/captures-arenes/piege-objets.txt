@@ -1,0 +1,19 @@
+# Poses RouteShot des objets d'arene dans le Piege (retours 2) : nom x y z yaw pitch [heure]
+# Fichier a part de piege.txt (que la tache du toit modifie). dimension=interregne:arene_piege, arene piege.
+# controle-routeshot.sh lit tools/captures-arenes/<arene>.txt : ce fichier se lance avec ARENES=piege et le fichier de
+# poses remplace par celui-ci (voir docs/oneshot/arenes-retours-2-mesures.md).
+#
+# Mesure du fumigene (conception 2.4) : client/dev/arena/SmokeBench demarre seul quand RouteShot amene la camera sur une
+# pose fumigene-mesure-*, puis mesure 3 cas (sans nuage, 3 nuages vus du dehors, camera dans un nuage) et ecrit
+# run/client/routeshot/mesures.txt. Toutes les poses sont au meme point : la camera ne doit pas bouger pendant les ~25 s
+# de mesure, les 8 poses (80 ticks chacune au moins) l'y tiennent assez longtemps et font une rafale d'images.
+# Camera sur le toit sud-est des salles (atterrissage du tremplin 21,94,23), vers la cour : les nuages tombent ~15 blocs devant.
+#! passe|fumigene-mesure|fumigene-mesure-|non||||
+fumigene-mesure-01 21.5 95.7 23.5 -45 35 6000
+fumigene-mesure-02 21.5 95.7 23.5 -45 35 6000
+fumigene-mesure-03 21.5 95.7 23.5 -45 35 6000
+fumigene-mesure-04 21.5 95.7 23.5 -45 35 6000
+fumigene-mesure-05 21.5 95.7 23.5 -45 35 6000
+fumigene-mesure-06 21.5 95.7 23.5 -45 35 6000
+fumigene-mesure-07 21.5 95.7 23.5 -45 35 6000
+fumigene-mesure-08 21.5 95.7 23.5 -45 35 6000

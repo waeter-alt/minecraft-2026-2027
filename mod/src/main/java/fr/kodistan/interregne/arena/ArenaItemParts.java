@@ -155,6 +155,7 @@ public final class ArenaItemParts
             .then(Commands.argument("contenu", StringArgumentType.greedyString())
               .suggests((context, builder) -> SharedSuggestionProvider.suggest(contents(), builder))
               .executes(ArenaItemParts::showPedestal))));
+        ArenaItemDev.register();
     }
 
     // ---------------------------------------------------------------------------------------------------------------
