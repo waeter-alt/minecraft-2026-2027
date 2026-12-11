@@ -6,6 +6,8 @@ Deux chantiers autonomes lancés pendant ton absence, l'un après l'autre :
 
 **Rien n'est poussé, aucune PR n'est ouverte. Rien n'a été testé en jeu par un humain.** Les preuves sont le contrôleur du plan, les tests (JUnit, GameTests) et des captures prises par des robots (RouteShot et PlayDriver) sur des copies jetables du monde `Cite_b2b`. Le détail technique et les preuves datées sont au §13 de [`cite-imperiale-plan-logique.md`](cite-imperiale-plan-logique.md).
 
+> **Mise à jour du 2026-12-11 (chantier « cité, retouches n° 1 »)** : le cadran nord a ses aiguilles, les bâtiments et les terrasses des tours sont éclairés, et le monde `Cite_test_80` publié est encore celui de la cité 80 % (2026-12-07). Détail au §6 bis. Le « Marché impérial » s'appelle désormais **« Entrepôts de la Couronne »** (choix de Duncan, 2026-12-10).
+
 **Les tests sont au vert** (contrôle du tour 2, 07:03Z → 07:16Z) : 552 JUnit dans 79 classes, 0 échec, 0 ignoré ; 129 GameTests, tous passés ; le contrôleur à 0 erreur. Les rouges laissés à l'intégration ont été corrigés à la source juste après (§5), et le contrôle du tour 1 a amené cinq retouches de plus (§5 bis) : les aiguilles tournaient à l'envers, Solas est déclaré, une passe d'éclairage est écrite, des preuves sont refaites.
 
 ## 1. Ce qui a changé en B2b
@@ -22,7 +24,7 @@ Deux chantiers autonomes lancés pendant ton absence, l'un après l'autre :
 
 ## 2. Où entrer
 
-- **`Cite_test_80` est régénéré avec tout B2a, B2b et les correctifs du §5 (2026-12-09 à 04:18Z), mais seulement dans `mod/run/client/saves/` du worktree : il n'est pas publié** (`publishSave` envoie le monde sur une release du dépôt, qui est public ; je ne l'ai pas fait sans ton accord, question 15). Pour le refaire ailleurs : depuis `mod/` du worktree, client fermé, `./gradlew syncEnv`, puis `bash tools/cite_test_world.sh Cite_test_80` (environ 3 minutes).
+- **`Cite_test_80` publié (`mod/env/saves.json`) est toujours celui de la cité 80 % (`376666eb`, 2026-12-07)** : il ne contient ni B2a, ni B2b, ni B2c. Il sera régénéré sur le code final puis publié à la fin du chantier « retouches n° 1 » (§6 bis). Historique : le monde a été régénéré avec tout B2a, B2b et les correctifs du §5 (2026-12-09 à 04:18Z), mais seulement dans `mod/run/client/saves/` du worktree, sans publication (`publishSave` envoie le monde sur une release du dépôt, qui est public ; je ne l'ai pas fait sans ton accord, question 15). Pour le refaire ailleurs : depuis `mod/` du worktree, client fermé, `./gradlew syncEnv`, puis `bash tools/cite_test_world.sh Cite_test_80` (environ 3 minutes).
 - **Les commandes** : le monde sort d'un serveur dédié, son `level.dat` a `allowCommands` à 0. En solo, les `/tp` de la visite sont refusés tant qu'on n'a pas ouvert le monde au LAN avec « Commandes : oui » (question 16).
 - `./gradlew runClient -PquickPlay="Cite_test_80"` l'ouvre directement. On apparaît en créatif devant la porte sud, à midi fixe.
 - Coordonnées : la fontaine est en `3000 0` ; un point (x, z) du plan est en jeu en `3000 + x`, z.
@@ -76,9 +78,9 @@ L'intégration avait laissé 25 JUnit et 1 GameTest en rouge. Ils sont tous corr
 
 ## 5 bis. Après le contrôle du tour 1 (2026-12-09, 05:15Z → 07:45Z)
 
-- **Aiguilles** (`12a7b5ed`) : elles tournaient à rebours (7 h affichait 5 h, 15 h affichait 9 h). Le signe de rotation du rendu est inversé ; `AiguillesTest.theTwoCaptureHours` fixe les deux heures de contrôle. Vérifié à l'image : `c3_horloge_pres_1000` montre 7 h, `c3_horloge_pres_9000` 15 h (§4). La face nord du clocher n'a toujours pas d'aiguilles (question 4).
+- **Aiguilles** (`12a7b5ed`) : elles tournaient à rebours (7 h affichait 5 h, 15 h affichait 9 h). Le signe de rotation du rendu est inversé ; `AiguillesTest.theTwoCaptureHours` fixe les deux heures de contrôle. Vérifié à l'image : `c3_horloge_pres_1000` montre 7 h, `c3_horloge_pres_9000` 15 h (§4). La face nord du clocher n'avait pas d'aiguilles à ce moment-là : elle les a depuis `72fff093` (voir §6 bis).
 - **Solas** (`cc77f06c`) : `launcher/pack/shaderpacks/solas-shader.pw.toml` déclare Solas V3.9 (même fichier que celui que tu as essayé, hash SHA-512 identique, Modrinth `IsqhVpb8`). `syncEnv` l'installe ; il n'est pas activé par défaut dans le client de test. 36 captures ont été prises sous Solas (§4).
-- **Éclairage** (`c4f70633`) : `Bati.eclairer` calcule la lumière de bloc sur le canevas et pose des lanternes jusqu'à ce qu'aucune case couverte où un monstre tient ne reste à 0 ; `Bati.releverObscurite` en donne le relevé. Le code compile (build du contrôle du tour 2). Il n'était pas branché à ce commit : son branchement d'une ligne dans `CiteRegistry.Job.build` se fait dans une autre zone de ce tour 2 ; vérifier `git log -- mod/src/main/java/fr/kodistan/interregne/cite/build/CiteRegistry.java`. Tant qu'il n'est pas commité et prouvé, les 1 160 cases à lumière 0 restent, et `Cite_test_80` (régénéré à 04:18Z) ne contient aucune de ces lanternes.
+- **Éclairage** (`c4f70633`) : `Bati.eclairer` calcule la lumière de bloc sur le canevas et pose des lanternes jusqu'à ce qu'aucune case couverte où un monstre tient ne reste à 0 ; `Bati.releverObscurite` en donne le relevé. Le code compile (build du contrôle du tour 2). Il n'était pas branché à ce commit ; il l'est depuis `a7dc97a4` (`CiteRegistry.Job.build`, voir §6 bis).
 - **Preuves refaites** (`f6830c00`, lot E) : les `face30` recalculées avec une ligne de vue dégagée vers toute la façade (plus de caméra dans un mur, un toit ou un arbre), la capture 13 tournée vers le nord comme la tienne, des vues rapprochées des auvents, des becs sans vasque et des grandes bannières, deux vues de la bannière en tissu à quelques secondes d'écart, et les coupes des étals et de l'Hôtel des Ventes.
 - **Planches** (`b5784c7a`) : voir §4.
 
@@ -87,11 +89,11 @@ L'intégration avait laissé 25 JUnit et 1 GameTest en rouge. Ils sont tous corr
 1. **Q13 et Q14** : l'église est couverte en **ardoise** et les portes de l'atelier d'armes et de l'apothicaire sont **centrées** (vitrine des deux côtés). C'est ce qu'écrivaient le plan et les concepts, mais tu ne l'as jamais dit toi-même. Chacun se change en une ligne.
 2. **L'apparence de chaque boutique**, sur les captures `vues/` : à toi de trancher, boutique par boutique.
 3. **Portail du palais** : le portail à 4 battants de la cour d'honneur est gardé (palais hors périmètre) et exempté du contrôle des doubles entrées. Doit-il devenir une arche ouverte ? Ses charnières sont maintenant justes (§5).
-4. **Taille du cadran** de la cathédrale (environ 11 blocs) : à juger sur `c3_horloge_pres_*` (§4 : les `vues/horloge_*` ont l'ancien sens des aiguilles, mais le cadran y a la même taille). La face nord n'a pas d'aiguilles (3 blocs `horloge_clocher` relevés dans la save, ouest, sud et est).
+4. **Taille du cadran** de la cathédrale (environ 11 blocs) : à juger sur `c3_horloge_pres_*` (§4 : les `vues/horloge_*` ont l'ancien sens des aiguilles, mais le cadran y a la même taille). La face nord a maintenant ses aiguilles, son cadran étant monté au beffroi (§6 bis).
 5. **Shader** : Solas est déclaré dans `launcher/pack/shaderpacks/` (`cc77f06c`) et 36 captures ont été prises sous lui (§4). Le client de test démarre pourtant shaders coupés. Faut-il activer Solas par défaut dans `mod/env/config/iris.properties` ? Les captures sous Solas doivent-elles aussi entrer dans `img/cite-b2b/` ?
-6. **Bannières du palais** : agrandies là où la place le permet ; les autres restent petites (liste dans `build/cite-shots/bannieres-petites.txt` après un build).
+6. **Bannières du palais** : agrandies là où la place le permet ; les autres restent petites (liste dans `build/cite-shots/bannieres-petites.txt` après un build). Celles des remparts sont devenues des bannières moyennes en tissu (§6 bis).
 7. **Blocs vanilla hors des 15 concepts** (remparts, palais, maisons) : listés, pas remplacés. Un chantier pour eux ?
-8. **Arches du Marché impérial** : construites selon le concept 14, alors que B2a demandait s'il fallait les garder.
+8. **Arches des Entrepôts de la Couronne** (ex-« Marché impérial ») : construites selon le concept 14, alors que B2a demandait s'il fallait les garder.
 9. **Particules de la banque** (Q9) : couleur toujours non choisie, donc aucune particule.
 10. **Grandes portes** : la baie a la taille du concept, mais seul un guichet de deux battants s'ouvre ; le reste est un vantail fixe. Ça te va, ou des baies entièrement ouvrantes ?
 11. **Entrées ouvertes** : l'Hôtel des Ventes (arche) et la forge (baie) n'ont pas de porte du tout.
@@ -102,6 +104,17 @@ L'intégration avait laissé 25 JUnit et 1 GameTest en rouge. Ils sont tous corr
 16. **Commandes dans les mondes de test de la cité** : faut-il que `tools/cite_test_world.sh` mette `allowCommands` à 1 dans le `level.dat` (le monde servirait directement en solo, avec `/tp`) ?
 17. **Retouches faites pour mettre les tests au vert** (§5) : la console de la forge, le dais du casino, les poteaux de l'arc, la place de la tête de cheval, une bannière de la cathédrale et deux escaliers de rempart. Ce sont des écarts aux concepts, imposés par la construction : à juger sur les images `_t11`.
 18. **Images d'horloge** : les `vues/horloge_*` commitées montrent l'ancien sens des aiguilles. Les remplacer par les `c3_horloge_pres_*` du contrôle du tour 2 (§4) n'a pas été fait dans ce tour.
+
+## 6 bis. Reliquats repris le 2026-12-11 (chantier « cité, retouches n° 1 »)
+
+- **Cadran nord** (`72fff093`, 2026-12-09) : le toit de la nef montait contre la face nord jusqu'à son faîtage et cachait le cadran et la case de ses aiguilles. Le cadran nord est remonté dans l'étage du beffroi (centre à 38 blocs au-dessus du sol de la tour, au lieu de 30) : les quatre faces ont leurs aiguilles. `EgliseBuildTest` exige maintenant 4 blocs d'aiguilles, un par face, et rien de plein devant eux ni dans le plan où elles tournent (l'aiguille des minutes du nord touche la dalle du faîtage à six heures, c'est voulu).
+- **Éclairage des bâtiments** (`a7dc97a4`, 2026-12-09) : `Bati.eclairer` est branché sur chaque bâtiment dans `CiteRegistry.Job.build`. `CiteEclairageTest` vérifie qu'aucune case couverte où un monstre tient ne reste à lumière 0.
+- **Terrasses des tours** : les jardins des tours d'angle et du bastion nord, et les belvédères de certaines tours de flanc, reçoivent des lampadaires (`murailles/Terrasses.java`) jusqu'à ce qu'aucune case où un monstre tient ne reste à lumière 0 (environ 390 avant). `CiteEclairageTest.noDarkCellOnTheTowersTerraces` le vérifie.
+- **Chat des terrasses** : il était posé dans la tourelle, dans son plancher. Il est maintenant sur le sol de la terrasse, à ciel ouvert (`CiteSpawnsClearTest.theRampartsAnimalsStandOnSolidGround`).
+- **Bannières des remparts** : les petites bannières (deux ou trois empilées) sont des bannières en tissu de taille moyenne (2 de large, 4 de haut), le même modèle que la grande du palais, réduit par son rendu (`BanniereTissuBlock.TAILLE`). `RempartsBannieresTest` vérifie qu'il n'en reste aucune petite et que chacune a un mur derrière et la place devant.
+- **Étals de la fontaine** : trois caisses du métier sur chaque comptoir, plus de tonneau vanilla vide au milieu (`MarcheEtalsTest`).
+- **Borne murée** (`2794 -13 -165`) : pas encore corrigée. `CiteBornesTest` en trouve deux, toutes deux posées par les quais du canal du palais (`Rues`) dans la maçonnerie des remparts, que les rues écrasent : dans la tour d'angle nord-ouest (plan -206 -165, celle du rapport B2a) et dans le cœur du mur du palais est (plan 169 -160). La correction se fait dans `Rues.canal` (aucune borne là où se dresse le rempart) ; le test est désactivé en l'attendant.
+- **Monde** : `Cite_test_80` sera régénéré sur le code final et publié en fin de chantier ; jusque-là, la version publiée est celle du 2026-12-07.
 
 ## 7. Et après
 
