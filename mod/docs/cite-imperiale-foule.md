@@ -55,25 +55,55 @@ Il sert à reproduire le coût serveur de l'ancienne foule pour la mesure avant/
 - JUnit `FouleNiveauxTest` : par distance (modèle animé, figé, imposteur, rien au-delà), rien hors du champ de vue, budget tenu par les plus proches, imposteurs hors budget.
 - GameTest `FouleTests.aucunPassantDansLaZoneDUnVendeur` : une rue en L d'une trentaine de blocs, un vendeur posé par `CiteSpawns.apply`, un comptoir, un poteau sur la voie ; voies tirées des blocs du test, 2 400 ticks : aucun passant à moins de R du vendeur (à sa vraie place) ni du comptoir, aucun passant en entité.
 
-## Mesure avant/après (T11b, 2026-12-11)
+## Mesure avant/après (T11b, 2026-12-11, relue au contrôle)
 
-**Mondes** : deux mondes jetables générés sur le même code par `tools/cite_test_world.sh`, `Cite_perf_avant` (avec `--foule-entites` : ancienne foule en entités, marcheurs qui se promènent) et `Cite_perf_apres` (foule hors entités). Supprimés après la mesure, jamais publiés.
+**État : critère de la fiche non prouvé.** La mesure ci-dessous compare des passants *simulés* près de la caméra, pas des passants *dessinés*, et elle n'a pas été faite dans `Cite_test_80`. Elle montre que la foule client ne coûte pas plus cher que l'ancienne pour ce qu'elle dessine ; elle ne montre pas qu'on voit nettement plus de monde.
+
+**Mondes** : deux mondes jetables générés sur le même code par `tools/cite_test_world.sh`, `Cite_perf_avant` (avec `--foule-entites` : ancienne foule en entités, marcheurs qui se promènent) et `Cite_perf_apres` (foule hors entités). **Écart à la fiche**, qui demande la mesure dans `Cite_test_80` : celui-ci a été régénéré et publié après la mesure (T12), sur le code final, avec le même script ; et le monde « avant » ne peut de toute façon pas être `Cite_test_80`, puisqu'il faut le générer avec l'interrupteur. `Cite_perf_avant` a été supprimé ; **`Cite_perf_apres` est encore dans `mod/run/client/saves/`** (le contrôle y a refait la mesure « après »), jamais publié, d'où l'avertissement « non partagé » de `checkEnv`.
 
 **Outil** : `ShaderBench` (`client/dev/ShaderBench.java`), un lancement client par monde (l'interrupteur est lu au démarrage de la JVM : `./gradlew runClient -Pinterregne.fouleEntites=true` pour le monde « avant »), client caché du verrou. Requête : `size=1920x1080`, `distance=12`, `frames=150`, `repeat=3` sur `off.txt` (sans shader), puis `final=solas.txt` (Solas, réglages par défaut) pour les captures. Trois vues à midi : `fontaine` (3000 -23.38 27, vers le nord), `axe_sud` (2999 -30.38 128, vers le nord), `croissant_haut` (3000 -5 55, plongée sur la place du Croissant).
 
 **Pourquoi pas de « FPS »** : le client caché est plafonné à 30 images par seconde ; `ShaderBench` lève le plafond pendant chaque mesure et chronomètre le GPU par requêtes OpenGL, le CPU d'une image de `RenderFrameEvent.Pre` à `Post` (`cpu_ms`), et relève le temps de tick du serveur intégré (`mspt`).
 
-**Passants** : à moins de 128 blocs de la caméra, entités marcheuses (avant ; après, il reste les passants posés directement par des structures, immobiles) + foule client.
+**Ce que comptent les colonnes de `results.csv`** (lu dans `ShaderBench`) :
+- `passants_entites` : marcheurs en entités chargés par le client à moins de 128 blocs de la caméra, **dessinés ou non** (derrière la caméra, hors champ ou au-delà de la distance de dessin des entités, environ 64 blocs pour un corps de joueur en vanilla, ils ne sont pas dessinés). Après, ce sont les passants immobiles posés par les structures.
+- `passants_foule` : passants de la foule client **simulés** à moins de 128 blocs, dessinés ou non.
+- `foule_modele`, `foule_imposteurs` : passants de la foule **réellement dessinés** à la dernière image (dans le champ de la caméra, modèle ou imposteur).
 
-| Vue | Passants avant | Passants après | × | cpu_ms avant → après (marge) | GPU ms avant → après (marge) | mspt avant → après (marge) |
-|---|---|---|---|---|---|---|
-| fontaine | 63 | 240 (35 + 205) | 3,8 | 2,14 → 2,51 (1,21) | 0,89 → 0,73 (0,55) | 8,62 → 7,98 (12,91) |
-| axe_sud | 51 | 188 (26 + 162 à 167) | 3,7 | 2,11 → 2,24 (0,42) | 0,72 → 0,74 (0,08) | 5,09 → 3,91 (2,23) |
-| croissant_haut | 67 | 250 (38 + 212) | 3,7 | 3,96 → 4,13 (0,39) | 1,23 → 1,08 (0,36) | 4,43 → 3,62 (0,96) |
+**Simulés ou chargés à moins de 128 blocs** (moyenne des 3 répétitions sans shader) : c'est de là que vient le « ×3,7 » de la première version de cette page, qui n'est **pas** un gain de densité visible.
 
-Moyennes des 3 répétitions sans shader. **Marge de bruit** = écart maximal entre les 3 répétitions du monde « avant » à la même vue, comme fixé par la conception. La première répétition de chaque lancement porte le démarrage du monde (mspt de 17 à la fontaine), ce qui élargit la marge ; sans elle (répétitions 2 et 3) : CPU égal à la fontaine (1,74 → 1,75) et sur l'axe (1,98 → 1,98), **+0,12 ms (+3 %) en plongée sur le Croissant** (3,83 → 3,94, marge 0,01), GPU égal ou plus bas partout (0,75 → 0,53, 0,70 → 0,70, 1,28 → 1,02), mspt plus bas partout d'environ 1 ms (4,34 → 3,10, 4,36 → 3,15, 4,12 → 3,17).
+| Vue | Avant (entités) | Après (entités fixes + foule simulée) | × |
+|---|---|---|---|
+| fontaine | 63 | 240 (35 + 205) | 3,8 |
+| axe_sud | 51 | 188 (26 + 162 à 167) | 3,7 |
+| croissant_haut | 67 | 250 (38 + 212) | 3,7 |
 
-**Verdict** : au moins 3 fois plus de passants à chaque vue (×3,7 à ×3,8), et CPU, GPU et mspt pas plus hauts qu'avant à la marge de bruit près : critère tenu au premier cran (budget 160, détail proche 24 blocs), aucun cran de repli nécessaire. Réserve dite telle quelle : en ne gardant que les répétitions stables, la vue plongeante coûte 0,12 ms de CPU de plus par image ; le budget de modèles n'y joue pas (30 modèles dessinés au plus sur cette vue, sous le budget), seul le cran « détail proche à 16 blocs » pourrait le réduire.
+**Dessinés** (foule client, après ; mesure T11b, `screenshots/cite-retouches-1-controle/shaderbench-t11b/results.csv`, et contrôle, `…/shaderbench/results.csv`, mêmes chiffres à 4 près) :
+
+| Vue | Foule simulée | Foule dessinée (modèles + imposteurs) | Part dessinée |
+|---|---|---|---|
+| fontaine | 202 à 206 | 38 à 44 (16 à 23 + 21 à 24) | 1 sur 5 |
+| axe_sud | 162 à 167 | 135 à 139 (7 à 11 + 127 à 128) | 4 sur 5 |
+| croissant_haut | 212 | 77 à 84 (27 à 31 + 50 à 54) | 2 sur 5 |
+
+Avant, le nombre d'entités **dessinées** n'a pas été relevé : on ne sait donc pas si la foule dessinée après est plus dense que l'ancienne vue de la même place. À la fontaine, les 41 passants dessinés en moyenne, plus au mieux les 35 passants fixes (79 au total sur la répétition 1), sont à comparer à au plus 63 entités avant, sans doute moins une fois retirées celles hors champ : **pas de gain net démontré**, et les captures `solas__fontaine.png` / `off#*__fontaine.png` montrent une place clairsemée. Le seul gain visible probable est sur `axe_sud`, où la rue entière est dans le champ (environ 137 passants dessinés, dont 128 imposteurs).
+
+**Temps mesurés** :
+
+| Vue | cpu_ms avant → après (marge) | GPU ms avant → après (marge) | mspt avant → après (marge) |
+|---|---|---|---|
+| fontaine | 2,14 → 2,51 (1,21) | 0,89 → 0,73 (0,55) | 8,62 → 7,98 (12,91) |
+| axe_sud | 2,11 → 2,24 (0,42) | 0,72 → 0,74 (0,08) | 5,09 → 3,91 (2,23) |
+| croissant_haut | 3,96 → 4,13 (0,39) | 1,23 → 1,08 (0,36) | 4,43 → 3,62 (0,96) |
+
+Moyennes des 3 répétitions sans shader. **Marge de bruit** = écart maximal entre les 3 répétitions du monde « avant » à la même vue, comme fixé par la conception. La première répétition de chaque lancement porte le démarrage du monde (mspt de 17 à la fontaine), ce qui élargit la marge ; sans elle (répétitions 2 et 3) : CPU égal à la fontaine (1,74 → 1,75) et sur l'axe (1,98 → 1,98), **+0,12 ms (+3 %) en plongée sur le Croissant** (3,83 → 3,94, marge 0,01), GPU égal ou plus bas partout (0,75 → 0,53, 0,70 → 0,70, 1,28 → 1,02), mspt plus bas partout d'environ 1 ms (4,34 → 3,10, 4,36 → 3,15, 4,12 → 3,17). Le `results.csv` du monde « avant » n'a pas été gardé : ces chiffres « avant » ne se revérifient plus que par une nouvelle mesure.
+
+**Ce qu'on peut en dire** :
+- mspt plus bas d'environ 1 ms : vrai et sans ambiguïté, le serveur ne fait plus marcher personne.
+- CPU et GPU tenus : vrai **pour ce qui est dessiné**, c'est-à-dire 40 à 140 passants de la foule selon la vue. Comme le nombre dessiné avant est inconnu, la parité peut venir en partie de ce que la foule ne dessine pas (passants hors champ). Le cas le plus parlant est `axe_sud` : environ 137 passants dessinés pour un GPU égal (0,72 → 0,74), parce que 128 d'entre eux sont des imposteurs.
+- Densité « nettement supérieure » : **non démontrée** sur ce qui se voit, et non mesurée dans `Cite_test_80`.
+
+Pour prouver le critère, il faudrait : relever le nombre d'entités marcheuses **dessinées** avant (même règle de champ que la foule), mesurer dans un monde « avant » et dans `Cite_test_80` aux mêmes vues, et juger la densité visible sur capture ; puis, si la fontaine reste clairsemée, régler la densité ou la place des voies (hors de cette page).
 
 **Sous Solas** (une pose par vue, captures `solas__<vue>.png`) : la foule est dessinée, éclairée comme les marchands voisins, sans artefact ; mêmes temps GPU qu'avant (4,28 → 4,44 à la fontaine, 4,62 → 4,36 sur l'axe, 5,13 → 5,19 en plongée, une seule mesure chacun). Elle ne projette pas d'ombre (pas dessinée dans la passe d'ombre d'Iris) : le repli par mixin n'a pas été fait, la capture ne le demandait pas.
 
