@@ -93,17 +93,19 @@ L'écran d'origine de Spell Engine est une grille d'icônes sans bouton : on ne 
   - La liste défile à la molette quand elle ne tient pas (petite barre à droite) ; on ne dessine que des lignes entières.
   - Messages à la place de la liste : sans arme « Posez une baguette ou un bâton… » ; livre vanilla « La table ne crée plus de livres de sorts » ; arme à choix (composant `SPELL_CHOICE` non vide, ex. `wizards:staff_wizard`) « Choisissez d'abord le sort propre à ce bâton… » ; parchemin posé : bandeau « seuls ses sorts sont proposés, et lier le consomme ».
 - **Créatif** : rien n'est payé, les boutons sont verts et la ligne d'aide le dit.
-- **Responsive** : panneau à droite tant que la largeur GUI laisse 150 px à côté du cadre (dès 338 px de large : c'est le cas à l'échelle 4 en 1553×1011, 388×252), sinon sous l'inventaire. Le panneau prend jusqu'à 220 px de haut, ce qui affiche les 6 sorts d'un vivier d'école sans défiler.
+- **Responsive** : panneau à droite tant que la largeur GUI laisse 150 px à côté du cadre (dès 338 px de large : c'est le cas à l'échelle 4 en 1553×1011, 388×252), sinon sous l'inventaire. Le panneau prend jusqu'à 220 px de haut, ce qui affiche les 6 sorts d'un vivier d'école sans défiler. Sous l'inventaire, il est large et court : les pastilles d'emplacements passent sur la ligne du nom de l'arme, et si la hauteur manque les marges tombent à 2 px ; la plus petite fenêtre que donne l'échelle GUI automatique (320×240) garde ainsi l'en-tête, un rang et un sort, le reste défile.
 - **Prix affichés** : `CoutLiaison.prix(rang)`, lu dans la config serveur synchronisée : le serveur et l'écran ont le même chiffre.
 
-**Barre de sorts en jeu.** Une baguette peut porter jusqu'à 5 sorts (1 natif + 4 liés). La barre de sorts de Spell Engine grandit de 20 px par sort, centrée sur son décalage : à sa place d'origine (`x -170, y -11`, à gauche de la barre d'action), 5 sorts sortaient de l'écran à l'échelle 4 (bord gauche à x −221 pour une demi-largeur GUI de 194). Elle est donc posée **au-dessus de l'emplacement de la main secondaire**, à gauche des cœurs : `x -143, y -34` dans `config/spell_engine/hud_config.json` (copie dans `mod/env/config/` et `launcher/pack/config/`). Avec 5 sorts elle va de x −193 à −91 et de y −45 à −23 : à l'échelle 4 elle tient dans l'écran, sans toucher la barre d'action, la main secondaire ni les cœurs. Elle peut frôler la dernière ligne du chat quand il s'affiche.
+**Barre de sorts en jeu.** Une baguette peut porter jusqu'à 5 sorts (1 natif + 4 liés). La barre de sorts de Spell Engine grandit de 20 px par sort, centrée sur son décalage : à sa place d'origine (`x -170, y -11`, à gauche de la barre d'action), 5 sorts sortaient de l'écran à l'échelle 4 (bord gauche à x −221 pour une demi-largeur GUI de 194). Elle est donc **centrée au-dessus des cœurs** : `hotbar` à `x 0, y -84` dans `config/spell_engine/hud_config.json` (copie dans `mod/env/config/` et `launcher/pack/config/`), et le message d'erreur de Spell Engine remonte à `y -114` pour ne pas la couvrir. Centrée, elle tient à toutes les échelles, au-dessus des cœurs, de l'armure, du nom de l'objet tenu et de la barre d'action, et hors de la colonne du chat (posée à gauche, en `x -143, y -34`, la première ligne du chat la recouvrait).
 
 **UiShot** (`client/rpg/liaison/LiaisonUiShots`, menu construit côté client avec des offres factices, rien n'est envoyé au serveur) :
 
 ```properties
 screen=liaison,liaison-riche,liaison-pleine,liaison-conflit,liaison-choix,liaison-vide,liaison-livre,liaison-hotbar
-sizes=1553x1011@4,1553x1011@3,1553x1011@2,854x480@1
+sizes=1553x1011@4,1553x1011@3,1553x1011@2,854x480@1,1280x960@4
 ```
+
+`1280x960@4` (320×240 en unités GUI) montre le panneau sous l'inventaire.
 
 | Cible | Ce qu'elle montre |
 |---|---|

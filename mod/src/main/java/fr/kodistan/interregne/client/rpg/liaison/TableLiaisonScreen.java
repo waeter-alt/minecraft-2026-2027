@@ -55,8 +55,11 @@ public final class TableLiaisonScreen extends AbstractContainerScreen<SpellBindi
     private static final int MARGIN    = 4;
     private static final int PANEL_MIN = 150;
     private static final int PANEL_MAX = 200;
-    /** Below the frame: the head and at least one rank and one spell. */
-    private static final int PANEL_MIN_H = 84;
+    /**
+     * Below the frame: the one-row head (slots beside the name), one rank and one spell. It fits the smallest window the
+     * automatic GUI scale gives (320x240) with the tight margins.
+     */
+    private static final int PANEL_MIN_H = 6 + 24 + 12 + 20 + 5;
     private static final int PANEL_MAX_H = 220;
 
     private static final int ROW_H      = 20;
@@ -143,12 +146,19 @@ public final class TableLiaisonScreen extends AbstractContainerScreen<SpellBindi
         }
         else
         {
+            int margin = MARGIN;
+            int gap = GAP;
+            if (height - 2 * margin - FRAME_H - gap < PANEL_MIN_H)
+            {
+                margin = 2;
+                gap = 2;
+            }
             panelW = Math.min(width - 2 * MARGIN, 260);
-            panelH = Math.max(PANEL_MIN_H, Math.min(height - 2 * MARGIN - FRAME_H - GAP, PANEL_MAX_H));
-            topPos = Math.max(MARGIN, (height - (FRAME_H + GAP + panelH)) / 2);
+            panelH = Math.max(PANEL_MIN_H, Math.min(height - 2 * margin - FRAME_H - gap, PANEL_MAX_H));
+            topPos = Math.max(margin, (height - (FRAME_H + gap + panelH)) / 2);
             leftPos = (width - FRAME_W) / 2;
             panelX = (width - panelW) / 2;
-            panelY = topPos + FRAME_H + GAP;
+            panelY = topPos + FRAME_H + gap;
         }
         titleLabelX = 8;
         titleLabelY = 6;
@@ -345,7 +355,13 @@ public final class TableLiaisonScreen extends AbstractContainerScreen<SpellBindi
       @Nullable final SpellContainer container)
     {
         graphics.renderItem(weapon, x, y + 1);
-        final List<FormattedCharSequence> name = font.split(weapon.getHoverName(), width - 20);
+        // Stacked, the panel is short and wide: the slots go on the name's row, right-aligned
+        final boolean inline = stacked && container != null && container.max_spell_count() > 0;
+        final int[] slots = container != null && container.max_spell_count() > 0 ? slots(weapon, container) : null;
+        final String count = slots == null ? "" : slots[0] + "/" + slots[1] + (slots[1] > 1 ? " emplacements" : " emplacement");
+        final int slotsW = slots == null ? 0 : slots[1] * 10 + 2 + font.width(count);
+        final int nameW = inline ? width - 20 - slotsW - 6 : width - 20;
+        final List<FormattedCharSequence> name = font.split(weapon.getHoverName(), nameW);
         if (name.size() == 1)
         {
             graphics.drawString(font, name.get(0), x + 20, y + 5, Palette.INK, false);
@@ -353,30 +369,33 @@ public final class TableLiaisonScreen extends AbstractContainerScreen<SpellBindi
         else
         {
             graphics.drawString(font, name.get(0), x + 20, y, Palette.INK, false);
-            graphics.drawString(font, name.size() > 2 ? FormattedCharSequence.forward(Ui.fit(font, flat(name, 1), width - 20), net.minecraft.network.chat.Style.EMPTY) : name.get(1),
+            graphics.drawString(font, name.size() > 2 ? FormattedCharSequence.forward(Ui.fit(font, flat(name, 1), nameW), net.minecraft.network.chat.Style.EMPTY) : name.get(1),
               x + 20, y + 9, Palette.INK, false);
         }
         int below = y + 20;
-        if (container != null && container.max_spell_count() > 0)
+        if (slots != null)
         {
-            final int[] slots = slots(weapon, container);
             final int total = slots[1];
             final int used = slots[0];
-            int px = x;
+            final int rowY = inline ? y + 4 : below;
+            int px = inline ? x + width - slotsW : x;
+            final int start = px;
             for (int i = 0; i < total; i++)
             {
                 final boolean full = i < used;
-                Ui.plate(graphics, px, below + 1, px + 8, below + 9, full ? Palette.SELECTED : Palette.PAPER_LIGHT, full ? Palette.EDGE : Palette.RULE,
+                Ui.plate(graphics, px, rowY + 1, px + 8, rowY + 9, full ? Palette.SELECTED : Palette.PAPER_LIGHT, full ? Palette.EDGE : Palette.RULE,
                   full ? Palette.GOLD_TEXT : Palette.PAPER_LIGHT);
                 px += 10;
             }
-            final String count = used + "/" + total + (total > 1 ? " emplacements" : " emplacement");
-            graphics.drawString(font, count, px + 2, below + 1, Palette.MUTED, false);
-            if (Ui.inside(mouseX, mouseY, x, below, px + 2 + font.width(count) - x, 10))
+            graphics.drawString(font, count, px + 2, rowY + 1, Palette.MUTED, false);
+            if (Ui.inside(mouseX, mouseY, start, rowY, px + 2 + font.width(count) - start, 10))
             {
                 hint = "Sorts liés : " + used + " sur " + total + ". Le sort propre à l'arme ne compte pas. Déliez un sort pour libérer sa place.";
             }
-            below += 13;
+            if (!inline)
+            {
+                below += 13;
+            }
         }
         graphics.fill(x, below, x + width, below + 1, Palette.RULE);
         return below + 4;
