@@ -359,8 +359,7 @@ public final class RouteShot
             final long handle = window.getWindow();
             final int[] w = new int[1];
             final int[] h = new int[1];
-            GLFW.glfwRestoreWindow(handle);
-            GLFW.glfwSetWindowSize(handle, width, height);
+            ArrierePlan.redimensionner(handle, width, height);
             GLFW.glfwGetWindowSize(handle, w, h);
             if (w[0] != width || h[0] != height)
             {

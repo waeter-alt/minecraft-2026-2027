@@ -27,7 +27,7 @@ Toutes les commandes se lancent depuis `mod/`, en **Git Bash** (pas PowerShell).
 
 **Signale qu'un test tourne.** Pendant qu'un build, un serveur ou un client de test tourne, crée le fichier `.claude/testing.flag` à la racine du repo, et supprime-le dès que c'est fini (règle du `CLAUDE.md`). Si ton agent affiche une barre de statut, il peut s'en servir pour indiquer « tests en cours ».
 
-**Client de test en arrière-plan.** Un client lancé avec `INTERREGNE_ARRIERE_PLAN=1` (`INTERREGNE_ARRIERE_PLAN=1 ./gradlew runClient`) s'ouvre caché et ne prend jamais le premier plan ni la souris : il ne capture jamais le curseur, ne se met pas en pause, et il est limité à 30 images/s. Les captures (UiShot, RouteShot, PlayDriver) lisent l'image en mémoire, elles marchent pareil. La tâche Gradle coupe pour l'occasion l'écran de chargement de NeoForge (`earlyWindowControl` dans `run/client/config/fml.toml`), car il s'ouvre au premier plan avant que le mod ne soit chargé, et le remet au lancement normal suivant. Tout client lancé automatiquement par un agent pendant qu'on utilise le PC doit passer par ce mode : un client de test a déjà pris la souris de Duncan en pleine partie d'un autre jeu en plein écran.
+**Client de test en arrière-plan.** Un client lancé avec `INTERREGNE_ARRIERE_PLAN=1` (`INTERREGNE_ARRIERE_PLAN=1 ./gradlew runClient`) s'ouvre caché et ne prend jamais le premier plan ni la souris : il ne capture jamais le curseur, ne se met pas en pause, et il est limité à 30 images/s. Les captures (UiShot, RouteShot, PlayDriver) lisent l'image en mémoire, elles marchent pareil. Elles changent la taille de la fenêtre sans jamais la montrer (`ArrierePlan.redimensionner` : jamais de `glfwRestoreWindow` sur une fenêtre cachée, qui sous Windows la rendait visible et pouvait voler le focus) ; tout nouvel outil de capture qui redimensionne passe par là. La tâche Gradle coupe pour l'occasion l'écran de chargement de NeoForge (`earlyWindowControl` dans `run/client/config/fml.toml`), car il s'ouvre au premier plan avant que le mod ne soit chargé, et le remet au lancement normal suivant. Tout client lancé automatiquement par un agent pendant qu'on utilise le PC doit passer par ce mode : un client de test a déjà pris la souris de Duncan en pleine partie d'un autre jeu en plein écran.
 
 **Lire les logs de Minecraft** : grep les prend pour du binaire, utilise toujours `grep -a`. Lis le log une seule fois à la fin, ne le suis pas en continu.
 
@@ -83,6 +83,8 @@ Le client ouvre le monde, affiche chaque écran demandé avec des données facti
    commands=garnison poser {colony} academie 3;garnison poser {colony} tir 2
    ```
 
+   `quit=` ferme le client une fois `done.txt` écrit. Par défaut : oui pour un client caché (lancé par `heavy.sh`), sauf avec `screen=none` qui ouvre un monde pour la suite (PlayDriver) ; non pour un client visible, qu'on garde ouvert pour enchaîner les demandes. `quit=true` ou `quit=false` force le choix.
+
    `commands=` sert à préparer l'état voulu sans toucher à la save (ex. `/garnison poser` pose une académie, un champ de tir, une caserne ou une tour de garde finie au niveau demandé, pour les cibles `block:garnison*`).
 
    Valeurs possibles pour `screen=` (liste séparée par des virgules) :
@@ -100,7 +102,7 @@ Le client ouvre le monde, affiche chaque écran demandé avec des données facti
    Tailles par défaut : `1553x1011@4,1553x1011@2,854x480@2`. **Vérifie toujours `1553x1011@4`** : c'est la configuration de jeu de Duncan, la plus serrée.
 
 4. Lance le client : `./gradlew runClient --console=plain > run/client-session.log 2>&1`
-5. Attends `run/client/uishot/done.txt`.
+5. Attends `run/client/uishot/done.txt`. Un client caché se ferme seul juste après : pas besoin de le tuer.
 
 **Lire le résultat**
 
