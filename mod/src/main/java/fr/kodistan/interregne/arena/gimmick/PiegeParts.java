@@ -16,7 +16,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
  * Registration of what the gimmick of Piège adds (its DeferredRegisters, {@code /arene dev} sub-commands and
  * listeners), called once from {@code ArenaRegistries}: the arena's task never edits a shared register.
  * <ul>
- *   <li>the capture listener that hands the scientist's key to whoever takes the Noyau;</li>
+ *   <li>the capture listener that sets off the Noyau's Overload ({@link PiegeGimmick#overload}) when it is taken;</li>
  *   <li>during a Surge, the pulls on the consoles go through {@link PiegeGimmick#pull} (the short recharge) before
  *   the console's own use;</li>
  *   <li>the values of the Piège's traps ({@link #TUNING}: darts, gas, spring, read from the settings at each use) and its

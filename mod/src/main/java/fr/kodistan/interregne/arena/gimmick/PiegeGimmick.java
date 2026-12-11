@@ -1,51 +1,78 @@
 package fr.kodistan.interregne.arena.gimmick;
 
 import fr.kodistan.interregne.Config;
+import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.arena.ArenaCamps;
+import fr.kodistan.interregne.arena.ArenaDeath;
 import fr.kodistan.interregne.arena.ArenaDefinition;
 import fr.kodistan.interregne.arena.ArenaImporter;
 import fr.kodistan.interregne.arena.ArenaLayout;
 import fr.kodistan.interregne.arena.ArenaLayouts;
 import fr.kodistan.interregne.arena.ArenaRuntime;
 import fr.kodistan.interregne.arena.ArenaSessions;
+import fr.kodistan.interregne.arena.ArenaSounds;
 import fr.kodistan.interregne.arena.ArenaTargets;
 import fr.kodistan.interregne.arena.ArenaTraps;
 import fr.kodistan.interregne.arena.Arenas;
 import fr.kodistan.interregne.arena.block.ArenaConsoleBlock;
 import fr.kodistan.interregne.network.ArenaFxPayload;
+import fr.kodistan.interregne.network.ArenaShakePayload;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 /**
- * The gimmick of Le Piège, the scientist's laboratory (type {@code piege}, mod/docs/arenes-gameplay.md, 4.4): pull the
- * lever at the right moment.
+ * The gimmick of Le Piège, the scientist's laboratory (type {@code piege}, mod/docs/arenes-gameplay.md, 4.4, and
+ * mod/docs/arenes-retours-1/5-6-noyau-surtension.md): pull the lever at the right moment.
  * <ul>
  *   <li><b>The consoles.</b> The traps of {@code gimmick.pieges} are fired from their consoles ({@link ArenaTraps}: signal,
  *   effect, a kill credited to who pulled).</li>
- *   <li><b>The Surge</b> ({@code surtension}): for its length every trap fires again {@link #SURGE_RECHARGE_TICKS} after
- *   its last pull (instead of {@code trapCooldownSeconds}), the consoles turn green as soon as they may, the lab's lamps
- *   ({@code gimmick.lampes}) flicker and spark. Chaos on purpose.</li>
- *   <li><b>The scientist's key.</b> Whoever takes an objective of this arena (the Noyau) gets {@link #KEY_TICKS} of
- *   levers with no recharge at all ({@link ArenaTraps#grantKey}).</li>
- *   <li><b>The presses</b> of the north and south corridors fall all game long, twice as often during the Surge
- *   ({@link PiegePresses}).</li>
+ *   <li><b>The Surge</b> ({@code surtension}): the presses strike twice as often, the belts' motors run at full speed and
+ *   push whoever stands on them, the traps fire by themselves one after the other, arcs strike the marked slabs
+ *   ({@code gimmick.dallesArc}), the lamps strobe together, an alarm rings. The consoles recharge in
+ *   {@link #SURGE_RECHARGE_TICKS}.</li>
+ *   <li><b>The Noyau's Overload.</b> Whoever takes the Noyau fires every trap of the lab at once against the other
+ *   sides, his side immune to the traps for a while; the trapdoor opens under the Noyau too, but for a platform
+ *   under the capture circle ({@link #overload}).</li>
+ *   <li><b>The presses</b> of the north and south corridors fall all game long ({@link PiegePresses}).</li>
  * </ul>
  * One instance for the server: one arena is open at a time. The pulls go through {@link #pull}: outside a Surge it is
  * {@link ArenaTraps#pull} itself.
@@ -57,21 +84,51 @@ public final class PiegeGimmick implements ArenaGimmick
     public static final String SURGE = "surtension";
     /** A trap's recharge during a Surge: 2 s after its last pull. */
     public static final int SURGE_RECHARGE_TICKS = 40;
-    /** The scientist's key: 30 s of levers with no recharge. */
-    public static final int KEY_TICKS = 30 * 20;
     /** The channel of this arena's {@link ArenaFxPayload}s ({@code piege} is the traps' own). */
     public static final String FX_CHANNEL = "piege_labo";
-    public static final String FX_KEY = "cle";
-    public static final int KEY_COLOR = 0xFFC93C;
+    /** A slab about to be struck: its top centre, for {@code ticks}. */
+    public static final String FX_ARC_WARN = "arc_preavis";
+    /** An arc strikes: the slab's top centre and the ceiling above it (one point for the Overload's bolt). */
+    public static final String FX_ARC = "arc";
     public static final int SURGE_COLOR = 0x7FE8FF;
+    public static final int OVERLOAD_COLOR = 0x5FB8FF;
+
+    /** An arc's warning: the slab sparks and lights up 1 s before. */
+    public static final int ARC_WARN = 20;
+    /** How often slabs get marked during the Surge, and how many at a time. */
+    public static final int ARC_EVERY = 30;
+    public static final int ARCS_PER_WAVE = 2;
+    /** An arc hurts whoever's feet are this close (horizontally) to the slab's centre, on it. */
+    public static final double ARC_REACH = 1.2;
+    /** What the belts give, on top of their own speed, to whoever stands on them during the Surge (block per tick). */
+    public static final double BELT_PUSH = 0.12;
+    private static final int ALARM_EVERY = 20;
+    private static final ResourceLocation BELT = ResourceLocation.fromNamespaceAndPath("create", "belt");
+
+    private static final SoundEvent ALARM = ArenaSounds.of("arene.piege.alarme");
+    private static final SoundEvent ARC = ArenaSounds.of("arene.piege.arc");
+    private static final SoundEvent OVERLOAD = ArenaSounds.of("arene.noyau.surcharge");
 
     private final Random random = new Random();
     /** The tick of each trap's last pull during the Surge, by trap id. */
     private final Map<String, Integer> lastPull = new ConcurrentHashMap<>();
-    /** The lamps as the build has them, while the Surge makes them flicker. */
+    /** The lamps as the build has them, while the Surge makes them strobe. */
     private final Map<BlockPos, BlockState> lampsAtRest = new LinkedHashMap<>();
+    /** The belts' motors as the build has them (their speed), while the Surge runs them at full speed. */
+    private final Map<BlockPos, Integer> motorsAtRest = new LinkedHashMap<>();
+    /** The slabs marked for an arc, and the server tick it strikes. */
+    private final Map<BlockPos, Integer> arcs = new LinkedHashMap<>();
+    /** The traps in the order the Surge fires them by itself (shuffled at each Surge). */
+    private final List<String> autoOrder = new ArrayList<>();
+    private int autoIndex;
+    private int nextAutoFire;
+    private int surgeStart;
+    private boolean strobeLit = true;
+    private boolean autoFire = true;
+    private boolean warnedMotor;
     private volatile boolean surge;
-    private int ticks;
+    /** The server tick last run: the gimmick's clock moves once a tick whoever calls it (the arena's clock, a GameTest). */
+    private int lastTick = Integer.MIN_VALUE;
 
     private PiegeGimmick()
     {
@@ -104,7 +161,12 @@ public final class PiegeGimmick implements ArenaGimmick
 
     static List<BlockPos> lamps(final ArenaLayout layout)
     {
-        return layout.gimmick() != null && layout.gimmick().has("lampes") ? layout.gimmick().positions("lampes") : List.of();
+        return positions(layout, "lampes");
+    }
+
+    private static List<BlockPos> positions(final ArenaLayout layout, final String field)
+    {
+        return layout.gimmick() != null && layout.gimmick().has(field) ? layout.gimmick().positions(field) : List.of();
     }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -114,9 +176,10 @@ public final class PiegeGimmick implements ArenaGimmick
     public void onOpen(final ServerLevel level, final ArenaDefinition arena, final ArenaLayout layout)
     {
         lampsBack(level);
+        motorsBack(level);
         surge = false;
         lastPull.clear();
-        ticks = 0;
+        arcs.clear();
         PiegePresses.INSTANCE.onOpen(level, layout);
     }
 
@@ -127,9 +190,12 @@ public final class PiegeGimmick implements ArenaGimmick
         {
             endSurge(level, arena, layout);
         }
+        // never a motor left at full speed in the save (the server's stop closes the arena too, before saving)
+        motorsBack(level);
         lampsBack(level);
         surge = false;
         lastPull.clear();
+        arcs.clear();
         PiegePresses.INSTANCE.onClose(level);
     }
 
@@ -170,8 +236,11 @@ public final class PiegeGimmick implements ArenaGimmick
 
     void startSurge(final ServerLevel level, final ArenaDefinition arena, final ArenaLayout layout)
     {
+        final int now = level.getServer().getTickCount();
         surge = true;
+        surgeStart = now;
         lastPull.clear();
+        arcs.clear();
         lampsAtRest.clear();
         for (final BlockPos pos : lamps(layout))
         {
@@ -180,6 +249,16 @@ public final class PiegeGimmick implements ArenaGimmick
                 lampsAtRest.put(pos.immutable(), level.getBlockState(pos));
             }
         }
+        strobeLit = true;
+        autoOrder.clear();
+        for (final ArenaTraps.Trap trap : ArenaTraps.traps(layout))
+        {
+            autoOrder.add(trap.id());
+        }
+        Collections.shuffle(autoOrder, random);
+        autoIndex = 0;
+        nextAutoFire = now + Math.max(1, Config.ARENA_PIEGE_SURGE_AUTO_FIRE_TICKS.get() / 2);
+        speedMotors(level, layout);
         for (final ServerPlayer player : ArenaSessions.playersIn(level.getServer(), arena.id()))
         {
             player.playNotifySound(SoundEvents.BEACON_ACTIVATE, SoundSource.MASTER, 1.0F, 1.4F);
@@ -192,6 +271,8 @@ public final class PiegeGimmick implements ArenaGimmick
     {
         surge = false;
         lampsBack(level);
+        motorsBack(level);
+        arcs.clear();
         // A trap still in its normal recharge goes back to red: the Surge's 2 s are over
         for (final ArenaTraps.Trap trap : ArenaTraps.traps(layout))
         {
@@ -210,18 +291,27 @@ public final class PiegeGimmick implements ArenaGimmick
     @Override
     public void tick(final ServerLevel level, final ArenaDefinition arena, final ArenaLayout layout, final List<ServerPlayer> fighters)
     {
-        ticks++;
+        if (surge)
+        {
+            refreshConsoles(level, arena, layout);
+        }
+        final int now = level.getServer().getTickCount();
+        if (now == lastTick)
+        {
+            return;
+        }
+        lastTick = now;
         PiegePresses.INSTANCE.tick(level, layout, fighters, surge);
         if (!surge)
         {
             return;
         }
-        refreshConsoles(level, arena, layout);
-        if (ticks % 3 == 0)
+        final int t = now - surgeStart;
+        if (t > 0 && t % Math.max(1, Config.ARENA_PIEGE_STROBE_TICKS.get()) == 0)
         {
-            flicker(level);
+            strobe(level);
         }
-        if (ticks % 5 == 0)
+        if (t % 5 == 0)
         {
             for (final ArenaTraps.Trap trap : ArenaTraps.traps(layout))
             {
@@ -232,6 +322,24 @@ public final class PiegeGimmick implements ArenaGimmick
                 }
             }
         }
+        if (t % ALARM_EVERY == 0)
+        {
+            for (final ServerPlayer player : ArenaSessions.playersIn(level.getServer(), arena.id()))
+            {
+                player.playNotifySound(ALARM, SoundSource.MASTER, 0.7F, 1.0F);
+            }
+        }
+        if (autoFire && now >= nextAutoFire)
+        {
+            nextAutoFire = now + Math.max(1, Config.ARENA_PIEGE_SURGE_AUTO_FIRE_TICKS.get());
+            autoFire(level, arena, layout, now);
+        }
+        if (t > 0 && t % ARC_EVERY == 0)
+        {
+            markArcs(level, layout, now);
+        }
+        arcs(level, arena, now);
+        pushOnBelts(level, layout, fighters);
     }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -239,7 +347,7 @@ public final class PiegeGimmick implements ArenaGimmick
 
     /**
      * A pull on a console of the open arena: {@link ArenaTraps#pull} outside a Surge; during one, the trap fires again
-     * {@link #SURGE_RECHARGE_TICKS} after its last pull, the scientist's key still skipping any wait.
+     * {@link #SURGE_RECHARGE_TICKS} after its last pull.
      */
     public ArenaTraps.Pull pull(final ServerPlayer player, final BlockPos console)
     {
@@ -319,31 +427,150 @@ public final class PiegeGimmick implements ArenaGimmick
     }
 
     // ---------------------------------------------------------------------------------------------------------------
-    // The lamps
+    // The Surge: traps that fire by themselves
 
-    private void flicker(final ServerLevel level)
+    /** The next trap of the shuffled order that is not running fires, its usual 1 s signal first, nobody behind it. */
+    private void autoFire(final ServerLevel level, final ArenaDefinition arena, final ArenaLayout layout, final int now)
     {
-        for (final Map.Entry<BlockPos, BlockState> lamp : lampsAtRest.entrySet())
+        for (int tries = 0; tries < autoOrder.size(); tries++)
         {
-            if (random.nextInt(3) != 0 || !level.isLoaded(lamp.getKey()))
+            final String id = autoOrder.get(autoIndex++ % autoOrder.size());
+            final ArenaTraps.Trap trap = ArenaTraps.trap(layout, id);
+            if (trap == null || ArenaTraps.running(arena, trap))
             {
                 continue;
             }
-            final BlockState now = level.getBlockState(lamp.getKey());
-            if (!now.hasProperty(BlockStateProperties.LIT))
+            if (ArenaTraps.fire(level, arena, trap, null, true) == ArenaTraps.Pull.FIRED)
+            {
+                lastPull.put(id, now);
+                return;
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // The Surge: arcs on the marked slabs
+
+    /** {@link #ARCS_PER_WAVE} slabs not already marked, at random, strike {@link #ARC_WARN} ticks from now. */
+    private void markArcs(final ServerLevel level, final ArenaLayout layout, final int now)
+    {
+        final List<BlockPos> free = new ArrayList<>();
+        for (final BlockPos slab : positions(layout, "dallesArc"))
+        {
+            if (!arcs.containsKey(slab) && level.isLoaded(slab))
+            {
+                free.add(slab);
+            }
+        }
+        Collections.shuffle(free, random);
+        for (int i = 0; i < Math.min(ARCS_PER_WAVE, free.size()); i++)
+        {
+            markArc(level, free.get(i), now);
+        }
+    }
+
+    private void markArc(final ServerLevel level, final BlockPos slab, final int now)
+    {
+        arcs.put(slab.immutable(), now + ARC_WARN);
+        final Vec3 top = Vec3.atBottomCenterOf(slab.above());
+        level.playSound(null, top.x, top.y, top.z, SoundEvents.REDSTONE_TORCH_BURNOUT, SoundSource.BLOCKS, 0.8F, 1.9F);
+        PacketDistributor.sendToPlayersInDimension(level, ArenaFxPayload.at(FX_CHANNEL, FX_ARC_WARN, top, SURGE_COLOR, ARC_WARN, 1F));
+    }
+
+    /** The marked slabs spark until their arc, which strikes once. */
+    private void arcs(final ServerLevel level, final ArenaDefinition arena, final int now)
+    {
+        if (arcs.isEmpty())
+        {
+            return;
+        }
+        final List<BlockPos> strike = new ArrayList<>();
+        for (final Map.Entry<BlockPos, Integer> arc : arcs.entrySet())
+        {
+            if (now >= arc.getValue())
+            {
+                strike.add(arc.getKey());
+            }
+            else if ((arc.getValue() - now) % 4 == 0)
+            {
+                final Vec3 top = Vec3.atBottomCenterOf(arc.getKey().above());
+                level.sendParticles(ParticleTypes.ELECTRIC_SPARK, top.x, top.y + 0.1, top.z, 6, 0.35, 0.05, 0.35, 0.08);
+            }
+        }
+        for (final BlockPos slab : strike)
+        {
+            arcs.remove(slab);
+            strikeArc(level, arena, slab);
+        }
+    }
+
+    /** The arc: a line of sparks from the rod above down to the slab, a flash, and the damage on whoever stands on it. */
+    private static void strikeArc(final ServerLevel level, final ArenaDefinition arena, final BlockPos slab)
+    {
+        final Vec3 top = Vec3.atBottomCenterOf(slab.above());
+        double ceiling = top.y + 6;
+        for (int dy = 1; dy <= 12; dy++)
+        {
+            if (!level.getBlockState(slab.above(dy)).isAir())
+            {
+                ceiling = slab.getY() + dy;
+                break;
+            }
+        }
+        for (double y = top.y; y <= ceiling; y += 0.25)
+        {
+            level.sendParticles(ParticleTypes.ELECTRIC_SPARK, top.x + (level.random.nextDouble() - 0.5) * 0.12, y,
+              top.z + (level.random.nextDouble() - 0.5) * 0.12, 1, 0, 0, 0, 0);
+            if (((int) (y * 4)) % 2 == 0)
+            {
+                level.sendParticles(ParticleTypes.END_ROD, top.x, y, top.z, 1, 0.04, 0, 0.04, 0);
+            }
+        }
+        level.sendParticles(ParticleTypes.FLASH, top.x, top.y + 0.3, top.z, 1, 0, 0, 0, 0);
+        level.sendParticles(ParticleTypes.ELECTRIC_SPARK, top.x, top.y + 0.1, top.z, 30, 0.5, 0.1, 0.5, 0.25);
+        level.playSound(null, top.x, top.y, top.z, ARC, SoundSource.BLOCKS, 1.6F, 1.0F);
+        PacketDistributor.sendToPlayersInDimension(level, new ArenaFxPayload(FX_CHANNEL, FX_ARC, List.of(top, new Vec3(top.x, ceiling, top.z)),
+          SURGE_COLOR, 6, 1F));
+        final float damage = Config.ARENA_PIEGE_ARC_DAMAGE.get();
+        for (final ServerPlayer player : ArenaTargets.fighters(level, arena))
+        {
+            if (player.level() != level || ArenaTraps.trapImmune(player))
             {
                 continue;
             }
-            final boolean lit = !now.getValue(BlockStateProperties.LIT);
-            level.setBlock(lamp.getKey(), now.setValue(BlockStateProperties.LIT, lit), Block.UPDATE_CLIENTS);
-            final Vec3 at = Vec3.atCenterOf(lamp.getKey());
-            if (lit)
+            final double dx = player.getX() - top.x;
+            final double dz = player.getZ() - top.z;
+            final double above = player.getY() - top.y;
+            if (dx * dx + dz * dz < ARC_REACH * ARC_REACH && above >= -0.5 && above < 2.5)
             {
-                level.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, 6, 0.45, 0.45, 0.45, 0.08);
-                if (random.nextInt(4) == 0)
-                {
-                    level.playSound(null, at.x, at.y, at.z, SoundEvents.COPPER_BULB_TURN_ON, SoundSource.BLOCKS, 0.6F, 1.4F + random.nextFloat() * 0.4F);
-                }
+                player.invulnerableTime = 0;
+                player.hurt(level.damageSources().generic(), damage);
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // The Surge: lamps, belts, motors
+
+    /** Every lamp of the lab goes off or on together (2 flashes a second at most, see the settings). */
+    private void strobe(final ServerLevel level)
+    {
+        strobeLit = !strobeLit;
+        for (final BlockPos pos : lampsAtRest.keySet())
+        {
+            if (!level.isLoaded(pos))
+            {
+                continue;
+            }
+            final BlockState now = level.getBlockState(pos);
+            if (now.hasProperty(BlockStateProperties.LIT) && now.getValue(BlockStateProperties.LIT) != strobeLit)
+            {
+                level.setBlock(pos, now.setValue(BlockStateProperties.LIT, strobeLit), Block.UPDATE_CLIENTS);
+            }
+            if (strobeLit && random.nextInt(4) == 0)
+            {
+                final Vec3 at = Vec3.atCenterOf(pos);
+                level.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, 4, 0.45, 0.45, 0.45, 0.08);
             }
         }
     }
@@ -361,31 +588,365 @@ public final class PiegeGimmick implements ArenaGimmick
         lampsAtRest.clear();
     }
 
-    // ---------------------------------------------------------------------------------------------------------------
-    // The scientist's key
-
-    /** An objective of this arena is taken: every winner gets the key, with a golden burst and a chime. */
-    static void onCapture(final ServerLevel level, final ArenaDefinition arena, final ArenaLayout.Objective objective, final Vec3 where,
-      final List<ServerPlayer> winners)
+    /**
+     * Whoever stands on a Create belt during the Surge is carried at least {@link #BELT_PUSH} a tick along it, towards
+     * the nearest motor (the corridors' belts run outwards, their motors at the outer ends).
+     */
+    public void pushOnBelts(final ServerLevel level, final ArenaLayout layout, final List<ServerPlayer> fighters)
     {
-        if (Gimmicks.of(ArenaLayouts.get(arena)) != INSTANCE)
+        final List<BlockPos> motors = positions(layout, "moteurs");
+        for (final ServerPlayer player : fighters)
         {
-            return;
-        }
-        for (final ServerPlayer winner : winners)
-        {
-            giveKey(winner);
+            if (player.level() != level)
+            {
+                continue;
+            }
+            BlockState belt = level.getBlockState(player.blockPosition());
+            if (!isBelt(belt))
+            {
+                belt = level.getBlockState(BlockPos.containing(player.getX(), player.getY() - 0.3, player.getZ()));
+                if (!isBelt(belt))
+                {
+                    continue;
+                }
+            }
+            final Direction.Axis axis = belt.getOptionalValue(BlockStateProperties.HORIZONTAL_FACING).map(Direction::getAxis).orElse(Direction.Axis.Z);
+            BlockPos motor = null;
+            for (final BlockPos candidate : motors)
+            {
+                if (motor == null || candidate.distToCenterSqr(player.position()) < motor.distToCenterSqr(player.position()))
+                {
+                    motor = candidate;
+                }
+            }
+            final double sign;
+            if (motor != null)
+            {
+                sign = Math.signum(axis == Direction.Axis.X ? motor.getX() + 0.5 - player.getX() : motor.getZ() + 0.5 - player.getZ());
+            }
+            else
+            {
+                sign = belt.getOptionalValue(BlockStateProperties.HORIZONTAL_FACING).map(f -> (double) f.getAxisDirection().getStep()).orElse(1.0);
+            }
+            if (sign == 0)
+            {
+                continue;
+            }
+            final Vec3 motion = player.getDeltaMovement();
+            final double along = axis == Direction.Axis.X ? motion.x : motion.z;
+            if (along * sign >= BELT_PUSH)
+            {
+                continue;
+            }
+            final double set = sign * BELT_PUSH;
+            player.setDeltaMovement(axis == Direction.Axis.X ? set : motion.x, motion.y, axis == Direction.Axis.Z ? set : motion.z);
+            player.hurtMarked = true;
         }
     }
 
-    /** The scientist's key for {@link #KEY_TICKS}: its message, a chime, a golden burst around the player. */
-    public static void giveKey(final ServerPlayer player)
+    private static boolean isBelt(final BlockState state)
     {
-        ArenaTraps.grantKey(player, KEY_TICKS);
-        final ServerLevel level = player.serverLevel();
-        player.playNotifySound(SoundEvents.TRIAL_SPAWNER_OPEN_SHUTTER, SoundSource.MASTER, 1.0F, 1.3F);
-        level.sendParticles(ParticleTypes.WAX_ON, player.getX(), player.getY() + 1, player.getZ(), 30, 0.5, 0.8, 0.5, 0.4);
-        PacketDistributor.sendToPlayer(player, new ArenaFxPayload(FX_CHANNEL, FX_KEY, List.of(player.position()), KEY_COLOR, KEY_TICKS, 1.0F));
+        return !state.isAir() && BELT.equals(BuiltInRegistries.BLOCK.getKey(state.getBlock()));
+    }
+
+    /** The belts' motors at {@code piege.surgeMotorRpm}, their speed as built kept to put back (its sign too). */
+    private void speedMotors(final ServerLevel level, final ArenaLayout layout)
+    {
+        final int rpm = Config.ARENA_PIEGE_SURGE_MOTOR_RPM.get();
+        for (final BlockPos pos : positions(layout, "moteurs"))
+        {
+            if (!level.isLoaded(pos))
+            {
+                continue;
+            }
+            final Integer speed = motorsAtRest.containsKey(pos) ? motorsAtRest.get(pos) : motorSpeed(level, pos);
+            if (speed == null)
+            {
+                if (!warnedMotor)
+                {
+                    warnedMotor = true;
+                    InterregneMod.LOGGER.error("Piège : le moteur en {} n'a pas de ScrollValue (Create absent ou changé), les tapis ne s'accélèrent pas", pos);
+                }
+                continue;
+            }
+            motorsAtRest.put(pos.immutable(), speed);
+            setMotorSpeed(level, pos, speed < 0 ? -rpm : rpm);
+        }
+    }
+
+    /** The motors at the speed the build gave them. */
+    private void motorsBack(final ServerLevel level)
+    {
+        for (final Map.Entry<BlockPos, Integer> motor : motorsAtRest.entrySet())
+        {
+            if (level.isLoaded(motor.getKey()))
+            {
+                setMotorSpeed(level, motor.getKey(), motor.getValue());
+            }
+        }
+        motorsAtRest.clear();
+    }
+
+    /** A Create motor's set speed (its {@code ScrollValue}), null when there is none here. */
+    @Nullable
+    public static Integer motorSpeed(final ServerLevel level, final BlockPos pos)
+    {
+        final BlockEntity entity = level.getBlockEntity(pos);
+        if (entity == null)
+        {
+            return null;
+        }
+        final CompoundTag tag = entity.saveWithFullMetadata(level.registryAccess());
+        return tag.contains("ScrollValue", Tag.TAG_ANY_NUMERIC) ? tag.getInt("ScrollValue") : null;
+    }
+
+    /**
+     * Sets a Create motor's speed without Create's API (not a compile dependency): its scroll behaviour's
+     * {@code setValue}, which tells the kinetic network; failing that, the block is put back with the new
+     * {@code ScrollValue} in its saved data, and Create works the network out again.
+     */
+    private static void setMotorSpeed(final ServerLevel level, final BlockPos pos, final int speed)
+    {
+        final BlockEntity entity = level.getBlockEntity(pos);
+        if (entity == null)
+        {
+            return;
+        }
+        try
+        {
+            final Object behaviour = entity.getClass().getField("generatedSpeed").get(entity);
+            behaviour.getClass().getMethod("setValue", int.class).invoke(behaviour, speed);
+            return;
+        }
+        catch (final ReflectiveOperationException | RuntimeException e)
+        {
+            InterregneMod.LOGGER.debug("Piège : moteur en {} réglé par sa sauvegarde ({})", pos, e.toString());
+        }
+        final CompoundTag tag = entity.saveWithFullMetadata(level.registryAccess());
+        if (!tag.contains("ScrollValue", Tag.TAG_ANY_NUMERIC))
+        {
+            return;
+        }
+        tag.putInt("ScrollValue", speed);
+        tag.remove("Speed");
+        tag.remove("Network");
+        tag.remove("Source");
+        final BlockState state = level.getBlockState(pos);
+        level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        level.setBlock(pos, state, Block.UPDATE_ALL);
+        final BlockEntity fresh = level.getBlockEntity(pos);
+        if (fresh != null)
+        {
+            fresh.loadWithComponents(tag, level.registryAccess());
+            fresh.setChanged();
+            level.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS);
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // The Noyau's Overload
+
+    /** An objective of this arena is taken: the Overload. */
+    static void onCapture(final ServerLevel level, final ArenaDefinition arena, final ArenaLayout.Objective objective, final Vec3 where,
+      final List<ServerPlayer> winners)
+    {
+        final ArenaLayout layout = ArenaLayouts.get(arena);
+        if (Gimmicks.of(layout) != INSTANCE)
+        {
+            return;
+        }
+        overload(level, arena, layout, objective, where, winners);
+    }
+
+    /**
+     * The Noyau's Overload: every trap of the lab fires at once against the other sides ({@link ArenaTraps.FireOptions#force}:
+     * a trap already running starts again), each credited to the winner nearest to it; the winners' whole side is immune
+     * to the traps for {@code piege.overloadImmunitySeconds}. When the Noyau stands on the trapdoor, its floor under the
+     * capture circle stays (a platform); a fallen ally is put back on it, or on the room's edge when the Noyau is
+     * elsewhere.
+     */
+    public static void overload(final ServerLevel level, final ArenaDefinition arena, final ArenaLayout layout, final ArenaLayout.Objective objective,
+      final Vec3 where, final List<ServerPlayer> winners)
+    {
+        final List<ServerPlayer> inArena = new ArrayList<>(ArenaSessions.playersIn(level.getServer(), arena.id()));
+        for (final ServerPlayer winner : winners)
+        {
+            if (!inArena.contains(winner))
+            {
+                inArena.add(winner);
+            }
+        }
+        final Set<Integer> colonies = new HashSet<>();
+        final Set<UUID> side = new HashSet<>();
+        for (final ServerPlayer winner : winners)
+        {
+            side.add(winner.getUUID());
+            final Integer colony = ArenaCamps.colonyOf(winner);
+            if (colony != null)
+            {
+                colonies.add(colony);
+            }
+        }
+        for (final ServerPlayer player : inArena)
+        {
+            final Integer colony = ArenaCamps.colonyOf(player);
+            if (colony != null && colonies.contains(colony))
+            {
+                side.add(player.getUUID());
+            }
+        }
+        final int immunity = Config.ARENA_PIEGE_OVERLOAD_IMMUNITY_SECONDS.get() * 20;
+        for (final ServerPlayer player : inArena)
+        {
+            if (side.contains(player.getUUID()))
+            {
+                ArenaTraps.grantTrapImmunity(player, immunity);
+            }
+        }
+
+        final BlockPos under = BlockPos.containing(where).below();
+        final List<ArenaTraps.Trap> traps = ArenaTraps.traps(layout);
+        BoundingBox platformFloor = null;
+        for (final ArenaTraps.Trap trap : traps)
+        {
+            if (trap.type() == ArenaTraps.Type.TRAPPE && trap.floor() != null && trap.floor().isInside(under))
+            {
+                platformFloor = trap.floor();
+            }
+        }
+        final double keep = objective.radius() + 0.5;
+        final Predicate<BlockPos> platform = platformFloor == null ? null : pos -> {
+            final double dx = pos.getX() + 0.5 - where.x;
+            final double dz = pos.getZ() + 0.5 - where.z;
+            return dx * dx + dz * dz < keep * keep;
+        };
+        final Consumer<ServerPlayer> rescue = rescue(level, traps, platformFloor, where);
+        final ArenaTraps.FireOptions options = new ArenaTraps.FireOptions(side, platform, rescue, true);
+        int fired = 0;
+        for (final ArenaTraps.Trap trap : traps)
+        {
+            if (ArenaTraps.fire(level, arena, trap, nearest(winners, trap.centre()), true, options) == ArenaTraps.Pull.FIRED)
+            {
+                fired++;
+            }
+        }
+        announce(level, inArena, side, where);
+        InterregneMod.LOGGER.info("Arène {} : surcharge du Noyau par {} ({} piège(s), camp de {} joueur(s), plateforme {})", arena.id(),
+          winners.isEmpty() ? "personne" : winners.get(0).getGameProfile().getName(), fired, side.size(), platform != null);
+    }
+
+    @Nullable
+    private static ServerPlayer nearest(final List<ServerPlayer> winners, final Vec3 to)
+    {
+        ServerPlayer best = null;
+        for (final ServerPlayer winner : winners)
+        {
+            if (ArenaDeath.isDead(winner))
+            {
+                continue;
+            }
+            if (best == null || winner.position().distanceToSqr(to) < best.position().distanceToSqr(to))
+            {
+                best = winner;
+            }
+        }
+        return best;
+    }
+
+    /**
+     * Where an ally who fell through the opened floor goes: onto the platform under the Noyau, or, the Noyau elsewhere,
+     * onto the nearest standing place just off the trapdoors' floors (worked out once, here).
+     */
+    private static Consumer<ServerPlayer> rescue(final ServerLevel level, final List<ArenaTraps.Trap> traps, @Nullable final BoundingBox platformFloor,
+      final Vec3 where)
+    {
+        if (platformFloor != null)
+        {
+            final Vec3 on = new Vec3(where.x, platformFloor.maxY() + 1, where.z);
+            return player -> putBack(level, player, on);
+        }
+        final List<Vec3> edges = new ArrayList<>();
+        for (final ArenaTraps.Trap trap : traps)
+        {
+            final BoundingBox floor = trap.floor();
+            if (trap.type() != ArenaTraps.Type.TRAPPE || floor == null)
+            {
+                continue;
+            }
+            final int y = floor.maxY() + 1;
+            for (int x = floor.minX() - 1; x <= floor.maxX() + 1; x++)
+            {
+                for (int z = floor.minZ() - 1; z <= floor.maxZ() + 1; z++)
+                {
+                    final boolean ring = x == floor.minX() - 1 || x == floor.maxX() + 1 || z == floor.minZ() - 1 || z == floor.maxZ() + 1;
+                    final BlockPos feet = new BlockPos(x, y, z);
+                    if (ring && level.isLoaded(feet) && standable(level, feet))
+                    {
+                        edges.add(Vec3.atBottomCenterOf(feet));
+                    }
+                }
+            }
+        }
+        return player -> {
+            Vec3 best = where;
+            double bestDistance = Double.MAX_VALUE;
+            for (final Vec3 edge : edges)
+            {
+                final double d = edge.distanceToSqr(player.getX(), edge.y, player.getZ());
+                if (d < bestDistance)
+                {
+                    bestDistance = d;
+                    best = edge;
+                }
+            }
+            putBack(level, player, best);
+        };
+    }
+
+    private static boolean standable(final ServerLevel level, final BlockPos feet)
+    {
+        return !level.getBlockState(feet.below()).getCollisionShape(level, feet.below()).isEmpty()
+          && level.getBlockState(feet).getCollisionShape(level, feet).isEmpty()
+          && level.getBlockState(feet.above()).getCollisionShape(level, feet.above()).isEmpty();
+    }
+
+    private static void putBack(final ServerLevel level, final ServerPlayer player, final Vec3 at)
+    {
+        player.teleportTo(level, at.x, at.y, at.z, player.getYRot(), player.getXRot());
+        player.setDeltaMovement(Vec3.ZERO);
+        player.resetFallDistance();
+        player.hurtMarked = true;
+        level.sendParticles(ParticleTypes.REVERSE_PORTAL, at.x, at.y + 1, at.z, 30, 0.3, 0.6, 0.3, 0.05);
+        level.playSound(null, at.x, at.y, at.z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.8F, 1.3F);
+    }
+
+    /** « SURCHARGE DU NOYAU » to the whole arena: title, sound, a bolt over the Noyau, the camera shaking. */
+    private static void announce(final ServerLevel level, final List<ServerPlayer> inArena, final Set<UUID> side, final Vec3 where)
+    {
+        final LightningBolt bolt = EntityType.LIGHTNING_BOLT.create(level);
+        if (bolt != null)
+        {
+            bolt.moveTo(where.x, where.y, where.z);
+            bolt.setVisualOnly(true);
+            level.addFreshEntity(bolt);
+        }
+        level.sendParticles(ParticleTypes.ELECTRIC_SPARK, where.x, where.y + 1, where.z, 80, 1.5, 1.2, 1.5, 0.4);
+        level.sendParticles(ParticleTypes.FLASH, where.x, where.y + 1.5, where.z, 1, 0, 0, 0, 0);
+        PacketDistributor.sendToPlayersInDimension(level, ArenaFxPayload.at(FX_CHANNEL, FX_ARC, where, OVERLOAD_COLOR, 10, 1F));
+        final Component title = Component.translatableWithFallback("interregne.arena.piege.overload", "SURCHARGE DU NOYAU")
+          .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD);
+        final Component ours = Component.translatableWithFallback("interregne.arena.piege.overload_ours", "Les pièges frappent l'ennemi, pas vous")
+          .withStyle(ChatFormatting.GREEN);
+        final Component theirs = Component.translatableWithFallback("interregne.arena.piege.overload_theirs", "Tous les pièges contre vous !")
+          .withStyle(ChatFormatting.RED);
+        for (final ServerPlayer player : inArena)
+        {
+            player.connection.send(new ClientboundSetTitlesAnimationPacket(4, 40, 12));
+            player.connection.send(new ClientboundSetSubtitleTextPacket(side.contains(player.getUUID()) ? ours : theirs));
+            player.connection.send(new ClientboundSetTitleTextPacket(title));
+            player.playNotifySound(OVERLOAD, SoundSource.MASTER, 1.0F, 1.0F);
+            PacketDistributor.sendToPlayer(player, new ArenaShakePayload(1.4F, 20));
+        }
     }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -396,12 +957,17 @@ public final class PiegeGimmick implements ArenaGimmick
     {
         switch (what)
         {
-            case "cle" ->
+            case "surcharge" ->
             {
-                for (final ServerPlayer player : ArenaSessions.playersIn(level.getServer(), arena.id()))
+                // the Overload as if the players of the arena had taken the Noyau at its first place
+                final ArenaLayout.Objective core = layout.objectives().isEmpty() ? null : layout.objectives().get(0);
+                if (core == null || core.positions().isEmpty())
                 {
-                    giveKey(player);
+                    return false;
                 }
+                final BlockPos at = core.positions().get(0);
+                overload(level, arena, layout, core, new Vec3(at.getX() + 0.5, at.getY(), at.getZ() + 0.5),
+                  ArenaSessions.playersIn(level.getServer(), arena.id()));
                 return true;
             }
             case "lampes" ->
@@ -410,7 +976,7 @@ public final class PiegeGimmick implements ArenaGimmick
                 {
                     startSurge(level, arena, layout);
                 }
-                flicker(level);
+                strobe(level);
                 return true;
             }
             case "trappe" ->
@@ -445,16 +1011,34 @@ public final class PiegeGimmick implements ArenaGimmick
         }
     }
 
+    /** For the GameTests: whether the Surge fires the traps by itself (on, unless a test about the consoles turns it off). */
+    public void setAutoFireForTest(final boolean on)
+    {
+        autoFire = on;
+    }
+
+    /** For the GameTests: this slab marked now, its arc {@link #ARC_WARN} ticks later. */
+    public void markArcForTest(final ServerLevel level, final BlockPos slab)
+    {
+        markArc(level, slab, level.getServer().getTickCount());
+    }
+
     /** For the GameTests: back to rest, nothing remembered. */
     public void resetForTest(@Nullable final ServerLevel level)
     {
         if (level != null)
         {
             lampsBack(level);
+            motorsBack(level);
         }
         PiegePresses.INSTANCE.resetForTest(level);
         lampsAtRest.clear();
+        motorsAtRest.clear();
+        arcs.clear();
+        autoOrder.clear();
+        autoFire = true;
         surge = false;
+        lastTick = Integer.MIN_VALUE;
         lastPull.clear();
     }
 

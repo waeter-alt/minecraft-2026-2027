@@ -11,6 +11,7 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.resources.language.I18n;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -83,7 +84,7 @@ public final class ObjectiveHud
     }
 
     /** One objective row as drawn: what the payload says, plus its details (countdowns, carrier). */
-    record Row(ArenaGimmickPayload.Objective objective, int opensIn, int ground, int holdLeft, UUID carrier)
+    record Row(ArenaGimmickPayload.Objective objective, int opensIn, int ground, int holdLeft, UUID carrier, double radius)
     {
         boolean waiting()
         {
@@ -110,7 +111,7 @@ public final class ObjectiveHud
             rows.add(new Row(state.objectives().get(i), detail.contains("attente") ? GimmickHudLayer.ticksLeft(detail.getInt("attente")) : 0,
               detail.contains("sol") ? GimmickHudLayer.ticksLeft(detail.getInt("sol")) : -1,
               detail.contains("reste") ? GimmickHudLayer.ticksLeft(detail.getInt("reste")) : 0,
-              detail.hasUUID("porteur") ? detail.getUUID("porteur") : ArenaEventPayload.NOBODY));
+              detail.hasUUID("porteur") ? detail.getUUID("porteur") : ArenaEventPayload.NOBODY, detail.contains("rayon") ? detail.getFloat("rayon") : -1));
         }
         return rows;
     }
@@ -139,6 +140,39 @@ public final class ObjectiveHud
     static Component name(final String id)
     {
         return Component.translatableWithFallback("interregne.arena.objective." + id, id);
+    }
+
+    /** What taking an objective gives, until its key is in the language files (retours 1, point 5). */
+    private static final Map<String, String> EFFECT_FALLBACK = Map.of(
+      "noyau", "Surcharge : tous les pièges contre l'ennemi",
+      "forge", "Lame en fusion et marche sur la lave",
+      "relique", "Bénédiction : vitesse, plané infini, régénération");
+
+    /**
+     * The short grey line over an objective nobody holds yet, saying what taking it does
+     * ({@code interregne.arena.objective.<id>.effect}), also while it waits to open; null when it has none, once it is
+     * held, or while the player stands in its circle capturing it (the capture bar speaks then).
+     */
+    static Component effect(final Row row)
+    {
+        final ArenaGimmickPayload.Objective objective = row.objective();
+        if (!objective.holderName().isEmpty() || mine(row))
+        {
+            return null;
+        }
+        final Minecraft mc = Minecraft.getInstance();
+        if (row.radius() > 0 && mc.player != null && ArenaObjectives.ZONE.equals(objective.type())
+          && InfluenceGauge.inHill(objective.pos(), row.radius(), mc.player.position()))
+        {
+            return null;
+        }
+        final String key = "interregne.arena.objective." + objective.id() + ".effect";
+        if (I18n.exists(key))
+        {
+            return Component.translatable(key);
+        }
+        final String fallback = EFFECT_FALLBACK.get(objective.id());
+        return fallback == null ? null : Component.literal(fallback);
     }
 
     static int seconds(final int ticks)
@@ -203,14 +237,24 @@ public final class ObjectiveHud
             boolean unpaid = false;
             final int shown = Math.min(MAX_ROWS, rows.size());
             int rowWidth = ROW_MIN;
+            final Component[] effects = new Component[shown];
             for (int i = 0; i < shown; i++)
             {
                 rowWidth = Math.max(rowWidth, font.width(name(rows.get(i).objective().id())) + 14 + 8 + font.width(status(rows.get(i))) + 6);
+                effects[i] = effect(rows.get(i));
+                if (effects[i] != null)
+                {
+                    rowWidth = Math.max(rowWidth, font.width(effects[i]) + 8);
+                }
             }
             rowWidth = Math.max(Math.min(ROW_MIN, width - 8), Math.min(rowWidth, width - 2 * SIDE));
             for (int i = 0; i < shown; i++)
             {
                 final Row row = rows.get(i);
+                if (effects[i] != null)
+                {
+                    y += effectLine(graphics, font, effects[i], (width - rowWidth) / 2, y, rowWidth);
+                }
                 row(graphics, font, row, i, (width - rowWidth) / 2, y, rowWidth);
                 y += ROW_HEIGHT + 2;
                 unpaid |= row.objective().unpaid();
@@ -226,6 +270,19 @@ public final class ObjectiveHud
             // The markers and arrows keep out of it
             GimmickHudLayer.span((width - covered) / 2F * scale, (width + covered) / 2F * scale);
             return (int) Math.ceil((y - start + 2) * scale);
+        }
+
+        /** The effect line over a row, centred on it, made smaller rather than cut when the row is narrower. */
+        private static int effectLine(final GuiGraphics graphics, final Font font, final Component text, final int x, final int y, final int rowWidth)
+        {
+            final int textWidth = font.width(text);
+            final float fit = Math.min(1F, (rowWidth - 4F) / Math.max(1, textWidth));
+            graphics.pose().pushPose();
+            graphics.pose().translate(x + (rowWidth - textWidth * fit) / 2F, y, 0);
+            graphics.pose().scale(fit, fit, 1);
+            graphics.drawString(font, text, 0, 0, GREY, true);
+            graphics.pose().popPose();
+            return (int) Math.ceil(font.lineHeight * fit) + 1;
         }
 
         /** The last announcement, 1.5 times the text size, fading out in its last half second. */

@@ -32,21 +32,27 @@ import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static fr.kodistan.interregne.dev.gametest.ArenaSessionTests.colony;
 import static fr.kodistan.interregne.dev.gametest.ArenaSessionTests.enter;
@@ -55,8 +61,9 @@ import static fr.kodistan.interregne.dev.gametest.ArenaSessionTests.open;
 import static fr.kodistan.interregne.dev.gametest.ArenaSessionTests.player;
 
 /**
- * Le Piège (mod/docs/arenes-gameplay.md, 4.4): the arena as placed (the verifier, no command block left, the Noyau on
- * its trapdoor), the Surge that shortens the recharges, the scientist's key handed by the Noyau. The mechanics run on a
+ * Le Piège (mod/docs/arenes-gameplay.md, 4.4, and mod/docs/arenes-retours-1): the arena as placed (the verifier, no
+ * command block left, the Noyau on its trapdoor), the presses, the Surge (short recharges, traps that fire by themselves,
+ * arcs, belts and motors) and the Noyau's Overload. The mechanics run on a
  * layout put over Les Portes ({@link ArenaLayouts#override}) with a gimmick of type {@code piege}, high above its
  * ground, as {@link ArenaTrapTests}. One batch per test: they share that place and the override.
  */
@@ -173,10 +180,15 @@ public final class ArenaPiegeTests
 
     private static ArenaLayout.Objective core(final BlockPos at)
     {
+        return core(at, 3);
+    }
+
+    private static ArenaLayout.Objective core(final BlockPos at, final int radius)
+    {
         final JsonObject options = new JsonObject();
         options.addProperty("id", "noyau");
         options.addProperty("type", "zone");
-        options.addProperty("rayon", 3);
+        options.addProperty("rayon", radius);
         return new ArenaLayout.Objective("noyau", "zone", List.of(at), 0, options);
     }
 
@@ -191,6 +203,13 @@ public final class ArenaPiegeTests
     private static ServerLevel setUp(final GameTestHelper helper, final ArenaDefinition arena, final JsonArray traps,
       final List<ArenaLayout.Objective> objectives, final BlockPos floorFrom, final BlockPos floorTo, final JsonArray presses)
     {
+        return setUp(helper, arena, traps, objectives, floorFrom, floorTo, presses, null);
+    }
+
+    /** As above, with these more fields in the gimmick ({@code moteurs}, {@code dallesArc}) when not null. */
+    private static ServerLevel setUp(final GameTestHelper helper, final ArenaDefinition arena, final JsonArray traps,
+      final List<ArenaLayout.Objective> objectives, final BlockPos floorFrom, final BlockPos floorTo, final JsonArray presses, final JsonObject extra)
+    {
         final ServerLevel level = ArenaImporter.level(helper.getLevel().getServer(), arena);
         final JsonObject gimmick = new JsonObject();
         gimmick.addProperty("type", "piege");
@@ -198,6 +217,10 @@ public final class ArenaPiegeTests
         if (presses != null)
         {
             gimmick.add("presses", presses);
+        }
+        if (extra != null)
+        {
+            extra.entrySet().forEach(e -> gimmick.add(e.getKey(), e.getValue()));
         }
         ArenaLayouts.override(ARENA, new ArenaLayout(List.of(), List.of(), List.of(), new ArenaLayout.Gimmick("piege", gimmick), objectives, List.of()));
         for (final BlockPos pos : BlockPos.betweenClosed(floorFrom, floorTo))
@@ -289,6 +312,8 @@ public final class ArenaPiegeTests
         final ArenaLayout layout = ArenaLayouts.get(arena);
         helper.runAfterDelay(JOINED, () -> {
             standAt(puller, level, CONSOLE.offset(0, 0, 1));
+            // the consoles alone: no trap fired by the Surge itself
+            PiegeGimmick.INSTANCE.setAutoFireForTest(false);
             PiegeGimmick.INSTANCE.setSurgeForTest(level, arena, layout, true);
             helper.assertTrue(PiegeGimmick.INSTANCE.surging(), "la surtension ne démarre pas");
             helper.assertTrue(PiegeGimmick.INSTANCE.pull(puller, CONSOLE) == ArenaTraps.Pull.FIRED, "premier levier refusé");
@@ -325,6 +350,7 @@ public final class ArenaPiegeTests
         final ArenaLayout layout = ArenaLayouts.get(arena);
         helper.runAfterDelay(JOINED, () -> {
             standAt(puller, level, CONSOLE.offset(0, 0, 1));
+            PiegeGimmick.INSTANCE.setAutoFireForTest(false);
             PiegeGimmick.INSTANCE.setSurgeForTest(level, arena, layout, true);
             helper.assertTrue(PiegeGimmick.INSTANCE.pull(puller, CONSOLE) == ArenaTraps.Pull.FIRED, "premier levier refusé");
             helper.runAfterDelay(over(10), () -> {
@@ -334,34 +360,6 @@ public final class ArenaPiegeTests
                 {
                     helper.assertTrue(again == ArenaTraps.Pull.COOLDOWN, "levier accepté avant les 2 s de la surtension : " + again);
                 }
-                done(helper, level, puller);
-                helper.succeed();
-            });
-        });
-    }
-
-    // ---------------------------------------------------------------------------------------------------------------
-    // The scientist's key
-
-    /** Taking the Noyau hands the scientist's key: the lever skips its recharge, outside any Surge. */
-    @GameTest(template = "empty", batch = "arene_piege_cle", timeoutTicks = 400)
-    public static void scientistKeyNoRecharge(final GameTestHelper helper)
-    {
-        final ArenaDefinition arena = open(helper);
-        ArenaObjectives.manualForTest(true);
-        final ServerPlayer puller = fighter(helper, 1);
-        final ServerLevel level = setUp(helper, arena, "ressort", List.of(core(BASE.offset(0, 0, 3))));
-        ArenaObjectives.resetForTest(level);
-        helper.runAfterDelay(JOINED, () -> {
-            standAt(puller, level, CONSOLE.offset(0, 0, 1));
-            helper.assertFalse(ArenaTraps.hasKey(puller), "clé avant le Noyau");
-            helper.assertTrue(ArenaTraps.pull(puller, CONSOLE) == ArenaTraps.Pull.FIRED, "premier levier refusé");
-            helper.runAfterDelay(over(10), () -> {
-                helper.assertTrue(ArenaTraps.pull(puller, CONSOLE) == ArenaTraps.Pull.COOLDOWN, "pas de recharge sans la clé");
-                helper.assertTrue(ArenaObjectives.trigger(level, arena, "noyau", puller), "le Noyau du fichier n'existe pas");
-                helper.assertTrue(ArenaTraps.hasKey(puller), "prendre le Noyau ne donne pas la clé du scientifique");
-                final ArenaTraps.Pull withKey = ArenaTraps.pull(puller, CONSOLE);
-                helper.assertTrue(withKey == ArenaTraps.Pull.FIRED, "levier avec la clé : " + withKey);
                 done(helper, level, puller);
                 helper.succeed();
             });
@@ -695,6 +693,447 @@ public final class ArenaPiegeTests
                     helper.succeed();
                 });
             });
+        });
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // The Noyau's Overload (retours 1, point 5)
+
+    /** A trap of this type over the box {@code from}..{@code to}, its console at {@code console}, a floor when given. */
+    private static JsonObject trapJson(final String id, final String type, final BlockPos console, final BlockPos from, final BlockPos to,
+      final BlockPos floorFrom, final BlockPos floorTo)
+    {
+        final JsonObject trap = JsonParser.parseString("""
+          { "id": "%s", "type": "%s", "consoles": [[%d, %d, %d]], "volume": { "de": [%d, %d, %d], "a": [%d, %d, %d] } }
+          """.formatted(id, type, console.getX(), console.getY(), console.getZ(), from.getX(), from.getY(), from.getZ(), to.getX(), to.getY(),
+          to.getZ())).getAsJsonObject();
+        if (floorFrom != null)
+        {
+            trap.add("plancher", JsonParser.parseString("""
+              { "de": [%d, %d, %d], "a": [%d, %d, %d] }
+              """.formatted(floorFrom.getX(), floorFrom.getY(), floorFrom.getZ(), floorTo.getX(), floorTo.getY(), floorTo.getZ())));
+        }
+        return trap;
+    }
+
+    /** The six traps of the lab, one of each kind (two volleys of darts), side by side along x from BASE - 10. */
+    private static final String[] SIX = {"trappe", "marteaux", "gaz", "flechettes", "ressort", "flechettes"};
+
+    private static BlockPos sixCentre(final int i)
+    {
+        return BASE.offset(-10 + 4 * i, 0, 0);
+    }
+
+    private static JsonArray sixTraps()
+    {
+        final JsonArray traps = new JsonArray();
+        for (int i = 0; i < SIX.length; i++)
+        {
+            final BlockPos c = sixCentre(i);
+            final boolean floor = SIX[i].equals("trappe");
+            traps.add(trapJson("t" + i, SIX[i], c.offset(0, 0, 4), c.offset(-1, -1, -1), c.offset(1, 2, 1), floor ? c.offset(-1, -1, -1) : null,
+              floor ? c.offset(1, -1, 1) : null));
+        }
+        return traps;
+    }
+
+    /** The fake players do not fall by themselves: each tick while {@code on}, these move down unless something holds them. */
+    private static AtomicBoolean gravity(final GameTestHelper helper, final int lowest, final ServerPlayer... players)
+    {
+        final AtomicBoolean on = new AtomicBoolean();
+        helper.onEachTick(() -> {
+            if (!on.get())
+            {
+                return;
+            }
+            for (final ServerPlayer player : players)
+            {
+                if (player.getY() > lowest && !ArenaDeath.isDead(player))
+                {
+                    player.move(MoverType.SELF, new Vec3(0, -0.6, 0));
+                }
+            }
+            if (TRACE.length() < 600)
+            {
+                final ServerPlayer first = players[0];
+                TRACE.append(String.format(java.util.Locale.ROOT, " [%.2f %.2f %.2f%s%s]", first.getX(), first.getY(), first.getZ(),
+                  first.level().getBlockState(BlockPos.containing(first.getX(), first.getY() - 0.5, first.getZ())).isAir() ? " vide" : "",
+                  ArenaDeath.isDead(first) ? " mort" : ""));
+            }
+        });
+        return on;
+    }
+
+    /** Where the first player of {@link #gravity} was, tick after tick, for the failure messages. */
+    private static final StringBuilder TRACE = new StringBuilder();
+
+    /**
+     * The proof the brief asks for: the Noyau taken on its trapdoor, the floor opens but for the capture circle. The
+     * capturer, in the circle, stays up for 40 ticks; the enemy 3 blocks off falls through; the capturer's teammate on
+     * the other side falls too, and is put back on the platform.
+     */
+    @GameTest(template = "empty", batch = "arene_piege_surcharge_plateforme", timeoutTicks = 400)
+    public static void noyauOverloadKeepsTheCapturerUp(final GameTestHelper helper)
+    {
+        final ArenaDefinition arena = open(helper);
+        ArenaObjectives.manualForTest(true);
+        final ServerPlayer capturer = fighter(helper, 1);
+        final ServerPlayer ally = fighter(helper, 1);
+        final ServerPlayer enemy = fighter(helper, 2);
+        final BlockPos floorFrom = BASE.offset(-4, -1, -4);
+        final BlockPos floorTo = BASE.offset(4, -1, 4);
+        final JsonArray traps = new JsonArray();
+        traps.add(trapJson("trappe_noyau", "trappe", BASE.offset(6, 0, 0), floorFrom, BASE.offset(4, 2, 4), floorFrom, floorTo));
+        final ServerLevel level = setUp(helper, arena, traps, List.of(core(BASE, 2)), floorFrom, floorTo);
+        ArenaObjectives.resetForTest(level);
+        final AtomicBoolean falling = gravity(helper, BASE.getY() - 4, capturer, ally, enemy);
+        helper.runAfterDelay(JOINED, () -> {
+            standAt(capturer, level, BASE);
+            standAt(ally, level, BASE.offset(-3, 0, 0));
+            standAt(enemy, level, BASE.offset(3, 0, 0));
+            final double capturerY = capturer.getY();
+            helper.assertTrue(ArenaObjectives.trigger(level, arena, "noyau", capturer), "le Noyau du fichier n'existe pas");
+            helper.assertTrue(ArenaTraps.trapImmune(capturer), "le capteur n'est pas insensible aux pièges");
+            helper.assertTrue(ArenaTraps.trapImmune(ally), "le coéquipier hors du cercle n'est pas insensible aux pièges");
+            helper.assertFalse(ArenaTraps.trapImmune(enemy), "l'ennemi est insensible aux pièges");
+            helper.runAfterDelay(Config.ARENA_TRAP_SIGNAL_TICKS.get() + 2, () -> {
+                TRACE.setLength(0);
+                TRACE.append(String.format(java.util.Locale.ROOT, "départ [%.2f %.2f %.2f]", capturer.getX(), capturer.getY(), capturer.getZ()));
+                helper.assertFalse(level.getBlockState(BASE.below()).isAir(), "la plateforme sous le cercle s'est ouverte");
+                helper.assertTrue(level.getBlockState(BASE.offset(3, -1, 0)).isAir(), "la trappe ne s'ouvre pas sous l'ennemi");
+                helper.assertTrue(level.getBlockState(BASE.offset(-3, -1, 0)).isAir(), "la trappe ne s'ouvre pas hors du cercle côté allié");
+                falling.set(true);
+                helper.runAfterDelay(40, () -> {
+                    falling.set(false);
+                    helper.assertTrue(Math.abs(capturer.getY() - capturerY) < 0.1, "le capteur est tombé : Y " + capturer.getY() + " au lieu de " + capturerY + " ; " + TRACE);
+                    helper.assertTrue(enemy.getY() < BASE.getY() - 1, "l'ennemi ne tombe pas : Y " + enemy.getY());
+                    final double dx = ally.getX() - (BASE.getX() + 0.5);
+                    final double dz = ally.getZ() - (BASE.getZ() + 0.5);
+                    helper.assertTrue(Math.abs(ally.getY() - BASE.getY()) < 0.1 && dx * dx + dz * dz <= 2.5 * 2.5,
+                      "le coéquipier tombé n'est pas replacé sur la plateforme : " + ally.position());
+                    helper.assertFalse(ArenaDeath.isDead(capturer) || ArenaDeath.isDead(ally), "un joueur du camp du capteur est mort");
+                    done(helper, level, BASE.offset(-6, -8, -6), BASE.offset(7, 4, 7), capturer, ally, enemy);
+                    helper.succeed();
+                });
+            });
+        });
+    }
+
+    /**
+     * The Overload fires all six traps at once, one already running (pulled by an enemy) started again: the enemy in the
+     * darts takes them, the capturer standing in the same darts does not.
+     */
+    @GameTest(template = "empty", batch = "arene_piege_surcharge_tous", timeoutTicks = 400)
+    public static void overloadFiresEveryTrapAtTheEnemy(final GameTestHelper helper)
+    {
+        final ArenaDefinition arena = open(helper);
+        final ServerPlayer capturer = fighter(helper, 1);
+        final ServerPlayer enemy = fighter(helper, 2);
+        final ServerLevel level = setUp(helper, arena, sixTraps(), List.of(), BASE.offset(-12, -1, -2), BASE.offset(12, -1, 5));
+        final ArenaLayout layout = ArenaLayouts.get(arena);
+        final List<ArenaTraps.Trap> traps = ArenaTraps.traps(layout);
+        helper.assertTrue(traps.size() == 6, "pas 6 pièges : " + traps.size());
+        helper.runAfterDelay(JOINED, () -> {
+            final BlockPos darts = sixCentre(3);
+            standAt(capturer, level, darts.offset(0, 0, -1));
+            standAt(enemy, level, darts.offset(0, 0, 1));
+            final ArenaTraps.Trap busy = ArenaTraps.trap(layout, "t5");
+            helper.assertTrue(ArenaTraps.fire(level, arena, busy, enemy, true) == ArenaTraps.Pull.FIRED, "le piège déjà en cours ne part pas");
+            PiegeGimmick.overload(level, arena, layout, core(BASE.offset(0, 0, 8), 2), Vec3.atBottomCenterOf(BASE.offset(0, 0, 8)), List.of(capturer));
+            for (final ArenaTraps.Trap trap : traps)
+            {
+                helper.assertTrue(ArenaTraps.running(arena, trap), "la surcharge ne tire pas " + trap.id() + " (" + trap.type().id + ")");
+            }
+            helper.runAfterDelay(Config.ARENA_TRAP_SIGNAL_TICKS.get() + 2, () -> {
+                helper.assertTrue(enemy.getHealth() < FULL || ArenaDeath.isDead(enemy), "l'ennemi dans les fléchettes n'est pas touché : " + enemy.getHealth());
+                helper.assertTrue(capturer.getHealth() == FULL, "le capteur est touché par sa propre surcharge : " + capturer.getHealth());
+                done(helper, level, BASE.offset(-12, -1, -2), BASE.offset(12, 3, 6), capturer, enemy);
+                helper.succeed();
+            });
+        });
+    }
+
+    /**
+     * The capturer's side is immune to the traps for 15 s: darts pulled by an enemy 10 s after the Overload spare the
+     * capturer and his teammate (outside the circle); 16 s after, they hit both.
+     */
+    @GameTest(template = "empty", batch = "arene_piege_surcharge_immunite", timeoutTicks = 700)
+    public static void overloadImmunityLastsFifteenSeconds(final GameTestHelper helper)
+    {
+        final ArenaDefinition arena = open(helper);
+        final ServerPlayer capturer = fighter(helper, 1);
+        final ServerPlayer ally = fighter(helper, 1);
+        final ServerPlayer enemy = fighter(helper, 2);
+        final ServerLevel level = setUp(helper, arena, "flechettes", List.of());
+        final ArenaLayout layout = ArenaLayouts.get(arena);
+        final ArenaTraps.Trap trap = ArenaTraps.traps(layout).get(0);
+        final int signal = Config.ARENA_TRAP_SIGNAL_TICKS.get();
+        final int immunity = Config.ARENA_PIEGE_OVERLOAD_IMMUNITY_SECONDS.get() * 20;
+        helper.assertTrue(immunity == 300, "immunité réglée à " + immunity + " ticks au lieu de 15 s : l'essai ne la mesure pas");
+        helper.runAfterDelay(JOINED, () -> {
+            standAt(capturer, level, BASE);
+            standAt(ally, level, BASE.offset(2, 0, 0));
+            standAt(enemy, level, CONSOLE.offset(0, 0, 1));
+            PiegeGimmick.overload(level, arena, layout, core(BASE.offset(-2, 0, 0), 1), Vec3.atBottomCenterOf(BASE.offset(-2, 0, 0)), List.of(capturer));
+            helper.runAfterDelay(200, () -> {
+                capturer.setHealth(FULL);
+                ally.setHealth(FULL);
+                final ArenaTraps.Pull pull = ArenaTraps.fire(level, arena, trap, enemy, true);
+                helper.assertTrue(pull == ArenaTraps.Pull.FIRED, "tir ennemi à 10 s refusé : " + pull);
+            });
+            helper.runAfterDelay(200 + signal + 2, () -> {
+                helper.assertTrue(capturer.getHealth() == FULL, "le capteur touché 10 s après la surcharge : " + capturer.getHealth());
+                helper.assertTrue(ally.getHealth() == FULL, "le coéquipier touché 10 s après la surcharge : " + ally.getHealth());
+            });
+            helper.runAfterDelay(320, () -> {
+                capturer.setHealth(FULL);
+                ally.setHealth(FULL);
+                final ArenaTraps.Pull pull = ArenaTraps.fire(level, arena, trap, enemy, true);
+                helper.assertTrue(pull == ArenaTraps.Pull.FIRED, "tir ennemi à 16 s refusé : " + pull);
+            });
+            helper.runAfterDelay(320 + signal + 2, () -> {
+                helper.assertTrue(capturer.getHealth() < FULL, "le capteur encore insensible 16 s après la surcharge");
+                helper.assertTrue(ally.getHealth() < FULL, "le coéquipier encore insensible 16 s après la surcharge");
+                done(helper, level, capturer, ally, enemy);
+                helper.succeed();
+            });
+        });
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // The Surge (retours 1, point 6)
+
+    /** The Surge ticked as Le Piège's gimmick does, every server tick while {@code on} holds. */
+    private static AtomicBoolean driveGimmick(final GameTestHelper helper, final ServerLevel level, final ArenaDefinition arena)
+    {
+        final AtomicBoolean on = new AtomicBoolean();
+        helper.onEachTick(() -> {
+            if (on.get())
+            {
+                PiegeGimmick.INSTANCE.tick(level, arena, ArenaLayouts.get(arena), ArenaTargets.fighters(level, arena));
+            }
+        });
+        return on;
+    }
+
+    /** During the Surge, with no lever pulled, at least three different traps fire by themselves within 130 ticks. */
+    @GameTest(template = "empty", batch = "arene_piege_surtension_auto", timeoutTicks = 400)
+    public static void surgeFiresTrapsByItself(final GameTestHelper helper)
+    {
+        final ArenaDefinition arena = open(helper);
+        final ServerPlayer watcher = fighter(helper, 1);
+        final ServerLevel level = setUp(helper, arena, sixTraps(), List.of(), BASE.offset(-12, -1, -2), BASE.offset(12, -1, 5));
+        final ArenaLayout layout = ArenaLayouts.get(arena);
+        final Set<String> fired = new HashSet<>();
+        final AtomicBoolean on = driveGimmick(helper, level, arena);
+        helper.onEachTick(() -> {
+            if (on.get())
+            {
+                for (final ArenaTraps.Trap trap : ArenaTraps.traps(layout))
+                {
+                    if (ArenaTraps.running(arena, trap))
+                    {
+                        fired.add(trap.id());
+                    }
+                }
+            }
+        });
+        helper.runAfterDelay(JOINED, () -> {
+            standAt(watcher, level, BASE.offset(0, 0, 7));
+            PiegeGimmick.INSTANCE.setSurgeForTest(level, arena, layout, true);
+            on.set(true);
+            helper.runAfterDelay(130, () -> {
+                on.set(false);
+                helper.assertTrue(fired.size() >= 3, "la surtension n'a tiré seule que " + fired.size() + " piège(s) en 130 ticks : " + fired);
+                PiegeGimmick.INSTANCE.setSurgeForTest(level, arena, layout, false);
+                done(helper, level, BASE.offset(-12, -1, -2), BASE.offset(12, 3, 7), watcher);
+                helper.succeed();
+            });
+        });
+    }
+
+    /** A marked slab: 1 s of warning, then the arc takes 6 from whoever stands on it; a player 3 blocks away is untouched. */
+    @GameTest(template = "empty", batch = "arene_piege_surtension_arc", timeoutTicks = 300)
+    public static void anArcHurtsOnItsSlab(final GameTestHelper helper)
+    {
+        final ArenaDefinition arena = open(helper);
+        final ServerPlayer onSlab = fighter(helper, 1);
+        final ServerPlayer away = fighter(helper, 2);
+        final BlockPos slab = BASE.offset(-3, -1, 5);
+        final JsonObject extra = new JsonObject();
+        final JsonArray slabs = new JsonArray();
+        slabs.add(JsonParser.parseString("[%d, %d, %d]".formatted(slab.getX(), slab.getY(), slab.getZ())));
+        extra.add("dallesArc", slabs);
+        final JsonArray traps = new JsonArray();
+        traps.add(trapJson("ressort"));
+        final ServerLevel level = setUp(helper, arena, traps, List.of(), BASE.offset(-4, -1, -2), BASE.offset(4, -1, 6), null, extra);
+        final ArenaLayout layout = ArenaLayouts.get(arena);
+        final AtomicBoolean on = driveGimmick(helper, level, arena);
+        helper.runAfterDelay(JOINED, () -> {
+            standAt(onSlab, level, slab.above());
+            standAt(away, level, slab.above().offset(3, 0, 0));
+            PiegeGimmick.INSTANCE.setAutoFireForTest(false);
+            PiegeGimmick.INSTANCE.setSurgeForTest(level, arena, layout, true);
+            on.set(true);
+            PiegeGimmick.INSTANCE.markArcForTest(level, slab);
+            helper.runAfterDelay(PiegeGimmick.ARC_WARN / 2, () -> helper.assertTrue(onSlab.getHealth() == FULL, "l'arc frappe pendant le préavis"));
+            helper.runAfterDelay(PiegeGimmick.ARC_WARN + 3, () -> {
+                on.set(false);
+                final float expected = FULL - Config.ARENA_PIEGE_ARC_DAMAGE.get();
+                helper.assertTrue(Math.abs(onSlab.getHealth() - expected) < 0.01, "sur la dalle : " + onSlab.getHealth() + " PV au lieu de " + expected);
+                helper.assertTrue(away.getHealth() == FULL, "le joueur à 3 blocs de la dalle est touché : " + away.getHealth());
+                PiegeGimmick.INSTANCE.setSurgeForTest(level, arena, layout, false);
+                done(helper, level, BASE.offset(-4, -1, -2), BASE.offset(4, 3, 7), onSlab, away);
+                helper.succeed();
+            });
+        });
+    }
+
+    /** With the same presses, the Surge brings a head down twice in 130 ticks where the normal cadence does it once. */
+    @GameTest(template = "empty", batch = "arene_piege_surtension_presses", timeoutTicks = 400)
+    public static void surgeDoublesThePressCadence(final GameTestHelper helper)
+    {
+        final int base = Config.ARENA_PIEGE_PRESS_PERIOD_TICKS.get();
+        helper.assertTrue(PiegePresses.Cycle.period(base, true) < PiegePresses.Cycle.period(base, false), "la période ne raccourcit pas pendant la surtension");
+        final ArenaDefinition arena = open(helper);
+        final ServerLevel level = setUpPresses(helper, arena, "ressort", pressJson("p1", BASE, 0));
+        final ArenaLayout layout = ArenaLayouts.get(arena);
+        final int chunkX = BASE.getX() >> 4;
+        final int chunkZ = BASE.getZ() >> 4;
+        level.setChunkForced(chunkX, chunkZ, true);
+        final AtomicInteger blows = new AtomicInteger();
+        final AtomicInteger lastLaid = new AtomicInteger();
+        final AtomicBoolean on = driveGimmick(helper, level, arena);
+        helper.onEachTick(() -> {
+            if (on.get())
+            {
+                final int laid = PiegePresses.INSTANCE.laidForTest("p1");
+                if (laid == PiegePresses.Cycle.LAYERS && lastLaid.get() < PiegePresses.Cycle.LAYERS)
+                {
+                    blows.incrementAndGet();
+                }
+                lastLaid.set(laid);
+            }
+        });
+        helper.runAfterDelay(2, () -> {
+            PiegeGimmick.INSTANCE.setAutoFireForTest(false);
+            PiegeGimmick.INSTANCE.setSurgeForTest(level, arena, layout, true);
+            on.set(true);
+            helper.runAfterDelay(130, () -> {
+                on.set(false);
+                helper.assertTrue(blows.get() >= 2, "pendant la surtension la presse n'a frappé que " + blows.get() + " fois en 130 ticks");
+                PiegeGimmick.INSTANCE.setSurgeForTest(level, arena, layout, false);
+                done(helper, level);
+                level.setChunkForced(chunkX, chunkZ, false);
+                helper.succeed();
+            });
+        });
+    }
+
+    private static final ResourceLocation MOTOR = ResourceLocation.fromNamespaceAndPath("create", "creative_motor");
+    private static final ResourceLocation BELT = ResourceLocation.fromNamespaceAndPath("create", "belt");
+
+    /** A Create creative motor at {@code at}, written in the layout's {@code moteurs}; null when Create is not loaded. */
+    private static ServerLevel setUpMotor(final GameTestHelper helper, final ArenaDefinition arena, final BlockPos at)
+    {
+        final Block motor = BuiltInRegistries.BLOCK.getOptional(MOTOR).orElse(null);
+        if (motor == null || motor == Blocks.AIR)
+        {
+            return null;
+        }
+        final JsonObject extra = new JsonObject();
+        final JsonArray motors = new JsonArray();
+        motors.add(JsonParser.parseString("[%d, %d, %d]".formatted(at.getX(), at.getY(), at.getZ())));
+        extra.add("moteurs", motors);
+        final JsonArray traps = new JsonArray();
+        traps.add(trapJson("ressort"));
+        final ServerLevel level = setUp(helper, arena, traps, List.of(), BASE.offset(-4, -1, -2), BASE.offset(4, -1, 6), null, extra);
+        level.setBlock(at, motor.defaultBlockState(), Block.UPDATE_ALL);
+        return level;
+    }
+
+    /**
+     * The Surge runs the belts' motor at full speed ({@code ScrollValue} 256) and back to its own after; a player on a
+     * belt is carried at least {@link PiegeGimmick#BELT_PUSH} a tick towards the motor.
+     */
+    @GameTest(template = "empty", batch = "arene_piege_surtension_tapis", timeoutTicks = 300)
+    public static void surgeSpeedsTheBelts(final GameTestHelper helper)
+    {
+        final ArenaDefinition arena = open(helper);
+        final ServerPlayer rider = fighter(helper, 1);
+        final BlockPos motorAt = BASE.offset(4, 0, 5);
+        final ServerLevel level = setUpMotor(helper, arena, motorAt);
+        if (level == null)
+        {
+            InterregneMod.LOGGER.warn("surgeSpeedsTheBelts : Create absent de la cible gametest, vitesse des moteurs non vérifiée");
+            done(helper, ArenaImporter.level(helper.getLevel().getServer(), arena), rider);
+            helper.succeed();
+            return;
+        }
+        final ArenaLayout layout = ArenaLayouts.get(arena);
+        helper.runAfterDelay(JOINED, () -> {
+            final Integer before = PiegeGimmick.motorSpeed(level, motorAt);
+            helper.assertTrue(before != null, "le moteur de Create n'a pas de ScrollValue");
+            PiegeGimmick.INSTANCE.setAutoFireForTest(false);
+            PiegeGimmick.INSTANCE.setSurgeForTest(level, arena, layout, true);
+            final Integer during = PiegeGimmick.motorSpeed(level, motorAt);
+            final int rpm = Config.ARENA_PIEGE_SURGE_MOTOR_RPM.get();
+            helper.assertTrue(during != null && during == (before < 0 ? -rpm : rpm), "moteur pendant la surtension à " + during + " au lieu de " + rpm);
+
+            // a belt laid and taken away in the same tick: Create would undo a belt alone before its next tick
+            final BlockPos beltAt = BASE.offset(-2, -1, 5);
+            final Block beltBlock = BuiltInRegistries.BLOCK.getOptional(BELT).orElseThrow(() -> new GameTestAssertException("create:belt absent"));
+            BlockState belt = beltBlock.defaultBlockState();
+            if (belt.hasProperty(BlockStateProperties.HORIZONTAL_FACING))
+            {
+                belt = belt.setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.EAST);
+            }
+            level.setBlock(beltAt, belt, Block.UPDATE_CLIENTS);
+            rider.teleportTo(level, beltAt.getX() + 0.5, beltAt.getY() + 1, beltAt.getZ() + 0.5, 0, 0);
+            rider.setDeltaMovement(Vec3.ZERO);
+            PiegeGimmick.INSTANCE.pushOnBelts(level, layout, List.of(rider));
+            final double pushed = rider.getDeltaMovement().x;
+            level.setBlock(beltAt, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+            helper.assertTrue(pushed >= PiegeGimmick.BELT_PUSH - 1e-6, "le joueur sur le tapis n'est pas poussé vers le moteur : " + rider.getDeltaMovement());
+
+            PiegeGimmick.INSTANCE.setSurgeForTest(level, arena, layout, false);
+            final Integer after = PiegeGimmick.motorSpeed(level, motorAt);
+            helper.assertTrue(before.equals(after), "moteur après la surtension à " + after + " au lieu de " + before);
+            level.setBlock(motorAt, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+            done(helper, level, rider);
+            helper.succeed();
+        });
+    }
+
+    /** The arena closes in the middle of a Surge: the motor is back at its own speed, never left at 256 in the save. */
+    @GameTest(template = "empty", batch = "arene_piege_surtension_fermeture", timeoutTicks = 300)
+    public static void theMotorsAreResetOnClose(final GameTestHelper helper)
+    {
+        final ArenaDefinition arena = open(helper);
+        final ServerPlayer watcher = fighter(helper, 1);
+        final BlockPos motorAt = BASE.offset(4, 0, 5);
+        final ServerLevel level = setUpMotor(helper, arena, motorAt);
+        if (level == null)
+        {
+            InterregneMod.LOGGER.warn("theMotorsAreResetOnClose : Create absent de la cible gametest, vitesse des moteurs non vérifiée");
+            done(helper, ArenaImporter.level(helper.getLevel().getServer(), arena), watcher);
+            helper.succeed();
+            return;
+        }
+        final ArenaLayout layout = ArenaLayouts.get(arena);
+        helper.runAfterDelay(JOINED, () -> {
+            final Integer before = PiegeGimmick.motorSpeed(level, motorAt);
+            helper.assertTrue(before != null, "le moteur de Create n'a pas de ScrollValue");
+            PiegeGimmick.INSTANCE.setAutoFireForTest(false);
+            PiegeGimmick.INSTANCE.setSurgeForTest(level, arena, layout, true);
+            helper.assertFalse(before.equals(PiegeGimmick.motorSpeed(level, motorAt)), "la surtension ne change pas la vitesse du moteur");
+            PiegeGimmick.INSTANCE.onClose(level, arena, layout);
+            helper.assertFalse(PiegeGimmick.INSTANCE.surging(), "la surtension continue après la fermeture");
+            final Integer after = PiegeGimmick.motorSpeed(level, motorAt);
+            helper.assertTrue(before.equals(after), "moteur après la fermeture à " + after + " au lieu de " + before);
+            level.setBlock(motorAt, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+            done(helper, level, watcher);
+            helper.succeed();
         });
     }
 }

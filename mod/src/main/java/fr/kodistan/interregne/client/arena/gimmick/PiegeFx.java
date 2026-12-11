@@ -7,11 +7,11 @@ import fr.kodistan.interregne.arena.gimmick.PiegePresses;
 import fr.kodistan.interregne.client.arena.GimmickHudLayer;
 import fr.kodistan.interregne.network.ArenaFxPayload;
 import fr.kodistan.interregne.network.ArenaGimmickPayload;
+import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
-import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
@@ -23,23 +23,34 @@ import java.util.Random;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * The effects of Piège on the client: during the Surge the fog flashes a cold electric blue at random, like a lab whose
- * power surges; while one holds the scientist's key, a golden tint and a few sparks of wax around oneself; under a press
- * about to fall, its shadow on the floor, darker and wider until the blow ({@link PiegePresses#FX_SHADOW}).
+ * The effects of Piège on the client:
+ * <ul>
+ *   <li>during the Surge the fog flashes a cold electric blue at random, and the screen crackles: a faint cyan veil,
+ *   scan lines running down, a few specks of noise, now and then a torn band ({@link #renderStatic}, drawn under every
+ *   HUD layer, so never over the crosshair nor the arena's HUD);</li>
+ *   <li>a slab marked for an arc lights up and pulses until it strikes; the arc itself flashes the fog;</li>
+ *   <li>under a press about to fall, its shadow on the floor, darker and wider until the blow ({@link PiegePresses#FX_SHADOW}).</li>
+ * </ul>
  */
 final class PiegeFx
 {
     private static final Random RANDOM = new Random();
-    /** Ticks left of the current flash of the Surge, and of the key. */
+    /** Ticks left of the current flash of the fog. */
     private static int flash;
-    private static int keyTicks;
+    /** The static's torn band: the time it shows until, and the next time one comes. */
+    private static long tearUntil;
+    private static long nextTear;
+    private static int tearY;
+    private static int tearHeight;
+    /** The veil's tint: cyan at 12 %. */
+    private static final int VEIL = 0x1F7FE8FF;
 
-    /** A shadow under a head: the floor's rectangle at {@code y}, from {@code start} to the blow {@code ticks} later. */
-    private record Shadow(double x0, double z0, double x1, double z1, double y, long start, int ticks)
+    /** A rectangle on the floor at {@code y}, from {@code start}, for {@code ticks}: a press's shadow or an arc's slab. */
+    private record Patch(double x0, double z0, double x1, double z1, double y, long start, int ticks, int color, boolean shadow)
     {
     }
 
-    private static final List<Shadow> SHADOWS = new CopyOnWriteArrayList<>();
+    private static final List<Patch> PATCHES = new CopyOnWriteArrayList<>();
     /** How long a shadow stays once the head is down (it is under the head then, hidden by it). */
     private static final int SHADOW_AFTER = 6;
 
@@ -56,24 +67,38 @@ final class PiegeFx
 
     static void onFx(final ArenaFxPayload payload)
     {
-        if (PiegeGimmick.FX_KEY.equals(payload.kind()))
+        final Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.level == null || payload.points().isEmpty())
         {
-            keyTicks = payload.ticks();
+            return;
         }
-        else if (PiegePresses.FX_SHADOW.equals(payload.kind()) && payload.points().size() >= 2)
+        final long now = minecraft.level.getGameTime();
+        if (PiegePresses.FX_SHADOW.equals(payload.kind()) && payload.points().size() >= 2)
         {
-            final Minecraft minecraft = Minecraft.getInstance();
-            if (minecraft.level == null)
-            {
-                return;
-            }
             final Vec3 a = payload.points().get(0);
             final Vec3 b = payload.points().get(1);
-            final Shadow shadow = new Shadow(Math.min(a.x, b.x), Math.min(a.z, b.z), Math.max(a.x, b.x), Math.max(a.z, b.z), a.y,
-              minecraft.level.getGameTime(), Math.max(1, payload.ticks()));
-            SHADOWS.removeIf(old -> old.x0() == shadow.x0() && old.z0() == shadow.z0() && old.y() == shadow.y());
-            SHADOWS.add(shadow);
+            add(new Patch(Math.min(a.x, b.x), Math.min(a.z, b.z), Math.max(a.x, b.x), Math.max(a.z, b.z), a.y, now, Math.max(1, payload.ticks()),
+              PiegePresses.SHADOW_COLOR, true));
         }
+        else if (PiegeGimmick.FX_ARC_WARN.equals(payload.kind()))
+        {
+            final Vec3 top = payload.points().get(0);
+            add(new Patch(top.x - 0.5, top.z - 0.5, top.x + 0.5, top.z + 0.5, top.y, now, Math.max(1, payload.ticks()), payload.color(), false));
+        }
+        else if (PiegeGimmick.FX_ARC.equals(payload.kind()))
+        {
+            final Vec3 at = payload.points().get(0);
+            if (minecraft.player != null && minecraft.player.position().distanceToSqr(at) < 24 * 24)
+            {
+                flash = Math.max(flash, 3);
+            }
+        }
+    }
+
+    private static void add(final Patch patch)
+    {
+        PATCHES.removeIf(old -> old.x0() == patch.x0() && old.z0() == patch.z0() && old.y() == patch.y());
+        PATCHES.add(patch);
     }
 
     static void onTick(final ClientTickEvent.Post event)
@@ -91,34 +116,24 @@ final class PiegeFx
         {
             flash = 2 + RANDOM.nextInt(3);
         }
-        if (keyTicks > 0)
-        {
-            keyTicks--;
-            final Player self = minecraft.player;
-            if (self != null && keyTicks % 4 == 0)
-            {
-                minecraft.level.addParticle(ParticleTypes.WAX_ON, self.getX() + RANDOM.nextGaussian() * 0.4, self.getY() + 0.4 + RANDOM.nextDouble() * 1.4,
-                  self.getZ() + RANDOM.nextGaussian() * 0.4, 0, 0.02, 0);
-            }
-        }
     }
 
-    /** The shadows of the presses about to fall: dark, from 60 % of the head's size and faint to its full size. */
+    /** The shadows of the presses about to fall, and the slabs about to be struck, as quads on the floor. */
     static void onRender(final RenderLevelStageEvent event)
     {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS || SHADOWS.isEmpty())
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS || PATCHES.isEmpty())
         {
             return;
         }
         final Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.level == null)
         {
-            SHADOWS.clear();
+            PATCHES.clear();
             return;
         }
         final long now = minecraft.level.getGameTime();
-        SHADOWS.removeIf(shadow -> now > shadow.start() + shadow.ticks() + SHADOW_AFTER || now < shadow.start() - 200);
-        if (SHADOWS.isEmpty())
+        PATCHES.removeIf(patch -> now > patch.start() + patch.ticks() + (patch.shadow() ? SHADOW_AFTER : 0) || now < patch.start() - 200);
+        if (PATCHES.isEmpty())
         {
             return;
         }
@@ -129,22 +144,34 @@ final class PiegeFx
         final MultiBufferSource.BufferSource buffers = minecraft.renderBuffers().bufferSource();
         final Matrix4f matrix = pose.last().pose();
         final VertexConsumer fill = buffers.getBuffer(RenderType.debugQuads());
-        final int c = PiegePresses.SHADOW_COLOR;
-        final float r = ((c >> 16) & 0xFF) / 255F;
-        final float g = ((c >> 8) & 0xFF) / 255F;
-        final float b = (c & 0xFF) / 255F;
-        for (final Shadow shadow : SHADOWS)
+        final float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        for (final Patch patch : PATCHES)
         {
-            final float t = Math.min(1F, Math.max(0F, (now - shadow.start() + event.getPartialTick().getGameTimeDeltaPartialTick(false)) / shadow.ticks()));
-            final double inset = (1 - t) * 0.2;
-            final double w = shadow.x1() - shadow.x0();
-            final double d = shadow.z1() - shadow.z0();
-            final float x0 = (float) (shadow.x0() + w * inset);
-            final float x1 = (float) (shadow.x1() - w * inset);
-            final float z0 = (float) (shadow.z0() + d * inset);
-            final float z1 = (float) (shadow.z1() - d * inset);
-            final float y = (float) shadow.y() + 0.02F;
-            final float a = 0.25F + 0.5F * t;
+            final int c = patch.color();
+            final float r = ((c >> 16) & 0xFF) / 255F;
+            final float g = ((c >> 8) & 0xFF) / 255F;
+            final float b = (c & 0xFF) / 255F;
+            final float t = Math.min(1F, Math.max(0F, (now - patch.start() + partial) / patch.ticks()));
+            final double inset;
+            final float a;
+            if (patch.shadow())
+            {
+                inset = (1 - t) * 0.2;
+                a = 0.25F + 0.5F * t;
+            }
+            else
+            {
+                // the slab pulses faster and brighter towards the strike
+                inset = 0.04;
+                a = 0.3F + 0.4F * t * (0.5F + 0.5F * (float) Math.sin((now + partial) * (0.6 + 1.2 * t)));
+            }
+            final double w = patch.x1() - patch.x0();
+            final double d = patch.z1() - patch.z0();
+            final float x0 = (float) (patch.x0() + w * inset);
+            final float x1 = (float) (patch.x1() - w * inset);
+            final float z0 = (float) (patch.z0() + d * inset);
+            final float z1 = (float) (patch.z1() - d * inset);
+            final float y = (float) patch.y() + 0.02F;
             // both windings: seen from above whatever the culling
             fill.addVertex(matrix, x0, y, z0).setColor(r, g, b, a);
             fill.addVertex(matrix, x0, y, z1).setColor(r, g, b, a);
@@ -168,12 +195,49 @@ final class PiegeFx
             event.setGreen(((c >> 8) & 0xFF) / 255F);
             event.setBlue((c & 0xFF) / 255F);
         }
-        else if (keyTicks > 0)
+    }
+
+    /**
+     * The Surge's crackling screen: a constant faint cyan veil (no flashing), thin dark scan lines running down, a bright
+     * band sweeping down every 1.2 s, a few specks of noise, and every 0.5 to 1.5 s a torn band shifted by one pixel.
+     */
+    static void renderStatic(final GuiGraphics graphics, final DeltaTracker delta)
+    {
+        if (!surging())
         {
-            final float k = 0.25F;
-            event.setRed(event.getRed() * (1 - k) + k * 1.0F);
-            event.setGreen(event.getGreen() * (1 - k) + k * 0.79F);
-            event.setBlue(event.getBlue() * (1 - k) + k * 0.24F);
+            return;
+        }
+        final int width = graphics.guiWidth();
+        final int height = graphics.guiHeight();
+        final long now = System.currentTimeMillis();
+        graphics.fill(0, 0, width, height, VEIL);
+        final int scroll = (int) ((now / 40) % 3);
+        for (int y = scroll; y < height; y += 3)
+        {
+            graphics.fill(0, y, width, y + 1, 0x14000000);
+        }
+        final int sweep = (int) ((now % 1200) * (height + 12) / 1200) - 6;
+        graphics.fill(0, sweep, width, sweep + 4, 0x167FE8FF);
+        graphics.fill(0, sweep + 1, width, sweep + 2, 0x18FFFFFF);
+        final Random noise = new Random(now / 50);
+        for (int i = 0; i < 40; i++)
+        {
+            final int x = noise.nextInt(Math.max(1, width));
+            final int y = noise.nextInt(Math.max(1, height));
+            graphics.fill(x, y, x + 1, y + 1, noise.nextBoolean() ? 0x50FFFFFF : 0x507FE8FF);
+        }
+        if (now >= nextTear)
+        {
+            tearUntil = now + 90;
+            nextTear = now + 500 + RANDOM.nextInt(1000);
+            tearHeight = 6 + RANDOM.nextInt(14);
+            tearY = RANDOM.nextInt(Math.max(1, height - tearHeight));
+        }
+        if (now < tearUntil)
+        {
+            graphics.fill(1, tearY, width, tearY + tearHeight, 0x247FE8FF);
+            graphics.fill(0, tearY, width, tearY + 1, 0x30FFFFFF);
+            graphics.fill(0, tearY + tearHeight - 1, width, tearY + tearHeight, 0x30000000);
         }
     }
 }
