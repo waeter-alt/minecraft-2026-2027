@@ -455,7 +455,7 @@ def construire():
     poser("station_a", coffre_a, S("chest", facing="north", type="single", waterlogged=True))
     infos["a"] = {"vannes": vannes_a, "depart": (GAL_A[0], GAL_A[1], 64, 66, 88, 91), "relances": [(GAL_A[0], GAL_A[1], 64, 66, z0, z1) for (z0, z1) in ((75, 78), (63, 66), (51, 54))],
                   "a3": A3, "a4": A4, "gardiens_a3": [(40, 66, 10), (52, 66, 36)], "noyes_a3": [(26, 63, 20), (70, 63, 30)],
-                  "anguilles_a3": [(31, 71, 16), (45, 71, 28), (59, 71, 12)],         # refonte : sous les conduites ; elles remplacent deux gardiens
+                  "anguilles_a3": [(38, 66, 16), (52, 66, 28), (66, 66, 12)],         # dans les allees : les lits montent au plafond, une anguille dedans y restait coincee (Luca, 11/12)
                   "gardiens_a4": [(6, 66, 15), (6, 66, 31)], "volant": (px + 2, 61, pz, px + 4, 64, pz + 1), "pompe": pompe_a, "fente": (FENTE[0] - 1, FENTE[0] + 1, 62, 63, 40, 42),
                   "vannes_cache": vannes_cache, "coffre": coffre_a}
 

@@ -1072,6 +1072,24 @@ class TestSceneDuCasier(unittest.TestCase):
             self.assertLessEqual(math.dist(centre, p), rayon - 3, p)
 
 
+class TestAnguillesHorsDesLits(unittest.TestCase):
+    """Luca, 11/12 : une anguille coincee dans un lit (les cuves montent au plafond) bloquait le verrou de la pompe A."""
+
+    def test_aucun_monstre_de_la_salle_des_lits_ne_nait_dans_une_cuve(self):
+        import station_salle_lits
+        origine = [int(v) for v in ds.txt((0, 0, 0)).split()]
+        for l in lignes("station_a3_monstres"):
+            if not l.startswith("summon"):
+                continue
+            x, y, z = (float(v) - o for v, o in zip(l.split()[2:5], origine))
+            for (x0, x1, z0, z1) in station_salle_lits.LITS:
+                self.assertFalse(x0 <= x <= x1 + 1 and z0 <= z <= z1 + 1, l)
+
+    def test_au_chargement_les_monstres_coinces_sortent_des_lits(self):
+        self.assertIn("function atelier:station_a3_sortir_lits", F["station_charger"])
+        self.assertEqual(sum(1 for l in lignes("station_a3_sortir_lits") if "tag=station_m_a3" in l and " run tp @s " in l), 3)
+
+
 class TestMonstresPlusDurs(unittest.TestCase):
     """Luca (11/12) : « c'est trop facile, on peut juste les ignorer ». Les sorties des salles restent fermees tant que leurs monstres vivent,
     une deuxieme vague, des groupes la ou il n'y en avait pas, des noyes plus rapides et plus forts."""

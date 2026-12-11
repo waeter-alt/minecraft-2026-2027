@@ -162,6 +162,10 @@ def fonctions(infos, infos1, blocs, txt):
     monstres("a3", [("guardian", p, "") for p in A["gardiens_a3"]] + [("drowned", p, TRIDENT) for p in A["noyes_a3"]] + [("donjon:anguille", p, "") for p in A["anguilles_a3"]], (A["a3"][0], A["a3"][1], A["a3"][4], A["a3"][5], A["a3"][2], A["a3"][3]), "#a3")
     monstres("a4", [("guardian", p, "") for p in A["gardiens_a4"]] + [("donjon:anguille", (p[0] + 4, p[1], p[2]), "") for p in A["gardiens_a4"]],
              (A["a4"][0], A["a4"][1], A["a4"][4], A["a4"][5], A["a4"][2], A["a4"][3]), "#a4")
+    import station_salle_lits
+    f["station_a3_sortir_lits"] = "\n".join(["# [claude-build] Un monde deja joue : une anguille nee dans une cuve (avant le 11/12) retourne dans l'allee voisine."] + [
+        f"execute as @e[tag=station_m_a3,{','.join(f'{k}={v}' for k, v in zip('xyz', txt((x0, 61, z0)).split()))},dx={x1 - x0},dy=13,dz={z1 - z0}] run tp @s {txt((x1 + 5, 66, (z0 + z1) // 2))}"
+        for (x0, x1, z0, z1) in station_salle_lits.LITS]) + "\n"
     monstres("galerie_a", [("donjon:anguille", (76, 65, z), "") for z in (52, 68, 84)] + [("drowned", (76, 65, z), "") for z in (60, 76)], (75, 77, 64, 66, 43, 91), "#gA")
     tick += station_create.lignes_valve(txt(A["volant_pos"]), "station_pompe_a", "#pA")
     f["station_pompe_a"] = "\n".join([

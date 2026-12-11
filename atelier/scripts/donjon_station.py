@@ -118,7 +118,8 @@ def fonctions(infos, decalages):
                             + "".join(f"execute unless score {v} station matches -2147483648.. run scoreboard players set {v} station 0\n"
                                       for v in station_logique.VARIABLES + ("#v1", "#v2", "#v3", "#temoins", "#emb", "#eau", "#tic", "#obj", "#vest", "#cape", "#sasp",
                                                                                   "#dep", "#attente", "#etape", "#calme") + station_scenes.FILE)
-                            + 'bossbar set atelier:station_chrono name ""\n')                # un monde deja joue garde le vieux nom de la barre
+                            + 'bossbar set atelier:station_chrono name ""\n'
+                            + "function atelier:station_a3_sortir_lits\n")                # un monde deja joue garde le vieux nom de la barre
     x0, x1, z0, z1 = infos["bassin50"]
     coin50, boite50 = boite(x0, infos["fond50"] + 1, z0, x1, a1.SOL, z1)
     rc = int(a1.R_COURSIVE)
