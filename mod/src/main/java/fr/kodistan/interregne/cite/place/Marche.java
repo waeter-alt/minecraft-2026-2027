@@ -16,7 +16,6 @@ import fr.kodistan.interregne.cite.decor.Mats;
 import fr.kodistan.interregne.cite.decor.Trees;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.world.level.block.BarrelBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LanternBlock;
 import net.minecraft.world.level.block.SlabBlock;
@@ -332,11 +331,12 @@ public final class Marche implements CiteStructure
         // A lantern hanging from the back beam
         int[] p = cell(cx, cz, ux, uz, half, 2, 0);
         c.set(p[0], site.ground(p[0], p[1]) + 3, p[1], Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true));
-        // The goods on the counter, in front of the customer: the two crates of the trade on either side of the vendor's
-        // barrel. Not the kit's etal_marche: that counter is heaped with apples and made every stall look like the fruiterer's
+        // The goods on the counter, in front of the customer: three crates of the trade, the main goods in the middle, in
+        // front of the vendor (no barrel there any more: an empty vanilla barrel the player could open). Not the kit's
+        // etal_marche: that counter is heaped with apples and made every stall look like the fruiterer's
         // On a stall turned at an angle two cells of the grid can fall on the same block: a crate then moves one cell out
         final int[] till = cell(cx, cz, ux, uz, half, 2, 3);
-        c.set(till[0], site.ground(till[0], till[1]) + 1, till[1], Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING, Direction.UP));
+        c.set(till[0], site.ground(till[0], till[1]) + 1, till[1], metier.caisseC().get());
         final int[] left = freeCell(cx, cz, ux, uz, half, till, null, 1, 0);
         c.set(left[0], site.ground(left[0], left[1]) + 1, left[1], metier.caisseA().get());
         final int[] right = freeCell(cx, cz, ux, uz, half, till, left, 3, 4);

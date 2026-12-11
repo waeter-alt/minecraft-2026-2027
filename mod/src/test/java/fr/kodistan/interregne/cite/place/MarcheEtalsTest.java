@@ -24,7 +24,9 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -32,8 +34,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The market around the fountain (fiche B2a, points 9 and 10): at most 8 stalls, all on the four arcs between the ways, the
- * four ways open; on each stall its vendor, with a catalogue that sells something, and exactly the two crates of its trade
- * (table {@link Etals#METIERS}); none of the crescent's decor inside the fountain's square.
+ * four ways open; on each stall its vendor, with a catalogue that sells something, and exactly the three crates of its
+ * trade (table {@link Etals#METIERS}), no barrel on a counter; none of the crescent's decor inside the fountain's square.
  */
 class MarcheEtalsTest
 {
@@ -160,14 +162,51 @@ class MarcheEtalsTest
                     found.add(s.getBlock());
                 }
             });
-            final List<Block> wanted = new ArrayList<>(List.of(metier.caisseA().get().getBlock(), metier.caisseB().get().getBlock()));
-            if (found.size() != 2 || !found.containsAll(wanted) || !wanted.containsAll(found))
+            final List<Block> wanted = new ArrayList<>(List.of(metier.caisseA().get().getBlock(), metier.caisseB().get().getBlock(),
+              metier.caisseC().get().getBlock()));
+            final java.util.function.Function<List<Block>, Map<Block, Long>> tally = l -> l.stream().collect(Collectors.groupingBy(b -> b, Collectors.counting()));
+            if (!tally.apply(found).equals(tally.apply(wanted)))
             {
                 problems.add(lot.id() + ": crates " + found.stream().map(b -> BuiltInRegistries.BLOCK.getKey(b).getPath()).toList()
                   + ", wanted " + wanted.stream().map(b -> BuiltInRegistries.BLOCK.getKey(b).getPath()).toList());
             }
         }
         assertTrue(problems.isEmpty(), String.join("\n", problems));
+    }
+
+    /**
+     * Reliquat B2 (R9): the middle of the counter held an empty vanilla barrel the player could open. No vanilla barrel on a
+     * stall at all, and no barrel of the kit in a column of the counter (a slab of counter or a crate of goods).
+     */
+    @Test
+    void noBarrelOnAnyCounter()
+    {
+        final List<String> problems = new ArrayList<>();
+        final Set<Long> counter = new HashSet<>();
+        MARKET.forEach((x, y, z, s) -> {
+            final String id = BuiltInRegistries.BLOCK.getKey(s.getBlock()).getPath();
+            if (s.getBlock() == net.minecraft.world.level.block.Blocks.SPRUCE_SLAB || id.startsWith("caisse_marchandises"))
+            {
+                counter.add(key(x, z));
+            }
+        });
+        for (final CiteCirculation.Lot lot : lots())
+        {
+            final Set<Long> cells = cells(lot);
+            MARKET.forEach((x, y, z, s) -> {
+                if (!cells.contains(key(x, z)))
+                {
+                    return;
+                }
+                final String id = BuiltInRegistries.BLOCK.getKey(s.getBlock()).getPath();
+                if (s.getBlock() == net.minecraft.world.level.block.Blocks.BARREL || id.startsWith("tonneau") && counter.contains(key(x, z)))
+                {
+                    problems.add(lot.id() + ": " + id + " at " + x + " " + y + " " + z);
+                }
+            });
+        }
+        assertTrue(!counter.isEmpty(), "no counter found on the stalls");
+        assertTrue(problems.isEmpty(), problems.size() + " barrels on the stalls' counters:\n" + String.join("\n", problems));
     }
 
     @Test

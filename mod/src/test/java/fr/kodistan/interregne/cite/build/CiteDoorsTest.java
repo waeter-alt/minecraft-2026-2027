@@ -860,10 +860,11 @@ class CiteDoorsTest
         return d.id() + " : comptoir en " + k[0] + " " + k[1] + " " + k[2] + " (et " + (counters.size() - 1) + " autres), rien où poser le pied devant";
     }
 
+    /** The goods a stall serves over: the kit's counter, or the crates of its trade (the middle one took the old barrel's place). */
     private static boolean isCounter(final BlockState s)
     {
         final String path = BuiltInRegistries.BLOCK.getKey(s.getBlock()).getPath();
-        return path.equals("etal_marche") || path.equals("barrel");
+        return path.equals("etal_marche") || path.equals("barrel") || path.startsWith("caisse_marchandises");
     }
 
     /** The plot cell just inside the declared point: the cell a door on that side would fill. */
