@@ -14,6 +14,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ChunkTrackingView;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.GameRules;
@@ -753,17 +754,19 @@ public final class RouteShot
         }
         final int sections = mc.levelRenderer.countRenderedSections();
         final int chunks = mc.level.getChunkSource().getLoadedChunksCount();
-        // Chunks of the view ring still missing on the client: the loaded count alone can hold still for a moment while a whole
-        // side of the ring has not arrived yet, which is how a half-empty sky view got photographed as "stable"
-        final int viewRadius = Math.max(2, mc.options.getEffectiveRenderDistance() - 1);
+        // Chunks of the view still missing on the client: the loaded count alone can hold still for a moment while a whole side of
+        // the view has not arrived yet, which is how a half-empty sky view got photographed as "stable". The server sends a disc, not
+        // a square (ChunkTrackingView): counting the square's corners made every pose wait for chunks that never come, then time out
+        final int viewDistance = mc.options.getEffectiveRenderDistance();
         final int cx = mc.player.chunkPosition().x;
         final int cz = mc.player.chunkPosition().z;
         int missing = 0;
-        for (int dx = -viewRadius; dx <= viewRadius; dx++)
+        for (int dx = -viewDistance; dx <= viewDistance; dx++)
         {
-            for (int dz = -viewRadius; dz <= viewRadius; dz++)
+            for (int dz = -viewDistance; dz <= viewDistance; dz++)
             {
-                if (mc.level.getChunkSource().getChunk(cx + dx, cz + dz, net.minecraft.world.level.chunk.status.ChunkStatus.FULL, false) == null)
+                if (ChunkTrackingView.isInViewDistance(cx, cz, viewDistance, cx + dx, cz + dz)
+                      && mc.level.getChunkSource().getChunk(cx + dx, cz + dz, net.minecraft.world.level.chunk.status.ChunkStatus.FULL, false) == null)
                 {
                     missing++;
                 }
@@ -809,7 +812,7 @@ public final class RouteShot
             image.writeToFile(dir().resolve("out").resolve(name));
         }
         report.add(name + "  " + mc.getWindow().getWidth() + "x" + mc.getWindow().getHeight() + ", " + ticks + " ticks, " + sections + " sections"
-                     + (timedOut ? (missing > 0 ? "  (TIMEOUT: " + missing + " chunks missing on the client)" : "  (TIMEOUT: all chunks loaded, the renderer was still compiling sections)") : ""));
+                     + (timedOut ? (missing > 0 ? "  ERROR (TIMEOUT: " + missing + " chunks missing on the client)" : "  ERROR (TIMEOUT: all chunks loaded, the renderer was still compiling sections)") : ""));
         index++;
         phase = Phase.MOVE;
     }
@@ -841,7 +844,7 @@ public final class RouteShot
             }).join();
         }
         final long timeouts = report.stream().filter(l -> l.contains("TIMEOUT")).count();
-        report.add(timeouts == 0 ? "RESULT: every pose waited for its chunks" : "RESULT: " + timeouts + " pose(s) TIMED OUT, their pictures may show unloaded chunks");
+        report.add(timeouts == 0 ? "RESULT: every pose waited for its chunks" : "RESULT: ERROR " + timeouts + " pose(s) TIMED OUT, their pictures may show unloaded chunks");
         report.add("ran in " + (System.currentTimeMillis() - started) / 1000 + " s");
         try
         {
