@@ -1,0 +1,8 @@
+name = "minijeu/stand_de_tir"
+filename = "stand_de_tir.ogg"
+side = "client"
+
+[download]
+url = "https://github.com/waeter-alt/minecraft-2026-2027/releases/download/env-musiques/minijeu-stand_de_tir-fdc18992.ogg"
+hash-format = "sha256"
+hash = "fdc18992a86a9b315c917ae9f8061158d5c351229328e001920cd4dbc405b25b"

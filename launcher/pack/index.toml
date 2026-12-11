@@ -67,7 +67,12 @@ hash = "22a7e25ffd5ffbbbb568a3da479e6a9c284e2723acc6321653dd723d8576afc3"
 
 [[files]]
 file = "interregne/musiques/assets/interregne/sounds.json"
-hash = "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"
+hash = "8220ce8f5d91754ba5d23f1eda08b4ee356daf5bda28ab642fb799a5d4a6e725"
+
+[[files]]
+file = "interregne/musiques/assets/interregne/sounds/music/minijeu/stand_de_tir.ogg.pw.toml"
+hash = "c1e8ed9592e57821ff19308175f2c256f3f59b6c4c0b9723a1b1219ebe1fb54c"
+metafile = true
 
 [[files]]
 file = "interregne/musiques/pack.mcmeta"
