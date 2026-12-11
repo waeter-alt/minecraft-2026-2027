@@ -125,4 +125,23 @@ class SudShopsTest
         assertEquals("Étalon de parade", SudShops.HORSES.get(4).name());
         assertTrue(SudShops.HORSES.get(4).speed() <= 0.3375 && SudShops.HORSES.get(4).jump() <= 1.0, "within what a horse can be");
     }
+
+    /** Spells cost no rune any more (Duncan, 2026-12-11): no shop of the city sells or buys runes, pouches or the altar. */
+    @Test
+    void noShopSellsRunes() throws IOException
+    {
+        File build = new File(java.net.URLDecoder.decode(SudShopsTest.class.getProtectionDomain().getCodeSource().getLocation().getPath(), StandardCharsets.UTF_8));
+        while (build != null && !build.getName().equals("build"))
+        {
+            build = build.getParentFile();
+        }
+        assertNotNull(build);
+        final File[] shops = new File(build.getParentFile(), "src/main/resources/data/interregne/cite_shops").listFiles((d, n) -> n.endsWith(".json"));
+        assertNotNull(shops);
+        for (final File shop : shops)
+        {
+            final String text = Files.readString(shop.toPath(), StandardCharsets.UTF_8);
+            assertTrue(!text.contains("\"runes:") && !text.matches("(?s).*mrpg_lib:(aqua|storm|terra)_stone.*"), shop.getName() + " still deals in runes");
+        }
+    }
 }
