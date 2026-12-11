@@ -65,3 +65,4 @@ Supprimé : `scientistKeyNoRecharge`. Nouveaux :
 
 - Rien de tout cela n'a été joué : lisibilité de la Surcharge, confort du grésillement et du stroboscope, rythme des arcs, vitesse réelle des tapis à 256 tr/min.
 - Le joueur simulé des GameTests ne tombe pas seul : la chute est jouée par le test (déplacement vers le bas chaque tick).
+- `noyauOverloadKeepsTheCapturerUp` a échoué une fois sur 3 passages (« le capteur est tombé : Y 98,2 au lieu de 100 », soit 3 ticks de chute), puis passé deux fois sur le même code. Cause non trouvée ; le message d'échec donne maintenant la position du capteur tick après tick pour la trouver si ça revient.
