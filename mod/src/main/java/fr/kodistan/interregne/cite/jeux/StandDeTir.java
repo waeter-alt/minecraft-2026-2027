@@ -49,8 +49,9 @@ public final class StandDeTir implements CiteStructure
     public static final int SHOT_HEIGHT = 4;
     /** Farthest target plane the lane leaves room for (one free column behind it). */
     public static final int MAX_DEPTH = LANE_FREE_END - ANCHOR_X - 1;
-    /** The door, in the front wall. */
-    public static final int DOOR_X = 3;
+    /** The door bay in the front wall, x DOOR_X … DOOR_X + 3, the floor + 1 … + DOOR_H: the size of the other shops' doors. */
+    public static final int DOOR_X = 2;
+    public static final int DOOR_H = 5;
 
     static final int X0 = 1;
     static final int X1 = 25;
@@ -224,7 +225,8 @@ public final class StandDeTir implements CiteStructure
             }
         }
         s.animal(X0 + 1, y + 1, ANCHOR_Z, "minecraft:text_display", ArcheryBoard.MARKER);
-        c.set(X0 + 1, y, ZF - 1, Deco.BANC.facing(Direction.EAST));
+        // The bench under the end wall's front window, out of the way in from the wide door
+        c.set(X0 + 1, y, ZF - 3, Deco.BANC.facing(Direction.EAST));
 
         for (final int[] l : new int[][] {{4, 6}, {4, 12}, {6, 9}})
         {
@@ -233,15 +235,19 @@ public final class StandDeTir implements CiteStructure
     }
 
     /**
-     * The front on the passage: the door near the hall's end, a lantern beside it, the trade's sign, the giant target on
-     * the lane's side of the wall, pennants under the eaves, flower boxes.
+     * The front on the passage: the great door of the shops (4 × 5) near the hall's end, a lantern beside it, the name
+     * sign over it, the trade's emblem beside the door, the giant target on the lane's side of the wall, pennants under
+     * the eaves, flower boxes either side of the door.
      */
     private static void front(final Canvas c, final int g, final Palette p)
     {
-        c.clear(DOOR_X, g + 1, ZF, DOOR_X, g + 2, ZF);
-        Brush.door(c, DOOR_X, g + 1, ZF, Direction.SOUTH, p.door(), false);
+        c.clear(DOOR_X, g + 1, ZF, DOOR_X + 3, g + DOOR_H, ZF);
+        Geant.put(c, "vantail_bois_4x5", DOOR_X + 1, g + 1, ZF, Direction.SOUTH);
+        Brush.doubleDoor(c, DOOR_X + 1, g + 1, ZF, Direction.SOUTH, p.door());
         Brush.wallLantern(c, X0, g + 3, ZF, Direction.SOUTH, p);
-        Devanture.put(c, DOOR_X + 3, g + 5, ZF + 1, Direction.SOUTH, "stand_de_tir");
+        // The name sign under the eaves (x 1…9, the floor + 7 … + 9), the emblem one column clear of it and of the door
+        Geant.put(c, "enseigne_stand_tir", X0 + 4, g + 7, ZF + 1, Direction.SOUTH);
+        Devanture.put(c, DOOR_X + 5, g + 5, ZF + 1, Direction.SOUTH, "stand_de_tir");
         // The giant target hangs on the wall over the lane's side of the front
         Geant.put(c, "enseigne_cible_geante", 13, g + 2, ZF + 1, Direction.SOUTH);
         for (int x = 18; x <= 24; x++)
@@ -249,7 +255,7 @@ public final class StandDeTir implements CiteStructure
             c.setIfAir(x, g + 9, ZF + 1, Mat.kit("fanion", Blocks.AIR).facing(Direction.SOUTH));
         }
         c.set(DOOR_X - 1, g + 1, ZF + 1, Palettes.JARDINIERE.get());
-        c.set(DOOR_X + 1, g + 1, ZF + 1, Palettes.JARDINIERE.get());
+        c.set(DOOR_X + 4, g + 1, ZF + 1, Palettes.JARDINIERE.get());
     }
 
     /** Behind the hall: hay, barrels of arrows and a spare target against the back wall. */

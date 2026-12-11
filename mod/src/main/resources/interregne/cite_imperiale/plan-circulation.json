@@ -2774,7 +2774,7 @@
   "stand_de_tir_a_l_arc": {
    "categorie": "service",
    "porte": [
-    50.5,
+    50,
     60
    ],
    "facade": "nord",
@@ -2782,10 +2782,10 @@
    "porte_decentree": true,
    "pourquoi_porte": "le hall du stand fermé est au bout est, la piste de tir occupe le reste ; la porte donne sur le passage le long du bord nord",
    "porte_batiment": [
-    50.5,
+    50,
     61
    ],
-   "pourquoi_porte_batiment": "porte du hall, un bloc en retrait du bord du lot (cite-retouches-1, T6)",
+   "pourquoi_porte_batiment": "grande porte du hall (4 × 5, comme les autres commerces), un bloc en retrait du bord du lot, l'enseigne « Stand de Tir » au-dessus (cite-retouches-1, T6 ; cite-retouches-2, E3)",
    "deplace": {
     "rect": [
      27,
@@ -2848,7 +2848,7 @@
     16,
     109
    ],
-   "pourquoi_porte_batiment": "sous la tente centrale, contre le bâtiment en retrait (concept 11 : tentes de 7 en saillie)",
+   "pourquoi_porte_batiment": "porte du bâtiment en retrait, sous l'enseigne « BAZAR » ; plus de tente centrale (cite-retouches-2), les tentes latérales restent en saillie (concept 11)",
    "deplace": {
     "rect": [
      9,
