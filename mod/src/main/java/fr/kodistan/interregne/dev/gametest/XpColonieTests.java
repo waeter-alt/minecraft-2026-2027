@@ -66,6 +66,12 @@ public final class XpColonieTests
     private static final Rank NEUTRAL = new Rank(IPermissions.NEUTRAL_RANK_ID, "Neutral", false, true);
     private static final Rank HOSTILE = new Rank(IPermissions.HOSTILE_RANK_ID, "Hostile", false, true);
 
+    /**
+     * Their own batch: in defaultBatch these seven small rooms reshuffled its grid, and PalaisTests.theMoundGrowsWithTheTreasury
+     * then found a neighbouring test's stray block in its crown column from the first tick. They place no block themselves.
+     */
+    private static final String LOT = "xpColonie";
+
     private XpColonieTests()
     {
     }
@@ -285,7 +291,7 @@ public final class XpColonieTests
     // ---- the sources ------------------------------------------------------------------------------------------------
 
     /** Town hall reaching level 2: +500 in both trees for a member, nothing for an outsider nor for a listed hostile. */
-    @GameTest(template = "empty")
+    @GameTest(template = "empty", batch = LOT)
     public static void hotelDeVilleNiveau2(final GameTestHelper helper) throws Exception
     {
         final List<Experience> experiences = experiences(helper);
@@ -314,7 +320,7 @@ public final class XpColonieTests
     }
 
     /** A hut reaching level 3: +90 for an officer. */
-    @GameTest(template = "empty")
+    @GameTest(template = "empty", batch = LOT)
     public static void hutteNiveau3(final GameTestHelper helper) throws Exception
     {
         final List<Experience> experiences = experiences(helper);
@@ -338,7 +344,7 @@ public final class XpColonieTests
     }
 
     /** The same hut raised for free (creative, or no player): marked by InstantBuilder, it gives nothing, and the mark is spent. */
-    @GameTest(template = "empty")
+    @GameTest(template = "empty", batch = LOT)
     public static void hutteGratuiteRienNeRapporte(final GameTestHelper helper) throws Exception
     {
         final List<Experience> experiences = experiences(helper);
@@ -363,7 +369,7 @@ public final class XpColonieTests
     }
 
     /** A repair is not a construction: nothing. */
-    @GameTest(template = "empty")
+    @GameTest(template = "empty", batch = LOT)
     public static void reparationRienNeRapporte(final GameTestHelper helper) throws Exception
     {
         final List<Experience> experiences = experiences(helper);
@@ -385,7 +391,7 @@ public final class XpColonieTests
     }
 
     /** An alliance road finished: +200 to the members of each colony, once for a player in both, nothing for an outsider. */
-    @GameTest(template = "empty")
+    @GameTest(template = "empty", batch = LOT)
     public static void routeAllianceLesDeuxColonies(final GameTestHelper helper) throws Exception
     {
         final List<Experience> experiences = experiences(helper);
@@ -419,7 +425,7 @@ public final class XpColonieTests
     }
 
     /** A Relais commercial built: exactly +200 (the relais amount instead of the building one, never 230); its level 2 is a building again. */
-    @GameTest(template = "empty")
+    @GameTest(template = "empty", batch = LOT)
     public static void relaisNiveau1DeuxCentsExactement(final GameTestHelper helper) throws Exception
     {
         final List<Experience> experiences = experiences(helper);
@@ -451,7 +457,7 @@ public final class XpColonieTests
     }
 
     /** A siege won: +400 to the winning side's presents; a connected player of the losing side gets nothing. */
-    @GameTest(template = "empty")
+    @GameTest(template = "empty", batch = LOT)
     public static void siegeGagneSeulsLesVainqueurs(final GameTestHelper helper) throws Exception
     {
         final List<Experience> experiences = experiences(helper);
