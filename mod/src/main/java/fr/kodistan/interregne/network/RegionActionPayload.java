@@ -10,23 +10,38 @@ import net.minecraft.resources.ResourceLocation;
 
 /**
  * Client to server: an operation at a Dépôt Régional or a Marché impérial.
- * The crate (ordinal) and amount only matter at the market.
+ * The crate (ordinal) and amount only matter at the market and for {@link #COMPTOIR_CASH_BONUS}.
  */
 public record RegionActionPayload(BlockPos block, int action, int crate, int amount) implements CustomPacketPayload
 {
     /**
-     * Open the Dépôt's window (sent when its hut is used).
+     * Ask for the Dépôt's window state (sent when its hut sheet opens, from anywhere).
      */
     public static final int COMPTOIR_OPEN = 0;
 
     /**
-     * Take the crates kept inside the Dépôt.
+     * Take the reserve, then the pillaged spoils, into the inventory (within reach of the hut).
      */
     public static final int COMPTOIR_TAKE = 1;
 
     public static final int MARKET_BUY = 2;
 
     public static final int MARKET_SELL = 3;
+
+    /**
+     * Start a game of La récolte: the server records when it began.
+     */
+    public static final int COMPTOIR_GAME_START = 4;
+
+    /**
+     * Send the reserve to the warehouse without playing.
+     */
+    public static final int COMPTOIR_CASH = 5;
+
+    /**
+     * Send the reserve to the warehouse after a game: amount = catches, crate = resources missed.
+     */
+    public static final int COMPTOIR_CASH_BONUS = 6;
 
     public static final Type<RegionActionPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "region_action"));
 

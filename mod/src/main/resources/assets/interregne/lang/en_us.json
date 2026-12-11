@@ -458,5 +458,10 @@
   "interregne.arena.glace.frozen": "You're freezing! Quick, a brazier",
   "interregne.arena.feu.molten_end": "The blade cools down",
   "interregne.arena.jungle.struck": "Struck! Paraglider folded",
-  "interregne.arena.abysses.no_cape": "[Arena] The Abysses open without the weighted cape (dungeon mod missing): breathing only"
+  "interregne.arena.abysses.no_cape": "[Arena] The Abysses open without the weighted cape (dungeon mod missing): breathing only",
+  "interregne.shader.auto.title": "Graphics set for your card",
+  "interregne.shader.auto.haut": "Shader on High quality",
+  "interregne.shader.auto.moyen": "Shader on Medium quality (Options > Video > Shader Packs)",
+  "interregne.shader.auto.bas": "Shader on Low quality (Options > Video > Shader Packs)",
+  "interregne.shader.auto.aucun": "Shader turned off: your card could not run it"
 }

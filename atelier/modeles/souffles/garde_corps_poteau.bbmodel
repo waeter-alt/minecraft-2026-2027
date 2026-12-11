@@ -1,0 +1,218 @@
+{
+ "meta": {
+  "format_version": "4.10",
+  "model_format": "java_block",
+  "box_uv": false
+ },
+ "name": "garde_corps_poteau",
+ "parent": "",
+ "ambientocclusion": true,
+ "front_gui_light": false,
+ "visible_box": [
+  1,
+  1,
+  0
+ ],
+ "resolution": {
+  "width": 16,
+  "height": 16
+ },
+ "elements": [
+  {
+   "name": "montant",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "from": [
+    7,
+    0,
+    7
+   ],
+   "to": [
+    9,
+    14,
+    9
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    8.0,
+    7.0,
+    8.0
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      7,
+      2,
+      9,
+      16
+     ],
+     "texture": 0
+    },
+    "south": {
+     "uv": [
+      7,
+      2,
+      9,
+      16
+     ],
+     "texture": 0
+    },
+    "east": {
+     "uv": [
+      7,
+      2,
+      9,
+      16
+     ],
+     "texture": 0
+    },
+    "west": {
+     "uv": [
+      7,
+      2,
+      9,
+      16
+     ],
+     "texture": 0
+    },
+    "up": {
+     "uv": [
+      7,
+      7,
+      9,
+      9
+     ],
+     "texture": 0
+    },
+    "down": {
+     "uv": [
+      7,
+      7,
+      9,
+      9
+     ],
+     "texture": 0
+    }
+   },
+   "type": "cube",
+   "uuid": "d909a95e-423d-562b-b115-de3825a13c32"
+  },
+  {
+   "name": "pomme",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "from": [
+    6.5,
+    14,
+    6.5
+   ],
+   "to": [
+    9.5,
+    16,
+    9.5
+   ],
+   "autouv": 0,
+   "color": 1,
+   "origin": [
+    8.0,
+    15.0,
+    8.0
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      6.5,
+      0,
+      9.5,
+      2
+     ],
+     "texture": 0
+    },
+    "south": {
+     "uv": [
+      6.5,
+      0,
+      9.5,
+      2
+     ],
+     "texture": 0
+    },
+    "east": {
+     "uv": [
+      6.5,
+      0,
+      9.5,
+      2
+     ],
+     "texture": 0
+    },
+    "west": {
+     "uv": [
+      6.5,
+      0,
+      9.5,
+      2
+     ],
+     "texture": 0
+    },
+    "up": {
+     "uv": [
+      6.5,
+      6.5,
+      9.5,
+      9.5
+     ],
+     "texture": 0
+    },
+    "down": {
+     "uv": [
+      6.5,
+      6.5,
+      9.5,
+      9.5
+     ],
+     "texture": 0
+    }
+   },
+   "type": "cube",
+   "uuid": "381c7d1a-1154-5e21-b789-77aad179e3bf"
+  }
+ ],
+ "outliner": [
+  "d909a95e-423d-562b-b115-de3825a13c32",
+  "381c7d1a-1154-5e21-b789-77aad179e3bf"
+ ],
+ "textures": [
+  {
+   "path": "",
+   "name": "main_courante.png",
+   "folder": "block/souffles",
+   "namespace": "donjon",
+   "id": "0",
+   "width": 16,
+   "height": 16,
+   "uv_width": 16,
+   "uv_height": 16,
+   "particle": true,
+   "render_mode": "default",
+   "visible": true,
+   "internal": true,
+   "saved": true,
+   "uuid": "96001a32-f908-511d-9079-fd2ec8927d32",
+   "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAo0lEQVR4nKVTSQqAMAxMigfF/79M/YInETy43JSKkXFMRTFQmjZmlhR1GodVjljm0VLJi/LMscb3WVU38ieUFTADq8B6PCsCvAXCyDzftrNvbw6Bm1hFXDFHVUga7MC75R4rAinP4Iv/XYFQs6fiqa6mwHsilJqakfZdu3Ije2ZWBA6W8KRTTfYqNwuSYPPU4DeXIXpsT1YuAFxAawyOVn//jRuhJKLFtjfuUgAAAABJRU5ErkJggg=="
+  }
+ ]
+}

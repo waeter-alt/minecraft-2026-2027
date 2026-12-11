@@ -2,6 +2,8 @@
 
 Standalone:  python -I -X utf8 mod/tools/check_blueprints.py [files or folders...]
 With no argument, checks every blueprint under mod/src/main/resources/blueprints. Exit code 1 if anything is wrong.
+Rewritten stock farms:  python -I -X utf8 mod/tools/check_blueprints.py --baseline [folder]  (default interregne_fermes):
+no problem added compared with the same MineColonies plan, in the hut's frame (see baseline()).
 
 Checks:
 - roof blocks (Domum Ornamentum shingles and vanilla stairs used as roof) face the way the roof RISES. Ground truth: in the
@@ -18,7 +20,9 @@ Checks:
   (`entrance()`) must be at most ENTRANCE_DEPTH blocks from the front edge, with a floor (the forecourt) up to the edge;
   and, across the levels of one building, at the same place (`same_entrance()`, also run by the generators).
 """
+import json
 import os
+import re
 import sys
 
 import nbtlib
@@ -137,10 +141,11 @@ def same_entrance(roots):
     return []
 
 
-def check(root, label):
-    """Returns the list of problems (empty = fine)."""
-    g = decode(root)
-    problems = ['%s: %s' % (label, p) for p in entrance(root, g)[2]]
+def findings(root, g=None):
+    """The problems of a blueprint as (kind, cells, message): cells in box coordinates (None for a door problem, whose
+    message carries its own positions). check() prints the messages; problems_relative() compares the cells."""
+    g = g if g is not None else decode(root)
+    out = [('entrance', None, p) for p in entrance(root, g)[2]]
 
     def solid(p):
         b = g.get(p)
@@ -156,29 +161,63 @@ def check(root, label):
         if name != SHINGLE and not (is_roof(g.get(behind_up)) or is_roof(g.get(front_up))):
             continue
         if solid(front_up) and not solid(behind_up) and is_roof(g.get(front_up)):
-            problems.append('%s: %s at %s faces %s but the roof rises the other way (upside-down roof)'
-                            % (label, name, (x, y, z), pr['facing']))
+            out.append(('upside-down', [(x, y, z)], '%s at %s faces %s but the roof rises the other way (upside-down roof)'
+                        % (name, (x, y, z), pr['facing'])))
         if name == SHINGLE:
             # the shingle model is thin: with nothing under it or right behind it (ridge side) the roof shows a hole
             for what, p in (('under', (x, y - 1, z)), ('behind (ridge side)', (x + dx, y, z + dz))):
                 if not solid(p):
-                    problems.append('%s: shingle at %s has nothing %s it (hole in the roof, add a filler)'
-                                    % (label, (x, y, z), what))
+                    out.append(('shingle ' + what, [(x, y, z)], 'shingle at %s has nothing %s it (hole in the roof, add a filler)'
+                                % ((x, y, z), what)))
 
     shingles = {p for p, b in g.items() if b[0] == SHINGLE}
     with_te = {(int(t['x']), int(t['y']), int(t['z'])) for t in root.get('tile_entities', [])
                if str(t.get('id', '')) == 'domum_ornamentum:materially_retexturable'}
     for p in sorted(shingles - with_te):
-        problems.append('%s: shingle at %s has no tile entity (untextured in game)' % (label, p))
+        out.append(('shingle te', [p], 'shingle at %s has no tile entity (untextured in game)' % (p,)))
 
     huts = [int(t['y']) for t in root.get('tile_entities', []) if str(t.get('id', '')) == HUT]
     if huts:
         # cave_air is dug on purpose (the Mine à couronnes' shaft, its races' water): plain air there is a mistake
         dug = sorted(p for p, b in g.items() if p[1] < huts[0] and b[0] in AIR and b[0] != DUG)
         if dug:
-            problems.append('%s: %d air block(s) under the hut level y=%d, e.g. %s: they dig the terrain when posed, '
-                            'use structurize:blocksubstitution' % (label, len(dug), huts[0], dug[:3]))
-    return problems
+            out.append(('dug', dug, '%d air block(s) under the hut level y=%d, e.g. %s: they dig the terrain when posed, '
+                        'use structurize:blocksubstitution' % (len(dug), huts[0], dug[:3])))
+    return out
+
+
+def check(root, label):
+    """Returns the list of problems (empty = fine)."""
+    return ['%s: %s' % (label, message) for _, _, message in findings(root)]
+
+
+def hut_pos(root):
+    hut = [t for t in root.get('tile_entities', []) if str(t.get('id', '')) == HUT]
+    return (int(hut[0]['x']), int(hut[0]['y']), int(hut[0]['z'])) if hut else None
+
+
+def problems_relative(root):
+    """The problems of a blueprint, one per cell, with positions relative to its hut: {(kind, position or message)}.
+    Two plans of the same building whose boxes differ (one grown, or lowered by a layer) compare cell by cell: what is
+    in the grown plan and not in the other is a problem the growing added."""
+    hut = hut_pos(root) or (0, 0, 0)
+
+    def rel(p):
+        return tuple(p[i] - hut[i] for i in range(3))
+
+    def rel_text(message):
+        # door problems carry their positions in their text: make them relative to the hut too
+        return re.sub(r'\((-?\d+), (-?\d+), (-?\d+)\)',
+                      lambda m: str(rel(tuple(int(m.group(i)) for i in (1, 2, 3)))), message)
+
+    out = set()
+    for kind, cells, message in findings(root):
+        if cells is None:
+            # a blocked way out counts once: its message lists only the first cells, which shift when one is cleared
+            out.add((kind, message.split(' at ')[0] if ' is blocked at ' in message else rel_text(message)))
+        else:
+            out |= {(kind, rel(p)) for p in cells}
+    return out
 
 
 def require_ok(root, label):
@@ -210,7 +249,52 @@ def require_same_entrance(roots, label):
         sys.exit('%s: nothing written' % label)
 
 
+def baseline(folder):
+    """--baseline: each blueprint written by merge_farms.py (index.txt, fields.json) against the same level of the stock
+    MineColonies farm in the jar, in the hut's frame. Counts the problems the rewrite added, and those in the cells it
+    added (outside the stock box, read in fields.json). The stock farms already fail check() (roofs, doors on the edge):
+    the rule for them is no new problem (conception fermes-champ, Q2)."""
+    import glob
+    import gzip
+    import io
+    import zipfile
+    jars = glob.glob(os.path.join(ROOT, 'mod', 'libs', 'minecolonies-*.jar'))
+    if not jars:
+        sys.exit('jar MineColonies introuvable dans mod/libs')
+    z = zipfile.ZipFile(jars[0])
+    with open(os.path.join(folder, 'fields.json'), encoding='utf8') as f:
+        fields = json.load(f)
+    totals = {'stock': 0, 'rewritten': 0, 'new': 0, 'added zone': 0}
+    for variant, info in sorted(fields.items()):
+        lo, hi = info['box']['lo'], info['box']['hi']
+        news, stocks = {}, {}
+        for n in range(1, 6):
+            new = nbtlib.load(os.path.join(folder, variant + '%d.blueprint' % n))
+            with z.open('blueprints/minecolonies/%s%d.blueprint' % (variant, n)) as f:
+                stock = nbtlib.File.parse(io.BytesIO(gzip.decompress(f.read())))
+            news[n], stocks[n] = new, stock
+            new_p, stock_p = problems_relative(new), problems_relative(stock)
+            added = new_p - stock_p
+            zone = {p for p in added if isinstance(p[1], tuple) and any(not lo[i] <= p[1][i] <= hi[i] for i in range(3))}
+            totals['stock'] += len(stock_p)
+            totals['rewritten'] += len(new_p)
+            totals['new'] += len(added)
+            totals['added zone'] += len(zone)
+            for kind, where in sorted(added, key=str)[:10]:
+                print('PROBLEME NOUVEAU %s%d: %s %s%s' % (variant, n, kind, where, ' (zone ajoutee)' if (kind, where) in zone else ''))
+        if same_entrance(news) and not same_entrance(stocks):
+            totals['new'] += 1
+            print('PROBLEME NOUVEAU %s: porte pas au meme endroit sur les 5 niveaux' % variant)
+    print('%d variante(s) : %d probleme(s) dans les plans du jar, %d dans les plans reecrits, %d nouveau(x), %d dans la zone ajoutee'
+          % (len(fields), totals['stock'], totals['rewritten'], totals['new'], totals['added zone']))
+    print('OK' if not totals['new'] else 'ECHEC')
+    return totals['new']
+
+
 if __name__ == '__main__':
+    if sys.argv[1:2] == ['--baseline']:
+        sys.exit(1 if baseline(sys.argv[2] if len(sys.argv) > 2 else
+                               os.path.join(ROOT, 'mod', 'src', 'main', 'resources', 'interregne_fermes')) else 0)
     total = 0
     buildings = {}
     for f in files(sys.argv[1:]):

@@ -1,0 +1,571 @@
+{
+  "credit": "Genere par atelier/scripts/bbmodel_vers_bloc.py depuis atelier/modeles/souffles/bouton_carillon_enfonce.bbmodel",
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "pierre_blanche": "donjon:block/souffles/pierre_blanche",
+    "lum_coeur": "donjon:block/souffles/lum_coeur",
+    "bronze": "donjon:block/souffles/bronze",
+    "fer": "donjon:block/souffles/fer",
+    "particle": "#bronze"
+  },
+  "elements": [
+    {
+      "name": "dalle_a",
+      "from": [
+        2,
+        0,
+        4
+      ],
+      "to": [
+        14,
+        2,
+        12
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            2,
+            14,
+            14,
+            16
+          ],
+          "texture": "#pierre_blanche"
+        },
+        "south": {
+          "uv": [
+            2,
+            14,
+            14,
+            16
+          ],
+          "texture": "#pierre_blanche"
+        },
+        "east": {
+          "uv": [
+            4,
+            14,
+            12,
+            16
+          ],
+          "texture": "#pierre_blanche"
+        },
+        "west": {
+          "uv": [
+            4,
+            14,
+            12,
+            16
+          ],
+          "texture": "#pierre_blanche"
+        },
+        "up": {
+          "uv": [
+            2,
+            4,
+            14,
+            12
+          ],
+          "texture": "#pierre_blanche"
+        },
+        "down": {
+          "uv": [
+            2,
+            4,
+            14,
+            12
+          ],
+          "texture": "#pierre_blanche"
+        }
+      }
+    },
+    {
+      "name": "dalle_b",
+      "from": [
+        4,
+        0,
+        2
+      ],
+      "to": [
+        12,
+        2,
+        14
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            4,
+            14,
+            12,
+            16
+          ],
+          "texture": "#pierre_blanche"
+        },
+        "south": {
+          "uv": [
+            4,
+            14,
+            12,
+            16
+          ],
+          "texture": "#pierre_blanche"
+        },
+        "east": {
+          "uv": [
+            2,
+            14,
+            14,
+            16
+          ],
+          "texture": "#pierre_blanche"
+        },
+        "west": {
+          "uv": [
+            2,
+            14,
+            14,
+            16
+          ],
+          "texture": "#pierre_blanche"
+        },
+        "up": {
+          "uv": [
+            4,
+            2,
+            12,
+            14
+          ],
+          "texture": "#pierre_blanche"
+        },
+        "down": {
+          "uv": [
+            4,
+            2,
+            12,
+            14
+          ],
+          "texture": "#pierre_blanche"
+        }
+      }
+    },
+    {
+      "name": "collier",
+      "from": [
+        4.5,
+        2,
+        4.5
+      ],
+      "to": [
+        11.5,
+        3,
+        11.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            4.5,
+            13,
+            11.5,
+            14
+          ],
+          "texture": "#lum_coeur"
+        },
+        "south": {
+          "uv": [
+            4.5,
+            13,
+            11.5,
+            14
+          ],
+          "texture": "#lum_coeur"
+        },
+        "east": {
+          "uv": [
+            4.5,
+            13,
+            11.5,
+            14
+          ],
+          "texture": "#lum_coeur"
+        },
+        "west": {
+          "uv": [
+            4.5,
+            13,
+            11.5,
+            14
+          ],
+          "texture": "#lum_coeur"
+        },
+        "up": {
+          "uv": [
+            4.5,
+            4.5,
+            11.5,
+            11.5
+          ],
+          "texture": "#lum_coeur"
+        },
+        "down": {
+          "uv": [
+            4.5,
+            4.5,
+            11.5,
+            11.5
+          ],
+          "texture": "#lum_coeur"
+        }
+      },
+      "shade": false,
+      "neoforge_data": {
+        "block_light": 15,
+        "sky_light": 15
+      }
+    },
+    {
+      "name": "jupe",
+      "from": [
+        4,
+        2.4,
+        4
+      ],
+      "to": [
+        12,
+        3.9,
+        12
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            4,
+            12.1,
+            12,
+            13.6
+          ],
+          "texture": "#bronze"
+        },
+        "south": {
+          "uv": [
+            4,
+            12.1,
+            12,
+            13.6
+          ],
+          "texture": "#bronze"
+        },
+        "east": {
+          "uv": [
+            4,
+            12.1,
+            12,
+            13.6
+          ],
+          "texture": "#bronze"
+        },
+        "west": {
+          "uv": [
+            4,
+            12.1,
+            12,
+            13.6
+          ],
+          "texture": "#bronze"
+        },
+        "up": {
+          "uv": [
+            4,
+            4,
+            12,
+            12
+          ],
+          "texture": "#bronze"
+        },
+        "down": {
+          "uv": [
+            4,
+            4,
+            12,
+            12
+          ],
+          "texture": "#bronze"
+        }
+      }
+    },
+    {
+      "name": "cloche",
+      "from": [
+        5,
+        3.9,
+        5
+      ],
+      "to": [
+        11,
+        7.4,
+        11
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5,
+            8.6,
+            11,
+            12.1
+          ],
+          "texture": "#bronze"
+        },
+        "south": {
+          "uv": [
+            5,
+            8.6,
+            11,
+            12.1
+          ],
+          "texture": "#bronze"
+        },
+        "east": {
+          "uv": [
+            5,
+            8.6,
+            11,
+            12.1
+          ],
+          "texture": "#bronze"
+        },
+        "west": {
+          "uv": [
+            5,
+            8.6,
+            11,
+            12.1
+          ],
+          "texture": "#bronze"
+        },
+        "up": {
+          "uv": [
+            5,
+            5,
+            11,
+            11
+          ],
+          "texture": "#bronze"
+        },
+        "down": {
+          "uv": [
+            5,
+            5,
+            11,
+            11
+          ],
+          "texture": "#bronze"
+        }
+      }
+    },
+    {
+      "name": "calotte",
+      "from": [
+        6,
+        7.4,
+        6
+      ],
+      "to": [
+        10,
+        8.9,
+        10
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            6,
+            7.1,
+            10,
+            8.6
+          ],
+          "texture": "#bronze"
+        },
+        "south": {
+          "uv": [
+            6,
+            7.1,
+            10,
+            8.6
+          ],
+          "texture": "#bronze"
+        },
+        "east": {
+          "uv": [
+            6,
+            7.1,
+            10,
+            8.6
+          ],
+          "texture": "#bronze"
+        },
+        "west": {
+          "uv": [
+            6,
+            7.1,
+            10,
+            8.6
+          ],
+          "texture": "#bronze"
+        },
+        "up": {
+          "uv": [
+            6,
+            6,
+            10,
+            10
+          ],
+          "texture": "#bronze"
+        },
+        "down": {
+          "uv": [
+            6,
+            6,
+            10,
+            10
+          ],
+          "texture": "#bronze"
+        }
+      }
+    },
+    {
+      "name": "anse",
+      "from": [
+        7,
+        8.9,
+        7
+      ],
+      "to": [
+        9,
+        10.9,
+        9
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            7,
+            5.1,
+            9,
+            7.1
+          ],
+          "texture": "#fer"
+        },
+        "south": {
+          "uv": [
+            7,
+            5.1,
+            9,
+            7.1
+          ],
+          "texture": "#fer"
+        },
+        "east": {
+          "uv": [
+            7,
+            5.1,
+            9,
+            7.1
+          ],
+          "texture": "#fer"
+        },
+        "west": {
+          "uv": [
+            7,
+            5.1,
+            9,
+            7.1
+          ],
+          "texture": "#fer"
+        },
+        "up": {
+          "uv": [
+            7,
+            7,
+            9,
+            9
+          ],
+          "texture": "#fer"
+        },
+        "down": {
+          "uv": [
+            7,
+            7,
+            9,
+            9
+          ],
+          "texture": "#fer"
+        }
+      }
+    },
+    {
+      "name": "tige",
+      "from": [
+        7,
+        2.5,
+        7
+      ],
+      "to": [
+        9,
+        2.9,
+        9
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            7,
+            13.1,
+            9,
+            13.5
+          ],
+          "texture": "#fer"
+        },
+        "south": {
+          "uv": [
+            7,
+            13.1,
+            9,
+            13.5
+          ],
+          "texture": "#fer"
+        },
+        "east": {
+          "uv": [
+            7,
+            13.1,
+            9,
+            13.5
+          ],
+          "texture": "#fer"
+        },
+        "west": {
+          "uv": [
+            7,
+            13.1,
+            9,
+            13.5
+          ],
+          "texture": "#fer"
+        },
+        "up": {
+          "uv": [
+            7,
+            7,
+            9,
+            9
+          ],
+          "texture": "#fer"
+        },
+        "down": {
+          "uv": [
+            7,
+            7,
+            9,
+            9
+          ],
+          "texture": "#fer"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,131 @@
+{
+ "meta": {
+  "format_version": "4.10",
+  "model_format": "java_block",
+  "box_uv": false
+ },
+ "name": "plafond_lames",
+ "parent": "",
+ "ambientocclusion": true,
+ "front_gui_light": false,
+ "visible_box": [
+  1,
+  1,
+  0
+ ],
+ "resolution": {
+  "width": 16,
+  "height": 16
+ },
+ "elements": [
+  {
+   "name": "bloc",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "from": [
+    0,
+    0,
+    0
+   ],
+   "to": [
+    16,
+    16,
+    16
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    8.0,
+    8.0,
+    8.0
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": 0
+    },
+    "south": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": 0
+    },
+    "east": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": 0
+    },
+    "west": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": 0
+    },
+    "up": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": 0
+    },
+    "down": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": 0
+    }
+   },
+   "type": "cube",
+   "uuid": "563fa0d0-fbfe-5383-9601-6f77f90d1065"
+  }
+ ],
+ "outliner": [
+  "563fa0d0-fbfe-5383-9601-6f77f90d1065"
+ ],
+ "textures": [
+  {
+   "path": "",
+   "name": "plafond_lames.png",
+   "folder": "block/souffles",
+   "namespace": "donjon",
+   "id": "0",
+   "width": 16,
+   "height": 16,
+   "uv_width": 16,
+   "uv_height": 16,
+   "particle": true,
+   "render_mode": "default",
+   "visible": true,
+   "internal": true,
+   "saved": true,
+   "uuid": "bf005ad2-04f9-5024-a94d-cea2631a6b91",
+   "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAt0lEQVR4nMWTsQ7DIAxESQRi4dPbob/WVJXSzlkyZ0EeWh3Si5ysGbjFh2MT7jDD/XH7hQsY3vN0aYO4rmsj27aFUkrjZtZiSmnntdaQcz5EYVSBmoHWfFReXBupSVDUGh6f0yv098DMDnoFtCovKV43UG5EJ5tQhGbvj2/kJ3H+fDt7sCzLfhx/PK7qPBPeE/HRF5OkGH8EceqAcrH/HOAB4P7hgn8DZ+we+CFBqx4XTTw074N6/lb/kZ7x2xBPAAAAAElFTkSuQmCC"
+  }
+ ]
+}

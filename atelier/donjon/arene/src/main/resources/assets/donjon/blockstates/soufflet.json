@@ -1,0 +1,34 @@
+{
+  "variants": {
+    "facing=north,pompe=false": {
+      "model": "donjon:block/souffles/soufflet_gonfle"
+    },
+    "facing=north,pompe=true": {
+      "model": "donjon:block/souffles/soufflet_comprime"
+    },
+    "facing=east,pompe=false": {
+      "model": "donjon:block/souffles/soufflet_gonfle",
+      "y": 90
+    },
+    "facing=east,pompe=true": {
+      "model": "donjon:block/souffles/soufflet_comprime",
+      "y": 90
+    },
+    "facing=south,pompe=false": {
+      "model": "donjon:block/souffles/soufflet_gonfle",
+      "y": 180
+    },
+    "facing=south,pompe=true": {
+      "model": "donjon:block/souffles/soufflet_comprime",
+      "y": 180
+    },
+    "facing=west,pompe=false": {
+      "model": "donjon:block/souffles/soufflet_gonfle",
+      "y": 270
+    },
+    "facing=west,pompe=true": {
+      "model": "donjon:block/souffles/soufflet_comprime",
+      "y": 270
+    }
+  }
+}

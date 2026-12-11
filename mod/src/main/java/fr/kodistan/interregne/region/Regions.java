@@ -7,6 +7,7 @@ import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.heraldry.Heraldry;
 import fr.kodistan.interregne.network.RegionActionPayload;
+import fr.kodistan.interregne.war.WarAssaults;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -70,13 +71,16 @@ public final class Regions
         {
             return;
         }
-        if (payload.action() == RegionActionPayload.COMPTOIR_OPEN || payload.action() == RegionActionPayload.COMPTOIR_TAKE)
+        // Explicit routing: an unknown action is dropped instead of reaching the market
+        switch (payload.action())
         {
-            DepotRegional.onAction(payload, player);
-        }
-        else
-        {
-            MarketBlock.onAction(payload, player);
+            case RegionActionPayload.COMPTOIR_OPEN, RegionActionPayload.COMPTOIR_TAKE -> DepotRegional.onAction(payload, player);
+            case RegionActionPayload.COMPTOIR_GAME_START, RegionActionPayload.COMPTOIR_CASH, RegionActionPayload.COMPTOIR_CASH_BONUS ->
+              DepotCollect.onAction(payload, player);
+            case RegionActionPayload.MARKET_BUY, RegionActionPayload.MARKET_SELL -> MarketBlock.onAction(payload, player);
+            default ->
+            {
+            }
         }
     }
 
@@ -92,6 +96,23 @@ public final class Regions
     {
         final int[] seconds = parseInts(Config.COMPTOIR_SECONDS.get(), new int[] {300, 240, 180, 120, 60});
         return Math.max(1, seconds[Math.clamp(level - 1, 0, seconds.length - 1)]);
+    }
+
+    /**
+     * The reserve's cap for levels 1 to 5, from the config.
+     */
+    public static int[] reserveCaps()
+    {
+        return parseInts(Config.COMPTOIR_RESERVE.get(), new int[] {48, 60, 80, 120, 240});
+    }
+
+    /**
+     * Crates a Dépôt's reserve holds at this level. The one source for the cap: production stops on it and the
+     * fiche's gauge must show it, so the two never disagree.
+     */
+    public static int reserveCap(final int level)
+    {
+        return DepotReserve.cap(reserveCaps(), level);
     }
 
     /**
@@ -213,48 +234,46 @@ public final class Regions
             }
             comptoir.pos = depot.getPosition();
             comptoir.level = depot.getBuildingLevel();
-            produce(level, colony, comptoir, crate);
+            if (produceUnlessRuined(level, comptoir, level.getGameTime()) > 0)
+            {
+                final BlockPos pos = comptoir.pos;
+                level.sendParticles(ParticleTypes.HAPPY_VILLAGER, pos.getX() + 0.5, pos.getY() + 1.1, pos.getZ() + 0.5, 6, 0.3, 0.2, 0.3, 0.02);
+                level.playSound(null, pos, SoundEvents.WOOD_PLACE, SoundSource.BLOCKS, 0.6F, 0.9F);
+            }
             data.touch();
         }
     }
 
-    private static void produce(final ServerLevel level, final IColony colony, final RegionData.Comptoir comptoir, final Crate crate)
+    /**
+     * Like the mine, a Dépôt left in ruins by an assault makes nothing until it is rebuilt: otherwise its reserve would
+     * fill again after the pillage, out of reach of any later assault (the pillage only happens when the building falls).
+     * The clock still moves, so the rebuilt Dépôt does not catch up on the time it lay in ruins. Returns the crates made.
+     */
+    public static int produceUnlessRuined(final ServerLevel level, final RegionData.Comptoir comptoir, final long now)
     {
-        final long now = level.getGameTime();
+        if (comptoir.pos != null && WarAssaults.isRuined(level, comptoir.pos))
+        {
+            comptoir.lastTime = now;
+            return 0;
+        }
+        return produce(comptoir, now);
+    }
+
+    /**
+     * Advances a Dépôt's production to game time {@code now}, without touching the world (the GameTests call it): the
+     * crates made go to its reserve only, up to its level's cap, and production stops while the reserve is full. No
+     * warehouse is looked for, so production does not depend on loaded chunks. Returns the crates made.
+     */
+    public static int produce(final RegionData.Comptoir comptoir, final long now)
+    {
         final long maxElapsed = Math.max(PRODUCTION_INTERVAL * 2L, Config.COMPTOIR_CATCH_UP_MINUTES.get() * 1200L);
         final long elapsed = comptoir.lastTime < 0 ? 0 : Math.clamp(now - comptoir.lastTime, 0, maxElapsed);
         comptoir.lastTime = now;
-
-        // Crates kept inside move to the warehouse as soon as there is one with room
-        if (comptoir.stock > 0)
-        {
-            comptoir.stock -= CrateStores.storeInWarehouse(colony, crate, comptoir.stock);
-        }
-
-        final int interval = ticksPerCrate(comptoir.level);
-        comptoir.progress += elapsed;
-        final int made = (int) Math.min(Integer.MAX_VALUE, comptoir.progress / interval);
-        if (made == 0)
-        {
-            return;
-        }
-        comptoir.progress -= (long) made * interval;
-
-        final int stored = CrateStores.storeInWarehouse(colony, crate, made);
-        final int room = Math.max(0, Config.COMPTOIR_STORAGE.get() - comptoir.stock);
-        final int kept = Math.min(room, made - stored);
-        comptoir.stock += kept;
-        if (stored + kept < made)
-        {
-            // Full everywhere: production waits instead of piling up
-            comptoir.progress = Math.min(comptoir.progress, interval);
-        }
-        if (stored + kept > 0)
-        {
-            final BlockPos pos = comptoir.pos;
-            level.sendParticles(ParticleTypes.HAPPY_VILLAGER, pos.getX() + 0.5, pos.getY() + 1.1, pos.getZ() + 0.5, 6, 0.3, 0.2, 0.3, 0.02);
-            level.playSound(null, pos, SoundEvents.WOOD_PLACE, SoundSource.BLOCKS, 0.6F, 0.9F);
-        }
+        final DepotReserve.Produced produced =
+          DepotReserve.produce(comptoir.stock, reserveCap(comptoir.level), comptoir.progress, elapsed, ticksPerCrate(comptoir.level));
+        comptoir.stock = produced.stock();
+        comptoir.progress = produced.progress();
+        return produced.made();
     }
 
     private static int[] parseInts(final String text, final int[] fallback)

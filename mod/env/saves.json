@@ -25,6 +25,12 @@
             "size": 49731701
         },
         {
+            "name": "Fermes_galerie",
+            "url": "https://github.com/waeter-alt/minecraft-2026-2027/releases/download/env-saves/Fermes_galerie-0b7692bb.zip",
+            "sha256": "0b7692bbbef433b68f39a6517b51937e1e54a1befb5b519250d97414ab65f00d",
+            "size": 4016044
+        },
+        {
             "name": "Routes_A",
             "url": "https://github.com/waeter-alt/minecraft-2026-2027/releases/download/env-saves/Routes_A-74646dc0.zip",
             "sha256": "74646dc013bcfc687d98edd869b7d5cde4944e75fd66e3817957a3c2f13eea50",

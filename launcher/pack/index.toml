@@ -57,6 +57,11 @@ file = "config/fml.toml"
 hash = "514ca389c59f890c74e1a83f82f74a250f106f1a7bab77045a158366badd473a"
 
 [[files]]
+file = "config/iris.properties"
+hash = "0e00f2be4d0a79bf6c1df7776f594bb04ec959eed591d05fc6bc36c56ede469a"
+preserve = true
+
+[[files]]
 file = "interregne/musiques/assets/interregne/sounds.json"
 hash = "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"
 
@@ -150,6 +155,11 @@ hash = "c578deebb40394f5ad040c80833216e9392094998ab1a543916cfd6c18697c58"
 metafile = true
 
 [[files]]
+file = "mods/curios.pw.toml"
+hash = "5b5063624d376f7deb8bbb5ecb8dcf3aa01a2edae137f76a208d1654ee130342"
+metafile = true
+
+[[files]]
 file = "mods/distanthorizons.pw.toml"
 hash = "0bb9c96ee3d8e7262b9422bf65948f9ad56b864ea0ea90d10c4fbbacd7c7ac33"
 metafile = true
@@ -161,7 +171,7 @@ metafile = true
 
 [[files]]
 file = "mods/donjon.pw.toml"
-hash = "0229d016c079676c648277d9257574683aaa8e248cb95edff5e4732b9659dccf"
+hash = "21735aa15053bbbf3c7840274b7f0bcdabccc1d46a66a68fb766faa895be5d88"
 metafile = true
 
 [[files]]
@@ -405,6 +415,10 @@ hash = "6fde9af59bc025e0a27136f087a3f3a0983db8603c112ffb6abc099d9f7d0e40"
 metafile = true
 
 [[files]]
-file = "shaderpacks/complementary-unbound.pw.toml"
-hash = "aaa57f01b9fa98d48bf0770d6c659bb40e02295636fa88fd593ae3630e79fa00"
+file = "shaderpacks/Solas Shader V3.9.zip.txt"
+hash = "e2e8b761441e340800c189ae7007cf5fbb03ea880394d6de319ce2ee5f1b47d2"
+
+[[files]]
+file = "shaderpacks/solas-shader.pw.toml"
+hash = "022b3095357dcb19a4a22858e501f21a6231da82cf6828427d24fe42b628593a"
 metafile = true

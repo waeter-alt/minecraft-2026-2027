@@ -28,6 +28,7 @@ public class SeraphinModele extends EntityModel<Seraphin> {
     private final ModelPart couronne;
     private final ModelPart aureole;
     private boolean deuxiemePhase;
+    private float alerte;
     private final ModelPart[][] ailes = new ModelPart[GROUPES.length][2];             // [groupe][0 = gauche (x negatif), 1 = droite]
 
     public SeraphinModele(ModelPart racine) {
@@ -138,10 +139,35 @@ public class SeraphinModele extends EntityModel<Seraphin> {
             ailes[g][0].zRot = -battement;
             ailes[g][1].zRot = battement;
         }
+        float partiel = ageInTicks - boss.tickCount;
+        float leve = boss.leve(partiel);
+        poserLesAiles(racine, boss.repli(partiel), leve);
+        alerte = leve * (0.7F + 0.3F * (float) Math.sin(ageInTicks * 1.2F));      // avant le coup d'aile : il rougeoie
+    }
+
+    /**
+     * Les deux postures, ajoutees au battement (0 a 1) : `repli`, pose pres du sol, releve sur les cotes les grandes plumes qui
+     * retombent ; `leve`, avant son coup d'aile, dresse toutes ses ailes au-dessus de l'oeil.
+     */
+    static void poserLesAiles(ModelPart racine, float repli, float leve) {
+        tourner(racine, "bas", Math.max(repli * 75, leve * 120));
+        tourner(racine, "bas2", Math.max(repli * 85, leve * 130));
+        tourner(racine, "milieu", leve * 50);
+        tourner(racine, "chauve", leve * 30);
+    }
+
+    /** Remonte vers le haut les plumes d'un groupe, des deux cotes, de `degres`. */
+    private static void tourner(ModelPart racine, String groupe, float degres) {
+        racine.getChild(groupe + "_g").zRot += rad(degres);
+        racine.getChild(groupe + "_d").zRot -= rad(degres);
     }
 
     @Override
     public void renderToBuffer(PoseStack pose, VertexConsumer tampon, int lumiere, int superposition, int couleur) {
-        racine.render(pose, tampon, lumiere, superposition, deuxiemePhase ? net.minecraft.util.FastColor.ARGB32.multiply(couleur, 0xFFFFC0A0) : couleur);      // phase 2 : le blanc vire au rose dore
+        int teinte = deuxiemePhase ? net.minecraft.util.FastColor.ARGB32.multiply(couleur, 0xFFFFC0A0) : couleur;      // phase 2 : le blanc vire au rose dore
+        if (alerte > 0) {
+            teinte = net.minecraft.util.FastColor.ARGB32.lerp(alerte, teinte, net.minecraft.util.FastColor.ARGB32.multiply(teinte, 0xFFFF7040));
+        }
+        racine.render(pose, tampon, lumiere, superposition, teinte);
     }
 }

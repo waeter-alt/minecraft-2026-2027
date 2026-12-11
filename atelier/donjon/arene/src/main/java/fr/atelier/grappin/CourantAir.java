@@ -1,14 +1,13 @@
 // [claude-build] Un courant d'air de la Tour des Souffles : un bloc INVISIBLE, sans collision ni contour, pose devant une bouche a vent. Il dit
 // dans quel sens (`facing`) et a quelle force (`force`, 1 a 3) l'air pousse. La poussee est calculee chez le joueur, comme tout mouvement de
 // joueur : dans le vol de la paravoile (ParavoileClient) et, a pied, pour les seuls courants de travers (CourantAirClient). Le bloc montre le
-// courant par des filets de particules qui partent dans son sens (animateTick, cote client).
+// courant par des filets de vent et de la poussiere aspiree (animateTick, FiletVent, PoussiereVent : cote client).
 // Il n'est volontairement PAS de l'air (pas de .air()) : un serveur dont allow-flight vaut false ne compte pas comme « flottant » un joueur
 // qui touche un bloc, donc une montee dans un courant ne l'expulse pas.
 package fr.atelier.grappin;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
@@ -58,31 +57,39 @@ public class CourantAir extends Block {
     }
 
     /**
-     * Le courant se voit : des rubans de particules filent dans son sens (client seulement), d'autant plus vite qu'il est fort. Seule une file
-     * de blocs sur cinq en emet, toujours la meme d'un bout a l'autre du courant : on lit des rubans, et un grand courant ne bouche pas la vue.
-     * Ils sont forces : seul repere d'un courant, ils restent quel que soit le reglage « Particules » du joueur.
+     * Le courant se voit (client seulement) : des filets de vent (FiletVent) filent dans son sens, d'autant plus nombreux, rapides et longs qu'il
+     * est fort ; une file de blocs sur deux en emet (en damier), pour qu'un grand courant se lise sans boucher la vue. A son entree (le bloc
+     * dont le voisin d'amont n'est pas du courant), des grains de poussiere sont aspires. Tout est force : seul repere d'un courant, ces
+     * particules restent quel que soit le reglage « Particules » du joueur.
      */
     @Override
     public void animateTick(BlockState etat, Level niveau, BlockPos pos, RandomSource alea) {
         Direction sens = etat.getValue(SENS);
+        int force = etat.getValue(FORCE);
+        double v = FiletVentCalcul.vitesse(force);
         int travers1 = sens.getAxis() == Direction.Axis.X ? pos.getZ() : pos.getX();        // les deux coordonnees en travers du courant
         int travers2 = sens.getAxis() == Direction.Axis.Y ? pos.getZ() : pos.getY();
-        if (Math.floorMod(travers1 + 2 * travers2, 5) != 0 || alea.nextInt(4) != 0) {
+        if (Math.floorMod(travers1 + travers2, 2) == 0 && alea.nextDouble() < FiletVentCalcul.chance(force)) {
+            niveau.addAlwaysVisibleParticle(Grappin.FILET_VENT.get(), true, pos.getX() + alea.nextDouble(), pos.getY() + alea.nextDouble(),
+                    pos.getZ() + alea.nextDouble(), sens.getStepX() * v, sens.getStepY() * v, sens.getStepZ() * v);
+        }
+        if (alea.nextInt(3) != 0 || niveau.getBlockState(pos.relative(sens.getOpposite())).getBlock() instanceof CourantAir) {
             return;
         }
-        double v = 0.12 + 0.08 * etat.getValue(FORCE);
-        double x = pos.getX() + filet(sens, Direction.Axis.X, alea);
-        double y = pos.getY() + filet(sens, Direction.Axis.Y, alea);
-        double z = pos.getZ() + filet(sens, Direction.Axis.Z, alea);
-        for (int i = 0; i < 3; i++) {                                                       // trois a la file : un trait, qui montre le sens
-            double d = i * 0.3;
-            niveau.addAlwaysVisibleParticle(ParticleTypes.END_ROD, true, x + sens.getStepX() * d, y + sens.getStepY() * d, z + sens.getStepZ() * d,
-                    sens.getStepX() * v, sens.getStepY() * v, sens.getStepZ() * v);
+        for (int n = 1 + alea.nextInt(2); n > 0; n--) {
+            double r = 0.6 * v;
+            niveau.addAlwaysVisibleParticle(Grappin.POUSSIERE_VENT.get(), true, pos.getX() + entree(sens, Direction.Axis.X, alea),
+                    pos.getY() + entree(sens, Direction.Axis.Y, alea), pos.getZ() + entree(sens, Direction.Axis.Z, alea),
+                    sens.getStepX() * r, sens.getStepY() * r, sens.getStepZ() * r);
         }
     }
 
-    /** Ou nait la particule sur un axe : n'importe ou le long du courant, pres du milieu du bloc en travers. */
-    private static double filet(Direction sens, Direction.Axis axe, RandomSource alea) {
-        return sens.getAxis() == axe ? alea.nextDouble() : 0.4 + 0.2 * alea.nextDouble();
+    /** Ou nait un grain sur un axe : contre la face d'amont du bloc le long du courant, n'importe ou en travers. */
+    private static double entree(Direction sens, Direction.Axis axe, RandomSource alea) {
+        if (sens.getAxis() != axe) {
+            return alea.nextDouble();
+        }
+        double d = 0.25 * alea.nextDouble();
+        return sens.getAxisDirection() == Direction.AxisDirection.POSITIVE ? d : 1 - d;
     }
 }

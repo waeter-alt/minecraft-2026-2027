@@ -561,5 +561,10 @@
   "interregne.arena.glace.frozen": "Tu gèles ! Vite, un brasero",
   "interregne.arena.feu.molten_end": "La lame refroidit",
   "interregne.arena.jungle.struck": "Foudroyé ! Paravoile repliée",
-  "interregne.arena.abysses.no_cape": "[Arène] Les Abysses s'ouvrent sans la cape lestée (mod donjon absent) : respiration seule"
+  "interregne.arena.abysses.no_cape": "[Arène] Les Abysses s'ouvrent sans la cape lestée (mod donjon absent) : respiration seule",
+  "interregne.shader.auto.title": "Graphismes réglés pour ta carte",
+  "interregne.shader.auto.haut": "Shader en qualité Haute",
+  "interregne.shader.auto.moyen": "Shader en qualité Moyenne (Options > Vidéo > Packs de shaders)",
+  "interregne.shader.auto.bas": "Shader en qualité Basse (Options > Vidéo > Packs de shaders)",
+  "interregne.shader.auto.aucun": "Shader coupé : ta carte ne le tiendrait pas"
 }

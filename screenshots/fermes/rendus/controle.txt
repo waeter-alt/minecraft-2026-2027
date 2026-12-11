@@ -1,0 +1,45 @@
+acacia_farmer niveau 1 (126 cases) : OK
+acacia_farmer niveau 5 (294 cases) : en l'air 10 dont 0 absents du plan du jar (ex. (9, 14, 7))
+birch_farmer niveau 1 (138 cases) : OK
+birch_farmer niveau 5 (322 cases) : OK
+caledonia_alfarmer niveau 1 (156 cases) : OK
+caledonia_alfarmer niveau 2 (208 cases) : OK
+caledonia_alfarmer niveau 3 (260 cases) : OK
+caledonia_alfarmer niveau 4 (312 cases) : OK
+caledonia_alfarmer niveau 5 (364 cases) : OK
+caledonia_farmer niveau 1 (114 cases) : OK
+caledonia_farmer niveau 5 (266 cases) : OK
+fortress_farmer niveau 1 (150 cases) : OK
+fortress_farmer niveau 5 (350 cases) : en l'air 4 dont 0 absents du plan du jar (ex. (13, 14, 7))
+incan_farmer niveau 1 (156 cases) : en l'air 6 dont 0 absents du plan du jar (ex. (6, 5, 19))
+incan_farmer niveau 5 (364 cases) : OK
+lostcity_farmer niveau 1 (96 cases) : OK
+lostcity_farmer niveau 5 (224 cases) : OK
+medievalbirch_altfarmer niveau 1 (156 cases) : OK
+medievalbirch_altfarmer niveau 5 (364 cases) : OK
+medievalbirch_farmer niveau 1 (156 cases) : OK
+medievalbirch_farmer niveau 5 (364 cases) : OK
+medievaldarkoak_altfarmer niveau 1 (156 cases) : OK
+medievaldarkoak_altfarmer niveau 5 (364 cases) : OK
+medievaldarkoak_farmer niveau 1 (156 cases) : OK
+medievaldarkoak_farmer niveau 5 (364 cases) : OK
+medievaloak_altfarmer niveau 1 (156 cases) : OK
+medievaloak_altfarmer niveau 5 (364 cases) : OK
+medievaloak_farmer niveau 1 (156 cases) : OK
+medievaloak_farmer niveau 2 (208 cases) : OK
+medievaloak_farmer niveau 3 (260 cases) : OK
+medievaloak_farmer niveau 4 (312 cases) : OK
+medievaloak_farmer niveau 5 (364 cases) : OK
+medievalspruce_altfarmer niveau 1 (156 cases) : OK
+medievalspruce_altfarmer niveau 5 (364 cases) : OK
+medievalspruce_farmer niveau 1 (156 cases) : en l'air 3 dont 0 absents du plan du jar (ex. (13, 6, 20))
+medievalspruce_farmer niveau 5 (364 cases) : OK
+nordic_farmer niveau 1 (156 cases) : OK
+nordic_farmer niveau 2 (208 cases) : OK
+nordic_farmer niveau 3 (260 cases) : OK
+nordic_farmer niveau 4 (312 cases) : OK
+nordic_farmer niveau 5 (364 cases) : OK
+original_farmer niveau 1 (138 cases) : en l'air 5 dont 0 absents du plan du jar (ex. (3, 6, 8))
+original_farmer niveau 5 (322 cases) : OK
+pagoda_farmer niveau 1 (114 cases) : OK
+pagoda_farmer niveau 5 (266 cases) : OK

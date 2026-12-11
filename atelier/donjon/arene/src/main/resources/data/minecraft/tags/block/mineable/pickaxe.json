@@ -6,6 +6,15 @@
     "donjon:cadran",
     "donjon:douche",
     "donjon:lavabo",
-    "donjon:levier_station"
+    "donjon:levier_station",
+    "donjon:pierre_blonde",
+    "donjon:colonne_blonde",
+    "donjon:arc_blond",
+    "donjon:margelle_blanche",
+    "donjon:carreaux_bassin",
+    "donjon:enduit_ciel",
+    "donjon:dalle_lumineuse",
+    "donjon:plafond_lames",
+    "donjon:coeur_bleu"
   ]
 }

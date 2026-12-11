@@ -51,6 +51,9 @@ neoForge {
     // Specify the version of NeoForge to use.
     version = project.neo_version
 
+    // Les tests JUnit voient aussi les classes de Minecraft (RocModeleTest construit un modele client sans lancer le jeu).
+    addModdingDependenciesTo sourceSets.test
+
     parchment {
         mappingsVersion = project.parchment_mappings_version
         minecraftVersion = project.parchment_minecraft_version
@@ -134,7 +137,7 @@ dependencies {
 
     testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.10.2'
-    testImplementation 'com.google.code.gson:gson:2.11.0'      // ModelesGrappinTest lit les modeles JSON (test seulement, absent du jar)
+    testImplementation 'com.google.code.gson:gson:2.10.1'      // ModelesGrappinTest lit les modeles JSON (test seulement, absent du jar) ; la version que Minecraft impose
 
     // Example optional mod dependency with JEI
     // The JEI API is declared for compile time use, while the full JEI artifact is used at runtime

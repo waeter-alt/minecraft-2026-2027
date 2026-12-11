@@ -48,7 +48,9 @@ public final class ScenarioRunner
       Map.entry("mur-route", WallRoadScenario::new),
       Map.entry("tourelles", TourelleScenario::new),
       Map.entry("cite", CiteScenario::new),
-      Map.entry("citemap", CiteMapScenario::new));
+      Map.entry("citemap", CiteMapScenario::new),
+      Map.entry("ferme-champ", FarmFieldScenario::new),
+      Map.entry("fermes-galerie", FarmGalleryScenario::new));
 
     /**
      * A scenario that runs on any world, a fresh one included: no colony is looked for (the colony passed to it is

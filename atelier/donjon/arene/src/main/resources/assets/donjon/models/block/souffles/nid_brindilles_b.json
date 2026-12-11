@@ -1,0 +1,720 @@
+{
+  "credit": "Genere par atelier/scripts/bbmodel_vers_bloc.py depuis atelier/modeles/souffles/nid_brindilles_b.bbmodel",
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "nid_brindilles": "donjon:block/souffles/nid_brindilles",
+    "nid_branche": "donjon:block/souffles/nid_branche",
+    "particle": "#nid_branche"
+  },
+  "elements": [
+    {
+      "name": "coeur",
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "to": [
+        16,
+        16,
+        16
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#nid_brindilles"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#nid_brindilles"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#nid_brindilles"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#nid_brindilles"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#nid_brindilles"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#nid_brindilles"
+        }
+      }
+    },
+    {
+      "name": "branche0",
+      "from": [
+        11,
+        15,
+        2
+      ],
+      "to": [
+        12,
+        19,
+        3
+      ],
+      "rotation": {
+        "angle": 22.5,
+        "axis": "x",
+        "origin": [
+          11.5,
+          15,
+          2.5
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            4,
+            0,
+            5,
+            4
+          ],
+          "texture": "#nid_branche"
+        },
+        "south": {
+          "uv": [
+            11,
+            0,
+            12,
+            4
+          ],
+          "texture": "#nid_branche"
+        },
+        "east": {
+          "uv": [
+            13,
+            0,
+            14,
+            4
+          ],
+          "texture": "#nid_branche"
+        },
+        "west": {
+          "uv": [
+            2,
+            0,
+            3,
+            4
+          ],
+          "texture": "#nid_branche"
+        },
+        "up": {
+          "uv": [
+            11,
+            2,
+            12,
+            3
+          ],
+          "texture": "#nid_branche"
+        },
+        "down": {
+          "uv": [
+            11,
+            2,
+            12,
+            3
+          ],
+          "texture": "#nid_branche"
+        }
+      }
+    },
+    {
+      "name": "branche1",
+      "from": [
+        15,
+        2,
+        5
+      ],
+      "to": [
+        19,
+        3,
+        6
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            13,
+            4,
+            14
+          ],
+          "texture": "#nid_branche"
+        },
+        "south": {
+          "uv": [
+            12,
+            13,
+            16,
+            14
+          ],
+          "texture": "#nid_branche"
+        },
+        "east": {
+          "uv": [
+            10,
+            13,
+            11,
+            14
+          ],
+          "texture": "#nid_branche"
+        },
+        "west": {
+          "uv": [
+            5,
+            13,
+            6,
+            14
+          ],
+          "texture": "#nid_branche"
+        },
+        "up": {
+          "uv": [
+            12,
+            5,
+            16,
+            6
+          ],
+          "texture": "#nid_branche"
+        },
+        "down": {
+          "uv": [
+            12,
+            5,
+            16,
+            6
+          ],
+          "texture": "#nid_branche"
+        }
+      }
+    },
+    {
+      "name": "branche2",
+      "from": [
+        -2.5,
+        12,
+        12
+      ],
+      "to": [
+        1,
+        13,
+        13
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            12.5,
+            3,
+            16.0,
+            4
+          ],
+          "texture": "#nid_branche"
+        },
+        "south": {
+          "uv": [
+            0,
+            3,
+            3.5,
+            4
+          ],
+          "texture": "#nid_branche"
+        },
+        "east": {
+          "uv": [
+            3,
+            3,
+            4,
+            4
+          ],
+          "texture": "#nid_branche"
+        },
+        "west": {
+          "uv": [
+            12,
+            3,
+            13,
+            4
+          ],
+          "texture": "#nid_branche"
+        },
+        "up": {
+          "uv": [
+            0,
+            12,
+            3.5,
+            13
+          ],
+          "texture": "#nid_branche"
+        },
+        "down": {
+          "uv": [
+            0,
+            12,
+            3.5,
+            13
+          ],
+          "texture": "#nid_branche"
+        }
+      }
+    },
+    {
+      "name": "branche3",
+      "from": [
+        12,
+        8,
+        -2.5
+      ],
+      "to": [
+        13,
+        9,
+        1
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            3,
+            7,
+            4,
+            8
+          ],
+          "texture": "#nid_branche"
+        },
+        "south": {
+          "uv": [
+            12,
+            7,
+            13,
+            8
+          ],
+          "texture": "#nid_branche"
+        },
+        "east": {
+          "uv": [
+            12.5,
+            7,
+            16.0,
+            8
+          ],
+          "texture": "#nid_branche"
+        },
+        "west": {
+          "uv": [
+            0,
+            7,
+            3.5,
+            8
+          ],
+          "texture": "#nid_branche"
+        },
+        "up": {
+          "uv": [
+            12,
+            0,
+            13,
+            3.5
+          ],
+          "texture": "#nid_branche"
+        },
+        "down": {
+          "uv": [
+            12,
+            0,
+            13,
+            3.5
+          ],
+          "texture": "#nid_branche"
+        }
+      }
+    },
+    {
+      "name": "branche4",
+      "from": [
+        5,
+        6,
+        15
+      ],
+      "to": [
+        6,
+        7,
+        18
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            10,
+            9,
+            11,
+            10
+          ],
+          "texture": "#nid_branche"
+        },
+        "south": {
+          "uv": [
+            5,
+            9,
+            6,
+            10
+          ],
+          "texture": "#nid_branche"
+        },
+        "east": {
+          "uv": [
+            0,
+            9,
+            3,
+            10
+          ],
+          "texture": "#nid_branche"
+        },
+        "west": {
+          "uv": [
+            13,
+            9,
+            16,
+            10
+          ],
+          "texture": "#nid_branche"
+        },
+        "up": {
+          "uv": [
+            5,
+            13,
+            6,
+            16
+          ],
+          "texture": "#nid_branche"
+        },
+        "down": {
+          "uv": [
+            5,
+            13,
+            6,
+            16
+          ],
+          "texture": "#nid_branche"
+        }
+      }
+    },
+    {
+      "name": "branche5",
+      "from": [
+        1,
+        15,
+        2
+      ],
+      "to": [
+        2,
+        18.5,
+        3
+      ],
+      "rotation": {
+        "angle": 22.5,
+        "axis": "x",
+        "origin": [
+          1.5,
+          15,
+          2.5
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            14,
+            0,
+            15,
+            3.5
+          ],
+          "texture": "#nid_branche"
+        },
+        "south": {
+          "uv": [
+            1,
+            0,
+            2,
+            3.5
+          ],
+          "texture": "#nid_branche"
+        },
+        "east": {
+          "uv": [
+            13,
+            0,
+            14,
+            3.5
+          ],
+          "texture": "#nid_branche"
+        },
+        "west": {
+          "uv": [
+            2,
+            0,
+            3,
+            3.5
+          ],
+          "texture": "#nid_branche"
+        },
+        "up": {
+          "uv": [
+            1,
+            2,
+            2,
+            3
+          ],
+          "texture": "#nid_branche"
+        },
+        "down": {
+          "uv": [
+            1,
+            2,
+            2,
+            3
+          ],
+          "texture": "#nid_branche"
+        }
+      }
+    },
+    {
+      "name": "branche6",
+      "from": [
+        15,
+        2,
+        3
+      ],
+      "to": [
+        17.5,
+        3,
+        4
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            13,
+            2.5,
+            14
+          ],
+          "texture": "#nid_branche"
+        },
+        "south": {
+          "uv": [
+            13.5,
+            13,
+            16.0,
+            14
+          ],
+          "texture": "#nid_branche"
+        },
+        "east": {
+          "uv": [
+            12,
+            13,
+            13,
+            14
+          ],
+          "texture": "#nid_branche"
+        },
+        "west": {
+          "uv": [
+            3,
+            13,
+            4,
+            14
+          ],
+          "texture": "#nid_branche"
+        },
+        "up": {
+          "uv": [
+            13.5,
+            3,
+            16.0,
+            4
+          ],
+          "texture": "#nid_branche"
+        },
+        "down": {
+          "uv": [
+            13.5,
+            3,
+            16.0,
+            4
+          ],
+          "texture": "#nid_branche"
+        }
+      }
+    },
+    {
+      "name": "branche7",
+      "from": [
+        -2.5,
+        2,
+        7
+      ],
+      "to": [
+        1,
+        3,
+        8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            12.5,
+            13,
+            16.0,
+            14
+          ],
+          "texture": "#nid_branche"
+        },
+        "south": {
+          "uv": [
+            0,
+            13,
+            3.5,
+            14
+          ],
+          "texture": "#nid_branche"
+        },
+        "east": {
+          "uv": [
+            8,
+            13,
+            9,
+            14
+          ],
+          "texture": "#nid_branche"
+        },
+        "west": {
+          "uv": [
+            7,
+            13,
+            8,
+            14
+          ],
+          "texture": "#nid_branche"
+        },
+        "up": {
+          "uv": [
+            0,
+            7,
+            3.5,
+            8
+          ],
+          "texture": "#nid_branche"
+        },
+        "down": {
+          "uv": [
+            0,
+            7,
+            3.5,
+            8
+          ],
+          "texture": "#nid_branche"
+        }
+      }
+    },
+    {
+      "name": "branche8",
+      "from": [
+        3,
+        8,
+        -3
+      ],
+      "to": [
+        4,
+        9,
+        1
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            12,
+            7,
+            13,
+            8
+          ],
+          "texture": "#nid_branche"
+        },
+        "south": {
+          "uv": [
+            3,
+            7,
+            4,
+            8
+          ],
+          "texture": "#nid_branche"
+        },
+        "east": {
+          "uv": [
+            12,
+            7,
+            16,
+            8
+          ],
+          "texture": "#nid_branche"
+        },
+        "west": {
+          "uv": [
+            0,
+            7,
+            4,
+            8
+          ],
+          "texture": "#nid_branche"
+        },
+        "up": {
+          "uv": [
+            3,
+            0,
+            4,
+            4
+          ],
+          "texture": "#nid_branche"
+        },
+        "down": {
+          "uv": [
+            3,
+            0,
+            4,
+            4
+          ],
+          "texture": "#nid_branche"
+        }
+      }
+    }
+  ]
+}

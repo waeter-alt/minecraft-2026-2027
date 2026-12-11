@@ -35,6 +35,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.ModelEvent;
+import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 public final class GrappinClient {
@@ -57,6 +58,12 @@ public final class GrappinClient {
         }
 
         @SubscribeEvent
+        static void particules(RegisterParticleProvidersEvent event) {
+            event.registerSpriteSet(Grappin.FILET_VENT.get(), FiletVent.Fournisseur::new);
+            event.registerSpriteSet(Grappin.POUSSIERE_VENT.get(), PoussiereVent.Fournisseur::new);
+        }
+
+        @SubscribeEvent
         static void modeles(ModelEvent.RegisterAdditional event) {
             event.register(MODELE_TIGE);          // le crochet en vol n'est pas un objet : ses modeles doivent etre charges a part
             event.register(MODELE_GRIFFE);
@@ -68,14 +75,18 @@ public final class GrappinClient {
             event.registerLayerDefinition(SeraphinModele.COUCHE, SeraphinModele::creerCouche);
             event.registerLayerDefinition(GolemModele.COUCHE, GolemModele::creerCouche);
             event.registerLayerDefinition(RodeurModele.COUCHE, RodeurModele::creerCouche);
+            event.registerLayerDefinition(SentinelleModele.COUCHE, SentinelleModele::creerCouche);
+            event.registerLayerDefinition(ArcherModele.COUCHE, ArcherModele::creerCouche);
             event.registerLayerDefinition(ScaphandrierModele.COUCHE, ScaphandrierModele::creerCouche);
             event.registerLayerDefinition(PorteRendu.COUCHE, PorteGeometrie::creerCouche);
             event.registerLayerDefinition(LevierRendu.COUCHE, LevierGeometrie::creerCouche);
+            event.registerLayerDefinition(ClocheRendu.COUCHE, ClocheGeometrie::creerCouche);
             event.registerLayerDefinition(CasierRendu.COUCHE, CasierGeometrie::creerCouche);
             event.registerLayerDefinition(LevierStationRendu.COUCHE, LevierStationGeometrie::creerCouche);
             event.registerLayerDefinition(ValveStationRendu.COUCHE, ValveStationGeometrie::creerCouche);
             event.registerLayerDefinition(PorteStationRendu.COUCHE, PorteStationGeometrie::creerCouche);
             event.registerLayerDefinition(LeviathanModele.COUCHE, LeviathanModele::creerCouche);
+            event.registerLayerDefinition(RocModele.COUCHE, RocModele::creerCouche);
         }
 
         @SubscribeEvent
@@ -86,10 +97,13 @@ public final class GrappinClient {
             event.registerEntityRenderer(Grappin.GRAINE.get(), net.minecraft.client.renderer.entity.NoopRenderer::new);   // la graine n'est que sa traînee de particules
             event.registerEntityRenderer(Grappin.GOLEM.get(), GolemRendu::new);
             event.registerEntityRenderer(Grappin.RODEUR.get(), RodeurRendu::new);
+            event.registerEntityRenderer(Grappin.SENTINELLE.get(), MonstresDonjonRendu.Sentinelle::new);
+            event.registerEntityRenderer(Grappin.ARCHER.get(), MonstresDonjonRendu.Archer::new);
             event.registerEntityRenderer(Grappin.SCAPHANDRIER.get(), ScaphandrierRendu::new);
             event.registerEntityRenderer(Grappin.HARPON.get(), ScaphandrierRendu.Harpon::new);
             event.registerEntityRenderer(DonjonBlocs.PORTE.get(), PorteRendu::new);
             event.registerBlockEntityRenderer(DonjonBlocs.LEVIER_ENTITE.get(), LevierRendu::new);
+            event.registerBlockEntityRenderer(DonjonBlocs.CLOCHE_ENTITE.get(), ClocheRendu::new);
             event.registerBlockEntityRenderer(DonjonBlocs.CASIER_ENTITE.get(), CasierRendu::new);
             event.registerBlockEntityRenderer(StationBlocs.POMPE_ENTITE.get(), PompeRendu::new);
             event.registerBlockEntityRenderer(StationBlocs.LEVIER_ENTITE.get(), LevierStationRendu::new);
@@ -97,6 +111,8 @@ public final class GrappinClient {
             event.registerEntityRenderer(Grappin.CRISTAL.get(), CristalMarinRendu::new);
             event.registerEntityRenderer(StationBlocs.PORTE.get(), PorteStationRendu::new);
             event.registerEntityRenderer(Grappin.LEVIATHAN.get(), LeviathanRendu::new);
+            event.registerEntityRenderer(Grappin.ROC.get(), RocRendu::new);
+            event.registerEntityRenderer(Grappin.PLUME_ROC.get(), net.minecraft.client.renderer.entity.NoopRenderer::new);   // comme la plume du Seraphin
         }
     }
 

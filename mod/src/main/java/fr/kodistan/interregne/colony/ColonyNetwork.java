@@ -11,8 +11,6 @@ public final class ColonyNetwork
         r.playToServer(FarmCropPayload.TYPE, FarmCropPayload.STREAM_CODEC, FarmChoice::onChoice);
         Net.toClient(r, OpenFarmCropPayload.TYPE, OpenFarmCropPayload.STREAM_CODEC,
           p -> fr.kodistan.interregne.client.blocks.CropChoiceScreen.openForFarm(p));
-        Net.toClient(r, FarmCropsSyncPayload.TYPE, FarmCropsSyncPayload.STREAM_CODEC,
-          p -> fr.kodistan.interregne.client.ClientFarmCrops.set(p.crops()));
         r.playToServer(IntendanceActionPayload.TYPE, IntendanceActionPayload.STREAM_CODEC, IntendanceDesk::onAction);
         Net.toClient(r, IntendanceQuotePayload.TYPE, IntendanceQuotePayload.STREAM_CODEC,
           p -> fr.kodistan.interregne.client.ClientIntendance.set(p));

@@ -53,3 +53,11 @@ file="META-INF/accesstransformer.cfg"
     versionRange="[6.0.8,)"
     ordering="NONE"
     side="BOTH"
+
+# Chargé après Skill Tree pour que nos data/skill_tree_rpgs (XP sans anti-farm) remplacent les siennes.
+[[dependencies.${mod_id}]]
+    modId="skill_tree_rpgs"
+    type="optional"
+    versionRange="[1.6,)"
+    ordering="AFTER"
+    side="BOTH"

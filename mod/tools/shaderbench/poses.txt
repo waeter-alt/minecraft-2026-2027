@@ -1,0 +1,5 @@
+# Cite_test_80, fontaine en 3000 0. name x y z yaw pitch time
+place_midi 3000 -23.38 27 180 5 6000
+axe_matin 2999 -30.38 128 180 0 1000
+vue_haute_couchant 3000 17.00 -192 0.2 15 12300
+place_nuit 3000 -23.38 27 180 5 18000
