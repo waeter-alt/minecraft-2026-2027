@@ -9,6 +9,7 @@ import fr.kodistan.interregne.client.arena.ClientArena;
 import fr.kodistan.interregne.client.arena.EventBannerHud;
 import fr.kodistan.interregne.client.arena.GimmickHudLayer;
 import fr.kodistan.interregne.client.arena.HitMarkerHud;
+import fr.kodistan.interregne.client.arena.InfluenceGauge;
 import fr.kodistan.interregne.client.arena.parts.CommonClientParts;
 import fr.kodistan.interregne.client.dev.UiScenarios;
 import fr.kodistan.interregne.colony.ColonyColors;
@@ -52,7 +53,11 @@ import java.util.UUID;
  *   (cog).</li>
  *   <li>{@code arene-sous-titres}: the vanilla subtitles on, eight arena sounds just played around the player, over the
  *   HUD's bottom right corner (ammunition and streak on one row under them): the kill feed gives way to them.</li>
- *   <li>{@code arene-hud-complet}: the whole HUD at once (mod/docs/arenes-gameplay.md, 12).</li>
+ *   <li>{@code arene-hud-complet}: the whole HUD at once (mod/docs/arenes-gameplay.md, 12), five bonuses over the
+ *   Influence gauge with two « +N » flying to it.</li>
+ *   <li>{@code arene-hud-influence}: the Influence gauge in three captures (mod/docs/arenes-retours-1/9-jauge.md):
+ *   {@code -repos}, {@code -capture} (the player in a hill at 60 %, the gauge shaking) and {@code -gains} (two « +N »
+ *   flying, a flash, the figure rolling up).</li>
  * </ul>
  * The client stays "in the arena" after the captures, until the next logout.
  */
@@ -102,6 +107,24 @@ public final class HudShots
                 soundsIn = 3;
             }));
             case "arene-hud-complet" -> targets.add(new UiScenarios.Target("arene-hud-complet", 10, HudShots::everything));
+            case "arene-hud-influence" -> {
+                targets.add(new UiScenarios.Target("arene-hud-influence-repos", 0, () -> {
+                    hud(new ArenaEnterPayload("portes", "Les Portes", "fermee"), 60_000);
+                    Announcer.demo(null, 0, List.of());
+                    InfluenceGauge.demo(InfluenceGauge.Demo.REST);
+                }));
+                targets.add(new UiScenarios.Target("arene-hud-influence-capture", 10, () -> {
+                    hud(new ArenaEnterPayload("portes", "Les Portes", "fermee"), 60_000);
+                    Announcer.demo(null, 0, List.of());
+                    captureAroundPlayer();
+                    InfluenceGauge.demo(InfluenceGauge.Demo.CAPTURE);
+                }));
+                targets.add(new UiScenarios.Target("arene-hud-influence-gains", 0, () -> {
+                    hud(new ArenaEnterPayload("portes", "Les Portes", "fermee"), 60_000);
+                    Announcer.demo(null, 0, List.of());
+                    InfluenceGauge.demo(InfluenceGauge.Demo.GAINS);
+                }));
+            }
             default -> {
                 return false;
             }
@@ -146,6 +169,28 @@ public final class HudShots
         BountyHud.demoSince(400);
         HitMarkerHud.demo(ArenaHitPayload.Kind.KILL, 4);
         CommonClientParts.StreakRewardHud.demo("plein", 5);
+        // Five bonuses, the most the pedestals can stack, over the gauge with gains flying
+        ClientArena.onState(new ArenaStatePayload("minecraft:arrow", 3, 20, false, 4, 37, List.of(new ArenaStatePayload.Bonus("hate", 315, 400),
+          new ArenaStatePayload.Bonus("bond", 240, 400), new ArenaStatePayload.Bonus("rage", 3000, 3600), new ArenaStatePayload.Bonus("bouclier", 55, 600),
+          new ArenaStatePayload.Bonus("peau_de_fer", 200, 240)), 0, 0, "archere"));
+        InfluenceGauge.demo(InfluenceGauge.Demo.GAINS);
+    }
+
+    /** A hill around the player, their own, at 60 %: the gauge works the capture out as in a real one. */
+    private static void captureAroundPlayer()
+    {
+        final LocalPlayer player = Minecraft.getInstance().player;
+        final CompoundTag extra = new CompoundTag();
+        final ListTag details = new ListTag();
+        final CompoundTag hill = new CompoundTag();
+        hill.putInt("i", 0);
+        hill.putFloat("rayon", 4F);
+        details.add(hill);
+        extra.put(ArenaObjectives.EXTRA_LIST, details);
+        final List<ArenaGimmickPayload.Objective> objectives = List.of(new ArenaGimmickPayload.Objective("forge", ArenaObjectives.ZONE,
+          player.position(), 0.6F, -1, player.getGameProfile().getName(), false, false));
+        GimmickHudLayer.demo(new ArenaGimmickPayload("portes", "", ArenaGimmickPayload.REST, 0, 0, objectives, ArenaGimmickPayload.Bounty.NONE, -1, 0,
+          extra));
     }
 
     /** Ticks given to the subtitles' capture: the sounds play 3 ticks in, the subtitles last 3 s. */
@@ -251,6 +296,7 @@ public final class HudShots
     {
         coloursFor = 0;
         soundsIn = -1;
+        InfluenceGauge.reset();
         final Minecraft mc = Minecraft.getInstance();
         mc.setScreen(null);
         // The capture window is rarely the focused one: without this, the pause menu comes back over the HUD

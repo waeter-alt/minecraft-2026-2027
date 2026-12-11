@@ -26,7 +26,9 @@ public final class GimmickFx
 
     public static void handle(final ArenaFxPayload payload)
     {
-        final Consumer<ArenaFxPayload> handler = HANDLERS.get(payload.channel());
+        // The Influence gains of every arena go to the PvP HUD's gauge
+        final Consumer<ArenaFxPayload> handler = InfluenceGauge.CHANNEL.equals(payload.channel()) ? InfluenceGauge::onFx
+          : HANDLERS.get(payload.channel());
         if (handler == null)
         {
             return;

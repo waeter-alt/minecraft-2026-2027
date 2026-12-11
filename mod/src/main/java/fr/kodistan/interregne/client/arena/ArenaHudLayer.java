@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.client.arena;
 
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.client.arena.parts.ItemClientParts;
 import fr.kodistan.interregne.client.hud.InterregneHud;
 import fr.kodistan.interregne.colony.ColonyColors;
 import fr.kodistan.interregne.mixin.client.GuiSubtitlesAccessor;
@@ -14,13 +15,10 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.SubtitleOverlay;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -55,16 +53,12 @@ public final class ArenaHudLayer
     private static final int GOLD = 0xFFFFC940;
     private static final int WHITE = 0xFFFFFFFF;
     private static final int GREY = 0xFF9A9A9A;
-    private static final int PURPLE = 0xFFB27CFF;
     private static final int LOW = 0xFFFF5555;
     private static final int ENEMY = 0xFFFF6B5A;
 
     private static final int PLATE = 0xC0181410;
     private static final int PLATE_EDGE = 0xFF000000;
     private static final int PLATE_LIGHT = 0xFF4A3B2A;
-    private static final int VELVET = 0xE02E1A52;
-    private static final int VELVET_EDGE = 0xFF140A28;
-    private static final int VELVET_LIGHT = 0xFF4E3282;
     private static final int FEED_BACK = 0xB0000000;
     private static final int BAT_ORANGE = 0xFFFF9A1F;
     private static final int BAT_EMPTY = 0x60000000;
@@ -273,7 +267,7 @@ public final class ArenaHudLayer
         center(graphics, font, guiScale, now);
     }
 
-    // Top left: bonuses, then the session's Influence
+    // Top left: bonuses, then the Influence gauge (InfluenceGauge)
 
     private static void topLeft(final GuiGraphics graphics, final Font font, final ArenaStatePayload state, final int top, final float scale)
     {
@@ -290,31 +284,16 @@ public final class ArenaHudLayer
             final String seconds = Integer.toString((ticks + 19) / 20);
             final int right = MARGIN + 3 + ICON + 3 + Math.max(font.width(seconds), font.width("00")) + 4;
             InterregneHud.roundedPlate(graphics, MARGIN, y, right, y + PLATE_HEIGHT, PLATE, PLATE_EDGE, PLATE_LIGHT);
-            final TextureAtlasSprite sprite = mc.getMobEffectTextures().get(bonusEffect(bonus.type()));
+            final TextureAtlasSprite sprite = mc.getMobEffectTextures().get(ItemClientParts.bonusEffect(bonus.type()));
             graphics.blit(MARGIN + 3, y + 2, 0, ICON, ICON, sprite);
             // The last 3 seconds in red: the bonus is about to go
             graphics.drawString(font, seconds, MARGIN + 3 + ICON + 3, y + 4, ticks <= 60 ? LOW : WHITE, true);
             widest = Math.max(widest, right);
             y += PLATE_HEIGHT + 2;
         }
-        final String earned = "+" + state.influence();
-        final int right = MARGIN + 3 + ICON + 3 + font.width(earned) + 4;
-        GimmickHudLayer.cover(MARGIN * scale, top * scale, Math.max(widest, right) * scale, (y + PLATE_HEIGHT) * scale);
-        InterregneHud.roundedPlate(graphics, MARGIN, y, right, y + PLATE_HEIGHT, VELVET, VELVET_EDGE, VELVET_LIGHT);
-        graphics.blit(INFLUENCE_ICON, MARGIN + 3, y + 2, ICON, ICON, 0, 0, 16, 16, 16, 16);
-        graphics.drawString(font, earned, MARGIN + 3 + ICON + 3, y + 4, PURPLE, true);
-    }
-
-    private static Holder<MobEffect> bonusEffect(final String type)
-    {
-        return switch (type)
-        {
-            case "hate" -> MobEffects.MOVEMENT_SPEED;
-            case "bond" -> MobEffects.JUMP;
-            case "rage" -> MobEffects.DAMAGE_BOOST;
-            case "bouclier" -> MobEffects.ABSORPTION;
-            default -> MobEffects.LUCK;
-        };
+        final int right = InfluenceGauge.draw(graphics, font, MARGIN, y, state.influence(), widest, scale);
+        // The gauge shakes by a pixel during a capture: covered with that pixel
+        GimmickHudLayer.cover(MARGIN * scale, top * scale, (Math.max(widest, right) + 1) * scale, (y + InfluenceGauge.HEIGHT + 1) * scale);
     }
 
     // Pixel icons of the kill feed and the streak, drawn here: at 10 pixels, a vanilla item (a banner) does not read

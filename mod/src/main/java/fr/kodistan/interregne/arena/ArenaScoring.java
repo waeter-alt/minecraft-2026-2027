@@ -6,6 +6,7 @@ import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.network.ArenaActivityPayload;
 import fr.kodistan.interregne.network.ArenaEventPayload;
+import fr.kodistan.interregne.network.ArenaFxPayload;
 import fr.kodistan.interregne.politics.Influence;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -34,6 +35,7 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.BiConsumer;
 
 /**
  * The server side of the arena score (mod/docs/mode-pvp.md, 3.8): feeds {@link ArenaScore} with the kills, pays the
@@ -59,6 +61,16 @@ public final class ArenaScoring
      */
     static final int RESPAWN_GRACE_TICKS = 40;
     private static boolean warnedShared;
+    /**
+     * The channel of the gains of Influence (ArenaFxPayload, sent to the player paid): the HUD's gauge makes a « +N »
+     * fly for each (mod/docs/arenes-retours-1/9-jauge.md). Kind = the source, strength = the amount.
+     */
+    public static final String INFLUENCE_CHANNEL = "influence";
+    public static final String GAIN_KILL = "kill";
+    public static final String GAIN_BOUNTY = "prime";
+    public static final String GAIN_STREAK = "serie";
+    public static final String GAIN_OBJECTIVE = "objectif";
+    private static BiConsumer<ServerPlayer, ArenaFxPayload> gainSink = PacketDistributor::sendToPlayer;
 
     static
     {
@@ -169,6 +181,9 @@ public final class ArenaScoring
         if (earned > 0)
         {
             Influence.add(player.server, player.getUUID(), earned, "arène : objectif " + id);
+            // The new total first, then the gain: the gauge counts it once arrived
+            ArenaHud.push(player);
+            sendGain(player, GAIN_OBJECTIVE, earned);
         }
         return earned;
     }
@@ -281,7 +296,33 @@ public final class ArenaScoring
         // The killer's streak and Influence went up, the victim's streak back to 0
         ArenaHud.push(killer);
         ArenaHud.push(victim);
+        sendGain(killer, gainKind(result), result.influence());
         tellListeners(victim, killer, result);
+    }
+
+    /** The source a kill's gain is shown as: a shutdown is the bounty on a streak, then a kill in a streak, else a kill. */
+    public static String gainKind(final ArenaScore.Result result)
+    {
+        if (result.shutdown())
+        {
+            return GAIN_BOUNTY;
+        }
+        return result.inStreak() ? GAIN_STREAK : GAIN_KILL;
+    }
+
+    /** Tells the player paid what they just earned, for the gauge; nothing for 0. */
+    private static void sendGain(final ServerPlayer player, final String kind, final int amount)
+    {
+        if (amount > 0)
+        {
+            gainSink.accept(player, new ArenaFxPayload(INFLUENCE_CHANNEL, kind, List.of(), 0, 0, amount));
+        }
+    }
+
+    /** For the GameTests: where the gains go instead of the network, null for the network again. */
+    public static void gainSinkForTest(@Nullable final BiConsumer<ServerPlayer, ArenaFxPayload> sink)
+    {
+        gainSink = sink == null ? PacketDistributor::sendToPlayer : sink;
     }
 
     private static void send(final ServerPlayer victim, final ArenaEventPayload payload)
