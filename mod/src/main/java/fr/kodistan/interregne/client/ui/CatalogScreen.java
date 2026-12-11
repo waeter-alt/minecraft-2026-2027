@@ -181,6 +181,64 @@ public abstract class CatalogScreen extends ParchmentScreen
 
     protected abstract void buyBack(ShopStatePayload.Recent sale);
 
+    /**
+     * Whether the shelves get a « Tout » tab mixing them. Without it (the stables: horses and gear never in one list), the
+     * first shelf stands in for « Tout » wherever the window falls back on it.
+     */
+    protected boolean tabAll()
+    {
+        return true;
+    }
+
+    /** The tab a window opens on, and falls back on when its tab is gone. */
+    protected final String defaultTab()
+    {
+        final List<String> categories = categories();
+        return tabAll() || categories.isEmpty() ? ALL : categories.getFirst();
+    }
+
+    /** A shelf's tab icon; {@code first} is its first article's. */
+    protected ItemStack tabIcon(final String category, final ItemStack first)
+    {
+        return first;
+    }
+
+    /** The top of an article's sheet, above its title; returns the y below. The item on its pedestal by default. */
+    protected int pedestal(final GuiGraphics graphics, final int x, final int y, final int width, final CatalogEntry entry)
+    {
+        final String stock = entry.soldOut() ? "Épuisé" : entry.stock() > 0 ? "Stock " + entry.stock() : "";
+        return ItemSheet.pedestal(graphics, font, x, y, width, entry.stack(), entry.rarete(), stock, entry.soldOut(), mode() == 2 ? 3 : 2);
+    }
+
+    /** Lines a window adds to an article's sheet under its title; returns the y below. */
+    protected int sheetExtra(final GuiGraphics graphics, final int x, final int y, final int width, final CatalogEntry entry)
+    {
+        return y;
+    }
+
+    /** Whether an article's sheet shows the item's own tooltip and the gap with what the player wears. */
+    protected boolean sheetTooltip(final CatalogEntry entry)
+    {
+        return true;
+    }
+
+    /** How tall the narrow layout's buy bar grows above its button for this article (0: just the button). */
+    protected int buyBarExtraHeight(final CatalogEntry entry, final int width)
+    {
+        return 0;
+    }
+
+    /** Draws that extra part of the narrow buy bar, {@code height} tall. */
+    protected void buyBarExtra(final GuiGraphics graphics, final int x, final int y, final int width, final int height, final CatalogEntry entry)
+    {
+    }
+
+    /** A tooltip for what the mouse is over, shown once the frame is drawn. */
+    protected final void hint(final String text)
+    {
+        hint = text;
+    }
+
     protected String verb(final CatalogEntry entry)
     {
         if (!entry.service())
@@ -278,11 +336,15 @@ public abstract class CatalogScreen extends ParchmentScreen
     private List<Tab> tabs(final List<CatalogEntry> all)
     {
         final List<Tab> tabs = new ArrayList<>();
-        tabs.add(new Tab(ALL, "Tout", all.isEmpty() ? new ItemStack(Couronnes.COURONNE.get()) : all.getFirst().stack().copyWithCount(1), all.size()));
-        for (final String category : categories())
+        final List<String> categories = categories();
+        if (tabAll() || categories.isEmpty())
+        {
+            tabs.add(new Tab(ALL, "Tout", all.isEmpty() ? new ItemStack(Couronnes.COURONNE.get()) : all.getFirst().stack().copyWithCount(1), all.size()));
+        }
+        for (final String category : categories)
         {
             final List<CatalogEntry> in = all.stream().filter(e -> e.category().equals(category)).toList();
-            tabs.add(new Tab(category, category, in.getFirst().stack().copyWithCount(1), in.size()));
+            tabs.add(new Tab(category, category, tabIcon(category, in.getFirst().stack().copyWithCount(1)), in.size()));
         }
         final String sell = sellTabLabel();
         if (sell != null)
@@ -304,11 +366,12 @@ public abstract class CatalogScreen extends ParchmentScreen
     /** The articles of the current tab, before the search and filters (what the pastilles count). */
     private List<CatalogEntry> inTab()
     {
-        if (ALL.equals(tab) || !categories().contains(tab))
+        final String shelf = ALL.equals(tab) || !categories().contains(tab) ? defaultTab() : tab;
+        if (ALL.equals(shelf))
         {
             return offers();
         }
-        return offers().stream().filter(e -> e.category().equals(tab)).toList();
+        return offers().stream().filter(e -> e.category().equals(shelf)).toList();
     }
 
     private List<CatalogEntry> shown()
@@ -384,6 +447,10 @@ public abstract class CatalogScreen extends ParchmentScreen
     protected void init()
     {
         super.init();
+        if (ALL.equals(tab))
+        {
+            tab = defaultTab();
+        }
         final String typed = search == null ? "" : search.getValue();
         search = new ParchmentField(font, x0, y0, 100, 12, Component.literal("Chercher…"));
         search.setValue(typed);
@@ -440,7 +507,7 @@ public abstract class CatalogScreen extends ParchmentScreen
         final List<Tab> tabs = tabs(all);
         if (tabs.stream().noneMatch(t -> t.key().equals(tab)))
         {
-            tab = ALL;
+            tab = defaultTab();
         }
 
         // Tabs
@@ -764,7 +831,7 @@ public abstract class CatalogScreen extends ParchmentScreen
         }
         final boolean list = icons.size() < goods.size() * 0.6;
         final List<String> categories = categories();
-        final boolean sections = ALL.equals(tab) && sort == 0 && !categories.isEmpty();
+        final boolean sections = tabAll() && ALL.equals(tab) && sort == 0 && !categories.isEmpty();
         final List<String> groups = sections ? categories : java.util.Collections.singletonList(null);
         for (final String group : groups)
         {
@@ -1137,15 +1204,19 @@ public abstract class CatalogScreen extends ParchmentScreen
 
     private int sheetTop(final GuiGraphics graphics, final int x, final int y, final int width, final CatalogEntry entry)
     {
-        final String stock = entry.soldOut() ? "Épuisé" : entry.stock() > 0 ? "Stock " + entry.stock() : "";
-        int ty = ItemSheet.pedestal(graphics, font, x, y, width, entry.stack(), entry.rarete(), stock, entry.soldOut(), mode() == 2 ? 3 : 2);
+        int ty = pedestal(graphics, x, y, width, entry);
         ty = ItemSheet.wrapped(graphics, font, Component.literal(entry.title()), x, ty, width, 0xFF000000 | entry.rarete().nomParchemin()) + 2;
         if (!entry.detail().isEmpty())
         {
             ty = small(graphics, entry.detail(), x, ty, width, Palette.MUTED) + 3;
         }
-        ty = ItemSheet.tooltipBlock(graphics, font, x, ty, width, ItemSheet.realTooltip(entry.stack(), entry.rarete()));
-        final List<Component> delta = ItemSheet.delta(entry.stack());
+        ty = sheetExtra(graphics, x, ty, width, entry);
+        final boolean tooltip = sheetTooltip(entry);
+        if (tooltip)
+        {
+            ty = ItemSheet.tooltipBlock(graphics, font, x, ty, width, ItemSheet.realTooltip(entry.stack(), entry.rarete()));
+        }
+        final List<Component> delta = tooltip ? ItemSheet.delta(entry.stack()) : List.of();
         for (final Component line : delta)
         {
             ty = ItemSheet.wrapped(graphics, font, line, x, ty, width, Palette.INK);
@@ -1316,8 +1387,13 @@ public abstract class CatalogScreen extends ParchmentScreen
         {
             return 0;
         }
+        final int extra = entry != null ? buyBarExtraHeight(entry, width - 6) : 0;
         final int y = bottom - 21;
-        Ui.plate(graphics, x, y - 1, x + width, bottom, Palette.PANEL, Palette.RULE, Palette.PANEL);
+        Ui.plate(graphics, x, y - 1 - extra, x + width, bottom, Palette.PANEL, Palette.RULE, Palette.PANEL);
+        if (extra > 0)
+        {
+            buyBarExtra(graphics, x + 3, y - extra, width - 6, extra, entry);
+        }
         int bx = x + 3;
         final boolean qty = entry != null ? showsQuantity(entry) : sellQuantity(sell);
         if (qty)
@@ -1340,7 +1416,7 @@ public abstract class CatalogScreen extends ParchmentScreen
         {
             sellButton(graphics, mouseX, mouseY, bx, y + 1, bw, sell, sellMax(sell));
         }
-        return 23;
+        return 23 + extra;
     }
 
     // ---------------------------------------------------------------- drawing helpers

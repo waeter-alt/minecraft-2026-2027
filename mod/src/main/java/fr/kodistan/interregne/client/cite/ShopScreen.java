@@ -6,6 +6,7 @@ import fr.kodistan.interregne.cite.shop.ShopCatalog;
 import fr.kodistan.interregne.cite.shop.ShopCatalogs;
 import fr.kodistan.interregne.cite.shop.ShopService;
 import fr.kodistan.interregne.cite.shop.ShopStatePayload;
+import fr.kodistan.interregne.cite.sud.SudShops;
 import fr.kodistan.interregne.client.dev.DevOverrides;
 import fr.kodistan.interregne.client.ui.CatalogEntry;
 import fr.kodistan.interregne.client.ui.CatalogScreen;
@@ -28,13 +29,13 @@ import java.util.List;
  * (« Encaisser » at the casino's changer) when the vendor buys things back, and what the player just sold here, which
  * they may buy back at the price received. Every click goes to the server, which answers with the new state.
  */
-public final class ShopScreen extends CatalogScreen
+public class ShopScreen extends CatalogScreen
 {
     private ShopStatePayload state;
     private List<CatalogEntry> offers = List.of();
     private List<CatalogEntry> buyback = List.of();
 
-    private ShopScreen(final ShopStatePayload state)
+    protected ShopScreen(final ShopStatePayload state)
     {
         super(Component.literal(state.name()));
         accept(state);
@@ -61,6 +62,12 @@ public final class ShopScreen extends CatalogScreen
         return entries;
     }
 
+    /** The stable-master's shop is the stables window (horse preview and stats); every other vendor's, the plain one. */
+    private static ShopScreen of(final ShopStatePayload payload)
+    {
+        return SudShops.STABLE.equals(payload.vendor()) ? new StableScreen(payload) : new ShopScreen(payload);
+    }
+
     public static void receive(final ShopStatePayload payload)
     {
         final Minecraft mc = Minecraft.getInstance();
@@ -69,7 +76,7 @@ public final class ShopScreen extends CatalogScreen
             open.accept(payload);
             return;
         }
-        mc.setScreen(new ShopScreen(payload));
+        mc.setScreen(of(payload));
     }
 
     // ---------------------------------------------------------------- CatalogScreen
@@ -233,6 +240,13 @@ public final class ShopScreen extends CatalogScreen
      */
     public static void openForUiShot(final String vendor, final int categoryIndex, final boolean selling, final boolean sheet, final boolean recent)
     {
+        openForUiShot(vendor, categoryIndex, selling, sheet, recent, -1);
+    }
+
+    /** Same, with the catalogue's line {@code article} selected (-1: none). */
+    public static void openForUiShot(final String vendor, final int categoryIndex, final boolean selling, final boolean sheet, final boolean recent,
+      final int article)
+    {
         final Minecraft mc = Minecraft.getInstance();
         final String path = "/data/interregne/" + ShopCatalogs.FOLDER + "/" + vendor + ".json";
         try (var in = ShopScreen.class.getResourceAsStream(path))
@@ -250,8 +264,10 @@ public final class ShopScreen extends CatalogScreen
             {
                 final CustomData data = offer.item().get(DataComponents.CUSTOM_DATA);
                 final boolean service = (data != null && data.contains("service")) || "Services".equalsIgnoreCase(offer.category());
+                // A horse goes one per click, as the stables' behaviour tells the real window
+                final boolean horse = SudShops.STABLE.equals(vendor) && offer.index() < SudShops.HORSES.size();
                 offers.add(new ShopStatePayload.Row(offer.index(), offer.item(), offer.price(), offer.stock(), offer.category(), service, "", offer.restockMinutes(),
-                  service ? 1 : 64));
+                  service || horse ? 1 : 64));
                 if (!net.minecraft.client.resources.language.I18n.exists(offer.item().getDescriptionId()))
                 {
                     InterregneMod.LOGGER.warn("UiShot : {} sans nom traduit ({})", offer.item().getDescriptionId(), vendor);
@@ -279,7 +295,7 @@ public final class ShopScreen extends CatalogScreen
                 }
             }
             final String notice = recent && !sales.isEmpty() ? "Vendu : " + sales.getFirst().units() + " × " + sales.getFirst().item().getHoverName().getString() + "." : "";
-            final ShopScreen screen = new ShopScreen(new ShopStatePayload(-1, catalog.displayName(), offers, rachat, notice, true, vendor, sales, 0));
+            final ShopScreen screen = of(new ShopStatePayload(-1, catalog.displayName(), offers, rachat, notice, true, vendor, sales, 0));
             final List<String> categories = screen.categories();
             if (categoryIndex >= 0 && categoryIndex < categories.size())
             {
@@ -294,6 +310,15 @@ public final class ShopScreen extends CatalogScreen
             if (sheet && !screen.offers.isEmpty())
             {
                 screen.preselect(showcase(screen.offers).actionId());
+            }
+            if (article >= 0)
+            {
+                screen.preselect(article);
+            }
+            if (screen instanceof StableScreen stable)
+            {
+                // A still preview: every size of the capture shows the horse at the same angle
+                stable.holdStill();
             }
             mc.setScreen(screen);
         }
