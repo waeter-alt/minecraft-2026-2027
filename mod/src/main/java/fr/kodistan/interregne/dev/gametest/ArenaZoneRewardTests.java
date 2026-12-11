@@ -5,8 +5,10 @@ import com.google.gson.JsonObject;
 import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.permissions.IPermissions;
 import com.minecolonies.api.colony.permissions.Rank;
+import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.arena.ArenaCamps;
+import fr.kodistan.interregne.arena.ArenaDeath;
 import fr.kodistan.interregne.arena.ArenaDefinition;
 import fr.kodistan.interregne.arena.ArenaHud;
 import fr.kodistan.interregne.arena.ArenaImporter;
@@ -96,7 +98,12 @@ public final class ArenaZoneRewardTests
             setup.expectHud(ArenaZoneBonuses.HEART);
             setup.expectEffect(MobEffects.CONDUIT_POWER);
             setup.expectEffect(MobEffects.DOLPHINS_GRACE);
-            setup.done("Faveur du Cœur : Puissance de conduit + Grâce du dauphin + brouillard ouvert");
+            // a real arena death: the Favour goes with its effects, its HUD line (and the client's open fog) as well
+            setup.dieThenRespawn(() -> {
+                helper.assertFalse(setup.inHud(ArenaZoneBonuses.HEART), "la Faveur du Cœur survit à la mort dans le HUD : "
+                  + ArenaHud.state(setup.taker).bonuses());
+                setup.done("Faveur du Cœur : Puissance de conduit + Grâce du dauphin + brouillard ouvert (retirée à la mort)");
+            });
         });
     }
 
@@ -126,14 +133,18 @@ public final class ArenaZoneRewardTests
         run(helper, layout(CroissantGimmick.TYPE, data, zone(CroissantGimmick.DEFAULT_OBJECTIVE)), CroissantGimmick.DEFAULT_OBJECTIVE, setup -> {
             setup.expectHud(ArenaZoneBonuses.WARMTH);
             helper.assertTrue(CroissantGimmick.INSTANCE.isWarm(setup.taker), "le preneur du Feu de la tour n'a pas chaud");
-            // a death wipes the HUD lines, the camp's warmth runs on: the line must come back with its time left
-            ArenaZoneBonuses.clear(setup.taker);
-            for (int i = 0; i < 20 && !setup.inHud(ArenaZoneBonuses.WARMTH); i++)
-            {
-                CroissantGimmick.INSTANCE.tick(setup.level, setup.arena, setup.layout, List.of(setup.taker, setup.rival));
-            }
-            setup.expectHud(ArenaZoneBonuses.WARMTH);
-            setup.done("Chaleur 30 s pour le camp (plus de gel)");
+            // a real arena death wipes the zone bonus lines, the camp's warmth runs on: the line comes back with its time left
+            setup.dieThenRespawn(() -> {
+                helper.assertFalse(setup.inHud(ArenaZoneBonuses.WARMTH), "la ligne Chaleur survit à la mort : "
+                  + ArenaHud.state(setup.taker).bonuses());
+                for (int i = 0; i < 20 && !setup.inHud(ArenaZoneBonuses.WARMTH); i++)
+                {
+                    CroissantGimmick.INSTANCE.tick(setup.level, setup.arena, setup.layout, List.of(setup.taker, setup.rival));
+                }
+                setup.expectHud(ArenaZoneBonuses.WARMTH);
+                helper.assertTrue(CroissantGimmick.INSTANCE.isWarm(setup.taker), "le camp n'a plus chaud après la mort du preneur");
+                setup.done("Chaleur 30 s pour le camp (plus de gel), rendue après une mort");
+            });
         });
     }
 
@@ -311,6 +322,18 @@ public final class ArenaZoneRewardTests
         void expectEffect(final Holder<MobEffect> effect)
         {
             helper.assertTrue(taker.hasEffect(effect), objective + " : pas d'effet " + effect.getRegisteredName() + " sur le preneur");
+        }
+
+        /** The taker dies an arena death (ArenaDeath.die, its hooks), then {@code after} once respawned. */
+        void dieThenRespawn(final Runnable after)
+        {
+            taker.invulnerableTime = 0;
+            taker.hurt(taker.damageSources().fellOutOfWorld(), 1000);
+            helper.assertTrue(ArenaDeath.isDead(taker), objective + " : pas en mort d'arène");
+            helper.runAfterDelay(Config.ARENA_RESPAWN_SECONDS.get() * 20 + 10, () -> ArenaPickupTests.step(this::cleanup, () -> {
+                helper.assertFalse(ArenaDeath.isDead(taker), objective + " : pas réapparu");
+                after.run();
+            }));
         }
 
         /** The Influence checked, the line of the report's table written, everything put back, the test passed. */

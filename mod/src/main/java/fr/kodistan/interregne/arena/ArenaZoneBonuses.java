@@ -13,7 +13,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * per player which bonus runs until when, and fills the HUD's bonus lines. The effect itself (speed, vision…) stays
  * with the gimmick. The Forge ardente keeps its own provider ({@code FeuGimmick.fillHud}), the Surge as well.
  * <p>
- * Nothing to put back: an entry lapses at its end, at the death, and when its player is no longer in an arena.
+ * Nothing to put back: an entry lapses at its end, and every entry of a player goes at an arena death and at the exit
+ * (death hook, which also runs at the exit). The check in {@link #ticksLeft} only covers a player gone some other way.
  */
 public final class ArenaZoneBonuses
 {
@@ -33,6 +34,9 @@ public final class ArenaZoneBonuses
     static
     {
         ArenaHud.addProvider(ArenaZoneBonuses::fillHud);
+        // Registered with the first grant, before any entry exists: the HUD pushes of a death all come before the
+        // arena death state, those of the respawn after it, so the lazy check alone never sees the dead player
+        ArenaSessions.addDeathHook(ArenaZoneBonuses::clear);
     }
 
     private ArenaZoneBonuses()
@@ -93,7 +97,7 @@ public final class ArenaZoneBonuses
         return left;
     }
 
-    /** Every bonus of this player ends now (the GameTests, a gimmick that takes it back). */
+    /** Every bonus of this player ends now: arena death, exit (death hook), the GameTests. */
     public static void clear(final ServerPlayer player)
     {
         if (ACTIVE.remove(player.getUUID()) != null)
