@@ -765,8 +765,8 @@ VUES = [
     ("ressort-labo", (LABO[0] + 0.5, H_MUR + 3.6, LABO[1] + 4.5), 180, 65),
     ("hauteur-joueur", (C - 30.5, SOL + 2.6, C + 0.5), -90, 0),
 ]
-# Gimmick en action (seconde passe, HUD visible) : Surtension, cle du scientifique, trappe du Noyau tenue ouverte
-GIMMICK_COMMANDES = "arene dev evenement surtension actif;arene dev gimmick cle;arene dev gimmick trappe"
+# Gimmick en action (seconde passe, HUD visible) : Surtension, puis Surcharge du Noyau (tous les pieges, trappe comprise)
+GIMMICK_COMMANDES = "arene dev evenement surtension actif;arene dev gimmick surcharge"
 
 
 def vue_lampes():
@@ -838,7 +838,7 @@ VUES_SURTENSION = [
 CAPTURES.mkdir(parents=True, exist_ok=True)
 with open(CAPTURES / "piege.txt", "w", encoding="utf-8", newline="\n") as f:
     f.write("# [claude-build] poses RouteShot du Piege (arene_pvp_piege.py) : nom x y z yaw pitch [heure]\n")
-    f.write("# dimension=interregne:arene_piege, en premiere personne : .claude/oneshot/arenes-gameplay/controle-routeshot.sh\n")
+    f.write("# dimension=interregne:arene_piege, en premiere personne : atelier/scripts/controle-routeshot.sh\n")
     f.write("# Poses zone-*-dedans : dans la zone, oeil a sol + 1,5 (pieds sous le sol de la zone, sinon la zone repousse le\n")
     f.write("# spectateur qui a rejoint l'arene), face au guichetier.\n")
     for i, (nom_, (x, y, z), yaw, pitch) in enumerate(VUES):
@@ -860,7 +860,7 @@ with open(CAPTURES / "piege.txt", "w", encoding="utf-8", newline="\n") as f:
         wx, wy, wz = x + o.o[0], y + o.o[1], z + o.o[2]
         f.write(f"{nom_} {wx:.1f} {wy:.1f} {wz:.1f} {yaw} {pitch}\n")
     # Passe du gimmick declenche (controle-routeshot.sh) : poses gimmick-*, commandes passees apres l'ouverture de l'arene
-    f.write("# Surtension tenue active (10 min), cle et trappe du Noyau declenchees\n")
+    f.write("# Surtension tenue active (10 min), Surcharge du Noyau declenchee (trappe comprise)\n")
     f.write("#! passe|surtension|gimmick-|oui|surgeDuration=600|" + GIMMICK_COMMANDES + "||\n")
     for nom_, (x, y, z), yaw, pitch, heure in VUES_GIMMICK:
         wx, wy, wz = x + o.o[0], y + o.o[1], z + o.o[2]

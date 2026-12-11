@@ -873,7 +873,7 @@ ecrire_positions("feu", positions)
 
 # Poses RouteShot (camera : nom x y z yaw pitch [heure])
 poses = ["# [claude-build] arene_pvp_feu.py : poses RouteShot de l'arene du Feu : nom x y z yaw pitch [heure]",
-         "# dimension=interregne:arene_feu. Prises en premiere personne par .claude/oneshot/arenes-gameplay/controle-routeshot.sh",
+         "# dimension=interregne:arene_feu. Prises en premiere personne par atelier/scripts/controle-routeshot.sh",
          "# Poses *_dedans : dans la loge, oeil a sol + 1,5 (pieds sous le sol de la zone, sinon la zone repousse le spectateur",
          "# qui a rejoint l'arene), face au guichet et a son guichetier. *_vue_arene : depuis l'apparition, vers la sortie.",
          "vue_ensemble_sud 0 150 75 180 50 6000", "vue_ensemble_est 80 130 10 90 35", "vue_haut 0 175 1 180 89"]
@@ -910,7 +910,16 @@ poses += ["# Eruption tenue active (10 min), lave montee d'un coup, bombes relan
           "eruption_vue 30 125 45 145 35",
           "eruption_forge 20.5 95 20.5 135 4",
           "eruption_pont_est 22.1 90.5 0.5 270 10",
-          "eruption_lac 11.5 72 -0.5 90 18"]
+          "eruption_lac 11.5 72 -0.5 90 18",
+          # Forge ardente (retours 1, point 1) : Forge capturee par le spectateur et recapturee toutes les 100 ticks (elle dure 25 s,
+          # quatre poses de 60 ticks y tiennent a peine), lave montee d'un coup : aura de braises, lave qui fume, pont et lac
+          "# Forge ardente : camp de la Forge insensible a la lave, braises et fumee (retours 1, point 1)",
+          "#! passe|forge-ardente|forge-ardente-|oui|eruptionDuration=600|arene dev evenement eruption actif;arene dev gimmick montee;"
+          "execute as @a run arene dev objectif forge capturer|execute as @a run arene dev objectif forge capturer|100",
+          "forge-ardente-forge 20.5 95 20.5 135 4",
+          "forge-ardente-lac 11.5 72 -0.5 90 18",
+          "forge-ardente-lave_dessus 11.5 78 -0.5 90 60",
+          "forge-ardente-pont_est 22.1 90.5 0.5 270 10"]
 CAPTURES.mkdir(parents=True, exist_ok=True)
 (CAPTURES / "feu.txt").write_text("\n".join(poses) + "\n", encoding="utf-8", newline="\n")
 print(f"poses : {len([q for q in poses if not q.startswith('#')])} dans {CAPTURES / 'feu.txt'}")

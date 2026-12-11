@@ -36,6 +36,26 @@ Tout ce document est codé sur `feature/arenes-gameplay` (commits `18fc0c6d` à 
 
 ---
 
+## Retours 1 (2026-12-11) : suite au premier test de Duncan
+
+Chantier `arenes-retours-1`, sur la même branche. Conception : `mod/docs/arenes-retours-1/conception.md` ; une page par zone dans `mod/docs/arenes-retours-1/`. **Personne n'a joué** : tout est à valider en jeu par Duncan. Les captures se prennent avec `atelier/scripts/controle-routeshot.sh` (copie versionnée du script, lancée depuis `mod/` sous `heavy.sh`).
+
+| Point | Livré | Page |
+|---|---|---|
+| 1. Feu : Forge ardente | la Forge donne, avec la Lame en fusion, l'immunité à la lave et au feu, la marche sur la lave et des bombes qui poussent sans brûler ; effet `forge_ardente`, aura de braises ; passe RouteShot `forge-ardente` | `1-forge.md` |
+| 2. Jungle : Bénédiction du Fromager | plus de punition pour le porteur : vitesse, saut, plané sans jauge, régénération, recul ×1,5, grappin sans recharge ; passe RouteShot `benediction` | `2-relique.md` |
+| 3. Piège : pièges plus mortels | dégâts revus à la hausse, réglés dans la config | `3-pieges.md` |
+| 4. Piège : presses | les marteaux des couloirs retombent en continu et tuent ; consoles réaffectées ; passe `piege-presses` | `4-presses.md` |
+| 5 et 6. Piège : Noyau et Surtension | Surcharge du Noyau à la place de la clé, plateforme sous le capteur ; Surtension refaite (pièges automatiques, arcs, lampes, tapis) ; passes `piege-surtension` et `surtension` | `5-6-noyau-surtension.md` |
+| 7 et 8. Abysses | courants sur les anneaux du build, Maelström sur toute l'arène ; passes `courants` et `maelstrom` | `7-8-abysses.md` |
+| 9. Jauge d'Influence | jauge à l'écran, capture calculée côté client, « +N » volants vers le compteur ; UiShot aux 3 tailles | `9-jauge.md` |
+| 10. Socles 50/50 et objets | une fois sur deux des munitions, sinon un objet ou un effet (5 objets, 3 effets) ; modèles Blockbench | `10-socles-objets.md`, `modeles-objets.md` |
+| Textes | clés `fr_fr.json` et `en_us.json` de toutes les `translatableWithFallback` du chantier, onglet « Arène », effets, objets, textes d'effet des objectifs (Noyau, Forge, Relique) | cette section |
+
+Écarts connus : `ItemClientParts.bonusEffect` ne connaît pas encore le type `forge_ardente` (icône par défaut au HUD) ; `mod/tools/captures-arenes/{feu,jungle,piege}.txt` se régénèrent avec les trois générateurs (`atelier/scripts/arene_pvp_<arene>.py`) pour porter les passes nouvelles et la commande `gimmick surcharge`.
+
+---
+
 ## 0. État de départ (constaté dans le code, worktree `feature/arenes-gameplay`)
 
 - La branche part de `feature/mode-pvp` (dernier commit `a8e6d83a`). **`origin/main` n'y est pas encore mergé** (200 commits de retard) : c'est la tâche T0. Les conflits attendus sont ceux de la fiche (`CLAUDE.md`, `mod/env.gradle`, `mod/env/mods.txt`, `InterregneMod.java`) ; `git diff` signale aussi `cite/eglise/PortalConfig.java`, présent seulement sur `main` (pas de conflit, juste à compiler).

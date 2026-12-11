@@ -586,7 +586,7 @@ def ecrire_captures(zones, tremplins):
     """Les poses RouteShot (camera, monde) : vue d'ensemble, interieur d'un nid, nid vu de l'arene, relique, tremplins, et
     les passes Orage et Porteur (controle-routeshot.sh)."""
     lignes = ["# [claude-build] poses RouteShot de la Jungle suspendue (arene_pvp_jungle.py) : nom x y z yaw pitch [heure]",
-              "# dimension=interregne:arene_jungle. Prises en premiere personne par .claude/oneshot/arenes-gameplay/controle-routeshot.sh",
+              "# dimension=interregne:arene_jungle. Prises en premiere personne par atelier/scripts/controle-routeshot.sh",
               "# Poses nid_*_interieur : dans le nid, oeil a sol + 1,5 (pieds sous le sol de la zone, sinon la zone repousse le",
               "# spectateur qui a rejoint l'arene), face au guichet et a son guichetier.",
               "ensemble_sud 0 318 92 180 28 6000",
@@ -628,7 +628,15 @@ def ecrire_captures(zones, tremplins):
                "#! passe|porteur|porteur_|oui|carrierHoldSeconds=600|arene dev objectif relique||",
                f"porteur_socle {r[0] + 0.5} {r[1] + 1.5} {r[2] + 0.5} 180 30 6000",
                f"porteur_sommet {r[0] + 0.5} {r[1] + 3} {r[2] + 4.5} 180 30",
-               f"porteur_vue_fromager {r[0] + 14.5} 300 {r[2] + 0.5} 90 10"]
+               f"porteur_vue_fromager {r[0] + 14.5} 300 {r[2] + 0.5} 90 10",
+               # Benediction du Fromager (retours 1, point 2) : meme mise en place que le porteur (relique prise sur son socle,
+               # tenue 10 min), poses qui montrent l'aura doree et le porteur en plane depuis le sommet et depuis le vide
+               "# Benediction du Fromager : le porteur beni, aura doree visible de partout, plane sans jauge",
+               "#! passe|benediction|benediction_|oui|carrierHoldSeconds=600|arene dev objectif relique||",
+               f"benediction_socle {r[0] + 0.5} {r[1] + 1.5} {r[2] + 0.5} 180 30 6000",
+               f"benediction_aura {r[0] + 0.5} {r[1] + 3} {r[2] + 4.5} 180 5",
+               f"benediction_vue_fromager {r[0] + 14.5} 285 {r[2] + 0.5} 90 -10",
+               "benediction_ensemble 0 318 92 180 6"]
     chemin = CAPTURES / f"{ARENE}.txt"
     chemin.parent.mkdir(parents=True, exist_ok=True)
     chemin.write_text("\n".join(lignes) + "\n", encoding="utf-8", newline="\n")
