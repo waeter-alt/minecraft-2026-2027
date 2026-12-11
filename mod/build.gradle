@@ -34,7 +34,7 @@ repositories {
             includeGroup 'software.bernie.geckolib'
         }
     }
-    // Modrinth maven: only to compile against the Shoulder Surfing API (camera plugin).
+    // Modrinth maven: only to compile against the Shoulder Surfing API (camera plugin), Spell Engine and Puffish Skills.
     maven {
         url = 'https://api.modrinth.com/maven'
         content {
@@ -236,6 +236,12 @@ dependencies {
     // Shoulder Surfing Reloaded 5.3.1 (client-only camera mod, shipped by the pack / env/mods.txt): compile-only,
     // for the plugin that pulls the camera back while attacking. Never required at runtime: only SSR loads the plugin.
     compileOnly "maven.modrinth:shoulder-surfing-reloaded:ESA9aXtk"
+
+    // Spell Engine 1.10.9 and Pufferfish's Skills 0.19.2: the very versions of the pack (launcher/pack/mods, Modrinth
+    // version ids). Compile-only: the JUnit run and the plain GameTest folder load the mod without them, so only the
+    // rpg/ compat classes, wired from RpgCompat when ModList says they are there, may touch their types.
+    compileOnly "maven.modrinth:spell-engine:IYoY9AHA"
+    compileOnly "maven.modrinth:skills:8tfcI2wU" // Modrinth slug « skills »
 
     testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'

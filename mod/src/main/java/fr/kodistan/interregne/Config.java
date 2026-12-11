@@ -678,9 +678,46 @@ public final class Config
       .comment("Whether a turret only shoots when at least one guard lives in the building (by default it shoots on its own)")
       .define("gardeRequise", false);
 
+    // RPG (docs/rpg.md): only read when Spell Engine or Puffish Skills are loaded, harmless otherwise
     static
     {
         BUILDER.pop();
+        BUILDER.push("rpg");
+    }
+
+    public static final ModConfigSpec.ConfigValue<String> RPG_SPELL_BINDING_COSTS = BUILDER
+      .comment("Couronnes paid to bind a spell to a wand or staff at the Spell Binding Table, by spell rank: the first price for ranks 0 and 1,",
+        "then one per rank up to 4; higher ranks pay the last one. Replaces vanilla levels and lapis")
+      .define("spellBindingCosts", "80,200,500,1200");
+
+    static
+    {
+        BUILDER.push("xpColonie");
+    }
+
+    public static final ModConfigSpec.IntValue XP_COLONIE_HDV_PAR_NIVEAU = BUILDER
+      .comment("Skill tree (K) XP given to the colony's members when the town hall reaches level N: this value times N")
+      .defineInRange("hotelDeVilleParNiveau", 250, 0, 100_000);
+
+    public static final ModConfigSpec.IntValue XP_COLONIE_BATIMENT_PAR_NIVEAU = BUILDER
+      .comment("Skill tree XP when another building is built or upgraded to level N: this value times N")
+      .defineInRange("batimentParNiveau", 30, 0, 100_000);
+
+    public static final ModConfigSpec.IntValue XP_COLONIE_ROUTE = BUILDER
+      .comment("Skill tree XP to each linked colony's members when a new trade road (alliance or imperial) is finished")
+      .defineInRange("route", 200, 0, 100_000);
+
+    public static final ModConfigSpec.IntValue XP_COLONIE_RELAIS = BUILDER
+      .comment("Skill tree XP when a Relais commercial is built (level 1), instead of the building XP; its upgrades count as buildings")
+      .defineInRange("relais", 200, 0, 100_000);
+
+    public static final ModConfigSpec.IntValue XP_COLONIE_SIEGE = BUILDER
+      .comment("Skill tree XP to each player of the winning side present at the end of a siege, attacking or defending")
+      .defineInRange("siege", 400, 0, 100_000);
+
+    static
+    {
+        BUILDER.pop(2);
     }
 
     static final ModConfigSpec SPEC = BUILDER.build();

@@ -66,6 +66,8 @@ import java.util.Map;
  * send nothing to the server unless a button is clicked, and captures never click.</li>
  * <li>{@code catalogue[:<town hall level>[:<category>]]}: the build catalogue, optionally with a faked town hall level.</li>
  * <li>{@code war}: the end-of-war recap, as the winner, the loser, and after a capitulation.</li>
+ * <li>{@code liaison*}, {@code niveau*}: the Spell Binding Table and the level-up screen, see LiaisonUiShots and
+ * NiveauUiShots.</li>
  * </ul>
  * Names of the real colony's data are captured as they are; fake states exist where the real colony can't show them.
  */
@@ -141,6 +143,17 @@ public final class UiScenarios
             final String spec = raw.trim().toLowerCase(Locale.ROOT);
             if (spec.isEmpty())
             {
+                continue;
+            }
+            // RPG screens (docs/rpg.md): each lot owns its targets, liaison* and niveau*
+            if (spec.startsWith("liaison"))
+            {
+                fr.kodistan.interregne.client.rpg.liaison.LiaisonUiShots.targets(targets, spec, colony);
+                continue;
+            }
+            if (spec.startsWith("niveau"))
+            {
+                fr.kodistan.interregne.client.rpg.niveau.NiveauUiShots.targets(targets, spec, colony);
                 continue;
             }
             final int colon = spec.indexOf(':');

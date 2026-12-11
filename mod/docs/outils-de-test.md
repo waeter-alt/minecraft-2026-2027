@@ -61,6 +61,7 @@ grep -a -E "required tests passed|tests failed|failed at" run/gametest.log
 - Une vraie route se trace et se construit en GameTest : `RouteButtonTests` (« Tracer la route » entre deux alliés, et route impériale vers le Marché posé sur un monde neuf). Le monde de test est un vide où chaque test est enfermé dans des barrières : le test pose son propre sol de pierre et retire ses barrières, sinon l'étude ne trouve aucun tracé. Chacun a son `batch` pour tourner seul.
 - Champ des fermes : `FarmFieldTests`, `batch = "farmField"` (les 25 fermes servies portent leur champ et restent alignées sur la hutte, culture plantée mûre qui suit blé, riz puis maïs sur une pose tournée, résistance au piétinement et à la casse hors créatif, refus des plans à épouvantail même hors colonie).
 - Joueur de test : `FakePlayerFactory`, **pas** `makeMockServerPlayerInLevel` (nos paquets de synchronisation à la connexion le font planter).
+- Mods RPG (Spell Engine, Wizards, Pufferfish's Skills, Skill Tree et leurs dépendances) : `./gradlew syncEnv` les pose dans `run/gametest/mods` (lignes `gametest spell-engine`, `spell-power`, `cloth-config`, `playeranimator`, `wizards`, `armor-model-api`, `runes`, `structure-pool-api`, `puffish-skills`, `skill-tree`, `ranged-weapon-api` de `env/mods.txt` ; Ranged Weapon API n'est déclaré par aucun d'eux, mais Skill Tree charge ses classes au démarrage). Les GameTests de liaison de sorts et d'XP de colonie en ont besoin ; le JUnit, lui, tourne sans eux (ils sont facultatifs, voir `docs/rpg.md`). Après un `syncEnv` qui les ajoute, vérifier que `run/gametest.log` ne contient pas `Missing or unsupported mandatory dependencies`.
 
 ## 3. UiShot : les écrans photographiés automatiquement
 
@@ -236,3 +237,12 @@ Détail dans `cite-imperiale-eglise.md`. Pour tester :
 - `./gradlew runGameTestServer` : `EgliseTests` (files d'attente, tableau, portée du portier) ;
 - UiShot : `screen=portails` (fenêtre du portier) et `screen=tableau` (tableau des groupes). Le changeur du casino est une boutique ordinaire : `screen=boutique:croupier`. Les GameTests des jeux du casino (`JeuxTests`) ont besoin du jar de Kirri's Casino dans `run/gametest/mods` : `./gradlew syncEnv` l'y met (ligne `gametest kirris-casino` de `env/mods.txt`).
 - Etat payable des interfaces à prix : chaque cible a une jumelle `-riche` (bourse factice de 500 000 Couronnes : boutons verts, prix en pièces) en plus de la cible à bourse vide : `boutique-achat-riche`, `boutique-<vendeur>-riche`, `services-<fenêtre>-riche`, `tir-libre-riche`. Une capture de boutique ou de service n'est « vérifiée » qu'avec les deux états.
+
+## RPG : sorts sur les armes, XP de colonie, montée de niveau
+
+Index et règles : `docs/rpg.md`. Détail par lot : `docs/rpg-liaison.md`, `docs/rpg-xp.md`, `docs/rpg-niveau.md`.
+
+- GameTests : ont besoin des lignes `gametest` des mods RPG (section 2) ; `./gradlew syncEnv` puis `./gradlew runGameTestServer`.
+- UiShot de la Table de Liaison : `screen=liaison,liaison-riche,liaison-pleine,liaison-conflit,liaison-choix,liaison-vide,liaison-livre,liaison-hotbar`.
+- UiShot de l'écran de montée de niveau : `screen=niveau,niveau-plus3,niveau-double,niveau-badge,niveau-gaucher` (plus les instants de l'animation, `niveau-<secondes>`, listés dans `docs/rpg-niveau.md`).
+- Ces cibles exigent un client où Spell Engine (`liaison*`) ou Pufferfish's Skills (`niveau*`) est chargé, ce qui est le cas du client de `syncEnv`. Toutes les échelles : `sizes=1553x1011@4,1553x1011@3,1553x1011@2,854x480@1`.
