@@ -89,9 +89,7 @@ public final class PickupShots
         mc.setScreen(null);
         mc.options.pauseOnLostFocus = false;
         mc.player.getActiveEffectsMap().clear();
-        ClientArena.demo(new ArenaEnterPayload("piege", "Le Piège", "fermee"), new ArenaStatePayload("minecraft:arrow", 24, 32, false, 1, 6,
-          List.of(new ArenaStatePayload.Bonus(ArenaBonuses.INVISIBILITY, 120, 160), new ArenaStatePayload.Bonus(ArenaBonuses.VAMPIRISM, 250, 300),
-            new ArenaStatePayload.Bonus(ArenaBonuses.IRON_SKIN, 50, 240)), 0, 0, "base"), 60_000);
+        itemsState();
         Announcer.demo(null, 0, List.of());
         final MinecraftServer server = mc.getSingleplayerServer();
         if (server == null)
@@ -119,11 +117,24 @@ public final class PickupShots
         });
     }
 
+    /**
+     * The three new effects in the bonus stack, sent again by every target: the countdowns run while the probe looks, and a
+     * second that turns between two of its frames reads as two numbers on top of each other. Multiples of 20 ticks leave
+     * half a second either side of the probe's frames, whatever the target's settle time (also a multiple of 20 plus 8).
+     */
+    private static void itemsState()
+    {
+        ClientArena.demo(new ArenaEnterPayload("piege", "Le Piège", "fermee"), new ArenaStatePayload("minecraft:arrow", 24, 32, false, 1, 6,
+          List.of(new ArenaStatePayload.Bonus(ArenaBonuses.INVISIBILITY, 120, 160), new ArenaStatePayload.Bonus(ArenaBonuses.VAMPIRISM, 260, 300),
+            new ArenaStatePayload.Bonus(ArenaBonuses.IRON_SKIN, 80, 240)), 0, 0, "base"), 60_000);
+    }
+
     /** One item's tooltip, alone on the screen. */
     private static void tooltip(final String content)
     {
         final Minecraft mc = Minecraft.getInstance();
         mc.options.pauseOnLostFocus = false;
+        itemsState();
         final Item item = ArenaItemParts.item(content);
         mc.setScreen(new TooltipScreen(item == null ? ItemStack.EMPTY : new ItemStack(item)));
     }

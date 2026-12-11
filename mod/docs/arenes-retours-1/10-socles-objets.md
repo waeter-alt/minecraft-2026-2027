@@ -43,6 +43,7 @@ Tâche T9 du chantier `arenes-retours-1` (conception : `conception.md`, §D.10).
 
 ## Corrigé après relecture
 - **Icônes des 3 effets dans la pile du HUD** : `ArenaHudLayer` délègue maintenant à `ItemClientParts.bonusEffect(type)`, comme le socle : invisibilité, vampirisme et peau de fer ont leur propre icône au lieu du trèfle (le changement est entré dans le commit 637ed052 de la jauge, qui a repris le fichier entier).
+- **UiShot `arene-objets` sans chevauchement** : les comptes à rebours de la pile tournaient pendant la mesure, et une seconde qui changeait entre deux images donnait « 12 » sur « 11 » (5 lignes `!`). `PickupShots` renvoie le même état à chaque cible, avec des durées multiples de 20 ticks : 18 captures aux 3 tailles, 0 ligne `!`.
 
 ## Ce qui n'est pas fait ou pas prouvé
 - **Modèles** : les 5 objets n'ont pas encore de modèle ni de texture (tâche T10, Blockbench) ; en attendant ils s'affichent en cube manquant. Ids à modéliser : `arena_grenade`, `arena_smoke_bomb`, `arena_lightning_flask`, `arena_jump_pearl`, `arena_last_chance_totem`.
