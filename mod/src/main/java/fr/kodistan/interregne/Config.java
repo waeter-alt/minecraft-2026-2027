@@ -477,9 +477,9 @@ public final class Config
       .comment("Couronnes to upgrade a Comptoir régional to levels 2, 3, 4 and 5, comma-separated")
       .define("comptoirUpgradeCosts", "200,400,800,1600");
 
-    public static final ModConfigSpec.IntValue COMPTOIR_STORAGE = BUILDER
-      .comment("Crates a Comptoir régional keeps itself when the colony has no warehouse (or a full one); production stops beyond")
-      .defineInRange("comptoirStorage", 32, 1, 10_000);
+    public static final ModConfigSpec.ConfigValue<String> COMPTOIR_RESERVE = BUILDER
+      .comment("Crates a Dépôt régional's reserve holds at levels 1 to 5, comma-separated; production stops when full")
+      .define("comptoirReserve", "48,60,80,120,240");
 
     public static final ModConfigSpec.IntValue COMPTOIR_CATCH_UP_MINUTES = BUILDER
       .comment("When a Comptoir's chunk loads again, it catches up on at most this many minutes of production (0 disables catch-up)")

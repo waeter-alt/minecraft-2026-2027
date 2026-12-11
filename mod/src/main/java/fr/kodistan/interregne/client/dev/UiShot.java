@@ -40,6 +40,8 @@ import java.util.stream.Stream;
  * only=intendance-short           (optional: comma-separated target names to keep)
  * sizes=1553x1011@4,854x480@2     (optional: window size and GUI scale per capture)
  * hover=x,y                       (optional: forced mouse position in GUI pixels, default off-screen)
+ * quit=true                       (optional: close the game once done; default true for a hidden client, see
+ *                                  {@link ArrierePlan}, unless screen=none, which opens a world for what comes next)
  * </pre>
  * Each target is captured at each size into {@code uishot/out/<target>_<w>x<h>_s<scale>.png}, then
  * {@code uishot/done.txt} lists the files and any error. The window and GUI scale are put back afterwards.
@@ -83,6 +85,7 @@ public final class UiShot
     private static int savedScale;
     private static IColonyView colony;
     private static int problems;
+    private static boolean quit;
 
     @SubscribeEvent
     public static void onScreenRender(final ScreenEvent.Render.Pre event)
@@ -184,6 +187,7 @@ public final class UiShot
         only = props.containsKey("only") ? List.of(props.getProperty("only").replace(" ", "").split(",")) : null;
         worldAsked = false;
         protectedPlayer = false;
+        quit = Boolean.parseBoolean(props.getProperty("quit", String.valueOf(ArrierePlan.ACTIF && !screen.equals("none"))).trim());
         commands = props.containsKey("commands") ? List.of(props.getProperty("commands").split(";")) : List.of();
         final String[] hover = props.getProperty("hover", "-1000,-1000").split(",");
         DevOverrides.hover = new int[] {Integer.parseInt(hover[0].trim()), Integer.parseInt(hover[1].trim())};
@@ -316,8 +320,7 @@ public final class UiShot
         final Window window = mc.getWindow();
         if (window.getWidth() != job.size().width() || window.getHeight() != job.size().height())
         {
-            GLFW.glfwRestoreWindow(window.getWindow());
-            GLFW.glfwSetWindowSize(window.getWindow(), job.size().width(), job.size().height());
+            ArrierePlan.redimensionner(window.getWindow(), job.size().width(), job.size().height());
         }
         mc.options.guiScale().set(job.size().scale());
         mc.resizeDisplay();
@@ -398,5 +401,9 @@ public final class UiShot
         InterregneMod.LOGGER.info("UiShot done: {} lines", report.size());
         colony = null;
         phase = Phase.IDLE;
+        if (quit)
+        {
+            mc.stop();
+        }
     }
 }

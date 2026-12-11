@@ -66,6 +66,10 @@ file = "config/kirriscasino.json"
 hash = "22a7e25ffd5ffbbbb568a3da479e6a9c284e2723acc6321653dd723d8576afc3"
 
 [[files]]
+file = "config/particular-common.toml"
+hash = "b7de211ece2532797292aa52e091b95b9b14049d87d7ff5f9ff5565b64df2330"
+
+[[files]]
 file = "interregne/musiques/assets/interregne/sounds.json"
 hash = "8220ce8f5d91754ba5d23f1eda08b4ee356daf5bda28ab642fb799a5d4a6e725"
 

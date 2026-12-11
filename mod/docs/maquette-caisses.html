@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Maquette — La récolte (mini-jeu des caisses)</title>
+<style>
+  :root { --bg:#1d1a16; --panel:#2b261f; --edge:#4a4034; --txt:#eee3cf; --dim:#a8987d; --gold:#f2c230; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--txt); font:14px/1.4 "Segoe UI",system-ui,sans-serif; display:flex; flex-direction:column; align-items:center; padding:18px; gap:14px; }
+  h1 { margin:0; font-size:20px; color:var(--gold); }
+  .sub { color:var(--dim); margin-top:-8px; text-align:center; }
+  .wrap { display:flex; gap:14px; align-items:flex-start; flex-wrap:wrap; justify-content:center; }
+  canvas { background:#241f19; border:3px solid var(--edge); display:block; max-width:100%; }
+  canvas.playing { cursor:none; }
+  .side { width:300px; background:var(--panel); border:2px solid var(--edge); padding:12px; display:flex; flex-direction:column; gap:10px; }
+  .side h2 { margin:0; font-size:15px; color:var(--gold); }
+  label { display:flex; justify-content:space-between; align-items:center; gap:8px; color:var(--dim); }
+  select, input[type=range] { flex:1; max-width:160px; }
+  select { background:#1d1a16; color:var(--txt); border:1px solid var(--edge); padding:3px; }
+  .gauge { height:16px; background:#1a1612; border:1px solid var(--edge); position:relative; }
+  .gauge > i { position:absolute; inset:0 auto 0 0; background:linear-gradient(#b98a4a,#8a6232); }
+  .gauge > span { position:absolute; inset:0; text-align:center; font-size:11px; line-height:16px; text-shadow:0 1px 0 #000; }
+  button { font:inherit; font-weight:600; padding:8px; border:2px solid #000; cursor:pointer; color:#fff; background:#3f7a2e; box-shadow:inset 0 -3px 0 rgba(0,0,0,.35); }
+  button.alt { background:#5a5045; }
+  button:disabled { background:#444; color:#888; cursor:default; }
+  .calc { background:#1d1a16; border:1px solid var(--edge); padding:8px; font-size:13px; min-height:60px; }
+  .calc b { color:var(--gold); }
+  .note { font-size:12px; color:var(--dim); }
+  .tune { font-size:12px; color:var(--dim); border-top:1px solid var(--edge); padding-top:8px; }
+  .tune code { color:var(--txt); }
+</style>
+</head>
+<body>
+<h1>La récolte</h1>
+<div class="sub">Mini-jeu de collecte du bâtiment à caisses. Les ressources de ta colonie tombent du ciel :<br>bouge la souris pour en attraper le maximum dans ta caisse en 10 s.</div>
+
+<div class="wrap">
+  <canvas id="cv" width="960" height="600"></canvas>
+
+  <div class="side">
+    <h2>Réserve du bâtiment</h2>
+    <label>Type de caisse <select id="type"></select></label>
+    <label>Niveau du Dépôt régional
+      <select id="lvl"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option></select>
+    </label>
+    <label>Caisses en réserve <input type="range" id="stock" min="0" max="28" value="17"></label>
+    <div class="gauge"><i id="gfill"></i><span id="gtxt"></span></div>
+    <div class="note">Les caisses ne partent plus seules à l'entrepôt : elles s'accumulent ici. Réserve pleine = le bâtiment s'arrête jusqu'à la collecte.</div>
+    <button id="play">Récolter (10 s)</button>
+    <button id="cash" class="alt">Envoyer à l'entrepôt sans jouer</button>
+    <div class="calc" id="calc">Joue une partie pour voir ton bonus.</div>
+    <div class="tune">
+      Réglages proposés (non validés) :<br>
+      <code>+1 %</code> par ressource attrapée, plafond <code>40 %</code> (comme les filons)<br>
+      ~50 ressources tombent en 10 s, de plus en plus vite<br>
+      Le tas, les paliers et les effets sont purement visuels.<br>
+      Réserve max par niveau du dépôt : <code>8 / 16 / 28 / 44 / 64</code>
+    </div>
+  </div>
+</div>
+
+<script>
+// ---------- réglages (NON VALIDÉS) ----------
+const GAME_S = 10, READY_S = 0.9;
+const PER_CATCH = 1, BONUS_MAX = 40;
+const CAP = [8, 16, 28, 44, 64];
+const RATE0 = 4, RATE1 = 8;          // ressources par seconde, au début et à la fin
+const FALL0 = 70, FALL1 = 140;       // vitesse de chute (px/s) au début et à la fin
+
+// paliers fêtés pendant la partie (visuels seulement)
+const MILESTONES = [
+  { n:10,  txt:"Petit tas !",        c:"#fff2c8" },
+  { n:20,  txt:"Beau tas !",         c:"#ffe27a" },
+  { n:30,  txt:"Gros tas !",         c:"#ffd040" },
+  { n:40,  txt:"BONUS MAX  +40 %",   c:"#9cf07a", max:true },
+  { n:50,  txt:"Une montagne !",     c:"#ffb040" },
+  { n:65,  txt:"DÉMESURÉ !!",        c:"#ff8a3a" },
+  { n:80,  txt:"LÉGENDAIRE",         c:"#ff5ad0" },
+];
+
+// ---------- skins ----------
+const SKINS = {
+  bois:    { name:"Caisse de bois",    wood:["#b8945a","#9c7a45","#6e5530"], band:"#4f7a34", stamp:"#4f7a34", item:"log",   heap:["#4a321c","#6b4a2b"], spark:"#e8c890" },
+  brique:  { name:"Caisse de briques", wood:["#c0703a","#a35b2c","#6e3a1c"], band:"#7a3b2a", stamp:"#c9442e", item:"brick", heap:["#5e2418","#8a3424"], spark:"#ff9a70" },
+  ble:     { name:"Caisse de blé",     wood:["#d8c99a","#c1b07c","#8a7a50"], band:"#b08a3a", stamp:"#d9a520", item:"wheat", heap:["#a07a22","#c99a30"], spark:"#fff0a0", rope:true },
+  pierre:  { name:"Caisse de pierre",  wood:["#6e5638","#5a4630","#3a2c1e"], band:"#8a8a8a", stamp:"#8a96a0", item:"stone", heap:["#4a4a4a","#6a6a6a"], spark:"#e8e8ff" },
+  minerai: { name:"Caisse de minerai", wood:["#4a3826","#3c2d1f","#261b12"], band:"#b0b4ba", stamp:"#3fa7c9", item:"ore",   heap:["#3a3a3a","#555555"], spark:"#7fe0ff", corners:true },
+};
+const TYPES = Object.keys(SKINS);
+
+// ---------- canvas ----------
+const cv = document.getElementById("cv"), g = cv.getContext("2d");
+const S = 3, W = 320, H = 200;
+const BOX_W = 38, BOX_H = 24, BOX_Y = 168;  // caisse : largeur, hauteur, bas
+const GROUND = 176;
+const R = (x,y,w,h,c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+function text(t, x, y, c="#eee3cf", size=7, align="left", scale=1) {
+  g.save(); g.setTransform(S*scale,0,0,S*scale, x*S, y*S);
+  g.font = `900 ${size}px "Segoe UI",sans-serif`; g.textAlign = align; g.textBaseline = "middle";
+  g.lineJoin = "round"; g.lineWidth = size*.28; g.strokeStyle = "rgba(0,0,0,.85)"; g.strokeText(t, 0, 0);
+  g.fillStyle = c; g.fillText(t, 0, 0);
+  g.restore();
+}
+const frac = v => v - Math.floor(v);
+const hash = (i, k) => frac(Math.sin(i*12.9898 + k*78.233)*43758.5453);
+
+// ---------- son ----------
+let ac;
+function beep(f, d=0.06, type="square", v=0.05, slide=0, delay=0) {
+  try {
+    ac = ac || new AudioContext();
+    const o = ac.createOscillator(), a = ac.createGain(), t = ac.currentTime + delay;
+    o.type = type; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(f*slide, t+d);
+    a.gain.setValueAtTime(0.0001, ac.currentTime); a.gain.setValueAtTime(v, t); a.gain.exponentialRampToValueAtTime(0.0001, t+d);
+    o.connect(a).connect(ac.destination); o.start(t); o.stop(t+d+.02);
+  } catch(e) {}
+}
+const SCALE = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19, 21, 23, 24]; // gamme majeure qui monte avec la série
+const note = st => 392 * Math.pow(2, SCALE[Math.min(st, SCALE.length-1)]/12);
+const sfx = {
+  catch: n => { beep(note(n), .09, "triangle", .08); beep(note(n)*2, .05, "sine", .03); beep(70, .08, "sine", .12, .5); },
+  miss:  () => beep(110, .14, "triangle", .05, .6),
+  bonk:  () => beep(220, .05, "square", .03, .7),
+  tick:  () => beep(500, .05, "square", .03),
+  milestone: big => { [0,4,7,12,16].forEach((s,i) => beep(523*Math.pow(2,s/12), .16, "triangle", .07, 0, i*.06)); if (big) [0,4,7,12].forEach((s,i)=>beep(1046*Math.pow(2,s/12), .25, "sine", .05, 0, .32+i*.05)); },
+  end:   () => { [0,4,7,12].forEach((s,i)=>beep(392*Math.pow(2,s/12), .2, "triangle", .07, 0, i*.1)); },
+};
+
+// ---------- sprites des ressources (≈ 10 px, centrés) ----------
+function item(kind, x, y, rot=0, s=1) {
+  g.save(); g.translate(x, y); g.rotate(rot); g.scale(s, s);
+  if (kind === "log") { R(-6,-3,12,6,"#6b4a2b"); R(-6,-3,12,1,"#8a6236"); R(4,-3,2,6,"#c9a46a"); R(5,-1,1,2,"#8a6a3a"); }
+  if (kind === "brick") { R(-6,-3,12,6,"#a33f2a"); R(-6,-3,12,1,"#cf5a3c"); R(-1,-3,1,3,"#6e2a1c"); R(-6,0,12,1,"#6e2a1c"); R(3,0,1,3,"#6e2a1c"); }
+  if (kind === "wheat") wheatStalk();
+  if (kind === "stone") { R(-5,-4,10,8,"#7d7d7d"); R(-5,-4,10,1,"#a5a5a5"); R(-2,-1,3,2,"#9a9a9a"); R(-5,3,10,1,"#5c5c5c"); }
+  if (kind === "ore") { R(-5,-4,10,8,"#6d6d6d"); R(-5,-4,10,1,"#8f8f8f"); R(-3,-2,2,2,"#e6c84a"); R(1,0,2,2,"#3fa7c9"); R(2,-3,2,1,"#d07a4a"); R(-2,2,2,1,"#3fa7c9"); }
+  g.restore();
+}
+
+// un brin de blé : tige, feuille, épi en grains alternés avec leurs barbes (≈ 9 x 17, centré)
+function wheatStalk() {
+  const P = (x,y,c,w=1,h=1) => R(x, y, w, h, c);
+  P(0, 1, "#c2a948", 1, 4); P(1, 1, "#9c8530", .5, 4);
+  P(-.5, 5, "#b39c3e", 1, 4); P(.5, 5, "#8d7a2c", .5, 4);
+  P(-.5, 4, "#8d7a2c", 1.5, .7);
+  P(-1.5, 3.5, "#a9b348"); P(-2.5, 2.5, "#a9b348"); P(-3.5, 2, "#c0c45a"); P(-2.5, 3.5, "#7f8a34");
+  P(0, -7, "#caa23a", 1, 8);
+  const rows = [[1,-1.5,2],[0,-2.5,2],[1,-3.5,1.8],[0,-4.5,1.8],[1,-5.5,1.6],[0,-6.5,1.5]];
+  g.strokeStyle = "rgba(240,214,120,.9)"; g.lineWidth = .35;
+  rows.forEach(([side, y, s], i) => {
+    const x = side ? .6 : -s + .4;
+    P(x, y-s/2, "#d9ac3c", s, s);
+    P(x + (side ? 0 : s*.4), y-s/2, "#f5d977", s*.6, s*.5);
+    P(x + (side ? s*.5 : 0), y+s*.2, "#b07f26", s*.5, s*.3);
+    const dir = side ? 1 : -1, bx = side ? x+s*.7 : x+s*.3, by = y-s/2+.2;
+    g.beginPath(); g.moveTo(bx, by); g.lineTo(bx + dir*(1.4+i*.1), by - 3.2); g.stroke();
+  });
+  P(-.1, -8.5, "#f0cf62", 1.2, 1.3);
+  g.beginPath(); g.moveTo(.5, -8.5); g.lineTo(.4, -11.5); g.moveTo(.3, -8.4); g.lineTo(-.8, -11); g.moveTo(.7, -8.4); g.lineTo(1.8, -11); g.stroke();
+}
+
+// ---------- le tas : UNE forme qui gonfle à chaque prise ----------
+// Hauteur visée selon le nombre de prises ; la hauteur affichée la suit avec un ressort (rebond à chaque prise).
+const heapHeight = n => n <= 0 ? 0 : 5 + 3.3*Math.pow(n, .76);
+function heapShape(h, wb) {
+  g.beginPath();
+  g.moveTo(-wb/2, 0);
+  g.bezierCurveTo(-wb/2, -h*.55, -wb*.22, -h, 0, -h);
+  g.bezierCurveTo(wb*.22, -h, wb/2, -h*.55, wb/2, 0);
+  g.closePath();
+}
+function drawHeap(sk, cx, rimY, h, squash, t, glow) {
+  if (h < .5) return;
+  const wb = Math.max(BOX_W - 6, h*1.55);
+  g.save();
+  g.translate(cx, rimY + 2);
+  g.scale(1 + squash*.10, 1 - squash*.12);           // écrasé puis rebondit à chaque prise
+  // halo doré une fois le bonus max atteint
+  if (glow > 0) {
+    g.save(); g.globalAlpha = .35*glow;
+    for (let k=0;k<10;k++) {
+      const a = t*.6 + k*Math.PI/5;
+      g.fillStyle = k%2 ? "#ffe680" : "#fff6c0";
+      g.beginPath(); g.moveTo(0, -h*.55);
+      g.lineTo(Math.cos(a)*220, -h*.55 + Math.sin(a)*220); g.lineTo(Math.cos(a+.18)*220, -h*.55 + Math.sin(a+.18)*220);
+      g.fill();
+    }
+    g.restore();
+  }
+  // masse du tas
+  heapShape(h, wb); g.fillStyle = sk.heap[0]; g.fill();
+  g.save(); heapShape(h*.92, wb*.9); g.fillStyle = sk.heap[1]; g.fill(); g.restore();
+  // ressources posées sur la masse : un treillis fixe en coordonnées relatives, qui grossit avec le tas
+  const ROWS = 6, s = Math.max(.55, h/ROWS/5.2);
+  for (let j=ROWS-1;j>=0;j--) {
+    const v = (j+.45)/ROWS;
+    const half = wb/2 * Math.pow(1 - Math.pow(v, 1.8), .55);
+    const cols = Math.max(1, Math.round(7*Math.pow(1-v, .6)));
+    for (let c=0;c<cols;c++) {
+      const id = j*11 + c;
+      const u = cols === 1 ? 0 : (c/(cols-1))*2 - 1;
+      const x = u*half*.82 + (hash(id,1)-.5)*s*4;
+      const y = -v*h + (hash(id,2)-.5)*s*3;
+      item(sk.item, x, y, (hash(id,3)-.5)*1.1, s);
+    }
+  }
+  // éclat sur le sommet
+  const tw = (Math.sin(t*5) + 1)/2;
+  g.globalAlpha = .5 + tw*.5; star(wb*.12, -h*.85, 1.5 + tw*1.5, "#fffbe0"); g.globalAlpha = 1;
+  g.restore();
+}
+function star(x, y, r, c) {
+  g.fillStyle = c; g.beginPath();
+  for (let k=0;k<8;k++) { const a = k*Math.PI/4, rr = k%2 ? r*.35 : r; g.lineTo(x + Math.cos(a)*rr, y + Math.sin(a)*rr); }
+  g.fill();
+}
+
+// ---------- la cité impériale au loin ----------
+// Silhouette voilée par la brume (couleurs tirées vers le ciel) : remparts crénelés, tours rondes à toit conique
+// rouge, porte à deux tours, toits rouges des maisons, cathédrale à flèche, palais en haut de la colline.
+// Bannières aux couleurs de l'Empire (rouge profond et or), qui flottent.
+const HAZE = { stone:"#c6ccd4", stone2:"#b2bac6", dark:"#9ba6b6", roof:"#c48a84", roof2:"#b17872", win:"#8f9bb0",
+               hill:"#93b386", hill2:"#86a97a", red:"#b0606c", gold:"#e2c68e" };
+function hazeTower(x, base, w, h, roofH, flag, t, phase=0) {
+  R(x - w/2, base - h, w, h, HAZE.stone);
+  R(x + w/2 - w*.3, base - h, w*.3, h, HAZE.stone2);                        // ombre du côté droit
+  for (let k=0;k<3;k++) R(x - w/2 + k*(w/3) + .5, base - h - 1.5, w/3 - 1.5, 1.5, HAZE.stone); // créneaux
+  R(x - .6, base - h*.6, 1.2, 2.2, HAZE.win);
+  g.fillStyle = HAZE.roof; g.beginPath();
+  g.moveTo(x - w/2 - 1.2, base - h); g.lineTo(x, base - h - roofH); g.lineTo(x + w/2 + 1.2, base - h); g.fill();
+  g.fillStyle = HAZE.roof2; g.beginPath();
+  g.moveTo(x, base - h - roofH); g.lineTo(x + w/2 + 1.2, base - h); g.lineTo(x + w*.15, base - h); g.fill();
+  if (flag) pennant(x, base - h - roofH, t, phase, flag === "big");
+}
+function pennant(x, top, t, phase, big) {
+  const L = big ? 9 : 6, Hh = big ? 4 : 2.4;
+  R(x - .3, top - (big ? 6 : 4), .6, big ? 6 : 4, HAZE.dark);
+  const y0 = top - (big ? 6 : 4);
+  g.fillStyle = HAZE.red; g.beginPath(); g.moveTo(x, y0);
+  for (let k=0;k<=6;k++) { const u = k/6; g.lineTo(x + u*L, y0 + Math.sin(t*4 + phase + u*3)*u*1.2 + u*Hh*.15); }
+  for (let k=6;k>=0;k--) { const u = k/6; g.lineTo(x + u*L, y0 + Hh*(1 - u*.45) + Math.sin(t*4 + phase + u*3)*u*1.2); }
+  g.fill();
+  if (big) { g.fillStyle = HAZE.gold; g.fillRect(x + 2.5, y0 + 1.2 + Math.sin(t*4+phase+1)*.4, 1.6, 1.6); }
+}
+function imperialCity(t) {
+  // colline lointaine qui porte la cité
+  g.fillStyle = HAZE.hill2; g.beginPath(); g.moveTo(120, 150);
+  g.bezierCurveTo(160, 118, 200, 112, 235, 110); g.bezierCurveTo(275, 108, 310, 120, 345, 150); g.fill();
+  // maisons derrière les remparts, étagées sur la pente
+  const houses = [[176,122],[184,119],[193,117],[204,114],[214,113],[244,112],[256,113],[266,115],[277,118],[287,121],[297,124]];
+  houses.forEach(([x, y], i) => {
+    const w = 7 + (i%3), h = 5 + (i%2)*2;
+    R(x - w/2, y - h, w, h, i%2 ? HAZE.stone : "#d2d0c8");
+    g.fillStyle = i%4 === 3 ? HAZE.dark : HAZE.roof; g.beginPath();
+    g.moveTo(x - w/2 - 1, y - h); g.lineTo(x, y - h - 5 - (i%2)*2); g.lineTo(x + w/2 + 1, y - h); g.fill();
+    R(x - 1, y - h + 2, 1, 1.5, HAZE.win);
+  });
+  // cathédrale : nef, clocher à horloge et flèche
+  R(186, 103, 16, 12, HAZE.stone); R(196, 103, 6, 12, HAZE.stone2);
+  g.fillStyle = HAZE.roof2; g.beginPath(); g.moveTo(185, 103); g.lineTo(194, 97); g.lineTo(203, 103); g.fill();
+  R(180, 84, 7, 31, HAZE.stone); R(185, 84, 2, 31, HAZE.stone2);
+  g.fillStyle = "#e8e4d6"; g.beginPath(); g.arc(183.5, 90, 1.8, 0, 7); g.fill();
+  R(183.2, 88.8, .5, 1.4, HAZE.dark);
+  g.fillStyle = HAZE.dark; g.beginPath(); g.moveTo(179.5, 84); g.lineTo(183.5, 66); g.lineTo(187.5, 84); g.fill();
+  R(183.2, 63, .6, 3, HAZE.dark); R(182.3, 64, 2.4, .6, HAZE.dark);
+  // palais en haut de la colline : donjon carré et ses tourelles
+  R(222, 86, 26, 26, HAZE.stone); R(240, 86, 8, 26, HAZE.stone2);
+  for (let k=0;k<6;k++) R(222 + k*4.4, 84, 2.6, 2, HAZE.stone);
+  for (let k=0;k<3;k++) { R(226 + k*7, 92, 2, 3.5, HAZE.win); R(226 + k*7, 101, 2, 3.5, HAZE.win); }
+  hazeTower(235, 86, 9, 10, 13, "big", t, 0);
+  hazeTower(221, 92, 6, 8, 9, "small", t, 1.3);
+  hazeTower(249, 92, 6, 8, 9, "small", t, 2.1);
+  // longue bannière de l'Empire sur la façade du palais
+  const sway = Math.sin(t*2)*.4;
+  R(233.5 + sway, 96, 3, 11, HAZE.red); R(234.4 + sway, 99, 1.2, 1.2, HAZE.gold); R(233.5 + sway, 107, 3, 1, HAZE.gold);
+  // remparts crénelés
+  R(150, 124, 175, 14, HAZE.stone); R(150, 134, 175, 4, HAZE.stone2);
+  for (let x=150; x<325; x+=4) R(x, 122, 2.4, 2, HAZE.stone);
+  // tours rondes des remparts
+  [[156, 0.4], [196, 1.9], [282, 2.7], [318, 3.5]].forEach(([x, ph]) => hazeTower(x, 138, 9, 22, 11, "small", t, ph));
+  // porte : deux tours rondes, arc en ogive, bannières
+  hazeTower(232, 138, 10, 26, 12, "small", t, .8);
+  hazeTower(252, 138, 10, 26, 12, "small", t, 1.6);
+  R(237, 120, 10, 18, HAZE.stone);
+  g.fillStyle = HAZE.dark; g.beginPath(); g.moveTo(239, 138); g.lineTo(239, 130); g.quadraticCurveTo(242, 124, 245, 130); g.lineTo(245, 138); g.fill();
+  R(240.5, 129, 3, .5, "#7e889a"); R(240.5, 132, 3, .5, "#7e889a"); // herse
+  R(229.5, 124, 2, 7, HAZE.red); R(252.5, 124, 2, 7, HAZE.red); R(229.5, 124, 2, 1, HAZE.gold); R(252.5, 124, 2, 1, HAZE.gold);
+  // voile de brume pour pousser le tout au loin
+  const fog = g.createLinearGradient(0, 60, 0, 150);
+  fog.addColorStop(0, "rgba(169,198,216,0)"); fog.addColorStop(1, "rgba(169,198,216,.45)");
+  g.fillStyle = fog; g.fillRect(140, 60, 200, 90);
+}
+
+// ---------- caisse du joueur (ouverte, vue de face) ----------
+function box(cx, sk, squash) {
+  const w = BOX_W*(1+squash*.12), h = BOX_H*(1-squash*.15), x = cx - w/2, y = BOX_Y - h;
+  R(x+2, BOX_Y, w-4, 3, "rgba(0,0,0,.35)");
+  R(x, y, w, h, sk.wood[0]);
+  for (let i=5;i<h;i+=5) R(x, y+i, w, 1, sk.wood[2]);
+  R(x, y, 3, h, sk.wood[1]); R(x+w-3, y, 3, h, sk.wood[1]); R(x, y+h-3, w, 3, sk.wood[1]); R(x, y, w, 3, sk.wood[1]);
+  if (sk.corners) for (const [a,b] of [[0,0],[w-5,0],[0,h-5],[w-5,h-5]]) R(x+a, y+b, 5, 5, sk.band);
+  else if (sk.rope) { R(x+w/3, y, 2, h, "#c9b070"); R(x+2*w/3, y, 2, h, "#c9b070"); }
+  else { R(x, y+7, w, 2, sk.band); }
+  R(cx-4, y+h/2, 8, 6, sk.stamp); R(cx-2, y+h/2+2, 4, 2, "rgba(255,255,255,.35)");
+  return y;
+}
+
+// ---------- état ----------
+let st = null, lastResult = null, mouseX = 160;
+const floaters = [], parts = [];
+
+function start() {
+  st = { type:document.getElementById("type").value, t:-READY_S, ticked:4, bx:mouseX, vx:0,
+         items:[], spawn:0, caught:0, missed:0, streak:0, best:0, squash:0, over:false,
+         hx:0, hv:0, hsq:0, shake:0, flash:0, punch:0, banner:null, next:0, glow:0, zoom:1 };
+  cv.classList.add("playing");
+  document.getElementById("play").disabled = true;
+  document.getElementById("cash").disabled = true;
+  document.getElementById("calc").textContent = "Partie en cours…";
+}
+const bonusOf = n => Math.min(BONUS_MAX, n*PER_CATCH);
+
+function spawnItem(p) {
+  const fall = FALL0 + (FALL1-FALL0)*p;
+  const last = st.items.length ? st.items[st.items.length-1].x : 160;
+  const spread = 60 + 140*p;
+  let x = last + (Math.random()*2-1)*spread;
+  x = Math.max(12, Math.min(W-12, x));
+  st.items.push({ x, y:-8, vy:fall*(0.85+Math.random()*.3), vx:(Math.random()-.5)*12*p, rot:Math.random()*6, vr:(Math.random()-.5)*4, bounced:false });
+}
+
+function burst(x, y, n, colors, speed=60, life=.6, size=1.5) {
+  for (let k=0;k<n;k++) {
+    const a = Math.random()*Math.PI*2, v = speed*(.4 + Math.random()*.8);
+    parts.push({ x, y, vx:Math.cos(a)*v, vy:Math.sin(a)*v - speed*.5, t:0, life:life*(.6+Math.random()*.6), c:colors[k%colors.length], size, star:Math.random()<.35 });
+  }
+}
+
+function onCatch(it, sk) {
+  st.caught++; st.streak++; st.best = Math.max(st.best, st.streak);
+  st.squash = 1; st.hsq = 1; st.hv += 18; st.punch = 1; st.shake = Math.max(st.shake, .06);
+  sfx.catch(st.streak);
+  const rimY = BOX_Y - BOX_H;
+  burst(it.x, rimY - 2, 6 + Math.min(10, st.streak), [sk.spark, "#ffffff", "#ffe680"], 55, .5);
+  const big = st.streak >= 5;
+  floaters.push({ x:it.x, y:rimY - 8, t:0, txt:"+1 %", c: big ? "#9cf07a" : "#fff2c8", size: 6 + Math.min(4, st.streak*.3) });
+  if (st.streak % 5 === 0) {
+    floaters.push({ x:st.bx, y:rimY - 24 - heapHeight(st.caught), t:0, txt:`Série ×${st.streak} !`, c:"#9cf07a", size:8 });
+    burst(st.bx, rimY - heapHeight(st.caught), 16, ["#9cf07a", "#fff", sk.spark], 80, .7, 2);
+  }
+  const m = MILESTONES[st.next];
+  if (m && st.caught >= m.n) {
+    st.next++;
+    st.banner = { txt:m.txt, c:m.c, t:0 };
+    st.shake = m.max ? .5 : .3; st.flash = m.max ? 1 : .6; st.hv += 30;
+    sfx.milestone(m.max);
+    const top = rimY - heapHeight(st.caught);
+    burst(st.bx, top, m.max ? 70 : 40, ["#ffe680", "#ff8a3a", "#9cf07a", "#7fe0ff", "#ff5ad0", "#fff"], m.max ? 150 : 110, 1.2, 2.2);
+  }
+}
+
+function finish() {
+  st.over = true; st.overT = 0; st.items.length = 0;
+  lastResult = { caught:st.caught, missed:st.missed, best:st.best, bonus:bonusOf(st.caught) };
+  cv.classList.remove("playing");
+  sfx.end();
+  burst(st.bx, BOX_Y - BOX_H - heapHeight(st.caught), 60, ["#ffe680", "#ff8a3a", "#9cf07a", "#7fe0ff", "#ff5ad0", "#fff"], 140, 1.6, 2.2);
+  document.getElementById("play").disabled = false;
+  document.getElementById("cash").disabled = false;
+  document.getElementById("play").textContent = "Rejouer (10 s)";
+  showCalc();
+}
+
+cv.addEventListener("mousemove", e => { const b = cv.getBoundingClientRect(); mouseX = (e.clientX-b.left)*W/b.width; });
+
+// ---------- boucle ----------
+let prev = performance.now();
+function frame(now) {
+  const dt = Math.min(.05, (now-prev)/1000); prev = now;
+  const t = now/1000;
+  const sk = SKINS[st ? st.type : document.getElementById("type").value];
+  const rimY = BOX_Y - BOX_H;
+
+  if (st) {
+    // ressort du tas : la hauteur affichée suit la vraie, dépasse, et revient
+    const target = heapHeight(st.caught);
+    st.hv += ((target - st.hx)*220 - st.hv*14)*dt; st.hx += st.hv*dt;
+    st.hsq = Math.max(0, st.hsq - dt*6); st.squash = Math.max(0, st.squash - dt*5);
+    st.shake = Math.max(0, st.shake - dt); st.flash = Math.max(0, st.flash - dt*2.5); st.punch = Math.max(0, st.punch - dt*5);
+    st.glow += ((st.caught >= BONUS_MAX ? 1 : 0) - st.glow)*Math.min(1, dt*3);
+    // la caméra recule un peu quand le tas devient énorme
+    const wantZoom = Math.min(1, 150 / (BOX_H + st.hx + 40));
+    st.zoom += (Math.max(.62, wantZoom) - st.zoom)*Math.min(1, dt*3);
+    if (st.banner) { st.banner.t += dt; if (st.banner.t > 1.6) st.banner = null; }
+  }
+
+  if (st && !st.over) {
+    st.t += dt;
+    const worldX = (mouseX - W/2*(1 - st.zoom))/st.zoom;   // la souris suit la caisse même caméra reculée
+    const tx = Math.max(BOX_W/2, Math.min(W-BOX_W/2, worldX));
+    const nx = st.bx + (tx - st.bx)*Math.min(1, dt*16);
+    st.vx = (nx - st.bx)/dt; st.bx = nx;
+    if (st.t < 0) { const n = Math.ceil(-st.t/0.3); if (n < st.ticked) { st.ticked = n; sfx.tick(); } }
+    else {
+      const p = Math.min(1, st.t/GAME_S);
+      st.spawn -= dt;
+      if (st.spawn <= 0) { spawnItem(p); st.spawn = 1/(RATE0 + (RATE1-RATE0)*p); }
+      for (let i=st.items.length-1;i>=0;i--) {
+        const it = st.items[i], py = it.y;
+        it.vy += 60*dt; it.y += it.vy*dt; it.x += it.vx*dt; it.rot += it.vr*dt;
+        if (!it.bounced && py < rimY && it.y >= rimY) {
+          const dx = it.x - st.bx;
+          if (Math.abs(dx) < BOX_W/2 - 3) { st.items.splice(i,1); onCatch(it, sk); continue; }
+          if (Math.abs(dx) < BOX_W/2 + 4) { it.bounced = true; it.vy = -60; it.vx = Math.sign(dx||1)*70; it.vr *= 3; sfx.bonk(); }
+        }
+        if (it.y > GROUND) {
+          st.items.splice(i,1); st.missed++;
+          if (st.streak >= 5) floaters.push({ x:it.x, y:GROUND-10, t:0, txt:"série perdue", c:"#c9b8a0", size:5.5 });
+          st.streak = 0; sfx.miss();
+          burst(it.x, GROUND, 5, ["#6e5a40", "#8a7050"], 30, .4);
+        }
+      }
+      if (st.t >= GAME_S) finish();
+    }
+  } else if (st && st.over) st.overT += dt;
+
+  // ----- dessin du monde (avec zoom et tremblement) -----
+  const zoom = st ? st.zoom : 1;
+  const shx = st && st.shake ? (Math.random()-.5)*st.shake*10 : 0, shy = st && st.shake ? (Math.random()-.5)*st.shake*10 : 0;
+  g.setTransform(S,0,0,S,0,0);
+  const sky = g.createLinearGradient(0,0,0,H); sky.addColorStop(0,"#5b88b8"); sky.addColorStop(1,"#a9c6d8");
+  g.fillStyle = sky; g.fillRect(0,0,W,H);
+  g.setTransform(S*zoom,0,0,S*zoom, S*(W/2*(1-zoom) + shx), S*(GROUND*(1-zoom) + shy));
+  R(-200, 30, 30, 6, "rgba(255,255,255,.7)"); R(30, 30, 30, 6, "rgba(255,255,255,.7)"); R(36, 26, 18, 4, "rgba(255,255,255,.7)");
+  R(220, 46, 40, 6, "rgba(255,255,255,.6)"); R(228, 42, 22, 4, "rgba(255,255,255,.6)");
+  imperialCity(t);
+  g.fillStyle = "#6f9a4a"; g.beginPath(); g.moveTo(-200,150); for (let x=-200;x<=W+200;x+=8) g.lineTo(x, 140+Math.sin(x/37)*10); g.lineTo(W+200,H+80); g.lineTo(-200,H+80); g.fill();
+  R(-200, GROUND, W+400, 120, "#5c8a3a"); R(-200, GROUND, W+400, 2, "#7fb24f"); R(-200, GROUND+6, W+400, 120, "#7a5a3a");
+  for (let x=-200;x<W+200;x+=16) R(x+((x/16)%2)*6, GROUND+10, 4, 3, "#6a4c30");
+
+  const bx = st ? st.bx : 160;
+  box(bx, sk, st ? st.squash : 0);
+  drawHeap(sk, bx, rimY, st ? Math.max(0, st.hx) : heapHeight(12), st ? st.hsq : 0, t, st ? st.glow : 0);
+
+  // ressources en vol, devant le tas
+  if (st && !st.over) for (const it of st.items)
+    item(sk.item, it.x, it.y, sk.item === "wheat" && !it.bounced ? Math.sin(now/180 + it.rot*3)*.45 : it.rot, 1.1);
+
+  for (let i=parts.length-1;i>=0;i--) {
+    const p = parts[i]; p.t += dt; p.vy += 160*dt; p.vx *= (1 - dt*1.5); p.x += p.vx*dt; p.y += p.vy*dt;
+    if (p.t > p.life) { parts.splice(i,1); continue; }
+    g.globalAlpha = 1 - p.t/p.life;
+    if (p.star) star(p.x, p.y, p.size*1.4, p.c); else R(p.x-p.size/2, p.y-p.size/2, p.size, p.size, p.c);
+    g.globalAlpha = 1;
+  }
+  for (let i=floaters.length-1;i>=0;i--) {
+    const f = floaters[i]; f.t += dt; if (f.t > .9) { floaters.splice(i,1); continue; }
+    const pop = f.t < .12 ? 1 + (1 - f.t/.12)*.8 : 1;
+    g.save(); g.globalAlpha = 1 - Math.max(0, f.t-.5)/.4;
+    const m = g.getTransform();
+    const sx = m.a*f.x + m.e, sy = m.d*(f.y - f.t*20) + m.f;
+    g.setTransform(1,0,0,1,0,0);
+    text(f.txt, sx/S, sy/S, f.c, f.size || 6.5, "center", pop);
+    g.restore();
+  }
+
+  // ----- HUD (sans zoom) -----
+  g.setTransform(S,0,0,S,0,0);
+  if (st && st.flash) { g.globalAlpha = st.flash*.35; R(0,0,W,H,"#fff8d0"); g.globalAlpha = 1; }
+  R(8, 8, W-16, 5, "rgba(0,0,0,.4)");
+  const tf = st ? Math.max(0, Math.min(1, 1 - Math.max(0, st.t)/GAME_S)) : 1;
+  R(9, 9, (W-18)*tf, 3, tf < .3 ? "#e0574a" : "#f2c230");
+  text(sk.name, 10, 21, "#fff2c8", 7);
+  // jauge de bonus qui se remplit, avec un chiffre qui « saute » à chaque prise
+  const b = st ? bonusOf(st.caught) : 0;
+  const gx = W-118, gy = 17, gw = 108;
+  R(gx, gy, gw, 8, "rgba(0,0,0,.45)");
+  const full = b >= BONUS_MAX;
+  R(gx+1, gy+1, (gw-2)*b/BONUS_MAX, 6, full ? `hsl(${(t*200)%360},90%,65%)` : "#f2c230");
+  R(gx+1, gy+1, (gw-2)*b/BONUS_MAX, 2, "rgba(255,255,255,.35)");
+  text(`+${b} %`, gx - 4, gy + 4, full ? "#9cf07a" : "#fff2c8", 8, "right", 1 + (st ? st.punch*.45 : 0));
+  if (st && st.streak >= 3 && !st.over) text(`Série ×${st.streak}`, W-10, 32, "#9cf07a", 6, "right", 1 + st.punch*.25);
+
+  if (st && st.banner) {
+    const bt = st.banner.t;
+    const sc = bt < .18 ? .3 + bt/.18*1.1 : bt < .3 ? 1.4 - (bt-.18)/.12*.4 : 1;
+    g.globalAlpha = bt > 1.2 ? 1 - (bt-1.2)/.4 : 1;
+    text(st.banner.txt, W/2, 58, st.banner.c, 13, "center", sc);
+    g.globalAlpha = 1;
+  }
+  if (st && st.t < 0 && !st.over) text(String(Math.ceil(-st.t/0.3)), W/2, 80, "#fff2c8", 24, "center", 1 + frac(-st.t/0.3)*.4);
+  if (!st) text("Clique sur « Récolter » →", W/2, 70, "#fff2c8", 8, "center");
+
+  if (st && st.over) {
+    g.globalAlpha = Math.min(1, st.overT*4);
+    R(50, 30, 220, 46, "rgba(20,16,12,.9)"); R(50, 30, 220, 2, "#f2c230");
+    text(`Récolte terminée !  +${lastResult.bonus} %${lastResult.bonus >= BONUS_MAX ? " (max)" : ""}`, 160, 42, "#f2c230", 8.5, "center");
+    text(`${lastResult.caught} attrapées · ${lastResult.missed} tombées · meilleure série ${lastResult.best}`, 160, 56, "#eee3cf", 6, "center");
+    text("Encaisse la réserve à droite →", 160, 68, "#a8987d", 5.5, "center");
+    g.globalAlpha = 1;
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// ---------- panneau réserve ----------
+const $type = document.getElementById("type"), $lvl = document.getElementById("lvl"), $stock = document.getElementById("stock");
+for (const t of TYPES) { const o = document.createElement("option"); o.value = t; o.textContent = SKINS[t].name; $type.appendChild(o); }
+let carry = 0;
+function refreshGauge() {
+  const cap = CAP[$lvl.value-1];
+  $stock.max = cap; if (+$stock.value > cap) $stock.value = cap;
+  document.getElementById("gfill").style.width = (100*$stock.value/cap) + "%";
+  document.getElementById("gtxt").textContent = `${$stock.value} / ${cap} caisses${+$stock.value>=cap ? " — PLEIN, production arrêtée" : ""}`;
+}
+function showCalc() {
+  const n = +$stock.value, b = lastResult ? lastResult.bonus : 0;
+  const raw = n*(1+b/100) + carry, sent = Math.floor(raw);
+  document.getElementById("calc").innerHTML =
+    `${n} en réserve × <b>${(1+b/100).toFixed(2)}</b>${carry ? ` + ${carry.toFixed(2)} reporté` : ""} = ${raw.toFixed(2)}<br>` +
+    `→ <b>${sent} caisses</b> vers l'entrepôt` + (b ? ` (dont <b>${sent-n}</b> de bonus)` : "") +
+    (raw-sent > 0.001 ? `<br><span class="note">${(raw-sent).toFixed(2)} reporté à la prochaine collecte</span>` : "");
+}
+document.getElementById("play").onclick = e => { e.target.blur(); if (+$stock.value > 0) start(); else document.getElementById("calc").textContent = "Réserve vide : rien à collecter."; };
+document.getElementById("cash").onclick = () => {
+  const n = +$stock.value, b = lastResult ? lastResult.bonus : 0;
+  const raw = n*(1+b/100) + carry, sent = Math.floor(raw);
+  carry = raw - sent;
+  document.getElementById("calc").innerHTML = `<b>${sent} caisses</b> envoyées à l'entrepôt${b ? ` (bonus +${b} %)` : ""}. Réserve vidée.`;
+  $stock.value = 0; lastResult = null; st = null; refreshGauge();
+  document.getElementById("play").textContent = "Récolter (10 s)";
+};
+$lvl.onchange = () => { refreshGauge(); if (lastResult) showCalc(); };
+$stock.oninput = () => { refreshGauge(); if (lastResult) showCalc(); };
+$type.onchange = () => { if (!st || st.over) st = null; };
+refreshGauge();
+</script>
+</body>
+</html>

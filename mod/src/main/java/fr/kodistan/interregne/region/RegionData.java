@@ -24,8 +24,9 @@ public final class RegionData extends SavedData
     private final Map<String, Comptoir> comptoirs = new HashMap<>();
 
     /**
-     * A colony's Comptoir: where it stands (null when not placed), its level, crates kept inside,
-     * production progress in ticks and the game time it was last advanced.
+     * A colony's Comptoir: where it stands (null when not placed), its level, its reserve of crates (capped by level),
+     * production progress in ticks and the game time it was last advanced; the thousandths of a crate carried from one
+     * cash to the next; and crates pillaged from other colonies, by crate ordinal, held outside the cap.
      */
     public static final class Comptoir
     {
@@ -35,6 +36,18 @@ public final class RegionData extends SavedData
         public int      stock;
         public long     progress;
         public long     lastTime = -1;
+        public int      carryMilli;
+        public final int[] spoils = new int[Crate.values().length];
+
+        public int spoilTotal()
+        {
+            int total = 0;
+            for (final int spoil : spoils)
+            {
+                total += spoil;
+            }
+            return total;
+        }
     }
 
     public static RegionData get(final MinecraftServer server)
@@ -115,6 +128,19 @@ public final class RegionData extends SavedData
             entry.putInt("stock", comptoir.stock);
             entry.putLong("progress", comptoir.progress);
             entry.putLong("lastTime", comptoir.lastTime);
+            entry.putInt("carryMilli", comptoir.carryMilli);
+            final CompoundTag spoilTag = new CompoundTag();
+            for (final Crate crate : Crate.values())
+            {
+                if (comptoir.spoils[crate.ordinal()] > 0)
+                {
+                    spoilTag.putInt(crate.id(), comptoir.spoils[crate.ordinal()]);
+                }
+            }
+            if (!spoilTag.isEmpty())
+            {
+                entry.put("spoils", spoilTag);
+            }
             comptoirTag.put(colony, entry);
         });
         tag.put("comptoirs", comptoirTag);
@@ -143,6 +169,17 @@ public final class RegionData extends SavedData
             comptoir.stock = entry.getInt("stock");
             comptoir.progress = entry.getLong("progress");
             comptoir.lastTime = entry.getLong("lastTime");
+            // Saves from before La récolte have neither key: no carry, no spoils
+            comptoir.carryMilli = Math.clamp(entry.getInt("carryMilli"), 0, DepotTuning.MILLI - 1);
+            final CompoundTag spoilTag = entry.getCompound("spoils");
+            for (final String id : spoilTag.getAllKeys())
+            {
+                final Crate crate = Crate.byId(id);
+                if (crate != null)
+                {
+                    comptoir.spoils[crate.ordinal()] = Math.max(0, spoilTag.getInt(id));
+                }
+            }
             data.comptoirs.put(colony, comptoir);
         }
         return data;
