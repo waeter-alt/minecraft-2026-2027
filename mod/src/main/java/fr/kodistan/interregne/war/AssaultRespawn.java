@@ -48,7 +48,7 @@ public final class AssaultRespawn
     static final int WAIT_CAP   = 30;
 
     /** How far from the defender's town hall a death still counts as fought in the assault. */
-    static final int ZONE = 192;
+    public static final int ZONE = 192;
 
     static final int PROTECTION_TICKS = 60;
 

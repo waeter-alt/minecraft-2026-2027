@@ -22,6 +22,7 @@ import fr.kodistan.interregne.pvp.SafeZones;
 import fr.kodistan.interregne.region.BuildingDepotRegional;
 import fr.kodistan.interregne.region.DepotPillage;
 import fr.kodistan.interregne.region.RegionData;
+import fr.kodistan.interregne.rpg.xp.XpColonie;
 import fr.kodistan.interregne.walls.Terrain;
 import fr.kodistan.interregne.walls.WallLevels;
 import fr.kodistan.interregne.walls.WallRegistry;
@@ -193,6 +194,9 @@ public final class WarAssaults
         /** Game time at which the assault is pushed back if it hasn't won. */
         long deadline;
         ServerBossEvent clock;
+        /** Players sampled near the defender's town hall while the assault ran, per side: the siege XP goes to the winners'. */
+        final Set<UUID> presentsAttaque = new HashSet<>();
+        final Set<UUID> presentsDefense = new HashSet<>();
 
         Assault(final IColony defender, final IColony attacker, final UUID commander)
         {
@@ -1562,6 +1566,7 @@ public final class WarAssaults
         {
             if (assault.townHallTaken && !assault.over)
             {
+                recompenserSiege(event.getServer(), assault, true);
                 // end first: it adds this assault to the war's tally, which the victory then reads for the recap
                 end(assault, "§cL'hôtel de ville de " + assault.defender.getName() + " est tombé§r : " + assault.attacker.getName() + " gagne la guerre.");
                 Diplomacy.victory(event.getServer(), assault.attacker, assault.defender);
@@ -1572,6 +1577,7 @@ public final class WarAssaults
                 final long left = assault.deadline - level.getGameTime();
                 if (left <= 0)
                 {
+                    recompenserSiege(event.getServer(), assault, false);
                     end(assault, "§aTemps écoulé§r : l'assaut sur " + assault.defender.getName() + " est repoussé.", true);
                 }
                 else
@@ -1583,6 +1589,10 @@ public final class WarAssaults
                     if (level.getGameTime() % 20 == 0)
                     {
                         updateClock(assault, level, left);
+                    }
+                    if (level.getGameTime() % PRESENCE_STEP == 0)
+                    {
+                        echantillonnerPresents(assault, level);
                     }
                 }
             }
@@ -1608,6 +1618,9 @@ public final class WarAssaults
 
     /** How often the taking of a ruined town hall looks at who stands around it, in ticks. */
     private static final int CAPTURE_STEP = 10;
+
+    /** How often the players standing in an assault are sampled for the siege XP, in ticks. */
+    private static final int PRESENCE_STEP = 100;
 
     /** Whether the ruined town hall is the target the troops are on now: the last one left. */
     private static boolean capturing(final Assault assault)
@@ -1730,6 +1743,7 @@ public final class WarAssaults
         if (assault.troopIds.isEmpty() && !assault.over)
         {
             GARRISON_WINS.put(assault.defender.getID(), assault.guardKills == assault.troopsDead);
+            recompenserSiege(troop.level().getServer(), assault, false);
             end(assault, "§aAssaut repoussé§r : " + assault.defender.getName() + " tient toujours.", true);
         }
     }
@@ -2142,6 +2156,70 @@ public final class WarAssaults
      * the troops that marched out of the attacker's garrison and are still alive back to their towers (the dead stay
      * lost) and removes what is left of the troops on the field.
      */
+    /**
+     * Adds the players standing in the assault right now to their side's presents: same dimension as the defender's
+     * town hall and within {@link AssaultRespawn#ZONE} of it, real members of the attacker, or of the defender or one of
+     * its engaged allies. The commander always counts.
+     */
+    private static void echantillonnerPresents(final Assault assault, final ServerLevel level)
+    {
+        final MinecraftServer server = level.getServer();
+        final BlockPos hall = assault.defender.getCenter();
+        final net.minecraft.resources.ResourceLocation dimHdv = assault.defender.getDimension().location();
+        final List<IColony> defense = new ArrayList<>();
+        defense.add(assault.defender);
+        for (final int helperId : fr.kodistan.interregne.politics.AllyAid.get(server).engagedHelpers(assault.defender.getID()))
+        {
+            final IColony helper = IColonyManager.getInstance().getColonyByWorld(helperId, level);
+            if (helper != null)
+            {
+                defense.add(helper);
+            }
+        }
+        for (final ServerPlayer player : server.getPlayerList().getPlayers())
+        {
+            final UUID uuid = player.getUUID();
+            final net.minecraft.resources.ResourceLocation dimJoueur = player.level().dimension().location();
+            final XpColonie.Camp attaque = XpColonie.camp(uuid.equals(assault.commander), XpColonie.membreReel(assault.attacker, uuid));
+            if (XpColonie.present(dimJoueur, player.blockPosition(), dimHdv, hall, AssaultRespawn.ZONE, attaque))
+            {
+                assault.presentsAttaque.add(uuid);
+            }
+            boolean membreDefense = false;
+            for (final IColony colonie : defense)
+            {
+                if (XpColonie.membreReel(colonie, uuid))
+                {
+                    membreDefense = true;
+                    break;
+                }
+            }
+            if (XpColonie.present(dimJoueur, player.blockPosition(), dimHdv, hall, AssaultRespawn.ZONE, XpColonie.camp(false, membreDefense)))
+            {
+                assault.presentsDefense.add(uuid);
+            }
+        }
+    }
+
+    /**
+     * The assault has a winner: its side's presents earn the siege XP. Called only where a victory is decided (town
+     * hall taken, time out, troops all fallen), never from {@link #end}, which a server stop, an intendant or a recall
+     * also go through.
+     */
+    private static void recompenserSiege(@Nullable final MinecraftServer server, final Assault assault, final boolean attaquantGagne)
+    {
+        if (server == null)
+        {
+            return;
+        }
+        final Set<UUID> vainqueurs = new HashSet<>(attaquantGagne ? assault.presentsAttaque : assault.presentsDefense);
+        if (attaquantGagne && assault.commander != null)
+        {
+            vainqueurs.add(assault.commander);
+        }
+        XpColonie.siegeGagne(server, vainqueurs);
+    }
+
     private static void end(final Assault assault, final String line)
     {
         end(assault, line, false);
