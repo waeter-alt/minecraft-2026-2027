@@ -5,6 +5,8 @@
   "plugin": "fr.kodistan.interregne.mixin.spellengine.SpellEngineMixinPlugin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "SpellBindingOffersMixin",
+    "SpellBindingClickMixin"
   ],
   "client": [
   ],
