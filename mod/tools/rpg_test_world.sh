@@ -15,7 +15,8 @@
 #    difficulté paisible et retire les monstres (slimes compris), écrit
 #    run/server/scenario/done.txt et arrête le serveur ;
 # 4. refuse le résultat si done.txt manque, contient FAIL / ERROR ou n'a pas « PASS monde RPG prêt » ;
-# 5. vérifie Difficulty=0 (paisible) dans level.dat, force allowCommands=1 (commandes et /gamemode creative permis), retire playerdata (le joueur
+# 5. vérifie Difficulty=0 (paisible) dans level.dat, force allowCommands=1 (commandes et /gamemode creative permis),
+#    renomme le monde affiché (LevelName=<nom>), retire playerdata (le joueur
 #    apparaît devant la table, inventaire vide) et copie le monde vers run/client/saves/<nom> (l'ancien va dans
 #    run/client/saves-old/<nom>_precedent) ;
 # 6. rétablit server.properties, même en cas d'échec (trap).
@@ -101,9 +102,9 @@ fi
 # - allowCommands=1 ;
 # - Data.Player retiré : le serveur dédié garde le joueur solo de SandboxV2 (sa position, son inventaire), qui sinon
 #   reprendrait sa place loin de la table au lieu d'apparaître devant, inventaire vide.
-PYTHONIOENCODING=utf-8 python - "$SERVER/$NOM/level.dat" <<'PY'
+PYTHONIOENCODING=utf-8 python - "$SERVER/$NOM/level.dat" "$NOM" <<'PY'
 import gzip, struct, sys
-path = sys.argv[1]
+path, world = sys.argv[1], sys.argv[2]
 data = gzip.open(path).read()
 pos = 0
 def take(n):
@@ -158,9 +159,11 @@ diff = [e for e in level if e[1] == 'Difficulty']
 if not diff or diff[0][2] != 0:
     sys.exit("ÉCHEC : Difficulty=%s dans %s, paisible (0) attendu" % (diff[0][2] if diff else 'absent', path))
 level[:] = [e for e in level if e[1] != 'Player']
+# Nom affiché dans la liste des mondes : sans ça, la copie s'appelle encore « SandboxV2 » à côté de l'original.
+level[:] = [e for e in level if e[1] != 'LevelName'] + [[8, 'LevelName', world]]
 with gzip.open(path, 'wb') as f:
     f.write(struct.pack('>b', root_type) + write_name(root_name) + dump(root_type, root))
-print("rpg_test_world : allowCommands=1, difficulté paisible, joueur solo retiré dans", path)
+print("rpg_test_world : allowCommands=1, difficulté paisible, nom affiché « %s », joueur solo retiré dans %s" % (world, path))
 PY
 
 SAVES=run/client/saves

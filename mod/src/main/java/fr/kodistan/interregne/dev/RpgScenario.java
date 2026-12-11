@@ -215,6 +215,16 @@ public final class RpgScenario implements Scenario
             chest(level, origin.offset(-HALF_WIDTH, 0, 2), "Caisses", crateStacks);
         }
 
+        // done.txt stays on the server side: the two buildings to upgrade are written on signs beside the table, read in game
+        sign(level, origin.offset(-2, 0, 0), new String[] {"Hôtel de ville", "niv " + townHallLevel + " → " + (townHallLevel + 1),
+          townHallPos.getX() + " " + townHallPos.getY() + " " + townHallPos.getZ(), ""});
+        if (hutPos != null)
+        {
+            sign(level, origin.offset(2, 0, 0), new String[] {hutLevel < townHallLevel ? "Hutte à monter" : "Hutte, après HdV",
+              hut.getBuildingType().getRegistryName().getPath(), "niv " + hutLevel + " → " + (hutLevel + 1),
+              hutPos.getX() + " " + hutPos.getY() + " " + hutPos.getZ()});
+        }
+
         spawn = origin.offset(0, 0, 3);
         level.setDefaultSpawnPos(spawn, 180.0F);
         out.add("difficulté paisible, monstres retirés : " + sweepEnemies(level));
@@ -278,6 +288,10 @@ public final class RpgScenario implements Scenario
         final Map<String, Integer> left = enemies(level);
         out.add(check("aucun monstre chargé restant" + (left.isEmpty() ? "" : " : " + left), left.isEmpty()));
         out.add(check("point d'apparition devant la table " + spawn.toShortString(), level.getSharedSpawnPos().equals(spawn)));
+        out.add(check("panneau de l'hôtel de ville près de la table",
+          level.getBlockEntity(table.offset(-2, 0, 0)) instanceof SignBlockEntity));
+        out.add(check("panneau de la hutte près de la table", hutPos == null
+          || level.getBlockEntity(table.offset(2, 0, 0)) instanceof SignBlockEntity));
         out.add(check("commandes autorisées dans level.dat", level.getServer().getWorldData().isAllowCommands()));
         level.getServer().saveEverything(false, true, true);
         out.add("PASS monde RPG prêt");
@@ -426,23 +440,29 @@ public final class RpgScenario implements Scenario
             }
             chest.setChanged();
         }
-        final BlockPos signPos = pos.south();
+        final String[] words = label.split(" ", 2);
+        sign(level, pos.south(), words.length > 1 ? new String[] {"", words[0], words[1]} : new String[] {"", words[0]});
+        chests.add(pos);
+    }
+
+    /**
+     * A waxed oak sign facing south (towards the spawn), one string per line (4 at most).
+     */
+    private static void sign(final ServerLevel level, final BlockPos signPos, final String[] lines)
+    {
         level.setBlockAndUpdate(signPos, Blocks.OAK_SIGN.defaultBlockState().setValue(StandingSignBlock.ROTATION, 0));
         if (level.getBlockEntity(signPos) instanceof SignBlockEntity sign)
         {
             SignText text = new SignText();
-            final String[] words = label.split(" ", 2);
-            text = text.setMessage(1, Component.literal(words[0]));
-            if (words.length > 1)
+            for (int i = 0; i < lines.length && i < 4; i++)
             {
-                text = text.setMessage(2, Component.literal(words[1]));
+                text = text.setMessage(i, Component.literal(lines[i]));
             }
             sign.setText(text, true);
             sign.setWaxed(true);
             sign.setChanged();
             level.sendBlockUpdated(signPos, sign.getBlockState(), sign.getBlockState(), Block.UPDATE_ALL);
         }
-        chests.add(pos);
     }
 
     /**

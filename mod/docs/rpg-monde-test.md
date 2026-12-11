@@ -18,7 +18,7 @@ Le script ne suppose rien de déjà en place :
    (`dev/RpgScenario`) ;
 3. il refuse le résultat si `run/server/scenario/done.txt` manque, contient `FAIL` ou `ERROR`, ou n'a pas
    `PASS monde RPG prêt` ;
-4. il vérifie que `level.dat` est en paisible (`Difficulty=0`), met `allowCommands=1`, en retire le joueur solo hérité de SandboxV2 (`Data.Player`), retire
+4. il vérifie que `level.dat` est en paisible (`Difficulty=0`), met `allowCommands=1`, renomme le monde affiché (`LevelName`, sinon la copie s'appelle encore « SandboxV2 » dans la liste), en retire le joueur solo hérité de SandboxV2 (`Data.Player`), retire
    `playerdata` et copie le monde dans `run/client/saves/RPG_sorts_xp`. Le joueur apparaît donc devant la table, en
    survie, inventaire vide.
    L'ancien monde du même nom va dans `run/client/saves-old/RPG_sorts_xp_precedent`.
@@ -43,7 +43,9 @@ table, face au nord.
   - 5 000 couronnes, en pièces mélangées (sacs, lingots, bourses, couronnes) ;
   - 200 couronnes, pour voir les boutons gris.
 - **Hôtel de ville** laissé un niveau sous son maximum (ramené au niveau 4 s'il était au 5), et **une hutte** que l'on
-  peut améliorer d'un niveau : `done.txt` dit laquelle et où.
+  peut améliorer d'un niveau. Deux panneaux, de part et d'autre de la table, disent lesquels : à gauche l'hôtel de
+  ville (niveau actuel → suivant, coordonnées), à droite la hutte (type, niveaux, coordonnées ; « Hutte, après HdV »
+  si elle ne peut monter qu'une fois l'hôtel de ville amélioré). `done.txt` le redit côté serveur.
 - **Trésor régional** de la colonie rempli de ce que coûtent ces deux améliorations (prix lus dans la config), et les
   **caisses** nécessaires rangées dans l'entrepôt. Si l'entrepôt est plein, elles sont dans un coffre « Caisses » à
   gauche du point d'apparition : les prendre sur soi.
@@ -67,6 +69,7 @@ lier un sort ou d'améliorer un bâtiment.
 4. **XP de colonie.** Améliorer l'hôtel de ville depuis sa fiche : l'XP de colonie arrive, puis l'annonce de montée de
    niveau (son, rayons, bannière « NIVEAU SUPÉRIEUR »), puis le badge à droite de la barre d'action. Ouvrir l'arbre
    avec K.
-5. **Hutte.** Améliorer la hutte indiquée dans `done.txt` : un gain plus petit, selon le niveau atteint.
+5. **Hutte.** Améliorer la hutte du panneau de droite (coordonnées dessus) : un gain plus petit, selon le niveau
+   atteint.
 
 Pour recommencer de zéro, relancer le script : il refait le monde depuis SandboxV2.
