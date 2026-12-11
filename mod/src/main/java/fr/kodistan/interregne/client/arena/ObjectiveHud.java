@@ -50,6 +50,10 @@ public final class ObjectiveHud
     static final int BAR_BACK = 0xFF2A2420;
     static final int ROW_MIN = 150;
     static final int ROW_HEIGHT = 20;
+    /** Extra height of a row that also says what taking it gives, on its own plate under the bar. */
+    static final int EFFECT_HEIGHT = 10;
+    /** The effect line: light parchment, readable on the dark plate whatever the sky or stone behind. */
+    static final int EFFECT = 0xFFE0D3B0;
     static final int MAX_ROWS = 3;
     static final long FLASH_MILLIS = 3000;
     /** A door that has not opened yet shows its arrow only this close to opening. */
@@ -149,7 +153,7 @@ public final class ObjectiveHud
       "relique", "Bénédiction : vitesse, plané infini, régénération");
 
     /**
-     * The short grey line over an objective nobody holds yet, saying what taking it does
+     * The short line inside the plate of an objective nobody holds yet, under its bar, saying what taking it does
      * ({@code interregne.arena.objective.<id>.effect}), also while it waits to open; null when it has none, once it is
      * held, or while the player stands in its circle capturing it (the capture bar speaks then).
      */
@@ -251,19 +255,18 @@ public final class ObjectiveHud
             for (int i = 0; i < shown; i++)
             {
                 final Row row = rows.get(i);
-                if (effects[i] != null)
-                {
-                    y += effectLine(graphics, font, effects[i], (width - rowWidth) / 2, y, rowWidth);
-                }
-                row(graphics, font, row, i, (width - rowWidth) / 2, y, rowWidth);
-                y += ROW_HEIGHT + 2;
+                y += row(graphics, font, row, effects[i], i, (width - rowWidth) / 2, y, rowWidth) + 2;
                 unpaid |= row.objective().unpaid();
             }
             if (unpaid && shown > 0)
             {
+                // On a plate of its own: bare grey text vanished against a light sky or stone
                 final Component line = Component.translatable("interregne.arena.objective.no_gain");
-                graphics.drawString(font, line, (width - font.width(line)) / 2, y, GREY, true);
-                y += font.lineHeight + 1;
+                final int lineWidth = Math.min(font.width(line) + 8, width - 4);
+                final int left = (width - lineWidth) / 2;
+                InterregneHud.roundedPlate(graphics, left, y, left + lineWidth, y + font.lineHeight + 3, PLATE, PLATE_EDGE, PLATE_LIGHT);
+                fitted(graphics, font, line, left, y + 2, lineWidth, EFFECT);
+                y += font.lineHeight + 4;
             }
             graphics.pose().popPose();
             final int covered = Math.max(rowWidth, flashing ? width - 2 * SIDE : 0);
@@ -272,17 +275,16 @@ public final class ObjectiveHud
             return (int) Math.ceil((y - start + 2) * scale);
         }
 
-        /** The effect line over a row, centred on it, made smaller rather than cut when the row is narrower. */
-        private static int effectLine(final GuiGraphics graphics, final Font font, final Component text, final int x, final int y, final int rowWidth)
+        /** A line centred on a box, made smaller rather than cut when the box is narrower. */
+        private static void fitted(final GuiGraphics graphics, final Font font, final Component text, final int x, final int y, final int boxWidth, final int colour)
         {
             final int textWidth = font.width(text);
-            final float fit = Math.min(1F, (rowWidth - 4F) / Math.max(1, textWidth));
+            final float fit = Math.min(1F, (boxWidth - 8F) / Math.max(1, textWidth));
             graphics.pose().pushPose();
-            graphics.pose().translate(x + (rowWidth - textWidth * fit) / 2F, y, 0);
+            graphics.pose().translate(x + (boxWidth - textWidth * fit) / 2F, y + (1 - fit) * font.lineHeight / 2F, 0);
             graphics.pose().scale(fit, fit, 1);
-            graphics.drawString(font, text, 0, 0, GREY, true);
+            graphics.drawString(font, text, 0, 0, colour, true);
             graphics.pose().popPose();
-            return (int) Math.ceil(font.lineHeight * fit) + 1;
         }
 
         /** The last announcement, 1.5 times the text size, fading out in its last half second. */
@@ -366,10 +368,20 @@ public final class ObjectiveHud
             }
         }
 
-        private static void row(final GuiGraphics graphics, final Font font, final Row row, final int index, final int x, final int y, final int width)
+        /**
+         * One objective on its plate; what taking it gives, when there is something to say, goes under the bar on the
+         * same plate so it reads as that objective's line and never sits bare between two rows. Returns its height.
+         */
+        private static int row(final GuiGraphics graphics, final Font font, final Row row, final Component effect, final int index, final int x, final int y,
+          final int width)
         {
             final ArenaGimmickPayload.Objective objective = row.objective();
-            InterregneHud.roundedPlate(graphics, x, y, x + width, y + ROW_HEIGHT, PLATE, PLATE_EDGE, PLATE_LIGHT);
+            final int height = ROW_HEIGHT + (effect == null ? 0 : EFFECT_HEIGHT);
+            InterregneHud.roundedPlate(graphics, x, y, x + width, y + height, PLATE, PLATE_EDGE, PLATE_LIGHT);
+            if (effect != null)
+            {
+                fitted(graphics, font, effect, x, y + ROW_HEIGHT - 1, width, EFFECT);
+            }
             final boolean blink = (System.currentTimeMillis() / 250) % 2 == 0;
             final int barColour;
             if (objective.type().equals(ArenaObjectives.DOOR))
@@ -433,6 +445,7 @@ public final class ObjectiveHud
                 graphics.fill(barLeft, barTop, filled, barTop + 4, barColour);
                 graphics.fill(barLeft, barTop, filled, barTop + 1, 0x40FFFFFF);
             }
+            return height;
         }
 
         private static int holderColour(final ArenaGimmickPayload.Objective objective, final boolean mine)
