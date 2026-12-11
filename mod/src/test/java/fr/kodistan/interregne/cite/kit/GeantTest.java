@@ -59,6 +59,26 @@ class GeantTest
         assertEquals(64, Geant.piece("gemme_taillee_geante").tuiles(), "the gem is the biggest piece allowed");
     }
 
+    /** Every piece of geants.json is named in both languages: KitResourcesTest only walks the catalogue, which holds no giant piece. */
+    @Test
+    void everyPieceHasItsNameInFrenchAndEnglish() throws java.io.IOException
+    {
+        for (final String lang : List.of("fr_fr", "en_us"))
+        {
+            final com.google.gson.JsonObject names;
+            try (java.io.Reader in = new java.io.InputStreamReader(GeantTest.class.getResourceAsStream("/assets/interregne/lang/" + lang + ".json"),
+              java.nio.charset.StandardCharsets.UTF_8))
+            {
+                names = com.google.gson.JsonParser.parseReader(in).getAsJsonObject();
+            }
+            for (final Geant.Piece p : Geant.pieces())
+            {
+                final String key = "block.interregne." + p.id();
+                assertTrue(names.has(key) && !names.get(key).getAsString().isBlank(), p.id() + ": no " + key + " in " + lang);
+            }
+        }
+    }
+
     /** Concepts: the rosace and the pages of the giant book glow, so their tiles give light and some faces of their models are lit. */
     @Test
     void rosaceAndBookPagesGlow() throws java.io.IOException

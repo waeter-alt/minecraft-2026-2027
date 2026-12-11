@@ -603,6 +603,190 @@
       "tuile": 3,
       "repli": "blue",
       "son": "wood"
+    },
+    {
+      "id": "enseigne_bazar",
+      "nom": "Enseigne du bazar",
+      "taille": [
+        8,
+        3,
+        3
+      ],
+      "accroche": [
+        4,
+        0,
+        2
+      ],
+      "tuile": 2,
+      "repli": "cyan",
+      "son": "wood",
+      "creux": [
+        [
+          2,
+          0,
+          0,
+          5,
+          1,
+          1
+        ]
+      ]
+    },
+    {
+      "id": "enseigne_apothicaire",
+      "nom": "Enseigne de l'apothicaire",
+      "taille": [
+        8,
+        2,
+        1
+      ],
+      "accroche": [
+        4,
+        0,
+        0
+      ],
+      "tuile": 3,
+      "repli": "green",
+      "son": "wood"
+    },
+    {
+      "id": "ecriteau_forge",
+      "nom": "Écriteau de la forge",
+      "taille": [
+        4,
+        3,
+        1
+      ],
+      "accroche": [
+        0,
+        0,
+        0
+      ],
+      "tuile": 1,
+      "repli": "brown",
+      "son": "wood",
+      "creux": [
+        [
+          1,
+          0,
+          0,
+          2,
+          1,
+          0
+        ]
+      ]
+    },
+    {
+      "id": "enseigne_stand_tir",
+      "nom": "Enseigne du stand de tir",
+      "taille": [
+        9,
+        3,
+        1
+      ],
+      "accroche": [
+        4,
+        0,
+        0
+      ],
+      "tuile": 3,
+      "repli": "red",
+      "son": "wood"
+    },
+    {
+      "id": "enseigne_mage",
+      "nom": "Enseigne de la tour du mage",
+      "taille": [
+        7,
+        3,
+        1
+      ],
+      "accroche": [
+        3,
+        0,
+        0
+      ],
+      "tuile": 3,
+      "repli": "purple",
+      "son": "wood"
+    },
+    {
+      "id": "enseigne_armurerie",
+      "nom": "Enseigne de l'armurerie",
+      "taille": [
+        6,
+        2,
+        1
+      ],
+      "accroche": [
+        3,
+        0,
+        0
+      ],
+      "tuile": 3,
+      "repli": "gray",
+      "son": "wood"
+    },
+    {
+      "id": "enseigne_hotel_ventes",
+      "nom": "Enseigne de l'hôtel des ventes",
+      "taille": [
+        10,
+        2,
+        1
+      ],
+      "accroche": [
+        5,
+        0,
+        0
+      ],
+      "tuile": 3,
+      "repli": "blue",
+      "son": "wood"
+    },
+    {
+      "id": "ecriteau_ecuries",
+      "nom": "Écriteau des écuries",
+      "taille": [
+        5,
+        3,
+        1
+      ],
+      "accroche": [
+        0,
+        0,
+        0
+      ],
+      "tuile": 1,
+      "repli": "brown",
+      "son": "wood",
+      "creux": [
+        [
+          1,
+          0,
+          0,
+          3,
+          1,
+          0
+        ]
+      ]
+    },
+    {
+      "id": "enseigne_pub",
+      "nom": "Enseigne lumineuse du PUB",
+      "taille": [
+        6,
+        3,
+        1
+      ],
+      "accroche": [
+        3,
+        0,
+        0
+      ],
+      "tuile": 3,
+      "repli": "black",
+      "son": "wood",
+      "lumiere": 15
     }
   ]
 }
