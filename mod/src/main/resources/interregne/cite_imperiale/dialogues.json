@@ -51,6 +51,16 @@
       {"texte": "Une alliance signée trace d'elle-même la route entre les deux colonies.", "astuce": true, "feature": "mod/docs/boucle-de-jeu-colonies.md"},
       {"texte": "Le banquier n'ouvre votre compte que s'il a un guichet à côté de lui.", "astuce": true, "feature": "mod/src/main/java/fr/kodistan/interregne/cite/centre/Banquier.java"}
     ],
+    "enfant": [
+      {"texte": "Tu joues à chat avec nous ?"},
+      {"texte": "J'ai trouvé un caillou tout rond, regarde !"},
+      {"texte": "Chut, je me cache. Tu ne m'as pas vu, d'accord ?"},
+      {"texte": "Quand je serai grand, j'aurai une épée plus grande que moi."},
+      {"texte": "Tu sais siffler ? Moi, j'y arrive presque."},
+      {"texte": "J'ai couru si vite que j'ai perdu ma chaussure."},
+      {"texte": "Dis, pourquoi le ciel est bleu ?"},
+      {"texte": "Ma sœur dit que je suis trop petit. C'est même pas vrai."}
+    ],
     "courtisan": [
       {"texte": "Sa Majesté reçoit à l'heure qu'il lui plaît."},
       {"texte": "Le Palais est plus beau de nuit, aux chandelles."},

@@ -18,7 +18,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * The lines of the city (dialogues.json): every tip names a file of the repository that exists (the tip was checked
  * against it, see mod/docs/cite-imperiale-foule.md), no line is empty or said twice, at least fifteen tips, at least
- * eight lines per passer-by's role, every role a known figurant, and no tip about the arena of the day.
+ * eight lines per passer-by's role (the children's included), every role a known figurant, and no tip about the arena
+ * of the day.
  */
 class DialoguesTest
 {
@@ -80,7 +81,9 @@ class DialoguesTest
     @Test
     void eightLinesPerPasserBy()
     {
-        for (final String role : FouleSim.ROLES)
+        final List<String> roles = new ArrayList<>(FouleSim.ROLES);
+        roles.add(FouleSim.ROLE_ENFANT);
+        for (final String role : roles)
         {
             assertTrue(Dialogues.de(role).size() >= 8, role + " has only " + Dialogues.de(role).size() + " lines");
         }
