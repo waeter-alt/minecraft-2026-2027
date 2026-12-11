@@ -6,6 +6,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
@@ -57,10 +58,22 @@ public final class Raretes {
         return max;
     }
 
-    /** Équipement au sens des règles : l'objet s'abîme ou porte des modificateurs d'attributs. */
+    /**
+     * Équipement au sens des règles : l'objet s'abîme, porte des modificateurs d'attributs, ou donne de l'armure par ses
+     * modificateurs par défaut. Ces derniers ne sont pas un composant : les armures sans durabilité (celles des chevaux,
+     * certaines armures de mods) ne les déclarent que dans leur classe, et sortaient « douteuses » à tort.
+     */
     public static boolean estEquipement(Item item) {
         if (item.components().getOrDefault(DataComponents.MAX_DAMAGE, 0) > 0) return true;
         final ItemAttributeModifiers mods = item.components().get(DataComponents.ATTRIBUTE_MODIFIERS);
-        return mods != null && !mods.modifiers().isEmpty();
+        if (mods != null && !mods.modifiers().isEmpty()) return true;
+        return donneDeLArmure(item.getDefaultAttributeModifiers(new ItemStack(item)));
+    }
+
+    static boolean donneDeLArmure(ItemAttributeModifiers mods) {
+        for (final ItemAttributeModifiers.Entry e : mods.modifiers()) {
+            if (e.attribute().is(Attributes.ARMOR) || e.attribute().is(Attributes.ARMOR_TOUGHNESS)) return true;
+        }
+        return false;
     }
 }

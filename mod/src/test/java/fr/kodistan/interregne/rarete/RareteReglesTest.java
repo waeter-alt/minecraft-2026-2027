@@ -1,5 +1,6 @@
 package fr.kodistan.interregne.rarete;
 
+import net.minecraft.SharedConstants;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
@@ -7,6 +8,8 @@ import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.data.registries.VanillaRegistries;
+import net.minecraft.server.Bootstrap;
+import net.minecraft.world.item.Items;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -73,6 +76,21 @@ class RareteReglesTest {
         }
         assertFalse(RareteRegles.classer("minecraft:iron_sword", true, null, AUCUNE).douteux());
         assertEquals(Rarete.EPIQUE, RareteRegles.classer("minecraft:netherite_ingot", false, null, AUCUNE).rarete());
+    }
+
+    @Test
+    void armureParModificateursParDefautEstUnEquipement() {
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
+        // ni durabilité ni composant de modificateurs : l'armure vient des modificateurs par défaut de la classe
+        assertTrue(Raretes.estEquipement(Items.DIAMOND_HORSE_ARMOR));
+        assertTrue(Raretes.estEquipement(Items.IRON_HORSE_ARMOR));
+        assertTrue(Raretes.estEquipement(Items.DIAMOND_CHESTPLATE));
+        assertTrue(Raretes.estEquipement(Items.IRON_SWORD));
+        assertFalse(Raretes.estEquipement(Items.IRON_BARS));
+        assertFalse(Raretes.estEquipement(Items.GOLDEN_APPLE));
+        assertFalse(Raretes.estEquipement(Items.DIAMOND));
+        assertFalse(RareteRegles.classer("minecraft:diamond_horse_armor", Raretes.estEquipement(Items.DIAMOND_HORSE_ARMOR), null, AUCUNE).douteux());
     }
 
     @Test
