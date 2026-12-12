@@ -87,7 +87,7 @@ public final class Tutorial
       Map.entry(Parcours.BANQUE, "Banque"),
       Map.entry(Parcours.MINE, "Mine à couronnes"),
       Map.entry(Parcours.FILONS, "Premiers Filons"),
-      Map.entry(Parcours.RESIDENCE, "Résidence"),
+      Map.entry(Parcours.RESIDENCE, "Habitation"),
       Map.entry(Parcours.RESTAURANT, "Restaurant"),
       Map.entry(Parcours.FERME, "Ferme"),
       Map.entry(Parcours.BUCHERON, "Bûcheron"),

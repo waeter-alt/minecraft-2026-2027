@@ -682,7 +682,7 @@ public final class Guides
             case Parcours.BANQUE -> "la Banque";
             case Parcours.MINE -> "la Mine à couronnes";
             case Parcours.FILONS -> "les Filons";
-            case Parcours.RESIDENCE -> "la Résidence";
+            case Parcours.RESIDENCE -> "l'Habitation";
             case Parcours.RESTAURANT -> "le Restaurant";
             case Parcours.FERME -> "la Ferme";
             case Parcours.BUCHERON -> "le Bûcheron";

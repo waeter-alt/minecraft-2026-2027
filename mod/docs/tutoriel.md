@@ -18,7 +18,7 @@ Tout est dans `mod/src/main/java/fr/kodistan/interregne/client/tutorial/`.
 
 ### Les guides du parcours
 
-- **Constructions** (hôtel de ville, Entrepôt, Dépôt, Banque, Mine, Résidence, Restaurant, Ferme, Bûcheron, Poulailler) : catalogue → catégorie du bâtiment (`BuildingUnlocks.groupOf`, puis `CatalogueIndex.Need.of`) → carte → Placer → mode construction : poser au sol (faite quand l'ancre `construction.valider` est visible) → Valider. Ferme : en plus, la première culture de `CropChoiceScreen`.
+- **Constructions** (hôtel de ville, Entrepôt, Dépôt, Banque, Mine, Habitation, Restaurant, Ferme, Bûcheron, Poulailler) : catalogue → catégorie du bâtiment (`BuildingUnlocks.groupOf`, puis `CatalogueIndex.Need.of`) → carte → Placer → mode construction : poser au sol (faite quand l'ancre `construction.valider` est visible) → Valider. Ferme : en plus, la première culture de `CropChoiceScreen`.
 - **Chantier en cours** : lu dans la vue de colonie (bâtiment du type voulu en chantier, ou posé au niveau 0 pour une étape de niveau 1, ou déjà au niveau visé), jamais déduit du clic sur Valider : le serveur peut refuser la pose par le seul chat. Si rien n'apparaît 3 s après la sortie du mode construction, la carte dit « La pose n'a pas été acceptée : le message est dans le chat. Réessaie » (8 s) et le guide repart du catalogue.
 - **Hub** (étape 2) : Bâtiments puis Intendance, puis la visite part. Actif dès que l'hôtel de ville existe dans la vue de colonie, pendant son chantier (le hub s'ouvre tout seul à la fondation).
 - **Récolte** (étape 5) : éclaire `depot.recolter`, la bulle explique Récolter et Encaisser. Pour un joueur dont la colonie a déjà encaissé : lecture, puis visite.
@@ -160,7 +160,7 @@ Une récompense est versée une fois par colonie et par étape, au moment où l'
 | 5 Récolte, 6 Banque | 10 Couronnes chacune |
 | 7 Mine | 10 Couronnes + 40 Couronnes de stock dans la Mine (sans elles, le premier ramassage des Filons porterait sur 1 ou 2 Couronnes) |
 | 8 Filons | 10 Couronnes |
-| 9 à 12 Résidence, Restaurant, Ferme, Bûcheron | 5 Couronnes chacune |
+| 9 à 12 Habitation, Restaurant, Ferme, Bûcheron | 5 Couronnes chacune |
 | 13 Poulailler | 5 Couronnes + 1 caisse de bois + 1 caisse de pierre à l'entrepôt (ce que demande l'hôtel de ville niveau 2) |
 | 14 Hôtel de ville niveau 2 | 25 Couronnes |
 | 15 Fin | 10 Couronnes |
