@@ -88,7 +88,7 @@ La diplomatie et la fin de guerre touchent à une architecture durable : j'atten
 
 ## Sources d'Influence (PR 4, 26/11)
 
-L'Influence est par joueur et va au **propriétaire de la colonie**, comme la victoire. Le commerce n'en donne jamais, et l'or ne se convertit pas en Influence. Montants réglables dans la config :
+L'Influence appartient à la **colonie** : toutes les sources ci-dessous lui sont créditées, tous ses membres voient la même valeur, et un joueur sans colonie n'en gagne ni n'en dépense. Mourir en PvP ne fait plus perdre d'Influence (l'or porté se perd toujours). Le commerce n'en donne jamais, et l'or ne se convertit pas en Influence. Montants réglables dans la config :
 
 | Source | Défaut | Règle |
 |---|---|---|
