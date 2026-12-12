@@ -1,5 +1,6 @@
 package fr.kodistan.interregne.arena;
 
+import fr.kodistan.interregne.arena.giant.ArenaGiantParts;
 import fr.kodistan.interregne.network.ArenaActivityPayload;
 import fr.kodistan.interregne.network.ArenaBatHitPayload;
 import fr.kodistan.interregne.network.ArenaCampsPayload;
@@ -8,6 +9,9 @@ import fr.kodistan.interregne.network.ArenaDeathPayload;
 import fr.kodistan.interregne.network.ArenaEnterPayload;
 import fr.kodistan.interregne.network.ArenaEventPayload;
 import fr.kodistan.interregne.network.ArenaFxPayload;
+import fr.kodistan.interregne.network.ArenaGiantDevPayload;
+import fr.kodistan.interregne.network.ArenaGiantInputPayload;
+import fr.kodistan.interregne.network.ArenaGiantPayload;
 import fr.kodistan.interregne.network.ArenaGimmickPayload;
 import fr.kodistan.interregne.network.ArenaHitPayload;
 import fr.kodistan.interregne.network.ArenaKitChoicePayload;
@@ -15,6 +19,7 @@ import fr.kodistan.interregne.network.ArenaKitsPayload;
 import fr.kodistan.interregne.network.ArenaShakePayload;
 import fr.kodistan.interregne.network.ArenaSpawnChoicePayload;
 import fr.kodistan.interregne.network.ArenaStatePayload;
+import fr.kodistan.interregne.network.ArenaStunPayload;
 import fr.kodistan.interregne.network.Net;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
@@ -38,6 +43,11 @@ public final class ArenaNetwork
         Net.toClient(r, ArenaGimmickPayload.TYPE, ArenaGimmickPayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.arena.GimmickHudLayer.onState(p));
         Net.toClient(r, ArenaHitPayload.TYPE, ArenaHitPayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.arena.GimmickHudLayer.onHit(p));
         Net.toClient(r, ArenaFxPayload.TYPE, ArenaFxPayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.arena.GimmickFx.handle(p));
+        // The Rage's giant (docs/oneshot/arenes-geant-conception.md, 3)
+        Net.toClient(r, ArenaGiantPayload.TYPE, ArenaGiantPayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.arena.giant.GiantClientParts.onGiant(p));
+        Net.toClient(r, ArenaStunPayload.TYPE, ArenaStunPayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.arena.giant.StunClient.onStun(p));
+        Net.toClient(r, ArenaGiantDevPayload.TYPE, ArenaGiantDevPayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.arena.giant.GiantPuppet.onDev(p));
+        r.playToServer(ArenaGiantInputPayload.TYPE, ArenaGiantInputPayload.STREAM_CODEC, ArenaGiantParts::onInput);
         r.playToServer(ArenaSpawnChoicePayload.TYPE, ArenaSpawnChoicePayload.STREAM_CODEC, ArenaDeath::onChoice);
         r.playToServer(ArenaActivityPayload.TYPE, ArenaActivityPayload.STREAM_CODEC, ArenaScoring::onClientActivity);
         r.playToServer(ArenaKitChoicePayload.TYPE, ArenaKitChoicePayload.STREAM_CODEC, ArenaKitParts::onChoice);

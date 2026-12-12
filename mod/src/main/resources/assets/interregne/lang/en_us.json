@@ -290,6 +290,7 @@
   "interregne.arena.announce.by": "%s: %s",
   "interregne.arena.bat.broken": "The bat broke",
   "interregne.arena.bat.no_drop": "The bat cannot be dropped",
+  "interregne.arena.giant.hands": "Your giant hands can't hold anything",
   "interregne.arena.reinforcements.planted": "Reinforcements incoming",
   "interregne.arena.reinforcements.gone": "The reinforcements withdraw",
   "interregne.arena.airdrop.incoming": "A crate is falling from the sky!",

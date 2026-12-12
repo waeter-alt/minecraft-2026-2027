@@ -92,7 +92,7 @@ public final class TenebresParts
     }
 
     /** A blow or a shot in the open Ténèbres: heard like a move, and never muffled. */
-    private static void heard(final ServerPlayer player, final TenebresGimmick.Noise noise)
+    public static void heard(final ServerPlayer player, final TenebresGimmick.Noise noise)
     {
         if (ArenaEvents.gimmick() != TenebresGimmick.INSTANCE)
         {
