@@ -53,7 +53,7 @@ public final class MusicDebugCommand
         final CityZone city = ClientMusic.cityZone();
         if (city == null)
         {
-            say("Zone de la cité : aucune (le serveur n'en a pas défini : /interregne musique cite definir <rayon>)");
+            say("Zone de la cité : aucune (la génération de la cité la pose ; pour une cité faite à la main : /interregne musique cite definir <rayon>)");
         }
         else if (mc.player != null)
         {
@@ -62,9 +62,12 @@ public final class MusicDebugCommand
                   + (ClientMusic.tracker().inCity() ? "tu es dedans" : "tu es dehors") + " (" + Math.round(edge) + " blocs du bord, négatif = dedans)");
         }
         say("Colonie : " + (ClientMusic.inColony() ? ClientMusic.colonyName() : "aucune") + " (zone de la colonie)");
+        say("Mini-jeu : " + (ClientMusic.miniGame() == null ? "aucun"
+          : ClientMusic.miniGame() + (ClientMusic.miniGameTrack() == null ? " (pool minijeu vide : partie en silence)" : " → " + ClientMusic.miniGameTrack())));
 
         final List<String> pool = switch (owner)
         {
+            case MINIGAME -> ClientMusic.pool(TrackPools.MINIGAME);
             case CITY -> ClientMusic.pool(TrackPools.CITY);
             case COLONY -> ClientMusic.pool(TrackPools.COLONY);
             case SURVIVAL -> ClientMusic.pool(TrackPools.CREATIVE);
@@ -95,7 +98,7 @@ public final class MusicDebugCommand
 
     private static int pools()
     {
-        for (final String name : List.of(TrackPools.CITY, TrackPools.COLONY, TrackPools.CREATIVE))
+        for (final String name : List.of(TrackPools.CITY, TrackPools.COLONY, TrackPools.CREATIVE, TrackPools.MINIGAME))
         {
             final List<String> tracks = ClientMusic.pool(name);
             say("Pool « " + name + " » : " + (tracks.isEmpty() ? "vide" : tracks.size() + " piste(s)"));

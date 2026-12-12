@@ -230,7 +230,8 @@ final class Canaux implements CiteStructure
         for (final Direction d : Direction.Plane.HORIZONTAL)
         {
             p.set(cx + 2 * d.getStepX(), g, cz + 2 * d.getStepZ(), Pen.QUARTZ.get());
-            p.set(cx + d.getStepX() * 2, g + 1, cz + d.getStepZ() * 2, Pen.BEC.facing(d));
+            // These stand on the pedestal's quartz, not over the water: they keep their basin
+            p.bec(cx + d.getStepX() * 2, g + 1, cz + d.getStepZ() * 2, d);
         }
         p.box(cx, g + 2, cz, cx, g + 5, cz, Pen.PILLAR);
         p.set(cx, g + 6, cz, Pen.GOLD.get());

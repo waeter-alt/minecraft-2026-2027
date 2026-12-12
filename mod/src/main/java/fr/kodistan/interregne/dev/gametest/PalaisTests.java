@@ -65,6 +65,9 @@ public final class PalaisTests
     {
         final BlockPos anchor = helper.absolutePos(ANCHOR);
         final BlockPos crown = ANCHOR.offset(6, 0, 6);
+        // The tests of a batch run side by side and a neighbour can leave blocks in this room (a 4-high stack once stood on
+        // the crown column before the first layout): the footprint starts empty, so only the mound's own work is measured
+        BlockPos.betweenClosed(ANCHOR, ANCHOR.offset(13, 3, 13)).forEach(pos -> helper.setBlock(pos, Blocks.AIR.defaultBlockState()));
         helper.setBlock(ANCHOR, RegionalBanks.HOARD.get().defaultBlockState());
         // A foreign block in the mound's footprint stays where it is
         helper.setBlock(ANCHOR.offset(3, 0, 3), Blocks.STONE.defaultBlockState());
@@ -76,7 +79,7 @@ public final class PalaisTests
             if (height(helper, crown) != heights[i])
             {
                 helper.fail("with " + balances[i] + " Couronnes the crown column should stand " + heights[i] + " high, it stands " + height(helper, crown)
-                  + " (" + helper.getBlockState(crown.above(Math.max(0, height(helper, crown)))) + ")");
+                  + " (top: " + helper.getBlockState(crown.above(Math.max(0, height(helper, crown)))) + ")");
                 return;
             }
         }

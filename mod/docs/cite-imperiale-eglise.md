@@ -6,22 +6,45 @@ Chantier « église » (n° 11 et 16 de `cite-imperiale-batiments.md`). Code dan
 
 - **La cathédrale** (28 × 44, entrée au sud, sol à Y84) : nef de 15 de large avec voûte en ogive, bas-côtés, arcs-boutants, abside en demi-rond sous un toit conique, vitraux colorés, jardin derrière (deux cerisiers, deux bassins, haies, bancs, un chat) et parvis devant (marches, jardinières, colporteur et son étal, un chat).
 - **Le grand clocher** (environ 68 blocs de haut, le repère de la ville après le palais) : porche et grand portail à trois voussures, **rosace** de 13 blocs, tribune avec l'orgue, salle de l'horloge avec **un cadran sur chaque face**, beffroi aux **cloches** (de vraies cloches du jeu, elles sonnent), couronne à créneaux et quatre pinnacles, lanterne ronde, flèche d'ardoise et girouette. On y monte à pied, par une suite d'escaliers, jusqu'à la plateforme.
-- **La salle des portails**, sous la nef, par le grand escalier du porche : dix portails dans les deux murs longs (sept arènes en rouge et or, trois donjons en violet et noir), une estrade au fond avec une gemme géante, deux livres flottants et **le portier des portails**.
+- **La salle des portails**, sous la nef, par le grand escalier du porche : quatre portails dans les deux murs longs (le portail de l'arène du jour en rouge et or, trois donjons en violet et noir), une estrade au fond avec une gemme géante, deux livres flottants et **le portier des portails**.
 - **Le tableau des groupes** : un petit abri de bois à six panneaux, devant l'église.
 
 ## Les portails : où ils mènent, et la file d'attente
 
-Chaque portail est un cadre de pierre autour d'un bloc `interregne:portail_surface`. Quel portail c'est se lit dans l'état du bloc (propriété `portail`, de 0 à 9 : arène 1 à 7, puis donjon 1 à 3, dans `PortalDefs`) : **l'ordre ne change jamais**, un nouveau portail va à la fin.
+**Le principe, en clair** (décision de Duncan, 2026-12-08) : **3 portails pour les 3 donjons, et UN SEUL portail pour l'arène.** La destination du portail d'arène change chaque jour : une arène par jour de la semaine, en heure de Paris. La salle garde son ambiance.
+
+| Jour (heure de Paris) | Arène (`atelier/docs/semaine.md`) |
+|---|---|
+| 1, lundi | Le Croissant |
+| 2, mardi | Le Feu |
+| 3, mercredi | La Jungle |
+| 4, jeudi | Le Piège |
+| 5, vendredi | Les Abysses |
+| 6, samedi | Les Ténèbres |
+| 7, dimanche | Les Portes |
+
+`semaine.md` numérote les jours de 1 à 7 sans les nommer : **jour 1 = lundi est une hypothèse** (ordre de la semaine française), à confirmer par Duncan. Toute la correspondance vit dans `cite_portails.json` : la changer ne demande pas de code. Le jour se calcule dans `ArenaDuJour` (fuseau `Europe/Paris`, changements d'heure compris) ; le nom du portail dit l'arène du jour : « Arène du jour : Le Feu ».
+
+Chaque portail est un cadre de pierre autour d'un bloc `interregne:portail_surface`. Quel portail c'est se lit dans l'état du bloc (propriété `portail`, de 0 à 9, dans `PortalDefs`) : l'arène du jour garde l'index 0 (l'ancienne arène 1), les donjons 1 à 3 les index 7 à 9. **Un index ne change jamais de sens**, parce qu'il est enregistré dans chaque monde déjà généré. Les index 1 à 6 (les six autres arènes, retirées le 2026-12-08) ne correspondent plus à rien : un bloc d'un vieux monde qui les porte encore est un portail inerte (une ligne dans le journal par index et par démarrage), jusqu'à ce que la salle soit régénérée.
+
+Dans la salle : le portail d'arène occupe une **grande baie** sur les travées 2 et 3 du mur ouest (7 de large, 6 de haut, linteau clouté d'or, bande de laine rouge et or incrustée dans le dallage devant, à fleur du sol pour que le passage reste de plain-pied) ; les trois donjons occupent les travées 2 à 4 du mur est. Les autres travées sont des **niches** (bannière, brasero, deux bancs du kit) qui gardent le rythme des piliers et des lanternes. La voûte, le tapis, les lustres, l'estrade, le portier, la gemme et les livres ne bougent pas.
 
 **Destinations** : `data/interregne/cite_portails.json`, relu à chaque `/reload` (le journal dit « N portails configurés, M actifs »).
 
 ```json
-{ "portails": { "arene_1": { "nom": "Arène du Croissant",
-    "destination": { "dimension": "minecraft:overworld", "x": 120.5, "y": 70, "z": -40.5, "orientation": 90 } } } }
+{ "portails": {
+    "arene":    { "nom": "Arène du jour",
+                  "jours": { "1": { "nom": "Le Croissant",
+                                    "destination": { "dimension": "minecraft:overworld", "x": 57.5, "y": 87, "z": -255.5, "orientation": 90 } },
+                             "…": "…",
+                             "7": { "nom": "Les Portes", "destination": { … } } } },
+    "donjon_1": { "nom": "Donjon 1",
+                  "destination": { "dimension": "minecraft:overworld", "x": 120.5, "y": 70, "z": -40.5, "orientation": 90 } } } }
 ```
 
-- Les ids sont `arene_1` à `arene_7` et `donjon_1` à `donjon_3`. `nom` est facultatif. `orientation` : sens du regard à l'arrivée (0 = sud, 90 = ouest, 180 = nord, -90 = est).
-- **Aujourd'hui toutes les destinations sont vides** (`dimension` vide, `x`, `y`, `z` à `null`) : les dix portails sont inactifs. Pour en ouvrir un, il suffit de remplir ces quatre champs puis `/reload`.
+- Les ids sont `arene` et `donjon_1` à `donjon_3` (les anciens `arene_1` à `arene_7` sont refusés, avec une ligne dans le journal). `nom` est facultatif. `orientation` : sens du regard à l'arrivée (0 = sud, 90 = ouest, 180 = nord, -90 = est).
+- L'arène n'a pas de destination à elle : chaque jour de `jours` (clés `1` à `7`, toute autre clé est refusée et journalisée) a son nom et sa destination. La destination est lue **au moment du passage**, pas à l'ouverture de la fenêtre du portier.
+- **Aujourd'hui toutes les destinations sont vides** (`dimension` vide, `x`, `y`, `z` à `null`) : les quatre portails sont inactifs. Les arènes vivent dans le monde à part `Arene Semaine`, qui n'est pas sur le serveur de la cité ; comment elles y arriveront reste à décider. Pour ouvrir un portail, il suffit de remplir ces quatre champs puis `/reload`.
 - Une destination à moitié remplie, ou une dimension qui n'existe pas, laisse le portail inactif, avec une ligne dans le journal ; elle n'abîme jamais le reste du fichier.
 
 **Ce qui se passe quand on s'approche** (`PortalService`, tout côté serveur) :
@@ -34,7 +57,9 @@ Chaque portail est un cadre de pierre autour d'un bloc `interregne:portail_surfa
 
 La file : ordre d'arrivée, **une file par joueur** (s'inscrire ailleurs le déplace), 64 places par portail, expiration après 30 minutes, vidée à la déconnexion et au redémarrage du serveur. Toutes les secondes, un portail qui vient de recevoir sa destination **envoie dans l'ordre tous ceux qui l'attendent** (message « s'ouvre : vous y êtes envoyé »).
 
-**Le portier** (`portier_portails`, comportement spécial du vendeur, skin fait par `art/cite-eglise/gen_portier.py`) : un clic droit ouvre sa fenêtre, qui explique le principe et liste les dix portails (Ouvert / Fermé · n en file / votre place), avec le bouton « Entrer », « S'inscrire » ou « Quitter ». Chaque clic est contrôlé par le serveur : le portier doit être là et à moins de 6 blocs.
+**La file de l'arène vaut pour son jour** (clé `arene@<jour>`) : à minuit, heure de Paris, la file de la veille est **vidée sans téléportation**, et chacun reçoit « La file de l'arène a été vidée : l'arène du jour a changé. ». Personne n'est donc envoyé d'office dans l'arène du lendemain, pas même un joueur qui s'était inscrit la veille et n'est plus devant son clavier. Garder les inscrits pour l'arène du lendemain serait une autre règle, à changer dans `PortalService.release`.
+
+**Le portier** (`portier_portails`, comportement spécial du vendeur, skin fait par `art/cite-eglise/gen_portier.py`) : un clic droit ouvre sa fenêtre, qui explique le principe et liste les quatre portails (Ouvert / Fermé · n en file / votre place), avec le bouton « Entrer », « S'inscrire » ou « Quitter ». Chaque clic est contrôlé par le serveur : le portier doit être là et à moins de 6 blocs.
 
 ## Le tableau des groupes
 
@@ -65,8 +90,8 @@ L'église dessine tout son sol : la cave, les escaliers et le parvis comprennent
 
 ## Tests
 
-- `./gradlew test --tests "fr.kodistan.interregne.cite.*"` : `EgliseLogicTest` (config, files, annonces, expiration, nettoyage des notes), `EgliseBuildTest` (dix portails de 15 blocs chacun, un seul portier, quatre cadrans, la hauteur du clocher, les fichiers de chaque bloc), **`EgliseWalkTest`** (un marcheur part de la rue et doit atteindre l'autel, la nef, la tribune, la salle de l'horloge, le beffroi, la plateforme, le portier et le devant des dix portails : il a déjà attrapé un orgue qui bouchait un escalier), et les contrôles communs de `CiteStructuresTest` (toits qui montent vers le faîte, rien ne flotte, porte avec une sortie à pied).
-- `./gradlew runGameTestServer` : `EgliseTests`, sur un vrai serveur (file qui se vide dans l'ordre à l'ouverture, portail ouvert, dimension absente, portée du portier, tableau).
+- `./gradlew test --tests "fr.kodistan.interregne.cite.*"` : `EgliseLogicTest` (config, files, annonces, expiration, nettoyage des notes), `ArenaDuJourTest` (les 7 jours, minuit, décalage avec l'heure UTC, les deux changements d'heure, le nom qui suit le jour), `EgliseBuildTest` (quatre portails aux index 0, 7, 8 et 9 : 42 blocs pour l'arène, 15 pour chaque donjon, un seul portier, quatre cadrans, la hauteur du clocher, les fichiers de chaque bloc), **`EgliseWalkTest`** (un marcheur part de la rue et doit atteindre l'autel, la nef, la tribune, la salle de l'horloge, le beffroi, la plateforme, le portier et le devant des dix travées (quatre portails, six niches) : il a déjà attrapé un orgue qui bouchait un escalier), et les contrôles communs de `CiteStructuresTest` (toits qui montent vers le faîte, rien ne flotte, porte avec une sortie à pied).
+- `./gradlew runGameTestServer` : `EgliseTests`, sur un vrai serveur (file qui se vide dans l'ordre à l'ouverture, portail ouvert, dimension absente, portée du portier, file de l'arène jamais envoyée dans l'arène du lendemain, tableau).
 - Images : `build/cite-shots/cathedrale/` (`apercu-iso-0…3`, `apercu-sud`, `apercu-dessus`, coupes `coupe-longitudinale`, `coupe-nef`, `coupe-tour`, `crypte-*`).
 - UiShot : `screen=portails`, `screen=tableau`.
 

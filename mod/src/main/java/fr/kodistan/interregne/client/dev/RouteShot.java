@@ -11,9 +11,21 @@ import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.SectionPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ChunkTrackingView;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.Property;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -26,10 +38,14 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Properties;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 /**
@@ -40,7 +56,9 @@ import java.util.stream.Stream;
  * world=Routes_A                 (optional: opened from the title screen when no world is loaded)
  * shots=routeshot/shots.txt      (optional, relative to the game directory: one pose per line,
  *                                 "name x y z yaw pitch [time]" — time of day in ticks, 18000 for midnight, kept for the next poses — the camera's own position, Minecraft degrees;
- *                                 empty lines and lines starting with # are skipped)
+ *                                 empty lines and lines starting with # are skipped; a line
+ *                                 "find name block[prop=value,...] x z radius count distance [time]" looks for that block
+ *                                 within radius of x z and frames up to count of them, see {@link Find})
  * posts=x,z;x,z;...             (optional: a Poste commercial set on the ground of each column first)
  * routes=ax,ay,az,bx,by,bz;...   (optional: routes laid at once through {@link RouteDev#build} next; the poses
  *                                 each one proposes for itself are captured after those of the pose file)
@@ -77,6 +95,21 @@ public final class RouteShot
     private record Pose(String name, double x, double y, double z, float yaw, float pitch, long time)
     {
     }
+
+    /**
+     * A pose line that names a block instead of a camera position, for things whose coordinates nobody knows by heart (the
+     * ~117 rampart banners): the blocks matching {@code block} and {@code props} within {@code radius} of {@code x z} are
+     * looked up on the server, the nearest first, a few blocks apart, and each gets a camera {@code distance} blocks in front
+     * of it (its {@code facing}, else whichever side is clear), stepped closer until the camera stands in the open with a
+     * clear line to it. The aim is 1.5 blocks under the block's centre: the middle of a cloth hung from it. Poses are named
+     * {@code name_1}, {@code name_2}... and take the place of the line among the others; done.txt lists what was found.
+     */
+    private record Find(String name, String block, Map<String, String> props, int x, int z, int radius, int count, double distance, long time, int at)
+    {
+    }
+
+    private static final List<Find> finds = new ArrayList<>();
+    private static CompletableFuture<List<List<Pose>>> findPending;
 
     private static Phase phase = Phase.IDLE;
     private static boolean savedTutorial;
@@ -191,6 +224,8 @@ public final class RouteShot
 
         report.clear();
         poses.clear();
+        finds.clear();
+        findPending = null;
         routes.clear();
         routeLevels.clear();
         routeWar.clear();
@@ -401,6 +436,11 @@ public final class RouteShot
                 continue;
             }
             final String[] p = trimmed.split("\\s+");
+            if (p[0].equals("find"))
+            {
+                readFind(p, trimmed);
+                continue;
+            }
             if (p.length != 6 && p.length != 7)
             {
                 report.add("ERROR pose ignored, expected name x y z yaw pitch [time]: " + trimmed);
@@ -409,6 +449,186 @@ public final class RouteShot
             poses.add(new Pose(p[0], Double.parseDouble(p[1]), Double.parseDouble(p[2]), Double.parseDouble(p[3]),
               Float.parseFloat(p[4]), Float.parseFloat(p[5]), p.length == 7 ? Long.parseLong(p[6]) : -1L));
         }
+    }
+
+    private static void readFind(final String[] p, final String line)
+    {
+        if (p.length != 8 && p.length != 9)
+        {
+            report.add("ERROR find ignored, expected find name block[prop=value,...] x z radius count distance [time]: " + line);
+            return;
+        }
+        String block = p[2];
+        final Map<String, String> props = new LinkedHashMap<>();
+        final int open = block.indexOf('[');
+        if (open >= 0 && block.endsWith("]"))
+        {
+            for (final String kv : block.substring(open + 1, block.length() - 1).split(","))
+            {
+                final String[] pair = kv.split("=");
+                if (pair.length == 2)
+                {
+                    props.put(pair[0].trim(), pair[1].trim());
+                }
+            }
+            block = block.substring(0, open);
+        }
+        finds.add(new Find(p[1], block, props, Integer.parseInt(p[3]), Integer.parseInt(p[4]), Integer.parseInt(p[5]), Integer.parseInt(p[6]),
+          Double.parseDouble(p[7]), p.length == 9 ? Long.parseLong(p[8]) : -1L, poses.size()));
+    }
+
+    /** Server thread: the poses of each find, in the order of {@link #finds}. */
+    private static List<List<Pose>> resolveFinds(final ServerLevel level)
+    {
+        final List<List<Pose>> all = new ArrayList<>();
+        for (final Find f : finds)
+        {
+            final List<Pose> found = new ArrayList<>();
+            all.add(found);
+            final ResourceLocation key = ResourceLocation.tryParse(f.block());
+            if (key == null || !BuiltInRegistries.BLOCK.containsKey(key))
+            {
+                report.add("ERROR find " + f.name() + ": unknown block " + f.block());
+                continue;
+            }
+            final Block block = BuiltInRegistries.BLOCK.get(key);
+            final Predicate<BlockState> match = s -> s.is(block) && hasProps(s, f.props());
+            final List<BlockPos> hits = new ArrayList<>();
+            for (int cx = (f.x() - f.radius()) >> 4; cx <= (f.x() + f.radius()) >> 4; cx++)
+            {
+                for (int cz = (f.z() - f.radius()) >> 4; cz <= (f.z() + f.radius()) >> 4; cz++)
+                {
+                    final LevelChunk chunk = level.getChunk(cx, cz);
+                    final LevelChunkSection[] sections = chunk.getSections();
+                    for (int i = 0; i < sections.length; i++)
+                    {
+                        if (sections[i].hasOnlyAir() || !sections[i].maybeHas(match))
+                        {
+                            continue;
+                        }
+                        final int y0 = SectionPos.sectionToBlockCoord(chunk.getSectionYFromSectionIndex(i));
+                        for (int ly = 0; ly < 16; ly++)
+                        {
+                            for (int lz = 0; lz < 16; lz++)
+                            {
+                                for (int lx = 0; lx < 16; lx++)
+                                {
+                                    final int x = (cx << 4) + lx;
+                                    final int z = (cz << 4) + lz;
+                                    final double dx = x - f.x();
+                                    final double dz = z - f.z();
+                                    if (dx * dx + dz * dz <= (double) f.radius() * f.radius() && match.test(sections[i].getBlockState(lx, ly, lz)))
+                                    {
+                                        hits.add(new BlockPos(x, y0 + ly, z));
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            hits.sort(Comparator.comparingDouble(b -> (b.getX() - f.x()) * (double) (b.getX() - f.x()) + (b.getZ() - f.z()) * (double) (b.getZ() - f.z())));
+            final List<BlockPos> chosen = new ArrayList<>();
+            int blind = 0;
+            for (final BlockPos hit : hits)
+            {
+                if (found.size() >= f.count())
+                {
+                    break;
+                }
+                if (chosen.stream().anyMatch(b -> b.distSqr(hit) < 36))
+                {
+                    continue;
+                }
+                final Pose pose = frame(level, hit, f, found.size() + 1);
+                if (pose == null)
+                {
+                    blind++;
+                    continue;
+                }
+                chosen.add(hit);
+                found.add(pose);
+                report.add("find " + f.name() + ": " + hit.toShortString() + " " + level.getBlockState(hit) + " -> " + pose);
+            }
+            report.add("find " + f.name() + ": " + hits.size() + " matching block(s) within " + f.radius() + " of " + f.x() + ", " + f.z() + ", "
+                         + found.size() + " framed" + (blind > 0 ? ", " + blind + " without a clear view" : "")
+                         + (found.isEmpty() ? "  ERROR nothing to capture" : ""));
+        }
+        return all;
+    }
+
+    private static boolean hasProps(final BlockState state, final Map<String, String> props)
+    {
+        for (final Map.Entry<String, String> e : props.entrySet())
+        {
+            final Property<?> property = state.getBlock().getStateDefinition().getProperty(e.getKey());
+            if (property == null || !e.getValue().equals(valueName(state, property)))
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static <T extends Comparable<T>> String valueName(final BlockState state, final Property<T> property)
+    {
+        return property.getName(state.getValue(property));
+    }
+
+    /** A camera in front of {@code hit}, as far as {@code f.distance()} allows, or null when no side gives a clear view. */
+    private static Pose frame(final ServerLevel level, final BlockPos hit, final Find f, final int n)
+    {
+        final BlockState state = level.getBlockState(hit);
+        final List<Direction> sides = new ArrayList<>();
+        final Property<?> facing = state.getBlock().getStateDefinition().getProperty("facing");
+        if (facing != null && state.getValue(facing) instanceof final Direction d && d.getAxis().isHorizontal())
+        {
+            sides.add(d);
+        }
+        else
+        {
+            sides.addAll(Direction.Plane.HORIZONTAL.stream().toList());
+        }
+        for (final Direction side : sides)
+        {
+            final Vec3 target = new Vec3(hit.getX() + 0.5 + side.getStepX() * 0.3, hit.getY() - 1.0, hit.getZ() + 0.5 + side.getStepZ() * 0.3);
+            for (double d = f.distance(); d >= 2; d -= 1)
+            {
+                final Vec3 eye = target.add(side.getStepX() * d, 0.5 + d * 0.15, side.getStepZ() * d);
+                if (!open(level, BlockPos.containing(eye)) || !clear(level, eye, target, hit))
+                {
+                    continue;
+                }
+                final double dx = target.x - eye.x;
+                final double dy = target.y - eye.y;
+                final double dz = target.z - eye.z;
+                final float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+                final float pitch = (float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
+                return new Pose(f.name() + "_" + n, eye.x, eye.y, eye.z, yaw, pitch, f.time());
+            }
+        }
+        return null;
+    }
+
+    /** A cell a camera can stand in without the picture going black or under water. */
+    private static boolean open(final ServerLevel level, final BlockPos pos)
+    {
+        final BlockState s = level.getBlockState(pos);
+        return s.getCollisionShape(level, pos).isEmpty() && s.getFluidState().isEmpty() && !s.canOcclude();
+    }
+
+    private static boolean clear(final ServerLevel level, final Vec3 from, final Vec3 to, final BlockPos hit)
+    {
+        final double length = from.distanceTo(to);
+        for (double t = 0; t < length - 0.8; t += 0.2)
+        {
+            final BlockPos pos = BlockPos.containing(from.lerp(to, t / length));
+            if (!pos.equals(hit) && !open(level, pos))
+            {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static void routes(final Minecraft mc) throws IOException
@@ -446,6 +666,26 @@ public final class RouteShot
         if (index >= routes.size())
         {
             // The poses each route proposed for itself (its bridges, its tunnels, a few views along it)
+            if (!finds.isEmpty())
+            {
+                if (findPending == null)
+                {
+                    findPending = server.submit(() -> resolveFinds(server.overworld()));
+                    return;
+                }
+                if (!findPending.isDone())
+                {
+                    return;
+                }
+                final List<List<Pose>> found = findPending.join();
+                // From the last, so the places the earlier ones go to stay where they were
+                for (int i = finds.size() - 1; i >= 0; i--)
+                {
+                    poses.addAll(Math.min(finds.get(i).at(), poses.size()), found.get(i));
+                }
+                finds.clear();
+                findPending = null;
+            }
             final Path auto = dir().resolve(RouteDev.AUTO_SHOTS);
             if (Files.exists(auto))
             {
@@ -519,17 +759,19 @@ public final class RouteShot
         }
         final int sections = mc.levelRenderer.countRenderedSections();
         final int chunks = mc.level.getChunkSource().getLoadedChunksCount();
-        // Chunks of the view ring still missing on the client: the loaded count alone can hold still for a moment while a whole
-        // side of the ring has not arrived yet, which is how a half-empty sky view got photographed as "stable"
-        final int viewRadius = Math.max(2, mc.options.getEffectiveRenderDistance() - 1);
+        // Chunks of the view still missing on the client: the loaded count alone can hold still for a moment while a whole side of
+        // the view has not arrived yet, which is how a half-empty sky view got photographed as "stable". The server sends a disc, not
+        // a square (ChunkTrackingView): counting the square's corners made every pose wait for chunks that never come, then time out
+        final int viewDistance = mc.options.getEffectiveRenderDistance();
         final int cx = mc.player.chunkPosition().x;
         final int cz = mc.player.chunkPosition().z;
         int missing = 0;
-        for (int dx = -viewRadius; dx <= viewRadius; dx++)
+        for (int dx = -viewDistance; dx <= viewDistance; dx++)
         {
-            for (int dz = -viewRadius; dz <= viewRadius; dz++)
+            for (int dz = -viewDistance; dz <= viewDistance; dz++)
             {
-                if (mc.level.getChunkSource().getChunk(cx + dx, cz + dz, net.minecraft.world.level.chunk.status.ChunkStatus.FULL, false) == null)
+                if (ChunkTrackingView.isInViewDistance(cx, cz, viewDistance, cx + dx, cz + dz)
+                      && mc.level.getChunkSource().getChunk(cx + dx, cz + dz, net.minecraft.world.level.chunk.status.ChunkStatus.FULL, false) == null)
                 {
                     missing++;
                 }
@@ -575,7 +817,7 @@ public final class RouteShot
             image.writeToFile(dir().resolve("out").resolve(name));
         }
         report.add(name + "  " + mc.getWindow().getWidth() + "x" + mc.getWindow().getHeight() + ", " + ticks + " ticks, " + sections + " sections"
-                     + (timedOut ? (missing > 0 ? "  (TIMEOUT: " + missing + " chunks missing on the client)" : "  (TIMEOUT: all chunks loaded, the renderer was still compiling sections)") : ""));
+                     + (timedOut ? (missing > 0 ? "  ERROR (TIMEOUT: " + missing + " chunks missing on the client)" : "  ERROR (TIMEOUT: all chunks loaded, the renderer was still compiling sections)") : ""));
         index++;
         phase = Phase.MOVE;
     }
@@ -607,7 +849,7 @@ public final class RouteShot
             }).join();
         }
         final long timeouts = report.stream().filter(l -> l.contains("TIMEOUT")).count();
-        report.add(timeouts == 0 ? "RESULT: every pose waited for its chunks" : "RESULT: " + timeouts + " pose(s) TIMED OUT, their pictures may show unloaded chunks");
+        report.add(timeouts == 0 ? "RESULT: every pose waited for its chunks" : "RESULT: ERROR " + timeouts + " pose(s) TIMED OUT, their pictures may show unloaded chunks");
         report.add("ran in " + (System.currentTimeMillis() - started) / 1000 + " s");
         try
         {

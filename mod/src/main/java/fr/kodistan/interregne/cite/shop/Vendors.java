@@ -31,23 +31,61 @@ public final class Vendors
         NAMES.put("banquier", "Banquier");
         NAMES.put("crieur_marche", "Crieur du marché");
         NAMES.put("colporteur", "Colporteur");
+        // Closed archery range: the game master who starts a round (maitre_archer keeps selling the gear); the Crown Warehouses' clerk
+        NAMES.put("maitre_du_tir", "Maître du tir");
+        NAMES.put("commis_entrepots", "Commis des Entrepôts");
+        // The market's stalls around the fountain (place/Etals): trade names only
+        NAMES.put("fruitier", "Fruitier");
+        NAMES.put("poissonnier", "Poissonnier");
+        NAMES.put("boucher", "Boucher");
+        NAMES.put("fromager", "Fromager");
+        NAMES.put("boulanger", "Boulanger");
+        NAMES.put("maraicher", "Maraîcher");
+        NAMES.put("volailler", "Volailler");
+        NAMES.put("epicier", "Épicier");
         // Figurants: no shop, they only give the city its crowd (see Figurants)
         NAMES.put("garde_imperial", "Garde impérial");
         NAMES.put("passant", "Passant");
         NAMES.put("passante", "Passante");
         NAMES.put("bourgeois", "Bourgeois");
         NAMES.put("ouvrier", "Ouvrier");
+        // The crowd's children (FouleSim.ROLE_ENFANT): never placed as an entity, the name only heads their lines
+        NAMES.put("enfant", "Enfant");
         NAMES.put("courtisan", "Courtisan");
         NAMES.put("menestrel", "Ménestrel");
         NAMES.put("pretre", "Prêtre");
     }
 
     /**
-     * The figurants that stroll about their post (the others stand where they were put).
+     * The passers-by of the old crowd of entities, now walked by the clients without any entity (cite/foule).
      */
-    public static final java.util.Set<String> WALKERS = java.util.Set.of("passant", "passante", "bourgeois", "ouvrier");
+    public static final java.util.Set<String> STROLLERS = java.util.Set.of("passant", "passante", "bourgeois", "ouvrier");
+
+    /**
+     * The figurants that stroll about their post (the others stand where they were put): nobody, since the crowd walks on
+     * the clients; the strollers again only under the measuring switch ({@link fr.kodistan.interregne.cite.foule.FouleMode}),
+     * so a world "before" costs the server what the old crowd cost.
+     */
+    public static final java.util.Set<String> WALKERS = fr.kodistan.interregne.cite.foule.FouleMode.entites() ? STROLLERS : java.util.Set.of();
 
     public static final List<String> IDS = List.copyOf(NAMES.keySet());
+
+    /**
+     * Vendors that wear another vendor's skin until their own is painted (vendor id → id of the skin worn). Empty: every
+     * vendor has its own textures/entity/vendeur/&lt;id&gt;.png. An entry here is a debt, to be listed in the report, except
+     * {@code enfant}: no vendor entity ever bears that id, the crowd's children wear the skins of
+     * {@link fr.kodistan.interregne.cite.foule.FouleSim#PEAUX_ENFANTS} (textures/entity/foule/), so its vendor skin is
+     * never drawn and only answers the rule that every id has one.
+     */
+    public static final Map<String, String> SKIN_ALIASES = Map.of("enfant", "passant");
+
+    /**
+     * The id of the skin this vendor wears: its own, or the one its alias names.
+     */
+    public static String skin(final String id)
+    {
+        return SKIN_ALIASES.getOrDefault(id, id);
+    }
 
     private Vendors()
     {

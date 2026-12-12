@@ -4,6 +4,7 @@ import com.google.gson.JsonElement;
 import fr.kodistan.interregne.cite.CitePlan;
 import fr.kodistan.interregne.cite.CitePlan.Element;
 import fr.kodistan.interregne.cite.CiteTerrain;
+import fr.kodistan.interregne.cite.sud.Bati;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -85,6 +86,11 @@ public final class CiteRegistry
                         }
                     }
                 }
+            }
+            // The city has no muraille, so WallSpawnGuard does not cover it: only light keeps monsters out from under its roofs
+            if (element != null && structure.layer().equals(BATIMENTS))
+            {
+                Bati.eclairer(canvas, element.shape()::containsBlock, terrain::ground);
             }
             ShapeFix.apply(canvas);
             return canvas;

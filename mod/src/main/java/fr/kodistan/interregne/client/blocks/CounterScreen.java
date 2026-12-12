@@ -5,6 +5,7 @@ import java.util.List;
 import fr.kodistan.interregne.client.ui.Icon;
 import fr.kodistan.interregne.client.ui.PageScreen;
 import fr.kodistan.interregne.client.ui.Palette;
+import fr.kodistan.interregne.client.ui.PriceButton;
 import fr.kodistan.interregne.client.ui.Ui;
 import fr.kodistan.interregne.economy.Wallet;
 import net.minecraft.ChatFormatting;
@@ -39,6 +40,10 @@ public abstract class CounterScreen extends PageScreen
      */
     protected long purse()
     {
+        if (fr.kodistan.interregne.client.dev.DevOverrides.purse != null)
+        {
+            return fr.kodistan.interregne.client.dev.DevOverrides.purse;
+        }
         return minecraft.player == null ? 0 : Wallet.value(new PlayerMainInvWrapper(minecraft.player.getInventory()));
     }
 
@@ -132,6 +137,25 @@ public abstract class CounterScreen extends PageScreen
             hint = why;
         }
         return y + 25;
+    }
+
+    /**
+     * A button with its price inside ({@link PriceButton}), clickable when {@code enabled}. A purchase the player cannot pay
+     * says what is missing on hover; otherwise {@code why} explains it.
+     */
+    protected void priced(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int width, final int height, final String verb,
+      final long amount, final long have, final boolean enabled, final boolean earning, @Nullable final String why, final Runnable action)
+    {
+        final boolean over = Ui.inside(mouseX, mouseY, x, y, width, height);
+        PriceButton.draw(graphics, font, x, y, width, height, verb, amount, have, enabled, earning, over);
+        if (enabled)
+        {
+            addHit(x, y, width, height, action);
+        }
+        if (over)
+        {
+            hint = !earning && have < amount && !enabled ? "Il vous manque " + Wallet.format(amount - have) + " couronnes." : why;
+        }
     }
 
     /**

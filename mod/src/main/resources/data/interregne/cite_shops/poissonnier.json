@@ -1,0 +1,14 @@
+{
+  "nom": "Poissonnier",
+  "offres": [
+    {"objet": "minecraft:cod", "quantite": 8, "prix": 24, "categorie": "Poissons"},
+    {"objet": "minecraft:salmon", "quantite": 8, "prix": 28, "categorie": "Poissons"},
+    {"objet": "minecraft:tropical_fish", "quantite": 4, "prix": 16, "categorie": "Poissons"},
+    {"objet": "minecraft:ink_sac", "quantite": 8, "prix": 24, "categorie": "Poissons"},
+    {"objet": "minecraft:dried_kelp", "quantite": 16, "prix": 20, "categorie": "Poissons"}
+  ],
+  "rachat": [
+    {"objet": "minecraft:cod", "quantite": 8, "prix": 12},
+    {"objet": "minecraft:salmon", "quantite": 8, "prix": 14}
+  ]
+}

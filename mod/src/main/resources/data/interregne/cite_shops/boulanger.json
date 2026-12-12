@@ -1,0 +1,14 @@
+{
+  "nom": "Boulanger",
+  "offres": [
+    {"objet": "minecraft:wheat", "quantite": 16, "prix": 20, "categorie": "Pains et grains"},
+    {"objet": "minecolonies:durum", "quantite": 16, "prix": 24, "categorie": "Pains et grains"},
+    {"objet": "minecraft:bread", "quantite": 4, "prix": 10, "categorie": "Pains et grains"},
+    {"objet": "minecolonies:manchet_bread", "quantite": 4, "prix": 14, "categorie": "Pains et grains"},
+    {"objet": "minecolonies:flatbread", "quantite": 4, "prix": 12, "categorie": "Pains et grains"},
+    {"objet": "minecolonies:cornmeal", "quantite": 8, "prix": 16, "categorie": "Pains et grains"}
+  ],
+  "rachat": [
+    {"objet": "minecraft:wheat", "quantite": 16, "prix": 8}
+  ]
+}

@@ -1,0 +1,809 @@
+{
+  "_doc": [
+    "Pièces géantes de la cité : une table lue par build/Geant.java et par kb.js (découpe en tuiles).",
+    "Repère du modèle : la pièce regarde le nord (face avant en z = 0, dos en z = p - 1), x vers l'est, y vers le haut ; taille = [l, h, p] en blocs.",
+    "accroche : la cellule [x, y, z] du modèle que Geant.put pose au point donné.",
+    "tuile : côté des tuiles (1, 2 ou 3). Tuile (tx, ty, tz), part = tx + nx * (ty + ny * tz), nx = ceil(l / tuile)... ; au plus 64 tuiles.",
+    "Ancre d'une tuile : son coin min + (tuile - 1) / 2 sur chaque axe, ramené dans la pièce ; le modèle de la tuile est dessiné autour de cette cellule.",
+    "creux : boîtes [x0, y0, z0, x1, y1, z1] (bornes comprises) jamais occupées, tant que geants_cellules.json ne donne pas les cellules de la pièce.",
+    "repli : couleur du béton posé tant que la pièce n'est pas exportée (absente de geants_cellules.json). son : wood, metal, wool, glass ou stone.",
+    "lumiere : niveau de lumière (0 à 15) émis par chaque tuile de la pièce, 0 si absent ; les faces lumineuses du modèle viennent de l'émission des cubes dans Blockbench.",
+    "Vantaux (grandes portes, conception §7.1) : le creux est le guichet posé par Brush.door, 2 × 2 (deux battants) au centre et en bas de la baie ; baie de 3, un seul battant. Baie impaire de 5 : les deux battants sont en x = 1..2, décalés d'un demi-bloc vers x − (pas de centrage possible).",
+    "Forme de collision d'une tuile : celle de sa cellule d'ancrage. geants_cellules.json peut la donner par part (\"formes\": {\"<part>\": [x0, y0, z0, x1, y1, z1]} en pixels 0..16, repère du modèle, boîte des cubes de la tuile ramenée à la cellule) ; à défaut, cube plein si l'ancre est occupée, aucune collision sinon."
+  ],
+  "pieces": [
+    {
+      "id": "piece_or_geante",
+      "nom": "Pièce d'or géante",
+      "taille": [
+        5,
+        5,
+        1
+      ],
+      "accroche": [
+        2,
+        0,
+        0
+      ],
+      "tuile": 3,
+      "repli": "yellow",
+      "son": "metal"
+    },
+    {
+      "id": "bourse_geante",
+      "nom": "Bourse géante",
+      "taille": [
+        9,
+        11,
+        3
+      ],
+      "accroche": [
+        4,
+        10,
+        1
+      ],
+      "tuile": 3,
+      "repli": "yellow",
+      "son": "wool"
+    },
+    {
+      "id": "nom_casino",
+      "nom": "Enseigne du casino",
+      "taille": [
+        25,
+        5,
+        1
+      ],
+      "accroche": [
+        12,
+        0,
+        0
+      ],
+      "tuile": 3,
+      "repli": "purple",
+      "son": "metal"
+    },
+    {
+      "id": "de_geant",
+      "nom": "Dé géant",
+      "taille": [
+        4,
+        4,
+        4
+      ],
+      "accroche": [
+        2,
+        0,
+        2
+      ],
+      "tuile": 3,
+      "repli": "white",
+      "son": "wood"
+    },
+    {
+      "id": "tonneau_geant",
+      "nom": "Tonneau géant",
+      "taille": [
+        8,
+        8,
+        6
+      ],
+      "accroche": [
+        4,
+        0,
+        5
+      ],
+      "tuile": 2,
+      "repli": "brown",
+      "son": "wood",
+      "creux": [
+        [
+          2,
+          2,
+          0,
+          5,
+          5,
+          5
+        ]
+      ]
+    },
+    {
+      "id": "chope_geante",
+      "nom": "Chope géante",
+      "taille": [
+        5,
+        7,
+        5
+      ],
+      "accroche": [
+        2,
+        6,
+        2
+      ],
+      "tuile": 3,
+      "repli": "orange",
+      "son": "glass"
+    },
+    {
+      "id": "enclume_geante",
+      "nom": "Enclume géante",
+      "taille": [
+        11,
+        4,
+        4
+      ],
+      "accroche": [
+        5,
+        0,
+        2
+      ],
+      "tuile": 3,
+      "repli": "gray",
+      "son": "metal"
+    },
+    {
+      "id": "marteau_geant",
+      "nom": "Marteau géant",
+      "taille": [
+        7,
+        2,
+        2
+      ],
+      "accroche": [
+        3,
+        0,
+        1
+      ],
+      "tuile": 3,
+      "repli": "gray",
+      "son": "metal"
+    },
+    {
+      "id": "tete_cheval_geante",
+      "nom": "Tête de cheval géante",
+      "taille": [
+        8,
+        8,
+        2
+      ],
+      "accroche": [
+        4,
+        0,
+        1
+      ],
+      "tuile": 3,
+      "repli": "brown",
+      "son": "wood"
+    },
+    {
+      "id": "fer_cheval_geant",
+      "nom": "Fer à cheval géant",
+      "taille": [
+        5,
+        5,
+        1
+      ],
+      "accroche": [
+        2,
+        0,
+        0
+      ],
+      "tuile": 3,
+      "repli": "gray",
+      "son": "metal"
+    },
+    {
+      "id": "trophee_armes",
+      "nom": "Trophée d'armes",
+      "taille": [
+        14,
+        14,
+        2
+      ],
+      "accroche": [
+        7,
+        0,
+        1
+      ],
+      "tuile": 3,
+      "repli": "light_gray",
+      "son": "metal"
+    },
+    {
+      "id": "etoile_geante",
+      "nom": "Étoile géante",
+      "taille": [
+        5,
+        5,
+        1
+      ],
+      "accroche": [
+        2,
+        0,
+        0
+      ],
+      "tuile": 3,
+      "repli": "yellow",
+      "son": "metal"
+    },
+    {
+      "id": "livre_geant",
+      "nom": "Livre géant",
+      "taille": [
+        14,
+        8,
+        2
+      ],
+      "accroche": [
+        7,
+        0,
+        1
+      ],
+      "tuile": 3,
+      "repli": "red",
+      "son": "wood",
+      "lumiere": 10
+    },
+    {
+      "id": "fiole_geante",
+      "nom": "Fiole géante",
+      "taille": [
+        9,
+        14,
+        9
+      ],
+      "accroche": [
+        4,
+        0,
+        4
+      ],
+      "tuile": 3,
+      "repli": "light_blue",
+      "son": "glass"
+    },
+    {
+      "id": "sac_dos_geant",
+      "nom": "Sac à dos géant",
+      "taille": [
+        7,
+        8,
+        3
+      ],
+      "accroche": [
+        3,
+        0,
+        2
+      ],
+      "tuile": 3,
+      "repli": "brown",
+      "son": "wool"
+    },
+    {
+      "id": "gemme_taillee_geante",
+      "nom": "Gemme taillée géante",
+      "taille": [
+        11,
+        11,
+        11
+      ],
+      "accroche": [
+        5,
+        0,
+        5
+      ],
+      "tuile": 3,
+      "repli": "cyan",
+      "son": "glass"
+    },
+    {
+      "id": "arc_geant",
+      "nom": "Arc géant",
+      "taille": [
+        19,
+        16,
+        1
+      ],
+      "accroche": [
+        9,
+        0,
+        0
+      ],
+      "tuile": 3,
+      "repli": "brown",
+      "son": "wood"
+    },
+    {
+      "id": "panneau_arche",
+      "nom": "Panneau d'arche",
+      "taille": [
+        12,
+        4,
+        1
+      ],
+      "accroche": [
+        6,
+        0,
+        0
+      ],
+      "tuile": 3,
+      "repli": "blue",
+      "son": "wood"
+    },
+    {
+      "id": "rosace",
+      "nom": "Rosace",
+      "taille": [
+        7,
+        7,
+        1
+      ],
+      "accroche": [
+        3,
+        3,
+        0
+      ],
+      "tuile": 3,
+      "repli": "light_blue",
+      "son": "glass",
+      "lumiere": 12
+    },
+    {
+      "id": "cadran_clocher",
+      "nom": "Cadran du clocher",
+      "taille": [
+        11,
+        11,
+        1
+      ],
+      "accroche": [
+        5,
+        5,
+        0
+      ],
+      "tuile": 3,
+      "repli": "white",
+      "son": "stone"
+    },
+    {
+      "id": "vantail_bronze",
+      "nom": "Vantail de bronze",
+      "taille": [
+        5,
+        7,
+        1
+      ],
+      "accroche": [
+        2,
+        0,
+        0
+      ],
+      "tuile": 1,
+      "repli": "orange",
+      "son": "metal",
+      "creux": [
+        [
+          1,
+          0,
+          0,
+          2,
+          1,
+          0
+        ]
+      ]
+    },
+    {
+      "id": "vantail_bois_5x4",
+      "nom": "Vantail de bois (5 × 4)",
+      "taille": [
+        5,
+        4,
+        1
+      ],
+      "accroche": [
+        2,
+        0,
+        0
+      ],
+      "tuile": 1,
+      "repli": "brown",
+      "son": "wood",
+      "creux": [
+        [
+          1,
+          0,
+          0,
+          2,
+          1,
+          0
+        ]
+      ]
+    },
+    {
+      "id": "vantail_bois_8x7",
+      "nom": "Vantail de bois (8 × 7)",
+      "taille": [
+        8,
+        7,
+        1
+      ],
+      "accroche": [
+        4,
+        0,
+        0
+      ],
+      "tuile": 1,
+      "repli": "brown",
+      "son": "wood",
+      "creux": [
+        [
+          3,
+          0,
+          0,
+          4,
+          1,
+          0
+        ]
+      ]
+    },
+    {
+      "id": "vantail_bois_4x5",
+      "nom": "Vantail de bois (4 × 5)",
+      "taille": [
+        4,
+        5,
+        1
+      ],
+      "accroche": [
+        2,
+        0,
+        0
+      ],
+      "tuile": 1,
+      "repli": "brown",
+      "son": "wood",
+      "creux": [
+        [
+          1,
+          0,
+          0,
+          2,
+          1,
+          0
+        ]
+      ]
+    },
+    {
+      "id": "vantail_bois_4x6",
+      "nom": "Vantail de bois (4 × 6)",
+      "taille": [
+        4,
+        6,
+        1
+      ],
+      "accroche": [
+        2,
+        0,
+        0
+      ],
+      "tuile": 1,
+      "repli": "brown",
+      "son": "wood",
+      "creux": [
+        [
+          1,
+          0,
+          0,
+          2,
+          1,
+          0
+        ]
+      ]
+    },
+    {
+      "id": "vantail_bois_4x4",
+      "nom": "Vantail de bois (4 × 4)",
+      "taille": [
+        4,
+        4,
+        1
+      ],
+      "accroche": [
+        2,
+        0,
+        0
+      ],
+      "tuile": 1,
+      "repli": "brown",
+      "son": "wood",
+      "creux": [
+        [
+          1,
+          0,
+          0,
+          2,
+          1,
+          0
+        ]
+      ]
+    },
+    {
+      "id": "vantail_bois_3x5",
+      "nom": "Vantail de bois (3 × 5)",
+      "taille": [
+        3,
+        5,
+        1
+      ],
+      "accroche": [
+        1,
+        0,
+        0
+      ],
+      "tuile": 1,
+      "repli": "brown",
+      "son": "wood",
+      "creux": [
+        [
+          1,
+          0,
+          0,
+          1,
+          1,
+          0
+        ]
+      ]
+    },
+    {
+      "id": "enseigne_cible_geante",
+      "nom": "Enseigne en cible du stand de tir",
+      "taille": [
+        7,
+        7,
+        2
+      ],
+      "accroche": [
+        3,
+        0,
+        1
+      ],
+      "tuile": 3,
+      "repli": "red",
+      "son": "wood"
+    },
+    {
+      "id": "toile_desert",
+      "nom": "Toile de fond : désert",
+      "taille": [
+        11,
+        8,
+        1
+      ],
+      "accroche": [
+        5,
+        0,
+        0
+      ],
+      "tuile": 3,
+      "repli": "yellow",
+      "son": "wool"
+    },
+    {
+      "id": "enseigne_entrepots",
+      "nom": "Enseigne des Entrepôts de la Couronne",
+      "taille": [
+        16,
+        6,
+        1
+      ],
+      "accroche": [
+        8,
+        0,
+        0
+      ],
+      "tuile": 3,
+      "repli": "blue",
+      "son": "wood"
+    },
+    {
+      "id": "enseigne_bazar",
+      "nom": "Enseigne du bazar",
+      "taille": [
+        8,
+        3,
+        3
+      ],
+      "accroche": [
+        4,
+        0,
+        2
+      ],
+      "tuile": 2,
+      "repli": "cyan",
+      "son": "wood",
+      "creux": [
+        [
+          2,
+          0,
+          0,
+          5,
+          1,
+          1
+        ]
+      ]
+    },
+    {
+      "id": "enseigne_apothicaire",
+      "nom": "Enseigne de l'apothicaire",
+      "taille": [
+        8,
+        2,
+        1
+      ],
+      "accroche": [
+        4,
+        0,
+        0
+      ],
+      "tuile": 3,
+      "repli": "green",
+      "son": "wood"
+    },
+    {
+      "id": "ecriteau_forge",
+      "nom": "Écriteau de la forge",
+      "taille": [
+        4,
+        3,
+        1
+      ],
+      "accroche": [
+        0,
+        0,
+        0
+      ],
+      "tuile": 1,
+      "repli": "brown",
+      "son": "wood",
+      "creux": [
+        [
+          1,
+          0,
+          0,
+          2,
+          1,
+          0
+        ]
+      ]
+    },
+    {
+      "id": "enseigne_stand_tir",
+      "nom": "Enseigne du stand de tir",
+      "taille": [
+        9,
+        3,
+        1
+      ],
+      "accroche": [
+        4,
+        0,
+        0
+      ],
+      "tuile": 3,
+      "repli": "red",
+      "son": "wood"
+    },
+    {
+      "id": "enseigne_mage",
+      "nom": "Enseigne de la tour du mage",
+      "taille": [
+        7,
+        3,
+        1
+      ],
+      "accroche": [
+        3,
+        0,
+        0
+      ],
+      "tuile": 3,
+      "repli": "purple",
+      "son": "wood"
+    },
+    {
+      "id": "enseigne_armurerie",
+      "nom": "Enseigne de l'armurerie",
+      "taille": [
+        6,
+        2,
+        1
+      ],
+      "accroche": [
+        3,
+        0,
+        0
+      ],
+      "tuile": 3,
+      "repli": "gray",
+      "son": "wood"
+    },
+    {
+      "id": "enseigne_hotel_ventes",
+      "nom": "Enseigne de l'hôtel des ventes",
+      "taille": [
+        10,
+        2,
+        1
+      ],
+      "accroche": [
+        5,
+        0,
+        0
+      ],
+      "tuile": 3,
+      "repli": "blue",
+      "son": "wood"
+    },
+    {
+      "id": "ecriteau_ecuries",
+      "nom": "Écriteau des écuries",
+      "taille": [
+        5,
+        3,
+        1
+      ],
+      "accroche": [
+        0,
+        0,
+        0
+      ],
+      "tuile": 1,
+      "repli": "brown",
+      "son": "wood",
+      "creux": [
+        [
+          1,
+          0,
+          0,
+          3,
+          1,
+          0
+        ]
+      ]
+    },
+    {
+      "id": "enseigne_pub",
+      "nom": "Enseigne lumineuse du PUB",
+      "taille": [
+        6,
+        3,
+        1
+      ],
+      "accroche": [
+        3,
+        0,
+        0
+      ],
+      "tuile": 3,
+      "repli": "black",
+      "son": "wood",
+      "lumiere": 15
+    },
+    {
+      "id": "enseigne_bijouterie",
+      "nom": "Enseigne de la bijouterie",
+      "taille": [
+        5,
+        1,
+        1
+      ],
+      "accroche": [
+        2,
+        0,
+        0
+      ],
+      "tuile": 3,
+      "repli": "blue",
+      "son": "wood"
+    }
+  ]
+}

@@ -15,7 +15,7 @@ Cocher `[x]` quand c'est bon, noter ce qui cloche à côté (message exact, capt
 
 ## 0 bis. Préparer le monde (serveur neuf)
 
-**Plus de commande à taper pour le Marché impérial** : au premier démarrage d'un monde, le serveur le pose tout seul sur le sol, juste après la protection du spawn, à l'est (sur la première colonne de terre ferme, ni eau ni arbre). Une seule fois par monde : s'il est retiré ou déplacé par un Intendant, il n'est pas reposé. Un monde qui en avait déjà un (posé à la main) n'en reçoit pas d'autre. Le journal du serveur l'annonce : `First Marché impérial of this world set at x, y, z`.
+**Plus de commande à taper pour les Entrepôts de la Couronne** (bloc `marche_imperial`) : au premier démarrage d'un monde, le serveur le pose tout seul sur le sol, juste après la protection du spawn, à l'est (sur la première colonne de terre ferme, ni eau ni arbre). Une seule fois par monde : s'il est retiré ou déplacé par un Intendant, il n'est pas reposé. Un monde qui en avait déjà un (posé à la main) n'en reçoit pas d'autre. Le journal du serveur l'annonce : `First Entrepôts de la Couronne of this world set at x, y, z`.
 
 1. `/commerce empire marches` (op, facultatif) : vérifie qu'il est connu (coordonnées et distance). Pour en poser un autre : `/commerce empire poser [<x> <y> <z>]`. Il est incassable (admin).
 2. Chaque joueur a besoin de Couronnes (`/couronnes frapper`) : l'achat se fait en cliquant droit sur le bloc (aucun droit op requis, aucune colonie requise). Prix de base 60 Couronnes la caisse, stock de départ 32 par type (`/regions stock pierre <n>` pour le changer, `/regions` pour voir prix et stock).

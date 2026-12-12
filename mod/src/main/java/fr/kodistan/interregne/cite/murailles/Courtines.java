@@ -54,6 +54,8 @@ public final class Courtines
         final int z0 = (int) Math.floor(Math.min(a[1], b[1]) - reach);
         final int z1 = (int) Math.ceil(Math.max(a[1], b[1]) + reach);
         final long seed = 7919L * (w.index + 3);
+        final List<Integer> posts = w.outer ? guardPostSpots(r, w, features, runs, keep) : List.of();
+        final boolean[] covered = covered(r, w, features, runs, posts);
         for (int x = x0; x <= x1; x++)
         {
             for (int z = z0; z <= z1; z++)
@@ -68,13 +70,18 @@ public final class Courtines
                 {
                     continue;
                 }
-                column(c, r, w, features, runs, x, z, s, d, seed);
+                column(c, r, w, features, covered, runs, x, z, s, d, seed);
             }
         }
         if (w.outer)
         {
+            arcadeDressing(c, r, w, features, keep, x0, z0, x1, z1);
             turrets(c, r, w, features, keep);
-            guardPosts(c, r, w, features, runs, keep);
+            for (final int s0 : posts)
+            {
+                final double[] mid = w.at(s0, 0);
+                guardPost(c, w, s0, (int) Math.floor(mid[0]), (int) Math.floor(mid[1]), w.walkAt(s0));
+            }
         }
         Habillage.dress(c, r, w, keep);
     }
@@ -109,6 +116,25 @@ public final class Courtines
             else if (Math.floorMod(s, 22) < 3)
             {
                 f[s] = Feature.BUTTRESS;
+            }
+            if (f[s] != Feature.HOURD && besideTower(r, w, s))
+            {
+                // Machicolations run on, unbroken, for 8 blocks each side of a tower
+                f[s] = Feature.MACH;
+            }
+        }
+        if (w.outer)
+        {
+            for (final Opening o : w.seg.openings)
+            {
+                // ... and of a gate, past its pilasters
+                for (int k = (int) Math.floor(o.s() - o.half() - 14); k <= (int) Math.ceil(o.s() + o.half() + 14); k++)
+                {
+                    if (k >= 0 && k < n && f[k] != Feature.HOURD)
+                    {
+                        f[k] = Feature.MACH;
+                    }
+                }
             }
         }
         for (final double s : turretSpots(r, w))
@@ -169,6 +195,21 @@ public final class Courtines
         return false;
     }
 
+    /** Within 8 blocks of the drum of a tower, along the wall. */
+    private static boolean besideTower(final Rempart r, final Cote w, final int s)
+    {
+        final double[] p = w.at(s, 0);
+        for (final Rempart.Round t : r.rounds)
+        {
+            final double d = Geo.dist(t.x(), t.z(), p[0], p[1]);
+            if (d > t.r() && d <= t.r() + 8)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Hanging turrets: halfway between two towers, never on a passage. */
     private static double[] turretSpots(final Rempart r, final Cote w)
     {
@@ -205,8 +246,8 @@ public final class Courtines
     // ---------------------------------------------------------------------------------------------------------------
     // One column of wall
 
-    private static void column(final Canvas c, final Rempart r, final Cote w, final Feature[] features, final List<Escaliers.Run> runs, final int x, final int z, final double s, final double d,
-      final long seed)
+    private static void column(final Canvas c, final Rempart r, final Cote w, final Feature[] features, final boolean[] covered, final List<Escaliers.Run> runs, final int x,
+      final int z, final double s, final double d, final long seed)
     {
         final int t = w.thickness;
         final double half = t / 2.0;
@@ -219,7 +260,7 @@ public final class Courtines
 
         if (k >= 0 && k < t)
         {
-            body(c, r, w, f, o, runs, x, z, s, k, g, walk, out, seed);
+            body(c, r, w, f, features, covered, o, runs, x, z, s, k, g, walk, out, seed);
         }
         else if (k >= t)
         {
@@ -286,8 +327,8 @@ public final class Courtines
         return r.plan != null && r.plan.clearance().reserved(x, z);
     }
 
-    private static void body(final Canvas c, final Rempart r, final Cote w, final Feature f, final Opening o, final List<Escaliers.Run> runs, final int x, final int z, final double s, final int k,
-      final int g, final int walk, final Direction out, final long seed)
+    private static void body(final Canvas c, final Rempart r, final Cote w, final Feature f, final Feature[] features, final boolean[] covered, final Opening o,
+      final List<Escaliers.Run> runs, final int x, final int z, final double s, final int k, final int g, final int walk, final Direction out, final long seed)
     {
         final int t = w.thickness;
         final boolean outerEdge = k == t - 1;
@@ -310,11 +351,27 @@ public final class Courtines
                 jamb = true;
             }
         }
+        // A blind arcade in the countryside face: the outer course is set back between two jambs, under an arch of dressed stone
+        final int q = o == null && f == Feature.NONE && walk - g >= 13 && k >= t - 2 ? arcadeCell(w, features, s) : -1;
+        final int arcTop = q > 0 && q < ARCADE ? arcadeTop(q, walk) : Integer.MIN_VALUE;
         for (int y = g - 3; y <= walk; y++)
         {
             final int rel = walk - y;
             final BlockState state;
-            if (arch > 0 && y > g && y <= g + arch)
+            if (outerEdge && arcTop != Integer.MIN_VALUE && y >= g + 3 && y <= arcTop)
+            {
+                state = (q == 1 || q == ARCADE - 1) && y == arcTop ? stairTop(q == 1 ? along(w).getOpposite() : along(w)) : AIR;
+            }
+            else if (outerEdge && q >= 0 && (q == 0 || q == ARCADE || y == arcTop + 1) && y >= g + 3 && y <= arcadeTop(ARCADE / 2, walk) + 1)
+            {
+                state = q == ARCADE / 2 ? Blocks.CHISELED_STONE_BRICKS.defaultBlockState() : Pierre.course();
+            }
+            else if (k == t - 2 && arcTop != Integer.MIN_VALUE && y >= g + 3 && y <= arcTop)
+            {
+                // The back of the bay
+                state = Pierre.face(seed, x, y, z, y - g);
+            }
+            else if (arch > 0 && y > g && y <= g + arch)
             {
                 state = AIR;
             }
@@ -345,10 +402,6 @@ public final class Courtines
             // Pavement of the passage; the street layer repaves it later
             c.set(x, g, z, Palettes.PAVE.get());
         }
-        if (w.outer && outerEdge && o == null && f == Feature.NONE)
-        {
-            panel(c, x, z, s, walk, out);
-        }
         // Arrow slits in the countryside face, two deep
         if (w.outer && k >= t - 2 && o == null && Math.floorMod((int) Math.floor(s), 10) == 5 && f != Feature.BUTTRESS)
         {
@@ -359,7 +412,7 @@ public final class Courtines
         }
         if (arch > 0)
         {
-            passageDressing(c, w, o, x, z, s, k, g, arch);
+            passageDressing(c, r, w, o, x, z, s, k, g, arch);
         }
         final Escaliers.Run run = Escaliers.at(runs, s);
         final boolean stair = run != null && arch <= 0 && Escaliers.carve(c, w, run, x, z, s, k, walk);
@@ -388,6 +441,11 @@ public final class Courtines
                     lane(c, r, w, x, z, s, k, walk, f);
                 }
             }
+            final int si = (int) Math.round(s);
+            if (si >= 0 && si < covered.length && covered[si] && !stair)
+            {
+                coveredWalk(c, w, x, z, s, k, walk, seed);
+            }
         }
         else
         {
@@ -412,27 +470,167 @@ public final class Courtines
         }
     }
 
-    /** A recessed blind bay in the countryside face with a banner hanging in it: breaks the length of the wall into bays. */
-    private static void panel(final Canvas c, final int x, final int z, final double s, final int walk, final Direction out)
+    /** Width of a blind arcade, jamb to jamb: two of them in each bay between buttresses (every 22 blocks). */
+    private static final int ARCADE = 8;
+
+    /** The main direction of the wall, from its start to its end. */
+    static Direction along(final Cote w)
     {
-        final int cell = Math.floorMod((int) Math.floor(s), 16);
-        if (cell < 5 || cell > 10)
+        return Math.abs(w.tx) >= Math.abs(w.tz) ? (w.tx > 0 ? Direction.EAST : Direction.WEST) : (w.tz > 0 ? Direction.SOUTH : Direction.NORTH);
+    }
+
+    /**
+     * The place of {@code s} along a blind arcade of the countryside face: 0 and {@link #ARCADE} are its jambs, the cells between
+     * its opening; -1 outside an arcade, or where the arcade would not be whole (a buttress, a gate, machicolations next to it).
+     */
+    static int arcadeCell(final Cote w, final Feature[] features, final double s)
+    {
+        if (!w.outer)
         {
-            return;
+            return -1;
         }
-        for (int y = walk - 8; y <= walk - 4; y++)
+        final int i = (int) Math.round(s);
+        final int p = Math.floorMod(i, 22);
+        final int q = p >= 3 && p <= 3 + ARCADE ? p - 3 : p >= 13 && p <= 13 + ARCADE ? p - 13 : -1;
+        if (q < 0)
         {
-            c.set(x, y, z, y == walk - 8 ? Pierre.cordon() : Blocks.STONE.defaultBlockState());
+            return -1;
         }
-        if ((cell == 7 || cell == 8) && !c.isAir(x - out.getStepX(), walk - 6, z - out.getStepZ()))
+        for (int k = i - q; k <= i - q + ARCADE; k++)
         {
-            c.set(x, walk - 5, z, Pierre.BANNIERE.facing(out));
-            c.set(x, walk - 6, z, Pierre.BANNIERE.facing(out));
+            if (k < 0 || k >= features.length || features[k] != Feature.NONE || w.opening(k) != null)
+            {
+                return -1;
+            }
         }
-        else if (cell == 5 || cell == 10)
+        return q;
+    }
+
+    /** The highest open block of the arcade at its cell q: a round head, six blocks under the walk at the crown. */
+    static int arcadeTop(final int q, final int walk)
+    {
+        final int off = q - ARCADE / 2;
+        return walk - 6 - (int) Math.round(off * off / 4.5);
+    }
+
+    /** Banners in the middle of the blind arcades, a lantern hung under each shoulder of their arch. */
+    private static void arcadeDressing(final Canvas c, final Rempart r, final Cote w, final Feature[] features, final BiPredicate<Integer, Integer> keep, final int x0,
+      final int z0, final int x1, final int z1)
+    {
+        final int t = w.thickness;
+        for (int x = x0; x <= x1; x++)
         {
-            c.set(x, walk - 5, z, Blocks.LANTERN.defaultBlockState().setValue(net.minecraft.world.level.block.LanternBlock.HANGING, false));
+            for (int z = z0; z <= z1; z++)
+            {
+                if (keep != null && !keep.test(x, z))
+                {
+                    continue;
+                }
+                final double s = w.s(x + 0.5, z + 0.5);
+                final int k = (int) Math.floor(w.d(x + 0.5, z + 0.5) + t / 2.0);
+                if (k != t - 1 || s < 0 || s > w.seg.length || r.roundAt(x, z, 0.5) != null)
+                {
+                    continue;
+                }
+                final int q = arcadeCell(w, features, s);
+                final int walk = w.walkAt(s);
+                final int g = r.ground.applyAsInt(x, z);
+                if (q <= 0 || q >= ARCADE || walk - g < 13 || featureAt(features, s) != Feature.NONE)
+                {
+                    continue;
+                }
+                final Direction out = w.out(x, z);
+                final int top = arcadeTop(q, walk);
+                if (q == ARCADE / 2 && Math.floorMod((int) Math.round(s), 44) < 22)
+                {
+                    // A banner in every other arcade, hung on the back of the bay
+                    Pierre.banniere(c, x, top - 1, z, out);
+                }
+                else if ((q == 2 || q == ARCADE - 2) && c.isAir(x, top, z) && !c.isAir(x, top + 1, z))
+                {
+                    c.set(x, top, z, Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true));
+                }
+            }
         }
+    }
+
+    /**
+     * The stretches of a side wall whose walk is roofed (one 30-block stretch in three): a lean-to of brown tiles on timber
+     * posts, as on the walls of Rothenburg (conception cite-b2a, R2). Only where the walk is flat and nothing else stands on it:
+     * no hoarding, gate, turret, machicolation, stair, guard post or tower.
+     */
+    static boolean[] covered(final Rempart r, final Cote w, final Feature[] features, final List<Escaliers.Run> runs, final List<Integer> posts)
+    {
+        final boolean[] out = new boolean[features.length];
+        if (!w.outer || !linksCorners(r, w))
+        {
+            return out;
+        }
+        for (int b = 0; b * 30 < features.length; b++)
+        {
+            if (Math.floorMod(b + w.index, 3) != 0)
+            {
+                continue;
+            }
+            final int s0 = b * 30 + 2;
+            final int s1 = Math.min(features.length - 1, b * 30 + 27);
+            boolean ok = s1 - s0 >= 15;
+            for (int s = s0 - 3; s <= s1 + 3 && ok; s++)
+            {
+                if (s < 0 || s >= features.length)
+                {
+                    ok = false;
+                    break;
+                }
+                final Feature f = features[s];
+                final double[] p = w.at(s, 0);
+                ok = (f == Feature.NONE || f == Feature.BUTTRESS) && w.walkAt(s) == w.walkAt(s0) && Escaliers.at(runs, s) == null && w.opening(s) == null
+                       && r.roundAt(p[0], p[1], 4) == null && !Rempart.inGate(p[0], p[1], 10);
+            }
+            for (final int post : posts)
+            {
+                ok &= post < s0 - 6 || post > s1 + 6;
+            }
+            if (ok)
+            {
+                for (int s = s0; s <= s1; s++)
+                {
+                    out[s] = true;
+                }
+            }
+        }
+        return out;
+    }
+
+    /**
+     * The roof over the walk, across the wall: a gentle lean-to rising half a block a block from posts on the city parapet to a
+     * timber screen raised on the countryside one, so the walk keeps two and a half blocks of headroom at its lowest.
+     */
+    private static void coveredWalk(final Canvas c, final Cote w, final int x, final int z, final double s, final int k, final int walk, final long seed)
+    {
+        final int t = w.thickness;
+        final int roofY = walk + 3 + k / 2;
+        final BlockState tile = Palettes.TUILE_BRUNE.slab().slab(k % 2 == 1);
+        final int cell = Math.floorMod((int) Math.floor(s), 12);
+        if (k == 0)
+        {
+            final boolean post = Math.floorMod((int) Math.floor(s), 3) == 0;
+            c.set(x, walk + 1, z, post ? Blocks.DARK_OAK_FENCE.defaultBlockState() : Blocks.STONE_BRICK_WALL.defaultBlockState());
+            c.set(x, walk + 2, z, post ? Blocks.DARK_OAK_FENCE.defaultBlockState()
+                                    : cell == 6 ? Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true) : AIR);
+        }
+        else if (k == t - 1)
+        {
+            // The countryside parapet, raised into a timber screen with loopholes
+            c.set(x, walk + 1, z, Pierre.face(seed, x, walk + 1, z, 12));
+            c.set(x, walk + 2, z, Pierre.face(seed, x, walk + 2, z, 12));
+            for (int y = walk + 3; y < roofY; y++)
+            {
+                c.set(x, y, z, y == walk + 3 && Math.floorMod((int) Math.floor(s), 4) == 2 ? AIR : Blocks.DARK_OAK_PLANKS.defaultBlockState());
+            }
+            c.set(x, roofY + 1, z, AIR);
+        }
+        c.set(x, roofY, z, tile);
     }
 
     private static void clearAbove(final Canvas c, final int x, final int z, final int y, final int n)
@@ -561,15 +759,26 @@ public final class Courtines
             c.set(x, walk + 3, z, Blocks.LANTERN.defaultBlockState());
             return;
         }
-        if (Math.floorMod((int) Math.floor(s), 2) == 0)
+        final int si = (int) Math.floor(s);
+        c.set(x, walk + 3, z, AIR);
+        if (Math.floorMod(si, 2) == 0)
         {
-            c.set(x, walk + 2, z, Pierre.MERLON.facing(side));
+            if (Math.floorMod(si, 6) == 0 && Math.floorMod(si, 24) != 0)
+            {
+                // One merlon in three stands a block higher, a loophole cut in its foot: the line of the battlements is broken
+                c.set(x, walk + 2, z, Blocks.CHISELED_STONE_BRICKS.defaultBlockState());
+                c.set(x, walk + 3, z, Pierre.MERLON.facing(side));
+            }
+            else
+            {
+                c.set(x, walk + 2, z, Pierre.MERLON.facing(side));
+            }
         }
         else
         {
-            c.set(x, walk + 2, z, AIR);
+            // The sill of the embrasure: a coping slab
+            c.set(x, walk + 2, z, Blocks.STONE_BRICK_SLAB.defaultBlockState().setValue(BlockStateProperties.SLAB_TYPE, SlabType.BOTTOM));
         }
-        c.set(x, walk + 3, z, AIR);
         if (w.outer && Math.floorMod((int) Math.floor(s), 24) == 0 && Math.floorMod((int) Math.floor(s), 2) == 0)
         {
             // A pennant on a pole above a merlon, every few dozen blocks
@@ -584,9 +793,14 @@ public final class Courtines
     // ---------------------------------------------------------------------------------------------------------------
     // Passage through the wall
 
-    private static void passageDressing(final Canvas c, final Cote w, final Opening o, final int x, final int z, final double s, final int k, final int g,
-      final int arch)
+    private static void passageDressing(final Canvas c, final Rempart r, final Cote w, final Opening o, final int x, final int z, final double s, final int k,
+      final int g, final int arch)
     {
+        if (!w.outer && r.cityGateAt(x, z) != null)
+        {
+            // The gate tower astride this passage dresses it (PortesDeVille), and draws over the curtain in its box
+            return;
+        }
         final double off = s - o.s();
         final int t = w.thickness;
         final double clear = o.half() - 1.5;
@@ -650,11 +864,17 @@ public final class Courtines
         {
             case BUTTRESS ->
             {
-                final int top = depth == 0 ? walk - 2 : walk - 5;
+                // Stepped: three blocks wide at the foot, two from two thirds of the height, the outer step stops at a third;
+                // a weathering of stairs on each set-off, the last capped under the walk
+                final int h = walk - g;
+                final int cell = Math.floorMod((int) Math.round(s), 22);
+                final int top = depth == 1 ? g + h / 3 : cell == 2 ? g + 2 * h / 3 : walk - 2;
                 column(c, x, z, g - 3, top, seed, g, 0);
-                c.set(x, top + 1, z, Blocks.STONE_BRICK_STAIRS.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, toWall));
-                // A dressed stone on the toe
-                c.set(x, top + 1, z, Pierre.course().getBlock() == Blocks.POLISHED_ANDESITE ? stair(toWall) : stair(toWall));
+                c.set(x, top + 1, z, stair(toWall));
+                if (depth == 0)
+                {
+                    coping(c, x, z, walk, toWall);
+                }
             }
             case MACH ->
             {
@@ -674,7 +894,14 @@ public final class Courtines
                 }
             }
             case HOURD -> hourd(c, w, x, z, s, depth, g, walk, out, seed);
-            default -> batter(c, w, x, z, depth, g, toWall, seed, 2);
+            default ->
+            {
+                batter(c, w, x, z, depth, g, toWall, seed, 2);
+                if (depth == 0)
+                {
+                    coping(c, x, z, walk, toWall);
+                }
+            }
         }
         // Vines in patches on the face, above the foot
         if (f != Feature.GATE && depth == 0)
@@ -684,10 +911,16 @@ public final class Courtines
         // Banner under the walk, now and then, hung on the face
         if (f == Feature.NONE && depth == 0 && Math.floorMod((int) Math.floor(s), 30) == 15)
         {
-            if (!c.isAir(x - out.getStepX(), walk - 4, z - out.getStepZ()))
-            {
-                c.set(x, walk - 4, z, Pierre.BANNIERE.facing(out));
-            }
+            Pierre.banniere(c, x, walk - 4, z, out);
+        }
+    }
+
+    /** The string course that stands out half a block under the parapet, on the countryside face. */
+    private static void coping(final Canvas c, final int x, final int z, final int walk, final Direction toWall)
+    {
+        if (c.isAir(x, walk, z))
+        {
+            c.set(x, walk, z, stairTop(toWall));
         }
     }
 
@@ -713,6 +946,11 @@ public final class Courtines
     private static BlockState stair(final Direction toWall)
     {
         return Blocks.STONE_BRICK_STAIRS.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, toWall);
+    }
+
+    private static BlockState stairTop(final Direction facing)
+    {
+        return stair(facing).setValue(BlockStateProperties.HALF, Half.TOP);
     }
 
     /** The sloping foot: two steps outside on the countryside face, one on the city face. */
@@ -844,8 +1082,10 @@ public final class Courtines
     // ---------------------------------------------------------------------------------------------------------------
     // Guard posts: a roofed bay over the walk where the watch shelters; the walk goes through it
 
-    private static void guardPosts(final Canvas c, final Rempart r, final Cote w, final Feature[] features, final List<Escaliers.Run> runs, final BiPredicate<Integer, Integer> keep)
+    /** Where the guard posts stand along the wall: every 48 blocks or more, on a flat stretch where nothing else is. */
+    private static List<Integer> guardPostSpots(final Rempart r, final Cote w, final Feature[] features, final List<Escaliers.Run> runs, final BiPredicate<Integer, Integer> keep)
     {
+        final List<Integer> spots = new java.util.ArrayList<>();
         final int n = features.length;
         int last = -100;
         for (int s0 = 20; s0 < n - 20; s0++)
@@ -868,8 +1108,9 @@ public final class Courtines
                 continue;
             }
             last = s0;
-            guardPost(c, w, s0, (int) Math.floor(mid[0]), (int) Math.floor(mid[1]), walk);
+            spots.add(s0);
         }
+        return spots;
     }
 
     private static void guardPost(final Canvas c, final Cote w, final int s0, final int cx, final int cz, final int walk)

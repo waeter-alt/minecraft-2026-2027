@@ -9,7 +9,6 @@ import fr.kodistan.interregne.cite.build.Mat;
 import fr.kodistan.interregne.cite.build.Palette;
 import fr.kodistan.interregne.cite.build.Palettes;
 import fr.kodistan.interregne.cite.build.Site;
-import fr.kodistan.interregne.cite.sud.Portail;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LanternBlock;
@@ -53,8 +52,8 @@ public final class MaisonColombages implements CiteStructure
 
     /**
      * The same house on a lot the logical plan declares: its door in the middle of the front, at the level of the street in
-     * front of the lot, and the lot's gate on its edge in line with it (the door the plan declares), the yard behind a low
-     * fence.
+     * front of the lot, and an opening in the low yard fence in line with it, on the lot's edge (the entrance the plan
+     * declares; no gate).
      */
     public void buildOnLot(final Site site)
     {
@@ -202,14 +201,13 @@ public final class MaisonColombages implements CiteStructure
         {
             Brush.wallLantern(c, doorX - 2, yg + 2, zf, Direction.SOUTH, p);
         }
-        c.setIfAir(doorX - 1, yg + 1, zf + 1, Brush.pottedFlower(seed, doorX - 1, yg, zf));
-        if (r.nextBoolean())
+        // On a lot whose yard is a single row, the doorstep is the fence's opening: flowers and barrel there would close it
+        final boolean doorstep = !declared || zf + 1 < depth - 1;
+        final boolean barrel = r.nextBoolean();
+        if (doorstep)
         {
-            c.setIfAir(doorX + 1, yg + 1, zf + 1, Blocks.BARREL.defaultBlockState());
-        }
-        else
-        {
-            c.setIfAir(doorX + 1, yg + 1, zf + 1, Brush.pottedFlower(seed + 1, doorX + 1, yg, zf));
+            c.setIfAir(doorX - 1, yg + 1, zf + 1, Brush.pottedFlower(seed, doorX - 1, yg, zf));
+            c.setIfAir(doorX + 1, yg + 1, zf + 1, barrel ? Blocks.BARREL.defaultBlockState() : Brush.pottedFlower(seed + 1, doorX + 1, yg, zf));
         }
 
         // Roof, its gables timbered like the walls
@@ -224,7 +222,7 @@ public final class MaisonColombages implements CiteStructure
 
         if (declared)
         {
-            Portail.gate(site, c, doorX, 1, yg, p.door(), p.timber().axis(Direction.Axis.Y), Palettes.PAVE.get(), Blocks.SPRUCE_FENCE.defaultBlockState());
+            yardFence(site, c, doorX, yg);
         }
 
         // Chimney through the roof, smoking
@@ -236,6 +234,24 @@ public final class MaisonColombages implements CiteStructure
             roofTop--;
         }
         Brush.chimney(c, cx, cz, yTop + 1, Math.max(roofTop + 1, yTop + 3), p);
+    }
+
+    /**
+     * A low fence along the lot's front row, open in line with the door: no gate, no posts, a gap three blocks wide where
+     * the yard meets the street, so the house's own door is the only door on the way in (Duncan, 2026-12-08: no door in
+     * front of the real door). The yard is already paved and cleared at the street's level.
+     */
+    private static void yardFence(final Site site, final Canvas c, final int doorX, final int yg)
+    {
+        final int z = site.depth() - 1;
+        final BlockState fence = Palettes.RAMBARDE.get();
+        for (int x = 0; x < site.width(); x++)
+        {
+            if (Math.abs(x - doorX) > 1 && site.inside(x, z) && c.isAir(x, yg + 1, z) && !c.isAir(x, yg, z))
+            {
+                c.set(x, yg + 1, z, fence);
+            }
+        }
     }
 
     private static <T> T pick(final Random r, final List<T> list)

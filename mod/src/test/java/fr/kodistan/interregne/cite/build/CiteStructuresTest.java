@@ -58,7 +58,7 @@ class CiteStructuresTest
                     problems.addAll(CiteChecks.insidePlot(canvas, e.shape()::containsBlock));
                     if (job.structure().structure().needsDoor())
                     {
-                        problems.addAll(CiteChecks.doorOnEntrance(canvas, Site.entrance(PLAN, e), e.shape()::containsBlock, TERRAIN::ground));
+                        problems.addAll(CiteChecks.entrance(canvas, job.structure().structure(), Site.entrance(PLAN, e), e.shape()::containsBlock, TERRAIN::ground));
                     }
                     CiteShots.all(canvas, CiteShots.folder(job.structure().id()), e.id());
                 }
@@ -89,7 +89,7 @@ class CiteStructuresTest
                     problems.addAll(CiteChecks.nothingFloats(canvas, (x, z) -> y));
                     if (r.structure().needsDoor())
                     {
-                        problems.addAll(CiteChecks.doorOnEntrance(canvas, Direction.SOUTH, lot, (x, z) -> y));
+                        problems.addAll(CiteChecks.entrance(canvas, r.structure(), Direction.SOUTH, lot, (x, z) -> y));
                     }
                     CiteShots.all(canvas, CiteShots.folder(r.id()), sample.name());
                     assertTrue(problems.isEmpty(), r.id() + "/" + sample.name() + ":\n  " + String.join("\n  ", problems));

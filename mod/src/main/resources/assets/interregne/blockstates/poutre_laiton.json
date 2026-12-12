@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=y": {
+      "model": "interregne:block/poutre_laiton"
+    },
+    "axis=z": {
+      "model": "interregne:block/poutre_laiton",
+      "x": 90
+    },
+    "axis=x": {
+      "model": "interregne:block/poutre_laiton",
+      "x": 90,
+      "y": 90
+    }
+  }
+}

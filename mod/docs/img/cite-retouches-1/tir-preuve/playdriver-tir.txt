@@ -1,0 +1,45 @@
+log partie de tir rejouable (Cite_test_80, client lance avec JAVA_TOOL_OPTIONS=-Dinterregne.playdriver=true et -PquickPlay=Cite_test_80 ; a deposer dans run/client/playdriver/inbox.txt une fois le monde charge)
+wait 200
+say /clear @s
+wait 5
+say /effect give @s minecraft:resistance 900 4 true
+wait 5
+say /couronnes frapper @s 500
+wait 10
+say /time set 6000
+wait 5
+say /gamemode survival
+wait 5
+log 2 blocs devant le Maitre du tir (3050.5 -27 71.5), main vide : un lingot en main capte le clic
+say /tp @s 3050.5 -27 69.5
+wait 60
+slot 3
+log Shoulder Surfing demarre en vue epaule, sa camera ignore look : 2 appuis = 1re personne
+press key.togglePerspective
+wait 5
+press key.togglePerspective
+wait 5
+look 0 1
+wait 5
+shot tir_a_face_maitre
+press key.use
+wait 30
+screen
+shot tir_b_fenetre
+click Jouer
+wait 100
+state
+inv
+shot tir_c_pas_de_tir
+say /musique
+wait 30
+shot tir_d_musique
+walk 20
+wait 5
+state
+wait 200
+shot tir_e_cibles
+wait 1100
+state
+inv
+shot tir_f_fin

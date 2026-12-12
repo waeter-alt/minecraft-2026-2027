@@ -6,7 +6,7 @@ import org.jetbrains.annotations.Nullable;
  * Decides, tick after tick, who owns the music: the imperial city, a colony or the normal survival music. Pure logic,
  * no Minecraft in it, so the priorities can be tested without a client.
  * <p>
- * Priorities, strongest first: city, colony, survival. A source without any track to play never wins: a world whose
+ * Priorities, strongest first: mini-game, city, colony, survival. A source without any track to play never wins: a world whose
  * city has no theme file yet falls back to the colony pool, then to survival.
  */
 public final class ZoneTracker
@@ -34,9 +34,24 @@ public final class ZoneTracker
     public MusicSource update(@Nullable final CityZone city, final String dimension, final double x, final double z,
                               final boolean inColony, final boolean cityReady, final boolean colonyReady)
     {
+        return update(city, dimension, x, z, inColony, cityReady, colonyReady, false);
+    }
+
+    /**
+     * The same, with a mini-game that may be under way.
+     *
+     * @param minigame whether a mini-game is in progress and has a track to play: it wins over everything
+     */
+    public MusicSource update(@Nullable final CityZone city, final String dimension, final double x, final double z,
+                              final boolean inColony, final boolean cityReady, final boolean colonyReady, final boolean minigame)
+    {
         inCity = city != null && city.contains(dimension, x, z, inCity);
         final MusicSource next;
-        if (inCity && cityReady)
+        if (minigame)
+        {
+            next = MusicSource.MINIGAME;
+        }
+        else if (inCity && cityReady)
         {
             next = MusicSource.CITY;
         }

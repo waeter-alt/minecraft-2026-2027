@@ -22,8 +22,12 @@ import net.neoforged.neoforge.items.wrapper.PlayerMainInvWrapper;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
- * The Marché impérial, placed by the Intendants in the imperial city: buy any crate dear, sell it cheap.
- * Prices follow the Empire's stock of each crate (see {@link ImperialMarket}).
+ * The Entrepôts de la Couronne: buy any crate dear, sell it cheap. Prices follow the Empire's stock of each crate
+ * (see {@link ImperialMarket}).
+ * <p>
+ * Two blocks share it. {@code marche_imperial} is a dock: placing or using it makes it a destination of the caravans
+ * ({@link MarketSites}). {@code comptoir_entrepots}, the counter inside the city's warehouses, is not: a colony near
+ * the city would otherwise get an imperial road traced through the ramparts to it.
  */
 public class MarketBlock extends Block
 {
@@ -34,9 +38,18 @@ public class MarketBlock extends Block
      */
     private static final int MAX_BATCH = Crates.STACK_SIZE;
 
-    public MarketBlock(final Properties properties)
+    private final boolean dock;
+
+    public MarketBlock(final Properties properties, final boolean dock)
     {
         super(properties);
+        this.dock = dock;
+    }
+
+    /** Whether caravans may arrive here. */
+    public boolean dock()
+    {
+        return dock;
     }
 
     @Override
@@ -44,10 +57,12 @@ public class MarketBlock extends Block
     {
         if (player instanceof ServerPlayer serverPlayer)
         {
-            // A market placed before the registry existed gets known the first time it is used
-            MarketSites.get(serverPlayer.server).add(pos.immutable());
-            sendWindow(serverPlayer, pos);
-            level.playSound(null, pos, SoundEvents.VILLAGER_TRADE, SoundSource.BLOCKS, 0.5F, 1.0F);
+            if (dock)
+            {
+                // A market placed before the registry existed gets known the first time it is used
+                MarketSites.get(serverPlayer.server).add(pos.immutable());
+            }
+            open(serverPlayer, pos);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
@@ -55,7 +70,7 @@ public class MarketBlock extends Block
     @Override
     protected void onPlace(final BlockState state, final Level level, final BlockPos pos, final BlockState oldState, final boolean movedByPiston)
     {
-        if (level instanceof net.minecraft.server.level.ServerLevel serverLevel && !state.is(oldState.getBlock()))
+        if (dock && level instanceof net.minecraft.server.level.ServerLevel serverLevel && !state.is(oldState.getBlock()))
         {
             MarketSites.get(serverLevel.getServer()).add(pos.immutable());
         }
@@ -128,6 +143,15 @@ public class MarketBlock extends Block
         Wallet.give(inventory, paid, stack -> player.drop(stack, false));
         player.sendSystemMessage(Component.literal("Vendu : " + crate.count(taken) + " pour " + Wallet.couronnes(paid, null) + ".").withStyle(ChatFormatting.GOLD));
         player.playNotifySound(SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.BLOCKS, 0.5F, 0.8F);
+    }
+
+    /**
+     * Opens the window of the market at {@code pos} for the player, as a click on it does (the warehouse clerk uses it).
+     */
+    public static void open(final ServerPlayer player, final BlockPos pos)
+    {
+        sendWindow(player, pos);
+        player.level().playSound(null, pos, SoundEvents.VILLAGER_TRADE, SoundSource.BLOCKS, 0.5F, 1.0F);
     }
 
     private static void sendWindow(final ServerPlayer player, final BlockPos pos)

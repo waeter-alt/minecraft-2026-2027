@@ -5,6 +5,7 @@ import fr.kodistan.interregne.cite.CiteCirculation;
 import fr.kodistan.interregne.cite.CiteCirculation.Path;
 import fr.kodistan.interregne.cite.CiteCirculation.Zone;
 import fr.kodistan.interregne.cite.CiteClearance;
+import fr.kodistan.interregne.cite.CiteWalls.Opening;
 import fr.kodistan.interregne.cite.CitePlan;
 import fr.kodistan.interregne.cite.CitePlan.Element;
 import fr.kodistan.interregne.cite.CitePlan.Geo;
@@ -17,6 +18,8 @@ import fr.kodistan.interregne.cite.build.CiteStructure;
 import fr.kodistan.interregne.cite.build.Palettes;
 import fr.kodistan.interregne.cite.build.Site;
 import fr.kodistan.interregne.cite.decor.Mats;
+import fr.kodistan.interregne.cite.murailles.Rempart;
+import com.mojang.logging.LogUtils;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.StairBlock;
@@ -26,11 +29,13 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.WeakHashMap;
 
 /**
  * "rues" layer: the plan's streets paved with cobbles of the kit inside the walls (beaten earth and gravel outside) with
@@ -107,52 +112,24 @@ public final class Rues implements CiteStructure
         final CiteTerrain terrain = new CiteTerrain(plan);
         final Canvas c = site.canvas();
         final List<Element> places = plan.elements.stream().filter(e -> e.kind().equals("place")).toList();
-        final List<Element> owned = plan.elements.stream().filter(e -> OWN_GROUND.contains(e.kind())).toList();
         final CiteCirculation circ = plan.circulation;
-        final List<Zone> cleared = new ArrayList<>();
         final Map<String, Integer> ranks = new HashMap<>();
         if (circ != null)
         {
-            circ.squares.stream().filter(Zone::drawn).forEach(cleared::add);
-            circ.cleared.stream().filter(Zone::drawn).forEach(cleared::add);
             for (final Path path : circ.paths)
             {
                 ranks.put(path.id(), path.rank());
             }
         }
         final long seed = site.seed();
-        final int size = (MAX_X - MIN_X + 1) * H;
-        final byte[] kind = new byte[size];
-        final short[] ground = new short[size];
-        final Line[] canalAt = new Line[size];
-        for (int x = MIN_X; x <= MAX_X; x++)
-        {
-            for (int z = MIN_Z; z <= MAX_Z; z++)
-            {
-                final double cx = x + 0.5;
-                final double cz = z + 0.5;
-                final boolean inside = terrain.insideWalls(cx, cz);
-                final Line canal = inside ? nearCanal(plan, cx, cz) : null;
-                final boolean place = canal == null && inside && within(places, cx, cz);
-                final boolean open = canal == null && !place && inZone(cleared, x, z);
-                final boolean road = canal == null && !place && !open && (onRoad(plan, cx, cz) || (inside && quay(plan, cx, cz)));
-                if ((canal == null && !place && !open && !road) || within(owned, cx, cz) || terrain.water(x, z) != Integer.MIN_VALUE)
-                {
-                    continue;
-                }
-                final int i = index(x, z);
-                kind[i] = canal != null ? CANAL : place ? PLACE : open ? CLEARED : inside ? ROAD : TRACK;
-                ground[i] = (short) terrain.ground(x, z);
-                canalAt[i] = canal;
-            }
-        }
-        final short[] terrainGround = ground.clone();
-        if (circ != null)
-        {
-            level(plan, terrain, circ, kind, ground);
-        }
+        final Grid grid = grid(plan);
+        final byte[] kind = grid.kind;
+        final short[] ground = grid.ground;
+        final Line[] canalAt = grid.canalAt;
+        final short[] terrainGround = grid.terrainGround;
         final Map<Line, int[]> levels = new IdentityHashMap<>();
         final Map<Line, Gutter> gutters = new IdentityHashMap<>();
+        final Rempart rempart = Rempart.of(site);
         for (final Line canal : plan.canals)
         {
             if (isGutter(plan, canal))
@@ -189,7 +166,7 @@ public final class Rues implements CiteStructure
                         }
                         else
                         {
-                            canal(canalAt[i], levels.get(canalAt[i]), bridgeAt(plan, x, z), plan.clearance(), c, x, z, g, seed);
+                            canal(canalAt[i], levels.get(canalAt[i]), bridgeAt(plan, x, z), plan.clearance(), rempart, c, x, z, g, seed);
                         }
                     }
                     case PLACE -> c.set(x, g, z, square(places, seed, x, g, z));
@@ -212,12 +189,111 @@ public final class Rues implements CiteStructure
         }
     }
 
-    private static int index(final int x, final int z)
+    // ---------------------------------------------------------------------------------------------------------------
+    // The street grid, shared with the passes that fit themselves to it (city gate towers, thresholds)
+
+    /** What each cell of the streets is, the level it is paved at, the terrain under it, and the thresholds at the inner walls. */
+    public static final class Grid
+    {
+        final byte[]  kind;
+        final short[] ground;
+        final short[] terrainGround;
+        final Line[]  canalAt;
+        public final List<Seuil> seuils;
+
+        Grid(final byte[] kind, final short[] ground, final short[] terrainGround, final Line[] canalAt, final List<Seuil> seuils)
+        {
+            this.kind = kind;
+            this.ground = ground;
+            this.terrainGround = terrainGround;
+            this.canalAt = canalAt;
+            this.seuils = seuils;
+        }
+
+        /** The level this cell is paved at, or Integer.MIN_VALUE when the streets draw nothing there (or water). */
+        public int level(final int x, final int z)
+        {
+            final byte k = kindAt(kind, x, z);
+            return k == NONE || k == CANAL ? Integer.MIN_VALUE : ground[index(x, z)];
+        }
+
+        /** Whether this cell is a canal of the streets. */
+        public boolean canal(final int x, final int z)
+        {
+            return kindAt(kind, x, z) == CANAL;
+        }
+
+        /** Whether the streets pave this cell (a road, a square, a forecourt; not a canal). */
+        public boolean paved(final int x, final int z)
+        {
+            final byte k = kindAt(kind, x, z);
+            return k == ROAD || k == PLACE || k == CLEARED;
+        }
+    }
+
+    private static final Map<CitePlan, Grid> GRIDS = Collections.synchronizedMap(new WeakHashMap<>());
+
+    /** The street grid of a plan, computed once per plan object (the gate towers and the thresholds read it before and after the streets). */
+    public static Grid grid(final CitePlan plan)
+    {
+        final Grid known = GRIDS.get(plan);
+        if (known != null)
+        {
+            return known;
+        }
+        final Grid grid = computeGrid(plan);
+        GRIDS.put(plan, grid);
+        return grid;
+    }
+
+    private static Grid computeGrid(final CitePlan plan)
+    {
+        final CiteTerrain terrain = new CiteTerrain(plan);
+        final List<Element> places = plan.elements.stream().filter(e -> e.kind().equals("place")).toList();
+        final List<Element> owned = plan.elements.stream().filter(e -> OWN_GROUND.contains(e.kind())).toList();
+        final CiteCirculation circ = plan.circulation;
+        final List<Zone> cleared = new ArrayList<>();
+        if (circ != null)
+        {
+            circ.squares.stream().filter(Zone::drawn).forEach(cleared::add);
+            circ.cleared.stream().filter(Zone::drawn).forEach(cleared::add);
+        }
+        final int size = (MAX_X - MIN_X + 1) * H;
+        final byte[] kind = new byte[size];
+        final short[] ground = new short[size];
+        final Line[] canalAt = new Line[size];
+        for (int x = MIN_X; x <= MAX_X; x++)
+        {
+            for (int z = MIN_Z; z <= MAX_Z; z++)
+            {
+                final double cx = x + 0.5;
+                final double cz = z + 0.5;
+                final boolean inside = terrain.insideWalls(cx, cz);
+                final Line canal = inside ? nearCanal(plan, cx, cz) : null;
+                final boolean place = canal == null && inside && within(places, cx, cz);
+                final boolean open = canal == null && !place && inZone(cleared, x, z);
+                final boolean road = canal == null && !place && !open && (onRoad(plan, cx, cz) || (inside && quay(plan, cx, cz)));
+                if ((canal == null && !place && !open && !road) || within(owned, cx, cz) || terrain.water(x, z) != Integer.MIN_VALUE)
+                {
+                    continue;
+                }
+                final int i = index(x, z);
+                kind[i] = canal != null ? CANAL : place ? PLACE : open ? CLEARED : inside ? ROAD : TRACK;
+                ground[i] = (short) terrain.ground(x, z);
+                canalAt[i] = canal;
+            }
+        }
+        final short[] terrainGround = ground.clone();
+        final List<Seuil> seuils = level(plan, terrain, circ, kind, ground);
+        return new Grid(kind, ground, terrainGround, canalAt, seuils);
+    }
+
+    static int index(final int x, final int z)
     {
         return (x - MIN_X) * H + (z - MIN_Z);
     }
 
-    private static byte kindAt(final byte[] kind, final int x, final int z)
+    static byte kindAt(final byte[] kind, final int x, final int z)
     {
         return x < MIN_X || x > MAX_X || z < MIN_Z || z > MAX_Z ? NONE : kind[index(x, z)];
     }
@@ -252,9 +328,18 @@ public final class Rues implements CiteStructure
      * neighbour is raised to one block below it, so a terrace edge or a dip between two levels becomes a run of single
      * steps (the stairs of {@link #ramp}). The cells of other structures on the way count as they stand on the terrain,
      * except the row that touches the paving: that edge (a parapet, a sill) is theirs to fit to the street.
+     * <p>
+     * Before that, the thresholds ({@link #thresholds}): where a street crosses a passage of an inner wall between two
+     * levels, its band gets a slope along the street instead of a step per cell. Returns them, laid or not.
      */
-    private static void level(final CitePlan plan, final CiteTerrain terrain, final CiteCirculation circ, final byte[] kind, final short[] ground)
+    private static List<Seuil> level(final CitePlan plan, final CiteTerrain terrain, @Nullable final CiteCirculation circ, final byte[] kind, final short[] ground)
     {
+        // First the thresholds at the passages of the inner walls: their slope is set along the street, not cell by cell
+        final List<Seuil> seuils = thresholds(plan, terrain, kind, ground);
+        if (circ == null)
+        {
+            return seuils;
+        }
         final int x0 = CiteClearance.MIN_X;
         final int z0 = CiteClearance.MIN_Z;
         final int w = CiteClearance.MAX_X - x0 + 1;
@@ -358,6 +443,360 @@ public final class Rues implements CiteStructure
                 }
             }
         }
+        return seuils;
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // Thresholds: where a street goes through a passage of an inner wall between two levels
+
+    /** Highest a threshold lifts the street: past it the step is logged and left alone. */
+    public static final int MAX_THRESHOLD = 12;
+    /** Under this many blocks to climb, a ramp of 1 in 4; from it on, a flight with a tread of 2 and a landing every 4 steps. */
+    public static final int RAMP_BELOW = 4;
+    public static final int RAMP_RUN   = 4;
+    public static final int STAIR_RUN  = 2;
+    public static final int LANDING    = 3;
+    /** How far along the street on each side of the wall a threshold may reach. */
+    private static final int REACH = 40;
+
+    /**
+     * A threshold of a passage through an inner wall: the street climbs {@code rise} blocks from {@code low} to {@code high},
+     * one block for every {@code run} along it ({@code run} = 2: with a landing of {@link #LANDING} every 4 steps), over
+     * {@code length} blocks. {@code row} numbers the cells of the band along the street (0 at the wall, {@code lowSide} is
+     * the sign of the rows on the low side). {@code why} is null when the profile was laid, the reason otherwise.
+     */
+    public record Seuil(String road, int cote, double s, int high, int low, int rise, int run, int length, int lowSide, List<int[]> cells, @Nullable String why)
+    {
+        public boolean laid()
+        {
+            return why == null;
+        }
+
+        public String describe()
+        {
+            return road + " (mur " + cote + ", s " + (int) Math.round(s) + ") : " + low + " → " + high + ", dénivelée " + rise + ", 1 pour " + run + ", longueur "
+              + length + (why == null ? "" : " — " + why);
+        }
+    }
+
+    /** How many blocks a threshold has dropped {@code n} rows down from its top. */
+    public static int drop(final int n, final int run)
+    {
+        if (run != STAIR_RUN)
+        {
+            return n / run;
+        }
+        final int period = 4 * STAIR_RUN + LANDING;
+        return 4 * (n / period) + Math.min(4, (n % period) / STAIR_RUN);
+    }
+
+    /** The rows a threshold needs to climb {@code rise} blocks. */
+    public static int runLength(final int rise, final int run)
+    {
+        int n = 0;
+        while (drop(n, run) < rise)
+        {
+            n++;
+        }
+        return n;
+    }
+
+    /** Arc length along a polyline of the point closest to (x, z), and the distance to it: {along, across}. */
+    static double[] project(final double[][] l, final double x, final double z)
+    {
+        double best = Double.MAX_VALUE;
+        double along = 0;
+        double run = 0;
+        for (int i = 0; i + 1 < l.length; i++)
+        {
+            final double dx = l[i + 1][0] - l[i][0];
+            final double dz = l[i + 1][1] - l[i][1];
+            final double len = Math.hypot(dx, dz);
+            if (len == 0)
+            {
+                continue;
+            }
+            final double t = Math.max(0, Math.min(len, ((x - l[i][0]) * dx + (z - l[i][1]) * dz) / len));
+            final double d = Math.hypot(x - (l[i][0] + dx * t / len), z - (l[i][1] + dz * t / len));
+            if (d < best)
+            {
+                best = d;
+                along = run + t;
+            }
+            run += len;
+        }
+        return new double[] {along, best};
+    }
+
+    /**
+     * The profile of every threshold, laid in {@code ground}: on the band of the street (its width plus a block each side),
+     * row by row along it, the street is lifted so that it falls at most one block every {@code run} rows from the top of
+     * the step. Only lifts, never digs, and never more than the step itself; the cells of other structures are not in the
+     * band, so a threshold that does not fit on the street's own cells is logged instead of spilling over.
+     */
+    private static List<Seuil> thresholds(final CitePlan plan, final CiteTerrain terrain, final byte[] kind, final short[] ground)
+    {
+        final List<Seuil> out = new ArrayList<>();
+        if (plan.hexagon == null || plan.hexagon.length == 0)
+        {
+            return out;
+        }
+        final Rempart rempart = new Rempart(plan, terrain::ground);
+        for (final Rempart.CityGate gate : rempart.cityGates())
+        {
+            final Rempart.Cote w = gate.cote();
+            final Opening o = gate.opening();
+            Line road = null;
+            for (final Line l : plan.roads)
+            {
+                if (l.name().equals(o.road()))
+                {
+                    road = l;
+                }
+            }
+            if (road == null)
+            {
+                continue;
+            }
+            final double[] p = w.at(o.s(), 0);
+            final double origin = project(road.points(), p[0], p[1])[0];
+            final double half = road.width() / 2 + 1;
+            final double wallHalf = w.thickness / 2.0;
+            // The rows run along the grid axis nearest to the street, not square to it (capture 09, round 2 of B2a): on a
+            // street askew, rows square to it are rasterised lines and every step of the flight came out as a saw edge.
+            // Rows along an axis make each step one straight line of blocks, the street's own sign kept.
+            final double[] ta = pointAt(road.points(), origin + 2);
+            final double[] tb = pointAt(road.points(), origin - 2);
+            final double tx = ta[0] - tb[0];
+            final double tz = ta[1] - tb[1];
+            final int ax = Math.abs(tx) >= Math.abs(tz) ? (tx >= 0 ? 1 : -1) : 0;
+            final int az = ax == 0 ? (tz >= 0 ? 1 : -1) : 0;
+            final int px = (int) Math.floor(p[0]);
+            final int pz = (int) Math.floor(p[1]);
+            // The band: the street's own cells, numbered by row along it
+            final List<int[]> cells = new ArrayList<>();
+            for (int x = (int) Math.floor(p[0] - REACH - half); x <= (int) Math.ceil(p[0] + REACH + half); x++)
+            {
+                for (int z = (int) Math.floor(p[1] - REACH - half); z <= (int) Math.ceil(p[1] + REACH + half); z++)
+                {
+                    final byte k = kindAt(kind, x, z);
+                    if (k != ROAD && k != PLACE && k != CLEARED)
+                    {
+                        continue;
+                    }
+                    final double[] pr = project(road.points(), x + 0.5, z + 0.5);
+                    final int row = (x - px) * ax + (z - pz) * az;
+                    if (pr[1] <= half && Math.abs(pr[0] - origin) <= REACH && Math.abs(row) <= REACH)
+                    {
+                        cells.add(new int[] {x, z, row});
+                    }
+                }
+            }
+            // The two levels: the top of the step by the wall, the foot on the low side
+            int high = Integer.MIN_VALUE;
+            final int[] sideLow = {Integer.MAX_VALUE, Integer.MAX_VALUE};
+            final int[] sideRow = {0, 0};
+            final int[] sideHigh = {Integer.MIN_VALUE, Integer.MIN_VALUE};
+            for (final int[] cell : cells)
+            {
+                final double d = w.d(cell[0] + 0.5, cell[1] + 0.5);
+                final int g = ground[index(cell[0], cell[1])];
+                if (Math.abs(d) <= wallHalf + 3)
+                {
+                    high = Math.max(high, g);
+                }
+                final int side = d < 0 ? 0 : 1;
+                if (Math.abs(d) > wallHalf && Math.abs(d) <= wallHalf + 24)
+                {
+                    sideLow[side] = Math.min(sideLow[side], g);
+                    sideHigh[side] = Math.max(sideHigh[side], g);
+                    sideRow[side] += Integer.signum(cell[2]);
+                }
+            }
+            if (high == Integer.MIN_VALUE || sideLow[0] == Integer.MAX_VALUE || sideLow[1] == Integer.MAX_VALUE)
+            {
+                continue;
+            }
+            final int lowSideIndex = sideLow[0] <= sideLow[1] ? 0 : 1;
+            final int low = sideLow[lowSideIndex];
+            final int lowSide = Integer.signum(sideRow[lowSideIndex]);
+            final int rise = high - low;
+            if (rise <= 1)
+            {
+                out.add(new Seuil(o.road(), w.index, o.s(), high, low, Math.max(0, rise), RAMP_RUN, 0, lowSide, cells, "de plain-pied"));
+                continue;
+            }
+            int run = rise < RAMP_BELOW ? RAMP_RUN : STAIR_RUN;
+            String why = null;
+            if (rise > MAX_THRESHOLD)
+            {
+                why = "dénivelée de plus de " + MAX_THRESHOLD + " blocs, laissée en l'état";
+            }
+            else if (!fits(cells, w, wallHalf, lowSide, runLength(rise, run)))
+            {
+                if (run == RAMP_RUN && fits(cells, w, wallHalf, lowSide, runLength(rise, STAIR_RUN)))
+                {
+                    run = STAIR_RUN;
+                }
+                else
+                {
+                    why = "la rue n'a pas la longueur libre qu'il faut, laissée en l'état";
+                }
+            }
+            final int length = runLength(rise, run);
+            final Seuil seuil = new Seuil(o.road(), w.index, o.s(), high, low, rise, run, length, lowSide, cells, why);
+            out.add(seuil);
+            if (why != null)
+            {
+                LogUtils.getLogger().warn("Cité : seuil non posé, {}", seuil.describe());
+                continue;
+            }
+            // Highest ground of each row (never above the top of the step), then the cone that falls from it
+            int min = Integer.MAX_VALUE;
+            int max = Integer.MIN_VALUE;
+            for (final int[] cell : cells)
+            {
+                min = Math.min(min, cell[2]);
+                max = Math.max(max, cell[2]);
+            }
+            final int[] rowTop = new int[max - min + 1];
+            Arrays.fill(rowTop, Integer.MIN_VALUE);
+            for (final int[] cell : cells)
+            {
+                rowTop[cell[2] - min] = Math.max(rowTop[cell[2] - min], Math.min(high, ground[index(cell[0], cell[1])]));
+            }
+            final int[] profile = new int[rowTop.length];
+            for (int i = 0; i < rowTop.length; i++)
+            {
+                int best = Integer.MIN_VALUE;
+                for (int j = 0; j < rowTop.length; j++)
+                {
+                    if (rowTop[j] != Integer.MIN_VALUE)
+                    {
+                        best = Math.max(best, rowTop[j] - drop(Math.abs(i - j), run));
+                    }
+                }
+                profile[i] = best;
+            }
+            squareUp(kind, ground, rempart, w, wallHalf, cells, profile, min, low, high, lowSide, ax, az, px, pz);
+            for (final int[] cell : cells)
+            {
+                final int i = index(cell[0], cell[1]);
+                final int g = ground[i];
+                ground[i] = (short) Math.max(g, Math.min(profile[cell[2] - min], Math.min(high, g + rise)));
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Squares up the footprint of a flight on its low side: on a street askew, the band's sides run askew too, and the flight
+     * read as a ragged patch from the square. In every row of the slope and its top (from the foot row up to the wall),
+     * every paved cell across the band's whole width that touches the band joins it, clear of the wall and of the
+     * gate tower: the sides of the flight become two straight lines along the rows' axis. Adds to {@code cells}.
+     */
+    private static void squareUp(final byte[] kind, final short[] ground, final Rempart rempart, final Rempart.Cote w, final double wallHalf, final List<int[]> cells,
+      final int[] profile, final int min, final int low, final int high, final int lowSide, final int ax, final int az, final int px, final int pz)
+    {
+        int latMin = Integer.MAX_VALUE;
+        int latMax = Integer.MIN_VALUE;
+        int rowMin = Integer.MAX_VALUE;
+        int rowMax = Integer.MIN_VALUE;
+        final Set<Long> band = new java.util.HashSet<>();
+        for (final int[] cell : cells)
+        {
+            band.add(key(cell[0], cell[1]));
+            final int p = profile[cell[2] - min];
+            if (Integer.signum(cell[2]) == lowSide && p > low && p <= high && Math.abs(w.d(cell[0] + 0.5, cell[1] + 0.5)) > wallHalf)
+            {
+                final int lat = ax != 0 ? cell[1] : cell[0];
+                latMin = Math.min(latMin, lat);
+                latMax = Math.max(latMax, lat);
+                rowMin = Math.min(rowMin, cell[2]);
+                rowMax = Math.max(rowMax, cell[2]);
+            }
+        }
+        if (latMin > latMax)
+        {
+            return;
+        }
+        // And the foot row, so the last step lands on the full width
+        if (lowSide > 0)
+        {
+            rowMax++;
+        }
+        else
+        {
+            rowMin--;
+        }
+        // Grown from the band, so a paved cell cut off from it by another structure is left alone
+        final java.util.ArrayDeque<int[]> todo = new java.util.ArrayDeque<>(cells);
+        while (!todo.isEmpty())
+        {
+            final int[] from = todo.poll();
+            for (final Direction d : Direction.Plane.HORIZONTAL)
+            {
+                final int x = from[0] + d.getStepX();
+                final int z = from[1] + d.getStepZ();
+                final int row = (x - px) * ax + (z - pz) * az;
+                final int lat = ax != 0 ? z : x;
+                final byte k = kindAt(kind, x, z);
+                if (row < rowMin || row > rowMax || lat < latMin || lat > latMax || row - min < 0 || row - min >= profile.length || band.contains(key(x, z))
+                  || (k != ROAD && k != PLACE && k != CLEARED) || Math.abs(w.d(x + 0.5, z + 0.5)) <= wallHalf + 1 || rempart.cityGateAt(x, z) != null
+                  || ground[index(x, z)] > profile[row - min])
+                {
+                    continue;
+                }
+                band.add(key(x, z));
+                final int[] cell = {x, z, row};
+                cells.add(cell);
+                todo.add(cell);
+            }
+        }
+    }
+
+    private static long key(final int x, final int z)
+    {
+        return ((long) x << 32) ^ (z & 0xffffffffL);
+    }
+
+    /** Whether the low side of the band has a cell of the street in every row the slope needs, from the face of the wall on. */
+    private static boolean fits(final List<int[]> cells, final Rempart.Cote w, final double wallHalf, final int lowSide, final int length)
+    {
+        if (lowSide == 0)
+        {
+            return false;
+        }
+        // The first row clear of the wall on the low side
+        int face = Integer.MAX_VALUE;
+        for (final int[] cell : cells)
+        {
+            if (Integer.signum(cell[2]) == lowSide && Math.abs(w.d(cell[0] + 0.5, cell[1] + 0.5)) > wallHalf)
+            {
+                face = Math.min(face, Math.abs(cell[2]));
+            }
+        }
+        if (face == Integer.MAX_VALUE)
+        {
+            return false;
+        }
+        final boolean[] seen = new boolean[length + 1];
+        for (final int[] cell : cells)
+        {
+            final int along = Math.abs(cell[2]) - face;
+            if (Integer.signum(cell[2]) == lowSide && along >= 0 && along <= length)
+            {
+                seen[along] = true;
+            }
+        }
+        for (final boolean b : seen)
+        {
+            if (!b)
+            {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
@@ -587,8 +1026,8 @@ public final class Rues implements CiteStructure
      * A stone channel with its quay on both sides; a bridge band (deck, parapets at both ends) every {@link #BRIDGE_EVERY}
      * blocks, a weir hidden under its middle.
      */
-    private static void canal(final Line canal, final int[] levels, @Nullable final Zone declared, final CiteClearance mask, final Canvas c, final int x,
-      final int z, final int g, final long seed)
+    private static void canal(final Line canal, final int[] levels, @Nullable final Zone declared, final CiteClearance mask, final Rempart rempart,
+      final Canvas c, final int x, final int z, final int g, final long seed)
     {
         final double[] hit = closest(canal.points(), x + 0.5, z + 0.5);
         final double along = hit[1];
@@ -639,13 +1078,35 @@ public final class Rues implements CiteStructure
                 c.set(x, street + 1, z, Palettes.RAMBARDE.get());
             }
             // A bollard now and then along the quay, never near a bridge nor on or beside a path of the plan: the round end of a
-            // path band (the foot of the great stair, between the Crescent bridge and landing D) is quay too
+            // path band (the foot of the great stair, between the Crescent bridge and landing D) is quay too. Nor where a rampart
+            // stands: the quay runs under the towers and curtains, whose masonry would wall the bollard in (reliquat B2 R11)
             final boolean nearBridge = phase < BRIDGE_LEN + 2 || phase > BRIDGE_EVERY - 2 || declared != null;
-            if (!nearBridge && (int) Math.floor(along) % 6 == 3 && hit[0] > canal.width() / 2 + 0.5 && !mask.reservedNear(x, z, 1))
+            if (!nearBridge && (int) Math.floor(along) % 6 == 3 && hit[0] > canal.width() / 2 + 0.5 && !mask.reservedNear(x, z, 1)
+              && !underRampart(rempart, x, z))
             {
                 c.set(x, street + 1, z, Mats.BORNE.get());
             }
         }
+    }
+
+    /** Whether a tower or a stretch of wall stands on this block or right beside it. */
+    private static boolean underRampart(final Rempart rempart, final int x, final int z)
+    {
+        final double cx = x + 0.5;
+        final double cz = z + 0.5;
+        if (rempart.roundAt(cx, cz, 1.5) != null)
+        {
+            return true;
+        }
+        for (final Rempart.Cote w : rempart.cotes)
+        {
+            final double s = w.s(cx, cz);
+            if (s >= -1.5 && s <= w.seg.length + 1.5 && Math.abs(w.d(cx, cz)) <= w.thickness / 2.0 + 1.5)
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

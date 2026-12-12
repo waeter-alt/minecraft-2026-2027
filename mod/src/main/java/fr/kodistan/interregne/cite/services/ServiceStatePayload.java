@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.cite.services;
 
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.cite.shop.ShopStatePayload;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -13,10 +14,17 @@ import java.util.List;
 /**
  * Server to client: a service window as this player sees it. {@code vendor} tells the screen which service it is
  * (commissaire_priseur: {@code first} is the resale catalogue and {@code second} what the player can sell). Opens the window, or refreshes it
- * after an action with {@code notice} (empty for none; {@code ok} false for a refusal).
+ * after an action with {@code notice} (empty for none; {@code ok} false for a refusal). {@code recent} is what this player
+ * just sold here and may buy back, {@code sellAllTotal} what « Tout vendre » would pay now (the quote it must send).
  */
-public record ServiceStatePayload(int entity, String vendor, String name, List<Row> first, List<Row> second, String notice, boolean ok) implements CustomPacketPayload
+public record ServiceStatePayload(int entity, String vendor, String name, List<Row> first, List<Row> second, String notice, boolean ok,
+                                  List<ShopStatePayload.Recent> recent, long sellAllTotal) implements CustomPacketPayload
 {
+    public ServiceStatePayload(final int entity, final String vendor, final String name, final List<Row> first, final List<Row> second, final String notice, final boolean ok)
+    {
+        this(entity, vendor, name, first, second, notice, ok, List.of(), 0);
+    }
+
     private static final StreamCodec<io.netty.buffer.ByteBuf, List<Integer>> INTS = ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list());
 
     /**
@@ -55,9 +63,12 @@ public record ServiceStatePayload(int entity, String vendor, String name, List<R
           ROWS.encode(buf, p.second);
           ByteBufCodecs.STRING_UTF8.encode(buf, p.notice);
           ByteBufCodecs.BOOL.encode(buf, p.ok);
+          ShopStatePayload.Recent.LIST_CODEC.encode(buf, p.recent);
+          ByteBufCodecs.VAR_LONG.encode(buf, p.sellAllTotal);
       },
       buf -> new ServiceStatePayload(ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.STRING_UTF8.decode(buf), ByteBufCodecs.STRING_UTF8.decode(buf),
-        ROWS.decode(buf), ROWS.decode(buf), ByteBufCodecs.STRING_UTF8.decode(buf), ByteBufCodecs.BOOL.decode(buf)));
+        ROWS.decode(buf), ROWS.decode(buf), ByteBufCodecs.STRING_UTF8.decode(buf), ByteBufCodecs.BOOL.decode(buf),
+        ShopStatePayload.Recent.LIST_CODEC.decode(buf), ByteBufCodecs.VAR_LONG.decode(buf)));
 
     @Override
     public Type<? extends CustomPacketPayload> type()

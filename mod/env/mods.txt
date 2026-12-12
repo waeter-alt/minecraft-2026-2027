@@ -65,6 +65,7 @@ both sophisticated-core
 both sophisticated-backpacks
 client sodium
 client iris
+both small-ships
 both simple-planes
 both azurelib-armor
 both architectury-api

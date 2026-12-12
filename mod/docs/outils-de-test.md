@@ -127,6 +127,20 @@ Le client ouvre le monde, affiche chaque écran demandé avec des données facti
 
 Mesure le temps GPU de chaque jeu de réglages de Solas sur quelques vues de la cité, avec une capture par vue. Mode d'emploi et derniers résultats : `mod/docs/shader-solas.md`. Pour essayer le profil automatique avec une autre carte graphique : `INTERREGNE_SHADER_GPU="<nom de la carte>" ./gradlew runClient`.
 
+Chaque ligne de `results.csv` donne aussi `cpu_ms` (temps CPU d'une image, de `RenderFrameEvent.Pre` à `Post` de la même image : ni l'attente du GPU ni le plafond d'images n'y entrent), `mspt` (temps moyen d'un tick du serveur intégré pendant la mesure) et les passants à moins de 128 blocs de la caméra : `passants_entites` (marcheurs de l'ancienne foule, en entités), `passants_foule` (foule hors entités), `foule_modele` et `foule_imposteurs` (dessinés sur la dernière image). Clés de requête en plus : `repeat=3` (toute la liste des réglages refaite 3 fois, `off#1`, `off#2`…, pour lire le bruit), `final=<fichier>` (un réglage de plus, mesuré une fois à la fin, par exemple Solas pour juger la foule sur ses captures), `foule_budget` et `foule_proche` (réglages de la foule pour ce lancement).
+
+**Mesure avant/après de la foule de la cité** (mode d'emploi et chiffres : `mod/docs/cite-imperiale-foule.md`, section « Mesure ») :
+
+```bash
+bash tools/cite_test_world.sh Cite_perf_avant --foule-entites   # ancienne foule en entités, monde de mesure seulement
+bash tools/cite_test_world.sh Cite_perf_apres                   # foule hors entités
+# request.properties de ShaderBench (world=Cite_perf_avant, repeat=3, final=…solas.txt), puis :
+./gradlew runClient -Pinterregne.fouleEntites=true              # le client du monde « avant » doit avoir l'interrupteur
+# même requête avec world=Cite_perf_apres, puis ./gradlew runClient sans l'interrupteur
+```
+
+`--foule-entites` (script) et `-Pinterregne.fouleEntites=true` (Gradle, runs `server` et `client`) remettent l'ancienne foule en entités, marcheurs qui se promènent compris, et coupent l'envoi de la foule aux clients. Jamais pour un monde publié. Les deux mondes `Cite_perf_*` sont jetables : on les supprime de `run/server/` et `run/client/saves/` après la mesure.
+
 ## 4. Scénarios : une colonie qui tourne en accéléré
 
 Pour tout ce qui a besoin d'une vraie colonie. Le jeu tourne aussi vite que la machine le permet (~36 s par journée de jeu), prend des mesures à intervalles réguliers, et finit par des lignes PASS / FAIL.
@@ -194,12 +208,12 @@ Pour tester contrats et caravanes sans client, sur un serveur de test (`./gradle
 /commerce retirer 1 2           # la colonie 1 retire son offre n° 2 (l'escorte payée est rendue)
 /commerce etat                  # stocks, trésors et contrats (progression sur la route)
 /commerce chantier 1 [niveau]   # pose un Relais non construit et construit le niveau voulu (1 par défaut, hôtel de ville relevé si besoin)
-/commerce empire marches        # les Marchés impériaux connus, du plus proche de toi au plus loin
-/commerce empire 1 route        # la colonie 1 ouvre sa route impériale vers le Marché le plus proche (payée par son trésor)
+/commerce empire marches        # les comptoirs des Entrepôts de la Couronne connus, du plus proche de toi au plus loin
+/commerce empire 1 route        # la colonie 1 ouvre sa route impériale vers les Entrepôts les plus proches (payée par son trésor)
 /commerce empire 1 vendre bois 20   # une caravane de 20 caisses part vendre à l'Empire (route ouverte et Relais exigés)
 ```
 
-Vente à l'Empire : les `ImperialTradeTests` (GameTests) couvrent la route payée par le trésor (et refusée sans fonds, remboursée si elle échoue), la caravane payée au prix du stock à l'arrivée et non au départ, son arrivée par le tick, son pillage, et la Lenteur selon le nombre de caisses (plafonnée). Le tracé et la construction d'une vraie route sont couverts par `RouteButtonTests` (section 2) ; en jeu : `/commerce relais 1 1`, `/commerce tresor 1 1000` (le Marché impérial est posé tout seul au premier démarrage du monde), puis `/commerce empire 1 route` ; la route se construit seule et une caravane peut ensuite partir. UiShot : `screen=block:relais-empire-ferme` (et `-pauvre`, `-ouvert`, `-chantier`, `-echec`, `-loin`, `-aucun`) et `screen=hud-caisses`.
+Vente à l'Empire : les `ImperialTradeTests` (GameTests) couvrent la route payée par le trésor (et refusée sans fonds, remboursée si elle échoue), la caravane payée au prix du stock à l'arrivée et non au départ, son arrivée par le tick, son pillage, et la Lenteur selon le nombre de caisses (plafonnée). Le tracé et la construction d'une vraie route sont couverts par `RouteButtonTests` (section 2) ; en jeu : `/commerce relais 1 1`, `/commerce tresor 1 1000` (le comptoir des Entrepôts de la Couronne est posé tout seul au premier démarrage du monde), puis `/commerce empire 1 route` ; la route se construit seule et une caravane peut ensuite partir. UiShot : `screen=block:relais-empire-ferme` (et `-pauvre`, `-ouvert`, `-chantier`, `-echec`, `-loin`, `-aucun`) et `screen=hud-caisses`.
 
 Route entre alliés (onglet Diplomatie) : UiShot `screen=hub:diplomacy` avec `only=hub-diplomacy-road-todo,hub-diplomacy-road-todo-short,hub-diplomacy-road-done` (« Tracer la route » payable puis trop cher, étude, chantier ; route de niveau 3, « Réessayer » après un échec, allié trop loin). Prix : `allianceRoadCost` (200), la route posée à la signature de l'alliance reste gratuite.
 
@@ -249,3 +263,35 @@ Index et règles : `docs/rpg.md`. Détail par lot : `docs/rpg-liaison.md`, `docs
 - UiShot de la Table de Liaison : `screen=liaison,liaison-riche,liaison-pleine,liaison-conflit,liaison-choix,liaison-vide,liaison-livre,liaison-hotbar`.
 - UiShot de l'écran de montée de niveau : `screen=niveau,niveau-plus3,niveau-double,niveau-badge,niveau-gaucher` (plus les instants de l'animation, `niveau-<secondes>`, listés dans `docs/rpg-niveau.md`).
 - Ces cibles exigent un client où Spell Engine (`liaison*`) ou Pufferfish's Skills (`niveau*`) est chargé, ce qui est le cas du client de `syncEnv`. Toutes les échelles : `sizes=1553x1011@4,1553x1011@3,1553x1011@2,854x480@1`.
+
+## Boutiques, raretés et jetons (cité impériale, B2c)
+
+**Raretés.** La rareté de chaque objet vient de la data map `data/interregne/data_maps/item/rarete.json` (non communs seulement : un objet absent est commun). Elle est **générée**, jamais écrite à la main :
+
+1. Corrections à la main, si besoin, dans `mod/tools/raretes/corrections.json` (elles gagnent toujours sur les règles de `RareteRegles`).
+2. Build, puis UiShot avec `world=SandboxV2`, `screen=none` et `commands=interregne raretes generer` : le client de dev voit tous les objets du pack. La commande écrit la data map, `mod/docs/raretes/table.tsv` (une ligne par objet du registre : rareté, règle appliquée, prix, « douteux », « à classer ») et `mod/docs/raretes/resume.txt` (comptes par mod, liste des douteux et des objets à classer avec Duncan).
+3. UiShot ne ferme pas le client après `done.txt` : arrête-le toi-même (seulement le client de ton dossier, jamais le démon Gradle).
+4. Rebuild, puis `./gradlew test` : `RareteTableTest` vérifie que la table et la data map disent la même chose, `RareteDataMapTest` que la data map se lit (condition `neoforge:item_exists` sur chaque objet d'un autre mod que `minecraft` et `interregne`), `RareteReglesTest` les règles.
+5. Les mods du pack absents du client de dev sont listés en tête de la table. Avant d'affirmer qu'ils n'ont pas d'objet, vérifie leur jar : `unzip -l <jar> | grep models/item` (0 ligne attendue).
+
+Tests liés : `BoutiquesSansLegendaireTest` (aucune offre légendaire dans `cite_shops/`), `TraductionsBoutiquesTest` (aucun objet vendu sans nom `fr_fr` ; il lit les jars de `run/client/mods` et de `libs/`, donc `syncEnv` d'abord), `KirriJetonsConfigTest` (les trois `kirriscasino.json` du dépôt en jetons). GameTests : `JeuxTests` (10 Couronnes → 10 jetons → 10 Couronnes, l'HdV refuse les jetons), `ShopTests`, `ServicesTests` (lots, Tout vendre, rachat, une seule clé par vendeur).
+
+**Cibles UiShot.**
+
+- `boutique:<vendeur>` donne six captures : la boutique, `-riche`, `-categorie`, `-revente`, `-fiche` (un article sélectionné, sa fiche) et `-rachat` (bande de rachat remplie). Vendeurs à couvrir après un changement des écrans : `armurier`, `mage`, `enchanteur` (liste de livres), `apothicaire` (potions), `marchand_bazar` (sacs 3D), `forgeron` (services), `aubergiste`, `palefrenier` (chevaux), `croupier`, `maitre_archer`.
+- `services` : l'HdV, `services-hdv-achat` et `services-hdv-vente`, chacun avec `-riche`, `-fiche` et `-rachat`.
+- `casino` : le changeur en jetons (`casino-acheter`, `casino-encaisser`).
+- `inventaire` (écran d'inventaire vanilla, objets de chaque rareté, survol du grappin : nom coloré et ligne « Rareté » dans l'infobulle) et `conteneur` (sac Sophisticated Backpacks, écran d'un autre mod : objets de chaque rareté rangés dans les cases du sac lui-même, souris hors des cases) : cadres de rareté dans les cases.
+- Ces deux cibles passent le joueur en survie (sinon l'inventaire s'ouvre en créatif). Dès que le monde est chargé, UiShot rend le joueur **invulnérable** (et le fait réapparaître si la save l'a laissé mort), puis lui rend à la fin de la série son mode de jeu et son invulnérabilité d'origine : rien à préparer ni à réparer dans la save, même dans SandboxV2 et ses slimes. `creatif` fait de même pour le mode créatif.
+- `done.txt` compte comme problème (ligne `!`) une capture où le joueur est mort (`DeathScreen`), et une capture de `hud`, `inventaire` ou `conteneur` qui ne montre pas l'écran attendu (`unexpected screen …`). Un « Layout problems: 0 » sur ces cibles veut donc dire que l'écran voulu est bien celui de l'image.
+- `block:bank`, `block:market`, `tir` (`tir-libre`, `-occupe`, `-refus`, `-lance`, `tir-libre-riche`).
+
+**Tailles.** `sizes=1553x1011@4,1553x1011@3,1553x1011@2,1024x768@3`. La dernière montre la disposition étroite (cadre de moins de 360 px, barre d'achat sous la grille) : `854x480@3` ne sert à rien, Minecraft y plafonne l'échelle à 2 et la capture retombe sur la disposition moyenne (ligne « (asked … ) » dans `done.txt`).
+
+**Le jeton en main, au sol et dans l'inventaire.** `screen=hud,inventaire` avec ces commandes (le joueur regarde vers le bas, un tas de jetons à 2 blocs, une machine à sous de Kirri à côté) :
+
+```properties
+commands=item replace entity @p weapon.mainhand with interregne:jeton 32;execute as @p at @s run tp @s ~ ~ ~ ~ 25;execute as @p at @s rotated ~ 0 run summon item ^ ^ ^2 {Item:{id:"interregne:jeton",count:8},PickupDelay:32767};execute as @p at @s rotated ~ 0 run setblock ^1 ^ ^3 kirriscasino:slot_machine_gold
+```
+
+Le jeu réel (miser des jetons à une table de Kirri) reste un test à la main.

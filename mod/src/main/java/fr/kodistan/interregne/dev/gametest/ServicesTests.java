@@ -9,6 +9,7 @@ import fr.kodistan.interregne.cite.services.ResaleStock;
 import fr.kodistan.interregne.cite.services.ServiceActionPayload;
 import fr.kodistan.interregne.cite.services.ServiceData;
 import fr.kodistan.interregne.cite.services.Services;
+import fr.kodistan.interregne.cite.shop.RecentSales;
 import fr.kodistan.interregne.cite.shop.ShopActionPayload;
 import fr.kodistan.interregne.cite.shop.ShopBehaviour;
 import fr.kodistan.interregne.cite.shop.ShopCatalog;
@@ -335,6 +336,137 @@ public final class ServicesTests
         final long saved = back.lots().stream().filter(lot -> ItemStack.isSameItemSameComponents(lot.item(), enchanted)).mapToLong(ResaleStock.Lot::count).sum();
         expect(helper, 4, saved, "named books on the reloaded shelves (components kept)");
         expect(helper, stock.lots().size(), back.lots().size(), "lots after a save and a load");
+        helper.succeed();
+    }
+
+    /** A named stack nobody else can have sold: its lot on the shelves holds this test's units only. */
+    private static ItemStack unique(final Item item, final int count)
+    {
+        final ItemStack stack = new ItemStack(item, count);
+        stack.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("Essai " + UUID.randomUUID()));
+        return stack;
+    }
+
+    private static int carried(final ServerPlayer player, final ItemStack like)
+    {
+        return player.getInventory().items.stream().filter(stack -> ItemStack.isSameItemSameComponents(stack, like)).mapToInt(ItemStack::getCount).sum();
+    }
+
+    @GameTest(template = "empty")
+    public static void buyBackCostsWhatWasReceived(final GameTestHelper helper)
+    {
+        final ShopkeeperEntity vendor = vendor(helper, "commissaire_priseur");
+        final ServerPlayer player = customer(helper, 0);
+        final ItemStack gems = unique(Items.DIAMOND, 4);
+        player.getInventory().add(gems.copy());
+        final long total = carried(player, gems) + shelf(player, gems);
+        act(player, vendor, ServiceActionPayload.SELL_SLOT, 0, Appraisal.total(gems));
+        final long received = Wallet.value(purse(player));
+        expect(helper, Appraisal.total(gems), received, "purse after selling the diamonds");
+        expect(helper, total, carried(player, gems) + shelf(player, gems), "diamonds carried plus shelved after the sale");
+        final RecentSales.Sale sale = RecentSales.list(player, vendor.vendor()).getFirst();
+        expect(helper, received, sale.price(), "price remembered for the sale");
+        act(player, vendor, ServiceActionPayload.BUY_BACK, sale.id(), sale.price());
+        expect(helper, 4, carried(player, gems), "diamonds after buying the sale back");
+        expect(helper, 0, shelf(player, gems), "diamonds left on the shelf after the buy-back");
+        expect(helper, total, carried(player, gems) + shelf(player, gems), "diamonds carried plus shelved after the buy-back");
+        expect(helper, 0, Wallet.value(purse(player)), "purse after buying back for what was received");
+        act(player, vendor, ServiceActionPayload.BUY_BACK, sale.id(), sale.price());
+        expect(helper, 4, carried(player, gems), "diamonds after buying the same sale back twice");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void buyBackFailsWhenTheEmpireResoldIt(final GameTestHelper helper)
+    {
+        final ShopkeeperEntity vendor = vendor(helper, "commissaire_priseur");
+        final ServerPlayer seller = customer(helper, 0);
+        final ItemStack gems = unique(Items.EMERALD, 2);
+        seller.getInventory().add(gems.copy());
+        act(seller, vendor, ServiceActionPayload.SELL_SLOT, 0, Appraisal.total(gems));
+        final long received = Wallet.value(purse(seller));
+        final RecentSales.Sale sale = RecentSales.list(seller, vendor.vendor()).getFirst();
+        final ServerPlayer other = customer(helper, 1_000);
+        final int lot = lotOf(other, gems);
+        act(other, vendor, ServiceActionPayload.BUY_LOT, lot, Appraisal.resale(gems));
+        act(other, vendor, ServiceActionPayload.BUY_LOT, lot, Appraisal.resale(gems));
+        expect(helper, 2, carried(other, gems), "emeralds the other player bought from the shelf");
+        act(seller, vendor, ServiceActionPayload.BUY_BACK, sale.id(), sale.price());
+        expect(helper, 0, carried(seller, gems), "emeralds given back once the Empire resold them");
+        expect(helper, received, Wallet.value(purse(seller)), "purse after a refused buy-back");
+        expect(helper, 0, shelf(seller, gems), "emeralds on the shelf");
+        if (RecentSales.find(seller, vendor.vendor(), sale.id()) != null)
+        {
+            helper.fail("a sale the Empire resold is still offered for buy-back");
+        }
+        helper.succeed();
+    }
+
+    /** A forged shop packet aimed at the auctioneer: the vendor route must not hand back a sale still on the shelves. */
+    @GameTest(template = "empty")
+    public static void hdvBuyBackRefusedThroughTheShopRoute(final GameTestHelper helper)
+    {
+        final ShopkeeperEntity vendor = vendor(helper, "commissaire_priseur");
+        final ServerPlayer player = customer(helper, 1_000);
+        final ItemStack gems = unique(Items.DIAMOND, 3);
+        player.getInventory().add(gems.copy());
+        act(player, vendor, ServiceActionPayload.SELL_SLOT, player.getInventory().findSlotMatchingItem(gems), Appraisal.total(gems));
+        final long purse = Wallet.value(purse(player));
+        final RecentSales.Sale sale = RecentSales.list(player, vendor.vendor()).getFirst();
+        ShopService.onAction(new ShopActionPayload(vendor.getId(), ShopActionPayload.BUY_BACK, sale.id(), 1, sale.price()), from(player));
+        expect(helper, 0, carried(player, gems), "diamonds handed back through the shop route");
+        expect(helper, 3, shelf(player, gems), "diamonds still on the shelf");
+        expect(helper, purse, Wallet.value(purse(player)), "purse after the forged buy-back");
+        if (RecentSales.find(player, vendor.vendor(), sale.id()) == null)
+        {
+            helper.fail("the forged buy-back used up the real one");
+        }
+        act(player, vendor, ServiceActionPayload.BUY_BACK, sale.id(), sale.price());
+        expect(helper, 3, carried(player, gems), "diamonds after the real buy-back");
+        expect(helper, 0, shelf(player, gems), "diamonds on the shelf after the real buy-back");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void hdvSellAllSkipsTheHotbar(final GameTestHelper helper)
+    {
+        final ShopkeeperEntity vendor = vendor(helper, "commissaire_priseur");
+        final ServerPlayer player = customer(helper, 0);
+        final var items = player.getInventory().items;
+        items.set(0, new ItemStack(Items.DIAMOND_SWORD));
+        items.set(1, new ItemStack(Items.EMERALD, 3));
+        player.getInventory().selected = 0;
+        items.set(10, new ItemStack(Items.TORCH, 32));
+        items.set(11, new ItemStack(Items.DIAMOND, 3));
+        items.set(12, new ItemStack(Items.IRON_INGOT, 5));
+        final long total = Services.BY_VENDOR.get("commissaire_priseur").state(player, vendor, "HdV", null, true).sellAllTotal();
+        expect(helper, 3 * Appraisal.unit(new ItemStack(Items.DIAMOND)) + 5 * Appraisal.unit(new ItemStack(Items.IRON_INGOT)), total, "« Tout vendre » total shown");
+        act(player, vendor, ServiceActionPayload.SELL_ALL, 0, total + 1);
+        expect(helper, 3, count(player, Items.DIAMOND), "diamonds kept after a stale total");
+        expect(helper, 0, Wallet.value(purse(player)), "purse after a stale total");
+        act(player, vendor, ServiceActionPayload.SELL_ALL, 0, total);
+        expect(helper, 0, count(player, Items.DIAMOND), "diamonds left in the bag after « Tout vendre »");
+        expect(helper, 0, count(player, Items.IRON_INGOT), "iron left in the bag after « Tout vendre »");
+        expect(helper, 1, count(player, Items.DIAMOND_SWORD), "the held sword");
+        expect(helper, 3, count(player, Items.EMERALD), "emeralds of the hotbar");
+        expect(helper, 32, count(player, Items.TORCH), "torches only worth the default price");
+        expect(helper, total, Wallet.value(purse(player)), "purse after « Tout vendre »");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void noVendorRegisteredTwice(final GameTestHelper helper)
+    {
+        // What BoutiquesTests does before each vendor: the same behaviours again are not duplicates
+        fr.kodistan.interregne.cite.boutiques.Boutiques.register();
+        if (!ShopBehaviour.DUPLICATES.isEmpty())
+        {
+            helper.fail("vendors registered twice with different behaviours: " + ShopBehaviour.DUPLICATES);
+        }
+        if (!(ShopBehaviour.of("banquier") instanceof fr.kodistan.interregne.cite.centre.Banquier))
+        {
+            helper.fail("the banker is not the Imperial Bank's: " + ShopBehaviour.of("banquier").getClass().getName());
+        }
         helper.succeed();
     }
 

@@ -17,7 +17,7 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import java.util.Arrays;
 
 /**
- * /regions : who produces what, and the imperial market's stock. Operators may reassign a colony or set a stock.
+ * /regions : who produces what, and the stock of the Entrepôts de la Couronne. Operators may reassign a colony or set a stock.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID)
 public final class RegionCommands
@@ -113,7 +113,7 @@ public final class RegionCommands
             source.sendSuccess(() -> Component.literal("Aucune colonie pour l'instant."), false);
         }
         final ImperialMarket market = ImperialMarket.get(source.getServer());
-        final StringBuilder stock = new StringBuilder("Marché impérial :");
+        final StringBuilder stock = new StringBuilder("Entrepôts de la Couronne :");
         for (final Crate crate : Crate.values())
         {
             stock.append(' ').append(crate.id()).append(' ').append(market.stock(crate))

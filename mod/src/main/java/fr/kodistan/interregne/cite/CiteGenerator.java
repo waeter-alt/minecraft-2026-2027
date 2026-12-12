@@ -11,6 +11,8 @@ import fr.kodistan.interregne.cite.build.CiteRegistry;
 import fr.kodistan.interregne.cite.build.Marker;
 import fr.kodistan.interregne.cite.build.MemoryCanvas;
 import fr.kodistan.interregne.cite.build.WorldCanvas;
+import fr.kodistan.interregne.music.CityZone;
+import fr.kodistan.interregne.music.MusicSync;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -169,6 +171,9 @@ public final class CiteGenerator
                         living++;
                     }
                 }
+                // The crowd walks on the clients: its ways are drawn on the world now built, then sent to whoever is inside
+                fr.kodistan.interregne.cite.foule.CiteFoule.poser(level, plan, terrain, world, markers);
+                fr.kodistan.interregne.cite.foule.FouleEntree.renvoyer(level.getServer());
             }
             purgeLoose();
             final long seconds = (System.currentTimeMillis() - started) / 1000;
@@ -524,6 +529,27 @@ public final class CiteGenerator
             }))));
     }
 
+    /**
+     * The music's zone of a city whose fountain is in (x, z): the smallest square holding the walls and their towers,
+     * plus the margin. Not the generator's bounds, which take in the countryside and its fade.
+     */
+    static CityZone musicZone(final CitePlan plan, final String dimension, final int x, final int z)
+    {
+        final double[] box = plan.hexagonBounds();
+        double minX = box[0];
+        double minZ = box[1];
+        double maxX = box[2];
+        double maxZ = box[3];
+        for (final CitePlan.Tower tower : plan.towers)
+        {
+            minX = Math.min(minX, tower.x() - tower.r());
+            minZ = Math.min(minZ, tower.z() - tower.r());
+            maxX = Math.max(maxX, tower.x() + tower.r());
+            maxZ = Math.max(maxZ, tower.z() + tower.r());
+        }
+        return CityZone.around(dimension, x + minX, z + minZ, x + maxX, z + maxZ);
+    }
+
     private static int generate(final CommandSourceStack source, final String layer, final int x, final int y, final int z, final boolean sync)
     {
         if (!LAYERS.contains(layer))
@@ -537,6 +563,8 @@ public final class CiteGenerator
             return 0;
         }
         final Job created = new Job(source.getLevel(), source, layer, x, y, z);
+        // Whatever the layer, so no one has to remember a second command for the city's theme
+        MusicSync.setCityZone(source.getServer(), musicZone(created.plan, source.getLevel().dimension().location().toString(), x, z));
         source.sendSuccess(() -> Component.literal("⚜ Génération de la cité impériale (" + layer + "), " + (MAX_X - MIN_X + 1) + " × " + (MAX_Z - MIN_Z + 1)
                                                     + " blocs autour de " + x + " " + z + "…").withStyle(ChatFormatting.GOLD), true);
         if (sync)

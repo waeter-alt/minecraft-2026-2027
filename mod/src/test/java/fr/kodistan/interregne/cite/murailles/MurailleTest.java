@@ -460,6 +460,174 @@ class MurailleTest
         assertTrue(posts > 20, "guard post roof blocks on the walks: " + posts);
     }
 
+    // ---------------------------------------------------------------------------------------------------------------
+    // Inside the towers (conception cite-b2a §2.3): the wall walk crosses the main room unhindered, and the deck is reached
+
+    private static MemoryCanvas gate;
+
+    /** The canvas a tower is drawn on: the gate towers belong to the south gate, the others to the "tours" pass. */
+    private static MemoryCanvas towerCanvas(final Round t)
+    {
+        if (t.kind() == Kind.PORTE)
+        {
+            if (gate == null)
+            {
+                gate = MurailleVueTest.build("porte_sud/porte_principale_et_barbacane_pont");
+            }
+            return gate;
+        }
+        if (towers == null)
+        {
+            towers = MurailleVueTest.build("tours");
+        }
+        return towers;
+    }
+
+    @Test
+    void theWallWalkCrossesEveryTowerUnhindered()
+    {
+        final List<String> problems = new ArrayList<>();
+        int lanes = 0;
+        for (final Round t : REMPART.rounds)
+        {
+            final MemoryCanvas c = towerCanvas(t);
+            final int reach = t.r() + 3;
+            for (int dx = -reach; dx <= reach; dx++)
+            {
+                for (int dz = -reach; dz <= reach; dz++)
+                {
+                    final int x = t.x() + dx;
+                    final int z = t.z() + dz;
+                    // A block inside another tower's drum is that tower's own
+                    boolean other = false;
+                    for (final Round o : REMPART.rounds)
+                    {
+                        other |= o != t && o.contains(x, z, 0.4);
+                    }
+                    if (Math.hypot(dx, dz) > t.r() + 2.5 || !Tour.inLane(REMPART, t, x, z) || other)
+                    {
+                        continue;
+                    }
+                    lanes++;
+                    for (int y = t.floor() + 1; y <= t.floor() + 3; y++)
+                    {
+                        if (c.drawn(x, y, z) && solid(c, x, y, z) && problems.size() < 12)
+                        {
+                            problems.add(t.id() + ": " + c.get(x, y, z).getBlock().getName().getString() + " in the way of the wall walk at " + x + " " + y + " " + z);
+                        }
+                    }
+                }
+            }
+        }
+        assertTrue(lanes > 100, "lane blocks in the towers: " + lanes);
+        assertTrue(problems.isEmpty(), String.join("\n", problems));
+    }
+
+    private static boolean ladder(final MemoryCanvas c, final int x, final int y, final int z)
+    {
+        return c.drawn(x, y, z) && c.get(x, y, z).getBlock() instanceof net.minecraft.world.level.block.LadderBlock;
+    }
+
+    /** As {@link #solid}, but a ladder is climbed rather than stood on. */
+    private static boolean blocks(final MemoryCanvas c, final int x, final int y, final int z)
+    {
+        return !ladder(c, x, y, z) && solid(c, x, y, z);
+    }
+
+    /** Where a person can be: room for the body, and a floor, a ladder in hand or a ladder under the feet. */
+    private static boolean holds(final MemoryCanvas c, final int x, final int y, final int z)
+    {
+        return !blocks(c, x, y, z) && !blocks(c, x, y + 1, z) && (blocks(c, x, y - 1, z) || ladder(c, x, y, z) || ladder(c, x, y - 1, z));
+    }
+
+    @Test
+    void everyTowerCanBeClimbedFromItsRoomToItsDeck()
+    {
+        final List<String> problems = new ArrayList<>();
+        for (final Round t : REMPART.rounds)
+        {
+            final MemoryCanvas c = towerCanvas(t);
+            final int f = t.floor();
+            final int deck = Tour.deck(t, REMPART);
+            final int rad = t.r();
+            // Every ladder hangs on a wall
+            c.forEach((x, y, z, s) -> {
+                if (Math.hypot(x - t.x(), z - t.z()) <= rad && s.getBlock() instanceof net.minecraft.world.level.block.LadderBlock && problems.size() < 20)
+                {
+                    final Direction back = s.getValue(net.minecraft.world.level.block.LadderBlock.FACING).getOpposite();
+                    if (!solid(c, x + back.getStepX(), y, z + back.getStepZ()))
+                    {
+                        problems.add(t.id() + ": ladder at " + x + " " + y + " " + z + " hangs on nothing");
+                    }
+                }
+            });
+            final LongOpenHashSet seen = new LongOpenHashSet();
+            final LongArrayFIFOQueue queue = new LongArrayFIFOQueue();
+            for (int dx = -rad; dx <= rad; dx++)
+            {
+                for (int dz = -rad; dz <= rad; dz++)
+                {
+                    if (holds(c, t.x() + dx, f + 1, t.z() + dz) && Math.hypot(dx, dz) <= rad - 2 && seen.add(key(t.x() + dx, f + 1, t.z() + dz)))
+                    {
+                        queue.enqueue(key(t.x() + dx, f + 1, t.z() + dz));
+                    }
+                }
+            }
+            boolean up = false;
+            while (!queue.isEmpty() && !up)
+            {
+                final long p = queue.dequeueLong();
+                final int x = BlockPos.getX(p);
+                final int y = BlockPos.getY(p);
+                final int z = BlockPos.getZ(p);
+                up = y >= deck + 1;
+                final List<int[]> next = new ArrayList<>();
+                for (final Direction d : Direction.Plane.HORIZONTAL)
+                {
+                    for (final int dy : new int[] {1, 0, -1, -2, -3})
+                    {
+                        next.add(new int[] {x + d.getStepX(), y + dy, z + d.getStepZ()});
+                    }
+                }
+                if (ladder(c, x, y, z) || ladder(c, x, y - 1, z))
+                {
+                    next.add(new int[] {x, y + 1, z});
+                    next.add(new int[] {x, y - 1, z});
+                }
+                for (final int[] n : next)
+                {
+                    if (Math.hypot(n[0] - t.x(), n[2] - t.z()) <= rad && n[1] >= f && n[1] <= deck + 4 && holds(c, n[0], n[1], n[2]) && seen.add(key(n[0], n[1], n[2])))
+                    {
+                        queue.enqueue(key(n[0], n[1], n[2]));
+                    }
+                }
+            }
+            if (!up)
+            {
+                int best = Integer.MIN_VALUE;
+                for (final long p : seen)
+                {
+                    best = Math.max(best, BlockPos.getY(p));
+                }
+                problems.add(t.id() + " (" + t.kind() + "): the deck at " + deck + " is not reached from the room at " + f + ", highest reached " + best);
+            }
+        }
+        assertTrue(problems.isEmpty(), String.join("\n", problems));
+    }
+
+    @Test
+    void towersAreTwiceAsTallAsBefore()
+    {
+        for (final Round t : REMPART.rounds)
+        {
+            final int foot = Tour.foot(REMPART, t);
+            final int deck = Tour.deck(t, REMPART);
+            // Before B2a the deck stood 5 to 8 blocks over the room
+            assertTrue(deck - foot >= 2 * (t.floor() + 5 - foot) - 1, t.id() + ": deck " + deck + ", room " + t.floor() + ", foot " + foot);
+            assertTrue(deck - t.floor() >= 12, t.id() + " stands only " + (deck - t.floor()) + " over its wall walk");
+        }
+    }
+
     @Test
     void sameWallsEveryTime()
     {

@@ -330,6 +330,7 @@
       "light": 0,
       "hardness": 1.5,
       "sound": "wood",
+      "assise": true,
       "boxes": [
         [
           0,
@@ -398,12 +399,32 @@
       ]
     },
     {
+      "id": "fontaine_bec_seul",
+      "kind": "facing",
+      "name": "Bec de fontaine sans vasque",
+      "role": "Bec de laiton seul dont le filet d'eau tombe d'un bloc : pour verser dans un bassin ou un canal (dos contre le mur)",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 2.0,
+      "sound": "stone",
+      "boxes": [
+        [
+          3,
+          4.6,
+          12,
+          13,
+          16,
+          16
+        ]
+      ]
+    },
+    {
       "id": "borne",
       "kind": "deco",
       "name": "Borne de pierre",
       "role": "Borne qui protège les coins de rue et les quais",
       "orient": "non",
-      "light": 0,
+      "light": 9,
       "hardness": 2.0,
       "sound": "stone",
       "boxes": [
@@ -521,7 +542,7 @@
       "id": "auvent_raye_rouge",
       "kind": "facing",
       "name": "Auvent rayé rouge",
-      "role": "Auvent de boutique, pente vers l'extérieur (dos contre le mur)",
+      "role": "Auvent incliné, premier rang contre le mur (dos contre le mur) ; se prolonge vers la rue par l'auvent droit de même couleur",
       "orient": "facing",
       "light": 0,
       "hardness": 0.8,
@@ -529,26 +550,54 @@
       "boxes": [
         [
           0,
-          8,
+          7.7,
           0,
           16,
-          10,
-          3
+          11,
+          5
         ],
         [
           0,
           10,
-          3,
+          5,
           16,
-          13,
-          9
+          13.5,
+          11
         ],
         [
           0,
-          12,
+          12.5,
+          11,
+          16,
+          16,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "auvent_raye_rouge_droit",
+      "kind": "facing",
+      "name": "Auvent rayé rouge droit",
+      "role": "Auvent droit à lambrequin festonné, posé devant l'auvent incliné de même couleur (le lambrequin regarde la direction du bloc)",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 0.8,
+      "sound": "wool",
+      "boxes": [
+        [
+          0,
+          3.9,
+          0,
+          16,
+          9.1,
+          1
+        ],
+        [
+          0,
+          7.2,
+          1,
+          16,
           9,
-          16,
-          16,
           16
         ]
       ]
@@ -557,7 +606,7 @@
       "id": "auvent_raye_bleu",
       "kind": "facing",
       "name": "Auvent rayé bleu",
-      "role": "Auvent de boutique, pente vers l'extérieur (dos contre le mur)",
+      "role": "Auvent incliné, premier rang contre le mur (dos contre le mur) ; se prolonge vers la rue par l'auvent droit de même couleur",
       "orient": "facing",
       "light": 0,
       "hardness": 0.8,
@@ -565,26 +614,54 @@
       "boxes": [
         [
           0,
-          8,
+          7.7,
           0,
           16,
-          10,
-          3
+          11,
+          5
         ],
         [
           0,
           10,
-          3,
+          5,
           16,
-          13,
-          9
+          13.5,
+          11
         ],
         [
           0,
-          12,
+          12.5,
+          11,
+          16,
+          16,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "auvent_raye_bleu_droit",
+      "kind": "facing",
+      "name": "Auvent rayé bleu droit",
+      "role": "Auvent droit à lambrequin festonné, posé devant l'auvent incliné de même couleur (le lambrequin regarde la direction du bloc)",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 0.8,
+      "sound": "wool",
+      "boxes": [
+        [
+          0,
+          3.9,
+          0,
+          16,
+          9.1,
+          1
+        ],
+        [
+          0,
+          7.2,
+          1,
+          16,
           9,
-          16,
-          16,
           16
         ]
       ]
@@ -593,7 +670,7 @@
       "id": "auvent_raye_vert",
       "kind": "facing",
       "name": "Auvent rayé vert",
-      "role": "Auvent de boutique, pente vers l'extérieur (dos contre le mur)",
+      "role": "Auvent incliné, premier rang contre le mur (dos contre le mur) ; se prolonge vers la rue par l'auvent droit de même couleur",
       "orient": "facing",
       "light": 0,
       "hardness": 0.8,
@@ -601,26 +678,246 @@
       "boxes": [
         [
           0,
-          8,
+          7.7,
           0,
           16,
-          10,
-          3
+          11,
+          5
         ],
         [
           0,
           10,
-          3,
+          5,
           16,
-          13,
-          9
+          13.5,
+          11
         ],
         [
           0,
-          12,
+          12.5,
+          11,
+          16,
+          16,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "auvent_raye_vert_droit",
+      "kind": "facing",
+      "name": "Auvent rayé vert droit",
+      "role": "Auvent droit à lambrequin festonné, posé devant l'auvent incliné de même couleur (le lambrequin regarde la direction du bloc)",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 0.8,
+      "sound": "wool",
+      "boxes": [
+        [
+          0,
+          3.9,
+          0,
+          16,
+          9.1,
+          1
+        ],
+        [
+          0,
+          7.2,
+          1,
+          16,
           9,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "auvent_raye_orange",
+      "kind": "facing",
+      "name": "Auvent rayé orange",
+      "role": "Auvent incliné, premier rang contre le mur (dos contre le mur) ; se prolonge vers la rue par l'auvent droit de même couleur",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 0.8,
+      "sound": "wool",
+      "boxes": [
+        [
+          0,
+          7.7,
+          0,
+          16,
+          11,
+          5
+        ],
+        [
+          0,
+          10,
+          5,
+          16,
+          13.5,
+          11
+        ],
+        [
+          0,
+          12.5,
+          11,
           16,
           16,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "auvent_raye_orange_droit",
+      "kind": "facing",
+      "name": "Auvent rayé orange droit",
+      "role": "Auvent droit à lambrequin festonné, posé devant l'auvent incliné de même couleur (le lambrequin regarde la direction du bloc)",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 0.8,
+      "sound": "wool",
+      "boxes": [
+        [
+          0,
+          3.9,
+          0,
+          16,
+          9.1,
+          1
+        ],
+        [
+          0,
+          7.2,
+          1,
+          16,
+          9,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "auvent_raye_turquoise",
+      "kind": "facing",
+      "name": "Auvent rayé turquoise",
+      "role": "Auvent incliné, premier rang contre le mur (dos contre le mur) ; se prolonge vers la rue par l'auvent droit de même couleur",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 0.8,
+      "sound": "wool",
+      "boxes": [
+        [
+          0,
+          7.7,
+          0,
+          16,
+          11,
+          5
+        ],
+        [
+          0,
+          10,
+          5,
+          16,
+          13.5,
+          11
+        ],
+        [
+          0,
+          12.5,
+          11,
+          16,
+          16,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "auvent_raye_turquoise_droit",
+      "kind": "facing",
+      "name": "Auvent rayé turquoise droit",
+      "role": "Auvent droit à lambrequin festonné, posé devant l'auvent incliné de même couleur (le lambrequin regarde la direction du bloc)",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 0.8,
+      "sound": "wool",
+      "boxes": [
+        [
+          0,
+          3.9,
+          0,
+          16,
+          9.1,
+          1
+        ],
+        [
+          0,
+          7.2,
+          1,
+          16,
+          9,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "auvent_raye_jaune",
+      "kind": "facing",
+      "name": "Auvent rayé jaune",
+      "role": "Auvent incliné, premier rang contre le mur (dos contre le mur) ; se prolonge vers la rue par l'auvent droit de même couleur",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 0.8,
+      "sound": "wool",
+      "boxes": [
+        [
+          0,
+          7.7,
+          0,
+          16,
+          11,
+          5
+        ],
+        [
+          0,
+          10,
+          5,
+          16,
+          13.5,
+          11
+        ],
+        [
+          0,
+          12.5,
+          11,
+          16,
+          16,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "auvent_raye_jaune_droit",
+      "kind": "facing",
+      "name": "Auvent rayé jaune droit",
+      "role": "Auvent droit à lambrequin festonné, posé devant l'auvent incliné de même couleur (le lambrequin regarde la direction du bloc)",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 0.8,
+      "sound": "wool",
+      "boxes": [
+        [
+          0,
+          3.9,
+          0,
+          16,
+          9.1,
+          1
+        ],
+        [
+          0,
+          7.2,
+          1,
+          16,
+          9,
           16
         ]
       ]
@@ -717,6 +1014,146 @@
       "id": "caisse_marchandises_legumes",
       "kind": "deco",
       "name": "Caisse de légumes",
+      "role": "Caisse de marchandises pour garnir les étals et les quais",
+      "orient": "non",
+      "light": 0,
+      "hardness": 1.0,
+      "sound": "wood",
+      "boxes": [
+        [
+          1,
+          0,
+          1,
+          15,
+          11.5,
+          15
+        ]
+      ]
+    },
+    {
+      "id": "caisse_marchandises_viande",
+      "kind": "deco",
+      "name": "Caisse de viande",
+      "role": "Caisse de marchandises pour garnir les étals et les quais",
+      "orient": "non",
+      "light": 0,
+      "hardness": 1.0,
+      "sound": "wood",
+      "boxes": [
+        [
+          1,
+          0,
+          1,
+          15,
+          11.5,
+          15
+        ]
+      ]
+    },
+    {
+      "id": "caisse_marchandises_fromages",
+      "kind": "deco",
+      "name": "Caisse de fromages",
+      "role": "Caisse de marchandises pour garnir les étals et les quais",
+      "orient": "non",
+      "light": 0,
+      "hardness": 1.0,
+      "sound": "wood",
+      "boxes": [
+        [
+          1,
+          0,
+          1,
+          15,
+          11.5,
+          15
+        ]
+      ]
+    },
+    {
+      "id": "caisse_marchandises_pains",
+      "kind": "deco",
+      "name": "Caisse de pains",
+      "role": "Caisse de marchandises pour garnir les étals et les quais",
+      "orient": "non",
+      "light": 0,
+      "hardness": 1.0,
+      "sound": "wood",
+      "boxes": [
+        [
+          1,
+          0,
+          1,
+          15,
+          11.5,
+          15
+        ]
+      ]
+    },
+    {
+      "id": "caisse_marchandises_grain",
+      "kind": "deco",
+      "name": "Caisse de grain",
+      "role": "Caisse de marchandises pour garnir les étals et les quais",
+      "orient": "non",
+      "light": 0,
+      "hardness": 1.0,
+      "sound": "wood",
+      "boxes": [
+        [
+          1,
+          0,
+          1,
+          15,
+          11.5,
+          15
+        ]
+      ]
+    },
+    {
+      "id": "caisse_marchandises_oeufs",
+      "kind": "deco",
+      "name": "Caisse d'œufs",
+      "role": "Caisse de marchandises pour garnir les étals et les quais",
+      "orient": "non",
+      "light": 0,
+      "hardness": 1.0,
+      "sound": "wood",
+      "boxes": [
+        [
+          1,
+          0,
+          1,
+          15,
+          11.5,
+          15
+        ]
+      ]
+    },
+    {
+      "id": "caisse_marchandises_epices",
+      "kind": "deco",
+      "name": "Caisse d'épices",
+      "role": "Caisse de marchandises pour garnir les étals et les quais",
+      "orient": "non",
+      "light": 0,
+      "hardness": 1.0,
+      "sound": "wood",
+      "boxes": [
+        [
+          1,
+          0,
+          1,
+          15,
+          11.5,
+          15
+        ]
+      ]
+    },
+    {
+      "id": "caisse_marchandises_baies",
+      "kind": "deco",
+      "name": "Caisse de baies",
       "role": "Caisse de marchandises pour garnir les étals et les quais",
       "orient": "non",
       "light": 0,
@@ -964,10 +1401,10 @@
       "sound": "wood",
       "boxes": [
         [
+          2,
           0,
-          0,
-          1,
-          16,
+          2,
+          14,
           16,
           16
         ]
@@ -1322,6 +1759,26 @@
       ]
     },
     {
+      "id": "banniere_imperiale_grande",
+      "kind": "facing",
+      "name": "Grande bannière impériale",
+      "role": "Grande bannière murale à la rosace d'or (2 blocs de large, 3 de haut), ancrée sur sa cellule du milieu : la cellule au-dessus, celle en dessous et les côtés restent vides (dos contre le mur)",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 0.8,
+      "sound": "wool",
+      "boxes": [
+        [
+          0,
+          0,
+          14,
+          16,
+          16,
+          16
+        ]
+      ]
+    },
+    {
       "id": "girouette",
       "kind": "deco",
       "name": "Girouette",
@@ -1358,6 +1815,90 @@
           14.5,
           16,
           13
+        ]
+      ]
+    },
+    {
+      "id": "cible_tir_rouge",
+      "kind": "facing",
+      "name": "Cible de tir rouge",
+      "role": "Cible basculante du jeu de tir, la plus proche, grand disque rouge et blanc (la cible regarde la direction du bloc)",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.0,
+      "sound": "wood",
+      "boxes": [
+        [
+          3,
+          0,
+          4.6,
+          13,
+          2.4,
+          12.6
+        ],
+        [
+          0,
+          2.4,
+          5.6,
+          16,
+          16,
+          9.4
+        ]
+      ]
+    },
+    {
+      "id": "cible_tir_bleue",
+      "kind": "facing",
+      "name": "Cible de tir bleue",
+      "role": "Cible basculante du jeu de tir, glissante, disque bleu et blanc (la cible regarde la direction du bloc)",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.0,
+      "sound": "wood",
+      "boxes": [
+        [
+          3,
+          0,
+          4.6,
+          13,
+          2.4,
+          12.6
+        ],
+        [
+          0,
+          2.4,
+          5.6,
+          16,
+          16,
+          9.4
+        ]
+      ]
+    },
+    {
+      "id": "cible_tir_or",
+      "kind": "facing",
+      "name": "Cible de tir d'or",
+      "role": "Cible basculante du jeu de tir, la plus lointaine, petit disque d'or (la cible regarde la direction du bloc)",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.0,
+      "sound": "wood",
+      "boxes": [
+        [
+          3,
+          0,
+          4.6,
+          13,
+          2.4,
+          12.6
+        ],
+        [
+          2.4,
+          2.4,
+          5.6,
+          13.6,
+          16,
+          9.4
         ]
       ]
     },
@@ -1568,6 +2109,565 @@
           16
         ]
       ]
+    },
+    {
+      "id": "plancher",
+      "kind": "full",
+      "name": "Plancher",
+      "role": "Plancher et bardage de planches brunes",
+      "orient": "non",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "wood"
+    },
+    {
+      "id": "pierre_taillee",
+      "kind": "full",
+      "name": "Pierre taillée",
+      "role": "Pierre de taille claire des murs et soubassements",
+      "orient": "non",
+      "light": 0,
+      "hardness": 2.0,
+      "sound": "stone"
+    },
+    {
+      "id": "pierre_chainage",
+      "kind": "full",
+      "name": "Pierre de chaînage",
+      "role": "Grosse pierre d'angle claire des chaînages, piles et encadrements",
+      "orient": "non",
+      "light": 0,
+      "hardness": 2.0,
+      "sound": "stone"
+    },
+    {
+      "id": "brique_cheminee",
+      "kind": "full",
+      "name": "Brique de cheminée",
+      "role": "Brique rouge des cheminées",
+      "orient": "non",
+      "light": 0,
+      "hardness": 2.0,
+      "sound": "stone"
+    },
+    {
+      "id": "marbre",
+      "kind": "full",
+      "name": "Marbre blanc",
+      "role": "Marbre veiné de la banque",
+      "orient": "non",
+      "light": 0,
+      "hardness": 2.0,
+      "sound": "stone"
+    },
+    {
+      "id": "colonne_fut",
+      "kind": "facing",
+      "name": "Fût de colonne cannelé",
+      "role": "Tronçon de colonne de marbre cannelée, 2,5 blocs de diamètre, centré sur son bloc : les cellules voisines restent libres",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 2.0,
+      "sound": "stone",
+      "boxes": [
+        [
+          0,
+          0,
+          0,
+          16,
+          16,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "colonne_chapiteau",
+      "kind": "facing",
+      "name": "Chapiteau de colonne",
+      "role": "Chapiteau à volutes et filets d'or, à poser sur le fût (les volutes regardent la direction du bloc et son opposé)",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 2.0,
+      "sound": "stone",
+      "boxes": [
+        [
+          0,
+          0,
+          0,
+          16,
+          16,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "crepi_bleu_nuit",
+      "kind": "full",
+      "name": "Crépi bleu nuit",
+      "role": "Mur bleu nuit de l'Hôtel des Ventes et de l'enchanteur",
+      "orient": "non",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "stone"
+    },
+    {
+      "id": "crepi_noir",
+      "kind": "full",
+      "name": "Crépi noir",
+      "role": "Mur noir du casino",
+      "orient": "non",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "stone"
+    },
+    {
+      "id": "crepi_violet",
+      "kind": "full",
+      "name": "Crépi violet",
+      "role": "Mur violet du casino et de la tour du mage",
+      "orient": "non",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "stone"
+    },
+    {
+      "id": "crepi_sauge",
+      "kind": "full",
+      "name": "Crépi vert sauge",
+      "role": "Mur vert sauge de l'apothicaire",
+      "orient": "non",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "stone"
+    },
+    {
+      "id": "poutre_laiton",
+      "kind": "pillar",
+      "name": "Poutre cerclée de laiton",
+      "role": "Poutre sombre cerclée de laiton, tournée selon son axe",
+      "orient": "axe",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "wood"
+    },
+    {
+      "id": "neon_cyan",
+      "kind": "full",
+      "name": "Néon cyan",
+      "role": "Bandeau lumineux à deux tubes cyan du casino (lumière 15)",
+      "orient": "non",
+      "light": 15,
+      "hardness": 1.0,
+      "sound": "glass"
+    },
+    {
+      "id": "pierre_noire",
+      "kind": "full",
+      "name": "Pierre noire",
+      "role": "Moellons de pierre noire de la forge",
+      "orient": "non",
+      "light": 0,
+      "hardness": 2.5,
+      "sound": "stone"
+    },
+    {
+      "id": "brique_sombre",
+      "kind": "full",
+      "name": "Brique sombre",
+      "role": "Brique sombre et noircie de la cheminée de la forge",
+      "orient": "non",
+      "light": 0,
+      "hardness": 2.0,
+      "sound": "stone"
+    },
+    {
+      "id": "bardage_clair",
+      "kind": "full",
+      "name": "Bardage clair",
+      "role": "Planches claires à recouvrement des écuries",
+      "orient": "non",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "wood"
+    },
+    {
+      "id": "peau_tendue",
+      "kind": "full",
+      "name": "Peau tendue",
+      "role": "Panneau de cuir tendu et lacé de l'atelier d'armes",
+      "orient": "non",
+      "light": 0,
+      "hardness": 1.0,
+      "sound": "wool"
+    },
+    {
+      "id": "cristal_flottant",
+      "kind": "deco",
+      "name": "Cristal flottant",
+      "role": "Cristal arcanique qui flotte dans l'air, autour de la tour du mage (lumière 12)",
+      "orient": "non",
+      "light": 12,
+      "hardness": 1.0,
+      "sound": "glass",
+      "boxes": [
+        [
+          5,
+          0,
+          5,
+          11,
+          16,
+          11
+        ]
+      ]
+    },
+    {
+      "id": "rune_lumineuse",
+      "kind": "facing",
+      "name": "Rune lumineuse",
+      "role": "Plaque de pierre gravée d'une rune lumineuse (dos contre le mur, lumière 9)",
+      "orient": "facing",
+      "light": 9,
+      "hardness": 1.5,
+      "sound": "stone",
+      "boxes": [
+        [
+          0,
+          0,
+          14.5,
+          16,
+          16,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "herbes_sechees",
+      "kind": "deco",
+      "name": "Herbes séchées",
+      "role": "Bottes d'herbes qui sèchent sous une perche, à suspendre sous un auvent ou une poutre",
+      "orient": "non",
+      "light": 0,
+      "hardness": 0.5,
+      "sound": "grass",
+      "boxes": [
+        [
+          1,
+          1,
+          5,
+          15,
+          16,
+          11
+        ]
+      ]
+    },
+    {
+      "id": "ballot",
+      "kind": "deco",
+      "name": "Ballot de marchandises",
+      "role": "Ballot de toile ficelé, surmonté d'un petit ballot rouge, pour le bazar et les quais",
+      "orient": "non",
+      "light": 0,
+      "hardness": 1.0,
+      "sound": "wool",
+      "boxes": [
+        [
+          1,
+          0,
+          2,
+          15,
+          9,
+          14
+        ],
+        [
+          3,
+          9,
+          4,
+          12,
+          14,
+          12
+        ]
+      ]
+    },
+    {
+      "id": "cadre_dore",
+      "kind": "pillar",
+      "name": "Cadre doré",
+      "role": "Moulure dorée des vitrines, tournée selon son axe",
+      "orient": "axe",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "metal"
+    },
+    {
+      "id": "fanion",
+      "kind": "facing",
+      "name": "Fanions",
+      "role": "Guirlande de fanions sur une corde, tendue le long de la direction perpendiculaire au bloc",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 0.5,
+      "sound": "wool",
+      "boxes": [
+        [
+          0,
+          7,
+          7,
+          16,
+          14.5,
+          9
+        ]
+      ]
+    },
+    {
+      "id": "dalle_couverture",
+      "kind": "full",
+      "name": "Dalles de couverture",
+      "role": "Couverture en dalles de pierre claire du temple de la banque",
+      "orient": "non",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "stone"
+    },
+    {
+      "id": "dalle_couverture_escalier",
+      "kind": "stairs",
+      "name": "Escalier : dalles de couverture",
+      "role": "Couverture en dalles de pierre claire du temple de la banque (marche : le côté haut regarde le faîtage)",
+      "orient": "stairs",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "stone",
+      "base": "dalle_couverture"
+    },
+    {
+      "id": "dalle_couverture_dalle",
+      "kind": "slab",
+      "name": "Dalle : dalles de couverture",
+      "role": "Couverture en dalles de pierre claire du temple de la banque (bas de pente, égouts)",
+      "orient": "dalle",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "stone",
+      "base": "dalle_couverture"
+    },
+    {
+      "id": "chaume",
+      "kind": "full",
+      "name": "Chaume",
+      "role": "Toit de chaume des écuries",
+      "orient": "non",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "grass"
+    },
+    {
+      "id": "chaume_escalier",
+      "kind": "stairs",
+      "name": "Escalier : chaume",
+      "role": "Toit de chaume des écuries (marche : le côté haut regarde le faîtage)",
+      "orient": "stairs",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "grass",
+      "base": "chaume"
+    },
+    {
+      "id": "chaume_dalle",
+      "kind": "slab",
+      "name": "Dalle : chaume",
+      "role": "Toit de chaume des écuries (bas de pente, égouts)",
+      "orient": "dalle",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "grass",
+      "base": "chaume"
+    },
+    {
+      "id": "tuile_turquoise",
+      "kind": "full",
+      "name": "Tuiles turquoise",
+      "role": "Toit turquoise du bazar",
+      "orient": "non",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "stone"
+    },
+    {
+      "id": "tuile_turquoise_escalier",
+      "kind": "stairs",
+      "name": "Escalier : tuiles turquoise",
+      "role": "Toit turquoise du bazar (marche : le côté haut regarde le faîtage)",
+      "orient": "stairs",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "stone",
+      "base": "tuile_turquoise"
+    },
+    {
+      "id": "tuile_turquoise_dalle",
+      "kind": "slab",
+      "name": "Dalle : tuiles turquoise",
+      "role": "Toit turquoise du bazar (bas de pente, égouts)",
+      "orient": "dalle",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "stone",
+      "base": "tuile_turquoise"
+    },
+    {
+      "id": "tuile_verte",
+      "kind": "full",
+      "name": "Tuiles vertes",
+      "role": "Toit vert du stand de tir",
+      "orient": "non",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "stone"
+    },
+    {
+      "id": "tuile_verte_escalier",
+      "kind": "stairs",
+      "name": "Escalier : tuiles vertes",
+      "role": "Toit vert du stand de tir (marche : le côté haut regarde le faîtage)",
+      "orient": "stairs",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "stone",
+      "base": "tuile_verte"
+    },
+    {
+      "id": "tuile_verte_dalle",
+      "kind": "slab",
+      "name": "Dalle : tuiles vertes",
+      "role": "Toit vert du stand de tir (bas de pente, égouts)",
+      "orient": "dalle",
+      "light": 0,
+      "hardness": 1.5,
+      "sound": "stone",
+      "base": "tuile_verte"
+    },
+    {
+      "id": "toile_tente_orange",
+      "kind": "full",
+      "name": "Toile de tente orange",
+      "role": "Toile de tente du bazar",
+      "orient": "non",
+      "light": 0,
+      "hardness": 0.8,
+      "sound": "wool"
+    },
+    {
+      "id": "toile_tente_orange_escalier",
+      "kind": "stairs",
+      "name": "Escalier de toile de tente orange",
+      "role": "Pente de toile de tente du bazar (le côté haut regarde le faîte)",
+      "orient": "stairs",
+      "light": 0,
+      "hardness": 0.8,
+      "sound": "wool",
+      "base": "toile_tente_orange"
+    },
+    {
+      "id": "toile_tente_turquoise",
+      "kind": "full",
+      "name": "Toile de tente turquoise",
+      "role": "Toile de tente du bazar",
+      "orient": "non",
+      "light": 0,
+      "hardness": 0.8,
+      "sound": "wool"
+    },
+    {
+      "id": "toile_tente_turquoise_escalier",
+      "kind": "stairs",
+      "name": "Escalier de toile de tente turquoise",
+      "role": "Pente de toile de tente du bazar (le côté haut regarde le faîte)",
+      "orient": "stairs",
+      "light": 0,
+      "hardness": 0.8,
+      "sound": "wool",
+      "base": "toile_tente_turquoise"
+    },
+    {
+      "id": "toile_tente_jaune",
+      "kind": "full",
+      "name": "Toile de tente jaune",
+      "role": "Toile de tente du bazar",
+      "orient": "non",
+      "light": 0,
+      "hardness": 0.8,
+      "sound": "wool"
+    },
+    {
+      "id": "toile_tente_jaune_escalier",
+      "kind": "stairs",
+      "name": "Escalier de toile de tente jaune",
+      "role": "Pente de toile de tente du bazar (le côté haut regarde le faîte)",
+      "orient": "stairs",
+      "light": 0,
+      "hardness": 0.8,
+      "sound": "wool",
+      "base": "toile_tente_jaune"
+    },
+    {
+      "id": "vitre_plombee",
+      "kind": "pane",
+      "name": "Vitre plombée",
+      "role": "Vitre à losanges sertis de plomb, se raccorde aux murs et aux vitres voisines comme une vitre",
+      "orient": "connexions",
+      "light": 0,
+      "hardness": 0.5,
+      "sound": "glass"
+    },
+    {
+      "id": "porte_cloutee",
+      "kind": "door",
+      "name": "Porte cloutée",
+      "role": "Porte de chêne clair à pentures de fer ; fermée, sa face cloutée regarde la rue (Brush.door)",
+      "orient": "porte",
+      "light": 0,
+      "hardness": 3.0,
+      "sound": "wood"
+    },
+    {
+      "id": "porte_sombre",
+      "kind": "door",
+      "name": "Porte sombre",
+      "role": "Porte de chêne sombre à pentures de fer ; fermée, sa face cloutée regarde la rue (Brush.door)",
+      "orient": "porte",
+      "light": 0,
+      "hardness": 3.0,
+      "sound": "wood"
+    },
+    {
+      "id": "rambarde",
+      "kind": "fence",
+      "name": "Rambarde",
+      "role": "Rambarde de bois à main courante, se raccorde comme une barrière (tags fences et wooden_fences)",
+      "orient": "connexions",
+      "light": 0,
+      "hardness": 2.0,
+      "sound": "wood"
+    },
+    {
+      "id": "lanterne",
+      "kind": "lantern",
+      "name": "Lanterne",
+      "role": "Lanterne de fer à verre jaune, posée ou suspendue comme la lanterne vanilla (lumière 15)",
+      "orient": "lanterne",
+      "light": 15,
+      "hardness": 1.0,
+      "sound": "lantern"
+    },
+    {
+      "id": "haie",
+      "kind": "leaves",
+      "name": "Haie taillée",
+      "role": "Haie de buis taillée, dessinée comme un feuillage (ne pourrit jamais)",
+      "orient": "non",
+      "light": 0,
+      "hardness": 0.2,
+      "sound": "grass"
     }
   ]
 }

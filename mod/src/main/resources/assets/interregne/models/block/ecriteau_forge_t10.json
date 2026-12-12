@@ -1,0 +1,58 @@
+{
+  "textures": {
+    "0": "interregne:block/mat_ecriteau_forge",
+    "particle": "interregne:block/mat_ecriteau_forge"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        0,
+        2
+      ],
+      "to": [
+        16,
+        16,
+        8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            2,
+            0,
+            4,
+            2
+          ],
+          "texture": "#0"
+        },
+        "south": {
+          "uv": [
+            4,
+            2,
+            6,
+            4
+          ],
+          "texture": "#0"
+        },
+        "up": {
+          "uv": [
+            0.25,
+            0,
+            0.375,
+            0.5
+          ],
+          "texture": "#0"
+        },
+        "down": {
+          "uv": [
+            0.25,
+            0,
+            0.375,
+            0.5
+          ],
+          "texture": "#0"
+        }
+      }
+    }
+  ]
+}

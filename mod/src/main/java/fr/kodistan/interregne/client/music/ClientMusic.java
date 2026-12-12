@@ -29,6 +29,8 @@ import java.util.Map;
 /**
  * The music of the imperial city, of the colonies and of survival, played on this client. See {@code mod/docs/musiques.md}.
  * <ul>
+ *   <li>Mini-game (strongest, while the server says one is under way): its track of the {@code minijeu} pool, played once,
+ *   never looped nor restarted: the game lasts as long as the track (see {@code ArcheryGame.duree}).</li>
  *   <li>City (strongest): its theme, looped, fades in over everything else; Minecraft's own music is held silent.</li>
  *   <li>Colony: its pool, tracks drawn at random (never the same twice in a row), a pause between two tracks.</li>
  *   <li>Survival (weakest): Minecraft's own choice, with the creative tracks drawn in now and then.</li>
@@ -71,6 +73,16 @@ public final class ClientMusic
     private static boolean inColony;
     private static String colonyName = "";
     /**
+     * The track the mini-game under way asks for ({@code stand_de_tir}), null when no game is under way.
+     */
+    @Nullable
+    private static String miniGame;
+    /**
+     * The game under way has started its track: once it ends it is not played again (the game ends with it), until the
+     * server announces the next game.
+     */
+    private static boolean miniJeuJoue;
+    /**
      * Debug: pretend to be in this source's zone ({@code /musique forcer}), null for the real position.
      */
     @Nullable
@@ -112,6 +124,29 @@ public final class ClientMusic
     {
         inColony = in;
         colonyName = name;
+    }
+
+    public static void setMiniGame(final boolean on, final String track)
+    {
+        miniGame = on ? track : null;
+        if (on)
+        {
+            miniJeuJoue = false;
+        }
+        if (on && miniGameTrack() == null)
+        {
+            // Once per game, not per tick: the game goes on in silence
+            InterregneMod.LOGGER.warn("Musique de mini-jeu « {} » : la pool {} est vide, partie en silence (./gradlew syncEnv)", track, TrackPools.MINIGAME);
+        }
+    }
+
+    /**
+     * The sound event the mini-game under way plays, null when none is under way or the pool is empty.
+     */
+    @Nullable
+    static String miniGameTrack()
+    {
+        return miniGame == null ? null : TrackPools.minigameTrack(pool(TrackPools.MINIGAME), miniGame);
     }
 
     // Minecraft's own music
@@ -172,22 +207,28 @@ public final class ClientMusic
         final double z = mc.player.getZ();
         final CityZone city = forced == MusicSource.CITY ? new CityZone(dimension, (int) x, (int) z, 1_000_000) : forced == null ? cityZone : null;
         final boolean colony = forced == MusicSource.COLONY || (forced == null && inColony);
-        final MusicSource now = TRACKER.update(city, dimension, x, z, colony, !pool(TrackPools.CITY).isEmpty(), !pool(TrackPools.COLONY).isEmpty());
+        final MusicSource now = TRACKER.update(city, dimension, x, z, colony, !pool(TrackPools.CITY).isEmpty(), !pool(TrackPools.COLONY).isEmpty(),
+          miniGameTrack() != null);
 
         if (now != owner)
         {
             fadeCurrentOut();
             owner = now;
+            // A game's music starts with the game; the city's after a breath; a colony's after crossing in for good
             gap = now == MusicSource.CITY ? CITY_FIRST : now == MusicSource.COLONY ? between(COLONY_FIRST_MIN, COLONY_FIRST_MAX) : 0;
         }
         FADING.removeIf(track -> track.isStopped() || (track.age() > SETTLE_TICKS && !sounds.isActive(track)));
         if (current != null && current.age() > SETTLE_TICKS && !sounds.isActive(current))
         {
             // The track ended (or could not play: no file, slider at zero): the next one comes after a pause
+            if (owner == MusicSource.MINIGAME)
+            {
+                InterregneMod.LOGGER.info("Musique de mini-jeu « {} » finie après {} ticks, pas de relance", miniGame, current.age());
+            }
             current = null;
-            gap = owner == MusicSource.CITY ? CITY_RESTART : between(COLONY_GAP_MIN, COLONY_GAP_MAX);
+            gap = owner == MusicSource.CITY || owner == MusicSource.MINIGAME ? CITY_RESTART : between(COLONY_GAP_MIN, COLONY_GAP_MAX);
         }
-        if (current == null && owner != MusicSource.SURVIVAL && gap-- <= 0)
+        if (current == null && owner != MusicSource.SURVIVAL && !(owner == MusicSource.MINIGAME && miniJeuJoue) && gap-- <= 0)
         {
             startTrack(sounds);
         }
@@ -195,19 +236,29 @@ public final class ClientMusic
 
     private static void startTrack(final SoundManager sounds)
     {
-        final boolean city = owner == MusicSource.CITY;
-        final List<String> pool = pool(city ? TrackPools.CITY : TrackPools.COLONY);
-        final String track = city ? TrackPools.theme(pool) : TrackPools.pick(pool, lastColonyTrack, RANDOM::nextInt);
+        final boolean colony = owner == MusicSource.COLONY;
+        final String track = switch (owner)
+        {
+            case MINIGAME -> miniGameTrack();
+            case CITY -> TrackPools.theme(pool(TrackPools.CITY));
+            default -> TrackPools.pick(pool(TrackPools.COLONY), lastColonyTrack, RANDOM::nextInt);
+        };
         if (track == null)
         {
             return;
         }
-        if (!city)
+        if (colony)
         {
             lastColonyTrack = track;
         }
-        current = new ZoneMusicInstance(eventId(track), city);
+        // Only the city's theme loops: a game lasts its track, a colony draws a new track after each one
+        current = new ZoneMusicInstance(eventId(track), owner == MusicSource.CITY);
         sounds.play(current);
+        if (owner == MusicSource.MINIGAME)
+        {
+            miniJeuJoue = true;
+            InterregneMod.LOGGER.info("Musique de mini-jeu « {} » : démarrage", track);
+        }
     }
 
     private static void fadeCurrentOut()
@@ -246,6 +297,8 @@ public final class ClientMusic
         inColony = false;
         colonyName = "";
         forced = null;
+        // A game cut short by leaving (or by a server gone) never carries its music into the next world
+        miniGame = null;
     }
 
     // Pools
@@ -274,7 +327,7 @@ public final class ClientMusic
                 }
             }
             final Map<String, List<String>> built = new HashMap<>();
-            for (final String name : List.of(TrackPools.CITY, TrackPools.COLONY, TrackPools.CREATIVE))
+            for (final String name : List.of(TrackPools.CITY, TrackPools.COLONY, TrackPools.CREATIVE, TrackPools.MINIGAME))
             {
                 built.put(name, TrackPools.tracks(paths, name));
             }
@@ -314,6 +367,12 @@ public final class ClientMusic
     static String colonyName()
     {
         return colonyName;
+    }
+
+    @Nullable
+    static String miniGame()
+    {
+        return miniGame;
     }
 
     @Nullable

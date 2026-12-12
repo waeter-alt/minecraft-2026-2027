@@ -1,10 +1,8 @@
 package fr.kodistan.interregne.cite.eglise;
 
 import fr.kodistan.interregne.InterregneMod;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.BlockItem;
-import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.TransparentBlock;
@@ -12,7 +10,6 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.PushReaction;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredBlock;
-import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
@@ -29,7 +26,6 @@ public final class EgliseBlocks
 {
     public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(InterregneMod.MODID);
     public static final DeferredRegister.Items  ITEMS  = DeferredRegister.createItems(InterregneMod.MODID);
-    public static final DeferredRegister<CreativeModeTab> TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, InterregneMod.MODID);
 
     private static final List<DeferredItem<BlockItem>> ALL_ITEMS = new ArrayList<>();
 
@@ -49,12 +45,6 @@ public final class EgliseBlocks
       BlockBehaviour.Properties.of().strength(2f, 6f).lightLevel(s -> 3).noOcclusion().sound(SoundType.STONE), CLOCK_BOX));
     public static final DeferredBlock<Block> TABLEAU = register("tableau_groupes", () -> new GroupBoardBlock(
       BlockBehaviour.Properties.of().strength(1.5f, 6f).noOcclusion().sound(SoundType.WOOD), BOARD_BOX));
-
-    public static final DeferredHolder<CreativeModeTab, CreativeModeTab> TAB = TABS.register("cite_eglise", () -> CreativeModeTab.builder()
-      .title(Component.translatable("itemGroup.interregne.cite_eglise"))
-      .icon(() -> PIERRE_RUNIQUE.get().asItem().getDefaultInstance())
-      .displayItems((parameters, output) -> ALL_ITEMS.forEach(item -> output.accept(item.get())))
-      .build());
 
     private EgliseBlocks()
     {
@@ -77,6 +67,13 @@ public final class EgliseBlocks
     {
         BLOCKS.register(modBus);
         ITEMS.register(modBus);
-        TABS.register(modBus);
+    }
+
+    /**
+     * The church's items, shown in the city's creative tab (« Cité impériale », {@link fr.kodistan.interregne.cite.CiteItems}).
+     */
+    public static List<Item> items()
+    {
+        return ALL_ITEMS.stream().<Item>map(DeferredItem::get).toList();
     }
 }

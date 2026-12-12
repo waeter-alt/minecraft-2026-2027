@@ -52,7 +52,7 @@ public final class RelaisDesk
             case RelaisActionPayload.OPEN_ROUTE ->
             {
                 final BlockPos market = ImperialGate.find(player.server, colony, payload.contract());
-                notice = market == null ? "Aucun Marché impérial dans ce monde : prévenez un Intendant." : ImperialRoutes.get(player.server).open(player.serverLevel(), colony, market);
+                notice = market == null ? "Pas d'Entrepôts de la Couronne dans ce monde : prévenez un Intendant." : ImperialRoutes.get(player.server).open(player.serverLevel(), colony, market);
             }
             case RelaisActionPayload.SELL_IMPERIAL ->
             {

@@ -1,4 +1,4 @@
-# Musiques : cité impériale, colonies, survie élargie
+# Musiques : cité impériale, colonies, mini-jeux, survie élargie
 
 Ce document dit comment la musique du jeu est branchée, comment ajouter un morceau, et ce qui reste à vérifier en jeu. Le code est dans `mod/src/main/java/fr/kodistan/interregne/music/` (logique pure et serveur) et `client/music/` (lecture).
 
@@ -10,6 +10,7 @@ De la plus forte à la plus faible :
 
 | Source | Quand | Ce qui joue |
 |---|---|---|
+| **Mini-jeu** | le serveur dit qu'une partie est en cours pour ce joueur (stand de tir…), où qu'il soit | le morceau que le jeu demande dans la pool `minijeu`, **une seule fois, sans boucle ni relance** (la partie dure le morceau, voir « Les mini-jeux »), devant tout, cité comprise. La musique de Minecraft est coupée. À la fin de la partie, la source suivante reprend en fondu. |
 | **Cité impériale** | le joueur est dans la zone de la cité | un thème unique, **en boucle**, qui passe devant tout. La musique de Minecraft est coupée. |
 | **Colonie** | le joueur est dans la zone d'une colonie (la sienne ou celle d'un autre) | un morceau de la pool « colonie », tiré au hasard, **jamais le même deux fois de suite**, avec une pause de 15 à 45 s entre deux morceaux. La musique de Minecraft est coupée. |
 | **Survie** | partout ailleurs | la musique de Minecraft, dans laquelle on mêle les 6 morceaux du mode créatif (environ un morceau sur quatre). |
@@ -29,6 +30,7 @@ Une pool n'est **listée nulle part**. C'est l'ensemble des événements de sons
 | `cite` | `music.cite.` | le thème de la cité (un seul : le premier par ordre alphabétique) |
 | `colonie` | `music.colonie.` | les morceaux des colonies |
 | `creatif` | `music.creatif.` | les morceaux du mode créatif mêlés à la survie |
+| `minijeu` | `music.minijeu.` | un morceau par mini-jeu, nommé comme le jeu le demande (`stand_de_tir`) ; si ce nom manque, le premier de la pool ; pool vide : partie en silence, un seul avertissement par partie dans le journal |
 
 Il y a deux `sounds.json` qui se fusionnent :
 
@@ -46,11 +48,11 @@ Il y a deux `sounds.json` qui se fusionnent :
    ./gradlew publishMusique -Pfichier="C:/chemin/village_de_kakariko.ogg" -Ppool=cite -Pnom=village_kakariko
    ```
 
-   - `-Ppool` : `cite`, `colonie` ou `creatif`.
+   - `-Ppool` : `cite`, `colonie`, `creatif` ou `minijeu`.
    - `-Pnom` : minuscules, chiffres et `_`. Ne jamais commencer par `placeholder_`.
    - `-Pvolume=0.8` (optionnel) : si le morceau est plus fort que les autres et qu'on ne veut pas le retoucher.
-3. La commande envoie le `.ogg` dans la release GitHub **`env-musiques`**, écrit `launcher/pack/interregne/musiques/assets/interregne/sounds/music/<pool>/<nom>.ogg.pw.toml` (URL + empreinte SHA-256) et ajoute l'entrée `music.<pool>.<nom>` au `sounds.json` du pack.
-4. Commiter `launcher/pack/interregne/musiques/`, puis lancer `launcher/scripts/refresh-index.ps1` (l'index du launcher liste les fichiers du pack) et commiter l'index.
+3. La commande envoie le `.ogg` dans la release GitHub **`env-musiques`**, écrit `launcher/pack/interregne/musiques/assets/interregne/sounds/music/<pool>/<nom>.ogg.pw.toml` (URL + empreinte SHA-256), ajoute l'entrée `music.<pool>.<nom>` au `sounds.json` du pack et écrit la **durée** du morceau (voir « Durées des morceaux ») dans `mod/src/main/resources/data/interregne/musiques/durees.json`.
+4. Commiter `launcher/pack/interregne/musiques/` et `durees.json`, puis lancer `launcher/scripts/refresh-index.ps1` (l'index du launcher liste les fichiers du pack) et commiter l'index.
 5. Les autres reçoivent le morceau avec `./gradlew syncEnv`, les joueurs avec le launcher.
 
 **Pour essayer un morceau tout de suite sans rien publier** : déposer le `.ogg` dans `run/client/interregne/musiques/assets/interregne/sounds/music/<pool>/` et ajouter l'entrée dans le `sounds.json` voisin, à la main :
@@ -61,7 +63,15 @@ Il y a deux `sounds.json` qui se fusionnent :
 
 `./gradlew checkEnv` signale ensuite ce morceau comme « local, non partagé » tant qu'il n'est pas publié.
 
-**Retirer un morceau** : supprimer son `.ogg.pw.toml` et son entrée du `sounds.json` du pack, puis `refresh-index.ps1`.
+**Retirer un morceau** : supprimer son `.ogg.pw.toml` et son entrée du `sounds.json` du pack (et de `durees.json`), puis `refresh-index.ps1`.
+
+### Durées des morceaux
+
+Le serveur n'a jamais les `.ogg` (pack côté client), mais un mini-jeu règle sa partie sur la longueur de son morceau. La durée est donc lue **dans le fichier, à sa publication**, et livrée dans le mod : `mod/src/main/resources/data/interregne/musiques/durees.json`, une entrée par piste, `{ "minijeu/stand_de_tir": { "echantillons": 2761248, "frequence": 44100 } }` (fréquence dans l'en-tête Vorbis, nombre d'échantillons = granule de la dernière page Ogg). Le jeu le relit sur le classpath (`music/MusiqueDurees.ticks(piste)`, en ticks arrondis), côté serveur comme client et en JUnit.
+
+- `publishMusique` écrit l'entrée du morceau publié.
+- `./gradlew musiqueDurees` (après `syncEnv`) réécrit les entrées de **toutes** les pistes du pack depuis le cache : à lancer si un morceau a changé sans passer par `publishMusique`.
+- `./gradlew checkEnv` : **PROBLÈME** si une piste de la pool `minijeu` n'a pas d'entrée, ou si une entrée ne correspond pas au fichier synchronisé ; **AVERTISSEMENT** pour une piste d'une autre pool sans entrée. La commande à lancer est dans le message.
 
 ## Où sont les fichiers (et pourquoi)
 
@@ -106,6 +116,7 @@ ffmpeg -i source.mp3 -af "silenceremove=start_periods=1:start_threshold=-50dB,ar
 | `colonie` | `music.colonie.placeholder_left_to_bloom` | **placeholder** | `minecraft:music/game/left_to_bloom` |
 | `colonie` | `music.colonie.placeholder_one_more_day` | **placeholder** | `minecraft:music/game/one_more_day` |
 | `creatif` | `music.creatif.aria_math`, `biome_fest`, `blind_spots`, `dreiton`, `haunt_muskie`, `taswell` | définitif | `minecraft:music/game/creative/*` (les 6 morceaux propres au mode créatif) |
+| `minijeu` | `music.minijeu.stand_de_tir` | définitif (choisi par Duncan, 62 s, publié en release `env-musiques`) | `interregne:music/minijeu/stand_de_tir` (pack de musiques) |
 
 Le thème de cité placeholder a été choisi absent de la musique de survie normale, pour qu'on entende la différence en entrant dans la cité.
 
@@ -114,7 +125,11 @@ Le thème de cité placeholder a été choisi absent de la musique de survie nor
 - **Forme** : un carré centré sur un point, de demi-côté `rayon`, sur toute la hauteur, dans une dimension. Un carré parce que la citadelle est un carré (`/interregne citadelle generer`).
 - **Marge** : le thème démarre 6 blocs avant les murs. Une fois dedans, il faut dépasser le bord de 8 blocs pour être « dehors » : franchir la ligne ne fait pas jouer et couper le thème en boucle.
 - **Données** : dans l'état de l'Empire (`Empire.cityZone`), sauvegardé avec le monde. Envoyée au client à la connexion et à chaque changement (`CityZonePayload`) : la musique est locale à chaque joueur, c'est le client qui regarde s'il est dedans.
-- **Définition** : `/interregne citadelle generer` pose la zone toute seule (demi-taille + 6). Pour une cité construite à la main : debout au centre, `/interregne musique cite definir <rayon>` ; `retirer` ; `info`. Opérateurs (permission 2).
+- **Définition** : la génération de la cité impériale (`/interregne cite generer <couche> <x> <y> <z>`, quelle que soit la couche, `tout` compris) pose la zone toute seule : le plus petit carré qui contient l'enceinte et ses tours, + 6, centré sur les murs et pas sur la fontaine, car le bastion nord va bien plus loin que la porte sud. Pour une cité construite à la main : debout au centre, `/interregne musique cite definir <rayon>` ; `retirer` ; `info`. Opérateurs (permission 2).
+
+## Les mini-jeux
+
+Un mini-jeu de la cité (le stand de tir) dit lui-même quand sa musique commence et s'arrête : `MiniJeuMusique.start(joueur, "stand_de_tir")` au départ de la partie, `MiniJeuMusique.stop(joueur)` à toute fin (score, abandon, mort). Le serveur envoie `MiniJeuMusicPayload` au joueur et retient qui joue quoi (`MiniJeuMusique.playing`, pour les tests) ; il ne joue rien. Le client joue le morceau **une fois, sans boucle** : une fois fini, il n'est pas relancé tant que le serveur n'annonce pas une nouvelle partie (drapeau `miniJeuJoue` de `ClientMusic`, journal « Musique de mini-jeu … : démarrage » puis « … finie après N ticks, pas de relance »). La partie dure exactement le morceau : `ArcheryGame.duree()` = `MusiqueDurees.ticks("minijeu/stand_de_tir")` − la préparation (voir `mod/docs/cite-imperiale-stand-de-tir.md`). Le client oublie le mini-jeu à la déconnexion (`ClientMusic.onLogout`), le serveur aussi (`PlayerLoggedOutEvent`) : une partie coupée par une déconnexion ou un serveur tombé n'emporte jamais sa musique dans le monde suivant.
 
 ## La zone d'une colonie
 
@@ -122,9 +137,9 @@ La zone de la colonie telle que MineColonies la connaît (celle qui déclenche d
 
 ## Tests
 
-- **JUnit** (`mod/src/test/java/fr/kodistan/interregne/music/`) : priorités cité > colonie > survie, zone carrée et hystérésis, pause avant le retour de la musique de Minecraft, source sans morceau qui ne gagne jamais, pool lue depuis les noms d'événements, règle des placeholders, tirage sans répétition immédiate, courbe du fondu, envoi des deux paquets.
+- **JUnit** (`mod/src/test/java/fr/kodistan/interregne/music/`) : priorités mini-jeu > cité > colonie > survie, morceau d'un mini-jeu (le sien, sinon le premier de la pool, sinon silence), zone carrée et hystérésis, pause avant le retour de la musique de Minecraft, source sans morceau qui ne gagne jamais, pool lue depuis les noms d'événements, règle des placeholders, tirage sans répétition immédiate, courbe du fondu, envoi des deux paquets.
 - **Commande de debug client** :
-  - `/musique` : source active, zone de la cité (et distance au bord), colonie, pool, piste en cours (ou délai avant la prochaine), état de la musique de Minecraft, curseur Musique ;
+  - `/musique` : source active, zone de la cité (et distance au bord), colonie, mini-jeu en cours (et son morceau), pool, piste en cours (ou délai avant la prochaine), état de la musique de Minecraft, curseur Musique ;
   - `/musique pistes` : toutes les pools, placeholders marqués ;
   - `/musique forcer cite|colonie|survie|auto` : fait comme si on était dans une zone, pour entendre une pool sans aller la chercher (jusqu'à `auto` ou la déconnexion).
 
@@ -142,4 +157,5 @@ Aussi : curseur Musique à 0 (silence complet, pas de crash), changement de dime
 - La musique de Minecraft **n'a pas de fondu sortant** : en entrant dans une zone, le morceau en cours est coupé net, et c'est le morceau de la zone qui entre en fondu. Un vrai fondu croisé demanderait de remplacer le gestionnaire de musique de Minecraft (mixin), ce qu'on évite.
 - Le mélange créatif ne s'applique pas au mode créatif en vol (Minecraft y joue déjà ces morceaux), ni au Nether, à l'End, sous l'eau ou dans la Deep Dark, dont l'ambiance fait partie du lieu.
 - La part des morceaux créatifs (un sur quatre) est la constante `CREATIVE_SHARE` de `ClientMusic`.
+- Un mini-jeu compte sa partie en **ticks serveur**, le morceau se joue en **temps réel** : sur un serveur en retard (TPS < 20), la partie dure plus longtemps que le morceau et finit en silence (à 18 TPS, environ 7 s pour le stand de tir), puisque le morceau ne boucle plus. Caler la partie sur l'horloge murale est une question ouverte pour Duncan.
 - Si le `sounds.json` du pack référence un fichier absent, Minecraft ne le dit qu'une fois dans le journal (« Unable to play unknown soundEvent ») et le mod passe au morceau suivant.

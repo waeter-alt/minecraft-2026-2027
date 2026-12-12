@@ -240,7 +240,7 @@ public final class FirstOpenGuides
     private static List<GuideStep> hdv()
     {
         final List<GuideStep> steps = new ArrayList<>();
-        steps.add(GuideStep.reading(HDV, Anchors.HDV_BUY, "Le prix est dans le bouton : vert si ta bourse suffit, grisé sinon. Un clic achète."));
+        steps.add(GuideStep.reading(HDV, Anchors.HDV_BUY, "Choisis un article : son prix est dans le bouton d'achat, vert si ta bourse suffit, grisé sinon."));
         steps.add(GuideStep.action(HDV, Anchors.HDV_TAB_SELL, "Ouvre l'onglet Vendre à l'Empire.",
           () -> Signals.seen(Signals.SERVICE_TAB, "vendre") || Minecraft.getInstance().screen instanceof ServiceScreen s && s.sellingTab()));
         steps.add(new GuideStep(HDV_SELL, null, "Ici, ce que l'Empire t'achète dans ton sac, au prix écrit dans le bouton.", () -> false, true));
@@ -253,7 +253,7 @@ public final class FirstOpenGuides
     {
         final Screen screen = Minecraft.getInstance().screen;
         final List<GuideStep> steps = new ArrayList<>();
-        steps.add(GuideStep.reading(SHOP, Anchors.SHOP_BUY, "Le prix est dans le bouton : vert si ta bourse suffit, grisé sinon. Un clic achète."));
+        steps.add(GuideStep.reading(SHOP, Anchors.SHOP_BUY, "Choisis un article : son prix est dans le bouton d'achat, vert si ta bourse suffit, grisé sinon."));
         if (screen instanceof ShopScreen shop && (shop.hasCategories() || shop.hasBuyback()))
         {
             final String text = shop.hasCategories() && shop.hasBuyback() ? "Trie par catégorie, ou ouvre Revendre : ce que ce marchand te rachète."

@@ -15,22 +15,36 @@ import java.util.List;
  */
 public record PortalStatePayload(int entity, List<Row> rows, String notice, boolean ok) implements CustomPacketPayload
 {
+    /** Stepping in takes you there now. */
+    public static final int ACTIVE      = 0;
+    /** No destination yet: a dungeon has a line to wait in, the arena only says it opens soon. */
+    public static final int SOON        = 1;
+    /** A destination is set but its dimension does not exist on this server: {@code why} says so. */
+    public static final int UNAVAILABLE = 2;
+
     /**
      * @param dungeon whether it is one of the three dungeons (else an arena);
-     * @param active  whether it has a destination, so stepping in takes you there;
+     * @param status  {@link #ACTIVE}, {@link #SOON} or {@link #UNAVAILABLE};
      * @param queue   how many people wait for it;
-     * @param mine    this player's place in its line (1 = next), 0 when not waiting for it.
+     * @param mine    this player's place in its line (1 = next), 0 when not waiting for it;
+     * @param why     what the server answers when it cannot be used (empty when it can, or when its line is open).
      */
-    public record Row(int index, String name, boolean dungeon, boolean active, int queue, int mine)
+    public record Row(int index, String name, boolean dungeon, int status, int queue, int mine, String why)
     {
-        public static final StreamCodec<RegistryFriendlyByteBuf, Row> STREAM_CODEC = StreamCodec.composite(
-          ByteBufCodecs.VAR_INT, Row::index,
-          ByteBufCodecs.STRING_UTF8, Row::name,
-          ByteBufCodecs.BOOL, Row::dungeon,
-          ByteBufCodecs.BOOL, Row::active,
-          ByteBufCodecs.VAR_INT, Row::queue,
-          ByteBufCodecs.VAR_INT, Row::mine,
-          Row::new);
+        public static final StreamCodec<RegistryFriendlyByteBuf, Row> STREAM_CODEC = StreamCodec.of((buf, row) -> {
+            buf.writeVarInt(row.index());
+            buf.writeUtf(row.name());
+            buf.writeBoolean(row.dungeon());
+            buf.writeVarInt(row.status());
+            buf.writeVarInt(row.queue());
+            buf.writeVarInt(row.mine());
+            buf.writeUtf(row.why());
+        }, buf -> new Row(buf.readVarInt(), buf.readUtf(), buf.readBoolean(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readUtf()));
+
+        public boolean active()
+        {
+            return status == ACTIVE;
+        }
     }
 
     public static final Type<PortalStatePayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "cite_portails_etat"));

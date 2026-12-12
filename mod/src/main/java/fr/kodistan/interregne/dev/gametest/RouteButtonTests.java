@@ -27,7 +27,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * A road a player can open without any admin: « Tracer la route » between two allies (Diplomatie tab), and the road to
- * the Marché impérial the server sets on a new world (Relais commercial), each studied, built and recorded for real.
+ * the Entrepôts de la Couronne the server sets on a new world (Relais commercial), each studied, built and recorded for real.
  * <p>
  * There is no colony on the test server: the colonies are stand-ins that know their id, dimension, name and centre,
  * and each end of a road is given where the real button would work it out from the colony (its gate, its town hall's
@@ -186,7 +186,7 @@ public final class RouteButtonTests
         }
         if (!(helper.getLevel().getBlockState(marketPos).getBlock() instanceof MarketBlock))
         {
-            helper.fail("the Marché impérial must stand where it was set");
+            helper.fail("the Entrepôts de la Couronne must stand where it was set");
             return;
         }
         final BlockPos market = ImperialGate.find(server, colony, marketPos.asLong());
