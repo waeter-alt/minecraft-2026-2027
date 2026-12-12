@@ -7,6 +7,7 @@ import fr.kodistan.interregne.economy.RegionalBank;
 import fr.kodistan.interregne.economy.RegionalTreasury;
 import fr.kodistan.interregne.economy.Wallet;
 import fr.kodistan.interregne.network.MineActionPayload;
+import fr.kodistan.interregne.tutorial.Tutorial;
 import fr.kodistan.interregne.war.WarAssaults;
 import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
@@ -60,10 +61,17 @@ public final class MineCollect
 
     public static void onAction(final MineActionPayload payload, final IPayloadContext context)
     {
-        if (!(context.player() instanceof ServerPlayer player))
+        if (context.player() instanceof ServerPlayer player)
         {
-            return;
+            onAction(payload, player);
         }
+    }
+
+    /**
+     * The action of this player, without a network context: the tutorial's scenario calls it with a fake player.
+     */
+    public static void onAction(final MineActionPayload payload, final ServerPlayer player)
+    {
         final int action = payload.action();
         if (action != MineActionPayload.COLLECT && action != MineActionPayload.GAME_START && action != MineActionPayload.COLLECT_BONUS)
         {
@@ -119,6 +127,10 @@ public final class MineCollect
             player.sendSystemMessage(Component.literal(Wallet.couronnes(result.paid(), "versée") + bonus + " au trésor de " + colony.getName() + ".")
               .withStyle(ChatFormatting.GOLD));
             player.playNotifySound(SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.BLOCKS, 0.5F, 0.8F);
+            if (action == MineActionPayload.COLLECT_BONUS)
+            {
+                Tutorial.onFilons(colony, player);
+            }
         }
         if (result.problem() != null)
         {

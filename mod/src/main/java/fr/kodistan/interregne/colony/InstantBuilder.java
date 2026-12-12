@@ -193,7 +193,7 @@ public final class InstantBuilder
             {
                 player.sendSystemMessage(Component.literal("Chantier lancé : ")
                                            .append(DecoNames.of(order))
-                                           .append(" (durée " + BuildCosts.formatSeconds(ConstructionSite.durationSeconds(order)) + ")")
+                                           .append(" (durée " + BuildCosts.formatSeconds(ConstructionSite.durationSeconds(colony, order)) + ")")
                                            .withStyle(ChatFormatting.GOLD));
             }
         }));
@@ -325,7 +325,7 @@ public final class InstantBuilder
             {
                 player.sendSystemMessage(Component.literal("Chantier lancé : ")
                                            .append(DecoNames.of(order))
-                                           .append(" (durée " + BuildCosts.formatSeconds(ConstructionSite.durationSeconds(order)) + ")")
+                                           .append(" (durée " + BuildCosts.formatSeconds(ConstructionSite.durationSeconds(colony, order)) + ")")
                                            .withStyle(ChatFormatting.GOLD));
             }
         }));
