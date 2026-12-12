@@ -74,7 +74,7 @@ site/
   js/interactions/props/  un fichier par objet de la table (survol, clic)
 ```
 
-- **`js/config.js`** : `DOWNLOAD_URL`. **Encore vide** : tant qu'il l'est, le bouton affiche « demande le zip aux organisateurs ». Y mettre l'adresse du zip du launcher.
+- **`js/config.js`** : `DOWNLOAD_URL`, le zip de la release GitHub « launcher » (remplacé sous le même nom à chaque version).
 - **Changer un texte de lore** : uniquement `js/lore.js`. Rester vague et évocateur, ne jamais promettre une fonctionnalité précise du serveur.
 - **Changer la réaction d'un objet** : `js/interactions/props/<objet>.js`. Chaque objet déclare `ids`, `curiosity`, `info()` (info-bulle), `hover()`, `click()`. Les animations passent par `kit.tween()`, piloté par la boucle du moteur : il respecte reduced-motion et `engine.advance()` dans les tests.
 - **Placer ou remplacer un objet** : `assets/manifest.json` (le moteur y lit positions, rotations, nœuds, hotspots). Un objet absent ou en échec de chargement est remplacé par un placeholder ; son interaction réagit quand même.
@@ -113,8 +113,21 @@ Blender est cherché dans la variable `BLENDER`, sinon à `C:/Program Files/Blen
 - Piège Claude Code : si le panneau Browser est masqué, ses captures d'écran sont figées et trompeuses. Afficher le panneau, ou vérifier par `get_page_text` / lecture de pixels WebGL.
 - Tests automatisés (Playwright) : piloter la simulation avec `window.__engine.advance(s)` **pas à pas** (1/30 s) en rendant la main aux promesses entre deux pas, sinon les animations enchaînées par `await` ne progressent pas. `window.__app` expose le registre, les objets et les fenêtres pour lire les états.
 
+## Publier
+
+En ligne sur <https://waeter-alt.github.io/minecraft-2026-2027/>. GitHub Pages sert la branche `gh-pages`, qui ne contient que le dossier `site/` (sans les `.md`). **Merger dans `main` ne met pas le site à jour** : après le merge, depuis un `main` à jour, en Git Bash :
+
+```bash
+export GIT_INDEX_FILE="$(mktemp -u)"
+git read-tree HEAD:site
+git rm -qf --cached -- '*.md'
+git update-index --add --cacheinfo 100644,"$(git hash-object -w --stdin </dev/null)",.nojekyll
+git fetch origin gh-pages
+git push origin "$(git commit-tree "$(git write-tree)" -p FETCH_HEAD -m "Publication du site"):refs/heads/gh-pages"
+rm -f "$GIT_INDEX_FILE"; unset GIT_INDEX_FILE
+```
+
 ## Défauts connus
 
-- `DOWNLOAD_URL` à remplir avant la mise en ligne ; l'hébergement n'est pas choisi (n'importe quel hébergement statique convient : GitHub Pages, Netlify…).
 - Environ 165 draw calls en qualité haute (cible 120) : sur une machine modeste, le déclassement automatique passe en qualité basse.
 - Le décor de fond est une image fixe : âtre, fenêtre et étagères ne se voient qu'en partie au-dessus de la table, et presque pas en portrait mobile (cheminée et fenêtre restent accessibles par la liste « Objets de la table »).
