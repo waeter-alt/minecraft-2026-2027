@@ -37,6 +37,73 @@ Le moteur les fait tourner, ils sont déclarés ailleurs : `Guides.registerFirst
 2. Nouvelle cible : une constante dans `Anchors` (ou un préfixe), puis `Anchors.mark` dans l'écran, à la ligne de son `Hit`.
 3. État privé d'un écran à suivre : une constante dans `Signals`, puis `Signals.fire` à la ligne où le champ change.
 
+### Les ancres
+
+Liste fermée, constantes de `Anchors`. Chaque ancre est marquée par son écran à la ligne du bouton qu'elle désigne.
+
+| Ancre | Écran | Bouton |
+|---|---|---|
+| `catalogue.categorie.<need>` | `CatalogueScreen` | onglet de catégorie (`fundamentals`, `food`…) |
+| `catalogue.carte.<bâtiment>` | `CatalogueScreen` | carte d'un bâtiment (zone qui défile) |
+| `catalogue.placer` | `CatalogueScreen` | « Placer » |
+| `construction.valider` | `BuildModeScreen` | « Valider la construction », une fois le fantôme posé |
+| `ferme.culture` | `CropChoiceScreen` | première culture (zone qui défile) |
+| `depot.recolter` | fenêtre du Dépôt | « Récolter » |
+| `mine.jouer` | fenêtre de la Mine | gros bouton « Ramasser », qui lance les Filons |
+| `mine.encaisser` | résultat des Filons | premier bouton de la paire (encaisse avec le bonus) |
+| `hub.page.<page>` | `ColonyHubScreen` | page de la colonne de gauche (`buildings`, `intendance`…), marquée même hors de la zone visible |
+| `hub.outil.tutoriel` | `ColonyHubScreen` | outil « Tutoriel » (même règle de défilement) |
+| `hdv.acheter`, `hdv.onglet.vendre` | `ServiceScreen` (Hôtel des ventes) | premier bouton d'achat, onglet « Vendre à l'Empire » |
+| `boutique.acheter`, `boutique.categorie` | `ShopScreen` | premier bouton d'achat, catégorie ou « Revendre » |
+| `arbre.onglets`, `arbre.points` | arbre de Puffish Skills (touche K) | rangée d'onglets, points et barre d'XP (calculés par `SkillsTreeProbe`) |
+
+### Les cibles UiShot `tuto*`
+
+Elles prouvent, à chaque taille, que la cible éclairée tombe sur le bon bouton et que la bulle tient à l'écran. Mode d'emploi d'UiShot : `outils-de-test.md` section 3.
+
+```properties
+world=SandboxV2
+screen=tuto,hub:overview
+commands=playtest hutte {colony} mine 1
+sizes=1553x1011@4,1553x1011@2,854x480@2,1553x1011@1
+```
+
+`screen=tuto` les prend toutes ; `tuto:<guide>` un guide ; `tuto:<guide>:<sous-étape>` une seule. Les fichiers s'appellent `tuto-<guide>-<sous-étape>_<taille>.png`.
+
+| Guide | Sous-étapes | État forcé | Clic après la capture |
+|---|---|---|---|
+| `catalogue` | `categorie`, `carte`, `placer` | étape du parcours d'un bâtiment que la colonie n'a pas encore (sinon le chantier est trouvé et le guide se tait) | oui |
+| `construction` | `poser` (bulle seule), `valider` | idem, après « Placer » ; le fantôme se pose par un clic au milieu de la vue | non pour Valider (envoie la pose au serveur) |
+| `culture` | `choix` | étape 11, la Ferme | non (envoie le choix au serveur) |
+| `hub` | `fondation` (hub pendant le chantier de l'hôtel de ville), `batiments`, `intendance` | étape 1 avec hôtel de ville, puis étape 2 | oui |
+| `page` | `tutoriel` | étape 6 : la page Tutoriel du hub, aucun guide attendu | — |
+| `depot` | `recolter`, `lecture` (2ᵉ joueur : objectif déjà atteint) | étape 5 | oui (clic, ou survol pour la lecture) |
+| `mine` | `jouer`, `encaisser` | étape 8 | `jouer` oui (sauf réglage de visée, qui capturerait la souris), `encaisser` non |
+| `premiere-catalogue` | `categorie`, `carte`, `prix`, `placer`, `construction` | parcours fini, tuto du catalogue pas vu | oui |
+| `premiere-hub` | `batiments`, `intendance`, `outil` | idem pour le hub | oui ; l'outil peut être hors de la colonne (« Fais défiler ») |
+| `hdv` | `acheter`, `vendre`, `liste` | idem pour l'Hôtel des ventes | oui |
+| `boutique` | `acheter`, `categorie` | idem pour les boutiques | oui |
+| `arbre` | `onglets`, `classes`, `points` | idem pour l'arbre de compétences ; ouvert comme sa touche le fait | oui (le clic des onglets vise l'onglet qui n'est pas ouvert : Puffish garde le dernier d'une ouverture à l'autre) |
+| `carte-hud` | `etape` | comme `catalogue`, sans écran : la carte du HUD | — |
+| `fin` | `bulle` | tout fait sauf la fin : la bulle de fin | — |
+
+Et trois cibles à part, aussi dans `screen=tuto` :
+- `tuto-premiere-2e` : le catalogue ouvert, refermé (le tuto est alors marqué vu), puis rouvert. Aucun guide ne doit s'afficher (`spots: 0`).
+- `tuto-fleche-dessus` : étape 5, sans écran, vue à la première personne, le joueur tourné vers le Dépôt : la flèche 3D est dans le champ.
+- `tuto-fleche-bord` : même étape, le joueur dos au Dépôt : la cible est hors champ, la flèche de bord et la distance s'affichent.
+
+Pour atteindre sa sous-étape, une cible clique la cible éclairée de chaque sous-étape d'avant (ou la survole pour une lecture), comme un joueur ; une cible sortie de sa zone (« Fais défiler ») est d'abord ramenée à la molette. Sous chaque capture, `done.txt` écrit :
+- `tuto <guide> #<n> « texte »` : la sous-étape montrée ;
+- `spot <ancre> x y l h` : la cible éclairée, en unités GUI ; `! nospot <ancre>` si le guide en voulait une que l'écran n'a pas marquée ; `spot-offscreen <ancre>` si elle est hors de sa zone de défilement (`!` sauf pour l'outil Tutoriel du hub, où « Fais défiler » est la bonne réponse) ;
+- `bubble x y l h`, ou `! bubble-cut` (la bulle sort de l'écran) ou `! bubble-over-spot` (elle couvre la cible) ;
+- `spotclick <ancre> ok (…)` : clic simulé au centre de la cible, puis le guide est passé à la suite, avec l'état réel lu (catégorie, sélection, page du hub, mode construction, onglet) ; `! spotclick <ancre> raté` sinon ; `spotclick <ancre> non cliqué : <raison>` pour un bouton qui parle au serveur ;
+- `! sous-étape « … » non atteinte` si les clics d'avant n'y ont pas mené ;
+- pour les flèches : `flèche vers x, y, z à n blocs, a° de la visée : dans le champ` ou `hors champ, flèche de bord` ; `! caméra détachée du joueur` si la vue n'est pas celle du joueur (caméra aérienne restée levée, vue à la troisième personne).
+
+Une cible `tuto*` ne change rien au monde de test : l'état est forcé côté client seulement, les synchronisations du serveur sont mises de côté pendant la capture, et les visites et « vu » que les guides envoient sont retenus. Seuls « Récolter » et « Ramasser » envoient leur début de partie, comme en jeu. Tout est remis à la fin du lancement.
+
+**Le tuto est suspendu** dans UiShot (hors cibles `tuto*`), RouteShot, ShaderBench et PlayDriver (`tuto on` le remontre dans un client piloté) : sinon la carte, les flèches et les tutos de première ouverture recouvriraient leurs captures et leurs mesures. Une capture ordinaire où quelque chose du tuto s'afficherait quand même écrit `! tuto visible hors d'une cible tuto`.
+
 ### Pièges connus
 
 - L'état d'un écran détecté par une ancre (`Anchors.present(Anchors.DEPOT_HARVEST)` = fenêtre du Dépôt ouverte) ne vaut qu'après le rendu de l'écran : c'est pour ça que les guides sont lus à `Render.Post`.

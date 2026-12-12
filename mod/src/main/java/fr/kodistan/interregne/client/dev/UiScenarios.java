@@ -36,6 +36,20 @@ import fr.kodistan.interregne.network.OpenMarketPayload;
 import fr.kodistan.interregne.network.OpenRegionalBankPayload;
 import fr.kodistan.interregne.network.OpenThronePayload;
 import fr.kodistan.interregne.region.Crate;
+import fr.kodistan.interregne.client.build.BuildModeScreen;
+import fr.kodistan.interregne.client.catalogue.CatalogueIndex;
+import fr.kodistan.interregne.client.tutorial.Anchors;
+import fr.kodistan.interregne.client.tutorial.ClientTutorial;
+import fr.kodistan.interregne.client.tutorial.Guides;
+import fr.kodistan.interregne.client.tutorial.Signals;
+import fr.kodistan.interregne.client.tutorial.TutorialScreen;
+import fr.kodistan.interregne.client.tutorial.WorldArrows;
+import fr.kodistan.interregne.colony.BuildingUnlocks;
+import fr.kodistan.interregne.economy.RegionalTreasury;
+import fr.kodistan.interregne.network.TutorialSyncPayload;
+import fr.kodistan.interregne.tutorial.FirstOpen;
+import fr.kodistan.interregne.tutorial.Parcours;
+import org.jetbrains.annotations.Nullable;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -44,10 +58,15 @@ import net.minecraft.world.item.Items;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 /**
  * Everything {@link UiShot} can capture. A request names one or more specs, comma-separated; each spec expands into
@@ -66,6 +85,9 @@ import java.util.Map;
  * send nothing to the server unless a button is clicked, and captures never click.</li>
  * <li>{@code catalogue[:<town hall level>[:<category>]]}: the build catalogue, optionally with a faked town hall level.</li>
  * <li>{@code war}: the end-of-war recap, as the winner, the loser, and after a capitulation.</li>
+ * <li>{@code tuto[:<guide>[:<sous-étape>]]}, {@code tuto-premiere-2e}, {@code tuto-fleche-dessus}, {@code tuto-fleche-bord}: the
+ * tutorial's overlay, HUD card and world arrows, in a forced state ({@link #tuto}). Every other target runs with the
+ * tutorial suspended.</li>
  * </ul>
  * Names of the real colony's data are captured as they are; fake states exist where the real colony can't show them.
  */
@@ -76,12 +98,68 @@ public final class UiScenarios
      */
     private static final BlockPos NOWHERE = new BlockPos(0, -10_000, 0);
 
-    public record Target(String name, int settleTicks, Runnable open)
+    /**
+     * @param tuto null for an ordinary capture (the tutorial is then suspended); set for a {@code tuto*} target, which
+     *             forces a tutorial state and checks what the overlay shows
+     */
+    public record Target(String name, int settleTicks, Runnable open, @Nullable Tuto tuto)
     {
+        Target(final String name, final int settleTicks, final Runnable open)
+        {
+            this(name, settleTicks, open, null);
+        }
+
         Target(final String name, final Runnable open)
         {
-            this(name, 0, open);
+            this(name, 0, open, null);
         }
+    }
+
+    /**
+     * What a {@code tuto*} capture must show.
+     */
+    public enum Expect
+    {
+        /** A sub-step with a target lit on the screen: {@code spot}, else {@code nospot}. */
+        SPOT,
+        /** A sub-step with its bubble alone (no target to light). */
+        BUBBLE,
+        /** No guide at all on this screen ({@code spots: 0}). */
+        NONE,
+        /** No screen: the step's card on the HUD. */
+        CARD,
+        /** No screen: the end bubble. */
+        FIN,
+        /** No screen, the player facing the step's building: the 3D arrow above it is in view. */
+        ARROW_IN,
+        /** No screen, the player turned away: the target is out of view, the edge arrow shows. */
+        ARROW_OUT
+    }
+
+    /**
+     * A tutorial capture.
+     *
+     * @param state       the tutorial state forced on the client before the screen opens
+     * @param goal        the sub-step to reach before the capture: UiShot clicks (or hovers, for a reading) the lit target
+     *                    of each sub-step before it, as a player would; null to take what shows
+     * @param goalName    the goal's name in the report
+     * @param setup       actions run after the screen settled, before the goal is sought, each with its wait in ticks
+     * @param expect      what the capture must show
+     * @param noClick     why the lit target is not clicked after the capture (its button talks to the server), or null to
+     *                    click it (an action) or hover it (a reading) and check the guide moved on
+     * @param offscreenOk the target may sit scrolled out of its column at some sizes (« Fais défiler » is then the right
+     *                    answer, not a defect)
+     */
+    public record Tuto(Supplier<TutorialSyncPayload> state, @Nullable Predicate<Guides.Shown> goal, String goalName, List<Setup> setup, Expect expect,
+                       @Nullable String noClick, boolean offscreenOk)
+    {
+    }
+
+    /**
+     * One action before a tutorial capture, then {@code ticks} ticks.
+     */
+    public record Setup(int ticks, Runnable action)
+    {
     }
 
     private UiScenarios()
@@ -228,6 +306,8 @@ public final class UiScenarios
                         }
                     }
                 }
+                case "tuto" -> tuto(targets, arg, colony);
+                case "tuto-premiere-2e", "tuto-fleche-dessus", "tuto-fleche-bord" -> tuto(targets, kind.substring("tuto-".length()), colony);
                 case "catalogue" -> catalogue(targets, arg);
                 case "style" -> targets.add(new Target("style", 60, () -> {
                     final BlockPos pos = Minecraft.getInstance().player.blockPosition();
@@ -832,8 +912,407 @@ public final class UiScenarios
         return values;
     }
 
+    // --- Tutorial (chantier tutoriel-1) ---
+
+    private static final Set<String> ALL_SEEN = Set.copyOf(FirstOpen.ALL);
+
+    /**
+     * {@code tuto[:<guide>[:<sous-étape>]]}: the tutorial's overlay on each guided screen, the HUD card, the end bubble, the
+     * world arrows. Each target forces the client's tutorial state ({@link TutoState}), opens its screen with the fake data
+     * of the other targets, then reaches its sub-step the way a player would (clicking the lit target of each sub-step
+     * before it). {@code tuto-premiere-2e}, {@code tuto-fleche-dessus} and {@code tuto-fleche-bord} are also in
+     * {@code tuto}. The Mine's targets need a mine: {@code commands=playtest hutte {colony} mine 1}.
+     */
+    private static void tuto(final List<Target> targets, final String arg, final IColonyView colony)
+    {
+        final Minecraft mc = Minecraft.getInstance();
+        final Parcours.Etape build = absentBuildingStep(colony);
+        final String building = build.building();
+        final CatalogueIndex.Need need = CatalogueIndex.Need.of(BuildingUnlocks.groupOf(building));
+        final CatalogueIndex.Need other = need == CatalogueIndex.Need.FUNDAMENTALS ? CatalogueIndex.Need.FOOD : CatalogueIndex.Need.FUNDAMENTALS;
+        final Runnable catalogueOther = () -> CatalogueScreen.openForUiShot(mc.player.blockPosition(), other);
+        final Runnable catalogue = () -> CatalogueScreen.openForUiShot(mc.player.blockPosition(), CatalogueIndex.Need.FUNDAMENTALS);
+        final Runnable hub = () -> ColonyHubScreen.openDev(colony.getTownHall(), "overview", 0);
+        final Supplier<TutorialSyncPayload> atBuild = at(colony, build.id(), false);
+        final String serverPlace = "envoie la pose au serveur";
+        final List<Object[]> all = new ArrayList<>();
+
+        // The course's catalogue, on a building the colony does not have yet (else the step's site is found and no guide shows)
+        all.add(entry("catalogue", "categorie", 60, catalogueOther, tutoSpec(atBuild, lit(Anchors.category(need.name())), "catégorie " + need.name())));
+        all.add(entry("catalogue", "carte", 60, catalogueOther, tutoSpec(atBuild, lit(Anchors.card(building)), "carte " + building)));
+        all.add(entry("catalogue", "placer", 60, catalogueOther, tutoSpec(atBuild, lit(Anchors.CATALOGUE_PLACE), "Placer")));
+        all.add(entry("construction", "poser", 60, catalogueOther, new Tuto(atBuild, bubbleOn(BuildModeScreen.class), "poser au sol", List.of(), Expect.BUBBLE, null, false)));
+        all.add(entry("construction", "valider", 60, catalogueOther, new Tuto(atBuild, lit(Anchors.BUILD_CONFIRM), "Valider la construction", List.of(), Expect.SPOT, serverPlace, false)));
+        all.add(entry("culture", "choix", 0, () -> CropChoiceScreen.openForFarm(new OpenFarmCropPayload(NOWHERE, "tomate", false)),
+          new Tuto(at(colony, Parcours.FERME, false), lit(Anchors.FARM_CROP), "première culture", List.of(), Expect.SPOT, "envoie le choix de culture au serveur", false)));
+
+        // The hub: during the founding (town hall site), then at its own step
+        all.add(entry("hub", "fondation", 0, hub, tutoSpec(at(colony, Parcours.HOTEL_DE_VILLE, false), lit(Anchors.hubPage("buildings")), "Bâtiments")));
+        all.add(entry("hub", "batiments", 0, hub, tutoSpec(at(colony, Parcours.HUB, false), lit(Anchors.hubPage("buildings")), "Bâtiments")));
+        all.add(entry("hub", "intendance", 0, hub, tutoSpec(at(colony, Parcours.HUB, false), lit(Anchors.hubPage("intendance")), "Intendance")));
+        all.add(entry("page", "tutoriel", 0, () -> TutorialScreen.open(colony.getTownHall(), null),
+          new Tuto(at(colony, Parcours.BANQUE, false), null, "page Tutoriel", List.of(), Expect.NONE, null, false)));
+
+        // Dépôt and Mine, with the fake data of block:comptoir and block:mine
+        final Runnable depot = () -> depot(colony, null, "bois", 2, 30, OpenComptoirPayload.WAREHOUSE_READY, 200, 450, new int[Crate.values().length], false);
+        all.add(entry("depot", "recolter", 0, depot, tutoSpec(at(colony, Parcours.RECOLTE, false), lit(Anchors.DEPOT_HARVEST), "Récolter")));
+        all.add(entry("depot", "lecture", 0, depot, tutoSpec(at(colony, Parcours.RECOLTE, true), lit(Anchors.DEPOT_HARVEST), "Récolter (2e joueur)")));
+        final Runnable mine = () -> ownBody(colony, "mine_couronnes", null, b -> mine(b, 640, 2_000, 200, 1.0, true, true));
+        final Runnable mineResult = () -> ownBody(colony, "mine_couronnes", null, b -> {
+            mine(b, 1_640, 2_000, 200, 1.0, true, true);
+            HutBodies.previewFilons(b, fr.kodistan.interregne.client.hut.filons.FilonsGame.State.DONE, 1, 6, 10, false, false);
+        });
+        all.add(entry("mine", "jouer", 0, mine, new Tuto(at(colony, Parcours.FILONS, false), lit(Anchors.MINE_PLAY), "Ramasser", List.of(), Expect.SPOT,
+          fr.kodistan.interregne.client.hut.filons.FilonsSettings.aims() ? "lancerait le jeu en capturant la souris (réglage de visée)" : null, false)));
+        all.add(entry("mine", "encaisser", 0, mineResult, new Tuto(at(colony, Parcours.FILONS, false), lit(Anchors.MINE_CASH), "Encaisser", List.of(), Expect.SPOT,
+          "encaisse la mine côté serveur", false)));
+
+        // First-open tutorials
+        all.add(entry("premiere-catalogue", "categorie", 60, catalogue, tutoSpec(firstOpen(colony, FirstOpen.CATALOGUE), index(0), "autre catégorie")));
+        all.add(entry("premiere-catalogue", "carte", 60, catalogue, tutoSpec(firstOpen(colony, FirstOpen.CATALOGUE), index(1), "une carte")));
+        all.add(entry("premiere-catalogue", "prix", 60, catalogue, tutoSpec(firstOpen(colony, FirstOpen.CATALOGUE), index(2), "prix et durée")));
+        all.add(entry("premiere-catalogue", "placer", 60, catalogue, tutoSpec(firstOpen(colony, FirstOpen.CATALOGUE), index(3), "Placer")));
+        all.add(entry("premiere-catalogue", "construction", 60, catalogue,
+          new Tuto(firstOpen(colony, FirstOpen.CATALOGUE), index(4), "poser au sol", List.of(), Expect.BUBBLE, null, false)));
+        all.add(entry("premiere-hub", "batiments", 0, hub, tutoSpec(firstOpen(colony, FirstOpen.HUB), index(0), "Bâtiments")));
+        all.add(entry("premiere-hub", "intendance", 0, hub, tutoSpec(firstOpen(colony, FirstOpen.HUB), index(1), "Intendance")));
+        all.add(entry("premiere-hub", "outil", 0, hub, new Tuto(firstOpen(colony, FirstOpen.HUB), index(2), "outil Tutoriel", List.of(), Expect.SPOT, null, true)));
+        all.add(entry("hdv", "acheter", 0, () -> fr.kodistan.interregne.client.cite.ServiceScreen.openForUiShot("hdv-achat"),
+          tutoSpec(firstOpen(colony, FirstOpen.HDV), index(0), "bouton d'achat")));
+        all.add(entry("hdv", "vendre", 0, () -> fr.kodistan.interregne.client.cite.ServiceScreen.openForUiShot("hdv-achat"),
+          tutoSpec(firstOpen(colony, FirstOpen.HDV), index(1), "onglet Vendre à l'Empire")));
+        all.add(entry("hdv", "liste", 0, () -> fr.kodistan.interregne.client.cite.ServiceScreen.openForUiShot("hdv-achat"),
+          new Tuto(firstOpen(colony, FirstOpen.HDV), index(2), "liste de vente", List.of(), Expect.BUBBLE, null, false)));
+        all.add(entry("boutique", "acheter", 0, () -> fr.kodistan.interregne.client.cite.ShopScreen.openForUiShot(false),
+          tutoSpec(firstOpen(colony, FirstOpen.BOUTIQUE), index(0), "bouton d'achat")));
+        all.add(entry("boutique", "categorie", 0, () -> fr.kodistan.interregne.client.cite.ShopScreen.openForUiShot(false),
+          tutoSpec(firstOpen(colony, FirstOpen.BOUTIQUE), index(1), "Revendre")));
+        all.add(entry("arbre", "onglets", 40, UiScenarios::openSkillTree, tutoSpec(firstOpen(colony, FirstOpen.ARBRE), lit(Anchors.SKILLS_TABS), "onglets")));
+        all.add(entry("arbre", "classes", 40, UiScenarios::openSkillTree,
+          new Tuto(firstOpen(colony, FirstOpen.ARBRE), s -> s.anchor() == null && s.text().contains("racine"), "les classes", List.of(), Expect.BUBBLE, null, false)));
+        all.add(entry("arbre", "points", 40, UiScenarios::openSkillTree, tutoSpec(firstOpen(colony, FirstOpen.ARBRE), lit(Anchors.SKILLS_POINTS), "points et XP")));
+
+        // Outside screens
+        all.add(entry("carte-hud", "etape", 10, () -> mc.setScreen(null), new Tuto(atBuild, null, "carte d'étape", List.of(), Expect.CARD, null, false)));
+        all.add(entry("fin", "bulle", 10, () -> mc.setScreen(null), new Tuto(() -> {
+            final TutorialSyncPayload done = courseDone(colony, ALL_SEEN);
+            final Set<String> visits = new HashSet<>(done.visites());
+            visits.remove(Parcours.FIN);
+            return new TutorialSyncPayload(done.colonyKey(), true, false, done.objectifs(), visits, done.vus(), List.of(), 0);
+        }, null, "bulle de fin", List.of(), Expect.FIN, null, false)));
+        // The catalogue opened a second time, once its first-open tutorial was left: no guide
+        final Set<String> unseen = new HashSet<>(ALL_SEEN);
+        unseen.remove(FirstOpen.CATALOGUE);
+        all.add(entry("premiere-2e", "", 60, catalogue, new Tuto(() -> courseDone(colony, unseen), null, "2e ouverture", List.of(
+          new Setup(10, () -> mc.setScreen(null)),
+          new Setup(70, catalogue)), Expect.NONE, null, false)));
+        // The world arrows of step 5 (the Dépôt): facing it, then turned away
+        all.add(entry("fleche-dessus", "", 40, () -> face(false), new Tuto(at(colony, Parcours.RECOLTE, false), null, "flèche au-dessus", List.of(), Expect.ARROW_IN, null, false)));
+        all.add(entry("fleche-bord", "", 40, () -> face(true), new Tuto(at(colony, Parcours.RECOLTE, false), null, "flèche de bord", List.of(), Expect.ARROW_OUT, null, false)));
+
+        final String[] wanted = arg.isEmpty() || arg.equals("all") ? new String[0] : arg.split(":");
+        for (final Object[] e : all)
+        {
+            final String guide = (String) e[0];
+            final String step = (String) e[1];
+            if (wanted.length > 0 && (!wanted[0].equals(guide) || wanted.length > 1 && !wanted[1].equals(step)))
+            {
+                continue;
+            }
+            targets.add((Target) e[2]);
+        }
+        if (wanted.length > 0 && targets.isEmpty())
+        {
+            throw new IllegalArgumentException("Unknown tuto target " + arg);
+        }
+    }
+
+    private static Object[] entry(final String guide, final String step, final int settle, final Runnable open, final Tuto tuto)
+    {
+        return new Object[] {guide, step, new Target("tuto-" + guide + (step.isEmpty() ? "" : "-" + step), settle, open, tuto)};
+    }
+
+    /** An action or reading sub-step with a lit target, clicked (or hovered) after the capture. */
+    private static Tuto tutoSpec(final Supplier<TutorialSyncPayload> state, final Predicate<Guides.Shown> goal, final String goalName)
+    {
+        return new Tuto(state, goal, goalName, List.of(), Expect.SPOT, null, false);
+    }
+
+    private static Predicate<Guides.Shown> lit(final String anchor)
+    {
+        return s -> anchor.equals(s.anchor());
+    }
+
+    private static Predicate<Guides.Shown> index(final int index)
+    {
+        return s -> s.index() == index;
+    }
+
+    private static Predicate<Guides.Shown> bubbleOn(final Class<?> screen)
+    {
+        return s -> s.anchor() == null && screen.isInstance(Minecraft.getInstance().screen);
+    }
+
+    /**
+     * The first building step of the course whose building the colony has none of: its catalogue guide shows (with one
+     * already there, the step reads as a site under way and has no guide). The Poulailler when every one is there.
+     */
+    private static Parcours.Etape absentBuildingStep(final IColonyView colony)
+    {
+        final Set<String> present = firstOfEachType(colony).keySet();
+        for (final Parcours.Etape etape : Parcours.steps(Parcours.Chapitre.COLONIE))
+        {
+            if (etape.kind() == Parcours.Kind.BUILDING && etape.building() != null && !"townhall".equals(etape.building()) && !present.contains(etape.building()))
+            {
+                return etape;
+            }
+        }
+        return Parcours.byId(Parcours.POULAILLER);
+    }
+
+    /**
+     * The state of a player of this colony standing at {@code stepId}: every step before it done (objective and visit), and
+     * this step's objective too when {@code objectiveDone} (a 2nd player, for whom only the visit is left).
+     */
+    private static Supplier<TutorialSyncPayload> at(final IColonyView colony, final String stepId, final boolean objectiveDone)
+    {
+        return () -> {
+            final Set<String> objectifs = new HashSet<>();
+            final Set<String> visites = new HashSet<>();
+            for (final Parcours.Etape etape : Parcours.steps(Parcours.Chapitre.COLONIE))
+            {
+                if (etape.id().equals(stepId))
+                {
+                    if (objectiveDone && etape.hasObjective())
+                    {
+                        objectifs.add(etape.id());
+                    }
+                    break;
+                }
+                if (etape.hasObjective())
+                {
+                    objectifs.add(etape.id());
+                }
+                if (etape.visit())
+                {
+                    visites.add(etape.id());
+                }
+            }
+            return new TutorialSyncPayload(key(colony), true, false, objectifs, visites, ALL_SEEN, List.of(), 0);
+        };
+    }
+
+    /**
+     * The course done, every first-open tutorial seen but {@code id}: that one starts at the screen's first opening.
+     */
+    private static Supplier<TutorialSyncPayload> firstOpen(final IColonyView colony, final String id)
+    {
+        final Set<String> vus = new HashSet<>(ALL_SEEN);
+        vus.remove(id);
+        return () -> courseDone(colony, vus);
+    }
+
+    private static TutorialSyncPayload courseDone(final IColonyView colony, final Set<String> vus)
+    {
+        final Set<String> objectifs = new HashSet<>();
+        final Set<String> visites = new HashSet<>();
+        for (final Parcours.Etape etape : Parcours.steps(Parcours.Chapitre.COLONIE))
+        {
+            if (etape.hasObjective())
+            {
+                objectifs.add(etape.id());
+            }
+            if (etape.visit())
+            {
+                visites.add(etape.id());
+            }
+        }
+        return new TutorialSyncPayload(key(colony), true, false, objectifs, visites, vus, List.of(), 0);
+    }
+
+    private static String key(final IColonyView colony)
+    {
+        return RegionalTreasury.keyOf(colony.getDimension(), colony.getID());
+    }
+
+    /**
+     * Opens Puffish Skills' tree as its key does, by reflection (not a compile dependency).
+     */
+    private static void openSkillTree()
+    {
+        try
+        {
+            final Class<?> mod = Class.forName("net.puffish.skillsmod.client.SkillsClientMod");
+            final Object instance = mod.getMethod("getInstance").invoke(null);
+            mod.getMethod("openScreen", Optional.class).invoke(instance, Optional.empty());
+        }
+        catch (final ReflectiveOperationException e)
+        {
+            throw new IllegalStateException("Puffish Skills' tree cannot be opened: " + e);
+        }
+    }
+
+    /**
+     * No screen, the player facing the step's world target ({@link Guides#worldTarget}), or turned right away from it.
+     */
+    private static void face(final boolean away)
+    {
+        final Minecraft mc = Minecraft.getInstance();
+        mc.setScreen(null);
+        final BlockPos target = Guides.worldTarget();
+        if (target == null || mc.player == null)
+        {
+            return;
+        }
+        TutoState.keepRotation();
+        // The player's own view, as a player in the world has it
+        mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+        final net.minecraft.world.phys.Vec3 eye = mc.player.getEyePosition();
+        final net.minecraft.world.phys.Vec3 tip = WorldArrows.arrowPoint(target);
+        // Aimed between the hut and the arrow's tip, so both show
+        final double dx = tip.x - eye.x;
+        final double dy = (tip.y + target.getY()) / 2.0 - eye.y;
+        final double dz = tip.z - eye.z;
+        float yaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0);
+        final float pitch = (float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
+        if (away)
+        {
+            yaw += 180f;
+        }
+        mc.player.setYRot(yaw);
+        mc.player.setXRot(away ? 0f : pitch);
+        mc.player.yRotO = yaw;
+        mc.player.xRotO = mc.player.getXRot();
+        mc.player.setYHeadRot(yaw);
+    }
+
+    /**
+     * The client's tutorial while UiShot runs. Ordinary captures suspend it ({@link ClientTutorial#setSuspended}); a
+     * {@code tuto*} capture forces a state, cut off from the server's syncs, and nothing it does reaches the server: the
+     * visits and « vu » the guides send are taken as already sent ({@code ClientTutorial.sent}), so a capture never moves
+     * the test world's player on. Everything is put back by {@link #release}.
+     */
+    static final class TutoState
+    {
+        @Nullable
+        private static java.util.function.Consumer<TutorialSyncPayload> savedSink;
+        private static boolean forced;
+        @Nullable
+        private static float[] rotation;
+        @Nullable
+        private static net.minecraft.client.CameraType cameraType;
+
+        private TutoState()
+        {
+        }
+
+        /**
+         * Forces this state on the client, from scratch: no guide memory, no signal, nothing « seen here ».
+         */
+        static void force(final TutorialSyncPayload state)
+        {
+            if (!forced)
+            {
+                forced = true;
+                savedSink = TutorialSyncPayload.clientSink;
+                // The server's syncs keep arriving (lastReceived still records them): they must not undo the forced state
+                TutorialSyncPayload.clientSink = p -> {
+                };
+            }
+            ClientTutorial.setSuspended(false);
+            forget();
+            Signals.clear();
+            ClientTutorial.apply(state);
+            final Map<String, Long> sent = field("sent");
+            for (final Parcours.Etape etape : Parcours.steps())
+            {
+                sent.put("visit:" + etape.id(), Long.MAX_VALUE);
+            }
+            for (final String id : FirstOpen.ALL)
+            {
+                sent.put("seen:" + id, Long.MAX_VALUE);
+            }
+            sent.put("fin", Long.MAX_VALUE);
+        }
+
+        /**
+         * The player's rotation before an arrow target turned him: put back by {@link #release}.
+         */
+        static void keepRotation()
+        {
+            final Minecraft mc = Minecraft.getInstance();
+            if (rotation == null && mc.player != null)
+            {
+                rotation = new float[] {mc.player.getYRot(), mc.player.getXRot()};
+                cameraType = mc.options.getCameraType();
+            }
+        }
+
+        /**
+         * The server's state back, and the client's sync with it.
+         */
+        static void release()
+        {
+            if (forced)
+            {
+                forced = false;
+                TutorialSyncPayload.clientSink = savedSink != null ? savedSink : ClientTutorial::apply;
+                forget();
+                Signals.clear();
+                ClientTutorial.apply(TutorialSyncPayload.lastReceived);
+            }
+            final Minecraft mc = Minecraft.getInstance();
+            if (rotation != null && mc.player != null)
+            {
+                mc.player.setYRot(rotation[0]);
+                mc.player.setXRot(rotation[1]);
+                mc.player.yRotO = rotation[0];
+                mc.player.xRotO = rotation[1];
+            }
+            if (cameraType != null)
+            {
+                mc.options.setCameraType(cameraType);
+            }
+            rotation = null;
+            cameraType = null;
+        }
+
+        private static void forget()
+        {
+            final Map<String, Long> sent = field("sent");
+            sent.clear();
+            final Set<String> seenLocally = field("seenLocally");
+            seenLocally.clear();
+            try
+            {
+                final java.lang.reflect.Method reset = Guides.class.getDeclaredMethod("reset");
+                reset.setAccessible(true);
+                reset.invoke(null);
+            }
+            catch (final ReflectiveOperationException e)
+            {
+                throw new IllegalStateException("Guides.reset: " + e);
+            }
+        }
+
+        @SuppressWarnings("unchecked")
+        private static <T> T field(final String name)
+        {
+            try
+            {
+                final java.lang.reflect.Field field = ClientTutorial.class.getDeclaredField(name);
+                field.setAccessible(true);
+                return (T) field.get(null);
+            }
+            catch (final ReflectiveOperationException e)
+            {
+                throw new IllegalStateException("ClientTutorial." + name + ": " + e);
+            }
+        }
+    }
+
     static String describe()
     {
-        return Arrays.toString(new String[] {"hub:<page|all>", "hubtool:<tool|all>", "building:<type|all>", "citizen:<n>", "hud", "hud-war", "hud-caisses", "block:<name|all> (dont relais, relais-escorte, carte)", "catalogue"});
+        return Arrays.toString(new String[] {"hub:<page|all>", "hubtool:<tool|all>", "building:<type|all>", "citizen:<n>", "hud", "hud-war", "hud-caisses", "block:<name|all> (dont relais, relais-escorte, carte)", "catalogue", "tuto[:<guide>[:<sous-étape>]]"});
     }
 }

@@ -5,10 +5,23 @@ import com.minecolonies.api.colony.IColonyView;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.platform.Window;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.client.build.BuildMode;
+import fr.kodistan.interregne.client.build.BuildModeScreen;
+import fr.kodistan.interregne.client.tutorial.Anchors;
+import fr.kodistan.interregne.client.tutorial.ClientTutorial;
+import fr.kodistan.interregne.client.tutorial.Guides;
+import fr.kodistan.interregne.client.tutorial.Overlay;
+import fr.kodistan.interregne.client.tutorial.Signals;
+import fr.kodistan.interregne.client.tutorial.WorldArrows;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.screens.PauseScreen;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -16,6 +29,7 @@ import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
+import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 
 import java.io.IOException;
@@ -45,6 +59,11 @@ import java.util.stream.Stream;
  * Each target is captured at each size into {@code uishot/out/<target>_<w>x<h>_s<scale>.png}, then
  * {@code uishot/done.txt} lists the files and any error. The window and GUI scale are put back afterwards.
  * Fake data comes from {@link DevOverrides}, which nothing sets outside a capture.
+ * <p>
+ * The tutorial is suspended for the whole run, except during the {@code tuto*} targets: those force a tutorial state,
+ * reach their sub-step by clicking the lit targets before it, and report under the capture what the overlay shows
+ * ({@code spot}, {@code ! nospot}, {@code spot-offscreen}, {@code ! bubble-cut}), then click (or hover) the lit target and
+ * check the guide moved on ({@code spotclick … ok} or {@code ! spotclick … raté}). See {@link UiScenarios#tuto}.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID, value = Dist.CLIENT)
 public final class UiShot
@@ -84,6 +103,30 @@ public final class UiShot
     private static IColonyView colony;
     private static int problems;
     private static boolean quit;
+    private static boolean savedSuspended;
+    /** The mouse position asked for ({@code hover=}): a tutorial target moves the mouse onto what it reads, then back. */
+    @Nullable
+    private static int[] baseHover;
+
+    // --- A tuto* capture in progress ---
+    /** Most clicks (or waits) spent reaching a tutorial target's sub-step. */
+    private static final int MAX_ADVANCES = 12;
+    /** Most wheel notches spent bringing a scrolled-away target into its zone. */
+    private static final int MAX_SCROLLS = 40;
+    private static int scrolls;
+    private static int stage;
+    private static int nextAt;
+    private static int setupIndex;
+    private static int advances;
+    @Nullable
+    private static Screen actedOn;
+    private static boolean extraWaited;
+    @Nullable
+    private static int[] savedHover;
+    @Nullable
+    private static Guides.Shown clicked;
+    @Nullable
+    private static String clickedAnchor;
 
     @SubscribeEvent
     public static void onScreenRender(final ScreenEvent.Render.Pre event)
@@ -188,6 +231,7 @@ public final class UiShot
         commands = props.containsKey("commands") ? List.of(props.getProperty("commands").split(";")) : List.of();
         final String[] hover = props.getProperty("hover", "-1000,-1000").split(",");
         DevOverrides.hover = new int[] {Integer.parseInt(hover[0].trim()), Integer.parseInt(hover[1].trim())};
+        baseHover = DevOverrides.hover;
         for (final String spec : props.getProperty("sizes", DEFAULT_SIZES).split(","))
         {
             final String[] parts = spec.trim().split("[x@]");
@@ -198,6 +242,9 @@ public final class UiShot
         savedWidth = window.getWidth();
         savedHeight = window.getHeight();
         savedScale = mc.options.guiScale().get();
+        // No tutorial bubble, card or arrow over the captures, except on the tuto* targets, which force their own state
+        savedSuspended = ClientTutorial.suspended();
+        ClientTutorial.setSuspended(true);
         ticks = 0;
         phase = Phase.LOADING;
     }
@@ -314,10 +361,34 @@ public final class UiShot
         }
         mc.options.guiScale().set(job.size().scale());
         mc.resizeDisplay();
-        final int[] hover = DevOverrides.hover;
+        final int[] hover = baseHover;
         DevOverrides.clear();
         DevOverrides.hover = hover;
         mc.setScreen(null);
+        final UiScenarios.Tuto tuto = job.target().tuto();
+        if (BuildMode.active())
+        {
+            // A tutorial target's « Placer » left the build mode on
+            BuildMode.end();
+        }
+        if (tuto != null && fr.kodistan.interregne.client.camera.AerialCamera.active())
+        {
+            fr.kodistan.interregne.client.camera.AerialCamera.stop();
+        }
+        if (tuto != null)
+        {
+            UiScenarios.TutoState.force(tuto.state().get());
+            stage = 0;
+            savedHover = hover;
+            clicked = null;
+            clickedAnchor = null;
+            actedOn = null;
+            extraWaited = false;
+        }
+        else
+        {
+            ClientTutorial.setSuspended(true);
+        }
         job.target().open().run();
         ticks = 0;
         phase = Phase.WAIT;
@@ -326,6 +397,11 @@ public final class UiShot
     private static void capture(final Minecraft mc) throws IOException
     {
         final Job job = jobs.get(jobIndex);
+        if (job.target().tuto() != null)
+        {
+            captureTuto(mc, job, job.target().tuto());
+            return;
+        }
         final int settle = SETTLE_TICKS + job.target().settleTicks();
         if (ticks == settle)
         {
@@ -342,6 +418,17 @@ public final class UiShot
         {
             return;
         }
+        shoot(mc, job);
+        // The suspension must hold: nothing of the tutorial over an ordinary capture
+        if (mc.screen != null ? Guides.shown(mc.screen) != null : Guides.card() != null || Guides.finShowing())
+        {
+            problem("tuto visible hors d'une cible tuto");
+        }
+        nextJob();
+    }
+
+    private static void shoot(final Minecraft mc, final Job job) throws IOException
+    {
         final Window window = mc.getWindow();
         final String name = job.target().name() + "_" + window.getWidth() + "x" + window.getHeight() + "_s" + (int) window.getGuiScale() + ".png";
         try (NativeImage image = Screenshot.takeScreenshot(mc.getMainRenderTarget()))
@@ -353,18 +440,468 @@ public final class UiShot
         report.add(name + "  [" + screenName + "]" + (exact ? "" : "  (asked " + job.size().width() + "x" + job.size().height() + "@" + job.size().scale() + ")"));
         for (final String problem : LayoutProbe.stop())
         {
-            report.add("    ! " + problem);
-            problems++;
+            problem(problem);
         }
+    }
+
+    private static void problem(final String text)
+    {
+        report.add("    ! " + text);
+        problems++;
+    }
+
+    private static void note(final String text)
+    {
+        report.add("    " + text);
+    }
+
+    private static void nextJob()
+    {
         jobIndex++;
         ticks = 0;
         phase = Phase.APPLY;
+    }
+
+    // --- tuto* targets ---
+
+    /**
+     * A tutorial capture: settle, run the target's setup, reach its sub-step by clicking (or hovering) the lit target of
+     * each sub-step before it, capture and check what the overlay shows, then click the lit target and check the guide
+     * moved on.
+     */
+    private static void captureTuto(final Minecraft mc, final Job job, final UiScenarios.Tuto tuto) throws IOException
+    {
+        final int settle = SETTLE_TICKS + job.target().settleTicks();
+        if (stage == 0)
+        {
+            if (ticks < settle)
+            {
+                return;
+            }
+            mc.resizeDisplay();
+            stage = 1;
+            nextAt = ticks + 4;
+            setupIndex = 0;
+            advances = 0;
+            scrolls = 0;
+            return;
+        }
+        if (ticks < nextAt)
+        {
+            return;
+        }
+        switch (stage)
+        {
+            case 1 -> {
+                DevOverrides.hover = savedHover;
+                if (setupIndex < tuto.setup().size())
+                {
+                    final UiScenarios.Setup setup = tuto.setup().get(setupIndex++);
+                    setup.action().run();
+                    nextAt = ticks + setup.ticks();
+                    return;
+                }
+                stage = 2;
+            }
+            case 2 -> {
+                DevOverrides.hover = savedHover;
+                if (advance(mc, tuto))
+                {
+                    return;
+                }
+                LayoutProbe.start();
+                stage = 3;
+                nextAt = ticks + 2;
+            }
+            case 3 -> {
+                shoot(mc, job);
+                if (check(mc, tuto))
+                {
+                    stage = 4;
+                    nextAt = ticks + 8;
+                    return;
+                }
+                DevOverrides.hover = savedHover;
+                nextJob();
+            }
+            default -> {
+                verifyClick(mc);
+                DevOverrides.hover = savedHover;
+                nextJob();
+            }
+        }
+    }
+
+    /**
+     * One move toward the target's sub-step. True while it is not reached (come back at {@code nextAt}), false once it is
+     * (or after {@link #MAX_ADVANCES} tries, reported).
+     */
+    private static boolean advance(final Minecraft mc, final UiScenarios.Tuto tuto)
+    {
+        if (tuto.goal() == null || mc.screen == null)
+        {
+            return false;
+        }
+        if (actedOn != null && mc.screen != actedOn && !extraWaited)
+        {
+            // The click opened another screen (Placer: the build mode and its camera): let it settle
+            extraWaited = true;
+            nextAt = ticks + 30;
+            return true;
+        }
+        actedOn = null;
+        extraWaited = false;
+        final Guides.Shown shown = Guides.shown(mc.screen);
+        final Anchors.Rect rect = shown == null || shown.anchor() == null ? null : Anchors.get(shown.anchor());
+        final boolean reached = shown != null && tuto.goal().test(shown);
+        if (rect != null && rect.hidden() != 0 && !(reached && tuto.offscreenOk()) && scrolls < MAX_SCROLLS)
+        {
+            // « Fais défiler » : the player scrolls the zone toward the target
+            mc.screen.mouseScrolled(rect.centerX(), rect.y(), 0, rect.hidden() > 0 ? -1 : 1);
+            scrolls++;
+            nextAt = ticks + 3;
+            return true;
+        }
+        if (reached)
+        {
+            return false;
+        }
+        if (advances >= MAX_ADVANCES)
+        {
+            problem("sous-étape « " + tuto.goalName() + " » non atteinte, montré : " + describe(shown));
+            return false;
+        }
+        advances++;
+        nextAt = ticks + 8;
+        if (shown == null)
+        {
+            // The screen is still loading (the catalogue)
+            return true;
+        }
+        actedOn = mc.screen;
+        if (rect != null && rect.hidden() == 0)
+        {
+            act(mc, shown, rect);
+        }
+        else if (mc.screen instanceof BuildModeScreen screen)
+        {
+            // « Clique sur le sol » : the middle of the view is ground
+            click(screen, screen.width / 2, screen.height / 2);
+        }
+        else
+        {
+            // A reading with nothing to hover is done after Guides.READ_MS
+            nextAt = ticks + 40;
+        }
+        return true;
+    }
+
+    /**
+     * Clicks the lit target (an action) or rests the mouse on it (a reading), as a player would.
+     */
+    private static void act(final Minecraft mc, final Guides.Shown shown, final Anchors.Rect rect)
+    {
+        final int[] at = clickPoint(shown.anchor(), rect);
+        if (shown.reading())
+        {
+            DevOverrides.hover = at;
+        }
+        else
+        {
+            click(mc.screen, at[0], at[1]);
+        }
+    }
+
+    /**
+     * Where the player clicks a target: its middle. The skill tree's target is its whole row of tabs: the second tab.
+     */
+    private static int[] clickPoint(final String anchor, final Anchors.Rect rect)
+    {
+        final Screen screen = Minecraft.getInstance().screen;
+        if (Anchors.SKILLS_TABS.equals(anchor) && rect.width() >= 32 + 28 && screen != null)
+        {
+            // Puffish keeps the last tab between openings: click the other one (classes first, then weapons)
+            final boolean inClasses = fr.kodistan.interregne.client.tutorial.SkillsTreeProbe.CLASS_CATEGORY
+              .equals(fr.kodistan.interregne.client.tutorial.SkillsTreeProbe.category(screen));
+            return new int[] {rect.x() + (inClasses ? 32 : 0) + 14, rect.centerY()};
+        }
+        return new int[] {rect.centerX(), rect.centerY()};
+    }
+
+    private static void click(final Screen screen, final int x, final int y)
+    {
+        screen.mouseClicked(x, y, 0);
+        screen.mouseReleased(x, y, 0);
+    }
+
+    /**
+     * Reports what the tutorial shows on this capture. True when its lit target is to be clicked (or hovered) now, its
+     * effect checked by {@link #verifyClick} a few ticks later.
+     */
+    private static boolean check(final Minecraft mc, final UiScenarios.Tuto tuto)
+    {
+        final Screen screen = mc.screen;
+        switch (tuto.expect())
+        {
+            case CARD -> {
+                final Guides.Card card = Guides.card();
+                if (card == null)
+                {
+                    problem("pas de carte d'étape");
+                }
+                else
+                {
+                    note("carte « " + card.title() + " » : " + card.action() + (card.status() == null ? "" : " (" + card.status() + ")"));
+                }
+                return false;
+            }
+            case FIN -> {
+                if (Guides.finShowing())
+                {
+                    note("bulle de fin affichée");
+                }
+                else
+                {
+                    problem("pas de bulle de fin");
+                }
+                return false;
+            }
+            case ARROW_IN, ARROW_OUT -> {
+                arrow(mc, tuto.expect() == UiScenarios.Expect.ARROW_IN);
+                return false;
+            }
+            default -> {
+            }
+        }
+        final Guides.Shown shown = screen == null ? null : Guides.shown(screen);
+        if (tuto.expect() == UiScenarios.Expect.NONE)
+        {
+            if (shown == null)
+            {
+                note("spots: 0 (aucun guide)");
+            }
+            else
+            {
+                problem("spots: " + (shown.anchor() == null ? "0, bulle « " + shorten(shown.text()) + " »" : "1 (" + shown.anchor() + ")"));
+            }
+            return false;
+        }
+        if (shown == null)
+        {
+            problem("aucun guide sur " + (screen == null ? "le jeu" : screen.getClass().getSimpleName()) + " (attendu : " + tuto.goalName() + ")");
+            return false;
+        }
+        note("tuto " + shown.guideId() + " #" + shown.index() + (shown.reading() ? " (lecture)" : "") + " « " + shorten(shown.text()) + " »");
+        if (tuto.goal() != null && !tuto.goal().test(shown))
+        {
+            // Already reported by advance(): the capture shows another sub-step
+            return false;
+        }
+        final Anchors.Rect rect = shown.anchor() == null ? null : Anchors.get(shown.anchor());
+        if (tuto.expect() == UiScenarios.Expect.BUBBLE && shown.anchor() != null)
+        {
+            problem("une cible éclairée (" + shown.anchor() + ") où la bulle seule était attendue");
+        }
+        if (shown.anchor() != null)
+        {
+            if (rect == null)
+            {
+                problem("nospot " + shown.anchor());
+            }
+            else if (rect.hidden() != 0)
+            {
+                final String line = "spot-offscreen " + shown.anchor() + " (" + (rect.hidden() < 0 ? "au-dessus" : "en dessous") + " de sa zone : « Fais défiler »)";
+                if (tuto.offscreenOk())
+                {
+                    note(line);
+                }
+                else
+                {
+                    problem(line);
+                }
+            }
+            else
+            {
+                note("spot " + shown.anchor() + " " + rect.x() + " " + rect.y() + " " + rect.width() + " " + rect.height());
+            }
+        }
+        bubble(mc, screen, shown, rect);
+
+        if (rect == null || rect.hidden() != 0)
+        {
+            return false;
+        }
+        if (tuto.noClick() != null)
+        {
+            note("spotclick " + shown.anchor() + " non cliqué : " + tuto.noClick());
+            return false;
+        }
+        clicked = shown;
+        clickedAnchor = shown.anchor();
+        act(mc, shown, rect);
+        return true;
+    }
+
+    /**
+     * After the click (or the hover) on the lit target: the guide must have moved on, as the real state says (category
+     * shown, card selected, build mode on, hub page, tab…).
+     */
+    private static void verifyClick(final Minecraft mc)
+    {
+        if (clicked == null)
+        {
+            return;
+        }
+        final Guides.Shown after = mc.screen == null ? null : Guides.shown(mc.screen);
+        final boolean moved = after == null || !after.guideId().equals(clicked.guideId()) || after.index() != clicked.index();
+        final String verb = clicked.reading() ? "survol" : "clic";
+        final String what = verb + " au centre → " + (after == null ? "guide terminé ou écran fermé" : "#" + after.index() + " " + (after.anchor() == null ? "bulle seule" : after.anchor()))
+          + effect(mc);
+        if (moved)
+        {
+            note("spotclick " + clickedAnchor + " ok (" + what + ")");
+        }
+        else
+        {
+            problem("spotclick " + clickedAnchor + " raté (" + what + ")");
+        }
+        clicked = null;
+    }
+
+    /**
+     * The real state the guides read, for the report.
+     */
+    private static String effect(final Minecraft mc)
+    {
+        final StringBuilder out = new StringBuilder();
+        out.append(" ; écran ").append(mc.screen == null ? "aucun" : mc.screen.getClass().getSimpleName());
+        for (final String key : new String[] {Signals.CATALOGUE_CATEGORY, Signals.CATALOGUE_SELECT, Signals.HUB_PAGE, Signals.SERVICE_TAB, Signals.SHOP_CATEGORY,
+          Signals.SKILLS_CATEGORY})
+        {
+            final String value = Signals.current(key);
+            if (value != null)
+            {
+                out.append(" ; ").append(key).append('=').append(value);
+            }
+        }
+        if (BuildMode.active())
+        {
+            out.append(" ; mode construction actif");
+        }
+        return out.toString();
+    }
+
+    /**
+     * The bubble as the overlay lays it out ({@code Overlay.place}, same sizes): wholly on screen, off its target.
+     */
+    private static void bubble(final Minecraft mc, final Screen screen, final Guides.Shown shown, @Nullable final Anchors.Rect rect)
+    {
+        final Font font = mc.font;
+        final int width = screen.width;
+        final int height = screen.height;
+        int side = -1;
+        String text = shown.text();
+        if (rect != null && rect.hidden() == 0)
+        {
+            side = (int) overlay("roomiest", new Class<?>[] {Anchors.Rect.class, int.class, int.class}, rect, width, height);
+        }
+        else if (rect != null)
+        {
+            text = "Fais défiler. " + text;
+            side = rect.hidden() < 0 ? 2 : 3;
+        }
+        final int bw = Math.max(60, Math.min(180, width - 2 * 4 - 8));
+        final int lines = font.split(Component.literal(text), bw - 2 * 6).size();
+        final int bh = 6 + 10 + lines * 10 + 2 + 10 + 6 - 2;
+        final int[] at = (int[]) overlay("place", new Class<?>[] {Anchors.Rect.class, int.class, int.class, int.class, int.class, int.class}, rect, side, bw, bh, width,
+          height);
+        final String box = at[0] + " " + at[1] + " " + bw + " " + bh;
+        if (at[0] < 0 || at[1] < 0 || at[0] + bw > width || at[1] + bh > height)
+        {
+            problem("bubble-cut " + box + " (écran " + width + "x" + height + ")");
+        }
+        else if (rect != null && rect.hidden() == 0 && at[0] < rect.x() + rect.width() && rect.x() < at[0] + bw && at[1] < rect.y() + rect.height() && rect.y() < at[1] + bh)
+        {
+            problem("bubble-over-spot " + box + " couvre " + shown.anchor());
+        }
+        else
+        {
+            note("bubble " + box);
+        }
+    }
+
+    private static Object overlay(final String method, final Class<?>[] types, final Object... args)
+    {
+        try
+        {
+            final java.lang.reflect.Method m = Overlay.class.getDeclaredMethod(method, types);
+            m.setAccessible(true);
+            return m.invoke(null, args);
+        }
+        catch (final ReflectiveOperationException e)
+        {
+            throw new IllegalStateException("Overlay." + method + ": " + e);
+        }
+    }
+
+    /**
+     * The world arrows: a target for the step, the player facing it (the 3D arrow in view) or turned away (out of view: the
+     * HUD's edge arrow).
+     */
+    private static void arrow(final Minecraft mc, final boolean facing)
+    {
+        final BlockPos target = Guides.worldTarget();
+        if (target == null || mc.player == null)
+        {
+            problem("pas de cible dans le monde pour l'étape");
+            return;
+        }
+        if (fr.kodistan.interregne.client.camera.AerialCamera.active() || mc.options.getCameraType() != net.minecraft.client.CameraType.FIRST_PERSON)
+        {
+            problem("caméra détachée du joueur (aérienne : " + fr.kodistan.interregne.client.camera.AerialCamera.active() + ", vue " + mc.options.getCameraType() + ")");
+        }
+        final Vec3 tip = WorldArrows.arrowPoint(target);
+        final Vec3 eye = mc.player.getEyePosition();
+        final Vec3 to = tip.subtract(eye).normalize();
+        final double angle = Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, to.dot(mc.player.getLookAngle())))));
+        final double half = mc.options.fov().get() / 2.0;
+        final boolean inView = angle < half;
+        final String line = "flèche vers " + target.toShortString() + " à " + Math.round(Math.sqrt(target.distToCenterSqr(eye))) + " blocs, " + Math.round(angle)
+          + "° de la visée : " + (inView ? "dans le champ" : "hors champ, flèche de bord");
+        if (inView == facing)
+        {
+            note(line);
+        }
+        else
+        {
+            problem(line + " (attendu : " + (facing ? "dans le champ" : "hors champ") + ")");
+        }
+        if (Guides.card() == null)
+        {
+            problem("pas de carte d'étape");
+        }
+    }
+
+    private static String describe(@Nullable final Guides.Shown shown)
+    {
+        return shown == null ? "aucun guide" : shown.guideId() + " #" + shown.index() + " " + (shown.anchor() == null ? "(bulle seule)" : shown.anchor());
+    }
+
+    private static String shorten(final String text)
+    {
+        return text.length() <= 60 ? text : text.substring(0, 57) + "…";
     }
 
     private static void finish(final Minecraft mc)
     {
         DevOverrides.clear();
         mc.setScreen(null);
+        if (BuildMode.active())
+        {
+            BuildMode.end();
+        }
+        UiScenarios.TutoState.release();
+        ClientTutorial.setSuspended(savedSuspended);
         GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), savedWidth, savedHeight);
         mc.options.guiScale().set(savedScale);
         mc.resizeDisplay();
