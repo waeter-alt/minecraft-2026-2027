@@ -3,7 +3,7 @@ package fr.kodistan.interregne.arena;
 import fr.kodistan.interregne.network.ArenaActivityPayload;
 import fr.kodistan.interregne.network.ArenaBatHitPayload;
 import fr.kodistan.interregne.network.ArenaCampsPayload;
-import fr.kodistan.interregne.network.ArenaCrateHoldPayload;
+import fr.kodistan.interregne.network.ArenaCrateOpenedPayload;
 import fr.kodistan.interregne.network.ArenaDeathPayload;
 import fr.kodistan.interregne.network.ArenaEnterPayload;
 import fr.kodistan.interregne.network.ArenaEventPayload;
@@ -33,6 +33,8 @@ public final class ArenaNetwork
         Net.toClient(r, ArenaStatePayload.TYPE, ArenaStatePayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.arena.ClientArena.onState(p));
         Net.toClient(r, ArenaKitsPayload.TYPE, ArenaKitsPayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.arena.parts.KitClientParts.onKits(p));
         Net.toClient(r, ArenaBatHitPayload.TYPE, ArenaBatHitPayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.arena.parts.BatClientParts.onBatHit(p));
+        Net.toClient(r, ArenaCrateOpenedPayload.TYPE, ArenaCrateOpenedPayload.STREAM_CODEC,
+          p -> fr.kodistan.interregne.client.arena.parts.AirdropClientParts.onOpened(p));
         Net.toClient(r, ArenaShakePayload.TYPE, ArenaShakePayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.arena.parts.PickupClientParts.onShake(p));
         // Lots 5 to 8 (mod/docs/arenes-gameplay.md, 2.5): the only payloads of the gimmicks, never one per arena
         Net.toClient(r, ArenaGimmickPayload.TYPE, ArenaGimmickPayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.arena.GimmickHudLayer.onState(p));
@@ -41,7 +43,6 @@ public final class ArenaNetwork
         r.playToServer(ArenaSpawnChoicePayload.TYPE, ArenaSpawnChoicePayload.STREAM_CODEC, ArenaDeath::onChoice);
         r.playToServer(ArenaActivityPayload.TYPE, ArenaActivityPayload.STREAM_CODEC, ArenaScoring::onClientActivity);
         r.playToServer(ArenaKitChoicePayload.TYPE, ArenaKitChoicePayload.STREAM_CODEC, ArenaKitParts::onChoice);
-        r.playToServer(ArenaCrateHoldPayload.TYPE, ArenaCrateHoldPayload.STREAM_CODEC, ArenaAirdropParts::onCrateHold);
     }
 
     private ArenaNetwork()

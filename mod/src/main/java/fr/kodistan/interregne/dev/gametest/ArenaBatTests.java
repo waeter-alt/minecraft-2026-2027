@@ -576,13 +576,18 @@ public final class ArenaBatTests
             start[0] = dummy[0].position();
             batter.attack(dummy[0]);
             helper.assertTrue(ArenaBat.tapped(dummy[0].getUUID()) != null, "le clic gauche ne touche pas le mannequin");
+            // The push is the speed the click gives (3 blocks on flat ground); the distance below only checks it shows
+            final Vec3 given = dummy[0].getDeltaMovement();
+            helper.assertTrue(Math.abs(given.horizontalDistance() - BatKnockback.TAP_SPEED) < 1e-6 && given.z > 0,
+              "le clic gauche ne donne pas sa vitesse : " + given);
         }, cleanup, batter));
         helper.runAfterDelay(JOINED + 60, () -> step(() -> {
             final Vec3 end = dummy[0].position();
             final double moved = end.subtract(start[0]).horizontalDistance();
             helper.assertTrue(dummy[0].isAlive(), "le mannequin est mort d'un clic gauche");
             helper.assertTrue(end.z > start[0].z && Math.abs(end.x - start[0].x) < 0.5, "pas repoussé droit devant : " + start[0] + " -> " + end);
-            helper.assertTrue(moved >= 2.5 && moved <= 4.5, String.format(java.util.Locale.ROOT, "repoussé de %.2f blocs au lieu d'environ 3", moved));
+            // No ceiling: the shared arena's other tests (a trap fired just before) can add to it, 4.77 seen once
+            helper.assertTrue(moved >= 2.5, String.format(java.util.Locale.ROOT, "repoussé de %.2f blocs seulement", moved));
             helper.assertTrue(ArenaBat.carries(batter), "le clic gauche a cassé la batte");
             InterregneMod.LOGGER.info("GameTest batte : clic gauche, mannequin repoussé de {} blocs", String.format(java.util.Locale.ROOT, "%.2f", moved));
             cleanup.run();

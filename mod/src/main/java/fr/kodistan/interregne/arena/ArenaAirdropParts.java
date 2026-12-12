@@ -2,7 +2,6 @@ package fr.kodistan.interregne.arena;
 
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.arena.entity.ArenaCrateEntity;
-import fr.kodistan.interregne.network.ArenaCrateHoldPayload;
 import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -15,19 +14,14 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
-import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent;
-import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
-import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
-import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
 import java.util.function.Supplier;
 
 /**
  * Airdrops in the open arenas (T12, mod/docs/mode-pvp.md, 5.7): the crate's entity type, the arena's clock and
- * closing, what stops an opening (a death, an exit, an attack, an item used, a real hit), and {@code /arene dev largage}.
+ * closing, and {@code /arene dev largage}.
  */
 public final class ArenaAirdropParts
 {
@@ -56,36 +50,8 @@ public final class ArenaAirdropParts
         ArenaRuntime.addOpenHook(ArenaAirdrops::onOpened);
         ArenaRuntime.addCloseHook(ArenaAirdrops::onClosed);
         ArenaRuntime.addTimer(ArenaAirdrops::tick);
-        ArenaSessions.addDeathHook(ArenaAirdrops::forget);
-        ArenaSessions.addExitHook(ArenaAirdrops::forget);
 
         NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, event -> ArenaAirdrops.clear());
-        // Only a blow that really landed: one the arena cancels (an ally's, on a protected player) never gets here
-        NeoForge.EVENT_BUS.addListener(LivingDamageEvent.Post.class, event -> {
-            if (event.getEntity() instanceof ServerPlayer player && ArenaAirdrops.opening(player) != null)
-            {
-                ArenaAirdrops.interrupt(player, "coup reçu");
-            }
-        });
-        NeoForge.EVENT_BUS.addListener(AttackEntityEvent.class, event -> {
-            if (event.getEntity() instanceof ServerPlayer player && ArenaAirdrops.opening(player) != null)
-            {
-                ArenaAirdrops.interrupt(player, "attaque");
-            }
-        });
-        NeoForge.EVENT_BUS.addListener(LivingEntityUseItemEvent.Start.class, event -> {
-            if (event.getEntity() instanceof ServerPlayer player && ArenaAirdrops.opening(player) != null)
-            {
-                ArenaAirdrops.interrupt(player, "objet utilisé");
-            }
-        });
-        NeoForge.EVENT_BUS.addListener(PlayerInteractEvent.RightClickItem.class, event -> {
-            if (event.getEntity() instanceof ServerPlayer player && !event.getItemStack().isEmpty() && ArenaAirdrops.opening(player) != null)
-            {
-                ArenaAirdrops.interrupt(player, "objet utilisé");
-            }
-        });
-
         ArenaCommands.addDev("largage", () -> Commands.literal("largage")
           .executes(context -> devDrop(context, false))
           .then(Commands.literal("ici").executes(context -> devDrop(context, true))));
@@ -133,14 +99,5 @@ public final class ArenaAirdropParts
         }
         context.getSource().sendSuccess(() -> Component.translatable("interregne.arena.dev.airdrop"), false);
         return 1;
-    }
-
-    /** The use key still held on a crate: the opening goes on. */
-    public static void onCrateHold(final ArenaCrateHoldPayload payload, final IPayloadContext context)
-    {
-        if (context.player() instanceof ServerPlayer player)
-        {
-            ArenaAirdrops.hold(player, payload.crate());
-        }
     }
 }
