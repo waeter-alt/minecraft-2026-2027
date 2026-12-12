@@ -508,10 +508,10 @@ public final class Guides
         {
             return null;
         }
-        // A hut placed for a level 1 step stands at level 0 while its site runs; a town hall at level 1 is no site for the
-        // level 2 step until its upgrade starts
-        final boolean underWay = view.isBuilding() || view.getBuildingLevel() >= etape.level()
-          || etape.level() == 1 && view.getBuildingLevel() == 0;
+        // A hut at level 0 is no site by itself: InstantBuilder refuses after the hut block is placed (outside the colony,
+        // Couronnes, crates, encroachment, farm crop cancelled) and leaves it there. isBuilding() is reliable for our sites:
+        // ConstructionManager.siteLevel feeds getCurrentWorkOrderLevel (AbstractBuildingMixin) and the view is resent
+        final boolean underWay = view.isBuilding() || view.getBuildingLevel() >= etape.level();
         return underWay ? view : null;
     }
 
@@ -615,6 +615,11 @@ public final class Guides
             leftBuildModeFor = etape.id();
         }
         wasBuildMode = buildMode;
+        if (leftBuildModeAt > 0 && minecraft.screen instanceof CropChoiceScreen)
+        {
+            // The farm waits for its crop: the 3 s start once the choice is made (or cancelled)
+            leftBuildModeAt = now;
+        }
         if (leftBuildModeAt > 0 && now - leftBuildModeAt >= PLACE_WAIT_MS)
         {
             if (etape != null && etape.id().equals(leftBuildModeFor) && site(etape) == null && !buildMode)
