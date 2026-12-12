@@ -999,7 +999,7 @@ class TestRefonteFin(unittest.TestCase):
             self.assertIn(f"station_cine_{nom}", F)
 
     def test_station_sans_texte_qui_guide(self):
-        permis = ("station_reset", "station_pose")                                          # la remise a zero, la pose et son lien
+        permis = ("station_reset", "station_pose", "station_cine_scaph_intro")              # la remise a zero, la pose et son lien ; le nom du Scaphandrier (Luca, 12/12)
         for nom, texte in F.items():
             if not nom.startswith("station_") or nom.startswith(permis):
                 continue
@@ -1094,6 +1094,25 @@ class TestBarreDeVieDuScaphandrier(unittest.TestCase):
             self.assertIn("bossbar set atelier:station_scaph visible false", F[nom], nom)
         tick = lignes("station_tick")
         self.assertTrue(any("unless entity @a[distance=..40]" in l and "bossbar set atelier:station_scaph visible false" in l for l in tick))
+class TestPresentationDuScaphandrier(unittest.TestCase):
+    """Luca, 12/12 : « une petite animation pour presenter le mini-boss », comme dans Zelda : la camera sur lui, son nom en grand et un surnom."""
+
+    def test_il_est_presente_a_son_arrivee(self):
+        self.assertIn("function atelier:station_scene_scaph_intro", F["station_rotor_monstres"])
+        import station_scenes as ss
+        self.assertIn("scaph_intro", ss.ORDRE)                       # elle attend son tour si une autre scene joue
+
+    def test_son_nom_et_son_surnom(self):
+        sc = "\n".join(lignes("station_cine_scaph_intro"))
+        self.assertIn('title @a[tag=cine] title {"text":"SCAPHANDRIER ROUILLÉ","bold":true', sc)
+        self.assertIn('title @a[tag=cine] subtitle {"text":"L\'ouvrier englouti"', sc)
+
+    def test_la_camera_ne_traverse_pas_de_mur(self):
+        import station_secteurs as s2_
+        T = s2_.tout()
+        bx, by, bz = INFOS2["c"]["rotor"]
+        for x in range(bx + 1, bx + 10):
+            self.assertIn(T.get((x, by - 4, bz), ("minecraft:water",))[0], ("minecraft:water", "minecraft:air"), x)
 
 
 class TestAnguillesHorsDesLits(unittest.TestCase):

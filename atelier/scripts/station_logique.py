@@ -324,6 +324,19 @@ def fonctions(infos, infos1, blocs, txt):
     f["station_rotor_monstres"] += "\n".join([
         *[f"summon donjon:cristal_marin {txt((x + 0.5, y, z + 0.5))} {{ShowBottom:0b,Tags:[\"station_rotor_cristal\",\"station_emb\"]}}" for (x, y, z) in cristaux_r],
         *[f"execute positioned {txt((x + 0.5, y + 1, z + 0.5))} run particle minecraft:glow ~ ~ ~ 0.6 0.6 0.6 0.1 30 force" for (x, y, z) in cristaux_r]]) + "\n"
+    # Sa presentation (Luca, 12/12 : « comme sur la video Zelda ») : la camera s'avance sur lui pendant qu'il coule, puis son nom en grand et un surnom.
+    # Les joueurs sont spectateurs pendant la scene : il ne peut pas attaquer. Si une autre scene joue, celle-ci attend son tour (la file de station_scenes).
+    f["station_rotor_monstres"] += "function atelier:station_scene_scaph_intro\n"
+    bx, by, bz = C["rotor"]
+    vise = (bx + 0.5, by - 5.5, bz + 0.5)                          # il coule de son point d'apparition jusqu'a la grille du fond
+    scene_vers("scaph_intro", vise, (bx + 9.5, by - 3.0, bz + 0.5), 110, 0.45,
+               {2: ["execute as @a[tag=cine] at @s run playsound minecraft:block.chain.place master @s ~ ~ ~ 1 0.5"],
+                30: ["execute as @a[tag=cine] at @s run playsound minecraft:block.anvil.land master @s ~ ~ ~ 0.6 0.5"],
+                40: ["title @a[tag=cine] times 10 50 15",
+                     'title @a[tag=cine] subtitle {"text":"L\'ouvrier englouti","color":"gray","italic":true}',
+                     'title @a[tag=cine] title {"text":"SCAPHANDRIER ROUILLÉ","bold":true,"color":"gold"}',
+                     "execute as @a[tag=cine] at @s run playsound minecraft:block.bell.resonate master @s ~ ~ ~ 1 0.6"]},
+               (cx0, 69, cz0), 40)
     tick.append(f"execute if score #rotor station matches 1 if score #rvn station matches 0 positioned {txt((cx0, 69, cz0))} if entity @a[distance=..40] unless entity @e[tag=station_rotor_cristal] run function atelier:station_rotor_vulnerable")
     tick.append("execute if score #rotor station matches 1 if score #rvn station matches 0 as @e[tag=station_rotor] at @s run particle minecraft:enchanted_hit ~ ~1 ~ 0.5 0.9 0.5 0.1 3")
     f["station_rotor_vulnerable"] = "\n".join([
