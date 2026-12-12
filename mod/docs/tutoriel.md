@@ -224,4 +224,19 @@ Le script fabrique un monde plat neuf (herbe en Y -40, plaine, sans structures),
 
 Le joueur `Dev` y arrive donc neuf. Il reçoit la baguette de construction par le kit de départ, et le tuto démarre d'office à l'étape 1. Le parcours complet se fait en 15 min environ.
 
-Ce monde n'est pas publié (`publishSave`) : il se refait par le script, depuis un simple clone.
+#### Où est ce monde aujourd'hui, et ce qu'il faut faire avant d'effacer le worktree
+
+Ce monde n'est **pas publié** (`publishSave`) : la fiche du chantier l'a voulu ainsi (« déposé dans les saves, sans `publishSave` »). Publier, c'est créer une release GitHub et modifier `mod/env/saves.json` : cette décision revient à Duncan. Conséquences, à connaître :
+
+- **Il n'existe qu'à un seul endroit** : `run/client/saves/Tuto_premiere_connexion` du worktree du chantier (`.claude/worktrees/tutoriel-810506/mod/`), environ 4 Mo. Il n'est ni dans les saves du checkout principal ni dans `mod/env/saves.json`. Les agents du chantier n'ont pas le droit d'écrire dans le checkout principal, ils ne l'y ont donc pas copié.
+- **`syncEnv` ne le reconstruit pas.** Un clone neuf ne l'a pas, et l'effacement du worktree en fin de chantier le supprime.
+- **`checkEnv` le signale** par un AVERTISSEMENT (« 1 monde(s) local(aux) non partagé(s) : Tuto_premiere_connexion »). Ce n'est pas un PROBLÈME, et l'avertissement est attendu tant que le monde n'est pas publié.
+
+Pour que Duncan ait le monde prêt à ouvrir, **avant d'effacer le worktree**, il faut faire l'une de ces deux choses :
+
+1. **Le garder sur sa machine** : copier le dossier `run/client/saves/Tuto_premiere_connexion` du worktree dans `mod/run/client/saves/` du checkout principal (client Minecraft fermé). C'est une simple copie, sans commande de jeu. Le monde reste neuf : aucun `playerdata/`, donc `Dev` y arrive comme un nouveau joueur.
+2. **Le partager avec tout le monde** (Luca compris), si Duncan le décide : depuis le checkout principal, après la copie du point 1, `./gradlew publishSave -Psave="Tuto_premiere_connexion"`, puis commit de `mod/env/saves.json`. `syncEnv` l'installe alors partout, et l'avertissement de `checkEnv` disparaît.
+
+Attention : le monde n'est neuf qu'une fois. Dès que quelqu'un s'y connecte, il contient `playerdata/` et une colonie. Pour rejouer le parcours depuis zéro, relancer `bash tools/tuto_world.sh` (il range l'ancien monde dans `run/client/saves-old/`), ou, si le monde est publié, `./gradlew syncEnv -PresetSave=Tuto_premiere_connexion` (il range l'ancien dans `run/client/saves-old/` et réinstalle le monde publié). Avant une publication, vérifier qu'il n'a pas de `playerdata/`.
+
+Sans copie ni publication, la seule façon de le retrouver est `bash tools/tuto_world.sh` (client fermé ; il lance un serveur de test).
