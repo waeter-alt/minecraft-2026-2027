@@ -152,7 +152,11 @@ public final class UiScenarios
                 case "hubtool" -> hubTools(targets, arg, colony);
                 case "building" -> buildings(targets, arg, colony);
                 case "citizen" -> citizen(targets, arg, colony);
-                case "hud" -> targets.add(new Target("hud", () -> Minecraft.getInstance().setScreen(null)));
+                case "hud" -> targets.add(new Target("hud", () -> {
+                    Minecraft.getInstance().setScreen(null);
+                    // The star shows the colony's Influence: a figure a colony gathers, not a lone player's.
+                    fr.kodistan.interregne.client.hud.InterregneHud.setInfluence(1_240, 0, colony.getID());
+                }));
                 case "banner" -> {
                     // The colony's sign, one capture per kind of crate
                     for (final fr.kodistan.interregne.region.Crate crate : fr.kodistan.interregne.region.Crate.values())
@@ -306,6 +310,9 @@ public final class UiScenarios
 
     // --- Hub ---
 
+    /** The Influence the fake hub pages give the colony they show, the same the Intendance's purse override uses. */
+    private static final long HUB_INFLUENCE = 90;
+
     private static void hub(final List<Target> targets, final String arg, final IColonyView colony)
     {
         final List<String> pages = arg.isEmpty() || arg.equals("all") ? List.of("overview", "buildings", "citizens", "intendance", "walls", "diplomacy") : List.of(arg);
@@ -324,7 +331,7 @@ public final class UiScenarios
                     fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(17, "Mont-Cuivre", "Gaël", 19, -500, 400, 5, 0, 2, 0));
                     fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(18, "Bourg-Ferrant", "Hugo", 9, 700, -300, 5, 0, 2, 1));
                     fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(19, "Crête-Grise", "Inès", 15, -200, -800, 7, 0, 1, 2));
-                    fr.kodistan.interregne.client.hut.ClientDiplomacy.put(new fr.kodistan.interregne.network.DiplomacySyncPayload(colony.getID(), 6, 3, 20, 500L, 1240L, fake));
+                    fr.kodistan.interregne.client.hut.ClientDiplomacy.put(new fr.kodistan.interregne.network.DiplomacySyncPayload(colony.getID(), 6, 3, 20, 500L, 1240L, fake, HUB_INFLUENCE));
                     ColonyHubScreen.openDev(colony.getTownHall(), "diplomacy", 0);
                 }));
                 // Wars sit below the fold on the full list: this target shows only them.
@@ -336,7 +343,7 @@ public final class UiScenarios
                     fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(19, "Crête-Grise", "Inès", 15, -200, -800, 7, 0, 1, 2));
                     fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(20, "Roc-aux-Corbeaux", "Jade", 27, 380, 610, 6, 240, 1, 0));
                     // Treasury short of the tribute: shows the grey « Capituler » with have/cost in red.
-                    fr.kodistan.interregne.client.hut.ClientDiplomacy.put(new fr.kodistan.interregne.network.DiplomacySyncPayload(colony.getID(), 6, 3, 20, 500L, 320L, fake));
+                    fr.kodistan.interregne.client.hut.ClientDiplomacy.put(new fr.kodistan.interregne.network.DiplomacySyncPayload(colony.getID(), 6, 3, 20, 500L, 320L, fake, HUB_INFLUENCE));
                     ColonyHubScreen.openDev(colony.getTownHall(), "diplomacy", 0);
                 }));
                 // Only the wars waged on us, so the « Capituler » buttons are above the fold: payable, then short.
@@ -346,7 +353,7 @@ public final class UiScenarios
                         final var fake = new java.util.ArrayList<fr.kodistan.interregne.network.DiplomacySyncPayload.Entry>();
                         fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(19, "Crête-Grise", "Inès", 15, -200, -800, 7, 0, 1, 2));
                         fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(20, "Roc-aux-Corbeaux", "Jade", 27, 380, 610, 6, 240, 1, 0));
-                        fr.kodistan.interregne.client.hut.ClientDiplomacy.put(new fr.kodistan.interregne.network.DiplomacySyncPayload(colony.getID(), 6, 3, 20, 500L, treasury, fake));
+                        fr.kodistan.interregne.client.hut.ClientDiplomacy.put(new fr.kodistan.interregne.network.DiplomacySyncPayload(colony.getID(), 6, 3, 20, 500L, treasury, fake, HUB_INFLUENCE));
                         ColonyHubScreen.openDev(colony.getTownHall(), "diplomacy", 0);
                     }));
                 }
@@ -359,7 +366,7 @@ public final class UiScenarios
                         fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(19, "Crête-Grise", "Inès", 15, -200, -800, 7, 0, 1, 0, 0, 0, -1, -1, seconds, "", 0));
                         fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(20, "Roc-aux-Corbeaux", "Jade", 27, 380, 610, 7, 0, 1, 2, 0, 0, -1, -1,
                           fr.kodistan.interregne.network.DiplomacySyncPayload.SURRENDER_NO, "", 0));
-                        fr.kodistan.interregne.client.hut.ClientDiplomacy.put(new fr.kodistan.interregne.network.DiplomacySyncPayload(colony.getID(), 6, 3, 20, 500L, 1240L, fake));
+                        fr.kodistan.interregne.client.hut.ClientDiplomacy.put(new fr.kodistan.interregne.network.DiplomacySyncPayload(colony.getID(), 6, 3, 20, 500L, 1240L, fake, HUB_INFLUENCE));
                         ColonyHubScreen.openDev(colony.getTownHall(), "diplomacy", 0);
                     }));
                 }
@@ -367,7 +374,7 @@ public final class UiScenarios
                 targets.add(new Target("hub-diplomacy-locked", () -> {
                     final var fake = new java.util.ArrayList<fr.kodistan.interregne.network.DiplomacySyncPayload.Entry>();
                     fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(17, "Mont-Cuivre", "Gaël", 19, -500, 400, 5, 0, 2, 0, 0, 0, -1, -1, -1, "Bourg-Ferrant", 4000));
-                    fr.kodistan.interregne.client.hut.ClientDiplomacy.put(new fr.kodistan.interregne.network.DiplomacySyncPayload(colony.getID(), 6, 3, 20, 500L, 1240L, fake));
+                    fr.kodistan.interregne.client.hut.ClientDiplomacy.put(new fr.kodistan.interregne.network.DiplomacySyncPayload(colony.getID(), 6, 3, 20, 500L, 1240L, fake, HUB_INFLUENCE));
                     ColonyHubScreen.openDev(colony.getTownHall(), "diplomacy", 0);
                 }));
                 // Aide de clan: only allies, so the contingent lines are above the fold. « Remplir » payable (900 of
@@ -380,7 +387,7 @@ public final class UiScenarios
                         fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(22, "Fort-Écarlate avec un nom très long", "Eloïse", 40, 900, 900, 1, 0, 2, 0, 0, 0, -1, -1));
                         fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(23, "Port-Sombrebois", "Alix", 14, 410, -120, 1, 0, 2, 0, 3, 0, 7, -1));
                         fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(24, "Mont-Cuivre", "Gaël", 19, -500, 400, 1, 0, 2, 0, 10, 0, -1, 6));
-                        fr.kodistan.interregne.client.hut.ClientDiplomacy.put(new fr.kodistan.interregne.network.DiplomacySyncPayload(colony.getID(), 6, 3, 20, 500L, treasury, 150L, 10, fake));
+                        fr.kodistan.interregne.client.hut.ClientDiplomacy.put(new fr.kodistan.interregne.network.DiplomacySyncPayload(colony.getID(), 6, 3, 20, 500L, treasury, 150L, 10, fake, 200L, HUB_INFLUENCE));
                         ColonyHubScreen.openDev(colony.getTownHall(), "diplomacy", 0);
                     }));
                 }
@@ -412,7 +419,7 @@ public final class UiScenarios
                               fr.kodistan.interregne.routes.AllianceRoad.WHY_TOO_FAR));
                         }
                         fr.kodistan.interregne.client.hut.ClientDiplomacy.put(new fr.kodistan.interregne.network.DiplomacySyncPayload(colony.getID(), 6, 3, 20, 500L,
-                          state.equals("todo-short") ? 120L : 1240L, 150L, 10, fake, 200L));
+                          state.equals("todo-short") ? 120L : 1240L, 150L, 10, fake, 200L, HUB_INFLUENCE));
                         ColonyHubScreen.openDev(colony.getTownHall(), "diplomacy", 0);
                     }));
                 }
@@ -437,9 +444,9 @@ public final class UiScenarios
     {
         switch (state)
         {
-            case "payable", "list", "care" -> money(fullQuote(id), 12_500, 340, 90);
-            case "short", "list-short" -> money(fullQuote(id), 180, 25, 3);
-            case "empty" -> money(new IntendanceQuotePayload(id, List.of(), 0, 0, List.of(), 0, 0), 12_500, 0, 90);
+            case "payable", "list", "care" -> money(fullQuote(id, HUB_INFLUENCE), 12_500, 340, HUB_INFLUENCE);
+            case "short", "list-short" -> money(fullQuote(id, 3), 180, 25, 3);
+            case "empty" -> money(new IntendanceQuotePayload(id, List.of(), 0, 0, List.of(), 0, 0, HUB_INFLUENCE), 12_500, 0, HUB_INFLUENCE);
             default -> DevOverrides.quoteLoading = true;
         }
     }
@@ -452,7 +459,7 @@ public final class UiScenarios
         DevOverrides.influence = influence;
     }
 
-    private static IntendanceQuotePayload fullQuote(final int id)
+    private static IntendanceQuotePayload fullQuote(final int id, final long influence)
     {
         final List<IntendanceQuotePayload.Care> care = List.of(
           new IntendanceQuotePayload.Care(1, "Jehanne Beaumanoir", true, 120),
@@ -466,7 +473,7 @@ public final class UiScenarios
           new IntendanceQuotePayload.Supply(new ItemStack(Items.WHEAT_SEEDS, 16), Component.literal("Fermier"), 12, 173),
           new IntendanceQuotePayload.Supply(new ItemStack(Items.IRON_INGOT, 8), Component.literal("Forgeron"), 240, 174),
           new IntendanceQuotePayload.Supply(new ItemStack(Items.DIAMOND, 2), Component.literal("Forgeron"), -1, 175));
-        return new IntendanceQuotePayload(id, care, 345, 12, supplies, 1388, 28);
+        return new IntendanceQuotePayload(id, care, 345, 12, supplies, 1388, 28, influence);
     }
 
     private static void hubTools(final List<Target> targets, final String arg, final IColonyView colony)
@@ -706,13 +713,20 @@ public final class UiScenarios
           series(crates, 64, -9), series(crates, 3, -1), 5_600)));
         blocks.put("market-poor", () -> MarketScreen.open(new OpenMarketPayload(NOWHERE, series(crates, 120, 35), series(crates, 80, 25),
           series(crates, 2, 0), new int[crates], 30)));
+        // Eleven colonies: the top 8 shows, the Intendant's selector reaches the rest; the member's colony is 11th, below the top.
+        // The Intendant's list has a name too long for two columns (one column then), the member's has short names (two columns)
+        final var standings = List.of(new OpenThronePayload.Standing(4, "Val-de-Loire", 1_480), new OpenThronePayload.Standing(7, "Marches de l'Ouest et de la Grande Forêt Sombre", 1_210),
+          new OpenThronePayload.Standing(2, "Aubépine", 960), new OpenThronePayload.Standing(9, "Ville Neuve", 655), new OpenThronePayload.Standing(1, "Brumeval", 420),
+          new OpenThronePayload.Standing(12, "Roche-Haute", 310), new OpenThronePayload.Standing(5, "Port-Saint-Clair", 125), new OpenThronePayload.Standing(3, "Hautmont", 60),
+          new OpenThronePayload.Standing(8, "Les Essarts", 25), new OpenThronePayload.Standing(11, "Combe-aux-Loups", 4), new OpenThronePayload.Standing(6, "Petit-Pré", 0));
         blocks.put("throne", () -> ThroneScreen.open(new OpenThronePayload(NOWHERE, true, 1, true, 3_600 * 20 + 754, false, "Val-de-Loire",
-          series(crates, 6, 2), series(crates, 4, -1), 12_500)));
-        blocks.put("throne-member", () -> ThroneScreen.open(new OpenThronePayload(NOWHERE, false, 1, true, 754, true, "Val-de-Loire",
-          series(crates, 6, 2), new int[crates], 12_500)));
+          series(crates, 6, 2), series(crates, 4, -1), 12_500, 4, standings)));
+        blocks.put("throne-member", () -> ThroneScreen.open(new OpenThronePayload(NOWHERE, false, 1, true, 754, true, "Petit-Pré",
+          series(crates, 6, 2), new int[crates], 12_500, 6, standings.stream()
+            .map(standing -> standing.id() == 7 ? new OpenThronePayload.Standing(7, "Marches de l'Ouest", standing.influence()) : standing).toList())));
         final var boardColonies = List.of(new OpenBoardPayload.ColonyRow("Val-de-Loire", "Aurélien", 24, 31, 480, 8_200, 10_000),
           new OpenBoardPayload.ColonyRow("Marches de l'Ouest et de la Grande Forêt Sombre", "Maëlle", 17, 22, 310, 1_450, 10_000),
-          new OpenBoardPayload.ColonyRow("Ville Neuve", "Ariuk", 9, 12, 95, 0, 2_500));
+          new OpenBoardPayload.ColonyRow("Ville Neuve", "Ariuk", 9, 12, 95, 0, 2_500), new OpenBoardPayload.ColonyRow("Petit-Pré", "Luca", 3, 4, 0, 0, 2_500));
         blocks.put("board", () -> BoardScreen.open(new OpenBoardPayload(NOWHERE, true, 12_500, 3, boardColonies,
           List.of(new OpenBoardPayload.CarrierRow("Aurélien", "Val-de-Loire", 3_250), new OpenBoardPayload.CarrierRow("Maëlle", "Marches de l'Ouest et de la Grande Forêt Sombre", 120),
             new OpenBoardPayload.CarrierRow("Visiteur", "", 0)))));

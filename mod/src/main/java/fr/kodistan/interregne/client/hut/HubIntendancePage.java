@@ -126,7 +126,7 @@ final class HubIntendancePage
         ty += 4;
 
         final long money = money();
-        final long ownInfluence = InterregneHud.influence();
+        final long ownInfluence = colonyInfluence();
         final boolean priced = gold > 0;
         final List<String> lacks = new ArrayList<>();
         if (priced && money < gold)
@@ -135,7 +135,7 @@ final class HubIntendancePage
         }
         if (priced && ownInfluence < influence)
         {
-            lacks.add((influence - ownInfluence) + " Influence");
+            lacks.add((influence - ownInfluence) + " Influence de la colonie");
         }
         final String missing = lacks.isEmpty() ? null : "Il te manque " + String.join(" et ", lacks);
 
@@ -155,7 +155,7 @@ final class HubIntendancePage
             }
             if (over)
             {
-                hub.hint = missing != null ? missing + "." : "Payé avec le trésor de la colonie, complété par les couronnes sur toi ; l'Influence est la tienne.";
+                hub.hint = missing != null ? missing + "." : "Payé avec le trésor de la colonie, complété par les couronnes sur toi ; l'Influence est celle de votre colonie.";
             }
         }
 
@@ -274,6 +274,20 @@ final class HubIntendancePage
     }
 
     /**
+     * The Influence of the colony shown: the HUD's live value when it is the player's own colony (another member's gain
+     * or spending shows at once), the quote's otherwise. The server checks again when paying.
+     */
+    private long colonyInfluence()
+    {
+        if (InterregneHud.influenceColony() == hub.colony.getID())
+        {
+            return InterregneHud.influence();
+        }
+        final IntendanceQuotePayload quote = ClientIntendance.of(hub.colony.getID());
+        return quote == null ? 0 : quote.influence();
+    }
+
+    /**
      * A row's own pay button at its right edge, its price inside like the card's: settles that row alone.
      *
      * @return its width.
@@ -283,7 +297,7 @@ final class HubIntendancePage
     {
         final long influence = IntendanceDesk.influenceFor(cost);
         final long money = money();
-        final long ownInfluence = InterregneHud.influence();
+        final long ownInfluence = colonyInfluence();
         final int x = right - width;
         final boolean over = Ui.inside(mouseX, mouseY, x, y, width, 18);
         priceButton(graphics, x, y, width, 18, "Régler", cost, money, influence, ownInfluence, over);

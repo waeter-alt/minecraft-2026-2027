@@ -140,7 +140,7 @@ public final class Config
       .defineInRange("mealCost", 3, 0, 100_000);
 
     public static final ModConfigSpec.IntValue INTENDANCE_CROWNS_PER_INFLUENCE = BUILDER
-      .comment("Settling with the Intendance also costs the player one Influence per this many Couronnes (at least one)")
+      .comment("Settling with the Intendance also costs the colony one Influence per this many Couronnes (at least one)")
       .defineInRange("crownsPerInfluence", 10, 1, 100_000);
 
     public static final ModConfigSpec.IntValue GRACE_SECONDS = BUILDER
@@ -260,12 +260,8 @@ public final class Config
       .comment("When killed by a player, every Couronne carried drops for the killer to loot")
       .define("pvpDropsCoins", true);
 
-    public static final ModConfigSpec.LongValue PVP_INFLUENCE_LOSS = BUILDER
-      .comment("Influence lost when killed by a player (never below zero)")
-      .defineInRange("pvpInfluenceLoss", 5L, 0L, Long.MAX_VALUE);
-
     public static final ModConfigSpec.LongValue WAR_DECLARATION_COST = BUILDER
-      .comment("Influence the player who declares war on another colony pays (refused if they cannot)")
+      .comment("Influence the colony that declares war on another colony pays (refused if they cannot)")
       .defineInRange("warDeclarationCost", 20L, 0L, Long.MAX_VALUE);
 
     public static final ModConfigSpec.IntValue CARAVAN_BLOCKS_PER_SECOND = BUILDER
@@ -540,15 +536,15 @@ public final class Config
     }
 
     public static final ModConfigSpec.IntValue PRESENCE_MINUTES = BUILDER
-      .comment("Online minutes for each point of presence Influence")
+      .comment("Online minutes for each point of presence Influence (credited to the player's colony)")
       .defineInRange("presenceMinutes", 10, 1, 1440);
 
     public static final ModConfigSpec.IntValue PRESENCE_CAP = BUILDER
-      .comment("Most presence Influence a player can earn per real day")
+      .comment("Most presence Influence a colony can earn per real day from each of its players")
       .defineInRange("presenceDailyCap", 12, 0, 10_000);
 
     public static final ModConfigSpec.IntValue FAVOR_CAP = BUILDER
-      .comment("Most Influence the Intendants can grant or remove with one edict")
+      .comment("Most Influence the Intendants can grant to or remove from a colony with one edict")
       .defineInRange("favorCap", 10, 1, 10_000);
 
     public static final ModConfigSpec.IntValue TITHE_HOURS = BUILDER
@@ -560,11 +556,11 @@ public final class Config
       .defineInRange("tithePerType", 2, 0, 64);
 
     public static final ModConfigSpec.IntValue TITHE_BONUS = BUILDER
-      .comment("Influence earned per crate delivered to the tithe")
+      .comment("Influence the colony earns per crate delivered to the tithe")
       .defineInRange("titheInfluencePerCrate", 1, 0, 100);
 
     public static final ModConfigSpec.IntValue TITHE_PENALTY = BUILDER
-      .comment("Influence the colony owner loses when the tithe is not fully paid at the deadline")
+      .comment("Influence the colony loses when the tithe is not fully paid at the deadline")
       .defineInRange("tithePenalty", 10, 0, 10_000);
 
     static

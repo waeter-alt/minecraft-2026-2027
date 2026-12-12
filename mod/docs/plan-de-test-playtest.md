@@ -30,7 +30,7 @@ Jamais cliqué dans le vrai écran. Hôtel de ville > onglet Diplomatie.
 - [ ] **A2 Accepter / refuser** : joueur 2 accepte → les deux sont « Alliés ». Refaire avec un refus, puis avec un retrait par l'émetteur.
 - [ ] **A3 Rompre** : bouton avec confirmation. Après rupture, la route entre les deux colonies disparaît progressivement (chunks chargés), plus d'alliance.
 - [ ] **A4 Droits** : un membre sans le rang requis ne peut-il pas agir ? (le code vérifie `EDIT_PERMISSIONS`, à confirmer avec un simple citoyen/visiteur.)
-- [ ] **A5 Guerre, coût** : « Guerre · 20 ★ » demande une 2e confirmation (« Confirmer · 20 ★ »). Avec moins de 20 d'Influence : bouton grisé ; le serveur refuse aussi si l'écran est périmé. L'Influence baisse de 20 pour celui qui déclare, pas pour les autres.
+- [ ] **A5 Guerre, coût** : « Guerre · 20 ★ » demande une 2e confirmation (« Confirmer · 20 ★ »). Avec moins de 20 d'Influence : bouton grisé ; le serveur refuse aussi si l'écran est périmé. L'Influence de la colonie qui déclare baisse de 20, chez tous ses membres ; celle des autres colonies ne bouge pas. Un simple membre peut déclarer.
 - [ ] **A6 Préavis** : compte à rebours « ouverte dans m:ss » côté attaquant et défenseur, message chat au départ, message « guerre ouverte » à la fin du préavis (3 min).
 - [ ] **A7 Règles** : pas de guerre contre un allié ; pas d'alliance en temps de guerre ; seul celui qui a déclaré voit « Faire la paix ».
 - [ ] **A8 Assaut** : un assaut contre une colonie sans guerre ouverte est refusé ; `/war assault` de dev reste possible. (Il n'y a **pas encore d'interface** pour lancer un assaut depuis une guerre : normal.)
