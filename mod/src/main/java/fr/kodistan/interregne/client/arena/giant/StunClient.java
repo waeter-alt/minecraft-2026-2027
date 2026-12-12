@@ -3,11 +3,18 @@ package fr.kodistan.interregne.client.arena.giant;
 import fr.kodistan.interregne.arena.giant.GiantNumbers;
 import fr.kodistan.interregne.network.ArenaStunPayload;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.Input;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.client.event.CalculatePlayerTurnEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.MovementInputUpdateEvent;
+import net.neoforged.neoforge.common.NeoForge;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Iterator;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -15,9 +22,18 @@ import java.util.concurrent.ConcurrentHashMap;
  * The stuns this client was told of ({@link ArenaStunPayload}, docs/oneshot/arenes-geant-conception.md 4.4 and 4.6):
  * for the victim's own screen and inputs, and a lying player drawn flat. The forced pose is not synced by the game, so
  * it is set here on every client that sees the victim. A payload with {@code ticks = 0} ends it at once.
+ * <p>
+ * The server already applies the slowness and the jump attribute; the inputs held here only spare the victim a jump or
+ * a step that the server would take back. Lying, nothing moves, not even the view.
  */
 public final class StunClient
 {
+    /**
+     * Sensitivity that makes {@code MouseHandler.turnPlayer} turn by nothing: its factor is {@code (s × 0.6 + 0.2)³}.
+     * 0 would still leave the slowest turn.
+     */
+    private static final double FROZEN_SENSITIVITY = -(double) 0.2F / (double) 0.6F;
+
     /**
      * @param until client game time at which it ends
      * @param total its length when received, for the fade
@@ -30,6 +46,15 @@ public final class StunClient
 
     private StunClient()
     {
+    }
+
+    /** From {@link GiantClientParts#register}, on a client only. */
+    public static void register(final IEventBus modBus)
+    {
+        NeoForge.EVENT_BUS.addListener(MovementInputUpdateEvent.class, StunClient::holdInputs);
+        NeoForge.EVENT_BUS.addListener(CalculatePlayerTurnEvent.class, StunClient::holdView);
+        NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, event -> tick());
+        StunScreen.register(modBus);
     }
 
     public static void onStun(final ArenaStunPayload payload)
@@ -76,8 +101,81 @@ public final class StunClient
         return stun == null ? 0 : (int) Math.max(0, stun.until() - GiantClientParts.now());
     }
 
+    private static void holdInputs(final MovementInputUpdateEvent event)
+    {
+        final Stun stun = local();
+        if (stun == null)
+        {
+            return;
+        }
+        final Input input = event.getInput();
+        input.jumping = false;
+        if (stun.lying())
+        {
+            input.forwardImpulse = 0;
+            input.leftImpulse = 0;
+            input.up = false;
+            input.down = false;
+            input.left = false;
+            input.right = false;
+            input.shiftKeyDown = false;
+        }
+    }
+
+    private static void holdView(final CalculatePlayerTurnEvent event)
+    {
+        final Stun stun = local();
+        if (stun != null && stun.lying())
+        {
+            event.setMouseSensitivity(FROZEN_SENSITIVITY);
+            event.setCinematicCameraEnabled(false);
+        }
+    }
+
+    /**
+     * Stuns over by time are dropped and a lying player stands up, even if the end payload never came; a player who came
+     * into view after the payload is laid down here.
+     */
+    private static void tick()
+    {
+        final Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || STUNS.isEmpty())
+        {
+            return;
+        }
+        final long now = GiantClientParts.now();
+        for (final Iterator<Map.Entry<Integer, Stun>> it = STUNS.entrySet().iterator(); it.hasNext(); )
+        {
+            final Map.Entry<Integer, Stun> entry = it.next();
+            final Stun stun = entry.getValue();
+            final Entity entity = mc.level.getEntity(entry.getKey());
+            if (now >= stun.until())
+            {
+                it.remove();
+                if (stun.lying() && entity instanceof Player player)
+                {
+                    player.setForcedPose(null);
+                }
+            }
+            else if (stun.lying() && entity instanceof Player player && player.getForcedPose() != Pose.SWIMMING)
+            {
+                player.setForcedPose(Pose.SWIMMING);
+            }
+        }
+    }
+
+    /** Leaving the world ({@link GiantClientParts#reset}): nothing kept, the local player stands up. */
     static void reset()
     {
+        final Minecraft mc = Minecraft.getInstance();
+        if (mc.player != null)
+        {
+            final Stun stun = STUNS.get(mc.player.getId());
+            if (stun != null && stun.lying())
+            {
+                mc.player.setForcedPose(null);
+            }
+        }
         STUNS.clear();
     }
 }
