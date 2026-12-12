@@ -76,10 +76,10 @@ public class ThroneBlock extends Block
             case ThroneActionPayload.ECRASANTE -> Edicts.setTitheWeight(server, Empire.TitheWeight.ECRASANTE);
             case ThroneActionPayload.WITHDRAW -> Edicts.withdrawTreasury(server, player, payload.amount());
             case ThroneActionPayload.FAVOR, ThroneActionPayload.DISGRACE -> {
-                final ServerPlayer target = server.getPlayerList().getPlayerByName(payload.target().trim());
+                final IColony target = Politics.resolveColony(server, payload.target());
                 if (target == null)
                 {
-                    player.sendSystemMessage(Component.literal("Joueur introuvable (il doit être connecté).").withStyle(ChatFormatting.RED));
+                    player.sendSystemMessage(Component.literal("Colonie introuvable.").withStyle(ChatFormatting.RED));
                 }
                 else if (payload.action() == ThroneActionPayload.FAVOR)
                 {

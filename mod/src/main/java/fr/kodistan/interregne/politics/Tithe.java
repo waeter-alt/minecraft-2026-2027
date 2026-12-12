@@ -21,7 +21,7 @@ import java.util.Map;
 
 /**
  * The imperial tithe: every few days each colony owes a basket of crates of the other regions, delivered at the
- * Trône impérial. Paying earns Influence; missing the deadline costs the colony owner Influence.
+ * Trône impérial. Paying earns the colony Influence; missing the deadline costs the colony Influence.
  * The cycle runs on its own once launched (autopilot), so absent Intendants never stall it.
  */
 public final class Tithe
@@ -116,7 +116,7 @@ public final class Tithe
             player.sendSystemMessage(Component.literal("Tu ne portes aucune caisse due. Reste à livrer : " + describe(remaining(server, colony))).withStyle(ChatFormatting.GOLD));
             return;
         }
-        Influence.add(server, player.getUUID(), (long) given * Config.TITHE_BONUS.get(), "dîme livrée");
+        Influence.add(server, colony.getID(), (long) given * Config.TITHE_BONUS.get(), "dîme livrée");
         player.playNotifySound(SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 0.6F, 1.2F);
         final Map<Crate, Integer> left = remaining(server, colony);
         player.sendSystemMessage(Component.literal(given + (given > 1 ? " caisses livrées" : " caisse livrée") + " à l'Empire. "
@@ -152,9 +152,9 @@ public final class Tithe
                 continue;
             }
             final int penalty = Config.TITHE_PENALTY.get();
-            Influence.remove(server, colony.getPermissions().getOwner(), penalty, "dîme impayée");
+            Influence.remove(server, colony.getID(), penalty, "dîme impayée");
             empire.addTreasury(100L * left.values().stream().mapToInt(Integer::intValue).sum());
-            server.getPlayerList().broadcastSystemMessage(Component.literal("⚜ " + colony.getName() + " n'a pas acquitté la dîme : son seigneur perd "
+            server.getPlayerList().broadcastSystemMessage(Component.literal("⚜ " + colony.getName() + " n'a pas acquitté la dîme : la colonie perd "
                                                                               + penalty + " d'Influence.").withStyle(ChatFormatting.DARK_PURPLE), false);
         }
         empire.endTithe();
