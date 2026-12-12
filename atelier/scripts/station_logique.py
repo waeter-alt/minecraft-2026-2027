@@ -38,8 +38,7 @@ def monde_dz(txt):
     return _decalage(txt)[2]
 
 
-# Refonte (Luca, 11/12) : la sortie de chaque grande salle attend la mort de ses monstres ; salle -> verrou, verrou -> (fonction qui ouvre, salle ou se trouve le mecanisme)
-VERROU_DE = {"a3": "pA", "a4": "pA", "b2": "col", "b3": "pB", "c1": "t1", "c3": "pC"}
+# Les anciens verrous (la sortie d'une salle attendait la mort de ses monstres), retires le 12/12 ; gardes pour ouvrir ceux qui attendaient dans un monde deja joue
 VERROUS = {"pA": "station_pompe_a", "col": "station_b_ouvrir_3", "pB": "station_pompe_b", "t1": "station_c_trappe_1", "pC": "station_pompe_c"}
 FORT = (',active_effects:[{id:"minecraft:speed",amplifier:1,duration:-1,show_particles:0b},'
         '{id:"minecraft:strength",amplifier:0,duration:-1,show_particles:0b}]')
@@ -120,7 +119,7 @@ def fonctions(infos, infos1, blocs, txt):
         les noyes sont plus rapides et plus forts. Pas de deuxieme vague : Luca (11/12) « ils ne devraient pas reapparaitre »."""
         coin, sel = boite(condition_boite)
         boites[nom], drapeaux[nom] = condition_boite, drapeau
-        tags = ["station_emb", f"station_m_{nom}"] + ([f"station_v_{VERROU_DE[nom]}"] if nom in VERROU_DE else [])
+        tags = ["station_emb", f"station_m_{nom}"]                     # plus de tag de verrou (Luca, 12/12 : seules les vagues du Poste obligent a tuer)
 
         def invoquer(numero):
             out = []
@@ -614,23 +613,13 @@ def fonctions(infos, infos1, blocs, txt):
     reset += ["schedule clear atelier:station_sortie_scene", "kill @e[tag=station_boss]", "kill @e[tag=station_cristal]", *poser_cases(R["exutoire"] + R["grille_puits"], "minecraft:iron_bars[waterlogged=true]"), *remettre(R["sable"]), "scoreboard players set #boss station 0"]
     for drapeau in ("#a3", "#a4", "#b2", "#b3", "#rotor"):
         reset.append(f"scoreboard players set {drapeau} station 0")
-    # ================================================================= les verrous : la sortie d'une salle attend la mort de ses monstres (et de sa deuxieme vague)
+    # ================================================================= les verrous retires (Luca, 12/12 : « on enleve l'obligation de tuer tous les monstres
+    # pour continuer, sauf pour la salle des vagues ») : un mecanisme actionne s'ouvre tout de suite. Dans un monde deja joue, un verrou qui attendait
+    # (#att_<verrou> a 1) s'ouvre au premier tick.
     for v, fn in VERROUS.items():
-        salles = [s_ for s_, vv in VERROU_DE.items() if vv == v]
-        f[fn] = "\n".join([
-            f"# [claude-build] Verrou : tant que les monstres de {', '.join(salles)} vivent, rien ne s'ouvre ; ils s'illuminent.",
-            f"execute if entity @e[tag=station_v_{v}] run return run function atelier:{fn}_attend",
-            f"scoreboard players set #att_{v} station 0"]) + "\n" + f[fn]
-        f[f"{fn}_attend"] = "\n".join([
-            "# [claude-build] Des monstres vivent encore : rien ne s'ouvre ; ils s'illuminent (on les voit a travers les murs).",
-            f"execute if score #att_{v} station matches 0 as @a[distance=0..] at @s run playsound minecraft:block.iron_door.close master @s ~ ~ ~ 1 0.5",
-            f"scoreboard players set #att_{v} station 1", f"effect give @e[tag=station_v_{v}] minecraft:glowing 30 0 true"]) + "\n"
-        x0_, x1_, y0_, y1_, z0_, z1_ = boites[salles[-1]]
-        centre_ = txt(((x0_ + x1_) // 2, (y0_ + y1_) // 2, (z0_ + z1_) // 2))
-        tick.append(f"execute if score #att_{v} station matches 1 positioned {centre_} if entity @a[distance=..64] unless entity @e[tag=station_v_{v}] "
-                    + f"run function atelier:{fn}_reveil")
-        f[f"{fn}_reveil"] = (f"# [claude-build] Le dernier monstre est mort : ce qu'on avait actionne s'ouvre.\nscoreboard players set #att_{v} station 0\n"
-                             f"function atelier:{fn}\n")
+        tick.append(f"execute if score #att_{v} station matches 1 run function atelier:{fn}_reveil")
+        f[f"{fn}_reveil"] = (f"# [claude-build] Un verrou qui attendait la mort des monstres (monde deja joue) : ce qu'on avait actionne s'ouvre.\n"
+                             f"scoreboard players set #att_{v} station 0\nfunction atelier:{fn}\n")
         reset.append(f"scoreboard players set #att_{v} station 0")
     reset += ["scoreboard players set #gA station 0", "scoreboard players set #cB station 0", "scoreboard players set #chD station 0"]
     return f, tick, reset, scenes

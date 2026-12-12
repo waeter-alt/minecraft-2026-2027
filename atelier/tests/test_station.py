@@ -1138,27 +1138,28 @@ class TestMonstresPlusDurs(unittest.TestCase):
     VERROUS = {"pA": ("station_pompe_a", ("a3", "a4")), "col": ("station_b_ouvrir_3", ("b2",)), "pB": ("station_pompe_b", ("b3",)),
                "t1": ("station_c_trappe_1", ("c1",)), "pC": ("station_pompe_c", ("c3",))}
 
-    def test_chaque_sortie_attend_la_mort_de_ses_monstres(self):
+    def test_plus_aucune_sortie_n_attend_la_mort_des_monstres(self):
+        """Luca, 12/12 : « on enleve l'obligation de tuer tous les monstres pour continuer, sauf pour la salle des vagues »."""
         for v, (fn, salles) in self.VERROUS.items():
-            garde = F[fn]
-            self.assertTrue(garde.split("\n")[1].startswith(f"execute if entity @e[tag=station_v_{v}] run return run function atelier:{fn}_attend"), fn)
-            self.assertIn(f"scoreboard players set #att_{v} station 1", F[f"{fn}_attend"])
-            self.assertIn(f"effect give @e[tag=station_v_{v}] minecraft:glowing", F[f"{fn}_attend"])
-            reveil = [l for l in lignes("station_tick") if f"#att_{v} station matches 1" in l]
-            self.assertEqual(len(reveil), 1, v)
-            self.assertIn(f"unless entity @e[tag=station_v_{v}]", reveil[0])
+            self.assertNotIn("station_v_", F[fn], fn)
+            self.assertNotIn(f"{fn}_attend", F)
             for s in salles:
-                self.assertIn(f"Tags:[\"station_emb\",\"station_m_{s}\",\"station_v_{v}\"]", F[f"station_{s}_monstres"])
+                self.assertNotIn("station_v_", F[f"station_{s}_monstres"], s)
+            self.assertFalse(any(f"unless entity @e[tag=station_v_{v}]" in l for l in lignes("station_tick")), v)
+
+    def test_un_verrou_qui_attendait_s_ouvre_dans_un_monde_deja_joue(self):
+        for v, (fn, salles) in self.VERROUS.items():
+            reveil = [l for l in lignes("station_tick") if f"#att_{v} station matches 1" in l]
+            self.assertEqual(reveil, [f"execute if score #att_{v} station matches 1 run function atelier:{fn}_reveil"], v)
+            self.assertIn(f"function atelier:{fn}", F[f"{fn}_reveil"])
             self.assertIn(f"scoreboard players set #att_{v} station 0", F["station_reset"])
-            self.assertIn(f"#att_{v} station", F["station_charger"])
+
+    def test_les_vagues_attendent_toujours_la_mort_des_monstres(self):
+        self.assertTrue(any("#vgr" in l for l in lignes("station_vagues_tick")))
 
     def test_les_monstres_ne_reapparaissent_pas(self):
-        """Luca (11/12) : « les mobs reapparaissent trop vite, ils ne devraient pas ». Une seule vague ; le verrou n'attend que la mort des monstres,
-        jamais un retour dans la salle (la pompe A restait bloquee : la 2e vague de la salle des lits ne venait que si on y retournait)."""
+        """Luca (11/12) : « les mobs reapparaissent trop vite, ils ne devraient pas ». Une seule vague."""
         self.assertFalse([n for n in F if n.endswith("_vague2")])
-        for v, (fn, salles) in self.VERROUS.items():
-            self.assertNotIn(" station matches 1 run return", F[fn], fn)
-            self.assertNotIn("unless score", [l for l in lignes("station_tick") if f"#att_{v} station matches 1" in l][0])
 
     def test_des_groupes_la_ou_il_n_y_avait_rien(self):
         for s in ("galerie_a", "collecteur_b", "rampe_d"):
