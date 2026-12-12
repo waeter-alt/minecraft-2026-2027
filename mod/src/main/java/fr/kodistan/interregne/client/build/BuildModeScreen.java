@@ -355,16 +355,44 @@ public final class BuildModeScreen extends Screen
             case WAIT -> "Valider malgré les réserves";
             case BAD -> "Valider malgré tout";
         };
-        final int cancelW = 84;
-        final int confirmW = Math.max(150, font.width(confirm) + 40);
-        final int total = cancelW + GAP + confirmW;
-        final int x = Math.max(left, centre - total / 2);
-        button(graphics, mouseX, mouseY, x, y, cancelW, DOCK_H, "Reprendre", Ui.ButtonStyle.SECONDARY, true, BuildMode::pickUp);
-        final int cx = x + cancelW + GAP;
+        final String cancel = "Reprendre";
+        final int[] at = dockLayout(left, y, 84, font.width(cancel) + 16, Math.max(150, font.width(confirm) + 40), font.width(confirm) + 16);
+        button(graphics, mouseX, mouseY, at[0], at[1], at[2], DOCK_H, cancel, Ui.ButtonStyle.SECONDARY, true, BuildMode::pickUp);
+        final int cx = at[3];
+        final int confirmW = at[4];
         final boolean hover = Ui.inside(mouseX, mouseY, cx, y, confirmW, DOCK_H);
         Ui.solidButton(graphics, font, cx, y, confirmW, DOCK_H, confirm, state, hover);
         add(cx, y, confirmW, DOCK_H, this::confirm);
         Anchors.mark(Anchors.BUILD_CONFIRM, cx, y, confirmW, DOCK_H);
+    }
+
+    /**
+     * Places the dock's two buttons (a secondary one, then the validation) in the free area right of the column: side by side at
+     * their usual widths when they fit, narrowed down to their labels otherwise, and stacked, the validation at the bottom, when even
+     * that is too wide (GUI scale 4 on a 1553 px wide window leaves about 214 px). Returns {x, y, w} of the secondary button then
+     * {x, w} of the validation, which stays on the dock's row.
+     */
+    private int[] dockLayout(final int left, final int y, final int secondaryW, final int secondaryMin, final int confirmW, final int confirmMin)
+    {
+        final int room = width - PAD - left;
+        int sw = secondaryW;
+        int cw = confirmW;
+        int over = sw + GAP + cw - room;
+        if (over > 0)
+        {
+            final int cut = Math.min(over, Math.max(0, sw - secondaryMin));
+            sw -= cut;
+            over -= cut;
+            cw -= Math.min(over, Math.max(0, cw - confirmMin));
+        }
+        if (sw + GAP + cw <= room)
+        {
+            final int x = left + (room - sw - GAP - cw) / 2;
+            return new int[] {x, y, sw, x + sw + GAP, cw};
+        }
+        final int w = Math.min(room, Math.max(secondaryMin, confirmMin));
+        final int x = left + (room - w) / 2;
+        return new int[] {x, y - DOCK_H - GAP, w, x, w};
     }
 
     /**
@@ -391,12 +419,12 @@ public final class BuildModeScreen extends Screen
         final String label = "Valider le chemin";
         final String figure = price == 0 ? "gratuit" : payable ? Long.toString(price) : owned + " / " + price;
         final int priceW = 9 + 3 + font.width(figure);
-        final int confirmW = font.width(label) + 8 + priceW + 20;
-        final int undoW = 84;
-        final int total = undoW + GAP + confirmW;
-        final int x = Math.max(left, centre - total / 2);
-        button(graphics, mouseX, mouseY, x, y, undoW, DOCK_H, "Retirer le point", Ui.ButtonStyle.SECONDARY, true, PathTool::undo);
-        final int cx = x + undoW + GAP;
+        final int content = font.width(label) + 8 + priceW;
+        final String undo = "Retirer le point";
+        final int[] at = dockLayout(left, y, Math.max(84, font.width(undo) + 16), font.width(undo) + 16, content + 20, content + 12);
+        button(graphics, mouseX, mouseY, at[0], at[1], at[2], DOCK_H, undo, Ui.ButtonStyle.SECONDARY, true, PathTool::undo);
+        final int cx = at[3];
+        final int confirmW = at[4];
         final boolean hover = enabled && Ui.inside(mouseX, mouseY, cx, y, confirmW, DOCK_H);
         if (enabled)
         {
