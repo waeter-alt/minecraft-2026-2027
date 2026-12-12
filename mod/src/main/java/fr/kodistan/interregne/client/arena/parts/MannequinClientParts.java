@@ -1,6 +1,8 @@
 package fr.kodistan.interregne.client.arena.parts;
 
 import com.minecolonies.core.event.ClientRegistryHandler;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
 import fr.kodistan.interregne.arena.ArenaMannequins;
 import fr.kodistan.interregne.arena.entity.ArenaMannequin;
 import net.minecraft.client.model.HumanoidModel;
@@ -57,6 +59,19 @@ public final class MannequinClientParts
                 }
             }
             return new HumanoidModel<>(root);
+        }
+
+        /** Knocked down by a giant's hammer: flat on its front, as a swimming player is drawn. */
+        @Override
+        protected void setupRotations(final ArenaMannequin entity, final PoseStack poseStack, final float bob, final float yBodyRot,
+                                      final float partialTick, final float scale)
+        {
+            super.setupRotations(entity, poseStack, bob, yBodyRot, partialTick, scale);
+            if (entity.isLying())
+            {
+                poseStack.mulPose(Axis.XP.rotationDegrees(-90.0F));
+                poseStack.translate(0.0F, -1.0F, 0.3F);
+            }
         }
 
         @Override

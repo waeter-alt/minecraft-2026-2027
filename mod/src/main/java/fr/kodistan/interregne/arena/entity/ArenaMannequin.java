@@ -6,12 +6,18 @@ import fr.kodistan.interregne.arena.ArenaDimensions;
 import fr.kodistan.interregne.arena.ArenaImporter;
 import fr.kodistan.interregne.arena.ArenaMannequins;
 import fr.kodistan.interregne.arena.Arenas;
+import fr.kodistan.interregne.arena.giant.ArenaStun;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
@@ -34,6 +40,10 @@ public class ArenaMannequin extends PathfinderMob implements ArenaEntity
 {
     public static final String NAME = "Mannequin";
 
+    /** Knocked to the ground by a red giant's hammer (ArenaStun): drawn flat, a low box, frozen. */
+    private static final EntityDataAccessor<Boolean> LYING = SynchedEntityData.defineId(ArenaMannequin.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDimensions LYING_SIZE = EntityDimensions.scalable(0.9F, 0.6F).withEyeHeight(0.4F);
+
     /** The arena it was put in, kept once known: thrown out of the box, it still knows where it died. */
     @Nullable
     private String arenaId;
@@ -50,6 +60,48 @@ public class ArenaMannequin extends PathfinderMob implements ArenaEntity
     public static AttributeSupplier.Builder attributes()
     {
         return Mob.createMobAttributes().add(Attributes.MAX_HEALTH, 20).add(Attributes.MOVEMENT_SPEED, 0);
+    }
+
+    @Override
+    protected void defineSynchedData(final SynchedEntityData.Builder builder)
+    {
+        super.defineSynchedData(builder);
+        builder.define(LYING, false);
+    }
+
+    public boolean isLying()
+    {
+        return entityData.get(LYING);
+    }
+
+    /** Set by ArenaStun only. */
+    public void setLying(final boolean lying)
+    {
+        entityData.set(LYING, lying);
+        refreshDimensions();
+    }
+
+    @Override
+    public void onSyncedDataUpdated(final EntityDataAccessor<?> key)
+    {
+        super.onSyncedDataUpdated(key);
+        if (LYING.equals(key))
+        {
+            refreshDimensions();
+        }
+    }
+
+    @Override
+    protected EntityDimensions getDefaultDimensions(final Pose pose)
+    {
+        return isLying() ? LYING_SIZE : super.getDefaultDimensions(pose);
+    }
+
+    /** Lying, no AI runs: it stops looking at the players near (the gaze is frozen), knockback still moves it. */
+    @Override
+    protected boolean isImmobile()
+    {
+        return super.isImmobile() || isLying();
     }
 
     @Override
@@ -89,6 +141,10 @@ public class ArenaMannequin extends PathfinderMob implements ArenaEntity
     @Override
     public void die(final DamageSource source)
     {
+        if (!level().isClientSide())
+        {
+            ArenaStun.clear(this);
+        }
         if (!isRemoved() && !dead && level() instanceof ServerLevel server && ArenaMannequins.onDeath(this, server, source))
         {
             dead = true;
