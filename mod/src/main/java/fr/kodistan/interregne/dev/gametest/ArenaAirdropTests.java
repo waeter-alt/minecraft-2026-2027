@@ -15,6 +15,7 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.AABB;
@@ -32,9 +33,8 @@ import static fr.kodistan.interregne.dev.gametest.ArenaSessionTests.openPlain;
 import static fr.kodistan.interregne.dev.gametest.ArenaSessionTests.player;
 
 /**
- * Airdrops (mod/docs/mode-pvp.md, 5.7): only in an open arena, at one of its zones after the light; a crate opened by a
- * held right click gives the rare item; let go, the opening stops; a real enemy blow stops it, an ally's blow the arena
- * cancels does not. One airdrop at a time on the server: each test is its own batch, so none runs beside another.
+ * Airdrops (mod/docs/mode-pvp.md, 5.7): only in an open arena, at one of its zones after the light; a right click on
+ * the crate gives the rare item at once, nothing beyond 3 blocks, and a blow during the reveal takes nothing back. One airdrop at a time on the server: each test is its own batch, so none runs beside another.
  * The rare item is a nether star here: the bat and the banner are other features' (ArenaRewards).
  */
 @GameTestHolder(InterregneMod.MODID)
@@ -144,102 +144,63 @@ public final class ArenaAirdropTests
         }, player));
     }
 
-    /** A right click, then a hold every 5 ticks: after 3 s the item is in the inventory and the crate is gone. */
-    @GameTest(template = "empty", batch = "arene_largage_maintien", timeoutTicks = 200)
-    public static void holdingOpensTheCrateAndGivesTheItem(final GameTestHelper helper)
+    /** A right click on the crate (its interaction, as the client sends it): the item is in the inventory at once, the crate gone. */
+    @GameTest(template = "empty", batch = "arene_largage_clic", timeoutTicks = 100)
+    public static void aRightClickOpensTheCrateAndGivesTheItemAtOnce(final GameTestHelper helper)
     {
         final ArenaDefinition arena = openPlain(helper);
         final ServerPlayer player = player(helper);
         enter(helper, player);
         final ArenaCrateEntity crate = crateBeside(helper, arena, player);
         step(() -> {
-            ArenaAirdrops.startOpening(player, crate);
-            helper.assertTrue(ArenaAirdrops.opening(player) != null, "l'ouverture ne commence pas");
-        }, player);
-        for (int tick = 5; tick <= ArenaAirdrops.OPEN_TICKS + 10; tick += 5)
-        {
-            helper.runAfterDelay(tick, () -> ArenaAirdrops.hold(player, crate.getId()));
-        }
-        helper.runAfterDelay(ArenaAirdrops.OPEN_TICKS + 15, () -> step(() -> {
-            helper.assertTrue(player.getInventory().countItem(Items.NETHER_STAR) == 1, "objet rare pas donné");
-            helper.assertTrue(crate.isRemoved(), "coffre toujours là après l'ouverture");
-            helper.assertTrue(ArenaAirdrops.opening(player) == null, "ouverture restée après la fin");
+            crate.interact(player, InteractionHand.MAIN_HAND);
+            helper.assertTrue(player.getInventory().countItem(Items.NETHER_STAR) == 1, "objet rare pas donné au clic");
+            helper.assertTrue(crate.isRemoved(), "coffre toujours là après le clic");
+            helper.assertTrue(ArenaAirdrops.crate() == null, "coffre encore suivi après l'ouverture");
             done(player);
             helper.succeed();
-        }, player));
+        }, player);
     }
 
-    /** A right click and no hold after it: the key was let go, the opening stops, nothing given, the crate stays. */
-    @GameTest(template = "empty", batch = "arene_largage_lache", timeoutTicks = 200)
-    public static void withoutHoldingTheOpeningStops(final GameTestHelper helper)
+    /** Beyond 3 blocks a right click opens nothing: nothing given, the crate stays. */
+    @GameTest(template = "empty", batch = "arene_largage_loin", timeoutTicks = 100)
+    public static void beyondReachTheCrateStaysShut(final GameTestHelper helper)
     {
         final ArenaDefinition arena = openPlain(helper);
         final ServerPlayer player = player(helper);
         enter(helper, player);
         final ArenaCrateEntity crate = crateBeside(helper, arena, player);
         step(() -> {
-            ArenaAirdrops.startOpening(player, crate);
-            helper.assertTrue(ArenaAirdrops.opening(player) != null, "l'ouverture ne commence pas");
-        }, player);
-        helper.runAfterDelay(ArenaAirdrops.HOLD_TIMEOUT_TICKS + 5, () -> step(() ->
-          helper.assertTrue(ArenaAirdrops.opening(player) == null, "ouverture pas annulée sans maintien"), player));
-        helper.runAfterDelay(ArenaAirdrops.OPEN_TICKS + 15, () -> step(() -> {
-            helper.assertTrue(player.getInventory().countItem(Items.NETHER_STAR) == 0, "objet donné sans maintien");
+            player.teleportTo(crate.getX() + ArenaAirdrops.REACH + 3, crate.getY(), crate.getZ());
+            helper.assertFalse(ArenaAirdrops.open(player, crate), "coffre ouvert de trop loin");
+            helper.assertTrue(player.getInventory().countItem(Items.NETHER_STAR) == 0, "objet donné de trop loin");
             helper.assertFalse(crate.isRemoved(), "coffre retiré sans ouverture");
             done(player);
             helper.succeed();
-        }, player));
+        }, player);
     }
 
-    /**
-     * A blow of the same colony, cancelled by the arena, does not stop the opening; an enemy's that lands does. The hold
-     * goes on the whole time: only the blow can stop it.
-     */
-    @GameTest(template = "empty", batch = "arene_largage_coup", timeoutTicks = JOINED + 200)
-    public static void anEnemyBlowStopsTheOpeningButACancelledAllyBlowDoesNot(final GameTestHelper helper)
+    /** The item is the player's from the click: an enemy's blow during the reveal's second takes nothing back. */
+    @GameTest(template = "empty", batch = "arene_largage_coup", timeoutTicks = JOINED + 100)
+    public static void aBlowDuringTheRevealTakesNothingBack(final GameTestHelper helper)
     {
         helper.getLevel().getServer().setPvpAllowed(true);
         final ArenaDefinition arena = openPlain(helper);
         final ServerPlayer opener = fighter(helper, 9_601);
-        final ServerPlayer mate = fighter(helper, 9_601);
         final ServerPlayer enemy = fighter(helper, 9_602);
-        final ServerPlayer[] all = {opener, mate, enemy};
-        for (int tick = JOINED + 5; tick <= JOINED + 60; tick += 5)
-        {
-            helper.runAfterDelay(tick, () -> {
-                final ArenaCrateEntity crate = ArenaAirdrops.crate();
-                if (crate != null)
-                {
-                    ArenaAirdrops.hold(opener, crate.getId());
-                }
-            });
-        }
+        final ServerPlayer[] all = {opener, enemy};
         helper.runAfterDelay(JOINED, () -> step(() -> {
             final ArenaCrateEntity crate = crateBeside(helper, arena, opener);
-            ArenaAirdrops.startOpening(opener, crate);
-            helper.assertTrue(ArenaAirdrops.opening(opener) != null, "l'ouverture ne commence pas");
+            helper.assertTrue(ArenaAirdrops.open(opener, crate), "le coffre ne s'ouvre pas");
         }, all));
-        helper.runAfterDelay(JOINED + 10, () -> step(() -> {
-            opener.invulnerableTime = 0;
-            final float before = opener.getHealth();
-            opener.hurt(opener.damageSources().playerAttack(mate), 4);
-            helper.assertTrue(opener.getHealth() == before, "le coup d'un joueur de la même colonie blesse");
-            helper.assertTrue(ArenaAirdrops.opening(opener) != null, "un coup annulé interrompt l'ouverture");
-        }, all));
-        helper.runAfterDelay(JOINED + 25, () -> step(() -> {
-            helper.assertTrue(ArenaAirdrops.opening(opener) != null, "ouverture perdue malgré le maintien");
+        helper.runAfterDelay(JOINED + 5, () -> step(() -> {
             opener.invulnerableTime = 0;
             final float before = opener.getHealth();
             opener.hurt(opener.damageSources().playerAttack(enemy), 4);
             helper.assertTrue(opener.getHealth() < before, "le coup ennemi ne blesse pas");
-            helper.assertTrue(ArenaAirdrops.opening(opener) == null, "un coup ennemi n'interrompt pas l'ouverture");
         }, all));
-        helper.runAfterDelay(JOINED + 25 + ArenaAirdrops.OPEN_TICKS, () -> step(() -> {
-            helper.assertTrue(opener.getInventory().countItem(Items.NETHER_STAR) == 0, "objet donné malgré l'interruption");
-            final ArenaCrateEntity crate = ArenaAirdrops.crate();
-            helper.assertTrue(crate != null && !crate.isRemoved(), "coffre perdu après une interruption");
-            helper.assertTrue(level(helper, arena).getEntitiesOfClass(ArenaCrateEntity.class, new AABB(opener.blockPosition()).inflate(4)).size() == 1,
-              "pas exactement un coffre");
+        helper.runAfterDelay(JOINED + 25, () -> step(() -> {
+            helper.assertTrue(opener.getInventory().countItem(Items.NETHER_STAR) == 1, "objet perdu après un coup pendant la révélation");
             done(all);
             helper.succeed();
         }, all));
@@ -270,16 +231,16 @@ public final class ArenaAirdropTests
             helper.assertTrue(ArenaAirdrops.launch(level, arena, zone), "largage refusé dans l'arène ouverte");
             helper.assertFalse(old.isRemoved(), "l'ancien coffre part à l'annonce du nouveau");
             helper.assertTrue(ArenaAirdrops.previousCrate() == old, "l'ancien coffre n'est plus suivi");
-            // Still openable under the new light
-            player.teleportTo(level, oldAt.getX() + 2.5, oldAt.getY(), oldAt.getZ() + 0.5, 0, 0);
-            ArenaAirdrops.startOpening(player, old);
-            helper.assertTrue(ArenaAirdrops.opening(player) != null, "l'ancien coffre ne s'ouvre plus pendant l'annonce");
 
             helper.runAfterDelay(ArenaAirdrops.BEAM_TICKS + 20, () -> checked(unforce, player, () -> {
                 final ArenaCrateEntity crate = ArenaAirdrops.crate();
                 helper.assertTrue(crate != null && !crate.isRemoved(), "pas de nouveau coffre après la colonne de lumière");
                 helper.assertFalse(crate.landed(), "le nouveau coffre est déjà au sol : la chute ne se voit pas");
                 helper.assertFalse(old.isRemoved(), "l'ancien coffre part avant l'atterrissage du nouveau");
+                // Still openable while the new one falls
+                player.teleportTo(level, oldAt.getX() + 2.5, oldAt.getY(), oldAt.getZ() + 0.5, 0, 0);
+                helper.assertTrue(ArenaAirdrops.open(player, old), "l'ancien coffre ne s'ouvre plus pendant la chute du nouveau");
+                helper.assertTrue(player.getInventory().countItem(Items.NETHER_STAR) == 1, "l'ancien coffre ne donne rien");
             }));
             // 28 blocks at 0.15 a tick: about 190 ticks of fall
             helper.runAfterDelay(ArenaAirdrops.BEAM_TICKS + 20 + 250, () -> checked(unforce, player, () -> {

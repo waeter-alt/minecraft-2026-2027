@@ -496,6 +496,13 @@ L'arène est `fermee` ou `ouverte` dans son fichier de données (Piège, Ténèb
 
 **Livré en T12** (`arena/ArenaAirdrops`, `ArenaAirdropParts`, `entity/ArenaCrateEntity` ; client `AirdropClientParts`) : arènes ouvertes seulement, toutes les 5 min, annonce « LARGAGE » (type `AIRDROP` d'`ArenaEventPayload`), colonne de lumière 10 s avant, coffre qui descend lentement, texture à nous. Ouverture : 3 s de clic droit maintenu (`ArenaCrateHoldPayload` toutes les 5 ticks), interrompue par un coup réel reçu (un coup d'allié annulé n'interrompt rien), une attaque, un objet utilisé ou un éloignement. Remarque de relecture encore ouverte : l'ancien coffre non ouvert disparaît dès l'annonce du suivant, pas à son arrivée. GameTests `ArenaAirdropTests`, UiShot `arene-hud-annonce-largage`, `arene-coffre-largage`.
 
+**Retouche du 2026-12-12 (Duncan) : ouverture en un clic.** Un simple clic droit à 3 blocs ou moins ouvre le coffre et donne l'objet **tout de suite** (`ArenaAirdrops.open`). Le maintien de 3 s, `ArenaCrateHoldPayload` et les interruptions ont disparu. Le serveur envoie ensuite `ArenaCrateOpenedPayload` (l'objet gagné et 8 leurres tirés parmi les vraies récompenses), et le joueur voit une révélation d'**1 s tout rond** (`client/arena/parts/AirdropRevealScreen`, chronologie pure `arena/AirdropReveal`) :
+- une case unique au centre, une roue qui part à environ 27 objets/s et ralentit jusqu'à l'arrêt sur l'objet gagné à 0,6 s ;
+- puis un éclat à la couleur de la rareté (flash, rayons, anneau, objet qui grossit, nom en gras) ;
+- l'écran se ferme seul à 20 ticks.
+
+Les sons sont ceux de GachaAddiction, appelés par leur nom, sans dépendance à ses classes : le clic à chaque objet qui passe, puis `gachaaddiction:level<rareté>` au verrouillage. Sans le mod, c'est le son de montée de niveau. La config de GachaAddiction n'est pas touchée : les autres coffres gardent son animation. Le joueur reste vulnérable pendant cette seconde, mais un coup ne reprend rien. La batte passe en rareté « rare », comme la bannière, pour que l'éclat soit coloré. Si un autre écran est ouvert, la révélation est sautée (l'objet est déjà donné). GameTests `arene_largage_clic`, `_loin`, `_coup` ; UiShot `arene-largage-revelation` (`-depart`, `-roue`, `-verrou`, `-recompense`, et `-mesure` qui journalise la durée réelle).
+
 ---
 
 ## 6. Lot 4 : HUD et son

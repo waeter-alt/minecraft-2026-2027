@@ -5,20 +5,15 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.arena.ArenaAirdropParts;
 import fr.kodistan.interregne.arena.entity.ArenaCrateEntity;
-import fr.kodistan.interregne.client.arena.ClientArena;
-import fr.kodistan.interregne.network.ArenaCrateHoldPayload;
+import fr.kodistan.interregne.network.ArenaCrateOpenedPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.phys.EntityHitResult;
 import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.network.PacketDistributor;
 import software.bernie.geckolib.animatable.GeoReplacedEntity;
 import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
 import software.bernie.geckolib.animation.AnimatableManager;
@@ -32,14 +27,10 @@ import software.bernie.geckolib.renderer.layer.AutoGlowingGeoLayer;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
 /**
- * Client side of the airdrops (T12): the crate's renderer, and the hold packets sent every 5 ticks while the use key
- * is down on a crate (the server stops the opening without one for 10 ticks).
+ * Client side of the airdrops (T12): the crate's renderer, and the one-second reveal when the player opens one.
  */
 public final class AirdropClientParts
 {
-    private static final int HOLD_EVERY = 5;
-    private static int heldTicks;
-
     private AirdropClientParts()
     {
     }
@@ -49,22 +40,20 @@ public final class AirdropClientParts
     {
         modBus.addListener(EntityRenderersEvent.RegisterRenderers.class,
           event -> event.registerEntityRenderer(ArenaAirdropParts.CRATE.get(), CrateRenderer::new));
-        NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, event -> tick());
     }
 
-    private static void tick()
+    /**
+     * The server opened a crate for this player, the item is already theirs: the one-second reveal, unless another
+     * screen is open (an inventory, a menu): it is then skipped, never put over it.
+     */
+    public static void onOpened(final ArenaCrateOpenedPayload payload)
     {
         final Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.screen != null || !ClientArena.inArena() || !mc.options.keyUse.isDown()
-          || !(mc.hitResult instanceof EntityHitResult hit) || !(hit.getEntity() instanceof ArenaCrateEntity crate))
+        if (mc.player == null || mc.screen != null)
         {
-            heldTicks = 0;
             return;
         }
-        if (heldTicks++ % HOLD_EVERY == 0)
-        {
-            PacketDistributor.sendToServer(new ArenaCrateHoldPayload(crate.getId()));
-        }
+        mc.setScreen(new AirdropRevealScreen(payload.reward(), payload.decoys(), Double.NaN));
     }
 
     /**

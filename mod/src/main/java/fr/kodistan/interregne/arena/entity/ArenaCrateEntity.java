@@ -80,7 +80,7 @@ public class ArenaCrateEntity extends Entity implements ArenaEntity
         }
         if (player instanceof ServerPlayer server)
         {
-            ArenaAirdrops.startOpening(server, this);
+            ArenaAirdrops.open(server, this);
         }
         return InteractionResult.sidedSuccess(level().isClientSide);
     }
