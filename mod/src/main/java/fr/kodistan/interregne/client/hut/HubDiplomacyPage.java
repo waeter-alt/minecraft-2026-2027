@@ -61,6 +61,8 @@ final class HubDiplomacyPage
             return y + 20;
         }
         final boolean mayAct = hub.colony.getPermissions().hasPermission(hub.minecraft().player, com.minecolonies.api.colony.permissions.Action.EDIT_PERMISSIONS);
+        // Same rule as Alliances.mayAct: the war is paid with the colony's Influence, so any member may declare it.
+        final boolean mayDeclare = fr.kodistan.interregne.politics.Membership.isMember(hub.colony, hub.minecraft().player);
         int allies = 0;
         int received = 0;
         for (final var entry : sync.entries())
@@ -107,7 +109,7 @@ final class HubDiplomacyPage
                     Ui.label(graphics, hub.font(), titles[section], x, y);
                     y += 11;
                 }
-                y = diplomacyRow(graphics, mouseX, mouseY, x, y, width, sync, entry, mayAct);
+                y = diplomacyRow(graphics, mouseX, mouseY, x, y, width, sync, entry, mayAct, mayDeclare);
             }
             if (titled)
             {
@@ -118,7 +120,8 @@ final class HubDiplomacyPage
     }
 
     private int diplomacyRow(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int width,
-      final fr.kodistan.interregne.network.DiplomacySyncPayload sync, final fr.kodistan.interregne.network.DiplomacySyncPayload.Entry entry, final boolean mayAct)
+      final fr.kodistan.interregne.network.DiplomacySyncPayload sync, final fr.kodistan.interregne.network.DiplomacySyncPayload.Entry entry, final boolean mayAct,
+      final boolean mayDeclare)
     {
         final int status = entry.status();
         final boolean war = status >= A_WAR_OUT_NOTICE;
@@ -187,7 +190,9 @@ final class HubDiplomacyPage
                 secondary = confirmWar == id ? "Confirmer · " + sync.warCost() + " ★" : "Guerre · " + sync.warCost() + " ★";
                 secondaryAction = DiplomacyActionPayload.DECLARE_WAR;
                 secondaryStyle = Ui.ButtonStyle.DANGER;
-                secondaryEnabled = mayAct && fr.kodistan.interregne.client.hud.InterregneHud.influence() >= sync.warCost();
+                // The HUD only knows the Influence of the player's own colony; for another one the server checks and explains.
+                final boolean known = fr.kodistan.interregne.client.hud.InterregneHud.influenceColony() == hub.colony.getID();
+                secondaryEnabled = mayDeclare && (!known || fr.kodistan.interregne.client.hud.InterregneHud.influence() >= sync.warCost());
             }
             default ->
             {
