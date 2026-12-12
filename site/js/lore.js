@@ -4,12 +4,12 @@
 // Les 21 curiosités (ordre d'affichage). « name » sert au toast et à la liste clavier.
 export const CURIOSITIES = [
   { id: 'chest', name: "Le coffre impérial", text: "Ce qu'il renferme ne t'attendra pas éternellement." },
-  { id: 'map', name: 'La carte du royaume', text: "Les frontières se dessinent à l'encre fraîche. Personne ne sait encore qui les tiendra." },
-  { id: 'pawns', name: 'Les figurines', text: 'Chaque colonie commence avec trois maisons et une ambition démesurée.' },
+  { id: 'map', name: 'Le plan de la Cité impériale', text: "Chaque sceau marque une porte où l'on t'attend. Reste à savoir où tu dépenseras tes premières Couronnes." },
+  { id: 'pawns', name: 'Les figurines', text: 'Chaque fief commence par un hôtel de ville… et une ambition démesurée.' },
   { id: 'shield', name: "L'écu armorié", text: "Une alliance se scelle autour d'une chope. Elle se rompt parfois autour d'une autre." },
   { id: 'sword', name: "L'épée courte", text: 'Une muraille ne protège que ceux qui savent la défendre.' },
   { id: 'dagger', name: 'La dague', text: 'Toutes les lames ne se tirent pas au grand jour.' },
-  { id: 'coins', name: 'Les Couronnes', text: "Ici, l'or se gagne, se prête, se perd… et se rend parfois à l'Empire." },
+  { id: 'coins', name: 'Les Couronnes', text: "Ici, l'or se gagne, se dépense, se perd… et se rend parfois à l'Empire." },
   { id: 'purse', name: 'La bourse', text: "Les marchands disent qu'une route bien tenue vaut dix coffres pleins." },
   { id: 'book', name: 'Le grimoire', text: "Quelqu'un a déjà écrit la fin de cette histoire. Les pages sont encore blanches." },
   { id: 'mushrooms', name: 'Les champignons luisants', text: "Dans les anciens donjons, il y a des lumières qui ne viennent pas du soleil." },
@@ -120,13 +120,36 @@ export const BOOK = [
 ];
 
 // Carte : 5 lieux + la brume. Les positions viennent du manifeste (map.hotspots_uv).
+// Plan de la Cité impériale : un sceau par lieu (positions dans manifest.json > map.hotspots_uv,
+// calculées depuis le plan chiffré par art/site/paint_city.py). Textes tirés de la liste des bâtiments
+// et des fiches de la cité (mc-cite-imperiale/mod/docs/cite-imperiale-*.md) : rien d'autre.
+export const PLACE_GROUPS = [
+  { id: 'palais', name: 'Le palais' },
+  { id: 'place', name: 'La place du marché' },
+  { id: 'classes', name: 'Le quartier des classes' },
+  { id: 'boutiques', name: 'Les boutiques' },
+  { id: 'entree', name: "L'entrée sud" },
+];
 export const PLACES = [
-  { id: 'cite_imperiale', name: 'La Cité impériale', text: "Le cœur de l'Empire. Des marchés où tout s'achète, des ruelles où tout se murmure, et des tours d'où les Intendants regardent le royaume entier." },
-  { id: 'terres_libres', name: 'Les Terres libres', text: "Des prairies, des forêts et des rivières que personne n'a encore réclamées. C'est ici que naissent les colonies, avec trois maisons et beaucoup d'espoir." },
-  { id: 'marches', name: 'Les Marches', text: "Des frontières disputées, hérissées de forteresses. Chaque colline y a changé de bannière au moins une fois." },
-  { id: 'profondeurs', name: 'Les Profondeurs', text: "Des montagnes creuses où dorment des donjons. Ce qui s'y cache attend patiemment des visiteurs. Pas forcément pour les accueillir." },
-  { id: 'arene', name: "L'Arène", text: 'Au bord de la mer, un cirque de pierre. La foule gronde, le sable brûle, et la gloire se gagne à la force du bras.' },
-  { id: 'brumes', name: 'Les Brumes', text: 'Ici, la carte s’arrête. Pas le monde.', mist: true },
+  { id: 'palais', group: 'palais', name: 'Le Palais impérial', text: "Le siège des Intendants, sur sa plateforme au nord de la ville. Un mont d'or y grossit avec le Trésor impérial, et dans la salle du trône, le Trône attend son prochain occupant." },
+  { id: 'place', group: 'place', name: 'La place du Croissant', text: "Le cœur de la ville : un marché en sourire au pied du grand escalier blanc, avec sa fontaine à étages au creux. Tout le monde finit par y passer." },
+  { id: 'etals', group: 'place', name: 'Les étals du marché', text: "Le marché impérial : on y achète et on y vend des caisses de marchandises, à un prix qui suit le stock. Le crieur te lit les prix du jour." },
+  { id: 'hotel_de_ville', group: 'place', name: "L'hôtel de ville", text: "Le siège de la colonie impériale : la capitale aussi est une colonie, et ses habitants vont et viennent dans les rues." },
+  { id: 'eglise', group: 'place', name: "L'église et son clocher", text: "Sous la nef, la salle des portails ouvre sur l'arène, où l'on se bat sous les yeux de l'Empereur, et sur les trois anciens donjons. Devant le parvis, le tableau des groupes t'aide à trouver tes compagnons." },
+  { id: 'banque', group: 'place', name: 'La Banque impériale', text: "Range ton or à l'abri : aux guichets, tu déposes et tu retires tes Couronnes. Le banquier t'ouvre ton compte." },
+  { id: 'hotel_ventes', group: 'place', name: "L'Hôtel des Ventes", text: "Ici, l'Empire rachète n'importe quel objet à prix fixe… puis le revend plus cher. Pratique pour écouler un surplus, moins pour le racheter." },
+  { id: 'taverne', group: 'place', name: "La taverne-auberge", text: "Le lieu de rendez-vous de la ville : plats et boissons à effets, de l'hydromel au vin chaud. Prends une nuitée, et c'est ici que tu reviendras à toi après une mauvaise chute." },
+  { id: 'forge', group: 'place', name: 'La forge', text: "Ton équipement a souffert ? On te le répare contre des Couronnes. Si tu préfères tenir le marteau toi-même, les forges sont en libre-service." },
+  { id: 'ecuries', group: 'place', name: 'Les écuries', text: "Cinq chevaux t'y attendent, à acheter en Couronnes, chacun avec ses qualités et sa robe. Le cheval de parade est le plus fort de tous." },
+  { id: 'atelier_armes', group: 'classes', name: "L'atelier d'armes", text: "Cuir, métal et armures sur mannequins. L'atelier équipe les classes physiques : guerrier, voleur, paladin et archer. Parfois, une arme légendaire y trône, seule en rayon." },
+  { id: 'tour_mage', group: 'classes', name: 'La tour du mage', text: "Tissus, bois et lumières violettes : le mage habille les classes de magie et vend ses runes. Il garde aussi l'Orbe d'Oblivion, pour qui veut reprendre son arbre de compétences à zéro." },
+  { id: 'enchanteur', group: 'boutiques', name: "L'enchanteur", text: "Des livres enchantés, un enchantement par livre, et tout le matériel qui va avec. Ses tables d'enchantement sont à ta disposition." },
+  { id: 'apothicaire', group: 'boutiques', name: "L'apothicaire", text: "Tu la reconnaîtras à l'énorme pot sur sa façade. Potions à boire ou à lancer, ingrédients, herbes, et des alambics pour brasser les tiennes." },
+  { id: 'bazar', group: 'boutiques', name: 'Le bazar', text: "Un peu de tout : sacs à dos et leurs améliorations, outils, de quoi voyager et de quoi meubler ta maison." },
+  { id: 'bijouterie', group: 'boutiques', name: 'La bijouterie', text: "Gemmes, anneaux et colliers sous vitrine, et de quoi travailler les pierres toi-même." },
+  { id: 'casino', group: 'boutiques', name: 'Le casino', text: "Machine à sous et roulette : mise tes Couronnes, et croise les doigts. Le gros lot est un objet unique, de ceux qu'on ne trouve presque nulle part." },
+  { id: 'stand_tir', group: 'boutiques', name: "Le stand de tir à l'arc", text: "Soixante secondes, quatre cibles qui glissent au bout de la piste. Ton meilleur score s'affiche au tableau, et battre le record rapporte une prime." },
+  { id: 'porte_sud', group: 'entree', name: 'La porte sud', text: "L'entrée d'honneur : une longue barbacane, puis un pont sur le fleuve. C'est d'ici que partent les routes commerciales vers les fiefs." },
 ];
 
 export const LETTER = {

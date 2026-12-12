@@ -7,9 +7,9 @@
 //   ?assets=all    tente de charger toutes les entrées du manifeste, même en statut « todo »
 //   ?debug         affiche fps, draw calls et triangles en bas à gauche
 
-// Lien du zip du launcher. Vide tant qu'aucune release publique n'existe :
-// le bouton affiche alors un message au lieu de télécharger.
-export const DOWNLOAD_URL = '';
+// Zip du launcher, en release GitHub d'étiquette fixe « launcher » (remplacé sous le même nom
+// à chaque version). Vide : le bouton affiche un message au lieu de télécharger.
+export const DOWNLOAD_URL = 'https://github.com/waeter-alt/minecraft-2026-2027/releases/download/launcher/La-Couronne-Vacante.zip';
 
 export const MANIFEST_URL = 'assets/manifest.json';
 

@@ -63,7 +63,7 @@ export default function keyProp({ engine, kit, audio, hud, reg }) {
         kit.pointerOnPlane(e.clientX, e.clientY, 1.1, target);
         const over = overChest(e.clientX, e.clientY);
         engine.setHover(over ? 'chest' : null);
-        hud.showTip({ label: 'Clé ouvragée', hint: over ? 'Relâche : ouvrir le coffre' : 'Pose-la sur le coffre' }, e.clientX, e.clientY);
+        hud.showTip({ label: 'La clé ouvragée', hint: over ? 'Relâche : ouvrir le coffre' : 'Pose-la sur le coffre' }, e.clientX, e.clientY);
       },
       up(e) {
         if (!downAt) return;

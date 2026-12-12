@@ -17,6 +17,7 @@ import bmesh
 from mathutils import Vector, Matrix
 import common as cm
 import paint2d as p2
+import paint_city
 from common import box, cyl, make_part, prim_cyl, prim_box, prim_lathe, prim_grid, prim_ring_profile, prim_extrude, jit
 
 PI = math.pi
@@ -360,9 +361,13 @@ def map_local(u, v):
     return ((u - 0.5) * 6.0, (0.5 - v) * 4.4)
 
 
+PAWN_SPOTS = {'pawn_knight': 'porte_sud', 'pawn_tower': 'palais', 'pawn_banner_red': 'taverne',
+              'pawn_banner_blue': 'banque'}
+
+
 def build_pawns():
-    lay = {'pawn_knight': map_local(0.25, 0.42), 'pawn_tower': map_local(0.52, 0.50),
-           'pawn_banner_red': map_local(0.78, 0.55), 'pawn_banner_blue': map_local(0.70, 0.62)}
+    # figurines posées sur des lieux du plan de la cité (mêmes clés que layout_uv du manifeste)
+    lay = {node: map_local(*paint_city.uv_of(*paint_city.PLACES[place])) for node, place in PAWN_SPOTS.items()}
 
     def base(node, x, z, paint):
         make_part(f'{node}_base', prim_lathe([(0.24, 0.0), (0.24, 0.06), (0.19, 0.1), (0.13, 0.13)], 10,
@@ -394,6 +399,7 @@ def build_pawns():
         make_part(f'{node}_cloth', prim_extrude([(0, 0), (0.3, 0), (0.3, -0.26), (0.15, -0.2), (0, -0.26)], 0.02),
                   cloth, (x - 0.06, 0.78, z), node=node, bevel=0.0)
         box(f'{node}_trim', (0.3, 0.03, 0.03), (x + 0.09, 0.785, z), metal, node=node, bevel=0.0)
+    cm.manifest_update('models', 'pawns', layout_uv=dict(PAWN_SPOTS))
     layout = [('pawns_root', (0, 0, 0), None, 'empty')]
     for k, (x, z) in lay.items():
         layout.append((k, (x, 0, z), 'pawns_root', 'mesh'))
@@ -769,272 +775,56 @@ def build_sword():
 
 # =========================================================================== CHAT (bonus)
 def build_cat():
+    """Chat roux endormi en boule, façon figurine peinte : volumes en blocs très biseautés (lisibles
+    comme un chat Minecraft), joues, museau et plastron blancs, oreilles en coin, queue enroulée."""
     B = 'cat_body'
-    box('torso', (1.3, 0.62, 0.8), (0.0, 0.33, 0), 'fur', node=B, bevel=0.12, seg=2)
-    box('haunch', (0.7, 0.7, 0.85), (-0.5, 0.36, -0.05), 'fur', node=B, bevel=0.14, seg=2)
-    box('chest', (0.55, 0.5, 0.7), (0.5, 0.28, 0.12), 'fur_white', node=B, bevel=0.12, seg=2)
-    for i, (x, z) in enumerate(((0.62, 0.42), (0.35, 0.48), (-0.55, 0.45))):
-        box(f'paw_{i}', (0.32, 0.16, 0.2), (x, 0.08, z), 'fur_white', node=B, bevel=0.06)
-    # tête (pivot au cou), posée sur les pattes, yeux fermés
+    box('torso', (1.1, 0.54, 0.8), (0.05, 0.29, 0.0), 'fur', node=B, bevel=0.22, seg=3)
+    box('haunch', (0.78, 0.7, 0.94), (-0.45, 0.36, -0.03), 'fur', node=B, bevel=0.28, seg=3)
+    box('bib', (0.36, 0.44, 0.64), (0.5, 0.26, 0.1), 'fur_white', node=B, bevel=0.15, seg=3)
+    box('belly', (0.9, 0.12, 0.5), (0.0, 0.07, 0.2), 'fur_white', node=B, bevel=0.05, seg=2)
+    for i, (x, z) in enumerate(((0.66, 0.4), (0.62, 0.12))):
+        box(f'paw_{i}', (0.3, 0.15, 0.2), (x, 0.08, z), 'fur_white', node=B, bevel=0.07, seg=2)
+    box('paw_hind', (0.36, 0.15, 0.2), (-0.42, 0.08, 0.47), 'fur_white', node=B, bevel=0.07, seg=2)
+    # tête (pivot au cou), grosse et ronde, posée sur les pattes, yeux fermés
     H = 'cat_head'
     hx, hy, hz = 0.72, 0.42, 0.18
-    box('head', (0.56, 0.48, 0.56), (hx + 0.12, hy + 0.04, hz + 0.05), 'fur', node=H, bevel=0.12, seg=2)
-    box('muzzle', (0.2, 0.16, 0.28), (hx + 0.42, hy - 0.06, hz + 0.05), 'fur_white', node=H, bevel=0.06)
-    box('nose', (0.05, 0.05, 0.08), (hx + 0.52, hy, hz + 0.05), 'wax', node=H, bevel=0.015)
+    box('head', (0.56, 0.5, 0.64), (hx + 0.14, hy + 0.08, hz + 0.05), 'fur', node=H, bevel=0.18, seg=3)
+    box('cheeks', (0.3, 0.22, 0.76), (hx + 0.22, hy - 0.04, hz + 0.05), 'fur', node=H, bevel=0.1, seg=2)
+    box('muzzle', (0.16, 0.15, 0.3), (hx + 0.44, hy - 0.04, hz + 0.05), 'fur_white', node=H, bevel=0.06, seg=2)
+    box('nose', (0.04, 0.05, 0.08), (hx + 0.52, hy + 0.03, hz + 0.05), 'cat_pink', node=H, bevel=0.015)
     for s in (-1, 1):
-        box(f'eye_{s}', (0.03, 0.025, 0.12), (hx + 0.405, hy + 0.1, hz + 0.05 + s * 0.13), 'ink', node=H, bevel=0.0)
+        # paupières closes, en petit arc (deux traits)
+        box(f'eye_{s}_a', (0.025, 0.022, 0.08), (hx + 0.422, hy + 0.15, hz + 0.05 + s * 0.11), 'ink', node=H, bevel=0.0)
+        box(f'eye_{s}_b', (0.025, 0.022, 0.05), (hx + 0.422, hy + 0.135, hz + 0.05 + s * 0.18), 'ink', node=H, bevel=0.0)
     for nm, s in (('ear_L', -1), ('ear_R', 1)):
-        make_part(f'{nm}_m', prim_lathe([(0.12, 0.0), (0.0, 0.2)], 4, phase=PI / 4), 'fur',
-                  (hx + 0.12, hy + 0.28, hz + 0.05 + s * 0.17), node=nm, bevel=0.0, flat=True)
-        make_part(f'{nm}_in', prim_lathe([(0.07, 0.0), (0.0, 0.13)], 4, phase=PI / 4), 'wax',
-                  (hx + 0.17, hy + 0.29, hz + 0.05 + s * 0.17), node=nm, bevel=0.0, flat=True)
-    # queue enroulée autour du corps (segments), pivot à la base
+        ez = hz + 0.05 + s * 0.18
+        make_part(f'{nm}_m', prim_lathe([(0.15, 0.0), (0.0, 0.2)], 4, phase=PI / 4), 'fur',
+                  (hx + 0.12, hy + 0.3, ez), node=nm, bevel=0.0, flat=True, scale=(0.75, 1.0, 1.0))
+        make_part(f'{nm}_in', prim_lathe([(0.09, 0.0), (0.0, 0.13)], 4, phase=PI / 4), 'cat_pink',
+                  (hx + 0.18, hy + 0.31, ez), node=nm, bevel=0.0, flat=True, scale=(0.4, 1.0, 1.0))
+    # queue enroulée autour du corps (segments arrondis), pivot à la base, bout blanc
     T = 'cat_tail'
     tx, ty, tz = -0.85, 0.2, 0.0
-    pts = [(-0.85, 0.2, 0.0), (-0.85, 0.14, 0.35), (-0.55, 0.1, 0.55), (-0.1, 0.09, 0.6), (0.3, 0.09, 0.62)]
+    pts = [(-0.85, 0.2, 0.0), (-0.88, 0.15, 0.3), (-0.66, 0.11, 0.55), (-0.3, 0.1, 0.64), (0.08, 0.1, 0.66), (0.38, 0.1, 0.62)]
     for i in range(len(pts) - 1):
         a, b = Vector(pts[i]), Vector(pts[i + 1])
         c = (a + b) / 2
         d = b - a
         ry = -math.atan2(d.z, d.x)
-        box(f'tail_{i}', (d.length + 0.12, 0.17, 0.17), tuple(c), 'fur' if i < 3 else 'fur_white', rot=(0, ry, 0),
-            node=T, bevel=0.06)
+        box(f'tail_{i}', (d.length + 0.14, 0.18, 0.18), tuple(c), 'fur' if i < 4 else 'fur_white', rot=(0, ry, 0),
+            node=T, bevel=0.07, seg=2)
     layout = [('cat_root', (0, 0, 0), None, 'empty'), ('cat_body', (0, 0, 0), 'cat_root', 'mesh'),
               ('cat_head', (hx, hy, hz), 'cat_root', 'mesh'), ('cat_tail', (tx, ty, tz), 'cat_root', 'mesh')]
-    layout += [('ear_L', (hx + 0.12, hy + 0.28, hz - 0.12), 'cat_head', 'mesh'),
-               ('ear_R', (hx + 0.12, hy + 0.28, hz + 0.22), 'cat_head', 'mesh')]
+    layout += [('ear_L', (hx + 0.12, hy + 0.3, hz - 0.13), 'cat_head', 'mesh'),
+               ('ear_R', (hx + 0.12, hy + 0.3, hz + 0.23), 'cat_head', 'mesh')]
     return dict(layout=layout, atlas=1024, center=(0, 0.4, 0.1), size=2.0)
 
 
 # =========================================================================== CARTE
 def map_texture(W=2048, H=1536, seed=8):
-    """Carte peinte : parchemin, mer, côte en blocs, relief, forêts, lieux aux hotspots du manifeste."""
-    rng = np.random.default_rng(seed)
-    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
-    U, Vv = xx / W, 1 - yy / H
-    n1 = p2.fft_noise(H, W, 3.0, seed=seed)
-    n2 = p2.fft_noise(H, W, 1.6, seed=seed + 1)
-    col = p2.ramp(0.55 + (n1 - 0.5) * 0.35 + (n2 - 0.5) * 0.15, p2.np.array(['#c9a46a', '#e3c58d', '#f1dfb4'])
-                  .tolist())
-    hs = cm.manifest_load()['models']
-    hsd = [m for m in hs if m['id'] == 'map'][0]['hotspots_uv']
-    P = {k: v for k, v in hsd.items() if not k.startswith('_')}
-
-    def near(k, r):
-        u, v = P[k]
-        return np.sqrt(((U - u) * W / H) ** 2 + (Vv - v) ** 2) < r
-
-    # terres : hauteur = bruit + bosse centrale ; la mer au sud-est
-    land_h = (n1 - 0.5) * 0.5 + 0.55 - np.clip((0.35 - Vv) * 1.4, 0, 1) - np.clip((U - 0.85) * 1.5, 0, 1) * 0.6
-    land_h += near('arene', 0.08) * 0.6
-    for k in ('cite_imperiale', 'terres_libres', 'marches', 'profondeurs', 'brumes'):
-        land_h += near(k, 0.14) * 0.5
-    blk = 24   # côte « en blocs »
-    lh_b = land_h[::blk, ::blk]
-    land = np.repeat(np.repeat(lh_b > 0.32, blk, 0), blk, 1)[:H, :W]
-    land &= (U > 0.035) & (U < 0.965) & (Vv > 0.05) & (Vv < 0.95)
-    sea = ~land
-    sea_col = p2.ramp(0.5 + (n2 - 0.5) * 0.6, ['#6f9a96', '#8fb5aa', '#a9c6b4'])
-    col = np.where(sea[..., None], p2.blend(col, sea_col, 0.75), col)
-    # trait de côte encré + hachures d'eau parallèles
-    lf = land.astype(np.float32)
-    edge = (p2.blur(lf, 1.2) - lf)
-    coast = np.abs(edge) > 0.08
-    halo = p2.blur(lf, 10) * sea
-    col = p2.blend(col, p2.hex_rgb('#5a7a76'), np.clip(halo * 1.6, 0, 1) * 0.35)
-    ripple = (np.sin(p2.blur(lf, 14) * 60) > 0.85) & sea & (p2.blur(lf, 14) > 0.08)
-    col = p2.blend(col, p2.hex_rgb('#4a6a66'), ripple * 0.45)
-    col = p2.blend(col, p2.hex_rgb('#3b2412'), coast * 0.95)
-    # petites vagues dans la mer
-    for _ in range(40):
-        cx, cy = rng.random() * W, rng.random() * H
-        if not sea[int(cy), int(cx)]:
-            continue
-        d = np.sqrt((xx[int(cy) - 14:int(cy) + 14, int(cx) - 24:int(cx) + 24] - cx) ** 2 +
-                    ((yy[int(cy) - 14:int(cy) + 14, int(cx) - 24:int(cx) + 24] - cy) * 1.6) ** 2)
-        if d.size == 0:
-            continue
-        arc = (np.abs(d - 16) < 2.2) & (yy[int(cy) - 14:int(cy) + 14, int(cx) - 24:int(cx) + 24] < cy)
-        sl = col[int(cy) - 14:int(cy) + 14, int(cx) - 24:int(cx) + 24]
-        sl[:] = p2.blend(sl, p2.hex_rgb('#3b5a56'), arc * 0.6)
-
-    def stamp(cx, cy, fn, size):
-        x0, x1 = max(0, int(cx - size)), min(W, int(cx + size))
-        y0, y1 = max(0, int(cy - size)), min(H, int(cy + size))
-        lx = (xx[y0:y1, x0:x1] - cx) / size
-        ly = (yy[y0:y1, x0:x1] - cy) / size
-        sl = col[y0:y1, x0:x1]
-        fn(sl, lx, ly)
-
-    def mountain(sl, lx, ly):
-        body = (ly > -0.9 + np.abs(lx) * 1.6) & (ly < 0.6)
-        lit = body & (lx < 0.05)
-        snow = body & (ly < -0.45 + np.abs(lx) * 1.2)
-        sl[:] = p2.blend(sl, p2.hex_rgb('#8a6a4a'), body * 0.85)
-        sl[:] = p2.blend(sl, p2.hex_rgb('#b89a72'), lit * 0.8)
-        sl[:] = p2.blend(sl, p2.hex_rgb('#fbf1d6'), snow * 0.9)
-        out = body ^ ((ly > -0.82 + np.abs(lx) * 1.6) & (ly < 0.55))
-        sl[:] = p2.blend(sl, p2.hex_rgb('#3b2412'), out * 0.9)
-
-    def tree(sl, lx, ly):
-        r = np.sqrt(lx ** 2 + (ly + 0.2) ** 2)
-        crown = r < 0.55
-        sl[:] = p2.blend(sl, p2.hex_rgb('#4a7a3a'), crown * 0.85)
-        sl[:] = p2.blend(sl, p2.hex_rgb('#6f9e4c'), (crown & (lx + ly < -0.4)) * 0.8)
-        sl[:] = p2.blend(sl, p2.hex_rgb('#2a3a1a'), ((r > 0.5) & (r < 0.6)) * 0.8)
-        sl[:] = p2.blend(sl, p2.hex_rgb('#3b2412'), ((np.abs(lx) < 0.08) & (ly > 0.3) & (ly < 0.8)) * 0.9)
-
-    def house(sl, lx, ly):
-        wall = (np.abs(lx) < 0.45) & (ly > -0.05) & (ly < 0.55)
-        roof = (ly > -0.6 + np.abs(lx) * 1.1) & (ly <= -0.05) & (np.abs(lx) < 0.6)
-        sl[:] = p2.blend(sl, p2.hex_rgb('#f1dfb4'), wall * 0.95)
-        sl[:] = p2.blend(sl, p2.hex_rgb('#a3271f'), roof * 0.9)
-        sl[:] = p2.blend(sl, p2.hex_rgb('#3b2412'), ((np.abs(lx) < 0.1) & (ly > 0.25) & (ly < 0.55)) * 0.9)
-
-    # forêts
-    for _ in range(70):
-        u = rng.random() * 0.9 + 0.05
-        v = rng.random() * 0.75 + 0.12
-        if not land[int((1 - v) * H) - 1, int(u * W)]:
-            continue
-        if any(np.hypot((u - pu) * W / H, v - pv) < 0.1 for pu, pv in P.values()):
-            continue
-        if v > 0.7 and 0.25 < u < 0.7:
-            continue
-        for k in range(3):
-            stamp(u * W + rng.normal() * 30, (1 - v) * H + rng.normal() * 20, tree, 22 + rng.random() * 8)
-    # montagnes des Profondeurs (bande haute)
-    pu, pv = P['profondeurs']
-    for _ in range(16):
-        u = pu + rng.normal() * 0.11
-        v = pv + rng.normal() * 0.05
-        stamp(u * W, (1 - v) * H, mountain, 44 + rng.random() * 30)
-    # grotte : bouche sombre
-    stamp(pu * W, (1 - pv) * H + 30, lambda sl, lx, ly: sl.__setitem__(slice(None), p2.blend(
-        sl, p2.hex_rgb('#1f1208'), ((lx ** 2 + (ly - 0.2) ** 2 < 0.25) & (ly > -0.2)) * 0.95)), 30)
-    # Terres libres : champs en damier + maisons
-    tu, tv = P['terres_libres']
-    for _ in range(14):
-        cx, cy = (tu + rng.normal() * 0.06) * W, (1 - tv + rng.normal() * 0.05) * H
-        w_, h_ = 40 + rng.random() * 40, 24 + rng.random() * 26
-        m = (np.abs(xx - cx) < w_) & (np.abs(yy - cy) < h_) & land
-        col = p2.blend(col, p2.hex_rgb(rng.choice(['#c8c070', '#a8b860', '#d8b860'])), m * 0.45)
-    for _ in range(6):
-        stamp((tu + rng.normal() * 0.04) * W, (1 - tv + rng.normal() * 0.04) * H, house, 18)
-    # Cité impériale : enceinte ronde, tours, toits rouges, donjon
-    cu, cv = P['cite_imperiale']
-    cx, cy = cu * W, (1 - cv) * H
-
-    def city(sl, lx, ly):
-        r = np.sqrt(lx ** 2 + ly ** 2)
-        sl[:] = p2.blend(sl, p2.hex_rgb('#d8c49a'), (r < 0.8) * 0.9)
-        sl[:] = p2.blend(sl, p2.hex_rgb('#6b5c4e'), ((r > 0.78) & (r < 0.9)) * 0.95)
-        sl[:] = p2.blend(sl, p2.hex_rgb('#3b2412'), ((r > 0.9) & (r < 0.95)) * 0.9)
-        for k in range(8):
-            a = k * PI / 4
-            tr = np.sqrt((lx - math.cos(a) * 0.84) ** 2 + (ly - math.sin(a) * 0.84) ** 2)
-            sl[:] = p2.blend(sl, p2.hex_rgb('#8f7d6a'), (tr < 0.12) * 0.95)
-            sl[:] = p2.blend(sl, p2.hex_rgb('#3b2412'), ((tr > 0.11) & (tr < 0.14)) * 0.9)
-        for k in range(14):
-            a = k * 2.4
-            rr_ = 0.25 + (k % 4) * 0.12
-            hx_, hy_ = math.cos(a) * rr_, math.sin(a) * rr_
-            m = (np.abs(lx - hx_) < 0.07) & (np.abs(ly - hy_) < 0.05)
-            sl[:] = p2.blend(sl, p2.hex_rgb('#a3271f'), m * 0.9)
-        keep = (np.abs(lx) < 0.16) & (np.abs(ly) < 0.16)
-        sl[:] = p2.blend(sl, p2.hex_rgb('#f2b636'), keep * 0.95)
-        sl[:] = p2.blend(sl, p2.hex_rgb('#3b2412'), (keep ^ ((np.abs(lx) < 0.13) & (np.abs(ly) < 0.13))) * 0.9)
-    stamp(cx, cy, city, 120)
-    # Marches : forts + frontière en pointillé rouge
-    mu, mv = P['marches']
-
-    def fort(sl, lx, ly):
-        b = (np.abs(lx) < 0.5) & (ly > -0.3) & (ly < 0.6)
-        t = (np.abs(lx) < 0.6) & (ly > -0.45) & (ly < -0.3) & ((((lx + 0.6) * 5).astype(int) % 2) == 0)
-        sl[:] = p2.blend(sl, p2.hex_rgb('#8f7d6a'), (b | t) * 0.95)
-        sl[:] = p2.blend(sl, p2.hex_rgb('#3b2412'), ((np.abs(lx) < 0.12) & (ly > 0.25) & (ly < 0.6)) * 0.9)
-        sl[:] = p2.blend(sl, p2.hex_rgb('#a3271f'), ((lx > 0.0) & (lx < 0.35) & (ly > -0.9) & (ly < -0.65)) * 0.9)
-        sl[:] = p2.blend(sl, p2.hex_rgb('#3b2412'), ((np.abs(lx) < 0.03) & (ly > -0.95) & (ly < -0.3)) * 0.9)
-    for (du, dv) in ((0, 0), (0.05, -0.1), (-0.03, 0.12)):
-        stamp((mu + du) * W, (1 - mv - dv) * H, fort, 34)
-    bx = (0.69 + 0.025 * np.sin(Vv * 14)) * W
-    dash = (np.abs(xx - bx) < 3.5) & ((yy // 18) % 2 == 0) & land
-    col = p2.blend(col, p2.hex_rgb('#8e2a1d'), dash * 0.85)
-    # Arène : ovale de pierre au bord de la mer
-    au, av = P['arene']
-
-    def arena(sl, lx, ly):
-        r = np.sqrt(lx ** 2 + (ly * 1.5) ** 2)
-        sl[:] = p2.blend(sl, p2.hex_rgb('#c9a46a'), (r < 0.6) * 0.95)
-        sl[:] = p2.blend(sl, p2.hex_rgb('#e3c58d'), (r < 0.42) * 0.95)
-        sl[:] = p2.blend(sl, p2.hex_rgb('#8f7d6a'), ((r > 0.6) & (r < 0.85)) * 0.95)
-        arches = ((r > 0.64) & (r < 0.8) & (np.sin(np.arctan2(ly * 1.5, lx) * 14) > 0.4))
-        sl[:] = p2.blend(sl, p2.hex_rgb('#3b2412'), arches * 0.7)
-        sl[:] = p2.blend(sl, p2.hex_rgb('#3b2412'), ((r > 0.85) & (r < 0.9)) * 0.9)
-    stamp(au * W, (1 - av) * H, arena, 80)
-    # routes en pointillé encré depuis la Cité
-    for k in ('terres_libres', 'marches', 'profondeurs', 'arene'):
-        u2, v2 = P[k]
-        x0, y0, x1, y1 = cx, cy, u2 * W, (1 - v2) * H
-        L = int(np.hypot(x1 - x0, y1 - y0))
-        for i in range(0, L, 22):
-            t = i / L
-            if t < 0.12 or t > 0.85:
-                continue
-            px = x0 + (x1 - x0) * t + math.sin(t * 9) * 20
-            py = y0 + (y1 - y0) * t + math.cos(t * 7) * 14
-            ys_, xs_ = slice(int(py) - 4, int(py) + 5), slice(int(px) - 4, int(px) + 5)
-            d = np.sqrt((xx[ys_, xs_] - px) ** 2 + (yy[ys_, xs_] - py) ** 2)
-            col[ys_, xs_] = p2.blend(col[ys_, xs_], p2.hex_rgb('#5a3a1c'), p2.smoothstep(4, 2.5, d))
-    # rivière : des montagnes à la mer
-    pts = [(pu + 0.05, pv - 0.06), (0.58, 0.6), (0.62, 0.45), (0.7, 0.33), (0.78, 0.22), (0.86, 0.12)]
-    for (a, b) in zip(pts, pts[1:]):
-        for t in np.linspace(0, 1, 60):
-            px = (a[0] + (b[0] - a[0]) * t) * W
-            py = (1 - (a[1] + (b[1] - a[1]) * t)) * H
-            ys_, xs_ = slice(int(py) - 6, int(py) + 7), slice(int(px) - 6, int(px) + 7)
-            d = np.sqrt((xx[ys_, xs_] - px) ** 2 + (yy[ys_, xs_] - py) ** 2)
-            col[ys_, xs_] = p2.blend(col[ys_, xs_], p2.hex_rgb('#6f9a96'), p2.smoothstep(5, 3.5, d) * 0.9)
-    # Brumes : voile blanc qui efface le nord-ouest
-    bu, bv = P['brumes']
-    fog = np.clip(1 - np.sqrt(((U - bu) * 1.5) ** 2 + (Vv - bv) ** 2) / 0.32, 0, 1)
-    fog = fog * (0.7 + 0.3 * p2.fft_noise(H, W, 2.6, seed=seed + 5))
-    col = p2.blend(col, p2.hex_rgb('#f6ecd8'), np.clip(fog * 1.4, 0, 0.92))
-    wisp = p2.smoothstep(0.9, 0.99, np.sin(U * 70 + np.sin(Vv * 24) * 2.5 + n2 * 6)) * p2.smoothstep(0.25, 0.6, fog)
-    col = p2.blend(col, p2.hex_rgb('#fffaf0'), wisp * 0.6)
-
-    # rose des vents (bas-gauche)
-    def rose(sl, lx, ly):
-        a = np.arctan2(ly, lx)
-        r = np.sqrt(lx ** 2 + ly ** 2)
-        lim = 0.25 + 0.75 * np.abs(np.cos(a * 2)) ** 8 + 0.35 * np.abs(np.cos(a * 2 + PI / 2)) ** 8
-        st = r < lim * 0.95
-        half = ((np.sin(a * 8) > 0) & st)
-        sl[:] = p2.blend(sl, p2.hex_rgb('#8e2a1d'), st * 0.85)
-        sl[:] = p2.blend(sl, p2.hex_rgb('#f1dfb4'), half * 0.8)
-        sl[:] = p2.blend(sl, p2.hex_rgb('#3b2412'), ((r > 0.98) & (r < 1.03)) * 0.9)
-        sl[:] = p2.blend(sl, p2.hex_rgb('#f2b636'), (r < 0.08) * 1.0)
-    stamp(0.11 * W, (1 - 0.2) * H, rose, 110)
-    # cadre : double filet encré + filet rouge, coins ornés
-    m = 26
-    frame = ((xx < m) | (xx > W - m) | (yy < m) | (yy > H - m))
-    inner = ((np.abs(xx - m) < 3) | (np.abs(xx - (W - m)) < 3) | (np.abs(yy - m) < 3) | (np.abs(yy - (H - m)) < 3))
-    red = ((np.abs(xx - m - 12) < 2.5) | (np.abs(xx - (W - m - 12)) < 2.5) | (np.abs(yy - m - 12) < 2.5) |
-           (np.abs(yy - (H - m - 12)) < 2.5)) & ~frame
-    col = p2.blend(col, p2.hex_rgb('#c9a46a'), frame * 0.6)
-    col = p2.blend(col, p2.hex_rgb('#3b2412'), inner * 0.95)
-    col = p2.blend(col, p2.hex_rgb('#8e2a1d'), red * 0.9)
-    for (qx, qy) in ((m + 40, m + 40), (W - m - 40, m + 40), (m + 40, H - m - 40), (W - m - 40, H - m - 40)):
-        d = np.sqrt((xx - qx) ** 2 + (yy - qy) ** 2)
-        col = p2.blend(col, p2.hex_rgb('#f2b636'), (d < 14) * 1.0)
-        col = p2.blend(col, p2.hex_rgb('#3b2412'), ((d > 14) & (d < 18)) * 0.9)
-    # vieillissement : taches, bords brûlés
-    stain = p2.smoothstep(0.62, 0.8, p2.fft_noise(H, W, 2.8, seed=seed + 9))
-    col = p2.blend(col, p2.hex_rgb('#b08850'), stain * 0.25)
-    edge = np.minimum(np.minimum(U, 1 - U) * W / H, np.minimum(Vv, 1 - Vv))
-    burn = p2.smoothstep(0.05, 0.0, edge + (n2 - 0.5) * 0.04)
-    col = p2.blend(col, p2.hex_rgb('#8a5a2b'), burn * 0.8)
-    return np.clip(col, 0, 1)
+    """Plan peint de la Cité impériale, vu de dessus, nord en haut (voir paint_city.py : géométrie
+    recopiée du plan chiffré validé, parchemin, encre et aquarelle, rose des vents, cartouche)."""
+    return paint_city.paint(W, H, seed)
 
 
 def build_map():
@@ -1044,6 +834,10 @@ def build_map():
             coin_geo(f'w{i}_{k}', (x + jit(0.02), 0.06 + k * 0.09, z + jit(0.02)), 'map_weights',
                      rot=(0, cm.RNG.random() * 3, 0))
     layout = [('map_root', (0, 0, 0), None, 'empty'), ('map_weights', (0, 0, 0), 'map_root', 'mesh')]
+
+    cm.manifest_update('models', 'map', hotspots_uv=paint_city.hotspots_uv(), label='Le plan de la Cité impériale',
+                       nodes={'map_sheet': 'feuille (coins légèrement roulés), plan peint de la Cité impériale 2048x1536',
+                              'map_weights': 'pièces posées sur les coins'})
 
     def extra(built):
         tex = map_texture()

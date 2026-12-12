@@ -140,7 +140,23 @@ async function start() {
   clearTimeout(safety);
   reg.buildList($('objets-list'));
   hud.hideLoader();
+  showSwipeHint();
   window.__ready = true;
+}
+
+// En portrait, la table se parcourt au doigt : deux chevrons pulsent quelques secondes, puis
+// disparaissent (ou dès le premier glissé).
+function showSwipeHint() {
+  const el = $('swipe-hint');
+  if (!el || innerWidth / innerHeight >= 0.9) return;
+  el.hidden = false;
+  const hide = () => {
+    el.classList.add('is-out');
+    setTimeout(() => { el.hidden = true; }, 500);
+    window.removeEventListener('touchmove', hide);
+  };
+  window.addEventListener('touchmove', hide, { passive: true });
+  setTimeout(hide, 3200);
 }
 
 start();

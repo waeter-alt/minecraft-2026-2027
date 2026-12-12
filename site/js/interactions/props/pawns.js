@@ -1,4 +1,4 @@
-// Figurines (interaction 10, curiosité) : le pion saute vers un autre lieu de la carte ;
+// Figurines (interaction 10, curiosité) : le pion saute vers un autre lieu du plan de la cité ;
 // les deux étendards s'affrontent (petite secousse + étincelles).
 import * as THREE from 'three';
 import { ease, hump } from '../kit.js';
@@ -8,7 +8,7 @@ export default function pawnsProp({ engine, kit, audio, hud }) {
   const entry = engine.manifest.models.find((m) => m.id === 'map') || {};
   const size = entry.footprint ? [entry.footprint[0], entry.footprint[2]] : [6, 4.4];
   const spots = Object.entries(entry.hotspots_uv || {})
-    .filter(([k]) => !k.startsWith('_') && k !== 'brumes')
+    .filter(([k]) => !k.startsWith('_'))
     .map(([k, uv]) => ({ id: k, p: new THREE.Vector3((uv[0] - 0.5) * size[0], 0.05, -(uv[1] - 0.5) * size[1]) }));
 
   function hopTo(n, to, h = 0.9, dur = 0.7, spin = Math.PI * 2) {

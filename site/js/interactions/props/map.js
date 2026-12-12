@@ -1,9 +1,9 @@
-// Carte du royaume (interaction 9, curiosité) : survol = les coins frémissent ; clic = la caméra
-// se penche sur la carte (0,8 s), fenêtre « carte » avec 5 lieux + la brume ; au retour, la
-// caméra revient.
+// Plan de la Cité impériale (interaction 9, curiosité) : survol = les coins frémissent ; clic = la
+// caméra se penche sur le plan (0,8 s), fenêtre « plan » avec un sceau par lieu (boutiques et repères) ;
+// au retour, la caméra revient.
 let mapImage = null;
 
-// Image peinte de la carte, lue sur la texture du GLB (sinon : SVG de repli dans overlays.js).
+// Image peinte du plan, lue sur la texture du GLB (sinon : SVG de repli, js/engine/city-plan.js).
 export function readMapImage(engine) {
   if (mapImage) return mapImage;
   const sheet = engine.node('map', 'map_sheet');

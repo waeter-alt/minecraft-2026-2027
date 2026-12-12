@@ -69,7 +69,7 @@ site/
   js/lore.js              TOUS les textes de lore : 21 curiosités, livre, carte, lettre, avis, blasons, secrets
   js/audio.js             sons procéduraux WebAudio (aucun fichier son), coupés par défaut
   js/ui/hud.js            chargement, compteur de curiosités, info-bulles, bulles, toasts
-  js/ui/overlays.js       fenêtres de lecture : livre (6 chapitres), carte (5 lieux + brumes), lettre, avis
+  js/ui/overlays.js       fenêtres de lecture : livre (6 chapitres), plan de la Cité impériale (19 lieux), lettre, avis
   js/interactions/        registre (pointeur, découvertes, liste clavier), kit (tweens), easter eggs
   js/interactions/props/  un fichier par objet de la table (survol, clic)
 ```

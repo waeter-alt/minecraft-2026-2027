@@ -7,7 +7,8 @@ import * as THREE from 'three';
 const BASE = 'assets/portrait/';
 const PHOTOS = ['photo_1.webp', 'photo_2.webp', 'photo_3.webp'];
 const VOICES = ['voix_1.mp3', 'voix_2.mp3', 'voix_3.mp3'];
-const POS = new THREE.Vector3(1.9, 0, -6.9);
+// Entre le bougeoir et le sablier, hors de l'axe du titre : au centre, le haut du cadre passait sous le sous-titre.
+const POS = new THREE.Vector3(6.4, 0, -7.0);
 const SCALE = 1.35;
 const W = 1.2; // photo 3:4
 const H = 1.6;

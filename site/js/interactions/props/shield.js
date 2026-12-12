@@ -67,7 +67,7 @@ export default function shieldProp({ engine, kit, audio, hud }) {
       audio.play('toc');
       const top = kit.top('shield');
       top.y += 0.4;
-      hud.bubble(BLAZONS[index].name, top, { kind: 'gold', duration: 2.4 });
+      hud.bubble(BLAZONS[index].name, top, { kind: 'gold', duration: 2.4, key: 'shield' });
       engine.fx.emit('sparks', top.clone().setY(top.y - 0.8), 16, { color: ['#ffd86b', '#fff3c4'], speed: 1, up: 1, life: 0.8 });
       busy = false;
     },

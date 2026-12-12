@@ -122,6 +122,9 @@
     <ul class="objets__list" id="objets-list"></ul>
   </nav>
 
+  <!-- Écran en portrait : indice discret qu'on peut glisser pour parcourir la table -->
+  <div class="swipe-hint" id="swipe-hint" aria-hidden="true" hidden><span class="swipe-hint__l">‹</span><span class="swipe-hint__r">›</span></div>
+
   <div class="prompt" id="prompt">
     <button class="btn-orne btn-orne--or btn-orne--grand" id="open-btn" type="button">
       <span class="btn-orne__shine" aria-hidden="true"></span>
@@ -163,8 +166,8 @@
             <p class="paper-kicker">Serveur Kodistan</p>
             <h2 class="paper-title" id="scroll-title" tabindex="-1">La Couronne vacante</h2>
             <p class="paper-lead">
-              Un seul zip : Minecraft 1.21.1, NeoForge et tous les mods du serveur, déjà réglés.
-              Tu double-cliques, tu te connectes, et tu arrives directement sur le serveur.
+              Le launcher prépare Minecraft 1.21.1, NeoForge et les mods du serveur.
+              Une fois installé, il suffit de cliquer sur Jouer.
             </p>
 
             <a class="btn-orne btn-orne--emeraude" id="download-btn" href="#">
@@ -177,7 +180,7 @@
               </svg>
               <span class="dl-text">
                 <span class="dl-main">Télécharger le launcher</span>
-                <span class="dl-meta">Zip pour Windows</span>
+                <span class="dl-meta">Windows 10 et 11 · zip de 385 Mo</span>
               </span>
             </a>
             <p class="dl-pending" id="dl-pending" hidden>Le lien n'est pas encore en ligne : demande le zip aux organisateurs du serveur.</p>
@@ -202,22 +205,21 @@
               <li>
                 <span class="step-num" aria-hidden="true">III</span>
                 <div>
-                  <strong>La première fois, connecte-toi</strong>
-                  avec le compte Microsoft qui possède Minecraft Java (<em>Ajouter Microsoft</em>, puis le code affiché).
+                  <strong>Clique sur Jouer.</strong>
+                  La première fois, connecte-toi dans ton navigateur avec le compte Microsoft qui possède Minecraft Java, puis relance <code>Jouer.bat</code>.
                 </div>
               </li>
               <li>
                 <span class="step-num" aria-hidden="true">IV</span>
                 <div>
-                  <strong>Relance <code>Jouer.bat</code>.</strong>
-                  Les mods se téléchargent (quelques minutes la première fois), puis le jeu s'ouvre directement sur le serveur. Ensuite, les mises à jour sont automatiques.
+                  <strong>Laisse le launcher préparer le jeu.</strong>
+                  Les mods sont déjà dans le zip : seul Minecraft se télécharge au premier lancement. Aux lancements suivants, Jouer vérifie les mises à jour du pack.
                 </div>
               </li>
             </ol>
 
             <p class="paper-note">
-              Java est téléchargé tout seul. Sur Mac ou Linux, le zip ne marche pas tel quel :
-              installe Prism Launcher, puis importe l'instance <code>Interregne</code>.
+              Le launcher Windows installe aussi la version de Java nécessaire au jeu.
             </p>
 
             <button class="btn-orne btn-orne--petit" id="close-btn" type="button"><span class="btn-orne__shine" aria-hidden="true"></span>Refermer le coffre</button>

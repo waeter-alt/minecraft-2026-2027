@@ -1,8 +1,10 @@
 // Fenêtres de lecture (DESIGN §1.7, §3.3) : livre, carte, lettre, avis.
 // Un seul composant parchemin ; plein écran sur mobile ; Échap, clic hors cadre ou « Refermer ».
-import { BOOK, PLACES, LETTER, NOTICES } from '../lore.js';
+import { BOOK, PLACES, PLACE_GROUPS, LETTER, NOTICES } from '../lore.js';
+import { cityPlanSvg } from '../engine/city-plan.js';
 
 const $ = (id) => document.getElementById(id);
+const engineReduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 // Vignettes à l'encre (SVG inline, traits sépia et une touche de rouge).
@@ -23,8 +25,6 @@ const icon = (name, size = 64) => `<svg class="vignette-ink" viewBox="0 0 64 64"
 // Portrait de l'avis de recherche : une chope moustachue, croquée à l'encre.
 const WANTED_SVG = `<svg viewBox="0 0 120 110" width="120" height="110" aria-hidden="true" class="vignette-ink"><rect x="6" y="6" width="108" height="98" fill="none" stroke="${INK}" stroke-width="2" stroke-dasharray="4 3"/><path d="M36 34 h40 v52 a6 6 0 0 1 -6 6 h-28 a6 6 0 0 1 -6 -6z" fill="none" stroke="${INK}" stroke-width="2.6"/><path d="M76 44 h8 a8 8 0 0 1 8 8 v14 a8 8 0 0 1 -8 8 h-8" fill="none" stroke="${INK}" stroke-width="2.6"/><path d="M32 34 q6 -12 16 -6 q6 -10 16 -2 q10 -6 16 6" fill="#f6ecd0" stroke="${INK}" stroke-width="2.2"/><path d="M42 62 q8 8 14 0 q6 8 14 0" fill="none" stroke="${RED}" stroke-width="3.2" stroke-linecap="round"/><circle cx="48" cy="52" r="2.4" fill="${INK}"/><circle cx="64" cy="52" r="2.4" fill="${INK}"/><path d="M44 50 l8 -3 M60 47 l8 3" stroke="${INK}" stroke-width="1.8" stroke-linecap="round"/></svg>`;
 
-// Carte de repli (si la texture peinte du GLB n'est pas disponible).
-const MAP_FALLBACK = `<svg viewBox="0 0 400 293" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg"><defs><radialGradient id="mp" cx="50%" cy="45%" r="70%"><stop offset="0" stop-color="#f1dfb4"/><stop offset=".8" stop-color="#e3c58d"/><stop offset="1" stop-color="#b98a4e"/></radialGradient></defs><rect width="400" height="293" fill="url(#mp)"/><path d="M0 240 Q80 220 150 250 T300 240 T400 230 V293 H0Z" fill="#7fa3b5" opacity=".55"/><g fill="none" stroke="${INK}" stroke-width="1.6" opacity=".8"><path d="M140 60 l14 -22 14 22 M160 58 l12 -18 12 18 M182 62 l12 -20 12 20"/><path d="M60 140 q20 -10 40 0 q20 10 40 0" /><path d="M250 120 h30 v-12 h8 v12 h30"/></g><g fill="#3e6b3a" opacity=".6"><circle cx="80" cy="120" r="6"/><circle cx="92" cy="126" r="5"/><circle cx="70" cy="132" r="5"/><circle cx="110" cy="112" r="5"/></g><rect x="0" y="0" width="90" height="110" fill="#fbf1d6" opacity=".55"/></svg>`;
 
 export function createOverlays({ audio, onOpenChest, getMapImage, mapHotspots, onToggle }) {
   const root = $('lecture');
@@ -95,7 +95,7 @@ export function createOverlays({ audio, onOpenChest, getMapImage, mapHotspots, o
         return;
       }
       if (e.key === 'Tab') {
-        const f = [...card.querySelectorAll('button, a[href], [tabindex="0"]')].filter((el) => !el.disabled && el.offsetParent !== null);
+        const f = [...card.querySelectorAll('button, a[href], [tabindex="0"]')].filter((el) => !el.disabled && el.tabIndex >= 0 && el.offsetParent !== null);
         if (!f.length) return;
         const first = f[0];
         const last = f[f.length - 1];
@@ -175,39 +175,90 @@ export function createOverlays({ audio, onOpenChest, getMapImage, mapHotspots, o
     return p;
   }
 
-  /* ---------- Carte ---------- */
+  /* ---------- Plan de la Cité impériale ---------- */
+  // Un sceau numéroté par lieu (nom au survol, au focus et à la sélection) et une liste par
+  // quartier qui sélectionne le même lieu : c'est elle qui sert au clavier et au doigt.
   function openMap() {
     const img = getMapImage && getMapImage();
     const hs = mapHotspots || {};
-    const pins = PLACES.map((pl) => {
+    const places = PLACE_GROUPS.flatMap((gr) => PLACES.filter((pl) => pl.group === gr.id && hs[pl.id]));
+    const num = new Map(places.map((pl, i) => [pl.id, i + 1]));
+    const pins = places.map((pl) => {
       const uv = hs[pl.id];
-      if (!uv) return '';
-      return `<button type="button" class="map-pin ${pl.mist ? 'map-pin--mist' : ''}" data-place="${pl.id}" style="left:${(uv[0] * 100).toFixed(2)}%;top:${((1 - uv[1]) * 100).toFixed(2)}%" aria-label="${esc(pl.name)}"><span class="map-pin__dot" aria-hidden="true"></span><span class="map-pin__name">${esc(pl.name)}</span></button>`;
+      return `<button type="button" class="map-pin" tabindex="-1" data-place="${pl.id}" style="left:${(uv[0] * 100).toFixed(2)}%;top:${((1 - uv[1]) * 100).toFixed(2)}%" aria-label="${num.get(pl.id)}. ${esc(pl.name)}"><span class="map-pin__dot" aria-hidden="true">${num.get(pl.id)}</span><span class="map-pin__name" aria-hidden="true">${esc(pl.name)}</span></button>`;
     }).join('');
-    const pic = img ? `<img class="map-picture" src="${img}" alt="" draggable="false">` : `<div class="map-picture map-picture--svg">${MAP_FALLBACK}</div>`;
+    const index = PLACE_GROUPS.map((gr) => {
+      const items = places.filter((pl) => pl.group === gr.id);
+      if (!items.length) return '';
+      return `<div class="map-index__group"><p class="map-index__title">${esc(gr.name)}</p><ul class="map-index__list">${items
+        .map((pl) => `<li><button type="button" class="map-index__item" data-place="${pl.id}" aria-pressed="false"><span class="map-index__num" aria-hidden="true">${num.get(pl.id)}</span>${esc(pl.name)}</button></li>`)
+        .join('')}</ul></div>`;
+    }).join('');
+    const pic = img ? `<img class="map-picture" src="${img}" alt="" draggable="false">` : `<div class="map-picture map-picture--svg">${cityPlanSvg()}</div>`;
     const html = `
-      <p class="lecture__kicker">Carte du royaume</p>
+      <p class="lecture__kicker">Plan de la capitale</p>
       <h2 class="lecture__title" id="lecture-title" tabindex="-1" data-autofocus>La Cité impériale</h2>
-      <div class="map-frame">${pic}<div class="map-mist" aria-hidden="true"></div>${pins}</div>
-      <div class="map-legend" id="map-legend" aria-live="polite">
-        <strong class="map-legend__name">Choisis un lieu</strong>
-        <span class="map-legend__text">Touche un sceau sur la carte pour en lire la légende.</span>
+      <div class="citymap">
+        <div class="citymap__view" id="citymap-view">
+          <div class="map-frame" role="img" aria-label="Plan de la Cité impériale vu de dessus, nord en haut">${pic}${pins}</div>
+        </div>
+        <div class="citymap__side"><div class="citymap__side-in">
+          <div class="map-legend" id="map-legend" aria-live="polite">
+            <strong class="map-legend__name">Choisis un lieu</strong>
+            <span class="map-legend__text">Touche un sceau sur le plan, ou un nom dans la liste, pour savoir ce qu'on y trouve.</span>
+          </div>
+          <nav class="map-index" aria-label="Lieux de la Cité impériale">${index}</nav>
+        </div></div>
       </div>`;
-    const p = open('map', html, { label: 'Carte du royaume' });
+    const p = open('map', html, { label: 'Plan de la Cité impériale' });
     const legend = $('map-legend');
-    content.querySelector('.map-frame').addEventListener('click', (e) => {
-      const b = e.target.closest('[data-place]');
-      if (!b) return;
-      const pl = PLACES.find((x) => x.id === b.dataset.place);
-      content.querySelectorAll('.map-pin').forEach((x) => x.classList.toggle('is-active', x === b));
-      b.classList.add('is-seen');
+    const view = $('citymap-view');
+    const frame = content.querySelector('.map-frame');
+    const pinOf = (id) => frame.querySelector(`.map-pin[data-place="${id}"]`);
+    // Sur un écran étroit, le plan se fait glisser à l'horizontale : on part du centre de la ville.
+    requestAnimationFrame(() => {
+      if (view.scrollWidth > view.clientWidth) view.scrollLeft = (view.scrollWidth - view.clientWidth) / 2;
+    });
+    function select(id, fromList) {
+      const pl = PLACES.find((x) => x.id === id);
+      if (!pl) return;
+      frame.querySelectorAll('.map-pin').forEach((x) => x.classList.toggle('is-active', x.dataset.place === id));
+      content.querySelectorAll('.map-index__item').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.place === id)));
+      const pin = pinOf(id);
+      if (pin) pin.classList.add('is-seen');
       legend.classList.remove('is-in');
       void legend.offsetWidth;
-      legend.innerHTML = `<strong class="map-legend__name">${esc(pl.name)}</strong><span class="map-legend__text">${esc(pl.text)}</span>`;
+      legend.innerHTML = `<strong class="map-legend__name"><span class="map-index__num" aria-hidden="true">${num.get(id)}</span>${esc(pl.name)}</strong><span class="map-legend__text">${esc(pl.text)}</span>`;
       legend.classList.add('is-in');
-      content.querySelector('.map-frame').classList.toggle('is-misty', !!pl.mist);
-      audio.play(pl.mist ? 'magic' : 'page');
+      if (fromList && pin && view.scrollWidth > view.clientWidth) {
+        const left = pin.offsetLeft - view.clientWidth / 2;
+        view.scrollTo({ left, behavior: engineReduced() ? 'auto' : 'smooth' });
+      }
+      if (fromList && window.matchMedia('(max-width: 760px)').matches) {
+        view.scrollIntoView({ block: 'start', behavior: engineReduced() ? 'auto' : 'smooth' });
+      }
+      audio.play('page');
+    }
+    frame.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-place]');
+      if (b) select(b.dataset.place, false);
     });
+    const list = content.querySelector('.map-index');
+    list.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-place]');
+      if (b) select(b.dataset.place, true);
+    });
+    // Survol ou focus d'un nom de la liste : son sceau s'allume sur le plan.
+    const hot = (e, on) => {
+      const b = e.target.closest && e.target.closest('[data-place]');
+      if (!b) return;
+      const pin = pinOf(b.dataset.place);
+      if (pin) pin.classList.toggle('is-hot', on);
+    };
+    list.addEventListener('pointerover', (e) => hot(e, true));
+    list.addEventListener('pointerout', (e) => hot(e, false));
+    list.addEventListener('focusin', (e) => hot(e, true));
+    list.addEventListener('focusout', (e) => hot(e, false));
     return p;
   }
 

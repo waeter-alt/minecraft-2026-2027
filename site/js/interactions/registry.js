@@ -67,7 +67,9 @@ export function createRegistry({ engine, kit, hud, audio, canvas, isBlocked }) {
     const p = props.get(hit.id);
     const base = engine.info(hit.id) || EXTRA_LABELS[hit.id] || { label: '', hint: '' };
     const extra = p && p.info ? p.info(hit) : null;
-    return { ...base, ...(extra || {}) };
+    // Le nom de la curiosité (lore.js) fait foi : info-bulle, liste clavier et toast disent la même chose.
+    const lore = CURIOSITIES.find((c) => c.id === hit.id);
+    return { ...base, ...(lore ? { label: lore.name } : {}), ...(extra || {}) };
   }
 
   function setHovered(hit) {
@@ -205,7 +207,8 @@ export function createRegistry({ engine, kit, hud, audio, canvas, isBlocked }) {
       b.className = 'objets__btn';
       b.dataset.id = id;
       b.innerHTML = `<span class="objets__name"></span><span class="objets__hint"></span>`;
-      b.querySelector('.objets__name').textContent = info.label || id;
+      const lore = CURIOSITIES.find((c) => c.id === id);
+      b.querySelector('.objets__name').textContent = (lore && lore.name) || info.label || id;
       b.querySelector('.objets__hint').textContent = (info.hint || '').replace(/^Clic\s*:\s*/i, '');
       li.appendChild(b);
       listEl.appendChild(li);

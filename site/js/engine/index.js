@@ -164,7 +164,7 @@ export async function createEngine({ canvas, manifestUrl = MANIFEST_URL, quality
     if (content) {
       rec.lifter.add(content);
       prepareObject(content, rec.rim, { owner: rec.id });
-      if (fade && !reduced) fades.push({ ctrl: startFade(content), t: 0 });
+      if (fade && !reduced) fades.push({ ctrl: startFade(content), t: 0, t0: performance.now() });
     }
     indexNodes(rec);
     for (const cb of assetCbs) cb(rec.id, { placeholder, root: rec.root, content });
@@ -676,7 +676,9 @@ export async function createEngine({ canvas, manifestUrl = MANIFEST_URL, quality
 
     for (let i = fades.length - 1; i >= 0; i--) {
       const f = fades[i];
-      f.t += dt / 0.6;
+      // Indexé sur le temps réel aussi : à quelques images/s (PC lent), dt est plafonné et
+      // un fondu compté en images laisserait des objets à moitié transparents de longues secondes.
+      f.t = Math.max(f.t + dt / 0.6, (performance.now() - f.t0) / 600);
       if (f.t >= 1) {
         f.ctrl.end();
         fades.splice(i, 1);

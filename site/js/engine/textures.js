@@ -1,6 +1,7 @@
 // Textures peintes en code (canvas 2D), lissées : servent au coffre de repli et aux placeholders.
 // Plus de pixel 16×16 : dégradés, veinure, arêtes éclaircies, creux assombris (DESIGN §1.1).
 import * as THREE from 'three';
+import { drawCityPlan } from './city-plan.js';
 
 export const PAL = {
   night: ['#0d0704', '#140a06', '#1e0f08'],
@@ -242,119 +243,34 @@ export function paintParchment({ w = 512, h = 512, seed = 7, burnt = false } = {
   return c;
 }
 
-/* ---------- Carte du royaume (repli) ---------- */
+/* ---------- Plan de la Cité impériale (repli de la texture peinte de map.glb) ---------- */
 export function paintMap({ w = 1024, h = 768, seed = 11 } = {}) {
-  const R = rng(seed);
   const c = paintParchment({ w, h, seed, burnt: true });
   const g = c.getContext('2d');
-  const ink = PAL.ink[1];
-  // Mer à gauche, hachures bleutées.
-  g.save();
+  drawCityPlan(g, w, h);
+  // Rose des vents en bas à gauche, comme sur le plan peint.
+  const cx = w * 0.085;
+  const cy = h * 0.86;
+  const r = w * 0.05;
+  g.fillStyle = 'rgba(241,223,180,.85)';
   g.beginPath();
-  g.moveTo(0, 0);
-  let x = w * 0.2;
-  const coast = [];
-  for (let y = 0; y <= h; y += 16) {
-    x += (R() - 0.5) * 30;
-    x = Math.max(w * 0.1, Math.min(w * 0.3, x));
-    coast.push([x, y]);
-  }
-  coast.forEach(([cx, cy]) => g.lineTo(cx, cy));
-  g.lineTo(0, h);
-  g.closePath();
-  g.fillStyle = 'rgba(90,120,140,0.28)';
+  g.arc(cx, cy, r * 1.08, 0, Math.PI * 2);
   g.fill();
-  g.restore();
-  g.strokeStyle = ink;
-  g.lineWidth = 3;
-  g.beginPath();
-  coast.forEach(([cx, cy], i) => (i ? g.lineTo(cx, cy) : g.moveTo(cx, cy)));
-  g.stroke();
-  for (let k = 0; k < 4; k++) {
-    g.strokeStyle = 'rgba(60,90,110,0.35)';
-    g.lineWidth = 1.2;
-    g.beginPath();
-    coast.forEach(([cx, cy], i) => (i ? g.lineTo(cx - 14 - k * 14, cy) : g.moveTo(cx - 14 - k * 14, cy)));
-    g.stroke();
-  }
-  // Montagnes (Profondeurs) en haut.
-  for (let k = 0; k < 16; k++) {
-    const mx = w * (0.32 + R() * 0.3);
-    const my = h * (0.12 + R() * 0.16);
-    const s = 18 + R() * 16;
-    g.fillStyle = 'rgba(120,90,60,0.35)';
-    g.beginPath();
-    g.moveTo(mx - s, my + s * 0.8);
-    g.lineTo(mx, my - s * 0.6);
-    g.lineTo(mx + s, my + s * 0.8);
-    g.closePath();
-    g.fill();
-    g.strokeStyle = ink;
-    g.lineWidth = 2;
-    g.beginPath();
-    g.moveTo(mx - s, my + s * 0.8);
-    g.lineTo(mx, my - s * 0.6);
-    g.lineTo(mx + s, my + s * 0.8);
-    g.stroke();
-  }
-  // Forêts.
-  for (let k = 0; k < 40; k++) {
-    const fx = w * (0.3 + R() * 0.25);
-    const fy = h * (0.45 + R() * 0.25);
-    g.fillStyle = 'rgba(70,90,40,0.45)';
-    g.beginPath();
-    g.arc(fx, fy, 6 + R() * 5, 0, Math.PI * 2);
-    g.fill();
-  }
-  // Rivière.
-  g.strokeStyle = 'rgba(60,100,130,0.8)';
-  g.lineWidth = 3;
-  g.beginPath();
-  let rx = w * 0.62;
-  for (let y = h * 0.2; y < h * 0.85; y += 12) {
-    rx += (R() - 0.5) * 24;
-    if (y === h * 0.2) g.moveTo(rx, y); else g.lineTo(rx, y);
-  }
-  g.stroke();
-  // Route en pointillés rouges.
-  g.setLineDash([10, 9]);
-  g.strokeStyle = PAL.wax[2];
-  g.lineWidth = 3;
-  g.beginPath();
-  g.moveTo(w * 0.25, h * 0.58);
-  g.bezierCurveTo(w * 0.4, h * 0.45, w * 0.45, h * 0.55, w * 0.52, h * 0.5);
-  g.bezierCurveTo(w * 0.62, h * 0.45, w * 0.7, h * 0.5, w * 0.78, h * 0.45);
-  g.stroke();
-  g.setLineDash([]);
-  // Châteaux.
-  const castle = (cx, cy, s) => {
-    g.fillStyle = ink;
-    g.fillRect(cx - s, cy - s * 0.6, s * 2, s * 1.2);
-    for (let i = -1; i <= 1; i++) g.fillRect(cx + i * s * 0.7 - s * 0.2, cy - s, s * 0.4, s * 0.5);
-  };
-  castle(w * 0.52, h * 0.5, 16);
-  castle(w * 0.78, h * 0.45, 12);
-  castle(w * 0.62, h * 0.82, 11);
-  // Rose des vents.
-  const cx = w * 0.86;
-  const cy = h * 0.8;
   g.fillStyle = PAL.wax[2];
   for (let k = 0; k < 4; k++) {
     const a = (k * Math.PI) / 2;
     g.beginPath();
-    g.moveTo(cx + Math.cos(a) * 46, cy + Math.sin(a) * 46);
-    g.lineTo(cx + Math.cos(a + 0.4) * 10, cy + Math.sin(a + 0.4) * 10);
-    g.lineTo(cx + Math.cos(a - 0.4) * 10, cy + Math.sin(a - 0.4) * 10);
+    g.moveTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+    g.lineTo(cx + Math.cos(a + 0.4) * r * 0.22, cy + Math.sin(a + 0.4) * r * 0.22);
+    g.lineTo(cx + Math.cos(a - 0.4) * r * 0.22, cy + Math.sin(a - 0.4) * r * 0.22);
     g.closePath();
     g.fill();
   }
-  g.strokeStyle = ink;
+  g.strokeStyle = PAL.ink[1];
   g.lineWidth = 2;
   g.beginPath();
-  g.arc(cx, cy, 30, 0, Math.PI * 2);
+  g.arc(cx, cy, r * 1.08, 0, Math.PI * 2);
   g.stroke();
-  // Brumes à gauche en haut.
-  for (let k = 0; k < 10; k++) blob(g, w * 0.1 + R() * w * 0.1, h * 0.15 + R() * h * 0.15, 40, '#f1dfb4', 0.35);
   return c;
 }
 

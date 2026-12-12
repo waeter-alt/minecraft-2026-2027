@@ -147,7 +147,7 @@ WebAudio procédural, aucun fichier audio. Volume maître bas (−18 dB), tout p
 | --- | --- | --- | --- | --- | --- |
 | 0 | `chest` | **Coffre emblème** | (0, 0) | 5 × 3,2 × 3,4 | Le cœur : contient le launcher |
 | 1 | `table` | Table de taverne (plateau + rebord, taches, entailles, ronds de chope) | (0, 0) | 30 × 1,2 × 17 | Support |
-| 2 | `map` | **Carte du royaume** dépliée, coins roulés, maintenue par des pièces | (-8.8, 0.6), rotY 0,12 | 6 × 0,1 × 4,4 | Le monde : 5 lieux cliquables |
+| 2 | `map` | **Plan de la Cité impériale** déplié, coins roulés, maintenu par des pièces | (-8.8, 0.6), rotY 0,12 | 6 × 0,1 × 4,4 | La capitale : 19 lieux cliquables |
 | 3 | `pawns` | Figurines sur la carte : chevalier, tour, deux étendards (rouge, bleu) | sur la carte | 0,5 × 0,8 × 0,5 chacune | Les colonies rivales |
 | 4 | `compass` | Boussole en laiton | (-12.4, 2.8) | 1 × 0,3 × 1 | L'aventure |
 | 5 | `shield` | Écu armorié (blason) sur un petit support | (-12.5, -6.5), rotY 0,35 | 1,8 × 2,4 × 0,6 | La diplomatie |
@@ -216,7 +216,7 @@ Un seul matériau de points maison (`ShaderMaterial`, disque doux, taille attén
 | 6 | Bougies (×3) | Flamme plus haute | Clic sur une bougie : on la souffle (filet de fumée, la lumière baisse). Reclic : elle se rallume avec une étincelle. Les trois éteintes : la pièce s'assombrit et des **runes d'encre lunaire** apparaissent sur la table, autour du coffre (easter egg) | ✦ |
 | 7 | Lanterne | Le verre s'éclaire | Le volet s'ouvre, une volée de lucioles s'échappe, fait le tour de la table, puis revient | ✦ |
 | 8 | Livre de lore | Le signet bouge | La couverture s'ouvre, pages qui tournent, puis fenêtre « livre » avec 6 chapitres navigables (voir 3.3) | ✦ |
-| 9 | Carte du royaume | Les coins frémissent | La caméra se penche sur la carte (vol de 0,8 s) ; fenêtre « carte » avec 5 lieux cliquables (voir 3.3) ; Échap ou clic ailleurs ramène la caméra | ✦ |
+| 9 | Plan de la Cité impériale | Les coins frémissent | La caméra se penche sur le plan (vol de 0,8 s) ; fenêtre « plan » avec 19 sceaux numérotés et une liste par quartier (voir 3.3) ; Échap ou clic ailleurs ramène la caméra | ✦ |
 | 10 | Figurines | Rim | Le pion clique, saute et se déplace sur un autre lieu de la carte ; les deux étendards qui se croisent « s'affrontent » (petite secousse + étincelles) | ✦ |
 | 11 | Boussole | **L'aiguille suit le curseur en permanence** | L'aiguille s'affole puis pointe vers l'objet pas encore découvert le plus proche (aide à l'exploration) | ✦ |
 | 12 | Chope | La mousse frémit | La mousse déborde (particules) avec un « glouglou » ; 3 clics : chope vide, la caméra tangue doucement une seconde (hoquet), puis la chope se remplit seule | ✦ |
@@ -271,7 +271,7 @@ Ton : chaleureux, un peu mystérieux, au tutoiement comme le reste du site. On �
 
 **Livre (6 chapitres)** : I. L'Interrègne (le trône est vide, l'Empire veille, une saison pour faire ses preuves) — II. Les Colonies (fonder, bâtir, faire grandir un peuple) — III. La Diplomatie (alliances, serments, trahisons) — IV. La Guerre (sièges, murailles, étendards) — V. Les Profondeurs (donjons, reliques, ce qui dort sous la pierre) — VI. L'Arène (gloire, sable et spectateurs). Chaque chapitre : 60 à 100 mots, une lettrine, une petite vignette SVG.
 
-**Carte (5 lieux)** : *La Cité impériale* (le cœur de l'Empire, ses marchés et ses intrigues) ; *Les Terres libres* (là où naissent les colonies) ; *Les Marches* (frontières disputées, forteresses) ; *Les Profondeurs* (montagnes creuses, donjons) ; *L'Arène* (au bord de la mer, la foule gronde). Plus une zone de brume sans nom : « Ici, la carte s'arrête. Pas le monde. »
+**Plan de la Cité impériale (19 lieux)** : remplace l'ancienne « carte du royaume », dont les lieux étaient inventés. Plan peint d'après le plan chiffré validé (`mc-cite-imperiale/.../cite_imperiale/plan.json`, peinture : `art/site/paint_city.py`) ; un sceau par boutique ou service (banque, Hôtel des Ventes, étals, église et salle des portails, écuries, forge, taverne, atelier d'armes, tour du mage, enchanteur, apothicaire, bazar, bijouterie, casino, stand de tir) et par repère (palais, place du Croissant, hôtel de ville, porte sud). Textes dans `site/js/lore.js` (`PLACES`), tirés uniquement des fiches de la cité.
 
 **Lettre** : invitation manuscrite (« Voyageur, si cette lettre te trouve, c'est que la taverne t'a reconnu… »), signée « Les Intendants », qui renvoie vers le coffre.
 

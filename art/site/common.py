@@ -63,6 +63,7 @@ PAL = {
     'leather': ['#24110a', '#3b1d0e', '#5e3018', '#7f4a26', '#a0673a'],
     'darkwood': ['#1a0d06', '#2a160b', '#3e2213', '#5a341b', '#7a4a28'],
     'bone':    ['#6e5a3e', '#a8936d', '#d8cba8', '#efe7d4', '#fffaf0'],
+    'pink':    ['#7a3a3a', '#b85f5f', '#e08a84', '#f4b2a8'],
     'clay':    ['#3a1a0c', '#6b3219', '#9c4e2a', '#c06a3c', '#de9461'],
     'candle':  ['#8a6a3c', '#c9ab78', '#ece0bd', '#f8f0da', '#fffbf0'],
     'red':     ['#2e0810', '#5a1218', '#9e2228', '#c8403a', '#e8705a'],
@@ -545,6 +546,7 @@ PAINTS = {
     'cloth_blue':   dict(kind='cloth', ramp='blue', ao=0.6, edge=('#6a88d8', 0.4, 0.04), top=0.10, folds=0.6),
     'foam':         dict(kind='plain', ramp='foam', ao=0.45, edge=('#ffffff', 0.5, 0.05), top=0.12, nscale=14),
     'fur':          dict(kind='fur', ramp='fur', ao=0.55, edge=('#ffd59a', 0.45, 0.04), top=0.14),
+    'cat_pink':     dict(kind='plain', ramp='pink', ao=0.5, edge=('#f4b2a8', 0.4, 0.02), top=0.14, nscale=6),
     'fur_white':    dict(kind='plain', ramp='bone', ao=0.5, edge=('#ffffff', 0.4, 0.04), top=0.14, nscale=12, shift=0.1),
     'stone':        dict(kind='plain', ramp='stone', ao=0.6, edge=('#8f7d6a', 0.5, 0.05), top=0.1, nscale=6),
     'ink':          dict(kind='plain', ramp='ink', ao=0.4, edge=('#5a3a1c', 0.4, 0.02), top=0.15, nscale=6),
@@ -715,15 +717,17 @@ def build_paint(mat, P, lit=False, key=None):
         stain = g.maprange(g.noise(Pv, 1.6, 2.0, 0.5), 0.6, 0.75, 0.0, 0.35)
         col = g.mix(stain, col, hexc('#b08850'))
     elif kind == 'fur':
-        n1 = g.noise(Pv, 6.0, 3.0, 0.6)
-        stripes = g.wave(Pv, 4.5, 3.0, detail=2.0, direction='X', profile='SIN')
-        st = g.maprange(stripes, 0.55, 0.8, 0.0, 1.0)
-        t = g.math('ADD', 0.55, g.math('MULTIPLY', g.math('SUBTRACT', n1, 0.5), 0.3))
-        t = g.math('SUBTRACT', t, g.math('MULTIPLY', st, 0.3))
-        t = g.math('ADD', t, g.math('MULTIPLY', up, 0.15))
-        col = g.ramp(t, ramp)
-        strand = g.noise(g.vmath('MULTIPLY', Pv, (1.0, 1.0, 1.0)), 80.0, 2.0, 0.7)
-        col = g.scale_col(col, g.maprange(strand, 0.3, 0.7, 0.88, 1.1))
+        # Fourrure peinte : quelques larges bandes tigrées fondues (pas de rayures fines en
+        # escalier), dégradé clair sur le dessus, grain de poil très léger.
+        n1 = g.noise(Pv, 3.0, 3.0, 0.55)
+        stripes = g.wave(Pv, 1.7, 2.2, detail=1.0, direction='X', profile='SIN')
+        st = g.maprange(stripes, 0.45, 1.0, 0.0, 1.0)
+        t = g.math('ADD', 0.56, g.math('MULTIPLY', g.math('SUBTRACT', n1, 0.5), 0.22))
+        t = g.math('SUBTRACT', t, g.math('MULTIPLY', st, 0.17))
+        t = g.math('ADD', t, g.math('MULTIPLY', up, 0.2))
+        col = g.ramp(t, ramp, 'EASE')
+        strand = g.noise(g.vmath('MULTIPLY', Pv, (1.0, 1.0, 1.0)), 70.0, 2.0, 0.6)
+        col = g.scale_col(col, g.maprange(strand, 0.3, 0.7, 0.96, 1.04))
     elif kind == 'glow':
         n1 = g.noise(Pv, 4.0, 3.0, 0.6)
         Ld = g.vmath('NORMALIZE', g.n('ShaderNodeCombineXYZ', inputs={0: 0.4, 1: -0.5, 2: 0.9}).outputs[0])

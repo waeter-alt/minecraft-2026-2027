@@ -135,16 +135,19 @@ Le workflow a déroulé 4 étapes sur 5 : direction artistique, lot A (assets Bl
 
 - Environ 165 draw calls en qualité haute (voir « Ce qui reste », point 2).
 - En portrait, le fond de taverne est à peine visible. L'âtre et la fenêtre restent accessibles par la liste au clavier.
-- Deux bulles de blason créées par des clics rapides répétés s'empilent en haut à gauche.
+- (Réglé, fix2-1) Les bulles ne montent plus au-dessus du titre ni du HUD, et la bulle du blason remplace la précédente au lieu de s'empiler.
 - Le feu peint dans le fond est un peu rose-blanc ; les flammes animées en code le recouvrent.
 - La répétition des planches de la table se voit aux jointures des blocs.
-- Le chat est un « pain » stylisé, avec une fourrure qui sort en rayures tigrées.
+- (Réglé, fix2-1) Le chat est refait (`build_cat` + peinture `fur` dans `common.py`) : blocs très biseautés, larges bandes tigrées fondues, oreilles en coin.
 - Le cuir de la bourse a de grosses craquelures.
 - Les gemmes paraissent parfois rose pâle.
 - Les pions sont petits et simples.
 - La bordure intérieure du blason est plus large en bas.
 - `DOWNLOAD_URL` est vide : le bouton affiche « demande le zip aux organisateurs ».
 - Le sceau de la lettre est un demi-cercle volontaire (sceau brisé), qui peut être pris pour un bug.
+
+- Chromium headless (SwiftShader) laisse parfois les transitions CSS en attente plusieurs secondes après une réouverture du coffre ou l'ouverture d'une fenêtre : l'état (`body.is-open`) est pourtant juste. Attendre ~7 s avant la capture, ou vérifier sur un vrai GPU.
+- Le titre réserve 240 px de chaque côté pour le HUD (`--hud-reserve`) à partir de 1100 px ; entre 601 et 1099 px il passe sous le HUD. Sa taille saute donc un peu à 1100 px (≈ 61 → 46 px).
 
 ## Fichiers encore ouverts
 

@@ -171,51 +171,103 @@
         "color": "#e3c58d"
       },
       "interactive": true,
-      "label": "Carte du royaume",
+      "label": "Le plan de la Cité impériale",
       "hint": "Clic : l'examiner",
       "nodes": {
-        "map_sheet": "feuille (coins légèrement roulés), texture 2048x1536",
+        "map_sheet": "feuille (coins légèrement roulés), plan peint de la Cité impériale 2048x1536",
         "map_weights": "pièces posées sur les coins"
       },
       "hotspots_uv": {
-        "_note": "u vers la droite, v vers le haut, origine en bas à gauche de la carte vue de dessus (haut de la carte vers -z)",
-        "cite_imperiale": [
-          0.52,
-          0.5
+        "_note": "u vers la droite, v vers le haut, origine en bas à gauche de la carte vue de dessus (haut de la carte = nord = -z). Calculés depuis plan.json par art/site/paint_city.py",
+        "palais": [
+          0.5,
+          0.8367
         ],
-        "terres_libres": [
-          0.25,
-          0.42
+        "place": [
+          0.5,
+          0.4733
         ],
-        "marches": [
-          0.78,
-          0.55
+        "etals": [
+          0.5686,
+          0.477
         ],
-        "profondeurs": [
-          0.45,
-          0.82
+        "hotel_de_ville": [
+          0.5419,
+          0.59
         ],
-        "arene": [
-          0.62,
-          0.18
+        "eglise": [
+          0.46,
+          0.6
         ],
-        "brumes": [
-          0.1,
-          0.78
+        "banque": [
+          0.5981,
+          0.4492
+        ],
+        "hotel_ventes": [
+          0.5556,
+          0.425
+        ],
+        "taverne": [
+          0.4019,
+          0.4492
+        ],
+        "forge": [
+          0.3931,
+          0.3625
+        ],
+        "ecuries": [
+          0.46,
+          0.2833
+        ],
+        "atelier_armes": [
+          0.5988,
+          0.2975
+        ],
+        "tour_mage": [
+          0.6525,
+          0.3233
+        ],
+        "enchanteur": [
+          0.6262,
+          0.4017
+        ],
+        "apothicaire": [
+          0.6362,
+          0.3633
+        ],
+        "bazar": [
+          0.3844,
+          0.4033
+        ],
+        "bijouterie": [
+          0.3619,
+          0.3658
+        ],
+        "casino": [
+          0.4431,
+          0.425
+        ],
+        "stand_tir": [
+          0.5606,
+          0.3433
+        ],
+        "porte_sud": [
+          0.5,
+          0.195
         ]
       },
-      "tris": 3368,
-      "bytes": 317080,
+      "tris": 2256,
+      "bytes": 437084,
       "bbox": [
         [
-          -3.003,
-          -0.004,
-          -2.203
+          -3.0,
+          0.005,
+          -2.2
         ],
         [
-          3.004,
+          3.0,
           0.295,
-          2.204
+          2.2
         ]
       ],
       "map_note": "map_sheet : texture peinte 2048x1536 non atlasée (UV 0-1 sur toute la feuille) ; coins avant-gauche et arrière-droit roulés ; map_weights = piles de Couronnes sur les deux autres coins"
@@ -243,7 +295,7 @@
         "color": "#8e1f2a"
       },
       "interactive": true,
-      "label": "Figurines",
+      "label": "Les figurines",
       "hint": "Clic : déplacer le pion",
       "nodes": {
         "pawn_knight": "cavalier (pivot à la base)",
@@ -252,26 +304,23 @@
         "pawn_banner_blue": "étendard bleu nuit et argent"
       },
       "layout_uv": {
-        "pawn_knight": "terres_libres",
-        "pawn_tower": "cite_imperiale",
-        "pawn_banner_red": "marches",
-        "pawn_banner_blue": [
-          0.7,
-          0.62
-        ]
+        "pawn_knight": "porte_sud",
+        "pawn_tower": "palais",
+        "pawn_banner_red": "taverne",
+        "pawn_banner_blue": "banque"
       },
       "tris": 1248,
-      "bytes": 93596,
+      "bytes": 93424,
       "bbox": [
         [
-          -1.728,
+          -0.817,
           0.0,
-          -0.768
+          -1.721
         ],
         [
-          1.92,
+          0.829,
           1.07,
-          0.592
+          1.582
         ]
       ],
       "pivots_note": "chaque pion a son pivot au centre de sa base ; positions par défaut = hotspots de la carte (repère local de la carte, 6 x 4.4)"
@@ -299,7 +348,7 @@
         "color": "#b97a17"
       },
       "interactive": true,
-      "label": "Boussole",
+      "label": "La boussole",
       "hint": "Clic : chercher une curiosité",
       "nodes": {
         "compass_body": "boîtier en laiton",
@@ -343,7 +392,7 @@
         "color": "#8e1f2a"
       },
       "interactive": true,
-      "label": "Écu armorié",
+      "label": "L'écu armorié",
       "hint": "Clic : voir un autre blason",
       "nodes": {
         "shield_stand": "support statique",
@@ -409,7 +458,7 @@
         "color": "#e3c58d"
       },
       "interactive": true,
-      "label": "Proclamations",
+      "label": "Les proclamations",
       "hint": "Clic : dérouler un avis",
       "nodes": {
         "scroll_1": "parchemin roulé, pivot au centre de l'axe",
@@ -455,7 +504,7 @@
         "color": "#4a4f58"
       },
       "interactive": true,
-      "label": "Lanterne",
+      "label": "La lanterne",
       "hint": "Clic : ouvrir le volet",
       "nodes": {
         "lantern_body": "cage de fer + verre ambré",
@@ -501,7 +550,7 @@
         "color": "#5a1f14"
       },
       "interactive": true,
-      "label": "Chroniques de l'Empire",
+      "label": "Le grimoire",
       "hint": "Clic : le lire",
       "nodes": {
         "cover_back": "plat arrière + dos (statique)",
@@ -548,7 +597,7 @@
         "color": "#ece0bd"
       },
       "interactive": true,
-      "label": "Bougeoir",
+      "label": "Le bougeoir",
       "hint": "Clic : souffler la bougie",
       "nodes": {
         "holder": "bougeoir en laiton",
@@ -597,7 +646,7 @@
         "color": "#d9964f"
       },
       "interactive": true,
-      "label": "Sablier",
+      "label": "Le sablier",
       "hint": "Clic : le retourner",
       "nodes": {
         "frame": "montants et plateaux de bois",
@@ -644,7 +693,7 @@
         "color": "#4fe3d0"
       },
       "interactive": true,
-      "label": "Champignons des Profondeurs",
+      "label": "Les champignons luisants",
       "hint": "Clic : les réveiller",
       "nodes": {
         "pot": "pot de terre",
@@ -691,7 +740,7 @@
         "color": "#8e6133"
       },
       "interactive": true,
-      "label": "Chope de la taverne",
+      "label": "La chope",
       "hint": "Clic : boire un coup",
       "nodes": {
         "mug_body": "chope cerclée + anse",
@@ -735,7 +784,7 @@
         "color": "#7c3aed"
       },
       "interactive": true,
-      "label": "Fioles de l'alchimiste",
+      "label": "Les fioles de l'alchimiste",
       "hint": "Clic : agiter la fiole",
       "nodes": {
         "rack": "râtelier de bois",
@@ -784,7 +833,7 @@
         "color": "#7a4520"
       },
       "interactive": true,
-      "label": "Bourse",
+      "label": "La bourse",
       "hint": "Clic : la délier",
       "nodes": {
         "purse_body": "bourse de cuir",
@@ -829,7 +878,7 @@
         "color": "#f2b636"
       },
       "interactive": true,
-      "label": "Couronnes",
+      "label": "Les Couronnes",
       "hint": "Clic : faire sauter une pièce",
       "nodes": {
         "coin": "une Couronne : pièce d'or biseautée, couronne frappée sur les deux faces, une seule géométrie"
@@ -921,7 +970,7 @@
         "color": "#efe7d4"
       },
       "interactive": true,
-      "label": "Dés en os",
+      "label": "Les dés en os",
       "hint": "Clic : lancer les dés",
       "nodes": {
         "die_a": "dé, pivot au centre",
@@ -982,7 +1031,7 @@
         "color": "#8d96a3"
       },
       "interactive": true,
-      "label": "Dague",
+      "label": "La dague",
       "hint": "Clic : la planter",
       "nodes": {
         "dagger": "dague entière, lame vers +x local, gemme au pommeau",
@@ -1026,7 +1075,7 @@
         "color": "#f2b636"
       },
       "interactive": true,
-      "label": "Clé ouvragée",
+      "label": "La clé ouvragée",
       "hint": "Clic : la prendre",
       "nodes": {
         "key": "clé entière, panneton vers +x local",
@@ -1070,7 +1119,7 @@
         "color": "#f1dfb4"
       },
       "interactive": true,
-      "label": "Lettre scellée",
+      "label": "La lettre scellée",
       "hint": "Clic : briser le sceau",
       "nodes": {
         "letter_body": "lettre pliée",
@@ -1114,7 +1163,7 @@
         "color": "#c9d1da"
       },
       "interactive": true,
-      "label": "Épée courte",
+      "label": "L'épée courte",
       "hint": "Clic : la brandir",
       "nodes": {
         "sword": "épée entière, lame vers +x local, garde dorée"
@@ -1160,24 +1209,24 @@
       "label": "Le chat de la taverne",
       "hint": "Clic : le caresser",
       "nodes": {
-        "cat_body": "corps roux tigré, voxel, enroulé",
+        "cat_body": "corps roux tigré, blocs biseautés, enroulé",
         "cat_head": "tête, pivot au cou",
         "cat_tail": "queue, pivot à la base",
         "ear_L": "oreille, pivot à la base",
         "ear_R": "oreille, pivot à la base"
       },
-      "tris": 1388,
-      "bytes": 179600,
+      "tris": 2056,
+      "bytes": 180768,
       "bbox": [
         [
-          -0.935,
-          0.0,
-          -0.475
+          -0.97,
+          0.005,
+          -0.5
         ],
         [
-          1.265,
-          0.9,
-          0.705
+          1.26,
+          0.92,
+          0.75
         ]
       ]
     },
@@ -1204,7 +1253,7 @@
         "color": "#2b2f4a"
       },
       "interactive": false,
-      "label": "Encrier et plume",
+      "label": "L'encrier et la plume",
       "nodes": [
         "inkwell",
         "quill"

@@ -129,19 +129,46 @@ export function createHud({ audio }) {
 
   /* ---------- Bulles ancrées sur la scène ---------- */
   const live = new Set();
-  function bubble(text, anchor, { kind = '', duration = 2.2, rise = 46 } = {}) {
+  function bubble(text, anchor, { kind = '', duration = 2.2, rise = 46, key = null } = {}) {
     if (!bubbles) return null;
+    // Une bulle « clé » (ex. le blason) remplace la précédente au lieu de s'empiler.
+    if (key) {
+      for (const o of live) {
+        if (o.key === key) {
+          o.el.remove();
+          live.delete(o);
+        }
+      }
+    }
     const el = document.createElement('div');
     el.className = `bubble ${kind ? 'bubble--' + kind : ''}`;
     el.textContent = text;
     el.setAttribute('role', 'status');
     bubbles.appendChild(el);
-    const b = { el, anchor, t: 0, duration, rise };
+    const b = { el, anchor, t: 0, duration, rise, key };
     live.add(b);
     return b;
   }
   // Appelé à chaque frame par app.js avec une fonction monde → écran.
+  // Plancher des bulles : jamais par-dessus le titre ni le HUD tant qu'ils sont affichés.
+  function bubbleFloor() {
+    const body = document.body;
+    if (body.classList.contains('is-opening') || body.classList.contains('is-open')) return 8;
+    let f = 8;
+    const sub = document.querySelector('.hero-sub');
+    if (sub) {
+      const r = document.createRange();
+      r.selectNodeContents(sub);
+      const rb = r.getBoundingClientRect();
+      if (rb.height) f = Math.max(f, rb.bottom + 12);
+    }
+    const hudEl = document.getElementById('hud');
+    if (hudEl) f = Math.max(f, hudEl.getBoundingClientRect().bottom + 12);
+    return f;
+  }
   function updateBubbles(dt, project) {
+    if (!live.size) return;
+    const floor = bubbleFloor();
     for (const b of live) {
       b.t += dt;
       const k = b.t / b.duration;
@@ -163,7 +190,7 @@ export function createHud({ audio }) {
       const half = b.w / 2 + 8;
       const x = Math.min(window.innerWidth - half, Math.max(half, p.x));
       b.el.style.opacity = String(appear * fade);
-      b.el.style.transform = `translate(${x}px, ${Math.max(8 + b.h, y)}px) translate(-50%, -100%) scale(${0.7 + 0.3 * appear})`;
+      b.el.style.transform = `translate(${x}px, ${Math.max(floor + b.h, y)}px) translate(-50%, -100%) scale(${0.7 + 0.3 * appear})`;
     }
   }
 

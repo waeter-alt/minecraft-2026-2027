@@ -8,6 +8,8 @@ const DIVE_LOOK = new THREE.Vector3(0, 0.4, 0.05);
 const DIVE_DIR = new THREE.Vector3(0, 0.95, 0.31).normalize();
 export const DIVE_START = 2.0;
 export const T_END = 3.7;
+const PORTRAIT_HALF_W = 4.4;
+const PORTRAIT_LOOK_Z = 1.2;
 
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const seg = (t, a, b) => clamp01((t - a) / (b - a));
@@ -61,7 +63,7 @@ export function createCameraRig(camera, { reduced = false, resolveTarget = () =>
   function solveDistance() {
     st.portrait = st.aspect < 0.9;
     st.elev = st.portrait ? 52 : 42;
-    st.look.set(0, 0.5, st.portrait ? 0.4 : 0.8);
+    st.look.set(0, 0.5, st.portrait ? PORTRAIT_LOOK_Z : 0.8);
     const e = THREE.MathUtils.degToRad(st.elev);
     st.dir.set(0, Math.sin(e), Math.cos(e));
     const posAt = (d) => _p.copy(st.dir).multiplyScalar(d).add(st.look);
@@ -84,8 +86,10 @@ export function createCameraRig(camera, { reduced = false, resolveTarget = () =>
       const dX = search((d) => pts.every((p) => Math.abs(ndc(p, posAt(d), st.look, BASE_FOV, st.aspect).x) <= 0.97));
       st.dist = Math.max(dY, dX);
     } else {
-      // Portrait : cadrage serré sur le coffre.
-      const pts = [new THREE.Vector3(3.2, 0, 2), new THREE.Vector3(-3.2, 0, 2), new THREE.Vector3(3.2, 3.4, -1.9), new THREE.Vector3(-3.2, 3.4, -1.9)];
+      // Portrait : cadrage sur le coffre, assez large pour que les objets voisins (livre, bougeoir,
+      // bourse, dés) entrent dans le champ et racontent le monde sous le coffre.
+      const W = PORTRAIT_HALF_W;
+      const pts = [new THREE.Vector3(W, 0, 2), new THREE.Vector3(-W, 0, 2), new THREE.Vector3(W, 3.4, -1.9), new THREE.Vector3(-W, 3.4, -1.9)];
       st.dist = search((d) => pts.every((p) => Math.abs(ndc(p, posAt(d), st.look, BASE_FOV, st.aspect).x) <= 0.9));
     }
     st.diveDist = Math.max(5.2, 2.6 / hfovTan(DIVE_FOV, st.aspect));
