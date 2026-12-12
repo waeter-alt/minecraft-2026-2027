@@ -55,6 +55,8 @@ public final class Overlay
     private static final int ARROW_MIN    = 10;
     /** The bubble's opacity while the mouse is over it. */
     private static final int FADED        = 0x50;
+    /** How far sideways a target's neighbours reach, at most. */
+    private static final int NEIGHBOUR_X  = 40;
 
     @Nullable
     private static Field[] panelFields;
@@ -418,9 +420,12 @@ public final class Overlay
         {
             return best;
         }
-        // Inside: the target's neighbours are the cells of its row and of the rows just around, and of its column
+        // Inside: the target's neighbours are the cells of its row and of the rows just around, and of its column. Sideways
+        // only the next cell's start: a wide button would otherwise make the whole width of the window its neighbour, and
+        // push the bubble onto what the step is about (the Filons' result above « Ramasser »)
+        final int reachX = Math.min(rect.width(), NEIGHBOUR_X);
         final int reachY = 2 * Math.max(rect.height(), 16);
-        final int[] neighbours = {rect.x() - rect.width(), rect.y() - reachY, 3 * rect.width(), rect.height() + 2 * reachY};
+        final int[] neighbours = {rect.x() - reachX, rect.y() - reachY, rect.width() + 2 * reachX, rect.height() + 2 * reachY};
         final int far = ARROW_GAP + ARROW + BOUNCE + 4;
         final List<int[]> inside = new ArrayList<>();
         inside.add(new int[] {rect.x() + rect.width() + far, rect.centerY() - bh / 2});

@@ -20,8 +20,9 @@ import org.joml.Matrix4f;
 /**
  * The big gold arrow above the building the current step points at (the town hall, the Dépôt, the Mine, a site), drawn
  * by code with quads: neither a block nor an entity, so no model. Point down, 3 blocks tall, 4 blocks above the roof,
- * turning slowly and bobbing. Same size up to 20 blocks away, then it grows with the distance (up to ×12, 240 blocks), so
- * it keeps the same size on screen, about a tenth of its height: a 1.5 block arrow was a few pixels at 56 blocks.
+ * turning slowly and bobbing. Same size up to 16 blocks away, then it grows with the distance (up to ×15, 240 blocks), so
+ * it keeps the same size on screen, about an eighth of its height: a 1.5 block arrow was a few pixels at 56 blocks. A
+ * grown arrow also floats higher, so the roof's front edge, seen from the ground far away, does not hide its point.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID, value = Dist.CLIENT)
 public final class WorldArrows
@@ -29,9 +30,11 @@ public final class WorldArrows
     private static final float HEIGHT      = 3f;
     private static final float ABOVE_ROOF  = 4f;
     private static final int   NO_ROOF     = 8;
-    private static final int   ROOF_REACH  = 4;
-    private static final double SAME_SIZE  = 20;
-    private static final float MAX_SCALE   = 12f;
+    private static final int   ROOF_REACH  = 8;
+    /** How much higher the arrow floats per step of growth, in blocks. */
+    private static final float LIFT        = 2f;
+    private static final double SAME_SIZE  = 16;
+    private static final float MAX_SCALE   = 15f;
     private static final float SHAFT       = 0.32f;
     private static final float HEAD        = 0.9f;
     private static final float HEAD_H      = 1.4f;
@@ -45,7 +48,7 @@ public final class WorldArrows
     }
 
     /**
-     * Where the arrow's tip floats above this building: 4 blocks over the highest roof around it (sampled on the loaded
+     * Where the arrow's tip floats above this building, at its normal size: 4 blocks over the highest roof around it (sampled on the loaded
      * height map), or 8 blocks over the hut block when its chunk is not loaded. The HUD's edge arrow aims at the same point.
      */
     public static Vec3 arrowPoint(final BlockPos target)
@@ -92,7 +95,7 @@ public final class WorldArrows
 
         final PoseStack pose = event.getPoseStack();
         pose.pushPose();
-        pose.translate(tip.x - camera.x, tip.y - camera.y + bob, tip.z - camera.z);
+        pose.translate(tip.x - camera.x, tip.y - camera.y + LIFT * (scale - 1) + bob, tip.z - camera.z);
         pose.scale(scale, scale, scale);
         pose.mulPose(Axis.YP.rotationDegrees(time * 45f % 360f));
         final Matrix4f m = pose.last().pose();
