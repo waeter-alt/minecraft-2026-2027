@@ -19,22 +19,22 @@ import org.joml.Matrix4f;
 
 /**
  * The big gold arrow above the building the current step points at (the town hall, the Dépôt, the Mine, a site), drawn
- * by code with quads: neither a block nor an entity, so no model. Point down, 1.5 block tall, 4 blocks above the roof,
- * turning slowly and bobbing. Same size up to 48 blocks away, then it grows with the distance up to ×3, so it still reads
- * from across the colony.
+ * by code with quads: neither a block nor an entity, so no model. Point down, 3 blocks tall, 4 blocks above the roof,
+ * turning slowly and bobbing. Same size up to 20 blocks away, then it grows with the distance (up to ×12, 240 blocks), so
+ * it keeps the same size on screen, about a tenth of its height: a 1.5 block arrow was a few pixels at 56 blocks.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID, value = Dist.CLIENT)
 public final class WorldArrows
 {
-    private static final float HEIGHT      = 1.5f;
+    private static final float HEIGHT      = 3f;
     private static final float ABOVE_ROOF  = 4f;
     private static final int   NO_ROOF     = 8;
     private static final int   ROOF_REACH  = 4;
-    private static final double SAME_SIZE  = 48;
-    private static final float MAX_SCALE   = 3f;
-    private static final float SHAFT       = 0.16f;
-    private static final float HEAD        = 0.45f;
-    private static final float HEAD_H      = 0.7f;
+    private static final double SAME_SIZE  = 20;
+    private static final float MAX_SCALE   = 12f;
+    private static final float SHAFT       = 0.32f;
+    private static final float HEAD        = 0.9f;
+    private static final float HEAD_H      = 1.4f;
 
     private static final float[] LIGHT = {1.00f, 0.84f, 0.30f, 0.95f};
     private static final float[] MID   = {0.92f, 0.70f, 0.18f, 0.95f};
@@ -88,7 +88,7 @@ public final class WorldArrows
         final double distance = camera.distanceTo(tip);
         final float scale = distance <= SAME_SIZE ? 1f : (float) Math.min(MAX_SCALE, distance / SAME_SIZE);
         final float time = (System.currentTimeMillis() % 100_000L) / 1000f;
-        final float bob = 0.25f * (float) Math.sin(time * 3f);
+        final float bob = 0.25f * scale * (float) Math.sin(time * 3f);
 
         final PoseStack pose = event.getPoseStack();
         pose.pushPose();

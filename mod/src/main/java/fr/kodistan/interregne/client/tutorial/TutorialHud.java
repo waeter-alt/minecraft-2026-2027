@@ -45,8 +45,11 @@ public final class TutorialHud
     private static final int PAD        = 5;
     private static final int LINE       = 10;
     private static final int ICON       = 16;
-    private static final int EDGE_ARROW = 18;
+    private static final int EDGE_ARROW = 22;
     private static final int EDGE_MARGIN = 22;
+    /** Room kept between the edge arrow (or its distance) and the step's card. */
+    private static final int CARD_CLEAR = 4;
+    private static final int HALO       = 0xB0000000;
     private static final int FIN_MAX_W  = 220;
     private static final int GOLD       = 0xFFFFC940;
     private static final int GOLD_EDGE  = 0xFF6B4A00;
@@ -82,20 +85,20 @@ public final class TutorialHud
             return;
         }
         final Guides.Card card = Guides.card();
-        if (card != null)
-        {
-            card(graphics, font, width, height, card);
-        }
+        final int[] cardBox = card == null ? null : card(graphics, font, width, height, card);
         final BlockPos target = Guides.worldTarget();
         if (target != null)
         {
-            edgeArrow(graphics, font, width, height, minecraft, WorldArrows.arrowPoint(target));
+            edgeArrow(graphics, font, width, height, minecraft, WorldArrows.arrowPoint(target), cardBox);
         }
     }
 
     // --- The step's card ---
 
-    private static void card(final GuiGraphics graphics, final Font font, final int width, final int height, final Guides.Card card)
+    /**
+     * Draws the card and returns where it is ({@code left, top, right, bottom}), for the edge arrow to keep off it.
+     */
+    private static int[] card(final GuiGraphics graphics, final Font font, final int width, final int height, final Guides.Card card)
     {
         final int cw = Math.min(width - 8, Math.max(CARD_MIN_W, Math.min(CARD_MAX_W, width / 3)));
         final int textW = cw - 2 * PAD;
@@ -140,11 +143,13 @@ public final class TutorialHud
             graphics.drawString(font, line, x + PAD, ly, Palette.MUTED, false);
             ly += LINE;
         }
+        return new int[] {x, y, x + cw, y + ch};
     }
 
     // --- The arrow on the screen's edge ---
 
-    private static void edgeArrow(final GuiGraphics graphics, final Font font, final int width, final int height, final Minecraft minecraft, final Vec3 target)
+    private static void edgeArrow(final GuiGraphics graphics, final Font font, final int width, final int height, final Minecraft minecraft, final Vec3 target,
+      @Nullable final int[] cardBox)
     {
         final Camera camera = minecraft.gameRenderer.getMainCamera();
         final Vec3 eye = camera.getPosition();
@@ -172,17 +177,52 @@ public final class TutorialHud
         final double halfH = height / 2.0 - EDGE_MARGIN;
         final double t = Math.min(Math.abs(cos) < 1e-4 ? Double.MAX_VALUE : halfW / Math.abs(cos), Math.abs(sin) < 1e-4 ? Double.MAX_VALUE : halfH / Math.abs(sin));
         final float cx = (float) (width / 2.0 + cos * t);
-        final float cy = (float) (height / 2.0 + sin * t);
-        final float bounce = 2 * (0.5f + 0.5f * Mth.sin(System.currentTimeMillis() / 160f));
-        Overlay.arrow(graphics, cx + (float) cos * bounce, cy + (float) sin * bounce, EDGE_ARROW, (float) angle, GOLD, GOLD_EDGE);
-
+        float cy = (float) (height / 2.0 + sin * t);
         final String distance = Math.round(Math.sqrt(horizontal * horizontal + d.y * d.y)) + " blocs";
         final int dw = font.width(distance);
-        // The distance sits on the inner side of the arrow, toward the centre, always on screen
+        int[] label = label(cx, cy, cos, sin, dw, width, height);
+        if (cardBox != null && (hits(arrowBox(cx, cy), cardBox) || hits(label, cardBox)))
+        {
+            // The card holds the left edge at mid-height: the arrow slides along the edge, just above or below it
+            final float half = EDGE_ARROW / 2f + 3 + CARD_CLEAR;
+            final float above = cardBox[1] - half;
+            final float below = cardBox[3] + half;
+            final boolean aboveFits = above >= EDGE_MARGIN / 2f;
+            final boolean belowFits = below <= height - EDGE_MARGIN / 2f;
+            cy = aboveFits && (!belowFits || Math.abs(cy - above) <= Math.abs(cy - below)) ? above : belowFits ? below : cy;
+            label = label(cx, cy, cos, sin, dw, width, height);
+        }
+        final float bounce = 2 * (0.5f + 0.5f * Mth.sin(System.currentTimeMillis() / 160f));
+        // A dark halo under the gold, so the arrow reads on a bright sky, sand or a parchment alike
+        Overlay.arrow(graphics, cx + (float) cos * bounce, cy + (float) sin * bounce, EDGE_ARROW + 4, (float) angle, HALO, HALO);
+        Overlay.arrow(graphics, cx + (float) cos * bounce, cy + (float) sin * bounce, EDGE_ARROW, (float) angle, GOLD, GOLD_EDGE);
+        graphics.fill(label[0], label[1], label[2], label[3], HALO);
+        graphics.drawString(font, distance, label[0] + 2, label[1] + 2, GOLD, false);
+    }
+
+    /**
+     * The distance's box ({@code left, top, right, bottom}, its 2 px of dark padding included): on the inner side of the
+     * arrow, toward the centre, always on screen.
+     */
+    private static int[] label(final float cx, final float cy, final double cos, final double sin, final int dw, final int width, final int height)
+    {
         final int lx = Mth.clamp(Math.round(cx - (float) cos * (EDGE_ARROW + 2)) - dw / 2, 2, width - dw - 2);
         final int ly = Mth.clamp(Math.round(cy - (float) sin * (EDGE_ARROW + 2)) - 4, 2, height - 10);
-        graphics.fill(lx - 2, ly - 2, lx + dw + 2, ly + 9, 0xA0000000);
-        graphics.drawString(font, distance, lx, ly, GOLD, false);
+        return new int[] {lx - 2, ly - 2, lx + dw + 2, ly + 9};
+    }
+
+    /**
+     * The arrow's box, its bounce and halo included.
+     */
+    private static int[] arrowBox(final float cx, final float cy)
+    {
+        final int r = EDGE_ARROW / 2 + 2 + 2;
+        return new int[] {Math.round(cx) - r, Math.round(cy) - r, Math.round(cx) + r, Math.round(cy) + r};
+    }
+
+    private static boolean hits(final int[] a, final int[] card)
+    {
+        return a[0] < card[2] + CARD_CLEAR && card[0] - CARD_CLEAR < a[2] && a[1] < card[3] + CARD_CLEAR && card[1] - CARD_CLEAR < a[3];
     }
 
     // --- The end message ---

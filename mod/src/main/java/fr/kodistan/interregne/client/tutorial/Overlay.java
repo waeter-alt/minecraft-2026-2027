@@ -5,6 +5,7 @@ import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.client.dev.LayoutProbe;
 import fr.kodistan.interregne.client.hud.InterregneHud;
 import fr.kodistan.interregne.client.ui.Palette;
+import fr.kodistan.interregne.client.ui.ParchmentScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -20,6 +21,8 @@ import net.neoforged.neoforge.client.event.ScreenEvent;
 import org.jetbrains.annotations.Nullable;
 
 import java.lang.ref.WeakReference;
+import java.lang.reflect.Field;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -28,6 +31,10 @@ import java.util.List;
  * <p>
  * It is drawn after the screen, in GUI units, so it follows the GUI scale with no sum of its own. It never blocks a click:
  * a target computed wrong would otherwise lock the player in his menu. Only « Passer le tuto » is taken.
+ * <p>
+ * The arrow and the bubble keep off the window's content when they can: the arrow comes in from the window's edge
+ * closest to the target, the bubble goes outside the window when there is room, otherwise away from the target's
+ * neighbours (the other choices of a list or a grid). Under the mouse the bubble fades, so what it covers can be read.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID, value = Dist.CLIENT)
 public final class Overlay
@@ -44,6 +51,14 @@ public final class Overlay
     private static final int MARGIN       = 4;
     private static final String SKIP      = "Passer le tuto";
     private static final String SCROLL    = "Fais défiler. ";
+    /** The smallest arrow squeezed between a target and the screen's edge. */
+    private static final int ARROW_MIN    = 10;
+    /** The bubble's opacity while the mouse is over it. */
+    private static final int FADED        = 0x50;
+
+    @Nullable
+    private static Field[] panelFields;
+    private static boolean panelLooked;
 
     private static WeakReference<Screen> skipScreen = new WeakReference<>(null);
     private static int skipX;
@@ -95,6 +110,7 @@ public final class Overlay
         final long now = System.currentTimeMillis();
         final int bounce = Math.round(BOUNCE * (0.5f + 0.5f * Mth.sin(now / 160f)));
 
+        final int[] panel = panel(screen);
         int side = -1;
         if (rect != null && rect.hidden() == 0)
         {
@@ -103,17 +119,17 @@ public final class Overlay
                 Guides.hover(shown);
             }
             spotlight(graphics, width, height, rect, now);
-            side = roomiest(rect, width, height);
-            arrowAt(graphics, rect, side, bounce);
+            side = arrowSide(rect, width, height, panel);
+            arrowAt(graphics, rect, side, bounce, width, height);
         }
         else if (rect != null)
         {
             // Scrolled out of its area: point at the edge it hides behind
             text = SCROLL + text;
             side = rect.hidden() < 0 ? 2 : 3;
-            arrowAt(graphics, rect, side, bounce);
+            arrowAt(graphics, rect, side, bounce, width, height);
         }
-        bubble(graphics, font, width, height, rect, side, shown.header(), text, screen, mouseX, mouseY);
+        bubble(graphics, font, width, height, rect, side, shown.header(), text, screen, mouseX, mouseY, panel);
     }
 
     // --- Spotlight ---
@@ -138,9 +154,44 @@ public final class Overlay
     }
 
     /**
-     * The side with the most room around the target: 0 right, 1 left, 2 below, 3 above.
+     * The arrow's side for the screen open now (UiShot reads it by reflection): see {@link #arrowSide}.
      */
     static int roomiest(final Anchors.Rect rect, final int width, final int height)
+    {
+        return arrowSide(rect, width, height, panel(Minecraft.getInstance().screen));
+    }
+
+    /**
+     * Where the arrow comes from (0 right, 1 left, 2 below, 3 above): from the window's edge closest to the target, so it
+     * crosses as little of the window as possible and does not land on the next row or cell of a list. Without a window
+     * known, or when no side has room on screen, the side with the most room.
+     */
+    static int arrowSide(final Anchors.Rect rect, final int width, final int height, @Nullable final int[] panel)
+    {
+        if (panel != null && inside(rect, panel))
+        {
+            final int[] gap = {panel[0] + panel[2] - (rect.x() + rect.width()), rect.x() - panel[0], panel[1] + panel[3] - (rect.y() + rect.height()),
+              rect.y() - panel[1]};
+            int best = -1;
+            for (int i = 0; i < gap.length; i++)
+            {
+                if (arrowSize(rect, i, width, height) > 0 && (best < 0 || gap[i] < gap[best]))
+                {
+                    best = i;
+                }
+            }
+            if (best >= 0)
+            {
+                return best;
+            }
+        }
+        return mostRoom(rect, width, height);
+    }
+
+    /**
+     * The side with the most room around the target: 0 right, 1 left, 2 below, 3 above.
+     */
+    private static int mostRoom(final Anchors.Rect rect, final int width, final int height)
     {
         final int right = width - (rect.x() + rect.width());
         final int left = rect.x();
@@ -159,36 +210,81 @@ public final class Overlay
         return best;
     }
 
-    private static void arrowAt(final GuiGraphics graphics, final Anchors.Rect rect, final int side, final int bounce)
+    /**
+     * The screen's room between the target and the screen's edge on this side.
+     */
+    private static int room(final Anchors.Rect rect, final int side, final int width, final int height)
     {
-        final int reach = ARROW_GAP + ARROW / 2 + bounce;
-        final int cx;
-        final int cy;
-        final float angle;
-        switch (side)
+        return switch (side)
         {
-            case 0 -> {
-                cx = rect.x() + rect.width() + reach;
-                cy = rect.centerY();
-                angle = Mth.PI;
-            }
-            case 1 -> {
-                cx = rect.x() - reach;
-                cy = rect.centerY();
-                angle = 0;
-            }
-            case 2 -> {
-                cx = rect.centerX();
-                cy = rect.y() + rect.height() + reach;
-                angle = -Mth.HALF_PI;
-            }
-            default -> {
-                cx = rect.centerX();
-                cy = rect.y() - reach;
-                angle = Mth.HALF_PI;
-            }
+            case 0 -> width - (rect.x() + rect.width());
+            case 1 -> rect.x();
+            case 2 -> height - (rect.y() + rect.height());
+            default -> rect.y();
+        };
+    }
+
+    /**
+     * The arrow's size on this side: full when it fits with its gap, smaller and with its tip just on the target's edge
+     * when the target hugs the screen's edge, 0 when even that does not fit.
+     */
+    static int arrowSize(final Anchors.Rect rect, final int side, final int width, final int height)
+    {
+        final int room = room(rect, side, width, height);
+        if (room >= ARROW_GAP + ARROW + BOUNCE + 1)
+        {
+            return ARROW;
         }
-        arrow(graphics, cx, cy, ARROW, angle, GOLD, GOLD_EDGE);
+        final int squeezed = Math.min(ARROW, room + 2 - BOUNCE - 1);
+        return squeezed >= ARROW_MIN ? squeezed : 0;
+    }
+
+    private static int arrowGap(final int size)
+    {
+        return size >= ARROW ? ARROW_GAP : -2;
+    }
+
+    /**
+     * The arrow's centre for this bounce ({@code x, y}).
+     */
+    private static int[] arrowCentre(final Anchors.Rect rect, final int side, final int size, final int bounce)
+    {
+        final int reach = arrowGap(size) + size / 2 + bounce;
+        return switch (side)
+        {
+            case 0 -> new int[] {rect.x() + rect.width() + reach, rect.centerY()};
+            case 1 -> new int[] {rect.x() - reach, rect.centerY()};
+            case 2 -> new int[] {rect.centerX(), rect.y() + rect.height() + reach};
+            default -> new int[] {rect.centerX(), rect.y() - reach};
+        };
+    }
+
+    /**
+     * All the room the arrow takes while it bounces ({@code x, y, width, height}).
+     */
+    private static int[] arrowBox(final Anchors.Rect rect, final int side, final int width, final int height)
+    {
+        final int size = Math.max(ARROW_MIN, arrowSize(rect, side, width, height));
+        final int[] near = arrowCentre(rect, side, size, 0);
+        final int[] far = arrowCentre(rect, side, size, BOUNCE);
+        final int half = size / 2 + 2;
+        final int x0 = Math.min(near[0], far[0]) - half;
+        final int y0 = Math.min(near[1], far[1]) - half;
+        return new int[] {x0, y0, Math.max(near[0], far[0]) + half - x0, Math.max(near[1], far[1]) + half - y0};
+    }
+
+    private static void arrowAt(final GuiGraphics graphics, final Anchors.Rect rect, final int side, final int bounce, final int width, final int height)
+    {
+        final int size = Math.max(ARROW_MIN, arrowSize(rect, side, width, height));
+        final int[] c = arrowCentre(rect, side, size, bounce);
+        final float angle = switch (side)
+        {
+            case 0 -> Mth.PI;
+            case 1 -> 0;
+            case 2 -> -Mth.HALF_PI;
+            default -> Mth.HALF_PI;
+        };
+        arrow(graphics, c[0], c[1], size, angle, GOLD, GOLD_EDGE);
     }
 
     /**
@@ -222,37 +318,139 @@ public final class Overlay
     // --- Bubble ---
 
     private static void bubble(final GuiGraphics graphics, final Font font, final int width, final int height, @Nullable final Anchors.Rect rect,
-      final int side, final String header, final String text, final Screen screen, final int mouseX, final int mouseY)
+      final int side, final String header, final String text, final Screen screen, final int mouseX, final int mouseY, @Nullable final int[] panel)
     {
         final int bw = Math.max(60, Math.min(BUBBLE_MAX_W, width - 2 * MARGIN - 8));
         final List<FormattedCharSequence> lines = font.split(Component.literal(text), bw - 2 * PAD);
         final int bh = PAD + LINE + lines.size() * LINE + 2 + LINE + PAD - 2;
-        final int[] at = place(rect, side, bw, bh, width, height);
+        final int[] at = place(rect, side, bw, bh, width, height, panel);
         final int x = at[0];
         final int y = at[1];
-
-        InterregneHud.roundedPlate(graphics, x, y, x + bw, y + bh, Palette.PAPER, Palette.EDGE, Palette.PAPER_LIGHT);
-        graphics.drawString(font, header, x + PAD, y + PAD, Palette.MUTED, false);
-        int ty = y + PAD + LINE;
-        for (final FormattedCharSequence line : lines)
-        {
-            graphics.drawString(font, line, x + PAD, ty, Palette.INK, false);
-            ty += LINE;
-        }
+        int ty = y + PAD + LINE + lines.size() * LINE;
         skipW = font.width(SKIP);
         skipH = LINE;
         skipX = x + bw - PAD - skipW;
         skipY = ty + 2;
         skipScreen = new WeakReference<>(screen);
         final boolean hover = mouseX >= skipX && mouseX < skipX + skipW && mouseY >= skipY && mouseY < skipY + skipH;
+        // Over the bubble but not on « Passer le tuto »: it fades, so what it covers can be read (clicks go through anyway)
+        final boolean faded = !hover && mouseX >= x && mouseX < x + bw && mouseY >= y && mouseY < y + bh;
+
+        InterregneHud.roundedPlate(graphics, x, y, x + bw, y + bh, fade(Palette.PAPER, faded), fade(Palette.EDGE, faded), fade(Palette.PAPER_LIGHT, faded));
+        graphics.drawString(font, header, x + PAD, y + PAD, fade(Palette.MUTED, faded), false);
+        ty = y + PAD + LINE;
+        for (final FormattedCharSequence line : lines)
+        {
+            graphics.drawString(font, line, x + PAD, ty, fade(Palette.INK, faded), false);
+            ty += LINE;
+        }
         graphics.drawString(font, Component.literal(SKIP).withStyle(s -> s.withUnderlined(hover)), skipX, skipY + 1, hover ? Palette.INK : Palette.MUTED, false);
     }
 
+    private static int fade(final int color, final boolean faded)
+    {
+        return faded ? (FADED << 24) | (color & 0xFFFFFF) : color;
+    }
+
     /**
-     * Where the bubble goes: beyond the arrow, on the target's roomiest side, always wholly on screen; if it would still
-     * cover the target, at the top or the bottom of the screen; without a target, at the bottom centre.
+     * Where the bubble goes on the screen open now (UiShot reads it by reflection): see the method below.
      */
     static int[] place(@Nullable final Anchors.Rect rect, final int side, final int bw, final int bh, final int width, final int height)
+    {
+        return place(rect, side, bw, bh, width, height, panel(Minecraft.getInstance().screen));
+    }
+
+    /**
+     * Where the bubble goes, always wholly on screen, never on the target nor on the arrow:
+     * <ol>
+     * <li>outside the window when there is room beside, above or below it, as near the target as it can;</li>
+     * <li>otherwise inside, away from the target's neighbours (its row and the rows around, its column): beyond the
+     * target on one of its sides or in a bottom corner of the screen, whichever covers the least of them, then the
+     * nearest;</li>
+     * <li>without a window known, beyond the arrow as before.</li>
+     * </ol>
+     * Without a target, at the bottom centre, below the window if it fits there.
+     */
+    static int[] place(@Nullable final Anchors.Rect rect, final int side, final int bw, final int bh, final int width, final int height, @Nullable final int[] panel)
+    {
+        if (panel == null)
+        {
+            return besideArrow(rect, side, bw, bh, width, height);
+        }
+        if (rect == null || side < 0)
+        {
+            final int below = panel[1] + panel[3] + MARGIN;
+            final int x = clamp((width - bw) / 2, width - bw);
+            return below + bh <= height - MARGIN ? new int[] {x, below} : besideArrow(rect, side, bw, bh, width, height);
+        }
+        final int[] arrow = arrowBox(rect, side, width, height);
+        final int[] spot = {rect.x() - 2, rect.y() - 2, rect.width() + 4, rect.height() + 4};
+        // Outside the window: beside it at the target's height, or above / below it at the target's column
+        final List<int[]> outside = new ArrayList<>();
+        if (panel[0] - 2 * MARGIN >= bw)
+        {
+            outside.add(new int[] {panel[0] - MARGIN - bw, clamp(rect.centerY() - bh / 2, height - bh)});
+        }
+        if (width - (panel[0] + panel[2]) - 2 * MARGIN >= bw)
+        {
+            outside.add(new int[] {panel[0] + panel[2] + MARGIN, clamp(rect.centerY() - bh / 2, height - bh)});
+        }
+        if (panel[1] - 2 * MARGIN >= bh)
+        {
+            outside.add(new int[] {clamp(rect.centerX() - bw / 2, width - bw), panel[1] - MARGIN - bh});
+        }
+        if (height - (panel[1] + panel[3]) - 2 * MARGIN >= bh)
+        {
+            outside.add(new int[] {clamp(rect.centerX() - bw / 2, width - bw), panel[1] + panel[3] + MARGIN});
+        }
+        int[] best = null;
+        long bestScore = Long.MAX_VALUE;
+        for (final int[] at : outside)
+        {
+            final long score = distance(at, bw, bh, rect);
+            if (!covers(at, bw, bh, spot) && !covers(at, bw, bh, arrow) && score < bestScore)
+            {
+                best = at;
+                bestScore = score;
+            }
+        }
+        if (best != null)
+        {
+            return best;
+        }
+        // Inside: the target's neighbours are the cells of its row and of the rows just around, and of its column
+        final int reachY = 2 * Math.max(rect.height(), 16);
+        final int[] neighbours = {rect.x() - rect.width(), rect.y() - reachY, 3 * rect.width(), rect.height() + 2 * reachY};
+        final int far = ARROW_GAP + ARROW + BOUNCE + 4;
+        final List<int[]> inside = new ArrayList<>();
+        inside.add(new int[] {rect.x() + rect.width() + far, rect.centerY() - bh / 2});
+        inside.add(new int[] {rect.x() - far - bw, rect.centerY() - bh / 2});
+        inside.add(new int[] {rect.centerX() - bw / 2, rect.y() + rect.height() + far});
+        inside.add(new int[] {rect.centerX() - bw / 2, rect.y() - far - bh});
+        inside.add(new int[] {MARGIN, height - bh - MARGIN});
+        inside.add(new int[] {width - bw - MARGIN, height - bh - MARGIN});
+        for (final int[] raw : inside)
+        {
+            final int[] at = {clamp(raw[0], width - bw), clamp(raw[1], height - bh)};
+            if (covers(at, bw, bh, spot) || covers(at, bw, bh, arrow))
+            {
+                continue;
+            }
+            final long score = area(at, bw, bh, neighbours) * 10_000L + distance(at, bw, bh, rect);
+            if (score < bestScore)
+            {
+                best = at;
+                bestScore = score;
+            }
+        }
+        return best != null ? best : besideArrow(rect, side, bw, bh, width, height);
+    }
+
+    /**
+     * The bubble beyond the arrow, on its side, wholly on screen; if it would still cover the target, at the top or the
+     * bottom of the screen; without a target, at the bottom centre.
+     */
+    private static int[] besideArrow(@Nullable final Anchors.Rect rect, final int side, final int bw, final int bh, final int width, final int height)
     {
         int x;
         int y;
@@ -301,5 +499,86 @@ public final class Overlay
     private static boolean overlaps(final int x, final int y, final int w, final int h, final Anchors.Rect rect)
     {
         return x < rect.x() + rect.width() && rect.x() < x + w && y < rect.y() + rect.height() && rect.y() < y + h;
+    }
+
+    /**
+     * Whether the bubble at {@code at} covers the box {@code x, y, width, height}.
+     */
+    private static boolean covers(final int[] at, final int bw, final int bh, final int[] box)
+    {
+        return area(at, bw, bh, box) > 0;
+    }
+
+    private static long area(final int[] at, final int bw, final int bh, final int[] box)
+    {
+        final long w = Math.min(at[0] + bw, box[0] + box[2]) - Math.max(at[0], box[0]);
+        final long h = Math.min(at[1] + bh, box[1] + box[3]) - Math.max(at[1], box[1]);
+        return w > 0 && h > 0 ? w * h : 0;
+    }
+
+    /**
+     * Squared distance between the bubble's centre and the target's.
+     */
+    private static long distance(final int[] at, final int bw, final int bh, final Anchors.Rect rect)
+    {
+        final long dx = at[0] + bw / 2 - rect.centerX();
+        final long dy = at[1] + bh / 2 - rect.centerY();
+        return dx * dx + dy * dy;
+    }
+
+    private static boolean inside(final Anchors.Rect rect, final int[] panel)
+    {
+        return rect.x() >= panel[0] && rect.y() >= panel[1] && rect.x() + rect.width() <= panel[0] + panel[2] && rect.y() + rect.height() <= panel[1] + panel[3];
+    }
+
+    /**
+     * The window's sheet ({@code x, y, width, height}) of an Interrègne window, or null for another screen (the build
+     * mode, the skill tree). {@code ParchmentScreen}'s fields are protected: read by reflection rather than opening the
+     * window's class for the tutorial alone.
+     */
+    @Nullable
+    static int[] panel(@Nullable final Screen screen)
+    {
+        if (!(screen instanceof ParchmentScreen))
+        {
+            return null;
+        }
+        if (!panelLooked)
+        {
+            panelLooked = true;
+            try
+            {
+                final Field[] fields = new Field[4];
+                final String[] names = {"x0", "y0", "w", "h"};
+                for (int i = 0; i < names.length; i++)
+                {
+                    fields[i] = ParchmentScreen.class.getDeclaredField(names[i]);
+                    fields[i].setAccessible(true);
+                }
+                panelFields = fields;
+            }
+            catch (final ReflectiveOperationException | RuntimeException e)
+            {
+                InterregneMod.LOGGER.warn("Tutoriel : cadre des fenêtres illisible, la bulle se place sans lui", e);
+                panelFields = null;
+            }
+        }
+        if (panelFields == null)
+        {
+            return null;
+        }
+        try
+        {
+            final int[] panel = new int[4];
+            for (int i = 0; i < 4; i++)
+            {
+                panel[i] = panelFields[i].getInt(screen);
+            }
+            return panel[2] > 0 && panel[3] > 0 ? panel : null;
+        }
+        catch (final ReflectiveOperationException | RuntimeException e)
+        {
+            return null;
+        }
     }
 }
