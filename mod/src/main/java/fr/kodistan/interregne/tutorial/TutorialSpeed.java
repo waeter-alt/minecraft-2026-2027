@@ -61,7 +61,8 @@ public final class TutorialSpeed
      */
     public static boolean accelerated(final IColony colony, final IServerWorkOrder order)
     {
-        if (!(order instanceof WorkOrderBuilding)
+        // Tutorial off in the config: objectives are no longer ticked, so without this every first site would stay fast
+        if (!Tutorial.enabled() || !(order instanceof WorkOrderBuilding)
               || (order.getWorkOrderType() != WorkOrderType.BUILD && order.getWorkOrderType() != WorkOrderType.UPGRADE))
         {
             return false;

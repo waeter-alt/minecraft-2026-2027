@@ -608,7 +608,7 @@ public final class Tutorial
         final TutorialData.Colony entry = colony == null ? null : entry(server, colony);
         final Set<String> objectifs = entry == null ? Set.of() : entry.objectifs();
         final boolean actif = enabled() && (entry == null || !entry.horsTuto());
-        final List<Parcours.Cible> accelerated = entry == null || entry.horsTuto() || entry.fini() ? List.of() : Parcours.accelerated(objectifs);
+        final List<Parcours.Cible> accelerated = !enabled() || entry == null || entry.horsTuto() || entry.fini() ? List.of() : Parcours.accelerated(objectifs);
         final String key = colony == null ? "" : RegionalTreasury.keyOf(colony);
         SENT.put(player.getUUID(), key);
         PacketDistributor.sendToPlayer(player, new TutorialSyncPayload(key, actif, state.passe(), objectifs, state.visites(), state.vus(),
