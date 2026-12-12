@@ -513,8 +513,9 @@ class CitePoses
       new Cadrage("tour_du_mage", "enseigne_mage", "mage", 15, 0, 2, false),
       new Cadrage("armurerie", "enseigne_armurerie", "armurier", 14, 0, 2.5, false),
       new Cadrage("hotel_des_ventes", "enseigne_hotel_ventes", "hotel_des_ventes", 10, 0, EYE, false),
-      // cite-retouches-3, capture 5: from the front, about 12 blocks, the eye at a player's height
-      new Cadrage("bijouterie", "enseigne_bijouterie", "joaillier", 12, 0, EYE, false),
+      // cite-retouches-3, capture 5: from the front and close (the door and the ring fill his frame), the eye a little
+      // above a player's, since the sign hangs high over the door
+      new Cadrage("bijouterie", "enseigne_bijouterie", "joaillier", 7, 0, 3, false),
       new Cadrage("ecuries", "ecriteau_ecuries", "ecuries", 14, -25, 5, false),
       new Cadrage("auberge", "enseigne_pub", "taverne", 16, -20, 8, true));
 
@@ -673,7 +674,8 @@ class CitePoses
         {
             oldCells.add(old.monde(m));
         }
-        final Pose forge = frame(new Cadrage("forge_capture4", "ecriteau_forge", "forgeron", 10, -25, 4, false), faceOf(oldCells, old.out()));
+        // Capture 4 has the old signboard and its post 2 or 3 blocks away, on the left, at a player's eye
+        final Pose forge = frame(new Cadrage("forge_capture4", "ecriteau_forge", "forgeron", 4, -30, EYE, false), faceOf(oldCells, old.out()));
         add(lines, problems, forge, "forge (cadrage de la capture 4)");
 
         add(lines, problems, enchanteurPlace(), "enchanteur (centre de la rue devant la porte)");
@@ -683,7 +685,8 @@ class CitePoses
         add(lines, problems, rue == null ? null : rue.named("94_foule_rafale"), "foule en rafale");
 
         final Cible toile = signTarget("toile_desert");
-        Pose stand = toile == null ? null : frame(new Cadrage("stand_de_tir", "toile_desert", "", 18, 0, EYE, false), toile);
+        // Capture 3 stands at the counter's edge, the rack just below the middle of the frame: 15 blocks from the backdrop
+        Pose stand = toile == null ? null : frame(new Cadrage("stand_de_tir", "toile_desert", "", 15, 0, EYE, false), toile);
         if (stand != null && !enclosed(stand.x(), stand.y(), stand.z()))
         {
             problems.add("93_interieur_stand_tir : caméra hors du stand");
@@ -768,46 +771,157 @@ class CitePoses
     }
 
     /**
-     * From the street the Enchanteur's door looks at: its centre line level with the door, then the nearest point along
-     * the line that sees the book's face whole without looking up more than 40°; the book is high and the street narrow, so
-     * failing that the camera backs away from the façade, up to the street's far edge.
+     * From the place in front of the Enchanteur, at a player's eye on the ground (not flying): the spot nearest 18 blocks
+     * straight out from the book that sees the book's face whole, with no block at all around the eye and none on the line
+     * to the book, leaves and glass included ({@link CiteScene#solid} lets those through, and the first version of this pose
+     * stood inside a yew, looking at the sky).
      */
     private static Pose enchanteurPlace()
     {
         final Cible t = signTarget("livre_geant");
-        final fr.kodistan.interregne.cite.CiteCirculation.Door door = PLAN.circulation.doors.get("enchanteur");
-        if (t == null || door == null || door.looksAt() == null || PLAN.circulation.path(door.looksAt()) == null)
+        if (t == null)
         {
             return null;
         }
-        final fr.kodistan.interregne.cite.CiteCirculation.Path street = PLAN.circulation.path(door.looksAt());
-        final double[][] line = street.line();
-        final double s0 = along(line, door.x(), door.z());
-        for (int k = 0; k < 17 * ((int) (street.width() / 2) + 1); k++)
+        final Direction out = t.out();
+        final Direction cw = out.getClockWise();
+        Pose best = null;
+        double bestScore = -1e9;
+        for (double d = 10; d <= 28; d += 1)
         {
-            final int step = k % 17;
-            final int back = k / 17;
-            final double s = s0 + (step % 2 == 0 ? step / 2 : -(step + 1) / 2);
-            final double[] p = pointAt(line, s);
-            final double ex = Math.floor(p[0] + t.out().getStepX() * back) + .5;
-            final double ez = Math.floor(p[1] + t.out().getStepZ() * back) + .5;
-            final int y = floor((int) Math.floor(ex), (int) Math.floor(ez), (int) t.y());
-            if (y == Integer.MIN_VALUE)
+            for (double a = -30; a <= 30; a += 5)
+            {
+                final double r = Math.toRadians(a);
+                final double ex = Math.floor(t.x() + (out.getStepX() * Math.cos(r) - cw.getStepX() * Math.sin(r)) * d) + .5;
+                final double ez = Math.floor(t.z() + (out.getStepZ() * Math.cos(r) - cw.getStepZ() * Math.sin(r)) * d) + .5;
+                final int y = floor((int) Math.floor(ex), (int) Math.floor(ez), (int) t.y() - 8);
+                if (y == Integer.MIN_VALUE)
+                {
+                    continue;
+                }
+                final double ey = y + EYE;
+                final double pitch = pitchTo(ex, ey, ez, t.x(), t.y(), t.z());
+                if (pitch < -35 || !bare(ex, ey, ez) || !SCENE.roomyEye(ex, ey, ez) || !clearLine(ex, ey, ez, t.x(), t.y(), t.z()))
+                {
+                    continue;
+                }
+                final double score = -Math.abs(d - 18) * 0.5 - Math.abs(a) * 0.12;
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    best = new Pose("93_enseigne_enchanteur_place", ex, ey, ez, yawTo(ex, ez, t.x(), t.z()), pitch, t.x(), t.y(), t.z(), false);
+                }
+            }
+        }
+        return best;
+    }
+
+    /** Any block drawn at this cell by a building, air excepted: leaves, glass, panes and lanterns count. */
+    private static BlockState drawn(final int x, final int y, final int z)
+    {
+        for (final CiteScene.Part p : SCENE.parts)
+        {
+            final int[] b = p.bounds();
+            if (x < b[0] || x > b[3] || y < b[1] || y > b[4] || z < b[2] || z > b[5] || !p.canvas().drawn(x, y, z))
             {
                 continue;
             }
-            final double ey = y + EYE;
-            final double pitch = pitchTo(ex, ey, ez, t.x(), t.y(), t.z());
-            if (SCENE.roomyEye(ex, ey, ez) && SCENE.sees(ex, ey, ez, t.x(), t.y(), t.z(), 0.5) && pitch > -40 && pitch < 40)
+            final BlockState s = p.canvas().get(x, y, z);
+            if (!s.isAir())
             {
-                return new Pose("93_enseigne_enchanteur_place", ex, ey, ez, yawTo(ex, ez, t.x(), t.z()), pitch, t.x(), t.y(), t.z(), false);
+                return s;
             }
         }
         return null;
     }
 
+    /** No block at all in the 3 × 3 × 3 cells around the eye. */
+    private static boolean bare(final double ex, final double ey, final double ez)
+    {
+        for (int dx = -1; dx <= 1; dx++)
+        {
+            for (int dy = -1; dy <= 1; dy++)
+            {
+                for (int dz = -1; dz <= 1; dz++)
+                {
+                    if (drawn((int) Math.floor(ex) + dx, (int) Math.floor(ey) + dy, (int) Math.floor(ez) + dz) != null)
+                    {
+                        return false;
+                    }
+                }
+            }
+        }
+        return true;
+    }
+
+    /** No block at all on the segment to the target, its last 1.5 blocks excepted (the book's own cells). */
+    private static boolean clearLine(final double ex, final double ey, final double ez, final double tx, final double ty, final double tz)
+    {
+        final double len = Math.sqrt((tx - ex) * (tx - ex) + (ty - ey) * (ty - ey) + (tz - ez) * (tz - ez));
+        final int n = (int) (len * 4);
+        for (int i = 1; i < n - 6; i++)
+        {
+            final double k = (double) i / n;
+            if (drawn((int) Math.floor(ex + (tx - ex) * k), (int) Math.floor(ey + (ty - ey) * k), (int) Math.floor(ez + (tz - ez) * k)) != null)
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /**
-     * Capture 2: on the diagonale SE, ten blocks before the point level with the mage's tower door (walking away from the
+     * The see-through square over the left page of the giant book (controle cite-retouches-3, planche z_livre): every block
+     * other than air between the 93_enseigne_enchanteur camera and the left half of the book, printed with its owner.
+     */
+    @Test
+    void carreDevantLeLivre()
+    {
+        final Cible t = signTarget("livre_geant");
+        assertTrue(t != null, "livre_geant absent");
+        final Pose cam = frame(CADRAGES.stream().filter(c -> c.batiment().equals("enchanteur")).findFirst().orElseThrow(), t);
+        assertTrue(cam != null, "pas de pose 93_enseigne_enchanteur");
+        System.out.println("camera " + cam.line() + " cible " + t);
+        final Direction left = t.out().getCounterClockWise();
+        final Set<String> seen = new java.util.TreeSet<>();
+        for (double u = -7; u <= 7; u += 0.5)
+        {
+            for (double v = -4; v <= 4; v += 0.5)
+            {
+                final double tx = t.x() + left.getStepX() * u;
+                final double tz = t.z() + left.getStepZ() * u;
+                final double ty = t.y() + v;
+                final double len = Math.sqrt((tx - cam.x()) * (tx - cam.x()) + (ty - cam.y()) * (ty - cam.y()) + (tz - cam.z()) * (tz - cam.z()));
+                final int n = (int) (len * 4);
+                for (int i = 1; i < n - 3; i++)
+                {
+                    final double k = (double) i / n;
+                    final int x = (int) Math.floor(cam.x() + (tx - cam.x()) * k);
+                    final int y = (int) Math.floor(cam.y() + (ty - cam.y()) * k);
+                    final int z = (int) Math.floor(cam.z() + (tz - cam.z()) * k);
+                    final BlockState s = drawn(x, y, z);
+                    if (s != null)
+                    {
+                        String owner = "?";
+                        for (final CiteScene.Part p : SCENE.parts)
+                        {
+                            final int[] b = p.bounds();
+                            if (x >= b[0] && x <= b[3] && y >= b[1] && y <= b[4] && z >= b[2] && z <= b[5] && p.canvas().drawn(x, y, z) && !p.canvas().get(x, y, z).isAir())
+                            {
+                                owner = p.job().name();
+                            }
+                        }
+                        seen.add(String.format(Locale.ROOT, "%d %d %d (monde %d %d %d) %s [%s] page %s", x, y, z, OX + x, y + OFF, z, s, owner, u > 0 ? "gauche" : "droite"));
+                        break;
+                    }
+                }
+            }
+        }
+        seen.forEach(System.out::println);
+    }
+
+    /**
+     * Capture 2: on the diagonale SE, 26 blocks before the point level with the mage's tower door (walking away from the
      * hub, the tower on the left), a block and a half right of the centre line, looking 25 blocks down the street.
      */
     private static Pose fouleRue()
@@ -819,7 +933,8 @@ class CitePoses
             return null;
         }
         final double s0 = along(path.line(), door.x(), door.z());
-        for (int back = 10; back <= 16; back++)
+        // Capture 2 has the tower some 25 blocks off on the left, not beside the camera: stand further back toward the hub
+        for (int back = 26; back <= 34; back++)
         {
             final double[] p = pointAt(path.line(), s0 - back);
             final double ex = p[0] - p[3] * 1.5;
