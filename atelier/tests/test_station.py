@@ -1072,6 +1072,30 @@ class TestSceneDuCasier(unittest.TestCase):
             self.assertLessEqual(math.dist(centre, p), rayon - 3, p)
 
 
+class TestBarreDeVieDuScaphandrier(unittest.TestCase):
+    """Luca, 12/12 : « rajoute une vraie barre de vie pour le mini-boss Scaphandrier » (comme celle du Leviathan)."""
+
+    def test_la_barre_existe_et_commence_cachee(self):
+        ch = F["station_charger"]
+        self.assertIn('bossbar add atelier:station_scaph', ch)
+        self.assertIn("bossbar set atelier:station_scaph visible false", ch)
+        self.assertIn("Scaphandrier", ch.split("bossbar add atelier:station_scaph", 1)[1].split("\n", 1)[0])
+
+    def test_la_barre_suit_sa_vie(self):
+        b = F["station_rotor_barre"]
+        self.assertIn("execute store result bossbar atelier:station_scaph value run data get entity @e[type=donjon:scaphandrier,tag=station_rotor,limit=1] Health", b)
+        self.assertIn("execute store result bossbar atelier:station_scaph max run attribute @e[type=donjon:scaphandrier,tag=station_rotor,limit=1] minecraft:generic.max_health get", b)
+        self.assertIn("bossbar set atelier:station_scaph visible true", b)
+        tick = "\n".join(lignes("station_tick"))
+        self.assertIn("run function atelier:station_rotor_barre", tick)
+
+    def test_la_barre_disparait(self):
+        for nom in ("station_c_boss_mort", "station_reset"):
+            self.assertIn("bossbar set atelier:station_scaph visible false", F[nom], nom)
+        tick = lignes("station_tick")
+        self.assertTrue(any("unless entity @a[distance=..40]" in l and "bossbar set atelier:station_scaph visible false" in l for l in tick))
+
+
 class TestAnguillesHorsDesLits(unittest.TestCase):
     """Luca, 11/12 : une anguille coincee dans un lit (les cuves montent au plafond) bloquait le verrou de la pompe A."""
 

@@ -99,6 +99,7 @@ TABLE = [
     ("La valve retombe", None, "Le chrono des deux valves du secteur C (5 s), demandé par Luca le 30/11. Proposé : garder la barre, sans mots."),
     ("station_vagues", None, "La barre des vagues du Poste (Luca, 11/12) : ce qui reste a tuer."),
     ("Vague ", None, "Sur la barre des vagues, le numero de la vague et les monstres qui restent : demande de Luca (12/12)."),
+    ("station_scaph", None, "La barre de vie du Scaphandrier rouillé (son nom et sa vie, comme le Léviathan) : demande de Luca (12/12)."),
     ("station_chrono", None, "Le chrono des deux valves du secteur C (5 s), demandé par Luca le 30/11. Proposé : garder la barre, sans mots."),
     ("Station remise à zéro", None, "Message de la remise à zéro (commande d'administration), pas du jeu."),
     ("30 secondes de chargement", None, "Message de la pose du donjon à la première ouverture, pas du jeu."),

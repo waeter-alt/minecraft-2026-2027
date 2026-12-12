@@ -289,6 +289,7 @@ def fonctions(infos, infos1, blocs, txt):
     tick.append(f"execute if score #rotor station matches 1 if score #g2 station matches 0 if score #sm station matches 0 positioned {txt((cx0, 69, cz0))} if entity @a[distance=..40] unless entity @e[tag=station_rotor] run function atelier:station_c_boss_mort")
     f["station_c_boss_mort"] = "\n".join([
         "# [claude-build] Le Scaphandrier est vaincu : trois coffres apparaissent dans sa salle ; deux secondes plus tard, la cinematique montre ce qui s'ouvre.", "scoreboard players set #sm station 1",
+        "bossbar set atelier:station_scaph visible false",
         *coffres_de_boss(C["coffres_boss"], C["puits"]),
         "schedule function atelier:station_c_boss_scene 40t"]) + "\n"
     f["station_c_boss_scene"] = "\n".join([
@@ -332,6 +333,18 @@ def fonctions(infos, infos1, blocs, txt):
         "execute as @e[tag=station_rotor] at @s run playsound minecraft:block.beacon.deactivate hostile @a[distance=..60] ~ ~ ~ 3 0.7",
         "execute as @e[tag=station_rotor] at @s run particle minecraft:explosion ~ ~1 ~ 0.4 0.6 0.4 0.1 6"]) + "\n"
     reset += ["kill @e[tag=station_rotor_cristal]", "scoreboard players set #rvn station 0"]
+    # La barre de vie du Scaphandrier (Luca, 12/12) : en haut de l'ecran pour qui est a moins de 40 blocs de sa salle, tant qu'il vit.
+    scaph = "@e[type=donjon:scaphandrier,tag=station_rotor,limit=1]"
+    pres = f"positioned {txt((cx0, 69, cz0))}"
+    tick += [f"execute if score #rotor station matches 1 if score #sm station matches 0 {pres} if entity @a[distance=..40] if entity {scaph} run function atelier:station_rotor_barre",
+             f"execute {pres} unless entity @a[distance=..40] run bossbar set atelier:station_scaph visible false"]
+    f["station_rotor_barre"] = "\n".join([
+        "# [claude-build] Chaque tick pres du Scaphandrier : sa barre de vie suit ses points de vie.",
+        f"execute store result bossbar atelier:station_scaph max run attribute {scaph} minecraft:generic.max_health get",
+        f"execute store result bossbar atelier:station_scaph value run data get entity {scaph} Health",
+        f"execute {pres} run bossbar set atelier:station_scaph players @a[distance=..40]",
+        "bossbar set atelier:station_scaph visible true"]) + "\n"
+    reset.append("bossbar set atelier:station_scaph visible false")
     # Un monde ou le gardien des profondeurs est deja apparu : il laisse sa place au Scaphandrier, la ou il nage.
     tick.append("execute as @e[type=minecraft:elder_guardian,tag=station_rotor] at @s run function atelier:station_rotor_remplacer")
     f["station_rotor_remplacer"] = "\n".join([

@@ -115,6 +115,9 @@ def fonctions(infos, decalages):
                             "bossbar add atelier:station_chrono \"\"\nbossbar set atelier:station_chrono max 100\nbossbar set atelier:station_chrono color red\n"
                             "bossbar set atelier:station_chrono style notched_10\nbossbar set atelier:station_chrono visible false\n"
                             "bossbar add atelier:station_vagues \"\"\nbossbar set atelier:station_vagues color red\nbossbar set atelier:station_vagues visible false\n"
+                            # la barre de vie du Scaphandrier rouille (Luca, 12/12) : comme celle du Leviathan, cachee tant qu'on n'est pas pres de lui
+                            "bossbar add atelier:station_scaph \"Scaphandrier rouillé\"\nbossbar set atelier:station_scaph color red\n"
+                            "bossbar set atelier:station_scaph style notched_10\nbossbar set atelier:station_scaph visible false\n"
                             + "".join(f"execute unless score {v} station matches -2147483648.. run scoreboard players set {v} station 0\n"
                                       for v in station_logique.VARIABLES + ("#v1", "#v2", "#v3", "#temoins", "#emb", "#eau", "#tic", "#obj", "#vest", "#cape", "#sasp",
                                                                                   "#dep", "#attente", "#etape", "#calme") + station_scenes.FILE)
