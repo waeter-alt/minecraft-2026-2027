@@ -9,6 +9,7 @@ import fr.kodistan.interregne.client.cite.ServiceScreen;
 import fr.kodistan.interregne.client.cite.ShopScreen;
 import fr.kodistan.interregne.client.hut.ColonyHubScreen;
 import fr.kodistan.interregne.client.tutorial.Guides.GuideStep;
+import fr.kodistan.interregne.client.tutorial.walk.Walks;
 import fr.kodistan.interregne.tutorial.FirstOpen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
@@ -28,17 +29,14 @@ import java.util.Objects;
 import java.util.function.Predicate;
 
 /**
- * The first-open tutorials ({@link FirstOpen}): the first time a player opens the catalogue, the hub, the skill tree, the
- * Hôtel des ventes or a shop, a short guide shows how to use it, with the course's engine ({@link Guides}).
+ * The first-open tutorials ({@link FirstOpen}): the first time a player opens the catalogue, the build mode, the hub, a
+ * hut's window, the skill tree, the Hôtel des ventes or a shop outside the course, a short walkthrough shows how it works,
+ * with the course's engine ({@link Guides}). The content is the walk registered in {@link Walks} for that screen; the
+ * versions below are the engine's fallbacks while a walk is not registered.
  * <p>
- * Two kinds of sub-steps, both done by what the player really does, never by a « Suivant » button: an action (a click that
- * changes the screen: a category, a card, a tab, the build mode) and a reading (a price, the XP bar), done when the mouse
- * hovers its target or after {@link Guides#READ_MS}. A guide is « seen » once its last sub-step is done, or as soon as the
- * player leaves it ({@link Guides} does both), and never starts again. The course always goes first: a screen it guides
- * gets no first-open guide.
- * <p>
- * The texts are practical. The skill tree's XP line describes main (XP from the creatures beaten): to rewrite when the
- * RPG branch ({@code feature/rpg-sorts-xp}) is merged.
+ * Explanations advance with « Suivant », actions with what the player really does. A guide is « seen » once its last
+ * sub-step is done, or as soon as the player leaves it ({@link Guides} does both), and never starts again. The course
+ * always goes first: a screen it guides gets no first-open guide.
  */
 public final class FirstOpenGuides
 {
@@ -49,6 +47,11 @@ public final class FirstOpenGuides
     private static final Predicate<Screen> HDV       = s -> s instanceof ServiceScreen service && service.isAuction();
     private static final Predicate<Screen> HDV_SELL  = s -> s instanceof ServiceScreen service && service.sellingTab();
     private static final Predicate<Screen> SHOP      = s -> s instanceof ShopScreen;
+    /** A hut's window, the hub apart (it has its own walk). */
+    private static final Predicate<Screen> HUT       = s -> {
+        final String type = Guides.hutType(s);
+        return type != null && !"townhall".equals(type);
+    };
 
     /**
      * What a screen's state was when it opened, to tell a real change (the player clicked another category) from the
@@ -65,11 +68,38 @@ public final class FirstOpenGuides
 
     public static void register()
     {
-        Guides.registerFirstOpen(FirstOpen.CATALOGUE, "Catalogue de construction", CATALOGUE, FirstOpenGuides::catalogue, BuildMode::active);
-        Guides.registerFirstOpen(FirstOpen.HUB, "Hub de l'hôtel de ville", HUB, FirstOpenGuides::hub, () -> false);
-        Guides.registerFirstOpen(FirstOpen.ARBRE, "Arbre de compétences", SKILLS, FirstOpenGuides::arbre, () -> false);
-        Guides.registerFirstOpen(FirstOpen.HDV, "Hôtel des ventes", HDV, FirstOpenGuides::hdv, () -> false);
-        Guides.registerFirstOpen(FirstOpen.BOUTIQUE, "Boutique", SHOP, FirstOpenGuides::boutique, () -> false);
+        Guides.registerFirstOpen(FirstOpen.CATALOGUE, "Catalogue de construction", CATALOGUE,
+          () -> Walks.steps(Walks.CATALOGUE, Walks.Context.NONE, FirstOpenGuides::catalogue), BuildMode::active);
+        Guides.registerFirstOpen(FirstOpen.CONSTRUCTION, "Mode construction", BUILD,
+          () -> Walks.steps(Walks.CONSTRUCTION, Walks.Context.NONE, List::of), () -> false);
+        Guides.registerFirstOpen(FirstOpen.HUB, "Hub de l'hôtel de ville", HUB, () -> Walks.steps(Walks.HUB, Walks.Context.of("townhall"), FirstOpenGuides::hub),
+          () -> false);
+        Guides.registerFirstOpen(FirstOpen.ARBRE, "Arbre de compétences", SKILLS, () -> Walks.steps(Walks.ARBRE, Walks.Context.NONE, FirstOpenGuides::arbre),
+          () -> false);
+        Guides.registerFirstOpen(FirstOpen.HDV, "Hôtel des ventes", HDV, () -> Walks.steps(Walks.HDV, Walks.Context.NONE, FirstOpenGuides::hdv), () -> false);
+        Guides.registerFirstOpen(FirstOpen.BOUTIQUE, "Boutique", SHOP, () -> Walks.steps(Walks.BOUTIQUE, Walks.Context.NONE, FirstOpenGuides::boutique),
+          () -> false);
+        // Our buildings' windows: the common visit of a hut window the first time, then the building's own walk
+        for (final String type : Walks.OWN_WALKS)
+        {
+            final String id = Walks.seenIdOf(type);
+            final Predicate<Screen> window = Guides.windowOf(type);
+            Guides.registerFirstOpen(id, "Fenêtre du bâtiment", window, b -> {
+                if (!ClientTutorial.seen(FirstOpen.HUTTE))
+                {
+                    b.add(Walks.HUTTE, FirstOpen.HUTTE, on(Walks.steps(Walks.HUTTE, Walks.Context.of(type), List::of), window));
+                }
+                b.add(Walks.batiment(type), id, on(Walks.steps(Walks.batiment(type), Walks.Context.of(type), List::of), window));
+            }, () -> false);
+        }
+        // Any other hut window (not the hub): the common visit alone
+        Guides.registerFirstOpen(FirstOpen.HUTTE, "Fenêtre du bâtiment", HUT,
+          b -> b.add(Walks.HUTTE, null, on(Walks.steps(Walks.HUTTE, Walks.Context.NONE, List::of), HUT)), () -> false);
+    }
+
+    private static List<GuideStep> on(final List<GuideStep> steps, final Predicate<Screen> screen)
+    {
+        return steps.stream().map(s -> s.on(screen)).toList();
     }
 
     // --- Catalogue, down to placing the building ---
@@ -87,7 +117,7 @@ public final class FirstOpenGuides
         steps.add(GuideStep.action(CATALOGUE, someCard(), "Clique sur une carte pour choisir ce bâtiment.",
           () -> cardPicked() || BuildMode.active()));
         final String selected = Signals.current(Signals.CATALOGUE_SELECT);
-        steps.add(GuideStep.reading(CATALOGUE, selected == null ? null : Anchors.card(selected),
+        steps.add(GuideStep.explain(CATALOGUE, selected == null ? null : Anchors.card(selected),
           "Sur la carte : son prix et la durée du chantier."));
         steps.add(GuideStep.action(CATALOGUE, Anchors.CATALOGUE_PLACE, "Clique sur Placer pour passer en mode construction.", BuildMode::active));
         // The ghost really set down, not just its plan loaded: « Reprendre » takes the player back to this sub-step
@@ -200,7 +230,7 @@ public final class FirstOpenGuides
           () -> Signals.seen(Signals.HUB_PAGE, "BUILDINGS")));
         steps.add(GuideStep.action(HUB, Anchors.hubPage("intendance"), "Puis l'Intendance : ce que réclament tes citoyens.",
           () -> Signals.seen(Signals.HUB_PAGE, "INTENDANCE")));
-        steps.add(GuideStep.reading(HUB, Anchors.HUB_TOOL_TUTORIAL, "L'outil Tutoriel : ton avancement, et de quoi passer ou rejouer les visites guidées."));
+        steps.add(GuideStep.explain(HUB, Anchors.HUB_TOOL_TUTORIAL, "L'outil Tutoriel : ton avancement, et de quoi passer ou rejouer les visites guidées."));
         return steps;
     }
 
@@ -222,16 +252,15 @@ public final class FirstOpenGuides
         else if (!readable)
         {
             // Puffish Skills unreadable: the tab change cannot be seen, the bubble alone explains it
-            steps.add(new GuideStep(SKILLS, null, tabs, () -> false, true));
+            steps.add(GuideStep.explain(SKILLS, null, tabs));
         }
         final boolean inClasses = readable && SkillsTreeProbe.CLASS_CATEGORY.equals(SkillsTreeProbe.category(screen));
         // Class names: docs/arene-pvp-et-progression.md §7 (Skill Tree RPGs, read in its jar)
-        steps.add(new GuideStep(SKILLS, null, (inClasses ? "Dans cet arbre" : "Dans l'arbre des classes")
-          + ", chaque racine est une classe : arcane, feu, givre, archer, paladin, prêtre, voleur, guerrier. En choisir une ferme les autres.",
-          () -> false, true));
-        // TODO à revoir au merge du RPG (feature/rpg-sorts-xp) : l'XP viendra du système maison, plus des créatures battues
-        steps.add(GuideStep.reading(SKILLS, readable ? Anchors.SKILLS_POINTS : null,
-          "Ici, tes points à dépenser et ta barre d'XP. Chaque niveau gagné rapporte des points. Pour l'instant, l'XP vient des créatures que tu bats."));
+        steps.add(GuideStep.explain(SKILLS, null, (inClasses ? "Dans cet arbre" : "Dans l'arbre des classes")
+          + ", chaque racine est une classe : arcane, feu, givre, archer, paladin, prêtre, voleur, guerrier. En choisir une ferme les autres."));
+        // Vrai sur main et sur feature/rpg-sorts-xp : la source puffish_skills:kill_entity reste (conception 2.13)
+        steps.add(GuideStep.explain(SKILLS, readable ? Anchors.SKILLS_POINTS : null,
+          "Ici, tes points à dépenser et ta barre d'XP. Battre des créatures te rapporte de l'XP."));
         return steps;
     }
 
@@ -240,10 +269,10 @@ public final class FirstOpenGuides
     private static List<GuideStep> hdv()
     {
         final List<GuideStep> steps = new ArrayList<>();
-        steps.add(GuideStep.reading(HDV, Anchors.HDV_BUY, "Le prix est dans le bouton : vert si ta bourse suffit, grisé sinon. Un clic achète."));
+        steps.add(GuideStep.explain(HDV, Anchors.HDV_BUY, "Le prix est dans le bouton : vert si ta bourse suffit, grisé sinon. Un clic achète."));
         steps.add(GuideStep.action(HDV, Anchors.HDV_TAB_SELL, "Ouvre l'onglet Vendre à l'Empire.",
           () -> Signals.seen(Signals.SERVICE_TAB, "vendre") || Minecraft.getInstance().screen instanceof ServiceScreen s && s.sellingTab()));
-        steps.add(new GuideStep(HDV_SELL, null, "Ici, ce que l'Empire t'achète dans ton sac, au prix écrit dans le bouton.", () -> false, true));
+        steps.add(GuideStep.explain(HDV_SELL, null, "Ici, ce que l'Empire t'achète dans ton sac, au prix écrit dans le bouton."));
         return steps;
     }
 
@@ -253,7 +282,7 @@ public final class FirstOpenGuides
     {
         final Screen screen = Minecraft.getInstance().screen;
         final List<GuideStep> steps = new ArrayList<>();
-        steps.add(GuideStep.reading(SHOP, Anchors.SHOP_BUY, "Le prix est dans le bouton : vert si ta bourse suffit, grisé sinon. Un clic achète."));
+        steps.add(GuideStep.explain(SHOP, Anchors.SHOP_BUY, "Le prix est dans le bouton : vert si ta bourse suffit, grisé sinon. Un clic achète."));
         if (screen instanceof ShopScreen shop && (shop.hasCategories() || shop.hasBuyback()))
         {
             final String text = shop.hasCategories() && shop.hasBuyback() ? "Trie par catégorie, ou ouvre Revendre : ce que ce marchand te rachète."
