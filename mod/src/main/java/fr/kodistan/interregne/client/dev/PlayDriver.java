@@ -447,9 +447,9 @@ public final class PlayDriver
                 {
                     return "hors jeu, écran " + describe(mc.screen);
                 }
-                return String.format(Locale.ROOT, "%s pos %.1f %.1f %.1f, vie %.1f%s, %s, %s, main %s, écran %s", player.getName().getString(), player.getX(),
+                return String.format(Locale.ROOT, "%s pos %.1f %.1f %.1f, vie %.1f%s, %s, %s, main %s, vue %s, écran %s", player.getName().getString(), player.getX(),
                   player.getY(), player.getZ(), player.getHealth(), player.isDeadOrDying() ? " (MORT)" : "", mc.gameMode == null ? "?" : mc.gameMode.getPlayerMode(),
-                  player.level().dimension().location(), player.getMainHandItem(), describe(mc.screen));
+                  player.level().dimension().location(), player.getMainHandItem(), mc.options.getCameraType(), describe(mc.screen));
             case "inv":
             {
                 if (player == null)
