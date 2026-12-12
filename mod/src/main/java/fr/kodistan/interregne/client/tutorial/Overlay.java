@@ -2,6 +2,7 @@ package fr.kodistan.interregne.client.tutorial;
 
 import com.mojang.math.Axis;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.client.build.BuildModeScreen;
 import fr.kodistan.interregne.client.dev.LayoutProbe;
 import fr.kodistan.interregne.client.hud.InterregneHud;
 import fr.kodistan.interregne.client.ui.Palette;
@@ -131,7 +132,7 @@ public final class Overlay
             side = rect.hidden() < 0 ? 2 : 3;
             arrowAt(graphics, rect, side, bounce, width, height);
         }
-        bubble(graphics, font, width, height, rect, side, shown.header(), text, screen, mouseX, mouseY, panel);
+        bubble(graphics, font, width, height, rect, side, shown.header(), text, screen, mouseX, mouseY, panel, busy(screen));
     }
 
     // --- Spotlight ---
@@ -320,12 +321,13 @@ public final class Overlay
     // --- Bubble ---
 
     private static void bubble(final GuiGraphics graphics, final Font font, final int width, final int height, @Nullable final Anchors.Rect rect,
-      final int side, final String header, final String text, final Screen screen, final int mouseX, final int mouseY, @Nullable final int[] panel)
+      final int side, final String header, final String text, final Screen screen, final int mouseX, final int mouseY, @Nullable final int[] panel,
+      final List<int[]> busy)
     {
         final int bw = Math.max(60, Math.min(BUBBLE_MAX_W, width - 2 * MARGIN - 8));
         final List<FormattedCharSequence> lines = font.split(Component.literal(text), bw - 2 * PAD);
         final int bh = PAD + LINE + lines.size() * LINE + 2 + LINE + PAD - 2;
-        final int[] at = place(rect, side, bw, bh, width, height, panel);
+        final int[] at = place(rect, side, bw, bh, width, height, panel, busy);
         final int x = at[0];
         final int y = at[1];
         int ty = y + PAD + LINE + lines.size() * LINE;
@@ -359,7 +361,75 @@ public final class Overlay
      */
     static int[] place(@Nullable final Anchors.Rect rect, final int side, final int bw, final int bh, final int width, final int height)
     {
-        return place(rect, side, bw, bh, width, height, panel(Minecraft.getInstance().screen));
+        final Screen screen = Minecraft.getInstance().screen;
+        return place(rect, side, bw, bh, width, height, panel(screen), busy(screen));
+    }
+
+    /**
+     * Where the bubble goes, as below, then off what a screen without a window draws over the world ({@code busy}: the build
+     * mode's cards, hint and dock). The build mode's hint (« Pointez le sol ») sits at the bottom centre, where a bubble
+     * without a target would go, and it is the very instruction of the step.
+     */
+    static int[] place(@Nullable final Anchors.Rect rect, final int side, final int bw, final int bh, final int width, final int height, @Nullable final int[] panel,
+      final List<int[]> busy)
+    {
+        final int[] at = place(rect, side, bw, bh, width, height, panel);
+        if (busy.isEmpty() || covered(at, bw, bh, busy) == 0)
+        {
+            return at;
+        }
+        final List<int[]> tries = new ArrayList<>();
+        for (final int[] box : busy)
+        {
+            // Just above or below each piece, at the bubble's column, then at the piece's
+            tries.add(new int[] {at[0], box[1] - MARGIN - bh});
+            tries.add(new int[] {at[0], box[1] + box[3] + MARGIN});
+            tries.add(new int[] {box[0] + (box[2] - bw) / 2, box[1] - MARGIN - bh});
+        }
+        tries.add(new int[] {(width - bw) / 2, MARGIN});
+        tries.add(new int[] {width - bw - MARGIN, MARGIN});
+        tries.add(new int[] {width - bw - MARGIN, height - bh - MARGIN});
+        tries.add(new int[] {width - bw - MARGIN, (height - bh) / 2});
+        final int[] spot = rect == null || side < 0 ? null : new int[] {rect.x() - 2, rect.y() - 2, rect.width() + 4, rect.height() + 4};
+        final int[] arrow = rect == null || side < 0 ? null : arrowBox(rect, side, width, height);
+        int[] best = at;
+        long bestScore = covered(at, bw, bh, busy) * 10_000L;
+        for (final int[] raw : tries)
+        {
+            final int[] t = {clamp(raw[0], width - bw), clamp(raw[1], height - bh)};
+            if (spot != null && (covers(t, bw, bh, spot) || covers(t, bw, bh, arrow)))
+            {
+                continue;
+            }
+            final long dx = t[0] - at[0];
+            final long dy = t[1] - at[1];
+            final long score = covered(t, bw, bh, busy) * 10_000L + dx * dx + dy * dy;
+            if (score < bestScore)
+            {
+                best = t;
+                bestScore = score;
+            }
+        }
+        return best;
+    }
+
+    private static long covered(final int[] at, final int bw, final int bh, final List<int[]> boxes)
+    {
+        long sum = 0;
+        for (final int[] box : boxes)
+        {
+            sum += area(at, bw, bh, box);
+        }
+        return sum;
+    }
+
+    /**
+     * What a screen without a window draws over the world, for the bubble to keep off: the build mode's pieces, nothing
+     * for the others.
+     */
+    static List<int[]> busy(@Nullable final Screen screen)
+    {
+        return screen instanceof BuildModeScreen build ? build.occupied() : List.of();
     }
 
     /**

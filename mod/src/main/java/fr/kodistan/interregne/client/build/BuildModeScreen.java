@@ -68,6 +68,15 @@ public final class BuildModeScreen extends Screen
         super(Component.literal("Construire"));
     }
 
+    /**
+     * What the mode draws over the world this frame ({@code x, y, width, height} each): the cards, the hint, the dock, the
+     * messages. The tutorial's bubble keeps off them, the hint above all, which says what the step asks.
+     */
+    public List<int[]> occupied()
+    {
+        return List.copyOf(panels);
+    }
+
     @Override
     protected void init()
     {
