@@ -26,7 +26,9 @@ import java.util.Set;
  * under a roof. The last roofed cell of that way is the opening, the side is the way it leaves it. This is the bay rule
  * of {@code check_blueprints.py entrance()} made general: the bay is only kept if a body really gets out through it.</li>
  * <li>{@link Rule#FACADE}: the way out never passes under anything, the hut stands in the open (mystical site, fisher's
- * pier, crusher...): no opening exists, the side is the one the hut block faces.</li>
+ * pier, crusher...): no opening exists, the side is the one the hut block faces. Not in the conception (2.10 wants
+ * {@code null} here): a guess, so DoorSideCatalogueTest writes every such plan to {@code build/doorside-facade.txt} for
+ * the report. Keeping the rule is Duncan's call.</li>
  * </ol>
  * Otherwise {@code null}: a hut shut in at its level (listed by DoorSideCatalogueTest, never guessed).
  * <p>

@@ -45,6 +45,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <li>Every plan has a side, or is listed by hand in {@code doorside-sans-porte.txt} (test resource). The test never
  * fills that list: it writes what is missing to {@code build/doorside-sans-porte.txt} and fails. The list stays under 5 %
  * of the plans, holds none of our own pack, and no plan that has a side now.</li>
+ * <li>The plans that only get the hut block's facing (rule FACADE) are written to {@code build/doorside-facade.txt}.</li>
  * </ul>
  */
 class DoorSideCatalogueTest
@@ -361,6 +362,29 @@ class DoorSideCatalogueTest
         }
         System.out.println("DoorSide: " + listed.size() + " plans in SANS_PORTE out of " + PLANS.size());
         assertEquals(List.of(), problems);
+    }
+
+    /**
+     * The plans DoorSide gives the hut block's facing because nothing roofs their way out: a guess the conception (2.10)
+     * did not plan, so they are written to {@code build/doorside-facade.txt} for the report rather than left unseen.
+     */
+    @Test
+    void facadePlansAreWrittenOut() throws Exception
+    {
+        final List<String> out = new ArrayList<>();
+        for (final Map.Entry<String, DoorSide.Result> found : new TreeMap<>(FOUND).entrySet())
+        {
+            final DoorSide.Result result = found.getValue();
+            if (result != null && result.rule() == DoorSide.Rule.FACADE)
+            {
+                out.add(found.getKey() + " | " + result.side());
+            }
+        }
+        final long ours = out.stream().filter(line -> line.startsWith(OUR_PACK)).count();
+        out.add(0, "# " + out.size() + " plans sur " + PLANS.size() + " ont le côté du bloc de hutte (règle FACADE, devinée), dont "
+          + ours + " de notre pack");
+        write("doorside-facade.txt", out);
+        System.out.println("DoorSide: " + out.get(0).substring(2));
     }
 
     /** Warnings only: MineColonies' own plans sometimes move their entrance from one level to the next. */
