@@ -685,8 +685,9 @@ class CitePoses
         add(lines, problems, rue == null ? null : rue.named("94_foule_rafale"), "foule en rafale");
 
         final Cible toile = signTarget("toile_desert");
-        // Capture 3 stands at the counter's edge, the rack just below the middle of the frame: 15 blocks from the backdrop
-        Pose stand = toile == null ? null : frame(new Cadrage("stand_de_tir", "toile_desert", "", 15, 0, EYE, false), toile);
+        // Capture 3 stands at the counter's edge, the pas de tir 2 or 3 blocks ahead: 16.5 blocks from the backdrop (15 is
+        // on the pas de tir itself, 18 behind the counter)
+        Pose stand = toile == null ? null : frame(new Cadrage("stand_de_tir", "toile_desert", "", 16.5, 0, EYE, false), toile);
         if (stand != null && !enclosed(stand.x(), stand.y(), stand.z()))
         {
             problems.add("93_interieur_stand_tir : caméra hors du stand");

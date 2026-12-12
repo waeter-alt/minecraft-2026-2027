@@ -258,9 +258,10 @@ public final class StandDeTir implements CiteStructure
         {
             Brush.hangingLantern(c, l[0], ceiling - 1, l[1]);
         }
-        // Two lanterns lower down on chains, over the counter and over the pas de tir, above head height: 10 in front of the
-        // counter and 11 on the pas de tir at the floor + 1 (cite-retouches-3)
-        for (final int[] l : new int[][] {{X0 + 2, ZB + 3}, {ANCHOR_X, ANCHOR_Z}})
+        // Two lanterns lower down on chains, over the counter and beside the pas de tir, above head height: 10 in front of the
+        // counter and 9 on the pas de tir at the floor + 1 (cite-retouches-3). The second hangs two blocks off the lane's
+        // axis, on the counter's side: on the axis it stood in the middle of the shooter's view down the lane
+        for (final int[] l : new int[][] {{X0 + 2, ZB + 3}, {ANCHOR_X, ANCHOR_Z - 2}})
         {
             for (int h = g + LAMP_Y + 1; h < ceiling; h++)
             {
