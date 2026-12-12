@@ -56,6 +56,8 @@ public final class FirstOpenGuides
      */
     private static WeakReference<Screen> baselineScreen = new WeakReference<>(null);
     private static final Map<String, String> baseline = new HashMap<>();
+    private static WeakReference<Screen> cardPickScreen = new WeakReference<>(null);
+    private static CardPick cardPick = new CardPick();
 
     private FirstOpenGuides()
     {
@@ -77,13 +79,13 @@ public final class FirstOpenGuides
         final Screen screen = Minecraft.getInstance().screen;
         if (screen instanceof CatalogueScreen)
         {
-            touch(screen, Signals.CATALOGUE_CATEGORY, Signals.CATALOGUE_SELECT);
+            touch(screen, Signals.CATALOGUE_CATEGORY);
         }
         final List<GuideStep> steps = new ArrayList<>();
         steps.add(GuideStep.action(CATALOGUE, otherCategory(), "Les bâtiments sont rangés par catégorie. Ouvre une autre catégorie.",
           () -> changed(Signals.CATALOGUE_CATEGORY) || BuildMode.active()));
         steps.add(GuideStep.action(CATALOGUE, someCard(), "Clique sur une carte pour choisir ce bâtiment.",
-          () -> changed(Signals.CATALOGUE_SELECT) || BuildMode.active()));
+          () -> cardPicked() || BuildMode.active()));
         final String selected = Signals.current(Signals.CATALOGUE_SELECT);
         steps.add(GuideStep.reading(CATALOGUE, selected == null ? null : Anchors.card(selected),
           "Sur la carte : son prix et la durée du chantier."));
@@ -135,6 +137,56 @@ public final class FirstOpenGuides
           .min(Comparator.comparingInt((Map.Entry<String, Anchors.Rect> e) -> e.getValue().y()).thenComparingInt(e -> e.getValue().x()))
           .map(Map.Entry::getKey)
           .orElse(null);
+    }
+
+    /**
+     * Whether the player clicked a card. A category click, and the catalogue's late loading, select the first card by
+     * themselves: the selection is then taken again as the new start, so only a click on another card counts.
+     */
+    private static boolean cardPicked()
+    {
+        final Screen screen = Minecraft.getInstance().screen;
+        if (!(screen instanceof CatalogueScreen))
+        {
+            return false;
+        }
+        if (cardPickScreen.get() != screen)
+        {
+            cardPickScreen = new WeakReference<>(screen);
+            cardPick = new CardPick();
+        }
+        return cardPick.update(Signals.current(Signals.CATALOGUE_CATEGORY), Signals.current(Signals.CATALOGUE_SELECT));
+    }
+
+    /**
+     * The card-click rule, apart from the screen: fed the catalogue's category and selection at every check.
+     */
+    static final class CardPick
+    {
+        private boolean started;
+        @Nullable
+        private String category;
+        @Nullable
+        private String start;
+        private boolean picked;
+
+        boolean update(@Nullable final String currentCategory, @Nullable final String selection)
+        {
+            if (picked)
+            {
+                return true;
+            }
+            // First look, a category change (its first card selected by the screen), or a selection still unknown
+            if (!started || !Objects.equals(currentCategory, category) || start == null)
+            {
+                started = true;
+                category = currentCategory;
+                start = selection;
+                return false;
+            }
+            picked = selection != null && !selection.equals(start);
+            return picked;
+        }
     }
 
     // --- Town hall hub ---
