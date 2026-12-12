@@ -17,18 +17,25 @@ import fr.kodistan.interregne.politics.Diplomacy;
 import fr.kodistan.interregne.politics.Influence;
 import fr.kodistan.interregne.politics.Membership;
 import fr.kodistan.interregne.politics.Politics;
+import fr.kodistan.interregne.pvp.DeathRule;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
+import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
+import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -345,5 +352,68 @@ public final class InfluenceColonyTests
         }
         check(helper, Influence.colonyIds(server).equals(ids), "nothing is stored for a bad id");
         helper.succeed();
+    }
+
+    /**
+     * A player killed by another player loses no Influence: the death goes through every death listener (the real event
+     * bus, not just DeathRule), then no reserve has moved, the killer's colony gained nothing, and the death summary has
+     * no Influence line. The players are fake and the colonies stand-ins, so a listener resolving colonies through
+     * MineColonies finds none: the snapshot of every reserve still catches any listener that would touch one.
+     */
+    @GameTest(template = "empty")
+    public static void pvpDeathKeepsInfluence(final GameTestHelper helper)
+    {
+        final List<IColony> colonies = List.of(home(), colony(Y, "Bruyère", permissions(OTHER_OWNER)));
+        final MinecraftServer server = fresh(helper);
+        Influence.add(server, X, 30, "test");
+        Influence.add(server, Y, 12, "test");
+        final Map<Integer, Long> before = new HashMap<>();
+        Influence.colonyIds(server).forEach(id -> before.put(id, Influence.get(server, id)));
+
+        final FakePlayer victim = player(helper, OWNER, "Joueur-victime");
+        final FakePlayer killer = player(helper, OTHER_OWNER, "Joueur-tueur");
+        final LivingDeathEvent death = new LivingDeathEvent(victim, helper.getLevel().damageSources().playerAttack(killer));
+        NeoForge.EVENT_BUS.post(death);
+        check(helper, !death.isCanceled(), "the death went through");
+
+        expect(helper, 30, Influence.ofPlayer(server, colonies, OWNER), "the victim's colony keeps its Influence");
+        expect(helper, 12, Influence.ofPlayer(server, colonies, OTHER_OWNER), "the killer's colony gains nothing");
+        final Map<Integer, Long> after = new HashMap<>();
+        Influence.colonyIds(server).forEach(id -> after.put(id, Influence.get(server, id)));
+        check(helper, after.equals(before), "no reserve moved on a PvP death: " + before + " -> " + after);
+
+        final Component summary = takeDeathSummary(helper, victim);
+        check(helper, summary != null, "the death summary was written");
+        check(helper, summary != null && summary.getString().contains("tué par Joueur-tueur"), "the summary names the killer: " + summary);
+        check(helper, summary != null && !summary.getString().toLowerCase().contains("influence"), "the summary has no Influence line: " + summary);
+
+        boolean lossSetting = true;
+        try
+        {
+            Config.class.getField("PVP_INFLUENCE_LOSS");
+        }
+        catch (final NoSuchFieldException absent)
+        {
+            lossSetting = false;
+        }
+        check(helper, !lossSetting, "the PVP_INFLUENCE_LOSS setting is gone");
+        helper.succeed();
+    }
+
+    /** Reads and removes the summary DeathRule keeps until respawn (a fake player never respawns). */
+    @SuppressWarnings("unchecked")
+    private static Component takeDeathSummary(final GameTestHelper helper, final FakePlayer victim)
+    {
+        try
+        {
+            final Field field = DeathRule.class.getDeclaredField("SUMMARIES");
+            field.setAccessible(true);
+            return ((Map<UUID, Component>) field.get(null)).remove(victim.getUUID());
+        }
+        catch (final ReflectiveOperationException e)
+        {
+            helper.fail("DeathRule.SUMMARIES is unreadable: " + e);
+            return null;
+        }
     }
 }
