@@ -61,6 +61,8 @@ import java.util.UUID;
  *   above the crosshair, a second « +N » popping, a flash, the figure rolling up; docs/oneshot/arenes-retours-2-
  *   conception.md, 3.4), {@code -vedette} (the middle of its hold, « +12 » for a bounty) and {@code -vedette-pire} (with
  *   « PENTAKILL », a bounty's banner, the full feed and the Noyau's overload title).</li>
+ *   <li>{@code arene-hud-bonus-zones}: the bonus lines of the captured zones (docs/oneshot/arenes-retours-2, point 6):
+ *   Surcharge, Chaleur, Bénédiction, Flamme and the Cœur's Favour, each with its icon and its seconds.</li>
  * </ul>
  * The client stays "in the arena" after the captures, until the next logout.
  */
@@ -134,6 +136,7 @@ public final class HudShots
                 }));
                 targets.add(new UiScenarios.Target("arene-hud-influence-vedette-pire", 10, HudShots::spotlightWorst));
             }
+            case "arene-hud-bonus-zones" -> targets.add(new UiScenarios.Target("arene-hud-bonus-zones", 0, HudShots::zoneBonuses));
             default -> {
                 return false;
             }
@@ -207,7 +210,24 @@ public final class HudShots
         mc.gui.setTimes(0, 20 * 60, 0);
         mc.gui.setSubtitle(Component.translatable("interregne.arena.piege.overload_ours"));
         mc.gui.setTitle(Component.translatable("interregne.arena.piege.overload"));
+        // Taken down by tick() once this capture is over: the next targets (other features', which do not go through
+        // hud()) would have it over them
+        listen();
+        overloadTitleFor = 0;
         InfluenceGauge.demo(InfluenceGauge.Demo.SPOTLIGHT);
+    }
+
+    /**
+     * The zone bonuses' lines, top left, one per captured zone whose bonus no other capture shows. Ticks 15 past a
+     * second, like hud()'s, so the seconds shown do not change during the capture.
+     */
+    private static void zoneBonuses()
+    {
+        hud(new ArenaEnterPayload("piege", "Le Piège", "fermee"), 60_000);
+        Announcer.demo(null, 0, List.of());
+        ClientArena.onState(new ArenaStatePayload(4, 37, List.of(new ArenaStatePayload.Bonus("surcharge", 395, 600),
+          new ArenaStatePayload.Bonus("chaleur", 595, 600), new ArenaStatePayload.Bonus("benediction", 315, 400),
+          new ArenaStatePayload.Bonus("flamme", 1195, 1200), new ArenaStatePayload.Bonus("coeur_abysses", 55, 600)), 0, 0, "archere"));
     }
 
     /** A hill around the player, their own, at 60 %: the gauge works the capture out as in a real one. */
@@ -242,6 +262,12 @@ public final class HudShots
     /** Ticks the demo colours are still put back (the server's colour sync, every 5 s, would take them away). */
     private static int coloursFor;
     private static boolean listening;
+    /**
+     * Ticks since the worst spotlight put the Noyau's title up, -1 when it is down. Its own capture is taken at UiShot's
+     * settle (8) + its 10 + 3 = 21 ticks, the next target's 11 ticks at least after its own start: taken down in between.
+     */
+    private static int overloadTitleFor = -1;
+    private static final int OVERLOAD_TITLE_TICKS = 26;
 
     private static void listen()
     {
@@ -259,7 +285,14 @@ public final class HudShots
         {
             soundsIn = -1;
             coloursFor = 0;
+            overloadTitleFor = -1;
             return;
+        }
+        // Counted here and not by the title's own timer: that one stops while a screen pauses the game (a tooltip's)
+        if (overloadTitleFor >= 0 && ++overloadTitleFor > OVERLOAD_TITLE_TICKS)
+        {
+            overloadTitleFor = -1;
+            mc.gui.clear();
         }
         if (coloursFor > 0)
         {
@@ -330,6 +363,7 @@ public final class HudShots
     {
         coloursFor = 0;
         soundsIn = -1;
+        overloadTitleFor = -1;
         InfluenceGauge.reset();
         final Minecraft mc = Minecraft.getInstance();
         mc.setScreen(null);
