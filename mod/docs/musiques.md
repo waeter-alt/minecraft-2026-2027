@@ -124,14 +124,17 @@ La pool `colonie` est vide exprès (abandonnée) : les anciens morceaux Minecraf
 
 ## La zone de la cité impériale
 
-- **Forme** : un carré centré sur un point, de demi-côté `rayon`, sur toute la hauteur, dans une dimension. Un carré parce que la citadelle est un carré (`/interregne citadelle generer`).
-- **Marge** : le thème démarre 6 blocs avant les murs. Une fois dedans, il faut dépasser le bord de 8 blocs pour être « dehors » : franchir la ligne ne fait pas jouer et couper le thème en boucle.
+- **Règle de Duncan (2026-12-12)** : en venant de la campagne, le thème **commence aux 3/4 du pont de la porte sud**, en fondu d'entrée ; il **s'éteint en fondu de sortie quand on sort de la cité**. Toujours des fondus, jamais une coupure (`Fade` : 2 s pour monter, 3 s pour descendre, par pas réguliers ; aucune attente avant le départ du thème, `CITY_FIRST = 0`).
+- **Forme** (`CityZone`) : l'enceinte (l'hexagone du plan) + 6 blocs de marge, ses tours (+ 6), la barbacane (élément `porte_principale_et_barbacane_pont`, x −20..20, z 138..246 depuis la fontaine) et le pont (`pont_de_la_porte`, x −8..8, z 246..330, 84 blocs) **depuis la barbacane jusqu'aux 3/4 côté campagne : z 267**. Sur toute la hauteur, dans une dimension. Les autres entrées de l'enceinte (portes latérales ouest et est, poternes sud-ouest et sud-est) n'ont pas de pont : le thème y démarre à 6 blocs du mur, dans le passage, jamais dans les champs à côté (l'ancien carré autour des murs les prenait jusqu'à 60 blocs dehors).
+- **Hystérésis** : une fois dedans, il faut dépasser le bord de 8 blocs pour être « dehors » (sur le pont : z 275, encore sur le pont) : franchir la ligne ne fait pas jouer et couper le thème en boucle.
 - **Données** : dans l'état de l'Empire (`Empire.cityZone`), sauvegardé avec le monde. Envoyée au client à la connexion et à chaque changement (`CityZonePayload`) : la musique est locale à chaque joueur, c'est le client qui regarde s'il est dedans.
-- **Définition** : la génération de la cité impériale (`/interregne cite generer <couche> <x> <y> <z>`, quelle que soit la couche, `tout` compris) pose la zone toute seule : le plus petit carré qui contient l'enceinte et ses tours, + 6, centré sur les murs et pas sur la fontaine, car le bastion nord va bien plus loin que la porte sud. Pour une cité construite à la main : debout au centre, `/interregne musique cite definir <rayon>` ; `retirer` ; `info`. Opérateurs (permission 2).
+- **Définition** : la génération de la cité impériale (`/interregne cite generer <couche> <x> <y> <z>`, quelle que soit la couche, `tout` compris) pose la zone toute seule, d'après le plan (`CiteGenerator.musicZone`). Un monde sauvé avec l'ancienne zone carrée n'a plus de zone : on régénère la cité. Pour une cité construite à la main : debout au centre, `/interregne musique cite definir <rayon>` (un carré) ; `retirer` ; `info`. Opérateurs (permission 2).
 
 ## Les mini-jeux
 
 Un mini-jeu de la cité (le stand de tir) dit lui-même quand sa musique commence et s'arrête : `MiniJeuMusique.start(joueur, "stand_de_tir")` au départ de la partie, `MiniJeuMusique.stop(joueur)` à toute fin (score, abandon, mort). Le serveur envoie `MiniJeuMusicPayload` au joueur et retient qui joue quoi (`MiniJeuMusique.playing`, pour les tests) ; il ne joue rien. Le client joue le morceau **une fois, sans boucle** : une fois fini, il n'est pas relancé tant que le serveur n'annonce pas une nouvelle partie (drapeau `miniJeuJoue` de `ClientMusic`, journal « Musique de mini-jeu … : démarrage » puis « … finie après N ticks, pas de relance »). La partie dure exactement le morceau : `ArcheryGame.duree()` = `MusiqueDurees.ticks("minijeu/stand_de_tir")` − la préparation (voir `mod/docs/cite-imperiale-stand-de-tir.md`). Le client oublie le mini-jeu à la déconnexion (`ClientMusic.onLogout`), le serveur aussi (`PlayerLoggedOutEvent`) : une partie coupée par une déconnexion ou un serveur tombé n'emporte jamais sa musique dans le monde suivant.
+
+**Passage de relais (Duncan, 2026-12-12)** : deux pistes du mod ne jouent jamais en même temps. Quand un mini-jeu démarre dans la cité, le thème s'efface en fondu d'1 s (`Voice.YIELD_TICKS`) ; la piste du jeu démarre avec la partie (pour rester calée sur sa durée) mais reste à volume 0 tant que le thème n'est pas éteint, puis entre en fondu (2 s) : on perd environ la première seconde du morceau, pendant la préparation de la partie. À la fin de la partie, si le joueur est toujours dans la cité, le thème revient en fondu d'entrée (après le fondu de sortie de la piste du jeu, si la partie a été coupée avant la fin du morceau) ; s'il est sorti pendant la partie, rien ne revient. Entrer ou sortir de la zone pendant la partie ne change rien : le mini-jeu passe devant la cité. Même règle pour tout changement de source (cité, colonie, mini-jeu) : la nouvelle piste attend, muette, que l'ancienne soit éteinte. Logique pure dans `Voice` (`MusicPriorityTest`).
 
 ## La zone d'une colonie
 
@@ -139,17 +142,19 @@ La zone de la colonie telle que MineColonies la connaît (celle qui déclenche d
 
 ## Tests
 
-- **JUnit** (`mod/src/test/java/fr/kodistan/interregne/music/`) : priorités mini-jeu > cité > colonie > survie, morceau d'un mini-jeu (le sien, sinon le premier de la pool, sinon silence), zone carrée et hystérésis, pause avant le retour de la musique de Minecraft, source sans morceau qui ne gagne jamais, pool lue depuis les noms d'événements, règle des placeholders, tirage sans répétition immédiate, courbe du fondu, envoi des deux paquets.
+- **JUnit** : `CiteGeneratorMusicZoneTest` (sur le vrai plan : hors zone jusqu'aux 3/4 du pont, dedans ensuite jusqu'à la fontaine, sortie 8 blocs plus au sud, chaque autre porte de l'enceinte dedans à 5 blocs du mur et dehors à 7), `FadeTest` (montée en 40 ticks, descente en 60, jamais plus d'un pas par tick), et dans `mod/src/test/java/fr/kodistan/interregne/music/` : priorités mini-jeu > cité > colonie > survie, morceau d'un mini-jeu (le sien, sinon le premier de la pool, sinon silence), zone carrée et hystérésis, pause avant le retour de la musique de Minecraft, source sans morceau qui ne gagne jamais, pool lue depuis les noms d'événements, règle des placeholders, tirage sans répétition immédiate, courbe du fondu, envoi des deux paquets.
 - **Commande de debug client** :
   - `/musique` : source active, zone de la cité (et distance au bord), colonie, mini-jeu en cours (et son morceau), pool, piste en cours (ou délai avant la prochaine), état de la musique de Minecraft, curseur Musique ;
   - `/musique pistes` : toutes les pools, placeholders marqués ;
   - `/musique forcer cite|colonie|survie|auto` : fait comme si on était dans une zone, pour entendre une pool sans aller la chercher (jusqu'à `auto` ou la déconnexion).
 
+- **Sonde en jeu** (`client/dev/MusicProbe`, client de dev seulement) : dans un monde qui a une cité générée (UiShot `world=Cite_test_80`, `screen=none`), un fichier vide `musicprobe/request.properties` dans le dossier du client lui fait traverser le pont à pied depuis la rive sud jusque dans la barbacane, attendre, puis ressortir ; à chaque tick, `musicprobe/trace.tsv` note la position (depuis la fontaine), dedans/dehors, la source et, pour chaque piste de zone, son niveau de fondu et le volume passé au moteur de son. Le volume général reste à 0 pendant tout le lancement (gain de l'écouteur, rien n'est écrit dans `options.txt`) : un client caché reste muet. Le client se ferme seul après `musicprobe/done.txt`.
+
 ### À vérifier en jeu (non testable sans client)
 
 1. **Hors colonie** : la musique de Minecraft joue ; au bout d'un moment, un morceau créatif sort (`/musique` annonce « la prochaine sera … creatif »).
 2. **Dans une colonie** : en passant la frontière, la musique de Minecraft s'arrête, puis un morceau de la pool colonie démarre en fondu 2 à 6 s après. Un autre suit après une pause, jamais le même deux fois de suite.
-3. **Dans la cité** : fondu vers le thème, qui boucle sans trou audible ; il passe devant la pool colonie si la cité est aussi dans une colonie.
+3. **Dans la cité** : aux 3/4 du pont sud en venant de la rive, fondu vers le thème, qui boucle sans trou audible ; il passe devant la pool colonie si la cité est aussi dans une colonie.
 4. **Retour** : en sortant, le thème s'éteint en 3 s, 10 s de silence, puis la musique de Minecraft revient.
 
 Aussi : curseur Musique à 0 (silence complet, pas de crash), changement de dimension, déconnexion/reconnexion dans la cité.

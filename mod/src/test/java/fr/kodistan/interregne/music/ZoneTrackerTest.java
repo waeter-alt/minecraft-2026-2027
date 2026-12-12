@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ZoneTrackerTest
 {
     private static final String OVERWORLD = "minecraft:overworld";
-    private static final CityZone CITY = new CityZone(OVERWORLD, 0, 0, 100);
+    private static final CityZone CITY = CityZone.square(OVERWORLD, 0, 0, 100);
 
     private ZoneTracker tracker;
 

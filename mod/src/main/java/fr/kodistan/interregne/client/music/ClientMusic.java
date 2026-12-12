@@ -2,8 +2,10 @@ package fr.kodistan.interregne.client.music;
 
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.music.CityZone;
+import fr.kodistan.interregne.music.Fade;
 import fr.kodistan.interregne.music.MusicSource;
 import fr.kodistan.interregne.music.TrackPools;
+import fr.kodistan.interregne.music.Voice;
 import fr.kodistan.interregne.music.ZoneTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.sounds.SoundManager;
@@ -56,9 +58,13 @@ public final class ClientMusic
     private static final int COLONY_FIRST_MIN = 40;
     private static final int COLONY_FIRST_MAX = 120;
     /**
-     * Wait before the city theme, in ticks (1 s), and before it is restarted should it stop by itself.
+     * Wait before the city theme: none, it starts fading in where the zone starts, three quarters across the south gate's
+     * bridge (Duncan, 2026-12-12), not a second and four blocks further on.
      */
-    private static final int CITY_FIRST = 20;
+    private static final int CITY_FIRST = 0;
+    /**
+     * Wait before the city theme (or a game's track) is started again should it stop by itself, in ticks (2 s).
+     */
     private static final int CITY_RESTART = 40;
     /**
      * A new track needs a few ticks before the sound engine reports it as playing.
@@ -205,19 +211,25 @@ public final class ClientMusic
         final String dimension = mc.level.dimension().location().toString();
         final double x = mc.player.getX();
         final double z = mc.player.getZ();
-        final CityZone city = forced == MusicSource.CITY ? new CityZone(dimension, (int) x, (int) z, 1_000_000) : forced == null ? cityZone : null;
+        final CityZone city = forced == MusicSource.CITY ? CityZone.square(dimension, x, z, 1_000_000) : forced == null ? cityZone : null;
         final boolean colony = forced == MusicSource.COLONY || (forced == null && inColony);
         final MusicSource now = TRACKER.update(city, dimension, x, z, colony, !pool(TrackPools.CITY).isEmpty(), !pool(TrackPools.COLONY).isEmpty(),
           miniGameTrack() != null);
 
         if (now != owner)
         {
-            fadeCurrentOut();
+            // A mini-game's track starts with the game: what it replaces makes room fast, still with a fade
+            fadeCurrentOut(now == MusicSource.MINIGAME ? Voice.YIELD_TICKS : Fade.OUT_TICKS);
             owner = now;
-            // A game's music starts with the game; the city's after a breath; a colony's after crossing in for good
+            // A game's music starts with the game, the city's at the zone's edge; a colony's after crossing in for good
             gap = now == MusicSource.CITY ? CITY_FIRST : now == MusicSource.COLONY ? between(COLONY_FIRST_MIN, COLONY_FIRST_MAX) : 0;
         }
         FADING.removeIf(track -> track.isStopped() || (track.age() > SETTLE_TICKS && !sounds.isActive(track)));
+        if (current != null)
+        {
+            // Never two tracks at once: the new one waits, silent, until the last one has faded out
+            current.voice().hold(Voice.mustWait(FADING.stream().map(ZoneMusicInstance::voice).toList()));
+        }
         if (current != null && current.age() > SETTLE_TICKS && !sounds.isActive(current))
         {
             // The track ended (or could not play: no file, slider at zero): the next one comes after a pause
@@ -252,7 +264,7 @@ public final class ClientMusic
             lastColonyTrack = track;
         }
         // Only the city's theme loops: a game lasts its track, a colony draws a new track after each one
-        current = new ZoneMusicInstance(eventId(track), owner == MusicSource.CITY);
+        current = new ZoneMusicInstance(eventId(track), owner == MusicSource.CITY, Voice.mustWait(FADING.stream().map(ZoneMusicInstance::voice).toList()));
         sounds.play(current);
         if (owner == MusicSource.MINIGAME)
         {
@@ -261,11 +273,11 @@ public final class ClientMusic
         }
     }
 
-    private static void fadeCurrentOut()
+    private static void fadeCurrentOut(final int ticks)
     {
         if (current != null)
         {
-            current.fadeOut();
+            current.fadeOut(ticks);
             FADING.add(current);
             current = null;
         }
@@ -346,7 +358,45 @@ public final class ClientMusic
         return min + RANDOM.nextInt(max - min + 1);
     }
 
-    // For the debug command
+    // For the debug command and the dev probe (client/dev/MusicProbe)
+
+    /**
+     * Every zone track alive, the current one first then those fading out: event, fade level, volume handed to the sound
+     * engine, whether it is fading out, whether the engine plays it.
+     */
+    public static List<String> probeTracks()
+    {
+        final SoundManager sounds = Minecraft.getInstance().getSoundManager();
+        final List<String> out = new ArrayList<>();
+        final List<ZoneMusicInstance> all = new ArrayList<>();
+        if (current != null)
+        {
+            all.add(current);
+        }
+        all.addAll(FADING);
+        for (final ZoneMusicInstance t : all)
+        {
+            out.add(String.format(java.util.Locale.ROOT, "%s\t%.4f\t%.4f\t%s\t%s", t.event(), t.level(), t.rawVolume(), t.isFadingOut() ? "sortie" : t.isHeld() ? "attente" : "entree",
+              sounds.isActive(t) ? "joue" : "muette"));
+        }
+        return out;
+    }
+
+    public static boolean probeInCity()
+    {
+        return TRACKER.inCity();
+    }
+
+    public static MusicSource probeOwner()
+    {
+        return owner;
+    }
+
+    @Nullable
+    public static CityZone probeZone()
+    {
+        return cityZone;
+    }
 
     static ZoneTracker tracker()
     {
