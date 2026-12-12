@@ -38,10 +38,18 @@ class TutorialRewardsTest
     @Test
     void totalStaysSmall()
     {
-        assertEquals(130, TutorialRewards.totalCouronnes());
+        assertEquals(170, TutorialRewards.totalCouronnes());
         final long founding = Config.FOUNDING_TREASURY.get();
-        assertTrue(TutorialRewards.totalCouronnes() * 100 <= founding * 30,
-          TutorialRewards.totalCouronnes() + " Couronnes, plus de 30 % de " + founding);
+        assertTrue(TutorialRewards.totalCouronnes() * 100 <= founding * 35,
+          TutorialRewards.totalCouronnes() + " Couronnes, plus de 35 % de " + founding);
+        // The 6 steps of tutoriel-1b add 40: Taverne, Relais, Tour, Académie 5; Caserne, Recrutement 10
+        long added = 0;
+        for (final String id : java.util.List.of(Parcours.TAVERNE, Parcours.RELAIS, Parcours.CASERNE, Parcours.TOUR_DE_GARDE,
+          Parcours.ACADEMIE, Parcours.RECRUTEMENT))
+        {
+            added += TutorialRewards.of(id).couronnes();
+        }
+        assertEquals(40, added);
     }
 
     @Test
@@ -73,10 +81,33 @@ class TutorialRewardsTest
             {
                 assertEquals(0, reward.stockMine(), etape.id());
             }
-            if (!etape.id().equals(Parcours.POULAILLER))
+            if (!etape.id().equals(Parcours.POULAILLER) && !etape.id().equals(Parcours.ENTREPOT))
             {
                 assertTrue(reward.caissesEntrepot().isEmpty(), etape.id());
             }
+            if (!etape.id().equals(Parcours.ENTREPOT))
+            {
+                assertTrue(reward.objetsEntrepot().isEmpty(), etape.id());
+            }
         }
+    }
+
+    @Test
+    void warehouseStartingStock()
+    {
+        final TutorialRewards.Reward reward = TutorialRewards.of(Parcours.ENTREPOT);
+        assertEquals(10, reward.couronnes());
+        assertEquals(Map.of("bois", 2, "pierre", 2), reward.caissesEntrepot());
+        // Real crates only
+        reward.caissesEntrepot().keySet().forEach(id -> assertNotNull(Crate.byId(id), id));
+        // Modest: a few tools and some bread, no full stack, all vanilla ids
+        assertEquals(Map.of("minecraft:bread", 16, "minecraft:stone_pickaxe", 1, "minecraft:stone_axe", 1, "minecraft:stone_shovel", 1),
+          reward.objetsEntrepot());
+        reward.objetsEntrepot().forEach((id, count) -> {
+            assertTrue(id.startsWith("minecraft:"), id);
+            assertTrue(count > 0 && count < 64, id + " x" + count);
+        });
+        // The four-argument constructor gives no items
+        assertTrue(new TutorialRewards.Reward(5, 0, Map.of(), 0).objetsEntrepot().isEmpty());
     }
 }
