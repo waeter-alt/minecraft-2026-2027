@@ -4,7 +4,6 @@ import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.economy.CoinItem;
 import fr.kodistan.interregne.economy.Wallet;
-import fr.kodistan.interregne.politics.Influence;
 import net.minecraft.ChatFormatting;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -40,7 +39,7 @@ import java.util.UUID;
 
 /**
  * Death in La Couronne Vacante: players keep armor, hotbar and inventory, but backpacks always fall with their contents,
- * and a player killed by another player also drops every Couronne carried and loses some Influence.
+ * and a player killed by another player also drops every Couronne carried.
  * <p>
  * Kept items are lifted out of the inventory just before vanilla drops it, stashed in the dead player's
  * persistent data (so a logout on the death screen loses nothing), then put back in the same slots on respawn.
@@ -123,12 +122,7 @@ public final class DeathRule
             player.getPersistentData().put(STASH, stash);
         }
 
-        long influenceLost = 0;
-        if (killer != null)
-        {
-            influenceLost = Influence.remove(player.server, player.getUUID(), Config.PVP_INFLUENCE_LOSS.get(), "tué par " + killer.getGameProfile().getName());
-        }
-        SUMMARIES.put(player.getUUID(), summary(player, killer, kept, backpacks, coins, influenceLost));
+        SUMMARIES.put(player.getUUID(), summary(player, killer, kept, backpacks, coins));
     }
 
     @SubscribeEvent
@@ -227,7 +221,7 @@ public final class DeathRule
     }
 
     private static Component summary(final ServerPlayer player, @Nullable final ServerPlayer killer, final int kept, final List<String> backpacks,
-      final long coins, final long influenceLost)
+      final long coins)
     {
         final MutableComponent text = Component.literal("☠ Bilan de ta mort" + (killer == null ? "" : " (tué par " + killer.getGameProfile().getName() + ")"))
                                         .withStyle(ChatFormatting.GRAY, ChatFormatting.BOLD);
@@ -241,11 +235,6 @@ public final class DeathRule
         if (coins > 0)
         {
             text.append(line("Perdu : " + Wallet.couronnes(coins, "tombée") + " au sol", ChatFormatting.RED));
-            lost = true;
-        }
-        if (influenceLost > 0)
-        {
-            text.append(line("Perdu : " + influenceLost + " d'Influence (il t'en reste " + Influence.get(player.server, player.getUUID()) + ")", ChatFormatting.RED));
             lost = true;
         }
         if (!lost)
