@@ -18,6 +18,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
@@ -32,6 +33,7 @@ import java.util.List;
 public final class IntendanceDesk
 {
     private static final double FULL_SATURATION = 20.0;
+    static final String NO_INFLUENCE_HERE = "Une colonie hors de l'Overworld n'a pas d'Influence : l'intendance ne s'y règle pas.";
 
     private IntendanceDesk()
     {
@@ -94,7 +96,7 @@ public final class IntendanceDesk
         supplies.rare().forEach(purchase -> rows.add(new IntendanceQuotePayload.Supply(purchase.stack(), whoAsks(manager, purchase), -1, key(purchase))));
         final long supplyGold = supplyCost(supplies);
         return new IntendanceQuotePayload(colony.getID(), care, careGold, influenceFor(careGold), rows, supplyGold, influenceFor(supplyGold),
-          Influence.get(colony.getWorld().getServer(), colony.getID()));
+          holdsInfluence(colony) ? Influence.get(colony.getWorld().getServer(), colony.getID()) : 0L);
     }
 
     private static Component whoAsks(final IRequestManager manager, final Intendance.Purchase purchase)
@@ -250,6 +252,11 @@ public final class IntendanceDesk
      */
     public static boolean charge(final ServerPlayer player, final IColony colony, final long gold)
     {
+        if (!holdsInfluence(colony))
+        {
+            player.sendSystemMessage(Component.literal(NO_INFLUENCE_HERE).withStyle(ChatFormatting.RED));
+            return false;
+        }
         if (!canPay(player, colony, gold))
         {
             return false;
@@ -268,6 +275,15 @@ public final class IntendanceDesk
             return false;
         }
         return true;
+    }
+
+    /**
+     * Influence is keyed by colony id in the Overworld only ({@link Membership}): a colony of another dimension with
+     * the same id would otherwise spend the reserve of an Overworld colony.
+     */
+    private static boolean holdsInfluence(final IColony colony)
+    {
+        return colony.getDimension() == Level.OVERWORLD;
     }
 
     private static Component influenceMissing(final long influence)

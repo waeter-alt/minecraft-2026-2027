@@ -19,6 +19,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
@@ -36,6 +37,7 @@ import java.util.Set;
 public final class Alliances extends SavedData
 {
     private static final String NAME = "interregne_alliances";
+    static final String REFUSED_OUTSIDE_OVERWORLD = "Une colonie hors de l'Overworld n'a ni Influence ni diplomatie : aucune action en son nom.";
 
     public static final int NONE = 0;
     public static final int ALLIED = 1;
@@ -150,6 +152,16 @@ public final class Alliances extends SavedData
         final IColony colony = IColonyManager.getInstance().getColonyByWorld(payload.colony(), player.serverLevel());
         if (colony == null)
         {
+            return;
+        }
+        // Influence, wars and alliances are keyed by Overworld colony ids: a colony of another dimension sharing an id
+        // would pay its war from an Overworld colony's reserve.
+        if (colony.getDimension() != Level.OVERWORLD)
+        {
+            if (payload.action() != DiplomacyActionPayload.REFRESH)
+            {
+                player.sendSystemMessage(Component.literal(REFUSED_OUTSIDE_OVERWORLD).withStyle(net.minecraft.ChatFormatting.RED));
+            }
             return;
         }
         if (payload.action() == DiplomacyActionPayload.DECLARE_WAR && !mayAct(colony, player, payload.action()))
