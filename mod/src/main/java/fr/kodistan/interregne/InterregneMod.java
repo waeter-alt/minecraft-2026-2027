@@ -98,6 +98,10 @@ public class InterregneMod
         WallsNetwork.register(registrar);
         WarNetwork.register(registrar);
         WarehouseNetwork.register(registrar);
+        registrar.playToServer(fr.kodistan.interregne.network.TutorialActionPayload.TYPE, fr.kodistan.interregne.network.TutorialActionPayload.STREAM_CODEC,
+          fr.kodistan.interregne.tutorial.Tutorial::onAction);
+        fr.kodistan.interregne.network.Net.toClient(registrar, fr.kodistan.interregne.network.TutorialSyncPayload.TYPE,
+          fr.kodistan.interregne.network.TutorialSyncPayload.STREAM_CODEC, p -> fr.kodistan.interregne.network.TutorialSyncPayload.deliver(p));
     }
 
     /**
@@ -133,5 +137,6 @@ public class InterregneMod
         }
         LOGGER.info("L'Interregne: {} MineColonies mixin targets loaded", targets.size());
         fr.kodistan.interregne.colony.ColonyColors.subscribe();
+        fr.kodistan.interregne.tutorial.Tutorial.subscribe();
     }
 }

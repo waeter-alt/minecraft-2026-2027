@@ -5,10 +5,12 @@ import com.minecolonies.api.colony.buildings.workerbuildings.ITownHallView;
 import com.minecolonies.core.network.messages.server.colony.building.BuildRequestMessage;
 import fr.kodistan.interregne.client.ClientTreasury;
 import fr.kodistan.interregne.client.CrateRows;
+import fr.kodistan.interregne.client.tutorial.ClientTutorial;
 import fr.kodistan.interregne.colony.BuildCosts;
 import fr.kodistan.interregne.colony.TownHallCap;
 import fr.kodistan.interregne.economy.Wallet;
 import fr.kodistan.interregne.mixin.client.BossHealthOverlayAccessor;
+import fr.kodistan.interregne.tutorial.TutorialSpeed;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.LerpingBossEvent;
 import net.minecraft.core.BlockPos;
@@ -40,7 +42,17 @@ record UpgradeOffer(int level, int target, @Nullable String refusal, boolean fre
         final int cost = BuildCosts.forLevel(building.getBuildingType().getRegistryName().getPath(), target);
         final List<CrateRows.Row> crates = CrateRows.forBuilding(building, true);
         return new UpgradeOffer(level, target, refusal, free, cost, free || owned >= cost, crates, crates.stream().allMatch(CrateRows.Row::available),
-          BuildCosts.secondsForLevel(target));
+          siteSeconds(building, target));
+    }
+
+    /**
+     * How long this building's site to {@code target} lasts, sped up while it is one of the tutorial's objectives, as the
+     * server will run it.
+     */
+    static int siteSeconds(final IBuildingView building, final int target)
+    {
+        return TutorialSpeed.apply(BuildCosts.secondsForLevel(target),
+          ClientTutorial.isAccelerated(building.getBuildingType().getRegistryName().getPath(), target));
     }
 
     boolean canBuy()

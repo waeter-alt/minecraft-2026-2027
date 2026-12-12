@@ -2,6 +2,7 @@ package fr.kodistan.interregne.client.dev;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.client.tutorial.ClientTutorial;
 import net.minecraft.client.CloudStatus;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
@@ -81,6 +82,7 @@ public final class ShaderBench
     }
 
     private static Phase phase = Phase.IDLE;
+    private static boolean savedTutorial;
     private static int ticks;
     private static String world;
     private static String pack;
@@ -319,6 +321,9 @@ public final class ShaderBench
         InterregneMod.LOGGER.info("ShaderBench: {} configurations x {} poses, world '{}'", configs.size(), poses.size(), world);
         worldAsked = false;
         configIndex = 0;
+        // The tutorial's HUD card and 3D arrow would be in the pictures and in the measured frames
+        savedTutorial = ClientTutorial.suspended();
+        ClientTutorial.setSuspended(true);
         ticks = 0;
         phase = Phase.LOADING;
     }
@@ -511,6 +516,7 @@ public final class ShaderBench
             InterregneMod.LOGGER.error("ShaderBench could not write its report", e);
         }
         InterregneMod.LOGGER.info("ShaderBench done");
+        ClientTutorial.setSuspended(savedTutorial);
         phase = Phase.IDLE;
         if (quit)
         {

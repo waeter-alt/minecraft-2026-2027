@@ -3,6 +3,8 @@ package fr.kodistan.interregne.client.cite;
 import fr.kodistan.interregne.cite.services.ServiceActionPayload;
 import fr.kodistan.interregne.cite.services.ServiceStatePayload;
 import fr.kodistan.interregne.cite.services.ServiceStatePayload.Row;
+import fr.kodistan.interregne.client.tutorial.Anchors;
+import fr.kodistan.interregne.client.tutorial.Signals;
 import fr.kodistan.interregne.client.ui.PageScreen;
 import fr.kodistan.interregne.client.ui.Palette;
 import fr.kodistan.interregne.client.ui.Ui;
@@ -31,6 +33,8 @@ public final class ServiceScreen extends PageScreen
 
     private ServiceStatePayload state;
     private int tab;
+    /** Where the scrolling body starts this frame: the tutorial's anchors in it are clipped to what shows. */
+    private int bodyTop;
 
     private ServiceScreen(final ServiceStatePayload state)
     {
@@ -86,6 +90,22 @@ public final class ServiceScreen extends PageScreen
         return state.vendor().equals("commissaire_priseur");
     }
 
+    /**
+     * The Hôtel des ventes' window (the tutorial's first-open guide is for it).
+     */
+    public boolean isAuction()
+    {
+        return auction();
+    }
+
+    /**
+     * On the « Vendre à l'Empire » tab.
+     */
+    public boolean sellingTab()
+    {
+        return auction() && tab == 1;
+    }
+
     private long purse()
     {
         if (fr.kodistan.interregne.client.dev.DevOverrides.purse != null)
@@ -101,10 +121,15 @@ public final class ServiceScreen extends PageScreen
         int ty = y;
         if (auction())
         {
-            segmented(graphics, mouseX, mouseY, x, ty, List.of("Acheter", "Vendre à l'Empire"), tab, i -> {
+            final List<String> tabs = List.of("Acheter", "Vendre à l'Empire");
+            segmented(graphics, mouseX, mouseY, x, ty, tabs, tab, i -> {
                 tab = i;
                 resetScroll();
+                Signals.fire(Signals.SERVICE_TAB, i == 1 ? "vendre" : "acheter");
             });
+            // Same geometry as PageScreen.segmented: the second tab starts where the first one ends, minus its shared edge
+            final int firstW = font.width(tabs.get(0)) + 10;
+            Anchors.mark(Anchors.HDV_TAB_SELL, x + firstW - 1, ty, font.width(tabs.get(1)) + 10, 14);
             ty += 18;
         }
         if (!state.notice().isEmpty())
@@ -113,6 +138,7 @@ public final class ServiceScreen extends PageScreen
             Ui.chip(graphics, font, x, ty, text, state.ok() ? Ui.State.OK : Ui.State.BAD);
             ty += 15;
         }
+        bodyTop = ty;
         return ty;
     }
 
@@ -135,6 +161,11 @@ public final class ServiceScreen extends PageScreen
         for (final Row row : rows)
         {
             final int height = rowHeight(row);
+            if (!selling && row == rows.getFirst())
+            {
+                final int buttonW = Math.min(BUTTON_W, width / 2);
+                Anchors.mark(Anchors.HDV_BUY, x + width - buttonW - 3, ry + (height - 2 - 18) / 2, buttonW, 18, bodyTop, y0 + h - 5);
+            }
             ry += drawRow(graphics, mouseX, mouseY, x, ry, width, height, row, purse, selling) ;
         }
         return ry;

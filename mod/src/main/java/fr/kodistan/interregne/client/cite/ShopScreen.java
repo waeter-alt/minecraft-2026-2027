@@ -2,6 +2,8 @@ package fr.kodistan.interregne.client.cite;
 
 import fr.kodistan.interregne.cite.shop.ShopActionPayload;
 import fr.kodistan.interregne.cite.shop.ShopStatePayload;
+import fr.kodistan.interregne.client.tutorial.Anchors;
+import fr.kodistan.interregne.client.tutorial.Signals;
 import fr.kodistan.interregne.client.ui.PageScreen;
 import fr.kodistan.interregne.client.ui.Palette;
 import fr.kodistan.interregne.client.ui.Ui;
@@ -34,6 +36,8 @@ public final class ShopScreen extends PageScreen
     private ShopStatePayload state;
     private int tab;
     private String category = "";
+    /** Where the scrolling body starts this frame: the tutorial's anchors in it are clipped to what shows. */
+    private int bodyTop;
 
     private ShopScreen(final ShopStatePayload state)
     {
@@ -127,6 +131,22 @@ public final class ShopScreen extends PageScreen
         return false;
     }
 
+    /**
+     * The offers can be sorted by category.
+     */
+    public boolean hasCategories()
+    {
+        return !offerCategories().isEmpty();
+    }
+
+    /**
+     * The vendor buys things back (« Revendre » tab).
+     */
+    public boolean hasBuyback()
+    {
+        return !state.buyback().isEmpty();
+    }
+
     private long purse()
     {
         if (fr.kodistan.interregne.client.dev.DevOverrides.purse != null)
@@ -157,12 +177,21 @@ public final class ShopScreen extends PageScreen
     protected int renderTop(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int width)
     {
         int ty = y;
+        final List<String> categories = categories();
         if (!state.buyback().isEmpty())
         {
-            segmented(graphics, mouseX, mouseY, x, ty, List.of("Acheter", "Revendre"), tab, i -> {
+            final List<String> tabs = List.of("Acheter", "Revendre");
+            segmented(graphics, mouseX, mouseY, x, ty, tabs, tab, i -> {
                 tab = i;
                 resetScroll();
+                Signals.fire(Signals.SHOP_CATEGORY, i == 1 ? "revendre" : "acheter");
             });
+            if (tab == 0 && categories.isEmpty())
+            {
+                // No category to sort by: the tutorial points at « Revendre » (same geometry as PageScreen.segmented)
+                final int firstW = font.width(tabs.get(0)) + 10;
+                Anchors.mark(Anchors.SHOP_CATEGORY, x + firstW - 1, ty, font.width(tabs.get(1)) + 10, 14);
+            }
             ty += 18;
         }
         if (!state.notice().isEmpty())
@@ -171,11 +200,11 @@ public final class ShopScreen extends PageScreen
             Ui.chip(graphics, font, x, ty, text, state.ok() ? Ui.State.OK : Ui.State.BAD);
             ty += 15;
         }
-        final List<String> categories = categories();
         if (!categories.isEmpty())
         {
             ty = categoryChips(graphics, mouseX, mouseY, x, ty, width, categories);
         }
+        bodyTop = ty;
         return ty;
     }
 
@@ -189,6 +218,11 @@ public final class ShopScreen extends PageScreen
         {
             return List.of();
         }
+        return offerCategories();
+    }
+
+    private List<String> offerCategories()
+    {
         final java.util.LinkedHashSet<String> found = new java.util.LinkedHashSet<>();
         for (final ShopStatePayload.Row row : state.offers())
         {
@@ -211,6 +245,7 @@ public final class ShopScreen extends PageScreen
         }
         int bx = x;
         int by = y;
+        boolean anchored = false;
         for (int i = -1; i < categories.size(); i++)
         {
             final String key = i < 0 ? "" : categories.get(i);
@@ -233,7 +268,14 @@ public final class ShopScreen extends PageScreen
                 addHit(bx, by, bw, 14, () -> {
                     category = key;
                     resetScroll();
+                    Signals.fire(Signals.SHOP_CATEGORY, key.isEmpty() ? "tout" : key);
                 });
+                if (!anchored)
+                {
+                    // The tutorial points at the first chip that would change what shows
+                    Anchors.mark(Anchors.SHOP_CATEGORY, bx, by, bw, 14);
+                    anchored = true;
+                }
             }
             graphics.drawString(font, label, bx + 5, by + 3, on ? Palette.GREEN_TEXT : Palette.INK, false);
             bx += bw + 2;
@@ -277,6 +319,11 @@ public final class ShopScreen extends PageScreen
         int ry = y;
         for (final ShopStatePayload.Row row : rows)
         {
+            if (!selling && row == rows.getFirst())
+            {
+                final int buttonW = Math.min(BUTTON_W, width / 2);
+                Anchors.mark(Anchors.SHOP_BUY, x + width - buttonW - 3, ry + 2, buttonW, 18, bodyTop, y0 + h - 5);
+            }
             final boolean over = Ui.inside(mouseX, mouseY, x, ry, width, ROW_H - 2);
             Ui.card(graphics, x, ry, width, ROW_H - 2, false, over, false);
             graphics.renderItem(row.item(), x + 3, ry + 3);

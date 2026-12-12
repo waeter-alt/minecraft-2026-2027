@@ -3,6 +3,7 @@ package fr.kodistan.interregne.client.dev;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.platform.Window;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.client.tutorial.ClientTutorial;
 import fr.kodistan.interregne.dev.RouteDev;
 import net.minecraft.client.CloudStatus;
 import net.minecraft.client.Minecraft;
@@ -78,6 +79,7 @@ public final class RouteShot
     }
 
     private static Phase phase = Phase.IDLE;
+    private static boolean savedTutorial;
     private static int ticks;
     private static String world;
     private static boolean worldAsked;
@@ -278,6 +280,9 @@ public final class RouteShot
             report.add("ERROR no pose file " + shots);
         }
         InterregneMod.LOGGER.info("RouteShot: {} routes, {} poses, world '{}'", routes.size(), poses.size(), world);
+        // The tutorial's HUD card and 3D arrow would end up in the pictures (the test worlds' player has visits left)
+        savedTutorial = ClientTutorial.suspended();
+        ClientTutorial.setSuspended(true);
         ticks = 0;
         phase = Phase.LOADING;
     }
@@ -614,6 +619,7 @@ public final class RouteShot
             InterregneMod.LOGGER.error("RouteShot could not write its report", e);
         }
         InterregneMod.LOGGER.info("RouteShot done: {} lines", report.size());
+        ClientTutorial.setSuspended(savedTutorial);
         pending = null;
         phase = Phase.IDLE;
         if (quit)

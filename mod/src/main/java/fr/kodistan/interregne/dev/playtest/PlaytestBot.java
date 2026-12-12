@@ -148,6 +148,8 @@ public final class PlaytestBot
             building.setBuildingLevel(1);
         }
         com.minecolonies.api.IMinecoloniesAPI.getInstance().getEventBus().post(new com.minecolonies.api.eventbus.events.colony.ColonyCreatedModEvent(colony));
+        // A test tool's colony: no tutorial speed-up, reward or message, so its durations and treasury stay comparable
+        fr.kodistan.interregne.tutorial.Tutorial.exempt(colony);
         InterregneMod.LOGGER.info("[Playtest] Colonie {} fondée en {} (id {}), hôtel de ville niveau {}", foundName, pos, colony.getID(),
           building == null ? "?" : building.getBuildingLevel());
     }

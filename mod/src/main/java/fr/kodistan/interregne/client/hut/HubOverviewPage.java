@@ -265,7 +265,7 @@ final class HubOverviewPage
                 {
                     Ui.progressBar(graphics, c1, bodyY + 15, barW, 8, progress, Palette.levelFill(tint), Palette.levelEdge(tint));
                 }
-                final int seconds = hub.townHall.isBuilding() ? BuildCosts.secondsForLevel(level + 1) : BuildCosts.secondsForFlat();
+                final int seconds = hub.townHall.isBuilding() ? UpgradeOffer.siteSeconds(hub.townHall, level + 1) : BuildCosts.secondsForFlat();
                 final int left = Math.max(1, Math.round((1 - progress) * seconds));
                 graphics.drawString(hub.font(), hub.fitText(Math.round(progress * 100) + " % · encore " + BuildCosts.formatSeconds(left) + " environ", barW), c1, bodyY + 30,
                   Palette.INK, false);

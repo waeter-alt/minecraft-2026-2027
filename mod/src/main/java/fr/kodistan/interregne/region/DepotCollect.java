@@ -4,6 +4,7 @@ import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.permissions.Action;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.network.RegionActionPayload;
+import fr.kodistan.interregne.tutorial.Tutorial;
 import fr.kodistan.interregne.war.WarAssaults;
 import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
@@ -150,6 +151,10 @@ public final class DepotCollect
                                                          + (result.bonus() > 0 ? " (dont " + result.bonus() + " de bonus de la récolte)" : "") + ".")
                                        .withStyle(ChatFormatting.GOLD));
             player.playNotifySound(SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.BLOCKS, 0.5F, 0.9F);
+            if (result.sent() > 0)
+            {
+                Tutorial.onRecolte(colony, player, action == RegionActionPayload.COMPTOIR_CASH_BONUS);
+            }
         }
         if (result.problem() != null)
         {

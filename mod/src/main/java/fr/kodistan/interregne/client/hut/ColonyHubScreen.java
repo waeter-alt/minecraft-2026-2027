@@ -11,6 +11,9 @@ import com.minecolonies.core.colony.buildings.moduleviews.WorkerBuildingModuleVi
 import com.minecolonies.core.colony.buildings.modules.BuildingModules;
 import com.minecolonies.core.colony.buildings.workerbuildings.BuildingTownHall;
 import net.minecraft.ChatFormatting;
+import fr.kodistan.interregne.client.tutorial.Anchors;
+import fr.kodistan.interregne.client.tutorial.Signals;
+import fr.kodistan.interregne.client.tutorial.TutorialScreen;
 import fr.kodistan.interregne.client.ui.Icon;
 import fr.kodistan.interregne.client.ui.Palette;
 import fr.kodistan.interregne.client.ui.ParchmentScreen;
@@ -500,7 +503,8 @@ public final class ColonyHubScreen extends ParchmentScreen
           new Tool("Statistiques", Icon.module("stats"), false, () -> StatsScreen.openColony(townHall, this)),
           new Tool("Réglages", Icon.module("settings"), false, () -> SettingsScreen.open(townHall, view.getModuleView(BuildingModules.TOWNHALL_SETTINGS), this)),
           new Tool("Permissions", Icon.module("scepter"), false, () -> PermissionsScreen.open(view, this)),
-          new Tool("Apparence", Icon.module("domum"), false, () -> AppearanceScreen.open(view, this)));
+          new Tool("Apparence", Icon.module("domum"), false, () -> AppearanceScreen.open(view, this)),
+          new Tool(TutorialScreen.TITLE, Icon.of(Items.COMPASS), false, () -> TutorialScreen.open(view, this)));
     }
 
     // --- Pages of the colony shown in the hub's frame (permissions, settings…): they keep its header and left column ---
@@ -635,16 +639,19 @@ public final class ColonyHubScreen extends ParchmentScreen
         int y = top - navScroll;
         for (final Page p : Page.values())
         {
+            // Marked even scrolled away: the tutorial then says « Fais défiler » instead of losing its target
+            Anchors.mark(Anchors.hubPage(p.name()), x, y, width, Ui.NAV_ROW, top, bottom);
             if (y >= top && y + Ui.NAV_ROW <= bottom)
             {
                 final boolean lit = litTool == null && p == page;
                 Ui.navItem(graphics, font, x, y, width, p.icon, p.label, lit, !lit && Ui.inside(mouseX, mouseY, x, y, width, Ui.NAV_ROW));
                 hits.add(new Hit(x, y, width, Ui.NAV_ROW, () -> {
-                    show(p);
                     if (minecraft.screen != this)
                     {
                         minecraft.setScreen(this);
                     }
+                    // After the hub is back on screen: a signal belongs to the screen open when it fires
+                    show(p);
                 }));
             }
             y += step;
@@ -662,6 +669,10 @@ public final class ColonyHubScreen extends ParchmentScreen
             final int tx = grid ? x + (i % perRow) * step : x;
             final int ty = grid ? y + (i / perRow) * step : y + i * step;
             final int tw = grid ? Ui.NAV_ROW : width;
+            if (TutorialScreen.TITLE.equals(tool.label()))
+            {
+                Anchors.mark(Anchors.HUB_TOOL_TUTORIAL, tx, ty, tw, Ui.NAV_ROW, top, bottom);
+            }
             if (ty < top || ty + Ui.NAV_ROW > bottom)
             {
                 continue;
@@ -734,6 +745,7 @@ public final class ColonyHubScreen extends ParchmentScreen
     {
         page = target;
         scroll = 0;
+        Signals.fire(Signals.HUB_PAGE, target.name());
     }
 
     void seatButton(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, int y, final int width, final String label,

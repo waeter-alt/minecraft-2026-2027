@@ -97,6 +97,8 @@ public final class BuildMode
     private static BlockPos surface;
     /** The ghost is set down: it no longer follows the mouse and waits to be confirmed. */
     private static boolean placed;
+    /** A building's placement order left during this session (the tutorial's « Valider » is then done). */
+    private static boolean ordered;
     @Nullable
     private static Component message;
     private static long messageAt;
@@ -143,6 +145,7 @@ public final class BuildMode
         hut = entry.hut() != null;
         surface = null;
         placed = false;
+        ordered = false;
         message = null;
         checks = List.of();
         checksKey = "";
@@ -393,9 +396,15 @@ public final class BuildMode
     }
 
     /** The ghost is set down and waits for the player's confirmation. */
-    static boolean placed()
+    public static boolean placed()
     {
         return placed;
+    }
+
+    /** A building's placement order was sent since this building was chosen. */
+    public static boolean ordered()
+    {
+        return ordered;
     }
 
     /** The ghost has a position, from the mouse or from a click. */
@@ -446,6 +455,7 @@ public final class BuildMode
         pack = null;
         message = null;
         placed = false;
+        ordered = false;
         surface = null;
         variants = List.of();
     }
@@ -662,6 +672,7 @@ public final class BuildMode
         // Survival also in creative: our server checks (unique huts, overlap) and the creative shortcut live in that handler
         new BuildToolPlacementMessage(BuildToolPlacementMessage.HandlerType.Survival, "minecolonies", pack, subPath, data.getPos(), data.getRotationMirror())
           .sendToServer();
+        ordered = true;
         return true;
     }
 

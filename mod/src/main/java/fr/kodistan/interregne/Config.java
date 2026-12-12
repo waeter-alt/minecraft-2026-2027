@@ -677,6 +677,17 @@ public final class Config
     static
     {
         BUILDER.pop();
+        BUILDER.push("tutorial");
+    }
+
+    public static final ModConfigSpec.BooleanValue TUTORIAL = BUILDER
+      .comment("Whether new players are guided through founding their colony (steps, rewards, faster first constructions)",
+        "and through the first opening of each system. Off: no guide, no reward, no speed-up (tutorial/Tutorial.java)")
+      .define("enabled", true);
+
+    static
+    {
+        BUILDER.pop();
     }
 
     static final ModConfigSpec SPEC = BUILDER.build();
