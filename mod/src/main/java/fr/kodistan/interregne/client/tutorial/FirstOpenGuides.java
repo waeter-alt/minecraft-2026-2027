@@ -90,11 +90,12 @@ public final class FirstOpenGuides
         steps.add(GuideStep.reading(CATALOGUE, selected == null ? null : Anchors.card(selected),
           "Sur la carte : son prix et la durée du chantier."));
         steps.add(GuideStep.action(CATALOGUE, Anchors.CATALOGUE_PLACE, "Clique sur Placer pour passer en mode construction.", BuildMode::active));
+        // The ghost really set down, not just its plan loaded: « Reprendre » takes the player back to this sub-step
         steps.add(GuideStep.action(BUILD, null, "Clique sur le sol, là où tu veux poser le bâtiment.",
-          () -> BuildMode.hasBuilding() || Anchors.visible(Anchors.BUILD_CONFIRM)));
-        // Ends by leaving the build mode, on « Valider la construction » or « Annuler »: the guide is then seen
+          () -> BuildMode.placed() || BuildMode.ordered()));
+        // Ends on « Valider la construction » (the order sent), or by leaving the build mode: the guide is then seen
         steps.add(GuideStep.action(BUILD, Anchors.BUILD_CONFIRM, "Valider la construction lance le chantier. Annuler pour sortir sans rien poser.",
-          () -> !BuildMode.active()));
+          () -> !BuildMode.active() || BuildMode.ordered()));
         return steps;
     }
 
