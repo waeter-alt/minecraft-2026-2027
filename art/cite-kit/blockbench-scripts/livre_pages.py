@@ -1,6 +1,8 @@
 """Peint les pages du livre géant de l'Enchanteur (mat_livre_geant_pages.png, 512 x 288).
 
-Page gauche : « Enchantements » (initiale dorée), petit cercle de runes en bas à gauche.
+Page gauche : « Enchan- » (initiale dorée) puis « tements », sur deux lignes comme la page
+droite et à la même hauteur d'x au moins : sur une seule ligne, le mot de 13 lettres restait
+aussi petit qu'avant (retour de Duncan, capture 1). Plus de filet ni de cercle de runes.
 Page droite : « de qualité » puis « supérieure ».
 
 Les glyphes sont tracés ici à la plume large (pas de police externe), en coordonnées où
@@ -69,6 +71,7 @@ GLYPHES = {
                  [(0.15, 0.58), (0.38, 0.98), (0.58, 0.88), (0.68, 0.50), (0.56, 0.10), (0.34, 0.0), (0.15, 0.14)]]),
     "r": (0.62, [JAMBAGE_X, [(0.16, 0.62), (0.34, 0.94), (0.52, 1.0), (0.62, 0.88)]]),
     " ": (0.42, []),
+    "-": (0.46, [[(0.06, 0.44), (0.40, 0.50)]]),
     # Capitale dorée, tracée en hauteur 1 puis mise à l'échelle par le paramètre `cap`.
     "E": (0.78, [[(0.30, 0.96), (0.20, 0.5), (0.22, 0.03)],
                  [(0.06, 0.92), (0.30, 1.0), (0.60, 0.97), (0.74, 1.02)],
@@ -262,27 +265,29 @@ def main():
     plume_k, fin_k = 0.25, 0.045
 
     encre = []      # (étiquette, [(lettre, masque)])
-    # Page gauche : initiale dorée de 2 hauteurs d'x, le mot occupe toute la largeur.
-    CAP = 2.3
-    mot = "Enchantements"
-    SERRE = 0.86  # bas de casse resserrés : le mot a 13 lettres pour une page
-    xh_g = (g1 - g0) / (largeur(mot, CAP, SERRE) + PENTE * CAP)
-    base_g = 112
-    lettres_g = ecrire(mot, g0, base_g, xh_g, 0.29 * xh_g, fin_k * xh_g, cap=CAP, serre=SERRE)
-    encre.append(("Enchantements", lettres_g))
+    BASES = (106, 212)
     # Page droite : deux lignes, même hauteur d'x, réglée sur la plus longue.
     l1, l2 = "de qualité", "supérieure"
     xh_d = (d1 - d0) / (max(largeur(l1), largeur(l2)) + PENTE * 1.7)
+    # Page gauche : « Enchan- » / « tements », initiale dorée, même hauteur d'x que la page
+    # droite au moins, réglée sur la plus longue des deux lignes.
+    CAP = 1.75
+    g1_, g2_ = "Enchan-", "tements"
+    xh_g = (g1 - g0) / (max(largeur(g1_, CAP), largeur(g2_)) + PENTE * CAP)
+    lettres_g = []
+    lignes_g = []
+    for texte, base in ((g1_, BASES[0]), (g2_, BASES[1])):
+        lx = g0 + ((g1 - g0) - (largeur(texte, CAP) + PENTE) * xh_g) / 2
+        lettres = ecrire(texte, lx, base, xh_g, 0.27 * xh_g, fin_k * xh_g, cap=CAP)
+        lignes_g.append((texte, lettres))
+        lettres_g += lettres
+    encre += lignes_g
+    base_g = BASES[0]
     lignes_d = []
-    for texte, base in ((l1, 106), (l2, 212)):
+    for texte, base in ((l1, BASES[0]), (l2, BASES[1])):
         lx = d0 + ((d1 - d0) - (largeur(texte) + PENTE) * xh_d) / 2
         lignes_d.append((texte, ecrire(texte, lx, base, xh_d, plume_k * xh_d, fin_k * xh_d)))
     encre += lignes_d
-
-    # Décor : filet sous « Enchantements », petit cercle de runes en bas à gauche.
-    deco_or = filet(g0 + 10, g1 - 10, base_g + 22)
-    r = 24
-    rt, rc = runes(g0 + r + 2, H - 12 - marge - r, r)
 
     couverture = Image.new("L", (W, H), 0)
     for etiquette, lettres in encre:
@@ -298,8 +303,6 @@ def main():
             else:
                 cov = poser(im, m, ENCRE)
             couverture.paste(255, (0, 0), cov)
-    for m, coul in ((deco_or, OR_SOMBRE), (rt, BLEU), (rc, BLEU_CLAIR)):
-        couverture.paste(255, (0, 0), poser(im, m, coul))
 
     # --- Contrôles
     ok = True
@@ -322,10 +325,14 @@ def main():
     cap = hauteur(lettres_g, "E")
     xg = hauteur(lettres_g, "n")
     asc = hauteur(lettres_g, "h")
-    print(f"« Enchantements » : capitale E {cap:.2f} bloc, hampe h {asc:.2f} bloc, hauteur d'x {xg:.2f} bloc")
+    print(f"« Enchan-/tements » : capitale E {cap:.2f} bloc, hampe h {asc:.2f} bloc, hauteur d'x {xg:.2f} bloc")
     if cap < 0.95:
         ok = False
         print("  ÉCHEC : capitale < 0,95 bloc")
+    xd_ref = hauteur(lignes_d[1][1], "u")
+    if xg < xd_ref - 0.02:
+        ok = False
+        print(f"  ÉCHEC : hauteur d'x à gauche ({xg:.2f}) plus petite qu'à droite ({xd_ref:.2f})")
     for texte, lettres in lignes_d:
         xd = hauteur(lettres, "u")
         print(f"« {texte} » : hauteur d'x {xd:.2f} bloc (lettre u)")
