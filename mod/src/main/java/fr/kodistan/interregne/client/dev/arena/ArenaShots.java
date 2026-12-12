@@ -73,6 +73,7 @@ public final class ArenaShots
         CommonClientParts.StreakRewardHud.demo("", 0);
         BatClientParts.demoHomeRun(false);
         BatClientParts.demoCharge(Double.NaN);
+        GiantShots.reset();
         GimmickHudLayer.demo(new ArenaGimmickPayload("", "", ArenaGimmickPayload.REST, 0, 0, List.of(), ArenaGimmickPayload.Bounty.NONE, -1, 0,
           new CompoundTag()));
     }
@@ -89,6 +90,7 @@ public final class ArenaShots
           || ObjectiveShots.add(targets, spec)
           || CommonShots.add(targets, spec)
           || TrapShots.add(targets, spec)
-          || ModelShots.add(targets, spec);
+          || ModelShots.add(targets, spec)
+          || GiantShots.add(targets, spec);
     }
 }
