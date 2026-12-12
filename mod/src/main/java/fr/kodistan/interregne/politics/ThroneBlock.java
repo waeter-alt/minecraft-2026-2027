@@ -19,6 +19,8 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
+import java.util.List;
+
 /**
  * The Trône impérial, placed by the admins in the palace. Intendants rule the Empire from it; every player reads
  * the proclamations there and delivers the tithe.
@@ -112,7 +114,13 @@ public class ThroneBlock extends Block
             Tithe.remaining(server, colony).forEach((crate, count) -> owed[crate.ordinal()] = count);
         }
         final long secondsLeft = Math.max(0, (empire.titheDueAt() - System.currentTimeMillis()) / 1000);
+        final List<IColony> colonies = Membership.overworldColonies(server);
+        final IColony own = Membership.colonyOf(colonies, player.getUUID());
+        final List<OpenThronePayload.Standing> standings = Influence.ranking(server, colonies).stream()
+                                                             .map(standing -> new OpenThronePayload.Standing(standing.id(), standing.name(), standing.influence()))
+                                                             .toList();
         PacketDistributor.sendToPlayer(player, new OpenThronePayload(pos, empire.isIntendant(player.getUUID()) || player.hasPermissions(2),
-          empire.titheWeight().ordinal(), empire.titheActive(), secondsLeft, !intendantOnline, colony == null ? "" : colony.getName(), basket, owed, empire.treasury()));
+          empire.titheWeight().ordinal(), empire.titheActive(), secondsLeft, !intendantOnline, colony == null ? "" : colony.getName(), basket, owed, empire.treasury(),
+          own == null ? -1 : own.getID(), standings));
     }
 }

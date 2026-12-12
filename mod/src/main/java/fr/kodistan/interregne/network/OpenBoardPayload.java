@@ -18,7 +18,7 @@ public record OpenBoardPayload(BlockPos board, boolean intendant, long empireTre
   implements CustomPacketPayload
 {
     /**
-     * One colony: who rules it, how big it is, the Influence its owner holds and what its regional bank keeps.
+     * One colony: who rules it, how big it is, the colony's own Influence and what its regional bank keeps.
      */
     public record ColonyRow(String name, String owner, int citizens, int buildings, long influence, long bank, long capacity)
     {
