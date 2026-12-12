@@ -190,9 +190,10 @@ final class HubDiplomacyPage
                 secondary = confirmWar == id ? "Confirmer · " + sync.warCost() + " ★" : "Guerre · " + sync.warCost() + " ★";
                 secondaryAction = DiplomacyActionPayload.DECLARE_WAR;
                 secondaryStyle = Ui.ButtonStyle.DANGER;
-                // The HUD only knows the Influence of the player's own colony; for another one the server checks and explains.
-                final boolean known = fr.kodistan.interregne.client.hud.InterregneHud.influenceColony() == hub.colony.getID();
-                secondaryEnabled = mayDeclare && (!known || fr.kodistan.interregne.client.hud.InterregneHud.influence() >= sync.warCost());
+                // The HUD's live value for the player's own colony, the sync's for another one; the server checks again.
+                final boolean own = fr.kodistan.interregne.client.hud.InterregneHud.influenceColony() == hub.colony.getID();
+                final long influence = own ? fr.kodistan.interregne.client.hud.InterregneHud.influence() : sync.influence();
+                secondaryEnabled = mayDeclare && influence >= sync.warCost();
             }
             default ->
             {

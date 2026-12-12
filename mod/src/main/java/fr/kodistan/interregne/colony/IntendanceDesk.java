@@ -93,7 +93,8 @@ public final class IntendanceDesk
           key(purchase))));
         supplies.rare().forEach(purchase -> rows.add(new IntendanceQuotePayload.Supply(purchase.stack(), whoAsks(manager, purchase), -1, key(purchase))));
         final long supplyGold = supplyCost(supplies);
-        return new IntendanceQuotePayload(colony.getID(), care, careGold, influenceFor(careGold), rows, supplyGold, influenceFor(supplyGold));
+        return new IntendanceQuotePayload(colony.getID(), care, careGold, influenceFor(careGold), rows, supplyGold, influenceFor(supplyGold),
+          Influence.get(colony.getWorld().getServer(), colony.getID()));
     }
 
     private static Component whoAsks(final IRequestManager manager, final Intendance.Purchase purchase)

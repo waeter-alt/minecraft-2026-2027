@@ -270,7 +270,7 @@ public final class ColonyHubScreen extends ParchmentScreen
         final int plateX = x0 + w - 26 - plateW;
         final int plateY = y0 + 7;
 
-        // The player's Influence and gold, left of the level, as every building window shows them
+        // The Influence of the player's own colony (even when the hub shows another) and his gold, left of the level, as every building window shows them
         final String subtitle = "Hôtel de ville · siège de la colonie";
         final Component fullName = Component.literal(colony.getName()).withStyle(ChatFormatting.BOLD);
         final int textRoom = Math.max(font.width(fullName) + 17, font.width("Hôtel de ville"));
