@@ -229,9 +229,8 @@ public final class FirstOpenGuides
         steps.add(new GuideStep(SKILLS, null, (inClasses ? "Dans cet arbre" : "Dans l'arbre des classes")
           + ", chaque racine est une classe : arcane, feu, givre, archer, paladin, prêtre, voleur, guerrier. En choisir une ferme les autres.",
           () -> false, true));
-        // TODO à revoir au merge du RPG (feature/rpg-sorts-xp) : l'XP viendra du système maison, plus des créatures battues
         steps.add(GuideStep.reading(SKILLS, readable ? Anchors.SKILLS_POINTS : null,
-          "Ici, tes points à dépenser et ta barre d'XP. Chaque niveau gagné rapporte des points. Pour l'instant, l'XP vient des créatures que tu bats."));
+          "Ici, tes points à dépenser et ta barre d'XP. Chaque niveau gagné rapporte des points. L'XP vient des créatures que tu bats et des progrès de ta colonie : constructions, routes, sièges gagnés."));
         return steps;
     }
 

@@ -161,7 +161,9 @@ public final class JeuxTests
         final CasinoImperial casino = new CasinoImperial();
         final CiteStructure.Sample sample = casino.samples().get(0);
         final MemoryCanvas canvas = new MemoryCanvas();
-        casino.build(Site.flat(canvas, sample.width(), sample.depth(), origin.getY(), sample.seed(), "essai/" + sample.name()));
+        // Built 60 blocks up: the casino is far wider than its 5-block template and, at ground level, spilled into the
+        // neighbouring tests (FouleTests found walls in its street once more tests shared the batch)
+        casino.build(Site.flat(canvas, sample.width(), sample.depth(), origin.getY() + 60, sample.seed(), "essai/" + sample.name()));
         ShapeFix.apply(canvas);
         final int ox = origin.getX();
         final int oz = origin.getZ() + 8;
