@@ -245,6 +245,7 @@ public final class Garrison
             payment.refund(player, colony);
             return "Recrutement impossible pour l'instant.";
         }
+        fr.kodistan.interregne.tutorial.Tutorial.onRecrutement(colony, player);
         return null;
     }
 

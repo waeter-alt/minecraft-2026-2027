@@ -26,9 +26,14 @@ import fr.kodistan.interregne.region.RegionData;
 import fr.kodistan.interregne.region.Regions;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
@@ -42,6 +47,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -53,7 +59,8 @@ import java.util.UUID;
  * <ul>
  *     <li>a building objective is reached by a real {@link BuildingConstructionModEvent} (BUILD or UPGRADE orders only:
  *     demolitions and repairs post it too), the level read on the building;</li>
- *     <li>the Récolte and the Filons by the hooks {@link #onRecolte} and {@link #onFilons} their handlers call;</li>
+ *     <li>the Récolte, the Filons and the first recruit by the hooks {@link #onRecolte}, {@link #onFilons} and
+ *     {@link #onRecrutement} their handlers call;</li>
  *     <li>visits, first-open tutorials, skip, resume and replay by {@link TutorialActionPayload}, through
  *     {@link #handle}, which takes the colony explicitly so GameTests pass a stand-in colony.</li>
  * </ul>
@@ -62,7 +69,9 @@ import java.util.UUID;
  * time the server meets a colony, its existing buildings are read: the objectives they meet are reached without reward.
  * <p>
  * Every 100 ticks each online player's reference colony is worked out again (MineColonies has no permission event, so a
- * player added to a colony would otherwise wait for his next login), and crates the warehouse refused are tried again.
+ * player added to a colony would otherwise wait for his next login), the objectives that count buildings placed are read
+ * again (no MineColonies event when a hut is placed), visits with nothing left to visit are waived, and crates and items the
+ * warehouse refused are tried again.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID)
 public final class Tutorial
@@ -93,6 +102,12 @@ public final class Tutorial
       Map.entry(Parcours.BUCHERON, "Bûcheron"),
       Map.entry(Parcours.POULAILLER, "Poulailler"),
       Map.entry(Parcours.HOTEL_DE_VILLE_2, "Hôtel de ville niveau 2"),
+      Map.entry(Parcours.TAVERNE, "Taverne"),
+      Map.entry(Parcours.RELAIS, "Relais commercial"),
+      Map.entry(Parcours.CASERNE, "Caserne"),
+      Map.entry(Parcours.TOUR_DE_GARDE, "Tour de garde"),
+      Map.entry(Parcours.ACADEMIE, "Académie de combat"),
+      Map.entry(Parcours.RECRUTEMENT, "Premier recrutement"),
       Map.entry(Parcours.FIN, "Fin du parcours"));
 
     /**
@@ -260,7 +275,10 @@ public final class Tutorial
         {
             return;
         }
-        final List<String> reached = Parcours.objectivesReachedBy(Huts.id(building), level);
+        // The whole colony, not only this building: the 5 habitations are counted on all of them (conception 2.5). The
+        // building itself too, in case the manager does not list it yet
+        final Set<String> reached = new HashSet<>(Parcours.objectivesReachedBy(levels(colony, null)));
+        reached.addAll(Parcours.objectivesReachedBy(Huts.id(building), level));
         if (reach(server, colony, entry, reached))
         {
             syncColony(server, colony);
@@ -285,6 +303,43 @@ public final class Tutorial
     public static void onFilons(final IColony colony, @Nullable final ServerPlayer player)
     {
         firstAction(colony, player, Parcours.FILONS, null);
+    }
+
+    /**
+     * Hook of {@code Garrison.buy}, after a guard was really enlisted and paid: the colony's first recruit.
+     */
+    public static void onRecrutement(final IColony colony, @Nullable final ServerPlayer player)
+    {
+        firstAction(colony, player, Parcours.RECRUTEMENT, null);
+    }
+
+    /**
+     * Whether founding must not open the town hall's window (conception 2.6, Duncan's point 4: no window ever opens by
+     * itself during the tutorial; the player opens the hub from the hut block once the site is finished).
+     *
+     * @param enabled  the tutorial is on in the config
+     * @param passe    the founder skipped the tutorial
+     * @param horsTuto the colony is out of the tutorial (test tools)
+     */
+    public static boolean holdsFoundingWindow(final boolean enabled, final boolean passe, final boolean horsTuto)
+    {
+        return enabled && !passe && !horsTuto;
+    }
+
+    /**
+     * {@link #holdsFoundingWindow(boolean, boolean, boolean)} for the player who just founded this colony. Called by
+     * {@code CreateColonyMessageMixin} instead of sending MineColonies' {@code OpenBuildingUIMessage}.
+     */
+    public static boolean holdsFoundingWindow(final ServerPlayer player, @Nullable final IColony colony)
+    {
+        final MinecraftServer server = player.getServer();
+        if (server == null || colony == null)
+        {
+            return false;
+        }
+        final TutorialData data = TutorialData.get(server);
+        final TutorialData.Player state = data.playerIfPresent(player.getUUID());
+        return holdsFoundingWindow(enabled(), state != null && state.passe(), entry(server, colony).horsTuto());
     }
 
     private static void firstAction(final IColony colony, @Nullable final ServerPlayer player, final String stepId, @Nullable final String hint)
@@ -362,7 +417,7 @@ public final class Tutorial
         final TutorialData.Player state = data.player(player.getUUID());
         final TutorialData.Colony entry = colony == null ? null : entry(server, colony);
         final Set<String> objectifs = entry == null ? Set.of() : entry.objectifs();
-        if (!Parcours.acceptsVisit(stepId, objectifs, state.visites(), colony != null && hasTownHall(colony)))
+        if (!Parcours.acceptsVisit(stepId, objectifs, state.visites()))
         {
             return;
         }
@@ -434,6 +489,7 @@ public final class Tutorial
             data.queueCrates(entry, DEPOT_QUEUE, reward.caissesRegionDepot());
         }
         reward.caissesEntrepot().forEach((crate, count) -> data.queueCrates(entry, crate, count));
+        reward.objetsEntrepot().forEach((item, count) -> data.queueItems(entry, item, count));
         if (reward.stockMine() > 0)
         {
             final BuildingMineCouronnes mine = mineOf(colony);
@@ -450,18 +506,18 @@ public final class Tutorial
     }
 
     /**
-     * Try again to put the waiting crates where they go.
+     * Try again to put the waiting crates and items where they go.
      *
      * @return whether some were stored.
      */
     public static boolean flushCrates(final MinecraftServer server, final IColony colony, final TutorialData.Colony entry)
     {
-        if (entry.caissesEnAttente().isEmpty())
+        if (!entry.enAttente())
         {
             return false;
         }
         final TutorialData data = TutorialData.get(server);
-        boolean stored = false;
+        boolean stored = flushItems(data, colony, entry);
         for (final Map.Entry<String, Integer> waiting : new LinkedHashMap<>(entry.caissesEnAttente()).entrySet())
         {
             final String id = waiting.getKey();
@@ -486,6 +542,47 @@ public final class Tutorial
             }
         }
         return stored;
+    }
+
+    /**
+     * The warehouse's starting items into its racks; what does not fit waits.
+     */
+    private static boolean flushItems(final TutorialData data, final IColony colony, final TutorialData.Colony entry)
+    {
+        boolean stored = false;
+        for (final Map.Entry<String, Integer> waiting : new LinkedHashMap<>(entry.objetsEnAttente()).entrySet())
+        {
+            final String id = waiting.getKey();
+            final int count = waiting.getValue();
+            final ResourceLocation key = ResourceLocation.tryParse(id);
+            final Item item = key == null ? Items.AIR : BuiltInRegistries.ITEM.get(key);
+            if (item == Items.AIR)
+            {
+                InterregneMod.LOGGER.warn("Tutoriel : objet inconnu « {} » retiré de la file de {}", id, colony.getName());
+                data.unqueueItems(entry, id, count);
+                continue;
+            }
+            final int put = storeStack(colony, new ItemStack(item, count));
+            if (put > 0)
+            {
+                data.unqueueItems(entry, id, put);
+                stored = true;
+            }
+        }
+        return stored;
+    }
+
+    private static int storeStack(final IColony colony, final ItemStack stack)
+    {
+        try
+        {
+            return CrateStores.storeStack(colony, stack);
+        }
+        catch (final RuntimeException e)
+        {
+            // A stand-in colony of the GameTests has no warehouse tile entity: the items simply wait
+            return 0;
+        }
     }
 
     /**
@@ -575,6 +672,11 @@ public final class Tutorial
         {
             text.append(" +").append(crates).append(" caisses à l'entrepôt.");
         }
+        final int items = reward.objetsEntrepot().values().stream().mapToInt(Integer::intValue).sum();
+        if (items > 0)
+        {
+            text.append(" +").append(items).append(" objets rangés à l'entrepôt.");
+        }
         if (reward.stockMine() > 0)
         {
             text.append(" +").append(reward.stockMine()).append(" Couronnes dans la Mine.");
@@ -660,6 +762,7 @@ public final class Tutorial
             if (colony != null && enabled())
             {
                 flushCrates(player.getServer(), colony, entry(player.getServer(), colony));
+                waiveVisits(player, colony);
             }
             sync(player, colony);
         }
@@ -692,29 +795,77 @@ public final class Tutorial
             return;
         }
         final Map<String, IColony> withCrates = new LinkedHashMap<>();
+        final Map<String, IColony> counted = new LinkedHashMap<>();
         for (final ServerPlayer player : server.getPlayerList().getPlayers())
         {
             final IColony colony = referenceColony(player);
             final String key = colony == null ? "" : RegionalTreasury.keyOf(colony);
-            if (!key.equals(SENT.get(player.getUUID())))
-            {
-                sync(player, colony);
-            }
+            boolean resync = !key.equals(SENT.get(player.getUUID()));
             if (colony != null && enabled())
             {
                 final TutorialData.Colony entry = TutorialData.get(server).colonyIfPresent(key);
-                if (entry != null && !entry.caissesEnAttente().isEmpty())
+                if (entry != null && entry.enAttente())
                 {
                     withCrates.putIfAbsent(key, colony);
                 }
+                if (entry != null && !entry.horsTuto() && !entry.fini())
+                {
+                    counted.putIfAbsent(key, colony);
+                }
+                resync |= waiveVisits(player, colony);
+            }
+            if (resync)
+            {
+                sync(player, colony);
             }
         }
+        counted.values().forEach(colony -> {
+            // Habitations placed (sites included) reach their step without any construction event
+            if (reach(server, colony, entry(server, colony), Parcours.objectivesReachedBy(levels(colony, null))))
+            {
+                syncColony(server, colony);
+            }
+        });
         withCrates.values().forEach(colony -> {
             if (flushCrates(server, colony, entry(server, colony)))
             {
                 syncColony(server, colony);
             }
         });
+    }
+
+    /**
+     * The player's current visits held as done while the colony has no building left of their type (demolished): never a
+     * player stuck with « Passer le tuto » as the only way out (conception 2.5, {@link Parcours#visitWaived}). A colony whose
+     * building manager answers nothing (not loaded) waives nothing.
+     *
+     * @return whether a visit was waived.
+     */
+    public static boolean waiveVisits(final ServerPlayer player, final IColony colony)
+    {
+        final MinecraftServer server = player.getServer();
+        final IRegisteredStructureManager manager = colony.getBuildingManager();
+        if (server == null || !enabled() || manager == null || manager.getBuildings() == null)
+        {
+            return false;
+        }
+        final TutorialData data = TutorialData.get(server);
+        final TutorialData.Colony entry = entry(server, colony);
+        final TutorialData.Player state = data.player(player.getUUID());
+        if (entry.horsTuto() || state.passe())
+        {
+            return false;
+        }
+        final Map<String, List<Integer>> buildings = levels(colony, null);
+        boolean waived = false;
+        Parcours.Etape current = Parcours.current(entry.objectifs(), state.visites());
+        while (current != null && Parcours.visitWaived(current, entry.objectifs(), buildings))
+        {
+            data.visit(state, current.id());
+            waived = true;
+            current = Parcours.current(entry.objectifs(), state.visites());
+        }
+        return waived;
     }
 
     // --- Helpers ---
@@ -735,21 +886,16 @@ public final class Tutorial
         return manager == null || manager.getBuildings() == null ? List.of() : manager.getBuildings().values();
     }
 
-    private static boolean hasTownHall(final IColony colony)
-    {
-        final IRegisteredStructureManager manager = colony.getBuildingManager();
-        return manager != null && manager.hasTownHall();
-    }
-
     /**
-     * The colony's buildings by type id, with their levels (unbuilt ones left out), but {@code except}.
+     * The colony's buildings by type id, with their levels, but {@code except}. Sites not finished yet are there at level 0:
+     * they meet no level, but they count among the buildings placed (5 habitations) and are still there to be visited.
      */
     private static Map<String, List<Integer>> levels(final IColony colony, @Nullable final IBuilding except)
     {
         final Map<String, List<Integer>> levels = new HashMap<>();
         for (final IBuilding building : buildings(colony))
         {
-            if (building != except && building.getBuildingLevel() > 0)
+            if (building != except)
             {
                 levels.computeIfAbsent(Huts.id(building), k -> new ArrayList<>()).add(building.getBuildingLevel());
             }
