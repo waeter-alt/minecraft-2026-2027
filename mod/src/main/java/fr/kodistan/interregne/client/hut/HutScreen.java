@@ -26,6 +26,7 @@ import fr.kodistan.interregne.client.ui.Icon;
 import fr.kodistan.interregne.client.ui.Palette;
 import fr.kodistan.interregne.client.ui.ParchmentScreen;
 import fr.kodistan.interregne.client.ui.Ui;
+import fr.kodistan.interregne.client.tutorial.Anchors;
 import fr.kodistan.interregne.colony.BuildCosts;
 import fr.kodistan.interregne.colony.Yields;
 import net.minecraft.ChatFormatting;
@@ -152,6 +153,12 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
     public void hint(final String text)
     {
         hint = text;
+    }
+
+    @Override
+    public void anchor(final String id, final int x, final int y, final int width, final int height)
+    {
+        Anchors.mark(id, x, y, width, height, mainTop(), mainBottom());
     }
 
     @Override
@@ -1302,7 +1309,7 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         {
             heading = level == 0 ? "Construction en cours" : "Amélioration en cours";
             sub = level == 0 ? "Niveau 1" : "Niveau " + level + " → " + (level + 1);
-            seconds = BuildCosts.secondsForLevel(level + 1);
+            seconds = UpgradeOffer.siteSeconds(building, level + 1);
         }
         // Demolition is red like its site bar; repair keeps the current level's colour
         final int colourLevel = building.isRepairing() || building.isDeconstructing() ? level : level + 1;

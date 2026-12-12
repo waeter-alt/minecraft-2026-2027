@@ -1,5 +1,6 @@
 package fr.kodistan.interregne.client.hut;
 
+import fr.kodistan.interregne.client.tutorial.Anchors;
 import fr.kodistan.interregne.client.ui.Icon;
 import fr.kodistan.interregne.client.ui.Palette;
 import fr.kodistan.interregne.client.ui.Ui;
@@ -47,6 +48,12 @@ public final class BodyKit
 
         /** An item drawn this frame, to show its tooltip on hover. */
         void slot(int x, int y, int size, ItemStack stack);
+
+        /** A tutorial target drawn this frame; the window knows the band its body scrolls in. */
+        default void anchor(final String id, final int x, final int y, final int width, final int height)
+        {
+            Anchors.mark(id, x, y, width, height);
+        }
     }
 
     public static final long[] AMOUNTS = {10, 100, 1_000, 10_000};
@@ -212,11 +219,24 @@ public final class BodyKit
     public int bigButton(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int width, final String label,
       final boolean enabled, @Nullable final String why, final Runnable action)
     {
+        return bigButton(graphics, mouseX, mouseY, x, y, width, label, enabled, why, action, null);
+    }
+
+    /**
+     * {@link #bigButton} that is also the tutorial target {@code anchor} (when not null), marked where it is hit.
+     */
+    public int bigButton(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int width, final String label,
+      final boolean enabled, @Nullable final String why, final Runnable action, @Nullable final String anchor)
+    {
         final boolean over = Ui.inside(mouseX, mouseY, x, y, width, 20);
         Ui.button(graphics, font(), x, y, width, 20, fit(label, width - 8), Ui.ButtonStyle.PRIMARY, enabled, over);
         if (enabled)
         {
             host.hit(x, y, width, 20, action);
+        }
+        if (anchor != null)
+        {
+            host.anchor(anchor, x, y, width, 20);
         }
         if (over && why != null)
         {
@@ -231,6 +251,16 @@ public final class BodyKit
      */
     public int buttonPair(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int width, final List<String> labels,
       final boolean enabled, @Nullable final String why, final Runnable action, final String second, @Nullable final String secondWhy, final Runnable secondAction)
+    {
+        return buttonPair(graphics, mouseX, mouseY, x, y, width, labels, enabled, why, action, second, secondWhy, secondAction, null);
+    }
+
+    /**
+     * {@link #buttonPair} whose main button is also the tutorial target {@code anchor} (when not null).
+     */
+    public int buttonPair(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int width, final List<String> labels,
+      final boolean enabled, @Nullable final String why, final Runnable action, final String second, @Nullable final String secondWhy, final Runnable secondAction,
+      @Nullable final String anchor)
     {
         final int sw = font().width(second) + 16;
         final int mw = width - sw - 4;
@@ -248,6 +278,10 @@ public final class BodyKit
         if (enabled)
         {
             host.hit(x, y, mw, 20, action);
+        }
+        if (anchor != null)
+        {
+            host.anchor(anchor, x, y, mw, 20);
         }
         if (over && why != null)
         {

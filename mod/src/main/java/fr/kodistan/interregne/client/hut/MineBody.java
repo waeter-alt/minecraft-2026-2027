@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.client.hut;
 
 import com.minecolonies.api.colony.buildings.views.IBuildingView;
+import fr.kodistan.interregne.client.tutorial.Anchors;
 import fr.kodistan.interregne.client.ClientTreasury;
 import fr.kodistan.interregne.client.hut.filons.FilonsAim;
 import fr.kodistan.interregne.client.hut.filons.FilonsGame;
@@ -291,7 +292,7 @@ final class MineBody implements HutBody
         final String partly = why == null && stock > room ? "Le trésor ne prend que " + BodyKit.couronnes(room) + " de plus : le reste attend dans la mine." : null;
         final String label = why == null ? "Ramasser " + BodyKit.couronnes(amount) : shortWhy(mine, stock, room);
         return kit.bigButton(graphics, mouseX, mouseY, x, y, width, label, why == null, why != null ? why : partly == null ? HOW : HOW + "\n" + partly,
-          () -> play(mine.getPosition())) + 2;
+          () -> play(mine.getPosition()), Anchors.MINE_PLAY) + 2;
     }
 
     private static final int HERO_MUTED = 0xFFD8BF8C;
@@ -406,7 +407,7 @@ final class MineBody implements HutBody
         y = kit.buttonPair(graphics, mouseX, mouseY, x, y, width, labels, why == null && !shown.locked(), why != null ? why : detail, () -> {
             PacketDistributor.sendToServer(new MineActionPayload(mine.getPosition(), MineActionPayload.COLLECT_BONUS, shown.hits(), shown.shots()));
             stop();
-        }, "Rejouer", HOW, () -> play(mine.getPosition()));
+        }, "Rejouer", HOW, () -> play(mine.getPosition()), Anchors.MINE_CASH);
         kit.button(graphics, mouseX, mouseY, x, y, "Retour", Ui.ButtonStyle.SECONDARY, true, "Revenir à la mine sans ramasser.", this::stop);
         return y + 20;
     }
