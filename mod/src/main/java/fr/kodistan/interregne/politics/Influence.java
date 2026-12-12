@@ -11,7 +11,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-import java.util.AbstractMap;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -261,44 +260,6 @@ public final class Influence extends SavedData
         {
             PacketDistributor.sendToPlayer(member, new InfluenceSyncPayload(value, delta, colonyId));
         }
-    }
-
-    // ---- old player-keyed calls, kept only until every caller moves to the colony API ----
-
-    @Deprecated(forRemoval = true)
-    public static long get(final MinecraftServer server, final UUID player)
-    {
-        return ofPlayer(server, player);
-    }
-
-    @Deprecated(forRemoval = true)
-    public static long add(final MinecraftServer server, final UUID player, final long amount, final String reason)
-    {
-        final IColony colony = Membership.colonyOf(server, player);
-        return colony == null ? 0 : add(server, colony.getID(), amount, reason);
-    }
-
-    @Deprecated(forRemoval = true)
-    public static long remove(final MinecraftServer server, final UUID player, final long amount, final String reason)
-    {
-        final IColony colony = Membership.colonyOf(server, player);
-        return colony == null ? 0 : remove(server, colony.getID(), amount, reason);
-    }
-
-    /**
-     * Colony owners with their colony's Influence, for callers not yet moved to {@link #ranking(MinecraftServer, Collection)}.
-     */
-    @Deprecated(forRemoval = true)
-    public static List<Map.Entry<UUID, Long>> ranking(final MinecraftServer server)
-    {
-        return ranking(server, Membership.overworldColonies(server)).stream()
-                 .map(standing -> {
-                     final IColony colony = IColonyManager.getInstance().getColonyByWorld(standing.id(), server.overworld());
-                     final UUID owner = colony == null ? null : colony.getPermissions().getOwner();
-                     return owner == null ? null : (Map.Entry<UUID, Long>) new AbstractMap.SimpleImmutableEntry<>(owner, standing.influence());
-                 })
-                 .filter(entry -> entry != null)
-                 .toList();
     }
 
     // ---- save ----
