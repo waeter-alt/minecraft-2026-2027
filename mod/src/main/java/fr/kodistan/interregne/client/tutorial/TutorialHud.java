@@ -223,12 +223,18 @@ public final class TutorialHud
 
     /**
      * The distance's box ({@code left, top, right, bottom}, its 2 px of dark padding included): on the inner side of the
-     * arrow, toward the centre, always on screen.
+     * arrow, toward the centre, always on screen, and far enough that it never runs under the arrow, whatever its length.
      */
     private static int[] label(final float cx, final float cy, final double cos, final double sin, final int dw, final int width, final int height)
     {
-        final int lx = Mth.clamp(Math.round(cx - (float) cos * (EDGE_ARROW + 2)) - dw / 2, 2, width - dw - 2);
-        final int ly = Mth.clamp(Math.round(cy - (float) sin * (EDGE_ARROW + 2)) - 4, 2, height - 10);
+        // Half the arrow with its halo, then the half-box of the label plus 2 px, on each axis: going toward the centre,
+        // the first axis cleared is enough
+        final double arrowHalf = EDGE_ARROW / 2.0 + 2;
+        final double clearX = arrowHalf + dw / 2.0 + 2 + 2;
+        final double clearY = arrowHalf + 6.5 + 2;
+        final double k = Math.min(Math.abs(cos) < 1e-4 ? Double.MAX_VALUE : clearX / Math.abs(cos), Math.abs(sin) < 1e-4 ? Double.MAX_VALUE : clearY / Math.abs(sin));
+        final int lx = Mth.clamp((int) Math.round(cx - cos * k) - dw / 2, 2, width - dw - 2);
+        final int ly = Mth.clamp((int) Math.round(cy - sin * k) - 4, 2, height - 10);
         return new int[] {lx - 2, ly - 2, lx + dw + 2, ly + 9};
     }
 
