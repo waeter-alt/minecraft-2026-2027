@@ -15,6 +15,7 @@ import com.minecolonies.api.util.ColonyUtils;
 import com.minecolonies.core.colony.Colony;
 import com.minecolonies.core.util.ChunkDataHelper;
 import com.mojang.authlib.GameProfile;
+import io.netty.buffer.Unpooled;
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.colony.BuildContext;
 import fr.kodistan.interregne.colony.BuildCosts;
@@ -28,6 +29,7 @@ import fr.kodistan.interregne.economy.mine.MineTuning;
 import fr.kodistan.interregne.network.MineActionPayload;
 import fr.kodistan.interregne.network.RegionActionPayload;
 import fr.kodistan.interregne.network.TutorialActionPayload;
+import fr.kodistan.interregne.network.TutorialSyncPayload;
 import fr.kodistan.interregne.production.Farms;
 import fr.kodistan.interregne.region.Crate;
 import fr.kodistan.interregne.region.CrateStores;
@@ -43,9 +45,21 @@ import fr.kodistan.interregne.tutorial.TutorialHooks;
 import fr.kodistan.interregne.tutorial.TutorialSpeed;
 import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.Connection;
+import net.minecraft.network.DisconnectionDetails;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.PacketListener;
+import net.minecraft.network.PacketSendListener;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.BundlePacket;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.util.Tuple;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
@@ -75,6 +89,12 @@ import java.util.function.Supplier;
  * {@link Tutorial#referenceColony}, and the warehouse is read back for the crates given. A second fake player is added
  * to the colony's permissions halfway: his reference colony must change within 100 ticks, he redoes only the visits, and
  * cashes the Dépôt with « Encaisser ». One PASS / FAIL line per step 1 to 15, and for the second player.
+ * <p>
+ * Every construction also checks the duration the player's client shows: the first player's connection keeps the
+ * {@link TutorialSyncPayload} the server really sends him ({@link Tutorial#sync}), read back through its wire codec, and
+ * the client's own formula ({@code TutorialSpeed.apply(base, accelerated.contains(type, level))}, the one of the build
+ * window, the catalogue card, the hut's « Construction en cours » and the hub's « encore X environ ») must give the
+ * site's measured length, before the order and while it runs, then the base length once the step is reached.
  * <p>
  * Run on a fresh world ({@code tools/tuto_world.sh --scenario}): the course's state is saved in the world.
  */
@@ -188,7 +208,104 @@ final class TutorielScenario implements ScenarioRunner.WithoutColony
     {
         final ServerPlayer player = FakePlayerFactory.get(level, new GameProfile(UUID.nameUUIDFromBytes(name.getBytes(StandardCharsets.UTF_8)), name));
         player.setGameMode(GameType.SURVIVAL);
+        new Listening(level.getServer(), player);
         return player;
+    }
+
+    /**
+     * The fake player's connection, keeping the last tutorial state sent to him instead of dropping every packet (the
+     * factory's own connection sends nothing anywhere either).
+     */
+    private static final class Listening extends ServerGamePacketListenerImpl
+    {
+        @Nullable
+        private TutorialSyncPayload last;
+
+        Listening(final MinecraftServer server, final ServerPlayer player)
+        {
+            super(server, new Connection(PacketFlow.SERVERBOUND)
+            {
+                @Override
+                public void setListenerForServerboundHandshake(final PacketListener listener)
+                {
+                }
+            }, player, CommonListenerCookie.createInitial(player.getGameProfile(), false));
+        }
+
+        @Override
+        public void send(final Packet<?> packet)
+        {
+            keep(packet);
+        }
+
+        @Override
+        public void send(final Packet<?> packet, @Nullable final PacketSendListener listener)
+        {
+            keep(packet);
+        }
+
+        private void keep(final Packet<?> packet)
+        {
+            if (packet instanceof ClientboundCustomPayloadPacket custom && custom.payload() instanceof TutorialSyncPayload sync)
+            {
+                last = sync;
+            }
+            else if (packet instanceof BundlePacket<?> bundle)
+            {
+                bundle.subPackets().forEach(this::keep);
+            }
+        }
+
+        @Override
+        public void tick()
+        {
+        }
+
+        @Override
+        public void resetPosition()
+        {
+        }
+
+        @Override
+        public void disconnect(final Component reason)
+        {
+        }
+
+        @Override
+        public void onDisconnect(final DisconnectionDetails details)
+        {
+        }
+    }
+
+    /**
+     * What the player's client holds after the server sent him his state now: the real {@link Tutorial#sync}, encoded and
+     * decoded as on the wire.
+     */
+    private static TutorialSyncPayload synced(final ServerPlayer player)
+    {
+        if (!(player.connection instanceof Listening listening))
+        {
+            throw new IllegalStateException(player.getGameProfile().getName() + " n'a pas la connexion d'écoute du scénario");
+        }
+        listening.last = null;
+        Tutorial.sync(player);
+        if (listening.last == null)
+        {
+            throw new IllegalStateException("Tutorial.sync n'a rien envoyé à " + player.getGameProfile().getName());
+        }
+        final FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+        TutorialSyncPayload.STREAM_CODEC.encode(buf, listening.last);
+        return TutorialSyncPayload.STREAM_CODEC.decode(buf);
+    }
+
+    /**
+     * The site duration, in seconds, the player's client shows for this building to this level, by the client's formula
+     * ({@code ClientTutorial.isAccelerated}: the type's registry path, as {@code IBuildingView} gives it, and the level).
+     */
+    private static int shownSeconds(final ServerPlayer player, final IBuilding building, final int target)
+    {
+        final boolean accelerated = synced(player).accelerated().contains(new Parcours.Cible(building.getBuildingType().getRegistryName().getPath(), target));
+        return TutorialSpeed.apply(BuildCosts.secondsForLevel(target), accelerated);
     }
 
     // ---- founding ----
@@ -449,6 +566,10 @@ final class TutorielScenario implements ScenarioRunner.WithoutColony
         private IBuilding building;
         private long siteStart = -1;
         private long treasuryBefore;
+        /** The level the client offers (its level + 1), and the durations it shows before the order and while the site runs. */
+        private int target;
+        private int shownBefore = -1;
+        private int shownDuring = -1;
 
         Build(final String id, final int levelWanted, final Supplier<IBuilding> hut)
         {
@@ -463,7 +584,15 @@ final class TutorielScenario implements ScenarioRunner.WithoutColony
         {
             building = hut.get();
             treasuryBefore = treasury();
+            showBefore();
             request(building);
+        }
+
+        /** Build window and catalogue card: the duration shown on the button, before the click. */
+        void showBefore()
+        {
+            target = building.getBuildingLevel() + 1;
+            shownBefore = shownSeconds(p1, building, target);
         }
 
         @Override
@@ -473,6 +602,8 @@ final class TutorielScenario implements ScenarioRunner.WithoutColony
             if (site != null && siteStart < 0)
             {
                 siteStart = tick;
+                // Hut window « Construction en cours » and hub « encore X environ »: the same duration, the order being placed
+                shownDuring = shownSeconds(p1, building, target);
                 return null;
             }
             if (site != null || building.getBuildingLevel() < levelWanted || siteStart < 0)
@@ -484,12 +615,16 @@ final class TutorielScenario implements ScenarioRunner.WithoutColony
             final int expected = TutorialSpeed.apply(BuildCosts.secondsForLevel(levelWanted), true) * 20;
             final boolean fast = measured <= expected + MARGIN && (expected >= base || measured < base);
             final boolean paid = reachedAndPaid(id);
+            // Once reached, a second one of this type and level is no longer sped up: the client must show the base again
+            final int shownAfter = shownSeconds(p1, building, target);
+            final boolean shown = target == levelWanted && Math.abs(measured - shownBefore * 20L) <= MARGIN && shownDuring == shownBefore && shownAfter * 20 == base;
             final String what = fr.kodistan.interregne.production.Huts.id(building) + " niveau " + building.getBuildingLevel() + " en "
                                   + building.getPosition().toShortString() + ", chantier " + measured + " ticks (accéléré attendu " + expected + ", base " + base
                                   + "), objectif " + (entry().objectifs().contains(id) ? "atteint" : "MANQUANT") + ", récompense "
                                   + (entry().recompensees().contains(id) ? "versée" : "MANQUANTE") + ", trésor " + treasuryBefore + " -> " + treasury()
-                                  + ", étape en cours du joueur 1 : " + current(p1);
-            return (fast && paid ? "PASS " : "FAIL ") + label + " : " + what;
+                                  + ", étape en cours du joueur 1 : " + current(p1) + ", durée affichée au client " + shownBefore + " s avant la commande, "
+                                  + shownDuring + " s pendant le chantier, " + shownAfter + " s une fois l'étape atteinte" + (shown ? "" : " (FAUSSE)");
+            return (fast && paid && shown ? "PASS " : "FAIL ") + label + " : " + what;
         }
 
         @Override
@@ -519,6 +654,7 @@ final class TutorielScenario implements ScenarioRunner.WithoutColony
         {
             build.building = build.hut.get();
             build.treasuryBefore = treasury();
+            build.showBefore();
             FarmFieldScenario.request(p1, build.building);
             answerAt = tick + FarmFieldScenario.ANSWER_TICKS;
         }
