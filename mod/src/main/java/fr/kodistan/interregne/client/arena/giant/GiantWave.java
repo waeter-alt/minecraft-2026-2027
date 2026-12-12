@@ -13,8 +13,8 @@ import java.util.List;
  */
 public final class GiantWave
 {
-    /** How long one column takes to rise and fall back. */
-    public static final int WAVE_RISE_TICKS = 6;
+    /** How long one column takes to rise and fall back: 0.6 s, long enough for the eye to catch a block in the air. */
+    public static final int WAVE_RISE_TICKS = 12;
 
     /**
      * A ground column of the wave.

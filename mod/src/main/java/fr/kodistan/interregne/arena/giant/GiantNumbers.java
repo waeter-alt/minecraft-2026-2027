@@ -55,11 +55,14 @@ public final class GiantNumbers
     /** Default: the length of the animation, 0.6 s. */
     public static final int SWEEP_COOLDOWN_TICKS = 12;
 
-    /** Visual only: the block wave moves at this speed (blocks per tick) and rises to a height set by the tier. */
+    /**
+     * Visual only: the block wave moves at this speed (blocks per tick) and rises to a height set by the tier. Under about
+     * half a block a lifted copy of a floor block reads as the floor itself, seen from above: the wave did not show.
+     */
     public static final double WAVE_SPEED = 0.6;
-    public static final double WAVE_HEIGHT_WHITE = 0.25;
-    public static final double WAVE_HEIGHT_YELLOW = 0.4;
-    public static final double WAVE_HEIGHT_RED = 0.6;
+    public static final double WAVE_HEIGHT_WHITE = 0.5;
+    public static final double WAVE_HEIGHT_YELLOW = 0.8;
+    public static final double WAVE_HEIGHT_RED = 1.2;
 
     public static final int SIDE_RIGHT = 0;
     public static final int SIDE_LEFT = 1;

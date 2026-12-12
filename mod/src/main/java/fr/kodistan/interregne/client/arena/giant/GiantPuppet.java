@@ -58,9 +58,12 @@ public final class GiantPuppet extends RemotePlayer
     private static final int CHARGE_WHITE_TICKS = 8;
     private static final int CHARGE_YELLOW_TICKS = 16;
     private static final int CHARGE_RED_TICKS = 30;
-    /** onde: charge, slam (red) and breath, again and again. */
-    private static final int WAVE_PERIOD = 50;
-    private static final int WAVE_SLAM_AT = 22;
+    /**
+     * onde: a red slam and its breath, again and again, with no charge in between. The period is a little shorter than a
+     * wave (the farthest column rises 10 ticks after the slam, for 12 ticks), so that a capture taken at any moment
+     * finds blocks in the air; with the charge, the wave took a third of the loop and most captures missed it.
+     */
+    private static final int WAVE_PERIOD = 20;
     /** balayage: one arm, then the other. */
     private static final int SWEEP_PERIOD = 16;
     /** marche: the legs' swing, as a player walking. */
@@ -264,14 +267,10 @@ public final class GiantPuppet extends RemotePlayer
         }
     }
 
-    /** Charge from 0, then at {@link #WAVE_SLAM_AT} a full slam and its breath, as the server sends them. */
+    /** At the start of each loop, a full slam and its breath, as the server sends them. */
     private void slamCycle(final int t)
     {
         if (t == 0)
-        {
-            GiantClientParts.onGiant(ArenaGiantPayload.of(getId(), ArenaGiantPayload.CHARGE));
-        }
-        else if (t == WAVE_SLAM_AT)
         {
             GiantClientParts.onGiant(new ArenaGiantPayload(getId(), ArenaGiantPayload.SLAM, 0, 0, GiantNumbers.Tier.RED.ordinal(), 1F, getX(), getY(),
               getZ(), yaw));

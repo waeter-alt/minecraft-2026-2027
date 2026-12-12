@@ -13,7 +13,6 @@ import fr.kodistan.interregne.arena.gimmick.TenebresGimmick;
 import fr.kodistan.interregne.arena.gimmick.TenebresParts;
 import fr.kodistan.interregne.network.ArenaGiantPayload;
 import net.minecraft.ChatFormatting;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSetCarriedItemPacket;
 import net.minecraft.resources.ResourceLocation;
@@ -502,7 +501,7 @@ public final class ArenaGiant
     // ---------------------------------------------------------------------------------------------------------------
     // Each tick
 
-    /** Ends the breath, puffs while it lasts, keeps the hands empty; a giant gone or no longer one is let go. */
+    /** Ends the breath (its puffs are drawn by each client, GiantRenderer), keeps the hands empty; a giant gone or no longer one is let go. */
     public static void tick(final MinecraftServer server)
     {
         final int now = server.getTickCount();
@@ -533,19 +532,10 @@ public final class ArenaGiant
             onRageEnd(player, true);
             return;
         }
-        if (giant.breathUntil >= 0)
+        if (giant.breathUntil >= 0 && now >= giant.breathUntil)
         {
-            if (now >= giant.breathUntil)
-            {
-                giant.breathUntil = -1;
-                removeBreath(player);
-            }
-            else if ((giant.breathUntil - now) % 4 == 0)
-            {
-                final double head = player.getY() + player.getBbHeight();
-                player.serverLevel().sendParticles(ParticleTypes.CLOUD, player.getX(), head, player.getZ(), 2, 0.25, 0.1, 0.25, 0.02);
-                player.serverLevel().sendParticles(ParticleTypes.POOF, player.getX(), head, player.getZ(), 1, 0.2, 0.1, 0.2, 0.01);
-            }
+            giant.breathUntil = -1;
+            removeBreath(player);
         }
         if (!ArenaDeath.isDead(player))
         {

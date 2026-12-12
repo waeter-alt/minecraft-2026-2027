@@ -59,6 +59,16 @@ public final class GiantAnimatable implements GeoReplacedEntity
     {
     }
 
+    /**
+     * Whether the breath shows. The server's breath (1 s) starts with the slam, so after the 0.6 s strike only 0.4 s of
+     * it was left to see: the breath animation now plays a full {@link GiantNumbers#BREATH_TICKS} after the strike, a
+     * little past the server's lock (a new charge takes over at once, it is tested first).
+     */
+    public static boolean breathShows(final boolean breathing, final long now, final long slamAt)
+    {
+        return breathing || slamAt >= 0 && now - slamAt < SLAM_ANIM_TICKS + GiantNumbers.BREATH_TICKS;
+    }
+
     /** From the client, once. */
     public static void setState(final Function<Entity, State> function)
     {

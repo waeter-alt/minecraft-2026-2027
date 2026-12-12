@@ -22,7 +22,8 @@ geant-dos-1 18.5 89.0 34.5 -135 5 6000
 geant-dos-2 19.5 90.5 33.5 -135 22 6000
 geant-normal-1 26.5 89.0 26.5 45 10 6000
 #
-# Animations : marche (jambes), balayage (un bras puis l'autre toutes les 16 ticks : rafale de poses), souffle
+# Animations : marche (jambes), balayage (un bras puis l'autre toutes les 16 ticks : rafale de poses), souffle (posture
+# penchee, nuages haletants a la bouche et gouttes de sueur, dessines par le client)
 #! passe|geant-marche|geant-marche-|non||execute in interregne:arene_piege run arene dev geant 22.5 87.0 30.5 -135 marche|execute in interregne:arene_piege run arene dev geant 22.5 87.0 30.5 -135 marche|200
 #! passe|geant-balayage|geant-balayage-|non||execute in interregne:arene_piege run arene dev geant 22.5 87.0 30.5 -135 balayage|execute in interregne:arene_piege run arene dev geant 22.5 87.0 30.5 -135 balayage|192
 #! passe|geant-souffle|geant-souffle-|non||execute in interregne:arene_piege run arene dev geant 22.5 87.0 30.5 -135 souffle|execute in interregne:arene_piege run arene dev geant 22.5 87.0 30.5 -135 souffle|200
@@ -48,15 +49,17 @@ geant-charge-jaune-2 25.5 90.5 25.5 45 22 6000
 geant-charge-rouge-1 26.5 89.0 26.5 45 5 6000
 geant-charge-rouge-2 25.5 90.5 25.5 45 22 6000
 #
-# Onde : charge, frappe rouge et souffle en boucle (50 ticks) ; l'onde de blocs part devant le geant, vers la camera ;
-# camera plus haute, regard plongeant, rafale de poses qui la prend a differents moments
+# Onde : frappe rouge et souffle en boucle toutes les 20 ticks, sans charge (une onde dure ~22 ticks : quelle que soit
+# la pose, des blocs sont en l'air). Le cone part vers le nord-est (+x, -z), le long de la cour. Camera AU-DESSUS du
+# cone, regard plongeant : 1-3 derriere et au-dessus du geant (on voit le cone s'ouvrir devant lui), 4-6 au-dessus du
+# bout du cone (le geant de face, l'onde qui vient vers la camera).
 #! passe|geant-onde|geant-onde-|non||execute in interregne:arene_piege run arene dev geant 22.5 87.0 30.5 -135 onde|execute in interregne:arene_piege run arene dev geant 22.5 87.0 30.5 -135 onde|200
-geant-onde-1 27.5 92.0 25.5 45 30 6000
-geant-onde-2 27.5 92.0 25.5 45 30 6000
-geant-onde-3 27.5 92.0 25.5 45 30 6000
-geant-onde-4 27.5 92.0 25.5 45 30 6000
-geant-onde-5 27.5 92.0 25.5 45 30 6000
-geant-onde-6 27.5 92.0 25.5 45 30 6000
+geant-onde-1 19.5 93.5 33.5 -135 45 6000
+geant-onde-2 19.5 93.5 33.5 -135 45 6000
+geant-onde-3 19.5 93.5 33.5 -135 45 6000
+geant-onde-4 27.5 93.5 25.5 45 50 6000
+geant-onde-5 27.5 93.5 25.5 45 50 6000
+geant-onde-6 27.5 93.5 25.5 45 50 6000
 #
 # Combo : un mannequin couche par un marteau rouge (/arene dev etourdir) a 2,8 blocs devant le geant, qui balaie : la
 # seconde moitie du combo, le bras qui descend jusqu'au mannequin au sol. Le pantin ne frappe pas pour de vrai (client
