@@ -9,14 +9,19 @@ import fr.kodistan.interregne.client.dev.UiScenarios;
 import fr.kodistan.interregne.network.ArenaEnterPayload;
 import fr.kodistan.interregne.network.ArenaStatePayload;
 import fr.kodistan.interregne.network.ArenaStunPayload;
+import net.minecraft.client.Camera;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
@@ -42,6 +47,14 @@ public final class GiantShots
     private static final int STUN_TICKS = 6000;
     /** The Rage's size when the server config cannot be read here. */
     private static final double DEFAULT_RAGE_SCALE = 1.5;
+    /** Halving the gap each time, enough for the eye height to land within a hair of the new pose's. */
+    private static final int CAMERA_SETTLE_TICKS = 20;
+    /** Looking a little down, so the ground near the feet shows how high the eyes are. */
+    private static final float STUN_PITCH = 15F;
+
+    /** Where a stun target took the player from, to give it back in {@link #reset}; null when it was not moved. */
+    @Nullable
+    private static Vec3 airborne;
 
     private GiantShots()
     {
@@ -110,14 +123,33 @@ public final class GiantShots
             final Minecraft mc = Minecraft.getInstance();
             final LocalPlayer player = mc.player;
             arena(mc);
-            player.setXRot(0F);
-            player.xRotO = 0F;
+            toGround(player);
+            player.setXRot(STUN_PITCH);
+            player.xRotO = STUN_PITCH;
             if (lying)
             {
                 StunClient.onStun(new ArenaStunPayload(player.getId(), STUN_TICKS, GiantNumbers.Tier.RED.ordinal(), true));
             }
+            settleCamera(mc);
             StunScreen.demo(intensity);
         });
+    }
+
+    /**
+     * The test world's player flies high above the ground, where eyes at 0.4 or 1.62 block see the same picture: the stun
+     * targets stand it on the ground below, so the lying view is told from the standing one. {@link #reset} puts it back.
+     */
+    private static void toGround(final LocalPlayer player)
+    {
+        if (airborne == null)
+        {
+            airborne = player.position();
+        }
+        final int ground = player.level().getHeight(Heightmap.Types.MOTION_BLOCKING, player.getBlockX(), player.getBlockZ());
+        player.getAbilities().flying = false;
+        player.setDeltaMovement(Vec3.ZERO);
+        player.setPos(player.getX(), ground, player.getZ());
+        player.setOldPosAndRot();
     }
 
     private static void arena(final Minecraft mc)
@@ -138,11 +170,38 @@ public final class GiantShots
         }
         StunClient.onStun(new ArenaStunPayload(player.getId(), 0, 0, false));
         player.setForcedPose(null);
+        player.setPose(Pose.STANDING);
+        player.refreshDimensions();
+        if (airborne != null)
+        {
+            player.setPos(airborne);
+            player.setOldPosAndRot();
+            player.getAbilities().flying = player.getAbilities().mayfly;
+            airborne = null;
+        }
+        settleCamera(Minecraft.getInstance());
         final AttributeInstance scale = player.getAttribute(Attributes.SCALE);
         if (scale != null && scale.getModifier(ArenaBonuses.RAGE_SIZE) != null)
         {
             scale.removeModifier(ArenaBonuses.RAGE_SIZE);
             player.refreshDimensions();
+        }
+    }
+
+    /**
+     * The camera eases its eye height by half the gap per {@code Camera.tick}, which a paused capture world never runs: the
+     * pose just changed would otherwise be shot at the old height.
+     */
+    private static void settleCamera(final Minecraft mc)
+    {
+        final Camera camera = mc.gameRenderer.getMainCamera();
+        if (camera.getEntity() == null)
+        {
+            return;
+        }
+        for (int i = 0; i < CAMERA_SETTLE_TICKS; i++)
+        {
+            camera.tick();
         }
     }
 

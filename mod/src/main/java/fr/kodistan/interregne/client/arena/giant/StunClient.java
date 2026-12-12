@@ -65,7 +65,7 @@ public final class StunClient
             final Stun old = STUNS.remove(payload.entityId());
             if (old != null && old.lying() && entity instanceof Player player)
             {
-                player.setForcedPose(null);
+                lie(player, false);
             }
             return;
         }
@@ -74,8 +74,20 @@ public final class StunClient
         STUNS.put(payload.entityId(), new Stun(GiantClientParts.now() + payload.ticks(), payload.ticks(), tier, payload.lying()));
         if (entity instanceof Player player)
         {
-            player.setForcedPose(payload.lying() ? Pose.SWIMMING : null);
+            lie(player, payload.lying());
         }
+    }
+
+    /**
+     * The forced pose alone waits for the next {@code Player.updatePlayerPose}: the pose and the box (so the eye height the
+     * camera follows) are set at once, as {@code ArenaStun.lieDown} does on the server. Standing under a low ceiling, the
+     * next tick crouches or keeps it swimming.
+     */
+    private static void lie(final Player player, final boolean lying)
+    {
+        player.setForcedPose(lying ? Pose.SWIMMING : null);
+        player.setPose(lying ? Pose.SWIMMING : Pose.STANDING);
+        player.refreshDimensions();
     }
 
     /** The entity's stun, null when none or over. */
@@ -154,12 +166,12 @@ public final class StunClient
                 it.remove();
                 if (stun.lying() && entity instanceof Player player)
                 {
-                    player.setForcedPose(null);
+                    lie(player, false);
                 }
             }
             else if (stun.lying() && entity instanceof Player player && player.getForcedPose() != Pose.SWIMMING)
             {
-                player.setForcedPose(Pose.SWIMMING);
+                lie(player, true);
             }
         }
     }
@@ -173,7 +185,7 @@ public final class StunClient
             final Stun stun = STUNS.get(mc.player.getId());
             if (stun != null && stun.lying())
             {
-                mc.player.setForcedPose(null);
+                lie(mc.player, false);
             }
         }
         STUNS.clear();
