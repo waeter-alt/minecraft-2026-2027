@@ -19,6 +19,7 @@ import com.mojang.authlib.GameProfile;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.economy.RegionalTreasury;
 import fr.kodistan.interregne.economy.mine.BuildingMineCouronnes;
+import fr.kodistan.interregne.garrison.Garrison;
 import fr.kodistan.interregne.network.TutorialActionPayload;
 import fr.kodistan.interregne.region.Crate;
 import fr.kodistan.interregne.region.RegionData;
@@ -51,14 +52,17 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * The tutorial's course on the server (conception tutoriel-1, section 7): one test per step, each validated by its real entry
- * point, and the false actions that must not validate it.
+ * The tutorial's course on the server (conception tutoriel-1b, 2.5): one test per step of the 21, each validated by its real
+ * entry point, and the false actions that must not validate it. A step with a visit waits for it once its objective is
+ * reached (no window opens by itself), and refuses it before.
  * <ul>
  *     <li>a construction: a real {@link BuildingConstructionModEvent} posted on MineColonies' bus, with a real building made
  *     by the right {@link BuildingEntry} of MineColonies' registry (the town hall, whose constructor needs a real colony, is
  *     a stand-in of its real type), as {@code InstantBuilder.complete} does;</li>
  *     <li>a visit or the end: {@link Tutorial#handle}, what the packet handler calls once the colony is known;</li>
- *     <li>the Récolte and the Filons: the hooks {@link Tutorial#onRecolte} and {@link Tutorial#onFilons}.</li>
+ *     <li>the Récolte, the Filons and the recruiting: the hooks {@link Tutorial#onRecolte}, {@link Tutorial#onFilons} and
+ *     {@link Tutorial#onRecrutement} (a purchase {@link Garrison#buy} refuses validates nothing);</li>
+ *     <li>the founding: {@link Tutorial#holdsFoundingWindow}, the decision {@code CreateColonyMessageMixin} asks.</li>
  * </ul>
  * The GameTest server has no colony: each test's colony is a stand-in whose building manager holds the buildings the test
  * puts there, and every other call answers with nothing. The saved data are the real ones, under colony ids of our own
@@ -214,10 +218,10 @@ public final class TutorielTests
         {
             building = entry.produceBuilding(pos, col.colony());
         }
-        catch (final ClassCastException e)
+        catch (final RuntimeException e)
         {
-            // The town hall's constructor casts its colony to MineColonies' Colony class: a stand-in building of the real
-            // type instead, which answers what the tutorial reads (type, level, colony, position)
+            // The town hall's constructor casts its colony to MineColonies' Colony class (others may read more of it): a
+            // stand-in building of the real type instead, which answers what the tutorial reads (type, level, colony, position)
             building = standIn(entry, pos, col.colony());
         }
         building.setRotationMirror(RotationMirror.NONE);
@@ -379,8 +383,32 @@ public final class TutorielTests
     // --- One test per step ---
 
     /**
-     * A building step: a repair and a demolition of the right building do not validate it, its real construction does, pays
-     * its reward once, and moves the player on.
+     * The step after this one, "(fini)" after the last.
+     */
+    private static String next(final String stepId)
+    {
+        final int number = Parcours.number(stepId);
+        return number < Parcours.count() ? Parcours.steps().get(number).id() : "(fini)";
+    }
+
+    /**
+     * The visit packet of this step, as the client sends it when the player opened the building's window: expected accepted
+     * (noted, moves the player on, pays nothing) or refused (nothing changes).
+     */
+    private static void visit(final GameTestHelper helper, final Col col, final ServerPlayer player, final String stepId, final boolean accepted)
+    {
+        final String before = current(helper, col, player);
+        final long treasury = balance(helper, col);
+        Tutorial.handle(player, col.colony(), TutorialActionPayload.visit(stepId));
+        expect(helper, accepted, state(helper, player).visites().contains(stepId), stepId + " : visite " + (accepted ? "acceptée" : "refusée"));
+        expect(helper, accepted ? next(stepId) : before, current(helper, col, player), stepId + " : étape après la visite");
+        expect(helper, treasury, balance(helper, col), stepId + " : une visite ne paie rien");
+    }
+
+    /**
+     * A building step: its visit is refused while the building does not exist, a repair and a demolition of the right
+     * building do not validate it, its real construction does and pays its reward once; then the step waits for the visit
+     * (no window opens by itself, Duncan's point 4), which moves the player on.
      */
     private static Col buildingStep(final GameTestHelper helper, final int id, final String stepId)
     {
@@ -389,6 +417,10 @@ public final class TutorielTests
         final ServerPlayer player = player(helper, "tuto-" + id);
         before(helper, col, player, stepId);
         expect(helper, stepId, current(helper, col, player), "étape en cours avant la construction");
+        if (etape.visit())
+        {
+            visit(helper, col, player, stepId, false);
+        }
         // The town hall of level 2 is the same building, upgraded from 1
         final IBuilding building = build(col, etape.building(), etape.level(), new BlockPos(id, 64, id + 20));
         final long before = balance(helper, col);
@@ -402,8 +434,15 @@ public final class TutorielTests
         check(helper, entry(helper, col).objectifs().contains(stepId), stepId + " : la construction doit valider l'étape");
         final long reward = TutorialRewards.of(stepId).couronnes();
         expect(helper, before + reward, balance(helper, col), stepId + " : récompense au trésor");
-        final int next = Parcours.number(stepId) + 1;
-        expect(helper, Parcours.steps().get(next - 1).id(), current(helper, col, player), stepId + " : étape suivante du joueur");
+        if (etape.visit())
+        {
+            expect(helper, stepId, current(helper, col, player), stepId + " : bâtiment fini, l'étape attend la visite du joueur");
+            visit(helper, col, player, stepId, true);
+        }
+        else
+        {
+            expect(helper, next(stepId), current(helper, col, player), stepId + " : étape suivante du joueur");
+        }
 
         finish(WorkOrderType.BUILD, building, etape.level());
         expect(helper, before + reward, balance(helper, col), stepId + " : un deuxième événement ne repaie pas");
@@ -420,6 +459,31 @@ public final class TutorielTests
     public static void etape01HotelDeVille(final GameTestHelper helper)
     {
         plainBuildingStep(helper, 9601, Parcours.HOTEL_DE_VILLE);
+    }
+
+    /**
+     * Founding: the decision {@code CreateColonyMessageMixin} asks before sending the town hall's window. Held during the
+     * tutorial, so no window opens by itself (Duncan's point 4); sent again for a player who skipped it or a colony out of the
+     * tutorial.
+     */
+    @GameTest(template = "empty")
+    public static void fondationSansHub(final GameTestHelper helper)
+    {
+        final Col col = colony(helper, 9630);
+        final ServerPlayer player = player(helper, "tuto-9630");
+        check(helper, Tutorial.holdsFoundingWindow(player, col.colony()), "pendant le tuto, la fondation n'ouvre pas l'hôtel de ville");
+        check(helper, !Tutorial.holdsFoundingWindow(player, null), "sans colonie, rien n'est retenu");
+
+        Tutorial.handle(player, col.colony(), TutorialActionPayload.of(TutorialActionPayload.Kind.SKIP));
+        check(helper, !Tutorial.holdsFoundingWindow(player, col.colony()), "tuto passé : la fenêtre de fondation s'ouvre comme avant");
+
+        final Col exempt = colony(helper, 9631);
+        final ServerPlayer other = player(helper, "tuto-9631");
+        Tutorial.exempt(exempt.colony());
+        check(helper, !Tutorial.holdsFoundingWindow(other, exempt.colony()), "colonie hors tuto : la fenêtre s'ouvre comme avant");
+        cleanUp(helper, col);
+        cleanUp(helper, exempt);
+        helper.succeed();
     }
 
     /**
@@ -445,29 +509,47 @@ public final class TutorielTests
     }
 
     /**
-     * The hub opened by the founding itself (conception 2.6): accepted at step 1 once the town hall is placed, refused
-     * before.
+     * The hub is no longer accepted while the town hall's site runs (the exception of the 1st version is gone): refused with
+     * the town hall placed at level 0, accepted once its construction is done.
      */
     @GameTest(template = "empty")
-    public static void etape02HubPendantLaFondation(final GameTestHelper helper)
+    public static void etape02HubRefusePendantLeChantier(final GameTestHelper helper)
     {
         final Col col = colony(helper, 9632);
         final ServerPlayer player = player(helper, "tuto-9632");
         Tutorial.handle(player, col.colony(), TutorialActionPayload.visit(Parcours.HUB));
-        check(helper, !state(helper, player).visites().contains(Parcours.HUB), "sans hôtel de ville, la visite du hub est refusée à l'étape 1");
+        check(helper, !state(helper, player).visites().contains(Parcours.HUB), "sans hôtel de ville, la visite du hub est refusée");
 
-        build(col, "townhall", 0, new BlockPos(9632, 64, 9652));
+        final IBuilding townhall = build(col, "townhall", 0, new BlockPos(9632, 64, 9652));
         Tutorial.handle(player, col.colony(), TutorialActionPayload.visit(Parcours.HUB));
-        check(helper, state(helper, player).visites().contains(Parcours.HUB), "hôtel de ville en chantier : la visite du hub est acceptée");
-        expect(helper, Parcours.HOTEL_DE_VILLE, current(helper, col, player), "l'étape 1 attend toujours la fin du chantier");
+        check(helper, !state(helper, player).visites().contains(Parcours.HUB), "hôtel de ville en chantier : la visite du hub est refusée");
+        expect(helper, Parcours.HOTEL_DE_VILLE, current(helper, col, player), "l'étape 1 attend la fin du chantier");
+
+        townhall.setBuildingLevel(1);
+        finish(WorkOrderType.BUILD, townhall, 1);
+        expect(helper, Parcours.HUB, current(helper, col, player), "chantier fini : l'étape 2 attend que le joueur ouvre le hub");
+        Tutorial.handle(player, col.colony(), TutorialActionPayload.visit(Parcours.HUB));
+        check(helper, state(helper, player).visites().contains(Parcours.HUB), "hôtel de ville fini : la visite du hub est acceptée");
+        expect(helper, Parcours.ENTREPOT, current(helper, col, player), "étape suivante");
         cleanUp(helper, col);
         helper.succeed();
     }
 
+    /**
+     * The warehouse, and its starting stock (Duncan's point 7): the crates and items of its reward are queued for its racks,
+     * and wait as long as the colony has no rack that takes them (a stand-in building has no tile entity); nothing is lost.
+     */
     @GameTest(template = "empty")
     public static void etape03Entrepot(final GameTestHelper helper)
     {
-        plainBuildingStep(helper, 9603, Parcours.ENTREPOT);
+        final Col col = buildingStep(helper, 9603, Parcours.ENTREPOT);
+        final TutorialData.Colony entry = entry(helper, col);
+        expect(helper, TutorialRewards.DOTATION_OBJETS, entry.objetsEnAttente(), "objets de la dotation en attente des rayons");
+        expect(helper, TutorialRewards.DOTATION_CAISSES, entry.caissesEnAttente(), "caisses de la dotation en attente des rayons");
+        Tutorial.flushCrates(server(helper), col.colony(), entry);
+        expect(helper, TutorialRewards.DOTATION_OBJETS, entry(helper, col).objetsEnAttente(), "pas de rayon : les objets attendent toujours");
+        cleanUp(helper, col);
+        helper.succeed();
     }
 
     /**
@@ -491,7 +573,8 @@ public final class TutorielTests
     }
 
     /**
-     * The Récolte: the Dépôt's hook, without the mini-game too (conception 2.7), validates the step and the cashier's visit.
+     * The Récolte: its visit is refused before the action (an action step is done by its action), the Dépôt's hook, without
+     * the mini-game too (conception 2.7), validates the step and the cashier's visit.
      */
     @GameTest(template = "empty")
     public static void etape05Recolte(final GameTestHelper helper)
@@ -499,6 +582,7 @@ public final class TutorielTests
         final Col col = colony(helper, 9605);
         final ServerPlayer player = player(helper, "tuto-9605");
         before(helper, col, player, Parcours.RECOLTE);
+        visit(helper, col, player, Parcours.RECOLTE, false);
         final long before = balance(helper, col);
 
         Tutorial.onRecolte(col.colony(), player, false);
@@ -538,6 +622,7 @@ public final class TutorielTests
         final Col col = colony(helper, 9608);
         final ServerPlayer player = player(helper, "tuto-9608");
         before(helper, col, player, Parcours.FILONS);
+        visit(helper, col, player, Parcours.FILONS, false);
         final long before = balance(helper, col);
 
         Tutorial.onFilons(col.colony(), player);
@@ -550,10 +635,41 @@ public final class TutorielTests
         helper.succeed();
     }
 
+    /**
+     * The habitations (Duncan's point 10): counted placed, site finished or not. Four placed, one of them built, do not reach
+     * the step; a fifth placed reaches it at the next construction event, pays once, and the step then waits for the visit
+     * of one of them.
+     */
     @GameTest(template = "empty")
     public static void etape09Residence(final GameTestHelper helper)
     {
-        plainBuildingStep(helper, 9609, Parcours.RESIDENCE);
+        final Col col = colony(helper, 9609);
+        final ServerPlayer player = player(helper, "tuto-9609");
+        before(helper, col, player, Parcours.RESIDENCE);
+        visit(helper, col, player, Parcours.RESIDENCE, false);
+        final long before = balance(helper, col);
+
+        final IBuilding first = build(col, "residence", 1, new BlockPos(9609, 64, 9629));
+        for (int i = 1; i < Parcours.HABITATIONS - 1; i++)
+        {
+            build(col, "residence", 0, new BlockPos(9609, 64, 9629 + 20 * i));
+        }
+        finish(WorkOrderType.BUILD, first, 1);
+        check(helper, !entry(helper, col).objectifs().contains(Parcours.RESIDENCE), "4 habitations posées ne valident pas l'étape");
+        expect(helper, before, balance(helper, col), "4 habitations : rien de payé");
+        visit(helper, col, player, Parcours.RESIDENCE, false);
+
+        final IBuilding fifth = build(col, "residence", 0, new BlockPos(9609, 64, 9729));
+        fifth.setBuildingLevel(1);
+        finish(WorkOrderType.BUILD, fifth, 1);
+        check(helper, entry(helper, col).objectifs().contains(Parcours.RESIDENCE), "5 habitations posées valident l'étape");
+        expect(helper, before + TutorialRewards.of(Parcours.RESIDENCE).couronnes(), balance(helper, col), "récompense des habitations");
+        expect(helper, Parcours.RESIDENCE, current(helper, col, player), "l'étape attend la visite d'une habitation");
+        visit(helper, col, player, Parcours.RESIDENCE, true);
+        finish(WorkOrderType.BUILD, first, 1);
+        expect(helper, before + TutorialRewards.of(Parcours.RESIDENCE).couronnes(), balance(helper, col), "un deuxième événement ne repaie pas");
+        cleanUp(helper, col);
+        helper.succeed();
     }
 
     @GameTest(template = "empty")
@@ -596,14 +712,82 @@ public final class TutorielTests
         plainBuildingStep(helper, 9614, Parcours.HOTEL_DE_VILLE_2);
     }
 
+    @GameTest(template = "empty")
+    public static void etape15Taverne(final GameTestHelper helper)
+    {
+        plainBuildingStep(helper, 9615, Parcours.TAVERNE);
+    }
+
+    @GameTest(template = "empty")
+    public static void etape16Relais(final GameTestHelper helper)
+    {
+        plainBuildingStep(helper, 9616, Parcours.RELAIS);
+    }
+
+    @GameTest(template = "empty")
+    public static void etape17Caserne(final GameTestHelper helper)
+    {
+        plainBuildingStep(helper, 9617, Parcours.CASERNE);
+    }
+
+    @GameTest(template = "empty")
+    public static void etape18TourDeGarde(final GameTestHelper helper)
+    {
+        plainBuildingStep(helper, 9618, Parcours.TOUR_DE_GARDE);
+    }
+
+    @GameTest(template = "empty")
+    public static void etape19Academie(final GameTestHelper helper)
+    {
+        plainBuildingStep(helper, 9619, Parcours.ACADEMIE);
+    }
+
+    /**
+     * The recruiting: its visit is refused before the action; a purchase the real {@link Garrison#buy} refuses (no Académie,
+     * then no free place) neither validates nor costs anything; the hook a successful purchase calls validates the step and
+     * the buyer's visit, pays once. A second player then only opens the Académie: his visit counts without buying.
+     */
+    @GameTest(template = "empty")
+    public static void etape20Recrutement(final GameTestHelper helper)
+    {
+        final Col col = colony(helper, 9640);
+        final ServerPlayer player = player(helper, "tuto-9640");
+        before(helper, col, player, Parcours.RECRUTEMENT);
+        visit(helper, col, player, Parcours.RECRUTEMENT, false);
+        final long before = balance(helper, col);
+
+        final String noSchool = Garrison.buy(player, col.colony(), Garrison.LEGIONNAIRE);
+        check(helper, noSchool != null, "sans Académie de combat, l'achat est refusé");
+        build(col, "combatacademy", 1, new BlockPos(9640, 64, 9660));
+        final String noPlace = Garrison.buy(player, col.colony(), Garrison.LEGIONNAIRE);
+        check(helper, noPlace != null, "sans place dans une tour ni la caserne, l'achat est refusé");
+        check(helper, !entry(helper, col).objectifs().contains(Parcours.RECRUTEMENT), "un achat refusé ne valide pas le recrutement");
+        expect(helper, before, balance(helper, col), "un achat refusé ne coûte rien");
+
+        Tutorial.onRecrutement(col.colony(), player);
+
+        check(helper, entry(helper, col).objectifs().contains(Parcours.RECRUTEMENT), "le premier recrutement valide l'étape");
+        check(helper, state(helper, player).visites().contains(Parcours.RECRUTEMENT), "celui qui recrute a fait la visite");
+        expect(helper, before + TutorialRewards.of(Parcours.RECRUTEMENT).couronnes(), balance(helper, col), "récompense du recrutement");
+        expect(helper, Parcours.FIN, current(helper, col, player), "étape suivante");
+        Tutorial.onRecrutement(col.colony(), player);
+        expect(helper, before + TutorialRewards.of(Parcours.RECRUTEMENT).couronnes(), balance(helper, col), "un 2e recrutement ne repaie pas");
+
+        final ServerPlayer second = player(helper, "tuto-9640-b");
+        before(helper, col, second, Parcours.RECRUTEMENT);
+        visit(helper, col, second, Parcours.RECRUTEMENT, true);
+        cleanUp(helper, col);
+        helper.succeed();
+    }
+
     /**
      * The end: the message read is the last visit, pays once, and the course is done for the player.
      */
     @GameTest(template = "empty")
-    public static void etape15Fin(final GameTestHelper helper)
+    public static void etape21Fin(final GameTestHelper helper)
     {
-        final Col col = colony(helper, 9615);
-        final ServerPlayer player = player(helper, "tuto-9615");
+        final Col col = colony(helper, 9641);
+        final ServerPlayer player = player(helper, "tuto-9641");
         before(helper, col, player, Parcours.FIN);
         expect(helper, Parcours.FIN, current(helper, col, player), "étape en cours");
         final long before = balance(helper, col);
@@ -644,6 +828,8 @@ public final class TutorielTests
         finish(WorkOrderType.REPAIR, warehouse, 1);
         check(helper, !entry.objectifs().contains(Parcours.ENTREPOT), "démolition ou réparation d'un Entrepôt");
 
+        Tutorial.handle(player, col.colony(), TutorialActionPayload.visit(Parcours.ENTREPOT));
+        check(helper, !state(helper, player).visites().contains(Parcours.ENTREPOT), "la visite de l'étape en cours est refusée avant son objectif");
         Tutorial.handle(player, col.colony(), TutorialActionPayload.visit(Parcours.FIN));
         Tutorial.handle(player, col.colony(), TutorialActionPayload.visit(Parcours.RECOLTE));
         Tutorial.handle(player, col.colony(), TutorialActionPayload.visit(Parcours.DEPOT));
@@ -680,7 +866,9 @@ public final class TutorielTests
         finish(WorkOrderType.BUILD, townhall, 1);
         Tutorial.handle(first, col.colony(), TutorialActionPayload.visit(Parcours.HUB));
         finish(WorkOrderType.BUILD, build(col, "warehouse", 1, new BlockPos(9622, 64, 9660)), 1);
+        Tutorial.handle(first, col.colony(), TutorialActionPayload.visit(Parcours.ENTREPOT));
         finish(WorkOrderType.BUILD, build(col, "depot_regional", 1, new BlockPos(9622, 64, 9680)), 1);
+        Tutorial.handle(first, col.colony(), TutorialActionPayload.visit(Parcours.DEPOT));
         Tutorial.onRecolte(col.colony(), first, true);
         expect(helper, Parcours.BANQUE, current(helper, col, first), "le 1er joueur est à la Banque");
         final long paid = balance(helper, col);
@@ -690,6 +878,9 @@ public final class TutorielTests
 
         expect(helper, Parcours.HUB, current(helper, col, second), "le 2e joueur commence aux visites du hub, pas à la construction");
         Tutorial.handle(second, col.colony(), TutorialActionPayload.visit(Parcours.HUB));
+        expect(helper, Parcours.ENTREPOT, current(helper, col, second), "puis l'Entrepôt, déjà construit : il ne lui reste que la visite");
+        Tutorial.handle(second, col.colony(), TutorialActionPayload.visit(Parcours.ENTREPOT));
+        Tutorial.handle(second, col.colony(), TutorialActionPayload.visit(Parcours.DEPOT));
         expect(helper, Parcours.RECOLTE, current(helper, col, second), "puis la Récolte, faite par la colonie : il ne lui reste que la visite");
         Tutorial.handle(second, col.colony(), TutorialActionPayload.visit(Parcours.RECOLTE));
         expect(helper, Parcours.BANQUE, current(helper, col, second), "le 2e joueur rejoint le 1er");
@@ -747,6 +938,9 @@ public final class TutorielTests
         expect(helper, 30, TutorialSpeed.seconds(col.colony(), order(WorkOrderType.REPAIR, warehouse, 1), 30), "réparation");
         final IBuilding townhall = col.buildings().get(new BlockPos(9624, 64, 9640));
         expect(helper, 13, TutorialSpeed.seconds(col.colony(), order(WorkOrderType.UPGRADE, townhall, 2), 52), "hôtel de ville niveau 2");
+
+        final IBuilding caserne = build(col, "barracks", 0, new BlockPos(9624, 64, 9700));
+        expect(helper, 8, TutorialSpeed.seconds(col.colony(), order(WorkOrderType.BUILD, caserne, 1), 30), "Caserne niveau 1, bâtiment ajouté au parcours");
 
         build(col, "warehouse", 1, new BlockPos(9624, 64, 9680));
         expect(helper, 30, TutorialSpeed.seconds(col.colony(), order(WorkOrderType.BUILD, warehouse, 1), 30), "deuxième Entrepôt");
@@ -864,6 +1058,7 @@ public final class TutorielTests
         Tutorial.handle(player, col.colony(), TutorialActionPayload.visit(Parcours.HUB));
         Tutorial.onRecolte(col.colony(), player, true);
         Tutorial.onFilons(col.colony(), player);
+        Tutorial.onRecrutement(col.colony(), player);
 
         final TutorialData.Colony entry = entry(helper, col);
         check(helper, entry.horsTuto(), "la colonie reste hors tuto");
