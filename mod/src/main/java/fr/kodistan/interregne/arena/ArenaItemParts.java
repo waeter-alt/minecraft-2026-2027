@@ -145,6 +145,7 @@ public final class ArenaItemParts
           output.accept(LIGHTNING_FLASK.get());
           output.accept(JUMP_PEARL.get());
           output.accept(TOTEM.get());
+          output.accept(ArenaMannequins.EGG.get());
       })
       .build());
 
@@ -251,6 +252,8 @@ public final class ArenaItemParts
         ArenaRuntime.addCloseHook(ArenaItemParts::removeFlying);
         NeoForge.EVENT_BUS.addListener(ServerTickEvent.Post.class, event -> tickBursts());
         NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, event -> BURSTS.clear());
+        ArenaKO.register();
+        ArenaMannequins.register(modBus);
 
         ArenaCommands.addDev("socle", () -> Commands.literal("socle")
           .then(Commands.argument("pos", BlockPosArgument.blockPos())

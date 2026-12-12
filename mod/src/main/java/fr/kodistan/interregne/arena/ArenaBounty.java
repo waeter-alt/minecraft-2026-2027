@@ -9,6 +9,7 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -79,15 +80,16 @@ public final class ArenaBounty
 
     // ---------------------------------------------------------------------------------------------------------------
 
-    private static void onDeath(final ServerPlayer victim, @Nullable final ServerPlayer killer, @Nullable final ArenaScore.Result result)
+    private static void onDeath(final LivingEntity victim, @Nullable final ServerPlayer killer, @Nullable final ArenaScore.Result result)
     {
         final Holder current = holder;
-        if (current != null && current.player().equals(victim.getUUID()))
+        // Only a player holds a bounty: never the training dummy
+        if (current != null && victim instanceof ServerPlayer player && current.player().equals(player.getUUID()))
         {
-            lift(victim.server, "mort");
-            if (killer != null && killer != victim)
+            lift(player.server, "mort");
+            if (killer != null && killer != player)
             {
-                claim(victim, killer, current.streak(), result != null && result.paid());
+                claim(player, killer, current.streak(), result != null && result.paid());
             }
         }
         if (killer != null && killer != victim)

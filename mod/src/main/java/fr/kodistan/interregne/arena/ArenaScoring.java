@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.arena;
 
 import fr.kodistan.interregne.arena.entity.ArenaArcher;
+import fr.kodistan.interregne.arena.entity.ArenaMannequin;
 import fr.kodistan.interregne.arena.entity.ArenaSoldier;
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
@@ -10,8 +11,10 @@ import fr.kodistan.interregne.network.ArenaFxPayload;
 import fr.kodistan.interregne.politics.Influence;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -71,6 +74,8 @@ public final class ArenaScoring
     public static final String GAIN_STREAK = "serie";
     public static final String GAIN_OBJECTIVE = "objectif";
     private static BiConsumer<ServerPlayer, ArenaFxPayload> gainSink = PacketDistributor::sendToPlayer;
+    /** Where the arena events go (the announcer, the crowd and the kill feed of the arena's players); a GameTest listens here. */
+    private static BiConsumer<ServerLevel, ArenaEventPayload> eventSink = PacketDistributor::sendToPlayersInDimension;
 
     static
     {
@@ -206,6 +211,13 @@ public final class ArenaScoring
                     opponents.add(other.getUUID());
                 }
             }
+            // The training dummies stand for players of another colony (creative only: no farm in a real game)
+            final ArenaDefinition definition = Arenas.get(arena);
+            final ServerLevel level = definition == null ? null : ArenaImporter.level(player.server, definition);
+            if (level != null)
+            {
+                ArenaMannequin.in(level, definition).forEach(dummy -> opponents.add(dummy.getUUID()));
+            }
         }
         return SCORE.objectiveUnpaid(player.getUUID(), player.server.getTickCount(), opponents, Config.ARENA_OBJECTIVE_NEEDS_OPPONENT.get(),
           settings());
@@ -225,7 +237,7 @@ public final class ArenaScoring
          * @param killer who got the credit, null for nobody (a fall without a hit, the void)
          * @param result what the kill was worth, null when nobody got the credit
          */
-        void onDeath(ServerPlayer victim, @Nullable ServerPlayer killer, @Nullable ArenaScore.Result result);
+        void onDeath(LivingEntity victim, @Nullable ServerPlayer killer, @Nullable ArenaScore.Result result);
     }
 
     private static final List<KillListener> KILL_LISTENERS = new CopyOnWriteArrayList<>();
@@ -242,44 +254,52 @@ public final class ArenaScoring
         KILL_LISTENERS.remove(listener);
     }
 
-    private static void tellListeners(final ServerPlayer victim, @Nullable final ServerPlayer killer, @Nullable final ArenaScore.Result result)
+    private static void tellListeners(final LivingEntity victim, @Nullable final ServerPlayer killer, @Nullable final ArenaScore.Result result)
     {
         for (final KillListener listener : KILL_LISTENERS)
         {
-            ArenaStash.bestEffort(victim, "écouteur de kill", () -> listener.onDeath(victim, killer, result));
+            try
+            {
+                listener.onDeath(victim, killer, result);
+            }
+            catch (final RuntimeException e)
+            {
+                InterregneMod.LOGGER.error("Arène : écouteur de kill en échec pour {}", nameOf(victim), e);
+            }
         }
     }
 
     /**
-     * A player died in the arena.
+     * A player died in the arena, or a training dummy ({@link ArenaMannequin}), which counts as a player of another colony.
      *
      * @param killer        who gets the credit, null for nobody
      * @param reinforcement the killing blow came from a soldier of the killer's
      */
-    static void onDeath(final ServerPlayer victim, @Nullable final ServerPlayer killer, final boolean reinforcement)
+    static void onDeath(final LivingEntity victim, @Nullable final ServerPlayer killer, final boolean reinforcement)
     {
-        final int now = victim.server.getTickCount();
+        final int now = ((ServerLevel) victim.level()).getServer().getTickCount();
         final int victimColony = colony(victim);
         if (killer == null)
         {
             SCORE.death(victim.getUUID());
             send(victim, new ArenaEventPayload(ArenaEventPayload.Kind.KILL, ArenaEventPayload.NOBODY, "", -1, victim.getUUID(),
-              victim.getGameProfile().getName(), victimColony, 0, 0, false, false));
-            ArenaHud.push(victim);
+              nameOf(victim), victimColony, 0, 0, false, false));
+            pushHud(victim);
             tellListeners(victim, null, null);
             return;
         }
-        final ArenaScore.Result result = SCORE.kill(killer.getUUID(), victim.getUUID(), now, reinforcement, sameAddress(killer, victim), settings());
+        final boolean sameAddress = victim instanceof ServerPlayer player && sameAddress(killer, player);
+        final ArenaScore.Result result = SCORE.kill(killer.getUUID(), victim.getUUID(), now, reinforcement, sameAddress, settings());
         if (result.influence() > 0)
         {
-            Influence.add(victim.server, killer.getUUID(), result.influence(), "arène : " + result.describe());
+            Influence.add(killer.server, killer.getUUID(), result.influence(), "arène : " + result.describe());
         }
-        InterregneMod.LOGGER.info("Arène : {} -> {} : {}", killer.getGameProfile().getName(), victim.getGameProfile().getName(),
+        InterregneMod.LOGGER.info("Arène : {} -> {} : {}", killer.getGameProfile().getName(), nameOf(victim),
           result.paid() ? result.describe() + " (+" + result.influence() + ")" : "sans gain (" + result.unpaid() + ")");
         final UUID killerId = killer.getUUID();
         final String killerName = killer.getGameProfile().getName();
         final int killerColony = colony(killer);
-        final String victimName = victim.getGameProfile().getName();
+        final String victimName = nameOf(victim);
         // The killer's series as it is now, also for a kill that paid nothing (the series is not broken by it)
         send(victim, new ArenaEventPayload(ArenaEventPayload.Kind.KILL, killerId, killerName, killerColony, victim.getUUID(), victimName,
           victimColony, SCORE.streak(killerId), result.multiKill(), result.reinforcement(), result.paid()));
@@ -295,7 +315,7 @@ public final class ArenaScoring
         }
         // The killer's streak and Influence went up, the victim's streak back to 0
         ArenaHud.push(killer);
-        ArenaHud.push(victim);
+        pushHud(victim);
         sendGain(killer, gainKind(result), result.influence());
         tellListeners(victim, killer, result);
     }
@@ -325,14 +345,35 @@ public final class ArenaScoring
         gainSink = sink == null ? PacketDistributor::sendToPlayer : sink;
     }
 
-    private static void send(final ServerPlayer victim, final ArenaEventPayload payload)
+    /** For the GameTests: where the arena events go instead of the network, null for the network again. */
+    public static void eventSinkForTest(@Nullable final BiConsumer<ServerLevel, ArenaEventPayload> sink)
     {
-        PacketDistributor.sendToPlayersInDimension(victim.serverLevel(), payload);
+        eventSink = sink == null ? PacketDistributor::sendToPlayersInDimension : sink;
     }
 
-    private static int colony(final ServerPlayer player)
+    private static void send(final LivingEntity victim, final ArenaEventPayload payload)
     {
-        final Integer colony = ArenaCamps.colonyOf(player);
+        eventSink.accept((ServerLevel) victim.level(), payload);
+    }
+
+    private static void pushHud(final LivingEntity victim)
+    {
+        if (victim instanceof ServerPlayer player)
+        {
+            ArenaHud.push(player);
+        }
+    }
+
+    /** The name the feed and the log give a victim: a player's, else the entity's (« Mannequin »). */
+    public static String nameOf(final LivingEntity victim)
+    {
+        return victim instanceof Player player ? player.getGameProfile().getName() : victim.getName().getString();
+    }
+
+    /** A player's colony; none (-1) for a training dummy, which is nobody's side. */
+    private static int colony(final LivingEntity victim)
+    {
+        final Integer colony = victim instanceof ServerPlayer player ? ArenaCamps.colonyOf(player) : null;
         return colony == null ? -1 : colony;
     }
 

@@ -212,6 +212,7 @@ public final class ArenaDeath
         final int ticks = Config.ARENA_RESPAWN_SECONDS.get() * 20;
         final Vec3 death = focus(player.position(), lastGround, arena.deathBelow(), arena.ground());
         DEAD.put(player.getUUID(), new Dead(player.server.getTickCount() + ticks, spawn, death));
+        ArenaKO.play(level, death, source);
         final BlockPos view = arena.deathViewOrDefault();
         // Also what ends a fall into the void: no void damage over and over up there
         player.teleportTo(level, view.getX() + 0.5, view.getY(), view.getZ() + 0.5, player.getYRot(), player.getXRot());

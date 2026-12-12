@@ -3,6 +3,7 @@ package fr.kodistan.interregne.arena;
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.arena.entity.ArenaLifeShard;
+import fr.kodistan.interregne.arena.entity.ArenaMannequin;
 import fr.kodistan.interregne.network.ArenaFxPayload;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
@@ -35,12 +36,13 @@ public final class ArenaLifeShards
     static void register()
     {
         ArenaScoring.addKillListener((victim, killer, result) -> {
-            final String id = ArenaSessions.arenaOf(victim);
-            final ArenaDefinition arena = id == null ? null : Arenas.get(id);
+            final ServerLevel level = (ServerLevel) victim.level();
+            final String id = victim instanceof ServerPlayer player ? ArenaSessions.arenaOf(player) : null;
+            final ArenaDefinition arena = id != null ? Arenas.get(id) : ArenaMannequin.arenaAt(level, victim.position());
             // A fall into the void: nobody could reach a shard down there
-            if (ArenaDimensions.isArena(victim.level()) && arena != null && AABB.of(arena.box()).inflate(1).contains(victim.position()))
+            if (ArenaDimensions.isArena(level) && arena != null && AABB.of(arena.box()).inflate(1).contains(victim.position()))
             {
-                drop(victim.serverLevel(), victim.position());
+                drop(level, victim.position());
             }
         });
     }

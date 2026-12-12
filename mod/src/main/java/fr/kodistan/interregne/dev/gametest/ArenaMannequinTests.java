@@ -1,0 +1,104 @@
+package fr.kodistan.interregne.dev.gametest;
+
+import fr.kodistan.interregne.Config;
+import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.arena.ArenaCamps;
+import fr.kodistan.interregne.arena.ArenaKO;
+import fr.kodistan.interregne.arena.ArenaLayout;
+import fr.kodistan.interregne.arena.ArenaLayouts;
+import fr.kodistan.interregne.arena.ArenaMannequins;
+import fr.kodistan.interregne.arena.ArenaScore;
+import fr.kodistan.interregne.arena.ArenaScoring;
+import fr.kodistan.interregne.arena.ArenaSessions;
+import fr.kodistan.interregne.arena.entity.ArenaMannequin;
+import fr.kodistan.interregne.network.ArenaEventPayload;
+import fr.kodistan.interregne.network.ArenaFxPayload;
+import fr.kodistan.interregne.politics.Influence;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * The training dummy (demande de Duncan du 2026-12-12): killed in an arena by a player, it dies as an enemy player
+ * does. The events that make the announcer speak and the crowd cheer go out (their reading by the client is
+ * {@code MannequinAnnouncerTest}), the knock-out plays, the score and the Influence go to the killer, and the dummy
+ * leaves no body.
+ */
+@GameTestHolder(InterregneMod.MODID)
+@PrefixGameTestTemplate(false)
+public final class ArenaMannequinTests
+{
+    private static final int JOINED = 65;
+
+    private ArenaMannequinTests()
+    {
+    }
+
+    @GameTest(template = "empty", batch = "arene_mannequin", timeoutTicks = 200)
+    public static void killingTheDummyIsAPlayerKill(final GameTestHelper helper)
+    {
+        final MinecraftServer server = helper.getLevel().getServer();
+        ArenaScoring.reset();
+        ArenaScoring.newOpening();
+        ArenaCamps.setResolver(p -> null);
+        ArenaLayouts.override("portes", ArenaLayout.EMPTY);
+        ArenaSessionTests.open(helper);
+        final ServerPlayer killer = ArenaSessionTests.player(helper);
+        final List<ArenaEventPayload> events = new ArrayList<>();
+        final List<ArenaFxPayload> gains = new ArrayList<>();
+        ArenaScoring.eventSinkForTest((level, event) -> events.add(event));
+        ArenaScoring.gainSinkForTest((player, gain) -> gains.add(gain));
+        final Runnable cleanup = () -> {
+            ArenaScoring.eventSinkForTest(null);
+            ArenaScoring.gainSinkForTest(null);
+            ArenaCamps.setResolver(null);
+            ArenaLayouts.clearOverride("portes");
+            ArenaSessions.exit(killer, true);
+            ArenaSessionTests.leave(killer);
+        };
+        ArenaSessionTests.enter(helper, killer);
+        helper.runAfterDelay(JOINED, () -> ArenaPickupTests.step(cleanup, () -> {
+            if (Config.ARENA_OBJECTIVE_NEEDS_OPPONENT.get())
+            {
+                helper.assertTrue(ArenaScoring.objectiveUnpaid(killer) == ArenaScore.ObjectiveUnpaid.NO_OPPONENT,
+                  "seul dans l'arène, un objectif paie déjà : le test ne prouve rien");
+            }
+            final Vec3 at = killer.position().add(killer.getLookAngle().multiply(2, 0, 2));
+            final ArenaMannequin dummy = ArenaMannequins.spawn(killer.serverLevel(), at, 0);
+            helper.assertTrue(dummy != null, "mannequin refusé par le niveau de l'arène");
+            helper.assertTrue(ArenaMannequin.arenaAt(killer.serverLevel(), dummy.position()) != null, "mannequin hors de la boîte de l'arène");
+            // It stands for a player of another colony: an objective now pays even with objectiveNeedsOpponent
+            helper.assertTrue(ArenaScoring.objectiveUnpaid(killer) != ArenaScore.ObjectiveUnpaid.NO_OPPONENT,
+              "le mannequin ne compte pas comme adversaire pour la garde anti-farm");
+
+            final long influence = Influence.get(server, killer.getUUID());
+            final int kills = ArenaScoring.stats(killer).kills();
+            final int knockOuts = ArenaKO.playedForTest();
+            dummy.hurt(dummy.damageSources().playerAttack(killer), 1000);
+
+            helper.assertTrue(dummy.isRemoved(), "le mannequin tué reste dans l'arène");
+            helper.assertTrue(ArenaKO.playedForTest() == knockOuts + 1, "pas d'éjection à la mort du mannequin");
+            final ArenaEventPayload kill = events.stream().filter(e -> e.kind() == ArenaEventPayload.Kind.KILL).findFirst().orElse(null);
+            helper.assertTrue(kill != null, "aucun événement de kill envoyé à l'arène : " + events);
+            helper.assertTrue(kill.hasKiller() && kill.killer().equals(killer.getUUID()), "kill pas crédité au tueur : " + kill);
+            helper.assertTrue(ArenaMannequin.NAME.equals(kill.victimName()), "nom de la victime dans le fil : " + kill.victimName());
+            helper.assertTrue(kill.paid(), "le kill du mannequin ne paie pas : " + kill);
+            helper.assertTrue(events.stream().anyMatch(e -> e.kind() == ArenaEventPayload.Kind.FIRST_BLOOD),
+              "pas de premier sang (la voix de l'annonceuse) : " + events);
+            helper.assertTrue(ArenaScoring.stats(killer).kills() == kills + 1, "le score du tueur n'a pas bougé");
+            final long earned = Influence.get(server, killer.getUUID()) - influence;
+            helper.assertTrue(earned > 0, "aucune Influence pour le kill du mannequin");
+            helper.assertTrue(gains.stream().anyMatch(g -> ArenaScoring.INFLUENCE_CHANNEL.equals(g.channel()) && g.strength() == earned),
+              "la jauge n'a pas reçu le gain de " + earned + " : " + gains);
+            cleanup.run();
+            helper.succeed();
+        }));
+    }
+}

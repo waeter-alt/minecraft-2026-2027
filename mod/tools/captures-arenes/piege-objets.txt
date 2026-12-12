@@ -49,3 +49,17 @@ fumigene-vue-5 24.5 96.0 26.5 -45 57 6000
 fumigene-vue-6 24.5 96.0 26.5 -45 57 6000
 fumigene-vue-dans-1 28.5 88.4 30.5 -45 10 6000
 fumigene-vue-dans-2 28.5 88.4 30.5 135 10 6000
+#
+# Mannequin (demande du 2026-12-12) : un mannequin pose au point d'impact de la grenade, tue et repose toutes les 40
+# ticks par /kill (pas de tueur : l'ejection part droit vers le haut, ~10 blocs, puis l'explosion). Camera reculee
+# au-dessus du toit des salles, regard a peine plongeant, pour avoir le mannequin, la trainee et l'eclatement ; chaque
+# pose (60 ticks au moins) prend un autre moment du KO.
+#! passe|mannequin-ko|mannequin-ko-|non||execute in interregne:arene_piege run arene dev mannequin 28.5 87.0 30.5|kill @e[type=interregne:arena_mannequin];execute in interregne:arene_piege run arene dev mannequin 28.5 87.0 30.5|40
+mannequin-ko-1 20.5 97.0 22.5 -45 18 6000
+mannequin-ko-2 20.5 97.0 22.5 -45 18 6000
+mannequin-ko-3 20.5 97.0 22.5 -45 18 6000
+mannequin-ko-4 20.5 97.0 22.5 -45 18 6000
+mannequin-ko-5 20.5 97.0 22.5 -45 18 6000
+mannequin-ko-6 20.5 97.0 22.5 -45 18 6000
+mannequin-ko-7 20.5 97.0 22.5 -45 18 6000
+mannequin-ko-8 20.5 97.0 22.5 -45 18 6000

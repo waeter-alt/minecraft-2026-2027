@@ -16,6 +16,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -1202,8 +1203,13 @@ public final class ArenaTraps
     // Hooks
 
     /** At each arena death: a kill the puller got from a trap goes to the feed as {@code TRAP_KILL} too. */
-    static void onDeath(final ServerPlayer victim, @Nullable final ServerPlayer killer, @Nullable final ArenaScore.Result result)
+    static void onDeath(final LivingEntity dead, @Nullable final ServerPlayer killer, @Nullable final ArenaScore.Result result)
     {
+        // A trap hits players only: the training dummy has no trap kill of its own
+        if (!(dead instanceof ServerPlayer victim))
+        {
+            return;
+        }
         final TrapHit hit = TRAP_HITS.remove(victim.getUUID());
         if (killer == null || hit == null || !hit.puller().equals(killer.getUUID())
           || victim.server.getTickCount() - hit.tick() >= Config.ARENA_KILL_CREDIT_SECONDS.get() * 20)

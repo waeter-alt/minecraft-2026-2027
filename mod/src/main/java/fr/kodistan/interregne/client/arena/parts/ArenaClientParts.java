@@ -41,5 +41,6 @@ public final class ArenaClientParts
         TenebresClientParts.register(modBus);
         AbyssesClientParts.register(modBus);
         ItemClientParts.register(modBus);
+        MannequinClientParts.register(modBus);
     }
 }

@@ -1,5 +1,7 @@
 package fr.kodistan.interregne.arena;
 
+import fr.kodistan.interregne.arena.entity.ArenaMannequin;
+
 import fr.kodistan.interregne.InterregneMod;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.DamageTypeTags;
@@ -108,6 +110,17 @@ public final class ArenaCombat
             {
                 ArenaKillCredit.hit(victim, author);
                 ArenaScoring.active(author);
+            }
+        }
+        else if (event.getEntity() instanceof ArenaMannequin dummy)
+        {
+            // The training dummy takes a blow like a player of another colony: credit, activity, protection over
+            final ServerPlayer author = author(event.getSource());
+            if (author != null && ArenaCamps.hasSession(author))
+            {
+                ArenaKillCredit.hit(dummy, author);
+                ArenaScoring.active(author);
+                ArenaDeath.endProtection(author);
             }
         }
     }
