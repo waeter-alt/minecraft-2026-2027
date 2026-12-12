@@ -63,3 +63,18 @@ mannequin-ko-5 20.5 97.0 22.5 -45 18 6000
 mannequin-ko-6 20.5 97.0 22.5 -45 18 6000
 mannequin-ko-7 20.5 97.0 22.5 -45 18 6000
 mannequin-ko-8 20.5 97.0 22.5 -45 18 6000
+
+# Ejection par la batte (demande du 2026-12-12), au centre du Piege, sous le point de vue des morts (ciel ouvert) : le mannequin pose en l'air au-dessus du
+# centre est lance vers le nord-est a 60 degres et sort par le haut de la boite (mort, KO dans le ciel). Depuis la cour, il tape les murs : normal, la sortie depend
+# de l'endroit et de l'angle. Camera au sud-ouest, regard leve.
+#! passe|batte-ejection-centre|batte-centre-|non||execute in interregne:arene_piege run arene dev mannequin 0.5 100.0 0.5|kill @e[type=interregne:arena_mannequin];execute in interregne:arene_piege run arene dev mannequin 0.5 100.0 0.5;execute in interregne:arene_piege run arene dev ejecter 0.5 100.0 0.5 -135|50
+batte-centre-1 -17.5 104.0 -17.5 -45 -12 6000
+batte-centre-2 -17.5 104.0 -17.5 -45 -12 6000
+batte-centre-3 -17.5 104.0 -17.5 -45 -12 6000
+batte-centre-4 -17.5 104.0 -17.5 -45 -12 6000
+batte-centre-5 -17.5 104.0 -17.5 -45 -12 6000
+batte-centre-6 -17.5 104.0 -17.5 -45 -12 6000
+batte-centre-7 -17.5 104.0 -17.5 -45 -12 6000
+batte-centre-8 -17.5 104.0 -17.5 -45 -12 6000
+batte-centre-9 -17.5 104.0 -17.5 -45 -12 6000
+batte-centre-10 -17.5 104.0 -17.5 -45 -12 6000

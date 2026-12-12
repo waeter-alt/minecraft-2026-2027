@@ -2,6 +2,7 @@ package fr.kodistan.interregne.arena;
 
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.arena.entity.ArenaMannequin;
 import fr.kodistan.interregne.arena.item.ArenaBatItem;
 import fr.kodistan.interregne.network.ArenaBatHitPayload;
 import net.minecraft.ChatFormatting;
@@ -15,6 +16,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.Container;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.CraftingContainer;
@@ -59,13 +61,13 @@ public final class ArenaBat
     {
     }
 
-    /** A throw waiting for the end of the freeze frame. */
-    private record Launch(UUID victim, UUID game, ResourceKey<Level> level, Vec3 speed, int at)
+    /** A throw waiting for the end of the freeze frame; no game for a training dummy. */
+    private record Launch(UUID victim, @Nullable UUID game, ResourceKey<Level> level, Vec3 speed, int at)
     {
     }
 
     /** A victim in flight, followed by stars until it lands or {@code until}. */
-    private record Flight(int start, int until)
+    private record Flight(ResourceKey<Level> level, int start, int until)
     {
     }
 
@@ -74,6 +76,7 @@ public final class ArenaBat
     private static final Map<UUID, Flight> FLYING = new ConcurrentHashMap<>();
     /** The last speed a victim was thrown at, for the GameTests. */
     private static final Map<UUID, Vec3> LAUNCHED = new ConcurrentHashMap<>();
+    private static final Map<UUID, Vec3> TAPPED = new ConcurrentHashMap<>();
 
     private ArenaBat()
     {
@@ -215,6 +218,7 @@ public final class ArenaBat
         PENDING.clear();
         FLYING.clear();
         LAUNCHED.clear();
+        TAPPED.clear();
     }
 
     /** A thrown bat: the toss is cancelled (the stack is already out of the inventory, it is lost) and a new one made. */
@@ -396,16 +400,17 @@ public final class ArenaBat
         {
             return false;
         }
-        final ServerPlayer victim = target(batter);
+        final LivingEntity victim = target(batter);
         if (victim == null || !victim.hurt(batter.damageSources().playerAttack(batter), DAMAGE))
         {
             return false;
         }
         final double strength = BatKnockback.of(Config.ARENA_BAT_KNOCKBACK_BASE.get(), Config.ARENA_BAT_KNOCKBACK_FACTOR.get(),
           BatKnockback.missing(victim.getHealth(), victim.getMaxHealth()), charge);
-        final double[] speed = BatKnockback.launch(batter.getYRot(), strength);
-        final UUID game = ArenaSessions.gameOf(victim);
-        if (game != null)
+        // Aimed: looking up sends the victim up, over the walls at full charge (out of the arena, which kills)
+        final double[] speed = BatKnockback.launch(batter.getYRot(), batter.getXRot(), strength);
+        final UUID game = victim instanceof ServerPlayer player ? ArenaSessions.gameOf(player) : null;
+        if (game != null || victim instanceof ArenaMannequin)
         {
             PENDING.put(victim.getUUID(), new Launch(victim.getUUID(), game, victim.level().dimension(), new Vec3(speed[0], speed[1], speed[2]),
               batter.server.getTickCount() + BatKnockback.FREEZE_TICKS));
@@ -413,8 +418,11 @@ public final class ArenaBat
         // Both clients write « HOME RUN » in big at this payload (BatClientParts)
         final ArenaBatHitPayload freeze = new ArenaBatHitPayload(BatKnockback.FREEZE_TICKS, batter.getId(), victim.getId());
         PacketDistributor.sendToPlayer(batter, freeze);
-        PacketDistributor.sendToPlayer(victim, freeze);
-        final ServerLevel level = victim.serverLevel();
+        if (victim instanceof ServerPlayer player)
+        {
+            PacketDistributor.sendToPlayer(player, freeze);
+        }
+        final ServerLevel level = (ServerLevel) victim.level();
         level.playSound(null, victim.getX(), victim.getY(), victim.getZ(), ArenaSounds.BAT_IMPACT, SoundSource.PLAYERS, 1.5F, 1F);
         level.playSound(null, victim.getX(), victim.getY(), victim.getZ(), ArenaSounds.BAT_HOME_RUN, SoundSource.PLAYERS, 1.5F, 1F);
         level.playSound(null, victim.getX(), victim.getY(), victim.getZ(), ArenaSounds.CROWD_BIG, SoundSource.PLAYERS, 1F, 1F);
@@ -422,17 +430,21 @@ public final class ArenaBat
         return true;
     }
 
-    /** The nearest enemy in the cone in front of the batter: a living arena player of another colony. */
+    /**
+     * The nearest enemy in the cone in front of the batter: a living arena player of another colony, or a training
+     * dummy of the arena (which stands for one).
+     */
     @Nullable
-    private static ServerPlayer target(final ServerPlayer batter)
+    private static LivingEntity target(final ServerPlayer batter)
     {
         final Vec3 eye = batter.getEyePosition();
         final Vec3 look = batter.getLookAngle();
         final AABB around = batter.getBoundingBox().inflate(BatKnockback.REACH + 1);
-        ServerPlayer best = null;
+        LivingEntity best = null;
         double bestDistance = Double.MAX_VALUE;
-        for (final ServerPlayer other : batter.serverLevel().getEntitiesOfClass(ServerPlayer.class, around,
-          p -> p != batter && p.isAlive() && !p.isSpectator() && ArenaCamps.hasSession(p) && !ArenaDeath.isDead(p) && !ArenaCamps.sameColony(p, batter)))
+        for (final LivingEntity other : batter.serverLevel().getEntitiesOfClass(LivingEntity.class, around,
+          e -> e instanceof ServerPlayer p ? p != batter && p.isAlive() && !p.isSpectator() && ArenaCamps.hasSession(p) && !ArenaDeath.isDead(p)
+            && !ArenaCamps.sameColony(p, batter) : e instanceof ArenaMannequin dummy && dummy.isAlive() && dummy.arena() != null))
         {
             final AABB box = other.getBoundingBox();
             final Vec3 nearest = new Vec3(Math.max(box.minX, Math.min(eye.x, box.maxX)), Math.max(box.minY, Math.min(eye.y, box.maxY)),
@@ -479,17 +491,18 @@ public final class ArenaBat
         }
         for (final Map.Entry<UUID, Flight> entry : FLYING.entrySet())
         {
-            final ServerPlayer victim = server.getPlayerList().getPlayer(entry.getKey());
             final Flight flight = entry.getValue();
-            if (victim == null || !victim.isAlive() || ArenaDeath.isDead(victim) || !ArenaSessions.inGame(victim) || now >= flight.until()
-                  || victim.onGround() && now - flight.start() > 3)
+            final LivingEntity victim = living(server, flight.level(), entry.getKey());
+            if (victim == null || !victim.isAlive() || victim instanceof ServerPlayer player && (ArenaDeath.isDead(player) || !ArenaSessions.inGame(player))
+                  || now >= flight.until() || victim.onGround() && now - flight.start() > 3)
             {
                 FLYING.remove(entry.getKey());
             }
             else
             {
-                victim.serverLevel().sendParticles(ParticleTypes.FIREWORK, victim.getX(), victim.getY() + 1, victim.getZ(), 3, 0.25, 0.25, 0.25, 0.02);
-                victim.serverLevel().sendParticles(ParticleTypes.CRIT, victim.getX(), victim.getY() + 1, victim.getZ(), 2, 0.3, 0.3, 0.3, 0.1);
+                final ServerLevel level = (ServerLevel) victim.level();
+                level.sendParticles(ParticleTypes.FIREWORK, victim.getX(), victim.getY() + 1, victim.getZ(), 3, 0.25, 0.25, 0.25, 0.02);
+                level.sendParticles(ParticleTypes.CRIT, victim.getX(), victim.getY() + 1, victim.getZ(), 2, 0.3, 0.3, 0.3, 0.1);
             }
         }
         // A bat given by any other way (golden pedestal, airdrop crate) is turned into a carried one; anywhere else, gone
@@ -514,12 +527,48 @@ public final class ArenaBat
         }
     }
 
-    /** The throw after the freeze frame, only for a victim still in the same game, alive, in the same level, online. */
+    /**
+     * For the RouteShot captures ({@code /arene dev ejecter}): the dummies near {@code at} are thrown as by a full swing
+     * aimed up, as steep as a batter may aim, with no batter (nobody gets the kill).
+     *
+     * @return how many were thrown
+     */
+    public static int ejectForDev(final ServerLevel level, final Vec3 at, final float yaw)
+    {
+        int thrown = 0;
+        final double[] speed = BatKnockback.launch(yaw, (float) -BatKnockback.MAX_AIM_UP_DEGREES, BatKnockback.FULL_STRENGTH);
+        for (final ArenaMannequin dummy : level.getEntitiesOfClass(ArenaMannequin.class, new AABB(at, at).inflate(3), ArenaMannequin::isAlive))
+        {
+            PENDING.put(dummy.getUUID(), new Launch(dummy.getUUID(), null, level.dimension(), new Vec3(speed[0], speed[1], speed[2]),
+              level.getServer().getTickCount() + BatKnockback.FREEZE_TICKS));
+            level.playSound(null, dummy.getX(), dummy.getY(), dummy.getZ(), ArenaSounds.BAT_IMPACT, SoundSource.PLAYERS, 1.5F, 1F);
+            thrown++;
+        }
+        return thrown;
+    }
+
+    /** A player online or a creature of that level, by id; null when gone. */
+    @Nullable
+    private static LivingEntity living(final MinecraftServer server, final ResourceKey<Level> level, final UUID id)
+    {
+        final ServerPlayer player = server.getPlayerList().getPlayer(id);
+        if (player != null)
+        {
+            return player.level().dimension().equals(level) ? player : null;
+        }
+        final ServerLevel where = server.getLevel(level);
+        return where != null && where.getEntity(id) instanceof LivingEntity entity ? entity : null;
+    }
+
+    /**
+     * The throw after the freeze frame, only for a victim still alive in the same level: a player still in the same
+     * game and online, a dummy not removed.
+     */
     private static void throwVictim(final MinecraftServer server, final Launch launch, final int now)
     {
-        final ServerPlayer victim = server.getPlayerList().getPlayer(launch.victim());
-        if (victim == null || victim.isRemoved() || !victim.isAlive() || ArenaDeath.isDead(victim) || !launch.game().equals(ArenaSessions.gameOf(victim))
-              || !victim.level().dimension().equals(launch.level()))
+        final LivingEntity victim = living(server, launch.level(), launch.victim());
+        if (victim == null || victim.isRemoved() || !victim.isAlive()
+              || victim instanceof ServerPlayer player && (ArenaDeath.isDead(player) || launch.game() == null || !launch.game().equals(ArenaSessions.gameOf(player))))
         {
             return;
         }
@@ -528,7 +577,28 @@ public final class ArenaBat
         victim.hurtMarked = true;
         victim.hasImpulse = true;
         LAUNCHED.put(victim.getUUID(), launch.speed());
-        FLYING.put(victim.getUUID(), new Flight(now, now + FLIGHT_TICKS));
+        FLYING.put(victim.getUUID(), new Flight(launch.level(), now, now + FLIGHT_TICKS));
+    }
+
+    /**
+     * A plain left click with the bat that lands (demande du 2026-12-12): a knockback on top of the blow's own, along
+     * the batter's look, so the victim is plainly pushed back, about 3 blocks. The bat stays.
+     */
+    public static void tap(final LivingEntity batter, final LivingEntity victim)
+    {
+        final double[] push = BatKnockback.tap(batter.getYRot());
+        victim.setDeltaMovement(push[0], push[1], push[2]);
+        // A player's own client moves them: without it the push never reaches it
+        victim.hurtMarked = true;
+        victim.hasImpulse = true;
+        TAPPED.put(victim.getUUID(), victim.getDeltaMovement());
+    }
+
+    /** The speed a victim had right after the last left click of a bat, null if never: for the GameTests. */
+    @Nullable
+    public static Vec3 tapped(final UUID victim)
+    {
+        return TAPPED.get(victim);
     }
 
     // ---------------------------------------------------------------------------------------------------------------

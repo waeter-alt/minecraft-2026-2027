@@ -38,7 +38,7 @@ public final class ArenaLifeShards
         ArenaScoring.addKillListener((victim, killer, result) -> {
             final ServerLevel level = (ServerLevel) victim.level();
             final String id = victim instanceof ServerPlayer player ? ArenaSessions.arenaOf(player) : null;
-            final ArenaDefinition arena = id != null ? Arenas.get(id) : ArenaMannequin.arenaAt(level, victim.position());
+            final ArenaDefinition arena = id != null ? Arenas.get(id) : victim instanceof ArenaMannequin dummy ? dummy.arena() : null;
             // A fall into the void: nobody could reach a shard down there
             if (ArenaDimensions.isArena(level) && arena != null && AABB.of(arena.box()).inflate(1).contains(victim.position()))
             {

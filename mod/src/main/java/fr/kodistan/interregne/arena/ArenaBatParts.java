@@ -2,10 +2,13 @@ package fr.kodistan.interregne.arena;
 
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.arena.item.ArenaBatItem;
+import com.mojang.brigadier.arguments.FloatArgumentType;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.coordinates.Vec3Argument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
@@ -57,5 +60,12 @@ public final class ArenaBatParts
             context.getSource().sendSuccess(() -> Component.literal("Batte donnée"), false);
             return 1;
         })));
+        // For the RouteShot passes (« execute in <arène> run … »): the dummies there thrown as by a full swing aimed up
+        ArenaCommands.addDev("ejecter", () -> Commands.literal("ejecter").then(Commands.argument("pos", Vec3Argument.vec3())
+          .then(Commands.argument("yaw", FloatArgumentType.floatArg()).executes(context -> {
+              final Vec3 at = Vec3Argument.getVec3(context, "pos");
+              ArenaCommands.devLog(context.getSource(), "éjection des mannequins en " + at);
+              return ArenaBat.ejectForDev(context.getSource().getLevel(), at, FloatArgumentType.getFloat(context, "yaw"));
+          }))));
     }
 }

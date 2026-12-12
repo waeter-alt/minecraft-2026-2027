@@ -6,12 +6,20 @@ import com.minecolonies.api.colony.permissions.Rank;
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.arena.ArenaBat;
+import fr.kodistan.interregne.arena.ArenaBounds;
 import fr.kodistan.interregne.arena.ArenaCamps;
 import fr.kodistan.interregne.arena.ArenaDeath;
 import fr.kodistan.interregne.arena.ArenaDefinition;
 import fr.kodistan.interregne.arena.ArenaImporter;
+import fr.kodistan.interregne.arena.ArenaKO;
 import fr.kodistan.interregne.arena.ArenaKillCredit;
+import fr.kodistan.interregne.arena.ArenaMannequins;
 import fr.kodistan.interregne.arena.ArenaSessions;
+import fr.kodistan.interregne.arena.BatKnockback;
+import fr.kodistan.interregne.arena.entity.ArenaMannequin;
+import fr.kodistan.interregne.arena.item.ArenaBatItem;
+import fr.kodistan.interregne.client.arena.parts.BatGauge;
+import fr.kodistan.interregne.network.ArenaEventPayload;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -30,6 +38,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -413,6 +422,342 @@ public final class ArenaBatTests
             leave(player);
             helper.succeed();
         }, player));
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // Left click, charge, and out of the arena (demande de Duncan du 2026-12-12)
+
+    /** Blocks put for a test, and put back as they were at its end: the arena is shared with the other batches. */
+    private static final class Scaffold
+    {
+        private final ServerLevel level;
+        private final Map<BlockPos, net.minecraft.world.level.block.state.BlockState> before = new java.util.LinkedHashMap<>();
+        private final List<Long> forced = new java.util.ArrayList<>();
+
+        Scaffold(final ServerLevel level)
+        {
+            this.level = level;
+        }
+
+        void set(final BlockPos pos, final net.minecraft.world.level.block.state.BlockState state)
+        {
+            before.putIfAbsent(pos.immutable(), level.getBlockState(pos));
+            level.setBlock(pos, state, Block.UPDATE_CLIENTS);
+        }
+
+        /** A stone floor under {@code from} and south of it, {@code length} long and 5 wide, with 3 blocks of air on it. */
+        void runway(final BlockPos from, final int length)
+        {
+            for (int dz = -2; dz <= length; dz++)
+            {
+                for (int dx = -2; dx <= 2; dx++)
+                {
+                    set(from.offset(dx, -1, dz), Blocks.STONE.defaultBlockState());
+                    for (int dy = 0; dy < 3; dy++)
+                    {
+                        set(from.offset(dx, dy, dz), Blocks.AIR.defaultBlockState());
+                    }
+                }
+            }
+        }
+
+        /**
+         * The chunks around {@code at} kept ticking their entities: a mock player does not always keep its own area
+         * entity-ticking, and a dummy in a chunk that is not stays frozen mid-throw.
+         */
+        void keepTicking(final BlockPos at)
+        {
+            for (int dx = -2; dx <= 2; dx++)
+            {
+                for (int dz = -2; dz <= 2; dz++)
+                {
+                    final long chunk = net.minecraft.world.level.ChunkPos.asLong((at.getX() >> 4) + dx, (at.getZ() >> 4) + dz);
+                    if (level.setChunkForced(net.minecraft.world.level.ChunkPos.getX(chunk), net.minecraft.world.level.ChunkPos.getZ(chunk), true))
+                    {
+                        forced.add(chunk);
+                    }
+                }
+            }
+        }
+
+        /** Air from {@code from}'s height up to {@code top}, over 5 wide and 20 long south of it: the way of a throw. */
+        void sky(final BlockPos from, final int top)
+        {
+            for (int y = from.getY(); y <= top; y++)
+            {
+                for (int dz = -2; dz <= 20; dz++)
+                {
+                    for (int dx = -2; dx <= 2; dx++)
+                    {
+                        final BlockPos pos = new BlockPos(from.getX() + dx, y, from.getZ() + dz);
+                        if (!level.getBlockState(pos).isAir())
+                        {
+                            set(pos, Blocks.AIR.defaultBlockState());
+                        }
+                    }
+                }
+            }
+        }
+
+        void restore()
+        {
+            before.forEach((pos, state) -> level.setBlock(pos, state, Block.UPDATE_CLIENTS));
+            before.clear();
+            forced.forEach(chunk -> level.setChunkForced(net.minecraft.world.level.ChunkPos.getX(chunk), net.minecraft.world.level.ChunkPos.getZ(chunk), false));
+            forced.clear();
+        }
+    }
+
+    /** The batter looks south and {@code pitch} (negative: up), the bat in hand. */
+    private static void aim(final ServerPlayer batter, final float pitch)
+    {
+        batter.setYRot(0);
+        batter.setXRot(pitch);
+        batter.yRotO = 0;
+        batter.xRotO = pitch;
+        batter.setYHeadRot(0);
+    }
+
+    @GameTest(template = "empty", batch = BATCH + "_clic", timeoutTicks = 200)
+    public static void aLeftClickPushesThePlayerBackAndKeepsTheBat(final GameTestHelper helper)
+    {
+        final MinecraftServer server = helper.getLevel().getServer();
+        server.setPvpAllowed(true);
+        final ArenaDefinition arena = openPlain(helper);
+        final ServerLevel level = ArenaImporter.level(server, arena);
+        final ServerPlayer batter = fighter(helper, null);
+        final ServerPlayer victim = fighter(helper, null);
+        helper.runAfterDelay(JOINED, () -> step(() -> {
+            faceOff(batter, victim, level);
+            ArenaBat.give(batter);
+            final float health = victim.getHealth();
+            batter.attack(victim);
+            final Vec3 push = ArenaBat.tapped(victim.getUUID());
+            helper.assertTrue(push != null, "le clic gauche ne repousse pas : " + state(batter, victim) + ", vie " + health + " -> " + victim.getHealth());
+            helper.assertTrue(Math.abs(push.z - BatKnockback.TAP_SPEED) < 1e-6 && Math.abs(push.x) < 1e-6 && push.y >= BatKnockback.TAP_LIFT - 1e-6,
+              "pas repoussé droit devant le frappeur : " + push);
+            helper.assertTrue(victim.hurtMarked, "la poussée n'irait pas jusqu'au client de la victime");
+            helper.assertTrue(ArenaBat.carries(batter), "le clic gauche a cassé la batte");
+            helper.assertTrue(ArenaBat.launched(victim.getUUID()) == null, "un clic gauche éjecte comme un coup chargé");
+            done(batter, victim);
+            helper.succeed();
+        }, batter, victim));
+    }
+
+    @GameTest(template = "empty", batch = BATCH + "_clic_mannequin", timeoutTicks = 300)
+    public static void aLeftClickPushesTheDummyAboutThreeBlocks(final GameTestHelper helper)
+    {
+        final MinecraftServer server = helper.getLevel().getServer();
+        server.setPvpAllowed(true);
+        final ArenaDefinition arena = openPlain(helper);
+        final ServerLevel level = ArenaImporter.level(server, arena);
+        final ServerPlayer batter = fighter(helper, null);
+        final Scaffold scaffold = new Scaffold(level);
+        final ArenaMannequin[] dummy = new ArenaMannequin[1];
+        final Vec3[] start = new Vec3[1];
+        final Runnable cleanup = () -> {
+            if (dummy[0] != null)
+            {
+                dummy[0].discard();
+            }
+            scaffold.restore();
+        };
+        helper.runAfterDelay(JOINED, () -> step(() -> {
+            final BlockPos at = batter.blockPosition();
+            scaffold.keepTicking(at);
+            scaffold.runway(at, 12);
+            standAt(batter, level, at);
+            aim(batter, 0);
+            dummy[0] = ArenaMannequins.spawn(level, new Vec3(at.getX() + 0.5, at.getY(), at.getZ() + 2.5), 180);
+            helper.assertTrue(dummy[0] != null, "mannequin refusé");
+            ArenaBat.give(batter);
+        }, cleanup, batter));
+        helper.runAfterDelay(JOINED + 10, () -> step(() -> {
+            start[0] = dummy[0].position();
+            batter.attack(dummy[0]);
+            helper.assertTrue(ArenaBat.tapped(dummy[0].getUUID()) != null, "le clic gauche ne touche pas le mannequin");
+        }, cleanup, batter));
+        helper.runAfterDelay(JOINED + 60, () -> step(() -> {
+            final Vec3 end = dummy[0].position();
+            final double moved = end.subtract(start[0]).horizontalDistance();
+            helper.assertTrue(dummy[0].isAlive(), "le mannequin est mort d'un clic gauche");
+            helper.assertTrue(end.z > start[0].z && Math.abs(end.x - start[0].x) < 0.5, "pas repoussé droit devant : " + start[0] + " -> " + end);
+            helper.assertTrue(moved >= 2.5 && moved <= 4.5, String.format(java.util.Locale.ROOT, "repoussé de %.2f blocs au lieu d'environ 3", moved));
+            helper.assertTrue(ArenaBat.carries(batter), "le clic gauche a cassé la batte");
+            InterregneMod.LOGGER.info("GameTest batte : clic gauche, mannequin repoussé de {} blocs", String.format(java.util.Locale.ROOT, "%.2f", moved));
+            cleanup.run();
+            done(batter);
+            helper.succeed();
+        }, cleanup, batter));
+    }
+
+    @GameTest(template = "empty", batch = BATCH + "_charge", timeoutTicks = 200)
+    public static void aTwitchDoesNothingAndAFullChargeIsAHomeRun(final GameTestHelper helper)
+    {
+        final MinecraftServer server = helper.getLevel().getServer();
+        server.setPvpAllowed(true);
+        final ArenaDefinition arena = openPlain(helper);
+        final ServerLevel level = ArenaImporter.level(server, arena);
+        final ServerPlayer batter = fighter(helper, null);
+        final ServerPlayer victim = fighter(helper, null);
+        helper.runAfterDelay(JOINED, () -> step(() -> {
+            // What the gauge shows over the charge: white, yellow from half, red (and shaking) once full after a second
+            helper.assertTrue(BatGauge.color(BatKnockback.charge(4)) == BatGauge.WHITE, "jauge pas blanche au début de la charge");
+            helper.assertTrue(BatGauge.color(BatKnockback.charge(14)) == BatGauge.YELLOW, "jauge pas jaune à mi-charge");
+            helper.assertTrue(BatGauge.color(BatKnockback.charge(20)) == BatGauge.RED && BatGauge.shakes(BatKnockback.charge(20)),
+              "jauge pas rouge et tremblante à pleine charge");
+            helper.assertTrue(BatGauge.filled(BatKnockback.charge(4)) < BatGauge.filled(BatKnockback.charge(14)), "la jauge ne monte pas");
+
+            faceOff(batter, victim, level);
+            ArenaBat.give(batter);
+            final ItemStack bat = batter.getMainHandItem();
+            final ArenaBatItem item = (ArenaBatItem) bat.getItem();
+            final int use = item.getUseDuration(bat, batter);
+            final float health = victim.getHealth();
+            // Released after one tick: a twitch of the hand
+            item.releaseUsing(bat, level, batter, use - 1);
+            helper.assertTrue(ArenaBat.carries(batter) && victim.getHealth() == health, "un clic sec a frappé");
+            // Released after a second: full charge
+            item.releaseUsing(batter.getMainHandItem(), level, batter, use - 20);
+            helper.assertFalse(ArenaBat.carries(batter), "le coup chargé à fond n'a pas porté : " + state(batter, victim));
+            helper.runAfterDelay(BatKnockbackTicks.AFTER, () -> step(() -> {
+                final Vec3 speed = ArenaBat.launched(victim.getUUID());
+                helper.assertTrue(speed != null && Math.abs(speed.length() - BatKnockback.MAX_SPEED) < 1e-6 && speed.z > 0,
+                  "un coup chargé à fond n'éjecte pas à pleine puissance : " + speed);
+                done(batter, victim);
+                helper.succeed();
+            }, batter, victim));
+        }, batter, victim));
+    }
+
+    @GameTest(template = "empty", batch = BATCH + "_ejection", timeoutTicks = 300)
+    public static void aFullChargeAimedUpThrowsThePlayerOutOfTheArenaWhichKills(final GameTestHelper helper)
+    {
+        final MinecraftServer server = helper.getLevel().getServer();
+        server.setPvpAllowed(true);
+        final ArenaDefinition arena = openPlain(helper);
+        final ServerLevel level = ArenaImporter.level(server, arena);
+        final ServerPlayer batter = fighter(helper, null);
+        final ServerPlayer victim = fighter(helper, null);
+        final int[] knockOuts = new int[1];
+        helper.runAfterDelay(JOINED, () -> step(() -> {
+            faceOff(batter, victim, level);
+            aim(batter, -45);
+            ArenaBat.give(batter);
+            helper.assertTrue(ArenaBat.swing(batter, 1), "le coup de batte ne porte pas : " + state(batter, victim));
+            helper.runAfterDelay(BatKnockbackTicks.AFTER, () -> step(() -> {
+                final Vec3 speed = ArenaBat.launched(victim.getUUID());
+                helper.assertTrue(speed != null && speed.y > 4 && Math.abs(speed.y - speed.z) < 1e-6,
+                  "visé à 45° vers le haut, pas éjecté à 45° : " + speed);
+                // A mock player's client never flies: the server puts it where the throw goes, over the arena's top
+                knockOuts[0] = ArenaKO.playedForTest();
+                victim.teleportTo(victim.getX(), arena.box().maxY() + 1 + ArenaBounds.MARGIN + 3, victim.getZ() + 8);
+                helper.runAfterDelay(2, () -> step(() -> {
+                    final ArenaKillCredit.Kill kill = ArenaKillCredit.lastKill(victim.getUUID());
+                    helper.assertTrue(kill != null && ArenaDeath.isDead(victim), "pas mort hors de l'arène, au-dessus");
+                    helper.assertTrue(Objects.equals(kill.killer(), batter.getUUID()), "éjection créditée à " + kill.killer() + " au lieu du frappeur");
+                    helper.assertTrue(ArenaKO.playedForTest() == knockOuts[0] + 1, "pas d'explosion de mort à la sortie de l'arène");
+                    done(batter, victim);
+                    helper.succeed();
+                }, batter, victim));
+            }, batter, victim));
+        }, batter, victim));
+    }
+
+    @GameTest(template = "empty", batch = BATCH + "_ejection_mannequin", timeoutTicks = 300)
+    public static void aFullChargeAimedUpThrowsTheDummyOutOfTheArenaAndKillsIt(final GameTestHelper helper)
+    {
+        final MinecraftServer server = helper.getLevel().getServer();
+        server.setPvpAllowed(true);
+        fr.kodistan.interregne.arena.ArenaScoring.reset();
+        fr.kodistan.interregne.arena.ArenaScoring.newOpening();
+        final ArenaDefinition arena = openPlain(helper);
+        final ServerLevel level = ArenaImporter.level(server, arena);
+        final ServerPlayer batter = fighter(helper, null);
+        final Scaffold scaffold = new Scaffold(level);
+        final List<ArenaEventPayload> events = new java.util.concurrent.CopyOnWriteArrayList<>();
+        fr.kodistan.interregne.arena.ArenaScoring.eventSinkForTest((l, event) -> events.add(event));
+        final ArenaMannequin[] dummy = new ArenaMannequin[1];
+        final int[] knockOuts = new int[1];
+        final int[] kills = new int[1];
+        final Runnable cleanup = () -> {
+            fr.kodistan.interregne.arena.ArenaScoring.eventSinkForTest(null);
+            if (dummy[0] != null && !dummy[0].isRemoved())
+            {
+                dummy[0].discard();
+            }
+            scaffold.restore();
+        };
+        helper.runAfterDelay(JOINED, () -> step(() -> {
+            // High in the box, under nothing: the throw must meet no roof on its way out by the top
+            final BlockPos at = new BlockPos(batter.getBlockX(), arena.box().maxY() - 6, batter.getBlockZ());
+            scaffold.keepTicking(at);
+            scaffold.runway(at, 3);
+            scaffold.sky(at, arena.box().maxY() + 4);
+            standAt(batter, level, at);
+            aim(batter, -45);
+            dummy[0] = ArenaMannequins.spawn(level, new Vec3(at.getX() + 0.5, at.getY(), at.getZ() + 2.5), 180);
+            helper.assertTrue(dummy[0] != null && dummy[0].arena() != null, "mannequin refusé ou hors de l'arène");
+            ArenaBat.give(batter);
+        }, cleanup, batter));
+        helper.runAfterDelay(JOINED + 5, () -> step(() -> {
+            knockOuts[0] = ArenaKO.playedForTest();
+            kills[0] = fr.kodistan.interregne.arena.ArenaScoring.stats(batter).kills();
+            helper.assertTrue(ArenaBat.swing(batter, 1), "le coup de batte ne touche pas le mannequin");
+        }, cleanup, batter));
+        helper.runAfterDelay(JOINED + 5 + BatKnockbackTicks.AFTER + 40, () -> step(() -> {
+            final Vec3 speed = ArenaBat.launched(dummy[0].getUUID());
+            helper.assertTrue(speed != null && speed.y > 4, "mannequin pas éjecté vers le haut : " + speed);
+            helper.assertTrue(dummy[0].isRemoved(), "le mannequin éjecté n'est pas mort, il est en " + dummy[0].position() + " (haut de l'arène : "
+              + arena.box().maxY() + ")");
+            helper.assertTrue(ArenaKO.playedForTest() == knockOuts[0] + 1, "pas d'explosion de mort à la sortie de l'arène");
+            final ArenaEventPayload kill = events.stream().filter(e -> e.kind() == ArenaEventPayload.Kind.KILL).findFirst().orElse(null);
+            helper.assertTrue(kill != null && kill.hasKiller() && kill.killer().equals(batter.getUUID()), "kill pas crédité au frappeur : " + events);
+            helper.assertTrue(ArenaMannequin.NAME.equals(kill.victimName()), "nom de la victime dans le fil : " + kill.victimName());
+            helper.assertTrue(fr.kodistan.interregne.arena.ArenaScoring.stats(batter).kills() == kills[0] + 1, "le score du frappeur n'a pas bougé");
+            cleanup.run();
+            done(batter);
+            helper.succeed();
+        }, cleanup, batter));
+    }
+
+    @GameTest(template = "empty", batch = BATCH + "_limites", timeoutTicks = 200)
+    public static void leavingTheBoxBySidesOrTopKillsButNotStayingInIt(final GameTestHelper helper)
+    {
+        final ArenaDefinition arena = openPlain(helper);
+        final ServerPlayer player = fighter(helper, null);
+        helper.runAfterDelay(JOINED, () -> step(() -> {
+            // On the edge, in the margin, and at the very top of the box: alive
+            player.teleportTo(arena.box().maxX() + 1 + ArenaBounds.MARGIN - 0.5, player.getY(), player.getZ());
+        }, player));
+        helper.runAfterDelay(JOINED + 3, () -> step(() -> {
+            helper.assertFalse(ArenaDeath.isDead(player), "mort dans la marge du bord de l'arène");
+            player.teleportTo(0.5, arena.box().maxY(), 0.5);
+        }, player));
+        helper.runAfterDelay(JOINED + 6, () -> step(() -> {
+            helper.assertFalse(ArenaDeath.isDead(player), "mort en haut de la boîte, encore dedans");
+            player.teleportTo(arena.box().minX() - ArenaBounds.MARGIN - 2, arena.box().maxY() - 5, 0.5);
+        }, player));
+        helper.runAfterDelay(JOINED + 9, () -> step(() -> {
+            helper.assertTrue(ArenaDeath.isDead(player), "pas mort sorti par le côté de l'arène");
+            done(player);
+            helper.succeed();
+        }, player));
+    }
+
+    /** A step with its own cleanup before the players are taken out on a failure. */
+    private static void step(final Runnable body, final Runnable cleanup, final ServerPlayer... players)
+    {
+        try
+        {
+            body.run();
+        }
+        catch (final RuntimeException e)
+        {
+            cleanup.run();
+            done(players);
+            throw e;
+        }
     }
 
     /** Ticks after a blow by which the throw is done: the freeze frame and a margin. */

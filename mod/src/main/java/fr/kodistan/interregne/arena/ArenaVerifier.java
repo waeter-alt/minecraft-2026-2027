@@ -219,6 +219,16 @@ public final class ArenaVerifier
             problems.add(what + " : atterrissage " + format(landing) + " trop loin, le saut tomberait court");
         }
         final double[][] path = LaunchArc.path(from.x, from.y, from.z, arc);
+        // Out of the box is a death (ArenaBounds): a pad must never throw anyone there
+        for (final double[] p : path)
+        {
+            if (ArenaBounds.out(arena, p[0], p[1], p[2]))
+            {
+                problems.add(String.format(java.util.Locale.ROOT, "%s : l'arc vers %s sort de l'arène vers %.1f %.1f %.1f, ce qui tue", what,
+                  format(landing), p[0], p[1], p[2]));
+                break;
+            }
+        }
         // The first point stands on the pad, the last ones come down onto the landing: in between, the player's box is free
         for (int i = 1; i < path.length - 1; i++)
         {

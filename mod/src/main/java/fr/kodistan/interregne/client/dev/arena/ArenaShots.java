@@ -72,6 +72,7 @@ public final class ArenaShots
         HitMarkerHud.demo(null, 0);
         CommonClientParts.StreakRewardHud.demo("", 0);
         BatClientParts.demoHomeRun(false);
+        BatClientParts.demoCharge(Double.NaN);
         GimmickHudLayer.demo(new ArenaGimmickPayload("", "", ArenaGimmickPayload.REST, 0, 0, List.of(), ArenaGimmickPayload.Bounty.NONE, -1, 0,
           new CompoundTag()));
     }
