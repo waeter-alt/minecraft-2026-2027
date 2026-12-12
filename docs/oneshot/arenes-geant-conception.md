@@ -7,7 +7,7 @@ Ce document couvre toute la fiche : architecture, fichiers, points d'extension, 
 
 ## 0. À lire d'abord : ce que la fiche laisse ouvert ou rend contradictoire
 
-Rien n'est impossible. Six points ne peuvent pas être lus tels quels : chacun reçoit une valeur par défaut, codée en
+Rien n'est impossible. Neuf points ne peuvent pas être lus tels quels : chacun reçoit une valeur par défaut, codée en
 constante nommée et remontée dans les questions. Aucun n'est contourné en silence.
 
 1. **« Dégâts de la Rage » pour le balayage, main vide.** La Rage n'est aujourd'hui qu'un multiplicateur
@@ -28,13 +28,33 @@ constante nommée et remontée dans les questions. Aucun n'est contourné en sil
 6. **Cape.** Le modèle remplace tout le rendu vanilla du joueur (`RenderPlayerEvent.Pre` annulé) : la cape n'est plus
    dessinée pendant la Rage. La fiche range ce genre de cas parmi les décisions réservées. → question.
 
-Points tranchés ici parce que la fiche les laisse au concepteur, sans toucher aux chiffres réservés (tous en constantes,
-réglables d'une ligne) :
-- marcher en chargeant le marteau : vitesse normale ;
-- une victime étourdie peut encore attaquer ; une victime couchée ne peut rien faire (ni attaque, ni objet) ;
-- un balayage pousse aussi une victime couchée, sans mettre fin à son étourdissement.
+7. **Portes, leviers et caisses de largage pendant la Rage.** Le clic droit charge le marteau, il ne peut donc pas
+   aussi ouvrir une porte (la première version promettait les deux, c'était contradictoire). Défaut :
+   - clic droit en visant une **caisse de largage** (entité `ArenaCrateEntity`) = ouverture normale, jamais de charge ;
+   - **accroupi + clic droit** sur un bloc = usage du bloc à main vide (porte, levier), sans charge ;
+   - sinon, clic droit = charge du marteau.
+   → question.
+8. **Sorts pendant la Rage.** Les kits mage (livre de sorts en main gauche) et paladin (sorts dans le plastron) lancent
+   par Spell Engine, hors des événements vanilla. Défaut : la main gauche est mise de côté comme la main droite (livre,
+   bouclier) et rendue à la fin ; tout lancer est refusé pendant la Rage (et pour une victime couchée) par l'API
+   `SpellEvents.CASTING_ATTEMPT.PRE`, que `SpellExecution.performSpell` appelle aussi côté serveur. → question (le
+   paladin perd son bouclier pendant la Rage).
+9. **Chiffres avant ou après armure ?** Les dégâts (balayage 6, marteau 2 / 2 à 4 / 6) sont ceux passés à `hurt`, donc
+   **avant armure**, comme la batte et les armes. Une victime en cuir encaisse un peu moins. → question.
 
-Chacun figure dans les questions, avec sa valeur par défaut.
+Points tranchés ici parce que la fiche les laisse au concepteur, sans toucher aux chiffres réservés (tous en constantes,
+réglables d'une ligne). Ce sont des règles de jeu ajoutées : **chacune est remontée en question avec sa valeur par
+défaut** (consigne du projet : pas de spécification inventée en silence) :
+- marcher en chargeant le marteau : vitesse normale ;
+- une victime étourdie peut encore attaquer ; une victime couchée ne peut rien faire (ni attaque, ni objet, ni sort) ;
+- un balayage pousse aussi une victime couchée, sans mettre fin à son étourdissement ;
+- une cible en plein saut au-dessus de l'onde (pieds à plus de `SLAM_HEIGHT` = 1,5 bloc des pieds du géant) y échappe :
+  c'est la parade ;
+- l'onde ne traverse pas les murs (`level.clip`) ;
+- recharge du balayage : `SWEEP_COOLDOWN_TICKS = 12` (0,6 s, la longueur de l'animation) ;
+- victime couchée : le **regard est bloqué aussi** (la fiche dit « complètement immobilisé » et « aucun mouvement
+  possible ») ; la première version laissait le regard libre, c'est corrigé (§4.6) ;
+- objet mis de côté qui ne retrouve aucune place à la fin de la Rage : lâché aux pieds du joueur, jamais perdu.
 
 ---
 
@@ -64,19 +84,27 @@ ne fait qu'envoyer des intentions et dessiner. Les GameTests appellent les même
 | Classe | Rôle |
 |---|---|
 | `arena/giant/GiantNumbers` | **Classe pure** (aucune classe du jeu, testable en JUnit). Toutes les constantes nommées : paliers de charge, dégâts, durées d'étourdissement, ralentissements, souffle, portée et angle du balayage et du marteau, vitesse du recul, recharge du balayage. Fonctions : `tier(charge)`, `slamDamage(charge)`, `stunTicks(charge)`, `slowFactor(tier)`, `lying(tier)`, `inSlamCone(dx, dz, yawDeg)`, `inSweep(dx, dy, dz, yawDeg, victimMinY, victimMaxY, giantFeetY, giantTopY)`, `sweepPush(yawDeg)`, `nextSide(previous)`. La courbe de charge vient de `BatKnockback.charge`, qui n'est pas recopiée. |
-| `arena/giant/ArenaGiant` | État par géant (`Map<UUID, Giant>` : côté du dernier balayage, tick du dernier balayage, tick de début de charge ou −1, fin du souffle, objets mis de côté). Méthodes `onRageStart`, `onRageEnd(quietly)`, `clear` (crochet de mort et de sortie), `tick(server)`, `sweep`, `chargeStart`, `release`, et les crochets d'événements (§2.3). Accès pour les tests : `chargeForTest(player, ticks)`, `breathLeft(player)`, `lastSweepHits(player)`, `setAside(player)`. |
-| `arena/giant/ArenaStun` | Étourdissement de tout `LivingEntity` : `Map<UUID, Stun(tier, until, lying, level)>`. `apply(victim, tier, ticks)` garde la plus forte (palier max, fin max). Modificateurs `interregne:arene_etourdi_vitesse` (MOVEMENT_SPEED, ADD_MULTIPLIED_TOTAL, −0,7 ou −1 si couché) et `interregne:arene_etourdi_saut` (JUMP_STRENGTH −1). Couché : `Player.setForcedPose(Pose.SWIMMING)` (patch NeoForge, déjà dans 21.1.216) pour un joueur, `ArenaMannequin.setLying(true)` pour le Mannequin. Fin : modificateurs retirés, pose libérée. Accès pour les tests : `tier(entity)`, `ticksLeft(entity)`, `lying(entity)`. |
+| `arena/giant/ArenaGiant` | État par géant (`Map<UUID, Giant>` : côté du dernier balayage, tick du dernier balayage, tick de début de charge ou −1, fin du souffle, objets mis de côté, main droite et main gauche). Filtre de cibles **propre au géant** (`isTarget`, copie des 3 lignes de `ArenaBat.target` : `ArenaBat` n'est pas modifiée). Méthodes `onRageStart`, `onRageEnd(quietly)`, `clear` (crochet de mort et de sortie), `tick(server)`, `sweep`, `chargeStart`, `release`, et les crochets d'événements (§2.3). Accès pour les tests : `chargeForTest(player, ticks)`, `breathLeft(player)`, `lastSweepHits(player)`, `setAside(player)`. |
+| `arena/giant/ArenaStun` | Étourdissement de tout `LivingEntity` : `Map<UUID, Stun(tier, until, lying, ResourceKey<Level> level)>`. `tick` retrouve chaque entité par `server.getLevel(clé).getEntity(uuid)` (un Mannequin n'est pas dans la liste des joueurs) et **purge l'entrée** dès que l'entité est nulle, retirée (`isRemoved`, dont le `discard` de fermeture d'arène et le déchargement), morte ou morte d'arène. `apply(victim, tier, ticks)` garde la plus forte (palier max, fin max). Modificateurs `interregne:arene_etourdi_vitesse` (MOVEMENT_SPEED, ADD_MULTIPLIED_TOTAL, −0,7 ou −1 si couché) et `interregne:arene_etourdi_saut` (JUMP_STRENGTH −1). Couché : `Player.setForcedPose(Pose.SWIMMING)` (patch NeoForge, déjà dans 21.1.216) **puis `setPose(SWIMMING)` et `refreshDimensions()`** pour un joueur (la pose forcée n'est lue que dans `Player.tick` ; un joueur factice de GameTest ne tique pas), `stopUsingItem()` (arc bandé, nourriture : coupés), `ArenaMannequin.setLying(true)` pour le Mannequin. `apply` ne fait **rien** si la victime est morte, retirée ou morte d'arène (`!isAlive() || isRemoved() || ArenaDeath.isDead`). Fin (`clear` ou fin du temps) : modificateurs retirés, pose libérée, et `ArenaStunPayload(ticks = 0)` envoyé à la victime et à ceux qui la voient. Accès pour les tests : `tier(entity)`, `ticksLeft(entity)`, `lying(entity)`. |
 | `arena/giant/GiantAnimatable` | `GeoReplacedEntity` singleton (classe commune, sans référence au client) : `getReplacingEntityType() = EntityType.PLAYER`, contrôleurs `locomotion` (repos / marche) et `action` (charge, souffle en état ; balayages et frappe en `triggerableAnim`). Le prédicat lit l'état du client par un `Function<Entity, GiantView>` posé par le client, sur le modèle de `ArenaBatItem.setFoil`, pour ne jamais charger une classe client sur un serveur dédié. |
 | `arena/giant/ArenaGiantParts` | Enregistrement : écouteurs, crochets `ArenaSessions.addDeathHook` / `addExitHook`, commandes dev `/arene dev geant …` et `/arene dev etourdir …`. Appelé depuis `ArenaRegistries`. |
 | `network/ArenaGiantInputPayload` | Client → serveur : `SWEEP`, `CHARGE`, `RELEASE`. |
 | `network/ArenaGiantPayload` | Serveur → géant et ceux qui le voient (`sendToPlayersTrackingEntityAndSelf`) : `entityId, kind (SWEEP/CHARGE/CANCEL/SLAM/BREATH), side, variant, tier, charge, x, y, z, yaw`. |
-| `network/ArenaStunPayload` | Serveur → victime et ceux qui la voient : `entityId, ticks, tier, lying`. |
+| `network/ArenaStunPayload` | Serveur → victime et ceux qui la voient : `entityId, ticks, tier, lying`. `ticks = 0` = fin anticipée (mort, sortie, déconnexion, `clear`) : le client efface aussitôt flou, halo, pose forcée et blocage des entrées. |
 | `network/ArenaGiantDevPayload` | Dev seulement (RouteShot) : pantin client à une position, avec un état (§4.8). |
 
 ### 2.2 Classes modifiées
 
 - `ArenaBonuses` : `RAGE_SIZE` passe `public` (le client lit l'id). Dans `apply(RAGE)`, appel de `ArenaGiant.onRageStart`.
   Dans `end(RAGE)`, appel de `ArenaGiant.onRageEnd`. Durée, taille et sons de la Rage : **inchangés**.
+  Correctif dans `rage()` : la hauteur de base se lit sur la pose debout
+  (`player.getDimensions(Pose.STANDING).height() / getScale()`, idem pour la largeur), et non sur `getBbHeight()`, qui
+  dépend de la pose. Sans lui, un géant couché par un autre géant (forme de nage, base 0,6) échappe au plafond de
+  `RageScale` et peut rester ×1,5 en rampant sous un plafond bas. L'autre piste (interdire de coucher un géant) est
+  écartée : elle ajoute une règle de jeu.
+- `gimmick/TenebresParts` : `heard(player, noise)` passe `public`. Le balayage et le marteau ne passent pas par
+  `AttackEntityEvent`, donc `ArenaGiant.sweep` et `release` l'appellent eux-mêmes (`Noise.BLOW`) : sans ça, un géant
+  frappe en silence dans les Ténèbres.
 - `ArenaMannequin` : donnée synchronisée `LYING` (booléen), `getDefaultDimensions(pose)` renvoie 0,9 × 0,6 quand il est
   couché, `refreshDimensions()` au changement, regard figé pendant qu'il est couché. `die` appelle `ArenaStun.clear`.
 - `MannequinClientParts.Renderer` : `setupRotations` couche le corps (90° autour de X) quand `LYING` est vrai.
@@ -89,27 +117,41 @@ ne fait qu'envoyer des intentions et dessiner. Les GameTests appellent les même
 ### 2.3 Règles serveur
 
 **Inventaire (critère 3).**
-- `onRageStart` : si la case sélectionnée n'est pas vide, on cherche une case vide dans la barre (0 à 8), on la
+- `onRageStart` est **idempotent** : `ArenaBonuses.apply` relance une Rage déjà active sans passer par `end(RAGE)`. On
+  reprend l'état existant (`computeIfAbsent`, jamais `new Giant()` par-dessus) : les objets déjà mis de côté sont gardés.
+  Il coupe aussi un usage en cours (`stopUsingItem()`). GameTest dédié (Rage appliquée deux fois, objet rendu une fois).
+- Main droite : si la case sélectionnée n'est pas vide, on cherche une case vide dans la barre (0 à 8), on la
   sélectionne (`inventory.selected` + `ClientboundSetCarriedItemPacket`). S'il n'y en a pas, l'objet est mis de côté sur
   le patron `Carry/setAside` d'`ArenaBat` : liste `(case, pile)` dans l'état du géant, case vidée.
+- Main gauche (livre de sorts, bouclier, torche) : toujours mise de côté (`Inventory.SLOT_OFFHAND`), rendue à la fin.
 - `tick` : si la main redevient pleine (molette, ramassage, objet reçu), même règle.
 - `onRageEnd(quietly = false)` (fin du temps) : chaque objet mis de côté revient dans sa case si elle est vide, sinon
-  `inventory.add`, sinon un avertissement au journal, comme pour la batte.
+  `inventory.add`, sinon il est **lâché aux pieds du joueur** (`player.drop(pile, false)`) : il n'est jamais perdu.
+  Cas visé : une case vidée par le géant, remplie entre-temps par une batte ou un objet ramassé.
 - `clear` (mort, sortie) : l'objet mis de côté est oublié avec le reste de l'inventaire d'arène, comme pour la batte.
 - Refus serveur pendant la Rage :
   - `PlayerInteractEvent.RightClickItem` et `LivingEntityUseItemEvent.Start` annulés ;
-  - `RightClickBlock` en `setUseItem(DENY)` : l'objet ne sert pas, mais les blocs restent utilisables (portes, caisses
-    largables) ;
-  - `AttackEntityEvent` annulé : le balayage est la seule attaque du géant, et il ne passe pas par `player.attack`.
+  - `RightClickBlock` en `setUseItem(DENY)` : l'objet ne sert pas ; le bloc reste utilisable, mais côté client seul
+    « accroupi + clic droit » l'atteint (§0.7, §4.4) ;
+  - `EntityInteract` sur une `ArenaCrateEntity` laissé passer (ouverture de caisse, §0.7) ;
+  - `AttackEntityEvent` annulé : le balayage est la seule attaque du géant, et il ne passe pas par `player.attack` ;
+  - sorts : `SpellEvents.CASTING_ATTEMPT.PRE` renvoie un échec pour un géant (et pour une victime couchée). Enregistré
+    dans `ArenaGiantParts`, dans une classe à part (`arena/giant/GiantSpells`) chargée seulement si `spell_engine` est
+    présent (`ModList`), comme les autres ponts du mod. Prouvé par un GameTest qui appelle
+    `SpellExecution.performSpell` sur un géant (patron de `SpellCostTests`) : aucun projectile, aucune recharge.
 - **La batte pendant la Rage**, cas limite : jamais mise de côté par le géant, sinon elle se battrait avec
-  `ArenaBat.keepInSlot`. Elle reste dans sa case, inutilisable et grisée, et son temps s'écoule. La batte elle-même
-  reste hors périmètre, aucun changement dans `ArenaBat`.
+  `ArenaBat.keepInSlot`. Elle reste dans sa case, inutilisable, grisée et non dessinée, et son temps s'écoule. Une batte
+  reçue **en pleine Rage** (socle doré, largage) arrive par `ArenaBat.give` dans la case sélectionnée, c'est-à-dire la
+  case vide du géant : le `tick` suivant sélectionne une autre case vide. S'il n'y en a plus, le géant garde la batte en
+  main, inutilisable et invisible : c'est le seul écart au « main vide » du critère 3, dit dans le rapport. La batte
+  elle-même reste hors périmètre, aucun changement dans `ArenaBat`.
 
-**Balayage (critère 4).** `sweep(giant)` est refusé si le joueur n'est pas un géant en partie et vivant, s'il souffle,
-s'il est couché, s'il charge, ou si moins de `SWEEP_COOLDOWN_TICKS` se sont écoulés depuis le dernier.
+**Balayage (critère 4).** `sweep(giant)` est refusé si le joueur n'est pas un géant en partie et vivant (`isAlive`,
+`!ArenaDeath.isDead`), s'il souffle, s'il est couché, s'il charge, ou si moins de `SWEEP_COOLDOWN_TICKS` se sont écoulés
+depuis le dernier.
 - Le côté alterne (droit, gauche, droit…) et la variante est tirée au sort parmi 2.
-- Cibles : le même filtre que `ArenaBat.target` (joueur d'arène vivant d'une autre colonie, ou Mannequin d'arène),
-  sorti dans une petite méthode partagée.
+- Cibles : `ArenaGiant.isTarget`, même règle que `ArenaBat.target` (joueur d'arène vivant d'une autre colonie, ou
+  Mannequin d'arène), **recopiée** dans `ArenaGiant` : la batte est finie et hors périmètre, on n'y touche pas.
 - Zone de frappe (`GiantNumbers.inSweep`) :
   - un arc horizontal devant le géant (lacet seulement : le tangage ne joue pas, la caméra à l'épaule regarde souvent
     vers le bas) ;
@@ -121,14 +163,24 @@ s'il est couché, s'il charge, ou si moins de `SWEEP_COOLDOWN_TICKS` se sont éc
   - `invulnerableTime = 0`, puis `hurt(playerAttack(géant), SWEEP_BASE_DAMAGE × (1 + rageDamageBonus))`. Toute la
     chaîne de l'arène passe par là : `ArenaCombat` (alliés, protection, zones sûres, règles), `ArenaKillCredit.hit`,
     `ArenaScoring`, mort normale, `ArenaMannequins.onDeath` ;
-  - si `hurt` renvoie vrai, la vitesse est **fixée** (pas ajoutée), comme `ArenaBat.tap` : `SWEEP_PUSH_SPEED` le long
-    du lacet du géant, `SWEEP_PUSH_LIFT` vers le haut, puis `hurtMarked = hasImpulse = true`.
+  - si `hurt` renvoie vrai **et que la victime est encore vivante** (`isAlive() && !isRemoved() &&
+    !ArenaDeath.isDead`), la vitesse est **fixée** (pas ajoutée), comme `ArenaBat.tap` : `SWEEP_PUSH_SPEED` le long du
+    lacet du géant, `SWEEP_PUSH_LIFT` vers le haut, puis `hurtMarked = hasImpulse = true`. La mort d'arène s'exécute
+    **pendant** `hurt` (LivingDeathEvent annulé, `ArenaDeath.die`, téléportation vers la vue de mort, gravité coupée) :
+    pousser un mort le ferait dériver hors de sa vue de mort ;
+- `TenebresParts.heard(géant, BLOW)` une fois par balayage ;
 - `ArenaGiantPayload(SWEEP, côté, variante)` à tous ceux qui voient le géant, et son à `ATTACK_SWEEP`.
 
 **Marteau-pilon (critère 5).**
 - `chargeStart` est refusé dans les mêmes cas que le balayage. Il note le tick serveur et envoie `CHARGE`.
-- `release` calcule `charge = BatKnockback.charge(maintenant − début)`. Sous `BatKnockback.MIN_CHARGE`, rien ne se passe
-  (`CANCEL`). Sinon :
+- `release` **a ses propres gardes** : il lit puis remet le début à −1 **dans tous les cas**, et ne fait rien
+  (`CANCEL`) si le début valait −1 (aucune charge acceptée), si le géant souffle, est couché, mort, mort d'arène ou n'est
+  plus géant. Sans elles, un clic droit tenu pendant le souffle (CHARGE refusé, début à −1) enverrait au relâchement
+  `charge(maintenant + 1) = 1` : marteau ROUGE gratuit qui contourne le souffle. Même chose pour un client modifié qui
+  envoie des RELEASE. Un géant couché pendant sa charge perd sa charge (`ArenaStun.apply` appelle
+  `ArenaGiant.cancelCharge`).
+- Sinon, `release` calcule `charge = BatKnockback.charge(maintenant − début)`. Sous `BatKnockback.MIN_CHARGE`, rien ne se
+  passe (`CANCEL`). Sinon :
   - le palier `GiantNumbers.tier(charge)` vaut BLANC si charge < 0,5, JAUNE si 0,5 ≤ charge < 1, ROUGE si charge = 1 ;
   - les cibles sont celles du même filtre dont le point le plus proche est dans le cône (`inSlamCone`, horizontal, depuis
     les pieds du géant, rayon `SLAM_RANGE`), avec les pieds à moins de `SLAM_HEIGHT` des pieds du géant. Une cible en
@@ -136,7 +188,11 @@ s'il est couché, s'il charge, ou si moins de `SWEEP_COOLDOWN_TICKS` se sont éc
     blocs, des pieds +0,5 au centre de la cible) : l'onde ne traverse pas les murs ;
   - pour chaque cible : `invulnerableTime = 0`, puis `hurt(playerAttack(géant), slamDamage(charge))` sous un drapeau
     `SLAMMING` qui annule `LivingKnockBackEvent` pour cette victime. **Aucune projection**, pas même le recul vanilla de
-    `hurt`. Si `hurt` réussit, `ArenaStun.apply(victime, palier, stunTicks(charge))` ;
+    `hurt`. Si `hurt` réussit **et que la victime est encore vivante** (même garde que le balayage),
+    `ArenaStun.apply(victime, palier, stunTicks(charge))`. Un marteau mortel n'étourdit donc pas un mort (sinon :
+    modificateurs reposés, nage forcée et écran flou sur la vue de mort ; pour un Mannequin déjà `discard`, une entrée
+    orpheline). `ArenaStun.apply` porte la même garde, par sûreté ;
+  - `TenebresParts.heard(géant, BLOW)` une fois par marteau ;
   - `SLAM` est envoyé à ceux qui voient le géant (origine, lacet, palier), puis `BREATH`.
 - Morts et crédit passent par le chemin normal, sans code à part.
 
@@ -160,7 +216,9 @@ relever, le jeu le garde à quatre pattes, c'est sans danger.
 
 **Fin de Rage, mort, sortie.**
 - `onRageEnd` annule une charge en cours (`CANCEL`) et retire le souffle.
-- Le crochet de mort et le crochet de sortie (`ArenaSessions`) appellent `ArenaGiant.clear` et `ArenaStun.clear`.
+- Le crochet de mort et le crochet de sortie (`ArenaSessions`) appellent `ArenaGiant.clear` et `ArenaStun.clear`
+  (`clear` envoie `ArenaStunPayload(ticks = 0)`).
+- `PlayerLoggedOutEvent` : même nettoyage, si le crochet de sortie ne l'a pas déjà fait.
 - `ServerStoppedEvent` remet tout à zéro.
 
 ---
@@ -245,19 +303,29 @@ client. Aucun enregistrement de synchronisation GeckoLib n'est nécessaire, le p
 ### 4.4 Entrées et inventaire grisé (critères 3, 4, 5)
 
 `GiantInput`, seulement quand le joueur local est un géant :
-- `InputEvent.InteractionKeyMappingTriggered` : attaque annulée (sans balancer la main vanilla), un
-  `GiantInputPayload(SWEEP)` est envoyé ; usage annulé ;
-- `ClientTickEvent.Pre` : front montant de `keyUse.isDown()` → `CHARGE`, front descendant → `RELEASE` (écran ouvert ou
-  fin de Rage pendant la charge : `RELEASE` aussi) ;
+- `InputEvent.InteractionKeyMappingTriggered`, attaque : **toujours annulée en silence** (`setSwingHand(false)`), sans
+  rien envoyer. Le `continueAttack` de vanilla la redéclenche à chaque tick tant qu'on vise un bloc (fréquent avec la
+  caméra à l'épaule tournée vers le sol) : envoyer là donnerait 20 paquets par seconde et un balayage automatique ;
+- `SWEEP` part **à l'appui seulement** : `InputEvent.MouseButton.Pre` / `InputEvent.Key` en action `PRESS` quand
+  `keyAttack.isActiveAndMatches(touche)`, aucun écran ouvert. Un clic = un balayage ;
+- `InteractionKeyMappingTriggered`, usage : annulé, **sauf** si la cible visée est une `ArenaCrateEntity` (ouverture de
+  caisse) ou si le joueur est accroupi et vise un bloc (usage du bloc à main vide) ; dans ces deux cas l'usage vanilla
+  part et aucune charge ne démarre (§0.7) ;
+- `ClientTickEvent.Pre` : front montant de `keyUse.isDown()` → `CHARGE` (sauf dans les deux cas ci-dessus), front
+  descendant → `RELEASE`, **seulement si un CHARGE a été envoyé** (écran ouvert ou fin de Rage pendant la charge :
+  `RELEASE` aussi) ;
 - molette (`InputEvent.MouseScrollingEvent`) et touches 1 à 9 bloquées : la case vide reste sélectionnée (le serveur la
   remet de toute façon) ;
 - victime couchée (`ArenaStunPayload` sur soi) : `MovementInputUpdateEvent` met tout à zéro, comme
-  `BatClientParts.holdInputs`. Étourdie non couchée : seulement `jumping = false`. Le serveur applique déjà les
-  attributs, ceci évite le saut fantôme côté client.
+  `BatClientParts.holdInputs`, et `CalculatePlayerTurnEvent` met la sensibilité de la souris à zéro (regard bloqué,
+  §0). Étourdie non couchée : seulement `jumping = false`. Le serveur applique déjà les attributs, ceci évite le saut
+  fantôme côté client. Un `ArenaStunPayload(ticks = 0)` efface tout aussitôt.
 
 `GiantHotbarLayer` : calque `registerAbove(VanillaGuiLayers.HOTBAR)` qui pose un voile gris (`0xA0303030`) sur chaque
-case non vide de la barre pendant la Rage. Mêmes coordonnées que la barre vanilla (`largeur/2 − 91 + 3 + i×20`,
-`hauteur − 19`), donc l'échelle de l'interface est suivie.
+case non vide de la barre pendant la Rage, et sur la case de main gauche si elle est affichée. Mêmes coordonnées que la
+barre vanilla (`largeur/2 − 91 + 3 + i×20`, `hauteur − 19` ; main gauche à `largeur/2 − 91 − 29`), donc l'échelle de
+l'interface est suivie. Gardes en tête, comme la jauge de la batte : rien si `mc.options.hideGui` (F1 : un calque moddé
+n'hérite pas de la condition des calques vanilla) ni si le joueur est spectateur (pas de barre).
 
 ### 4.5 Onde de blocs (critère 5)
 
@@ -293,8 +361,13 @@ Passes :
 - `Intensity` : montée en 3 ticks, palier, descente sur les 10 derniers ticks de l'étourdissement ;
 - `PostChain.resize` quand la fenêtre change ; aucun appel quand `Intensity = 0`.
 
-Couché : yeux à 0,4 du sol, grâce à la forme de nage forcée côté client (`setForcedPose` reçu par le paquet), et
-entrées à zéro (§4.4). Le regard à la souris reste libre : seul le corps est immobile.
+Couché : yeux à 0,4 du sol, grâce à la forme de nage forcée côté client (`setForcedPose` reçu par le paquet), entrées
+à zéro et regard bloqué (§4.4) : la fiche veut la victime complètement immobile.
+
+**Remise à zéro côté client.** `ClientPlayerNetworkEvent.LoggingOut` efface tout l'état client du géant : `GiantView`,
+étourdissements, pantins, et la vue d'avant retenue (rendue si on l'avait changée, sinon oubliée, pour ne pas la
+réappliquer à tort à la Rage suivante). La `PostChain` est fermée et recréée au rechargement des ressources
+(`RegisterClientReloadListenersEvent`) et à la déconnexion.
 
 ### 4.7 Fichiers d'assets (tous dans `mod/src/main/resources/assets/interregne/`)
 
@@ -309,8 +382,15 @@ entrées à zéro (§4.4). Le regard à la souris reste libre : seul le corps es
 - RouteShot filme avec la caméra du joueur local, qui ne peut pas être lui-même le géant filmé de face.
 - `/arene dev geant <x> <y> <z> <lacet> <etat>` (états : `repos`, `marche`, `charge-blanc`, `charge-jaune`,
   `charge-rouge`, `onde`, `balayage`, `souffle`, `retirer`) envoie `ArenaGiantDevPayload` aux joueurs du niveau.
-- Le client crée un `GiantPuppet extends RemotePlayer` dans le `ClientLevel`, avec un id négatif, le skin du joueur local
-  (vrai skin du compte de test) et le modificateur `arene_rage_taille` posé localement.
+- Le client crée un `GiantPuppet extends RemotePlayer` dans le `ClientLevel`, avec un id négatif, un **UUID neuf**
+  (l'`EntityLookup` du niveau refuse un doublon de celui du joueur local) et le modificateur `arene_rage_taille` posé
+  localement.
+- `GiantPuppet.getSkin()` est surchargé : sans `PlayerInfo`, un `RemotePlayer` rendrait le skin par défaut tiré de son
+  UUID (peut-être Alex). Il rend un **skin de contrôle** fait par nous
+  (`textures/entity/geant/skin_controle.png`, dev seulement) : chaque zone du 64×64 d'une couleur unie différente, avec
+  une lettre (D/G, A/R) et une marque asymétrique. Une face mal mappée, inversée droite/gauche ou retournée se voit
+  aussitôt sur les captures de face et de dos, ce qu'un Steve symétrique cacherait. Une option `skin=local` reprend
+  le skin du joueur local pour une capture d'ambiance.
 - Il est donc dessiné **par le vrai chemin** : `PlayerRenderer` → `RenderPlayerEvent.Pre` → `GiantRenderer`.
 - Un second pantin `retirer` puis `normal` (sans le modificateur) sert à montrer que hors Rage, rien ne change.
 - `/arene dev etourdir <x y z> <palier>` étourdit les Mannequins à cet endroit (couché au rouge), pour la capture du
@@ -394,7 +474,7 @@ modèle n'est écrit par script en repli. Le reste du chantier (serveur, tests, 
 | `SLOW_RED` | ×0 (couché) | fiche |
 | `SLAM_RANGE` | 6 blocs | **défaut, question** |
 | `SLAM_HALF_ANGLE_DEG` | 15 (cône de 30°) | **lecture à confirmer** |
-| `SLAM_HEIGHT` | 1,5 bloc | défaut |
+| `SLAM_HEIGHT` | 1,5 bloc | **défaut, question** (parade par le saut) |
 | `BREATH_TICKS` | 20 | fiche (1 s) |
 | `BREATH_SPEED_FACTOR` | ×0,4 | défaut (« lentement ») |
 | `SWEEP_BASE_DAMAGE` | 5 (× 1,2 de la Rage = 6) | **défaut, question** (§0.1) |
@@ -402,7 +482,7 @@ modèle n'est écrit par script en repli. Le reste du chantier (serveur, tests, 
 | `SWEEP_HALF_ANGLE_DEG` | 70 | défaut |
 | `SWEEP_BELOW` | 0,5 bloc sous les pieds | défaut (touche les couchés) |
 | `SWEEP_PUSH_SPEED` / `_LIFT` | 0,9 / 0,45 (batte : 0,6 / 0,4) | défaut (« plus fort ») |
-| `SWEEP_COOLDOWN_TICKS` | 12 | défaut (longueur de l'animation) |
+| `SWEEP_COOLDOWN_TICKS` | 12 | **défaut, question** (longueur de l'animation) |
 | `WAVE_SPEED` / `WAVE_HEIGHT` | 0,6 bloc/tick / 0,25 · 0,4 · 0,6 selon le palier | visuel |
 
 `GiantNumbersTest` (JUnit) vérifie :
@@ -481,9 +561,9 @@ levé pendant clients et GameTests.
 |---|---|---|---|
 | 1 | Apparence, skin, pas d'objet, 3e personne, rien hors Rage | RouteShot `geant-face`, `geant-dos`, `geant-normal` (pantin sans Rage, rendu vanilla) ; UiShot `arene-geant-vue` (joueur local géant : vue passée en 3e personne, aucune main en 1re) | passes dans `piege-geant.txt` ; `GiantShots` |
 | 2 | Modèle et animations | rendus Blockbench hors écran de chaque animation (`art/geant/rendus/`) ; RouteShot `geant-marche`, `geant-balayage` (rafale), `geant-charge-*`, `geant-onde`, `geant-souffle` | MCP Blockbench ; passes RouteShot |
-| 3 | Inventaire | GameTest `ArenaGiantTests.rageEmptiesTheHandRefusesItemsAndGivesBack` : case vide choisie ; barre pleine → objet mis de côté, case vide ; `useItem` refusé ; `attack` sans dégâts ; fin de Rage (`ArenaBonuses.advanceForTest`) → objet rendu dans sa case ; variante avec une batte. UiShot `arene-geant-barre` (barre grisée, aux 3 tailles) | GameTests ; UiShot |
+| 3 | Inventaire | GameTest `ArenaGiantTests.rageEmptiesTheHandRefusesItemsAndGivesBack` : case vide choisie ; barre pleine → objet mis de côté, case vide ; main gauche mise de côté ; `useItem` refusé ; `attack` sans dégâts ; fin de Rage (`ArenaBonuses.advanceForTest`) → objets rendus dans leurs cases ; Rage appliquée deux fois → objet rendu une fois, rien de perdu ; case reprise entre-temps → objet ailleurs ou au sol, jamais perdu ; batte déjà en main au début, et batte reçue en pleine Rage (`ArenaBat.give`) → autre case vide sélectionnée. GameTest `aGiantCannotCastSpells` (`SpellExecution.performSpell` : aucun projectile, aucune recharge). UiShot `arene-geant-barre` (barre grisée, aux 3 tailles) | GameTests ; UiShot |
 | 4 | Balayage | GameTest `sweepAlternatesHitsInTheArcAndPushesHarderThanTheBat` (côtés D/G, dégâts = `SWEEP_BASE_DAMAGE × 1,2`, vitesse fixée = `SWEEP_PUSH_SPEED`, rien derrière) ; GameTest `sweepReachesADummyLyingOnTheGround` (Mannequin couché d'office, touché) | GameTests |
-| 5 | Marteau-pilon | JUnit `GiantNumbersTest` (paliers, dégâts, durées, cône) ; GameTests `slamWhite…`, `slamYellow…`, `slamRed…` sur un joueur victime : dégâts, durée, modificateur de vitesse (×0,3 / ×0,3 / ×0), saut à 0, couché (forme de nage) seulement au rouge, vitesse horizontale presque nulle (aucune projection), crédit (`ArenaKillCredit` dernier coup = le géant), cible hors cône non touchée ; RouteShot `geant-charge-blanc/jaune/rouge` (poings) et `geant-onde` | JUnit ; GameTests ; RouteShot |
+| 5 | Marteau-pilon | JUnit `GiantNumbersTest` (paliers, dégâts, durées, cône) ; GameTests `slamWhite…`, `slamYellow…`, `slamRed…` sur un joueur victime **sans armure** (armure du kit retirée : les chiffres sont avant armure, §0.9) : dégâts, durée, modificateur de vitesse (×0,3 / ×0,3 / ×0), saut à 0, couché seulement au rouge (lu par `ArenaStun.lying` et `getForcedPose()`, le joueur factice ne tiquant pas), vitesse horizontale presque nulle (aucune projection), crédit (`ArenaKillCredit` dernier coup = le géant), cible hors cône non touchée ; GameTest `aLethalSlamDoesNotStunTheDead` (victime à 1 PV : morte d'arène, aucun modificateur `arene_etourdi_*`, pas de pose forcée, aucune entrée dans `ArenaStun` ; idem sur un Mannequin) ; GameTest `releaseWithoutAcceptedChargeDoesNothing` (RELEASE pendant le souffle et sans CHARGE : aucun coup) ; RouteShot `geant-charge-blanc/jaune/rouge` (poings) et `geant-onde` | JUnit ; GameTests ; RouteShot |
 | 6 | Écran de la victime | UiShot `arene-etourdi` (blanc, intensité pleine), `arene-etourdi-fin` (en fondu), `arene-etourdi-couche` (rouge : yeux au sol), aux 3 tailles par défaut, dont `1553x1011@4`. Second passage avec Iris et Solas actifs si le pack est là, sinon le rapport le dit | UiShot (`GiantShots`) |
 | 7 | Combo | GameTest `redSlamLaysTheDummyDownThenASweepHitsItOnTheGround` : Mannequin (chunks forcés, `Scaffold.keepTicking`), marteau rouge → `ArenaStun.lying`, boîte basse ; souffle attendu ; balayage → touché, vie en baisse ; RouteShot `geant-combo` | GameTests ; RouteShot |
 | 8 | Souffle | GameTest `afterTheSlamTheGiantCatchesItsBreathForOneSecond` : balayage et charge refusés pendant 20 ticks, modificateur `arene_geant_souffle` présent, puis absent et balayage accepté au tick 21 ; RouteShot `geant-souffle` (animation et particules) | GameTests ; RouteShot |
@@ -494,6 +574,7 @@ GameTests sur le modèle de `ArenaBatTests` :
 - un lot (`batch`) par test qui frappe, comme pour la batte ;
 - tout se passe dans la boîte de l'arène : `ArenaBounds` tuerait le joueur de test ;
 - `server.setPvpAllowed(true)` ;
+- armure de la victime retirée avant les tests de dégâts exacts ;
 - la charge est forcée par `ArenaGiant.chargeForTest(joueur, ticks)` (début reculé de N ticks), puis
   `ArenaGiant.release`, donc par le même chemin que le paquet.
 
@@ -519,9 +600,42 @@ un humain ».
 
 Fichiers touchés :
 - nouveaux : environ 20 classes ou ressources listées aux §2.1, §4 et §4.7 ;
-- modifiés : `ArenaBonuses`, `ArenaMannequin`, `MannequinClientParts`, `ArenaNetwork`, `ArenaRegistries`,
+- modifiés : `ArenaBonuses` (appels + hauteur de base), `TenebresParts` (`heard` public), `ArenaMannequin`, `MannequinClientParts`, `ArenaNetwork`, `ArenaRegistries`,
   `ArenaClientParts`, `ArenaShots`, `lang/*.json` ;
 - tests : `src/test/java/.../arena/GiantNumbersTest`, `GiantWaveTest`, `dev/gametest/ArenaGiantTests`.
 
-Aucune modification de `neo_version`, de GeckoLib, de la batte (sauf le filtre de cibles sorti en méthode partagée, sans
-changement de comportement), ni de la durée, de la taille ou des sons de la Rage.
+Aucune modification de `neo_version`, de GeckoLib, de la batte (le filtre de cibles est recopié dans `ArenaGiant`), ni
+de la durée, de la taille ou des sons de la Rage. Seul changement au calcul de la Rage : la hauteur de base lue sur la
+pose debout (§2.2), qui ne change rien hors du cas « géant couché ».
+
+Le découpage en tâches de l'implémentation est celui de la sortie structurée de la phase de conception révisée ; les
+vagues ci-dessus en donnent l'esprit.
+
+---
+
+## 11. Révision après critique
+
+Vingt et une critiques reçues. Toutes vérifiées dans le code (sources du mod et de Spell Engine) ; aucune n'est fausse. Deux
+sont des doublons (étourdissement après un coup mortel ; clic droit contre usage des blocs). Ce que chacune change :
+
+| # | Critique | Verdict | Où c'est corrigé |
+|---|---|---|---|
+| 1 | `release` sans garde : marteau rouge gratuit pendant le souffle | juste | §2.3 Marteau, §4.4 (RELEASE seulement après un CHARGE), GameTest `releaseWithoutAcceptedChargeDoesNothing` |
+| 2, 13 | Étourdissement et poussée appliqués à un mort (mort d'arène pendant `hurt`) | juste (doublon) | §2.1 `ArenaStun`, §2.3 Balayage et Marteau, GameTest `aLethalSlamDoesNotStunTheDead` |
+| 3, 18 | Clic droit : charge contre portes et caisses (les caisses sont des entités) | juste (doublon) | §0.7 (défaut + question), §2.3 refus, §4.4 |
+| 4 | Pas de fin anticipée côté client | juste | `ArenaStunPayload(ticks = 0)`, §2.1, §4.4 |
+| 5 | `continueAttack` : un SWEEP par tick | juste | §4.4 (SWEEP à l'appui seulement) |
+| 6 | Barre grisée visible sous F1 | juste | §4.4 (gardes `hideGui` et spectateur) |
+| 7 | Géant couché qui échappe au plafond de la Rage | juste ; correctif « pose debout » retenu, « interdire de coucher un géant » écarté (règle de jeu en plus) | §2.2 `ArenaBonuses` |
+| 8 | Rage reprise : objets mis de côté effacés ; rendu dans une case occupée | juste ; objet lâché au sol plutôt que perdu | §2.3 Inventaire, GameTest inventaire |
+| 9 | Pas de remise à zéro client à la déconnexion | juste | §4.6 Remise à zéro |
+| 10 | Usage d'objet en cours pas coupé | juste | §2.1 `ArenaStun` (`stopUsingItem`), §2.3 `onRageStart` |
+| 11 | Cycle de vie de l'étourdissement d'un Mannequin | juste | §2.1 `ArenaStun` (clé du niveau, purge) |
+| 12 | Coups du géant silencieux dans les Ténèbres | juste | §2.2 `TenebresParts`, §2.3 |
+| 14 | Sorts Spell Engine et main gauche | juste (vérifié : `performSpell` appelle `SpellCasting.attempt`, qui lit `CASTING_ATTEMPT`) | §0.8 (question), §2.3, GameTest `aGiantCannotCastSpells` |
+| 15 | Joueurs factices sans tick : pose forcée non appliquée | juste | §2.1 (`setPose` + `refreshDimensions`), §9 |
+| 16 | Dégâts exacts contre une armure de cuir | juste | §0.9 (question), §9 (victime sans armure) |
+| 17 | Batte reçue en pleine Rage | juste ; écart restant dit (batte en main si aucune case vide) | §2.3 Batte, GameTest inventaire |
+| 19 | Règles de jeu ajoutées sans question | juste | §0 (liste des règles ajoutées, toutes en questions), regard bloqué |
+| 20 | Pantin : UUID en double, skin par défaut, preuve faible | juste | §4.8 (UUID neuf, skin de contrôle) |
+| 21 | Filtre de cibles partagé : touche la batte | juste | §2.3 (filtre recopié), §10 |
