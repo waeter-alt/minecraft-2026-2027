@@ -66,6 +66,10 @@ file = "config/particular-common.toml"
 hash = "b7de211ece2532797292aa52e091b95b9b14049d87d7ff5f9ff5565b64df2330"
 
 [[files]]
+file = "config/spell_engine/hud_config.json"
+hash = "c65a253cac2640328ae5712e74c6ab660940236370757f71a70c42599a6f5be1"
+
+[[files]]
 file = "config/spell_engine/server.json5"
 hash = "1fc9009b102848824861b1ce4f5d68e9155edfb6d73f44533bfef65b140332bb"
 

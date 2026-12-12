@@ -57,7 +57,8 @@ public final class ScenarioRunner
       Map.entry("ferme-champ", FarmFieldScenario::new),
       Map.entry("fermes-galerie", FarmGalleryScenario::new),
       Map.entry(TUTORIEL, TutorielScenario::new),
-      Map.entry("tuto-monde", TutorielScenario.Monde::new));
+      Map.entry("tuto-monde", TutorielScenario.Monde::new),
+      Map.entry("rpg", RpgScenario::new));
 
     /**
      * A scenario that runs on any world, a fresh one included: no colony is looked for (the colony passed to it is

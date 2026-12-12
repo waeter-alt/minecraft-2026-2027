@@ -88,6 +88,8 @@ import java.util.function.Supplier;
  * <li>{@code tuto[:<guide>[:<sous-étape>]]}, {@code tuto-premiere-2e}, {@code tuto-fleche-dessus}, {@code tuto-fleche-bord}: the
  * tutorial's overlay, HUD card and world arrows, in a forced state ({@link #tuto}). Every other target runs with the
  * tutorial suspended.</li>
+ * <li>{@code liaison*}, {@code niveau*}: the Spell Binding Table and the level-up screen, see LiaisonUiShots and
+ * NiveauUiShots.</li>
  * </ul>
  * Names of the real colony's data are captured as they are; fake states exist where the real colony can't show them.
  */
@@ -219,6 +221,17 @@ public final class UiScenarios
             final String spec = raw.trim().toLowerCase(Locale.ROOT);
             if (spec.isEmpty())
             {
+                continue;
+            }
+            // RPG screens (docs/rpg.md): each lot owns its targets, liaison* and niveau*
+            if (spec.startsWith("liaison"))
+            {
+                fr.kodistan.interregne.client.rpg.liaison.LiaisonUiShots.targets(targets, spec, colony);
+                continue;
+            }
+            if (spec.startsWith("niveau"))
+            {
+                fr.kodistan.interregne.client.rpg.niveau.NiveauUiShots.targets(targets, spec, colony);
                 continue;
             }
             final int colon = spec.indexOf(':');

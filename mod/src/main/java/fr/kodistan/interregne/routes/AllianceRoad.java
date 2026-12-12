@@ -8,6 +8,7 @@ import fr.kodistan.interregne.colony.RouteSite;
 import fr.kodistan.interregne.economy.RegionalTreasury;
 import fr.kodistan.interregne.politics.Alliances;
 import fr.kodistan.interregne.politics.Diplomacy;
+import fr.kodistan.interregne.rpg.xp.XpColonie;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -182,6 +183,7 @@ public final class AllianceRoad
                 tell(server, a, "⚒ La route de l'alliance est achevée : vos contrats peuvent partir.");
                 tell(server, b, "⚒ La route de l'alliance est achevée : vos contrats peuvent partir.");
                 sync(server, a, b);
+                XpColonie.gagner(server, XpColonie.Source.ROUTE, 0, first, second);
             });
             tell(server, a, "⚒ Chantier de la route commerciale : " + plan.length() + " blocs, " + seconds + " s.");
             tell(server, b, "⚒ Chantier de la route commerciale : " + plan.length() + " blocs, " + seconds + " s.");

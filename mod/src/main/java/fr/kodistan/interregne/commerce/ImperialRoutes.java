@@ -11,6 +11,7 @@ import fr.kodistan.interregne.routes.RouteBuilder;
 import fr.kodistan.interregne.routes.RouteEnds;
 import fr.kodistan.interregne.routes.RoutePlanning;
 import fr.kodistan.interregne.routes.RouteRegistry;
+import fr.kodistan.interregne.rpg.xp.XpColonie;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -193,6 +194,7 @@ public final class ImperialRoutes extends SavedData
                 }
                 get(level.getServer()).complete(id, market, path);
                 tell(level, id, "⚒ La route impériale est achevée : vos caravanes peuvent partir vendre à l'Empire.");
+                XpColonie.gagner(level.getServer(), XpColonie.Source.ROUTE, 0, colony);
             });
             tell(level, id, "⚒ Chantier de la route impériale : " + plan.length() + " blocs, " + seconds + " s.");
         });

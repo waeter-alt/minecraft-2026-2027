@@ -22,6 +22,24 @@ both gazebos
 both jewelry
 both kirris-casino
 gametest kirris-casino
+# Mods RPG pour les GameTests de liaison de sorts et d'XP de colonie (docs/rpg.md) : Spell Engine et ses dépendances,
+# Wizards (vraies baguettes) et les siennes, Pufferfish's Skills et Skill Tree. Ranged Weapon API n'est déclaré par
+# personne, mais Skill Tree charge ses classes à l'enregistrement : sans lui, le serveur de GameTest ne démarre pas
+gametest spell-engine
+gametest spell-power
+gametest cloth-config
+gametest playeranimator
+gametest wizards
+gametest armor-model-api
+gametest runes
+gametest structure-pool-api
+gametest puffish-skills
+gametest skill-tree
+gametest ranged-weapon-api
+# Liaison sur les armes de mêlée et port en Curios (LiaisonMeleeTests) : vraies dagues, haches, claymores, et Curios
+gametest rogues-and-warriors
+gametest paladins-and-priests
+gametest curios
 both more-rpg-library
 both owo-lib
 both paladins-and-priests

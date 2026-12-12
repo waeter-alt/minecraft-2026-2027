@@ -77,6 +77,8 @@ public class InterregneMod
         fr.kodistan.interregne.cite.shop.ShopEntities.register(modEventBus);
         fr.kodistan.interregne.cite.kit.KitBlocks.register(modEventBus);
         fr.kodistan.interregne.cite.eglise.Eglise.register(modEventBus);
+        // Spell Engine and Puffish Skills are optional: only wired when loaded
+        fr.kodistan.interregne.rpg.RpgCompat.register(modEventBus);
     }
 
     private void registerPayloads(final RegisterPayloadHandlersEvent event)
@@ -102,6 +104,7 @@ public class InterregneMod
           fr.kodistan.interregne.tutorial.Tutorial::onAction);
         fr.kodistan.interregne.network.Net.toClient(registrar, fr.kodistan.interregne.network.TutorialSyncPayload.TYPE,
           fr.kodistan.interregne.network.TutorialSyncPayload.STREAM_CODEC, p -> fr.kodistan.interregne.network.TutorialSyncPayload.deliver(p));
+        fr.kodistan.interregne.rpg.RpgCompat.registerPayloads(registrar);
     }
 
     /**
