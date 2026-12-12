@@ -42,3 +42,119 @@ Le moteur les fait tourner, ils sont déclarés ailleurs : `Guides.registerFirst
 - L'état d'un écran détecté par une ancre (`Anchors.present(Anchors.DEPOT_HARVEST)` = fenêtre du Dépôt ouverte) ne vaut qu'après le rendu de l'écran : c'est pour ça que les guides sont lus à `Render.Post`.
 - Sans `CityZone` définie sur le monde (`/interregne musique cite definir`), la bulle de fin ne donne aucune direction.
 - Le texte de l'XP de l'arbre et la phrase de la cité seront à revoir (RPG pas sur `main`, texte d'ambiance réservé).
+
+## Serveur
+
+Code : `mod/src/main/java/fr/kodistan/interregne/tutorial/`. Étapes, récompenses, accélération, données, scénario de preuve et monde de test.
+
+### Les 15 étapes du parcours
+
+L'ordre est fixe. Chaque étape a un **objectif de colonie** (atteint une fois pour toute la colonie), une **visite** (faite par chaque joueur), ou les deux. Pour un joueur, une étape est faite quand l'objectif de la colonie est atteint et que sa propre visite est faite. Son étape en cours est la première qui n'est pas faite.
+
+| n° | Id | Objectif de colonie | Visite par joueur |
+|---|---|---|---|
+| 1 | `hotel_de_ville` | `townhall` niveau 1 | — |
+| 2 | `hub` | — | parcours du hub. Acceptée dès que l'hôtel de ville est posé, même pendant son chantier |
+| 3 | `entrepot` | `warehouse` niveau 1 | — |
+| 4 | `depot` | `depot_regional` niveau 1 | — |
+| 5 | `recolte` | premier encaissement du Dépôt, avec la Récolte (« Récolter ») ou sans (« Encaisser ») | ouvrir la fenêtre du Dépôt |
+| 6 | `banque` | `banque_regionale` niveau 1 | — |
+| 7 | `mine` | `mine_couronnes` niveau 1 | — |
+| 8 | `filons` | premier ramassage de la Mine avec les Filons | ouvrir la fenêtre de la Mine |
+| 9 | `residence` | `residence` niveau 1 | — |
+| 10 | `restaurant` | `cook` niveau 1 | — |
+| 11 | `ferme` | `farmer` niveau 1 | — |
+| 12 | `bucheron` | `lumberjack` niveau 1 | — |
+| 13 | `poulailler` | `chickenherder` niveau 1 | — |
+| 14 | `hotel_de_ville_2` | `townhall` niveau 2 | — |
+| 15 | `fin` | — | message de fin lu (10 s, ou un écran ouvert) |
+
+- L'ordre guide le joueur, mais ne bloque rien. Un bâtiment construit en avance coche son objectif tout de suite (récompense comprise), et le guidage saute l'étape quand il y arrive.
+- Seule une construction ou une amélioration (`BUILD`, `UPGRADE`) compte. Une réparation ou une démolition du même bâtiment ne compte pas. Le niveau lu est celui du bâtiment, pas celui de l'ordre.
+- Pour les étapes 5 et 8, celui qui encaisse ou ramasse fait aussi la visite. Un 2ᵉ joueur, pour qui l'objectif est déjà atteint, n'a qu'à ouvrir la fenêtre pour voir la visite guidée du bouton.
+- Une visite n'est acceptée que pour l'étape en cours du joueur, sauf celle du hub pendant la fondation. Un paquet forgé ne peut donc pas sauter d'étapes.
+- La fin appelle `TutorialHooks.AFTER_PARCOURS` : c'est l'accroche du chantier n°2 (défense, puis attaque). La liste est vide pour l'instant.
+
+### Par colonie, par joueur
+
+- **Colonie de référence d'un joueur** : celle dont il est propriétaire. Sinon, la première dont il est membre, par numéro (`Tutorial.referenceColony`). Sans colonie, il est à l'étape 1. Le texte l'invite alors à fonder ou à se faire ajouter dans une colonie amie.
+- MineColonies ne prévient pas quand un joueur est ajouté dans les permissions d'une colonie. Le serveur recalcule donc la colonie de référence de chaque joueur connecté **toutes les 100 ticks** (5 s). Il la recalcule aussi à la connexion et au changement de dimension.
+- Un 2ᵉ joueur de la même colonie ne refait pas les constructions. Il ne refait que les visites, et une visite ne paie jamais une 2ᵉ fois.
+
+### Récompenses
+
+Une récompense est versée une fois par colonie et par étape, au moment où l'étape est faite pour la première fois **pendant le tuto**. Les Couronnes vont au **trésor régional de la colonie**, pas dans la bourse d'un joueur. Pas d'Influence ni d'objet rare : c'est une décision réservée à Duncan. Les montants sont dans `TutorialRewards`.
+
+| Étapes | Récompense |
+|---|---|
+| 1 Hôtel de ville, 2 Hub | 5 Couronnes chacune |
+| 3 Entrepôt | 10 Couronnes |
+| 4 Dépôt | 10 Couronnes + 3 caisses du type de la région, dans la réserve du Dépôt (sans elles, la première Récolte trouverait la réserve vide) |
+| 5 Récolte, 6 Banque | 10 Couronnes chacune |
+| 7 Mine | 10 Couronnes + 40 Couronnes de stock dans la Mine (sans elles, le premier ramassage des Filons porterait sur 1 ou 2 Couronnes) |
+| 8 Filons | 10 Couronnes |
+| 9 à 12 Résidence, Restaurant, Ferme, Bûcheron | 5 Couronnes chacune |
+| 13 Poulailler | 5 Couronnes + 1 caisse de bois + 1 caisse de pierre à l'entrepôt (ce que demande l'hôtel de ville niveau 2) |
+| 14 Hôtel de ville niveau 2 | 25 Couronnes |
+| 15 Fin | 10 Couronnes |
+
+Total au trésor : **130 Couronnes**, soit 26 % de la dotation de fondation (500). Un test JUnit plafonne ce total à 30 %. Le parcours coûte 88 Couronnes de chantiers.
+
+**Caisses refusées.** Si l'entrepôt manque, si son bloc n'est pas chargé ou si ses rayons sont pleins, les caisses ne se perdent pas. Elles attendent dans une file de la colonie (`caissesEnAttente`). La file est retentée à chaque événement du tuto, à chaque connexion d'un membre, et toutes les 100 ticks pour les colonies de joueurs connectés. Les 3 caisses du Dépôt attendent aussi que la colonie ait sa région, attribuée peu après la fondation.
+
+### Accélération des premières constructions
+
+Facteur **×4** (`TutorialSpeed.FACTOR`). La durée est divisée par 4, arrondie au-dessus, avec un minimum de 5 s : 30 s deviennent 8 s, et 52 s deviennent 13 s. Les 11 chantiers du parcours passent de 352 s à 93 s d'attente. Le chantier reste visible 8 s, assez pour comprendre qu'on construit.
+
+- Seul un ordre `BUILD` ou `UPGRADE` qui correspond à un objectif **pas encore atteint** est accéléré : le premier Entrepôt niveau 1, pas un 2ᵉ, ni un Entrepôt niveau 2. Une fois le parcours de la colonie fini, plus rien n'est accéléré.
+- L'accélération appartient à la colonie. Un joueur qui passe le tuto ne ralentit donc pas les autres membres.
+- Toutes les durées affichées (catalogue, fenêtre de hutte, hub, prix de MineColonies) passent par la même fonction `TutorialSpeed.apply`.
+
+### Données
+
+`TutorialData` (`SavedData` nommé `interregne_tutorial`, dans l'overworld) :
+- par colonie (clé `RegionalTreasury.keyOf`, soit dimension et numéro) : repère de création, objectifs atteints, étapes récompensées, caisses en attente, `horsTuto`, parcours fini ;
+- par joueur (UUID) : visites, tutos de première ouverture vus, tuto passé, fin lue.
+
+**Repère de création de colonie.** MineColonies redonne le numéro d'une colonie supprimée. Le numéro ne suffit donc pas à reconnaître une colonie. Le repère est le **centre de la colonie** (`IColony.getCenter()`, posé à la fondation et jamais déplacé), écrit `x,y,z`. Si une entrée porte un autre repère, elle est remise à zéro. Une colonie neuve (`ColonyCreatedModEvent`) remet aussi son entrée à zéro, et une colonie supprimée (`ColonyDeletedModEvent`) efface la sienne. Au premier passage sur une colonie inconnue, ses bâtiments existants sont relus : les objectifs qu'ils remplissent sont cochés, **sans récompense**.
+
+### Commandes et réglages
+
+- `/tuto passer`, `/tuto reprendre`, `/tuto rejouer` : les mêmes actions que la page « Tutoriel » du hub. « Rejouer » efface les visites et les tutos vus du joueur. Il ne démolit rien, et ne verse aucune récompense une 2ᵉ fois.
+- Config serveur `tutorial.enabled` (`interregne-server.toml`, défaut `true`). Coupée : plus de guide, de récompense ni d'accélération.
+- Les colonies des outils de test sont **hors tuto** (`Tutorial.exempt`) : `PlaytestBot`, `FarmGalleryScenario`, et toutes les colonies du monde au début de chaque scénario de `ScenarioRunner`, sauf `tutoriel`. Leurs durées de chantier et leurs trésors restent donc comparables d'une version à l'autre.
+
+### Preuve serveur : le scénario `tutoriel`
+
+Le serveur de GameTests n'a aucune colonie MineColonies. Les GameTests (`dev/gametest/TutorielTests`) valident donc chaque étape au point d'entrée réel de son événement. Le scénario `tutoriel` (`dev/TutorielScenario`) prouve, lui, la chaîne entière sur une **vraie colonie**, sans client :
+
+```
+cd mod && bash tools/tuto_world.sh --scenario      (via heavy.sh pour un agent)
+```
+
+Il fait tourner `runServer` sur un monde plat neuf (`run/server/Tuto_scenario`, refait à chaque fois), puis :
+1. un faux joueur en survie fonde une colonie au point d'apparition. Le trésor de fondation est versé, comme le fait la vraie fondation ;
+2. chaque construction passe par le vrai `InstantBuilder`, payée par ce joueur : hutte posée, demande de niveau comme le bouton Construire. La ferme passe par la fenêtre de choix de culture. Le chantier est mesuré en ticks, de son premier à son dernier tick, et comparé à la durée accélérée attendue ;
+3. la Récolte (étape 5) passe par le vrai `DepotCollect.onAction`. Le scénario lance la partie, attend `GAME_MIN_MS` + 500 ms **en temps réel** (le serveur juge la partie à l'horloge), puis encaisse avec bonus. Pendant la partie, le jeu tourne à vitesse normale, comme pour un joueur : accéléré, il ferait environ 200 000 ticks et le Dépôt se remplirait pendant ce temps. L'entrepôt réel est relu ;
+4. un 2ᵉ faux joueur, sans colonie (étape 1), est ajouté dans les permissions. Sa colonie de référence doit changer en 100 ticks au plus. Il est alors à l'étape 2 (constructions déjà faites), fait la visite du hub sans 2ᵉ récompense, puis encaisse le Dépôt **sans jeu** (« Encaisser ») quand la réserve a refait une caisse ;
+5. les Filons (étape 8) passent par le vrai `MineCollect.onAction`, avec le stock de 40 donné à l'étape 7 et la même attente en temps réel ;
+6. après le Poulailler, l'entrepôt est relu (+1 bois, +1 pierre), puis l'hôtel de ville niveau 2 consomme ces caisses ;
+7. la fin valide l'étape 15, finit le parcours de la colonie et appelle l'accroche du chantier n°2.
+
+Résultat dans `run/server/scenario/done.txt` : une ligne PASS ou FAIL par étape (`PASS étape N id : …`), une pour le 2ᵉ joueur, une pour son Encaisser, une pour la récompense du Dépôt, puis le total. Le script échoue s'il manque une ligne PASS pour l'une des 15 étapes ou pour le 2ᵉ joueur.
+
+Deux limites, assumées :
+- les faux joueurs ne sont pas dans la liste des joueurs connectés. Le passage des 100 ticks ne les voit donc pas. Le scénario appelle lui-même `Tutorial.flushCrates` pour les caisses du Dépôt (ce que ce passage fait pour un membre connecté), et vérifie la colonie de référence par `Tutorial.referenceColony`, la même fonction que ce passage ;
+- autour de l'hôtel de ville, le scénario force le chargement des chunks et les donne à la colonie (rayon 96 blocs), pour que les chantiers tournent sans joueur à côté.
+
+### Le monde de test `Tuto_premiere_connexion`
+
+```
+cd mod && bash tools/tuto_world.sh      (client Minecraft fermé ; via heavy.sh pour un agent)
+```
+
+Le script fabrique un monde plat neuf (herbe en Y -40, plaine, sans structures), **en survie et paisible**. Le scénario `tuto-monde` cherche, près du point d'apparition, un terrain de 64 × 64 libre et plat, puis y fixe le point d'apparition, au centre, avec un rayon de 0. Un monde neuf reçoit son premier Marché impérial juste à l'est du point d'apparition d'origine (`ImperialMarketSeed`) : le terrain libre est donc en général décalé de 48 blocs vers l'ouest, et le Marché reste à côté. Le monde est copié dans `run/client/saves/Tuto_premiere_connexion`, **sans `playerdata/`** (ni `stats/`, ni `advancements/`), et les commandes y sont activées. Le script relit ensuite `level.dat` : survie, commandes, paisible, aucun joueur enregistré, pas de `playerdata/`. Il échoue sinon.
+
+Le joueur `Dev` y arrive donc neuf. Il reçoit la baguette de construction par le kit de départ, et le tuto démarre d'office à l'étape 1. Le parcours complet se fait en 15 min environ.
+
+Ce monde n'est pas publié (`publishSave`) : il se refait par le script, depuis un simple clone.
