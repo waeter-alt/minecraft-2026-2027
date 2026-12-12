@@ -122,7 +122,7 @@ public final class ArenaCommonTests
           + (grapple ? ",{\"case\": \"barre:6\", \"pile\": {\"id\": \"donjon:grappin\"}}" : "")
           + "]}";
         ArenaLayouts.override("portes", ArenaLayout.parse("portes", JsonParser.parseString(json).getAsJsonObject()));
-        ArenaCamps.setResolver(p -> null);
+        ArenaCamps.setResolver(ArenaSessionTests::alone);
         final ArenaDefinition arena = ArenaSessionTests.open(helper);
         final ServerPlayer player = ArenaSessionTests.player(helper);
         final Runnable cleanup = () -> {
@@ -186,7 +186,7 @@ public final class ArenaCommonTests
         final MinecraftServer server = helper.getLevel().getServer();
         server.setPvpAllowed(true);
         ArenaScoring.reset();
-        ArenaCamps.setResolver(p -> null);
+        ArenaCamps.setResolver(ArenaSessionTests::alone);
         plain();
         ArenaSessionTests.open(helper);
         final ServerPlayer leader = ArenaSessionTests.player(helper);
@@ -233,7 +233,7 @@ public final class ArenaCommonTests
             final List<Long> influences = new ArrayList<>();
             for (final ServerPlayer player : List.of(leader, first, second, hunter))
             {
-                influences.add(ArenaScoring.colonyInfluence(player));
+                influences.add(fr.kodistan.interregne.politics.Influence.get(server, ArenaSessionTests.aloneId(player)));
             }
             helper.assertTrue(ArenaSessions.exit(hunter, true), "sortie refusée");
             helper.assertTrue(ArenaBounty.holder() == null, "prime pas levée à la sortie");
@@ -241,7 +241,8 @@ public final class ArenaCommonTests
             final List<ServerPlayer> all = List.of(leader, first, second, hunter);
             for (int i = 0; i < all.size(); i++)
             {
-                helper.assertTrue(ArenaScoring.colonyInfluence(all.get(i)) == influences.get(i),
+                // read by colony id: the exit ends the session, and with it colonyInfluence
+                helper.assertTrue(fr.kodistan.interregne.politics.Influence.get(server, ArenaSessionTests.aloneId(all.get(i))) == influences.get(i),
                   "la sortie du meneur a payé quelqu'un : " + all.get(i).getGameProfile().getName());
             }
             cleanup.run();
@@ -298,7 +299,7 @@ public final class ArenaCommonTests
         final MinecraftServer server = helper.getLevel().getServer();
         server.setPvpAllowed(true);
         ArenaScoring.reset();
-        ArenaCamps.setResolver(p -> null);
+        ArenaCamps.setResolver(ArenaSessionTests::alone);
         plain();
         final ArenaDefinition arena = ArenaSessionTests.open(helper);
         final ServerLevel level = ArenaImporter.level(server, arena);
@@ -394,7 +395,7 @@ public final class ArenaCommonTests
         final MinecraftServer server = helper.getLevel().getServer();
         server.setPvpAllowed(true);
         ArenaScoring.reset();
-        ArenaCamps.setResolver(p -> null);
+        ArenaCamps.setResolver(ArenaSessionTests::alone);
         plain();
         ArenaSessionTests.open(helper);
         final ServerPlayer attacker = ArenaSessionTests.player(helper);

@@ -543,6 +543,23 @@ public final class ArenaSessionTests
     }
 
     /** A colony where the player holds this rank; like MineColonies 1.1.1041, isColonyMember says yes to any rank. */
+    /**
+     * The player alone in a colony of his own: since the arena pays the killer's colony (never a player), a test player
+     * needs one to earn or spend Influence. Each player gets a different colony, so all are enemies, as without camps.
+     */
+    static IColony alone(final ServerPlayer player)
+    {
+        final Rank officer = new Rank(IPermissions.OFFICER_RANK_ID, "Officier", false, true);
+        officer.setColonyManager(true);
+        return colony(aloneId(player), officer);
+    }
+
+    /** The id of {@link #alone}'s colony, known before the player enters. */
+    static int aloneId(final ServerPlayer player)
+    {
+        return 800_000 + Math.floorMod(player.getUUID().hashCode(), 100_000);
+    }
+
     static IColony colony(final int id, final Rank rank)
     {
         final IPermissions permissions = (IPermissions) Proxy.newProxyInstance(ArenaSessionTests.class.getClassLoader(), new Class<?>[] {IPermissions.class},

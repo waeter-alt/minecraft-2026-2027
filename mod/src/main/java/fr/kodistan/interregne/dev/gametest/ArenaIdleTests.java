@@ -49,7 +49,7 @@ public final class ArenaIdleTests
         final MinecraftServer server = helper.getLevel().getServer();
         server.setPvpAllowed(true);
         ArenaScoring.reset();
-        ArenaCamps.setResolver(p -> null);
+        ArenaCamps.setResolver(ArenaSessionTests::alone);
         openPlain(helper);
         final ServerPlayer killer = player(helper);
         final ServerPlayer victim = player(helper);
@@ -188,7 +188,7 @@ public final class ArenaIdleTests
     {
         helper.getLevel().getServer().setPvpAllowed(true);
         ArenaScoring.reset();
-        ArenaCamps.setResolver(p -> null);
+        ArenaCamps.setResolver(ArenaSessionTests::alone);
         openPlain(helper);
         return player(helper);
     }

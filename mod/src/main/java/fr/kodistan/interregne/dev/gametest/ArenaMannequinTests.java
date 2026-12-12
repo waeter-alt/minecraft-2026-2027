@@ -47,7 +47,7 @@ public final class ArenaMannequinTests
         final MinecraftServer server = helper.getLevel().getServer();
         ArenaScoring.reset();
         ArenaScoring.newOpening();
-        ArenaCamps.setResolver(p -> null);
+        ArenaCamps.setResolver(ArenaSessionTests::alone);
         ArenaLayouts.override("portes", ArenaLayout.EMPTY);
         ArenaSessionTests.open(helper);
         final ServerPlayer killer = ArenaSessionTests.player(helper);

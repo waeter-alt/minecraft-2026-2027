@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.dev.gametest;
 
 import com.minecolonies.api.colony.IColony;
+import com.minecolonies.api.colony.permissions.IPermissions;
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.commerce.ImperialGate;
@@ -51,6 +52,15 @@ public final class RouteButtonTests
     {
     }
 
+    private static final IPermissions NOBODY = (IPermissions) Proxy.newProxyInstance(RouteButtonTests.class.getClassLoader(), new Class<?>[] {IPermissions.class},
+      (proxy, method, args) -> switch (method.getName())
+      {
+          case "getRank" -> null;
+          case "hashCode" -> 0;
+          case "equals" -> proxy == args[0];
+          default -> throw new UnsupportedOperationException(method.getName());
+      });
+
     private static IColony colony(final int id, final BlockPos center)
     {
         return (IColony) Proxy.newProxyInstance(RouteButtonTests.class.getClassLoader(), new Class<?>[] {IColony.class}, (proxy, method, args) -> switch (method.getName())
@@ -59,6 +69,8 @@ public final class RouteButtonTests
             case "getDimension" -> Level.OVERWORLD;
             case "getName" -> "Colonie d'essai " + id;
             case "getCenter" -> center;
+            // the finished road pays colony XP to the members, read from the permissions: nobody here
+            case "getPermissions" -> NOBODY;
             case "hashCode" -> id;
             case "equals" -> proxy == args[0];
             case "toString" -> "colonie d'essai " + id;

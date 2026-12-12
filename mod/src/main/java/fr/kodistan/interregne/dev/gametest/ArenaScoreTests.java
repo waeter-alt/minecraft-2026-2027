@@ -49,7 +49,7 @@ public final class ArenaScoreTests
         final MinecraftServer server = helper.getLevel().getServer();
         server.setPvpAllowed(true);
         ArenaScoring.reset();
-        ArenaCamps.setResolver(p -> null);
+        ArenaCamps.setResolver(ArenaSessionTests::alone);
         openPlain(helper);
         final ServerPlayer killer = player(helper);
         final ServerPlayer first = player(helper);

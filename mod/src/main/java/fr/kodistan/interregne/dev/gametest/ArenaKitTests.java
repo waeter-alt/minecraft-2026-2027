@@ -168,7 +168,8 @@ public final class ArenaKitTests
         ArenaSessionTests.openPlain(helper);
         final ServerPlayer player = ArenaSessionTests.player(helper);
         step(helper, player, () -> {
-            Influence.add(player.server, java.util.Objects.requireNonNull(fr.kodistan.interregne.arena.ArenaCamps.colonyOf(player), "pas de colonie d'arène"), 40, "test");
+            fr.kodistan.interregne.arena.ArenaCamps.setResolver(ArenaSessionTests::alone);
+            Influence.add(player.server, ArenaSessionTests.aloneId(player), 40, "test");
             ArenaSessionTests.enter(helper, player);
             helper.assertTrue(player.getInventory().getItem(0).is(Items.IRON_SWORD), "pas de kit de base à l'entrée");
             kill(helper, player);
@@ -200,7 +201,8 @@ public final class ArenaKitTests
         ArenaSessionTests.openPlain(helper);
         final ServerPlayer player = ArenaSessionTests.player(helper);
         step(helper, player, () -> {
-            Influence.add(player.server, java.util.Objects.requireNonNull(fr.kodistan.interregne.arena.ArenaCamps.colonyOf(player), "pas de colonie d'arène"), 5, "test");
+            fr.kodistan.interregne.arena.ArenaCamps.setResolver(ArenaSessionTests::alone);
+            Influence.add(player.server, ArenaSessionTests.aloneId(player), 5, "test");
             ArenaSessionTests.enter(helper, player);
             kill(helper, player);
             final String refusal = ArenaLoadout.choose(player, MELEE, ArenaKitsPayload.Context.RESPAWN);
@@ -220,7 +222,8 @@ public final class ArenaKitTests
         ArenaSessionTests.openPlain(helper);
         final ServerPlayer player = ArenaSessionTests.player(helper);
         step(helper, player, () -> {
-            Influence.add(player.server, java.util.Objects.requireNonNull(fr.kodistan.interregne.arena.ArenaCamps.colonyOf(player), "pas de colonie d'arène"), 40, "test");
+            fr.kodistan.interregne.arena.ArenaCamps.setResolver(ArenaSessionTests::alone);
+            Influence.add(player.server, ArenaSessionTests.aloneId(player), 40, "test");
             ArenaSessionTests.enter(helper, player);
             final String refusal = ArenaLoadout.choose(player, ARCHER, ArenaKitsPayload.Context.RESPAWN);
             helper.assertTrue("interregne.arena.kit.refused.alive".equals(refusal), "refus attendu, obtenu : " + refusal);
@@ -241,7 +244,8 @@ public final class ArenaKitTests
         ArenaSessionTests.openPlain(helper);
         final ServerPlayer player = ArenaSessionTests.player(helper);
         step(helper, player, () -> {
-            Influence.add(player.server, java.util.Objects.requireNonNull(fr.kodistan.interregne.arena.ArenaCamps.colonyOf(player), "pas de colonie d'arène"), 40, "test");
+            fr.kodistan.interregne.arena.ArenaCamps.setResolver(ArenaSessionTests::alone);
+            Influence.add(player.server, ArenaSessionTests.aloneId(player), 40, "test");
             ArenaSessionTests.enter(helper, player);
             final ItemStack rare = new ItemStack(Items.TOTEM_OF_UNDYING);
             player.getInventory().setItem(5, rare.copy());
@@ -279,7 +283,8 @@ public final class ArenaKitTests
         ArenaSessionTests.openPlain(helper);
         final ServerPlayer player = ArenaSessionTests.player(helper);
         step(helper, player, () -> {
-            Influence.add(player.server, java.util.Objects.requireNonNull(fr.kodistan.interregne.arena.ArenaCamps.colonyOf(player), "pas de colonie d'arène"), 40, "test");
+            fr.kodistan.interregne.arena.ArenaCamps.setResolver(ArenaSessionTests::alone);
+            Influence.add(player.server, ArenaSessionTests.aloneId(player), 40, "test");
             ArenaSessionTests.enter(helper, player);
             kill(helper, player);
         });
@@ -319,7 +324,8 @@ public final class ArenaKitTests
         player.getInventory().setItem(20, new ItemStack(Items.OAK_LOG, 64));
         final ListTag before = player.getInventory().save(new ListTag());
         step(helper, player, () -> {
-            Influence.add(player.server, java.util.Objects.requireNonNull(fr.kodistan.interregne.arena.ArenaCamps.colonyOf(player), "pas de colonie d'arène"), 40, "test");
+            fr.kodistan.interregne.arena.ArenaCamps.setResolver(ArenaSessionTests::alone);
+            Influence.add(player.server, ArenaSessionTests.aloneId(player), 40, "test");
             ArenaSessionTests.enter(helper, player);
             kill(helper, player);
             helper.assertTrue(ArenaLoadout.choose(player, ARCHER, ArenaKitsPayload.Context.RESPAWN) == null, "achat refusé");
