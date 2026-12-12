@@ -18,6 +18,7 @@ final class ZoneMusicInstance extends AbstractTickableSoundInstance
     private final ResourceLocation event;
     private final Voice voice;
     private int age;
+    private int polls;
 
     /**
      * @param loop    true for the city's theme, which plays until the player leaves
@@ -68,6 +69,15 @@ final class ZoneMusicInstance extends AbstractTickableSoundInstance
     void cut()
     {
         stop();
+    }
+
+    /**
+     * Counts ClientMusic's looks at this track, which go on even when the engine never plays it (Music slider at zero):
+     * such a track never ticks, so its own age stays at zero.
+     */
+    int poll()
+    {
+        return ++polls;
     }
 
     ResourceLocation event()

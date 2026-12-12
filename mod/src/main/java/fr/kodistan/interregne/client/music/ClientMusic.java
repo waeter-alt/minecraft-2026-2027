@@ -224,11 +224,11 @@ public final class ClientMusic
             // A game's music starts with the game, the city's at the zone's edge; a colony's after crossing in for good
             gap = now == MusicSource.CITY ? CITY_FIRST : now == MusicSource.COLONY ? between(COLONY_FIRST_MIN, COLONY_FIRST_MAX) : 0;
         }
-        FADING.removeIf(track -> track.isStopped() || (track.age() > SETTLE_TICKS && !sounds.isActive(track)));
+        FADING.removeIf(track -> track.isStopped() || (track.poll() > SETTLE_TICKS && !sounds.isActive(track)));
         if (current != null)
         {
             // Never two tracks at once: the new one waits, silent, until the last one has faded out
-            current.voice().hold(Voice.mustWait(FADING.stream().map(ZoneMusicInstance::voice).toList()));
+            current.voice().hold(othersAudible(sounds));
         }
         if (current != null && current.age() > SETTLE_TICKS && !sounds.isActive(current))
         {
@@ -264,13 +264,22 @@ public final class ClientMusic
             lastColonyTrack = track;
         }
         // Only the city's theme loops: a game lasts its track, a colony draws a new track after each one
-        current = new ZoneMusicInstance(eventId(track), owner == MusicSource.CITY, Voice.mustWait(FADING.stream().map(ZoneMusicInstance::voice).toList()));
+        current = new ZoneMusicInstance(eventId(track), owner == MusicSource.CITY, othersAudible(sounds));
         sounds.play(current);
         if (owner == MusicSource.MINIGAME)
         {
             miniJeuJoue = true;
             InterregneMod.LOGGER.info("Musique de mini-jeu « {} » : démarrage", track);
         }
+    }
+
+    /**
+     * Whether a track fading out is still heard. Only those the sound engine plays: one it skipped (Music slider at zero)
+     * never ticks, never fades and would hold the next track for good.
+     */
+    private static boolean othersAudible(final SoundManager sounds)
+    {
+        return Voice.mustWait(FADING.stream().filter(sounds::isActive).map(ZoneMusicInstance::voice).toList());
     }
 
     private static void fadeCurrentOut(final int ticks)

@@ -10,6 +10,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.level.GameType;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -29,8 +30,8 @@ import java.util.Locale;
  * tick, where the player is, whether the music counts them inside, and the volume of every zone track
  * ({@code musicprobe/trace.tsv}). It proves the theme starts three quarters across the bridge with a fade in, and stops
  * with a fade out on the way out. Then it plays a whole game at the shooting stand, paid like a player would, from inside
- * the city: the theme must fade away before the game's track is heard, and come back with a fade in after the game. The master volume stays at zero the whole time (the listener's gain only: the tracks
- * still play, at their own volume, for nobody), so a hidden test client is silent too.
+ * the city: the theme must fade away before the game's track is heard, and come back with a fade in after the game. The listener's gain stays at -80 dB the whole time (not in the options: the tracks still
+ * play, at their own volume, for nobody), so a hidden test client is silent too.
  * <p>
  * Start: open a world with a city zone (UiShot {@code world=Cite_test_80}, {@code screen=none}), then drop an empty
  * {@code musicprobe/request.properties} in the client's game directory. Done: {@code musicprobe/done.txt}; the client quits.
@@ -58,6 +59,18 @@ public final class MusicProbe
     private static double fountainZ;
     private static double fountainY = -42;
     private static double bridgeOut;
+    /**
+     * The listener's gain for the whole run: -80 dB, nothing anyone hears. Not zero, which makes the engine skip every new
+     * sound ("master volume was zero"), so nothing would play at all.
+     */
+    private static final float SILENT = 1.0E-4F;
+    /** A walk: 4.3 blocks a second. */
+    private static final double STEP = 4.3 / 20;
+    /** Height of the glide above the fountain's level: over the bridge's deck. */
+    private static final double PATH_Y = 6;
+    private static double pathZ;
+    private static double musicSlider = -1;
+    private static GameType gameMode = GameType.CREATIVE;
     private static final List<String> TRACE = java.util.Collections.synchronizedList(new ArrayList<>());
 
     private MusicProbe()
@@ -87,7 +100,7 @@ public final class MusicProbe
             if (requested)
             {
                 // Silent from the title screen on, before the world is even open
-                mc.getSoundManager().updateSourceVolume(SoundSource.MASTER, 0F);
+                mc.getSoundManager().updateSourceVolume(SoundSource.MASTER, SILENT);
                 if (ticks % 20 == 0 && mc.player != null && ClientMusic.probeZone() != null)
                 {
                     start(mc);
@@ -96,7 +109,7 @@ public final class MusicProbe
             return;
         }
         // Silent for whoever sits at the PC: the listener's gain, not the options (nothing written to options.txt)
-        mc.getSoundManager().updateSourceVolume(SoundSource.MASTER, 0F);
+        mc.getSoundManager().updateSourceVolume(SoundSource.MASTER, SILENT);
         final LocalPlayer player = mc.player;
         if (player == null)
         {
@@ -116,10 +129,9 @@ public final class MusicProbe
             }
             case WALK_IN ->
             {
-                walk(mc, player, 180F);
+                glide(mc, -STEP);
                 if (relZ < 190 || phaseTicks > 1200)
                 {
-                    stop(mc);
                     next(Phase.HOLD_IN);
                 }
             }
@@ -132,10 +144,9 @@ public final class MusicProbe
             }
             case WALK_OUT ->
             {
-                walk(mc, player, 0F);
+                glide(mc, STEP);
                 if (relZ > bridgeOut - 8 || phaseTicks > 1200)
                 {
-                    stop(mc);
                     next(Phase.HOLD_OUT);
                 }
             }
@@ -143,7 +154,10 @@ public final class MusicProbe
             {
                 if (phaseTicks >= HOLD_TICKS)
                 {
-                    server(mc, sp -> sp.teleportTo(sp.serverLevel(), fountainX + STAND_X, fountainY + STAND_Y, fountainZ + STAND_Z, 0F, 0F));
+                    server(mc, sp -> {
+                        sp.setGameMode(gameMode);
+                        sp.teleportTo(sp.serverLevel(), fountainX + STAND_X, fountainY + STAND_Y, fountainZ + STAND_Z, 0F, 0F);
+                    });
                     next(Phase.TO_STAND);
                 }
             }
@@ -219,7 +233,7 @@ public final class MusicProbe
                   + mc.options.getSoundSourceVolume(SoundSource.MUSIC) + ", fondu entrée/sortie " + fr.kodistan.interregne.music.Fade.IN_TICKS + "/"
                   + fr.kodistan.interregne.music.Fade.OUT_TICKS + " ticks");
         TRACE.add("# tick\tphase\tx\ty\tz (depuis la fontaine)\tzone\tsource\t[piste\tniveau\tvolume\tsens\tmoteur]...");
-        mc.getSoundManager().updateSourceVolume(SoundSource.MASTER, 0F);
+        mc.getSoundManager().updateSourceVolume(SoundSource.MASTER, SILENT);
         final MinecraftServer server = mc.getSingleplayerServer();
         final LocalPlayer player = mc.player;
         if (server == null || player == null)
@@ -229,9 +243,36 @@ public final class MusicProbe
         }
         final double x = fountainX + 0.5;
         final double z = fountainZ + bridgeOut + 6;
-        server(mc, sp -> sp.teleportTo(sp.serverLevel(), x, 80, z, 180F, 0F));
+        pathZ = z;
+        musicSlider = mc.options.getSoundSourceVolume(SoundSource.MUSIC);
+        // The engine skips every track with the Music slider at zero: at full for the probe, put back at the end (the master
+        // volume, at zero, keeps it silent)
+        mc.options.getSoundSourceOptionInstance(SoundSource.MUSIC).set(1.0);
+        server(mc, sp -> {
+            gameMode = sp.gameMode.getGameModeForPlayer();
+            // Through the bridge's chains and the bank's kerb at the speed of a walk: the zone only looks at x and z
+            sp.setGameMode(GameType.SPECTATOR);
+            sp.teleportTo(sp.serverLevel(), x, fountainY + PATH_Y, z, 180F, 0F);
+        });
         next(Phase.SETTLE);
         InterregneMod.LOGGER.info("[musicprobe] départ : {} {} (fontaine {} {})", x, z, fountainX, fountainZ);
+    }
+
+    /** Whether the mod's tracks reach the sound engine, or another mod cancels them on the way (logged once per track). */
+    @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.LOWEST)
+    public static void onPlay(final net.neoforged.neoforge.client.event.sound.PlaySoundEvent event)
+    {
+        if (phase == Phase.IDLE || phase == Phase.DONE || event.getOriginalSound() == null)
+        {
+            return;
+        }
+        final net.minecraft.resources.ResourceLocation id = event.getOriginalSound().getLocation();
+        if (id.getNamespace().equals(InterregneMod.MODID))
+        {
+            TRACE.add("# PlaySoundEvent " + id + " -> " + (event.getSound() == null ? "ANNULÉ par un mod" : event.getSound() == event.getOriginalSound() ? "inchangé" : "remplacé par " + event.getSound().getLocation())
+                      + ", curseur Musique " + Minecraft.getInstance().options.getSoundSourceVolume(SoundSource.MUSIC)
+                      + ", événement connu : " + (Minecraft.getInstance().getSoundManager().getSoundEvent(id) != null));
+        }
     }
 
     /** Runs this on the integrated server's thread, with the player's server side. */
@@ -252,16 +293,12 @@ public final class MusicProbe
         });
     }
 
-    private static void walk(final Minecraft mc, final LocalPlayer player, final float yaw)
+    private static void glide(final Minecraft mc, final double dz)
     {
-        player.setYRot(yaw);
-        player.setXRot(0F);
-        mc.options.keyUp.setDown(true);
-    }
-
-    private static void stop(final Minecraft mc)
-    {
-        mc.options.keyUp.setDown(false);
+        pathZ += dz;
+        final double x = fountainX + 0.5;
+        final double z = pathZ;
+        server(mc, sp -> sp.teleportTo(sp.serverLevel(), x, fountainY + PATH_Y, z, dz < 0 ? 180F : 0F, 0F));
     }
 
     private static void next(final Phase p)
@@ -272,8 +309,11 @@ public final class MusicProbe
 
     private static void finish(final Minecraft mc, final String why)
     {
-        stop(mc);
         phase = Phase.DONE;
+        if (musicSlider >= 0)
+        {
+            mc.options.getSoundSourceOptionInstance(SoundSource.MUSIC).set(musicSlider);
+        }
         try
         {
             Files.createDirectories(dir());
