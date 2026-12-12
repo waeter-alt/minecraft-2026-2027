@@ -1,0 +1,27 @@
+# [claude-build] poses RouteShot des Tenebres (arene_pvp_tenebres.py) : nom x y z yaw pitch [heure]
+# a prendre avec dimension=interregne:arene_tenebres, en premiere personne : .claude/oneshot/arenes-gameplay/controle-routeshot.sh
+# Le dome est ferme : les vues d'ensemble sont prises dedans, sous la voute (plafond vers y 106-109).
+# Poses zone-*-dedans : dans la zone, oeil a sol + 1,5 (pieds sous le sol de la zone, sinon la zone repousse le
+# spectateur), face au guichetier.
+ensemble-interieur -35.5 104.5 0.5 -90.8 24.9 18000
+ensemble-interieur-sud-ouest -25.5 105.5 15.5 -121.3 30.4
+ensemble-sud 0 104 38 180 30
+zone-est-dedans 38.5 99.5 -1.5 -21.8 7.4
+zone-est-vue-arene 24.5 88.6 0.5 -90.0 -25
+zone-sud-dedans -1.5 99.5 38.5 -68.2 7.4
+zone-sud-vue-arene 0.5 88.6 24.5 0.0 -25
+zone-ouest-dedans -38.5 99.5 -1.5 21.8 7.4
+zone-ouest-vue-arene -24.5 88.6 0.5 90.0 -25
+zone-nord-dedans -1.5 99.5 -38.5 -111.8 7.4
+zone-nord-vue-arene -0.5 88.6 -24.5 -180.0 -25
+sanctuaire-flamme 0 93.6 -9 0 15
+joueur-cour 18 88.7 18 135 0
+joueur-ruines -20 88.6 10 -60 0
+joueur-tour 23 88.6 -30 -150 -10
+# Panne tenue active (10 min) : lumieres coupees, Obscurite sur le spectateur qui a rejoint, flamme apparue au sanctuaire,
+# ondes de bruit relancees toutes les 20 s devant le spectateur
+#! passe|panne|panne-|oui|blackoutDuration=600|arene dev evenement panne actif;arene dev gimmick flamme;arene dev gimmick onde|arene dev gimmick onde|400
+panne-joueur-cour 18 88.7 18 135 0 18000
+panne-joueur-ruines -20 88.6 10 -60 0
+panne-sanctuaire-flamme 0 93.6 -9 0 15
+panne-ensemble-interieur -35.5 104.5 0.5 -90.8 24.9

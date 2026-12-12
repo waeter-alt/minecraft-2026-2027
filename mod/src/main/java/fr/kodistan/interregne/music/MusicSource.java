@@ -10,6 +10,10 @@ public enum MusicSource
      */
     MINIGAME("Mini-jeu"),
     /**
+     * Inside a PvP arena: its own pool, over the city and the colonies.
+     */
+    ARENE("Arène"),
+    /**
      * The imperial city: one theme, looped, over everything else.
      */
     CITY("Cité impériale"),

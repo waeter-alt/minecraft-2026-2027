@@ -14,6 +14,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ChunkTrackingView;
 import net.minecraft.server.level.ServerLevel;
@@ -26,6 +28,7 @@ import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.level.Level;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -68,6 +71,7 @@ import java.util.stream.Stream;
  * show=true                      (optional: the routes rise through a real site instead of being laid at once)
  * home=x,y,z,yaw,pitch           (optional: where the player is left at the end, in creative — with quit=true
  *                                 the world is saved that way, ready to be opened and played)
+ * dimension=interregne:arene_portes (optional: the dimension the poses are taken in, the overworld otherwise)
  * size=1280x720                  (optional: window size)
  * settle=60                      (optional: ticks to wait at least after each teleport)
  * quit=true                      (optional: close the game once done)
@@ -115,6 +119,7 @@ public final class RouteShot
     private static boolean savedTutorial;
     private static int ticks;
     private static String world;
+    private static ResourceKey<Level> dimension = Level.OVERWORLD;
     private static boolean worldAsked;
     private static int width;
     private static int height;
@@ -236,6 +241,7 @@ public final class RouteShot
         optionsSaved = false;
         started = System.currentTimeMillis();
         world = props.getProperty("world", "").trim();
+        dimension = ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(props.getProperty("dimension", "minecraft:overworld").trim()));
         final String[] size = props.getProperty("size", "1280x720").trim().split("x");
         width = Integer.parseInt(size[0].trim());
         height = Integer.parseInt(size[1].trim());
@@ -726,7 +732,8 @@ public final class RouteShot
             if (player != null)
             {
                 // The pose is where the camera is: the player's feet go one eye height lower
-                player.teleportTo(server.overworld(), pose.x(), pose.y() - player.getEyeHeight(), pose.z(), offAxis(pose.yaw()), pose.pitch());
+                final ServerLevel level = server.getLevel(dimension);
+                player.teleportTo(level == null ? server.overworld() : level, pose.x(), pose.y() - player.getEyeHeight(), pose.z(), offAxis(pose.yaw()), pose.pitch());
             }
         });
         ticks = 0;
@@ -765,13 +772,18 @@ public final class RouteShot
         final int viewDistance = mc.options.getEffectiveRenderDistance();
         final int cx = mc.player.chunkPosition().x;
         final int cz = mc.player.chunkPosition().z;
+        // The server sends a rounded view, not a square: the corners of the square ring never arrive, and counting them made every
+        // pose wait out its whole timeout (60 chunks "missing" at distance 16), so a complete view could not be told from a broken one
+        final int serverDistance = mc.getSingleplayerServer().getPlayerList().getViewDistance();
         int missing = 0;
         for (int dx = -viewDistance; dx <= viewDistance; dx++)
         {
             for (int dz = -viewDistance; dz <= viewDistance; dz++)
             {
+                // Inside the client's view and the server's rounded one: a chunk outside either never comes
                 if (ChunkTrackingView.isInViewDistance(cx, cz, viewDistance, cx + dx, cz + dz)
-                      && mc.level.getChunkSource().getChunk(cx + dx, cz + dz, net.minecraft.world.level.chunk.status.ChunkStatus.FULL, false) == null)
+                    && ChunkTrackingView.isWithinDistance(cx, cz, serverDistance, cx + dx, cz + dz, true)
+                    && mc.level.getChunkSource().getChunk(cx + dx, cz + dz, net.minecraft.world.level.chunk.status.ChunkStatus.FULL, false) == null)
                 {
                     missing++;
                 }

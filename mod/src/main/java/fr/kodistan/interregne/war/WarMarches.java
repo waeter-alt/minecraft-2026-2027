@@ -78,6 +78,12 @@ public final class WarMarches
         return MARCHES.stream().anyMatch(m -> m.attacker == attacker && m.defender == defender);
     }
 
+    /** Whether troops march from or against this colony. */
+    public static boolean involves(final int colony)
+    {
+        return MARCHES.stream().anyMatch(m -> m.attacker == colony || m.defender == colony);
+    }
+
     /**
      * Takes the chosen soldiers out of the attacker's garrison (best levels first) and sets them on the road.
      *

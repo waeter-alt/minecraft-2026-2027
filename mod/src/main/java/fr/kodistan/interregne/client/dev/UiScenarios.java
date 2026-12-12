@@ -92,6 +92,8 @@ import java.util.function.Supplier;
  * tutorial suspended.</li>
  * <li>{@code liaison*}, {@code niveau*}: the Spell Binding Table and the level-up screen, see LiaisonUiShots and
  * NiveauUiShots.</li>
+ * <li>{@code arene-respawn}: the arena respawn screen (countdown, spawn map), over the terrain around the player.</li>
+ * <li>{@code arene-…}: the other PvP mode captures, listed in {@code client/dev/arena} (one file per feature).</li>
  * </ul>
  * Names of the real colony's data are captured as they are; fake states exist where the real colony can't show them.
  * <p>
@@ -493,6 +495,12 @@ public final class UiScenarios
                     targets.add(new Target("respawn-gold", 4, () -> fr.kodistan.interregne.client.war.AssaultDeathScreen.openDemo(0, 8_000, "l'hôtel de ville de Valombre", colony.getTownHall().getPosition())));
                     targets.add(new Target("respawn-ready", 40, () -> fr.kodistan.interregne.client.war.AssaultDeathScreen.openDemo(0, 8_000, "l'hôtel de ville de Valombre", colony.getTownHall().getPosition())));
                 }
+                case "arene-respawn" -> {
+                    // Killed by a player, the farthest spawn preselected; then a death nobody gets credit for, the long-named killer case
+                    targets.add(new Target("arene-respawn", 20, () -> fr.kodistan.interregne.client.arena.ArenaRespawnScreen.openDemo("Duncan", 2, 2600)));
+                    targets.add(new Target("arene-respawn-chute", 20, () -> fr.kodistan.interregne.client.arena.ArenaRespawnScreen.openDemo("", 0, 3600)));
+                    targets.add(new Target("arene-respawn-nom-long", 20, () -> fr.kodistan.interregne.client.arena.ArenaRespawnScreen.openDemo("Chevalier_de_Brumeval", 3, 1900)));
+                }
                 case "war" -> {
                     // Settled long enough for the title pop and every figure's count-up to finish
                     targets.add(new Target("war-recap-victory", 60, () -> fr.kodistan.interregne.client.war.WarRecapScreen.open(fakeRecap(true, fr.kodistan.interregne.network.WarRecapPayload.CONQUEST))));
@@ -506,7 +514,13 @@ public final class UiScenarios
                     targets.add(new Target("war-recap-defense-aid-win", 60, () -> fr.kodistan.interregne.client.war.WarRecapScreen.open(withAid(fakeRecap(true, fr.kodistan.interregne.network.WarRecapPayload.ABANDON)))));
                     targets.add(new Target("war-recap-break", 60, () -> fr.kodistan.interregne.client.war.WarRecapScreen.open(fakeRecap(true, fr.kodistan.interregne.network.WarRecapPayload.BREAK))));
                 }
-                default -> throw new IllegalArgumentException("Unknown screen " + spec);
+                default -> {
+                    // The PvP mode's captures, one file per feature (client/dev/arena)
+                    if (!fr.kodistan.interregne.client.dev.arena.ArenaShots.add(targets, spec))
+                    {
+                        throw new IllegalArgumentException("Unknown screen " + spec);
+                    }
+                }
             }
         }
         return targets;

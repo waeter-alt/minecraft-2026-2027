@@ -56,12 +56,12 @@ class TrackPoolsTest
     {
         final ZoneTracker tracker = new ZoneTracker();
         final CityZone city = new CityZone("minecraft:overworld", 0, 0, 100);
-        assertEquals(MusicSource.CITY, tracker.update(city, "minecraft:overworld", 0, 0, true, true, true, false));
-        assertEquals(MusicSource.MINIGAME, tracker.update(city, "minecraft:overworld", 0, 0, true, true, true, true), "a game under way wins over the city");
+        assertEquals(MusicSource.CITY, tracker.update(city, "minecraft:overworld", 0, 0, true, true, true, false, false, false));
+        assertEquals(MusicSource.MINIGAME, tracker.update(city, "minecraft:overworld", 0, 0, true, true, true, true, false, false), "a game under way wins over the city");
         assertTrue(tracker.silencesVanilla());
-        assertEquals(MusicSource.CITY, tracker.update(city, "minecraft:overworld", 0, 0, true, true, true, false), "the game over, the city takes the music back");
-        assertEquals(MusicSource.MINIGAME, tracker.update(null, "minecraft:overworld", 500, 500, false, false, false, true), "anywhere, not only in the city");
-        assertEquals(MusicSource.SURVIVAL, tracker.update(null, "minecraft:overworld", 500, 500, false, false, false, false));
+        assertEquals(MusicSource.CITY, tracker.update(city, "minecraft:overworld", 0, 0, true, true, true, false, false, false), "the game over, the city takes the music back");
+        assertEquals(MusicSource.MINIGAME, tracker.update(null, "minecraft:overworld", 500, 500, false, false, false, true, false, false), "anywhere, not only in the city");
+        assertEquals(MusicSource.SURVIVAL, tracker.update(null, "minecraft:overworld", 500, 500, false, false, false, false, false, false));
         assertTrue(tracker.silencesVanilla(), "Minecraft's music waits a moment after the game, as after a zone");
     }
 

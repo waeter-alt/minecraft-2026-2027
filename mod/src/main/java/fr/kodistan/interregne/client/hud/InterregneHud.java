@@ -163,7 +163,8 @@ public final class InterregneHud
     private static void render(final GuiGraphics graphics, final DeltaTracker delta)
     {
         final Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.player == null || minecraft.options.hideGui || minecraft.getDebugOverlay().showDebugScreen())
+        if (minecraft.player == null || minecraft.options.hideGui || minecraft.getDebugOverlay().showDebugScreen()
+            || fr.kodistan.interregne.client.arena.ClientArena.inArena())
         {
             return;
         }
@@ -305,7 +306,8 @@ public final class InterregneHud
     private static void renderCrates(final GuiGraphics graphics, final DeltaTracker delta)
     {
         final Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.player == null || minecraft.options.hideGui || minecraft.getDebugOverlay().showDebugScreen())
+        if (minecraft.player == null || minecraft.options.hideGui || minecraft.getDebugOverlay().showDebugScreen()
+            || fr.kodistan.interregne.client.arena.ClientArena.inArena())
         {
             return;
         }
@@ -345,7 +347,8 @@ public final class InterregneHud
     private static void renderKeyHints(final GuiGraphics graphics, final DeltaTracker delta)
     {
         final Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.player == null || minecraft.options.hideGui || minecraft.getDebugOverlay().showDebugScreen())
+        if (minecraft.player == null || minecraft.options.hideGui || minecraft.getDebugOverlay().showDebugScreen()
+            || fr.kodistan.interregne.client.arena.ClientArena.inArena())
         {
             return;
         }

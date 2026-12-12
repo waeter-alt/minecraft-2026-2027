@@ -68,6 +68,7 @@ public final class MusicDebugCommand
         final List<String> pool = switch (owner)
         {
             case MINIGAME -> ClientMusic.pool(TrackPools.MINIGAME);
+            case ARENE -> ClientMusic.pool("arene");
             case CITY -> ClientMusic.pool(TrackPools.CITY);
             case COLONY -> ClientMusic.pool(TrackPools.COLONY);
             case SURVIVAL -> ClientMusic.pool(TrackPools.CREATIVE);

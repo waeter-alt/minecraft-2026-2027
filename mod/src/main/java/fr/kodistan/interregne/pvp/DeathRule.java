@@ -2,6 +2,7 @@ package fr.kodistan.interregne.pvp;
 
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.arena.ArenaDimensions;
 import fr.kodistan.interregne.economy.CoinItem;
 import fr.kodistan.interregne.economy.Wallet;
 import net.minecraft.ChatFormatting;
@@ -66,7 +67,8 @@ public final class DeathRule
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onDeath(final LivingDeathEvent event)
     {
-        if (!(event.getEntity() instanceof ServerPlayer player) || !Config.DEATH_RULE.get())
+        // In an arena nothing is lost: death is cancelled there, and a real one that gets through ends the game
+        if (!(event.getEntity() instanceof ServerPlayer player) || !Config.DEATH_RULE.get() || ArenaDimensions.isArena(player.level()))
         {
             return;
         }

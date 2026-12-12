@@ -1,0 +1,41 @@
+# [claude-build] arene_pvp_feu.py : poses RouteShot de l'arene du Feu : nom x y z yaw pitch [heure]
+# dimension=interregne:arene_feu. Prises en premiere personne par .claude/oneshot/arenes-gameplay/controle-routeshot.sh
+# Poses *_dedans : dans la loge, oeil a sol + 1,5 (pieds sous le sol de la zone, sinon la zone repousse le spectateur
+# qui a rejoint l'arene), face au guichet et a son guichetier. *_vue_arene : depuis l'apparition, vers la sortie.
+vue_ensemble_sud 0 150 75 180 50 6000
+vue_ensemble_est 80 130 10 90 35
+vue_haut 0 175 1 180 89
+loge_est_dedans 42.5 102.5 -1.5 -21.8 7.4
+loge_est_vue_arene 46.5 102.5 0.5 90 8
+loge_est_depuis_arene 23.5 93 0.5 270 -20
+loge_ouest_dedans -42.5 102.5 -2.5 21.8 7.4
+loge_ouest_vue_arene -46.5 102.5 -0.5 -90 8
+loge_ouest_depuis_arene -23.5 93 -0.5 90 -20
+loge_sud_dedans -1.5 102.5 42.5 -68.2 7.4
+loge_sud_vue_arene 0.5 102.5 46.5 180 8
+loge_sud_depuis_arene 0.5 93 23.5 360 -20
+loge_nord_dedans -2.5 102.5 -42.5 -111.8 7.4
+loge_nord_vue_arene -0.5 102.5 -46.5 0 8
+loge_nord_depuis_arene -0.5 93 -23.5 180 -20
+forge_enclume 0.5 97 14.5 180 15
+forge_table_hauteur_joueur 3.5 94.62 0.5 90 0
+cheminee_18_bouche 13.3 66.6 3.8 288 10
+cheminee_18_sortie 15.5 91 3 90 30
+cheminee_103_bouche -4.4 66.6 13.4 13 10
+cheminee_103_sortie 2.5 91 10 90 30
+lac_ilot 11.5 72 -0.5 90 18
+pont_est_hauteur_joueur 22.1 88.77 0.5 270 5
+pont_sud_hauteur_joueur 0.5 88.77 22.1 360 5
+# Eruption tenue active (10 min), lave montee d'un coup, bombes relancees toutes les 3 s, Forge capturee par le spectateur
+#! passe|eruption|eruption_|oui|eruptionDuration=600|arene dev evenement eruption actif;arene dev gimmick montee;execute as @a run arene dev objectif forge capturer|arene dev gimmick bombe|60
+eruption_ensemble_sud 0 150 75 180 50 6000
+eruption_vue 30 125 45 145 35
+eruption_forge 20.5 95 20.5 135 4
+eruption_pont_est 22.1 90.5 0.5 270 10
+eruption_lac 11.5 72 -0.5 90 18
+# Forge ardente : camp de la Forge insensible a la lave, braises et fumee (retours 1, point 1)
+#! passe|forge-ardente|forge-ardente-|oui|eruptionDuration=600|arene dev evenement eruption actif;arene dev gimmick montee;execute as @a run arene dev objectif forge capturer|execute as @a run arene dev objectif forge capturer|100
+forge-ardente-forge 20.5 95 20.5 135 4
+forge-ardente-lac 11.5 72 -0.5 90 18
+forge-ardente-lave_dessus 11.5 78 -0.5 90 60
+forge-ardente-pont_est 22.1 90.5 0.5 270 10

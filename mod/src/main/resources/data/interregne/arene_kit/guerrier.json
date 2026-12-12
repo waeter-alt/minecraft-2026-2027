@@ -1,0 +1,15 @@
+{
+  "nom": "Guerrier",
+  "icone": "rogues:iron_double_axe",
+  "prix": 30,
+  "ordre": 60,
+  "objets": [
+    { "case": "barre:0", "pile": { "id": "rogues:iron_double_axe" } },
+    { "case": "main_gauche", "pile": { "id": "spell_engine:spell_book", "components": { "spell_engine:spell_container": { "pool": "rogues:spell_book/warrior", "slot": "offhand", "spell_ids": ["rogues:throw", "rogues:throw_net", "rogues:charge", "rogues:shout", "rogues:last_stand", "rogues:mortal_strike"] }, "spell_engine:item_model": "rogues:item/spell_book/warrior", "minecraft:item_name": "{\"translate\": \"item.rogues.spell_book/warrior\"}" } } },
+    { "case": "barre:8", "pile": { "id": "minecraft:bread", "count": 4 } },
+    { "case": "tete", "pile": { "id": "rogues:warrior_armor_head" } },
+    { "case": "torse", "pile": { "id": "rogues:warrior_armor_chest" } },
+    { "case": "jambes", "pile": { "id": "rogues:warrior_armor_legs" } },
+    { "case": "pieds", "pile": { "id": "rogues:warrior_armor_feet" } }
+  ]
+}

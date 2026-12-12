@@ -1,0 +1,16 @@
+{
+  "nom": "Archère",
+  "icone": "archers:composite_longbow",
+  "prix": 30,
+  "ordre": 40,
+  "objets": [
+    { "case": "barre:0", "pile": { "id": "archers:composite_longbow" } },
+    { "case": "barre:1", "pile": { "id": "minecraft:iron_sword" } },
+    { "case": "main_gauche", "pile": { "id": "spell_engine:spell_book", "components": { "spell_engine:spell_container": { "pool": "archers:spell_book/archer", "slot": "offhand", "spell_ids": ["archers:power_shot", "archers:entangling_roots", "archers:barrage", "archers:rain_of_arrows", "archers:magic_arrow", "archers:spirit_wolf"] }, "spell_engine:item_model": "archers:item/spell_book/archer", "minecraft:item_name": "{\"translate\": \"item.archers.spell_book/archer\"}" } } },
+    { "case": "barre:8", "pile": { "id": "minecraft:bread", "count": 4 } },
+    { "case": "tete", "pile": { "id": "archers:archer_armor_head" } },
+    { "case": "torse", "pile": { "id": "archers:archer_armor_chest" } },
+    { "case": "jambes", "pile": { "id": "archers:archer_armor_legs" } },
+    { "case": "pieds", "pile": { "id": "archers:archer_armor_feet" } }
+  ]
+}

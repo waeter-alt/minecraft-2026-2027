@@ -32,6 +32,8 @@ Contexte : mod NeoForge custom (`mod/`) pour un serveur Minecraft communautaire 
 
 Tout ce qui sert à développer ou tester (mods installés, configs, options, mondes de test, outils) doit pouvoir être reconstruit **depuis un simple clone** par `./gradlew syncEnv`. Si une ressource n'existe que sur la machine de quelqu'un, c'est un bug à corriger dans la foulée, pas une surprise à découvrir plus tard. Détail technique : `mod/env.gradle` et le dossier `mod/env/`.
 
+Exception voulue : le pack de l'annonceuse de l'arène (`interregne/annonceuse/`) est privé, construit par `./gradlew annonceusePrivee` depuis `atelier/arenePVP/sorted/`, jamais commité ; tout marche sans lui, et `checkEnv` ne le signale pas.
+
 ### Mettre à jour mon environnement (séquence pour l'agent)
 
 À suivre dans l'ordre quand l'utilisateur demande de se mettre à jour / d'avoir le même environnement que Duncan, et après chaque `git pull` qui touche `mod/env/`, `launcher/pack/` ou `mod/build.gradle` :
@@ -48,7 +50,7 @@ Aucune étape ne demande à l'utilisateur de créer un monde, copier un fichier 
 
 ### Quand on ajoute une ressource (obligatoire, pour Duncan comme pour Luca, humain ou agent)
 
-- **Nouveau mod tiers** : entrée `launcher/pack/mods/<slug>.pw.toml` (URL + hash, comme les autres) **et** une ligne `client <slug>` (ou `server`/`both`) dans `mod/env/mods.txt` (plus `gametest <slug>` si les GameTests en ont besoin, ils tournent dans `run/gametest/mods`). Mod ou jar versionné dans le repo : ligne `local:<chemin depuis la racine>`.
+- **Nouveau mod tiers** : entrée `launcher/pack/mods/<slug>.pw.toml` (URL + hash, comme les autres) **et** une ligne `client <slug>` (ou `server`/`both`) dans `mod/env/mods.txt`. Mod ou jar versionné dans le repo : ligne `local:<chemin depuis la racine>`. Mod dont un GameTest a besoin : ligne `gametest <slug>` en plus (installée dans `run/gametest/mods` avant chaque `runGameTestServer`).
 - **Réglage de config** qui compte pour les tests : `./gradlew captureConfig`, puis commit de `mod/env/config/`.
 - **Nouveau morceau de musique** (cité impériale, colonies, mélange créatif, mini-jeux de la cité) : jamais dans le jar du mod ni dans git. `./gradlew publishMusique -Pfichier=<chemin.ogg> -Ppool=cite|colonie|creatif|minijeu -Pnom=<nom>` (pool `minijeu` : `-Pnom` = le nom que le jeu demande, ex. `stand_de_tir`) l'envoie en release GitHub « env-musiques » et écrit sa méta (URL + hash) et son entrée de sons dans `launcher/pack/interregne/musiques/` ; commiter ce dossier, puis `launcher/scripts/refresh-index.ps1`. La commande écrit aussi la durée du morceau dans `mod/src/main/resources/data/interregne/musiques/durees.json`, à commiter avec (un mini-jeu cale sa partie dessus ; `./gradlew musiqueDurees` la recalcule, `checkEnv` signale un écart). Le mod active seul ce pack depuis `<dossier du jeu>/interregne/musiques/`, que `syncEnv` reconstruit. Détail : `mod/docs/musiques.md`.
 - **Nouvelle version d'un de NOS mods déjà sur le serveur** (donjon, qui contient le Grappin…) : `./gradlew publishMod -Pfichier=<chemin du jar>` (version montée dans son `neoforge.mods.toml`, jamais une version déjà publiée). La release `<modId>-<version>` apparaît dans l'onglet Mods du panneau du serveur : « Mettre à jour » ouvre la PR du pack des joueurs, Duncan fusionne, puis « Installer sur le serveur ». Ne jamais poser le jar à la main sur le serveur : un serveur en avance sur le pack refuse tous les joueurs.

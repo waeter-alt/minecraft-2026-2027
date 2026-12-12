@@ -1,6 +1,6 @@
 # Mods installés dans run/client/mods et/ou run/server/mods par ./gradlew syncEnv
 # Format : <cible> <source>   (cible = client | server | both | gametest)
-#   gametest = run/gametest/mods, pour les GameTests qui ont besoin du mod (à ajouter en plus de both/server)
+#   gametest = run/gametest/mods, chargé par runGameTestServer : seulement ce qu'un GameTest exige
 #   source = slug d'une entrée de launcher/pack/mods/<slug>.pw.toml (URL + hash vérifié)
 #          ou local:<chemin depuis la racine du repo> pour un jar versionné dans le repo
 # Un mod utilisé pour tester DOIT être déclaré ici (voir CLAUDE.md, « Environnement partagé »).
@@ -72,12 +72,10 @@ both architectury-api
 both local:mod/libs/multipiston-1.2.58-1.21.1.jar
 both local:launcher/pack/files/kodistan-packs-1.0.0.jar
 
-# Sorts : SpellCostTests (GameTest) lance un vrai sort des Wizards, sans rune
-gametest spell-engine
-gametest spell-power
-gametest cloth-config
-gametest playeranimator
-gametest runes
-gametest wizards
-gametest armor-model-api
-gametest structure-pool-api
+# Les tests d'arène sauvegardent et rendent les emplacements Accessories (ArenaSessionTests) : Accessories et sa bibliothèque owo
+gametest accessories
+gametest owo-lib
+# L'équipement d'arène (grappin, paravoile, cape lestée) et le crochet retiré des zones sûres : le mod donjon (exige Accessories),
+# même version que le jeu
+gametest local:atelier/exports/donjon-4.32.0.jar
+# Les sorts de zone entre camps (ArenaCombatTests) utilisent la pile Spell Engine déclarée plus haut (lignes gametest du RPG)
