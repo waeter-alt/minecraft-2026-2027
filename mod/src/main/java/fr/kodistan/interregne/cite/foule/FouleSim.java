@@ -27,7 +27,16 @@ public final class FouleSim
     /** The children's role, out of {@link #ROLES}: they have their own lines and none of the adults' skins. */
     public static final String ROLE_ENFANT = "enfant";
     public static final double PART_ENFANTS = 0.3;
-    public static final List<String> PEAUX_ADULTES = ROLES;
+    /**
+     * The adults' skins by role: a role keeps its look (its lines go with it), each with several skins so the streets are
+     * not walked by a few clones; the bourgeois' second coat is the courtier's, the passer-by's the minstrel's.
+     */
+    public static final java.util.Map<String, List<String>> PEAUX_PAR_ROLE = java.util.Map.of(
+      "passant", List.of("passant", "menestrel"),
+      "passante", List.of("passante"),
+      "bourgeois", List.of("bourgeois", "courtisan"),
+      "ouvrier", List.of("ouvrier"));
+    public static final List<String> PEAUX_ADULTES = List.of("passant", "passante", "bourgeois", "ouvrier", "courtisan", "menestrel");
     public static final List<String> PEAUX_ENFANTS = List.of("enfant_garcon", "enfant_fille", "enfant_mousse");
     /** Most the seam left by a turn at a crossing shrinks in a tick (blocks, in a straight line). */
     public static final double RACCORD_MAX = 0.03;
@@ -41,6 +50,15 @@ public final class FouleSim
     private static final double CHANCE_BIFURQUE = 0.3;
     /** Cells walked after a turn at a crossing before the next one is considered. */
     private static final int APRES_BIFURCATION = 6;
+    /**
+     * Nobody walks through anybody: one who has another body less than {@link #AVANT} ahead and less than
+     * {@link #LARGEUR} to the side waits, and turns back after {@link #ATTENTE_MAX} ticks or so (two face to face on a
+     * narrow way). Places are those the client draws, side step of {@link FouleLissage} included, as near as the
+     * simulation can tell without reading blocks.
+     */
+    public static final double AVANT = 0.7;
+    public static final double LARGEUR = 0.55;
+    public static final int ATTENTE_MAX = 40;
 
     public static final class Passant
     {
@@ -51,6 +69,8 @@ public final class FouleSim
         /** The id of the skin worn: textures/entity/foule/&lt;id&gt;.png, or textures/entity/vendeur/&lt;id&gt;.png for an adult. */
         public final String peau;
         public final double vitesse;
+        /** Its own side of the way, from -1 to 1, as {@link FouleLissage} takes it. */
+        final double cote;
         private long rng;
         int voie;
         double s;
@@ -59,6 +79,11 @@ public final class FouleSim
         int calme;
         int cellule;
         boolean ralenti;
+        boolean bloque;
+        int attente;
+        /** The side step the client takes, as near as can be told without blocks: aimed and worn like FouleLissage's. */
+        double sx;
+        double sz;
         double x;
         double y;
         double z;
@@ -84,7 +109,9 @@ public final class FouleSim
             h = (h ^ (h >>> 33)) * 0xC4CEB9FE1A85EC53L;
             h ^= h >>> 33;
             this.role = enfant ? ROLE_ENFANT : adulte;
-            this.peau = enfant ? PEAUX_ENFANTS.get((int) Math.floorMod(h, (long) PEAUX_ENFANTS.size())) : adulte;
+            final List<String> peaux = enfant ? PEAUX_ENFANTS : PEAUX_PAR_ROLE.get(adulte);
+            this.peau = peaux.get((int) Math.floorMod(h, (long) peaux.size()));
+            this.cote = ((FouleLissage.hache(graine) & 0xFFFF) / 65535.0) * 2 - 1;
         }
 
         long next()
@@ -145,6 +172,12 @@ public final class FouleSim
             return ralenti;
         }
 
+        /** Waits this tick: somebody stands just ahead. */
+        public boolean bloque()
+        {
+            return bloque;
+        }
+
         public int voie()
         {
             return voie;
@@ -163,6 +196,10 @@ public final class FouleSim
     private long refus;
     private long ticks;
     private long bifurcations;
+    private long attentes;
+    private long demiTours;
+    /** Off only in the tests, to measure the crowd walking through itself as before. */
+    boolean evite = true;
 
     public FouleSim(final FouleGraphe clipped, final FouleZones zones, final long graine)
     {
@@ -247,6 +284,17 @@ public final class FouleSim
         return bifurcations;
     }
 
+    /** Ticks spent waiting behind somebody, and turns back after a wait, since the start. */
+    public long attentes()
+    {
+        return attentes;
+    }
+
+    public long demiTours()
+    {
+        return demiTours;
+    }
+
     /** One tick for everybody. */
     public void step()
     {
@@ -261,11 +309,20 @@ public final class FouleSim
     {
         ticks++;
         ralentir();
+        if (evite)
+        {
+            bloquer(actif);
+        }
         final boolean tourLointain = lointains <= 1 || ticks % lointains == 0;
         for (final Passant p : passants)
         {
-            if (actif.test(p))
+            if (actif.test(p) && p.bloque)
             {
+                attendre(p);
+            }
+            else if (actif.test(p))
+            {
+                p.attente = 0;
                 avancer(p, p.ralenti ? p.vitesse * 0.35 : p.vitesse);
             }
             else if (tourLointain)
@@ -311,6 +368,100 @@ public final class FouleSim
                     }
                 }
             }
+        }
+    }
+
+    /**
+     * Marks who has a body just ahead, among those {@code actif} picks. Each is taken where the client draws it: on the
+     * way, plus the seam, plus its side step across the way ({@link FouleLissage#COTE} times its side, all of it while
+     * slowed), so two who walk the same way on its two sides pass each other.
+     */
+    private void bloquer(final java.util.function.Predicate<Passant> actif)
+    {
+        final int n = passants.length;
+        final double[] ex = new double[n];
+        final double[] ez = new double[n];
+        final double[] hx = new double[n];
+        final double[] hz = new double[n];
+        final Long2ObjectOpenHashMap<it.unimi.dsi.fastutil.ints.IntArrayList> grille = new Long2ObjectOpenHashMap<>();
+        for (int i = 0; i < n; i++)
+        {
+            final Passant p = passants[i];
+            final double yaw = Math.toRadians(p.lacet);
+            hx[i] = -Math.sin(yaw);
+            hz[i] = Math.cos(yaw);
+            double ax = Math.cos(yaw);
+            double az = Math.sin(yaw);
+            if (ax < -1e-6 || (Math.abs(ax) <= 1e-6 && az < 0))
+            {
+                ax = -ax;
+                az = -az;
+            }
+            final double cote = actif.test(p) ? (p.ralenti ? Math.copySign(1, p.cote) : p.cote) * FouleLissage.COTE : 0;
+            final double vx = ax * cote - p.sx;
+            final double vz = az * cote - p.sz;
+            final double e = Math.hypot(vx, vz);
+            final double f = e <= FouleLissage.COTE_MAX ? 1 : FouleLissage.COTE_MAX / e;
+            p.sx += vx * f;
+            p.sz += vz * f;
+            ex[i] = p.x() + p.sx;
+            ez[i] = p.z() + p.sz;
+            grille.computeIfAbsent(cle((int) Math.floor(ex[i]), (int) Math.floor(ez[i])), k -> new it.unimi.dsi.fastutil.ints.IntArrayList()).add(i);
+        }
+        for (int i = 0; i < n; i++)
+        {
+            final Passant a = passants[i];
+            a.bloque = false;
+            if (a.pause > 0 || !actif.test(a))
+            {
+                continue;
+            }
+            final int cx = (int) Math.floor(ex[i]);
+            final int cz = (int) Math.floor(ez[i]);
+            for (int dx = -1; dx <= 1 && !a.bloque; dx++)
+            {
+                for (int dz = -1; dz <= 1 && !a.bloque; dz++)
+                {
+                    final it.unimi.dsi.fastutil.ints.IntArrayList la = grille.get(cle(cx + dx, cz + dz));
+                    if (la == null)
+                    {
+                        continue;
+                    }
+                    for (int k = 0; k < la.size(); k++)
+                    {
+                        final int j = la.getInt(k);
+                        if (j == i || Math.abs(passants[j].y() - a.y()) > 1.5)
+                        {
+                            continue;
+                        }
+                        final double vx = ex[j] - ex[i];
+                        final double vz = ez[j] - ez[i];
+                        final double devant = vx * hx[i] + vz * hz[i];
+                        final double cote = Math.abs(vx * hz[i] - vz * hx[i]);
+                        // Two at the very same place: the first in the list goes on, the other waits
+                        final boolean meme = vx * vx + vz * vz < 1e-6;
+                        if (meme ? j < i : devant > 0 && devant < AVANT && cote < LARGEUR)
+                        {
+                            a.bloque = true;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /** One tick behind somebody; after a while, turns back (face to face on a narrow way, or behind one who stopped). */
+    private void attendre(final Passant p)
+    {
+        attentes++;
+        p.attente++;
+        if (p.attente > ATTENTE_MAX + Math.floorMod(p.index * 7, 23))
+        {
+            p.attente = 0;
+            p.sens = -p.sens;
+            p.lacet = p.lacet >= 0 ? p.lacet - 180 : p.lacet + 180;
+            demiTours++;
         }
     }
 
