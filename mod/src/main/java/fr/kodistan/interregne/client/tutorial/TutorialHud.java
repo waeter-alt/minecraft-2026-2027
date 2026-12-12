@@ -9,6 +9,7 @@ import fr.kodistan.interregne.music.CityZone;
 import fr.kodistan.interregne.network.TutorialSyncPayload;
 import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -47,8 +48,18 @@ public final class TutorialHud
     private static final int ICON       = 16;
     private static final int EDGE_ARROW = 22;
     private static final int EDGE_MARGIN = 22;
-    /** Room kept between the edge arrow (or its distance) and the step's card. */
+    /** Room kept between the edge arrow (or its distance) and the step's card or the key hints. */
     private static final int CARD_CLEAR = 4;
+    /**
+     * The key hints InterregneHud glues to the right edge at mid-height (Diplomacy, then the Skill Tree when its mod is
+     * there), mirrored here so the edge arrow keeps off them: their mapping name, their scale on a big GUI, and their
+     * widest tab (4 + the widest keycap + 1 + icon 16 + 2), 20 high, 2 apart.
+     */
+    private static final String SKILL_TREE_KEY = "key.puffish_skills.open";
+    private static final double HINTS_SCREEN_SIZE = 1.95;
+    private static final int HINTS_MAX_W = 4 + 52 + 5 + 1 + 16 + 2;
+    private static final int HINTS_TAB_H = 20;
+    private static final int HINTS_GAP = 2;
     private static final int HALO       = 0xB0000000;
     private static final int FIN_MAX_W  = 220;
     private static final int GOLD       = 0xFFFFC940;
@@ -89,7 +100,13 @@ public final class TutorialHud
         final BlockPos target = Guides.worldTarget();
         if (target != null)
         {
-            edgeArrow(graphics, font, width, height, minecraft, WorldArrows.arrowPoint(target), cardBox);
+            final List<int[]> obstacles = new ArrayList<>();
+            if (cardBox != null)
+            {
+                obstacles.add(cardBox);
+            }
+            obstacles.add(keyHintsBox(minecraft, width, height));
+            edgeArrow(graphics, font, width, height, minecraft, WorldArrows.arrowPoint(target), obstacles);
         }
     }
 
@@ -149,7 +166,7 @@ public final class TutorialHud
     // --- The arrow on the screen's edge ---
 
     private static void edgeArrow(final GuiGraphics graphics, final Font font, final int width, final int height, final Minecraft minecraft, final Vec3 target,
-      @Nullable final int[] cardBox)
+      final List<int[]> obstacles)
     {
         final Camera camera = minecraft.gameRenderer.getMainCamera();
         final Vec3 eye = camera.getPosition();
@@ -181,16 +198,20 @@ public final class TutorialHud
         final String distance = Math.round(Math.sqrt(horizontal * horizontal + d.y * d.y)) + " blocs";
         final int dw = font.width(distance);
         int[] label = label(cx, cy, cos, sin, dw, width, height);
-        if (cardBox != null && (hits(arrowBox(cx, cy), cardBox) || hits(label, cardBox)))
+        for (final int[] box : obstacles)
         {
-            // The card holds the left edge at mid-height: the arrow slides along the edge, just above or below it
-            final float half = EDGE_ARROW / 2f + 3 + CARD_CLEAR;
-            final float above = cardBox[1] - half;
-            final float below = cardBox[3] + half;
-            final boolean aboveFits = above >= EDGE_MARGIN / 2f;
-            final boolean belowFits = below <= height - EDGE_MARGIN / 2f;
-            cy = aboveFits && (!belowFits || Math.abs(cy - above) <= Math.abs(cy - below)) ? above : belowFits ? below : cy;
-            label = label(cx, cy, cos, sin, dw, width, height);
+            if (hits(arrowBox(cx, cy), box) || hits(label, box))
+            {
+                // The card holds the left edge at mid-height, the key hints the right one: the arrow slides along the
+                // edge, just above or below
+                final float half = EDGE_ARROW / 2f + 3 + CARD_CLEAR;
+                final float above = box[1] - half;
+                final float below = box[3] + half;
+                final boolean aboveFits = above >= EDGE_MARGIN / 2f;
+                final boolean belowFits = below <= height - EDGE_MARGIN / 2f;
+                cy = aboveFits && (!belowFits || Math.abs(cy - above) <= Math.abs(cy - below)) ? above : belowFits ? below : cy;
+                label = label(cx, cy, cos, sin, dw, width, height);
+            }
         }
         final float bounce = 2 * (0.5f + 0.5f * Mth.sin(System.currentTimeMillis() / 160f));
         // A dark halo under the gold, so the arrow reads on a bright sky, sand or a parchment alike
@@ -212,6 +233,30 @@ public final class TutorialHud
     }
 
     /**
+     * Where InterregneHud's key hints sit ({@code left, top, right, bottom}, in GUI units), as wide as their widest
+     * possible keycap.
+     */
+    private static int[] keyHintsBox(final Minecraft minecraft, final int width, final int height)
+    {
+        boolean skillTree = false;
+        for (final KeyMapping mapping : minecraft.options.keyMappings)
+        {
+            if (SKILL_TREE_KEY.equals(mapping.getName()))
+            {
+                skillTree = true;
+                break;
+            }
+        }
+        final int tabs = skillTree ? 2 : 1;
+        final double guiScale = minecraft.getWindow().getGuiScale();
+        final double scale = guiScale > 2 ? HINTS_SCREEN_SIZE / guiScale : 1;
+        final double stack = (tabs * HINTS_TAB_H + (tabs - 1) * HINTS_GAP) * scale;
+        final int left = (int) Math.floor(width - HINTS_MAX_W * scale);
+        final int top = (int) Math.floor(height / 2.0 - stack / 2 - scale);
+        return new int[] {left, top, width, (int) Math.ceil(top + stack + 2 * scale)};
+    }
+
+    /**
      * The arrow's box, its bounce and halo included.
      */
     private static int[] arrowBox(final float cx, final float cy)
@@ -220,9 +265,9 @@ public final class TutorialHud
         return new int[] {Math.round(cx) - r, Math.round(cy) - r, Math.round(cx) + r, Math.round(cy) + r};
     }
 
-    private static boolean hits(final int[] a, final int[] card)
+    private static boolean hits(final int[] a, final int[] box)
     {
-        return a[0] < card[2] + CARD_CLEAR && card[0] - CARD_CLEAR < a[2] && a[1] < card[3] + CARD_CLEAR && card[1] - CARD_CLEAR < a[3];
+        return a[0] < box[2] + CARD_CLEAR && box[0] - CARD_CLEAR < a[2] && a[1] < box[3] + CARD_CLEAR && box[1] - CARD_CLEAR < a[3];
     }
 
     // --- The end message ---
