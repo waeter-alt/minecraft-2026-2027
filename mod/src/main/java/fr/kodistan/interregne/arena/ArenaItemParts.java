@@ -17,6 +17,8 @@ import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.DustColorTransitionOptions;
+import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleType;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
@@ -50,13 +52,17 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.AddReloadListenerEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Vector3f;
 
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
 import java.util.function.Supplier;
 
@@ -78,7 +84,7 @@ public final class ArenaItemParts
     /** The client draws what this channel sends ({@code totem}: the animation of the saved player). */
     public static final String FX_CHANNEL = "objet";
     public static final String TOTEM_KIND = "totem";
-    /** The grenade's burst (flash, sparks, debris, ring, lingering smoke), drawn by the client at the impact. */
+    /** The grenade's burst (flash, sparks, debris, ring, lingering smoke), drawn by the client at the impact; the server adds {@link #GRENADE_WAVES}. */
     public static final String GRENADE_KIND = "grenade";
 
     public static final DeferredItem<ArenaGadgetItem> GRENADE = ITEMS.registerItem("arena_grenade", properties -> new ArenaGadgetItem(
@@ -161,6 +167,66 @@ public final class ArenaItemParts
     public static final int GRENADE_SHAKE_TICKS = 10;
     /** Players this close see the grenade's burst. */
     public static final double GRENADE_FX_RANGE = 64;
+
+    /**
+     * One wave of the grenade's fireball, sent by the server to the players near on top of the client's spray (retours 2,
+     * tour 1): the client's burst is over in a few ticks and was missed from 15 blocks (« un tout petit pet »), these
+     * waves keep a flash, a fireball and a smoke that rises in sight for about a second.
+     *
+     * @param delay  ticks after the impact
+     * @param count  particles of the wave, spread around the point by {@code spread} (half as much upright)
+     * @param rise   height of the wave's centre above the impact
+     * @param speed  random speed given to each particle
+     */
+    record BurstWave(int delay, ParticleOptions option, int count, double spread, double rise, double speed)
+    {
+    }
+
+    /** Burning orange turning to soot: a fireball that becomes smoke. */
+    private static final DustColorTransitionOptions FIREBALL = new DustColorTransitionOptions(new Vector3f(1.0F, 0.55F, 0.1F),
+      new Vector3f(0.22F, 0.2F, 0.19F), 3.5F);
+    /** Its yellow heart, smaller. */
+    private static final DustColorTransitionOptions FIREBALL_HEART = new DustColorTransitionOptions(new Vector3f(1.0F, 0.9F, 0.45F),
+      new Vector3f(0.35F, 0.3F, 0.28F), 2.5F);
+
+    static final List<BurstWave> GRENADE_WAVES = List.of(
+      // The flash and the blast (the client draws a flash and the vanilla blast of its own at the impact)
+      new BurstWave(0, ParticleTypes.FLASH, 1, 0, 1.0, 0),
+      new BurstWave(0, ParticleTypes.EXPLOSION, 8, 0.9, 0.6, 0),
+      new BurstWave(0, FIREBALL_HEART, 25, 0.5, 0.6, 0.02),
+      new BurstWave(0, FIREBALL, 30, 0.9, 0.7, 0.03),
+      new BurstWave(0, ParticleTypes.FLAME, 50, 0.5, 0.5, 0.07),
+      // The spray: sparks that fall and twinkle, embers
+      new BurstWave(0, ParticleTypes.FIREWORK, 40, 0.2, 0.5, 0.35),
+      new BurstWave(0, ParticleTypes.LAVA, 15, 0.3, 0.3, 0),
+      // The fireball swells and climbs
+      new BurstWave(2, ParticleTypes.FLASH, 1, 0, 1.2, 0),
+      new BurstWave(2, ParticleTypes.EXPLOSION, 8, 1.3, 1.0, 0),
+      new BurstWave(2, FIREBALL, 25, 1.2, 1.2, 0.02),
+      new BurstWave(5, ParticleTypes.EXPLOSION, 6, 1.6, 1.6, 0),
+      new BurstWave(5, FIREBALL, 20, 1.4, 1.8, 0.02),
+      new BurstWave(5, ParticleTypes.FLAME, 25, 1.0, 1.4, 0.03),
+      // The smoke that stays a moment
+      new BurstWave(9, ParticleTypes.EXPLOSION, 4, 1.8, 2.2, 0),
+      new BurstWave(9, ParticleTypes.LARGE_SMOKE, 30, 1.4, 1.6, 0.03),
+      new BurstWave(9, ParticleTypes.CAMPFIRE_COSY_SMOKE, 10, 1.2, 1.2, 0.01),
+      new BurstWave(14, ParticleTypes.LARGE_SMOKE, 20, 1.6, 2.2, 0.02));
+
+    /** The bursts whose waves are still to come. */
+    private static final List<Burst> BURSTS = new ArrayList<>();
+
+    private static final class Burst
+    {
+        private final ServerLevel level;
+        private final Vec3 at;
+        private int age;
+
+        private Burst(final ServerLevel level, final Vec3 at)
+        {
+            this.level = level;
+            this.at = at;
+        }
+    }
     public static final float LIGHTNING_DAMAGE = 7;
     public static final double LIGHTNING_RADIUS = 2.5;
     /** Health left by the totem: one heart. */
@@ -183,6 +249,8 @@ public final class ArenaItemParts
         NeoForge.EVENT_BUS.addListener(AddReloadListenerEvent.class, event -> event.addListener(new ArenaPickups.FixedReader()));
         ArenaDamageRules.addCancel(ArenaItemParts::sparesThrower);
         ArenaRuntime.addCloseHook(ArenaItemParts::removeFlying);
+        NeoForge.EVENT_BUS.addListener(ServerTickEvent.Post.class, event -> tickBursts());
+        NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, event -> BURSTS.clear());
 
         ArenaCommands.addDev("socle", () -> Commands.literal("socle")
           .then(Commands.argument("pos", BlockPosArgument.blockPos())
@@ -299,6 +367,55 @@ public final class ArenaItemParts
                 PacketDistributor.sendToPlayer(player, new ArenaShakePayload(shake, GRENADE_SHAKE_TICKS));
             }
         }
+        final Burst waves = new Burst(level, at);
+        sendWaves(waves);
+        BURSTS.add(waves);
+    }
+
+    private static void tickBursts()
+    {
+        final Iterator<Burst> bursts = BURSTS.iterator();
+        while (bursts.hasNext())
+        {
+            final Burst burst = bursts.next();
+            burst.age++;
+            sendWaves(burst);
+            if (burst.age >= grenadeBurstTicks())
+            {
+                bursts.remove();
+            }
+        }
+    }
+
+    /** The waves of this burst's age, to the players near (forced: seen past the 32 blocks of a common particle). */
+    private static void sendWaves(final Burst burst)
+    {
+        for (final BurstWave wave : GRENADE_WAVES)
+        {
+            if (wave.delay() != burst.age)
+            {
+                continue;
+            }
+            for (final ServerPlayer player : burst.level.players())
+            {
+                if (player.position().distanceTo(burst.at) <= GRENADE_FX_RANGE)
+                {
+                    burst.level.sendParticles(player, wave.option(), true, burst.at.x, burst.at.y + wave.rise(), burst.at.z, wave.count(),
+                      wave.spread(), wave.spread() * 0.5, wave.spread(), wave.speed());
+                }
+            }
+        }
+    }
+
+    /** Ticks from the impact to the burst's last wave. */
+    static int grenadeBurstTicks()
+    {
+        int last = 0;
+        for (final BurstWave wave : GRENADE_WAVES)
+        {
+            last = Math.max(last, wave.delay());
+        }
+        return last;
     }
 
     /** The camera shake of a grenade at this distance: {@link #GRENADE_SHAKE_MAX} on it, none from {@link #GRENADE_SHAKE_RANGE}. */
