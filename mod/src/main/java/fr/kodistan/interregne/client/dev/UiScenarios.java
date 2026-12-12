@@ -947,7 +947,10 @@ public final class UiScenarios
           new Tuto(at(colony, Parcours.FERME, false), lit(Anchors.FARM_CROP), "première culture", List.of(), Expect.SPOT, "envoie le choix de culture au serveur", false)));
 
         // The hub: during the founding (town hall site), then at its own step
-        all.add(entry("hub", "fondation", 0, hub, tutoSpec(at(colony, Parcours.HOTEL_DE_VILLE, false), lit(Anchors.hubPage("buildings")), "Bâtiments")));
+        all.add(entry("hub", "fondation", 0, () -> {
+            foundingSite(colony);
+            hub.run();
+        }, tutoSpec(at(colony, Parcours.HOTEL_DE_VILLE, false), lit(Anchors.hubPage("buildings")), "Bâtiments")));
         all.add(entry("hub", "batiments", 0, hub, tutoSpec(at(colony, Parcours.HUB, false), lit(Anchors.hubPage("buildings")), "Bâtiments")));
         all.add(entry("hub", "intendance", 0, hub, tutoSpec(at(colony, Parcours.HUB, false), lit(Anchors.hubPage("intendance")), "Intendance")));
         all.add(entry("page", "tutoriel", 0, () -> TutorialScreen.open(colony.getTownHall(), null),
@@ -1051,6 +1054,82 @@ public final class UiScenarios
     private static Predicate<Guides.Shown> bubbleOn(final Class<?> screen)
     {
         return s -> s.anchor() == null && screen.isInstance(Minecraft.getInstance().screen);
+    }
+
+    /**
+     * Undoes {@link #foundingSite}: the town hall's real level and work order, and its site bar gone. Null when nothing is
+     * faked.
+     */
+    @Nullable
+    private static Runnable undoFoundingSite;
+    private static boolean undoOnClose;
+
+    /**
+     * The colony as the founding leaves it: its town hall placed at level 0 with its site to level 1 running, and the
+     * site's bar the server shows the player standing beside it. The town hall's view is changed in place (the hub reads
+     * it again every tick) and put back as soon as the hub closes, or at the next tutorial target.
+     */
+    private static void foundingSite(final IColonyView colony)
+    {
+        undoFoundingSite();
+        final IBuildingView townHall = colony.getTownHall();
+        if (!(townHall instanceof com.minecolonies.core.colony.buildings.views.AbstractBuildingView view))
+        {
+            return;
+        }
+        try
+        {
+            final java.lang.reflect.Field level = com.minecolonies.core.colony.buildings.views.AbstractBuildingView.class.getDeclaredField("buildingLevel");
+            final java.lang.reflect.Field order = com.minecolonies.core.colony.buildings.views.AbstractBuildingView.class.getDeclaredField("workOrderLevel");
+            level.setAccessible(true);
+            order.setAccessible(true);
+            final int savedLevel = level.getInt(view);
+            final int savedOrder = order.getInt(view);
+            level.setInt(view, 0);
+            order.setInt(view, 1);
+            final Map<java.util.UUID, net.minecraft.client.gui.components.LerpingBossEvent> bars =
+              ((fr.kodistan.interregne.mixin.client.BossHealthOverlayAccessor) Minecraft.getInstance().gui.getBossOverlay()).interregne$events();
+            final java.util.UUID id = java.util.UUID.randomUUID();
+            // As ConstructionSite names it; a third of the way, so the bar and the time left both show
+            bars.put(id, new net.minecraft.client.gui.components.LerpingBossEvent(id, Component.literal("⚒ Hôtel de ville · niveau 1"), 0.35F,
+              net.minecraft.world.BossEvent.BossBarColor.WHITE, net.minecraft.world.BossEvent.BossBarOverlay.PROGRESS, false, false, false));
+            undoFoundingSite = () -> {
+                bars.remove(id);
+                try
+                {
+                    level.setInt(view, savedLevel);
+                    order.setInt(view, savedOrder);
+                }
+                catch (final IllegalAccessException e)
+                {
+                    throw new IllegalStateException("town hall site: " + e);
+                }
+            };
+        }
+        catch (final ReflectiveOperationException e)
+        {
+            throw new IllegalStateException("town hall site: " + e);
+        }
+        if (!undoOnClose)
+        {
+            undoOnClose = true;
+            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((final net.neoforged.neoforge.client.event.ScreenEvent.Closing event) -> {
+                if (event.getScreen() instanceof ColonyHubScreen)
+                {
+                    undoFoundingSite();
+                }
+            });
+        }
+    }
+
+    private static void undoFoundingSite()
+    {
+        if (undoFoundingSite != null)
+        {
+            final Runnable undo = undoFoundingSite;
+            undoFoundingSite = null;
+            undo.run();
+        }
     }
 
     /**
@@ -1211,6 +1290,7 @@ public final class UiScenarios
          */
         static void force(final TutorialSyncPayload state)
         {
+            undoFoundingSite();
             if (!forced)
             {
                 forced = true;
@@ -1253,6 +1333,7 @@ public final class UiScenarios
          */
         static void release()
         {
+            undoFoundingSite();
             if (forced)
             {
                 forced = false;
