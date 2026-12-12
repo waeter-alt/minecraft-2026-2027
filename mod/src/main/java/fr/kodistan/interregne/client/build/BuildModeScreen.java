@@ -3,6 +3,7 @@ package fr.kodistan.interregne.client.build;
 import com.mojang.blaze3d.platform.InputConstants;
 import fr.kodistan.interregne.client.camera.AerialCamera;
 import fr.kodistan.interregne.client.catalogue.CatalogueScreen;
+import fr.kodistan.interregne.client.tutorial.Anchors;
 import fr.kodistan.interregne.client.ui.Palette;
 import fr.kodistan.interregne.client.ui.Ui;
 import net.minecraft.ChatFormatting;
@@ -363,6 +364,7 @@ public final class BuildModeScreen extends Screen
         final boolean hover = Ui.inside(mouseX, mouseY, cx, y, confirmW, DOCK_H);
         Ui.solidButton(graphics, font, cx, y, confirmW, DOCK_H, confirm, state, hover);
         add(cx, y, confirmW, DOCK_H, this::confirm);
+        Anchors.mark(Anchors.BUILD_CONFIRM, cx, y, confirmW, DOCK_H);
     }
 
     /**
