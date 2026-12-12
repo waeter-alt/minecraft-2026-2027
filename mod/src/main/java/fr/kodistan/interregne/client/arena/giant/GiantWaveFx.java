@@ -1,20 +1,28 @@
 package fr.kodistan.interregne.client.arena.giant;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.arena.giant.GiantNumbers;
 import fr.kodistan.interregne.network.ArenaGiantPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.block.BlockRenderDispatcher;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
@@ -23,7 +31,6 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.model.data.ModelData;
 
 import java.util.ArrayList;
@@ -33,8 +40,9 @@ import java.util.concurrent.CopyOnWriteArrayList;
 /**
  * The hammer's block wave on the client (docs/oneshot/arenes-geant-conception.md, 4.5): on a SLAM, the ground blocks of
  * the cone are drawn again lifted and tilted, column after column ({@link GiantWave}), each with a spray of its own
- * block's particles, and a burst of dust where the fists hit. Visual only: the world is never changed, and the copies are gone when the wave is over. If a shader pack
- * draws these copies badly, the particles alone still show the wave.
+ * block's particles, and a burst of dust where the fists hit. Visual only: the world is never changed, and the copies
+ * are gone when the wave is over. The copies are drawn with the giant ({@link #render}); if a shader pack draws them
+ * badly, the particles alone still show the wave.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID, value = Dist.CLIENT)
 public final class GiantWaveFx
@@ -42,7 +50,7 @@ public final class GiantWaveFx
     /** Slightly smaller than a block, so the lifted copy never flickers against the real block under it. */
     private static final float SHRINK = 0.98F;
     private static final int PARTICLES_PER_COLUMN = 8;
-    /** At its top a column leans this much (degrees, red; less for a lighter hammer), one way or the other: a slab torn up, not a lift. */
+    /** At its top a column leans this much (degrees, red; less for a lighter hammer), one way or the other: torn up, not lifted. */
     private static final float TILT_RED_DEG = 22F;
 
     /** A ground block of the wave, and when (ticks after the slam) it starts to rise. */
@@ -50,7 +58,7 @@ public final class GiantWaveFx
     {
     }
 
-    private record Wave(ClientLevel level, long start, GiantNumbers.Tier tier, float yaw, List<Lifted> blocks, double duration)
+    private record Wave(ClientLevel level, int giant, long start, GiantNumbers.Tier tier, float yaw, List<Lifted> blocks, double duration)
     {
     }
 
@@ -110,7 +118,7 @@ public final class GiantWaveFx
         if (!blocks.isEmpty())
         {
             final double duration = blocks.get(blocks.size() - 1).delay() + GiantWave.WAVE_RISE_TICKS;
-            WAVES.add(new Wave(level, level.getGameTime(), tier, payload.yaw(), blocks, duration));
+            WAVES.add(new Wave(level, payload.entityId(), level.getGameTime(), tier, payload.yaw(), blocks, duration));
         }
         impact(level, payload.x(), payload.y(), payload.z(), payload.yaw(), tier);
     }
@@ -196,30 +204,35 @@ public final class GiantWaveFx
         }
     }
 
-    /** The lifted copies, after the translucent blocks so they sit over the real ground. */
-    @SubscribeEvent
-    public static void onRender(final RenderLevelStageEvent event)
+    /**
+     * The lifted copies of this giant's waves, drawn from the giant's own render ({@link GiantRenderer}), in the entity
+     * pass that draws the giant himself. Drawn at the end of the level's translucent stage instead, the copies never
+     * showed in the captures (Sodium and Iris are in the pack) while the particles did. A giant out of view therefore
+     * hides its wave too: the wave starts at his feet, so whoever watches it nearly always sees him.
+     *
+     * @param pose at the giant's render position, as {@code RenderPlayerEvent.Pre} hands it over
+     */
+    public static void render(final AbstractClientPlayer giant, final float partial, final PoseStack pose, final MultiBufferSource buffers,
+      final Vec3 renderOffset)
     {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS || WAVES.isEmpty())
+        if (WAVES.isEmpty())
         {
             return;
         }
         final Minecraft minecraft = Minecraft.getInstance();
         final ClientLevel level = minecraft.level;
-        if (level == null)
+        if (level == null || giant.level() != level)
         {
             return;
         }
-        final float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
         final double now = level.getGameTime() + partial;
-        final Vec3 camera = event.getCamera().getPosition();
-        final PoseStack pose = event.getPoseStack();
-        final MultiBufferSource.BufferSource buffers = minecraft.renderBuffers().bufferSource();
+        final double ox = Mth.lerp(partial, giant.xOld, giant.getX()) + renderOffset.x;
+        final double oy = Mth.lerp(partial, giant.yOld, giant.getY()) + renderOffset.y;
+        final double oz = Mth.lerp(partial, giant.zOld, giant.getZ()) + renderOffset.z;
         final BlockRenderDispatcher dispatcher = minecraft.getBlockRenderer();
-        boolean drawn = false;
         for (final Wave wave : WAVES)
         {
-            if (wave.level() != level)
+            if (wave.level() != level || wave.giant() != giant.getId())
             {
                 continue;
             }
@@ -235,21 +248,84 @@ public final class GiantWaveFx
                 // Tilted about the axis across the wave, alternately back and forth from one column to the next
                 final float tilt = (float) (lift / GiantNumbers.WAVE_HEIGHT_RED) * TILT_RED_DEG * (((pos.getX() + pos.getZ()) & 1) == 0 ? 1 : -1);
                 pose.pushPose();
-                pose.translate(pos.getX() + 0.5 - camera.x, pos.getY() + 0.5 + lift - camera.y, pos.getZ() + 0.5 - camera.z);
+                pose.translate(pos.getX() + 0.5 - ox, pos.getY() + 0.5 + lift - oy, pos.getZ() + 0.5 - oz);
                 pose.mulPose(Axis.YP.rotationDegrees(-wave.yaw()));
                 pose.mulPose(Axis.XP.rotationDegrees(tilt));
                 pose.mulPose(Axis.YP.rotationDegrees(wave.yaw()));
                 pose.scale(SHRINK, SHRINK, SHRINK);
                 pose.translate(-0.5, -0.5, -0.5);
-                final int light = LevelRenderer.getLightColor(level, pos.above());
-                dispatcher.renderSingleBlock(block.state(), pose, buffers, light, OverlayTexture.NO_OVERLAY, ModelData.EMPTY, null);
+                drawBlock(dispatcher, level, block, pose, buffers, LevelRenderer.getLightColor(level, pos.above()));
                 pose.popPose();
-                drawn = true;
             }
         }
-        if (drawn)
+    }
+
+    /**
+     * The block's own model, with the model data of its place (a connected-texture floor may draw nothing without it),
+     * or, if it still has no quad, a plain cube of its particle texture: the wave must show whatever the floor is made of.
+     */
+    private static void drawBlock(final BlockRenderDispatcher dispatcher, final ClientLevel level, final Lifted block, final PoseStack pose,
+      final MultiBufferSource buffers, final int light)
+    {
+        final BlockState state = block.state();
+        final BakedModel model = dispatcher.getBlockModel(state);
+        final ModelData data = model.getModelData(level, block.pos(), state, level.getModelData(block.pos()));
+        if (hasQuads(model, state, data))
         {
-            buffers.endBatch();
+            dispatcher.renderSingleBlock(state, pose, buffers, light, OverlayTexture.NO_OVERLAY, data, null);
+            return;
+        }
+        final TextureAtlasSprite sprite = model.getParticleIcon(data);
+        final VertexConsumer consumer = buffers.getBuffer(RenderType.entitySolid(InventoryMenu.BLOCK_ATLAS));
+        final PoseStack.Pose last = pose.last();
+        for (final Direction face : Direction.values())
+        {
+            cubeFace(consumer, last, face, sprite, light);
+        }
+    }
+
+    private static boolean hasQuads(final BakedModel model, final BlockState state, final ModelData data)
+    {
+        final RandomSource random = RandomSource.create(42L);
+        for (final RenderType type : model.getRenderTypes(state, random, data))
+        {
+            if (!model.getQuads(state, null, random, data, type).isEmpty())
+            {
+                return true;
+            }
+            for (final Direction face : Direction.values())
+            {
+                if (!model.getQuads(state, face, random, data, type).isEmpty())
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** One face of the unit cube, counter-clockwise seen from outside. */
+    private static void cubeFace(final VertexConsumer consumer, final PoseStack.Pose pose, final Direction face, final TextureAtlasSprite sprite,
+      final int light)
+    {
+        final float[][] corners = switch (face)
+        {
+            case DOWN -> new float[][] {{0, 0, 0}, {1, 0, 0}, {1, 0, 1}, {0, 0, 1}};
+            case UP -> new float[][] {{0, 1, 0}, {0, 1, 1}, {1, 1, 1}, {1, 1, 0}};
+            case NORTH -> new float[][] {{0, 0, 0}, {0, 1, 0}, {1, 1, 0}, {1, 0, 0}};
+            case SOUTH -> new float[][] {{0, 0, 1}, {1, 0, 1}, {1, 1, 1}, {0, 1, 1}};
+            case WEST -> new float[][] {{0, 0, 0}, {0, 0, 1}, {0, 1, 1}, {0, 1, 0}};
+            case EAST -> new float[][] {{1, 0, 0}, {1, 1, 0}, {1, 1, 1}, {1, 0, 1}};
+        };
+        final float[][] uv = {{sprite.getU0(), sprite.getV1()}, {sprite.getU1(), sprite.getV1()}, {sprite.getU1(), sprite.getV0()}, {sprite.getU0(), sprite.getV0()}};
+        for (int i = 0; i < 4; i++)
+        {
+            consumer.addVertex(pose, corners[i][0], corners[i][1], corners[i][2])
+              .setColor(255, 255, 255, 255)
+              .setUv(uv[i][0], uv[i][1])
+              .setOverlay(OverlayTexture.NO_OVERLAY)
+              .setLight(light)
+              .setNormal(pose, face.getStepX(), face.getStepY(), face.getStepZ());
         }
     }
 }
