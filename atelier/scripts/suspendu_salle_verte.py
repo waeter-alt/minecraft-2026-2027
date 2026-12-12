@@ -2,7 +2,7 @@
 #  - La cle de l'enigme musicale (salle bleue) devient la cle VERTE ; elle ouvre une 4e porte, percee dans le mur en biais sud-ouest de la
 #    salle 1. Derriere : un couloir puis une grande salle ronde couverte (pierres moussues, 8 piliers pour se cacher des archers).
 #  - Dans la salle ronde : 3 vagues (8, 12 puis 16 : jeunes rodeurs, sentinelles, archers ; mod donjon 4.32.0). La suivante ne vient que la
-#    salle videe et un joueur present ; les 3 derniers brillent ; un egare revient au centre. Apres la 3e : un coffre avec la cle JAUNE.
+#    salle videe et un joueur present ; les 3 derniers brillent ; une barre en haut donne la vague et les monstres restants ; un egare revient au centre. Apres la 3e : un coffre avec la cle JAUNE.
 #  - Le Rodeur des Racines redevient seul dans sa salle (une version precedente y avait mis les vagues : ses fichiers sont retires).
 #  - La salle est posee dans le monde par le datapack, une seule fois, quand ses chunks sont charges (forceload le temps de la pose).
 #    Score #verte2 : la salle agrandie se repose aussi dans un monde qui avait la premiere (plus petite, entierement recouverte).
@@ -34,6 +34,7 @@ Y_TOIT_COULOIR = SOL + HAUTEUR_PORTE + 1
 Y_TOIT_SALLE = SOL + 15
 VAGUES = ((4, 2, 2), (6, 3, 3), (8, 4, 4))   # jeunes rodeurs, sentinelles, archers
 DELAI_VAGUE = 60
+BARRE = "atelier:suspendu_sv"            # la barre en haut de l'ecran pendant les vagues
 MARQUE = "# [claude-build] salle verte"
 FIN = "# [claude-build] fin salle verte"
 ANCIENS = ("suspendu_ss1_vague_1", "suspendu_ss1_vague_2", "suspendu_ss1_vague_3", "suspendu_ss1_vague_suivante", "suspendu_ss1_rodeur",
@@ -169,6 +170,7 @@ def fonctions():
             lignes.append(f'execute positioned {x}.5 {y} {z}.5 run summon donjon:{t} ~ ~ ~ {{Tags:["suspendu_sv"],PersistenceRequired:1b}}')
         lignes += [f"execute positioned {x}.5 {y} {z}.5 run particle minecraft:large_smoke ~ ~0.5 ~ 0.4 0.4 0.4 0.02 15" for x, y, z in POINTS]
         lignes += [f"execute positioned {cx} {cy} {cz} run playsound minecraft:entity.wolf.howl master @a[distance=..40] ~ ~ ~ 2 0.6",
+                   f"bossbar set {BARRE} max {len(types)}",
                    "scoreboard players set #vpret suspendu 1"]
         f[f"suspendu_sv_vague_{n}"] = lignes
     titre = f"execute positioned {cx} {cy} {cz} run title @a[distance=..30]"
@@ -178,6 +180,11 @@ def fonctions():
                               f"{titre} times 10 50 20",
                               f'{titre} subtitle {{"text":"Trois vagues","color":"gray"}}',
                               f'{titre} title {{"text":"La meute des racines","color":"red"}}',
+                              f"bossbar remove {BARRE}",
+                              f'bossbar add {BARRE} ""',
+                              f"bossbar set {BARRE} color red",
+                              f"bossbar set {BARRE} style notched_10",
+                              f"bossbar set {BARRE} value 0",
                               "function atelier:suspendu_sv_suivante"]
     f["suspendu_sv_suivante"] = [
         "# [claude-build] La salle est videe (ou le combat commence) : la vague suivante s'annonce puis arrive ; apres la 3e, la cle jaune.",
@@ -195,7 +202,8 @@ def fonctions():
         f"setblock {cx} {cy} {cz} " + """minecraft:chest[facing=north]{Items:[{Slot:13b,id:"donjon:cle_jaune",count:1,components:{"minecraft:lore":['"Ouvre la porte jaune"']}}]}""",
         f"execute positioned {cx} {cy} {cz} run particle minecraft:happy_villager ~0.5 ~0.5 ~0.5 0.4 0.4 0.4 0.1 30",
         f"execute positioned {cx} {cy} {cz} run playsound minecraft:entity.player.levelup master @a[distance=..40] ~ ~ ~ 1 1",
-        f'{titre} title {{"text":"La meute est vaincue","color":"gold"}}']
+        f'{titre} title {{"text":"La meute est vaincue","color":"gold"}}',
+        f"bossbar remove {BARRE}"]
     f["suspendu_sv_tick"] = [
         "# [claude-build] Chaque tick : pose de la salle verte (une fois), porte verte, vagues.",
         "execute unless score #verte2 suspendu matches 1.. run function atelier:suspendu_sv_charger",
@@ -208,11 +216,20 @@ def fonctions():
         f"execute if score #sv suspendu matches 1 if score #vpret suspendu matches 1 unless entity @e[tag=suspendu_sv] positioned {cx} {cy} {cz} "
         f"if entity @a[gamemode=!spectator,distance=..{RAYON + 2}] run function atelier:suspendu_sv_suivante",
         "execute if score #sv suspendu matches 1 store result score #vreste suspendu if entity @e[tag=suspendu_sv]",
+        # la barre en haut : la vague et les monstres restants (les noms a score se calculent a chaque mise a jour)
+        f"execute if score #sv suspendu matches 1 store result bossbar {BARRE} value run scoreboard players get #vreste suspendu",
+        f"execute if score #sv suspendu matches 1 if score #vpret suspendu matches 1 run bossbar set {BARRE} name "
+        '[{"text":"Vague ","color":"red"},{"score":{"name":"#vague","objective":"suspendu"}},{"text":" sur 3 — "},'
+        '{"score":{"name":"#vreste","objective":"suspendu"}},{"text":" monstres restants"}]',
+        f"execute if score #sv suspendu matches 1 if score #vpret suspendu matches 0 run bossbar set {BARRE} name "
+        '[{"text":"La vague ","color":"red"},{"score":{"name":"#vague","objective":"suspendu"}},{"text":" arrive…"}]',
+        f"execute if score #sv suspendu matches 1 positioned {cx} {cy} {cz} run bossbar set {BARRE} players @a[distance=..{RAYON + 6}]",
         "execute if score #sv suspendu matches 1 if score #vreste suspendu matches 1..3 run effect give @e[tag=suspendu_sv] minecraft:glowing 2 0 true",
         f"execute if score #sv suspendu matches 1 positioned {cx} {cy} {cz} as @e[tag=suspendu_sv,distance={RAYON + 3}..] run tp @s {cx} {cy} {cz}"]
     f["suspendu_sv_reset"] = [
         "# [claude-build] Remise a zero de la salle verte : monstres et coffre retires, porte verte refermee, cle verte reprise.",
         "kill @e[tag=suspendu_sv]",
+        f"bossbar remove {BARRE}",
         "scoreboard players set #sv suspendu 0",
         "scoreboard players set #vague suspendu 0",
         "scoreboard players set #vpret suspendu 0",
