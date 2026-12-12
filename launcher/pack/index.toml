@@ -79,7 +79,42 @@ hash = "1fc9009b102848824861b1ce4f5d68e9155edfb6d73f44533bfef65b140332bb"
 
 [[files]]
 file = "interregne/musiques/assets/interregne/sounds.json"
-hash = "8220ce8f5d91754ba5d23f1eda08b4ee356daf5bda28ab642fb799a5d4a6e725"
+hash = "19afa9544c70785cb66c640375bd44b07cee004d567f290ba041a98f1405e54b"
+
+[[files]]
+file = "interregne/musiques/assets/interregne/sounds/music/arene/karacho.ogg.pw.toml"
+hash = "07e051d9cf63cd60a599278fad6f7dbb3180d51de82d252539ff5132700b4ea9"
+metafile = true
+
+[[files]]
+file = "interregne/musiques/assets/interregne/sounds/music/arene/megalomaniac.ogg.pw.toml"
+hash = "1091947a6afc2a89648eaf15271697baa05e467d4638c562851c6c583a86aeb5"
+metafile = true
+
+[[files]]
+file = "interregne/musiques/assets/interregne/sounds/music/arene/rally_in_game_2.ogg.pw.toml"
+hash = "092004bd1b451c2ac202421beb3ce5acf32366a3f8ac04075bd04e30ac03a0ee"
+metafile = true
+
+[[files]]
+file = "interregne/musiques/assets/interregne/sounds/music/arene/rally_in_game_7.ogg.pw.toml"
+hash = "57a8298bdc121c6238c1770f53b907bc1398b309235b50eb9bc7e211c5038487"
+metafile = true
+
+[[files]]
+file = "interregne/musiques/assets/interregne/sounds/music/arene/spider_eggs.ogg.pw.toml"
+hash = "85365f477037b9fb17216047431142ed0303678960fa10df3408a32ca394d194"
+metafile = true
+
+[[files]]
+file = "interregne/musiques/assets/interregne/sounds/music/arene/starjunk_lx_777.ogg.pw.toml"
+hash = "2bd4b218596c72c1489f09ac68cdf1dc0f0433575509828c29c7e318c78450ff"
+metafile = true
+
+[[files]]
+file = "interregne/musiques/assets/interregne/sounds/music/cite/commons_classic.ogg.pw.toml"
+hash = "d0033abc138d66450731324b94cda3c8efc32132b008b063a15b4acd63d5d65e"
+metafile = true
 
 [[files]]
 file = "interregne/musiques/assets/interregne/sounds/music/minijeu/stand_de_tir.ogg.pw.toml"

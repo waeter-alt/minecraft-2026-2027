@@ -2,7 +2,7 @@
 
 Ce document dit comment la musique du jeu est branchée, comment ajouter un morceau, et ce qui reste à vérifier en jeu. Le code est dans `mod/src/main/java/fr/kodistan/interregne/music/` (logique pure et serveur) et `client/music/` (lecture).
 
-> **État** : la mécanique est complète et testée par JUnit. Les morceaux définitifs (villages de Zelda, Jeremy Soule) ne sont **pas** dans le dépôt : Duncan les récupère lui-même. En attendant, chaque pool joue des morceaux de Minecraft marqués `placeholder`. **La lecture réelle n'a pas été vérifiée en jeu** (voir la liste à la fin).
+> **État (2026-12-02)** : la mécanique est complète et testée par JUnit. Thème de la cité publié. La pool **colonie est abandonnée** (décision de Duncan) : plus aucun morceau dedans, donc une colonie joue la musique de Minecraft comme partout ailleurs. La pool **arène** a ses 6 morceaux publiés, mais le code ne sait pas encore la jouer. Décision de Duncan : les arènes seront dans des **dimensions à part** (la musique jouera dans toute la dimension, sans zone à régler) ; le branchement est à faire plus tard. **La lecture réelle n'a pas été vérifiée en jeu** (voir la liste à la fin).
 
 ## Qui décide de la musique
 
@@ -31,6 +31,7 @@ Une pool n'est **listée nulle part**. C'est l'ensemble des événements de sons
 | `colonie` | `music.colonie.` | les morceaux des colonies |
 | `creatif` | `music.creatif.` | les morceaux du mode créatif mêlés à la survie |
 | `minijeu` | `music.minijeu.` | un morceau par mini-jeu, nommé comme le jeu le demande (`stand_de_tir`) ; si ce nom manque, le premier de la pool ; pool vide : partie en silence, un seul avertissement par partie dans le journal |
+| `arene` | `music.arene.` | les arènes PvP : électro des années 90-2000. **Fichiers publiés, mais rien ne les joue encore** (voir plus bas) |
 
 Il y a deux `sounds.json` qui se fusionnent :
 
@@ -109,16 +110,17 @@ ffmpeg -i source.mp3 -af "silenceremove=start_periods=1:start_threshold=-50dB,ar
 
 | Pool | Morceau | Statut | Fichier joué |
 |---|---|---|---|
-| `cite` | `music.cite.placeholder_pokopoko` | **placeholder** | `minecraft:music/game/pokopoko` |
-| `colonie` | `music.colonie.placeholder_a_familiar_room` | **placeholder** | `minecraft:music/game/a_familiar_room` |
-| `colonie` | `music.colonie.placeholder_comforting_memories` | **placeholder** | `minecraft:music/game/comforting_memories` |
-| `colonie` | `music.colonie.placeholder_floating_dream` | **placeholder** | `minecraft:music/game/floating_dream` |
-| `colonie` | `music.colonie.placeholder_left_to_bloom` | **placeholder** | `minecraft:music/game/left_to_bloom` |
-| `colonie` | `music.colonie.placeholder_one_more_day` | **placeholder** | `minecraft:music/game/one_more_day` |
+| `cite` | `music.cite.commons_classic` | **définitif** (2 min 03 s) | `interregne:music/cite/commons_classic` : « Wizard City – Commons Classic », Wizard101 OST (Ambiance 101 sur YouTube, `6QJC0l-W-FU`). Début et fin à faible volume (≈ -33 / -38 dB de moyenne contre le reste du morceau) : la boucle peut avoir un creux audible, à écouter en jeu. |
+| `arene` | `music.arene.megalomaniac` | **définitif** (4 min 12 s) | « Megalomaniac », KMFDM (recherche YouTube « KMFDM Megalomaniac »), 129 BPM |
+| `arene` | `music.arene.spider_eggs` | **définitif** (4 min 53 s) | « Spider Eggs », KMFDM, bande-son du jeu Spider-Man 2 (2004), 129 BPM, avec une respiration vers la 2ᵉ minute (YouTube `aohC_oMtuh0`) |
+| `arene` | `music.arene.karacho` | **définitif** (2 min 37 s) | « Karacho », KMFDM, même jeu, 123 BPM (YouTube `MvDdUxQVUk0`) |
+| `arene` | `music.arene.rally_in_game_2` | **définitif** (3 min 11 s) | Colin McRae Rally 2.0, « In Game 2 », 129 BPM (playlist `PL4t6prRb5EjhDAXO4sQDvvKF9_7CvVgVT`, piste 4) |
+| `arene` | `music.arene.rally_in_game_7` | **définitif** (3 min 21 s) | Colin McRae Rally 2.0, « In Game 7 », 129 BPM (même playlist, piste 9) |
+| `arene` | `music.arene.starjunk_lx_777` | **définitif** (2 min 39 s) | Starjunk 95, « LX-777 (Lunar Data) », 112 BPM (YouTube `u6BKXEuXIvU`) |
 | `creatif` | `music.creatif.aria_math`, `biome_fest`, `blind_spots`, `dreiton`, `haunt_muskie`, `taswell` | définitif | `minecraft:music/game/creative/*` (les 6 morceaux propres au mode créatif) |
 | `minijeu` | `music.minijeu.stand_de_tir` | définitif (choisi par Duncan, 62 s, publié en release `env-musiques`) | `interregne:music/minijeu/stand_de_tir` (pack de musiques) |
 
-Le thème de cité placeholder a été choisi absent de la musique de survie normale, pour qu'on entende la différence en entrant dans la cité.
+La pool `colonie` est vide exprès (abandonnée) : les anciens morceaux Minecraft provisoires ont été retirés du `sounds.json` du mod.
 
 ## La zone de la cité impériale
 

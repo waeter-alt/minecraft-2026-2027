@@ -635,60 +635,6 @@
       }
     ]
   },
-  "music.cite.placeholder_pokopoko": {
-    "sounds": [
-      {
-        "name": "minecraft:music/game/pokopoko",
-        "stream": true,
-        "volume": 0.8
-      }
-    ]
-  },
-  "music.colonie.placeholder_a_familiar_room": {
-    "sounds": [
-      {
-        "name": "minecraft:music/game/a_familiar_room",
-        "stream": true,
-        "volume": 0.4
-      }
-    ]
-  },
-  "music.colonie.placeholder_comforting_memories": {
-    "sounds": [
-      {
-        "name": "minecraft:music/game/comforting_memories",
-        "stream": true,
-        "volume": 0.4
-      }
-    ]
-  },
-  "music.colonie.placeholder_floating_dream": {
-    "sounds": [
-      {
-        "name": "minecraft:music/game/floating_dream",
-        "stream": true,
-        "volume": 0.4
-      }
-    ]
-  },
-  "music.colonie.placeholder_left_to_bloom": {
-    "sounds": [
-      {
-        "name": "minecraft:music/game/left_to_bloom",
-        "stream": true,
-        "volume": 0.4
-      }
-    ]
-  },
-  "music.colonie.placeholder_one_more_day": {
-    "sounds": [
-      {
-        "name": "minecraft:music/game/one_more_day",
-        "stream": true,
-        "volume": 0.4
-      }
-    ]
-  },
   "music.creatif.aria_math": {
     "sounds": [
       {
