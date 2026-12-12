@@ -1,0 +1,8 @@
+name = "arene/megalomaniac"
+filename = "megalomaniac.ogg"
+side = "client"
+
+[download]
+url = "https://github.com/waeter-alt/minecraft-2026-2027/releases/download/env-musiques/arene-megalomaniac-efbab587.ogg"
+hash-format = "sha256"
+hash = "efbab587e4f04c0b67923d960135292416083cb0cceeacd8eb1404524500f90c"
