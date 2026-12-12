@@ -18,6 +18,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
@@ -147,13 +148,20 @@ public final class Alliances extends SavedData
             return;
         }
         final IColony colony = IColonyManager.getInstance().getColonyByWorld(payload.colony(), player.serverLevel());
-        if (colony == null || !colony.getPermissions().isColonyMember(player))
+        if (colony == null)
+        {
+            return;
+        }
+        if (payload.action() == DiplomacyActionPayload.DECLARE_WAR && !mayAct(colony, player, payload.action()))
+        {
+            player.sendSystemMessage(Component.literal(Membership.REFUSED_WAR).withStyle(net.minecraft.ChatFormatting.RED));
+        }
+        if (!colony.getPermissions().isColonyMember(player))
         {
             return;
         }
         final IColony other = IColonyManager.getInstance().getColonyByWorld(payload.target(), player.serverLevel());
-        final boolean mayAct = colony.getPermissions().hasPermission(player, Action.EDIT_PERMISSIONS);
-        if (payload.action() != DiplomacyActionPayload.REFRESH && mayAct && other != null && other.getID() != colony.getID())
+        if (payload.action() != DiplomacyActionPayload.REFRESH && mayAct(colony, player, payload.action()) && other != null && other.getID() != colony.getID())
         {
             final String refusal = switch (payload.action())
             {
@@ -176,6 +184,20 @@ public final class Alliances extends SavedData
             }
         }
         PacketDistributor.sendToPlayer(player, syncOf(player.server, colony, player.serverLevel()));
+    }
+
+    /**
+     * Whether {@code player} may take this diplomatic action for {@code colony}: declaring war is open to every member,
+     * since it is paid with the colony's Influence ({@link Membership}); everything else still asks for the right to edit
+     * permissions (owner and officers by default).
+     */
+    public static boolean mayAct(final IColony colony, final Player player, final int action)
+    {
+        if (action == DiplomacyActionPayload.DECLARE_WAR)
+        {
+            return Membership.isMember(colony, player);
+        }
+        return colony.getPermissions().hasPermission(player, Action.EDIT_PERMISSIONS);
     }
 
     /**

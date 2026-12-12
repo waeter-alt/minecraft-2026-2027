@@ -182,25 +182,50 @@ public final class Diplomacy
         {
             return other.getName() + " vient de perdre une guerre : elle est sous bouclier encore " + (int) Math.ceil(shield / 1200.0) + " min.";
         }
-        final long cost = Config.WAR_DECLARATION_COST.get();
-        if (Influence.get(player.server, player.getUUID()) < cost)
-        {
-            return "Déclarer la guerre coûte " + cost + " d'Influence : il vous en manque.";
-        }
         // Sans route entre les deux colonies, la déclaration en trace une (payée par le trésor du déclarant).
         final boolean needsRoad = RouteRegistry.get(player.server).roadBetween(me, you) < 0 && !WarRoad.building(me, you);
         final long roadCost = needsRoad ? Config.WAR_ROAD_COST.get() : 0L;
-        final RegionalTreasury treasury = RegionalTreasury.get(player.server);
-        if (roadCost > 0 && !treasury.spend(colony, roadCost))
+        final String refusal = payDeclaration(player.server, colony, Config.WAR_DECLARATION_COST.get(), roadCost);
+        if (refusal != null)
         {
-            return "Il faut " + roadCost + " couronnes au trésor de la colonie pour la route de guerre.";
+            return refusal;
         }
-        Influence.remove(player.server, player.getUUID(), cost, "déclaration de guerre");
         cutTies(player.server, me, you);
         wars.declare(me, you, player.server.overworld().getGameTime());
         if (needsRoad)
         {
             WarRoad.start(player.serverLevel(), colony, other, roadCost);
+        }
+        return null;
+    }
+
+    /**
+     * Pays a war declaration from the declaring colony: its Influence is checked before anything is taken, then the
+     * treasury pays the road ({@code roadCost}, 0 without one), then the Influence is spent. Nothing is ever taken
+     * without the rest: a failed Influence spend gives the road back to the treasury.
+     *
+     * @return the refusal, or null once everything is paid
+     */
+    @Nullable
+    public static String payDeclaration(final MinecraftServer server, final IColony colony, final long cost, final long roadCost)
+    {
+        final String lacking = "Déclarer la guerre coûte " + cost + " d'Influence de votre colonie : il lui en manque.";
+        if (Influence.get(server, colony.getID()) < cost)
+        {
+            return lacking;
+        }
+        final RegionalTreasury treasury = RegionalTreasury.get(server);
+        if (roadCost > 0 && !treasury.spend(colony, roadCost))
+        {
+            return "Il faut " + roadCost + " couronnes au trésor de la colonie pour la route de guerre.";
+        }
+        if (!Influence.trySpend(server, colony.getID(), cost, "déclaration de guerre"))
+        {
+            if (roadCost > 0)
+            {
+                treasury.credit(colony, roadCost);
+            }
+            return lacking;
         }
         return null;
     }
@@ -315,7 +340,7 @@ public final class Diplomacy
     /**
      * Ends a war with a winner: the attacker after a conquest or a capitulation, the defender after an abandon or a
      * demanded surrender. The defender gets the shield (it is the one a new war would hit), except after a demanded
-     * surrender where the attacker, who lost, does ({@link WarRules#shielded}); the winner's owner gets the Influence.
+     * surrender where the attacker, who lost, does ({@link WarRules#shielded}); the winning colony gets the Influence.
      */
     private static void settle(final MinecraftServer server, final IColony attacker, final IColony defender, final int outcome, final String news,
                                final long tribute)
@@ -335,10 +360,9 @@ public final class Diplomacy
         final long shieldTicks = Config.WAR_SHIELD_SECONDS.get() * 20L;
         wars.shield(WarRules.shielded(outcome, attacker.getID(), defender.getID()), server.overworld().getGameTime() + shieldTicks);
         final long influence = Config.WAR_VICTORY_INFLUENCE.get();
-        final java.util.UUID owner = winner.getPermissions().getOwner();
-        if (influence > 0 && owner != null)
+        if (influence > 0)
         {
-            Influence.add(server, owner, influence, "victoire sur " + loser.getName());
+            Influence.add(server, winner.getID(), influence, "victoire sur " + loser.getName());
         }
         Proclamations.announce(server, news);
         final int minutes = (int) Math.ceil(shieldTicks / 1200.0);
@@ -363,7 +387,7 @@ public final class Diplomacy
         }
         Alliances.broadcast(server, attacker, defender);
         final long now = server.overworld().getGameTime();
-        sendRecap(server, winner, loser, outcome, tally, declaredAt < 0 ? 0 : now - declaredAt, tribute, owner != null ? influence : 0, shieldTicks, aid);
+        sendRecap(server, winner, loser, outcome, tally, declaredAt < 0 ? 0 : now - declaredAt, tribute, influence, shieldTicks, aid);
     }
 
     /**

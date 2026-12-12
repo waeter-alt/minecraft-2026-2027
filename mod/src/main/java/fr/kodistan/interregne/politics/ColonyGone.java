@@ -27,7 +27,7 @@ import java.util.function.IntFunction;
 
 /**
  * What follows when a MineColonies colony is deleted: everything of ours that names it is closed or forgotten, with no
- * winner, no Influence, no loot and no shield. The roads stay in the world (they never disappear), only the registry
+ * winner, no Influence, no loot and no shield; its own Influence is lost with it. The roads stay in the world (they never disappear), only the registry
  * links that name the gone colony go.
  * <p>
  * Triggered by MineColonies' own {@code ColonyDeletedModEvent}, which it posts while the colony is still in its list:
@@ -87,6 +87,7 @@ public final class ColonyGone
         touched.addAll(Alliances.get(server).removeColony(colony));
         Contracts.get(server).cancelOf(server, colony, others);
         RouteRegistry.get(server).forgetColony(colony);
+        Influence.forget(server, colony);
 
         for (final int other : opponents)
         {
@@ -104,7 +105,7 @@ public final class ColonyGone
                 PacketDistributor.sendToAllPlayers(Alliances.syncOf(server, survivor, server.overworld()));
             }
         }
-        InterregneMod.LOGGER.info("[colonie supprimée] #{} ({}) : guerres, assauts, aides, alliances, contrats et liens de routes effacés", colony, name);
+        InterregneMod.LOGGER.info("[colonie supprimée] #{} ({}) : guerres, assauts, aides, alliances, contrats, liens de routes et Influence effacés", colony, name);
     }
 
     /**
@@ -118,6 +119,7 @@ public final class ColonyGone
         ids.addAll(AllyAid.get(server).colonyIds());
         ids.addAll(Contracts.get(server).colonyIds());
         ids.addAll(RouteRegistry.get(server).colonyIds());
+        ids.addAll(Influence.colonyIds(server));
         return ids;
     }
 
