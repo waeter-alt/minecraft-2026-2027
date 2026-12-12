@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="fr" class="no-js">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>La Couronne vacante · Launcher</title>
+  <meta name="description" content="Télécharge le launcher du serveur Kodistan : Minecraft, NeoForge et tous les mods de La Couronne vacante, déjà réglés.">
+  <meta name="theme-color" content="#1a0f08">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Cinzel:wght@500;600;700&family=Alegreya:ital,wght@0,400;0,500;0,700;1,400&family=Pixelify+Sans:wght@500;600&display=swap">
+  <link rel="stylesheet" href="style.css">
+  <link rel="preload" href="assets/ui/parchment.webp" as="image" type="image/webp">
+  <script>document.documentElement.className = "js";</script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" crossorigin>
+</head>
+<body>
+  <a class="skip-link" href="#parchemin" id="skip-link">Aller directement au téléchargement</a>
+  <!-- Motifs SVG réutilisés (filigranes, sceaux, clé). Pas en display:none : les dégradés doivent rester résolus. -->
+  <svg class="svg-defs" width="0" height="0" aria-hidden="true" focusable="false">
+    <defs>
+      <linearGradient id="g-or" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#fff1b8"/>
+        <stop offset=".45" stop-color="#f2c14e"/>
+        <stop offset=".8" stop-color="#b8861f"/>
+        <stop offset="1" stop-color="#6b4410"/>
+      </linearGradient>
+      <linearGradient id="g-or-h" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#fff3c4"/>
+        <stop offset=".5" stop-color="#f2b636"/>
+        <stop offset="1" stop-color="#8a5a12"/>
+      </linearGradient>
+      <radialGradient id="g-cire" cx="38%" cy="32%" r="75%">
+        <stop offset="0" stop-color="#d9584a"/>
+        <stop offset=".45" stop-color="#a3271f"/>
+        <stop offset="1" stop-color="#4e120d"/>
+      </radialGradient>
+      <radialGradient id="g-gemme" cx="40%" cy="35%" r="70%">
+        <stop offset="0" stop-color="#f3e6ff"/>
+        <stop offset=".4" stop-color="#b46cf2"/>
+        <stop offset="1" stop-color="#3b1670"/>
+      </radialGradient>
+    </defs>
+    <symbol id="filigrane" viewBox="0 0 96 96">
+      <g fill="none" stroke="url(#g-or-h)" stroke-width="2.6" stroke-linecap="round">
+        <path d="M6 90 V30 Q6 6 30 6 H90"/>
+        <path d="M14 90 V36 Q14 14 36 14 H90" stroke-width="1.4" opacity=".8"/>
+        <path d="M22 22 q14 -2 18 10 q3 10 -8 12 q-8 1 -8 -6 q0 -5 6 -5"/>
+        <path d="M40 14 q10 10 24 4 M14 40 q10 10 4 24"/>
+        <path d="M58 6 q6 8 14 2 M6 58 q8 6 2 14" stroke-width="1.6"/>
+      </g>
+      <path d="M22 22 l5 -9 4 9 -4 9z" fill="url(#g-or-h)" transform="rotate(-45 26 22)"/>
+      <circle cx="30" cy="30" r="3.4" fill="#8e1f2a" stroke="#6e430b" stroke-width="1"/>
+    </symbol>
+    <symbol id="sceau-cire" viewBox="0 0 100 100">
+      <path d="M50 4 C62 3 70 10 79 14 C90 20 95 31 96 44 C98 58 93 70 85 80 C76 91 63 97 49 96 C35 96 23 91 14 82 C6 72 3 60 4 47 C5 33 11 21 22 12 C30 6 40 4 50 4Z" fill="url(#g-cire)"/>
+      <circle cx="50" cy="50" r="32" fill="none" stroke="#5e140e" stroke-width="3" opacity=".7"/>
+      <circle cx="50" cy="50" r="27" fill="none" stroke="#c9473c" stroke-width="1.5" opacity=".6"/>
+    </symbol>
+    <symbol id="couronne" viewBox="0 0 64 48">
+      <path d="M6 40 L10 14 L22 28 L32 8 L42 28 L54 14 L58 40 Z" fill="url(#g-or)" stroke="#3a1f08" stroke-width="2" stroke-linejoin="round"/>
+      <rect x="6" y="38" width="52" height="7" rx="2" fill="url(#g-or)" stroke="#3a1f08" stroke-width="2"/>
+      <circle cx="32" cy="8" r="3.4" fill="url(#g-gemme)" stroke="#3a1f08" stroke-width="1.2"/>
+    </symbol>
+  </svg>
+
+  <canvas id="scene" aria-hidden="true"></canvas>
+  <div class="vignette" aria-hidden="true"></div>
+
+  <!-- Écran de chargement -->
+  <div class="loader" id="loader" aria-hidden="true">
+    <div class="loader__seal">
+      <svg viewBox="0 0 120 120" width="120" height="120">
+        <circle cx="60" cy="60" r="56" fill="none" stroke="url(#g-or)" stroke-width="4"/>
+        <circle cx="60" cy="60" r="47" fill="none" stroke="url(#g-or)" stroke-width="1.5" stroke-dasharray="3 5"/>
+        <g class="loader__runes" fill="url(#g-or)">
+          <path d="M60 6 l4 8 h-8z"/><path d="M60 114 l4 -8 h-8z"/><path d="M6 60 l8 4 v-8z"/><path d="M114 60 l-8 4 v-8z"/>
+        </g>
+        <circle cx="60" cy="60" r="30" fill="#2a160b" stroke="url(#g-or)" stroke-width="3"/>
+        <use href="#couronne" x="40" y="45" width="40" height="30"/>
+      </svg>
+    </div>
+    <p class="loader__text">La taverne s'éveille…</p>
+    <div class="loader__track"><span class="loader__bar" id="loader-bar"></span></div>
+  </div>
+
+  <header class="hero" id="hero">
+    <p class="hero-kicker"><span class="hero-kicker__rule" aria-hidden="true"></span>Serveur Kodistan<span class="hero-kicker__rule" aria-hidden="true"></span></p>
+    <h1 class="hero-title" data-text="La Couronne vacante"><span class="hero-title__text">La Couronne vacante</span></h1>
+    <p class="hero-sub">Le launcher du serveur, tous les mods inclus <span class="pixel-stamp">1.21.1</span></p>
+  </header>
+
+  <!-- Compteur de curiosités et bouton son -->
+  <div class="hud" id="hud">
+    <button class="sound-btn" id="sound-btn" type="button" aria-pressed="false" aria-label="Activer le son" title="Activer le son">
+      <svg viewBox="0 0 32 32" width="24" height="24" aria-hidden="true">
+        <path d="M4 12 h6 l9 -7 v22 l-9 -7 h-6z" fill="url(#g-or)" stroke="#3a1f08" stroke-width="1.6" stroke-linejoin="round"/>
+        <path class="sound-btn__waves" d="M23 12 q3 4 0 8 M26.5 8 q5.5 8 0 16" fill="none" stroke="#ffd86b" stroke-width="1.8" stroke-linecap="round"/>
+        <path class="sound-btn__slash" d="M5 5 L27 27" stroke="#c9473c" stroke-width="2.6" stroke-linecap="round"/>
+      </svg>
+    </button>
+    <div class="curio" id="curio" role="status" aria-label="Curiosités découvertes : 0 sur 21">
+      <span class="curio__gem" aria-hidden="true"></span>
+      <span class="curio__text" aria-hidden="true">
+        <span class="curio__label" id="curio-label">Curiosités</span>
+        <span class="curio__num" id="curio-num">0/21</span>
+      </span>
+    </div>
+  </div>
+
+  <!-- Objets de la table : mêmes actions qu'au clic, au clavier -->
+  <nav class="objets" aria-label="Objets de la table">
+    <p class="objets__title">Objets de la table</p>
+    <ul class="objets__list" id="objets-list"></ul>
+  </nav>
+
+  <!-- Écran en portrait : indice discret qu'on peut glisser pour parcourir la table -->
+  <div class="swipe-hint" id="swipe-hint" aria-hidden="true" hidden><span class="swipe-hint__l">‹</span><span class="swipe-hint__r">›</span></div>
+
+  <div class="prompt" id="prompt">
+    <button class="btn-orne btn-orne--or btn-orne--grand" id="open-btn" type="button">
+      <span class="btn-orne__shine" aria-hidden="true"></span>
+      <svg class="btn-orne__icon" viewBox="0 0 56 28" width="46" height="23" aria-hidden="true">
+        <g fill="url(#g-or)" stroke="#3a1f08" stroke-width="1.8" stroke-linejoin="round">
+          <circle cx="13" cy="14" r="10"/>
+          <path d="M22 11 h30 v6 h-4 v6 h-5 v-6 h-3 v4 h-5 v-4 h-13z"/>
+        </g>
+        <circle cx="13" cy="14" r="4.2" fill="#3a1f08"/>
+        <circle cx="13" cy="14" r="1.8" fill="#b46cf2"/>
+      </svg>
+      <span>Ouvrir le coffre</span>
+    </button>
+    <p class="prompt-hint" id="prompt-hint">ou clique sur le coffre… et fouille la table</p>
+  </div>
+
+
+  <div class="tip" id="tip" aria-hidden="true">
+    <strong class="tip__name" id="tip-name"></strong>
+    <span class="tip__hint" id="tip-hint"></span>
+  </div>
+  <div class="bubbles" id="bubbles" aria-live="polite"></div>
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+
+  <!-- Parchemin de téléchargement -->
+  <section class="scroll-layer" id="parchemin" aria-labelledby="scroll-title">
+    <div class="scroll">
+      <div class="rod rod--top" aria-hidden="true"><span class="rod__cap rod__cap--l"></span><span class="rod__cap rod__cap--r"></span></div>
+      <div class="paper-wrap">
+        <div class="paper parchemin">
+          <svg class="fili fili--tl" aria-hidden="true"><use href="#filigrane"/></svg>
+          <svg class="fili fili--tr" aria-hidden="true"><use href="#filigrane"/></svg>
+          <svg class="fili fili--bl" aria-hidden="true"><use href="#filigrane"/></svg>
+          <svg class="fili fili--br" aria-hidden="true"><use href="#filigrane"/></svg>
+          <div class="paper-inner">
+            <div class="paper-seal" aria-hidden="true">
+              <svg viewBox="0 0 100 100" width="76" height="76"><use href="#sceau-cire"/><use href="#couronne" x="30" y="34" width="40" height="30"/></svg>
+            </div>
+            <p class="paper-kicker">Serveur Kodistan</p>
+            <h2 class="paper-title" id="scroll-title" tabindex="-1">La Couronne vacante</h2>
+            <p class="paper-lead">
+              Le launcher prépare Minecraft 1.21.1, NeoForge et les mods du serveur.
+              Une fois installé, il suffit de cliquer sur Jouer.
+            </p>
+
+            <a class="btn-orne btn-orne--emeraude" id="download-btn" href="#">
+              <span class="btn-orne__shine" aria-hidden="true"></span>
+              <svg class="btn-orne__icon" viewBox="0 0 32 34" width="30" height="32" aria-hidden="true">
+                <g fill="#f4fff7" stroke="#0b3a1c" stroke-width="1.8" stroke-linejoin="round">
+                  <path d="M12 2h8v13h6l-10 11L6 15h6z"/>
+                  <path d="M2 27h5v3h18v-3h5v6H2z"/>
+                </g>
+              </svg>
+              <span class="dl-text">
+                <span class="dl-main">Télécharger le launcher</span>
+                <span class="dl-meta">Windows 10 et 11 · zip de 385 Mo</span>
+              </span>
+            </a>
+            <p class="dl-pending" id="dl-pending" hidden>Le lien n'est pas encore en ligne : demande le zip aux organisateurs du serveur.</p>
+
+            <div class="divider" aria-hidden="true"><span></span></div>
+
+            <ol class="steps">
+              <li>
+                <span class="step-num" aria-hidden="true">I</span>
+                <div>
+                  <strong>Décompresse le zip</strong>
+                  dans un dossier simple, par exemple <code>C:\Jeux\CouronneVacante</code>. Évite le Bureau s'il est synchronisé par OneDrive.
+                </div>
+              </li>
+              <li>
+                <span class="step-num" aria-hidden="true">II</span>
+                <div>
+                  <strong>Double-clique sur <code>Jouer.bat</code>.</strong>
+                  Si Windows affiche « Windows a protégé votre ordinateur », clique sur <em>Informations complémentaires</em> puis <em>Exécuter quand même</em>.
+                </div>
+              </li>
+              <li>
+                <span class="step-num" aria-hidden="true">III</span>
+                <div>
+                  <strong>Clique sur Jouer.</strong>
+                  La première fois, connecte-toi dans ton navigateur avec le compte Microsoft qui possède Minecraft Java, puis relance <code>Jouer.bat</code>.
+                </div>
+              </li>
+              <li>
+                <span class="step-num" aria-hidden="true">IV</span>
+                <div>
+                  <strong>Laisse le launcher préparer le jeu.</strong>
+                  Les mods sont déjà dans le zip : seul Minecraft se télécharge au premier lancement. Aux lancements suivants, Jouer vérifie les mises à jour du pack.
+                </div>
+              </li>
+            </ol>
+
+            <p class="paper-note">
+              Le launcher Windows installe aussi la version de Java nécessaire au jeu.
+            </p>
+
+            <button class="btn-orne btn-orne--petit" id="close-btn" type="button"><span class="btn-orne__shine" aria-hidden="true"></span>Refermer le coffre</button>
+            <p class="esc-hint" aria-hidden="true"><kbd>Échap</kbd> pour refermer</p>
+          </div>
+        </div>
+      </div>
+      <div class="rod rod--bottom" aria-hidden="true"><span class="rod__cap rod__cap--l"></span><span class="rod__cap rod__cap--r"></span></div>
+    </div>
+  </section>
+
+  <!-- Fenêtres de lecture : livre, carte, lettre, avis -->
+  <div class="lecture" id="lecture" hidden>
+    <article class="lecture__card parchemin" id="lecture-card" role="dialog" aria-modal="true" tabindex="-1">
+      <svg class="fili fili--tl" aria-hidden="true"><use href="#filigrane"/></svg>
+      <svg class="fili fili--tr" aria-hidden="true"><use href="#filigrane"/></svg>
+      <svg class="fili fili--bl" aria-hidden="true"><use href="#filigrane"/></svg>
+      <svg class="fili fili--br" aria-hidden="true"><use href="#filigrane"/></svg>
+      <div class="lecture__content" id="lecture-content"></div>
+      <div class="lecture__foot">
+        <button class="btn-orne btn-orne--petit" id="lecture-close" type="button"><span class="btn-orne__shine" aria-hidden="true"></span>Refermer</button>
+        <span class="esc-hint" aria-hidden="true"><kbd>Échap</kbd></span>
+      </div>
+    </article>
+  </div>
+
+  <script type="module" src="main.js"></script>
+</body>
+</html>
