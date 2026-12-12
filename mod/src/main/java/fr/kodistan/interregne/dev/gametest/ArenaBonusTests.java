@@ -106,7 +106,8 @@ public final class ArenaBonusTests
         ArenaPickupTests.kit(KIT);
         final ArenaDefinition portes = ArenaSessionTests.openPlain(helper);
         final ServerLevel level = ArenaImporter.level(helper.getLevel().getServer(), portes);
-        final BlockPos inside = new BlockPos(3200, 150, 3200);
+        // Inside the box of Les Portes (empty in the GameTests), above mortSous: out of the box is a death (ArenaBounds)
+        final BlockPos inside = new BlockPos(-40, 90, -40);
         final ServerPlayer player = ArenaSessionTests.player(helper);
         final Runnable cleanup = () -> {
             ArenaPickupTests.clear(level, inside.offset(-1, -1, -3), inside.offset(1, 2, 3));

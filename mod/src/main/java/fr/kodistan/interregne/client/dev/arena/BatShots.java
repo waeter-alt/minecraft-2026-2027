@@ -23,6 +23,8 @@ import java.util.List;
  *   crosshair made dynamic, so that the crosshair (and the circle with it) leaves the middle.</li>
  *   <li>{@code arene-hud-batte-rouge}: shoulder view, the last seconds (red).</li>
  *   <li>{@code arene-hud-homerun}: « HOME RUN » in big over the crosshair, as at a hit (the bat is gone then).</li>
+ *   <li>{@code arene-hud-charge}: the charge gauge, empty, yellow and full (red, shaking): {@code -vide}, {@code -jaune},
+ *   {@code -pleine}.</li>
  * </ul>
  * {@code arene-hud-batte} as a spec adds all four. The view, the pitch and Shoulder Surfing's crosshair type are put
  * back by the next normal target; the crosshair type is only changed in memory, never saved.
@@ -50,6 +52,12 @@ public final class BatShots
             case "arene-hud-batte-epaule" -> targets.add(target(spec, true, 360));
             case "arene-hud-batte-rouge" -> targets.add(target(spec, true, 99));
             case "arene-hud-homerun" -> targets.add(homeRun());
+            case "arene-hud-charge" ->
+            {
+                targets.add(charge("arene-hud-charge-vide", 0));
+                targets.add(charge("arene-hud-charge-jaune", 0.7));
+                targets.add(charge("arene-hud-charge-pleine", 1));
+            }
             default ->
             {
                 return false;
@@ -78,6 +86,17 @@ public final class BatShots
               new ArenaStatePayload("", 0, 0, true, 2, 12, List.of(), ticksLeft + 30, TOTAL, "guerrier"), 60_000);
             Announcer.demo(null, 0, List.of());
             BatClientParts.demoHomeRun(false);
+            BatClientParts.demoCharge(Double.NaN);
+        });
+    }
+
+    /** The charge gauge beside the crosshair (demande du 2026-12-12), normal view, bat in hand. */
+    private static UiScenarios.Target charge(final String name, final double charge)
+    {
+        final UiScenarios.Target base = target(name, false, 360);
+        return new UiScenarios.Target(name, base.settleTicks(), () -> {
+            base.open().run();
+            BatClientParts.demoCharge(charge);
         });
     }
 
@@ -98,6 +117,7 @@ public final class BatShots
               new ArenaStatePayload("", 0, 0, true, 2, 12, List.of(), 0, TOTAL, "guerrier"), 60_000);
             Announcer.demo(null, 0, List.of());
             BatClientParts.demoHomeRun(true);
+            BatClientParts.demoCharge(Double.NaN);
         });
     }
 

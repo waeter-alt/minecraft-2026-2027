@@ -330,6 +330,13 @@ public final class ArenaDeath
                 player.hurt(player.damageSources().fellOutOfWorld(), Float.MAX_VALUE);
                 continue;
             }
+            // Thrown out by the sides or the top (ArenaBounds); a creative player flying around the arena is left alone
+            if (arena != null && !player.isCreative() && player.level() == ArenaImporter.level(server, arena)
+                  && ArenaBounds.out(arena, player.getX(), player.getY(), player.getZ()))
+            {
+                player.hurt(player.damageSources().fellOutOfWorld(), Float.MAX_VALUE);
+                continue;
+            }
             // From the block under the feet, not onGround(): the server only knows that one from the client's packets
             final BlockPos under = BlockPos.containing(player.getX(), player.getY() - 0.05, player.getZ());
             if (!player.level().getBlockState(under).getCollisionShape(player.level(), under).isEmpty())

@@ -103,7 +103,7 @@ public final class ArenaMannequins
      */
     public static boolean onDeath(final ArenaMannequin dummy, final ServerLevel level, final DamageSource source)
     {
-        if (ArenaMannequin.arenaAt(level, dummy.position()) == null)
+        if (dummy.arena() == null)
         {
             return false;
         }

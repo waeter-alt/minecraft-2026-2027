@@ -2,6 +2,7 @@ package fr.kodistan.interregne.arena;
 
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -26,16 +27,26 @@ class BatTest
     @Test
     void knockbackIsBasePlusFactorTimesMissingLifeTimesCharge()
     {
-        assertEquals(1.5, BatKnockback.of(1.5, 4, 0, 1), EPS);
-        assertEquals(5.5, BatKnockback.of(1.5, 4, 1, 1), EPS);
-        assertEquals(3.5, BatKnockback.of(1.5, 4, 0.5, 1), EPS);
+        assertEquals(0.75, BatKnockback.of(1.5, 4, 0, 0.5), EPS);
+        assertEquals(2.75, BatKnockback.of(1.5, 4, 1, 0.5), EPS);
         assertEquals(1.75, BatKnockback.of(1.5, 4, 0.5, 0.5), EPS);
+        assertEquals(0.7, BatKnockback.of(1.5, 4, 0.5, 0.2), EPS);
         assertEquals(0, BatKnockback.of(1.5, 4, 0.5, 0), EPS);
+    }
+
+    @Test
+    void aFullChargeIsAHomeRunWhateverTheLife()
+    {
+        assertEquals(BatKnockback.FULL_STRENGTH, BatKnockback.of(1.5, 4, 0, 1), EPS);
+        assertEquals(BatKnockback.FULL_STRENGTH, BatKnockback.of(1.5, 4, 1, 1), EPS);
+        assertEquals(BatKnockback.FULL_STRENGTH, BatKnockback.of(0, 0, 0, 1), EPS);
+        assertTrue(BatKnockback.of(1.5, 4, 1, 0.99) < BatKnockback.FULL_STRENGTH);
     }
 
     @Test
     void sharesAreHeldBetweenZeroAndOne()
     {
+        assertEquals(BatKnockback.of(1.5, 4, 1, 0.5), BatKnockback.of(1.5, 4, 3, 0.5), EPS);
         assertEquals(BatKnockback.of(1.5, 4, 1, 1), BatKnockback.of(1.5, 4, 3, 7), EPS);
         assertEquals(0, BatKnockback.of(1.5, 4, -1, -1), EPS);
         assertEquals(0, BatKnockback.missing(20, 20), EPS);
@@ -46,10 +57,10 @@ class BatTest
     }
 
     @Test
-    void aWoundedVictimFliesFarther()
+    void aWoundedVictimFliesFartherBelowFullCharge()
     {
-        final double fresh = BatKnockback.of(1.5, 4, BatKnockback.missing(20, 20), 1);
-        final double wounded = BatKnockback.of(1.5, 4, BatKnockback.missing(4, 20), 1);
+        final double fresh = BatKnockback.of(1.5, 4, BatKnockback.missing(20, 20), 0.8);
+        final double wounded = BatKnockback.of(1.5, 4, BatKnockback.missing(4, 20), 0.8);
         assertTrue(wounded > fresh * 2, fresh + " / " + wounded);
     }
 
@@ -65,6 +76,33 @@ class BatTest
         assertEquals(-1.5, west[0], 1e-6);
         assertEquals(0, west[2], 1e-6);
         assertTrue(BatKnockback.launch(0, 0)[1] >= BatKnockback.LIFT_MIN, "même un coup faible soulève");
+    }
+
+    @Test
+    void aimingUpSendsTheThrowUpAndLevelChangesNothing()
+    {
+        final double[] level = BatKnockback.launch(0, 0F, 1.5);
+        final double[] plain = BatKnockback.launch(0, 1.5);
+        for (int i = 0; i < 3; i++)
+        {
+            assertEquals(plain[i], level[i], 1e-9);
+        }
+        assertArrayEquals(plain, BatKnockback.launch(0, 40F, 1.5), 1e-9, "viser vers le bas ne change rien");
+        final double[] up = BatKnockback.launch(0, -45F, BatKnockback.FULL_STRENGTH);
+        assertEquals(BatKnockback.MAX_SPEED, Math.sqrt(up[0] * up[0] + up[1] * up[1] + up[2] * up[2]), 1e-6);
+        assertEquals(up[1], up[2], 1e-6, "45° vers le haut : autant de hauteur que de portée");
+        final double[] steep = BatKnockback.launch(0, -90F, BatKnockback.FULL_STRENGTH);
+        assertTrue(steep[2] > 0, "jamais tout droit vers le ciel : plafonné à " + BatKnockback.MAX_AIM_UP_DEGREES + "°");
+    }
+
+    @Test
+    void aLeftClickPushesAlongTheLookAndLifts()
+    {
+        final double[] south = BatKnockback.tap(0);
+        assertEquals(0, south[0], 1e-9);
+        assertEquals(BatKnockback.TAP_SPEED, south[2], 1e-9);
+        assertEquals(BatKnockback.TAP_LIFT, south[1], 1e-9);
+        assertEquals(-BatKnockback.TAP_SPEED, BatKnockback.tap(90)[0], 1e-9);
     }
 
     @Test

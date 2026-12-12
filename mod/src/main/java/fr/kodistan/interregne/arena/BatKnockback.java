@@ -20,6 +20,22 @@ public final class BatKnockback
     /** No throw faster than this (blocks per tick): a victim must not tunnel through the arena. */
     public static final double MAX_SPEED = 6.0;
 
+    /**
+     * A plain left click with the bat (demande de Duncan du 2026-12-12): the victim's speed is set to this, along the
+     * batter's look, in place of vanilla's knockback, for a recoil plainly seen: about 3 blocks for a victim standing on
+     * the ground (measured on the dummy by ArenaBatTests: 0.4 gave 2 blocks). Set, not added: on a player, the game puts their
+     * speed back on the server after its own knockback, so an added push would only be weaker.
+     */
+    public static final double TAP_SPEED = 0.6;
+    public static final double TAP_LIFT = 0.4;
+    /**
+     * A swing at full charge is a home run, whatever the victim's life: the throw at its fastest, enough at the right
+     * angle (aimed up) to send them out of any arena, which kills them (ArenaBounds).
+     */
+    public static final double FULL_STRENGTH = MAX_SPEED;
+    /** The most a charged throw is turned upward by the batter's aim: past it, the throw would only go up. */
+    public static final double MAX_AIM_UP_DEGREES = 60;
+
     private BatKnockback()
     {
     }
@@ -45,10 +61,14 @@ public final class BatKnockback
         return clamp(1 - health / maxHealth, 0, 1);
     }
 
-    /** The strength of the throw: {@code (base + factor × missing) × charge}, both shares held between 0 and 1. */
+    /**
+     * The strength of the throw: {@code (base + factor × missing) × charge}, both shares held between 0 and 1; at full
+     * charge, never under {@link #FULL_STRENGTH}.
+     */
     public static double of(final double base, final double factor, final double missing, final double charge)
     {
-        return Math.max(0, (base + factor * clamp(missing, 0, 1)) * clamp(charge, 0, 1));
+        final double strength = Math.max(0, (base + factor * clamp(missing, 0, 1)) * clamp(charge, 0, 1));
+        return charge >= 1 ? Math.max(FULL_STRENGTH, strength) : strength;
     }
 
     /**
@@ -62,6 +82,40 @@ public final class BatKnockback
         double x = -Math.sin(yaw) * strength;
         double y = LIFT_MIN + strength * LIFT_SHARE;
         double z = Math.cos(yaw) * strength;
+        final double length = Math.sqrt(x * x + y * y + z * z);
+        if (length > MAX_SPEED)
+        {
+            final double scale = MAX_SPEED / length;
+            x *= scale;
+            y *= scale;
+            z *= scale;
+        }
+        return new double[] {x, y, z};
+    }
+
+    /** The speed a plain left click gives the victim, along the batter's yaw: x, y, z. */
+    public static double[] tap(final float yawDegrees)
+    {
+        final double yaw = Math.toRadians(yawDegrees);
+        return new double[] {-Math.sin(yaw) * TAP_SPEED, TAP_LIFT, Math.cos(yaw) * TAP_SPEED};
+    }
+
+    /**
+     * The victim's speed for a batter who aims (demande du 2026-12-12, « avec le bon angle ») : looking level, the same as
+     * {@link #launch(float, double)}; looking up, the throw climbs along the aim, up to {@link #MAX_AIM_UP_DEGREES}, so
+     * a full swing at the right angle can send a victim over the arena's walls. Looking down changes nothing.
+     *
+     * @param pitchDegrees Minecraft's pitch: negative looking up
+     * @return x, y, z
+     */
+    public static double[] launch(final float yawDegrees, final float pitchDegrees, final double strength)
+    {
+        final double up = Math.toRadians(clamp(-pitchDegrees, 0, MAX_AIM_UP_DEGREES));
+        final double yaw = Math.toRadians(yawDegrees);
+        final double flat = strength * Math.cos(up);
+        double x = -Math.sin(yaw) * flat;
+        double y = Math.max(LIFT_MIN + strength * LIFT_SHARE, strength * Math.sin(up));
+        double z = Math.cos(yaw) * flat;
         final double length = Math.sqrt(x * x + y * y + z * z);
         if (length > MAX_SPEED)
         {

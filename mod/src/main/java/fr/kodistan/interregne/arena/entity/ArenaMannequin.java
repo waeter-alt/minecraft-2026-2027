@@ -1,5 +1,6 @@
 package fr.kodistan.interregne.arena.entity;
 
+import fr.kodistan.interregne.arena.ArenaBounds;
 import fr.kodistan.interregne.arena.ArenaDefinition;
 import fr.kodistan.interregne.arena.ArenaDimensions;
 import fr.kodistan.interregne.arena.ArenaImporter;
@@ -33,6 +34,10 @@ public class ArenaMannequin extends PathfinderMob implements ArenaEntity
 {
     public static final String NAME = "Mannequin";
 
+    /** The arena it was put in, kept once known: thrown out of the box, it still knows where it died. */
+    @Nullable
+    private String arenaId;
+
     public ArenaMannequin(final EntityType<? extends ArenaMannequin> type, final Level level)
     {
         super(type, level);
@@ -51,6 +56,33 @@ public class ArenaMannequin extends PathfinderMob implements ArenaEntity
     protected void registerGoals()
     {
         goalSelector.addGoal(1, new LookAtPlayerGoal(this, Player.class, 8));
+    }
+
+    /** The arena of this dummy: the one it was first seen in, null for one put outside the arenas. */
+    @Nullable
+    public ArenaDefinition arena()
+    {
+        if (arenaId == null && level() instanceof ServerLevel server)
+        {
+            final ArenaDefinition here = arenaAt(server, position());
+            arenaId = here == null ? null : here.id();
+        }
+        return arenaId == null ? null : Arenas.get(arenaId);
+    }
+
+    /** The arena's limits are a player's: under {@code mortSous} or out of the box (ArenaBounds), it is dead. */
+    @Override
+    public void tick()
+    {
+        super.tick();
+        if (!level().isClientSide() && isAlive())
+        {
+            final ArenaDefinition arena = arena();
+            if (arena != null && (getY() < arena.deathBelow() || ArenaBounds.out(arena, getX(), getY(), getZ())))
+            {
+                hurt(damageSources().fellOutOfWorld(), Float.MAX_VALUE);
+            }
+        }
     }
 
     /** Killed in an arena: the death of a player, then gone in the knock-out. Elsewhere, a mob's death. */

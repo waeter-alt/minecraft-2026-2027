@@ -91,8 +91,13 @@ public final class BatClientParts
     {
         ArenaBatItem.setFoil(BatClientParts::glows);
         modBus.addListener(ModelEvent.ModifyBakingResult.class, BatClientParts::standInModel);
-        modBus.addListener(RegisterGuiLayersEvent.class, event -> event.registerAbove(VanillaGuiLayers.HOTBAR,
-          ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "arena_home_run"), BatClientParts::renderHomeRun));
+        modBus.addListener(RegisterGuiLayersEvent.class, event -> {
+            event.registerAbove(VanillaGuiLayers.HOTBAR, ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "arena_home_run"),
+              BatClientParts::renderHomeRun);
+            event.registerAbove(VanillaGuiLayers.CROSSHAIR, ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "arena_bat_gauge"),
+              BatClientParts::renderGauge);
+        });
+        NeoForge.EVENT_BUS.addListener(ClientTickEvent.Pre.class, event -> attackReleases());
         NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, event -> tick());
         NeoForge.EVENT_BUS.addListener(MovementInputUpdateEvent.class, BatClientParts::holdInputs);
         NeoForge.EVENT_BUS.addListener(InputEvent.InteractionKeyMappingTriggered.class, BatClientParts::holdClicks);
@@ -190,6 +195,73 @@ public final class BatClientParts
             return 0;
         }
         return BatKnockback.charge(player.getTicksUsingItem());
+    }
+
+    /**
+     * A left click while charging swings at once, as a release of the right click would (demande du 2026-12-12). The
+     * game drops the attack clicks of a player using an item: this runs before it, at the start of the client tick, and
+     * the release goes to the server like any other (ArenaBatItem#releaseUsing).
+     */
+    private static void attackReleases()
+    {
+        final Minecraft mc = Minecraft.getInstance();
+        final LocalPlayer player = mc.player;
+        if (player == null || mc.gameMode == null || mc.screen != null || !player.isUsingItem() || !(player.getUseItem().getItem() instanceof ArenaBatItem))
+        {
+            return;
+        }
+        if (mc.options.keyAttack.consumeClick())
+        {
+            while (mc.options.keyAttack.consumeClick())
+            {
+                // One swing per release: the other clicks of this tick go with it
+            }
+            mc.gameMode.releaseUsingItem(player);
+        }
+    }
+
+    /** UiShot: the charge shown by the gauge, NaN when it reads the player's own. */
+    private static double demoCharge = Double.NaN;
+
+    public static void demoCharge(final double charge)
+    {
+        demoCharge = charge;
+    }
+
+    /**
+     * The charge gauge beside the crosshair (BatGauge), only while charging: rises, white then yellow, red and shaking
+     * once full. Under the vanilla crosshair's rules: hidden with the GUI, and moved with Shoulder Surfing's crosshair.
+     */
+    private static void renderGauge(final GuiGraphics graphics, final DeltaTracker delta)
+    {
+        final Minecraft mc = Minecraft.getInstance();
+        if (mc.options.hideGui || mc.player == null)
+        {
+            return;
+        }
+        final double charge = Double.isNaN(demoCharge) ? (mc.player.isUsingItem() && mc.player.getUseItem().getItem() instanceof ArenaBatItem
+          ? BatKnockback.charge(mc.player.getTicksUsingItem()) : -1) : demoCharge;
+        if (charge < 0)
+        {
+            return;
+        }
+        final float[] center = fr.kodistan.interregne.client.arena.ArenaHudLayer.crosshairPos(graphics);
+        int left = Math.round(center[0]) + BatGauge.GAP;
+        int top = Math.round(center[1] - BatGauge.HEIGHT / 2F);
+        if (BatGauge.shakes(charge))
+        {
+            left += RANDOM.nextInt(BatGauge.SHAKE * 2 + 1) - BatGauge.SHAKE;
+            top += RANDOM.nextInt(BatGauge.SHAKE * 2 + 1) - BatGauge.SHAKE;
+        }
+        final int right = left + BatGauge.WIDTH;
+        final int bottom = top + BatGauge.HEIGHT;
+        graphics.fill(left, top, right, bottom, BatGauge.FRAME);
+        graphics.fill(left + 1, top + 1, right - 1, bottom - 1, BatGauge.BACK);
+        final int filled = BatGauge.filled(charge);
+        if (filled > 0)
+        {
+            graphics.fill(left + 1, bottom - 1 - filled, right - 1, bottom - 1, BatGauge.color(charge));
+        }
     }
 
     /** The local player's bat glows once the swing is fully charged. */

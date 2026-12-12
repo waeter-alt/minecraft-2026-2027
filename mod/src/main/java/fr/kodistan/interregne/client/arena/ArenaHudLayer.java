@@ -668,7 +668,7 @@ public final class ArenaHudLayer
      * Where the crosshair is, in GUI coordinates: the bat's circle (T10) is drawn around it. The middle of the screen;
      * with Shoulder Surfing's camera the crosshair moves, and this is the one place to read it from.
      */
-    static float[] crosshairPos(final GuiGraphics graphics)
+    public static float[] crosshairPos(final GuiGraphics graphics)
     {
         final float[] pos = {graphics.guiWidth() / 2F, graphics.guiHeight() / 2F};
         if (ModList.get().isLoaded("shouldersurfing"))

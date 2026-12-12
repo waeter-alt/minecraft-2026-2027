@@ -15,7 +15,8 @@ import net.minecraft.world.level.Level;
 import java.util.function.Predicate;
 
 /**
- * The baseball bat (mod/docs/mode-pvp.md, 5.5): held right click charges it like a bow, the release swings. Everything
+ * The baseball bat (mod/docs/mode-pvp.md, 5.5): a left click pushes back, held right click charges it like a bow, the
+ * release (or a left click while charging, BatClientParts) swings. Everything
  * else (who carries it, its 30 s, the hit) is {@link ArenaBat}'s, in the session: the stack itself holds nothing, so
  * making a new one never loses the timer.
  */
@@ -72,6 +73,17 @@ public class ArenaBatItem extends Item
         {
             ArenaBat.swing(player, BatKnockback.charge(getUseDuration(stack, entity) - timeLeft));
         }
+    }
+
+    /** A plain left click that lands pushes the victim back plainly (ArenaBat#tap). */
+    @Override
+    public boolean hurtEnemy(final ItemStack stack, final LivingEntity target, final LivingEntity attacker)
+    {
+        if (!attacker.level().isClientSide())
+        {
+            ArenaBat.tap(attacker, target);
+        }
+        return true;
     }
 
     @Override
