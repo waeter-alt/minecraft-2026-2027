@@ -188,7 +188,6 @@ public final class GiantRenderer extends GeoReplacedEntityRenderer<AbstractClien
             final PoseStack pose = event.getPoseStack();
             final MultiBufferSource buffers = event.getMultiBufferSource();
             renderer.render(player, Mth.lerp(partial, player.yRotO, player.getYRot()), partial, pose, buffers, event.getPackedLight());
-            GiantWaveFx.render(player, partial, pose, buffers, event.getRenderer().getRenderOffset(player, partial));
             puff(player);
             event.setCanceled(true);
             // The vanilla renderer only posts it when not cancelled; the leader's crown hangs on it

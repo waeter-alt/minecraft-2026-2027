@@ -8,7 +8,6 @@ import fr.kodistan.interregne.arena.giant.GiantNumbers;
 import fr.kodistan.interregne.network.ArenaGiantPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -20,7 +19,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.level.block.RenderShape;
@@ -31,6 +29,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.model.data.ModelData;
 
 import java.util.ArrayList;
@@ -41,8 +40,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * The hammer's block wave on the client (docs/oneshot/arenes-geant-conception.md, 4.5): on a SLAM, the ground blocks of
  * the cone are drawn again lifted and tilted, column after column ({@link GiantWave}), each with a spray of its own
  * block's particles, and a burst of dust where the fists hit. Visual only: the world is never changed, and the copies
- * are gone when the wave is over. The copies are drawn with the giant ({@link #render}); if a shader pack draws them
- * badly, the particles alone still show the wave.
+ * are gone when the wave is over. If a shader pack draws these copies badly, the particles alone still show the wave.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID, value = Dist.CLIENT)
 public final class GiantWaveFx
@@ -58,7 +56,7 @@ public final class GiantWaveFx
     {
     }
 
-    private record Wave(ClientLevel level, int giant, long start, GiantNumbers.Tier tier, float yaw, List<Lifted> blocks, double duration)
+    private record Wave(ClientLevel level, long start, GiantNumbers.Tier tier, float yaw, List<Lifted> blocks, double duration)
     {
     }
 
@@ -118,7 +116,7 @@ public final class GiantWaveFx
         if (!blocks.isEmpty())
         {
             final double duration = blocks.get(blocks.size() - 1).delay() + GiantWave.WAVE_RISE_TICKS;
-            WAVES.add(new Wave(level, payload.entityId(), level.getGameTime(), tier, payload.yaw(), blocks, duration));
+            WAVES.add(new Wave(level, level.getGameTime(), tier, payload.yaw(), blocks, duration));
         }
         impact(level, payload.x(), payload.y(), payload.z(), payload.yaw(), tier);
     }
@@ -143,7 +141,11 @@ public final class GiantWaveFx
         }
     }
 
-    /** The highest full block of the column from the giant's feet level down to two blocks under it, or null. */
+    /**
+     * The ground of the column: the highest block, from the giant's feet level down to two blocks under it, that has
+     * something to stand on, if it is drawn as a model. Not "solid render": the arena's tiled floor is not, and the search went on to the
+     * block UNDER it, whose lifted copy stayed hidden inside the floor (only its dark particles showed).
+     */
     private static BlockPos ground(final ClientLevel level, final int x, final int z, final int feet)
     {
         final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
@@ -151,9 +153,10 @@ public final class GiantWaveFx
         {
             pos.set(x, y, z);
             final BlockState state = level.getBlockState(pos);
-            if (state.getRenderShape() == RenderShape.MODEL && state.isSolidRender(level, pos))
+            if (!state.getCollisionShape(level, pos).isEmpty() && state.getCollisionShape(level, pos).max(Direction.Axis.Y) >= 0.5)
             {
-                return pos.immutable();
+                // A floor drawn otherwise (a Create belt...) stays still rather than lift what lies under it
+                return state.getRenderShape() == RenderShape.MODEL ? pos.immutable() : null;
             }
         }
         return null;
@@ -204,35 +207,30 @@ public final class GiantWaveFx
         }
     }
 
-    /**
-     * The lifted copies of this giant's waves, drawn from the giant's own render ({@link GiantRenderer}), in the entity
-     * pass that draws the giant himself. Drawn at the end of the level's translucent stage instead, the copies never
-     * showed in the captures (Sodium and Iris are in the pack) while the particles did. A giant out of view therefore
-     * hides its wave too: the wave starts at his feet, so whoever watches it nearly always sees him.
-     *
-     * @param pose at the giant's render position, as {@code RenderPlayerEvent.Pre} hands it over
-     */
-    public static void render(final AbstractClientPlayer giant, final float partial, final PoseStack pose, final MultiBufferSource buffers,
-      final Vec3 renderOffset)
+    /** The lifted copies, after the translucent blocks so they sit over the real ground. */
+    @SubscribeEvent
+    public static void onRender(final RenderLevelStageEvent event)
     {
-        if (WAVES.isEmpty())
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS || WAVES.isEmpty())
         {
             return;
         }
         final Minecraft minecraft = Minecraft.getInstance();
         final ClientLevel level = minecraft.level;
-        if (level == null || giant.level() != level)
+        if (level == null)
         {
             return;
         }
+        final float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
         final double now = level.getGameTime() + partial;
-        final double ox = Mth.lerp(partial, giant.xOld, giant.getX()) + renderOffset.x;
-        final double oy = Mth.lerp(partial, giant.yOld, giant.getY()) + renderOffset.y;
-        final double oz = Mth.lerp(partial, giant.zOld, giant.getZ()) + renderOffset.z;
+        final Vec3 camera = event.getCamera().getPosition();
+        final PoseStack pose = event.getPoseStack();
+        final MultiBufferSource.BufferSource buffers = minecraft.renderBuffers().bufferSource();
         final BlockRenderDispatcher dispatcher = minecraft.getBlockRenderer();
+        boolean drawn = false;
         for (final Wave wave : WAVES)
         {
-            if (wave.level() != level || wave.giant() != giant.getId())
+            if (wave.level() != level)
             {
                 continue;
             }
@@ -248,7 +246,7 @@ public final class GiantWaveFx
                 // Tilted about the axis across the wave, alternately back and forth from one column to the next
                 final float tilt = (float) (lift / GiantNumbers.WAVE_HEIGHT_RED) * TILT_RED_DEG * (((pos.getX() + pos.getZ()) & 1) == 0 ? 1 : -1);
                 pose.pushPose();
-                pose.translate(pos.getX() + 0.5 - ox, pos.getY() + 0.5 + lift - oy, pos.getZ() + 0.5 - oz);
+                pose.translate(pos.getX() + 0.5 - camera.x, pos.getY() + 0.5 + lift - camera.y, pos.getZ() + 0.5 - camera.z);
                 pose.mulPose(Axis.YP.rotationDegrees(-wave.yaw()));
                 pose.mulPose(Axis.XP.rotationDegrees(tilt));
                 pose.mulPose(Axis.YP.rotationDegrees(wave.yaw()));
@@ -256,7 +254,12 @@ public final class GiantWaveFx
                 pose.translate(-0.5, -0.5, -0.5);
                 drawBlock(dispatcher, level, block, pose, buffers, LevelRenderer.getLightColor(level, pos.above()));
                 pose.popPose();
+                drawn = true;
             }
+        }
+        if (drawn)
+        {
+            buffers.endBatch();
         }
     }
 
