@@ -11,6 +11,7 @@ import fr.kodistan.interregne.garrison.Garrison;
 import fr.kodistan.interregne.routes.RouteRegistry;
 import fr.kodistan.interregne.war.WarAssaults;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.level.Level;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
@@ -136,6 +137,12 @@ public final class ColonyGone
             subscribed = true;
             IMinecoloniesAPI.getInstance().getEventBus().subscribe(ColonyDeletedModEvent.class, deleted -> {
                 final IColony colony = deleted.getColony();
+                // Colony ids are counted per dimension: everything we keep names Overworld colonies, so a colony of
+                // another dimension sharing the id must not purge them
+                if (!Level.OVERWORLD.equals(colony.getDimension()))
+                {
+                    return;
+                }
                 synchronized (PENDING)
                 {
                     PENDING.put(colony.getID(), colony.getName());
