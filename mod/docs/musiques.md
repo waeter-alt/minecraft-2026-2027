@@ -2,7 +2,7 @@
 
 Ce document dit comment la musique du jeu est branchée, comment ajouter un morceau, et ce qui reste à vérifier en jeu. Le code est dans `mod/src/main/java/fr/kodistan/interregne/music/` (logique pure et serveur) et `client/music/` (lecture).
 
-> **État (2026-12-02)** : la mécanique est complète et testée par JUnit. Thème de la cité publié. La pool **colonie est abandonnée** (décision de Duncan) : plus aucun morceau dedans, donc une colonie joue la musique de Minecraft comme partout ailleurs. La pool **arène** a ses 6 morceaux publiés, mais le code ne sait pas encore la jouer. Décision de Duncan : les arènes seront dans des **dimensions à part** (la musique jouera dans toute la dimension, sans zone à régler) ; le branchement est à faire plus tard. **La lecture réelle n'a pas été vérifiée en jeu** (voir la liste à la fin).
+> **État (2026-12-02)** : la mécanique est complète et testée par JUnit. Thème de la cité publié. La pool **colonie est abandonnée** (décision de Duncan) : plus aucun morceau dedans, donc une colonie joue la musique de Minecraft comme partout ailleurs. La pool **arène** a un morceau par arène (`TrackPools.ARENA_TRACKS`), joué en boucle tant qu'on est dans l'arène : Ténèbres = megalomaniac, Piège = spider_eggs, Feu = karacho, Jungle = starjunk_lx_777, Abysses = starjunk_groove_district, Portes = starjunk_grimestar, Croissant = blizzard_kalopsia. **La lecture réelle n'a pas été vérifiée en jeu** (voir la liste à la fin).
 
 ## Qui décide de la musique
 
@@ -29,7 +29,7 @@ Une pool n'est **listée nulle part**. C'est l'ensemble des événements de sons
 | `cite` | `music.cite.` | le thème de la cité (un seul : le premier par ordre alphabétique) |
 | `colonie` | `music.colonie.` | les morceaux des colonies |
 | `creatif` | `music.creatif.` | les morceaux du mode créatif mêlés à la survie |
-| `arene` | `music.arene.` | les arènes PvP : électro des années 90-2000. **Fichiers publiés, mais rien ne les joue encore** (voir plus bas) |
+| `arene` | `music.arene.` | les arènes PvP : un morceau par arène, en boucle |
 
 Il y a deux `sounds.json` qui se fusionnent :
 
@@ -104,9 +104,10 @@ ffmpeg -i source.mp3 -af "silenceremove=start_periods=1:start_threshold=-50dB,ar
 | `arene` | `music.arene.megalomaniac` | **définitif** (4 min 12 s) | « Megalomaniac », KMFDM (recherche YouTube « KMFDM Megalomaniac »), 129 BPM |
 | `arene` | `music.arene.spider_eggs` | **définitif** (4 min 53 s) | « Spider Eggs », KMFDM, bande-son du jeu Spider-Man 2 (2004), 129 BPM, avec une respiration vers la 2ᵉ minute (YouTube `aohC_oMtuh0`) |
 | `arene` | `music.arene.karacho` | **définitif** (2 min 37 s) | « Karacho », KMFDM, même jeu, 123 BPM (YouTube `MvDdUxQVUk0`) |
-| `arene` | `music.arene.rally_in_game_2` | **définitif** (3 min 11 s) | Colin McRae Rally 2.0, « In Game 2 », 129 BPM (playlist `PL4t6prRb5EjhDAXO4sQDvvKF9_7CvVgVT`, piste 4) |
-| `arene` | `music.arene.rally_in_game_7` | **définitif** (3 min 21 s) | Colin McRae Rally 2.0, « In Game 7 », 129 BPM (même playlist, piste 9) |
 | `arene` | `music.arene.starjunk_lx_777` | **définitif** (2 min 39 s) | Starjunk 95, « LX-777 (Lunar Data) », 112 BPM (YouTube `u6BKXEuXIvU`) |
+| `arene` | `music.arene.starjunk_grimestar` | **définitif** (2 min 40 s) | Portes. Starjunk 95, « Grimestar » (YouTube `_xyrVkPCr_w`) |
+| `arene` | `music.arene.starjunk_groove_district` | **définitif** (2 min 59 s) | Abysses. Starjunk 95, « Groove District » (YouTube `9EKUSdfVhyU`) |
+| `arene` | `music.arene.blizzard_kalopsia` | **définitif** (3 min 47 s) | Croissant de glace. The Blizzard, « Kalopsia » (YouTube `FU644-9zVjM`) |
 | `creatif` | `music.creatif.aria_math`, `biome_fest`, `blind_spots`, `dreiton`, `haunt_muskie`, `taswell` | définitif | `minecraft:music/game/creative/*` (les 6 morceaux propres au mode créatif) |
 
 La pool `colonie` est vide exprès (abandonnée) : les anciens morceaux Minecraft provisoires ont été retirés du `sounds.json` du mod.

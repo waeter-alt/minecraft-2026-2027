@@ -4,6 +4,7 @@ import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.client.arena.ClientArena;
 import fr.kodistan.interregne.music.CityZone;
 import fr.kodistan.interregne.music.MusicSource;
+import fr.kodistan.interregne.network.ArenaEnterPayload;
 import fr.kodistan.interregne.music.TrackPools;
 import fr.kodistan.interregne.music.ZoneTracker;
 import net.minecraft.client.Minecraft;
@@ -66,7 +67,7 @@ public final class ClientMusic
      */
     static final String ARENA_POOL = "arene";
     /**
-     * Wait before the first arena track and between two (1 to 4 s): a fight is not the place for long silences.
+     * Wait before the arena track, and before it is restarted should it stop (1 to 4 s).
      */
     private static final int ARENA_GAP_MIN = 20;
     private static final int ARENA_GAP_MAX = 80;
@@ -96,7 +97,10 @@ public final class ClientMusic
     @Nullable
     private static String lastColonyTrack;
     @Nullable
-    private static String lastArenaTrack;
+    /**
+     * The arena whose track plays, to change track should the player move to another arena directly.
+     */
+    private static String arenaId;
 
     /**
      * What the survival mix decided for the next track: set once per track, so Minecraft's per-tick question
@@ -202,6 +206,11 @@ public final class ClientMusic
                 case SURVIVAL -> 0;
             };
         }
+        else if (owner == MusicSource.ARENE && current != null && !currentArena().equals(arenaId))
+        {
+            fadeCurrentOut();
+            gap = between(ARENA_GAP_MIN, ARENA_GAP_MAX);
+        }
         FADING.removeIf(track -> track.isStopped() || (track.age() > SETTLE_TICKS && !sounds.isActive(track)));
         if (current != null && current.age() > SETTLE_TICKS && !sounds.isActive(current))
         {
@@ -220,21 +229,27 @@ public final class ClientMusic
         final boolean city = owner == MusicSource.CITY;
         final boolean arena = owner == MusicSource.ARENE;
         final List<String> pool = pool(city ? TrackPools.CITY : arena ? ARENA_POOL : TrackPools.COLONY);
-        final String track = city ? TrackPools.theme(pool) : TrackPools.pick(pool, arena ? lastArenaTrack : lastColonyTrack, RANDOM::nextInt);
+        if (arena)
+        {
+            arenaId = currentArena();
+        }
+        final String track = city ? TrackPools.theme(pool) : arena ? TrackPools.arenaTrack(pool, arenaId) : TrackPools.pick(pool, lastColonyTrack, RANDOM::nextInt);
         if (track == null)
         {
             return;
         }
-        if (arena)
-        {
-            lastArenaTrack = track;
-        }
-        else if (!city)
+        if (!city && !arena)
         {
             lastColonyTrack = track;
         }
-        current = new ZoneMusicInstance(eventId(track), city);
+        current = new ZoneMusicInstance(eventId(track), city || arena);
         sounds.play(current);
+    }
+
+    private static String currentArena()
+    {
+        final ArenaEnterPayload entered = ClientArena.arena();
+        return entered == null ? "" : entered.arena();
     }
 
     private static void fadeCurrentOut()
