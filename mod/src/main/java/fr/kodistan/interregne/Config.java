@@ -889,7 +889,7 @@ public final class Config
 
     public static final ModConfigSpec.IntValue ARENA_SAFE_ZONE_SECONDS = BUILDER
       .comment("A player is thrown out of their safe zone (spawn balcony) this long after appearing there")
-      .defineInRange("safeZoneSeconds", 20, 3, 600);
+      .defineInRange("safeZoneSeconds", 10, 3, 600);
 
     public static final ModConfigSpec.IntValue ARENA_SAFE_ZONE_MENU_EXTRA_SECONDS = BUILDER
       .comment("The kit menu open in a safe zone delays the throw-out by this much at most, once")
@@ -953,7 +953,7 @@ public final class Config
 
     public static final ModConfigSpec.IntValue ARENA_FRENZY_SECONDS = BUILDER
       .comment("Length of a Frenzy")
-      .defineInRange("frenzySeconds", 15, 1, 600);
+      .defineInRange("frenzySeconds", 90, 1, 600);
 
     public static final ModConfigSpec.IntValue ARENA_EVENT_WARNING_SECONDS = BUILDER
       .comment("Warning before an arena event (announcement and countdown)")
@@ -982,7 +982,7 @@ public final class Config
 
     public static final ModConfigSpec.IntValue ARENA_GLACE_BLIZZARD_DURATION = BUILDER
       .comment("Croissant de glace: length of a Blizzard")
-      .defineInRange("blizzardDuration", 20, 1, 600);
+      .defineInRange("blizzardDuration", 105, 1, 600);
 
     static
     {
@@ -1000,7 +1000,7 @@ public final class Config
 
     public static final ModConfigSpec.IntValue ARENA_FEU_ERUPTION_DURATION = BUILDER
       .comment("Le Feu: length of an Eruption")
-      .defineInRange("eruptionDuration", 15, 1, 600);
+      .defineInRange("eruptionDuration", 90, 1, 600);
 
     public static final ModConfigSpec.DoubleValue ARENA_FEU_FORGE_DAMAGE = BUILDER
       .comment("Le Feu: extra damage of the Molten blade given by the Forge, as a share")
@@ -1018,7 +1018,7 @@ public final class Config
 
     public static final ModConfigSpec.IntValue ARENA_JUNGLE_STORM_DURATION = BUILDER
       .comment("Jungle: length of a Storm")
-      .defineInRange("stormDuration", 20, 1, 600);
+      .defineInRange("stormDuration", 105, 1, 600);
 
     public static final ModConfigSpec.IntValue ARENA_JUNGLE_BOLT_DAMAGE = BUILDER
       .comment("Jungle: damage of a lightning bolt on the highest player")
@@ -1044,7 +1044,7 @@ public final class Config
 
     public static final ModConfigSpec.IntValue ARENA_PIEGE_SURGE_DURATION = BUILDER
       .comment("Piège: length of a Surge")
-      .defineInRange("surgeDuration", 15, 1, 600);
+      .defineInRange("surgeDuration", 90, 1, 600);
 
     public static final ModConfigSpec.IntValue ARENA_PIEGE_DART_DAMAGE = BUILDER
       .comment("Piège: damage of one dart volley")
@@ -1110,7 +1110,7 @@ public final class Config
 
     public static final ModConfigSpec.IntValue ARENA_PORTES_SCRAMBLE_DURATION = BUILDER
       .comment("Les Portes: length of a Scrambling")
-      .defineInRange("scrambleDuration", 25, 1, 600);
+      .defineInRange("scrambleDuration", 120, 1, 600);
 
     public static final ModConfigSpec.IntValue ARENA_PORTES_GOLDEN_DOOR_SECONDS = BUILDER
       .comment("Les Portes: a golden door opens this often")
@@ -1132,7 +1132,7 @@ public final class Config
 
     public static final ModConfigSpec.IntValue ARENA_TENEBRES_BLACKOUT_DURATION = BUILDER
       .comment("Ténèbres: length of a blackout")
-      .defineInRange("blackoutDuration", 15, 1, 600);
+      .defineInRange("blackoutDuration", 90, 1, 600);
 
     public static final ModConfigSpec.IntValue ARENA_TENEBRES_NOISE_RADIUS = BUILDER
       .comment("Ténèbres: how close to a listening point a noisy move is heard")
@@ -1150,7 +1150,7 @@ public final class Config
 
     public static final ModConfigSpec.IntValue ARENA_ABYSSES_VORTEX_DURATION = BUILDER
       .comment("Abysses: length of a Maelstrom")
-      .defineInRange("vortexDuration", 20, 1, 600);
+      .defineInRange("vortexDuration", 105, 1, 600);
 
     public static final ModConfigSpec.DoubleValue ARENA_ABYSSES_VORTEX_PULL = BUILDER
       .comment("Abysses: pull of the Maelstrom, in blocks per tick")
