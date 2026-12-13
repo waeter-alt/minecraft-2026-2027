@@ -426,8 +426,7 @@
     "subtitle": "subtitles.interregne.arene.batte.homerun",
     "sounds": [
       {
-        "name": "minecraft:entity.firework_rocket.large_blast",
-        "type": "event"
+        "name": "interregne:arene/batte_homerun"
       }
     ]
   },

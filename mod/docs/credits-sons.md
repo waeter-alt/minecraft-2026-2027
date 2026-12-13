@@ -35,7 +35,7 @@ hasard) et ajoute la ligne au tableau ci-dessous. Il ne télécharge rien. Aucun
 
 | Usage | Source | Auteur | Licence |
 |---|---|---|---|
-| *(aucun fichier pour l'instant : sons de Minecraft en attendant)* | | | |
+| `arene.batte.homerun` : `arene/batte_homerun.ogg` | https://www.youtube.com/watch?v=9i4T6nRPC1Q | Sadoc Munoz (YouTube) | non précisée |
 
 ### Candidats proposés (2026-12-03), rien de téléchargé
 
