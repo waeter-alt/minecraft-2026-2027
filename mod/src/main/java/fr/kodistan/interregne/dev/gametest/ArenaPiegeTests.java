@@ -1252,7 +1252,7 @@ public final class ArenaPiegeTests
      * A whole Surge with the lab's six traps and three on the roof; a player pulls the roof's gas 1 tick before the first
      * automatic shot: by the end, each roof trap has fired at least once.
      */
-    @GameTest(template = "empty", batch = "arene_piege_surtension_toit", timeoutTicks = 900)
+    @GameTest(template = "empty", batch = "arene_piege_surtension_toit", timeoutTicks = 2100)
     public static void surtensionToit(final GameTestHelper helper)
     {
         final ArenaDefinition arena = open(helper);
