@@ -55,7 +55,7 @@ class TrackPoolsTest
     void aMiniGameWinsOverTheCityAndGivesBackTheMusicWhenItEnds()
     {
         final ZoneTracker tracker = new ZoneTracker();
-        final CityZone city = new CityZone("minecraft:overworld", 0, 0, 100);
+        final CityZone city = CityZone.square("minecraft:overworld", 0, 0, 100);
         assertEquals(MusicSource.CITY, tracker.update(city, "minecraft:overworld", 0, 0, true, true, true, false, false, false));
         assertEquals(MusicSource.MINIGAME, tracker.update(city, "minecraft:overworld", 0, 0, true, true, true, true, false, false), "a game under way wins over the city");
         assertTrue(tracker.silencesVanilla());

@@ -57,9 +57,10 @@ public final class MusicDebugCommand
         }
         else if (mc.player != null)
         {
-            final double edge = Math.max(Math.abs(mc.player.getX() - city.x()), Math.abs(mc.player.getZ() - city.z())) - city.radius();
-            say("Zone de la cité : centre " + city.x() + " " + city.z() + ", rayon " + city.radius() + ", " + city.dimension() + " ; "
-                  + (ClientMusic.tracker().inCity() ? "tu es dedans" : "tu es dehors") + " (" + Math.round(edge) + " blocs du bord, négatif = dedans)");
+            final double[] b = city.bounds();
+            final double edge = city.distance(mc.player.getX(), mc.player.getZ());
+            say("Zone de la cité : x " + Math.round(b[0]) + " à " + Math.round(b[2]) + ", z " + Math.round(b[1]) + " à " + Math.round(b[3]) + ", " + city.dimension() + " ; "
+                  + (ClientMusic.tracker().inCity() ? "tu es dedans" : "tu es dehors") + (edge > 0 ? " (" + Math.round(edge) + " blocs du bord)" : ""));
         }
         say("Colonie : " + (ClientMusic.inColony() ? ClientMusic.colonyName() : "aucune") + " (zone de la colonie)");
         say("Mini-jeu : " + (ClientMusic.miniGame() == null ? "aucun"

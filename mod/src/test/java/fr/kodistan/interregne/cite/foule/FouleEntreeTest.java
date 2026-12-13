@@ -17,7 +17,7 @@ class FouleEntreeTest
     private static final int MARGE = 16;
     /** Ways reaching well south of the zone, as the south gate's road does. */
     private static final int[] BORNES = {-80, -120, 80, 150};
-    private static final CityZone ZONE = new CityZone(DIM, 0, -20, 100);
+    private static final CityZone ZONE = CityZone.square(DIM, 0, -20, 100);
 
     @Test
     void alwaysInsideTheWaysBoundsPlusMargin()
