@@ -1,0 +1,8 @@
+name = "arene/blizzard_kalopsia"
+filename = "blizzard_kalopsia.ogg"
+side = "client"
+
+[download]
+url = "https://github.com/waeter-alt/minecraft-2026-2027/releases/download/env-musiques/arene-blizzard_kalopsia-d67da024.ogg"
+hash-format = "sha256"
+hash = "d67da0246bba571b2ec04dcc69550ae40c06477da4f942b19ca485813535bfe9"

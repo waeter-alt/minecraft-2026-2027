@@ -1,8 +1,0 @@
-name = "arene/rally_in_game_2"
-filename = "rally_in_game_2.ogg"
-side = "client"
-
-[download]
-url = "https://github.com/waeter-alt/minecraft-2026-2027/releases/download/env-musiques/arene-rally_in_game_2-f1fab985.ogg"
-hash-format = "sha256"
-hash = "f1fab98563f6f5560a676f36088ccd3f03506575db69c793f9c2dbf9bd866fd6"

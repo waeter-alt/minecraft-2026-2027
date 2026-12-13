@@ -39,26 +39,34 @@
             }
         ]
     },
-    "music.arene.rally_in_game_2": {
-        "sounds": [
-            {
-                "name": "interregne:music/arene/rally_in_game_2",
-                "stream": true
-            }
-        ]
-    },
-    "music.arene.rally_in_game_7": {
-        "sounds": [
-            {
-                "name": "interregne:music/arene/rally_in_game_7",
-                "stream": true
-            }
-        ]
-    },
     "music.arene.starjunk_lx_777": {
         "sounds": [
             {
                 "name": "interregne:music/arene/starjunk_lx_777",
+                "stream": true
+            }
+        ]
+    },
+    "music.arene.starjunk_grimestar": {
+        "sounds": [
+            {
+                "name": "interregne:music/arene/starjunk_grimestar",
+                "stream": true
+            }
+        ]
+    },
+    "music.arene.starjunk_groove_district": {
+        "sounds": [
+            {
+                "name": "interregne:music/arene/starjunk_groove_district",
+                "stream": true
+            }
+        ]
+    },
+    "music.arene.blizzard_kalopsia": {
+        "sounds": [
+            {
+                "name": "interregne:music/arene/blizzard_kalopsia",
                 "stream": true
             }
         ]

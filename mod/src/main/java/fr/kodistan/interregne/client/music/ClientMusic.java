@@ -5,6 +5,7 @@ import fr.kodistan.interregne.client.arena.ClientArena;
 import fr.kodistan.interregne.music.CityZone;
 import fr.kodistan.interregne.music.Fade;
 import fr.kodistan.interregne.music.MusicSource;
+import fr.kodistan.interregne.network.ArenaEnterPayload;
 import fr.kodistan.interregne.music.TrackPools;
 import fr.kodistan.interregne.music.Voice;
 import fr.kodistan.interregne.music.ZoneTracker;
@@ -74,7 +75,7 @@ public final class ClientMusic
      */
     static final String ARENA_POOL = "arene";
     /**
-     * Wait before the first arena track and between two (1 to 4 s): a fight is not the place for long silences.
+     * Wait before the arena track, and before it is restarted should it stop (1 to 4 s).
      */
     private static final int ARENA_GAP_MIN = 20;
     private static final int ARENA_GAP_MAX = 80;
@@ -114,7 +115,10 @@ public final class ClientMusic
     @Nullable
     private static String lastColonyTrack;
     @Nullable
-    private static String lastArenaTrack;
+    /**
+     * The arena whose track plays, to change track should the player move to another arena directly.
+     */
+    private static String arenaId;
 
     /**
      * What the survival mix decided for the next track: set once per track, so Minecraft's per-tick question
@@ -245,6 +249,11 @@ public final class ClientMusic
                 case MINIGAME, SURVIVAL -> 0;
             };
         }
+        else if (owner == MusicSource.ARENE && current != null && !currentArena().equals(arenaId))
+        {
+            fadeCurrentOut(Fade.OUT_TICKS);
+            gap = between(ARENA_GAP_MIN, ARENA_GAP_MAX);
+        }
         FADING.removeIf(track -> track.isStopped() || (track.poll() > SETTLE_TICKS && !sounds.isActive(track)));
         if (current != null)
         {
@@ -272,27 +281,27 @@ public final class ClientMusic
     {
         final boolean colony = owner == MusicSource.COLONY;
         final boolean arena = owner == MusicSource.ARENE;
+        if (owner == MusicSource.ARENE)
+        {
+            arenaId = currentArena();
+        }
         final String track = switch (owner)
         {
             case MINIGAME -> miniGameTrack();
             case CITY -> TrackPools.theme(pool(TrackPools.CITY));
-            case ARENE -> TrackPools.pick(pool(ARENA_POOL), lastArenaTrack, RANDOM::nextInt);
+            case ARENE -> TrackPools.arenaTrack(pool(ARENA_POOL), arenaId);
             default -> TrackPools.pick(pool(TrackPools.COLONY), lastColonyTrack, RANDOM::nextInt);
         };
         if (track == null)
         {
             return;
         }
-        if (arena)
-        {
-            lastArenaTrack = track;
-        }
-        else if (colony)
+        if (colony)
         {
             lastColonyTrack = track;
         }
-        // Only the city's theme loops: a game lasts its track, a colony draws a new track after each one
-        current = new ZoneMusicInstance(eventId(track), owner == MusicSource.CITY, othersAudible(sounds));
+        // The theme of the city and the track of an arena loop: a game lasts its track, a colony draws a new one after each
+        current = new ZoneMusicInstance(eventId(track), owner == MusicSource.CITY || owner == MusicSource.ARENE, othersAudible(sounds));
         sounds.play(current);
         if (owner == MusicSource.MINIGAME)
         {
@@ -308,6 +317,12 @@ public final class ClientMusic
     private static boolean othersAudible(final SoundManager sounds)
     {
         return Voice.mustWait(FADING.stream().filter(sounds::isActive).map(ZoneMusicInstance::voice).toList());
+    }
+
+    private static String currentArena()
+    {
+        final ArenaEnterPayload entered = ClientArena.arena();
+        return entered == null ? "" : entered.arena();
     }
 
     private static void fadeCurrentOut(final int ticks)

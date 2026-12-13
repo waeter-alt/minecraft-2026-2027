@@ -125,4 +125,14 @@ class TrackPoolsTest
         assertFalse(TrackPools.creativeMixesInto("music.menu"));
         assertFalse(TrackPools.creativeMixesInto("music.creative"), "the creative event already holds those tracks");
     }
+
+    @Test
+    void each_arena_has_its_own_track()
+    {
+        final List<String> pool = List.of("music.arene.karacho", "music.arene.megalomaniac");
+        assertEquals("music.arene.megalomaniac", TrackPools.arenaTrack(pool, "tenebres"));
+        assertEquals("music.arene.karacho", TrackPools.arenaTrack(pool, "feu"));
+        assertEquals("music.arene.karacho", TrackPools.arenaTrack(pool, "inconnue"));
+        assertNull(TrackPools.arenaTrack(List.of(), "feu"));
+    }
 }
