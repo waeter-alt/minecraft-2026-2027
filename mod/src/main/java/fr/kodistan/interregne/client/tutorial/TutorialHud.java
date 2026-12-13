@@ -317,13 +317,14 @@ public final class TutorialHud
         {
             return null;
         }
-        final double dx = zone.x() - minecraft.player.getX();
-        final double dz = zone.z() - minecraft.player.getZ();
-        if (Math.abs(dx) <= zone.radius() && Math.abs(dz) <= zone.radius())
+        final double px = minecraft.player.getX();
+        final double pz = minecraft.player.getZ();
+        if (zone.contains(zone.dimension(), px, pz, false))
         {
             return null;
         }
-        return compass(dx, dz);
+        final double[] bounds = zone.bounds();
+        return compass((bounds[0] + bounds[2]) / 2 - px, (bounds[1] + bounds[3]) / 2 - pz);
     }
 
     /**

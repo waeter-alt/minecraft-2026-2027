@@ -56,7 +56,7 @@ class MusicPriorityTest
 
         void tick()
         {
-            final MusicSource now = tracker.update(CITY, DIM, 0, z, false, true, false, game);
+            final MusicSource now = tracker.update(CITY, DIM, 0, z, false, true, false, game, false, false);
             if (now != owner)
             {
                 if (current != null)
