@@ -146,6 +146,7 @@ public final class ArenaItemParts
           output.accept(JUMP_PEARL.get());
           output.accept(TOTEM.get());
           output.accept(ArenaMannequins.EGG.get());
+          output.accept(ArenaMannequins.HOSTILE_EGG.get());
       })
       .build());
 
