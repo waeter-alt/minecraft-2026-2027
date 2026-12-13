@@ -111,8 +111,8 @@ public final class JungleGimmick implements ArenaGimmick
     public static final ResourceLocation BLESSING_FALL = ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "arene_relique_chute");
     /** +25 % walking speed. */
     static final double BLESSING_SPEED_BONUS = 0.25;
-    /** Jump strength 0.42 → 0.58: about one block higher (1.25 → 2.2 blocks). */
-    static final double BLESSING_JUMP_BONUS = 0.16;
+    /** Jump strength 0.42 → 0.73: about two blocks higher (1.25 → 3.35 blocks). */
+    static final double BLESSING_JUMP_BONUS = 0.31;
     /** Enough safe fall for the blessed jumps and a little more: one's own jumps never hurt. */
     static final double BLESSING_SAFE_FALL = 4;
     /**
