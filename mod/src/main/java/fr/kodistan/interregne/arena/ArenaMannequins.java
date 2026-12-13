@@ -2,6 +2,7 @@ package fr.kodistan.interregne.arena;
 
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.arena.entity.ArenaMannequin;
+import fr.kodistan.interregne.arena.entity.ArenaMannequinHostile;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.coordinates.Vec3Argument;
@@ -49,7 +50,19 @@ public final class ArenaMannequins
              .noSummon()
              .build("arena_mannequin"));
 
-    public static final DeferredItem<Egg> EGG = ITEMS.registerItem("arena_mannequin_egg", Egg::new);
+    public static final DeferredItem<Egg> EGG =
+      ITEMS.registerItem("arena_mannequin_egg", properties -> new Egg(properties, MANNEQUIN));
+
+    public static final Supplier<EntityType<ArenaMannequinHostile>> HOSTILE = ENTITIES.register("arena_mannequin_hostile",
+      () -> EntityType.Builder.<ArenaMannequinHostile>of(ArenaMannequinHostile::new, MobCategory.MISC)
+             .sized(0.6F, 1.8F)
+             .clientTrackingRange(10)
+             .noSave()
+             .noSummon()
+             .build("arena_mannequin_hostile"));
+
+    public static final DeferredItem<Egg> HOSTILE_EGG =
+      ITEMS.registerItem("arena_mannequin_hostile_egg", properties -> new Egg(properties, HOSTILE));
 
     private ArenaMannequins()
     {
@@ -60,7 +73,10 @@ public final class ArenaMannequins
     {
         ENTITIES.register(modBus);
         ITEMS.register(modBus);
-        modBus.addListener(EntityAttributeCreationEvent.class, event -> event.put(MANNEQUIN.get(), ArenaMannequin.attributes().build()));
+        modBus.addListener(EntityAttributeCreationEvent.class, event -> {
+            event.put(MANNEQUIN.get(), ArenaMannequin.attributes().build());
+            event.put(HOSTILE.get(), ArenaMannequinHostile.hostileAttributes().build());
+        });
         ArenaRuntime.addCloseHook((level, arena) -> ArenaMannequin.in(level, arena).forEach(ArenaMannequin::discard));
         ArenaCommands.addDev("mannequin", () -> Commands.literal("mannequin").executes(context -> {
             final ServerPlayer player = ArenaCommands.devPlayer(context);
@@ -84,7 +100,14 @@ public final class ArenaMannequins
     @Nullable
     public static ArenaMannequin spawn(final ServerLevel level, final Vec3 at, final float yaw)
     {
-        final ArenaMannequin dummy = MANNEQUIN.get().create(level);
+        return spawn(MANNEQUIN.get(), level, at, yaw);
+    }
+
+    /** {@link #spawn(ServerLevel, Vec3, float)} for either dummy. */
+    @Nullable
+    public static ArenaMannequin spawn(final EntityType<? extends ArenaMannequin> type, final ServerLevel level, final Vec3 at, final float yaw)
+    {
+        final ArenaMannequin dummy = type.create(level);
         if (dummy == null)
         {
             return null;
@@ -115,9 +138,12 @@ public final class ArenaMannequins
     /** The dummy's egg: in creative only, it puts a dummy where it is used. */
     public static final class Egg extends Item
     {
-        public Egg(final Properties properties)
+        private final Supplier<? extends EntityType<? extends ArenaMannequin>> dummy;
+
+        public Egg(final Properties properties, final Supplier<? extends EntityType<? extends ArenaMannequin>> dummy)
         {
             super(properties);
+            this.dummy = dummy;
         }
 
         @Override
@@ -135,7 +161,7 @@ public final class ArenaMannequins
             if (context.getLevel() instanceof ServerLevel level)
             {
                 final BlockPos pos = context.getClickedPos().relative(context.getClickedFace());
-                spawn(level, Vec3.atBottomCenterOf(pos), player.getYRot() + 180);
+                spawn(dummy.get(), level, Vec3.atBottomCenterOf(pos), player.getYRot() + 180);
             }
             return InteractionResult.sidedSuccess(context.getLevel().isClientSide);
         }
@@ -143,7 +169,7 @@ public final class ArenaMannequins
         @Override
         public void appendHoverText(final ItemStack stack, final TooltipContext context, final List<Component> lines, final TooltipFlag flag)
         {
-            lines.add(Component.translatable("item.interregne.arena_mannequin_egg.tooltip").withStyle(ChatFormatting.GRAY));
+            lines.add(Component.translatable(getDescriptionId() + ".tooltip").withStyle(ChatFormatting.GRAY));
             lines.add(Component.translatable("item.interregne.arena_mannequin_egg.creative_only").withStyle(ChatFormatting.DARK_GRAY));
         }
     }
