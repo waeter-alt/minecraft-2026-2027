@@ -1,3 +1,45 @@
 {
-  "_lisezmoi": "Écarts des PNJ de la cité posés par l'éditeur de PNJ (touche F7), par clé de marqueur. Écrit par le jeu en dev : voir mod/docs/editeur-pnj.md"
+  "_lisezmoi": "Écarts des PNJ de la cité posés par l'éditeur de PNJ (touche F7), par clé de marqueur. Écrit par le jeu en dev : voir mod/docs/editeur-pnj.md",
+  "hotel_des_ventes/hotel_des_ventes/commissaire_priseur": {
+    "dx": -5.0,
+    "dy": 1.0,
+    "dz": 12.0,
+    "lacet": -180.0
+  },
+  "sud_atelier_armes/atelier_d_armes/armurier": {
+    "dx": -3.5,
+    "dy": 0.0,
+    "dz": 0.0,
+    "lacet": -90.0
+  },
+  "sud_atelier_armes/atelier_d_armes/ouvrier#client-2": {
+    "dx": -7.5,
+    "dy": 0.0,
+    "dz": -4.0,
+    "lacet": -45.0
+  },
+  "sud_enchanteur/enchanteur/enchanteur": {
+    "dx": 1.0,
+    "dy": 0.0,
+    "dz": 0.0,
+    "lacet": 90.0
+  },
+  "sud_enchanteur/enchanteur/passante#client-1": {
+    "dx": 1.0,
+    "dy": 0.0,
+    "dz": -1.5,
+    "lacet": -150.0
+  },
+  "sud_tour_mage/tour_du_mage/courtisan#client-1": {
+    "dx": 3.0,
+    "dy": -1.0,
+    "dz": 0.0,
+    "lacet": 90.0
+  },
+  "sud_tour_mage/tour_du_mage/mage": {
+    "dx": -4.0,
+    "dy": 0.0,
+    "dz": 5.0,
+    "lacet": -180.0
+  }
 }
