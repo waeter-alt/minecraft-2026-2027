@@ -166,6 +166,7 @@ Les fichiers `.nbt` sont **copiés** de `atelier/exports/` vers `mod/src/main/re
 
 - Le **jour** est le jour réel de la semaine, à l'heure de Paris (lundi = 1re arène de la liste… dimanche = 7e). La liste et son ordre sont dans `Config` (`arena.rotation`, par défaut l'ordre de `semaine.json` : Croissant, Feu, Jungle, Piège, Abysses, Ténèbres, Portes).
 - **Forçage admin** : `/arene ouvrir <id>` (ouvre celle-ci et ferme les autres jusqu'au prochain `auto`), `/arene fermer` (aucune arène), `/arene auto` (retour à la rotation). Mémorisé dans le `SavedData`, donc tient après un redémarrage.
+- **Pendant une partie** (permission 2) : `/arene gimmick` (l'événement de l'arène où l'on joue, tout de suite, sans préavis), `/arene largage` (largage en arène ouverte, socle doré en arène fermée), `/arene freekit` (tous les kits gratuits jusqu'à la fermeture ou un second `/arene freekit` ; un kit pris gratuit n'est pas acheté).
 - **Changement de jour avec des joueurs dedans** : annonce 60 s avant, puis sortie propre de tout le monde (comme `/arene quitter`), puis pose de l'arène du jour. Voir question ouverte 8.
 - Une arène dont le fichier est marqué `"active": false`, ou qui n'a pas 4 apparitions valides, **ne s'ouvre jamais** : la rotation saute ce jour-là (aucune arène), avec un message.
 

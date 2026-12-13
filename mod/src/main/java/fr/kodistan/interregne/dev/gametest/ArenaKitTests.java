@@ -193,6 +193,34 @@ public final class ArenaKitTests
         }));
     }
 
+    /** Free kits (/arene freekit): taken without paying nor owning, and lost once they cost again. */
+    @GameTest(template = "empty", batch = BATCH)
+    public static void aFreeKitIsNotPaidAndNotKept(final GameTestHelper helper)
+    {
+        useTestKits();
+        ArenaSessionTests.openPlain(helper);
+        final ServerPlayer player = ArenaSessionTests.player(helper);
+        step(helper, player, () -> {
+            ArenaSessionTests.enter(helper, player);
+            kill(helper, player);
+            ArenaLoadout.setFreeKits(player.server, true);
+            try
+            {
+                final String refusal = ArenaLoadout.choose(player, ARCHER, ArenaKitsPayload.Context.RESPAWN);
+                helper.assertTrue(refusal == null, "kit gratuit refusé : " + refusal);
+                helper.assertTrue(influence(player) == 0, "solde touché : " + influence(player));
+                helper.assertFalse(ArenaLoadout.owned(player).contains(ARCHER), "kit gratuit compté comme acheté");
+                helper.assertTrue(ARCHER.equals(ArenaLoadout.current(player).id()), "kit gratuit pas pris");
+            }
+            finally
+            {
+                ArenaLoadout.setFreeKits(player.server, false);
+            }
+            helper.assertTrue(ArenaKit.BASE.equals(ArenaLoadout.current(player).id()), "kit gratuit gardé une fois les kits payants");
+        });
+        finish(helper, player);
+    }
+
     /** Not enough Influence: refused, the balance untouched, the kit unchanged. */
     @GameTest(template = "empty", batch = BATCH)
     public static void notEnoughInfluenceIsRefused(final GameTestHelper helper)

@@ -37,6 +37,8 @@ import java.util.function.Predicate;
  * the menu does not protect longer. Changing at the counter swaps the kit's items (no kit has ammunition since
  * 2026-12-11: nothing to carry over); {@code kitSwapCooldownSeconds} between two such changes. The client is never trusted: every
  * check is made here, the payment in the same call as the balance check ({@link Influence#trySpend}).
+ * <p>
+ * While the kits are free (/arene freekit), a kit is taken without being bought: it is lost once they cost again.
  */
 public final class ArenaLoadout
 {
@@ -72,6 +74,7 @@ public final class ArenaLoadout
     }
 
     private static final Map<UUID, Session> SESSIONS = new ConcurrentHashMap<>();
+    private static volatile boolean freeKits;
 
     private ArenaLoadout()
     {
@@ -100,10 +103,47 @@ public final class ArenaLoadout
     // ---------------------------------------------------------------------------------------------------------------
     // Giving
 
+    public static boolean freeKits()
+    {
+        return freeKits;
+    }
+
+    /** /arene freekit, and false at the arena's closing. The dead see the new prices at once. */
+    public static void setFreeKits(final MinecraftServer server, final boolean free)
+    {
+        freeKits = free;
+        for (final Map.Entry<UUID, Session> entry : SESSIONS.entrySet())
+        {
+            final ServerPlayer player = server.getPlayerList().getPlayer(entry.getKey());
+            if (player != null && ArenaDeath.isDead(player))
+            {
+                dropUnpaid(entry.getValue());
+                send(player, ArenaKitsPayload.Context.RESPAWN);
+            }
+        }
+    }
+
+    /** At the server stop: nothing lives on into the next start, in solo especially. */
+    static void reset()
+    {
+        freeKits = false;
+    }
+
+    /** A kit taken while free was never bought: once kits cost again, back to the base one. */
+    private static void dropUnpaid(final Session session)
+    {
+        final ArenaKit kit = ArenaKits.get(session.current);
+        if (!freeKits && !session.owned.contains(session.current) && kit != null && kit.price() > 0)
+        {
+            session.current = ArenaKit.BASE;
+        }
+    }
+
     /** At the entry and at each respawn, on an empty inventory: the player's kit, new. */
     public static void give(final ServerPlayer player)
     {
         final Session session = session(player);
+        dropUnpaid(session);
         final ArenaKit kit = current(player);
         session.current = kit.id();
         place(player, kit);
@@ -316,7 +356,7 @@ public final class ArenaLoadout
             return new Refusal("interregne.arena.kit.refused.unknown");
         }
         final Session session = session(player);
-        final boolean bought = !session.owned.contains(kit.id());
+        final boolean bought = !freeKits && !session.owned.contains(kit.id());
         final Refusal unpaid = pay(player, session, kit);
         if (unpaid != null)
         {
@@ -362,7 +402,7 @@ public final class ArenaLoadout
         {
             return null;
         }
-        final boolean bought = !session.owned.contains(kit.id());
+        final boolean bought = !freeKits && !session.owned.contains(kit.id());
         final Refusal unpaid = pay(player, session, kit);
         if (unpaid != null)
         {
@@ -385,7 +425,7 @@ public final class ArenaLoadout
     @Nullable
     private static Refusal pay(final ServerPlayer player, final Session session, final ArenaKit kit)
     {
-        if (session.owned.contains(kit.id()))
+        if (freeKits || session.owned.contains(kit.id()))
         {
             return null;
         }
@@ -429,7 +469,7 @@ public final class ArenaLoadout
                     // Logged when given
                 }
             }
-            kits.add(new ArenaKitsPayload.Kit(kit.id(), kit.name(), ArenaKits.icon(kit), kit.price(), items));
+            kits.add(new ArenaKitsPayload.Kit(kit.id(), kit.name(), ArenaKits.icon(kit), freeKits ? 0 : kit.price(), items));
         }
         final int window;
         if (context == ArenaKitsPayload.Context.RESPAWN)
@@ -484,6 +524,7 @@ public final class ArenaLoadout
         if (session != null)
         {
             session.counter = null;
+            dropUnpaid(session);
         }
     }
 

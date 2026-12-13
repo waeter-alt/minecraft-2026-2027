@@ -13,6 +13,7 @@ import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
@@ -54,6 +55,8 @@ public final class ArenaKitParts
         ArenaHud.addProvider(ArenaLoadout::fillHud);
         ArenaRuntime.addFixture(ArenaKitParts::placeVendors);
         ArenaRuntime.addCloseHook(ArenaKitParts::removeVendors);
+        ArenaRuntime.addCloseHook((level, arena) -> ArenaLoadout.setFreeKits(level.getServer(), false));
+        NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, event -> ArenaLoadout.reset());
         ArenaCommands.addDev("guichet", () -> Commands.literal("guichet").executes(context -> {
             final ServerPlayer player = ArenaCommands.devPlayer(context);
             if (player == null)

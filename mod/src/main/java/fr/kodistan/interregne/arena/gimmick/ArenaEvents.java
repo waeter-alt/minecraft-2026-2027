@@ -142,6 +142,27 @@ public final class ArenaEvents
         return state == null ? null : state.gimmick;
     }
 
+    /**
+     * /arene gimmick: the open arena's own event, active at once, without its countdown.
+     *
+     * @return its id, null when this arena has no gimmick event
+     */
+    @Nullable
+    public static String startGimmick(final ServerLevel level, final ArenaDefinition arena)
+    {
+        final Open state = open;
+        if (state == null || !state.arena.equals(arena.id()) || state.gimmick == null || state.gimmick.events().isEmpty())
+        {
+            return null;
+        }
+        final String id = state.gimmick.events().getFirst().id();
+        if (!active(id))
+        {
+            apply(level, arena, ArenaLayouts.get(arena), state, state.clock.force(id, ArenaEventClock.Phase.ACTIVE));
+        }
+        return id;
+    }
+
     /** What runs now in the open arena ({@link ArenaEventClock.Status#REST} without an open arena). */
     public static ArenaEventClock.Status status()
     {
