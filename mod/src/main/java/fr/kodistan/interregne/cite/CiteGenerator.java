@@ -597,6 +597,10 @@ public final class CiteGenerator
             source.sendFailure(Component.literal("Une génération de la cité est déjà en cours."));
             return 0;
         }
+        if (CiteLock.refuses(source))
+        {
+            return 0;
+        }
         final Job created = new Job(source.getLevel(), source, layer, x, y, z);
         // Whatever the layer, so no one has to remember a second command for the city's theme
         MusicSync.setCityZone(source.getServer(), musicZone(created.plan, source.getLevel().dimension().location().toString(), x, z));
