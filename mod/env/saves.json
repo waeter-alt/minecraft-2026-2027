@@ -14,9 +14,10 @@
         },
         {
             "name": "Cite_test_80",
-            "url": "https://github.com/waeter-alt/minecraft-2026-2027/releases/download/env-saves/Cite_test_80-c6be6a4a.zip",
-            "sha256": "c6be6a4a2b6c8019a3dea6afeff89a071c46a2586adf031ab903bcb9aa4f16aa",
-            "size": 13500872
+            "url": "https://github.com/waeter-alt/minecraft-2026-2027/releases/download/env-saves/Cite_test_80-1d16a1ce.zip",
+            "sha256": "1d16a1ce73ad5c5c5ee70db59fd3817247544b744d4278cdfa843ae1deb620bd",
+            "size": 13501116,
+            "verrouille": true
         },
         {
             "name": "ColoniesV2",

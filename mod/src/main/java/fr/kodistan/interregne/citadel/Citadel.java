@@ -193,6 +193,10 @@ public final class Citadel
             source.sendFailure(Component.literal("Une citadelle est déjà en cours de génération."));
             return 0;
         }
+        if (fr.kodistan.interregne.cite.CiteLock.refuses(source))
+        {
+            return 0;
+        }
         final BlockPos origin = BlockPos.containing(source.getPosition());
         final CitadelPlan plan = new CitadelPlan(half, origin.asLong()).build();
         job = new Job(source.getLevel(), origin, plan, source);
