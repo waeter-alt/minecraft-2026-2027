@@ -146,8 +146,9 @@ public final class InfluenceSpotlight
 
     /**
      * The gauge grown where it is, top left, when {@link #place} found nothing: as wide as wanted, short of the feed's
-     * lines beside it, of the top centre stack when it comes down that far, of an announcement, of the vanilla title and
-     * of the aim; never narrower than at rest.
+     * lines beside it, of an announcement and of the vanilla title, and of the middle of the screen when the top centre
+     * stack comes down that far or the gauge itself is as low as the aim (the parts under the crosshair take the middle);
+     * never narrower than at rest.
      */
     public static Rect inPlace(final Scene scene, final int x, final int y, final int restWidth)
     {
@@ -160,7 +161,9 @@ public final class InfluenceSpotlight
                 right = Math.min(right, line.left() - GAP);
             }
         }
-        if (scene.stackBottom() > y - GAP)
+        // Many bonuses bring the gauge down to the crosshair's height, where the middle is taken too: the aim, then the
+        // parts under it
+        if (scene.stackBottom() > y - GAP || bottom > scene.aimY() - AIM_CLEAR)
         {
             right = Math.min(right, (int) (scene.width() * (0.5F - CENTRE_SHARE / 2)) - GAP);
         }
@@ -172,22 +175,18 @@ public final class InfluenceSpotlight
         {
             right = Math.min(right, scene.announcement().left() - GAP);
         }
-        // Many bonuses bring the gauge down to the crosshair's height: it stops short of the aim
-        if (y < scene.aimY() + AIM_CLEAR && bottom > scene.aimY() - AIM_CLEAR)
-        {
-            right = Math.min(right, scene.width() / 2 - AIM_CLEAR);
-        }
         return new Rect(x, y, Math.max(right, x + restWidth), bottom);
     }
 
     /**
-     * Whether the place taken is cut now: the top centre stack came down on it, a vanilla title or the column reaches
+     * Whether the place taken is cut now: the top centre stack came within {@link #GAP} of it, a vanilla title or the column reaches
      * it, or the screen got smaller. The gauge then goes back at once rather than jump elsewhere. The feed is not
      * looked at: it steps down under the gauge ({@link #dodge}).
      */
     public static boolean collides(final Rect place, final Scene scene)
     {
-        return scene.stackBottom() > place.top()
+        // The same gap as when it was chosen: an announcement that no longer fits above it moves it
+        return scene.stackBottom() + GAP > place.top()
           || place.hits(scene.title())
           || place.hits(scene.column())
           || place.right() > scene.width() || place.bottom() > scene.height();

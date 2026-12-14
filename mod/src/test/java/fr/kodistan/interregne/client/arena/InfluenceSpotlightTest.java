@@ -167,6 +167,9 @@ class InfluenceSpotlightTest
             final Rect grown = InfluenceSpotlight.inPlace(full, 6, y, REST);
             assertTrue(grown.right() <= full.width() / 2 - InfluenceSpotlight.AIM_CLEAR, "short of the aim: " + grown);
             assertTrue(grown.width() >= REST, "never narrower than at rest: " + grown);
+            // Under the aim too, the middle belongs to the parts under the crosshair
+            final Rect low = InfluenceSpotlight.inPlace(full, 6, base.aimY() + 40, REST);
+            assertTrue(low.right() <= full.width() * (0.5F - InfluenceSpotlight.CENTRE_SHARE / 2), "beside the middle: " + low);
         }
     }
 
@@ -202,8 +205,38 @@ class InfluenceSpotlightTest
     private static Scene announced(final int[] size, final int stack)
     {
         final Scene base = scene(size, false, true, true, false);
-        final int least = (int) Math.ceil(ArenaHudLayer.Layout.announceLeast(stack, ANNOUNCEMENT) / scale(size[2]));
-        return new Scene(base.width(), base.height(), base.aimY(), least, base.column(), base.feed(), null, null);
+        final int above = ArenaHudLayer.Layout.aboveGauge(stack, ArenaHudLayer.Layout.announceLeast(stack, ANNOUNCEMENT), scale(size[2]));
+        return new Scene(base.width(), base.height(), base.aimY(), above, base.column(), base.feed(), null, null);
+    }
+
+    @Test
+    void wheneverTheGaugeHasAPlaceTheAnnouncementFitsAboveIt()
+    {
+        for (final int[] size : SIZES)
+        {
+            final int screenHeight = (int) Math.ceil(size[1] / (double) size[2]);
+            for (int stack = 0; stack <= 90; stack++)
+            {
+                for (final boolean title : new boolean[] {false, true})
+                {
+                    final Scene base = announced(size, stack);
+                    final Rect band = title ? new Rect(0, (int) Math.floor((screenHeight / 2 - 42) / scale(size[2])), base.width(),
+                      (int) Math.ceil((screenHeight / 2 - 2) / scale(size[2]))) : null;
+                    final Scene scene = new Scene(base.width(), base.height(), base.aimY(), base.stackBottom(), base.column(), base.feed(), band, null);
+                    final Rect place = InfluenceSpotlight.place(scene, REST);
+                    if (place == null)
+                    {
+                        continue;
+                    }
+                    assertFalse(InfluenceSpotlight.collides(place, scene), "collides at once: " + place + " in " + scene);
+                    final int gaugeTop = (int) (place.top() * scale(size[2]));
+                    final ArenaHudLayer.Layout.Slot slot = ArenaHudLayer.Layout.announce(screenHeight, stack, ANNOUNCEMENT, title, gaugeTop);
+                    assertTrue(slot.top() + ANNOUNCEMENT * slot.fit() <= gaugeTop - ArenaHudLayer.Layout.GAP + 0.01F,
+                      "the announcement over the gauge: " + slot + ", gauge at " + gaugeTop + ", stack " + stack + ", title " + title + ", " + size[0]
+                        + "x" + size[1] + "@" + size[2]);
+                }
+            }
+        }
     }
 
     @Test

@@ -231,6 +231,20 @@ public final class ArenaHudLayer
         }
 
         /**
+         * The lowest thing above the Influence gauge, in the HUD's scaled space ({@code scale}): the top centre stack, or
+         * an announcement at its smallest ({@code least}, 0 without one). Rounded so that a gauge {@link
+         * InfluenceSpotlight#place placed} under it leaves the announcement its room above it.
+         *
+         * @param stackBottom the bottom of the top centre stack, in GUI pixels
+         * @param least       {@link #announceLeast}, in GUI pixels
+         */
+        static int aboveGauge(final int stackBottom, final int least, final float scale)
+        {
+            final int stack = (int) Math.ceil(stackBottom / scale);
+            return least <= 0 ? stack : Math.max(stack, (int) Math.ceil((least + GAP) / scale) - InfluenceSpotlight.GAP);
+        }
+
+        /**
          * Where an announcement of this height goes: high on the screen, under the top centre stack, above the Influence
          * gauge when it is out above the crosshair, never over the crosshair; higher, then smaller, when they leave
          * little room. A gauge that leaves it no room even at its smallest is not counted: the gauge is the one to move.
@@ -303,7 +317,7 @@ public final class ArenaHudLayer
         final int height = (int) (graphics.guiHeight() / scale);
         // What the last frame drew, for the Influence gauge's spotlight: the top centre stack and the feed come after it
         final InfluenceSpotlight.Scene scene = new InfluenceSpotlight.Scene(width, height, (int) (crosshairPos(graphics)[1] / scale),
-          (int) Math.ceil(Math.max(GimmickHudLayer.lastCentreBottom(), announced == null ? 0 : announced.least()) / scale),
+          Layout.aboveGauge(GimmickHudLayer.lastCentreBottom(), announced == null ? 0 : announced.least(), scale),
           null, LAST_FEED, titleBand(graphics, scale), announced == null ? null : announced.box(scale));
         topLeft(graphics, font, state, FMLEnvironment.production ? MARGIN : Math.max(MARGIN, (int) Math.ceil(DEV_OVERLAY_BOTTOM / scale)), scene, scale);
         final int feedTop = (int) Math.ceil(Layout.feedTop(beneficial, harmful, mc.isDemo(), (int) (MARGIN * scale)) / scale);
