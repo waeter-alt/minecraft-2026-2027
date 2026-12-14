@@ -28,15 +28,18 @@ import java.util.Map;
  * The Influence gauge of the PvP HUD (mod/docs/arenes-retours-1/9-jauge.md), under the bonuses top left: the session's
  * Influence on a velvet plate, with a 2 pixel bar under the figure.
  * <ul>
- *   <li>While the player captures a hill, the bar fills with the capture, the plate shakes faster and faster and the
- *   figure blinks gold. The capture is worked out here from the objectives the client already has (position, radius,
- *   progress, contested, holder), run on between two packets: no network change.</li>
+ *   <li>While the player captures a hill, the gauge makes the same trip as for a gain and stays out: its capture bar
+ *   takes all its width, with the percentage and the hill's name, the plate shakes faster and faster and the figure
+ *   blinks gold. It goes back {@link #CAPTURE_LINGER_MS} after the capture stops. The capture is worked out here from
+ *   the objectives the client already has (position, radius, height, progress, contested, holder), run on between two
+ *   packets: no network change.</li>
  *   <li>Each gain the server sends (channel {@code influence}: kill, bounty, streak, objective) puts the gauge in the
  *   spotlight (docs/oneshot/arenes-retours-2-conception.md, 3.2): it slides above the crosshair and grows about five
  *   times longer ({@link Phase#GO}), shows the « +N » in its source's colour and the source in words
  *   ({@link Phase#HOLD}, longer with each new gain, 3 s at most), then goes back ({@link Phase#RETURN}). Its place is
- *   chosen once, as it sets off ({@link InfluenceSpotlight#place}); when that place gets cut (the top centre stack, a
- *   vanilla title), it goes back at once, never to another place. Where nothing fits, it grows where it is.</li>
+ *   chosen as it sets off ({@link InfluenceSpotlight#place}); when that place gets cut (the top centre stack, a vanilla
+ *   title), a gain's trip goes back at once, while a capture's trip moves to the place that fits now. Where nothing
+ *   fits, it grows where it is. An elimination's announcement stays above it ({@link #aimTop}).</li>
  *   <li>Each « +N » pops in the plate, then flashes, chimes, and the figure rolls up.</li>
  * </ul>
  */
@@ -76,8 +79,12 @@ public final class InfluenceGauge
     private static final float GAIN_SIZE = 1.25F;
     /** A capture is run on from the last two packets at most this long after the last one (one comes a second). */
     private static final long EXTRAPOLATE_MS = 1200;
-    /** Height of a hill, which the client is not told: the server checks from 1 under its centre to its height. */
+    /** A hill's height when its details have none: the server checks from 1 under its centre to its height. */
     private static final double HILL_HEIGHT = 4;
+    /** The gauge stays out this long after the capture stops: a step on the hill's edge does not send it back and forth. */
+    static final long CAPTURE_LINGER_MS = 600;
+    /** A capture grown where it is looks this often for its place above the crosshair again. */
+    private static final long RETRY_MS = 500;
 
     /** Where the gauge is in its trip to the spotlight. */
     enum Phase
@@ -100,7 +107,14 @@ public final class InfluenceGauge
 
     private static Phase phase = Phase.REST;
     private static long goStart;
+    /** Until when the gains keep it out; a capture keeps it out past that. */
     private static long holdEnd;
+    /** Since when the gains now shown add up: they hold it {@link #HOLD_MAX_MS} at most from there. */
+    private static long gainsSince;
+    /** The last frame the player was capturing. */
+    private static long captureSeenAt = Long.MIN_VALUE / 2;
+    /** When the place was last chosen. */
+    private static long placedAt;
     private static long returnStart;
     /** The place taken, chosen at the first frame of the trip; null before. */
     @Nullable
@@ -123,6 +137,8 @@ public final class InfluenceGauge
     private static float prevValue = -1;
     private static long prevAt;
     private static float shownCapture;
+    /** The hill being captured, the last one told. */
+    private static String capturedId = "";
 
     /** UiShot: the clock stands still at this moment, 0 for the real one. */
     private static long frozenAt;
@@ -139,8 +155,10 @@ public final class InfluenceGauge
     {
         /** The gauge at rest. */
         REST,
-        /** The player in a hill at 60 % (the objectives must have it around the player). */
+        /** The player in a hill at 60 % (the objectives must have it around the player): out, for the capture. */
         CAPTURE,
+        /** The same with a kill just paid, its « +5 » shown. */
+        CAPTURE_GAIN,
         /** In the spotlight, a second « +N » popping, a flash just gone off, the figure rolling up. */
         GAINS,
         /** In the middle of the spotlight's hold, « +12 » for a bounty. */
@@ -170,6 +188,10 @@ public final class InfluenceGauge
         lastValue = -1;
         prevValue = -1;
         shownCapture = 0;
+        capturedId = "";
+        captureSeenAt = Long.MIN_VALUE / 2;
+        gainsSince = 0;
+        placedAt = 0;
         frozenAt = 0;
         demoFrames = 0;
         seenEntry = ClientArena.enteredAtMillis();
@@ -186,7 +208,20 @@ public final class InfluenceGauge
         frozenAt = now;
         switch (demo)
         {
-            case CAPTURE -> shownCapture = 0.6F;
+            case CAPTURE, CAPTURE_GAIN ->
+            {
+                shownCapture = 0.6F;
+                captureSeenAt = now;
+                startTrip(now - GO_MS - HOLD_MS);
+                holdEnd = goStart;
+                if (demo == Demo.CAPTURE_GAIN)
+                {
+                    holdEnd = now + HOLD_MS;
+                    shownGain = 5;
+                    shownSource = "kill";
+                    popAt = now - POP_MS;
+                }
+            }
             case GAINS ->
             {
                 startTrip(now - GO_MS - HOLD_MS / 4);
@@ -231,17 +266,24 @@ public final class InfluenceGauge
         final long now = now();
         advance(now);
         PENDING.add(new Gain(amount, now));
-        if (phase == Phase.GO || phase == Phase.HOLD)
-        {
-            shownGain += amount;
-            holdEnd = Math.min(Math.max(holdEnd, now + HOLD_MS), goStart + GO_MS + HOLD_MAX_MS);
-        }
-        else
+        if (phase != Phase.GO && phase != Phase.HOLD)
         {
             // From rest, or on the way back: off again from where the plate is
             from = lastDrawn;
             startTrip(now);
             shownGain = amount;
+        }
+        else if (shownGain <= 0 || now >= holdEnd)
+        {
+            // Out for a capture: the gains start afresh
+            shownGain = amount;
+            gainsSince = now;
+            holdEnd = now + HOLD_MS;
+        }
+        else
+        {
+            shownGain += amount;
+            holdEnd = Math.min(Math.max(holdEnd, now + HOLD_MS), gainsSince + HOLD_MAX_MS);
         }
         shownSource = source;
         popAt = now;
@@ -252,6 +294,7 @@ public final class InfluenceGauge
         phase = Phase.GO;
         goStart = start;
         holdEnd = start + GO_MS + HOLD_MS;
+        gainsSince = start + GO_MS;
         place = null;
         grownInPlace = false;
     }
@@ -265,7 +308,15 @@ public final class InfluenceGauge
         }
         if (phase == Phase.HOLD && now >= holdEnd)
         {
-            goBack(holdEnd);
+            if (now - captureSeenAt >= CAPTURE_LINGER_MS)
+            {
+                goBack(Math.max(holdEnd, captureSeenAt + CAPTURE_LINGER_MS));
+            }
+            else
+            {
+                // Kept out by the capture: the last gains make room for the percentage
+                shownGain = 0;
+            }
         }
         if (phase == Phase.RETURN && now - returnStart >= RETURN_MS)
         {
@@ -273,6 +324,50 @@ public final class InfluenceGauge
             place = null;
             from = null;
         }
+    }
+
+    /**
+     * The capture at this moment, and the trip it makes: while one runs, the gauge is out (sent off like for a gain) and
+     * stays there; it goes back {@link #CAPTURE_LINGER_MS} after the last moment it ran.
+     */
+    static void captureTrip(final long now, final boolean capturing)
+    {
+        if (capturing)
+        {
+            captureSeenAt = now;
+        }
+        advance(now);
+        if (capturing && (phase == Phase.REST || phase == Phase.RETURN))
+        {
+            from = lastDrawn;
+            startTrip(now);
+            holdEnd = now;
+            shownGain = 0;
+        }
+    }
+
+    /** Where the gauge is in its trip, for the tests. */
+    static Phase phase()
+    {
+        return phase;
+    }
+
+    /** The « +N » the gauge out shows, 0 when none: it then shows the capture. */
+    static int shownGain()
+    {
+        return shownGain;
+    }
+
+    /** For the tests: the clock stopped at this moment. */
+    static void clock(final long at)
+    {
+        frozenAt = at;
+    }
+
+    /** The top of the gauge's place above the crosshair, in the HUD's scaled space, while it is out there; -1 else. */
+    static int aimTop()
+    {
+        return (phase == Phase.GO || phase == Phase.HOLD) && place != null && !grownInPlace ? place.top() : -1;
     }
 
     private static void goBack(final long at)
@@ -324,16 +419,17 @@ public final class InfluenceGauge
             reset();
         }
         land(now);
-        advance(now);
-        final long figure = figure(now, influence);
         final float capture = capture(now);
         final boolean capturing = capture >= 0;
+        captureTrip(now, capturing);
+        final long figure = figure(now, influence);
 
         final String text = Long.toString(figure);
         final int restWidth = 3 + ICON + 3 + Math.max(font.width(text), font.width("000")) + 4;
         final InfluenceSpotlight.Rect rest = new InfluenceSpotlight.Rect(x, y, x + restWidth, y + HEIGHT);
         final InfluenceSpotlight.Scene full = new InfluenceSpotlight.Scene(scene.width(), scene.height(), scene.aimY(), scene.stackBottom(),
-          new InfluenceSpotlight.Rect(x, columnTop, Math.max(columnRight, rest.right()), rest.bottom()), scene.feed(), scene.title());
+          new InfluenceSpotlight.Rect(x, columnTop, Math.max(columnRight, rest.right()), rest.bottom()), scene.feed(), scene.title(),
+          scene.announcement());
 
         if (frozenAt != 0 && (phase == Phase.GO || phase == Phase.HOLD) && demoFrames < DEMO_SETTLE_FRAMES)
         {
@@ -342,23 +438,39 @@ public final class InfluenceGauge
             demoFrames++;
             place = null;
         }
-        if ((phase == Phase.GO || phase == Phase.HOLD) && place == null)
+        if (phase == Phase.GO || phase == Phase.HOLD)
         {
-            place = InfluenceSpotlight.place(full, restWidth);
-            grownInPlace = place == null;
-            if (grownInPlace)
+            if (place == null)
             {
-                place = InfluenceSpotlight.inPlace(full, x, y, restWidth);
+                place = choose(full, x, y, restWidth);
+                placedAt = now;
+                if (from == null)
+                {
+                    from = rest;
+                }
             }
-            if (from == null)
+            if (grownInPlace ? InfluenceSpotlight.collidesInPlace(place, full) : InfluenceSpotlight.collides(place, full))
             {
-                from = rest;
+                if (capturing)
+                {
+                    // A capture lasts: to the place that fits now rather than back and off again
+                    moveTo(choose(full, x, y, restWidth), now);
+                }
+                else
+                {
+                    goBack(now);
+                }
             }
-        }
-        if ((phase == Phase.GO || phase == Phase.HOLD) && place != null
-          && (grownInPlace ? InfluenceSpotlight.collidesInPlace(place, full) : InfluenceSpotlight.collides(place, full)))
-        {
-            goBack(now);
+            else if (capturing && grownInPlace && now - placedAt >= RETRY_MS)
+            {
+                placedAt = now;
+                final InfluenceSpotlight.Rect above = InfluenceSpotlight.place(full, restWidth);
+                if (above != null)
+                {
+                    grownInPlace = false;
+                    moveTo(above, now);
+                }
+            }
         }
 
         final InfluenceSpotlight.Rect shown;
@@ -369,7 +481,8 @@ public final class InfluenceGauge
             {
                 final float t = ease((now - goStart) / (float) GO_MS);
                 shown = lerp(from, place, t);
-                wide = t >= 0.8F;
+                // Already long when it only changes place: its content stays
+                wide = t >= 0.8F || from.width() >= InfluenceSpotlight.LEAST * restWidth;
             }
             case HOLD ->
             {
@@ -418,14 +531,16 @@ public final class InfluenceGauge
         graphics.drawString(font, text, textX, top + 3, blink ? GOLD : PURPLE, true);
         final int figureRight = textX + Math.max(font.width(text), font.width("000"));
         final int barRight = wide ? right - 4 : figureRight;
-        graphics.fill(textX, top + HEIGHT - 4, barRight, top + HEIGHT - 2, TRACK);
+        // Thicker while it shows a capture out there
+        final int barTop = top + HEIGHT - (wide && capturing ? 5 : 4);
+        graphics.fill(textX, barTop, barRight, top + HEIGHT - 2, TRACK);
         if (capturing && capture > 0)
         {
-            graphics.fill(textX, top + HEIGHT - 4, textX + Math.round((barRight - textX) * Math.min(1F, capture)), top + HEIGHT - 2, GOLD);
+            graphics.fill(textX, barTop, textX + Math.round((barRight - textX) * Math.min(1F, capture)), top + HEIGHT - 2, GOLD);
         }
         if (wide)
         {
-            wideContent(graphics, font, now, figureRight + 6, textX, top, right, bottom);
+            wideContent(graphics, font, now, capture, figureRight + 6, textX, top, right, bottom);
         }
         if (flash)
         {
@@ -439,47 +554,82 @@ public final class InfluenceGauge
         return rest.right();
     }
 
-    /**
-     * The spotlight's content after the figure: the « +N » in its source's colour, jumping in, then the source in words,
-     * under the figure on a second row, else beside the « +N » when there is room.
-     */
-    private static void wideContent(final GuiGraphics graphics, final Font font, final long now, final int gainX, final int textX, final int top,
-      final int right, final int bottom)
+    /** The place above the crosshair, else the gauge grown where it is. */
+    private static InfluenceSpotlight.Rect choose(final InfluenceSpotlight.Scene full, final int x, final int y, final int restWidth)
     {
-        if (shownGain <= 0)
+        final InfluenceSpotlight.Rect above = InfluenceSpotlight.place(full, restWidth);
+        grownInPlace = above == null;
+        return above != null ? above : InfluenceSpotlight.inPlace(full, x, y, restWidth);
+    }
+
+    /** Slides from where the plate is to another place, when it is another one. */
+    private static void moveTo(final InfluenceSpotlight.Rect next, final long now)
+    {
+        if (next.equals(place))
         {
             return;
         }
-        final String gain = "+" + shownGain;
-        final float gainWidth = font.width(gain) * GAIN_SIZE;
-        if (gainX + gainWidth > right - 4)
+        from = lastDrawn;
+        place = next;
+        goStart = now;
+        phase = Phase.GO;
+    }
+
+    /**
+     * The spotlight's content after the figure: the « +N » in its source's colour, jumping in, then the source in words;
+     * without a gain during a capture, the percentage in gold then the hill's name. The words go under the figure on a
+     * second row, else beside the number when there is room.
+     */
+    private static void wideContent(final GuiGraphics graphics, final Font font, final long now, final float capture, final int numberX,
+      final int textX, final int top, final int right, final int bottom)
+    {
+        final String number;
+        final String words;
+        final int numberColour;
+        float popped = 1F;
+        if (shownGain > 0)
+        {
+            number = "+" + shownGain;
+            words = Component.translatable(sourceKey(shownSource)).getString();
+            popped = Math.min(1F, Math.max(0F, (now - popAt) / (float) POP_MS));
+            numberColour = Math.max(8, Math.round(255 * popped)) << 24 | (colour(shownSource) & 0xFFFFFF);
+        }
+        else if (capture >= 0)
+        {
+            number = Math.round(Math.min(1F, capture) * 100) + " %";
+            words = ObjectiveHud.name(capturedId).getString();
+            numberColour = GOLD;
+        }
+        else
         {
             return;
         }
-        final float popped = Math.min(1F, Math.max(0F, (now - popAt) / (float) POP_MS));
-        final int alpha = Math.max(8, Math.round(255 * popped));
+        final float numberWidth = font.width(number) * GAIN_SIZE;
+        if (numberX + numberWidth > right - 4)
+        {
+            return;
+        }
         // A small jump: up 3 pixels, back down as it shows
         final float jump = -3F * (float) Math.sin(Math.PI * popped);
         graphics.pose().pushPose();
-        graphics.pose().translate(gainX, top + 2 + jump, 0);
+        graphics.pose().translate(numberX, top + 2 + jump, 0);
         graphics.pose().scale(GAIN_SIZE, GAIN_SIZE, 1);
-        graphics.drawString(font, gain, 0, 0, alpha << 24 | (colour(shownSource) & 0xFFFFFF), true);
+        graphics.drawString(font, number, 0, 0, numberColour, true);
         graphics.pose().popPose();
 
-        final String source = Component.translatable(sourceKey(shownSource)).getString();
         if (bottom - top >= InfluenceSpotlight.ROW + InfluenceSpotlight.SOURCE_ROW)
         {
-            if (textX + font.width(source) <= right - 4)
+            if (textX + font.width(words) <= right - 4)
             {
-                graphics.drawString(font, source, textX, top + InfluenceSpotlight.ROW - 1, SOURCE_TEXT, true);
+                graphics.drawString(font, words, textX, top + InfluenceSpotlight.ROW - 1, SOURCE_TEXT, true);
             }
         }
         else
         {
-            final int sourceX = Math.round(gainX + gainWidth) + 6;
-            if (sourceX + font.width(source) <= right - 4)
+            final int wordsX = Math.round(numberX + numberWidth) + 6;
+            if (wordsX + font.width(words) <= right - 4)
             {
-                graphics.drawString(font, source, sourceX, top + 4, SOURCE_TEXT, true);
+                graphics.drawString(font, words, wordsX, top + 4, SOURCE_TEXT, true);
             }
         }
     }
@@ -644,9 +794,11 @@ public final class InfluenceGauge
             {
                 continue;
             }
-            if (inHill(objective.pos(), detail.getFloat("rayon"), at))
+            if (inHill(objective.pos(), detail.getFloat("rayon"), detail.contains("hauteur") ? detail.getFloat("hauteur") : HILL_HEIGHT, at)
+              && objective.progress() > best)
             {
-                best = Math.max(best, objective.progress());
+                best = objective.progress();
+                capturedId = objective.id();
             }
         }
         return best;
@@ -654,8 +806,13 @@ public final class InfluenceGauge
 
     static boolean inHill(final Vec3 centre, final double radius, final Vec3 at)
     {
+        return inHill(centre, radius, HILL_HEIGHT, at);
+    }
+
+    static boolean inHill(final Vec3 centre, final double radius, final double height, final Vec3 at)
+    {
         final double dx = at.x - centre.x;
         final double dz = at.z - centre.z;
-        return dx * dx + dz * dz <= radius * radius && at.y >= centre.y - 1 && at.y <= centre.y + HILL_HEIGHT;
+        return dx * dx + dz * dz <= radius * radius && at.y >= centre.y - 1 && at.y <= centre.y + height;
     }
 }

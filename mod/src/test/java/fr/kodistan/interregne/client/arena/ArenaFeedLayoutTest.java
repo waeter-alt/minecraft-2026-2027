@@ -147,15 +147,30 @@ class ArenaFeedLayoutTest
     void anAnnouncementStaysHighAndNeverReachesTheCrosshair()
     {
         // Room enough: at its share of the height, full size
-        assertEquals(new ArenaHudLayer.Layout.Slot(97, 1F), ArenaHudLayer.Layout.announce(540, 60, 33, false));
+        assertEquals(new ArenaHudLayer.Layout.Slot(97, 1F), ArenaHudLayer.Layout.announce(540, 60, 33, false, 0));
         // A tall top centre stack: under it, still full size
-        assertEquals(new ArenaHudLayer.Layout.Slot(123, 1F), ArenaHudLayer.Layout.announce(540, 120, 33, false));
+        assertEquals(new ArenaHudLayer.Layout.Slot(123, 1F), ArenaHudLayer.Layout.announce(540, 120, 33, false, 0));
         // A short screen with a tall stack: smaller, its bottom 20 above the middle
-        final ArenaHudLayer.Layout.Slot tight = ArenaHudLayer.Layout.announce(240, 70, 33, false);
+        final ArenaHudLayer.Layout.Slot tight = ArenaHudLayer.Layout.announce(240, 70, 33, false, 0);
         assertEquals(73, tight.top());
         assertTrue(tight.top() + 33 * tight.fit() <= 240 / 2 - 20 + 0.01F);
         // A vanilla title under it: above the title
-        assertTrue(ArenaHudLayer.Layout.announce(240, 0, 33, true).top() + 33 <= 240 / 2 - 41);
+        assertTrue(ArenaHudLayer.Layout.announce(240, 0, 33, true, 0).top() + 33 <= 240 / 2 - 41);
+    }
+
+    @Test
+    void anAnnouncementStaysAboveTheInfluenceGauge()
+    {
+        // The gauge out above the crosshair at 120: the announcement goes higher than its usual place (97)
+        assertEquals(new ArenaHudLayer.Layout.Slot(84, 1F), ArenaHudLayer.Layout.announce(540, 60, 33, false, 120));
+        // Little room between the stack and the gauge: smaller, still above it
+        final ArenaHudLayer.Layout.Slot tight = ArenaHudLayer.Layout.announce(540, 60, 33, false, 90);
+        assertEquals(63, tight.top());
+        assertTrue(tight.fit() < 1F && tight.top() + 33 * tight.fit() <= 90 - 3 + 0.01F, "above the gauge: " + tight);
+        // No room even at its smallest: the gauge is the one to move, the announcement is as without it
+        assertEquals(ArenaHudLayer.Layout.announce(540, 60, 33, false, 0), ArenaHudLayer.Layout.announce(540, 60, 33, false, 80));
+        assertEquals(83, ArenaHudLayer.Layout.announceLeast(60, 33));
+        assertEquals(GimmickHudLayer.TOP + 20, ArenaHudLayer.Layout.announceLeast(0, 33));
     }
 
     private static ArenaEventPayload kill(final int multiKill, final int streak)
