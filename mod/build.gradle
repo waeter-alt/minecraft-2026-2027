@@ -192,9 +192,36 @@ tasks.matching { it.name == 'runGameTestServer' }.configureEach {
 // NeoForge's loading window is created by the loader itself, before any mixin, and comes to the front: in background
 // mode it is turned off, so the window is created by Minecraft with WindowArrierePlanMixin's hints (hidden, unfocused).
 // Written before every run (true again for a normal run), so a background run never leaves Duncan without it.
+// A background client is also silent (master volume 0 in options.txt), since Duncan may be playing on the same PC; the
+// previous volume is kept aside and put back at the next visible run.
 ['runClient': 'run/client', 'runPilote1': 'run/client1', 'runPilote2': 'run/client2'].each { runTask, dir ->
     def fmlToml = file("${dir}/config/fml.toml")
+    def options = file("${dir}/options.txt")
+    def keptVolume = file("${dir}/volume-avant-muet.txt")
+    // preparePilote copies run/client/options.txt, possibly still muted: a visible pilot then needs run/client's value
+    def clientKeptVolume = file('run/client/volume-avant-muet.txt')
     tasks.matching { it.name == runTask }.configureEach {
+        doFirst {
+            def key = 'soundCategory_master:'
+            def lines = options.exists() ? options.readLines('UTF-8') : []
+            def at = lines.findIndexOf { it.startsWith(key) }
+            def current = at < 0 ? null : lines[at].substring(key.length())
+            def volume = null
+            options.parentFile.mkdirs()
+            if (arrierePlan) {
+                // Already 0: the value kept by an earlier background run must not be overwritten by 0
+                if (current != '0.0') keptVolume.write(current ?: '1.0', 'UTF-8')
+                volume = '0.0'
+            } else {
+                def kept = [keptVolume, clientKeptVolume].find { it.exists() }
+                if (kept != null && current == '0.0') volume = kept.getText('UTF-8').trim()
+                keptVolume.delete()
+            }
+            if (volume != null && volume != current) {
+                if (at < 0) lines << key + volume else lines[at] = key + volume
+                options.write(lines.join('\n') + '\n', 'UTF-8')
+            }
+        }
         doFirst {
             def wanted = "earlyWindowControl = ${!arrierePlan}"
             if (fmlToml.exists()) {
