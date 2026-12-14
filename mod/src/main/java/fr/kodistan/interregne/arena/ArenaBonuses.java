@@ -2,6 +2,7 @@ package fr.kodistan.interregne.arena;
 
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.arena.giant.ArenaGiant;
 import fr.kodistan.interregne.network.ArenaShakePayload;
 import fr.kodistan.interregne.network.ArenaStatePayload;
 import net.minecraft.core.BlockPos;
@@ -20,6 +21,7 @@ import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
@@ -67,7 +69,7 @@ public final class ArenaBonuses
     static final ResourceLocation HASTE_SPEED = id("arene_hate");
     static final ResourceLocation LEAP_JUMP = id("arene_bond");
     static final ResourceLocation LEAP_FALL = id("arene_bond_chute");
-    static final ResourceLocation RAGE_SIZE = id("arene_rage_taille");
+    public static final ResourceLocation RAGE_SIZE = id("arene_rage_taille");
     static final ResourceLocation RAGE_KNOCKBACK = id("arene_rage_recul");
     static final ResourceLocation RAGE_DAMAGE = id("arene_rage_degats");
     static final ResourceLocation SHIELD_ABSORPTION = id("arene_bouclier");
@@ -220,6 +222,8 @@ public final class ArenaBonuses
                 modify(player, Attributes.ATTACK_DAMAGE, RAGE_DAMAGE, Config.ARENA_RAGE_DAMAGE_BONUS.get(), AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
                 state.lastWalk = player.walkDist;
                 sound(player, ArenaSounds.RAGE_START);
+                // Hands emptied: the giant only sweeps and slams (docs/oneshot/arenes-geant-conception.md, 2.3)
+                ArenaGiant.onRageStart(player);
             }
             case SHIELD ->
             {
@@ -283,6 +287,7 @@ public final class ArenaBonuses
                 remove(player, RAGE_KNOCKBACK);
                 remove(player, RAGE_DAMAGE);
                 state.rageSize = 1;
+                ArenaGiant.onRageEnd(player, quietly);
                 if (!quietly)
                 {
                     sound(player, ArenaSounds.RAGE_POP);
@@ -441,8 +446,9 @@ public final class ArenaBonuses
     private static void rage(final ServerPlayer player, final Player state)
     {
         final double desired = Config.ARENA_RAGE_SCALE.get();
-        final double base = player.getBbHeight() / Math.max(0.01, player.getScale());
-        final double width = player.getBbWidth() / Math.max(0.01, player.getScale());
+        // Read on the standing pose: a giant laid down by another giant's hammer (swimming box) keeps the Rage's ceiling
+        final double base = player.getDimensions(Pose.STANDING).height() / Math.max(0.01, player.getScale());
+        final double width = player.getDimensions(Pose.STANDING).width() / Math.max(0.01, player.getScale());
         double target = RageScale.target(desired, freeHeight(player, width * desired, base * desired), base);
         // The width grows too: never into a wall at the sides
         while (target > 1 && !fits(player, width * target, base * target))

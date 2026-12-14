@@ -1,5 +1,6 @@
 package fr.kodistan.interregne.arena;
 
+import fr.kodistan.interregne.arena.giant.ArenaGiantParts;
 import fr.kodistan.interregne.arena.gimmick.AbyssesParts;
 import fr.kodistan.interregne.arena.gimmick.ArenaEvents;
 import fr.kodistan.interregne.arena.gimmick.CroissantParts;
@@ -45,5 +46,7 @@ public final class ArenaRegistries
         AbyssesParts.register(modBus);
         // Retours 1, point 10: the pedestals' arena items and effects
         ArenaItemParts.register(modBus);
+        // The Rage turned into a playable giant (docs/oneshot/arenes-geant-conception.md)
+        ArenaGiantParts.register(modBus);
     }
 }

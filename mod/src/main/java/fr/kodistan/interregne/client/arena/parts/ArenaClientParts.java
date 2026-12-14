@@ -8,6 +8,10 @@ import fr.kodistan.interregne.client.arena.gimmick.JungleClientParts;
 import fr.kodistan.interregne.client.arena.gimmick.PiegeClientParts;
 import fr.kodistan.interregne.client.arena.gimmick.PortesClientParts;
 import fr.kodistan.interregne.client.arena.gimmick.TenebresClientParts;
+import fr.kodistan.interregne.client.arena.giant.GiantClientParts;
+import fr.kodistan.interregne.client.arena.giant.GiantHotbarLayer;
+import fr.kodistan.interregne.client.arena.giant.GiantInput;
+import fr.kodistan.interregne.client.arena.giant.StunClient;
 import net.neoforged.bus.api.IEventBus;
 
 /**
@@ -42,5 +46,10 @@ public final class ArenaClientParts
         AbyssesClientParts.register(modBus);
         ItemClientParts.register(modBus);
         MannequinClientParts.register(modBus);
+        // The Rage's giant (docs/oneshot/arenes-geant-conception.md): its renderer, camera and wave subscribe by themselves
+        GiantClientParts.register(modBus);
+        StunClient.register(modBus);
+        GiantInput.register(modBus);
+        GiantHotbarLayer.register(modBus);
     }
 }

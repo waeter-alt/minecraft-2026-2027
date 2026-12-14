@@ -524,6 +524,7 @@
   "interregne.arena.announce.by": "%s : %s",
   "interregne.arena.bat.broken": "La batte s'est brisée",
   "interregne.arena.bat.no_drop": "La batte ne se lâche pas",
+  "interregne.arena.giant.hands": "Tes mains de géant ne tiennent rien",
   "interregne.arena.reinforcements.planted": "Renforts en approche",
   "interregne.arena.reinforcements.gone": "Les renforts se retirent",
   "interregne.arena.airdrop.incoming": "Un coffre tombe du ciel !",

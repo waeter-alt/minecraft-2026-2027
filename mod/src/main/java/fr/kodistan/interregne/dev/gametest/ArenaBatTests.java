@@ -562,9 +562,16 @@ public final class ArenaBatTests
             }
             scaffold.restore();
         };
+        final BlockPos[] at0 = new BlockPos[1];
+        // The chunks forced ahead: a forced chunk ticks its entities only a few ticks later. Forced in the same tick as the
+        // dummy appeared, the push measured 3.10 or 4.77 blocks from one run to the next (2026-12-12)
+        helper.runAfterDelay(JOINED - 10, () -> {
+            at0[0] = batter.blockPosition();
+            scaffold.keepTicking(at0[0]);
+        });
         helper.runAfterDelay(JOINED, () -> step(() -> {
-            final BlockPos at = batter.blockPosition();
-            scaffold.keepTicking(at);
+            final BlockPos at = at0[0];
+            helper.assertTrue(level.isPositionEntityTicking(at), "scène pas prête");
             scaffold.runway(at, 12);
             standAt(batter, level, at);
             aim(batter, 0);
