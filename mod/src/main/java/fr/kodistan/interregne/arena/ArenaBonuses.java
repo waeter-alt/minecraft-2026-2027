@@ -79,7 +79,7 @@ public final class ArenaBonuses
       SHIELD_ABSORPTION);
 
     private static final double HASTE_BONUS = 0.4;
-    private static final double LEAP_BONUS = 1.0;
+    private static final double LEAP_BONUS = 1.51;
     private static final double LEAP_SAFE_FALL = 64;
     private static final double RAGE_KNOCKBACK_BONUS = 2.0;
     /** A heavy step every so many blocks walked. */
