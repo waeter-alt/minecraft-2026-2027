@@ -103,6 +103,7 @@ public final class GiantClearance
         Flood bigger;
         @Nullable
         ServerLevel level;
+        boolean forced;
 
         Survey(final List<ArenaDefinition> arenas, final double newSize, final Consumer<String> say)
         {
@@ -188,6 +189,16 @@ public final class GiantClearance
                 return;
             }
             survey.level = ArenaImporter.level(server, arena);
+            // Kept loaded for the whole walk: an arena with no player in it unloads, and an unloaded chunk has no floor
+            if (!survey.forced)
+            {
+                forceChunks(survey.level, arena.box(), true);
+                survey.forced = true;
+            }
+            if (!allLoaded(survey.level, arena.box()))
+            {
+                return;
+            }
             survey.old = new Flood(OLD_SIZE);
             survey.bigger = new Flood(survey.newSize);
             seed(survey.level, arena, survey.old);
@@ -202,11 +213,39 @@ public final class GiantClearance
         if (survey.old.queue.isEmpty() && survey.bigger.queue.isEmpty())
         {
             compare(server, survey, arena);
+            forceChunks(survey.level, arena.box(), false);
+            survey.forced = false;
             survey.old = null;
             survey.bigger = null;
             survey.importing = null;
             survey.index++;
         }
+    }
+
+    private static void forceChunks(final ServerLevel level, final BoundingBox box, final boolean force)
+    {
+        for (int x = box.minX() >> 4; x <= box.maxX() >> 4; x++)
+        {
+            for (int z = box.minZ() >> 4; z <= box.maxZ() >> 4; z++)
+            {
+                level.setChunkForced(x, z, force);
+            }
+        }
+    }
+
+    private static boolean allLoaded(final ServerLevel level, final BoundingBox box)
+    {
+        for (int x = box.minX() >> 4; x <= box.maxX() >> 4; x++)
+        {
+            for (int z = box.minZ() >> 4; z <= box.maxZ() >> 4; z++)
+            {
+                if (!level.hasChunk(x, z))
+                {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     /** The spawns and the pedestals, each on the ground under it, where the box fits. */
@@ -404,6 +443,73 @@ public final class GiantClearance
         {
             out.append("  rien de perdu\n");
         }
+        // The doorways: lost spots of a real place (4 blocks² and more) within a block of where the giant goes
+        final List<Node> doors = new ArrayList<>();
+        for (final List<Node> place : places)
+        {
+            if (place.size() >= 16)
+            {
+                place.stream().filter(node -> atTheDoor(big, node)).forEach(doors::add);
+            }
+        }
+        final Set<Long> doorKeys = new HashSet<>();
+        doors.forEach(node -> doorKeys.add(node.key()));
+        final List<List<Node>> doorways = new ArrayList<>();
+        final Set<Long> taken = new HashSet<>();
+        for (final Node start : doors)
+        {
+            if (!taken.add(start.key()))
+            {
+                continue;
+            }
+            final List<Node> doorway = new ArrayList<>();
+            final ArrayDeque<Node> queue = new ArrayDeque<>(List.of(start));
+            while (!queue.isEmpty())
+            {
+                final Node node = queue.poll();
+                doorway.add(node);
+                for (final Node other : doors)
+                {
+                    if (!taken.contains(other.key()) && Math.abs(other.ix() - node.ix()) <= 2 && Math.abs(other.iz() - node.iz()) <= 2
+                      && Math.abs(other.feet() - node.feet()) <= JUMP + 0.01)
+                    {
+                        taken.add(other.key());
+                        queue.add(other);
+                    }
+                }
+            }
+            doorways.add(doorway);
+        }
+        doorways.sort(Comparator.comparingInt((List<Node> d) -> d.size()).reversed());
+        if (!doorways.isEmpty())
+        {
+            out.append("  passages où le géant s'arrête (l'endroit où il ne passe plus, à moins d'un bloc d'où il va) :\n");
+        }
+        for (final List<Node> doorway : doorways)
+        {
+            double minX = Double.MAX_VALUE, maxX = -Double.MAX_VALUE, minZ = Double.MAX_VALUE, maxZ = -Double.MAX_VALUE, y = Double.MAX_VALUE;
+            double lowest = Double.MAX_VALUE;
+            int narrow = 0;
+            for (final Node node : doorway)
+            {
+                minX = Math.min(minX, node.x());
+                maxX = Math.max(maxX, node.x());
+                minZ = Math.min(minZ, node.z());
+                maxZ = Math.max(maxZ, node.z());
+                y = Math.min(y, node.feet());
+                lowest = Math.min(lowest, freeHeight(level, node.x(), node.feet(), node.z(), old.width, big.height));
+                final double bw = big.width / 2;
+                if (!level.noBlockCollision(null, new AABB(node.x() - bw, node.feet() + 1.0e-3, node.z() - bw, node.x() + bw, node.feet() + old.height,
+                  node.z() + bw)))
+                {
+                    narrow++;
+                }
+            }
+            final boolean low = lowest < big.height - 1.0e-3;
+            final String why = low && narrow > 0 ? String.format(Locale.ROOT, "plafond à %.2f et trop étroit", lowest)
+              : low ? String.format(Locale.ROOT, "plafond à %.2f blocs", lowest) : narrow > 0 ? "moins de 1,35 bloc de large" : "marche ou saut trop haut pour sa boîte";
+            out.append(String.format(Locale.ROOT, "    · x %.1f à %.1f, z %.1f à %.1f, pieds y %.1f : %s%n", minX, maxX, minZ, maxZ, y, why));
+        }
         // The Rage's pedestals: the size the giant reaches there
         for (final ArenaDefinition.Pedestal pedestal : arena.pedestals())
         {
@@ -428,13 +534,42 @@ public final class GiantClearance
     }
 
     /** The bigger box reached this spot, at about the same height (its feet may settle a little differently). */
+    /**
+     * The bigger box reached this spot: the same column or the next one (half a block: a wider box keeps its centre a
+     * little further from the walls, 0.23 block more at 2.25), at about the same height (its feet may settle differently).
+     */
     private static boolean reachedNear(final Flood big, final Node node)
     {
-        for (int d = -8; d <= 8; d++)
+        for (int dx = -1; dx <= 1; dx++)
         {
-            if (big.seen.containsKey(new Node(node.ix(), node.iz(), node.feet() + d / 16.0).key()))
+            for (int dz = -1; dz <= 1; dz++)
             {
-                return true;
+                for (int d = -8; d <= 8; d++)
+                {
+                    if (big.seen.containsKey(new Node(node.ix() + dx, node.iz() + dz, node.feet() + d / 16.0).key()))
+                    {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    /** A lost spot right next to (within a block of) where the bigger box goes: the doorway it cannot take. */
+    private static boolean atTheDoor(final Flood big, final Node node)
+    {
+        for (int dx = -2; dx <= 2; dx++)
+        {
+            for (int dz = -2; dz <= 2; dz++)
+            {
+                for (int d = -20; d <= 20; d++)
+                {
+                    if (big.seen.containsKey(new Node(node.ix() + dx, node.iz() + dz, node.feet() + d / 16.0).key()))
+                    {
+                        return true;
+                    }
+                }
             }
         }
         return false;
