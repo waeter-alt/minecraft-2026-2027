@@ -1013,6 +1013,15 @@ public final class UiScenarios
         all.add(entry("fleche-dessus", "", 40, () -> face(false), new Tuto(at(colony, Parcours.RECOLTE, false), null, "flèche au-dessus", List.of(), Expect.ARROW_IN, null, false)));
         all.add(entry("fleche-bord", "", 40, () -> face(true), new Tuto(at(colony, Parcours.RECOLTE, false), null, "flèche de bord", List.of(), Expect.ARROW_OUT, null, false)));
 
+        // The targets of the tutoriel-1b tasks, one class each (conception 6)
+        final TutoTargets mine1b = new TutoTargets(all, colony);
+        fr.kodistan.interregne.client.dev.tuto.PoseShots.add(mine1b);
+        fr.kodistan.interregne.client.dev.tuto.HubShots.add(mine1b);
+        fr.kodistan.interregne.client.dev.tuto.BatimentShots.add(mine1b);
+        fr.kodistan.interregne.client.dev.tuto.ArbreShots.add(mine1b);
+        fr.kodistan.interregne.client.dev.tuto.FlecheShots.add(mine1b);
+        fr.kodistan.interregne.client.dev.tuto.PorteShots.add(mine1b);
+
         final String[] wanted = arg.isEmpty() || arg.equals("all") ? new String[0] : arg.split(":");
         for (final Object[] e : all)
         {
@@ -1030,28 +1039,61 @@ public final class UiScenarios
         }
     }
 
+    /**
+     * Where a {@code client/dev/tuto/*Shots} class adds its {@code tuto} targets: each is named
+     * {@code tuto-<guide>-<sub-step>} and picked by {@code screen=tuto:<guide>[:<sub-step>]}, like the targets above.
+     */
+    public static final class TutoTargets
+    {
+        private final List<Object[]> all;
+        private final IColonyView colony;
+
+        TutoTargets(final List<Object[]> all, final IColonyView colony)
+        {
+            this.all = all;
+            this.colony = colony;
+        }
+
+        /** The real colony of the test world. */
+        public IColonyView colony()
+        {
+            return colony;
+        }
+
+        /**
+         * Adds a target.
+         *
+         * @param settle extra ticks before the target is sought (the catalogue needs 60 to load)
+         * @param open   opens its screen (or closes it, for what is drawn over the world)
+         */
+        public void add(final String guide, final String step, final int settle, final Runnable open, final Tuto tuto)
+        {
+            all.add(entry(guide, step, settle, open, tuto));
+        }
+    }
+
     private static Object[] entry(final String guide, final String step, final int settle, final Runnable open, final Tuto tuto)
     {
         return new Object[] {guide, step, new Target("tuto-" + guide + (step.isEmpty() ? "" : "-" + step), settle, open, tuto)};
     }
 
     /** An action or reading sub-step with a lit target, clicked (or hovered) after the capture. */
-    private static Tuto tutoSpec(final Supplier<TutorialSyncPayload> state, final Predicate<Guides.Shown> goal, final String goalName)
+    public static Tuto tutoSpec(final Supplier<TutorialSyncPayload> state, final Predicate<Guides.Shown> goal, final String goalName)
     {
         return new Tuto(state, goal, goalName, List.of(), Expect.SPOT, null, false);
     }
 
-    private static Predicate<Guides.Shown> lit(final String anchor)
+    public static Predicate<Guides.Shown> lit(final String anchor)
     {
         return s -> anchor.equals(s.anchor());
     }
 
-    private static Predicate<Guides.Shown> index(final int index)
+    public static Predicate<Guides.Shown> index(final int index)
     {
         return s -> s.index() == index;
     }
 
-    private static Predicate<Guides.Shown> bubbleOn(final Class<?> screen)
+    public static Predicate<Guides.Shown> bubbleOn(final Class<?> screen)
     {
         return s -> s.anchor() == null && screen.isInstance(Minecraft.getInstance().screen);
     }
@@ -1153,7 +1195,7 @@ public final class UiScenarios
      * The state of a player of this colony standing at {@code stepId}: every step before it done (objective and visit), and
      * this step's objective too when {@code objectiveDone} (a 2nd player, for whom only the visit is left).
      */
-    private static Supplier<TutorialSyncPayload> at(final IColonyView colony, final String stepId, final boolean objectiveDone)
+    public static Supplier<TutorialSyncPayload> at(final IColonyView colony, final String stepId, final boolean objectiveDone)
     {
         return () -> {
             final Set<String> objectifs = new HashSet<>();
@@ -1184,7 +1226,7 @@ public final class UiScenarios
     /**
      * The course done, every first-open tutorial seen but {@code id}: that one starts at the screen's first opening.
      */
-    private static Supplier<TutorialSyncPayload> firstOpen(final IColonyView colony, final String id)
+    public static Supplier<TutorialSyncPayload> firstOpen(final IColonyView colony, final String id)
     {
         final Set<String> vus = new HashSet<>(ALL_SEEN);
         vus.remove(id);

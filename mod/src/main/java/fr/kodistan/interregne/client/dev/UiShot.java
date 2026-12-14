@@ -8,6 +8,8 @@ import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.client.build.BuildMode;
 import fr.kodistan.interregne.client.build.BuildModeScreen;
 import fr.kodistan.interregne.client.tutorial.Anchors;
+import fr.kodistan.interregne.client.tutorial.BubblePlacement;
+import fr.kodistan.interregne.client.tutorial.ClickGate;
 import fr.kodistan.interregne.client.tutorial.ClientTutorial;
 import fr.kodistan.interregne.client.tutorial.Guides;
 import fr.kodistan.interregne.client.tutorial.Overlay;
@@ -16,6 +18,8 @@ import fr.kodistan.interregne.client.tutorial.WorldArrows;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
@@ -33,11 +37,14 @@ import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 
 import java.io.IOException;
+import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.Properties;
 import java.util.stream.Stream;
 
@@ -63,7 +70,12 @@ import java.util.stream.Stream;
  * The tutorial is suspended for the whole run, except during the {@code tuto*} targets: those force a tutorial state,
  * reach their sub-step by clicking the lit targets before it, and report under the capture what the overlay shows
  * ({@code spot}, {@code ! nospot}, {@code spot-offscreen}, {@code ! bubble-cut}), then click (or hover) the lit target and
- * check the guide moved on ({@code spotclick … ok} or {@code ! spotclick … raté}). See {@link UiScenarios#tuto}.
+ * check the guide moved on ({@code spotclick … ok} or {@code ! spotclick … raté}). An explanation is passed by its
+ * « Suivant » ({@code suivant … ok} or {@code ! suivant … raté}). Before each capture of a guided screen, a click far
+ * from the target must be refused: the screen's state unchanged and the overlay's line in {@code latest.log}
+ * ({@code clic hors zone refusé}, else {@code ! clic hors zone non vu} or {@code ! clic hors zone accepté}). The
+ * tutorial's clicks go through {@link SimulatedMouse}, so the overlay sees them as a real mouse's. See
+ * {@link UiScenarios#tuto}.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID, value = Dist.CLIENT)
 public final class UiShot
@@ -127,6 +139,16 @@ public final class UiShot
     private static Guides.Shown clicked;
     @Nullable
     private static String clickedAnchor;
+    /** The click checked by {@link #verifyClick} was the bubble's « Suivant ». */
+    private static boolean clickedNext;
+    /** The refused click under way: the state before it, and where the log stood. */
+    @Nullable
+    private static String refusalBefore;
+    private static String refusalWhere;
+    private static long refusalLogAt;
+    /** Its verdict, written under the capture that follows. */
+    @Nullable
+    private static String[] refusalResult;
 
     @SubscribeEvent
     public static void onScreenRender(final ScreenEvent.Render.Pre event)
@@ -382,6 +404,9 @@ public final class UiShot
             savedHover = hover;
             clicked = null;
             clickedAnchor = null;
+            clickedNext = false;
+            refusalBefore = null;
+            refusalResult = null;
             actedOn = null;
             extraWaited = false;
         }
@@ -509,12 +534,36 @@ public final class UiShot
                 {
                     return;
                 }
+                if (startRefusal(mc))
+                {
+                    stage = 5;
+                    nextAt = ticks + 4;
+                    return;
+                }
+                LayoutProbe.start();
+                stage = 3;
+                nextAt = ticks + 2;
+            }
+            case 5 -> {
+                endRefusal(mc);
                 LayoutProbe.start();
                 stage = 3;
                 nextAt = ticks + 2;
             }
             case 3 -> {
                 shoot(mc, job);
+                if (refusalResult != null)
+                {
+                    if (refusalResult[0].equals("!"))
+                    {
+                        problem(refusalResult[1]);
+                    }
+                    else
+                    {
+                        note(refusalResult[1]);
+                    }
+                    refusalResult = null;
+                }
                 if (check(mc, tuto))
                 {
                     stage = 4;
@@ -579,14 +628,19 @@ public final class UiShot
             return true;
         }
         actedOn = mc.screen;
-        if (rect != null && rect.hidden() == 0)
+        if (shown.explain())
+        {
+            // An explanation is passed by its « Suivant » alone; the bubble may not be drawn yet
+            clickNext(mc);
+        }
+        else if (rect != null && rect.hidden() == 0)
         {
             act(mc, shown, rect);
         }
         else if (mc.screen instanceof BuildModeScreen screen)
         {
             // « Clique sur le sol » : the middle of the view is ground
-            click(screen, screen.width / 2, screen.height / 2);
+            SimulatedMouse.click(screen, screen.width / 2.0, screen.height / 2.0);
         }
         else
         {
@@ -608,7 +662,186 @@ public final class UiShot
         }
         else
         {
-            click(mc.screen, at[0], at[1]);
+            SimulatedMouse.click(mc.screen, at[0], at[1]);
+        }
+    }
+
+    /**
+     * Clicks the bubble's « Suivant » as drawn last on this screen. False when there is none (not drawn yet, or an action).
+     */
+    private static boolean clickNext(final Minecraft mc)
+    {
+        final BubblePlacement.Box next = Overlay.lastFrame(mc.screen).next();
+        if (next == null)
+        {
+            return false;
+        }
+        SimulatedMouse.click(mc.screen, next.x() + next.width() / 2.0, next.y() + next.height() / 2.0);
+        return true;
+    }
+
+    // --- Click outside the lit zone (conception 5.17) ---
+
+    /** What the overlay logs for a refused click ({@code Overlay.onMousePressed}), without its accent. */
+    private static final String REFUSAL_LOG = "Tutoriel : clic hors zone refus";
+
+    /**
+     * Clicks, on a guided screen, a point the tutorial must refuse: a real widget away from the target when there is one,
+     * else a point of the screen. False when the screen is not guided or has no such point (nothing to check).
+     */
+    private static boolean startRefusal(final Minecraft mc)
+    {
+        final Screen screen = mc.screen;
+        if (screen == null)
+        {
+            return false;
+        }
+        final ClickGate.Frame frame = Overlay.lastFrame(screen);
+        if (!frame.guided())
+        {
+            return false;
+        }
+        double[] at = null;
+        String where = null;
+        for (final GuiEventListener child : screen.children())
+        {
+            if (child instanceof AbstractWidget widget && widget.visible && widget.active)
+            {
+                final double x = widget.getX() + widget.getWidth() / 2.0;
+                final double y = widget.getY() + widget.getHeight() / 2.0;
+                if (refused(frame, x, y))
+                {
+                    at = new double[] {x, y};
+                    where = "widget " + widget.getClass().getSimpleName() + " « " + shorten(widget.getMessage().getString()) + " »";
+                    break;
+                }
+            }
+        }
+        if (at == null)
+        {
+            // Our screens draw their own buttons: the tutorial's anchors mark them (another tab, another card…)
+            for (final Map.Entry<String, Anchors.Rect> anchor : new TreeMap<>(Anchors.all()).entrySet())
+            {
+                final Anchors.Rect r = anchor.getValue();
+                if (r.hidden() == 0 && refused(frame, r.centerX(), r.centerY()))
+                {
+                    at = new double[] {r.centerX(), r.centerY()};
+                    where = "ancre " + anchor.getKey();
+                    break;
+                }
+            }
+        }
+        for (int y = 4; at == null && y < screen.height; y += 8)
+        {
+            for (int x = 4; x < screen.width; x += 8)
+            {
+                if (refused(frame, x, y))
+                {
+                    at = new double[] {x, y};
+                    where = "point de l'écran";
+                    break;
+                }
+            }
+        }
+        if (at == null)
+        {
+            refusalResult = new String[] {"", "clic hors zone : aucun point à refuser sur cet écran"};
+            return false;
+        }
+        refusalWhere = where + " " + (int) at[0] + "," + (int) at[1];
+        refusalBefore = screenState(mc);
+        refusalLogAt = logSize();
+        SimulatedMouse.click(screen, at[0], at[1]);
+        return true;
+    }
+
+    /**
+     * The refused click's verdict: the screen's state unchanged AND the overlay's line in the log. Either alone is no proof.
+     */
+    private static void endRefusal(final Minecraft mc)
+    {
+        if (refusalBefore == null)
+        {
+            return;
+        }
+        final String after = screenState(mc);
+        final boolean unchanged = refusalBefore.equals(after);
+        final boolean logged = logHas(refusalLogAt, REFUSAL_LOG);
+        if (unchanged && logged)
+        {
+            refusalResult = new String[] {"", "clic hors zone refusé (" + refusalWhere + ")"};
+        }
+        else if (unchanged)
+        {
+            refusalResult = new String[] {"!", "clic hors zone non vu (" + refusalWhere + " : état inchangé, aucune ligne au journal)"};
+        }
+        else
+        {
+            refusalResult = new String[] {"!", "clic hors zone accepté (" + refusalWhere + " : " + refusalBefore + " → " + after + ")"};
+        }
+        refusalBefore = null;
+    }
+
+    private static boolean refused(final ClickGate.Frame frame, final double x, final double y)
+    {
+        // A click on the bubble's body is refused too, but without the log line: not the case to prove
+        return ClickGate.judge(frame, 0, x, y) == ClickGate.Verdict.BLOCK && (frame.bubble() == null || !frame.bubble().contains(x, y));
+    }
+
+    /**
+     * What a click that reached the screen would change: the screen itself, the guide shown, the focused widget, the
+     * signals the guides read.
+     */
+    private static String screenState(final Minecraft mc)
+    {
+        final Screen screen = mc.screen;
+        if (screen == null)
+        {
+            return "aucun écran";
+        }
+        final Guides.Shown shown = Guides.shown(screen);
+        final GuiEventListener focused = screen.getFocused();
+        return screen.getClass().getSimpleName() + "@" + Integer.toHexString(System.identityHashCode(screen))
+          + " ; guide " + (shown == null ? "aucun" : shown.guideId() + "#" + shown.index())
+          + " ; focus " + (focused == null ? "aucun" : focused.getClass().getSimpleName() + "@" + Integer.toHexString(System.identityHashCode(focused)))
+          + effect(mc);
+    }
+
+    private static Path log()
+    {
+        return Minecraft.getInstance().gameDirectory.toPath().resolve("logs").resolve("latest.log");
+    }
+
+    private static long logSize()
+    {
+        try
+        {
+            return Files.size(log());
+        }
+        catch (final IOException e)
+        {
+            return 0;
+        }
+    }
+
+    /**
+     * Whether the log holds {@code text} past {@code from} (its size before the click).
+     */
+    private static boolean logHas(final long from, final String text)
+    {
+        try (RandomAccessFile file = new RandomAccessFile(log().toFile(), "r"))
+        {
+            final long length = file.length();
+            final long start = from <= length ? from : 0;
+            final byte[] bytes = new byte[(int) Math.min(length - start, 4L << 20)];
+            file.seek(length - bytes.length);
+            file.readFully(bytes);
+            return new String(bytes, StandardCharsets.UTF_8).contains(text);
+        }
+        catch (final IOException e)
+        {
+            InterregneMod.LOGGER.warn("UiShot: latest.log illisible", e);
+            return false;
         }
     }
 
@@ -626,12 +859,6 @@ public final class UiShot
             return new int[] {rect.x() + (inClasses ? 32 : 0) + 14, rect.centerY()};
         }
         return new int[] {rect.centerX(), rect.centerY()};
-    }
-
-    private static void click(final Screen screen, final int x, final int y)
-    {
-        screen.mouseClicked(x, y, 0);
-        screen.mouseReleased(x, y, 0);
     }
 
     /**
@@ -727,6 +954,21 @@ public final class UiShot
         }
         bubble(mc, screen, shown, rect);
 
+        if (shown.explain())
+        {
+            // « Suivant » makes an explanation move on; its lit zone is not clickable
+            clicked = shown;
+            clickedAnchor = "Suivant";
+            clickedNext = true;
+            if (clickNext(mc))
+            {
+                return true;
+            }
+            problem("explication sans bouton « Suivant » (" + shown.guideId() + " #" + shown.index() + ")");
+            clicked = null;
+            clickedNext = false;
+            return false;
+        }
         if (rect == null || rect.hidden() != 0)
         {
             return false;
@@ -754,18 +996,20 @@ public final class UiShot
         }
         final Guides.Shown after = mc.screen == null ? null : Guides.shown(mc.screen);
         final boolean moved = after == null || !after.guideId().equals(clicked.guideId()) || after.index() != clicked.index();
-        final String verb = clicked.reading() ? "survol" : "clic";
-        final String what = verb + " au centre → " + (after == null ? "guide terminé ou écran fermé" : "#" + after.index() + " " + (after.anchor() == null ? "bulle seule" : after.anchor()))
+        final String verb = clickedNext ? "clic sur « Suivant »" : clicked.reading() ? "survol" : "clic";
+        final String what = verb + (clickedNext ? "" : " au centre") + " → " + (after == null ? "guide terminé ou écran fermé" : "#" + after.index() + " " + (after.anchor() == null ? "bulle seule" : after.anchor()))
           + effect(mc);
+        final String kind = clickedNext ? "suivant #" + clicked.index() : "spotclick " + clickedAnchor;
         if (moved)
         {
-            note("spotclick " + clickedAnchor + " ok (" + what + ")");
+            note(kind + " ok (" + what + ")");
         }
         else
         {
-            problem("spotclick " + clickedAnchor + " raté (" + what + ")");
+            problem(kind + " raté (" + what + ")");
         }
         clicked = null;
+        clickedNext = false;
     }
 
     /**
