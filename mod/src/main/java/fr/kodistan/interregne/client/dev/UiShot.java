@@ -1223,7 +1223,10 @@ public final class UiShot
         private static final int MAX_MOVES = 15;
         /** Longest a step may take (sites included) before the run is declared stuck: 5 min. */
         private static final int STEP_TICKS = 20 * 300;
-        /** A screen with no guide is closed (Échap) after this long: 25 s, more than a game of the Dépôt or the Mine. */
+        /**
+         * A screen with no guide is closed (Échap) after this long: 25 s, more than a game of the Dépôt or the Mine (10 s,
+         * guideless while it runs); its result is guided again (« Encaisser », DEPOT_BONUS / MINE_CASH) and clicked like any target.
+         */
         private static final int UNGUIDED_TICKS = 20 * 25;
         /** The same, once the step it was opened for is done (the visit read): the player closes it at once. */
         private static final int DONE_SCREEN_TICKS = 40;

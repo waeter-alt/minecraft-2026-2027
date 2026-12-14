@@ -59,7 +59,7 @@ L'ordre est fixe. Chaque étape a un **objectif de colonie** (atteint une fois p
 | 2 | `hub` | — | clic sur le bloc de l'hôtel de ville, visite du hub | 5 |
 | 3 | `entrepot` | `warehouse` 1 | entrepôt (dotation visible) | 10 + dotation |
 | 4 | `depot` | `depot_regional` 1 | Dépôt | 10 + 3 caisses de la région |
-| 5 | `recolte` | premier encaissement du Dépôt | (faite par l'action) | 10 |
+| 5 | `recolte` | premier encaissement du Dépôt | (faite par l'action) : bulle sur « Récolter », puis sur « Encaisser » du résultat (ancre `DEPOT_BONUS`), comme les Filons | 10 |
 | 6 | `banque` | `banque_regionale` 1 | Banque | 10 |
 | 7 | `mine` | `mine_couronnes` 1 | Mine | 10 + 40 Couronnes de stock |
 | 8 | `filons` | premier ramassage avec les Filons | (faite par l'action) | 10 |
@@ -160,7 +160,7 @@ Le parcours joué **pour de vrai**, depuis la première arrivée d'un joueur neu
 - à la fin, `rejeu : n/<limite> étapes faites`, ou `! rejeu bloqué à l'étape n id : <raison>` (une sous-étape jamais passée après 15 essais, plus de 5 min sur une étape, une baguette ou un bloc de hutte qui n'ouvre rien) ;
 - `planches/etape-<n>_<étape>.png` (une rangée par bulle, les trois échelles côte à côte, légende = lignes de `done.txt`, lignes `!` en rouge) et `planches/index.txt` (nombre de lignes `!` par étape).
 
-**Limites connues** : une fenêtre sans guide (mini-jeu de la Récolte ou des Filons en cours, réponse du serveur) est attendue 25 s puis fermée par Échap ; le plan de pose ne vérifie que l'écart aux autres huttes et le rayon de la colonie, pas la forme du terrain ; entre deux habitations, le fantôme suivant est posé un peu à gauche du précédent.
+**Limites connues** : une fenêtre sans guide (mini-jeu de la Récolte ou des Filons en cours, 10 s, réponse du serveur) est attendue 25 s puis fermée par Échap ; le résultat d'une partie a sa propre sous-étape (« Encaisser », ancres `DEPOT_BONUS` et `MINE_CASH`), cliquée par le rejeu comme une autre cible ; le plan de pose ne vérifie que l'écart aux autres huttes et le rayon de la colonie, pas la forme du terrain ; entre deux habitations, le fantôme suivant est posé un peu à gauche du précédent.
 
 **Relecture « avec l'œil de Duncan »** : un agent lit toutes les planches et note sur 20 : est-ce compris ? lisible ? la bonne zone est-elle éclairée ? la bulle couvre-t-elle la cible ? le clic hors zone est-il refusé ? Le rapport du chantier donne le chemin des planches et la note.
 

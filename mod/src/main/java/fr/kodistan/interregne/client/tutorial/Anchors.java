@@ -54,6 +54,8 @@ public final class Anchors
     public static final String DEPOT_HARVEST      = "depot.recolter";
     public static final String DEPOT_RESERVE      = "depot.reserve";
     public static final String DEPOT_CASH         = "depot.encaisser";
+    /** The first button of the Récolte game's result, which cashes with the bonus. */
+    public static final String DEPOT_BONUS        = "depot.encaisser-bonus";
     /** The Mine's big « Ramasser » button, which starts the Filons game. */
     public static final String MINE_PLAY          = "mine.jouer";
     /** The first button of the Filons' result screen, which cashes with the bonus. */
@@ -113,7 +115,7 @@ public final class Anchors
     public static final String PREFIX_TAVERNE     = "taverne.";
 
     private static final Set<String> FIXED = Set.of(CATALOGUE_PLACE, CATALOGUE_STYLE, CATALOGUE_CATEGORIES, CATALOGUE_LIST, CATALOGUE_DESCRIPTION,
-      CATALOGUE_PRICE, BUILD_CONFIRM, BUILD_KEYS, BUILD_DOCK, BUILD_CATALOGUE, BUILD_GHOST, FARM_CROP, DEPOT_HARVEST, DEPOT_RESERVE, DEPOT_CASH,
+      CATALOGUE_PRICE, BUILD_CONFIRM, BUILD_KEYS, BUILD_DOCK, BUILD_CATALOGUE, BUILD_GHOST, FARM_CROP, DEPOT_HARVEST, DEPOT_RESERVE, DEPOT_CASH, DEPOT_BONUS,
       MINE_PLAY, MINE_CASH, HUT_NAV, HUT_TOOLS, HUT_LEVEL, HUT_REPAIR, HUT_BODY, WAREHOUSE_SEARCH, WAREHOUSE_STORE, WAREHOUSE_LIST,
       GARRISON_PLACES, GARRISON_RECRUIT, HUB_TOOL_TUTORIAL, HUB_TREASURY, HUB_LEVEL, HUB_SETTLE, HUB_UPGRADE, HUB_UPGRADE_BUTTON, HUB_TILES,
       HUB_TOOLS, HDV_BUY, HDV_TAB_SELL, SHOP_BUY, SHOP_CATEGORY, SKILLS_TABS, SKILLS_POINTS, SKILLS_ZONE);

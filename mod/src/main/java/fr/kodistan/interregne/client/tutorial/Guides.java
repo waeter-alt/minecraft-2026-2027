@@ -476,6 +476,7 @@ public final class Guides
     private static final Predicate<Screen> BUILD     = s -> s instanceof BuildModeScreen;
     private static final Predicate<Screen> HUB       = s -> s instanceof ColonyHubScreen;
     private static final Predicate<Screen> DEPOT     = s -> Anchors.present(Anchors.DEPOT_HARVEST);
+    private static final Predicate<Screen> DEPOT_BONUS = s -> Anchors.present(Anchors.DEPOT_BONUS);
     private static final Predicate<Screen> MINE_HOME = s -> Anchors.present(Anchors.MINE_PLAY);
     private static final Predicate<Screen> MINE_CASH = s -> Anchors.present(Anchors.MINE_CASH);
     private static final Predicate<Screen> CROPS     = s -> s instanceof CropChoiceScreen;
@@ -626,9 +627,13 @@ public final class Guides
             return new Builder(gid(etape, "visite"), header).add("recolte", null, List.of(GuideStep.explain(DEPOT, Anchors.DEPOT_HARVEST, text)))
               .build(() -> ClientTutorial.visit(Parcours.RECOLTE));
         }
-        return new Builder(gid(etape, "action"), header).add("recolte", null, List.of(GuideStep.action(DEPOT, Anchors.DEPOT_HARVEST, text, () -> false)))
-          .build(() -> {
-          });
+        // Two sub-steps, like the Filons: the step is validated only when the result is cashed, so its « Encaisser » is
+        // shown too; « Retour » on the result leaves without cashing, and the guide goes back to the first one
+        final List<GuideStep> steps = List.of(
+          GuideStep.action(DEPOT, Anchors.DEPOT_HARVEST, text, () -> Anchors.present(Anchors.DEPOT_BONUS)),
+          GuideStep.action(DEPOT_BONUS, Anchors.DEPOT_BONUS, "Encaisse ta récolte, bonus compris : les caisses partent à l'entrepôt.", () -> false));
+        return new Builder(gid(etape, "action"), header).add("recolte", null, steps).build(() -> {
+        });
     }
 
     @Nullable

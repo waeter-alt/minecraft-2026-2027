@@ -602,7 +602,7 @@ final class DepotBody implements HutBody
             {
                 play(depot.comptoir(), crate);
             }
-        });
+        }, Anchors.DEPOT_BONUS);
         kit.button(graphics, mouseX, mouseY, x, y, "Retour", Ui.ButtonStyle.SECONDARY, true, "Revenir à la réserve sans encaisser : le bonus est perdu.", this::discard);
         return y + 20;
     }
