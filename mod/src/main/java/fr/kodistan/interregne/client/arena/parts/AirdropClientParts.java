@@ -6,7 +6,6 @@ import com.mojang.math.Axis;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.arena.ArenaAirdropParts;
 import fr.kodistan.interregne.arena.ArenaAirdrops;
-import fr.kodistan.interregne.arena.ArenaPlumeOptions;
 import fr.kodistan.interregne.arena.block.PedestalBeam;
 import fr.kodistan.interregne.arena.entity.ArenaCrateEntity;
 import fr.kodistan.interregne.client.arena.GimmickFx;
@@ -131,12 +130,7 @@ public final class AirdropClientParts
                 marks.remove();
                 continue;
             }
-            for (int i = 0; i < 2; i++)
-            {
-                mark.level.addAlwaysVisibleParticle(new ArenaPlumeOptions(62 + RANDOM.nextInt(19), 1.2F + RANDOM.nextFloat() * 0.7F, mark.color),
-                  true, mark.at.x + (RANDOM.nextDouble() - 0.5) * 0.5, mark.at.y + 0.3 + RANDOM.nextDouble() * 0.35,
-                  mark.at.z + (RANDOM.nextDouble() - 0.5) * 0.5, 0, 0.3 + RANDOM.nextDouble() * 0.07, 0);
-            }
+            ArenaCrateEntity.plume(mark.level, RANDOM, mark.at.x, mark.at.y + 0.3, mark.at.z, mark.color);
         }
     }
 

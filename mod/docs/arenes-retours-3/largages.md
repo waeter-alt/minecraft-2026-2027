@@ -2,7 +2,7 @@
 
 ## La fumée
 
-- Magenta (`ArenaCrateEntity.PLUME_COLOR`), particule `arena_plume`, environ 25 blocs de haut, à pleine lumière et vue sans limite de distance.
+- Magenta (`ArenaCrateEntity.PLUME_COLOR`), particule `arena_plume`, environ 25 blocs de haut (pied serré, volutes larges à partir de 4 blocs), à pleine lumière et vue sans limite de distance.
 - Arène ouverte : pendant les 10 s d'annonce, le serveur envoie la zone (`ArenaFxPayload`, canal `largage`) et le client y monte le panache ; la colonne `END_ROD` reste. Ensuite la caisse l'émet elle-même, en tombant puis posée, tant qu'elle n'est pas ouverte.
 - Un plafond l'arrête.
 

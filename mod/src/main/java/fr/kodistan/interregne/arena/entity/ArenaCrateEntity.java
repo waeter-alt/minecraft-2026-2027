@@ -12,6 +12,7 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
@@ -190,14 +191,26 @@ public class ArenaCrateEntity extends Entity implements ArenaEntity
                   true, getX() + spread(2.2), getY() + 0.2, getZ() + spread(2.2), spread(0.02), 0.05 + random.nextDouble() * 0.04, spread(0.02));
             }
         }
-        // The thick column, above the chest so that it stays seen; a falling crate's starts above its parachute
+        // Above the chest so that it stays seen; a falling crate's starts above its parachute
         final double from = fromGround() ? (landed() ? 1.7 : 0.3) : (landed() ? 1.7 : 3.8);
+        plume(level(), random, getX(), getY() + from, getZ(), PLUME_COLOR);
+    }
+
+    /**
+     * Client side, one tick of an airdrop's column, about 25 blocks high: a tight foot, then wide billows from a few
+     * blocks up, so that it reads as a thick column from across the arena without hiding what is under it.
+     */
+    public static void plume(final Level level, final RandomSource random, final double x, final double y, final double z, final int color)
+    {
         for (int i = 0; i < 2; i++)
         {
-            level().addAlwaysVisibleParticle(new ArenaPlumeOptions(62 + random.nextInt(19), 1.2F + random.nextFloat() * 0.7F, PLUME_COLOR),
-              true, getX() + spread(0.5), getY() + from + random.nextDouble() * 0.35, getZ() + spread(0.5),
-              spread(0.012), 0.3 + random.nextDouble() * 0.07, spread(0.012));
+            level.addAlwaysVisibleParticle(new ArenaPlumeOptions(62 + random.nextInt(19), 1.3F + random.nextFloat() * 0.7F, color), true,
+              x + (random.nextDouble() - 0.5) * 0.6, y + random.nextDouble() * 0.35, z + (random.nextDouble() - 0.5) * 0.6,
+              0, 0.3 + random.nextDouble() * 0.07, 0);
         }
+        level.addAlwaysVisibleParticle(new ArenaPlumeOptions(50 + random.nextInt(16), 3.0F + random.nextFloat() * 1.2F, color), true,
+          x + (random.nextDouble() - 0.5) * 1.3, y + 4 + random.nextDouble() * 3, z + (random.nextDouble() - 0.5) * 1.3,
+          0, 0.28 + random.nextDouble() * 0.07, 0);
     }
 
     private double spread(final double width)
