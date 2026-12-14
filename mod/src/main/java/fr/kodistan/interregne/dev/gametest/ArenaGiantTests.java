@@ -1056,6 +1056,8 @@ public final class ArenaGiantTests
         }, scaffold::restore, giant));
         // The Rage grows in one second
         helper.runAfterDelay(JOINED + 30, () -> step(() -> {
+            // A test player never ticks: its box follows its size on the next tick in a real game
+            giant.refreshDimensions();
             helper.assertTrue(Math.abs(giant.getScale() - size) < EPSILON, "taille " + fmt(giant.getScale()) + " au lieu de " + fmt(size));
             helper.assertTrue(Math.abs(giant.getBbHeight() - 1.8 * size) < 0.01, "boîte haute de " + fmt(giant.getBbHeight()));
             helper.assertTrue(Math.abs(giant.getBbWidth() - 0.6 * size) < 0.01, "boîte large de " + fmt(giant.getBbWidth()));
@@ -1076,6 +1078,7 @@ public final class ArenaGiantTests
             rage(helper, giant);
         }, scaffold::restore, giant));
         helper.runAfterDelay(JOINED + 65, () -> step(() -> {
+            giant.refreshDimensions();
             final double fits = (3 - 0.05) / 1.8;
             helper.assertTrue(Math.abs(giant.getScale() - fits) < 0.02, "sous un plafond à 3 blocs : taille " + fmt(giant.getScale())
               + " au lieu de " + fmt(fits));
@@ -1141,15 +1144,18 @@ public final class ArenaGiantTests
         final Scaffold scaffold = new Scaffold(level);
         final BlockPos[] at = new BlockPos[1];
         final int[] released = new int[1];
+        final int[] dir = new int[1];
         final int farTicks = (int) Math.ceil((19.2 - 0.5) / GiantNumbers.WAVE_SPEED);
         helper.runAfterDelay(JOINED - STAGE_TICKS, () -> scaffold.stage(giant.blockPosition()));
         helper.runAfterDelay(JOINED, () -> step(() -> {
             at[0] = scaffold.staged();
-            scaffold.pad(at[0], -2, 24);
-            standAt(giant, level, at[0], 0);
-            standAt(near, level, at[0].south(5), 180);
-            standAt(far, level, at[0].south(19).east(), 180);
-            standAt(beyond, level, at[0].south(22), 180);
+            // Toward the arena's middle: out of its box a player dies (ArenaBounds)
+            dir[0] = at[0].getZ() < 0 ? 1 : -1;
+            scaffold.pad(at[0], dir[0] > 0 ? -2 : -24, dir[0] > 0 ? 24 : 2);
+            standAt(giant, level, at[0], dir[0] > 0 ? 0 : 180);
+            standAt(near, level, at[0].offset(0, 0, 5 * dir[0]), dir[0] > 0 ? 180 : 0);
+            standAt(far, level, at[0].offset(1, 0, 19 * dir[0]), dir[0] > 0 ? 180 : 0);
+            standAt(beyond, level, at[0].offset(0, 0, 22 * dir[0]), dir[0] > 0 ? 180 : 0);
             bare(near);
             bare(far);
             bare(beyond);
@@ -1167,16 +1173,20 @@ public final class ArenaGiantTests
         }, scaffold::restore, giant, near, far, beyond));
         helper.runAfterDelay(JOINED + farTicks + 2, () -> step(() -> {
             helper.assertTrue(ArenaGiant.lastSlamHits(giant).contains(far.getUUID()) && ArenaStun.lying(far),
-              "la victime à 19 blocs n'est pas couchée par l'onde rouge : " + ArenaGiant.lastSlamHits(giant));
+              "la victime à 19 blocs n'est pas couchée par l'onde rouge : " + ArenaGiant.lastSlamHits(giant) + " ; " + why(giant, far, far.getMaxHealth())
+              + ", trouvée par le monde " + level.getEntitiesOfClass(ServerPlayer.class, giant.getBoundingBox().inflate(25)).contains(far)
+              + ", mur " + level.clip(new net.minecraft.world.level.ClipContext(giant.position().add(0, 0.5, 0), far.getBoundingBox().getCenter(),
+                net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, giant)).getBlockPos()
+              + ", étourdie " + ArenaStun.stunned(far));
             helper.assertTrue(far.getHealth() < far.getMaxHealth(), "la victime à 19 blocs n'est pas blessée");
         }, scaffold::restore, giant, near, far, beyond));
         helper.runAfterDelay(JOINED + 40, () -> step(() -> {
             helper.assertFalse(ArenaGiant.waveRunning(giant), "l'onde ne s'arrête pas");
             helper.assertFalse(ArenaGiant.lastSlamHits(giant).contains(beyond.getUUID()) || ArenaStun.stunned(beyond), "la victime à 22 blocs est touchée");
-            for (int dz = -2; dz <= 24; dz++)
+            for (int d = 0; d <= 22; d++)
             {
-                helper.assertTrue(level.getBlockState(at[0].offset(0, -1, dz)).is(Blocks.STONE) && level.getBlockState(at[0].offset(0, 0, dz)).isAir(),
-                  "le marteau a changé un bloc à " + dz + " blocs");
+                helper.assertTrue(level.getBlockState(at[0].offset(0, -1, d * dir[0])).is(Blocks.STONE) && level.getBlockState(at[0].offset(0, 0, d * dir[0])).isAir(),
+                  "le marteau a changé un bloc à " + d + " blocs");
             }
             InterregneMod.LOGGER.info("GameTest géant : onde de {} blocs, la victime à 19 blocs touchée en {} ticks au plus", fmt(ArenaGiant.slamRange()), farTicks);
             scaffold.restore();

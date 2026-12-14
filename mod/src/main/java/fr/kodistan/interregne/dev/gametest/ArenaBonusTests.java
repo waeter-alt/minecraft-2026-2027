@@ -121,9 +121,12 @@ public final class ArenaBonusTests
             ArenaPickupTests.floor(level, inside.offset(-1, 2, -3), inside.offset(1, 2, 3));
             ArenaPickupTests.floor(level, inside.offset(-1, 0, -3), inside.offset(-1, 1, 3));
             ArenaPickupTests.floor(level, inside.offset(1, 0, -3), inside.offset(1, 1, 3));
+            // In the open, 12 blocks from the corridor: where the arena put the player may have a ceiling lower than a
+            // full-size giant (4.05 blocks since 2026-12-14)
+            player.teleportTo(level, inside.getX() + 0.5, inside.getY(), inside.getZ() + 12.5, 0, 0);
             helper.assertTrue(ArenaBonuses.apply(player, ArenaBonuses.RAGE), "Rage refusée");
             helper.runAfterDelay(30, () -> ArenaPickupTests.step(cleanup, () -> {
-                helper.assertTrue(player.getScale() > 1.45, "pas grandi dehors : " + player.getScale());
+                helper.assertTrue(player.getScale() > 1.45, "pas grandi dehors : " + player.getScale() + " à " + player.position());
                 player.teleportTo(level, inside.getX() + 0.5, inside.getY(), inside.getZ() + 0.5, 0, 0);
                 helper.runAfterDelay(3, () -> ArenaPickupTests.step(cleanup, () -> inCorridor(helper, level, player, cleanup)));
             }));
