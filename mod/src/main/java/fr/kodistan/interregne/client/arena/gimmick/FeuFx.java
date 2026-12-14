@@ -186,10 +186,10 @@ final class FeuFx
                 continue;
             }
             final boolean riding = Math.abs(dx) < 1.3 && Math.abs(dz) < 1.3 && camera.y < y + 4;
-            final int puffs = riding ? 1 : 6 + random.nextInt(3);
+            final int puffs = riding ? 1 : 7 + random.nextInt(3);
             for (int p = 0; p < puffs; p++)
             {
-                level.addParticle(new ArenaPlumeOptions(30 + random.nextInt(11), 1.1F + random.nextFloat() * 0.6F,
+                level.addParticle(new ArenaPlumeOptions(38 + random.nextInt(13), 1.6F + random.nextFloat() * 0.8F,
                     WHITES[random.nextInt(WHITES.length)]), true,
                   x + (random.nextDouble() - 0.5) * 1.3, y - 0.6 + random.nextDouble() * 0.5, z + (random.nextDouble() - 0.5) * 1.3,
                   (random.nextDouble() - 0.5) * 0.03, 0.3 + random.nextDouble() * 0.15, (random.nextDouble() - 0.5) * 0.03);

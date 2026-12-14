@@ -499,7 +499,8 @@ public final class FeuGimmick implements ArenaGimmick
         }
         for (final ServerPlayer player : fighters)
         {
-            if (player.level() != level)
+            // fighters() keeps an admin watching as spectator: the flood must not carry their camera into a chimney
+            if (player.level() != level || player.isSpectator())
             {
                 continue;
             }

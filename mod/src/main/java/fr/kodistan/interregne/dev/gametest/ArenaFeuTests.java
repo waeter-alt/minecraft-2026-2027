@@ -28,6 +28,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
@@ -560,6 +561,12 @@ public final class ArenaFeuTests
             helper.assertTrue(FeuGimmick.INSTANCE.submerged(level, cell.above(2)), "une case noyée n'est pas dite noyée");
 
             setup.stand(player, new BlockPos(-39, 67, -37));
+            final GameType mode = player.gameMode.getGameModeForPlayer();
+            player.setGameMode(GameType.SPECTATOR);
+            final Vec3 watching = player.position();
+            FeuGimmick.INSTANCE.tick(level, setup.arena(), setup.layout(), List.of(player));
+            helper.assertTrue(player.position().equals(watching), "un spectateur dans la lave est emporté : " + player.position());
+            player.setGameMode(mode);
             final float full = player.getHealth();
             FeuGimmick.INSTANCE.tick(level, setup.arena(), setup.layout(), List.of(player));
             final float after = player.getHealth();
