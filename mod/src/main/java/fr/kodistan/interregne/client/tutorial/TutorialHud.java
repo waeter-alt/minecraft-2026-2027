@@ -32,11 +32,11 @@ import java.util.List;
 
 /**
  * The tutorial outside screens, as a GUI layer of its own (so {@code InterregneHud}, which another chantier changes, is
- * untouched): the step's card on the left edge, the arrow on the screen's edge when the target is out of sight, and the
- * end message.
+ * untouched): the step's card on the left edge, and the arrow on the screen's edge when the target is out of sight.
  * <p>
  * Everything is in GUI units and follows the GUI scale. Outside screens the mouse belongs to the game: nothing here can be
- * clicked, so the card says how to skip with the command, and the end message closes by itself.
+ * clicked, so the card says how to skip with the command. Nothing shows for a while and goes away by itself (fiche
+ * tutoriel-1b): the end is a bubble with « Suivant » on a window the player opens ({@code Guides.courseGuide}).
  */
 @EventBusSubscriber(modid = InterregneMod.MODID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class TutorialHud
@@ -61,7 +61,6 @@ public final class TutorialHud
     private static final int HINTS_TAB_H = 20;
     private static final int HINTS_GAP = 2;
     private static final int HALO       = 0xB0000000;
-    private static final int FIN_MAX_W  = 220;
     private static final int GOLD       = 0xFFFFC940;
     private static final int GOLD_EDGE  = 0xFF6B4A00;
     private static final String SKIP_LINE = "Passer : /tuto passer";
@@ -90,11 +89,6 @@ public final class TutorialHud
         final Font font = minecraft.font;
         final int width = graphics.guiWidth();
         final int height = graphics.guiHeight();
-        if (Guides.finShowing())
-        {
-            fin(graphics, font, width, minecraft);
-            return;
-        }
         final Guides.Card card = Guides.card();
         final int[] cardBox = card == null ? null : card(graphics, font, width, height, card);
         final BlockPos target = Guides.worldTarget();
@@ -106,7 +100,8 @@ public final class TutorialHud
                 obstacles.add(cardBox);
             }
             obstacles.add(keyHintsBox(minecraft, width, height));
-            edgeArrow(graphics, font, width, height, minecraft, WorldArrows.arrowPoint(target), obstacles);
+            // The same point as the arrow in the world, close (on the hut block) or far (above the roof)
+            edgeArrow(graphics, font, width, height, minecraft, WorldArrows.arrowPoint(target, WorldArrows.near(target)), obstacles);
         }
     }
 
@@ -276,32 +271,7 @@ public final class TutorialHud
         return a[0] < box[2] + CARD_CLEAR && box[0] - CARD_CLEAR < a[2] && a[1] < box[3] + CARD_CLEAR && box[1] - CARD_CLEAR < a[3];
     }
 
-    // --- The end message ---
-
-    private static void fin(final GuiGraphics graphics, final Font font, final int width, final Minecraft minecraft)
-    {
-        final int bw = Math.min(FIN_MAX_W, width - 16);
-        final List<String> paragraphs = new ArrayList<>();
-        paragraphs.add("Bravo : ta colonie est lancée, le tuto est fini.");
-        // Brouillon (fiche tutoriel-1) : la seule phrase d'envie, sans rien décrire de la cité ni montrer le chemin
-        final String direction = cityDirection(minecraft);
-        paragraphs.add(direction == null ? "Pense à aller visiter la cité impériale." : "Pense à aller visiter la cité impériale, " + direction + ".");
-        final List<FormattedCharSequence> lines = new ArrayList<>();
-        for (final String paragraph : paragraphs)
-        {
-            lines.addAll(font.split(Component.literal(paragraph), bw - 2 * PAD - 2));
-        }
-        final int bh = PAD + 1 + lines.size() * LINE + PAD - 1;
-        final int x = (width - bw) / 2;
-        final int y = 28;
-        InterregneHud.roundedPlate(graphics, x, y, x + bw, y + bh, Palette.PAPER, Palette.EDGE, Palette.PAPER_LIGHT);
-        int ly = y + PAD + 1;
-        for (final FormattedCharSequence line : lines)
-        {
-            graphics.drawString(font, line, x + (bw - font.width(line)) / 2, ly, Palette.INK, false);
-            ly += LINE;
-        }
-    }
+    // --- The imperial city ---
 
     /**
      * Where the imperial city lies from the player, as one of 8 points of the compass (« au nord-est »), or null when its

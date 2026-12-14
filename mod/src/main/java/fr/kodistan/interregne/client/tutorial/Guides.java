@@ -762,8 +762,11 @@ public final class Guides
             final boolean reached = ClientTutorial.objectiveDone(id);
             if (etape.counts() && !reached)
             {
-                return new Card(etape, title, icon, "Pose " + etape.count() + " habitations avec la baguette de construction : "
-                  + ClientTutorial.placed(etape.building()) + " / " + etape.count() + ".", status(etape));
+                // One counter for the player, the same as the build mode's (Duncan's point 10); a refused placement shows first.
+                // No-break spaces: « 0 / 5 » never splits over two lines
+                final String status = status(etape);
+                return new Card(etape, title, icon, "Pose " + etape.count() + " habitations avec la baguette de construction.",
+                  status != null ? status : "Habitations posées\u00a0: " + ClientTutorial.placed(etape.building()) + "\u00a0/\u00a0" + etape.count());
             }
             if (!reached && site(etape) != null)
             {
@@ -772,8 +775,22 @@ public final class Guides
             if (reached && etape.visit())
             {
                 final IBuildingView view = ClientTutorial.building(etape.visitBuilding());
-                final String action = view == null || view.getBuildingLevel() < 1 ? "Le chantier " + of(id) + " avance tout seul : va le voir."
-                  : "Entre dans " + name(id) + " et fais un clic droit sur son bloc de hutte.";
+                if (view == null && ClientTutorial.colony() != null)
+                {
+                    // Demolished since: the server holds the visit as done (Parcours.visitWaived) and moves on at its next sync
+                    return new Card(etape, title, icon, "Ta colonie n'a plus ce bâtiment : la visite " + of(id) + " est passée, le tuto continue.", null);
+                }
+                final String action;
+                if (view == null || view.getBuildingLevel() < 1)
+                {
+                    action = etape.counts() ? "Les chantiers des habitations avancent tout seuls : va en voir un."
+                      : "Le chantier " + of(id) + " avance tout seul : va le voir.";
+                }
+                else
+                {
+                    action = etape.counts() ? "Entre dans une habitation et fais un clic droit sur son bloc de hutte."
+                      : "Entre dans " + name(id) + " et fais un clic droit sur son bloc de hutte.";
+                }
                 return new Card(etape, title, icon, action, null);
             }
         }
@@ -875,19 +892,27 @@ public final class Guides
         }
         if (etape.kind() == Parcours.Kind.BUILDING)
         {
+            if (etape.visit() && ClientTutorial.objectiveDone(id))
+            {
+                // The visit: the hut block to click (the most advanced of its type, a finished habitation among the five),
+                // or nothing when the colony has none left (the server waives the visit)
+                return position(etape.visitBuilding());
+            }
             final IBuildingView site = site(etape);
             if (site != null && !Parcours.HOTEL_DE_VILLE_2.equals(id))
             {
                 return site.getPosition();
             }
         }
+        // The hub and the end: the town hall, where the player opens his hub; a step to place: the town hall, the colony's
+        // centre
         return position("townhall");
     }
 
     @Nullable
-    private static BlockPos position(final String type)
+    private static BlockPos position(@Nullable final String type)
     {
-        final IBuildingView view = ClientTutorial.building(type);
+        final IBuildingView view = type == null ? null : ClientTutorial.building(type);
         return view == null ? null : view.getPosition();
     }
 
