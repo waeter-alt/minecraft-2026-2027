@@ -21,12 +21,15 @@ import fr.kodistan.interregne.client.catalogue.CatalogueIndex;
 import fr.kodistan.interregne.client.catalogue.CatalogueScreen;
 import fr.kodistan.interregne.client.ui.ParchmentScreen;
 import fr.kodistan.interregne.client.ui.Ui;
+import fr.kodistan.interregne.colony.DoorSide;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -44,6 +47,9 @@ import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * The build mode: the player picks a building in the catalogue, the camera rises above the colony and the building's
@@ -106,6 +112,19 @@ public final class BuildMode
     private static List<PlacementCheck.Row> checks = List.of();
     private static String checksKey = "";
     private static long checksAt;
+
+    /**
+     * Where the loaded variant's entrance is, in the blueprint as stored (not turned), with its hut block: what the green
+     * arrow is drawn from. Null for a plan without a door found (listed by DoorSideCatalogueTest) or without a hut.
+     */
+    @Nullable
+    private static Door door;
+    /** {@link DoorSide} once per variant file: a big plan's way out takes a few milliseconds to find. */
+    private static final Map<String, Optional<Door>> DOORS = new ConcurrentHashMap<>();
+
+    private record Door(DoorSide.Result result, BlockPos hut)
+    {
+    }
 
     private BuildMode()
     {
@@ -332,6 +351,9 @@ public final class BuildMode
         {
             return false;
         }
+        // Read here, on the blueprint as the file has it: setRotationMirror below turns it in place, and the side is turned
+        // once, at drawing time, with the ghost's rotation
+        door = DOORS.computeIfAbsent(ref.pack() + "|" + ref.file(), k -> Optional.ofNullable(doorOf(blueprint))).orElse(null);
         // A fresh preview each time, so no rotation of the previous building carries over
         RenderingCache.removeBlueprint(KEY);
         final BlueprintPreviewData data = RenderingCache.getOrCreateBlueprintPreviewData(key);
@@ -339,6 +361,71 @@ public final class BuildMode
         data.setRotationMirror(rotation);
         pack = ref.pack();
         anchorHeight = BlueprintTagUtils.getGroundAnchorOffset(blueprint, 1);
+        return true;
+    }
+
+    @Nullable
+    private static Door doorOf(final Blueprint blueprint)
+    {
+        if (blueprint.getRotationMirror() != RotationMirror.NONE)
+        {
+            // Never the case for a blueprint just read from its file; a turned one would give a side already turned
+            return null;
+        }
+        try
+        {
+            final BlueprintGrid grid = new BlueprintGrid(blueprint);
+            final DoorSide.Result result = grid.hasHut() ? DoorSide.find(grid) : null;
+            return result == null ? null : new Door(result, grid.hut());
+        }
+        catch (final RuntimeException e)
+        {
+            // The arrow is a help: a plan it cannot read is placed without it
+            InterregneMod.LOGGER.warn("L'Interregne: no door side for {}", blueprint.getFileName(), e);
+            return null;
+        }
+    }
+
+    /**
+     * The side of the ghost its entrance faces, turned and mirrored as the ghost is, or null when there is no arrow.
+     */
+    @Nullable
+    public static Direction doorSide()
+    {
+        if (door == null || !hut || supplies != null || path || !hasBuilding())
+        {
+            return null;
+        }
+        return DoorSide.rotate(door.result().side(), RenderingCache.getOrCreateBlueprintPreviewData(key).getRotationMirror());
+    }
+
+    /**
+     * UiShot ({@code client/dev/tuto/PorteShots}): this blueprint's ghost set down on this ground block, turned this way, as
+     * a player would have placed it. The caller then shows a {@link BuildModeScreen}. False when the plan cannot be read.
+     */
+    public static boolean showForUiShot(final CatalogueIndex.Ref ref, final String label, final BlockPos ground, final RotationMirror rotation)
+    {
+        key = KEY;
+        supplies = null;
+        switching = false;
+        path = false;
+        PathTool.reset();
+        if (!load(ref, rotation))
+        {
+            return false;
+        }
+        variants = List.of(ref);
+        variantIndex = 0;
+        name = label;
+        buildingId = "";
+        hut = true;
+        surface = ground;
+        placed = true;
+        ordered = false;
+        message = null;
+        checks = List.of();
+        checksKey = "";
+        applyPosition();
         return true;
     }
 
@@ -458,6 +545,7 @@ public final class BuildMode
         ordered = false;
         surface = null;
         variants = List.of();
+        door = null;
     }
 
     // --- Position ---
@@ -782,7 +870,85 @@ public final class BuildMode
                 out.addVertex(matrix, x + 1, y, z).setColor(rgb[0], rgb[1], rgb[2], a);
             }
         }
+        doorArrow(minecraft, box, matrix, out);
         buffers.endBatch(RenderType.debugQuads());
         pose.popPose();
+    }
+
+    // --- Green door arrow ---
+
+    private static final float[] DOOR_GREEN = {0.30f, 0.85f, 0.30f};
+    /** The arrow's length outside the footprint, its shaft's half width, its head's half width and length. */
+    private static final float ARROW_LENGTH = 3f;
+    private static final float SHAFT_HALF = 0.22f;
+    private static final float HEAD_HALF = 0.75f;
+    private static final float HEAD_LENGTH = 1.25f;
+
+    /**
+     * A flat green arrow on the ground, just outside the footprint in front of the entrance, pointing out of it: the way
+     * the building faces (tutoriel 1b, point 8). Green whatever the checks say, stronger once the ghost is set down.
+     */
+    private static void doorArrow(final Minecraft minecraft, final BoundingBox box, final Matrix4f matrix, final VertexConsumer out)
+    {
+        final Direction side = doorSide();
+        final BlueprintPreviewData data = RenderingCache.getOrCreateBlueprintPreviewData(key);
+        if (side == null || data.getPos() == null || minecraft.level == null || door == null)
+        {
+            return;
+        }
+        // The door's cell, turned about the hut block as the ghost is, then in the world
+        final BlockPos cell = data.getPos().offset(data.getRotationMirror().applyToPos(door.result().cell().subtract(door.hut())));
+        final int ox = side.getStepX();
+        final int oz = side.getStepZ();
+        // Base of the arrow: the footprint's edge on that side, across from the door
+        final double baseX = ox > 0 ? box.maxX() + 1 : ox < 0 ? box.minX() : Mth.clamp(cell.getX(), box.minX(), box.maxX()) + 0.5;
+        final double baseZ = oz > 0 ? box.maxZ() + 1 : oz < 0 ? box.minZ() : Mth.clamp(cell.getZ(), box.minZ(), box.maxZ()) + 0.5;
+        // Laid on the highest ground under it, so a slope does not bury it
+        int ground = Integer.MIN_VALUE;
+        for (int i = 0; i < (int) ARROW_LENGTH; i++)
+        {
+            final int x = (int) Math.floor(baseX + ox * (i + 0.5));
+            final int z = (int) Math.floor(baseZ + oz * (i + 0.5));
+            if (minecraft.level.hasChunk(x >> 4, z >> 4))
+            {
+                ground = Math.max(ground, minecraft.level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z));
+            }
+        }
+        if (ground == Integer.MIN_VALUE)
+        {
+            return;
+        }
+        final float y = ground + 0.06f;
+        final float a = placed ? 0.95f : 0.7f;
+        final float neck = ARROW_LENGTH - HEAD_LENGTH;
+        // u along the arrow (out of the door), v across it
+        quad(out, matrix, baseX, baseZ, ox, oz, y, a, 0.15f, -SHAFT_HALF, neck, -SHAFT_HALF, neck, SHAFT_HALF, 0.15f, SHAFT_HALF);
+        quad(out, matrix, baseX, baseZ, ox, oz, y, a, neck, -HEAD_HALF, ARROW_LENGTH, 0, ARROW_LENGTH, 0, neck, HEAD_HALF);
+    }
+
+    /**
+     * Four (u, v) corners in the arrow's frame, drawn from both faces (the camera may be anywhere above).
+     */
+    private static void quad(final VertexConsumer out, final Matrix4f matrix, final double baseX, final double baseZ, final int ox, final int oz, final float y,
+      final float a, final float... uv)
+    {
+        final float[] xs = new float[4];
+        final float[] zs = new float[4];
+        for (int i = 0; i < 4; i++)
+        {
+            final float u = uv[i * 2];
+            final float v = uv[i * 2 + 1];
+            // v runs to the right of the arrow: (ox, oz) turned a quarter
+            xs[i] = (float) (baseX + ox * u - oz * v);
+            zs[i] = (float) (baseZ + oz * u + ox * v);
+        }
+        for (int i = 0; i < 4; i++)
+        {
+            out.addVertex(matrix, xs[i], y, zs[i]).setColor(DOOR_GREEN[0], DOOR_GREEN[1], DOOR_GREEN[2], a);
+        }
+        for (int i = 3; i >= 0; i--)
+        {
+            out.addVertex(matrix, xs[i], y, zs[i]).setColor(DOOR_GREEN[0], DOOR_GREEN[1], DOOR_GREEN[2], a);
+        }
     }
 }
