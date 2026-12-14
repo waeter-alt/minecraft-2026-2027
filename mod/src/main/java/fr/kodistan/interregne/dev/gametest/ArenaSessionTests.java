@@ -8,11 +8,13 @@ import com.mojang.authlib.GameProfile;
 import com.mojang.serialization.JsonOps;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.arena.ArenaAccessories;
+import fr.kodistan.interregne.arena.ArenaBonuses;
 import fr.kodistan.interregne.arena.ArenaCamps;
 import fr.kodistan.interregne.arena.ArenaDeath;
 import fr.kodistan.interregne.arena.ArenaDefinition;
 import fr.kodistan.interregne.arena.ArenaDimensions;
 import fr.kodistan.interregne.arena.ArenaImporter;
+import fr.kodistan.interregne.arena.ArenaItemParts;
 import fr.kodistan.interregne.arena.ArenaLayout;
 import fr.kodistan.interregne.arena.ArenaLayouts;
 import fr.kodistan.interregne.arena.ArenaRotation;
@@ -113,7 +115,8 @@ public final class ArenaSessionTests
         new EmbeddedChannel(connection);
         NetworkRegistry.configureMockConnection(connection);
         server.getPlayerList().placeNewPlayer(connection, player, cookie);
-        // The test world's default mode is creative, where nobody may enter an arena (a returning player keeps the mode of their file)
+        // The test world's default mode is creative: the tests play in survival unless they say otherwise (a returning
+        // player keeps the mode of their file)
         if (player.gameMode.getGameModeForPlayer() == GameType.CREATIVE)
         {
             player.setGameMode(GameType.SURVIVAL);
@@ -303,6 +306,42 @@ public final class ArenaSessionTests
         helper.assertTrue(player.gameMode.getGameModeForPlayer() == GameType.SURVIVAL, "mode de jeu non rendu");
         helper.assertFalse(ArenaSessions.inGame(player), "numéro de partie resté");
         helper.assertFalse(Files.exists(ArenaStash.file(player.server, player.getUUID())), "sauvegarde restée sur le disque");
+        leave(player);
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", batch = BATCH)
+    public static void aCreativePlayerEntersAndGetsCreativeBack(final GameTestHelper helper)
+    {
+        open(helper);
+        final ServerPlayer player = player(helper);
+        player.setGameMode(GameType.CREATIVE);
+        player.getInventory().setItem(12, new ItemStack(Items.LAPIS_LAZULI, 9));
+        enter(helper, player);
+        helper.assertTrue(player.gameMode.getGameModeForPlayer() == GameType.ADVENTURE, "le joueur créatif n'est pas passé en aventure");
+        helper.assertTrue(player.getInventory().countItem(Items.LAPIS_LAZULI) == 0, "l'inventaire créatif est entré dans l'arène");
+        helper.assertTrue(ArenaSessions.exit(player, true), "sortie refusée");
+        helper.assertTrue(player.gameMode.getGameModeForPlayer() == GameType.CREATIVE, "le mode créatif n'est pas rendu");
+        helper.assertTrue(player.getInventory().countItem(Items.LAPIS_LAZULI) == 9, "inventaire créatif perdu");
+        leave(player);
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", batch = BATCH)
+    public static void essaiGivesTheGiantAndAnItemFromOutsideTheArena(final GameTestHelper helper)
+    {
+        open(helper);
+        final ServerPlayer player = player(helper);
+        final var commands = player.server.getCommands();
+        final var source = player.createCommandSourceStack().withPermission(2).withSuppressedOutput();
+        commands.performPrefixedCommand(source, "essai geant");
+        player.hasChangedDimension();
+        helper.assertTrue(ArenaSessions.inGame(player), "/essai geant n'a pas fait entrer le joueur");
+        helper.assertTrue(ArenaBonuses.left(player, ArenaBonuses.RAGE) > 60 * 20, "pas de géant de test");
+        commands.performPrefixedCommand(source, "essai grenade");
+        helper.assertTrue(count(player, ArenaItemParts.GRENADE.get()) == 1, "pas de grenade");
+        commands.performPrefixedCommand(source, "essai sortir");
+        helper.assertFalse(ArenaSessions.inGame(player), "/essai sortir ne sort pas");
         leave(player);
         helper.succeed();
     }

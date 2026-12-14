@@ -302,9 +302,9 @@ public final class ArenaSessions
         {
             return "Impossible : tu es mort.";
         }
-        if (outOfPlay(player))
+        if (player.isSpectator())
         {
-            return "Impossible en mode créatif ou spectateur.";
+            return "Impossible en mode spectateur.";
         }
         if (ArenaDimensions.isArena(player.level()))
         {

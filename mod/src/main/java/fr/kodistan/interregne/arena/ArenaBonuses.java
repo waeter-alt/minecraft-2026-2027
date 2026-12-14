@@ -196,12 +196,19 @@ public final class ArenaBonuses
      */
     public static boolean apply(final ServerPlayer player, final String type)
     {
+        return apply(player, type, -1);
+    }
+
+    /** {@link #apply(ServerPlayer, String)} for {@code ticks} instead of the bonus's own duration when positive (/essai). */
+    static boolean apply(final ServerPlayer player, final String type, final int ticks)
+    {
         if (!TYPES.contains(type) || !ArenaSessions.inGame(player) || ArenaDeath.isDead(player))
         {
             return false;
         }
         final Player state = PLAYERS.computeIfAbsent(player.getUUID(), uuid -> new Player());
-        state.bonuses.put(type, new Active(duration(type)));
+        final int lasts = ticks > 0 ? ticks : duration(type);
+        state.bonuses.put(type, new Active(lasts));
         switch (type)
         {
             case HASTE ->
@@ -234,7 +241,7 @@ public final class ArenaBonuses
             case INVISIBILITY, VAMPIRISM, IRON_SKIN ->
             {
                 // A few ticks more than the timer: the timer takes it off, never a gap where the icon blinks out first
-                player.addEffect(effect(type, duration(type) + 10));
+                player.addEffect(effect(type, lasts + 10));
                 sound(player, ArenaSounds.HASTE);
             }
             default ->
