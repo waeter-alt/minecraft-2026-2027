@@ -40,7 +40,7 @@ public final class ArenaScore
     /**
      * What a kill was worth.
      *
-     * @param multiKill 0, or 2 to 5 (double to penta, which also stands for anything above)
+     * @param multiKill 0, or 2 to 6 (double to sextuple, which also stands for anything above; 6 pays like 5)
      * @param streak    the killer's kills in a row after this one, 0 when the kill did not count for it
      */
     public record Result(@Nullable Unpaid unpaid, boolean reinforcement, boolean firstBlood, int multiKill, int streak, boolean shutdown,
@@ -73,7 +73,8 @@ public final class ArenaScore
                     case 2 -> "double kill";
                     case 3 -> "triple kill";
                     case 4 -> "quadra kill";
-                    default -> "penta kill";
+                    case 5 -> "penta kill";
+                    default -> "sextuple kill";
                 });
             }
             if (inStreak())
@@ -211,13 +212,13 @@ public final class ArenaScore
         }
         by.chainVictims.add(victim);
         by.lastKill = now;
-        final int multiKill = by.chain >= 2 ? Math.min(by.chain, 5) : 0;
+        final int multiKill = by.chain >= 2 ? Math.min(by.chain, 6) : 0;
         influence += switch (multiKill)
         {
             case 2 -> amounts.doubleKill();
             case 3 -> amounts.tripleKill();
             case 4 -> amounts.quadraKill();
-            case 5 -> amounts.pentaKill();
+            case 5, 6 -> amounts.pentaKill();
             default -> 0;
         };
         by.streak++;

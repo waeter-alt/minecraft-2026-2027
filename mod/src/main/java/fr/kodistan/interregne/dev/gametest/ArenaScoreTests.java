@@ -21,8 +21,9 @@ import static fr.kodistan.interregne.dev.gametest.ArenaSessionTests.player;
 
 /**
  * The score in the real arena (mod/docs/mode-pvp.md, 3.8): a kill pays the killer the Influence the config says, first
- * blood once, a second kill within the window a double kill, nothing for the victim. One test only: the score is
- * shared by the whole server, so two tests of a batch killing side by side would fight over first blood.
+ * blood once, a second kill within the window a double kill, on up to a sixth victim paid like a fifth, nothing for the
+ * victim. One test only: the score is shared by the whole server, so two tests of a batch killing side by side would
+ * fight over first blood.
  */
 @GameTestHolder(InterregneMod.MODID)
 @PrefixGameTestTemplate(false)
@@ -57,6 +58,13 @@ public final class ArenaScoreTests
         enter(helper, killer);
         enter(helper, first);
         enter(helper, second);
+        // Victims three to six, for the multi-kill up to the sextuple
+        final ServerPlayer[] others = new ServerPlayer[4];
+        for (int i = 0; i < others.length; i++)
+        {
+            others[i] = player(helper);
+            enter(helper, others[i]);
+        }
         helper.runAfterDelay(JOINED, () -> {
             final long kill = Config.ARENA_INFLUENCE_KILL.get();
             helper.assertTrue(Influence.get(server, killer.getUUID()) == 0, "de l'Influence avant le premier kill");
@@ -80,8 +88,21 @@ public final class ArenaScoreTests
             helper.assertTrue(victimStats.kills() == 0 && victimStats.deaths() == 1 && victimStats.influence() == 0,
               "score de session de la victime : " + victimStats);
 
+            // Third to sixth distinct victim: each step its own amount, the sixth paid like the fifth, series from the third
+            final long streak = Config.ARENA_INFLUENCE_STREAK.get();
+            final long[] steps = {Config.ARENA_INFLUENCE_TRIPLE.get(), Config.ARENA_INFLUENCE_QUADRA.get(),
+              Config.ARENA_INFLUENCE_PENTA.get(), Config.ARENA_INFLUENCE_PENTA.get()};
+            long expected = expectedSecond;
+            for (int i = 0; i < others.length; i++)
+            {
+                kill(others[i], killer);
+                expected += kill + steps[i] + streak;
+                final long after = Influence.get(server, killer.getUUID());
+                helper.assertTrue(after == expected, "kill " + (i + 3) + " d'affilée : " + after + " Influence au lieu de " + expected);
+            }
+
             ArenaCamps.setResolver(null);
-            for (final ServerPlayer player : new ServerPlayer[] {killer, first, second})
+            for (final ServerPlayer player : new ServerPlayer[] {killer, first, second, others[0], others[1], others[2], others[3]})
             {
                 ArenaSessions.exit(player, true);
                 leave(player);

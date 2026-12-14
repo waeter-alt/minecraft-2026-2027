@@ -191,12 +191,13 @@ public final class Announcer
     @Nullable
     static String multiKey(final int multiKill)
     {
-        return switch (Math.min(multiKill, 5))
+        return switch (Math.min(multiKill, 6))
         {
             case 2 -> "interregne.arena.announce.double";
             case 3 -> "interregne.arena.announce.triple";
             case 4 -> "interregne.arena.announce.quadra";
             case 5 -> "interregne.arena.announce.penta";
+            case 6 -> "interregne.arena.announce.sextuple";
             default -> null;
         };
     }

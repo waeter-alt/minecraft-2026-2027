@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
- * The announcer's table (spec 6.2) and the hooks Duncan asked for: penta and arena entry.
+ * The announcer's table (spec 6.2): multi-kills up to the sextuple, series, and the hook for the arena entry.
  */
 class AnnouncerKeysTest
 {
@@ -35,11 +35,18 @@ class AnnouncerKeysTest
     }
 
     @Test
-    void thePentaHasItsOwnKeyNeverTheSextuple()
+    void fiveIsTheQuintupleSixAndMoreTheSextuple()
     {
-        assertEquals("penta", AnnouncerKeys.kill(5, 5, true));
-        assertEquals("penta_ennemi", AnnouncerKeys.kill(5, 5, false));
-        assertEquals("penta", AnnouncerKeys.kill(6, 6, true), "past five, still a penta");
+        assertEquals("quintuple", AnnouncerKeys.kill(5, 5, true));
+        assertEquals("quintuple_ennemi", AnnouncerKeys.kill(5, 5, false));
+        assertEquals("sextuple", AnnouncerKeys.kill(6, 6, true));
+        assertEquals("sextuple_ennemi", AnnouncerKeys.kill(6, 6, false));
+        assertEquals("sextuple", AnnouncerKeys.kill(9, 9, true), "past six, still a sextuple");
+    }
+
+    @Test
+    void theSextupleIsOnlyForSixAndTheUnusedClipsNeverPlay()
+    {
         for (int multi = 0; multi <= 8; multi++)
         {
             for (int streak = 0; streak <= 12; streak++)
@@ -47,7 +54,7 @@ class AnnouncerKeysTest
                 for (final boolean mine : new boolean[] {true, false})
                 {
                     final String key = AnnouncerKeys.kill(multi, streak, mine);
-                    assertFalse(key != null && key.startsWith("sextuple"), "sextuplé is never played: " + multi + "/" + streak);
+                    assertEquals(multi >= 6, key != null && key.startsWith("sextuple"), multi + "/" + streak);
                     assertFalse(key != null && (key.equals("ace") || key.startsWith("bienvenue")), "unused clip: " + key);
                 }
             }

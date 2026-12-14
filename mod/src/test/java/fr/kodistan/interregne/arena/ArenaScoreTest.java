@@ -65,20 +65,21 @@ class ArenaScoreTest
     }
 
     @Test
-    void aboveFiveKillsStaysPenta()
+    void sixIsASextuplePaidLikeAPentaAndMoreStaysSextuple()
     {
-        final UUID[] victims = new UUID[7];
-        for (int i = 0; i < victims.length; i++)
+        final ArenaScore.Result[] kills = new ArenaScore.Result[8];
+        for (int i = 0; i < kills.length; i++)
         {
-            victims[i] = UUID.randomUUID();
+            kills[i] = kill(A, UUID.randomUUID(), i * 5);
         }
-        ArenaScore.Result last = null;
-        for (int i = 0; i < victims.length; i++)
-        {
-            last = kill(A, victims[i], i * 5);
-        }
-        assertEquals(5, last.multiKill());
-        assertTrue(last.influence() >= 400);
+        assertEquals(5, kills[4].multiKill());
+        assertEquals(1 + 400 + 1000, kills[4].influence());
+        assertEquals("kill, penta kill, série de 5", kills[4].describe());
+        assertEquals(6, kills[5].multiKill());
+        assertEquals(1 + 400 + 1000, kills[5].influence());
+        assertEquals("kill, sextuple kill, série de 6", kills[5].describe());
+        assertEquals(6, kills[7].multiKill());
+        assertEquals(1 + 400 + 1000, kills[7].influence());
     }
 
     @Test
