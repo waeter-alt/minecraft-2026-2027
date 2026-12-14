@@ -28,7 +28,7 @@ import org.jetbrains.annotations.Nullable;
  * in three styles;</li>
  * <li>{@code desaccord-1} to {@code -5}: five plans where DoorSide and the bay rule alone disagree
  * ({@code build/doorside-desaccords.txt}), drawn at random among distinct buildings (seed 20261214): is the door
- * really on DoorSide's side?</li>
+ * really on DoorSide's side? Seen from straight in front of that side.</li>
  * </ul>
  * Not tutorial captures: the tutorial stays suspended, as for any ordinary target.
  */
@@ -38,6 +38,8 @@ public final class PorteShots
     private static final int AWAY = 30;
     /** Half the side of the square of ground sampled for flatness. */
     private static final int HALF = 8;
+    /** The camera's distance to the ghost: a hut of 10 to 20 blocks fills the middle of the view. */
+    private static final double DISTANCE = 24;
 
     private PorteShots()
     {
@@ -81,7 +83,7 @@ public final class PorteShots
             return;
         }
         final BlockPos ground = ground(mc);
-        if (!BuildMode.showForUiShot(new CatalogueIndex.Ref(pack, meta.getPath().resolve(file)), pack + " " + file, ground, rotation))
+        if (!BuildMode.showForUiShot(new CatalogueIndex.Ref(pack, meta.getPath().resolve(file)), "Porte : " + name, ground, rotation))
         {
             InterregneMod.LOGGER.warn("PorteShots {}: {} {} unreadable", name, pack, file);
             return;
@@ -93,14 +95,27 @@ public final class PorteShots
         {
             return;
         }
-        // The camera of the unturned plan, for both: halfway between its door side and that side turned a quarter
-        final Direction unturned = rotation == RotationMirror.R90 ? DoorSide.rotate(side, RotationMirror.R270) : side;
-        final Direction turned = DoorSide.rotate(unturned, RotationMirror.R90);
-        final double dx = unturned.getStepX() + turned.getStepX();
-        final double dz = unturned.getStepZ() + turned.getStepZ();
+        final double dx;
+        final double dz;
+        if (name.startsWith("desaccord"))
+        {
+            // Right in front of the side found: is the door there?
+            dx = side.getStepX();
+            dz = side.getStepZ();
+        }
+        else
+        {
+            // The camera of the unturned plan, for both: halfway between its door side and that side turned a quarter
+            final Direction unturned = rotation == RotationMirror.R90 ? DoorSide.rotate(side, RotationMirror.R270) : side;
+            final Direction turned = DoorSide.rotate(unturned, RotationMirror.R90);
+            dx = unturned.getStepX() + turned.getStepX();
+            dz = unturned.getStepZ() + turned.getStepZ();
+        }
         // AerialCamera stands at focus + (sin yaw, -cos yaw) * distance
         final float yaw = (float) Math.toDegrees(Math.atan2(dx, -dz));
         AerialCamera.start(ground.above(), yaw, ground, 110);
+        // Close enough to see the door and the arrow: the distance is kept from whatever used the camera before
+        AerialCamera.zoom(DISTANCE / AerialCamera.distance());
     }
 
     /**
