@@ -4,8 +4,10 @@ import com.mojang.blaze3d.platform.InputConstants;
 import fr.kodistan.interregne.client.camera.AerialCamera;
 import fr.kodistan.interregne.client.catalogue.CatalogueScreen;
 import fr.kodistan.interregne.client.tutorial.Anchors;
+import fr.kodistan.interregne.client.tutorial.ClientTutorial;
 import fr.kodistan.interregne.client.ui.Palette;
 import fr.kodistan.interregne.client.ui.Ui;
+import fr.kodistan.interregne.tutorial.Parcours;
 import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
 import net.minecraft.client.KeyMapping;
@@ -43,6 +45,10 @@ public final class BuildModeScreen extends Screen
     private static final long STATUS_MS = 3000;
     /** Under this height the shortcuts start folded: the other cards come first. */
     private static final int HELP_MIN_HEIGHT = 330;
+    /** After « Valider », the mode closes once the building shows in the colony, or after this without a refusal. */
+    private static final long CLOSE_WAIT_MS = 2000;
+    /** A refusal keeps the mode open; past this, a building that finally shows no longer closes it. */
+    private static final long CLOSE_GIVE_UP_MS = 5000;
 
     /** Whether the column of cards is open; kept from one visit to the next. */
     private static boolean panelOpen = true;
@@ -62,10 +68,28 @@ public final class BuildModeScreen extends Screen
     private String status;
     private long statusAt;
     private boolean orbiting;
+    /** The catalogue's building being placed ({@code "lumberjack"}), or null when not known (a path, the camp, a hut set by hand). */
+    @Nullable
+    private final String building;
+    /** When « Valider » armed the closing ({@link PlacementClose.Outcome#CLOSE}), or 0. */
+    private long closeArmedAt;
+    /** How many of the building the colony had placed before the order. */
+    private int closeBaseline;
+    /** The server answered by chat since the order: a refusal, the mode stays open to show it. */
+    private boolean closeRefused;
 
     public BuildModeScreen()
     {
+        this(null);
+    }
+
+    /**
+     * @param building the catalogue's building being placed, for the closing after « Valider » (Duncan's points 2, 3, 10)
+     */
+    public BuildModeScreen(@Nullable final String building)
+    {
         super(Component.literal("Construire"));
+        this.building = building;
     }
 
     /**
@@ -259,6 +283,7 @@ public final class BuildModeScreen extends Screen
         final boolean show = open && y + full <= height - PAD;
         final int h = show ? full : 6 + 12 + 6 - 4;
         card(graphics, PAD, y, w, h);
+        Anchors.mark(Anchors.BUILD_KEYS, PAD, y, w, h);
         final boolean hover = Ui.inside(mouseX, mouseY, PAD, y, w, 18);
         graphics.drawString(font, "Raccourcis", PAD + 6, y + 6, hover ? Palette.INK : Palette.MUTED, false);
         graphics.drawString(font, show ? "v" : ">", PAD + w - 6 - font.width(">"), y + 6, hover ? Palette.INK : Palette.MUTED, false);
@@ -355,6 +380,7 @@ public final class BuildModeScreen extends Screen
             Ui.plate(graphics, centre - w / 2, y + 3, centre + w / 2, y + DOCK_H - 3, Palette.PAPER_LIGHT, Palette.EDGE, Palette.PAPER_LIGHT);
             graphics.drawString(font, text, centre - w / 2 + 8, y + (DOCK_H - 8) / 2, Palette.INK, false);
             panels.add(new int[] {centre - w / 2, y + 3, w, DOCK_H - 6});
+            Anchors.mark(Anchors.BUILD_DOCK, centre - w / 2, y + 3, w, DOCK_H - 6);
             return;
         }
         final Ui.State state = BuildMode.worst();
@@ -373,6 +399,10 @@ public final class BuildModeScreen extends Screen
         Ui.solidButton(graphics, font, cx, y, confirmW, DOCK_H, confirm, state, hover);
         add(cx, y, confirmW, DOCK_H, this::confirm);
         Anchors.mark(Anchors.BUILD_CONFIRM, cx, y, confirmW, DOCK_H);
+        // Reprendre and Valider, side by side or stacked
+        final int dockX = Math.min(at[0], cx);
+        final int dockY = Math.min(at[1], y);
+        Anchors.mark(Anchors.BUILD_DOCK, dockX, dockY, Math.max(at[0] + at[2], cx + confirmW) - dockX, y + DOCK_H - dockY);
     }
 
     /**
@@ -572,7 +602,8 @@ public final class BuildModeScreen extends Screen
     }
 
     /**
-     * The player validated: the order goes out, and the ghost goes back to following the mouse for the next one.
+     * The player validated: the order goes out, and the ghost goes back to following the mouse for the next one. When
+     * {@link PlacementClose} says so, the mode then closes ({@link #tick}).
      */
     private void confirm()
     {
@@ -581,6 +612,9 @@ public final class BuildModeScreen extends Screen
         {
             return;
         }
+        final boolean forBuilding = !BuildMode.forPath() && !BuildMode.forSupplies();
+        final int before = forBuilding ? ClientTutorial.placed(building) : 0;
+        final PlacementClose.Outcome outcome = forBuilding ? closeRule(before) : PlacementClose.Outcome.STAY;
         if (BuildMode.send())
         {
             if (!BuildMode.active())
@@ -597,7 +631,79 @@ public final class BuildModeScreen extends Screen
             statusAt = now;
             BuildMode.clearMessage();
             BuildMode.pickUp();
+            if (outcome == PlacementClose.Outcome.CLOSE)
+            {
+                closeArmedAt = now;
+                closeBaseline = before;
+                closeRefused = false;
+            }
         }
+    }
+
+    /**
+     * What « Valider » leads to for this building: the tutorial's placing step, if any, then the general rule.
+     */
+    private PlacementClose.Outcome closeRule(final int before)
+    {
+        String stepBuilding = null;
+        int count = 1;
+        final Parcours.Etape etape = ClientTutorial.showing() ? ClientTutorial.current() : null;
+        if (etape != null && etape.kind() == Parcours.Kind.BUILDING && etape.building() != null && !ClientTutorial.objectiveDone(etape.id()))
+        {
+            stepBuilding = etape.building();
+            count = etape.count();
+        }
+        return PlacementClose.after(building, stepBuilding, count, before);
+    }
+
+    /**
+     * The closing armed by « Valider »: as soon as the colony shows the new building, or after {@link #CLOSE_WAIT_MS}
+     * without a refusal by chat. Only this very screen closes: another one that replaced it (the founding window, the
+     * farm's crop choice) is never touched, the closing is dropped ({@link #removed}).
+     */
+    @Override
+    public void tick()
+    {
+        if (closeArmedAt == 0)
+        {
+            return;
+        }
+        if (minecraft == null || minecraft.screen != this)
+        {
+            closeArmedAt = 0;
+            return;
+        }
+        final Component said = BuildMode.recentMessage();
+        if (said != null && !siteStarted(said.getString()))
+        {
+            closeRefused = true;
+        }
+        final long elapsed = Util.getMillis() - closeArmedAt;
+        final boolean shows = building != null && ClientTutorial.placed(building) > closeBaseline;
+        if (shows || !closeRefused && elapsed >= CLOSE_WAIT_MS)
+        {
+            closeArmedAt = 0;
+            minecraft.setScreen(null);
+        }
+        else if (elapsed >= CLOSE_GIVE_UP_MS)
+        {
+            closeArmedAt = 0;
+        }
+    }
+
+    /**
+     * The server's lines that say the order went through (InstantBuilder, ConstructionSite): not a refusal.
+     */
+    private static boolean siteStarted(final String line)
+    {
+        return line.startsWith("Chantier lancé") || line.startsWith("Écarte-toi du chantier");
+    }
+
+    @Override
+    public void removed()
+    {
+        closeArmedAt = 0;
+        super.removed();
     }
 
     /**
