@@ -1,5 +1,6 @@
 package fr.kodistan.interregne.client.arena.gimmick;
 
+import fr.kodistan.interregne.arena.ArenaPlumeOptions;
 import fr.kodistan.interregne.arena.gimmick.FeuGimmick;
 import fr.kodistan.interregne.arena.gimmick.FeuParts;
 import fr.kodistan.interregne.client.arena.GimmickHudLayer;
@@ -10,6 +11,9 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
@@ -21,6 +25,9 @@ import java.util.Iterator;
 import java.util.List;
 
 /**
+ * The white smoke that pours out of the chimneys' mouths all the time (their places come with the gimmick's state): thick
+ * and fast, it says from across the arena that whoever steps in is thrown up.
+ * <p>
  * The look of the Feu's Eruption: the camera shakes while it is announced (harder as the end of the warning nears) and
  * a little while it lasts, the fog turns red, and each bomb's landing spot shows a dark ring with an orange one that
  * closes on it as the bomb comes down: you look up, you read the ground, you step aside. A bomb's burst close by jolts
@@ -38,6 +45,8 @@ final class FeuFx
     private static final float RED = 0.35F;
     private static final double IMPACT_FELT = 9;
     private static final DustParticleOptions EMBER = new DustParticleOptions(new Vector3f(1F, 0.55F, 0.12F), 0.7F);
+    private static final double PLUME_RANGE = 80;
+    private static final int[] WHITES = {0xFFFFFF, 0xF4F4F4, 0xE6E6E9};
 
     private record Shadow(Vec3 at, int total, float radius, int[] left)
     {
@@ -119,6 +128,7 @@ final class FeuFx
         }
 
         embers(level);
+        plumes(level, state);
 
         final Iterator<Shadow> it = SHADOWS.iterator();
         while (it.hasNext())
@@ -147,6 +157,49 @@ final class FeuFx
                 }
             }
             level.addParticle(ParticleTypes.SMOKE, shadow.at().x, y, shadow.at().z, 0, 0.01, 0);
+        }
+    }
+
+    /**
+     * Each tick, over each mouth near enough: a handful of white puffs shot straight up, and one now and then inside the
+     * shaft. Riding a chimney, only a thread of it: the smoke must not blind.
+     */
+    private static void plumes(final ClientLevel level, final ArenaGimmickPayload state)
+    {
+        if (state == null || !state.extra().contains(FeuGimmick.EXTRA_CHIMNEYS, Tag.TAG_LIST))
+        {
+            return;
+        }
+        final Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        final ListTag chimneys = state.extra().getList(FeuGimmick.EXTRA_CHIMNEYS, Tag.TAG_COMPOUND);
+        final var random = level.getRandom();
+        for (int i = 0; i < chimneys.size(); i++)
+        {
+            final CompoundTag chimney = chimneys.getCompound(i);
+            final double x = chimney.getDouble("x");
+            final double y = chimney.getDouble("y");
+            final double z = chimney.getDouble("z");
+            final double dx = camera.x - x;
+            final double dz = camera.z - z;
+            if (dx * dx + dz * dz > PLUME_RANGE * PLUME_RANGE)
+            {
+                continue;
+            }
+            final boolean riding = Math.abs(dx) < 1.3 && Math.abs(dz) < 1.3 && camera.y < y + 4;
+            final int puffs = riding ? 1 : 6 + random.nextInt(3);
+            for (int p = 0; p < puffs; p++)
+            {
+                level.addParticle(new ArenaPlumeOptions(30 + random.nextInt(11), 1.1F + random.nextFloat() * 0.6F,
+                    WHITES[random.nextInt(WHITES.length)]), true,
+                  x + (random.nextDouble() - 0.5) * 1.3, y - 0.6 + random.nextDouble() * 0.5, z + (random.nextDouble() - 0.5) * 1.3,
+                  (random.nextDouble() - 0.5) * 0.03, 0.3 + random.nextDouble() * 0.15, (random.nextDouble() - 0.5) * 0.03);
+            }
+            final double depth = y - chimney.getDouble("bas");
+            if (!riding && depth > 2 && random.nextInt(2) == 0)
+            {
+                level.addParticle(new ArenaPlumeOptions(14, 0.6F, WHITES[2]), true, x + (random.nextDouble() - 0.5) * 0.9,
+                  y - 1 - random.nextDouble() * (depth - 1), z + (random.nextDouble() - 0.5) * 0.9, 0, 0.35, 0);
+            }
         }
     }
 
