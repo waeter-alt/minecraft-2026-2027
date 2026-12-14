@@ -71,7 +71,47 @@ hash = "1fc9009b102848824861b1ce4f5d68e9155edfb6d73f44533bfef65b140332bb"
 
 [[files]]
 file = "interregne/musiques/assets/interregne/sounds.json"
-hash = "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"
+hash = "5fc2ced8eca6026b976292b280d04864ffa32040425595354416a9176931b126"
+
+[[files]]
+file = "interregne/musiques/assets/interregne/sounds/music/arene/blizzard_kalopsia.ogg.pw.toml"
+hash = "e12d29a6829bf71a24fa3a0769f01dbf2d10654f85b5e7c7f67e5e4427ee70a7"
+metafile = true
+
+[[files]]
+file = "interregne/musiques/assets/interregne/sounds/music/arene/karacho.ogg.pw.toml"
+hash = "07e051d9cf63cd60a599278fad6f7dbb3180d51de82d252539ff5132700b4ea9"
+metafile = true
+
+[[files]]
+file = "interregne/musiques/assets/interregne/sounds/music/arene/megalomaniac.ogg.pw.toml"
+hash = "1091947a6afc2a89648eaf15271697baa05e467d4638c562851c6c583a86aeb5"
+metafile = true
+
+[[files]]
+file = "interregne/musiques/assets/interregne/sounds/music/arene/spider_eggs.ogg.pw.toml"
+hash = "85365f477037b9fb17216047431142ed0303678960fa10df3408a32ca394d194"
+metafile = true
+
+[[files]]
+file = "interregne/musiques/assets/interregne/sounds/music/arene/starjunk_grimestar.ogg.pw.toml"
+hash = "7ab0a1874b3e088b739a68c3f3936a620fe0ee286db6d8d456babb2e765255bf"
+metafile = true
+
+[[files]]
+file = "interregne/musiques/assets/interregne/sounds/music/arene/starjunk_groove_district.ogg.pw.toml"
+hash = "d398ca6c16b4ed3a225cd36ac4e408f1b87df5f00884465979e0880b381506ed"
+metafile = true
+
+[[files]]
+file = "interregne/musiques/assets/interregne/sounds/music/arene/starjunk_lx_777.ogg.pw.toml"
+hash = "2bd4b218596c72c1489f09ac68cdf1dc0f0433575509828c29c7e318c78450ff"
+metafile = true
+
+[[files]]
+file = "interregne/musiques/assets/interregne/sounds/music/cite/commons_classic.ogg.pw.toml"
+hash = "d0033abc138d66450731324b94cda3c8efc32132b008b063a15b4acd63d5d65e"
+metafile = true
 
 [[files]]
 file = "interregne/musiques/pack.mcmeta"

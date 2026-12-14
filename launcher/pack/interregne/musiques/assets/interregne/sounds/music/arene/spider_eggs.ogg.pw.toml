@@ -1,0 +1,8 @@
+name = "arene/spider_eggs"
+filename = "spider_eggs.ogg"
+side = "client"
+
+[download]
+url = "https://github.com/waeter-alt/minecraft-2026-2027/releases/download/env-musiques/arene-spider_eggs-d17f77dc.ogg"
+hash-format = "sha256"
+hash = "d17f77dc143ae343c40a9c738cdb0abe9a01e1b823711847059ae1036e03e8fe"

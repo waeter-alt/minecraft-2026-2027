@@ -5,6 +5,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.function.IntUnaryOperator;
 
 /**
@@ -36,6 +37,17 @@ public final class TrackPools
     public static final String PLACEHOLDER_PREFIX = "placeholder_";
 
     private static final String EVENT_PREFIX = "music.";
+    /**
+     * The one track of each arena (arena id to track name), looped as long as the fight lasts.
+     */
+    private static final Map<String, String> ARENA_TRACKS = Map.of(
+      "tenebres", "megalomaniac",
+      "piege", "spider_eggs",
+      "feu", "karacho",
+      "jungle", "starjunk_lx_777",
+      "abysses", "starjunk_groove_district",
+      "portes", "starjunk_grimestar",
+      "croissant", "blizzard_kalopsia");
 
     private TrackPools()
     {
@@ -112,6 +124,24 @@ public final class TrackPools
     public static String theme(final List<String> cityPool)
     {
         return cityPool.isEmpty() ? null : cityPool.get(0);
+    }
+
+    /**
+     * The track of an arena among the arena pool. An arena without a track of its own, or whose file is missing, gets
+     * the first of the pool rather than silence.
+     */
+    @Nullable
+    public static String arenaTrack(final List<String> arenaPool, final String arenaId)
+    {
+        final String own = ARENA_TRACKS.get(arenaId);
+        for (final String path : arenaPool)
+        {
+            if (own != null && path.endsWith("." + own))
+            {
+                return path;
+            }
+        }
+        return theme(arenaPool);
     }
 
     /**
