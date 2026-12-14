@@ -1266,6 +1266,14 @@ public final class UiShot
         private static int uses;
         @Nullable
         private static String waitingFor;
+        /** The plan's spot of the placing under way. */
+        @Nullable
+        private static BlockPos cellUsed;
+        /** Spots whose Valider the server refused (a footprint touching a neighbour's, at their maximum level). */
+        private static final java.util.Set<BlockPos> refusedCells = new java.util.HashSet<>();
+        /** Ground clicks since the count of placed buildings of the step last changed, and that count. */
+        private static int groundClicks;
+        private static int groundPlaced = -1;
 
         // The capture under way
         private static boolean shooting;
@@ -1344,6 +1352,10 @@ public final class UiShot
             arrived = null;
             uses = 0;
             waitingFor = null;
+            cellUsed = null;
+            refusedCells.clear();
+            groundClicks = 0;
+            groundPlaced = -1;
             shooting = false;
             report.add("Rejeu du parcours, étapes 1 à " + limit + ", joueur arrivé en " + spawn.toShortString() + ", captures dans uishot/" + folder);
         }
@@ -1381,6 +1393,9 @@ public final class UiShot
                 arrived = null;
                 uses = 0;
                 waitingFor = null;
+                cellUsed = null;
+                groundClicks = 0;
+                groundPlaced = -1;
                 if (number <= limit && etape != null)
                 {
                     report.add("--- étape " + number + "/" + ClientTutorial.total() + " " + etape.id() + " ---");
@@ -1486,6 +1501,27 @@ public final class UiShot
             }
             if (screen instanceof BuildModeScreen && !BuildMode.placed())
             {
+                // The ground asked again with no new building placed: Valider was refused (« l'emprise touche … »).
+                // Like a player, leave and go to the plan's next spot
+                final int placedNow = ClientTutorial.placed(etape.building());
+                if (placedNow != groundPlaced)
+                {
+                    groundPlaced = placedNow;
+                    groundClicks = 0;
+                }
+                if (++groundClicks > 2 && cellUsed != null)
+                {
+                    refusedCells.add(cellUsed);
+                    note("pose refusée en " + cellUsed.toShortString() + " : mode construction fermé (Échap), place suivante du plan");
+                    screen.onClose();
+                    cellUsed = null;
+                    placeReady = false;
+                    worldShot = true;
+                    uses = 0;
+                    groundClicks = 0;
+                    acted(AFTER_SCREEN_TICKS);
+                    return;
+                }
                 // « Clique sur le sol »: under the camera, which the /tp put over the plan's spot; a 2nd habitation a bit aside
                 final int aside = Math.min(4, ClientTutorial.placed(etape.building())) * 40;
                 SimulatedMouse.click(screen, screen.width / 2.0 - aside, screen.height / 2.0);
@@ -1515,6 +1551,7 @@ public final class UiShot
                 {
                     placeReady = true;
                     final BlockPos cell = planCell(mc, etape);
+                    cellUsed = cell;
                     if (cell != null && !cell.equals(mc.player.blockPosition()))
                     {
                         mc.player.connection.sendCommand("tp @s " + cell.getX() + " " + cell.getY() + " " + cell.getZ());
@@ -1616,7 +1653,7 @@ public final class UiShot
             {
                 final int x = spawn.getX() + cell[0];
                 final int z = spawn.getZ() + cell[1];
-                boolean free = true;
+                boolean free = refusedCells.stream().noneMatch(r -> r.getX() == x && r.getZ() == z);
                 for (final BlockPos hut : huts)
                 {
                     free &= Math.abs(hut.getX() - x) >= 26 || Math.abs(hut.getZ() - z) >= 26;
