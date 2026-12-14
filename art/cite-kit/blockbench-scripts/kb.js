@@ -1,8 +1,9 @@
 (function(){
 var fs = require('fs');
 var KB = {};
-// Racine du dépôt (ou du worktree) où écrire : garder celle déjà réglée dans la session Blockbench, sinon la changer par KB.setRoot(...)
-KB.ROOT = (window.KB && window.KB.ROOT) || 'C:/Users/waete/Documents/Projet-Freelance/duncan-lab/side-projects/mc-cite-blockbench';
+// Racine du dépôt (ou du worktree) où écrire : à donner dans window.KB.ROOT avant le premier chargement, puis modifiable par KB.setRoot(...)
+KB.ROOT = window.KB && window.KB.ROOT;
+if(!KB.ROOT) throw new Error("kb.js : KB.ROOT manquant. Avant de charger kb.js, régler window.KB = {ROOT: '<dossier du dépôt ou du worktree>'}.");
 KB.ASSETS = KB.ROOT + '/mod/src/main/resources/assets/interregne';
 KB.BBDIR = KB.ROOT + '/art/cite-kit';
 KB.hex = function(h){ h=h.replace('#',''); return [parseInt(h.substr(0,2),16),parseInt(h.substr(2,2),16),parseInt(h.substr(4,2),16),255]; };

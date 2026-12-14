@@ -63,4 +63,4 @@ Projet Kodistan / mod NeoForge « Interrègne » (`mod/`), serveur communautaire
 ## 6. Mise en place
 
 - Le dossier de travail de Duncan contient **43 fichiers modifiés ou non suivis** (art, grappin, FancyMenu, blueprints) qui ne sont pas ton sujet. Ne les touche pas, ne les commite pas. Travaille dans un **worktree neuf** depuis `origin/main`.
-- `mod/docs/boucle-de-jeu-colonies.md` et ce fichier sont non suivis dans ce dossier. Copie-les depuis le chemin absolu du dossier de Duncan pour la PR 0 : `C:\Users\waete\Documents\Projet-Freelance\duncan-lab\side-projects\Minecraft 2026-2027\mod\docs\`.
+- `mod/docs/boucle-de-jeu-colonies.md` et ce fichier sont non suivis dans ce dossier. Copie-les depuis `mod/docs/` du dossier de travail principal de Duncan (pas d'un worktree) pour la PR 0.
