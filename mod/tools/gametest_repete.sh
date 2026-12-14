@@ -24,6 +24,13 @@ for i in $(seq 1 "$N"); do
   log="$OUT/passage-$i.log"
   ./gradlew runGameTestServer --console=plain > "$log" 2>&1
   line=$(grep -a -E "required tests passed|required tests failed" "$log" | tail -1 | sed 's/^.*GameTestServer\]: //')
+  # Arbre partagé par plusieurs agents : un fichier à moitié édité casse la compilation.
+  # Ce n'est pas un test instable, et les passages suivants échoueraient pareil : on arrête.
+  if [ -z "$line" ] && grep -a -q "BUILD FAILED" "$log"; then
+    err=$(grep -a -m1 -E "error:|What went wrong" -A1 "$log" | tr -s ' \n' ' ' | sed 's/^.*[\\/]src[\\/]/src\//' | cut -c1-200)
+    echo "passage $i : BUILD EN ÉCHEC avant les tests, passages suivants non lancés ($err)" >> "$OUT/bilan.txt"
+    break
+  fi
   [ -z "$line" ] && line="aucun résultat (le serveur n'a pas fini : voir $log)"
   echo "passage $i : $line" >> "$OUT/bilan.txt"
   grep -a "LogTestReporter\]: .* failed at" "$log" | sed 's/^.*LogTestReporter\]: //; s/ failed at [^!]*!/ :/' | cut -c1-200 \
