@@ -1,11 +1,26 @@
 package fr.kodistan.interregne.client.music;
 
+import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.client.dev.ArrierePlan;
 import fr.kodistan.interregne.music.Fade;
+import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
+import net.minecraft.client.resources.sounds.Sound;
 import net.minecraft.client.resources.sounds.SoundInstance;
+import net.minecraft.client.sounds.AudioStream;
+import net.minecraft.client.sounds.SoundBufferLibrary;
+import net.minecraft.client.sounds.SoundManager;
+import net.minecraft.client.sounds.WeighedSoundEvents;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.resources.ResourceProvider;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
+
+import java.io.IOException;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * One track played for a zone (the city's theme, a colony's track). It is played by the sound engine in the MUSIC
@@ -14,6 +29,8 @@ import net.minecraft.sounds.SoundSource;
  */
 final class ZoneMusicInstance extends AbstractTickableSoundInstance
 {
+    private static final Set<ResourceLocation> REHEARSED = new HashSet<>();
+
     private final ResourceLocation event;
     private float level = Fade.FLOOR;
     private boolean fadingOut;
@@ -44,6 +61,57 @@ final class ZoneMusicInstance extends AbstractTickableSoundInstance
         {
             stop();
         }
+    }
+
+    /**
+     * A looped track with loop points (the arenas') plays its intro once and then loops in time, instead of starting the
+     * whole file over. Without points, or on another file than theirs, the engine's own stream as before.
+     */
+    @Override
+    public CompletableFuture<AudioStream> getStream(final SoundBufferLibrary buffers, final Sound sound, final boolean loop)
+    {
+        if (!loop)
+        {
+            return buffers.getStream(sound.getPath(), false);
+        }
+        final ResourceProvider resources = Minecraft.getInstance().getResourceManager();
+        return CompletableFuture.supplyAsync(() -> LoopedAudioStream.open(resources, event.getPath(), sound.getPath()), Util.nonCriticalIoPool())
+            .thenCompose(looped -> looped == null ? buffers.getStream(sound.getPath(), true) : CompletableFuture.completedFuture(looped));
+    }
+
+    @Override
+    public WeighedSoundEvents resolve(final SoundManager manager)
+    {
+        final WeighedSoundEvents events = super.resolve(manager);
+        if (ArrierePlan.ACTIF && looping && events != null && Minecraft.getInstance().options.getSoundSourceVolume(SoundSource.MASTER) <= 0F
+              && REHEARSED.add(event))
+        {
+            rehearse(getSound().getPath());
+        }
+        return events;
+    }
+
+    /**
+     * A hidden test client is muted, and the engine then drops every sound before asking for its stream: ask for it here
+     * and read past the loop seam, so the log of an automated run still shows what a player would hear.
+     */
+    private void rehearse(final ResourceLocation file)
+    {
+        final ResourceProvider resources = Minecraft.getInstance().getResourceManager();
+        Util.nonCriticalIoPool().execute(() ->
+        {
+            try (LoopedAudioStream looped = LoopedAudioStream.open(resources, event.getPath(), file))
+            {
+                while (looped != null && looped.loops() == 0)
+                {
+                    looped.read(1 << 18);
+                }
+            }
+            catch (final IOException e)
+            {
+                InterregneMod.LOGGER.warn("Client de test muet : « {} » illisible", event.getPath(), e);
+            }
+        });
     }
 
     /**
