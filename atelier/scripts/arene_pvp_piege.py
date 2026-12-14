@@ -698,12 +698,16 @@ if hors:
     problemes.append(f"{len(hors)} cases de sol hors du rempart atteintes depuis les atterrissages (porte ouverte ?), ex. {m(hors[0])}")
 
 ANGLE = {"est": 90, "ouest": -90, "sud": 180, "nord": 0}
+# Coffres surgis du sol (arene fermee, retours 3), coordonnees monde : sol plein 3x3, hors pieges ; controles
+# par /arene verifier.
+ZONES_LARGAGE = [[-40, 87, -12], [9, 87, 41], [32, 87, -27]]
 positions = {
     "apparitions": [{"cote": z_["cote"], "pos": m(z_["apparition"]), "angle": ANGLE[z_["cote"]]} for z_ in ZONES],
     "guichets": [{"cote": z_["cote"], "pos": m(z_["guichet"]), "angle": ANGLE[z_["cote"]]} for z_ in ZONES],
     "zonesSures": [zone_json(z_, o) for z_ in ZONES],
     "tremplins": [{"pos": m(t["pos"]), "atterrissage": m(t["atterrissage"]), "apogee": t["apogee"]} for t in TREMPLINS],
     "socles": [{"pos": m(p), "type": t} for t, p in POSES],
+    "zonesLargage": ZONES_LARGAGE,
     "equipement": [{"case": "barre:7", "pile": {"id": "donjon:grappin"}}],
     "gimmick": {
         "type": "piege",

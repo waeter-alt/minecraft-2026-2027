@@ -595,6 +595,11 @@ def construire():
     return s, zones_m, [mon(p) for p in ancrages], socles, places
 
 
+# Coffres surgis du sol (arene fermee, retours 3), coordonnees monde : sol plein 3x3, hors pieges ; controles
+# par /arene verifier.
+ZONES_LARGAGE = [[-38, 87, 14], [29, 87, 30], [8, 87, -41]]
+
+
 def positions(zones, ancrages, socles, places):
     ordre = ("est", "sud", "ouest", "nord")
     zones = sorted(zones, key=lambda z: ordre.index(z["cote"]))
@@ -606,7 +611,7 @@ def positions(zones, ancrages, socles, places):
         "guichets": [{"cote": z["cote"], "pos": z["guichet"], "angle": z["angle"]} for z in zones],
         "zonesSures": [{k: z[k] for k in ("cote", "de", "a", "type", "tremplin", "atterrissage", "sortie")} for z in zones],
         "socles": [{"pos": list(p), "type": t} for p, t in socles],
-        "zonesLargage": [],
+        "zonesLargage": ZONES_LARGAGE,
         "equipement": [
             {"case": "barre:7", "pile": {"id": "donjon:grappin"}},
             {"case": "barre:6", "pile": {"id": "minecraft:trident", "components": {"minecraft:enchantments": {"levels": {"minecraft:riptide": 2}}}}},
