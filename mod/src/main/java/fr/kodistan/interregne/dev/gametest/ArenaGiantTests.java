@@ -1146,7 +1146,12 @@ public final class ArenaGiantTests
         final int[] released = new int[1];
         final int[] dir = new int[1];
         final int farTicks = (int) Math.ceil((19.2 - 0.5) / GiantNumbers.WAVE_SPEED);
-        helper.runAfterDelay(JOINED - STAGE_TICKS, () -> scaffold.stage(giant.blockPosition()));
+        helper.runAfterDelay(JOINED - STAGE_TICKS, () -> {
+            scaffold.stage(giant.blockPosition());
+            // The far victims stand up to 22 blocks away: their chunks too must tick, or the wave's lookup misses them
+            final int toward = giant.blockPosition().getZ() < 0 ? 1 : -1;
+            scaffold.keepTicking(giant.blockPosition().offset(0, 0, 20 * toward));
+        });
         helper.runAfterDelay(JOINED, () -> step(() -> {
             at[0] = scaffold.staged();
             // Toward the arena's middle: out of its box a player dies (ArenaBounds)
