@@ -46,6 +46,9 @@ public final class ArenaGiantParts
     /** The puppet's states of {@code /arene dev geant}. */
     public static final List<String> DEV_STATES = List.of("repos", "marche", "charge-blanc", "charge-jaune", "charge-rouge", "onde", "balayage",
       "souffle", "normal", "retirer");
+    /** The puppet's skins: ours, the local player's, and a few of the game's default skins, wide and slim arms. */
+    public static final List<String> DEV_SKINS = List.of("controle", "local", "test-large", "test-fin", "steve-large", "alex-fin", "efe-fin",
+      "noor-fin", "kai-large", "sunny-large", "efe-fin-ancien", "test-fin-ancien");
 
     private ArenaGiantParts()
     {
@@ -92,8 +95,23 @@ public final class ArenaGiantParts
           .then(Commands.argument("lacet", FloatArgumentType.floatArg())
             .then(Commands.argument("etat", StringArgumentType.word())
               .suggests((context, builder) -> SharedSuggestionProvider.suggest(DEV_STATES, builder))
-              .executes(context -> devPuppet(context, false))
-              .then(Commands.literal("local").executes(context -> devPuppet(context, true)))))));
+              .executes(context -> devPuppet(context, "controle"))
+              .then(Commands.argument("skin", StringArgumentType.word())
+                .suggests((context, builder) -> SharedSuggestionProvider.suggest(DEV_SKINS, builder))
+                .executes(context -> devPuppet(context, StringArgumentType.getString(context, "skin").toLowerCase(Locale.ROOT))))))));
+        ArenaCommands.addDev("gabarit", () -> Commands.literal("gabarit").then(Commands.argument("arene", StringArgumentType.word())
+          .executes(context -> {
+              final CommandSourceStack source = context.getSource();
+              final String which = StringArgumentType.getString(context, "arene");
+              ArenaCommands.devLog(source, "gabarit du géant, " + which);
+              final boolean started = GiantClearance.start(source.getServer(), which,
+                line -> source.sendSuccess(() -> Component.literal(line), true));
+              if (!started)
+              {
+                  source.sendFailure(Component.literal("Une mesure du gabarit est déjà en cours"));
+              }
+              return started ? 1 : 0;
+          })));
         ArenaCommands.addDev("etourdir", () -> Commands.literal("etourdir").then(Commands.argument("pos", Vec3Argument.vec3())
           .then(Commands.argument("palier", StringArgumentType.word())
             .suggests((context, builder) -> SharedSuggestionProvider.suggest(List.of("blanc", "jaune", "rouge"), builder))
@@ -193,8 +211,8 @@ public final class ArenaGiantParts
     // ---------------------------------------------------------------------------------------------------------------
     // Dev commands
 
-    /** {@code /arene dev geant <pos> <lacet> <etat> [local]}: a puppet drawn by the clients of that level (RouteShot). */
-    private static int devPuppet(final CommandContext<CommandSourceStack> context, final boolean localSkin)
+    /** {@code /arene dev geant <pos> <lacet> <etat> [skin]}: a puppet drawn by the clients of that level (RouteShot). */
+    private static int devPuppet(final CommandContext<CommandSourceStack> context, final String skin)
     {
         final String state = StringArgumentType.getString(context, "etat").toLowerCase(Locale.ROOT);
         if (!DEV_STATES.contains(state))
@@ -206,7 +224,7 @@ public final class ArenaGiantParts
         final float yaw = FloatArgumentType.getFloat(context, "lacet");
         final ServerLevel level = context.getSource().getLevel();
         ArenaCommands.devLog(context.getSource(), "pantin de géant « " + state + " » en " + at);
-        final ArenaGiantDevPayload payload = new ArenaGiantDevPayload(at.x, at.y, at.z, yaw, state, localSkin);
+        final ArenaGiantDevPayload payload = new ArenaGiantDevPayload(at.x, at.y, at.z, yaw, state, skin);
         for (final ServerPlayer player : level.players())
         {
             PacketDistributor.sendToPlayer(player, payload);

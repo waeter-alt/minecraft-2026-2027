@@ -13,9 +13,11 @@ import net.minecraft.resources.ResourceLocation;
  *
  * @param state     {@code repos}, {@code marche}, {@code charge-blanc}, {@code charge-jaune}, {@code charge-rouge},
  *                  {@code onde}, {@code balayage}, {@code souffle}, {@code normal} or {@code retirer}
- * @param localSkin the local player's skin instead of the control skin
+ * @param skin      {@code controle} (the control skin), {@code local} (the local player's), {@code test-large} /
+ *                  {@code test-fin} (our test skins, wide and slim arms) or a default skin of the game, {@code <name>-large}
+ *                  / {@code <name>-fin} ({@code steve-large}, {@code efe-fin}...)
  */
-public record ArenaGiantDevPayload(double x, double y, double z, float yaw, String state, boolean localSkin) implements CustomPacketPayload
+public record ArenaGiantDevPayload(double x, double y, double z, float yaw, String state, String skin) implements CustomPacketPayload
 {
     public static final Type<ArenaGiantDevPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "arena_giant_dev"));
 
@@ -25,7 +27,7 @@ public record ArenaGiantDevPayload(double x, double y, double z, float yaw, Stri
       ByteBufCodecs.DOUBLE, ArenaGiantDevPayload::z,
       ByteBufCodecs.FLOAT, ArenaGiantDevPayload::yaw,
       ByteBufCodecs.STRING_UTF8, ArenaGiantDevPayload::state,
-      ByteBufCodecs.BOOL, ArenaGiantDevPayload::localSkin,
+      ByteBufCodecs.STRING_UTF8, ArenaGiantDevPayload::skin,
       ArenaGiantDevPayload::new);
 
     @Override

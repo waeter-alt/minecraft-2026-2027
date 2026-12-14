@@ -48,7 +48,7 @@ public final class GiantShots
     /** Long enough to outlast the capture. */
     private static final int STUN_TICKS = 6000;
     /** The Rage's size when the server config cannot be read here. */
-    private static final double DEFAULT_RAGE_SCALE = 1.5;
+    private static final double DEFAULT_RAGE_SCALE = 2.25;
     /** Halving the gap each time, enough for the eye height to land within a hair of the new pose's. */
     private static final int CAMERA_SETTLE_TICKS = 20;
     /** Looking a little down, so the ground near the feet shows how high the eyes are. */

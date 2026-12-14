@@ -61,22 +61,45 @@ class GiantNumbersTest
     }
 
     @Test
-    void slamCone()
+    void chargeTakesFiveSecondsEvenly()
     {
+        final int full = (int) (GiantNumbers.CHARGE_SECONDS * 20);
+        assertEquals(100, full);
+        assertEquals(0, GiantNumbers.charge(0, full), 1e-9);
+        assertTrue(GiantNumbers.charge(9, full) < GiantNumbers.MIN_CHARGE, "under half a second: no blow");
+        assertTrue(GiantNumbers.charge(10, full) >= GiantNumbers.MIN_CHARGE);
+        assertEquals(Tier.WHITE, GiantNumbers.tier(GiantNumbers.charge(49, full)), "white until 2.5 s");
+        assertEquals(Tier.YELLOW, GiantNumbers.tier(GiantNumbers.charge(50, full)), "yellow from 2.5 s");
+        assertEquals(Tier.YELLOW, GiantNumbers.tier(GiantNumbers.charge(99, full)), "still yellow just before 5 s");
+        assertEquals(Tier.RED, GiantNumbers.tier(GiantNumbers.charge(100, full)), "red at 5 s");
+        assertEquals(1, GiantNumbers.charge(10_000, full), 1e-9);
+        assertTrue(GiantNumbers.CHARGE_SPEED_FACTOR <= 0.15, "very very slow while charging");
+    }
+
+    @Test
+    void slamZoneGoesTwentyBlocksAhead()
+    {
+        final double range = GiantNumbers.SLAM_RANGE;
+        assertTrue(range >= 20);
         for (final float yaw : new float[] {0f, 90f, -135f, 37f})
         {
-            double[] p = at(yaw, 14, 3);
-            assertTrue(GiantNumbers.inSlamCone(p[0], p[1], yaw), "14 degrees inside, yaw " + yaw);
-            p = at(yaw, -14, 3);
-            assertTrue(GiantNumbers.inSlamCone(p[0], p[1], yaw));
-            p = at(yaw, 16, 3);
-            assertFalse(GiantNumbers.inSlamCone(p[0], p[1], yaw), "16 degrees outside, yaw " + yaw);
-            p = at(yaw, 0, 6.5);
-            assertFalse(GiantNumbers.inSlamCone(p[0], p[1], yaw), "beyond 6 blocks");
-            p = at(yaw, 0, 5.9);
-            assertTrue(GiantNumbers.inSlamCone(p[0], p[1], yaw));
+            double[] p = at(yaw, 0, 19.9);
+            assertTrue(GiantNumbers.inSlamZone(p[0], p[1], yaw, range), "19.9 blocks ahead, yaw " + yaw);
+            p = at(yaw, 0, 20.5);
+            assertFalse(GiantNumbers.inSlamZone(p[0], p[1], yaw, range), "beyond 20 blocks, yaw " + yaw);
+            p = at(yaw, 0, 1);
+            assertTrue(GiantNumbers.inSlamZone(p[0], p[1], yaw, range), "at the giant's feet");
             p = at(yaw, 180, 2);
-            assertFalse(GiantNumbers.inSlamCone(p[0], p[1], yaw), "behind");
+            assertFalse(GiantNumbers.inSlamZone(p[0], p[1], yaw, range), "behind");
+            // The wedge: 1.5 to each side at the feet, a little more than 4 at 20 blocks
+            final double rad = Math.toRadians(yaw);
+            final double[] ahead = {-Math.sin(rad), Math.cos(rad)};
+            final double[] right = {-Math.cos(rad), -Math.sin(rad)};
+            assertTrue(GiantNumbers.inSlamZone(ahead[0] * 0.5 + right[0] * 1.4, ahead[1] * 0.5 + right[1] * 1.4, yaw, range));
+            assertFalse(GiantNumbers.inSlamZone(ahead[0] * 0.5 + right[0] * 1.8, ahead[1] * 0.5 + right[1] * 1.8, yaw, range));
+            assertTrue(GiantNumbers.inSlamZone(ahead[0] * 19 - right[0] * 4, ahead[1] * 19 - right[1] * 4, yaw, range));
+            assertFalse(GiantNumbers.inSlamZone(ahead[0] * 19 - right[0] * 5, ahead[1] * 19 - right[1] * 5, yaw, range));
+            assertEquals(12, GiantNumbers.forward(ahead[0] * 12 + right[0] * 3, ahead[1] * 12 + right[1] * 3, yaw), 1e-9);
         }
     }
 
@@ -85,23 +108,25 @@ class GiantNumbersTest
     {
         // giant at feet 0, top 3; a lying victim's box is 0 to 0.6 high, on the ground, 2 blocks ahead
         double[] p = at(0, 0, 2);
-        assertTrue(GiantNumbers.inSweep(p[0], 0, p[1], 0f, 0, 0.6, 0, 3));
+        assertTrue(GiantNumbers.inSweep(p[0], 0, p[1], 0f, 0, 0.6, 0, 3, GiantNumbers.SWEEP_REACH));
         // standing victim also
-        assertTrue(GiantNumbers.inSweep(p[0], 0, p[1], 0f, 0, 1.8, 0, 3));
+        assertTrue(GiantNumbers.inSweep(p[0], 0, p[1], 0f, 0, 1.8, 0, 3, GiantNumbers.SWEEP_REACH));
         // 60 degrees to the side is in, 80 is out
         p = at(0, 60, 2);
-        assertTrue(GiantNumbers.inSweep(p[0], 0, p[1], 0f, 0, 1.8, 0, 3));
+        assertTrue(GiantNumbers.inSweep(p[0], 0, p[1], 0f, 0, 1.8, 0, 3, GiantNumbers.SWEEP_REACH));
         p = at(0, 80, 2);
-        assertFalse(GiantNumbers.inSweep(p[0], 0, p[1], 0f, 0, 1.8, 0, 3));
+        assertFalse(GiantNumbers.inSweep(p[0], 0, p[1], 0f, 0, 1.8, 0, 3, GiantNumbers.SWEEP_REACH));
         // behind and out of reach
         p = at(0, 180, 2);
-        assertFalse(GiantNumbers.inSweep(p[0], 0, p[1], 0f, 0, 1.8, 0, 3));
-        p = at(0, 0, 4.5);
-        assertFalse(GiantNumbers.inSweep(p[0], 0, p[1], 0f, 0, 1.8, 0, 3));
+        assertFalse(GiantNumbers.inSweep(p[0], 0, p[1], 0f, 0, 1.8, 0, 3, GiantNumbers.SWEEP_REACH));
+        p = at(0, 0, 7.5);
+        assertFalse(GiantNumbers.inSweep(p[0], 0, p[1], 0f, 0, 1.8, 0, 3, GiantNumbers.SWEEP_REACH));
+        p = at(0, 0, 6.9);
+        assertTrue(GiantNumbers.inSweep(p[0], 0, p[1], 0f, 0, 1.8, 0, 3, GiantNumbers.SWEEP_REACH), "the stretched arm goes 7 blocks");
         // far above the head or far under the ground
         p = at(0, 0, 2);
-        assertFalse(GiantNumbers.inSweep(p[0], 0, p[1], 0f, 3.5, 5.3, 0, 3));
-        assertFalse(GiantNumbers.inSweep(p[0], 0, p[1], 0f, -3, -1, 0, 3));
+        assertFalse(GiantNumbers.inSweep(p[0], 0, p[1], 0f, 3.5, 5.3, 0, 3, GiantNumbers.SWEEP_REACH));
+        assertFalse(GiantNumbers.inSweep(p[0], 0, p[1], 0f, -3, -1, 0, 3, GiantNumbers.SWEEP_REACH));
     }
 
     @Test
