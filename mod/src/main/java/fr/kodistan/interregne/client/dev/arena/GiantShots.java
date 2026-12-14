@@ -30,6 +30,8 @@ import java.util.List;
  * <ul>
  *   <li>{@code arene-geant-vue}: the local player a giant, looking ahead: the view goes to the third person by itself
  *   ({@code GiantCamera}), no hand in first person.</li>
+ *   <li>{@code arene-geant-vue-bas}, {@code -demitour}: the same looking down (where the hunched back would cover the
+ *   crosshair first) and turned around; {@code arene-geant-vue-face}: the front view (F5), left as it is.</li>
  *   <li>{@code arene-geant-barre}: the greyed hotbar, selected slot empty, items in the others and in the off hand.</li>
  *   <li>{@code arene-etourdi}: what a stunned victim sees, at full strength.</li>
  *   <li>{@code arene-etourdi-fin}: the same fading out, at the end of the stun.</li>
@@ -55,6 +57,9 @@ public final class GiantShots
     /** Where a stun target took the player from, to give it back in {@link #reset}; null when it was not moved. */
     @Nullable
     private static Vec3 airborne;
+    /** The heading a turned target took the player from, given back in {@link #reset}; null when not turned. */
+    @Nullable
+    private static Float heading;
 
     private GiantShots()
     {
@@ -68,12 +73,18 @@ public final class GiantShots
             case "arene-geant" ->
             {
                 targets.add(giant("arene-geant-vue"));
+                targets.add(giant("arene-geant-vue-bas", 35F, 0F, false));
+                targets.add(giant("arene-geant-vue-demitour", 10F, 180F, false));
+                targets.add(giant("arene-geant-vue-face", 10F, 0F, true));
                 targets.add(giant("arene-geant-barre"));
                 targets.add(stun("arene-etourdi", 1F, false));
                 targets.add(stun("arene-etourdi-fin", FADING, false));
                 targets.add(stun("arene-etourdi-couche", 1F, true));
             }
             case "arene-geant-vue", "arene-geant-barre" -> targets.add(giant(spec));
+            case "arene-geant-vue-bas" -> targets.add(giant(spec, 35F, 0F, false));
+            case "arene-geant-vue-demitour" -> targets.add(giant(spec, 10F, 180F, false));
+            case "arene-geant-vue-face" -> targets.add(giant(spec, 10F, 0F, true));
             case "arene-etourdi" -> targets.add(stun(spec, 1F, false));
             case "arene-etourdi-fin" -> targets.add(stun(spec, FADING, false));
             case "arene-etourdi-couche" -> targets.add(stun(spec, 1F, true));
@@ -91,10 +102,29 @@ public final class GiantShots
      */
     private static UiScenarios.Target giant(final String name)
     {
+        return giant(name, 10F, 0F, false);
+    }
+
+    /** {@code turn} added to the player's heading (given back in {@link #reset}); {@code front}: the F5 front view. */
+    private static UiScenarios.Target giant(final String name, final float pitch, final float turn, final boolean front)
+    {
         return new UiScenarios.Target(name, 20, () -> {
             final Minecraft mc = Minecraft.getInstance();
             final LocalPlayer player = mc.player;
             arena(mc);
+            if (front)
+            {
+                mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
+            }
+            if (turn != 0F)
+            {
+                if (heading == null)
+                {
+                    heading = player.getYRot();
+                }
+                player.setYRot(heading + turn);
+                player.yRotO = player.getYRot();
+            }
             // Selected slot empty, as the Rage leaves it; items elsewhere and in the off hand, to be greyed
             player.getInventory().selected = 0;
             player.getInventory().setItem(0, ItemStack.EMPTY);
@@ -111,7 +141,7 @@ public final class GiantShots
                 scale.addOrUpdateTransientModifier(new AttributeModifier(ArenaBonuses.RAGE_SIZE, rageScale() - 1, AttributeModifier.Operation.ADD_VALUE));
             }
             player.refreshDimensions();
-            player.setXRot(10F);
+            player.setXRot(pitch);
             player.xRotO = player.getXRot();
         });
     }
@@ -178,6 +208,12 @@ public final class GiantShots
             player.setOldPosAndRot();
             player.getAbilities().flying = player.getAbilities().mayfly;
             airborne = null;
+        }
+        if (heading != null)
+        {
+            player.setYRot(heading);
+            player.yRotO = heading;
+            heading = null;
         }
         settleCamera(Minecraft.getInstance());
         final AttributeInstance scale = player.getAttribute(Attributes.SCALE);
