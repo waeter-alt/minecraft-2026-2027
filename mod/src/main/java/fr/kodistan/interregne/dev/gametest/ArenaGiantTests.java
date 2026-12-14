@@ -47,6 +47,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.spell_engine.api.spell.Spell;
@@ -92,6 +93,8 @@ public final class ArenaGiantTests
     private static final Map<UUID, IColony> COLONIES = new ConcurrentHashMap<>();
     /** A player's spawn invulnerability after joining, then a little margin. */
     private static final int JOINED = 65;
+    /** The scene's chunks forced this long before it is built: a forced chunk is ready only a few ticks later. */
+    private static final int STAGE_TICKS = 10;
     private static final double EPSILON = 1.0e-3;
 
     private static final ResourceLocation FIREBALL = ResourceLocation.fromNamespaceAndPath("wizards", "fireball");
@@ -131,6 +134,17 @@ public final class ArenaGiantTests
         player.setXRot(0);
         player.xRotO = 0;
         player.setDeltaMovement(Vec3.ZERO);
+    }
+
+    /** Everything that can keep a blow from landing, for a failure's message. */
+    private static String why(final ServerPlayer giant, final ServerPlayer victim, final float healthBefore)
+    {
+        return "géant " + giant.position() + " lacet " + giant.getYRot() + " boîte " + giant.getBoundingBox()
+          + ", victime " + victim.position() + " boîte " + victim.getBoundingBox() + " niveau identique " + (victim.level() == giant.level())
+          + ", protégée " + ArenaDeath.isProtected(victim) + ", morte " + ArenaDeath.isDead(victim) + ", même colonie " + ArenaCamps.sameColony(victim, giant)
+          + ", session " + ArenaCamps.hasSession(victim) + ", vie " + healthBefore + " -> " + victim.getHealth() + ", invulnérable " + victim.invulnerableTime
+          + ", géant mort " + ArenaDeath.isDead(giant) + ", touchés " + ArenaGiant.lastSweepHits(giant)
+          + ", entités qui tiquent " + giant.serverLevel().isPositionEntityTicking(giant.blockPosition());
     }
 
     /** ServerPlayer.spawnInvulnerableTime, private, counted down only when the player ticks. */
@@ -243,6 +257,30 @@ public final class ArenaGiantTests
                     }
                 }
             }
+        }
+
+        @Nullable
+        private BlockPos staged;
+
+        /**
+         * The scene's point, {@code at}, and the chunks around it forced: built {@link #STAGE_TICKS} later, the scene
+         * (a few blocks) stands in chunks whose entities are in the lookups. The test players have
+         * no client that ticks them, so nothing keeps their own chunk loaded the way a real player's is (the cause of
+         * the sweep's random misses, 2026-12-12: the sweep found nobody, not even the giant, in a chunk not ticking).
+         */
+        void stage(final BlockPos at)
+        {
+            staged = at;
+            keepTicking(staged);
+        }
+
+        BlockPos staged()
+        {
+            if (staged == null || !level.isPositionEntityTicking(staged))
+            {
+                throw new IllegalStateException("scène pas prête : " + staged);
+            }
+            return staged;
         }
 
         /** The chunks around {@code at} kept ticking their entities: a dummy in a chunk that is not stays frozen. */
@@ -483,8 +521,9 @@ public final class ArenaGiantTests
         final ServerPlayer giant = fighter(helper, null);
         final ServerPlayer victim = fighter(helper, null);
         final Scaffold scaffold = new Scaffold(level);
+        helper.runAfterDelay(JOINED - STAGE_TICKS, () -> scaffold.stage(victim.blockPosition()));
         helper.runAfterDelay(JOINED, () -> step(() -> {
-            final BlockPos at = victim.blockPosition();
+            final BlockPos at = scaffold.staged();
             scaffold.pad(at);
             standAt(victim, level, at, 180);
             standAt(giant, level, at.north(2), 0);
@@ -583,8 +622,9 @@ public final class ArenaGiantTests
         final Scaffold scaffold = new Scaffold(level);
         final BlockPos[] at = new BlockPos[1];
         final float damage = (float) (GiantNumbers.SWEEP_BASE_DAMAGE * (1 + Config.ARENA_RAGE_DAMAGE_BONUS.get()));
+        helper.runAfterDelay(JOINED - STAGE_TICKS, () -> scaffold.stage(victim.blockPosition()));
         helper.runAfterDelay(JOINED, () -> step(() -> {
-            at[0] = victim.blockPosition();
+            at[0] = scaffold.staged();
             scaffold.pad(at[0]);
             standAt(victim, level, at[0], 180);
             standAt(giant, level, at[0].north(2), 0);
@@ -597,7 +637,10 @@ public final class ArenaGiantTests
 
             helper.assertTrue(ArenaGiant.sweep(giant), "premier balayage refusé");
             helper.assertTrue(lastSide(giant) == GiantNumbers.SIDE_RIGHT, "premier balayage pas du bras droit : " + lastSide(giant));
-            helper.assertTrue(ArenaGiant.lastSweepHits(giant).contains(victim.getUUID()), "la victime devant n'est pas touchée");
+            if (!ArenaGiant.lastSweepHits(giant).contains(victim.getUUID()))
+            {
+                helper.fail("la victime devant n'est pas touchée : " + why(giant, victim, health));
+            }
             helper.assertTrue(Math.abs(health - victim.getHealth() - damage) < EPSILON,
               "dégâts " + fmt(health - victim.getHealth()) + " au lieu de " + fmt(damage));
             final Vec3 push = victim.getDeltaMovement();
@@ -641,8 +684,9 @@ public final class ArenaGiantTests
             }
             scaffold.restore();
         };
+        helper.runAfterDelay(JOINED - STAGE_TICKS, () -> scaffold.stage(giant.blockPosition()));
         helper.runAfterDelay(JOINED, () -> step(() -> {
-            final BlockPos at = giant.blockPosition();
+            final BlockPos at = scaffold.staged();
             scaffold.keepTicking(at);
             scaffold.pad(at);
             standAt(giant, level, at, 0);
@@ -703,9 +747,10 @@ public final class ArenaGiantTests
         final double charge = BatKnockback.charge(ticks);
         final int stunTicks = GiantNumbers.stunTicks(charge);
         final boolean lying = GiantNumbers.lying(tier);
+        helper.runAfterDelay(JOINED - STAGE_TICKS, () -> scaffold.stage(victim.blockPosition()));
         helper.runAfterDelay(JOINED, () -> step(() -> {
             helper.assertTrue(GiantNumbers.tier(charge) == tier, "test mal réglé : " + ticks + " ticks donnent " + GiantNumbers.tier(charge));
-            final BlockPos at = victim.blockPosition();
+            final BlockPos at = scaffold.staged();
             scaffold.pad(at);
             standAt(victim, level, at, 180);
             standAt(giant, level, at.north(2), 0);
@@ -782,8 +827,9 @@ public final class ArenaGiantTests
             }
             scaffold.restore();
         };
+        helper.runAfterDelay(JOINED - STAGE_TICKS, () -> scaffold.stage(victim.blockPosition()));
         helper.runAfterDelay(JOINED, () -> step(() -> {
-            at[0] = victim.blockPosition();
+            at[0] = scaffold.staged();
             scaffold.keepTicking(at[0]);
             scaffold.pad(at[0]);
             standAt(victim, level, at[0], 180);
@@ -836,8 +882,9 @@ public final class ArenaGiantTests
         final ServerPlayer victim = fighter(helper, null);
         final Scaffold scaffold = new Scaffold(level);
         final BlockPos[] at = new BlockPos[1];
+        helper.runAfterDelay(JOINED - STAGE_TICKS, () -> scaffold.stage(victim.blockPosition()));
         helper.runAfterDelay(JOINED, () -> step(() -> {
-            at[0] = victim.blockPosition();
+            at[0] = scaffold.staged();
             scaffold.pad(at[0]);
             standAt(victim, level, at[0], 180);
             standAt(giant, level, at[0].north(2), 0);
@@ -898,8 +945,9 @@ public final class ArenaGiantTests
             }
             scaffold.restore();
         };
+        helper.runAfterDelay(JOINED - STAGE_TICKS, () -> scaffold.stage(giant.blockPosition()));
         helper.runAfterDelay(JOINED, () -> step(() -> {
-            final BlockPos at = giant.blockPosition();
+            final BlockPos at = scaffold.staged();
             scaffold.keepTicking(at);
             scaffold.pad(at);
             standAt(giant, level, at, 0);
@@ -939,8 +987,9 @@ public final class ArenaGiantTests
         final ServerLevel level = ArenaImporter.level(server, arena);
         final ServerPlayer giant = fighter(helper, null);
         final Scaffold scaffold = new Scaffold(level);
+        helper.runAfterDelay(JOINED - STAGE_TICKS, () -> scaffold.stage(giant.blockPosition()));
         helper.runAfterDelay(JOINED, () -> step(() -> {
-            final BlockPos at = giant.blockPosition();
+            final BlockPos at = scaffold.staged();
             scaffold.pad(at);
             standAt(giant, level, at, 0);
             rage(helper, giant);
