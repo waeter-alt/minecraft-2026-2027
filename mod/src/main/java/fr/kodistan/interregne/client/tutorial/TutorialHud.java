@@ -122,7 +122,10 @@ public final class TutorialHud
           : font.split(Component.literal(caisses + (caisses > 1 ? " caisses en attente" : " caisse en attente") + " : fais de la place dans l'entrepôt."), textW);
         final List<FormattedCharSequence> skip = font.split(Component.literal(SKIP_LINE), textW);
 
-        final int headH = Math.max(ICON, 2 * LINE);
+        // The title wraps beside the icon: cut, it read « Hôtel de ville ni… »
+        final int tw = cw - 2 * PAD - ICON - 4;
+        final List<FormattedCharSequence> title = font.split(Component.literal(card.title()), tw);
+        final int headH = Math.max(ICON, (1 + title.size()) * LINE);
         final int ch = PAD + headH + 3 + (action.size() + status.size() + crates.size()) * LINE + 2 + skip.size() * LINE + PAD - 2;
         final int x = 4;
         final int y = Math.max(4, (height - ch) / 2);
@@ -130,9 +133,11 @@ public final class TutorialHud
         InterregneHud.roundedPlate(graphics, x, y, x + cw, y + ch, Palette.PAPER, Palette.EDGE, Palette.PAPER_LIGHT);
         graphics.renderItem(card.icon(), x + PAD, y + PAD);
         final int tx = x + PAD + ICON + 4;
-        final int tw = x + cw - PAD - tx;
         graphics.drawString(font, Ui.fit(font, "Étape " + ClientTutorial.number(card.etape()) + "/" + ClientTutorial.total(), tw), tx, y + PAD, Palette.MUTED, false);
-        graphics.drawString(font, Ui.fit(font, card.title(), tw), tx, y + PAD + LINE, Palette.INK, false);
+        for (int i = 0; i < title.size(); i++)
+        {
+            graphics.drawString(font, title.get(i), tx, y + PAD + (1 + i) * LINE, Palette.INK, false);
+        }
         int ly = y + PAD + headH + 3;
         for (final FormattedCharSequence line : action)
         {

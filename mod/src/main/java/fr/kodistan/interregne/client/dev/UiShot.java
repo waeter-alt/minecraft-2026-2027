@@ -983,7 +983,7 @@ public final class UiShot
                 note("spot " + shown.anchor() + " " + rect.x() + " " + rect.y() + " " + rect.width() + " " + rect.height());
             }
         }
-        bubble(mc, screen, shown, rect);
+        bubble(screen, shown, rect);
 
         if (shown.explain())
         {
@@ -1066,56 +1066,36 @@ public final class UiShot
         return out.toString();
     }
 
-    /**
-     * The bubble as the overlay lays it out ({@code Overlay.place}, same sizes): wholly on screen, off its target.
+        /**
+     * The bubble the overlay drew last: wholly on screen, off its target. Measured on the real placement: a fixed
+     * width reported bubbles as cut that the overlay had narrowed to fit.
      */
-    private static void bubble(final Minecraft mc, final Screen screen, final Guides.Shown shown, @Nullable final Anchors.Rect rect)
+    private static void bubble(final Screen screen, final Guides.Shown shown, @Nullable final Anchors.Rect rect)
     {
-        final Font font = mc.font;
-        final int width = screen.width;
-        final int height = screen.height;
-        int side = -1;
-        String text = shown.text();
-        if (rect != null && rect.hidden() == 0)
+        final BubblePlacement.Placement at = Overlay.lastPlacement(screen);
+        if (at == null)
         {
-            side = (int) overlay("roomiest", new Class<?>[] {Anchors.Rect.class, int.class, int.class}, rect, width, height);
+            problem("pas de bulle dessinée");
+            return;
         }
-        else if (rect != null)
+        final String box = at.x() + " " + at.y() + " " + at.width() + " " + at.height();
+        if (at.x() < 0 || at.y() < 0 || at.x() + at.width() > screen.width || at.y() + at.height() > screen.height)
         {
-            text = "Fais défiler. " + text;
-            side = rect.hidden() < 0 ? 2 : 3;
+            problem("bubble-cut " + box + " (écran " + screen.width + "x" + screen.height + ")");
         }
-        final int bw = Math.max(60, Math.min(180, width - 2 * 4 - 8));
-        final int lines = font.split(Component.literal(text), bw - 2 * 6).size();
-        final int bh = 6 + 10 + lines * 10 + 2 + 10 + 6 - 2;
-        final int[] at = (int[]) overlay("place", new Class<?>[] {Anchors.Rect.class, int.class, int.class, int.class, int.class, int.class}, rect, side, bw, bh, width,
-          height);
-        final String box = at[0] + " " + at[1] + " " + bw + " " + bh;
-        if (at[0] < 0 || at[1] < 0 || at[0] + bw > width || at[1] + bh > height)
-        {
-            problem("bubble-cut " + box + " (écran " + width + "x" + height + ")");
-        }
-        else if (rect != null && rect.hidden() == 0 && at[0] < rect.x() + rect.width() && rect.x() < at[0] + bw && at[1] < rect.y() + rect.height() && rect.y() < at[1] + bh)
+        else if (Overlay.lastOverSpot(screen))
         {
             problem("bubble-over-spot " + box + " couvre " + shown.anchor());
+        }
+        else if (rect != null && rect.hidden() == 0 && at.x() < rect.x() + rect.width() && rect.x() < at.x() + at.width()
+                   && at.y() < rect.y() + rect.height() && rect.y() < at.y() + at.height())
+        {
+            // Only a large zone lets the bubble sit on it, off its core (BubblePlacement): to judge on the capture
+            note("bubble " + box + " (sur la grande zone " + shown.anchor() + ", hors de son cœur)");
         }
         else
         {
             note("bubble " + box);
-        }
-    }
-
-    private static Object overlay(final String method, final Class<?>[] types, final Object... args)
-    {
-        try
-        {
-            final java.lang.reflect.Method m = Overlay.class.getDeclaredMethod(method, types);
-            m.setAccessible(true);
-            return m.invoke(null, args);
-        }
-        catch (final ReflectiveOperationException e)
-        {
-            throw new IllegalStateException("Overlay." + method + ": " + e);
         }
     }
 
@@ -1247,6 +1227,29 @@ public final class UiShot
         /** The plan's spots around the spawn, one per building, west and north/south first (the Marché impérial is east). */
         private static final int[][] PLAN = {{-34, 0}, {0, -34}, {0, 34}, {-34, -34}, {-34, 34}, {-68, 0}, {-68, -34}, {-68, 34}, {0, -68}, {0, 68},
           {-34, -68}, {-34, 68}, {34, -34}, {34, 34}, {-68, -68}, {-68, 68}, {34, -68}, {34, 68}, {68, -34}, {68, 34}};
+
+        /**
+         * Spots tried once {@link #PLAN} is used up (refused footprints eat it: one run stopped at the tavern): every 17
+         * blocks around the spawn, west first, the nearest first.
+         */
+        private static final List<int[]> FALLBACK = fallbackPlan();
+
+        private static List<int[]> fallbackPlan()
+        {
+            final List<int[]> cells = new ArrayList<>();
+            for (int dx = -102; dx <= 102; dx += 17)
+            {
+                for (int dz = -102; dz <= 102; dz += 17)
+                {
+                    if (Math.abs(dx) >= 26 || Math.abs(dz) >= 26)
+                    {
+                        cells.add(new int[] {dx, dz});
+                    }
+                }
+            }
+            cells.sort(java.util.Comparator.<int[]>comparingInt(c -> c[0] > 0 ? 1 : 0).thenComparingInt(c -> c[0] * c[0] + c[1] * c[1]));
+            return cells;
+        }
 
         /** Last step to play; 0 when no rejeu runs. */
         static int limit;
@@ -1585,6 +1588,7 @@ public final class UiShot
                     startShoot(null, ClientTutorial.number(etape), etape.id(), "monde", ++worldShots);
                     return;
                 }
+                keepStyle();
                 if (++uses > 6)
                 {
                     stuck(etape, "la baguette n'ouvre pas le catalogue");
@@ -1653,8 +1657,33 @@ public final class UiShot
         }
 
         /**
-         * The plan's spot for this placing: the spawn for the town hall, then the first spot of {@link #PLAN} far from every
-         * hut and inside the colony.
+         * The style every placing is played in. Left to chance, a run stopped at the farm: in 7 styles (Ancient Athens,
+         * Shire, Colonial…) the farm's plan holds a scarecrow and the server refuses it.
+         */
+        private static final String STYLE = "Fortress";
+
+        private static void keepStyle()
+        {
+            final var selected = com.ldtteam.structurize.storage.StructurePacks.getSelectedPack();
+            if (selected != null && STYLE.equals(selected.getName()))
+            {
+                return;
+            }
+            for (final var pack : com.ldtteam.structurize.storage.StructurePacks.getPackMetas())
+            {
+                if (STYLE.equals(pack.getName()))
+                {
+                    note("style " + (selected == null ? "aucun" : selected.getName()) + " remplacé par " + STYLE);
+                    com.ldtteam.structurize.storage.StructurePacks.switchSelectedPack(pack);
+                    return;
+                }
+            }
+            problem("style " + STYLE + " introuvable");
+        }
+
+        /**
+         * The plan's spot for this placing: the spawn for the town hall, then the first spot of {@link #PLAN}, then of
+         * {@link #FALLBACK}, far from every hut and inside the colony.
          */
         @Nullable
         private static BlockPos planCell(final Minecraft mc, final Parcours.Etape etape)
@@ -1672,7 +1701,9 @@ public final class UiShot
                     huts.add(building.getPosition());
                 }
             }
-            for (final int[] cell : PLAN)
+            final List<int[]> cells = new ArrayList<>(List.of(PLAN));
+            cells.addAll(FALLBACK);
+            for (final int[] cell : cells)
             {
                 final int x = spawn.getX() + cell[0];
                 final int z = spawn.getZ() + cell[1];

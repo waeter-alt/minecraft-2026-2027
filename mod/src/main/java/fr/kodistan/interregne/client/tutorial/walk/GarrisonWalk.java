@@ -37,8 +37,8 @@ public final class GarrisonWalk
         steps.add(GuideStep.explain(WINDOW, Anchors.GARRISON_PLACES,
           "L'Académie forme tes légionnaires. Chaque recrue prend une place dans la garnison : la caserne et les tours de garde en donnent."));
         // GarrisonBody: « Niveau des recrues : n. Montez l'académie de combat pour des recrues plus fortes, et plus chères. »
-        // (Garrison.troopLevel, Garrison.PRICE)
-        steps.add(GuideStep.explain(WINDOW, null,
+        // (Garrison.troopLevel, Garrison.PRICE). The next level's panel is lit: that is where the Académie is upgraded
+        steps.add(GuideStep.explain(WINDOW, Anchors.HUT_LEVEL,
           "Les recrues ont le niveau de l'Académie : améliore-la pour des recrues plus fortes, et plus chères."));
         return steps;
     }

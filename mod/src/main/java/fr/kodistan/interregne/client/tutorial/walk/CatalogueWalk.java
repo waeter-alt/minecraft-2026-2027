@@ -84,7 +84,7 @@ public final class CatalogueWalk
         // CatalogueScreen.renderDetail: the chosen card's description, price and site length, the first constructions of
         // the course accelerated (TutorialSpeed, ClientTutorial.isAccelerated)
         steps.add(GuideStep.explain(CATALOGUE, Anchors.CATALOGUE_DESCRIPTION,
-          "Voici " + name + " : à quoi il sert. Son prix et la durée du chantier sont juste en dessous."));
+          "Voici " + name + " : sa description, son prix et la durée du chantier."));
         steps.add(GuideStep.action(CATALOGUE, Anchors.CATALOGUE_PLACE, placeText(etape), BuildMode::active));
         return steps;
     }

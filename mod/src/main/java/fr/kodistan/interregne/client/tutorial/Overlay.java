@@ -585,19 +585,6 @@ public final class Overlay
         return drawnNow(screen) && frameOverSpot;
     }
 
-    /**
-     * The 1st version's placement, kept for the test tools' reflection until they move to {@link #lastPlacement}: the
-     * bubble drawn last, or the top left.
-     *
-     * @deprecated the bubble is placed by {@link BubblePlacement}
-     */
-    @Deprecated
-    static int[] place(@Nullable final Anchors.Rect rect, final int side, final int bw, final int bh, final int width, final int height)
-    {
-        final BubblePlacement.Placement at = lastPlacement(Minecraft.getInstance().screen);
-        return at == null ? new int[] {MARGIN, MARGIN} : new int[] {at.x(), at.y()};
-    }
-
     private static boolean inside(final Anchors.Rect rect, final int[] panel)
     {
         return rect.x() >= panel[0] && rect.y() >= panel[1] && rect.x() + rect.width() <= panel[0] + panel[2] && rect.y() + rect.height() <= panel[1] + panel[3];
