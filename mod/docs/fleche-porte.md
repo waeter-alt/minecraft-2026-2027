@@ -27,7 +27,19 @@ Chantier `tutoriel-1b`, retour 8 de Duncan. Dans le mode construction, le fantô
   - `tuto-porte-caledonia`, `tuto-porte-medievaloak`, `tuto-porte-savane` : la hutte du bûcheron dans trois styles ;
   - `tuto-porte-caledonia-r90` : la même hutte qu'en Calédonie, tournée de 90°. La caméra est la même que pour `caledonia` : on doit voir le bâtiment et la flèche tourner ensemble ;
   - `tuto-porte-desaccord-1` à `-5` : 5 plans où `DoorSide` et la règle de la baie seule ne donnent pas le même côté, tirés au hasard parmi des bâtiments différents (graine 20261214). La flèche doit être devant la vraie porte.
-- Chaque cible pose le fantôme sur le sol le plus plat à 30 blocs du joueur. Elle le regarde de haut, entre le côté de la porte et ce côté tourné d'un quart. Le journal du client écrit une ligne `PorteShots <nom>: … -> door side <côté>` par cible.
+- Chaque cible pose le fantôme sur le sol le plus plat à 30 blocs du joueur, caméra à 24 blocs. Les styles sont vus de haut, entre le côté de la porte et ce côté tourné d'un quart (même vue pour `caledonia` et `caledonia-r90`). Les désaccords sont vus bien en face du côté trouvé. Le journal du client écrit une ligne `PorteShots <nom>: … -> door side <côté>` par cible.
+
+## Résultat du contrôle (2026-12-14, monde SandboxV2, `1553x1011@2`)
+
+- Côtés lus en jeu identiques à ceux du test catalogue : Calédonie sud, puis ouest une fois tournée de 90° ; Medieval Oak nord ; Urban Savanna est ; désaccords est, nord, nord, est, sud.
+- `caledonia` et `caledonia-r90` : la porte est visible derrière la flèche, et la flèche suit le quart de tour du bâtiment.
+- Désaccords :
+  - 1, tamiseur de Calédonie : une vraie porte, visible derrière la flèche ;
+  - 2, forge inca : une baie ouverte entre deux piliers ;
+  - 3, fonderie inca : le bloc de hutte est sur la façade, côté champ ;
+  - 4, mécanicien pagode : le bloc de hutte est sous l'avant-toit ouvert ;
+  - 5, tour de garde Urban Birch : rien de lisible à cette distance (murs pleins vus d'en haut), le côté n'est ni confirmé ni infirmé.
+- Captures : `run/client/uishot/tuto1b-d2/` (non versionnées).
 - Ce ne sont pas des captures du tuto : le tuto reste suspendu, comme pour une capture ordinaire.
 
 ## Limites connues
