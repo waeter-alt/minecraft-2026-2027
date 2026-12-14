@@ -88,6 +88,8 @@ import java.util.function.Supplier;
  * <li>{@code tuto[:<guide>[:<sous-étape>]]}, {@code tuto-premiere-2e}, {@code tuto-fleche-dessus}, {@code tuto-fleche-bord}: the
  * tutorial's overlay, HUD card and world arrows, in a forced state ({@link #tuto}). Every other target runs with the
  * tutorial suspended.</li>
+ * <li>{@code tuto-rejeu[:<n>]}: not a list of targets but the whole course played as a player, on a fresh copy of
+ * {@code Tuto_premiere_connexion}; {@code UiShot} runs it itself ({@code UiShot.Rejeu}).</li>
  * </ul>
  * Names of the real colony's data are captured as they are; fake states exist where the real colony can't show them.
  */

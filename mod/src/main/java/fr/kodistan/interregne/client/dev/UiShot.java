@@ -15,6 +15,7 @@ import fr.kodistan.interregne.client.tutorial.Guides;
 import fr.kodistan.interregne.client.tutorial.Overlay;
 import fr.kodistan.interregne.client.tutorial.Signals;
 import fr.kodistan.interregne.client.tutorial.WorldArrows;
+import fr.kodistan.interregne.tutorial.Parcours;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.Font;
@@ -76,6 +77,9 @@ import java.util.stream.Stream;
  * ({@code clic hors zone refusé}, else {@code ! clic hors zone non vu} or {@code ! clic hors zone accepté}). The
  * tutorial's clicks go through {@link SimulatedMouse}, so the overlay sees them as a real mouse's. See
  * {@link UiScenarios#tuto}.
+ * <p>
+ * {@code screen=tuto-rejeu[:<n>]} (with {@code dossier=<sous-dossier>}, default {@code tuto-rejeu}) plays the course for real
+ * from a new player's arrival, up to step {@code n}: see {@link Rejeu}.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID, value = Dist.CLIENT)
 public final class UiShot
@@ -86,7 +90,7 @@ public final class UiShot
 
     private enum Phase
     {
-        IDLE, LOADING, APPLY, WAIT, DONE
+        IDLE, LOADING, APPLY, WAIT, REJEU, DONE
     }
 
     private record Size(int width, int height, int scale)
@@ -194,6 +198,7 @@ public final class UiShot
                 case LOADING -> load(mc);
                 case APPLY -> apply(mc);
                 case WAIT -> capture(mc);
+                case REJEU -> Rejeu.tick(mc);
                 case DONE -> finish(mc);
             }
         }
@@ -238,6 +243,7 @@ public final class UiShot
             }
         }
         Files.createDirectories(out);
+        Rejeu.limit = 0;
 
         report.clear();
         jobs.clear();
@@ -254,6 +260,10 @@ public final class UiShot
         final String[] hover = props.getProperty("hover", "-1000,-1000").split(",");
         DevOverrides.hover = new int[] {Integer.parseInt(hover[0].trim()), Integer.parseInt(hover[1].trim())};
         baseHover = DevOverrides.hover;
+        if (screen.equals("tuto-rejeu") || screen.startsWith("tuto-rejeu:"))
+        {
+            Rejeu.prepare(screen, props.getProperty("dossier", "tuto-rejeu").trim());
+        }
         for (final String spec : props.getProperty("sizes", DEFAULT_SIZES).split(","))
         {
             final String[] parts = spec.trim().split("[x@]");
@@ -293,6 +303,17 @@ public final class UiShot
             {
                 worldAsked = true;
                 mc.createWorldOpenFlows().openWorld(world, () -> mc.setScreen(new TitleScreen()));
+            }
+            return;
+        }
+        if (Rejeu.limit > 0)
+        {
+            // A new player in a new world: no colony yet, only the tutorial's state from the server
+            if (Rejeu.ready(ticks))
+            {
+                Rejeu.begin(mc);
+                ticks = 0;
+                phase = Phase.REJEU;
             }
             return;
         }
@@ -1154,6 +1175,11 @@ public final class UiShot
         try
         {
             Files.write(dir().resolve("done.txt"), report, StandardCharsets.UTF_8);
+            if (Rejeu.limit > 0)
+            {
+                Files.write(Rejeu.out().resolve("done.txt"), report, StandardCharsets.UTF_8);
+                Rejeu.limit = 0;
+            }
         }
         catch (final IOException e)
         {
@@ -1165,6 +1191,737 @@ public final class UiShot
         if (quit)
         {
             mc.stop();
+        }
+    }
+
+    // --- tuto-rejeu: the whole course played as a player (conception 5.17) ---
+
+    /**
+     * {@code screen=tuto-rejeu[:<n>]}: the course played from a new player's first arrival, on a fresh copy of
+     * {@code Tuto_premiere_connexion} ({@code tools/tuto_world.sh}), up to step {@code n} (all 21 by default). Nothing is forced:
+     * the tutorial's real state comes from the server, every click on a screen goes through {@link SimulatedMouse} (so the
+     * overlay judges it as a real mouse's), the wand and the hut blocks are used as a right click does
+     * ({@code gameMode.useItem}, {@code useItemOn}). The only shortcut is {@code /tp}: onto the plan's spot before a
+     * placing, two to four blocks from a hut block before clicking it.
+     * <p>
+     * Each new bubble is captured at GUI scales 2, 3 and 4 (1553x1011), into {@code uishot/<dossier>/}
+     * ({@code <nnn>-<step n°>_<step>-<guide>-<index>_s<scale>.png}), with under it in {@code done.txt}: the sub-step,
+     * {@code spot} or {@code ! nospot}, {@code bubble} or {@code ! bubble-cut} / {@code ! bubble-over-spot}, then a click far
+     * from the target ({@code clic hors zone refusé}, else {@code ! clic hors zone …}). The world is captured too before each
+     * placing (the HUD card) and after each {@code /tp} to a hut block (the arrow on it, {@code -monde-}). A screen that opens
+     * with no click in the 2 s before it writes {@code ! écran ouvert seul}. The run ends with {@code rejeu : n/<limit> étapes
+     * faites}, or the step where it got stuck. {@code tools/planche.py} then makes one sheet per step.
+     */
+    static final class Rejeu
+    {
+        private static final int[] SCALES = {2, 3, 4};
+        private static final int WIDTH = 1553;
+        private static final int HEIGHT = 1011;
+        /** Ticks between two moves of the player. */
+        private static final int MOVE_TICKS = 12;
+        /** Moves on the same sub-step before the run is declared stuck. */
+        private static final int MAX_MOVES = 15;
+        /** Longest a step may take (sites included) before the run is declared stuck: 5 min. */
+        private static final int STEP_TICKS = 20 * 300;
+        /** A screen with no guide is closed (Échap) after this long: 25 s, more than a game of the Dépôt or the Mine. */
+        private static final int UNGUIDED_TICKS = 20 * 25;
+        /** The same, once the step it was opened for is done (the visit read): the player closes it at once. */
+        private static final int DONE_SCREEN_TICKS = 40;
+        /** After a screen closes, before acting in the world: the site appears in the colony's view (Guides.PLACE_WAIT_MS). */
+        private static final int AFTER_SCREEN_TICKS = 70;
+        /** A screen opening this long after the last click (or use, or Valider) opened by itself. */
+        private static final int ALONE_TICKS = 40;
+        /** The plan's spots around the spawn, one per building, west and north/south first (the Marché impérial is east). */
+        private static final int[][] PLAN = {{-34, 0}, {0, -34}, {0, 34}, {-34, -34}, {-34, 34}, {-68, 0}, {-68, -34}, {-68, 34}, {0, -68}, {0, 68},
+          {-34, -68}, {-34, 68}, {34, -34}, {34, 34}, {-68, -68}, {-68, 68}, {34, -68}, {34, 68}, {68, -34}, {68, 34}};
+
+        /** Last step to play; 0 when no rejeu runs. */
+        static int limit;
+        private static String folder = "tuto-rejeu";
+        private static int ticks;
+        private static int readySince;
+        private static int nextAt;
+        @Nullable
+        private static BlockPos spawn;
+        private static int lastNumber;
+        private static int stepStart;
+        private static int lastAction;
+        @Nullable
+        private static Screen lastScreen;
+        /** The step under way when the open screen appeared. */
+        private static int screenStep;
+        private static int unguidedSince;
+        @Nullable
+        private static String lastKey;
+        private static int moves;
+        private static int seq;
+        private static int worldShots;
+        private static boolean worldShot;
+        private static boolean placeReady;
+        @Nullable
+        private static BlockPos arrived;
+        private static int uses;
+        @Nullable
+        private static String waitingFor;
+
+        // The capture under way
+        private static boolean shooting;
+        private static int shootIndex;
+        private static boolean scaleSet;
+        @Nullable
+        private static Guides.Shown shot;
+        private static String shotName = "";
+
+        private Rejeu()
+        {
+        }
+
+        static Path out()
+        {
+            return dir().resolve(folder);
+        }
+
+        static void prepare(final String screen, final String dossier) throws IOException
+        {
+            limit = screen.contains(":") ? Integer.parseInt(screen.substring(screen.indexOf(':') + 1).trim()) : Parcours.steps(Parcours.Chapitre.COLONIE).size();
+            folder = dossier.isEmpty() ? "tuto-rejeu" : dossier;
+            readySince = 0;
+            final Path out = out();
+            for (final Path toClean : new Path[] {out, out.resolve("planches")})
+            {
+                if (Files.isDirectory(toClean))
+                {
+                    try (Stream<Path> files = Files.list(toClean))
+                    {
+                        for (final Path file : files.filter(Files::isRegularFile).toList())
+                        {
+                            Files.delete(file);
+                        }
+                    }
+                }
+            }
+            Files.createDirectories(out);
+        }
+
+        /** The world open and the tutorial's state received, then 3 s for the starting kit and the HUD. */
+        static boolean ready(final int loadTicks)
+        {
+            if (ClientTutorial.state() == null)
+            {
+                return false;
+            }
+            if (readySince == 0)
+            {
+                readySince = Math.max(1, loadTicks);
+            }
+            return loadTicks - readySince >= 60;
+        }
+
+        static void begin(final Minecraft mc)
+        {
+            ArrierePlan.redimensionner(mc.getWindow().getWindow(), WIDTH, HEIGHT);
+            mc.options.guiScale().set(SCALES[0]);
+            mc.resizeDisplay();
+            ClientTutorial.setSuspended(false);
+            mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+            spawn = mc.player.blockPosition();
+            ticks = 0;
+            nextAt = 20;
+            lastNumber = -1;
+            stepStart = 0;
+            lastAction = 0;
+            lastScreen = mc.screen;
+            unguidedSince = -1;
+            lastKey = null;
+            moves = 0;
+            seq = 0;
+            worldShots = 0;
+            worldShot = false;
+            placeReady = false;
+            arrived = null;
+            uses = 0;
+            waitingFor = null;
+            shooting = false;
+            report.add("Rejeu du parcours, étapes 1 à " + limit + ", joueur arrivé en " + spawn.toShortString() + ", captures dans uishot/" + folder);
+        }
+
+        static void tick(final Minecraft mc) throws IOException
+        {
+            ticks++;
+            if (mc.player == null || mc.level == null)
+            {
+                end("! rejeu : le monde s'est fermé");
+                return;
+            }
+            watchScreen(mc);
+            if (shooting)
+            {
+                shoot(mc);
+                return;
+            }
+            if (ticks < nextAt)
+            {
+                return;
+            }
+            final Parcours.Etape etape = ClientTutorial.current();
+            final int number = etape == null ? ClientTutorial.total() + 1 : ClientTutorial.number(etape);
+            if (number != lastNumber)
+            {
+                if (lastNumber > 0)
+                {
+                    report.add("étape " + lastNumber + " faite en " + (ticks - stepStart) / 20 + " s");
+                }
+                lastNumber = number;
+                stepStart = ticks;
+                worldShot = false;
+                placeReady = false;
+                arrived = null;
+                uses = 0;
+                waitingFor = null;
+                if (number <= limit && etape != null)
+                {
+                    report.add("--- étape " + number + "/" + ClientTutorial.total() + " " + etape.id() + " ---");
+                }
+            }
+            if (number > limit)
+            {
+                end("rejeu : " + limit + "/" + limit + " étapes faites");
+                return;
+            }
+            if (ticks - stepStart > STEP_TICKS)
+            {
+                stuck(etape, "plus de " + STEP_TICKS / 20 + " s sur l'étape");
+                return;
+            }
+            if (mc.screen != null)
+            {
+                onScreen(mc, mc.screen, etape);
+            }
+            else
+            {
+                inWorld(mc, etape);
+            }
+        }
+
+        // --- On a screen ---
+
+        private static void onScreen(final Minecraft mc, final Screen screen, final Parcours.Etape etape)
+        {
+            if (screen instanceof com.ldtteam.blockui.BOScreen bo)
+            {
+                // MineColonies' founding covenant, the answer to Valider of the town hall: the accepted exception
+                final com.ldtteam.blockui.Pane create = pane(bo.getWindow(), "create");
+                if (create != null)
+                {
+                    create.handleClick(create.getX() + create.getWidth() / 2.0, create.getY() + create.getHeight() / 2.0);
+                    note("fondation : « create » cliqué sur la fenêtre de MineColonies");
+                    acted(40);
+                    return;
+                }
+            }
+            if (screen instanceof net.minecraft.client.gui.screens.DeathScreen)
+            {
+                problem("le joueur est mort (étape " + lastNumber + ") : réapparition");
+                mc.player.respawn();
+                mc.setScreen(null);
+                acted(60);
+                return;
+            }
+            final Guides.Shown shown = Guides.shown(screen);
+            if (shown == null)
+            {
+                final int patience = screenStep != lastNumber ? DONE_SCREEN_TICKS : UNGUIDED_TICKS;
+                if (unguidedSince < 0)
+                {
+                    unguidedSince = ticks;
+                }
+                else if (ticks - unguidedSince > patience)
+                {
+                    note("écran sans guide " + screen.getClass().getSimpleName() + " fermé (Échap) après " + patience / 20 + " s"
+                         + (screenStep != lastNumber ? ", son étape faite" : ""));
+                    screen.onClose();
+                    unguidedSince = -1;
+                    acted(20);
+                }
+                return;
+            }
+            unguidedSince = -1;
+            final String key = shown.guideId() + "|" + shown.segment() + "#" + shown.local();
+            if (!key.equals(lastKey))
+            {
+                lastKey = key;
+                moves = 0;
+                startShoot(shown, ClientTutorial.number(etape), etape.id(), shown.segment(), shown.local());
+                return;
+            }
+            if (++moves > MAX_MOVES)
+            {
+                stuck(etape, "sous-étape « " + describe(shown) + " » jamais passée après " + MAX_MOVES + " essais");
+                return;
+            }
+            if (shown.explain())
+            {
+                if (clickNext(mc))
+                {
+                    acted(MOVE_TICKS);
+                }
+                return;
+            }
+            final Anchors.Rect rect = shown.anchor() == null ? null : Anchors.get(shown.anchor());
+            if (rect != null && rect.hidden() != 0)
+            {
+                screen.mouseScrolled(rect.centerX(), rect.y(), 0, rect.hidden() > 0 ? -1 : 1);
+                nextAt = ticks + 3;
+                return;
+            }
+            if (rect != null)
+            {
+                final int[] at = clickPoint(shown.anchor(), rect);
+                SimulatedMouse.click(screen, at[0], at[1]);
+                acted(MOVE_TICKS);
+                return;
+            }
+            if (screen instanceof BuildModeScreen && !BuildMode.placed())
+            {
+                // « Clique sur le sol »: under the camera, which the /tp put over the plan's spot; a 2nd habitation a bit aside
+                final int aside = Math.min(4, ClientTutorial.placed(etape.building())) * 40;
+                SimulatedMouse.click(screen, screen.width / 2.0 - aside, screen.height / 2.0);
+                acted(MOVE_TICKS * 2);
+                return;
+            }
+            // An action with no target on this screen (the server's answer, a game under way): wait
+            nextAt = ticks + MOVE_TICKS;
+        }
+
+        // --- In the world ---
+
+        private static void inWorld(final Minecraft mc, final Parcours.Etape etape)
+        {
+            lastKey = null;
+            if (Guides.courseGuide() == null)
+            {
+                waiting("chantier en cours ou réponse du serveur");
+                return;
+            }
+            waitingFor = null;
+            final boolean placing = etape.kind() == Parcours.Kind.BUILDING && etape.building() != null && (etape.counts() || etape.level() <= 1)
+                                    && !ClientTutorial.objectiveDone(etape.id());
+            if (placing)
+            {
+                if (!placeReady)
+                {
+                    placeReady = true;
+                    final BlockPos cell = planCell(mc, etape);
+                    if (cell != null && !cell.equals(mc.player.blockPosition()))
+                    {
+                        mc.player.connection.sendCommand("tp @s " + cell.getX() + " " + cell.getY() + " " + cell.getZ());
+                        note("/tp sur la place du plan " + cell.toShortString() + " pour " + etape.building());
+                        nextAt = ticks + 30;
+                        return;
+                    }
+                }
+                if (!worldShot)
+                {
+                    worldShot = true;
+                    startShoot(null, ClientTutorial.number(etape), etape.id(), "monde", ++worldShots);
+                    return;
+                }
+                if (++uses > 6)
+                {
+                    stuck(etape, "la baguette n'ouvre pas le catalogue");
+                    return;
+                }
+                if (!select(mc, true))
+                {
+                    stuck(etape, "pas de baguette de construction dans la barre d'outils");
+                    return;
+                }
+                mc.gameMode.useItem(mc.player, net.minecraft.world.InteractionHand.MAIN_HAND);
+                note("baguette utilisée (clic droit)");
+                acted(30);
+                return;
+            }
+            final BlockPos target = Guides.worldTarget();
+            if (target == null)
+            {
+                waiting("pas encore de cible dans le monde");
+                return;
+            }
+            if (!target.equals(arrived))
+            {
+                final BlockPos feet = standNear(mc, target);
+                if (feet == null)
+                {
+                    stuck(etape, "aucune place libre près du bloc de hutte " + target.toShortString());
+                    return;
+                }
+                arrived = target;
+                worldShot = false;
+                final double dx = target.getX() + 0.5 - (feet.getX() + 0.5);
+                final double dy = target.getY() + 0.5 - (feet.getY() + mc.player.getEyeHeight());
+                final double dz = target.getZ() + 0.5 - (feet.getZ() + 0.5);
+                final float yaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0);
+                final float pitch = (float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
+                mc.player.connection.sendCommand(String.format(java.util.Locale.ROOT, "tp @s %.1f %d %.1f %.1f %.1f", feet.getX() + 0.5, feet.getY(), feet.getZ() + 0.5,
+                  yaw, pitch));
+                note("/tp à " + Math.round(Math.sqrt(feet.distSqr(target))) + " blocs du bloc de hutte " + target.toShortString() + ", regard vers lui");
+                nextAt = ticks + 30;
+                return;
+            }
+            if (!worldShot)
+            {
+                worldShot = true;
+                startShoot(null, ClientTutorial.number(etape), etape.id(), "monde", ++worldShots);
+                return;
+            }
+            if (++uses > 6)
+            {
+                stuck(etape, "le clic droit sur le bloc de hutte " + target.toShortString() + " n'ouvre rien");
+                return;
+            }
+            select(mc, false);
+            final Vec3 eye = mc.player.getEyePosition();
+            final net.minecraft.core.Direction face = net.minecraft.core.Direction.getNearest(eye.x - (target.getX() + 0.5), eye.y - (target.getY() + 0.5),
+              eye.z - (target.getZ() + 0.5));
+            final Vec3 hit = Vec3.atCenterOf(target).add(Vec3.atLowerCornerOf(face.getNormal()).scale(0.5));
+            mc.gameMode.useItemOn(mc.player, net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.phys.BlockHitResult(hit, face, target, false));
+            note("clic droit sur le bloc de hutte " + target.toShortString() + " (main vide)");
+            acted(30);
+        }
+
+        /**
+         * The plan's spot for this placing: the spawn for the town hall, then the first spot of {@link #PLAN} far from every
+         * hut and inside the colony.
+         */
+        @Nullable
+        private static BlockPos planCell(final Minecraft mc, final Parcours.Etape etape)
+        {
+            if ("townhall".equals(etape.building()) || spawn == null)
+            {
+                return spawn;
+            }
+            final IColonyView view = ClientTutorial.colony();
+            final List<BlockPos> huts = new ArrayList<>();
+            if (view != null)
+            {
+                for (final var building : view.getBuildings())
+                {
+                    huts.add(building.getPosition());
+                }
+            }
+            for (final int[] cell : PLAN)
+            {
+                final int x = spawn.getX() + cell[0];
+                final int z = spawn.getZ() + cell[1];
+                boolean free = true;
+                for (final BlockPos hut : huts)
+                {
+                    free &= Math.abs(hut.getX() - x) >= 26 || Math.abs(hut.getZ() - z) >= 26;
+                }
+                if (free && (view == null || view.isCoordInColony(mc.level, new BlockPos(x, spawn.getY(), z))))
+                {
+                    // A chunk the client has not loaded answers the world's bottom: never below the spawn (flat world)
+                    final int y = mc.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+                    return new BlockPos(x, Math.max(y, spawn.getY()), z);
+                }
+            }
+            problem("plan : plus de place libre dans la colonie, pose sur place");
+            return mc.player.blockPosition();
+        }
+
+        /**
+         * Where to stand to click a hut block: a free floor 2 to 4 blocks away whose eye sees the hut block first, the
+         * nearest to 2.5 blocks; under a roof first (inside the building).
+         */
+        @Nullable
+        private static BlockPos standNear(final Minecraft mc, final BlockPos hut)
+        {
+            BlockPos best = null;
+            double bestScore = Double.MAX_VALUE;
+            for (int dx = -4; dx <= 4; dx++)
+            {
+                for (int dz = -4; dz <= 4; dz++)
+                {
+                    final double horizontal = Math.sqrt(dx * dx + dz * dz);
+                    if (horizontal < 2 || horizontal > 4)
+                    {
+                        continue;
+                    }
+                    for (int dy = -2; dy <= 1; dy++)
+                    {
+                        final BlockPos feet = hut.offset(dx, dy, dz);
+                        if (!free(mc, feet) || !free(mc, feet.above())
+                              || !mc.level.getBlockState(feet.below()).isFaceSturdy(mc.level, feet.below(), net.minecraft.core.Direction.UP))
+                        {
+                            continue;
+                        }
+                        final Vec3 eye = new Vec3(feet.getX() + 0.5, feet.getY() + 1.62, feet.getZ() + 0.5);
+                        final var clip = mc.level.clip(new net.minecraft.world.level.ClipContext(eye, Vec3.atCenterOf(hut),
+                          net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.NONE, mc.player));
+                        if (clip.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK || !clip.getBlockPos().equals(hut))
+                        {
+                            continue;
+                        }
+                        final double score = Math.abs(horizontal - 2.5) + Math.abs(dy) * 0.5 + (mc.level.canSeeSky(feet.above()) ? 2 : 0);
+                        if (score < bestScore)
+                        {
+                            bestScore = score;
+                            best = feet.immutable();
+                        }
+                    }
+                }
+            }
+            return best;
+        }
+
+        private static boolean free(final Minecraft mc, final BlockPos pos)
+        {
+            return mc.level.getBlockState(pos).getCollisionShape(mc.level, pos).isEmpty();
+        }
+
+        /**
+         * Takes the build wand (true) or an empty hand (false) in the hotbar. False when there is none.
+         */
+        private static boolean select(final Minecraft mc, final boolean wand)
+        {
+            final var inventory = mc.player.getInventory();
+            for (int slot = 0; slot < 9; slot++)
+            {
+                final var stack = inventory.getItem(slot);
+                if (wand ? stack.getItem() instanceof com.ldtteam.structurize.items.ItemBuildTool : stack.isEmpty())
+                {
+                    inventory.selected = slot;
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        @Nullable
+        private static com.ldtteam.blockui.Pane pane(final com.ldtteam.blockui.Pane pane, final String id)
+        {
+            if (!pane.isVisible())
+            {
+                return null;
+            }
+            if (id.equals(pane.getID()) && pane.isEnabled())
+            {
+                return pane;
+            }
+            if (pane instanceof com.ldtteam.blockui.views.View view)
+            {
+                for (final com.ldtteam.blockui.Pane child : view.getChildren())
+                {
+                    final com.ldtteam.blockui.Pane found = pane(child, id);
+                    if (found != null)
+                    {
+                        return found;
+                    }
+                }
+            }
+            return null;
+        }
+
+        // --- Captures ---
+
+        private static void startShoot(@Nullable final Guides.Shown shown, final int number, final String stepId, final String guide, final int index)
+        {
+            shooting = true;
+            shootIndex = 0;
+            scaleSet = false;
+            shot = shown;
+            seq++;
+            shotName = String.format(java.util.Locale.ROOT, "%03d-%02d_%s-%s-%d", seq, number, stepId, guide.replaceAll("[^A-Za-z0-9_]", "_"), index);
+        }
+
+        private static void shoot(final Minecraft mc) throws IOException
+        {
+            if (ticks < nextAt)
+            {
+                return;
+            }
+            if (shootIndex < SCALES.length)
+            {
+                if (!scaleSet)
+                {
+                    mc.options.guiScale().set(SCALES[shootIndex]);
+                    mc.resizeDisplay();
+                    scaleSet = true;
+                    nextAt = ticks + 6;
+                    return;
+                }
+                capture(mc, SCALES[shootIndex]);
+                scaleSet = false;
+                shootIndex++;
+                nextAt = ticks + 1;
+                return;
+            }
+            if (shootIndex == SCALES.length)
+            {
+                shootIndex++;
+                if (shot != null && startRefusal(mc))
+                {
+                    nextAt = ticks + 4;
+                    return;
+                }
+            }
+            else
+            {
+                endRefusal(mc);
+            }
+            if (refusalResult != null)
+            {
+                if (refusalResult[0].equals("!"))
+                {
+                    problem(refusalResult[1]);
+                }
+                else
+                {
+                    note(refusalResult[1]);
+                }
+                refusalResult = null;
+            }
+            shooting = false;
+            nextAt = ticks + 2;
+        }
+
+        private static void capture(final Minecraft mc, final int scale) throws IOException
+        {
+            final String name = shotName + "_s" + scale + ".png";
+            try (NativeImage image = Screenshot.takeScreenshot(mc.getMainRenderTarget()))
+            {
+                image.writeToFile(out().resolve(name));
+            }
+            final Screen screen = mc.screen;
+            final int real = (int) mc.getWindow().getGuiScale();
+            report.add(name + "  [" + (screen == null ? "none" : screen.getClass().getSimpleName()) + "]" + (real == scale ? "" : "  (échelle " + real + " au lieu de " + scale + ")"));
+            if (shot == null)
+            {
+                final Guides.Card card = Guides.card();
+                note(card == null ? "carte : aucune" : "carte « " + card.title() + " » : " + card.action() + (card.status() == null ? "" : " (" + card.status() + ")"));
+                if (scale == SCALES[0] && arrived != null && Guides.worldTarget() != null)
+                {
+                    arrow(mc, true);
+                }
+                return;
+            }
+            final Guides.Shown now = screen == null ? null : Guides.shown(screen);
+            if (now == null || !now.guideId().equals(shot.guideId()) || now.index() != shot.index())
+            {
+                problem("la bulle a changé pendant la capture : " + describe(now));
+                return;
+            }
+            note("tuto " + now.guideId() + " #" + now.index() + (now.explain() ? " (explication)" : " (action)") + " « " + shorten(now.text()) + " »");
+            if (now.anchor() != null)
+            {
+                final Anchors.Rect rect = Anchors.get(now.anchor());
+                if (rect == null)
+                {
+                    problem("nospot " + now.anchor());
+                }
+                else if (rect.hidden() != 0)
+                {
+                    note("spot-offscreen " + now.anchor() + " (« Fais défiler »)");
+                }
+                else
+                {
+                    note("spot " + now.anchor() + " " + rect.x() + " " + rect.y() + " " + rect.width() + " " + rect.height());
+                }
+            }
+            final ClickGate.Frame frame = Overlay.lastFrame(screen);
+            final BubblePlacement.Box bubble = frame.bubble();
+            if (bubble == null)
+            {
+                problem("pas de bulle dessinée");
+                return;
+            }
+            final String box = bubble.x() + " " + bubble.y() + " " + bubble.width() + " " + bubble.height();
+            if (bubble.x() < 0 || bubble.y() < 0 || bubble.x() + bubble.width() > screen.width || bubble.y() + bubble.height() > screen.height)
+            {
+                problem("bubble-cut " + box + " (écran " + screen.width + "x" + screen.height + ")");
+            }
+            else if (Overlay.lastOverSpot(screen))
+            {
+                problem("bubble-over-spot " + box + " couvre " + now.anchor());
+            }
+            else
+            {
+                note("bubble " + box + (now.explain() ? " ; « Suivant »" : ""));
+            }
+            if (now.explain() && frame.next() == null)
+            {
+                problem("explication sans « Suivant » dessiné");
+            }
+        }
+
+        // --- Bookkeeping ---
+
+        /**
+         * {@code ! écran ouvert seul}: a screen that appears with no click, use or Valider in the {@link #ALONE_TICKS} before
+         * it. The founding covenant and the farm's crop choice answer Valider: accepted exceptions (fiche, default 8).
+         */
+        private static void watchScreen(final Minecraft mc)
+        {
+            final Screen screen = mc.screen;
+            if (screen == lastScreen)
+            {
+                return;
+            }
+            lastScreen = screen;
+            unguidedSince = -1;
+            if (screen == null)
+            {
+                nextAt = Math.max(nextAt, ticks + AFTER_SCREEN_TICKS);
+                return;
+            }
+            screenStep = lastNumber;
+            placeReady = false;
+            final String name = screen.getClass().getSimpleName();
+            if (ticks - lastAction > ALONE_TICKS)
+            {
+                if (screen instanceof com.ldtteam.blockui.BOScreen || screen instanceof fr.kodistan.interregne.client.blocks.CropChoiceScreen)
+                {
+                    note("écran " + name + " ouvert " + (ticks - lastAction) / 20 + " s après la dernière action (exception acceptée : réponse à Valider)");
+                }
+                else
+                {
+                    problem("écran ouvert seul : " + name + " (" + (ticks - lastAction) / 20 + " s après la dernière action)");
+                }
+            }
+        }
+
+        private static void acted(final int wait)
+        {
+            lastAction = ticks;
+            nextAt = ticks + wait;
+        }
+
+        private static void waiting(final String why)
+        {
+            if (!why.equals(waitingFor))
+            {
+                waitingFor = why;
+                note("attente : " + why);
+            }
+            nextAt = ticks + 10;
+        }
+
+        private static void stuck(@Nullable final Parcours.Etape etape, final String why)
+        {
+            final int done = Math.max(0, Math.min(limit, lastNumber - 1));
+            problem("rejeu bloqué à l'étape " + lastNumber + (etape == null ? "" : " " + etape.id()) + " : " + why);
+            end("rejeu : " + done + "/" + limit + " étapes faites");
+        }
+
+        private static void end(final String line)
+        {
+            if (lastNumber > 0 && lastNumber <= limit)
+            {
+                report.add("étape " + lastNumber + " en cours depuis " + (ticks - stepStart) / 20 + " s");
+            }
+            report.add(line);
+            InterregneMod.LOGGER.info("UiShot {}", line);
+            phase = Phase.DONE;
         }
     }
 }
