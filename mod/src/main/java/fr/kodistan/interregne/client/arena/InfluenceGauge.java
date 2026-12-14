@@ -672,7 +672,7 @@ public final class InfluenceGauge
     private static void chime(final int amount)
     {
         // Higher for a bigger gain
-        final float pitch = 0.9F + Math.min(0.9F, amount / 40F);
+        final float pitch = 0.9F + 0.35F * Math.min(1F, amount / 36F);
         Minecraft.getInstance().getSoundManager().play(new SimpleSoundInstance(GAIN_SOUND, SoundSource.MASTER, 0.6F, pitch,
           SoundInstance.createUnseededRandom(), false, 0, SoundInstance.Attenuation.NONE, 0, 0, 0, true));
     }

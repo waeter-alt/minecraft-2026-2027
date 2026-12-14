@@ -173,7 +173,8 @@ public final class ArenaBounty
         player.setGlowingTag(true);
         for (final ServerPlayer other : ArenaSessions.playersIn(player.server, arena))
         {
-            other.playNotifySound(SOUND, SoundSource.MASTER, 0.8F, other == player ? 0.6F : 0.75F);
+            // Within 0.8-1.25: a downloaded sound pitched further is heard distorted
+            other.playNotifySound(SOUND, SoundSource.MASTER, 0.8F, other == player ? 0.8F : 0.9F);
         }
         InterregneMod.LOGGER.info("Arène : prime sur {} (série {})", player.getGameProfile().getName(), streak);
         pushAll(player.server, arena);
