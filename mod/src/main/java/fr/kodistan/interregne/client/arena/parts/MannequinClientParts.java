@@ -27,6 +27,8 @@ public final class MannequinClientParts
     private static final int EGG_BASE = FastColor.ARGB32.opaque(0xD8C39A);
     private static final int EGG_SPOTS = FastColor.ARGB32.opaque(0x7A4E2D);
 
+    private static final int HOSTILE_EGG_BASE = FastColor.ARGB32.opaque(0xB03A2E);
+
     private MannequinClientParts()
     {
     }
@@ -35,9 +37,15 @@ public final class MannequinClientParts
     public static void register(final IEventBus modBus)
     {
         modBus.addListener(EntityRenderersEvent.RegisterRenderers.class,
-          event -> event.registerEntityRenderer(ArenaMannequins.MANNEQUIN.get(), Renderer::new));
+          event -> {
+              event.registerEntityRenderer(ArenaMannequins.MANNEQUIN.get(), Renderer::new);
+              event.registerEntityRenderer(ArenaMannequins.HOSTILE.get(), Renderer::new);
+          });
         modBus.addListener(RegisterColorHandlersEvent.Item.class,
-          event -> event.register((stack, layer) -> layer == 0 ? EGG_BASE : EGG_SPOTS, ArenaMannequins.EGG.get()));
+          event -> {
+              event.register((stack, layer) -> layer == 0 ? EGG_BASE : EGG_SPOTS, ArenaMannequins.EGG.get());
+              event.register((stack, layer) -> layer == 0 ? HOSTILE_EGG_BASE : EGG_SPOTS, ArenaMannequins.HOSTILE_EGG.get());
+          });
     }
 
     private static final class Renderer extends HumanoidMobRenderer<ArenaMannequin, HumanoidModel<ArenaMannequin>>

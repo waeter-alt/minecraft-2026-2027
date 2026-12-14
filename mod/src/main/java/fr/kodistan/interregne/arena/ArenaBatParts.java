@@ -8,6 +8,7 @@ import net.minecraft.commands.arguments.coordinates.Vec3Argument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Rarity;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.NeoForge;
@@ -26,7 +27,7 @@ public final class ArenaBatParts
 {
     private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(InterregneMod.MODID);
 
-    public static final DeferredItem<ArenaBatItem> BAT = ITEMS.register("arena_bat", () -> new ArenaBatItem(new Item.Properties().stacksTo(1)));
+    public static final DeferredItem<ArenaBatItem> BAT = ITEMS.register("arena_bat", () -> new ArenaBatItem(new Item.Properties().stacksTo(1).rarity(Rarity.RARE)));
 
     private ArenaBatParts()
     {

@@ -3,6 +3,7 @@ package fr.kodistan.interregne.arena;
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.arena.entity.ArenaCrateEntity;
+import fr.kodistan.interregne.network.ArenaCrateOpenedPayload;
 import fr.kodistan.interregne.network.ArenaEventPayload;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -15,20 +16,16 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 
 /**
  * Airdrops of the open arenas (mod/docs/mode-pvp.md, 5.7; docs/oneshot/mode-pvp-conception.md, 10). Every
  * {@code arena.airdropMinutes} of play (the clock stands still while nobody plays in the arena), the arena is told, a
- * column of light marks one of the file's {@code zonesLargage} for 10 s, then a crate comes down there. Opening it takes
- * 3 s of held right click: the client sends a hold every 5 ticks (vanilla also repeats the interaction while the key is
- * held); the opening stops without one for 10 ticks, at an attack or an item used, beyond 3 blocks, or at a real hit
- * ({@code LivingDamageEvent.Post}: a blow cancelled by the arena, an ally's or one on a protected player, stops nothing).
- * The crate holds a rare item ({@link ArenaRewards}).
+ * column of light marks one of the file's {@code zonesLargage} for 10 s, then a crate comes down there. A right click
+ * within 3 blocks opens it and gives its rare item ({@link ArenaRewards}) at once; the player's screen then plays a
+ * one-second reveal (Duncan, 2026-12-12; it was 3 s of held right click before).
  * <p>
  * Everything is in memory: one airdrop at a time; an unopened crate stays until the next one lands (it can still be
  * opened under the next one's light), the closing takes all away, and a crate whose chunk unloaded is forgotten (never
@@ -38,10 +35,6 @@ public final class ArenaAirdrops
 {
     /** The column of light before the crate appears. */
     public static final int BEAM_TICKS = 200;
-    /** A held right click this long opens the crate. */
-    public static final int OPEN_TICKS = 60;
-    /** Without a hold for this long, the key was let go. */
-    public static final int HOLD_TIMEOUT_TICKS = 10;
     public static final double REACH = 3;
     /** Where the crate appears, above its zone. */
     static final int FALL_HEIGHT = 28;
@@ -65,11 +58,6 @@ public final class ArenaAirdrops
         }
     }
 
-    /** A player opening a crate, in game time. */
-    public record Opening(ArenaCrateEntity crate, long start, long lastHold)
-    {
-    }
-
     @Nullable
     private static Drop drop;
     /** The last airdrop's crate, unopened, waiting for the next one to land. */
@@ -79,7 +67,6 @@ public final class ArenaAirdrops
     private static int untilNext = -1;
     @Nullable
     private static String timedArena;
-    private static final Map<UUID, Opening> OPENINGS = new ConcurrentHashMap<>();
     private static Function<RandomSource, ItemStack> rewards = ArenaRewards::draw;
 
     private ArenaAirdrops()
@@ -113,7 +100,7 @@ public final class ArenaAirdrops
         clear();
     }
 
-    /** Every tick while someone plays in the open arena (ArenaRuntime): the clock, the light, the openings. */
+    /** Every tick while someone plays in the open arena (ArenaRuntime): the clock and the light. */
     static void tick(final ServerLevel level, final ArenaDefinition arena, final List<ServerPlayer> players)
     {
         if (!arena.id().equals(timedArena))
@@ -132,7 +119,6 @@ public final class ArenaAirdrops
             launch(level, arena);
         }
         tickDrop(level, players);
-        tickOpenings(level.getGameTime());
     }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -277,104 +263,18 @@ public final class ArenaAirdrops
     // ---------------------------------------------------------------------------------------------------------------
     // Opening
 
-    /** A right click on a crate: the opening starts, or goes on when it is already this crate's. */
-    public static void startOpening(final ServerPlayer player, final ArenaCrateEntity crate)
+    /**
+     * A right click on a crate: it opens at once. The item is the player's from this click; the one-second reveal then
+     * played on their screen ({@link AirdropReveal}) is only for the look, a blow during it changes nothing.
+     *
+     * @return whether it opened (landed, still there, the player in game, alive and in reach)
+     */
+    public static boolean open(final ServerPlayer player, final ArenaCrateEntity crate)
     {
-        final long now = player.serverLevel().getGameTime();
-        final Opening current = OPENINGS.get(player.getUUID());
-        if (current != null && current.crate() == crate)
-        {
-            OPENINGS.put(player.getUUID(), new Opening(crate, current.start(), now));
-            return;
-        }
         if (!crate.landed() || crate.isRemoved() || !ArenaSessions.inGame(player) || ArenaDeath.isDead(player) || !inReach(player, crate))
         {
-            return;
+            return false;
         }
-        OPENINGS.put(player.getUUID(), new Opening(crate, now, now));
-        player.displayClientMessage(Component.translatable("interregne.arena.airdrop.opening"), true);
-    }
-
-    /** A hold packet: the use key is still down on this crate. Nothing when the player opens no such crate. */
-    public static void hold(final ServerPlayer player, final int crateId)
-    {
-        final Opening current = OPENINGS.get(player.getUUID());
-        if (current != null && current.crate().getId() == crateId)
-        {
-            OPENINGS.put(player.getUUID(), new Opening(current.crate(), current.start(), player.serverLevel().getGameTime()));
-        }
-    }
-
-    @Nullable
-    public static Opening opening(final ServerPlayer player)
-    {
-        return OPENINGS.get(player.getUUID());
-    }
-
-    /**
-     * Stops a player's opening, said on their screen.
-     *
-     * @param why for the log of the tests and of a test with two accounts
-     */
-    public static void interrupt(final ServerPlayer player, final String why)
-    {
-        if (OPENINGS.remove(player.getUUID()) != null)
-        {
-            InterregneMod.LOGGER.debug("Arène : ouverture du coffre interrompue pour {} ({})", player.getGameProfile().getName(), why);
-            player.displayClientMessage(Component.translatable("interregne.arena.airdrop.interrupted"), true);
-        }
-    }
-
-    /** A death or an exit: the opening is dropped without a word. */
-    static void forget(final ServerPlayer player)
-    {
-        OPENINGS.remove(player.getUUID());
-    }
-
-    private static void tickOpenings(final long now)
-    {
-        for (final Map.Entry<UUID, Opening> entry : OPENINGS.entrySet())
-        {
-            final Opening opening = entry.getValue();
-            final ServerPlayer player = opening.crate().level().getServer() == null ? null
-              : opening.crate().level().getServer().getPlayerList().getPlayer(entry.getKey());
-            if (player == null || opening.crate().isRemoved() || !ArenaSessions.inGame(player) || ArenaDeath.isDead(player))
-            {
-                OPENINGS.remove(entry.getKey());
-                continue;
-            }
-            if (now - opening.lastHold() > HOLD_TIMEOUT_TICKS)
-            {
-                interrupt(player, "touche relâchée");
-                continue;
-            }
-            if (!inReach(player, opening.crate()))
-            {
-                interrupt(player, "trop loin");
-                continue;
-            }
-            final long held = now - opening.start();
-            if (held >= OPEN_TICKS)
-            {
-                open(player, opening.crate());
-            }
-            else if (held > 0 && held % 20 == 0)
-            {
-                player.displayClientMessage(Component.translatable("interregne.arena.airdrop.opening")
-                  .append(" " + (OPEN_TICKS - held + 19) / 20 + " s"), true);
-            }
-        }
-    }
-
-    private static boolean inReach(final ServerPlayer player, final ArenaCrateEntity crate)
-    {
-        return player.level() == crate.level() && crate.getBoundingBox().distanceToSqr(player.position()) <= REACH * REACH;
-    }
-
-    /** Held long enough: the rare item, the crate gone, everyone else's opening of it stopped. */
-    private static void open(final ServerPlayer player, final ArenaCrateEntity crate)
-    {
-        OPENINGS.values().removeIf(opening -> opening.crate() == crate);
         final ItemStack reward = rewards.apply(player.getRandom());
         crate.level().playSound(null, crate.getX(), crate.getY(), crate.getZ(), ArenaSounds.AIRDROP_OPEN, SoundSource.NEUTRAL, 1.5F, 1.0F);
         forgetCrate(crate);
@@ -382,8 +282,15 @@ public final class ArenaAirdrops
         if (reward.isEmpty())
         {
             InterregneMod.LOGGER.warn("Arène : coffre de largage ouvert par {} sans objet rare enregistré", player.getGameProfile().getName());
-            return;
+            return true;
         }
+        final List<ItemStack> decoys = new ArrayList<>();
+        for (int i = 0; i < AirdropReveal.SPIN_ITEMS; i++)
+        {
+            decoys.add(rewards.apply(player.getRandom()));
+        }
+        // Sent before the inventory takes the stack: adding it empties it
+        PacketDistributor.sendToPlayer(player, new ArenaCrateOpenedPayload(reward.copy(), decoys));
         final Component name = reward.getHoverName();
         if (!player.getInventory().add(reward))
         {
@@ -391,6 +298,12 @@ public final class ArenaAirdrops
         }
         player.displayClientMessage(Component.translatable("interregne.arena.airdrop.found", name), true);
         InterregneMod.LOGGER.info("Arène : {} ouvre un coffre de largage : {}", player.getGameProfile().getName(), name.getString());
+        return true;
+    }
+
+    private static boolean inReach(final ServerPlayer player, final ArenaCrateEntity crate)
+    {
+        return player.level() == crate.level() && crate.getBoundingBox().distanceToSqr(player.position()) <= REACH * REACH;
     }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -420,10 +333,6 @@ public final class ArenaAirdrops
 
     private static void forgetCrate(@Nullable final ArenaCrateEntity crate)
     {
-        if (crate != null)
-        {
-            OPENINGS.values().removeIf(opening -> opening.crate() == crate);
-        }
         final Drop current = drop;
         if (current != null && current.crate == crate)
         {
@@ -454,7 +363,6 @@ public final class ArenaAirdrops
         previous = null;
         if (old != null)
         {
-            OPENINGS.values().removeIf(opening -> opening.crate() == old);
             old.discard();
         }
     }
@@ -463,7 +371,6 @@ public final class ArenaAirdrops
     {
         final Drop current = drop;
         drop = null;
-        OPENINGS.clear();
         if (current != null && current.crate != null)
         {
             current.crate.discard();
@@ -471,7 +378,7 @@ public final class ArenaAirdrops
         removePrevious();
     }
 
-    /** No airdrop, no opening, no clock (closing, server stop, the GameTests). */
+    /** No airdrop, no clock (closing, server stop, the GameTests). */
     public static void clear()
     {
         removeCrate();

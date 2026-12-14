@@ -4,11 +4,16 @@ import com.mojang.blaze3d.platform.Lighting;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+import fr.kodistan.interregne.arena.AirdropReveal;
 import fr.kodistan.interregne.arena.ArenaAirdropParts;
+import fr.kodistan.interregne.arena.ArenaRewards;
 import fr.kodistan.interregne.arena.entity.ArenaCrateEntity;
 import fr.kodistan.interregne.client.arena.Announcer;
 import fr.kodistan.interregne.client.arena.ClientArena;
+import fr.kodistan.interregne.client.arena.parts.AirdropClientParts;
+import fr.kodistan.interregne.client.arena.parts.AirdropRevealScreen;
 import fr.kodistan.interregne.client.dev.UiScenarios;
+import fr.kodistan.interregne.network.ArenaCrateOpenedPayload;
 import fr.kodistan.interregne.network.ArenaEnterPayload;
 import fr.kodistan.interregne.network.ArenaStatePayload;
 import net.minecraft.client.Minecraft;
@@ -17,6 +22,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
 
 import java.util.List;
 
@@ -26,6 +32,9 @@ import java.util.List;
  *   <li>{@code arene-hud-annonce-largage}: « LARGAGE » shown in the middle, what it means under it, in an open arena.
  *   ({@code arene-hud-annonce} is the kill announcements' target, in HudShots.)</li>
  *   <li>{@code arene-coffre-largage}: the crate's renderer alone, seen three-quarters from above, to check its texture.</li>
+ *   <li>{@code arene-largage-revelation}: the one-second reveal frozen at its start, mid-wheel, the lock and the reward
+ *   ({@code -depart}, {@code -roue}, {@code -verrou}, {@code -recompense}), then {@code -mesure}: a real one played
+ *   through, its duration logged when it closes, the capture taken after it, the game back.</li>
  * </ul>
  */
 public final class AirdropShots
@@ -37,6 +46,20 @@ public final class AirdropShots
     /** @return whether {@code spec} is one of this feature's targets, which are then added */
     static boolean add(final List<UiScenarios.Target> targets, final String spec)
     {
+        if ("arene-largage-revelation".equals(spec))
+        {
+            reveal(targets, "-depart", 0);
+            reveal(targets, "-roue", 5);
+            reveal(targets, "-verrou", AirdropReveal.LOCK_TICKS + 0.5);
+            reveal(targets, "-recompense", 16);
+            targets.add(new UiScenarios.Target("arene-largage-revelation-mesure", 40, () -> {
+                final Minecraft mc = Minecraft.getInstance();
+                mc.options.pauseOnLostFocus = false;
+                mc.setScreen(null);
+                AirdropClientParts.onOpened(new ArenaCrateOpenedPayload(ArenaRewards.get("batte"), decoys()));
+            }));
+            return true;
+        }
         if ("arene-coffre-largage".equals(spec))
         {
             targets.add(new UiScenarios.Target("arene-coffre-largage", 0, () -> {
@@ -61,6 +84,20 @@ public final class AirdropShots
             Announcer.demo(Announcer.airdrop(), 900, List.of());
         }));
         return true;
+    }
+
+    private static void reveal(final List<UiScenarios.Target> targets, final String suffix, final double ticks)
+    {
+        targets.add(new UiScenarios.Target("arene-largage-revelation" + suffix, 0, () -> {
+            final Minecraft mc = Minecraft.getInstance();
+            mc.options.pauseOnLostFocus = false;
+            mc.setScreen(AirdropRevealScreen.frozenAt(ArenaRewards.get("batte"), decoys(), ticks));
+        }));
+    }
+
+    private static List<ItemStack> decoys()
+    {
+        return List.of(ArenaRewards.get("banniere"), ArenaRewards.get("batte"));
     }
 
     /** Draws the crate through its real renderer, the way the inventory draws the player. */

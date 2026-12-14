@@ -8,6 +8,7 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.arena.gimmick.ArenaEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -26,7 +27,8 @@ import java.util.concurrent.ConcurrentSkipListMap;
 import java.util.function.Supplier;
 
 /**
- * /arene rejoindre|quitter for everyone; ouvrir|fermer|auto|importer|verifier : the admins' hand on the arenas (permission 2).
+ * /arene rejoindre|quitter for everyone; ouvrir|fermer|auto|importer|verifier : the admins' hand on the arenas (permission 2);
+ * gimmick|largage|freekit : the admins' hand on the game under way (permission 2, logged).
  * /arene dev …: the development commands of the lot 2-4 features (permission 2, logged), each subcommand added by its
  * feature with {@link #addDev}, so that the features never edit this file.
  */
@@ -103,6 +105,9 @@ public final class ArenaCommands
           .then(Commands.literal("auto").requires(ArenaCommands::admin).executes(ArenaCommands::auto))
           .then(Commands.literal("importer").requires(ArenaCommands::admin).then(arena().executes(ArenaCommands::importArena)))
           .then(Commands.literal("verifier").requires(ArenaCommands::admin).then(arena().executes(ArenaCommands::verify)))
+          .then(Commands.literal("gimmick").requires(ArenaCommands::admin).executes(ArenaCommands::gimmick))
+          .then(Commands.literal("largage").requires(ArenaCommands::admin).executes(ArenaCommands::airdrop))
+          .then(Commands.literal("freekit").requires(ArenaCommands::admin).executes(ArenaCommands::freeKits))
           .then(dev()));
     }
 
@@ -194,6 +199,96 @@ public final class ArenaCommands
         ArenaState.get(server).setForcing(forcing);
         ArenaRuntime.apply(server);
         context.getSource().sendSuccess(() -> Component.literal(message), true);
+        return 1;
+    }
+
+    /** The open arena the player is playing in; null after telling them why not. */
+    @org.jetbrains.annotations.Nullable
+    private static ArenaDefinition playedArena(final CommandContext<CommandSourceStack> context)
+    {
+        final ServerPlayer player = devPlayer(context);
+        if (player == null)
+        {
+            return null;
+        }
+        final String open = ArenaRuntime.open();
+        final ArenaDefinition arena = open == null ? null : Arenas.get(open);
+        if (arena == null || !arena.id().equals(ArenaSessions.arenaOf(player)))
+        {
+            context.getSource().sendFailure(Component.translatable("interregne.arena.dev.no_arena"));
+            return null;
+        }
+        return arena;
+    }
+
+    private static int gimmick(final CommandContext<CommandSourceStack> context)
+    {
+        final ArenaDefinition arena = playedArena(context);
+        if (arena == null)
+        {
+            return 0;
+        }
+        final String event = ArenaEvents.startGimmick(context.getSource().getPlayer().serverLevel(), arena);
+        if (event == null)
+        {
+            context.getSource().sendFailure(Component.translatable("interregne.arena.command.no_gimmick"));
+            return 0;
+        }
+        devLog(context.getSource(), "gimmick " + event + " dans " + arena.id());
+        context.getSource().sendSuccess(() -> Component.translatable("interregne.arena.command.gimmick",
+          Component.translatable("interregne.arena.event." + event)), false);
+        return 1;
+    }
+
+    /** An airdrop now in an open arena; a golden pedestal in a closed one, where the rare items come that way. */
+    private static int airdrop(final CommandContext<CommandSourceStack> context)
+    {
+        final ArenaDefinition arena = playedArena(context);
+        if (arena == null)
+        {
+            return 0;
+        }
+        final ServerLevel level = context.getSource().getPlayer().serverLevel();
+        final String done;
+        if (arena.kind() == ArenaDefinition.Kind.OUVERTE)
+        {
+            done = ArenaAirdrops.launch(level, arena) == null ? null : "interregne.arena.dev.airdrop";
+        }
+        else if (ArenaPickups.hasGolden(arena))
+        {
+            context.getSource().sendFailure(Component.translatable("interregne.arena.command.golden_already"));
+            return 0;
+        }
+        else
+        {
+            done = ArenaPickups.forceGold(level, arena) ? "interregne.arena.gold_pedestal" : null;
+        }
+        if (done == null)
+        {
+            context.getSource().sendFailure(Component.translatable("interregne.arena.command.no_airdrop"));
+            return 0;
+        }
+        devLog(context.getSource(), "largage dans " + arena.id());
+        context.getSource().sendSuccess(() -> Component.translatable(done), false);
+        return 1;
+    }
+
+    /** Every kit free for everyone, until the arena closes or the command is typed again. */
+    private static int freeKits(final CommandContext<CommandSourceStack> context)
+    {
+        final String open = ArenaRuntime.open();
+        if (open == null)
+        {
+            context.getSource().sendFailure(Component.translatable("interregne.arena.dev.no_arena"));
+            return 0;
+        }
+        final MinecraftServer server = context.getSource().getServer();
+        final boolean free = !ArenaLoadout.freeKits();
+        ArenaLoadout.setFreeKits(server, free);
+        final Component message = Component.translatable(free ? "interregne.arena.command.freekit_on" : "interregne.arena.command.freekit_off");
+        ArenaSessions.playersIn(server, open).forEach(player -> player.sendSystemMessage(message));
+        devLog(context.getSource(), free ? "kits gratuits" : "kits de nouveau payants");
+        context.getSource().sendSuccess(() -> message, false);
         return 1;
     }
 

@@ -7,6 +7,9 @@ import fr.kodistan.interregne.arena.ArenaKO;
 import fr.kodistan.interregne.arena.ArenaLayout;
 import fr.kodistan.interregne.arena.ArenaLayouts;
 import fr.kodistan.interregne.arena.ArenaMannequins;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.GameType;
+import net.minecraft.core.BlockPos;
 import fr.kodistan.interregne.arena.ArenaScore;
 import fr.kodistan.interregne.arena.ArenaScoring;
 import fr.kodistan.interregne.arena.ArenaSessions;
@@ -39,6 +42,39 @@ public final class ArenaMannequinTests
 
     private ArenaMannequinTests()
     {
+    }
+
+    @GameTest(template = "empty", batch = "arene_mannequin_hostile", timeoutTicks = 200)
+    public static void theHostileDummyChasesASurvivalPlayer(final GameTestHelper helper)
+    {
+        for (int x = 0; x <= 8; x++)
+        {
+            for (int z = 0; z <= 8; z++)
+            {
+                helper.setBlock(new BlockPos(x, 1, z), Blocks.STONE);
+                // The barriers around a test stand between the two: the dummy, like a zombie, has to see its target
+                for (int y = 2; y <= 4; y++)
+                {
+                    helper.setBlock(new BlockPos(x, y, z), Blocks.AIR);
+                }
+            }
+        }
+        final ServerPlayer player = ArenaSessionTests.player(helper);
+        player.setGameMode(GameType.SURVIVAL);
+        final Vec3 target = Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(4, 2, 7)));
+        player.moveTo(target.x, target.y, target.z, 0, 0);
+        final ArenaMannequin dummy = ArenaMannequins.spawn(ArenaMannequins.HOSTILE.get(), helper.getLevel(),
+          Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(4, 2, 1))), 0);
+        helper.assertTrue(dummy != null, "mannequin hostile refusé");
+        final double start = dummy.distanceTo(player);
+        helper.succeedWhen(() -> {
+            helper.assertTrue(dummy.getTarget() == player, "le mannequin hostile ne vise pas le joueur : ticks " + dummy.tickCount + ", attaquable " + player.canBeSeenAsEnemy()
+              + ", mode " + player.gameMode.getGameModeForPlayer() + ", distance " + dummy.distanceTo(player) + ", présent "
+              + helper.getLevel().players().contains(player) + ", vu " + dummy.hasLineOfSight(player));
+            helper.assertTrue(dummy.distanceTo(player) < start - 2, "le mannequin hostile n'avance pas vers le joueur");
+            dummy.discard();
+            ArenaSessionTests.leave(player);
+        });
     }
 
     @GameTest(template = "empty", batch = "arene_mannequin", timeoutTicks = 200)
