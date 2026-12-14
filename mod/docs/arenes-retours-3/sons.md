@@ -27,6 +27,15 @@ Liste « matière » (19 clés, restent vanilla) : `rage.pas`, `piege.{trappe,ma
 Deux fichiers servent à deux clés : `tonnerre.ogg` (foudre de la surtension et orage de la Jungle) et `enclume.ogg`
 (prise de la Forge et coup d'enclume).
 
+## Page d'écoute (choix de Duncan)
+
+`.claude/oneshot/arenes-retours-3/ecoute/index.html` dans le worktree `arenes-retours-3-af9a75` (hors git) : il écoute,
+coche et recopie le texte. Les numéros sont ceux de Mixkit ; `ecoute/sons/<numéro>.ogg` est déjà découpé et normalisé,
+donc posable tel quel avec `son_arene.py`. La correspondance action ↔ clé est dans la page (`data-keys`). Les sons de
+matière (grenade, foudre, coup de batte, pas du géant) ne se posent qu'avec son choix.
+
+`arene.cristal` et `arene.eclat` ne sont plus joués par aucun code : inutile de leur chercher un son.
+
 ## Finir
 
 1. Télécharger depuis un navigateur, dans un dossier neuf hors du dépôt, les sons de la liste ci-dessous
