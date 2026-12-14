@@ -2,8 +2,8 @@
 #   ARENES=piege POSES_FICHIER=tools/captures-arenes/piege-geant-retours.txt [PASSES="retour-balayage retour-onde"]
 # Balayage : le pantin (skin Efe, celui de Duncan) dans la cour sud-est, qui balaie un bras puis l'autre toutes les 16
 # ticks : rafale de poses vue de derriere et au-dessus (on voit l'arc devant lui, jusqu'a 7 blocs) et de face.
-# Onde : le pantin sur la grande terrasse du Piege (pieds Y94, x 15 a 21, z -13 a 10, 24 blocs libres devant lui),
-# regard vers le sud (+z), frappe rouge toutes les 20 ticks : l'onde court jusqu'a 20 blocs (z 7,5).
+# Onde : le pantin sur la terrasse de pierre ouest du Piege (pieds Y94, x -22 a -16, z -7 a 17 : 24 blocs libres, pas de
+# verre, ou l'onde ne se voit pas), regard vers le sud (+z), frappe rouge toutes les 20 ticks : l'onde court jusqu'a z 13,5.
 #! passe|retour-balayage|retour-balayage-|non||execute in interregne:arene_piege run arene dev geant 22.5 87.0 30.5 -135 balayage efe-fin|execute in interregne:arene_piege run arene dev geant 22.5 87.0 30.5 -135 balayage efe-fin|192
 retour-balayage-dos-1 16.5 95.0 36.5 -135 35 6000
 retour-balayage-dos-2 16.5 95.0 36.5 -135 35 6000
@@ -15,17 +15,19 @@ retour-balayage-face-1 29.5 92.0 23.5 45 18 6000
 retour-balayage-face-2 29.5 92.0 23.5 45 18 6000
 retour-balayage-face-3 29.5 92.0 23.5 45 18 6000
 retour-balayage-face-4 29.5 92.0 23.5 45 18 6000
-#! passe|retour-onde|retour-onde-|non||execute in interregne:arene_piege run arene dev geant 18.5 94.0 -12.5 0 onde efe-fin|execute in interregne:arene_piege run arene dev geant 18.5 94.0 -12.5 0 onde efe-fin|200
-retour-onde-dos-1 18.5 104.0 -22.5 0 30 6000
-retour-onde-dos-2 18.5 104.0 -22.5 0 30 6000
-retour-onde-dos-3 18.5 104.0 -22.5 0 30 6000
-retour-onde-dos-4 18.5 104.0 -22.5 0 30 6000
-retour-onde-haut-1 18.5 130.0 -1.5 0 90 6000
-retour-onde-haut-2 18.5 130.0 -1.5 0 90 6000
-retour-onde-haut-3 18.5 130.0 -1.5 0 90 6000
-retour-onde-cote-1 6.5 102.0 -1.5 -90 32 6000
-retour-onde-cote-2 6.5 102.0 -1.5 -90 32 6000
-retour-onde-cote-3 6.5 102.0 -1.5 -90 32 6000
+#! passe|retour-onde|retour-onde-|non||execute in interregne:arene_piege run arene dev geant -18.5 94.0 -6.5 0 onde efe-fin|execute in interregne:arene_piege run arene dev geant -18.5 94.0 -6.5 0 onde efe-fin|200
+retour-onde-dos-1 -18.5 101.0 -15.5 0 28 6000
+retour-onde-dos-2 -18.5 101.0 -15.5 0 28 6000
+retour-onde-dos-3 -18.5 101.0 -15.5 0 28 6000
+retour-onde-dos-4 -18.5 101.0 -15.5 0 28 6000
+retour-onde-dos-5 -18.5 101.0 -15.5 0 28 6000
+retour-onde-dos-6 -18.5 101.0 -15.5 0 28 6000
+retour-onde-cote-1 -31.5 102.0 4.5 -90 30 6000
+retour-onde-cote-2 -31.5 102.0 4.5 -90 30 6000
+retour-onde-cote-3 -31.5 102.0 4.5 -90 30 6000
+retour-onde-cote-4 -31.5 102.0 4.5 -90 30 6000
+retour-onde-haut-1 -18.5 122.0 4.5 0 90 6000
+retour-onde-haut-2 -18.5 122.0 4.5 0 90 6000
 #! passe|retour-charge|retour-charge-|non||execute in interregne:arene_piege run arene dev geant 22.5 87.0 30.5 -135 charge-rouge efe-fin|execute in interregne:arene_piege run arene dev geant 22.5 87.0 30.5 -135 charge-rouge efe-fin|200
 retour-charge-face 28.0 91.0 25.0 45 12 6000
 retour-charge-dos 17.5 93.0 35.5 -135 25 6000

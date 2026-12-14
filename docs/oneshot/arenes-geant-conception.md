@@ -661,3 +661,27 @@ Outils de test :
 - **Skins du pantin** : `/arene dev geant <pos> <lacet> <état> [skin]`, avec un skin parmi `test-large`, `test-fin`, `steve-large`, `alex-fin`, `efe-fin`, etc. Les skins de test viennent de `mod/tools/skins_test_geant.py`. Ajouter `-ancien` au nom force les bras larges, pour revoir le défaut d'avant.
 - **Poses de capture** : `tools/captures-arenes/piege-geant-skins.txt` et `piege-geant-retours.txt`.
 - **GameTests** : `theGiantIsHalfAsTallAgain…`, `theSweepReachesSevenBlocks`, `theHammerWaveGoesTwentyBlocks…`, `whileChargingTheGiantIsVeryVerySlow`.
+
+### Mesure : où le géant à 2,25 ne passe plus (2026-12-14)
+
+Mesuré avec `/arene dev gabarit tout`, dans les 7 arènes posées, avec les vraies formes de collision. La marche part des
+apparitions et des socles. Elle fait des pas de 0,6 et des sauts de 1,25, avec une chute de 12 blocs au plus, sur une
+grille d'un demi-bloc. On compare la boîte 0,9 × 2,7 (taille 1,5) à la boîte 1,35 × 4,05 (taille 2,25). Le rapport
+complet est dans `interregne/gabarit-geant.txt`, avec un CSV par arène.
+
+Quasiment toutes les portes et tous les passages couverts des arènes font **4 blocs de haut** (parfois 3). Le géant à
+2,25 mesure 4,05 blocs : il s'arrête devant. À 1,5, il mesurait 2,7 et passait partout.
+
+| Arène | Sol perdu (sur le sol atteint à 1,5) | Où |
+|---|---|---|
+| Abysses | presque tout depuis les apparitions (249 m² atteints à 2,25, contre 6 956 à 1,5) | les sorties des tours d'apparition (y 117) et les accès aux îlots de cristal ont un plafond de 4,0. Le socle de gros bonus (-1, 88, -50) a 4,0 blocs libres : le géant n'y prend que la taille 2,19 |
+| Croissant | 917 m² sur 8 154 | les galeries ouest (x -25 à -15), dont les portes ont un plafond de 3,0. Le socle de gros bonus (20, 88, 21) mesure 0 bloc libre : chiffre à vérifier en jeu |
+| Feu | 2 047 sur 8 795 | le sous-sol (y 65 à 76) derrière des portes de 3,0, et un passage de moins de 1,35 bloc de large à l'ouest |
+| Jungle | 701 sur 5 048 | des cabanes et des passerelles couvertes à 3,0 |
+| Piège | 1 351 sur 9 425 | les quatre salles d'angle (portes de 3,0) et les accès aux terrasses (4,0) |
+| Portes | 765 sur 7 207 | les salles couvertes à 4,0 (dont x 15 à 29, z 11 à 23) et les quatre coins |
+| Ténèbres | 733 sur 6 175 | les couloirs couverts à 3,5–4,0 |
+
+Sous un plafond bas, la taille que le géant atteint dépend de la hauteur libre au-dessus de lui (`RageScale`), et elle
+baisse dès qu'il passe sous un plafond plus bas. En revanche, il ne peut pas **entrer** dans un passage plus bas que lui :
+sa tête bute contre le linteau avant d'être dessous, et la collision l'arrête. Il ne rétrécit donc pas pour y entrer.
