@@ -14,8 +14,13 @@ Fichiers : `client/arena/InfluenceGauge`, `InfluenceSpotlight`, `ArenaHudLayer`,
 
 - JUnit `InfluenceSpotlightTest` : trajet d'une capture (départ, maintien au-delà de la durée d'un gain, retour), gain pendant la capture, place partagée avec l'annonce aux 4 tailles, écran court sans place pour les deux, hauteur de colline.
 - JUnit `ArenaFeedLayoutTest` : l'annonce au-dessus de la jauge, rétrécie quand la place manque, inchangée quand elle n'y tient pas du tout.
-- UiShot `arene-jauge` (`-capture`, `-annonce`, `-banniere`, `-gain`, `-pire`).
+- UiShot `arene-jauge` (`-capture`, `-annonce`, `-banniere`, `-gain`, `-pire`) à 854x480@2, 1553x1011@2 et @4 : aucun chevauchement signalé sur ces 15 images.
+- Vraie capture au PlayDriver (La Forge, combattant en survie) : jauge au centre à 24 % puis 63 %, revenue en haut à gauche une fois la colline quittée.
+
+Sur quelles tailles la jauge reste en haut à gauche : à 854x480@2 seulement, quand un bandeau d'événement s'ajoute à la barre de l'objectif (environ 2,5 à 3,5 fois sa largeur au repos, moins de 2 fois quand cinq bonus la font descendre au niveau du viseur, ou à sa taille de repos sous un grand titre du jeu).
 
 ## Ce qui n'est pas prouvé
+
+La première passe de captures a montré un chevauchement dans l'ancienne cible `arene-hud-influence-vedette-pire` à 854x480 (titre « SURCHARGE » : la jauge restait sous l'annonce) et, dans `arene-jauge-pire`, la jauge grandie sur place qui touchait la bannière de prime. Les deux sont corrigés et couverts par `InfluenceSpotlightTest`, mais **pas rephotographiés** : la seconde passe a rendu le code 75 (verrou machine occupé 2 h).
 
 Pendant le quart de seconde où la jauge glisse, elle peut passer sous le texte d'une annonce déjà à l'écran (le texte est dessiné par-dessus). Personne n'a joué : la gêne éventuelle d'une grande jauge au centre pendant tout un combat reste à juger par Duncan.
