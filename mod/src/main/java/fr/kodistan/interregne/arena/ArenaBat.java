@@ -425,7 +425,6 @@ public final class ArenaBat
         final ServerLevel level = (ServerLevel) victim.level();
         level.playSound(null, victim.getX(), victim.getY(), victim.getZ(), ArenaSounds.BAT_IMPACT, SoundSource.PLAYERS, 1.5F, 1F);
         level.playSound(null, victim.getX(), victim.getY(), victim.getZ(), ArenaSounds.BAT_HOME_RUN, SoundSource.PLAYERS, 1.5F, 1F);
-        level.playSound(null, victim.getX(), victim.getY(), victim.getZ(), ArenaSounds.CROWD_BIG, SoundSource.PLAYERS, 1F, 1F);
         breakBat(batter, true);
         return true;
     }
