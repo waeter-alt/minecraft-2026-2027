@@ -890,6 +890,24 @@ public final class Config
       .comment("A life shard stays on the ground this long")
       .defineInRange("lifeShardSeconds", 20, 1, 600);
 
+    static
+    {
+        BUILDER.push("hearts");
+    }
+
+    public static final ModConfigSpec.IntValue ARENA_HEART_GOLD_PERCENT_SMALL = BUILDER
+      .comment("Share of the hearts of a small pedestal that are golden, in percent")
+      .defineInRange("goldPercentSmall", 8, 0, 100);
+
+    public static final ModConfigSpec.IntValue ARENA_HEART_GOLD_PERCENT_LARGE = BUILDER
+      .comment("Share of the hearts of a large pedestal that are golden, in percent")
+      .defineInRange("goldPercentLarge", 25, 0, 100);
+
+    static
+    {
+        BUILDER.pop();
+    }
+
     public static final ModConfigSpec.IntValue ARENA_TRAP_SIGNAL_TICKS = BUILDER
       .comment("Ticks of red warning between pulling a trap lever and the trap going off")
       .defineInRange("trapSignalTicks", 20, 0, 200);
@@ -956,6 +974,14 @@ public final class Config
     public static final ModConfigSpec.DoubleValue ARENA_FEU_FORGE_DAMAGE = BUILDER
       .comment("Le Feu: extra damage of the Molten blade given by the Forge, as a share")
       .defineInRange("forgeDamage", 0.25, 0.0, 5.0);
+
+    public static final ModConfigSpec.IntValue ARENA_FEU_FLOOD_TOP = BUILDER
+      .comment("Le Feu: highest layer (y) the rising lava of the underground reaches during an Eruption; the ground of the arena is at y 86")
+      .defineInRange("floodTop", 78, 65, 89);
+
+    public static final ModConfigSpec.IntValue ARENA_FEU_FLOOD_LAYER_TICKS = BUILDER
+      .comment("Le Feu: ticks between two layers of the rising lava (less when the Eruption is too short to rise and fall at this pace)")
+      .defineInRange("floodLayerTicks", 40, 1, 1200);
 
     static
     {
@@ -1126,6 +1152,10 @@ public final class Config
     public static final ModConfigSpec.IntValue ARENA_ABYSSES_HEART_BONUS_SECONDS = BUILDER
       .comment("Abysses: length of the Heart's Favour granted by capturing the heart, in seconds")
       .defineInRange("heartBonusSeconds", 30, 1, 600);
+
+    public static final ModConfigSpec.DoubleValue ARENA_ABYSSES_CAPE_SWIM_FACTOR = BUILDER
+      .comment("Abysses: the Heart's Favour multiplies the swimming speed of the weighted cape (donjon mod) by this")
+      .defineInRange("capeSwimFactor", 1.5, 1.0, 4.0);
 
     static
     {

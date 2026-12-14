@@ -19,6 +19,8 @@ import fr.kodistan.interregne.arena.ArenaSounds;
 import fr.kodistan.interregne.arena.ArenaTargets;
 import fr.kodistan.interregne.arena.Arenas;
 import fr.kodistan.interregne.arena.gimmick.ArenaEvents;
+import fr.kodistan.interregne.arena.gimmick.ArenaGimmick;
+import fr.kodistan.interregne.arena.gimmick.Gimmicks;
 import fr.kodistan.interregne.colony.ColonyColors;
 import fr.kodistan.interregne.network.ArenaEventPayload;
 import fr.kodistan.interregne.network.ArenaGimmickPayload;
@@ -58,6 +60,7 @@ import java.util.Random;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Predicate;
 
 /**
  * The objectives of the open arena (mod/docs/arenes-gameplay.md, 2.4 and 6), read from {@code ArenaLayout.objectives}:
@@ -65,7 +68,8 @@ import java.util.concurrent.atomic.AtomicInteger;
  *   <li>{@code zone} (king of the hill): one side alone inside fills the bar (an enemy side alone drains it first), two
  *   sides freeze it (contested), nobody lets it go down slowly. Full: every player of the side inside is paid, the next
  *   place is shown at once and opens {@code objectiveMoveSeconds} later. A hill nobody stands on moves after
- *   {@code objectiveTimeoutSeconds}.</li>
+ *   {@code objectiveTimeoutSeconds}. It is never put on a place the gimmick has {@linkplain ArenaGimmick#submerged
+ *   drowned}, and leaves one at once when it is. The client draws it from the state sent to it, no particle.</li>
  *   <li>{@code porteur} (relic): picked up by walking over it, the carrier glows; holding it {@code carrierHoldSeconds}
  *   is one capture, then it goes back to a base. Dropped where its carrier dies, back to its base 10 s later; back at
  *   once when its carrier leaves the arena.</li>
@@ -99,7 +103,7 @@ public final class ArenaObjectives
     static final double PICKUP_RADIUS = 1.5;
     /** An announcement stays in the state this long (a player who arrives later does not see an old one). */
     static final int ANNOUNCE_TICKS = 60;
-    /** Particles of the hills, relics and doors, this often. */
+    /** Particles of the relics and doors, this often. */
     static final int PARTICLE_TICKS = 10;
 
     public static final SoundEvent CAPTURE_SOUND = ArenaSounds.of("arene.objectif.capture");
@@ -241,6 +245,9 @@ public final class ArenaObjectives
     private static volatile Open open;
     /** GameTests: the arena's own timer does nothing, the test ticks by hand. */
     private static volatile boolean manual;
+    /** GameTests: the drowned hill places, in place of the gimmick's answer. */
+    @Nullable
+    private static volatile Predicate<BlockPos> submergedForTest;
 
     private ArenaObjectives()
     {
@@ -401,8 +408,13 @@ public final class ArenaObjectives
         final int wanted = Math.max(1, Math.min(ArenaPace.activeHills(state.players), zone.def.positions().size()));
         while (zone.hills.size() < wanted)
         {
+            final int place = pickHill(level, arena, state, zone.def, taken(zone, null), -1);
+            if (submerged(level, state, zone.def.positions().get(place)))
+            {
+                break;
+            }
             final Hill hill = new Hill();
-            hill.place = pickPlace(arena, state, zone.def, taken(zone, null), -1);
+            hill.place = place;
             zone.hills.add(hill);
         }
         for (int i = zone.hills.size() - 1; i >= 0 && zone.hills.size() > wanted; i--)
@@ -417,6 +429,16 @@ public final class ArenaObjectives
         final int timeout = Config.ARENA_OBJECTIVE_TIMEOUT_SECONDS.get() * 20;
         for (final Hill hill : List.copyOf(zone.hills))
         {
+            if (submerged(level, state, zone.def.positions().get(hill.place)))
+            {
+                final int dry = pickHill(level, arena, state, zone.def, taken(zone, hill), hill.place);
+                // Nowhere dry to go: it stays where it is rather than jump from one drowned place to another
+                if (!submerged(level, state, zone.def.positions().get(dry)))
+                {
+                    move(level, arena, state, zone, hill, hill.wait);
+                    announce(level, arena, state, "moved", null, zone.def.id());
+                }
+            }
             if (hill.wait > 0)
             {
                 if (--hill.wait == 0)
@@ -495,10 +517,6 @@ public final class ArenaObjectives
                     captureHill(level, arena, state, zone, hill, inside.get(side.key()), side);
                 }
             }
-            if (state.ticks % PARTICLE_TICKS == 0 && hill.wait == 0)
-            {
-                hillParticles(level, arena, zone.def, hill);
-            }
         }
     }
 
@@ -519,7 +537,7 @@ public final class ArenaObjectives
     /** The hill goes to another place, open after {@code wait} ticks (at once for 0). */
     private static void move(final ServerLevel level, final ArenaDefinition arena, final Open state, final Zone zone, final Hill hill, final int wait)
     {
-        hill.place = pickPlace(arena, state, zone.def, taken(zone, hill), hill.place);
+        hill.place = pickHill(level, arena, state, zone.def, taken(zone, hill), hill.place);
         hill.got = 0;
         hill.side = null;
         hill.contested = false;
@@ -864,11 +882,47 @@ public final class ArenaObjectives
     private static int pickPlace(final ArenaDefinition arena, final Open state, final ArenaLayout.Objective def, final List<Integer> taken,
       final int current)
     {
+        return pickPlace(arena, state, def, List.of(), taken, current);
+    }
+
+    /** {@link #pickPlace} for a hill: the drowned places are set aside first, unless they all are. */
+    private static int pickHill(final ServerLevel level, final ArenaDefinition arena, final Open state, final ArenaLayout.Objective def,
+      final List<Integer> taken, final int current)
+    {
+        final List<Integer> drowned = new ArrayList<>();
+        for (int i = 0; i < def.positions().size(); i++)
+        {
+            if (submerged(level, state, def.positions().get(i)))
+            {
+                drowned.add(i);
+            }
+        }
+        return pickPlace(arena, state, def, drowned, taken, current);
+    }
+
+    private static boolean submerged(final ServerLevel level, final Open state, final BlockPos pos)
+    {
+        final Predicate<BlockPos> test = submergedForTest;
+        if (test != null)
+        {
+            return test.test(pos);
+        }
+        final ArenaGimmick gimmick = Gimmicks.of(state.layout);
+        return gimmick != null && gimmick.submerged(level, pos);
+    }
+
+    private static int pickPlace(final ArenaDefinition arena, final Open state, final ArenaLayout.Objective def, final List<Integer> drowned,
+      final List<Integer> taken, final int current)
+    {
         final List<BlockPos> positions = def.positions();
         final List<Integer> places = new ArrayList<>();
         for (int i = 0; i < positions.size(); i++)
         {
             places.add(i);
+        }
+        if (drowned.size() < places.size())
+        {
+            places.removeAll(drowned);
         }
         if (ArenaPace.centralOnly(state.players) && places.size() > 2)
         {
@@ -934,13 +988,8 @@ public final class ArenaObjectives
         {
             PacketDistributor.sendToPlayersInDimension(level, ArenaEventPayload.objective(side.first(), side.name(), side.colony(), objective));
         }
-        final float pitch = switch (key)
-        {
-            case "captured" -> 1F;
-            case "carrier" -> 1.4F;
-            case "opened" -> 0.8F;
-            default -> 0.6F;
-        };
+        // Within 0.8-1.25: a downloaded sound pitched further is heard distorted
+        final float pitch = key.equals("opened") ? 0.8F : 1F;
         final float volume = key.equals("captured") ? 1F : 0.6F;
         for (final ServerPlayer player : ArenaSessions.playersIn(server, arena.id()))
         {
@@ -975,23 +1024,6 @@ public final class ArenaObjectives
             return new DustParticleOptions(new Vector3f((rgb >> 16 & 0xFF) / 255F, (rgb >> 8 & 0xFF) / 255F, (rgb & 0xFF) / 255F), 1.6F);
         }
         return new DustParticleOptions(new Vector3f(1F, 0.8F, 0.25F), 1.6F);
-    }
-
-    /** The ring on the ground in the holder's colour (white for nobody, red when contested), and a light rising in the middle. */
-    private static void hillParticles(final ServerLevel level, final ArenaDefinition arena, final ArenaLayout.Objective def, final Hill hill)
-    {
-        final Vec3 c = center(def, hill.place);
-        final double radius = def.radius();
-        final int points = Math.max(16, (int) Math.round(radius * 8));
-        final DustParticleOptions colour = hill.side == null && !hill.contested
-          ? new DustParticleOptions(new Vector3f(1F, 1F, 1F), 1.4F)
-          : dust(hill.side == null ? -1 : hill.side.colony(), hill.contested);
-        for (int i = 0; i < points; i++)
-        {
-            final double angle = Math.PI * 2 * i / points;
-            send(level, arena, colour, c.x + Math.cos(angle) * radius, c.y + 0.2, c.z + Math.sin(angle) * radius, 1, 0, 0, 0, 0);
-        }
-        column(level, arena, c, ParticleTypes.END_ROD);
     }
 
     private static void column(final ServerLevel level, final ArenaDefinition arena, final Vec3 at, final ParticleOptions particle)
@@ -1095,6 +1127,7 @@ public final class ArenaObjectives
                         detail.putInt("attente", hill.wait);
                     }
                     detail.putFloat("rayon", (float) zone.def.radius());
+                    detail.putFloat("hauteur", (float) zone.def.height());
                     details.add(detail);
                     builder.objectives.add(new ArenaGimmickPayload.Objective(id, ZONE, center(zone.def, hill.place),
                       Math.min(1F, (float) hill.got / captureTicks), hill.side == null ? -1 : hill.side.colony(),
@@ -1303,7 +1336,7 @@ public final class ArenaObjectives
             if (zone.hills.isEmpty())
             {
                 final Hill hill = new Hill();
-                hill.place = pickPlace(arena, state, zone.def, List.of(), -1);
+                hill.place = pickHill(level, arena, state, zone.def, List.of(), -1);
                 zone.hills.add(hill);
             }
             final Hill hill = zone.hills.get(0);
@@ -1354,6 +1387,12 @@ public final class ArenaObjectives
     public static void manualForTest(final boolean byHand)
     {
         manual = byHand;
+    }
+
+    /** The hill places {@code drowned} says are under, in place of the gimmick's; null gives the gimmick back. */
+    public static void submergedForTest(@Nullable final Predicate<BlockPos> drowned)
+    {
+        submergedForTest = drowned;
     }
 
     /** Ticks the objectives of the open arena {@code ticks} times, with the players in it now. */

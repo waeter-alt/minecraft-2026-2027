@@ -8,6 +8,7 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import fr.kodistan.interregne.arena.ArenaSounds;
 import fr.kodistan.interregne.arena.ArenaZoneBonuses;
 import fr.kodistan.interregne.arena.gimmick.TenebresGimmick;
 import fr.kodistan.interregne.client.arena.ClientArena;
@@ -21,7 +22,6 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
@@ -184,8 +184,8 @@ final class TenebresFx
         flickerOff = warning(state) && flickerOff(state, now);
         if (flickerOff && !wasOff && mc.player != null)
         {
-            mc.player.level().playLocalSound(mc.player.getX(), mc.player.getY(), mc.player.getZ(), SoundEvents.REDSTONE_TORCH_BURNOUT,
-              SoundSource.AMBIENT, 0.35F, 0.7F + level.random.nextFloat() * 0.5F, false);
+            mc.player.level().playLocalSound(mc.player.getX(), mc.player.getY(), mc.player.getZ(), ArenaSounds.BLACKOUT_FLICKER,
+              SoundSource.AMBIENT, 0.35F, 1F, false);
         }
         final Player carrier = carrier(state);
         if (carrier != null && now % 2 == 0)

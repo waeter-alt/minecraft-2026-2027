@@ -56,6 +56,27 @@ Chantier `arenes-retours-1`, sur la même branche. Conception : `mod/docs/arenes
 
 ---
 
+## Retours 3 (2026-12-14) : règles changées
+
+Décisions des retours de Duncan, fiche `.claude/oneshot/arenes-retours-3/fiche.md`, comment les coder : `docs/oneshot/arenes-retours-3-conception.md`. **Elles remplacent ce que disent les sections plus bas.** Ce qui est réellement codé et prouvé se lit dans les pages de [`arenes-retours-3/`](arenes-retours-3/index.md). Personne n'a joué.
+
+| Sujet | Règle |
+|---|---|
+| **Un seul bonus de soin : les cœurs** | Cœur rouge : 10 points de vie (5 cœurs), toute la faim, saturation +8 (plafond 20). Cœur doré, plus rare : la nourriture et les effets d'une pomme dorée vanilla. **Toujours ramassés**, même vie et faim pleines. Ils remplacent les éclats de vie des socles, la ration, le pain des kits et les cristaux de recharge : l'effet Boost (recharges raccourcies, Vitesse 4 s) disparaît des socles. Petit socle : cœur 75 % (dont doré `hearts.goldPercentSmall`), objet 25 % ; gros socle : cœur 60 % (dont doré `hearts.goldPercentLarge`), objet 40 % ; socles de bonus inchangés ; Frénésie et socles `fixe` de cristal : cœur rouge. |
+| **Éclats des morts** | Même entité, dessinée en cœur rouge, avec l'effet du cœur rouge, ramassée même à plein. Le réglage `lifeShardHealth` (4) disparaît ; `lifeShardSeconds` reste. |
+| **Ramasser** | Flash coloré au bord de l'écran, icône et nom sous le viseur, son de la famille ; pour un cœur, des orbes filent du socle vers les barres de vie et de faim, qui grossissent un instant. |
+| **Feu : la lave inonde le sous-sol** | Pendant l'Éruption, la lave monte couche par couche dans le sous-sol (boîte `gimmick.crue`, y 65 à 89) jusqu'à `feu.floodTop` (78 ; le sol de jeu est à 86), une couche toutes les `feu.floodLayerTicks` (moins si l'événement est court), puis redescend ; montée et descente finissent avec l'événement. La lave posée ne coule pas, les cheminées restent sèches. Un joueur sous la lave ou sans rive prend au plus un rebond, puis l'évent le plus proche le recrache en surface. Le monde est remis tel quel à la fin, à la fermeture et à l'arrêt. |
+| **Arènes fermées : le coffre surgit du sol** | Abysses, Piège, Ténèbres : mêmes rythme, contenu et annonces que les largages (et `/essai largage`). Le sol se fend, fumée épaisse et colonne de lumière 10 s, puis le coffre sort ; même ouverture qu'un largage. Aucun bloc changé. Le socle doré reste en plus. |
+| **Ténèbres : la Panne** | Presque aveugle, avec ou sans shader : noir progressif de 2 à 3,5 blocs. Près de la Flamme ou avec sa vue : 16 blocs, teinte chaude. Les ondes de bruit se voient par-dessus le noir. Le clignotement de préavis reste, le brouillard et le voile de la Panne sont retirés. |
+| **Zones à capturer** | Sol teinté qui suit le relief, paroi lumineuse translucide, liseré, colonne centrale coupée au premier plafond, teinte au bord de l'écran quand on est dedans. Or pâle : libre ; vert : à moi ; rouge : à l'ennemi ; orange clignotant : contestée. Les volutes disparaissent. Une zone n'est jamais posée sur une case noyée par la lave, et une zone que la lave recouvre se déplace aussitôt. |
+| **Faisceaux** | Un faisceau de socle ou de zone s'arrête sous le premier bloc plein au-dessus (barrières et blocs de lumière ignorés, eau et lave traversées). |
+| **Jauge d'Influence** | Pendant une capture, elle glisse au centre haut, au-dessus du viseur, s'étend, puis revient ; elle ne recouvre ni l'annonce de série ni la barre de capture. |
+| **Multi-éliminations** | 4 : « QUADRUPLÉ » ; 5 : « QUINTUPLÉ » ; 6 et plus : « SEXTUPLÉ » (voix de l'annonceuse assortie, variantes ennemies). Les montants d'Influence ne changent pas (6 et plus paient comme un quintuplé). |
+| **Sons** | Aucun bruit d'objet cassé en arène. Les annonces, événements, objectifs, primes, séries, kills, largages et ramassages ont des bruitages à nous ; les sons de matière (pas, pistons, enclumes des pièges, objets lancés) restent ceux du jeu. Aucun son de ces clés n'est joué à une hauteur hors de 0,8 à 1,25. |
+| **Réglages nouveaux** | `arena.hearts.goldPercentSmall` 8, `goldPercentLarge` 25 ; `arena.feu.floodTop` 78, `floodLayerTicks` 40 ; `arena.abysses.capeSwimFactor` 1.5 (la Faveur du Cœur accélère aussi la nage de la cape lestée). |
+
+---
+
 ## 0. État de départ (constaté dans le code, worktree `feature/arenes-gameplay`)
 
 - La branche part de `feature/mode-pvp` (dernier commit `a8e6d83a`). **`origin/main` n'y est pas encore mergé** (200 commits de retard) : c'est la tâche T0. Les conflits attendus sont ceux de la fiche (`CLAUDE.md`, `mod/env.gradle`, `mod/env/mods.txt`, `InterregneMod.java`) ; `git diff` signale aussi `cite/eglise/PortalConfig.java`, présent seulement sur `main` (pas de conflit, juste à compiler).
@@ -87,7 +108,7 @@ Chantier `arenes-retours-1`, sur la même branche. Conception : `mod/docs/arenes
 | **Objectifs** | « roi de la colline » (zone à tenir), relique à porter, porte à franchir : flèche au bord de l'écran, barre de capture, annonce à toute l'arène | `arena/objective/` |
 | **Prime sur le leader** | le joueur en série de 5 ou plus porte une couronne visible de partout ; l'abattre déclenche une annonce à toute l'arène et un soin complet pour le tueur (l'Influence reste celle du « shutdown » existant, aucun montant en plus) | `arena/ArenaBounty` |
 | **Récompenses de série** | à 3, 5 et 7 kills d'affilée, un bonus immédiat (Hâte, munitions pleines, soin complet), jamais un gros bonus | `arena/ArenaStreakRewards` |
-| **Éclats de vie** | chaque victime lâche un éclat qui rend 4 points de vie au premier qui passe dessus | `arena/ArenaLifeShards`, entité `arena_life_shard` |
+| **Éclats de vie** | chaque victime lâche un éclat qui rend 4 points de vie au premier qui passe dessus (retours 3 : un cœur rouge, voir en tête) | `arena/ArenaLifeShards`, entité `arena_life_shard` |
 | **Marqueur de touche et son de kill** | croix sur le viseur à chaque coup porté, son « ding » distinct au kill | `network/ArenaHitPayload`, `client/arena/parts/HitMarkerParts` |
 | **Pièges activables** | consoles à levier qui déclenchent un piège à distance (trappe, marteau, fléchettes, gaz, ressort), avec 1 s de signal rouge avant l'effet ; kill crédité à qui a tiré le levier | `arena/ArenaTraps`, bloc `interregne:arena_console` |
 | **Frénésie** | événement commun annoncé : 15 s de munitions pleines et recharges à zéro, cristaux des socles rechargés (pas les bonus) | `arena/gimmick/ArenaFrenzy` |
@@ -310,7 +331,7 @@ Chaque élément : lisible (forme, couleur, particules), sonore (son propre), Ga
 3. **Prime sur le leader** (`ArenaBounty`). Le joueur qui atteint une série de 5 (réglable) porte une **couronne** flottante (rendu Blockbench) et une colonne de lumière dorée visible à travers le décor par tous ; flèche au bord de l'écran des ennemis. Le tuer : annonce « PRIME ! » à toute l'arène, **soin complet** pour le tueur, son de caisse enregistreuse. **Aucune Influence en plus** : ce kill paie déjà le bonus « shutdown » existant (8, série ≥ 3), un second paiement ferait doublon (§16, question 1). Une seule prime à la fois (la série la plus haute). La prime est levée à la mort du leader **et à sa sortie** de l'arène (crochet `addExitHook`), sans rien payer à personne.
 4. **Objectifs « roi de la colline » et reliques** (§2.4) : communs à toutes les arènes, déclinés par gimmick.
 5. **Récompenses de série** (`ArenaStreakRewards`). Série de 3 : Hâte 8 s. Série de 5 : munitions pleines (ou recharges à zéro) + prime. Série de 7 : soin complet et munitions pleines. Jamais un gros bonus (Rage, Bouclier) : ceux-là reviennent toutes les 3 min sans annonce, décision de Duncan. Annonce au joueur seul (petite bannière + son montant). Aucune Influence en plus (pas de nouvelle économie).
-6. **Éclats de vie** (`ArenaLifeShards`). Chaque victime lâche un éclat (entité jamais sauvée, qui flotte et tourne, rouge, modèle Blockbench) : 4 points de vie au premier qui passe dessus, 20 s de durée. Pousse à l'agressivité : on gagne la vie de celui qu'on tue.
+6. **Éclats de vie** (`ArenaLifeShards`). Chaque victime lâche un éclat (entité jamais sauvée, qui flotte et tourne, rouge, modèle Blockbench) : 4 points de vie au premier qui passe dessus, 20 s de durée. Pousse à l'agressivité : on gagne la vie de celui qu'on tue. (Retours 3 : un cœur rouge, 10 points de vie et la faim, ramassé même à plein.)
 7. **Marqueur de touche et son de kill.** Croix blanche sur le viseur à chaque coup porté (rouge pour un coup qui tue), son « tac » court au toucher et « ding » au kill, chez le frappeur seulement. Suit le viseur de Shoulder Surfing comme le cercle de la batte.
 8. **Pièges activables** (`ArenaTraps` + console) : moteur commun (types et règle de crédit §4.4), utilisé surtout par le Piège, et par une console dans chacune des autres arènes où ça a du sens (Feu : vanne de lave d'un pont ; Croissant : herse de la porte monumentale qui tombe ; Portes : verrou d'une paire 10 s). À trancher par les tâches d'arène, un au plus par arène hors Piège ; un piège se déclare dans le JSON (`gimmick.pieges`), il ne demande aucune édition de `ArenaTraps`.
 9. **Frénésie** (`ArenaFrenzy`, événement commun de l'ordonnanceur, toutes les 6 min, préavis 5 s, 15 s) : munitions pleines en continu et recharges à zéro pour tous, **cristaux** des socles rechargés d'un coup (`ArenaPickups.refillCrystals`, écrite par Fondations ; les socles de bonus ne bougent pas, les gros bonus gardent leurs 3 min sans annonce), corne de raid du jeu de base à l'annonce (pas de musique : hors périmètre). Jamais en même temps que l'événement de l'arène.
@@ -432,7 +453,7 @@ Adaptation au nombre de joueurs (`ArenaPace`, logique pure, JUnit), pour que l'a
 | `objectiveNeedsOpponent` | vrai | pas de paiement sans adversaire actif |
 | `bountyStreak` | 5 | prime (aucun montant d'Influence nouveau) |
 | `streakRewards` | `3:hate,5:plein,7:soin` | |
-| `lifeShardHealth` / `lifeShardSeconds` | 4 / 20 | |
+| `lifeShardSeconds` | 20 | durée d'un éclat au sol (`lifeShardHealth` retiré aux retours 3) |
 | `trapSignalTicks` / `trapCooldownSeconds` | 20 / 12 | |
 | `frenzyMinutes` / `frenzySeconds` | 6 / 15 | |
 | `eventWarningSeconds` / `eventJitter` | 5 / 0.2 | |

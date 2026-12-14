@@ -284,8 +284,8 @@ public final class FeuGimmick implements ArenaGimmick
             {
                 for (final ServerPlayer player : players)
                 {
-                    player.playNotifySound(ERUPTION_SOUND, SoundSource.AMBIENT, 0.7F, 0.45F);
-                    player.playNotifySound(SoundEvents.AMBIENT_BASALT_DELTAS_MOOD.value(), SoundSource.AMBIENT, 1F, 0.6F);
+                    player.playNotifySound(ERUPTION_SOUND, SoundSource.AMBIENT, 0.7F, 1F);
+                    player.playNotifySound(ArenaSounds.VOLCANO_RUMBLE, SoundSource.AMBIENT, 1F, 1F);
                 }
                 forced(level, players, ParticleTypes.LARGE_SMOKE, volcano, 30, 0.6, 1.5, 0.6, 0.05);
             }
@@ -294,7 +294,7 @@ public final class FeuGimmick implements ArenaGimmick
                 startEruption(level, arena, layout);
                 for (final ServerPlayer player : players)
                 {
-                    player.playNotifySound(ERUPTION_SOUND, SoundSource.AMBIENT, 1F, 0.6F);
+                    player.playNotifySound(ERUPTION_SOUND, SoundSource.AMBIENT, 1F, 1F);
                     player.playNotifySound(LAVA_SOUND, SoundSource.AMBIENT, 1F, 0.8F);
                 }
                 forced(level, players, ParticleTypes.LAVA, volcano, 40, 1, 1, 1, 0.2);
@@ -307,7 +307,7 @@ public final class FeuGimmick implements ArenaGimmick
                 nextBomb = -1;
                 for (final ServerPlayer player : players)
                 {
-                    player.playNotifySound(SoundEvents.LAVA_EXTINGUISH, SoundSource.AMBIENT, 0.8F, 0.7F);
+                    player.playNotifySound(ArenaSounds.ERUPTION_END, SoundSource.AMBIENT, 0.8F, 1F);
                 }
             }
         }
@@ -557,7 +557,7 @@ public final class FeuGimmick implements ArenaGimmick
         }
         if (climbing.add(id))
         {
-            level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.FIRECHARGE_USE, SoundSource.PLAYERS, 0.9F, 0.7F);
+            level.playSound(null, player.getX(), player.getY(), player.getZ(), ArenaSounds.CHIMNEY_IN, SoundSource.PLAYERS, 0.9F, 1F);
         }
         lift(level, player, inside, volcano(layout, arena));
     }
@@ -588,7 +588,7 @@ public final class FeuGimmick implements ArenaGimmick
         player.hurtMarked = true;
         ArenaLaunch.cushion(player);
         level.sendParticles(ParticleTypes.LARGE_SMOKE, player.getX(), player.getY(), player.getZ(), 12, 0.4, 0.2, 0.4, 0.05);
-        level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.BLAZE_SHOOT, SoundSource.PLAYERS, 0.8F, 1.2F);
+        level.playSound(null, player.getX(), player.getY(), player.getZ(), ArenaSounds.CHIMNEY_OUT, SoundSource.PLAYERS, 0.8F, 1.2F);
         climbing.remove(player.getUUID());
         return true;
     }
@@ -871,7 +871,7 @@ public final class FeuGimmick implements ArenaGimmick
         }
         bomb.setup(arena.id(), from, to, rise(from, to), 30 + (int) Math.round(horizontal(from, to) / 2));
         level.addFreshEntity(bomb);
-        level.playSound(null, from.x, from.y, from.z, SoundEvents.BLAZE_SHOOT, SoundSource.HOSTILE, 1.2F, 0.6F + random.nextFloat() * 0.2F);
+        level.playSound(null, from.x, from.y, from.z, ArenaSounds.BOMB_LAUNCH, SoundSource.HOSTILE, 1.2F, 1F);
         return bomb;
     }
 
@@ -970,7 +970,7 @@ public final class FeuGimmick implements ArenaGimmick
         level.sendParticles(ParticleTypes.LAVA, at.x, at.y + 0.3, at.z, 16, 0.6, 0.2, 0.6, 0.3);
         level.sendParticles(ParticleTypes.FLAME, at.x, at.y + 0.3, at.z, 30, 1.2, 0.3, 1.2, 0.08);
         level.sendParticles(ParticleTypes.LARGE_SMOKE, at.x, at.y + 0.5, at.z, 10, 0.8, 0.4, 0.8, 0.03);
-        level.playSound(null, at.x, at.y, at.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 1.1F, 1.1F + INSTANCE.random.nextFloat() * 0.3F);
+        level.playSound(null, at.x, at.y, at.z, ArenaSounds.BOMB_IMPACT, SoundSource.HOSTILE, 1.1F, 1F);
         PacketDistributor.sendToPlayersInDimension(level, ArenaFxPayload.at(FX_CHANNEL, FX_IMPACT, at, 0xFF5A0A, 8, (float) BOMB_RADIUS));
         final ArenaDefinition arena = Arenas.get(bomb.arena());
         if (arena == null)
@@ -1027,7 +1027,7 @@ public final class FeuGimmick implements ArenaGimmick
         }
         level.sendParticles(ParticleTypes.LAVA, where.x, where.y + 1, where.z, 30, 1.5, 0.5, 1.5, 0.3);
         level.sendParticles(ParticleTypes.FLAME, where.x, where.y + 1, where.z, 60, 2, 1, 2, 0.1);
-        level.playSound(null, where.x, where.y, where.z, SoundEvents.ANVIL_USE, SoundSource.PLAYERS, 1.2F, 0.6F);
+        level.playSound(null, where.x, where.y, where.z, ArenaSounds.FORGE_TAKEN, SoundSource.PLAYERS, 1.2F, 1F);
         for (final ServerPlayer winner : winners)
         {
             INSTANCE.giveMolten(winner);
@@ -1046,8 +1046,8 @@ public final class FeuGimmick implements ArenaGimmick
         molten.put(player.getUUID(), player.server.getTickCount() + ticks);
         ardentEffect(player, ticks);
         player.clearFire();
-        player.playNotifySound(SoundEvents.BLAZE_SHOOT, SoundSource.PLAYERS, 1F, 0.8F);
-        player.playNotifySound(SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.6F, 1.4F);
+        player.playNotifySound(ArenaSounds.MOLTEN_IGNITE, SoundSource.PLAYERS, 1F, 0.8F);
+        player.playNotifySound(ArenaSounds.MOLTEN_ANVIL, SoundSource.PLAYERS, 0.6F, 1F);
         player.playNotifySound(FORGE_ARDENTE_SOUND, SoundSource.PLAYERS, 1F, 1F);
         player.displayClientMessage(Component.translatableWithFallback("interregne.arena.feu.molten", "Lame en fusion")
           .append(Component.literal(" : " + (ticks + 19) / 20 + " s"))
@@ -1144,7 +1144,7 @@ public final class FeuGimmick implements ArenaGimmick
                 cool(player);
                 player.displayClientMessage(Component.translatableWithFallback("interregne.arena.feu.molten_end", "La lame refroidit")
                   .withStyle(ChatFormatting.GRAY), true);
-                player.playNotifySound(SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 0.8F, 1F);
+                player.playNotifySound(ArenaSounds.MOLTEN_END, SoundSource.PLAYERS, 0.8F, 1F);
                 continue;
             }
             if (player.level() != level)
@@ -1170,8 +1170,8 @@ public final class FeuGimmick implements ArenaGimmick
             final int left = (ticksLeft + 19) / 20;
             if (ticksLeft == COOLING_WARNING_TICKS)
             {
-                player.playNotifySound(SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 0.6F, 0.6F);
-                player.playNotifySound(SoundEvents.NOTE_BLOCK_BELL.value(), SoundSource.PLAYERS, 0.8F, 0.7F);
+                player.playNotifySound(ArenaSounds.FORGE_COOLING, SoundSource.PLAYERS, 0.6F, 1F);
+                player.playNotifySound(ArenaSounds.FORGE_BELL, SoundSource.PLAYERS, 0.8F, 1F);
             }
             if (ticksLeft % 20 == 0 && left > 0)
             {

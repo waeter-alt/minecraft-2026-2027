@@ -252,7 +252,7 @@ public final class ArenaAirdrops
     /** The crate reached the ground: the last one, still unopened, goes now. */
     public static void onLanded(final ArenaCrateEntity crate)
     {
-        crate.level().playSound(null, crate.getX(), crate.getY(), crate.getZ(), ArenaSounds.AIRDROP_FALL, SoundSource.NEUTRAL, 2.0F, 0.6F);
+        crate.level().playSound(null, crate.getX(), crate.getY(), crate.getZ(), ArenaSounds.AIRDROP_FALL, SoundSource.NEUTRAL, 2.0F, 1.0F);
         final Drop current = drop;
         if (current != null && current.crate == crate)
         {

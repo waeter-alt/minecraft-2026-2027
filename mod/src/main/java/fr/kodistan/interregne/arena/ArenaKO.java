@@ -6,7 +6,6 @@ import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
@@ -91,8 +90,8 @@ public final class ArenaKO
         send(level, from, ParticleTypes.FLASH, 1, 0, 0);
         send(level, from, ParticleTypes.CRIT, 30, 0.4, 0.6);
         send(level, from, ParticleTypes.CLOUD, 12, 0.3, 0.08);
-        level.playSound(null, from.x, from.y, from.z, SoundEvents.PLAYER_ATTACK_CRIT, SoundSource.PLAYERS, 2.5F, 0.7F);
-        level.playSound(null, from.x, from.y, from.z, SoundEvents.FIREWORK_ROCKET_LAUNCH, SoundSource.PLAYERS, 3F, 0.8F);
+        level.playSound(null, from.x, from.y, from.z, ArenaSounds.KO_BLOW, SoundSource.PLAYERS, 2.5F, 1F);
+        level.playSound(null, from.x, from.y, from.z, ArenaSounds.KO_ROCKET, SoundSource.PLAYERS, 3F, 0.8F);
         PENDING.add(new KO(level, from, direction));
     }
 
@@ -139,7 +138,7 @@ public final class ArenaKO
             else if (ko.age == STREAK_TICKS + 4)
             {
                 send(ko.level, head, ParticleTypes.FIREWORK, 40, 1.2, 0.15);
-                ko.level.playSound(null, head.x, head.y, head.z, SoundEvents.FIREWORK_ROCKET_TWINKLE_FAR, SoundSource.PLAYERS, 4F, 1F);
+                ko.level.playSound(null, head.x, head.y, head.z, ArenaSounds.KO_TWINKLE, SoundSource.PLAYERS, 4F, 1F);
             }
             else if (ko.age > STREAK_TICKS + 4)
             {
@@ -161,8 +160,8 @@ public final class ArenaKO
             final double angle = Math.PI * 2 * i / 24;
             send(level, at.add(Math.cos(angle) * 2.2, 0, Math.sin(angle) * 2.2), WHITE, 2, 0.05, 0);
         }
-        level.playSound(null, at.x, at.y, at.z, SoundEvents.FIREWORK_ROCKET_LARGE_BLAST_FAR, SoundSource.PLAYERS, 5F, 0.8F);
-        level.playSound(null, at.x, at.y, at.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 2.5F, 1.3F);
+        level.playSound(null, at.x, at.y, at.z, ArenaSounds.KO_BURST, SoundSource.PLAYERS, 5F, 0.8F);
+        level.playSound(null, at.x, at.y, at.z, ArenaSounds.KO_BOOM, SoundSource.PLAYERS, 2.5F, 1F);
         for (final ServerPlayer player : level.players())
         {
             final double distance = player.position().distanceTo(at);

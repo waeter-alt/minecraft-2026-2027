@@ -19,7 +19,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -207,7 +206,7 @@ public final class CroissantGimmick implements ArenaGimmick
             {
                 for (final ServerPlayer player : ArenaSessions.playersIn(level.getServer(), arena.id()))
                 {
-                    player.playNotifySound(BLIZZARD_SOUND, SoundSource.WEATHER, 0.6F, 0.7F);
+                    player.playNotifySound(BLIZZARD_SOUND, SoundSource.WEATHER, 0.6F, 1F);
                 }
             }
             case ACTIVE ->
@@ -485,8 +484,8 @@ public final class CroissantGimmick implements ArenaGimmick
             final Vec3 at = Vec3.atCenterOf(fire);
             for (final ServerPlayer player : ArenaSessions.playersIn(level.getServer(), arena.id()))
             {
-                player.playNotifySound(SoundEvents.BLAZE_SHOOT, SoundSource.MASTER, 1F, 0.6F);
-                player.playNotifySound(SoundEvents.FIRECHARGE_USE, SoundSource.MASTER, 0.8F, 0.7F);
+                player.playNotifySound(ArenaSounds.BEACON_FIRE, SoundSource.MASTER, 1F, 1F);
+                player.playNotifySound(ArenaSounds.BEACON_FIRE_ROAR, SoundSource.MASTER, 0.8F, 1F);
                 level.sendParticles(player, ParticleTypes.FLAME, true, at.x, at.y + 0.5, at.z, 120, 1.2, 2.5, 1.2, 0.15);
                 level.sendParticles(player, ParticleTypes.LAVA, true, at.x, at.y + 0.5, at.z, 30, 0.8, 0.8, 0.8, 0);
             }

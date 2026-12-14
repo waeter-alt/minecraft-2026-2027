@@ -736,7 +736,7 @@ public final class ArenaTraps
             {
                 setConsoles(level, pending.trap(), true);
                 final Vec3 at = Vec3.atCenterOf(pending.trap().consoles().getFirst());
-                level.playSound(null, at.x, at.y, at.z, SoundEvents.NOTE_BLOCK_CHIME.value(), SoundSource.BLOCKS, 0.8F, 1.6F);
+                level.playSound(null, at.x, at.y, at.z, ArenaSounds.TRAP_READY, SoundSource.BLOCKS, 0.8F, 1F);
             }
             it.remove();
         }

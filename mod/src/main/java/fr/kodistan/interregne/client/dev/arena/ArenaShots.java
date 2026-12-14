@@ -91,6 +91,13 @@ public final class ArenaShots
           || CommonShots.add(targets, spec)
           || TrapShots.add(targets, spec)
           || ModelShots.add(targets, spec)
-          || GiantShots.add(targets, spec);
+          || GiantShots.add(targets, spec)
+          || SoundShots.add(targets, spec)
+          || ZoneShots.add(targets, spec)
+          || HeartShots.add(targets, spec)
+          || PickupFxShots.add(targets, spec)
+          || GaugeShots.add(targets, spec)
+          || WheelShots.add(targets, spec)
+          || DarknessShots.add(targets, spec);
     }
 }
