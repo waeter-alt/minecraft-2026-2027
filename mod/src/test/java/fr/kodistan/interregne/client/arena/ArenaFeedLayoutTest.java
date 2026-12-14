@@ -143,6 +143,21 @@ class ArenaFeedLayoutTest
           false, false), false));
     }
 
+    @Test
+    void anAnnouncementStaysHighAndNeverReachesTheCrosshair()
+    {
+        // Room enough: at its share of the height, full size
+        assertEquals(new ArenaHudLayer.Layout.Slot(97, 1F), ArenaHudLayer.Layout.announce(540, 60, 33, false));
+        // A tall top centre stack: under it, still full size
+        assertEquals(new ArenaHudLayer.Layout.Slot(123, 1F), ArenaHudLayer.Layout.announce(540, 120, 33, false));
+        // A short screen with a tall stack: smaller, its bottom 20 above the middle
+        final ArenaHudLayer.Layout.Slot tight = ArenaHudLayer.Layout.announce(240, 70, 33, false);
+        assertEquals(73, tight.top());
+        assertTrue(tight.top() + 33 * tight.fit() <= 240 / 2 - 20 + 0.01F);
+        // A vanilla title under it: above the title
+        assertTrue(ArenaHudLayer.Layout.announce(240, 0, 33, true).top() + 33 <= 240 / 2 - 41);
+    }
+
     private static ArenaEventPayload kill(final int multiKill, final int streak)
     {
         return new ArenaEventPayload(ArenaEventPayload.Kind.KILL, A, "a", 1, B, "b", 2, streak, multiKill, false, true);

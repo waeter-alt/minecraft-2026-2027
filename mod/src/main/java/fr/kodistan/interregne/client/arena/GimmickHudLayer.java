@@ -62,6 +62,11 @@ public final class GimmickHudLayer
     /** Where the top centre stack must stop this frame: a box starting above it belongs to the stack. */
     private static int LAST_TOP_LIMIT;
     private static int centreBottom;
+    /** The announcement high on the screen this frame: the height the stack leaves it above the middle, and its box. */
+    private static float announcementRoom;
+    private static float announcementLeastRoom;
+    @Nullable
+    private static Box announcement;
     private static float spanLeft = Float.NaN;
     private static float spanRight;
     private static boolean measuring;
@@ -194,7 +199,10 @@ public final class GimmickHudLayer
         parts.sort(Comparator.comparingInt(HudPart::order));
         final int width = graphics.guiWidth();
         final int height = graphics.guiHeight();
-        final int topLimit = height / 2 - CROSSHAIR_CLEAR;
+        // With an announcement, the movable parts leave it its room and go under the crosshair. The others only on a
+        // screen so short that they would leave it no room at all, even drawn smaller
+        final int fixedLimit = announcementLeastRoom > 0 ? height / 2 - (int) Math.ceil(announcementLeastRoom) : Integer.MAX_VALUE;
+        final int topLimit = height / 2 - Math.max(CROSSHAIR_CLEAR, (int) Math.ceil(announcementRoom));
         LAST_TOP_LIMIT = topLimit;
         final List<HudPart> waiting = new ArrayList<>();
         int top = TOP;
@@ -203,8 +211,9 @@ public final class GimmickHudLayer
         {
             if (part.anchor() == HudPart.Anchor.TOP_CENTER)
             {
-                final int needed = part.movable() ? measure(graphics, delta, part, top) : 0;
-                if (needed > 0 && top + needed > topLimit)
+                final int limit = part.movable() ? topLimit : fixedLimit;
+                final int needed = limit == Integer.MAX_VALUE ? 0 : measure(graphics, delta, part, top);
+                if (needed > 0 && top + needed > limit)
                 {
                     waiting.add(part);
                     continue;
@@ -365,6 +374,29 @@ public final class GimmickHudLayer
         CENTRE.clear();
         COVERS.clear();
         centreBottom = 0;
+        announcementRoom = 0;
+        announcementLeastRoom = 0;
+        announcement = null;
+    }
+
+    /** From {@link ArenaHudLayer}, before this frame's stack is drawn: an elimination's announcement shows above the middle. */
+    static void reserveAnnouncement(final float room, final float leastRoom, final float right, final float top, final float bottom)
+    {
+        announcementRoom = room;
+        announcementLeastRoom = leastRoom;
+        announcement = new Box(0, (int) Math.floor(top), (int) Math.ceil(right), (int) Math.ceil(bottom));
+    }
+
+    /** Whether an elimination's announcement shows this frame. */
+    static boolean announcing()
+    {
+        return announcement != null;
+    }
+
+    /** The right of this frame's announcement between these two GUI y, 0 when it is not there. */
+    static int announcementRight(final float top, final float bottom)
+    {
+        return announcement != null && announcement.top() < bottom && announcement.bottom() > top ? announcement.right() : 0;
     }
 
     /** Marks a box as taken: the free elements drawn after it keep out of it. */
@@ -376,7 +408,7 @@ public final class GimmickHudLayer
         }
     }
 
-    /** The big announcement under the crosshair, from {@link ArenaHudLayer}: the parts under the centre go below it. */
+    /** A big centred text (the arena's name, an announcement), from {@link ArenaHudLayer}: the parts under the centre go below it. */
     static void coverAnnouncement(final float left, final float top, final float right, final float bottom)
     {
         cover(left, top, right, bottom);

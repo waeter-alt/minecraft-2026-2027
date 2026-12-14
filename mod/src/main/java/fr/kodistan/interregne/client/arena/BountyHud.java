@@ -152,6 +152,12 @@ public final class BountyHud
                 px = Math.round((at[0] - x) / scale) + 1;
                 ty = Math.round((at[1] - yy) / scale) + 1;
             }
+            else if (GimmickHudLayer.announcing())
+            {
+                // No clear place while an announcement crowds a short screen: the arrow alone for its few seconds
+                graphics.pose().popPose();
+                return 0;
+            }
             graphics.fill(px - 1, ty - 1, px + plate + 1, ty + 12, 0xFF000000);
             graphics.fill(px, ty, px + plate, ty + 11, DARK);
             graphics.pose().pushPose();
