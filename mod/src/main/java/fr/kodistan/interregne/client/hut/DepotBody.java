@@ -304,6 +304,7 @@ final class DepotBody implements HutBody
         y = kit.hero(graphics, x, y, width, crate.stack(1), "RÉSERVE" + region, depot.stock() + " / " + depot.reserve() + (depot.reserve() > 1 ? " caisses" : " caisse"),
           full ? "Réserve pleine" : "Prochaine dans " + BuildCosts.formatSeconds(secondsLeft));
         kit.heroGauge(graphics, x, top, width, depot.stock(), depot.reserve());
+        Anchors.mark(Anchors.DEPOT_RESERVE, x, top, width, y - 6 - top);
         if (full)
         {
             y = kit.note(graphics, x + 2, y, width - 4, "Production arrêtée : encaisse la réserve pour la relancer.", Palette.AMBER_TEXT) + 4;
@@ -324,6 +325,9 @@ final class DepotBody implements HutBody
         {
             final String n = String.valueOf(plain.sent());
             final String partly = plain.base() < total ? "\n" + partly(depot, total, plain) : "";
+            // Same geometry as BodyKit.buttonPair: « Encaisser » is its second button
+            final int cashW = kit.font().width("Encaisser " + n) + 16;
+            Anchors.mark(Anchors.DEPOT_CASH, x + width - cashW, y, cashW, 20);
             y = kit.buttonPair(graphics, mouseX, mouseY, x, y, width, List.of("Récolter"), playWhy == null, playWhy != null ? playWhy : HOW, play,
               "Encaisser " + n, "Envoie " + crates(plain.sent()) + " à l'entrepôt, sans bonus." + partly,
               () -> PacketDistributor.sendToServer(new RegionActionPayload(depot.comptoir(), RegionActionPayload.COMPTOIR_CASH, 0, 0)), Anchors.DEPOT_HARVEST);
@@ -337,6 +341,7 @@ final class DepotBody implements HutBody
             final int mw = width - sw - 4;
             kit.bigButton(graphics, mouseX, mouseY, x, y, mw, "Récolter", playWhy == null, playWhy != null ? playWhy : HOW + "\n" + why, play, Anchors.DEPOT_HARVEST);
             final int sx = x + mw + 4;
+            Anchors.mark(Anchors.DEPOT_CASH, sx, y, sw, 20);
             final boolean over = Ui.inside(mouseX, mouseY, sx, y, sw, 20);
             Ui.button(graphics, font, sx, y, sw, 20, motif, Ui.ButtonStyle.SECONDARY, false, over);
             if (over)

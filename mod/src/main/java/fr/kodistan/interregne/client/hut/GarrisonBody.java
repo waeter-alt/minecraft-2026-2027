@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.client.hut;
 
 import com.minecolonies.api.colony.buildings.views.IBuildingView;
+import fr.kodistan.interregne.client.tutorial.Anchors;
 import fr.kodistan.interregne.client.ui.Palette;
 import fr.kodistan.interregne.client.ui.Ui;
 import fr.kodistan.interregne.garrison.GarrisonActionPayload;
@@ -88,14 +89,17 @@ final class GarrisonBody implements HutBody
             y += 25;
         }
         final ItemStack icon = new ItemStack(archers ? Items.BOW : Items.IRON_SWORD);
+        final int heroTop = y;
         y = kit.hero(graphics, x, y, width, icon, archers ? "ARCHÈRES" : "LÉGIONNAIRES", String.valueOf(garrison.count()),
           "Places dans la garnison : " + garrison.total() + " / " + garrison.cap());
+        Anchors.mark(Anchors.GARRISON_PLACES, x, heroTop, width, y - 6 - heroTop);
         y = kit.note(graphics, x, y, width, "Niveau des recrues : " + garrison.level() + ". Montez " + hut + " pour des recrues plus fortes, et plus chères.",
           Palette.MUTED);
         y += 4;
         final String why = garrison.total() >= garrison.cap()
           ? "Plus de place : construisez une tour de garde ou agrandissez la caserne."
           : null;
+        Anchors.mark(Anchors.GARRISON_RECRUIT, x, y, width, 20);
         return kit.priceButton(graphics, mouseX, mouseY, x, y, width, archers ? "Recruter une archère" : "Recruter un légionnaire", garrison.price(),
           garrison.available(), why, () -> PacketDistributor.sendToServer(new GarrisonActionPayload(GarrisonActionPayload.BUY, garrison.colony(), kind)));
     }
