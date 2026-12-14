@@ -418,20 +418,15 @@ public final class ArenaKitScreen extends ParchmentScreen
     public static void openDemo(final ArenaKitsPayload.Context context, final boolean poor, @Nullable final Screen parent)
     {
         final List<ArenaKitsPayload.Kit> kits = new ArrayList<>();
-        kits.add(demoKit("base", "Base", 0, "minecraft:iron_sword", "minecraft:iron_sword", "minecraft:bow", "minecraft:leather_chestplate",
-          "minecraft:bread"));
-        kits.add(demoKit("mage_feu", "Mage de feu", 30, "wizards:staff_fire", "wizards:staff_fire", "spell_engine:spell_book", "wizards:fire_robe_chest",
-          "minecraft:bread"));
-        kits.add(demoKit("mage_givre", "Mage de givre", 30, "wizards:staff_frost", "wizards:staff_frost", "spell_engine:spell_book", "wizards:frost_robe_chest",
-          "minecraft:bread"));
+        kits.add(demoKit("base", "Base", 0, "minecraft:iron_sword", "minecraft:iron_sword", "minecraft:bow", "minecraft:leather_chestplate"));
+        kits.add(demoKit("mage_feu", "Mage de feu", 30, "wizards:staff_fire", "wizards:staff_fire", "spell_engine:spell_book", "wizards:fire_robe_chest"));
+        kits.add(demoKit("mage_givre", "Mage de givre", 30, "wizards:staff_frost", "wizards:staff_frost", "spell_engine:spell_book", "wizards:frost_robe_chest"));
         kits.add(demoKit("paladin", "Paladin", 30, "paladins:iron_mace", "paladins:iron_mace", "paladins:iron_kite_shield",
-          "paladins:paladin_armor_chest", "minecraft:bread"));
+          "paladins:paladin_armor_chest"));
         kits.add(demoKit("archere", "Archère", 30, "archers:composite_longbow", "archers:composite_longbow", "minecraft:iron_sword",
-          "archers:archer_armor_chest", "minecraft:bread"));
-        kits.add(demoKit("voleur", "Voleur", 30, "rogues:iron_dagger", "rogues:iron_dagger", "rogues:iron_dagger", "rogues:rogue_armor_chest",
-          "minecraft:bread"));
-        kits.add(demoKit("guerrier", "Guerrier", 30, "rogues:iron_double_axe", "rogues:iron_double_axe", "spell_engine:spell_book", "rogues:warrior_armor_chest",
-          "minecraft:bread"));
+          "archers:archer_armor_chest"));
+        kits.add(demoKit("voleur", "Voleur", 30, "rogues:iron_dagger", "rogues:iron_dagger", "rogues:iron_dagger", "rogues:rogue_armor_chest"));
+        kits.add(demoKit("guerrier", "Guerrier", 30, "rogues:iron_double_axe", "rogues:iron_double_axe", "spell_engine:spell_book", "rogues:warrior_armor_chest"));
         kits.add(demoKit("elementaliste", poor ? "Élémentaliste des Abysses insondables" : "Élémentaliste", 60,
           "elemental_wizards_rpg:staff_aqua", "elemental_wizards_rpg:staff_aqua", "elemental_wizards_rpg:ocean_robe_chest",
           "jewelry:sapphire_ring", "jewelry:sapphire_necklace"));
@@ -446,12 +441,7 @@ public final class ArenaKitScreen extends ParchmentScreen
         final List<ItemStack> stacks = new ArrayList<>();
         for (final String item : items)
         {
-            final ItemStack stack = new ItemStack(item(item));
-            if (item.endsWith("bread"))
-            {
-                stack.setCount(4);
-            }
-            stacks.add(stack);
+            stacks.add(new ItemStack(item(item)));
         }
         return new ArenaKitsPayload.Kit(id, name, new ItemStack(item(icon)), price, stacks);
     }

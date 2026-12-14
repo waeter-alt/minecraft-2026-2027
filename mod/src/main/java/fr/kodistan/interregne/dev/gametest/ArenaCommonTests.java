@@ -289,8 +289,8 @@ public final class ArenaCommonTests
     }
 
     /**
-     * A victim drops a shard where they fell; a fighter at full health leaves it; a wounded one takes it and gets
-     * {@code lifeShardHealth} back; the shard is never saved.
+     * A victim drops a heart where they fell; a wounded fighter gets what a red heart gives (from 4 health to 14, a
+     * full hunger bar); a fighter at full health takes it too; it is never saved.
      */
     @GameTest(template = "empty", batch = "arene_communs_eclat", timeoutTicks = 300)
     public static void aVictimDropsALifeShard(final GameTestHelper helper)
@@ -323,21 +323,25 @@ public final class ArenaCommonTests
 
             // At the victim's spot, whose chunk is loaded (no safe zone here: the layout of Les Portes is empty)
             killer.teleportTo(level, shard.getX(), shard.getY() - 0.6, shard.getZ(), 0, 0);
-            killer.setHealth(killer.getMaxHealth());
+            killer.setHealth(4);
+            killer.getFoodData().setFoodLevel(8);
+            killer.getFoodData().setSaturation(0);
             ArenaLifeShards.tick(shard);
-            helper.assertFalse(shard.isRemoved(), "pris par un joueur sans blessure");
+            helper.assertTrue(killer.getHealth() == 14, "vie après le cœur d'un mort : " + killer.getHealth() + " au lieu de 14");
+            helper.assertTrue(killer.getFoodData().getFoodLevel() == 20, "faim après le cœur d'un mort : " + killer.getFoodData().getFoodLevel());
+            helper.assertTrue(shard.isRemoved(), "le cœur reste après avoir été pris");
 
-            killer.setHealth(10);
-            ArenaLifeShards.tick(shard);
-            final float expected = 10 + Config.ARENA_LIFE_SHARD_HEALTH.get();
-            helper.assertTrue(killer.getHealth() == expected, "vie après l'éclat : " + killer.getHealth() + " au lieu de " + expected);
-            helper.assertTrue(shard.isRemoved(), "l'éclat reste après avoir été pris");
+            killer.setHealth(killer.getMaxHealth());
+            final ArenaLifeShard second = ArenaLifeShards.drop(level, killer.position());
+            helper.assertTrue(second != null, "second cœur pas posé");
+            ArenaLifeShards.tick(second);
+            helper.assertTrue(second.isRemoved(), "cœur laissé par un joueur sans blessure");
             cleanup.run();
             helper.succeed();
         }));
     }
 
-    /** The Frenzy fills every empty crystal pedestal with its Boost and clears the cooldowns; the bonus pedestals stay as they are. */
+    /** The Frenzy fills every empty crystal pedestal with a red heart and clears the cooldowns; the bonus pedestals stay as they are. */
     @GameTest(template = "empty", batch = "arene_communs_frenesie", timeoutTicks = 400)
     public static void theFrenzyFillsTheCrystalsNotTheBonuses(final GameTestHelper helper)
     {
@@ -359,7 +363,7 @@ public final class ArenaCommonTests
         };
         ArenaPickupTests.whenLoaded(helper, level, crystal, 200, () -> ArenaPickupTests.step(cleanup, () -> {
             ArenaPickupTests.floor(level, crystal.offset(-1, -1, -1), bonus.offset(1, -1, 1));
-            // Fixed: a Boost and a Haste or Leap, always taken (a Life pedestal waits for a wounded player)
+            // Fixed: a red heart and a Haste or Leap
             ArenaPickups.fixForTest(arena, crystal, bonus);
             ArenaPickups.forgetForTest(arena);
             ArenaPickups.place(level, arena);
@@ -368,11 +372,11 @@ public final class ArenaCommonTests
             ArenaPickups.pickupsForTest(level, arena, List.of(player));
             ArenaPickupTests.standOn(player, level, bonus);
             ArenaPickups.pickupsForTest(level, arena, List.of(player));
-            helper.assertTrue("".equals(ArenaPickups.content(arena, crystal)), "cristal pas ramassé avant la Frénésie");
+            helper.assertTrue("".equals(ArenaPickups.content(arena, crystal)), "cœur pas ramassé avant la Frénésie");
             helper.assertTrue("".equals(ArenaPickups.content(arena, bonus)), "bonus pas ramassé avant la Frénésie");
 
             ArenaFrenzy.onPhase(level, arena, ArenaEventClock.Phase.ACTIVE);
-            helper.assertTrue(ArenaPedestalDraw.BOOST_SMALL.equals(ArenaPickups.content(arena, crystal)), "la Frénésie ne remet pas le Boost : "
+            helper.assertTrue(ArenaPedestalDraw.HEART.equals(ArenaPickups.content(arena, crystal)), "la Frénésie ne remet pas le cœur : "
               + ArenaPickups.content(arena, crystal));
             helper.assertTrue("".equals(ArenaPickups.content(arena, bonus)), "la Frénésie a rechargé un socle de bonus");
 

@@ -49,7 +49,7 @@ public final class ArenaTestCommands
     private static final Map<UUID, Pending> PENDING = new HashMap<>();
 
     /** A word of /essai and what it does to a player in a game; false when there was nothing to do. */
-    private record Word(String word, String help, Predicate<ServerPlayer> action)
+    private record Word(String word, Component help, Predicate<ServerPlayer> action)
     {
     }
 
@@ -63,8 +63,8 @@ public final class ArenaTestCommands
       bonus("peau_de_fer", "moins de dégâts", ArenaBonuses.IRON_SKIN));
 
     private static final List<Word> ITEMS = List.of(
-      new Word("batte", "batte de baseball", ArenaBat::give),
-      new Word("banniere", "bannière de renforts", player -> {
+      new Word("batte", Component.literal("batte de baseball"), ArenaBat::give),
+      new Word("banniere", Component.literal("bannière de renforts"), player -> {
           final ItemStack banner = ArenaRewards.get("banniere");
           return !banner.isEmpty() && player.getInventory().add(banner);
       }),
@@ -75,11 +75,9 @@ public final class ArenaTestCommands
       content("totem", "totem de dernière chance", ArenaPedestalDraw.TOTEM));
 
     private static final List<Word> PICKUPS = List.of(
-      content("vie", "petit soin (si tu es blessé)", ArenaPedestalDraw.LIFE_SMALL),
-      content("vie_grande", "grand soin (si tu es blessé)", ArenaPedestalDraw.LIFE_LARGE),
-      content("ration", "nourriture (si tu as faim)", ArenaPedestalDraw.RATION),
-      content("boost", "petit cristal", ArenaPedestalDraw.BOOST_SMALL),
-      content("boost_grand", "gros cristal", ArenaPedestalDraw.BOOST_LARGE));
+      new Word("coeur", Component.translatable("interregne.arena.essai.coeur"), player -> ArenaPedestalEffects.apply(player, ArenaPedestalDraw.HEART)),
+      new Word("coeur_or", Component.translatable("interregne.arena.essai.coeur_or"),
+        player -> ArenaPedestalEffects.apply(player, ArenaPedestalDraw.GOLDEN_HEART)));
 
     private ArenaTestCommands()
     {
@@ -87,12 +85,12 @@ public final class ArenaTestCommands
 
     private static Word bonus(final String word, final String help, final String type)
     {
-        return new Word(word, help + " (2 min)", player -> ArenaBonuses.apply(player, type, BONUS_TICKS));
+        return new Word(word, Component.literal(help + " (2 min)"), player -> ArenaBonuses.apply(player, type, BONUS_TICKS));
     }
 
     private static Word content(final String word, final String help, final String content)
     {
-        return new Word(word, help, player -> ArenaPedestalEffects.apply(player, content));
+        return new Word(word, Component.literal(help), player -> ArenaPedestalEffects.apply(player, content));
     }
 
     @SubscribeEvent
@@ -131,12 +129,12 @@ public final class ArenaTestCommands
           .withStyle(ChatFormatting.GOLD));
         source.sendSystemMessage(line("Bonus", BONUSES));
         source.sendSystemMessage(line("Objets", ITEMS));
-        source.sendSystemMessage(line("Ramassables", PICKUPS));
+        source.sendSystemMessage(line("Cœurs", PICKUPS));
         source.sendSystemMessage(line("Arène", List.of(
           word("sortir", "quitter la partie, ton inventaire revient"),
           word("mannequin", "cible immobile devant toi"),
           word("mannequin_hostile", "cible qui t'attaque"),
-          word("largage", "un largage (socle doré en arène fermée)"),
+          new Word("largage", Component.translatable("interregne.arena.essai.largage"), player -> false),
           word("evenement", "l'événement de l'arène, tout de suite"),
           word("socle_or", "un socle doré"),
           word("gratuit", "tous les kits gratuits, ou de nouveau payants"))));
@@ -147,7 +145,7 @@ public final class ArenaTestCommands
 
     private static Word word(final String word, final String help)
     {
-        return new Word(word, help, player -> false);
+        return new Word(word, Component.literal(help), player -> false);
     }
 
     private static Component line(final String title, final List<Word> words)
@@ -166,17 +164,17 @@ public final class ArenaTestCommands
         boolean first = true;
         for (final ArenaDefinition arena : Arenas.all())
         {
-            line.append(first ? "" : ", ").append(link("arene " + arena.id(), "/essai arene " + arena.id(), arena.name()));
+            line.append(first ? "" : ", ").append(link("arene " + arena.id(), "/essai arene " + arena.id(), Component.literal(arena.name())));
             first = false;
         }
         return line;
     }
 
-    private static Component link(final String text, final String command, final String hover)
+    private static Component link(final String text, final String command, final Component hover)
     {
         return Component.literal(text).withStyle(style -> style.withColor(ChatFormatting.AQUA)
           .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, command))
-          .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal(hover))));
+          .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, hover)));
     }
 
     /**
@@ -189,8 +187,8 @@ public final class ArenaTestCommands
         final ServerPlayer player = context.getSource().getPlayerOrException();
         final Predicate<ServerPlayer> told = word == null ? action : who -> {
             final boolean done = action.test(who);
-            who.sendSystemMessage(done ? Component.literal("✔ " + word.help()).withStyle(ChatFormatting.GREEN)
-              : Component.literal("Rien à faire : " + word.help()).withStyle(ChatFormatting.RED));
+            who.sendSystemMessage(done ? Component.literal("✔ ").append(word.help()).withStyle(ChatFormatting.GREEN)
+              : Component.literal("Rien à faire : ").append(word.help()).withStyle(ChatFormatting.RED));
             if (done)
             {
                 ArenaCommands.devLog(context.getSource(), "essai " + word.word());

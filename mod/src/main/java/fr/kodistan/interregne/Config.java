@@ -764,20 +764,12 @@ public final class Config
       .comment("Shortest time between two kit changes at the counter")
       .defineInRange("kitSwapCooldownSeconds", 30, 0, 600);
 
-    public static final ModConfigSpec.DoubleValue ARENA_BOOST_COOLDOWN_SMALL = BUILDER
-      .comment("Small Boost pedestal (or crystal): share of the running cooldowns it takes off")
-      .defineInRange("boostCooldownSmall", 0.5, 0.0, 1.0);
-
-    public static final ModConfigSpec.DoubleValue ARENA_BOOST_COOLDOWN_LARGE = BUILDER
-      .comment("Large Boost pedestal (or crystal): share of the running cooldowns it takes off")
-      .defineInRange("boostCooldownLarge", 1.0, 0.0, 1.0);
-
     public static final ModConfigSpec.IntValue ARENA_CRYSTAL_RESPAWN_SMALL_SECONDS = BUILDER
-      .comment("A small crystal comes back on its pedestal this long after being picked up")
+      .comment("A small heart pedestal is full again this long after being picked up")
       .defineInRange("crystalRespawnSmallSeconds", 20, 1, 3600);
 
     public static final ModConfigSpec.IntValue ARENA_CRYSTAL_RESPAWN_LARGE_SECONDS = BUILDER
-      .comment("A large crystal comes back on its pedestal this long after being picked up")
+      .comment("A large heart pedestal is full again this long after being picked up")
       .defineInRange("crystalRespawnLargeSeconds", 45, 1, 3600);
 
     public static final ModConfigSpec.IntValue ARENA_SMALL_BONUS_SECONDS = BUILDER
@@ -882,12 +874,8 @@ public final class Config
       .comment("Rewards of a series, kills:reward separated by commas (hate, plein, soin); never a big bonus")
       .define("streakRewards", "3:hate,5:plein,7:soin");
 
-    public static final ModConfigSpec.IntValue ARENA_LIFE_SHARD_HEALTH = BUILDER
-      .comment("Health given by a life shard dropped by a victim (2 = one heart)")
-      .defineInRange("lifeShardHealth", 4, 1, 40);
-
     public static final ModConfigSpec.IntValue ARENA_LIFE_SHARD_SECONDS = BUILDER
-      .comment("A life shard stays on the ground this long")
+      .comment("The heart dropped by a victim stays on the ground this long")
       .defineInRange("lifeShardSeconds", 20, 1, 600);
 
     static

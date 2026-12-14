@@ -105,7 +105,16 @@ class ArenaKitTest
         assertEquals("minecraft:iron_sword", base.items().getFirst().item());
         assertEquals(0, base.items().getFirst().slot().inventoryIndex());
         assertTrue(base.items().getFirst().unbreakable());
-        assertFalse(base.items().stream().filter(entry -> entry.item().equals("minecraft:bread")).findFirst().orElseThrow().unbreakable());
+    }
+
+    /** The hearts of the arena are the only healing and food (retours 3): no kit hands out bread. */
+    @Test
+    void noKitCarriesBread() throws IOException
+    {
+        for (final String id : KITS)
+        {
+            assertFalse(file(id).toString().contains("minecraft:bread"), id);
+        }
     }
 
     @Test

@@ -41,9 +41,9 @@ import net.neoforged.neoforge.common.NeoForge;
 import org.joml.Matrix4f;
 
 /**
- * Client side of the common items (mod/docs/arenes-gameplay.md, 5): the life shard's renderer, the leader's crown and
+ * Client side of the common items (mod/docs/arenes-gameplay.md, 5): the dead's heart's renderer, the leader's crown and
  * golden beam, the HUD parts (event banner, bounty, hit marker, series reward), and the {@code commun} effects
- * (series reward banner, « +PV » of a shard). Called once from {@link ArenaClientParts}.
+ * (series reward banner, « +PV » of a dead's heart). Called once from {@link ArenaClientParts}.
  */
 public final class CommonClientParts
 {
@@ -158,9 +158,9 @@ public final class CommonClientParts
     }
 
     // ---------------------------------------------------------------------------------------------------------------
-    // The life shard
+    // The heart of the dead
 
-    /** The shard: its item model, floating, turning and full bright, so it reads in the dark arenas. */
+    /** A victim's heart: the red heart model, floating, turning and full bright, so it reads in the dark arenas. */
     static final class ShardRenderer extends EntityRenderer<ArenaLifeShard>
     {
         ShardRenderer(final EntityRendererProvider.Context context)
@@ -178,8 +178,8 @@ public final class CommonClientParts
             pose.translate(0, 0.15 + Mth.sin(time / 6F) * 0.08, 0);
             pose.mulPose(Axis.YP.rotationDegrees(time * 6F));
             final float pulse = 0.85F + 0.15F * Mth.sin(time / 3F);
-            pose.scale(0.8F * pulse, 0.8F * pulse, 0.8F * pulse);
-            Minecraft.getInstance().getItemRenderer().renderStatic(new ItemStack(ArenaCommonParts.LIFE_SHARD_ITEM.get()), ItemDisplayContext.GROUND,
+            pose.scale(1.1F * pulse, 1.1F * pulse, 1.1F * pulse);
+            Minecraft.getInstance().getItemRenderer().renderStatic(new ItemStack(ArenaCommonParts.HEART_ITEM.get()), ItemDisplayContext.GROUND,
               LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, pose, buffers, shard.level(), shard.getId());
             pose.popPose();
             super.render(shard, yaw, partial, pose, buffers, light);

@@ -16,13 +16,14 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Life shards (mod/docs/arenes-gameplay.md, 5, item 6): each arena victim drops one where they fell; the first wounded
- * fighter to pass over it gets {@code lifeShardHealth} back. It stays {@code lifeShardSeconds}. A push towards
- * aggression: you take the life of the one you kill. No Influence, nothing kept: the entity is never saved.
+ * Life shards (mod/docs/arenes-retours-3/coeurs.md): each arena victim drops a red heart where they fell; the first
+ * fighter to pass over it gets what a red heart of a pedestal gives, even at full health. It stays
+ * {@code lifeShardSeconds}. A push towards aggression: you take the life of the one you kill. No Influence, nothing
+ * kept: the entity is never saved.
  */
 public final class ArenaLifeShards
 {
-    public static final SoundEvent SOUND = ArenaSounds.of("arene.eclat");
+    public static final SoundEvent SOUND = ArenaSounds.HEART;
     /** How far around the shard a player's body may be to take it. */
     static final double REACH = 0.4;
     /** Shown floating at the victim's waist. */
@@ -56,7 +57,7 @@ public final class ArenaLifeShards
         {
             return null;
         }
-        shard.setup(Config.ARENA_LIFE_SHARD_SECONDS.get() * 20, Config.ARENA_LIFE_SHARD_HEALTH.get());
+        shard.setup(Config.ARENA_LIFE_SHARD_SECONDS.get() * 20);
         shard.moveTo(where.x, where.y + FLOAT, where.z, 0, 0);
         if (!level.addFreshEntity(shard))
         {
@@ -66,7 +67,7 @@ public final class ArenaLifeShards
         return shard;
     }
 
-    /** Each tick of a shard, on the server: given to the first wounded fighter touching it. */
+    /** Each tick of a shard, on the server: given to the first fighter touching it. */
     public static void tick(final ArenaLifeShard shard)
     {
         if (!(shard.level() instanceof ServerLevel level))
@@ -84,23 +85,23 @@ public final class ArenaLifeShards
     }
 
     /**
-     * The player takes the shard if they can: in a game, alive, out of the safe zones, wounded.
+     * The player takes the shard if they can: in a game, alive, out of the safe zones, hurt or not.
      *
      * @return whether it was taken (the shard is then gone)
      */
     public static boolean take(final ArenaLifeShard shard, final ServerPlayer player)
     {
         if (shard.isRemoved() || !ArenaSessions.inGame(player) || ArenaDeath.isDead(player) || ArenaTargets.inSafeZone(player)
-          || player.getHealth() >= player.getMaxHealth() || player.isSpectator())
+          || player.isSpectator())
         {
             return false;
         }
         final float before = player.getHealth();
-        player.heal(shard.health());
+        ArenaPedestalEffects.heart(player);
         final int healed = Math.round(player.getHealth() - before);
         shard.discard();
         final ServerLevel level = player.serverLevel();
-        level.playSound(null, shard.getX(), shard.getY(), shard.getZ(), SOUND, SoundSource.PLAYERS, 1F, 1.2F);
+        level.playSound(null, shard.getX(), shard.getY(), shard.getZ(), SOUND, SoundSource.PLAYERS, 1F, 1F);
         level.sendParticles(ParticleTypes.HEART, player.getX(), player.getY() + 1.2, player.getZ(), 4, 0.3, 0.3, 0.3, 0);
         PacketDistributor.sendToPlayer(player, ArenaFxPayload.at(ArenaStreakRewards.FX, "eclat", player.position(), 0xFF4A55, 24, healed));
         return true;

@@ -35,13 +35,12 @@ import java.util.Map;
 @EventBusSubscriber(modid = InterregneMod.MODID)
 public final class ArenaKits extends SimpleJsonResourceReloadListener
 {
-    /** The base kit as shipped, should its file be broken. Same as before the kits came as data (T7). */
+    /** The base kit as shipped, should its file be broken. */
     private static final String FALLBACK_JSON = """
       {"nom": "Base", "icone": "minecraft:iron_sword", "prix": 0, "ordre": 0,
        "objets": [
          {"case": "barre:0", "pile": {"id": "minecraft:iron_sword"}},
          {"case": "barre:1", "pile": {"id": "minecraft:bow"}},
-         {"case": "barre:2", "pile": {"id": "minecraft:bread", "count": 4}},
          {"case": "tete", "pile": {"id": "minecraft:leather_helmet"}},
          {"case": "torse", "pile": {"id": "minecraft:leather_chestplate"}},
          {"case": "jambes", "pile": {"id": "minecraft:leather_leggings"}},
