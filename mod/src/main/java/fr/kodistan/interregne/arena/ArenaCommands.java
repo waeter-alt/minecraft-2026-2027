@@ -100,6 +100,7 @@ public final class ArenaCommands
         event.getDispatcher().register(Commands.literal("arene")
           .then(Commands.literal("rejoindre").executes(ArenaCommands::join))
           .then(Commands.literal("quitter").executes(ArenaCommands::leave))
+          .then(Commands.literal("aide").requires(ArenaCommands::admin).executes(ArenaTestCommands::help))
           .then(Commands.literal("ouvrir").requires(ArenaCommands::admin).then(arena().executes(ArenaCommands::open)))
           .then(Commands.literal("fermer").requires(ArenaCommands::admin).executes(ArenaCommands::close))
           .then(Commands.literal("auto").requires(ArenaCommands::admin).executes(ArenaCommands::auto))
@@ -221,7 +222,7 @@ public final class ArenaCommands
         return arena;
     }
 
-    private static int gimmick(final CommandContext<CommandSourceStack> context)
+    static int gimmick(final CommandContext<CommandSourceStack> context)
     {
         final ArenaDefinition arena = playedArena(context);
         if (arena == null)
@@ -241,7 +242,7 @@ public final class ArenaCommands
     }
 
     /** An airdrop now in an open arena; a golden pedestal in a closed one, where the rare items come that way. */
-    private static int airdrop(final CommandContext<CommandSourceStack> context)
+    static int airdrop(final CommandContext<CommandSourceStack> context)
     {
         final ArenaDefinition arena = playedArena(context);
         if (arena == null)
@@ -274,7 +275,7 @@ public final class ArenaCommands
     }
 
     /** Every kit free for everyone, until the arena closes or the command is typed again. */
-    private static int freeKits(final CommandContext<CommandSourceStack> context)
+    static int freeKits(final CommandContext<CommandSourceStack> context)
     {
         final String open = ArenaRuntime.open();
         if (open == null)

@@ -102,7 +102,7 @@ public final class ArenaPickupParts
             .executes(ArenaPickupParts::giveBonus)));
     }
 
-    private static int forceGold(final CommandContext<CommandSourceStack> context)
+    static int forceGold(final CommandContext<CommandSourceStack> context)
     {
         final String open = ArenaRuntime.open();
         final ArenaDefinition arena = open == null ? null : Arenas.get(open);
