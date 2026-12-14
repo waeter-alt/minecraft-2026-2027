@@ -57,8 +57,6 @@ public final class Overlay
     private static final int LINE         = BubblePlacement.LINE;
     private static final int MARGIN       = BubblePlacement.MARGIN;
     private static final String SKIP      = "Passer le tuto";
-    /** « Passer le tuto » when the bubble is too narrow for both buttons on its last row. */
-    private static final String SKIP_SHORT = "Passer";
     private static final String NEXT      = "Suivant";
     private static final String SCROLL    = "Fais défiler. ";
     /** The smallest arrow squeezed between a target and the screen's edge. */
@@ -81,6 +79,9 @@ public final class Overlay
     private static BubblePlacement.Placement framePlacement;
     /** No position kept the bubble off its target (UiShot writes {@code ! bubble-over-spot}). */
     private static boolean frameOverSpot;
+    /** The screen's size when the last frame was drawn: after a resize, what it holds is stale until the next frame. */
+    private static int frameWidth;
+    private static int frameHeight;
     private static final Set<String> warnedOverSpot = new HashSet<>();
 
     private Overlay()
@@ -95,6 +96,8 @@ public final class Overlay
         final Screen screen = event.getScreen();
         final Guides.Shown shown = Guides.shown(screen);
         frameScreen = new WeakReference<>(screen);
+        frameWidth = screen.width;
+        frameHeight = screen.height;
         if (shown == null)
         {
             frame = ClickGate.Frame.NONE;
@@ -153,13 +156,13 @@ public final class Overlay
         }
         final BubblePlacement.Scene scene = new BubblePlacement.Scene(width, height, target, core, arrowBox, panel == null ? null : Box.of(panel), busy);
         final String bubbleText = text;
-        BubblePlacement.Placement at = BubblePlacement.place(scene, w -> font.split(Component.literal(bubbleText), w).size());
+        BubblePlacement.Placement at = BubblePlacement.place(scene, w -> rows(font, shown, bubbleText, w));
         frameOverSpot = at == null;
         if (at == null)
         {
             // No room anywhere off the target: the narrowest bubble at the top left, and a line in the log (and in UiShot)
             final int w = Math.min(BubblePlacement.WIDTHS[BubblePlacement.WIDTHS.length - 1], width - 2 * MARGIN);
-            final int lines = Math.max(1, font.split(Component.literal(bubbleText), w - 2 * PAD).size());
+            final int lines = rows(font, shown, bubbleText, w - 2 * PAD);
             at = new BubblePlacement.Placement(MARGIN, MARGIN, w, BubblePlacement.height(lines), lines, BubblePlacement.Way.ANYWHERE, false);
             if (warnedOverSpot.add(String.valueOf(shown.anchor())))
             {
@@ -381,6 +384,25 @@ public final class Overlay
     // --- Bubble ---
 
     /**
+     * The bubble's line count for an inner width, as {@link BubblePlacement#rows} counts it.
+     */
+    private static int rows(final Font font, final Guides.Shown shown, final String text, final int inner)
+    {
+        return BubblePlacement.rows(font.split(Component.literal(shown.header()), inner).size(), font.split(Component.literal(text), inner).size(),
+          stacked(font, shown, inner));
+    }
+
+    private static boolean stacked(final Font font, final Guides.Shown shown, final int inner)
+    {
+        return BubblePlacement.stacked(shown.explain(), font.width(SKIP), nextWidth(font), inner);
+    }
+
+    private static int nextWidth(final Font font)
+    {
+        return font.width(NEXT) + 8;
+    }
+
+    /**
      * Draws the bubble at its place and returns its buttons: « Suivant » (null for an action) and « Passer le tuto ».
      */
     private static Box[] bubble(final GuiGraphics graphics, final Font font, final BubblePlacement.Placement at, final Guides.Shown shown,
@@ -390,12 +412,14 @@ public final class Overlay
         final int y = at.y();
         final int bw = at.width();
         final int bh = at.height();
-        final List<FormattedCharSequence> lines = font.split(Component.literal(text), bw - 2 * PAD);
-        final int row = at.buttonsY();
         final int inner = bw - 2 * PAD;
-        final int nextW = shown.explain() ? font.width(NEXT) + 8 : 0;
-        final String skipLabel = font.width(SKIP) + nextW + 6 <= inner ? SKIP : SKIP_SHORT;
-        final Box skip = new Box(x + PAD, row, font.width(skipLabel), LINE);
+        final List<FormattedCharSequence> header = font.split(Component.literal(shown.header()), inner);
+        final List<FormattedCharSequence> lines = font.split(Component.literal(text), inner);
+        final int row = at.buttonsY();
+        final int nextW = nextWidth(font);
+        // Too narrow for both: « Passer le tuto » goes up to the row kept for it (rows), never cut to « Passer »
+        final int skipY = stacked(font, shown, inner) ? row - LINE - 1 : row;
+        final Box skip = new Box(x + PAD, skipY, font.width(SKIP), LINE);
         final Box next = shown.explain() ? new Box(x + bw - PAD - nextW, row - 1, nextW, LINE + 2) : null;
         final boolean onSkip = skip.contains(mouseX, mouseY);
         final boolean onNext = next != null && next.contains(mouseX, mouseY);
@@ -403,14 +427,18 @@ public final class Overlay
         final boolean faded = !onSkip && !onNext && at.box().contains(mouseX, mouseY);
 
         InterregneHud.roundedPlate(graphics, x, y, x + bw, y + bh, fade(Palette.PAPER, faded), fade(Palette.EDGE, faded), fade(Palette.PAPER_LIGHT, faded));
-        graphics.drawString(font, shown.header(), x + PAD, y + PAD, fade(Palette.MUTED, faded), false);
-        int ty = y + PAD + LINE;
+        int ty = y + PAD;
+        for (final FormattedCharSequence line : header)
+        {
+            graphics.drawString(font, line, x + PAD, ty, fade(Palette.MUTED, faded), false);
+            ty += LINE;
+        }
         for (final FormattedCharSequence line : lines)
         {
             graphics.drawString(font, line, x + PAD, ty, fade(Palette.INK, faded), false);
             ty += LINE;
         }
-        graphics.drawString(font, Component.literal(skipLabel).withStyle(s -> s.withUnderlined(onSkip)), skip.x(), row + 1,
+        graphics.drawString(font, Component.literal(SKIP).withStyle(s -> s.withUnderlined(onSkip)), skip.x(), skip.y() + 1,
           onSkip ? Palette.INK : fade(Palette.MUTED, faded), false);
         if (next != null)
         {
@@ -522,20 +550,31 @@ public final class Overlay
     // --- What the test tools read ---
 
     /**
-     * The verdicts' frame drawn last on this screen ({@link ClickGate.Frame#NONE} for a screen without guide).
+     * Whether the last frame was drawn on this screen at its current size. A capture taken right after a GUI scale change,
+     * before the screen drew again (a black image in the replay), would otherwise read the bubble of the previous scale
+     * and report it {@code ! bubble-cut} on the smaller screen.
      */
-    public static ClickGate.Frame lastFrame(@Nullable final Screen screen)
+    private static boolean drawnNow(@Nullable final Screen screen)
     {
-        return frameFor(screen);
+        return screen != null && frameScreen.get() == screen && frameWidth == screen.width && frameHeight == screen.height;
     }
 
     /**
-     * The bubble drawn last on this screen, or null.
+     * The verdicts' frame drawn last on this screen at its current size ({@link ClickGate.Frame#NONE} for a screen without
+     * guide, or not drawn since its last resize).
+     */
+    public static ClickGate.Frame lastFrame(@Nullable final Screen screen)
+    {
+        return drawnNow(screen) ? frame : ClickGate.Frame.NONE;
+    }
+
+    /**
+     * The bubble drawn last on this screen at its current size, or null.
      */
     @Nullable
     public static BubblePlacement.Placement lastPlacement(@Nullable final Screen screen)
     {
-        return screen != null && frameScreen.get() == screen ? framePlacement : null;
+        return drawnNow(screen) ? framePlacement : null;
     }
 
     /**
@@ -543,7 +582,7 @@ public final class Overlay
      */
     public static boolean lastOverSpot(@Nullable final Screen screen)
     {
-        return screen != null && frameScreen.get() == screen && frameOverSpot;
+        return drawnNow(screen) && frameOverSpot;
     }
 
     /**

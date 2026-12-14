@@ -148,7 +148,6 @@ class BubblePlacementTest
       new Zone("catalogue.categories", new double[] {0.02, 0.21, 0.29, 0.78}, new double[] {0.02, 0.21, 0.29, 0.33}, true),
       new Zone("hut.corps", new double[] {0.21, 0.07, 0.72, 0.97}, new double[] {0.21, 0.07, 0.72, 0.20}, true),
       new Zone("entrepot.liste", new double[] {0.21, 0.14, 0.72, 0.97}, new double[] {0.21, 0.14, 0.72, 0.24}, true),
-      new Zone("arbre.zone", new double[] {0.04, 0.12, 0.96, 0.96}, new double[] {0.38, 0.38, 0.62, 0.62}, false),
       new Zone("construction.fantome", new double[] {0.28, 0.22, 0.72, 0.78}, new double[] {0.38, 0.34, 0.62, 0.66}, false)};
 
     @Test
@@ -180,6 +179,67 @@ class BubblePlacementTest
                         assertFalse(p.onBusy(), z.id() + " " + w + "×" + h + " : la bulle est sur la carte des touches ou le dock " + p);
                     }
                 }
+            }
+        }
+    }
+
+    /**
+     * The skill tree is lit by the centre of its area only (contrôle 4a: lit whole, the area left the bubble no place off
+     * it, ! bubble-over-spot at every scale): that centre is never covered, with the arrow, at every size.
+     */
+    @Test
+    void skillTreeCentreIsNeverCovered()
+    {
+        for (final int[] screen : SCREENS)
+        {
+            final int w = screen[0];
+            final int h = screen[1];
+            // Puffish's content area as measured in contrôle 4a (17 from the sides, 54 to 62 from the top, 17 from the bottom)
+            final int left = 17;
+            final int top = 58;
+            final int aw = w - 2 * left;
+            final int ah = h - top - 17;
+            final int cw = (int) Math.round(aw * 0.3);
+            final int ch = (int) Math.round(ah * 0.3);
+            final Box lit = new Box(left + (aw - cw) / 2, top + (ah - ch) / 2, cw, ch);
+            for (final String text : TEXTS)
+            {
+                final Scene scene = scene(w, h, lit, null, null, List.of());
+                assertFalse(scene.largeZone());
+                final Placement p = BubblePlacement.place(scene, font(text));
+                assertNotNull(p, "arbre " + w + "×" + h + " : aucune place pour « " + text + " »");
+                assertValid(scene, p, text);
+                assertFalse(p.box().intersects(lit.grow(2)), "arbre " + w + "×" + h + " : la bulle couvre le centre " + p);
+            }
+        }
+    }
+
+    /**
+     * The scenes contrôle 4a reported as {@code ! bubble-cut} / {@code ! bubble-over-spot} (catalogue, hut, warehouse at
+     * scales 3 and 4, and 854×480): the bubble the overlay places is narrower than 180 there, wholly on screen and off the
+     * target's core. The report came from UiShot measuring a 180-wide bubble at the overlay's position.
+     */
+    @Test
+    void control4aScenesFitOnScreen()
+    {
+        // {screen w, h, target x, y, w, h, core height}
+        final int[][] cases = {
+          {389, 253, 50, 47, 187, 192, 44}, {518, 337, 172, 57, 194, 255, 44}, {427, 240, 74, 47, 201, 179, 44},
+          {389, 253, 41, 32, 199, 208, 28}, {518, 337, 127, 42, 226, 271, 28}, {427, 240, 41, 32, 237, 195, 28},
+          {389, 253, 41, 51, 199, 189, 30}, {518, 337, 127, 61, 226, 252, 30}, {427, 240, 41, 51, 237, 176, 30}};
+        for (final int[] c : cases)
+        {
+            final Box target = new Box(c[2], c[3], c[4], c[5]);
+            final Box core = new Box(c[2], c[3], c[4], c[6]);
+            final Box panel = new Box(6, 6, c[0] - 12, c[1] - 12);
+            for (final String text : TEXTS)
+            {
+                final Scene scene = scene(c[0], c[1], target, core, panel, List.of());
+                final Placement p = BubblePlacement.place(scene, font(text));
+                assertNotNull(p, c[0] + "×" + c[1] + " cible " + target + " : aucune place pour « " + text + " »");
+                assertValid(scene, p, text);
+                assertTrue(p.box().right() <= c[0] - BubblePlacement.MARGIN, "bulle coupée " + p);
+                assertFalse(p.box().intersects((scene.largeZone() ? core : target).grow(2)), c[0] + "×" + c[1] + " : bulle sur la cible " + p);
             }
         }
     }

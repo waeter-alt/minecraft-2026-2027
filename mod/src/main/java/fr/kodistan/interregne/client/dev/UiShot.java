@@ -32,6 +32,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import org.jetbrains.annotations.Nullable;
@@ -164,6 +165,15 @@ public final class UiShot
     public static void onHudRender(final RenderGuiEvent.Pre event)
     {
         LayoutProbe.layer(0);
+    }
+
+    /** Frames drawn so far: a capture waits for frames drawn after its resize (Rejeu). */
+    private static int frames;
+
+    @SubscribeEvent
+    public static void onFrameEnd(final RenderFrameEvent.Post event)
+    {
+        frames++;
     }
 
     private UiShot()
@@ -1272,10 +1282,19 @@ public final class UiShot
         /** Spots whose Valider the server refused (a footprint touching a neighbour's, at their maximum level). */
         private static final java.util.Set<BlockPos> refusedCells = new java.util.HashSet<>();
         /** Ground clicks since the count of placed buildings of the step last changed, and that count. */
+        /** The last {@link #standNear} found no spot seeing the hut block. */
+        private static boolean blindStand;
         private static int groundClicks;
         private static int groundPlaced = -1;
 
         // The capture under way
+        /** Longest wait for 2 frames drawn after a change of scale: 3 s. */
+        private static final int FRAME_WAIT_TICKS = 60;
+        /** All-black captures taken again before one is kept (and reported). */
+        private static final int BLACK_TRIES = 8;
+        private static int scaleSetAt;
+        private static int framesAtScale;
+        private static int blackTries;
         private static boolean shooting;
         private static int shootIndex;
         private static boolean scaleSet;
@@ -1597,6 +1616,10 @@ public final class UiShot
                 }
                 arrived = target;
                 worldShot = false;
+                if (blindStand)
+                {
+                    problem("aucune place avec vue directe sur le bloc de hutte " + target.toShortString() + " : clic sans le voir");
+                }
                 final double dx = target.getX() + 0.5 - (feet.getX() + 0.5);
                 final double dy = target.getY() + 0.5 - (feet.getY() + mc.player.getEyeHeight());
                 final double dz = target.getZ() + 0.5 - (feet.getZ() + 0.5);
@@ -1670,24 +1693,29 @@ public final class UiShot
         }
 
         /**
-         * Where to stand to click a hut block: a free floor 2 to 4 blocks away whose eye sees the hut block first, the
-         * nearest to 2.5 blocks; under a roof first (inside the building).
+         * Where to stand to click a hut block: a free floor 1 to 4 blocks away (3 below to 2 above it: a guard tower's hut
+         * block stands on a narrow platform, a step or a ladder away), whose eye is within the server's reach of the hut
+         * block, the nearest to 2.5 blocks; under a roof first (inside the building). One whose eye sees the hut block
+         * first beats any other; without one, the best spot in reach is kept and {@link #blindStand} is set (the server
+         * accepts a click on a block out of sight: the run goes on, with a {@code !} line).
          */
         @Nullable
         private static BlockPos standNear(final Minecraft mc, final BlockPos hut)
         {
             BlockPos best = null;
             double bestScore = Double.MAX_VALUE;
+            boolean bestSees = false;
+            final double reach = mc.player.blockInteractionRange();
             for (int dx = -4; dx <= 4; dx++)
             {
                 for (int dz = -4; dz <= 4; dz++)
                 {
                     final double horizontal = Math.sqrt(dx * dx + dz * dz);
-                    if (horizontal < 2 || horizontal > 4)
+                    if (horizontal < 1 || horizontal > 4)
                     {
                         continue;
                     }
-                    for (int dy = -2; dy <= 1; dy++)
+                    for (int dy = -3; dy <= 2; dy++)
                     {
                         final BlockPos feet = hut.offset(dx, dy, dz);
                         if (!free(mc, feet) || !free(mc, feet.above())
@@ -1696,21 +1724,24 @@ public final class UiShot
                             continue;
                         }
                         final Vec3 eye = new Vec3(feet.getX() + 0.5, feet.getY() + 1.62, feet.getZ() + 0.5);
-                        final var clip = mc.level.clip(new net.minecraft.world.level.ClipContext(eye, Vec3.atCenterOf(hut),
-                          net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.NONE, mc.player));
-                        if (clip.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK || !clip.getBlockPos().equals(hut))
+                        if (eye.distanceTo(Vec3.atCenterOf(hut)) > reach)
                         {
                             continue;
                         }
+                        final var clip = mc.level.clip(new net.minecraft.world.level.ClipContext(eye, Vec3.atCenterOf(hut),
+                          net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.NONE, mc.player));
+                        final boolean sees = clip.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK && clip.getBlockPos().equals(hut);
                         final double score = Math.abs(horizontal - 2.5) + Math.abs(dy) * 0.5 + (mc.level.canSeeSky(feet.above()) ? 2 : 0);
-                        if (score < bestScore)
+                        if (sees && !bestSees || sees == bestSees && score < bestScore)
                         {
                             bestScore = score;
+                            bestSees = sees;
                             best = feet.immutable();
                         }
                     }
                 }
             }
+            blindStand = best != null && !bestSees;
             return best;
         }
 
@@ -1787,10 +1818,26 @@ public final class UiShot
                     mc.options.guiScale().set(SCALES[shootIndex]);
                     mc.resizeDisplay();
                     scaleSet = true;
+                    scaleSetAt = ticks;
+                    framesAtScale = frames;
+                    blackTries = 0;
                     nextAt = ticks + 6;
                     return;
                 }
-                capture(mc, SCALES[shootIndex]);
+                // resizeDisplay clears the main render target: a capture taken before a frame is drawn again is all black.
+                // The mode construction, which draws the world from its aerial camera, can take longer than 6 ticks per frame
+                if (frames - framesAtScale < 2 && ticks - scaleSetAt < FRAME_WAIT_TICKS)
+                {
+                    nextAt = ticks + 1;
+                    return;
+                }
+                if (!capture(mc, SCALES[shootIndex]))
+                {
+                    framesAtScale = frames;
+                    scaleSetAt = ticks;
+                    nextAt = ticks + 5;
+                    return;
+                }
                 scaleSet = false;
                 shootIndex++;
                 nextAt = ticks + 1;
@@ -1825,16 +1872,58 @@ public final class UiShot
             nextAt = ticks + 2;
         }
 
-        private static void capture(final Minecraft mc, final int scale) throws IOException
+        /**
+         * Writes the capture at this scale and what it shows. False, with nothing written, when the image is all black and
+         * may be taken again ({@link #BLACK_TRIES}): the caller waits for new frames. The last try is written with
+         * {@code ! capture noire}.
+         */
+        private static boolean capture(final Minecraft mc, final int scale) throws IOException
         {
             final String name = shotName + "_s" + scale + ".png";
+            final boolean black;
             try (NativeImage image = Screenshot.takeScreenshot(mc.getMainRenderTarget()))
             {
+                black = black(image);
+                if (black && ++blackTries < BLACK_TRIES)
+                {
+                    return false;
+                }
                 image.writeToFile(out().resolve(name));
             }
             final Screen screen = mc.screen;
             final int real = (int) mc.getWindow().getGuiScale();
             report.add(name + "  [" + (screen == null ? "none" : screen.getClass().getSimpleName()) + "]" + (real == scale ? "" : "  (échelle " + real + " au lieu de " + scale + ")"));
+            if (black)
+            {
+                problem("capture noire après " + BLACK_TRIES + " essais");
+            }
+            else if (blackTries > 0)
+            {
+                note("capture reprise après " + blackTries + " image(s) noire(s)");
+            }
+            captureDetails(mc, screen, scale);
+            return true;
+        }
+
+        /** Every 8th pixel of every 8th row darker than 8/255 on all three channels. */
+        private static boolean black(final NativeImage image)
+        {
+            for (int y = 0; y < image.getHeight(); y += 8)
+            {
+                for (int x = 0; x < image.getWidth(); x += 8)
+                {
+                    final int abgr = image.getPixelRGBA(x, y);
+                    if ((abgr & 0xFF) >= 8 || (abgr >> 8 & 0xFF) >= 8 || (abgr >> 16 & 0xFF) >= 8)
+                    {
+                        return false;
+                    }
+                }
+            }
+            return true;
+        }
+
+        private static void captureDetails(final Minecraft mc, @Nullable final Screen screen, final int scale)
+        {
             if (shot == null)
             {
                 final Guides.Card card = Guides.card();

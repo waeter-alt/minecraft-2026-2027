@@ -17,7 +17,8 @@ import java.util.function.Predicate;
 
 /**
  * The Mine à couronnes' own walk ({@code batiment:mine_couronnes}): the gold that piles up, then « Ramasser ». The stock
- * card has no anchor id ({@code Anchors} reserves no {@code mine.} prefix): its bubble stands alone. The Filons game itself
+ * card has no anchor id of its own: its bubble lights the hut window's middle column ({@link Anchors#HUT_BODY}), whose
+ * core is the card's title and first line. The Filons game itself
  * is the course's next step (an action, in {@code Guides}).
  */
 @EventBusSubscriber(modid = InterregneMod.MODID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
@@ -34,7 +35,7 @@ public final class MineWalk
         final List<GuideStep> steps = new ArrayList<>();
         // MineBody (javadoc, overview): the gold waiting in the mine against its cap, extracted per hour by its miner;
         // MineBody.fullIn's hint: « ramassez avant, sinon elle s'arrête »
-        steps.add(GuideStep.explain(WINDOW, null,
+        steps.add(GuideStep.explain(WINDOW, Anchors.HUT_BODY,
           "Le mineur extrait de l'or, qui s'accumule dans la mine jusqu'à son plafond. Pleine, elle s'arrête : ramasse avant."));
         // MineBody.overview: Ramasser plays Les filons, then pays the stock and the bonus into the colony treasury
         // (MineBody.HOW, MineTuning.BONUS_MAX); MineBody.shortWhy: « Banque requise »

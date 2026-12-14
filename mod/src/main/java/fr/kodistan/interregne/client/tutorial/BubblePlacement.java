@@ -150,7 +150,8 @@ public final class BubblePlacement
     }
 
     /**
-     * The bubble: its box, its text's line count at this width, how it was found, and whether it had to sit on a busy piece.
+     * The bubble: its box, its line count at this width ({@link #rows}), how it was found, and whether it had to sit on a
+     * busy piece.
      */
     public record Placement(int x, int y, int width, int height, int lines, Way way, boolean onBusy)
     {
@@ -160,7 +161,8 @@ public final class BubblePlacement
         }
 
         /**
-         * The top of the bottom row (« Passer le tuto » on the left, « Suivant » on the right).
+         * The top of the bottom row (« Passer le tuto » on the left, or on the row above when {@link #stacked}; « Suivant »
+         * on the right).
          */
         public int buttonsY()
         {
@@ -174,6 +176,26 @@ public final class BubblePlacement
     public static int height(final int lines)
     {
         return PAD + LINE + lines * LINE + 2 + LINE + PAD - 2;
+    }
+
+    /**
+     * The « lines » a bubble counts below its header's first line, for one inner width: the header's other lines (a long
+     * system name, « Catalogue de construction », wraps instead of spilling past the bubble and the screen's edge), the
+     * text's, and one row of its own for « Passer le tuto » when it does not fit beside « Suivant ». The label is never
+     * shortened: « Passer » alone reads as « skip this step ».
+     */
+    public static int rows(final int headerLines, final int textLines, final boolean stacked)
+    {
+        return Math.max(1, headerLines) - 1 + Math.max(1, textLines) + (stacked ? 1 : 0);
+    }
+
+    /**
+     * Whether « Passer le tuto » takes a row of its own, just above the bottom row where « Suivant » sits on the right:
+     * only for an explanation, when both do not fit side by side with a gap of 6.
+     */
+    public static boolean stacked(final boolean explain, final int skipWidth, final int nextWidth, final int inner)
+    {
+        return explain && skipWidth + 6 + nextWidth > inner;
     }
 
     /**

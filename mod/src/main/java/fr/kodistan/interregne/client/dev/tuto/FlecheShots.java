@@ -4,6 +4,7 @@ import com.minecolonies.api.colony.IColonyView;
 import com.minecolonies.api.colony.buildings.views.IBuildingView;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.client.dev.UiScenarios;
+import fr.kodistan.interregne.client.hut.ColonyHubScreen;
 import fr.kodistan.interregne.client.tutorial.ArrowAim;
 import fr.kodistan.interregne.client.tutorial.ClientTutorial;
 import fr.kodistan.interregne.client.tutorial.Guides;
@@ -36,7 +37,8 @@ import java.util.UUID;
  * small arrow just over the hut block, in view (Duncan's point 6). The player is put back where he stood once the target is
  * done;</li>
  * <li>{@code tuto-fleche-habitations}: the card of the habitations, « Habitations posées : n / 5 »;</li>
- * <li>{@code tuto-fleche-caduque}: the card of a visit whose building the colony does not have (demolished).</li>
+ * <li>{@code tuto-fleche-caduque}: the card of a visit whose building the colony does not have (demolished);</li>
+ * <li>{@code tuto-fleche-fin}: the end, a bubble with « Suivant » on the hub.</li>
  * </ul>
  */
 public final class FlecheShots
@@ -75,6 +77,16 @@ public final class FlecheShots
             mc.setScreen(null);
         }, new UiScenarios.Tuto(() -> UiScenarios.at(colony, waivedStep(colony), true).get(), null, "carte d'une visite caduque", List.of(),
           UiScenarios.Expect.CARD, null, false));
+        // The end: a bubble with « Suivant » on the hub the player opens (no bubble on the HUD any more, unlike tuto-fin-bulle)
+        targets.add("fleche", "fin", 40, () -> {
+            goHome();
+            final IBuildingView townHall = colony.getTownHall();
+            if (townHall != null)
+            {
+                ColonyHubScreen.openDev(townHall, "overview", 0);
+            }
+        }, new UiScenarios.Tuto(UiScenarios.at(colony, Parcours.FIN, false), s -> s.guideId().endsWith(":" + Parcours.FIN), "bulle de fin sur le hub", List.of(),
+          UiScenarios.Expect.BUBBLE, null, false));
     }
 
     /**

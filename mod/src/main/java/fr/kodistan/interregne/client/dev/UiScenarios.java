@@ -130,7 +130,7 @@ public final class UiScenarios
         NONE,
         /** No screen: the step's card on the HUD. */
         CARD,
-        /** No screen: the end bubble. */
+        /** No screen: the 1st version's end bubble on the HUD. No target uses it since the end is a bubble on the hub. */
         FIN,
         /** No screen, the player facing the step's building: the 3D arrow above it is in view. */
         ARROW_IN,
@@ -948,11 +948,12 @@ public final class UiScenarios
         all.add(entry("culture", "choix", 0, () -> CropChoiceScreen.openForFarm(new OpenFarmCropPayload(NOWHERE, "tomate", false)),
           new Tuto(at(colony, Parcours.FERME, false), lit(Anchors.FARM_CROP), "première culture", List.of(), Expect.SPOT, "envoie le choix de culture au serveur", false)));
 
-        // The hub: during the founding (town hall site), then at its own step
+        // The hub during the founding (town hall site): the course guides nothing there until the site ends (Duncan's point 4),
+        // then at its own step
         all.add(entry("hub", "fondation", 0, () -> {
             foundingSite(colony);
             hub.run();
-        }, tutoSpec(at(colony, Parcours.HOTEL_DE_VILLE, false), lit(Anchors.hubPage("buildings")), "Bâtiments")));
+        }, new Tuto(at(colony, Parcours.HOTEL_DE_VILLE, false), null, "aucun guide pendant le chantier de fondation", List.of(), Expect.NONE, null, false)));
         all.add(entry("hub", "batiments", 0, hub, tutoSpec(at(colony, Parcours.HUB, false), lit(Anchors.hubPage("buildings")), "Bâtiments")));
         all.add(entry("hub", "intendance", 0, hub, tutoSpec(at(colony, Parcours.HUB, false), lit(Anchors.hubPage("intendance")), "Intendance")));
         all.add(entry("page", "tutoriel", 0, () -> TutorialScreen.open(colony.getTownHall(), null),
@@ -972,16 +973,27 @@ public final class UiScenarios
         all.add(entry("mine", "encaisser", 0, mineResult, new Tuto(at(colony, Parcours.FILONS, false), lit(Anchors.MINE_CASH), "Encaisser", List.of(), Expect.SPOT,
           "encaisse la mine côté serveur", false)));
 
-        // First-open tutorials
-        all.add(entry("premiere-catalogue", "categorie", 60, catalogue, tutoSpec(firstOpen(colony, FirstOpen.CATALOGUE), index(0), "autre catégorie")));
-        all.add(entry("premiere-catalogue", "carte", 60, catalogue, tutoSpec(firstOpen(colony, FirstOpen.CATALOGUE), index(1), "une carte")));
-        all.add(entry("premiere-catalogue", "prix", 60, catalogue, tutoSpec(firstOpen(colony, FirstOpen.CATALOGUE), index(2), "prix et durée")));
-        all.add(entry("premiere-catalogue", "placer", 60, catalogue, tutoSpec(firstOpen(colony, FirstOpen.CATALOGUE), index(3), "Placer")));
-        all.add(entry("premiere-catalogue", "construction", 60, catalogue,
-          new Tuto(firstOpen(colony, FirstOpen.CATALOGUE), index(4), "poser au sol", List.of(), Expect.BUBBLE, null, false)));
-        all.add(entry("premiere-hub", "batiments", 0, hub, tutoSpec(firstOpen(colony, FirstOpen.HUB), index(0), "Bâtiments")));
-        all.add(entry("premiere-hub", "intendance", 0, hub, tutoSpec(firstOpen(colony, FirstOpen.HUB), index(1), "Intendance")));
-        all.add(entry("premiere-hub", "outil", 0, hub, new Tuto(firstOpen(colony, FirstOpen.HUB), index(2), "outil Tutoriel", List.of(), Expect.SPOT, null, true)));
+        // First-open tutorials, outside the course (the course done): the same walks as the course's (Walks), explanations
+        // passed by « Suivant », sought by their lit zone rather than their rank
+        final String[][] catalogueSections = {
+          {"style", Anchors.CATALOGUE_STYLE}, {"categories", Anchors.CATALOGUE_CATEGORIES}, {"liste", Anchors.CATALOGUE_LIST},
+          {"description", Anchors.CATALOGUE_DESCRIPTION}, {"prix", Anchors.CATALOGUE_PRICE}, {"placer", Anchors.CATALOGUE_PLACE}};
+        for (final String[] section : catalogueSections)
+        {
+            all.add(entry("premiere-catalogue", section[0], 60, catalogue, tutoSpec(firstOpen(colony, FirstOpen.CATALOGUE), explained(section[1]), section[1])));
+        }
+        // The build mode's own first-open walk, reached by Placer on a catalogue whose walk is seen (a card is chosen outside
+        // the course)
+        all.add(entry("premiere-construction", "vue", 60, catalogue, new Tuto(firstOpen(colony, FirstOpen.CONSTRUCTION),
+          s -> s.anchor() == null && s.text().startsWith("Le mode construction"), "mode construction, vue d'en haut",
+          List.of(new Setup(40, () -> clickAnchor(Anchors.CATALOGUE_PLACE))), Expect.BUBBLE, null, false)));
+        final String[][] hubZones = {
+          {"tresor", Anchors.HUB_TREASURY}, {"batiments", Anchors.hubPage("buildings")}, {"intendance", Anchors.hubPage("intendance")},
+          {"outils", Anchors.HUB_TOOLS}, {"aregler", Anchors.HUB_SETTLE}};
+        for (final String[] zone : hubZones)
+        {
+            all.add(entry("premiere-hub", zone[0], 0, hub, tutoSpec(firstOpen(colony, FirstOpen.HUB), explained(zone[1]), zone[1])));
+        }
         all.add(entry("hdv", "acheter", 0, () -> fr.kodistan.interregne.client.cite.ServiceScreen.openForUiShot("hdv-achat"),
           tutoSpec(firstOpen(colony, FirstOpen.HDV), index(0), "bouton d'achat")));
         all.add(entry("hdv", "vendre", 0, () -> fr.kodistan.interregne.client.cite.ServiceScreen.openForUiShot("hdv-achat"),
@@ -999,12 +1011,11 @@ public final class UiScenarios
 
         // Outside screens
         all.add(entry("carte-hud", "etape", 10, () -> mc.setScreen(null), new Tuto(atBuild, null, "carte d'étape", List.of(), Expect.CARD, null, false)));
-        all.add(entry("fin", "bulle", 10, () -> mc.setScreen(null), new Tuto(() -> {
-            final TutorialSyncPayload done = courseDone(colony, ALL_SEEN);
-            final Set<String> visits = new HashSet<>(done.visites());
-            visits.remove(Parcours.FIN);
-            return new TutorialSyncPayload(done.colonyKey(), true, false, done.objectifs(), visits, done.vus(), List.of(), 0);
-        }, null, "bulle de fin", List.of(), Expect.FIN, null, false)));
+        // The end: a bubble with « Suivant » on the hub the player opens himself (Guides.courseGuide, step « fin »), no longer a
+        // bubble on the HUD that goes away by itself. Its « Suivant » ends the guide; the « fin lue » it sends is held back
+        // (TutoState), so the test world's player stays at this step
+        all.add(entry("fin", "bulle", 0, hub, new Tuto(at(colony, Parcours.FIN, false),
+          s -> s.anchor() == null && s.explain() && s.segment().equals("fin"), "bulle de fin avec « Suivant »", List.of(), Expect.BUBBLE, null, false)));
         // The catalogue opened a second time, once its first-open tutorial was left: no guide
         final Set<String> unseen = new HashSet<>(ALL_SEEN);
         unseen.remove(FirstOpen.CATALOGUE);
@@ -1088,6 +1099,28 @@ public final class UiScenarios
     public static Predicate<Guides.Shown> lit(final String anchor)
     {
         return s -> anchor.equals(s.anchor());
+    }
+
+    /** An explanation (passed by « Suivant ») with this zone lit. */
+    public static Predicate<Guides.Shown> explained(final String anchor)
+    {
+        return s -> s.explain() && anchor.equals(s.anchor());
+    }
+
+    /**
+     * Clicks the middle of a zone of the open screen, as a player would, when no guide lights it.
+     */
+    private static void clickAnchor(final String anchor)
+    {
+        final net.minecraft.client.gui.screens.Screen screen = Minecraft.getInstance().screen;
+        final Anchors.Rect rect = Anchors.get(anchor);
+        if (screen == null || rect == null)
+        {
+            fr.kodistan.interregne.InterregneMod.LOGGER.warn("UiScenarios : cible {} absente sur {}", anchor,
+              screen == null ? "aucun écran" : screen.getClass().getSimpleName());
+            return;
+        }
+        SimulatedMouse.click(screen, rect.centerX(), rect.centerY());
     }
 
     public static Predicate<Guides.Shown> index(final int index)

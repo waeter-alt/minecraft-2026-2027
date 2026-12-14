@@ -105,7 +105,10 @@ public final class Anchors
     // --- Skill tree (computed by reflection on Puffish Skills) ---
     public static final String SKILLS_TABS        = "arbre.onglets";
     public static final String SKILLS_POINTS      = "arbre.points";
-    /** The tree's area (large zone: its core is the centre, around the start node). */
+    /**
+     * The tree, lit by its centre around the start node only: the probe marks the whole area with that centre as its
+     * core, and {@link #LIT_CORE} keeps the core (the whole area left no room for the bubble off it).
+     */
     public static final String SKILLS_ZONE        = "arbre.zone";
     // --- Our buildings' own windows: constants in walk/BuildingAnchors, under these reserved prefixes ---
     public static final String PREFIX_BANQUE      = "banque.";
@@ -134,7 +137,6 @@ public final class Anchors
       CATALOGUE_DESCRIPTION, r -> top(r, 28),
       HUT_BODY, r -> top(r, 28),
       WAREHOUSE_LIST, r -> top(r, 30),
-      SKILLS_ZONE, r -> centre(r, 0.3),
       BUILD_GHOST, r -> centre(r, 0.5));
 
     /**
@@ -159,6 +161,12 @@ public final class Anchors
             return y + height / 2;
         }
     }
+
+    /**
+     * Large zones of which only the core is lit: the zone covers nearly the whole screen, so a bubble kept off it has no
+     * room and one kept off its core still sits on what it presents (default n° 10 of tutoriel-1b: light a smaller zone).
+     */
+    private static final Set<String> LIT_CORE = Set.of(SKILLS_ZONE);
 
     private static final Map<String, Rect> FRAME = new HashMap<>();
     /** Cores marked by the screens this frame, over the defaults of {@link #CORES}. */
@@ -219,11 +227,19 @@ public final class Anchors
     public static void mark(final String id, final int x, final int y, final int width, final int height, final int coreX, final int coreY,
       final int coreWidth, final int coreHeight)
     {
-        if (known(id))
+        if (!known(id))
         {
-            FRAME.put(id, new Rect(x, y, width, height, 0));
-            CORE_FRAME.put(id, new Rect(coreX, coreY, coreWidth, coreHeight, 0));
+            return;
         }
+        final Rect core = new Rect(coreX, coreY, coreWidth, coreHeight, 0);
+        if (LIT_CORE.contains(id))
+        {
+            FRAME.put(id, core);
+            CORE_FRAME.remove(id);
+            return;
+        }
+        FRAME.put(id, new Rect(x, y, width, height, 0));
+        CORE_FRAME.put(id, core);
     }
 
     /**

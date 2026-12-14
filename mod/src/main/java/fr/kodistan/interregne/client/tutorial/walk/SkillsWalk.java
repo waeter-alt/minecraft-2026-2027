@@ -35,6 +35,9 @@ import java.util.function.Predicate;
  * Explanations only advance with « Suivant », so the category cannot change under the visit: a click on a tab is refused
  * until the last sub-step asks for it. When Puffish's screen cannot be read ({@link SkillsTreeProbe#available}), the
  * bubbles stay without spotlight and the last one only says where the other tab is.
+ * <p>
+ * The first bubble lights the tree's centre around the start node, not its whole area ({@link Anchors#SKILLS_ZONE}): lit
+ * whole, the area left the bubble no room but on the skills it presents.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class SkillsWalk

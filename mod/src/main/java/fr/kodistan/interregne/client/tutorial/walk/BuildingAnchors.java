@@ -8,8 +8,9 @@ import fr.kodistan.interregne.client.tutorial.Anchors;
  * <p>
  * The barracks, the guard tower and the tavern have no body of ours: MineColonies' window is swapped for the generic hut
  * window ({@code BOWindowMixin}, {@code WindowBarracksBuilding}, {@code WindowHutWorkerModulePlaceholder},
- * {@code WindowHutLiving}), which this task does not draw. Their walks are bubbles without a zone, so the prefixes
- * {@link Anchors#PREFIX_CASERNE}, {@link Anchors#PREFIX_TOUR} and {@link Anchors#PREFIX_TAVERNE} stay unused.
+ * {@code WindowHutLiving}), which this task does not draw. Their walks light the generic window's own zones ({@link Anchors#HUT_BODY},
+ * {@link Anchors#HUT_NAV}), so the prefixes {@link Anchors#PREFIX_CASERNE}, {@link Anchors#PREFIX_TOUR} and
+ * {@link Anchors#PREFIX_TAVERNE} stay unused.
  */
 public final class BuildingAnchors
 {

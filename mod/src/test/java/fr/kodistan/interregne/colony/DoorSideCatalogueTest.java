@@ -57,7 +57,11 @@ class DoorSideCatalogueTest
     private static final String OUR_PACK = "blueprints/interregne/";
     private static final double MAX_SANS_PORTE = 0.05;
 
-    private static final Map<String, NbtGrid> PLANS = new TreeMap<>();
+    /**
+     * Every hut plan read, with the side the bay rule gives it (null when it concludes nothing). Only these results are
+     * kept, never the plans' grids: the whole catalogue's grids at once ran the test JVM out of its default heap.
+     */
+    private static final Map<String, Direction> PLANS = new TreeMap<>();
     private static final Map<String, DoorSide.Result> FOUND = new HashMap<>();
 
     @BeforeAll
@@ -89,10 +93,6 @@ class DoorSideCatalogueTest
                 final String style = path.substring(0, path.indexOf('/'));
                 return !excluded.contains(styleNames.get(style));
             }, false);
-        }
-        for (final Map.Entry<String, NbtGrid> plan : PLANS.entrySet())
-        {
-            FOUND.put(plan.getKey(), DoorSide.find(plan.getValue()));
         }
         final Map<DoorSide.Rule, Integer> byRule = new EnumMap<>(DoorSide.Rule.class);
         FOUND.values().stream().filter(r -> r != null).forEach(r -> byRule.merge(r.rule(), 1, Integer::sum));
@@ -126,7 +126,8 @@ class DoorSideCatalogueTest
                 {
                     continue;
                 }
-                PLANS.put(label + path, grid);
+                PLANS.put(label + path, bay(grid));
+                FOUND.put(label + path, DoorSide.find(grid));
             }
         }
     }
@@ -278,13 +279,12 @@ class DoorSideCatalogueTest
             for (int level = 1; level <= 5; level++)
             {
                 final String plan = OUR_PACK + "interregne/" + pack + level + ".blueprint";
-                final NbtGrid grid = PLANS.get(plan);
-                if (grid == null)
+                if (!PLANS.containsKey(plan))
                 {
                     problems.add(plan + ": not read as a hut plan");
                     continue;
                 }
-                final Direction expected = bay(grid);
+                final Direction expected = PLANS.get(plan);
                 final DoorSide.Result found = FOUND.get(plan);
                 if (expected == null || found == null || found.side() != expected)
                 {
@@ -300,9 +300,9 @@ class DoorSideCatalogueTest
     {
         final List<String> out = new ArrayList<>();
         int compared = 0;
-        for (final Map.Entry<String, NbtGrid> plan : PLANS.entrySet())
+        for (final Map.Entry<String, Direction> plan : PLANS.entrySet())
         {
-            final Direction bay = bay(plan.getValue());
+            final Direction bay = plan.getValue();
             if (bay == null)
             {
                 continue;
@@ -325,11 +325,11 @@ class DoorSideCatalogueTest
     {
         final List<String> listed = lines("/doorside-sans-porte.txt");
         final List<String> missing = new ArrayList<>();
-        for (final Map.Entry<String, NbtGrid> plan : PLANS.entrySet())
+        for (final String plan : PLANS.keySet())
         {
-            if (FOUND.get(plan.getKey()) == null)
+            if (FOUND.get(plan) == null)
             {
-                missing.add(plan.getKey());
+                missing.add(plan);
             }
         }
         write("doorside-sans-porte.txt", missing);

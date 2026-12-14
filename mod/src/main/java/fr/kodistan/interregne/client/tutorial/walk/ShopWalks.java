@@ -41,7 +41,9 @@ public final class ShopWalks
         // ServiceScreen: the « Vendre à l'Empire » tab lists what the Empire will take from the bag (state.second())
         steps.add(GuideStep.explain(HDV, Anchors.HDV_TAB_SELL, "L'onglet Vendre à l'Empire : ce que l'Empire t'achète dans ton sac, au prix écrit dans le bouton."));
         // ServiceScreen.emptyText: « elles se remplissent de ce que vous vendez à l'Empire »
-        steps.add(GuideStep.explain(HDV, null, "Les étagères d'achat se remplissent de ce qui est vendu à l'Empire."));
+        // The shelves' first « Acheter » when there is one; an empty shelf draws ServiceScreen.emptyText and no button
+        steps.add(GuideStep.explain(HDV, Anchors.present(Anchors.HDV_BUY) ? Anchors.HDV_BUY : null,
+          "Les étagères d'achat se remplissent de ce qui est vendu à l'Empire."));
         return steps;
     }
 
