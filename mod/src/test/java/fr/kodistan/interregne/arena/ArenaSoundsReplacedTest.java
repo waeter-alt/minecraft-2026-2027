@@ -135,7 +135,7 @@ class ArenaSoundsReplacedTest
     }
 
     @Test
-    @Disabled("Bruitages non téléchargés : kenney.nl refuse l'accès automatique (403), voir mod/docs/arenes-retours-3/sons.md")
+    @Disabled("Bruitages non téléchargés : les sites autorisés n'ont pas tous accepté un accès automatique, voir mod/docs/arenes-retours-3/sons.md")
     void everyKeyToReplacePlaysOurOwnFilesOnly() throws IOException
     {
         final List<String> vanilla = new ArrayList<>();

@@ -1,9 +1,15 @@
 # Bruitages non vanilla (retours 3, critère 4)
 
-**Pas fait : aucun bruitage n'a été téléchargé.** Le 2026-12-14, les huit pages de packs de `kenney.nl`, la source
-prévue pour l'essentiel, ont répondu « 403 Forbidden » à un accès automatique. La fiche demande alors de s'arrêter : rien
-n'a été contourné et aucun autre site n'a été essayé. **95 clés `arene.*` jouent toujours un son de Minecraft**, et
-`arene.bouclier.brise` reste sur le son provisoire `block.beacon.deactivate`.
+**Pas fait : aucun bruitage n'a été téléchargé.** **95 clés `arene.*` jouent toujours un son de Minecraft**, dont
+`arene.bouclier.brise`, sur le son provisoire `block.beacon.deactivate`.
+
+Deux essais le 2026-12-14, arrêtés tous les deux sur un refus du site, sans contournement :
+
+- `kenney.nl` : « 403 Forbidden » sur les huit pages de packs.
+- `opengameart.org` (autorisé ensuite, avec `mixkit.co`) : son `robots.txt` interdit tout le site (`Disallow: /`) aux
+  agents `Claude-Code`, `Claude-User`, `ClaudeBot` et `anthropic-ai`. Aucune page ni aucun fichier n'a été demandé
+  au-delà du `robots.txt`, et pas sous un autre nom. La consigne étant d'arrêter les téléchargements au premier refus,
+  rien n'a été pris sur Mixkit non plus, alors que son `robots.txt` n'interdit rien aux agents (seul `CCBot` l'est).
 
 ## Ce qui est prêt
 
@@ -20,14 +26,19 @@ Liste « matière » (19 clés, restent vanilla) : `rage.pas`, `piege.{trappe,ma
 
 ## Reprendre
 
-1. Soit Duncan télécharge les packs depuis son navigateur, dans un dossier neuf hors du dépôt, soit il nomme un autre
-   site autorisé.
-   - Packs Kenney visés (`https://kenney.nl/assets/<nom>`, contenu non vérifié) : `interface-sounds`, `impact-sounds`,
-     `digital-audio`, `rpg-audio`, `sci-fi-sounds`, `casino-audio`, `music-jingles`.
-   - Tonnerre, vent, tourbillon, foule : Mixkit (`https://mixkit.co/free-sound-effects/`), non essayé.
+1. Au choix de Duncan :
+   - autoriser Mixkit seul (`https://mixkit.co/free-sound-effects/`), qui accepte l'accès automatique d'après son
+     `robots.txt` ; son catalogue couvre-t-il les 95 clés ? Non vérifié ;
+   - ou télécharger lui-même les packs depuis son navigateur, dans un dossier neuf hors du dépôt. Packs Kenney visés
+     (`https://kenney.nl/assets/<nom>`, contenu non vérifié) : `interface-sounds`, `impact-sounds`, `digital-audio`,
+     `rpg-audio`, `sci-fi-sounds`, `casino-audio`, `music-jingles`.
 2. Une commande par clé : `python mod/tools/son_arene.py arene.<clé> <fichier> --source <page>` (`--nom` pour qu'un
    même fichier serve à plusieurs clés, `--volume` pour les sons répétés : touche, tictac, `roue.tic`).
 3. `python -I mod/tools/controle_sons.py` jusqu'à « OK », retirer le `@Disabled`, capturer `arene-sons`.
 
-Restent aussi deux hauteurs de lecture hors de 0,8 à 1,25 qui déformeront un fichier : `ArenaBounty` (0,6 et 0,75 sur
-`arene.prime`) et `ArenaSafeZones` (1,4 sur le dernier `arene.zone.tictac`).
+## Hauteurs de lecture
+
+Toutes les hauteurs des sons de l'arène à remplacer tiennent dans 0,8 à 1,25, pour ne pas déformer un fichier :
+`arene.prime` (prime posée : 0,8 et 0,9), dernier `arene.zone.tictac` (1,25), seconde corne de `arene.frenesie` (1,25),
+`arene.serie.recompense` et `arene.influence.gain` (montée plafonnée à 1,25). Les grenades, sons de matière, gardent
+les leurs.
