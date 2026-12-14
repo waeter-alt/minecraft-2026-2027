@@ -3,7 +3,6 @@ package fr.kodistan.interregne.client.hut;
 import com.minecolonies.api.colony.buildings.views.IBuildingView;
 import fr.kodistan.interregne.client.ClientCrateStock;
 import fr.kodistan.interregne.client.commerce.KingdomMapScreen;
-import fr.kodistan.interregne.client.tutorial.Anchors;
 import fr.kodistan.interregne.client.tutorial.walk.BuildingAnchors;
 import fr.kodistan.interregne.client.ui.Icon;
 import fr.kodistan.interregne.client.ui.Palette;
@@ -226,10 +225,10 @@ final class RelaisBody implements HutBody
         final int heroTop = y;
         y = kit.hero(graphics, x, y, width, Crate.values()[0].stack(1), "CONTRATS EN COURS", relais.contracts().size() + " / " + relais.capacity(),
           "Chaque niveau du Relais ouvre deux contrats de plus.");
-        Anchors.mark(BuildingAnchors.RELAIS_CONTRATS, x, heroTop, width, y - 6 - heroTop);
+        kit.anchor(BuildingAnchors.RELAIS_CONTRATS, x, heroTop, width, y - 6 - heroTop);
         Ui.label(graphics, kit.font(), "CONTRATS", x, y);
         final String map = "Carte du royaume";
-        Anchors.mark(BuildingAnchors.RELAIS_CARTE, x + width - kit.buttonWidth(map), y - 3, kit.buttonWidth(map), 14);
+        kit.anchor(BuildingAnchors.RELAIS_CARTE, x + width - kit.buttonWidth(map), y - 3, kit.buttonWidth(map), 14);
         kit.button(graphics, mouseX, mouseY, x + width - kit.buttonWidth(map), y - 3, map, Ui.ButtonStyle.SECONDARY, true, "Voir les routes et les caravanes en route (touche M)",
           () -> Minecraft.getInstance().setScreen(new KingdomMapScreen(Minecraft.getInstance().screen)));
         y += 12;

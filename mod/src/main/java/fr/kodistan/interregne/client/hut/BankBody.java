@@ -2,7 +2,6 @@ package fr.kodistan.interregne.client.hut;
 
 import com.minecolonies.api.colony.buildings.views.IBuildingView;
 import fr.kodistan.interregne.client.ClientTreasury;
-import fr.kodistan.interregne.client.tutorial.Anchors;
 import fr.kodistan.interregne.client.tutorial.walk.BuildingAnchors;
 import fr.kodistan.interregne.client.ui.Palette;
 import fr.kodistan.interregne.economy.Wallet;
@@ -54,7 +53,7 @@ final class BankBody implements HutBody
         final int top = y;
         y = kit.heroCapped(graphics, x, y, width, "TRÉSOR DE LA COLONIE", bank.balance(), bank.capacity());
         kit.heroGauge(graphics, x, top, width, bank.balance(), bank.capacity());
-        Anchors.mark(BuildingAnchors.BANQUE_TRESOR, x, top, width, y - 6 - top);
+        kit.anchor(BuildingAnchors.BANQUE_TRESOR, x, top, width, y - 6 - top);
 
         final long purse = kit.purse();
         final String depositWhy = !bank.member() ? "Réservé aux membres de la colonie." : full ? "Le trésor est plein : améliore la banque."

@@ -382,6 +382,12 @@ public final class BodyKit
         return font().width(label) + 10;
     }
 
+    /** A tutorial target a body draws itself: goes through the window so it is clipped to the scrolling band. */
+    public void anchor(final String id, final int x, final int y, final int width, final int height)
+    {
+        host.anchor(id, x, y, width, height);
+    }
+
     /**
      * Exclusive choices; the chosen one is green. They go on to a new row when they would pass {@code right}. Returns the y below them.
      */
