@@ -35,6 +35,9 @@ Les quatre sons de rareté (`arene.socle.courant`, `rare`, `epique`, `legendaire
 - JUnit `HeartOrbsTest` : départ au socle, arrivée dans la bonne barre aux trois tailles d'écran, pas de saut, gonflement de 8 ticks, départ ramené à l'écran, durées du flash et de la plaque.
 - UiShot `arene-ramassage` (9 instants et familles, aux trois échelles) : chaque capture passe par le vrai message du serveur intégré, puis fige l'animation à un âge donné.
 
+- Captures regardées : 0 problème de mise en page. Les orbes passent un instant par-dessus la plaque, le nom reste lisible. À l'échelle 4 la plaque est petite (la taille des autres petits éléments du HUD d'arène).
+- GameTests : 378 sur 379 ; `killingthedummyisaplayerkill` échoue avant tout kill (garde anti-farm après l'apparition d'un mannequin), un chemin que ce critère ne touche pas. Cause non cherchée ; l'arbre contenait le travail non commité d'autres tâches.
+
 ## Non prouvé
 
 Le mouvement en vrai (seulement des instants figés), le goût du résultat, les sons à l'oreille (encore des sons du jeu), une prise réelle en marchant sur un socle avec la vue à l'épaule.
