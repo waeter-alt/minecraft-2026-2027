@@ -21,14 +21,15 @@ import java.lang.reflect.Field;
  * The Heart's Favour with the weighted cape on: the {@code donjon} mod's fast swim ({@code CapeClient$Nage}) sets the
  * player's velocity itself at every client tick, so Dolphin's Grace changes nothing. Run after it (LOWEST), this gives
  * the player the cape's own velocity times {@code arena.abysses.capeSwimFactor}. Read by reflection, the jar untouched;
- * the cape's dashes go through the same velocity and grow with it.
+ * the cape's dashes go through the same velocity and grow with it. The hop out of the water does not: the cape sets it
+ * from its own velocity.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID, value = Dist.CLIENT)
 public final class AbyssesSwimBoost
 {
     private static boolean looked;
     @Nullable
-    private static Swim swim;
+    private static Boost boost;
 
     private AbyssesSwimBoost()
     {
@@ -38,32 +39,34 @@ public final class AbyssesSwimBoost
     static void onClientTick(final ClientTickEvent.Pre event)
     {
         final LocalPlayer player = Minecraft.getInstance().player;
-        if (player == null || !favoured())
+        if (player == null)
         {
             return;
         }
-        if (!looked)
+        final double factor = favoured() ? Config.ARENA_ABYSSES_CAPE_SWIM_FACTOR.get() : 1;
+        if (!looked && factor != 1)
         {
             looked = true;
             try
             {
-                swim = Swim.of(Class.forName("fr.atelier.grappin.CapeClient$Nage"));
+                boost = new Boost(Swim.of(Class.forName("fr.atelier.grappin.CapeClient$Nage")));
             }
             catch (final ReflectiveOperationException | RuntimeException e)
             {
                 giveUp(e);
             }
         }
-        if (swim == null)
+        if (boost == null)
         {
             return;
         }
         try
         {
-            final Vec3 boosted = swim.boosted(Config.ARENA_ABYSSES_CAPE_SWIM_FACTOR.get());
-            if (boosted != null)
+            // Also without the Favour: it may end on the very tick the cape lets go
+            final Vec3 velocity = boost.after(factor, player.getDeltaMovement(), player.isInWater());
+            if (velocity != null)
             {
-                player.setDeltaMovement(boosted);
+                player.setDeltaMovement(velocity);
             }
         }
         catch (final ReflectiveOperationException | RuntimeException e)
@@ -74,7 +77,7 @@ public final class AbyssesSwimBoost
 
     private static void giveUp(final Exception e)
     {
-        swim = null;
+        boost = null;
         InterregneMod.LOGGER.warn("Abysses : nage de la cape lestée introuvable ({}), la Faveur du Cœur ne l'accélère pas", e.toString());
     }
 
@@ -95,7 +98,7 @@ public final class AbyssesSwimBoost
 
         /**
          * The cape's velocity times {@code factor}, null when it does not drive the player. Taken from the cape's fields,
-         * never from the player's velocity: applied twice, or while the cape does not tick, it does not pile up.
+         * never from the player's velocity: set again while the cape drives, or does not tick, it does not pile up.
          */
         @Nullable
         public Vec3 boosted(final double factor) throws IllegalAccessException
@@ -108,6 +111,37 @@ public final class AbyssesSwimBoost
             final Field field = owner.getDeclaredField(name);
             field.setAccessible(true);
             return field;
+        }
+    }
+
+    /** Follows our factor from one tick of the cape to the next, to take it back off when the cape lets go. */
+    public static final class Boost
+    {
+        private final Swim swim;
+        /** The factor in the velocity the player was left with last tick, 1 for none. */
+        private double carried = 1;
+
+        public Boost(final Swim swim)
+        {
+            this.swim = swim;
+        }
+
+        /**
+         * The velocity to give the player after the cape's tick, null to leave it alone; {@code factor} is 1 without the
+         * Favour. The cape starts again from the player's velocity: left boosted when it lets go in the water, the factor
+         * would pile up at each press of forward. Out of the water it is left as it is, so that the hop keeps its height.
+         */
+        @Nullable
+        public Vec3 after(final double factor, final Vec3 velocity, final boolean inWater) throws IllegalAccessException
+        {
+            final boolean drives = swim.active().getBoolean(null);
+            final double left = carried;
+            carried = drives ? factor : 1;
+            if (drives)
+            {
+                return factor == 1 ? null : swim.boosted(factor);
+            }
+            return inWater && left != 1 ? velocity.scale(1 / left) : null;
         }
     }
 }

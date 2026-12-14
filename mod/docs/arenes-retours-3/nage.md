@@ -6,6 +6,8 @@ La cape lestée vient du mod donjon. Sa nage (`CapeClient$Nage`) réécrit la vi
 ## Ce qui est fait
 `client/arena/gimmick/AbyssesSwimBoost` passe après la cape (`ClientTickEvent.Pre`, priorité la plus basse). Tant que la ligne « Faveur du Cœur » est au HUD et que la cape nage, le joueur reçoit la vitesse de la cape multipliée par `arena.abysses.capeSwimFactor` (1,5 par défaut, de 1 à 4). Les élans de la cape passent par la même vitesse et grandissent avec.
 
+Quand la cape cesse de piloter (avancer relâché, sirène, grappin) et que le joueur est encore dans l'eau, le facteur est retiré une fois de sa vitesse : la cape repart de cette vitesse à l'appui suivant, et le facteur se cumulait à chaque relâchement (vitesse sans limite en retapotant avancer). Hors de l'eau, rien n'est retiré : le bond de sortie est posé par la cape depuis sa propre vitesse, la Faveur ne le grandit ni ne l'affaiblit.
+
 Le jar du mod donjon n'est pas modifié : quatre champs sont lus par réflexion. Si une nouvelle version les renomme, le journal du client le dit une fois et la nage reste celle de la cape ; `AbyssesSwimBoostTest` échoue aussi sur le jar installé par le dépôt.
 
 ## Mesure en jeu
