@@ -28,7 +28,7 @@ import java.util.UUID;
 
 /**
  * The arena's voice and its crowd (mod/docs/mode-pvp.md, 6.1 to 6.3). Reads the events {@link ClientArena} keeps, turns
- * each into an announcement written in big in the middle of the screen (one at a time, in the order they came), plays
+ * each into an announcement written in big high on the screen (one at a time, in the order they came), plays
  * the private announcer's clip only when that sound event exists (everything works without the pack), and the crowd at
  * every kill. The text is drawn by {@link ArenaHudLayer}.
  */

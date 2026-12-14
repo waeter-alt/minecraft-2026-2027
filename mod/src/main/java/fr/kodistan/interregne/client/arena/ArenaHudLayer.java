@@ -204,6 +204,34 @@ public final class ArenaHudLayer
             return 1F + 0.6F * (1F - t) * (1F - t);
         }
 
+        /** An elimination's announcement starts this far down the screen, as a share of its height. */
+        static final float ANNOUNCE_HEIGHT = 0.18F;
+        /** Its bottom stays this far above the middle, GUI pixels: the crosshair and the view around it stay clear. */
+        static final int ANNOUNCE_AIM_CLEAR = 20;
+        /** The same with a vanilla title, drawn from 41 pixels above the middle. */
+        static final int ANNOUNCE_TITLE_CLEAR = 43;
+        /** An announcement short of room is never drawn smaller than this. */
+        static final float ANNOUNCE_MIN_FIT = 0.6F;
+
+        /** The top of an announcement and the share of its size it keeps. */
+        record Slot(int top, float fit)
+        {
+        }
+
+        /**
+         * Where an announcement of this height goes: high on the screen, under the top centre stack, never over the
+         * crosshair; higher, then smaller, when the two leave little room.
+         *
+         * @param stackBottom the bottom of the top centre stack, 0 when it is empty
+         */
+        static Slot announce(final int screenHeight, final int stackBottom, final float block, final boolean vanillaTitle)
+        {
+            final int limit = screenHeight / 2 - (vanillaTitle ? ANNOUNCE_TITLE_CLEAR : ANNOUNCE_AIM_CLEAR);
+            final int highest = stackBottom > 0 ? stackBottom + GAP : GimmickHudLayer.TOP;
+            final int top = Math.max(highest, Math.min(Math.round(screenHeight * ANNOUNCE_HEIGHT), (int) Math.floor(limit - block)));
+            return new Slot(top, Math.max(ANNOUNCE_MIN_FIT, Math.min(1F, (limit - top) / block)));
+        }
+
         /** A text scale: the wanted one, made smaller if the text would take more than 90 % of the screen's width. */
         static float fit(final float wanted, final int textWidth, final int screenWidth)
         {
@@ -226,6 +254,8 @@ public final class ArenaHudLayer
         final Font font = mc.font;
         coverTitle(graphics, font);
         final long now = System.currentTimeMillis();
+        // Placed before the rest is drawn: the gauge in the spotlight and the kill feed keep out of it
+        final Announced announced = announced(graphics, font, mc.getWindow().getGuiScale(), now);
         final double guiScale = mc.getWindow().getGuiScale();
         final float scale = guiScale > 2 ? (float) (SCREEN_SIZE / guiScale) : 1F;
         final ArenaStatePayload state = ClientArena.state();
@@ -253,7 +283,8 @@ public final class ArenaHudLayer
         final int height = (int) (graphics.guiHeight() / scale);
         // What the last frame drew, for the Influence gauge's spotlight: the top centre stack and the feed come after it
         final InfluenceSpotlight.Scene scene = new InfluenceSpotlight.Scene(width, height, (int) (crosshairPos(graphics)[1] / scale),
-          (int) Math.ceil(GimmickHudLayer.lastCentreBottom() / scale), null, LAST_FEED, titleBand(graphics, scale));
+          (int) Math.ceil(Math.max(GimmickHudLayer.lastCentreBottom(), announced == null ? 0 : announced.bottom()) / scale),
+          null, LAST_FEED, titleBand(graphics, scale));
         topLeft(graphics, font, state, FMLEnvironment.production ? MARGIN : Math.max(MARGIN, (int) Math.ceil(DEV_OVERLAY_BOTTOM / scale)), scene, scale);
         final int feedTop = (int) Math.ceil(Layout.feedTop(beneficial, harmful, mc.isDemo(), (int) (MARGIN * scale)) / scale);
         killFeed(graphics, font, width, feedTop, (int) (subtitlesTop(graphics) / scale),
@@ -262,7 +293,11 @@ public final class ArenaHudLayer
         graphics.pose().popPose();
 
         batCircle(graphics, state);
-        center(graphics, font, guiScale, now);
+        entryName(graphics, font, guiScale, now);
+        if (announced != null)
+        {
+            announced.draw(graphics, font);
+        }
     }
 
     // Top left: bonuses, then the Influence gauge (InfluenceGauge)
@@ -374,7 +409,7 @@ public final class ArenaHudLayer
 
     /** The kill feed's lines as the last frame drew them, in the scaled space: the Influence gauge's spotlight reads them. */
     private static List<InfluenceSpotlight.Rect> LAST_FEED = List.of();
-    /** The big announcements start this far under the middle (GUI pixels): a line stepped down never goes past it. */
+    /** The arena's name starts this far under the middle (GUI pixels): a line stepped down never goes past it. */
     private static final int ANNOUNCE_CLEAR = 14;
     /** The bottom of a vanilla title's subtitle under the middle, GUI pixels. */
     private static final int TITLE_SUBTITLE_BOTTOM = 28;
@@ -431,7 +466,8 @@ public final class ArenaHudLayer
     /** A long line beside the top centre stack (event, objectives) is drawn smaller rather than over it. */
     private static float shrink(final int y, final int lineWidth, final int right, final float scale)
     {
-        final int centre = GimmickHudLayer.centreRight(y * scale, (y + FEED_LINE) * scale);
+        final int centre = Math.max(GimmickHudLayer.centreRight(y * scale, (y + FEED_LINE) * scale),
+          GimmickHudLayer.announcementRight(y * scale, (y + FEED_LINE) * scale));
         final int room = centre <= 0 ? lineWidth : right - (int) Math.ceil(centre / scale) - Layout.GAP;
         return room >= lineWidth ? 1F : Math.max(0.5F, room / (float) lineWidth);
     }
@@ -776,57 +812,85 @@ public final class ArenaHudLayer
         }
     }
 
-    // Middle: the arena's name at the entry, then the announcements, under the crosshair
+    // The arena's name at the entry, under the crosshair; then the announcements, high on the screen
 
-    private static void center(final GuiGraphics graphics, final Font font, final double guiScale, final long now)
+    private static void entryName(final GuiGraphics graphics, final Font font, final double guiScale, final long now)
     {
-        // Under a vanilla title's subtitle (twice the font, 10 to 28 GUI pixels under the middle) when one is shown
-        final int top = graphics.guiHeight() / 2 + (titleBand(graphics, 1F) != null ? TITLE_SUBTITLE_BOTTOM + 2 : ANNOUNCE_CLEAR);
         final ArenaEnterPayload arena = ClientArena.arena();
-        final long sinceEntry = now - ClientArena.enteredAtMillis();
-        if (arena != null && sinceEntry < Announcer.ENTRY_MS)
-        {
-            bigText(graphics, font, guiScale, top, arena.name(), GOLD, null, sinceEntry, Announcer.ENTRY_MS, Announcer.ENTRY_FADE_MS);
-            return;
-        }
-        final Announcer.Announcement shown = Announcer.current();
-        if (shown == null)
+        final long elapsed = now - ClientArena.enteredAtMillis();
+        if (arena == null || elapsed >= Announcer.ENTRY_MS)
         {
             return;
         }
-        final String title = Component.translatable(shown.titleKey()).getString();
-        final String who = shown.streakKey() == null ? shown.who()
-          : Component.translatable("interregne.arena.announce.by", shown.who(), Component.translatable(shown.streakKey()).getString()).getString();
-        bigText(graphics, font, guiScale, top, title, shown.mine() ? GOLD : ENEMY, who, now - Announcer.currentStartedAt(),
-          Announcer.SHOWN_MS, Announcer.FADE_MS);
-    }
-
-    private static void bigText(final GuiGraphics graphics, final Font font, final double guiScale, final int top, final String title,
-                                final int color, final String under, final long elapsed, final long total, final long fade)
-    {
-        final float alpha = Layout.alpha(elapsed, total, fade);
-        final int a = (int) (alpha * 255);
+        final int a = (int) (Layout.alpha(elapsed, Announcer.ENTRY_MS, Announcer.ENTRY_FADE_MS) * 255);
         // Minecraft draws a text with almost no alpha fully opaque
         if (a < 8)
         {
             return;
         }
+        // Under a vanilla title's subtitle (twice the font, 10 to 28 GUI pixels under the middle) when one is shown
+        final int top = graphics.guiHeight() / 2 + (titleBand(graphics, 1F) != null ? TITLE_SUBTITLE_BOTTOM + 2 : ANNOUNCE_CLEAR);
         final int screenWidth = graphics.guiWidth();
-        final float titleSize = Math.max(TITLE_SCALE, TITLE_MIN_PIXELS / 8F / (float) guiScale);
-        final float titleScale = Layout.fit(titleSize * Layout.zoom(elapsed, Announcer.ZOOM_MS), font.width(title), screenWidth);
-        drawCentered(graphics, font, title, screenWidth / 2F, top, titleScale, (a << 24) | (color & 0xFFFFFF));
-        float half = (font.width(title) / 2F + 1) * titleScale;
-        float bottom = top + 9 * titleScale;
-        if (under != null && !under.isEmpty())
+        final float size = Math.max(TITLE_SCALE, TITLE_MIN_PIXELS / 8F / (float) guiScale);
+        final float scale = Layout.fit(size * Layout.zoom(elapsed, Announcer.ZOOM_MS), font.width(arena.name()), screenWidth);
+        drawCentered(graphics, font, arena.name(), screenWidth / 2F, top, scale, (a << 24) | (GOLD & 0xFFFFFF));
+        final float half = (font.width(arena.name()) / 2F + 1) * scale;
+        GimmickHudLayer.coverAnnouncement(screenWidth / 2F - half, top - scale, screenWidth / 2F + half, top + 9 * scale);
+    }
+
+    /** An elimination's announcement, placed: its title and the line under it with their scales, in GUI pixels. */
+    private record Announced(String title, int titleColor, float titleTop, float titleScale, String under, int underColor,
+                             float underTop, float underScale, float bottom)
+    {
+        void draw(final GuiGraphics graphics, final Font font)
         {
-            final float underScale = Layout.fit(Math.max(SUBTITLE_SCALE, SUBTITLE_MIN_PIXELS / 8F / (float) guiScale), font.width(under), screenWidth);
-            final float underTop = top + 8 * Layout.fit(titleSize, font.width(title), screenWidth) + 3;
-            drawCentered(graphics, font, under, screenWidth / 2F, underTop, underScale, (a << 24) | 0xFFFFFF);
-            half = Math.max(half, (font.width(under) / 2F + 1) * underScale);
-            bottom = Math.max(bottom, underTop + 9 * underScale);
+            drawCentered(graphics, font, title, graphics.guiWidth() / 2F, titleTop, titleScale, titleColor);
+            if (!under.isEmpty())
+            {
+                drawCentered(graphics, font, under, graphics.guiWidth() / 2F, underTop, underScale, underColor);
+            }
         }
-        // The markers and plates keep out of it, the series reward goes under it
-        GimmickHudLayer.coverAnnouncement(screenWidth / 2F - half, top - titleScale, screenWidth / 2F + half, bottom);
+    }
+
+    /** The announcement of this frame, its box already taken; null when none shows. */
+    @Nullable
+    private static Announced announced(final GuiGraphics graphics, final Font font, final double guiScale, final long now)
+    {
+        final Announcer.Announcement shown = Announcer.current();
+        if (shown == null || ClientArena.arena() != null && now - ClientArena.enteredAtMillis() < Announcer.ENTRY_MS)
+        {
+            return null;
+        }
+        final long elapsed = now - Announcer.currentStartedAt();
+        final int a = (int) (Layout.alpha(elapsed, Announcer.SHOWN_MS, Announcer.FADE_MS) * 255);
+        if (a < 8)
+        {
+            return null;
+        }
+        final String title = Component.translatable(shown.titleKey()).getString();
+        final String under = shown.streakKey() == null ? shown.who()
+          : Component.translatable("interregne.arena.announce.by", shown.who(), Component.translatable(shown.streakKey()).getString()).getString();
+        final int screenWidth = graphics.guiWidth();
+        final float titleSize = Layout.fit(Math.max(TITLE_SCALE, TITLE_MIN_PIXELS / 8F / (float) guiScale), font.width(title), screenWidth);
+        final float underSize = under.isEmpty() ? 0F
+          : Layout.fit(Math.max(SUBTITLE_SCALE, SUBTITLE_MIN_PIXELS / 8F / (float) guiScale), font.width(under), screenWidth);
+        final float block = under.isEmpty() ? 9 * titleSize : 8 * titleSize + 3 + 9 * underSize;
+        final int stack = GimmickHudLayer.lastCentreBottom();
+        final Layout.Slot slot = Layout.announce(graphics.guiHeight(), stack, block, titleBand(graphics, 1F) != null);
+        final float size = titleSize * slot.fit();
+        final float titleScale = Layout.fit(size * Layout.zoom(elapsed, Announcer.ZOOM_MS), font.width(title), screenWidth);
+        // The zoom grows around the title's middle, not down onto the view, and not up onto the stack
+        final float titleTop = Math.max(Math.min(slot.top(), stack), slot.top() - 4 * (titleScale - size));
+        final float underTop = slot.top() + 8 * size + 3;
+        final float underScale = underSize * slot.fit();
+        final float half = Math.max((font.width(title) / 2F + 1) * size, (font.width(under) / 2F + 1) * underScale);
+        final float bottom = slot.top() + block * slot.fit();
+        // The markers and plates keep out of it, the kill feed too
+        GimmickHudLayer.coverAnnouncement(screenWidth / 2F - half, slot.top() - size, screenWidth / 2F + half, bottom);
+        final float around = Layout.ANNOUNCE_AIM_CLEAR + Layout.GAP;
+        GimmickHudLayer.reserveAnnouncement(block + around, block * Layout.ANNOUNCE_MIN_FIT + around, screenWidth / 2F + half, slot.top() - size, bottom);
+        return new Announced(title, (a << 24) | ((shown.mine() ? GOLD : ENEMY) & 0xFFFFFF), titleTop, titleScale, under,
+          (a << 24) | 0xFFFFFF, underTop, underScale, bottom);
     }
 
     /** A text with a dark outline, centered on {@code x}, its top at {@code y}. */
