@@ -8,9 +8,11 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.blaze3d.vertex.VertexSorting;
 import fr.kodistan.interregne.arena.ArenaSounds;
 import fr.kodistan.interregne.arena.ArenaZoneBonuses;
 import fr.kodistan.interregne.arena.gimmick.TenebresGimmick;
+import fr.kodistan.interregne.arena.objective.ArenaObjectives;
 import fr.kodistan.interregne.client.arena.ClientArena;
 import fr.kodistan.interregne.client.arena.GimmickHudLayer;
 import fr.kodistan.interregne.network.ArenaFxPayload;
@@ -28,9 +30,9 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
-import net.neoforged.neoforge.client.event.ViewportEvent;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
+import org.joml.Matrix4fStack;
 
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -44,16 +46,15 @@ import java.util.UUID;
  *   they show through the walls, and a spark on the listening point that heard it;</li>
  *   <li>the blackout's warning: the light flickers (a black veil under the HUD, on and off, faster and longer to the
  *   end), with the crackle of a dying torch;</li>
- *   <li>the blackout: a black fog at 6 blocks and a light veil; near the Flame's carrier, or for one who took the Flame
- *   (its bonus line in the HUD), the fog opens to 16 and turns warm, and the carrier sheds flames.</li>
+ *   <li>the blackout: nearly blind beyond 3 blocks, by our own pass over the finished frame ({@link TenebresDarkness},
+ *   seen with and without a shader pack); near the Flame's carrier, or for one who took the Flame (its bonus line in the
+ *   HUD), sight opens to 16 blocks and turns warm; the Flame shows in a bubble of light, carried or resting; the waves
+ *   are drawn over the dark, and the carrier sheds flames.</li>
  * </ul>
  */
 final class TenebresFx
 {
-    static final float BLACK_FOG = 6F;
-    static final float FLAME_FOG = 16F;
-    /** The veil of the blackout, and of a flicker's « off ». */
-    static final float VEIL_DARK = 0.28F;
+    /** The veil of a flicker's « off ». */
     static final float VEIL_FLICKER = 0.82F;
     private static final int RING_SEGMENTS = 40;
 
@@ -166,6 +167,7 @@ final class TenebresFx
         final Minecraft mc = Minecraft.getInstance();
         final ClientLevel level = mc.level;
         final ArenaGimmickPayload state = level == null ? null : state();
+        TenebresDarkness.tick(blackout(state), blackout(state) && lit(state));
         if (state == null)
         {
             synchronized (WAVES)
@@ -215,71 +217,58 @@ final class TenebresFx
     }
 
     // ---------------------------------------------------------------------------------------------------------------
-    // The veil under the HUD, the fog
+    // The flicker's veil, under the HUD
 
     static void renderVeil(final GuiGraphics graphics, final DeltaTracker delta)
     {
-        final ArenaGimmickPayload state = state();
-        if (state == null)
+        if (flickerOff && state() != null)
         {
-            return;
+            graphics.fill(0, 0, graphics.guiWidth(), graphics.guiHeight(), (int) (VEIL_FLICKER * 255) << 24);
         }
-        float alpha = 0;
-        if (flickerOff)
-        {
-            alpha = VEIL_FLICKER;
-        }
-        else if (blackout(state) && !lit(state))
-        {
-            alpha = VEIL_DARK;
-        }
-        if (alpha > 0)
-        {
-            graphics.fill(0, 0, graphics.guiWidth(), graphics.guiHeight(), (int) (alpha * 255) << 24);
-        }
-    }
-
-    static void onFog(final ViewportEvent.RenderFog event)
-    {
-        final ArenaGimmickPayload state = state();
-        if (state == null || !(blackout(state) || flickerOff))
-        {
-            return;
-        }
-        final float far = flickerOff ? BLACK_FOG : lit(state) ? FLAME_FOG : BLACK_FOG;
-        if (event.getFarPlaneDistance() > far)
-        {
-            event.setNearPlaneDistance(0);
-            event.setFarPlaneDistance(far);
-            event.setCanceled(true);
-        }
-    }
-
-    static void onFogColor(final ViewportEvent.ComputeFogColor event)
-    {
-        final ArenaGimmickPayload state = state();
-        if (state == null || !(blackout(state) || flickerOff))
-        {
-            return;
-        }
-        if (!flickerOff && lit(state))
-        {
-            event.setRed(0.22F);
-            event.setGreen(0.1F);
-            event.setBlue(0.03F);
-            return;
-        }
-        event.setRed(0);
-        event.setGreen(0);
-        event.setBlue(0);
     }
 
     // ---------------------------------------------------------------------------------------------------------------
-    // The waves, through the walls
+    // The dark over the world, then the waves, through the walls (and, in the dark, over it)
+
+    /** Where the Flame burns: above its carrier, or where it rests; null when it is nowhere. */
+    @Nullable
+    private static Vec3 flame(@Nullable final ArenaGimmickPayload state, final float partial)
+    {
+        final Player carrier = carrier(state);
+        if (carrier != null)
+        {
+            return carrier.getPosition(partial).add(0, carrier.getBbHeight() / 2, 0);
+        }
+        if (state != null)
+        {
+            for (final ArenaGimmickPayload.Objective objective : state.objectives())
+            {
+                if (ArenaObjectives.CARRIER.equals(objective.type()) && TenebresGimmick.FLAME.equals(objective.id())
+                      && objective.holderName().isEmpty())
+                {
+                    return objective.pos();
+                }
+            }
+        }
+        return null;
+    }
 
     static void onRender(final RenderLevelStageEvent event)
     {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES)
+        final RenderLevelStageEvent.Stage stage = event.getStage();
+        if (stage != RenderLevelStageEvent.Stage.AFTER_PARTICLES && stage != RenderLevelStageEvent.Stage.AFTER_LEVEL)
+        {
+            return;
+        }
+        final ArenaGimmickPayload state = state();
+        final boolean dark = blackout(state);
+        final boolean afterLevel = stage == RenderLevelStageEvent.Stage.AFTER_LEVEL;
+        if (dark && afterLevel)
+        {
+            TenebresDarkness.render(event, flame(state, event.getPartialTick().getGameTimeDeltaPartialTick(false)));
+        }
+        // In the dark the waves wait for it to be drawn, or it would swallow them
+        if (dark != afterLevel)
         {
             return;
         }
@@ -302,6 +291,16 @@ final class TenebresFx
         final Vec3 cam = event.getCamera().getPosition();
         final Matrix4f m = event.getPoseStack().last().pose();
 
+        // After the level its matrices are gone: put back for the waves
+        final Matrix4fStack view = RenderSystem.getModelViewStack();
+        if (afterLevel)
+        {
+            view.pushMatrix();
+            view.identity().mul(event.getModelViewMatrix());
+            RenderSystem.applyModelViewMatrix();
+            RenderSystem.backupProjectionMatrix();
+            RenderSystem.setProjectionMatrix(event.getProjectionMatrix(), VertexSorting.DISTANCE_TO_ORIGIN);
+        }
         RenderSystem.enableBlend();
         RenderSystem.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE);
         RenderSystem.disableDepthTest();
@@ -345,6 +344,12 @@ final class TenebresFx
         RenderSystem.enableDepthTest();
         RenderSystem.defaultBlendFunc();
         RenderSystem.disableBlend();
+        if (afterLevel)
+        {
+            RenderSystem.restoreProjectionMatrix();
+            view.popMatrix();
+            RenderSystem.applyModelViewMatrix();
+        }
     }
 
     /** A flat ring of {@code width} at {@code radius} around (x, y, z), camera-relative. */
