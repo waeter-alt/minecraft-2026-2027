@@ -106,9 +106,9 @@ class MonteeNiveauLayoutTest
     @Test
     void lignesDeLaBanniere()
     {
-        assertEquals(List.of("Compétences de classe"), lignes(new Montee(CLASSE, 6, 7)));
-        // Merged: one line per tree, class first whatever the order received
-        assertEquals(List.of("Compétences de classe — Niv. 7", "Compétences d'arme — Niv. 5"), lignes(new Montee(ARME, 4, 5), new Montee(CLASSE, 6, 7)));
+        assertEquals(List.of("Ton personnage : compétences de classe"), lignes(new Montee(CLASSE, 6, 7)));
+        // Merged: whose levels these are, then one line per tree, class first whatever the order received
+        assertEquals(List.of("Ton personnage", "Compétences de classe — Niv. 7", "Compétences d'arme — Niv. 5"), lignes(new Montee(ARME, 4, 5), new Montee(CLASSE, 6, 7)));
         assertEquals("+1 point de compétence", Mise.texteGain(1));
         assertEquals("+3 points de compétence", Mise.texteGain(3));
     }
