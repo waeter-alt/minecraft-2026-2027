@@ -135,7 +135,7 @@ Les deux ouvrent le monde `Arene Hub` (installé par `./gradlew syncEnv`), depui
 
 **Décor et effets (caméra spectateur, poses fixes)** : `ARENES=feu SOLAS=1 bash ../atelier/scripts/controle-routeshot.sh`. Poses dans `tools/captures-arenes/<arène>.txt`, autres variables (`PASSES`, `POSES_FICHIER`, `OUT`, `SETTLE`) décrites en tête du script.
 
-**Vrai combattant** (capture en cours, jauge, nage, ramassage, tout ce qu'un spectateur ne déclenche pas) : `SOLAS=1 ORDRES=<fichier> bash ../atelier/scripts/pilote-arene.sh`. Le script recopie `Arene Hub` dans `run/client1/saves` (neuf à chaque fois), ouvre le monde, puis envoie les ordres du fichier à PlayDriver (`client/dev/PlayDriver.java`, liste des ordres en tête de classe). Exemple :
+**Vrai combattant** (capture en cours, jauge, nage, ramassage, tout ce qu'un spectateur ne déclenche pas) : `SOLAS=1 ORDRES=<fichier> bash ../atelier/scripts/pilote-arene.sh`. Le script recopie `Arene Hub` dans `run/client1/saves` (neuf à chaque fois), ouvre le monde, puis envoie les ordres du fichier à PlayDriver (`client/dev/PlayDriver.java`, liste des ordres en tête de classe). La vue est en première personne (`EPAULE=1` garde la vue à l'épaule de ShoulderSurfing, où `look` tourne le joueur mais pas la caméra). Les ordres ne partent qu'environ 2 minutes après l'ouverture : le monde n'a pas de colonie, et UiShot, qui l'ouvre, ferme l'écran affiché quand il renonce à l'attendre. Exemple :
 
 ```
 wait 100
@@ -149,7 +149,7 @@ shot arene-feu
 quit
 ```
 
-Les trois premières lignes après l'attente sont nécessaires : un monde sauvé en spectateur ou dans une dimension d'arène refuse l'entrée. On peut aussi lancer le script sans `ORDRES` et écrire au fur et à mesure dans `run/client1/playdriver/inbox.txt`. Réponses dans `playdriver/outbox.txt`, images dans `playdriver/out/`, journal dans `run/pilote-arene.log`. Finir par `quit`, sinon le client reste ouvert jusqu'au délai du verrou.
+Les trois premières lignes après l'attente sont nécessaires : un monde sauvé en spectateur ou dans une dimension d'arène refuse l'entrée. On peut aussi lancer le script sans `ORDRES` et écrire au fur et à mesure dans `run/client1/playdriver/inbox.txt`, une fois `run/client1/uishot/done.txt` écrit (son « ERROR timed out » est normal). Réponses dans `playdriver/outbox.txt`, images dans `playdriver/out/`, journal dans `run/pilote-arene.log`. Finir par `quit`, sinon le client reste ouvert jusqu'au délai du verrou.
 
 ## 4. Scénarios : une colonie qui tourne en accéléré
 

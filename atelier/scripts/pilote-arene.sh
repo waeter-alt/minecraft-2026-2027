@@ -4,7 +4,11 @@
 # arriere-plan :
 #   bash "/c/Users/waete/.claude/skills/oneshot/heavy.sh" "pilote arene" -- bash ../atelier/scripts/pilote-arene.sh
 #   SOLAS=1            shader Solas actif (regle dans run/client/config, recopie par preparePilote1, puis remis)
-#   ORDRES=<fichier>   ordres PlayDriver (un par ligne) envoyes des que le joueur « Duncan » est dans le monde
+#   ORDRES=<fichier>   ordres PlayDriver (un par ligne) envoyes une fois le monde ouvert
+#   EPAULE=1           garde la vue a l'epaule de ShoulderSurfing (defaut : premiere personne, sinon « look » tourne
+#                      le joueur sans tourner la camera)
+# Le monde n'a pas de colonie : UiShot, qui l'ouvre, renonce a l'attendre au bout de 2 min et ferme alors l'ecran ouvert.
+# Les ordres ne partent qu'apres (uishot/done.txt, « ERROR timed out » y est normal) ; a la main, attendre ce fichier.
 # Sans ORDRES, ou pour la suite : ecrire les ordres dans run/client1/playdriver/inbox.txt (ecrire a cote puis renommer) ;
 # reponses dans run/client1/playdriver/outbox.txt, images dans run/client1/playdriver/out/<nom>.png, journal dans
 # run/pilote-arene.log. Terminer par l'ordre « quit » : sans lui le client reste ouvert jusqu'au delai de heavy.sh.
@@ -19,6 +23,7 @@ SRC="run/client/saves/$MONDE"
 P=run/client1
 IRIS=run/client/config/iris.properties
 SHADER="Solas Shader V3.9.zip"
+SS=run/client/config/shouldersurfing-client.toml
 LOG=run/pilote-arene.log
 
 [ -f gradlew ] || { echo "A lancer depuis <worktree>/mod"; exit 2; }
@@ -34,12 +39,14 @@ WT="$(basename "$(git rev-parse --show-toplevel)")"
 FLAG="$ROOT/.claude/testing.flag"
 SAUVE="$(mktemp -d)"
 [ -f "$IRIS" ] && cp "$IRIS" "$SAUVE/iris.properties"
+[ -f "$SS" ] && cp "$SS" "$SAUVE/ss.toml"
 cleanup() {
   # un client reste apres un delai depasse ou une interruption : seulement le pilote1 de ce worktree
   powershell.exe -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"name='java.exe'\" | Where-Object { \$_.CommandLine -like '*$WT*pilote1Run*' -and \$_.CommandLine -notlike '*GradleDaemon*' -and \$_.CommandLine -notlike '*gradle-launcher*' } | ForEach-Object { Stop-Process -Id \$_.ProcessId -Force; 'client arrete ' + \$_.ProcessId }"
   if [ "${SOLAS:-0}" = 1 ]; then
     if [ -f "$SAUVE/iris.properties" ]; then cp "$SAUVE/iris.properties" "$IRIS"; else rm -f "$IRIS"; fi
   fi
+  [ -f "$SAUVE/ss.toml" ] && cp "$SAUVE/ss.toml" "$SS"
   rm -f "$P/uishot/request.properties" "$FLAG"
   rm -rf "$SAUVE"
 }
@@ -53,8 +60,12 @@ if [ "${SOLAS:-0}" = 1 ]; then
   printf 'enableShaders=true\nshaderPack=%s\n' "$SHADER" >> "$IRIS"
 fi
 
+if [ "${EPAULE:-0}" != 1 ] && [ -f "$SS" ]; then
+  sed -i 's/^\(\s*default_perspective\s*=\s*\).*/\1"FIRST_PERSON"/; s/^\(\s*remember_last_perspective\s*=\s*\).*/\1false/' "$SS"
+fi
+
 # monde neuf a chaque lancement, ordres et reponses d'avant effaces
-rm -rf "$P/saves/$MONDE" "$P/playdriver"
+rm -rf "$P/saves/$MONDE" "$P/playdriver" "$P/uishot"
 mkdir -p "$P/saves" "$P/playdriver" "$P/uishot"
 cp -r "$SRC" "$P/saves/$MONDE"
 rm -f "$P/saves/$MONDE/session.lock"
@@ -79,9 +90,8 @@ echo "commit $(git rev-parse --short HEAD), SOLAS=${SOLAS:-0}"
 ./gradlew runPilote1 --console=plain > "$LOG" 2>&1 &
 GRADLE=$!
 if [ -n "${ORDRES:-}" ]; then
-  while kill -0 "$GRADLE" 2>/dev/null && ! grep -a -q "Duncan joined the game" "$LOG"; do sleep 2; done
+  while kill -0 "$GRADLE" 2>/dev/null && [ ! -f "$P/uishot/done.txt" ]; do sleep 2; done
   if kill -0 "$GRADLE" 2>/dev/null; then
-    sleep 5
     cp "$ORDRES" "$P/playdriver/inbox.tmp" && mv "$P/playdriver/inbox.tmp" "$P/playdriver/inbox.txt"
     echo "ordres envoyes"
   fi
