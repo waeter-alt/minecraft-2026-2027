@@ -12,6 +12,7 @@ import fr.kodistan.interregne.arena.ArenaLayout;
 import fr.kodistan.interregne.arena.ArenaLayouts;
 import fr.kodistan.interregne.arena.ArenaObjectiveParts;
 import fr.kodistan.interregne.arena.ArenaPace;
+import fr.kodistan.interregne.arena.ArenaPickups;
 import fr.kodistan.interregne.arena.ArenaRuntime;
 import fr.kodistan.interregne.arena.ArenaScoring;
 import fr.kodistan.interregne.arena.ArenaSessions;
@@ -685,6 +686,9 @@ public final class ArenaObjectives
         carrier.lastGround = player.position();
         player.addEffect(new MobEffectInstance(MobEffects.GLOWING, 40, 0, false, false, false));
         show(level, carrier, null);
+        level.playSound(null, player.blockPosition(), ArenaSounds.PICKUP_RELIC, SoundSource.PLAYERS, 1, 1);
+        ArenaPickups.tell(player, ArenaPickups.RELIC_KIND + BuiltInRegistries.ITEM.getKey(carrier.item.getItem()), player.position().add(0, 0.6, 0),
+          ArenaPickups.RELIC_COLOR);
         announce(level, arena, state, "carrier", side, carrier.def.id());
     }
 
