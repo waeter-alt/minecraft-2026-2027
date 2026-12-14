@@ -19,12 +19,13 @@ import java.util.Optional;
 /**
  * Reads Puffish Skills' tree screen (key K) for the tutorial, by reflection: the mod is not a compile dependency, and
  * its screen keeps everything private. It finds the active category ({@code optActiveCategoryId}), fires
- * {@link Signals#SKILLS_CATEGORY} when it changes, and marks two targets: the row of category tabs and the points / XP
- * band.
+ * {@link Signals#SKILLS_CATEGORY} when it changes, and marks three targets: the tree's area ({@link Anchors#SKILLS_ZONE},
+ * with its core), the row of category tabs and the points / XP band.
  * <p>
  * The geometry is Puffish Skills 0.19.2's own (read in its bytecode): tabs 28 wide every 32 from x 8, y 8 to 40, shifted
  * by 15 when the tab row scrolls; points at the top right on line 42; XP bar 182 wide, centred on line 43, or at the right
- * on line 53 in the small layout ({@code small}). Its {@code bounds} field is in the tree's own coordinates (how far it
+ * on line 53 in the small layout ({@code small}). The tree's area is Puffish's own content area ({@code isInsideContent}):
+ * its four {@code contentPadding*} fields, read as they are, so a change of layout follows. Its {@code bounds} field is in the tree's own coordinates (how far it
  * can be dragged), not on screen: it is read only to check the screen still looks like the one this was written for.
  * <p>
  * If any of it fails (Puffish Skills changed), there is no spotlight: the guide keeps its bubble alone, and one log line
@@ -46,6 +47,8 @@ public final class SkillsTreeProbe
     /** Room Puffish keeps at the right of the tab row for its arrows (8 + 12 + 3). */
     private static final int TAB_RIGHT  = 23;
     private static final int XP_W       = 182;
+    /** Share of the tree's area kept as its core, around the centre where Puffish opens the tree (conception 2.3). */
+    private static final double CORE_SHARE = 0.3;
 
     private static boolean resolved;
     private static boolean failed;
@@ -55,6 +58,9 @@ public final class SkillsTreeProbe
     private static Field smallField;
     @Nullable
     private static Field dataField;
+    /** Puffish's {@code contentPaddingTop}, {@code Left}, {@code Right}, {@code Bottom}. */
+    @Nullable
+    private static Field[] paddingFields;
     @Nullable
     private static Method countMethod;
     @Nullable
@@ -163,8 +169,40 @@ public final class SkillsTreeProbe
         {
             Signals.fire(Signals.SKILLS_CATEGORY, current);
         }
+        markZone(screen);
         markTabs(screen);
         markPoints(screen);
+    }
+
+    // The large zone of the tree, its core in the middle (the bubble may sit on the rest of it, never on the core)
+    private static void markZone(final Screen screen)
+    {
+        final int top;
+        final int left;
+        final int right;
+        final int bottom;
+        try
+        {
+            final Field[] padding = Objects.requireNonNull(paddingFields);
+            top = padding[0].getInt(screen);
+            left = padding[1].getInt(screen);
+            right = padding[2].getInt(screen);
+            bottom = padding[3].getInt(screen);
+        }
+        catch (final ReflectiveOperationException | RuntimeException e)
+        {
+            fail(e);
+            return;
+        }
+        final int width = screen.width - left - right;
+        final int height = screen.height - top - bottom;
+        if (width <= 0 || height <= 0)
+        {
+            return;
+        }
+        final int coreW = Math.max(1, (int) Math.round(width * CORE_SHARE));
+        final int coreH = Math.max(1, (int) Math.round(height * CORE_SHARE));
+        Anchors.mark(Anchors.SKILLS_ZONE, left, top, width, height, left + (width - coreW) / 2, top + (height - coreH) / 2, coreW, coreH);
     }
 
     private static void markTabs(final Screen screen)
@@ -243,6 +281,8 @@ public final class SkillsTreeProbe
             smallField = open(type.getDeclaredField("small"));
             dataField = open(type.getDeclaredField("data"));
             open(type.getDeclaredField("bounds"));
+            paddingFields = new Field[] {open(type.getDeclaredField("contentPaddingTop")), open(type.getDeclaredField("contentPaddingLeft")),
+              open(type.getDeclaredField("contentPaddingRight")), open(type.getDeclaredField("contentPaddingBottom"))};
             final Class<?> data = Objects.requireNonNull(dataField).getType();
             countMethod = data.getMethod("getCategoriesCount");
             offsetMethod = data.getMethod("getOffset");
