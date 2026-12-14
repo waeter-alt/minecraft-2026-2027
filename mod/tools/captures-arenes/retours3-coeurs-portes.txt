@@ -2,7 +2,7 @@
 # dimension=interregne:arene_portes. Depuis mod/, sous heavy.sh :
 #   ARENES=portes PASSES=coeurs SOLAS=1 POSES_FICHIER=tools/captures-arenes/retours3-coeurs-portes.txt OUT=<dossier> bash ../atelier/scripts/controle-routeshot.sh
 # Un socle a coeur rouge, un a coeur dore, le coeur d'un mort entre les deux ; au-dessus, les deux modeles de face, figes.
-#! passe|coeurs|coeurs_|oui|lifeShardSeconds=600|arene dev socle -2 87 9 coeur;arene dev socle 2 87 9 coeur_or;execute in interregne:arene_portes run tp @a 0.5 87 12 180 0;execute as @a at @s run arene dev eclat;execute in interregne:arene_portes run summon minecraft:item_display -1.5 89.4 9.5 {item:{id:"interregne:arena_heart",count:1},brightness:{sky:15,block:15}};execute in interregne:arene_portes run summon minecraft:item_display 2.5 89.4 9.5 {item:{id:"interregne:arena_heart_gold",count:1},brightness:{sky:15,block:15}}||
+#! passe|coeurs|coeurs_|oui|lifeShardSeconds=600|execute in minecraft:overworld run setblock -2 87 9 minecraft:air;execute in minecraft:overworld run setblock 2 87 9 minecraft:air;execute in interregne:arene_portes run arene dev socle -2 87 9 coeur;execute in interregne:arene_portes run arene dev socle 2 87 9 coeur_or;execute in interregne:arene_portes run tp @a 0.5 87 12 180 0;execute as @a at @s run arene dev eclat;execute in interregne:arene_portes run summon minecraft:item_display -1.5 89.4 9.5 {item:{id:"interregne:arena_heart",count:1},brightness:{sky:15,block:15}};execute in interregne:arene_portes run summon minecraft:item_display 2.5 89.4 9.5 {item:{id:"interregne:arena_heart_gold",count:1},brightness:{sky:15,block:15}}||
 coeurs_ensemble 0.5 88.9 14 180 8 6000
 coeurs_rouge -1.5 88.5 11.2 180 22
 coeurs_dore 2.5 88.5 11.2 180 22

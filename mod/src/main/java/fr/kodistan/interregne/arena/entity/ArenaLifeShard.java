@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.arena.entity;
 
 import fr.kodistan.interregne.arena.ArenaLifeShards;
+import fr.kodistan.interregne.arena.ArenaPedestalDraw;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -62,6 +63,13 @@ public class ArenaLifeShard extends Entity implements ArenaEntity
             return;
         }
         ArenaLifeShards.tick(this);
+    }
+
+    /** The glow's outline: red like the heart, a white one hid its shape. */
+    @Override
+    public int getTeamColor()
+    {
+        return ArenaPedestalDraw.Family.COEUR.color;
     }
 
     @Override

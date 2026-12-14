@@ -160,7 +160,7 @@ public final class CommonClientParts
     // ---------------------------------------------------------------------------------------------------------------
     // The heart of the dead
 
-    /** A victim's heart: the red heart model, floating, turning and full bright, so it reads in the dark arenas. */
+    /** A victim's heart: the red heart model, floating, swaying and full bright, so it reads in the dark arenas. */
     static final class ShardRenderer extends EntityRenderer<ArenaLifeShard>
     {
         ShardRenderer(final EntityRendererProvider.Context context)
@@ -176,7 +176,8 @@ public final class CommonClientParts
             final float time = shard.tickCount + partial;
             pose.pushPose();
             pose.translate(0, 0.15 + Mth.sin(time / 6F) * 0.08, 0);
-            pose.mulPose(Axis.YP.rotationDegrees(time * 6F));
+            // Facing the camera and only swaying: seen edge on, a turning heart read as one more crystal
+            pose.mulPose(Axis.YP.rotationDegrees(180F - entityRenderDispatcher.camera.getYRot() + Mth.sin(time / 8F) * 30F));
             final float pulse = 0.85F + 0.15F * Mth.sin(time / 3F);
             pose.scale(1.1F * pulse, 1.1F * pulse, 1.1F * pulse);
             Minecraft.getInstance().getItemRenderer().renderStatic(new ItemStack(ArenaCommonParts.HEART_ITEM.get()), ItemDisplayContext.GROUND,
