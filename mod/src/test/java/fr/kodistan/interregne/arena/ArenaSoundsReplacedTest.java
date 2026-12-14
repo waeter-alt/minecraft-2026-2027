@@ -3,7 +3,6 @@ package fr.kodistan.interregne.arena;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -60,6 +59,22 @@ class ArenaSoundsReplacedTest
       feu.forge_prise feu.lame feu.lame_enclume feu.lame_fin feu.forge_tiedit feu.forge_cloche
       tenebres.panne tenebres.bruit tenebres.preavis tenebres.vacille tenebres.sanctuaire tenebres.flamme tenebres.retour
       abysses.maelstrom abysses.maelstrom_grondement abysses.pulsation abysses.capture
+      """);
+
+    /**
+     * To be replaced, still on Minecraft's sound for want of a file (see {@code mod/docs/arenes-retours-3/sons.md}).
+     * This list only shrinks.
+     */
+    private static final Set<String> AWAITED = keys("""
+      tremplin bond hate rage.pop
+      socle.courant socle.dore cristal coeur eclat ramassage.objet ramassage.relique
+      kill bouclier.absorbe ko.coup ko.fusee ko.eclat
+      objectif.conteste frenesie largage.annonce largage.ouvre coffre.fissure roue.verrou
+      piege.arc piege.transfert noyau.surcharge
+      piege.surtension_preavis piege.surtension_debut piege.surtension_fin
+      feu.eruption feu.grondement feu.fin_eruption feu.forge_tiedit
+      tenebres.panne tenebres.preavis tenebres.vacille tenebres.retour
+      abysses.maelstrom abysses.maelstrom_grondement
       """);
 
     private static Set<String> keys(final String list)
@@ -135,16 +150,15 @@ class ArenaSoundsReplacedTest
     }
 
     @Test
-    @Disabled("Bruitages non téléchargés : les sites autorisés n'ont pas tous accepté un accès automatique, voir mod/docs/arenes-retours-3/sons.md")
-    void everyKeyToReplacePlaysOurOwnFilesOnly() throws IOException
+    void everyKeyToReplacePlaysOurOwnFilesOnlyOrIsStillAwaited() throws IOException
     {
-        final List<String> vanilla = new ArrayList<>();
+        final Set<String> vanilla = new TreeSet<>();
         arenaSounds().forEach((key, event) -> {
             if (TO_REPLACE.contains(key) && ownFiles(event).size() != event.getAsJsonArray("sounds").size())
             {
                 vanilla.add(key);
             }
         });
-        assertTrue(vanilla.isEmpty(), vanilla.size() + " clés sur un son du jeu : " + String.join(", ", vanilla));
+        assertEquals(AWAITED, vanilla, "clés sur un son du jeu : une clé posée se retire de la liste en attente, aucune ne s'y ajoute");
     }
 }
