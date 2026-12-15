@@ -686,7 +686,6 @@ public final class ArenaObjectives
         carrier.lastGround = player.position();
         player.addEffect(new MobEffectInstance(MobEffects.GLOWING, 40, 0, false, false, false));
         show(level, carrier, null);
-        level.playSound(null, player.blockPosition(), ArenaSounds.PICKUP_RELIC, SoundSource.PLAYERS, 1, 1);
         ArenaPickups.tell(player, ArenaPickups.RELIC_KIND + BuiltInRegistries.ITEM.getKey(carrier.item.getItem()), player.position().add(0, 0.6, 0),
           ArenaPickups.RELIC_COLOR);
         announce(level, arena, state, "carrier", side, carrier.def.id());
@@ -992,8 +991,13 @@ public final class ArenaObjectives
         {
             PacketDistributor.sendToPlayersInDimension(level, ArenaEventPayload.objective(side.first(), side.name(), side.colony(), objective));
         }
-        // Within 0.8-1.25: a downloaded sound pitched further is heard distorted
-        final float pitch = key.equals("opened") ? 0.8F : 1F;
+        final float pitch = switch (key)
+        {
+            case "captured" -> 1F;
+            case "carrier" -> 1.4F;
+            case "opened" -> 0.8F;
+            default -> 0.6F;
+        };
         final float volume = key.equals("captured") ? 1F : 0.6F;
         for (final ServerPlayer player : ArenaSessions.playersIn(server, arena.id()))
         {

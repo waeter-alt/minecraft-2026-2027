@@ -122,7 +122,7 @@ public final class ArenaStreakRewards
             return null;
         }
         apply(player, reward);
-        player.playNotifySound(SOUND, SoundSource.MASTER, 1F, 0.9F + 0.1F * Math.min(streak, 10) / 2F);
+        player.playNotifySound(SOUND, SoundSource.MASTER, 1F, 0.9F + 0.05F * Math.min(streak, 7));
         PacketDistributor.sendToPlayer(player, ArenaFxPayload.at(FX, "serie_" + reward, player.position(), 0xFFC940, BANNER_TICKS, streak));
         InterregneMod.LOGGER.info("Arène : série de {} pour {} : {}", streak, player.getGameProfile().getName(), reward);
         return reward;

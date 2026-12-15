@@ -19,6 +19,8 @@ public final class ArenaSounds
     public static final SoundEvent GOLD_PEDESTAL = of("arene.socle.dore");
     public static final SoundEvent CRYSTAL = of("arene.cristal");
     public static final SoundEvent HASTE = of("arene.hate");
+    /** Invisibility, vampirism and iron skin: apart from Haste, which alone plays a file of ours. */
+    public static final SoundEvent BONUS_EFFECT = of("arene.bonus.effet");
     public static final SoundEvent LEAP = of("arene.bond");
     public static final SoundEvent RAGE_START = of("arene.rage.debut");
     public static final SoundEvent RAGE_STEP = of("arene.rage.pas");

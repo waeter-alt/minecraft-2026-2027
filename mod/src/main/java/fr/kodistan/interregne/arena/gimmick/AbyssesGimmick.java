@@ -410,7 +410,7 @@ public final class AbyssesGimmick implements ArenaGimmick
         }
         if (tick % 40 == 0)
         {
-            level.playSound(null, eye.x, (eye.y + heart.y) / 2, eye.z, RUMBLE_SOUND, SoundSource.AMBIENT, 8, 1F);
+            level.playSound(null, eye.x, (eye.y + heart.y) / 2, eye.z, RUMBLE_SOUND, SoundSource.AMBIENT, 8, 0.6F);
             // Again every 2 s: a client arriving during the Maelstrom draws it too (the funnel lasts 3 s without news)
             PacketDistributor.sendToPlayersInDimension(level, new ArenaFxPayload(FX, "maelstrom", List.of(eye, heart), 0x3FA9F5, 60, (float) radius));
         }
@@ -492,13 +492,13 @@ public final class AbyssesGimmick implements ArenaGimmick
         final Vec3 eye = eye(layout);
         switch (phase)
         {
-            case WARNING -> level.playSound(null, eye.x, eye.y, eye.z, MAELSTROM_SOUND, SoundSource.AMBIENT, 6, 1F);
+            case WARNING -> level.playSound(null, eye.x, eye.y, eye.z, MAELSTROM_SOUND, SoundSource.AMBIENT, 6, 0.5F);
             case ACTIVE ->
             {
                 level.playSound(null, eye.x, eye.y, eye.z, MAELSTROM_SOUND, SoundSource.AMBIENT, 8, 0.8F);
                 PacketDistributor.sendToPlayersInDimension(level, new ArenaFxPayload(FX, "maelstrom", List.of(eye, heart(layout)), 0x3FA9F5,
                   Config.ARENA_ABYSSES_VORTEX_DURATION.get() * 20, (float) vortexRadius(layout)));
-                level.playSound(null, eye.x, eye.y, eye.z, RUMBLE_SOUND, SoundSource.AMBIENT, 8, 1F);
+                level.playSound(null, eye.x, eye.y, eye.z, RUMBLE_SOUND, SoundSource.AMBIENT, 8, 0.5F);
             }
             case END -> PacketDistributor.sendToPlayersInDimension(level, ArenaFxPayload.at(FX, "maelstrom_fin", eye, 0x3FA9F5, 0, 0));
             default ->
@@ -532,7 +532,7 @@ public final class AbyssesGimmick implements ArenaGimmick
         }
         final Vec3 at = Vec3.atBottomCenterOf(objective.positions().get(place)).add(0, 1, 0);
         level.sendParticles(ParticleTypes.GLOW, at.x, at.y, at.z, 6 + Math.round(20 * progress), 0.8, 0.8, 0.8, 0.05);
-        level.playSound(null, at.x, at.y, at.z, PULSE_SOUND, SoundSource.BLOCKS, 0.6F + progress, 1F);
+        level.playSound(null, at.x, at.y, at.z, PULSE_SOUND, SoundSource.BLOCKS, 0.6F + progress, 1.4F + 0.4F * progress);
     }
 
     /**
@@ -566,7 +566,7 @@ public final class AbyssesGimmick implements ArenaGimmick
         level.sendParticles(ParticleTypes.SONIC_BOOM, where.x, where.y + 1, where.z, 1, 0, 0, 0, 0);
         level.sendParticles(ParticleTypes.GLOW, where.x, where.y + 1, where.z, 120, PULSE_RADIUS / 3, 2, PULSE_RADIUS / 3, 0.3);
         level.sendParticles(ParticleTypes.BUBBLE, where.x, where.y + 1, where.z, 200, PULSE_RADIUS / 2, 2, PULSE_RADIUS / 2, 0.4);
-        level.playSound(null, where.x, where.y, where.z, PULSE_SOUND, SoundSource.MASTER, 8, 1F);
+        level.playSound(null, where.x, where.y, where.z, PULSE_SOUND, SoundSource.MASTER, 8, 0.6F);
         PacketDistributor.sendToPlayersInDimension(level, ArenaFxPayload.at(FX, "pulsation", where, 0x7FE0FF, 18, (float) PULSE_RADIUS));
         return thrown;
     }

@@ -91,7 +91,7 @@ public final class ArenaKO
         send(level, from, ParticleTypes.CRIT, 30, 0.4, 0.6);
         send(level, from, ParticleTypes.CLOUD, 12, 0.3, 0.08);
         level.playSound(null, from.x, from.y, from.z, ArenaSounds.KO_BLOW, SoundSource.PLAYERS, 2.5F, 1F);
-        level.playSound(null, from.x, from.y, from.z, ArenaSounds.KO_ROCKET, SoundSource.PLAYERS, 3F, 0.8F);
+        level.playSound(null, from.x, from.y, from.z, ArenaSounds.KO_ROCKET, SoundSource.PLAYERS, 3F, 1F);
         PENDING.add(new KO(level, from, direction));
     }
 

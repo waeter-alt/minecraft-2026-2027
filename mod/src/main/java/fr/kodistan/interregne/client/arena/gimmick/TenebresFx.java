@@ -187,7 +187,7 @@ final class TenebresFx
         if (flickerOff && !wasOff && mc.player != null)
         {
             mc.player.level().playLocalSound(mc.player.getX(), mc.player.getY(), mc.player.getZ(), ArenaSounds.BLACKOUT_FLICKER,
-              SoundSource.AMBIENT, 0.35F, 1F, false);
+              SoundSource.AMBIENT, 0.35F, 0.7F + mc.player.level().random.nextFloat() * 0.5F, false);
         }
         final Player carrier = carrier(state);
         if (carrier != null && now % 2 == 0)

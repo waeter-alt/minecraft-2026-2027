@@ -240,7 +240,7 @@ public final class JungleGimmick implements ArenaGimmick
             {
                 for (final ServerPlayer player : ArenaSessions.playersIn(level.getServer(), arena.id()))
                 {
-                    player.playNotifySound(STORM_SOUND, SoundSource.WEATHER, 0.7F, 1F);
+                    player.playNotifySound(STORM_SOUND, SoundSource.WEATHER, 0.7F, 0.6F);
                 }
             }
             case ACTIVE ->

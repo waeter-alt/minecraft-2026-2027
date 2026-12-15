@@ -242,7 +242,7 @@ public final class ArenaBonuses
             {
                 // A few ticks more than the timer: the timer takes it off, never a gap where the icon blinks out first
                 player.addEffect(effect(type, lasts + 10));
-                sound(player, ArenaSounds.HASTE);
+                sound(player, ArenaSounds.BONUS_EFFECT);
             }
             default ->
             {
