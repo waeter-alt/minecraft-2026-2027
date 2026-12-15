@@ -370,7 +370,7 @@ public final class BuildModeScreen extends Screen
         }
         else
         {
-            rows.add(new String[] {"Clic gauche", "Poser le bâtiment"});
+            rows.add(new String[] {"Clic gauche", "Poser"});
         }
         if (!BuildMode.forPath())
         {
