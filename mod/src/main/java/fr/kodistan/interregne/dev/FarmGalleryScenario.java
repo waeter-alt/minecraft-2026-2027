@@ -54,7 +54,7 @@ import java.util.UUID;
  * <p>
  * Every farm is built the way a player builds it, level after level: the upgrade is asked from the hut, the crop window's
  * answer comes back, then {@code InstantBuilder} lays the plan and {@code FarmFields} plants the field ripe. Nothing is
- * pasted. Each row has its own crop (the first 18 of {@link Farms.Crop}), so the gallery also shows the soils.
+ * pasted. Each row has its own crop (the {@link Farms.Crop}s in turn), so the gallery also shows the soils.
  * <p>
  * Run by {@code mod/tools/fermes_galerie_world.sh} on a new flat world whose grass is at Y {@link #GROUND_Y}: thick enough
  * for the plans that dig under their field.

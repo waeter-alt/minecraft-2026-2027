@@ -27,13 +27,14 @@ public final class FarmPlans
 
     /**
      * The rewritten blueprint to read in place of this file of a style pack, or null: {@code farmerN.blueprint},
-     * {@code altfarmerN} or {@code alfarmerN} (Caledonia spells it without the t) of a pack path listed in {@link #VARIANTS}.
+     * {@code altfarmerN}, {@code alfarmerN} (Caledonia spells it without the t) or {@code farmN} (Ancient Athens, Colonial,
+     * Desert Oasis, Shire) of a pack path listed in {@link #VARIANTS}.
      */
     @Nullable
     public static String override(final Path path)
     {
         final Path name = path.getFileName();
-        if (name == null || !name.toString().matches("(alt|al)?farmer[1-5]\\.blueprint"))
+        if (name == null || !name.toString().matches("((alt|al)?farmer|farm)[1-5]\\.blueprint"))
         {
             return null;
         }
