@@ -970,7 +970,15 @@ public final class Tutorial
         {
             return true;
         }
-        if (player.getInventory().contains(new ItemStack(wand)) || player.containerMenu.getCarried().is(wand))
+        // By item only: a wand that was used carries data of its own
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++)
+        {
+            if (player.getInventory().getItem(i).is(wand))
+            {
+                return true;
+            }
+        }
+        if (player.containerMenu.getCarried().is(wand))
         {
             return true;
         }

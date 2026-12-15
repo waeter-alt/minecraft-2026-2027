@@ -4,12 +4,10 @@
 # le parcours du tutoriel en entier (doc : docs/tutoriel.md). Rien n'est supposé déjà en place dans run/.
 #
 #   cd mod && bash tools/tuto_world.sh              (Git Bash, client Minecraft fermé)
-#   cd mod && bash tools/tuto_world.sh --scenario   preuve serveur du parcours, sans rien copier
 #
-# Sans option :
 # 1. sauvegarde run/server/server.properties, puis écrit le sien (monde plat, herbe en Y -40, level-name=Tuto_premiere_connexion,
 #    survie, paisible), run/server/eula.txt et run/server/scenario/request.properties (scenario=tuto-monde, stop=true) ;
-# 2. lance ./gradlew runServer : le scénario `tuto-monde` (dev/TutorielScenario.Monde) vérifie le terrain libre et fixe le
+# 2. lance ./gradlew runServer : le scénario `tuto-monde` (dev/TutoMonde) vérifie le terrain libre et fixe le
 #    point d'apparition en son centre (rayon 0), écrit run/server/scenario/done.txt et arrête le serveur ;
 # 3. refuse le résultat si done.txt manque ou contient une ligne FAIL / ERROR ;
 # 4. range l'ancien run/client/saves/Tuto_premiere_connexion dans run/client/saves-old/Tuto_premiere_connexion_precedent,
@@ -17,29 +15,21 @@
 # 5. relit level.dat (survie, commandes, paisible, aucun joueur enregistré) et vérifie l'absence de playerdata/ ;
 # 6. rétablit server.properties, même en cas d'échec (trap).
 #
-# Avec --scenario : même monde plat, nommé Tuto_scenario et refait à chaque fois, mais le scénario `tutoriel`
-# (dev/TutorielScenario) y joue le parcours complet sur une vraie colonie ; le script affiche done.txt et échoue s'il
-# manque une ligne PASS pour la fondation (sans ouverture du hub), pour chaque étape 1 à 21, pour la dotation de
-# l'entrepôt relue dans ses rayons, et pour le 2e joueur (arrivée, Encaisser, une étape de bâtiment, recrutement sans
-# achat), ou la ligne finale « PASS n/n phases ». Rien n'est copié dans les saves.
+# La preuve serveur des objectifs du tutoriel est dans les GameTests (dev/gametest/TutorielTests) : l'ancien scénario
+# `--scenario`, qui rejouait les 21 étapes linéaires, a disparu avec elles.
 #
 # Pourquoi l'herbe en Y -40 : la Mine à couronnes et certaines fermes creusent sous le sol ; le monde plat par défaut
 # (herbe en Y -61, trois couches de terre sur la bedrock) n'en laisse pas la place.
 set -euo pipefail
 
-MODE=monde
 if [ "${1:-}" = "--scenario" ]; then
-  MODE=scenario
+  echo "tuto_world : --scenario n'existe plus, la preuve serveur est dans les GameTests TutorielTests" >&2
+  exit 2
 fi
-if [ "$MODE" = scenario ]; then
-  NOM=Tuto_scenario
-  SCENARIO=tutoriel
-  TICKS=400000
-else
-  NOM=Tuto_premiere_connexion
-  SCENARIO=tuto-monde
-  TICKS=200
-fi
+MODE=monde
+NOM=Tuto_premiere_connexion
+SCENARIO=tuto-monde
+TICKS=200
 
 cd "$(dirname "$0")/.."
 
@@ -93,26 +83,6 @@ cat "$DONE"
 if grep -qE '^(FAIL|ERROR)' "$DONE"; then
   echo "ÉCHEC : le scénario $SCENARIO n'est pas entièrement vert" >&2
   exit 1
-fi
-
-if [ "$MODE" = scenario ]; then
-  manque=0
-  for n in $(seq 1 21); do
-    grep -qE "^PASS étape $n " "$DONE" || { echo "ÉCHEC : pas de ligne PASS pour l'étape $n" >&2; manque=1; }
-  done
-  exige() {
-    grep -qE "^PASS $1" "$DONE" || { echo "ÉCHEC : pas de ligne PASS pour $2" >&2; manque=1; }
-  }
-  exige 'fondation sans hub' 'la fondation sans ouverture du hub'
-  exige "dotation de l'entrepôt" "la dotation de l'entrepôt"
-  exige '2e joueur :' "l'arrivée du 2e joueur"
-  exige '2e joueur, Encaisser' "l'Encaisser du 2e joueur"
-  exige '2e joueur, étape de bâtiment' "la visite d'une étape de bâtiment par le 2e joueur"
-  exige '2e joueur, recrutement sans achat' 'le recrutement sans achat du 2e joueur'
-  exige '[0-9]+/[0-9]+ phases du parcours' 'le bilan des phases'
-  [ "$manque" = 0 ] || exit 1
-  echo "tuto_world : scénario tutoriel vert (fondation sans hub, 21 étapes, dotation, 2e joueur)"
-  exit 0
 fi
 
 grep -qE '^PASS terrain libre' "$DONE" && grep -qE "^PASS point d'apparition" "$DONE" \
