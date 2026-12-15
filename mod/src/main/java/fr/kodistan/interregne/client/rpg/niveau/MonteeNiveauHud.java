@@ -852,6 +852,8 @@ public final class MonteeNiveauHud
     // ---------------------------------------------------------------- texts (pure)
 
     /** « Compétences de classe » for the two Skill Tree categories, the id's path for any other. */
+    private static final String PERSONNAGE = "Ton personnage";
+
     static String nomArbre(final ResourceLocation categorie)
     {
         return switch (categorie.getPath())
@@ -889,9 +891,10 @@ public final class MonteeNiveauHud
         final List<MonteeNiveauPayload.Montee> t = triees(montees);
         if (t.size() == 1)
         {
-            return List.of(nomArbre(t.get(0).categorie()));
+            return List.of(PERSONNAGE + " : " + nomArbre(t.get(0).categorie()).toLowerCase(java.util.Locale.ROOT));
         }
-        final List<String> out = new ArrayList<>();
+        // These are the player's own trees, fed by the colony's XP: unsaid, « Niv. 2 » read as the colony's level
+        final List<String> out = new ArrayList<>(List.of(PERSONNAGE));
         for (final MonteeNiveauPayload.Montee m : t)
         {
             out.add(nomArbre(m.categorie()) + " — Niv. " + m.apres());
