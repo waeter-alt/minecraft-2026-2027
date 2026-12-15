@@ -239,6 +239,7 @@ public final class UiScenarios
                     }
                 }
                 case "catalogue" -> catalogue(targets, arg);
+                case "ecrans" -> EcransShots.add(targets);
                 case "style" -> targets.add(new Target("style", 60, () -> {
                     final BlockPos pos = Minecraft.getInstance().player.blockPosition();
                     CatalogueScreen.openStyleGalleryForUiShot(pos);

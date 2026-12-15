@@ -131,6 +131,18 @@ public final class CatalogueScreen extends ParchmentScreen
     }
 
     /**
+     * For UiShot: this category shown as if the player had clicked it (past the tutorial's « choose a category » opening).
+     */
+    public void categoryForUiShot(final CatalogueIndex.Need each)
+    {
+        fresh = false;
+        need = each;
+        lastNeed = each;
+        starShown = false;
+        grid().reset();
+    }
+
+    /**
      * Opens the style gallery directly, skipping the catalogue click, for the UiShot dev capture tool.
      */
     public static void openStyleGalleryForUiShot(final BlockPos anchor)

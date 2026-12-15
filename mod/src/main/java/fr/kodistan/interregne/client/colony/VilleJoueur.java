@@ -39,9 +39,12 @@ public final class VilleJoueur
         }
     }
 
+    /** UiShot only: shows the screens as for a player without a town, in a test world where he has one. */
+    public static boolean sansVillePourUiShot;
+
     public static boolean aUneVille()
     {
-        return ClientTutorial.villeFondee() || ville() != null;
+        return !sansVillePourUiShot && (ClientTutorial.villeFondee() || ville() != null);
     }
 
     /**

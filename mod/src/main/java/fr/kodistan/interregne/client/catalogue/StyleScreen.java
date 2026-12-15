@@ -172,11 +172,43 @@ public final class StyleScreen extends ParchmentScreen
             final int cy = grid.y(i);
             Ui.card(graphics, cx, cy, cardW, cardHeight(), pack == selected, Ui.inside(mouseX, mouseY, cx, cy, cardW, cardHeight()), false);
             drawPicture(graphics, pack, cx + 2, cy + 2, cardW - 4, imageHeight() - 2);
-            final String name = fit(StyleNames.name(pack) + (pack == current ? " ✔" : ""), cardW - 6);
-            graphics.drawString(font, name, cx + 4, cy + imageHeight() + 3, Palette.INK, false);
+            cardName(graphics, StyleNames.name(pack) + (pack == current ? " ✔" : ""), cx + 4, cy + imageHeight() + 3, cardW - 6);
         }
         grid.renderScrollbar(graphics, packs.size(), 2);
         renderDetail(graphics, mouseX, mouseY, current);
+    }
+
+    /**
+     * The style's name under its picture: in small letters on two lines when it does not fit, so that the three « Médiéval
+     * en … » stay told apart at the biggest interface scales.
+     */
+    private void cardName(final GuiGraphics graphics, final String name, final int x, final int y, final int width)
+    {
+        if (font.width(name) <= width)
+        {
+            graphics.drawString(font, name, x, y, Palette.INK, false);
+            return;
+        }
+        final float scale = 0.7f;
+        final int scaled = (int) (width / scale);
+        final java.util.List<net.minecraft.util.FormattedCharSequence> lines = font.split(net.minecraft.network.chat.Component.literal(name), scaled);
+        graphics.pose().pushPose();
+        graphics.pose().translate(x, y - 2, 0);
+        graphics.pose().scale(scale, scale, 1);
+        if (lines.size() <= 2)
+        {
+            for (int i = 0; i < lines.size(); i++)
+            {
+                graphics.drawString(font, lines.get(i), 0, i * 9, Palette.INK, false);
+            }
+        }
+        else
+        {
+            graphics.drawString(font, lines.get(0), 0, 0, Palette.INK, false);
+            final String rest = name.substring(Math.min(name.length(), font.plainSubstrByWidth(name, scaled).length())).trim();
+            graphics.drawString(font, fit(rest, scaled), 0, 9, Palette.INK, false);
+        }
+        graphics.pose().popPose();
     }
 
     private void renderDetail(final GuiGraphics graphics, final int mouseX, final int mouseY, @Nullable final StructurePackMeta current)
