@@ -251,7 +251,7 @@ public final class ArenaBatTests
         }, player));
     }
 
-    /** A bat put in the inventory by another feature (golden pedestal, airdrop) becomes a carried one. */
+    /** A bat put in the inventory by another feature (airdrop, chest) becomes a carried one. */
     @GameTest(template = "empty", batch = BATCH, timeoutTicks = 100)
     public static void aBatReceivedAnyOtherWayIsTakenInHand(final GameTestHelper helper)
     {

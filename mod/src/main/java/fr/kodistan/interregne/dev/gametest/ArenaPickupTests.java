@@ -10,6 +10,8 @@ import fr.kodistan.interregne.arena.ArenaPickupParts;
 import fr.kodistan.interregne.arena.ArenaPickups;
 import fr.kodistan.interregne.arena.ArenaSessions;
 import fr.kodistan.interregne.arena.block.ArenaPedestalBlockEntity;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.core.Holder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -205,11 +207,12 @@ public final class ArenaPickupTests
     }
 
     /**
-     * The red heart: from 4 health to 14, a full hunger bar and 8 saturation. The golden heart: exactly what a witness
-     * gets from eating a real golden apple, from the same starting point. Both taken at full health and fed.
+     * The red heart: from 4 health to 10, a full hunger bar, 8 saturation, a short regeneration, Speed I and half of the
+     * cooldowns. The golden heart: from 4 health to 16, two hearts of absorption, Speed II, no cooldown left, hunger
+     * untouched. Both taken at full health and fed.
      */
     @GameTest(template = "empty", batch = "arene_socles_coeurs", timeoutTicks = 400)
-    public static void theHeartsHealAndFeed(final GameTestHelper helper)
+    public static void theHeartsHealAndBoost(final GameTestHelper helper)
     {
         kit(ARCHER_KIT);
         final ArenaDefinition portes = ArenaSessionTests.open(helper);
@@ -219,12 +222,10 @@ public final class ArenaPickupTests
           List.of(new ArenaDefinition.Pedestal(pedestal, ArenaPickups.CRYSTAL_SMALL)));
         ArenaPickups.fixForTest(arena, pedestal);
         final ServerPlayer player = ArenaSessionTests.player(helper);
-        final ServerPlayer witness = ArenaSessionTests.player(helper);
         final Runnable cleanup = () -> {
             ArenaPickups.forgetForTest(arena);
             clear(level, pedestal.offset(-1, -1, -1), pedestal.offset(1, 0, 1));
             level.setChunkForced(pedestal.getX() >> 4, pedestal.getZ() >> 4, false);
-            ArenaSessionTests.leave(witness);
             done(player);
         };
         whenLoaded(helper, level, pedestal, 200, () -> step(cleanup, () -> {
@@ -236,9 +237,17 @@ public final class ArenaPickupTests
 
             ArenaPickups.setForTest(level, arena, pedestal, ArenaPedestalDraw.HEART);
             starve(player);
+            player.getCooldowns().addCooldown(Items.ENDER_PEARL, 200);
             ArenaPickups.pickupsForTest(level, arena, List.of(player));
             helper.assertTrue("".equals(ArenaPickups.content(arena, pedestal)), "cœur rouge pas pris");
-            helper.assertTrue(player.getHealth() == 14, "cœur rouge : " + player.getHealth() + " PV au lieu de 14");
+            helper.assertTrue(player.getHealth() == 10, "cœur rouge : " + player.getHealth() + " PV au lieu de 10");
+            assertEffect(helper, player, MobEffects.MOVEMENT_SPEED, 0, 80);
+            assertEffect(helper, player, MobEffects.REGENERATION, 0, 60);
+            for (int tick = 0; tick < 101; tick++)
+            {
+                player.getCooldowns().tick();
+            }
+            helper.assertFalse(player.getCooldowns().isOnCooldown(Items.ENDER_PEARL), "recharge pas divisée par deux");
             helper.assertTrue(player.getFoodData().getFoodLevel() == 20, "faim pas pleine : " + player.getFoodData().getFoodLevel());
             helper.assertTrue(player.getFoodData().getSaturationLevel() == 8, "saturation : " + player.getFoodData().getSaturationLevel());
 
@@ -249,18 +258,15 @@ public final class ArenaPickupTests
               "le faisceau du cœur doré n'est pas jaune");
             player.removeAllEffects();
             starve(player);
-            starve(witness);
-            new ItemStack(Items.GOLDEN_APPLE).finishUsingItem(witness.serverLevel(), witness);
+            player.getCooldowns().addCooldown(Items.ENDER_PEARL, 200);
             ArenaPickups.pickupsForTest(level, arena, List.of(player));
             helper.assertTrue("".equals(ArenaPickups.content(arena, pedestal)), "cœur doré pas pris");
-            helper.assertTrue(player.getHealth() == witness.getHealth(), "cœur doré : " + player.getHealth() + " PV, la pomme " + witness.getHealth());
-            helper.assertTrue(player.getFoodData().getFoodLevel() == witness.getFoodData().getFoodLevel()
-                && player.getFoodData().getSaturationLevel() == witness.getFoodData().getSaturationLevel(),
-              "cœur doré : faim " + player.getFoodData().getFoodLevel() + " / " + player.getFoodData().getSaturationLevel()
-                + ", la pomme " + witness.getFoodData().getFoodLevel() + " / " + witness.getFoodData().getSaturationLevel());
-            helper.assertTrue(player.getAbsorptionAmount() == witness.getAbsorptionAmount() && player.getAbsorptionAmount() > 0,
-              "cœur doré : absorption " + player.getAbsorptionAmount() + ", la pomme " + witness.getAbsorptionAmount());
-            helper.assertTrue(effects(player).equals(effects(witness)), "cœur doré : effets " + effects(player) + ", la pomme " + effects(witness));
+            helper.assertTrue(player.getHealth() == 16, "cœur doré : " + player.getHealth() + " PV au lieu de 16");
+            helper.assertTrue(player.getFoodData().getFoodLevel() == 8, "cœur doré : faim " + player.getFoodData().getFoodLevel());
+            helper.assertTrue(player.getAbsorptionAmount() == 4, "cœur doré : absorption " + player.getAbsorptionAmount());
+            assertEffect(helper, player, MobEffects.ABSORPTION, 0, 200);
+            assertEffect(helper, player, MobEffects.MOVEMENT_SPEED, 1, 80);
+            helper.assertFalse(player.getCooldowns().isOnCooldown(Items.ENDER_PEARL), "recharge pas remise à zéro");
 
             // At full health and fed, both are still taken
             for (final String content : List.of(ArenaPedestalDraw.HEART, ArenaPedestalDraw.GOLDEN_HEART))
@@ -277,80 +283,20 @@ public final class ArenaPickupTests
         }));
     }
 
+    private static void assertEffect(final GameTestHelper helper, final ServerPlayer player, final Holder<MobEffect> type, final int amplifier,
+      final int ticks)
+    {
+        final MobEffectInstance effect = player.getEffect(type);
+        helper.assertTrue(effect != null && effect.getAmplifier() == amplifier && effect.getDuration() == ticks,
+          type.getRegisteredName() + " : " + effect);
+    }
+
     /** 4 health, 8 hunger, no saturation. */
     private static void starve(final ServerPlayer player)
     {
         player.setHealth(4);
         player.getFoodData().setFoodLevel(8);
         player.getFoodData().setSaturation(0);
-    }
-
-    private static Map<String, String> effects(final ServerPlayer player)
-    {
-        final Map<String, String> effects = new HashMap<>();
-        for (final MobEffectInstance effect : player.getActiveEffects())
-        {
-            effects.put(effect.getDescriptionId(), effect.getAmplifier() + "/" + effect.getDuration());
-        }
-        return effects;
-    }
-
-    /**
-     * A golden pedestal keeps what it held: the rare item taken, its heart is still there; one turned golden while empty
-     * goes on coming back under the gold, and shows its heart once the rare item is gone (defect of lots 1 to 4).
-     */
-    @GameTest(template = "empty", batch = "arene_socles_dore", timeoutTicks = 400)
-    public static void goldenPedestalKeepsItsContent(final GameTestHelper helper)
-    {
-        kit(ARCHER_KIT);
-        final ArenaDefinition portes = ArenaSessionTests.open(helper);
-        final ServerLevel level = ArenaImporter.level(helper.getLevel().getServer(), portes);
-        final BlockPos pedestal = new BlockPos(3200, 150, 3100);
-        final ArenaDefinition arena = arena("test_socle_dore", portes, ArenaDefinition.Kind.FERMEE,
-          List.of(new ArenaDefinition.Pedestal(pedestal, ArenaPickups.CRYSTAL_SMALL)));
-        ArenaPickups.fixForTest(arena, pedestal);
-        final ServerPlayer player = ArenaSessionTests.player(helper);
-        final Runnable cleanup = () -> {
-            ArenaPickups.resetRewardsForTest();
-            ArenaPickups.forgetForTest(arena);
-            clear(level, pedestal.offset(-1, -1, -1), pedestal.offset(1, 0, 1));
-            level.setChunkForced(pedestal.getX() >> 4, pedestal.getZ() >> 4, false);
-            done(player);
-        };
-        whenLoaded(helper, level, pedestal, 200, () -> step(cleanup, () -> {
-            floor(level, pedestal.offset(-1, -1, -1), pedestal.offset(1, -1, 1));
-            ArenaPickups.rewardsForTest(random -> new ItemStack(Items.NETHER_STAR));
-            ArenaPickups.forgetForTest(arena);
-            ArenaPickups.place(level, arena);
-            ArenaSessionTests.enter(helper, player);
-
-            // Full, then golden: the rare item first, the heart still under it
-            helper.assertTrue(ArenaPickups.forceGold(level, arena), "le socle ne devient pas doré");
-            helper.assertTrue(ArenaPickups.content(arena, pedestal).startsWith("dore:"), "pas doré : " + ArenaPickups.content(arena, pedestal));
-            standOn(player, level, pedestal);
-            ArenaPickups.pickupsForTest(level, arena, List.of(player));
-            helper.assertTrue(player.getInventory().countItem(Items.NETHER_STAR) == 1, "objet rare pas donné");
-            helper.assertTrue(ArenaPedestalDraw.HEART.equals(ArenaPickups.content(arena, pedestal)),
-              "le cœur du socle doré est perdu : " + ArenaPickups.content(arena, pedestal));
-            final ArenaPedestalBlockEntity shown = ArenaPickups.entity(level, pedestal);
-            helper.assertTrue(shown != null && shown.full() && shown.display().equals("interregne:arena_heart"),
-              "le socle ne montre pas son cœur après l'objet rare : " + (shown == null ? "aucun" : shown.display()));
-            ArenaPickups.pickupsForTest(level, arena, List.of(player));
-            helper.assertTrue("".equals(ArenaPickups.content(arena, pedestal)), "socle pas vidé du cœur");
-
-            // Empty, then golden: the heart comes back under the gold at its usual time
-            final int respawn = ArenaPickups.respawnTicks(ArenaPickups.CRYSTAL_SMALL);
-            ArenaPickups.advanceForTest(level, arena, respawn / 2);
-            helper.assertTrue(ArenaPickups.forceGold(level, arena), "le socle vide ne devient pas doré");
-            ArenaPickups.advanceForTest(level, arena, respawn - respawn / 2);
-            helper.assertTrue(ArenaPickups.content(arena, pedestal).startsWith("dore:"), "l'objet rare n'est plus montré");
-            ArenaPickups.pickupsForTest(level, arena, List.of(player));
-            helper.assertTrue(player.getInventory().countItem(Items.NETHER_STAR) == 2, "second objet rare pas donné");
-            helper.assertTrue(ArenaPedestalDraw.HEART.equals(ArenaPickups.content(arena, pedestal)),
-              "le cœur revenu sous l'or manque : " + ArenaPickups.content(arena, pedestal));
-            cleanup.run();
-            helper.succeed();
-        }));
     }
 
     /** Arrows shot in an arena are never picked up again (the bows shoot without arrows there); elsewhere they are. */

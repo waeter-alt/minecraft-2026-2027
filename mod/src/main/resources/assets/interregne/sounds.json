@@ -315,14 +315,6 @@
       }
     ]
   },
-  "arene.socle.dore": {
-    "subtitle": "subtitles.interregne.arene.socle.dore",
-    "sounds": [
-      {
-        "name": "interregne:arene/cloche_fee"
-      }
-    ]
-  },
   "arene.cristal": {
     "subtitle": "subtitles.interregne.arene.cristal",
     "sounds": [
@@ -884,14 +876,6 @@
       {
         "name": "minecraft:entity.experience_orb.pickup",
         "type": "event"
-      }
-    ]
-  },
-  "arene.ramassage.dore": {
-    "subtitle": "subtitles.interregne.arene.ramassage.dore",
-    "sounds": [
-      {
-        "name": "interregne:arene/pieces"
       }
     ]
   },

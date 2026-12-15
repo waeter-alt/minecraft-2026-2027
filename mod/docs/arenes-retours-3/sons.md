@@ -15,9 +15,7 @@ fichier à nous (dont le « HOME RUN »), les autres un son de Minecraft.
 | Un événement va commencer | `evenement.preavis` | `evenement_preavis` (619) |
 | La Frénésie démarre | `frenesie` | `frenesie` (1970) |
 | Objet légendaire sur un socle | `socle.legendaire` | `socle_legendaire` (658) |
-| Un socle devient doré | `socle.dore` | `cloche_fee` (864) |
 | Cœur rouge ramassé | `coeur` | `coeur` (867) |
-| Récompense du socle doré ramassée | `ramassage.dore` | `pieces` (1936) |
 | Bonus de hâte | `hate` | `charge` (2040) |
 | Bonus de bond | `bond` | `bond` (239, 0,09 s) |
 | Le bouclier encaisse | `bouclier.absorbe` | `bouclier_absorbe` (836) |
@@ -68,7 +66,7 @@ deux gardent le son d'avant.
 
 `arene.socle.{courant,rare,epique,legendaire}` (le ramassage joue `arene.ramassage.*`, `arene.coeur`, `arene.coeur_or`),
 `arene.ramassage.relique`, `arene.roue.verrou`, `arene.cristal`, `arene.eclat`. Le choix « objet légendaire » (658) est
-donc posé mais ne s'entend pas : le socle doré ramassé joue `ramassage.dore` (1936), son autre choix.
+donc posé mais ne s'entend pas. `socle.dore` et `ramassage.dore` ont disparu avec le socle doré (2026-12-15).
 
 ## Outils
 

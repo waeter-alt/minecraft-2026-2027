@@ -13,7 +13,7 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * What a pedestal shows (mod/docs/mode-pvp.md, 5.1): nothing more. The server's state ({@code ArenaPickups}) sets it
- * on each change (a pickup, a return, a golden pedestal), never every tick; the client counts the ring down from the
+ * on each change (a pickup, a return), never every tick; the client counts the ring down from the
  * moment it received it.
  */
 public final class ArenaPedestalBlockEntity extends BlockEntity
@@ -25,7 +25,6 @@ public final class ArenaPedestalBlockEntity extends BlockEntity
     /** Ticks before it comes back, 0 when it is there. */
     private int remaining;
     private int total;
-    private boolean golden;
     /** Client only: the client's game time when {@link #remaining} arrived. */
     private long receivedAt;
 
@@ -54,11 +53,6 @@ public final class ArenaPedestalBlockEntity extends BlockEntity
         return total;
     }
 
-    public boolean golden()
-    {
-        return golden;
-    }
-
     public long receivedAt()
     {
         return receivedAt;
@@ -75,9 +69,9 @@ public final class ArenaPedestalBlockEntity extends BlockEntity
      *
      * @return whether it changed
      */
-    public boolean show(final String display, final int color, final int remaining, final int total, final boolean golden)
+    public boolean show(final String display, final int color, final int remaining, final int total)
     {
-        if (this.display.equals(display) && this.color == color && this.remaining == remaining && this.total == total && this.golden == golden)
+        if (this.display.equals(display) && this.color == color && this.remaining == remaining && this.total == total)
         {
             return false;
         }
@@ -85,7 +79,6 @@ public final class ArenaPedestalBlockEntity extends BlockEntity
         this.color = color;
         this.remaining = remaining;
         this.total = total;
-        this.golden = golden;
         setChanged();
         if (level != null && !level.isClientSide)
         {
@@ -102,7 +95,6 @@ public final class ArenaPedestalBlockEntity extends BlockEntity
         tag.putInt("color", color);
         tag.putInt("remaining", remaining);
         tag.putInt("total", total);
-        tag.putBoolean("golden", golden);
     }
 
     @Override
@@ -113,7 +105,6 @@ public final class ArenaPedestalBlockEntity extends BlockEntity
         color = tag.contains("color") ? tag.getInt("color") : 0xFFFFFF;
         remaining = tag.getInt("remaining");
         total = tag.getInt("total");
-        golden = tag.getBoolean("golden");
         if (level != null && level.isClientSide)
         {
             receivedAt = level.getGameTime();

@@ -8,7 +8,6 @@ import fr.kodistan.interregne.arena.block.ArenaPedestalBlockEntity;
 import fr.kodistan.interregne.network.ArenaFxPayload;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -19,7 +18,6 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.profiling.ProfilerFiller;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.projectile.AbstractArrow;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -35,11 +33,10 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Function;
 
 /**
  * The pedestals of the open arena (mod/docs/mode-pvp.md, 5.1 and 5.7): what each holds, drawn by family
- * ({@link ArenaPedestalDraw}: hearts, bonuses, items), when it comes back, the golden pedestal of the closed arenas, and the
+ * ({@link ArenaPedestalDraw}: hearts, bonuses, items), when it comes back, and the
  * pickup by passing over ({@link ArenaPedestalEffects}).
  * <p>
  * The state lives here, in memory, per arena; the pedestals' block entities only show it. Its timers count the ticks
@@ -68,15 +65,13 @@ public final class ArenaPickups
     public static final int COMMON = 0xFFFFFF;
     public static final int RARE = 0x4AA8FF;
     public static final int EPIC = 0xB45CFF;
-    public static final int LEGENDARY = 0xFFC21F;
 
     /**
      * The channel of the {@link ArenaFxPayload} told to whoever picks something up (mod/docs/arenes-retours-3/ramassage.md):
-     * the client flashes the screen's edges and names it. The kind is a pedestal's content, {@link #GOLD_KIND} or
+     * the client flashes the screen's edges and names it. The kind is a pedestal's content, or
      * {@link #RELIC_KIND} and an item id; the point is where it was taken, the colour its family's.
      */
     public static final String FX = "ramassage";
-    public static final String GOLD_KIND = "dore:";
     public static final String RELIC_KIND = "relique:";
     public static final int RELIC_COLOR = 0x4AE0D0;
 
@@ -88,8 +83,6 @@ public final class ArenaPickups
         String content = "";
         int left;
         int total;
-        /** The rare item of a golden pedestal, empty otherwise; the usual content stays under it, and its timer runs. */
-        ItemStack golden = ItemStack.EMPTY;
         /** {@code "fixe": true} in the file: never drawn ({@link ArenaPedestalDraw#undrawn}). */
         final boolean fixed;
 
@@ -104,8 +97,6 @@ public final class ArenaPickups
     private static final class State
     {
         final List<Slot> slots = new ArrayList<>();
-        /** Ticks before a pedestal turns golden, -1 while none is armed (an open arena, or one golden now). */
-        int goldLeft = -1;
         int ticks;
     }
 
@@ -116,9 +107,6 @@ public final class ArenaPickups
      */
     private static volatile Map<String, Set<BlockPos>> fileFixed = Map.of();
     private static final Map<String, Set<BlockPos>> TEST_FIXED = new ConcurrentHashMap<>();
-
-    /** Where the golden pedestals' items come from; the GameTests put their own. */
-    private static Function<RandomSource, ItemStack> rewards = ArenaRewards::draw;
 
     private ArenaPickups()
     {
@@ -137,7 +125,6 @@ public final class ArenaPickups
                 fill(slot, level.random);
                 state.slots.add(slot);
             }
-            arm(state, arena, level.random);
             return state;
         });
     }
@@ -158,19 +145,6 @@ public final class ArenaPickups
         final Set<BlockPos> file = fileFixed.get(arenaId);
         final Set<BlockPos> test = TEST_FIXED.get(arenaId);
         return file != null && file.contains(pos) || test != null && test.contains(pos);
-    }
-
-    /** The next golden pedestal, in a closed arena only: {@code goldPedestalMinutes} ± {@code goldPedestalJitter}. */
-    private static void arm(final State state, final ArenaDefinition arena, final RandomSource random)
-    {
-        if (arena.kind() != ArenaDefinition.Kind.FERMEE || state.slots.isEmpty())
-        {
-            state.goldLeft = -1;
-            return;
-        }
-        final int minutes = Config.ARENA_GOLD_PEDESTAL_MINUTES.get();
-        final int jitter = Math.min(Config.ARENA_GOLD_PEDESTAL_JITTER.get(), Math.max(0, minutes - 1));
-        state.goldLeft = Math.max(20, minutes * 1200 + (jitter == 0 ? 0 : random.nextInt(2 * jitter * 1200 + 1) - jitter * 1200));
     }
 
     /** The respawn delay of a pedestal's type, in ticks. */
@@ -194,7 +168,7 @@ public final class ArenaPickups
     // ---------------------------------------------------------------------------------------------------------------
     // Opening, closing, fixtures
 
-    /** An arena opens: every pedestal full, the golden one armed. */
+    /** An arena opens: every pedestal full. */
     public static void onOpened(final ServerLevel level, final ArenaDefinition arena)
     {
         STATES.remove(arena.id());
@@ -209,7 +183,7 @@ public final class ArenaPickups
         {
             if (level.isLoaded(pedestal.pos()) && level.getBlockEntity(pedestal.pos()) instanceof ArenaPedestalBlockEntity entity)
             {
-                entity.show("", COMMON, 0, 0, false);
+                entity.show("", COMMON, 0, 0);
             }
         }
     }
@@ -231,12 +205,7 @@ public final class ArenaPickups
         {
             return;
         }
-        if (!slot.golden.isEmpty())
-        {
-            entity.show(BuiltInRegistries.ITEM.getKey(slot.golden.getItem()).toString(), LEGENDARY, 0, 0, true);
-            return;
-        }
-        entity.show(slot.content.isEmpty() ? "" : display(slot.content), color(slot), slot.left, slot.total, false);
+        entity.show(slot.content.isEmpty() ? "" : display(slot.content), color(slot), slot.left, slot.total);
     }
 
     /** What the pedestal's block entity draws for a content: an item id, or {@code bonus:<type>}. */
@@ -273,7 +242,7 @@ public final class ArenaPickups
         {
             return false;
         }
-        entity.show(display(content), ArenaPedestalDraw.color(content), 0, 0, false);
+        entity.show(display(content), ArenaPedestalDraw.color(content), 0, 0);
         return true;
     }
 
@@ -289,7 +258,7 @@ public final class ArenaPickups
         }
         final State state = state(level, arena);
         state.ticks++;
-        advance(level, arena, state, 1);
+        advance(level, state, 1);
         if (state.ticks % CHECK_TICKS == 0)
         {
             pickups(level, arena, state, players);
@@ -299,7 +268,7 @@ public final class ArenaPickups
     /** The GameTests' clock: {@code ticks} ticks of the pedestals at once, players or not. */
     public static void advanceForTest(final ServerLevel level, final ArenaDefinition arena, final int ticks)
     {
-        advance(level, arena, state(level, arena), ticks);
+        advance(level, state(level, arena), ticks);
     }
 
     /** The GameTests' pickup check, at once. */
@@ -308,7 +277,7 @@ public final class ArenaPickups
         pickups(level, arena, state(level, arena), players);
     }
 
-    private static void advance(final ServerLevel level, final ArenaDefinition arena, final State state, final int ticks)
+    private static void advance(final ServerLevel level, final State state, final int ticks)
     {
         for (final Slot slot : state.slots)
         {
@@ -322,23 +291,11 @@ public final class ArenaPickups
                 }
             }
         }
-        if (state.goldLeft >= 0)
-        {
-            state.goldLeft -= ticks;
-            if (state.goldLeft <= 0)
-            {
-                state.goldLeft = -1;
-                if (!gild(level, state))
-                {
-                    arm(state, arena, level.random);
-                }
-            }
-        }
     }
 
     /**
      * Every empty crystal pedestal of the arena full again at once (the Frenzy), always with a red heart: the
-     * « pedestals full » it promises, never a rain of grenades and totems. Bonus pedestals and the golden one do not move:
+     * « pedestals full » it promises, never a rain of grenades and totems. Bonus pedestals do not move:
      * the big bonuses keep their 3 minutes without announcement.
      *
      * @return how many pedestals were filled
@@ -348,7 +305,7 @@ public final class ArenaPickups
         int filled = 0;
         for (final Slot slot : state(level, arena).slots)
         {
-            if ((slot.type.equals(CRYSTAL_SMALL) || slot.type.equals(CRYSTAL_LARGE)) && slot.content.isEmpty() && slot.golden.isEmpty())
+            if ((slot.type.equals(CRYSTAL_SMALL) || slot.type.equals(CRYSTAL_LARGE)) && slot.content.isEmpty())
             {
                 slot.content = ArenaPedestalDraw.refill(slot.type);
                 slot.left = 0;
@@ -357,79 +314,6 @@ public final class ArenaPickups
             }
         }
         return filled;
-    }
-
-    // ---------------------------------------------------------------------------------------------------------------
-    // The golden pedestal
-
-    /** Turns a pedestal golden, one that is not already: false when none can be, or there is no rare item. */
-    private static boolean gild(final ServerLevel level, final State state)
-    {
-        final List<Slot> candidates = state.slots.stream().filter(slot -> slot.golden.isEmpty()).toList();
-        if (candidates.isEmpty() || state.slots.stream().anyMatch(slot -> !slot.golden.isEmpty()))
-        {
-            return false;
-        }
-        final ItemStack reward = rewards.apply(level.random);
-        if (reward.isEmpty())
-        {
-            return false;
-        }
-        final Slot slot = candidates.get(level.random.nextInt(candidates.size()));
-        slot.golden = reward.copy();
-        show(level, slot);
-        level.playSound(null, slot.pos, ArenaSounds.GOLD_PEDESTAL, SoundSource.BLOCKS, 4, 1);
-        for (final ServerPlayer player : level.players())
-        {
-            if (ArenaSessions.inGame(player))
-            {
-                player.displayClientMessage(Component.translatable("interregne.arena.gold_pedestal"), true);
-            }
-        }
-        return true;
-    }
-
-    /**
-     * /arene dev socledore: a pedestal of the open arena turns golden now, even in an open arena (where it never does
-     * otherwise), and even with one golden already gone unpicked.
-     */
-    public static boolean forceGold(final ServerLevel level, final ArenaDefinition arena)
-    {
-        final State state = state(level, arena);
-        for (final Slot slot : state.slots)
-        {
-            if (!slot.golden.isEmpty())
-            {
-                return true;
-            }
-        }
-        state.goldLeft = -1;
-        return gild(level, state);
-    }
-
-    /** Whether a pedestal of the arena is golden now. */
-    public static boolean hasGolden(final ArenaDefinition arena)
-    {
-        final State state = STATES.get(arena.id());
-        return state != null && state.slots.stream().anyMatch(slot -> !slot.golden.isEmpty());
-    }
-
-    /** Ticks before the next golden pedestal, -1 when none is armed. */
-    public static int goldTicksLeft(final ArenaDefinition arena)
-    {
-        final State state = STATES.get(arena.id());
-        return state == null ? -1 : state.goldLeft;
-    }
-
-    /** The GameTests' rare items, until {@link #resetRewardsForTest}. */
-    public static void rewardsForTest(final Function<RandomSource, ItemStack> source)
-    {
-        rewards = source;
-    }
-
-    public static void resetRewardsForTest()
-    {
-        rewards = ArenaRewards::draw;
     }
 
     /** The GameTests' fresh state for an arena of their own. */
@@ -476,7 +360,7 @@ public final class ArenaPickups
     // ---------------------------------------------------------------------------------------------------------------
     // Pickups
 
-    /** What a pedestal holds now: a content id, the golden item's id, or empty while it comes back. */
+    /** What a pedestal holds now: a content id, or empty while it comes back. */
     @Nullable
     public static String content(final ArenaDefinition arena, final BlockPos pos)
     {
@@ -489,7 +373,7 @@ public final class ArenaPickups
         {
             if (slot.pos.equals(pos))
             {
-                return slot.golden.isEmpty() ? slot.content : "dore:" + BuiltInRegistries.ITEM.getKey(slot.golden.getItem());
+                return slot.content;
             }
         }
         return null;
@@ -499,7 +383,7 @@ public final class ArenaPickups
     {
         for (final Slot slot : state.slots)
         {
-            if (slot.content.isEmpty() && slot.golden.isEmpty())
+            if (slot.content.isEmpty())
             {
                 continue;
             }
@@ -507,7 +391,7 @@ public final class ArenaPickups
             for (final ServerPlayer player : players)
             {
                 if (player.level() == level && player.isAlive() && !ArenaDeath.isDead(player) && ArenaSessions.inGame(player)
-                  && player.getBoundingBox().intersects(over) && take(level, arena, state, slot, player))
+                  && player.getBoundingBox().intersects(over) && take(level, slot, player))
                 {
                     break;
                 }
@@ -515,26 +399,8 @@ public final class ArenaPickups
         }
     }
 
-    private static boolean take(final ServerLevel level, final ArenaDefinition arena, final State state, final Slot slot, final ServerPlayer player)
+    private static boolean take(final ServerLevel level, final Slot slot, final ServerPlayer player)
     {
-        if (!slot.golden.isEmpty())
-        {
-            final ItemStack reward = slot.golden.copy();
-            if (!player.getInventory().add(reward) || !reward.isEmpty())
-            {
-                // A full bag: it waits on its pedestal
-                return false;
-            }
-            player.inventoryMenu.broadcastChanges();
-            final String taken = GOLD_KIND + BuiltInRegistries.ITEM.getKey(slot.golden.getItem());
-            slot.golden = ItemStack.EMPTY;
-            arm(state, arena, level.random);
-            // What the pedestal held before it turned golden is still there, or goes on coming back
-            show(level, slot);
-            level.playSound(null, slot.pos, ArenaSounds.PICKUP_GOLD, SoundSource.PLAYERS, 1, 1);
-            tell(player, taken, above(slot.pos), LEGENDARY);
-            return true;
-        }
         final String content = slot.content;
         if (!ArenaPedestalEffects.apply(player, content))
         {

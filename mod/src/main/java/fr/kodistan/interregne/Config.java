@@ -865,14 +865,6 @@ public final class Config
       .comment("Absorption given by the Shield (2 = one heart)")
       .defineInRange("shieldAmount", 20, 1, 200);
 
-    public static final ModConfigSpec.IntValue ARENA_GOLD_PEDESTAL_MINUTES = BUILDER
-      .comment("Closed arenas: a pedestal turns golden (bat or banner) about this often")
-      .defineInRange("goldPedestalMinutes", 5, 1, 120);
-
-    public static final ModConfigSpec.IntValue ARENA_GOLD_PEDESTAL_JITTER = BUILDER
-      .comment("Random spread around goldPedestalMinutes, in minutes either way")
-      .defineInRange("goldPedestalJitter", 1, 0, 60);
-
     public static final ModConfigSpec.IntValue ARENA_AIRDROP_MINUTES = BUILDER
       .comment("Open arenas: a crate (bat or banner) falls this often")
       .defineInRange("airdropMinutes", 5, 1, 120);

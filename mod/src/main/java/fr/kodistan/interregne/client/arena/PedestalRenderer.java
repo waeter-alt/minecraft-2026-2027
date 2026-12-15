@@ -32,7 +32,7 @@ import java.util.WeakHashMap;
 
 /**
  * A pedestal (mod/docs/mode-pvp.md, 5.1): its item floating and turning, a beam of its family's colour (the vanilla
- * beacon's beam; the families and their colours in ArenaPedestalDraw, gold for the golden pedestal), and while it comes
+ * beacon's beam; the families and their colours in ArenaPedestalDraw), and while it comes
  * back a ring on its top that fills up. A bonus floats as its HUD icon. The beam ends under the first block above the
  * pedestal ({@link PedestalBeam}): a buried one does not show on the floor above. Kept apart from the block so that a
  * Blockbench model replaces this class alone.
@@ -45,7 +45,6 @@ public class PedestalRenderer implements BlockEntityRenderer<ArenaPedestalBlockE
     private static final float RING_IN = 0.30F;
     private static final float BEAM_FROM = 1.35F;
     private static final int BEAM_LENGTH = 12;
-    private static final int GOLDEN_BEAM_LENGTH = 64;
     /** Ticks between two readings of the blocks above a pedestal. */
     private static final int BEAM_RECHECK = 20;
 
@@ -72,7 +71,7 @@ public class PedestalRenderer implements BlockEntityRenderer<ArenaPedestalBlockE
         {
             final int color = 0xFF000000 | pedestal.color();
             // The beam starts above the floating item: from the block, it would hide a small one inside it
-            final float length = Math.min(pedestal.golden() ? GOLDEN_BEAM_LENGTH : BEAM_LENGTH, ceiling(level, pedestal, time) - BEAM_FROM);
+            final float length = Math.min(BEAM_LENGTH, ceiling(level, pedestal, time) - BEAM_FROM);
             if (length > 0)
             {
                 final int whole = Mth.ceil(length);
@@ -103,7 +102,7 @@ public class PedestalRenderer implements BlockEntityRenderer<ArenaPedestalBlockE
         Ceiling known = ceilings.get(pedestal);
         if (known == null || time < known.readAt() || time - known.readAt() >= BEAM_RECHECK)
         {
-            final int max = GOLDEN_BEAM_LENGTH + Mth.ceil(BEAM_FROM);
+            final int max = BEAM_LENGTH + Mth.ceil(BEAM_FROM);
             known = new Ceiling(time, PedestalBeam.height(level, pedestal.getBlockPos(), max));
             ceilings.put(pedestal, known);
         }

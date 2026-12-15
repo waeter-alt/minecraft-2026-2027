@@ -502,7 +502,7 @@ public final class ArenaGiantTests
             hotbar(giant, 4);
             rage(helper, giant);
             helper.assertTrue(giant.getInventory().selected == 4, "pas sur la case vide 4");
-            // A golden pedestal or an airdrop: the bat lands in the selected slot, the giant's empty one
+            // An airdrop or a chest: the bat lands in the selected slot, the giant's empty one
             helper.assertTrue(ArenaBat.give(giant), "batte refusée");
             batSlot[0] = ArenaBat.slot(giant);
             helper.assertTrue(batSlot[0] == 4, "batte en case " + batSlot[0]);

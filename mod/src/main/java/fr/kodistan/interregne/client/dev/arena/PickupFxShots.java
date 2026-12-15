@@ -48,7 +48,6 @@ public final class PickupFxShots
       content("arene-ramassage-bonus", "vampirisme", 250),
       content("arene-ramassage-grand-bonus", "bouclier", 60),
       content("arene-ramassage-objet", ArenaPickups.LIGHTNING_FLASK, 150),
-      new Shot("arene-ramassage-dore", ArenaPickups.GOLD_KIND + "interregne:arena_bat", ArenaPickups.LEGENDARY, 150, 0, 0),
       new Shot("arene-ramassage-relique", ArenaPickups.RELIC_KIND + "interregne:arena_relic", ArenaPickups.RELIC_COLOR, 150, 0, 0));
 
     /** The state of the shot being taken; the next target's reset replaces it, and the player is then put back. */

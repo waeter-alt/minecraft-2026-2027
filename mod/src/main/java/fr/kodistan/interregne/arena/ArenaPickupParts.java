@@ -27,10 +27,10 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 import java.util.function.Supplier;
 
 /**
- * Pedestals and bonuses, the golden pedestal (T8, T9, mod/docs/mode-pvp.md, 5.1 to 5.4 and 5.7): the block and its
+ * Pedestals and bonuses (T8, T9, mod/docs/mode-pvp.md, 5.1 to 5.4 and 5.7): the block and its
  * block entity; the hooks into {@link ArenaSessions} (bonuses gone at the death), {@link ArenaRuntime} (pedestals put
  * and set at the opening, as fixtures, timed while someone plays), {@link ArenaHud} (bonuses) and
- * {@code /arene dev socledore|bonus}.
+ * {@code /arene dev bonus}.
  */
 public final class ArenaPickupParts
 {
@@ -72,31 +72,10 @@ public final class ArenaPickupParts
         ArenaRuntime.addFixture(ArenaPickups::place);
         ArenaRuntime.addTimer(ArenaPickups::tick);
 
-        ArenaCommands.addDev("socledore", () -> Commands.literal("socledore").executes(ArenaPickupParts::forceGold));
         ArenaCommands.addDev("bonus", () -> Commands.literal("bonus")
           .then(Commands.argument("type", StringArgumentType.word())
             .suggests((context, builder) -> SharedSuggestionProvider.suggest(ArenaBonuses.TYPES, builder))
             .executes(ArenaPickupParts::giveBonus)));
-    }
-
-    static int forceGold(final CommandContext<CommandSourceStack> context)
-    {
-        final String open = ArenaRuntime.open();
-        final ArenaDefinition arena = open == null ? null : Arenas.get(open);
-        final ServerLevel level = arena == null ? null : ArenaImporter.level(context.getSource().getServer(), arena);
-        if (level == null)
-        {
-            context.getSource().sendFailure(Component.translatable("interregne.arena.dev.no_arena"));
-            return 0;
-        }
-        ArenaCommands.devLog(context.getSource(), "socle doré forcé dans " + arena.id());
-        if (!ArenaPickups.forceGold(level, arena))
-        {
-            context.getSource().sendFailure(Component.translatable("interregne.arena.dev.unknown", String.join(", ", ArenaRewards.ids())));
-            return 0;
-        }
-        context.getSource().sendSuccess(() -> Component.translatable("interregne.arena.dev.gold_pedestal"), false);
-        return 1;
     }
 
     private static int giveBonus(final CommandContext<CommandSourceStack> context)
