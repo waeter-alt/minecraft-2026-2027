@@ -399,10 +399,12 @@ public final class BubblePlacement
         }
         final int bw = size[0];
         final int bh = size[1];
-        out.add(at(s, size, p.x() - MARGIN - bw, t.centerY() - bh / 2));
-        out.add(at(s, size, p.right() + MARGIN, t.centerY() - bh / 2));
-        out.add(at(s, size, t.centerX() - bw / 2, p.y() - MARGIN - bh));
-        out.add(at(s, size, t.centerX() - bw / 2, p.bottom() + MARGIN));
+        // An arrow sticking out of the window (from a button on its edge) pushes the bubble past its tip, on its side
+        final Box a = s.arrow();
+        out.add(at(s, size, (a == null ? p.x() : Math.min(p.x(), a.x())) - MARGIN - bw, t.centerY() - bh / 2));
+        out.add(at(s, size, (a == null ? p.right() : Math.max(p.right(), a.right())) + MARGIN, t.centerY() - bh / 2));
+        out.add(at(s, size, t.centerX() - bw / 2, (a == null ? p.y() : Math.min(p.y(), a.y())) - MARGIN - bh));
+        out.add(at(s, size, t.centerX() - bw / 2, (a == null ? p.bottom() : Math.max(p.bottom(), a.bottom())) + MARGIN));
         // Only the ones really outside: clamped back onto the window, they are the inside's business
         out.removeIf(c -> new Box(c[0], c[1], bw, bh).intersects(p));
         out.sort(Comparator.comparingLong(c -> distance(c, size, t)));
