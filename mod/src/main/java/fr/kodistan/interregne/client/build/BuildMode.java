@@ -19,6 +19,9 @@ import fr.kodistan.interregne.mixin.client.WindowSuppliesInvoker;
 import fr.kodistan.interregne.client.camera.AerialCamera;
 import fr.kodistan.interregne.client.catalogue.CatalogueIndex;
 import fr.kodistan.interregne.client.catalogue.CatalogueScreen;
+import fr.kodistan.interregne.client.catalogue.ChoixStyle;
+import fr.kodistan.interregne.client.catalogue.StylePacks;
+import fr.kodistan.interregne.client.catalogue.StyleScreen;
 import fr.kodistan.interregne.client.ui.ParchmentScreen;
 import fr.kodistan.interregne.client.ui.Ui;
 import fr.kodistan.interregne.colony.DoorSide;
@@ -131,13 +134,19 @@ public final class BuildMode
     }
 
     /**
-     * The wand was used: the catalogue asks what to build, then the camera takes over.
+     * The wand was used: the catalogue asks what to build, then the camera takes over. A player without a town who never
+     * chose a style sees the style gallery first, then the catalogue in his style.
      */
     public static void open()
     {
         final Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.level == null || minecraft.player == null)
         {
+            return;
+        }
+        if (ChoixStyle.doitChoisir())
+        {
+            minecraft.setScreen(StyleScreen.premierChoix(BuildMode::open));
             return;
         }
         CatalogueScreen.open(minecraft.player.blockPosition(), null);
@@ -225,7 +234,14 @@ public final class BuildMode
         {
             return;
         }
+        if (ChoixStyle.doitChoisir())
+        {
+            // A hut block set by hand: the style first too, then this very hut in that style
+            minecraft.setScreen(StyleScreen.premierChoix(() -> openFor(hutBlock, at)));
+            return;
+        }
         StructurePacks.ensureSelectedPack();
+        StylePacks.ensureOfferedSelection();
         final StructurePackMeta selected = StructurePacks.getSelectedPack();
         if (selected == null)
         {
