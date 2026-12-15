@@ -1,7 +1,9 @@
 acacia/agriculture/horticulture/farmer
+ancientathens/agriculture/horticulture/farm
 birch/agriculture/horticulture/farmer
 caledonia/agriculture/horticulture/alfarmer
 caledonia/agriculture/horticulture/farmer
+colonial/agriculture/horticulture/farm
 fortress/agriculture/horticulture/farmer
 incan/agriculture/horticulture/farmer
 lostcity/agriculture/horticulture/farmer
@@ -16,3 +18,5 @@ medievalspruce/agriculture/horticulture/farmer
 nordic/agriculture/horticulture/farmer
 original/agriculture/horticulture/farmer
 pagoda/agriculture/horticulture/farmer
+sandstone/agriculture/horticulture/farm
+shire/agriculture/horticulture/farm
