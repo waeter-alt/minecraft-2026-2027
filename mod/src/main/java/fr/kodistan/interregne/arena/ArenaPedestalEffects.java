@@ -14,7 +14,6 @@ public final class ArenaPedestalEffects
 {
     static final float HEART_HEAL = 6;
     static final int HEART_SATURATION = 8;
-    static final int HEART_REGENERATION_TICKS = 3 * 20;
     static final float GOLDEN_HEART_HEAL = 12;
     /** Two hearts of absorption (level I). */
     static final int GOLDEN_HEART_ABSORPTION_TICKS = 10 * 20;
@@ -60,25 +59,33 @@ public final class ArenaPedestalEffects
     }
 
     /**
-     * The red heart: {@value #HEART_HEAL} health, a full hunger bar, {@value #HEART_SATURATION} saturation, a short
-     * regeneration, the running cooldowns halved and Speed I.
+     * The red heart: {@value #HEART_HEAL} health, a full hunger bar, {@value #HEART_SATURATION} saturation, the
+     * running cooldowns halved and Speed I.
      */
     static void heart(final ServerPlayer player)
     {
         player.heal(HEART_HEAL);
-        final FoodData food = player.getFoodData();
-        food.setFoodLevel(20);
-        food.setSaturation(Math.min(20, food.getSaturationLevel() + HEART_SATURATION));
-        player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, HEART_REGENERATION_TICKS, 0, false, true, true));
+        feed(player);
         boost(player, HEART_COOLDOWN, 0);
     }
 
-    /** The golden heart: {@value #GOLDEN_HEART_HEAL} health, absorption, the cooldowns cleared and Speed II. */
+    /**
+     * The golden heart: {@value #GOLDEN_HEART_HEAL} health, the red heart's food, absorption, the cooldowns cleared
+     * and Speed II.
+     */
     private static void goldenHeart(final ServerPlayer player)
     {
         player.heal(GOLDEN_HEART_HEAL);
+        feed(player);
         player.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, GOLDEN_HEART_ABSORPTION_TICKS, 0, false, true, true));
         boost(player, GOLDEN_HEART_COOLDOWN, 1);
+    }
+
+    private static void feed(final ServerPlayer player)
+    {
+        final FoodData food = player.getFoodData();
+        food.setFoodLevel(20);
+        food.setSaturation(Math.min(20, food.getSaturationLevel() + HEART_SATURATION));
     }
 
     private static void boost(final ServerPlayer player, final double cooldown, final int speed)
