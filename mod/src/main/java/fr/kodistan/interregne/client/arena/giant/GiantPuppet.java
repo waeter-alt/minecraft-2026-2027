@@ -4,6 +4,7 @@ import com.mojang.authlib.GameProfile;
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.arena.ArenaBonuses;
+import fr.kodistan.interregne.arena.giant.ArenaGiant;
 import fr.kodistan.interregne.arena.giant.GiantNumbers;
 import fr.kodistan.interregne.network.ArenaGiantDevPayload;
 import fr.kodistan.interregne.network.ArenaGiantPayload;
@@ -39,8 +40,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * Its skin is the control skin ({@code textures/entity/geant/skin_controle.png}, ours): each face of the 64x64 a plain
  * colour with a letter (D/G for the character's right and left, A/R for front and back) and a black mark on the
  * character's right, so that a face mapped wrong, mirrored or upside down shows at once. A {@code RemotePlayer} without
- * {@code PlayerInfo} would draw the default skin of its UUID, maybe a symmetric Steve that hides such faults. With
- * {@code local}, the local player's skin instead.
+ * {@code PlayerInfo} would draw the default skin of its UUID, maybe a symmetric Steve that hides such faults. Other
+ * skins on demand ({@link #skinOf}): the local player's, our test skins with both layers and wide or slim arms, the
+ * game's default skins.
  * <p>
  * One puppet per block: a new one on the same block replaces it, {@code retirer} removes them all. Gone with the level
  * (dimension change) and on leaving the world. Dev code: only ever reached by the dev command.
@@ -51,13 +53,15 @@ public final class GiantPuppet extends RemotePlayer
     private static final ResourceLocation CONTROL_SKIN = ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID,
       "textures/entity/geant/skin_controle.png");
     private static final PlayerSkin CONTROL = new PlayerSkin(CONTROL_SKIN, null, null, null, PlayerSkin.Model.WIDE, false);
+    /** Suffix of a skin name drawn on the wide-arm model even when the skin has slim arms: {@code efe-fin-ancien}. */
+    private static final String OLD_MODEL = "-ancien";
     /** The Rage's size when the server config cannot be read here. */
-    private static final double DEFAULT_RAGE_SCALE = 1.5;
+    private static final double DEFAULT_RAGE_SCALE = 2.25;
 
-    /** Held charge of each charge state, in ticks of the bat's curve: about 0.32 (white), 0.75 (yellow), full (red). */
-    private static final int CHARGE_WHITE_TICKS = 8;
-    private static final int CHARGE_YELLOW_TICKS = 16;
-    private static final int CHARGE_RED_TICKS = 30;
+    /** Held charge of each charge state, as a share of the full charge: white, yellow, red (held past full). */
+    private static final double CHARGE_WHITE = 0.3;
+    private static final double CHARGE_YELLOW = 0.75;
+    private static final double CHARGE_RED = 1.2;
     /**
      * onde: a red slam and its breath, again and again, with no charge in between. The period is a little shorter than a
      * wave (the farthest column rises 10 ticks after the slam, for 12 ticks), so that a capture taken at any moment
@@ -75,15 +79,15 @@ public final class GiantPuppet extends RemotePlayer
 
     private final String state;
     private final float yaw;
-    private final boolean localSkin;
+    private final String skin;
     private int age;
 
-    private GiantPuppet(final ClientLevel level, final String state, final float yaw, final boolean localSkin)
+    private GiantPuppet(final ClientLevel level, final String state, final float yaw, final String skin)
     {
         super(level, new GameProfile(UUID.randomUUID(), "Pantin"));
         this.state = state;
         this.yaw = yaw;
-        this.localSkin = localSkin;
+        this.skin = skin;
     }
 
     public static void onDev(final ArenaGiantDevPayload payload)
@@ -105,7 +109,7 @@ public final class GiantPuppet extends RemotePlayer
         {
             old.leave();
         }
-        final GiantPuppet puppet = new GiantPuppet(level, payload.state(), payload.yaw(), payload.localSkin());
+        final GiantPuppet puppet = new GiantPuppet(level, payload.state(), payload.yaw(), payload.skin());
         puppet.setId(nextId--);
         puppet.moveTo(payload.x(), payload.y(), payload.z(), payload.yaw(), 0F);
         puppet.face();
@@ -188,7 +192,43 @@ public final class GiantPuppet extends RemotePlayer
     public PlayerSkin getSkin()
     {
         final Minecraft mc = Minecraft.getInstance();
-        return localSkin && mc.player != null ? mc.player.getSkin() : CONTROL;
+        final String name = skin.endsWith(OLD_MODEL) ? skin.substring(0, skin.length() - OLD_MODEL.length()) : skin;
+        if (name.equals("local"))
+        {
+            return mc.player != null ? mc.player.getSkin() : CONTROL;
+        }
+        return skinOf(name);
+    }
+
+    /** A skin name ending in {@link #OLD_MODEL}: the wide-arm model whatever the skin, as before 2026-12-14 (to show the old fault). */
+    public boolean wideModel()
+    {
+        return skin.endsWith(OLD_MODEL);
+    }
+
+    /**
+     * {@code test-large} / {@code test-fin}: our test skins (mod/tools/skins_test_geant.py), every part and layer its own
+     * colour; {@code <name>-large} / {@code <name>-fin}: that default skin of the game, wide or slim arms; anything else,
+     * the control skin.
+     */
+    private static PlayerSkin skinOf(final String name)
+    {
+        final int dash = name.lastIndexOf('-');
+        if (dash <= 0)
+        {
+            return CONTROL;
+        }
+        final String base = name.substring(0, dash);
+        final String arms = name.substring(dash + 1);
+        if (!arms.equals("large") && !arms.equals("fin") || !base.matches("[a-z]+"))
+        {
+            return CONTROL;
+        }
+        final PlayerSkin.Model model = arms.equals("fin") ? PlayerSkin.Model.SLIM : PlayerSkin.Model.WIDE;
+        final ResourceLocation texture = base.equals("test")
+          ? ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "textures/entity/geant/skin_test_" + arms + ".png")
+          : ResourceLocation.withDefaultNamespace("textures/entity/player/" + (arms.equals("fin") ? "slim/" : "wide/") + base + ".png");
+        return new PlayerSkin(texture, null, null, null, model, false);
     }
 
     @Override
@@ -226,9 +266,9 @@ public final class GiantPuppet extends RemotePlayer
                 final double rad = Math.toRadians(yaw);
                 setDeltaMovement(new Vec3(-Math.sin(rad) * 0.1, 0, Math.cos(rad) * 0.1));
             }
-            case "charge-blanc" -> holdCharge(CHARGE_WHITE_TICKS);
-            case "charge-jaune" -> holdCharge(CHARGE_YELLOW_TICKS);
-            case "charge-rouge" -> holdCharge(CHARGE_RED_TICKS);
+            case "charge-blanc" -> holdCharge((int) (ArenaGiant.chargeTicks() * CHARGE_WHITE));
+            case "charge-jaune" -> holdCharge((int) (ArenaGiant.chargeTicks() * CHARGE_YELLOW));
+            case "charge-rouge" -> holdCharge((int) (ArenaGiant.chargeTicks() * CHARGE_RED));
             case "souffle" ->
             {
                 final GiantClientParts.GiantView view = GiantClientParts.view(id);
@@ -282,6 +322,6 @@ public final class GiantPuppet extends RemotePlayer
     private void sweep(final int count)
     {
         final int side = count % 2 == 0 ? GiantNumbers.SIDE_RIGHT : GiantNumbers.SIDE_LEFT;
-        GiantClientParts.onGiant(new ArenaGiantPayload(getId(), ArenaGiantPayload.SWEEP, side, (count / 2) % 2, 0, 0, 0, 0, 0, 0));
+        GiantClientParts.onGiant(new ArenaGiantPayload(getId(), ArenaGiantPayload.SWEEP, side, (count / 2) % 2, 0, 0, getX(), getY(), getZ(), yaw));
     }
 }

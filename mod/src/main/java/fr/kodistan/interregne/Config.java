@@ -789,12 +789,28 @@ public final class Config
       .defineInRange("bigBonusRespawnSeconds", 180, 1, 3600);
 
     public static final ModConfigSpec.DoubleValue ARENA_RAGE_SCALE = BUILDER
-      .comment("Size reached under Rage (capped by the free height above the player)")
-      .defineInRange("rageScale", 1.5, 1.0, 3.0);
+      .comment("Size reached under Rage, the giant (capped by the free height above the player)")
+      .defineInRange("rageScale", 2.25, 1.0, 3.0);
 
     public static final ModConfigSpec.DoubleValue ARENA_RAGE_DAMAGE_BONUS = BUILDER
       .comment("Extra attack damage under Rage, as a share (0.2 = +20 %)")
       .defineInRange("rageDamageBonus", 0.2, 0.0, 5.0);
+
+    public static final ModConfigSpec.DoubleValue ARENA_GIANT_SWEEP_REACH = BUILDER
+      .comment("Giant (Rage): reach of the sweep (left click), in blocks from the giant's feet")
+      .defineInRange("giantSweepReach", 7.0, 2.0, 16.0);
+
+    public static final ModConfigSpec.DoubleValue ARENA_GIANT_SLAM_RANGE = BUILDER
+      .comment("Giant (Rage): how far in front of the giant the hammer's wave goes, in blocks")
+      .defineInRange("giantSlamRange", 20.0, 4.0, 40.0);
+
+    public static final ModConfigSpec.DoubleValue ARENA_GIANT_SLAM_CHARGE_SECONDS = BUILDER
+      .comment("Giant (Rage): seconds of charge for a full (red) hammer; yellow from half of it")
+      .defineInRange("giantSlamChargeSeconds", 5.0, 0.5, 20.0);
+
+    public static final ModConfigSpec.DoubleValue ARENA_GIANT_CHARGE_SPEED = BUILDER
+      .comment("Giant (Rage): speed factor while charging the hammer (0.1 = a tenth of its speed)")
+      .defineInRange("giantChargeSpeed", 0.1, 0.0, 1.0);
 
     public static final ModConfigSpec.IntValue ARENA_SHIELD_AMOUNT = BUILDER
       .comment("Absorption given by the Shield (2 = one heart)")

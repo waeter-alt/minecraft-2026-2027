@@ -241,17 +241,23 @@ public final class ArenaGiantTests
         }
 
         /**
-         * A stone floor around {@code at}, from -5 to +4 blocks on z and -3 to +4 on x, with 4 blocks of air on it: room
-         * for a giant (2.7 blocks at x1.5) and a clear line for the hammer's wave.
+         * A stone floor around {@code at}, from -5 to +4 blocks on z and -3 to +4 on x, with 6 blocks of air on it: room
+         * for a giant (4.05 blocks at x2.25) and a clear line for the hammer's wave.
          */
         void pad(final BlockPos at)
         {
-            for (int dz = -5; dz <= 4; dz++)
+            pad(at, -5, 4);
+        }
+
+        /** The same floor from {@code fromZ} to {@code toZ} blocks of {@code at} on z: a long one for the 20-block wave. */
+        void pad(final BlockPos at, final int fromZ, final int toZ)
+        {
+            for (int dz = fromZ; dz <= toZ; dz++)
             {
                 for (int dx = -3; dx <= 4; dx++)
                 {
                     set(at.offset(dx, -1, dz), Blocks.STONE.defaultBlockState());
-                    for (int dy = 0; dy < 4; dy++)
+                    for (int dy = 0; dy < 6; dy++)
                     {
                         set(at.offset(dx, dy, dz), Blocks.AIR.defaultBlockState());
                     }
@@ -714,24 +720,24 @@ public final class ArenaGiantTests
     @GameTest(template = "empty", batch = BATCH + "_marteau_blanc", timeoutTicks = 300)
     public static void slamWhiteHurtsSlowsAndStopsTheJumpWithoutLayingDown(final GameTestHelper helper)
     {
-        slam(helper, 4, GiantNumbers.Tier.WHITE);
+        slam(helper, 30, GiantNumbers.Tier.WHITE);
     }
 
     @GameTest(template = "empty", batch = BATCH + "_marteau_jaune", timeoutTicks = 300)
     public static void slamYellowHurtsMoreAndSlowsLongerWithoutLayingDown(final GameTestHelper helper)
     {
-        slam(helper, 14, GiantNumbers.Tier.YELLOW);
+        slam(helper, 70, GiantNumbers.Tier.YELLOW);
     }
 
     @GameTest(template = "empty", batch = BATCH + "_marteau_rouge", timeoutTicks = 300)
     public static void slamRedLaysTheVictimDownAndStopsIt(final GameTestHelper helper)
     {
-        slam(helper, 20, GiantNumbers.Tier.RED);
+        slam(helper, 100, GiantNumbers.Tier.RED);
     }
 
     /**
      * The giant 2 blocks north of the victim, both facing each other, a bystander 3 blocks east of the giant (out of
-     * the 30° cone). A hammer charged {@code ticks}: damage, stun length, slow, no jump, lying only when red, no throw,
+     * the wedge, 1.5 blocks to each side at the giant's feet). A hammer charged {@code ticks}: damage, stun length, slow, no jump, lying only when red, no throw,
      * nobody out of the cone; once the stun is over, everything is gone; a death then is the giant's kill.
      */
     private static void slam(final GameTestHelper helper, final int ticks, final GiantNumbers.Tier tier)
@@ -744,7 +750,7 @@ public final class ArenaGiantTests
         final ServerPlayer victim = fighter(helper, null);
         final ServerPlayer aside = fighter(helper, null);
         final Scaffold scaffold = new Scaffold(level);
-        final double charge = BatKnockback.charge(ticks);
+        final double charge = GiantNumbers.charge(ticks, ArenaGiant.chargeTicks());
         final int stunTicks = GiantNumbers.stunTicks(charge);
         final boolean lying = GiantNumbers.lying(tier);
         helper.runAfterDelay(JOINED - STAGE_TICKS, () -> scaffold.stage(victim.blockPosition()));
@@ -763,7 +769,8 @@ public final class ArenaGiantTests
 
             helper.assertTrue(ArenaGiant.chargeForTest(giant, ticks), "charge refusée");
             helper.assertTrue(ArenaGiant.release(giant), "le marteau ne frappe pas");
-            helper.assertTrue(ArenaGiant.lastSlamHits(giant).contains(victim.getUUID()), "la victime dans le cône n'est pas touchée");
+            ArenaGiant.finishWavesForTest(giant);
+            helper.assertTrue(ArenaGiant.lastSlamHits(giant).contains(victim.getUUID()), "la victime dans l'onde n'est pas touchée");
             final float damage = GiantNumbers.slamDamage(charge);
             helper.assertTrue(Math.abs(health - victim.getHealth() - damage) < EPSILON,
               "dégâts " + fmt(health - victim.getHealth()) + " au lieu de " + fmt(damage));
@@ -786,8 +793,8 @@ public final class ArenaGiantTests
                   + ", " + fmt(victim.getBbHeight()) + " de haut");
             }
 
-            helper.assertFalse(ArenaGiant.lastSlamHits(giant).contains(aside.getUUID()), "un joueur hors du cône est touché");
-            helper.assertTrue(aside.getHealth() == asideHealth && !ArenaStun.stunned(aside), "un joueur hors du cône est blessé ou étourdi");
+            helper.assertFalse(ArenaGiant.lastSlamHits(giant).contains(aside.getUUID()), "un joueur hors de l'onde est touché");
+            helper.assertTrue(aside.getHealth() == asideHealth && !ArenaStun.stunned(aside), "un joueur hors de l'onde est blessé ou étourdi");
         }, scaffold::restore, giant, victim, aside));
         helper.runAfterDelay(JOINED + stunTicks + 3, () -> step(() -> {
             helper.assertFalse(ArenaStun.stunned(victim), "encore étourdie après " + stunTicks + " ticks");
@@ -838,8 +845,9 @@ public final class ArenaGiantTests
             victim.setHealth(1);
             rage(helper, giant);
 
-            helper.assertTrue(ArenaGiant.chargeForTest(giant, 20), "charge refusée");
+            helper.assertTrue(ArenaGiant.chargeForTest(giant, ArenaGiant.chargeTicks()), "charge refusée");
             helper.assertTrue(ArenaGiant.release(giant), "le marteau ne frappe pas");
+            ArenaGiant.finishWavesForTest(giant);
             helper.assertTrue(ArenaGiant.lastSlamHits(giant).contains(victim.getUUID()), "victime pas touchée");
             helper.assertTrue(ArenaDeath.isDead(victim), "victime à 1 PV pas morte d'un marteau rouge");
             final ArenaKillCredit.Kill kill = ArenaKillCredit.lastKill(victim.getUUID());
@@ -856,8 +864,9 @@ public final class ArenaGiantTests
         }, cleanup, giant, victim));
         helper.runAfterDelay(JOINED + GiantNumbers.BREATH_TICKS + 3, () -> step(() -> {
             dummy[0].setHealth(1);
-            helper.assertTrue(ArenaGiant.chargeForTest(giant, 20), "charge refusée après le souffle");
+            helper.assertTrue(ArenaGiant.chargeForTest(giant, ArenaGiant.chargeTicks()), "charge refusée après le souffle");
             helper.assertTrue(ArenaGiant.release(giant), "le marteau ne frappe pas le mannequin");
+            ArenaGiant.finishWavesForTest(giant);
             helper.assertTrue(ArenaGiant.lastSlamHits(giant).contains(dummy[0].getUUID()), "mannequin pas touché");
             helper.assertFalse(dummy[0].isAlive(), "mannequin à 1 PV pas mort d'un marteau rouge");
             helper.assertFalse(ArenaStun.stunned(dummy[0]), "un mannequin mort est étourdi");
@@ -897,7 +906,8 @@ public final class ArenaGiantTests
             helper.assertTrue(victim.getHealth() == health && !ArenaStun.stunned(victim), "un relâchement sans charge a blessé ou étourdi");
 
             // A real hammer, then during the breath: the click held is refused, and its release gives no free red hammer
-            helper.assertTrue(ArenaGiant.chargeForTest(giant, 4) && ArenaGiant.release(giant), "le marteau blanc ne frappe pas");
+            helper.assertTrue(ArenaGiant.chargeForTest(giant, 30) && ArenaGiant.release(giant), "le marteau blanc ne frappe pas");
+            ArenaGiant.finishWavesForTest(giant);
             helper.assertTrue(ArenaGiant.breathLeft(giant) > 0, "pas de souffle après le marteau");
             victim.invulnerableTime = 0;
             health = victim.getHealth();
@@ -911,7 +921,7 @@ public final class ArenaGiantTests
             victim.invulnerableTime = 0;
             final float health = victim.getHealth();
             helper.assertTrue(ArenaGiant.breathLeft(giant) == 0, "souffle pas fini");
-            helper.assertTrue(BatKnockback.charge(1) < BatKnockback.MIN_CHARGE, "test mal réglé : un tick dépasse la charge minimale");
+            helper.assertTrue(GiantNumbers.charge(1, ArenaGiant.chargeTicks()) < GiantNumbers.MIN_CHARGE, "test mal réglé : un tick dépasse la charge minimale");
             helper.assertTrue(ArenaGiant.chargeForTest(giant, 1), "charge refusée après le souffle");
             helper.assertFalse(ArenaGiant.release(giant), "un clic sec a frappé");
             helper.assertFalse(ArenaGiant.release(giant), "second relâchement accepté");
@@ -957,7 +967,8 @@ public final class ArenaGiantTests
         helper.runAfterDelay(JOINED + 5, () -> step(() -> {
             rage(helper, giant);
             final float health = dummy[0].getHealth();
-            helper.assertTrue(ArenaGiant.chargeForTest(giant, 20) && ArenaGiant.release(giant), "le marteau rouge ne frappe pas");
+            helper.assertTrue(ArenaGiant.chargeForTest(giant, ArenaGiant.chargeTicks()) && ArenaGiant.release(giant), "le marteau rouge ne frappe pas");
+            ArenaGiant.finishWavesForTest(giant);
             helper.assertTrue(ArenaGiant.lastSlamHits(giant).contains(dummy[0].getUUID()), "mannequin pas touché par le marteau");
             helper.assertTrue(Math.abs(health - dummy[0].getHealth() - GiantNumbers.SLAM_DAMAGE_RED) < EPSILON,
               "dégâts du marteau rouge sur le mannequin : " + fmt(health - dummy[0].getHealth()));
@@ -993,7 +1004,7 @@ public final class ArenaGiantTests
             scaffold.pad(at);
             standAt(giant, level, at, 0);
             rage(helper, giant);
-            helper.assertTrue(ArenaGiant.chargeForTest(giant, 4) && ArenaGiant.release(giant), "le marteau ne frappe pas");
+            helper.assertTrue(ArenaGiant.chargeForTest(giant, 30) && ArenaGiant.release(giant), "le marteau ne frappe pas");
             helper.assertTrue(ArenaGiant.breathLeft(giant) == GiantNumbers.BREATH_TICKS, "souffle de " + ArenaGiant.breathLeft(giant) + " ticks au lieu de "
               + GiantNumbers.BREATH_TICKS);
             final AttributeModifier slow = modifier(giant, Attributes.MOVEMENT_SPEED, ArenaGiant.BREATH_SPEED);
@@ -1012,6 +1023,215 @@ public final class ArenaGiantTests
             helper.assertTrue(ArenaGiant.breathLeft(giant) == 0, "souffle encore là après 1 s : " + ArenaGiant.breathLeft(giant));
             helper.assertTrue(modifier(giant, Attributes.MOVEMENT_SPEED, ArenaGiant.BREATH_SPEED) == null, "ralentissement du souffle resté");
             helper.assertTrue(ArenaGiant.sweep(giant), "balayage refusé après le souffle");
+            scaffold.restore();
+            done(giant);
+            helper.succeed();
+        }, scaffold::restore, giant));
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // Duncan's feedback of 2026-12-14: a giant half as tall again, a longer sweep, a 20-block hammer charged in 5 s
+
+    /**
+     * Under the Rage the giant reaches the configured size (2.25, half as tall again as the old 1.5): model and box,
+     * 4.05 blocks high and 1.35 wide. Under a ceiling 3 blocks above its feet it stops at what fits (1.64).
+     */
+    @GameTest(template = "empty", batch = BATCH + "_taille", timeoutTicks = 300)
+    public static void theGiantIsHalfAsTallAgainAndAPlayerCeilingKeepsItSmaller(final GameTestHelper helper)
+    {
+        final MinecraftServer server = helper.getLevel().getServer();
+        final ArenaDefinition arena = openPlain(helper);
+        final ServerLevel level = ArenaImporter.level(server, arena);
+        final ServerPlayer giant = fighter(helper, null);
+        final Scaffold scaffold = new Scaffold(level);
+        final BlockPos[] at = new BlockPos[1];
+        final double size = Config.ARENA_RAGE_SCALE.get();
+        helper.runAfterDelay(JOINED - STAGE_TICKS, () -> scaffold.stage(giant.blockPosition()));
+        helper.runAfterDelay(JOINED, () -> step(() -> {
+            helper.assertTrue(Math.abs(size - 2.25) < EPSILON, "taille de la Rage " + size + " au lieu de 2,25 (1,5 x 1,5)");
+            at[0] = scaffold.staged();
+            scaffold.pad(at[0]);
+            standAt(giant, level, at[0], 0);
+            rage(helper, giant);
+        }, scaffold::restore, giant));
+        // The Rage grows in one second
+        helper.runAfterDelay(JOINED + 30, () -> step(() -> {
+            // A test player never ticks: its box follows its size on the next tick in a real game
+            giant.refreshDimensions();
+            helper.assertTrue(Math.abs(giant.getScale() - size) < EPSILON, "taille " + fmt(giant.getScale()) + " au lieu de " + fmt(size));
+            helper.assertTrue(Math.abs(giant.getBbHeight() - 1.8 * size) < 0.01, "boîte haute de " + fmt(giant.getBbHeight()));
+            helper.assertTrue(Math.abs(giant.getBbWidth() - 0.6 * size) < 0.01, "boîte large de " + fmt(giant.getBbWidth()));
+            InterregneMod.LOGGER.info("GameTest géant : taille {}, boîte {} x {}", fmt(giant.getScale()), fmt(giant.getBbWidth()), fmt(giant.getBbHeight()));
+            endRage(giant);
+            // A ceiling 3 blocks above the feet, then the Rage again
+            for (int dz = -2; dz <= 2; dz++)
+            {
+                for (int dx = -2; dx <= 2; dx++)
+                {
+                    scaffold.set(at[0].offset(dx, 3, dz), Blocks.STONE.defaultBlockState());
+                }
+            }
+        }, scaffold::restore, giant));
+        helper.runAfterDelay(JOINED + 35, () -> step(() -> {
+            helper.assertTrue(giant.getScale() < 1 + EPSILON, "pas revenu à sa taille après la Rage : " + fmt(giant.getScale()));
+            standAt(giant, level, at[0], 0);
+            rage(helper, giant);
+        }, scaffold::restore, giant));
+        helper.runAfterDelay(JOINED + 65, () -> step(() -> {
+            giant.refreshDimensions();
+            final double fits = (3 - 0.05) / 1.8;
+            helper.assertTrue(Math.abs(giant.getScale() - fits) < 0.02, "sous un plafond à 3 blocs : taille " + fmt(giant.getScale())
+              + " au lieu de " + fmt(fits));
+            helper.assertTrue(giant.getBoundingBox().maxY < at[0].getY() + 3, "la tête du géant entre dans le plafond");
+            InterregneMod.LOGGER.info("GameTest géant : sous un plafond à 3 blocs, taille {} ({} de haut)", fmt(giant.getScale()), fmt(giant.getBbHeight()));
+            scaffold.restore();
+            done(giant);
+            helper.succeed();
+        }, scaffold::restore, giant));
+    }
+
+    /** The sweep reaches 7 blocks (the stretched arm): a victim 7 blocks ahead is hit, one 8 blocks ahead is not. */
+    @GameTest(template = "empty", batch = BATCH + "_balayage_portee", timeoutTicks = 200)
+    public static void theSweepReachesSevenBlocks(final GameTestHelper helper)
+    {
+        final MinecraftServer server = helper.getLevel().getServer();
+        server.setPvpAllowed(true);
+        final ArenaDefinition arena = openPlain(helper);
+        final ServerLevel level = ArenaImporter.level(server, arena);
+        final ServerPlayer giant = fighter(helper, null);
+        final ServerPlayer near = fighter(helper, null);
+        final ServerPlayer far = fighter(helper, null);
+        final Scaffold scaffold = new Scaffold(level);
+        helper.runAfterDelay(JOINED - STAGE_TICKS, () -> scaffold.stage(giant.blockPosition()));
+        helper.runAfterDelay(JOINED, () -> step(() -> {
+            final BlockPos at = scaffold.staged();
+            scaffold.pad(at, -2, 10);
+            standAt(giant, level, at, 0);
+            standAt(near, level, at.south(7), 180);
+            standAt(far, level, at.south(8).east(), 180);
+            bare(near);
+            bare(far);
+            rage(helper, giant);
+            final double reach = ArenaGiant.sweepReach();
+            helper.assertTrue(reach >= 7 - EPSILON, "portée du balayage " + fmt(reach));
+            final float health = near.getHealth();
+            helper.assertTrue(ArenaGiant.sweep(giant), "balayage refusé");
+            helper.assertTrue(ArenaGiant.lastSweepHits(giant).contains(near.getUUID()) && near.getHealth() < health,
+              "la victime à 7 blocs n'est pas touchée : " + why(giant, near, health));
+            helper.assertFalse(ArenaGiant.lastSweepHits(giant).contains(far.getUUID()), "la victime à 8 blocs est touchée");
+            scaffold.restore();
+            done(giant, near, far);
+            helper.succeed();
+        }, scaffold::restore, giant, near, far));
+    }
+
+    /**
+     * The hammer's wave goes 20 blocks ahead and takes its time: at release only the giant's feet are reached; 5 blocks
+     * ahead is hit a few ticks later, 19 blocks ahead about 16 ticks later, 22 blocks ahead never. Nothing in the world
+     * changes.
+     */
+    @GameTest(template = "empty", batch = BATCH + "_marteau_portee", timeoutTicks = 300)
+    public static void theHammerWaveGoesTwentyBlocksAndTakesItsTime(final GameTestHelper helper)
+    {
+        final MinecraftServer server = helper.getLevel().getServer();
+        server.setPvpAllowed(true);
+        final ArenaDefinition arena = openPlain(helper);
+        final ServerLevel level = ArenaImporter.level(server, arena);
+        final ServerPlayer giant = fighter(helper, null);
+        final ServerPlayer near = fighter(helper, null);
+        final ServerPlayer far = fighter(helper, null);
+        final ServerPlayer beyond = fighter(helper, null);
+        final Scaffold scaffold = new Scaffold(level);
+        final BlockPos[] at = new BlockPos[1];
+        final int[] released = new int[1];
+        final int[] dir = new int[1];
+        final int farTicks = (int) Math.ceil((19.2 - 0.5) / GiantNumbers.WAVE_SPEED);
+        helper.runAfterDelay(JOINED - STAGE_TICKS, () -> {
+            scaffold.stage(giant.blockPosition());
+            // The far victims stand up to 22 blocks away: their chunks too must tick, or the wave's lookup misses them
+            final int toward = giant.blockPosition().getZ() < 0 ? 1 : -1;
+            scaffold.keepTicking(giant.blockPosition().offset(0, 0, 20 * toward));
+        });
+        helper.runAfterDelay(JOINED, () -> step(() -> {
+            at[0] = scaffold.staged();
+            // Toward the arena's middle: out of its box a player dies (ArenaBounds)
+            dir[0] = at[0].getZ() < 0 ? 1 : -1;
+            scaffold.pad(at[0], dir[0] > 0 ? -2 : -24, dir[0] > 0 ? 24 : 2);
+            standAt(giant, level, at[0], dir[0] > 0 ? 0 : 180);
+            standAt(near, level, at[0].offset(0, 0, 5 * dir[0]), dir[0] > 0 ? 180 : 0);
+            standAt(far, level, at[0].offset(1, 0, 19 * dir[0]), dir[0] > 0 ? 180 : 0);
+            standAt(beyond, level, at[0].offset(0, 0, 22 * dir[0]), dir[0] > 0 ? 180 : 0);
+            bare(near);
+            bare(far);
+            bare(beyond);
+            rage(helper, giant);
+            helper.assertTrue(ArenaGiant.slamRange() >= 20 - EPSILON, "portée du marteau " + fmt(ArenaGiant.slamRange()));
+            helper.assertTrue(ArenaGiant.chargeForTest(giant, ArenaGiant.chargeTicks()) && ArenaGiant.release(giant), "le marteau rouge ne frappe pas");
+            released[0] = server.getTickCount();
+            helper.assertTrue(ArenaGiant.waveRunning(giant), "aucune onde en route");
+            helper.assertFalse(ArenaStun.stunned(near) || ArenaStun.stunned(far), "l'onde touche avant d'arriver");
+        }, scaffold::restore, giant, near, far, beyond));
+        helper.runAfterDelay(JOINED + 6, () -> step(() -> {
+            helper.assertTrue(ArenaGiant.lastSlamHits(giant).contains(near.getUUID()) && ArenaStun.tier(near) == GiantNumbers.Tier.RED,
+              "la victime à 5 blocs n'est pas touchée 6 ticks après : " + ArenaGiant.lastSlamHits(giant));
+            helper.assertFalse(ArenaStun.stunned(far), "la victime à 19 blocs est touchée avant que l'onde n'arrive");
+        }, scaffold::restore, giant, near, far, beyond));
+        helper.runAfterDelay(JOINED + farTicks + 2, () -> step(() -> {
+            helper.assertTrue(ArenaGiant.lastSlamHits(giant).contains(far.getUUID()) && ArenaStun.lying(far),
+              "la victime à 19 blocs n'est pas couchée par l'onde rouge : " + ArenaGiant.lastSlamHits(giant) + " ; " + why(giant, far, far.getMaxHealth())
+              + ", trouvée par le monde " + level.getEntitiesOfClass(ServerPlayer.class, giant.getBoundingBox().inflate(25)).contains(far)
+              + ", mur " + level.clip(new net.minecraft.world.level.ClipContext(giant.position().add(0, 0.5, 0), far.getBoundingBox().getCenter(),
+                net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, giant)).getBlockPos()
+              + ", étourdie " + ArenaStun.stunned(far));
+            helper.assertTrue(far.getHealth() < far.getMaxHealth(), "la victime à 19 blocs n'est pas blessée");
+        }, scaffold::restore, giant, near, far, beyond));
+        helper.runAfterDelay(JOINED + 40, () -> step(() -> {
+            helper.assertFalse(ArenaGiant.waveRunning(giant), "l'onde ne s'arrête pas");
+            helper.assertFalse(ArenaGiant.lastSlamHits(giant).contains(beyond.getUUID()) || ArenaStun.stunned(beyond), "la victime à 22 blocs est touchée");
+            for (int d = 0; d <= 22; d++)
+            {
+                helper.assertTrue(level.getBlockState(at[0].offset(0, -1, d * dir[0])).is(Blocks.STONE) && level.getBlockState(at[0].offset(0, 0, d * dir[0])).isAir(),
+                  "le marteau a changé un bloc à " + d + " blocs");
+            }
+            InterregneMod.LOGGER.info("GameTest géant : onde de {} blocs, la victime à 19 blocs touchée en {} ticks au plus", fmt(ArenaGiant.slamRange()), farTicks);
+            scaffold.restore();
+            done(giant, near, far, beyond);
+            helper.succeed();
+        }, scaffold::restore, giant, near, far, beyond));
+    }
+
+    /**
+     * While charging the hammer the giant walks at a tenth of its speed; the slow goes at the release, and when the
+     * charge is cancelled.
+     */
+    @GameTest(template = "empty", batch = BATCH + "_charge_lente", timeoutTicks = 200)
+    public static void whileChargingTheGiantIsVeryVerySlow(final GameTestHelper helper)
+    {
+        final MinecraftServer server = helper.getLevel().getServer();
+        final ArenaDefinition arena = openPlain(helper);
+        final ServerLevel level = ArenaImporter.level(server, arena);
+        final ServerPlayer giant = fighter(helper, null);
+        final Scaffold scaffold = new Scaffold(level);
+        helper.runAfterDelay(JOINED - STAGE_TICKS, () -> scaffold.stage(giant.blockPosition()));
+        helper.runAfterDelay(JOINED, () -> step(() -> {
+            final BlockPos at = scaffold.staged();
+            scaffold.pad(at);
+            standAt(giant, level, at, 0);
+            rage(helper, giant);
+            final double before = giant.getAttributeValue(Attributes.MOVEMENT_SPEED);
+            helper.assertTrue(ArenaGiant.chargeStart(giant), "charge refusée");
+            final AttributeModifier slow = modifier(giant, Attributes.MOVEMENT_SPEED, ArenaGiant.CHARGE_SPEED);
+            helper.assertTrue(slow != null && Math.abs(slow.amount() - (ArenaGiant.chargeSpeed() - 1)) < EPSILON
+              && slow.operation() == AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL, "pas ralenti pendant la charge : " + slow);
+            final double during = giant.getAttributeValue(Attributes.MOVEMENT_SPEED);
+            helper.assertTrue(during <= before * 0.1 + EPSILON, "vitesse pendant la charge " + fmt(during) + " pour " + fmt(before) + " avant");
+            InterregneMod.LOGGER.info("GameTest géant : vitesse {} avant la charge, {} pendant", fmt(before), fmt(during));
+            ArenaGiant.cancelCharge(giant);
+            helper.assertTrue(modifier(giant, Attributes.MOVEMENT_SPEED, ArenaGiant.CHARGE_SPEED) == null, "ralentissement resté après une charge annulée");
+            helper.assertTrue(ArenaGiant.chargeForTest(giant, 30), "charge refusée");
+            helper.assertTrue(modifier(giant, Attributes.MOVEMENT_SPEED, ArenaGiant.CHARGE_SPEED) != null, "pas ralenti pendant la seconde charge");
+            helper.assertTrue(ArenaGiant.release(giant), "le marteau ne frappe pas");
+            helper.assertTrue(modifier(giant, Attributes.MOVEMENT_SPEED, ArenaGiant.CHARGE_SPEED) == null, "ralentissement de charge resté après le coup");
             scaffold.restore();
             done(giant);
             helper.succeed();

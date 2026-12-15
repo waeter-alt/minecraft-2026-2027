@@ -111,6 +111,7 @@ public final class ArenaBonusTests
         final ServerPlayer player = ArenaSessionTests.player(helper);
         final Runnable cleanup = () -> {
             ArenaPickupTests.clear(level, inside.offset(-1, -1, -3), inside.offset(1, 2, 3));
+            ArenaPickupTests.clear(level, inside.offset(-2, 0, 6), inside.offset(2, 5, 10));
             level.setChunkForced(inside.getX() >> 4, inside.getZ() >> 4, false);
             ArenaPickupTests.done(player);
         };
@@ -121,9 +122,13 @@ public final class ArenaBonusTests
             ArenaPickupTests.floor(level, inside.offset(-1, 2, -3), inside.offset(1, 2, 3));
             ArenaPickupTests.floor(level, inside.offset(-1, 0, -3), inside.offset(-1, 1, 3));
             ArenaPickupTests.floor(level, inside.offset(1, 0, -3), inside.offset(1, 1, 3));
+            // Grows in a cleared spot 8 blocks from the corridor: where the arena puts the player, and other tests' leftovers
+            // (end stone walls), may leave less than a full-size giant's 4.05 blocks (rageScale 2.25 since 2026-12-14)
+            ArenaPickupTests.clear(level, inside.offset(-2, 0, 6), inside.offset(2, 5, 10));
+            player.teleportTo(level, inside.getX() + 0.5, inside.getY(), inside.getZ() + 8.5, 0, 0);
             helper.assertTrue(ArenaBonuses.apply(player, ArenaBonuses.RAGE), "Rage refusée");
             helper.runAfterDelay(30, () -> ArenaPickupTests.step(cleanup, () -> {
-                helper.assertTrue(player.getScale() > 1.45, "pas grandi dehors : " + player.getScale());
+                helper.assertTrue(player.getScale() > 1.45, "pas grandi dehors : " + player.getScale() + " à " + player.position());
                 player.teleportTo(level, inside.getX() + 0.5, inside.getY(), inside.getZ() + 0.5, 0, 0);
                 helper.runAfterDelay(3, () -> ArenaPickupTests.step(cleanup, () -> inCorridor(helper, level, player, cleanup)));
             }));

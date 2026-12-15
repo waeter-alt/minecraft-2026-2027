@@ -464,6 +464,9 @@ modèle n'est écrit par script en repli. Le reste du chantier (serveur, tests, 
 | Constante | Valeur | Origine |
 |---|---|---|
 | `YELLOW_FROM` / plein | 0,5 / 1,0 | fiche (= `BatGauge.YELLOW_FROM`) |
+| `CHARGE_SECONDS` | **5 s** pour la charge pleine, montée régulière (blanc de 0,5 à 2,5 s, jaune de 2,5 à 5 s, rouge à 5 s ; réglage `giantSlamChargeSeconds`) | Duncan 2026-12-14 (§12) ; avant : courbe de la batte, pleine en 1 s |
+| `MIN_CHARGE` | 0,1 (0,5 s) | sous ce seuil, rien |
+| `CHARGE_SPEED_FACTOR` | **×0,1** pendant toute la charge (réglage `giantChargeSpeed`) | Duncan 2026-12-14, « très très ralenti » |
 | `SLAM_DAMAGE_WHITE` | 2 | fiche |
 | `SLAM_DAMAGE_YELLOW_MIN/MAX` | 2 → 4, linéaire sur 0,5 ≤ c < 1 | fiche |
 | `SLAM_DAMAGE_RED` | 6 | fiche |
@@ -472,18 +475,18 @@ modèle n'est écrit par script en repli. Le reste du chantier (serveur, tests, 
 | `STUN_TICKS_RED` | 60 | fiche (3 s) |
 | `SLOW_WHITE` / `SLOW_YELLOW` | ×0,3 / ×0,3 | fiche / **défaut, question** |
 | `SLOW_RED` | ×0 (couché) | fiche |
-| `SLAM_RANGE` | 6 blocs | **défaut, question** |
-| `SLAM_HALF_ANGLE_DEG` | 15 (cône de 30°) | **lecture à confirmer** |
+| `SLAM_RANGE` | ~~6 blocs~~ **20 blocs** (réglage `giantSlamRange`) | Duncan 2026-12-14 (§12) |
+| `SLAM_HALF_ANGLE_DEG` | ~~15 (cône de 30°)~~ **coin de 1,5 bloc de chaque côté aux pieds, ouvert de 8°** (8,6 blocs de large à 20) | §12 |
 | `SLAM_HEIGHT` | 1,5 bloc | **défaut, question** (parade par le saut) |
 | `BREATH_TICKS` | 20 | fiche (1 s) |
 | `BREATH_SPEED_FACTOR` | ×0,4 | défaut (« lentement ») |
 | `SWEEP_BASE_DAMAGE` | 5 (× 1,2 de la Rage = 6) | **défaut, question** (§0.1) |
-| `SWEEP_REACH` | 4,0 blocs | défaut |
+| `SWEEP_REACH` | ~~4,0~~ **7,0 blocs** (réglage `giantSweepReach`) | Duncan 2026-12-14 (§12) |
 | `SWEEP_HALF_ANGLE_DEG` | 70 | défaut |
 | `SWEEP_BELOW` | 0,5 bloc sous les pieds | défaut (touche les couchés) |
 | `SWEEP_PUSH_SPEED` / `_LIFT` | 0,9 / 0,45 (batte : 0,6 / 0,4) | défaut (« plus fort ») |
-| `SWEEP_COOLDOWN_TICKS` | 12 | **défaut, question** (longueur de l'animation) |
-| `WAVE_SPEED` / `WAVE_HEIGHT` | 0,6 bloc/tick / 0,25 · 0,4 · 0,6 selon le palier | visuel |
+| `SWEEP_COOLDOWN_TICKS` | ~~12~~ **14** | longueur de l'animation, 0,7 s (§12) |
+| `WAVE_SPEED` / `WAVE_HEIGHT` | ~~0,6~~ **1,2 bloc/tick** (20 blocs en 0,8 s ; le serveur frappe quand l'onde arrive) / 0,5 · 0,8 · 1,2 selon le palier | §12 |
 
 `GiantNumbersTest` (JUnit) vérifie :
 - les bornes de chaque palier (0,49 → BLANC, 0,5 → JAUNE, 0,999 → JAUNE, 1 → ROUGE) ;
@@ -639,3 +642,46 @@ sont des doublons (étourdissement après un coup mortel ; clic droit contre usa
 | 19 | Règles de jeu ajoutées sans question | juste | §0 (liste des règles ajoutées, toutes en questions), regard bloqué |
 | 20 | Pantin : UUID en double, skin par défaut, preuve faible | juste | §4.8 (UUID neuf, skin de contrôle) |
 | 21 | Filtre de cibles partagé : touche la batte | juste | §2.3 (filtre recopié), §10 |
+
+---
+
+## 12. Retours de Duncan du 2026-12-14
+
+Quatre retours, puis deux précisions. Son modèle de ressenti est Urgot (League of Legends) : un colosse lourd, des élans
+lents mais qui portent loin. Aucune capacité n'a été ajoutée.
+
+| Retour | Ce qui change |
+|---|---|
+| « bug de texture sur le modèle 3D » | Cause : le modèle n'avait que des bras **larges** (4 px). Le joueur de Duncan a le skin par défaut Efe, qui a des bras **fins** (3 px). Les faces des bras lisaient donc les mauvaises colonnes du skin, et le dos lisait des colonnes transparentes. Le rendu translucide ne cache pas les faces arrière : on voyait l'intérieur des membres à travers ces trous. Correctif : une seconde géométrie `geant_fin.geo.json` (source `art/geant/geant_fin.bbmodel`), choisie par `GiantModel` quand le skin a des bras fins. |
+| « 1,5 fois plus grand » | `rageScale` 1,5 → **2,25** (boîte 1,35 × 4,05). La caméra du géant (`GiantCamera`) suit la taille. Sous un plafond, le géant ne grandit que jusqu'à la hauteur libre (`RageScale`). S'il marche ensuite vers un passage plus bas ou plus étroit que lui, il est **bloqué** : il ne rétrécit pas en y entrant. La mesure arène par arène se lance avec `/arene dev gabarit tout`. |
+| « la range et l'animation des balayages doit avoir plus de distance » | Portée 4 → **7 blocs** (`giantSweepReach`). Les 4 animations de balayage ont été refaites dans Blockbench, sur 0,7 s : armé lent jusqu'à 0,28 s, puis le bras s'étire (×1,5), le buste plonge en avant et une jambe avance. Le poing va à environ 7,5 blocs. Un arc de traits suit le coup jusqu'à 7 blocs. |
+| « marteau pilon : effet sur au moins 20 blocs devant, très très ralenti pendant le chargement » ; « 5 secondes pour arriver au maximum » | L'onde va à **20 blocs** (`giantSlamRange`), dans un coin qui fait 1,5 bloc de chaque côté aux pieds et s'ouvre de 8°. Elle avance à 1,2 bloc/tick : le serveur frappe chaque cible quand l'onde l'atteint. Lenteur, étourdissement et mise à terre valent sur toute la longueur. Aucun bloc du monde n'est touché. La charge pleine prend **5 s** (`giantSlamChargeSeconds`) : rien avant 0,5 s, blanc jusqu'à 2,5 s, jaune ensuite, rouge à 5 s. Pendant toute la charge, le géant avance à **×0,1** (`giantChargeSpeed`). |
+
+Outils de test :
+- **Skins du pantin** : `/arene dev geant <pos> <lacet> <état> [skin]`, avec un skin parmi `test-large`, `test-fin`, `steve-large`, `alex-fin`, `efe-fin`, etc. Les skins de test viennent de `mod/tools/skins_test_geant.py`. Ajouter `-ancien` au nom force les bras larges, pour revoir le défaut d'avant.
+- **Poses de capture** : `tools/captures-arenes/piege-geant-skins.txt` et `piege-geant-retours.txt`.
+- **GameTests** : `theGiantIsHalfAsTallAgain…`, `theSweepReachesSevenBlocks`, `theHammerWaveGoesTwentyBlocks…`, `whileChargingTheGiantIsVeryVerySlow`.
+
+### Mesure : où le géant à 2,25 ne passe plus (2026-12-14)
+
+Mesuré avec `/arene dev gabarit tout`, dans les 7 arènes posées, avec les vraies formes de collision. La marche part des
+apparitions et des socles. Elle fait des pas de 0,6 et des sauts de 1,25, avec une chute de 12 blocs au plus, sur une
+grille d'un demi-bloc. On compare la boîte 0,9 × 2,7 (taille 1,5) à la boîte 1,35 × 4,05 (taille 2,25). Le rapport
+complet est dans `interregne/gabarit-geant.txt`, avec un CSV par arène.
+
+Quasiment toutes les portes et tous les passages couverts des arènes font **4 blocs de haut** (parfois 3). Le géant à
+2,25 mesure 4,05 blocs : il s'arrête devant. À 1,5, il mesurait 2,7 et passait partout.
+
+| Arène | Sol perdu (sur le sol atteint à 1,5) | Où |
+|---|---|---|
+| Abysses | presque tout depuis les apparitions (249 m² atteints à 2,25, contre 6 956 à 1,5) | les sorties des tours d'apparition (y 117) et les accès aux îlots de cristal ont un plafond de 4,0. Le socle de gros bonus (-1, 88, -50) a 4,0 blocs libres : le géant n'y prend que la taille 2,19 |
+| Croissant | 917 m² sur 8 154 | les galeries ouest (x -25 à -15), dont les portes ont un plafond de 3,0. Le socle de gros bonus (20, 88, 21) mesure 0 bloc libre : chiffre à vérifier en jeu |
+| Feu | 2 047 sur 8 795 | le sous-sol (y 65 à 76) derrière des portes de 3,0, et un passage de moins de 1,35 bloc de large à l'ouest |
+| Jungle | 701 sur 5 048 | des cabanes et des passerelles couvertes à 3,0 |
+| Piège | 1 351 sur 9 425 | les quatre salles d'angle (portes de 3,0) et les accès aux terrasses (4,0) |
+| Portes | 765 sur 7 207 | les salles couvertes à 4,0 (dont x 15 à 29, z 11 à 23) et les quatre coins |
+| Ténèbres | 733 sur 6 175 | les couloirs couverts à 3,5–4,0 |
+
+Sous un plafond bas, la taille que le géant atteint dépend de la hauteur libre au-dessus de lui (`RageScale`), et elle
+baisse dès qu'il passe sous un plafond plus bas. En revanche, il ne peut pas **entrer** dans un passage plus bas que lui :
+sa tête bute contre le linteau avant d'être dessous, et la collision l'arrête. Il ne rétrécit donc pas pour y entrer.

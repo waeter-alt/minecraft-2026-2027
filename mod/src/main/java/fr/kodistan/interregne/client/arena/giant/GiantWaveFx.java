@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.arena.giant.ArenaGiant;
 import fr.kodistan.interregne.arena.giant.GiantNumbers;
 import fr.kodistan.interregne.network.ArenaGiantPayload;
 import net.minecraft.client.Minecraft;
@@ -38,7 +39,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * The hammer's block wave on the client (docs/oneshot/arenes-geant-conception.md, 4.5): on a SLAM, the ground blocks of
- * the cone are drawn again lifted and tilted, column after column ({@link GiantWave}), each with a spray of its own
+ * the wedge (up to 20 blocks ahead) are drawn again lifted and tilted, column after column ({@link GiantWave}), each with a spray of its own
  * block's particles, and a burst of dust where the fists hit. Visual only: the world is never changed, and the copies
  * are gone when the wave is over. If a shader pack draws these copies badly, the particles alone still show the wave.
  */
@@ -47,7 +48,8 @@ public final class GiantWaveFx
 {
     /** Slightly smaller than a block, so the lifted copy never flickers against the real block under it. */
     private static final float SHRINK = 0.98F;
-    private static final int PARTICLES_PER_COLUMN = 8;
+    /** A 20-block wave has about 120 columns, each sprayed twice: kept low so the particles stay cheap. */
+    private static final int PARTICLES_PER_COLUMN = 5;
     /** At its top a column leans this much (degrees, red; less for a lighter hammer), one way or the other: torn up, not lifted. */
     private static final float TILT_RED_DEG = 22F;
 
@@ -61,6 +63,16 @@ public final class GiantWaveFx
     }
 
     private static final List<Wave> WAVES = new CopyOnWriteArrayList<>();
+
+    /** A sweep's arc of slashes, drawn when the arm of the animation goes through (its strike, 0.38 s in). */
+    private record Arc(ClientLevel level, int entityId, long at, int side, float yaw)
+    {
+    }
+
+    private static final List<Arc> ARCS = new CopyOnWriteArrayList<>();
+    private static final int ARC_DELAY_TICKS = 7;
+    /** Slashes from the right of the giant to its left (or back), spread over its arc, out to the sweep's reach. */
+    private static final int ARC_SLASHES = 9;
     private static boolean listening;
 
     private GiantWaveFx()
@@ -87,17 +99,23 @@ public final class GiantWaveFx
     public static void onLoggingOut(final ClientPlayerNetworkEvent.LoggingOut event)
     {
         WAVES.clear();
+        ARCS.clear();
     }
 
     private static void onGiant(final ArenaGiantPayload payload)
     {
-        if (payload.kind() != ArenaGiantPayload.SLAM)
-        {
-            return;
-        }
         final Minecraft minecraft = Minecraft.getInstance();
         final ClientLevel level = minecraft.level;
         if (level == null)
+        {
+            return;
+        }
+        if (payload.kind() == ArenaGiantPayload.SWEEP)
+        {
+            ARCS.add(new Arc(level, payload.entityId(), level.getGameTime() + ARC_DELAY_TICKS, payload.side(), payload.yaw()));
+            return;
+        }
+        if (payload.kind() != ArenaGiantPayload.SLAM)
         {
             return;
         }
@@ -105,7 +123,7 @@ public final class GiantWaveFx
         final GiantNumbers.Tier tier = tiers[Math.max(0, Math.min(tiers.length - 1, payload.tier()))];
         final int feet = (int) Math.floor(payload.y() + 1.0e-3);
         final List<Lifted> blocks = new ArrayList<>();
-        for (final GiantWave.Column column : GiantWave.columns(payload.x(), payload.z(), payload.yaw()))
+        for (final GiantWave.Column column : GiantWave.columns(payload.x(), payload.z(), payload.yaw(), ArenaGiant.slamRange()))
         {
             final BlockPos ground = ground(level, column.x(), column.z(), feet);
             if (ground != null)
@@ -126,8 +144,9 @@ public final class GiantWaveFx
     {
         final RandomSource random = level.getRandom();
         final double yaw = Math.toRadians(yawDeg);
-        final double hx = x - Math.sin(yaw) * 1.3;
-        final double hz = z + Math.cos(yaw) * 1.3;
+        // Where the fists of a giant at the Rage's size meet the ground
+        final double hx = x - Math.sin(yaw) * 2.0;
+        final double hz = z + Math.cos(yaw) * 2.0;
         final int puffs = 6 + 4 * tier.ordinal();
         for (int i = 0; i < puffs; i++)
         {
@@ -163,9 +182,52 @@ public final class GiantWaveFx
     }
 
     /** Drops finished waves, and sprays each column's particles on the tick it starts to rise. */
+    /**
+     * The sweep's slashes, in an arc at the reach of the arm (from 60 % of the reach to all of it), from the side of the
+     * arm to the other, so the eye sees how far the blow goes. Vanilla's sweep particle, at the giant's chest height.
+     */
+    private static void slashes(final ClientLevel level, final Arc arc)
+    {
+        final net.minecraft.world.entity.Entity giant = level.getEntity(arc.entityId());
+        if (giant == null)
+        {
+            return;
+        }
+        final double reach = ArenaGiant.sweepReach();
+        final double y = giant.getY() + giant.getBbHeight() * 0.45;
+        // Right arm: from the giant's right (its yaw + 70: a point at yaw + 90 is on its right hand)
+        // to its left (yaw - 70); the left arm the other way
+        final double from = arc.side() == GiantNumbers.SIDE_LEFT ? -GiantNumbers.SWEEP_HALF_ANGLE_DEG : GiantNumbers.SWEEP_HALF_ANGLE_DEG;
+        for (int i = 0; i < ARC_SLASHES; i++)
+        {
+            final double share = i / (double) (ARC_SLASHES - 1);
+            final double angle = Math.toRadians(arc.yaw() + from - 2 * from * share);
+            for (final double r : new double[] {reach * 0.6, reach * 0.85})
+            {
+                level.addParticle(ParticleTypes.SWEEP_ATTACK, giant.getX() - Math.sin(angle) * r, y, giant.getZ() + Math.cos(angle) * r, 0, 0, 0);
+            }
+        }
+    }
+
     @SubscribeEvent
     public static void onTick(final ClientTickEvent.Post event)
     {
+        if (!ARCS.isEmpty())
+        {
+            final ClientLevel arcLevel = Minecraft.getInstance().level;
+            for (final Arc arc : ARCS)
+            {
+                if (arcLevel == null || arc.level() != arcLevel)
+                {
+                    ARCS.remove(arc);
+                }
+                else if (arcLevel.getGameTime() >= arc.at())
+                {
+                    ARCS.remove(arc);
+                    slashes(arcLevel, arc);
+                }
+            }
+        }
         if (WAVES.isEmpty())
         {
             return;
