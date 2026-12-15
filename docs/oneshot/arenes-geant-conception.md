@@ -685,3 +685,21 @@ Quasiment toutes les portes et tous les passages couverts des arènes font **4 b
 Sous un plafond bas, la taille que le géant atteint dépend de la hauteur libre au-dessus de lui (`RageScale`), et elle
 baisse dès qu'il passe sous un plafond plus bas. En revanche, il ne peut pas **entrer** dans un passage plus bas que lui :
 sa tête bute contre le linteau avant d'être dessous, et la collision l'arrête. Il ne rétrécit donc pas pour y entrer.
+
+### Mesure à 2,2 (2026-12-15, après « Oui, passe-le à 3,96 »)
+
+Même mesure, avec une boîte de 1,32 × 3,96. Les portes de 4 blocs passent toutes, et le géant sort des tours
+d'apparition des Abysses. Ce qui l'arrête encore : les passages de **3 blocs** de haut (parfois 2,94 ou 3,5), et quelques
+passages de **moins de 1,32 bloc** de large.
+
+| Arène | Sol perdu (sur le sol atteint à 1,5) | Où il s'arrête encore |
+|---|---|---|
+| Abysses | 959 m² sur 6 956 (6 638 à 2,25) | l'allée de la niche du gros bonus (x -2,5 à 2,5, z -48), trop étroite ; des passages de 3 blocs de haut (x -34 à -26, z -30 à -22 ; vers z 7 à 12 sous l'anneau central) |
+| Croissant | 843 sur 8 154 | les galeries ouest (x -25 à -15), plafond à 3 ; les escaliers des tours (x -2,5 à 3,5, z -49 à -33, et symétriques), trop étroits |
+| Feu | 1 438 sur 8 795 | des passages de 3 blocs vers le sous-sol ; des passages de moins de 1,32 bloc à l'ouest (x -28 à -24, z -6 à 0) et à l'est (x 46 à 47, z 5 à 11) |
+| Jungle | 600 sur 5 048 | des cabanes et des passerelles couvertes, plafond à 2,94–3 |
+| Piège | 673 sur 9 425 | les portes de 3 blocs des salles en croix (x ±22 à 26, z ±9 à 11 ; x ±10, z ±22 à 25) |
+| Portes | 423 sur 7 207 | les quatre réduits des coins (plafond à 3) ; quelques passages de moins de 1,32 bloc |
+| Ténèbres | 267 sur 6 175 | les couloirs nord et sud (x -2,5 à 2,5, z ±22 à 33), plafond à 3,5–3,94 |
+
+Le socle du gros bonus du Croissant (20, 88, 21) mesure 0 bloc libre au-dessus : chiffre à vérifier en jeu.
