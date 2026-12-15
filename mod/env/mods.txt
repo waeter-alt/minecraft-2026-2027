@@ -66,6 +66,8 @@ both sophisticated-backpacks
 client sodium
 client iris
 both small-ships
+client atmospherics
+client asyncparticles
 both simple-planes
 both azurelib-armor
 both architectury-api

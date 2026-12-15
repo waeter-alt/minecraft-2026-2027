@@ -166,6 +166,16 @@ hash = "475ab7a03580aa951ccad440bf2ff8091bb62be9581f4ac3342d6cdedc1935b4"
 metafile = true
 
 [[files]]
+file = "mods/asyncparticles.pw.toml"
+hash = "df720925ba5fcdb903d5e4c6b83129b0f36471daf431cc0e74de56beaa47d445"
+metafile = true
+
+[[files]]
+file = "mods/atmospherics.pw.toml"
+hash = "ca0aa29213c784db174c018ae8daf197d6d6996075abaff98ead38d6f3b786fe"
+metafile = true
+
+[[files]]
 file = "mods/azurelib-armor.pw.toml"
 hash = "2dc1891023b199e311725140e88f590bc09ffe87cfa4f9aec651bbd720959346"
 metafile = true
@@ -207,7 +217,7 @@ metafile = true
 
 [[files]]
 file = "mods/create.pw.toml"
-hash = "baa2bfe586cd65994b72dcfd3ef6abbb2a824491e2c86657a26ff305d87f5a44"
+hash = "b9aaadff5300ec35b0f4b62f9d9f5cd08aedf0e6c9ebd8d746b06dfd8a755577"
 metafile = true
 
 [[files]]
@@ -252,7 +262,7 @@ metafile = true
 
 [[files]]
 file = "mods/forgified-fabric-api.pw.toml"
-hash = "dba0b900fb147f4cfbbb9878d65d23abb5e2ac294b6e441b15c3eed72445b9ba"
+hash = "2830daa2c996cbc85c07a8db1122dcbe1e3b5e1801377b123f8d363aca10db7d"
 metafile = true
 
 [[files]]
@@ -332,7 +342,7 @@ metafile = true
 
 [[files]]
 file = "mods/owo-lib.pw.toml"
-hash = "af0978989d598b2d04d1b10cb4fd516ea7bb5c8a5f571723e903d8e7c738bd9a"
+hash = "d01df67efe56dd4d145cbd49d24f74dc4f25e7ba9d9ef43d3e4bc53983127207"
 metafile = true
 
 [[files]]

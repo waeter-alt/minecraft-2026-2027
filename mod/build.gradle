@@ -270,12 +270,11 @@ dependencies {
             'libs/domum-ornamentum-1.0.223-snapshot-main.jar')
 
     // Create: the Mine à couronnes' blueprints use its water wheels and presses (declared in neoforge.mods.toml;
-    // players get it from the launcher pack), and the "Arene Semaine" test map. 6.0.9, not the latest 6.0.10,
-    // because 6.0.10 requires NeoForge 21.1.219+ and neo_version here is pinned at 21.1.216
-    // (never bump NeoForge for a mod's sake - downgrade the mod instead). Bundles Flywheel,
+    // players get it from the launcher pack), and the "Arene Semaine" test map. 6.0.10 (needs NeoForge 21.1.219+,
+    // and AsyncParticles refuses Create <= 6.0.9). Bundles Flywheel,
     // Registrate and Ponder via jar-in-jar, so no separate downloads needed. Runtime only,
     // Interregne code doesn't use its API.
-    localRuntime files('libs/create-1.21.1-6.0.9.jar')
+    localRuntime files('libs/create-1.21.1-6.0.10.jar')
 
     // Fell, so chopping a trunk fells the whole tree: used by the trade-route terraforming (clearing the way without
     // leaving half-floating canopies). Interregne code doesn't call its API, so runtime only.
