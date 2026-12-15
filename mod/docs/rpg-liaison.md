@@ -112,46 +112,45 @@ Dans le jeu de base, Spell Engine ajoute aux sorts de l'arme en main ceux de **t
 
 ## Écran de la table
 
-L'écran d'origine de Spell Engine est une grille d'icônes sans bouton : on ne pouvait pas y mettre un prix. La table garde son bloc, son menu serveur et son protocole ; seul l'écran change (`client/rpg/liaison/TableLiaisonScreen`).
+Adaptation fidèle de l'écran d'origine de Spell Engine (retours de visite de Duncan, 2026-12-12 et 2026-12-15 : même disposition, même matière de pierre, peu de texte). La table garde son bloc, son menu serveur et son protocole ; seul l'écran change (`client/rpg/liaison/TableLiaisonScreen`), et il dessine la texture même de Spell Engine (`spell_engine:textures/gui/spell_binding.png`).
 
 - **Ouverture** : `TableLiaisonClient` écoute `ScreenEvent.Opening` et remplace le `SpellBindingScreen` de Spell Engine par le nôtre, sur le même menu. Réenregistrer l'écran du type de menu est interdit par le vanilla (doublon). Comme l'écran d'origine, il envoie à l'ouverture le bouton 14999, qui dit au serveur si le joueur est en créatif. Un clic envoie le même numéro de bouton que l'écran d'origine ; le serveur contrôle la bourse et débite (voir « Prix »).
-- **Gauche** : le cadre de 176 px, avec l'emplacement de l'arme (une baguette estompée tant qu'il est vide) et l'inventaire (l'emplacement du parchemin est fermé et caché), aux places imposées par le menu. Dans l'espace libre : la bourse (couronnes portées sur soi) et une ligne d'aide.
-- **Droite** : le panneau des sorts, 150 à 200 px de large.
-  - En-tête : l'arme, son nom (sur deux lignes au besoin), puis une pastille par emplacement (dorée si prise, claire si libre) et « 1/2 emplacements ». Le sort propre à l'arme ne compte pas (infobulle).
-  - Liste des sorts proposés, **groupée par rang** (« RANG II »…), une carte par sort : icône, nom (sur deux lignes au besoin, jamais tronqué en pratique), puis à droite :
-    - bouton **« Lier » + pièce + prix**, vert si la bourse suffit ; sinon gris avec « possédé/coût » en rouge (le mot « Lier » s'efface d'abord si la place manque), et au survol « Il vous manque X couronnes » ;
-    - « Lié » et un petit bouton « Délier » (si la config de Spell Engine permet de délier) qui demande une confirmation au second clic, puisque relier coûte de nouveau ;
-    - « Plus de place » (emplacements pleins) ou « Rang déjà pris » (conflit de rang), avec l'explication au survol.
-  - Infobulle d'un sort : son état (« Rang II : 200 couronnes »…), puis la fiche de Spell Engine (`SpellTooltip.spellEntry`).
-  - La liste défile à la molette quand elle ne tient pas (petite barre à droite) ; on ne dessine que des lignes entières.
-  - Messages à la place de la liste : sans arme « Posez une baguette, un bâton ou une arme de mêlée… » ; livre vanilla « La table ne crée plus de livres de sorts » ; arme à choix (composant `SPELL_CHOICE` non vide, ex. `wizards:staff_wizard`) « Choisissez d'abord le sort propre à ce bâton… ».
-- **Créatif** : rien n'est payé, les boutons sont verts et la ligne d'aide le dit.
-- **Responsive** : panneau à droite tant que la largeur GUI laisse 150 px à côté du cadre (dès 338 px de large : c'est le cas à l'échelle 4 en 1553×1011, 388×252), sinon sous l'inventaire. Le panneau prend jusqu'à 220 px de haut, ce qui affiche les 6 sorts d'un vivier d'école sans défiler. Sous l'inventaire, il est large et court : les pastilles d'emplacements passent sur la ligne du nom de l'arme, et si la hauteur manque les marges tombent à 2 px ; la plus petite fenêtre que donne l'échelle GUI automatique (320×240) garde ainsi l'en-tête, un rang et un sort, le reste défile.
+- **Cadre** : celui de l'original, 176 × 184 (bandeau du titre au-dessus), centré. À gauche : la bourse (pièce + montant, en milliers « 500 k » quand le chiffre ne tient pas ; le montant exact au survol), l'emplacement de l'arme (une baguette estompée tant qu'il est vide). Le carré de l'ancien emplacement de parchemin (fermé) montre les **emplacements de l'arme** : jusqu'à 4 pastilles, dorées si prises (infobulle « Emplacements : 1/2 »).
+- **Rangées** : les trois rangées sombres de l'original, une par rang de sort, vides tant qu'aucune arme n'est posée (le cadre se remplit quand on la pose). Comme dans l'original, les **icônes sont les boutons** ; aucun nom de sort à l'écran. Au bout droit de chaque rangée, le **prix du rang** (pièce + chiffre) : vert si la bourse suffit, « possédé/coût » en rouge sinon (le coût seul si la place manque), gris si rien n'est à lier dans la rangée. Une icône qu'on ne peut pas lier est estompée ; un sort lié est encadré d'or (le cadre de l'original).
+- **Clic** : sur une icône liable et payable, lie le sort ; sur un sort lié (si la config de Spell Engine permet de délier), une confirmation « Délier … ? » rappelle que relier coûtera de nouveau le prix.
+- **Infobulle d'une icône** : l'état (« Cliquer pour lier : 200 couronnes », « Il manque 150 couronnes », « Lié : cliquer pour délier », « Plus d'emplacement libre », « Rang II déjà pris »), puis la fiche de Spell Engine (`SpellTooltip.spellEntry`).
+- **Plus de trois rangées** : un rang de plus de 3 sorts (bâtons à plusieurs écoles) prend deux rangées ; au-delà de trois rangées, on pagine à la molette ou par les petites flèches de l'original.
+- **Arme à choix** (composant `SPELL_CHOICE` non vide, ex. `wizards:staff_wizard`) : une ligne dans la première rangée, « Clic droit en main : choisir son sort. »
+- **Créatif** : rien n'est payé, les prix sont verts.
+- **Responsive** : le cadre fait 176 × 184 unités GUI, il tient tel quel dans la plus petite fenêtre que donne l'échelle automatique (320 × 240).
 - **Prix affichés** : `CoutLiaison.prix(rang)`, lu dans la config serveur synchronisée : le serveur et l'écran ont le même chiffre.
 
-**Barre de sorts en jeu.** Une baguette peut porter jusqu'à 5 sorts (1 natif + 4 liés). La barre de sorts de Spell Engine grandit de 20 px par sort, centrée sur son décalage : à sa place d'origine (`x -170, y -11`, à gauche de la barre d'action), 5 sorts sortaient de l'écran à l'échelle 4 (bord gauche à x −221 pour une demi-largeur GUI de 194). Elle est donc **centrée au-dessus des cœurs** : `hotbar` à `x 0, y -84` dans `config/spell_engine/hud_config.json` (copie dans `mod/env/config/` et `launcher/pack/config/`), et le message d'erreur de Spell Engine remonte à `y -114` pour ne pas la couvrir. Centrée, elle tient à toutes les échelles, au-dessus des cœurs, de l'armure, du nom de l'objet tenu et de la barre d'action, et hors de la colonne du chat (posée à gauche, en `x -143, y -34`, la première ligne du chat la recouvrait).
+**Barre de sorts en jeu.** Une baguette peut porter jusqu'à 5 sorts (1 natif + 4 liés). La barre de sorts de Spell Engine grandit de 20 px par sort, centrée sur son décalage : à sa place d'origine (`x -170, y -11`, à gauche de la barre d'action), 5 sorts sortaient de l'écran à l'échelle 4 (bord gauche à x −221 pour une demi-largeur GUI de 194). Elle est donc **centrée au-dessus des cœurs** : `hotbar` à `x 0, y -84` dans `config/spell_engine/hud_config.json` (copie dans `mod/env/config/` et `launcher/pack/config/`), et le message d'erreur de Spell Engine remonte à `y -114` pour ne pas la couvrir.
+
+**Touches de la barre de sorts** (retour de Duncan, 2026-12-12) : le sort propre à l'arme reste au clic droit, les sorts liés vont aux touches **1, 2, 3 et 4**, écrites en chiffres sur la barre. Spell Engine donnait au clic droit la première touche de sa liste au lieu de l'ajouter, si bien que les sorts liés commençaient à la touche 2, et il écrivait le nom de la touche, qui en AZERTY donne « É " ' ( ». `mixin/spellengine/BarreSortsTouchesMixin` (client, `SpellHotbar.update`) ajoute une copie de la première touche en tête de liste, celle que prend le clic droit ; quand l'objet tenu a son propre usage (bouclier, nourriture…), le clic droit n'est pas pris et la liste reste telle quelle. `BarreSortsChiffresMixin` (`KeyBindingViewModel.from`) écrit le chiffre pour les touches de la barre d'action. Les touches restent celles de `config/spell_engine/client.json5` (`spell_hotbar_N_defer = HOTBAR_KEY_N`). Centrée, elle tient à toutes les échelles, au-dessus des cœurs, de l'armure, du nom de l'objet tenu et de la barre d'action, et hors de la colonne du chat (posée à gauche, en `x -143, y -34`, la première ligne du chat la recouvrait).
 
 **UiShot** (`client/rpg/liaison/LiaisonUiShots`, menu construit côté client avec des offres factices, rien n'est envoyé au serveur) :
 
 ```properties
-screen=liaison,liaison-riche,liaison-pleine,liaison-conflit,liaison-choix,liaison-melee,liaison-vide,liaison-livre,liaison-hotbar
+screen=liaison,liaison-riche,liaison-pleine,liaison-conflit,liaison-choix,liaison-melee,liaison-vide,liaison-livre,liaison-hotbar,liaison-origine,liaison-origine-vide
 sizes=1553x1011@4,1553x1011@3,1553x1011@2,854x480@1,1280x960@4
 ```
 
-`1280x960@4` (320×240 en unités GUI) montre le panneau sous l'inventaire.
+`1280x960@4` (320×240 en unités GUI) est la plus petite fenêtre.
 
 | Cible | Ce qu'elle montre |
 |---|---|
-| `liaison` | baguette arcanique, bourse vide : boutons gris « 0/200 » |
-| `liaison-riche` | la même avec 500 000 couronnes : boutons verts |
-| `liaison-pleine` | ses deux emplacements pris : « Lié », « Délier », « Plus de place » |
-| `liaison-conflit` | bâton arcanique avec un sort de rang II, 600 couronnes : « Rang déjà pris », rang III payable, rang IV « 600/1 200 » |
+| `liaison` | baguette arcanique, bourse vide : prix rouges « 0/200 », icônes estompées |
+| `liaison-riche` | la même avec 500 000 couronnes : prix verts |
+| `liaison-pleine` | ses deux emplacements pris : sorts liés encadrés d'or, les autres estompés |
+| `liaison-conflit` | bâton arcanique avec un sort de rang II, 600 couronnes : rang II pris, rang III payable, rang IV en rouge (« 1 200 » : « 600/1 200 » ne tient pas) |
 | `liaison-choix` | `wizards:staff_wizard` dont le sort n'est pas encore choisi |
 | `liaison-melee` | `rogues:iron_dagger` (vivier voleur), un sort de rang 2 déjà lié, 500 couronnes : rang 3 payable, rang 4 gris |
 | `liaison-vide`, `liaison-livre` | sans arme ; livre vanilla |
-| `liaison-hotbar` | pas d'écran : le HUD avec une baguette arcanique en netherite à 5 sorts en main |
+| `liaison-hotbar` | pas d'écran : le HUD avec une baguette arcanique en netherite à 5 sorts en main (clic droit, 1, 2, 3, 4) |
+| `liaison-origine`, `liaison-origine-vide` | l'écran d'origine de Spell Engine, avec et sans arme : le modèle à suivre |
 
-`liaison:all` les prend toutes. Le survol, les clics, le défilement et la confirmation de « Délier » se testent à la main.
+`liaison:all` les prend toutes. Le survol, les clics, la pagination et la confirmation de « Délier » se testent à la main.
 
 ## Tests
 

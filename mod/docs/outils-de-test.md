@@ -289,7 +289,7 @@ Détail dans `cite-imperiale-eglise.md`. Pour tester :
 Index et règles : `docs/rpg.md`. Détail par lot : `docs/rpg-liaison.md`, `docs/rpg-xp.md`, `docs/rpg-niveau.md`.
 
 - GameTests : ont besoin des lignes `gametest` des mods RPG (section 2) ; `./gradlew syncEnv` puis `./gradlew runGameTestServer`.
-- UiShot de la Table de Liaison : `screen=liaison,liaison-riche,liaison-pleine,liaison-conflit,liaison-choix,liaison-vide,liaison-livre,liaison-hotbar`.
+- UiShot de la Table de Liaison : `screen=liaison,liaison-riche,liaison-pleine,liaison-conflit,liaison-choix,liaison-vide,liaison-livre,liaison-hotbar` ; l'écran d'origine de Spell Engine, pour comparer : `liaison-origine,liaison-origine-vide`.
 - UiShot de l'écran de montée de niveau : `screen=niveau,niveau-plus3,niveau-double,niveau-badge,niveau-gaucher` (plus les instants de l'animation, `niveau-<secondes>`, listés dans `docs/rpg-niveau.md`).
 - Ces cibles exigent un client où Spell Engine (`liaison*`) ou Pufferfish's Skills (`niveau*`) est chargé, ce qui est le cas du client de `syncEnv`. Toutes les échelles : `sizes=1553x1011@4,1553x1011@3,1553x1011@2,854x480@1`.
 
