@@ -137,7 +137,7 @@ public final class InterregneHud
         if (delta != 0)
         {
             influenceDelta = delta;
-            influenceChangedAt = System.currentTimeMillis();
+            influenceChangedAt = net.minecraft.Util.getMillis();
         }
     }
 
@@ -154,7 +154,7 @@ public final class InterregneHud
         if (gold >= 0 && total != gold)
         {
             goldDelta = total - gold;
-            goldChangedAt = System.currentTimeMillis();
+            goldChangedAt = net.minecraft.Util.getMillis();
         }
         gold = total;
 
@@ -228,7 +228,7 @@ public final class InterregneHud
         final int textY = y + (PILL - font.lineHeight) / 2 + 1;
         graphics.drawString(font, value, textX, textY, color, true);
 
-        final long age = System.currentTimeMillis() - changedAt;
+        final long age = net.minecraft.Util.getMillis() - changedAt;
         if (change != 0 && age < FLOAT_MS)
         {
             final float fade = 1.0F - (float) age / FLOAT_MS;

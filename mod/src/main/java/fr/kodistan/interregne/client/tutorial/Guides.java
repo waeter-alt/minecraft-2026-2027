@@ -830,7 +830,7 @@ public final class Guides
         {
             return "Chantier en cours…";
         }
-        final long now = System.currentTimeMillis();
+        final long now = net.minecraft.Util.getMillis();
         if (leftBuildModeAt > 0 && etape.id().equals(leftBuildModeFor) && now - leftBuildModeAt < PLACE_WAIT_MS)
         {
             return "Pose envoyée…";
@@ -944,7 +944,7 @@ public final class Guides
             return;
         }
         final Parcours.Etape etape = ClientTutorial.current();
-        final long now = System.currentTimeMillis();
+        final long now = net.minecraft.Util.getMillis();
 
         // Leaving the build mode: the site must show in the colony view within 3 s, else the placement was refused
         final boolean buildMode = BuildMode.active();

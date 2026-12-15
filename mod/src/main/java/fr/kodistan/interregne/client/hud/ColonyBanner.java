@@ -88,7 +88,7 @@ public final class ColonyBanner
         }
         style = next;
         name = colonyName;
-        startedAt = System.currentTimeMillis();
+        startedAt = net.minecraft.Util.getMillis();
     }
 
     private static void render(final GuiGraphics graphics, final DeltaTracker delta)
@@ -115,7 +115,7 @@ public final class ColonyBanner
             {
                 return;
             }
-            final long elapsed = System.currentTimeMillis() - startedAt;
+            final long elapsed = net.minecraft.Util.getMillis() - startedAt;
             if (elapsed > SLIDE_IN_MS + HOLD_MS + SLIDE_OUT_MS)
             {
                 style = null;

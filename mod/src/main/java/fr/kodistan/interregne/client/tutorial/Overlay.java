@@ -121,7 +121,7 @@ public final class Overlay
         final int height = screen.height;
         final Anchors.Rect rect = shown.anchor() == null ? null : Anchors.get(shown.anchor());
         String text = shown.text();
-        final long now = System.currentTimeMillis();
+        final long now = net.minecraft.Util.getMillis();
         final int bounce = Math.round(BOUNCE * (0.5f + 0.5f * Mth.sin(now / 160f)));
 
         final int[] panel = panel(screen);

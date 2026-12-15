@@ -129,7 +129,7 @@ public final class WorldArrows
         final Vec3 camera = event.getCamera().getPosition();
         final double distance = camera.distanceTo(tip);
         final float scale = near ? ArrowAim.NEAR_SCALE : distance <= SAME_SIZE ? 1f : (float) Math.min(MAX_SCALE, distance / SAME_SIZE);
-        final float time = (System.currentTimeMillis() % 100_000L) / 1000f;
+        final float time = (net.minecraft.Util.getMillis() % 100_000L) / 1000f;
         final float bob = 0.25f * scale * (float) Math.sin(time * 3f);
 
         final PoseStack pose = event.getPoseStack();

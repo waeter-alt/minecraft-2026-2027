@@ -213,7 +213,7 @@ public final class TutorialHud
                 label = label(cx, cy, cos, sin, dw, width, height);
             }
         }
-        final float bounce = 2 * (0.5f + 0.5f * Mth.sin(System.currentTimeMillis() / 160f));
+        final float bounce = 2 * (0.5f + 0.5f * Mth.sin(net.minecraft.Util.getMillis() / 160f));
         // A dark halo under the gold, so the arrow reads on a bright sky, sand or a parchment alike
         Overlay.arrow(graphics, cx + (float) cos * bounce, cy + (float) sin * bounce, EDGE_ARROW + 4, (float) angle, HALO, HALO);
         Overlay.arrow(graphics, cx + (float) cos * bounce, cy + (float) sin * bounce, EDGE_ARROW, (float) angle, GOLD, GOLD_EDGE);
