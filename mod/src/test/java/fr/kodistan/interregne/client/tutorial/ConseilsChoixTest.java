@@ -191,7 +191,7 @@ class ConseilsChoixTest
         final Conseil poser = Acte1.construction(avec(ctx, "pose", "non", "batiment", "townhall"));
         assertNull(poser.cible());
         assertEquals(Acte1.POSER, poser.texte());
-        assertEquals(Acte1.TOUCHES, poser.petit());
+        assertNull(poser.petit(), "les touches sont sur la fiche Raccourcis");
         assertFalse(poser.compris(), "poser est une action, pas une lecture");
         final Conseil valider = Acte1.construction(avec(ctx, "pose", "oui", "batiment", "townhall"));
         assertEquals(Anchors.BUILD_CONFIRM, valider.ancre());
@@ -203,7 +203,7 @@ class ConseilsChoixTest
         final Contexte ctx = acte2().bati("residence", 0, 0).vu(Premieres.CONSTRUCTION).ctx(Parcours.LOGER);
         final Conseil c = Acte1.construction(avec(ctx, "pose", "non", "batiment", "residence"));
         assertEquals("Encore 3 : place-les à la suite.", c.texte());
-        assertEquals("Maisons : 2 / 5", c.petit());
+        assertNull(c.petit(), "le compte est sur la fiche du mode construction");
         // Before the first, nothing: the player knows how to place
         assertNull(Acte1.construction(avec(acte2().vu(Premieres.CONSTRUCTION).ctx(Parcours.LOGER), "pose", "non", "batiment", "residence")));
     }

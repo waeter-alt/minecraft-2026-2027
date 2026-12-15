@@ -27,10 +27,9 @@ public final class Acte1
     public static final String PLACER        = "Clique sur Placer.";
     public static final String ETOILES       = "Les étoiles marquent ce que tes objectifs demandent.";
     public static final String POSER         = "Choisis l'endroit, puis clique.";
-    public static final String TOUCHES       = "ZQSD : bouger · Molette : zoomer · R : tourner";
     public static final String VALIDER       = "Bien placé ? Valide. Sinon, Reprendre.";
     public static final String DEBORDE       = "Trop près du bord : rapproche-la de l'hôtel de ville.";
-    public static final String NOM_FONDER    = "Entrée marche aussi.";
+    public static final String NOM_FONDER    = "Valide ici, ou appuie sur Entrée.";
     public static final String PREMIER_CATALOGUE = "Choisis une catégorie, puis un bâtiment, puis Placer.";
     public static final String PREMIER_POSE  = "Clique sur le sol pour poser, puis valide.";
 
@@ -138,6 +137,7 @@ public final class Acte1
     }
 
     // --- Build mode (moments 4, 5, 13; 8.9) ---
+    // The keys are not repeated: the mode's own « Raccourcis » sheet lists them beside the bubble
 
     @Nullable
     public static Conseil construction(final Contexte ctx)
@@ -151,22 +151,22 @@ public final class Acte1
         if (guide(ctx) && (batiment.isEmpty() || batiment.equals("townhall")))
         {
             return pose ? Conseil.sur("pose.fonder.valider", Anchors.BUILD_CONFIRM, VALIDER)
-                     : new Conseil("pose.fonder.choisir", null, POSER, TOUCHES, false, false);
+                     : new Conseil("pose.fonder.choisir", null, POSER, null, false, false);
         }
         final int maisons = ctx.etat().poses("residence");
         if (batiment.equals("residence") && maisons >= 1 && maisons < Parcours.HABITATIONS && ctx.ouvert(Parcours.LOGER) && !pose)
         {
             final int reste = Parcours.HABITATIONS - maisons;
-            return new Conseil("pose.maisons." + maisons, null, "Encore " + reste + " : place-les à la suite.", "Maisons : " + maisons + " / "
-              + Parcours.HABITATIONS, false, false);
+            // The count itself is on the build mode's sheet (« Maisons : n / 5 »): the bubble only says what to do
+            return new Conseil("pose.maisons." + maisons, null, "Encore " + reste + " : place-les à la suite.", null, false, false);
         }
         if (ctx.cale())
         {
-            return new Conseil("pose.secours", null, POSER, TOUCHES, false, false);
+            return new Conseil("pose.secours", null, POSER, null, false, false);
         }
         if (!ctx.vu(Premieres.CONSTRUCTION) && !pose)
         {
-            return new Conseil(Premieres.CONSTRUCTION, null, PREMIER_POSE, TOUCHES, true, false, true, false);
+            return new Conseil(Premieres.CONSTRUCTION, null, PREMIER_POSE, null, true, false, true, false);
         }
         return null;
     }

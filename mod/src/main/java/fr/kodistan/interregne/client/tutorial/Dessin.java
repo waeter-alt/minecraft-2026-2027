@@ -213,4 +213,13 @@ public final class Dessin
         final float k = Mth.clamp(t, 0, 1);
         return 1 - (1 - k) * (1 - k) * (1 - k);
     }
+
+    /**
+     * French punctuation kept on its word's line: a no-break space before « : ? ! ; » and after «, so a line never starts
+     * with a lone « ? ».
+     */
+    public static String insecables(final String text)
+    {
+        return text.replaceAll(" ([:?!;»])", " $1").replace("« ", "« ");
+    }
 }

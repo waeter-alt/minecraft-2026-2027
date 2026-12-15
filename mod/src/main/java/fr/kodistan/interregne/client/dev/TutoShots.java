@@ -62,9 +62,9 @@ import java.util.function.Consumer;
 public final class TutoShots
 {
     /** Ticks a tuto target waits before UiShot shoots: room for the clicks and the mouse check, the bubble settled. */
-    private static final int SETTLE = 60;
-    private static final int CHECK_AT = 34;
-    private static final int HOVER_AT = 42;
+    private static final int SETTLE = 70;
+    private static final int CHECK_AT = 40;
+    private static final int HOVER_AT = 48;
 
     private record Clic(int tick, Consumer<Screen> action)
     {
@@ -82,6 +82,9 @@ public final class TutoShots
     @Nullable
     private static int[] avant;
     private static final List<String> lignes = new ArrayList<>();
+    /** The made-up state of the target: put back each tick, the integrated server syncing the real one now and then. */
+    @Nullable
+    private static TutorialSyncPayload force;
 
     private TutoShots()
     {
@@ -113,11 +116,12 @@ public final class TutoShots
             sansVille();
             CatalogueScreen.openForUiShot(mc.player.blockPosition(), CatalogueIndex.Need.FOOD);
         });
-        target(targets, "tuto-cat-carte", "cat.fonder.carte", List.of(), () -> {
+        target(targets, "tuto-cat-carte", "cat.fonder.carte", List.of(new Clic(12, s -> clic(s, Anchors.category("FUNDAMENTALS")))), () -> {
             sansVille();
             CatalogueScreen.openForUiShot(mc.player.blockPosition(), CatalogueIndex.Need.FUNDAMENTALS);
         });
-        target(targets, "tuto-cat-placer", "cat.fonder.placer", List.of(new Clic(20, s -> clic(s, Anchors.card("townhall")))), () -> {
+        target(targets, "tuto-cat-placer", "cat.fonder.placer", List.of(new Clic(12, s -> clic(s, Anchors.category("FUNDAMENTALS"))),
+          new Clic(24, s -> clic(s, Anchors.card("townhall")))), () -> {
             sansVille();
             CatalogueScreen.openForUiShot(mc.player.blockPosition(), CatalogueIndex.Need.FUNDAMENTALS);
         });
@@ -145,7 +149,7 @@ public final class TutoShots
         {
             return;
         }
-        target(targets, "tuto-cat-entrepot", "cat.stock.carte", List.of(), () -> {
+        target(targets, "tuto-cat-entrepot", "cat.stock.carte", List.of(new Clic(12, s -> clic(s, Anchors.category("FUNDAMENTALS")))), () -> {
             etat(key, Map.of("townhall", List.of(1)), Set.of(), Set.of("townhall"), Set.of(Parcours.FONDER, Parcours.DIRIGER), Parcours.STOCK);
             CatalogueScreen.openForUiShot(mc.player.blockPosition(), CatalogueIndex.Need.FUNDAMENTALS);
         });
@@ -172,6 +176,8 @@ public final class TutoShots
             target(targets, "tuto-entrepot", "entrepot.liste", List.of(), () -> {
                 etat(key, Map.of("townhall", List.of(1), "warehouse", List.of(1)), Set.of(), Set.of("townhall"), Set.of(Parcours.FONDER, Parcours.DIRIGER),
                   Parcours.STOCK);
+                final var p = warehouse.getPosition();
+                mc.player.connection.sendCommand("tp @s " + (p.getX() + 3) + " " + (p.getY() + 1) + " " + (p.getZ() + 3));
                 HutScreen.open(warehouse);
             });
         }
@@ -188,11 +194,13 @@ public final class TutoShots
         targets.add(new UiScenarios.Target("tuto-bandeau", SETTLE, () -> {
             loger(key, 5);
             mc.setScreen(null);
+            Bandeaux.vider();
             Bandeaux.montrer("Tes habitants sont logés", "+1 caisse de bois", false);
         }));
         targets.add(new UiScenarios.Target("tuto-bandeau-grand", SETTLE, () -> {
             loger(key, 5);
             mc.setScreen(null);
+            Bandeaux.vider();
             Bandeaux.montrer("Ta ville passe au niveau 2", "Nouveaux bâtiments au catalogue", true);
         }));
     }
@@ -203,6 +211,7 @@ public final class TutoShots
         targets.add(new UiScenarios.Target(target, SETTLE, () -> {
             open.run();
             name = target;
+            force = ClientTutorial.state();
             attendu = tip;
             clics = steps;
             ticks = 0;
@@ -217,7 +226,7 @@ public final class TutoShots
     {
         ClientTutorial.setSuspended(false);
         Conseils.oublier();
-        ClientTutorial.apply(new TutorialSyncPayload("", "", true, false, false, Map.of(), Set.of(), Set.of(), Set.of(), Set.of(), Parcours.FONDER, 0));
+        appliquer(new TutorialSyncPayload("", "", true, false, false, Map.of(), Set.of(), Set.of(), Set.of(), Set.of(), Parcours.FONDER, 0));
     }
 
     private static void loger(final String key, final int maisons)
@@ -236,7 +245,13 @@ public final class TutoShots
     {
         ClientTutorial.setSuspended(false);
         Conseils.oublier();
-        ClientTutorial.apply(new TutorialSyncPayload(key, "Bourg-Épine", true, false, false, batiments, actions, ouverts, payes, Set.of(), suivi, 0));
+        appliquer(new TutorialSyncPayload(key, "Bourg-Épine", true, false, false, batiments, actions, ouverts, payes, Set.of(), suivi, 0));
+    }
+
+    private static void appliquer(final TutorialSyncPayload payload)
+    {
+        force = payload;
+        ClientTutorial.apply(payload);
     }
 
     private static void construction(final String type)
@@ -278,6 +293,10 @@ public final class TutoShots
         final Minecraft mc = Minecraft.getInstance();
         final Screen screen = mc.screen;
         ticks++;
+        if (force != null && ClientTutorial.state() != force)
+        {
+            ClientTutorial.apply(force);
+        }
         for (final Clic each : clics)
         {
             if (each.tick() == ticks && screen != null)
@@ -295,14 +314,22 @@ public final class TutoShots
             {
                 final int[] apres = pixels(mc, bulle);
                 int differents = 0;
+                int x0 = Integer.MAX_VALUE, y0 = Integer.MAX_VALUE, x1 = -1, y1 = -1;
+                final int largeur = Math.max(1, largeurPixels);
                 for (int i = 0; i < avant.length; i++)
                 {
                     if (avant[i] != apres[i])
                     {
                         differents++;
+                        x0 = Math.min(x0, i % largeur);
+                        x1 = Math.max(x1, i % largeur);
+                        y0 = Math.min(y0, i / largeur);
+                        y1 = Math.max(y1, i / largeur);
                     }
                 }
-                lignes.add(differents == 0 ? "    souris : identique" : "    ! souris : " + differents + " pixels changent sous la souris");
+                lignes.add(differents == 0 ? "    souris : identique"
+                  : "    ! souris : " + differents + " pixels changent sous la souris, de " + x0 + "," + y0 + " à " + x1 + "," + y1 + " (px dans la bulle "
+                    + largeur + " de large)");
                 DevOverrides.hover = new int[] {-1000, -1000};
                 ecrire();
                 name = null;
@@ -355,8 +382,9 @@ public final class TutoShots
                 lignes.add("    ! ligne plus large que la bulle : " + line);
             }
         }
-        bulle = b;
-        avant = pixels(mc, b);
+        // The sheet itself: its rounded corners and shadow let the screen behind show through
+        bulle = b.grow(-2);
+        avant = pixels(mc, bulle);
         DevOverrides.hover = new int[] {b.x() + b.width() / 2, b.y() + b.height() / 2};
     }
 
@@ -369,7 +397,7 @@ public final class TutoShots
         {
             return true;
         }
-        final String all = String.join(" ", drawn).replaceAll("\\s+", " ");
+        final String all = String.join(" ", drawn).replace('\u00A0', ' ').replaceAll("\\s+", " ");
         int from = 0;
         for (final String word : texte.split("\\s+"))
         {
@@ -383,6 +411,8 @@ public final class TutoShots
         return true;
     }
 
+    private static int largeurPixels;
+
     private static int[] pixels(final Minecraft mc, final Box b)
     {
         final double scale = mc.getWindow().getGuiScale();
@@ -392,6 +422,7 @@ public final class TutoShots
         final int y1 = Math.min(mc.getWindow().getHeight(), (int) Math.round((b.y() + b.height()) * scale));
         try (NativeImage image = Screenshot.takeScreenshot(mc.getMainRenderTarget()))
         {
+            largeurPixels = x1 - x0;
             final int[] out = new int[Math.max(0, (x1 - x0) * (y1 - y0))];
             int i = 0;
             for (int y = y0; y < y1; y++)

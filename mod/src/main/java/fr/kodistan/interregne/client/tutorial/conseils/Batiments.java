@@ -86,7 +86,7 @@ public final class Batiments
                         return Conseil.sur("mine.jouer", Anchors.MINE_PLAY, PEPITES);
                     }
                 }
-                return null;
+                return Premieres.batiment(ctx, type);
             }
             case "depot_regional" ->
             {
@@ -101,7 +101,7 @@ public final class Batiments
                         return Conseil.sur("depot.recolter", Anchors.DEPOT_HARVEST, RECOLTE);
                     }
                 }
-                return null;
+                return Premieres.batiment(ctx, type);
             }
             case "combatacademy" ->
             {

@@ -80,6 +80,23 @@ public final class Bandeaux
         return courant != null;
     }
 
+    /**
+     * Whether a big banner (a new level) is on screen: the card steps aside for it.
+     */
+    public static boolean grandVisible()
+    {
+        return courant != null && courant.grand();
+    }
+
+    /**
+     * Drops the banners shown and waiting (UiShot, between two captures).
+     */
+    public static void vider()
+    {
+        FILE.clear();
+        courant = null;
+    }
+
     private static boolean libre(final Minecraft minecraft)
     {
         if (minecraft.screen != null || minecraft.player == null)
@@ -147,7 +164,14 @@ public final class Bandeaux
         {
             // Unknown overlay: the top
         }
-        return 6 + Math.min(bars, 3) * 19;
+        // As BossHealthOverlay: from y 12, 19 per bar, until a bar starts past a third of the screen
+        int y = 12;
+        final int stop = minecraft.getWindow().getGuiScaledHeight() / 3;
+        for (int i = 0; i < bars && y < stop; i++)
+        {
+            y += 19;
+        }
+        return bars == 0 ? 6 : y - 4;
     }
 
     static void dessiner(final GuiGraphics g, final Font font, final int width, final int top, final Bandeau b, final float alpha, final float slide,

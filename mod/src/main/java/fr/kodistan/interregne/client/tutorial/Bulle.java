@@ -97,6 +97,9 @@ public final class Bulle
         Box target = null;
         Box core = null;
         Box arrowBox = null;
+        // The arrow of a visible target: drawn once the bubble is placed, from the side that faces it
+        Anchors.Rect cible = null;
+        int cote = -1;
         String texte = conseil.texte();
         if (rect != null && rect.hidden() == 0)
         {
@@ -113,10 +116,10 @@ public final class Bulle
                 g.fill(x1, y0, width, y1, shade);
             }
             Dessin.cadre(g, x0, y0, x1, y1, now, entree);
-            final int side = cote(rect, width, height, panel);
-            fleche(g, rect, side, rebond(now), width, height, entree);
+            cible = rect;
+            cote = cote(rect, width, height, panel);
             target = box(rect);
-            arrowBox = Box.of(boiteFleche(rect, side, width, height));
+            arrowBox = Box.of(boiteFleche(rect, cote, width, height));
             final Anchors.Rect c = conseil.ancre() == null ? null : Anchors.core(conseil.ancre());
             core = c == null ? null : box(c);
         }
@@ -126,6 +129,7 @@ public final class Bulle
             texte = texte == null ? DEFILER.substring(0, DEFILER.length() - 3) + "." : DEFILER + lower(texte);
             final int side = rect.hidden() < 0 ? 2 : 3;
             fleche(g, rect, side, rebond(now), width, height, entree);
+            cible = null;
             target = box(rect);
             arrowBox = Box.of(boiteFleche(rect, side, width, height));
         }
@@ -135,6 +139,10 @@ public final class Bulle
         }
         if (texte == null && !confirmer)
         {
+            if (cible != null)
+            {
+                fleche(g, cible, cote, rebond(now), width, height, entree);
+            }
             return new Rendu(null, null, null, null, null, target, null, false, List.of());
         }
         final List<Box> busy = new ArrayList<>(occupe);
@@ -145,8 +153,28 @@ public final class Bulle
         final String phrase = confirmer ? QUESTION : texte;
         final String petit = confirmer ? null : conseil.petit();
         final boolean boutons = confirmer || conseil.compris();
-        final BubblePlacement.Scene scene = new BubblePlacement.Scene(width, height, target, core, arrowBox, panel, busy);
-        BubblePlacement.Placement at = BubblePlacement.placeSized(scene, w -> hauteur(mesure(font, phrase, petit, boutons, w)));
+        BubblePlacement.Placement at = null;
+        if (cible != null)
+        {
+            // First the bubble where it fits best, then the arrow on the target's side that faces it, so the two read as one
+            final BubblePlacement.Placement libre = BubblePlacement.placeSized(new BubblePlacement.Scene(width, height, target, core, null, panel, busy),
+              w -> hauteur(mesure(font, phrase, petit, boutons, w)));
+            final int face = libre == null ? -1 : face(cible, libre.box(), width, height);
+            if (face >= 0)
+            {
+                at = libre;
+                cote = face;
+            }
+        }
+        if (at == null)
+        {
+            final BubblePlacement.Scene scene = new BubblePlacement.Scene(width, height, target, core, arrowBox, panel, busy);
+            at = BubblePlacement.placeSized(scene, w -> hauteur(mesure(font, phrase, petit, boutons, w)));
+        }
+        if (cible != null)
+        {
+            fleche(g, cible, cote, rebond(now), width, height, entree);
+        }
         final boolean surCible = at == null;
         if (at == null)
         {
@@ -174,7 +202,7 @@ public final class Bulle
         final int muted = Dessin.alpha(Palette.MUTED, Math.max(0.3f, entree));
         int ty = y + PAD_Y;
         final List<String> drawn = new ArrayList<>();
-        for (final FormattedCharSequence line : font.split(Component.literal(phrase), inner))
+        for (final FormattedCharSequence line : font.split(Component.literal(Dessin.insecables(phrase)), inner))
         {
             g.drawString(font, line, x + PAD_X, ty, ink, false);
             drawn.add(text(line));
@@ -183,7 +211,7 @@ public final class Bulle
         if (petit != null)
         {
             ty += 2;
-            for (final FormattedCharSequence line : font.split(Component.literal(petit), inner))
+            for (final FormattedCharSequence line : font.split(Component.literal(Dessin.insecables(petit)), inner))
             {
                 g.drawString(font, line, x + PAD_X, ty, muted, false);
                 drawn.add(text(line));
@@ -226,7 +254,7 @@ public final class Bulle
     static Mesure mesure(final Font font, final String phrase, @Nullable final String petit, final boolean boutons, final int largeur)
     {
         final int inner = interieur(largeur);
-        return new Mesure(font.split(Component.literal(phrase), inner).size(), petit == null ? 0 : font.split(Component.literal(petit), inner).size(), boutons);
+        return new Mesure(font.split(Component.literal(Dessin.insecables(phrase)), inner).size(), petit == null ? 0 : font.split(Component.literal(Dessin.insecables(petit)), inner).size(), boutons);
     }
 
     private static String text(final FormattedCharSequence line)
@@ -283,6 +311,36 @@ public final class Bulle
      * Where the arrow comes from (0 right, 1 left, 2 below, 3 above): from the window's edge closest to the target, so it
      * crosses as little of the window as possible; without a window, the side with the most room.
      */
+    /**
+     * The side of the target that faces the bubble (0 right, 1 left, 2 below, 3 above), if the arrow fits there without
+     * touching the bubble; -1 otherwise.
+     */
+    static int face(final Anchors.Rect rect, final Box bulle, final int width, final int height)
+    {
+        final int dy = bulle.centerY() - (rect.y() + rect.height() / 2);
+        final int[] order;
+        if (bulle.x() >= rect.x() + rect.width())
+        {
+            order = dy > 0 && bulle.y() >= rect.y() + rect.height() ? new int[] {0, 2} : dy < 0 && bulle.bottom() <= rect.y() ? new int[] {0, 3} : new int[] {0};
+        }
+        else if (bulle.right() <= rect.x())
+        {
+            order = dy > 0 && bulle.y() >= rect.y() + rect.height() ? new int[] {1, 2} : dy < 0 && bulle.bottom() <= rect.y() ? new int[] {1, 3} : new int[] {1};
+        }
+        else
+        {
+            order = new int[] {dy >= 0 ? 2 : 3};
+        }
+        for (final int side : order)
+        {
+            if (taille(rect, side, width, height) > 0 && !Box.of(boiteFleche(rect, side, width, height)).intersects(bulle))
+            {
+                return side;
+            }
+        }
+        return -1;
+    }
+
     static int cote(final Anchors.Rect rect, final int width, final int height, @Nullable final Box panel)
     {
         if (panel != null && rect.x() >= panel.x() && rect.y() >= panel.y() && rect.x() + rect.width() <= panel.right()

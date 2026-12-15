@@ -236,7 +236,13 @@ public final class Conseils
         LayoutProbe.layer(2);
         graphics.pose().pushPose();
         graphics.pose().translate(0, 0, 450);
-        rendu = Bulle.dessiner(graphics, Minecraft.getInstance().font, screen.width, screen.height, conseil, panel(screen), occupe(screen), eviter,
+        // The build mode's pieces follow the mouse: while it rests on the bubble, the bubble keeps its place instead of fleeing
+        final Box avant = rendu.bulle();
+        if (avant == null || !avant.grow(6).contains(event.getMouseX(), event.getMouseY()) || occupeFige == null)
+        {
+            occupeFige = occupe(screen);
+        }
+        rendu = Bulle.dessiner(graphics, Minecraft.getInstance().font, screen.width, screen.height, conseil, panel(screen), occupeFige, eviter,
           conseil.voile() && !explore, confirmer, now - apparu, now);
         graphics.pose().popPose();
         LayoutProbe.layer(1);
@@ -246,8 +252,13 @@ public final class Conseils
         }
     }
 
+    /** What the build mode drew over the world when the mouse last came onto the bubble. */
+    @Nullable
+    private static List<Box> occupeFige;
+
     private static void nouvelEcran(final Screen screen)
     {
+        occupeFige = null;
         ecran = new WeakReference<>(screen);
         affiche = null;
         rendu = Bulle.Rendu.RIEN;

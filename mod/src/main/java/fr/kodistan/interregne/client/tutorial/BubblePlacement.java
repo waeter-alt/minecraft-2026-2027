@@ -424,6 +424,9 @@ public final class BubblePlacement
         out.add(at(s, size, t.x() - FAR - bw, t.centerY() - bh / 2));
         out.add(at(s, size, t.centerX() - bw / 2, t.bottom() + FAR));
         out.add(at(s, size, t.centerX() - bw / 2, t.y() - FAR - bh));
+        // Just past the neighbours, on the target's row: near it without hiding the next cell (a list's empty column)
+        out.add(at(s, size, neighbours.right() + 2, t.centerY() - bh / 2));
+        out.add(at(s, size, neighbours.x() - 2 - bw, t.centerY() - bh / 2));
         out.add(at(s, size, MARGIN, s.height() - bh - MARGIN));
         out.add(at(s, size, s.width() - bw - MARGIN, s.height() - bh - MARGIN));
         out.sort(Comparator.comparingLong(c -> new Box(c[0], c[1], bw, bh).overlap(neighbours) * 10_000L + distance(c, size, t)));

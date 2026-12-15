@@ -87,7 +87,7 @@ public final class CarteHud
         final int width = g.guiWidth();
         final int height = g.guiHeight();
         final Contexte ctx = contexte();
-        final Carte carte = Cartes.carte(ctx, CarteHud::categorie);
+        final Carte carte = Bandeaux.grandVisible() ? null : Cartes.carte(ctx, CarteHud::categorie);
         int[] box = null;
         if (carte != null)
         {
@@ -199,13 +199,13 @@ public final class CarteHud
         final List<Rang> rangs = new ArrayList<>();
         if (carte.but() != null)
         {
-            rangs.add(new Rang(font.split(Component.literal(carte.but()).withStyle(ChatFormatting.BOLD), inner), Palette.AMBER_TEXT, null, 0, false));
+            rangs.add(new Rang(font.split(Component.literal(Dessin.insecables(carte.but())).withStyle(ChatFormatting.BOLD), inner), Palette.AMBER_TEXT, null, 0, false));
         }
         for (final Carte.Ligne l : carte.lignes())
         {
             if (carte.fin())
             {
-                rangs.add(new Rang(font.split(Component.literal(l.texte()), inner - 9), Palette.INK, l, 9, false));
+                rangs.add(new Rang(font.split(Component.literal(Dessin.insecables(l.texte())), inner - 9), Palette.INK, l, 9, false));
                 continue;
             }
             final String text = l.texte() + (l.compte() != null && l.marque() != Carte.Marque.SUIVI ? "  " + l.compte() : "");
@@ -223,7 +223,7 @@ public final class CarteHud
         }
         if (carte.note() != null)
         {
-            rangs.add(new Rang(font.split(Component.literal(carte.note()), inner), Palette.MUTED, null, 0, false));
+            rangs.add(new Rang(font.split(Component.literal(Dessin.insecables(carte.note())), inner), Palette.MUTED, null, 0, false));
         }
         int ch = PAD - 1;
         for (final Rang r : rangs)
@@ -267,11 +267,11 @@ public final class CarteHud
     {
         if (titre)
         {
-            rangs.add(new Rang(font.split(Component.literal(d.titre()).withStyle(ChatFormatting.BOLD), inner), Palette.INK, null, 0, false));
+            rangs.add(new Rang(font.split(Component.literal(Dessin.insecables(d.titre())).withStyle(ChatFormatting.BOLD), inner), Palette.INK, null, 0, false));
         }
         if (d.raison() != null)
         {
-            rangs.add(new Rang(font.split(Component.literal(d.raison()), inner - 10), Palette.MUTED, null, 10, false));
+            rangs.add(new Rang(font.split(Component.literal(Dessin.insecables(d.raison())), inner - 10), Palette.MUTED, null, 10, false));
         }
         final boolean plusieurs = d.taches().size() > 1;
         for (final Carte.Ligne t : d.taches())
@@ -282,12 +282,12 @@ public final class CarteHud
             }
             final String compte = t.compte() == null ? "" : "  " + compte(t);
             final String text = t.texte() + compte;
-            rangs.add(new Rang(font.split(Component.literal(text), inner - 20), t.marque() == Carte.Marque.FAIT ? Palette.MUTED : Palette.INK, t, 20, false));
+            rangs.add(new Rang(font.split(Component.literal(Dessin.insecables(text)), inner - 20), t.marque() == Carte.Marque.FAIT ? Palette.MUTED : Palette.INK, t, 20, false));
         }
         if (d.ou() != null)
         {
             final boolean icone = d.icone() != null;
-            rangs.add(new Rang(font.split(Component.literal(d.ou()), inner - 10 - (icone ? 11 : 0)), Palette.AMBER_TEXT, null, 10, icone));
+            rangs.add(new Rang(font.split(Component.literal(Dessin.insecables(d.ou())), inner - 10 - (icone ? 11 : 0)), Palette.AMBER_TEXT, null, 10, icone));
         }
     }
 
