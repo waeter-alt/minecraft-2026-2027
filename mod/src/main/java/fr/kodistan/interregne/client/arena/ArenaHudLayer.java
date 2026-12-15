@@ -245,6 +245,24 @@ public final class ArenaHudLayer
         }
 
         /**
+         * The gauge's top the announcement on screen stays above, in GUI pixels, 0 for none: the highest the gauge has
+         * been out above the crosshair, so that the announcement does not drop back as the gauge leaves. A place that
+         * leaves it no room is forgotten for the one the gauge has now: out before the announcement, the gauge starts high
+         * and moves down to make it room.
+         *
+         * @param kept     the value the last frame kept, 0 for none
+         * @param gaugeTop the top of the gauge above the crosshair now, 0 when it is not there
+         */
+        static int gaugeKept(final int kept, final int gaugeTop, final int stackBottom, final float block)
+        {
+            if (gaugeTop <= 0)
+            {
+                return kept;
+            }
+            return kept == 0 || gaugeTop < kept || kept - GAP < announceLeast(stackBottom, block) ? gaugeTop : kept;
+        }
+
+        /**
          * Where an announcement of this height goes: high on the screen, under the top centre stack, above the Influence
          * gauge when it is out above the crosshair, never over the crosshair; higher, then smaller, when they leave
          * little room. A gauge that leaves it no room even at its smallest is not counted: the gauge is the one to move.
@@ -872,7 +890,7 @@ public final class ArenaHudLayer
         GimmickHudLayer.coverAnnouncement(screenWidth / 2F - half, top - scale, screenWidth / 2F + half, top + 9 * scale);
     }
 
-    /** The announcement on screen when the gauge was last above the crosshair, and that gauge's highest top (GUI). */
+    /** The announcement {@link #gaugedTop} is for, and the gauge's top it stays above ({@link Layout#gaugeKept}). */
     private static long gaugedAnnouncement;
     private static int gaugedTop;
 
@@ -930,10 +948,7 @@ public final class ArenaHudLayer
             gaugedAnnouncement = Announcer.currentStartedAt();
             gaugedTop = 0;
         }
-        if (gaugeTop > 0 && (gaugedTop == 0 || gaugeTop < gaugedTop))
-        {
-            gaugedTop = gaugeTop;
-        }
+        gaugedTop = Layout.gaugeKept(gaugedTop, gaugeTop, stack, block);
         final Layout.Slot slot = Layout.announce(graphics.guiHeight(), stack, block, titleBand(graphics, 1F) != null, gaugedTop);
         final float size = titleSize * slot.fit();
         final float titleScale = Layout.fit(size * Layout.zoom(elapsed, Announcer.ZOOM_MS), font.width(title), screenWidth);

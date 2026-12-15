@@ -1,0 +1,47 @@
+click Ressusciter
+wait 60
+say /gamemode creative
+say /execute in minecraft:overworld run tp @s 0.5 200 0.5
+wait 20
+say /essai arene piege
+waitchat 6000 à l'abri
+wait 60
+say /tp @s -33.8 87 -17.2 45 24
+wait 100
+say /arene dev largage zone 1
+say /gamemode spectator
+say /tp @s -33.8 90.5 -17.2 45 24
+wait 70
+shot sol_fendu_pres
+say /tp @s -20.5 101 -44.4 30 16
+wait 40
+shot sol_fendu_loin
+say /tp @s -33.8 90.5 -17.2 45 24
+wait 90
+shot coffre_qui_sort
+wait 60
+shot coffre_sorti_pres
+say /tp @s -20.5 101 -44.4 30 16
+wait 40
+shot coffre_sorti_loin
+say /gamemode creative
+say /execute in minecraft:overworld run tp @s 0.5 200 0.5
+wait 20
+say /essai arene portes
+waitchat 6000 à l'abri
+wait 60
+say /tp @s -22.5 87 2.5 90 24
+wait 100
+say /arene dev largage zone 1
+say /gamemode spectator
+say /tp @s 8.5 104 26.5 122 12
+wait 90
+shot annonce_panache_loin
+wait 190
+shot chute_panache_loin
+wait 160
+shot pose_panache_loin
+say /tp @s -22.5 90.5 2.5 90 24
+wait 40
+shot pose_panache_pres
+quit

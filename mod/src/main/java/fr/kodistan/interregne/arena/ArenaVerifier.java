@@ -1,5 +1,6 @@
 package fr.kodistan.interregne.arena;
 
+import fr.kodistan.interregne.arena.gimmick.PiegePresses;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
@@ -90,18 +91,7 @@ public final class ArenaVerifier
                 }
             }
         }
-        for (final BlockPos drop : arena.dropZones())
-        {
-            for (int y = drop.getY(); y < level.getMaxBuildHeight(); y++)
-            {
-                final BlockPos above = new BlockPos(drop.getX(), y, drop.getZ());
-                if (!free(level, above))
-                {
-                    problems.add("zone de largage " + format(drop) + " : ciel bouché en Y" + y);
-                    break;
-                }
-            }
-        }
+        checkDropZones(level, arena, ArenaLayouts.get(arena), problems);
         if (arena.box().isInside(arena.deathViewOrDefault()))
         {
             problems.add("point de vue des morts " + format(arena.deathViewOrDefault()) + " dans la boîte : les tirs y toucheraient les morts");
@@ -109,6 +99,98 @@ public final class ArenaVerifier
         checkTraps(level, arena, ArenaLayouts.get(arena), problems);
         checkSafeZones(level, arena, ArenaLayouts.get(arena), problems);
         return problems;
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // Airdrop zones
+
+    /**
+     * The zones of {@code zonesLargage}. In an open arena the crate comes from the sky: nothing above. In a closed one
+     * the chest rises from the floor (retours 3), and nothing is asked of the sky: something full underneath, two cells
+     * free (water counts as free, the chest has no weight), and no trap there.
+     */
+    public static void checkDropZones(final ServerLevel level, final ArenaDefinition arena, final ArenaLayout layout,
+      final List<String> problems)
+    {
+        for (final BlockPos drop : arena.dropZones())
+        {
+            final String what = "zone de largage " + format(drop);
+            if (arena.kind() == ArenaDefinition.Kind.OUVERTE)
+            {
+                for (int y = drop.getY(); y < level.getMaxBuildHeight(); y++)
+                {
+                    if (!free(level, new BlockPos(drop.getX(), y, drop.getZ())))
+                    {
+                        problems.add(what + " : ciel bouché en Y" + y);
+                        break;
+                    }
+                }
+                continue;
+            }
+            if (!sturdy(level, drop.below()))
+            {
+                problems.add(what + " : pas de bloc plein dessous");
+            }
+            if (!roomForChest(level, drop) || !roomForChest(level, drop.above()))
+            {
+                problems.add(what + " : pas 2 cases libres au-dessus du sol");
+            }
+            final String trap = trapAt(layout, drop);
+            if (trap != null)
+            {
+                problems.add(what + " : sur " + trap);
+            }
+        }
+    }
+
+    private static boolean roomForChest(final ServerLevel level, final BlockPos pos)
+    {
+        final BlockState state = level.getBlockState(pos);
+        return state.getCollisionShape(level, pos).isEmpty()
+          && (state.getFluidState().isEmpty() || state.getFluidState().is(FluidTags.WATER));
+    }
+
+    /** The trap, press or arc slab of the layout a chest at {@code pos} would sit on or in, null without one. */
+    private static String trapAt(final ArenaLayout layout, final BlockPos pos)
+    {
+        try
+        {
+            for (final ArenaTraps.Trap trap : ArenaTraps.parse(layout))
+            {
+                if (trap.volume().isInside(pos) || (trap.floor() != null && trap.floor().isInside(pos.below())))
+                {
+                    return "le piège « " + trap.id() + " »";
+                }
+            }
+            final ArenaLayout.Gimmick gimmick = layout.gimmick();
+            if (gimmick == null)
+            {
+                return null;
+            }
+            for (final PiegePresses.Press press : PiegePresses.parse(gimmick))
+            {
+                if (pos.getX() >= press.minX() && pos.getX() <= press.maxX() && pos.getZ() >= press.minZ() && pos.getZ() <= press.maxZ()
+                  && pos.getY() >= press.low() - 1 && pos.getY() <= press.rest())
+                {
+                    return "la presse « " + press.id() + " »";
+                }
+            }
+            if (gimmick.has("dallesArc"))
+            {
+                for (final BlockPos slab : gimmick.positions("dallesArc"))
+                {
+                    if (slab.getX() == pos.getX() && slab.getZ() == pos.getZ() && Math.abs(slab.getY() - pos.getY()) <= 1)
+                    {
+                        return "la dalle à arc " + format(slab);
+                    }
+                }
+            }
+        }
+        catch (final IllegalArgumentException e)
+        {
+            // checkTraps and the gimmick say what is wrong with the file
+        }
+        return null;
     }
 
     // ---------------------------------------------------------------------------------------------------------------

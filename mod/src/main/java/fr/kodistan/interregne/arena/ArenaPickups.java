@@ -5,6 +5,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.arena.block.ArenaPedestalBlockEntity;
+import fr.kodistan.interregne.network.ArenaFxPayload;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -21,7 +22,9 @@ import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -29,6 +32,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
@@ -65,6 +69,16 @@ public final class ArenaPickups
     public static final int RARE = 0x4AA8FF;
     public static final int EPIC = 0xB45CFF;
     public static final int LEGENDARY = 0xFFC21F;
+
+    /**
+     * The channel of the {@link ArenaFxPayload} told to whoever picks something up (mod/docs/arenes-retours-3/ramassage.md):
+     * the client flashes the screen's edges and names it. The kind is a pedestal's content, {@link #GOLD_KIND} or
+     * {@link #RELIC_KIND} and an item id; the point is where it was taken, the colour its family's.
+     */
+    public static final String FX = "ramassage";
+    public static final String GOLD_KIND = "dore:";
+    public static final String RELIC_KIND = "relique:";
+    public static final int RELIC_COLOR = 0x4AE0D0;
 
     private static final class Slot
     {
@@ -512,20 +526,17 @@ public final class ArenaPickups
                 return false;
             }
             player.inventoryMenu.broadcastChanges();
+            final String taken = GOLD_KIND + BuiltInRegistries.ITEM.getKey(slot.golden.getItem());
             slot.golden = ItemStack.EMPTY;
             arm(state, arena, level.random);
             // What the pedestal held before it turned golden is still there, or goes on coming back
             show(level, slot);
-            level.playSound(null, slot.pos, ArenaSounds.pedestal("legendaire"), SoundSource.PLAYERS, 1, 1);
+            level.playSound(null, slot.pos, ArenaSounds.PICKUP_GOLD, SoundSource.PLAYERS, 1, 1);
+            tell(player, taken, above(slot.pos), LEGENDARY);
             return true;
         }
-        final SoundEvent sound = switch (slot.content)
-        {
-            case ArenaPedestalDraw.HEART -> ArenaSounds.HEART;
-            case ArenaPedestalDraw.GOLDEN_HEART -> ArenaSounds.GOLDEN_HEART;
-            default -> ArenaSounds.pedestal(ArenaPedestalDraw.rarity(slot.content));
-        };
-        if (!ArenaPedestalEffects.apply(player, slot.content))
+        final String content = slot.content;
+        if (!ArenaPedestalEffects.apply(player, content))
         {
             return false;
         }
@@ -533,8 +544,33 @@ public final class ArenaPickups
         slot.total = respawnTicks(slot.type);
         slot.left = slot.total;
         show(level, slot);
-        level.playSound(null, slot.pos, sound, SoundSource.PLAYERS, 1, 1);
+        level.playSound(null, slot.pos, sound(content), SoundSource.PLAYERS, 1, 1);
+        tell(player, content, above(slot.pos), ArenaPedestalDraw.color(content));
         return true;
+    }
+
+    /** The pickup's sound, by the family of what was taken. */
+    private static SoundEvent sound(final String content)
+    {
+        return switch (Objects.requireNonNull(ArenaPedestalDraw.family(content)))
+        {
+            case COEUR -> ArenaPedestalDraw.GOLDEN_HEART.equals(content) ? ArenaSounds.GOLDEN_HEART : ArenaSounds.HEART;
+            case BONUS -> ArenaSounds.PICKUP_BONUS;
+            case GRAND_BONUS -> ArenaSounds.PICKUP_BIG_BONUS;
+            case OBJET -> ArenaSounds.PICKUP_ITEM;
+        };
+    }
+
+    /** Where a pedestal's content floats. */
+    private static Vec3 above(final BlockPos pos)
+    {
+        return new Vec3(pos.getX() + 0.5, pos.getY() + 0.85, pos.getZ() + 0.5);
+    }
+
+    /** Tells the player alone what they just picked up ({@link #FX}). */
+    public static void tell(final ServerPlayer player, final String kind, final Vec3 at, final int color)
+    {
+        PacketDistributor.sendToPlayer(player, ArenaFxPayload.at(FX, kind, at, color, 20, 0));
     }
 
     // ---------------------------------------------------------------------------------------------------------------

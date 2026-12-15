@@ -31,6 +31,8 @@ Restent sans emploi, dans des fichiers qui ne sont pas à cette tâche : les cl�
 
 `art/arene/coeur.bbmodel` et `coeur_or.bbmodel`, faits dans Blockbench (MCP, 5.2.4) : le cœur de la barre de vie (9 x 9 pixels) en volume, un liseré sombre et la chair en relief ; le doré a en plus trois étincelles. Objets d'affichage `arena_heart` et `arena_heart_gold` (jamais donnés à un joueur), textures 16 x 16, pleine luminosité.
 
+Le cœur d'un mort reste tourné vers le joueur et se balance seulement (±30°), avec un contour lumineux rouge : en rotation complète, vu de profil, il se lisait comme une capsule, donc comme un cristal de plus. Sur les socles, le cœur tourne comme tous les contenus.
+
 ## Commandes
 
 `/essai coeur`, `/essai coeur_or`. Les mots `vie`, `vie_grande`, `ration`, `boost`, `boost_grand` sont retirés. `/arene dev socle <pos> coeur|coeur_or` pour en poser un à regarder.

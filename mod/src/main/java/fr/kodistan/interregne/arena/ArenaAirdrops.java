@@ -5,6 +5,7 @@ import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.arena.entity.ArenaCrateEntity;
 import fr.kodistan.interregne.network.ArenaCrateOpenedPayload;
 import fr.kodistan.interregne.network.ArenaEventPayload;
+import fr.kodistan.interregne.network.ArenaFxPayload;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
@@ -13,6 +14,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
@@ -21,10 +24,11 @@ import java.util.List;
 import java.util.function.Function;
 
 /**
- * Airdrops of the open arenas (mod/docs/mode-pvp.md, 5.7; docs/oneshot/mode-pvp-conception.md, 10). Every
- * {@code arena.airdropMinutes} of play (the clock stands still while nobody plays in the arena), the arena is told, a
- * column of light marks one of the file's {@code zonesLargage} for 10 s, then a crate comes down there. A right click
- * within 3 blocks opens it and gives its rare item ({@link ArenaRewards}) at once; the player's screen then plays a
+ * Airdrops of the arenas (mod/docs/mode-pvp.md, 5.7; docs/oneshot/mode-pvp-conception.md, 10). Every
+ * {@code arena.airdropMinutes} of play (the clock stands still while nobody plays in the arena), the arena is told and
+ * one of the file's {@code zonesLargage} is marked for 10 s: in an open arena by a column of light and a magenta plume,
+ * then a crate comes down there; in a closed one (retours 3) the chest is there at once, under the floor that cracks,
+ * and rises out of it when the 10 s are over. A right click within 3 blocks opens it and gives its rare item ({@link ArenaRewards}) at once; the player's screen then plays a
  * one-second reveal (Duncan, 2026-12-12; it was 3 s of held right click before).
  * <p>
  * Everything is in memory: one airdrop at a time; an unopened crate stays until the next one lands (it can still be
@@ -33,8 +37,11 @@ import java.util.function.Function;
  */
 public final class ArenaAirdrops
 {
-    /** The column of light before the crate appears. */
+    /** The column of light before the crate appears, or the time a chest stays under the floor. */
     public static final int BEAM_TICKS = 200;
+    /** The {@link ArenaFxPayload} that marks the zone of a crate to come: the client raises the plume there. */
+    public static final String FX_CHANNEL = "largage";
+    public static final String FX_ANNOUNCE = "annonce";
     public static final double REACH = 3;
     /** Where the crate appears, above its zone. */
     static final int FALL_HEIGHT = 28;
@@ -80,7 +87,7 @@ public final class ArenaAirdrops
 
     public static boolean dropsIn(final ArenaDefinition arena)
     {
-        return arena.kind() == ArenaDefinition.Kind.OUVERTE && !arena.dropZones().isEmpty();
+        return !arena.dropZones().isEmpty();
     }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -127,7 +134,7 @@ public final class ArenaAirdrops
     /**
      * Starts an airdrop at one of the arena's zones, drawn at random.
      *
-     * @return the zone, null in a closed arena or one without a zone
+     * @return the zone, null in an arena without a zone or when the chest could not be put there
      */
     @Nullable
     public static BlockPos launch(final ServerLevel level, final ArenaDefinition arena)
@@ -141,19 +148,36 @@ public final class ArenaAirdrops
     }
 
     /**
-     * Starts an airdrop at this zone: the arena is told, the light rises; the last crate, unopened, stays until this
-     * one lands.
+     * Starts an airdrop at this zone: the arena is told; the light and the smoke rise (open arena) or the floor cracks
+     * over the chest (closed one). The last crate, unopened, stays until this one lands.
      *
-     * @return false in a closed arena
+     * @return false when a closed arena's zone is not loaded: nothing started
      */
     public static boolean launch(final ServerLevel level, final ArenaDefinition arena, final BlockPos zone)
     {
-        if (arena.kind() != ArenaDefinition.Kind.OUVERTE)
+        final boolean sky = arena.kind() == ArenaDefinition.Kind.OUVERTE;
+        ArenaCrateEntity chest = null;
+        if (!sky)
         {
-            return false;
+            chest = bury(level, zone);
+            if (chest == null)
+            {
+                InterregneMod.LOGGER.info("Arène {} : zone de largage {} non chargée, pas de coffre", arena.id(), zone.toShortString());
+                return false;
+            }
         }
         keepAsPrevious();
-        drop = new Drop(arena.id(), zone.immutable(), BEAM_TICKS);
+        drop = new Drop(arena.id(), zone.immutable(), sky ? BEAM_TICKS : 0);
+        drop.crate = chest;
+        if (sky)
+        {
+            PacketDistributor.sendToPlayersInDimension(level,
+              ArenaFxPayload.at(FX_CHANNEL, FX_ANNOUNCE, Vec3.atBottomCenterOf(zone), ArenaCrateEntity.PLUME_COLOR, BEAM_TICKS, 1F));
+        }
+        else
+        {
+            level.playSound(null, chest.getX(), chest.getY(), chest.getZ(), ArenaSounds.CHEST_CRACK, SoundSource.NEUTRAL, 4.0F, 1.0F);
+        }
         PacketDistributor.sendToPlayersInDimension(level, ArenaEventPayload.airdrop());
         InterregneMod.LOGGER.info("Arène {} : largage annoncé en {}", arena.id(), zone.toShortString());
         return true;
@@ -212,7 +236,7 @@ public final class ArenaAirdrops
     @Nullable
     private static ArenaCrateEntity spawn(final ServerLevel level, final BlockPos zone)
     {
-        if (!level.areEntitiesLoaded(net.minecraft.world.level.ChunkPos.asLong(zone)))
+        if (!level.areEntitiesLoaded(ChunkPos.asLong(zone)))
         {
             return null;
         }
@@ -225,6 +249,20 @@ public final class ArenaAirdrops
         }
         level.playSound(null, crate.getX(), crate.getY(), crate.getZ(), ArenaSounds.AIRDROP_FALL, SoundSource.NEUTRAL, 4.0F, 1.0F);
         return crate;
+    }
+
+    /** The chest of a closed arena, under the floor of its zone; null when the zone's entities are not loaded. */
+    @Nullable
+    private static ArenaCrateEntity bury(final ServerLevel level, final BlockPos zone)
+    {
+        if (!level.areEntitiesLoaded(ChunkPos.asLong(zone)))
+        {
+            return null;
+        }
+        final ArenaCrateEntity chest = new ArenaCrateEntity(ArenaAirdropParts.CRATE.get(), level);
+        chest.moveTo(zone.getX() + 0.5, zone.getY(), zone.getZ() + 0.5, level.random.nextFloat() * 360, 0);
+        chest.bury();
+        return level.addFreshEntity(chest) ? chest : null;
     }
 
     /**
@@ -249,10 +287,14 @@ public final class ArenaAirdrops
         return crate;
     }
 
-    /** The crate reached the ground: the last one, still unopened, goes now. */
+    /** The crate reached the ground, or the chest is out of it: the last one, still unopened, goes now. */
     public static void onLanded(final ArenaCrateEntity crate)
     {
-        crate.level().playSound(null, crate.getX(), crate.getY(), crate.getZ(), ArenaSounds.AIRDROP_FALL, SoundSource.NEUTRAL, 2.0F, 1.0F);
+        // A chest of the ground had its own sound on the way up
+        if (!crate.fromGround())
+        {
+            crate.level().playSound(null, crate.getX(), crate.getY(), crate.getZ(), ArenaSounds.AIRDROP_FALL, SoundSource.NEUTRAL, 2.0F, 1.0F);
+        }
         final Drop current = drop;
         if (current != null && current.crate == crate)
         {

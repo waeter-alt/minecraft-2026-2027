@@ -1,0 +1,18 @@
+# Retours 3, tache T9 : fumee blanche des cheminees et crue du sous-sol du Feu.
+# ARENES=feu POSES_FICHIER=tools/captures-arenes/retours3-feu-feu.txt SOLAS=1 bash ../atelier/scripts/controle-routeshot.sh
+# dimension=interregne:arene_feu. nom x y z yaw pitch [heure]
+# Passe repos (sans HUD) : la fumee, de pres et de loin
+fumee_pres 16.5 89 7.5 126 8
+fumee_bouche 15.5 91 3 90 30
+fumee_loin 46.5 102.5 0.5 90 8
+fumee_ensemble 0.5 125 55.5 180 35
+# Trois moments de la crue (commande dev : la part de la montee collee au mot). Le point de vue du lac est sous le lac haut
+# d'origine (y 73-74), qui cacherait les premieres couches vu d'en haut.
+#! passe|crue35|crue35-|oui|eruptionDuration=600|arene dev evenement eruption actif;arene dev gimmick crue35||
+#! passe|crue60|crue60-|oui|eruptionDuration=600|arene dev evenement eruption actif;arene dev gimmick crue60||
+#! passe|crue100|crue100-|oui|eruptionDuration=600|arene dev evenement eruption actif;arene dev gimmick crue100||
+lac_repos 11.5 72 -0.5 90 18
+crue35-lac 11.5 72 -0.5 90 18
+crue60-lac 11.5 72 -0.5 90 18
+crue100-sous_sol 18.5 80 21.5 0 35
+crue100-surface 15.5 91 3 90 30

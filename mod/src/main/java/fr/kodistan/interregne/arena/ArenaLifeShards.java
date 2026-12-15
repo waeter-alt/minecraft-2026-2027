@@ -104,6 +104,7 @@ public final class ArenaLifeShards
         level.playSound(null, shard.getX(), shard.getY(), shard.getZ(), SOUND, SoundSource.PLAYERS, 1F, 1F);
         level.sendParticles(ParticleTypes.HEART, player.getX(), player.getY() + 1.2, player.getZ(), 4, 0.3, 0.3, 0.3, 0);
         PacketDistributor.sendToPlayer(player, ArenaFxPayload.at(ArenaStreakRewards.FX, "eclat", player.position(), 0xFF4A55, 24, healed));
+        ArenaPickups.tell(player, ArenaPedestalDraw.HEART, shard.position().add(0, 0.2, 0), ArenaPedestalDraw.Family.COEUR.color);
         return true;
     }
 }

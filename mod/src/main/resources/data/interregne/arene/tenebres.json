@@ -156,6 +156,11 @@
       "type": "bonus_petit"
     }
   ],
+  "zonesLargage": [
+    [-41, 87, -5],
+    [15, 87, 39],
+    [25, 87, -32]
+  ],
   "equipement": [
     {
       "case": "barre:7",
