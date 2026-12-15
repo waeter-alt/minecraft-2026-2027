@@ -148,6 +148,11 @@ public final class InterregneHud
         {
             return;
         }
+        // Gold and Influence belong to a town: nothing to show before he founds or joins one (conception 4, moment 1)
+        if (DevOverrides.treasury == null && !fr.kodistan.interregne.client.colony.VilleJoueur.aUneVille())
+        {
+            return;
+        }
 
         final long carried = Wallet.value(new PlayerMainInvWrapper(minecraft.player.getInventory()));
         final long total = carried + bank + regional;
