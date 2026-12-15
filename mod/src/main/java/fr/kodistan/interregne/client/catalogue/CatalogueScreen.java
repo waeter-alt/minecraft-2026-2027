@@ -103,6 +103,8 @@ public final class CatalogueScreen extends ParchmentScreen
      * clicks a category himself. Set at each opening while {@link ClientTutorial#freshCatalogue()} says so.
      */
     private boolean fresh;
+    /** The category's starred card was brought into view since it was chosen (or the plans loaded): the player scrolls freely after. */
+    private boolean starShown;
 
     private CatalogueScreen(final BlockPos anchor, @Nullable final Screen parent)
     {
@@ -190,6 +192,7 @@ public final class CatalogueScreen extends ParchmentScreen
             loaded = true;
             final String previous = selected == null ? null : selected.key();
             entries = loading.getNow(List.of());
+            starShown = false;
             requirements.clear();
             selected = null;
             variant = 0;
@@ -306,6 +309,38 @@ public final class CatalogueScreen extends ParchmentScreen
             }
         }
         return null;
+    }
+
+    /**
+     * The buildings an open objective of the tutorial asks and the town has not placed yet: their cards and categories wear a
+     * golden star (conception 3, « Repères permanents »).
+     */
+    private static java.util.Set<String> stars()
+    {
+        return ClientTutorial.demandes();
+    }
+
+    private static boolean starred(final CatalogueIndex.Entry entry, final java.util.Set<String> stars)
+    {
+        return entry.hut() != null && stars.contains(entry.buildingId());
+    }
+
+    private boolean starred(final CatalogueIndex.Need each, final java.util.Set<String> stars)
+    {
+        return !stars.isEmpty() && entries.stream().anyMatch(e -> e.need() == each && starred(e, stars));
+    }
+
+    /**
+     * A small golden star with a dark edge, its top-left corner here (9 × 9 GUI pixels).
+     */
+    static void star(final GuiGraphics graphics, final net.minecraft.client.gui.Font font, final int x, final int y)
+    {
+        final int edge = 0xFF4A2E0C;
+        graphics.drawString(font, "★", x - 1, y, edge, false);
+        graphics.drawString(font, "★", x + 1, y, edge, false);
+        graphics.drawString(font, "★", x, y - 1, edge, false);
+        graphics.drawString(font, "★", x, y + 1, edge, false);
+        graphics.drawString(font, "★", x, y, 0xFFF2C230, false);
     }
 
     private void select(final CatalogueIndex.Entry entry)
@@ -537,6 +572,7 @@ public final class CatalogueScreen extends ParchmentScreen
         final int[] style = styleRect();
         Anchors.mark(Anchors.CATALOGUE_STYLE, style[0], style[1], style[2], style[3]);
         int[] nav = null;
+        final java.util.Set<String> stars = stars();
         final CatalogueIndex.Need[] needs = CatalogueIndex.Need.values();
         for (int i = 0; i < needs.length; i++)
         {
@@ -547,6 +583,12 @@ public final class CatalogueScreen extends ParchmentScreen
               inside(mouseX, mouseY, cell[0], cell[1], cell[2], cell[3]));
             Anchors.mark(Anchors.category(each.name()), cell[0], cell[1], cell[2], cell[3]);
             nav = nav == null ? cell.clone() : union(nav, cell);
+            if (starred(each, stars))
+            {
+                // In a row, where a padlock would sit (left of it when there is one); in a rail, the icon's top-right corner
+                final int sx = rail() ? cell[0] + cell[2] - 9 : cell[0] + cell[2] - Ui.LOCK_W - 3 - (categoryLocked(each) ? 11 : 0);
+                star(graphics, font, sx, rail() ? cell[1] - 1 : cell[1] + 5);
+            }
             if (categoryLocked(each))
             {
                 if (rail())
@@ -585,7 +627,7 @@ public final class CatalogueScreen extends ParchmentScreen
      */
     private String railLabel(final CatalogueIndex.Need each)
     {
-        if (each.group() != null)
+        if (each.group() != null && hasTown())
         {
             return each.label() + " · " + BuildingUnlocks.unlocked(each.group(), townHallLevel) + " / " + BuildingUnlocks.total(each.group());
         }
@@ -656,6 +698,11 @@ public final class CatalogueScreen extends ParchmentScreen
         {
             return List.of();
         }
+        if (need.group() != null && !hasTown())
+        {
+            // « 0 / 7 débloqués » before the town hall even stands reads as « nothing to build »
+            return List.of();
+        }
         if (need.group() != null)
         {
             final String text = BuildingUnlocks.unlocked(need.group(), townHallLevel) + " / " + BuildingUnlocks.total(need.group()) + " débloqués · "
@@ -668,6 +715,11 @@ public final class CatalogueScreen extends ParchmentScreen
             return font.split(Component.literal(plans + (plans > 1 ? " plans" : " plan")), centerWidth());
         }
         return List.of();
+    }
+
+    private static boolean hasTown()
+    {
+        return fr.kodistan.interregne.client.colony.VilleJoueur.aUneVille();
     }
 
     private int cardsTop()
@@ -788,6 +840,19 @@ public final class CatalogueScreen extends ParchmentScreen
         }
         final ScrollGrid grid = grid();
         grid.clamp(list.size());
+        final java.util.Set<String> stars = stars();
+        if (!starShown)
+        {
+            starShown = true;
+            for (int i = 0; i < list.size(); i++)
+            {
+                if (starred(list.get(i), stars))
+                {
+                    grid.reveal(i, list.size());
+                    break;
+                }
+            }
+        }
         final int cardW = grid.cardWidth();
         final long owned = owned();
         final boolean free = minecraft.player != null && minecraft.player.isCreative();
@@ -826,7 +891,12 @@ public final class CatalogueScreen extends ParchmentScreen
                 graphics.fill(cx + 2, cy + 4, cx + 25, cy + 28, 0xA0DCC48E);
             }
             final int nameY = capped && quotaLines(entry, cardW).size() > 1 ? cy + 3 : cy + 6;
-            graphics.drawString(font, fit(entry.name(), cardW - 30), cx + 25, nameY, locked ? Palette.MUTED : Palette.INK, false);
+            final boolean starredCard = starred(entry, stars);
+            graphics.drawString(font, fit(entry.name(), cardW - 30 - (starredCard ? 10 : 0)), cx + 25, nameY, locked ? Palette.MUTED : Palette.INK, false);
+            if (starredCard)
+            {
+                star(graphics, font, cx + cardW - 12, cy + 4);
+            }
             if (built != null)
             {
                 final int level = built.getBuildingLevel();
@@ -1178,6 +1248,7 @@ public final class CatalogueScreen extends ParchmentScreen
                 fresh = false;
                 need = each;
                 lastNeed = each;
+                starShown = false;
                 Signals.fire(Signals.CATALOGUE_CATEGORY, each.name());
                 grid.reset();
                 if (autoSelect())
