@@ -1,0 +1,421 @@
+package fr.kodistan.interregne.client.dev;
+
+import com.ldtteam.structurize.storage.StructurePackMeta;
+import com.ldtteam.structurize.storage.StructurePacks;
+import com.minecolonies.api.colony.IColonyView;
+import com.minecolonies.api.colony.buildings.views.IBuildingView;
+import com.mojang.blaze3d.platform.NativeImage;
+import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.client.build.BuildMode;
+import fr.kodistan.interregne.client.build.BuildModeScreen;
+import fr.kodistan.interregne.client.catalogue.CatalogueIndex;
+import fr.kodistan.interregne.client.catalogue.CatalogueScreen;
+import fr.kodistan.interregne.client.catalogue.StylePacks;
+import fr.kodistan.interregne.client.catalogue.StyleScreen;
+import fr.kodistan.interregne.client.colony.NomVilleScreen;
+import fr.kodistan.interregne.client.hut.ColonyHubScreen;
+import fr.kodistan.interregne.client.hut.HutScreen;
+import fr.kodistan.interregne.client.tutorial.Anchors;
+import fr.kodistan.interregne.client.tutorial.Bandeaux;
+import fr.kodistan.interregne.client.tutorial.BubblePlacement.Box;
+import fr.kodistan.interregne.client.tutorial.Bulle;
+import fr.kodistan.interregne.client.tutorial.ClientTutorial;
+import fr.kodistan.interregne.client.tutorial.Conseil;
+import fr.kodistan.interregne.client.tutorial.Conseils;
+import fr.kodistan.interregne.network.TutorialSyncPayload;
+import fr.kodistan.interregne.tutorial.Parcours;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.Screen;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import org.jetbrains.annotations.Nullable;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Consumer;
+
+/**
+ * UiShot {@code tuto} targets: each tip of the new tutorial in its state (a made-up course state, the screen opened as a
+ * player would, clicks simulated where the tip needs one), then four automatic checks written to
+ * {@code uishot/tuto-controle.txt} under the target's name and size:
+ * <ul>
+ * <li>{@code conseil <id>}: the tip expected is the one drawn ({@code ! attendu …} otherwise);</li>
+ * <li>{@code hors-cible}: the bubble never touches its target's frame;</li>
+ * <li>{@code dans-ecran}: the bubble lies wholly on the screen;</li>
+ * <li>{@code texte-entier}: every word of the sentence is in the drawn lines, none wider than the bubble;</li>
+ * <li>{@code souris}: the bubble's pixels are the same with the mouse off the screen and on the bubble's middle.</li>
+ * </ul>
+ * Needs a world with the player's town (SandboxV2) for the hub and building targets; others work anywhere.
+ */
+@EventBusSubscriber(modid = InterregneMod.MODID, value = Dist.CLIENT)
+public final class TutoShots
+{
+    /** Ticks a tuto target waits before UiShot shoots: room for the clicks and the mouse check, the bubble settled. */
+    private static final int SETTLE = 60;
+    private static final int CHECK_AT = 34;
+    private static final int HOVER_AT = 42;
+
+    private record Clic(int tick, Consumer<Screen> action)
+    {
+    }
+
+    /** The target being checked now, or null. */
+    @Nullable
+    private static String name;
+    @Nullable
+    private static String attendu;
+    private static List<Clic> clics = List.of();
+    private static int ticks;
+    @Nullable
+    private static Box bulle;
+    @Nullable
+    private static int[] avant;
+    private static final List<String> lignes = new ArrayList<>();
+
+    private TutoShots()
+    {
+    }
+
+    public static void add(final List<UiScenarios.Target> targets, final IColonyView colony)
+    {
+        final Minecraft mc = Minecraft.getInstance();
+        final Map<String, IBuildingView> types = new HashMap<>();
+        if (colony != null)
+        {
+            for (final IBuildingView view : colony.getBuildings())
+            {
+                types.putIfAbsent(view.getBuildingType().getRegistryName().getPath(), view);
+            }
+        }
+        final String key = colony == null ? "" : colony.getDimension().location() + "|" + colony.getID();
+
+        // --- Act 1: no town ---
+        target(targets, "tuto-style-images", "style.images", List.of(), () -> {
+            sansVille();
+            mc.setScreen(StyleScreen.premierChoix(() -> mc.setScreen(null)));
+        });
+        target(targets, "tuto-style-valider", "style.valider", List.of(), () -> {
+            sansVille();
+            mc.setScreen(StyleScreen.premierChoix(() -> mc.setScreen(null)).selectionnerPourUiShot(2));
+        });
+        target(targets, "tuto-cat-categorie", "cat.fonder.categorie", List.of(), () -> {
+            sansVille();
+            CatalogueScreen.openForUiShot(mc.player.blockPosition(), CatalogueIndex.Need.FOOD);
+        });
+        target(targets, "tuto-cat-carte", "cat.fonder.carte", List.of(), () -> {
+            sansVille();
+            CatalogueScreen.openForUiShot(mc.player.blockPosition(), CatalogueIndex.Need.FUNDAMENTALS);
+        });
+        target(targets, "tuto-cat-placer", "cat.fonder.placer", List.of(new Clic(20, s -> clic(s, Anchors.card("townhall")))), () -> {
+            sansVille();
+            CatalogueScreen.openForUiShot(mc.player.blockPosition(), CatalogueIndex.Need.FUNDAMENTALS);
+        });
+        target(targets, "tuto-pose-choisir", "pose.fonder.choisir", List.of(), () -> {
+            sansVille();
+            construction("townhall");
+        });
+        target(targets, "tuto-nom-vide", "nom.champ", List.of(), () -> {
+            sansVille();
+            mc.setScreen(NomVilleScreen.pourUiShot(""));
+        });
+        target(targets, "tuto-nom-rempli", "nom.fonder", List.of(), () -> {
+            sansVille();
+            mc.setScreen(NomVilleScreen.pourUiShot("Bourg-Épine"));
+        });
+        // The card and the wand's gesture, in the world (request: commands=item replace entity @p hotbar.0 with structurize:sceptergold)
+        targets.add(new UiScenarios.Target("tuto-carte-fonder", SETTLE, () -> {
+            sansVille();
+            mc.player.getInventory().selected = 0;
+            mc.setScreen(null);
+        }));
+
+        // --- Act 2: the player's town ---
+        if (colony == null)
+        {
+            return;
+        }
+        target(targets, "tuto-cat-entrepot", "cat.stock.carte", List.of(), () -> {
+            etat(key, Map.of("townhall", List.of(1)), Set.of(), Set.of("townhall"), Set.of(Parcours.FONDER, Parcours.DIRIGER), Parcours.STOCK);
+            CatalogueScreen.openForUiShot(mc.player.blockPosition(), CatalogueIndex.Need.FUNDAMENTALS);
+        });
+        targets.add(new UiScenarios.Target("tuto-carte-loger", SETTLE, () -> {
+            loger(key, 2);
+            mc.player.getInventory().selected = 4;
+            mc.setScreen(null);
+        }));
+        target(targets, "tuto-pose-maisons", "pose.maisons.2", List.of(), () -> {
+            loger(key, 2);
+            construction("residence");
+        });
+        final IBuildingView hall = types.get("townhall");
+        if (hall != null)
+        {
+            target(targets, "tuto-hub-but", "hub.but", List.of(), () -> {
+                etat(key, Map.of("townhall", List.of(1), "warehouse", List.of(1)), Set.of(), Set.of("townhall"), Set.of(Parcours.FONDER), Parcours.STOCK);
+                ColonyHubScreen.open(hall);
+            });
+        }
+        final IBuildingView warehouse = types.get("warehouse");
+        if (warehouse != null)
+        {
+            target(targets, "tuto-entrepot", "entrepot.liste", List.of(), () -> {
+                etat(key, Map.of("townhall", List.of(1), "warehouse", List.of(1)), Set.of(), Set.of("townhall"), Set.of(Parcours.FONDER, Parcours.DIRIGER),
+                  Parcours.STOCK);
+                HutScreen.open(warehouse);
+            });
+        }
+        for (final Map.Entry<String, IBuildingView> each : types.entrySet())
+        {
+            if (!Set.of("townhall", "warehouse").contains(each.getKey()) && each.getValue().getBuildingLevel() >= 1)
+            {
+                target(targets, "tuto-premiere-" + each.getKey(), null, List.of(), () -> {
+                    loger(key, 5);
+                    HutScreen.open(each.getValue());
+                });
+            }
+        }
+        targets.add(new UiScenarios.Target("tuto-bandeau", SETTLE, () -> {
+            loger(key, 5);
+            mc.setScreen(null);
+            Bandeaux.montrer("Tes habitants sont logés", "+1 caisse de bois", false);
+        }));
+        targets.add(new UiScenarios.Target("tuto-bandeau-grand", SETTLE, () -> {
+            loger(key, 5);
+            mc.setScreen(null);
+            Bandeaux.montrer("Ta ville passe au niveau 2", "Nouveaux bâtiments au catalogue", true);
+        }));
+    }
+
+    private static void target(final List<UiScenarios.Target> targets, final String target, @Nullable final String tip, final List<Clic> steps,
+      final Runnable open)
+    {
+        targets.add(new UiScenarios.Target(target, SETTLE, () -> {
+            open.run();
+            name = target;
+            attendu = tip;
+            clics = steps;
+            ticks = 0;
+            bulle = null;
+            avant = null;
+        }));
+    }
+
+    // --- States ---
+
+    private static void sansVille()
+    {
+        ClientTutorial.setSuspended(false);
+        Conseils.oublier();
+        ClientTutorial.apply(new TutorialSyncPayload("", "", true, false, false, Map.of(), Set.of(), Set.of(), Set.of(), Set.of(), Parcours.FONDER, 0));
+    }
+
+    private static void loger(final String key, final int maisons)
+    {
+        final List<Integer> levels = new ArrayList<>();
+        for (int i = 0; i < maisons; i++)
+        {
+            levels.add(0);
+        }
+        etat(key, Map.of("townhall", List.of(1), "warehouse", List.of(1), "residence", levels), Set.of(), Set.of("townhall", "warehouse"),
+          Set.of(Parcours.FONDER, Parcours.DIRIGER, Parcours.STOCK), maisons >= Parcours.HABITATIONS ? Parcours.OR : Parcours.LOGER);
+    }
+
+    private static void etat(final String key, final Map<String, List<Integer>> batiments, final Set<String> actions, final Set<String> ouverts,
+      final Set<String> payes, final String suivi)
+    {
+        ClientTutorial.setSuspended(false);
+        Conseils.oublier();
+        ClientTutorial.apply(new TutorialSyncPayload(key, "Bourg-Épine", true, false, false, batiments, actions, ouverts, payes, Set.of(), suivi, 0));
+    }
+
+    private static void construction(final String type)
+    {
+        final Minecraft mc = Minecraft.getInstance();
+        StructurePacks.ensureSelectedPack();
+        StylePacks.ensureOfferedSelection();
+        final StructurePackMeta pack = StructurePacks.getSelectedPack();
+        CatalogueIndex.of(pack.getName(), mc.level.registryAccess()).thenAcceptAsync(entries -> entries.stream()
+          .filter(e -> type.equals(e.buildingId())).findFirst().ifPresent(entry -> {
+              if (BuildMode.begin(entry, 0))
+              {
+                  mc.setScreen(new BuildModeScreen(type));
+              }
+          }), mc);
+    }
+
+    private static void clic(final Screen screen, final String anchor)
+    {
+        final Anchors.Rect r = Anchors.get(anchor);
+        if (r == null)
+        {
+            lignes.add("    ! clic : ancre " + anchor + " absente");
+            return;
+        }
+        final var result = SimulatedMouse.click(screen, r.x() + r.width() / 2.0, r.y() + r.height() / 2.0);
+        lignes.add("    clic " + anchor + (result.pressed() ? " passé au jeu" : " ! avalé par le tuto"));
+    }
+
+    // --- Checks ---
+
+    @SubscribeEvent
+    public static void onTick(final ClientTickEvent.Post event)
+    {
+        if (name == null)
+        {
+            return;
+        }
+        final Minecraft mc = Minecraft.getInstance();
+        final Screen screen = mc.screen;
+        ticks++;
+        for (final Clic each : clics)
+        {
+            if (each.tick() == ticks && screen != null)
+            {
+                each.action().accept(screen);
+            }
+        }
+        try
+        {
+            if (ticks == CHECK_AT)
+            {
+                controler(mc, screen);
+            }
+            else if (ticks == HOVER_AT && bulle != null && avant != null)
+            {
+                final int[] apres = pixels(mc, bulle);
+                int differents = 0;
+                for (int i = 0; i < avant.length; i++)
+                {
+                    if (avant[i] != apres[i])
+                    {
+                        differents++;
+                    }
+                }
+                lignes.add(differents == 0 ? "    souris : identique" : "    ! souris : " + differents + " pixels changent sous la souris");
+                DevOverrides.hover = new int[] {-1000, -1000};
+                ecrire();
+                name = null;
+            }
+        }
+        catch (final RuntimeException e)
+        {
+            lignes.add("    ! erreur " + e);
+            ecrire();
+            name = null;
+        }
+    }
+
+    private static void controler(final Minecraft mc, @Nullable final Screen screen)
+    {
+        final int w = mc.getWindow().getGuiScaledWidth();
+        final int h = mc.getWindow().getGuiScaledHeight();
+        lignes.add(0, name + "_" + mc.getWindow().getWidth() + "x" + mc.getWindow().getHeight() + "_s" + (int) mc.getWindow().getGuiScale());
+        final Conseil conseil = Conseils.dernier(screen);
+        if (conseil == null)
+        {
+            lignes.add(attendu == null ? "    aucun conseil" : "    ! attendu " + attendu + ", aucun conseil");
+            ecrire();
+            name = null;
+            return;
+        }
+        lignes.add((attendu == null || attendu.equals(conseil.id()) ? "    conseil " : "    ! attendu " + attendu + ", conseil ") + conseil.id());
+        final Bulle.Rendu rendu = Conseils.dernierRendu(screen);
+        if (rendu.bulle() == null)
+        {
+            lignes.add(conseil.texte() == null ? "    cadre seul" : "    ! phrase sans bulle");
+            if (rendu.cible() != null && (rendu.cible().x() < 0 || rendu.cible().y() < 0 || rendu.cible().x() + rendu.cible().width() > w
+              || rendu.cible().y() + rendu.cible().height() > h))
+            {
+                lignes.add("    ! cadre hors de l'écran");
+            }
+            ecrire();
+            name = null;
+            return;
+        }
+        final Box b = rendu.bulle();
+        lignes.add(rendu.cible() != null && b.intersects(rendu.cible()) ? "    ! bulle sur la cible" : "    hors-cible");
+        lignes.add(b.x() >= 0 && b.y() >= 0 && b.x() + b.width() <= w && b.y() + b.height() <= h ? "    dans-ecran" : "    ! bulle hors de l'écran " + b);
+        lignes.add(entier(conseil.texte(), rendu.lignes()) ? "    texte-entier" : "    ! texte coupé : " + rendu.lignes());
+        final int largeur = Bulle.interieur(b.width());
+        for (final String line : rendu.lignes())
+        {
+            if (mc.font.width(line) > largeur + Bulle.CROIX_PLACE)
+            {
+                lignes.add("    ! ligne plus large que la bulle : " + line);
+            }
+        }
+        bulle = b;
+        avant = pixels(mc, b);
+        DevOverrides.hover = new int[] {b.x() + b.width() / 2, b.y() + b.height() / 2};
+    }
+
+    /**
+     * Every word of the sentence (and of the small line) is in the drawn lines, in order.
+     */
+    static boolean entier(@Nullable final String texte, final List<String> drawn)
+    {
+        if (texte == null)
+        {
+            return true;
+        }
+        final String all = String.join(" ", drawn).replaceAll("\\s+", " ");
+        int from = 0;
+        for (final String word : texte.split("\\s+"))
+        {
+            final int at = all.indexOf(word, from);
+            if (at < 0)
+            {
+                return false;
+            }
+            from = at + word.length();
+        }
+        return true;
+    }
+
+    private static int[] pixels(final Minecraft mc, final Box b)
+    {
+        final double scale = mc.getWindow().getGuiScale();
+        final int x0 = (int) Math.round(b.x() * scale);
+        final int y0 = (int) Math.round(b.y() * scale);
+        final int x1 = Math.min(mc.getWindow().getWidth(), (int) Math.round((b.x() + b.width()) * scale));
+        final int y1 = Math.min(mc.getWindow().getHeight(), (int) Math.round((b.y() + b.height()) * scale));
+        try (NativeImage image = Screenshot.takeScreenshot(mc.getMainRenderTarget()))
+        {
+            final int[] out = new int[Math.max(0, (x1 - x0) * (y1 - y0))];
+            int i = 0;
+            for (int y = y0; y < y1; y++)
+            {
+                for (int x = x0; x < x1; x++)
+                {
+                    out[i++] = image.getPixelRGBA(x, y);
+                }
+            }
+            return out;
+        }
+    }
+
+    private static void ecrire()
+    {
+        final Path file = Minecraft.getInstance().gameDirectory.toPath().resolve("uishot").resolve("tuto-controle.txt");
+        try
+        {
+            Files.write(file, lignes, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+        }
+        catch (final IOException e)
+        {
+            InterregneMod.LOGGER.warn("TutoShots : rapport non écrit", e);
+        }
+        lignes.clear();
+    }
+}
