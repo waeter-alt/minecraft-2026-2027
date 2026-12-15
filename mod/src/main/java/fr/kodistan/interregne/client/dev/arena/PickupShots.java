@@ -1,7 +1,9 @@
 package fr.kodistan.interregne.client.dev.arena;
 
 import fr.kodistan.interregne.arena.ArenaBonuses;
+import fr.kodistan.interregne.arena.ArenaCommonParts;
 import fr.kodistan.interregne.arena.ArenaItemParts;
+import fr.kodistan.interregne.arena.ArenaPedestalDraw;
 import fr.kodistan.interregne.arena.ArenaPickupParts;
 import fr.kodistan.interregne.arena.ArenaPickups;
 import fr.kodistan.interregne.arena.ArenaRewards;
@@ -34,8 +36,8 @@ import java.util.UUID;
  * <ul>
  *   <li>{@code arene-hud-bonus}: the PvP HUD with the four bonuses at once (Hâte, Bond, Rage, Bouclier), and the
  *   ammunition near its cap. The red of a bonus about to end is in {@code arene-hud}.</li>
- *   <li>{@code arene-socle}: four pedestals put in the test world in front of the player: a small crystal, a Rage, a
- *   golden one with its rare item, and a large crystal coming back (its ring half full).</li>
+ *   <li>{@code arene-socle}: four pedestals put in the test world in front of the player: a red heart, a Rage, a
+ *   golden pedestal with its rare item, and a golden heart coming back (its ring half full).</li>
  *   <li>{@code arene-objets} (retours 1, point 10): the hotbar with the five arena items, and the bonus stack with the
  *   three new effects (Invisibilité, Vampirisme, Peau de fer); with it, {@code arene-objet-<id>}, the tooltip of each
  *   item alone ({@code grenade}, {@code fumigene}, {@code fiole_foudre}, {@code perle_saut}, {@code totem}).</li>
@@ -174,10 +176,10 @@ public final class PickupShots
         }
         mc.player.setXRot(22);
         final UUID id = mc.player.getUUID();
-        final String golden = ArenaRewards.ids().isEmpty() ? BuiltInRegistries.ITEM.getKey(ArenaPickupParts.CRYSTAL_LARGE.get()).toString()
+        final String golden = ArenaRewards.ids().isEmpty() ? BuiltInRegistries.ITEM.getKey(ArenaCommonParts.GOLDEN_HEART_ITEM.get()).toString()
           : BuiltInRegistries.ITEM.getKey(ArenaRewards.get(ArenaRewards.ids().getFirst()).getItem()).toString();
-        final String small = BuiltInRegistries.ITEM.getKey(ArenaPickupParts.CRYSTAL_SMALL.get()).toString();
-        final String large = BuiltInRegistries.ITEM.getKey(ArenaPickupParts.CRYSTAL_LARGE.get()).toString();
+        final String red = BuiltInRegistries.ITEM.getKey(ArenaCommonParts.HEART_ITEM.get()).toString();
+        final String yellow = BuiltInRegistries.ITEM.getKey(ArenaCommonParts.GOLDEN_HEART_ITEM.get()).toString();
         server.execute(() -> {
             final ServerPlayer player = server.getPlayerList().getPlayer(id);
             if (player == null)
@@ -188,10 +190,10 @@ public final class PickupShots
             final Direction facing = player.getDirection();
             final Direction side = facing.getClockWise();
             final BlockPos front = player.blockPosition().relative(facing, 6);
-            put(level, front.relative(side, -3), small, ArenaPickups.COMMON, 0, 0, false);
+            put(level, front.relative(side, -3), red, ArenaPedestalDraw.color(ArenaPedestalDraw.HEART), 0, 0, false);
             put(level, front.relative(side, -1), "bonus:rage", ArenaPickups.EPIC, 0, 0, false);
             put(level, front.relative(side, 1), golden, ArenaPickups.LEGENDARY, 0, 0, true);
-            put(level, front.relative(side, 3), large, ArenaPickups.RARE, 400, 900, false);
+            put(level, front.relative(side, 3), yellow, ArenaPedestalDraw.color(ArenaPedestalDraw.GOLDEN_HEART), 400, 900, false);
         });
     }
 

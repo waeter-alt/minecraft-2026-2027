@@ -82,7 +82,7 @@ public final class ArenaKitTests
               ArenaKits.parseForTest(ArenaKit.BASE, """
                 {"nom": "Base", "icone": "minecraft:iron_sword", "prix": 0, "ordre": 0,
                  "objets": [{"case": "barre:0", "pile": {"id": "minecraft:iron_sword"}}, {"case": "barre:1", "pile": {"id": "minecraft:bow"}},
-                   {"case": "barre:2", "pile": {"id": "minecraft:bread", "count": 4}}, {"case": "tete", "pile": {"id": "minecraft:leather_helmet"}},
+                   {"case": "tete", "pile": {"id": "minecraft:leather_helmet"}},
                    {"case": "torse", "pile": {"id": "minecraft:leather_chestplate"}}, {"case": "jambes", "pile": {"id": "minecraft:leather_leggings"}},
                    {"case": "pieds", "pile": {"id": "minecraft:leather_boots"}}]}"""),
               ArenaKits.parseForTest(ARCHER, """

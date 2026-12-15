@@ -2,6 +2,7 @@ package fr.kodistan.interregne.arena;
 
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.arena.entity.ArenaCrateEntity;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -20,7 +21,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 import java.util.function.Supplier;
 
 /**
- * Airdrops in the open arenas (T12, mod/docs/mode-pvp.md, 5.7): the crate's entity type, the arena's clock and
+ * Airdrops in the arenas (T12, mod/docs/mode-pvp.md, 5.7): the crate's entity type, the arena's clock and
  * closing, and {@code /arene dev largage}.
  */
 public final class ArenaAirdropParts
@@ -53,12 +54,17 @@ public final class ArenaAirdropParts
 
         NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, event -> ArenaAirdrops.clear());
         ArenaCommands.addDev("largage", () -> Commands.literal("largage")
-          .executes(context -> devDrop(context, false))
-          .then(Commands.literal("ici").executes(context -> devDrop(context, true))));
+          .executes(context -> devDrop(context, false, 0))
+          .then(Commands.literal("ici").executes(context -> devDrop(context, true, 0)))
+          .then(Commands.literal("zone").then(Commands.argument("numero", IntegerArgumentType.integer(1))
+            .executes(context -> devDrop(context, false, IntegerArgumentType.getInteger(context, "numero"))))));
     }
 
-    /** {@code /arene dev largage}: an airdrop now at one of the zones; {@code ici}: the crate on the ground next to you. */
-    private static int devDrop(final CommandContext<CommandSourceStack> context, final boolean here)
+    /**
+     * {@code /arene dev largage}: an airdrop now at one of the zones; {@code zone <numero>}: at this one of the arena's
+     * file; {@code ici}: next to you (the crate on the ground, or in a closed arena the chest under the floor).
+     */
+    private static int devDrop(final CommandContext<CommandSourceStack> context, final boolean here, final int number)
     {
         final ServerPlayer player = ArenaCommands.devPlayer(context);
         if (player == null)
@@ -72,27 +78,35 @@ public final class ArenaAirdropParts
             context.getSource().sendFailure(Component.translatable("interregne.arena.dev.no_arena"));
             return 0;
         }
-        if (arena.kind() != ArenaDefinition.Kind.OUVERTE)
-        {
-            context.getSource().sendFailure(Component.literal("Arène fermée : pas de largage (le socle doré y porte les objets rares)"));
-            return 0;
-        }
         final ServerLevel level = player.serverLevel();
-        if (here)
+        final BlockPos ahead = player.blockPosition().relative(player.getDirection(), 2);
+        if (here && arena.kind() == ArenaDefinition.Kind.OUVERTE)
         {
-            final BlockPos at = player.blockPosition().relative(player.getDirection(), 2).above(3);
-            ArenaCommands.devLog(context.getSource(), "coffre de largage posé en " + at.toShortString());
-            if (ArenaAirdrops.place(level, arena, at, false) == null)
+            ArenaCommands.devLog(context.getSource(), "coffre de largage posé en " + ahead.above(3).toShortString());
+            if (ArenaAirdrops.place(level, arena, ahead.above(3), false) == null)
             {
                 return 0;
             }
         }
         else
         {
-            final BlockPos zone = ArenaAirdrops.launch(level, arena);
+            final BlockPos zone;
+            if (here)
+            {
+                zone = ArenaAirdrops.launch(level, arena, ahead) ? ahead : null;
+            }
+            else if (number > 0 && number <= arena.dropZones().size())
+            {
+                final BlockPos asked = arena.dropZones().get(number - 1);
+                zone = ArenaAirdrops.launch(level, arena, asked) ? asked : null;
+            }
+            else
+            {
+                zone = number == 0 ? ArenaAirdrops.launch(level, arena) : null;
+            }
             if (zone == null)
             {
-                context.getSource().sendFailure(Component.literal("Aucune zone de largage dans " + arena.id()));
+                context.getSource().sendFailure(Component.literal("Aucune zone de largage utilisable dans " + arena.id()));
                 return 0;
             }
             ArenaCommands.devLog(context.getSource(), "largage en " + zone.toShortString());

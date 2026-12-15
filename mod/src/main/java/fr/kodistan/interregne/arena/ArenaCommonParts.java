@@ -30,8 +30,8 @@ import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 
 /**
- * Registration of the common items (mod/docs/arenes-gameplay.md, 5): arena equipment, bounty, series rewards, life
- * shards, hit marker, Frenzy. Its DeferredRegisters and its hooks into the shared points, called once from
+ * Registration of the common items (mod/docs/arenes-gameplay.md, 5): arena equipment, bounty, series rewards, the
+ * hearts (those of the dead and the models of the pedestals'), hit marker, Frenzy. Its DeferredRegisters and its hooks into the shared points, called once from
  * {@link ArenaRegistries}; the dev commands {@code /arene dev prime}, {@code serie <n>}, {@code eclat}.
  */
 public final class ArenaCommonParts
@@ -50,8 +50,9 @@ public final class ArenaCommonParts
              .fireImmune()
              .build("arena_life_shard"));
 
-    /** Only for the look of the shard and the leader's crown: never given to a player. */
-    public static final DeferredItem<Item> LIFE_SHARD_ITEM = ITEMS.registerSimpleItem("arena_life_shard");
+    /** Only for the look of the hearts and the leader's crown: never given to a player. */
+    public static final DeferredItem<Item> HEART_ITEM = ITEMS.registerSimpleItem("arena_heart");
+    public static final DeferredItem<Item> GOLDEN_HEART_ITEM = ITEMS.registerSimpleItem("arena_heart_gold");
     public static final DeferredItem<Item> CROWN_ITEM = ITEMS.registerSimpleItem("arena_crown");
 
     /** Where the hit markers go: the player's client, or a GameTest's list. */

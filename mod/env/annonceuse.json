@@ -1,0 +1,11 @@
+{
+  "pourquoi": "Le tri de atelier/arenePVP/sorted a mis des quintuplés parmi les quadruplés et un vrai quadruplé dans _a_verifier. Mesures : mod/tools/transcrire_annonceuse.py, tableau dans mod/docs/arenes-retours-3/annonceuse.md.",
+  "fichiers": {
+    "_a_verifier/clip_001.wav": "quadruple",
+    "quadruplé/quadruplé2.wav": "quintuple",
+    "quadruplé/quadruplé3.wav": "quintuple",
+    "quadruplé_ennemi/quadruplé_ennemi2.wav": "quintuple_ennemi",
+    "quadruplé_ennemi/quadruplé_ennemi3.wav": "quintuple_ennemi"
+  },
+  "exclus": []
+}

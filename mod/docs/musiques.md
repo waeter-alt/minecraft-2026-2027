@@ -2,7 +2,7 @@
 
 Ce document dit comment la musique du jeu est branchée, comment ajouter un morceau, et ce qui reste à vérifier en jeu. Le code est dans `mod/src/main/java/fr/kodistan/interregne/music/` (logique pure et serveur) et `client/music/` (lecture).
 
-> **État (2026-12-02)** : la mécanique est complète et testée par JUnit. Thème de la cité publié. La pool **colonie est abandonnée** (décision de Duncan) : plus aucun morceau dedans, donc une colonie joue la musique de Minecraft comme partout ailleurs. La pool **arène** a un morceau par arène (`TrackPools.ARENA_TRACKS`), joué en boucle tant qu'on est dans l'arène : Ténèbres = megalomaniac, Piège = spider_eggs, Feu = karacho, Jungle = starjunk_lx_777, Abysses = starjunk_groove_district, Portes = starjunk_grimestar, Croissant = blizzard_kalopsia. **La lecture réelle n'a pas été vérifiée en jeu** (voir la liste à la fin).
+> **État (2026-12-02)** : la mécanique est complète et testée par JUnit. Thème de la cité publié. La pool **colonie est abandonnée** (décision de Duncan) : plus aucun morceau dedans, donc une colonie joue la musique de Minecraft comme partout ailleurs. La pool **arène** a un morceau par arène (`TrackPools.ARENA_TRACKS`), joué en boucle (voir « Boucles des morceaux d'arène ») tant qu'on est dans l'arène : Ténèbres = megalomaniac, Piège = spider_eggs, Feu = karacho, Jungle = starjunk_lx_777, Abysses = starjunk_groove_district, Portes = starjunk_grimestar, Croissant = blizzard_kalopsia. **La lecture réelle n'a pas été vérifiée en jeu** (voir la liste à la fin).
 
 ## Qui décide de la musique
 
@@ -49,7 +49,7 @@ Il y a deux `sounds.json` qui se fusionnent :
    ./gradlew publishMusique -Pfichier="C:/chemin/village_de_kakariko.ogg" -Ppool=cite -Pnom=village_kakariko
    ```
 
-   - `-Ppool` : `cite`, `colonie`, `creatif` ou `minijeu`.
+   - `-Ppool` : `cite`, `colonie`, `creatif`, `minijeu` ou `arene`. Un morceau d'arène a en plus besoin de ses points de boucle : `syncEnv`, puis `python tools/boucles_musique.py`, et commiter `music_loops.json`.
    - `-Pnom` : minuscules, chiffres et `_`. Ne jamais commencer par `placeholder_`.
    - `-Pvolume=0.8` (optionnel) : si le morceau est plus fort que les autres et qu'on ne veut pas le retoucher.
 3. La commande envoie le `.ogg` dans la release GitHub **`env-musiques`**, écrit `launcher/pack/interregne/musiques/assets/interregne/sounds/music/<pool>/<nom>.ogg.pw.toml` (URL + empreinte SHA-256), ajoute l'entrée `music.<pool>.<nom>` au `sounds.json` du pack et écrit la **durée** du morceau (voir « Durées des morceaux ») dans `mod/src/main/resources/data/interregne/musiques/durees.json`.
@@ -111,17 +111,44 @@ ffmpeg -i source.mp3 -af "silenceremove=start_periods=1:start_threshold=-50dB,ar
 | Pool | Morceau | Statut | Fichier joué |
 |---|---|---|---|
 | `cite` | `music.cite.commons_classic` | **définitif** (2 min 03 s) | `interregne:music/cite/commons_classic` : « Wizard City – Commons Classic », Wizard101 OST (Ambiance 101 sur YouTube, `6QJC0l-W-FU`). Début et fin à faible volume (≈ -33 / -38 dB de moyenne contre le reste du morceau) : la boucle peut avoir un creux audible, à écouter en jeu. |
-| `arene` | `music.arene.megalomaniac` | **définitif** (4 min 12 s) | « Megalomaniac », KMFDM (recherche YouTube « KMFDM Megalomaniac »), 129 BPM |
-| `arene` | `music.arene.spider_eggs` | **définitif** (4 min 53 s) | « Spider Eggs », KMFDM, bande-son du jeu Spider-Man 2 (2004), 129 BPM, avec une respiration vers la 2ᵉ minute (YouTube `aohC_oMtuh0`) |
-| `arene` | `music.arene.karacho` | **définitif** (2 min 37 s) | « Karacho », KMFDM, même jeu, 123 BPM (YouTube `MvDdUxQVUk0`) |
-| `arene` | `music.arene.starjunk_lx_777` | **définitif** (2 min 39 s) | Starjunk 95, « LX-777 (Lunar Data) », 112 BPM (YouTube `u6BKXEuXIvU`) |
-| `arene` | `music.arene.starjunk_grimestar` | **définitif** (2 min 40 s) | Portes. Starjunk 95, « Grimestar » (YouTube `_xyrVkPCr_w`) |
-| `arene` | `music.arene.starjunk_groove_district` | **définitif** (2 min 59 s) | Abysses. Starjunk 95, « Groove District » (YouTube `9EKUSdfVhyU`) |
-| `arene` | `music.arene.blizzard_kalopsia` | **définitif** (3 min 47 s) | Croissant de glace. The Blizzard, « Kalopsia » (YouTube `FU644-9zVjM`) |
+| `arene` | `music.arene.megalomaniac` | **définitif** (4 min 12 s) | « Megalomaniac », KMFDM (recherche YouTube « KMFDM Megalomaniac »), 128 BPM |
+| `arene` | `music.arene.spider_eggs` | **définitif** (4 min 53 s) | « Spider Eggs », KMFDM, bande-son du jeu Spider-Man 2 (2004), 128 BPM, avec une respiration vers la 2ᵉ minute (YouTube `aohC_oMtuh0`) |
+| `arene` | `music.arene.karacho` | **définitif** (2 min 37 s) | « Karacho », KMFDM, même jeu, 124 BPM (YouTube `MvDdUxQVUk0`) |
+| `arene` | `music.arene.starjunk_lx_777` | **définitif** (2 min 39 s) | Starjunk 95, « LX-777 (Lunar Data) », 170 BPM (YouTube `u6BKXEuXIvU`) |
+| `arene` | `music.arene.starjunk_grimestar` | **définitif** (2 min 40 s) | Portes. Starjunk 95, « Grimestar », 140 BPM (YouTube `_xyrVkPCr_w`) |
+| `arene` | `music.arene.starjunk_groove_district` | **définitif** (2 min 59 s) | Abysses. Starjunk 95, « Groove District », 125 BPM (YouTube `9EKUSdfVhyU`) |
+| `arene` | `music.arene.blizzard_kalopsia` | **définitif** (3 min 47 s) | Croissant de glace. The Blizzard, « Kalopsia », 135 BPM (YouTube `FU644-9zVjM`) |
 | `creatif` | `music.creatif.aria_math`, `biome_fest`, `blind_spots`, `dreiton`, `haunt_muskie`, `taswell` | définitif | `minecraft:music/game/creative/*` (les 6 morceaux propres au mode créatif) |
 | `minijeu` | `music.minijeu.stand_de_tir` | définitif (choisi par Duncan, 62 s, publié en release `env-musiques`) | `interregne:music/minijeu/stand_de_tir` (pack de musiques) |
 
 La pool `colonie` est vide exprès (abandonnée) : les anciens morceaux Minecraft provisoires ont été retirés du `sounds.json` du mod.
+
+## Boucles des morceaux d'arène
+
+Un morceau d'arène joue son intro **une seule fois**, puis tourne sans fin entre deux points calés sur des mesures entières, avec un fondu enchaîné de 50 ms à puissance constante. L'outro et le fondu final ne sont jamais joués. **Les fichiers `.ogg` ne sont ni modifiés ni republiés** : la boucle se fait à la lecture.
+
+| Quoi | Où |
+|---|---|
+| Points de chaque morceau (`sha256`, `sampleRate`, `frames`, `loopStart`, `loopEnd`, `crossfade` en échantillons, `bpm`, `bars`) | `assets/interregne/music_loops.json` |
+| Mesure du tempo, choix des points, contrôle du raccord | `mod/tools/boucles_musique.py` |
+| Lecture | `client/music/LoopedPcm` (les échantillons), `LoopedAudioStream` (le flux), `ZoneMusicInstance.getStream` |
+
+```
+python tools/boucles_musique.py              # depuis mod/ : choisit les points, écrit music_loops.json
+python tools/boucles_musique.py --verifier   # recontrôle les points écrits, code 1 si un morceau échoue
+```
+
+Les deux écrivent, hors git, 5 s avant et 5 s après chaque jonction, telles qu'on les entend, dans `.claude/oneshot/arenes-retours-3/boucles/` (`--extraits` pour un autre dossier). numpy et soundfile suffisent.
+
+**Comment les points sont choisis** : le tempo vient du peigne de l'enveloppe d'attaques, la grille est recalée sur les attaques, et le temps fort est la phase sur 4 où le morceau change le plus. Parmi les paires de barres séparées d'un nombre de mesures multiple de 4 (au moins la moitié du morceau sans intro ni outro, 32 mesures au minimum), celles dont les 4 mesures avant et après se ressemblent le plus sont calées à l'échantillon sur la forme d'onde ; celle qui se raccorde le mieux l'emporte.
+
+**Ce que le contrôle exige**, avec des seuils pris sur le morceau lui-même : saut d'échantillon aux coutures sous le 99e centile des sauts du morceau ; écart d'énergie (200 ms de part et d'autre) entre le 5e et le 95e centile de ses barres ordinaires ; écart de spectre sous leur 75e centile ; longueur de boucle égale à un nombre entier de mesures à 10 ms près. Si un morceau échoue, on change de paire, jamais de seuil.
+
+**Si le fichier change** (nouvelle publication) : le `sha256` ne correspond plus, le jeu l'écrit en avertissement et rejoue le morceau entier depuis le début comme avant. Relancer le script. Le test `MusicLoopsTest` échoue tant que les points ne suivent pas la fiche `.ogg.pw.toml`.
+
+**Au journal du client** : « Musique « music.arene.x » en boucle : … » à l'ouverture, puis « raccord passé, retour au début de boucle » à chaque tour. Un client de test caché est muet et le moteur n'ouvre alors aucun son : `ZoneMusicInstance` ouvre lui-même le flux, une fois par morceau, et le lit jusqu'après le raccord.
+
+Le thème de la cité n'a pas de points : il reprend au début comme avant.
 
 ## La zone de la cité impériale
 
@@ -144,6 +171,7 @@ La zone de la colonie telle que MineColonies la connaît (celle qui déclenche d
 ## Tests
 
 - **JUnit** : `CiteGeneratorMusicZoneTest` (sur le vrai plan : hors zone jusqu'aux 3/4 du pont, dedans ensuite jusqu'à la fontaine, sortie 8 blocs plus au sud, chaque autre porte de l'enceinte dedans à 5 blocs du mur et dehors à 7), `FadeTest` (montée en 40 ticks, descente en 60, jamais plus d'un pas par tick), et dans `mod/src/test/java/fr/kodistan/interregne/music/` : priorités mini-jeu > cité > colonie > survie, morceau d'un mini-jeu (le sien, sinon le premier de la pool, sinon silence), zone carrée et hystérésis, pause avant le retour de la musique de Minecraft, source sans morceau qui ne gagne jamais, pool lue depuis les noms d'événements, règle des placeholders, tirage sans répétition immédiate, courbe du fondu, envoi des deux paquets.
+- **Boucles** (`mod/src/test/java/fr/kodistan/interregne/client/music/`) : échantillons exacts de part et d'autre de la jonction, gains du fondu, plusieurs tours ; chaque piste d'arène publiée a des points pour son `sha256` ; là où `syncEnv` a posé les fichiers, ils sont décodés par le décodeur du jeu et lus jusqu'après le raccord.
 - **Commande de debug client** :
   - `/musique` : source active, zone de la cité (et distance au bord), colonie, mini-jeu en cours (et son morceau), pool, piste en cours (ou délai avant la prochaine), état de la musique de Minecraft, curseur Musique ;
   - `/musique pistes` : toutes les pools, placeholders marqués ;

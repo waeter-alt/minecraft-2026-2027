@@ -18,6 +18,7 @@ import fr.kodistan.interregne.politics.Influence;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -89,6 +90,7 @@ public final class ArenaObjectiveTests
             ArenaLayouts.clearOverride(ARENA);
             ArenaObjectives.resetForTest(level);
             ArenaObjectives.manualForTest(false);
+            ArenaObjectives.submergedForTest(null);
             ArenaCamps.setResolver(null);
             for (final ServerPlayer player : players)
             {
@@ -223,6 +225,63 @@ public final class ArenaObjectiveTests
             setup.tick(1);
             helper.assertTrue(ArenaObjectives.hillPlace("forge", 0) != third, "pas déplacée après "
               + Config.ARENA_OBJECTIVE_TIMEOUT_SECONDS.get() + " s sans personne");
+            setup.cleanup();
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A drowned place (the Feu's rising lava): no hill is put on it; a hill in play that it reaches, open or waiting,
+     * leaves at once and keeps its wait; with every place drowned, none opens and one in play stays where it is.
+     */
+    @GameTest(template = "empty", batch = "arene_objectif_noyee", timeoutTicks = 400)
+    public static void aDrownedHillMovesAway(final GameTestHelper helper)
+    {
+        final List<BlockPos> places = List.of(new BlockPos(-40, Y, -40), new BlockPos(-30, Y, -40), new BlockPos(-40, Y, -30));
+        final JsonObject options = new JsonObject();
+        options.addProperty("rayon", 2);
+        options.addProperty("hauteur", 3);
+        run(helper, objective("forge", ArenaObjectives.ZONE, places, options), 1, setup -> {
+            final ServerPlayer alone = setup.players().get(0);
+            ArenaObjectives.submergedForTest(pos -> true);
+            setup.tick(1);
+            helper.assertTrue(ArenaObjectives.hillCount("forge") == 0, "une colline posée alors que tout est noyé");
+
+            ArenaObjectives.submergedForTest(places.get(1)::equals);
+            setup.tick(1);
+            final int first = ArenaObjectives.hillPlace("forge", 0);
+            helper.assertTrue(first == 0 || first == 2, "colline posée sur la case noyée : " + first);
+            final float height = ArenaEvents.state(alone).extra().getList(ArenaObjectives.EXTRA_LIST, Tag.TAG_COMPOUND)
+              .getCompound(0).getFloat("hauteur");
+            helper.assertTrue(height == 3, "hauteur de la zone non envoyée : " + height);
+
+            setup.stand(alone, places.get(first));
+            setup.tick(40);
+            helper.assertTrue(ArenaObjectives.hillProgress(setup.level(), "forge", 0) > 0, "la barre n'est pas montée");
+            ArenaObjectives.submergedForTest(places.get(first)::equals);
+            setup.tick(1);
+            final int second = ArenaObjectives.hillPlace("forge", 0);
+            helper.assertTrue(second != first, "la colline noyée reste à sa place");
+            helper.assertTrue(ArenaObjectives.hillProgress(setup.level(), "forge", 0) == 0, "la barre suit la colline déplacée");
+            helper.assertTrue(ArenaObjectives.hillWait("forge", 0) == 0, "déplacée pour noyade, elle doit rester ouverte");
+            helper.assertTrue(ArenaEvents.state(alone).extra().getCompound(ArenaObjectives.EXTRA_ANNOUNCE).getString("cle").equals("moved"),
+              "le déplacement n'est pas annoncé");
+
+            // Every place drowned: it stays, rather than jump each tick
+            ArenaObjectives.submergedForTest(pos -> true);
+            setup.tick(5);
+            helper.assertTrue(ArenaObjectives.hillPlace("forge", 0) == second, "elle saute d'une case noyée à l'autre");
+
+            // Waiting after a capture, then drowned at its next place: moved, the wait goes on
+            ArenaObjectives.submergedForTest(null);
+            helper.assertTrue(ArenaObjectives.trigger(setup.level(), setup.arena(), "forge", alone), "capture forcée refusée");
+            final int next = ArenaObjectives.hillPlace("forge", 0);
+            final int wait = ArenaObjectives.hillWait("forge", 0);
+            helper.assertTrue(wait > 1, "pas d'attente après la capture : " + wait);
+            ArenaObjectives.submergedForTest(places.get(next)::equals);
+            setup.tick(1);
+            helper.assertTrue(ArenaObjectives.hillPlace("forge", 0) != next, "la colline en attente reste sur la case noyée");
+            helper.assertTrue(ArenaObjectives.hillWait("forge", 0) == wait - 1, "son attente change : " + ArenaObjectives.hillWait("forge", 0));
             setup.cleanup();
             helper.succeed();
         });

@@ -10,6 +10,7 @@ Règle d'or : on ne dit pas « c'est fait » sur un changement de gameplay ou d'
 | de la logique serveur sans colonie (paiements, paquets) | GameTests | ~1 min |
 | un écran, un HUD, un menu | UiShot | 1–3 min |
 | un comportement de colonie (production, faim, guerre…) | Scénario | ~36 s par jour de jeu |
+| une arène : rendu, ou action d'un vrai combattant | RouteShot / PlayDriver (section 3 ter) | quelques minutes |
 
 Toutes les commandes se lancent depuis `mod/`, en **Git Bash** (pas PowerShell).
 
@@ -28,6 +29,8 @@ Toutes les commandes se lancent depuis `mod/`, en **Git Bash** (pas PowerShell).
 **Signale qu'un test tourne.** Pendant qu'un build, un serveur ou un client de test tourne, crée le fichier `.claude/testing.flag` à la racine du repo, et supprime-le dès que c'est fini (règle du `CLAUDE.md`). Si ton agent affiche une barre de statut, il peut s'en servir pour indiquer « tests en cours ».
 
 **Client de test en arrière-plan.** Un client lancé avec `INTERREGNE_ARRIERE_PLAN=1` (`INTERREGNE_ARRIERE_PLAN=1 ./gradlew runClient`) s'ouvre caché et ne prend jamais le premier plan ni la souris : il ne capture jamais le curseur, ne se met pas en pause, il est limité à 30 images/s, et il est **muet** : aucun son ni musique (`OptionsArrierePlanMixin` fait lire un volume nul au moteur son, sans toucher aux volumes enregistrés dans `options.txt`, que le prochain client visible retrouve tels quels ; le log du client le confirme par une ligne « Client caché : son coupé » avec le gain OpenAL à 0). Les captures (UiShot, RouteShot, PlayDriver) lisent l'image en mémoire, elles marchent pareil. Elles changent la taille de la fenêtre sans jamais la montrer (`ArrierePlan.redimensionner` : jamais de `glfwRestoreWindow` sur une fenêtre cachée, qui sous Windows la rendait visible et pouvait voler le focus) ; tout nouvel outil de capture qui redimensionne passe par là. La tâche Gradle coupe pour l'occasion l'écran de chargement de NeoForge (`earlyWindowControl` dans `run/client/config/fml.toml`), car il s'ouvre au premier plan avant que le mod ne soit chargé, et le remet au lancement normal suivant. Tout client lancé automatiquement par un agent pendant qu'on utilise le PC doit passer par ce mode : un client de test a déjà pris la souris de Duncan en pleine partie d'un autre jeu en plein écran.
+
+**Un client en arrière-plan est aussi muet.** La tâche Gradle (`runClient`, `runPilote1`, `runPilote2`) met `soundCategory_master:0.0` dans son `options.txt`, garde l'ancien volume dans `volume-avant-muet.txt` à côté, et le remet au lancement visible suivant. Rien à faire dans les scripts. Conséquence à connaître : à volume zéro, Minecraft ne lance aucun son (la lecture est sautée avant d'ouvrir le fichier), donc un client caché ne prouve pas qu'un son ou un flux audio se joue ; les clés de son restent interrogeables (`SoundManager`).
 
 **Lire les logs de Minecraft** : grep les prend pour du binaire, utilise toujours `grep -a`. Lis le log une seule fois à la fin, ne le suis pas en continu.
 
@@ -144,6 +147,28 @@ bash tools/cite_test_world.sh Cite_perf_apres                   # foule hors ent
 ```
 
 `--foule-entites` (script) et `-Pinterregne.fouleEntites=true` (Gradle, runs `server` et `client`) remettent l'ancienne foule en entités, marcheurs qui se promènent compris, et coupent l'envoi de la foule aux clients. Jamais pour un monde publié. Les deux mondes `Cite_perf_*` sont jetables : on les supprime de `run/server/` et `run/client/saves/` après la mesure.
+
+## 3 ter. Arènes : RouteShot et PlayDriver
+
+Les deux ouvrent le monde `Arene Hub` (installé par `./gradlew syncEnv`), depuis `mod/`, client caché et muet, toujours sous le verrou machine (`heavy.sh`) quand un agent les lance. `SOLAS=1` active le shader Solas le temps du client (`run/client/config/iris.properties`, remis ensuite) : sans lui les shaders sont coupés dans le client de test, et un effet visuel n'est pas prouvé pour les joueurs.
+
+**Décor et effets (caméra spectateur, poses fixes)** : `ARENES=feu SOLAS=1 bash ../atelier/scripts/controle-routeshot.sh`. Poses dans `tools/captures-arenes/<arène>.txt`, autres variables (`PASSES`, `POSES_FICHIER`, `OUT`, `SETTLE`) décrites en tête du script.
+
+**Vrai combattant** (capture en cours, jauge, nage, ramassage, tout ce qu'un spectateur ne déclenche pas) : `SOLAS=1 ORDRES=<fichier> bash ../atelier/scripts/pilote-arene.sh`. Le script recopie `Arene Hub` dans `run/client1/saves` (neuf à chaque fois), ouvre le monde, puis envoie les ordres du fichier à PlayDriver (`client/dev/PlayDriver.java`, liste des ordres en tête de classe). La vue est en première personne (`EPAULE=1` garde la vue à l'épaule de ShoulderSurfing, où `look` tourne le joueur mais pas la caméra). Les ordres ne partent qu'environ 2 minutes après l'ouverture : le monde n'a pas de colonie, et UiShot, qui l'ouvre, ferme l'écran affiché quand il renonce à l'attendre. Exemple :
+
+```
+wait 100
+say /execute in minecraft:overworld run tp @s 0.5 200 0.5
+say /gamemode creative
+say /essai arene feu
+waitchat 7000 à l'abri
+wait 300
+state
+shot arene-feu
+quit
+```
+
+Les trois premières lignes après l'attente sont nécessaires : un monde sauvé en spectateur ou dans une dimension d'arène refuse l'entrée. On peut aussi lancer le script sans `ORDRES` et écrire au fur et à mesure dans `run/client1/playdriver/inbox.txt`, une fois `run/client1/uishot/done.txt` écrit (son « ERROR timed out » est normal). Réponses dans `playdriver/outbox.txt`, images dans `playdriver/out/`, journal dans `run/pilote-arene.log`. Finir par `quit`, sinon le client reste ouvert jusqu'au délai du verrou.
 
 ## 4. Scénarios : une colonie qui tourne en accéléré
 

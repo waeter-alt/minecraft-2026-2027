@@ -9,10 +9,13 @@ import java.util.List;
  * the crosshair, about five times its width at rest. Pure, tested without a client (InfluenceSpotlightTest). Every
  * figure is in the arena HUD's scaled space ({@link ArenaHudLayer}).
  * <p>
- * The place is worked out once, when the gauge sets off, from what the last frame drew: the top centre stack, the left
- * column, the kill feed's lines and the vanilla title. There is no fallback under the announcements: that band is
- * already full (announcements, the title's subtitle, the parts under the centre), and none of it reads the boxes
- * declared. When nothing fits, {@link #place} gives null and the gauge grows where it is ({@link #inPlace}).
+ * The place is worked out when the gauge sets off, from what the last frame drew: the top centre stack, the left
+ * column, the kill feed's lines and the vanilla title. From the top down: the stack, an elimination's announcement, the
+ * gauge, the crosshair. The announcement makes way for the gauge above the crosshair (ArenaHudLayer places it over it),
+ * as long as it keeps its smallest size under the stack: that bottom is counted with the stack's. There is no fallback
+ * under the crosshair: that band is already full (the title's subtitle, the parts under the centre), and none of it
+ * reads the boxes declared. When nothing fits, {@link #place} gives null and the gauge grows where it is
+ * ({@link #inPlace}), beside the announcement.
  * <p>
  * The kill feed is drawn after the gauge and steps down under the boxes declared before it ({@link #dodge}). A place
  * that leaves the feed where it is comes first; one where the feed has to step down below the gauge comes next.
@@ -73,12 +76,15 @@ public final class InfluenceSpotlight
      * @param width       the screen's width
      * @param height      the screen's height
      * @param aimY        the crosshair's y
-     * @param stackBottom the bottom of the top centre stack, 0 when it is empty
+     * @param stackBottom the lowest of the top centre stack and of an announcement at its smallest, 0 without either
      * @param column      the left column (bonuses and the gauge's place at rest), null when empty
      * @param feed        the kill feed's lines as drawn
      * @param title       the vanilla title's band when one is shown, else null
+     * @param announcement an elimination's announcement as drawn this frame, else null: the gauge grown where it is stops
+     *                    short of it
      */
-    public record Scene(int width, int height, int aimY, int stackBottom, @Nullable Rect column, List<Rect> feed, @Nullable Rect title)
+    public record Scene(int width, int height, int aimY, int stackBottom, @Nullable Rect column, List<Rect> feed, @Nullable Rect title,
+      @Nullable Rect announcement)
     {
     }
 
@@ -140,8 +146,9 @@ public final class InfluenceSpotlight
 
     /**
      * The gauge grown where it is, top left, when {@link #place} found nothing: as wide as wanted, short of the feed's
-     * lines beside it, of the top centre stack when it comes down that far, of the vanilla title and of the aim; never
-     * narrower than at rest.
+     * lines beside it, of an announcement and of the vanilla title, and of the middle of the screen when the top centre
+     * stack comes down that far or the gauge itself is as low as the aim (the parts under the crosshair take the middle);
+     * never narrower than at rest.
      */
     public static Rect inPlace(final Scene scene, final int x, final int y, final int restWidth)
     {
@@ -154,7 +161,9 @@ public final class InfluenceSpotlight
                 right = Math.min(right, line.left() - GAP);
             }
         }
-        if (scene.stackBottom() > y - GAP)
+        // Many bonuses bring the gauge down to the crosshair's height, where the middle is taken too: the aim, then the
+        // parts under it
+        if (scene.stackBottom() > y - GAP || bottom > scene.aimY() - AIM_CLEAR)
         {
             right = Math.min(right, (int) (scene.width() * (0.5F - CENTRE_SHARE / 2)) - GAP);
         }
@@ -162,22 +171,22 @@ public final class InfluenceSpotlight
         {
             right = Math.min(right, scene.title().left() - GAP);
         }
-        // Many bonuses bring the gauge down to the crosshair's height: it stops short of the aim
-        if (y < scene.aimY() + AIM_CLEAR && bottom > scene.aimY() - AIM_CLEAR)
+        if (scene.announcement() != null && scene.announcement().overlapsRows(y - GAP, bottom + GAP))
         {
-            right = Math.min(right, scene.width() / 2 - AIM_CLEAR);
+            right = Math.min(right, scene.announcement().left() - GAP);
         }
         return new Rect(x, y, Math.max(right, x + restWidth), bottom);
     }
 
     /**
-     * Whether the place taken is cut now: the top centre stack came down on it, a vanilla title or the column reaches
+     * Whether the place taken is cut now: the top centre stack came within {@link #GAP} of it, a vanilla title or the column reaches
      * it, or the screen got smaller. The gauge then goes back at once rather than jump elsewhere. The feed is not
      * looked at: it steps down under the gauge ({@link #dodge}).
      */
     public static boolean collides(final Rect place, final Scene scene)
     {
-        return scene.stackBottom() > place.top()
+        // The same gap as when it was chosen: an announcement that no longer fits above it moves it
+        return scene.stackBottom() + GAP > place.top()
           || place.hits(scene.title())
           || place.hits(scene.column())
           || place.right() > scene.width() || place.bottom() > scene.height();
@@ -188,6 +197,7 @@ public final class InfluenceSpotlight
     {
         return scene.stackBottom() > place.top() && place.right() > (int) (scene.width() * (0.5F - CENTRE_SHARE / 2)) - GAP
           || place.hits(scene.title())
+          || place.hits(scene.announcement())
           || place.right() > scene.width() || place.bottom() > scene.height();
     }
 

@@ -197,7 +197,6 @@ public final class ArenaBat
             player.displayClientMessage(Component.translatableWithFallback("interregne.arena.bat.broken", "La batte s'est brisée")
               .withStyle(ChatFormatting.GRAY), true);
         }
-        player.level().playSound(null, player.getX(), player.getY(), player.getZ(), net.minecraft.sounds.SoundEvents.ITEM_BREAK, SoundSource.PLAYERS, 0.8F, 1F);
         ArenaHud.push(player);
     }
 

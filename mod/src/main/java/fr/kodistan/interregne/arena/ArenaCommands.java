@@ -241,7 +241,7 @@ public final class ArenaCommands
         return 1;
     }
 
-    /** An airdrop now in an open arena; a golden pedestal in a closed one, where the rare items come that way. */
+    /** An airdrop now, at one of the arena's zones: from the sky in an open arena, out of the floor in a closed one. */
     static int airdrop(final CommandContext<CommandSourceStack> context)
     {
         final ArenaDefinition arena = playedArena(context);
@@ -249,28 +249,13 @@ public final class ArenaCommands
         {
             return 0;
         }
-        final ServerLevel level = context.getSource().getPlayer().serverLevel();
-        final String done;
-        if (arena.kind() == ArenaDefinition.Kind.OUVERTE)
-        {
-            done = ArenaAirdrops.launch(level, arena) == null ? null : "interregne.arena.dev.airdrop";
-        }
-        else if (ArenaPickups.hasGolden(arena))
-        {
-            context.getSource().sendFailure(Component.translatable("interregne.arena.command.golden_already"));
-            return 0;
-        }
-        else
-        {
-            done = ArenaPickups.forceGold(level, arena) ? "interregne.arena.gold_pedestal" : null;
-        }
-        if (done == null)
+        if (ArenaAirdrops.launch(context.getSource().getPlayer().serverLevel(), arena) == null)
         {
             context.getSource().sendFailure(Component.translatable("interregne.arena.command.no_airdrop"));
             return 0;
         }
         devLog(context.getSource(), "largage dans " + arena.id());
-        context.getSource().sendSuccess(() -> Component.translatable(done), false);
+        context.getSource().sendSuccess(() -> Component.translatable("interregne.arena.dev.airdrop"), false);
         return 1;
     }
 

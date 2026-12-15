@@ -156,6 +156,11 @@
       "type": "cristal_petit"
     }
   ],
+  "zonesLargage": [
+    [-40, 87, -12],
+    [9, 87, 41],
+    [32, 87, -27]
+  ],
   "equipement": [
     {
       "case": "barre:7",

@@ -242,7 +242,7 @@ public final class ArenaGiantTests
 
         /**
          * A stone floor around {@code at}, from -5 to +4 blocks on z and -3 to +4 on x, with 6 blocks of air on it: room
-         * for a giant (4.05 blocks at x2.25) and a clear line for the hammer's wave.
+         * for a giant (3.96 blocks at x2.2) and a clear line for the hammer's wave.
          */
         void pad(final BlockPos at)
         {
@@ -1033,8 +1033,9 @@ public final class ArenaGiantTests
     // Duncan's feedback of 2026-12-14: a giant half as tall again, a longer sweep, a 20-block hammer charged in 5 s
 
     /**
-     * Under the Rage the giant reaches the configured size (2.25, half as tall again as the old 1.5): model and box,
-     * 4.05 blocks high and 1.35 wide. Under a ceiling 3 blocks above its feet it stops at what fits (1.64).
+     * Under the Rage the giant reaches the configured size (2.2: half as tall again as the old 1.5, a little
+     * less so it goes through the arenas' 4-block doors): model and box, 3.96 blocks high and 1.32 wide. Under a ceiling 3
+     * blocks above its feet it stops at what fits (1.64).
      */
     @GameTest(template = "empty", batch = BATCH + "_taille", timeoutTicks = 300)
     public static void theGiantIsHalfAsTallAgainAndAPlayerCeilingKeepsItSmaller(final GameTestHelper helper)
@@ -1048,7 +1049,8 @@ public final class ArenaGiantTests
         final double size = Config.ARENA_RAGE_SCALE.get();
         helper.runAfterDelay(JOINED - STAGE_TICKS, () -> scaffold.stage(giant.blockPosition()));
         helper.runAfterDelay(JOINED, () -> step(() -> {
-            helper.assertTrue(Math.abs(size - 2.25) < EPSILON, "taille de la Rage " + size + " au lieu de 2,25 (1,5 x 1,5)");
+            helper.assertTrue(Math.abs(size - 2.2) < EPSILON, "taille de la Rage " + size + " au lieu de 2,2");
+            helper.assertTrue(1.8 * size < 4, "le géant ne passe plus une porte de 4 blocs : " + 1.8 * size);
             at[0] = scaffold.staged();
             scaffold.pad(at[0]);
             standAt(giant, level, at[0], 0);

@@ -14,7 +14,8 @@ import java.util.UUID;
  * Server to client, to everyone in the arena dimension: something happened in the game. The client picks the line of the
  * kill feed, the announcement and its variant. {@code KILL} is every death (without a killer when nobody gets credit:
  * {@code killer} is then {@link #NOBODY}); {@code FIRST_BLOOD} and {@code SHUTDOWN} come with the kill that earned them.
- * {@code AIRDROP} announces a crate about to fall in an open arena (nobody on either side: see {@link #airdrop()}).
+ * {@code AIRDROP} announces a crate about to fall, or a chest about to come out of the ground (nobody on either side: see
+ * {@link #airdrop(boolean)}).
  *
  * @param killerColony colony of the killer or the victim, -1 without one
  * @param streak       the killer's kills in a row after this kill (0 when the kill did not count for it)
@@ -59,10 +60,13 @@ public record ArenaEventPayload(Kind kind, UUID killer, String killerName, int k
       ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.BOOL.decode(buf),
       ByteBufCodecs.BOOL.decode(buf)));
 
-    /** A crate is about to fall: the announcement only, no player in it. */
-    public static ArenaEventPayload airdrop()
+    /** {@code victimName} of an {@code AIRDROP} whose chest comes out of the ground (closed arenas). */
+    public static final String FROM_GROUND = "sol";
+
+    /** A crate is about to fall or a chest to come out: the announcement only, no player in it. */
+    public static ArenaEventPayload airdrop(final boolean fromGround)
     {
-        return new ArenaEventPayload(Kind.AIRDROP, NOBODY, "", -1, NOBODY, "", -1, 0, 0, false, false);
+        return new ArenaEventPayload(Kind.AIRDROP, NOBODY, "", -1, NOBODY, fromGround ? FROM_GROUND : "", -1, 0, 0, false, false);
     }
 
     /** An objective taken by {@code who} ({@code what}: the objective's id, in {@code victimName}). */

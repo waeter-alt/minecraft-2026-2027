@@ -33,11 +33,11 @@ import java.util.function.Consumer;
  * Where the giant still goes ({@code /arene dev gabarit <arène|tout>}, Duncan 2026-12-14: "le géant doit être 1,5 fois
  * plus grand"): on the arena as placed, with the real collision shapes, the ground a player box of a given size can walk,
  * step (0.6) or jump (1.25) to, from the spawns and pedestals, on a half-block grid. Done for the giant's old size (1.5)
- * and its new one (2.25); what the first reaches and the second does not is grouped into places, each with its size, its
+ * and its new one (2.2); what the first reaches and the second does not is grouped into places, each with its size, its
  * height and why (too narrow, too low). Measured, not guessed. A few thousand nodes a tick, so the server never stalls.
  * <p>
  * The report goes to {@code <server>/interregne/gabarit-geant.txt}, one CSV per arena next to it (every node: x, z,
- * feet, reached at 1.5, reached at 2.25) for a map. Dev only.
+ * feet, reached at 1.5, reached at the new size) for a map. Dev only.
  */
 public final class GiantClearance
 {
@@ -507,7 +507,7 @@ public final class GiantClearance
             }
             final boolean low = lowest < big.height - 1.0e-3;
             final String why = low && narrow > 0 ? String.format(Locale.ROOT, "plafond à %.2f et trop étroit", lowest)
-              : low ? String.format(Locale.ROOT, "plafond à %.2f blocs", lowest) : narrow > 0 ? "moins de 1,35 bloc de large" : "marche ou saut trop haut pour sa boîte";
+              : low ? String.format(Locale.ROOT, "plafond à %.2f blocs", lowest) : narrow > 0 ? String.format(Locale.ROOT, "moins de %.2f bloc de large", big.width) : "marche ou saut trop haut pour sa boîte";
             out.append(String.format(Locale.ROOT, "    · x %.1f à %.1f, z %.1f à %.1f, pieds y %.1f : %s%n", minX, maxX, minZ, maxZ, y, why));
         }
         // The Rage's pedestals: the size the giant reaches there
@@ -536,7 +536,7 @@ public final class GiantClearance
     /** The bigger box reached this spot, at about the same height (its feet may settle a little differently). */
     /**
      * The bigger box reached this spot: the same column or the next one (half a block: a wider box keeps its centre a
-     * little further from the walls, 0.23 block more at 2.25), at about the same height (its feet may settle differently).
+     * little further from the walls, 0.21 block more at 2.2), at about the same height (its feet may settle differently).
      */
     private static boolean reachedNear(final Flood big, final Node node)
     {

@@ -7,6 +7,7 @@
 #                              (une seule arene dans ARENES, ex. ARENES=piege POSES_FICHIER=tools/captures-arenes/piege-objets.txt)
 #   OUT=<dossier>              ou ranger les images (defaut : verif-controle/routeshot) : <OUT>/<arene>/ pour le repos,
 #                              <OUT>/<arene>-<passe>/ pour une passe
+#   SOLAS=1                    shader Solas actif le temps des captures (run/client/config/iris.properties, puis remis)
 # Passe "repos" : toutes les poses qui n'appartiennent a aucune passe declaree, sans HUD.
 # Passe declaree dans le fichier de poses, sur une ligne
 #   #! passe|<nom>|<prefixe des poses>|<rejoindre oui/non>|<reglages k=v,...>|<commandes;...>|<commandes repetees;...>|<periode en ticks>
@@ -34,20 +35,35 @@ OUT="${OUT:-$ROOT/.claude/oneshot/arenes-retours-1/verif-controle/routeshot}"
 RS=run/client/routeshot
 CFG=run/client/config/interregne-server.toml
 SS=run/client/config/shouldersurfing-client.toml
+IRIS=run/client/config/iris.properties
+SHADER="Solas Shader V3.9.zip"
 DP="run/client/saves/Arene Hub/datapacks/oneshotcaptures"
 FLAG="$ROOT/.claude/testing.flag"
+if [ "${SOLAS:-0}" = 1 ] && [ ! -f "run/client/shaderpacks/$SHADER" ]; then
+  echo "Shader absent : run/client/shaderpacks/$SHADER (lancer ./gradlew syncEnv)"; exit 1
+fi
 SAUVE="$(mktemp -d)"
 mkdir -p "$OUT" "$RS"
 echo "Captures RouteShot des arenes (controle-routeshot.sh)" > "$FLAG"
 cp "$CFG" "$SAUVE/server.toml"
 [ -f "$SS" ] && cp "$SS" "$SAUVE/ss.toml"
+[ -f "$IRIS" ] && cp "$IRIS" "$SAUVE/iris.properties"
 cleanup() {
   cp "$SAUVE/server.toml" "$CFG" 2>/dev/null
   [ -f "$SAUVE/ss.toml" ] && cp "$SAUVE/ss.toml" "$SS"
+  if [ "${SOLAS:-0}" = 1 ]; then
+    if [ -f "$SAUVE/iris.properties" ]; then cp "$SAUVE/iris.properties" "$IRIS"; else rm -f "$IRIS"; fi
+  fi
   rm -f "$RS/request.properties" "$RS/shots.txt" "$FLAG"
   rm -rf "$DP" "$SAUVE"
 }
 trap cleanup EXIT
+if [ "${SOLAS:-0}" = 1 ]; then
+  mkdir -p "$(dirname "$IRIS")"; touch "$IRIS"
+  sed -i '/^\(enableShaders\|shaderPack\)=/d' "$IRIS"
+  [ -n "$(tail -c1 "$IRIS")" ] && echo >> "$IRIS"
+  printf 'enableShaders=true\nshaderPack=%s\n' "$SHADER" >> "$IRIS"
+fi
 if [ -f "$SS" ]; then
   sed -i 's/^\(\s*default_perspective\s*=\s*\).*/\1"FIRST_PERSON"/; s/^\(\s*remember_last_perspective\s*=\s*\).*/\1false/' "$SS"
   grep -E "^\s*(default_perspective|remember_last_perspective)" "$SS"

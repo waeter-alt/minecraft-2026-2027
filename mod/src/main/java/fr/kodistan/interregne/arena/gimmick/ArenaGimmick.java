@@ -2,6 +2,7 @@ package fr.kodistan.interregne.arena.gimmick;
 
 import fr.kodistan.interregne.arena.ArenaDefinition;
 import fr.kodistan.interregne.arena.ArenaLayout;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -40,6 +41,15 @@ public interface ArenaGimmick
     /** Each tick while someone plays in the open arena. */
     default void tick(final ServerLevel level, final ArenaDefinition arena, final ArenaLayout layout, final List<ServerPlayer> fighters)
     {
+    }
+
+    /**
+     * Whether the gimmick has drowned this place (the Feu's rising lava): the objectives never put a hill there, and move
+     * away at once a hill that stands on it.
+     */
+    default boolean submerged(final ServerLevel level, final BlockPos pos)
+    {
+        return false;
     }
 
     /** Its periodic events, read again at each opening (their periods come from the config). */

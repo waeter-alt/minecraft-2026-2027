@@ -620,7 +620,7 @@ public final class ArenaItemParts
 
     private static List<String> contents()
     {
-        final List<String> contents = new ArrayList<>(List.of(ArenaPickups.CRYSTAL_SMALL, ArenaPickups.CRYSTAL_LARGE));
+        final List<String> contents = new ArrayList<>(List.of(ArenaPedestalDraw.HEART, ArenaPedestalDraw.GOLDEN_HEART));
         contents.addAll(ArenaBonuses.TYPES);
         contents.addAll(ArenaPickups.ITEMS);
         return contents;

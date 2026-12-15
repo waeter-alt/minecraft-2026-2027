@@ -28,6 +28,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
@@ -38,7 +39,9 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.function.Consumer;
 
@@ -46,7 +49,8 @@ import java.util.function.Consumer;
  * Le Feu (mod/docs/arenes-gameplay.md, 4.2): the real arena placed and checked by {@code /arene verifier} (4 boxes on
  * the rampart, the Forge, the chimneys, closed beds, no command block); the lava that throws back and whose kill goes
  * to the last hitter; the Eruption that raises a bed layer by layer, never lets lava out of an open bed, and puts it
- * all back; a lava bomb that lands where its shadow was, hurts and pushes, and breaks nothing; the Forge whose capture
+ * all back; the flood of the underground, layer by layer then down, without a drop flowing, the chimneys dry and the
+ * one at the bottom spat into one; a lava bomb that lands where its shadow was, hurts and pushes, and breaks nothing; the Forge whose capture
  * gives the Molten blade; the chimney that lifts; the Forge ardente (no lava, no fire, standing on the lava, a bomb that
  * only pushes), gone with the Forge.
  * <p>
@@ -72,9 +76,10 @@ public final class ArenaFeuTests
     // The real arena
 
     /**
-     * Le Feu placed in its dimension: {@code /arene verifier} finds no problem; 4 boxes, the feu gimmick with its 2 beds
-     * and 4 chimneys whose shafts are free, the Forge's places are places to stand, at least 12 anchors, no lava source
-     * in a bed at rest (the Eruption's lava is all taken away at its end), and no command block in the build.
+     * Le Feu placed in its dimension: {@code /arene verifier} finds no problem; 4 boxes, the feu gimmick with its surface
+     * bed, its flood and 4 chimneys whose shafts are free and open at the ground, the Forge's places are places to stand,
+     * at least 12 anchors, no lava source in a bed at rest, no empty layer in the flood, a whole Eruption that leaves
+     * every block as it found it, and no command block in the build.
      */
     @GameTest(template = "empty", batch = ArenaLayoutCheck.BATCH, timeoutTicks = ArenaLayoutCheck.IMPORT_TICKS)
     public static void layoutIsValid(final GameTestHelper helper)
@@ -92,7 +97,12 @@ public final class ArenaFeuTests
                     fail(!level.getBlockState(pos).getCollisionShape(level, pos).isEmpty(), "feu : cheminée bouchée en " + pos.toShortString());
                 }
             }
-            fail(layout.gimmick().objects("lits").size() != 2, "feu : lits de lave absents");
+            fail(layout.gimmick().objects("lits").size() != 1 || !layout.gimmick().has("crue"), "feu : lit de surface ou crue absents");
+            for (final BoundingBox chimney : chimneys)
+            {
+                final int mouth = FeuGimmick.mouth(level, chimney);
+                fail(mouth != 87, "feu : la bouche d'une cheminée est lue à y " + mouth + " au lieu de 87");
+            }
             final ArenaLayout.Objective forge = layout.objective(FeuGimmick.DEFAULT_FORGE);
             fail(forge == null || !ArenaObjectives.ZONE.equals(forge.type()) || forge.positions().size() < 2, "feu : pas de Forge à tenir");
             for (final BlockPos place : forge.positions())
@@ -152,20 +162,85 @@ public final class ArenaFeuTests
                 fail(level.getFluidState(cell).isSource() && lava(level, cell), "feu : source de lave dans un lit au repos en " + cell.toShortString());
             }
         }
-        final List<FeuGimmick.Layer> plan = FeuGimmick.plan(level, beds);
-        final int cells = plan.stream().mapToInt(layer -> layer.cells().size()).sum();
-        fail(cells < 500, "feu : l'Éruption ne remplit que " + cells + " cases");
+        final List<BoundingBox> chimneys = layout.gimmick().boxes("cheminees");
+        final BoundingBox crue = layout.gimmick().box("crue");
+        final Map<BlockPos, BlockState> rest = snapshot(level, crue);
+        final List<FeuGimmick.Layer> flood = FeuGimmick.flood(level, crue, 78, chimneys);
+        final int cells = flood.stream().mapToInt(layer -> layer.cells().size()).sum();
+        final StringBuilder counts = new StringBuilder();
+        flood.forEach(layer -> counts.append(' ').append(crue.minY() + layer.step()).append('=').append(layer.cells().size()));
+        InterregneMod.LOGGER.info("GameTest crue du Feu : {} cases, par couche :{}", cells, counts);
+        fail(flood.size() != 78 - crue.minY() + 1, "feu : couche vide dans la crue :" + counts);
+        fail(cells < 15000, "feu : la crue ne remplit que " + cells + " cases");
+
+        // The whole Eruption at the calendar's pace: one call of the gimmick's tick is one tick of it
         FeuGimmick.INSTANCE.startEruption(level, arena, layout);
-        FeuGimmick.INSTANCE.devTrigger(level, arena, layout, "montee");
-        fail(FeuGimmick.INSTANCE.raisedCells() < 500, "feu : la lave ne monte pas (" + FeuGimmick.INSTANCE.raisedCells() + " cases)");
-        FeuGimmick.INSTANCE.onEventPhase(level, arena, layout, FeuGimmick.ERUPTION, ArenaEventClock.Phase.END);
-        for (final FeuGimmick.Layer layer : plan)
+        long slowest = 0;
+        int last = FeuGimmick.INSTANCE.raisedCells();
+        int peak = last;
+        boolean checkedTop = false;
+        for (int tick = 0; tick < 2400 && (!checkedTop || FeuGimmick.INSTANCE.floodLevel() > 0 || FeuGimmick.INSTANCE.raisedCells() > 0); tick++)
         {
-            for (final BlockPos cell : layer.cells())
+            final long from = System.nanoTime();
+            FeuGimmick.INSTANCE.tick(level, arena, layout, List.of());
+            slowest = Math.max(slowest, System.nanoTime() - from);
+            final int raised = FeuGimmick.INSTANCE.raisedCells();
+            fail(raised - last > FeuGimmick.CELLS_PER_TICK, "feu : " + (raised - last) + " cases posées en un tick");
+            // at the top once every cell of the last level is in: nothing more comes
+            final boolean full = raised == last;
+            last = raised;
+            peak = Math.max(peak, raised);
+            if (!checkedTop && FeuGimmick.INSTANCE.floodLevel() == flood.size() && full)
             {
-                fail(!level.getBlockState(cell).isAir(), "feu : lave restée en " + cell.toShortString() + " après l'Éruption");
+                checkedTop = true;
+                for (final FeuGimmick.Layer layer : flood)
+                {
+                    for (final BlockPos cell : layer.cells())
+                    {
+                        fail(!lava(level, cell), "feu : case de crue sans lave en " + cell.toShortString());
+                    }
+                }
+                for (final BoundingBox chimney : chimneys)
+                {
+                    for (final BlockPos pos : BlockPos.betweenClosed(chimney.minX(), chimney.minY(), chimney.minZ(), chimney.maxX(), chimney.maxY(),
+                      chimney.maxZ()))
+                    {
+                        fail(lava(level, pos), "feu : lave dans une cheminée en " + pos.toShortString());
+                    }
+                }
             }
         }
+        InterregneMod.LOGGER.info("GameTest crue du Feu : {} cases au sommet, tick le plus long {} ms", peak, slowest / 1_000_000.0);
+        fail(!checkedTop, "feu : la crue n'atteint pas son sommet (" + peak + " cases)");
+        fail(FeuGimmick.INSTANCE.raisedCells() != 0, "feu : la crue ne redescend pas");
+        compare(level, rest, "après la redescente");
+
+        // Raised at once, then ended by the event; then held halfway by the dev command
+        FeuGimmick.INSTANCE.devTrigger(level, arena, layout, "montee");
+        fail(FeuGimmick.INSTANCE.raisedCells() < cells, "feu : « montee » ne remplit que " + FeuGimmick.INSTANCE.raisedCells() + " cases");
+        FeuGimmick.INSTANCE.onEventPhase(level, arena, layout, FeuGimmick.ERUPTION, ArenaEventClock.Phase.END);
+        compare(level, rest, "après la fin de l'Éruption");
+        fail(!FeuGimmick.INSTANCE.devTrigger(level, arena, layout, "crue50"), "feu : « crue50 » inconnu");
+        fail(FeuGimmick.INSTANCE.floodLevel() != Math.round(flood.size() / 2F) || !lava(level, flood.get(0).cells().get(0)),
+          "feu : « crue50 » tient le palier " + FeuGimmick.INSTANCE.floodLevel());
+        FeuGimmick.INSTANCE.onClose(level, arena, layout);
+        compare(level, rest, "après la fermeture");
+    }
+
+    private static Map<BlockPos, BlockState> snapshot(final ServerLevel level, final BoundingBox box)
+    {
+        final Map<BlockPos, BlockState> states = new HashMap<>();
+        for (final BlockPos pos : BlockPos.betweenClosed(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ()))
+        {
+            states.put(pos.immutable(), level.getBlockState(pos));
+        }
+        return states;
+    }
+
+    private static void compare(final ServerLevel level, final Map<BlockPos, BlockState> states, final String when)
+    {
+        states.forEach((pos, state) -> fail(!level.getBlockState(pos).equals(state),
+          "feu : bloc changé " + when + " en " + pos.toShortString() + " : " + state + " devenu " + level.getBlockState(pos)));
     }
 
     private static void fail(final boolean failed, final String message)
@@ -372,7 +447,7 @@ public final class ArenaFeuTests
 
     /**
      * The Eruption on a closed basin (two layers above its lava) and an open one (its second layer has a gap in its
-     * wall): the first layer rises at the start, the second after {@link FeuGimmick#LAYER_TICKS}, the open layer never
+     * wall): the first layer rises at the start, the second a pace of the calendar later, the open layer never
      * (nothing flows out); at the end every cell is air again and the lava at rest is still there. A source left in a
      * bed (a crash) is taken away by the opening.
      */
@@ -397,8 +472,8 @@ public final class ArenaFeuTests
             helper.assertTrue(lava(level, closedA.above()) && lava(level, closedB.above()), "la première couche ne monte pas");
             helper.assertTrue(!lava(level, closedA.above(2)), "la seconde couche monte trop tôt");
             helper.assertTrue(lava(level, openA.above()), "la première couche du bassin ouvert (fermée) ne monte pas");
-            helper.runAfterDelay(FeuGimmick.LAYER_TICKS + 2, () -> ArenaPickupTests.step(setup::cleanup, () -> {
-                FeuGimmick.INSTANCE.tick(level, setup.arena(), setup.layout(), List.of());
+            helper.runAfterDelay(2, () -> ArenaPickupTests.step(setup::cleanup, () -> {
+                tickUntil(helper, setup, 2);
                 helper.assertTrue(lava(level, closedA.above(2)) && lava(level, closedB.above(2)), "la seconde couche ne monte pas");
                 for (final BlockPos pos : BlockPos.betweenClosed(openA.above(2), openB.above(2)))
                 {
@@ -417,6 +492,107 @@ public final class ArenaFeuTests
                     set(level, closedA.above(), Blocks.LAVA);
                     FeuGimmick.INSTANCE.onOpen(level, setup.arena(), setup.layout());
                     helper.assertTrue(level.getBlockState(closedA.above()).isAir(), "une source restée dans un lit survit à l'ouverture");
+                    setup.cleanup();
+                    helper.succeed();
+                }));
+            }));
+        });
+    }
+
+    /** The gimmick's own ticks until the lava stands at this level. */
+    private static void tickUntil(final GameTestHelper helper, final Setup setup, final int wanted)
+    {
+        for (int tick = 0; tick < 3000 && FeuGimmick.INSTANCE.floodLevel() != wanted; tick++)
+        {
+            FeuGimmick.INSTANCE.tick(setup.level(), setup.arena(), setup.layout(), List.of());
+        }
+        helper.assertTrue(FeuGimmick.INSTANCE.floodLevel() == wanted, "palier " + FeuGimmick.INSTANCE.floodLevel() + " au lieu de " + wanted);
+    }
+
+    /**
+     * The flood in a walled basin with an opening in one wall and a chimney in a corner: its first layer at the start,
+     * then by level up to the top; nothing flows through the opening, the chimney stays dry; whoever is under the lava at
+     * the bottom ends up in the chimney, hit once; back down by level; the closing gives every block back, light
+     * included, and nothing flows afterwards.
+     */
+    @GameTest(template = "empty", batch = "arene_feu_crue", timeoutTicks = 600)
+    public static void theFloodRisesByLevelAndNothingFlows(final GameTestHelper helper)
+    {
+        // under arena.feu.floodTop (78), over the arena's deathBelow
+        final BlockPos a = new BlockPos(-40, 66, -40);
+        final BlockPos b = new BlockPos(-34, 66, -34);
+        final BlockPos boxA = a.above();
+        final BlockPos boxB = b.above(6);
+        final BlockPos shaftA = new BlockPos(-36, 66, -36);
+        final BlockPos shaftB = new BlockPos(-35, 73, -35);
+        final BlockPos light = new BlockPos(-39, 68, -39);
+        final BlockPos gap = new BlockPos(a.getX() - 1, 68, -37);
+        final BlockPos outside = gap.west();
+        final JsonObject crue = boxJson(boxA, boxB, false);
+        final ArenaLayout layout = layout(List.of(), List.of(boxJson(shaftA, shaftB, false)), List.of());
+        layout.gimmick().data().add("crue", crue);
+        run(helper, layout, 1, setup -> {
+            final ServerLevel level = setup.level();
+            final ServerPlayer player = setup.players().get(0);
+            basin(level, a, b, 73);
+            for (final BlockPos pos : BlockPos.betweenClosed(shaftA.getX(), 66, shaftA.getZ(), shaftB.getX(), 66, shaftB.getZ()))
+            {
+                set(level, pos, Blocks.STONE);
+            }
+            set(level, light, Blocks.LIGHT);
+            set(level, gap, Blocks.AIR);
+            set(level, outside, Blocks.AIR);
+            set(level, outside.below(), Blocks.STONE);
+            final BoundingBox whole = BoundingBox.fromCorners(new BlockPos(a.getX() - 2, 65, a.getZ() - 2), new BlockPos(b.getX() + 1, 73, b.getZ() + 1));
+            final Map<BlockPos, BlockState> rest = snapshot(level, whole);
+            final BlockPos cell = new BlockPos(-38, 67, -38);
+
+            FeuGimmick.INSTANCE.onEventPhase(level, setup.arena(), setup.layout(), FeuGimmick.ERUPTION, ArenaEventClock.Phase.ACTIVE);
+            helper.assertTrue(FeuGimmick.INSTANCE.floodLevel() == 1 && lava(level, cell) && !lava(level, cell.above()),
+              "au départ, la première couche seule n'est pas montée");
+            tickUntil(helper, setup, 3);
+            helper.assertTrue(lava(level, cell.above(2)) && !lava(level, cell.above(3)), "à mi-montée, la crue n'est pas à sa troisième couche");
+            tickUntil(helper, setup, 6);
+            helper.assertTrue(lava(level, cell.above(5)) && lava(level, light) && !lava(level, cell.above(6)), "le sommet de la crue est faux");
+            for (final BlockPos pos : BlockPos.betweenClosed(shaftA.above(), shaftB))
+            {
+                helper.assertTrue(!lava(level, pos), "de la lave dans la cheminée en " + pos.toShortString());
+            }
+            helper.assertTrue(FeuGimmick.INSTANCE.submerged(level, cell.above(2)), "une case noyée n'est pas dite noyée");
+
+            setup.stand(player, new BlockPos(-39, 67, -37));
+            final GameType mode = player.gameMode.getGameModeForPlayer();
+            player.setGameMode(GameType.SPECTATOR);
+            final Vec3 watching = player.position();
+            FeuGimmick.INSTANCE.tick(level, setup.arena(), setup.layout(), List.of(player));
+            helper.assertTrue(player.position().equals(watching), "un spectateur dans la lave est emporté : " + player.position());
+            player.setGameMode(mode);
+            final float full = player.getHealth();
+            FeuGimmick.INSTANCE.tick(level, setup.arena(), setup.layout(), List.of(player));
+            final float after = player.getHealth();
+            helper.assertTrue(player.getX() > shaftA.getX() && player.getX() < shaftB.getX() + 1 && player.getZ() > shaftA.getZ()
+              && player.getZ() < shaftB.getZ() + 1, "le joueur sous la lave n'est pas recraché dans la cheminée : " + player.position());
+            helper.assertTrue(after < full, "le joueur sous la lave ne prend pas son coup");
+            helper.assertTrue(player.getRemainingFireTicks() <= 0 && player.getDeltaMovement().y > 0.5,
+              "la cheminée ne porte pas le joueur recraché : " + player.getDeltaMovement() + ", feu " + player.getRemainingFireTicks());
+            FeuGimmick.INSTANCE.tick(level, setup.arena(), setup.layout(), List.of(player));
+            helper.assertTrue(player.getHealth() == after, "un second coup dans la cheminée");
+            setup.stand(player, new BlockPos(-18, Y, -18));
+
+            // the fluid ticks of the layers fire meanwhile (30 ticks): all cancelled
+            helper.runAfterDelay(60, () -> ArenaPickupTests.step(setup::cleanup, () -> {
+                helper.assertTrue(level.getBlockState(gap).isAir() && level.getBlockState(outside).isAir(), "la lave a coulé par l'ouverture");
+                for (final BlockPos pos : BlockPos.betweenClosed(whole.minX(), whole.minY(), whole.minZ(), whole.maxX(), whole.maxY(), whole.maxZ()))
+                {
+                    helper.assertTrue(!lava(level, pos) || level.getFluidState(pos).isSource(), "lave coulante en " + pos.toShortString());
+                }
+                tickUntil(helper, setup, 2);
+                helper.assertTrue(lava(level, cell.above()) && !lava(level, cell.above(2)), "à la redescente, la crue n'est pas à sa deuxième couche");
+                FeuGimmick.INSTANCE.onClose(level, setup.arena(), setup.layout());
+                compare(level, rest, "après la fermeture");
+                helper.assertTrue(FeuGimmick.INSTANCE.raisedCells() == 0, "des cases notées restent");
+                helper.runAfterDelay(40, () -> ArenaPickupTests.step(setup::cleanup, () -> {
+                    compare(level, rest, "après le dégel");
                     setup.cleanup();
                     helper.succeed();
                 }));

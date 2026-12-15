@@ -11,9 +11,11 @@ Ce que ce script change, sans rien lire ni ecrire d'une save locale :
   - les ponts des 4 axes en basalte (les atterrissages) ;
   - 4 cheminees : des tubes de basalte qui partent des rives du lac souterrain et soufflent jusqu'a la surface, au pied
     de la Forge ;
-  - l'ilot central du lac rehausse, pour rester au sec quand le lac monte de 2 ;
-  - les lits de lave fermes (rivieres et fosses de surface +1, lac +2) : calcules ici comme le fait FeuGimmick, et
-    controles (aucune case de lave posee ne touche de l'air, donc rien ne coule) ;
+  - l'ilot central du lac rehausse d'un bloc ;
+  - les lits de lave fermes (rivieres et fosses de surface +1) : calcules ici comme le fait FeuGimmick, et controles
+    (aucune case de lave posee ne touche de l'air, donc rien ne coule) ;
+  - la boite de la crue (« crue » du JSON) : pendant l'Eruption FeuGimmick y noie le sous-sol couche par couche jusqu'a
+    arena.feu.floodTop, ecoulement fige, cheminees au sec ; rien a fermer ni a controler ici ;
   - ancrages du grappin, socles, zones de largage.
 Sorties : atelier/exports/feu_pvp.nbt, atelier/exports/feu_pvp_positions.json (monde), mod/tools/captures-arenes/feu.txt
 (poses RouteShot). Puis : arene_pvp_json.py feu, et les verifications :
@@ -519,9 +521,13 @@ def plan(lits):
 
 
 LITS = [((0, SOL, 0), (s.taille[0] - 1, SOL, s.taille[2] - 1), False)]                         # rivieres et fosses : +1
+# La crue du sous-sol (FeuGimmick.flood) : la boite seulement, monde [-42, 65, -42] a [41, 89, 41] ; elle remplace le lit
+# du lac et le balayage de l'ouverture n'y passe jamais (elle contient des lacs d'origine)
+CRUE = ((10, LAC + 1, 10), (93, SOL + 3, 93))
+# Les rives du lac, ou la lave monte en premier : ancrages et zones de largage les evitent toujours
 lac = [p for p in s.blocs if s.blocs[p].nom == L and p[1] == LAC and dist(p[0], p[2]) < 26]
-LITS.append(((min(p[0] for p in lac) - 3, LAC + 1, min(p[2] for p in lac) - 3),
-             (max(p[0] for p in lac) + 3, LAC + 2, max(p[2] for p in lac) + 3), True))              # le lac : +2, il noie les rives
+RIVES = ((min(p[0] for p in lac) - 3, LAC + 1, min(p[2] for p in lac) - 3),
+         (max(p[0] for p in lac) + 3, LAC + 2, max(p[2] for p in lac) + 3), True)
 for tour in range(6):
     rempli, ecartees = plan(LITS)
     fuites = set()
@@ -538,19 +544,14 @@ for tour in range(6):
         s.poser(n, "minecraft:blackstone")
     print(f"   lits, passe {tour + 1} : {len(ecartees)} case(s) ecartee(s), {len(fuites)} bord(s) ferme(s)")
 rempli, ecartees = plan(LITS)
-surf = sum(1 for p in rempli if p[1] == SOL)
-print(f"[8] lits : {len(rempli)} cases remplies par l'Eruption ({surf} en surface, {len(rempli) - surf} dans le lac), "
-      f"{len(ecartees)} ecartee(s)")
+print(f"[8] lits : {len(rempli)} cases de surface remplies par l'Eruption, {len(ecartees)} ecartee(s)")
 if ecartees:
     err(f"{len(ecartees)} case(s) de lit ouvertes (la lave coulerait) : {[w(p) for p in ecartees[:5]]}")
 sources_repos = [p for de, a, _ in LITS for p in [(x, y, z) for x in range(de[0], a[0] + 1) for y in range(de[1], a[1] + 1)
                                                 for z in range(de[2], a[2] + 1)] if est_lave(p) and s.get(p).props.get("level", "0") == "0"]
 if sources_repos:
     err(f"{len(sources_repos)} source(s) de lave dans les lits au repos (le repos les retirerait) : {[w(p) for p in sources_repos[:5]]}")
-ILOT_SEC = all((ILOT[0] + dx, ILOT[1] - 1, ILOT[2] + dz) not in rempli and (ILOT[0] + dx, ILOT[1], ILOT[2] + dz) not in rempli
-               for dx in (-1, 0, 1) for dz in (-1, 0, 1))
-if not ILOT_SEC:
-    err("l'ilot ne reste pas au sec quand le lac monte")
+rempli |= plan([RIVES])[0]
 
 # ====================================================================== 9. ancrages du grappin
 ancrages = []
@@ -856,6 +857,7 @@ positions = {
         "forge": "forge",
         "volcan": w(VOLCAN),
         "lits": [dict(boite_json(de, a), inonde=inonde) for de, a, inonde in LITS],
+        "crue": boite_json(*CRUE),
         "cheminees": [boite_json(*c["volume"]) for c in cheminees],
     },
     "objectifs": [{"id": "forge", "type": "zone", "positions": [w(p) for p in objectifs_pos], "rayon": 4, "hauteur": 4, "points": 0}],

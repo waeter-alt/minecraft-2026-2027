@@ -51,8 +51,8 @@ public final class ModelShots
 {
     /** Name in the capture, item id (without the namespace). */
     private static final String[][] OBJECTS = {
-      {"batte", "arena_bat"}, {"cristal-petit", "arena_crystal_small"}, {"cristal-gros", "arena_crystal_large"},
-      {"banniere", "arena_banner"}, {"relique", "arena_relic"}, {"flamme", "arena_flame"}, {"eclat", "arena_life_shard"},
+      {"batte", "arena_bat"}, {"coeur", "arena_heart"}, {"coeur-or", "arena_heart_gold"},
+      {"banniere", "arena_banner"}, {"relique", "arena_relic"}, {"flamme", "arena_flame"},
       {"couronne", "arena_crown"}, {"bombe", "arena_lava_bomb"}, {"tremplin", "arena_launchpad"}, {"console", "arena_console"},
       {"brasero", "arena_brazier"}, {"porte-doree", "arena_golden_door"},
       {"grenade", "arena_grenade"}, {"fumigene", "arena_smoke_bomb"}, {"fiole-foudre", "arena_lightning_flask"},
@@ -261,7 +261,7 @@ public final class ModelShots
         c.add(at + "setblock ~0 ~ ~5 interregne:arena_console[facing=north,pret=false]");
         c.add(at + "setblock ~1 ~ ~5 interregne:arena_brazier[lit=true]");
         c.add(at + "setblock ~3 ~ ~5 interregne:arena_pedestal");
-        final String[] lying = {"arena_bat", "arena_crystal_small", "arena_crystal_large", "arena_relic", "arena_flame", "arena_life_shard",
+        final String[] lying = {"arena_bat", "arena_heart", "arena_heart_gold", "arena_relic", "arena_flame",
           "arena_crown", "arena_lava_bomb", "arena_banner"};
         for (int i = 0; i < lying.length; i++)
         {

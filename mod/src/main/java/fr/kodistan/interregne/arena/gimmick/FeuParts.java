@@ -24,8 +24,8 @@ import java.util.function.Supplier;
  * Registration of what the gimmick of Le Feu adds, called once from {@code ArenaRegistries}: the lava bomb (entity, and
  * the item it is drawn with), the effect {@code forge_ardente} of the Forge's camp, the damage rules (lava that throws
  * back instead of burning, the Molten blade's extra damage, no fire at all for the Forge's camp), the HUD's line of the
- * Forge, the Forge's capture listener and the hooks that take the Molten blade away at a death or an exit. Its
- * {@code /arene dev} triggers go through {@code /arene dev gimmick bombe|montee|descente|fusion}
+ * Forge, the chimneys' mouths sent to the client, the Forge's capture listener and the hooks that take the Molten blade away at a death or an exit. Its
+ * {@code /arene dev} triggers go through {@code /arene dev gimmick bombe|montee|descente|fusion|crue50}
  * ({@link FeuGimmick#devTrigger}).
  */
 public final class FeuParts
@@ -79,6 +79,7 @@ public final class FeuParts
         ArenaDamageRules.addCancel(FeuGimmick::cancelsLava);
         ArenaDamageRules.addCancel(FeuGimmick::cancelsForgeFire);
         ArenaHud.addProvider(FeuGimmick::fillHud);
+        ArenaEvents.addStateProvider(FeuGimmick::fillState);
         ArenaDamageRules.addScale(FeuGimmick::moltenFactor);
         ArenaObjectives.addCaptureListener(FeuGimmick::onCapture);
         ArenaSessions.addDeathHook(FeuGimmick.INSTANCE::forget);

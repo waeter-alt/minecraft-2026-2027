@@ -32,7 +32,7 @@ import java.util.List;
  *   <li>{@code arene-hud-annonce-largage}: « LARGAGE » shown in the middle, what it means under it, in an open arena.
  *   ({@code arene-hud-annonce} is the kill announcements' target, in HudShots.)</li>
  *   <li>{@code arene-coffre-largage}: the crate's renderer alone, seen three-quarters from above, to check its texture.</li>
- *   <li>{@code arene-largage-revelation}: the one-second reveal frozen at its start, mid-wheel, the lock and the reward
+ *   <li>{@code arene-largage-revelation}: the reveal frozen at its start, mid-wheel, the lock and the reward
  *   ({@code -depart}, {@code -roue}, {@code -verrou}, {@code -recompense}), then {@code -mesure}: a real one played
  *   through, its duration logged when it closes, the capture taken after it, the game back.</li>
  * </ul>
@@ -49,9 +49,9 @@ public final class AirdropShots
         if ("arene-largage-revelation".equals(spec))
         {
             reveal(targets, "-depart", 0);
-            reveal(targets, "-roue", 5);
-            reveal(targets, "-verrou", AirdropReveal.LOCK_TICKS + 0.5);
-            reveal(targets, "-recompense", 16);
+            reveal(targets, "-roue", 8);
+            reveal(targets, "-verrou", AirdropReveal.LOCK_TICKS + 0.2);
+            reveal(targets, "-recompense", AirdropReveal.TOTAL_TICKS - 2);
             targets.add(new UiScenarios.Target("arene-largage-revelation-mesure", 40, () -> {
                 final Minecraft mc = Minecraft.getInstance();
                 mc.options.pauseOnLostFocus = false;
@@ -81,7 +81,7 @@ public final class AirdropShots
             mc.player.getActiveEffectsMap().clear();
             ClientArena.demo(new ArenaEnterPayload("portes", "Les Portes", "ouverte"),
               new ArenaStatePayload("minecraft:arrow", 14, 20, false, 0, 12, List.of(), 0, 0, "base"), 60_000);
-            Announcer.demo(Announcer.airdrop(), 900, List.of());
+            Announcer.demo(Announcer.airdrop(false), 900, List.of());
         }));
         return true;
     }

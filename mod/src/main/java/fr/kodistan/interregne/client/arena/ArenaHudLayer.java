@@ -218,16 +218,66 @@ public final class ArenaHudLayer
         {
         }
 
+        /** The highest an announcement can start: under the top centre stack. */
+        static int announceHighest(final int stackBottom)
+        {
+            return stackBottom > 0 ? stackBottom + GAP : GimmickHudLayer.TOP;
+        }
+
+        /** The bottom of an announcement drawn as high and as small as it goes: what is under it starts below. */
+        static int announceLeast(final int stackBottom, final float block)
+        {
+            return (int) Math.ceil(announceHighest(stackBottom) + block * ANNOUNCE_MIN_FIT);
+        }
+
         /**
-         * Where an announcement of this height goes: high on the screen, under the top centre stack, never over the
-         * crosshair; higher, then smaller, when the two leave little room.
+         * The lowest thing above the Influence gauge, in the HUD's scaled space ({@code scale}): the top centre stack, or
+         * an announcement at its smallest ({@code least}, 0 without one). Rounded so that a gauge {@link
+         * InfluenceSpotlight#place placed} under it leaves the announcement its room above it.
+         *
+         * @param stackBottom the bottom of the top centre stack, in GUI pixels
+         * @param least       {@link #announceLeast}, in GUI pixels
+         */
+        static int aboveGauge(final int stackBottom, final int least, final float scale)
+        {
+            final int stack = (int) Math.ceil(stackBottom / scale);
+            return least <= 0 ? stack : Math.max(stack, (int) Math.ceil((least + GAP) / scale) - InfluenceSpotlight.GAP);
+        }
+
+        /**
+         * The gauge's top the announcement on screen stays above, in GUI pixels, 0 for none: the highest the gauge has
+         * been out above the crosshair, so that the announcement does not drop back as the gauge leaves. A place that
+         * leaves it no room is forgotten for the one the gauge has now: out before the announcement, the gauge starts high
+         * and moves down to make it room.
+         *
+         * @param kept     the value the last frame kept, 0 for none
+         * @param gaugeTop the top of the gauge above the crosshair now, 0 when it is not there
+         */
+        static int gaugeKept(final int kept, final int gaugeTop, final int stackBottom, final float block)
+        {
+            if (gaugeTop <= 0)
+            {
+                return kept;
+            }
+            return kept == 0 || gaugeTop < kept || kept - GAP < announceLeast(stackBottom, block) ? gaugeTop : kept;
+        }
+
+        /**
+         * Where an announcement of this height goes: high on the screen, under the top centre stack, above the Influence
+         * gauge when it is out above the crosshair, never over the crosshair; higher, then smaller, when they leave
+         * little room. A gauge that leaves it no room even at its smallest is not counted: the gauge is the one to move.
          *
          * @param stackBottom the bottom of the top centre stack, 0 when it is empty
+         * @param gaugeTop    the top of the gauge above the crosshair, 0 when it is not there
          */
-        static Slot announce(final int screenHeight, final int stackBottom, final float block, final boolean vanillaTitle)
+        static Slot announce(final int screenHeight, final int stackBottom, final float block, final boolean vanillaTitle, final int gaugeTop)
         {
-            final int limit = screenHeight / 2 - (vanillaTitle ? ANNOUNCE_TITLE_CLEAR : ANNOUNCE_AIM_CLEAR);
-            final int highest = stackBottom > 0 ? stackBottom + GAP : GimmickHudLayer.TOP;
+            int limit = screenHeight / 2 - (vanillaTitle ? ANNOUNCE_TITLE_CLEAR : ANNOUNCE_AIM_CLEAR);
+            if (gaugeTop > 0 && gaugeTop - GAP >= announceLeast(stackBottom, block))
+            {
+                limit = Math.min(limit, gaugeTop - GAP);
+            }
+            final int highest = announceHighest(stackBottom);
             final int top = Math.max(highest, Math.min(Math.round(screenHeight * ANNOUNCE_HEIGHT), (int) Math.floor(limit - block)));
             return new Slot(top, Math.max(ANNOUNCE_MIN_FIT, Math.min(1F, (limit - top) / block)));
         }
@@ -254,10 +304,12 @@ public final class ArenaHudLayer
         final Font font = mc.font;
         coverTitle(graphics, font);
         final long now = System.currentTimeMillis();
-        // Placed before the rest is drawn: the gauge in the spotlight and the kill feed keep out of it
-        final Announced announced = announced(graphics, font, mc.getWindow().getGuiScale(), now);
         final double guiScale = mc.getWindow().getGuiScale();
         final float scale = guiScale > 2 ? (float) (SCREEN_SIZE / guiScale) : 1F;
+        // Placed before the rest is drawn, above the gauge's place as the last frame had it: the gauge in the spotlight
+        // and the kill feed keep out of it
+        final int gaugeTop = InfluenceGauge.aimTop();
+        final Announced announced = announced(graphics, font, guiScale, now, gaugeTop < 0 ? 0 : (int) (gaugeTop * scale));
         final ArenaStatePayload state = ClientArena.state();
 
         boolean beneficial = false;
@@ -283,8 +335,8 @@ public final class ArenaHudLayer
         final int height = (int) (graphics.guiHeight() / scale);
         // What the last frame drew, for the Influence gauge's spotlight: the top centre stack and the feed come after it
         final InfluenceSpotlight.Scene scene = new InfluenceSpotlight.Scene(width, height, (int) (crosshairPos(graphics)[1] / scale),
-          (int) Math.ceil(Math.max(GimmickHudLayer.lastCentreBottom(), announced == null ? 0 : announced.bottom()) / scale),
-          null, LAST_FEED, titleBand(graphics, scale));
+          Layout.aboveGauge(GimmickHudLayer.lastCentreBottom(), announced == null ? 0 : announced.least(), scale),
+          null, LAST_FEED, titleBand(graphics, scale), announced == null ? null : announced.box(scale));
         topLeft(graphics, font, state, FMLEnvironment.production ? MARGIN : Math.max(MARGIN, (int) Math.ceil(DEV_OVERLAY_BOTTOM / scale)), scene, scale);
         final int feedTop = (int) Math.ceil(Layout.feedTop(beneficial, harmful, mc.isDemo(), (int) (MARGIN * scale)) / scale);
         killFeed(graphics, font, width, feedTop, (int) (subtitlesTop(graphics) / scale),
@@ -838,10 +890,24 @@ public final class ArenaHudLayer
         GimmickHudLayer.coverAnnouncement(screenWidth / 2F - half, top - scale, screenWidth / 2F + half, top + 9 * scale);
     }
 
-    /** An elimination's announcement, placed: its title and the line under it with their scales, in GUI pixels. */
+    /** The announcement {@link #gaugedTop} is for, and the gauge's top it stays above ({@link Layout#gaugeKept}). */
+    private static long gaugedAnnouncement;
+    private static int gaugedTop;
+
+    /**
+     * An elimination's announcement, placed: its title and the line under it with their scales, its half width and top,
+     * and the lowest bottom it could be drawn at ({@link Layout#announceLeast}), in GUI pixels.
+     */
     private record Announced(String title, int titleColor, float titleTop, float titleScale, String under, int underColor,
-                             float underTop, float underScale, float bottom)
+                             float underTop, float underScale, float half, float top, float bottom, int least, float middle)
     {
+        /** Its box in the HUD's scaled space. */
+        InfluenceSpotlight.Rect box(final float scale)
+        {
+            return new InfluenceSpotlight.Rect((int) Math.floor((middle - half) / scale), (int) Math.floor(top / scale),
+              (int) Math.ceil((middle + half) / scale), (int) Math.ceil(bottom / scale));
+        }
+
         void draw(final GuiGraphics graphics, final Font font)
         {
             drawCentered(graphics, font, title, graphics.guiWidth() / 2F, titleTop, titleScale, titleColor);
@@ -854,7 +920,7 @@ public final class ArenaHudLayer
 
     /** The announcement of this frame, its box already taken; null when none shows. */
     @Nullable
-    private static Announced announced(final GuiGraphics graphics, final Font font, final double guiScale, final long now)
+    private static Announced announced(final GuiGraphics graphics, final Font font, final double guiScale, final long now, final int gaugeTop)
     {
         final Announcer.Announcement shown = Announcer.current();
         if (shown == null || ClientArena.arena() != null && now - ClientArena.enteredAtMillis() < Announcer.ENTRY_MS)
@@ -876,7 +942,14 @@ public final class ArenaHudLayer
           : Layout.fit(Math.max(SUBTITLE_SCALE, SUBTITLE_MIN_PIXELS / 8F / (float) guiScale), font.width(under), screenWidth);
         final float block = under.isEmpty() ? 9 * titleSize : 8 * titleSize + 3 + 9 * underSize;
         final int stack = GimmickHudLayer.lastCentreBottom();
-        final Layout.Slot slot = Layout.announce(graphics.guiHeight(), stack, block, titleBand(graphics, 1F) != null);
+        // Once above the gauge, it stays there for its time: it does not drop back as the gauge leaves
+        if (gaugedAnnouncement != Announcer.currentStartedAt())
+        {
+            gaugedAnnouncement = Announcer.currentStartedAt();
+            gaugedTop = 0;
+        }
+        gaugedTop = Layout.gaugeKept(gaugedTop, gaugeTop, stack, block);
+        final Layout.Slot slot = Layout.announce(graphics.guiHeight(), stack, block, titleBand(graphics, 1F) != null, gaugedTop);
         final float size = titleSize * slot.fit();
         final float titleScale = Layout.fit(size * Layout.zoom(elapsed, Announcer.ZOOM_MS), font.width(title), screenWidth);
         // The zoom grows around the title's middle, not down onto the view, and not up onto the stack
@@ -890,7 +963,7 @@ public final class ArenaHudLayer
         final float around = Layout.ANNOUNCE_AIM_CLEAR + Layout.GAP;
         GimmickHudLayer.reserveAnnouncement(block + around, block * Layout.ANNOUNCE_MIN_FIT + around, screenWidth / 2F + half, slot.top() - size, bottom);
         return new Announced(title, (a << 24) | ((shown.mine() ? GOLD : ENEMY) & 0xFFFFFF), titleTop, titleScale, under,
-          (a << 24) | 0xFFFFFF, underTop, underScale, bottom);
+          (a << 24) | 0xFFFFFF, underTop, underScale, half, slot.top() - size, bottom, Layout.announceLeast(stack, block), screenWidth / 2F);
     }
 
     /** A text with a dark outline, centered on {@code x}, its top at {@code y}. */

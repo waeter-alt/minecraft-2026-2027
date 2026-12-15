@@ -6,7 +6,6 @@ import fr.kodistan.interregne.arena.ArenaDefinition;
 import fr.kodistan.interregne.arena.ArenaImporter;
 import fr.kodistan.interregne.arena.ArenaLayouts;
 import fr.kodistan.interregne.arena.ArenaLoadout;
-import fr.kodistan.interregne.arena.ArenaPickups;
 import fr.kodistan.interregne.arena.ArenaSessions;
 import fr.kodistan.interregne.arena.gimmick.ArenaEvents;
 import fr.kodistan.interregne.arena.gimmick.PortesGimmick;
@@ -45,8 +44,7 @@ public final class ArenaCommandTests
             helper.assertTrue(ArenaEvents.active(PortesGimmick.SCRAMBLE), "le gimmick ne s'est pas lancé");
 
             type(player, "arene largage");
-            helper.assertTrue(arena.kind() == ArenaDefinition.Kind.OUVERTE ? ArenaAirdrops.zone() != null : ArenaPickups.hasGolden(arena),
-              "aucun largage lancé");
+            helper.assertTrue(ArenaAirdrops.zone() != null, "aucun largage lancé");
 
             type(player, "arene freekit");
             helper.assertTrue(ArenaLoadout.freeKits(), "les kits ne sont pas gratuits");

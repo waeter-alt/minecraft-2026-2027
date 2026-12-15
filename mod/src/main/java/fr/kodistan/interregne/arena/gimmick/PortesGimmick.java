@@ -23,7 +23,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -702,8 +701,8 @@ public final class PortesGimmick implements ArenaGimmick
         ArenaLaunch.launch(player, ArenaLayout.Exit.ARC, door.landing(), apex, -1);
         ArenaStreakRewards.refill(player);
         player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, GOLDEN_HASTE_TICKS, 1, false, true, true));
-        level.playSound(null, from.x, from.y, from.z, SoundEvents.FIREWORK_ROCKET_LARGE_BLAST, SoundSource.PLAYERS, 2F, 1F);
-        level.playSound(null, from.x, from.y, from.z, SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 1F, 1.2F);
+        level.playSound(null, from.x, from.y, from.z, ArenaSounds.GOLDEN_DOOR, SoundSource.PLAYERS, 2F, 1F);
+        level.playSound(null, from.x, from.y, from.z, ArenaSounds.GOLDEN_DOOR_REWARD, SoundSource.PLAYERS, 1F, 1F);
         level.sendParticles(ParticleTypes.WAX_ON, from.x, from.y + 1, from.z, 40, 0.8, 1.2, 0.8, 0.4);
         PacketDistributor.sendToPlayersInDimension(level, ArenaFxPayload.at(CHANNEL, "gerbe", from, GOLD, 40, 1));
         InterregneMod.LOGGER.info("Arène Les Portes : {} passe la Porte dorée et saute vers {}", player.getGameProfile().getName(),

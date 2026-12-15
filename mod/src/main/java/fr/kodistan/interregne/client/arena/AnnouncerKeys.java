@@ -6,12 +6,13 @@ import java.util.Locale;
 /**
  * Which clip of the private announcer goes with which arena event (spec 6.2). Pure logic, no Minecraft in it.
  * <p>
- * A key is the ASCII name of a folder of {@code atelier/arenePVP/sorted/}: {@code ./gradlew annonceusePrivee} turns each
- * folder into the sound event {@code interregne:annonce.<key>}. The client plays it only when that event exists, so a
- * key without a folder (today {@code penta}, {@code entree_<arena>}) is a ready hook: drop the recordings in the folder,
- * run the task again, and the voice plays, without any change here.
+ * {@code ./gradlew annonceusePrivee} turns each clip of {@code atelier/arenePVP/sorted/} into a variant of the sound
+ * event {@code interregne:annonce.<key>}: the key is the ASCII name of the clip's folder, unless the table
+ * {@code mod/env/annonceuse.json} names another one for that file (the sorting put some words in the wrong folder). The
+ * client plays a key only when its event exists, so a key without a clip (today {@code entree_<arena>}) is a ready hook:
+ * drop the recordings in a folder of that name, run the task again, and the voice plays, without any change here.
  * <p>
- * Never mapped: {@code ace}, {@code sextuple*} (not a penta), the {@code bienvenue*} clips, {@code _a_verifier/}.
+ * Never mapped: {@code ace}, the {@code bienvenue*} clips.
  */
 public final class AnnouncerKeys
 {
@@ -22,14 +23,17 @@ public final class AnnouncerKeys
 
     public static final String FIRST_BLOOD = "premier_sang";
     public static final String SHUTDOWN = "interruption";
-    public static final String PENTA = "penta";
-    public static final String PENTA_ENEMY = "penta_ennemi";
+    public static final String PENTA = "quintuple";
+    public static final String PENTA_ENEMY = "quintuple_ennemi";
+    public static final String SEXTUPLE = "sextuple";
+    public static final String SEXTUPLE_ENEMY = "sextuple_ennemi";
 
     private static final String[][] MULTI = {
       {"doublee", "doublee_ennemie"},
       {"triplee", "triplee_ennemie"},
       {"quadruple", "quadruple_ennemi"},
       {PENTA, PENTA_ENEMY},
+      {SEXTUPLE, SEXTUPLE_ENEMY},
     };
 
     // Index 0 is a streak of 3: no clip for the killer's side
@@ -67,7 +71,7 @@ public final class AnnouncerKeys
     /**
      * The clip of a kill: the multi-kill wins over the streak when both fall on the same kill (one voice at a time).
      *
-     * @param multiKill 0, or 2 to 5 (double to penta; more counts as a penta)
+     * @param multiKill 0, or 2 to 6 (double to sextuple; more counts as a sextuple)
      * @param streak    the killer's kills in a row after this kill
      * @param mine      whether the listener is the killer or in the killer's colony
      * @return the key, or null when this kill has no voice for this listener
@@ -76,7 +80,7 @@ public final class AnnouncerKeys
     {
         if (multiKill >= 2)
         {
-            return MULTI[Math.min(multiKill, 5) - 2][mine ? 0 : 1];
+            return MULTI[Math.min(multiKill, 6) - 2][mine ? 0 : 1];
         }
         if (streak >= 3)
         {

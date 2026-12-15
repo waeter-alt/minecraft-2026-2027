@@ -23,7 +23,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -606,7 +605,7 @@ public final class AbyssesGimmick implements ArenaGimmick
             winner.addEffect(new MobEffectInstance(MobEffects.CONDUIT_POWER, ticks, 0, false, true, true));
             winner.addEffect(new MobEffectInstance(MobEffects.DOLPHINS_GRACE, ticks, 0, false, true, true));
             ArenaZoneBonuses.grant(winner, ArenaZoneBonuses.HEART, ticks);
-            winner.playNotifySound(SoundEvents.CONDUIT_ACTIVATE, SoundSource.PLAYERS, 1F, 1F);
+            winner.playNotifySound(ArenaSounds.HEART_CAPTURE, SoundSource.PLAYERS, 1F, 1F);
             winner.displayClientMessage(Component.translatableWithFallback("interregne.arena.abysses.heart_bonus",
               "Faveur du Cœur : nage rapide et vision claire (%s s)", (ticks + 19) / 20).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD), true);
         }

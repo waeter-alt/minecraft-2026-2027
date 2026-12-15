@@ -147,15 +147,90 @@ class ArenaFeedLayoutTest
     void anAnnouncementStaysHighAndNeverReachesTheCrosshair()
     {
         // Room enough: at its share of the height, full size
-        assertEquals(new ArenaHudLayer.Layout.Slot(97, 1F), ArenaHudLayer.Layout.announce(540, 60, 33, false));
+        assertEquals(new ArenaHudLayer.Layout.Slot(97, 1F), ArenaHudLayer.Layout.announce(540, 60, 33, false, 0));
         // A tall top centre stack: under it, still full size
-        assertEquals(new ArenaHudLayer.Layout.Slot(123, 1F), ArenaHudLayer.Layout.announce(540, 120, 33, false));
+        assertEquals(new ArenaHudLayer.Layout.Slot(123, 1F), ArenaHudLayer.Layout.announce(540, 120, 33, false, 0));
         // A short screen with a tall stack: smaller, its bottom 20 above the middle
-        final ArenaHudLayer.Layout.Slot tight = ArenaHudLayer.Layout.announce(240, 70, 33, false);
+        final ArenaHudLayer.Layout.Slot tight = ArenaHudLayer.Layout.announce(240, 70, 33, false, 0);
         assertEquals(73, tight.top());
         assertTrue(tight.top() + 33 * tight.fit() <= 240 / 2 - 20 + 0.01F);
         // A vanilla title under it: above the title
-        assertTrue(ArenaHudLayer.Layout.announce(240, 0, 33, true).top() + 33 <= 240 / 2 - 41);
+        assertTrue(ArenaHudLayer.Layout.announce(240, 0, 33, true, 0).top() + 33 <= 240 / 2 - 41);
+    }
+
+    @Test
+    void anAnnouncementStaysAboveTheInfluenceGauge()
+    {
+        // The gauge out above the crosshair at 120: the announcement goes higher than its usual place (97)
+        assertEquals(new ArenaHudLayer.Layout.Slot(84, 1F), ArenaHudLayer.Layout.announce(540, 60, 33, false, 120));
+        // Little room between the stack and the gauge: smaller, still above it
+        final ArenaHudLayer.Layout.Slot tight = ArenaHudLayer.Layout.announce(540, 60, 33, false, 90);
+        assertEquals(63, tight.top());
+        assertTrue(tight.fit() < 1F && tight.top() + 33 * tight.fit() <= 90 - 3 + 0.01F, "above the gauge: " + tight);
+        // No room even at its smallest: the gauge is the one to move, the announcement is as without it
+        assertEquals(ArenaHudLayer.Layout.announce(540, 60, 33, false, 0), ArenaHudLayer.Layout.announce(540, 60, 33, false, 80));
+        assertEquals(83, ArenaHudLayer.Layout.announceLeast(60, 33));
+        assertEquals(GimmickHudLayer.TOP + 20, ArenaHudLayer.Layout.announceLeast(0, 33));
+    }
+
+    /**
+     * The gauge out for a capture, then an announcement: the gauge starts where it leaves the announcement no room and
+     * moves down. Frame by frame as ArenaHudLayer and InfluenceGauge do it, at every height the top centre stack can have.
+     */
+    @Test
+    void anAnnouncementArrivingOnACaptureEndsUpAboveTheGauge()
+    {
+        final int[][] sizes = {{854, 480, 2}, {1553, 1011, 2}, {1553, 1011, 3}, {1553, 1011, 4}, {1920, 1080, 4}};
+        int movedDown = 0;
+        for (final int[] size : sizes)
+        {
+            final int gui = size[2];
+            final float scale = gui > 2 ? 1.95F / gui : 1F;
+            final int screenHeight = (int) Math.ceil(size[1] / (double) gui);
+            final int width = (int) ((int) Math.ceil(size[0] / (double) gui) / scale);
+            // An announcement's title and the line under it, as ArenaHudLayer sizes them
+            final float block = 8 * Math.max(2.5F, 5F / gui) + 3 + 9 * Math.max(1F, 2.25F / gui);
+            for (int stack = 1; stack <= 130; stack++)
+            {
+                final InfluenceSpotlight.Rect out = InfluenceSpotlight.place(
+                  aboveCrosshair(width, (int) (screenHeight / scale), ArenaHudLayer.Layout.aboveGauge(stack, 0, scale)), 40);
+                if (out == null)
+                {
+                    continue;
+                }
+                final int before = (int) (out.top() * scale);
+                // The announcement's first frame still reads the place the capture chose
+                int kept = ArenaHudLayer.Layout.gaugeKept(0, before, stack, block);
+                final InfluenceSpotlight.Scene scene = aboveCrosshair(width, (int) (screenHeight / scale),
+                  ArenaHudLayer.Layout.aboveGauge(stack, ArenaHudLayer.Layout.announceLeast(stack, block), scale));
+                final InfluenceSpotlight.Rect now = InfluenceSpotlight.collides(out, scene) ? InfluenceSpotlight.place(scene, 40) : out;
+                if (now == null)
+                {
+                    continue;
+                }
+                final int after = (int) (now.top() * scale);
+                if (after > before && before - ArenaHudLayer.Layout.GAP < ArenaHudLayer.Layout.announceLeast(stack, block))
+                {
+                    movedDown++;
+                }
+                // Then the frames of the new place, and the gauge gone: the announcement does not drop back
+                for (final int top : new int[] {after, after, 0})
+                {
+                    kept = ArenaHudLayer.Layout.gaugeKept(kept, top, stack, block);
+                    final ArenaHudLayer.Layout.Slot slot = ArenaHudLayer.Layout.announce(screenHeight, stack, block, false, kept);
+                    assertTrue(slot.top() + block * slot.fit() <= after - ArenaHudLayer.Layout.GAP + 0.01F,
+                      "over the gauge: " + slot + ", gauge at " + before + " then " + after + ", stack " + stack + ", " + size[0] + "x"
+                        + size[1] + "@" + gui);
+                }
+            }
+        }
+        assertTrue(movedDown > 0, "the case of a gauge that has to move down is covered");
+    }
+
+    /** A screen with nothing but the top centre stack, the crosshair in its middle. */
+    private static InfluenceSpotlight.Scene aboveCrosshair(final int width, final int height, final int stackBottom)
+    {
+        return new InfluenceSpotlight.Scene(width, height, height / 2, stackBottom, null, List.of(), null, null);
     }
 
     private static ArenaEventPayload kill(final int multiKill, final int streak)

@@ -29,6 +29,7 @@ public final class ArenaFrenzy
 {
     public static final String ID = "frenesie";
     public static final SoundEvent HORN = ArenaSounds.of("arene.frenesie");
+    public static final SoundEvent WARNING_HORN = ArenaSounds.of("arene.frenesie.preavis");
     /** How often the ammunition and cooldowns are topped up during the Frenzy. */
     static final int REFILL_TICKS = 5;
 
@@ -58,7 +59,7 @@ public final class ArenaFrenzy
             {
                 for (final ServerPlayer player : ArenaSessions.playersIn(level.getServer(), arena.id()))
                 {
-                    player.playNotifySound(HORN, SoundSource.MASTER, 1F, 1F);
+                    player.playNotifySound(WARNING_HORN, SoundSource.MASTER, 1F, 1F);
                 }
             }
             case ACTIVE ->
@@ -69,7 +70,7 @@ public final class ArenaFrenzy
                 {
                     full(player);
                     level.sendParticles(ParticleTypes.FLAME, player.getX(), player.getY() + 1, player.getZ(), 12, 0.3, 0.5, 0.3, 0.02);
-                    player.playNotifySound(HORN, SoundSource.MASTER, 0.6F, 1.4F);
+                    player.playNotifySound(HORN, SoundSource.MASTER, 0.6F, 1F);
                 }
                 InterregneMod.LOGGER.info("Arène {} : Frénésie, {} socle(s) de cristal rechargé(s), {} combattant(s)", arena.id(), crystals,
                   fighters.size());

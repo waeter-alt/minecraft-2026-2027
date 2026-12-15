@@ -756,6 +756,11 @@ def ecrire_captures(zones):
     (CAPTURES / f"{ARENE}.txt").write_text("\n".join(lignes) + "\n", encoding="utf-8", newline="\n")
 
 
+# Coffres surgis du sol (arene fermee, retours 3), coordonnees monde : sol plein 3x3, hors pieges ; controles
+# par /arene verifier.
+ZONES_LARGAGE = [[-41, 87, -5], [15, 87, 39], [25, 87, -32]]
+
+
 def main():
     s, zones, pads, ancres, les_socles, tours, ruines = construire()
     err = controles(s, zones, pads)
@@ -770,6 +775,7 @@ def main():
         "zonesSures": zones_json,
         "tremplins": [{"pos": w(p), "atterrissage": w(t), "apogee": a} for p, t, a, _ in pads],
         "socles": les_socles,
+        "zonesLargage": ZONES_LARGAGE,
         "equipement": [{"case": "barre:7", "pile": {"id": "donjon:grappin"}}],
         "gimmick": {"type": "tenebres", "capteurs": [w(p) for p in capteurs], "sanctuaire": w((C, SOL + 3, C))},
         "objectifs": [{"id": "flamme", "type": "porteur", "positions": [w(FLAMME)], "objet": "interregne:arena_flame",

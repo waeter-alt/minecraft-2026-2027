@@ -24,54 +24,56 @@ externe, aucune licence à créditer. Les icônes 9x9 de `textures/gui/rpg/` vie
 
 ## Arène (mode PvP)
 
-Les événements `interregne:arene.*` sont en tête de `sounds.json` (foule, socles, cristal, Hâte, Bond, Rage, Bouclier,
-batte, renforts, largage). **Aujourd'hui, tous pointent vers des sons de Minecraft** (`"type": "event"`) : aucun fichier
-n'a encore été téléchargé. Les sons de foule, de batte et le « HOME RUN » viendront de banques libres (OpenGameArt,
-freesound), mais chaque téléchargement attend l'accord de Duncan sur la liste (titre, lien, taille).
+Les bruitages de l'arène sont les événements `interregne:arene.*` de `sounds.json`. Duncan les a choisis à l'oreille :
+ceux du tableau jouent un fichier à nous, les autres un son de Minecraft (détail : `arenes-retours-3/sons.md`). La page
+Mixkit indiquée est la catégorie où le son est listé (parfois en page 2 ou 3) ; le numéro est celui du fichier. Les
+fichiers ont été raccourcis, avec fondus.
 
-Pour remplacer un son, une commande par fichier téléchargé, depuis la racine du dépôt (ffmpeg requis) :
-
-```
-python mod/tools/son_arene.py <événement> <fichier téléchargé> --source <page> --auteur <nom> --licence <licence>
-    [--debut <s>] [--duree <s>] [--nom <nom_du_ogg>] [--ajouter]
-```
-
-Le script convertit en Ogg mono dans `mod/src/main/resources/assets/interregne/sounds/arene/`, réécrit l'entrée de
-`sounds.json` (le son vanilla d'attente disparaît ; `--ajouter` garde les fichiers déjà posés comme variantes tirées au
-hasard) et ajoute la ligne au tableau ci-dessous. Il ne télécharge rien. Aucun code à changer.
-
-| Usage | Source | Auteur | Licence |
-|---|---|---|---|
-| `arene.batte.homerun` : `arene/batte_homerun.ogg` | https://www.youtube.com/watch?v=9i4T6nRPC1Q | Sadoc Munoz (YouTube) | non précisée |
-
-### Candidats proposés (2026-12-03), rien de téléchargé
-
-Liste repérée par recherche, à valider par Duncan avant tout téléchargement. La licence et la taille sont à
-confirmer sur la page au moment du téléchargement : la recherche n'en donne qu'un aperçu.
-
-| Usage visé | Candidat | Auteur | Licence annoncée | Remarque |
-|---|---|---|---|---|
-| Foule (`arene.foule.kill`, `arene.foule.grand`) | [Crowd Shouting/Speaking Ambience](https://opengameart.org/content/crowd-shoutingspeaking-ambience) | StarNinjas | CC0 | foule qui crie, plutôt rugueuse |
-| Foule, variante | [Free Crowd Cheering Sounds](https://opengameart.org/content/free-crowd-cheering-sounds) | Gregor Quendel | CC BY 4.0 (attribution) | vraies acclamations, fortes / douces / rythmées |
-| Coup de batte (`arene.batte.impact`) | [RPG Sound Effect Pack](https://opengameart.org/content/rpg-sound-effect-pack), fichier `baseballbat.ogg` | Delta12 Studio | CC0 | le seul vrai son de batte trouvé |
-| Coup de batte, variantes | [Thwack Sounds](https://opengameart.org/content/thwack-sounds) | AntumDeluge | CC0 | impacts secs |
-| « HOME RUN » (`arene.batte.homerun`) | [Announcer Voice Pack (Sports, Female)](https://opengameart.org/content/announcer-voice-pack-sports-female) | WinterWalrus | à confirmer | couvre le baseball ; la présence d'un « home run » n'est pas vérifiée |
-
-Si aucun « home run » libre ne convient, l'autre piste est une prise de voix de Duncan, déposée comme l'annonceuse.
-
-**Ce qui bloque (2026-12-03)** : OpenGameArt refuse la lecture automatique de ces pages (HTTP 403). Ni la taille, ni la
-liste exacte des fichiers des archives, ni la licence n'ont donc pu être confirmées par un agent, et aucun téléchargement
-n'a été fait sans l'accord de Duncan. Une fois la liste validée et les fichiers récupérés, il reste une commande par son :
+Pour remplacer un son, une commande par fichier téléchargé, depuis la racine du dépôt (ffmpeg, numpy et soundfile
+requis) :
 
 ```
-python mod/tools/son_arene.py arene.foule.kill   <clameur courte>  --duree 2 --source <page> --auteur <nom> --licence <licence>
-python mod/tools/son_arene.py arene.foule.grand  <acclamations>    --duree 5 --source <page> --auteur <nom> --licence <licence>
-python mod/tools/son_arene.py arene.batte.impact <baseballbat.ogg>           --source https://opengameart.org/content/rpg-sound-effect-pack --auteur "Delta12 Studio" --licence CC0
-python mod/tools/son_arene.py arene.batte.homerun <voix « home run »>        --source <page> --auteur <nom> --licence <licence>
+python mod/tools/son_arene.py <événement> <fichier téléchargé> --source <page>
+    [--debut <s>] [--duree <s>] [--volume <0-1>] [--nom <nom_du_ogg>] [--ajouter]
+python -I mod/tools/controle_sons.py
 ```
 
-Les autres événements `arene.*` (socles, cristal, Rage, Bouclier, renforts, largage) gardent leurs sons vanilla : la
-fiche du chantier ne demande des banques libres que pour la foule, la batte et le « HOME RUN ».
+Le script convertit en Ogg mono normalisé dans `mod/src/main/resources/assets/interregne/sounds/arene/`, réécrit
+l'entrée de `sounds.json` (le son vanilla d'attente disparaît ; `--ajouter` garde les fichiers déjà posés comme variantes
+tirées au hasard) et ajoute la ligne au tableau ci-dessous. Il ne télécharge rien. Aucun code à changer.
+
+| Événement : fichier | Page source | Taille |
+|---|---|---|
+| `arene.batte.homerun` : `arene/batte_homerun.ogg` | https://www.youtube.com/watch?v=9i4T6nRPC1Q (Sadoc Munoz) | 20.1 ko |
+| `arene.ko.fusee` : `arene/ko_fusee.ogg` | https://mixkit.co/free-sound-effects/swoosh/ (« Catapult fire whoosh », n° 1344) | 26.8 ko |
+| `arene.ko.explosion` : `arene/ko_explosion.ogg` | https://mixkit.co/free-sound-effects/boom/ (« Short explosion », n° 1694) | 9.5 ko |
+| `arene.serie.recompense` : `arene/serie_recompense.ogg` | https://mixkit.co/free-sound-effects/alerts/ (« Unlock new item game notification », n° 254) | 18.2 ko |
+| `arene.prime` : `arene/pieces.ogg` | https://mixkit.co/free-sound-effects/slot-machine/ (« Magical coin win », n° 1936) | 24.2 ko |
+| `arene.influence.gain` : `arene/carillon.ogg` | https://mixkit.co/free-sound-effects/win/ (« Winning chimes », n° 2015) | 20.8 ko |
+| `arene.evenement.preavis` : `arene/evenement_preavis.ogg` | https://mixkit.co/free-sound-effects/cinematic/ (« Cinematic church bell hit », n° 619) | 27.5 ko |
+| `arene.frenesie` : `arene/frenesie.ogg` | https://mixkit.co/free-sound-effects/roar/ (« Big monster roar », n° 1970) | 34.4 ko |
+| `arene.socle.legendaire` : `arene/socle_legendaire.ogg` | https://mixkit.co/free-sound-effects/magic/ (« Choir magic shine », n° 658) | 48.3 ko |
+| `arene.socle.dore` : `arene/cloche_fee.ogg` | https://mixkit.co/free-sound-effects/magic/ (« Fairy bell bless », n° 864) | 35.9 ko |
+| `arene.coeur` : `arene/coeur.ogg` | https://mixkit.co/free-sound-effects/magic/ (« Fairy glitter », n° 867) | 20.3 ko |
+| `arene.ramassage.dore` : `arene/pieces.ogg` | https://mixkit.co/free-sound-effects/slot-machine/ (« Magical coin win », n° 1936) | 24.2 ko |
+| `arene.hate` : `arene/charge.ogg` | https://mixkit.co/free-sound-effects/video-game/ (« Player Boost Recharging », n° 2040) | 17.0 ko |
+| `arene.bond` : `arene/bond.ogg` | https://mixkit.co/free-sound-effects/video-game/ (« Quick jump arcade game », n° 239) | 5.2 ko |
+| `arene.bouclier.absorbe` : `arene/bouclier_absorbe.ogg` | https://mixkit.co/free-sound-effects/hit/ (« Hammer bounce in the forge », n° 836) | 11.9 ko |
+| `arene.bouclier.brise` : `arene/bouclier_brise.ogg` | https://mixkit.co/free-sound-effects/break/ (« Glass break with hammer thud », n° 759) | 12.2 ko |
+| `arene.objet.totem` : `arene/objet_totem.ogg` | https://mixkit.co/free-sound-effects/spell/ (« Medium healing spell », n° 880) | 30.1 ko |
+| `arene.coffre.fissure` : `arene/coffre_fissure.ogg` | https://mixkit.co/free-sound-effects/rock/ (« Stones and rocks falling », n° 400) | 20.3 ko |
+| `arene.coffre.sortie` : `arene/coffre_sortie.ogg` | https://mixkit.co/free-sound-effects/fire/ (« Fire explosion », n° 1343) | 28.3 ko |
+| `arene.roue.recompense` : `arene/roue_recompense.ogg` | https://mixkit.co/free-sound-effects/coin/ (« Achievement completed », n° 2068) | 19.0 ko |
+| `arene.objectif.conteste` : `arene/objectif_conteste.ogg` | https://mixkit.co/free-sound-effects/alarm/ (« Facility alarm », n° 908) | 21.4 ko |
+| `arene.zone.repousse` : `arene/zone_repousse.ogg` | https://mixkit.co/free-sound-effects/sci-fi/ (« Synthetic sci fi wobble », n° 278) | 11.5 ko |
+| `arene.batte.charge` : `arene/charge.ogg` | https://mixkit.co/free-sound-effects/video-game/ (« Player Boost Recharging », n° 2040) | 17.0 ko |
+| `arene.jungle.benediction` : `arene/cloche_fee.ogg` | https://mixkit.co/free-sound-effects/magic/ (« Fairy bell bless », n° 864) | 35.9 ko |
+| `arene.glace.feu` : `arene/glace_feu.ogg` | https://mixkit.co/free-sound-effects/fire/ (« Fast ignition fire », n° 1349) | 35.1 ko |
+| `arene.glace.feu_souffle` : `arene/glace_feu_souffle.ogg` | https://mixkit.co/free-sound-effects/fire/ (« Big fire flame burning », n° 1331) | 43.0 ko |
+| `arene.portes.brouillage` : `arene/portes_brouillage.ogg` | https://mixkit.co/free-sound-effects/cinematic/ (« Glitch sci fi rewind transition », n° 1093) | 35.0 ko |
+| `arene.portes.doree_gain` : `arene/carillon.ogg` | https://mixkit.co/free-sound-effects/win/ (« Winning chimes », n° 2015) | 20.8 ko |
+| `arene.feu.lame` : `arene/feu_lame.ogg` | https://mixkit.co/free-sound-effects/swoosh/ (« Big fire magic swoosh », n° 1327) | 18.0 ko |
+| `arene.abysses.capture` : `arene/abysses_capture.ogg` | https://mixkit.co/free-sound-effects/water/ (« Healing water spell with deep hit », n° 877) | 36.2 ko |
 
 ## Annonceuse de l'arène (privée, jamais dans le dépôt)
 

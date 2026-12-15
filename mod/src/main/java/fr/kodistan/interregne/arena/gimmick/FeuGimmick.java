@@ -18,12 +18,15 @@ import fr.kodistan.interregne.arena.ArenaTargets;
 import fr.kodistan.interregne.arena.Arenas;
 import fr.kodistan.interregne.arena.entity.ArenaLavaBomb;
 import fr.kodistan.interregne.network.ArenaFxPayload;
+import fr.kodistan.interregne.network.ArenaGimmickPayload;
 import fr.kodistan.interregne.network.ArenaStatePayload;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -32,9 +35,12 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.tags.FluidTags;
+import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.Pose;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoorBlock;
@@ -51,6 +57,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.Deque;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -60,6 +67,7 @@ import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 
 /**
  * The gimmick of Le Feu (type {@code feu}, mod/docs/arenes-gameplay.md, 4.2): the lava rises, the Forge arms.
@@ -69,18 +77,22 @@ import java.util.concurrent.ConcurrentHashMap;
  *   into a river and finished on the bounce: the kill goes to the last hitter (the kill credit's usual window).</li>
  *   <li><b>Eruption</b> (event {@code eruption}): announced by a rumble, then the volcano above the Forge spits
  *   {@link ArenaLavaBomb}s at the fighters and at random spots, each casting its shadow a second before it lands; the
- *   beds of lava of the file ({@code gimmick.lits}) rise, one layer every {@link #LAYER_TICKS} (rivers and pits +1, the
- *   underground lake +2), and fall back at its end. Out of the flooded cavern by the chimneys
- *   ({@code gimmick.cheminees}), which lift whoever steps in up to the surface, by the Forge.</li>
+ *   beds of lava of the file ({@code gimmick.lits}: rivers and pits) rise by one block, and the lava floods the
+ *   underground ({@code gimmick.crue}) layer by layer up to {@code arena.feu.floodTop}, then falls back before the end
+ *   ({@link Calendar}). Out of the flooded cavern by the chimneys ({@code gimmick.cheminees}, kept dry), which lift
+ *   whoever steps in up to the surface, by the Forge; who is under the lava or without a bank is spat into the nearest
+ *   one.</li>
  *   <li><b>The Forge</b> (objective {@code zone}, id {@code gimmick.forge}): its capture gives every winner the Molten
  *   blade for {@link #MOLTEN_SECONDS}: their blows set on fire and hit harder ({@code feu.forgeDamage}), and flames
  *   wreathe them, seen from afar. For the same time, the Forge ardente: no damage from lava or fire, no bounce, they walk
  *   on the lava sources (effect {@code forge_ardente}, ArenaLavaWalkMixin), and a bomb only pushes them.</li>
  * </ul>
- * The lava it places is only ever put in the cells a bed can hold without anything flowing out ({@link #plan}, the same
- * computation as atelier/scripts/arene_pvp_feu.py, which checks the build), noted, and taken away at the end of the
- * Eruption, at the closing, at the server stop; the opening takes away any source left in a bed (a crash), in the loaded
- * chunks, and the placing of the arena at each opening covers the rest.
+ * A bed's lava is only ever put in the cells it can hold without anything flowing out ({@link #plan}, the same
+ * computation as atelier/scripts/arene_pvp_feu.py, which checks the build). The flood fills whole layers ({@link #flood})
+ * and no lava of its box flows while it lasts ({@link #holdsStill}, ArenaFrozenLavaMixin). Every cell placed is noted
+ * with what was there, and put back at the end of the Eruption, at the closing, at the server stop; the opening takes
+ * away any source left in a bed (a crash), never in the flood's box (it holds lakes of its own), and the placing of the
+ * arena at each opening covers the rest.
  */
 public final class FeuGimmick implements ArenaGimmick
 {
@@ -96,8 +108,12 @@ public final class FeuGimmick implements ArenaGimmick
 
     /** The Eruption is announced longer than the other events: a rumble, then the camera shakes. */
     public static final int ERUPTION_WARNING_SECONDS = 8;
-    /** One more layer of every bed this often during an Eruption. */
-    public static final int LAYER_TICKS = 50;
+    /** Cells of lava placed or taken away in one tick at most (the light of 20 000 cells, spread). */
+    public static final int CELLS_PER_TICK = 400;
+    /** Key of the state's {@code extra}: the mouth of each chimney ({@code x, y, z, bas}), for the client's white smoke. */
+    public static final String EXTRA_CHIMNEYS = "feu_cheminees";
+    /** Placed and taken away without a word to the neighbours: the lava around is never set flowing by the flood. */
+    private static final int SILENT = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
     /** A bomb every this many ticks with few fighters, down to {@link #BOMB_MIN_TICKS} with many. */
     public static final int BOMB_MAX_TICKS = 12;
     public static final int BOMB_MIN_TICKS = 5;
@@ -132,20 +148,98 @@ public final class FeuGimmick implements ArenaGimmick
     {
     }
 
-    /** One layer of one bed: its cells, placed {@code step} × {@link #LAYER_TICKS} after the start. */
+    /** One layer of one bed (-1 for the flood): its cells, raised at the lava's level {@code step + 1}. */
     public record Layer(int bed, int step, List<BlockPos> cells)
     {
     }
 
-    /** The cells this gimmick filled with lava, in the order they were filled. */
-    private final Set<BlockPos> placed = new LinkedHashSet<>();
-    private final List<Layer> layers = new ArrayList<>();
+    /**
+     * The rhythm of the lava over one Eruption, pure: a layer every {@code layerTicks}, less when the Eruption is too short
+     * to rise and fall at that pace, and back down in time for its end.
+     */
+    public static final class Calendar
+    {
+        private Calendar()
+        {
+        }
+
+        public static int pace(final int duration, final int layers, final int layerTicks)
+        {
+            return Math.max(1, Math.min(layerTicks, duration / (2 * layers + 1)));
+        }
+
+        /** How many layers hold lava, {@code elapsed} ticks after the start and {@code remaining} before the end. */
+        public static int level(final int elapsed, final int remaining, final int duration, final int layers, final int layerTicks)
+        {
+            final int pace = pace(duration, layers, layerTicks);
+            return Math.max(0, Math.min(Math.min(elapsed / pace + 1, layers), remaining / pace));
+        }
+    }
+
+    /** The lava of one Eruption: its cells by step, what each held before, and where the rise stands. */
+    private static final class Rise
+    {
+        final ServerLevel level;
+        /** The flood's box, null without one, and the highest layer it reaches. */
+        @Nullable
+        final BoundingBox box;
+        final int top;
+        final int duration;
+        final List<BlockPos> cells = new ArrayList<>();
+        /** {@code ends[n]}: how many cells the first {@code n} steps hold. */
+        final int[] ends;
+        /** What each cell held, null when this cell holds no lava of ours. */
+        final BlockState[] before;
+        int raised;
+        int placed;
+        int wanted;
+        int elapsed;
+        /** Level held by a dev command, -1 to follow the calendar. */
+        int held = -1;
+        long slowest;
+
+        Rise(final ServerLevel level, final List<Layer> plan, @Nullable final BoundingBox box, final int top, final int duration)
+        {
+            this.level = level;
+            this.box = box;
+            this.top = top;
+            this.duration = duration;
+            final int steps = plan.stream().mapToInt(layer -> layer.step() + 1).max().orElse(0);
+            ends = new int[steps + 1];
+            final List<Layer> sorted = new ArrayList<>(plan);
+            sorted.sort(Comparator.comparingInt(Layer::step));
+            final Set<BlockPos> seen = new HashSet<>();
+            for (final Layer layer : sorted)
+            {
+                for (final BlockPos pos : layer.cells())
+                {
+                    if (seen.add(pos))
+                    {
+                        cells.add(pos);
+                    }
+                }
+                ends[layer.step() + 1] = cells.size();
+            }
+            // a step without any cell ends where the one under it does
+            for (int step = 1; step <= steps; step++)
+            {
+                ends[step] = Math.max(ends[step], ends[step - 1]);
+            }
+            before = new BlockState[cells.size()];
+        }
+
+        int steps()
+        {
+            return ends.length - 1;
+        }
+    }
+
+    @Nullable
+    private Rise rise;
     private final Map<UUID, Integer> lastBounce = new ConcurrentHashMap<>();
     private final Map<UUID, Integer> molten = new ConcurrentHashMap<>();
     private final Set<UUID> climbing = ConcurrentHashMap.newKeySet();
     private final Random random = new Random();
-    private int eruptionStart = -1;
-    private int nextStep;
     private int nextBomb = -1;
     private int shadows;
     /** True while this class hurts a player with lava itself: its own cancel rule lets that one through. */
@@ -166,6 +260,10 @@ public final class FeuGimmick implements ArenaGimmick
             data.pos("volcan");
         }
         beds(data);
+        if (data.has("crue"))
+        {
+            data.box("crue");
+        }
         if (data.has("cheminees"))
         {
             data.boxes("cheminees");
@@ -203,6 +301,13 @@ public final class FeuGimmick implements ArenaGimmick
     static List<BoundingBox> chimneys(final ArenaLayout layout)
     {
         return layout.gimmick() == null || !layout.gimmick().has("cheminees") ? List.of() : layout.gimmick().boxes("cheminees");
+    }
+
+    /** The box the lava floods, null without one. */
+    @Nullable
+    static BoundingBox floodBox(final ArenaLayout layout)
+    {
+        return layout.gimmick() == null || !layout.gimmick().has("crue") ? null : layout.gimmick().box("crue");
     }
 
     static String forge(final ArenaLayout layout)
@@ -261,7 +366,6 @@ public final class FeuGimmick implements ArenaGimmick
     {
         lower(level);
         removeBombs(level, arena);
-        eruptionStart = -1;
         nextBomb = -1;
         coolAll(level);
         lastBounce.clear();
@@ -285,7 +389,7 @@ public final class FeuGimmick implements ArenaGimmick
                 for (final ServerPlayer player : players)
                 {
                     player.playNotifySound(ERUPTION_SOUND, SoundSource.AMBIENT, 0.7F, 0.45F);
-                    player.playNotifySound(SoundEvents.AMBIENT_BASALT_DELTAS_MOOD.value(), SoundSource.AMBIENT, 1F, 0.6F);
+                    player.playNotifySound(ArenaSounds.VOLCANO_RUMBLE, SoundSource.AMBIENT, 1F, 1F);
                 }
                 forced(level, players, ParticleTypes.LARGE_SMOKE, volcano, 30, 0.6, 1.5, 0.6, 0.05);
             }
@@ -303,28 +407,56 @@ public final class FeuGimmick implements ArenaGimmick
             case END ->
             {
                 lower(level);
-                eruptionStart = -1;
                 nextBomb = -1;
                 for (final ServerPlayer player : players)
                 {
-                    player.playNotifySound(SoundEvents.LAVA_EXTINGUISH, SoundSource.AMBIENT, 0.8F, 0.7F);
+                    player.playNotifySound(ArenaSounds.ERUPTION_END, SoundSource.AMBIENT, 0.8F, 1F);
                 }
             }
         }
     }
 
-    /** The Eruption starts now: the beds' plan from the world at rest, their first layer, the first bomb soon. */
+    /** The Eruption starts now: the plan of its lava from the world at rest, its first layer, the first bomb soon. */
     public void startEruption(final ServerLevel level, final ArenaDefinition arena, final ArenaLayout layout)
     {
         lower(level);
-        layers.clear();
-        layers.addAll(plan(level, beds(layout.gimmick())));
-        eruptionStart = level.getServer().getTickCount();
-        nextStep = 0;
-        raiseDue(level, eruptionStart);
-        nextBomb = eruptionStart + 10;
-        InterregneMod.LOGGER.info("Arène {} : Éruption, {} couche(s) de lave prévue(s), {} case(s)", arena.id(), layers.size(),
-          layers.stream().mapToInt(layer -> layer.cells().size()).sum());
+        final long from = System.nanoTime();
+        final BoundingBox box = floodBox(layout);
+        // the flood is planned whole, wherever the fighters stand: an unloaded chunk would stay dry
+        if (box != null)
+        {
+            for (int x = box.minX() >> 4; x <= box.maxX() >> 4; x++)
+            {
+                for (int z = box.minZ() >> 4; z <= box.maxZ() >> 4; z++)
+                {
+                    level.getChunk(x, z);
+                }
+            }
+        }
+        final List<Layer> plan = new ArrayList<>(plan(level, beds(layout.gimmick())));
+        int top = 0;
+        if (box != null)
+        {
+            top = Math.min(box.maxY(), Config.ARENA_FEU_FLOOD_TOP.get());
+            final List<Layer> flood = flood(level, box, top, chimneys(layout));
+            plan.addAll(flood);
+            InterregneMod.LOGGER.info("Arène {} : crue jusqu'à y {}, cases par couche : {}", arena.id(), top,
+              flood.stream().map(layer -> (box.minY() + layer.step()) + "=" + layer.cells().size()).collect(Collectors.joining(" ")));
+        }
+        final int duration = ArenaEvents.active(ERUPTION) ? ArenaEvents.status().phaseTicks() : Config.ARENA_FEU_ERUPTION_DURATION.get() * 20;
+        rise = new Rise(level, plan, box, top, duration);
+        final int layerTicks = Config.ARENA_FEU_FLOOD_LAYER_TICKS.get();
+        InterregneMod.LOGGER.info("Arène {} : Éruption, {} palier(s) de lave, {} case(s), plan en {} ms, un palier tous les {} ticks", arena.id(),
+          rise.steps(), rise.cells.size(), (System.nanoTime() - from) / 1_000_000, Calendar.pace(duration, rise.steps(), layerTicks));
+        move(rise, Calendar.level(0, duration, duration, rise.steps(), layerTicks), CELLS_PER_TICK);
+        nextBomb = level.getServer().getTickCount() + 10;
+    }
+
+    /** Whether the flood keeps the lava of this cell from flowing (ArenaFrozenLavaMixin): while it lasts, in its box. */
+    public static boolean holdsStill(final Level level, final BlockPos pos)
+    {
+        final Rise now = INSTANCE.rise;
+        return now != null && now.box != null && now.level == level && now.box.isInside(pos);
     }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -334,9 +466,9 @@ public final class FeuGimmick implements ArenaGimmick
     public void tick(final ServerLevel level, final ArenaDefinition arena, final ArenaLayout layout, final List<ServerPlayer> fighters)
     {
         final int now = level.getServer().getTickCount();
-        if (eruptionStart >= 0)
+        if (rise != null && rise.level == level)
         {
-            raiseDue(level, now);
+            follow(rise);
         }
         final boolean erupting = ArenaEvents.running(ERUPTION);
         if (erupting && now % 3 == 0)
@@ -360,31 +492,48 @@ public final class FeuGimmick implements ArenaGimmick
         {
             for (final BoundingBox chimney : chimneys)
             {
+                // the flames inside; the white smoke of the mouth is the client's (FeuFx)
                 level.sendParticles(ParticleTypes.FLAME, chimney.minX() + 1, chimney.minY() + (chimney.maxY() - chimney.minY()) * random.nextDouble(),
                   chimney.minZ() + 1, 3, 0.4, 1.5, 0.4, 0.04);
-                level.sendParticles(ParticleTypes.LARGE_SMOKE, chimney.minX() + 1, chimney.maxY() - 1, chimney.minZ() + 1, 1, 0.3, 0.3, 0.3, 0.03);
             }
         }
         for (final ServerPlayer player : fighters)
         {
-            if (player.level() != level)
+            // fighters() keeps an admin watching as spectator: the flood must not carry their camera into a chimney
+            if (player.level() != level || player.isSpectator())
             {
                 continue;
             }
+            // the chimney first: whoever rides one is neither thrown, hurt nor set on fire, whatever surrounds it
+            final BoundingBox vent = ventAround(chimneys, player.position());
             if (isMolten(player))
             {
                 ardent(level, player, now);
             }
+            else if (vent != null)
+            {
+                if (player.getRemainingFireTicks() > 0)
+                {
+                    player.clearFire();
+                }
+            }
             else if (touchesLava(level, player))
             {
-                bounce(level, player);
+                if (trapped(level, player))
+                {
+                    spit(level, player, chimneys);
+                }
+                else
+                {
+                    bounce(level, player);
+                }
             }
             else if (player.getRemainingFireTicks() > BOUNCE_FIRE_TICKS && now - lastBounce.getOrDefault(player.getUUID(), Integer.MIN_VALUE / 2) < 100)
             {
                 // the lava sets 15 s of fire on its own: the bounce leaves only its 3
                 player.setRemainingFireTicks(BOUNCE_FIRE_TICKS);
             }
-            chimney(level, layout, arena, player, chimneys);
+            chimney(level, layout, arena, player, vent);
         }
         moltenTick(level, arena, now);
     }
@@ -447,6 +596,30 @@ public final class FeuGimmick implements ArenaGimmick
      */
     public boolean bounce(final ServerLevel level, final ServerPlayer player)
     {
+        if (!strike(level, player))
+        {
+            return false;
+        }
+        final Vec3 at = player.position();
+        level.sendParticles(ParticleTypes.LAVA, at.x, at.y + 0.3, at.z, 12, 0.4, 0.2, 0.4, 0.3);
+        level.sendParticles(ParticleTypes.FLAME, at.x, at.y + 0.5, at.z, 16, 0.3, 0.4, 0.3, 0.08);
+        level.playSound(null, at.x, at.y, at.z, LAVA_SOUND, SoundSource.PLAYERS, 1F, 1.3F);
+        if (ArenaDeath.isDead(player))
+        {
+            return true;
+        }
+        final Vec3 bank = bank(level, player);
+        final Vec3 aside = bank == null ? Vec3.ZERO : new Vec3(bank.x - at.x, 0, bank.z - at.z).normalize().scale(BOUNCE_ASIDE);
+        player.setDeltaMovement(aside.x, BOUNCE_UP, aside.z);
+        player.hurtMarked = true;
+        player.fallDistance = 0;
+        player.setRemainingFireTicks(BOUNCE_FIRE_TICKS);
+        return true;
+    }
+
+    /** The lava's one hit, unless it already hit this player less than {@link #BOUNCE_COOLDOWN_TICKS} ago. */
+    private boolean strike(final ServerLevel level, final ServerPlayer player)
+    {
         final int now = level.getServer().getTickCount();
         final Integer last = lastBounce.get(player.getUUID());
         if (last != null && now - last < BOUNCE_COOLDOWN_TICKS)
@@ -464,21 +637,71 @@ public final class FeuGimmick implements ArenaGimmick
         {
             bouncing = false;
         }
-        final Vec3 at = player.position();
-        level.sendParticles(ParticleTypes.LAVA, at.x, at.y + 0.3, at.z, 12, 0.4, 0.2, 0.4, 0.3);
-        level.sendParticles(ParticleTypes.FLAME, at.x, at.y + 0.5, at.z, 16, 0.3, 0.4, 0.3, 0.08);
-        level.playSound(null, at.x, at.y, at.z, LAVA_SOUND, SoundSource.PLAYERS, 1F, 1.3F);
+        return true;
+    }
+
+    /**
+     * Whether the flood holds this player: under its top, in its box, the eyes in the lava or no bank to be thrown to.
+     * The surface's rivers throw back as ever.
+     */
+    private boolean trapped(final ServerLevel level, final ServerPlayer player)
+    {
+        if (rise == null || rise.box == null || rise.level != level || player.getY() >= rise.top + 1
+              || !rise.box.isInside(player.blockPosition()))
+        {
+            return false;
+        }
+        final BlockPos eyes = BlockPos.containing(player.getEyePosition());
+        final FluidState fluid = level.getFluidState(eyes);
+        return (fluid.is(FluidTags.LAVA) && player.getEyeY() < eyes.getY() + fluid.getHeight(level, eyes)) || bank(level, player) == null;
+    }
+
+    /**
+     * The flood spits a player out: the lava's one hit at most, then into the nearest chimney at their height, which
+     * carries them up and throws them out at the surface. Without a chimney, the usual bounce.
+     */
+    private void spit(final ServerLevel level, final ServerPlayer player, final List<BoundingBox> chimneys)
+    {
+        BoundingBox vent = null;
+        double best = Double.MAX_VALUE;
+        for (final BoundingBox chimney : chimneys)
+        {
+            final double dx = middle(chimney.minX(), chimney.maxX()) - player.getX();
+            final double dz = middle(chimney.minZ(), chimney.maxZ()) - player.getZ();
+            if (dx * dx + dz * dz < best)
+            {
+                best = dx * dx + dz * dz;
+                vent = chimney;
+            }
+        }
+        if (vent == null)
+        {
+            bounce(level, player);
+            return;
+        }
+        strike(level, player);
         if (ArenaDeath.isDead(player))
         {
-            return true;
+            return;
         }
-        final Vec3 bank = bank(level, player);
-        final Vec3 aside = bank == null ? Vec3.ZERO : new Vec3(bank.x - at.x, 0, bank.z - at.z).normalize().scale(BOUNCE_ASIDE);
-        player.setDeltaMovement(aside.x, BOUNCE_UP, aside.z);
+        final double x = middle(vent.minX(), vent.maxX());
+        final double z = middle(vent.minZ(), vent.maxZ());
+        double y = Mth.clamp(player.getY(), vent.minY(), vent.maxY() - 1);
+        // the floor of a shaft may stand higher than the bottom of its box
+        while (y < vent.maxY() - 1 && !level.noCollision(player, player.getDimensions(Pose.STANDING).makeBoundingBox(x, y, z)))
+        {
+            y = Math.floor(y) + 1;
+        }
+        player.teleportTo(level, x, y, z, player.getYRot(), player.getXRot());
+        player.setDeltaMovement(0, CHIMNEY_LIFT, 0);
         player.hurtMarked = true;
         player.fallDistance = 0;
-        player.setRemainingFireTicks(BOUNCE_FIRE_TICKS);
-        return true;
+        player.clearFire();
+    }
+
+    private static double middle(final int min, final int max)
+    {
+        return (min + max + 1) / 2.0;
     }
 
     /** The nearest place to stand out of the lava within 5 blocks, null when none. */
@@ -537,18 +760,22 @@ public final class FeuGimmick implements ArenaGimmick
     // ---------------------------------------------------------------------------------------------------------------
     // The chimneys
 
-    private void chimney(final ServerLevel level, final ArenaLayout layout, final ArenaDefinition arena, final ServerPlayer player,
-      final List<BoundingBox> chimneys)
+    @Nullable
+    private static BoundingBox ventAround(final List<BoundingBox> chimneys, final Vec3 at)
     {
-        BoundingBox inside = null;
         for (final BoundingBox chimney : chimneys)
         {
-            if (AABB.of(chimney).inflate(0.2, 0, 0.2).contains(player.position()))
+            if (AABB.of(chimney).inflate(0.2, 0, 0.2).contains(at))
             {
-                inside = chimney;
-                break;
+                return chimney;
             }
         }
+        return null;
+    }
+
+    private void chimney(final ServerLevel level, final ArenaLayout layout, final ArenaDefinition arena, final ServerPlayer player,
+      @Nullable final BoundingBox inside)
+    {
         final UUID id = player.getUUID();
         if (inside == null)
         {
@@ -557,7 +784,7 @@ public final class FeuGimmick implements ArenaGimmick
         }
         if (climbing.add(id))
         {
-            level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.FIRECHARGE_USE, SoundSource.PLAYERS, 0.9F, 0.7F);
+            level.playSound(null, player.getX(), player.getY(), player.getZ(), ArenaSounds.CHIMNEY_IN, SoundSource.PLAYERS, 0.9F, 1F);
         }
         lift(level, player, inside, volcano(layout, arena));
     }
@@ -587,14 +814,14 @@ public final class FeuGimmick implements ArenaGimmick
         player.setDeltaMovement(push.x, CHIMNEY_POP_UP, push.z);
         player.hurtMarked = true;
         ArenaLaunch.cushion(player);
-        level.sendParticles(ParticleTypes.LARGE_SMOKE, player.getX(), player.getY(), player.getZ(), 12, 0.4, 0.2, 0.4, 0.05);
-        level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.BLAZE_SHOOT, SoundSource.PLAYERS, 0.8F, 1.2F);
+        level.sendParticles(ParticleTypes.CLOUD, player.getX(), player.getY(), player.getZ(), 12, 0.4, 0.2, 0.4, 0.05);
+        level.playSound(null, player.getX(), player.getY(), player.getZ(), ArenaSounds.CHIMNEY_OUT, SoundSource.PLAYERS, 0.8F, 1.2F);
         climbing.remove(player.getUUID());
         return true;
     }
 
     // ---------------------------------------------------------------------------------------------------------------
-    // The beds of lava
+    // The beds of lava and the flood
 
     private static boolean isLava(final ServerLevel level, final BlockPos pos)
     {
@@ -711,75 +938,145 @@ public final class FeuGimmick implements ArenaGimmick
         return list;
     }
 
-    /** The layers whose time has come, placed. */
-    private void raiseDue(final ServerLevel level, final int now)
+    /**
+     * The cells the flood fills, layer by layer from the bottom of its box up to {@code top}: air or light over lava (or
+     * over the layer below), then everywhere it spreads sideways in the box, whatever is under. Nothing needs to hold it:
+     * no lava flows while the flood lasts. The chimneys stay dry.
+     */
+    public static List<Layer> flood(final ServerLevel level, final BoundingBox box, final int top, final List<BoundingBox> chimneys)
     {
-        if (eruptionStart < 0)
+        final List<Layer> list = new ArrayList<>();
+        Set<BlockPos> under = Set.of();
+        for (int y = box.minY(); y <= top; y++)
+        {
+            final Set<BlockPos> cells = new LinkedHashSet<>();
+            final Deque<BlockPos> queue = new ArrayDeque<>();
+            for (int x = box.minX(); x <= box.maxX(); x++)
+            {
+                for (int z = box.minZ(); z <= box.maxZ(); z++)
+                {
+                    final BlockPos pos = new BlockPos(x, y, z);
+                    if (fillable(level, pos) && (isLava(level, pos.below()) || under.contains(pos.below())))
+                    {
+                        cells.add(pos);
+                        queue.add(pos);
+                    }
+                }
+            }
+            while (!queue.isEmpty())
+            {
+                final BlockPos from = queue.poll();
+                for (final Direction side : Direction.Plane.HORIZONTAL)
+                {
+                    final BlockPos pos = from.relative(side);
+                    if (box.isInside(pos) && !cells.contains(pos) && fillable(level, pos))
+                    {
+                        cells.add(pos);
+                        queue.add(pos);
+                    }
+                }
+            }
+            cells.removeIf(pos -> chimneys.stream().anyMatch(chimney -> chimney.isInside(pos)));
+            if (!cells.isEmpty())
+            {
+                list.add(new Layer(-1, y - box.minY(), List.copyOf(cells)));
+            }
+            under = cells;
+        }
+        return list;
+    }
+
+    /** One tick of the Eruption's lava: towards the level the calendar (or the dev command) wants, a few cells at a time. */
+    private void follow(final Rise now)
+    {
+        if (now.held >= 0)
+        {
+            move(now, now.held, CELLS_PER_TICK);
+            return;
+        }
+        now.elapsed++;
+        final int remaining = ArenaEvents.active(ERUPTION) ? ArenaEvents.status().ticksLeft() : now.duration - now.elapsed;
+        final long from = System.nanoTime();
+        if (move(now, Calendar.level(now.elapsed, remaining, now.duration, now.steps(), Config.ARENA_FEU_FLOOD_LAYER_TICKS.get()), CELLS_PER_TICK))
+        {
+            now.slowest = Math.max(now.slowest, System.nanoTime() - from);
+        }
+    }
+
+    /**
+     * Places or takes away at most {@code budget} cells towards the first {@code wanted} steps.
+     *
+     * @return whether some cell was touched
+     */
+    private boolean move(final Rise now, final int wanted, final int budget)
+    {
+        if (wanted > now.wanted)
+        {
+            voice(now, now.wanted, wanted);
+        }
+        now.wanted = wanted;
+        final int goal = now.ends[wanted];
+        if (now.raised == goal)
+        {
+            return false;
+        }
+        final BlockState lava = Blocks.LAVA.defaultBlockState();
+        for (int done = 0; done < budget && now.raised < goal; done++, now.raised++)
+        {
+            final BlockPos pos = now.cells.get(now.raised);
+            if (fillable(now.level, pos))
+            {
+                now.before[now.raised] = now.level.getBlockState(pos);
+                now.level.setBlock(pos, lava, SILENT);
+                now.placed++;
+            }
+        }
+        for (int done = 0; done < budget && now.raised > goal; done++)
+        {
+            now.raised--;
+            final BlockState before = now.before[now.raised];
+            if (before != null)
+            {
+                now.level.setBlock(now.cells.get(now.raised), before, SILENT);
+                now.before[now.raised] = null;
+                now.placed--;
+            }
+        }
+        return true;
+    }
+
+    /** The bubbling of the layers that start to rise. */
+    private void voice(final Rise now, final int from, final int to)
+    {
+        for (int step = from; step < to; step++)
+        {
+            final int first = now.ends[step];
+            final int count = now.ends[step + 1] - first;
+            for (int i = 0; i < 6 && count > 0; i++)
+            {
+                final BlockPos at = now.cells.get(first + random.nextInt(count));
+                now.level.playSound(null, at, LAVA_SOUND, SoundSource.BLOCKS, 1F, 0.8F + random.nextFloat() * 0.2F);
+                now.level.sendParticles(ParticleTypes.LAVA, at.getX() + 0.5, at.getY() + 1, at.getZ() + 0.5, 6, 0.5, 0.2, 0.5, 0.2);
+            }
+        }
+    }
+
+    /** Every cell this gimmick filled gets back what it held, all at once; harmless when nothing was filled. */
+    public void lower(final ServerLevel level)
+    {
+        final Rise now = rise;
+        if (now == null)
         {
             return;
         }
-        int maxStep = -1;
-        for (final Layer layer : layers)
-        {
-            maxStep = Math.max(maxStep, layer.step());
-        }
-        while (nextStep <= maxStep && now >= eruptionStart + nextStep * LAYER_TICKS)
-        {
-            for (final Layer layer : layers)
-            {
-                if (layer.step() == nextStep)
-                {
-                    place(level, layer);
-                }
-            }
-            nextStep++;
-        }
-    }
-
-    private void place(final ServerLevel level, final Layer layer)
-    {
-        final BlockState lava = Blocks.LAVA.defaultBlockState();
-        for (final BlockPos pos : layer.cells())
-        {
-            if (fillable(level, pos))
-            {
-                level.setBlock(pos, lava, Block.UPDATE_CLIENTS);
-                placed.add(pos);
-            }
-        }
-        final List<ServerPlayer> players = level.players();
-        if (!layer.cells().isEmpty())
-        {
-            for (int i = 0; i < 6; i++)
-            {
-                final BlockPos at = layer.cells().get(random.nextInt(layer.cells().size()));
-                level.playSound(null, at, LAVA_SOUND, SoundSource.BLOCKS, 1F, 0.7F + random.nextFloat() * 0.3F);
-                level.sendParticles(ParticleTypes.LAVA, at.getX() + 0.5, at.getY() + 1, at.getZ() + 0.5, 6, 0.5, 0.2, 0.5, 0.2);
-            }
-        }
-        InterregneMod.LOGGER.debug("Arène : couche {} du lit {} montée ({} cases, {} joueurs)", layer.step(), layer.bed(), layer.cells().size(), players.size());
-    }
-
-    /** Every cell this gimmick filled goes back to air (the top layers first); harmless when nothing was filled. */
-    public void lower(final ServerLevel level)
-    {
-        final List<BlockPos> cells = new ArrayList<>(placed);
-        for (int i = cells.size() - 1; i >= 0; i--)
-        {
-            final BlockPos pos = cells.get(i);
-            if (level.isLoaded(pos) && level.getFluidState(pos).is(FluidTags.LAVA))
-            {
-                level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
-            }
-        }
-        placed.clear();
-        layers.clear();
-        eruptionStart = -1;
+        move(now, 0, Integer.MAX_VALUE);
+        rise = null;
+        InterregneMod.LOGGER.info("Arène du Feu : lave retirée, tick de crue le plus long {} ms", now.slowest / 1_000_000.0);
     }
 
     /**
      * The beds at rest: what this gimmick remembers having filled, and any lava source left in a bed (a bed holds none at
-     * rest, the generator checks it) in the loaded chunks.
+     * rest, the generator checks it) in the loaded chunks. Never the flood's box: it holds lakes of its own.
      */
     public void rest(final ServerLevel level, final ArenaLayout layout)
     {
@@ -810,7 +1107,66 @@ public final class FeuGimmick implements ArenaGimmick
     /** How many cells hold this gimmick's lava now (the GameTests). */
     public int raisedCells()
     {
-        return placed.size();
+        return rise == null ? 0 : rise.placed;
+    }
+
+    /** How many steps of lava are wanted now, 0 at rest (the GameTests). */
+    public int floodLevel()
+    {
+        return rise == null ? 0 : rise.wanted;
+    }
+
+    @Override
+    public boolean submerged(final ServerLevel level, final BlockPos pos)
+    {
+        return level.isLoaded(pos) && level.getFluidState(pos).is(FluidTags.LAVA);
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // The chimneys' mouths, for the client's smoke
+
+    static void fillState(final ServerPlayer player, final ArenaGimmickPayload.Builder builder)
+    {
+        if (!playsFeu(player))
+        {
+            return;
+        }
+        final ListTag list = new ListTag();
+        for (final BoundingBox chimney : chimneys(ArenaLayouts.get(ArenaSessions.arenaOf(player))))
+        {
+            final CompoundTag tag = new CompoundTag();
+            tag.putDouble("x", middle(chimney.minX(), chimney.maxX()));
+            tag.putDouble("y", mouth(player.serverLevel(), chimney));
+            tag.putDouble("z", middle(chimney.minZ(), chimney.maxZ()));
+            tag.putDouble("bas", chimney.minY());
+            list.add(tag);
+        }
+        if (!list.isEmpty())
+        {
+            builder.extra.put(EXTRA_CHIMNEYS, list);
+        }
+    }
+
+    /** Where a chimney opens: on top of the highest block that rims its shaft, else the top of its box. */
+    public static int mouth(final ServerLevel level, final BoundingBox chimney)
+    {
+        final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int y = chimney.maxY(); y >= chimney.minY(); y--)
+        {
+            for (int x = chimney.minX() - 1; x <= chimney.maxX() + 1; x++)
+            {
+                for (int z = chimney.minZ() - 1; z <= chimney.maxZ() + 1; z++)
+                {
+                    pos.set(x, y, z);
+                    final boolean rim = x < chimney.minX() || x > chimney.maxX() || z < chimney.minZ() || z > chimney.maxZ();
+                    if (rim && level.isLoaded(pos) && !level.getBlockState(pos).getCollisionShape(level, pos).isEmpty())
+                    {
+                        return y + 1;
+                    }
+                }
+            }
+        }
+        return chimney.maxY();
     }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -871,7 +1227,7 @@ public final class FeuGimmick implements ArenaGimmick
         }
         bomb.setup(arena.id(), from, to, rise(from, to), 30 + (int) Math.round(horizontal(from, to) / 2));
         level.addFreshEntity(bomb);
-        level.playSound(null, from.x, from.y, from.z, SoundEvents.BLAZE_SHOOT, SoundSource.HOSTILE, 1.2F, 0.6F + random.nextFloat() * 0.2F);
+        level.playSound(null, from.x, from.y, from.z, ArenaSounds.BOMB_LAUNCH, SoundSource.HOSTILE, 1.2F, 0.6F + random.nextFloat() * 0.2F);
         return bomb;
     }
 
@@ -970,7 +1326,7 @@ public final class FeuGimmick implements ArenaGimmick
         level.sendParticles(ParticleTypes.LAVA, at.x, at.y + 0.3, at.z, 16, 0.6, 0.2, 0.6, 0.3);
         level.sendParticles(ParticleTypes.FLAME, at.x, at.y + 0.3, at.z, 30, 1.2, 0.3, 1.2, 0.08);
         level.sendParticles(ParticleTypes.LARGE_SMOKE, at.x, at.y + 0.5, at.z, 10, 0.8, 0.4, 0.8, 0.03);
-        level.playSound(null, at.x, at.y, at.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 1.1F, 1.1F + INSTANCE.random.nextFloat() * 0.3F);
+        level.playSound(null, at.x, at.y, at.z, ArenaSounds.BOMB_IMPACT, SoundSource.HOSTILE, 1.1F, 1.1F + INSTANCE.random.nextFloat() * 0.3F);
         PacketDistributor.sendToPlayersInDimension(level, ArenaFxPayload.at(FX_CHANNEL, FX_IMPACT, at, 0xFF5A0A, 8, (float) BOMB_RADIUS));
         final ArenaDefinition arena = Arenas.get(bomb.arena());
         if (arena == null)
@@ -1027,7 +1383,7 @@ public final class FeuGimmick implements ArenaGimmick
         }
         level.sendParticles(ParticleTypes.LAVA, where.x, where.y + 1, where.z, 30, 1.5, 0.5, 1.5, 0.3);
         level.sendParticles(ParticleTypes.FLAME, where.x, where.y + 1, where.z, 60, 2, 1, 2, 0.1);
-        level.playSound(null, where.x, where.y, where.z, SoundEvents.ANVIL_USE, SoundSource.PLAYERS, 1.2F, 0.6F);
+        level.playSound(null, where.x, where.y, where.z, ArenaSounds.FORGE_TAKEN, SoundSource.PLAYERS, 1.2F, 1F);
         for (final ServerPlayer winner : winners)
         {
             INSTANCE.giveMolten(winner);
@@ -1046,8 +1402,8 @@ public final class FeuGimmick implements ArenaGimmick
         molten.put(player.getUUID(), player.server.getTickCount() + ticks);
         ardentEffect(player, ticks);
         player.clearFire();
-        player.playNotifySound(SoundEvents.BLAZE_SHOOT, SoundSource.PLAYERS, 1F, 0.8F);
-        player.playNotifySound(SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.6F, 1.4F);
+        player.playNotifySound(ArenaSounds.MOLTEN_IGNITE, SoundSource.PLAYERS, 1F, 1F);
+        player.playNotifySound(ArenaSounds.MOLTEN_ANVIL, SoundSource.PLAYERS, 0.6F, 1F);
         player.playNotifySound(FORGE_ARDENTE_SOUND, SoundSource.PLAYERS, 1F, 1F);
         player.displayClientMessage(Component.translatableWithFallback("interregne.arena.feu.molten", "Lame en fusion")
           .append(Component.literal(" : " + (ticks + 19) / 20 + " s"))
@@ -1144,7 +1500,7 @@ public final class FeuGimmick implements ArenaGimmick
                 cool(player);
                 player.displayClientMessage(Component.translatableWithFallback("interregne.arena.feu.molten_end", "La lame refroidit")
                   .withStyle(ChatFormatting.GRAY), true);
-                player.playNotifySound(SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 0.8F, 1F);
+                player.playNotifySound(ArenaSounds.MOLTEN_END, SoundSource.PLAYERS, 0.8F, 1F);
                 continue;
             }
             if (player.level() != level)
@@ -1170,8 +1526,8 @@ public final class FeuGimmick implements ArenaGimmick
             final int left = (ticksLeft + 19) / 20;
             if (ticksLeft == COOLING_WARNING_TICKS)
             {
-                player.playNotifySound(SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 0.6F, 0.6F);
-                player.playNotifySound(SoundEvents.NOTE_BLOCK_BELL.value(), SoundSource.PLAYERS, 0.8F, 0.7F);
+                player.playNotifySound(ArenaSounds.FORGE_COOLING, SoundSource.PLAYERS, 0.6F, 1F);
+                player.playNotifySound(ArenaSounds.FORGE_BELL, SoundSource.PLAYERS, 0.8F, 1F);
             }
             if (ticksLeft % 20 == 0 && left > 0)
             {
@@ -1223,7 +1579,7 @@ public final class FeuGimmick implements ArenaGimmick
     }
 
     // ---------------------------------------------------------------------------------------------------------------
-    // /arene dev gimmick bombe|montee|descente|fusion
+    // /arene dev gimmick bombe|montee|descente|fusion|crue0..crue100
 
     @Override
     public boolean devTrigger(final ServerLevel level, final ArenaDefinition arena, final ArenaLayout layout, final String what)
@@ -1242,7 +1598,7 @@ public final class FeuGimmick implements ArenaGimmick
             case "montee" ->
             {
                 startEruption(level, arena, layout);
-                raiseDue(level, Integer.MAX_VALUE / 2);
+                hold(100);
                 return true;
             }
             case "descente" ->
@@ -1260,8 +1616,25 @@ public final class FeuGimmick implements ArenaGimmick
             }
             default ->
             {
-                return false;
+                // the command takes one word: the share of the flood is glued to it (crue50)
+                if (!what.matches("crue_?(100|[0-9]{1,2})"))
+                {
+                    return false;
+                }
+                if (rise == null)
+                {
+                    startEruption(level, arena, layout);
+                }
+                hold(Integer.parseInt(what.replaceAll("[^0-9]", "")));
+                return true;
             }
         }
+    }
+
+    /** The lava at once at this share of its whole rise, held there until the event's end or {@code descente}. */
+    private void hold(final int percent)
+    {
+        rise.held = Math.round(rise.steps() * percent / 100F);
+        move(rise, rise.held, Integer.MAX_VALUE);
     }
 }

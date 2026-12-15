@@ -251,7 +251,7 @@ public final class PiegeGimmick implements ArenaGimmick
             {
                 for (final ServerPlayer player : ArenaSessions.playersIn(level.getServer(), arena.id()))
                 {
-                    player.playNotifySound(SoundEvents.BEACON_POWER_SELECT, SoundSource.MASTER, 0.9F, 0.6F);
+                    player.playNotifySound(ArenaSounds.SURGE_WARNING, SoundSource.MASTER, 0.9F, 1F);
                 }
             }
             case ACTIVE -> startSurge(level, arena, layout);
@@ -296,8 +296,8 @@ public final class PiegeGimmick implements ArenaGimmick
         speedMotors(level, layout);
         for (final ServerPlayer player : ArenaSessions.playersIn(level.getServer(), arena.id()))
         {
-            player.playNotifySound(SoundEvents.BEACON_ACTIVATE, SoundSource.MASTER, 1.0F, 1.4F);
-            player.playNotifySound(SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.MASTER, 0.35F, 1.8F);
+            player.playNotifySound(ArenaSounds.SURGE_START, SoundSource.MASTER, 1.0F, 1.0F);
+            player.playNotifySound(ArenaSounds.SURGE_THUNDER, SoundSource.MASTER, 0.35F, 1.0F);
         }
         refreshConsoles(level, arena, layout);
         for (final ServerPlayer fighter : ArenaTargets.fighters(level, arena))
@@ -325,7 +325,7 @@ public final class PiegeGimmick implements ArenaGimmick
         }
         for (final ServerPlayer player : ArenaSessions.playersIn(level.getServer(), arena.id()))
         {
-            player.playNotifySound(SoundEvents.BEACON_DEACTIVATE, SoundSource.MASTER, 0.9F, 1.2F);
+            player.playNotifySound(ArenaSounds.SURGE_END, SoundSource.MASTER, 0.9F, 1.2F);
         }
         slowEveryone(level.getServer());
         lastPull.clear();
@@ -1168,7 +1168,7 @@ public final class PiegeGimmick implements ArenaGimmick
         player.resetFallDistance();
         player.hurtMarked = true;
         level.sendParticles(ParticleTypes.REVERSE_PORTAL, at.x, at.y + 1, at.z, 30, 0.3, 0.6, 0.3, 0.05);
-        level.playSound(null, at.x, at.y, at.z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.8F, 1.3F);
+        level.playSound(null, at.x, at.y, at.z, ArenaSounds.TRANSFER, SoundSource.PLAYERS, 0.8F, 1.0F);
     }
 
     /**

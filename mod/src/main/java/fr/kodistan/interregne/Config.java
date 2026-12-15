@@ -813,20 +813,12 @@ public final class Config
       .comment("Shortest time between two kit changes at the counter")
       .defineInRange("kitSwapCooldownSeconds", 30, 0, 600);
 
-    public static final ModConfigSpec.DoubleValue ARENA_BOOST_COOLDOWN_SMALL = BUILDER
-      .comment("Small Boost pedestal (or crystal): share of the running cooldowns it takes off")
-      .defineInRange("boostCooldownSmall", 0.5, 0.0, 1.0);
-
-    public static final ModConfigSpec.DoubleValue ARENA_BOOST_COOLDOWN_LARGE = BUILDER
-      .comment("Large Boost pedestal (or crystal): share of the running cooldowns it takes off")
-      .defineInRange("boostCooldownLarge", 1.0, 0.0, 1.0);
-
     public static final ModConfigSpec.IntValue ARENA_CRYSTAL_RESPAWN_SMALL_SECONDS = BUILDER
-      .comment("A small crystal comes back on its pedestal this long after being picked up")
+      .comment("A small heart pedestal is full again this long after being picked up")
       .defineInRange("crystalRespawnSmallSeconds", 20, 1, 3600);
 
     public static final ModConfigSpec.IntValue ARENA_CRYSTAL_RESPAWN_LARGE_SECONDS = BUILDER
-      .comment("A large crystal comes back on its pedestal this long after being picked up")
+      .comment("A large heart pedestal is full again this long after being picked up")
       .defineInRange("crystalRespawnLargeSeconds", 45, 1, 3600);
 
     public static final ModConfigSpec.IntValue ARENA_SMALL_BONUS_SECONDS = BUILDER
@@ -847,7 +839,7 @@ public final class Config
 
     public static final ModConfigSpec.DoubleValue ARENA_RAGE_SCALE = BUILDER
       .comment("Size reached under Rage, the giant (capped by the free height above the player)")
-      .defineInRange("rageScale", 2.25, 1.0, 3.0);
+      .defineInRange("rageScale", 2.2, 1.0, 3.0);
 
     public static final ModConfigSpec.DoubleValue ARENA_RAGE_DAMAGE_BONUS = BUILDER
       .comment("Extra attack damage under Rage, as a share (0.2 = +20 %)")
@@ -947,13 +939,27 @@ public final class Config
       .comment("Rewards of a series, kills:reward separated by commas (hate, plein, soin); never a big bonus")
       .define("streakRewards", "3:hate,5:plein,7:soin");
 
-    public static final ModConfigSpec.IntValue ARENA_LIFE_SHARD_HEALTH = BUILDER
-      .comment("Health given by a life shard dropped by a victim (2 = one heart)")
-      .defineInRange("lifeShardHealth", 4, 1, 40);
-
     public static final ModConfigSpec.IntValue ARENA_LIFE_SHARD_SECONDS = BUILDER
-      .comment("A life shard stays on the ground this long")
+      .comment("The heart dropped by a victim stays on the ground this long")
       .defineInRange("lifeShardSeconds", 20, 1, 600);
+
+    static
+    {
+        BUILDER.push("hearts");
+    }
+
+    public static final ModConfigSpec.IntValue ARENA_HEART_GOLD_PERCENT_SMALL = BUILDER
+      .comment("Share of the hearts of a small pedestal that are golden, in percent")
+      .defineInRange("goldPercentSmall", 8, 0, 100);
+
+    public static final ModConfigSpec.IntValue ARENA_HEART_GOLD_PERCENT_LARGE = BUILDER
+      .comment("Share of the hearts of a large pedestal that are golden, in percent")
+      .defineInRange("goldPercentLarge", 25, 0, 100);
+
+    static
+    {
+        BUILDER.pop();
+    }
 
     public static final ModConfigSpec.IntValue ARENA_TRAP_SIGNAL_TICKS = BUILDER
       .comment("Ticks of red warning between pulling a trap lever and the trap going off")
@@ -1021,6 +1027,14 @@ public final class Config
     public static final ModConfigSpec.DoubleValue ARENA_FEU_FORGE_DAMAGE = BUILDER
       .comment("Le Feu: extra damage of the Molten blade given by the Forge, as a share")
       .defineInRange("forgeDamage", 0.25, 0.0, 5.0);
+
+    public static final ModConfigSpec.IntValue ARENA_FEU_FLOOD_TOP = BUILDER
+      .comment("Le Feu: highest layer (y) the rising lava of the underground reaches during an Eruption; the ground of the arena is at y 86")
+      .defineInRange("floodTop", 78, 65, 89);
+
+    public static final ModConfigSpec.IntValue ARENA_FEU_FLOOD_LAYER_TICKS = BUILDER
+      .comment("Le Feu: ticks between two layers of the rising lava (less when the Eruption is too short to rise and fall at this pace)")
+      .defineInRange("floodLayerTicks", 40, 1, 1200);
 
     static
     {
@@ -1191,6 +1205,10 @@ public final class Config
     public static final ModConfigSpec.IntValue ARENA_ABYSSES_HEART_BONUS_SECONDS = BUILDER
       .comment("Abysses: length of the Heart's Favour granted by capturing the heart, in seconds")
       .defineInRange("heartBonusSeconds", 30, 1, 600);
+
+    public static final ModConfigSpec.DoubleValue ARENA_ABYSSES_CAPE_SWIM_FACTOR = BUILDER
+      .comment("Abysses: the Heart's Favour multiplies the swimming speed of the weighted cape (donjon mod) by this")
+      .defineInRange("capeSwimFactor", 1.5, 1.0, 4.0);
 
     static
     {

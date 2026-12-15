@@ -5,7 +5,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.arena.block.ArenaPedestalBlockEntity;
-import fr.kodistan.interregne.arena.item.ArenaCrystalItem;
+import fr.kodistan.interregne.network.ArenaFxPayload;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -14,18 +14,17 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.profiling.ProfilerFiller;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.AABB;
-import net.neoforged.neoforge.common.util.TriState;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
-import net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -33,13 +32,14 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 
 /**
  * The pedestals of the open arena (mod/docs/mode-pvp.md, 5.1 and 5.7): what each holds, drawn by family
- * ({@link ArenaPedestalDraw}, arenes-retours-2), when it comes back, the golden pedestal of the closed arenas, and the
+ * ({@link ArenaPedestalDraw}: hearts, bonuses, items), when it comes back, the golden pedestal of the closed arenas, and the
  * pickup by passing over ({@link ArenaPedestalEffects}).
  * <p>
  * The state lives here, in memory, per arena; the pedestals' block entities only show it. Its timers count the ticks
@@ -69,6 +69,16 @@ public final class ArenaPickups
     public static final int RARE = 0x4AA8FF;
     public static final int EPIC = 0xB45CFF;
     public static final int LEGENDARY = 0xFFC21F;
+
+    /**
+     * The channel of the {@link ArenaFxPayload} told to whoever picks something up (mod/docs/arenes-retours-3/ramassage.md):
+     * the client flashes the screen's edges and names it. The kind is a pedestal's content, {@link #GOLD_KIND} or
+     * {@link #RELIC_KIND} and an item id; the point is where it was taken, the colour its family's.
+     */
+    public static final String FX = "ramassage";
+    public static final String GOLD_KIND = "dore:";
+    public static final String RELIC_KIND = "relique:";
+    public static final int RELIC_COLOR = 0x4AE0D0;
 
     private static final class Slot
     {
@@ -134,8 +144,13 @@ public final class ArenaPickups
 
     private static void fill(final Slot slot, final RandomSource random)
     {
-        slot.content = slot.fixed ? ArenaPedestalDraw.undrawn(slot.type, random) : ArenaPedestalDraw.draw(slot.type, random);
+        slot.content = slot.fixed ? ArenaPedestalDraw.undrawn(slot.type, random) : ArenaPedestalDraw.draw(slot.type, random, goldPercent(slot.type));
         slot.left = 0;
+    }
+
+    private static int goldPercent(final String type)
+    {
+        return CRYSTAL_LARGE.equals(type) ? Config.ARENA_HEART_GOLD_PERCENT_LARGE.get() : Config.ARENA_HEART_GOLD_PERCENT_SMALL.get();
     }
 
     private static boolean fixed(final String arenaId, final BlockPos pos)
@@ -186,12 +201,10 @@ public final class ArenaPickups
         state(level, arena);
     }
 
-    /** An arena closes: its state and the crystals on its ground go; the loaded pedestals show nothing. */
+    /** An arena closes: its state goes; the loaded pedestals show nothing. */
     public static void onClosed(final ServerLevel level, final ArenaDefinition arena)
     {
         STATES.remove(arena.id());
-        level.getEntities(EntityType.ITEM, AABB.of(arena.box()).inflate(8), item -> item.getItem().getItem() instanceof ArenaCrystalItem)
-          .forEach(ItemEntity::discard);
         for (final ArenaDefinition.Pedestal pedestal : arena.pedestals())
         {
             if (level.isLoaded(pedestal.pos()) && level.getBlockEntity(pedestal.pos()) instanceof ArenaPedestalBlockEntity entity)
@@ -236,17 +249,15 @@ public final class ArenaPickups
         }
         return switch (content)
         {
-            case ArenaPedestalDraw.LIFE_SMALL, ArenaPedestalDraw.LIFE_LARGE -> BuiltInRegistries.ITEM.getKey(ArenaCommonParts.LIFE_SHARD_ITEM.get()).toString();
-            case ArenaPedestalDraw.RATION -> ArenaPedestalEffects.RATION_ID.toString();
-            case ArenaPedestalDraw.BOOST_SMALL -> BuiltInRegistries.ITEM.getKey(ArenaPickupParts.CRYSTAL_SMALL.get()).toString();
-            case ArenaPedestalDraw.BOOST_LARGE -> BuiltInRegistries.ITEM.getKey(ArenaPickupParts.CRYSTAL_LARGE.get()).toString();
+            case ArenaPedestalDraw.HEART -> BuiltInRegistries.ITEM.getKey(ArenaCommonParts.HEART_ITEM.get()).toString();
+            case ArenaPedestalDraw.GOLDEN_HEART -> BuiltInRegistries.ITEM.getKey(ArenaCommonParts.GOLDEN_HEART_ITEM.get()).toString();
             default -> "bonus:" + content;
         };
     }
 
     /**
      * /arene dev socle: a pedestal block at {@code pos} showing {@code content}, full, for a look at it (a RouteShot);
-     * it is no pedestal of the arena, nothing can be taken from it. A crystal pedestal's type shows its Boost.
+     * it is no pedestal of the arena, nothing can be taken from it. A crystal pedestal's type shows a red heart.
      *
      * @return false for an unknown content
      */
@@ -326,7 +337,7 @@ public final class ArenaPickups
     }
 
     /**
-     * Every empty crystal pedestal of the arena full again at once (the Frenzy), always with the Boost of its size: the
+     * Every empty crystal pedestal of the arena full again at once (the Frenzy), always with a red heart: the
      * « pedestals full » it promises, never a rain of grenades and totems. Bonus pedestals and the golden one do not move:
      * the big bonuses keep their 3 minutes without announcement.
      *
@@ -515,15 +526,17 @@ public final class ArenaPickups
                 return false;
             }
             player.inventoryMenu.broadcastChanges();
+            final String taken = GOLD_KIND + BuiltInRegistries.ITEM.getKey(slot.golden.getItem());
             slot.golden = ItemStack.EMPTY;
             arm(state, arena, level.random);
             // What the pedestal held before it turned golden is still there, or goes on coming back
             show(level, slot);
-            level.playSound(null, slot.pos, ArenaSounds.pedestal("legendaire"), SoundSource.PLAYERS, 1, 1);
+            level.playSound(null, slot.pos, ArenaSounds.PICKUP_GOLD, SoundSource.PLAYERS, 1, 1);
+            tell(player, taken, above(slot.pos), LEGENDARY);
             return true;
         }
-        final String rarity = ArenaPedestalDraw.rarity(slot.content);
-        if (!ArenaPedestalEffects.apply(player, slot.content))
+        final String content = slot.content;
+        if (!ArenaPedestalEffects.apply(player, content))
         {
             return false;
         }
@@ -531,30 +544,37 @@ public final class ArenaPickups
         slot.total = respawnTicks(slot.type);
         slot.left = slot.total;
         show(level, slot);
-        level.playSound(null, slot.pos, ArenaSounds.pedestal(rarity), SoundSource.PLAYERS, 1, 1);
+        level.playSound(null, slot.pos, sound(content), SoundSource.PLAYERS, 1, 1);
+        tell(player, content, above(slot.pos), ArenaPedestalDraw.color(content));
         return true;
     }
 
-    // ---------------------------------------------------------------------------------------------------------------
-    // Crystals on the ground (none falls at a death any more; one dropped by hand)
-
-    /** A crystal on the ground is never picked up as an item: it gives its Boost to the toucher. */
-    static void onItemPickup(final ItemEntityPickupEvent.Pre event)
+    /** The pickup's sound, by the family of what was taken. */
+    private static SoundEvent sound(final String content)
     {
-        final ItemEntity entity = event.getItemEntity();
-        if (!(entity.getItem().getItem() instanceof ArenaCrystalItem crystal))
+        return switch (Objects.requireNonNull(ArenaPedestalDraw.family(content)))
         {
-            return;
-        }
-        event.setCanPickup(TriState.FALSE);
-        if (!(event.getPlayer() instanceof ServerPlayer player) || entity.hasPickUpDelay() || !ArenaSessions.inGame(player) || ArenaDeath.isDead(player))
-        {
-            return;
-        }
-        ArenaPedestalEffects.boost(player, crystal.large());
-        player.serverLevel().playSound(null, entity.getX(), entity.getY(), entity.getZ(), ArenaSounds.CRYSTAL, SoundSource.PLAYERS, 1, 1);
-        entity.discard();
+            case COEUR -> ArenaPedestalDraw.GOLDEN_HEART.equals(content) ? ArenaSounds.GOLDEN_HEART : ArenaSounds.HEART;
+            case BONUS -> ArenaSounds.PICKUP_BONUS;
+            case GRAND_BONUS -> ArenaSounds.PICKUP_BIG_BONUS;
+            case OBJET -> ArenaSounds.PICKUP_ITEM;
+        };
     }
+
+    /** Where a pedestal's content floats. */
+    private static Vec3 above(final BlockPos pos)
+    {
+        return new Vec3(pos.getX() + 0.5, pos.getY() + 0.85, pos.getZ() + 0.5);
+    }
+
+    /** Tells the player alone what they just picked up ({@link #FX}). */
+    public static void tell(final ServerPlayer player, final String kind, final Vec3 at, final int color)
+    {
+        PacketDistributor.sendToPlayer(player, ArenaFxPayload.at(FX, kind, at, color, 20, 0));
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // Arrows
 
     /** Arrows shot in an arena are never picked up again: the bows shoot without arrows there ({@link ArenaInfiniteArrows}). */
     static void onEntityJoin(final EntityJoinLevelEvent event)
@@ -563,26 +583,6 @@ public final class ArenaPickups
         {
             arrow.pickup = AbstractArrow.Pickup.DISALLOWED;
         }
-    }
-
-    // ---------------------------------------------------------------------------------------------------------------
-    // Leftovers of the ammunition: empty, still called by ArenaPickupParts (outside arenes-retours-2 T4), to delete with
-    // those calls
-
-    static void watchAmmo(final net.minecraft.server.MinecraftServer server)
-    {
-    }
-
-    static void onDamage(final net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Pre event)
-    {
-    }
-
-    static void dropCrystals(final ServerPlayer player)
-    {
-    }
-
-    static void forgetAmmo(final ServerPlayer player)
-    {
     }
 
     /** The block entity at a pedestal, for the GameTests. */

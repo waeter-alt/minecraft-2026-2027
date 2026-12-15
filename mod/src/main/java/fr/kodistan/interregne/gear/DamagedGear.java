@@ -2,6 +2,7 @@ package fr.kodistan.interregne.gear;
 
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.arena.ArenaSessions;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
@@ -56,7 +57,8 @@ public final class DamagedGear
     }
 
     /**
-     * Leave the stack at 1 durability and warn its owner the first time.
+     * Leave the stack at 1 durability and warn its owner the first time; without a sound in an arena game, where nothing
+     * is ever heard breaking.
      */
     public static void wearOut(final ItemStack stack, @Nullable final LivingEntity entity, final boolean wasDamaged)
     {
@@ -64,7 +66,10 @@ public final class DamagedGear
         if (!wasDamaged && entity instanceof ServerPlayer player)
         {
             player.displayClientMessage(Component.literal(stack.getHoverName().getString() + " : abîmé — à réparer à la forge").withStyle(ChatFormatting.RED), true);
-            player.level().playSound(null, player.blockPosition(), SoundEvents.ITEM_BREAK, SoundSource.PLAYERS, 0.6F, 0.6F);
+            if (!ArenaSessions.inGame(player))
+            {
+                player.level().playSound(null, player.blockPosition(), SoundEvents.ITEM_BREAK, SoundSource.PLAYERS, 0.6F, 0.6F);
+            }
         }
     }
 

@@ -16,7 +16,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -214,7 +213,7 @@ public final class TenebresGimmick implements ArenaGimmick
             {
                 for (final ServerPlayer player : ArenaSessions.playersIn(level.getServer(), arena.id()))
                 {
-                    player.playNotifySound(SoundEvents.REDSTONE_TORCH_BURNOUT, SoundSource.MASTER, 0.8F, 0.6F);
+                    player.playNotifySound(ArenaSounds.BLACKOUT_WARNING, SoundSource.MASTER, 0.8F, 1F);
                 }
             }
             case ACTIVE ->
@@ -412,7 +411,7 @@ public final class TenebresGimmick implements ArenaGimmick
         if (sanctuary != null && sanctuary.distanceToSqr(at) <= SHRIEK_RANGE * SHRIEK_RANGE && ticks - lastShriek >= SHRIEK_COOLDOWN_TICKS)
         {
             lastShriek = ticks;
-            level.playSound(null, sanctuary.x, sanctuary.y, sanctuary.z, SoundEvents.SCULK_SHRIEKER_SHRIEK, SoundSource.BLOCKS, 2, 1);
+            level.playSound(null, sanctuary.x, sanctuary.y, sanctuary.z, ArenaSounds.SANCTUARY, SoundSource.BLOCKS, 2, 1);
         }
         return told;
     }
@@ -490,7 +489,7 @@ public final class TenebresGimmick implements ArenaGimmick
             winner.removeEffect(MobEffects.DARKNESS);
             winner.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, CAPTURE_SIGHT_TICKS, 0, false, false, true));
             ArenaZoneBonuses.grant(winner, ArenaZoneBonuses.FLAME, CAPTURE_SIGHT_TICKS);
-            winner.playNotifySound(SoundEvents.BEACON_POWER_SELECT, SoundSource.PLAYERS, 0.8F, 1.3F);
+            winner.playNotifySound(ArenaSounds.FLAME_TAKEN, SoundSource.PLAYERS, 0.8F, 1F);
         }
     }
 
@@ -516,7 +515,7 @@ public final class TenebresGimmick implements ArenaGimmick
         for (final ServerPlayer player : ArenaSessions.playersIn(level.getServer(), arena.id()))
         {
             player.removeEffect(MobEffects.DARKNESS);
-            player.playNotifySound(SoundEvents.BEACON_ACTIVATE, SoundSource.MASTER, 0.7F, 1.4F);
+            player.playNotifySound(ArenaSounds.LIGHTS_BACK, SoundSource.MASTER, 0.7F, 1F);
         }
     }
 

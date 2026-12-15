@@ -151,7 +151,7 @@ public final class Announcer
     {
         if (event.kind() == ArenaEventPayload.Kind.AIRDROP)
         {
-            return airdrop();
+            return airdrop(ArenaEventPayload.FROM_GROUND.equals(event.victimName()));
         }
         if (!event.hasKiller())
         {
@@ -172,7 +172,7 @@ public final class Announcer
                 }
                 yield streak == null ? null : new Announcement(streak, null, event.killerName(), voice, mine);
             }
-            case AIRDROP -> airdrop();
+            case AIRDROP -> airdrop(ArenaEventPayload.FROM_GROUND.equals(event.victimName()));
             // Lots 5 to 8: their banners are drawn by their HUD parts until the announcer gets their clips
             case TRAP_KILL, OBJECTIVE, BOUNTY, EVENT -> null;
         };
@@ -182,21 +182,22 @@ public final class Announcer
      * « LARGAGE », and under it what it means. Nobody's side: written in gold for everyone. No voice yet (no clip for it
      * in the announcer's folders); the announcement's sound is {@link ArenaSounds#AIRDROP_ANNOUNCE}.
      */
-    public static Announcement airdrop()
+    public static Announcement airdrop(final boolean fromGround)
     {
         return new Announcement("interregne.arena.announce.airdrop", null,
-          net.minecraft.network.chat.Component.translatable("interregne.arena.airdrop.incoming").getString(), null, true);
+          net.minecraft.network.chat.Component.translatable(fromGround ? "interregne.arena.airdrop.rising" : "interregne.arena.airdrop.incoming").getString(), null, true);
     }
 
     @Nullable
     static String multiKey(final int multiKill)
     {
-        return switch (Math.min(multiKill, 5))
+        return switch (Math.min(multiKill, 6))
         {
             case 2 -> "interregne.arena.announce.double";
             case 3 -> "interregne.arena.announce.triple";
             case 4 -> "interregne.arena.announce.quadra";
             case 5 -> "interregne.arena.announce.penta";
+            case 6 -> "interregne.arena.announce.sextuple";
             default -> null;
         };
     }

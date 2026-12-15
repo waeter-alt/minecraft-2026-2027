@@ -211,13 +211,6 @@ public final class ArenaLoadout
         }
     }
 
-    /** A crystal given by /arene dev donner (ArenaPickupParts): its Boost. Always taken. */
-    public static boolean applyCrystal(final ServerPlayer player, final boolean large)
-    {
-        ArenaPedestalEffects.boost(player, large);
-        return true;
-    }
-
     /** A change at the counter: the old kit's items go, the new kit's come. What is not of the old kit (a rare item picked up) stays. */
     private static void swap(final ServerPlayer player, final ArenaKit from, final ArenaKit to)
     {

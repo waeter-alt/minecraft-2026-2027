@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.arena.entity;
 
 import fr.kodistan.interregne.arena.ArenaLifeShards;
+import fr.kodistan.interregne.arena.ArenaPedestalDraw;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -11,16 +12,15 @@ import net.minecraft.world.level.Level;
 import org.joml.Vector3f;
 
 /**
- * A life shard dropped by an arena victim (mod/docs/arenes-gameplay.md, 5, item 6): floats and turns where they fell,
- * red, and gives its health to the first wounded fighter who walks through it ({@link ArenaLifeShards} decides). It
- * takes no damage, pushes nobody, glows, and is never saved: an unloaded shard is simply gone.
+ * The heart dropped by an arena victim (mod/docs/arenes-retours-3/coeurs.md): floats and turns where they fell, and
+ * heals the first fighter who walks through it ({@link ArenaLifeShards} decides). It takes no damage, pushes nobody,
+ * glows, and is never saved: an unloaded one is simply gone.
  */
 public class ArenaLifeShard extends Entity implements ArenaEntity
 {
     private static final DustParticleOptions SPARK = new DustParticleOptions(new Vector3f(1F, 0.2F, 0.25F), 0.9F);
 
     private int lifespan = 20 * 20;
-    private int health = 4;
 
     public ArenaLifeShard(final EntityType<? extends ArenaLifeShard> type, final Level level)
     {
@@ -29,15 +29,9 @@ public class ArenaLifeShard extends Entity implements ArenaEntity
         setGlowingTag(true);
     }
 
-    public void setup(final int lifespanTicks, final int healthGiven)
+    public void setup(final int lifespanTicks)
     {
         lifespan = lifespanTicks;
-        health = healthGiven;
-    }
-
-    public int health()
-    {
-        return health;
     }
 
     public int lifespan()
@@ -69,6 +63,13 @@ public class ArenaLifeShard extends Entity implements ArenaEntity
             return;
         }
         ArenaLifeShards.tick(this);
+    }
+
+    /** The glow's outline: red like the heart, a white one hid its shape. */
+    @Override
+    public int getTeamColor()
+    {
+        return ArenaPedestalDraw.Family.COEUR.color;
     }
 
     @Override
