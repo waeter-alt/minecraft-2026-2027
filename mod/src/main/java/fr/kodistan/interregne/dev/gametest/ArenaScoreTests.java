@@ -97,7 +97,7 @@ public final class ArenaScoreTests
             {
                 kill(others[i], killer);
                 expected += kill + steps[i] + streak;
-                final long after = Influence.get(server, killer.getUUID());
+                final long after = ArenaScoring.colonyInfluence(killer);
                 helper.assertTrue(after == expected, "kill " + (i + 3) + " d'affilée : " + after + " Influence au lieu de " + expected);
             }
 
