@@ -71,4 +71,15 @@ class PlacementCloseTest
         assertEquals(Outcome.STAY, PlacementClose.after(null, "lumberjack", 1, 0));
         assertEquals(Outcome.STAY, PlacementClose.after("", null, 1, 0));
     }
+
+    @Test
+    void theHousesSeriesIsCountedInTheBuildMode()
+    {
+        assertEquals("Maisons : 0 / 5", PlacementClose.serie("residence", "Maison", "residence", 5, 0));
+        assertEquals("Maisons : 1 / 5", PlacementClose.serie("residence", "Maison", "residence", 5, 1));
+        assertEquals("Maisons : 5 / 5", PlacementClose.serie("residence", "Maison", "residence", 5, 7), "jamais plus que demandé");
+        assertEquals(null, PlacementClose.serie("residence", "Maison", "warehouse", 1, 0), "une autre tâche : pas de compteur");
+        assertEquals(null, PlacementClose.serie("warehouse", "Entrepôt", "warehouse", 1, 0), "un seul demandé : pas de série");
+        assertEquals(null, PlacementClose.serie(null, "Chemin", "residence", 5, 0));
+    }
 }

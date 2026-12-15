@@ -205,7 +205,15 @@ public final class BuildModeScreen extends Screen
         graphics.fill(PAD + 17, PAD + 7, PAD + 22, PAD + 12, stateColor(BuildMode.hasPosition() ? BuildMode.worst() : Ui.State.WAIT));
         graphics.drawString(font, Component.literal(label).withStyle(ChatFormatting.BOLD), PAD + 26, PAD + 5, Palette.INK, false);
         add(PAD, PAD, w, h, () -> panelOpen = true);
-        return PAD + w + PAD;
+        panels.add(new int[] {PAD, PAD, w, h});
+        if (BuildMode.forSupplies())
+        {
+            return PAD + w + PAD;
+        }
+        final int cw = font.width("Catalogue") + 16;
+        catalogueButton(graphics, mouseX, mouseY, PAD + w + GAP, PAD + 2, cw);
+        panels.add(new int[] {PAD + w + GAP, PAD + 2, cw, 14});
+        return PAD + w + GAP + cw + PAD;
     }
 
     /**
@@ -221,12 +229,18 @@ public final class BuildModeScreen extends Screen
         final int variants = BuildMode.variantCount();
         final boolean supplies = BuildMode.forSupplies();
         final boolean path = BuildMode.forPath();
-        final int headH = 6 + 12 + (variants > 1 ? 16 : 0) + (supplies ? 18 : 0) + (path ? 24 : 0) + 4;
+        final String serie = supplies || path ? null : serie();
+        final int headH = 6 + 12 + (variants > 1 ? 16 : 0) + (serie != null ? 12 : 0) + (supplies ? 18 : 0) + (path ? 24 : 0) + (supplies ? 0 : 18) + 4;
         card(graphics, PAD, y, w, headH);
         int cy = y + 6;
         graphics.drawString(font, Component.literal(Ui.fitBold(font, BuildMode.name(), inner - 20)).withStyle(ChatFormatting.BOLD), PAD + 6, cy + 1, Palette.INK, false);
         smallButton(graphics, mouseX, mouseY, PAD + w - 6 - 14, cy - 1, 14, 12, "<", () -> panelOpen = false);
         cy += 14;
+        if (serie != null)
+        {
+            graphics.drawString(font, Ui.fit(font, serie, inner), PAD + 6, cy + 1, Palette.AMBER_TEXT, false);
+            cy += 12;
+        }
         if (variants > 1)
         {
             graphics.drawString(font, "Variante " + (BuildMode.variantIndex() + 1) + " / " + variants, PAD + 6, cy + 2, Palette.MUTED, false);
@@ -247,7 +261,14 @@ public final class BuildModeScreen extends Screen
             final long price = PathTool.price();
             final boolean affordable = price <= PathTool.owned();
             Ui.priceLine(graphics, font, PAD + 6, cy + 13, inner, points < 2 ? "—" : price == 0 ? "gratuit" : price + " Couronnes", affordable);
+            cy += 24;
         }
+        else if (supplies)
+        {
+            cy += 18;
+        }
+        // Back to the catalogue, which only the right click did before
+        catalogueButton(graphics, mouseX, mouseY, PAD + 6, cy + 1, inner);
         y += headH + GAP;
 
         // Only what is wrong with the spot: when all is well the ghost's green ground says so
@@ -269,6 +290,33 @@ public final class BuildModeScreen extends Screen
         // The shortcuts
         y = renderHelp(graphics, mouseX, mouseY, y, w);
         return PAD + w + PAD;
+    }
+
+    /**
+     * The visible way back to the catalogue (Escape leaves the build mode); not for the camp or the ship, which have none.
+     */
+    private void catalogueButton(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int w)
+    {
+        if (BuildMode.forSupplies())
+        {
+            return;
+        }
+        button(graphics, mouseX, mouseY, x, y, w, 14, "Catalogue", Ui.ButtonStyle.SECONDARY, true, this::openCatalogue);
+        Anchors.mark(Anchors.BUILD_CATALOGUE, x, y, w, 14);
+    }
+
+    /**
+     * « Maisons : 1 / 5 » while the tutorial asks a series of the building being placed.
+     */
+    @Nullable
+    private String serie()
+    {
+        final Parcours.Tache tache = ClientTutorial.actif() ? ClientTutorial.tache() : null;
+        if (tache == null || tache.type() != Parcours.Tache.Type.BATIR)
+        {
+            return null;
+        }
+        return PlacementClose.serie(building, BuildMode.name(), tache.cle(), tache.nombre(), ClientTutorial.placed(building));
     }
 
     /**
@@ -322,7 +370,7 @@ public final class BuildModeScreen extends Screen
         }
         else
         {
-            rows.add(new String[] {"Clic gauche", "Poser le fantôme"});
+            rows.add(new String[] {"Clic gauche", "Poser le bâtiment"});
         }
         if (!BuildMode.forPath())
         {
@@ -375,7 +423,7 @@ public final class BuildModeScreen extends Screen
         }
         if (!BuildMode.placed())
         {
-            final String text = !BuildMode.hasBuilding() ? "Chargement du plan…" : BuildMode.hasPosition() ? "Clic gauche pour poser le fantôme" : "Pointez le sol";
+            final String text = !BuildMode.hasBuilding() ? "Chargement du plan…" : BuildMode.hasPosition() ? "Clique pour poser" : "Place ta souris sur le sol";
             final int w = font.width(text) + 16;
             Ui.plate(graphics, centre - w / 2, y + 3, centre + w / 2, y + DOCK_H - 3, Palette.PAPER_LIGHT, Palette.EDGE, Palette.PAPER_LIGHT);
             graphics.drawString(font, text, centre - w / 2 + 8, y + (DOCK_H - 8) / 2, Palette.INK, false);
@@ -444,7 +492,7 @@ public final class BuildModeScreen extends Screen
         final int points = PathTool.points();
         if (points < 2)
         {
-            final String text = points == 1 ? "Clic gauche pour poser le point suivant" : BuildMode.hasPosition() ? "Clic gauche pour poser le premier point" : "Pointez le sol";
+            final String text = points == 1 ? "Clic gauche pour poser le point suivant" : BuildMode.hasPosition() ? "Clic gauche pour poser le premier point" : "Place ta souris sur le sol";
             final int w = font.width(text) + 16;
             Ui.plate(graphics, centre - w / 2, y + 3, centre + w / 2, y + DOCK_H - 3, Palette.PAPER_LIGHT, Palette.EDGE, Palette.PAPER_LIGHT);
             graphics.drawString(font, text, centre - w / 2 + 8, y + (DOCK_H - 8) / 2, Palette.INK, false);

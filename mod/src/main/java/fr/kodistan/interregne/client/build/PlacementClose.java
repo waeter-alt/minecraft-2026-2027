@@ -50,4 +50,22 @@ public final class PlacementClose
         // Outside the step: a colony has only one of a unique building, there is no next one to place
         return UniqueHuts.isUnique(buildingId) ? Outcome.CLOSE : Outcome.STAY;
     }
+
+    /**
+     * The count shown in the build mode while the tutorial asks a series of this building (the five houses), or null:
+     * « Maisons : 1 / 5 ».
+     *
+     * @param nom the building's name, for a series other than the houses
+     */
+    @Nullable
+    public static String serie(@Nullable final String buildingId, final String nom, @Nullable final String tutoStepBuilding, final int tutoCount,
+      final int placedOfType)
+    {
+        if (buildingId == null || !buildingId.equals(tutoStepBuilding) || tutoCount < 2)
+        {
+            return null;
+        }
+        final String label = "residence".equals(buildingId) ? "Maisons" : nom;
+        return label + " : " + Math.min(placedOfType, tutoCount) + " / " + tutoCount;
+    }
 }
