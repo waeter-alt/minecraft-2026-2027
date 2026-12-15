@@ -190,7 +190,7 @@ public final class ArenaGiant
     /** The giant's size under the Rage (config {@code rageScale}). */
     public static double rageScale()
     {
-        return setting(Config.ARENA_RAGE_SCALE, 2.25);
+        return setting(Config.ARENA_RAGE_SCALE, 2.2);
     }
 
     public static double sweepReach()

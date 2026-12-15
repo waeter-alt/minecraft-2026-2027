@@ -56,7 +56,7 @@ public final class GiantPuppet extends RemotePlayer
     /** Suffix of a skin name drawn on the wide-arm model even when the skin has slim arms: {@code efe-fin-ancien}. */
     private static final String OLD_MODEL = "-ancien";
     /** The Rage's size when the server config cannot be read here. */
-    private static final double DEFAULT_RAGE_SCALE = 2.25;
+    private static final double DEFAULT_RAGE_SCALE = 2.2;
 
     /** Held charge of each charge state, as a share of the full charge: white, yellow, red (held past full). */
     private static final double CHARGE_WHITE = 0.3;

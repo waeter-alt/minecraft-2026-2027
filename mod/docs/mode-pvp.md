@@ -434,7 +434,7 @@ Appliqués par **modificateurs d'attributs** à identifiant fixe (`interregne:ar
 
 ### 5.4 Gros bonus (retour 3 min après ramassage, sans annonce)
 
-- **Rage** : le joueur grandit jusqu'à ×2,25 en 1 s (×1,5 jusqu'au 2026-12-14, puis « 1,5 fois plus grand » demandé par Duncan ; il devient le géant, voir `docs/oneshot/arenes-geant-conception.md`) (attribut de **taille** `minecraft:generic.scale`, propre à la 1.21, modifié par paliers à chaque tick), gros recul sur ses coups (attribut de recul d'attaque), léger bonus de dégâts, pas lourds (léger tremblement de caméra pour les joueurs proches + poussière à chaque pas). À la fin, il rétrécit d'un coup avec un « pop » et de la fumée.
+- **Rage** : le joueur grandit jusqu'à ×2,2 en 1 s, 3,96 blocs de haut (×1,5 jusqu'au 2026-12-14, puis « 1,5 fois plus grand » demandé par Duncan, ramené de 2,25 à 2,2 le 2026-12-15 pour passer les portes de 4 blocs ; il devient le géant, voir `docs/oneshot/arenes-geant-conception.md`) (attribut de **taille** `minecraft:generic.scale`, propre à la 1.21, modifié par paliers à chaque tick), gros recul sur ses coups (attribut de recul d'attaque), léger bonus de dégâts, pas lourds (léger tremblement de caméra pour les joueurs proches + poussière à chaque pas). À la fin, il rétrécit d'un coup avec un « pop » et de la fumée.
   - **Couloirs bas** : un joueur de ~2,7 blocs étoufferait ou resterait coincé dans les couloirs de 2-3 blocs des arènes fermées. À chaque palier, la taille visée est plafonnée à la **hauteur libre** au-dessus du joueur (il grandit seulement s'il y a la place, et rapetisse jusqu'à ce qu'elle suffise s'il entre dans un couloir bas), et les dégâts `IN_WALL` sont annulés pendant la Rage (filet).
 - **Bouclier** : absorbe un gros montant de dégâts (cœurs d'absorption, en relevant l'attribut d'absorption maximale le temps du bonus) ; il disparaît quand il est vide ou à la fin.
 
@@ -690,7 +690,7 @@ Nouvelle section `arena` dans `Config.java` (valeurs par défaut proposées, tou
 | `crystalRespawnSeconds` | 20 (petit), 45 (gros) | |
 | `smallBonusSeconds` / `smallBonusRespawnSeconds` | 18 / 45 | Hâte, Bond |
 | `bigBonusSeconds` / `bigBonusRespawnSeconds` | 20 / 180 | Rage, Bouclier |
-| `rageScale` / `rageDamageBonus` | 2.25 / 0.2 | 1.5 jusqu'au 2026-12-14 |
+| `rageScale` / `rageDamageBonus` | 2.2 / 0.2 | 1.5 jusqu'au 2026-12-14, 2.25 le 14/12 (ne passait plus les portes de 4 blocs) |
 | `giantSweepReach` / `giantSlamRange` | 7 / 20 | portée du balayage, de l'onde du marteau-pilon (blocs) |
 | `giantSlamChargeSeconds` / `giantChargeSpeed` | 5 / 0.1 | charge pleine du marteau-pilon ; vitesse du géant pendant la charge |
 | `shieldAmount` | 20 | points de vie absorbés |
