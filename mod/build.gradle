@@ -196,6 +196,9 @@ def spellEngineDest = file('run/gametest/config/spell_engine')
 tasks.matching { it.name == 'runGameTestServer' }.configureEach {
     doFirst {
         gameTestWorld.deleteDir()
+        // NeoForge never rewrites a value already in a config file: one kept from an older run holds old defaults, and the
+        // tests of those values failed on that machine only (the giant's size). Regenerated with the code's defaults.
+        file('run/gametest/config/interregne-server.toml').delete()
         // Spell Engine reads its server rules (no rune cost) from the game folder: the GameTests must run on the repo's,
         // not on defaults a fresh run/gametest would write. Only this folder: other mods' configs stay as the tests expect.
         spellEngineDest.mkdirs()

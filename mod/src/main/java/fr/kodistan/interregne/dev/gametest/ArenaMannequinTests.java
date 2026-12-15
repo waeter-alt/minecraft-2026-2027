@@ -39,6 +39,7 @@ import java.util.List;
 public final class ArenaMannequinTests
 {
     private static final int JOINED = 65;
+    private static final int DUMMY_SEEN = 20;
 
     private ArenaMannequinTests()
     {
@@ -110,31 +111,35 @@ public final class ArenaMannequinTests
             final ArenaMannequin dummy = ArenaMannequins.spawn(killer.serverLevel(), at, 0);
             helper.assertTrue(dummy != null, "mannequin refusé par le niveau de l'arène");
             helper.assertTrue(ArenaMannequin.arenaAt(killer.serverLevel(), dummy.position()) != null, "mannequin hors de la boîte de l'arène");
-            // It stands for a player of another colony: an objective now pays even with objectiveNeedsOpponent
-            helper.assertTrue(ArenaScoring.objectiveUnpaid(killer) != ArenaScore.ObjectiveUnpaid.NO_OPPONENT,
-              "le mannequin ne compte pas comme adversaire pour la garde anti-farm");
+            // The level only finds an entity once its section is visible, a few ticks after it joins: asking at once
+            // made the test fail now and then
+            helper.runAfterDelay(DUMMY_SEEN, () -> ArenaPickupTests.step(cleanup, () -> {
+                // It stands for a player of another colony: an objective now pays even with objectiveNeedsOpponent
+                helper.assertTrue(ArenaScoring.objectiveUnpaid(killer) != ArenaScore.ObjectiveUnpaid.NO_OPPONENT,
+                  "le mannequin ne compte pas comme adversaire pour la garde anti-farm");
 
-            final long influence = ArenaScoring.colonyInfluence(killer);
-            final int kills = ArenaScoring.stats(killer).kills();
-            final int knockOuts = ArenaKO.playedForTest();
-            dummy.hurt(dummy.damageSources().playerAttack(killer), 1000);
+                final long influence = ArenaScoring.colonyInfluence(killer);
+                final int kills = ArenaScoring.stats(killer).kills();
+                final int knockOuts = ArenaKO.playedForTest();
+                dummy.hurt(dummy.damageSources().playerAttack(killer), 1000);
 
-            helper.assertTrue(dummy.isRemoved(), "le mannequin tué reste dans l'arène");
-            helper.assertTrue(ArenaKO.playedForTest() == knockOuts + 1, "pas d'éjection à la mort du mannequin");
-            final ArenaEventPayload kill = events.stream().filter(e -> e.kind() == ArenaEventPayload.Kind.KILL).findFirst().orElse(null);
-            helper.assertTrue(kill != null, "aucun événement de kill envoyé à l'arène : " + events);
-            helper.assertTrue(kill.hasKiller() && kill.killer().equals(killer.getUUID()), "kill pas crédité au tueur : " + kill);
-            helper.assertTrue(ArenaMannequin.NAME.equals(kill.victimName()), "nom de la victime dans le fil : " + kill.victimName());
-            helper.assertTrue(kill.paid(), "le kill du mannequin ne paie pas : " + kill);
-            helper.assertTrue(events.stream().anyMatch(e -> e.kind() == ArenaEventPayload.Kind.FIRST_BLOOD),
-              "pas de premier sang (la voix de l'annonceuse) : " + events);
-            helper.assertTrue(ArenaScoring.stats(killer).kills() == kills + 1, "le score du tueur n'a pas bougé");
-            final long earned = ArenaScoring.colonyInfluence(killer) - influence;
-            helper.assertTrue(earned > 0, "aucune Influence pour le kill du mannequin");
-            helper.assertTrue(gains.stream().anyMatch(g -> ArenaScoring.INFLUENCE_CHANNEL.equals(g.channel()) && g.strength() == earned),
-              "la jauge n'a pas reçu le gain de " + earned + " : " + gains);
-            cleanup.run();
-            helper.succeed();
+                helper.assertTrue(dummy.isRemoved(), "le mannequin tué reste dans l'arène");
+                helper.assertTrue(ArenaKO.playedForTest() == knockOuts + 1, "pas d'éjection à la mort du mannequin");
+                final ArenaEventPayload kill = events.stream().filter(e -> e.kind() == ArenaEventPayload.Kind.KILL).findFirst().orElse(null);
+                helper.assertTrue(kill != null, "aucun événement de kill envoyé à l'arène : " + events);
+                helper.assertTrue(kill.hasKiller() && kill.killer().equals(killer.getUUID()), "kill pas crédité au tueur : " + kill);
+                helper.assertTrue(ArenaMannequin.NAME.equals(kill.victimName()), "nom de la victime dans le fil : " + kill.victimName());
+                helper.assertTrue(kill.paid(), "le kill du mannequin ne paie pas : " + kill);
+                helper.assertTrue(events.stream().anyMatch(e -> e.kind() == ArenaEventPayload.Kind.FIRST_BLOOD),
+                  "pas de premier sang (la voix de l'annonceuse) : " + events);
+                helper.assertTrue(ArenaScoring.stats(killer).kills() == kills + 1, "le score du tueur n'a pas bougé");
+                final long earned = ArenaScoring.colonyInfluence(killer) - influence;
+                helper.assertTrue(earned > 0, "aucune Influence pour le kill du mannequin");
+                helper.assertTrue(gains.stream().anyMatch(g -> ArenaScoring.INFLUENCE_CHANNEL.equals(g.channel()) && g.strength() == earned),
+                  "la jauge n'a pas reçu le gain de " + earned + " : " + gains);
+                cleanup.run();
+                helper.succeed();
+            }));
         }));
     }
 }
