@@ -21,7 +21,7 @@ import software.bernie.geckolib.animation.RawAnimation;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
 /**
- * The reinforcement banner (mod/docs/mode-pvp.md, 5.6), a rare item of the golden pedestal and the airdrops: used on a
+ * The reinforcement banner (mod/docs/mode-pvp.md, 5.6), a rare item of the airdrops and chests: used on a
  * block it is planted there, used in the air at the player's feet. Planting is the server's call
  * ({@link ArenaReinforcements#plant}); the item goes only when it worked. Drawn as the planted banner
  * (art/arene/banniere.bbmodel, GeckoLib, {@code ArenaTroopRenderer.BannerItemRenderer}), in hand, on the ground and in the inventory.

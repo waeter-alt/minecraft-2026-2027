@@ -62,7 +62,7 @@ class ArenaSoundsReplacedTest
 
     private static final Set<String> OURS = keys("""
       ko.fusee ko.explosion serie.recompense prime influence.gain evenement.preavis frenesie
-      socle.legendaire socle.dore coeur ramassage.dore hate bond bouclier.absorbe bouclier.brise objet.totem
+      socle.legendaire coeur hate bond bouclier.absorbe bouclier.brise objet.totem
       coffre.fissure coffre.sortie roue.recompense objectif.conteste zone.repousse batte.charge batte.homerun
       jungle.benediction glace.feu glace.feu_souffle portes.brouillage portes.doree_gain feu.lame abysses.capture
       """);

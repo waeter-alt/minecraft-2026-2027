@@ -18,7 +18,6 @@ Un cœur pris à ses pieds en première personne est sous la vue : les orbes par
 | Bonus | rose | `arene.ramassage.bonus` |
 | Grand bonus | violet | `arene.ramassage.grand_bonus` |
 | Objet d'arène | vert | `arene.ramassage.objet` |
-| Socle doré | or | `arene.ramassage.dore` |
 | Relique, Flamme | turquoise | `arene.ramassage.relique` (en plus du son d'annonce) |
 
 Le son est joué à l'endroit de la prise : les voisins l'entendent aussi. Les coffres gardent leur propre révélation.
@@ -27,7 +26,7 @@ Les quatre sons de rareté (`arene.socle.courant`, `rare`, `epique`, `legendaire
 
 ## Code
 
-- Serveur : `ArenaPickups.tell` envoie `ArenaFxPayload` sur le canal `ramassage` au preneur seul (socle, socle doré), appelé aussi par `ArenaLifeShards` (cœur au sol ; son « +N PV » reste) et `ArenaObjectives` (relique).
+- Serveur : `ArenaPickups.tell` envoie `ArenaFxPayload` sur le canal `ramassage` au preneur seul (socle), appelé aussi par `ArenaLifeShards` (cœur au sol ; son « +N PV » reste) et `ArenaObjectives` (relique).
 - Client : `PickupFlashHud` (flash et plaque), `HeartOrbs` (orbes et barres, trajectoire en fonction pure). Les deux s'inscrivent seuls.
 
 ## Preuves

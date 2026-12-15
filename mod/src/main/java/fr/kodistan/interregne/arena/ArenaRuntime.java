@@ -75,7 +75,7 @@ public final class ArenaRuntime
     /** Fixtures are checked this often while someone plays in the open arena. */
     public static final int FIXTURE_TICKS = 100;
 
-    /** A timer of a feature (pedestals, golden pedestal, airdrops), run every tick while someone plays in the open arena. */
+    /** A timer of a feature (pedestals, airdrops), run every tick while someone plays in the open arena. */
     @FunctionalInterface
     public interface Timer
     {

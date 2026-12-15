@@ -8,7 +8,7 @@
 
 ## Le coffre qui surgit du sol (Abysses, Piège, Ténèbres)
 
-- Même rythme (`arena.airdropMinutes`), mêmes contenus, même annonce et même ouverture que les largages. `/essai largage` le déclenche. Le socle doré reste en plus.
+- Même rythme (`arena.airdropMinutes`), mêmes contenus, même annonce et même ouverture que les largages. `/essai largage` le déclenche.
 - Dès l'annonce, l'entité est là, sous le sol : le sol se fend (modèle `art/arene/fissure.bbmodel`), des éclats sautent, une colonne de lumière monte jusqu'au plafond. Ni cliquable ni solide.
 - Au bout de 10 s le coffre sort en 1 s ; le coffre précédent non ouvert disparaît à ce moment.
 - **Aucun bloc n'est changé** : rien à remettre en état. L'entité n'est jamais sauvée, la fermeture la retire.

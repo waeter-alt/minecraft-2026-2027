@@ -13,7 +13,7 @@
 
 Le filtre annule ces deux sons tant que le client est en arène, qu'ils viennent du client ou du serveur ; hors arène, rien ne change.
 
-Pour qu'il n'y ait rien à casser : les kits et l'équipement d'arène étaient déjà incassables ; les récompenses (`ArenaRewards`, socle doré et largages) le sont désormais aussi quand elles ont une durabilité. La batte et la bannière n'en ont pas.
+Pour qu'il n'y ait rien à casser : les kits et l'équipement d'arène étaient déjà incassables ; les récompenses (`ArenaRewards`, largages et coffres) le sont désormais aussi quand elles ont une durabilité. La batte et la bannière n'en ont pas.
 
 Gardés, ce sont des sons de matière et non d'objet : le sol d'un piège qui s'ouvre (effet de bloc brisé, `ArenaTraps`).
 

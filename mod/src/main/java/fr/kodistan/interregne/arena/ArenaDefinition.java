@@ -40,7 +40,7 @@ public record ArenaDefinition(
     public static final Set<String> SIDES = Set.of("est", "ouest", "nord", "sud");
     public static final Set<String> PEDESTAL_TYPES = Set.of("cristal_petit", "cristal_gros", "bonus_petit", "bonus_gros");
 
-    /** fermee: a gold pedestal carries the rare items; ouverte: they fall from the sky (lot 3). */
+    /** fermee: the rare items come in a chest rising from the ground; ouverte: they fall from the sky (lot 3). */
     public enum Kind
     {
         FERMEE,

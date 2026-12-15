@@ -166,7 +166,7 @@ Les fichiers `.nbt` sont **copiés** de `atelier/exports/` vers `mod/src/main/re
 
 - Le **jour** est le jour réel de la semaine, à l'heure de Paris (lundi = 1re arène de la liste… dimanche = 7e). La liste et son ordre sont dans `Config` (`arena.rotation`, par défaut l'ordre de `semaine.json` : Croissant, Feu, Jungle, Piège, Abysses, Ténèbres, Portes).
 - **Forçage admin** : `/arene ouvrir <id>` (ouvre celle-ci et ferme les autres jusqu'au prochain `auto`), `/arene fermer` (aucune arène), `/arene auto` (retour à la rotation). Mémorisé dans le `SavedData`, donc tient après un redémarrage.
-- **Pendant une partie** (permission 2) : `/arene gimmick` (l'événement de l'arène où l'on joue, tout de suite, sans préavis), `/arene largage` (largage en arène ouverte, socle doré en arène fermée), `/arene freekit` (tous les kits gratuits jusqu'à la fermeture ou un second `/arene freekit` ; un kit pris gratuit n'est pas acheté).
+- **Pendant une partie** (permission 2) : `/arene gimmick` (l'événement de l'arène où l'on joue, tout de suite, sans préavis), `/arene largage` (largage en arène ouverte, coffre qui sort du sol en arène fermée), `/arene freekit` (tous les kits gratuits jusqu'à la fermeture ou un second `/arene freekit` ; un kit pris gratuit n'est pas acheté).
 - **Changement de jour avec des joueurs dedans** : annonce 60 s avant, puis sortie propre de tout le monde (comme `/arene quitter`), puis pose de l'arène du jour. Voir question ouverte 8.
 - Une arène dont le fichier est marqué `"active": false`, ou qui n'a pas 4 apparitions valides, **ne s'ouvre jamais** : la rotation saute ce jour-là (aucune arène), avec un message.
 
@@ -462,7 +462,9 @@ Tout bonus actif est visible sur le joueur (aura de particules de sa couleur) et
 - Elles implémentent **`OwnableEntity`** (UUID du propriétaire) et surchargent **`isAlliedTo`** (allié du propriétaire et de sa colonie d'arène), **au lieu d'entrer dans une équipe** : une entité inscrite dans une équipe y reste par son UUID dans `scoreboard.dat` (global), et un plantage laisserait des entrées orphelines. Spell Engine sait déjà rattacher une entité `OwnableEntity` à son propriétaire (`summoned_relation_to_owner`). Cible : l'ennemi le plus proche à moins de 24 blocs, jamais le propriétaire ni sa colonie.
 - Non persistantes (jamais enregistrées dans le monde), retirées à la fermeture de l'arène, à la sortie de leur propriétaire et au redémarrage.
 
-### 5.7 Objets rares : socle doré et largages
+### 5.7 Objets rares : largages et coffres
+
+> Le socle doré a été retiré le 2026-12-15 : les arènes fermées n'ont plus que le coffre qui sort du sol (`arenes-retours-3/largages.md`). Ce qui suit sur le socle doré est historique.
 
 La batte et la bannière ne se trouvent que là :
 
@@ -694,7 +696,6 @@ Nouvelle section `arena` dans `Config.java` (valeurs par défaut proposées, tou
 | `giantSweepReach` / `giantSlamRange` | 7 / 20 | portée du balayage, de l'onde du marteau-pilon (blocs) |
 | `giantSlamChargeSeconds` / `giantChargeSpeed` | 5 / 0.1 | charge pleine du marteau-pilon ; vitesse du géant pendant la charge |
 | `shieldAmount` | 20 | points de vie absorbés |
-| `goldPedestalMinutes` / `goldPedestalJitter` | 5 / 1 | |
 | `airdropMinutes` | 5 | arènes ouvertes |
 | `batSeconds`, `batKnockbackBase`, `batKnockbackFactor` | 30, 1.5, 4.0 | |
 | `reinforcementSeconds` | 30 | |

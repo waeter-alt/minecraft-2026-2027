@@ -289,7 +289,7 @@ public final class ArenaCommonTests
     }
 
     /**
-     * A victim drops a heart where they fell; a wounded fighter gets what a red heart gives (from 4 health to 14, a
+     * A victim drops a heart where they fell; a wounded fighter gets what a red heart gives (from 4 health to 10, a
      * full hunger bar); a fighter at full health takes it too; it is never saved.
      */
     @GameTest(template = "empty", batch = "arene_communs_eclat", timeoutTicks = 300)
@@ -327,7 +327,7 @@ public final class ArenaCommonTests
             killer.getFoodData().setFoodLevel(8);
             killer.getFoodData().setSaturation(0);
             ArenaLifeShards.tick(shard);
-            helper.assertTrue(killer.getHealth() == 14, "vie après le cœur d'un mort : " + killer.getHealth() + " au lieu de 14");
+            helper.assertTrue(killer.getHealth() == 10, "vie après le cœur d'un mort : " + killer.getHealth() + " au lieu de 10");
             helper.assertTrue(killer.getFoodData().getFoodLevel() == 20, "faim après le cœur d'un mort : " + killer.getFoodData().getFoodLevel());
             helper.assertTrue(shard.isRemoved(), "le cœur reste après avoir été pris");
 

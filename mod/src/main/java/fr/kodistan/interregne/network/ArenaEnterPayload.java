@@ -13,7 +13,7 @@ import net.minecraft.resources.ResourceLocation;
  *
  * @param arena id of the arena file (data/interregne/arene/&lt;id&gt;.json)
  * @param name  its name as players read it
- * @param kind  {@code fermee} or {@code ouverte} (golden pedestal or airdrops)
+ * @param kind  {@code fermee} or {@code ouverte} (rising chest or airdrops)
  */
 public record ArenaEnterPayload(String arena, String name, String kind) implements CustomPacketPayload
 {

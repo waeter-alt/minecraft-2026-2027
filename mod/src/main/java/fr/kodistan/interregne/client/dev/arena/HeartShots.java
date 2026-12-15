@@ -80,7 +80,7 @@ public final class HeartShots
         if (level.getBlockEntity(pos) instanceof ArenaPedestalBlockEntity pedestal)
         {
             final var item = ArenaPedestalDraw.HEART.equals(content) ? ArenaCommonParts.HEART_ITEM.get() : ArenaCommonParts.GOLDEN_HEART_ITEM.get();
-            pedestal.show(BuiltInRegistries.ITEM.getKey(item).toString(), ArenaPedestalDraw.color(content), 0, 0, false);
+            pedestal.show(BuiltInRegistries.ITEM.getKey(item).toString(), ArenaPedestalDraw.color(content), 0, 0);
         }
     }
 

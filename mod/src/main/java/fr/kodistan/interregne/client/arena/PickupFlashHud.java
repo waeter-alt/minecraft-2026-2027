@@ -186,7 +186,7 @@ public final class PickupFlashHud implements HudPart
             return new Shown(Component.translatableWithFallback("interregne.arena.pedestal." + what, golden ? "Cœur doré" : "Cœur"),
               new ItemStack(golden ? ArenaCommonParts.GOLDEN_HEART_ITEM.get() : ArenaCommonParts.HEART_ITEM.get()), null);
         }
-        if (what.startsWith(ArenaPickups.GOLD_KIND) || what.startsWith(ArenaPickups.RELIC_KIND))
+        if (what.startsWith(ArenaPickups.RELIC_KIND))
         {
             final ResourceLocation id = ResourceLocation.tryParse(what.substring(what.indexOf(':') + 1));
             final Item item = id == null ? Items.AIR : BuiltInRegistries.ITEM.get(id);

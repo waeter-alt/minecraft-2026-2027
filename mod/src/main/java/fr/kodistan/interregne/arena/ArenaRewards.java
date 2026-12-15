@@ -11,8 +11,8 @@ import java.util.concurrent.ConcurrentSkipListMap;
 import java.util.function.Supplier;
 
 /**
- * The rare items (mod/docs/mode-pvp.md, 5.7): what a golden pedestal or an airdrop crate holds. The bat and the banner
- * register here from their own parts, so that the pedestals (T9), the bat (T10), the banner (T11) and the airdrops
+ * The rare items (mod/docs/mode-pvp.md, 5.7): what an airdrop crate or a closed arena's chest holds. The bat and the banner
+ * register here from their own parts, so that the bat (T10), the banner (T11) and the airdrops
  * (T12) share no file. Drawn at even odds. A reward that would wear out is handed out unbreakable, like the kits:
  * nothing breaks in an arena.
  */

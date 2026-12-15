@@ -503,7 +503,7 @@ public final class ArenaBat
                 level.sendParticles(ParticleTypes.CRIT, victim.getX(), victim.getY() + 1, victim.getZ(), 2, 0.3, 0.3, 0.3, 0.1);
             }
         }
-        // A bat given by any other way (golden pedestal, airdrop crate) is turned into a carried one; anywhere else, gone
+        // A bat given by any other way (airdrop crate, closed arena chest) is turned into a carried one; anywhere else, gone
         for (final ServerPlayer player : server.getPlayerList().getPlayers())
         {
             if (CARRIED.containsKey(player.getUUID()))

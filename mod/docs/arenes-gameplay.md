@@ -62,11 +62,11 @@ Décisions des retours de Duncan, fiche `.claude/oneshot/arenes-retours-3/fiche.
 
 | Sujet | Règle |
 |---|---|
-| **Un seul bonus de soin : les cœurs** | Cœur rouge : 10 points de vie (5 cœurs), toute la faim, saturation +8 (plafond 20). Cœur doré, plus rare : la nourriture et les effets d'une pomme dorée vanilla. **Toujours ramassés**, même vie et faim pleines. Ils remplacent les éclats de vie des socles, la ration, le pain des kits et les cristaux de recharge : l'effet Boost (recharges raccourcies, Vitesse 4 s) disparaît des socles. Petit socle : cœur 75 % (dont doré `hearts.goldPercentSmall`), objet 25 % ; gros socle : cœur 60 % (dont doré `hearts.goldPercentLarge`), objet 40 % ; socles de bonus inchangés ; Frénésie et socles `fixe` de cristal : cœur rouge. |
+| **Un seul bonus de soin : les cœurs** | Cœur rouge : 3 cœurs, toute la faim, saturation +8, Régénération 3 s, Vitesse I 4 s, recharges réduites de moitié. Cœur doré, plus rare : 6 cœurs, absorption 10 s, Vitesse II 4 s, recharges à zéro. **Toujours ramassés**, même vie et faim pleines. Ils remplacent les éclats de vie des socles, la ration, le pain des kits et les cristaux de recharge (leur effet Boost est passé sur les cœurs). Petit socle : cœur 75 % (dont doré `hearts.goldPercentSmall`), objet 25 % ; gros socle : cœur 60 % (dont doré `hearts.goldPercentLarge`), objet 40 % ; socles de bonus inchangés ; Frénésie et socles `fixe` de cristal : cœur rouge. |
 | **Éclats des morts** | Même entité, dessinée en cœur rouge, avec l'effet du cœur rouge, ramassée même à plein. Le réglage `lifeShardHealth` (4) disparaît ; `lifeShardSeconds` reste. |
 | **Ramasser** | Flash coloré au bord de l'écran, icône et nom sous le viseur, son de la famille ; pour un cœur, des orbes filent du socle vers les barres de vie et de faim, qui grossissent un instant. |
 | **Feu : la lave inonde le sous-sol** | Pendant l'Éruption, la lave monte couche par couche dans le sous-sol (boîte `gimmick.crue`, y 65 à 89) jusqu'à `feu.floodTop` (78 ; le sol de jeu est à 86), une couche toutes les `feu.floodLayerTicks` (moins si l'événement est court), puis redescend ; montée et descente finissent avec l'événement. La lave posée ne coule pas, les cheminées restent sèches. Un joueur sous la lave ou sans rive prend au plus un rebond, puis l'évent le plus proche le recrache en surface. Le monde est remis tel quel à la fin, à la fermeture et à l'arrêt. |
-| **Arènes fermées : le coffre surgit du sol** | Abysses, Piège, Ténèbres : mêmes rythme, contenu et annonces que les largages (et `/essai largage`). Le sol se fend, fumée épaisse et colonne de lumière 10 s, puis le coffre sort ; même ouverture qu'un largage. Aucun bloc changé. Le socle doré reste en plus. |
+| **Arènes fermées : le coffre surgit du sol** | Abysses, Piège, Ténèbres : mêmes rythme, contenu et annonces que les largages (et `/essai largage`). Le sol se fend, fumée épaisse et colonne de lumière 10 s, puis le coffre sort ; même ouverture qu'un largage. Aucun bloc changé. Il n'y a plus de socle doré (retiré le 2026-12-15). |
 | **Ténèbres : la Panne** | Presque aveugle, avec ou sans shader : noir progressif de 2 à 3,5 blocs. Près de la Flamme ou avec sa vue : 16 blocs, teinte chaude. Les ondes de bruit se voient par-dessus le noir. Le clignotement de préavis reste, le brouillard et le voile de la Panne sont retirés. |
 | **Zones à capturer** | Sol teinté qui suit le relief, paroi lumineuse translucide, liseré, colonne centrale coupée au premier plafond, teinte au bord de l'écran quand on est dedans. Or pâle : libre ; vert : à moi ; rouge : à l'ennemi ; orange clignotant : contestée. Les volutes disparaissent. Une zone n'est jamais posée sur une case noyée par la lave, et une zone que la lave recouvre se déplace aussitôt. |
 | **Faisceaux** | Un faisceau de socle ou de zone s'arrête sous le premier bloc plein au-dessus (barrières et blocs de lumière ignorés, eau et lave traversées). |
@@ -350,7 +350,7 @@ Dimensionnement de référence : 10 joueurs dans une arène de ~104 blocs de dia
 | Objectif | toujours un actif ; capture 10 s ; se déplace après capture (20 s) ou à 45 s | point de rencontre, pas de campement |
 | Événement de l'arène | 100 à 150 s, 15 à 25 s | retournement, moment « wow » |
 | Gros bonus | 3 min | |
-| Socle doré / largage | 5 min | objet rare |
+| Largage / coffre qui sort du sol | 5 min | objet rare |
 | Frénésie | 6 min | pic collectif |
 | Prime | dès une série de 5 | tout le monde chasse le leader (annonce + soin, pas d'Influence en plus) |
 
@@ -392,7 +392,6 @@ Adaptation au nombre de joueurs (`ArenaPace`, logique pure, JUnit), pour que l'a
 
 | Défaut | Correction | Preuve |
 |---|---|---|
-| Le socle doré perd son contenu | `ArenaPickups` : le contenu normal reste dans l'emplacement pendant qu'il est doré et réapparaît une fois l'objet rare ramassé | GameTest `ArenaPickupTests.goldenPedestalKeepsItsContent` |
 | Cristal consommé sans recharge en cours (kit de mêlée) | `ArenaPickups`/`ArenaCooldowns` : le cristal n'est pas ramassé (il reste sur le socle) si le kit est en mode recharge et qu'aucune recharge ne court | GameTest `crystalStaysWithoutCooldown` |
 | L'ancien coffre disparaît trop tôt | `ArenaAirdrops` : l'ancien coffre non ouvert part à l'**atterrissage** du nouveau, plus à son annonce | GameTest `ArenaAirdropTests.oldCrateStaysUntilTheNewOneLands` |
 | Couleur du camp et icône de série dans le fil | `ArenaHudLayer` : couleur de colonie lisible (contour sombre si la couleur est trop claire sur le fond), icône de série dessinée (flamme) au lieu du texte | UiShot `arene-hud-fil-camps` aux 3 tailles |

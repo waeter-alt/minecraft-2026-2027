@@ -108,7 +108,6 @@ public final class ArenaTestCommands
           .then(Commands.literal("mannequin_hostile").executes(context -> mannequin(context, ArenaMannequins.HOSTILE.get())))
           .then(Commands.literal("largage").executes(context -> inArena(context, player -> ArenaCommands.airdrop(context) > 0, null)))
           .then(Commands.literal("evenement").executes(context -> inArena(context, player -> ArenaCommands.gimmick(context) > 0, null)))
-          .then(Commands.literal("socle_or").executes(context -> inArena(context, player -> ArenaPickupParts.forceGold(context) > 0, null)))
           .then(Commands.literal("gratuit").executes(context -> inArena(context, player -> ArenaCommands.freeKits(context) > 0, null)));
         for (final List<Word> words : List.of(BONUSES, ITEMS, PICKUPS))
         {
@@ -136,7 +135,6 @@ public final class ArenaTestCommands
           word("mannequin_hostile", "cible qui t'attaque"),
           new Word("largage", Component.translatable("interregne.arena.essai.largage"), player -> false),
           word("evenement", "l'événement de l'arène, tout de suite"),
-          word("socle_or", "un socle doré"),
           word("gratuit", "tous les kits gratuits, ou de nouveau payants"))));
         source.sendSystemMessage(Component.literal("Changer d'arène : ").withStyle(ChatFormatting.GRAY)
           .append(arenaLinks()));

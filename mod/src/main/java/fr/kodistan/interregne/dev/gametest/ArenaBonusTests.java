@@ -6,26 +6,22 @@ import fr.kodistan.interregne.arena.ArenaBonuses;
 import fr.kodistan.interregne.arena.ArenaDeath;
 import fr.kodistan.interregne.arena.ArenaDefinition;
 import fr.kodistan.interregne.arena.ArenaImporter;
-import fr.kodistan.interregne.arena.ArenaPickups;
 import fr.kodistan.interregne.arena.ArenaSessions;
-import fr.kodistan.interregne.arena.block.ArenaPedestalBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.util.List;
 
 /**
- * The bonuses and the golden pedestal (mod/docs/mode-pvp.md, 5.3, 5.4 and 5.7): every modifier gone at the end, at an
+ * The bonuses (mod/docs/mode-pvp.md, 5.3 and 5.4): every modifier gone at the end, at an
  * arena death and at the exit; the Rage in a corridor of 2 blocks, never choking and never taller than the corridor;
- * the Shield gone once empty; a golden pedestal in a closed arena, never in an open one without the dev command.
+ * the Shield gone once empty.
  */
 @GameTestHolder(InterregneMod.MODID)
 @PrefixGameTestTemplate(false)
@@ -184,71 +180,4 @@ public final class ArenaBonusTests
         }));
     }
 
-    /**
-     * A golden pedestal comes in a closed arena after 5 min ± 1 min of play and gives its rare item; never in an open
-     * one, however long; there, only the dev command makes one.
-     */
-    @GameTest(template = "empty", batch = "arene_bonus_dore", timeoutTicks = 300)
-    public static void aGoldenPedestalOnlyInAClosedArena(final GameTestHelper helper)
-    {
-        ArenaPickupTests.kit(KIT);
-        final ArenaDefinition portes = ArenaSessionTests.openPlain(helper);
-        final ServerLevel level = ArenaImporter.level(helper.getLevel().getServer(), portes);
-        final BlockPos a = new BlockPos(3300, 150, 3300);
-        final BlockPos b = new BlockPos(3303, 150, 3300);
-        final BlockPos c = new BlockPos(3300, 150, 3304);
-        final BlockPos d = new BlockPos(3303, 150, 3304);
-        final ArenaDefinition closed = ArenaPickupTests.arena("test_fermee", portes, ArenaDefinition.Kind.FERMEE,
-          List.of(new ArenaDefinition.Pedestal(a, ArenaPickups.CRYSTAL_SMALL), new ArenaDefinition.Pedestal(b, ArenaPickups.BONUS_LARGE)));
-        final ArenaDefinition open = ArenaPickupTests.arena("test_ouverte", portes, ArenaDefinition.Kind.OUVERTE,
-          List.of(new ArenaDefinition.Pedestal(c, ArenaPickups.CRYSTAL_SMALL), new ArenaDefinition.Pedestal(d, ArenaPickups.BONUS_LARGE)));
-        final ServerPlayer player = ArenaSessionTests.player(helper);
-        final Runnable cleanup = () -> {
-            ArenaPickups.resetRewardsForTest();
-            ArenaPickups.forgetForTest(closed);
-            ArenaPickups.forgetForTest(open);
-            ArenaPickupTests.clear(level, a.offset(-1, -1, -1), d.offset(1, 0, 1));
-            level.setChunkForced(a.getX() >> 4, a.getZ() >> 4, false);
-            ArenaPickupTests.done(player);
-        };
-        ArenaPickupTests.whenLoaded(helper, level, a, 200, () -> ArenaPickupTests.step(cleanup, () -> {
-            ArenaPickups.rewardsForTest(random -> new ItemStack(Items.GOLDEN_APPLE));
-            ArenaPickupTests.floor(level, a.offset(-1, -1, -1), d.offset(1, -1, 1));
-            ArenaPickups.onOpened(level, closed);
-            ArenaPickups.onOpened(level, open);
-            ArenaPickups.place(level, closed);
-            ArenaPickups.place(level, open);
-
-            ArenaPickups.advanceForTest(level, open, 20 * 60 * 20);
-            helper.assertFalse(ArenaPickups.hasGolden(open), "socle doré dans une arène ouverte");
-            helper.assertTrue(ArenaPickups.goldTicksLeft(open) == -1, "minuterie du socle doré armée dans une arène ouverte");
-
-            final int minutes = Config.ARENA_GOLD_PEDESTAL_MINUTES.get();
-            final int jitter = Config.ARENA_GOLD_PEDESTAL_JITTER.get();
-            final int armed = ArenaPickups.goldTicksLeft(closed);
-            helper.assertTrue(armed >= (minutes - jitter) * 1200 && armed <= (minutes + jitter) * 1200, "délai du socle doré : " + armed + " ticks");
-            ArenaPickups.advanceForTest(level, closed, armed - 1);
-            helper.assertFalse(ArenaPickups.hasGolden(closed), "doré avant son délai");
-            ArenaPickups.advanceForTest(level, closed, 1);
-            helper.assertTrue(ArenaPickups.hasGolden(closed), "pas de socle doré après " + armed + " ticks");
-            final BlockPos golden = ArenaPickups.content(closed, a).startsWith("dore:") ? a : b;
-            final ArenaPedestalBlockEntity shown = ArenaPickups.entity(level, golden);
-            helper.assertTrue(shown != null && shown.golden() && shown.display().equals("minecraft:golden_apple"), "le socle doré ne s'affiche pas");
-            ArenaPickups.advanceForTest(level, closed, 30 * 60 * 20);
-            helper.assertTrue(ArenaPickups.content(closed, golden).startsWith("dore:")
-                && !ArenaPickups.content(closed, golden == a ? b : a).startsWith("dore:"), "socles dorés empilés");
-
-            ArenaSessionTests.enter(helper, player);
-            ArenaPickupTests.standOn(player, level, golden);
-            ArenaPickups.pickupsForTest(level, closed, List.of(player));
-            helper.assertTrue(ArenaSessionTests.count(player, Items.GOLDEN_APPLE) == 1, "objet rare pas donné");
-            helper.assertFalse(ArenaPickups.hasGolden(closed), "le socle reste doré après ramassage");
-            helper.assertTrue(ArenaPickups.goldTicksLeft(closed) > 0, "socle doré suivant pas armé");
-
-            helper.assertTrue(ArenaPickups.forceGold(level, open), "commande de développement sans effet");
-            helper.assertTrue(ArenaPickups.hasGolden(open), "la commande de développement ne dore pas l'arène ouverte");
-            cleanup.run();
-            helper.succeed();
-        }));
-    }
 }

@@ -52,7 +52,7 @@ public final class ArenaPedestalDraw
     public static final String HEART = "coeur";
     /** Rarer: a share of the hearts drawn ({@code hearts.goldPercentSmall} and {@code Large}). */
     public static final String GOLDEN_HEART = "coeur_or";
-    /** The golden heart's beam and ring are yellow, apart from the gold of the golden pedestal. */
+    /** The golden heart's beam and ring are yellow. */
     private static final int GOLDEN_HEART_COLOR = 0xFFE650;
 
     public static final String ITEM_PREFIX = "objet:";

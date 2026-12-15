@@ -16,7 +16,6 @@ public final class ArenaSounds
      * Multi-kill or shutdown: the long applause.
      */
     public static final SoundEvent CROWD_BIG = of("arene.foule.grand");
-    public static final SoundEvent GOLD_PEDESTAL = of("arene.socle.dore");
     public static final SoundEvent CRYSTAL = of("arene.cristal");
     public static final SoundEvent HASTE = of("arene.hate");
     /** Invisibility, vampirism and iron skin: apart from Haste, which alone plays a file of ours. */
@@ -44,7 +43,6 @@ public final class ArenaSounds
     public static final SoundEvent PICKUP_BONUS = of("arene.ramassage.bonus");
     public static final SoundEvent PICKUP_BIG_BONUS = of("arene.ramassage.grand_bonus");
     public static final SoundEvent PICKUP_ITEM = of("arene.ramassage.objet");
-    public static final SoundEvent PICKUP_GOLD = of("arene.ramassage.dore");
     public static final SoundEvent PICKUP_RELIC = of("arene.ramassage.relique");
 
     // The chest rising from the ground in a closed arena, and the reward wheel
