@@ -100,6 +100,20 @@ public final class ClientTutorial
     }
 
     /**
+     * Acts 1 and 2: the tutorial shows and the town is not at level 2 yet. Nothing else should pull the player off that
+     * goal (the level-up's chat line).
+     */
+    public static boolean versLeNiveau2()
+    {
+        if (!actif())
+        {
+            return false;
+        }
+        final Parcours.Objectif niveau2 = Parcours.byId(Parcours.NIVEAU2);
+        return niveau2 == null || !Parcours.fait(niveau2, etat());
+    }
+
+    /**
      * The pure state the rules read; empty before the server's first word.
      */
     public static Parcours.Etat etat()
