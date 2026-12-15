@@ -14,6 +14,22 @@ public final class ClientConfig
                "They hold your scans, not a style of the game, so they are hidden unless you test one of your own packs")
       .define("showLocalStylePacks", false);
 
+    static
+    {
+        BUILDER.push("buildings");
+    }
+
+    public static final ModConfigSpec.BooleanValue CLICK_ON_WALLS = BUILDER
+      .comment("A right click on any block of a finished building of your town opens its window, as the hut block does.",
+               "Empty hand only (or whatever you hold, on the building the tutorial asks to open); never while sneaking,",
+               "and a block with a use of its own (door, chest, trapdoor, crafting table...) keeps it")
+      .define("clicSurLesMurs", true);
+
+    static
+    {
+        BUILDER.pop();
+    }
+
     public static final ModConfigSpec SPEC = BUILDER.build();
 
     private ClientConfig()
@@ -32,6 +48,21 @@ public final class ClientConfig
         catch (final IllegalStateException e)
         {
             return false;
+        }
+    }
+
+    /**
+     * Whether a right click on a building's walls opens its window; true while the config is not loaded yet.
+     */
+    public static boolean clickOnWalls()
+    {
+        try
+        {
+            return CLICK_ON_WALLS.get();
+        }
+        catch (final IllegalStateException e)
+        {
+            return true;
         }
     }
 }
