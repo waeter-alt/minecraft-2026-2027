@@ -14,6 +14,9 @@ import net.spell_engine.spellbinding.SpellBindingScreen;
  */
 public final class TableLiaisonClient
 {
+    /** UiShot only: lets Spell Engine's own screen open, to compare ours with it. */
+    static boolean garderOrigine;
+
     private TableLiaisonClient()
     {
     }
@@ -25,7 +28,7 @@ public final class TableLiaisonClient
 
     private static void opening(final ScreenEvent.Opening event)
     {
-        if (event.getNewScreen() instanceof SpellBindingScreen original && Minecraft.getInstance().player != null)
+        if (!garderOrigine && event.getNewScreen() instanceof SpellBindingScreen original && Minecraft.getInstance().player != null)
         {
             event.setNewScreen(new TableLiaisonScreen(original.getMenu(), Minecraft.getInstance().player.getInventory(), TableLiaisonScreen.TITRE));
         }

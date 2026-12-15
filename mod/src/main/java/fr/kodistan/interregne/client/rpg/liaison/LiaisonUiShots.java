@@ -33,14 +33,18 @@ import java.util.function.Consumer;
  * UiShot targets whose name starts with {@code liaison} (docs/outils-de-test.md, docs/rpg-liaison.md), delegated from
  * UiScenarios:
  * <ul>
- * <li>{@code liaison}: a school wand, empty purse (grey buttons, « 0/200 »);</li>
- * <li>{@code liaison-riche}: the same with 500 000 Couronnes (green buttons);</li>
- * <li>{@code liaison-pleine}: both slots taken (« Lié », « Délier », « Plus de place »);</li>
- * <li>{@code liaison-conflit}: a staff with a rank II spell (« Rang déjà pris ») and 600 Couronnes (one button green,
- * one grey);</li>
+ * <li>{@code liaison}: a school wand, empty purse (prices in red, « 0/200 »);</li>
+ * <li>{@code liaison-riche}: the same with 500 000 Couronnes (prices in green);</li>
+ * <li>{@code liaison-pleine}: both slots taken (bound spells framed in gold, the others faded);</li>
+ * <li>{@code liaison-conflit}: a staff with a rank II spell and 600 Couronnes (rank III payable, rank IV
+ * « 600/1 200 »);</li>
  * <li>{@code liaison-choix}: a staff whose own spell is still to be chosen;</li>
+ * <li>{@code liaison-ecoles}: the same staff, choice done: three schools, six spells a rank, two rows a rank and
+ * paging;</li>
  * <li>{@code liaison-melee}: an iron dagger, its rogue pool, one rogue spell already bound, 500 Couronnes;</li>
  * <li>{@code liaison-vide}: no weapon; {@code liaison-livre}: a vanilla book;</li>
+ * <li>{@code liaison-origine}, {@code liaison-origine-vide}: Spell Engine's own screen, with and without a weapon,
+ * as the model ours follows;</li>
  * <li>{@code liaison-hotbar}: no screen, the HUD with a netherite wand of 5 spells in hand (Spell Engine's spell
  * bar beside the hotbar).</li>
  * </ul>
@@ -49,7 +53,7 @@ import java.util.function.Consumer;
 public final class LiaisonUiShots
 {
     public static final List<String> CIBLES = List.of("liaison", "liaison-riche", "liaison-pleine", "liaison-conflit", "liaison-choix", "liaison-melee", "liaison-vide",
-      "liaison-livre", "liaison-hotbar");
+      "liaison-livre", "liaison-hotbar", "liaison-origine", "liaison-origine-vide", "liaison-ecoles");
 
     private LiaisonUiShots()
     {
@@ -98,6 +102,9 @@ public final class LiaisonUiShots
                 case "liaison-vide" -> () -> table(null, 0L, stack -> {});
                 case "liaison-livre" -> () -> table("minecraft:book", 500_000L, stack -> {});
                 case "liaison-hotbar" -> Cibles::hotbar;
+                case "liaison-origine" -> () -> origine("wizards:wand_arcane", stack -> bind(stack, 2));
+                case "liaison-ecoles" -> () -> table("wizards:staff_wizard", 500_000L, stack -> stack.remove(net.spell_engine.api.spell.SpellDataComponents.SPELL_CHOICE));
+                case "liaison-origine-vide" -> () -> origine(null, stack -> {});
                 default -> null;
             };
             if (open == null)
@@ -154,7 +161,34 @@ public final class LiaisonUiShots
             }
         }
 
+        private static void origine(@Nullable final String weapon, final Consumer<ItemStack> prepare)
+        {
+            final Minecraft mc = Minecraft.getInstance();
+            final SpellBindingScreenHandler menu = menu(weapon, 0L, prepare);
+            TableLiaisonClient.garderOrigine = true;
+            try
+            {
+                mc.setScreen(new net.spell_engine.spellbinding.SpellBindingScreen(menu, mc.player.getInventory(), TableLiaisonScreen.TITRE));
+            }
+            finally
+            {
+                TableLiaisonClient.garderOrigine = false;
+            }
+        }
+
         private static void table(@Nullable final String weapon, final long purse, final Consumer<ItemStack> prepare)
+        {
+            final Minecraft mc = Minecraft.getInstance();
+            final SpellBindingScreenHandler menu = menu(weapon, purse, prepare);
+            mc.setScreen(TableLiaisonScreen.pourUiShot(menu, mc.player.getInventory()));
+            if (!(mc.screen instanceof TableLiaisonScreen))
+            {
+                throw new IllegalStateException("UiShot liaison : écran inattendu " + (mc.screen == null ? "aucun" : mc.screen.getClass().getSimpleName())
+                  + " au lieu de la Table de Liaison");
+            }
+        }
+
+        private static SpellBindingScreenHandler menu(@Nullable final String weapon, final long purse, final Consumer<ItemStack> prepare)
         {
             final Minecraft mc = Minecraft.getInstance();
             final LocalPlayer player = mc.player;
@@ -184,12 +218,7 @@ public final class LiaisonUiShots
                     offers(menu, stack);
                 }
             }
-            mc.setScreen(TableLiaisonScreen.pourUiShot(menu, player.getInventory()));
-            if (!(mc.screen instanceof TableLiaisonScreen))
-            {
-                throw new IllegalStateException("UiShot liaison : écran inattendu " + (mc.screen == null ? "aucun" : mc.screen.getClass().getSimpleName())
-                  + " au lieu de la Table de Liaison");
-            }
+            return menu;
         }
 
         private static void offers(final SpellBindingScreenHandler menu, final ItemStack stack)

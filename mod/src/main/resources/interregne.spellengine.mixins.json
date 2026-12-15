@@ -11,6 +11,8 @@
     "SpellBindingSansParcheminMixin"
   ],
   "client": [
+    "BarreSortsTouchesMixin",
+    "BarreSortsChiffresMixin"
   ],
   "injectors": {
     "defaultRequire": 1
