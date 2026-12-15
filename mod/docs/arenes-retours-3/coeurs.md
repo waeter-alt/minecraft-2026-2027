@@ -6,8 +6,8 @@
 
 | Cœur | Effet |
 |---|---|
-| Rouge | 6 points de vie (3 cœurs), faim à 20, saturation +8 (plafond 20), Régénération I 3 s, Vitesse I 4 s, recharges en cours réduites de moitié |
-| Doré | 12 points de vie (6 cœurs), absorption 2 cœurs 10 s, Vitesse II 4 s, recharges remises à zéro ; ne touche pas à la faim |
+| Rouge | 6 points de vie (3 cœurs), faim à 20, saturation +8 (plafond 20), Vitesse I 4 s, recharges en cours réduites de moitié |
+| Doré | 12 points de vie (6 cœurs), absorption 2 cœurs 10 s, Vitesse II 4 s, recharges remises à zéro ; faim à 20, saturation +8 comme le rouge |
 
 Aucun cœur ne donne d'objet. Les deux sont **toujours ramassés**, même vie et faim pleines. Faisceau rouge pour l'un, jaune (`#FFE650`) pour l'autre.
 

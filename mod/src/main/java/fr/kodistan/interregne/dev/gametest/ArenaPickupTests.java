@@ -207,9 +207,9 @@ public final class ArenaPickupTests
     }
 
     /**
-     * The red heart: from 4 health to 10, a full hunger bar, 8 saturation, a short regeneration, Speed I and half of the
-     * cooldowns. The golden heart: from 4 health to 16, two hearts of absorption, Speed II, no cooldown left, hunger
-     * untouched. Both taken at full health and fed.
+     * The red heart: from 4 health to 10, a full hunger bar, 8 saturation, no regeneration, Speed I and half of the
+     * cooldowns. The golden heart: from 4 health to 16, the same food, two hearts of absorption, Speed II and no
+     * cooldown left. Both taken at full health and fed.
      */
     @GameTest(template = "empty", batch = "arene_socles_coeurs", timeoutTicks = 400)
     public static void theHeartsHealAndBoost(final GameTestHelper helper)
@@ -242,7 +242,7 @@ public final class ArenaPickupTests
             helper.assertTrue("".equals(ArenaPickups.content(arena, pedestal)), "cœur rouge pas pris");
             helper.assertTrue(player.getHealth() == 10, "cœur rouge : " + player.getHealth() + " PV au lieu de 10");
             assertEffect(helper, player, MobEffects.MOVEMENT_SPEED, 0, 80);
-            assertEffect(helper, player, MobEffects.REGENERATION, 0, 60);
+            helper.assertFalse(player.hasEffect(MobEffects.REGENERATION), "cœur rouge : régénération");
             for (int tick = 0; tick < 101; tick++)
             {
                 player.getCooldowns().tick();
@@ -262,7 +262,9 @@ public final class ArenaPickupTests
             ArenaPickups.pickupsForTest(level, arena, List.of(player));
             helper.assertTrue("".equals(ArenaPickups.content(arena, pedestal)), "cœur doré pas pris");
             helper.assertTrue(player.getHealth() == 16, "cœur doré : " + player.getHealth() + " PV au lieu de 16");
-            helper.assertTrue(player.getFoodData().getFoodLevel() == 8, "cœur doré : faim " + player.getFoodData().getFoodLevel());
+            helper.assertTrue(player.getFoodData().getFoodLevel() == 20, "cœur doré : faim " + player.getFoodData().getFoodLevel());
+            helper.assertTrue(player.getFoodData().getSaturationLevel() == 8,
+              "cœur doré : saturation " + player.getFoodData().getSaturationLevel());
             helper.assertTrue(player.getAbsorptionAmount() == 4, "cœur doré : absorption " + player.getAbsorptionAmount());
             assertEffect(helper, player, MobEffects.ABSORPTION, 0, 200);
             assertEffect(helper, player, MobEffects.MOVEMENT_SPEED, 1, 80);
