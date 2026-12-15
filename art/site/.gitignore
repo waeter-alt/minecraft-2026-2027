@@ -1,0 +1,4 @@
+# Aperçus rendus par les scripts (lourds, régénérables avec build_all)
+previews/
+__pycache__/
+*.blend1

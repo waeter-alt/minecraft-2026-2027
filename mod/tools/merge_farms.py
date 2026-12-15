@@ -1,9 +1,8 @@
 """Ajoute un champ aux fermes MineColonies et retire leurs epouvantails (chantier fermes-champ, conception §4).
 
 Chez nous il n'y a plus de champ a epouvantail : chaque ferme a son propre champ, dans son plan, qui grandit avec elle.
-Ce script ecrit, pour chaque ferme du jar (les variantes `(alt|al)?farmer` des styles du catalogue ; les styles de
-StylePacks.EXCLUDED gardent la ferme du jar), ses cinq
-niveaux avec :
+Ce script ecrit, pour chaque ferme du jar (les variantes `(alt|al)?farmer` ou `farm` des styles du catalogue ; les
+styles de StylePacks.EXCLUDED gardent la ferme du jar), ses cinq niveaux avec :
 - un champ colle au bord de la boite d'origine, a l'arriere de la hutte par defaut (jamais a l'avant : la porte ne
   bouge pas), centre sur elle et large de 1,75 fois (la boite moins 2, entre 5 et 15) : il deborde de la boite sur
   les cotes quand il le faut. Profond de 6, 8, 10, 12 et 14 rangees aux niveaux 1 a 5, avec une bordure de buches
@@ -25,12 +24,12 @@ blocksubstitution ailleurs en dessous. Si yg-1 sort de la boite, elle descend d'
 Rien n'est ecrit si un garde-fou echoue (conception B2.8), dont : aucun probleme check_blueprints nouveau par rapport
 au plan du jar, dans le repere de la hutte.
 
-Sortie : mod/src/main/resources/interregne_fermes/<chemin dans le pack><prefixe>farmer<N>.blueprint, index.txt (une
+Sortie : mod/src/main/resources/interregne_fermes/<chemin dans le pack><nom du jar><N>.blueprint, index.txt (une
 variante par ligne, sans le niveau) et fields.json (par variante : yg et sa source, le cote, la boite d'origine relative
 a la hutte, et les cases du champ par niveau, relatives a la hutte ; lu par les tests et les rendus).
 
 Usage (depuis la racine du repo ; pip install nbtlib) :
-    python -I -X utf8 mod/tools/merge_farms.py                  # les 18 variantes
+    python -I -X utf8 mod/tools/merge_farms.py                  # les 22 variantes
     python -I -X utf8 mod/tools/merge_farms.py nordic caledonia # seulement ces styles (index et fields.json gardent les autres)
 Puis : python -I -X utf8 mod/tools/check_blueprints.py --baseline
 On peut le relancer : le resultat ne change plus.
@@ -55,7 +54,7 @@ SOLID_SUB = 'structurize:blocksolidsubstitution'
 TAG = 'interregne_champ'
 DIRS = {'north': (0, -1), 'south': (0, 1), 'east': (1, 0), 'west': (-1, 0)}
 ROWS = {1: 6, 2: 8, 3: 10, 4: 12, 5: 14}   # rangees de culture par niveau ; le niveau 5 donne la place du champ
-FILE = re.compile(r'(%s[^/]+/agriculture/horticulture/(?:[^/]+/)?)((?:alt|al)?)farmer1\.blueprint$' % re.escape(PACKS))
+FILE = re.compile(r'(%s[^/]+/agriculture/horticulture/(?:[^/]+/)?)((?:alt|al)?farmer|farm)1\.blueprint$' % re.escape(PACKS))
 # Cote du champ par variante (cle : chemin sans le niveau), apres la vue de dessus : 'back' (defaut), 'left', 'right'
 # (gauche et droite vues depuis la hutte, en regardant vers sa porte)
 SIDE = {}
@@ -186,9 +185,9 @@ def plan_field(lo, hi, facing, side):
     return at, start, width, along_x, edge_cells
 
 
-def convert(z, folder, prefix):
-    key = folder[len(PACKS):] + prefix + 'farmer'
-    levels = {n: read_level(z, folder + prefix + 'farmer%d.blueprint' % n) for n in range(1, 6)}
+def convert(z, folder, stem):
+    key = folder[len(PACKS):] + stem
+    levels = {n: read_level(z, folder + stem + '%d.blueprint' % n) for n in range(1, 6)}
     shapes = {(lv[4], lv[5], lv[6]) for lv in levels.values()}
     if len(shapes) > 1:
         sys.exit('%s : les 5 niveaux n\'ont pas la meme taille, le meme decalage ou le meme facing : %s' % (key, shapes))
@@ -293,7 +292,7 @@ def convert(z, folder, prefix):
         if provider is None:
             provider = hut_te['blueprintDataProvider'] = Compound({
                 'corner1': Compound({k: Int(0) for k in 'xyz'}), 'corner2': Compound({k: Int(0) for k in 'xyz'}),
-                'schematicName': String(prefix + 'farmer%d' % n), 'posTagMap': List[Compound]([])})
+                'schematicName': String(stem + '%d' % n), 'posTagMap': List[Compound]([])})
         kept = [t for t in provider.get('posTagMap', []) if not any(str(m['tagName']) == TAG for m in t['tagNameList'])]
         ground_tag(key, n, kept, yg)
         provider['posTagMap'] = List[Compound](kept + [Compound({
@@ -301,7 +300,7 @@ def convert(z, folder, prefix):
             'tagNameList': List[Compound]([Compound({'tagName': String(TAG)})])}) for x, y, z_ in here])
         results[n] = assemble(root, new, tiles, entities, nlo, nhi)
 
-    guards(key, levels, results, tagged, yg, columns, lo, hi, nlo, z, folder, prefix)
+    guards(key, levels, results, tagged, yg, columns, lo, hi, nlo, z, folder, stem)
     info = {'yg': yg, 'source': source, 'side': side, 'facing': facing, 'log': log,
             'box': {'lo': list(lo), 'hi': list(hi)}, 'grown': {'lo': list(nlo), 'hi': list(nhi)},
             'scarecrows': sum(len(v) for v in scarecrows.values()),
@@ -362,7 +361,7 @@ def assemble(root, cells, tiles, entities, lo, hi):
     return root
 
 
-def guards(key, levels, results, tagged, yg, columns, lo, hi, nlo, z, folder, prefix):
+def guards(key, levels, results, tagged, yg, columns, lo, hi, nlo, z, folder, stem):
     problems = []
     for n, root in results.items():
         g = check_blueprints.decode(root)
@@ -382,7 +381,7 @@ def guards(key, levels, results, tagged, yg, columns, lo, hi, nlo, z, folder, pr
         holes = [(x, yg, z_) for x, z_ in sorted(columns) if at((x, yg, z_)) in AIRS]
         if holes:
             problems.append('niveau %d : air a yg dans la zone ajoutee, ex. %s' % (n, holes[:3]))
-        stock = load(z, folder + prefix + 'farmer%d.blueprint' % n)
+        stock = load(z, folder + stem + '%d.blueprint' % n)
         new_p = check_blueprints.problems_relative(root)
         old_p = check_blueprints.problems_relative(stock)
         for kind, where in sorted(new_p - old_p, key=str)[:5]:
@@ -391,7 +390,7 @@ def guards(key, levels, results, tagged, yg, columns, lo, hi, nlo, z, folder, pr
     if any(b <= a for a, b in zip(counts, counts[1:])):
         problems.append('le nombre de cases du champ ne croit pas strictement : %s' % counts)
     if check_blueprints.same_entrance(results) and not check_blueprints.same_entrance(
-            {n: load(z, folder + prefix + 'farmer%d.blueprint' % n) for n in results}):
+            {n: load(z, folder + stem + '%d.blueprint' % n) for n in results}):
         problems.append('la porte n\'est plus au meme endroit sur les 5 niveaux')
     if problems:
         for p in problems:
@@ -420,11 +419,11 @@ def main():
         with open(fields_path, encoding='utf8') as f:
             fields = {k: v for k, v in json.load(f).items() if k in done}
     written = []
-    for folder, prefix in variants(z):
+    for folder, stem in variants(z):
         style = folder[len(PACKS):].split('/')[0]
         if style in EXCLUDED or (only and style not in only):
             continue
-        key, results, info = convert(z, folder, prefix)
+        key, results, info = convert(z, folder, stem)
         written.append((key, results))
         fields[key] = info
         done.add(key)

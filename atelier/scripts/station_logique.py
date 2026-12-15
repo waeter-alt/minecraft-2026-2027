@@ -519,6 +519,8 @@ def fonctions(infos, infos1, blocs, txt):
         "scoreboard players operation #vgr station += #vgmax station", "scoreboard players operation #vgr station -= #vgn station",
         "execute store result bossbar atelier:station_vagues max run scoreboard players get #vgmax station",
         "execute store result bossbar atelier:station_vagues value run scoreboard players get #vgr station",
+        # Luca (12/12) : sur la barre, la vague en cours et les monstres qui restent
+        'bossbar set atelier:station_vagues name [{"text":"Vague "},{"score":{"name":"#vg","objective":"station"}},{"text":"/3  -  "},{"score":{"name":"#vgr","objective":"station"}},{"text":" monstres"}]',
         "execute if score #vgn station >= #vgmax station if score #vgr station matches 0 run function atelier:station_vague_finie"]) + "\n"
     f["station_vague_finie"] = "\n".join([
         "# [claude-build] Une vague videe : la suivante dans 5 s ; apres la troisieme, c'est fini.",

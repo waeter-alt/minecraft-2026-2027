@@ -15,6 +15,7 @@ import com.minecolonies.api.blocks.ModBlocks;
 import com.minecolonies.core.blocks.MinecoloniesCropBlock;
 import com.mojang.authlib.GameProfile;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.client.catalogue.StylePacks;
 import fr.kodistan.interregne.colony.BuildingUnlocks;
 import fr.kodistan.interregne.colony.InstantBuilder;
 import fr.kodistan.interregne.production.FarmFields;
@@ -67,8 +68,8 @@ public final class FarmFieldTests
     private static final String RESOURCES = "/interregne_fermes/";
     private static final UUID SURVIVAL_ID = UUID.fromString("6c1f3a52-0f2e-4b8e-9d55-2f0a1e7b3c01");
     private static final UUID CREATIVE_ID = UUID.fromString("6c1f3a52-0f2e-4b8e-9d55-2f0a1e7b3c02");
-    /** What is cleared around a hut once a test is over: the widest rewritten farm reaches 27 blocks from its hut. */
-    private static final int CLEAR_XZ = 34;
+    /** What is cleared around a hut once a test is over: the widest rewritten farm reaches 34 blocks from its hut. */
+    private static final int CLEAR_XZ = 36;
     private static final int CLEAR_DOWN = 12;
     private static final int CLEAR_UP = 24;
 
@@ -94,9 +95,9 @@ public final class FarmFieldTests
         final List<String> variants = index();
         final List<String> problems = new ArrayList<>();
         final List<String> seen = new ArrayList<>();
-        if (variants.size() != 18)
+        if (variants.size() != 22)
         {
-            problems.add("index.txt lists " + variants.size() + " farms, 18 expected (styles of StylePacks.EXCLUDED keep the jar farm)");
+            problems.add("index.txt lists " + variants.size() + " farms, 22 expected (styles of StylePacks.EXCLUDED keep the jar farm)");
         }
         for (final String variant : variants)
         {
@@ -156,7 +157,8 @@ public final class FarmFieldTests
             }
         }
         for (final String needed : List.of("medievaloak/agriculture/horticulture/farmer", "caledonia/agriculture/horticulture/alfarmer",
-          "caledonia/agriculture/horticulture/farmer"))
+          "caledonia/agriculture/horticulture/farmer", "ancientathens/agriculture/horticulture/farm",
+          "colonial/agriculture/horticulture/farm", "sandstone/agriculture/horticulture/farm", "shire/agriculture/horticulture/farm"))
         {
             if (!variants.contains(needed))
             {
@@ -650,6 +652,136 @@ public final class FarmFieldTests
             return;
         }
         helper.succeed();
+    }
+
+    // --- 5. The farm can be placed in every style the catalogue offers ---
+
+    /**
+     * Every pack the catalogue offers, and every plan of it anchored on the farmer's hut, whatever its file name: at each of
+     * its levels the plan the server reads must pass {@link BuildingUnlocks#refusal} (a scarecrow left in it refuses it) and
+     * carry field cells. Each variant is then placed at level 1 and the field planted. Found missing once: the farms MineColonies
+     * names {@code farmN} instead of {@code farmerN}.
+     */
+    @GameTest(template = "empty", batch = "farmStyles", timeoutTicks = 400)
+    public static void everyOfferedStyleCanPlaceItsFarm(final GameTestHelper helper)
+    {
+        final ServerLevel level = helper.getLevel();
+        StructurePacks.waitUntilFinishedLoading();
+        final BlockPos hut = helper.absolutePos(new BlockPos(1, 160, 1));
+        final List<String> problems = new ArrayList<>();
+        int styles = 0;
+        int plans = 0;
+        int placed = 0;
+        for (final StructurePackMeta pack : StructurePacks.getPackMetas())
+        {
+            if (!pack.getPath().toString().replace('\\', '/').contains("blueprints/minecolonies") || !StylePacks.isOffered(pack, false))
+            {
+                continue;
+            }
+            styles++;
+            final List<String> farms = farmPlans(pack);
+            if (farms.isEmpty())
+            {
+                problems.add(pack.getName() + ": no farm plan found");
+            }
+            for (final String rel : farms)
+            {
+                plans++;
+                final String what = pack.getName() + " " + rel;
+                final Blueprint blueprint = StructurePacks.getBlueprint(pack.getName(), rel, true, level.registryAccess());
+                if (blueprint == null)
+                {
+                    problems.add(what + " does not load");
+                    continue;
+                }
+                final Block anchor = blueprint.getBlockState(blueprint.getPrimaryBlockOffset()).getBlock();
+                final String refusal = BuildingUnlocks.refusal(null, anchor, rel, BuildingUnlocks.hasScarecrow(blueprint));
+                if (refusal != null)
+                {
+                    problems.add(what + " is refused: " + refusal);
+                    continue;
+                }
+                if (countTag(hutData(blueprint), FarmFields.TAG) == 0)
+                {
+                    problems.add(what + ": no field cell");
+                    continue;
+                }
+                if (!rel.endsWith("1.blueprint"))
+                {
+                    continue;
+                }
+                try
+                {
+                    place(level, pack.getName(), rel, hut, RotationMirror.NONE);
+                    final Set<BlockPos> cells = FarmFields.cells(level, hut);
+                    if (level.getBlockState(hut).getBlock() != ModBlocks.blockHutFarmer || cells.size() != countTag(hutData(blueprint), FarmFields.TAG))
+                    {
+                        problems.add(what + " placed: " + level.getBlockState(hut).getBlock() + " at the hut, " + cells.size() + " field cells");
+                    }
+                    else
+                    {
+                        FarmFields.plant(level, hut, Farms.Crop.BLE);
+                        final String planted = checkPlanted(level, cells, Farms.Crop.BLE);
+                        if (planted != null)
+                        {
+                            problems.add(what + " placed: " + planted);
+                        }
+                        placed++;
+                    }
+                }
+                finally
+                {
+                    clear(level, hut);
+                }
+            }
+        }
+        InterregneMod.LOGGER.info("[farmStyles] {} styles proposés, {} plans de ferme vérifiés, {} fermes posées", styles, plans, placed);
+        // 23 packs of MineColonies, 6 left out by StylePacks.EXCLUDED
+        if (styles != 17)
+        {
+            problems.add(styles + " MineColonies styles offered, 17 expected");
+        }
+        if (!problems.isEmpty())
+        {
+            helper.fail(problems.size() + " problem(s): " + String.join(" | ", problems.subList(0, Math.min(10, problems.size()))));
+            return;
+        }
+        helper.succeed();
+    }
+
+    /** The plans of a pack anchored on the farmer's hut, read from the pack's own files (the jar's, not ours). */
+    private static List<String> farmPlans(final StructurePackMeta pack)
+    {
+        try (var files = Files.walk(pack.getPath()))
+        {
+            return files.filter(f -> f.toString().endsWith(".blueprint")).filter(FarmFieldTests::hasFarmerHut)
+              .map(f -> pack.getPath().relativize(f).toString().replace('\\', '/')).sorted().toList();
+        }
+        catch (final IOException e)
+        {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
+    private static boolean hasFarmerHut(final java.nio.file.Path file)
+    {
+        try
+        {
+            final CompoundTag nbt = NbtIo.readCompressed(new ByteArrayInputStream(Files.readAllBytes(file)), NbtAccounter.unlimitedHeap());
+            final ListTag palette = nbt.getList("palette", Tag.TAG_COMPOUND);
+            for (int i = 0; i < palette.size(); i++)
+            {
+                if ("minecolonies:blockhutfarmer".equals(palette.getCompound(i).getString("Name")))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+        catch (final IOException e)
+        {
+            throw new java.io.UncheckedIOException(e);
+        }
     }
 
     // --- Tools ---
