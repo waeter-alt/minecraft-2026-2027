@@ -209,7 +209,7 @@ metafile = true
 
 [[files]]
 file = "mods/forgified-fabric-api.pw.toml"
-hash = "dba0b900fb147f4cfbbb9878d65d23abb5e2ac294b6e441b15c3eed72445b9ba"
+hash = "2830daa2c996cbc85c07a8db1122dcbe1e3b5e1801377b123f8d363aca10db7d"
 metafile = true
 
 [[files]]
@@ -289,7 +289,7 @@ metafile = true
 
 [[files]]
 file = "mods/owo-lib.pw.toml"
-hash = "af0978989d598b2d04d1b10cb4fd516ea7bb5c8a5f571723e903d8e7c738bd9a"
+hash = "d01df67efe56dd4d145cbd49d24f74dc4f25e7ba9d9ef43d3e4bc53983127207"
 metafile = true
 
 [[files]]
