@@ -11,17 +11,17 @@ Quand la cape cesse de piloter (avancer relâché, sirène, grappin) et que le j
 Le jar du mod donjon n'est pas modifié : quatre champs sont lus par réflexion. Si une nouvelle version les renomme, le journal du client le dit une fois et la nage reste celle de la cape ; `AbyssesSwimBoostTest` échoue aussi sur le jar installé par le dépôt.
 
 ## Mesure en jeu
-Client caché piloté par PlayDriver, sans shader, arène des Abysses, cape au dos, 40 ticks tout droit dans l'eau depuis le même point (-30,5 ; 100 ; -7,5). Deux essais identiques à chaque fois.
+Client caché piloté par PlayDriver, sans shader, arène des Abysses, cape au dos, 40 ticks dans l'eau depuis le même point (-30,5 ; 100 ; -7,5).
 
-| Cas | Distance en 40 ticks |
-|---|---|
-| Sans la Faveur | 15,8 blocs |
-| Faveur, facteur 1,5 | 23,3 blocs |
-| Témoin : Faveur, facteur 1,0 | 15,8 blocs |
+| Avancer | Sans rien | Grâce du dauphin seule | Faveur, facteur 1,5 |
+|---|---|---|---|
+| Tenu | 15,8 blocs | 15,8 blocs | 23,3 blocs (x 1,47), deux fois |
+| 1 tick appuyé, 1 relâché (20 appuis) | 6,3 blocs | 11,7 blocs | 14,6 blocs (x 1,25), deux fois |
+| 3 ticks appuyés, 1 relâché | non mesuré | 13,7 blocs | 18,8 blocs (x 1,37) |
 
-Le gain (+47 %) vient donc de notre code seul. La Faveur était donnée par `/arene dev objectif coeur capturer`.
+La Grâce du dauphin seule (`/effect give`) sert de témoin quand on retapote : relâché, c'est elle qui freine moins, comme sous la Faveur. En retapotant, le gain reste sous le facteur : rien ne se cumule. La Faveur était donnée par `/arene dev objectif coeur capturer`.
 
-Pas mesuré : les élans, et une vraie partie à plusieurs.
+Pas mesuré : les élans, et une vraie partie à plusieurs. Sortir de l'eau par le côté, sans bond, garde l'élan accéléré tant que l'air ne l'a pas freiné.
 
 ## Refaire la mesure
-`ORDRES=<fichier> bash ../atelier/scripts/pilote-arene.sh`, sous `heavy.sh`. Ordres par mesure : `say /tp @s -30.5 100 -7.5 -90 0`, `look -90 0`, `wait 15`, `state`, `walk 40`, `state`. Le monde `Arene Hub` peut s'ouvrir sur un joueur qui meurt d'une chute : commencer par `click Ressusciter`.
+`ORDRES=<fichier> bash ../atelier/scripts/pilote-arene.sh`, sous `heavy.sh`. Ordres par mesure : `say /tp @s -30.5 100 -7.5 -90 0`, `look -90 0`, `wait 20`, `state`, puis `walk 40` (ou 20 fois `walk 1`, 10 fois `walk 3`), `state`. Le monde `Arene Hub` peut s'ouvrir sur un joueur qui meurt d'une chute : commencer par `click Ressusciter`.
