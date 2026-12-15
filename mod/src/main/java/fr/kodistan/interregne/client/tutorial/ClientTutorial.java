@@ -302,7 +302,7 @@ public final class ClientTutorial
 
     private static void sendOnce(final String key, final TutorialActionPayload payload)
     {
-        final long now = System.currentTimeMillis();
+        final long now = net.minecraft.Util.getMillis();
         final Long at = sent.get(key);
         if (at != null && now - at < RESEND_MS)
         {
@@ -335,6 +335,11 @@ public final class ClientTutorial
             // The payload arrives on the main thread; the registration only knows this field, so a dedicated server never
             // links a client class
             TutorialSyncPayload.clientSink = ClientTutorial::apply;
+            // The referee journal of a live-played client (dev/JoueurDirect) names the step the player is at
+            fr.kodistan.interregne.client.dev.ArbitreTuto.brancher(() -> {
+                final Parcours.Etape etape = current();
+                return etape == null ? (state == null ? "aucun état reçu" : "hors parcours / fini") : number(etape) + "/" + total() + " " + etape.id();
+            });
             if (TutorialSyncPayload.lastReceived != null)
             {
                 apply(TutorialSyncPayload.lastReceived);

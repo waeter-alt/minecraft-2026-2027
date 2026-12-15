@@ -113,6 +113,20 @@ neoForge {
             programArguments.addAll '--username', 'Luca', '--width', '960', '--height', '600'
         }
 
+        // A client an agent plays live like a person (client/dev/JoueurDirect.java, tools/joueur_arbitre.sh): its own game
+        // folder run/joueur (mods and configs copied from run/client by prepareJoueur, options written by the script),
+        // a 1280x720 window so a capture is exactly what the player sees. -PjoueurMonde=<world folder> opens that world.
+        piloteJoueur {
+            client()
+            gameDirectory = project.file('run/joueur')
+            systemProperty 'interregne.arrierePlan', arrierePlan.toString()
+            systemProperty 'interregne.joueur', 'true'
+            programArguments.addAll '--username', 'Joueur', '--width', '1280', '--height', '720'
+            if (project.hasProperty('joueurMonde')) {
+                programArguments.addAll '--quickPlaySingleplayer', project.property('joueurMonde').toString()
+            }
+        }
+
         server {
             server()
             // Isolated test server world, wiped by deleting run/server
@@ -190,7 +204,7 @@ tasks.matching { it.name == 'runGameTestServer' }.configureEach {
 // NeoForge's loading window is created by the loader itself, before any mixin, and comes to the front: in background
 // mode it is turned off, so the window is created by Minecraft with WindowArrierePlanMixin's hints (hidden, unfocused).
 // Written before every run (true again for a normal run), so a background run never leaves Duncan without it.
-['runClient': 'run/client', 'runPilote1': 'run/client1', 'runPilote2': 'run/client2'].each { runTask, dir ->
+['runClient': 'run/client', 'runPilote1': 'run/client1', 'runPilote2': 'run/client2', 'runPiloteJoueur': 'run/joueur'].each { runTask, dir ->
     def fmlToml = file("${dir}/config/fml.toml")
     tasks.matching { it.name == runTask }.configureEach {
         doFirst {

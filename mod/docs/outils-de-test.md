@@ -10,6 +10,7 @@ Règle d'or : on ne dit pas « c'est fait » sur un changement de gameplay ou d'
 | de la logique serveur sans colonie (paiements, paquets) | GameTests | ~1 min |
 | un écran, un HUD, un menu | UiShot | 1–3 min |
 | un comportement de colonie (production, faim, guerre…) | Scénario | ~36 s par jour de jeu |
+| un parcours joué par une personne (tuto, enchaînement d'écrans) | Jouer en direct (4 ter) | quelques s par geste |
 
 Toutes les commandes se lancent depuis `mod/`, en **Git Bash** (pas PowerShell).
 
@@ -209,6 +210,51 @@ Le Relais commercial se construit depuis un pack de blueprints à nous, `Couronn
 Caravane : une mule avec coffre et son conducteur (citoyen MineColonies générique) à un bloc d'elle, plus les soldats de l'escorte quand le contrat en a. `GameTests` : mule + conducteur, mort du conducteur, soldats qui suivent et ne reviennent pas une fois morts, entités orphelines retirées, et un duel palier 1 contre un joueur en fer (le palier 1 doit le laisser à moins de 8 PV ou le tuer). `EscortTest` (JUnit) couvre les paliers et la sauvegarde. Touche `M` en jeu : carte du royaume.
 
 ---
+
+## 4 ter. Jouer en direct : un agent joue comme une personne
+
+Pour faire jouer un agent (un « joueur naïf » qui ne voit que des captures) à notre vrai client : chaque geste passe par **le même chemin qu'une vraie souris et un vrai clavier** (les rappels GLFW de `MouseHandler.onMove/onPress/onScroll` et `KeyboardHandler.keyPress/charTyped`), donc par les événements NeoForge, le tuto et les écrans eux-mêmes. Aucun raccourci par libellé de bouton ni par coordonnée de bloc. Code : `client/dev/JoueurDirect.java` et `Geste.java`, actifs seulement avec `-Dinterregne.joueur=true` (tâche Gradle `runPiloteJoueur`).
+
+**Arbitre** (celui qui organise la partie), en Git Bash :
+
+```
+bash mod/tools/joueur_arbitre.sh demarrer <partie> [échelle GUI]   # 0 = auto (3 en 1280×720), sinon 1 à 4
+bash mod/tools/joueur_arbitre.sh reconnecter <partie>              # quitte le monde (enregistré) et y revient
+bash mod/tools/joueur_arbitre.sh arreter <partie>                  # enregistre, ferme le jeu, range le monde
+bash mod/tools/joueur_arbitre.sh etat
+```
+
+`demarrer` part d'une **copie neuve** du monde `Tuto_premiere_connexion` (modèle gardé dans `run/joueur/modeles/`, pris dans `run/client/saves/` s'il y est encore neuf, sinon fabriqué par `tools/tuto_world.sh`), prépare le dossier de jeu `run/joueur` (mods et configs copiés de `run/client` par `prepareJoueur`, options d'un joueur qui découvre le jeu : français, échelle GUI auto, distance 10, souris et champ de vision par défaut, aucun shader, son coupé), lève `.claude/testing.flag` à la racine du dépôt, lance le client **caché et muet** par `heavy.sh` (`ONESHOT_TIMEOUT` 4 h par défaut, à rallonger si besoin), puis attend que le joueur soit en jeu (6 s de jeu pour charger le monde, puis le jeu se fige). Le tuto est visible, comme chez un joueur. `arreter` passe par « Sauvegarder et quitter », attend la fin du processus, range le monde dans `run/joueur/archives/<partie>_<date>/` et baisse le drapeau. Un seul client joueur à la fois (verrou client de `heavy.sh`) ; pendant une partie, le worktree est occupé (pas de compilation).
+
+**Joueur** : une seule commande, `bash mod/tools/joueur.sh <geste>` (liste complète et expliquée pour quelqu'un qui ne connaît pas le projet : `joueur.sh aide`). Elle envoie le geste, attend la fin, prend une capture et n'affiche **que** le chemin de l'image et « fait ». Plusieurs gestes en un appel s'enchaînent sans pause (`joueur.sh "clic 300 200" "attendre 0.2" "clic 340 200"`), utile pour un mini-jeu rapide. Gestes : `voir`, `clic [X Y] [maj|ctrl|alt]`, `clicdroit [X Y]`, `double X Y`, `survol X Y`, `molette [X Y] haut|bas [n]`, `glisser X1 Y1 X2 Y2 [droit]`, `maintenir [gauche|droit] S`, `viser X Y`, `regarder DX DY` (degrés, ou `10%` du champ de vision), `touche NOM… [pendant S]`, `ecrire texte`, `attendre S`.
+
+- **Repère** : X Y sont des pixels de la capture (1280 × 720, la taille de la fenêtre). La capture est l'image du jeu, avec le pointeur de la souris dessiné par-dessus quand un menu est ouvert (une personne le voit ; il n'existe que dans le fichier).
+- **Sans menu**, la souris tourne la tête, comme en jeu : `clic X Y` vise d'abord ce point de l'image puis clique ; `clic` seul clique sur ce que vise la croix. Le regard est calculé par la formule du jeu (sensibilité, `Entity.turn`) et passe par de vrais mouvements de souris.
+- **Clavier** : les lettres sont prises par leur nom sur le clavier de ce PC (AZERTY : `touche Z` = avancer), les chiffres par la rangée du haut. F11 est refusé (plein écran = fenêtre visible).
+- **Temps** : le jeu est **figé entre deux ordres**, client et serveur intégré (`JoueurHorloge` remplace `Util.timeSource` : ni tick, ni minuteur), il tourne pendant le geste et 1 s après, puis la capture est prise sur l'image figée. Tout ce qui compte avec `Util.getMillis()` s'arrête aussi (infobulles, double-clic, minuteurs du HUD et du tuto : les `System.currentTimeMillis()` du code client ont été remplacés par `Util.getMillis()` pour ça). **Nouveau code client : toujours `Util.getMillis()`, jamais `System.currentTimeMillis()`**, sinon un bandeau ou un minuteur file pendant que l'agent réfléchit. Restent en temps réel : ce qui lit `glfwGetTime` (`Blaze3D.getTime`, quelques animations vanilla) et le code des autres mods qui lirait l'horloge système.
+- **Fenêtre cachée** : la fenêtre n'a jamais le focus et la souris n'est jamais capturée ; `JoueurDirect` répond à la place de GLFW : fenêtre active (`isWindowActive`), souris capturée simulée (`grabMouse`/`releaseMouse` sans mode curseur GLFW, d'où la tête qui tourne et le clic maintenu qui casse un bloc), touches tenues (`InputConstants.isKeyDown`, donc Maj-clic et Ctrl). Rien n'atteint le vrai curseur ni le clavier du PC. Échap ouvre le menu pause, comme chez un joueur.
+
+**Journal d'arbitre**, jamais montré au joueur : `.claude/oneshot/tuto-refonte/parties/<partie>/journal.txt` (autre dossier : `JOUEUR_JOURNAUX`). Pour chaque appel : numéro de capture, heure, temps de jeu en ticks, gestes, écran et étape du tuto avant et après, position et regard ; pour chaque clic sur un menu, l'élément sous le curseur (bouton du mod par son libellé, panneau BlockUI, widget vanilla, case d'inventaire) et un verdict :
+
+| Verdict | Méthode |
+|---|---|
+| `REFUSÉ` | l'événement `ScreenEvent.MouseButtonPressed.Pre` a été annulé (le tuto, ou un autre mod) **et** l'image autour du clic (carré de 81 px) est identique avant et 0,45 s après |
+| `ANNULÉ … mais l'écran a changé` | annulé mais quelque chose a bougé : typiquement « Suivant » du tuto, qui consomme le clic |
+| `SANS EFFET` | ni annulé ni consommé par l'écran (`MouseButtonPressed.Post`), même écran, image identique autour du clic et partout |
+| `SANS EFFET VISIBLE` | consommé par l'écran, mais aucune image ne change |
+| `effet visible` | le reste (le pourcentage de pixels changés suit) |
+
+Dans le monde : le bloc ou l'entité visé à chaque action (`InputEvent.InteractionKeyMappingTriggered`, annulée ou non), sinon « dans le vide ». Aussi : écrans ouverts et fermés, chat et barre d'action reçus, touches refusées. L'étape du tuto vient de `ArbitreTuto` : le tuto y branche sa description (`ArbitreTuto.brancher(() -> …)`), sans que l'outil dépende de ses classes ; un tuto réécrit n'a qu'à rappeler `brancher`.
+
+Fichiers d'échange (`run/joueur/pilote/`) : `partie.txt` (écrit par l'arbitre), `ordre.txt` (écrit par `joueur.sh`, renommé d'un bloc), `reponse.txt`, `etat.txt`, `client.log`. Captures : `run/joueur/parties/<partie>/000.png` (entrée en jeu), `001.png`…
+
+**Mesures et limites** (parties `preuve1` et `preuve2`, 2026-12-15) :
+
+- Durée : `demarrer` ≈ 45 s (monde modèle déjà fait), un appel `joueur.sh` 2 à 5 s (geste + 1 s de jeu + capture), `reconnecter` ≈ 11 s, `arreter` ≈ 5 s. Un clic de menu dure environ 1,2 s de jeu : la main se pose 0,35 s sur la cible avant d'appuyer (l'infobulle et le survol sont déjà dessinés dans l'image « avant »), puis 0,45 s pour juger l'effet.
+- Une touche tenue plus de 0,5 s se répète comme chez l'OS (`touche RETOUR pendant 2` efface un mot) ; avec Ctrl ou Alt tenu, aucune lettre n'est tapée (`touche CTRL+A` est un raccourci).
+- **Caméra à l'épaule** (mod Shoulder Surfing, dans le pack) : `viser` calcule depuis la caméra, mais le jeu vise depuis les yeux du personnage. De près (moins de 5 blocs), le bloc visé peut être le voisin. Le joueur peut passer en première personne (`touche F5` deux fois : épaule → face → première personne) ; le journal donne toujours le bloc réellement visé.
+- Un clic refusé par le tuto peut sortir en « ANNULÉ … mais l'écran a changé » plutôt que `REFUSÉ` quand le tuto réagit à l'écran (surbrillance, flèche) : le mot qui compte est « ANNULÉ », l'événement n'a pas atteint l'écran.
+- Les notifications (progrès, recettes) et le chat sont figés en plein mouvement s'ils arrivent juste avant la capture ; un `attendre 2` les laisse finir.
 
 ## 5. Outils de routes (à venir)
 
