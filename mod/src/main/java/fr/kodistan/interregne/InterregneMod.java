@@ -102,6 +102,8 @@ public class InterregneMod
           fr.kodistan.interregne.tutorial.Tutorial::onAction);
         fr.kodistan.interregne.network.Net.toClient(registrar, fr.kodistan.interregne.network.TutorialSyncPayload.TYPE,
           fr.kodistan.interregne.network.TutorialSyncPayload.STREAM_CODEC, p -> fr.kodistan.interregne.network.TutorialSyncPayload.deliver(p));
+        fr.kodistan.interregne.network.Net.toClient(registrar, fr.kodistan.interregne.network.BandeauPayload.TYPE,
+          fr.kodistan.interregne.network.BandeauPayload.STREAM_CODEC, p -> fr.kodistan.interregne.network.BandeauPayload.deliver(p));
     }
 
     /**

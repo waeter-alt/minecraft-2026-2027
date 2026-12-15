@@ -16,7 +16,7 @@ import java.util.Set;
 /**
  * Where the tutorial's targets are on screen this frame. The mod's screens draw in immediate mode (their {@code Hit}s are
  * rebuilt every frame), so there is no widget to point at: a screen calls {@link #mark} on the same line, with the same
- * values, as the {@code Hit} of the button. Cleared before each screen render, read by the {@link Overlay} after it.
+ * values, as the {@code Hit} of the button. Cleared before each screen render, read by the tutorial's bubbles after it.
  * <p>
  * Ids are a closed list (the constants and builders below): a typo in a screen would otherwise leave a guide without its
  * spotlight and nobody would notice. Unknown ids are dropped with a log line.
@@ -110,22 +110,40 @@ public final class Anchors
      * core, and {@link #LIT_CORE} keeps the core (the whole area left no room for the bubble off it).
      */
     public static final String SKILLS_ZONE        = "arbre.zone";
-    // --- Our buildings' own windows: constants in walk/BuildingAnchors, under these reserved prefixes ---
+    // --- Our buildings' own windows, under these reserved prefixes ---
     public static final String PREFIX_BANQUE      = "banque.";
     public static final String PREFIX_RELAIS      = "relais.";
     public static final String PREFIX_CASERNE     = "caserne.";
     public static final String PREFIX_TOUR        = "tour.";
     public static final String PREFIX_TAVERNE     = "taverne.";
+    /** The bank's hero card: the town's treasury against the bank's cap. */
+    public static final String BANQUE_TRESOR      = PREFIX_BANQUE + "tresor";
+    /** The bank's « Verser mes … au trésor » button. */
+    public static final String BANQUE_VERSER      = PREFIX_BANQUE + "verser";
+    /** The Relais' hero card: the contracts under way against its capacity. */
+    public static final String RELAIS_CONTRATS    = PREFIX_RELAIS + "contrats";
+    /** The Relais' « Carte du royaume » button. */
+    public static final String RELAIS_CARTE       = PREFIX_RELAIS + "carte";
+    // --- Style gallery and the town's name (founding) ---
+    /** The style gallery's pictures, as one zone. */
+    public static final String STYLE_CARDS        = "style.cartes";
+    /** The gallery's « Choisir ce style » button. */
+    public static final String STYLE_CHOOSE       = "style.choisir";
+    /** The name field of our founding window. */
+    public static final String TOWN_NAME_FIELD    = "ville.nom";
+    /** The « Fonder la ville » button. */
+    public static final String TOWN_NAME_CONFIRM  = "ville.fonder";
 
     private static final Set<String> FIXED = Set.of(CATALOGUE_PLACE, CATALOGUE_STYLE, CATALOGUE_CATEGORIES, CATALOGUE_LIST, CATALOGUE_DESCRIPTION,
       CATALOGUE_PRICE, BUILD_CONFIRM, BUILD_KEYS, BUILD_DOCK, BUILD_CATALOGUE, BUILD_GHOST, FARM_CROP, DEPOT_HARVEST, DEPOT_RESERVE, DEPOT_CASH, DEPOT_BONUS,
       MINE_PLAY, MINE_CASH, HUT_NAV, HUT_TOOLS, HUT_LEVEL, HUT_REPAIR, HUT_BODY, WAREHOUSE_SEARCH, WAREHOUSE_STORE, WAREHOUSE_LIST,
       GARRISON_PLACES, GARRISON_RECRUIT, HUB_TOOL_TUTORIAL, HUB_TREASURY, HUB_LEVEL, HUB_SETTLE, HUB_UPGRADE, HUB_UPGRADE_BUTTON, HUB_TILES,
-      HUB_TOOLS, HDV_BUY, HDV_TAB_SELL, SHOP_BUY, SHOP_CATEGORY, SKILLS_TABS, SKILLS_POINTS, SKILLS_ZONE);
+      HUB_TOOLS, HDV_BUY, HDV_TAB_SELL, SHOP_BUY, SHOP_CATEGORY, SKILLS_TABS, SKILLS_POINTS, SKILLS_ZONE, STYLE_CARDS, STYLE_CHOOSE, TOWN_NAME_FIELD,
+      TOWN_NAME_CONFIRM);
     private static final Set<String> PREFIXES = Set.of(CATALOGUE_CATEGORY, CATALOGUE_CARD, HUB_PAGE, PREFIX_BANQUE, PREFIX_RELAIS, PREFIX_CASERNE,
       PREFIX_TOUR, PREFIX_TAVERNE);
     /** Targets that are text fields: keys reach the screen while one of them is the target of an action. */
-    private static final Set<String> TYPING = Set.of(WAREHOUSE_SEARCH);
+    private static final Set<String> TYPING = Set.of(WAREHOUSE_SEARCH, TOWN_NAME_FIELD);
 
     /**
      * The default core of each large zone, from the zone itself, when the screen does not mark one: the part that must

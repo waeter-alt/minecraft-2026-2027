@@ -161,7 +161,7 @@ public final class CatalogueScreen extends ParchmentScreen
 
     private static boolean inCourse()
     {
-        return ClientTutorial.showing() && ClientTutorial.current() != null;
+        return ClientTutorial.actif() && ClientTutorial.suivi() != null;
     }
 
     void reload()

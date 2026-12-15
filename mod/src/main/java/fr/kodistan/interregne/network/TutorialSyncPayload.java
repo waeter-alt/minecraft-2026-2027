@@ -9,58 +9,73 @@ import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 
 /**
- * Server to client: where the player stands in the tutorial. Sent at login, when his reference colony changes, and on
- * every change of his state or his colony's.
+ * Server to client: where the player and his town stand in the tutorial. Sent at login, when his reference town changes,
+ * and on every change of his state or his town's.
  *
- * @param colonyKey   his reference colony ({@code RegionalTreasury.keyOf}), empty without one
- * @param actif       false when the tutorial is off (config) or his colony is out of it (test tools): show nothing
- * @param passe       he skipped the tutorial: show nothing, the colony keeps progressing
- * @param objectifs   the colony's objectives reached (step ids)
- * @param visites     his visits (step ids, {@code fin} once the end message is read)
- * @param vus         the first-open tutorials he has seen
- * @param accelerated the (building, level) still sped up for his colony, so every duration shown matches the real one
- * @param caisses     crates of the rewards still waiting for room in the warehouse
+ * @param colonyKey his reference town ({@code RegionalTreasury.keyOf}), empty without one
+ * @param nomVille  its name, empty without one
+ * @param actif     false when the tutorial is off (config) or his town is out of it (test tools): show nothing
+ * @param passe     he skipped the tutorial: show nothing, the town keeps progressing
+ * @param suivi     the objective he (or his town) moved last, empty if none
+ * @param caisses   crates of the rewards still waiting for room in the warehouse
  */
-public record TutorialSyncPayload(String colonyKey, boolean actif, boolean passe, Set<String> objectifs, Set<String> visites,
-                                  Set<String> vus, List<Parcours.Cible> accelerated, int caisses) implements CustomPacketPayload
+public record TutorialSyncPayload(String colonyKey, String nomVille, boolean actif, boolean passe, boolean fini,
+                                  Map<String, List<Integer>> batiments, Set<String> actions, Set<String> ouverts, Set<String> payes,
+                                  Set<String> vus, String suivi, int caisses) implements CustomPacketPayload
 {
     public static final Type<TutorialSyncPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "tutorial_sync"));
 
     public static final StreamCodec<FriendlyByteBuf, TutorialSyncPayload> STREAM_CODEC = StreamCodec.of(
       (buf, p) -> {
           buf.writeUtf(p.colonyKey());
+          buf.writeUtf(p.nomVille());
           buf.writeBoolean(p.actif());
           buf.writeBoolean(p.passe());
-          writeStrings(buf, p.objectifs());
-          writeStrings(buf, p.visites());
+          buf.writeBoolean(p.fini());
+          buf.writeVarInt(p.batiments().size());
+          p.batiments().forEach((type, levels) -> {
+              buf.writeUtf(type);
+              buf.writeVarInt(levels.size());
+              levels.forEach(buf::writeVarInt);
+          });
+          writeStrings(buf, p.actions());
+          writeStrings(buf, p.ouverts());
+          writeStrings(buf, p.payes());
           writeStrings(buf, p.vus());
-          buf.writeVarInt(p.accelerated().size());
-          for (final Parcours.Cible cible : p.accelerated())
-          {
-              buf.writeUtf(cible.building());
-              buf.writeVarInt(cible.level());
-          }
+          buf.writeUtf(p.suivi());
           buf.writeVarInt(p.caisses());
       },
       buf -> {
           final String key = buf.readUtf();
+          final String nom = buf.readUtf();
           final boolean actif = buf.readBoolean();
           final boolean passe = buf.readBoolean();
-          final Set<String> objectifs = readStrings(buf);
-          final Set<String> visites = readStrings(buf);
-          final Set<String> vus = readStrings(buf);
-          final int count = buf.readVarInt();
-          final List<Parcours.Cible> accelerated = new ArrayList<>(count);
-          for (int i = 0; i < count; i++)
+          final boolean fini = buf.readBoolean();
+          final int types = buf.readVarInt();
+          final Map<String, List<Integer>> batiments = new LinkedHashMap<>();
+          for (int i = 0; i < types; i++)
           {
-              accelerated.add(new Parcours.Cible(buf.readUtf(), buf.readVarInt()));
+              final String type = buf.readUtf();
+              final int count = buf.readVarInt();
+              final List<Integer> levels = new ArrayList<>(count);
+              for (int j = 0; j < count; j++)
+              {
+                  levels.add(buf.readVarInt());
+              }
+              batiments.put(type, levels);
           }
-          return new TutorialSyncPayload(key, actif, passe, objectifs, visites, vus, accelerated, buf.readVarInt());
+          final Set<String> actions = readStrings(buf);
+          final Set<String> ouverts = readStrings(buf);
+          final Set<String> payes = readStrings(buf);
+          final Set<String> vus = readStrings(buf);
+          return new TutorialSyncPayload(key, nom, actif, passe, fini, batiments, actions, ouverts, payes, vus, buf.readUtf(), buf.readVarInt());
       });
 
     /**
@@ -78,10 +93,31 @@ public record TutorialSyncPayload(String colonyKey, boolean actif, boolean passe
 
     public TutorialSyncPayload
     {
-        objectifs = Set.copyOf(objectifs);
-        visites = Set.copyOf(visites);
+        final Map<String, List<Integer>> copy = new LinkedHashMap<>();
+        batiments.forEach((type, levels) -> copy.put(type, List.copyOf(levels)));
+        batiments = Map.copyOf(copy);
+        actions = Set.copyOf(actions);
+        ouverts = Set.copyOf(ouverts);
+        payes = Set.copyOf(payes);
         vus = Set.copyOf(vus);
-        accelerated = List.copyOf(accelerated);
+        nomVille = nomVille == null ? "" : nomVille;
+        suivi = suivi == null ? "" : suivi;
+    }
+
+    /**
+     * The pure state the rules read.
+     */
+    public Parcours.Etat etat()
+    {
+        return new Parcours.Etat(batiments, actions, ouverts, payes, vus, passe, fini);
+    }
+
+    /**
+     * The same state, skipped or not: shown at once on the client before the server answers.
+     */
+    public TutorialSyncPayload withPasse(final boolean value)
+    {
+        return new TutorialSyncPayload(colonyKey, nomVille, actif, value, fini, batiments, actions, ouverts, payes, vus, suivi, caisses);
     }
 
     /**

@@ -647,7 +647,7 @@ public final class JoueurDirect
 
     static String etatLisible(final Minecraft mc)
     {
-        return "écran " + ecran(mc.screen) + " | étape du tuto : " + ArbitreTuto.etape() + (mc.player == null ? ""
+        return "écran " + ecran(mc.screen) + " | tuto : " + ArbitreTuto.etape() + (mc.player == null ? ""
           : String.format(Locale.ROOT, " | pos %.1f %.1f %.1f, regard %.0f/%.0f, main « %s »", mc.player.getX(), mc.player.getY(), mc.player.getZ(),
           Mth.wrapDegrees(camYaw(mc)), camPitch(mc), mc.player.getMainHandItem().getHoverName().getString()));
     }

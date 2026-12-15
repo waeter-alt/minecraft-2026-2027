@@ -647,11 +647,11 @@ public final class BuildModeScreen extends Screen
     {
         String stepBuilding = null;
         int count = 1;
-        final Parcours.Etape etape = ClientTutorial.showing() ? ClientTutorial.current() : null;
-        if (etape != null && etape.kind() == Parcours.Kind.BUILDING && etape.building() != null && !ClientTutorial.objectiveDone(etape.id()))
+        final Parcours.Tache tache = ClientTutorial.actif() ? ClientTutorial.tache() : null;
+        if (tache != null && tache.type() == Parcours.Tache.Type.BATIR)
         {
-            stepBuilding = etape.building();
-            count = etape.count();
+            stepBuilding = tache.cle();
+            count = tache.nombre();
         }
         return PlacementClose.after(building, stepBuilding, count, before);
     }

@@ -115,11 +115,11 @@ public final class WorldArrows
     @SubscribeEvent
     public static void onRender(final RenderLevelStageEvent event)
     {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS || !ClientTutorial.showing())
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS || !ClientTutorial.actif())
         {
             return;
         }
-        final BlockPos target = Guides.worldTarget();
+        final BlockPos target = ClientTutorial.cibleMonde();
         if (target == null)
         {
             return;

@@ -4,7 +4,6 @@ import com.minecolonies.api.colony.buildings.views.IBuildingView;
 import fr.kodistan.interregne.client.hut.ModuleScreen;
 import fr.kodistan.interregne.client.ui.Palette;
 import fr.kodistan.interregne.client.ui.Ui;
-import fr.kodistan.interregne.network.TutorialActionPayload;
 import fr.kodistan.interregne.network.TutorialSyncPayload;
 import fr.kodistan.interregne.tutorial.Parcours;
 import net.minecraft.ChatFormatting;
@@ -12,18 +11,14 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.Set;
 
 /**
- * The hub's « Tutoriel » page: the colony course's steps, ticked, the current one lit, and the only controls the tutorial has of
- * its own: skip it or take it back, and replay the guided visits. Shows in the hub's frame, like Permissions.
- * <p>
- * Constructions belong to the colony and are never undone; visits and first-open tutorials belong to the player, which is what
- * « Rejouer les visites guidées » forgets.
+ * The hub's « Tutoriel » page: the objectives, ticked, the followed one lit, and the tutorial's own controls: skip it or take
+ * it back, and see the tips again. Shows in the hub's frame, like Permissions.
  */
 public final class TutorialScreen extends ModuleScreen
 {
@@ -56,26 +51,25 @@ public final class TutorialScreen extends ModuleScreen
             y += 14 + Ui.banner(graphics, font, x, y, width, Ui.State.WAIT, "Tutoriel", "coupé sur ce serveur");
             return y + 6;
         }
-        final Parcours.Etape current = ClientTutorial.current();
-        final String where = current == null ? "parcours terminé"
-          : "étape " + ClientTutorial.number(current) + "/" + ClientTutorial.total() + " · " + Guides.title(current.id());
+        final Parcours.Objectif current = ClientTutorial.suivi();
+        final String where = current == null ? "parcours terminé" : current.titre();
         y += 14 + Ui.banner(graphics, font, x, y, width, state.passe() ? Ui.State.WAIT : Ui.State.OK, state.passe() ? "Tuto passé" : "Tuto en cours",
           state.passe() ? "rien ne s'affiche plus" : where);
         y += 5;
 
         // Side by side when they fit, one under the other otherwise: never cut
         final String toggle = state.passe() ? "Reprendre le tuto" : "Passer le tuto";
-        final String replay = "Rejouer les visites guidées";
+        final String replay = "Revoir les conseils";
         final boolean stacked = buttonWidth(toggle) + 4 + buttonWidth(replay) > width;
         final int toggleW = button(graphics, mouseX, mouseY, x, y, toggle, state.passe() ? Ui.ButtonStyle.PRIMARY : Ui.ButtonStyle.SECONDARY, true,
-          state.passe() ? "Les bulles, la carte et les flèches reviennent." : "Plus de bulle, de carte ni de flèche. La colonie avance quand même.",
-          state.passe() ? () -> send(TutorialActionPayload.Kind.RESUME) : ClientTutorial::skip);
+          state.passe() ? "Les bulles, la carte et les flèches reviennent." : "Plus de bulle, de carte ni de flèche. La ville avance quand même.",
+          state.passe() ? ClientTutorial::resume : ClientTutorial::skip);
         final int rx = stacked ? x : x + toggleW + 4;
         final int ry = stacked ? y + 16 : y;
         button(graphics, mouseX, mouseY, rx, ry, Ui.fit(font, replay, width - 10), Ui.ButtonStyle.SECONDARY, true,
-          "Revoir les visites des menus. Les constructions déjà faites restent faites.", () -> send(TutorialActionPayload.Kind.REPLAY));
+          "Les conseils reviennent. Ce qui est construit reste construit.", ClientTutorial::replay);
         y = ry + 18;
-        y = Ui.wrapped(graphics, font, Component.literal("Constructions : pour toute la colonie. Visites des menus : pour chaque joueur."),
+        y = Ui.wrapped(graphics, font, Component.literal("Objectifs : pour toute la ville. Conseils : pour chaque joueur."),
           x + 2, y, width - 4, Palette.MUTED, 10);
         return y + 4;
     }
@@ -88,24 +82,20 @@ public final class TutorialScreen extends ModuleScreen
         {
             return y;
         }
-        final Set<String> objectifs = state.objectifs();
-        final Set<String> visites = state.visites();
-        final Parcours.Etape current = ClientTutorial.current();
-        final List<Parcours.Etape> steps = Parcours.steps(Parcours.Chapitre.COLONIE);
-        for (int i = 0; i < steps.size(); i++)
+        final Parcours.Etat etat = ClientTutorial.etat();
+        final Parcours.Objectif current = ClientTutorial.suivi();
+        for (final Parcours.Objectif objectif : Parcours.objectifs())
         {
-            final Parcours.Etape etape = steps.get(i);
-            final boolean done = Parcours.done(etape, objectifs, visites);
-            final boolean lit = etape == current;
+            final boolean done = Parcours.fait(objectif, etat);
+            final boolean lit = objectif.equals(current);
             if (lit)
             {
                 Ui.plate(graphics, x, y, x + width, y + ROW_H, Palette.CARD_HOVER, Palette.SELECTED, Palette.CARD_HOVER);
             }
             graphics.drawString(font, done ? "✔" : "☐", x + 4, y + 3, done ? Palette.GREEN : lit ? Palette.INK : Palette.MUTED, false);
-            final String status = done ? "fait" : lit ? "en cours"
-              : etape.hasObjective() && objectifs.contains(etape.id()) && etape.visit() ? "visite à faire" : "";
+            final String status = done ? "fait" : lit ? "en cours" : objectif.facultatif() ? "à découvrir" : "";
             final int statusW = status.isEmpty() ? 0 : font.width(status) + 8;
-            final String label = (i + 1) + ". " + Guides.title(etape.id());
+            final String label = objectif.titre();
             final Component text = lit ? Component.literal(Ui.fitBold(font, label, width - 20 - statusW)).withStyle(ChatFormatting.BOLD)
               : Component.literal(Ui.fit(font, label, width - 20 - statusW));
             graphics.drawString(font, text, x + 16, y + 3, done ? Palette.MUTED : Palette.INK, false);
@@ -117,13 +107,5 @@ public final class TutorialScreen extends ModuleScreen
             y += ROW_H + 1;
         }
         return y + 2;
-    }
-
-    private void send(final TutorialActionPayload.Kind kind)
-    {
-        if (minecraft.getConnection() != null)
-        {
-            PacketDistributor.sendToServer(TutorialActionPayload.of(kind));
-        }
     }
 }

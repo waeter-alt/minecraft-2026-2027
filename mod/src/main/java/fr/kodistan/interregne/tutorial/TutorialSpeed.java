@@ -8,22 +8,18 @@ import com.minecolonies.core.colony.workorders.WorkOrderBuilding;
 import fr.kodistan.interregne.economy.RegionalTreasury;
 import fr.kodistan.interregne.production.Huts;
 import net.minecraft.server.MinecraftServer;
-import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 /**
  * The course's first constructions go faster (conception 2.3): divided by {@link #FACTOR}, rounded up, at least
  * {@link #MIN_SECONDS}. At ×4 a level 1 site lasts 8 s instead of 30: long enough to see the show and understand that
- * building takes time, short enough to keep the course near 15 minutes (352 s of waiting down to 93 s).
+ * building takes time, short enough to keep the course near 15 minutes.
  * <p>
- * Only a BUILD or UPGRADE order for an objective of the course the colony has not reached yet is sped up: the first
- * warehouse at level 1, not a second one, not a level 2 one, not a repair. Skipping the tutorial does not stop it: it
+ * Only a BUILD or UPGRADE order for a building an objective asks (optional ones included) and the town has not been paid for
+ * yet is sped up ({@link Parcours#isAccelerated}): the first warehouse at level 1, not a second one, not a level 2 one, not
+ * a repair. Skipping the tutorial does not stop it: it
  * belongs to the colony, so a player who skips never slows down his teammates.
  */
 public final class TutorialSpeed
@@ -78,33 +74,11 @@ public final class TutorialSpeed
             return false;
         }
         final TutorialData.Colony entry = TutorialData.get(server).colonyIfPresent(RegionalTreasury.keyOf(colony));
-        if (entry != null && (entry.horsTuto() || entry.fini()))
+        if (entry != null && entry.horsTuto())
         {
             return false;
         }
-        return Parcours.isAccelerated(reached(colony, entry, building), Huts.id(building), order.getTargetLevel());
-    }
-
-    /**
-     * The objectives reached: those saved, plus those the colony's other buildings already meet (a colony the tutorial has
-     * not read yet must not speed up its second warehouse).
-     */
-    private static Set<String> reached(final IColony colony, @Nullable final TutorialData.Colony entry, final IBuilding self)
-    {
-        final Set<String> reached = new HashSet<>();
-        if (entry != null)
-        {
-            reached.addAll(entry.objectifs());
-        }
-        final Map<String, List<Integer>> levels = new HashMap<>();
-        for (final IBuilding other : colony.getBuildingManager().getBuildings().values())
-        {
-            if (other != self && other.getBuildingLevel() > 0)
-            {
-                levels.computeIfAbsent(Huts.id(other), k -> new ArrayList<>()).add(other.getBuildingLevel());
-            }
-        }
-        reached.addAll(Parcours.objectivesReachedBy(levels));
-        return reached;
+        final Parcours.Etat etat = new Parcours.Etat(Map.of(), Set.of(), Set.of(), entry == null ? Set.of() : entry.payes(), Set.of(), false, false);
+        return Parcours.isAccelerated(etat, Huts.id(building), order.getTargetLevel());
     }
 }
