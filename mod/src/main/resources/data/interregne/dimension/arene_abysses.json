@@ -1,0 +1,12 @@
+{
+  "type": "interregne:arene_jour",
+  "generator": {
+    "type": "minecraft:flat",
+    "settings": {
+      "biome": "interregne:arene_abysses",
+      "layers": [],
+      "lakes": false,
+      "features": false
+    }
+  }
+}

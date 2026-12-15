@@ -42,12 +42,26 @@ final class Hall
         // Banners along the side walls above the galleries, and the emblem behind the throne
         for (final int z : new int[] {14, 18, 22, 27})
         {
-            Meubles.banner(b, 36, b.f1 + 4, z, Direction.EAST);
-            Meubles.banner(b, 63, b.f1 + 4, z, Direction.WEST);
+            Meubles.grandeBanniere(b, 36, b.f1 + 4, z, Direction.EAST);
+            Meubles.grandeBanniere(b, 63, b.f1 + 4, z, Direction.WEST);
         }
-        for (final int x : new int[] {44, 45, 54, 55})
+        // One big banner where a pair of red ones hung, either side of the throne (a big one is centred on its block:
+        // 44 and 54 sit as far from the hall's middle)
+        for (final int x : new int[] {44, 54})
         {
-            Meubles.banner(b, x, a + 8, 4, Direction.SOUTH);
+            if (!b.p.grandeBanniere(x, a + 8, 4, Direction.SOUTH))
+            {
+                Meubles.banner(b, x, a + 8, 4, Direction.SOUTH);
+                Meubles.banner(b, x + 1, a + 8, 4, Direction.SOUTH);
+            }
+        }
+        // Facing the throne, either side of the doors, the imperial banner at the scale of a wall seventeen high (Duncan's
+        // point 21): the cloth one, 5 wide, hung just under the end wall's stained glass (from f1 + 2) so its cloth stops
+        // under two blocks over the floor; 44 and 55 sit as far from the hall's middle (49.5). Everywhere else the hall's
+        // walls have a two-wide window every four blocks over the rows a cloth one would take: there the 2 × 3 one stays
+        for (final int x : new int[] {44, 55})
+        {
+            b.p.banniereTissu(x, a + 10, a + 10, 37, Direction.NORTH);
         }
         // The throne and its companions
         b.c.set(49, a + 3, 4, Pen.TRONE.facing(Direction.SOUTH));

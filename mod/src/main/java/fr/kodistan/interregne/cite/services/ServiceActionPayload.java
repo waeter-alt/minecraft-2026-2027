@@ -22,6 +22,13 @@ public record ServiceActionPayload(int entity, int action, int index, long quote
     public static final int REPAIR    = 3;
     /** Buy horse number {@code index} of the stables. */
     public static final int BUY_HORSE = 4;
+    /**
+     * Sell at once every bag stack (hotbar and held item excluded) the Empire lists by name or tag; {@code quote} is the
+     * total shown on the button.
+     */
+    public static final int SELL_ALL  = 5;
+    /** Buy back recent sale {@code index} (its stable id) for {@code quote}, the price received. */
+    public static final int BUY_BACK  = 6;
 
     public static final int ALL = -1;
 

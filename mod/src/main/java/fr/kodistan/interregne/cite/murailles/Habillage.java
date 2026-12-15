@@ -150,13 +150,7 @@ final class Habillage
         final Direction away = toWall.getOpposite();
         if (cell == 6 || cell == 18)
         {
-            for (final int y : new int[] {walk - 4, walk - 5, walk - 6})
-            {
-                if (c.isAir(x, y, z))
-                {
-                    c.set(x, y, z, Pierre.BANNIERE.facing(away));
-                }
-            }
+            Pierre.banniere(c, x, walk - 4, z, away);
         }
         else if (cell == 12)
         {

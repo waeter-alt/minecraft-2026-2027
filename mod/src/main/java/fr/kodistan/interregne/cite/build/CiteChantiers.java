@@ -32,6 +32,9 @@ final class CiteChantiers
         fr.kodistan.interregne.cite.sud.Sud.register(r);
         fr.kodistan.interregne.cite.jeux.Jeux.register(r);
 
+        // Entrepôts de la Couronne (10), à l'avant du lot du stand de tir
+        fr.kodistan.interregne.cite.entrepots.Entrepots.register(r);
+
         // Murailles, porte, tours, péages (3, 31 à 33)
         fr.kodistan.interregne.cite.murailles.Murailles.register(r);
 

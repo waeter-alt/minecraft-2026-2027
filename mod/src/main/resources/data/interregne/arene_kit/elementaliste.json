@@ -1,0 +1,16 @@
+{
+  "nom": "Élémentaliste",
+  "icone": "elemental_wizards_rpg:staff_aqua",
+  "prix": 60,
+  "ordre": 70,
+  "objets": [
+    { "case": "barre:0", "pile": { "id": "elemental_wizards_rpg:staff_aqua" } },
+    { "case": "main_gauche", "pile": { "id": "spell_engine:spell_book", "components": { "spell_engine:spell_container": { "pool": "elemental_wizards_rpg:spell_book/aqua", "slot": "offhand", "spell_ids": ["elemental_wizards_rpg:aqua_bubble_beam", "elemental_wizards_rpg:aqua_waterball", "elemental_wizards_rpg:aqua_springwater", "elemental_wizards_rpg:aqua_hydro_beam", "elemental_wizards_rpg:aqua_healing_rain", "elemental_wizards_rpg:aqua_tidal_wave"] }, "spell_engine:item_model": "elemental_wizards_rpg:item/spell_book/aqua", "minecraft:item_name": "{\"translate\": \"item.elemental_wizards_rpg.spell_book/aqua\"}" } } },
+    { "case": "tete", "pile": { "id": "elemental_wizards_rpg:ocean_robe_head" } },
+    { "case": "torse", "pile": { "id": "elemental_wizards_rpg:ocean_robe_chest" } },
+    { "case": "jambes", "pile": { "id": "elemental_wizards_rpg:ocean_robe_legs" } },
+    { "case": "pieds", "pile": { "id": "elemental_wizards_rpg:ocean_robe_feet" } },
+    { "case": "accessoire:ring", "pile": { "id": "jewelry:sapphire_ring" } },
+    { "case": "accessoire:necklace", "pile": { "id": "jewelry:sapphire_necklace" } }
+  ]
+}

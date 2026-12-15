@@ -1,0 +1,189 @@
+0 [écran] GenericMessageScreen « Lecture des données du monde... »
+0 [écran] GenericMessageScreen « Lecture des données du monde... »
+0 [écran] GenericMessageScreen « Préparation des ressources... »
+0 [écran] ProgressScreen «  »
+0 [écran] LevelLoadingScreen «  »
+24 [écran] ReceivingLevelScreen «  »
+24 [écran] ReceivingLevelScreen «  »
+312 #1 log preuve tir : mise en place -> ok
+513 #2 wait 200 -> ok
+514 #3 state -> Dev pos 3000.5 -5.0 138.5, vie 20.0, CREATIVE, minecraft:overworld, main 1 structurize:sceptergold, écran aucun
+515 #4 say /clear @s -> ok
+515 [chat] Retrait de 1 objet(s) de l'inventaire de Dev
+521 #5 wait 5 -> ok
+522 #6 say /effect give @s minecraft:resistance 900 4 true -> ok
+522 [chat] L'effet Résistance a été appliqué à Dev
+528 #7 wait 5 -> ok
+529 #8 say /couronnes frapper @s 500 -> ok
+529 [chat] 500 couronnes frappées pour 1 joueur(s).
+540 #9 wait 10 -> ok
+541 #10 say /time set 6000 -> ok
+541 [chat] Le temps a été fixé à 6000 ticks
+547 #11 wait 5 -> ok
+548 #12 say /tp @s 3050.5 -26 68.5 -> ok
+548 [chat] Dev s'est fait téléporter en 3050.500000, -26.000000, 68.500000
+649 #13 wait 100 -> ok
+650 #14 say /tp @s @e[type=interregne:vendeur,name="Maître du tir",limit=1,sort=nearest] -> ok
+650 [chat] Dev s'est fait téléporter vers Maître du tir
+691 #15 wait 40 -> ok
+692 #16 state -> Dev pos 3050.5 -27.0 71.5, vie 20.0, CREATIVE, minecraft:overworld, main 5 interregne:lingot_imperial, écran aucun
+1005 #17 say /gamemode survival -> ok
+1005 [chat] Changement de votre propre mode de jeu en Mode Survie
+1011 #18 wait 5 -> ok
+1012 #19 say /tp @s 3050.5 -27 69.5 facing entity @e[type=interregne:vendeur,name="Maître du tir",limit=1,sort=nearest] eyes -> ok
+1012 [chat] Dev s'est fait téléporter en 3050.500000, -27.000000, 69.500000
+1043 #20 wait 30 -> ok
+1044 #21 slot 3 -> ok 0 minecraft:air
+1050 #22 wait 5 -> ok
+1051 #23 state -> Dev pos 3050.5 -27.0 69.5, vie 20.0, SURVIVAL, minecraft:overworld, main 0 minecraft:air, écran aucun
+1052 #24 shot preuve_00_vue_epaule -> ok .\playdriver\out\preuve_00_vue_epaule.png
+1053 #25 press key.togglePerspective -> ok key.togglePerspective
+1064 #26 wait 10 -> ok
+1065 #27 shot preuve_01_vue_a -> ok .\playdriver\out\preuve_01_vue_a.png
+1066 #28 press key.togglePerspective -> ok key.togglePerspective
+1077 #29 wait 10 -> ok
+1078 #30 shot preuve_02_vue_b -> ok .\playdriver\out\preuve_02_vue_b.png
+1414 #31 look 0 10 -> ok
+1425 #32 wait 10 -> ok
+1426 #33 state -> Dev pos 3050.5 -27.0 69.5, vie 20.0, SURVIVAL, minecraft:overworld, main 0 minecraft:air, écran aucun
+1427 #34 shot preuve_03_face_maitre -> ok .\playdriver\out\preuve_03_face_maitre.png
+1428 #35 press key.use -> ok key.use
+1459 #36 wait 30 -> ok
+1460 #37 screen -> aucun | gui x4 389x253 | 
+1461 #38 shot preuve_04_fenetre_maitre -> ok .\playdriver\out\preuve_04_fenetre_maitre.png
+1626 #39 look 0 1 -> ok
+1637 #40 wait 10 -> ok
+1638 #41 shot preuve_05_vise_maitre -> ok .\playdriver\out\preuve_05_vise_maitre.png
+1639 #42 press key.use -> ok key.use
+1640 [écran] ArcheryScreen « Maître du tir »
+1670 #43 wait 30 -> ok
+1671 #44 screen -> ArcheryScreen « Maître du tir » | gui x4 389x253 | [Jouer]@192,45
+1672 #45 shot preuve_06_fenetre_maitre -> ok .\playdriver\out\preuve_06_fenetre_maitre.png
+1817 #46 click Jouer -> ok (192,45)
+1817 [chat] Partie lancée : 25 couronnes payées.
+1817 [barre] Prêt ? 3 …
+1836 [barre] Prêt ? 3 …
+1838 #47 wait 20 -> ok
+1839 #48 screen -> aucun | gui x4 389x253 | [Jouer]@192,45
+1840 #49 state -> Dev pos 3046.5 -26.9 67.5, vie 20.0, SURVIVAL, minecraft:overworld, main 1 minecraft:bow, écran aucun
+1841 #50 inv -> 0=4 interregne:lingot_imperial; 1=64 minecraft:arrow; 2=7 interregne:bourse; 3=1 minecraft:bow; 4=5 interregne:couronne; 
+1842 #51 shot preuve_07_pas_de_tir -> ok .\playdriver\out\preuve_07_pas_de_tir.png
+1843 #52 say /musique -> ok
+1856 [barre] Prêt ? 2 …
+1874 #53 wait 30 -> ok
+1875 #54 shot preuve_08_musique -> ok .\playdriver\out\preuve_08_musique.png
+1936 #55 wait 60 -> ok
+1937 #56 shot preuve_09_cibles -> ok .\playdriver\out\preuve_09_cibles.png
+1998 #57 wait 60 -> ok
+1999 #58 shot preuve_10_cibles -> ok .\playdriver\out\preuve_10_cibles.png
+2020 #59 walk 20 -> ok
+2026 #60 wait 5 -> ok
+2027 #61 state -> Dev pos 3046.5 -26.9 67.5, vie 20.0, SURVIVAL, minecraft:overworld, main 1 minecraft:bow, écran aucun
+2028 #62 shot preuve_11_deplacement_bloque -> ok .\playdriver\out\preuve_11_deplacement_bloque.png
+2561 #63 wait 120 -> ok
+2562 #64 shot preuve_12_cibles_nettes -> ok .\playdriver\out\preuve_12_cibles_nettes.png
+2588 #65 wait 25 -> ok
+2589 #66 shot preuve_13_cibles_nettes_b -> ok .\playdriver\out\preuve_13_cibles_nettes_b.png
+2590 #67 useitem -> ok CONSUME
+2594 #68 wait 3 -> ok
+2595 #69 inv -> 0=4 interregne:lingot_imperial; 1=64 minecraft:arrow; 2=7 interregne:bourse; 3=1 minecraft:bow; 4=5 interregne:couronne; 
+2596 #70 sneak on -> ok
+2626 [barre] Partie abandonnée : pas de score.
+2642 #71 wait 45 -> ok
+2643 #72 sneak off -> ok
+2664 #73 wait 20 -> ok
+2665 #74 state -> Dev pos 3046.5 -26.9 67.5, vie 20.0, SURVIVAL, minecraft:overworld, main 0 minecraft:air, écran aucun
+2666 #75 inv -> 0=4 interregne:lingot_imperial; 2=7 interregne:bourse; 4=5 interregne:couronne; 
+2667 #76 screen -> aucun | gui x4 389x253 | [Jouer]@192,45
+2668 #77 shot preuve_14_apres_abandon -> ok .\playdriver\out\preuve_14_apres_abandon.png
+2976 #78 say /tp @s 3050.5 -27 69.5 -> ok
+2976 [chat] Dev s'est fait téléporter en 3050.500000, -27.000000, 69.500000
+2997 #79 wait 20 -> ok
+2998 #80 look 0 1 -> ok
+2999 #81 press key.togglePerspective -> ok key.togglePerspective
+3010 #82 wait 10 -> ok
+3011 #83 shot preuve_15_epaule_devant_maitre -> ok .\playdriver\out\preuve_15_epaule_devant_maitre.png
+3012 #84 press key.use -> ok key.use
+3043 #85 wait 30 -> ok
+3044 #86 screen -> aucun | gui x4 389x253 | [Jouer]@192,45
+3085 #87 click Jouer -> ERREUR pas de bouton « Jouer » sur aucun | [Jouer]@192,45
+3166 #88 wait 80 -> ok
+3167 #89 state -> Dev pos 3050.5 -27.0 69.5, vie 20.0, SURVIVAL, minecraft:overworld, main 0 minecraft:air, écran aucun
+3168 #90 shot preuve_16_partie_depuis_epaule -> ok .\playdriver\out\preuve_16_partie_depuis_epaule.png
+4419 #91 wait 1250 -> ok
+4420 #92 state -> Dev pos 3050.5 -27.0 69.5, vie 20.0, SURVIVAL, minecraft:overworld, main 0 minecraft:air, écran aucun
+4421 #93 inv -> 0=4 interregne:lingot_imperial; 2=7 interregne:bourse; 4=5 interregne:couronne; 
+4422 #94 screen -> aucun | gui x4 389x253 | [Jouer]@192,45
+4423 #95 shot preuve_17_fin_de_partie -> ok .\playdriver\out\preuve_17_fin_de_partie.png
+4764 #96 log balayage vue epaule -> ok
+4765 #97 look 3 1 -> ok
+4771 #98 wait 5 -> ok
+4772 #99 press key.use -> ok key.use
+4793 #100 wait 20 -> ok
+4794 #101 screen -> aucun | gui x4 389x253 | [Jouer]@192,45
+4795 #102 close -> ok
+4801 #103 wait 5 -> ok
+4802 #104 look 6 1 -> ok
+4808 #105 wait 5 -> ok
+4809 #106 press key.use -> ok key.use
+4830 #107 wait 20 -> ok
+4831 #108 screen -> aucun | gui x4 389x253 | [Jouer]@192,45
+4832 #109 close -> ok
+4838 #110 wait 5 -> ok
+4839 #111 look -3 1 -> ok
+4845 #112 wait 5 -> ok
+4846 #113 press key.use -> ok key.use
+4867 #114 wait 20 -> ok
+4868 #115 screen -> aucun | gui x4 389x253 | [Jouer]@192,45
+4869 #116 close -> ok
+4875 #117 wait 5 -> ok
+4876 #118 look 3 -4 -> ok
+4882 #119 wait 5 -> ok
+4883 #120 shot preuve_18_epaule_vise -> ok .\playdriver\out\preuve_18_epaule_vise.png
+4884 #121 press key.use -> ok key.use
+4905 #122 wait 20 -> ok
+4906 #123 screen -> aucun | gui x4 389x253 | [Jouer]@192,45
+5194 #124 log partie complete en 1re personne -> ok
+5195 #125 press key.togglePerspective -> ok key.togglePerspective
+5201 #126 wait 5 -> ok
+5202 #127 press key.togglePerspective -> ok key.togglePerspective
+5208 #128 wait 5 -> ok
+5209 #129 look 0 1 -> ok
+5215 #130 wait 5 -> ok
+5216 #131 shot preuve_19_premiere_personne -> ok .\playdriver\out\preuve_19_premiere_personne.png
+5217 #132 press key.use -> ok key.use
+5218 [écran] ArcheryScreen « Maître du tir »
+5248 #133 wait 30 -> ok
+5249 #134 screen -> ArcheryScreen « Maître du tir » | gui x4 389x253 | [Jouer]@192,45
+5250 #135 click Jouer -> ok (192,45)
+5250 [chat] Partie lancée : 25 couronnes payées.
+5250 [barre] Prêt ? 3 …
+5268 [barre] Prêt ? 3 …
+5288 [barre] Prêt ? 2 …
+5351 #136 wait 100 -> ok
+5352 #137 state -> Dev pos 3046.5 -26.9 67.5, vie 20.0, SURVIVAL, minecraft:overworld, main 1 minecraft:bow, écran aucun
+5353 #138 inv -> 0=4 interregne:lingot_imperial; 1=64 minecraft:arrow; 2=5 interregne:bourse; 3=1 minecraft:bow; 
+5354 #139 shot preuve_20_partie_complete_debut -> ok .\playdriver\out\preuve_20_partie_complete_debut.png
+6509 [chat] Partie finie : 0 points (0 touchés sur 0 flèches).
+6509 [chat] Vous entrez au tableau, à la place 1.
+6509 [barre] Partie finie : 0 points (0 touchés sur 0 flèches).
+6555 #140 wait 1200 -> ok
+6556 #141 state -> Dev pos 3046.5 -26.9 67.5, vie 20.0, SURVIVAL, minecraft:overworld, main 0 minecraft:air, écran aucun
+6557 #142 inv -> 0=4 interregne:lingot_imperial; 2=5 interregne:bourse; 
+6558 #143 shot preuve_21_fin_de_partie -> ok .\playdriver\out\preuve_21_fin_de_partie.png
+6742 #144 walk 10 -> ok
+6748 #145 wait 5 -> ok
+6749 #146 state -> Dev pos 3044.4 -27.0 67.5, vie 20.0, SURVIVAL, minecraft:overworld, main 0 minecraft:air, écran aucun
+6750 #147 say /tp @s 3050.5 -27 69.5 -> ok
+6750 [chat] Dev s'est fait téléporter en 3050.500000, -27.000000, 69.500000
+6771 #148 wait 20 -> ok
+6772 #149 look 0 1 -> ok
+6778 #150 wait 5 -> ok
+6779 #151 press key.use -> ok key.use
+6780 [écran] ArcheryScreen « Maître du tir »
+6810 #152 wait 30 -> ok
+6811 #153 screen -> ArcheryScreen « Maître du tir » | gui x4 389x253 | [Jouer]@192,45
+6812 #154 shot preuve_22_tableau_apres_partie -> ok .\playdriver\out\preuve_22_tableau_apres_partie.png
+6813 #155 close -> ok
+6824 #156 wait 10 -> ok
+6825 #157 quit -> ok

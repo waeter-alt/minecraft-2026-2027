@@ -50,7 +50,7 @@ final class Pieces
         }
         b.p.chandelier(30, b.f1, 18, 3);
         b.p.chandelier(30, b.f1, 28, 3);
-        Meubles.banner(b, 24, a + 4, 20, Direction.EAST);
+        Meubles.grandEmblem(b, 24, a + 4, 20, Direction.EAST);
         Vie.animal(b.site, 28, a, 20, "minecraft:cat", "chat-du-salon");
         Vie.figurant(b.site, 30, a, 22, Direction.WEST, "courtisan", "bibliotheque");
     }
@@ -69,8 +69,8 @@ final class Pieces
                 Meubles.chair(b, x, a, z, Direction.NORTH);
             }
         }
-        Meubles.banner(b, 12, a + 4, 15, Direction.EAST);
-        Meubles.banner(b, 21, a + 4, 15, Direction.WEST);
+        Meubles.grandEmblem(b, 12, a + 4, 15, Direction.EAST);
+        Meubles.grandEmblem(b, 21, a + 4, 15, Direction.WEST);
         b.p.chandelier(16, b.f1, 18, 3);
         b.p.chandelier(17, b.f1, 18, 3);
     }
@@ -88,7 +88,7 @@ final class Pieces
         {
             b.c.set(12, a, z, Blocks.BARREL.defaultBlockState());
         }
-        Meubles.banner(b, 21, a + 4, 52, Direction.WEST);
+        Meubles.grandEmblem(b, 21, a + 4, 52, Direction.WEST);
         b.p.chandelier(16, b.f1, 52, 3);
     }
 
@@ -181,8 +181,8 @@ final class Pieces
                 b.p.setIfAir(x, a + 3, z, Pen.QUARTZ_S.stairs(Direction.NORTH, true));
             }
         }
-        Meubles.banner(b, 84, a + 4, 25, Direction.SOUTH);
-        Meubles.banner(b, 91, a + 4, 25, Direction.SOUTH);
+        Meubles.grandEmblem(b, 84, a + 4, 25, Direction.SOUTH);
+        Meubles.grandEmblem(b, 91, a + 4, 25, Direction.SOUTH);
         for (final int x : new int[] {82, 87, 92})
         {
             b.p.chandelier(x, b.f1, 35, 4);

@@ -1,0 +1,17 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "#elemental_wizards_rpg:spell_book/aqua",
+      "required": false
+    },
+    {
+      "id": "#elemental_wizards_rpg:spell_book/terra",
+      "required": false
+    },
+    {
+      "id": "#elemental_wizards_rpg:spell_book/wind",
+      "required": false
+    }
+  ]
+}

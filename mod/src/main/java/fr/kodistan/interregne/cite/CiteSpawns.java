@@ -2,6 +2,8 @@ package fr.kodistan.interregne.cite;
 
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.cite.build.Marker;
+import fr.kodistan.interregne.cite.editeur.PnjEcarts;
+import fr.kodistan.interregne.cite.editeur.PnjPositions;
 import fr.kodistan.interregne.cite.palais.ImperialHoard;
 import fr.kodistan.interregne.cite.shop.ShopEntities;
 import fr.kodistan.interregne.cite.shop.ShopkeeperEntity;
@@ -109,14 +111,83 @@ public final class CiteSpawns extends SavedData
         }
         remove(level, marker.key(), pos);
         final float yaw = marker.facing().toYRot();
-        entity.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, yaw, 0);
-        entity.setYHeadRot(yaw);
-        entity.setYBodyRot(yaw);
+        // Where the NPC editor moved it (fr.kodistan.interregne.cite.editeur): its offset from the marker's cell, taken as
+        // it is, without looking for a free cell (the editor put it there on purpose)
+        final PnjEcarts.Ecart edit = entity instanceof ShopkeeperEntity ? PnjPositions.lookup(level.getServer(), marker.key()) : null;
+        if (entity instanceof ShopkeeperEntity keeper)
+        {
+            keeper.setCite(marker.key(), pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, yaw);
+        }
+        if (edit != null && entity instanceof ShopkeeperEntity keeper)
+        {
+            keeper.place(pos.getX() + 0.5 + edit.dx(), pos.getY() + edit.dy(), pos.getZ() + 0.5 + edit.dz(), edit.lacet(), true);
+        }
+        else
+        {
+            final BlockPos at = marker.kind() == Marker.Kind.PNJ ? standing(level, marker, pos) : pos;
+            entity.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, yaw, 0);
+            entity.setYHeadRot(yaw);
+            entity.setYBodyRot(yaw);
+        }
         entity.getPersistentData().putString(TAG, marker.key());
         current.put(marker.key(), entity.getUUID());
         setDirty();
         level.addFreshEntity(entity);
         return entity;
+    }
+
+    /**
+     * Where a vendor or a figurant really stands: its marker's cell, unless a later change of the plan put it in water or
+     * in a full block. Then the nearest free cell (feet and head free and dry, a sturdy dry floor) within 3 blocks and one
+     * up or down, with a warning; none found, the marker's cell all the same. CiteSpawnsClearTest is the proof that no
+     * marker needs this: it only keeps Duncan's world safe if the plan moves later.
+     */
+    static BlockPos standing(final ServerLevel level, final Marker marker, final BlockPos pos)
+    {
+        if (free(level, pos))
+        {
+            return pos;
+        }
+        BlockPos best = null;
+        double bestDistance = Double.MAX_VALUE;
+        for (int dx = -3; dx <= 3; dx++)
+        {
+            for (int dz = -3; dz <= 3; dz++)
+            {
+                for (int dy = -1; dy <= 1; dy++)
+                {
+                    final BlockPos p = pos.offset(dx, dy, dz);
+                    final double d = Math.sqrt(dx * dx + dy * dy * 1.5 + dz * dz);
+                    if (d < bestDistance && free(level, p) && floor(level, p.below()))
+                    {
+                        best = p;
+                        bestDistance = d;
+                    }
+                }
+            }
+        }
+        InterregneMod.LOGGER.warn("Cité : {} ({}) apparaît dans l'eau ou dans un bloc en {}, {}", marker.id(), marker.key(), pos.toShortString(),
+          best == null ? "aucune case libre à 3 blocs, laissé là" : "posé en " + best.toShortString());
+        return best == null ? pos : best;
+    }
+
+    private static boolean free(final ServerLevel level, final BlockPos feet)
+    {
+        for (final BlockPos p : new BlockPos[] {feet, feet.above()})
+        {
+            final BlockState s = level.getBlockState(p);
+            if (!s.getFluidState().isEmpty() || s.isCollisionShapeFullBlock(level, p))
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean floor(final ServerLevel level, final BlockPos p)
+    {
+        final BlockState s = level.getBlockState(p);
+        return s.getFluidState().isEmpty() && s.isFaceSturdy(level, p, net.minecraft.core.Direction.UP);
     }
 
     private void remove(final ServerLevel level, final String key, final BlockPos pos)

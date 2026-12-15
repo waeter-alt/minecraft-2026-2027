@@ -1,0 +1,8 @@
+name = "arene/starjunk_grimestar"
+filename = "starjunk_grimestar.ogg"
+side = "client"
+
+[download]
+url = "https://github.com/waeter-alt/minecraft-2026-2027/releases/download/env-musiques/arene-starjunk_grimestar-0ac9f07d.ogg"
+hash-format = "sha256"
+hash = "0ac9f07df1ead3871cb1323a2769da28307b4e9cd70dcfe940f684614edb77f9"

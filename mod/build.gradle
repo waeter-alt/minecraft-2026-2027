@@ -34,7 +34,7 @@ repositories {
             includeGroup 'software.bernie.geckolib'
         }
     }
-    // Modrinth maven: only to compile against the Shoulder Surfing API (camera plugin).
+    // Modrinth maven: only to compile against the Shoulder Surfing API (camera plugin), Spell Engine and Puffish Skills.
     maven {
         url = 'https://api.modrinth.com/maven'
         content {
@@ -61,6 +61,10 @@ def arrierePlan = providers.environmentVariable('INTERREGNE_ARRIERE_PLAN').map {
 // Simulated graphics card for the automatic shader profile (client/shader/ShaderAuto.java), which stays off in the
 // dev client otherwise: INTERREGNE_SHADER_GPU="Intel(R) UHD Graphics 620" ./gradlew runClient
 def shaderGpu = providers.environmentVariable('INTERREGNE_SHADER_GPU').getOrElse('')
+// Measuring switch of the city's crowd (mod/docs/cite-imperiale-foule.md), dev only: -Pinterregne.fouleEntites=true puts
+// the old crowd of entities back (tools/cite_test_world.sh --foule-entites for the server that generates the world "before",
+// runClient for the bench that measures it). Absent, nothing is passed and the crowd walks on the clients.
+def fouleEntites = project.findProperty('interregne.fouleEntites')
 
 neoForge {
     // Specify the version of NeoForge to use.
@@ -84,6 +88,11 @@ neoForge {
             gameDirectory = project.file('run/client')
             systemProperty 'interregne.arrierePlan', arrierePlan.toString()
             systemProperty 'interregne.shaderGpu', shaderGpu
+            if (fouleEntites != null) {
+                systemProperty 'interregne.fouleEntites', fouleEntites.toString()
+            }
+            // NPC editor (mod/docs/editeur-pnj.md): in dev, an edit is also written into the repository's shipped pnj-positions.json
+            systemProperty 'interregne.depot', project.rootDir.absolutePath
             // Comma-separated list of namespaces to load gametests from. Empty = all namespaces.
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
             // Duncan's preferred test window size
@@ -131,6 +140,10 @@ neoForge {
             server()
             // Isolated test server world, wiped by deleting run/server
             gameDirectory = project.file('run/server')
+            systemProperty 'interregne.depot', project.rootDir.absolutePath
+            if (fouleEntites != null) {
+                systemProperty 'interregne.fouleEntites', fouleEntites.toString()
+            }
             programArgument '--nogui'
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
         }
@@ -142,7 +155,10 @@ neoForge {
             type = "gameTestServer"
             // Its own folder, its world wiped before every run (see runGameTestServer below): never run/server nor the saves
             gameDirectory = project.file('run/gametest')
+            systemProperty 'interregne.depot', project.rootDir.absolutePath
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+            // No arena placed at the start of every test run: the arena GameTests place what they need themselves
+            systemProperty 'interregne.arena.autoImport', 'false'
         }
 
         data {
@@ -194,6 +210,9 @@ def spellEngineDest = file('run/gametest/config/spell_engine')
 tasks.matching { it.name == 'runGameTestServer' }.configureEach {
     doFirst {
         gameTestWorld.deleteDir()
+        // NeoForge never rewrites a value already in a config file: one kept from an older run holds old defaults, and the
+        // tests of those values failed on that machine only (the giant's size). Regenerated with the code's defaults.
+        file('run/gametest/config/interregne-server.toml').delete()
         // Spell Engine reads its server rules (no rune cost) from the game folder: the GameTests must run on the repo's,
         // not on defaults a fresh run/gametest would write. Only this folder: other mods' configs stay as the tests expect.
         spellEngineDest.mkdirs()
@@ -204,9 +223,36 @@ tasks.matching { it.name == 'runGameTestServer' }.configureEach {
 // NeoForge's loading window is created by the loader itself, before any mixin, and comes to the front: in background
 // mode it is turned off, so the window is created by Minecraft with WindowArrierePlanMixin's hints (hidden, unfocused).
 // Written before every run (true again for a normal run), so a background run never leaves Duncan without it.
+// A background client is also silent (master volume 0 in options.txt), since Duncan may be playing on the same PC; the
+// previous volume is kept aside and put back at the next visible run.
 ['runClient': 'run/client', 'runPilote1': 'run/client1', 'runPilote2': 'run/client2', 'runPiloteJoueur': 'run/joueur'].each { runTask, dir ->
     def fmlToml = file("${dir}/config/fml.toml")
+    def options = file("${dir}/options.txt")
+    def keptVolume = file("${dir}/volume-avant-muet.txt")
+    // preparePilote copies run/client/options.txt, possibly still muted: a visible pilot then needs run/client's value
+    def clientKeptVolume = file('run/client/volume-avant-muet.txt')
     tasks.matching { it.name == runTask }.configureEach {
+        doFirst {
+            def key = 'soundCategory_master:'
+            def lines = options.exists() ? options.readLines('UTF-8') : []
+            def at = lines.findIndexOf { it.startsWith(key) }
+            def current = at < 0 ? null : lines[at].substring(key.length())
+            def volume = null
+            options.parentFile.mkdirs()
+            if (arrierePlan) {
+                // Already 0: the value kept by an earlier background run must not be overwritten by 0
+                if (current != '0.0') keptVolume.write(current ?: '1.0', 'UTF-8')
+                volume = '0.0'
+            } else {
+                def kept = [keptVolume, clientKeptVolume].find { it.exists() }
+                if (kept != null && current == '0.0') volume = kept.getText('UTF-8').trim()
+                keptVolume.delete()
+            }
+            if (volume != null && volume != current) {
+                if (at < 0) lines << key + volume else lines[at] = key + volume
+                options.write(lines.join('\n') + '\n', 'UTF-8')
+            }
+        }
         doFirst {
             def wanted = "earlyWindowControl = ${!arrierePlan}"
             if (fmlToml.exists()) {
@@ -238,12 +284,11 @@ dependencies {
             'libs/domum-ornamentum-1.0.223-snapshot-main.jar')
 
     // Create: the Mine à couronnes' blueprints use its water wheels and presses (declared in neoforge.mods.toml;
-    // players get it from the launcher pack), and the "Arene Semaine" test map. 6.0.9, not the latest 6.0.10,
-    // because 6.0.10 requires NeoForge 21.1.219+ and neo_version here is pinned at 21.1.216
-    // (never bump NeoForge for a mod's sake - downgrade the mod instead). Bundles Flywheel,
+    // players get it from the launcher pack), and the "Arene Semaine" test map. 6.0.10 (needs NeoForge 21.1.219+,
+    // and AsyncParticles refuses Create <= 6.0.9). Bundles Flywheel,
     // Registrate and Ponder via jar-in-jar, so no separate downloads needed. Runtime only,
     // Interregne code doesn't use its API.
-    localRuntime files('libs/create-1.21.1-6.0.9.jar')
+    localRuntime files('libs/create-1.21.1-6.0.10.jar')
 
     // Fell, so chopping a trunk fells the whole tree: used by the trade-route terraforming (clearing the way without
     // leaving half-floating canopies). Interregne code doesn't call its API, so runtime only.
@@ -257,10 +302,13 @@ dependencies {
     // for the plugin that pulls the camera back while attacking. Never required at runtime: only SSR loads the plugin.
     compileOnly "maven.modrinth:shoulder-surfing-reloaded:ESA9aXtk"
 
-    // Spell Engine 1.10.9 + Spell Power 1.6.0 (same versions as the pack): compile-only, for SpellCostTests, the GameTest
-    // that casts a real spell with no rune. Present at runtime through env/mods.txt (client, server and gametest).
+    // Spell Engine 1.10.9, Spell Power 1.6.0 and Pufferfish's Skills 0.19.2: the very versions of the pack (launcher/pack/mods,
+    // Modrinth version ids). Compile-only: the JUnit run and the plain GameTest folder load the mod without them, so only the
+    // rpg/ compat classes, wired from RpgCompat when ModList says they are there, and SpellCostTests (the GameTest that casts
+    // a real spell with no rune, run where env/mods.txt installs them) may touch their types.
     compileOnly "maven.modrinth:spell-engine:IYoY9AHA"
     compileOnly "maven.modrinth:spell-power:RFCD8Aio"
+    compileOnly "maven.modrinth:skills:8tfcI2wU" // Modrinth slug « skills »
 
     testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
@@ -268,6 +316,12 @@ dependencies {
 
 test {
     useJUnitPlatform()
+    // The city tests keep the whole generated city in memory (CiteScene) next to the other suites: the default 512 MB heap
+    // ran out halfway through and killed the test executor (B2b integration, 2026-12-09)
+    maxHeapSize = "4g"
+    // The test JVM is a separate worker: a -D given to gradlew never reaches it, so the strict mode of CiteEnseignesTest
+    // (a sign never placed fails instead of being skipped) is forwarded here, off unless the integration pass asks for it
+    systemProperty "interregne.enseignes.strict", System.getProperty("interregne.enseignes.strict", "false")
     testLogging {
         events "failed"
         exceptionFormat "short"

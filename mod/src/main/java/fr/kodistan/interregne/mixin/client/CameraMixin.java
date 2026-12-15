@@ -1,5 +1,6 @@
 package fr.kodistan.interregne.mixin.client;
 
+import fr.kodistan.interregne.client.arena.giant.GiantCamera;
 import fr.kodistan.interregne.client.camera.AerialCamera;
 import fr.kodistan.interregne.client.war.AssaultCamera;
 import net.minecraft.client.Camera;
@@ -45,6 +46,12 @@ public abstract class CameraMixin
             setRotation(AssaultCamera.yaw(), AssaultCamera.pitch());
             setPosition(position.x, position.y, position.z);
             detached = true;
+        }
+        else if (detached && GiantCamera.framed() && !GiantCamera.shoulderSurfing())
+        {
+            final Camera self = (Camera) (Object) this;
+            final Vec3 position = GiantCamera.offset(level, entity, self.getPosition(), self.getUpVector(), self.getLeftVector());
+            setPosition(position.x, position.y, position.z);
         }
     }
 }

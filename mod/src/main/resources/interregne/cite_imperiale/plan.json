@@ -1096,7 +1096,7 @@
   {
    "ref": 10,
    "name": "Étals du marché",
-   "kind": "marche",
+   "kind": "place",
    "y": 78,
    "arc": [
     0,
@@ -1105,6 +1105,18 @@
     149,
     60,
     120
+   ]
+  },
+  {
+   "ref": 10,
+   "name": "Étals de la fontaine",
+   "kind": "marche",
+   "y": 78,
+   "ring": [
+    0,
+    0,
+    18,
+    25
    ]
   },
   {
@@ -1285,6 +1297,18 @@
     66,
     71,
     86
+   ]
+  },
+  {
+   "ref": 10,
+   "name": "Entrepôts de la Couronne",
+   "kind": "batiment",
+   "y": 76,
+   "rect": [
+    9,
+    61,
+    27,
+    77
    ]
   },
   {

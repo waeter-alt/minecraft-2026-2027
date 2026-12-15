@@ -22,8 +22,10 @@ public final class KitCatalog
 
     /**
      * @param boxes hitbox boxes (x1, y1, z1, x2, y2, z2 in 0..16) for a block facing north; empty for a full block
+     * @param seat  whether a player sits on it with a right click ({@code "assise"} in the json)
      */
-    public record Entry(String id, String kind, String name, String base, int light, float hardness, String sound, List<double[]> boxes)
+    public record Entry(String id, String kind, String name, String base, int light, float hardness, String sound, List<double[]> boxes,
+                        boolean seat)
     {
     }
 
@@ -54,7 +56,7 @@ public final class KitCatalog
             }
             entries.add(new Entry(o.get("id").getAsString(), o.get("kind").getAsString(), o.get("name").getAsString(),
               o.has("base") ? o.get("base").getAsString() : null, o.get("light").getAsInt(), o.get("hardness").getAsFloat(),
-              o.get("sound").getAsString(), boxes));
+              o.get("sound").getAsString(), boxes, o.has("assise") && o.get("assise").getAsBoolean()));
         }
         return entries;
     }

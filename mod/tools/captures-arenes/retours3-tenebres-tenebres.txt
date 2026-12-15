@@ -1,0 +1,13 @@
+# Poses RouteShot du noir de la Panne (retours 3, critère 11) : nom x y z yaw pitch [heure]
+# Depuis mod/, sous heavy.sh, une fois avec Solas et une fois sans :
+#   SOLAS=1 ARENES=tenebres POSES_FICHIER=tools/captures-arenes/retours3-tenebres-tenebres.txt bash ../atelier/scripts/controle-routeshot.sh
+#   ARENES=tenebres POSES_FICHIER=tools/captures-arenes/retours3-tenebres-tenebres.txt bash ../atelier/scripts/controle-routeshot.sh
+# (changer OUT entre les deux). Un spectateur ne prend pas la Flamme : la vue du porteur se prouve au PlayDriver
+# (mod/docs/arenes-retours-3/tenebres.md).
+#! passe|noir|noir-|oui|blackoutDuration=600|arene dev evenement panne actif||100
+noir-joueur-cour 18 88.7 18 135 0 18000
+noir-joueur-ruines -20 88.6 10 -60 0
+noir-flamme-loin 0 90 -8 0 5
+noir-flamme-pres 0 90 -3 0 0
+#! passe|onde|onde-|oui|blackoutDuration=600|arene dev evenement panne actif;arene dev gimmick onde|arene dev gimmick onde|400
+onde-joueur-cour 18 88.7 18 135 0 18000

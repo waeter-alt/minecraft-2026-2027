@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "#rogues:spell_book/rogue",
+      "required": false
+    }
+  ]
+}

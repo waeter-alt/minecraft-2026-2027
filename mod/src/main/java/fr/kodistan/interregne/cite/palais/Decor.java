@@ -188,7 +188,7 @@ final class Decor
             p.set(cx, y + 4, cz, Pen.GEMME.get());
             for (final Direction d : Direction.Plane.HORIZONTAL)
             {
-                p.set(cx + d.getStepX(), y + 1, cz + d.getStepZ(), Pen.BEC.facing(d));
+                p.bec(cx + d.getStepX(), y + 1, cz + d.getStepZ(), d);
             }
         }
     }

@@ -1,0 +1,44 @@
+# [claude-build] poses RouteShot de la Jungle suspendue (arene_pvp_jungle.py) : nom x y z yaw pitch [heure]
+# dimension=interregne:arene_jungle. Prises en premiere personne par .claude/oneshot/arenes-gameplay/controle-routeshot.sh
+# Poses nid_*_interieur : dans le nid, oeil a sol + 1,5 (pieds sous le sol de la zone, sinon la zone repousse le
+# spectateur qui a rejoint l'arene), face au guichet et a son guichetier.
+ensemble_sud 0 318 92 180 28 6000
+ensemble_est 96 304 10 90 20
+ensemble_haut 0 360 1 180 89
+nid_est_interieur 57.5 274.5 -1.5 -21.8 7.4
+nid_est_vue_arene 54.5 274.6 0.5 90.0 22
+nid_est_depuis_arene 40.5 258.6 0.5 -90 -28
+nid_sud_interieur -2.5 274.5 57.5 -68.2 7.4
+nid_sud_vue_arene -0.5 274.6 54.5 180.0 22
+nid_sud_depuis_arene -0.5 258.6 41.5 0 -28
+nid_ouest_interieur -57.5 274.5 -1.5 21.8 7.4
+nid_ouest_vue_arene -54.5 274.6 0.5 -90.0 22
+nid_ouest_depuis_arene -41.5 258.6 0.5 90 -28
+nid_nord_interieur -1.5 274.5 -57.5 -111.8 7.4
+nid_nord_vue_arene 0.5 274.6 -54.5 0.0 22
+nid_nord_depuis_arene 0.5 258.6 -41.5 180 -28
+relique_sommet 10.5 316 3.5 135 25
+fromager_pied 18.5 262 -2.5 90 -20
+tremplin_0_penche 17.325225734784514 279.2 -17.50900919099447 70 5
+tremplin_1_fourche -14.491163456504745 268.2 27.269910503345788 -86 5
+tremplin_2_bossu 25.93655639204172 274.2 14.866313281256847 29 5
+# Orage tenu actif (10 min), un eclair de plus toutes les 2 s en plus de ceux de l'Orage (sur le plus haut, sinon sur
+# un ancrage des cimes), relique apparue a son socle au sommet du fromager
+#! passe|orage|orage_|oui|stormDuration=600|arene dev evenement orage actif;arene dev objectif relique|arene dev gimmick eclair|40
+orage_vue 30 300 40 160 8 6000
+orage_cimes 10.5 316 3.5 135 -5 6000
+orage_fromager 18.5 262 -2.5 90 -35 6000
+orage_ensemble 0 318 92 180 6 6000
+orage_relique_socle 10.5 316 3.5 135 25
+# Relique portee par le spectateur, sans Orage (un eclair la lui ferait lacher) : la premiere pose est sur son socle,
+# au sommet du fromager, ou il la ramasse (hors zone sure, sinon elle tombe aussitot), tenue 10 min sans compter de prise
+#! passe|porteur|porteur_|oui|carrierHoldSeconds=600|arene dev objectif relique||
+porteur_socle 4.5 314.5 -2.5 180 30 6000
+porteur_sommet 4.5 316 1.5 180 30
+porteur_vue_fromager 18.5 300 -2.5 90 10
+# Benediction du Fromager : le porteur beni, aura doree visible de partout, plane sans jauge
+#! passe|benediction|benediction_|oui|carrierHoldSeconds=600|arene dev objectif relique||
+benediction_socle 4.5 314.5 -2.5 180 30 6000
+benediction_aura 4.5 316 1.5 180 5
+benediction_vue_fromager 18.5 285 -2.5 90 -10
+benediction_ensemble 0 318 92 180 6

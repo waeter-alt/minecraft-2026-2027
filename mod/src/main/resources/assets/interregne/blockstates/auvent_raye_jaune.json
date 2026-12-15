@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "interregne:block/auvent_raye_jaune"
+    },
+    "facing=east": {
+      "model": "interregne:block/auvent_raye_jaune",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "interregne:block/auvent_raye_jaune",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "interregne:block/auvent_raye_jaune",
+      "y": 270
+    }
+  }
+}

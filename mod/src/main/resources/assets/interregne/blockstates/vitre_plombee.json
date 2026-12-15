@@ -1,0 +1,52 @@
+{
+  "variants": {
+    "east=false,north=false,south=false,west=false": {
+      "model": "interregne:block/vitre_plombee_seul"
+    },
+    "east=false,north=true,south=false,west=false": {
+      "model": "interregne:block/vitre_plombee_n"
+    },
+    "east=true,north=false,south=false,west=false": {
+      "model": "interregne:block/vitre_plombee_e"
+    },
+    "east=true,north=true,south=false,west=false": {
+      "model": "interregne:block/vitre_plombee_ne"
+    },
+    "east=false,north=false,south=true,west=false": {
+      "model": "interregne:block/vitre_plombee_s"
+    },
+    "east=false,north=true,south=true,west=false": {
+      "model": "interregne:block/vitre_plombee_ns"
+    },
+    "east=true,north=false,south=true,west=false": {
+      "model": "interregne:block/vitre_plombee_es"
+    },
+    "east=true,north=true,south=true,west=false": {
+      "model": "interregne:block/vitre_plombee_nes"
+    },
+    "east=false,north=false,south=false,west=true": {
+      "model": "interregne:block/vitre_plombee_w"
+    },
+    "east=false,north=true,south=false,west=true": {
+      "model": "interregne:block/vitre_plombee_nw"
+    },
+    "east=true,north=false,south=false,west=true": {
+      "model": "interregne:block/vitre_plombee_ew"
+    },
+    "east=true,north=true,south=false,west=true": {
+      "model": "interregne:block/vitre_plombee_new"
+    },
+    "east=false,north=false,south=true,west=true": {
+      "model": "interregne:block/vitre_plombee_sw"
+    },
+    "east=false,north=true,south=true,west=true": {
+      "model": "interregne:block/vitre_plombee_nsw"
+    },
+    "east=true,north=false,south=true,west=true": {
+      "model": "interregne:block/vitre_plombee_esw"
+    },
+    "east=true,north=true,south=true,west=true": {
+      "model": "interregne:block/vitre_plombee_nesw"
+    }
+  }
+}

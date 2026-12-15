@@ -1,0 +1,197 @@
+# Chantier cite-b2a : poses RouteShot des preuves (T10, 2026-12-08). Format « name x y z yaw pitch [time] » (format RouteShot
+# shots=), coordonnées du MONDE : x monde = x plan + 3000, z identique. Une pose par ligne ; « time » (6000 midi, 18000 minuit)
+# reste valable pour les poses suivantes.
+# Deux listes séparées par « # === monde: <nom> === ». Captures sur des copies jetables seulement (_shot_b2a, copie de Cite_b2a
+# régénéré par tools/cite_test_world.sh, jamais publié ; _shot_80, copie de Cite_test_80 pour les « avant »).
+# Images en JPG qualité 88 dans mod/docs/img/cite-b2a/<monde>/<name>.jpg.
+#
+# Hauteurs : y = sommet de la colonne (heightmap MOTION_BLOCKING_NO_LEAVES, lue dans la save) + 2,62 (hauteur d'yeux), plus
+# l'écart des vues hautes (ciel_place +58, porte_sud_haut +20, terrasses_haut_ouest +25). Sous l'avant-porte, le sommet de la
+# colonne est son toit : les poses porte_sud_* de z ≥ 160 prennent le sol de la barbacane (Y -34), lu dans les blocs.
+# Les poses crieur, aubergiste et salle_portails* viennent de build/cite-poses-services.txt (CiteVendorPoses, JUnit) ; les gros plans
+# etal_* (tour 2) de build/cite-poses-etals.txt, écrit par le même test.
+#
+# Ce que chaque pose prouve (conception docs/oneshot/cite-b2a-conception.md) :
+# - §2.7 / §3.3 sortie sud : porte_sud_face (depuis le pont), porte_sud_marche_z230 / z200 / z165 (en marchant, à hauteur
+#   d'yeux), porte_sud_dos (côté ville), porte_sud_haut (vue d'ensemble, tours à bec et salle de garde) ;
+#   tours de près : voir le tour 2 plus bas (tour_flanc_ouest_pres depuis le pré, tour_angle_no depuis le chemin de ronde) ; au tour 1,
+#   tour_flanc_ouest_ville cadrait surtout la courtine et une maison cachait tour_angle_no (image remplacée) ;
+#   tour_flanc_ouest_campagne reste une vue d'ensemble du flanc ouest.
+#   courtine en coupe : voir le tour 2 (courtine_coupe, courtine_coupe_biais : une vraie coupe en jeu). courtine_coupe_poterne_so
+#   n'est qu'une vue de la poterne SO, pas une coupe ; les coupes de MurailleVueTest (img/cite-b2a/murailles/) sont hors jeu,
+#   en couleurs approchées. vis_dessous : l'escalier à vis de la tour d'angle NO vu d'en bas (avant l'éclairage de 52c10e36 ;
+#   après : img/cite-b2a/tour-lumiere/).
+# - §4.3 transitions : porte_ville_ouest_place (la pose de la capture 09 : depuis la place, face au percement du V ouest,
+#   plan (-82, -36)), porte_ville_ouest_terrasse (vue de dos, depuis la terrasse), porte_ville_est_place. Les mêmes poses
+#   dans _shot_80 donnent l'« avant ».
+# - §5.3 / §6.6 place : ciel_place (verticale, 58 blocs au-dessus de la place), facade_hdv et facade_casino (depuis l'anneau,
+#   regard sud), etal_* (les 8 étals de près : refaits au tour 2, voir plus bas), crieur.
+# - §7.3 auberge : aubergiste (l'aubergiste derrière son comptoir) ; l'écran de vente est en UiShot (img/cite-b2a/uishot/).
+# - §8.4 terrasses : rue_terrasse_ouest et _est (rue des terrasses à huttes, regard vers le rempart, pose 4 de la passation de
+#   la réduction), terrasses_haut_ouest. Vue du ciel avant/après (critère 6) : tools/cite_map.sh (scénario citemap,
+#   1 pixel par bloc, même boîte pour les deux mondes) sur Cite_test_80 et Cite_b2a, rangée dans
+#   img/cite-b2a/ciel_Cite_test_80.png et ciel_Cite_b2a.png ; recadrage x3 des deux quartiers (plan x -225..-35 et
+#   35..225, z -175..100, nord en haut) côte à côte : img/cite-b2a/ciel_quartier_ouest_avant_apres.png et _est_.
+#   Lecture (cartes du tour 1, avant b9d05e1a) : les maisons gardées se groupaient ; b9d05e1a les répartit en damier le
+#   long des rues, et ces deux cartes n'ont pas été refaites depuis. La répartition est à faire juger par Duncan.
+# - §9.5 salle des portails : salle_portails (depuis l'escalier, regard vers l'estrade) et salle_portails_portier.
+# - §10.2 bancs : RouteShot ne sait pas asseoir le joueur (spectateur, téléporté à chaque pose). Les captures d'un joueur
+#   assis puis relevé ont été prises avec PlayDriver (ac992811) : banc_assis_dos.jpg, banc_assis_face.jpg, banc_releve.jpg,
+#   déroulé dans banc_onglet_playdriver.txt ; plus le GameTest KitTests.sitOnBenchThenStandUp.
+# - §11.2 bornes et lampadaires : axe_sud_z100, diagonale_so, croissant_lampadaires et les poses _nuit du tour 1 ont été
+#   prises sous Complementary Unbound, écarté par Duncan au profit de Solas et retiré de l'environnement (1d0cfb00) ;
+#   croissant_lampadaires montre le canal et l'escalier de l'église, pas une rue de bornes. La rue de bornes est au tour 2
+#   (rue_bornes, rue_bornes_nuit), sans shader : aucun shaderpack n'est plus installé et Solas n'est pas dans le dépôt.
+# - §12.2 onglet créatif : capture PlayDriver onglet_creatif_cite.jpg (ac992811), cible UiShot creatif (d5d8245b), et
+#   KitTests.citeTabHoldsEveryCiteItem.
+# - Piège RouteShot : les premières poses d'un passage sortent décalées. Les poses chauffe_* sont à jeter.
+
+# === monde: Cite_b2a ===
+chauffe_1 3000.0 -23.38 27.0 180 0 6000
+chauffe_2 3000.0 -23.38 28.0 180 0
+chauffe_3 3000.0 -23.38 29.0 180 0
+porte_sud_face 3000.0 -31.38 240.0 180 -8
+porte_sud_marche_z230 3000.0 -31.38 230.0 180 0
+porte_sud_marche_z200 3000.0 -31.38 200.0 180 0
+porte_sud_marche_z165 3000.0 -31.38 165.0 180 -5
+# porte_sud_dos (tour 1, avant le revers de bf724a4b ; reprise au tour 2)
+porte_sud_haut 3030.0 -17.38 205.0 150 15
+tour_flanc_ouest_ville 2843.1 -19.38 -11.1 73.8 -30
+tour_flanc_ouest_campagne 2793.2 -34.38 3.3 -106.2 -25
+# tour_angle_no 2810.0 -15.38 -140.0 135.8 -25  (tour 1 : une maison masquait la tour ; image remplacée au tour 2)
+courtine_coupe_poterne_so 2903.1 -30.38 134.1 -166 0
+porte_ville_ouest_place 2930.5 -23.38 -30.2 115.3 0
+porte_ville_ouest_terrasse 2905.3 -19.38 -42.2 -64.7 0
+porte_ville_est_place 3069.5 -23.38 -30.2 -115.5 0
+ciel_place 3000.0 34.62 10.0 180 90
+facade_hdv 3044.5 -23.38 -3.0 0 -5
+facade_casino 2954.5 -23.38 -3.0 0 -5
+rue_terrasse_ouest 2905.0 -19.38 -60.0 90 0
+rue_terrasse_est 3095.0 -19.38 -60.0 -90 0
+terrasses_haut_ouest 2905.0 5.62 -60.0 90 20
+axe_sud_z100 2999.0 -28.38 100.0 180 0
+diagonale_so 2936.0 -28.38 92.0 180 0
+croissant_lampadaires 3000.0 -24.38 -30.0 90 0
+# (etal_* du tour 1 : remplacés par le tour 2 plus bas, images écrasées ; leurs _nuit retirées)
+crieur 3002.5 -23.4 19.5 -146.3 8.2
+aubergiste 2924.5 -22.4 15.5 14.0 7.2
+salle_portails 2966.5 -25.4 -89.5 0.0 6.0
+salle_portails_portier 2966.5 -25.4 -88.5 -161.6 -8.6
+vis_dessous 2778.5 7.62 -174.5 90 -80
+porte_sud_face_nuit 3000.0 -31.38 240.0 180 -8 18000
+porte_sud_marche_z230_nuit 3000.0 -31.38 230.0 180 0
+porte_sud_marche_z200_nuit 3000.0 -31.38 200.0 180 0
+porte_sud_marche_z165_nuit 3000.0 -31.38 165.0 180 -5
+# porte_sud_dos_nuit (idem)
+porte_sud_haut_nuit 3030.0 -17.38 205.0 150 15
+tour_flanc_ouest_ville_nuit 2843.1 -19.38 -11.1 73.8 -30
+tour_flanc_ouest_campagne_nuit 2793.2 -34.38 3.3 -106.2 -25
+# tour_angle_no_nuit (tour 1, retirée : même défaut)
+courtine_coupe_poterne_so_nuit 2903.1 -30.38 134.1 -166 0
+porte_ville_ouest_place_nuit 2930.5 -23.38 -30.2 115.3 0
+porte_ville_ouest_terrasse_nuit 2905.3 -19.38 -42.2 -64.7 0
+porte_ville_est_place_nuit 3069.5 -23.38 -30.2 -115.5 0
+ciel_place_nuit 3000.0 34.62 10.0 180 90
+facade_hdv_nuit 3044.5 -23.38 -3.0 0 -5
+facade_casino_nuit 2954.5 -23.38 -3.0 0 -5
+rue_terrasse_ouest_nuit 2905.0 -19.38 -60.0 90 0
+rue_terrasse_est_nuit 3095.0 -19.38 -60.0 -90 0
+terrasses_haut_ouest_nuit 2905.0 5.62 -60.0 90 20
+axe_sud_z100_nuit 2999.0 -28.38 100.0 180 0
+diagonale_so_nuit 2936.0 -28.38 92.0 180 0
+croissant_lampadaires_nuit 3000.0 -24.38 -30.0 90 0
+crieur_nuit 3002.5 -23.4 19.5 -146.3 8.2
+aubergiste_nuit 2924.5 -22.4 15.5 14.0 7.2
+salle_portails_nuit 2966.5 -25.4 -89.5 0.0 6.0
+salle_portails_portier_nuit 2966.5 -25.4 -88.5 -161.6 -8.6
+vis_dessous_nuit 2778.5 7.62 -174.5 90 -80
+
+# === monde: Cite_b2a, tour 2 (2026-12-09) ===
+# Monde Cite_b2a régénéré à 22:58 (après b870184e, bf724a4b, 994c9318), copies jetables _shot_b2a_t2. Le client passe en
+# champ de vision 70° (fov:0.0 dans run/client/options.txt, rétabli à 0.65 après) : à 96°, les étals à 4 blocs paraissaient
+# à 10. Trois passages RouteShot (size=1600x900, distance=12) ; images 960×540, JPG 88.
+# - etal_* : build/cite-poses-etals.txt (CiteVendorPoses.stallCloseUp) : sur l'axe de l'étal (il regarde la fontaine, pas la
+#   direction cardinale du marchand), à 3,6 à 4,2 blocs du marchand, visée sur les caisses ; tout le cadre à 70° est vérifié
+#   (aucun bloc à moins de 2,3 blocs hors sol, aucun autre PNJ à moins de 4,5 blocs dans le cadre, ni à moins d'1 bloc),
+#   puis contre-vérifié dans la save (blocs et entités). Image = recadrage central 960×540 de la capture 1600×900 (champ
+#   équivalent ≈ 45° en vertical), décalé de 170 px pour etal_boulanger (un figurant au bord droit).
+#   etal_fromager : un passant s'était placé devant le comptoir à la pose calculée ; l'image vient de la variante en biais
+#   etal_fromager_g (passage 2), recadrée.
+# - Remparts : tour_flanc_ouest_pres (depuis l'extérieur, à 14 blocs au-dessus du pré, passage 3), tour_angle_no (depuis le
+#   chemin de ronde du mur ouest, passage 2), tour_angle_no_ensemble (vue d'ensemble de l'extérieur, passage 3).
+#   courtine_coupe / courtine_coupe_biais : VRAIE coupe en jeu. La copie jetable reçoit un datapack (coupe_b2a) et la requête
+#   RouteShot lance « forceload add 2794 -78 2815 -63 ; schedule function coupe:couper 200t », qui retire
+#   « fill 2794 -21 -78 2815 12 -63 air » : une tranche de 16 blocs de la courtine ouest. On voit la section en z -62 (vue de
+#   face, passage 1) et en biais depuis le pré (passage 2). Le monde de test, lui, n'est pas coupé.
+# - porte_sud_dos / _nuit : le revers refait (bf724a4b), même pose qu'au tour 1.
+# - rue_bornes / _nuit : la rangée de bornes du côté est de la place (bornes en x 3030 à 3060, z 12), regard est, sans
+#   shader (aucun n'est installé ; Solas n'est pas dans le dépôt).
+# Passage 1
+chauffe_1 3000.0 -23.38 27.0 180 0 6000
+chauffe_2 3000.0 -23.38 28.0 180 0
+chauffe_3 3000.0 -23.38 29.0 180 0
+etal_fruitier 3017.1 -23.4 5.4 -72.4 15.8
+etal_maraicher 3013.7 -23.4 11.2 -50.7 15.8
+etal_fromager 3008.4 -23.4 15.6 -35.9 15.7
+etal_boucher 2991.6 -23.4 15.6 35.9 15.7
+etal_volailler 2986.3 -23.4 11.2 50.7 15.8
+etal_poissonnier 2982.9 -23.4 5.4 72.4 15.8
+etal_epicier 2990.2 -23.4 -13.3 140.1 13.6
+etal_boulanger 3009.8 -23.4 -13.3 -140.1 13.6
+porte_sud_dos 3000.0 -30.38 128.0 0 -8
+rue_bornes 3025.5 -23.38 10.5 -87.5 8
+courtine_coupe 2808.5 -12.5 -77.5 0 0
+porte_sud_dos_nuit 3000.0 -30.38 128.0 0 -8 18000
+rue_bornes_nuit 3025.5 -23.38 10.5 -87.5 8
+# Passage 2 (même coupe)
+tour_angle_no 2788.5 1.62 -131.5 164.4 -22 6000
+etal_fromager_g 3007.4 -23.38 16.6 -58.9 15.6
+courtine_coupe_biais 2790.5 -16.0 -77.5 -47.6 -10
+# Passage 3 (sans coupe)
+tour_flanc_ouest_pres 2790.5 -22.0 -12.5 -76.8 -27
+tour_angle_no_ensemble 2715.5 -14.0 -210.5 -59.5 -17
+
+# === monde: Cite_test_80 ===
+chauffe_1 3000.0 -23.38 27.0 180 0
+chauffe_2 3000.0 -23.38 28.0 180 0
+chauffe_3 3000.0 -23.38 29.0 180 0
+porte_sud_face 3000.0 -31.38 240.0 180 -8
+porte_sud_dos 3000.0 -30.38 128.0 0 -8
+porte_ville_ouest_place 2930.5 -23.38 -30.2 115.3 0
+porte_ville_ouest_terrasse 2905.3 -19.38 -42.2 -64.7 0
+ciel_place 3000.0 34.62 10.0 180 90
+rue_terrasse_ouest 2905.0 -19.38 -60.0 90 0
+terrasses_haut_ouest 2905.0 5.62 -60.0 90 20
+tour_flanc_ouest_ville 2843.1 -19.38 -11.1 73.8 -30
+
+# === hors RouteShot ===
+# murailles/ : vues et coupes hors jeu de MurailleVueTest (couleurs approchées)
+#   coupe-courtine-est-1.jpg
+#   coupe-courtine-est-2.jpg
+#   coupe-porte-x.jpg
+#   coupe-tour-coin-x.jpg
+#   coupe-tour-flanc-x.jpg
+#   courtine-est-face-r0.jpg
+#   porte-chatelet-r0.jpg
+#   porte-chatelet-r1.jpg
+#   porte-ville-1-r0.jpg
+#   porte-ville-1-r1.jpg
+#   porte-ville-2-r0.jpg
+#   tour-coin-r0.jpg
+#   tour-flanc-r0.jpg
+# uishot/ : UiShot sur une copie de SandboxV2, screen=boutique:aubergiste,portails, échelles 2, 3, 4
+#   boutique-aubergiste-categorie_1553x1011_s2.jpg
+#   boutique-aubergiste-categorie_1553x1011_s3.jpg
+#   boutique-aubergiste-categorie_1553x1011_s4.jpg
+#   boutique-aubergiste-revente_1553x1011_s2.jpg
+#   boutique-aubergiste-revente_1553x1011_s3.jpg
+#   boutique-aubergiste-revente_1553x1011_s4.jpg
+#   boutique-aubergiste-riche_1553x1011_s2.jpg
+#   boutique-aubergiste-riche_1553x1011_s3.jpg
+#   boutique-aubergiste-riche_1553x1011_s4.jpg
+#   boutique-aubergiste_1553x1011_s2.jpg
+#   boutique-aubergiste_1553x1011_s3.jpg
+#   boutique-aubergiste_1553x1011_s4.jpg
+#   portails_1553x1011_s2.jpg
+#   portails_1553x1011_s3.jpg
+#   portails_1553x1011_s4.jpg

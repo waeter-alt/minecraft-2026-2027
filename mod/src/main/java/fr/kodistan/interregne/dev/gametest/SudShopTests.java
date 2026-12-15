@@ -33,7 +33,8 @@ import java.util.UUID;
 /**
  * The south's two service vendors on a real server ({@code ./gradlew runGameTestServer}): the smith repairs for the price of
  * the missing durability and nothing else is touched, nothing to repair costs nothing; the stable-master hands over a
- * tamed, saddled, named horse with the stats of its line, takes exactly its price, and stops after three horses.
+ * tamed, saddled, named horse with the stats of its line, takes exactly its price, and stops after three horses, one horse
+ * per click whatever count the click asks.
  */
 @GameTestHolder(InterregneMod.MODID)
 @PrefixGameTestTemplate(false)
@@ -85,6 +86,11 @@ public final class SudShopTests
 
     private static void buy(final ServerPlayer player, final ShopkeeperEntity vendor, final int index)
     {
+        buy(player, vendor, index, 1);
+    }
+
+    private static void buy(final ServerPlayer player, final ShopkeeperEntity vendor, final int index, final int count)
+    {
         final IPayloadContext context = (IPayloadContext) Proxy.newProxyInstance(SudShopTests.class.getClassLoader(), new Class<?>[] {IPayloadContext.class},
           (proxy, method, args) -> {
               if (method.getName().equals("player"))
@@ -93,7 +99,7 @@ public final class SudShopTests
               }
               throw new UnsupportedOperationException(method.getName());
           });
-        ShopService.onAction(new ShopActionPayload(vendor.getId(), ShopActionPayload.BUY, index), context);
+        ShopService.onAction(new ShopActionPayload(vendor.getId(), ShopActionPayload.BUY, index, count, ShopActionPayload.NO_QUOTE), context);
     }
 
     private static void expect(final GameTestHelper helper, final long expected, final long actual, final String what)
@@ -212,6 +218,28 @@ public final class SudShopTests
               h -> player.getUUID().equals(h.getOwnerUUID())).size();
             expect(helper, SudShops.MAX_HORSES, horses, "horses after five purchases");
             expect(helper, 10_000 - 100L * SudShops.MAX_HORSES, purse(helper, player), "purse after the refused purchases");
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = "empty")
+    public static void horsesAreBoughtOneAtATime(final GameTestHelper helper)
+    {
+        final ShopkeeperEntity master = vendor(helper, SudShops.STABLE, List.of(new ShopCatalog.Offer(0, new ItemStack(Items.SADDLE), 100, -1, 0)));
+        final ServerPlayer player = customer(helper, 10_000);
+        buy(player, master, 0, 64);
+        final int first = helper.getLevel().getEntitiesOfClass(AbstractHorse.class, new AABB(player.blockPosition()).inflate(8),
+          h -> player.getUUID().equals(h.getOwnerUUID())).size();
+        expect(helper, 1, first, "horses after one click asking for 64");
+        for (int i = 0; i < 4; i++)
+        {
+            buy(player, master, 0, 64);
+        }
+        helper.runAfterDelay(2, () -> {
+            final int horses = helper.getLevel().getEntitiesOfClass(AbstractHorse.class, new AABB(player.blockPosition()).inflate(8),
+              h -> player.getUUID().equals(h.getOwnerUUID())).size();
+            expect(helper, SudShops.MAX_HORSES, horses, "horses after five clicks asking for 64");
+            expect(helper, 10_000 - 100L * SudShops.MAX_HORSES, purse(helper, player), "purse after the horses bought one at a time");
             helper.succeed();
         });
     }

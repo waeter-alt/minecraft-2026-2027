@@ -6,6 +6,14 @@ package fr.kodistan.interregne.music;
 public enum MusicSource
 {
     /**
+     * A mini-game in progress (the archery range...): its track, looped, over everything else, the city included.
+     */
+    MINIGAME("Mini-jeu"),
+    /**
+     * Inside a PvP arena: its own pool, over the city and the colonies.
+     */
+    ARENE("Arène"),
+    /**
      * The imperial city: one theme, looped, over everything else.
      */
     CITY("Cité impériale"),

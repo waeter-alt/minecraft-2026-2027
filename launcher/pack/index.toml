@@ -62,8 +62,16 @@ hash = "0e00f2be4d0a79bf6c1df7776f594bb04ec959eed591d05fc6bc36c56ede469a"
 preserve = true
 
 [[files]]
+file = "config/kirriscasino.json"
+hash = "22a7e25ffd5ffbbbb568a3da479e6a9c284e2723acc6321653dd723d8576afc3"
+
+[[files]]
 file = "config/particular-common.toml"
 hash = "b7de211ece2532797292aa52e091b95b9b14049d87d7ff5f9ff5565b64df2330"
+
+[[files]]
+file = "config/spell_engine/hud_config.json"
+hash = "c65a253cac2640328ae5712e74c6ab660940236370757f71a70c42599a6f5be1"
 
 [[files]]
 file = "config/spell_engine/server.json5"
@@ -71,7 +79,52 @@ hash = "1fc9009b102848824861b1ce4f5d68e9155edfb6d73f44533bfef65b140332bb"
 
 [[files]]
 file = "interregne/musiques/assets/interregne/sounds.json"
-hash = "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"
+hash = "4120eef73a3ceeb1e3d6158f589dcedcff25443314e84e187598a3323a94b363"
+
+[[files]]
+file = "interregne/musiques/assets/interregne/sounds/music/arene/blizzard_kalopsia.ogg.pw.toml"
+hash = "e12d29a6829bf71a24fa3a0769f01dbf2d10654f85b5e7c7f67e5e4427ee70a7"
+metafile = true
+
+[[files]]
+file = "interregne/musiques/assets/interregne/sounds/music/arene/karacho.ogg.pw.toml"
+hash = "07e051d9cf63cd60a599278fad6f7dbb3180d51de82d252539ff5132700b4ea9"
+metafile = true
+
+[[files]]
+file = "interregne/musiques/assets/interregne/sounds/music/arene/megalomaniac.ogg.pw.toml"
+hash = "1091947a6afc2a89648eaf15271697baa05e467d4638c562851c6c583a86aeb5"
+metafile = true
+
+[[files]]
+file = "interregne/musiques/assets/interregne/sounds/music/arene/spider_eggs.ogg.pw.toml"
+hash = "85365f477037b9fb17216047431142ed0303678960fa10df3408a32ca394d194"
+metafile = true
+
+[[files]]
+file = "interregne/musiques/assets/interregne/sounds/music/arene/starjunk_grimestar.ogg.pw.toml"
+hash = "7ab0a1874b3e088b739a68c3f3936a620fe0ee286db6d8d456babb2e765255bf"
+metafile = true
+
+[[files]]
+file = "interregne/musiques/assets/interregne/sounds/music/arene/starjunk_groove_district.ogg.pw.toml"
+hash = "d398ca6c16b4ed3a225cd36ac4e408f1b87df5f00884465979e0880b381506ed"
+metafile = true
+
+[[files]]
+file = "interregne/musiques/assets/interregne/sounds/music/arene/starjunk_lx_777.ogg.pw.toml"
+hash = "2bd4b218596c72c1489f09ac68cdf1dc0f0433575509828c29c7e318c78450ff"
+metafile = true
+
+[[files]]
+file = "interregne/musiques/assets/interregne/sounds/music/cite/commons_classic.ogg.pw.toml"
+hash = "d0033abc138d66450731324b94cda3c8efc32132b008b063a15b4acd63d5d65e"
+metafile = true
+
+[[files]]
+file = "interregne/musiques/assets/interregne/sounds/music/minijeu/stand_de_tir.ogg.pw.toml"
+hash = "c1e8ed9592e57821ff19308175f2c256f3f59b6c4c0b9723a1b1219ebe1fb54c"
+metafile = true
 
 [[files]]
 file = "interregne/musiques/pack.mcmeta"
@@ -110,6 +163,16 @@ metafile = true
 [[files]]
 file = "mods/arsenal-rpg-series.pw.toml"
 hash = "475ab7a03580aa951ccad440bf2ff8091bb62be9581f4ac3342d6cdedc1935b4"
+metafile = true
+
+[[files]]
+file = "mods/asyncparticles.pw.toml"
+hash = "df720925ba5fcdb903d5e4c6b83129b0f36471daf431cc0e74de56beaa47d445"
+metafile = true
+
+[[files]]
+file = "mods/atmospherics.pw.toml"
+hash = "ca0aa29213c784db174c018ae8daf197d6d6996075abaff98ead38d6f3b786fe"
 metafile = true
 
 [[files]]
@@ -154,7 +217,7 @@ metafile = true
 
 [[files]]
 file = "mods/create.pw.toml"
-hash = "baa2bfe586cd65994b72dcfd3ef6abbb2a824491e2c86657a26ff305d87f5a44"
+hash = "b9aaadff5300ec35b0f4b62f9d9f5cd08aedf0e6c9ebd8d746b06dfd8a755577"
 metafile = true
 
 [[files]]
@@ -199,7 +262,7 @@ metafile = true
 
 [[files]]
 file = "mods/forgified-fabric-api.pw.toml"
-hash = "dba0b900fb147f4cfbbb9878d65d23abb5e2ac294b6e441b15c3eed72445b9ba"
+hash = "2830daa2c996cbc85c07a8db1122dcbe1e3b5e1801377b123f8d363aca10db7d"
 metafile = true
 
 [[files]]
@@ -279,7 +342,7 @@ metafile = true
 
 [[files]]
 file = "mods/owo-lib.pw.toml"
-hash = "af0978989d598b2d04d1b10cb4fd516ea7bb5c8a5f571723e903d8e7c738bd9a"
+hash = "d01df67efe56dd4d145cbd49d24f74dc4f25e7ba9d9ef43d3e4bc53983127207"
 metafile = true
 
 [[files]]

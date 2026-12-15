@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.dev.gametest;
 
 import com.minecolonies.api.colony.IColony;
+import com.minecolonies.api.colony.permissions.IPermissions;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.commerce.Contract;
 import fr.kodistan.interregne.commerce.Contracts;
@@ -43,6 +44,17 @@ public final class ColonyGoneTests
             case "getName", "toString" -> "colonie-test-" + id;
             case "hashCode" -> id;
             case "equals" -> proxy == args[0];
+            // The refunds tell the colony's members: with players of other tests online, nobody here is one of them
+            case "getPermissions" -> permissions();
+            default -> throw new UnsupportedOperationException(method.getName());
+        });
+    }
+
+    private static IPermissions permissions()
+    {
+        return (IPermissions) Proxy.newProxyInstance(ColonyGoneTests.class.getClassLoader(), new Class<?>[] {IPermissions.class}, (proxy, method, args) -> switch (method.getName())
+        {
+            case "isColonyMember", "hasPermission" -> false;
             default -> throw new UnsupportedOperationException(method.getName());
         });
     }

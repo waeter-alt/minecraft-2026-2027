@@ -1065,7 +1065,7 @@ public final class Contracts extends SavedData
         final long[] path = ImperialRoutes.get(server).pathOf(seller.getID(), market);
         if (path == null || path.length < 2)
         {
-            return "Ouvrez d'abord la route impériale jusqu'au Marché.";
+            return "Ouvrez d'abord la route impériale jusqu'aux Entrepôts de la Couronne.";
         }
         if (quantity < 1 || quantity > maxImperial())
         {
@@ -1113,7 +1113,7 @@ public final class Contracts extends SavedData
     }
 
     /**
-     * The caravan is at the Marché: the crates join the Empire's stock at the price of that moment (each one lowering the
+     * The caravan is at the Entrepôts: the crates join the Empire's stock at the price of that moment (each one lowering the
      * next), and the colony's treasury is paid.
      *
      * @return what was paid.

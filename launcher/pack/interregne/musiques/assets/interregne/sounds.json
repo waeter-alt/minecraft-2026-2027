@@ -1,1 +1,74 @@
-{}
+{
+    "music.minijeu.stand_de_tir": {
+        "sounds": [
+            {
+                "name": "interregne:music/minijeu/stand_de_tir",
+                "stream": true
+            }
+        ]
+    },
+    "music.cite.commons_classic": {
+        "sounds": [
+            {
+                "name": "interregne:music/cite/commons_classic",
+                "stream": true
+            }
+        ]
+    },
+    "music.arene.karacho": {
+        "sounds": [
+            {
+                "name": "interregne:music/arene/karacho",
+                "stream": true
+            }
+        ]
+    },
+    "music.arene.spider_eggs": {
+        "sounds": [
+            {
+                "name": "interregne:music/arene/spider_eggs",
+                "stream": true
+            }
+        ]
+    },
+    "music.arene.megalomaniac": {
+        "sounds": [
+            {
+                "name": "interregne:music/arene/megalomaniac",
+                "stream": true
+            }
+        ]
+    },
+    "music.arene.starjunk_lx_777": {
+        "sounds": [
+            {
+                "name": "interregne:music/arene/starjunk_lx_777",
+                "stream": true
+            }
+        ]
+    },
+    "music.arene.starjunk_grimestar": {
+        "sounds": [
+            {
+                "name": "interregne:music/arene/starjunk_grimestar",
+                "stream": true
+            }
+        ]
+    },
+    "music.arene.starjunk_groove_district": {
+        "sounds": [
+            {
+                "name": "interregne:music/arene/starjunk_groove_district",
+                "stream": true
+            }
+        ]
+    },
+    "music.arene.blizzard_kalopsia": {
+        "sounds": [
+            {
+                "name": "interregne:music/arene/blizzard_kalopsia",
+                "stream": true
+            }
+        ]
+    }
+}

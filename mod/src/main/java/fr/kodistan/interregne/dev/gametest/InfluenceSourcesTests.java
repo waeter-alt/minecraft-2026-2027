@@ -22,8 +22,8 @@ import java.util.UUID;
 
 /**
  * The Influence sources of dealings between players (assault repelled, clan aid, alliance signed, alliance that lasts)
- * on fresh {@link Alliances} and {@link AllyAid} and stand-in colonies with an owner. Influence itself is the real one,
- * on random owners. The assault's own end (repelled or recalled) is left to playtests: only its hook is tested here.
+ * on fresh {@link Alliances} and {@link AllyAid} and stand-in colonies. Influence itself is the real one, kept by colony
+ * id: each gain goes to the colony, whoever its owner is. The assault's own end (repelled or recalled) is left to playtests: only its hook is tested here.
  */
 @GameTestHolder(InterregneMod.MODID)
 @PrefixGameTestTemplate(false)
@@ -37,26 +37,28 @@ public final class InfluenceSourcesTests
     {
     }
 
-    private static IColony colony(final int id, final UUID owner)
+    private static IColony colony(final int id)
     {
-        final IPermissions permissions = (IPermissions) Proxy.newProxyInstance(InfluenceSourcesTests.class.getClassLoader(), new Class<?>[] {IPermissions.class},
-          (proxy, method, args) -> switch (method.getName())
-          {
-              case "getOwner" -> owner;
-              case "hashCode" -> 1;
-              case "equals" -> proxy == args[0];
-              default -> throw new UnsupportedOperationException(method.getName());
-          });
         return (IColony) Proxy.newProxyInstance(InfluenceSourcesTests.class.getClassLoader(), new Class<?>[] {IColony.class}, (proxy, method, args) -> switch (method.getName())
         {
             case "getID" -> id;
             case "getDimension" -> Level.OVERWORLD;
             case "getName", "toString" -> "colonie-test-" + id;
-            case "getPermissions" -> permissions;
             case "hashCode" -> id;
             case "equals" -> proxy == args[0];
             default -> throw new UnsupportedOperationException(method.getName());
         });
+    }
+
+    /** The stand-in ids are shared by every test and the Influence store is the world's: each test starts from zero. */
+    private static MinecraftServer fresh(final GameTestHelper helper, final int... ids)
+    {
+        final MinecraftServer server = helper.getLevel().getServer();
+        for (final int id : ids)
+        {
+            Influence.forget(server, id);
+        }
+        return server;
     }
 
     private static void expect(final GameTestHelper helper, final long expected, final long actual, final String what)
@@ -67,19 +69,17 @@ public final class InfluenceSourcesTests
         }
     }
 
-    /** An assault repelled pays the defender's owner; the attacker's owner gets nothing. With no contingent, no ally is paid. */
+    /** An assault repelled pays the defending colony; the attacker gets nothing. With no contingent, no ally is paid. */
     @GameTest(template = "empty")
     public static void repelledPaysTheDefender(final GameTestHelper helper)
     {
-        final MinecraftServer server = helper.getLevel().getServer();
-        final UUID ownerA = UUID.randomUUID();
-        final UUID ownerB = UUID.randomUUID();
-        final IColony attacker = colony(A, ownerA);
-        final IColony defender = colony(B, ownerB);
+        final MinecraftServer server = fresh(helper, A, B, C);
+        final IColony attacker = colony(A);
+        final IColony defender = colony(B);
 
         InfluenceSources.repelled(server, attacker, defender, new AllyAid(), id -> null);
-        expect(helper, Config.INFLUENCE_REPELLED.get(), Influence.get(server, ownerB), "the defender earns the repelled assault");
-        expect(helper, 0, Influence.get(server, ownerA), "the attacker earns nothing");
+        expect(helper, Config.INFLUENCE_REPELLED.get(), Influence.get(server, B), "the defender earns the repelled assault");
+        expect(helper, 0, Influence.get(server, A), "the attacker earns nothing");
         helper.succeed();
     }
 
@@ -87,13 +87,10 @@ public final class InfluenceSourcesTests
     @GameTest(template = "empty")
     public static void aidPaysTheHelperOncePerAssault(final GameTestHelper helper)
     {
-        final MinecraftServer server = helper.getLevel().getServer();
-        final UUID ownerA = UUID.randomUUID();
-        final UUID ownerB = UUID.randomUUID();
-        final UUID ownerC = UUID.randomUUID();
-        final IColony attacker = colony(A, ownerA);
-        final IColony defender = colony(B, ownerB);
-        final IColony helper1 = colony(C, ownerC);
+        final MinecraftServer server = fresh(helper, A, B, C);
+        final IColony attacker = colony(A);
+        final IColony defender = colony(B);
+        final IColony helper1 = colony(C);
 
         final AllyAid aid = new AllyAid();
         check(helper, aid.refill(C, B, true, cost -> true) == null, "the reserve must fill");
@@ -101,38 +98,35 @@ public final class InfluenceSourcesTests
         aid.engage(B, id -> true, (who, kind) -> new AllyAid.Guest(who, next[0]++, new UUID(0, next[0]), kind));
 
         InfluenceSources.repelled(server, attacker, defender, aid, id -> id == C ? helper1 : null);
-        expect(helper, Config.INFLUENCE_ALLY_AID.get(), Influence.get(server, ownerC), "the helper earns once, not once per soldier");
-        expect(helper, Config.INFLUENCE_REPELLED.get(), Influence.get(server, ownerB), "the defender still earns its own");
-        expect(helper, 0, Influence.get(server, ownerA), "the attacker earns nothing");
+        expect(helper, Config.INFLUENCE_ALLY_AID.get(), Influence.get(server, C), "the helper earns once, not once per soldier");
+        expect(helper, Config.INFLUENCE_REPELLED.get(), Influence.get(server, B), "the defender still earns its own");
+        expect(helper, 0, Influence.get(server, A), "the attacker earns nothing");
 
         // An ally with only a reserve (nothing sent) earns nothing
-        final UUID ownerD = UUID.randomUUID();
         final AllyAid idle = new AllyAid();
         idle.refill(C, B, true, cost -> true);
-        InfluenceSources.repelled(server, attacker, defender, idle, id -> colony(id, ownerD));
-        expect(helper, 0, Influence.get(server, ownerD), "a reserve that stayed home earns nothing");
+        InfluenceSources.repelled(server, attacker, defender, idle, id -> colony(id));
+        expect(helper, Config.INFLUENCE_ALLY_AID.get(), Influence.get(server, C), "a reserve that stayed home earns nothing more");
         helper.succeed();
     }
 
-    /** Signing pays both owners once; breaking and signing again pays nothing; the memory survives a reload. */
+    /** Signing pays both colonies once; breaking and signing again pays nothing; the memory survives a reload. */
     @GameTest(template = "empty")
     public static void signingPaysOncePerPairEvenAfterReload(final GameTestHelper helper) throws ReflectiveOperationException
     {
-        final MinecraftServer server = helper.getLevel().getServer();
-        final UUID ownerA = UUID.randomUUID();
-        final UUID ownerB = UUID.randomUUID();
-        final IColony a = colony(A, ownerA);
-        final IColony b = colony(B, ownerB);
+        final MinecraftServer server = fresh(helper, A, B, C);
+        final IColony a = colony(A);
+        final IColony b = colony(B);
         final Alliances alliances = new Alliances();
 
         InfluenceSources.allianceSigned(server, alliances, a, b);
-        expect(helper, Config.INFLUENCE_ALLIANCE_SIGNED.get(), Influence.get(server, ownerA), "A earns the signing");
-        expect(helper, Config.INFLUENCE_ALLIANCE_SIGNED.get(), Influence.get(server, ownerB), "B earns the signing");
+        expect(helper, Config.INFLUENCE_ALLIANCE_SIGNED.get(), Influence.get(server, A), "A earns the signing");
+        expect(helper, Config.INFLUENCE_ALLIANCE_SIGNED.get(), Influence.get(server, B), "B earns the signing");
 
         // Break, sign again: no second gain
         alliances.doBreak(A, B);
         InfluenceSources.allianceSigned(server, alliances, a, b);
-        expect(helper, Config.INFLUENCE_ALLIANCE_SIGNED.get(), Influence.get(server, ownerA), "no second signing for A");
+        expect(helper, Config.INFLUENCE_ALLIANCE_SIGNED.get(), Influence.get(server, A), "no second signing for A");
 
         // The memory is saved and survives a reload
         final HolderLookup.Provider registries = helper.getLevel().registryAccess();
@@ -141,12 +135,11 @@ public final class InfluenceSourcesTests
         load.setAccessible(true);
         final Alliances reloaded = (Alliances) load.invoke(null, tag, registries);
         InfluenceSources.allianceSigned(server, reloaded, a, b);
-        expect(helper, Config.INFLUENCE_ALLIANCE_SIGNED.get(), Influence.get(server, ownerB), "no second signing after a reload");
+        expect(helper, Config.INFLUENCE_ALLIANCE_SIGNED.get(), Influence.get(server, B), "no second signing after a reload");
 
         // Another pair is a first signing of its own
-        final UUID ownerC = UUID.randomUUID();
-        InfluenceSources.allianceSigned(server, reloaded, a, colony(C, ownerC));
-        expect(helper, Config.INFLUENCE_ALLIANCE_SIGNED.get(), Influence.get(server, ownerC), "a new pair earns its own signing");
+        InfluenceSources.allianceSigned(server, reloaded, a, colony(C));
+        expect(helper, Config.INFLUENCE_ALLIANCE_SIGNED.get(), Influence.get(server, C), "a new pair earns its own signing");
         helper.succeed();
     }
 
@@ -154,28 +147,26 @@ public final class InfluenceSourcesTests
     @GameTest(template = "empty")
     public static void dailyBonusPaysFullDaysOnly(final GameTestHelper helper) throws ReflectiveOperationException
     {
-        final MinecraftServer server = helper.getLevel().getServer();
-        final UUID ownerA = UUID.randomUUID();
-        final UUID ownerB = UUID.randomUUID();
-        final IColony a = colony(A, ownerA);
-        final IColony b = colony(B, ownerB);
+        final MinecraftServer server = fresh(helper, A, B, C);
+        final IColony a = colony(A);
+        final IColony b = colony(B);
         final java.util.function.IntFunction<IColony> colonies = id -> id == A ? a : id == B ? b : null;
         final Alliances alliances = new Alliances();
         final long day = InfluenceSources.DAY_TICKS;
         final long bonus = Config.INFLUENCE_ALLIANCE_DAILY.get();
 
         InfluenceSources.dailyBonus(server, alliances, 1000, colonies);
-        expect(helper, 0, Influence.get(server, ownerA), "no alliance, no bonus");
+        expect(helper, 0, Influence.get(server, A), "no alliance, no bonus");
 
         alliances.doPropose(A, B);
         alliances.doAccept(B, A);
         InfluenceSources.dailyBonus(server, alliances, 1000, colonies);
         InfluenceSources.dailyBonus(server, alliances, 1000 + day - 1, colonies);
-        expect(helper, 0, Influence.get(server, ownerA), "a day not complete pays nothing");
+        expect(helper, 0, Influence.get(server, A), "a day not complete pays nothing");
 
         InfluenceSources.dailyBonus(server, alliances, 1000 + day, colonies);
-        expect(helper, bonus, Influence.get(server, ownerA), "a full day pays A");
-        expect(helper, bonus, Influence.get(server, ownerB), "a full day pays B");
+        expect(helper, bonus, Influence.get(server, A), "a full day pays A");
+        expect(helper, bonus, Influence.get(server, B), "a full day pays B");
 
         // The count survives a reload: the next day is not paid early nor twice
         final HolderLookup.Provider registries = helper.getLevel().registryAccess();
@@ -183,16 +174,16 @@ public final class InfluenceSourcesTests
         load.setAccessible(true);
         final Alliances reloaded = (Alliances) load.invoke(null, alliances.save(new CompoundTag(), registries), registries);
         InfluenceSources.dailyBonus(server, reloaded, 1000 + day + 10, colonies);
-        expect(helper, bonus, Influence.get(server, ownerA), "no second payment right after the first");
+        expect(helper, bonus, Influence.get(server, A), "no second payment right after the first");
 
         // Ten days of gap pay one day, not ten
         InfluenceSources.dailyBonus(server, reloaded, 1000 + day * 11, colonies);
-        expect(helper, bonus * 2, Influence.get(server, ownerA), "a long gap is not made up");
+        expect(helper, bonus * 2, Influence.get(server, A), "a long gap is not made up");
 
         // A broken alliance stops the bonus
         reloaded.doBreak(A, B);
         InfluenceSources.dailyBonus(server, reloaded, 1000 + day * 30, colonies);
-        expect(helper, bonus * 2, Influence.get(server, ownerA), "no bonus once the alliance is broken");
+        expect(helper, bonus * 2, Influence.get(server, A), "no bonus once the alliance is broken");
         helper.succeed();
     }
 

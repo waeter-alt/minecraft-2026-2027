@@ -27,8 +27,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * What the church must hold, beyond the shared checks of CiteStructuresTest: the ten gates, each with the surface of its
- * own portal, the portal keeper in the hall, the bell tower's height, and the files the blocks need.
+ * What the church must hold, beyond the shared checks of CiteStructuresTest: the four gates (the arena of the day and
+ * three dungeons), each with the surface of its own portal, the portal keeper in the hall, the bell tower's height, and the files the blocks need.
  */
 class EgliseBuildTest
 {
@@ -45,7 +45,7 @@ class EgliseBuildTest
     }
 
     @Test
-    void theHallHasTenGatesEachWithItsOwnPortal()
+    void theHallHasFourGatesTheArenaOfTheDayAndThreeDungeons()
     {
         final MemoryCanvas canvas = church();
         final Set<Integer> seen = new HashSet<>();
@@ -58,10 +58,16 @@ class EgliseBuildTest
                 cells[index]++;
             }
         });
-        assertEquals(PortalDefs.COUNT, seen.size(), "portals present: " + seen);
-        for (int i = 0; i < PortalDefs.COUNT; i++)
+        assertEquals(Set.of(0, 7, 8, 9), seen, "the indexes of the portals present, kept from the worlds already generated");
+        assertEquals(42, cells[0], "the arena's surface is the main gate, 7 wide and 6 high");
+        for (final int i : new int[] {7, 8, 9})
         {
-            assertEquals(15, cells[i], "the surface of portal " + i + " is 3 wide and 5 high");
+            assertEquals(15, cells[i], "the surface of dungeon portal " + i + " is 3 wide and 5 high");
+            assertTrue(PortalDefs.byIndex(i).dungeon());
+        }
+        for (int i = 1; i <= 6; i++)
+        {
+            assertTrue(PortalDefs.retired(i) && PortalDefs.byIndex(i) == null, "index " + i + " is a withdrawn arena");
         }
     }
 
@@ -85,13 +91,45 @@ class EgliseBuildTest
         final int[] b = canvas.bounds();
         final int height = b[4] - 84;
         assertTrue(height >= 60 && height <= 72, "the bell tower rises " + height + " blocks above the floor");
-        // Both the tower's clock faces and the groups board are the custom blocks
+        // The tower's clocks: the giant dial on each of the four faces, and the block of the hands turned by the game time,
+        // the north one included (reliquat B2 R10: its dial is lifted into the belfry, over the nave's ridge)
         final int[] counts = new int[3];
+        final List<String> hidden = new ArrayList<>();
+        final java.util.Set<net.minecraft.core.Direction> dials = java.util.EnumSet.noneOf(net.minecraft.core.Direction.class);
+        final java.util.Set<net.minecraft.core.Direction> hands = java.util.EnumSet.noneOf(net.minecraft.core.Direction.class);
         canvas.forEach((x, y, z, s) -> {
             final String path = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(s.getBlock()).getPath();
-            if (path.equals("cadran_horloge"))
+            if (s.getBlock() instanceof fr.kodistan.interregne.cite.kit.GeantBlock g && g.piece().equals("cadran_clocher"))
+            {
+                dials.add(s.getValue(fr.kodistan.interregne.cite.kit.GeantBlock.FACING));
+            }
+            else if (path.equals(HorlogeBlock.CLOCHER))
             {
                 counts[0]++;
+                final net.minecraft.core.Direction f = s.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING);
+                hands.add(f);
+                // Seen from the street: nothing that hides the view in the plane the hands sweep nor in front of it, up to 4
+                // blocks from the pivot (the minute hand reaches 5: on the north face its tip meets the slab of the nave's ridge
+                // at six, by design since 72fff093)
+                final net.minecraft.core.Direction side = f.getClockWise();
+                for (int depth = 0; depth <= 1; depth++)
+                {
+                    final int reach = 4;
+                    for (int du = -reach; du <= reach; du++)
+                    {
+                        for (int dh = -reach; dh <= reach; dh++)
+                        {
+                            final int fx = x + depth * f.getStepX() + du * side.getStepX();
+                            final int fz = z + depth * f.getStepZ() + du * side.getStepZ();
+                            final BlockState front = canvas.get(fx, y + dh, fz);
+                            if ((depth == 1 || du != 0 || dh != 0) && Math.abs(du) + Math.abs(dh) <= reach && !front.isAir() && front.canOcclude())
+                            {
+                                hidden.add(f + " hands at " + x + " " + y + " " + z + ": " + net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(front.getBlock()).getPath()
+                                  + " at " + fx + " " + (y + dh) + " " + fz);
+                            }
+                        }
+                    }
+                }
             }
             else if (path.startsWith("vitrail_"))
             {
@@ -102,7 +140,13 @@ class EgliseBuildTest
                 counts[2]++;
             }
         });
-        assertEquals(4, counts[0], "one clock face per side");
+        if (fr.kodistan.interregne.cite.build.Geant.exportee("cadran_clocher"))
+        {
+            assertEquals(4, dials.size(), "one giant dial per side: " + dials);
+        }
+        assertEquals(4, counts[0], "one block of hands per dial, the north one included: " + hands);
+        assertEquals(4, hands.size(), "the four faces have their hands: " + hands);
+        assertTrue(hidden.isEmpty(), hidden.size() + " cells hide a clock's hands:\n" + String.join("\n", hidden));
         assertTrue(counts[1] > 150, "the stained glass is there: " + counts[1]);
         assertTrue(counts[2] >= 3, "bells in the belfry: " + counts[2]);
     }
@@ -167,9 +211,9 @@ class EgliseBuildTest
                 problems.add(id + ": no French name");
             }
         }
-        if (!fr.has("itemGroup.interregne.cite_eglise"))
+        if (fr.has("itemGroup.interregne.cite_eglise"))
         {
-            problems.add("no French name for the creative tab");
+            problems.add("the church tab is merged into « Cité impériale » (cite_kit): its name has no use left");
         }
         assertEquals(List.of(), problems);
     }

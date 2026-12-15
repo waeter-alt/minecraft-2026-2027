@@ -56,7 +56,8 @@ public final class ScenarioRunner
       Map.entry("citemap", CiteMapScenario::new),
       Map.entry("ferme-champ", FarmFieldScenario::new),
       Map.entry("fermes-galerie", FarmGalleryScenario::new),
-      Map.entry("tuto-monde", TutoMonde::new));
+      Map.entry("tuto-monde", TutoMonde::new),
+      Map.entry("rpg", RpgScenario::new));
 
     /**
      * A scenario that runs on any world, a fresh one included: no colony is looked for (the colony passed to it is

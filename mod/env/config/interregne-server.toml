@@ -245,10 +245,6 @@
 	enabled = true
 	#When killed by a player, every Couronne carried drops for the killer to loot
 	pvpDropsCoins = true
-	#Influence lost when killed by a player (never below zero)
-	# Default: 5
-	# Range: 0 ~ 9223372036854775807
-	pvpInfluenceLoss = 5
 
 [gear]
 	#Players' tools, weapons and armor never break: they stop at 1 durability and become damaged (abîmé) until repaired

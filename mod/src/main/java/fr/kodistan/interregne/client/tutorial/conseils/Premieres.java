@@ -76,19 +76,20 @@ public final class Premieres
     @Nullable
     public static Conseil ecran(final Contexte ctx)
     {
-        // SkillsTreeProbe marks the points; Puffish Skills gives points per level and XP for the creatures beaten
+        // SkillsTreeProbe marks the points; Puffish Skills gives points per level, the XP comes from the creatures beaten and
+        // from the town's progress (rpg/xp/XpColonie: buildings, roads, sieges won)
         if (ctx.visible(Anchors.SKILLS_POINTS) && !ctx.vu(ARBRE))
         {
-            return Conseil.premiere(ARBRE, Anchors.SKILLS_POINTS, "Tes points à dépenser. Battre des créatures rapporte de l'XP.");
+            return Conseil.premiere(ARBRE, Anchors.SKILLS_POINTS, "Tes points à dépenser : un niveau en rapporte. L'XP vient des créatures battues et des progrès de ta ville.");
         }
         // ServiceScreen / ShopScreen: the price is in the button, green when the purse is enough
         if (ctx.visible(Anchors.HDV_BUY) && !ctx.vu(HDV))
         {
-            return Conseil.premiere(HDV, Anchors.HDV_BUY, "Le prix est dans le bouton : vert si ta bourse suffit.");
+            return Conseil.premiere(HDV, Anchors.HDV_BUY, "Choisis un article : son prix est dans le bouton d'achat, vert si ta bourse suffit.");
         }
         if (ctx.visible(Anchors.SHOP_BUY) && !ctx.vu(BOUTIQUE))
         {
-            return Conseil.premiere(BOUTIQUE, Anchors.SHOP_BUY, "Le prix est dans le bouton : vert si ta bourse suffit.");
+            return Conseil.premiere(BOUTIQUE, Anchors.SHOP_BUY, "Choisis un article : son prix est dans le bouton d'achat, vert si ta bourse suffit.");
         }
         // The walls' category: « tracez-la vue du ciel, en deux clics »
         if (ctx.oui("murailles") && !ctx.vu(MURAILLES))

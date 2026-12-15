@@ -1,0 +1,12 @@
+{
+  "type": "interregne:arene_nuit",
+  "generator": {
+    "type": "minecraft:flat",
+    "settings": {
+      "biome": "interregne:arene_tenebres",
+      "layers": [],
+      "lakes": false,
+      "features": false
+    }
+  }
+}

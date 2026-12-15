@@ -5,8 +5,10 @@ import com.minecolonies.api.items.ItemBlockHut;
 import com.minecolonies.api.tileentities.MinecoloniesTileEntities;
 import com.minecolonies.apiimp.CommonMinecoloniesAPIImpl;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.cite.kit.KitBlocks;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.event.BlockEntityTypeAddBlocksEvent;
+import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.BlockItem;
@@ -26,7 +28,7 @@ import java.util.EnumMap;
 import java.util.Map;
 
 /**
- * Registry of the regional crates, the Dépôt Régional and the Marché impérial.
+ * Registry of the regional crates, the Dépôt Régional and the Entrepôts de la Couronne (the dock block and the city's counter).
  */
 public final class Crates
 {
@@ -69,11 +71,19 @@ public final class Crates
       .createBuildingEntry());
 
     /**
-     * Placed by the Intendants in the imperial city; unbreakable, like the bank counter.
+     * The Entrepôts de la Couronne where caravans arrive (set on each new world, or by the Intendants); unbreakable,
+     * like the bank counter.
      */
     public static final DeferredBlock<MarketBlock> MARCHE = BLOCKS.register("marche_imperial",
-      () -> new MarketBlock(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_PURPLE).strength(-1.0F, 3_600_000.0F).sound(SoundType.WOOD).noLootTable()));
+      () -> new MarketBlock(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_PURPLE).strength(-1.0F, 3_600_000.0F).sound(SoundType.WOOD).noLootTable(), true));
     public static final DeferredItem<BlockItem> MARCHE_ITEM = ITEMS.registerSimpleBlockItem("marche_imperial", MARCHE);
+
+    /**
+     * The counter inside the city's Entrepôts de la Couronne: same window and stock, but never a dock for the caravans.
+     */
+    public static final DeferredBlock<MarketBlock> COMPTOIR = BLOCKS.register("comptoir_entrepots",
+      () -> new MarketBlock(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_PURPLE).strength(-1.0F, 3_600_000.0F).sound(SoundType.WOOD).noLootTable(), false));
+    public static final DeferredItem<BlockItem> COMPTOIR_ITEM = ITEMS.registerSimpleBlockItem("comptoir_entrepots", COMPTOIR);
 
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> TAB = TABS.register("regions", () -> CreativeModeTab.builder()
       .title(Component.literal("La Couronne Vacante : régions"))
@@ -96,6 +106,19 @@ public final class Crates
         TABS.register(modBus);
         BUILDINGS.register(modBus);
         modBus.addListener(Crates::addHutToBuildingEntity);
+        modBus.addListener(Crates::addToCityTab);
+    }
+
+    /**
+     * The counter is built into the imperial city: it goes in its tab, with the other blocks of the city. Once a city
+     * structure places it, {@code CiteItems} lists it and the tab already holds it (a second one would be refused).
+     */
+    private static void addToCityTab(final BuildCreativeModeTabContentsEvent event)
+    {
+        if (event.getTabKey() == KitBlocks.TAB.getKey() && !fr.kodistan.interregne.cite.CiteItems.all().contains(COMPTOIR_ITEM.get()))
+        {
+            event.accept(COMPTOIR_ITEM.get());
+        }
     }
 
     /**

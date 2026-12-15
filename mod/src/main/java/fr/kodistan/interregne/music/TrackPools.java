@@ -5,6 +5,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.function.IntUnaryOperator;
 
 /**
@@ -28,6 +29,10 @@ public final class TrackPools
      * The creative-mode tracks of Minecraft, added to the survival music.
      */
     public static final String CREATIVE = "creatif";
+    /**
+     * Pool of the mini-games of the city (the archery range...): each game asks for its own track by name.
+     */
+    public static final String MINIGAME = "minijeu";
 
     /**
      * A track named like this is a stand-in (a Minecraft track used while the real file is missing). It is dropped
@@ -36,6 +41,17 @@ public final class TrackPools
     public static final String PLACEHOLDER_PREFIX = "placeholder_";
 
     private static final String EVENT_PREFIX = "music.";
+    /**
+     * The one track of each arena (arena id to track name), looped as long as the fight lasts.
+     */
+    private static final Map<String, String> ARENA_TRACKS = Map.of(
+      "tenebres", "megalomaniac",
+      "piege", "spider_eggs",
+      "feu", "karacho",
+      "jungle", "starjunk_lx_777",
+      "abysses", "starjunk_groove_district",
+      "portes", "starjunk_grimestar",
+      "croissant", "blizzard_kalopsia");
 
     private TrackPools()
     {
@@ -112,6 +128,37 @@ public final class TrackPools
     public static String theme(final List<String> cityPool)
     {
         return cityPool.isEmpty() ? null : cityPool.get(0);
+    }
+
+    /**
+     * The track a mini-game asks for ({@code music.minijeu.<name>}), else the first of the pool, so a game whose own
+     * track is missing still has music when the pool has any.
+     *
+     * @return null for an empty pool: the game is played in silence
+     */
+    @Nullable
+    public static String minigameTrack(final List<String> minigamePool, final String name)
+    {
+        final String wanted = EVENT_PREFIX + MINIGAME + "." + name;
+        return minigamePool.contains(wanted) ? wanted : theme(minigamePool);
+    }
+
+    /**
+     * The track of an arena among the arena pool. An arena without a track of its own, or whose file is missing, gets
+     * the first of the pool rather than silence.
+     */
+    @Nullable
+    public static String arenaTrack(final List<String> arenaPool, final String arenaId)
+    {
+        final String own = ARENA_TRACKS.get(arenaId);
+        for (final String path : arenaPool)
+        {
+            if (own != null && path.endsWith("." + own))
+            {
+                return path;
+            }
+        }
+        return theme(arenaPool);
     }
 
     /**

@@ -2,6 +2,7 @@ package fr.kodistan.interregne.war;
 
 import com.minecolonies.api.colony.IColony;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.arena.ArenaDimensions;
 import fr.kodistan.interregne.economy.ImperialBank;
 import fr.kodistan.interregne.network.AssaultDeathPayload;
 import fr.kodistan.interregne.politics.Alliances;
@@ -48,7 +49,7 @@ public final class AssaultRespawn
     static final int WAIT_CAP   = 30;
 
     /** How far from the defender's town hall a death still counts as fought in the assault. */
-    static final int ZONE = 192;
+    public static final int ZONE = 192;
 
     static final int PROTECTION_TICKS = 60;
 
@@ -74,7 +75,7 @@ public final class AssaultRespawn
     @SubscribeEvent(priority = EventPriority.LOW)
     public static void onDeath(final LivingDeathEvent event)
     {
-        if (!(event.getEntity() instanceof ServerPlayer player) || event.isCanceled())
+        if (!(event.getEntity() instanceof ServerPlayer player) || event.isCanceled() || ArenaDimensions.isArena(player.level()))
         {
             return;
         }
@@ -161,7 +162,7 @@ public final class AssaultRespawn
     @SubscribeEvent
     public static void onIncomingDamage(final LivingIncomingDamageEvent event)
     {
-        if (PROTECTED.isEmpty())
+        if (PROTECTED.isEmpty() || ArenaDimensions.isArena(event.getEntity().level()))
         {
             return;
         }

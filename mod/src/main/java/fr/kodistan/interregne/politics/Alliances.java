@@ -18,6 +18,8 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
@@ -35,6 +37,7 @@ import java.util.Set;
 public final class Alliances extends SavedData
 {
     private static final String NAME = "interregne_alliances";
+    static final String REFUSED_OUTSIDE_OVERWORLD = "Une colonie hors de l'Overworld n'a ni Influence ni diplomatie : aucune action en son nom.";
 
     public static final int NONE = 0;
     public static final int ALLIED = 1;
@@ -147,13 +150,30 @@ public final class Alliances extends SavedData
             return;
         }
         final IColony colony = IColonyManager.getInstance().getColonyByWorld(payload.colony(), player.serverLevel());
-        if (colony == null || !colony.getPermissions().isColonyMember(player))
+        if (colony == null)
+        {
+            return;
+        }
+        // Influence, wars and alliances are keyed by Overworld colony ids: a colony of another dimension sharing an id
+        // would pay its war from an Overworld colony's reserve.
+        if (colony.getDimension() != Level.OVERWORLD)
+        {
+            if (payload.action() != DiplomacyActionPayload.REFRESH)
+            {
+                player.sendSystemMessage(Component.literal(REFUSED_OUTSIDE_OVERWORLD).withStyle(net.minecraft.ChatFormatting.RED));
+            }
+            return;
+        }
+        if (payload.action() == DiplomacyActionPayload.DECLARE_WAR && !mayAct(colony, player, payload.action()))
+        {
+            player.sendSystemMessage(Component.literal(Membership.REFUSED_WAR).withStyle(net.minecraft.ChatFormatting.RED));
+        }
+        if (!colony.getPermissions().isColonyMember(player))
         {
             return;
         }
         final IColony other = IColonyManager.getInstance().getColonyByWorld(payload.target(), player.serverLevel());
-        final boolean mayAct = colony.getPermissions().hasPermission(player, Action.EDIT_PERMISSIONS);
-        if (payload.action() != DiplomacyActionPayload.REFRESH && mayAct && other != null && other.getID() != colony.getID())
+        if (payload.action() != DiplomacyActionPayload.REFRESH && mayAct(colony, player, payload.action()) && other != null && other.getID() != colony.getID())
         {
             final String refusal = switch (payload.action())
             {
@@ -176,6 +196,20 @@ public final class Alliances extends SavedData
             }
         }
         PacketDistributor.sendToPlayer(player, syncOf(player.server, colony, player.serverLevel()));
+    }
+
+    /**
+     * Whether {@code player} may take this diplomatic action for {@code colony}: declaring war is open to every member,
+     * since it is paid with the colony's Influence ({@link Membership}); everything else still asks for the right to edit
+     * permissions (owner and officers by default).
+     */
+    public static boolean mayAct(final IColony colony, final Player player, final int action)
+    {
+        if (action == DiplomacyActionPayload.DECLARE_WAR)
+        {
+            return Membership.isMember(colony, player);
+        }
+        return colony.getPermissions().hasPermission(player, Action.EDIT_PERMISSIONS);
     }
 
     /**
@@ -232,7 +266,7 @@ public final class Alliances extends SavedData
         }
         return new DiplomacySyncPayload(colony.getID(), Garrison.available(server, colony, Garrison.LEGIONNAIRE), Garrison.available(server, colony, Garrison.ARCHERE),
           Config.WAR_DECLARATION_COST.get().intValue(), WarRules.tribute(Config.WAR_TRIBUTE_PERCENT.get(), RegionalTreasury.get(server).balance(colony), 0L), RegionalTreasury.get(server).balance(colony), AllyAid.price(), AllyAid.max(), entries,
-          Config.ALLIANCE_ROAD_COST.get());
+          Config.ALLIANCE_ROAD_COST.get(), Influence.get(server, colony.getID()));
     }
 
     // Package-private moves for Diplomacy, which holds the rules.

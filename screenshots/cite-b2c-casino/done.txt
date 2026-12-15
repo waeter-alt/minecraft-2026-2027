@@ -1,0 +1,5 @@
+Layout problems: 0 (lines starting with !)
+Commands: [gamerule sendCommandFeedback false, kill @e[type=minecraft:slime], kill @e[type=minecraft:item], gamerule doMobSpawning false, time set day, weather clear, execute as @p at @s run tp @s ~ ~ ~ 180 22, item replace entity @p weapon.mainhand with interregne:jeton 32, execute as @p at @s run fill ~-2 ~ ~-5 ~2 ~2 ~-2 minecraft:air, execute as @p at @s run setblock ~ ~ ~-4 kirriscasino:slot_machine_gold[facing=south,upper=false], execute as @p at @s run setblock ~ ~1 ~-4 kirriscasino:slot_machine_gold[facing=south,upper=true], execute as @p at @s run setblock ~-2 ~ ~-4 kirriscasino:slot_machine_ruby[facing=south,upper=false], execute as @p at @s run setblock ~-2 ~1 ~-4 kirriscasino:slot_machine_ruby[facing=south,upper=true], execute as @p at @s run summon item ~1 ~ ~-2 {Item:{id:"interregne:jeton",count:8},PickupDelay:32767,Age:-32768}]
+hud_1553x1011_s4.png  [none]
+hud_1553x1011_s3.png  [none]
+hud_1553x1011_s2.png  [none]

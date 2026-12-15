@@ -19,7 +19,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.function.Supplier;
 
 /**
- * The first Marché impérial of a world, set by the server itself the first time it starts: without it there are no
+ * The first Entrepôts de la Couronne of a world, set by the server itself the first time it starts: without it there are no
  * stone crates to buy and no imperial road, and no player could get one (the block is for admins). It stands on the
  * ground just outside the spawn protection, east of the spawn, where {@code /commerce empire poser} puts it too.
  * <p>
@@ -48,7 +48,7 @@ public final class ImperialMarketSeed
         final BlockPos placed = seed(server, () -> spot(server.overworld(), server.getSpawnProtectionRadius()));
         if (placed != null)
         {
-            InterregneMod.LOGGER.info("First Marché impérial of this world set at {}", placed.toShortString());
+            InterregneMod.LOGGER.info("First Entrepôts de la Couronne of this world set at {}", placed.toShortString());
         }
     }
 
@@ -110,7 +110,7 @@ public final class ImperialMarketSeed
     }
 
     /**
-     * Sets a Marché impérial there and makes it known as a destination.
+     * Sets an Entrepôts de la Couronne block there and makes it known as a destination.
      */
     public static void place(final ServerLevel level, final BlockPos pos)
     {

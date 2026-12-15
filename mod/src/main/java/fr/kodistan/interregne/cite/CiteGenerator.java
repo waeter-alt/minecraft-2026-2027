@@ -11,6 +11,8 @@ import fr.kodistan.interregne.cite.build.CiteRegistry;
 import fr.kodistan.interregne.cite.build.Marker;
 import fr.kodistan.interregne.cite.build.MemoryCanvas;
 import fr.kodistan.interregne.cite.build.WorldCanvas;
+import fr.kodistan.interregne.music.CityZone;
+import fr.kodistan.interregne.music.MusicSync;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -169,6 +171,9 @@ public final class CiteGenerator
                         living++;
                     }
                 }
+                // The crowd walks on the clients: its ways are drawn on the world now built, then sent to whoever is inside
+                fr.kodistan.interregne.cite.foule.CiteFoule.poser(level, plan, terrain, world, markers);
+                fr.kodistan.interregne.cite.foule.FouleEntree.renvoyer(level.getServer());
             }
             purgeLoose();
             final long seconds = (System.currentTimeMillis() - started) / 1000;
@@ -524,6 +529,62 @@ public final class CiteGenerator
             }))));
     }
 
+    /** The plan's south gate bridge and its barbican, by id. */
+    static final String BRIDGE = "pont_de_la_porte";
+    static final String BARBICAN = "porte_principale_et_barbacane_pont";
+
+    /**
+     * The music's zone of a city whose fountain is in (x, z): the enclosure and its towers with the margin, the barbican,
+     * and the south gate's bridge from three quarters of the way across, counted from the countryside (Duncan, 2026-12-12).
+     * Not the generator's bounds, which take in the countryside and its fade.
+     */
+    static CityZone musicZone(final CitePlan plan, final String dimension, final int x, final int z)
+    {
+        final List<CityZone.Point> walls = new ArrayList<>();
+        for (final double[] p : plan.hexagon)
+        {
+            walls.add(new CityZone.Point(x + p[0], z + p[1]));
+        }
+        final List<CityZone.Circle> towers = new ArrayList<>();
+        for (final CitePlan.Tower t : plan.towers)
+        {
+            towers.add(new CityZone.Circle(x + t.x(), z + t.z(), t.r() + CityZone.MARGIN));
+        }
+        final List<CityZone.Box> boxes = new ArrayList<>();
+        final CitePlan.Element barbican = plan.element(BARBICAN);
+        if (barbican != null)
+        {
+            final double[] b = barbican.shape().bounds();
+            boxes.add(new CityZone.Box(x + b[0], z + b[1], x + b[2], z + b[3]));
+        }
+        final double[] bridge = bridgeStart(plan);
+        if (bridge != null)
+        {
+            boxes.add(new CityZone.Box(x + bridge[0], z + bridge[1], x + bridge[2], z + bridge[3]));
+        }
+        return new CityZone(dimension, walls, towers, boxes);
+    }
+
+    /**
+     * The part of the south gate's bridge where the theme already plays, in plan coordinates {minX, minZ, maxX, maxZ}: from
+     * the walls' end of the bridge to {@link CityZone#BRIDGE_START} of its length from the countryside's end. Null without a
+     * bridge in the plan.
+     */
+    @Nullable
+    static double[] bridgeStart(final CitePlan plan)
+    {
+        final CitePlan.Element bridge = plan.element(BRIDGE);
+        if (bridge == null)
+        {
+            return null;
+        }
+        final double[] b = bridge.shape().bounds();
+        // The bridge runs north-south off the south gate: its countryside end is the one farther from the fountain
+        final boolean southOut = Math.abs(b[3]) > Math.abs(b[1]);
+        final double inner = (1 - CityZone.BRIDGE_START) * (b[3] - b[1]);
+        return southOut ? new double[] {b[0], b[1], b[2], b[1] + inner} : new double[] {b[0], b[3] - inner, b[2], b[3]};
+    }
+
     private static int generate(final CommandSourceStack source, final String layer, final int x, final int y, final int z, final boolean sync)
     {
         if (!LAYERS.contains(layer))
@@ -536,7 +597,13 @@ public final class CiteGenerator
             source.sendFailure(Component.literal("Une génération de la cité est déjà en cours."));
             return 0;
         }
+        if (CiteLock.refuses(source))
+        {
+            return 0;
+        }
         final Job created = new Job(source.getLevel(), source, layer, x, y, z);
+        // Whatever the layer, so no one has to remember a second command for the city's theme
+        MusicSync.setCityZone(source.getServer(), musicZone(created.plan, source.getLevel().dimension().location().toString(), x, z));
         source.sendSuccess(() -> Component.literal("⚜ Génération de la cité impériale (" + layer + "), " + (MAX_X - MIN_X + 1) + " × " + (MAX_Z - MIN_Z + 1)
                                                     + " blocs autour de " + x + " " + z + "…").withStyle(ChatFormatting.GOLD), true);
         if (sync)

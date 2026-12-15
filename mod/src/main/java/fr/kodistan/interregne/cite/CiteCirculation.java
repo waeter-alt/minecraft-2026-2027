@@ -87,8 +87,15 @@ public final class CiteCirculation
     public final Set<String>          gutters      = new LinkedHashSet<>();
     /** Elements walked on (their floor is a path): never an obstacle. */
     public final Set<String>          walkable     = new LinkedHashSet<>();
-    /** Element id → its declared door. */
+    /** Element id → its declared door: the entrance of its plot, on the plot's edge. */
     public final Map<String, Door>    doors        = new LinkedHashMap<>();
+    /**
+     * Element id (or "parent.lot" for a lot) → the building's own door {x, z} when it is not on the plot's edge
+     * ("porte_batiment": behind a forecourt, a porch, a yard). Absent: the building's door is the plot's entrance.
+     */
+    public final Map<String, double[]> buildingDoors = new LinkedHashMap<>();
+    /** Element ids (or "parent.lot") whose building door is an open threshold with no door block ("entree_ouverte"). */
+    public final Set<String>          openEntries  = new LinkedHashSet<>();
     /** Element id → its declared façade (cardinal for a building). */
     public final Map<String, String>  facades      = new LinkedHashMap<>();
     /** Parent id → its lots, in plan order. */
@@ -193,6 +200,7 @@ public final class CiteCirculation
             {
                 c.doors.put(id, new Door(door[0], door[1], facade, text(b, "regarde")));
             }
+            buildingDoor(c, id, b);
             if (facade != null)
             {
                 c.facades.put(id, facade);
@@ -213,6 +221,7 @@ public final class CiteCirculation
                     final String lotFacade = text(o, "facade");
                     list.add(new Lot(id, o.get("id").getAsString(), CitePlan.shape(o), lotFacade,
                       p == null ? null : new Door(p[0], p[1], lotFacade, text(o, "regarde")), o));
+                    buildingDoor(c, id + "." + o.get("id").getAsString(), o);
                 }
                 c.lots.put(id, Collections.unmodifiableList(list));
             }
@@ -280,6 +289,32 @@ public final class CiteCirculation
             }
         }
         return c;
+    }
+
+    /** The building's own door, or the plot's entrance when the plan declares none apart; null when it declares neither. */
+    @Nullable
+    public double[] buildingDoor(final String id)
+    {
+        final double[] own = buildingDoors.get(id);
+        if (own != null)
+        {
+            return own;
+        }
+        final Door door = doors.get(id);
+        return door == null ? null : new double[] {door.x(), door.z()};
+    }
+
+    private static void buildingDoor(final CiteCirculation c, final String id, final JsonObject b)
+    {
+        final double[] own = point(b.get("porte_batiment"));
+        if (own != null)
+        {
+            c.buildingDoors.put(id, own);
+        }
+        if (b.has("entree_ouverte") && b.get("entree_ouverte").getAsBoolean())
+        {
+            c.openEntries.add(id);
+        }
     }
 
     /**

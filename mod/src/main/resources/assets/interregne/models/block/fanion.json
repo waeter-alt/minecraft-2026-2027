@@ -1,0 +1,415 @@
+{
+  "format_version": "1.9.0",
+  "credit": "Made with Blockbench",
+  "parent": "minecraft:block/block",
+  "textures": {
+    "0": "interregne:block/mat_corde",
+    "1": "interregne:block/mat_fanion",
+    "particle": "interregne:block/mat_fanion"
+  },
+  "elements": [
+    {
+      "name": "corde_1",
+      "from": [
+        0,
+        13.6,
+        7.7
+      ],
+      "to": [
+        5.4,
+        14.2,
+        8.3
+      ],
+      "rotation": {
+        "angle": 0,
+        "axis": "y",
+        "origin": [
+          8,
+          8,
+          8
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            10.6,
+            1.8,
+            16,
+            2.4
+          ],
+          "texture": "#0"
+        },
+        "east": {
+          "uv": [
+            7.7,
+            1.8,
+            8.3,
+            2.4
+          ],
+          "texture": "#0"
+        },
+        "south": {
+          "uv": [
+            0,
+            1.8,
+            5.4,
+            2.4
+          ],
+          "texture": "#0"
+        },
+        "west": {
+          "uv": [
+            7.7,
+            1.8,
+            8.3,
+            2.4
+          ],
+          "texture": "#0"
+        },
+        "up": {
+          "uv": [
+            0,
+            7.7,
+            5.4,
+            8.3
+          ],
+          "texture": "#0"
+        },
+        "down": {
+          "uv": [
+            0,
+            7.7,
+            5.4,
+            8.3
+          ],
+          "texture": "#0"
+        }
+      }
+    },
+    {
+      "name": "corde_2",
+      "from": [
+        5.3,
+        13.2,
+        7.7
+      ],
+      "to": [
+        10.7,
+        13.8,
+        8.3
+      ],
+      "rotation": {
+        "angle": 0,
+        "axis": "y",
+        "origin": [
+          8,
+          8,
+          8
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            5.3,
+            2.2,
+            10.7,
+            2.8
+          ],
+          "texture": "#0"
+        },
+        "east": {
+          "uv": [
+            7.7,
+            2.2,
+            8.3,
+            2.8
+          ],
+          "texture": "#0"
+        },
+        "south": {
+          "uv": [
+            5.3,
+            2.2,
+            10.7,
+            2.8
+          ],
+          "texture": "#0"
+        },
+        "west": {
+          "uv": [
+            7.7,
+            2.2,
+            8.3,
+            2.8
+          ],
+          "texture": "#0"
+        },
+        "up": {
+          "uv": [
+            5.3,
+            7.7,
+            10.7,
+            8.3
+          ],
+          "texture": "#0"
+        },
+        "down": {
+          "uv": [
+            5.3,
+            7.7,
+            10.7,
+            8.3
+          ],
+          "texture": "#0"
+        }
+      }
+    },
+    {
+      "name": "corde_3",
+      "from": [
+        10.6,
+        13.6,
+        7.7
+      ],
+      "to": [
+        16,
+        14.2,
+        8.3
+      ],
+      "rotation": {
+        "angle": 0,
+        "axis": "y",
+        "origin": [
+          8,
+          8,
+          8
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            1.8,
+            5.4,
+            2.4
+          ],
+          "texture": "#0"
+        },
+        "east": {
+          "uv": [
+            7.7,
+            1.8,
+            8.3,
+            2.4
+          ],
+          "texture": "#0"
+        },
+        "south": {
+          "uv": [
+            10.6,
+            1.8,
+            16,
+            2.4
+          ],
+          "texture": "#0"
+        },
+        "west": {
+          "uv": [
+            7.7,
+            1.8,
+            8.3,
+            2.4
+          ],
+          "texture": "#0"
+        },
+        "up": {
+          "uv": [
+            10.6,
+            7.7,
+            16,
+            8.3
+          ],
+          "texture": "#0"
+        },
+        "down": {
+          "uv": [
+            10.6,
+            7.7,
+            16,
+            8.3
+          ],
+          "texture": "#0"
+        }
+      }
+    },
+    {
+      "name": "fanion_0",
+      "from": [
+        0.4,
+        6.6,
+        7.9
+      ],
+      "to": [
+        4,
+        13.6,
+        8.1
+      ],
+      "rotation": {
+        "angle": 0,
+        "axis": "y",
+        "origin": [
+          8,
+          8,
+          8
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            8,
+            0,
+            0,
+            8
+          ],
+          "texture": "#1"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            8,
+            8
+          ],
+          "texture": "#1"
+        }
+      }
+    },
+    {
+      "name": "fanion_1",
+      "from": [
+        4.4,
+        6.3,
+        7.9
+      ],
+      "to": [
+        8,
+        13.3,
+        8.1
+      ],
+      "rotation": {
+        "angle": 0,
+        "axis": "y",
+        "origin": [
+          8,
+          8,
+          8
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            16,
+            0,
+            8,
+            8
+          ],
+          "texture": "#1"
+        },
+        "south": {
+          "uv": [
+            8,
+            0,
+            16,
+            8
+          ],
+          "texture": "#1"
+        }
+      }
+    },
+    {
+      "name": "fanion_2",
+      "from": [
+        8.4,
+        6.2,
+        7.9
+      ],
+      "to": [
+        12,
+        13.2,
+        8.1
+      ],
+      "rotation": {
+        "angle": 0,
+        "axis": "y",
+        "origin": [
+          8,
+          8,
+          8
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            8,
+            8,
+            0,
+            16
+          ],
+          "texture": "#1"
+        },
+        "south": {
+          "uv": [
+            0,
+            8,
+            8,
+            16
+          ],
+          "texture": "#1"
+        }
+      }
+    },
+    {
+      "name": "fanion_3",
+      "from": [
+        12.4,
+        6.5,
+        7.9
+      ],
+      "to": [
+        16,
+        13.5,
+        8.1
+      ],
+      "rotation": {
+        "angle": 0,
+        "axis": "y",
+        "origin": [
+          8,
+          8,
+          8
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            16,
+            8,
+            8,
+            16
+          ],
+          "texture": "#1"
+        },
+        "south": {
+          "uv": [
+            8,
+            8,
+            16,
+            16
+          ],
+          "texture": "#1"
+        }
+      }
+    }
+  ],
+  "render_type": "minecraft:cutout"
+}

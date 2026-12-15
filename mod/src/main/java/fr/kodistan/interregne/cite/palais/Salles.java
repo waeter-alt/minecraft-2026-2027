@@ -158,10 +158,7 @@ final class Salles
             opening(b, keep0, 20, keep1, 21, b.f1 + 1, 4);
         }
         // The treasury's door is iron, on the vault side of the wall
-        for (final int z : new int[] {29, 30})
-        {
-            Brush.door(b.c, 22, a, z, Direction.EAST, Mat.of(Blocks.IRON_DOOR), z == 30);
-        }
+        Brush.doubleDoor(b.c, 22, a, 29, Direction.EAST, Mat.of(Blocks.IRON_DOOR));
         // Turrets: the entry on the ground floor, the exits to the gallery (back ones) and to the council room
         for (final Tour t : b.towers)
         {

@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "hanging=false": {
+      "model": "interregne:block/lanterne"
+    },
+    "hanging=true": {
+      "model": "interregne:block/lanterne_pendue"
+    }
+  }
+}

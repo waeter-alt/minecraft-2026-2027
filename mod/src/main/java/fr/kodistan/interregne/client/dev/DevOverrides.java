@@ -51,6 +51,11 @@ public final class DevOverrides
      */
     @Nullable
     public static int[] hover;
+    /**
+     * The 36 inventory slots (0-8 hotbar, 9-35 bag) the shop windows' selling tab believes the player holds.
+     */
+    @Nullable
+    public static java.util.List<net.minecraft.world.item.ItemStack> bag;
 
     private DevOverrides()
     {
@@ -69,5 +74,6 @@ public final class DevOverrides
         hutCount = null;
         war = false;
         crates = null;
+        bag = null;
     }
 }

@@ -4,6 +4,7 @@ import com.github.exopandora.shouldersurfing.api.client.event.ComputeTargetCamer
 import com.github.exopandora.shouldersurfing.api.client.event.TickEvent;
 import com.github.exopandora.shouldersurfing.api.event.IEventBus;
 import com.github.exopandora.shouldersurfing.api.plugin.IShoulderSurfingPlugin;
+import fr.kodistan.interregne.client.arena.giant.GiantCamera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.Vec3;
 
@@ -28,7 +29,12 @@ public class CombatCameraPlugin implements IShoulderSurfingPlugin {
     public void register(IEventBus eventBus) {
         eventBus.register((TickEvent event) -> tick());
         eventBus.register(PRIORITY, (ComputeTargetCameraOffsetEvent event) -> {
-            if (holdTicks > 0) {
+            if (GiantCamera.framed()) {
+                // The giant's framing, which replaces the swing's: its hunched back must never cover the crosshair
+                Vec3 offset = event.getResult();
+                double side = offset.x < 0 ? -GiantCamera.side() : GiantCamera.side();
+                event.setResult(offset.add(side, GiantCamera.up(), GiantCamera.back()));
+            } else if (holdTicks > 0) {
                 event.setResult(event.getResult().add(0, RAISE, PULL_BACK));
             }
         });

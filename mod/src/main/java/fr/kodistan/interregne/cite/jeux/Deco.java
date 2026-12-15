@@ -44,9 +44,23 @@ final class Deco
     static final Mat PAS_DE_TIR    = Mat.kit("pas_de_tir", Blocks.OAK_PLANKS);
     static final Mat TABLEAU       = Mat.kit("tableau_scores", Blocks.OAK_PLANKS);
     static final Mat JARDINIERE    = Mat.kit("jardiniere", Blocks.FLOWERING_AZALEA_LEAVES);
+    // B2b (conception §7, §7.1): the casino's envelope, its panel of bulbs and the big wall banner
+    static final Mat CREPI_NOIR    = Mat.kit("crepi_noir", Blocks.BLACK_CONCRETE);
+    static final Mat CREPI_VIOLET  = Mat.kit("crepi_violet", Blocks.PURPLE_TERRACOTTA);
+    static final Mat NEON_CYAN     = Mat.kit("neon_cyan", Blocks.LIGHT_BLUE_CONCRETE);
+    static final Mat CADRE_DORE    = Mat.kit("cadre_dore", Blocks.GOLD_BLOCK);
+    static final Mat AMPOULE       = Mat.kit("ampoule_casino", Blocks.REDSTONE_LAMP);
+    static final Mat BANNIERE_GRANDE = Mat.kit("banniere_imperiale_grande", Blocks.RED_WALL_BANNER);
 
     private Deco()
     {
+    }
+
+    /** A casino bulb on a wall facing {@code out}, in one of the two phases that blink in turn. */
+    static BlockState ampoule(final Direction out, final boolean phase)
+    {
+        final BlockState s = AMPOULE.facing(out);
+        return s.hasProperty(AmpouleBlock.PHASE) ? s.setValue(AmpouleBlock.PHASE, phase) : s;
     }
 
     static BlockState leaves(final Block leaf)

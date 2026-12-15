@@ -26,7 +26,7 @@ import net.neoforged.neoforge.items.wrapper.PlayerMainInvWrapper;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The always-visible score in the top-right corner: Influence (a purple star, Humankind style)
+ * The always-visible score in the top-right corner: the Influence of the player's colony (a purple star, Humankind style)
  * and the Couronnes carried, each with a short floating "+5" / "-5" when it changes.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
@@ -74,9 +74,10 @@ public final class InterregneHud
     private static final String MIN_WIDTH_SAMPLE = "00 000";
 
     private static long influence;
+    private static int influenceColony = -1;
 
     /**
-     * The player's Influence as last heard from the server.
+     * The Influence of the player's colony as last heard from the server (0 without a colony).
      */
     public static long influence()
     {
@@ -88,6 +89,14 @@ public final class InterregneHud
     }
     private static long influenceDelta;
     private static long influenceChangedAt;
+
+    /**
+     * The colony whose Influence {@link #influence()} shows, -1 without a colony: a screen showing that colony reads the live value.
+     */
+    public static int influenceColony()
+    {
+        return influenceColony;
+    }
 
     private static long bank;
     private static long regional;
@@ -129,8 +138,18 @@ public final class InterregneHud
     }
 
     /**
-     * Called when the server sends the player's Influence.
+     * Called when the server sends the Influence of the player's colony.
      */
+    public static void setInfluence(final long value, final long delta, final int colony)
+    {
+        influenceColony = colony;
+        setInfluence(value, delta);
+    }
+
+    /**
+     * Same, keeping the colony already known. Only until {@code PoliticsNetwork} passes the colony.
+     */
+    @Deprecated(forRemoval = true)
     public static void setInfluence(final long value, final long delta)
     {
         influence = value;
@@ -144,7 +163,8 @@ public final class InterregneHud
     private static void render(final GuiGraphics graphics, final DeltaTracker delta)
     {
         final Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.player == null || minecraft.options.hideGui || minecraft.getDebugOverlay().showDebugScreen())
+        if (minecraft.player == null || minecraft.options.hideGui || minecraft.getDebugOverlay().showDebugScreen()
+            || fr.kodistan.interregne.client.arena.ClientArena.inArena())
         {
             return;
         }
@@ -291,7 +311,8 @@ public final class InterregneHud
     private static void renderCrates(final GuiGraphics graphics, final DeltaTracker delta)
     {
         final Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.player == null || minecraft.options.hideGui || minecraft.getDebugOverlay().showDebugScreen())
+        if (minecraft.player == null || minecraft.options.hideGui || minecraft.getDebugOverlay().showDebugScreen()
+            || fr.kodistan.interregne.client.arena.ClientArena.inArena())
         {
             return;
         }
@@ -331,12 +352,14 @@ public final class InterregneHud
     private static void renderKeyHints(final GuiGraphics graphics, final DeltaTracker delta)
     {
         final Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.player == null || minecraft.options.hideGui || minecraft.getDebugOverlay().showDebugScreen())
+        if (minecraft.player == null || minecraft.options.hideGui || minecraft.getDebugOverlay().showDebugScreen()
+            || fr.kodistan.interregne.client.arena.ClientArena.inArena())
         {
             return;
         }
         final Font font = minecraft.font;
-        final KeyMapping skillTree = skillTreeKey(minecraft);
+        // While the level-up badge (points to spend) sits beside the hotbar, it carries the K key: no second tab
+        final KeyMapping skillTree = fr.kodistan.interregne.client.rpg.niveau.MonteeNiveauHud.badgeVisible() ? null : skillTreeKey(minecraft);
         final String[] keys = new String[skillTree == null ? 1 : 2];
         final ResourceLocation[] icons = new ResourceLocation[keys.length];
         keys[0] = keyLabel(font, DiplomacyKey.MAPPING);

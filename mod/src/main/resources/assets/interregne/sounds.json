@@ -1,4 +1,485 @@
 {
+  "arene.tremplin": {
+    "subtitle": "subtitles.interregne.arene.tremplin",
+    "sounds": [
+      {
+        "name": "minecraft:entity.breeze.jump",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.zone.repousse": {
+    "subtitle": "subtitles.interregne.arene.zone.repousse",
+    "sounds": [
+      {
+        "name": "interregne:arene/zone_repousse"
+      }
+    ]
+  },
+  "arene.zone.ejection": {
+    "subtitle": "subtitles.interregne.arene.zone.ejection",
+    "sounds": [
+      {
+        "name": "minecraft:entity.breeze.wind_burst",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.zone.tictac": {
+    "subtitle": "subtitles.interregne.arene.zone.tictac",
+    "sounds": [
+      {
+        "name": "minecraft:block.note_block.hat",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.objectif.capture": {
+    "subtitle": "subtitles.interregne.arene.objectif.capture",
+    "sounds": [
+      {
+        "name": "minecraft:ui.toast.challenge_complete",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.objectif.conteste": {
+    "subtitle": "subtitles.interregne.arene.objectif.conteste",
+    "sounds": [
+      {
+        "name": "interregne:arene/objectif_conteste"
+      }
+    ]
+  },
+  "arene.prime": {
+    "subtitle": "subtitles.interregne.arene.prime",
+    "sounds": [
+      {
+        "name": "interregne:arene/pieces"
+      }
+    ]
+  },
+  "arene.serie.recompense": {
+    "subtitle": "subtitles.interregne.arene.serie.recompense",
+    "sounds": [
+      {
+        "name": "interregne:arene/serie_recompense"
+      }
+    ]
+  },
+  "arene.eclat": {
+    "subtitle": "subtitles.interregne.arene.eclat",
+    "sounds": [
+      {
+        "name": "minecraft:entity.allay.item_taken",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.touche": {
+    "subtitle": "subtitles.interregne.arene.touche",
+    "sounds": [
+      {
+        "name": "minecraft:block.note_block.hat",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.kill": {
+    "subtitle": "subtitles.interregne.arene.kill",
+    "sounds": [
+      {
+        "name": "minecraft:entity.arrow.hit_player",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.piege.signal": {
+    "subtitle": "subtitles.interregne.arene.piege.signal",
+    "sounds": [
+      {
+        "name": "minecraft:block.note_block.pling",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.piege.trappe": {
+    "subtitle": "subtitles.interregne.arene.piege.trappe",
+    "sounds": [
+      {
+        "name": "minecraft:block.iron_trapdoor.open",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.piege.marteaux": {
+    "subtitle": "subtitles.interregne.arene.piege.marteaux",
+    "sounds": [
+      {
+        "name": "minecraft:block.anvil.land",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.piege.flechettes": {
+    "subtitle": "subtitles.interregne.arene.piege.flechettes",
+    "sounds": [
+      {
+        "name": "minecraft:block.dispenser.launch",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.piege.gaz": {
+    "subtitle": "subtitles.interregne.arene.piege.gaz",
+    "sounds": [
+      {
+        "name": "minecraft:block.fire.extinguish",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.piege.ressort": {
+    "subtitle": "subtitles.interregne.arene.piege.ressort",
+    "sounds": [
+      {
+        "name": "minecraft:block.piston.extend",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.evenement.preavis": {
+    "subtitle": "subtitles.interregne.arene.evenement.preavis",
+    "sounds": [
+      {
+        "name": "interregne:arene/evenement_preavis"
+      }
+    ]
+  },
+  "arene.frenesie": {
+    "subtitle": "subtitles.interregne.arene.frenesie",
+    "sounds": [
+      {
+        "name": "interregne:arene/frenesie"
+      }
+    ]
+  },
+  "arene.frenesie.preavis": {
+    "subtitle": "subtitles.interregne.arene.frenesie.preavis",
+    "sounds": [
+      {
+        "name": "minecraft:event.raid.horn",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.glace.blizzard": {
+    "subtitle": "subtitles.interregne.arene.glace.blizzard",
+    "sounds": [
+      {
+        "name": "minecraft:entity.breeze.idle_air",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.feu.eruption": {
+    "subtitle": "subtitles.interregne.arene.feu.eruption",
+    "sounds": [
+      {
+        "name": "minecraft:entity.generic.explode",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.feu.lave": {
+    "subtitle": "subtitles.interregne.arene.feu.lave",
+    "sounds": [
+      {
+        "name": "minecraft:block.lava.pop",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.jungle.orage": {
+    "subtitle": "subtitles.interregne.arene.jungle.orage",
+    "sounds": [
+      {
+        "name": "minecraft:entity.lightning_bolt.thunder",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.portes.passage": {
+    "subtitle": "subtitles.interregne.arene.portes.passage",
+    "sounds": [
+      {
+        "name": "minecraft:entity.enderman.teleport",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.portes.brouillage": {
+    "subtitle": "subtitles.interregne.arene.portes.brouillage",
+    "sounds": [
+      {
+        "name": "interregne:arene/portes_brouillage"
+      }
+    ]
+  },
+  "arene.tenebres.panne": {
+    "subtitle": "subtitles.interregne.arene.tenebres.panne",
+    "sounds": [
+      {
+        "name": "minecraft:block.respawn_anchor.deplete",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.tenebres.bruit": {
+    "subtitle": "subtitles.interregne.arene.tenebres.bruit",
+    "sounds": [
+      {
+        "name": "minecraft:entity.warden.heartbeat",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.abysses.maelstrom": {
+    "subtitle": "subtitles.interregne.arene.abysses.maelstrom",
+    "sounds": [
+      {
+        "name": "minecraft:block.bubble_column.whirlpool_ambient",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.abysses.pulsation": {
+    "subtitle": "subtitles.interregne.arene.abysses.pulsation",
+    "sounds": [
+      {
+        "name": "minecraft:block.conduit.activate",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.foule.kill": {
+    "subtitle": "subtitles.interregne.arene.foule.kill",
+    "sounds": [
+      {
+        "name": "minecraft:entity.firework_rocket.blast_far",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.foule.grand": {
+    "subtitle": "subtitles.interregne.arene.foule.grand",
+    "sounds": [
+      {
+        "name": "minecraft:ui.toast.challenge_complete",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.socle.courant": {
+    "subtitle": "subtitles.interregne.arene.socle.courant",
+    "sounds": [
+      {
+        "name": "minecraft:entity.item.pickup",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.socle.rare": {
+    "subtitle": "subtitles.interregne.arene.socle.rare",
+    "sounds": [
+      {
+        "name": "minecraft:entity.experience_orb.pickup",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.socle.epique": {
+    "subtitle": "subtitles.interregne.arene.socle.epique",
+    "sounds": [
+      {
+        "name": "minecraft:entity.player.levelup",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.socle.legendaire": {
+    "subtitle": "subtitles.interregne.arene.socle.legendaire",
+    "sounds": [
+      {
+        "name": "interregne:arene/socle_legendaire"
+      }
+    ]
+  },
+  "arene.cristal": {
+    "subtitle": "subtitles.interregne.arene.cristal",
+    "sounds": [
+      {
+        "name": "minecraft:block.amethyst_block.chime",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.hate": {
+    "subtitle": "subtitles.interregne.arene.hate",
+    "sounds": [
+      {
+        "name": "interregne:arene/charge"
+      }
+    ]
+  },
+  "arene.bonus.effet": {
+    "subtitle": "subtitles.interregne.arene.bonus.effet",
+    "sounds": [
+      {
+        "name": "minecraft:block.beacon.power_select",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.bond": {
+    "subtitle": "subtitles.interregne.arene.bond",
+    "sounds": [
+      {
+        "name": "interregne:arene/bond"
+      }
+    ]
+  },
+  "arene.rage.debut": {
+    "subtitle": "subtitles.interregne.arene.rage.debut",
+    "sounds": [
+      {
+        "name": "minecraft:entity.ravager.roar",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.rage.pas": {
+    "subtitle": "subtitles.interregne.arene.rage.pas",
+    "sounds": [
+      {
+        "name": "minecraft:entity.ravager.step",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.rage.pop": {
+    "subtitle": "subtitles.interregne.arene.rage.pop",
+    "sounds": [
+      {
+        "name": "minecraft:entity.puffer_fish.blow_out",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.bouclier.absorbe": {
+    "subtitle": "subtitles.interregne.arene.bouclier.absorbe",
+    "sounds": [
+      {
+        "name": "interregne:arene/bouclier_absorbe"
+      }
+    ]
+  },
+  "arene.bouclier.brise": {
+    "subtitle": "subtitles.interregne.arene.bouclier.brise",
+    "sounds": [
+      {
+        "name": "interregne:arene/bouclier_brise"
+      }
+    ]
+  },
+  "arene.batte.charge": {
+    "subtitle": "subtitles.interregne.arene.batte.charge",
+    "sounds": [
+      {
+        "name": "interregne:arene/charge"
+      }
+    ]
+  },
+  "arene.batte.tictac": {
+    "subtitle": "subtitles.interregne.arene.batte.tictac",
+    "sounds": [
+      {
+        "name": "minecraft:block.note_block.hat",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.batte.impact": {
+    "subtitle": "subtitles.interregne.arene.batte.impact",
+    "sounds": [
+      {
+        "name": "minecraft:entity.player.attack.knockback",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.batte.homerun": {
+    "subtitle": "subtitles.interregne.arene.batte.homerun",
+    "sounds": [
+      {
+        "name": "interregne:arene/batte_homerun"
+      }
+    ]
+  },
+  "arene.renforts.plante": {
+    "subtitle": "subtitles.interregne.arene.renforts.plante",
+    "sounds": [
+      {
+        "name": "minecraft:block.wood.place",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.renforts.atterrit": {
+    "subtitle": "subtitles.interregne.arene.renforts.atterrit",
+    "sounds": [
+      {
+        "name": "minecraft:entity.generic.big_fall",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.renforts.fumee": {
+    "subtitle": "subtitles.interregne.arene.renforts.fumee",
+    "sounds": [
+      {
+        "name": "minecraft:block.fire.extinguish",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.largage.annonce": {
+    "subtitle": "subtitles.interregne.arene.largage.annonce",
+    "sounds": [
+      {
+        "name": "minecraft:block.bell.use",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.largage.descente": {
+    "subtitle": "subtitles.interregne.arene.largage.descente",
+    "sounds": [
+      {
+        "name": "minecraft:entity.phantom.flap",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.largage.ouvre": {
+    "subtitle": "subtitles.interregne.arene.largage.ouvre",
+    "sounds": [
+      {
+        "name": "minecraft:block.chest.open",
+        "type": "event"
+      }
+    ]
+  },
   "legionnaire.hurt": {
     "subtitle": "subtitles.interregne.legionnaire.hurt",
     "sounds": [
@@ -149,60 +630,6 @@
       }
     ]
   },
-  "music.cite.placeholder_pokopoko": {
-    "sounds": [
-      {
-        "name": "minecraft:music/game/pokopoko",
-        "stream": true,
-        "volume": 0.8
-      }
-    ]
-  },
-  "music.colonie.placeholder_a_familiar_room": {
-    "sounds": [
-      {
-        "name": "minecraft:music/game/a_familiar_room",
-        "stream": true,
-        "volume": 0.4
-      }
-    ]
-  },
-  "music.colonie.placeholder_comforting_memories": {
-    "sounds": [
-      {
-        "name": "minecraft:music/game/comforting_memories",
-        "stream": true,
-        "volume": 0.4
-      }
-    ]
-  },
-  "music.colonie.placeholder_floating_dream": {
-    "sounds": [
-      {
-        "name": "minecraft:music/game/floating_dream",
-        "stream": true,
-        "volume": 0.4
-      }
-    ]
-  },
-  "music.colonie.placeholder_left_to_bloom": {
-    "sounds": [
-      {
-        "name": "minecraft:music/game/left_to_bloom",
-        "stream": true,
-        "volume": 0.4
-      }
-    ]
-  },
-  "music.colonie.placeholder_one_more_day": {
-    "sounds": [
-      {
-        "name": "minecraft:music/game/one_more_day",
-        "stream": true,
-        "volume": 0.4
-      }
-    ]
-  },
   "music.creatif.aria_math": {
     "sounds": [
       {
@@ -248,6 +675,564 @@
       {
         "name": "minecraft:music/game/creative/taswell",
         "stream": true
+      }
+    ]
+  },
+  "rpg.montee_niveau": {
+    "sounds": [
+      {
+        "name": "interregne:rpg/montee_niveau",
+        "volume": 1.0
+      }
+    ]
+  },
+  "rpg.badge": {
+    "sounds": [
+      {
+        "name": "interregne:rpg/badge",
+        "volume": 0.9
+      }
+    ]
+  },
+  "arene.presse.monte": {
+    "subtitle": "subtitles.interregne.arene.presse.monte",
+    "sounds": [
+      {
+        "name": "minecraft:block.piston.contract",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.presse.frappe": {
+    "subtitle": "subtitles.interregne.arene.presse.frappe",
+    "sounds": [
+      {
+        "name": "minecraft:block.anvil.land",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.piege.alarme": {
+    "subtitle": "subtitles.interregne.arene.piege.alarme",
+    "sounds": [
+      {
+        "name": "minecraft:block.note_block.bit",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.piege.arc": {
+    "subtitle": "subtitles.interregne.arene.piege.arc",
+    "sounds": [
+      {
+        "name": "minecraft:entity.lightning_bolt.impact",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.noyau.surcharge": {
+    "subtitle": "subtitles.interregne.arene.noyau.surcharge",
+    "sounds": [
+      {
+        "name": "minecraft:block.beacon.activate",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.feu.forge_ardente": {
+    "subtitle": "subtitles.interregne.arene.feu.forge_ardente",
+    "sounds": [
+      {
+        "name": "minecraft:block.fire.ambient",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.jungle.benediction": {
+    "subtitle": "subtitles.interregne.arene.jungle.benediction",
+    "sounds": [
+      {
+        "name": "interregne:arene/cloche_fee"
+      }
+    ]
+  },
+  "arene.abysses.maelstrom_grondement": {
+    "subtitle": "subtitles.interregne.arene.abysses.maelstrom_grondement",
+    "sounds": [
+      {
+        "name": "minecraft:entity.warden.sonic_charge",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.influence.gain": {
+    "subtitle": "subtitles.interregne.arene.influence.gain",
+    "sounds": [
+      {
+        "name": "interregne:arene/carillon"
+      }
+    ]
+  },
+  "arene.objet.grenade": {
+    "subtitle": "subtitles.interregne.arene.objet.grenade",
+    "sounds": [
+      {
+        "name": "minecraft:entity.generic.explode",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.objet.grenade_grave": {
+    "subtitle": "subtitles.interregne.arene.objet.grenade_grave",
+    "sounds": [
+      {
+        "name": "minecraft:entity.generic.explode",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.objet.grenade_queue": {
+    "subtitle": "subtitles.interregne.arene.objet.grenade_queue",
+    "sounds": [
+      {
+        "name": "minecraft:entity.lightning_bolt.thunder",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.objet.fumigene": {
+    "subtitle": "subtitles.interregne.arene.objet.fumigene",
+    "sounds": [
+      {
+        "name": "minecraft:block.fire.extinguish",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.objet.foudre": {
+    "subtitle": "subtitles.interregne.arene.objet.foudre",
+    "sounds": [
+      {
+        "name": "minecraft:entity.lightning_bolt.thunder",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.objet.perle": {
+    "subtitle": "subtitles.interregne.arene.objet.perle",
+    "sounds": [
+      {
+        "name": "minecraft:entity.enderman.teleport",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.objet.totem": {
+    "subtitle": "subtitles.interregne.arene.objet.totem",
+    "sounds": [
+      {
+        "name": "interregne:arene/objet_totem"
+      }
+    ]
+  },
+  "arene.coeur": {
+    "subtitle": "subtitles.interregne.arene.coeur",
+    "sounds": [
+      {
+        "name": "interregne:arene/coeur"
+      }
+    ]
+  },
+  "arene.coeur_or": {
+    "subtitle": "subtitles.interregne.arene.coeur_or",
+    "sounds": [
+      {
+        "name": "minecraft:block.beacon.power_select",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.ramassage.bonus": {
+    "subtitle": "subtitles.interregne.arene.ramassage.bonus",
+    "sounds": [
+      {
+        "name": "minecraft:entity.experience_orb.pickup",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.ramassage.grand_bonus": {
+    "subtitle": "subtitles.interregne.arene.ramassage.grand_bonus",
+    "sounds": [
+      {
+        "name": "minecraft:entity.player.levelup",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.ramassage.objet": {
+    "subtitle": "subtitles.interregne.arene.ramassage.objet",
+    "sounds": [
+      {
+        "name": "minecraft:entity.experience_orb.pickup",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.ramassage.relique": {
+    "subtitle": "subtitles.interregne.arene.ramassage.relique",
+    "sounds": [
+      {
+        "name": "minecraft:block.beacon.activate",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.coffre.fissure": {
+    "subtitle": "subtitles.interregne.arene.coffre.fissure",
+    "sounds": [
+      {
+        "name": "interregne:arene/coffre_fissure"
+      }
+    ]
+  },
+  "arene.coffre.sortie": {
+    "subtitle": "subtitles.interregne.arene.coffre.sortie",
+    "sounds": [
+      {
+        "name": "interregne:arene/coffre_sortie"
+      }
+    ]
+  },
+  "arene.roue.tic": {
+    "subtitle": "subtitles.interregne.arene.roue.tic",
+    "sounds": [
+      {
+        "name": "minecraft:ui.button.click",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.roue.verrou": {
+    "subtitle": "subtitles.interregne.arene.roue.verrou",
+    "sounds": [
+      {
+        "name": "minecraft:block.iron_trapdoor.close",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.roue.recompense": {
+    "subtitle": "subtitles.interregne.arene.roue.recompense",
+    "sounds": [
+      {
+        "name": "interregne:arene/roue_recompense"
+      }
+    ]
+  },
+  "arene.ko.coup": {
+    "subtitle": "subtitles.interregne.arene.ko.coup",
+    "sounds": [
+      {
+        "name": "minecraft:entity.player.attack.crit",
+        "type": "event",
+        "pitch": 0.7
+      }
+    ]
+  },
+  "arene.ko.fusee": {
+    "subtitle": "subtitles.interregne.arene.ko.fusee",
+    "sounds": [
+      {
+        "name": "interregne:arene/ko_fusee"
+      }
+    ]
+  },
+  "arene.ko.eclat": {
+    "subtitle": "subtitles.interregne.arene.ko.eclat",
+    "sounds": [
+      {
+        "name": "minecraft:entity.firework_rocket.large_blast_far",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.ko.explosion": {
+    "subtitle": "subtitles.interregne.arene.ko.explosion",
+    "sounds": [
+      {
+        "name": "interregne:arene/ko_explosion"
+      }
+    ]
+  },
+  "arene.ko.scintillement": {
+    "subtitle": "subtitles.interregne.arene.ko.scintillement",
+    "sounds": [
+      {
+        "name": "minecraft:entity.firework_rocket.twinkle_far",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.piege.pret": {
+    "subtitle": "subtitles.interregne.arene.piege.pret",
+    "sounds": [
+      {
+        "name": "minecraft:block.note_block.chime",
+        "type": "event",
+        "pitch": 1.6
+      }
+    ]
+  },
+  "arene.piege.surtension_preavis": {
+    "subtitle": "subtitles.interregne.arene.piege.surtension_preavis",
+    "sounds": [
+      {
+        "name": "minecraft:block.beacon.power_select",
+        "type": "event",
+        "pitch": 0.6
+      }
+    ]
+  },
+  "arene.piege.surtension_debut": {
+    "subtitle": "subtitles.interregne.arene.piege.surtension_debut",
+    "sounds": [
+      {
+        "name": "minecraft:block.beacon.activate",
+        "type": "event",
+        "pitch": 1.4
+      }
+    ]
+  },
+  "arene.piege.surtension_foudre": {
+    "subtitle": "subtitles.interregne.arene.piege.surtension_foudre",
+    "sounds": [
+      {
+        "name": "minecraft:entity.lightning_bolt.thunder",
+        "type": "event",
+        "pitch": 1.8
+      }
+    ]
+  },
+  "arene.piege.surtension_fin": {
+    "subtitle": "subtitles.interregne.arene.piege.surtension_fin",
+    "sounds": [
+      {
+        "name": "minecraft:block.beacon.deactivate",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.piege.transfert": {
+    "subtitle": "subtitles.interregne.arene.piege.transfert",
+    "sounds": [
+      {
+        "name": "minecraft:entity.enderman.teleport",
+        "type": "event",
+        "pitch": 1.3
+      }
+    ]
+  },
+  "arene.abysses.capture": {
+    "subtitle": "subtitles.interregne.arene.abysses.capture",
+    "sounds": [
+      {
+        "name": "interregne:arene/abysses_capture"
+      }
+    ]
+  },
+  "arene.glace.feu": {
+    "subtitle": "subtitles.interregne.arene.glace.feu",
+    "sounds": [
+      {
+        "name": "interregne:arene/glace_feu"
+      }
+    ]
+  },
+  "arene.glace.feu_souffle": {
+    "subtitle": "subtitles.interregne.arene.glace.feu_souffle",
+    "sounds": [
+      {
+        "name": "interregne:arene/glace_feu_souffle"
+      }
+    ]
+  },
+  "arene.feu.grondement": {
+    "subtitle": "subtitles.interregne.arene.feu.grondement",
+    "sounds": [
+      {
+        "name": "minecraft:ambient.basalt_deltas.mood",
+        "type": "event",
+        "pitch": 0.6
+      }
+    ]
+  },
+  "arene.feu.fin_eruption": {
+    "subtitle": "subtitles.interregne.arene.feu.fin_eruption",
+    "sounds": [
+      {
+        "name": "minecraft:block.lava.extinguish",
+        "type": "event",
+        "pitch": 0.7
+      }
+    ]
+  },
+  "arene.feu.cheminee_entree": {
+    "subtitle": "subtitles.interregne.arene.feu.cheminee_entree",
+    "sounds": [
+      {
+        "name": "minecraft:item.firecharge.use",
+        "type": "event",
+        "pitch": 0.7
+      }
+    ]
+  },
+  "arene.feu.cheminee_sortie": {
+    "subtitle": "subtitles.interregne.arene.feu.cheminee_sortie",
+    "sounds": [
+      {
+        "name": "minecraft:entity.blaze.shoot",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.feu.bombe_depart": {
+    "subtitle": "subtitles.interregne.arene.feu.bombe_depart",
+    "sounds": [
+      {
+        "name": "minecraft:entity.blaze.shoot",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.feu.bombe_impact": {
+    "subtitle": "subtitles.interregne.arene.feu.bombe_impact",
+    "sounds": [
+      {
+        "name": "minecraft:entity.generic.explode",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.feu.forge_prise": {
+    "subtitle": "subtitles.interregne.arene.feu.forge_prise",
+    "sounds": [
+      {
+        "name": "minecraft:block.anvil.use",
+        "type": "event",
+        "pitch": 0.6
+      }
+    ]
+  },
+  "arene.feu.lame": {
+    "subtitle": "subtitles.interregne.arene.feu.lame",
+    "sounds": [
+      {
+        "name": "interregne:arene/feu_lame"
+      }
+    ]
+  },
+  "arene.feu.lame_enclume": {
+    "subtitle": "subtitles.interregne.arene.feu.lame_enclume",
+    "sounds": [
+      {
+        "name": "minecraft:block.anvil.land",
+        "type": "event",
+        "pitch": 1.4
+      }
+    ]
+  },
+  "arene.feu.lame_fin": {
+    "subtitle": "subtitles.interregne.arene.feu.lame_fin",
+    "sounds": [
+      {
+        "name": "minecraft:block.fire.extinguish",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.feu.forge_tiedit": {
+    "subtitle": "subtitles.interregne.arene.feu.forge_tiedit",
+    "sounds": [
+      {
+        "name": "minecraft:block.fire.extinguish",
+        "type": "event",
+        "pitch": 0.6
+      }
+    ]
+  },
+  "arene.feu.forge_cloche": {
+    "subtitle": "subtitles.interregne.arene.feu.forge_cloche",
+    "sounds": [
+      {
+        "name": "minecraft:block.note_block.bell",
+        "type": "event",
+        "pitch": 0.7
+      }
+    ]
+  },
+  "arene.portes.doree": {
+    "subtitle": "subtitles.interregne.arene.portes.doree",
+    "sounds": [
+      {
+        "name": "minecraft:entity.firework_rocket.large_blast",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.portes.doree_gain": {
+    "subtitle": "subtitles.interregne.arene.portes.doree_gain",
+    "sounds": [
+      {
+        "name": "interregne:arene/carillon"
+      }
+    ]
+  },
+  "arene.tenebres.preavis": {
+    "subtitle": "subtitles.interregne.arene.tenebres.preavis",
+    "sounds": [
+      {
+        "name": "minecraft:block.redstone_torch.burnout",
+        "type": "event",
+        "pitch": 0.6
+      }
+    ]
+  },
+  "arene.tenebres.vacille": {
+    "subtitle": "subtitles.interregne.arene.tenebres.vacille",
+    "sounds": [
+      {
+        "name": "minecraft:block.redstone_torch.burnout",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.tenebres.sanctuaire": {
+    "subtitle": "subtitles.interregne.arene.tenebres.sanctuaire",
+    "sounds": [
+      {
+        "name": "minecraft:block.sculk_shrieker.shriek",
+        "type": "event"
+      }
+    ]
+  },
+  "arene.tenebres.flamme": {
+    "subtitle": "subtitles.interregne.arene.tenebres.flamme",
+    "sounds": [
+      {
+        "name": "minecraft:block.beacon.power_select",
+        "type": "event",
+        "pitch": 1.3
+      }
+    ]
+  },
+  "arene.tenebres.retour": {
+    "subtitle": "subtitles.interregne.arene.tenebres.retour",
+    "sounds": [
+      {
+        "name": "minecraft:block.beacon.activate",
+        "type": "event",
+        "pitch": 1.4
       }
     ]
   }

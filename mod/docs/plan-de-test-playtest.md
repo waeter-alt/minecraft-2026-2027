@@ -15,7 +15,7 @@ Cocher `[x]` quand c'est bon, noter ce qui cloche à côté (message exact, capt
 
 ## 0 bis. Préparer le monde (serveur neuf)
 
-**Plus de commande à taper pour le Marché impérial** : au premier démarrage d'un monde, le serveur le pose tout seul sur le sol, juste après la protection du spawn, à l'est (sur la première colonne de terre ferme, ni eau ni arbre). Une seule fois par monde : s'il est retiré ou déplacé par un Intendant, il n'est pas reposé. Un monde qui en avait déjà un (posé à la main) n'en reçoit pas d'autre. Le journal du serveur l'annonce : `First Marché impérial of this world set at x, y, z`.
+**Plus de commande à taper pour les Entrepôts de la Couronne** (bloc `marche_imperial`) : au premier démarrage d'un monde, le serveur le pose tout seul sur le sol, juste après la protection du spawn, à l'est (sur la première colonne de terre ferme, ni eau ni arbre). Une seule fois par monde : s'il est retiré ou déplacé par un Intendant, il n'est pas reposé. Un monde qui en avait déjà un (posé à la main) n'en reçoit pas d'autre. Le journal du serveur l'annonce : `First Entrepôts de la Couronne of this world set at x, y, z`.
 
 1. `/commerce empire marches` (op, facultatif) : vérifie qu'il est connu (coordonnées et distance). Pour en poser un autre : `/commerce empire poser [<x> <y> <z>]`. Il est incassable (admin).
 2. Chaque joueur a besoin de Couronnes (`/couronnes frapper`) : l'achat se fait en cliquant droit sur le bloc (aucun droit op requis, aucune colonie requise). Prix de base 60 Couronnes la caisse, stock de départ 32 par type (`/regions stock pierre <n>` pour le changer, `/regions` pour voir prix et stock).
@@ -30,7 +30,7 @@ Jamais cliqué dans le vrai écran. Hôtel de ville > onglet Diplomatie.
 - [ ] **A2 Accepter / refuser** : joueur 2 accepte → les deux sont « Alliés ». Refaire avec un refus, puis avec un retrait par l'émetteur.
 - [ ] **A3 Rompre** : bouton avec confirmation. Après rupture, la route entre les deux colonies disparaît progressivement (chunks chargés), plus d'alliance.
 - [ ] **A4 Droits** : un membre sans le rang requis ne peut-il pas agir ? (le code vérifie `EDIT_PERMISSIONS`, à confirmer avec un simple citoyen/visiteur.)
-- [ ] **A5 Guerre, coût** : « Guerre · 20 ★ » demande une 2e confirmation (« Confirmer · 20 ★ »). Avec moins de 20 d'Influence : bouton grisé ; le serveur refuse aussi si l'écran est périmé. L'Influence baisse de 20 pour celui qui déclare, pas pour les autres.
+- [ ] **A5 Guerre, coût** : « Guerre · 20 ★ » demande une 2e confirmation (« Confirmer · 20 ★ »). Avec moins de 20 d'Influence : bouton grisé ; le serveur refuse aussi si l'écran est périmé. L'Influence de la colonie qui déclare baisse de 20, chez tous ses membres ; celle des autres colonies ne bouge pas. Un simple membre peut déclarer.
 - [ ] **A6 Préavis** : compte à rebours « ouverte dans m:ss » côté attaquant et défenseur, message chat au départ, message « guerre ouverte » à la fin du préavis (3 min).
 - [ ] **A7 Règles** : pas de guerre contre un allié ; pas d'alliance en temps de guerre ; seul celui qui a déclaré voit « Faire la paix ».
 - [ ] **A8 Assaut** : un assaut contre une colonie sans guerre ouverte est refusé ; `/war assault` de dev reste possible. (Il n'y a **pas encore d'interface** pour lancer un assaut depuis une guerre : normal.)

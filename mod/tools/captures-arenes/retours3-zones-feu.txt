@@ -1,0 +1,10 @@
+# Retours 3, critere 5 : les zones a capturer (la Forge du Feu), vues de loin et de pres. Poses RouteShot : nom x y z yaw pitch.
+# ARENES=feu POSES_FICHIER=tools/captures-arenes/retours3-zones-feu.txt SOLAS=1 bash ../atelier/scripts/controle-routeshot.sh
+# Avec un seul joueur la colline s'ouvre au hasard sur la Forge (0 93 0) ou sur le lac (-1 67 -1) : poses vers les deux.
+# Le joueur est spectateur : aucune pose n'est dans la zone. Le voile d'ecran et une capture en cours se prouvent au
+# PlayDriver (mod/docs/arenes-retours-3/zones.md).
+zone_forge_loge_sud 0.5 102.5 46.5 180 10
+zone_forge_pont_est 22.1 92 0.5 90 -2
+zone_forge_pres 0.5 97 12 180 14
+zone_forge_haut 0.5 130 36 180 45
+zone_lac 11.5 72 -0.5 90 18

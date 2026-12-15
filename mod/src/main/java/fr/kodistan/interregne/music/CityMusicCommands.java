@@ -41,7 +41,7 @@ public final class CityMusicCommands
      */
     public static void setForCitadel(final CommandSourceStack source, final BlockPos centre, final int half)
     {
-        MusicSync.setCityZone(source.getServer(), new CityZone(source.getLevel().dimension().location().toString(), centre.getX(), centre.getZ(), half + CityZone.MARGIN));
+        MusicSync.setCityZone(source.getServer(), CityZone.square(source.getLevel().dimension().location().toString(), centre.getX(), centre.getZ(), half + CityZone.MARGIN));
     }
 
     private static int define(final CommandContext<CommandSourceStack> context)
@@ -49,7 +49,7 @@ public final class CityMusicCommands
         final CommandSourceStack source = context.getSource();
         final int radius = IntegerArgumentType.getInteger(context, "rayon");
         final BlockPos centre = BlockPos.containing(source.getPosition());
-        final CityZone zone = new CityZone(source.getLevel().dimension().location().toString(), centre.getX(), centre.getZ(), radius);
+        final CityZone zone = CityZone.square(source.getLevel().dimension().location().toString(), centre.getX(), centre.getZ(), radius);
         MusicSync.setCityZone(source.getServer(), zone);
         source.sendSuccess(() -> Component.literal("Zone musicale de la cité impériale : " + describe(zone)), true);
         return 1;
@@ -80,6 +80,8 @@ public final class CityMusicCommands
 
     private static String describe(final CityZone zone)
     {
-        return "centre " + zone.x() + " " + zone.z() + " (" + zone.dimension() + "), carré de " + (zone.radius() * 2 + 1) + " blocs de côté";
+        final double[] b = zone.bounds();
+        return "x " + Math.round(b[0]) + " à " + Math.round(b[2]) + ", z " + Math.round(b[1]) + " à " + Math.round(b[3]) + " (" + zone.dimension() + ")"
+               + (zone.walls().isEmpty() ? ", carré" : ", enceinte de " + zone.walls().size() + " côtés, " + zone.towers().size() + " tours, " + zone.boxes().size() + " rectangles (barbacane, pont)");
     }
 }

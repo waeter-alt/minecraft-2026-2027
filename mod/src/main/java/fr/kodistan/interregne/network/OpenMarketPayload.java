@@ -8,7 +8,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 
 /**
- * Server to client: open (or refresh) a Marché impérial's window. Arrays are indexed by crate ordinal.
+ * Server to client: open (or refresh) the window of the Entrepôts de la Couronne. Arrays are indexed by crate ordinal.
  */
 public record OpenMarketPayload(BlockPos market, int[] buy, int[] sell, int[] stock, int[] carried, long purse) implements CustomPacketPayload
 {

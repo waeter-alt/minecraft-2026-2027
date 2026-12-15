@@ -25,5 +25,7 @@ chatScale:1.0
 soundCategory_master:0.8
 soundCategory_music:0.4
 soundCategory_voice:1.0
+key_key.puffish_skills.open:key.keyboard.k
+key_iris.keybind.toggleShaders:key.keyboard.unknown
 resourcePacks:["vanilla","fabric","mod_resources","mod/towntalk:respack"]
 incompatibleResourcePacks:[]
