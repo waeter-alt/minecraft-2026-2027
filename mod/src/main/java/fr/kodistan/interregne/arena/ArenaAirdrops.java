@@ -178,7 +178,7 @@ public final class ArenaAirdrops
         {
             level.playSound(null, chest.getX(), chest.getY(), chest.getZ(), ArenaSounds.CHEST_CRACK, SoundSource.NEUTRAL, 4.0F, 1.0F);
         }
-        PacketDistributor.sendToPlayersInDimension(level, ArenaEventPayload.airdrop());
+        PacketDistributor.sendToPlayersInDimension(level, ArenaEventPayload.airdrop(!sky));
         InterregneMod.LOGGER.info("Arène {} : largage annoncé en {}", arena.id(), zone.toShortString());
         return true;
     }

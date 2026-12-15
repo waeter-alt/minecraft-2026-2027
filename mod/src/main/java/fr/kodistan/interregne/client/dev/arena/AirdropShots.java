@@ -81,7 +81,7 @@ public final class AirdropShots
             mc.player.getActiveEffectsMap().clear();
             ClientArena.demo(new ArenaEnterPayload("portes", "Les Portes", "ouverte"),
               new ArenaStatePayload("minecraft:arrow", 14, 20, false, 0, 12, List.of(), 0, 0, "base"), 60_000);
-            Announcer.demo(Announcer.airdrop(), 900, List.of());
+            Announcer.demo(Announcer.airdrop(false), 900, List.of());
         }));
         return true;
     }
