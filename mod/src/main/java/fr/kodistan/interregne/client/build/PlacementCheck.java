@@ -162,16 +162,24 @@ final class PlacementCheck
                 continue;
             }
             final Tuple<BlockPos, BlockPos> corners = hutBlock.getSchematicCorners();
-            if (corners == null)
+            if (corners == null || corners.getA() == null || corners.getB() == null)
             {
                 continue;
             }
-            if (box.intersects(BoundingBox.fromCorners(corners.getA(), corners.getB())))
+            if (box.intersects(footprint(building.getPosition(), corners.getA(), corners.getB())))
             {
                 return building.getBuildingType().getRegistryName().getPath().replace('_', ' ');
             }
         }
         return null;
+    }
+
+    /**
+     * The extent of a hut in the world: the hut block keeps the corners of its plan relative to itself.
+     */
+    static BoundingBox footprint(final BlockPos hut, final BlockPos cornerA, final BlockPos cornerB)
+    {
+        return BoundingBox.fromCorners(hut.offset(cornerA), hut.offset(cornerB));
     }
 
     private static int count(final IColonyView colony, final String buildingId)
