@@ -29,6 +29,7 @@ public final class ArenaFrenzy
 {
     public static final String ID = "frenesie";
     public static final SoundEvent HORN = ArenaSounds.of("arene.frenesie");
+    public static final SoundEvent WARNING_HORN = ArenaSounds.of("arene.frenesie.preavis");
     /** How often the ammunition and cooldowns are topped up during the Frenzy. */
     static final int REFILL_TICKS = 5;
 
@@ -58,7 +59,7 @@ public final class ArenaFrenzy
             {
                 for (final ServerPlayer player : ArenaSessions.playersIn(level.getServer(), arena.id()))
                 {
-                    player.playNotifySound(HORN, SoundSource.MASTER, 1F, 1F);
+                    player.playNotifySound(WARNING_HORN, SoundSource.MASTER, 1F, 1F);
                 }
             }
             case ACTIVE ->

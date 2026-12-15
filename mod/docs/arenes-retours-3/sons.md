@@ -58,6 +58,12 @@ fichier à nous (dont le « HOME RUN »), les autres un son de Minecraft.
   fichier posé sur une de ces clés sera déformé tant que la hauteur n'y est pas revue.
 - La relique ramassée ne joue plus `arene.ramassage.relique` : avant, on n'entendait que le son d'objectif.
 
+## Deux clés séparées
+
+Pour qu'un choix ne s'étende pas à ce qu'il n'a pas nommé : `arene.bonus.effet` (invisibilité, vampirisme, peau de fer ;
+`arene.hate` reste à la seule hâte) et `arene.frenesie.preavis` (`arene.frenesie` ne joue plus qu'au démarrage). Les
+deux gardent le son d'avant.
+
 ## Clés que plus aucun code ne joue
 
 `arene.socle.{courant,rare,epique,legendaire}` (le ramassage joue `arene.ramassage.*`, `arene.coeur`, `arene.coeur_or`),

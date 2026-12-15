@@ -52,6 +52,7 @@ class ArenaSoundsReplacedTest
       feu.forge_prise feu.lame_enclume feu.lame_fin feu.forge_tiedit feu.forge_cloche
       tenebres.panne tenebres.bruit tenebres.preavis tenebres.vacille tenebres.sanctuaire tenebres.flamme tenebres.retour
       abysses.maelstrom abysses.maelstrom_grondement abysses.pulsation
+      bonus.effet frenesie.preavis
       """);
 
     /** Nothing suited him: the sound heard before (the golden heart keeps its Minecraft one) until another is found. */

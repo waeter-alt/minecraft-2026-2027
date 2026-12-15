@@ -164,6 +164,15 @@
       }
     ]
   },
+  "arene.frenesie.preavis": {
+    "subtitle": "subtitles.interregne.arene.frenesie.preavis",
+    "sounds": [
+      {
+        "name": "minecraft:event.raid.horn",
+        "type": "event"
+      }
+    ]
+  },
   "arene.glace.blizzard": {
     "subtitle": "subtitles.interregne.arene.glace.blizzard",
     "sounds": [
@@ -328,6 +337,15 @@
     "sounds": [
       {
         "name": "interregne:arene/charge"
+      }
+    ]
+  },
+  "arene.bonus.effet": {
+    "subtitle": "subtitles.interregne.arene.bonus.effet",
+    "sounds": [
+      {
+        "name": "minecraft:block.beacon.power_select",
+        "type": "event"
       }
     ]
   },
