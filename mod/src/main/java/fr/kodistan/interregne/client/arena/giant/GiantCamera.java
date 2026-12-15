@@ -31,12 +31,37 @@ public final class GiantCamera
 {
     /**
      * The giant's framing, on top of the usual third-person camera: further back, higher and to the side, so that the
-     * hunched back never covers the crosshair (Duncan, 2026-12-12). In blocks; with Shoulder Surfing, added to its own
-     * offset (CombatCameraPlugin), the side one on the side it already leans to; without it, by CameraMixin.
+     * hunched back never covers the crosshair (Duncan, 2026-12-12). In blocks, for a giant of {@link #TUNED_SCALE} (they
+     * were tuned on it), and grown with the giant ({@link #back()}...): the giant got half as tall again on 2026-12-14.
+     * With Shoulder Surfing, added to its own offset (CombatCameraPlugin), the side one on the side it already leans to;
+     * without it, by CameraMixin.
      */
     public static final double BACK = 3.0;
     public static final double UP = 1.1;
     public static final double SIDE = 1.4;
+    public static final double TUNED_SCALE = 1.5;
+
+    /** The local giant's size against the one the offsets were tuned on, never under 1. */
+    private static double grown()
+    {
+        final Minecraft mc = Minecraft.getInstance();
+        return mc.player == null ? 1 : Math.max(1, mc.player.getScale() / TUNED_SCALE);
+    }
+
+    public static double back()
+    {
+        return BACK * grown();
+    }
+
+    public static double up()
+    {
+        return UP * grown();
+    }
+
+    public static double side()
+    {
+        return SIDE * grown();
+    }
 
     /** The view to give back at the end, null when this class changed nothing. */
     @Nullable
@@ -59,7 +84,7 @@ public final class GiantCamera
     {
         if (framed() && !shoulderSurfing())
         {
-            event.setDistance(event.getDistance() + (float) BACK);
+            event.setDistance(event.getDistance() + (float) back());
         }
     }
 
@@ -69,7 +94,9 @@ public final class GiantCamera
      */
     public static Vec3 offset(final BlockGetter level, final Entity entity, final Vec3 from, final Vector3f up, final Vector3f left)
     {
-        final Vec3 to = from.add(up.x() * UP - left.x() * SIDE, up.y() * UP - left.y() * SIDE, up.z() * UP - left.z() * SIDE);
+        final double u = up();
+        final double s = side();
+        final Vec3 to = from.add(up.x() * u - left.x() * s, up.y() * u - left.y() * s, up.z() * u - left.z() * s);
         final BlockHitResult hit = level.clip(new ClipContext(from, to, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, entity));
         if (hit.getType() == HitResult.Type.MISS)
         {

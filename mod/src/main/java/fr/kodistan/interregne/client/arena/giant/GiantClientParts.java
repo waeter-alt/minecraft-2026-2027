@@ -1,6 +1,6 @@
 package fr.kodistan.interregne.client.arena.giant;
 
-import fr.kodistan.interregne.arena.BatKnockback;
+import fr.kodistan.interregne.arena.giant.ArenaGiant;
 import fr.kodistan.interregne.arena.giant.GiantNumbers;
 import fr.kodistan.interregne.network.ArenaGiantPayload;
 import net.minecraft.client.Minecraft;
@@ -41,10 +41,10 @@ public final class GiantClientParts
             return chargeStart >= 0;
         }
 
-        /** The hammer's charge now, 0 to 1, by the bat's curve; 0 when not charging. */
+        /** The hammer's charge now, 0 to 1, even over the server's charge time; 0 when not charging. */
         public double charge()
         {
-            return chargeStart < 0 ? 0 : BatKnockback.charge((int) Math.max(0, now() - chargeStart));
+            return chargeStart < 0 ? 0 : GiantNumbers.charge((int) Math.max(0, now() - chargeStart), ArenaGiant.chargeTicks());
         }
 
         public boolean breathing()

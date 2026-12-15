@@ -7,7 +7,6 @@ import fr.kodistan.interregne.arena.ArenaBonuses;
 import fr.kodistan.interregne.arena.ArenaCamps;
 import fr.kodistan.interregne.arena.ArenaDeath;
 import fr.kodistan.interregne.arena.ArenaSessions;
-import fr.kodistan.interregne.arena.BatKnockback;
 import fr.kodistan.interregne.arena.entity.ArenaMannequin;
 import fr.kodistan.interregne.arena.gimmick.TenebresGimmick;
 import fr.kodistan.interregne.arena.gimmick.TenebresParts;
@@ -50,6 +49,8 @@ public final class ArenaGiant
 {
     /** The slow walk while catching breath. Starts with {@code arene_}: the arena sweeps it at the exit too. */
     public static final ResourceLocation BREATH_SPEED = ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "arene_geant_souffle");
+    /** The crawl while charging the hammer ("très très ralenti", Duncan 2026-12-14). Swept at the arena's exit too. */
+    public static final ResourceLocation CHARGE_SPEED = ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "arene_geant_charge");
 
     /** An item taken out of the giant's hands, given back at the end of the Rage. */
     private record SetAside(int slot, ItemStack stack)
@@ -66,10 +67,61 @@ public final class ArenaGiant
         int breathUntil = -1;
         final List<SetAside> setAside = new ArrayList<>();
         List<UUID> lastSweepHits = List.of();
-        List<UUID> lastSlamHits = List.of();
+    }
+
+    /**
+     * A hammer's wave on its way: it hurts each target when it reaches it, {@link GiantNumbers#WAVE_SPEED} blocks a tick
+     * from the giant's feet, as its blocks rise on the clients. Kept apart from the giant: a wave already launched goes on
+     * if the Rage ends meanwhile.
+     */
+    private static final class Wave
+    {
+        final UUID giant;
+        final ServerLevel level;
+        final Vec3 feet;
+        final float yaw;
+        final int start;
+        final double range;
+        final GiantNumbers.Tier tier;
+        final float damage;
+        final int stunTicks;
+        final AABB zone;
+        final java.util.Set<UUID> reached = new java.util.HashSet<>();
+        final List<UUID> hits = new ArrayList<>();
+
+        Wave(final ServerPlayer player, final int start, final double range, final double charge)
+        {
+            this.giant = player.getUUID();
+            this.level = player.serverLevel();
+            this.feet = player.position();
+            this.yaw = player.getYRot();
+            this.start = start;
+            this.range = range;
+            this.tier = GiantNumbers.tier(charge);
+            this.damage = GiantNumbers.slamDamage(charge);
+            this.stunTicks = GiantNumbers.stunTicks(charge);
+            // The wedge's box, with room for the widest point and a target's half width
+            final double reach = range + 1;
+            this.zone = new AABB(feet.x - reach, feet.y - GiantNumbers.SLAM_BELOW - 1, feet.z - reach, feet.x + reach,
+              feet.y + GiantNumbers.SLAM_HEIGHT + 2, feet.z + reach);
+        }
+
+        /** How far the wave has gone {@code now}; half a block ahead so the column under a target's feet counts. */
+        double front(final int now)
+        {
+            return (now - start) * GiantNumbers.WAVE_SPEED + 0.5;
+        }
+
+        boolean over(final int now)
+        {
+            return front(now) > range + 1;
+        }
     }
 
     private static final Map<UUID, Giant> GIANTS = new ConcurrentHashMap<>();
+    private static final List<Wave> WAVES = new java.util.concurrent.CopyOnWriteArrayList<>();
+    /** Who each giant's last hammer hurt, kept after its wave is over: for the GameTests. */
+    private static final Map<UUID, List<UUID>> LAST_SLAM_HITS = new ConcurrentHashMap<>();
     /** The victim being hurt by a hammer right now: its knockback is cancelled ({@link #slamming(LivingEntity)}). */
     @Nullable
     private static LivingEntity slamming;
@@ -107,11 +159,72 @@ public final class ArenaGiant
         return giant == null ? List.of() : giant.lastSweepHits;
     }
 
-    /** Who the last hammer hurt: for the GameTests. */
+    /** Who the last hammer hurt so far (its wave may still be on its way): for the GameTests. */
     public static List<UUID> lastSlamHits(final ServerPlayer player)
     {
-        final Giant giant = GIANTS.get(player.getUUID());
-        return giant == null ? List.of() : giant.lastSlamHits;
+        return List.copyOf(LAST_SLAM_HITS.getOrDefault(player.getUUID(), List.of()));
+    }
+
+    /** For the GameTests: this giant's waves run to their end now, as if their time had gone by. */
+    public static void finishWavesForTest(final ServerPlayer player)
+    {
+        for (final Wave wave : WAVES)
+        {
+            if (wave.giant.equals(player.getUUID()))
+            {
+                advance(wave, Double.MAX_VALUE);
+                WAVES.remove(wave);
+            }
+        }
+    }
+
+    /** Whether a hammer of this giant is still on its way: for the GameTests. */
+    public static boolean waveRunning(final ServerPlayer player)
+    {
+        return WAVES.stream().anyMatch(wave -> wave.giant.equals(player.getUUID()));
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // Settings (server config, read on the client too: GiantWaveFx, GiantClientParts)
+
+    /** The giant's size under the Rage (config {@code rageScale}). */
+    public static double rageScale()
+    {
+        return setting(Config.ARENA_RAGE_SCALE, 2.25);
+    }
+
+    public static double sweepReach()
+    {
+        return setting(Config.ARENA_GIANT_SWEEP_REACH, GiantNumbers.SWEEP_REACH);
+    }
+
+    public static double slamRange()
+    {
+        return setting(Config.ARENA_GIANT_SLAM_RANGE, GiantNumbers.SLAM_RANGE);
+    }
+
+    /** Ticks of charge for a full hammer. */
+    public static int chargeTicks()
+    {
+        return (int) Math.round(setting(Config.ARENA_GIANT_SLAM_CHARGE_SECONDS, GiantNumbers.CHARGE_SECONDS) * 20);
+    }
+
+    public static double chargeSpeed()
+    {
+        return setting(Config.ARENA_GIANT_CHARGE_SPEED, GiantNumbers.CHARGE_SPEED_FACTOR);
+    }
+
+    /** A server setting, or its default where none is loaded (a client before it joins a world). */
+    private static double setting(final net.neoforged.neoforge.common.ModConfigSpec.DoubleValue value, final double fallback)
+    {
+        try
+        {
+            return value.get();
+        }
+        catch (final IllegalStateException e)
+        {
+            return fallback;
+        }
     }
 
     /** The items set aside (copies): for the GameTests. */
@@ -166,6 +279,7 @@ public final class ArenaGiant
             send(player, ArenaGiantPayload.of(player.getId(), ArenaGiantPayload.CANCEL));
         }
         removeBreath(player);
+        removeChargeSlow(player);
         giveBack(player, giant);
     }
 
@@ -177,6 +291,7 @@ public final class ArenaGiant
     {
         final Giant giant = GIANTS.remove(player.getUUID());
         removeBreath(player);
+        removeChargeSlow(player);
         if (giant != null && giant.chargeStart >= 0)
         {
             send(player, ArenaGiantPayload.of(player.getId(), ArenaGiantPayload.CANCEL));
@@ -187,6 +302,8 @@ public final class ArenaGiant
     public static void reset()
     {
         GIANTS.clear();
+        WAVES.clear();
+        LAST_SLAM_HITS.clear();
         slamming = null;
     }
 
@@ -333,13 +450,14 @@ public final class ArenaGiant
         final float damage = (float) (GiantNumbers.SWEEP_BASE_DAMAGE * (1 + Config.ARENA_RAGE_DAMAGE_BONUS.get()));
         final double[] push = GiantNumbers.sweepPush(yaw);
         final List<UUID> hits = new ArrayList<>();
-        final AABB around = own.inflate(GiantNumbers.SWEEP_REACH + 1, 2, GiantNumbers.SWEEP_REACH + 1);
+        final double reach = sweepReach();
+        final AABB around = own.inflate(reach + 1, 2, reach + 1);
         for (final LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, around, e -> isTarget(player, e)))
         {
             final AABB box = target.getBoundingBox();
             final double dx = Math.max(box.minX, Math.min(player.getX(), box.maxX)) - player.getX();
             final double dz = Math.max(box.minZ, Math.min(player.getZ(), box.maxZ)) - player.getZ();
-            if (!GiantNumbers.inSweep(dx, box.minY - player.getY(), dz, yaw, box.minY, box.maxY, player.getY(), own.maxY))
+            if (!GiantNumbers.inSweep(dx, box.minY - player.getY(), dz, yaw, box.minY, box.maxY, player.getY(), own.maxY, reach))
             {
                 continue;
             }
@@ -379,6 +497,11 @@ public final class ArenaGiant
             return false;
         }
         giant.chargeStart = player.server.getTickCount();
+        final AttributeInstance speed = player.getAttribute(Attributes.MOVEMENT_SPEED);
+        if (speed != null)
+        {
+            speed.addOrUpdateTransientModifier(new AttributeModifier(CHARGE_SPEED, chargeSpeed() - 1, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+        }
         send(player, ArenaGiantPayload.of(player.getId(), ArenaGiantPayload.CHARGE));
         return true;
     }
@@ -390,15 +513,17 @@ public final class ArenaGiant
         if (giant != null && giant.chargeStart >= 0)
         {
             giant.chargeStart = -1;
+            removeChargeSlow(player);
             send(player, ArenaGiantPayload.of(player.getId(), ArenaGiantPayload.CANCEL));
         }
     }
 
     /**
      * Right click up. The charge start is read then reset in every case, and nothing happens without a charge accepted
-     * before: otherwise a click held through the breath, or a forged RELEASE, would give a free red hammer. Below the
-     * bat's minimum charge, nothing either. Otherwise: the cone in front of the giant, hurt with no knockback at all, and
-     * stunned when still alive; then the breath.
+     * before: otherwise a click held through the breath, or a forged RELEASE, would give a free red hammer. Below
+     * {@link GiantNumbers#MIN_CHARGE}, nothing either. Otherwise the wave leaves the giant's feet: each target in the
+     * wedge in front of it is hurt with no knockback at all, and stunned when still alive, when the wave reaches it
+     * ({@link #advance}); then the breath.
      *
      * @return whether the hammer struck
      */
@@ -411,66 +536,29 @@ public final class ArenaGiant
         }
         final int start = giant.chargeStart;
         giant.chargeStart = -1;
+        removeChargeSlow(player);
         if (start < 0)
         {
             return false;
         }
         final int now = player.server.getTickCount();
-        final double charge = BatKnockback.charge(now - start);
-        if (!canAct(player, giant) || charge < BatKnockback.MIN_CHARGE)
+        final double charge = GiantNumbers.charge(now - start, chargeTicks());
+        if (!canAct(player, giant) || charge < GiantNumbers.MIN_CHARGE)
         {
             send(player, ArenaGiantPayload.of(player.getId(), ArenaGiantPayload.CANCEL));
             return false;
         }
-        final GiantNumbers.Tier tier = GiantNumbers.tier(charge);
-        final float damage = GiantNumbers.slamDamage(charge);
-        final int stunTicks = GiantNumbers.stunTicks(charge);
-        final ServerLevel level = player.serverLevel();
-        final float yaw = player.getYRot();
-        final Vec3 feet = player.position();
-        final Vec3 from = feet.add(0, 0.5, 0);
-        final List<UUID> hits = new ArrayList<>();
-        final AABB around = player.getBoundingBox().inflate(GiantNumbers.SLAM_RANGE + 1, GiantNumbers.SLAM_HEIGHT + 1, GiantNumbers.SLAM_RANGE + 1);
-        for (final LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, around, e -> isTarget(player, e)))
-        {
-            final AABB box = target.getBoundingBox();
-            final double dx = Math.max(box.minX, Math.min(feet.x, box.maxX)) - feet.x;
-            final double dz = Math.max(box.minZ, Math.min(feet.z, box.maxZ)) - feet.z;
-            // Feet higher than the wave: the target jumped over it
-            if (Math.abs(target.getY() - feet.y) > GiantNumbers.SLAM_HEIGHT || !GiantNumbers.inSlamCone(dx, dz, yaw))
-            {
-                continue;
-            }
-            // The wave does not go through walls
-            if (level.clip(new ClipContext(from, box.getCenter(), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player)).getType()
-              != HitResult.Type.MISS)
-            {
-                continue;
-            }
-            target.invulnerableTime = 0;
-            final boolean hurt;
-            slamming = target;
-            try
-            {
-                hurt = target.hurt(player.damageSources().playerAttack(player), damage);
-            }
-            finally
-            {
-                slamming = null;
-            }
-            if (hurt)
-            {
-                hits.add(target.getUUID());
-                if (stillAlive(target))
-                {
-                    ArenaStun.apply(target, tier, stunTicks);
-                }
-            }
-        }
-        giant.lastSlamHits = List.copyOf(hits);
+        final Wave wave = new Wave(player, now, slamRange(), charge);
+        LAST_SLAM_HITS.put(player.getUUID(), wave.hits);
+        WAVES.add(wave);
+        // What the wave reaches on this very tick (the giant's own feet): a target there is hurt at once
+        advance(wave, wave.front(now));
+
         TenebresParts.heard(player, TenebresGimmick.Noise.BLOW);
-        level.playSound(null, feet.x, feet.y, feet.z, SoundEvents.MACE_SMASH_GROUND_HEAVY, SoundSource.PLAYERS, 1.5F, 0.7F);
-        send(player, new ArenaGiantPayload(player.getId(), ArenaGiantPayload.SLAM, 0, 0, tier.ordinal(), (float) charge, feet.x, feet.y, feet.z, yaw));
+        final Vec3 feet = wave.feet;
+        player.serverLevel().playSound(null, feet.x, feet.y, feet.z, SoundEvents.MACE_SMASH_GROUND_HEAVY, SoundSource.PLAYERS, 1.5F, 0.7F);
+        send(player, new ArenaGiantPayload(player.getId(), ArenaGiantPayload.SLAM, 0, 0, wave.tier.ordinal(), (float) charge, feet.x, feet.y, feet.z,
+          wave.yaw));
 
         giant.breathUntil = now + GiantNumbers.BREATH_TICKS;
         final AttributeInstance speed = player.getAttribute(Attributes.MOVEMENT_SPEED);
@@ -481,6 +569,68 @@ public final class ArenaGiant
         }
         send(player, ArenaGiantPayload.of(player.getId(), ArenaGiantPayload.BREATH));
         return true;
+    }
+
+    /**
+     * The wave goes as far as {@code front}: every target of the wedge it has now reached, and not yet hurt, is hurt and
+     * stunned. One entity search a tick over the wedge's box, for about a second per hammer: nothing for the server.
+     */
+    private static void advance(final Wave wave, final double front)
+    {
+        final ServerPlayer player = wave.level.getServer().getPlayerList().getPlayer(wave.giant);
+        if (player == null || player.level() != wave.level)
+        {
+            return;
+        }
+        final Vec3 feet = wave.feet;
+        final Vec3 from = feet.add(0, 0.5, 0);
+        for (final LivingEntity target : wave.level.getEntitiesOfClass(LivingEntity.class, wave.zone, e -> isTarget(player, e)))
+        {
+            if (wave.reached.contains(target.getUUID()))
+            {
+                continue;
+            }
+            final AABB box = target.getBoundingBox();
+            final double dx = Math.max(box.minX, Math.min(feet.x, box.maxX)) - feet.x;
+            final double dz = Math.max(box.minZ, Math.min(feet.z, box.maxZ)) - feet.z;
+            final double dy = target.getY() - feet.y;
+            // Feet higher than the wave: the target jumped over it; much lower, it is not on this ground
+            if (dy > GiantNumbers.SLAM_HEIGHT || dy < -GiantNumbers.SLAM_BELOW || !GiantNumbers.inSlamZone(dx, dz, wave.yaw, wave.range))
+            {
+                continue;
+            }
+            if (GiantNumbers.forward(dx, dz, wave.yaw) > front)
+            {
+                // Not reached yet
+                continue;
+            }
+            wave.reached.add(target.getUUID());
+            // The wave does not go through walls
+            if (wave.level.clip(new ClipContext(from, box.getCenter(), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player)).getType()
+              != HitResult.Type.MISS)
+            {
+                continue;
+            }
+            target.invulnerableTime = 0;
+            final boolean hurt;
+            slamming = target;
+            try
+            {
+                hurt = target.hurt(player.damageSources().playerAttack(player), wave.damage);
+            }
+            finally
+            {
+                slamming = null;
+            }
+            if (hurt)
+            {
+                wave.hits.add(target.getUUID());
+                if (stillAlive(target))
+                {
+                    ArenaStun.apply(target, wave.tier, wave.stunTicks);
+                }
+            }
+        }
     }
 
     /** No knockback at all from a hammer, not even the one {@code hurt} gives. */
@@ -498,13 +648,40 @@ public final class ArenaGiant
         }
     }
 
+    private static void removeChargeSlow(final ServerPlayer player)
+    {
+        final AttributeInstance speed = player.getAttribute(Attributes.MOVEMENT_SPEED);
+        if (speed != null)
+        {
+            speed.removeModifier(CHARGE_SPEED);
+        }
+    }
+
     // ---------------------------------------------------------------------------------------------------------------
     // Each tick
 
     /** Ends the breath (its puffs are drawn by each client, GiantRenderer), keeps the hands empty; a giant gone or no longer one is let go. */
     public static void tick(final MinecraftServer server)
     {
+        GiantClearance.tick(server);
         final int now = server.getTickCount();
+        for (final Wave wave : WAVES)
+        {
+            try
+            {
+                advance(wave, wave.front(now));
+            }
+            catch (final RuntimeException e)
+            {
+                InterregneMod.LOGGER.error("Arène : onde du marteau impossible", e);
+                WAVES.remove(wave);
+                continue;
+            }
+            if (wave.over(now) || server.getPlayerList().getPlayer(wave.giant) == null)
+            {
+                WAVES.remove(wave);
+            }
+        }
         for (final Map.Entry<UUID, Giant> entry : GIANTS.entrySet())
         {
             final ServerPlayer player = server.getPlayerList().getPlayer(entry.getKey());
@@ -536,6 +713,10 @@ public final class ArenaGiant
         {
             giant.breathUntil = -1;
             removeBreath(player);
+        }
+        if (giant.chargeStart < 0)
+        {
+            removeChargeSlow(player);
         }
         if (!ArenaDeath.isDead(player))
         {

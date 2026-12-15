@@ -32,8 +32,8 @@ public class CombatCameraPlugin implements IShoulderSurfingPlugin {
             if (GiantCamera.framed()) {
                 // The giant's framing, which replaces the swing's: its hunched back must never cover the crosshair
                 Vec3 offset = event.getResult();
-                double side = offset.x < 0 ? -GiantCamera.SIDE : GiantCamera.SIDE;
-                event.setResult(offset.add(side, GiantCamera.UP, GiantCamera.BACK));
+                double side = offset.x < 0 ? -GiantCamera.side() : GiantCamera.side();
+                event.setResult(offset.add(side, GiantCamera.up(), GiantCamera.back()));
             } else if (holdTicks > 0) {
                 event.setResult(event.getResult().add(0, RAISE, PULL_BACK));
             }
