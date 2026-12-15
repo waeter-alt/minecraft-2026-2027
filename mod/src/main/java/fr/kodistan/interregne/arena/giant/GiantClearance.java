@@ -507,7 +507,7 @@ public final class GiantClearance
             }
             final boolean low = lowest < big.height - 1.0e-3;
             final String why = low && narrow > 0 ? String.format(Locale.ROOT, "plafond à %.2f et trop étroit", lowest)
-              : low ? String.format(Locale.ROOT, "plafond à %.2f blocs", lowest) : narrow > 0 ? "moins de 1,35 bloc de large" : "marche ou saut trop haut pour sa boîte";
+              : low ? String.format(Locale.ROOT, "plafond à %.2f blocs", lowest) : narrow > 0 ? String.format(Locale.ROOT, "moins de %.2f bloc de large", big.width) : "marche ou saut trop haut pour sa boîte";
             out.append(String.format(Locale.ROOT, "    · x %.1f à %.1f, z %.1f à %.1f, pieds y %.1f : %s%n", minX, maxX, minZ, maxZ, y, why));
         }
         // The Rage's pedestals: the size the giant reaches there
