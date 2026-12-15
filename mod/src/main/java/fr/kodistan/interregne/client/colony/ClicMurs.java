@@ -147,11 +147,13 @@ public final class ClicMurs
             {
                 continue;
             }
-            final Tuple<BlockPos, BlockPos> corners = hut.getSchematicCorners();
-            if (corners == null)
+            final Tuple<BlockPos, BlockPos> relative = hut.getSchematicCorners();
+            if (relative == null || relative.getA() == null || relative.getB() == null)
             {
                 continue;
             }
+            // The tile entity keeps its corners relative to the hut block
+            final Tuple<BlockPos, BlockPos> corners = hut.getInWorldCorners();
             final BlockPos a = corners.getA();
             final BlockPos b = corners.getB();
             buildings.add(building);
