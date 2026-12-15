@@ -265,7 +265,23 @@ public final class BubblePlacement
     @Nullable
     public static Placement place(final Scene scene, final IntUnaryOperator lines)
     {
-        final Search search = new Search(scene, lines);
+        return place(new Search(scene, lines, null));
+    }
+
+    /**
+     * Where a bubble of free height goes: {@code heightOf} gives its whole height for a whole width (the tutorial's
+     * one-sentence bubble, whose rows are not those of {@link #height}). Same rules as {@link #place(Scene, IntUnaryOperator)}.
+     */
+    @Nullable
+    public static Placement placeSized(final Scene scene, final IntUnaryOperator heightOf)
+    {
+        return place(new Search(scene, w -> 1, heightOf));
+    }
+
+    @Nullable
+    private static Placement place(final Search search)
+    {
+        final Scene scene = search.scene;
         final int[] widths = widths(scene.width());
         final Box target = scene.target();
         if (target == null)
@@ -491,6 +507,8 @@ public final class BubblePlacement
     {
         private final Scene scene;
         private final IntUnaryOperator lines;
+        @Nullable
+        private final IntUnaryOperator heightOf;
         private final List<Box> forbidden = new ArrayList<>();
         @Nullable
         private Placement found;
@@ -498,10 +516,11 @@ public final class BubblePlacement
         private Placement fallback;
         private long fallbackBusy = Long.MAX_VALUE;
 
-        Search(final Scene scene, final IntUnaryOperator lines)
+        Search(final Scene scene, final IntUnaryOperator lines, @Nullable final IntUnaryOperator heightOf)
         {
             this.scene = scene;
             this.lines = lines;
+            this.heightOf = heightOf;
         }
 
         void forbid(@Nullable final Box... boxes)
@@ -521,6 +540,10 @@ public final class BubblePlacement
          */
         int[] size(final int w)
         {
+            if (heightOf != null)
+            {
+                return new int[] {w, heightOf.applyAsInt(w), 1};
+            }
             final int n = Math.max(1, lines.applyAsInt(w - 2 * PAD));
             return new int[] {w, height(n), n};
         }

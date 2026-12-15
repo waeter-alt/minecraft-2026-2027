@@ -1,12 +1,528 @@
 package fr.kodistan.interregne.client.tutorial;
 
+import com.minecolonies.api.colony.buildings.views.IBuildingView;
+import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.client.CrateRows;
+import fr.kodistan.interregne.client.catalogue.CatalogueIndex;
+import fr.kodistan.interregne.client.hut.ColonyHubScreen;
+import fr.kodistan.interregne.client.tutorial.conseils.Cartes;
+import fr.kodistan.interregne.client.ui.Palette;
+import fr.kodistan.interregne.colony.BuildCosts;
+import fr.kodistan.interregne.colony.BuildingUnlocks;
+import fr.kodistan.interregne.client.ClientTreasury;
+import fr.kodistan.interregne.economy.Wallet;
+import net.minecraft.ChatFormatting;
+import net.minecraft.Util;
+import net.minecraft.client.Camera;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
+import net.neoforged.neoforge.client.event.ScreenEvent;
+import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
+import net.neoforged.neoforge.items.wrapper.PlayerMainInvWrapper;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
 /**
- * The card on the HUD (conception tuto-refonte 3.1): the big goal and the followed objective with its tasks. Empty shell of
- * the server task; the client engine draws it from {@link ClientTutorial}.
+ * The card on the HUD (conception tuto-refonte 3.1): the big goal and the followed objective with its tasks, on the left
+ * edge, only when no screen is open. Its words come from {@link Cartes} (pure); here they are drawn, with small motions: the
+ * card slides in when the followed objective changes, a tick lands on what was just done, a counter climbs.
+ * <p>
+ * Also the arrow on the screen's edge when the building to go into is out of sight (the gold arrow in the world shows it
+ * once in sight). The end card « Et maintenant ? » stays until the player opens his town hall, or 3 min.
  */
 public final class CarteHud
 {
+    private static final int PAD   = 6;
+    private static final int LINE  = 10;
+    private static final int MAX_W = 150;
+    private static final int MIN_W = 96;
+    private static final long GLISSE_MS = 260;
+    private static final long COMPTE_MS = 450;
+    private static final long FIN_MS = 3 * 60_000;
+    private static final int EDGE_ARROW = 22;
+    private static final int EDGE_MARGIN = 22;
+    private static final int HALO = 0xB0000000;
+
+    /** When each line turned done, for its tick's landing. */
+    private static final Map<String, Long> faitA = new HashMap<>();
+    private static final Map<String, Carte.Marque> marques = new HashMap<>();
+    /** Counters climbing: the value shown before and when it changed. */
+    private static final Map<String, int[]> comptes = new HashMap<>();
+    private static final Map<String, Long> compteA = new HashMap<>();
+    @Nullable
+    private static String suiviAffiche;
+    private static long suiviDepuis;
+    private static long finDepuis;
+
     private CarteHud()
     {
+    }
+
+    static void render(final GuiGraphics g, final DeltaTracker delta)
+    {
+        final Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.player == null || minecraft.options.hideGui || minecraft.screen != null || !ClientTutorial.actif())
+        {
+            return;
+        }
+        Secours.monde(ClientTutorial.etat());
+        final Font font = minecraft.font;
+        final int width = g.guiWidth();
+        final int height = g.guiHeight();
+        final Contexte ctx = contexte();
+        final Carte carte = Cartes.carte(ctx, CarteHud::categorie);
+        int[] box = null;
+        if (carte != null)
+        {
+            box = dessiner(g, font, width, height, carte, ctx);
+            fin(carte);
+        }
+        final BlockPos cible = ClientTutorial.cibleMonde();
+        if (cible != null)
+        {
+            final List<int[]> obstacles = new ArrayList<>();
+            if (box != null)
+            {
+                obstacles.add(box);
+            }
+            obstacles.add(keyHintsBox(minecraft, width, height));
+            edgeArrow(g, font, width, height, minecraft, WorldArrows.arrowPoint(cible, WorldArrows.near(cible)), obstacles);
+        }
+    }
+
+    /**
+     * The card's context: the pure state, and whether the town hall's level 2 can be bought now (crates in the warehouse
+     * or carried, and the Couronnes) for « Tu as tout ! ».
+     */
+    static Contexte contexte()
+    {
+        final Contexte base = new Contexte(ClientTutorial.etat(), ClientTutorial.suivi(), ClientTutorial.tache(), java.util.Set.of(), Map.of(), false,
+          ClientTutorial.villeFondee(), ClientTutorial.etat().vus());
+        return base.avecFait("peutAmeliorer", peutAmeliorer() ? "oui" : "non");
+    }
+
+    /**
+     * Whether the town hall's level 2 can be bought now: crates there (warehouse, carried) and Couronnes (8.7).
+     */
+    public static boolean peutAmeliorer()
+    {
+        final IBuildingView hall = ClientTutorial.building("townhall");
+        final Minecraft minecraft = Minecraft.getInstance();
+        if (hall == null || hall.getBuildingLevel() != 1 || hall.isBuilding() || minecraft.player == null)
+        {
+            return false;
+        }
+        try
+        {
+            final long owned = Wallet.value(new PlayerMainInvWrapper(minecraft.player.getInventory())) + ClientTreasury.of(hall.getColony());
+            return owned >= BuildCosts.forLevel("townhall", 2) && CrateRows.forBuilding(hall, true).stream().allMatch(CrateRows.Row::available);
+        }
+        catch (final RuntimeException e)
+        {
+            return false;
+        }
+    }
+
+    @Nullable
+    static Cartes.Categorie categorie(final String type)
+    {
+        try
+        {
+            if (!BuildingUnlocks.known(type))
+            {
+                return null;
+            }
+            final CatalogueIndex.Need need = CatalogueIndex.Need.of(BuildingUnlocks.groupOf(type));
+            return new Cartes.Categorie(need.label(), need.name());
+        }
+        catch (final RuntimeException e)
+        {
+            return null;
+        }
+    }
+
+    private static void fin(final Carte carte)
+    {
+        if (!carte.fin())
+        {
+            finDepuis = 0;
+            return;
+        }
+        final long now = Util.getMillis();
+        if (finDepuis == 0)
+        {
+            finDepuis = now;
+        }
+        else if (now - finDepuis >= FIN_MS)
+        {
+            ClientTutorial.finLue();
+        }
+    }
+
+    // --- Drawing ---
+
+    private record Rang(List<FormattedCharSequence> lignes, int couleur, @Nullable Carte.Ligne ligne, int retrait, boolean icone)
+    {
+    }
+
+    /**
+     * Draws the card on the left edge and returns its box ({@code left, top, right, bottom}).
+     */
+    static int[] dessiner(final GuiGraphics g, final Font font, final int width, final int height, final Carte carte, final Contexte ctx)
+    {
+        final long now = Util.getMillis();
+        final String id = ctx.suivi() == null ? "" : ctx.suivi().id();
+        if (!id.equals(suiviAffiche))
+        {
+            suiviAffiche = id;
+            suiviDepuis = now;
+        }
+        final int cw = Math.min(width - 8, Math.max(MIN_W, Math.min(MAX_W, width / 3)));
+        final int inner = cw - 2 * PAD;
+        final List<Rang> rangs = new ArrayList<>();
+        if (carte.but() != null)
+        {
+            rangs.add(new Rang(font.split(Component.literal(carte.but()).withStyle(ChatFormatting.BOLD), inner), Palette.AMBER_TEXT, null, 0, false));
+        }
+        for (final Carte.Ligne l : carte.lignes())
+        {
+            if (carte.fin())
+            {
+                rangs.add(new Rang(font.split(Component.literal(l.texte()), inner - 9), Palette.INK, l, 9, false));
+                continue;
+            }
+            final String text = l.texte() + (l.compte() != null && l.marque() != Carte.Marque.SUIVI ? "  " + l.compte() : "");
+            final Component c = l.marque() == Carte.Marque.SUIVI ? Component.literal(text).withStyle(ChatFormatting.BOLD) : Component.literal(text);
+            rangs.add(new Rang(font.split(c, inner - 10), l.marque() == Carte.Marque.FAIT ? Palette.MUTED : Palette.INK, l, 10, false));
+            if (l.marque() == Carte.Marque.SUIVI && carte.detail() != null)
+            {
+                detail(rangs, font, inner, carte.detail(), ctx, false);
+            }
+        }
+        final boolean liste = !carte.lignes().isEmpty() && !carte.fin();
+        if (carte.detail() != null && (!liste || carte.lignes().stream().noneMatch(l -> l.marque() == Carte.Marque.SUIVI)))
+        {
+            detail(rangs, font, inner, carte.detail(), ctx, true);
+        }
+        if (carte.note() != null)
+        {
+            rangs.add(new Rang(font.split(Component.literal(carte.note()), inner), Palette.MUTED, null, 0, false));
+        }
+        int ch = PAD - 1;
+        for (final Rang r : rangs)
+        {
+            ch += r.lignes().size() * LINE + 2;
+        }
+        ch += PAD - 3;
+        final float glisse = Dessin.doux((now - suiviDepuis) / (float) GLISSE_MS);
+        final int x = 4 - Math.round((1 - glisse) * (cw + 6));
+        final int y = Math.max(4, (height - ch) / 2);
+        Dessin.parchemin(g, x, y, x + cw, y + ch, false);
+        g.fill(x + 3, y + 2, x + cw - 3, y + 3, Dessin.alpha(Dessin.GOLD_DARK, 0.55f));
+        int ly = y + PAD - 1;
+        for (final Rang r : rangs)
+        {
+            if (r.ligne() != null)
+            {
+                marque(g, x + PAD, ly, r.ligne(), carte.fin(), now);
+            }
+            int rx = x + PAD + r.retrait();
+            if (r.icone() && carte.detail() != null && carte.detail().icone() != null)
+            {
+                icone(g, carte.detail().icone(), rx, ly - 1);
+                rx += 11;
+            }
+            for (final FormattedCharSequence line : r.lignes())
+            {
+                g.drawString(font, line, rx, ly, r.couleur(), false);
+                ly += LINE;
+            }
+            ly += 2;
+        }
+        return new int[] {x, y, x + cw, y + ch};
+    }
+
+    /**
+     * The followed objective unfolded: its title when there is no list, its reason, its tasks with a climbing counter,
+     * where to do it.
+     */
+    private static void detail(final List<Rang> rangs, final Font font, final int inner, final Carte.Detail d, final Contexte ctx, final boolean titre)
+    {
+        if (titre)
+        {
+            rangs.add(new Rang(font.split(Component.literal(d.titre()).withStyle(ChatFormatting.BOLD), inner), Palette.INK, null, 0, false));
+        }
+        if (d.raison() != null)
+        {
+            rangs.add(new Rang(font.split(Component.literal(d.raison()), inner - 10), Palette.MUTED, null, 10, false));
+        }
+        final boolean plusieurs = d.taches().size() > 1;
+        for (final Carte.Ligne t : d.taches())
+        {
+            if (!plusieurs && t.marque() == Carte.Marque.FAIT)
+            {
+                continue;
+            }
+            final String compte = t.compte() == null ? "" : "  " + compte(t);
+            final String text = t.texte() + compte;
+            rangs.add(new Rang(font.split(Component.literal(text), inner - 20), t.marque() == Carte.Marque.FAIT ? Palette.MUTED : Palette.INK, t, 20, false));
+        }
+        if (d.ou() != null)
+        {
+            final boolean icone = d.icone() != null;
+            rangs.add(new Rang(font.split(Component.literal(d.ou()), inner - 10 - (icone ? 11 : 0)), Palette.AMBER_TEXT, null, 10, icone));
+        }
+    }
+
+    /**
+     * « 2/5 », climbing from the value shown before over {@link #COMPTE_MS}.
+     */
+    private static String compte(final Carte.Ligne t)
+    {
+        final String[] parts = t.compte().split("/");
+        try
+        {
+            final int value = Integer.parseInt(parts[0]);
+            final long now = Util.getMillis();
+            final int[] before = comptes.get(t.id());
+            if (before == null)
+            {
+                comptes.put(t.id(), new int[] {value, value});
+                compteA.put(t.id(), 0L);
+                return t.compte();
+            }
+            if (before[1] != value)
+            {
+                before[0] = before[1];
+                before[1] = value;
+                compteA.put(t.id(), now);
+            }
+            final float k = Dessin.doux((now - compteA.getOrDefault(t.id(), 0L)) / (float) COMPTE_MS);
+            return Math.round(before[0] + (before[1] - before[0]) * k) + "/" + parts[1];
+        }
+        catch (final RuntimeException e)
+        {
+            return t.compte();
+        }
+    }
+
+    private static void marque(final GuiGraphics g, final int x, final int y, final Carte.Ligne l, final boolean fin, final long now)
+    {
+        final Carte.Marque before = marques.put(l.id(), l.marque());
+        if (l.marque() == Carte.Marque.FAIT && before != null && before != Carte.Marque.FAIT)
+        {
+            faitA.put(l.id(), now);
+        }
+        if (fin)
+        {
+            g.fill(x + 2, y + 3, x + 5, y + 6, Dessin.GOLD_DARK);
+            return;
+        }
+        // The detail's tasks are indented: their mark sits at 10
+        final int mx = x + (isTache(l) ? 10 : 0);
+        switch (l.marque())
+        {
+            case FAIT ->
+            {
+                final Long at = faitA.get(l.id());
+                final float land = at == null ? 1 : Dessin.doux(Math.min(1f, (now - at) / 350f));
+                Dessin.coche(g, mx + 3.5f, y + 3.5f, 1.8f - 0.8f * land, Palette.GREEN);
+            }
+            case SUIVI ->
+            {
+                // A small gold triangle that breathes
+                final int color = Dessin.mix(Dessin.GOLD_DARK, Dessin.GOLD, 0.5f + 0.5f * Mth.sin(now / 300f));
+                for (int i = 0; i < 4; i++)
+                {
+                    g.fill(mx + 1 + i, y + i, mx + 2 + i, y + 7 - i, color);
+                }
+            }
+            case A_FAIRE ->
+            {
+                g.fill(mx + 1, y + 1, mx + 6, y + 2, Palette.RULE);
+                g.fill(mx + 1, y + 5, mx + 6, y + 6, Palette.RULE);
+                g.fill(mx + 1, y + 1, mx + 2, y + 6, Palette.RULE);
+                g.fill(mx + 5, y + 1, mx + 6, y + 6, Palette.RULE);
+            }
+        }
+    }
+
+    private static final java.util.Set<String> OBJECTIFS = java.util.Set.of(fr.kodistan.interregne.tutorial.Parcours.DIRIGER,
+      fr.kodistan.interregne.tutorial.Parcours.STOCK, fr.kodistan.interregne.tutorial.Parcours.LOGER, fr.kodistan.interregne.tutorial.Parcours.OR,
+      fr.kodistan.interregne.tutorial.Parcours.NOURRIR, fr.kodistan.interregne.tutorial.Parcours.CAISSES);
+
+    private static boolean isTache(final Carte.Ligne l)
+    {
+        return !OBJECTIFS.contains(l.id());
+    }
+
+    private static void icone(final GuiGraphics g, final String need, final int x, final int y)
+    {
+        try
+        {
+            final CatalogueIndex.Need n = CatalogueIndex.Need.valueOf(need);
+            g.pose().pushPose();
+            g.pose().translate(x, y, 0);
+            g.pose().scale(10 / 16f, 10 / 16f, 1);
+            g.renderItem(n.icon(), 0, 0);
+            g.pose().popPose();
+        }
+        catch (final IllegalArgumentException e)
+        {
+            // Unknown category: no icon
+        }
+    }
+
+    // --- The arrow on the screen's edge ---
+
+    private static void edgeArrow(final GuiGraphics graphics, final Font font, final int width, final int height, final Minecraft minecraft, final Vec3 target,
+      final List<int[]> obstacles)
+    {
+        final Camera camera = minecraft.gameRenderer.getMainCamera();
+        final Vec3 eye = camera.getPosition();
+        final Vec3 d = target.subtract(eye);
+        final double horizontal = Math.sqrt(d.x * d.x + d.z * d.z);
+        final float yawTo = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
+        final float pitchTo = (float) -Math.toDegrees(Math.atan2(d.y, horizontal));
+        final float dyaw = Mth.wrapDegrees(yawTo - camera.getYRot());
+        final float dpitch = pitchTo - camera.getXRot();
+        final double vfov = minecraft.options.fov().get();
+        final double aspect = (double) width / Math.max(1, height);
+        final double hfov = Math.toDegrees(2 * Math.atan(Math.tan(Math.toRadians(vfov / 2)) * aspect));
+        if (Math.abs(dyaw) < hfov / 2 * 0.85 && Math.abs(dpitch) < vfov / 2 * 0.85)
+        {
+            return;
+        }
+        final double sx = Math.abs(dyaw) > 90 ? Math.signum(dyaw) : Math.sin(Math.toRadians(dyaw));
+        final double sy = Math.abs(dyaw) > 90 ? 0 : Mth.clamp(dpitch / 90.0, -1, 1);
+        final double angle = Math.atan2(sy, sx == 0 && sy == 0 ? 1 : sx);
+        final double cos = Math.cos(angle);
+        final double sin = Math.sin(angle);
+        final double halfW = width / 2.0 - EDGE_MARGIN;
+        final double halfH = height / 2.0 - EDGE_MARGIN;
+        final double t = Math.min(Math.abs(cos) < 1e-4 ? Double.MAX_VALUE : halfW / Math.abs(cos), Math.abs(sin) < 1e-4 ? Double.MAX_VALUE : halfH / Math.abs(sin));
+        final float cx = (float) (width / 2.0 + cos * t);
+        float cy = (float) (height / 2.0 + sin * t);
+        final String distance = Math.round(Math.sqrt(horizontal * horizontal + d.y * d.y)) + " blocs";
+        final int dw = font.width(distance);
+        int[] label = label(cx, cy, cos, sin, dw, width, height);
+        for (final int[] box : obstacles)
+        {
+            if (hits(arrowBox(cx, cy), box) || hits(label, box))
+            {
+                final float half = EDGE_ARROW / 2f + 3 + 4;
+                final float above = box[1] - half;
+                final float below = box[3] + half;
+                final boolean aboveFits = above >= EDGE_MARGIN / 2f;
+                final boolean belowFits = below <= height - EDGE_MARGIN / 2f;
+                cy = aboveFits && (!belowFits || Math.abs(cy - above) <= Math.abs(cy - below)) ? above : belowFits ? below : cy;
+                label = label(cx, cy, cos, sin, dw, width, height);
+            }
+        }
+        final float bounce = 2 * (0.5f + 0.5f * Mth.sin(Util.getMillis() / 160f));
+        Dessin.fleche(graphics, cx + (float) cos * bounce, cy + (float) sin * bounce, EDGE_ARROW + 4, (float) angle, HALO, HALO);
+        Dessin.fleche(graphics, cx + (float) cos * bounce, cy + (float) sin * bounce, EDGE_ARROW, (float) angle, Dessin.GOLD, Dessin.GOLD_EDGE);
+        graphics.fill(label[0], label[1], label[2], label[3], HALO);
+        graphics.drawString(font, distance, label[0] + 2, label[1] + 2, Dessin.GOLD, false);
+    }
+
+    private static int[] label(final float cx, final float cy, final double cos, final double sin, final int dw, final int width, final int height)
+    {
+        final double arrowHalf = EDGE_ARROW / 2.0 + 2;
+        final double clearX = arrowHalf + dw / 2.0 + 4;
+        final double clearY = arrowHalf + 8.5;
+        final double k = Math.min(Math.abs(cos) < 1e-4 ? Double.MAX_VALUE : clearX / Math.abs(cos), Math.abs(sin) < 1e-4 ? Double.MAX_VALUE : clearY / Math.abs(sin));
+        final int lx = Mth.clamp((int) Math.round(cx - cos * k) - dw / 2, 2, width - dw - 2);
+        final int ly = Mth.clamp((int) Math.round(cy - sin * k) - 4, 2, height - 10);
+        return new int[] {lx - 2, ly - 2, lx + dw + 2, ly + 9};
+    }
+
+    /**
+     * Where InterregneHud's key hints sit on the right edge ({@code left, top, right, bottom}).
+     */
+    private static int[] keyHintsBox(final Minecraft minecraft, final int width, final int height)
+    {
+        boolean skillTree = false;
+        for (final KeyMapping mapping : minecraft.options.keyMappings)
+        {
+            if ("key.puffish_skills.open".equals(mapping.getName()))
+            {
+                skillTree = true;
+                break;
+            }
+        }
+        final int tabs = skillTree ? 2 : 1;
+        final double guiScale = minecraft.getWindow().getGuiScale();
+        final double scale = guiScale > 2 ? 1.95 / guiScale : 1;
+        final double stack = (tabs * 20 + (tabs - 1) * 2) * scale;
+        final int left = (int) Math.floor(width - (4 + 52 + 5 + 1 + 16 + 2) * scale);
+        final int top = (int) Math.floor(height / 2.0 - stack / 2 - scale);
+        return new int[] {left, top, width, (int) Math.ceil(top + stack + 2 * scale)};
+    }
+
+    private static int[] arrowBox(final float cx, final float cy)
+    {
+        final int r = EDGE_ARROW / 2 + 4;
+        return new int[] {Math.round(cx) - r, Math.round(cy) - r, Math.round(cx) + r, Math.round(cy) + r};
+    }
+
+    private static boolean hits(final int[] a, final int[] box)
+    {
+        return a[0] < box[2] + 4 && box[0] - 4 < a[2] && a[1] < box[3] + 4 && box[1] - 4 < a[3];
+    }
+
+    // --- Wiring ---
+
+    @EventBusSubscriber(modid = InterregneMod.MODID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+    public static final class Calque
+    {
+        private Calque()
+        {
+        }
+
+        @SubscribeEvent
+        public static void onRegisterLayers(final RegisterGuiLayersEvent event)
+        {
+            event.registerAbove(VanillaGuiLayers.HOTBAR, ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "tuto_carte"), CarteHud::render);
+            event.registerAbove(VanillaGuiLayers.CROSSHAIR, ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "tuto_geste"), GesteHud::render);
+        }
+    }
+
+    @EventBusSubscriber(modid = InterregneMod.MODID, value = Dist.CLIENT)
+    public static final class Ouvertures
+    {
+        private Ouvertures()
+        {
+        }
+
+        /**
+         * The end card is read once the player opens his town hall.
+         */
+        @SubscribeEvent
+        public static void onOpening(final ScreenEvent.Opening event)
+        {
+            final var suivi = ClientTutorial.actif() ? ClientTutorial.suivi() : null;
+            if (event.getNewScreen() instanceof ColonyHubScreen && suivi != null && suivi.id().equals(fr.kodistan.interregne.tutorial.Parcours.FIN))
+            {
+                ClientTutorial.finLue();
+            }
+        }
     }
 }

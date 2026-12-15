@@ -1,11 +1,55 @@
 package fr.kodistan.interregne.client.tutorial;
 
+import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.client.hud.InterregneHud;
+import fr.kodistan.interregne.client.ui.Palette;
+import fr.kodistan.interregne.client.ui.Ui;
+import fr.kodistan.interregne.mixin.client.BossHealthOverlayAccessor;
+import net.minecraft.ChatFormatting;
+import net.minecraft.Util;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.FormattedCharSequence;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
+import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.List;
+import java.util.function.BooleanSupplier;
+
 /**
- * The tutorial's banners at the top of the HUD (conception tuto-refonte 3.4): rewards, founding, level 2, end. Receives
- * {@code BandeauPayload}. Empty shell of the server task; the client engine draws them.
+ * The tutorial's banners at the top of the HUD (conception tuto-refonte 3.4): « ✓ Loge tes habitants » and its reward,
+ * the town founded, level 2, the end. They replace the chat lines. One queue: they follow each other, never overlap, and
+ * wait for the screen to close and for whatever {@link #attendre} names (the XP banner of the {@code jouer} branch).
  */
 public final class Bandeaux
 {
+    static final long PETIT_MS = 4000;
+    static final long GRAND_MS = 5200;
+    static final long ENTREE_MS = 260;
+    static final long SORTIE_MS = 450;
+
+    record Bandeau(String titre, String sousTitre, boolean grand)
+    {
+    }
+
+    private static final Deque<Bandeau> FILE = new ArrayDeque<>();
+    private static final List<BooleanSupplier> ATTENTES = new ArrayList<>();
+    private static Bandeau courant;
+    private static long debut;
+
     private Bandeaux()
     {
     }
@@ -17,5 +61,246 @@ public final class Bandeaux
      */
     public static void montrer(final String titre, final String sousTitre, final boolean grand)
     {
+        FILE.add(new Bandeau(titre, sousTitre == null ? "" : sousTitre, grand));
+    }
+
+    /**
+     * While this says true, no banner starts (another banner of the HUD is showing).
+     */
+    public static void attendre(final BooleanSupplier occupe)
+    {
+        ATTENTES.add(occupe);
+    }
+
+    /**
+     * Whether a banner is on screen now (UiShot, tests).
+     */
+    public static boolean visible()
+    {
+        return courant != null;
+    }
+
+    private static boolean libre(final Minecraft minecraft)
+    {
+        if (minecraft.screen != null || minecraft.player == null)
+        {
+            return false;
+        }
+        for (final BooleanSupplier attente : ATTENTES)
+        {
+            if (attente.getAsBoolean())
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    static void render(final GuiGraphics g, final DeltaTracker delta)
+    {
+        final Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.options.hideGui)
+        {
+            return;
+        }
+        final long now = Util.getMillis();
+        if (courant == null)
+        {
+            if (FILE.isEmpty() || !libre(minecraft))
+            {
+                return;
+            }
+            courant = FILE.poll();
+            debut = now;
+            son(courant.grand());
+        }
+        final long duree = courant.grand() ? GRAND_MS : PETIT_MS;
+        final long t = now - debut;
+        if (t >= duree)
+        {
+            courant = null;
+            return;
+        }
+        if (minecraft.screen != null)
+        {
+            // A screen opened meanwhile: the banner waits under it, its clock too
+            debut = now - Math.min(t, ENTREE_MS);
+            return;
+        }
+        final float entree = Dessin.doux(t / (float) ENTREE_MS);
+        final float sortie = t > duree - SORTIE_MS ? (duree - t) / (float) SORTIE_MS : 1f;
+        final float alpha = Math.max(0.05f, Math.min(entree, sortie));
+        dessiner(g, minecraft.font, g.guiWidth(), haut(minecraft), courant, alpha, (1 - entree) * -10, t);
+    }
+
+    /**
+     * Below the boss bars (a site's bar is there while it builds).
+     */
+    private static int haut(final Minecraft minecraft)
+    {
+        int bars = 0;
+        try
+        {
+            bars = ((BossHealthOverlayAccessor) minecraft.gui.getBossOverlay()).interregne$events().size();
+        }
+        catch (final RuntimeException e)
+        {
+            // Unknown overlay: the top
+        }
+        return 6 + Math.min(bars, 3) * 19;
+    }
+
+    static void dessiner(final GuiGraphics g, final Font font, final int width, final int top, final Bandeau b, final float alpha, final float slide,
+      final long t)
+    {
+        g.pose().pushPose();
+        g.pose().translate(0, slide, 0);
+        if (b.grand())
+        {
+            grand(g, font, width, top, b, alpha, t);
+        }
+        else
+        {
+            petit(g, font, width, top, b, alpha, t);
+        }
+        g.pose().popPose();
+    }
+
+    private static void petit(final GuiGraphics g, final Font font, final int width, final int top, final Bandeau b, final float alpha, final long t)
+    {
+        final int max = Math.min(260, width - 16);
+        final Component title = Component.literal(b.titre()).withStyle(ChatFormatting.BOLD);
+        final int tick = 12;
+        final List<FormattedCharSequence> titleLines = font.split(title, max - 16 - tick);
+        final boolean coin = b.sousTitre().contains("Couronne");
+        final List<FormattedCharSequence> subLines = b.sousTitre().isEmpty() ? List.of() : font.split(Component.literal(b.sousTitre()), max - 16 - (coin ? 12 : 0));
+        int inner = 0;
+        for (final FormattedCharSequence line : titleLines)
+        {
+            inner = Math.max(inner, font.width(line) + tick);
+        }
+        for (final FormattedCharSequence line : subLines)
+        {
+            inner = Math.max(inner, font.width(line) + (coin ? 12 : 0));
+        }
+        final int w = inner + 16;
+        final int h = 8 + titleLines.size() * 10 + (subLines.isEmpty() ? 0 : 2 + subLines.size() * 10) + 4;
+        final int x = (width - w) / 2;
+        final int y = top;
+        g.fill(x + 2, y + h, x + w + 1, y + h + 2, Dessin.alpha(0x40000000, alpha));
+        InterregneHud.roundedPlate(g, x, y, x + w, y + h, Dessin.alpha(Palette.PAPER, alpha), Dessin.alpha(Palette.EDGE, alpha),
+          Dessin.alpha(Palette.PAPER_LIGHT, alpha));
+        g.fill(x + 3, y + 2, x + w - 3, y + 3, Dessin.alpha(Dessin.GOLD_DARK, alpha * 0.6f));
+        // The tick lands: big then settled, over 300 ms
+        final float land = Dessin.doux(Math.min(1f, Math.max(0, (t - 120) / 300f)));
+        Dessin.coche(g, x + 8 + 3.5f, y + 6 + 4, 1.7f - 0.7f * land, Dessin.alpha(Palette.GREEN, Math.max(0.05f, alpha * land)));
+        int ly = y + 6;
+        for (final FormattedCharSequence line : titleLines)
+        {
+            g.drawString(font, line, x + 8 + tick, ly, Dessin.alpha(Palette.INK, alpha), false);
+            ly += 10;
+        }
+        if (!subLines.isEmpty())
+        {
+            ly += 2;
+            if (coin)
+            {
+                Ui.coin(g, x + 8, ly - 1, 9);
+            }
+            for (final FormattedCharSequence line : subLines)
+            {
+                g.drawString(font, line, x + 8 + (coin ? 12 : 0), ly, Dessin.alpha(Palette.AMBER_TEXT, alpha), false);
+                ly += 10;
+            }
+        }
+    }
+
+    private static void grand(final GuiGraphics g, final Font font, final int width, final int top, final Bandeau b, final float alpha, final long t)
+    {
+        final int max = Math.min(340, width - 16);
+        // The title at twice the size, wrapped at half the room
+        final Component title = Component.literal(b.titre()).withStyle(ChatFormatting.BOLD);
+        final List<FormattedCharSequence> titleLines = font.split(title, (max - 24) / 2);
+        final List<FormattedCharSequence> subLines = b.sousTitre().isEmpty() ? List.of() : font.split(Component.literal(b.sousTitre()), max - 24);
+        int inner = 0;
+        for (final FormattedCharSequence line : titleLines)
+        {
+            inner = Math.max(inner, 2 * font.width(line));
+        }
+        for (final FormattedCharSequence line : subLines)
+        {
+            inner = Math.max(inner, font.width(line));
+        }
+        final int w = Math.max(120, inner + 24);
+        final int h = 10 + titleLines.size() * 18 + (subLines.isEmpty() ? 0 : 4 + subLines.size() * 10) + 8;
+        final int x = (width - w) / 2;
+        final int y = top;
+        g.fill(x + 2, y + h, x + w + 1, y + h + 2, Dessin.alpha(0x50000000, alpha));
+        InterregneHud.roundedPlate(g, x, y, x + w, y + h, Dessin.alpha(Palette.LEATHER, alpha), Dessin.alpha(Palette.EDGE, alpha),
+          Dessin.alpha(Palette.LEATHER_LIGHT, alpha));
+        // Gold threads above and below, which draw out from the centre
+        final float open = Dessin.doux(Math.min(1f, t / 500f));
+        final int half = Math.round((w / 2f - 6) * open);
+        g.fill(x + w / 2 - half, y + 3, x + w / 2 + half, y + 4, Dessin.alpha(Dessin.GOLD, alpha));
+        g.fill(x + w / 2 - half, y + h - 4, x + w / 2 + half, y + h - 3, Dessin.alpha(Dessin.GOLD, alpha));
+        int ly = y + 10;
+        for (final FormattedCharSequence line : titleLines)
+        {
+            g.pose().pushPose();
+            g.pose().translate(x + (w - 2 * font.width(line)) / 2f, ly, 0);
+            g.pose().scale(2, 2, 1);
+            g.drawString(font, line, 0, 0, Dessin.alpha(Palette.GOLD_TEXT, alpha), true);
+            g.pose().popPose();
+            ly += 18;
+        }
+        if (!subLines.isEmpty())
+        {
+            ly += 4;
+            for (final FormattedCharSequence line : subLines)
+            {
+                g.drawString(font, line, x + (w - font.width(line)) / 2, ly, Dessin.alpha(0xFFF3E6C4, alpha), false);
+                ly += 10;
+            }
+        }
+    }
+
+    private static void son(final boolean grand)
+    {
+        final Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.getSoundManager() == null)
+        {
+            return;
+        }
+        minecraft.getSoundManager().play(grand ? SimpleSoundInstance.forUI(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1.0f, 0.35f)
+          : SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_CHIME.value(), 1.5f, 0.45f));
+    }
+
+    @EventBusSubscriber(modid = InterregneMod.MODID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+    public static final class Calque
+    {
+        private Calque()
+        {
+        }
+
+        @SubscribeEvent
+        public static void onRegisterLayers(final RegisterGuiLayersEvent event)
+        {
+            event.registerAbove(VanillaGuiLayers.BOSS_OVERLAY, ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "tuto_bandeaux"), Bandeaux::render);
+        }
+    }
+
+    @EventBusSubscriber(modid = InterregneMod.MODID, value = Dist.CLIENT)
+    public static final class Session
+    {
+        private Session()
+        {
+        }
+
+        @SubscribeEvent
+        public static void onLogout(final ClientPlayerNetworkEvent.LoggingOut event)
+        {
+            FILE.clear();
+            courant = null;
+        }
     }
 }

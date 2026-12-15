@@ -1,0 +1,207 @@
+package fr.kodistan.interregne.client.tutorial;
+
+import com.minecolonies.api.colony.buildings.views.IBuildingView;
+import fr.kodistan.interregne.client.tutorial.conseils.Monde;
+import fr.kodistan.interregne.tutorial.Parcours;
+import net.minecraft.Util;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * The gesture under the crosshair (conception tuto-refonte 3.2): a mouse with the right button lit, or a key cap, and a
+ * few words, on a dark pill. Chosen by {@link Monde#geste} (pure) from what the player holds and aims at; shown only when
+ * there is a gesture to make now. It fades in, and its lit button breathes so the eye catches it without reading.
+ */
+public final class GesteHud
+{
+    private static final ResourceLocation WAND = ResourceLocation.fromNamespaceAndPath("structurize", "sceptergold");
+    private static final ResourceLocation TOWN_HALL_BLOCK = ResourceLocation.fromNamespaceAndPath("minecolonies", "blockhuttownhall");
+    private static final long ENTREE_MS = 220;
+
+    @Nullable
+    private static Geste dernier;
+    private static long depuis;
+
+    private GesteHud()
+    {
+    }
+
+    static void render(final GuiGraphics g, final DeltaTracker delta)
+    {
+        final Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.player == null || minecraft.options.hideGui || minecraft.screen != null || !ClientTutorial.actif())
+        {
+            dernier = null;
+            return;
+        }
+        final Geste geste = Monde.geste(contexte(minecraft));
+        final long now = Util.getMillis();
+        if (geste == null)
+        {
+            dernier = null;
+            return;
+        }
+        if (!geste.equals(dernier))
+        {
+            dernier = geste;
+            depuis = now;
+        }
+        dessiner(g, minecraft.font, g.guiWidth(), g.guiHeight(), geste, Dessin.doux((now - depuis) / (float) ENTREE_MS), now);
+    }
+
+    /**
+     * The world's facts for {@link Monde#geste}: the wand, what is aimed at, the target, whether the player is stuck.
+     */
+    static Contexte contexte(final Minecraft minecraft)
+    {
+        final Map<String, String> faits = new HashMap<>();
+        final String baguette = baguette(minecraft);
+        if (baguette != null)
+        {
+            faits.put("baguette", baguette);
+        }
+        final String cible = cibleType();
+        if (cible != null)
+        {
+            faits.put("cible", cible);
+        }
+        final String vise = vise(minecraft, cible);
+        if (vise != null)
+        {
+            faits.put("vise", vise);
+        }
+        final Parcours.Tache tache = ClientTutorial.tache();
+        final boolean aBatir = !ClientTutorial.villeFondee() || tache != null && tache.type() == Parcours.Tache.Type.BATIR;
+        faits.put("caleMonde", Secours.caleMonde(aBatir, Secours.depuisMonde()) ? "oui" : "non");
+        return new Contexte(ClientTutorial.etat(), ClientTutorial.suivi(), tache, Set.of(), faits, false, ClientTutorial.villeFondee(), ClientTutorial.etat().vus());
+    }
+
+    @Nullable
+    private static String baguette(final Minecraft minecraft)
+    {
+        final Inventory inv = minecraft.player.getInventory();
+        if (wand(minecraft.player.getMainHandItem()))
+        {
+            return "main";
+        }
+        for (int i = 0; i < Inventory.getSelectionSize(); i++)
+        {
+            if (wand(inv.getItem(i)))
+            {
+                return minecraft.options.keyHotbarSlots[i].getTranslatedKeyMessage().getString();
+            }
+        }
+        return null;
+    }
+
+    private static boolean wand(final ItemStack stack)
+    {
+        return !stack.isEmpty() && WAND.equals(BuiltInRegistries.ITEM.getKey(stack.getItem()));
+    }
+
+    /**
+     * The building type the followed task sends the player into, as the world arrow does.
+     */
+    @Nullable
+    static String cibleType()
+    {
+        final Parcours.Tache tache = ClientTutorial.tache();
+        if (tache == null)
+        {
+            return null;
+        }
+        return switch (tache.type())
+        {
+            case OUVRIR -> tache.cle();
+            case ACTION -> switch (tache.cle())
+            {
+                case Parcours.RECOLTE -> "depot_regional";
+                case Parcours.FILONS -> "mine_couronnes";
+                case Parcours.RECRUTEMENT -> "combatacademy";
+                default -> null;
+            };
+            case BATIR -> tache.nombre() == 1 && tache.niveau() > 1 ? tache.cle() : null;
+        };
+    }
+
+    /**
+     * What the crosshair is on, within reach: the target building ({@code cible}), or {@code nom} for a town hall block of a
+     * town not named yet.
+     */
+    @Nullable
+    private static String vise(final Minecraft minecraft, @Nullable final String cible)
+    {
+        final HitResult hit = minecraft.hitResult;
+        if (!(hit instanceof BlockHitResult block) || hit.getType() != HitResult.Type.BLOCK || minecraft.level == null)
+        {
+            return null;
+        }
+        final BlockPos pos = block.getBlockPos();
+        if (!ClientTutorial.villeFondee()
+              && TOWN_HALL_BLOCK.equals(BuiltInRegistries.BLOCK.getKey(minecraft.level.getBlockState(pos).getBlock())))
+        {
+            return "nom";
+        }
+        if (cible == null)
+        {
+            return null;
+        }
+        // The building a right click opens now (8.15: any block of it, its rules met), or its hut block
+        final IBuildingView aimed = fr.kodistan.interregne.client.colony.ClicMurs.vise();
+        if (aimed != null && aimed.getBuildingType() != null && cible.equals(aimed.getBuildingType().getRegistryName().getPath()))
+        {
+            return cible;
+        }
+        final IBuildingView view = ClientTutorial.building(cible);
+        return view != null && view.getPosition().equals(pos) ? cible : null;
+    }
+
+    // --- Drawing ---
+
+    static void dessiner(final GuiGraphics g, final Font font, final int width, final int height, final Geste geste, final float entree, final long now)
+    {
+        final float pulse = 0.5f + 0.5f * Mth.sin(now / 220f);
+        final int iconW = geste.souris() != null ? Dessin.SOURIS_W : Dessin.largeurTouche(font, geste.touche());
+        final int iconH = geste.souris() != null ? Dessin.SOURIS_H : 13;
+        final int textW = font.width(geste.texte());
+        final int w = 6 + iconW + 6 + textW + 7;
+        final int h = Math.max(iconH, 9) + 8;
+        final int x = (width - w) / 2;
+        final int y = height / 2 + 14 + Math.round((1 - entree) * 6);
+        g.pose().pushPose();
+        // A dark pill: reads over the sky, the grass and the snow alike
+        final int fill = Dessin.alpha(0xC0141008, entree);
+        g.fill(x + 2, y, x + w - 2, y + h, fill);
+        g.fill(x + 1, y + 1, x + w - 1, y + h - 1, fill);
+        g.fill(x, y + 2, x + w, y + h - 2, fill);
+        final int edge = Dessin.alpha(Dessin.GOLD_DARK, entree * 0.8f);
+        g.fill(x + 2, y, x + w - 2, y + 1, edge);
+        g.fill(x + 2, y + h - 1, x + w - 2, y + h, edge);
+        final int iy = y + (h - iconH) / 2;
+        if (geste.souris() != null)
+        {
+            Dessin.souris(g, x + 6, iy, geste.souris() == Geste.Souris.DROIT ? Dessin.Bouton.DROIT : Dessin.Bouton.GAUCHE, pulse);
+        }
+        else
+        {
+            Dessin.touche(g, font, x + 6, iy, geste.touche(), pulse > 0.5f);
+        }
+        g.drawString(font, geste.texte(), x + 6 + iconW + 6, y + (h - 8) / 2, Dessin.alpha(0xFFF3E6C4, Math.max(0.3f, entree)), true);
+        g.pose().popPose();
+    }
+}
