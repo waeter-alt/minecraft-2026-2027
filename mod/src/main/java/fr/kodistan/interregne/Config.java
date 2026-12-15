@@ -790,7 +790,7 @@ public final class Config
 
     public static final ModConfigSpec.DoubleValue ARENA_RAGE_SCALE = BUILDER
       .comment("Size reached under Rage, the giant (capped by the free height above the player)")
-      .defineInRange("rageScale", 2.25, 1.0, 3.0);
+      .defineInRange("rageScale", 2.2, 1.0, 3.0);
 
     public static final ModConfigSpec.DoubleValue ARENA_RAGE_DAMAGE_BONUS = BUILDER
       .comment("Extra attack damage under Rage, as a share (0.2 = +20 %)")

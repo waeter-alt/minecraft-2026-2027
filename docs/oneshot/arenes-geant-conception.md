@@ -653,7 +653,7 @@ lents mais qui portent loin. Aucune capacité n'a été ajoutée.
 | Retour | Ce qui change |
 |---|---|
 | « bug de texture sur le modèle 3D » | Cause : le modèle n'avait que des bras **larges** (4 px). Le joueur de Duncan a le skin par défaut Efe, qui a des bras **fins** (3 px). Les faces des bras lisaient donc les mauvaises colonnes du skin, et le dos lisait des colonnes transparentes. Le rendu translucide ne cache pas les faces arrière : on voyait l'intérieur des membres à travers ces trous. Correctif : une seconde géométrie `geant_fin.geo.json` (source `art/geant/geant_fin.bbmodel`), choisie par `GiantModel` quand le skin a des bras fins. |
-| « 1,5 fois plus grand » | `rageScale` 1,5 → **2,25** (boîte 1,35 × 4,05). La caméra du géant (`GiantCamera`) suit la taille. Sous un plafond, le géant ne grandit que jusqu'à la hauteur libre (`RageScale`). S'il marche ensuite vers un passage plus bas ou plus étroit que lui, il est **bloqué** : il ne rétrécit pas en y entrant. La mesure arène par arène se lance avec `/arene dev gabarit tout`. |
+| « 1,5 fois plus grand » | `rageScale` 1,5 → 2,25 → **2,2** (boîte 1,32 × 3,96 : 2,25 et ses 4,05 blocs ne passaient plus les portes de 4 blocs ; Duncan, 2026-12-15 : « Oui, passe-le à 3,96 »). La caméra du géant (`GiantCamera`) suit la taille. Sous un plafond, le géant ne grandit que jusqu'à la hauteur libre (`RageScale`). S'il marche ensuite vers un passage plus bas ou plus étroit que lui, il est **bloqué** : il ne rétrécit pas en y entrant. La mesure arène par arène se lance avec `/arene dev gabarit tout`. |
 | « la range et l'animation des balayages doit avoir plus de distance » | Portée 4 → **7 blocs** (`giantSweepReach`). Les 4 animations de balayage ont été refaites dans Blockbench, sur 0,7 s : armé lent jusqu'à 0,28 s, puis le bras s'étire (×1,5), le buste plonge en avant et une jambe avance. Le poing va à environ 7,5 blocs. Un arc de traits suit le coup jusqu'à 7 blocs. |
 | « marteau pilon : effet sur au moins 20 blocs devant, très très ralenti pendant le chargement » ; « 5 secondes pour arriver au maximum » | L'onde va à **20 blocs** (`giantSlamRange`), dans un coin qui fait 1,5 bloc de chaque côté aux pieds et s'ouvre de 8°. Elle avance à 1,2 bloc/tick : le serveur frappe chaque cible quand l'onde l'atteint. Lenteur, étourdissement et mise à terre valent sur toute la longueur. Aucun bloc du monde n'est touché. La charge pleine prend **5 s** (`giantSlamChargeSeconds`) : rien avant 0,5 s, blanc jusqu'à 2,5 s, jaune ensuite, rouge à 5 s. Pendant toute la charge, le géant avance à **×0,1** (`giantChargeSpeed`). |
 
@@ -685,3 +685,21 @@ Quasiment toutes les portes et tous les passages couverts des arènes font **4 b
 Sous un plafond bas, la taille que le géant atteint dépend de la hauteur libre au-dessus de lui (`RageScale`), et elle
 baisse dès qu'il passe sous un plafond plus bas. En revanche, il ne peut pas **entrer** dans un passage plus bas que lui :
 sa tête bute contre le linteau avant d'être dessous, et la collision l'arrête. Il ne rétrécit donc pas pour y entrer.
+
+### Mesure à 2,2 (2026-12-15, après « Oui, passe-le à 3,96 »)
+
+Même mesure, avec une boîte de 1,32 × 3,96. Les portes de 4 blocs passent toutes, et le géant sort des tours
+d'apparition des Abysses. Ce qui l'arrête encore : les passages de **3 blocs** de haut (parfois 2,94 ou 3,5), et quelques
+passages de **moins de 1,32 bloc** de large.
+
+| Arène | Sol perdu (sur le sol atteint à 1,5) | Où il s'arrête encore |
+|---|---|---|
+| Abysses | 959 m² sur 6 956 (6 638 à 2,25) | l'allée de la niche du gros bonus (x -2,5 à 2,5, z -48), trop étroite ; des passages de 3 blocs de haut (x -34 à -26, z -30 à -22 ; vers z 7 à 12 sous l'anneau central) |
+| Croissant | 843 sur 8 154 | les galeries ouest (x -25 à -15), plafond à 3 ; les escaliers des tours (x -2,5 à 3,5, z -49 à -33, et symétriques), trop étroits |
+| Feu | 1 438 sur 8 795 | des passages de 3 blocs vers le sous-sol ; des passages de moins de 1,32 bloc à l'ouest (x -28 à -24, z -6 à 0) et à l'est (x 46 à 47, z 5 à 11) |
+| Jungle | 600 sur 5 048 | des cabanes et des passerelles couvertes, plafond à 2,94–3 |
+| Piège | 673 sur 9 425 | les portes de 3 blocs des salles en croix (x ±22 à 26, z ±9 à 11 ; x ±10, z ±22 à 25) |
+| Portes | 423 sur 7 207 | les quatre réduits des coins (plafond à 3) ; quelques passages de moins de 1,32 bloc |
+| Ténèbres | 267 sur 6 175 | les couloirs nord et sud (x -2,5 à 2,5, z ±22 à 33), plafond à 3,5–3,94 |
+
+Le socle du gros bonus du Croissant (20, 88, 21) mesure 0 bloc libre au-dessus : chiffre à vérifier en jeu.
