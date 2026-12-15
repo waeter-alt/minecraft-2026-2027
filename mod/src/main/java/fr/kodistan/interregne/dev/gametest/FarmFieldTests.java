@@ -72,6 +72,8 @@ public final class FarmFieldTests
     private static final int CLEAR_XZ = 36;
     private static final int CLEAR_DOWN = 12;
     private static final int CLEAR_UP = 24;
+    /** Blocks between two spots of a test that places many farms: their cleared boxes never meet. */
+    private static final int SPOT = 2 * CLEAR_XZ + 8;
 
     private FarmFieldTests()
     {
@@ -661,14 +663,17 @@ public final class FarmFieldTests
      * its levels the plan the server reads must pass {@link BuildingUnlocks#refusal} (a scarecrow left in it refuses it) and
      * carry field cells. Each variant is then placed at level 1 and the field planted. Found missing once: the farms MineColonies
      * names {@code farmN} instead of {@code farmerN}.
+     * <p>
+     * Each farm gets a spot of its own: the whole test runs in one tick, and the light engine has not caught up with a farm
+     * just cleared, so wheat planted in its place reads the old shade and pops off (seen once on a busy server).
      */
     @GameTest(template = "empty", batch = "farmStyles", timeoutTicks = 400)
     public static void everyOfferedStyleCanPlaceItsFarm(final GameTestHelper helper)
     {
         final ServerLevel level = helper.getLevel();
         StructurePacks.waitUntilFinishedLoading();
-        final BlockPos hut = helper.absolutePos(new BlockPos(1, 160, 1));
         final List<String> problems = new ArrayList<>();
+        int spots = 0;
         int styles = 0;
         int plans = 0;
         int placed = 0;
@@ -710,6 +715,7 @@ public final class FarmFieldTests
                 {
                     continue;
                 }
+                final BlockPos hut = helper.absolutePos(new BlockPos(1 + SPOT * spots++, 160, 1));
                 try
                 {
                     place(level, pack.getName(), rel, hut, RotationMirror.NONE);
